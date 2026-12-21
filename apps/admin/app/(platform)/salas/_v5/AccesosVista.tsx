@@ -12,6 +12,7 @@ import {
   type ClientDetail,
   type PlannedAccount,
 } from '@/components/salas/api';
+import { MenuFila, type AccionMenu } from '../../_listas/MenuFila';
 import { Cifra, Cifras, Aviso, Buscador, Dialogo, Esqueleto, panel } from '../../_listas/Panel';
 import { agruparCuentas, entroTexto, resumenCuentas } from './salas';
 import s from './salas.module.scss';
@@ -136,18 +137,43 @@ export function AccesosVista({ token, cliente }: { token: string; cliente: Clien
             <ul>
               {g.cuentas.map((a) => {
                 const entro = entroTexto(a.lastLogin, ago);
+                const acciones: AccionMenu[] = [
+                  ...(a.inVault ? [{ texto: 'Ver contraseña', onClick: () => setVer(a) }] : []),
+                  {
+                    texto: a.kind === 'PUNTO' ? 'Nueva contraseña' : 'Enviar enlace',
+                    deshabilitada: ocupada === a.id,
+                    onClick: () => setCambiar(a),
+                  },
+                  {
+                    texto: a.active ? 'Deshabilitar' : 'Habilitar',
+                    peligro: a.active,
+                    deshabilitada: ocupada === a.id,
+                    onClick: () => void alternar(a),
+                  },
+                ];
                 return (
                   <li key={a.id} className={s.cuenta} data-apagada={a.active ? undefined : 'si'}>
                     <div className={s.cuentaDatos}>
                       <strong>{a.label}</strong>
-                      <span>{a.email ?? a.username}</span>
+                      <span>
+                        <span className={s.soloTelTexto}>{TYPE_LABEL[a.type]} · </span>
+                        {a.email ?? a.username}
+                      </span>
                       <span className={s.etiquetas}>
-                        <V4Tag tone="neutral">{TYPE_LABEL[a.type]}</V4Tag>
-                        <V4Tag tone="neutral">{a.kind === 'PUNTO' ? 'Punto' : 'Persona'}</V4Tag>
+                        <V4Tag tone="neutral" className={s.etiquetaExtra}>
+                          {TYPE_LABEL[a.type]}
+                        </V4Tag>
+                        <V4Tag tone="neutral" className={s.etiquetaExtra}>
+                          {a.kind === 'PUNTO' ? 'Punto' : 'Persona'}
+                        </V4Tag>
                         <V4Tag tone={a.active ? 'ok' : 'bad'}>
                           {a.active ? 'Activa' : 'Deshabilitada'}
                         </V4Tag>
-                        {entro ? <V4Tag tone="neutral">{entro}</V4Tag> : null}
+                        {entro ? (
+                          <V4Tag tone="neutral" className={s.etiquetaExtra}>
+                            {entro}
+                          </V4Tag>
+                        ) : null}
                       </span>
                     </div>
                     <div className={s.cuentaAcciones}>
@@ -176,6 +202,9 @@ export function AccesosVista({ token, cliente }: { token: string; cliente: Clien
                       >
                         {a.active ? 'Deshabilitar' : 'Habilitar'}
                       </button>
+                    </div>
+                    <div className={`${panel.soloTel} ${s.menuCuenta}`}>
+                      <MenuFila etiqueta={`Acciones de ${a.label}`} acciones={acciones} />
                     </div>
                   </li>
                 );

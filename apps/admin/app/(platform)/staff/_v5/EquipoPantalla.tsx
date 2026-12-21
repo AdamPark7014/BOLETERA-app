@@ -16,6 +16,7 @@ import { useSession } from '../../events/_shared/api-state';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { ListaCabecera } from '../../_listas/ListaCabecera';
 import { Pantalla, useCarga } from '../../_listas/Pantalla';
+import { MenuFila } from '../../_listas/MenuFila';
 import { Aviso, Dialogo, Persona as PersonaVista, Tarjeta, panel } from '../../_listas/Panel';
 import { TEAM_ROLES } from '../_lib/roles';
 import { INITIAL_INVITE, type InviteForm } from '../_lib/types';
@@ -261,17 +262,36 @@ function Contenido({
                       </td>
                       <td className={s.celdaAccion}>
                         {editable ? (
-                          <button
-                            type="button"
-                            className={panel.accionTexto}
-                            aria-label={`${p.activa ? 'Dar de baja a' : 'Reactivar a'} ${nombre}`}
-                            onClick={() => {
-                              setErrorBaja(null);
-                              setBaja({ persona: p, activar: !p.activa });
-                            }}
-                          >
-                            {p.activa ? 'Dar de baja' : 'Reactivar'}
-                          </button>
+                          <>
+                            <div className={panel.soloEscritorio}>
+                              <button
+                                type="button"
+                                className={panel.accionTexto}
+                                aria-label={`${p.activa ? 'Dar de baja a' : 'Reactivar a'} ${nombre}`}
+                                onClick={() => {
+                                  setErrorBaja(null);
+                                  setBaja({ persona: p, activar: !p.activa });
+                                }}
+                              >
+                                {p.activa ? 'Dar de baja' : 'Reactivar'}
+                              </button>
+                            </div>
+                            <div className={panel.soloTel}>
+                              <MenuFila
+                                etiqueta={`Acciones de ${nombre}`}
+                                acciones={[
+                                  {
+                                    texto: p.activa ? 'Dar de baja' : 'Reactivar',
+                                    peligro: p.activa,
+                                    onClick: () => {
+                                      setErrorBaja(null);
+                                      setBaja({ persona: p, activar: !p.activa });
+                                    },
+                                  },
+                                ]}
+                              />
+                            </div>
+                          </>
                         ) : null}
                       </td>
                     </tr>
@@ -310,11 +330,13 @@ function Contenido({
               const caps = capabilitiesFor(r);
               return (
                 <tr key={r}>
-                  <td className={s.celdaGuiaRol}>
-                    <strong>{nombreRol(r)}</strong>
-                    <span>
-                      {SE_INVITA.has(r) ? 'Se puede invitar' : 'Lo asigna administración'}
-                    </span>
+                  <td>
+                    <div className={s.celdaGuiaRol}>
+                      <strong>{nombreRol(r)}</strong>
+                      <span>
+                        {SE_INVITA.has(r) ? 'Se puede invitar' : 'Lo asigna administración'}
+                      </span>
+                    </div>
                   </td>
                   <td className={panel.suave} data-etiqueta="Puede">
                     {r === 'SUPER_ADMIN'

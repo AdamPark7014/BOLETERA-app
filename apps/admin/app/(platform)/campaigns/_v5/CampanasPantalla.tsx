@@ -523,7 +523,6 @@ function Contenido({
                 max={100}
                 onCambio={(n) => setBorrador((b) => ({ ...b, cupo: n }))}
               />
-              <small>Entre 0 y 100 boletos.</small>
             </div>
             <div className={panel.campo}>
               <span>Usos por persona</span>
@@ -534,7 +533,6 @@ function Contenido({
                 max={null}
                 onCambio={(n) => setBorrador((b) => ({ ...b, porPersona: n }))}
               />
-              <small>Mínimo 1.</small>
             </div>
             <label className={panel.campo}>
               <span>Descuento desde</span>

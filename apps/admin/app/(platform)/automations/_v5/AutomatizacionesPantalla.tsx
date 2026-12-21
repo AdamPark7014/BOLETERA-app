@@ -326,13 +326,15 @@ function TablaProcesos({
                   <span>{j.lastRunAt ? relativeTime(j.lastRunAt, ahora) : 'Sin corridas'}</span>
                 </button>
               </td>
-              <td className={s.celdaEstado}>
-                <V4Tag tone={TONO[meta.tone]}>{meta.label}</V4Tag>
-                {j.failures24h > 0 ? (
-                  <span className={s.fallas}>
-                    {formatCount(j.failures24h)} {j.failures24h === 1 ? 'falla' : 'fallas'}
-                  </span>
-                ) : null}
+              <td>
+                <div className={s.celdaEstado}>
+                  <V4Tag tone={TONO[meta.tone]}>{meta.label}</V4Tag>
+                  {j.failures24h > 0 ? (
+                    <span className={s.fallas}>
+                      {formatCount(j.failures24h)} {j.failures24h === 1 ? 'falla' : 'fallas'}
+                    </span>
+                  ) : null}
+                </div>
               </td>
               <td className={panel.suave} data-etiqueta="Frecuencia">
                 {intervalLabel(j.intervalSeconds)}
@@ -542,81 +544,83 @@ function Avisos({
 
   const cifra = (n: number) => formatCountOrDash(n);
   return (
-    <Tarjeta
-      id="avisos"
-      titulo="Avisos a compradores"
-      nota={
-        scope === 'organization'
-          ? 'Solo los avisos de tu organización.'
-          : 'Confirmaciones, pagos pendientes, reembolsos y recordatorios.'
-      }
-      plana
-    >
-      <ul className={s.datosLista}>
-        {queue ? (
-          queue.available ? (
-            <>
+    <>
+      <Tarjeta
+        id="avisos"
+        titulo="Avisos a compradores"
+        nota={
+          scope === 'organization'
+            ? 'Solo los avisos de tu organización.'
+            : 'Confirmaciones, pagos pendientes, reembolsos y recordatorios.'
+        }
+        plana
+      >
+        <ul className={s.datosLista}>
+          {queue ? (
+            queue.available ? (
+              <>
+                <Fila
+                  titulo="En cola"
+                  meta="Esperando salir o programados."
+                  valor={cifra(queue.waiting + queue.active + queue.delayed)}
+                />
+                <Fila
+                  titulo="Enviados"
+                  meta="Historial reciente de la cola."
+                  valor={cifra(queue.completed)}
+                />
+                <Fila
+                  titulo="Fallidos en la cola"
+                  meta="Agotaron sus intentos de envío."
+                  valor={cifra(queue.failed)}
+                  tono={queue.failed > 0 ? 'bad' : undefined}
+                />
+              </>
+            ) : (
               <Fila
-                titulo="En cola"
-                meta="Esperando salir o programados."
-                valor={cifra(queue.waiting + queue.active + queue.delayed)}
+                titulo="Cola de avisos"
+                meta="Fuera de servicio por ahora. Ningún aviso se pierde: se guardan en el buzón y salen solos cuando vuelva."
+                valor="—"
+                tono="warn"
               />
-              <Fila
-                titulo="Enviados"
-                meta="Historial reciente de la cola."
-                valor={cifra(queue.completed)}
-              />
-              <Fila
-                titulo="Fallidos en la cola"
-                meta="Agotaron sus intentos de envío."
-                valor={cifra(queue.failed)}
-                tono={queue.failed > 0 ? 'bad' : undefined}
-              />
-            </>
-          ) : (
-            <Fila
-              titulo="Cola de avisos"
-              meta="Fuera de servicio por ahora. Ningún aviso se pierde: se guardan en el buzón y salen solos cuando vuelva."
-              valor="—"
-              tono="warn"
-            />
-          )
-        ) : null}
-        <Fila
-          titulo="Esperando reenvío"
-          meta="No alcanzaron a encolarse; el sistema los reintenta solo."
-          valor={cifra(outbox.pending)}
-          tono={outbox.pending > 0 ? 'warn' : undefined}
-        />
-        <Fila
-          titulo="Fallidos tras reintentos"
-          meta="Se rindió el reenvío automático: hay que reintentarlos a mano."
-          valor={cifra(outbox.failed)}
-          tono={outbox.failed > 0 ? 'bad' : undefined}
-        />
-        <Fila
-          titulo="Reenviados en 24 h"
-          meta="Salieron del buzón sin intervención."
-          valor={cifra(outbox.sent24h)}
-        />
-      </ul>
-      <div className={panel.guardaBarra}>
-        <p role="status" aria-live="polite">
-          {fase.tipo === 'listo' ? fase.mensaje : fallidos === 0 ? 'No hay avisos fallidos.' : ''}
-        </p>
-        <V4Button
-          variant={fallidos > 0 ? 'primary' : 'secondary'}
-          disabled={fallidos === 0 || ocupado}
-          aria-busy={ocupado}
-          onClick={() => setFase({ tipo: 'confirmar' })}
-        >
-          {ocupado
-            ? 'Reintentando'
-            : fallidos > 0
-              ? `Reintentar ${formatCount(fallidos)} ${fallidos === 1 ? 'fallido' : 'fallidos'}`
-              : 'Sin fallidos'}
-        </V4Button>
-      </div>
+            )
+          ) : null}
+          <Fila
+            titulo="Esperando reenvío"
+            meta="No alcanzaron a encolarse; el sistema los reintenta solo."
+            valor={cifra(outbox.pending)}
+            tono={outbox.pending > 0 ? 'warn' : undefined}
+          />
+          <Fila
+            titulo="Fallidos tras reintentos"
+            meta="Se rindió el reenvío automático: hay que reintentarlos a mano."
+            valor={cifra(outbox.failed)}
+            tono={outbox.failed > 0 ? 'bad' : undefined}
+          />
+          <Fila
+            titulo="Reenviados en 24 h"
+            meta="Salieron del buzón sin intervención."
+            valor={cifra(outbox.sent24h)}
+          />
+        </ul>
+        <div className={panel.guardaBarra}>
+          <p role="status" aria-live="polite">
+            {fase.tipo === 'listo' ? fase.mensaje : fallidos === 0 ? 'No hay avisos fallidos.' : ''}
+          </p>
+          <V4Button
+            variant={fallidos > 0 ? 'primary' : 'secondary'}
+            disabled={fallidos === 0 || ocupado}
+            aria-busy={ocupado}
+            onClick={() => setFase({ tipo: 'confirmar' })}
+          >
+            {ocupado
+              ? 'Reintentando'
+              : fallidos > 0
+                ? `Reintentar ${formatCount(fallidos)} ${fallidos === 1 ? 'fallido' : 'fallidos'}`
+                : 'Sin fallidos'}
+          </V4Button>
+        </div>
+      </Tarjeta>
       <Dialogo
         abierto={fase.tipo === 'confirmar'}
         titulo="Reintentar avisos fallidos"
@@ -635,7 +639,7 @@ function Avisos({
       >
         <p className={s.nota}>Los avisos salen a los compradores por correo.</p>
       </Dialogo>
-    </Tarjeta>
+    </>
   );
 }
 

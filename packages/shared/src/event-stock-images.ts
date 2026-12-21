@@ -131,14 +131,14 @@ export const CURATED_MARKETING_CARDS: readonly CuratedMarketingCard[] = [
 /** Fotos de ciudades para tarjetas de la home (fallback por gradiente si no hay match). */
 export const CITY_STOCK_IMAGES: Record<string, string> = {
   'Ciudad de México':
-    'https://images.unsplash.com/photo-1518654842511-9a1f7e4c8735?auto=format&fit=crop&w=800&q=80',
-  CDMX: 'https://images.unsplash.com/photo-1518654842511-9a1f7e4c8735?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1518659526054-190340b32735?auto=format&fit=crop&w=800&q=80',
+  CDMX: 'https://images.unsplash.com/photo-1518659526054-190340b32735?auto=format&fit=crop&w=800&q=80',
   Monterrey:
     'https://images.unsplash.com/photo-1583422409516-2895a77efded?auto=format&fit=crop&w=800&q=80',
   Guadalajara:
-    'https://images.unsplash.com/photo-1595458258940-d09f334b9f58?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1512813195386-6cf811ad3542?auto=format&fit=crop&w=800&q=80',
   Puebla:
-    'https://images.unsplash.com/photo-1585464231875-d8ef2f4d5041?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1518105779142-d975f22f1b0a?auto=format&fit=crop&w=800&q=80',
   Cancún:
     'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80',
   'Playa del Carmen':
@@ -146,8 +146,8 @@ export const CITY_STOCK_IMAGES: Record<string, string> = {
   Tijuana:
     'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&w=800&q=80',
   Querétaro:
-    'https://images.unsplash.com/photo-1469854523086-cc02afe5c880?auto=format&fit=crop&w=800&q=80',
-  León: 'https://images.unsplash.com/photo-1469854523086-cc02afe5c880?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1518105779142-d975f22f1b0a?auto=format&fit=crop&w=800&q=80',
+  León: 'https://images.unsplash.com/photo-1547995886-6dc09384c6e6?auto=format&fit=crop&w=800&q=80',
 };
 
 export function cityStockImage(city: string): string | undefined {

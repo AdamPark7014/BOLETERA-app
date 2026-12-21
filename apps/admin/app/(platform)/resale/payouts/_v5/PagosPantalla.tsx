@@ -8,7 +8,7 @@ import { AdminFrame } from '../../../events/_ticket/AdminFrame';
 import { pesosDeCentavos } from '../../../_listas/dinero';
 import { ListaCabecera } from '../../../_listas/ListaCabecera';
 import { Pantalla, useCarga } from '../../../_listas/Pantalla';
-import { Aviso, Dialogo, Tarjeta, panel } from '../../../_listas/Panel';
+import { Aviso, Dialogo, Tarjeta, Volver, panel } from '../../../_listas/Panel';
 import {
   TOPE_PAGOS,
   clabeCorta,
@@ -93,15 +93,13 @@ function Cuerpo() {
     >
       {datos ? (
         <div className={panel.pila}>
-          <ListaCabecera
-            titulo="Reventa · Pagos a vendedores"
-            accion={
-              <V4Button variant="ghost" onClick={() => void exportar()}>
-                <V4Icon name="download-simple" size={18} />
-                Exportar CSV
-              </V4Button>
-            }
-          />
+          <Volver href="/resale">Reventa</Volver>
+          <ListaCabecera titulo="Pagos a vendedores">
+            <V4Button variant="ghost" onClick={() => void exportar()}>
+              <V4Icon name="download-simple" size={18} />
+              Exportar CSV
+            </V4Button>
+          </ListaCabecera>
 
           <Tarjeta etiqueta="Por depositar">
             <div className={s.resumen}>

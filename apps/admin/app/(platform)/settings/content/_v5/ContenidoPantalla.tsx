@@ -127,18 +127,20 @@ function Cuerpo() {
                 </div>
               </Tarjeta>
 
-              <Tarjeta titulo="Imágenes de la portada">
+              <Tarjeta
+                titulo="Imágenes de la portada"
+                nota="La descripción de cada imagen la leen los lectores de pantalla."
+              >
                 <div className={s.cuerpo}>
                   {ver('portada') ? <Aviso tono="malo">{ver('portada')}</Aviso> : null}
                   {c.portada.map((d, i) => (
-                    <Bloque key={`p${i}`} url={d.url} numero={i + 1}>
-                      <Campo
-                        etiqueta="Enlace"
-                        mono
-                        valor={d.url}
-                        error={ver(`portada.${i}.url`)}
-                        onCambio={(url) => cambiar((a) => cambiarEn(a, 'portada', i, { url }))}
-                      />
+                    <Bloque
+                      key={`p${i}`}
+                      url={d.url}
+                      numero={i + 1}
+                      error={ver(`portada.${i}.url`)}
+                      onUrl={(url) => cambiar((a) => cambiarEn(a, 'portada', i, { url }))}
+                    >
                       <Campo
                         etiqueta="Etiqueta"
                         valor={d.label}
@@ -147,7 +149,6 @@ function Cuerpo() {
                       <Campo
                         etiqueta="Descripción"
                         valor={d.alt}
-                        ayuda="La leen los lectores de pantalla."
                         onCambio={(alt) => cambiar((a) => cambiarEn(a, 'portada', i, { alt }))}
                       />
                     </Bloque>
@@ -161,7 +162,13 @@ function Cuerpo() {
                     <p className={s.vacio}>Sin tarjetas: el sitio muestra las de siempre.</p>
                   ) : null}
                   {c.tarjetas.map((t, i) => (
-                    <Bloque key={`t${i}`} url={t.image} numero={i + 1}>
+                    <Bloque
+                      key={`t${i}`}
+                      url={t.image}
+                      numero={i + 1}
+                      error={ver(`tarjeta.${i}.image`)}
+                      onUrl={(image) => cambiar((a) => cambiarEn(a, 'tarjetas', i, { image }))}
+                    >
                       <div className={panel.dosCampos}>
                         <Campo
                           etiqueta="Título"
@@ -186,13 +193,6 @@ function Cuerpo() {
                         error={ver(`tarjeta.${i}.href`)}
                         onCambio={(href) => cambiar((a) => cambiarEn(a, 'tarjetas', i, { href }))}
                       />
-                      <Campo
-                        etiqueta="Imagen"
-                        mono
-                        valor={t.image}
-                        error={ver(`tarjeta.${i}.image`)}
-                        onCambio={(image) => cambiar((a) => cambiarEn(a, 'tarjetas', i, { image }))}
-                      />
                     </Bloque>
                   ))}
                 </div>
@@ -202,19 +202,19 @@ function Cuerpo() {
                 <div className={`${s.cuerpo} ${s.ciudades}`}>
                   {c.ciudades.map((x, i) => (
                     <div key={x.city} className={s.ciudad}>
-                      <Miniatura url={x.url} ancha />
-                      <Campo
+                      <ImagenEditable
+                        url={x.url}
+                        ancha
                         etiqueta={`Foto de ${x.city}`}
-                        mono
-                        valor={x.url}
                         error={ver(`ciudad.${x.city}`)}
-                        onCambio={(url) =>
+                        onUrl={(url) =>
                           cambiar((a) => ({
                             ...a,
                             ciudades: a.ciudades.map((y, j) => (j === i ? { ...y, url } : y)),
                           }))
                         }
                       />
+                      <strong className={s.nombreCiudad}>{x.city}</strong>
                     </div>
                   ))}
                 </div>
@@ -301,20 +301,96 @@ function Campo({
   );
 }
 
-function Bloque({ url, numero, children }: { url: string; numero: number; children: ReactNode }) {
+function Bloque({
+  url,
+  numero,
+  error,
+  onUrl,
+  children,
+}: {
+  url: string;
+  numero: number;
+  error?: string;
+  onUrl: (url: string) => void;
+  children: ReactNode;
+}) {
   return (
-    <div className={s.bloque}>
-      <Miniatura url={url} numero={numero} />
-      <div className={s.campos}>{children}</div>
+    <ImagenEditable
+      className={s.bloque}
+      url={url}
+      numero={numero}
+      etiqueta="Enlace de la imagen"
+      error={error}
+      onUrl={onUrl}
+    >
+      {children}
+    </ImagenEditable>
+  );
+}
+
+/**
+ * Miniatura con «Cambiar imagen». El enlace en bruto no se enseña: se abre al pedirlo, cuando hay un error
+ * o cuando la imagen no carga (para poder corregirlo). Los campos de al lado entran como hijos.
+ */
+function ImagenEditable({
+  url,
+  numero,
+  ancha,
+  etiqueta,
+  error,
+  onUrl,
+  className,
+  children,
+}: {
+  url: string;
+  numero?: number;
+  ancha?: boolean;
+  etiqueta: string;
+  error?: string;
+  onUrl: (url: string) => void;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [noCarga, setNoCarga] = useState(false);
+  const visible = abierto || Boolean(error) || noCarga;
+  return (
+    <div className={`${s.imagen} ${className ?? ''}`}>
+      <Miniatura url={url} numero={numero} ancha={ancha} onFallo={setNoCarga} />
+      <div className={s.campos}>
+        {children}
+        {visible ? (
+          <Campo etiqueta={etiqueta} mono valor={url} error={error} onCambio={onUrl} />
+        ) : (
+          <V4Button variant="ghost" onClick={() => setAbierto(true)}>
+            <V4Icon name="pencil-simple" size={16} />
+            Cambiar imagen
+          </V4Button>
+        )}
+        {noCarga && !error ? (
+          <small className={s.mal}>La imagen no carga. Revisa el enlace.</small>
+        ) : null}
+      </div>
     </div>
   );
 }
 
 /** Vista previa de una imagen por su enlace. Si no carga, un recuadro neutro: nunca un icono roto. */
-function Miniatura({ url, numero, ancha }: { url: string; numero?: number; ancha?: boolean }) {
+function Miniatura({
+  url,
+  numero,
+  ancha,
+  onFallo,
+}: {
+  url: string;
+  numero?: number;
+  ancha?: boolean;
+  onFallo?: (f: boolean) => void;
+}) {
   const [fallo, setFallo] = useState(false);
   const src = url.trim() ? publicAsset(url.trim()) : null;
   useEffect(() => setFallo(false), [src]);
+  useEffect(() => onFallo?.(fallo), [fallo, onFallo]);
   return (
     <span className={`${s.mini} ${ancha ? s.miniAncha : ''}`}>
       {src && !fallo ? (

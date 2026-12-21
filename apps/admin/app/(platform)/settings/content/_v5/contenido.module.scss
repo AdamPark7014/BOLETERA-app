@@ -32,6 +32,16 @@
 }
 
 // Un bloque = miniatura con su número + los campos de esa imagen o tarjeta.
+.imagen {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.nombreCiudad {
+  font-size: 14px;
+}
+
 .bloque {
   display: grid;
   grid-template-columns: 120px minmax(0, 1fr);
@@ -70,13 +80,17 @@
 
   @include tel {
     width: 100%;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: 21 / 9;
   }
 }
 
 .miniAncha {
   width: 100%;
   aspect-ratio: 16 / 9;
+
+  @include tel {
+    aspect-ratio: 21 / 9;
+  }
 }
 
 .sinImagen {
@@ -107,7 +121,7 @@
 }
 
 .ciudades {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
 
   @include tel {
     grid-template-columns: minmax(0, 1fr);
@@ -279,4 +293,9 @@
   position: sticky;
   bottom: 16px;
   z-index: 2;
+
+  // En el teléfono la barra de pestañas del marco va fija abajo: la de guardar se sube encima de ella.
+  @media (max-width: 1100px) {
+    bottom: calc(88px + env(safe-area-inset-bottom));
+  }
 }

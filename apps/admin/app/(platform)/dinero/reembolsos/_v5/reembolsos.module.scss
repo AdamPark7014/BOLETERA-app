@@ -19,8 +19,13 @@
   display: grid;
   gap: 4px;
   min-width: 0;
+  max-width: 360px;
 
   .evento {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
     font-size: 14px;
     font-weight: 600;
   }
@@ -59,7 +64,10 @@
   span:last-child {
     font-size: 12px;
     color: var(--v4-tx-3);
-    overflow-wrap: anywhere;
+    max-width: 200px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -187,9 +195,45 @@
   display: contents;
 }
 
+.cuandoTel {
+  display: none;
+}
+
+// Teléfono: cada devolución en dos líneas. Folio y comprador con el monto; motivo y fecha con el estado.
+// Las acciones viven en el menú ⋯ (ninguna acción suelta entre los datos).
 @include tel {
-  .celdaOrden {
+  table tbody tr.fila {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 12px 4px 12px 16px;
+  }
+
+  .colOrden {
     grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .celdaOrden {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    max-width: none;
+
+    .evento {
+      display: none;
+    }
+
+    .comprador {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--v4-tx);
+    }
   }
 
   .celdaMonto {
@@ -198,13 +242,92 @@
     text-align: right;
   }
 
-  .celdaMeta {
+  .celdaMotivo {
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--v4-tx-3);
+  }
+
+  .celdaMotivo::before,
+  .celdaEstado::before {
+    content: none !important;
+  }
+
+  .motivo {
+    display: grid;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--v4-tx-2);
+  }
+
+  .cuandoTel {
+    display: inline;
+    color: var(--v4-tx-3);
+  }
+
+  .celdaPedido {
+    display: none !important;
+  }
+
+  .celdaEstado {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  // El td de acciones deja de ser caja: su menú y su confirmación se acomodan en la rejilla de la fila.
+  .accion {
+    display: contents;
+  }
+
+  .menuTel {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .confirmaTel {
+    grid-column: 1 / -1;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .errorFila {
     grid-column: 1 / -1;
   }
 
-  .accion {
+  .detalleTel {
     grid-column: 1 / -1;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--v4-line);
+  }
+
+  // Transferencias: boleto y evento con el estado; abajo, el QR anterior.
+  .folio {
+    white-space: nowrap;
+  }
+
+  .transEstado {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .transEstado::before {
+    content: none !important;
+  }
+
+  .transQr {
+    grid-column: 1 / -1;
+    grid-row: 2;
     text-align: left;
+    font-size: 12px;
+    color: var(--v4-tx-3);
   }
 }
 

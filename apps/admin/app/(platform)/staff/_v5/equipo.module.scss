@@ -26,12 +26,45 @@
 
   @include tel {
     .celdaPersona {
-      grid-column: 1 / -1;
+      grid-column: 1;
+      grid-row: 1;
     }
 
     .celdaAccion {
-      grid-column: 1 / -1;
-      text-align: left;
+      grid-column: 2;
+      grid-row: 1;
+      margin: -8px -12px 0 0;
+    }
+
+    .celdaRol {
+      grid-column: 1;
+      grid-row: 2;
+      min-width: 0;
+    }
+
+    .celdaAcceso {
+      grid-column: 2;
+      grid-row: 2;
+      align-self: center;
+      white-space: nowrap;
+    }
+
+    .celdaRol select {
+      width: 100%;
+    }
+
+    // Nombre y correo en una línea cada uno; el rótulo del rol y del acceso sobra: el selector ya dice el rol.
+    .celdaPersona div div > strong,
+    .celdaPersona div div > span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .celdaRol::before,
+    .celdaAcceso::before {
+      content: none !important;
     }
   }
 }

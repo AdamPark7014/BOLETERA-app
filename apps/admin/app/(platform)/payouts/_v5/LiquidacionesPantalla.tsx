@@ -158,13 +158,12 @@ function Contenido({
       <ListaCabecera
         titulo="Liquidaciones"
         subtitulo="Una liquidación por mes cerrado: bruto, comisión y neto a transferir."
-        accion={
-          <span className={s.avisoAuto}>
-            <V4Icon name="bell" size={16} />
-            Aviso automático <strong>Apagado</strong>
-          </span>
-        }
-      />
+      >
+        <span className={s.avisoAuto}>
+          <V4Icon name="bell" size={16} />
+          Aviso automático <strong>Apagado</strong>
+        </span>
+      </ListaCabecera>
       {r.variasMonedas ? (
         <Aviso tono="atencion">
           Hay ventas en varias monedas: los importes no se suman entre sí.

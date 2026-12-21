@@ -11,6 +11,7 @@ import { pesos } from '../../../_listas/dinero';
 import { fechaHoraMx } from '../../../_listas/fechas';
 import { ListaCabecera } from '../../../_listas/ListaCabecera';
 import { Pantalla, useCarga } from '../../../_listas/Pantalla';
+import { MenuFila, type AccionMenu } from '../../../_listas/MenuFila';
 import { Aviso, Tarjeta, panel } from '../../../_listas/Panel';
 import {
   actorLabel,
@@ -144,21 +145,20 @@ function Contenido({
       <ListaCabecera
         titulo="Reembolsos"
         subtitulo="Devoluciones por cerrar, transferencias de boletos y plazos."
-        accion={
-          <span className={s.resumen}>
-            <V4Tag tone={resumen.pendientes > 0 ? 'warn' : 'ok'}>
-              {resumen.pendientes === 0
-                ? 'Sin pendientes'
-                : `${resumen.pendientes} ${resumen.pendientes === 1 ? 'pendiente' : 'pendientes'}`}
-            </V4Tag>
-            {resumen.pendientes > 0 ? (
-              <>
-                por devolver <strong>{pesos(resumen.porDevolver)}</strong>
-              </>
-            ) : null}
-          </span>
-        }
-      />
+      >
+        <span className={s.resumen}>
+          <V4Tag tone={resumen.pendientes > 0 ? 'warn' : 'ok'}>
+            {resumen.pendientes === 0
+              ? 'Sin pendientes'
+              : `${resumen.pendientes} ${resumen.pendientes === 1 ? 'pendiente' : 'pendientes'}`}
+          </V4Tag>
+          {resumen.pendientes > 0 ? (
+            <>
+              por devolver <strong>{pesos(resumen.porDevolver)}</strong>
+            </>
+          ) : null}
+        </span>
+      </ListaCabecera>
 
       <Tarjeta
         titulo="Devoluciones"
@@ -220,7 +220,7 @@ function Contenido({
                 </thead>
                 <tbody>
                   {datos.transferencias.map((t) => (
-                    <tr key={t.id}>
+                    <tr key={t.id} className={s.fila}>
                       <td>
                         <div className={s.celdaOrden}>
                           <span className={s.folio}>{t.folio}</span>
@@ -229,12 +229,15 @@ function Contenido({
                           ) : null}
                         </div>
                       </td>
-                      <td data-etiqueta="Estado">
+                      <td className={s.transEstado} data-etiqueta="Estado">
                         <V4Tag tone={tonoTransferencia(t.status) as V4Tone}>
                           {transferStatusLabel(t.status)}
                         </V4Tag>
                       </td>
-                      <td className={panel.num} data-etiqueta="QR anterior anulado">
+                      <td
+                        className={`${panel.num} ${s.transQr}`}
+                        data-etiqueta="QR anterior anulado"
+                      >
                         {t.keyEpoch > 0 ? 'Sí' : 'No'}
                       </td>
                     </tr>
@@ -271,11 +274,27 @@ function Devolucion({
   onCompleta: () => void;
 }) {
   const [confirmando, setConfirmando] = useState(false);
+  const [detalleAbierto, setDetalleAbierto] = useState(false);
   const [ocupada, setOcupada] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const accion = accionDe(d.status, puedeReembolsar);
   const cerradaPor = actorLabel(d.processedBy);
   const pidio = actorLabel(d.requestedBy);
+  const tieneDetalle = Boolean(d.processedAt || d.notes);
+  const accionesMenu: AccionMenu[] = [
+    ...(tieneDetalle
+      ? [
+          {
+            texto: detalleAbierto ? 'Ocultar detalle' : 'Ver detalle',
+            onClick: () => setDetalleAbierto((v) => !v),
+          },
+        ]
+      : []),
+    ...(accion === 'completar'
+      ? [{ texto: 'Marcar completo', onClick: () => setConfirmando(true) }]
+      : []),
+    { texto: 'Ver orden', href: enlaceOrden(d.publicId) },
+  ];
 
   async function completar() {
     if (ocupada || accion !== 'completar') return;
@@ -294,19 +313,26 @@ function Devolucion({
   }
 
   return (
-    <tr>
-      <td className={s.celdaOrden}>
+    <tr className={s.fila}>
+      <td className={s.colOrden}>
         <div className={s.celdaOrden}>
           <span className={s.folio}>{d.publicId}</span>
-          {d.eventTitle ? <span className={s.evento}>{d.eventTitle}</span> : null}
+          {d.eventTitle ? (
+            <span className={s.evento} title={d.eventTitle}>
+              {d.eventTitle}
+            </span>
+          ) : null}
           {d.buyerName ? <span className={s.comprador}>{d.buyerName}</span> : null}
         </div>
       </td>
-      <td className={s.celdaMeta} data-etiqueta="Motivo">
+      <td className={`${s.celdaMeta} ${s.celdaMotivo}`} data-etiqueta="Motivo">
         <div className={s.motivo}>
-          {reasonLabel(d.reason)}
-          {d.processedAt || d.notes ? (
-            <details className={panel.mas}>
+          <span className={s.motivoTexto}>
+            {reasonLabel(d.reason)}
+            <span className={s.cuandoTel}> · {cuandoCorto(d.requestedAt)}</span>
+          </span>
+          {tieneDetalle ? (
+            <details className={`${panel.mas} ${panel.soloEscritorio}`}>
               <summary>Ver detalle</summary>
               {d.processedAt ? (
                 <p className={s.detalle}>
@@ -319,31 +345,57 @@ function Devolucion({
           ) : null}
         </div>
       </td>
-      <td className={s.celdaMeta} data-etiqueta="Pedido">
+      <td className={`${s.celdaMeta} ${s.celdaPedido}`} data-etiqueta="Pedido">
         <div className={s.pedido}>
           <span>{cuandoCorto(d.requestedAt)}</span>
-          {pidio ? <span>por {pidio}</span> : null}
+          {pidio ? <span title={pidio}>por {pidio}</span> : null}
         </div>
       </td>
-      <td className={s.celdaMeta} data-etiqueta="Estado">
+      <td className={`${s.celdaMeta} ${s.celdaEstado}`} data-etiqueta="Estado">
         <V4Tag tone={tonoDevolucion(d.status) as V4Tone}>{refundStatusLabel(d.status)}</V4Tag>
       </td>
-      <td className={`${panel.num} ${panel.fuerte} ${s.celdaMonto}`}>− {pesos(d.amount)}</td>
-      <td className={`${s.accion}`}>
-        {accion === 'completar' ? (
-          confirmando ? (
+      <td className={`${panel.num} ${panel.fuerte} ${s.celdaMonto}`}>−{pesos(d.amount)}</td>
+      <td className={s.accion}>
+        <div className={panel.soloEscritorio}>
+          {accion === 'completar' ? (
+            confirmando ? (
+              <V4Button variant="danger" disabled={ocupada} onClick={() => void completar()}>
+                {ocupada ? 'Marcando' : `Confirmar ${pesos(d.amount)}`}
+              </V4Button>
+            ) : (
+              <V4Button variant="secondary" onClick={() => setConfirmando(true)}>
+                Marcar completo
+              </V4Button>
+            )
+          ) : accion === 'orden' ? (
+            <Link className={panel.accionTexto} href={enlaceOrden(d.publicId)}>
+              Ver orden
+            </Link>
+          ) : null}
+        </div>
+        <div className={`${panel.soloTel} ${s.menuTel}`}>
+          <MenuFila etiqueta={`Acciones de ${d.publicId}`} acciones={accionesMenu} />
+        </div>
+        {detalleAbierto && tieneDetalle ? (
+          <div className={`${panel.soloTel} ${s.detalleTel}`}>
+            {d.processedAt ? (
+              <p className={s.detalle}>
+                Cerrado {fechaHoraMx(d.processedAt)}
+                {cerradaPor ? ` por ${cerradaPor}` : ''}
+              </p>
+            ) : null}
+            {d.notes ? <p className={s.detalle}>Nota: {d.notes}</p> : null}
+          </div>
+        ) : null}
+        {confirmando && accion === 'completar' ? (
+          <div className={`${panel.soloTel} ${s.confirmaTel}`}>
             <V4Button variant="danger" disabled={ocupada} onClick={() => void completar()}>
               {ocupada ? 'Marcando' : `Confirmar ${pesos(d.amount)}`}
             </V4Button>
-          ) : (
-            <V4Button variant="secondary" onClick={() => setConfirmando(true)}>
-              Marcar completo
+            <V4Button variant="ghost" disabled={ocupada} onClick={() => setConfirmando(false)}>
+              Cancelar
             </V4Button>
-          )
-        ) : accion === 'orden' ? (
-          <Link className={panel.accionTexto} href={enlaceOrden(d.publicId)}>
-            Ver orden
-          </Link>
+          </div>
         ) : null}
         {error ? (
           <p className={s.errorFila} role="alert">
@@ -466,7 +518,7 @@ function Plazos({
         <p>
           {cierre !== original.settlement || politica.settlementSaved
             ? 'Plazo para enviar la devolución. El correo y la web leen este número.'
-            : 'Sin plazo guardado. Vacío, el correo y la web siguen con este plazo.'}
+            : 'Es el plazo de siempre. Cámbialo si cierras las devoluciones antes o después.'}
         </p>
         {puedeEditar ? (
           <Paso
@@ -482,7 +534,7 @@ function Plazos({
         <p>
           {banco !== original.bank || politica.bankSaved
             ? 'Techo del banco emisor, en días hábiles. No se descuentan los festivos.'
-            : 'Sin plazo guardado. Vacío, el techo del banco sigue en este plazo. No se descuentan los festivos.'}
+            : 'Es el plazo de siempre. Cámbialo si tu banco tarda más. No se descuentan los festivos.'}
         </p>
         {puedeEditar ? (
           <Paso
@@ -498,7 +550,7 @@ function Plazos({
         <p>
           {transferencia !== original.transfer || politica.transferSaved
             ? 'La oferta nueva caduca en este plazo, en días corridos. Las que ya salieron conservan su fecha.'
-            : 'Sin plazo guardado. Vacío, la oferta nueva caduca en este plazo, en días corridos.'}
+            : 'Es el plazo de siempre, en días corridos. Cámbialo si quieres dar más o menos tiempo.'}
         </p>
         {puedeEditar ? (
           <Paso

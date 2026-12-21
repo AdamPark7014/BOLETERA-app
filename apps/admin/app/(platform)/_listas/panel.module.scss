@@ -98,7 +98,7 @@
 
 .cifra {
   display: grid;
-  align-content: center;
+  align-content: start;
   gap: 4px;
   min-width: 0;
   padding: 20px 24px;
@@ -280,6 +280,7 @@
 
 .campo {
   display: grid;
+  align-content: start;
   gap: 8px;
   min-width: 0;
 
@@ -345,6 +346,10 @@
     text-align: left;
     white-space: nowrap;
     @include etiqueta;
+
+    &.num {
+      text-align: right;
+    }
 
     &:first-child {
       padding-left: 24px;
@@ -891,5 +896,38 @@
     text-align: center;
     font: 700 16px/1 var(--v4-f-text);
     font-variant-numeric: tabular-nums;
+  }
+}
+
+// Enlace de regreso sobre el título.
+.volver {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  margin: 0 0 4px -4px;
+  color: var(--v4-tx-2);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  @include foco;
+
+  &:hover {
+    color: var(--v4-tx);
+  }
+}
+
+// Mitades de una celda: la acción suelta va en escritorio; en el teléfono la misma acción vive en el menú ⋯.
+.soloEscritorio {
+  @include tel {
+    display: none;
+  }
+}
+
+.soloTel {
+  display: none;
+
+  @include tel {
+    display: inline-flex;
   }
 }

@@ -1,0 +1,76 @@
+@use './base' as *;
+
+.menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.boton {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--v4-tx-2);
+  cursor: pointer;
+  @include foco;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: var(--v4-sunk);
+    color: var(--v4-tx);
+  }
+}
+
+.lista {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  display: grid;
+  min-width: 208px;
+  padding: 8px;
+  border: 1px solid var(--v4-line);
+  border-radius: var(--v4-r-md);
+  background: var(--v4-card);
+  box-shadow: 0 16px 40px rgb(11 11 15 / 18%);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--v4-tx);
+  font: 600 14px/1.2 var(--v4-f-text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  @include foco;
+
+  &:hover:not(:disabled) {
+    background: var(--v4-sunk);
+  }
+
+  &:disabled {
+    color: var(--v4-tx-4);
+    cursor: not-allowed;
+  }
+}
+
+.peligro {
+  color: var(--v4-bad-text, var(--v4-bad));
+}
+
+.linea {
+  height: 1px;
+  margin: 4px 0;
+  border: 0;
+  background: var(--v4-line);
+}

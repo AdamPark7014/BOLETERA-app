@@ -1,11 +1,22 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { V4Avatar, V4Button, V4Card, V4Icon, V4Skeleton } from '@boletera/ui';
 import styles from './panel.module.scss';
 import { useHoja } from './useHoja';
 
 export { styles as panel };
+
+/** Enlace de regreso sobre el título de una pantalla que cuelga de otra. */
+export function Volver({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className={styles.volver}>
+      <V4Icon name="caret-left" size={16} />
+      {children}
+    </Link>
+  );
+}
 
 /** Tarjeta con título, nota y acción a la derecha. `plana` quita el relleno inferior (tablas que llegan al borde). */
 export function Tarjeta({

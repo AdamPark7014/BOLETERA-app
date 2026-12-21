@@ -333,7 +333,7 @@ function Contenido({
                 </ul>
               )}
             </Tarjeta>
-            <Tarjeta titulo="Compradores frecuentes" plana>
+            <Tarjeta titulo="Los que más compran" plana>
               <ul className={s.personas}>
                 {resumen.mejores.map((c) => (
                   <li key={c.email} className={s.personaFila}>

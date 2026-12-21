@@ -9,6 +9,7 @@ import { useSession } from '../../events/_shared/api-state';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { ListaCabecera } from '../../_listas/ListaCabecera';
 import { Pantalla, useCarga } from '../../_listas/Pantalla';
+import { CampoFecha, CampoImporte } from '../../_listas/CamposLista';
 import { Aviso, Contador, Dialogo, panel } from '../../_listas/Panel';
 import {
   altaVacia,
@@ -336,17 +337,20 @@ function Formulario({
           onChange={(e) => onCambio({ nombre: e.target.value })}
         />
       </label>
-      <label className={panel.campo}>
-        <span>Clave</span>
-        <input
-          className={panel.mono}
-          value={b.clave}
-          readOnly={sol}
-          autoComplete="off"
-          onChange={(e) => onCambio({ clave: e.target.value })}
-        />
-        <small>Única en la organización.</small>
-      </label>
+      <details className={`${panel.mas} ${s.ancho}`}>
+        <summary>Avanzado</summary>
+        <label className={`${panel.campo} ${s.avanzado}`}>
+          <span>Clave</span>
+          <input
+            className={panel.mono}
+            value={b.clave}
+            readOnly={sol}
+            autoComplete="off"
+            onChange={(e) => onCambio({ clave: e.target.value })}
+          />
+          <small>Única en la organización.</small>
+        </label>
+      </details>
       <label className={`${panel.campo} ${s.ancho}`}>
         <span>Descripción</span>
         <input
@@ -377,38 +381,27 @@ function Formulario({
           <span aria-hidden="true" className={s.pista} />
           <span>{b.activo ? 'Sí' : 'No'}</span>
         </label>
-        <small>Apagado, no se vende.</small>
+        <small>{b.activo ? 'Se vende en la tienda.' : 'Apagado: no se vende.'}</small>
       </div>
-      <label className={panel.campo}>
-        <span>Desde</span>
-        <input
-          type="datetime-local"
-          value={b.desde}
-          readOnly={sol}
-          onChange={(e) => onCambio({ desde: e.target.value })}
-        />
-      </label>
-      <label className={panel.campo}>
-        <span>Hasta</span>
-        <input
-          type="datetime-local"
-          value={b.hasta}
-          readOnly={sol}
-          onChange={(e) => onCambio({ hasta: e.target.value })}
-        />
-      </label>
-      <label className={panel.campo}>
-        <span>Precio</span>
-        <input
-          type="number"
-          inputMode="decimal"
-          min={0}
-          step="0.01"
-          value={b.precio}
-          readOnly={sol}
-          onChange={(e) => onCambio({ precio: e.target.value })}
-        />
-      </label>
+      <CampoFecha
+        etiqueta="Desde"
+        valor={b.desde}
+        soloLectura={sol}
+        onCambio={(desde) => onCambio({ desde })}
+      />
+      <CampoFecha
+        etiqueta="Hasta"
+        valor={b.hasta}
+        soloLectura={sol}
+        onCambio={(hasta) => onCambio({ hasta })}
+      />
+      <CampoImporte
+        etiqueta="Precio"
+        valor={b.precio}
+        soloLectura={sol}
+        sufijo={b.moneda}
+        onCambio={(precio) => onCambio({ precio })}
+      />
       <label className={panel.campo}>
         <span>Moneda</span>
         <select
@@ -592,37 +585,28 @@ function NuevoAbono({
             />
             {ver('temporada') ? <small className={s.mal}>{ver('temporada')}</small> : null}
           </label>
-          <label className={panel.campo}>
-            <span>Precio (MXN)</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="0.01"
-              value={alta.precio}
-              onChange={(e) => poner('precio', e.target.value)}
-            />
-            {ver('precio') ? <small className={s.mal}>{ver('precio')}</small> : null}
-          </label>
+          <CampoImporte
+            etiqueta="Precio"
+            valor={alta.precio}
+            sufijo="MXN"
+            error={ver('precio')}
+            onCambio={(v) => poner('precio', v)}
+          />
         </div>
         <div className={panel.dosCampos}>
-          <label className={panel.campo}>
-            <span>Empieza</span>
-            <input
-              type="date"
-              value={alta.desde}
-              onChange={(e) => poner('desde', e.target.value)}
-            />
-          </label>
-          <label className={panel.campo}>
-            <span>Termina</span>
-            <input
-              type="date"
-              value={alta.hasta}
-              onChange={(e) => poner('hasta', e.target.value)}
-            />
-            {ver('hasta') ? <small className={s.mal}>{ver('hasta')}</small> : null}
-          </label>
+          <CampoFecha
+            etiqueta="Empieza"
+            conHora={false}
+            valor={alta.desde}
+            onCambio={(v) => poner('desde', v)}
+          />
+          <CampoFecha
+            etiqueta="Termina"
+            conHora={false}
+            valor={alta.hasta}
+            error={ver('hasta')}
+            onCambio={(v) => poner('hasta', v)}
+          />
         </div>
         {error ? <Aviso tono="malo">{error}</Aviso> : null}
       </form>

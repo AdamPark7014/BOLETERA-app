@@ -1,0 +1,112 @@
+@use './base' as *;
+
+// Campos del kit que se leen con el formato del panel (importe en pesos, fecha en español).
+
+.etiqueta {
+  @include etiqueta;
+}
+
+.mal {
+  color: var(--v4-bad-text, var(--v4-bad));
+}
+
+// ------------------------------------------------------------------ importe
+
+.importe {
+  position: relative;
+  display: block;
+
+  // El estilo de `.campo input` ya trae borde y alto; aquí solo se hace sitio al prefijo y al sufijo.
+  .numero {
+    padding-left: 32px;
+    padding-right: 56px;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.prefijo,
+.sufijo {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--v4-tx-3);
+  font: 600 14px/1 var(--v4-f-text);
+  pointer-events: none;
+}
+
+.prefijo {
+  left: 16px;
+}
+
+.sufijo {
+  right: 16px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+// ------------------------------------------------------------------ fecha
+
+.fecha {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--lista-campo, var(--v4-line-2));
+  border-radius: var(--v4-r-md);
+  background: var(--v4-card);
+  color: var(--v4-tx);
+  font: 500 16px/1 var(--v4-f-text);
+
+  &:hover:not(.fechaFija) {
+    border-color: var(--v4-tx-4);
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--v4-gold-deep);
+    outline-offset: 1px;
+    border-color: transparent;
+  }
+
+  @include fino {
+    min-height: 40px;
+  }
+}
+
+.fechaFija {
+  background: var(--v4-sunk);
+}
+
+.fechaTexto,
+.fechaVacia {
+  @include truncar;
+}
+
+.fechaVacia {
+  color: var(--v4-tx-3);
+}
+
+// El campo nativo cubre el recuadro entero y no se ve. Sin borde ni anillo propio: el anillo es el del recuadro.
+.fecha .fechaNativa {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  opacity: 0;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 0;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}
