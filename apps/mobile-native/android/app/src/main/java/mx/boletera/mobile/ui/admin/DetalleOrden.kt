@@ -408,7 +408,7 @@ fun textoDeReembolso(folio: String, metodo: String?, deTaquilla: Boolean): Strin
             "aquí solo queda la solicitud y no se puede deshacer."
     }
 
-/** Un dato de contacto del comprador con su ícono: el correo o el teléfono a donde van los botones de arriba. */
+/** Un dato de contacto del comprador con su ícono: el correo o el teléfono a donde van los botones de más abajo. */
 @Composable
 private fun DatoDeContacto(icono: androidx.compose.ui.graphics.vector.ImageVector, texto: String) {
     val piel = LocalPiel.current
