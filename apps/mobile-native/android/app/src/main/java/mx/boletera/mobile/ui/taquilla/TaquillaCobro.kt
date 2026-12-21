@@ -1,14 +1,18 @@
 package mx.boletera.mobile.ui.taquilla
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -21,9 +25,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -42,20 +49,17 @@ import mx.boletera.mobile.ui.comun.Ph
 private class AccionDeCobro(val texto: String, val habilitada: Boolean, val onClick: () -> Unit)
 
 /**
- * Cobro: efectivo con cambio, tarjeta con referencia opcional, mixto (parte en efectivo, el resto con tarjeta)
- * y cortesía autorizada. El total y su desglose vienen del servidor; aquí solo se leen.
+ * Cobrar (rediseño 20-12-2026, pantalla 10): una PÁGINA, no una hoja. Flecha y «Cobrar» arriba; el método (Efectivo, Tarjeta, Mixto)
+ * en la misma pantalla; «Total a cobrar» en grande; en efectivo «¿Con cuánto paga?» con billetes sugeridos y el CAMBIO grande y en
+ * verde ANTES de confirmar; abajo, fija, UNA pastilla «Confirmar cobro $X». Cancelar es la flecha (o Atrás): no hay un segundo botón.
  *
- * El método se elige aquí arriba, siempre a la vista, y cada venta nueva parte de Efectivo (TQ-B2): así no se cobra
- * con el método de la venta anterior ni queda inalcanzable con letra grande u horizontal. Confirmar y Cancelar viven
- * en el pie fijo (TQ-G3): no se pierden al desplazar el teclado.
- *
- * Con tarjeta o mixto la cifra que se teclea en la terminal del banco no se enseña hasta que el servidor la confirma
- * para esta venta y esta forma de pago (TQ-A4-01/02): el botón queda apagado y dice por qué.
- *
- * Teléfono acostado (TQ-A4-05): dos columnas, para que las fichas de efectivo y «Cambio» no queden bajo el pie fijo.
+ * Sigue valiendo todo lo de antes: cada venta nueva parte de Efectivo (TQ-B2); con tarjeta o mixto la cifra de la terminal no se
+ * enseña hasta que el servidor la calcula para esta venta y forma de pago (TQ-A4-01/02) y el botón dice por qué está apagado;
+ * lugares apartados con su cuenta regresiva (T8); «la terminal ya cobró» sin cobrar dos veces; referencia de la terminal; cortesía
+ * con PIN. Teléfono acostado (TQ-A4-05): dos columnas y el pie en una fila, para que las fichas y el cambio no queden bajo el botón.
  */
 @Composable
-internal fun HojaDeCobro(vm: TaquillaViewModel) {
+internal fun PantallaDeCobro(vm: TaquillaViewModel) {
     val piel = LocalPiel.current
     val disp = rememberDisposicion()
     val cot = vm.cotizacion as? Cotizacion.Lista ?: return
@@ -76,10 +80,10 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
         apartadoActual == EstadoApartado.Apartando -> AccionDeCobro("Apartando lugares…", false) {}
         venta.cortesia -> AccionDeCobro("Registrar cortesía", true) { vm.confirmarCobro("") }
         !confirmado -> AccionDeCobro(textoEspera, false) {}
-        // Un solo texto a cualquier tamaño de letra (A6-TAQUILLA-05): «Cobrar $450.00» cabe en un renglón también a 2.0.
+        // Un solo texto a cualquier tamaño de letra (A6-TAQUILLA-05): «Confirmar cobro $450.00» cabe en dos renglones a 2.0.
         venta.metodo == MetodoPago.EFECTIVO && sinSenalEstimado ->
-            AccionDeCobro("Cobrar ${dinero(total)} · sin señal", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
-        venta.metodo == MetodoPago.EFECTIVO -> AccionDeCobro("Cobrar ${dinero(total)}", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
+            AccionDeCobro("Confirmar cobro ${dinero(total)} · sin señal", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
+        venta.metodo == MetodoPago.EFECTIVO -> AccionDeCobro("Confirmar cobro ${dinero(total)}", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
         venta.metodo == MetodoPago.MIXTO -> AccionDeCobro("Aprobada: registrar venta mixta", faltaMixto == null) { vm.confirmarCobro("", total) }
         else -> AccionDeCobro("Aprobada: registrar venta", true) { vm.confirmarCobro("", total) }
     }
@@ -89,136 +93,244 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
     // para que a letra 2.0 no quede a medias detrás de él (A6-TAQUILLA-05).
     val filaCambio: (@Composable () -> Unit)? = if (venta.metodo == MetodoPago.EFECTIVO && !venta.cortesia) {
         {
-            if (cambio.suficiente) FilaMonto("Cambio", dinero(cambio.cambio), color = piel.exito, grande = true, destacada = true)
-            else FilaMonto("Faltan", dinero(cambio.falta), color = piel.peligro, grande = true, destacada = true)
+            if (cambio.suficiente) TarjetaDeCambio("Cambio", dinero(cambio.cambio), dinero(cambio.recibido), piel.exito)
+            else TarjetaDeCambio("Faltan", dinero(cambio.falta), dinero(cambio.recibido), piel.peligro)
         }
     } else null
 
-    HojaInferior(onCerrar = vm::cerrarCobro, pie = { PieDeCobro(vm, accion, filaCambio) }) {
-        if (vm.terminalYaCobro) {
-            Texto(
-                "La terminal del banco ya cobró esta venta; solo falta registrarla. No la cobres otra vez.",
-                color = piel.aviso,
-                peso = FontWeight.SemiBold,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-        }
-        // T8: lugares apartados con su cuenta regresiva (o por qué no se pudo apartar).
-        LineaDeApartado(vm)
-        when {
-            venta.cortesia -> {
-                Texto("Cortesía", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
-                FilaMonto("Valor de los boletos", dinero(total), grande = true)
-                FilaMonto("Se cobra", dinero(0.0), color = piel.exito, grande = true)
-                Texto("Motivo: ${venta.motivoCortesia}. Queda registrada con tu nombre y el PIN del gerente.", color = piel.tintaSuave)
-            }
-            venta.metodo == MetodoPago.EFECTIVO -> {
-                val izquierda: @Composable ColumnScope.() -> Unit = {
-                    EncabezadoDeCobro(vm, compacto = disp.apaisado)
-                    FilaMonto("Total", dinero(total), grande = true)
-                    cot.desgloseSiAporta()?.let { Texto(it.sinCifrasHuerfanas(), color = piel.tintaSuave, maxLineas = 2) }
-                    EstadoDelTotal(vm)
-                    FilaMonto(
-                        "Recibido",
-                        dinero(cambio.recibido),
-                        color = if (recibidoTexto.isBlank()) piel.tintaSuave else piel.acento,
-                        grande = true,
+    // Atrás (gesto o botón) cancela el cobro, igual que la flecha; no se puede mientras se registra.
+    BackHandler(enabled = !enCurso) { vm.cerrarCobro() }
+
+    val cuerpo: @Composable () -> Unit = {
+        Column(Modifier.fillMaxSize()) {
+            BarraDeCobrar(vm, apaisado = disp.apaisado, conSelector = !venta.cortesia)
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 16.dp),
+            ) {
+                if (vm.terminalYaCobro) {
+                    Texto(
+                        "La terminal del banco ya cobró esta venta; solo falta registrarla. No la cobres otra vez.",
+                        color = piel.aviso,
+                        peso = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
-                val derecha: @Composable ColumnScope.() -> Unit = {
-                    val fichas = opcionesEfectivoRapido(total).map { monto ->
-                        val esExacto = Math.abs(monto - total) < 0.005
-                        val recibidoActual = if (recibidoTexto.isBlank()) total else (montoDeTexto(recibidoTexto) ?: -1.0)
-                        Ficha(if (esExacto) "Exacto" else billete(monto), Math.abs(recibidoActual - monto) < 0.005) {
-                            recibidoTexto = if (esExacto) "" else monto.toString().removeSuffix(".0")
-                            otroMonto = false
+                // T8: lugares apartados con su cuenta regresiva (o por qué no se pudo apartar).
+                LineaDeApartado(vm)
+                when {
+                    venta.cortesia -> {
+                        Texto("Cortesía", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
+                        FilaMonto("Valor de los boletos", dinero(total), grande = true)
+                        FilaMonto("Se cobra", dinero(0.0), color = piel.exito, grande = true)
+                        Texto("Motivo: ${venta.motivoCortesia}. Queda registrada con tu nombre y el PIN del gerente.", color = piel.tintaSuave)
+                    }
+                    venta.metodo == MetodoPago.EFECTIVO -> {
+                        val izquierda: @Composable ColumnScope.() -> Unit = {
+                            EncabezadoDelTotal(vm, cot, mostrarTotal = true)
                         }
-                    } + Ficha("Otro", otroMonto) { otroMonto = !otroMonto }
-                    FilasDeFichas(fichas)
-                    if (otroMonto) {
-                        Spacer(Modifier.height(4.dp))
-                        TecladoNumerico(onTecla = { recibidoTexto = teclear(recibidoTexto, it) })
-                    }
-                }
-                DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
-            }
-            venta.metodo == MetodoPago.MIXTO -> {
-                val efectivo = venta.efectivoMixto ?: 0.0
-                val tarjeta = redondear2(total - efectivo)
-                val izquierda: @Composable ColumnScope.() -> Unit = {
-                    EncabezadoDeCobro(vm, compacto = disp.apaisado)
-                    FilaMonto("Total", if (confirmado) dinero(total) else "…", grande = true)
-                    EstadoDelTotal(vm)
-                    Texto("¿Cuánto paga en efectivo? El resto va a la tarjeta.", color = piel.tintaSuave)
-                    Spacer(Modifier.height(6.dp))
-                    FilaMonto("Efectivo", montoTecleado(vm.efectivoMixtoTexto), grande = true)
-                    FilaMonto(
-                        "Tarjeta (el resto)",
-                        if (confirmado) dinero(maxOf(0.0, tarjeta)) else "…",
-                        color = piel.tinta,
-                        grande = true,
-                    )
-                }
-                val derecha: @Composable ColumnScope.() -> Unit = {
-                    // Atajos de efectivo y «Otro monto»: el teclado solo se abre si hace falta (TQ-G3).
-                    val actual = montoDeTexto(vm.efectivoMixtoTexto)
-                    val fichas = opcionesEfectivoMixto(total).map { monto ->
-                        Ficha(billete(monto), actual != null && Math.abs(actual - monto) < 0.005) {
-                            vm.cambiarEfectivoMixto(monto.toString().removeSuffix(".0"))
-                            otroMixto = false
+                        val derecha: @Composable ColumnScope.() -> Unit = {
+                            Texto("¿Con cuánto paga?", tamano = 20.sp, peso = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp))
+                            val fichas = opcionesEfectivoRapido(total).map { monto ->
+                                val esExacto = Math.abs(monto - total) < 0.005
+                                val recibidoActual = if (recibidoTexto.isBlank()) total else (montoDeTexto(recibidoTexto) ?: -1.0)
+                                Ficha(if (esExacto) "Exacto" else billete(monto), Math.abs(recibidoActual - monto) < 0.005) {
+                                    recibidoTexto = if (esExacto) "" else monto.toString().removeSuffix(".0")
+                                    otroMonto = false
+                                }
+                            } + Ficha("Otro monto", otroMonto) { otroMonto = !otroMonto }
+                            FilasDeFichas(fichas)
+                            if (otroMonto) {
+                                Spacer(Modifier.height(4.dp))
+                                TecladoNumerico(onTecla = { recibidoTexto = teclear(recibidoTexto, it) })
+                            }
                         }
-                    } + Ficha("Otro", otroMixto) { otroMixto = !otroMixto }
-                    FilasDeFichas(fichas)
-                    if (otroMixto) {
-                        Spacer(Modifier.height(4.dp))
-                        TecladoNumerico(onTecla = { vm.cambiarEfectivoMixto(teclear(vm.efectivoMixtoTexto, it)) })
+                        DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
                     }
-                    faltaMixto?.let { Texto(it, color = piel.aviso, modifier = Modifier.padding(top = 8.dp)) }
-                    Spacer(Modifier.height(8.dp))
-                    CampoReferenciaTarjeta(vm)
-                    Spacer(Modifier.height(8.dp))
-                    if (confirmado) {
-                        // Una línea: si el total de la orden cambia, el aviso de arriba (avisoDeTotal) dice cuánto ajustar.
-                        Texto("Cobra ${dinero(maxOf(0.0, tarjeta))} en la terminal y toca cuando diga «Aprobada».", color = piel.tintaSuave)
+                    venta.metodo == MetodoPago.MIXTO -> {
+                        val efectivo = venta.efectivoMixto ?: 0.0
+                        val tarjeta = redondear2(total - efectivo)
+                        val izquierda: @Composable ColumnScope.() -> Unit = {
+                            EncabezadoDelTotal(vm, cot, mostrarTotal = confirmado)
+                            Spacer(Modifier.height(12.dp))
+                            Texto("¿Cuánto paga en efectivo? El resto va a la tarjeta.", color = piel.tintaSuave)
+                            Spacer(Modifier.height(6.dp))
+                            FilaMonto("Efectivo", montoTecleado(vm.efectivoMixtoTexto), grande = true)
+                            FilaMonto(
+                                "Tarjeta (el resto)",
+                                if (confirmado) dinero(maxOf(0.0, tarjeta)) else "…",
+                                color = piel.tinta,
+                                grande = true,
+                            )
+                        }
+                        val derecha: @Composable ColumnScope.() -> Unit = {
+                            // Atajos de efectivo y «Otro monto»: el teclado solo se abre si hace falta (TQ-G3).
+                            val actual = montoDeTexto(vm.efectivoMixtoTexto)
+                            val fichas = opcionesEfectivoMixto(total).map { monto ->
+                                Ficha(billete(monto), actual != null && Math.abs(actual - monto) < 0.005) {
+                                    vm.cambiarEfectivoMixto(monto.toString().removeSuffix(".0"))
+                                    otroMixto = false
+                                }
+                            } + Ficha("Otro monto", otroMixto) { otroMixto = !otroMixto }
+                            FilasDeFichas(fichas)
+                            if (otroMixto) {
+                                Spacer(Modifier.height(4.dp))
+                                TecladoNumerico(onTecla = { vm.cambiarEfectivoMixto(teclear(vm.efectivoMixtoTexto, it)) })
+                            }
+                            faltaMixto?.let { Texto(it, color = piel.aviso, modifier = Modifier.padding(top = 8.dp)) }
+                            Spacer(Modifier.height(8.dp))
+                            CampoReferenciaTarjeta(vm)
+                            Spacer(Modifier.height(8.dp))
+                            if (confirmado) {
+                                // Una línea: si el total de la orden cambia, el aviso de arriba (avisoDeTotal) dice cuánto ajustar.
+                                Texto("Cobra ${dinero(maxOf(0.0, tarjeta))} en la terminal y toca cuando diga «Aprobada».", color = piel.tintaSuave)
+                            }
+                        }
+                        DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
+                    }
+                    else -> {
+                        val izquierda: @Composable ColumnScope.() -> Unit = {
+                            EncabezadoDelTotal(vm, cot, mostrarTotal = confirmado)
+                        }
+                        val derecha: @Composable ColumnScope.() -> Unit = {
+                            if (confirmado) {
+                                Texto("Cobra ${dinero(total)} en la terminal y toca cuando diga «Aprobada».", color = piel.tintaSuave, tamano = 17.sp)
+                            } else if (!enCurso) {
+                                Texto(TotalConfirmado.ESPERA, color = piel.tintaSuave, tamano = 17.sp)
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            CampoReferenciaTarjeta(vm)
+                        }
+                        DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
                     }
                 }
-                DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
+                // T2: si ya se capturaron datos del comprador, se ven aquí para confirmarlos (se piden desde Vender).
+                if (!vm.comprador.vacio) {
+                    Spacer(Modifier.height(16.dp))
+                    FilaDeComprador(vm)
+                }
             }
-            else -> {
-                val izquierda: @Composable ColumnScope.() -> Unit = {
-                    EncabezadoDeCobro(vm, compacto = disp.apaisado)
-                    FilaMonto("Total a cobrar", if (confirmado) dinero(total) else "…", grande = true)
-                    if (confirmado) cot.desgloseSiAporta()?.let { Texto(it.sinCifrasHuerfanas(), color = piel.tintaSuave, maxLineas = 2) }
-                    EstadoDelTotal(vm)
-                }
-                val derecha: @Composable ColumnScope.() -> Unit = {
-                    if (confirmado) {
-                        Texto("Cobra ${dinero(total)} en la terminal y toca cuando diga «Aprobada».", color = piel.tintaSuave, tamano = 17.sp)
-                    } else if (!enCurso) {
-                        Texto(TotalConfirmado.ESPERA, color = piel.tintaSuave, tamano = 17.sp)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    CampoReferenciaTarjeta(vm)
-                }
-                DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
-            }
+            PieDeCobro(vm, accion, filaCambio, apaisado = disp.apaisado)
         }
-        // T2: nombre, correo y celular del comprador (opcional): con ellos se le mandan sus boletos.
-        FilaDeComprador(vm)
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(piel.fondo)
+            // La página cubre a Vender: un toque no pasa a lo que quedó debajo.
+            .pointerInput(Unit) { detectTapGestures { } }
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .imePadding(),
+    ) {
+        if (disp.apaisado) cuerpo() else ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) { cuerpo() }
     }
 }
 
-/** «Cobro» y el selector de método: lo primero de la hoja (en horizontal, sin el título para ganar alto). */
+/** Flecha redonda (cancela el cobro) y «Cobrar»; debajo, el selector Efectivo | Tarjeta | Mixto (acostado, en la misma fila). */
 @Composable
-private fun EncabezadoDeCobro(vm: TaquillaViewModel, compacto: Boolean) {
-    // El mismo título en vertical y acostado; acostado, más chico para no gastar alto (A6-TAQUILLA-17).
-    if (!compacto) {
-        Texto("Cobro", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-    } else {
-        Texto("Cobro", tamano = 20.sp, peso = FontWeight.Bold, modifier = Modifier.padding(bottom = 4.dp))
+private fun BarraDeCobrar(vm: TaquillaViewModel, apaisado: Boolean, conSelector: Boolean) {
+    val piel = LocalPiel.current
+    val flecha: @Composable () -> Unit = {
+        Box(
+            Modifier
+                .size(48.dp)
+                .background(piel.superficie, CircleShape)
+                .border(1.dp, piel.borde, CircleShape)
+                .clickable(enabled = !vm.cobrando, role = Role.Button, onClickLabel = "Volver a la venta", onClick = vm::cerrarCobro),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Volver a la venta", tint = piel.tinta)
+        }
     }
-    SelectorDeMetodo(vm, conIconos = true)
-    Spacer(Modifier.height(6.dp))
+    if (apaisado) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            flecha()
+            Spacer(Modifier.width(12.dp))
+            Texto("Cobrar", tamano = 22.sp, peso = FontWeight.Bold)
+            if (conSelector) {
+                Spacer(Modifier.width(16.dp))
+                SelectorDeMetodo(vm, conIconos = false, modifier = Modifier.weight(1f))
+            }
+        }
+        return
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            flecha()
+            Spacer(Modifier.width(16.dp))
+            mx.boletera.mobile.ui.comun.ConLetraAcotada { Texto("Cobrar", tamano = 28.sp, peso = FontWeight.Bold, maxLineas = 1) }
+        }
+        if (conSelector) {
+            Spacer(Modifier.height(16.dp))
+            SelectorDeMetodo(vm, conIconos = false)
+        }
+    }
+}
+
+/**
+ * «Total a cobrar», la cifra grande, «2 boletos · Oro · Clásico Regio» y, si el servidor ya calculó el total, la marca de que está
+ * calculado (no «confirmado»: una cotización no es la orden, TaquillaRonda7Test). Los estados raros (sin señal, calculando, error, otro
+ * total) salen de `EstadoDelTotal`.
+ */
+@Composable
+private fun EncabezadoDelTotal(vm: TaquillaViewModel, cot: Cotizacion.Lista, mostrarTotal: Boolean) {
+    val piel = LocalPiel.current
+    Spacer(Modifier.height(8.dp))
+    Texto("Total a cobrar", color = piel.tintaSuave, tamano = 18.sp)
+    mx.boletera.mobile.ui.comun.ConLetraAcotada {
+        Monto(
+            if (mostrarTotal) dinero(cot.total) else "…",
+            tamano = 64.sp,
+            color = piel.tinta,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+    val resumen = listOfNotNull(resumenDelPie(vm.cantidad, vm.zonaActual()?.nombre), vm.funcionActual()?.titulo?.takeIf { it.isNotBlank() })
+        .joinToString(" · ")
+    Texto(resumen, color = piel.tintaSuave, maxLineas = 2)
+    val calculado = vm.totalConfirmado && !cot.estimado && !vm.verificando && vm.errorVerificacion == null && vm.avisoDeTotal == null && vm.cortesia == null
+    if (calculado) {
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = piel.exito, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Texto(TotalConfirmado.CALCULADO_CORTO, color = piel.exito, peso = FontWeight.SemiBold)
+        }
+    }
+    EstadoDelTotal(vm)
+    Spacer(Modifier.height(20.dp))
+}
+
+/** La cifra clave del efectivo, grande y teñida de su color: «Cambio $317.20» (verde) o «Faltan $30.00» (rojo), con lo recibido. */
+@Composable
+private fun TarjetaDeCambio(titulo: String, monto: String, recibido: String, color: androidx.compose.ui.graphics.Color) {
+    val piel = LocalPiel.current
+    val forma = RoundedCornerShape(24.dp)
+    // Con letra grande el «Recibido» baja a su renglón y la cifra no se corta.
+    val apilada = LocalDensity.current.fontScale >= 1.3f
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(color.copy(alpha = 0.12f), forma)
+            .border(2.dp, color, forma)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        if (apilada) {
+            Texto(titulo, peso = FontWeight.Bold, tamano = 20.sp, maxLineas = 1)
+            Texto("Recibido $recibido", color = piel.tintaSuave, maxLineas = 1)
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Texto(titulo, peso = FontWeight.Bold, tamano = 20.sp, maxLineas = 1, modifier = Modifier.weight(1f))
+                Texto("Recibido $recibido", color = piel.tintaSuave, maxLineas = 1)
+            }
+        }
+        Monto(monto, color = color, tamano = 48.sp, modifier = Modifier.fillMaxWidth())
+    }
 }
 
 /** Teléfono acostado: lo del lado izquierdo y lo del derecho van lado a lado; si no, una columna. */
@@ -276,39 +388,54 @@ private fun EstadoDelTotal(vm: TaquillaViewModel) {
     }
 }
 
-/** Pie fijo de la hoja: el error del cobro, el botón de confirmar y «Cancelar» (lado a lado si el teléfono está acostado). */
+/**
+ * Pie fijo de la página de cobro: el cambio (efectivo), el error si lo hay y UNA pastilla «Confirmar cobro $X» con su paloma. Teléfono
+ * acostado: el cambio y el botón lado a lado, para no gastar alto.
+ */
 @Composable
-private fun ColumnScope.PieDeCobro(vm: TaquillaViewModel, accion: AccionDeCobro, filaCambio: (@Composable () -> Unit)? = null) {
-    val cfg = LocalConfiguration.current
-    // Botones del pie: la letra se acota a 1.5 para que «Cobrar $450.00» no pase a dos renglones ni se corte.
+private fun PieDeCobro(vm: TaquillaViewModel, accion: AccionDeCobro, filaCambio: (@Composable () -> Unit)? = null, apaisado: Boolean) {
+    val piel = LocalPiel.current
+    // Botones del pie: la letra se acota a 1.5 para que «Confirmar cobro $450.00» no pase a tres renglones ni se corte.
     mx.boletera.mobile.ui.comun.ConLetraAcotada(1.5f) {
-    Column {
-    filaCambio?.invoke()
-    ErrorDeCobro(vm)
-    if (cfg.screenWidthDp > cfg.screenHeightDp) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            BotonContorno("Cancelar", vm::cerrarCobro, Modifier.weight(0.4f), habilitado = !vm.cobrando)
-            BotonGrande(
-                accion.texto, accion.onClick, Modifier.weight(0.6f), habilitado = accion.habilitada,
-                cargando = vm.cobrando, alto = AlturaBotonPrincipal,
-            )
+        Column(Modifier.fillMaxWidth().background(piel.superficie)) {
+            Linea()
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp)) {
+                val boton: @Composable (Modifier) -> Unit = { m ->
+                    BotonGrande(
+                        accion.texto,
+                        accion.onClick,
+                        modifier = m,
+                        habilitado = accion.habilitada,
+                        cargando = vm.cobrando,
+                        alto = AlturaBotonPrincipal,
+                        icono = Icons.Outlined.CheckCircle,
+                    )
+                }
+                ErrorDeCobro(vm)
+                if (apaisado && filaCambio != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { filaCambio() }
+                        boton(Modifier.weight(1f))
+                    }
+                } else {
+                    if (filaCambio != null) {
+                        filaCambio()
+                        Spacer(Modifier.height(12.dp))
+                    }
+                    boton(Modifier)
+                }
+            }
         }
-    } else {
-        BotonGrande(accion.texto, accion.onClick, habilitado = accion.habilitada, cargando = vm.cobrando, alto = AlturaBotonPrincipal)
-        Spacer(Modifier.height(8.dp))
-        BotonContorno("Cancelar", vm::cerrarCobro, habilitado = !vm.cobrando)
-    }
-    }
     }
 }
 
-/** Las fichas llenan todo el ancho, de tres en tres (no dejan un hueco a la derecha). */
+/** Las fichas llenan todo el ancho, de dos en dos (no dejan un hueco a la derecha): «Exacto», los billetes y «Otro monto». */
 @Composable
 private fun FilasDeFichas(fichas: List<Ficha>) {
-    fichas.chunked(3).forEach { fila ->
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    fichas.chunked(2).forEach { fila ->
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             fila.forEach { f -> FichaDeBillete(f.texto, f.elegida, Modifier.weight(1f), f.accion) }
-            repeat(3 - fila.size) { Spacer(Modifier.weight(1f)) }
+            repeat(2 - fila.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
@@ -358,19 +485,20 @@ private fun CampoReferenciaTarjeta(vm: TaquillaViewModel) {
 @Composable
 private fun FichaDeBillete(texto: String, elegida: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val piel = LocalPiel.current
-    val forma = RoundedCornerShape(16.dp)
+    val forma = RoundedCornerShape(20.dp)
     Box(
         modifier
             .heightIn(min = AlturaBoton)
-            .background(if (elegida) piel.destacado else piel.fondo, forma)
-            .border(if (elegida) 3.dp else 1.dp, if (elegida) piel.acento else piel.borde, forma)
-            .clickable(role = Role.Button, onClick = onClick)
+            .background(if (elegida) fondoDeElegido() else piel.superficie, forma)
+            .border(if (elegida) 2.dp else 1.dp, if (elegida) piel.tinta else piel.borde, forma)
+            .semantics { selected = elegida }
+            .clickable(role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Los billetes («$500», «Exacto», «Otro») no pasan de 1.3: en un tercio del ancho no caben a 2.0 y se cortaban (TQ-A4-11).
+        // Los billetes («$500», «Exacto», «Otro monto») no pasan de 1.3: en la mitad del ancho no caben a 2.0 y se cortaban (TQ-A4-11).
         mx.boletera.mobile.ui.comun.ConLetraAcotada {
-            Monto(texto, tamano = 22.sp, color = if (elegida) piel.acento else piel.tinta, alineacion = TextAlign.Center)
+            Texto(texto, tamano = 20.sp, peso = FontWeight.Bold, alineacion = TextAlign.Center, maxLineas = 1)
         }
     }
 }

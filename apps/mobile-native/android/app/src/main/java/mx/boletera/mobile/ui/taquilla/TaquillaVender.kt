@@ -83,7 +83,7 @@ internal fun VenderScreen(
             }
         }
     }
-    if (vm.hojaCobro) HojaDeCobro(vm)
+    // «Cobrar» es una página completa: la pinta TaquillaApp encima de todo (con la cabecera y la barra cubiertas).
     vm.hojaAutorizar?.let { HojaAutorizar(vm, it) }
     // Los datos del comprador se piden desde Vender (atajo) o desde el cobro: la hoja vive aquí, una sola vez.
     if (vm.hojaComprador) HojaComprador(vm)

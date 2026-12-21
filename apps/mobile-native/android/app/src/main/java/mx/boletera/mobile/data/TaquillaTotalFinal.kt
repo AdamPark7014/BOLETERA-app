@@ -78,6 +78,9 @@ object TotalConfirmado {
     /** La cotización NO es la orden: el total final lo fija la orden al registrarse (nunca se llama «confirmado»). */
     const val CALCULADO = "Total calculado por el servidor. La orden fija el total final al registrar la venta."
 
+    /** La línea corta bajo «Total a cobrar» cuando el servidor ya calculó el total (con su palomita). Nunca «confirmado». */
+    const val CALCULADO_CORTO = "Total calculado por el servidor"
+
     /** Lo que se dice junto a la cifra de la terminal: lo cotizado vale hasta que la orden diga otra cosa. */
     const val LA_ORDEN_MANDA = "Si el total final de la orden cambia, la pantalla te dice cuánto ajustar."
 

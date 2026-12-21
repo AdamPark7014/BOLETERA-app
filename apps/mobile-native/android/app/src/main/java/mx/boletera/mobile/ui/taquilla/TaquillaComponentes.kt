@@ -704,7 +704,8 @@ internal fun SelectorSegmentado(
     alto: Dp = 56.dp,
 ) {
     val piel = LocalPiel.current
-    val forma = RoundedCornerShape(16.dp)
+    // Pastilla (rediseño 20-12-2026): contenedor redondo y la opción elegida con lavado de oro, borde dorado y letra dorada.
+    val forma = RoundedCornerShape(50)
     // Las tres opciones comparten el ancho de la hoja: con letra 2.0 «Efectivo» no cabe en un tercio. La letra de las
     // opciones se acota a 1.15 (18 sp, bien legible) y el nombre completo se ve siempre (TQ-A4-11).
     ConLetraAcotada(1.15f) {
@@ -716,8 +717,8 @@ internal fun SelectorSegmentado(
                 .fillMaxWidth()
                 .background(piel.superficie, forma)
                 .border(1.dp, piel.borde, forma)
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             opciones.forEachIndexed { i, (texto, icono) ->
                 val activa = i == elegida
@@ -725,7 +726,8 @@ internal fun SelectorSegmentado(
                     Modifier
                         .weight(1f)
                         .heightIn(min = alto)
-                        .background(if (activa) piel.acento else Color.Transparent, RoundedCornerShape(13.dp))
+                        .background(if (activa) fondoDeElegido() else Color.Transparent, forma)
+                        .then(if (activa) Modifier.border(1.5.dp, piel.acento, forma) else Modifier)
                         .semantics { selected = activa }
                         .clickable(role = Role.RadioButton, onClickLabel = texto) { onElegir(i) }
                         .padding(horizontal = 4.dp, vertical = 6.dp),
@@ -733,12 +735,12 @@ internal fun SelectorSegmentado(
                     horizontalArrangement = Arrangement.Center,
                 ) {
                     if (iconos) {
-                        Icon(icono, contentDescription = null, tint = if (activa) piel.sobreAcento else piel.tintaSuave, modifier = Modifier.size(22.dp))
+                        Icon(icono, contentDescription = null, tint = if (activa) piel.acento else piel.tintaSuave, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(4.dp))
                     }
                     Text(
                         texto,
-                        color = if (activa) piel.sobreAcento else piel.tinta,
+                        color = if (activa) piel.acento else piel.tinta,
                         fontSize = 16.sp,
                         fontWeight = if (activa) FontWeight.Bold else FontWeight.SemiBold,
                         fontFamily = Fuentes.Texto,

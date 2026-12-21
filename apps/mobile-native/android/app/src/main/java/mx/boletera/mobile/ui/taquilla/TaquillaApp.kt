@@ -139,83 +139,87 @@ fun TaquillaApp(
     // El perfil enseña las cifras del turno: se piden al abrirlo.
     LaunchedEffect(verPerfil) { if (verPerfil && hayTurno) vm.cargarResumen() }
 
-    Scaffold(
-        containerColor = piel.fondo,
-        topBar = {
-            Column {
-                Cabecera(
-                    titulo = when {
-                        verPerfil -> "Perfil"
-                        hayTurno -> pestana.etiqueta
-                        else -> nombreLegibleDeCaja(vm.terminal?.nombre)
-                    },
-                    subtitulo = if (hayTurno) subtituloDeCaja(vm.terminal?.nombre, vm.turno?.inicio, true) else null,
-                    enLinea = enLinea,
-                    iniciales = iniciales(session.userName() ?: session.userEmail()),
-                    // Con turno, Perfil vive en la barra de abajo: la cabecera no repite el avatar.
-                    conAvatar = !hayTurno && !perfilSinTurno,
-                    conVolver = !hayTurno && perfilSinTurno,
-                    compacta = disp.apaisado,
-                    pendientes = vm.pendientes,
-                    rechazadas = vm.rechazadas,
-                    onPerfil = { perfilSinTurno = !perfilSinTurno },
-                )
-                // T3: «Venta anulada…» se queda hasta que la persona lo cierra (dice si hay que devolver dinero).
-                vm.avisoAnulado?.let { AvisoAnulado(it, vm::descartarAvisoAnulado) }
-            }
-        },
-        bottomBar = {
-            if (mostrarNavegacion && !disp.usarRiel) {
-                BarraPestanas(pestana) { pestanaNombre = it.name }
-            }
-        },
-    ) { pad ->
-        // `consumeWindowInsets`: las barras ya van en `pad`; así el teclado (imePadding) no suma la barra dos veces.
-        Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
-            if (mostrarNavegacion && disp.usarRiel) {
-                RielPestanas(pestana) { pestanaNombre = it.name }
-            }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
-                val rol = session.userRole()
-                when {
-                    verPerfil -> PerfilEquipoScreen(
-                        nombre = session.userName(),
-                        correo = session.userEmail(),
-                        rol = nombreDeRol(rol),
-                        organizacion = session.organizationName(),
-                        perfilActual = Perfil.TAQUILLA,
-                        disponibles = perfilesDisponibles(rol),
-                        onCambiar = onCambiarPerfil,
-                        onSalir = onSalir,
-                        // La cabecera ya dice «Perfil» en grande: no se repite el título.
-                        conTitulo = false,
-                        extra = { ExtraDePerfilEquipo("Tu turno", cifrasDelTurno(vm)) },
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = piel.fondo,
+            topBar = {
+                Column {
+                    Cabecera(
+                        titulo = when {
+                            verPerfil -> "Perfil"
+                            hayTurno -> pestana.etiqueta
+                            else -> nombreLegibleDeCaja(vm.terminal?.nombre)
+                        },
+                        subtitulo = if (hayTurno) subtituloDeCaja(vm.terminal?.nombre, vm.turno?.inicio, true) else null,
+                        enLinea = enLinea,
+                        iniciales = iniciales(session.userName() ?: session.userEmail()),
+                        // Con turno, Perfil vive en la barra de abajo: la cabecera no repite el avatar.
+                        conAvatar = !hayTurno && !perfilSinTurno,
+                        conVolver = !hayTurno && perfilSinTurno,
+                        compacta = disp.apaisado,
+                        pendientes = vm.pendientes,
+                        rechazadas = vm.rechazadas,
+                        onPerfil = { perfilSinTurno = !perfilSinTurno },
                     )
-                    vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
-                    !hayTurno -> AbrirTurnoScreen(vm)
-                    else -> when (pestana) {
-                        PestanaTaquilla.VENDER -> VenderScreen(
-                            vm, enLinea, disp,
-                            onIrACorte = {
-                                pestanaNombre = PestanaTaquilla.CORTE.name
-                                vm.cargarResumen()
-                            },
-                            // «Entregar boletos» desde el éxito: va a Entregar con el folio ya buscado (TQ-A4-21).
-                            onEntregarOrden = { folio ->
-                                vm.nuevaVenta()
-                                vm.consulta = folio
-                                pestanaNombre = PestanaTaquilla.ENTREGAR.name
-                                vm.buscarOrdenes()
-                            },
+                    // T3: «Venta anulada…» se queda hasta que la persona lo cierra (dice si hay que devolver dinero).
+                    vm.avisoAnulado?.let { AvisoAnulado(it, vm::descartarAvisoAnulado) }
+                }
+            },
+            bottomBar = {
+                if (mostrarNavegacion && !disp.usarRiel) {
+                    BarraPestanas(pestana) { pestanaNombre = it.name }
+                }
+            },
+        ) { pad ->
+            // `consumeWindowInsets`: las barras ya van en `pad`; así el teclado (imePadding) no suma la barra dos veces.
+            Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+                if (mostrarNavegacion && disp.usarRiel) {
+                    RielPestanas(pestana) { pestanaNombre = it.name }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    val rol = session.userRole()
+                    when {
+                        verPerfil -> PerfilEquipoScreen(
+                            nombre = session.userName(),
+                            correo = session.userEmail(),
+                            rol = nombreDeRol(rol),
+                            organizacion = session.organizationName(),
+                            perfilActual = Perfil.TAQUILLA,
+                            disponibles = perfilesDisponibles(rol),
+                            onCambiar = onCambiarPerfil,
+                            onSalir = onSalir,
+                            // La cabecera ya dice «Perfil» en grande: no se repite el título.
+                            conTitulo = false,
+                            extra = { ExtraDePerfilEquipo("Tu turno", cifrasDelTurno(vm)) },
                         )
-                        PestanaTaquilla.ENTREGAR -> EntregarScreen(vm)
-                        PestanaTaquilla.CORTE -> CorteScreen(vm, enLinea)
-                        // Perfil lo pinta la rama `verPerfil` de arriba; aquí no hay nada más que dibujar.
-                        PestanaTaquilla.PERFIL -> Unit
+                        vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
+                        !hayTurno -> AbrirTurnoScreen(vm)
+                        else -> when (pestana) {
+                            PestanaTaquilla.VENDER -> VenderScreen(
+                                vm, enLinea, disp,
+                                onIrACorte = {
+                                    pestanaNombre = PestanaTaquilla.CORTE.name
+                                    vm.cargarResumen()
+                                },
+                                // «Entregar boletos» desde el éxito: va a Entregar con el folio ya buscado (TQ-A4-21).
+                                onEntregarOrden = { folio ->
+                                    vm.nuevaVenta()
+                                    vm.consulta = folio
+                                    pestanaNombre = PestanaTaquilla.ENTREGAR.name
+                                    vm.buscarOrdenes()
+                                },
+                            )
+                            PestanaTaquilla.ENTREGAR -> EntregarScreen(vm)
+                            PestanaTaquilla.CORTE -> CorteScreen(vm, enLinea)
+                            // Perfil lo pinta la rama `verPerfil` de arriba; aquí no hay nada más que dibujar.
+                            PestanaTaquilla.PERFIL -> Unit
+                        }
                     }
                 }
             }
         }
+        // Cobrar es una página completa encima de Vender (con la cabecera y la barra cubiertas).
+        if (vm.hojaCobro && hayTurno) PantallaDeCobro(vm)
     }
 
     if (hayTurno && !verPerfil) {

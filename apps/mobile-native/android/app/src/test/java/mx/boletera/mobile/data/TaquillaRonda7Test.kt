@@ -21,7 +21,7 @@ class TaquillaRonda7Test {
         val textos = listOf(
             TotalConfirmado.CONFIRMANDO, TotalConfirmado.NO_SE_PUDO, TotalConfirmado.BOTON_CONFIRMANDO,
             TotalConfirmado.BOTON_SIN_CONFIRMAR, TotalConfirmado.FALTA_CONFIRMAR, TotalConfirmado.ESPERA,
-            TotalConfirmado.NO_SUMAN, TotalConfirmado.CALCULADO, TotalConfirmado.LA_ORDEN_MANDA,
+            TotalConfirmado.NO_SUMAN, TotalConfirmado.CALCULADO, TotalConfirmado.CALCULADO_CORTO, TotalConfirmado.LA_ORDEN_MANDA,
             TotalConfirmado.cambioMientrasConfirmaba(450.0, 502.20),
             TotalConfirmado.avisoDeCambio(502.20, 450.0, 450.0, esParteDeTarjeta = false),
         )
