@@ -233,6 +233,29 @@ extension EventoModelo {
         }
     }
 
+    /// Lo que el panel de «Desde tu asiento» dice de un asiento: zona, fila, número, precio final y cuántos quedan en la zona.
+    /// `nil` si el mapa todavía no trae ese asiento.
+    func infoDeAsiento(_ id: String) -> InfoDeAsientoVista? {
+        guard let sitio = ubicarAsiento(id), let zonas = zonasMapa,
+              let a = zonas.zonas[sitio.zona].seccion.asientos else { return nil }
+        let zona: ZonaMapa = zonas.zonas[sitio.zona]
+        let oferta: Oferta? = zona.oferta
+        let precio: Double? = oferta.map { (o: Oferta) -> Double in CompradorLogica.totalVisible(o, cantidad: 1) }
+        let elegido: Bool = asientosElegidos.contains { (e: AsientoElegido) -> Bool in e.id == id }
+        return InfoDeAsientoVista(
+            id: id, zona: zona.nombre, fila: a.filas[sitio.indice], numero: a.numeros[sitio.indice],
+            palco: a.palcos[sitio.indice], precio: precio, disponibles: oferta?.remainingQuantity, elegido: elegido
+        )
+    }
+
+    /// «Elegir este lugar» de «Desde tu asiento»: lo mismo que tocar ese asiento en el 3D (con sus mismas reglas: zona a la venta, asiento
+    /// libre, tope por compra). Si ya estaba elegido no hace nada: no se quita desde aquí.
+    func elegirEsteLugar(_ id: String) {
+        let yaElegido: Bool = asientosElegidos.contains { (e: AsientoElegido) -> Bool in e.id == id }
+        if yaElegido { return }
+        tocarAsiento3D(id: id, quedoElegido: true)
+    }
+
     /// El tope de asientos de una zona (el mismo que usa el plano).
     private func maximoAsientosDe(_ oferta: Oferta) -> Int {
         CompraZonas.maximoCantidad(oferta)
@@ -270,19 +293,80 @@ struct FilaVistaMapa: View {
     let alPlano: () -> Void
     let alVer3D: () -> Void
     let alDesdeAsiento: () -> Void
+    /// En el 3D de la pantalla completa: la capa de color puesta («Precio», «Ocupación» o ninguna) y cómo cambiarla. Los chips van
+    /// aquí, FUERA del recinto y junto al «Plano · 3D»; ya no están en una barra bajo la escena. `nil` = sin chips.
+    var capaActiva: CapaVisor3D? = nil
+    var alElegirCapa: ((CapaVisor3D) -> Void)? = nil
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Esp.s) {
-                SegmentadoVistaMapa(en3D: en3D, alPlano: alPlano, alVer3D: alVer3D)
-                Spacer(minLength: Esp.s)
-                if conAsiento { ChipDesdeTuAsiento(accion: alDesdeAsiento) }
+        if let alElegirCapa, en3D {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Esp.s) {
+                    SegmentadoVistaMapa(en3D: en3D, alPlano: alPlano, alVer3D: alVer3D)
+                    Spacer(minLength: Esp.s)
+                    chipsDeCapa(alElegirCapa)
+                }
+                VStack(alignment: .leading, spacing: Esp.s) {
+                    SegmentadoVistaMapa(en3D: en3D, alPlano: alPlano, alVer3D: alVer3D)
+                    HStack(spacing: Esp.s) {
+                        chipsDeCapa(alElegirCapa)
+                        Spacer(minLength: 0)
+                    }
+                }
             }
-            HStack(spacing: 0) {
-                SegmentadoVistaMapa(en3D: en3D, alPlano: alPlano, alVer3D: alVer3D)
-                Spacer(minLength: 0)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Esp.s) {
+                    SegmentadoVistaMapa(en3D: en3D, alPlano: alPlano, alVer3D: alVer3D)
+                    Spacer(minLength: Esp.s)
+                    if conAsiento { ChipDesdeTuAsiento(accion: alDesdeAsiento) }
+                }
+                HStack(spacing: 0) {
+                    SegmentadoVistaMapa(en3D: en3D, alPlano: alPlano, alVer3D: alVer3D)
+                    Spacer(minLength: 0)
+                }
             }
         }
+    }
+
+    @ViewBuilder
+    private func chipsDeCapa(_ elegir: @escaping (CapaVisor3D) -> Void) -> some View {
+        let precioEncendido: Bool = capaActiva == CapaVisor3D.precio
+        let ocupacionEncendida: Bool = capaActiva == CapaVisor3D.ocupacion
+        ChipCapaMapa(titulo: "Precio", activo: precioEncendido) {
+            elegir(precioEncendido ? CapaVisor3D.zonas : CapaVisor3D.precio)
+        }
+        ChipCapaMapa(titulo: "Ocupación", activo: ocupacionEncendida) {
+            elegir(ocupacionEncendida ? CapaVisor3D.zonas : CapaVisor3D.ocupacion)
+        }
+    }
+}
+
+/// «Precio» y «Ocupación»: capas de color del recinto en 3D. Mismo aspecto que los chips del visor (44 pt, dorado al encender).
+struct ChipCapaMapa: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    let activo: Bool
+    let accion: () -> Void
+
+    var body: some View {
+        let colores: BtColores = piel.bt
+        Button(action: accion) {
+            Text(titulo)
+                .font(BtFuente.calloutSemibold)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .foregroundStyle(activo ? colores.goldText : colores.text1)
+                .padding(.horizontal, Esp.m)
+                .frame(minHeight: 44)
+                .background(activo ? colores.goldWash : colores.glass, in: Capsule())
+                .overlay(Capsule().strokeBorder(activo ? colores.goldDeep : colores.line, lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(titulo)
+        .accessibilityValue(activo ? "Encendido" : "Apagado")
+        .accessibilityAddTraits(activo ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -361,6 +445,12 @@ struct Mapa3DDeFicha: View {
     var alto: CGFloat? = nil
     /// Esta es la pantalla completa del mapa (no la ficha): la ficha se aparta mientras ella está abierta.
     var esPantallaCompleta = false
+    /// Con `false` el visor no pinta su barra de controles (la pantalla dueña ya los lleva fuera del recinto: la ficha y el mapa completo).
+    var conControles = true
+    /// La escena con esquinas redondas (tarjeta) o a sangre (la portada de la ficha).
+    var esquinas = true
+    /// Un toque en la escena dormida de la ficha: abre el mapa completo en vez de despertar el 3D dentro del scroll.
+    var alTocarEscena: (() -> Void)? = nil
 
     @State private var visible = true
 
@@ -379,6 +469,8 @@ struct Mapa3DDeFicha: View {
         visor.pausado = !visible
         visor.alSalirAlPlano = alSalirAlPlano
         visor.alFallar = alFallar
+        visor.mostrarControles = conControles
+        visor.alTocarEscena = alTocarEscena
         return visor
     }
 
@@ -398,7 +490,7 @@ struct Mapa3DDeFicha: View {
             .frame(maxWidth: .infinity)
             .frame(height: alto)
             .frame(maxHeight: alto == nil ? CGFloat.infinity : nil)
-            .clipShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: esquinas ? Radio.tarjeta : 0, style: .continuous))
             // El aviso va ENCIMA del visor (unos segundos) para no empujar la ficha.
             .overlay(alignment: .bottom) {
                 if let aviso = vista.aviso {

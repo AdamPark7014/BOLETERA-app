@@ -141,22 +141,65 @@ struct EventoBarraFlotante: View {
     }
 }
 
-/// La barra fija de abajo cuando todavía no hay zona elegida: una pastilla dorada VIVA («Elegir boletos · desde $X»). Al tocarla
-/// la ficha lleva al mapa (o a la lista de zonas); antes era un botón gris apagado que no hacía nada.
+/// La barra fija de abajo cuando todavía no hay zona elegida (maqueta 02): a la izquierda «desde» y el precio más bajo, a la derecha una
+/// pastilla dorada VIVA «Elegir lugares». Al tocarla la ficha lleva al mapa (o a la lista de zonas). Si la zona que se tocó está
+/// agotada, la izquierda la nombra («Platea sin lugares») y el botón dice «Elegir otra».
 struct EventoElegirBoletosV2: View {
+    @Environment(\.piel) private var piel
     let evento: EventoCatalogo
     /// La zona agotada que se acaba de tocar: la barra la nombra en vez de seguir con «desde $…» de otra zona.
     var zonaAgotada: String? = nil
     let accion: () -> Void
 
+    /// La frase completa, para VoiceOver («Elegir boletos · desde $870.48»).
     private var titulo: String {
         CarteleraLogica.tituloElegirBoletos(desde: CarteleraLogica.desdeTexto(evento), zonaAgotada: zonaAgotada)
     }
 
-    var body: some View {
-        BotonPrincipal(titulo: titulo, tamano: 16, accion: accion)
+    private var apoyo: (arriba: String, abajo: String?)? {
+        let desde: Double? = CarteleraLogica.estaAgotado(evento) || evento.minPriceAllIn <= 0 ? nil : evento.minPriceAllIn
+        return FichaTresD.apoyoDeElegir(zonaAgotada: zonaAgotada, desde: desde)
+    }
+
+    private var boton: some View {
+        BotonPrincipal(titulo: FichaTresD.botonDeElegir(zonaAgotada: zonaAgotada), tamano: 16, accion: accion)
             .accessibilityLabel(titulo)
-            .accessibilityHint("Lleva al mapa para elegir la zona")
+            .accessibilityHint("Lleva al mapa para elegir la zona y los asientos")
             .accessibilityIdentifier("comprar-elige-zona")
+    }
+
+    private func textoDeApoyo(_ apoyo: (arriba: String, abajo: String?)) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(apoyo.arriba)
+                .btRol(BtLetra.callout)
+                .foregroundStyle(piel.bt.text2)
+                .lineLimit(2)
+            if let abajo = apoyo.abajo {
+                Text(abajo)
+                    .font(Tipografia.cifra(24, .bold))
+                    .foregroundStyle(piel.bt.text1)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    var body: some View {
+        if let apoyo {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: Esp.m) {
+                    textoDeApoyo(apoyo)
+                        .fixedSize(horizontal: true, vertical: false)
+                    boton
+                }
+                VStack(alignment: .leading, spacing: Esp.s) {
+                    textoDeApoyo(apoyo)
+                    boton
+                }
+            }
+        } else {
+            boton
+        }
     }
 }

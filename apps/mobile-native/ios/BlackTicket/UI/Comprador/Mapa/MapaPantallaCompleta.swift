@@ -32,6 +32,7 @@ enum AlturaDeHojaDelMapa {
 /// media altura. Al apartar, el cobro se abre en la ficha, así que esta pantalla se cierra sola.
 @MainActor
 struct MapaPantallaCompleta: View {
+    @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Bindable var modelo: EventoModelo
@@ -52,12 +53,30 @@ struct MapaPantallaCompleta: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            barraSuperior
-            MapaDeFicha(modelo: modelo, alto: nil, disposicion: Self.disposicion, pedirEspera: pedirEspera, enPantallaCompleta: true)
-                .padding(.horizontal, Esp.margen)
-                // Lo que ocupa la hoja en reposo (asa y barra de compra): el plano termina justo arriba de ella.
-                .padding(.bottom, BtHojaAltura.reposo + Esp.s)
+        // El control del visor es un `ObservableObject`: este puente hace que la pantalla cambie sola al entrar y salir de «Desde tu asiento».
+        ConControlDelVisor(control: modelo.vista3D.control) { (control: ControlVisor3D) -> AnyView in
+            AnyView(pantalla(control))
+        }
+    }
+
+    private func pantalla(_ control: ControlVisor3D) -> some View {
+        let en3D: Bool = modelo.vista3D.activa
+        let enAsiento: Bool = en3D && control.modo == .seat
+        return VStack(spacing: 0) {
+            cabecera(enAsiento: enAsiento, control: control)
+            MapaDeFicha(
+                modelo: modelo, alto: nil, disposicion: Self.disposicion, pedirEspera: pedirEspera,
+                enPantallaCompleta: true, ocultarFilaDeVista: enAsiento
+            )
+            // El 3D llena el ancho (a sangre); el plano lleva su margen. Lo que ocupa la hoja en reposo se reserva debajo.
+            .padding(.horizontal, en3D ? 0 : Esp.margen)
+            .padding(.bottom, (en3D || enAsiento) ? 0 : BtHojaAltura.reposo + Esp.s)
+            if enAsiento {
+                PanelDesdeTuAsiento(modelo: modelo, control: control)
+            } else if en3D {
+                LeyendaDelMapa3D(rango: FichaTresD.rangoDePrecios(evento.offers), alRestablecer: { control.recentrar() })
+                    .padding(.bottom, BtHojaAltura.reposo)
+            }
         }
         .background(piel.fondo.ignoresSafeArea())
         .task {
@@ -65,7 +84,8 @@ struct MapaPantallaCompleta: View {
             try? await Task.sleep(for: .milliseconds(500))
             hojaPuesta = true
         }
-        .sheet(isPresented: $hojaPuesta) { hoja }
+        // En «Desde tu asiento» la hoja de abajo se va (el panel del asiento ocupa su lugar) y vuelve al regresar a la vista general.
+        .sheet(isPresented: Binding(get: { hojaPuesta && !enAsiento }, set: { (nuevo: Bool) in hojaPuesta = nuevo })) { hoja }
         .onChange(of: modelo.aperturasDeHoja) { _, _ in
             withAnimation(.easeOut(duration: 0.2)) { detente = AlturaDeHojaDelMapa.alTocarZona(actual: detente) }
         }
@@ -73,6 +93,12 @@ struct MapaPantallaCompleta: View {
             guard let nuevo else { return }
             withAnimation(.easeOut(duration: 0.2)) {
                 detente = nuevo.asientos ? AlturaDeHojaDelMapa.alElegirAsientos() : AlturaDeHojaDelMapa.alElegirZonaDeLaLista()
+            }
+        }
+        // Con un asiento elegido la hoja sube a media altura: ahí está «Desde tu asiento» y lo que se va a pagar.
+        .onChange(of: modelo.asientosElegidos.count) { anterior, nuevo in
+            if nuevo > anterior, detente == AlturaDeHojaDelMapa.reposo {
+                withAnimation(.easeOut(duration: 0.2)) { detente = AlturaDeHojaDelMapa.media }
             }
         }
         .onChange(of: modelo.irAPago) { _, destino in
@@ -86,38 +112,30 @@ struct MapaPantallaCompleta: View {
         cerrar()
     }
 
-    // MARK: Barra de arriba
+    // MARK: Cabecera
 
-    private var barraSuperior: some View {
-        HStack(spacing: Esp.s) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(evento.title)
-                    .font(Tipo.cuerpoSemi)
-                    .foregroundStyle(piel.tinta)
-                    .lineLimit(1)
-                Text("Mapa del recinto")
-                    .font(Tipo.secundario)
-                    .foregroundStyle(piel.tintaSuave)
+    /// «Gala en el Foro» con cuándo y dónde debajo; en «Desde tu asiento», ese título y «Vista general» a la derecha.
+    private func cabecera(enAsiento: Bool, control: ControlVisor3D) -> some View {
+        let cuando: String = CompradorLogica.diaYHora(evento.startsAt)
+        let donde: String = evento.venueName ?? ""
+        let subtituloDelEvento: String = [cuando, donde].filter { (t: String) -> Bool in !t.isEmpty }.joined(separator: " · ")
+        let subtituloDelAsiento: String = [evento.title, donde].filter { (t: String) -> Bool in !t.isEmpty }.joined(separator: " · ")
+        return Group {
+            if enAsiento {
+                CabeceraDelMapaCompleto(
+                    titulo: "Desde tu asiento", subtitulo: subtituloDelAsiento,
+                    alVolver: { control.verRecinto() }, alVerGeneral: { control.verRecinto() }
+                )
+            } else {
+                CabeceraDelMapaCompleto(
+                    titulo: evento.title, subtitulo: subtituloDelEvento,
+                    alVolver: {
+                        Haptica.toque(.light)
+                        cerrarTodo()
+                    }
+                )
             }
-            Spacer(minLength: Esp.s)
-            Button {
-                Haptica.toque(.light)
-                cerrarTodo()
-            } label: {
-                IconoBT("xmark", tam: 18)
-                    .foregroundStyle(piel.tinta)
-                    .frame(width: Alto.toque, height: Alto.toque)
-                    .background(piel.superficie, in: Circle())
-                    .overlay(Circle().stroke(piel.borde, lineWidth: 1))
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Cerrar el mapa")
-            .accessibilityIdentifier("mapa.completo.cerrar")
         }
-        .padding(.horizontal, Esp.margen)
-        .padding(.vertical, Esp.s)
-        .frame(minHeight: Alto.toque + Esp.s)
     }
 
     // MARK: La hoja
@@ -125,6 +143,13 @@ struct MapaPantallaCompleta: View {
     private var hoja: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Esp.m) {
+                // Con asientos elegidos: verlos desde su butaca (el 3D se abre en esa vista). Va arriba de la hoja, no sobre el recinto.
+                if modelo.puedeVer3D, let ultimo = modelo.asientosElegidos.last {
+                    ChipDesdeTuAsiento {
+                        modelo.abrir3D(api: sesion.comprador, oscuro: piel.oscura, desdeAsiento: ultimo.id)
+                    }
+                    .accessibilityIdentifier("mapa.completo.desde-asiento")
+                }
                 PieDelMapaDeFicha(
                     modelo: modelo, conTarjeta: true, conLeyenda: true, tarjetaPrimero: true, pedirEspera: pedirEspera
                 )

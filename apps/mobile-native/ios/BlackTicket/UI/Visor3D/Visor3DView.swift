@@ -242,6 +242,9 @@ struct Visor3D: View {
     /// Si no es `nil`, la pantalla dueña se encarga del fallo: cuando el 3D no abre o se ve en negro, este se llama (con el código y el
     /// mensaje del fallo) y ella pasa sola al plano con un aviso; el visor no pinta su propio respaldo.
     var alFallar: ((_ codigo: String, _ mensaje: String) -> Void)? = nil
+    /// Si no es `nil`, un toque en la escena dormida (dentro de un scroll) llama a esto en vez de despertar el 3D en el sitio: la ficha
+    /// abre el mapa a pantalla completa, donde el 3D se explora sin pelear con el desplazamiento.
+    var alTocarEscena: (() -> Void)? = nil
 
     @Environment(\.piel) private var piel
     @Environment(\.scenePhase) private var escena
@@ -363,7 +366,9 @@ struct Visor3D: View {
                 // Dentro de una página con scroll: un toque en cualquier parte despierta el 3D (el botón «Explorar en 3D» vive en la barra).
                 Color.clear
                     .contentShape(Rectangle())
-                    .onTapGesture { explorando = true }
+                    .onTapGesture {
+                        if let alTocarEscena { alTocarEscena() } else { explorando = true }
+                    }
                     .accessibilityElement()
                     .accessibilityLabel("Explorar el recinto en 3D")
                     .accessibilityAddTraits(.isButton)

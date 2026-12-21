@@ -227,6 +227,24 @@ struct EventoContenido: View {
         min(max(medida.height * 0.5, 380), 480)
     }
 
+    /// La portada de la ficha ES el recinto en 3D (maqueta 02): teléfono vertical con el sistema v2, mapa a la vista y 3D disponible.
+    /// Si el 3D no abre o se ve en negro, `prefierePlano` se enciende solo y la ficha vuelve al cartel y al plano: nunca un cuadro negro.
+    private var conEscena3D: Bool {
+        usaHeroe && mapaALaVista && modelo.vista3D.ofrece && !modelo.vista3D.prefierePlano
+    }
+
+    /// Alto de la escena 3D de la portada (sin la franja de los botones de vidrio): el 42 % de la pantalla, entre 300 y 420 pt.
+    private var altoEscena3D: CGFloat {
+        min(max(medida.height * 0.42, 300), 420)
+    }
+
+    /// La escena de la portada ya salió de la pantalla (su borde de abajo quedó bajo los botones de vidrio): aparece la franja de arriba.
+    private func medirEscena3D(_ bajo: CGFloat) {
+        let fuera: Bool = usaHeroe && bajo < superiorDelHeroe + 64
+        if fuera != heroeFuera { heroeFuera = fuera }
+        if fuera, bajo.rounded() != bajoDelHeroe { bajoDelHeroe = bajo.rounded() }
+    }
+
     private var superiorDelHeroe: CGFloat {
         MainActor.assumeIsolated { AreaSegura.arriba }
     }
@@ -252,6 +270,11 @@ struct EventoContenido: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: usaHeroe, initial: true) { _, activo in alHeroe(activo) }
+        // Con el 3D de portada, la ficha lo abre ella (el mapa de abajo ya no está en la ficha para hacerlo).
+        .task(id: conEscena3D && modelo.puedeVer3D) {
+            guard conEscena3D, modelo.puedeVer3D else { return }
+            modelo.abrir3DPorOmision(api: sesion.comprador, oscuro: piel.oscura)
+        }
         .refreshable { await modelo.cargar(api: sesion.comprador) }
         .sheet(item: $espera) { (peticion: EsperaPeticion) in
             EventoListaEsperaHoja(evento: evento, oferta: peticion.oferta, cantidad: modelo.cantidad)
@@ -274,7 +297,12 @@ struct EventoContenido: View {
                     if mapaALaVista { traerAlMapa(lector, destino: MapaDeFicha.idDelMapa, ancla: .top) }
                 }
                 .onChange(of: pulsoElegirBoletos) { _, _ in
-                    traerAlMapa(lector, destino: mapaALaVista ? MapaDeFicha.idDelMapa : Self.idDeLasZonas, ancla: .top)
+                    // Con el 3D de portada, «Elegir lugares» abre el mapa a pantalla completa (donde se eligen zona y asientos).
+                    if conEscena3D {
+                        mapaCompleto = true
+                    } else {
+                        traerAlMapa(lector, destino: mapaALaVista ? MapaDeFicha.idDelMapa : Self.idDeLasZonas, ancla: .top)
+                    }
                 }
         }
     }
@@ -299,7 +327,15 @@ struct EventoContenido: View {
     private var unaColumnaConDesplazamiento: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if usaHeroe {
+                if conEscena3D {
+                    // v2 con 3D: el recinto en 3D es la portada; título, dónde y precios debajo de él.
+                    EventoEscena3DDeFicha(
+                        modelo: modelo, evento: evento, altoEscena: altoEscena3D,
+                        alAbrirMapa: { mapaCompleto = true },
+                        alMedirEscena: { (bajo: CGFloat) in medirEscena3D(bajo) }
+                    )
+                    cuerpoConMapa(altoMapa: CGFloat(disposicion.altoPlano ?? Double(altoMapaFicha)))
+                } else if usaHeroe {
                     // v2: el cartel a sangre con el título; cuándo y dónde justo debajo, ANTES del mapa.
                     EventoHeroeV2(evento: evento, alto: altoHeroe, superior: superiorDelHeroe)
                         .background { vigiaDelCartel }
@@ -561,7 +597,7 @@ struct EventoContenido: View {
     /// código, y al final los datos completos del evento, los artistas y la reventa.
     private func cuerpoConMapa(altoMapa: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            if usaHeroe { EventoDatos(evento: evento, parte: .cuandoDonde) }
+            if usaHeroe && !conEscena3D { EventoDatos(evento: evento, parte: .cuandoDonde) }
             EventoAvisoDeCambio(evento: evento)
             if let aviso = modelo.avisoRefresco {
                 BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
@@ -570,11 +606,13 @@ struct EventoContenido: View {
             // MAPA-R7-01: la disposición se pasa SIEMPRE. Sin ella el mapa usaba `.columnaBase` y, con letra grande o de accesibilidad,
             // la tarjeta seguía después de la leyenda (sin plegar) y «Elegir asientos» quedaba bajo la barra. Con letra normal la
             // disposición de una columna es igual a `.columnaBase` (banderas en `false`), así que iPhone vertical no cambia.
-            MapaDeFicha(modelo: modelo, alto: altoMapa, disposicion: disposicion, pedirEspera: pedirEsperaDelMapa)
-            // Con teléfono vertical y letra normal, el mapa también se ve a pantalla completa, con la elección y la compra en una hoja
-            // de tres alturas. Debajo del plano: no le quita alto al plano de la primera pantalla.
-            if modelo.mapaUi.fase == .listo, disposicion.modo == .columna {
-                BotonMapaPantallaCompleta { mapaCompleto = true }
+            if !conEscena3D {
+                MapaDeFicha(modelo: modelo, alto: altoMapa, disposicion: disposicion, pedirEspera: pedirEsperaDelMapa)
+                // Con teléfono vertical y letra normal, el mapa también se ve a pantalla completa, con la elección y la compra en una hoja
+                // de tres alturas. Debajo del plano: no le quita alto al plano de la primera pantalla.
+                if modelo.mapaUi.fase == .listo, disposicion.modo == .columna {
+                    BotonMapaPantallaCompleta { mapaCompleto = true }
+                }
             }
             EventoZonasView(
                 modelo: modelo,
@@ -584,12 +622,13 @@ struct EventoContenido: View {
                 pedirEspera: { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
             )
             .id(Self.idDeLasZonas)
-            EventoDatos(evento: evento, parte: usaHeroe ? .resto : .todo)
+            // Con el 3D de portada, cuándo y dónde (y «Seguir» al recinto) bajan aquí con el resto de los datos: nada se pierde.
+            EventoDatos(evento: evento, parte: (usaHeroe && !conEscena3D) ? .resto : .todo)
             EventoArtistas(artistas: evento.artists)
             EventoReventa(evento: evento)
         }
         .padding(.horizontal, Esp.margen)
-        .padding(.top, Esp.s)
+        .padding(.top, conEscena3D ? Esp.m : Esp.s)
         .padding(.bottom, Esp.l)
     }
 

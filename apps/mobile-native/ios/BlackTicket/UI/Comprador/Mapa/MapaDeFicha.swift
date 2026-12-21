@@ -18,6 +18,8 @@ struct MapaDeFicha: View {
     var pedirEspera: ((Oferta?) -> Void)? = nil
     /// Esta es la pantalla completa del mapa: su visor 3D es el que vale mientras ella está abierta (el de la ficha se suelta).
     var enPantallaCompleta: Bool = false
+    /// «Desde tu asiento» en la pantalla completa: la fila «Plano · 3D» y las capas se esconden (la pantalla dueña lleva su propio panel).
+    var ocultarFilaDeVista: Bool = false
 
     /// Identificador de la hoja de la zona dentro del scroll de la ficha: se usa para traerla a la vista al tocar una zona.
     static let idDeLaHoja: String = "mapa-hoja-de-zona"
@@ -49,23 +51,14 @@ struct MapaDeFicha: View {
                 BannerAviso(texto: aviso, tipo: .aviso)
                     .padding(.bottom, Esp.s)
             }
-            if conVista3D {
-                FilaVistaMapa(
-                    en3D: en3D,
-                    conAsiento: !modelo.asientosElegidos.isEmpty,
-                    alPlano: { modelo.vista3D.elegirPlano() },
-                    alVer3D: { modelo.abrir3D(api: sesion.comprador, oscuro: piel.oscura) },
-                    alDesdeAsiento: {
-                        modelo.abrir3D(
-                            api: sesion.comprador, oscuro: piel.oscura, desdeAsiento: modelo.asientosElegidos.last?.id
-                        )
-                    }
-                )
-                .frame(minHeight: altoFilaVista - Esp.s, alignment: .top)
-                .padding(.bottom, Esp.s)
+            if conVista3D && !ocultarFilaDeVista {
+                filaDeVista(en3D: en3D)
+                    .frame(minHeight: altoFilaVista - Esp.s, alignment: .top)
+                    .padding(.bottom, Esp.s)
             }
             if en3D {
-                Mapa3DDeFicha(modelo: modelo, alto: altoDelMapa, esPantallaCompleta: enPantallaCompleta)
+                // En la pantalla completa los controles (capas, restablecer, vecinos) van fuera del recinto, en la pantalla dueña.
+                Mapa3DDeFicha(modelo: modelo, alto: altoDelMapa, esPantallaCompleta: enPantallaCompleta, conControles: !enPantallaCompleta, esquinas: !enPantallaCompleta)
             } else {
                 plano(alto: altoDelMapa)
             }
@@ -78,6 +71,29 @@ struct MapaDeFicha: View {
         }
         // Lo que midió el visor, para las capturas de CI (solo DEBUG, invisible).
         .overlay(alignment: .topLeading) { DiagnosticoVisor3DOculto() }
+    }
+
+    /// «Plano · 3D» (y, en la pantalla completa con 3D, los chips de capa a su lado; «Desde tu asiento» vive en la hoja de abajo).
+    @ViewBuilder
+    private func filaDeVista(en3D: Bool) -> some View {
+        let alPlano: () -> Void = { modelo.vista3D.elegirPlano() }
+        let alVer3D: () -> Void = { modelo.abrir3D(api: sesion.comprador, oscuro: piel.oscura) }
+        let alDesdeAsiento: () -> Void = {
+            modelo.abrir3D(api: sesion.comprador, oscuro: piel.oscura, desdeAsiento: modelo.asientosElegidos.last?.id)
+        }
+        if enPantallaCompleta && en3D {
+            FilaVistaConCapas(
+                control: modelo.vista3D.control, alPlano: alPlano, alVer3D: alVer3D, alDesdeAsiento: alDesdeAsiento
+            )
+        } else {
+            FilaVistaMapa(
+                en3D: en3D,
+                conAsiento: !enPantallaCompleta && !modelo.asientosElegidos.isEmpty,
+                alPlano: alPlano,
+                alVer3D: alVer3D,
+                alDesdeAsiento: alDesdeAsiento
+            )
+        }
     }
 
     private func plano(alto: CGFloat?) -> some View {
