@@ -75,8 +75,19 @@ export function parseMoney(raw: string): number {
 }
 
 /** Hora del texto cercano: «20:00», «8 pm», «8:30 p. m.», «21 h». */
-export function parseTime(text: string): { h: number; m: number } | null {
+export function parseTime(text: string): { h: number; m: number; assumed?: boolean } | null {
   const t = normalize(text);
+  // «a las 8 de la noche», «8 de la tarde», «10 de la mañana».
+  const dayPart = t.match(
+    /\b(\d{1,2})(?::(\d{2}))?\s*(?:h|hrs?)?\s+(?:de\s+la\s+|por\s+la\s+|en\s+la\s+)(noche|tarde|manana)\b/
+  );
+  if (dayPart) {
+    let h = Number(dayPart[1]);
+    const m = Number(dayPart[2] ?? 0);
+    if (dayPart[3] !== 'manana' && h < 12) h += 12;
+    if (dayPart[3] === 'manana' && h === 12) h = 0;
+    if (h <= 23 && m <= 59) return { h, m };
+  }
   const ampm = t.match(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?\s*m\.?|p\.?\s*m\.?)/);
   if (ampm) {
     let h = Number(ampm[1]);
@@ -90,6 +101,12 @@ export function parseTime(text: string): { h: number; m: number } | null {
   if (hhmm) return { h: Number(hhmm[1]), m: Number(hhmm[2]) };
   const hs = t.match(/\b([01]?\d|2[0-3])\s*(?:h|hrs?|horas)\b/);
   if (hs) return { h: Number(hs[1]), m: 0 };
+  // «a las 8» sin más: un evento casi nunca empieza a las 8 de la mañana; se toma la tarde-noche y se avisa.
+  const bare = t.match(/\ba\s+las?\s+(\d{1,2})\b(?!\s*(?:de|del)\b)/);
+  if (bare) {
+    const n = Number(bare[1]);
+    if (n >= 1 && n <= 23) return { h: n >= 1 && n <= 11 ? n + 12 : n, m: 0, assumed: n <= 11 };
+  }
   return null;
 }
 
@@ -128,24 +145,199 @@ export function parseDate(text: string, now: Date): { y: number; mo: number; d: 
   return null;
 }
 
-/** «VIP $1,800», «General: 650», «Preferente 1200 pesos». Nunca inventa zonas. */
-export function parseZones(text: string): EventDraftZone[] {
-  const zones: EventDraftZone[] = [];
-  const seen = new Set<string>();
-  const re =
-    /([A-ZÁÉÍÓÚÑa-záéíóúñ][\wÁÉÍÓÚÑáéíóúñ.]*(?:\s+[A-ZÁÉÍÓÚÑa-záéíóúñ][\wÁÉÍÓÚÑáéíóúñ.]*){0,2})\s*[:\-–]?\s*\$\s?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)(?:\s*(?:mxn|pesos))?/gi;
-  for (const match of text.matchAll(re)) {
-    const name = match[1].trim().replace(/\s+/g, ' ');
-    const price = parseMoney(match[2]);
-    const key = normalize(name);
-    if (!price || seen.has(key) || /^(desde|precio|precios|boletos?|de|a)$/i.test(name)) continue;
-    seen.add(key);
-    zones.push({ name: name.charAt(0).toUpperCase() + name.slice(1), price, capacity: null });
-  }
-  return zones;
+const MONTH_ALT = Object.keys(MONTHS)
+  .sort((a, b) => b.length - a.length)
+  .join('|');
+
+/** Quita del texto lo que NO es dinero aunque sea un número: fechas, horas, años, edades, cupos. */
+function maskNonMoney(text: string): string {
+  const blank = (m: string) => ' '.repeat(m.length);
+  return normalize(text)
+    .replace(
+      new RegExp(
+        `\\b\\d{1,2}\\s*(?:y\\s*\\d{1,2}\\s*)?(?:de\\s+)?(?:${MONTH_ALT})\\b\\.?(?:\\s*(?:de|del)?\\s*\\d{4})?`,
+        'g'
+      ),
+      blank
+    )
+    .replace(/\b\d{1,4}[/.-]\d{1,2}[/.-]\d{2,4}\b/g, blank)
+    .replace(/\b\d{1,2}:\d{2}\b/g, blank)
+    .replace(/\b\d{1,2}\s*(?:a\.?\s*m\.?|p\.?\s*m\.?)(?=\W|$)/g, blank)
+    .replace(/\ba\s+las?\s+\d{1,2}\b/g, blank)
+    .replace(/\b\d{1,2}\s*(?:h|hrs?|horas)\b/g, blank)
+    .replace(/(?:\+|mayores de\s*)\d{1,2}\b/g, blank)
+    .replace(
+      /\b\d+\s*(?:min(?:utos)?|personas|lugares|asientos|a[nñ]os|boletos|entradas)\b/g,
+      blank
+    )
+    .replace(/\b(?:19|20)\d{2}\b/g, blank);
 }
 
-/** Recinto de la organización mencionado en el texto (el nombre más largo gana). */
+const ZONE_WORD =
+  '(?:general|vip|platea|palco|preferente|preferencial|gold|oro|plata|diamante|balcon|ringside|gradas|cancha|lounge|premium|abono|mesa|estudiantes?|ni[nñ]os|adultos|boletos?|entradas?|individual)';
+const ZONE_PHRASE = `(?:entrada\\s+|boleto\\s+|boletos\\s+)?${ZONE_WORD}(?:\\s+(?:general|individual|alta|baja|central|lateral))?`;
+const AMOUNT = '(\\d{1,3}(?:[.,]\\d{3})+|\\d+(?:[.,]\\d{1,2})?)';
+
+const GENERIC_PRICE_WORD = /^(?:entradas?|boletos?|individual)$/;
+
+export type ParsedZones = { zones: EventDraftZone[]; unnamed: number[] };
+
+/**
+ * Zonas con su precio, tal como las dice el promotor: «VIP $1,800», «General: 650», «general 650 y VIP 1800»,
+ * «Preferente 1200 pesos». Los números que son fecha, hora, año o edad no cuentan. Un precio suelto («a 650»,
+ * «1200 pesos») sin nombre de zona sale en `unnamed`. Nunca inventa zonas.
+ */
+export function parseZonesDetailed(text: string): ParsedZones {
+  const zones: EventDraftZone[] = [];
+  const seen = new Set<string>();
+  const add = (rawName: string, rawPrice: string): boolean => {
+    // «…a las 21:00 h VIP $2,500»: lo que quedó pegado de la hora o de una preposición no es parte del nombre.
+    const parts = rawName.trim().split(/\s+/);
+    while (
+      parts.length > 1 &&
+      /^(?:a\.?m\.?|p\.?m\.?|h|hrs?\.?|horas?|de|el|la|los|las|y|e|en|a|al|por|con|desde|precio|precios)$/i.test(
+        parts[0]
+      )
+    ) {
+      parts.shift();
+    }
+    const name = parts.join(' ');
+    const price = parseMoney(rawPrice);
+    const key = normalize(name);
+    if (
+      !name ||
+      !price ||
+      seen.has(key) ||
+      /^(desde|precio|precios|costo|cuesta|cuestan|boletos?|entradas?|de|a|por|cada|solo|sólo|total)$/i.test(
+        name
+      )
+    ) {
+      return false;
+    }
+    seen.add(key);
+    zones.push({ name: name.charAt(0).toUpperCase() + name.slice(1), price, capacity: null });
+    return true;
+  };
+  // 1) Con «$»: el nombre es lo que lo precede («VIP $1,800», «Entrada general: $2,000»).
+  const withSign =
+    /([A-ZÁÉÍÓÚÑa-záéíóúñ][\wÁÉÍÓÚÑáéíóúñ.]*(?:\s+[A-ZÁÉÍÓÚÑa-záéíóúñ][\wÁÉÍÓÚÑáéíóúñ.]*){0,2})\s*[:\-–=]?\s*\$\s?(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d{1,2})?)(?:\s*(?:mxn|pesos))?/gi;
+  const consumed: Array<[number, number]> = [];
+  for (const match of text.matchAll(withSign)) {
+    const idx = match.index ?? 0;
+    // Los avisos sueltos («boletos a $650») no son una zona: el precio queda como suelto.
+    if (add(match[1], match[2])) consumed.push([idx, idx + match[0].length]);
+  }
+  // 2) Sin «$»: una palabra de zona y el número («general 650 y VIP 1800»). Sobre el texto sin fechas ni horas.
+  const masked = maskNonMoney(text);
+  const bare = new RegExp(
+    `\\b(${ZONE_PHRASE})\\s*[:\\-–=]?\\s*\\$?\\s*${AMOUNT}(?![\\d.,]*\\d)`,
+    'gi'
+  );
+  for (const match of masked.matchAll(bare)) {
+    const idx = match.index ?? 0;
+    if (consumed.some(([a, b]) => idx >= a && idx < b)) continue;
+    const price = parseMoney(match[2]);
+    if (price < 20) continue;
+    // El nombre sale del texto original (con sus acentos y mayúsculas) cuando las longitudes coinciden.
+    const name = (masked.length === text.length ? text : masked)
+      .slice(idx, idx + match[1].length)
+      .trim();
+    if (GENERIC_PRICE_WORD.test(normalize(name))) continue; // «boleto 450»: sin zona, va como precio suelto
+    if (add(name, match[2])) consumed.push([idx, idx + match[0].length]);
+  }
+  // 3) Precios sueltos: «a 650», «por $650», «boleto 450», «1200 pesos».
+  const unnamed: number[] = [];
+  const pushLoose = (raw: string, at: number) => {
+    if (consumed.some(([a, b]) => at >= a && at < b)) return;
+    const price = parseMoney(raw);
+    if (price >= 20 && !unnamed.includes(price) && !zones.some((z) => z.price === price)) {
+      unnamed.push(price);
+    }
+  };
+  const loose = [
+    new RegExp(
+      `\\b(?:a|por|cuesta|cuestan|costo|precio|desde|boletos?\\s+a|boleto|boletos|entrada|entradas)\\s+\\$?\\s*${AMOUNT}(?![\\d.,]*\\d)`,
+      'gi'
+    ),
+    new RegExp(`${AMOUNT}(?![\\d.,]*\\d)\\s*(?:pesos|mxn|mn)\\b`, 'gi'),
+  ];
+  for (const re of loose) {
+    for (const match of masked.matchAll(re)) pushLoose(match[1], match.index ?? 0);
+  }
+  return { zones, unnamed };
+}
+
+export function parseZones(text: string): EventDraftZone[] {
+  return parseZonesDetailed(text).zones;
+}
+
+const VENUE_STOP = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'en', 'al']);
+const VENUE_GENERIC = new Set([
+  'auditorio',
+  'teatro',
+  'arena',
+  'estadio',
+  'foro',
+  'centro',
+  'palacio',
+  'plaza',
+  'salon',
+  'club',
+  'casino',
+  'sala',
+  'recinto',
+  'parque',
+  'explanada',
+  'palenque',
+  'gimnasio',
+  'coliseo',
+  'cine',
+  'museo',
+  'domo',
+  'expo',
+  'convenciones',
+  'congresos',
+  'cultural',
+]);
+
+const words = (text: string): string[] => normalize(text).match(/[a-z0-9ñ]+/g) ?? [];
+
+function editDistanceOne(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (a.length < b.length) j++;
+    else {
+      i++;
+      j++;
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+/** Misma palabra aunque cambie una letra o la terminación («metropolitan» ~ «metropolitano»). */
+function sameWord(a: string, b: string): boolean {
+  if (a === b) return true;
+  const min = Math.min(a.length, b.length);
+  if (min < 6) return false;
+  if (Math.abs(a.length - b.length) <= 3 && (a.startsWith(b) || b.startsWith(a))) return true;
+  return min >= 7 && editDistanceOne(a, b);
+}
+
+/**
+ * Recinto de la organización mencionado en el texto. Primero el nombre completo (el más largo gana); si no, el
+ * nombre parecido: «en el Metropolitano», «auditorio metropolitan», «teatro de la ciudad». Si dos recintos
+ * quedan igual de parecidos no se elige ninguno.
+ */
 export function matchVenue(text: string, venues: VenueOption[]): VenueOption | null {
   const t = normalize(text);
   let best: VenueOption | null = null;
@@ -170,20 +362,142 @@ export function matchVenue(text: string, venues: VenueOption[]): VenueOption | n
       }
     }
   }
-  return best;
+  if (best) return best;
+
+  const textWords = words(text);
+  const scored: Array<{ venue: VenueOption; score: number }> = [];
+  for (const venue of venues) {
+    const city = new Set(words(venue.city));
+    let own = words(venue.name).filter((w) => !VENUE_STOP.has(w));
+    const withoutCity = own.filter((w) => !city.has(w));
+    if (withoutCity.length) own = withoutCity;
+    const distinctive = own.filter((w) => !VENUE_GENERIC.has(w) && w.length >= 4);
+    if (!distinctive.length) continue;
+    const at = distinctive.map((w) => textWords.findIndex((x) => sameWord(x, w)));
+    if (at.some((n) => n < 0)) continue;
+    const matched = own.filter((w) => textWords.some((x) => sameWord(x, w)));
+    // Con una sola palabra propia («Metropolitano») hace falta el contexto de un lugar: «en el…», «al…» o el tipo de recinto.
+    const first = Math.min(...at);
+    const before = textWords.slice(Math.max(0, first - 3), first);
+    const placeContext =
+      before.some((w) => w === 'en' || w === 'al' || w === 'del') ||
+      before.some((w) => VENUE_GENERIC.has(w));
+    if (matched.length < own.length && !placeContext) continue;
+    scored.push({
+      venue,
+      score: matched.reduce((n, w) => n + w.length, 0) + (matched.length === own.length ? 100 : 0),
+    });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  if (!scored.length) return null;
+  if (scored.length > 1 && scored[1].score === scored[0].score) return null;
+  return scored[0].venue;
+}
+
+function matchCategory(text: string): EventAiCategory | null {
+  for (const [category, re] of CATEGORY_WORDS) if (re.test(text)) return category;
+  return null;
 }
 
 export function guessCategory(text: string): EventAiCategory {
-  for (const [category, re] of CATEGORY_WORDS) if (re.test(text)) return category;
-  return 'MUSIC';
+  return matchCategory(text) ?? 'MUSIC';
 }
 
-function firstMeaningfulLine(text: string): string {
-  const line = text
+/**
+ * La categoría sale del nombre del evento primero y del resto del texto después, sin contar el recinto:
+ * «Sinfónica de Puebla… en el Teatro de la Ciudad» es música, no teatro.
+ */
+function categoryOf(title: string, text: string, venue: VenueOption | null): EventAiCategory {
+  const fromTitle = matchCategory(title);
+  if (fromTitle) return fromTitle;
+  const withoutVenue = venue
+    ? normalize(text).split(normalize(venue.name)).join(' ')
+    : normalize(text);
+  return matchCategory(withoutVenue) ?? 'MUSIC';
+}
+
+const WEEKDAY_ALT = 'lunes|martes|miercoles|jueves|viernes|sabado|domingo';
+// Donde termina el nombre y empieza «el 14 de marzo», «a las 8», «general 650», «boletos a…».
+const TITLE_CUT = new RegExp(
+  [
+    `\\s+(?:el\\s+|este\\s+|el\\s+proximo\\s+)?(?:${WEEKDAY_ALT})\\b(?=\\s+\\d|\\s+a\\s+las?\\b|\\s*,)`,
+    `\\s+(?:el\\s+)?\\d{1,2}\\s*(?:de\\s+)?(?:${MONTH_ALT})\\b`,
+    `\\s+el\\s+\\d{1,2}[/.-]\\d{1,2}`,
+    '\\s+(?:a\\s+las?|a\\s+la)\\s+\\d',
+    '\\s+\\$',
+    `\\s+${ZONE_WORD}\\s+\\$?\\d`,
+    '\\s+(?:boletos?|entradas?|precios?|desde)\\b',
+    '\\s+(?:a|por)\\s+\\$?\\d',
+    '\\s*[,;]\\s',
+    '(?<!\\b(?:dr|dra|lic|ing|sr|sra|mtro|prof))\\s*\\.\\s',
+    '\\s+\\d{1,2}\\s*(?:pm|am|p\\.\\s?m\\.|a\\.\\s?m\\.)',
+  ].join('|'),
+  'i'
+);
+// «Concierto de», «Show de», «Stand up con», «Obra de teatro»: el tipo de evento, no el nombre.
+const TITLE_PREFIX =
+  /^(?:(?:un|el|gran|nuestro|nuestra)\s+)?(?:(?:concierto|show|presentacion|espectaculo|funcion|recital)\s+(?:de|del|con)\s+|(?:obra\s+de\s+teatro|obra|stand[\s-]?up|standup)\s+(?:(?:de|del|con)\s+)?)/i;
+// Nombres de tema (no de artista): «Concierto de Navidad» se queda como está.
+const THEME_WORDS =
+  /^(?:(?:la|el|los|las)\s+)?(?:navidad|navideno|navidena|gala|beneficencia|primavera|verano|otono|invierno|aniversario|ano\s+nuevo|fin\s+de\s+ano|graduacion|boda|cumpleanos|prueba|ejemplo|temporada|cierre|apertura|reyes|muertos|independencia|madres|padres|amor|verano|rock|jazz|salsa|cumbia|blues)\b/i;
+
+/**
+ * El nombre del evento dentro de una frase de promotor: «Concierto de Los Angeles Azules el 14 de marzo a las
+ * 8 pm, general 650 y VIP 1800» → «Los Angeles Azules». Corta donde empiezan la fecha, la hora, los precios o el
+ * recinto, y quita el tipo de evento («Concierto de…») solo si lo que sigue es un nombre propio. Un título que ya
+ * viene limpio no se toca.
+ */
+export function titleFromText(line: string, venue: VenueOption | null = null): string {
+  let clause = line.replace(/\s+/g, ' ').trim();
+  if (!clause) return '';
+  const folded = normalize(clause);
+  if (folded.length === clause.length) {
+    const cut = TITLE_CUT.exec(folded);
+    if (cut && cut.index > 0) clause = clause.slice(0, cut.index);
+  }
+  // «… en el Auditorio Metropolitano»: el recinto no es parte del nombre.
+  if (venue) {
+    const tail = /\s+(?:en|al)\s+(?:el\s+|la\s+|los\s+|las\s+)?/gi;
+    let match: RegExpExecArray | null;
+    while ((match = tail.exec(clause))) {
+      const rest = clause.slice(match.index + match[0].length);
+      if (matchVenue(rest, [venue])) {
+        if (match.index > 0) clause = clause.slice(0, match.index);
+        break;
+      }
+    }
+  }
+  clause = clause.replace(/[\s,;:.\-–—]+$/, '').trim();
+  const prefix = TITLE_PREFIX.exec(normalize(clause).length === clause.length ? clause : '');
+  if (prefix) {
+    const rest = clause.slice(prefix[0].length).trim();
+    const nameLike = /^(?:(?:el|la|los|las|de|del)\s+)*[A-ZÁÉÍÓÚÑ]/.test(rest);
+    if (rest && nameLike && !THEME_WORDS.test(normalize(rest))) {
+      clause = rest.charAt(0).toUpperCase() + rest.slice(1);
+    }
+  }
+  if (clause && clause === clause.toLowerCase()) {
+    clause = clause.charAt(0).toUpperCase() + clause.slice(1);
+  }
+  return clause.slice(0, 120);
+}
+
+/**
+ * La línea del título. Un cartel trae el nombre solo en su línea; una frase de promotor trae todo junto
+ * («Concierto de X el 14 de marzo, general 650»): ahí se toma el nombre de la frase en vez de saltarla.
+ */
+function firstMeaningfulLine(text: string, venue: VenueOption | null): string {
+  const lines = text
     .split(/\n|·|\|/)
-    .map((l) => l.trim())
-    .find((l) => l.length >= 3 && !/\$|\d{1,2}:\d{2}/.test(l));
-  return (line ?? '').replace(/\s+/g, ' ').slice(0, 120);
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter((l) => l.length >= 3);
+  const clean = lines.find((l) => !/\$|\d{1,2}:\d{2}/.test(l));
+  if (clean) return titleFromText(clean, venue).slice(0, 120);
+  for (const line of lines) {
+    const title = titleFromText(line, venue);
+    if (title.length >= 3 && !/^[\d$]/.test(title)) return title.slice(0, 120);
+  }
+  return '';
 }
 
 export function localIso(y: number, mo: number, d: number, h: number, m: number): string {
@@ -211,7 +525,8 @@ export function draftFromRules(
   now: Date = new Date()
 ): EventDraft {
   const warnings: string[] = [];
-  const title = firstMeaningfulLine(text);
+  const venue = matchVenue(text, venues);
+  const title = firstMeaningfulLine(text, venue);
   if (!title) warnings.push('No encontré el nombre del evento.');
 
   const date = parseDate(text, now);
@@ -220,6 +535,9 @@ export function draftFromRules(
   if (date) {
     const t = time ?? { h: 20, m: 0 };
     if (!time) warnings.push('No venía la hora: puse 20:00; corrígela si es otra.');
+    else if (time.assumed) {
+      warnings.push(`Entendí «a las ${time.h - 12}» como ${pad(time.h)}:00; corrígela si es otra.`);
+    }
     startDate = localIso(date.y, date.mo, date.d, t.h, t.m);
   } else {
     warnings.push('No encontré la fecha.');
@@ -234,17 +552,28 @@ export function draftFromRules(
   const doorsAt =
     date && doorsTime ? localIso(date.y, date.mo, date.d, doorsTime.h, doorsTime.m) : '';
 
-  const zones = parseZones(text);
-  if (!zones.length) warnings.push('No encontré precios: agrega al menos una zona con su precio.');
+  const parsed = parseZonesDetailed(text);
+  const zones = parsed.zones;
+  if (!zones.length && parsed.unnamed.length === 1) {
+    // Un solo precio sin nombre de zona: es la entrada general; se avisa que el nombre es supuesto.
+    zones.push({ name: 'General', price: parsed.unnamed[0], capacity: null });
+    warnings.push(`El precio $${parsed.unnamed[0]} venía sin nombre de zona: la llamé General.`);
+  } else if (!zones.length && parsed.unnamed.length > 1) {
+    warnings.push(
+      `Vi precios sin nombre de zona (${parsed.unnamed.map((p) => `$${p}`).join(', ')}): ponles su zona.`
+    );
+  }
+  if (!zones.length && !parsed.unnamed.length) {
+    warnings.push('No encontré precios: agrega al menos una zona con su precio.');
+  }
 
-  const venue = matchVenue(text, venues);
   if (!venue) warnings.push('No reconocí el recinto entre los tuyos: elígelo de la lista.');
 
   const age = /(?:\+|mayores de\s*)(\d{1,2})\b/i.exec(text);
   const minAge = age ? Number(age[1]) : null;
   const duration = /(\d{2,3})\s*min(?:utos)?\b/i.exec(text);
 
-  const category = guessCategory(text);
+  const category = categoryOf(title, text, venue);
   const found = (quote: string): EventDraftEvidence => ({
     from: 'texto',
     quote: quote.slice(0, 80),

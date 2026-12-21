@@ -127,12 +127,26 @@ export function wrapByWidth(text: string, style: TextStyle, maxWidth: number): s
   return lines;
 }
 
-export type FittedBlock = { lines: string[]; size: number; lineHeight: number; width: number };
+export type FittedBlock = {
+  lines: string[];
+  size: number;
+  lineHeight: number;
+  width: number;
+  /** El texto no cupo ni al tamaño más chico y se recortó al final con «…». */
+  truncated?: boolean;
+};
+
+const ELLIPSIS = '…';
 
 /**
- * El tamaño más grande (hasta `maxSize`) con el que el texto cabe en `maxWidth` y en `maxLines` líneas, sin
- * cortar palabras ni poner puntos suspensivos. Si ni al tamaño mínimo cabe, se permiten líneas de más y se
- * sigue bajando: el texto nunca se sale del cuadro.
+ * El tamaño más grande (hasta `maxSize`) con el que el texto cabe en `maxWidth` y en `maxLines` líneas.
+ *
+ * - **Nunca se parte una palabra**: si la palabra más larga no cabe, se baja el tamaño hasta que quepa
+ *   (aunque pase del tamaño mínimo recomendado).
+ * - Primero se baja hasta `minSize`; de ahí hasta el piso (`floorRatio` de `minSize`, 0.6 por omisión) solo para
+ *   no pasar de `maxLines`.
+ * - Si aun al piso hay más líneas de las permitidas, se recorta **al final**: las últimas palabras se quitan y la
+ *   última línea termina en «…». Nunca se pone «…» en medio ni dentro de una palabra.
  */
 export function fitBlock(
   text: string,
@@ -144,24 +158,53 @@ export function fitBlock(
     maxLines: number;
     tracking?: number;
     leading?: number;
+    floorRatio?: number;
   }
 ): FittedBlock {
   const leading = options.leading ?? 1.0;
   const tracking = options.tracking ?? 0;
-  const attempt = (size: number) => {
+  const attempt = (size: number, source = text): FittedBlock => {
     const style = { face, size, tracking };
-    const lines = wrapByWidth(text, style, maxWidth);
+    const lines = wrapByWidth(source, style, maxWidth);
     const width = Math.max(0, ...lines.map((l) => measureText(l, style)));
     return { lines, size, lineHeight: size * leading, width };
   };
   const step = (size: number) => Math.max(1, Math.round(size * 0.03));
-  for (let size = options.maxSize; size >= options.minSize; size -= step(size)) {
+  const floor = Math.max(8, Math.round(options.minSize * (options.floorRatio ?? 0.6)));
+  const fits = (r: FittedBlock) => r.width <= maxWidth && r.lines.length <= options.maxLines;
+
+  for (let size = options.maxSize; size >= floor; size -= step(size)) {
     const r = attempt(size);
-    if (r.width <= maxWidth && r.lines.length <= options.maxLines) return r;
+    if (fits(r)) return r;
   }
-  for (let size = options.minSize; size > 8; size -= step(size)) {
-    const r = attempt(size);
-    if (r.width <= maxWidth && r.lines.length <= options.maxLines + 2) return r;
+  // Ni al piso cabe: primero la palabra más larga (nunca se parte), después el recorte del final.
+  let size = floor;
+  let r = attempt(size);
+  while (r.width > maxWidth && size > 8) {
+    size -= step(size);
+    r = attempt(size);
   }
-  return attempt(8);
+  while (r.lines.length > options.maxLines) {
+    const style = { face, size, tracking };
+    const kept = r.lines.slice(0, options.maxLines);
+    const words = kept[kept.length - 1].split(' ');
+    let last = '';
+    for (let n = words.length; n >= 1; n--) {
+      const candidate = `${words.slice(0, n).join(' ')}${ELLIPSIS}`;
+      if (measureText(candidate, style) <= maxWidth) {
+        last = candidate;
+        break;
+      }
+    }
+    if (last) {
+      const lines = [...kept.slice(0, -1), last];
+      const width = Math.max(0, ...lines.map((l) => measureText(l, style)));
+      return { lines, size, lineHeight: size * leading, width, truncated: true };
+    }
+    // Ni una palabra con «…» cabe en la última línea: un poco más chico y se vuelve a intentar.
+    if (size <= 8) break;
+    size -= step(size);
+    r = attempt(size);
+  }
+  return r;
 }

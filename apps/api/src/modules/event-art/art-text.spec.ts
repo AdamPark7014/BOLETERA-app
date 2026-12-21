@@ -41,6 +41,42 @@ describe('art-text', () => {
     expect(fit.width).toBeLessThanOrEqual(400);
   });
 
+  it('una palabra larga baja el tamaño hasta caber, aunque pase del mínimo, y no se parte', () => {
+    const fit = fitBlock('Extraordinariamente', 'display', 300, {
+      maxSize: 150,
+      minSize: 80,
+      maxLines: 4,
+    });
+    expect(fit.lines).toEqual(['Extraordinariamente']);
+    expect(fit.size).toBeLessThan(80);
+    expect(fit.width).toBeLessThanOrEqual(300);
+    expect(fit.truncated).toBeUndefined();
+  });
+
+  it('con más palabras de las que caben en 4 renglones, recorta solo al final con «…» y sin partir palabras', () => {
+    const text =
+      'Festival Nacional de la Canción Ranchera, el Mariachi Tradicional, la Banda Sinaloense, el Son Jarocho y la Música Norteña de Todos los Estados de la República Mexicana';
+    const fit = fitBlock(text, 'display', 420, { maxSize: 150, minSize: 80, maxLines: 4 });
+    expect(fit.lines.length).toBeLessThanOrEqual(4);
+    expect(fit.truncated).toBe(true);
+    const last = fit.lines[fit.lines.length - 1];
+    expect(last.endsWith('…')).toBe(true);
+    for (const line of fit.lines.slice(0, -1)) expect(line).not.toContain('…');
+    const shown = fit.lines.join(' ').replace(/…$/, '').split(' ');
+    expect(shown).toEqual(text.split(' ').slice(0, shown.length));
+    const style = { face: 'display' as const, size: fit.size };
+    for (const line of fit.lines) expect(measureText(line, style)).toBeLessThanOrEqual(420 + 0.5);
+  });
+
+  it('un nombre de 80 caracteres cabe en 4 renglones sin recorte cuando hay ancho de cartel', () => {
+    const text =
+      'Gran Festival Internacional de Música Electrónica y Cultura Urbana de Puebla 2027';
+    const fit = fitBlock(text, 'display', 1000, { maxSize: 158, minSize: 78, maxLines: 4 });
+    expect(fit.lines.length).toBeLessThanOrEqual(4);
+    expect(fit.truncated).toBeUndefined();
+    expect(fit.lines.join(' ')).toBe(text);
+  });
+
   it('envuelve por palabras', () => {
     const lines = wrapByWidth('uno dos tres cuatro', { face: 'medium', size: 30 }, 160);
     expect(lines.length).toBeGreaterThan(1);

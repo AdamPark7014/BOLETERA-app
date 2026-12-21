@@ -471,6 +471,11 @@ Evento sin foto en internet (respaldo tipográfico, forma corta; `kind: "tipogra
 - **Datos del cartel en una columna angosta** (`web`, `tablet`, `banner`): fecha en un renglón, hora y recinto debajo; el
   recinto lleva la ciudad abreviada («CIUDAD DE MÉXICO» → «CDMX») y no se parte en tres líneas. Una mayúscula con
   acento en cualquier renglón del nombre («MÉXICO», «AMÉRICA») deja aire bajo el rótulo del tipo de evento.
+- **Nunca se parte una palabra en el cartel.** El nombre baja de tamaño hasta que quepa la palabra más larga (aunque
+  pase del mínimo recomendado), usa como máximo 4 renglones y, si ni al tamaño más chico cabe, se recorta **solo al final**
+  con «…». Vale para los cuatro tamaños con texto (tarjeta, cartel, celular, web); `art-compose.spec.ts` lo prueba con una
+  palabra larga, muchos nombres, 80 y 160 caracteres. El respaldo que dibuja la app cuando todavía no hay `artwork`
+  (`CartelTipografico` en Android) es aparte: debe hacer lo mismo.
 - **El título del cartel es el del promotor, siempre.** El nombre y el renglón de abajo salen solo del título del evento;
   un homónimo ofrecido y no aplicado vive únicamente en `offered`, nunca en el cartel. Lo prueba `art-copy.spec.ts`
   contra los 8 casos reales (`fixtures/lecturas-ia.json`, campo `evento`).

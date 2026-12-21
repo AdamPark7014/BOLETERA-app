@@ -70,7 +70,14 @@ const WHITE = '#ffffff';
 // ---------------------------------------------------------------------------------------------------------
 // Texto
 
-type TextBlock = { svg: string; rect: Rect; mast?: Rect };
+type TextBlock = {
+  svg: string;
+  rect: Rect;
+  mast?: Rect;
+  /** Renglones del nombre tal como se dibujaron (para comprobar que ninguna palabra se parte). */
+  headlineLines: string[];
+  headlineSize: number;
+};
 
 /** El bloque de texto del cartel (abajo en los verticales, a la izquierda en los anchos), ya medido. */
 export function buildTextBlock(
@@ -126,12 +133,15 @@ export function buildTextBlock(
   kicker.gap = Math.round(22 * u);
   rows.push(kicker);
 
-  // Nombre: el elemento más grande; nunca se corta ni se achica de más.
+  // Nombre: el elemento más grande. Nunca se parte una palabra: baja el tamaño hasta que quepa la más larga; máximo 4
+  // renglones y, si ni así cabe, «…» solo al final.
+  let headlineLines: string[] = [];
+  let headlineSize = 0;
   if (!compact && texts.headline) {
     const fit = fitBlock(texts.headline, 'display', contentW, {
       maxSize: Math.round((wide ? 150 : 158) * u),
       minSize: Math.round(78 * u),
-      maxLines: 3,
+      maxLines: 4,
       tracking: -1 * u,
       leading: 0.99,
     });
@@ -143,6 +153,8 @@ export function buildTextBlock(
     );
     r.gap = Math.round(26 * u);
     rows.push(r);
+    headlineLines = fit.lines;
+    headlineSize = fit.size;
     // Un nombre con mayúsculas acentuadas («MÉXICO», «AMÉRICA», «ÁFRICA») pega el rótulo de arriba si no se le da
     // el aire de un acento, en el renglón que sea: el mismo aire para todos.
     if (fit.lines.some((line) => /[ÁÀÂÄÉÈÊËÍÌÎÏÓÒÔÖÚÙÛÜÑ]/.test(line))) {
@@ -281,7 +293,7 @@ export function buildTextBlock(
       height: capHeight('titulo', style.size),
     };
   }
-  return { svg: parts.join(''), rect, mast };
+  return { svg: parts.join(''), rect, mast, headlineLines, headlineSize };
 }
 
 export function gradientSvg(

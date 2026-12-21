@@ -8,6 +8,7 @@ import {
   gradientSvg,
 } from './art-compose';
 import { posterTexts, type PosterInfo } from './art-copy';
+import { measureText } from './art-text';
 import { computePalette, normalizeSource } from './image-io';
 import type { ArtAnalysis, ArtFocal } from './art-types';
 
@@ -644,6 +645,95 @@ describe('art-compose: nada oscurece una cabeza', () => {
     // Cabeza arriba: queda el arranque normal.
     const highHead = start(gradientSvg(1200, H, '#101018', phone, block, '', 100, 0.25 * H));
     expect(highHead).toBe(free);
+  });
+
+  describe('nombres largos en el cartel (sin foto)', () => {
+    const TITULOS: Array<[string, string]> = [
+      ['una palabra larga', 'Extraordinariamente'],
+      ['la del borrador de prueba', 'Concierto de prueba'],
+      [
+        'muchos nombres',
+        'Los Ángeles Azules, Grupo Firme, Banda MS, La Adictiva, Intocable y Los Tigres del Norte',
+      ],
+      [
+        '80 caracteres',
+        'Gran Festival Internacional de Música Electrónica y Cultura Urbana de Puebla',
+      ],
+      [
+        'palabra larga entre otras',
+        'Electroencefalografistas anónimos reunidos extraordinariamente',
+      ],
+      [
+        'más de 160 caracteres',
+        'Festival Nacional de la Canción Ranchera, el Mariachi Tradicional, la Banda Sinaloense, el Son Jarocho y la Música Norteña de Todos los Estados de la República Mexicana',
+      ],
+    ];
+
+    for (const [nombre, titulo] of TITULOS) {
+      it(`${nombre}: ninguna palabra se parte, máximo 4 renglones y «…» solo al final, en todos los tamaños con texto`, () => {
+        const words = posterTexts({ ...info, title: titulo, headliner: undefined })
+          .headline.split(' ')
+          .filter(Boolean);
+        for (const spec of VARIANTS.filter((v) => v.titled)) {
+          for (const W of [spec.name === 'phone' ? 1080 : 1200, spec.nominalW]) {
+            const H = Math.round(W / spec.ratio);
+            const block = buildTextBlock(
+              { ...posterTexts({ ...info, title: titulo, headliner: undefined }), guests: '' },
+              spec,
+              W,
+              H,
+              '#A68A6B',
+              false
+            );
+            const lines = block.headlineLines;
+            const where = `${nombre} · ${spec.name} · ${W}`;
+            expect([where, lines.length >= 1 && lines.length <= 4]).toEqual([where, true]);
+            // Cada renglón, completo y con su palabra entera.
+            const shown = lines.join(' ').replace(/…$/, '').split(' ').filter(Boolean);
+            const truncated = lines.join(' ').endsWith('…');
+            expect([where, shown]).toEqual([where, words.slice(0, shown.length)]);
+            if (!truncated) expect([where, shown.length]).toEqual([where, words.length]);
+            // «…» solo en el último renglón y pegado a una palabra.
+            for (const line of lines.slice(0, -1)) expect(line).not.toContain('…');
+            // Cada renglón cabe a lo ancho del bloque.
+            const wide = spec.textSide === 'left';
+            const padX = Math.round(W * (wide ? 0.06 : 0.075));
+            const contentW = Math.round(wide ? W * 0.44 : W - padX * 2);
+            const u = wide ? H / 960 : W / (spec.name === 'phone' ? 1080 : 1200);
+            for (const line of lines) {
+              expect([
+                where,
+                measureText(line, {
+                  face: 'display',
+                  size: block.headlineSize,
+                  tracking: -1 * u,
+                }) <=
+                  contentW + 0.5,
+              ]).toEqual([where, true]);
+            }
+            // Y el bloque entero queda dentro del cuadro.
+            expect(block.rect.top).toBeGreaterThanOrEqual(0);
+            expect(block.rect.top + block.rect.height).toBeLessThanOrEqual(H);
+          }
+        }
+      });
+    }
+
+    it('el nombre de una sola palabra larga baja de tamaño en vez de partirse', () => {
+      const spec = VARIANTS.find((v) => v.name === 'phone')!;
+      const texts = posterTexts({ ...info, title: 'Extraordinariamente', headliner: undefined });
+      const normal = buildTextBlock(
+        { ...texts, headline: 'CONCIERTO' },
+        spec,
+        1080,
+        2340,
+        '#A68A6B',
+        false
+      );
+      const larga = buildTextBlock(texts, spec, 1080, 2340, '#A68A6B', false);
+      expect(larga.headlineLines).toEqual(['EXTRAORDINARIAMENTE']);
+      expect(larga.headlineSize).toBeLessThan(normal.headlineSize);
+    });
   });
 
   it('el degradado de arriba se acorta solo en las columnas de la cabeza', () => {

@@ -7,6 +7,8 @@ import {
   parseMoney,
   parseTime,
   parseZones,
+  parseZonesDetailed,
+  titleFromText,
 } from './event-draft-rules';
 import { cleanTitle, mergeClaudeDraft, weekdayIndex, zonedLocalToUtc } from './event-ai.service';
 import type { ClaudeEventFacts } from './event-ai.claude';
@@ -94,6 +96,238 @@ describe('reglas del borrador de evento', () => {
 
   it('suma minutos cruzando la medianoche', () => {
     expect(addMinutesLocal('2027-02-14T23:30', 90)).toBe('2027-02-15T01:00');
+  });
+});
+
+describe('respaldo por reglas con frases reales de promotor', () => {
+  const RECINTOS = [
+    { id: 'metro', name: 'Auditorio Metropolitano', city: 'Puebla' },
+    { id: 'tciudad', name: 'Teatro de la Ciudad', city: 'Puebla' },
+    { id: 'arenamx', name: 'Arena México', city: 'Ciudad de México' },
+    { id: 'estadio', name: 'Estadio Ciudad de los Deportes', city: 'Ciudad de México' },
+    { id: 'telcel', name: 'Teatro Telcel', city: 'Ciudad de México' },
+    { id: 'telmex', name: 'Auditorio Telmex', city: 'Zapopan' },
+  ];
+  const zonas = (d: { zones: Array<{ name: string; price: number }> }) =>
+    d.zones.map((z) => `${z.name} ${z.price}`);
+
+  const FRASES: Array<{
+    frase: string;
+    title: string;
+    startDate: string;
+    venueId: string;
+    zones: string[];
+    category: string;
+  }> = [
+    {
+      frase: 'Concierto de Los Angeles Azules el 14 de marzo a las 8 pm, general 650 y VIP 1800',
+      title: 'Los Angeles Azules',
+      startDate: '2027-03-14T20:00',
+      venueId: '',
+      zones: ['General 650', 'VIP 1800'],
+      category: 'MUSIC',
+    },
+    {
+      frase:
+        'Café Tacvba en el Auditorio Metropolitano el sábado 20 de febrero a las 9 pm. Platea $1,200, General $650',
+      title: 'Café Tacvba',
+      startDate: '2027-02-20T21:00',
+      venueId: 'metro',
+      zones: ['Platea 1200', 'General 650'],
+      category: 'MUSIC',
+    },
+    {
+      frase: 'Stand up con Franco Escamilla, 15 de abril 2027, 8:30 pm, boletos a 650',
+      title: 'Franco Escamilla',
+      startDate: '2027-04-15T20:30',
+      venueId: '',
+      zones: ['General 650'],
+      category: 'STANDUP',
+    },
+    {
+      frase: 'Obra de teatro Mamma Mia! viernes 5 de marzo 7 pm en el Teatro Telcel, 1200 pesos',
+      title: 'Mamma Mia!',
+      startDate: '2027-03-05T19:00',
+      venueId: 'telcel',
+      zones: ['General 1200'],
+      category: 'THEATER',
+    },
+    {
+      frase: 'Festival Vive Latino 2027 el 20 de marzo, abono $3,500, un día $1,800',
+      title: 'Festival Vive Latino 2027',
+      startDate: '2027-03-20T20:00',
+      venueId: '',
+      zones: ['Abono 3500', 'Un día 1800'],
+      category: 'FESTIVAL',
+    },
+    {
+      frase:
+        'Lucha libre CMLL el viernes 12 de marzo, 7:30 pm, Arena Mexico, ringside 900 y general 250',
+      title: 'Lucha libre CMLL',
+      startDate: '2027-03-12T19:30',
+      venueId: 'arenamx',
+      zones: ['Ringside 900', 'General 250'],
+      category: 'SPORTS',
+    },
+    {
+      frase:
+        'Los Tigres del Norte 28 de mayo 2027 en el Estadio Ciudad de los Deportes a las 21:00 h VIP $2,500 Preferente $1,500 General $800',
+      title: 'Los Tigres del Norte',
+      startDate: '2027-05-28T21:00',
+      venueId: 'estadio',
+      zones: ['VIP 2500', 'Preferente 1500', 'General 800'],
+      category: 'MUSIC',
+    },
+    {
+      frase:
+        'Conferencia de liderazgo con Simon Sinek, 9 de octubre a las 10 de la mañana, entrada general $2,000',
+      title: 'Conferencia de liderazgo con Simon Sinek',
+      startDate: '2027-10-09T10:00',
+      venueId: '',
+      zones: ['Entrada general 2000'],
+      category: 'CONFERENCE',
+    },
+    {
+      frase:
+        'Sinfónica de Puebla: Noche de Beethoven, 3 de julio, 8 pm, teatro de la ciudad, boleto 450',
+      title: 'Sinfónica de Puebla: Noche de Beethoven',
+      startDate: '2027-07-03T20:00',
+      venueId: 'tciudad',
+      zones: ['General 450'],
+      category: 'MUSIC',
+    },
+    {
+      frase:
+        'Gran Baile de Gala por la Fundación Esperanza el 12/06/2027 a las 20:30, mesa $15,000, boleto individual $1,800',
+      title: 'Gran Baile de Gala por la Fundación Esperanza',
+      startDate: '2027-06-12T20:30',
+      venueId: '',
+      zones: ['Mesa 15000', 'Boleto individual 1800'],
+      category: 'MUSIC',
+    },
+  ];
+
+  it('son 10 frases distintas', () => {
+    expect(new Set(FRASES.map((f) => f.frase)).size).toBe(10);
+  });
+
+  for (const f of FRASES) {
+    it(`entiende «${f.frase.slice(0, 58)}…»`, () => {
+      const d = draftFromRules(f.frase, RECINTOS, NOW);
+      expect(d.title).toBe(f.title);
+      expect(d.startDate).toBe(f.startDate);
+      expect(d.venueId).toBe(f.venueId);
+      expect(zonas(d)).toEqual(f.zones);
+      expect(d.category).toBe(f.category);
+      expect(d.source).toBe('reglas');
+      // Lo que no venía se avisa, no se inventa: sin recinto en la frase, ninguno elegido y aviso.
+      if (!f.venueId) expect(d.warnings.join(' ')).toMatch(/recinto/);
+      expect(d.title).not.toMatch(/\$|\d{1,2}:\d{2}| pm\b|\bgeneral \d/i);
+    });
+  }
+
+  it('el ejemplo del promotor: título, zonas, fecha y hora', () => {
+    const d = draftFromRules(FRASES[0].frase, RECINTOS, NOW);
+    expect(d.title).toBe('Los Angeles Azules');
+    expect(d.zones).toEqual([
+      { name: 'General', price: 650, capacity: null },
+      { name: 'VIP', price: 1800, capacity: null },
+    ]);
+    expect(d.startDate).toBe('2027-03-14T20:00');
+    expect(d.warnings.join(' ')).not.toMatch(/precios/);
+    expect(d.warnings.join(' ')).not.toMatch(/fecha/);
+  });
+
+  it('lee el dinero como lo escriben: «$1,200», «1200 pesos», «a 650», «general 650»', () => {
+    expect(parseZones('Platea $1,200')).toEqual([{ name: 'Platea', price: 1200, capacity: null }]);
+    expect(parseZones('general 650 y VIP 1800')).toEqual([
+      { name: 'General', price: 650, capacity: null },
+      { name: 'VIP', price: 1800, capacity: null },
+    ]);
+    expect(parseZonesDetailed('boletos a 650')).toEqual({ zones: [], unnamed: [650] });
+    expect(parseZonesDetailed('1200 pesos')).toEqual({ zones: [], unnamed: [1200] });
+    expect(parseZonesDetailed('cuesta $650')).toEqual({ zones: [], unnamed: [650] });
+    expect(parseZones('Preferente 1,200 pesos')).toEqual([
+      { name: 'Preferente', price: 1200, capacity: null },
+    ]);
+  });
+
+  it('no toma por precio la fecha, la hora, el año, la edad ni el cupo', () => {
+    const t =
+      'Concierto el 14 de marzo de 2027 a las 8 pm, puertas 19:30 h, +18, 2 horas, 120 minutos, cupo 500 personas, 300 lugares';
+    expect(parseZonesDetailed(t)).toEqual({ zones: [], unnamed: [] });
+    const d = draftFromRules(t, RECINTOS, NOW);
+    expect(d.zones).toEqual([]);
+    expect(d.warnings.join(' ')).toMatch(/precios/);
+  });
+
+  it('con varios precios sin zona no elige: avisa y los lista', () => {
+    const d = draftFromRules(
+      'Noche de Jazz el 3 de abril a las 9 pm, boletos a 450 o a 800',
+      RECINTOS,
+      NOW
+    );
+    expect(d.zones).toEqual([]);
+    expect(d.warnings.join(' ')).toMatch(/\$450, \$800/);
+  });
+
+  it('con un solo precio sin zona lo llama General y lo avisa', () => {
+    const d = draftFromRules(
+      'Noche de Jazz el 3 de abril a las 9 pm, boletos a 450',
+      RECINTOS,
+      NOW
+    );
+    expect(d.zones).toEqual([{ name: 'General', price: 450, capacity: null }]);
+    expect(d.warnings.join(' ')).toMatch(/sin nombre de zona/);
+  });
+
+  it('«a las 8» sin am/pm se toma como la noche y se avisa; con «de la mañana» no', () => {
+    expect(parseTime('el 14 a las 8')).toEqual({ h: 20, m: 0, assumed: true });
+    expect(parseTime('a las 10 de la mañana')).toEqual({ h: 10, m: 0 });
+    expect(parseTime('a las 8 de la noche')).toEqual({ h: 20, m: 0 });
+  });
+
+  it('el recinto por nombre parecido: «el Metropolitano», una letra de más o de menos, sin ambigüedad', () => {
+    expect(matchVenue('el 14 en el Metropolitano', RECINTOS)?.id).toBe('metro');
+    expect(matchVenue('en el auditorio metropolitan', RECINTOS)?.id).toBe('metro');
+    expect(matchVenue('en el teatro de la ciudad', RECINTOS)?.id).toBe('tciudad');
+    expect(matchVenue('en el Telmex', RECINTOS)?.id).toBe('telmex');
+    expect(matchVenue('Foro Sol', RECINTOS)).toBeNull();
+    // Una palabra suelta sin contexto de lugar no es un recinto.
+    expect(
+      matchVenue('entrada principal por la puerta', [
+        { id: 'p', name: 'Teatro Principal', city: 'Puebla' },
+      ])
+    ).toBeNull();
+    // Dos recintos igual de parecidos: ninguno.
+    expect(
+      matchVenue('en el Metropolitano', [
+        { id: 'a', name: 'Auditorio Metropolitano', city: 'Puebla' },
+        { id: 'b', name: 'Teatro Metropolitano', city: 'Puebla' },
+      ])
+    ).toBeNull();
+  });
+
+  it('un título que ya viene limpio no se toca', () => {
+    expect(titleFromText('Noche de Salsa en el Patio')).toBe('Noche de Salsa en el Patio');
+    expect(titleFromText('Daniel Boaventura')).toBe('Daniel Boaventura');
+    expect(titleFromText('Concierto de Navidad')).toBe('Concierto de Navidad');
+    expect(titleFromText('Concierto de prueba')).toBe('Concierto de prueba');
+    expect(titleFromText('Dr. Simi en vivo')).toBe('Dr. Simi en vivo');
+    expect(titleFromText('Noche de Salsa en el Patio el 3 de abril')).toBe(
+      'Noche de Salsa en el Patio'
+    );
+  });
+
+  it('un texto de carteles de varias líneas sigue igual', () => {
+    const d = draftFromRules(
+      'Daniel Boaventura · En Casa Tour\nAuditorio Metropolitano · 28 de febrero · 20:00 h\nVIP $1,800 / General $650',
+      RECINTOS,
+      NOW
+    );
+    expect(d.title).toBe('Daniel Boaventura');
+    expect(d.venueId).toBe('metro');
+    expect(zonas(d)).toEqual(['VIP 1800', 'General 650']);
   });
 });
 
