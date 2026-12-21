@@ -204,12 +204,27 @@ extension CapturasUITests {
             volcar("sin-elegir-asiento")
             return
         }
-        desplazarHasta(elegir)
-        guard tocar(elegir) else {
-            omitir("asientos-plano: «Elegir asiento» no se pudo pulsar")
+        // Corrida 50714622109 (taquilla, con asientos): el botón existía (y=708) pero quedaba DETRÁS del panel fijo de cobro y el toque no
+        // abría nada. Se sube la lista hasta que sea tocable y se pulsa por el punto visible.
+        var subidas = 0
+        while !elegir.isHittable && subidas < 5 {
+            desplazar(1)
+            pausa(0.6)
+            subidas += 1
+        }
+        guard elegir.exists else {
+            omitir("asientos-plano: «Elegir asiento» desapareció al desplazar la lista")
             return
         }
-        guard buscar([porId("taquilla.asientos.titulo")], timeout: 10) != nil else {
+        tocarVisible(elegir)
+        var abierta = buscar([porId("taquilla.asientos.titulo")], timeout: 12) != nil
+        if !abierta {
+            // Segundo intento: la primera pulsación pudo caer mientras la lista aún rebotaba.
+            pausa(1)
+            if elegir.exists { tocarVisible(elegir) }
+            abierta = buscar([porId("taquilla.asientos.titulo")], timeout: 12) != nil
+        }
+        guard abierta else {
             omitir("asientos-plano: no se abrió la hoja «Elegir asientos»")
             volcar("sin-hoja-asientos")
             cerrarHojasAbiertas()
