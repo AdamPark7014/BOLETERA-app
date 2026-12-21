@@ -45,11 +45,17 @@
   font-weight: 600;
   text-decoration: none;
   box-shadow: var(--bl-shadow-md);
+  transition: top 0.15s ease;
 
   &:focus {
     top: 1rem;
     outline: 2px solid var(--shell-focus);
     outline-offset: 2px;
+  }
+
+  &:active {
+    transform: translateY(1px);
+    opacity: 0.9;
   }
 }
 
@@ -1323,6 +1329,12 @@
 .bare {
   min-height: 100vh;
   background: #0b0b0c;
+}
+
+// Con el marco v5 el lienzo lo pinta el marco (claro u oscuro); el negro es solo del marco viejo.
+.bare:has([data-marco-v5]),
+.bareMain:has([data-marco-v5]) {
+  background: transparent;
 }
 
 .bareMain {

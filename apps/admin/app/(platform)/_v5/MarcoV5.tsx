@@ -152,6 +152,32 @@ function Campana({ token, role }: { token: string | null; role: string | null })
 }
 
 /**
+ * En teléfono y tablet angosta el menú es una hoja que se abre desde «Más»: cerrada no debe seguir en la página
+ * con una veintena de enlaces ocultos (ni para lectores de pantalla ni en el orden de tabulación). Se monta al
+ * abrir y, al cerrar, se queda lo que dura la animación de salida. En escritorio es la barra lateral y no se desmonta.
+ */
+function useMenuMontado(abierto: boolean): boolean {
+  const [angosto, setAngosto] = useState(false);
+  const [montado, setMontado] = useState(true);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1100px)');
+    const leer = () => setAngosto(mq.matches);
+    leer();
+    mq.addEventListener('change', leer);
+    return () => mq.removeEventListener('change', leer);
+  }, []);
+  useEffect(() => {
+    if (!angosto || abierto) {
+      setMontado(true);
+      return;
+    }
+    const t = window.setTimeout(() => setMontado(false), 400);
+    return () => window.clearTimeout(t);
+  }, [angosto, abierto]);
+  return montado || abierto;
+}
+
+/**
  * En el teléfono la barra superior solo dice el título de la pantalla cuando el h1 grande de la página ya salió
  * de la vista; antes lo repetiría justo debajo. Sin h1 en la página, el título queda siempre.
  */
@@ -190,6 +216,7 @@ function useTituloVisible(): boolean {
 
 export function MarcoV5(p: MarcoV5Props) {
   const tituloVisible = useTituloVisible();
+  const menuMontado = useMenuMontado(p.menuOpen);
   const { tema, alternar } = useTemaV5();
   const org = useNombreOrganizacion(p.token, p.organizationId);
   const [buscaMovil, setBuscaMovil] = useState(false);
@@ -217,113 +244,115 @@ export function MarcoV5(p: MarcoV5Props) {
         <a className={s.saltar} href="#contenido-frame">
           Saltar al contenido
         </a>
-        <nav
-          id="menu-principal"
-          className={p.menuOpen ? `${s.menu} ${s.menuAbierto}` : s.menu}
-          aria-label="Menú principal"
-        >
-          <div className={s.marca}>
-            <Link href="/dashboard" aria-label="Black Ticket, inicio" className={s.marcaLink}>
-              <V4Logo size={36} />
-            </Link>
-            <button
-              type="button"
-              className={s.cerrarMenu}
-              aria-label="Cerrar menú"
-              onClick={() => p.onMenu(false)}
-            >
-              <V4Icon name="x" size={20} />
-            </button>
-          </div>
-
-          <div className={s.org} title={org ?? undefined}>
-            <span className={s.orgAv} aria-hidden="true">
-              {(org ?? 'B').slice(0, 1).toUpperCase()}
-            </span>
-            <span className={s.orgTexto}>
-              <b>{org ?? 'Black Ticket'}</b>
-              <span>{org ? 'Organizador' : 'Panel'}</span>
-            </span>
-          </div>
-
-          <div className={s.navCaja} data-scroll-y>
-            {p.sections.length > 0 ? (
-              <ul className={s.nav}>
-                {p.sections.map((g) => {
-                  const abierto = g.id === p.activeSection;
-                  const primero = g.items[0]!;
-                  return (
-                    <li key={g.id}>
-                      <Link
-                        href={primero.href}
-                        className={abierto ? `${s.ni} ${s.niOn}` : s.ni}
-                        aria-current={abierto && !p.eventId ? 'true' : undefined}
-                      >
-                        <IconoModulo id={moduloDeSeccion(g.id)} size={28} />
-                        <span className={s.niTexto}>{g.label}</span>
-                      </Link>
-                      {abierto && g.items.length > 1 && !p.eventId ? (
-                        <ul className={s.sub} aria-label={`Pantallas de ${g.label}`}>
-                          {g.items.map((it) => {
-                            const on = it.id === p.marked;
-                            return (
-                              <li key={it.id}>
-                                <Link
-                                  href={it.href}
-                                  className={on ? s.subOn : undefined}
-                                  aria-current={on ? 'page' : undefined}
-                                >
-                                  {it.label}
-                                </Link>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className={s.sinMenu}>
-                Tu rol no incluye pantallas del panel. Pide acceso a quien administra tu
-                organización.
-              </p>
-            )}
-
-            <div className={s.extras}>
-              {p.dayHref ? (
-                <V4Button as={Link} href={p.dayHref} variant="primary" block>
-                  <V4Icon name="lightning" size={18} weight="fill" />
-                  Modo día del evento
-                </V4Button>
-              ) : null}
-              {p.canExport ? (
-                <V4Button as={Link} href="/reports" variant="secondary" block>
-                  <V4Icon name="export" size={18} />
-                  Exportar
-                </V4Button>
-              ) : null}
-              <V4Button variant="soft" block onClick={alternar}>
-                <V4Icon name={tema === 'dark' ? 'sun' : 'moon'} size={18} />
-                {tema === 'dark' ? 'Tema claro' : 'Tema oscuro'}
-              </V4Button>
+        {menuMontado ? (
+          <nav
+            id="menu-principal"
+            className={p.menuOpen ? `${s.menu} ${s.menuAbierto}` : s.menu}
+            aria-label="Menú principal"
+          >
+            <div className={s.marca}>
+              <Link href="/dashboard" aria-label="Black Ticket, inicio" className={s.marcaLink}>
+                <V4Logo size={36} />
+              </Link>
+              <button
+                type="button"
+                className={s.cerrarMenu}
+                aria-label="Cerrar menú"
+                onClick={() => p.onMenu(false)}
+              >
+                <V4Icon name="x" size={20} />
+              </button>
             </div>
-          </div>
 
-          <div className={s.usuario}>
-            <span className={s.usuarioAv} aria-hidden="true">
-              {p.iniciales}
-            </span>
-            <span className={s.usuarioTexto}>
-              <b title={p.correo ?? undefined}>{p.nombre ?? 'Sesión activa'}</b>
-              <span title={p.rolNombre}>{p.rolNombre}</span>
-            </span>
-            <button type="button" className={s.salir} onClick={p.onSalir}>
-              Salir
-            </button>
-          </div>
-        </nav>
+            <div className={s.org} title={org ?? undefined}>
+              <span className={s.orgAv} aria-hidden="true">
+                {(org ?? 'B').slice(0, 1).toUpperCase()}
+              </span>
+              <span className={s.orgTexto}>
+                <b>{org ?? 'Black Ticket'}</b>
+                <span>{org ? 'Organizador' : 'Panel'}</span>
+              </span>
+            </div>
+
+            <div className={s.navCaja} data-scroll-y>
+              {p.sections.length > 0 ? (
+                <ul className={s.nav}>
+                  {p.sections.map((g) => {
+                    const abierto = g.id === p.activeSection;
+                    const primero = g.items[0]!;
+                    return (
+                      <li key={g.id}>
+                        <Link
+                          href={primero.href}
+                          className={abierto ? `${s.ni} ${s.niOn}` : s.ni}
+                          aria-current={abierto && !p.eventId ? 'true' : undefined}
+                        >
+                          <IconoModulo id={moduloDeSeccion(g.id)} size={28} />
+                          <span className={s.niTexto}>{g.label}</span>
+                        </Link>
+                        {abierto && g.items.length > 1 && !p.eventId ? (
+                          <ul className={s.sub} aria-label={`Pantallas de ${g.label}`}>
+                            {g.items.map((it) => {
+                              const on = it.id === p.marked;
+                              return (
+                                <li key={it.id}>
+                                  <Link
+                                    href={it.href}
+                                    className={on ? s.subOn : undefined}
+                                    aria-current={on ? 'page' : undefined}
+                                  >
+                                    {it.label}
+                                  </Link>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className={s.sinMenu}>
+                  Tu rol no incluye pantallas del panel. Pide acceso a quien administra tu
+                  organización.
+                </p>
+              )}
+
+              <div className={s.extras}>
+                {p.dayHref ? (
+                  <V4Button as={Link} href={p.dayHref} variant="primary" block>
+                    <V4Icon name="lightning" size={18} weight="fill" />
+                    Modo día del evento
+                  </V4Button>
+                ) : null}
+                {p.canExport ? (
+                  <V4Button as={Link} href="/reports" variant="secondary" block>
+                    <V4Icon name="export" size={18} />
+                    Exportar
+                  </V4Button>
+                ) : null}
+                <V4Button variant="soft" block onClick={alternar}>
+                  <V4Icon name={tema === 'dark' ? 'sun' : 'moon'} size={18} />
+                  {tema === 'dark' ? 'Tema claro' : 'Tema oscuro'}
+                </V4Button>
+              </div>
+            </div>
+
+            <div className={s.usuario}>
+              <span className={s.usuarioAv} aria-hidden="true">
+                {p.iniciales}
+              </span>
+              <span className={s.usuarioTexto}>
+                <b title={p.correo ?? undefined}>{p.nombre ?? 'Sesión activa'}</b>
+                <span title={p.rolNombre}>{p.rolNombre}</span>
+              </span>
+              <button type="button" className={s.salir} onClick={p.onSalir}>
+                Salir
+              </button>
+            </div>
+          </nav>
+        ) : null}
 
         {p.menuOpen ? (
           <button
