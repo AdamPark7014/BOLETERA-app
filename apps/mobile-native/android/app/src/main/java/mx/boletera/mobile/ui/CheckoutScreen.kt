@@ -26,6 +26,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.vector.ImageVector
+import mx.boletera.mobile.ui.comprador.CartelEvento
+import mx.boletera.mobile.ui.comprador.tintaDeEvento
+import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -100,11 +106,15 @@ fun CheckoutScreen(
     /** Cuándo es el evento (ISO) y el lugar: con ellos la confirmación ofrece «Añadir al calendario». */
     eventoInicio: String? = null,
     eventoLugar: String = "",
+    /** Cartel del evento (URL) para la miniatura del resumen; sin él el resumen va solo con texto. */
+    eventoImagen: String? = null,
+    /** Celular de la cuenta, si lo hay: viaja con el pedido sin volver a pedirlo. */
+    defaultPhone: String = "",
 ) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(defaultName) }
     var email by remember { mutableStateOf(defaultEmail) }
-    var phone by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf(defaultPhone) }
     var method by remember { mutableStateOf("CARD") }
     var installments by remember { mutableIntStateOf(1) }
     // Un doble toque a «Pagar» no manda dos pedidos: el segundo se ignora aunque el estado de «procesando» aún no llegue.
@@ -128,8 +138,6 @@ fun CheckoutScreen(
     }
     val expired = remain <= 0 && !expiresAt.isNullOrBlank()
     val listoParaPagar = puedePagar(busy, expired, cotizando, avisoTipos, cotizacionFallida, name, email)
-    // Lo que duraba el apartado al abrir esta pantalla: la barra de la banda se vacía contra eso.
-    val totalApartado = remember(expiresAt) { remain.coerceAtLeast(1) }
 
     LaunchedEffect(lastOrder) {
         val action = lastOrder?.paymentAction ?: return@LaunchedEffect
@@ -140,39 +148,69 @@ fun CheckoutScreen(
     }
 
     val grande = letraGrande()
+    val bt = LocalBt.current
     val configuracion = LocalConfiguration.current
     // Teléfono acostado y tableta horizontal: resumen y botón de pagar a la izquierda, formulario a la derecha (COMP-A4-07).
     val dosColumnas = Adaptable.dosPaneles(configuracion.screenWidthDp.toFloat(), configuracion.screenHeightDp.toFloat())
+    // Con sesión no se vuelve a pedir nombre ni correo: «Los boletos llegan a … · Cambiar». Los campos salen solo si falta un
+    // dato o si la persona toca «Cambiar».
+    val faltaContacto = defaultName.isBlank() || !correoPlausible(defaultEmail)
+    var cambiarContacto by remember { mutableStateOf(false) }
+    val pedirContacto = cambiarContacto || faltaContacto
+    var verDesglose by remember { mutableStateOf(false) }
+    var verCodigo by remember { mutableStateOf(!codigoPromo.isNullOrBlank()) }
     val resumen: @Composable () -> Unit = {
-        if (eventDetail.isNotBlank()) {
-            Text(eventDetail, color = Marca.Tinta, style = Tipo.Cuerpo)
-            Spacer(Modifier.height(Esp.Mini))
+        Row(verticalAlignment = Alignment.Top) {
+            if (!eventoImagen.isNullOrBlank()) {
+                CartelEvento(eventoImagen, tintaDeEvento(null, eventTitle), Modifier.size(64.dp).clip(RoundedCornerShape(BtRadio.Sm)), anchoPx = 240)
+                Spacer(Modifier.width(Esp.M - Esp.Mini))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(eventTitle, color = bt.text1, style = BtLetra.Subhead.estilo, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (eventDetail.isNotBlank()) Text(eventDetail, color = bt.text2, style = BtLetra.Callout.estilo, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(seatSummary, color = bt.text2, style = BtLetra.Callout.estilo)
+            }
         }
-        Text(seatSummary, color = Marca.Tinta, style = Tipo.Secundario)
-        Spacer(Modifier.height(Esp.S))
-        Surface(shape = RoundedCornerShape(12.dp), color = Marca.Carbon, modifier = Modifier.fillMaxWidth()) {
-            val totales: @Composable (Modifier) -> Unit = { m ->
-                Column(m) {
-                    Text("Total", color = Marca.TintaSuave, style = Tipo.Etiqueta)
-                    Text(precio(estimatedTotal), style = Tipo.Subtitulo.tnum().negrita(), color = Marca.Tinta)
-                    Text(
-                        if (cotizando) "Calculando el total…" else "Incluye cargos e IVA",
-                        color = Marca.TintaSuave,
-                        style = Tipo.Etiqueta,
-                    )
-                    cotizacion?.partidasConTipo?.takeIf { !cotizando }?.let { partidas ->
-                        Spacer(Modifier.height(Esp.Mini))
-                        partidas.forEach { p ->
-                            Text(
-                                "${p.quantity} × ${p.buyerTypeName ?: "Con descuento"} · ${precio(p.unitTotal)} c/u",
-                                color = Marca.DoradoSuave,
-                                style = Tipo.Etiqueta.tnum(),
-                            )
-                        }
-                    }
+        Spacer(Modifier.height(Esp.L))
+        Text(
+            if (cotizando) "Calculando el total…" else "Total a pagar · incluye cargos e IVA",
+            color = bt.text2,
+            style = BtLetra.Callout.estilo,
+        )
+        ConLetraAcotada {
+            val enlace: @Composable () -> Unit = {
+                EnlaceDeAccion(if (verDesglose) "Ocultar desglose" else "Ver desglose") { verDesglose = !verDesglose }
+            }
+            if (grande) {
+                Text(precio(estimatedTotal), color = bt.text1, style = BtLetra.Money.estilo, maxLines = 1)
+                enlace()
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(precio(estimatedTotal), color = bt.text1, style = BtLetra.Money.estilo, maxLines = 1, modifier = Modifier.weight(1f))
+                    enlace()
                 }
             }
-            totales(Modifier.padding(Esp.S + Esp.Mini + 2.dp).fillMaxWidth())
+        }
+        if (verDesglose) {
+            Column(Modifier.fillMaxWidth().padding(top = Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.Mini + 2.dp)) {
+                if (cotizacion == null) {
+                    Text("El desglose aparece cuando termina de calcularse el total.", color = bt.text2, style = BtLetra.Callout.estilo)
+                } else {
+                    LineaDeDesglose("Boletos", precio(cotizacion.subtotal))
+                    if (cotizacion.discount > 0.0) LineaDeDesglose("Descuento", "−" + precio(cotizacion.discount))
+                    LineaDeDesglose("Cargos por servicio", precio(cotizacion.fees))
+                    LineaDeDesglose("IVA", precio(cotizacion.taxes))
+                    cotizacion.partidasConTipo.forEach { p ->
+                        Text(
+                            "${p.quantity} × ${p.buyerTypeName ?: "Con descuento"} · ${precio(p.unitTotal)} c/u",
+                            color = bt.goldText,
+                            style = BtLetra.Caption.estilo.tnum(),
+                        )
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(bt.hairline))
+                    LineaDeDesglose("Total", precio(estimatedTotal), fuerte = true)
+                }
+            }
         }
 
         if (tipos.isNotEmpty() && cantidad > 0) {
@@ -267,90 +305,81 @@ fun CheckoutScreen(
                 }
             }
         }
-
     }
     val formulario: @Composable () -> Unit = {
-        Spacer(Modifier.height(Esp.M))
-        // Campos de la base común (Archivo, 56 dp, borde de la piel); cada uno con su teclado.
-        CampoBT(valor = name, onCambio = { name = it }, etiqueta = "Nombre", teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
+        Spacer(Modifier.height(Esp.L))
+        Text("Forma de pago", color = bt.text1, style = BtLetra.Headline.estilo, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(Esp.S))
-        CampoBT(
-            valor = email,
-            onCambio = { email = it },
-            etiqueta = "Correo",
-            error = if (email.isNotBlank() && !correoPlausible(email)) "Escribe el correo completo, como nombre@correo.com." else null,
-            teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-        )
+        methods.forEachIndexed { i, m ->
+            val (etiqueta, icono, nota) = when (m) {
+                "CARD" -> Triple("Tarjeta de crédito o débito", Ph.CreditCard, "Se abre el banco para confirmar el pago.")
+                "SPEI" -> Triple("SPEI", Ph.Bank, "Te damos una CLABE y una referencia para transferir.")
+                "OXXO" -> Triple("OXXO", Ph.Money, "Te damos una referencia para pagar en efectivo en la tienda.")
+                else -> Triple(m, Ph.CreditCard, "")
+            }
+            FormaDePago(etiqueta, icono, elegido = method == m, conLinea = i > 0, onElegir = { method = m }) {
+                if (m == "CARD" && showMsi) {
+                    Text("Meses sin intereses", color = bt.text2, style = BtLetra.Callout.estilo)
+                    Spacer(Modifier.height(Esp.S))
+                    // Planes en renglones que se acomodan solos: con letra grande no se aprietan cinco fichas en una fila.
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+                        msiPlans.forEach { plan ->
+                            FichaDePlan(if (plan == 1) "Un pago" else "$plan", activa = installments == plan) { installments = plan }
+                        }
+                    }
+                    Text(
+                        if (installments > 1) "$installments pagos de ${precio(estimatedTotal / installments)}, sin intereses si tu banco los ofrece"
+                        else "Si el banco no ofrece meses sin intereses en este comercio, se cobra de contado.",
+                        color = bt.text2,
+                        style = BtLetra.Callout.estilo,
+                        modifier = Modifier.padding(top = Esp.S),
+                    )
+                }
+                if (nota.isNotEmpty()) Text(nota, color = bt.text2, style = BtLetra.Callout.estilo, modifier = Modifier.padding(top = if (m == "CARD" && showMsi) Esp.Mini else 0.dp))
+            }
+        }
+
         Spacer(Modifier.height(Esp.S))
-        CampoBT(valor = phone, onCambio = { phone = it }, etiqueta = "Teléfono (opcional)", teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(bt.hairline))
+        if (!pedirContacto) {
+            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Ph.EnvelopeSimple, contentDescription = null, tint = bt.text2, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(Esp.M - Esp.Mini))
+                Column(Modifier.weight(1f)) {
+                    Text("Los boletos llegan a", color = bt.text2, style = BtLetra.Callout.estilo)
+                    Text(email, color = bt.text1, style = BtLetra.BodyStrong.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                EnlaceDeAccion("Cambiar") { cambiarContacto = true }
+            }
+        } else {
+            Spacer(Modifier.height(Esp.M))
+            Text(
+                if (faltaContacto) "¿A quién le mandamos los boletos?" else "Datos para los boletos",
+                color = bt.text1,
+                style = BtLetra.BodyStrong.estilo,
+            )
+            Spacer(Modifier.height(Esp.S))
+            // Campos de la base común (Archivo, 56 dp, borde de la piel); cada uno con su teclado.
+            CampoBT(valor = name, onCambio = { name = it }, etiqueta = "Nombre", teclado = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next))
+            Spacer(Modifier.height(Esp.S))
+            CampoBT(
+                valor = email,
+                onCambio = { email = it },
+                etiqueta = "Correo",
+                error = if (email.isNotBlank() && !correoPlausible(email)) "Escribe el correo completo, como nombre@correo.com." else null,
+                teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+            )
+            Spacer(Modifier.height(Esp.S))
+            CampoBT(valor = phone, onCambio = { phone = it }, etiqueta = "Teléfono (opcional)", teclado = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done))
+            Spacer(Modifier.height(Esp.S))
+        }
 
         if (eventId != null) {
-            Spacer(Modifier.height(Esp.M))
-            CampoDeCodigo(eventId = eventId, correo = email, aplicado = codigoPromo, onCambio = onCodigoPromo)
-        }
-
-        Spacer(Modifier.height(Esp.M))
-        Text("Método", style = Tipo.Subtitulo, color = Marca.Tinta)
-        Spacer(Modifier.height(Esp.S))
-        methods.forEach { m ->
-            val label = when (m) {
-                "CARD" -> "Tarjeta · se abre el banco"
-                "SPEI" -> "Transferencia SPEI"
-                "OXXO" -> "Efectivo en OXXO"
-                else -> m
-            }
-            val elegido = method == m
-            val forma = RoundedCornerShape(12.dp)
-            // Radio visible y borde dorado en el elegido: el método ya no se distingue solo por un tinte tenue (B-05).
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = Esp.Mini)
-                    .heightIn(min = Alto.Fila)
-                    .clip(forma)
-                    .background(if (elegido) Marca.Dorado.copy(alpha = 0.14f) else Marca.Carbon)
-                    .border(if (elegido) 2.dp else 1.dp, if (elegido) Marca.Dorado else MedidasComprador.BordeTarjeta, forma)
-                    .selectable(selected = elegido, role = Role.RadioButton) { method = m }
-                    .padding(horizontal = Esp.S + Esp.Mini + 2.dp, vertical = Esp.S + Esp.Mini),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-                    if (elegido) {
-                        Box(Modifier.size(24.dp).background(Marca.Dorado, CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(Ph.Check, contentDescription = "Elegido", tint = Marca.Negro, modifier = Modifier.size(16.dp))
-                        }
-                    } else {
-                        Box(Modifier.size(22.dp).border(1.5.dp, MedidasComprador.BordeChip, CircleShape))
-                    }
-                }
-                Spacer(Modifier.width(Esp.S + Esp.Mini))
-                Text(label, color = Marca.Tinta, style = if (elegido) Tipo.Cuerpo.seminegrita() else Tipo.Cuerpo)
-            }
-        }
-
-        if (showMsi) {
-            Spacer(Modifier.height(Esp.S + Esp.Mini))
-            Text("Meses sin intereses", style = Tipo.Cuerpo.seminegrita(), color = Marca.Tinta)
-            Text("Si el banco no los ofrece en este comercio, se cobra de contado.", style = Tipo.Etiqueta, color = Marca.TintaSuave)
-            Spacer(Modifier.height(Esp.S))
-            // Planes en renglones que se acomodan solos: con letra grande no se aprietan cinco cajas en una fila.
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-                msiPlans.forEach { plan ->
-                    val active = installments == plan
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (active) Marca.Dorado else Marca.Carbon,
-                        modifier = Modifier.defaultMinSize(minWidth = 56.dp, minHeight = Alto.Toque).selectable(selected = active, role = Role.RadioButton) { installments = plan },
-                    ) {
-                        Box(Modifier.defaultMinSize(minWidth = 56.dp, minHeight = Alto.Toque).padding(horizontal = Esp.S + Esp.Mini), contentAlignment = Alignment.Center) {
-                            Text(
-                                "$plan",
-                                color = if (active) Marca.Negro else Marca.Tinta,
-                                style = Tipo.Cuerpo.tnum().negrita(),
-                            )
-                        }
-                    }
-                }
+            if (verCodigo || !codigoPromo.isNullOrBlank()) {
+                Spacer(Modifier.height(Esp.S))
+                CampoDeCodigo(eventId = eventId, correo = email, aplicado = codigoPromo, onCambio = onCodigoPromo)
+            } else {
+                EnlaceDeAccion("¿Tienes un código de descuento?") { verCodigo = true }
             }
         }
 
@@ -377,68 +406,39 @@ fun CheckoutScreen(
             }
         }
 
-        lastOrder?.paymentAction?.let { action ->
-            if (!action.redirectUrl.isNullOrBlank()) {
-                Spacer(Modifier.height(Esp.S + Esp.Mini))
-                Text("Te abrimos el banco. Cuando termines, tus boletos aparecen en Mis boletos.", color = Marca.TintaSuave, style = Tipo.Secundario)
-                TextButton(onClick = { openCustomTab(ctx, action.redirectUrl) }, modifier = Modifier.heightIn(min = Alto.Toque)) {
-                    Text("Abrir de nuevo el banco", color = Marca.Dorado, style = Tipo.Cuerpo)
-                }
-            }
-            if (!action.reference.isNullOrBlank() || !action.clabe.isNullOrBlank()) {
-                Spacer(Modifier.height(Esp.S + Esp.Mini))
-                Surface(shape = RoundedCornerShape(12.dp), color = Marca.Carbon, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(Esp.S + Esp.Mini + 2.dp)) {
-                        Text("Referencia de pago", style = Tipo.Cuerpo.seminegrita(), color = Marca.Tinta)
-                        action.reference?.let {
-                            Text(it, color = Marca.Dorado, style = Tipo.Cuerpo.tnum())
-                            TextButton(onClick = { copiar(ctx, it) }, modifier = Modifier.heightIn(min = Alto.Toque)) { Text("Copiar referencia", color = Marca.DoradoSuave, style = Tipo.Secundario) }
-                        }
-                        action.clabe?.let {
-                            Text("CLABE: $it", color = Marca.Tinta, style = Tipo.Secundario.tnum())
-                            TextButton(onClick = { copiar(ctx, it) }, modifier = Modifier.heightIn(min = Alto.Toque)) { Text("Copiar CLABE", color = Marca.DoradoSuave, style = Tipo.Secundario) }
-                        }
-                        action.concept?.let { Text("Concepto: $it", color = Marca.TintaSuave, style = Tipo.Etiqueta) }
-                    }
-                }
-            }
-            Spacer(Modifier.height(Esp.S))
-            TextButton(onClick = onIrBoletos, modifier = Modifier.heightIn(min = Alto.Toque)) { Text("Ir a mis boletos", color = Marca.Dorado, style = Tipo.Cuerpo) }
-        }
-
-        Spacer(Modifier.height(Esp.M))
-        Spacer(Modifier.height(Esp.M))
+        Spacer(Modifier.height(Esp.L))
     }
     // El botón de pagar va en un pie fijo con su margen: ya no queda pegado al borde ni bajo el pliegue (capataz r3, B-05).
     val pie: @Composable () -> Unit = {
-    Column(Modifier.fillMaxWidth().background(MedidasComprador.FondoBarra)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(MedidasComprador.BordeBarra))
-        Box(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S + Esp.Mini)) {
-        BotonPrimario(
-            texto = when {
-                busy -> "Procesando…"
-                cotizando -> "Calculando el total…"
-                expired -> "El apartado venció"
-                method == "CARD" -> "Pagar ${precio(estimatedTotal)}"
-                else -> "Generar referencia"
-            },
-            onClick = {
-                val ahora = System.currentTimeMillis()
-                if (!listoParaPagar || toqueRepetido(ahora, ultimoToque)) return@BotonPrimario
-                ultimoToque = ahora
-                onPagar(
-                    name,
-                    email,
-                    phone,
-                    method,
-                    if (showMsi && installments > 1) installments else null,
+        Column(Modifier.fillMaxWidth().background(MedidasComprador.FondoBarra)) {
+            Box(Modifier.fillMaxWidth().height(1.dp).background(MedidasComprador.BordeBarra))
+            Box(Modifier.padding(horizontal = Adaptable.Margen).padding(top = Esp.S, bottom = Esp.S + Esp.Mini)) {
+                BotonPrimario(
+                    texto = when {
+                        busy -> "Procesando…"
+                        cotizando -> "Calculando el total…"
+                        expired -> "El apartado venció"
+                        method == "CARD" -> "Pagar ${precio(estimatedTotal)}"
+                        else -> "Generar referencia"
+                    },
+                    onClick = {
+                        val ahora = System.currentTimeMillis()
+                        if (!listoParaPagar || toqueRepetido(ahora, ultimoToque)) return@BotonPrimario
+                        ultimoToque = ahora
+                        onPagar(
+                            name,
+                            email,
+                            phone,
+                            method,
+                            if (showMsi && installments > 1) installments else null,
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = listoParaPagar,
+                    icono = if (method == "CARD" && listoParaPagar) Ph.LockFill else null,
                 )
-            },
-            modifier = Modifier.fillMaxWidth(),
-            enabled = listoParaPagar,
-        )
+            }
         }
-    }
     }
     // Con o sin acción de pago (un pedido de contado no trae referencia ni banco): el pedido ya existe y se confirma aquí.
     val pedidoCreado = lastOrder?.let { it.paymentAction ?: PaymentAction(null, null, null, null, null, null, null) }
@@ -465,9 +465,9 @@ fun CheckoutScreen(
         // En tableta el formulario se centra con tope: un campo de 1000 dp no se lee; acostado va en dos columnas.
         ContenidoCentrado(maximo = if (dosColumnas) Adaptable.AnchoForma * 2 else Adaptable.AnchoForma) {
             Column(Modifier.fillMaxSize().imePadding()) {
-                BarraTitulo("Pago", subtitulo = eventTitle, onVolver = onVolver)
+                BarraTitulo("Pago", onVolver = onVolver)
                 // El reloj del apartado corre desde que se aparta el lugar: se ve siempre, aunque el formulario se desplace.
-                if (!expiresAt.isNullOrBlank()) BandaDeApartado(restante = remain, vencido = expired, total = totalApartado, onVolver = onVolver)
+                if (!expiresAt.isNullOrBlank()) BandaDeApartado(restante = remain, vencido = expired, onVolver = onVolver)
                 val relleno = Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini)
                 if (dosColumnas) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {
@@ -490,47 +490,119 @@ fun CheckoutScreen(
 }
 
 /**
- * «Tu lugar está apartado · 09:42». Fija bajo el título, con una barra que se vacía; a los 2 minutos se pone roja y al vencer
- * dice qué hacer (volver a elegir). Es el mismo reloj que el pie del pago: pagar o dejarlo vencer, sin sorpresas.
+ * «Tu apartado vence en 14:45». Fija bajo el título; a los 2 minutos se pone roja y al vencer dice qué hacer (volver a
+ * elegir). Es el mismo reloj del pie de pago: pagar o dejarlo vencer, sin sorpresas.
  */
 @Composable
-private fun BandaDeApartado(restante: Int, vencido: Boolean, total: Int, onVolver: () -> Unit) {
+private fun BandaDeApartado(restante: Int, vencido: Boolean, onVolver: () -> Unit) {
+    val bt = LocalBt.current
     val urgente = vencido || restante < 120
-    val color = if (urgente) Marca.Peligro else Marca.Dorado
-    val fraccion = if (vencido) 0f else (restante.toFloat() / total.coerceAtLeast(1)).coerceIn(0f, 1f)
-    Column(
+    val color = if (urgente) bt.danger else bt.goldText
+    Row(
         Modifier
+            .padding(horizontal = Adaptable.Margen, vertical = Esp.S)
             .fillMaxWidth()
-            .background(color.copy(alpha = 0.12f))
+            .clip(RoundedCornerShape(BtRadio.Md))
+            .background(if (urgente) bt.dangerWash else bt.goldWash)
+            .heightIn(min = Alto.Toque + Esp.S)
+            .padding(horizontal = Esp.M, vertical = Esp.S)
             .semantics(mergeDescendants = true) {
                 contentDescription = if (vencido) "Tu apartado venció" else "Tu lugar está apartado. Te quedan ${formatMmSs(restante)}"
             },
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(Ph.Clock, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(Esp.S + Esp.Mini))
+        Column(Modifier.weight(1f)) {
+            Text(if (vencido) "Tu apartado venció" else "Tu apartado vence en", color = bt.text1, style = BtLetra.Body.estilo)
+            if (vencido) Text("Vuelve a elegir tus boletos para apartarlos de nuevo.", color = bt.text2, style = BtLetra.Callout.estilo)
+        }
+        if (vencido) {
+            TextButton(onClick = onVolver, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                Text("Elegir de nuevo", color = bt.goldText, style = Tipo.Secundario.seminegrita())
+            }
+        } else {
+            Text(formatMmSs(restante), color = color, style = BtLetra.Subhead.estilo.tnum())
+        }
+    }
+}
+
+/** Texto dorado que se toca («Ver desglose», «Cambiar», «¿Tienes un código…?»): 48 dp de alto, sin caja. */
+@Composable
+private fun EnlaceDeAccion(texto: String, onClick: () -> Unit) {
+    val bt = LocalBt.current
+    Box(
+        Modifier
+            .heightIn(min = Alto.Toque)
+            .clip(RoundedCornerShape(BtRadio.Pill))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = Esp.S),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(texto, color = bt.goldText, style = BtLetra.Callout.estilo.seminegrita())
+    }
+}
+
+@Composable
+private fun LineaDeDesglose(etiqueta: String, valor: String, fuerte: Boolean = false) {
+    val bt = LocalBt.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(etiqueta, color = if (fuerte) bt.text1 else bt.text2, style = if (fuerte) BtLetra.BodyStrong.estilo else BtLetra.Callout.estilo, modifier = Modifier.weight(1f))
+        Spacer(Modifier.width(Esp.S))
+        Text(valor, color = bt.text1, style = (if (fuerte) BtLetra.BodyStrong.estilo else BtLetra.Callout.estilo).tnum())
+    }
+}
+
+/**
+ * Una forma de pago: círculo, nombre e ícono a la derecha, en una sola capa con línea de 1 px. Lo que cuelga de la elegida
+ * (meses sin intereses, qué pasa al pagar) se despliega debajo, alineado con el nombre.
+ */
+@Composable
+private fun FormaDePago(
+    etiqueta: String,
+    icono: ImageVector,
+    elegido: Boolean,
+    conLinea: Boolean,
+    onElegir: () -> Unit,
+    detalle: @Composable ColumnScope.() -> Unit,
+) {
+    val bt = LocalBt.current
+    Column(Modifier.fillMaxWidth()) {
+        if (conLinea) Box(Modifier.fillMaxWidth().height(1.dp).background(bt.hairline))
         Row(
-            Modifier.fillMaxWidth().heightIn(min = Alto.Toque).padding(horizontal = Adaptable.Margen, vertical = Esp.S),
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .selectable(selected = elegido, role = Role.RadioButton, onClick = onElegir),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Ph.Clock, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(Esp.S))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (vencido) "Tu apartado venció" else "Tu lugar está apartado",
-                    color = Marca.Tinta,
-                    style = Tipo.Secundario.seminegrita(),
-                )
-                if (vencido) Text("Vuelve a elegir tus boletos para apartarlos de nuevo.", color = Marca.TintaSuave, style = Tipo.Etiqueta)
+            Box(Modifier.size(24.dp).border(2.dp, if (elegido) bt.gold else bt.text3, CircleShape), contentAlignment = Alignment.Center) {
+                if (elegido) Box(Modifier.size(12.dp).background(bt.gold, CircleShape))
             }
-            if (vencido) {
-                TextButton(onClick = onVolver, modifier = Modifier.heightIn(min = Alto.Toque)) {
-                    Text("Elegir de nuevo", color = Marca.Dorado, style = Tipo.Secundario.seminegrita())
-                }
-            } else {
-                Text(formatMmSs(restante), color = color, style = Tipo.Subtitulo.tnum().negrita())
-            }
+            Spacer(Modifier.width(Esp.M))
+            Text(etiqueta, color = bt.text1, style = BtLetra.BodyStrong.estilo, modifier = Modifier.weight(1f))
+            Icon(icono, contentDescription = null, tint = bt.text1, modifier = Modifier.size(24.dp))
         }
-        Box(Modifier.fillMaxWidth().height(3.dp).background(color.copy(alpha = 0.18f))) {
-            Box(Modifier.fillMaxWidth(fraccion).fillMaxHeight().background(color))
-        }
+        if (elegido) Column(Modifier.fillMaxWidth().padding(start = 40.dp, bottom = Esp.M), content = detalle)
+    }
+}
+
+/** «Un pago», «3», «6»…: ficha de plan a meses; la elegida lleva lavado dorado y filo dorado. */
+@Composable
+private fun FichaDePlan(texto: String, activa: Boolean, onClick: () -> Unit) {
+    val bt = LocalBt.current
+    val forma = RoundedCornerShape(BtRadio.Pill)
+    Box(
+        Modifier
+            .defaultMinSize(minWidth = 52.dp, minHeight = Alto.Toque)
+            .clip(forma)
+            .background(if (activa) bt.goldWash else bt.surface2)
+            .border(if (activa) 1.5.dp else 1.dp, if (activa) bt.gold else bt.line, forma)
+            .selectable(selected = activa, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = Esp.M),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(texto, color = if (activa) bt.goldText else bt.text1, style = BtLetra.BodyStrong.estilo.tnum(), maxLines = 1)
     }
 }
 
