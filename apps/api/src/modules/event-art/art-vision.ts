@@ -278,6 +278,47 @@ export async function attentionFocal(image: SourceImage): Promise<ArtVisionResul
   };
 }
 
+/**
+ * Junta dos lecturas de las cabezas de un grupo: las que coinciden (centros a menos de 0.05 de ancho y 0.08 de
+ * alto) se promedian y las que solo salen en una se conservan, porque una cabeza de más solo resta opciones al
+ * recorte, mientras que una de menos lo deja cortarla.
+ */
+export function mergeFaces(a: Box[], b: Box[]): Box[] {
+  const used = new Set<number>();
+  const merged: Box[] = [];
+  const mid = (r: Box) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
+  for (const box of a) {
+    const m = mid(box);
+    let best = -1;
+    let dist = Infinity;
+    b.forEach((other, i) => {
+      if (used.has(i)) return;
+      const o = mid(other);
+      const dx = Math.abs(o.x - m.x);
+      if (dx < 0.05 && Math.abs(o.y - m.y) < 0.08 && dx < dist) {
+        dist = dx;
+        best = i;
+      }
+    });
+    if (best >= 0) {
+      used.add(best);
+      const o = b[best];
+      merged.push({
+        x: (box.x + o.x) / 2,
+        y: (box.y + o.y) / 2,
+        w: (box.w + o.w) / 2,
+        h: (box.h + o.h) / 2,
+      });
+    } else {
+      merged.push(box);
+    }
+  }
+  b.forEach((box, i) => {
+    if (!used.has(i)) merged.push(box);
+  });
+  return headsFrom(merged, null);
+}
+
 const RULER_TOP = 26;
 const RULER_LEFT = 38;
 
@@ -358,6 +399,27 @@ export class ArtVision {
     const dims = await sharp(base).metadata();
     const small = await withRuler(base, dims.width ?? 768, dims.height ?? 768).catch(() => base);
 
+    const first = await this.ask(small, context, timeoutMs);
+    if (!first) return fallback();
+    // En una foto de grupo la IA ubica las cabezas con error y cambia de una corrida a otra: una segunda lectura
+    // se junta con la primera (las que coinciden se promedian, las que no se conservan) para que el recorte no
+    // deje una cabeza a medias en el borde. Si la segunda falla, vale la primera.
+    if ((first.focal.faces?.length ?? 0) >= 3) {
+      const second = await this.ask(small, context, timeoutMs);
+      if (second?.focal.faces && first.focal.faces) {
+        const faces = mergeFaces(first.focal.faces, second.focal.faces);
+        if (faces.length >= 2) return { ...first, focal: { ...first.focal, faces } };
+      }
+    }
+    return first;
+  }
+
+  /** Una lectura de la IA; nunca lanza (devuelve null si falla o se corta). */
+  private async ask(
+    small: Buffer,
+    context: { title: string; category?: string },
+    timeoutMs: number
+  ): Promise<ArtVisionResult | null> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -398,14 +460,13 @@ export class ArtVision {
       );
       if (r.stop_reason !== 'end_turn') {
         this.logger.warn(`${PROCESO}: respuesta sin terminar (${r.stop_reason})`);
-        return fallback();
+        return null;
       }
       const text = r.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
-      const out = interpretVision(JSON.parse(text) as RawVision);
-      return out;
+      return interpretVision(JSON.parse(text) as RawVision);
     } catch (error) {
       this.logger.warn(`${PROCESO}: IA no disponible (${(error as Error).message})`);
-      return fallback();
+      return null;
     } finally {
       clearTimeout(timer);
     }

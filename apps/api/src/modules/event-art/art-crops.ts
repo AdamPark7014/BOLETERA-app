@@ -215,53 +215,70 @@ export function planGroupCover(
       }
     });
   }
-  // La IA ubica cada cabeza con un error de hasta ~0.07 del ancho de la foto: la holgura cubre ese error, para que
-  // no quede una cabeza a medias en el borde aunque la caja venga corrida (el corte real pesa más que la holgura).
-  const margin = (r: Rect) => Math.max(r.width * 0.8, src.width * 0.06);
-  let best = base;
-  let bestScore = -Infinity;
-  const steps = 60;
-  for (let i = 0; i <= steps; i++) {
-    const left = Math.round(((src.width - base.width) * i) / steps);
-    const win: Rect = { ...base, left };
-    let score = 0;
-    let insideSpan: [number, number] | null = null;
-    rects.forEach((r, idx) => {
-      const m = margin(r);
-      // Cabeza tal como la dio la IA, y con holgura (la caja puede venir corrida y el hombro asoma antes).
-      const headOverlaps = r.left + r.width > win.left && r.left < win.left + win.width;
-      const headInside = r.left >= win.left && r.left + r.width <= win.left + win.width;
-      const nearOverlaps = r.left + r.width + m > win.left && r.left - m < win.left + win.width;
-      const nearInside = r.left - m >= win.left && r.left + r.width + m <= win.left + win.width;
-      const insideY = r.top >= win.top && r.top + r.height <= win.top + win.height;
-      const isMain = idx === mainIdx;
-      const dist = mainRect
-        ? Math.abs(r.left + r.width / 2 - (mainRect.left + mainRect.width / 2))
-        : 0;
-      const weight = isMain ? 6 : 1.5 / (1 + dist / (base.width * 0.5));
-      if (headInside && insideY) {
-        score += weight;
-        if (!nearInside) score -= weight * 0.6;
-        insideSpan = insideSpan
-          ? [Math.min(insideSpan[0], r.left), Math.max(insideSpan[1], r.left + r.width)]
-          : [r.left, r.left + r.width];
-      } else if (headOverlaps) {
-        score -= weight * 4;
-      } else if (nearOverlaps) {
-        score -= weight * 2;
+  // La IA ubica cada cabeza con un error de hasta ~0.04 del ancho de la foto (~0.07 sin regla): cada caja se
+  // agranda con una holgura y se busca la ventana donde ninguna cabeza agrandada queda a medias en el borde.
+  // Se empieza con la holgura grande y, si la geometría no deja (ventana angosta y gente pegada, como en el
+  // celular), se baja la holgura hasta que sí o hasta usar la caja tal cual. Siempre debe quedar adentro el
+  // protagonista.
+  const scan = (pad: number) => {
+    let best = base;
+    let bestScore = -Infinity;
+    let bestCut = Infinity;
+    let hasMain = false;
+    const steps = 60;
+    for (let i = 0; i <= steps; i++) {
+      const left = Math.round(((src.width - base.width) * i) / steps);
+      const win: Rect = { ...base, left };
+      let score = 0;
+      let cut = 0;
+      let main = false;
+      let insideSpan: [number, number] | null = null;
+      rects.forEach((r, idx) => {
+        const x0 = r.left - pad;
+        const x1 = r.left + r.width + pad;
+        const overlaps = x1 > win.left && x0 < win.left + win.width;
+        const inside = x0 >= win.left && x1 <= win.left + win.width;
+        const insideY = r.top >= win.top && r.top + r.height <= win.top + win.height;
+        const isMain = idx === mainIdx;
+        const dist = mainRect
+          ? Math.abs(r.left + r.width / 2 - (mainRect.left + mainRect.width / 2))
+          : 0;
+        const weight = isMain ? 6 : 1.5 / (1 + dist / (base.width * 0.5));
+        if (inside && insideY) {
+          score += weight;
+          if (isMain) main = true;
+          insideSpan = insideSpan
+            ? [Math.min(insideSpan[0], r.left), Math.max(insideSpan[1], r.left + r.width)]
+            : [r.left, r.left + r.width];
+        } else if (overlaps) {
+          score -= weight * 4;
+          cut++;
+        }
+      });
+      // A igualdad, el grupo que queda adentro va al centro de la ventana.
+      if (insideSpan) {
+        const mid = (insideSpan[0] + insideSpan[1]) / 2;
+        score -= (Math.abs(mid - (win.left + win.width / 2)) / win.width) * 0.8;
       }
-    });
-    // A igualdad, el grupo que queda adentro va al centro de la ventana.
-    if (insideSpan) {
-      const mid = (insideSpan[0] + insideSpan[1]) / 2;
-      score -= (Math.abs(mid - (win.left + win.width / 2)) / win.width) * 0.8;
+      if (score > bestScore) {
+        bestScore = score;
+        best = win;
+        bestCut = cut;
+        hasMain = main;
+      }
     }
-    if (score > bestScore) {
-      bestScore = score;
-      best = win;
+    return { win: best, cut: bestCut, main: hasMain };
+  };
+  const pads = [0.07, 0.045, 0.02, 0].map((f) => Math.round(src.width * f));
+  let chosen = scan(pads[pads.length - 1]);
+  for (const pad of pads) {
+    const attempt = scan(pad);
+    if (attempt.cut === 0 && (attempt.main || !mainRect)) {
+      chosen = attempt;
+      break;
     }
   }
-  return best;
+  return chosen.win;
 }
 
 /**

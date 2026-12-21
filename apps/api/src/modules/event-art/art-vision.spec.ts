@@ -3,6 +3,7 @@ import {
   focalFrom,
   headsFrom,
   interpretVision,
+  mergeFaces,
   sanitizeBox,
   withRuler,
 } from './art-vision';
@@ -158,5 +159,20 @@ describe('art-vision', () => {
       for (let y = 0; y < 26; y++) if (px(x, y)[0] > 150) bright++;
     expect(bright).toBeGreaterThan(80);
     expect(px(3, 3)).toEqual([0, 0, 0]);
+  });
+
+  it('dos lecturas de un grupo se juntan: las que coinciden se promedian y las que solo salen en una se conservan', () => {
+    const head = (cx: number, cy = 0.2) => ({ x: cx - 0.035, y: cy - 0.05, w: 0.07, h: 0.1 });
+    const merged = mergeFaces(
+      [head(0.3), head(0.46), head(0.575), head(0.855)],
+      [head(0.3), head(0.405), head(0.565), head(0.855)]
+    );
+    const centers = merged.map((m) => Math.round((m.x + m.w / 2) * 1000) / 1000);
+    expect(centers).toEqual([0.3, 0.405, 0.46, 0.57, 0.855]);
+    // Una lectura vacía deja la otra tal cual, ordenada de izquierda a derecha.
+    expect(mergeFaces([head(0.7), head(0.2)], []).map((m) => m.x)).toEqual([
+      head(0.2).x,
+      head(0.7).x,
+    ]);
   });
 });

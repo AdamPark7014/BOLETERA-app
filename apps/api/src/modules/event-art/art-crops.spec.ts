@@ -162,6 +162,34 @@ describe('art-crops', () => {
       }
     });
 
+    it('aunque la IA corra cada cabeza hasta 0.035 del ancho, la cabeza de verdad no queda a medias en el borde', () => {
+      const phone = VARIANTS.find((v) => v.name === 'phone')!;
+      const cuts = (win: { left: number; width: number }, idx: number) => {
+        const r = boxToRect(heads[idx], src);
+        const overlaps = r.left + r.width > win.left && r.left < win.left + win.width;
+        const inside = r.left >= win.left && r.left + r.width <= win.left + win.width;
+        return overlaps && !inside;
+      };
+      for (const shifts of [
+        [0.035, -0.035, 0.035, -0.035, 0.035],
+        [-0.035, 0.035, -0.035, 0.035, -0.035],
+        [0.03, 0.03, -0.03, -0.03, 0],
+      ]) {
+        const reported: ArtFocal = {
+          ...focal,
+          face: { ...heads[1], x: heads[1].x + shifts[1] },
+          faces: heads.map((h, i) => ({ ...h, x: h.x + shifts[i] })),
+        };
+        // Tarjeta y cartel (ventanas anchas): ninguna cabeza se corta.
+        for (const ratio of [4 / 5, 3 / 4]) {
+          const win = planGroupCover(src, reported, ratio, phone.focus);
+          heads.forEach((_, i) => expect(cuts(win, i)).toBe(false));
+        }
+        // Celular (ventana angosta y gente pegada): al menos el protagonista queda entero.
+        expect(cuts(planGroupCover(src, reported, phone.ratio, phone.focus), 1)).toBe(false);
+      }
+    });
+
     it('en el celular la ventana es a toda la altura y deja a las personas principales grandes', () => {
       const phone = VARIANTS.find((v) => v.name === 'phone')!;
       const win = planGroupCover(src, focal, phone.ratio, phone.focus);
