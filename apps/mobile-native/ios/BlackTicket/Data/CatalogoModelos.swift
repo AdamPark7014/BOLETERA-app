@@ -209,6 +209,8 @@ struct EventoCatalogo: Identifiable, Hashable {
     var status: String? = nil
     var cancellationReason: String? = nil
     var rescheduledFrom: String? = nil
+    /// El arte del evento que publica el API (matiz del tema y recortes); `nil` si el servidor aún no lo manda. Lo usa el diseño v4.
+    var artwork: EventoArte? = nil
 
     /// El evento se canceló: ya no se vende y el aviso lo dice.
     var cancelado: Bool { status?.uppercased() == "CANCELLED" }
@@ -226,7 +228,7 @@ extension EventoCatalogo: Decodable {
     enum CodingKeys: String, CodingKey {
         case id, slug, title, startsAt, venue, image, bannerImage, minPriceAllIn, currency, offers
         case policies, supportWhatsapp, artists, buyerTypes, category, genre, salesStartAt, allowResale, series
-        case status, cancellationReason, rescheduledFrom
+        case status, cancellationReason, rescheduledFrom, artwork
     }
 
     private struct Serie: Decodable {
@@ -321,6 +323,7 @@ extension EventoCatalogo: Decodable {
         status = c.texto(.status)
         cancellationReason = c.texto(.cancellationReason)
         rescheduledFrom = c.texto(.rescheduledFrom)
+        artwork = c.objeto(.artwork, de: EventoArte.self)
     }
 }
 

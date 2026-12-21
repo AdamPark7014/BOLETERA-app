@@ -1,0 +1,288 @@
+import SwiftUI
+
+// Black Ticket · sistema v4 (iPhone). Tokens a mano, en UN solo archivo, porque salen de `sistema-v4/tokens.css` de la maqueta
+// aprobada el 21-12-2026 y NO de `bt-mobile.tokens.json`: así las pantallas en pausa (que siguen en el sistema v2) no se mueven.
+// El candado `lint:movil` exime solo a este archivo (`ARCHIVOS_DE_TOKENS_V4`); una pantalla V4 con un color suelto falla.
+//
+// Marfil (claro, por omisión del diseño) y Noche (oscuro). Se eligen con `piel.v4` (la piel del comprador ya sabe si es oscura).
+// Mismos nombres que Android (`ui/v4/V4Paleta.kt`).
+
+/// Los colores de un tema v4. Mismas llaves que `tokens.css`.
+struct V4Colores {
+    let oscuro: Bool
+    /// Fondo de pantalla.
+    let bg: Color
+    /// Segmentados, campos y huecos.
+    let bg2: Color
+    /// Tarjeta: una sola capa.
+    let card: Color
+    /// Fila hundida dentro de una tarjeta (solo si hace falta).
+    let card2: Color
+    let line: Color
+    let line2: Color
+    let scrim: Color
+    /// Títulos y cifras.
+    let tx: Color
+    /// Cuerpo secundario.
+    let tx2: Color
+    /// Metadato.
+    let tx3: Color
+    let txInv: Color
+    /// Botón principal, boleto, barra activa (negro en Marfil, champaña en Noche).
+    let ink: Color
+    let ink2: Color
+    /// Letra sobre `ink`.
+    let onInk: Color
+    /// Texto champaña legible sobre este fondo.
+    let goldText: Color
+    let ok: Color
+    let okBg: Color
+    let warn: Color
+    let warnBg: Color
+    let bad: Color
+    let badBg: Color
+    let info: Color
+    let infoBg: Color
+    /// Asiento ocupado en el plano.
+    let seatOff: Color
+    let glass: Color
+    let glassLine: Color
+}
+
+enum V4Paleta {
+    static let marfil = V4Colores(
+        oscuro: false,
+        bg: Color(hex: 0xF3F3F5), bg2: Color(hex: 0xE9E9EE), card: Color(hex: 0xFFFFFF), card2: Color(hex: 0xF7F7F9),
+        line: Color(hex: 0x0B0B0F, opacidad: 0.08), line2: Color(hex: 0x0B0B0F, opacidad: 0.14), scrim: Color(hex: 0x0B0B0F, opacidad: 0.42),
+        tx: Color(hex: 0x0B0B0F), tx2: Color(hex: 0x464650), tx3: Color(hex: 0x6A6A76), txInv: Color(hex: 0xFFFFFF),
+        ink: Color(hex: 0x0B0B0D), ink2: Color(hex: 0x1B1B21), onInk: Color(hex: 0xE0CFB8), goldText: Color(hex: 0x6E563C),
+        ok: Color(hex: 0x138A58), okBg: Color(hex: 0xE3F4EC), warn: Color(hex: 0xA85C00), warnBg: Color(hex: 0xFBEEDA),
+        bad: Color(hex: 0xC42B2B), badBg: Color(hex: 0xFBE6E4), info: Color(hex: 0x2457C5), infoBg: Color(hex: 0xE5EDFB),
+        seatOff: Color(hex: 0xD8DAE2),
+        glass: Color(hex: 0xFFFFFF, opacidad: 0.84), glassLine: Color(hex: 0xFFFFFF, opacidad: 0.70))
+
+    static let noche = V4Colores(
+        oscuro: true,
+        bg: Color(hex: 0x08080A), bg2: Color(hex: 0x1C1C22), card: Color(hex: 0x131317), card2: Color(hex: 0x1A1A20),
+        line: Color(hex: 0xFFFFFF, opacidad: 0.08), line2: Color(hex: 0xFFFFFF, opacidad: 0.15), scrim: Color(hex: 0x000000, opacidad: 0.60),
+        tx: Color(hex: 0xF5F5F7), tx2: Color(hex: 0xB6B6C0), tx3: Color(hex: 0x8E8E9A), txInv: Color(hex: 0x0B0B0F),
+        ink: Color(hex: 0xD8C3A3), ink2: Color(hex: 0xC9B28F), onInk: Color(hex: 0x0B0B0D), goldText: Color(hex: 0xD0B896),
+        ok: Color(hex: 0x4CC38A), okBg: Color(hex: 0x4CC38A, opacidad: 0.14), warn: Color(hex: 0xF5A524), warnBg: Color(hex: 0xF5A524, opacidad: 0.14),
+        bad: Color(hex: 0xFF6B70), badBg: Color(hex: 0xFF6B70, opacidad: 0.14), info: Color(hex: 0x7FA9F0), infoBg: Color(hex: 0x7FA9F0, opacidad: 0.14),
+        seatOff: Color(hex: 0x2A2B35),
+        glass: Color(hex: 0x1A1A20, opacidad: 0.72), glassLine: Color(hex: 0xFFFFFF, opacidad: 0.10))
+
+    static func de(oscuro: Bool) -> V4Colores { oscuro ? noche : marfil }
+}
+
+extension Piel {
+    /// Los colores v4 del tema de esta piel (Noche si es oscura, Marfil si es clara).
+    var v4: V4Colores { V4Paleta.de(oscuro: oscura) }
+}
+
+/// Champaña: la firma junto con el negro. 300 = letra sobre negro; 700 = texto sobre claro; 500 solo filos, anillos y glifos grandes.
+enum V4Oro {
+    static let c50 = Color(hex: 0xF6F0E8)
+    static let c100 = Color(hex: 0xEDE2D3)
+    static let c200 = Color(hex: 0xE0CFB8)
+    static let c300 = Color(hex: 0xD0B896)
+    static let c400 = Color(hex: 0xBCA17F)
+    static let c500 = Color(hex: 0xA68A6B)
+    static let c600 = Color(hex: 0x8A6F52)
+    static let c700 = Color(hex: 0x6E563C)
+}
+
+/// Negro de marca (botón principal, boleto, barra activa en Marfil).
+enum V4Negro {
+    static let marca = Color(hex: 0x0B0B0D)
+    static let boleto = Color(hex: 0x0E0C09)
+}
+
+/// Un color por módulo, solo en su tile (nunca decoración). `firma` es negro cálido con glifo champaña.
+enum V4Modulos {
+    static let coral = Color(hex: 0xF0503C)
+    static let ambar = Color(hex: 0xEE8F00)
+    static let lima = Color(hex: 0x5FA31B)
+    static let esmeralda = Color(hex: 0x12A06A)
+    static let turquesa = Color(hex: 0x0EA2B2)
+    static let azul = Color(hex: 0x2F6BFF)
+    static let violeta = Color(hex: 0x7547F5)
+    static let orquidea = Color(hex: 0xB23FC4)
+    static let magenta = Color(hex: 0xDB3A80)
+    static let pizarra = Color(hex: 0x5B687A)
+    static let firma = Color(hex: 0x17140F)
+}
+
+// MARK: Medidas
+
+/// Radios del sistema v4. El tile de ícono usa el 24 % de su lado (`V4Radio.tile`).
+enum V4Radio {
+    static let xs: CGFloat = 8
+    static let sm: CGFloat = 12
+    static let md: CGFloat = 16
+    static let lg: CGFloat = 22
+    static let xl: CGFloat = 28
+    static let xxl: CGFloat = 36
+    static let tile: CGFloat = 0.24
+}
+
+/// Espacio en rejilla de 4 pt.
+enum V4Espacio {
+    static let s1: CGFloat = 4
+    static let s2: CGFloat = 8
+    static let s3: CGFloat = 12
+    static let s4: CGFloat = 16
+    static let s5: CGFloat = 20
+    static let s6: CGFloat = 24
+    static let s7: CGFloat = 28
+    static let s8: CGFloat = 32
+    static let s10: CGFloat = 40
+    /// Margen lateral de pantalla.
+    static let margen: CGFloat = 20
+    /// Entre secciones.
+    static let seccion: CGFloat = 28
+    /// Del título de una sección a su contenido.
+    static let tituloContenido: CGFloat = 12
+    /// Objetivo táctil (mínimo 44).
+    static let toque: CGFloat = 48
+    static let toqueMinimo: CGFloat = 44
+}
+
+/// Tiempos y curvas del sistema v4 (`--ease`, `--t-1/2/3`). El resorte solo para elegir un asiento y cambiar de pestaña.
+enum V4Mov {
+    static let t1: Double = 0.12
+    static let t2: Double = 0.22
+    static let t3: Double = 0.36
+    static var suave: Animation { .timingCurve(0.2, 0.8, 0.2, 1, duration: t2) }
+    static var resorte: Animation { .spring(response: 0.34, dampingFraction: 0.62) }
+}
+
+// MARK: Tinte del evento
+
+extension Color {
+    /// Color por matiz, saturación y luz (HSL). `h` en grados; `s` y `l` de 0 a 1.
+    init(matiz h: Double, _ s: Double, _ l: Double, opacidad: Double = 1) {
+        let hh: Double = ((h.truncatingRemainder(dividingBy: 360)) + 360).truncatingRemainder(dividingBy: 360) / 60
+        let c: Double = (1 - abs(2 * l - 1)) * s
+        let x: Double = c * (1 - abs(hh.truncatingRemainder(dividingBy: 2) - 1))
+        var r: Double = 0
+        var g: Double = 0
+        var b: Double = 0
+        switch hh {
+        case 0..<1: r = c; g = x
+        case 1..<2: r = x; g = c
+        case 2..<3: g = c; b = x
+        case 3..<4: g = x; b = c
+        case 4..<5: r = x; b = c
+        default: r = c; b = x
+        }
+        let m: Double = l - c / 2
+        self.init(.sRGB, red: r + m, green: g + m, blue: b + m, opacity: opacidad)
+    }
+}
+
+/// El tinte de un evento: un solo número (el matiz del arte, 0 a 360) retiñe acento, lavado, fondo de boleto y la rampa de zonas del
+/// plano (`--ev-*` y `--z-*` de `tokens.css`). Sin matiz del evento: 38, el champaña de la marca.
+struct V4Tinte: Equatable {
+    /// El matiz de la marca, para un evento sin arte o sin matiz calculado.
+    static let matizDeMarca: Double = 38
+
+    let matiz: Double
+    let oscuro: Bool
+
+    init(matiz: Double? = nil, oscuro: Bool) {
+        let crudo: Double = matiz ?? V4Tinte.matizDeMarca
+        self.matiz = crudo.isFinite ? crudo : V4Tinte.matizDeMarca
+        self.oscuro = oscuro
+    }
+
+    /// Acento: anillos, enlaces, chips activos.
+    var ev: Color { oscuro ? Color(matiz: matiz, 0.78, 0.66) : Color(matiz: matiz, 0.56, 0.44) }
+    /// Texto sobre lavado.
+    var evInk: Color { oscuro ? Color(matiz: matiz, 0.80, 0.84) : Color(matiz: matiz, 0.58, 0.24) }
+    /// Fondo de pantalla del evento.
+    var evWash: Color { oscuro ? Color(matiz: matiz, 0.42, 0.075) : Color(matiz: matiz, 0.38, 0.945) }
+    /// Chips y rellenos suaves.
+    var evSoft: Color { oscuro ? Color(matiz: matiz, 0.38, 0.15) : Color(matiz: matiz, 0.42, 0.89) }
+    /// Franja de arte y boleto.
+    var evDeep: Color { oscuro ? Color(matiz: matiz, 0.55, 0.11) : Color(matiz: matiz, 0.52, 0.14) }
+    /// La parte alta del degradado de una tarjeta de arte (un paso más clara que `evDeep`).
+    var evDeepAlto: Color { oscuro ? Color(matiz: matiz, 0.55, 0.19) : Color(matiz: matiz, 0.52, 0.25) }
+    /// Sombra teñida de la tarjeta de arte.
+    var evGlow: Color { oscuro ? Color(matiz: matiz, 0.80, 0.50, opacidad: 0.30) : Color(matiz: matiz, 0.70, 0.46, opacidad: 0.38) }
+
+    /// Rampa de zonas del plano: de lo más caro a lo más barato.
+    var zonaLuneta: Color { oscuro ? Color(matiz: matiz, 0.86, 0.74) : Color(matiz: matiz, 0.64, 0.22) }
+    var zonaBaja: Color { oscuro ? Color(matiz: matiz, 0.70, 0.58) : Color(matiz: matiz, 0.60, 0.42) }
+    var zonaAlta: Color { oscuro ? Color(matiz: matiz, 0.56, 0.42) : Color(matiz: matiz, 0.54, 0.62) }
+    var zonaBalcon: Color { oscuro ? Color(matiz: matiz, 0.40, 0.28) : Color(matiz: matiz, 0.46, 0.80) }
+
+    /// La rampa por orden de precio: 0 = la más cara. Más zonas que colores repiten el último.
+    func zona(_ puesto: Int) -> Color {
+        let rampa: [Color] = [zonaLuneta, zonaBaja, zonaAlta, zonaBalcon]
+        return rampa[min(max(puesto, 0), rampa.count - 1)]
+    }
+}
+
+private struct V4TinteClave: EnvironmentKey {
+    static let defaultValue: V4Tinte = V4Tinte(oscuro: false)
+}
+
+extension EnvironmentValues {
+    /// El tinte del evento que se está viendo (matiz de la marca si no hay uno).
+    var v4Tinte: V4Tinte {
+        get { self[V4TinteClave.self] }
+        set { self[V4TinteClave.self] = newValue }
+    }
+}
+
+// MARK: Sombras
+
+enum V4Sombra {
+    /// La tinta de las sombras claras (`#0B0B0F`) con una opacidad.
+    static func tinta(_ opacidad: Double) -> Color { Color(hex: 0x0B0B0F, opacidad: opacidad) }
+}
+
+/// Sombras `sh-1/2/3` del sistema. En Noche no hay sombra clara: un filo de 1 pt y una sombra honda.
+private struct V4SombraModifier: ViewModifier {
+    let nivel: Int
+    let radio: CGFloat
+    let colores: V4Colores
+
+    func body(content: Content) -> some View {
+        if colores.oscuro {
+            let opacidad: Double = nivel <= 1 ? 0 : (nivel == 2 ? 0.55 : 0.7)
+            let desenfoque: CGFloat = nivel <= 1 ? 0 : (nivel == 2 ? 14 : 22)
+            let desplazo: CGFloat = nivel <= 1 ? 0 : (nivel == 2 ? 10 : 18)
+            let filo: Color = nivel >= 3 ? colores.line2 : colores.line
+            content
+                .overlay(
+                    RoundedRectangle(cornerRadius: radio, style: .continuous)
+                        .stroke(filo, lineWidth: 1)
+                )
+                .shadow(color: Color.black.opacity(opacidad), radius: desenfoque, x: 0, y: desplazo)
+        } else {
+            switch nivel {
+            case 1:
+                content
+                    .shadow(color: Color(hex: 0x0B0B0F, opacidad: 0.04), radius: 0.5, x: 0, y: 1)
+                    .shadow(color: Color(hex: 0x0B0B0F, opacidad: 0.04), radius: 4, x: 0, y: 2)
+            case 2:
+                content
+                    .shadow(color: Color(hex: 0x0B0B0F, opacidad: 0.05), radius: 1, x: 0, y: 1)
+                    .shadow(color: Color(hex: 0x0B0B0F, opacidad: 0.10), radius: 14, x: 0, y: 10)
+            default:
+                content
+                    .shadow(color: Color(hex: 0x0B0B0F, opacidad: 0.06), radius: 2, x: 0, y: 2)
+                    .shadow(color: Color(hex: 0x0B0B0F, opacidad: 0.20), radius: 22, x: 0, y: 18)
+            }
+        }
+    }
+}
+
+extension View {
+    /// Sombra del sistema v4 (nivel 1, 2 o 3) para una forma de esquinas `radio`.
+    func v4Sombra(_ nivel: Int, radio: CGFloat = V4Radio.lg, _ colores: V4Colores) -> some View {
+        modifier(V4SombraModifier(nivel: nivel, radio: radio, colores: colores))
+    }
+}

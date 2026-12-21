@@ -73,9 +73,10 @@ struct InicioView: View {
     var body: some View {
         NavigationStack {
             pagina
-                .background(piel.fondo.ignoresSafeArea())
+                .background(fondoDePagina.ignoresSafeArea())
                 // Sin barra de navegación, lo que se desplaza pasaba por debajo del reloj (COMP-05): fondo bajo la barra de estado.
-                .modifier(VeloBarraEstadoCondicional(activo: true))
+                .modifier(VeloBarraEstadoCondicional(activo: !usaV4))
+                .v4ScrimBarraEstado(activo: usaV4)
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: CarteleraDestino.self) { (destino: CarteleraDestino) in
                     CarteleraDestinoVista(destino: destino)
@@ -83,6 +84,14 @@ struct InicioView: View {
         }
         .task { await modelo.cargarSiHaceFalta(api: sesion.comprador) }
     }
+
+    /// Teléfono vertical con el sistema v2: Inicio se ve en el sistema v4 (maqueta 01).
+    private var usaV4: Bool {
+        piel.v2 && V4InicioContenido.aplica(ancho: medidas.ancho) && eventosEnDosPaneles == nil
+    }
+
+    /// El fondo de la pantalla: el v4 en teléfono vertical y el de siempre en iPad y con el teléfono acostado.
+    private var fondoDePagina: Color { usaV4 ? piel.v4.bg : piel.fondo }
 
     // MARK: Páginas
 
@@ -164,8 +173,9 @@ struct InicioView: View {
     @ViewBuilder
     private var encabezado: some View {
         if piel.v2 {
-            // v2: sin saludo, sin lema y sin avatar (≈190 pt que no decían qué comprar). Solo el aviso, si lo hay.
-            if let aviso = modelo.aviso {
+            // v2: sin saludo, sin lema y sin avatar (≈190 pt que no decían qué comprar). Solo el aviso, si lo hay (en v4 lo pinta la
+            // propia pantalla, debajo del saludo).
+            if let aviso = modelo.aviso, !usaV4 {
                 BannerAviso(texto: aviso, tipo: .aviso)
                     .padding(.horizontal, Esp.margen)
             }
@@ -215,7 +225,8 @@ struct InicioView: View {
                     eventos: eventos,
                     filtro: $modelo.filtro,
                     boletosDeHoy: boletosDeHoy,
-                    abrirBoletos: abrirBoletosDeHoy
+                    abrirBoletos: abrirBoletosDeHoy,
+                    aviso: modelo.aviso
                 )
             }
         }
@@ -280,6 +291,8 @@ struct InicioContenido: View {
     var anchoPanel: CGFloat? = nil
     /// Alto del héroe cuando llena el panel izquierdo. `nil` = el que sale de `Adaptable.altoHeroe`.
     var altoHeroePanel: CGFloat? = nil
+    /// El aviso de «se muestra la cartelera de la última vez»: la pantalla v4 lo pinta debajo del saludo.
+    var aviso: String? = nil
     @State private var eligiendoCiudad = false
     @State private var paginaHeroe: String?
 
@@ -300,7 +313,9 @@ struct InicioContenido: View {
             if modo == .soloHeroe {
                 heroe(CompradorLogica.elegirDestacados(eventos), ahora: ahora)
             } else if enMaqueta {
-                maqueta(ciudades: ciudades, categorias: categorias, ahora: ahora)
+                V4InicioContenido(
+                    eventos: eventos, filtro: $filtro, aviso: aviso,
+                    elegirCiudad: { eligiendoCiudad = true })
             } else if piel.v2 {
                 // v2: primero lo que se compra (el héroe), luego el boleto de hoy, los chips y los carriles.
                 if modo == .unico && !filtro.hayFiltros {

@@ -31,6 +31,12 @@ struct CompradorRaizView: View {
         Binding(get: { nav.pestana }, set: { nav.pestana = $0 })
     }
 
+    /// La franja que rodea la barra flotante v4: el fondo v4 en las pestañas ya rediseñadas (Inicio) y el de la piel anterior en
+    /// las que siguen en pausa, para que no haya costura entre la pantalla y la barra.
+    private var fondoDeBarra: Color? {
+        nav.pestana == .inicio ? nil : piel.fondo
+    }
+
     /// El tamaño de letra con el que se dibuja todo el comprador: en iPad, un paso más que el del sistema (letra de
     /// lectura de 13 pt o más, COMP-R5-03); en iPhone, el del sistema.
     private var tamano: DynamicTypeSize {
@@ -65,7 +71,8 @@ struct CompradorRaizView: View {
                             .padding(.vertical, Esp.s)
                             .background(piel.fondo)
                         }
-                        CompradorBarraPestanas(seleccion: pestanaElegida, proximos: proximos, puntoEnBoletos: hayBoletoHoy)
+                        V4BarraPestanasComprador(
+                            seleccion: pestanaElegida, proximos: proximos, puntoEnBoletos: hayBoletoHoy, fondo: fondoDeBarra)
                     }
                 } contenido: {
                     pestanas
