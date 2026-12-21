@@ -180,6 +180,7 @@ fi
 # `-f perfiles=v4` saca SOLO la pasada corta `testV4` (Inicio, ficha sin mapa, ficha con el 3D, mapa completo y la vuelta del 3D): una
 # variante en Noche (la que trae la app por omisión) y otra en Marfil (la app con `-apariencia claro`, el teléfono en oscuro).
 #   iphone-vertical  letra normal, 402 pt        iphone-letra-grande  letra AX L, 402 pt
+#   iphone-horizontal · ipad-vertical · ipad-horizontal  la misma pasada con el riel y los paneles de tableta
 if [[ ",$PERFILES," == *",v4,"* ]]; then
   PERFILES=""
   case "$GRUPO" in
@@ -189,8 +190,18 @@ if [[ ",$PERFILES," == *",v4,"* ]]; then
     iphone-letra-grande)
       VARIANTES=("noche-letra-grande|vertical|1|light|v4||tarjeta|" "marfil-letra-grande|vertical|1|dark|v4||tarjeta|claro")
       ;;
+    # Tableta y teléfono acostado (maquetas 90 a 93): el riel flotante, Inicio, la ficha, Elegir lugares y el boleto.
+    iphone-horizontal)
+      VARIANTES=("noche-horizontal|horizontal|0|light|v4||tarjeta|" "marfil-horizontal|horizontal|0|dark|v4||tarjeta|claro")
+      ;;
+    ipad-vertical)
+      VARIANTES=("noche|vertical|0|light|v4||tarjeta|" "marfil|vertical|0|dark|v4||tarjeta|claro")
+      ;;
+    ipad-horizontal)
+      VARIANTES=("noche-horizontal|horizontal|0|light|v4||tarjeta|" "marfil-horizontal|horizontal|0|dark|v4||tarjeta|claro")
+      ;;
     *)
-      echo "::error::perfiles=v4 solo existe en iphone-vertical e iphone-letra-grande"
+      echo "::error::perfiles=v4 solo existe en iphone-vertical, iphone-letra-grande, iphone-horizontal, ipad-vertical e ipad-horizontal"
       exit 2
       ;;
   esac
