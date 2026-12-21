@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.taquilla
 
+import mx.boletera.mobile.data.duracionDeTurno
 import mx.boletera.mobile.data.duracionDeTurnoLargo
 import mx.boletera.mobile.data.horaDeMs
 import org.junit.Assert.assertEquals
@@ -39,6 +40,21 @@ class TaquillaRonda5UiTest {
         assertEquals("14 horas", duracionDeTurnoLargo(iso(14 * hora), ahora))
         assertEquals("7 días", duracionDeTurnoLargo(iso(7 * 24 * hora + hora), ahora))
         assertNull(duracionDeTurnoLargo(null, ahora))
+    }
+
+    @Test
+    fun duracionDelTurnoParaElChipDelCorte() {
+        val ahora = 1_800_000_000_000L
+        fun iso(msAtras: Long) = java.time.Instant.ofEpochMilli(ahora - msAtras).toString()
+        val min = 60_000L
+        assertEquals("45 min", duracionDeTurno(iso(45 * min), ahora))
+        assertEquals("3 h 41 min", duracionDeTurno(iso(221 * min), ahora))
+        assertEquals("5 h", duracionDeTurno(iso(300 * min), ahora))
+        assertEquals("1 día", duracionDeTurno(iso(30 * 60 * min), ahora))
+        assertEquals("7 días", duracionDeTurno(iso(7 * 24 * 60 * min + 60 * min), ahora))
+        assertNull(duracionDeTurno(null, ahora))
+        // Reloj del teléfono atrasado: no se inventa una duración negativa.
+        assertNull(duracionDeTurno(iso(-5 * min), ahora))
     }
 
     @Test

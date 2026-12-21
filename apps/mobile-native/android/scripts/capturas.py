@@ -142,10 +142,12 @@ def api(metodo: str, ruta: str, cuerpo=None, token: str | None = None):
 def avatar(p: Pantalla):
     """El avatar del perfil (arriba a la derecha) es un botón sin texto ni descripción."""
     p.volcar()
+    # Acostado (teléfono horizontal) la franja de arriba ocupa más del alto: el avatar queda cerca del 15 %.
+    tope = 0.24 if p.W > p.H else 0.14
     c = [
         n
         for n in p.visibles()
-        if n.clickable and (not n.text or re.fullmatch(r"[A-ZÁÉÍÓÚÑ]{1,3}", n.text)) and not n.desc and n.cy < 0.14 * p.H and n.cx > 0.74 * p.W and 90 < n.w < 260
+        if n.clickable and (not n.text or re.fullmatch(r"[A-ZÁÉÍÓÚÑ]{1,3}", n.text)) and not n.desc and n.cy < tope * p.H and n.cx > 0.74 * p.W and 90 < n.w < 260
     ]
     return max(c, key=lambda n: n.cx) if c else None
 
@@ -1282,7 +1284,7 @@ def taquilla(p: Pantalla) -> None:
             p.captura("corte-cerrar-turno-hoja", ["Efectivo contado", "Debe haber en caja"], t=15)
             # Diseño 79: con un monto muy lejos de lo esperado el cierre pide el PIN de gerente (la regla la decide el API).
             p.volcar()
-            tecla_uno = [n for n in p.visibles() if n.text.strip() == "1" and n.cy > 0.55 * p.H]
+            tecla_uno = [n for n in p.visibles() if n.text.strip() == "1" and n.cy > (0.55 if p.H > p.W else 0.25) * p.H]
             if tecla_uno:
                 p.tocar_nodo(tecla_uno[0])
                 time.sleep(0.8)
@@ -1343,7 +1345,7 @@ def taquilla(p: Pantalla) -> None:
         teclas_a_tocar = list(entero) + (["."] + list(centavos.rstrip("0")) if centavos.strip("0") else [])
         teclas = {}
         for n in p.visibles():
-            if n.text.strip() in list("0123456789.") and n.cy > 0.5 * p.H and n.text.strip() not in teclas:
+            if n.text.strip() in list("0123456789.") and n.cy > (0.5 if p.H > p.W else 0.2) * p.H and n.text.strip() not in teclas:
                 teclas[n.text.strip()] = n
         for ch in teclas_a_tocar:
             if ch not in teclas:

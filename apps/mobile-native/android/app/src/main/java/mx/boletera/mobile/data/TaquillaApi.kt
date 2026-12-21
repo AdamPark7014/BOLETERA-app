@@ -952,6 +952,21 @@ fun duracionDeTurnoLargo(iso: String?, ahoraMs: Long = System.currentTimeMillis(
     return "$dias días"
 }
 
+/**
+ * Cuánto lleva abierto el turno, para el chip del Corte (diseño 54): «45 min», «3 h 41 min», «1 día», «7 días». Null si no se sabe
+ * la hora de apertura o el reloj del teléfono va atrasado.
+ */
+fun duracionDeTurno(iso: String?, ahoraMs: Long = System.currentTimeMillis()): String? {
+    val ms = milisDeIso(iso) ?: return null
+    val minutos = (ahoraMs - ms) / 60_000L
+    if (minutos < 0) return null
+    if (minutos < 60) return "$minutos min"
+    val horas = minutos / 60
+    if (horas < 24) return if (minutos % 60 == 0L) "$horas h" else "$horas h ${minutos % 60} min"
+    val dias = horas / 24
+    return if (dias == 1L) "1 día" else "$dias días"
+}
+
 // ───────────────────────── Zonas por nivel ─────────────────────────
 
 /** Texto sin acentos ni mayúsculas, para comparar lo que teclea la persona con lo que dice el API. */

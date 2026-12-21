@@ -205,9 +205,11 @@ private fun TaquillaContenido(
                             hayTurno -> pestana.etiqueta
                             else -> nombreLegibleDeCaja(vm.terminal?.nombre)
                         },
-                        subtitulo = if (hayTurno) nombreLegibleDeCaja(vm.terminal?.nombre) else null,
+                        // Diseño v4: ni «Caja 1» bajo el título; la caja se ve en Perfil.
+                        subtitulo = null,
                         // «Caja abierta · 6:00 p. m.»: el chip verde del diseño; sin hora del servidor, solo «Caja abierta».
-                        chipTurno = if (hayTurno && !verPerfil) chipDeTurno(vm.turno?.inicio) else null,
+                        // En Corte el único chip es «Turno desde… · lleva…» (diseño 54), así que el de la cabecera no se repite.
+                        chipTurno = if (hayTurno && !verPerfil && pestana != PestanaTaquilla.CORTE) chipDeTurno(vm.turno?.inicio) else null,
                         enLinea = enLinea,
                         iniciales = iniciales(session.userName() ?: session.userEmail()),
                         // Con turno, Perfil vive en la barra de abajo: la cabecera no repite el avatar.

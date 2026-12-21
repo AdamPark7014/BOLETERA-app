@@ -94,7 +94,7 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
             Box(Modifier.weight(1f)) {
                 ConLetraAcotada {
                     V4Insignia(
-                        etiquetaDeTurno(inicio) + if (duracion != null) " · lleva $duracion" else "",
+                        etiquetaDeTurno(inicio) + (duracionDeTurno(inicio)?.let { " · lleva $it" } ?: ""),
                         if (largo || !esDeHoyEnMexico(inicio)) V4Tono.Atencion else V4Tono.Ok,
                     )
                 }
@@ -213,7 +213,7 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
             }
             val apiladas = LocalDensity.current.fontScale >= 1.3f
             val retirar: @Composable (Modifier) -> Unit = { m ->
-                BotonContorno("Retirar efectivo", onClick = vm::abrirRetiro, modifier = m, alto = AlturaBotonPrincipal)
+                BotonContorno("Retirar efectivo", onClick = vm::abrirRetiro, modifier = m, alto = AlturaBotonPrincipal, relleno = true)
             }
             val cerrar: @Composable (Modifier) -> Unit = { m ->
                 BotonGrande(
@@ -272,12 +272,18 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
 @Composable
 private fun FilaDeVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
     val c = LocalV4.current
+    // Diseño 54: «2 boletos» arriba y «21:36 · Efectivo» debajo, con el ícono del método; el folio queda en una línea chica.
+    val titulo = "${v.boletos} ${if (v.boletos == 1) "boleto" else "boletos"}"
     val detalle = listOfNotNull(
-        horaCorta(v.creada).takeIf { it.isNotBlank() },
-        "${v.boletos} ${if (v.boletos == 1) "boleto" else "boletos"}",
+        milisDeIso(v.creada)?.let { FormatoEquipo.horaMx24(it) },
         etiquetaDeMetodoDeVenta(v, vm.mixtoDe(v.orderId)),
         vm.referenciaDe(v.orderId)?.let { "ref. $it" },
     ).joinToString(" · ")
+    val claveMetodo = when {
+        v.cortesia -> "cortesia"
+        v.metodo == "CARD" -> "tarjeta"
+        else -> if (detalle.contains("Mixto")) "mixto" else "efectivo"
+    }
     // T3/T4: tocar una venta abre qué hacer con ella (reenviar sus boletos o anularla con el PIN del gerente).
     val alTocar = Modifier
         .fillMaxWidth()
@@ -286,15 +292,19 @@ private fun FilaDeVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
         .padding(vertical = 10.dp)
     if (LocalDensity.current.fontScale > 1.3f) {
         Column(alTocar) {
-            Folio(v.folio, Modifier.fillMaxWidth())
+            Text(titulo, color = c.tx, style = V4Letra.Strong)
             Text(detalle, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp))
+            Folio(v.folio, Modifier.fillMaxWidth(), tamano = 13.sp, color = c.tx3, peso = FontWeight.Normal)
             Monto(dinero(v.total), tamano = 22.sp)
         }
     } else {
         Row(alTocar, verticalAlignment = Alignment.CenterVertically) {
+            mx.boletera.mobile.ui.v4.V4IconoModulo(claveMetodo, tam = 44.dp)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Folio(v.folio, Modifier.fillMaxWidth())
+                Text(titulo, color = c.tx, style = V4Letra.Strong, maxLines = 1)
                 Text(detalle, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Folio(v.folio, Modifier.fillMaxWidth(), tamano = 13.sp, color = c.tx3, peso = FontWeight.Normal)
             }
             Spacer(Modifier.width(10.dp))
             Monto(dinero(v.total), tamano = 22.sp)

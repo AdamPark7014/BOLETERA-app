@@ -250,6 +250,8 @@ internal fun BotonContorno(
     color: Color = LocalPiel.current.tinta,
     icono: ImageVector? = null,
     alto: Dp = AlturaBoton,
+    /** Secundario de las pantallas de cifras (diseño 54, «Retirar efectivo»): píldora gris rellena, sin filete. */
+    relleno: Boolean = false,
 ) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(50)
@@ -260,8 +262,8 @@ internal fun BotonContorno(
             .fillMaxWidth()
             .heightIn(min = alto)
             .clip(forma)
-            .background(c.card)
-            .border(BorderStroke(if (propio) 1.5.dp else 1.dp, if (propio) color.copy(alpha = if (habilitado) 0.6f else 0.25f) else c.line2), forma)
+            .background(if (relleno) c.bg2 else c.card)
+            .then(if (relleno) Modifier else Modifier.border(BorderStroke(if (propio) 1.5.dp else 1.dp, if (propio) color.copy(alpha = if (habilitado) 0.6f else 0.25f) else c.line2), forma))
             .clickable(enabled = habilitado, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

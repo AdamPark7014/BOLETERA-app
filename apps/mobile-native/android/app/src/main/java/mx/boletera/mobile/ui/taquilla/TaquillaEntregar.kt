@@ -86,6 +86,30 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                 }),
                 shape = RoundedCornerShape(50),
                 leadingIcon = { V4Icono(V4Gl.LupaRegular, LocalV4.current.tx3, tam = 22.dp) },
+                // Diseño 53: el botón vive dentro de la píldora, como círculo gris. Un solo botón en ese lugar: con algo escrito,
+                // buscar; con el campo vacío, escanear el boleto con la cámara (T9).
+                trailingIcon = {
+                    val c = LocalV4.current
+                    Box(
+                        Modifier
+                            .padding(end = 6.dp)
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(if (puedeBuscar) c.ink else c.bg2)
+                            .tocable(if (puedeBuscar) "Buscar" else "Escanear boleto") {
+                                foco.clearFocus()
+                                if (puedeBuscar) vm.buscarOrdenes() else escaneando = true
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        V4Icono(
+                            if (puedeBuscar) V4Gl.LupaRegular else V4GlEquipo.ScanBold,
+                            if (puedeBuscar) c.onInk else c.tx,
+                            tam = 26.dp,
+                            descripcion = if (puedeBuscar) "Buscar" else "Escanear boleto",
+                        )
+                    }
+                },
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = LocalV4.current.ink.takeIf { !LocalV4.current.oscuro } ?: LocalV4.current.tx,
                     unfocusedBorderColor = piel.borde,
@@ -94,27 +118,6 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                     unfocusedContainerColor = piel.superficie,
                 ),
             )
-            // Un solo botón en ese lugar: con algo escrito, buscar; con el campo vacío, escanear el boleto con la cámara (T9).
-            val c = LocalV4.current
-            Box(
-                Modifier
-                    .size(AlturaBoton)
-                    .clip(CircleShape)
-                    .background(if (puedeBuscar) c.ink else c.card)
-                    .border(1.dp, if (puedeBuscar) c.ink else c.line2, CircleShape)
-                    .tocable(if (puedeBuscar) "Buscar" else "Escanear boleto") {
-                        foco.clearFocus()
-                        if (puedeBuscar) vm.buscarOrdenes() else escaneando = true
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                V4Icono(
-                    if (puedeBuscar) V4Gl.LupaRegular else V4GlEquipo.ScanBold,
-                    if (puedeBuscar) c.onInk else c.tx,
-                    tam = 28.dp,
-                    descripcion = if (puedeBuscar) "Buscar" else "Escanear boleto",
-                )
-            }
         }
 
         // Solo lo del evento del turno (lo normal en ventanilla). Dos opciones de verdad, no una palabra en un aviso: «Esta
@@ -295,7 +298,7 @@ private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit, onEnviar: ()
         // T4: reenviar sus boletos (cliente que perdió el correo, o los quiere en su WhatsApp). También las ya entregadas.
         if (orden.boletos.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            BotonContorno("Reenviar boletos", onEnviar, icono = Ph.Export, alto = 56.dp)
+            BotonContorno("Reenviar boletos", onEnviar, icono = Ph.Export, alto = 56.dp, relleno = true)
         }
     }
 }
