@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,6 +58,7 @@ import mx.boletera.mobile.ui.colorDePerfil
 import mx.boletera.mobile.ui.descripcionDePerfil
 import mx.boletera.mobile.ui.iconoDePerfil
 import mx.boletera.mobile.ui.comun.AcentoBT
+import mx.boletera.mobile.ui.comun.Apariencia
 import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.DatosFila
@@ -98,6 +101,7 @@ private val COLORES_DE_AVATAR = AcentoBT.Avatares
 /** Un acceso rápido del Perfil: ícono, cifra (si se conoce) y nombre. */
 private data class Acceso(val icono: ImageVector, val color: Color, val cifra: Int?, val nombre: String, val descripcion: String, val onClick: () -> Unit)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PerfilCompradorScreen(
     nombre: String?,
@@ -137,6 +141,9 @@ fun PerfilCompradorScreen(
     val piel = LocalPiel.current
     val contexto = LocalContext.current
     var verSalir by rememberSaveable { mutableStateOf(false) }
+    // Ayuda y Legal viven en el pie y se abren con un toque; cerradas no ocupan la pantalla.
+    var verAyuda by rememberSaveable { mutableStateOf(false) }
+    var verLegal by rememberSaveable { mutableStateOf(false) }
     val lista = rememberLazyListState()
     val pliegue = fraccionDePliegue(lista)
     val colorAvatar = COLORES_DE_AVATAR[semillaDeAvatar(nombre, correo)]
@@ -177,12 +184,11 @@ fun PerfilCompradorScreen(
                 }
                 item(key = "accesos") {
                     Column(Modifier.padding(horizontal = margen).padding(top = Esp.L)) {
-                        Etiqueta("Tus accesos")
                         Accesos(
                             listOf(
-                                Acceso(Ph.Ticket, Acentos.Dorado, boletosProximos, "Boletos", "Boletos próximos: $boletosProximos", onBoletos),
+                                Acceso(Ph.Ticket, Acentos.Dorado, boletosProximos, "Boletos próximos", "Boletos próximos: $boletosProximos", onBoletos),
                                 Acceso(Ph.IdentificationCard, Acentos.Azul, abonos, "Abonos", "Abonos: ${abonos ?: "ver"}", onAbonos),
-                                Acceso(Ph.Tag, Acentos.Verde, ventasActivas, "Reventa", "Ventas activas: $ventasActivas", onReventa),
+                                Acceso(Ph.Tag, Acentos.Verde, ventasActivas, if (ventasActivas == 1) "Venta activa" else "Ventas activas", "Ventas activas: $ventasActivas", onReventa),
                             ),
                         )
                     }
@@ -195,11 +201,18 @@ fun PerfilCompradorScreen(
                     // Planes que la persona compró y su vigencia (memberships/mine). No ocupa lugar si no tiene ninguno.
                     SeccionMembresias(Modifier.padding(horizontal = margen).padding(top = Esp.L))
                 }
-                item(key = "cuenta") {
+                item(key = "compras") {
                     val filas = buildList {
                         add(DatosFila("Mis compras", Ph.Receipt, subtitulo = "Recibos, reembolsos y facturas", chevron = true, colorIcono = Acentos.Azul, onClick = onMisCompras))
                         add(DatosFila("Transferencias", Ph.ArrowsLeftRight, subtitulo = "Aceptar un boleto o ver lo que mandaste", chevron = true, colorIcono = Acentos.Violeta, onClick = onTransferencias))
                         add(DatosFila("Guardados", Ph.Heart, valor = guardados?.takeIf { it > 0 }?.toString(), chevron = true, colorIcono = Acentos.Coral, onClick = onGuardados))
+                        add(DatosFila("Mis ventas en reventa", Ph.Tag, valor = ventasActivas.takeIf { it > 0 }?.toString(), chevron = true, colorIcono = Acentos.Verde, onClick = onReventa))
+                        add(DatosFila("Abonos de temporada", Ph.IdentificationCard, valor = abonos?.takeIf { it > 0 }?.toString(), chevron = true, colorIcono = Acentos.Dorado, onClick = onAbonos))
+                    }
+                    GrupoBT(titulo = "Compras", filas = filas, modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L))
+                }
+                item(key = "cuenta") {
+                    val filas = buildList {
                         add(
                             DatosFila(
                                 "Datos y seguridad", Ph.ShieldCheck,
@@ -207,66 +220,65 @@ fun PerfilCompradorScreen(
                                 chevron = true, colorIcono = Acentos.Verde, onClick = onDatos,
                             ),
                         )
-                        add(DatosFila("Ajustes", Ph.Gear, subtitulo = "Tema y notificaciones", chevron = true, colorIcono = Acentos.Dorado, onClick = onAjustes))
+                        add(DatosFila("Recordatorios y avisos", Ph.Bell, subtitulo = "Un día y dos horas antes del evento", chevron = true, colorIcono = Acentos.Dorado, onClick = onAjustes))
+                        add(DatosFila("Apariencia", Ph.Gear, valor = Apariencia.modo.etiqueta, chevron = true, colorIcono = Acentos.Violeta, onClick = onAjustes))
                     }
-                    GrupoBT(titulo = "Mi cuenta", filas = filas, modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L))
+                    GrupoBT(titulo = "Cuenta", filas = filas, modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L))
                 }
-                item(key = "ayuda") {
-                    val filas = buildList {
-                        if (BuildConfig.SOPORTE_WHATSAPP.isNotBlank()) {
+                if (verAyuda) {
+                    item(key = "ayuda") {
+                        val filas = buildList {
+                            if (BuildConfig.SOPORTE_WHATSAPP.isNotBlank()) {
+                                add(
+                                    DatosFila(
+                                        "Escribir por WhatsApp", Ph.ChatCircle, subtitulo = "Te respondemos en el día", colorIcono = Acentos.Verde,
+                                        onClick = {
+                                            abrirWhatsApp(
+                                                contexto, BuildConfig.SOPORTE_WHATSAPP,
+                                                "Hola, necesito ayuda con mi cuenta de Black Ticket${correo?.let { " ($it)" }.orEmpty()}.",
+                                            )
+                                        },
+                                    ),
+                                )
+                            }
                             add(
                                 DatosFila(
-                                    "Escribir por WhatsApp", Ph.ChatCircle, subtitulo = "Te respondemos en el día", colorIcono = Acentos.Verde,
+                                    "Escribir a soporte", Ph.EnvelopeSimple, subtitulo = "Te respondemos por correo", colorIcono = Acentos.Azul,
                                     onClick = {
-                                        abrirWhatsApp(
-                                            contexto, BuildConfig.SOPORTE_WHATSAPP,
-                                            "Hola, necesito ayuda con mi cuenta de Black Ticket${correo?.let { " ($it)" }.orEmpty()}.",
+                                        escribirCorreo(
+                                            contexto, BuildConfig.SOPORTE_EMAIL, "Ayuda con Black Ticket",
+                                            "Hola, necesito ayuda con mi cuenta${correo?.let { " ($it)" }.orEmpty()}.\n\n",
                                         )
                                     },
                                 ),
                             )
+                            if (hayPuntosDeVenta) {
+                                add(DatosFila("Puntos de venta", Ph.MapPin, subtitulo = "Dónde comprar en persona", colorIcono = Acentos.Coral, onClick = onPuntosDeVenta))
+                            }
                         }
-                        add(
-                            DatosFila(
-                                "Escribir a soporte", Ph.EnvelopeSimple, subtitulo = "Te respondemos por correo", colorIcono = Acentos.Azul,
-                                onClick = {
-                                    escribirCorreo(
-                                        contexto, BuildConfig.SOPORTE_EMAIL, "Ayuda con Black Ticket",
-                                        "Hola, necesito ayuda con mi cuenta${correo?.let { " ($it)" }.orEmpty()}.\n\n",
-                                    )
-                                },
+                        GrupoBT(titulo = "Ayuda", filas = filas, modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L))
+                    }
+                }
+                if (verLegal) {
+                    item(key = "legal") {
+                        GrupoBT(
+                            titulo = "Legal",
+                            modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L),
+                            filas = listOf(
+                                DatosFila("Términos de uso", Ph.FileText, colorIcono = Acentos.Cian, onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) }),
+                                DatosFila("Aviso de privacidad", Ph.ShieldCheck, colorIcono = Acentos.Verde, onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) }),
+                                DatosFila("Acerca de Black Ticket", Ph.Info, colorIcono = Acentos.Dorado, onClick = onAcercaDe),
                             ),
                         )
-                        if (hayPuntosDeVenta) {
-                            add(DatosFila("Puntos de venta", Ph.MapPin, subtitulo = "Dónde comprar en persona", colorIcono = Acentos.Coral, onClick = onPuntosDeVenta))
-                        }
                     }
-                    GrupoBT(titulo = "Ayuda", filas = filas, modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L))
-                }
-                item(key = "legal") {
-                    GrupoBT(
-                        titulo = "Legal",
-                        modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L),
-                        filas = listOf(
-                            DatosFila("Términos de uso", Ph.FileText, colorIcono = Acentos.Cian, onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) }),
-                            DatosFila("Aviso de privacidad", Ph.ShieldCheck, colorIcono = Acentos.Verde, onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) }),
-                            DatosFila("Acerca de Black Ticket", Ph.Info, colorIcono = Acentos.Dorado, onClick = onAcercaDe),
-                        ),
-                    )
                 }
                 item(key = "pie") {
                     Column(Modifier.fillMaxWidth().padding(horizontal = margen).padding(top = Esp.L), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(
-                            Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(Radio.Boton))
-                                .clickable(role = Role.Button, onClick = { verSalir = true })
-                                .padding(horizontal = Esp.M),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Ph.SignOut, contentDescription = null, tint = piel.tinta, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(Esp.S))
-                            Text("Cerrar sesión", style = Tipo.Cuerpo.seminegrita(), color = piel.tinta)
+                        // «Ayuda · Legal · Cerrar sesión» (maqueta 08): texto, ninguno compite con lo de todos los días. Ayuda y Legal abren su lista debajo.
+                        FlowRow(horizontalArrangement = Arrangement.Center, verticalArrangement = Arrangement.Center) {
+                            EnlaceDePie("Ayuda", abierto = verAyuda) { verAyuda = !verAyuda }
+                            EnlaceDePie("Legal", abierto = verLegal) { verLegal = !verLegal }
+                            EnlaceDePie("Cerrar sesión", abierto = null, peligro = true) { verSalir = true }
                         }
                         Spacer(Modifier.height(Esp.S))
                         Text(
@@ -315,6 +327,23 @@ private fun Etiqueta(texto: String) {
         color = LocalPiel.current.tintaSuave,
         modifier = Modifier.padding(start = Esp.M, bottom = Esp.S),
     )
+}
+
+/** Un enlace de texto del pie («Ayuda», «Legal», «Cerrar sesión»): 48 dp de alto, el rojo de peligro solo en «Cerrar sesión». */
+@Composable
+private fun EnlaceDePie(texto: String, abierto: Boolean?, peligro: Boolean = false, alTocar: () -> Unit) {
+    val piel = LocalPiel.current
+    Row(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(Radio.Boton))
+            .clickable(role = Role.Button, onClick = alTocar)
+            .semantics { if (abierto != null) contentDescription = if (abierto) "$texto, abierto" else "$texto, cerrado" }
+            .padding(horizontal = Esp.M),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(texto, style = Tipo.Cuerpo.seminegrita(), color = if (peligro) peligroLegible() else if (abierto == true) Marca.DoradoSuave else piel.tinta)
+    }
 }
 
 /** Avatar de 72 con aro dorado, nombre a 24 Bold, correo y el chip «Miembro desde». Con letra muy grande se apila. */
@@ -410,10 +439,7 @@ private fun CeldaDeAcceso(a: Acceso, modifier: Modifier) {
         } else {
             Icon(Ph.CaretRight, null, tint = piel.tintaSuave, modifier = Modifier.size(22.dp))
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.Mini + 2.dp)) {
-            Icon(a.icono, null, tint = if (piel.oscura) Color.White.copy(alpha = 0.8f) else a.color, modifier = Modifier.size(14.dp))
-            Text(a.nombre, style = Tipo.Etiqueta, color = piel.tintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+        Text(a.nombre, style = Tipo.Etiqueta, color = piel.tintaSuave, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
     }
 }
 
