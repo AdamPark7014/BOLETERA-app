@@ -2636,12 +2636,12 @@
   // fila: caben o se deslizan, nunca queda uno solo en un segundo renglón.
   .sbar {
     grid-template-columns:
-      minmax(160px, 1.2fr) repeat(var(--cols, 2), minmax(192px, 1fr))
+      minmax(160px, 1.2fr) repeat(var(--cols, 2), minmax(184px, 1fr))
       auto;
   }
 
   .sg {
-    padding-inline: 20px;
+    padding-inline: 18px;
   }
 
   .cats {

@@ -1,6 +1,12 @@
 @use '../styles/bt' as bt;
 
 .skip {
+  font-family:
+    var(--font-geist),
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
   position: absolute;
   left: 8px;
   top: 8px;
@@ -18,6 +24,13 @@
 }
 
 .header {
+  // La letra de la tienda (Geist), no la de las pantallas viejas (Roboto): el encabezado sale en todas las páginas.
+  font-family:
+    var(--font-geist),
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
   background: var(--ink);
   border-bottom: 1px solid var(--line);
 }

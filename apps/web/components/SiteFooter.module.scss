@@ -1,6 +1,13 @@
 @use '../styles/bt' as bt;
 
 .footer {
+  // La letra de la tienda (Geist), no la de las pantallas viejas (Roboto): el pie sale en todas las páginas.
+  font-family:
+    var(--font-geist),
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
   margin-top: 56px;
   border-top: 1px solid var(--line);
   color: var(--text-secondary);
