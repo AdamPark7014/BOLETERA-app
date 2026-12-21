@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { TicketButton } from '@boletera/ui';
-import styles from './scanner.module.scss';
+import { V4Button, V4Icon } from '@boletera/ui';
+import styles from './_v5/escaner.module.scss';
 
 type Props = {
   onScan: (text: string) => void;
@@ -98,7 +98,11 @@ export function CameraScanner({ onScan, disabled }: Props) {
         };
         raf = requestAnimationFrame(tick);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'No se pudo acceder a la cámara');
+        // El motivo técnico (permiso negado, módulo sin cargar…) sale en inglés y largo: la puerta necesita la salida.
+        void e;
+        setError(
+          'No se pudo abrir la cámara. Revisa el permiso del navegador o escribe el código.'
+        );
         setActive(false);
       }
     }
@@ -113,20 +117,38 @@ export function CameraScanner({ onScan, disabled }: Props) {
   }, [active, disabled, onScan]);
 
   return (
-    <div className={styles.camera}>
-      <TicketButton
+    <div className={styles.camara}>
+      {/* La ventana siempre se ve: con la cámara apagada es el recuadro de apuntado; encendida, el video. */}
+      <div className={`${styles.visor} ${active ? styles.visorActivo : ''}`}>
+        {active ? (
+          <video ref={videoRef} playsInline muted aria-label="Vista de la cámara" />
+        ) : (
+          <V4Icon name="qr-code" size={56} className={styles.glifo} />
+        )}
+        <span className={styles.marcoVisor} aria-hidden="true">
+          <span />
+          <span />
+          <span />
+          <span />
+        </span>
+        <span className={styles.barrido} aria-hidden="true" />
+      </div>
+      <V4Button
         variant="secondary"
+        block
         onClick={() => setActive((current) => !current)}
         disabled={disabled}
       >
+        <V4Icon name={active ? 'x' : 'qr-code'} size={16} />
         {active ? 'Detener cámara' : 'Escanear con cámara'}
-      </TicketButton>
+      </V4Button>
       {error ? (
-        <p className={styles.cameraNote}>{error}</p>
+        <p className={styles.camaraError} role="alert">
+          {error}
+        </p>
       ) : disabled && !active ? (
-        <p className={styles.cameraHint}>Elige la función arriba para abrir la cámara.</p>
+        <p className={styles.camaraAviso}>Elige la función de esta puerta para abrir la cámara.</p>
       ) : null}
-      {active ? <video ref={videoRef} className={styles.video} playsInline muted /> : null}
     </div>
   );
 }

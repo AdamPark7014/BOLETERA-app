@@ -2,14 +2,15 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ParameterCard, TicketButton } from '@boletera/ui';
-import { adminApi, getStoredToken } from '@/lib/api';
+import { V4Button, V4Icon, V4Segmented, V4Skeleton, V4State } from '@boletera/ui';
+import { ApiError, adminApi, getStoredToken } from '@/lib/api';
 import { useAccessMetrics } from '@/lib/queries/metrics';
 import { useSession } from '@/lib/use-session';
+import { EventoArte, matizDeEvento } from '../_listas/EventoArte';
+import { useArteEventos } from '../_listas/useArteEventos';
+import { claveDiaMx, diaCorto, partesDeClave } from '../_listas/fechas';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
-import { Param, Segment } from '../events/_ticket/controls';
-import frame from '../events/_ticket/frame.module.scss';
-import own from './access.module.scss';
+import s from './dia.module.scss';
 import { formatCount, formatPercentPoints } from './_lib/format';
 import { ACCESS_RANGE_OPTIONS, buildAccessRange, type AccessRangeKey } from './_lib/range';
 
@@ -44,20 +45,46 @@ function todaysEvents(list: DayEvent[], now: Date): DayEvent[] {
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
 }
 
+function startTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('es-MX', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+}
+
+/** «Hoy · 21:00 h»; si ya empezó ayer y sigue en puerta, «Ayer · 23:30 h». */
+function whenLabel(iso: string, now: Date): string {
+  const at = new Date(iso);
+  const sameDay = at.toDateString() === now.toDateString();
+  return `${sameDay ? 'Hoy' : 'Ayer'} · ${startTime(iso)} h`;
+}
+
+/** «sáb 27 feb 2027», en hora de México. */
+function dayLabel(now: Date): string {
+  const key = claveDiaMx(now);
+  const parts = key ? partesDeClave(key) : null;
+  return key && parts ? `${diaCorto(key)} ${parts.anio}` : '';
+}
+
 function PuertaBody() {
   // Las funciones de hoy van primero: el modo día es para operar la puerta, no para leer métricas
   // (auditoría 20-12: la pantalla abría con «Vendidos 73» de toda la organización y sin evento).
   const [dayEvents, setDayEvents] = useState<DayEvent[] | null>(null);
+  const [token, setToken] = useState<string | null>(null);
+  const [now] = useState(() => new Date());
   useEffect(() => {
-    const token = getStoredToken();
-    if (!token) {
+    const stored = getStoredToken();
+    setToken(stored);
+    if (!stored) {
       setDayEvents([]);
       return;
     }
-    adminApi<DayEvent[]>('/taquilla/events', token)
+    adminApi<DayEvent[]>('/taquilla/events', stored)
       .then((list) => setDayEvents(todaysEvents(Array.isArray(list) ? list : [], new Date())))
       .catch(() => setDayEvents([]));
   }, []);
+  const arte = useArteEventos(token, Boolean(dayEvents && dayEvents.length > 0));
   const { organizationId, status } = useSession();
   const [rangeKey, setRangeKey] = useState<AccessRangeKey>('today');
   const range = useMemo(() => buildAccessRange(rangeKey), [rangeKey]);
@@ -72,131 +99,239 @@ function PuertaBody() {
   const accessQ = useAccessMetrics(metricsParams);
   const rows = accessQ.data?.trafficByAccessPoint.rows ?? [];
   const access = accessQ.data;
+  const leader = rows.length > 0 ? Math.max(...rows.map((r) => r.value)) : null;
 
-  if (status !== 'loading' && !organizationId) {
+  const head = (
+    <header className={s.cabeza}>
+      <div className={s.cabezaTexto}>
+        <h1 className={s.titulo}>Acceso y puertas</h1>
+        <p className={s.sub}>Modo día del evento · {dayLabel(now)}</p>
+      </div>
+      <V4Segmented
+        className={s.periodo}
+        label="Periodo"
+        value={rangeKey}
+        options={RANGE_OPTIONS}
+        onChange={setRangeKey}
+      />
+    </header>
+  );
+
+  if (status === 'loading') {
     return (
-      <section>
-        <header className={frame.sectionHead}>
-          <h1 className={frame.sectionTitle}>Acceso y puertas</h1>
-          <p className={frame.quiet}>Inicia sesión con una cuenta de una organización.</p>
-        </header>
+      <section className={s.pagina} aria-busy="true" aria-label="Cargando acceso y puertas">
+        {head}
+        <V4Skeleton height={288} radius={24} />
+        <V4Skeleton height={240} radius={24} />
       </section>
     );
   }
 
-  return (
-    <section>
-      <header className={frame.sectionHead}>
-        <h1 className={frame.sectionTitle}>Acceso y puertas</h1>
-        <Segment label="Periodo" value={rangeKey} options={RANGE_OPTIONS} onChange={setRangeKey} />
-      </header>
+  if (!organizationId) {
+    return (
+      <section className={s.pagina}>
+        <header className={s.cabeza}>
+          <div className={s.cabezaTexto}>
+            <h1 className={s.titulo}>Acceso y puertas</h1>
+          </div>
+        </header>
+        <V4State title="Falta una organización" icon="lock-simple">
+          Inicia sesión con una cuenta de una organización.
+        </V4State>
+      </section>
+    );
+  }
 
-      <div className={frame.stack}>
-        <h2 className={own.groupTitle}>Funciones de hoy</h2>
+  const checkedIn = access?.ticketsCheckedIn ?? 0;
+  const sold = access?.ticketsSold ?? 0;
+  const shareIn = sold > 0 ? Math.min(100, (checkedIn / sold) * 100) : 0;
+
+  return (
+    <section className={s.pagina}>
+      {head}
+
+      <div className={s.funciones}>
+        <h2 className={s.grupo}>Funciones de hoy</h2>
         {dayEvents === null ? (
-          <p className={frame.quiet}>Cargando.</p>
+          <V4Skeleton height={288} radius={24} />
         ) : dayEvents.length === 0 ? (
-          <p className={frame.quiet}>
-            Hoy no hay funciones. El escáner sigue disponible para cualquier fecha.
-          </p>
+          <div className={s.sinFunciones}>
+            <p>Hoy no hay funciones. El escáner sigue disponible para cualquier fecha.</p>
+            <V4Button variant="primary" as={Link} href="/scanner">
+              <V4Icon name="qr-code" size={16} />
+              Abrir escáner
+            </V4Button>
+          </div>
         ) : (
-          <ul className={frame.rows} aria-label="Funciones de hoy">
-            {dayEvents.map((e) => (
-              <li key={e.id} className={frame.row}>
-                <div className={frame.rowMain}>
-                  <p className={frame.rowTitle}>{e.title}</p>
-                  <p className={frame.rowMeta}>
-                    {new Date(e.startsAt).toLocaleTimeString('es-MX', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      hourCycle: 'h23',
-                    })}
-                  </p>
-                </div>
-                <Link
-                  href={`/scanner?evento=${encodeURIComponent(e.id)}`}
-                  className={frame.goldLink}
+          <ul className={s.lista} aria-label="Funciones de hoy">
+            {dayEvents.map((e) => {
+              const art = arte.get(e.id);
+              return (
+                <li
+                  key={e.id}
+                  className={s.funcion}
+                  style={{ ['--v4-ev-h' as string]: matizDeEvento(art?.artwork) }}
                 >
-                  Escanear
-                </Link>
-              </li>
-            ))}
+                  <div className={s.arte} aria-hidden="true">
+                    <EventoArte
+                      artwork={art?.artwork}
+                      imagen={art?.imagen}
+                      variante="web"
+                      sizes="(max-width: 720px) 100vw, 760px"
+                      ancho={720}
+                    />
+                  </div>
+                  <div className={s.funcionTexto}>
+                    <span className={s.hora}>
+                      <V4Icon name="clock" size={16} />
+                      {whenLabel(e.startsAt, now)}
+                    </span>
+                    <h3 className={s.funcionTitulo}>{e.title}</h3>
+                  </div>
+                  <Link
+                    href={`/scanner?evento=${encodeURIComponent(e.id)}`}
+                    className={s.escanear}
+                    aria-label={`Escanear ${e.title}`}
+                  >
+                    <span>
+                      <V4Icon name="qr-code" size={20} />
+                      Escanear
+                    </span>
+                    <span className={s.flecha} aria-hidden="true">
+                      <V4Icon name="arrow-right" size={20} />
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
 
-      <h2 className={own.groupTitle}>Accesos de la organización</h2>
       {accessQ.error ? (
-        <div className={frame.stack}>
-          <p className={frame.danger}>No se leyeron las zonas.</p>
-          <p className={frame.quiet}>
-            {accessQ.error instanceof Error ? accessQ.error.message : 'Revisa la conexión.'}
-          </p>
-          <TicketButton variant="secondary" onClick={() => void accessQ.refetch()}>
-            Reintentar
-          </TicketButton>
-        </div>
+        <V4State
+          kind="error"
+          title="No se leyeron las zonas"
+          action={
+            <V4Button variant="secondary" onClick={() => void accessQ.refetch()}>
+              <V4Icon name="arrows-clockwise" size={16} />
+              Reintentar
+            </V4Button>
+          }
+        >
+          {accessQ.error instanceof ApiError
+            ? accessQ.error.message
+            : 'No hubo respuesta del servidor. Revisa la conexión e inténtalo de nuevo.'}
+        </V4State>
       ) : (
-        <div className={frame.stack}>
-          <Param name="Entradas">
-            <ParameterCard
-              name="Entradas"
-              value={access ? formatCount(access.ticketsCheckedIn) : '—'}
-              valueStyle="tabular"
-              effect="Escaneos con éxito en el periodo."
-            />
-          </Param>
-          <Param name="Vendidos">
-            <ParameterCard
-              name="Vendidos"
-              value={access ? formatCount(access.ticketsSold) : '—'}
-              valueStyle="tabular"
-              effect="Boletos vendidos de la organización."
-            />
-          </Param>
-          <Param name="No llegaron">
-            <ParameterCard
-              name="No llegaron"
-              value={
-                !access
-                  ? '—'
-                  : access.ticketsCheckedIn === 0
-                    ? 'Aún nadie entra'
-                    : formatPercentPoints(access.noShowRate)
-              }
-              valueStyle="tabular"
-              effect="Vendidos que no entraron."
-            />
-          </Param>
-
-          {accessQ.isPending && rows.length === 0 ? (
-            <p className={frame.quiet}>Cargando.</p>
-          ) : rows.length === 0 ? (
-            <p className={frame.quiet}>No hay zonas de acceso.</p>
-          ) : (
-            <ul className={frame.rows} aria-label="Zonas de acceso">
-              {rows.map((row) => (
-                <li key={row.key} className={frame.row} data-param={row.label || row.key}>
-                  <div className={frame.rowMain}>
-                    <p className={frame.rowTitle}>{row.label || row.key}</p>
-                    {row.percentOfTotal != null ? (
-                      <p className={frame.rowMeta}>{formatPercentPoints(row.percentOfTotal)}</p>
-                    ) : null}
+        <>
+          <section className={s.tarjeta} aria-labelledby="dia-accesos">
+            <div className={s.tarjetaCabeza}>
+              <h2 className={s.tarjetaTitulo} id="dia-accesos">
+                Accesos de la organización
+              </h2>
+              <span className={s.etiquetaPeriodo}>{range.label}</span>
+            </div>
+            {!access ? (
+              <div className={s.cargando} aria-busy="true" aria-label="Cargando accesos">
+                <V4Skeleton height={88} radius={16} />
+                <V4Skeleton height={8} radius={8} />
+              </div>
+            ) : (
+              <>
+                <dl className={s.cifras}>
+                  <div className={s.cifra}>
+                    <dt>Entradas</dt>
+                    <dd>
+                      <span className={s.numero}>{formatCount(access.ticketsCheckedIn)}</span>
+                      <span className={s.nota}>Escaneos con éxito en el periodo.</span>
+                    </dd>
                   </div>
-                  <p className={frame.figure}>{formatCount(row.value)}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+                  <div className={s.cifra}>
+                    <dt>Vendidos</dt>
+                    <dd>
+                      <span className={s.numero}>{formatCount(access.ticketsSold)}</span>
+                      <span className={s.nota}>Boletos vendidos de la organización.</span>
+                    </dd>
+                  </div>
+                  <div className={s.cifra}>
+                    <dt>Faltan por entrar</dt>
+                    <dd>
+                      <span className={s.numero}>{formatCount(access.ticketsNoShow)}</span>
+                      <span className={s.nota}>Vendidos que aún no pasan por la puerta.</span>
+                    </dd>
+                  </div>
+                </dl>
+                <div className={s.avance}>
+                  {sold > 0 ? (
+                    <>
+                      <div className={s.pista} aria-hidden="true">
+                        <div className={s.relleno} style={{ width: `${shareIn}%` }} />
+                      </div>
+                      <p className={s.avanceTexto}>
+                        <b>{formatCount(checkedIn)}</b> de {formatCount(sold)} vendidos ya entraron
+                        {checkedIn > 0 ? ` (${formatPercentPoints(shareIn)})` : ''}
+                      </p>
+                    </>
+                  ) : (
+                    <p className={s.avanceTexto}>Aún no hay boletos vendidos en la organización.</p>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+
+          <section className={s.tarjeta} aria-labelledby="dia-zonas">
+            <div className={s.tarjetaCabeza}>
+              <h2 className={s.tarjetaTitulo} id="dia-zonas">
+                Zonas de acceso
+              </h2>
+              <span className={s.etiquetaPeriodo}>Entradas por puerta</span>
+            </div>
+            {accessQ.isPending && rows.length === 0 ? (
+              <div className={s.cargando} aria-busy="true" aria-label="Cargando zonas">
+                <V4Skeleton height={64} radius={16} />
+                <V4Skeleton height={64} radius={16} />
+              </div>
+            ) : rows.length === 0 ? (
+              <p className={s.nota}>No hay zonas de acceso en este periodo.</p>
+            ) : (
+              <ul className={s.zonas} aria-label="Zonas de acceso">
+                {rows.map((row) => (
+                  <li
+                    key={row.key}
+                    className={`${s.zona} ${leader !== null && row.value === leader ? s.zonaLider : ''}`}
+                    data-param={row.label || row.key}
+                  >
+                    <p className={s.zonaNombre}>
+                      <b>{row.label || row.key}</b>
+                      {row.percentOfTotal != null ? (
+                        <small>{formatPercentPoints(row.percentOfTotal)}</small>
+                      ) : null}
+                    </p>
+                    <span className={s.zonaCifra}>{formatCount(row.value)}</span>
+                    <span className={s.zonaPista} aria-hidden="true">
+                      <span
+                        className={s.zonaRelleno}
+                        style={{ width: `${Math.min(100, Math.max(row.percentOfTotal ?? 0, 2))}%` }}
+                      />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
       )}
 
-      <div className={frame.saveBar}>
-        <p className={frame.quiet}>{range.label}</p>
-        <Link href="/scanner" className={own.secondaryLink}>
-          Abrir escáner
-        </Link>
-      </div>
+      {dayEvents && dayEvents.length > 0 ? (
+        <div className={s.cierre}>
+          <V4Button variant="secondary" as={Link} href="/scanner">
+            <V4Icon name="qr-code" size={16} />
+            Abrir escáner
+          </V4Button>
+        </div>
+      ) : null}
     </section>
   );
 }

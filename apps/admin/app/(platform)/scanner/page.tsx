@@ -22,12 +22,12 @@
  */
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Field, TicketButton, formatDateTime, formatDayMonth, formatTime } from '@boletera/ui';
+import { V4Button, V4Icon, formatDateTime, formatDayMonth, formatTime } from '@boletera/ui';
 import { ApiError, adminApi, getStoredToken } from '@/lib/api';
+import { CampoSeleccion, CampoTexto } from '../_v5/campos';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
-import { SheetSelect } from '../events/_ticket/controls';
 import { CameraScanner } from './CameraScanner';
-import styles from './scanner.module.scss';
+import styles from './_v5/escaner.module.scss';
 
 const QUEUE_KEY = 'boletera_offline_scans';
 const ZONE_KEY = 'boletera_scanner_zone';
@@ -504,68 +504,79 @@ function ScannerBody() {
   };
 
   return (
-    <section className={styles.gate}>
-      <header className={styles.gateHead}>
-        <div>
-          <h1 className={styles.gateTitle}>Escáner</h1>
-          <p className={styles.gateSub}>
+    <section className={styles.puerta}>
+      <header className={styles.cabeza}>
+        <div className={styles.cabezaTexto}>
+          <h1 className={styles.titulo}>Escáner</h1>
+          <p className={styles.sub}>
             {currentEvent ? currentEvent.title : 'Control de acceso de esta puerta'}
             {zoneId.trim() ? ` · puerta ${zoneId.trim()}` : ''}
           </p>
         </div>
-        <span className={online && queued === 0 ? styles.netOk : styles.netWarn}>
-          <span className={styles.netDot} aria-hidden="true" />
+        <span className={online && queued === 0 ? styles.red : styles.redAviso}>
+          <span className={styles.punto} aria-hidden="true" />
           {online ? 'En línea' : 'Sin red'}
           {queued > 0 ? ` · ${queued} por subir` : ''}
         </span>
       </header>
 
-      <div className={styles.gateGrid}>
-        <div className={styles.gateMain}>
+      <div className={styles.rejilla}>
+        <div className={styles.principal}>
           <form
-            className={styles.scanRow}
+            className={`${styles.tarjeta} ${styles.codigoBloque}`}
             onSubmit={(event) => {
               event.preventDefault();
               void runScan(code);
             }}
           >
-            <label className={styles.scanField}>
-              <span>Código del boleto</span>
-              <input
-                id="code"
-                ref={inputRef}
-                value={code}
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Escanea el QR o escribe el código"
-                onChange={(event) => setCode(event.target.value)}
-              />
-            </label>
-            <button type="submit" className={styles.validate} disabled={loading || !code.trim()}>
-              {loading ? 'Validando…' : 'Validar'}
-            </button>
+            <div className={styles.codigo}>
+              <label className={styles.codigoEtiqueta} htmlFor="code">
+                Código del boleto
+              </label>
+              <span className={styles.codigoCaja}>
+                <V4Icon name="qr-code" size={20} />
+                <input
+                  id="code"
+                  ref={inputRef}
+                  className={styles.codigoCampo}
+                  value={code}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Escanea el QR o escribe el código"
+                  onChange={(event) => setCode(event.target.value)}
+                />
+              </span>
+              <V4Button
+                type="submit"
+                variant="secondary"
+                className={styles.validar}
+                disabled={loading || !code.trim()}
+              >
+                {loading ? 'Validando…' : 'Validar'}
+              </V4Button>
+            </div>
           </form>
 
           <div
-            className={
+            className={`${styles.resultado} ${
               view.tone === 'ok'
-                ? styles.resultOk
+                ? styles.ok
                 : view.tone === 'bad'
-                  ? styles.resultBad
+                  ? styles.mal
                   : view.tone === 'warn'
-                    ? styles.resultWarn
-                    : styles.resultIdle
-            }
+                    ? styles.aviso
+                    : styles.reposo
+            }`}
           >
             {view.tone === 'idle' ? (
               <>
-                <svg aria-hidden="true" className={styles.iconIdle} viewBox="0 0 24 24">
-                  <path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M7 12h10" />
-                </svg>
-                <p className={styles.idleTitle}>
+                <span className={styles.disco} aria-hidden="true">
+                  <V4Icon name="qr-code" size={40} />
+                </span>
+                <p className={styles.palabraReposo}>
                   {eventId ? 'Listo para escanear' : 'Sin función elegida'}
                 </p>
-                <p className={styles.idleText}>
+                <p className={styles.reposoTexto}>
                   {eventId
                     ? 'Apunta la cámara al QR, usa el lector o escribe el código.'
                     : 'Solo entran boletos de la función elegida.'}
@@ -573,69 +584,71 @@ function ScannerBody() {
               </>
             ) : (
               <>
-                <svg aria-hidden="true" className={styles.icon} viewBox="0 0 24 24">
-                  <path
-                    d={
-                      view.tone === 'ok'
-                        ? 'M5 12.5l4.5 4.5L19 7.5'
-                        : view.tone === 'bad'
-                          ? 'M6 6l12 12M18 6L6 18'
-                          : 'M12 7v6M12 17h.01'
-                    }
+                <span className={styles.disco} aria-hidden="true">
+                  <V4Icon
+                    name={view.tone === 'ok' ? 'check' : view.tone === 'bad' ? 'x' : 'warning'}
+                    size={44}
                   />
-                </svg>
-                <p className={styles.verdictWord}>{view.title}</p>
+                </span>
+                <p className={styles.palabra}>{view.title}</p>
                 {verdict?.kind === 'granted' ? (
                   <>
-                    <p className={styles.holder}>{verdict.eventTitle || 'Acceso registrado'}</p>
-                    <div className={styles.seatRow}>
+                    <p className={styles.etiquetaFuncion}>Función</p>
+                    <p className={styles.funcionNombre}>
+                      {verdict.eventTitle || 'Acceso registrado'}
+                    </p>
+                    <div className={styles.chips}>
                       {verdict.section || verdict.row || verdict.seatNumber ? (
                         <>
                           {verdict.section ? (
-                            <span className={styles.seatChip}>
+                            <span className={styles.chip}>
                               <small>Sección</small>
                               <strong>{verdict.section}</strong>
                             </span>
                           ) : null}
                           {verdict.row ? (
-                            <span className={styles.seatChip}>
+                            <span className={styles.chip}>
                               <small>Fila</small>
                               <strong>{verdict.row}</strong>
                             </span>
                           ) : null}
                           {verdict.seatNumber ? (
-                            <span className={styles.seatChip}>
+                            <span className={styles.chip}>
                               <small>Asiento</small>
                               <strong>{verdict.seatNumber}</strong>
                             </span>
                           ) : null}
                         </>
                       ) : (
-                        <span className={styles.seatChip}>
+                        <span className={styles.chip}>
                           <small>Acceso</small>
                           <strong>General</strong>
                         </span>
                       )}
                     </div>
-                    {verdict.code ? <code className={styles.code}>{verdict.code}</code> : null}
+                    {verdict.code ? (
+                      <code className={styles.codigoBoleto}>{verdict.code}</code>
+                    ) : null}
                   </>
                 ) : (
                   <>
-                    <p className={styles.reason}>{view.detail}</p>
-                    {view.sub ? <p className={styles.reasonSub}>{view.sub}</p> : null}
+                    <p className={styles.motivo}>{view.detail}</p>
+                    {view.sub ? <p className={styles.motivoSub}>{view.sub}</p> : null}
                     {view.tone === 'bad' ? (
-                      <div className={styles.resultActions}>
+                      <div className={styles.acciones}>
                         <button
                           type="button"
-                          className={styles.whiteBtn}
+                          className={`${styles.boton} ${styles.botonBlanco}`}
+                          aria-expanded={supervisorOpen}
                           onClick={() => setSupervisorOpen((v) => !v)}
                         >
+                          <V4Icon name="user" size={20} />
                           Llamar supervisor
                         </button>
                         {lastRaw ? (
                           <button
                             type="button"
-                            className={styles.ghostBtn}
+                            className={`${styles.boton} ${styles.botonVidrio}`}
                             aria-expanded={detailsOpen}
                             onClick={() => setDetailsOpen((v) => !v)}
                           >
@@ -645,7 +658,7 @@ function ScannerBody() {
                       </div>
                     ) : null}
                     {detailsOpen && lastRaw ? (
-                      <dl className={styles.ticketData}>
+                      <dl className={styles.datos}>
                         <dt>Código leído</dt>
                         <dd>{lastRaw}</dd>
                         {currentEvent ? (
@@ -657,13 +670,11 @@ function ScannerBody() {
                       </dl>
                     ) : null}
                     {supervisorOpen ? (
-                      <div className={styles.ticketData}>
-                        <p>
-                          Dicta al supervisor por radio: «{view.title.toLowerCase()}», {view.detail}
-                          {zoneId.trim() ? ` Puerta ${zoneId.trim()}.` : ''} Pide a la persona que
-                          espere a un lado de la fila.
-                        </p>
-                      </div>
+                      <p className={styles.indicacion}>
+                        Dicta al supervisor por radio: «{view.title.toLowerCase()}», {view.detail}
+                        {zoneId.trim() ? ` Puerta ${zoneId.trim()}.` : ''} Pide a la persona que
+                        espere a un lado de la fila.
+                      </p>
                     ) : null}
                   </>
                 )}
@@ -673,85 +684,121 @@ function ScannerBody() {
 
           {/* Solo después de un veredicto: sin escaneo competía con la cámara como segundo botón principal. */}
           {verdict ? (
-            <button type="button" className={styles.nextBtn} onClick={nextScan}>
+            <button type="button" className={styles.siguiente} onClick={nextScan}>
+              <V4Icon name="qr-code" size={24} />
               Escanear siguiente
             </button>
           ) : null}
 
+          {!online ? (
+            <p className={styles.avisoRed} role="status">
+              Sin red los escaneos no se validan: se guardan y se revisan al volver la conexión.
+              Solo se detectan repetidos de esta misma puerta.
+            </p>
+          ) : null}
+
           {syncReport ? (
-            <p className={styles.quiet} role="status">
+            <p className={styles.nota} role="status">
               {syncReport}
             </p>
           ) : null}
         </div>
 
-        <aside className={styles.gateSide}>
+        <aside className={styles.lateral}>
           {/* Los contadores siempre, aun en cero: en la puerta es el dato que importa (revisión r13: un párrafo gris
               ocupaba su lugar). */}
-          <div className={styles.counters}>
-            <div className={styles.counter}>
-              <span>Entradas</span>
-              <strong>{okCount.toLocaleString('es-MX')}</strong>
-            </div>
-            <div className={styles.counter}>
-              <span>Por minuto</span>
-              <strong>{perMinute.toLocaleString('es-MX')}</strong>
-            </div>
-            <div className={styles.counter}>
-              <span>Rechazos</span>
-              <strong>{rejectCount.toLocaleString('es-MX')}</strong>
-            </div>
+          <div className={styles.contadoresBloque}>
+            <dl className={styles.contadores}>
+              <div className={`${styles.contador} ${styles.contadorOk}`}>
+                <dt>Entradas</dt>
+                <dd>{okCount.toLocaleString('es-MX')}</dd>
+              </div>
+              <div className={styles.contador}>
+                <dt>Por minuto</dt>
+                <dd>{perMinute.toLocaleString('es-MX')}</dd>
+              </div>
+              <div className={`${styles.contador} ${styles.contadorMal}`}>
+                <dt>Rechazos</dt>
+                <dd>{rejectCount.toLocaleString('es-MX')}</dd>
+              </div>
+            </dl>
+            <p className={styles.nota}>Contadores de esta sesión en este equipo.</p>
           </div>
-          <p className={styles.counterNote}>Contadores de esta sesión en este equipo.</p>
+
+          <div className={`${styles.tarjeta} ${styles.camaraBloque}`}>
+            {/* Sin función elegida la cámara no tiene contra qué validar: se apaga hasta elegirla. */}
+            <CameraScanner onScan={runScan} disabled={loading || !eventId} />
+            {queued > 0 && online ? (
+              <V4Button variant="secondary" block onClick={() => void flushQueue()}>
+                <V4Icon name="arrows-clockwise" size={16} />
+                Subir {queued} {queued === 1 ? 'escaneo' : 'escaneos'}
+              </V4Button>
+            ) : null}
+          </div>
 
           {/* Sin escaneos el aviso de arriba ya lo dice: el bloque aparece con el primer boleto. */}
           {log.length === 0 ? null : (
-            <div className={styles.sideBlock}>
-              <h2 className={styles.label}>Últimos escaneos</h2>
-              <ul className={styles.recent}>
+            <div className={`${styles.tarjeta} ${styles.recientesBloque}`}>
+              <h2 className={styles.tarjetaTitulo}>Últimos escaneos</h2>
+              <ul className={styles.recientes}>
                 {log.slice(0, 6).map((row) => (
                   <li key={row.at}>
                     <span
-                      className={
+                      className={`${styles.rPunto} ${
                         row.tone === 'ok'
-                          ? styles.dotOk
+                          ? styles.rOk
                           : row.tone === 'bad'
-                            ? styles.dotBad
-                            : styles.dotWarn
-                      }
+                            ? styles.rMal
+                            : styles.rAviso
+                      }`}
                       aria-hidden="true"
                     />
-                    <span className={styles.recentMain}>{row.label}</span>
-                    <span className={styles.recentMeta}>{row.seat || '—'}</span>
-                    <span className={styles.recentMeta}>{formatTime(row.at)}</span>
+                    <span className={`${styles.rTexto} ${row.tone === 'ok' ? styles.rCodigo : ''}`}>
+                      {row.label}
+                    </span>
+                    <span className={styles.rMeta}>{row.seat || '—'}</span>
+                    <span className={styles.rMeta}>{formatTime(row.at)}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
 
-          <div className={`${styles.sideBlock} ${styles.doorBlock}`}>
-            <h2 className={styles.label}>Función de esta puerta</h2>
-            <SheetSelect
-              label="Función"
+          <div
+            className={`${styles.tarjeta} ${styles.puertaBloque} ${
+              eventId ? '' : styles.puertaPrimero
+            }`}
+          >
+            <CampoSeleccion
+              etiqueta="Función de esta puerta"
               value={eventId}
-              placeholder="Elige la función"
-              options={events.map((e) => ({
-                value: e.id,
-                label: `${e.title} · ${formatDayMonth(e.startsAt)}`,
-              }))}
-              onChange={persistEvent}
-            />
+              onChange={(event) => persistEvent(event.target.value)}
+            >
+              <option value="">Elige la función</option>
+              {eventId && !currentEvent ? (
+                <option value={eventId}>
+                  {events.length === 0
+                    ? 'Cargando funciones…'
+                    : 'Función guardada (ya no disponible)'}
+                </option>
+              ) : null}
+              {events.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {`${e.title} · ${formatDayMonth(e.startsAt)}`}
+                </option>
+              ))}
+            </CampoSeleccion>
             {/* La zona casi nunca se usa: va plegada para que el guardia llegue directo a la cámara
                 (revisión r11: «un guardia no debe teclear un ID»). Abierta si ya tiene una. */}
-            <details className={styles.zoneMore} open={Boolean(zoneId.trim()) || undefined}>
+            <details className={styles.zona} open={Boolean(zoneId.trim()) || undefined}>
               <summary>
                 {zoneId.trim() ? `Zona ${zoneId.trim()}` : 'Limitar a una zona (opcional)'}
+                <V4Icon name="caret-down" size={16} />
               </summary>
-              <Field
+              <CampoTexto
                 id="zone"
-                label="Zona de acceso"
-                hint="Solo si esta puerta deja pasar a una zona del recinto"
+                etiqueta="Zona de acceso"
+                pista="Solo si esta puerta deja pasar a una zona del recinto"
                 value={zoneId}
                 onChange={(event) => persistZone(event.target.value)}
                 placeholder="Clave de la zona"
@@ -759,26 +806,10 @@ function ScannerBody() {
               />
             </details>
           </div>
-
-          <div className={`${styles.sideBlock} ${styles.cameraBlock}`}>
-            {/* Sin función elegida la cámara no tiene contra qué validar: se apaga hasta elegirla. */}
-            <CameraScanner onScan={runScan} disabled={loading || !eventId} />
-            {queued > 0 && online ? (
-              <TicketButton variant="secondary" onClick={() => void flushQueue()}>
-                Subir {queued} {queued === 1 ? 'escaneo' : 'escaneos'}
-              </TicketButton>
-            ) : null}
-            {!online ? (
-              <p className={styles.quiet}>
-                Sin red los escaneos no se validan: se guardan y se revisan al volver la conexión.
-                Solo se detectan repetidos de esta misma puerta.
-              </p>
-            ) : null}
-          </div>
         </aside>
       </div>
 
-      <div aria-live="assertive" className={styles.srOnly}>
+      <div aria-live="assertive" className={styles.soloLector}>
         {spoken}
       </div>
     </section>
