@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 07:52 (México) · claude-code (Android operación) · Corte de la taquilla: una sola columna en tablet vertical y «Actualizar» junto al título
+
+- **Pedido del coordinador (main):** «Corte en tablet vertical usa dos columnas angostas y todo se parte («Total vendido», «Ventas con tarjeta», «Retirar efectivo», «Cerrar turno») y el folio se corta. Ahí va una sola columna a todo el ancho, con «Últimas ventas» debajo, como en el teléfono; las dos columnas solo en horizontal. En el teléfono, el botón de actualizar ocupa un renglón propio: súbelo junto al título.»
+- **Qué cambió (Android, `ddbe55f2`, solo presentación):** `Disposicion.corteDosPaneles = dosPaneles && !tabletVertical` (800×1280 y 820×1180 ya no parten el Corte; 1180×820, 1280×800 y el teléfono acostado 844×390 siguen con dos paneles; el teléfono vertical, una columna). El botón circular «Actualizar el corte» salió del renglón del chip «Turno desde las…» y vive en la cabecera, a la derecha del título «Corte» (`BotonActualizarCorte` + parámetro opcional `accion` de la `Cabecera` de `TaquillaApp.kt`; solo se pinta en Corte con el resumen cargado, igual que antes). Sin cambios en dinero, validación, permisos ni llamadas.
+- **Prueba nueva:** `TaquillaV4Test.elCorteLlevaDosPanelesSoloEnHorizontal`.
+- **Verificación (solo CI, sin Gradle ni emulador en la laptop):** `android-build.yml` 50809589221 en `ddbe55f2` verde (compila y corre las pruebas); capturas de taquilla: tablet vertical 50809599194 (una columna a todo el ancho, «Total vendido», «Ventas con tarjeta», los dos botones y el folio enteros, «Últimas ventas» debajo, «Actualizar» a la derecha de «Corte»), tablet horizontal 50809604661 (siguen las dos columnas y el botón junto al título) y teléfono 50812379202 (botón junto al título, el chip del turno solo en su renglón). La primera corrida del teléfono (50809594313) cayó por el emulador de GitHub (dejó de contestar a adb, 0 capturas): se repitió sin cambios de código. Capturas en `datos/proyectos-claude/black-ticket/apps-2026-12-20/capturas-v4/ronda9/{telefono,tablet-v,tablet-h}`. Nada verificado en aparato real.
+- **Paridad:** Web no aplica · API hecho antes (`6634032a`, sin desplegar) · Android hecho · iOS pendiente (el contrato `hourly`/`zones` ya lo consume su agente, `7849ce58`; el Corte en una columna en iPad vertical lo decide su dueño).
+- **Pendiente:** el coordinador prueba el SQL de varios días contra la base local; nada se publicó en tiendas ni producción.
+
 ## 21-12-2026, 07:50 (México) · claude-code (panel web v5, encargo «Falta tu sí», bloques 1 a 4) · Clientes, Compradores, Liquidaciones, Reembolsos, Equipo, Campañas, Reventa, Pagos a vendedores, Membresías, Abonos, Salas y accesos, Automatizaciones y Contenido del sitio programados; falta verlos en pantalla y el capataz
 
 - **Qué decidió Adam:** «Sí, prográmalo todo» en la tarjeta del 21-12 (sin publicar). Todo en main, nada a producción ni a tiendas.
