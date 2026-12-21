@@ -371,10 +371,16 @@ protocol ServicioBaja {
     func eliminar(_ reauth: Reautenticacion, confirmar: Bool) async throws -> ResultadoBaja
     /// Manda al correo de la cuenta el código de 6 dígitos con el que se confirma la baja (cuentas sin contraseña).
     func pedirCodigo() async throws
+    /// ¿Esta sesión sabe el correo de la cuenta? Si no, la hoja lo pide en lugar de mandar a soporte.
+    var sabeElCorreo: Bool { get }
+    /// Lo mismo que `pedirCodigo()` pero al correo que la persona escribió (la sesión no sabía el de la cuenta).
+    func pedirCodigo(a correo: String) async throws
 }
 
 extension ServicioBaja {
     func pedirCodigo() async throws {}
+    var sabeElCorreo: Bool { true }
+    func pedirCodigo(a correo: String) async throws { try await pedirCodigo() }
 }
 
 struct BajaApi: ServicioBaja {
@@ -382,15 +388,24 @@ struct BajaApi: ServicioBaja {
     /// El correo de la cuenta: a él llega el código.
     var correo: String? = nil
 
+    var sabeElCorreo: Bool {
+        !(correo ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
     /// `POST auth/code/request`. Un 503 aquí es «no podemos mandar códigos», no saturación: sin reintentos.
     func pedirCodigo() async throws {
-        guard let correo, !correo.isEmpty else {
+        try await pedirCodigo(a: correo ?? "")
+    }
+
+    func pedirCodigo(a destino: String) async throws {
+        let limpio = destino.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !limpio.isEmpty else {
             throw ApiError(
                 codigo: 400, mensaje: "No encontramos el correo de tu cuenta. Escribe a soporte para eliminarla.",
                 mensajeServidor: nil, razon: nil, codigoError: nil, reintentarEnSegundos: nil, cuerpo: nil
             )
         }
-        _ = try await api.post("auth/code/request", json: ["email": correo], auth: false, reintentar503: false)
+        _ = try await api.post("auth/code/request", json: ["email": limpio], auth: false, reintentar503: false)
     }
 
     func eliminar(_ reauth: Reautenticacion, confirmar: Bool) async throws -> ResultadoBaja {
@@ -441,6 +456,14 @@ struct EstadoBaja: Equatable {
     var errorCodigo: String?
     /// El código del correo es una forma válida de confirmar para esta cuenta (entró con código, o el API lo ofreció).
     var ofreceCodigo = false
+    /// Esta sesión no sabe el correo de la cuenta: la persona lo escribe para recibir el código en lugar de ir a soporte.
+    var faltaCorreo = false
+    /// El correo que la persona escribió (solo con `faltaCorreo`).
+    var correo = ""
+    /// Error que se marca EN el campo del correo.
+    var errorCorreo: String?
+    /// A dónde salió el código, ya enmascarado («an***@correo.com»), cuando el correo lo escribió la persona.
+    var correoDelCodigo: String?
 }
 
 /// Lo que pasa en la hoja de «Eliminar mi cuenta», sin pantallas ni red: se prueba sin Mac ni simulador de red.
@@ -457,6 +480,8 @@ final class FlujoBaja {
     @ObservationIgnored private var disponibles: Set<MetodoReauth>
     /// Cómo entró la cuenta: de ahí parte la hoja (si ese método ya no se puede usar, ofrece el código al correo).
     @ObservationIgnored private let metodoInicial: MetodoReauth
+    /// Esta sesión no sabe el correo de la cuenta (se decide al abrir la hoja).
+    @ObservationIgnored private let faltaCorreo: Bool
     /// Se llama UNA vez, en cuanto el servidor dice que la cuenta ya no existe: aquí se borra todo lo del teléfono, sin
     /// depender de que la hoja siga en pantalla.
     @ObservationIgnored private let alEliminada: () -> Void
@@ -475,7 +500,9 @@ final class FlujoBaja {
         self.metodoInicial = metodoInicial
         self.alEliminada = alEliminada
         self.alProveedorNoDisponible = alProveedorNoDisponible
-        self.estado = FlujoBaja.estadoInicial(metodo: metodoInicial, disponibles: disponibles)
+        let falta = !servicio.sabeElCorreo
+        self.faltaCorreo = falta
+        self.estado = FlujoBaja.estadoInicial(metodo: metodoInicial, disponibles: disponibles, faltaCorreo: falta)
     }
 
     private static func disponible(_ metodo: MetodoReauth, _ disponibles: Set<MetodoReauth>) -> Bool {
@@ -490,14 +517,18 @@ final class FlujoBaja {
     /// Arranque de la hoja. Si la cuenta entraba con Google o Apple y esa vía no se puede usar (el servidor no la atiende, o
     /// esta compilación no la trae), nadie se queda sin forma de confirmar: se parte del código de 6 dígitos al correo, que el
     /// API acepta para cualquier cuenta sin contraseña.
-    private static func estadoInicial(metodo: MetodoReauth, disponibles: Set<MetodoReauth>) -> EstadoBaja {
+    private static func estadoInicial(
+        metodo: MetodoReauth, disponibles: Set<MetodoReauth>, faltaCorreo: Bool
+    ) -> EstadoBaja {
         if !disponible(metodo, disponibles) {
             var porCodigo = EstadoBaja(metodo: .codigo)
             porCodigo.ofreceCodigo = true
+            porCodigo.faltaCorreo = faltaCorreo
             return porCodigo
         }
         var inicial = EstadoBaja(metodo: metodo)
         inicial.ofreceCodigo = metodo == .codigo
+        inicial.faltaCorreo = faltaCorreo
         return inicial
     }
 
@@ -507,8 +538,10 @@ final class FlujoBaja {
         guard nuevos != disponibles else { return }
         disponibles = nuevos
         let intacta: Bool = estado.paso == .pedirCredencial && !estado.enviando && !estado.codigoPedido
-            && !estado.pidiendoCodigo && estado.contrasena.isEmpty && estado.codigo.isEmpty
-        if intacta { estado = FlujoBaja.estadoInicial(metodo: metodoInicial, disponibles: nuevos) }
+            && !estado.pidiendoCodigo && estado.contrasena.isEmpty && estado.codigo.isEmpty && estado.correo.isEmpty
+        if intacta {
+            estado = FlujoBaja.estadoInicial(metodo: metodoInicial, disponibles: nuevos, faltaCorreo: faltaCorreo)
+        }
     }
 
     func escribirContrasena(_ texto: String) {
@@ -523,15 +556,53 @@ final class FlujoBaja {
         estado.mensaje = nil
     }
 
+    /// El correo que la persona escribe cuando esta sesión no sabe el de la cuenta. Con el correo conocido no se toca.
+    func escribirCorreo(_ texto: String) {
+        guard faltaCorreo else { return }
+        estado.correo = texto.filter { !$0.isWhitespace }
+        estado.errorCorreo = nil
+        estado.mensaje = nil
+    }
+
+    /// «Usar otro correo»: el código salió a un correo equivocado; se vuelve al campo del correo.
+    func usarOtroCorreo() {
+        guard faltaCorreo, !estado.pidiendoCodigo, !estado.enviando, estado.paso != .eliminada else { return }
+        estado.codigoPedido = false
+        estado.codigo = ""
+        estado.errorCodigo = nil
+        estado.mensaje = nil
+        estado.correoDelCodigo = nil
+    }
+
+    private static func conPunto(_ texto: String) -> String {
+        let t = texto.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let ultimo = t.last else { return t }
+        return ".!?…".contains(ultimo) ? t : t + "."
+    }
+
+    static let mensajeCorreoIncompleto = "Escribe el correo completo, como nombre@correo.com."
+    static let pistaCorreoDeLaCuenta = "Revisa que sea el correo con el que creaste tu cuenta."
+
     /// «Mandarme el código» / «Mandar otro código»: un código nuevo al correo de la cuenta. Un envío a la vez.
     func pedirCodigo() async {
         guard !estado.pidiendoCodigo, !estado.enviando, estado.paso != .eliminada, !estado.soloSoporte else { return }
+        let destino = estado.correo.trimmingCharacters(in: .whitespacesAndNewlines)
+        if faltaCorreo && !CompradorBoletosLogica.correoValido(destino) {
+            estado.errorCorreo = FlujoBaja.mensajeCorreoIncompleto
+            return
+        }
         estado.pidiendoCodigo = true
         estado.mensaje = nil
         estado.errorCodigo = nil
+        estado.errorCorreo = nil
         defer { estado.pidiendoCodigo = false }
         do {
-            try await servicio.pedirCodigo()
+            if faltaCorreo {
+                try await servicio.pedirCodigo(a: destino)
+                estado.correoDelCodigo = correoEnmascaradoParaMostrar(destino)
+            } else {
+                try await servicio.pedirCodigo()
+            }
             estado.codigoPedido = true
             estado.codigo = ""
         } catch {
@@ -558,7 +629,7 @@ final class FlujoBaja {
     /// Vuelve al principio (la persona cerró la hoja o dijo «Conservar mi cuenta»).
     func reiniciar() {
         guard !estado.enviando else { return }
-        estado = FlujoBaja.estadoInicial(metodo: estado.metodo, disponibles: disponibles)
+        estado = FlujoBaja.estadoInicial(metodo: estado.metodo, disponibles: disponibles, faltaCorreo: faltaCorreo)
     }
 
     /// El botón de la hoja. Con contraseña usa la escrita; con Google o Apple pide una prueba nueva con
@@ -634,7 +705,10 @@ final class FlujoBaja {
         case .rechazada(let rechazo):
             switch rechazo.motivo {
             case .codigoIncorrecto:
-                estado.errorCodigo = rechazo.mensaje
+                // Con un correo escrito a mano, lo más probable es que no sea el de la cuenta: se dice.
+                estado.errorCodigo = faltaCorreo
+                    ? FlujoBaja.conPunto(rechazo.mensaje) + " " + FlujoBaja.pistaCorreoDeLaCuenta
+                    : rechazo.mensaje
                 // Si el código se agotó o venció hay que pedir otro; si solo no coincidía, se puede volver a escribir.
                 let texto: String = rechazo.mensaje.lowercased()
                 if texto.contains("nuevo") || texto.contains("venci") {

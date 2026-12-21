@@ -110,7 +110,8 @@ struct EliminarCuentaHoja: View {
     @ViewBuilder
     private var campoDelCodigo: some View {
         if estado.codigoPedido {
-            Text("Te mandamos un código de 6 dígitos a tu correo. Escríbelo para confirmar que eres tú.")
+            Text(estado.correoDelCodigo.map { "Te mandamos un código de 6 dígitos a \($0). Escríbelo para confirmar que eres tú." }
+                ?? "Te mandamos un código de 6 dígitos a tu correo. Escríbelo para confirmar que eres tú.")
                 .font(Tipo.cuerpo).foregroundStyle(piel.tinta)
                 .fixedSize(horizontal: false, vertical: true)
             CampoBT(
@@ -125,6 +126,23 @@ struct EliminarCuentaHoja: View {
                 Task { await flujo.pedirCodigo() }
             }
             .disabled(estado.enviando)
+            if estado.faltaCorreo {
+                BotonBT(titulo: "Usar otro correo", estilo: .texto) { flujo.usarOtroCorreo() }
+                    .disabled(estado.enviando || estado.pidiendoCodigo)
+            }
+        } else if estado.faltaCorreo {
+            // Esta sesión no sabe el correo de la cuenta: se pide aquí en lugar de mandar a soporte.
+            Text("Para eliminarla, escribe el correo con el que creaste tu cuenta y te mandamos un código de 6 dígitos para confirmar que eres tú.")
+                .font(Tipo.cuerpo).foregroundStyle(piel.tinta)
+                .fixedSize(horizontal: false, vertical: true)
+            CampoBT(
+                titulo: "Correo de tu cuenta",
+                texto: Binding(get: { estado.correo }, set: { flujo.escribirCorreo($0) }),
+                marcador: "nombre@correo.com", teclado: .emailAddress, contenido: .emailAddress, mayusculas: .never,
+                corregir: false, error: estado.errorCorreo,
+                alAceptar: { Task { await flujo.pedirCodigo() } }
+            )
+            .disabled(estado.pidiendoCodigo)
         } else {
             Text("Para eliminarla, confirma que eres tú: te mandamos un código de 6 dígitos a tu correo.")
                 .font(Tipo.cuerpo).foregroundStyle(piel.tinta)

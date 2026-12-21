@@ -155,6 +155,8 @@ class BajaCuentaViewModel(
 
     fun escribirContrasena(texto: String) = flujo.escribirContrasena(texto)
     fun escribirCodigo(texto: String) = flujo.escribirCodigo(texto)
+    fun escribirCorreo(texto: String) = flujo.escribirCorreo(texto)
+    fun usarOtroCorreo() = flujo.usarOtroCorreo()
     fun cambiarMetodo(m: MetodoReauth) = flujo.cambiarMetodo(m)
     fun reiniciar() {
         flujo.reiniciar()
@@ -274,12 +276,16 @@ fun EliminarCuentaHoja(
                     onCancelar = ::cerrar,
                     onCodigo = vm::escribirCodigo,
                     onPedirCodigo = vm::pedirCodigo,
+                    onCorreo = vm::escribirCorreo,
+                    onOtroCorreo = vm::usarOtroCorreo,
                 )
                 else -> PasoDeCredencial(
                     e = e,
                     onContrasena = vm::escribirContrasena,
                     onCodigo = vm::escribirCodigo,
                     onPedirCodigo = vm::pedirCodigo,
+                    onCorreo = vm::escribirCorreo,
+                    onOtroCorreo = vm::usarOtroCorreo,
                     onConfirmar = ::confirmar,
                     onCancelar = ::cerrar,
                     onSoporte = onSoporte,
@@ -341,6 +347,8 @@ private fun PasoDeCredencial(
     onContrasena: (String) -> Unit,
     onCodigo: (String) -> Unit,
     onPedirCodigo: () -> Unit,
+    onCorreo: (String) -> Unit,
+    onOtroCorreo: () -> Unit,
     onConfirmar: () -> Unit,
     onCancelar: () -> Unit,
     onSoporte: () -> Unit,
@@ -376,7 +384,7 @@ private fun PasoDeCredencial(
                 habilitado = !e.enviando,
             )
         }
-        e.metodo == MetodoReauth.CODIGO -> BloqueDeCodigo(e, onCodigo, onPedirCodigo, onConfirmar)
+        e.metodo == MetodoReauth.CODIGO -> BloqueDeCodigo(e, onCodigo, onPedirCodigo, onConfirmar, onCorreo, onOtroCorreo)
         else -> Text(
             "Tu cuenta entra con Google. Te pediremos confirmar con tu cuenta de Google.",
             style = Tipo.Cuerpo,
@@ -403,7 +411,7 @@ private fun PasoDeCredencial(
     if (!e.enviando && !e.pidiendoCodigo) {
         val otras = buildList {
             if (e.metodo != MetodoReauth.CONTRASENA) add(MetodoReauth.CONTRASENA to "Usar mi contraseña")
-            if (e.metodo != MetodoReauth.CODIGO && e.correoDelCodigo != null) add(MetodoReauth.CODIGO to "Confirmar con un código al correo")
+            if (e.metodo != MetodoReauth.CODIGO && e.codigoOfrecido) add(MetodoReauth.CODIGO to "Confirmar con un código al correo")
             if (e.metodo != MetodoReauth.GOOGLE && googleDisponible) add(MetodoReauth.GOOGLE to "Confirmar con Google")
         }
         otras.forEach { (metodo, texto) ->
@@ -422,6 +430,8 @@ private fun ColumnScope.PasoDeBoletos(
     onCancelar: () -> Unit,
     onCodigo: (String) -> Unit,
     onPedirCodigo: () -> Unit,
+    onCorreo: (String) -> Unit,
+    onOtroCorreo: () -> Unit,
 ) {
     val piel = LocalPiel.current
     val total = e.totalBoletos
@@ -460,7 +470,7 @@ private fun ColumnScope.PasoDeBoletos(
     // Con código, el anterior ya se gastó al revisar los boletos: se pide y se escribe uno nuevo antes de confirmar.
     if (e.metodo == MetodoReauth.CODIGO) {
         Spacer(Modifier.height(Esp.M))
-        BloqueDeCodigo(e, onCodigo, onPedirCodigo, onConfirmar)
+        BloqueDeCodigo(e, onCodigo, onPedirCodigo, onConfirmar, onCorreo, onOtroCorreo)
     }
     Mensaje(e.mensaje, e.errorContrasena)
     Spacer(Modifier.height(Esp.L))
@@ -488,16 +498,37 @@ private fun BloqueDeCodigo(
     onCodigo: (String) -> Unit,
     onPedirCodigo: () -> Unit,
     onConfirmar: () -> Unit,
+    onCorreo: (String) -> Unit,
+    onOtroCorreo: () -> Unit,
 ) {
     val piel = LocalPiel.current
     val destino = e.correoDelCodigo
     if (!e.codigoEnviado) {
-        Text(
-            if (destino != null) "Te mandamos un código de 6 dígitos a $destino para confirmar que eres tú."
-            else "Te mandamos un código de 6 dígitos a tu correo para confirmar que eres tú.",
-            style = Tipo.Cuerpo,
-            color = piel.tinta,
-        )
+        if (e.faltaCorreo) {
+            // Esta sesión no sabe el correo: se pide en lugar de mandar a soporte.
+            Text(
+                "Escribe el correo con el que creaste tu cuenta y te mandamos un código de 6 dígitos para confirmar que eres tú.",
+                style = Tipo.Cuerpo,
+                color = piel.tinta,
+            )
+            Spacer(Modifier.height(Esp.S))
+            CampoBT(
+                valor = e.correo,
+                onCambio = onCorreo,
+                etiqueta = "Correo de tu cuenta",
+                error = e.errorCorreo,
+                teclado = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                acciones = KeyboardActions(onDone = { onPedirCodigo() }),
+                habilitado = !e.pidiendoCodigo,
+            )
+        } else {
+            Text(
+                if (destino != null) "Te mandamos un código de 6 dígitos a $destino para confirmar que eres tú."
+                else "Te mandamos un código de 6 dígitos a tu correo para confirmar que eres tú.",
+                style = Tipo.Cuerpo,
+                color = piel.tinta,
+            )
+        }
         e.errorCodigo?.let {
             Spacer(Modifier.height(Esp.S))
             Text(it, style = Tipo.Secundario, color = piel.peligro)
@@ -527,6 +558,9 @@ private fun BloqueDeCodigo(
         cargando = e.pidiendoCodigo,
         habilitado = !e.enviando,
     )
+    if (e.faltaCorreo) {
+        BotonBT("Usar otro correo", onClick = onOtroCorreo, estilo = EstiloBoton.Texto, habilitado = !e.enviando && !e.pidiendoCodigo)
+    }
 }
 
 /** «sáb 14 mar · 20:00 · Sección A · Fila 3 · Asiento 12». */

@@ -318,6 +318,14 @@ data class EstadoBaja(
     val errorCodigo: String? = null,
     /** El correo de la cuenta, ya enmascarado, al que llega el código. */
     val correoDelCodigo: String? = null,
+    /** Esta app puede pedir el código al correo (con o sin el correo a la mano): se ofrece «Confirmar con un código al correo». */
+    val codigoOfrecido: Boolean = false,
+    /** Esta sesión no sabe el correo de la cuenta: la persona lo escribe para recibir el código en lugar de ir a soporte. */
+    val faltaCorreo: Boolean = false,
+    /** El correo que la persona escribió (solo con [faltaCorreo]). */
+    val correo: String = "",
+    /** Error que se marca EN el campo del correo. */
+    val errorCorreo: String? = null,
 )
 
 /** Pide el código al correo de la cuenta (`POST auth/code/request {email}`); lanza lo mismo que el cliente HTTP. */
@@ -339,7 +347,9 @@ class FlujoBaja(
     /** El servidor dijo que no atiende a Google: su botón deja de salir en toda la app. */
     private val alGoogleNoDisponible: () -> Unit = {},
 ) {
-    private val codigoDisponible = !correo.isNullOrBlank() && servicioCodigo != null
+    /** El código se puede pedir con el correo de la sesión o, si no se sabe, con el que la persona escriba. */
+    private val codigoDisponible = servicioCodigo != null
+    private val correoConocido = !correo.isNullOrBlank()
 
     /** Cambia si llega una respuesta nueva de `app/config` con la hoja ya abierta (`actualizarGoogleDisponible`). */
     private var googleDisponible: Boolean = googleDisponible
@@ -358,6 +368,8 @@ class FlujoBaja(
             soloSoporte = sinGoogle,
             mensaje = if (sinGoogle) MENSAJE_SIN_GOOGLE else null,
             correoDelCodigo = correo?.takeIf { it.isNotBlank() }?.let(::correoEnmascarado),
+            codigoOfrecido = codigoDisponible,
+            faltaCorreo = codigoDisponible && !correoConocido,
         )
     }
 
@@ -373,13 +385,28 @@ class FlujoBaja(
         googleDisponible = valor
         interno.update {
             val intacta = it.paso == PasoBaja.PEDIR_CREDENCIAL && !it.enviando && !it.codigoEnviado && !it.pidiendoCodigo &&
-                it.contrasena.isEmpty() && it.codigo.isEmpty()
+                it.contrasena.isEmpty() && it.codigo.isEmpty() && it.correo.isEmpty()
             if (intacta) estadoDeInicio(inicialPara(metodoInicial)) else it
         }
     }
 
     fun escribirContrasena(texto: String) {
         interno.update { it.copy(contrasena = texto, errorContrasena = null, mensaje = null) }
+    }
+
+    /** El correo que la persona escribe cuando esta sesión no lo sabe. Con el correo ya conocido no se toca. */
+    fun escribirCorreo(texto: String) {
+        if (correoConocido) return
+        interno.update { it.copy(correo = texto.filterNot { c -> c.isWhitespace() }, errorCorreo = null, mensaje = null) }
+    }
+
+    /** «Usar otro correo»: el código salió a un correo equivocado; se vuelve al campo del correo. */
+    fun usarOtroCorreo() {
+        if (correoConocido) return
+        interno.update {
+            if (it.pidiendoCodigo || it.enviando || it.paso == PasoBaja.ELIMINADA) it
+            else it.copy(codigoEnviado = false, codigo = "", errorCodigo = null, mensaje = null, correoDelCodigo = null)
+        }
     }
 
     /** Solo dígitos y hasta 6: lo que se pega de un correo con espacios o guiones también sirve. */
@@ -417,13 +444,17 @@ class FlujoBaja(
      */
     suspend fun pedirCodigo() {
         val envio = servicioCodigo
-        val destino = correo
         val e0 = interno.value
-        if (envio == null || destino.isNullOrBlank() || e0.pidiendoCodigo || e0.enviando || e0.paso == PasoBaja.ELIMINADA) return
-        interno.update { it.copy(pidiendoCodigo = true, errorCodigo = null, mensaje = null) }
+        if (envio == null || e0.pidiendoCodigo || e0.enviando || e0.paso == PasoBaja.ELIMINADA) return
+        val destino = if (correoConocido) correo!!.trim() else e0.correo.trim()
+        if (!correoConocido && !correoPlausible(destino)) {
+            interno.update { it.copy(errorCorreo = MENSAJE_CORREO_INCOMPLETO) }
+            return
+        }
+        interno.update { it.copy(pidiendoCodigo = true, errorCodigo = null, errorCorreo = null, mensaje = null) }
         try {
             envio.pedir(destino)
-            interno.update { it.copy(codigoEnviado = true, codigo = "") }
+            interno.update { it.copy(codigoEnviado = true, codigo = "", correoDelCodigo = correoEnmascarado(destino)) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: ApiException) {
@@ -516,7 +547,10 @@ class FlujoBaja(
                     it.copy(paso = PasoBaja.PEDIR_CREDENCIAL, errorContrasena = r.mensaje)
                 }
                 // El paso no cambia: si ya vio la lista de boletos, sigue en ella con su campo de código.
-                MotivoBaja.CODIGO_INCORRECTO -> interno.update { it.copy(errorCodigo = r.mensaje) }
+                MotivoBaja.CODIGO_INCORRECTO -> interno.update {
+                    // Con un correo escrito a mano, lo más probable es que no sea el de la cuenta: se dice.
+                    it.copy(errorCodigo = if (it.faltaCorreo) conPunto(r.mensaje) + " $PISTA_CORREO_DE_LA_CUENTA" else r.mensaje)
+                }
                 MotivoBaja.SESION_VENCIDA -> interno.update { it.copy(sesionVencida = true, mensaje = r.mensaje) }
                 MotivoBaja.FALTA_CREDENCIAL -> cambiarDeMetodo(r)
                 MotivoBaja.GOOGLE_NO_DISPONIBLE -> {
@@ -561,6 +595,10 @@ class FlujoBaja(
             MENSAJE_BAJA_GOOGLE_NO_DISPONIBLE,
             metodos = listOf(MetodoReauth.CODIGO),
         )
+
+        const val MENSAJE_CORREO_INCOMPLETO = "Escribe el correo completo, como nombre@correo.com."
+
+        const val PISTA_CORREO_DE_LA_CUENTA = "Revisa que sea el correo con el que creaste tu cuenta."
 
         const val MENSAJE_SIN_CORREO =
             "No encontramos el correo de tu cuenta. Escribe a soporte para eliminarla."
