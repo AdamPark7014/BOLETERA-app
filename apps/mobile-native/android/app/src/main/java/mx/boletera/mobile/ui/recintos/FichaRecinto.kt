@@ -130,7 +130,7 @@ internal fun FichaDeRecinto(
             val acciones = buildList<@Composable (Modifier) -> Unit> {
                 add { m -> BotonRec("Ver plano", { onEditar(InicioDelEditor.MAPA) }, m, icono = Ph.MapTrifold) }
                 if (con3D) add { m -> BotonRec("Ver en 3D", { onEditar(InicioDelEditor.VER_3D) }, m, estilo = V4EstiloBoton.Secundario, icono = Ph.Package) }
-                if (conBloqueo) add { m -> BotonRec("Bloquear lugares", { onEditar(InicioDelEditor.BLOQUEAR) }, m, estilo = V4EstiloBoton.Secundario, icono = Ph.Prohibit) }
+                if (conBloqueo) add { m -> BotonRec(if (v.telefonoApaisado) "Bloquear" else "Bloquear lugares", { onEditar(InicioDelEditor.BLOQUEAR) }, m, estilo = V4EstiloBoton.Secundario, icono = Ph.Prohibit) }
             }
             if (v.letraGrande || (!conTitulo && acciones.size > 2)) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { acciones.forEach { it(Modifier.fillMaxWidth()) } }

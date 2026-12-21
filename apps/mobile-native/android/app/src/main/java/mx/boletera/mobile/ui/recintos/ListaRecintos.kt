@@ -115,6 +115,8 @@ internal fun lugaresTexto(n: Int): String = if (n == 1) "1 lugar" else "${Format
 @Composable
 private fun FilaRecinto(r: Recinto, silueta: Silueta?, descargando: Boolean, elegida: Boolean, onAbrir: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalV4.current
+    val v = ventana()
+    val ancha = v.dosPaneles || v.telefonoApaisado
     val forma = RoundedCornerShape(V4Dim.RXl)
     val subtitulo = listOfNotNull(r.ciudad.ifBlank { null }, if (r.aforo > 0) lugaresTexto(r.aforo) else null).joinToString(" · ")
     val descripcion = listOfNotNull(
@@ -137,11 +139,11 @@ private fun FilaRecinto(r: Recinto, silueta: Silueta?, descargando: Boolean, ele
         MiniaturaRecinto(silueta, Modifier.size(76.dp), descargando)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(r.nombre, style = V4Letra.Strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (subtitulo.isNotBlank()) Text(subtitulo, style = V4Letra.Label, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (subtitulo.isNotBlank()) Text(subtitulo, style = V4Letra.Label, color = c.tx2, maxLines = if (ancha) 2 else 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(2.dp))
             ChipEstado(r.estadoMapa.takeIf { r.tieneMapa }, r.version)
         }
-        V4Icono(V4Gl.CaretRight, c.tx3, tam = 20.dp)
+        if (!ancha) V4Icono(V4Gl.CaretRight, c.tx3, tam = 20.dp)
     }
 }
 

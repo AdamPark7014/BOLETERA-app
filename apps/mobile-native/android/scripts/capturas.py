@@ -925,7 +925,11 @@ def crear_evento_paso_a_paso(p) -> None:
     campos = p.campos()
     if len(campos) >= 3:
         p.escribir(campos[1], "500")
-        p.escribir(campos[2], "100")
+        # Al escribir el precio puede aparecer un aviso y mover los campos: se vuelve a leer la pantalla antes del cupo.
+        p.volcar()
+        campos = p.campos()
+        if len(campos) >= 3:
+            p.escribir(campos[2], "100")
         cerrar_teclado(p)
     p.captura("crear-evento-zonas-llenas", ["Paso 3 de 4", "Zonas y precios"], t=10)
     if p.tocar("Siguiente", t=8, exacto=True):
@@ -1133,6 +1137,11 @@ def admin(p: Pantalla) -> None:
             p.al_inicio()
             if p.tocar("Ver plano", t=10):
                 p.captura("recinto-editor", ["Editar con IA", "Más acciones", "Deshacer"], t=90, extra_espera=2)
+                # Una zona elegida (maqueta 131): las demás se apagan y salen «Cambiar nombre», «Color» y «Nivel y protección».
+                if p.tocar("Platea", t=6, ymin=0.55):
+                    p.captura("recinto-zona", ["Cambiar nombre", "Color", "Nivel y protección"], t=10, extra_espera=1)
+                    p.tocar_si_hay("Platea", ymin=0.55)
+                    time.sleep(1)
                 if p.tocar("Más acciones", t=8, campo="desc"):
                     p.captura("recinto-mas-acciones", ["Ver en 3D", "Bloquear lugares", "Publicación"], t=10)
                     if p.tocar("Armar otro mapa", t=8):
@@ -1192,6 +1201,53 @@ def admin(p: Pantalla) -> None:
                 time.sleep(1)
         else:
             p.omitir("recinto-editor", "no vi ningún recinto en la lista", p.pantallazo())
+        al_centro()
+
+    # Lo mismo en Noche (Perfil → Apariencia → «Oscura»): Crear evento, la lista y la ficha de recintos y el plano.
+    with Paso(p, "noche-admin", rec):
+        rec()
+        pestana(p, "Perfil", ["Cambiar de perfil", "Mi organización", "Cerrar sesión"], t=20)
+        en_perfil()
+        n = p.buscar_bajando("Apariencia", ymin=0.1)
+        if n is None:
+            raise RuntimeError("no vi la fila «Apariencia»")
+        p.tocar_nodo(n)
+        time.sleep(1.2)
+        if p.tocar("Oscura", t=8, exacto=True) is None:
+            raise RuntimeError("no vi la opción «Oscura»")
+        time.sleep(2)
+        p.volcar()
+        if p.hay("Fondo oscuro"):
+            p.atras()
+        time.sleep(1)
+        pestana(p, "Eventos", ["Próximos", "Todos"], t=20)
+        en_lista()
+        p.al_inicio(max_pasos=3)
+        al_centro()
+        if p.tocar("Crear", t=8, exacto=True, ymax=0.3):
+            p.captura("noche-crear-evento", ["¿Cómo lo quieres armar?", "Paso a paso", "Con IA"], t=20)
+            p.atras()
+            time.sleep(1)
+        pestana(p, "Perfil", ["Cambiar de perfil", "Mi organización", "Cerrar sesión"], t=20)
+        en_perfil()
+        n = p.buscar_bajando("Recintos y mapas", ymin=0.1)
+        if n is None:
+            raise RuntimeError("no vi la fila «Recintos y mapas»")
+        p.tocar_nodo(n)
+        p.x_scroll = 0.72 if (dos or ph) else None
+        p.captura("noche-recintos-lista", ["Nuevo recinto", "recinto", "Buscar"], t=40, extra_espera=1.5)
+        p.volcar()
+        fila = p.buscar("Foro Central")
+        if fila:
+            p.tocar_nodo(fila[0])
+            p.captura("noche-recinto-ficha", ["Ver plano", "Eventos aquí", "El mapa"], t=40, extra_espera=2)
+            ver_plano = p.buscar_bajando("Ver plano", ymin=0.1)
+            if ver_plano is not None:
+                p.tocar_nodo(ver_plano)
+                p.x_scroll = None
+                p.captura("noche-recinto-editor", ["Editar con IA", "Más acciones", "Deshacer"], t=90, extra_espera=2)
+                if p.tocar("Platea", t=6, ymin=0.55):
+                    p.captura("noche-recinto-zona", ["Cambiar nombre", "Color", "Nivel y protección"], t=10, extra_espera=1)
         al_centro()
 
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -355,7 +356,7 @@ private fun PanelInferior(vm: EditorVM, irA: (Sub) -> Unit, onMas: () -> Unit, e
                     ia(Modifier.weight(1f), V4EstiloBoton.Secundario)
                     guardar(Modifier.weight(1f))
                 }
-                BotonRedondoRec(Ph.DotsThreeVertical, "Más acciones", onMas, tam = 52.dp, plano = false)
+                BotonRedondoRec(Ph.DotsThreeVertical, "Más acciones", onMas, tam = 52.dp, tonal = true)
             }
         }
     }
@@ -380,7 +381,7 @@ private fun ZonaFicha(z: Zona, elegida: Boolean, onClick: () -> Unit, modifier: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PuntoDeColor(colorDeHex(z.color, ZONA_SIN_COLOR))
-        Text(z.nombre, style = V4Letra.LabelStrong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(z.nombre, style = V4Letra.LabelStrong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
         Text(FormatoEquipo.entero(z.capacidad), style = V4Letra.MetaStrong, color = c.tx2)
     }
 }
@@ -649,7 +650,7 @@ private fun HojaMas(vm: EditorVM, resumenFlujo: String?, onVer3D: (() -> Unit)?,
     V4HojaModal(onCerrar = onCerrar) {
         Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val filas = buildList {
-                add(DatosFila("Publicación", Ph.CloudCheck, "Borrador, revisión, publicado y archivo", valor = resumenFlujo, valorDebajo = true, onClick = { irA(Sub.Flujo) }))
+                add(DatosFila("Publicación", Ph.CloudCheck, resumenFlujo ?: "Borrador, revisión, publicado y archivo", onClick = { irA(Sub.Flujo) }))
                 add(DatosFila("Bloquear lugares", Ph.Prohibit, "Aparta butacas de un evento", onClick = { irA(Sub.Bloquear) }))
                 if (onVer3D != null) add(DatosFila("Ver en 3D", Ph.Package, "Recorre la sala en tres dimensiones", onClick = { onCerrar(); onVer3D() }))
                 add(DatosFila("Armar otro mapa", Ph.MapTrifold, "Plantilla, descripción o plano", onClick = { irA(Sub.Crear) }))

@@ -109,6 +109,7 @@ internal fun BotonRedondoRec(
     habilitado: Boolean = true,
     tam: Dp = 44.dp,
     plano: Boolean = false,
+    tonal: Boolean = false,
 ) {
     val c = LocalV4.current
     val fuente = remember { MutableInteractionSource() }
@@ -123,9 +124,9 @@ internal fun BotonRedondoRec(
         Box(
             Modifier
                 .size(tam)
-                .then(if (plano) Modifier else Modifier.v4Sombra(1, CircleShape))
+                .then(if (plano || tonal) Modifier else Modifier.v4Sombra(1, CircleShape))
                 .clip(CircleShape)
-                .background(if (plano) Color.Transparent else c.card)
+                .background(if (plano) Color.Transparent else if (tonal) c.bg2 else c.card)
                 .border(1.dp, if (plano) Color.Transparent else if (c.oscuro) c.line2 else Color.Transparent, CircleShape),
             contentAlignment = Alignment.Center,
         ) { V4IconoVector(icono, if (habilitado) c.tx else c.tx3, tam = 22.dp) }
