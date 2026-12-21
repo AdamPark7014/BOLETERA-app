@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -43,6 +44,8 @@ export const TRANSFER_BULK_MAX = 20;
 
 @Injectable()
 export class TicketTransferService {
+  private readonly logger = new Logger(TicketTransferService.name);
+
   constructor(
     private prisma: PrismaService,
     private audit: AuditService,
@@ -138,17 +141,28 @@ export class TicketTransferService {
     });
 
     const webUrl = process.env.WEB_URL || 'http://localhost:3000';
-    await this.notifications.enqueueEmail({
-      to: toEmail,
-      subject: `Te transfirieron un boleto — ${ticket.event.title}`,
-      template: 'ticket-transfer',
-      data: {
-        eventTitle: ticket.event.title,
-        transferCode: transfer.transferCode,
-        acceptUrl: `${webUrl}/cuenta?transfer=${transfer.transferCode}`,
-        message: data.message,
-      },
-    });
+    // La transferencia ya existe: un aviso que no sale no puede responder «no se envió» (quien transfiere lo
+    // intentaría otra vez y el boleto ya está ofrecido). Queda en el buzón y se reenvía.
+    try {
+      await this.notifications.enqueueDurableEmail(
+        {
+          to: toEmail,
+          subject: `Te transfirieron un boleto — ${ticket.event.title}`,
+          template: 'ticket-transfer',
+          data: {
+            eventTitle: ticket.event.title,
+            transferCode: transfer.transferCode,
+            acceptUrl: `${webUrl}/cuenta?transfer=${transfer.transferCode}`,
+            message: data.message,
+          },
+        },
+        { organizationId: ticket.event.organizationId }
+      );
+    } catch (error) {
+      this.logger.error(
+        `Transferencia ${transfer.id} creada, pero su aviso no se pudo encolar ni guardar: ${(error as Error)?.message}`
+      );
+    }
 
     await this.audit.log({
       action: 'TICKET_TRANSFER_INITIATED',

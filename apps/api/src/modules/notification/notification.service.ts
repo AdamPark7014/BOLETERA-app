@@ -374,6 +374,23 @@ export class NotificationService implements OnModuleInit {
     this.logger.log(`Queued generic email to ${payload.to} (${payload.template})`);
   }
 
+  /**
+   * Correo de algo que YA quedó hecho (p. ej. una transferencia creada): si la cola no responde se guarda en el
+   * buzón y se reenvía, en vez de fallar y hacer creer a la persona que su acción no se realizó.
+   */
+  async enqueueDurableEmail(
+    payload: { to: string; subject: string; template: string; data: Record<string, unknown> },
+    owner: OutboxOwner = {}
+  ): Promise<'queued' | 'outbox'> {
+    const job = { type: 'generic.email', ...payload } satisfies NotificationJob;
+    try {
+      await this.enqueue(job);
+      return 'queued';
+    } catch (error) {
+      return this.saveInOutbox(job, owner, error);
+    }
+  }
+
   // ==================== BUZÓN (OUTBOX) ====================
 
   /**

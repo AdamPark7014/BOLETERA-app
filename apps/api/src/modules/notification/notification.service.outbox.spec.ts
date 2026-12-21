@@ -440,4 +440,22 @@ describe('NotificationService: buzón de avisos', () => {
       await expect(service.retryFailedJobs()).resolves.toEqual({ retried: 1 });
     });
   });
+
+  describe('correo de una acción ya hecha', () => {
+    const correo = { to: 'a@b.test', subject: 'x', template: 'ticket-transfer', data: {} };
+
+    it('con la cola caída queda en el buzón y no lanza', async () => {
+      const { service, outbox } = build({ queueFails: true });
+      await expect(service.enqueueDurableEmail(correo, { organizationId: 'org1' })).resolves.toBe(
+        'outbox'
+      );
+      expect(outbox.rows[0]).toMatchObject({ kind: 'generic.email', organizationId: 'org1' });
+    });
+
+    it('con la cola sana no usa el buzón', async () => {
+      const { service, outbox } = build();
+      await expect(service.enqueueDurableEmail(correo)).resolves.toBe('queued');
+      expect(outbox.rows).toHaveLength(0);
+    });
+  });
 });

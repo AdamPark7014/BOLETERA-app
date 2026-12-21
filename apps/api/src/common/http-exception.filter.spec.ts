@@ -38,6 +38,16 @@ describe('AllExceptionsFilter', () => {
     }
   );
 
+  it.each(['IdempotencyStoreUnavailableError', 'MaxRetriesPerRequestError'])(
+    'Redis caído (%s) → 503 reintentable y en español',
+    (name) => {
+      const { res, host: h } = host();
+      filter.catch(Object.assign(new Error('lock unavailable'), { name }), h);
+      expect(res.statusCode).toBe(503);
+      expect(res.headers['Retry-After']).toBe('2');
+    }
+  );
+
   it('otros errores siguen siendo 500 genérico', () => {
     const { res, host: h } = host();
     filter.catch(Object.assign(new Error('boom'), { code: 'P2002' }), h);

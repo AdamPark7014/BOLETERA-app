@@ -24,6 +24,20 @@ function isSaturation(exception: unknown): boolean {
 }
 
 /**
+ * Redis caído: el candado del cobro (`IdempotencyStoreUnavailableError`) o la cola. No se cobró nada y se puede
+ * reintentar, así que se dice eso y no «Internal server error».
+ */
+const STORE_DOWN_ERRORS = new Set([
+  'IdempotencyStoreUnavailableError',
+  'MaxRetriesPerRequestError',
+]);
+
+function isStoreDown(exception: unknown): boolean {
+  const name = (exception as { name?: unknown } | null)?.name;
+  return typeof name === 'string' && STORE_DOWN_ERRORS.has(name);
+}
+
+/**
  * Catches everything Nest's default handler would otherwise leak straight to
  * the client (stack traces, Prisma error internals, etc.) and returns a
  * consistent { statusCode, message } shape instead. Known HttpExceptions
@@ -54,6 +68,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
         .json({
           statusCode: HttpStatus.SERVICE_UNAVAILABLE,
           message: 'Hay mucha demanda en este momento. Intenta de nuevo en unos segundos.',
+        });
+      return;
+    }
+
+    if (isStoreDown(exception)) {
+      this.logger.error(`Redis no responde: ${(exception as Error).message}`);
+      response
+        .status(HttpStatus.SERVICE_UNAVAILABLE)
+        .setHeader('Retry-After', String(RETRY_AFTER_SECONDS))
+        .json({
+          statusCode: HttpStatus.SERVICE_UNAVAILABLE,
+          message:
+            'El servicio no está disponible por un momento. Intenta de nuevo en unos segundos.',
         });
       return;
     }
