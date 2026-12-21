@@ -67,7 +67,9 @@ extension CapturasUITests {
             guard elemento.exists else { break }
             if let medida = brilloDeLaRegion(elemento.frame) {
                 ultima = String(format: "brillo %.2f, variación %.3f", medida.media, medida.variacion)
-                if medida.variacion > 0.015 { return "lienzo dibujado (\(ultima))\(diagnosticoDel3D())" }
+                // Brillo mínimo: los botones del visor (Precio, Listo…) dan «variación» aunque el lienzo siga negro (corrida 50714613471:
+                // «dibujado» con brillo 0.01 sobre una captura negra).
+                if medida.variacion > 0.015 && medida.media > 0.04 { return "lienzo dibujado (\(ultima))\(diagnosticoDel3D())" }
             }
             Thread.sleep(forTimeInterval: 2)
         }
@@ -126,13 +128,27 @@ extension CapturasUITests {
         }
         pausa(1)
         subirAlInicio(3)
-        guard tocarTextoConDesplazamiento(fila, intentos: 10) else {
+        // La fila del Perfil es un botón «Título, subtítulo». «Mis compras» dice «reembolsos» en su subtítulo y `tocar` lo niega por la
+        // lista de palabras prohibidas: la corrida 50714613471 la dio por no encontrada. Esta fila solo navega (no reembolsa nada).
+        let filaDelPerfil = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", fila + ",")).firstMatch
+        var abierta = false
+        if filaDelPerfil.waitForExistence(timeout: 4) {
+            _ = desplazarHasta(filaDelPerfil, maximo: 10)
+            if filaDelPerfil.tocable {
+                tocarVisible(filaDelPerfil)
+                abierta = true
+            }
+        }
+        if !abierta { abierta = tocarTextoConDesplazamiento(fila, intentos: 10) }
+        guard abierta else {
             omitir("\(nombre): no se encontró la fila «\(fila)» en el Perfil")
             volcar("sin-fila-\(nombre)")
             return
         }
         pausa(2.5)
-        let sigueElPerfil = app.buttons.matching(predicadoDeTexto(fila)).firstMatch
+        // Sigue en el Perfil si la fila «Título, subtítulo» sigue a la vista (un botón con «Transferencias» en su texto, como el estado vacío
+        // «Aún no hay transferencias», NO cuenta: la corrida 50714613471 descartó así una pantalla que sí había abierto).
+        let sigueElPerfil = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", fila + ",")).firstMatch
         if sigueElPerfil.exists && sigueElPerfil.tocable {
             omitir("\(nombre): al tocar «\(fila)» la pantalla no cambió (sigue el Perfil); no se guardó")
             volcar("sin-abrir-\(nombre)")
