@@ -20,7 +20,7 @@ import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from capturas_lib import Paso, Pantalla, TelefonoMuerto, ahora, log, nz, sh  # noqa: E402
+from capturas_lib import Paso, Pantalla, TelefonoMuerto, adb, ahora, log, nz, sh  # noqa: E402
 
 CLAVE = os.environ.get("BT_CLAVE", "")
 DOMINIO = os.environ.get("CI_SEED_DOMINIO", "ci.example.com")
@@ -1259,21 +1259,26 @@ def puerta(p: Pantalla) -> None:
             try:
                 boton = demo(codigo)
                 if cierre is None:
-                    # el PASE limpio se cierra solo a los 1.5 s: pantallazo inmediato
-                    sh(f"input tap {boton.cx} {boton.cy}")
-                    time.sleep(0.45)
-                    png = p.pantallazo()
-                    if _verde(p, png):
-                        p.guardar(f"veredicto-{nombre}", png)
+                    # El PASE limpio se cierra solo a los 1.5 s y cada `adb` tarda cerca de un segundo: el toque y tres pantallazos
+                    # van en UN solo `adb shell` (en el teléfono, sin viajes de ida y vuelta) y después se baja el primero verde.
+                    sh(
+                        f"input tap {boton.cx} {boton.cy}; screencap -p /sdcard/_pase1.png; sleep 0.2; "
+                        "screencap -p /sdcard/_pase2.png; sleep 0.3; screencap -p /sdcard/_pase3.png"
+                    )
+                    pngs = [adb("exec-out", "cat", f"/sdcard/_pase{i}.png", timeout=30, binario=True) for i in (1, 2, 3)]
+                    verde = next((x for x in pngs if x and len(x) > 2000 and _verde(p, x)), None)
+                    if verde is not None:
+                        p.guardar(f"veredicto-{nombre}", verde)
                     else:
-                        p.omitir(f"veredicto-{nombre}", "el pantallazo del PASE no salió verde (se cerró antes o no apareció)", png)
+                        p.omitir(f"veredicto-{nombre}", "el pantallazo del PASE no salió verde (se cerró antes o no apareció)", pngs[0] or None)
                     time.sleep(2)
                 else:
                     p.tocar_nodo(boton)
                     ok = p.captura(f"veredicto-{nombre}", marcas, t=20)
                     p.volcar()
+                    # El botón del veredicto es un contenedor tocable con un texto hijo que NO es tocable: `clic=True` no lo encuentra.
                     for q in (cierre, "Entendido · siguiente", "Ya revisé · siguiente", "Siguiente"):
-                        if p.tocar_si_hay(q, clic=True):
+                        if p.tocar_si_hay(q):
                             break
                     else:
                         p.atras()
@@ -1285,7 +1290,7 @@ def puerta(p: Pantalla) -> None:
                         p.captura("veredicto-sin-red-repetido", ["YA ENTRÓ", "ENTRÓ", "en este teléfono"], t=20)
                         p.volcar()
                         for q in ("Entendido · siguiente", "Siguiente", "Ya revisé · siguiente"):
-                            if p.tocar_si_hay(q, clic=True):
+                            if p.tocar_si_hay(q):
                                 break
                         else:
                             p.atras()
@@ -1304,7 +1309,8 @@ def puerta(p: Pantalla) -> None:
 
     with Paso(p, "buscar", rec):
         pestana(p, "Buscar", ["Nombre, correo o código", "¿No trae el teléfono?"], t=25)
-        p.captura("buscar", ["¿No trae el teléfono?", "Nombre, correo o código"], t=10)
+        # Con escaneos en la sesión la pantalla enseña «Últimos escaneos»; sin ellos, el aviso centrado.
+        p.captura("buscar", ["¿No trae el teléfono?", "Últimos escaneos", "Nombre, correo o código"], t=10)
         campos = p.campos()
         if campos:
             p.escribir(campos[0], "Pruebas")  # la gente sembrada de la función de hoy se apellida «Pruebas»

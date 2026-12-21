@@ -71,6 +71,8 @@ import mx.boletera.mobile.ui.v4.V4Insignia
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Linea
 import mx.boletera.mobile.ui.v4.V4Tarjeta
+import mx.boletera.mobile.ui.v4.V4CampoDeBusqueda
+import mx.boletera.mobile.ui.v4.V4EstadoVacioCentrado
 import mx.boletera.mobile.ui.v4.V4Tono
 import mx.boletera.mobile.ui.taquilla.AlturaBoton
 import mx.boletera.mobile.ui.taquilla.AlturaBotonPrincipal
@@ -440,54 +442,24 @@ private fun BarrasPorMinuto(valores: List<Int>, color: Color, guia: Color, vacia
 
 @Composable
 internal fun BuscarScreen(vm: PuertaViewModel) {
-    val piel = LocalPiel.current
     val foco = LocalFocusManager.current
-    val ambar = piel.aviso
     val puedeBuscar = vm.consulta.trim().length >= 2
     // Con el teléfono acostado el selector Entrada/Salida va junto al campo: el resultado ya no se queda en una franja (PU-G3).
     val apaisado = LocalConfiguration.current.screenHeightDp < 480
 
+    // El campo lleva su lupa y su botón «Buscar» adentro (v4): ya no hay un icono ámbar suelto al lado.
     val campo: @Composable (Modifier) -> Unit = { m ->
-        OutlinedTextField(
-            value = vm.consulta,
-            onValueChange = { vm.consulta = it },
-            modifier = m.heightIn(min = AlturaBoton),
-            placeholder = { Texto("Nombre, correo o código", color = piel.tintaSuave) },
-            singleLine = true,
-            textStyle = TextStyle(color = piel.tinta, fontSize = 18.sp),
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = {
+        V4CampoDeBusqueda(
+            valor = vm.consulta,
+            onCambio = { vm.consulta = it },
+            puedeBuscar = puedeBuscar,
+            onBuscar = {
                 foco.clearFocus()
                 vm.buscar()
-            }),
-            shape = RoundedCornerShape(16.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = ambar,
-                unfocusedBorderColor = piel.borde,
-                cursorColor = ambar,
-                focusedContainerColor = piel.superficie,
-                unfocusedContainerColor = piel.superficie,
-            ),
+            },
+            placeholder = "Nombre, correo o código",
+            modifier = m,
         )
-    }
-    val botonBuscar: @Composable () -> Unit = {
-        Box(
-            Modifier
-                .size(AlturaBoton)
-                .background(if (puedeBuscar) ambar else piel.superficie, RoundedCornerShape(16.dp))
-                .tocable("Buscar", puedeBuscar) {
-                    foco.clearFocus()
-                    vm.buscar()
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                Ph.MagnifyingGlass,
-                contentDescription = "Buscar",
-                tint = if (puedeBuscar) Color.Black else piel.tintaSuave,
-                modifier = Modifier.size(30.dp),
-            )
-        }
     }
 
     // Con letra grande el modo y el campo ocupaban ~45 % de la pantalla y los resultados quedaban en una franja (PU-A4-02): con
@@ -506,15 +478,11 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     InterruptorDeModo(vm, Modifier.weight(0.8f), sobreCamara = false)
                     campo(Modifier.weight(1.2f))
-                    botonBuscar()
                 }
             } else {
                 InterruptorDeModo(vm, Modifier.fillMaxWidth(), sobreCamara = false)
                 Spacer(Modifier.height(10.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    campo(Modifier.weight(1f))
-                    botonBuscar()
-                }
+                campo(Modifier.fillMaxWidth())
             }
         }
     }
@@ -524,17 +492,21 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
         if (!encabezadoEnLista) encabezado(true)
 
         when (val r = vm.busqueda) {
-            null -> EstadoVacio(
-                Ph.UserFocus,
-                "¿No trae el teléfono?",
-                "Busca por nombre, correo o código del boleto, confirma su identificación y déjalo pasar.",
-                ambar,
-            )
+            null -> if (vm.historial.isEmpty()) {
+                // Sin nada que mostrar, el aviso va al centro de lo que sobra y no pegado arriba con media pantalla vacía.
+                V4EstadoVacioCentrado(
+                    "¿No trae el teléfono?",
+                    "Busca por nombre, correo o código del boleto, confirma su identificación y déjalo pasar.",
+                )
+            } else {
+                // Si ya se escaneó algo en esta sesión, lo último va arriba: es lo que más se vuelve a buscar.
+                UltimosEscaneosDeBuscar(vm)
+            }
             CargaPersonal.Cargando -> EstadoCargando(texto = "Buscando…", onReintentar = vm::buscar)
             is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::buscar)
             is CargaPersonal.Listo -> {
                 if (r.datos.isEmpty()) {
-                    EstadoVacio(Ph.MagnifyingGlass, "Sin resultados", "Prueba con otro nombre o con el correo de la compra.", ambar)
+                    V4EstadoVacioCentrado("Sin resultados", "Prueba con otro nombre o con el correo de la compra.")
                 } else {
                     val grupos = remember(r.datos) { agruparPorTitular(r.datos) }
                     val ahoraBusqueda = System.currentTimeMillis()
@@ -572,39 +544,86 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
     if (vm.porAdmitir.isNotEmpty()) HojaDeAdmision(vm, vm.porAdmitir)
 }
 
+/** Lo último que se escaneó en esta sesión, con su hora y su resultado: se ve en Buscar mientras no se ha buscado nada. */
+@Composable
+private fun UltimosEscaneosDeBuscar(vm: PuertaViewModel) {
+    val c = LocalV4.current
+    val ahora = System.currentTimeMillis()
+    val recientes = vm.historial.take(5)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text("Últimos escaneos", color = c.tx, style = V4Letra.Section, modifier = Modifier.padding(bottom = 10.dp))
+        V4Tarjeta(Modifier.fillMaxWidth()) {
+            recientes.forEachIndexed { i, r ->
+                if (i > 0) V4Linea()
+                val renglon = renglonDeHistorial(r.resultado)
+                val color = when (renglon.tono) {
+                    TonoVeredicto.VERDE -> c.ok
+                    TonoVeredicto.AMBAR -> c.warn
+                    TonoVeredicto.ROJO -> c.bad
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(12.dp).background(color, androidx.compose.foundation.shape.CircleShape))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(renglon.titulo, color = color, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(renglon.principal, color = c.tx, style = V4Letra.Body.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(horaDeHistorial(r.ms, ahora), color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, textAlign = TextAlign.End)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Busca por nombre, correo o código del boleto, confirma su identificación y déjalo pasar.",
+            color = c.tx2,
+            style = V4Letra.Meta.copy(fontSize = 14.sp),
+            modifier = Modifier.padding(horizontal = 4.dp),
+        )
+    }
+}
+
+/** El tono de la insignia de un boleto buscado: sin usar = verde, ya usado = ámbar, lo demás (revendido, cancelado) = rojo. */
+private fun tonoDeBoletoBuscado(estado: String): V4Tono = when (estado.uppercase()) {
+    "SOLD" -> V4Tono.Ok
+    "USED" -> V4Tono.Atencion
+    else -> V4Tono.Error
+}
+
+@Composable
+private fun colorDeBoletoBuscado(estado: String): Color {
+    val c = LocalV4.current
+    return when (estado.uppercase()) {
+        "SOLD" -> c.ok
+        "USED" -> c.warn
+        else -> c.bad
+    }
+}
+
 /**
  * Varios boletos de la misma persona (PU-G4): un solo resumen, la lista de lugares y UN botón que deja pasar a todos los
  * que faltan con una sola confirmación de identificación.
  */
 @Composable
 private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, onElegir: () -> Unit) {
-    val piel = LocalPiel.current
+    val c = LocalV4.current
     val pasan = g.quePasan(modo)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(piel.superficie, RoundedCornerShape(18.dp))
-            .padding(16.dp),
-    ) {
-        Texto(g.titular ?: "Sin nombre", tamano = 20.sp, peso = FontWeight.Bold, maxLineas = 2)
-        g.correo?.let { Texto(it, color = piel.tintaSuave, maxLineas = 2) }
-        Texto(g.resumen, color = piel.tinta, peso = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
+        Text(g.titular ?: "Sin nombre", color = c.tx, style = V4Letra.Section.copy(fontSize = 20.sp, lineHeight = 26.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        g.correo?.let { Text(it, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        Text(g.resumen, color = c.tx, style = V4Letra.Strong, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(8.dp))
         g.boletos.forEach { b ->
-            val colorEstado = when (b.estado.uppercase()) {
-                "SOLD" -> piel.acento
-                "USED" -> piel.aviso
-                else -> piel.peligro
-            }
+            val colorEstado = colorDeBoletoBuscado(b.estado)
             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(colorEstado, androidx.compose.foundation.shape.CircleShape))
                 Spacer(Modifier.width(10.dp))
-                Texto(b.descripcion, color = piel.tintaSuave, maxLineas = 3, modifier = Modifier.weight(1f))
+                Text(b.descripcion, color = c.tx2, style = V4Letra.Body.copy(fontSize = 15.sp), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                Texto(b.estadoLegible, color = colorEstado, maxLineas = 1)
+                Text(b.estadoLegible, color = colorEstado, style = V4Letra.LabelStrong, maxLines = 1)
             }
             // Cuándo y por dónde entró (o salió): lo que el portero necesita para decidir con un «ya entró».
-            b.movimiento?.let { Texto(it, color = colorEstado, maxLineas = 2, modifier = Modifier.padding(start = 20.dp, bottom = 3.dp)) }
+            b.movimiento?.let { Text(it, color = colorEstado, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 20.dp, bottom = 3.dp)) }
         }
         Spacer(Modifier.height(12.dp))
         if (pasan.isNotEmpty()) {
@@ -616,10 +635,10 @@ private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, onElegir: () ->
                 tinta = Color.White,
             )
         } else {
-            Texto(
+            Text(
                 if (modo == ModoPuerta.ENTRADA) "Ya entraron todos" else "Todavía no entra ninguno",
-                color = piel.tintaSuave,
-                peso = FontWeight.SemiBold,
+                color = c.tx2,
+                style = V4Letra.Strong,
             )
         }
     }
@@ -633,33 +652,29 @@ private fun TarjetaDeBoleto(
     onDeshacer: (() -> Unit)? = null,
     onElegir: () -> Unit,
 ) {
-    val piel = LocalPiel.current
-    val rojoClaro = piel.peligro
-    val colorEstado = when (b.estado.uppercase()) {
-        "SOLD" -> piel.acento
-        "USED" -> piel.aviso
-        else -> rojoClaro
-    }
+    val c = LocalV4.current
+    val colorEstado = colorDeBoletoBuscado(b.estado)
     val puede = b.puedePasar(modo)
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(piel.superficie, RoundedCornerShape(18.dp))
-            .padding(16.dp),
-    ) {
+    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Texto(b.titular ?: "Sin nombre", tamano = 20.sp, peso = FontWeight.Bold, maxLineas = 2)
-                b.correo?.let { Texto(it, color = piel.tintaSuave, maxLineas = 1) }
+                Text(b.titular ?: "Sin nombre", color = c.tx, style = V4Letra.Section.copy(fontSize = 20.sp, lineHeight = 26.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                b.correo?.let { Text(it, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             Spacer(Modifier.width(8.dp))
-            Pastilla(b.estadoLegible, colorEstado)
+            V4Insignia(b.estadoLegible, tonoDeBoletoBuscado(b.estado))
         }
-        Spacer(Modifier.height(4.dp))
-        Texto(b.descripcion, color = piel.tintaSuave, maxLineas = 3)
-        b.movimiento?.let { Texto(it, color = colorEstado, peso = FontWeight.SemiBold, maxLineas = 2) }
-        Texto("Código ${codigoLegible(b.codigo)}", color = piel.tintaSuave, maxLineas = 1)
-        if (!b.nota.isNullOrBlank()) Texto("Revisa: ${b.nota}", color = piel.aviso, modifier = Modifier.padding(top = 4.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(b.descripcion, color = c.tx2, style = V4Letra.Body.copy(fontSize = 15.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+        b.movimiento?.let { Text(it, color = colorEstado, style = V4Letra.Strong.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
+        Text(
+            "Código ${codigoLegible(b.codigo)}",
+            color = c.tx3,
+            style = V4Letra.Meta.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace),
+            maxLines = 1,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+        if (!b.nota.isNullOrBlank()) Text("Revisa: ${b.nota}", color = c.warn, style = V4Letra.Strong.copy(fontSize = 15.sp), modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(12.dp))
         if (puede) {
             BotonGrande(
@@ -669,7 +684,7 @@ private fun TarjetaDeBoleto(
                 tinta = Color.White,
             )
         } else {
-            // «Ya entró» una sola vez (PU-A4-07): la pastilla de arriba ya lo dice; aquí va lo que se puede hacer. Si con el otro
+            // «Ya entró» una sola vez (PU-A4-07): la insignia de arriba ya lo dice; aquí va lo que se puede hacer. Si con el otro
             // modo sí pasa (ya entró y la puerta está en Entrada), el botón es «Cambiar a Salida» y cambia el modo.
             val otroModo = CambioDeModoPuerta.sugerido(b, modo)
             if (otroModo != null) {
@@ -680,11 +695,11 @@ private fun TarjetaDeBoleto(
                     tinta = Color.White,
                 )
             } else if (b.motivoDeBloqueo(modo) != b.estadoLegible) {
-                // «Revendido: no pasa» y «Todavía no entra» no repiten la pastilla; «Ya entró» sí lo haría y se calla.
-                Texto(
+                // «Revendido: no pasa» y «Todavía no entra» no repiten la insignia; «Ya entró» sí lo haría y se calla.
+                Text(
                     b.motivoDeBloqueo(modo),
-                    color = if (b.estado.uppercase() == "SOLD") piel.tintaSuave else rojoClaro,
-                    peso = FontWeight.SemiBold,
+                    color = if (b.estado.uppercase() == "SOLD") c.tx2 else c.bad,
+                    style = V4Letra.Strong,
                 )
             }
         }
