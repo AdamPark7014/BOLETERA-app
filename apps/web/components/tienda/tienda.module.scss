@@ -1,0 +1,342 @@
+// =============================================================================
+// Tienda v5 (Evento, Elegir lugares y Pago). Alcance propio: todo cuelga de `.raiz`, nada toca otras páginas.
+// Fuente de verdad: maqueta web-v5 (ESTILO.md). Claro por omisión; el oscuro lo pone `html[data-bt-tema='oscuro']`.
+// El color de cada evento es un solo número, `--ev-h` (matiz de su arte), y `--ev-k` cuánta saturación lleva.
+// Las demás hojas de la tienda (ficha, lugares, pago) usan estos tokens y estas piezas.
+// =============================================================================
+
+.raiz {
+  --tv-ink: #0b0b0d;
+  --tv-champ: #d8c3a3;
+  --tv-champ-hi: #eadbc0;
+  --tv-g50: #f6f0e8;
+  --tv-g100: #ede2d3;
+  --tv-g200: #e0cfb8;
+  --tv-g300: #d0b896;
+  --tv-g500: #a68a6b;
+  --tv-g600: #8a6f52;
+  --tv-g700: #6e563c;
+  --tv-bg: #f3f3f5;
+  --tv-card: #fff;
+  --tv-sunk: #e9e9ee;
+  --tv-t1: #0b0b0f;
+  --tv-t2: #464650;
+  --tv-t3: #62626e;
+  --tv-line: rgb(11 11 15 / 10%);
+  --tv-line2: rgb(11 11 15 / 18%);
+  --tv-gold-ink: var(--tv-g700);
+  --tv-foco: #0b0b0d;
+  --tv-ok: #138a58;
+  --tv-ok-soft: #e3f4ec;
+  --tv-warn: #a85c00;
+  --tv-warn-soft: #fbeeda;
+  --tv-bad: #c42b2b;
+  --tv-bad-soft: #fbe6e4;
+  --tv-f-d: var(--tv-f-archivo), var(--tv-f-geist), system-ui, sans-serif;
+  --tv-f-u: var(--tv-f-geist), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --tv-f-m: var(--tv-f-mono), ui-monospace, 'Cascadia Mono', monospace;
+  --tv-r3: 16px;
+  --tv-r4: 24px;
+  --tv-r5: 24px;
+  --tv-r6: 36px;
+  --tv-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tv-gut: clamp(20px, 5vw, 96px);
+  --tv-wrap: min(1384px, 100% - 2 * var(--tv-gut));
+  // Matiz del evento. Se sobreescribe en línea desde `TiendaRaiz`.
+  --ev-h: 38;
+  --ev-k: 1;
+
+  position: relative;
+  min-height: 100vh;
+  background: var(--tv-bg);
+  color: var(--tv-t1);
+  font: 400 16px / 1.55 var(--tv-f-u);
+  color-scheme: light;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizelegibility;
+  overflow-x: clip;
+  font-variant-numeric: tabular-nums;
+
+  // Las reglas base van en `:where()` (especificidad 0): cualquier clase de las pantallas las gana sin pelear.
+  :where(*, *::before, *::after) {
+    box-sizing: border-box;
+  }
+
+  :where(img) {
+    display: block;
+    max-width: 100%;
+  }
+
+  :where(a) {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  :where(button) {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  :where(h1, h2, h3, h4, p, ul, ol, dl, dd, figure) {
+    margin: 0;
+    padding: 0;
+  }
+
+  :where(ul, ol) {
+    list-style: none;
+  }
+
+  :where(:focus-visible) {
+    outline: 2px solid var(--tv-foco);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+
+  // Ningún título deja una palabra sola en el último renglón.
+  :is(h1, h2, h3) {
+    text-wrap: balance;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+:global(html[data-bt-tema='oscuro']) .raiz {
+  --tv-bg: #08080a;
+  --tv-card: #131317;
+  --tv-sunk: #1c1c22;
+  --tv-t1: #f5f5f7;
+  --tv-t2: #b6b6c0;
+  --tv-t3: #9a9aa6;
+  --tv-line: rgb(255 255 255 / 10%);
+  --tv-line2: rgb(255 255 255 / 20%);
+  --tv-gold-ink: #d8c3a3;
+  --tv-foco: #d8c3a3;
+  --tv-ok: #4cc38a;
+  --tv-ok-soft: rgb(76 195 138 / 14%);
+  --tv-warn: #f5a524;
+  --tv-warn-soft: rgb(245 165 36 / 14%);
+  --tv-bad: #ff6b70;
+  --tv-bad-soft: rgb(255 107 112 / 14%);
+
+  color-scheme: dark;
+}
+
+// Sobre arte y tarjetas oscuras el foco es champaña aunque la página sea clara.
+.sobreOscuro {
+  --tv-foco: #f3e2bf;
+}
+
+.envoltura {
+  width: var(--tv-wrap);
+  margin-inline: auto;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// ------------------------------------------------------------------ botones
+.btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid transparent;
+  border-radius: 24px;
+  overflow: hidden;
+  font: 600 16px / 1 var(--tv-f-u);
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transition:
+    transform 0.2s var(--tv-ease),
+    box-shadow 0.3s,
+    background 0.25s,
+    border-color 0.25s,
+    opacity 0.2s;
+
+  &:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    opacity: 0.4;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+}
+
+.lg {
+  min-height: 58px;
+  padding: 0 32px;
+  font-size: 18px;
+}
+
+.sm {
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 16px;
+}
+
+.bloque {
+  display: flex;
+  width: 100%;
+}
+
+// Champaña: solo sobre arte u oscuro.
+.champ {
+  background: linear-gradient(180deg, #eadbc0, #d8c3a3);
+  color: #0b0b0d;
+  box-shadow:
+    0 10px 30px -8px rgb(216 195 163 / 55%),
+    inset 0 1px 0 rgb(255 255 255 / 70%);
+
+  &:hover:not(:disabled) {
+    box-shadow:
+      0 14px 40px -6px rgb(216 195 163 / 75%),
+      inset 0 1px 0 rgb(255 255 255 / 70%);
+  }
+}
+
+// Tinta: negro con letra champaña (en oscuro se invierte a champaña con letra negra).
+.tinta {
+  background: var(--tv-ink);
+  color: var(--tv-champ);
+  box-shadow:
+    0 14px 30px -12px rgb(11 11 13 / 55%),
+    inset 0 1px 0 rgb(255 255 255 / 14%);
+
+  &:hover:not(:disabled) {
+    box-shadow:
+      0 18px 38px -10px rgb(11 11 13 / 70%),
+      inset 0 1px 0 rgb(255 255 255 / 20%);
+  }
+}
+
+:global(html[data-bt-tema='oscuro']) .tinta {
+  background: linear-gradient(180deg, #eadbc0, #d8c3a3);
+  color: #0b0b0d;
+  box-shadow:
+    0 12px 30px -8px rgb(216 195 163 / 45%),
+    inset 0 1px 0 rgb(255 255 255 / 70%);
+}
+
+// Cristal: sobre arte.
+.cristal {
+  background: rgb(255 255 255 / 10%);
+  border-color: rgb(255 255 255 / 26%);
+  color: #fff;
+  backdrop-filter: blur(18px) saturate(1.4);
+
+  &:hover:not(:disabled) {
+    background: rgb(255 255 255 / 18%);
+    border-color: rgb(255 255 255 / 50%);
+  }
+}
+
+.linea {
+  background: transparent;
+  border: 1.5px solid var(--tv-line2);
+  color: var(--tv-t1);
+
+  &:hover:not(:disabled) {
+    border-color: var(--tv-t1);
+  }
+}
+
+// Botón redondo de ícono (volver, cerrar…).
+.ibtn {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--tv-card);
+  border: 1px solid var(--tv-line);
+  color: var(--tv-t1);
+  transition:
+    transform 0.25s var(--tv-ease),
+    background 0.25s;
+
+  &:hover {
+    transform: translateX(-3px);
+    background: var(--tv-sunk);
+  }
+}
+
+// ------------------------------------------------------------------ piezas
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 14px;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 10%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font: 600 14px / 1 var(--tv-f-u);
+}
+
+.chipChamp {
+  background: linear-gradient(180deg, #eadbc0, #d8c3a3);
+  border-color: transparent;
+  color: #0b0b0d;
+}
+
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font: 700 14px / 1 var(--tv-f-u);
+  letter-spacing: 0.04em;
+  color: var(--tv-gold-ink);
+
+  &::before {
+    content: '';
+    width: 22px;
+    height: 1.5px;
+    background: currentcolor;
+    opacity: 0.7;
+  }
+}
+
+.tarjeta {
+  background: var(--tv-card);
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-r5);
+  padding: 28px;
+}
+
+.dato {
+  font-variant-numeric: tabular-nums;
+}
+
+// El aro del reloj y las cifras grandes usan Archivo ancho.
+.display {
+  font-family: var(--tv-f-d);
+  font-stretch: 112%;
+}

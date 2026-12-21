@@ -134,9 +134,15 @@
       color 0.15s,
       background 0.15s;
 
-    &:hover {
+    &:hover:not(:disabled) {
       border-color: var(--bl-gray-600);
+      background: #1f1f23;
       color: var(--bl-text-inverse);
+    }
+
+    &:active:not(:disabled) {
+      background: #0b0b0c;
+      transform: scale(0.96);
     }
 
     &:focus-visible {
@@ -581,13 +587,27 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 12px;
+    border-radius: 16px;
     border: 1px solid var(--line-strong, #34343a);
     background: var(--card, #1a1a1a);
     color: var(--text, #fff);
     font: inherit;
-    font-size: 20px;
+    font-size: 24px;
     cursor: pointer;
+    transition:
+      background 0.15s,
+      border-color 0.15s,
+      transform 0.15s;
+
+    &:hover:not(:disabled) {
+      border-color: var(--gold, #a68a6b);
+      background: #26262b;
+    }
+
+    &:active:not(:disabled) {
+      background: #0b0b0c;
+      transform: scale(0.94);
+    }
 
     &[aria-pressed='true'] {
       border-color: var(--gold, #a68a6b);
@@ -657,6 +677,11 @@
       height: clamp(240px, calc((100cqw - 32px) * var(--map-ratio, 0.6) + 112px), 52vh);
     }
   }
+}
+
+// Mini plano de la ficha: no pasa de 620 px para que el número y el botón queden a su lado.
+.wrap[data-compact][data-preview] .viewport {
+  height: clamp(260px, calc(100cqw * var(--map-ratio, 0.6) + 72px), min(78vh, 620px));
 }
 
 .toolsWrap {

@@ -163,6 +163,8 @@ export function SeatMapViewer({
   conflictSeatIds,
   resyncToken = 0,
   compact = false,
+  vistaPrevia = false,
+  tones: tonesProp,
   controls,
   onPickGaZone,
 }: {
@@ -189,6 +191,10 @@ export function SeatMapViewer({
    * la zona se elige en la lista de opciones de al lado.
    */
   compact?: boolean;
+  /** Mini plano de la ficha: sin la lista de respaldo; tocarlo lleva a elegir lugares. */
+  vistaPrevia?: boolean;
+  /** Color de cada zona (id de oferta → hex). Sin esto, la paleta por escalón de precio de siempre. */
+  tones?: ReadonlyMap<string, string>;
   /** Botones extra para la pila flotante (p. ej. 3D). */
   controls?: ReactNode;
 }) {
@@ -379,7 +385,7 @@ export function SeatMapViewer({
   );
   const conflictUntilRef = useRef(0);
 
-  const tones = useMemo(() => offerTones(offers), [offers]);
+  const tones = useMemo(() => tonesProp ?? offerTones(offers), [tonesProp, offers]);
 
   const priceRange = useMemo(() => {
     const prices = map.sections
@@ -754,18 +760,6 @@ export function SeatMapViewer({
       if (!world) return;
       const view = gestures.viewRef.current;
       const seatPx = seatPitch * view.scale * 0.86;
-      // DEBUG-TEMP
-      console.log(
-        'DBGTAP',
-        JSON.stringify({
-          world,
-          view,
-          n: sectionShapes.length,
-          first: sectionShapes
-            .slice(0, 3)
-            .map((x) => ({ id: x.id, seats: x.seatCount, p: x.points.slice(0, 2) })),
-        })
-      );
       if (seatPx < MIN_SEAT_PX) return;
       const radius = Math.max(seatPx / 2, 6) / view.scale;
       const idx = findNearestSeat(grid, seats, world.x, world.y, radius);
@@ -1089,7 +1083,11 @@ export function SeatMapViewer({
   );
 
   return (
-    <div className={styles.wrap} data-compact={compact || undefined}>
+    <div
+      className={styles.wrap}
+      data-compact={compact || undefined}
+      data-preview={vistaPrevia || undefined}
+    >
       {feed.error && (
         <p className={styles.connError} role="alert">
           {feed.error}
@@ -1273,7 +1271,7 @@ export function SeatMapViewer({
         </p>
       )}
 
-      {levels.length > 0 && (
+      {levels.length > 0 && !vistaPrevia && (
         <div className={styles.sections} data-scroll-x role="toolbar" aria-label="Niveles">
           <button
             type="button"
@@ -1514,7 +1512,7 @@ export function SeatMapViewer({
               y={stage.y + stageDepth / 2}
               textAnchor="middle"
               dominantBaseline="central"
-              fontFamily="Roboto, system-ui, sans-serif"
+              style={{ fontFamily: 'var(--tv-f-u, Roboto), system-ui, sans-serif' }}
               fontWeight={600}
               // En unidades del plano y proporcional al escenario: con un tamaño fijo, en una arena grande el rótulo
               // quedaba de dos pixeles y se leía como una raya.
@@ -1817,10 +1815,12 @@ export function SeatMapViewer({
       ) : null}
 
       {compact ? (
-        <details className={styles.listPicker}>
-          <summary>Elegir por lista</summary>
-          {accessiblePicker}
-        </details>
+        vistaPrevia ? null : (
+          <details className={styles.listPicker}>
+            <summary>Elegir por lista</summary>
+            {accessiblePicker}
+          </details>
+        )
       ) : (
         accessiblePicker
       )}

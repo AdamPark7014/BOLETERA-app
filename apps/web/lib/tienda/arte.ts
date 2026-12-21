@@ -1,0 +1,122 @@
+// Arte del evento (`artwork`) para las pantallas de compra: Evento, Elegir lugares y Pago.
+// Contrato: docs/ARTE-DEL-EVENTO.md. Las rutas del arte llegan relativas a la API y la web las reescribe en
+// next.config (`/media/art/:path*`). Sin `artwork` (evento viejo o aún generándose) cada pantalla usa su respaldo.
+// Este archivo no importa nada: se prueba con `node --test` tal cual.
+
+export type NombreVariante = 'icon' | 'card' | 'poster' | 'phone' | 'tablet' | 'web' | 'banner';
+
+/** Una imagen del arte en sus tres formatos y los anchos menores que se pueden pedir con `?w=`. */
+export type ArchivosArte = {
+  name: string;
+  width: number;
+  height: number;
+  /** Dónde cayó el punto focal DENTRO de esta imagen (0 a 1). */
+  focal?: { x: number; y: number };
+  jpg: string;
+  webp: string;
+  avif: string;
+  widths: number[];
+};
+
+export type VarianteArte = {
+  ratio: string;
+  mode: 'recorte' | 'compuesto';
+  clean: ArchivosArte;
+  titled?: ArchivosArte;
+};
+
+/** `artwork` como llega en el detalle (completa) o en la cartelera (corta): aquí solo lo que se lee. */
+export type ArteEvento = {
+  version: 1;
+  id: string;
+  eventHue: number;
+  focal?: { x: number; y: number };
+  /** Forma corta. */
+  kind?: string;
+  credit?: string;
+  /** Forma completa. */
+  source?: {
+    kind?: string;
+    credit?: string;
+    pageUrl?: string;
+    author?: string;
+    license?: string;
+    attributionRequired?: boolean;
+  };
+  analysis?: { hasText?: boolean; subject?: string };
+  hasText?: boolean;
+  variants: Partial<Record<NombreVariante, VarianteArte>>;
+};
+
+const acotar = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+
+/** Archivo de una variante. `clean` por omisión: la pantalla ya escribe el título; `titled` solo si la imagen va sola. */
+export function archivosDe(
+  arte: ArteEvento | null | undefined,
+  variante: NombreVariante,
+  conTitulo = false
+): ArchivosArte | null {
+  const v = arte?.variants?.[variante];
+  if (!v) return null;
+  if (conTitulo && v.titled) return v.titled;
+  return v.clean ?? null;
+}
+
+/** `srcset` de un formato: los anchos menores con `?w=` y el archivo grande sin parámetro. */
+export function srcsetDe(a: ArchivosArte, ext: 'avif' | 'webp' | 'jpg'): string {
+  const base = a[ext];
+  const menores = [...new Set(a.widths ?? [])]
+    .filter((w) => w > 0 && w < a.width)
+    .sort((x, y) => x - y)
+    .map((w) => `${base}?w=${w} ${w}w`);
+  return [...menores, `${base} ${a.width}w`].join(', ');
+}
+
+/** `src` de respaldo (JPG): el menor ancho publicado que cubra `ancho`, o el grande. */
+export function srcJpg(a: ArchivosArte, ancho: number): string {
+  const w = [...(a.widths ?? [])].sort((x, y) => x - y).find((n) => n >= ancho && n < a.width);
+  return w ? `${a.jpg}?w=${w}` : a.jpg;
+}
+
+/** Punto focal de ESTA imagen; si no trae, el del evento; si no, un centro algo alto (donde suele estar la cara). */
+export function focoDe(a: ArchivosArte | null, arte?: ArteEvento | null): { x: number; y: number } {
+  const f = a?.focal ?? arte?.focal;
+  const x = typeof f?.x === 'number' ? f.x : 0.5;
+  const y = typeof f?.y === 'number' ? f.y : 0.4;
+  return { x: acotar(x, 0, 1), y: acotar(y, 0, 1) };
+}
+
+/** `object-position` en porcentaje a partir de un foco. */
+export const posicionDe = (f: { x: number; y: number }): string =>
+  `${Math.round(f.x * 100)}% ${Math.round(f.y * 100)}%`;
+
+export type Tono = { h: number; k: number };
+
+/**
+ * Matiz del evento y cuánta saturación lleva su fondo. Los cálidos (rojos, naranjas, dorados) se apagan para que
+ * un evento sin color propio no quede «café»; los fríos van a todo color. Sin arte, el dorado de la marca (38).
+ */
+export function tonoDe(arte: ArteEvento | null | undefined): Tono {
+  const raw = arte?.eventHue;
+  const h =
+    typeof raw === 'number' && Number.isFinite(raw) ? ((Math.round(raw) % 360) + 360) % 360 : 38;
+  let k = 1;
+  if (h >= 11 && h <= 65) k = 0.42;
+  else if (h >= 330 || h <= 10) k = 0.5;
+  else if (h >= 66 && h <= 160) k = 0.8;
+  return { h, k };
+}
+
+/** Crédito de la foto que la licencia exige (CC BY…): vacío si no hace falta. */
+export function creditoDe(arte: ArteEvento | null | undefined): {
+  texto: string;
+  url: string | null;
+} {
+  const texto = (arte?.source?.credit ?? arte?.credit ?? '').trim();
+  const url = arte?.source?.pageUrl?.trim() || null;
+  return { texto, url: texto && url && /^https?:\/\//i.test(url) ? url : null };
+}
+
+/** El cartel ya trae título, fecha y lugar impresos: la pantalla no debe escribir nada encima. */
+export const traeTextoImpreso = (arte: ArteEvento | null | undefined): boolean =>
+  Boolean(arte?.analysis?.hasText ?? arte?.hasText);

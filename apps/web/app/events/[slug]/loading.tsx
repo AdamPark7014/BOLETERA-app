@@ -1,23 +1,26 @@
 import { TicketSkeleton } from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
-import styles from './event.module.scss';
+import { ScriptTema } from '@/components/tienda/ScriptTema';
+import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
+import f from './ficha.module.scss';
 
-/** Esqueleto del evento con las alturas finales: portada, zonas y póster. */
+/** Esqueleto del evento con las alturas finales: portada y «dock». */
 export default function EventLoading() {
   return (
     <>
       <SiteHeader />
-      <main id="contenido" tabIndex={-1} className={styles.page}>
-        <TicketSkeleton height={520} radius={24} label="Cargando el evento" />
-        <div className={styles.fichaGrid}>
-          <div className={styles.fichaMain}>
-            <TicketSkeleton height={28} width={120} radius={8} />
-            <TicketSkeleton height={256} />
+      <ScriptTema />
+      <main id="contenido" tabIndex={-1}>
+        <TiendaRaiz tono={{ h: 38, k: 0.42 }}>
+          <div className={f.pagina}>
+            <div className={f.portada} aria-hidden="true">
+              <div className={f.fondo} />
+            </div>
+            <div className={f.dockEnv} style={{ padding: '0 var(--tv-gut)' }}>
+              <TicketSkeleton height={520} radius={36} label="Cargando el evento" />
+            </div>
           </div>
-          <div className={styles.fichaSide}>
-            <TicketSkeleton height={500} />
-          </div>
-        </div>
+        </TiendaRaiz>
       </main>
     </>
   );

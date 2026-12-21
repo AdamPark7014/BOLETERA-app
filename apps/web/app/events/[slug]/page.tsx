@@ -6,11 +6,13 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { AffiliateRefCapture } from '@/components/AffiliateRefCapture';
 import { DateSwitcher } from './DateSwitcher';
 import { EventStage } from './EventStage';
+import { ScriptTema } from '@/components/tienda/ScriptTema';
 import { api } from '@/lib/api';
 import type { EventDateOption } from '@/lib/event-dates';
 import { buildEventJsonLd, localPosterFallback } from '@/lib/seo/event-jsonld';
 import { absUrlWithOrigin, getSiteOrigin } from '@/lib/site-url';
 import { fetchTenantCurrent } from '@/lib/tenant';
+import type { ArteEvento } from '@/lib/tienda/arte';
 
 /** Alineado con Cache-Control de discovery (s-maxage=30). */
 export const revalidate = 30;
@@ -43,6 +45,8 @@ type EventDetail = {
   policies?: { minAge?: number | null; ageSummary?: string | null } | null;
   /** Dígitos para wa.me; `null` = sin botón de WhatsApp. */
   supportWhatsapp?: string | null;
+  /** Arte del evento (siete recortes y su punto focal); `null` o ausente en eventos sin arte generado. */
+  artwork?: ArteEvento | null;
   seatMap: { snapshotData: unknown } | null;
   offers: {
     id: string;
@@ -51,6 +55,7 @@ type EventDetail = {
     basePrice: string;
     allInPrice?: number;
     remainingQuantity?: number;
+    totalQuantity?: number;
     isAvailable?: boolean;
     minAge?: number | null;
     /** Precio final por tipo de comprador en esta zona. */
@@ -183,6 +188,7 @@ export default async function EventPage({
       />
       <SiteHeader />
       <AffiliateRefCapture refCode={ref} eventId={event.id} />
+      <ScriptTema />
       <main id="contenido" tabIndex={-1}>
         <EventStage
           eventId={event.id}
@@ -197,6 +203,7 @@ export default async function EventPage({
           image={event.image}
           bannerImage={event.bannerImage}
           category={event.category}
+          arte={event.artwork ?? null}
           allowResale={event.allowResale}
           transferAllowed={event.transferAllowed}
           refundable={event.refundable}
