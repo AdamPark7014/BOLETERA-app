@@ -107,6 +107,8 @@ fun CheckoutScreen(
     conflicto: ConflictoDeOrden? = null,
     /** «Continuar mi compra»: retoma la orden propia que el servidor devolvió en el 409. */
     onContinuarCompra: () -> Unit = {},
+    /** «Ver mi compra» (con la orden) o «Ir a Mis boletos» del aviso de compra en proceso: nunca vuelve a la pantalla de pago. */
+    onRevisarCompra: (publicId: String?) -> Unit = {},
     /** «Sáb 20 dic · 8:30 p. m. · Arena CDMX»: fecha y recinto bajo el nombre del evento (COMP-A4-13). */
     eventDetail: String = "",
     /** Con el id del evento aparece «Código de descuento». Sin él (versión vieja de quien llama) el campo no se muestra. */
@@ -433,6 +435,23 @@ fun CheckoutScreen(
                 if (aviso.elegirDeNuevo) {
                     TextButton(onClick = onVolver, modifier = Modifier.heightIn(min = Alto.Toque)) {
                         Text(aviso.etiquetaElegir, color = Marca.Dorado, style = Tipo.Cuerpo)
+                    }
+                }
+                if (aviso.compraEnProceso) {
+                    TextButton(onClick = { onRevisarCompra(aviso.publicIdDeCompra) }, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                        Text(aviso.etiquetaRevisar, color = Marca.Dorado, style = Tipo.Cuerpo)
+                    }
+                    // «Revisar otra vez»: repite el pago con la misma llave de idempotencia (no crea otra orden).
+                    TextButton(
+                        onClick = {
+                            val ahora = System.currentTimeMillis()
+                            if (!listoParaPagar || toqueRepetido(ahora, ultimoToque)) return@TextButton
+                            ultimoToque = ahora
+                            onPagar(name, email, phone, method, if (showMsi && installments > 1) installments else null)
+                        },
+                        modifier = Modifier.heightIn(min = Alto.Toque),
+                    ) {
+                        Text(aviso.etiquetaOtraVez, color = Marca.Dorado, style = Tipo.Cuerpo)
                     }
                 }
             }
