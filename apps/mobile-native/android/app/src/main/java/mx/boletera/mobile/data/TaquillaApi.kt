@@ -119,24 +119,25 @@ fun calcularCambio(total: Double, recibidoTexto: String): CambioEfectivo {
 
 /**
  * Accesos rápidos: importe exacto, siguiente múltiplo de 50 y 100, y billetes comunes que alcanzan. Máximo 6.
- * Con un total desde $1,000 (ya no hay billete chico que lo cubra) se agregan los redondeos de la caja: el siguiente múltiplo de 500,
- * el siguiente de 1,000 y el de 1,000 que sigue («$1,260» → $1,300, $1,500, $2,000, $3,000; «$1,000» → $1,500, $2,000, $3,000).
+ * Desde un total de $1,000 ya no hay billete chico que lo cubra: se ofrece el exacto y los redondeos de la caja, el siguiente
+ * múltiplo de 500 y el de 1,000 («$1,260» → $1,260, $1,500, $2,000; «$1,000» → $1,000, $1,500, $2,000; «$3,500» → $3,500, $4,000, $5,000).
+ * Son tres como máximo para que, con «Otro monto», queden dos filas visibles sin desplazar en el teléfono.
  * Solo cambia cuáles botones se ofrecen: el cambio y el cobro se calculan igual con cualquier monto recibido.
  */
 fun opcionesEfectivoRapido(total: Double): List<Double> {
     val monto = redondear2(total)
     if (!(monto > 0)) return emptyList()
+    if (monto >= 1000.0) {
+        val sig500 = Math.floor(monto / 500) * 500 + 500
+        val sig1000 = Math.floor(monto / 1000) * 1000 + 1000
+        return sortedSetOf(monto, sig500, sig1000, sig1000 + 1000).take(3)
+    }
     val candidatos = sortedSetOf(monto)
     val de50 = Math.ceil(monto / 50) * 50
     val de100 = Math.ceil(monto / 100) * 100
     if (de50 > monto) candidatos.add(de50)
     if (de100 > monto) candidatos.add(de100)
     for (b in listOf(50.0, 100.0, 200.0, 500.0, 1000.0)) if (b >= monto) candidatos.add(b)
-    if (monto >= 1000.0) {
-        val sig500 = Math.floor(monto / 500) * 500 + 500
-        val sig1000 = Math.floor(monto / 1000) * 1000 + 1000
-        for (b in listOf(sig500, sig1000, sig1000 + 1000)) candidatos.add(b)
-    }
     return candidatos.take(6)
 }
 
