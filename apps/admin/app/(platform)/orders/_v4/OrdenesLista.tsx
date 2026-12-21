@@ -128,7 +128,7 @@ export function OrdenesLista({
           <input
             type="search"
             value={filtros.q}
-            placeholder="Folio, correo, comprador o evento"
+            placeholder="Folio, correo o evento"
             aria-label="Buscar órdenes por folio, correo, comprador o evento"
             autoComplete="off"
             onChange={(e) => onFiltros({ q: e.target.value })}
@@ -254,23 +254,21 @@ export function OrdenesLista({
                   onClick={() => onElegir(f.id)}
                 >
                   <td className={s.celdaFolio}>
-                    <div className={s.folio}>
-                      <Link
-                        href={`/orders?orden=${encodeURIComponent(f.id)}`}
-                        className={s.folioEnlace}
-                        aria-current={elegida ? 'true' : undefined}
-                        aria-label={`Orden ${f.publicId}, ${nombre}, ${meta.label}, ${pesos(f.total)}`}
-                        onClick={(e) => {
-                          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                          e.preventDefault();
-                          e.stopPropagation();
-                          onElegir(f.id);
-                        }}
-                      >
-                        {f.publicId}
-                      </Link>
+                    <Link
+                      href={`/orders?orden=${encodeURIComponent(f.id)}`}
+                      className={s.folioEnlace}
+                      aria-current={elegida ? 'true' : undefined}
+                      aria-label={`Orden ${f.publicId} ${fechaOrden(f.createdAt)}, ${nombre}, ${meta.label}, ${pesos(f.total)}`}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        onElegir(f.id);
+                      }}
+                    >
+                      <span className={s.folioCodigo}>{f.publicId}</span>{' '}
                       <span className={s.fecha}>{fechaOrden(f.createdAt)}</span>
-                    </div>
+                    </Link>
                   </td>
                   <td className={s.celdaEvento}>
                     <div className={s.evento}>

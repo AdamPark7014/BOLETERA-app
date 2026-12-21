@@ -320,6 +320,11 @@ button.celda {
   // Filas de 48 px (canon de lista densa): dos renglones de 14/12 px caben con 4 px de aire, sin partir el correo.
   tbody tr {
     height: 48px;
+
+    // En el teléfono la fila es una tarjeta en rejilla: la altura la da su contenido.
+    @include tel {
+      height: auto;
+    }
   }
 
   tbody td {
@@ -480,36 +485,48 @@ button.celda {
 }
 
 .celdaFolio {
+  position: relative;
+
   @include tel {
     grid-area: folio;
+    position: static;
   }
 }
 
-.folio {
+// El enlace ocupa TODA la celda (folio y fecha): con el dedo se acierta sin crecer la fila (la fila es de 48 px) y no queda
+// un objetivo suelto a 4 px del de arriba. En el teléfono la fila es una tarjeta y el área crece a 44 px sin mover nada.
+.folioEnlace {
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 4px;
+  padding: 4px 12px 4px 20px;
+  color: var(--v4-tx);
+  text-decoration: none;
   min-width: 0;
+  @include foco;
+
+  &:hover .folioCodigo {
+    text-decoration: underline;
+  }
 
   @include tel {
+    position: static;
     flex-direction: row;
     align-items: baseline;
+    justify-content: flex-start;
     gap: 8px;
+    padding: 0;
   }
 }
 
-.folioEnlace {
+.folioCodigo {
   font: 650 12px/1.2 var(--v4-f-mono);
   letter-spacing: -0.03em;
-  color: var(--v4-tx);
-  text-decoration: none;
   // El folio es un código: va de corrido, nunca partido en dos renglones.
   white-space: nowrap;
-  @include foco;
-
-  &:hover {
-    text-decoration: underline;
-  }
 }
 
 .fecha {
@@ -1166,18 +1183,10 @@ button.celda {
   }
 }
 
-@media (pointer: coarse) and (min-width: 721px) {
-  .folioEnlace {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-  }
-}
-
 // Teléfono: el área que se toca crece a 44 px hacia arriba y abajo sin mover nada del renglón.
 @media (pointer: coarse) and (max-width: 720px) {
   .folioEnlace {
-    display: inline-block;
+    display: inline-flex;
     padding-block: 16px;
     margin-block: -15px;
   }
