@@ -140,7 +140,9 @@ extension CapturasUITests {
         // numerados). Se cambia a esa función solo para esta parte y se vuelve a la de siempre, con una zona elegida, al terminar.
         let original: String? = tituloDeLaFuncionEnVender()
         var cambio = false
-        if !porId("taquilla.vender.elegir-asiento").waitForExistence(timeout: 3), elegirFuncionEnVender("Gala en el Foro") {
+        // Desde el 20-12 (bc12a475) el botón solo sale cuando la app YA leyó el plano de la función y trae asientos numerados: se le da
+        // tiempo (12 s) antes de decidir que la función de hoy no tiene plano.
+        if !porId("taquilla.vender.elegir-asiento").waitForExistence(timeout: 12), elegirFuncionEnVender("Gala en el Foro") {
             cambio = true
             _ = tocarTextoConDesplazamiento("Quedan", intentos: 3)
             pausa(1.5)
@@ -196,8 +198,10 @@ extension CapturasUITests {
     /// El plano: abre «Elegir asiento», fotografía, prueba tocar un asiento, lo usa y lo quita.
     private func planoDeAsientosDeVender() {
         let elegir = porId("taquilla.vender.elegir-asiento")
-        guard elegir.waitForExistence(timeout: 3) else {
-            omitir("asientos-plano: la zona elegida no ofrece «Elegir asiento» (sin plano, sin señal o no se vio el botón)")
+        // El plano se precarga al elegir la función: tras cambiar a «Gala en el Foro» el botón tarda en salir.
+        guard elegir.waitForExistence(timeout: 30) else {
+            omitir("asientos-plano: la zona elegida no ofrece «Elegir asiento» (sin plano, sin asientos numerados, sin señal o no se vio el botón)")
+            volcar("sin-elegir-asiento")
             return
         }
         desplazarHasta(elegir)
