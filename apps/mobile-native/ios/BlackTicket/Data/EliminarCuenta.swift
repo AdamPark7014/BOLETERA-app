@@ -141,6 +141,8 @@ struct RechazoBaja: Equatable {
     var reintentable = false
     /// Lo que el API pidió no está en esta app: solo soporte puede ayudar.
     var soloSoporte = false
+    /// Con `proveedorNoDisponible`: el proveedor (Google o Apple) que el servidor no atiende; su botón deja de salir.
+    var proveedor: ProveedorSocial? = nil
 }
 
 enum ResultadoBaja: Equatable {
@@ -269,11 +271,14 @@ enum BajaLogica {
                 soloSoporte: true
             )
         case "SOCIAL_LOGIN_NOT_CONFIGURED":
-            let nombre: String = usada?.proveedor?.nombre ?? "Google"
+            // El servidor no atiende a ese proveedor: la persona confirma con el código que llega a su correo (el API lo acepta
+            // para toda cuenta sin contraseña), no se queda sin salida.
+            let proveedor: ProveedorSocial = usada?.proveedor ?? .google
             return .rechazada(RechazoBaja(
                 motivo: .proveedorNoDisponible,
-                mensaje: "Confirmar con \(nombre) todavía no está disponible. Escribe a soporte para eliminar tu cuenta.",
-                soloSoporte: true
+                mensaje: "Confirmar con \(proveedor.nombre) no está disponible por ahora. Confirma con un código que te mandamos a tu correo.",
+                metodos: [.codigo],
+                proveedor: proveedor
             ))
         case "REAUTH_REQUIRED":
             let pedidos = metodosPedidos(e.cuerpo)
@@ -447,21 +452,29 @@ final class FlujoBaja {
     private(set) var estado: EstadoBaja
 
     @ObservationIgnored private let servicio: ServicioBaja
-    /// Con qué métodos sociales esta compilación puede confirmar (Google necesita su cliente; Apple siempre).
-    @ObservationIgnored private let disponibles: Set<MetodoReauth>
+    /// Con qué métodos sociales se puede confirmar ahora (los que el servidor atiende y esta compilación trae). Cambia si
+    /// llega una respuesta nueva de `app/config` con la hoja ya abierta (`actualizarDisponibles`).
+    @ObservationIgnored private var disponibles: Set<MetodoReauth>
+    /// Cómo entró la cuenta: de ahí parte la hoja (si ese método ya no se puede usar, ofrece el código al correo).
+    @ObservationIgnored private let metodoInicial: MetodoReauth
     /// Se llama UNA vez, en cuanto el servidor dice que la cuenta ya no existe: aquí se borra todo lo del teléfono, sin
     /// depender de que la hoja siga en pantalla.
     @ObservationIgnored private let alEliminada: () -> Void
+    /// El servidor dijo que no atiende a este proveedor: su botón deja de salir en toda la app.
+    @ObservationIgnored private let alProveedorNoDisponible: (ProveedorSocial) -> Void
 
     init(
         servicio: ServicioBaja,
         metodoInicial: MetodoReauth,
         disponibles: Set<MetodoReauth>,
-        alEliminada: @escaping () -> Void = {}
+        alEliminada: @escaping () -> Void = {},
+        alProveedorNoDisponible: @escaping (ProveedorSocial) -> Void = { _ in }
     ) {
         self.servicio = servicio
         self.disponibles = disponibles
+        self.metodoInicial = metodoInicial
         self.alEliminada = alEliminada
+        self.alProveedorNoDisponible = alProveedorNoDisponible
         self.estado = FlujoBaja.estadoInicial(metodo: metodoInicial, disponibles: disponibles)
     }
 
@@ -474,14 +487,28 @@ final class FlujoBaja {
             + "Escribe a soporte para eliminar tu cuenta."
     }
 
+    /// Arranque de la hoja. Si la cuenta entraba con Google o Apple y esa vía no se puede usar (el servidor no la atiende, o
+    /// esta compilación no la trae), nadie se queda sin forma de confirmar: se parte del código de 6 dígitos al correo, que el
+    /// API acepta para cualquier cuenta sin contraseña.
     private static func estadoInicial(metodo: MetodoReauth, disponibles: Set<MetodoReauth>) -> EstadoBaja {
+        if !disponible(metodo, disponibles) {
+            var porCodigo = EstadoBaja(metodo: .codigo)
+            porCodigo.ofreceCodigo = true
+            return porCodigo
+        }
         var inicial = EstadoBaja(metodo: metodo)
         inicial.ofreceCodigo = metodo == .codigo
-        if !disponible(metodo, disponibles) {
-            inicial.soloSoporte = true
-            inicial.mensaje = mensajeSinProveedor(metodo)
-        }
         return inicial
+    }
+
+    /// Llegó una respuesta nueva de `app/config` con la hoja abierta. Mientras la persona no haya escrito ni pedido nada, se
+    /// vuelve a armar el arranque (por ejemplo, de «código» de vuelta a «Confirmar con Google» si ya se supo que sí funciona).
+    func actualizarDisponibles(_ nuevos: Set<MetodoReauth>) {
+        guard nuevos != disponibles else { return }
+        disponibles = nuevos
+        let intacta: Bool = estado.paso == .pedirCredencial && !estado.enviando && !estado.codigoPedido
+            && !estado.pidiendoCodigo && estado.contrasena.isEmpty && estado.codigo.isEmpty
+        if intacta { estado = FlujoBaja.estadoInicial(metodo: metodoInicial, disponibles: nuevos) }
     }
 
     func escribirContrasena(_ texto: String) {
@@ -626,6 +653,10 @@ final class FlujoBaja {
                 estado.sesionVencida = true
                 estado.mensaje = rechazo.mensaje
             case .faltaCredencial:
+                cambiarDeMetodo(rechazo)
+            case .proveedorNoDisponible:
+                // El servidor no atiende a ese proveedor: su botón se esconde y se sigue con el código al correo.
+                if let proveedor = rechazo.proveedor { alProveedorNoDisponible(proveedor) }
                 cambiarDeMetodo(rechazo)
             default:
                 estado.mensaje = rechazo.mensaje

@@ -138,15 +138,18 @@ enum ErroresSociales {
         return c.hasPrefix("NONCE_") || c == "INVALID_NONCE" || c == "ID_TOKEN_REUSED" || c == "ID_TOKEN_EXPIRED"
     }
 
+    /// Lo que se dice cuando el servidor no atiende a ese proveedor (o la compilación no lo trae): con la salida, que es el
+    /// correo (le mandamos un código; no hace falta contraseña). Nunca un código ni una palabra en inglés.
+    static func mensajeNoDisponible(_ proveedor: ProveedorSocial) -> String {
+        "Entrar con \(proveedor.nombre) no está disponible por ahora. Entra con tu correo: te mandamos un código."
+    }
+
     static func deApi(_ e: ApiError, proveedor: ProveedorSocial) -> ErrorSocial {
         let codigo = e.codigoError?.uppercased()
         let nombre = proveedor.nombre
         if codigo == "SOCIAL_LOGIN_NOT_CONFIGURED" {
             // El API no tiene este proveedor configurado (503): el botón no debe volver a salir.
-            return ErrorSocial(
-                mensaje: "Entrar con \(nombre) todavía no está disponible. Usa tu correo y contraseña.",
-                ocultarBoton: true
-            )
+            return ErrorSocial(mensaje: mensajeNoDisponible(proveedor), ocultarBoton: true)
         }
         if esReintentable(codigo) {
             return ErrorSocial(mensaje: "No pudimos confirmar tu cuenta de \(nombre). Inténtalo de nuevo.", reintentable: true)

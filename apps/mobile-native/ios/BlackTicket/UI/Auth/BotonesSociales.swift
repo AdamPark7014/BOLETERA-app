@@ -101,8 +101,8 @@ struct SeparadorO: View {
     }
 }
 
-/// Apple arriba, Google debajo (solo si la compilación trae su cliente) y el separador «o». Si el API dijo que un
-/// proveedor no está configurado, su botón ya no sale. Sin ningún proveedor no pinta nada.
+/// Apple arriba y Google debajo, cada uno solo si el servidor lo atiende (`DisponibilidadSocial`), y el separador «o». Sin
+/// ningún proveedor no pinta nada: ni botones ni separador ni hueco.
 @MainActor
 struct BloqueSocialView: View {
     @Environment(SessionStore.self) private var sesion
@@ -115,22 +115,19 @@ struct BloqueSocialView: View {
     /// Solo este proveedor: con la sesión vencida se le ofrece a la persona únicamente aquel con el que había entrado.
     var solo: ProveedorSocial? = nil
 
-    private var disponibilidad: DisponibilidadSocial { DisponibilidadSocial.compartida }
-
-    private func muestra(_ proveedor: ProveedorSocial) -> Bool {
-        return disponibilidad.disponible(proveedor) && (solo == nil || solo == proveedor)
-    }
+    private var visibles: [ProveedorSocial] { DisponibilidadSocial.compartida.visibles(solo: solo) }
 
     var body: some View {
-        if muestra(.apple) || muestra(.google) {
+        let proveedores: [ProveedorSocial] = visibles
+        if !proveedores.isEmpty {
             VStack(spacing: Esp.s) {
                 if conSeparador && !separadorAbajo { SeparadorO() }
-                if muestra(.apple) {
+                if proveedores.contains(.apple) {
                     BotonAppleSistema { tocar(.apple) }
                         .frame(height: Alto.boton)
                         .accessibilityLabel("Continuar con Apple")
                 }
-                if muestra(.google) {
+                if proveedores.contains(.google) {
                     BotonGoogle(titulo: "Continuar con Google", cargando: modelo.ocupadoSocial == .google) {
                         tocar(.google)
                     }
@@ -160,7 +157,8 @@ struct BloqueSocialAcceso: View {
     var solo: ProveedorSocial? = nil
 
     var body: some View {
-        if AuthDisposicion.socialLateral(forma: forma) == lateral {
+        // Sin proveedores no se dibuja nada, tampoco el margen de arriba: así no queda un hueco donde estaban los botones.
+        if AuthDisposicion.socialLateral(forma: forma) == lateral && !DisponibilidadSocial.compartida.visibles(solo: solo).isEmpty {
             BloqueSocialView(modelo: modelo, conSeparador: !lateral, solo: solo)
                 .padding(.top, lateral ? Esp.m : 0)
         }

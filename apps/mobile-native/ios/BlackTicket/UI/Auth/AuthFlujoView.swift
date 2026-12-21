@@ -2,7 +2,11 @@ import SwiftUI
 import UIKit
 
 /// Todo lo que se ve sin sesión: Entrar y Crear cuenta. Fondo negro con brillo dorado, la marca de siempre.
+@MainActor
 struct AuthFlujoView: View {
+    @Environment(SessionStore.self) private var sesion
+    @Environment(\.scenePhase) private var fase
+
     @State private var creando = false
     /// El código que se mandó al correo y se espera: lo abren Entrar (con código) y Crear cuenta. La pantalla del código se
     /// apila encima de la que lo pidió; «Atrás» o «Cambiar correo» vuelven a ella.
@@ -19,6 +23,12 @@ struct AuthFlujoView: View {
                 }
         }
         .tint(Marca.doradoSuave)
+        // Apple y Google salen solo si el servidor dice que los atiende (`app/config`). Se pregunta al abrir Entrar y cada vez que
+        // la app vuelve al frente; sin señal se queda lo último que se supo (y, sin nada que saber, los botones no salen).
+        .task { await DisponibilidadSocial.compartida.refrescarConReintentos(api: sesion.api) }
+        .onChange(of: fase) { _, nueva in
+            if nueva == .active { Task { await DisponibilidadSocial.compartida.refrescar(api: sesion.api) } }
+        }
     }
 }
 

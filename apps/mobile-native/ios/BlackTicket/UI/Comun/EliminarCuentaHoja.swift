@@ -25,7 +25,9 @@ struct EliminarCuentaHoja: View {
             metodoInicial: sesion.metodoDeAcceso,
             disponibles: DisponibilidadSocial.compartida.metodosDeReauth,
             // En cuanto el servidor confirma, se borra lo del teléfono y se sale: no depende de que la hoja siga aquí.
-            alEliminada: { sesion.borrarTodoPorBaja() }
+            alEliminada: { sesion.borrarTodoPorBaja() },
+            // Si el servidor dice que no atiende a Google o a Apple, su botón deja de salir en toda la app.
+            alProveedorNoDisponible: { DisponibilidadSocial.compartida.ocultar($0) }
         ))
     }
 
@@ -46,6 +48,12 @@ struct EliminarCuentaHoja: View {
         .onChange(of: estado.sesionVencida) { _, vencio in
             // El 401 ya cerró la sesión (`SessionStore`): no hay nada que eliminar con una sesión que no sirve.
             if vencio { cerrar() }
+        }
+        // Qué vías atiende el servidor puede haber cambiado desde que se abrió la app: se pregunta al abrir la hoja. Mientras
+        // la persona no escriba nada, la hoja se arma con lo que el servidor diga (Google si lo atiende; si no, el código).
+        .task {
+            await DisponibilidadSocial.compartida.refrescar(api: sesion.api)
+            flujo.actualizarDisponibles(DisponibilidadSocial.compartida.metodosDeReauth)
         }
     }
 

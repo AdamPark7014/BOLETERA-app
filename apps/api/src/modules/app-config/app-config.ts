@@ -6,6 +6,8 @@
  * Variables (vacías = sin mínimo): APP_MIN_VERSION_ANDROID, APP_MIN_VERSION_IOS,
  * APP_LATEST_VERSION_ANDROID, APP_LATEST_VERSION_IOS, APP_STORE_URL_ANDROID, APP_STORE_URL_IOS.
  */
+import { isSocialProviderConfigured } from '../auth/social-token.verifier';
+
 export type AppPlatform = 'android' | 'ios';
 
 const VERSION_RE = /^\d+(\.\d+){0,3}$/;
@@ -60,6 +62,16 @@ export function buildAppConfig(
   }
   return {
     platforms,
+    /**
+     * Qué botones de «Continuar con…» puede atender este servidor (hay audiencias en `GOOGLE_CLIENT_IDS` /
+     * `APPLE_AUDIENCES`). Solo booleanos: nunca los identificadores. Las apps esconden el botón con `false`
+     * y lo dejan salir con `true`; sin el campo (un servidor anterior que no lo manda) también sale, y si el intento
+     * responde 503 `SOCIAL_LOGIN_NOT_CONFIGURED` se esconde y se dice «Entra con tu correo».
+     */
+    social: {
+      google: isSocialProviderConfigured('google', env),
+      apple: isSocialProviderConfigured('apple', env),
+    },
     /** Solo si mandas `platform` y `version`. */
     status,
     message:

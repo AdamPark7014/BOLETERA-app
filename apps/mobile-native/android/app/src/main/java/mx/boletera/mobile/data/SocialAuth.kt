@@ -50,7 +50,8 @@ sealed interface ResultadoGoogle {
     /** La persona cerró el selector. No es un error: no se muestra nada. */
     data object Cancelado : ResultadoGoogle
 
-    data class Falla(val mensaje: String) : ResultadoGoogle
+    /** `noAtendido`: el servidor contestó 503 `SOCIAL_LOGIN_NOT_CONFIGURED` (no atiende a Google): el botón se esconde. */
+    data class Falla(val mensaje: String, val noAtendido: Boolean = false) : ResultadoGoogle
 }
 
 /**
@@ -67,7 +68,8 @@ suspend fun obtenerPruebaDeGoogle(
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
-        return ResultadoGoogle.Falla(ErroresSociales.deFalla(e).mensaje)
+        val error = ErroresSociales.deFalla(e)
+        return ResultadoGoogle.Falla(error.mensaje, noAtendido = error.ocultarBoton)
     }
     return when (val t = pedirToken(nonce)) {
         is ResultadoGoogle.Listo -> ResultadoGoogle.Listo(t.idToken, nonce)
@@ -86,6 +88,10 @@ data class ErrorSocial(
 
 const val MENSAJE_SIN_CONEXION = "No hay conexión. Revisa tu señal e inténtalo de nuevo."
 
+/** Cuando el servidor no atiende a Google (503): con la salida, que es el correo (le mandamos un código; no hace falta contraseña). */
+const val MENSAJE_GOOGLE_NO_DISPONIBLE =
+    "Entrar con Google no está disponible por ahora. Entra con tu correo: te mandamos un código."
+
 object ErroresSociales {
 
     /**
@@ -103,10 +109,7 @@ object ErroresSociales {
         val reintentable = esReintentable(codigo)
         return when {
             // El API no tiene Google configurado (503): el botón no debe volver a salir.
-            codigo == "SOCIAL_LOGIN_NOT_CONFIGURED" -> ErrorSocial(
-                "Entrar con Google todavía no está disponible. Usa tu correo y contraseña.",
-                ocultarBoton = true,
-            )
+            codigo == "SOCIAL_LOGIN_NOT_CONFIGURED" -> ErrorSocial(MENSAJE_GOOGLE_NO_DISPONIBLE, ocultarBoton = true)
 
             reintentable -> ErrorSocial(
                 "No pudimos confirmar tu cuenta de Google. Inténtalo de nuevo.",
@@ -173,7 +176,7 @@ class EntradaGoogle(
         for (intento in 1..MAX_INTENTOS) {
             when (val t = obtener()) {
                 ResultadoGoogle.Cancelado -> return ResultadoEntradaGoogle.Cancelado
-                is ResultadoGoogle.Falla -> return ResultadoEntradaGoogle.Falla(ErrorSocial(t.mensaje))
+                is ResultadoGoogle.Falla -> return ResultadoEntradaGoogle.Falla(ErrorSocial(t.mensaje, ocultarBoton = t.noAtendido))
                 is ResultadoGoogle.Listo -> try {
                     return ResultadoEntradaGoogle.Exito(entrar(t.idToken, t.nonce))
                 } catch (e: kotlinx.coroutines.CancellationException) {

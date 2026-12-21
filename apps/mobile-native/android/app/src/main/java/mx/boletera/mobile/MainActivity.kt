@@ -1184,12 +1184,23 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     private val _sesionVencida = MutableStateFlow(if (session.isLoggedIn()) null else session.sesionVencida())
     val sesionVencida: StateFlow<SesionVencidaInfo?> = _sesionVencida
 
+    /** Lo último que dijo el servidor de `social` (`app/config`), recordado en el teléfono: Entrar sale armado y no brinca. */
+    private val recuerdoSocial = RecuerdoSocial(almacenSocialDe(appContext))
+    private var servidorSocial = recuerdoSocial.leer()
+
     /**
-     * «Continuar con Google» solo sale si la app trae su ID de cliente web (`-PGOOGLE_WEB_CLIENT_ID`) y mientras
-     * el API no diga que Google no está configurado (503 `SOCIAL_LOGIN_NOT_CONFIGURED`).
+     * «Continuar con Google» sale si la app trae su ID de cliente web (`-PGOOGLE_WEB_CLIENT_ID`) y el servidor no dijo
+     * `social.google: false` en `app/config`. Sin dato (un servidor anterior que no manda `social`, sin respuesta de red)
+     * sale. Un 503 `SOCIAL_LOGIN_NOT_CONFIGURED` al intentar entrar lo esconde en esta sesión.
      */
-    private val _googleDisponible = MutableStateFlow(BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank())
+    private val _googleDisponible = MutableStateFlow(googleVisible(BuildConfig.GOOGLE_WEB_CLIENT_ID, servidorSocial, SocialEnSesion.googleOculto))
     val googleDisponible: StateFlow<Boolean> = _googleDisponible
+
+    private fun aplicarSocial(c: ConfigSocial) {
+        servidorSocial = c
+        recuerdoSocial.guardar(c)
+        _googleDisponible.value = googleVisible(BuildConfig.GOOGLE_WEB_CLIENT_ID, c, SocialEnSesion.googleOculto)
+    }
 
     /** El servidor quitó la contraseña al ligar Google (correo sin verificar): se avisa una vez. */
     private val _avisoContrasenaQuitada = MutableStateFlow(false)
@@ -1241,19 +1252,31 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     val avisoVersionCerrado: StateFlow<String?> = _avisoVersionCerrado
     private var versionComprobadaEn = 0L
 
+    private var configJob: Job? = null
+
+    /**
+     * Pregunta `app/config`: la versión mínima y qué botones sociales atiende el servidor. Una vez cada 30 min como mucho; si
+     * la última no se pudo leer (sin señal) se vuelve a intentar enseguida y, dentro de la misma llamada, un par de veces más
+     * (a los 3 y a los 8 s) para que Entrar no se quede sin saber qué botones enseñar.
+     */
     fun comprobarVersion() {
         val ahora = System.currentTimeMillis()
-        // Una vez cada 30 min como mucho; si la última no se pudo leer (sin señal) se vuelve a intentar enseguida.
         if (ahora - versionComprobadaEn < 30 * 60_000L) return
-        viewModelScope.launch {
-            try {
-                val raw = api.get("app/config?platform=android&version=${Uri.encode(BuildConfig.VERSION_NAME)}", auth = false)
-                _version.value = parseEstadoDeVersion(raw, appContext.packageName)
-                versionComprobadaEn = System.currentTimeMillis()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Sin señal o error del servidor: no se bloquea nada (se queda lo último que se supo).
+        if (configJob?.isActive == true) return
+        configJob = viewModelScope.launch {
+            for (espera in listOf(0L, 3_000L, 8_000L)) {
+                if (espera > 0) kotlinx.coroutines.delay(espera)
+                try {
+                    val raw = api.pedirConfigDeApp(BuildConfig.VERSION_NAME)
+                    _version.value = parseEstadoDeVersion(raw, appContext.packageName)
+                    parseConfigSocial(raw)?.let(::aplicarSocial)
+                    versionComprobadaEn = System.currentTimeMillis()
+                    return@launch
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Sin señal o error del servidor: no se bloquea nada (se queda lo último que se supo) y no se enciende ningún botón.
+                }
             }
         }
     }
@@ -1492,7 +1515,10 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 }
                 ResultadoEntradaGoogle.Cancelado -> _authUi.value = AuthUi()
                 is ResultadoEntradaGoogle.Falla -> {
-                    if (r.error.ocultarBoton) _googleDisponible.value = false
+                    if (r.error.ocultarBoton) {
+                        SocialEnSesion.googleOculto = true
+                        _googleDisponible.value = false
+                    }
                     _authUi.value = AuthUi(error = r.error.mensaje)
                 }
             }

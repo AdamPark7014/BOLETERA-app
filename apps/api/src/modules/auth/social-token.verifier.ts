@@ -87,6 +87,18 @@ export function parseAudienceList(raw: string | undefined): string[] {
   ];
 }
 
+/**
+ * ¿Este proveedor tiene al menos una audiencia configurada en el entorno? Es lo que decide si «Entrar con Google/Apple»
+ * puede funcionar de verdad. `GET /app/config` lo publica como booleano para que las apps escondan el botón que el
+ * servidor no puede atender (nunca se publican las audiencias). Lee el entorno en cada llamada, no al arrancar.
+ */
+export function isSocialProviderConfigured(
+  provider: SocialProvider,
+  env: NodeJS.ProcessEnv = process.env
+): boolean {
+  return parseAudienceList(env[PROVIDERS[provider].audienceEnv]).length > 0;
+}
+
 /** Google manda booleano; Apple a veces manda la cadena "true". */
 function truthyClaim(value: unknown): boolean {
   return value === true || value === 'true';
@@ -130,7 +142,7 @@ export class SocialTokenVerifier {
   }
 
   isConfigured(provider: SocialProvider): boolean {
-    return this.audiences(provider).length > 0;
+    return isSocialProviderConfigured(provider);
   }
 
   async verify(

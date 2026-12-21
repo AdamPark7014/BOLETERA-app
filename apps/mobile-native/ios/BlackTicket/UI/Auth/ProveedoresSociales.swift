@@ -12,32 +12,86 @@ import UIKit
 //   esquema `com.googleusercontent.apps.<id>` se canjea en `oauth2.googleapis.com/token` por el ID token. El nonce
 //   va en la solicitud y Google lo copia al token.
 
-/// Qué proveedores se ofrecen en esta sesión. Apple siempre (lo exige la tienda si hay Google); Google solo si la
-/// compilación trae su cliente de iOS. Un 503 `SOCIAL_LOGIN_NOT_CONFIGURED` del API esconde el botón de ese proveedor.
+/// Qué proveedores se ofrecen. Un botón se esconde si el servidor dijo `false` en `social` de `GET app/config`, si la
+/// compilación no trae el cliente de iOS de Google, o si al intentar entrar el servidor contestó 503
+/// `SOCIAL_LOGIN_NOT_CONFIGURED` (esto último solo en esta sesión: el servidor puede configurarse después). Sin dato (un
+/// servidor anterior que no manda `social`, sin respuesta de red o primer arranque) el botón SALE: ese servidor puede tener
+/// Google y Apple bien configurados y esconderlos dejaba a Adam sin entrar (20-12-2026). Lo último que dijo el servidor se
+/// recuerda en el teléfono, para que Entrar salga ya armado al abrir la app y no brinque cuando llega la respuesta.
 @MainActor
 @Observable
 final class DisponibilidadSocial {
     static let compartida = DisponibilidadSocial()
 
-    private(set) var google: Bool
-    private(set) var apple: Bool
+    static let claveGoogle = "social_servidor_google"
+    static let claveApple = "social_servidor_apple"
 
-    init(clientIdGoogle: String = Configuracion.googleIosClientId) {
-        self.google = GoogleOAuth.estaConfigurado(clientId: clientIdGoogle)
-        self.apple = true
+    /// Lo que el servidor dijo la última vez que contestó (`nil` = no lo dijo).
+    private(set) var servidor: ConfigSocial
+    /// Los que contestaron 503 al intentar entrar: no salen en esta sesión.
+    private(set) var ocultosEnSesion: Set<ProveedorSocial> = []
+    @ObservationIgnored private let clienteGoogle: Bool
+    @ObservationIgnored private let almacen: UserDefaults
+
+    init(clientIdGoogle: String = Configuracion.googleIosClientId, almacen: UserDefaults = .standard) {
+        self.clienteGoogle = GoogleOAuth.estaConfigurado(clientId: clientIdGoogle)
+        self.almacen = almacen
+        self.servidor = ConfigSocial(
+            google: almacen.object(forKey: DisponibilidadSocial.claveGoogle) as? Bool,
+            apple: almacen.object(forKey: DisponibilidadSocial.claveApple) as? Bool
+        )
     }
+
+    var google: Bool { clienteGoogle && servidor.google != false && !ocultosEnSesion.contains(.google) }
+    var apple: Bool { servidor.apple != false && !ocultosEnSesion.contains(.apple) }
 
     func disponible(_ proveedor: ProveedorSocial) -> Bool {
         proveedor == .google ? google : apple
     }
 
-    func ocultar(_ proveedor: ProveedorSocial) {
-        if proveedor == .google { google = false } else { apple = false }
+    /// Los proveedores que se dibujan, en el orden de la pantalla (Apple arriba). Con `solo` (sesión vencida) únicamente ese.
+    func visibles(solo: ProveedorSocial? = nil) -> [ProveedorSocial] {
+        [ProveedorSocial.apple, ProveedorSocial.google].filter { disponible($0) && (solo == nil || solo == $0) }
     }
 
-    /// Los métodos de reconfirmación que esta compilación sabe usar (la contraseña siempre).
+    /// La respuesta del servidor. Un dato que no trae se olvida (vuelve a «sin dato»: el botón sale).
+    func aplicar(_ config: ConfigSocial) {
+        servidor = config
+        guardar(config.google, DisponibilidadSocial.claveGoogle)
+        guardar(config.apple, DisponibilidadSocial.claveApple)
+    }
+
+    private func guardar(_ valor: Bool?, _ clave: String) {
+        if let valor { almacen.set(valor, forKey: clave) } else { almacen.removeObject(forKey: clave) }
+    }
+
+    /// Pregunta al servidor. Sin señal o con un error se queda lo último que se supo (y, sin nada, los botones salen).
+    /// `true` si el servidor contestó.
+    @discardableResult
+    func refrescar(api: ApiClient) async -> Bool {
+        guard let config = await api.configSocial() else { return false }
+        aplicar(config)
+        return true
+    }
+
+    /// Al abrir Entrar: pregunta y, si no hubo respuesta (sin señal al arrancar), lo vuelve a intentar un par de veces.
+    func refrescarConReintentos(api: ApiClient, esperas: [Double] = [3, 8]) async {
+        if await refrescar(api: api) { return }
+        for espera in esperas {
+            try? await Task.sleep(nanoseconds: UInt64(espera * 1_000_000_000))
+            if Task.isCancelled { return }
+            if await refrescar(api: api) { return }
+        }
+    }
+
+    /// El servidor contestó 503 `SOCIAL_LOGIN_NOT_CONFIGURED` al intentar entrar: ese botón ya no sale en esta sesión.
+    func ocultar(_ proveedor: ProveedorSocial) {
+        ocultosEnSesion.insert(proveedor)
+    }
+
+    /// Los métodos de reconfirmación que esta compilación sabe usar (la contraseña y el código al correo siempre).
     var metodosDeReauth: Set<MetodoReauth> {
-        var metodos: Set<MetodoReauth> = [.contrasena]
+        var metodos: Set<MetodoReauth> = [.contrasena, .codigo]
         if google { metodos.insert(.google) }
         if apple { metodos.insert(.apple) }
         return metodos
@@ -181,7 +235,7 @@ final class ProveedorGoogle: NSObject, ASWebAuthenticationPresentationContextPro
             clientId: clientId, nonce: nonce,
             verificador: CriptoSocial.aleatorio(bytes: 32), estado: CriptoSocial.aleatorio(bytes: 16)
         ) else {
-            return .falla("Entrar con Google todavía no está disponible. Usa tu correo y contraseña.")
+            return .falla(ErroresSociales.mensajeNoDisponible(.google))
         }
         switch await abrir(solicitud) {
         case .cancelado:

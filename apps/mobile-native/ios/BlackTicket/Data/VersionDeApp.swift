@@ -75,6 +75,45 @@ enum VersionDeApp {
     }
 }
 
+/// Lo que el servidor dice de los botones de «Continuar con…» (`social` de `GET app/config`: solo booleanos, nunca los
+/// identificadores). Regla de Adam y del coordinador (20-12-2026): `false` = el botón se esconde; `true` = sale; y SIN el
+/// dato (un servidor anterior que no manda `social`, una respuesta rara, o sin respuesta de red) = sale: ese servidor puede
+/// tener Google y Apple bien configurados. Si al intentar el servidor contesta 503 `SOCIAL_LOGIN_NOT_CONFIGURED`, entonces
+/// sí se esconde y se dice «Entra con tu correo».
+struct ConfigSocial: Equatable {
+    /// `nil` = el servidor no lo dijo.
+    var google: Bool?
+    var apple: Bool?
+
+    /// Un servidor que no manda `social`: no dice nada de ninguno.
+    static let sinDato = ConfigSocial(google: nil, apple: nil)
+
+    func dice(_ proveedor: ProveedorSocial) -> Bool? {
+        proveedor == .google ? google : apple
+    }
+}
+
+extension VersionDeApp {
+    /// Lee `social` de la respuesta de `app/config`. `nil` solo si lo recibido ni siquiera es un objeto JSON (no hay respuesta
+    /// que valga: se queda lo último que se supo). Un objeto sin `social`, o con valores que no son booleanos, deja ese dato
+    /// en `nil` (no lo dijo).
+    static func parsearSocial(_ datos: Data) -> ConfigSocial? {
+        guard let objeto = (try? JSONSerialization.jsonObject(with: datos)) as? [String: Any] else { return nil }
+        guard let social = objeto["social"] as? [String: Any] else { return .sinDato }
+        return ConfigSocial(google: social["google"] as? Bool, apple: social["apple"] as? Bool)
+    }
+}
+
+extension ApiClient {
+    /// Pregunta al API qué proveedores sociales dice atender. Es pública (sin sesión): sirve en la pantalla de Entrar. `nil`
+    /// sin señal o con un error del servidor.
+    func configSocial(version: String = VersionDeApp.versionActual) async -> ConfigSocial? {
+        let consulta: [String: String?] = ["platform": "ios", "version": version]
+        guard let datos = try? await get("app/config", consulta: consulta, auth: false) else { return nil }
+        return VersionDeApp.parsearSocial(datos)
+    }
+}
+
 extension ApiComprador {
     /// Pregunta qué versión mínima pide el API. `nil` sin señal o con un error del servidor: no se bloquea nada.
     func estadoDeVersion(version: String = VersionDeApp.versionActual) async -> EstadoDeVersion? {

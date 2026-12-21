@@ -59,12 +59,18 @@ import mx.boletera.mobile.data.FlujoBaja
 import mx.boletera.mobile.data.LimpiezaLocal
 import mx.boletera.mobile.data.MetodoReauth
 import mx.boletera.mobile.data.PasoBaja
+import mx.boletera.mobile.data.RecuerdoSocial
 import mx.boletera.mobile.data.ServicioCodigo
 import mx.boletera.mobile.data.ResultadoGoogle
 import mx.boletera.mobile.data.SessionStore
+import mx.boletera.mobile.data.SocialEnSesion
+import mx.boletera.mobile.data.almacenSocialDe
 import mx.boletera.mobile.data.fechaCorta
+import mx.boletera.mobile.data.googleVisible
 import mx.boletera.mobile.data.obtenerPruebaDeGoogle
+import mx.boletera.mobile.data.parseConfigSocial
 import mx.boletera.mobile.data.parseNonce
+import mx.boletera.mobile.data.pedirConfigDeApp
 import mx.boletera.mobile.data.pedirTokenDeGoogle
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
@@ -95,7 +101,15 @@ class BajaCuentaViewModel(
     private val api: ApiClient,
 ) : ViewModel() {
 
-    private val googleDisponible = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank()
+    /** Lo último que dijo el servidor de `social`; sin dato, Google sale (ver `googleVisible`). */
+    private val recuerdoSocial = RecuerdoSocial(almacenSocialDe(contexto))
+
+    private fun googleAhora() = googleVisible(BuildConfig.GOOGLE_WEB_CLIENT_ID, recuerdoSocial.leer(), SocialEnSesion.googleOculto)
+
+    private val _googleDisponible = MutableStateFlow(googleAhora())
+
+    /** ¿Se ofrece «Confirmar con Google»? Cambia si llega la respuesta de `app/config` o el servidor contesta 503. */
+    val googleDisponible: StateFlow<Boolean> = _googleDisponible
 
     private val flujo = FlujoBaja(
         servicio = BajaApi(api),
@@ -104,7 +118,11 @@ class BajaCuentaViewModel(
             session.entroConCodigo() -> MetodoReauth.CODIGO
             else -> MetodoReauth.CONTRASENA
         },
-        googleDisponible = googleDisponible,
+        googleDisponible = _googleDisponible.value,
+        alGoogleNoDisponible = {
+            SocialEnSesion.googleOculto = true
+            _googleDisponible.value = false
+        },
         correo = session.userEmail(),
         // Sin sesión: el código se pide por el correo de la cuenta, igual que al entrar.
         servicioCodigo = ServicioCodigo { correo -> api.post("auth/code/request", JSONObject().put("email", correo), auth = false) },
@@ -117,6 +135,23 @@ class BajaCuentaViewModel(
     val limpia: StateFlow<Boolean> = _limpia
 
     private var trabajo: Job? = null
+
+    /** Con la hoja abierta, pregunta de nuevo qué atiende el servidor. Sin respuesta se queda lo que ya había. */
+    fun refrescarSocial() {
+        viewModelScope.launch {
+            try {
+                val c = parseConfigSocial(api.pedirConfigDeApp(BuildConfig.VERSION_NAME)) ?: return@launch
+                recuerdoSocial.guardar(c)
+                val ahora = googleAhora()
+                _googleDisponible.value = ahora
+                flujo.actualizarGoogleDisponible(ahora)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Sin señal o error del servidor: no cambia nada.
+            }
+        }
+    }
 
     fun escribirContrasena(texto: String) = flujo.escribirContrasena(texto)
     fun escribirCodigo(texto: String) = flujo.escribirCodigo(texto)
@@ -182,6 +217,8 @@ fun EliminarCuentaHoja(
     val vm: BajaCuentaViewModel = viewModel(key = "baja-cuenta-$usuario", factory = BajaCuentaViewModel.Factory(contexto))
     val e by vm.estado.collectAsState()
     val limpia by vm.limpia.collectAsState()
+    val googleOk by vm.googleDisponible.collectAsState()
+    LaunchedEffect(Unit) { vm.refrescarSocial() }
     val alcance = rememberCoroutineScope()
     // Mientras se envía, la hoja no se cierra ni con un deslizón ni con «atrás».
     val estado = rememberModalBottomSheetState(
@@ -247,7 +284,7 @@ fun EliminarCuentaHoja(
                     onCancelar = ::cerrar,
                     onSoporte = onSoporte,
                     onCambiarMetodo = vm::cambiarMetodo,
-                    googleDisponible = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank(),
+                    googleDisponible = googleOk,
                 )
             }
         }

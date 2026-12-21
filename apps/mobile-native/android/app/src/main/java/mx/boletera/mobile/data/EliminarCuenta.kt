@@ -106,6 +106,9 @@ sealed interface ResultadoBaja {
     ) : ResultadoBaja
 }
 
+const val MENSAJE_BAJA_GOOGLE_NO_DISPONIBLE =
+    "Confirmar con Google no está disponible por ahora. Confirma con un código que te mandamos a tu correo."
+
 const val MENSAJE_BAJA_SIN_SENAL = "Sin señal. No se eliminó tu cuenta; revisa tu conexión e inténtalo de nuevo."
 
 private fun textoDelServidor(e: ApiException): String? =
@@ -187,10 +190,12 @@ internal fun interpretarBaja(e: Throwable, usada: Reautenticacion? = null): Resu
             MotivoBaja.SIN_METODO,
             "No podemos confirmar tu identidad desde la app. Escribe a soporte para eliminar tu cuenta.",
         ) { it.copy(soloSoporte = true) }
+        // El servidor no atiende a Google: la persona confirma con el código que llega a su correo (el API lo acepta para
+        // toda cuenta sin contraseña), no se queda sin salida.
         codigo == "SOCIAL_LOGIN_NOT_CONFIGURED" -> ResultadoBaja.Rechazada(
             MotivoBaja.GOOGLE_NO_DISPONIBLE,
-            "Confirmar con Google todavía no está disponible. Escribe a soporte para eliminar tu cuenta.",
-            soloSoporte = true,
+            MENSAJE_BAJA_GOOGLE_NO_DISPONIBLE,
+            metodos = listOf(MetodoReauth.CODIGO),
         )
         codigo == "REAUTH_REQUIRED" -> {
             val pedidos = metodosDe(e.body)
@@ -327,18 +332,23 @@ fun interface ServicioCodigo {
  */
 class FlujoBaja(
     private val servicio: ServicioBaja,
-    metodoInicial: MetodoReauth,
-    private val googleDisponible: Boolean,
+    private val metodoInicial: MetodoReauth,
+    googleDisponible: Boolean,
     private val correo: String? = null,
     private val servicioCodigo: ServicioCodigo? = null,
+    /** El servidor dijo que no atiende a Google: su botón deja de salir en toda la app. */
+    private val alGoogleNoDisponible: () -> Unit = {},
 ) {
     private val codigoDisponible = !correo.isNullOrBlank() && servicioCodigo != null
 
+    /** Cambia si llega una respuesta nueva de `app/config` con la hoja ya abierta (`actualizarGoogleDisponible`). */
+    private var googleDisponible: Boolean = googleDisponible
+
     /** Una cuenta que entró con Google en una versión sin Google, o con código sin poder pedirlo, no se queda sin salida. */
-    private val inicial: MetodoReauth = when {
-        metodoInicial == MetodoReauth.GOOGLE && !googleDisponible && codigoDisponible -> MetodoReauth.CODIGO
-        metodoInicial == MetodoReauth.CODIGO && !codigoDisponible -> MetodoReauth.CONTRASENA
-        else -> metodoInicial
+    private fun inicialPara(metodo: MetodoReauth): MetodoReauth = when {
+        metodo == MetodoReauth.GOOGLE && !googleDisponible && codigoDisponible -> MetodoReauth.CODIGO
+        metodo == MetodoReauth.CODIGO && !codigoDisponible -> MetodoReauth.CONTRASENA
+        else -> metodo
     }
 
     private fun estadoDeInicio(metodo: MetodoReauth): EstadoBaja {
@@ -351,8 +361,22 @@ class FlujoBaja(
         )
     }
 
-    private val interno = MutableStateFlow(estadoDeInicio(inicial))
+    private val interno = MutableStateFlow(estadoDeInicio(inicialPara(metodoInicial)))
     val estado: StateFlow<EstadoBaja> = interno.asStateFlow()
+
+    /**
+     * Llegó una respuesta nueva de `app/config` con la hoja abierta. Mientras la persona no haya escrito ni pedido nada, se
+     * vuelve a armar el arranque (por ejemplo, de «código» de vuelta a «Confirmar con Google» si ya se supo que sí funciona).
+     */
+    fun actualizarGoogleDisponible(valor: Boolean) {
+        if (valor == googleDisponible) return
+        googleDisponible = valor
+        interno.update {
+            val intacta = it.paso == PasoBaja.PEDIR_CREDENCIAL && !it.enviando && !it.codigoEnviado && !it.pidiendoCodigo &&
+                it.contrasena.isEmpty() && it.codigo.isEmpty()
+            if (intacta) estadoDeInicio(inicialPara(metodoInicial)) else it
+        }
+    }
 
     fun escribirContrasena(texto: String) {
         interno.update { it.copy(contrasena = texto, errorContrasena = null, mensaje = null) }
@@ -453,7 +477,14 @@ class FlujoBaja(
                         // Cerró el selector: no hay error que mostrar.
                         ResultadoGoogle.Cancelado -> return
                         is ResultadoGoogle.Falla -> {
-                            interno.update { it.copy(mensaje = g.mensaje) }
+                            if (g.noAtendido) {
+                                // El servidor no atiende a Google (ya al pedir el nonce): se sigue con el código al correo.
+                                googleDisponible = false
+                                alGoogleNoDisponible()
+                                cambiarDeMetodo(RECHAZO_GOOGLE_NO_ATENDIDO)
+                            } else {
+                                interno.update { it.copy(mensaje = g.mensaje) }
+                            }
                             return
                         }
                     }
@@ -488,6 +519,12 @@ class FlujoBaja(
                 MotivoBaja.CODIGO_INCORRECTO -> interno.update { it.copy(errorCodigo = r.mensaje) }
                 MotivoBaja.SESION_VENCIDA -> interno.update { it.copy(sesionVencida = true, mensaje = r.mensaje) }
                 MotivoBaja.FALTA_CREDENCIAL -> cambiarDeMetodo(r)
+                MotivoBaja.GOOGLE_NO_DISPONIBLE -> {
+                    // El servidor no atiende a Google: su botón se esconde y se sigue con el código al correo.
+                    googleDisponible = false
+                    alGoogleNoDisponible()
+                    cambiarDeMetodo(r)
+                }
                 else -> interno.update { it.copy(mensaje = r.mensaje, soloSoporte = r.soloSoporte) }
             }
         }
@@ -509,8 +546,8 @@ class FlujoBaja(
             } else {
                 it.copy(
                     metodo = nuevo,
-                    // Con código la hoja ya explica qué hacer: sin cuadro rojo.
-                    mensaje = if (nuevo == MetodoReauth.CODIGO) null else r.mensaje,
+                    // Con código la hoja ya explica qué hacer: sin cuadro rojo (salvo cuando Google dejó de servir: se dice por qué).
+                    mensaje = if (nuevo == MetodoReauth.CODIGO && r.motivo != MotivoBaja.GOOGLE_NO_DISPONIBLE) null else r.mensaje,
                     contrasena = "", codigo = "", codigoEnviado = false, errorCodigo = null,
                     paso = PasoBaja.PEDIR_CREDENCIAL,
                 )
@@ -519,6 +556,12 @@ class FlujoBaja(
     }
 
     companion object {
+        private val RECHAZO_GOOGLE_NO_ATENDIDO = ResultadoBaja.Rechazada(
+            MotivoBaja.GOOGLE_NO_DISPONIBLE,
+            MENSAJE_BAJA_GOOGLE_NO_DISPONIBLE,
+            metodos = listOf(MetodoReauth.CODIGO),
+        )
+
         const val MENSAJE_SIN_CORREO =
             "No encontramos el correo de tu cuenta. Escribe a soporte para eliminarla."
 

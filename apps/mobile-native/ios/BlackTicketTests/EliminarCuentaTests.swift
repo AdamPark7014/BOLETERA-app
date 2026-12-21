@@ -223,11 +223,17 @@ final class BajaLogicaTests: XCTestCase {
         XCTAssertTrue(rechazoDe(errorDeApi(403, "NO_REAUTH_METHOD")).soloSoporte)
     }
 
-    func testGoogleSinConfigurarEnElServidorMandaASoporte() {
+    func testGoogleOAppleSinConfigurarEnElServidorOfrecenElCodigoAlCorreo() {
+        // 20-12-2026: nadie se queda sin forma de confirmar. Ya no se manda a soporte: se ofrece el código al correo.
         let r = rechazoDe(errorDeApi(503, "SOCIAL_LOGIN_NOT_CONFIGURED"), usada: conApple)
         XCTAssertEqual(r.motivo, .proveedorNoDisponible)
-        XCTAssertTrue(r.soloSoporte)
+        XCTAssertFalse(r.soloSoporte)
+        XCTAssertEqual(r.metodos, [.codigo])
+        XCTAssertEqual(r.proveedor, .apple)
         XCTAssertTrue(r.mensaje.contains("Apple"))
+        XCTAssertTrue(r.mensaje.contains("código"))
+        let google = rechazoDe(errorDeApi(503, "SOCIAL_LOGIN_NOT_CONFIGURED"), usada: conGoogle)
+        XCTAssertEqual(google.proveedor, .google)
     }
 
     func testSoloUn401EsUnaSesionVencida() {
@@ -431,13 +437,67 @@ final class FlujoBajaTests: XCTestCase {
         XCTAssertEqual(flujo.estado.mensaje, "Sin conexión.")
     }
 
-    func testSiLaVersionNoPuedeConfirmarConSuProveedorSoloQuedaSoporte() async {
+    func testSiLaCuentaEntrabaConUnProveedorQueYaNoSeAtiendeSeOfreceElCodigoAlCorreo() async {
+        // Antes: «solo soporte». Ahora una cuenta de Google cuyo botón se escondió confirma con el código del correo.
         let servicio = ServicioBajaFalso([])
         let flujo = FlujoBaja(servicio: servicio, metodoInicial: .google, disponibles: [])
-        XCTAssertTrue(flujo.estado.soloSoporte)
-        XCTAssertTrue(flujo.estado.mensaje?.contains("Google") ?? false)
+        XCTAssertEqual(flujo.estado.metodo, .codigo)
+        XCTAssertTrue(flujo.estado.ofreceCodigo)
+        XCTAssertFalse(flujo.estado.soloSoporte)
+        XCTAssertNil(flujo.estado.mensaje)
+        let apple = FlujoBaja(servicio: servicio, metodoInicial: .apple, disponibles: [.google])
+        XCTAssertEqual(apple.estado.metodo, .codigo)
+        // Con su proveedor disponible sigue como siempre.
+        let conGoogle = FlujoBaja(servicio: servicio, metodoInicial: .google, disponibles: [.google])
+        XCTAssertEqual(conGoogle.estado.metodo, .google)
+        XCTAssertFalse(conGoogle.estado.soloSoporte)
+    }
+
+    func testElCodigoDeUnaCuentaDeGoogleEscondidoSePideYSeEnviaConElCorreoDeLaCuenta() async {
+        let servicio = ServicioBajaFalso([.success(.eliminada(boletosPerdidos: 0))])
+        let flujo = FlujoBaja(servicio: servicio, metodoInicial: .google, disponibles: [])
         await flujo.confirmar(obtenerPrueba: sinProveedor)
+        XCTAssertTrue(flujo.estado.codigoPedido, "el primer toque manda el código al correo")
         XCTAssertTrue(servicio.llamadas.isEmpty)
+        flujo.escribirCodigo("123456")
+        await flujo.confirmar(obtenerPrueba: sinProveedor)
+        XCTAssertEqual(flujo.estado.paso, .eliminada)
+    }
+
+    func testUnProveedorQueElServidorNoAtiendeCambiaALaMarchaAlCodigoYEscondeElBoton() async {
+        var escondidos: [ProveedorSocial] = []
+        let servicio = ServicioBajaFalso([
+            .success(.rechazada(RechazoBaja(
+                motivo: .proveedorNoDisponible, mensaje: "Confirmar con Google no está disponible por ahora.",
+                metodos: [.codigo], proveedor: .google
+            ))),
+        ])
+        let flujo = FlujoBaja(
+            servicio: servicio, metodoInicial: .google, disponibles: [.google],
+            alProveedorNoDisponible: { escondidos.append($0) }
+        )
+        await flujo.confirmar(obtenerPrueba: { proveedor in
+            .listo(PruebaSocial(proveedor: proveedor, idToken: "t", nonce: "n"))
+        })
+        XCTAssertEqual(escondidos, [.google])
+        XCTAssertEqual(flujo.estado.metodo, .codigo)
+        XCTAssertTrue(flujo.estado.ofreceCodigo)
+        XCTAssertFalse(flujo.estado.soloSoporte)
+        XCTAssertNotNil(flujo.estado.mensaje)
+    }
+
+    func testSiLlegaLaRespuestaDelServidorConLaHojaAbiertaYSinTocarNadaSeVuelveAArmar() {
+        let servicio = ServicioBajaFalso([])
+        let flujo = FlujoBaja(servicio: servicio, metodoInicial: .google, disponibles: [])
+        XCTAssertEqual(flujo.estado.metodo, .codigo)
+        flujo.actualizarDisponibles([.google])
+        XCTAssertEqual(flujo.estado.metodo, .google, "ya se supo que Google sí funciona")
+        // Si la persona ya empezó a escribir, no se le cambia el método bajo los dedos.
+        let escribiendo = FlujoBaja(servicio: servicio, metodoInicial: .google, disponibles: [])
+        escribiendo.escribirCodigo("12")
+        escribiendo.actualizarDisponibles([.google])
+        XCTAssertEqual(escribiendo.estado.metodo, .codigo)
+        XCTAssertEqual(escribiendo.estado.codigo, "12")
     }
 
     func testElApiPuedePedirOtraFormaDeConfirmar() async {

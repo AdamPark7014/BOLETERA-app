@@ -72,7 +72,7 @@ internal fun mensajeDeErrorDeGoogle(e: GetCredentialException): String = when (e
     is NoCredentialException ->
         "No encontramos una cuenta de Google en este teléfono. Agrégala en Ajustes y vuelve a intentarlo."
     is GetCredentialProviderConfigurationException, is GetCredentialUnsupportedException ->
-        "Este teléfono no puede usar Google para entrar. Usa tu correo y contraseña."
+        "Este teléfono no puede usar Google para entrar. Entra con tu correo: te mandamos un código."
     is GetCredentialInterruptedException ->
         "Se interrumpió la conexión con Google. Inténtalo de nuevo."
     else -> "No pudimos abrir Google. Inténtalo de nuevo."
