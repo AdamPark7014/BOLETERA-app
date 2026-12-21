@@ -317,4 +317,23 @@ final class V4InicioBoletoTests: XCTestCase {
         """
         XCTAssertNil(try JSONDecoder().decode(EventoCatalogo.self, from: Data(ninguna.utf8)).timezone)
     }
+
+    // MARK: Cartel en tableta
+
+    func testElCartelDeLaTarjetaCreceSoloEnTableta() {
+        XCTAssertEqual(V4InicioBoletoLogica.escalaDelCartel(altoExtra: 0), 1)
+        XCTAssertEqual(V4InicioBoletoLogica.escalaDelCartel(altoExtra: -38), 1)
+        // Tableta horizontal (44 pt de más): crece, sin pasar de 1.8.
+        let horizontal: CGFloat = V4InicioBoletoLogica.escalaDelCartel(altoExtra: 44)
+        XCTAssertGreaterThan(horizontal, 1.5)
+        XCTAssertLessThanOrEqual(horizontal, 1.8)
+        // Tableta vertical (78 pt de más): el tope.
+        XCTAssertEqual(V4InicioBoletoLogica.escalaDelCartel(altoExtra: 78), 1.8)
+        // El cartel más grande sigue cabiendo en la cabeza de la tarjeta (247 pt + lo que crece, menos los 32 pt de aire).
+        for extra in [CGFloat(44), CGFloat(78)] {
+            let alto: CGFloat = 123 * V4InicioBoletoLogica.escalaDelCartel(altoExtra: extra)
+            XCTAssertLessThanOrEqual(alto + 32, 208 + extra)
+        }
+    }
+
 }

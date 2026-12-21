@@ -144,6 +144,13 @@ enum V4PortadaModo: Equatable {
 }
 
 enum V4InicioBoletoLogica {
+
+    /// Cuánto crece el cartel chico de la tarjeta del boleto: 1 en teléfono (la maqueta 47), hasta 1.8 en tableta, donde la tarjeta mide
+    /// 440 a 474 pt y el cartel de 92 × 123 dejaba un hueco entre el título y la cuenta regresiva. Con `altoExtra` negativo o cero no crece.
+    static func escalaDelCartel(altoExtra: CGFloat) -> CGFloat {
+        guard altoExtra > 0 else { return 1 }
+        return min(1.8, 1 + altoExtra / 60)
+    }
     // MARK: Qué funciones se enseñan
 
     /// Las funciones con boleto vigente que no han pasado ni se cancelaron, la más cercana en hora primero (se mide hacia los dos lados:

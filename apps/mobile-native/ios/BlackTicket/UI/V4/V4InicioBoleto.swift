@@ -20,6 +20,7 @@ struct V4InicioBoleto: View {
     @Environment(\.medidasComprador) private var medidas
     @Environment(\.accessibilityReduceMotion) private var sinMovimiento
     @Environment(\.openURL) private var abrirURL
+    @Environment(\.v4AltoExtraHeroe) private var altoExtraDelHeroe
     @Environment(CompradorNavegacion.self) private var nav
     let carteras: [Wallet]
     let eventos: [EventoCatalogo]
@@ -95,7 +96,8 @@ struct V4InicioBoleto: View {
             return V4Imagen.fuente(ficha, variante: variante, ancho: Adaptable.esLetraGrande(tamanoDeLetra) ? ancho : 252, escala: escala)
         case .cartel:
             let variante: String = ficha.artwork.flatMap { (a: EventoArte) -> String? in V4InicioBoletoLogica.varianteDeCartel(a) } ?? "poster"
-            return V4Imagen.fuente(ficha, variante: variante, ancho: Adaptable.esLetraGrande(tamanoDeLetra) ? ancho : 92, escala: escala)
+            let anchoDelCartel: CGFloat = 92 * V4InicioBoletoLogica.escalaDelCartel(altoExtra: altoExtraDelHeroe)
+            return V4Imagen.fuente(ficha, variante: variante, ancho: Adaptable.esLetraGrande(tamanoDeLetra) ? ancho : anchoDelCartel, escala: escala)
         case .banda:
             let variante: String = ["web", "banner", "tablet"].first(where: { (v: String) -> Bool in ficha.artwork?.archivo(v) != nil }) ?? "web"
             return V4Imagen.fuente(ficha, variante: variante, ancho: ancho, escala: escala)
@@ -292,13 +294,16 @@ struct V4TarjetaConBoleto: View {
             .padding(.top, V4Espacio.s5)
             .padding(.bottom, V4Espacio.s3)
         case .cartel:
+            // En tableta la tarjeta crece y el cartel crece con ella (hasta 1.8 veces): no queda un hueco entre el título y la cuenta.
+            let factor: CGFloat = V4InicioBoletoLogica.escalaDelCartel(altoExtra: altoExtra)
+            let anchoDelCartel: CGFloat = 92 * factor
             HStack(alignment: .top, spacing: V4Espacio.s3) {
                 V4Arte(fuente, glifo: glifo)
-                    .frame(width: 92, height: 123)
+                    .frame(width: anchoDelCartel, height: 123 * factor)
                     .clipShape(RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous).strokeBorder(Color.white.opacity(0.18), lineWidth: 1))
                     .shadow(color: Color.black.opacity(0.35), radius: 10, x: 0, y: 8)
-                bloqueDeTexto(columna: ancho - 92 - V4Espacio.s3 - 2 * V4Espacio.s5)
+                bloqueDeTexto(columna: ancho - anchoDelCartel - V4Espacio.s3 - 2 * V4Espacio.s5)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, V4Espacio.s5)
