@@ -106,6 +106,54 @@ enum V4AdminLogica {
         return "\(verbo) \(cosas) \(publicado ? "por corregir" : "para publicar")"
     }
 
+    /// Las iniciales del círculo de una orden: la primera letra de las dos primeras palabras («Ana López Pérez» → «AL»); con una sola
+    /// palabra, una letra. Sin letras («—», un número), «?».
+    static func inicialesDeOrden(_ nombre: String) -> String {
+        let palabras: [Substring] = nombre
+            .split(whereSeparator: { (c: Character) -> Bool in c == " " || c == "\n" || c == "\t" })
+            .filter { (p: Substring) -> Bool in p.first?.isLetter ?? false }
+        guard !palabras.isEmpty else { return "?" }
+        return palabras.prefix(2).map { (p: Substring) -> String in String(p.prefix(1)) }.joined().uppercased()
+    }
+
+    private static let mesesCortos: [String] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+    /// Cuándo se hizo una orden, en hora de México y con el reloj de 24 horas: «hoy 21:36», «ayer 18:05», «14 dic 18:05».
+    static func cuandoDeOrden(_ fecha: Date, ahora: Date = Date()) -> String {
+        var calendario: Calendar = Calendar(identifier: .gregorian)
+        calendario.timeZone = Formato.zona
+        let reloj: DateComponents = calendario.dateComponents([.hour, .minute], from: fecha)
+        let hora: String = String(format: "%02d:%02d", reloj.hour ?? 0, reloj.minute ?? 0)
+        let dias: Int = calendario.dateComponents(
+            [.day], from: calendario.startOfDay(for: fecha), to: calendario.startOfDay(for: ahora)).day ?? 0
+        if dias == 0 { return "hoy \(hora)" }
+        if dias == 1 { return "ayer \(hora)" }
+        let dia: DateComponents = calendario.dateComponents([.day, .month], from: fecha)
+        let mes: String = mesesCortos[min(max((dia.month ?? 1) - 1, 0), 11)]
+        return "\(dia.day ?? 1) \(mes) \(hora)"
+    }
+
+    /// El lugar de una zona en la rampa de colores del evento: 0 = la más cara; con más zonas que colores, las baratas repiten el último.
+    static func puestoDeZona(precio: Double, entre precios: [Double]) -> Int {
+        let distintos: [Double] = Array(Set(precios)).sorted { (a: Double, b: Double) -> Bool in a > b }
+        guard let lugar = distintos.firstIndex(of: precio) else { return 0 }
+        return min(lugar, 3)
+    }
+
+    /// El estado de un evento en palabras de la maqueta: «En venta» (programado), «En curso», «Borrador»…, con su tono. El tono de
+    /// «Borrador» es neutro (gris), no ámbar: un borrador no es una alerta.
+    static func estadoDelEvento(_ estado: String?) -> (texto: String, tono: V4TonoChip) {
+        switch (estado ?? "").uppercased() {
+        case "SCHEDULED": return ("En venta", .ok)
+        case "LIVE": return ("En curso", .ok)
+        case "DRAFT": return ("Borrador", .neutro)
+        case "COMPLETED": return ("Terminado", .neutro)
+        case "CANCELLED": return ("Cancelado", .malo)
+        case "RESCHEDULED": return ("Reprogramado", .aviso)
+        default: return (AdminEtiquetas.estadoEvento(estado), V4AdminLogica.tonoChip(AdminEtiquetas.tonoEvento(estado)))
+        }
+    }
+
     /// La fuente de arte de un evento del admin: la variante que pide la pantalla y, sin `artwork`, la imagen de siempre.
     static func fuenteDeArte(
         arte: EventoArte?, imagen: String?, variante: String, ancho: CGFloat, escala: CGFloat, conTitulo: Bool = false
@@ -571,6 +619,65 @@ struct V4AdminChipFiltro: View {
     }
 }
 
+// MARK: Chip con menú
+
+/// El chip «Estado ⌄»: abre un menú del sistema con sus opciones. Puesto (`activo`) lleva tinta y el valor elegido en lugar del nombre.
+struct V4AdminChipMenu<Opciones: View>: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    var activo = false
+    var identificador: String = ""
+    var accesibilidad: String? = nil
+    @ViewBuilder var opciones: () -> Opciones
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        Menu {
+            opciones()
+        } label: {
+            HStack(spacing: V4Espacio.s1) {
+                Text(titulo)
+                    .font(V4Rol.etiqueta.font)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                V4Glifo("caret-down", .negrita, tam: 12)
+            }
+            .foregroundStyle(activo ? c.onInk : c.tx)
+            .padding(.horizontal, V4Espacio.s4)
+            .frame(minHeight: V4Espacio.toqueMinimo)
+            .frame(maxWidth: 220)
+            .background {
+                if activo {
+                    Capsule(style: .continuous).fill(c.ink)
+                } else {
+                    Capsule(style: .continuous).fill(c.card).v4Sombra(1, radio: 22, c)
+                }
+            }
+            .contentShape(Capsule(style: .continuous))
+        }
+        .accessibilityLabel(accesibilidad ?? titulo)
+        .accessibilityIdentifier(identificador)
+        .accessibilityAddTraits(activo ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+    }
+}
+
+/// Una opción de un menú: con la palomita si es la elegida.
+struct V4AdminOpcionMenu: View {
+    let titulo: String
+    let elegida: Bool
+    let accion: () -> Void
+
+    var body: some View {
+        Button(action: accion) {
+            if elegida {
+                Label(titulo, systemImage: "checkmark")
+            } else {
+                Text(titulo)
+            }
+        }
+    }
+}
+
 // MARK: Cartel del evento
 
 /// El cartel (3:4) de un evento del admin: el arte anclado por su punto focal y, si se pide, una franja negra abajo con el día y el mes
@@ -615,5 +722,135 @@ struct V4AdminCartel: View {
         .frame(width: ancho, height: alto)
         .clipShape(RoundedRectangle(cornerRadius: radio, style: .continuous))
         .accessibilityHidden(true)
+    }
+}
+
+
+// MARK: Tile de color
+
+/// El cuadrado de color con un glifo blanco (módulos de «Editar evento», mosaicos del Resumen): el mismo lenguaje de los íconos de
+/// módulo del sistema, con el color de su grupo. Los íconos de módulo definitivos llegan aparte; esto no los reemplaza.
+struct V4AdminTile: View {
+    let glifo: String
+    let color: Color
+    var lado: CGFloat = 40
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: lado * V4Radio.tile, style: .continuous)
+            .fill(color)
+            .frame(width: lado, height: lado)
+            .overlay {
+                V4Glifo(glifo, .relleno, tam: lado * 0.52)
+                    .foregroundStyle(Color.white)
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: Fila de acción
+
+/// Una fila de lista con su tile, título, una línea de apoyo y la flecha. `aviso` va debajo en rojo («Falta la ventana de venta»);
+/// `peligro` pone el título en rojo (Cancelar evento). Sin `accion` la fila solo informa y no lleva flecha.
+struct V4AdminFila: View {
+    @Environment(\.piel) private var piel
+    let glifo: String
+    let color: Color
+    let titulo: String
+    var detalle: String? = nil
+    var aviso: String? = nil
+    var peligro = false
+    var identificador: String = ""
+    var accion: (() -> Void)? = nil
+
+    var body: some View {
+        if let accion {
+            Button {
+                Haptica.toque(.light)
+                accion()
+            } label: {
+                contenido
+            }
+            .buttonStyle(V4EstiloPulsado(hundimiento: 0.985))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(etiquetaAccesible)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier(identificador)
+        } else {
+            contenido
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(etiquetaAccesible)
+                .accessibilityIdentifier(identificador)
+        }
+    }
+
+    private var etiquetaAccesible: String {
+        [titulo, detalle ?? "", aviso ?? ""].filter { (t: String) -> Bool in !t.isEmpty }.joined(separator: ", ")
+    }
+
+    private var contenido: some View {
+        let c: V4Colores = piel.v4
+        return HStack(spacing: V4Espacio.s3) {
+            V4AdminTile(glifo: glifo, color: color, lado: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titulo)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(peligro ? c.bad : c.tx)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detalle, !detalle.isEmpty {
+                    Text(detalle)
+                        .font(V4Rol.meta.font)
+                        .foregroundStyle(c.tx3)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let aviso, !aviso.isEmpty {
+                    HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s1) {
+                        Circle().fill(c.bad).frame(width: 6, height: 6).accessibilityHidden(true)
+                        Text(aviso)
+                            .font(V4Rol.meta.font)
+                            .foregroundStyle(c.bad)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if accion != nil {
+                V4Glifo("caret-right", .regular, tam: 18)
+                    .foregroundStyle(c.tx3)
+            }
+        }
+        .padding(.horizontal, V4Espacio.s4)
+        .padding(.vertical, V4Espacio.s3)
+        .frame(minHeight: 68)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Una tarjeta con filas separadas por un filete (la lista de «Evento», «Venta», «Más»).
+struct V4AdminGrupo<Contenido: View>: View {
+    @Environment(\.piel) private var piel
+    @ViewBuilder var contenido: () -> Contenido
+
+    var body: some View {
+        V4Tarjeta(relleno: 0) {
+            VStack(spacing: 0) {
+                contenido()
+            }
+        }
+    }
+}
+
+/// El filete entre dos filas de un grupo, alineado con el texto (no con el tile).
+struct V4AdminFilete: View {
+    @Environment(\.piel) private var piel
+    var sangria: CGFloat = 76
+
+    var body: some View {
+        Rectangle()
+            .fill(piel.v4.line)
+            .frame(height: 1)
+            .padding(.leading, sangria)
     }
 }

@@ -1,0 +1,517 @@
+import SwiftUI
+
+// «Órdenes» en el sistema v4 (maqueta `32-ordenes`): el título, el buscador, los filtros como chips con menú (Estado, Canal, Evento,
+// Fecha) y la lista de «Últimas órdenes» en tarjetas con el círculo de iniciales teñido con el color del evento, el nombre y el total,
+// el evento, el canal con su ícono, cuándo y cuántos boletos, el folio en letra de código y el estado como chip. Mismos datos, mismos
+// filtros (los reales del API: estado, canal, evento y fecha), mismas hojas y mismos identificadores que `AdminOrdenesView`, que se
+// conserva para el panel de la tableta. El detalle de una orden sigue siendo `AdminOrdenDetalleView`.
+
+@MainActor
+struct V4AdminOrdenesView: View {
+    let modelo: AdminOrdenesModelo
+    /// Para el filtro de evento y para teñir cada orden con el color de su evento.
+    let eventos: AdminEventosModelo
+    /// «Buscar» desde Hoy abre esta pestaña con el cursor ya en el buscador.
+    @Binding var enfocarBusqueda: Bool
+    /// El título «Órdenes» lo pone la pieza de afuera (la que lleva Órdenes · Reembolsos · Compradores).
+    var tituloAfuera = false
+
+    @Environment(\.api) private var api
+    @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    @State private var ordenAbierta: AdminOrdenFila?
+    @FocusState private var campoEnfocado: Bool
+
+    private var busquedaEnlazada: Binding<String> {
+        Binding<String>(
+            get: { modelo.busqueda },
+            set: { (nuevo: String) in modelo.busqueda = nuevo })
+    }
+
+    /// El matiz del arte de cada evento, por id: lo que tiñe el círculo de cada orden.
+    private var matizPorEvento: [String: Double] {
+        var mapa: [String: Double] = [:]
+        for evento in eventos.lista.valor ?? [] {
+            if let matiz = evento.artwork?.matiz { mapa[evento.id] = matiz }
+        }
+        return mapa
+    }
+
+    var body: some View {
+        NavigationStack {
+            V4AdminPagina {
+                if !tituloAfuera {
+                    V4AdminTitulo(titulo: "Órdenes", identificador: "admin.ordenes.titulo") { EmptyView() }
+                }
+                VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                    V4AdminBusqueda(
+                        placeholder: "Folio, nombre o correo", texto: busquedaEnlazada,
+                        identificador: "admin-ordenes-busqueda", identificadorBorrar: "admin-ordenes-busqueda-borrar",
+                        enfoque: $campoEnfocado)
+                    filtros
+                }
+                contenido
+            }
+            .refreshable { await modelo.recargar(api: api) }
+            .toolbar(.hidden, for: .navigationBar)
+            .task(id: modelo.consulta) {
+                await modelo.alCambiarConsulta(api: api)
+            }
+            .task {
+                await enfocarSiHaceFalta()
+            }
+            .onChange(of: enfocarBusqueda) { _, nuevo in
+                if nuevo { Task { await enfocarSiHaceFalta() } }
+            }
+            .sheet(item: $ordenAbierta) { (fila: AdminOrdenFila) in
+                AdminOrdenDetalleView(fila: fila, alCambiar: {
+                    Task { await modelo.recargar(api: api) }
+                })
+            }
+        }
+    }
+
+    /// Da un momento a que la pestaña termine de aparecer y entonces pone el cursor en el buscador.
+    private func enfocarSiHaceFalta() async {
+        guard enfocarBusqueda else { return }
+        try? await Task.sleep(nanoseconds: 350_000_000)
+        campoEnfocado = true
+        enfocarBusqueda = false
+    }
+
+    // MARK: Filtros
+
+    private var filtros: some View {
+        let consulta: AdminOrdenesConsulta = modelo.consulta
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: V4Espacio.s2) {
+                menuDeEstado
+                menuDeCanal
+                menuDeEvento
+                menuDeFecha
+                if let zona = consulta.zona {
+                    V4AdminChipFiltro(titulo: "Zona: \(zona.nombre) ✕", activo: true) { modelo.zona = nil }
+                        .accessibilityLabel("Quitar la zona \(zona.nombre)")
+                }
+                if consulta.cantidadDeFiltros > 0 {
+                    Button {
+                        Haptica.toque(.light)
+                        modelo.quitarFiltros()
+                    } label: {
+                        Text("Quitar filtros")
+                            .font(V4Rol.etiqueta.font)
+                            .foregroundStyle(piel.v4.info)
+                            .padding(.horizontal, V4Espacio.s3)
+                            .frame(minHeight: V4Espacio.toqueMinimo)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        // Los chips llegan hasta el borde de la pantalla al desplazarse, no hasta el margen.
+        .padding(.horizontal, -V4Espacio.margen)
+        .contentMargins(.horizontal, V4Espacio.margen, for: .scrollContent)
+    }
+
+    private var menuDeEstado: some View {
+        V4AdminChipMenu(
+            titulo: modelo.filtro == .todas ? "Estado" : modelo.filtro.titulo, activo: modelo.filtro != .todas,
+            identificador: "admin-ordenes-estado", accesibilidad: "Estado de la orden"
+        ) {
+            ForEach(AdminFiltroEstado.allCases, id: \.id) { (filtro: AdminFiltroEstado) in
+                V4AdminOpcionMenu(titulo: filtro.titulo, elegida: filtro == modelo.filtro) {
+                    modelo.filtro = filtro
+                }
+            }
+        }
+    }
+
+    private var menuDeCanal: some View {
+        V4AdminChipMenu(
+            titulo: modelo.canal.map { (c: String) -> String in AdminEtiquetas.canal(c) } ?? "Canal", activo: modelo.canal != nil,
+            identificador: "admin-ordenes-canal", accesibilidad: "Canal de venta"
+        ) {
+            V4AdminOpcionMenu(titulo: "Todos los canales", elegida: modelo.canal == nil) {
+                modelo.canal = nil
+            }
+            ForEach(AdminEtiquetas.canalesFiltro, id: \.self) { (canal: String) in
+                V4AdminOpcionMenu(titulo: AdminEtiquetas.canal(canal), elegida: modelo.canal == canal) {
+                    modelo.canal = canal
+                }
+            }
+        }
+    }
+
+    private var menuDeEvento: some View {
+        let lista: [AdminEvento] = eventos.lista.valor ?? []
+        return V4AdminChipMenu(
+            titulo: modelo.evento?.titulo ?? "Evento", activo: modelo.evento != nil,
+            identificador: "admin-ordenes-evento", accesibilidad: "Evento"
+        ) {
+            if lista.isEmpty {
+                Text(eventos.lista.estado.estaCargando ? "Cargando eventos…" : "No hay eventos para elegir.")
+            } else {
+                V4AdminOpcionMenu(titulo: "Todos los eventos", elegida: modelo.evento == nil) {
+                    modelo.evento = nil
+                    modelo.zona = nil
+                }
+                ForEach(lista, id: \.id) { (evento: AdminEvento) in
+                    V4AdminOpcionMenu(titulo: evento.titulo, elegida: modelo.evento?.id == evento.id) {
+                        if modelo.evento?.id != evento.id { modelo.zona = nil }
+                        modelo.evento = AdminEventoFiltro(id: evento.id, titulo: evento.titulo)
+                    }
+                }
+            }
+        }
+    }
+
+    private var menuDeFecha: some View {
+        V4AdminChipMenu(
+            titulo: modelo.rango == .cualquiera ? "Fecha" : modelo.rango.titulo, activo: modelo.rango != .cualquiera,
+            identificador: "admin-ordenes-fecha", accesibilidad: "Fecha de la orden"
+        ) {
+            ForEach(AdminRangoFecha.allCases) { (rango: AdminRangoFecha) in
+                V4AdminOpcionMenu(titulo: rango.titulo, elegida: rango == modelo.rango) {
+                    modelo.rango = rango
+                }
+            }
+        }
+    }
+
+    // MARK: Lista
+
+    @ViewBuilder private var contenido: some View {
+        V4AdminCarga(
+            pantalla: modelo.lista,
+            textoCargando: "Cargando órdenes…",
+            detalleSinPermiso: "Tu rol no puede ver las órdenes. Las ventas del día sí las ves en la pestaña Hoy.",
+            reintentar: { Task { await modelo.recargar(api: api) } }
+        ) { (_: [AdminOrdenFila]) in
+            contenidoLista
+        }
+    }
+
+    @ViewBuilder private var contenidoLista: some View {
+        VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+            avisos
+            let filas: [AdminOrdenFila] = modelo.visibles
+            if filas.isEmpty {
+                vacio
+            } else {
+                VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+                    V4AdminTituloSeccion(
+                        titulo: modelo.consulta.esVacia ? "Últimas órdenes" : "Resultados",
+                        detalle: PromotorTexto.ordenes(filas.count))
+                    tarjetas(filas)
+                }
+                pie
+            }
+        }
+    }
+
+    private func tarjetas(_ filas: [AdminOrdenFila]) -> some View {
+        let matices: [String: Double] = matizPorEvento
+        return LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 340), spacing: V4Espacio.s3, alignment: .top)], spacing: V4Espacio.s3
+        ) {
+            ForEach(filas, id: \.id) { (fila: AdminOrdenFila) in
+                V4AdminOrdenTarjeta(fila: fila, matiz: fila.eventoId.flatMap { (id: String) -> Double? in matices[id] }) {
+                    ordenAbierta = fila
+                }
+                .onAppear {
+                    if fila.id == filas.last?.id {
+                        Task { await modelo.cargarMas(api: api) }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var avisos: some View {
+        if modelo.cargandoConsulta {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 28)
+                .accessibilityLabel("Actualizando")
+        }
+        if let aviso = modelo.avisoFiltroLocal {
+            V4AdminNota(texto: aviso, tono: .info)
+        }
+        // Nunca se enseña el aviso crudo del servidor: solo se dice el periodo en palabras y se ofrece ampliarlo.
+        if AdminPeriodoOrdenes.mostrarFranja(avisos: modelo.avisos, consulta: modelo.consulta) {
+            franjaDelPeriodo
+        }
+    }
+
+    private var franjaDelPeriodo: some View {
+        let c: V4Colores = piel.v4
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: V4Espacio.s2) {
+                Text(AdminPeriodoOrdenes.texto).font(V4Rol.meta.font).foregroundStyle(c.tx3)
+                enlaceDeAmpliar
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(AdminPeriodoOrdenes.texto).font(V4Rol.meta.font).foregroundStyle(c.tx3)
+                enlaceDeAmpliar
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var enlaceDeAmpliar: some View {
+        Button {
+            Haptica.toque(.light)
+            modelo.rango = .todoElHistorial
+        } label: {
+            Text(AdminPeriodoOrdenes.botonAmpliar)
+                .font(V4Rol.etiqueta.font)
+                .foregroundStyle(piel.v4.info)
+                .underline()
+                .frame(minHeight: V4Espacio.toqueMinimo, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Busca en todas las órdenes, no solo en las de los últimos 90 días")
+    }
+
+    /// Lo que va debajo de la lista: girador, error al paginar o el final.
+    @ViewBuilder private var pie: some View {
+        let c: V4Colores = piel.v4
+        if modelo.cargandoMas {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: V4Espacio.toque)
+                .accessibilityLabel("Cargando más órdenes")
+        } else if let error = modelo.errorMas {
+            V4AdminAvisoActualizar(texto: "No se pudieron cargar más órdenes. \(error)") {
+                Task { await modelo.cargarMas(api: api) }
+            }
+        } else if !modelo.hayMas {
+            Text("Eso es todo: \(Formato.entero(modelo.cargadas)) órdenes cargadas")
+                .font(V4Rol.meta.font)
+                .foregroundStyle(c.tx3)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity, minHeight: V4Espacio.toque)
+        }
+    }
+
+    /// Lo que dice la lista cuando no hay nada: «Nada con «x»» si lo que no apareció fue un texto, y nunca culpa a «los filtros»
+    /// cuando no hay ninguno puesto (frases en `AdminOrdenesTexto`, gemelas de Android).
+    @ViewBuilder private var vacio: some View {
+        let mensaje: (titulo: String, detalle: String) = AdminOrdenesTexto.mensajeVacias(modelo.consulta)
+        let accion: (titulo: String?, accion: (() -> Void)?) = accionVacio
+        V4AdminMensaje(
+            glifo: modelo.consulta.esVacia ? "receipt" : "magnifying-glass", titulo: mensaje.titulo, detalle: mensaje.detalle,
+            accionTitulo: accion.titulo, accion: accion.accion)
+    }
+
+    /// Con más páginas por pedir se ofrece «Buscar en más órdenes»; si no, quitar los filtros o actualizar.
+    private var accionVacio: (titulo: String?, accion: (() -> Void)?) {
+        if modelo.hayMas {
+            let pedir: () -> Void = { Task { await modelo.cargarMas(api: api) } }
+            return ("Buscar en más órdenes", pedir)
+        }
+        if modelo.consulta.cantidadDeFiltros > 0 {
+            let quitar: () -> Void = { modelo.quitarFiltros() }
+            return ("Quitar filtros", quitar)
+        }
+        if modelo.consulta.esVacia {
+            let actualizar: () -> Void = { Task { await modelo.recargar(api: api) } }
+            return ("Actualizar", actualizar)
+        }
+        return (nil, nil)
+    }
+}
+
+// MARK: Tarjeta de una orden
+
+/// Una orden: círculo de iniciales con el color de su evento, nombre y total, evento, canal · cuándo · boletos, folio y estado.
+struct V4AdminOrdenTarjeta: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    let fila: AdminOrdenFila
+    /// El matiz del arte de su evento, si se sabe.
+    var matiz: Double? = nil
+    let accion: () -> Void
+
+    private var tinte: V4Tinte { V4Tinte(matiz: matiz, oscuro: piel.v4.oscuro) }
+
+    private var cuando: String? {
+        guard let fecha = Formato.fecha(fila.creada) else { return nil }
+        return V4AdminLogica.cuandoDeOrden(fecha)
+    }
+
+    private var boletos: String? { AdminOrdenesTexto.boletos(fila.boletos) }
+
+    private var reembolsos: String? {
+        guard fila.reembolsos > 0 else { return nil }
+        return fila.reembolsos == 1 ? "1 reembolso" : "\(fila.reembolsos) reembolsos"
+    }
+
+    private var importe: String { AdminFormato.importe(fila.esperado, moneda: fila.moneda) }
+
+    private var estado: (texto: String, tono: V4TonoChip) {
+        (AdminEtiquetas.estadoOrden(fila.estado), V4AdminLogica.tonoChip(AdminEtiquetas.tonoOrden(fila.estado)))
+    }
+
+    /// Lo que lee VoiceOver y buscan las capturas: «Nombre, $1,200.00, Evento, Estado, 2 boletos, hoy 21:36, Folio».
+    private var etiquetaAccesible: String {
+        var partes: [String] = [fila.titulo, importe]
+        if let evento = fila.evento { partes.append(evento) }
+        partes.append(estado.texto)
+        partes.append(AdminEtiquetas.canal(fila.canal))
+        if let boletos { partes.append(boletos) }
+        if let reembolsos { partes.append(reembolsos) }
+        if let cuando { partes.append(cuando) }
+        partes.append("Folio \(fila.folio)")
+        if fila.descuadre { partes.append("El cobro no coincide con lo facturado") }
+        return partes.joined(separator: ", ")
+    }
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        Button {
+            Haptica.toque(.light)
+            accion()
+        } label: {
+            HStack(alignment: .top, spacing: V4Espacio.s3) {
+                if !tamanoLetra.isAccessibilitySize { circulo }
+                VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                    primeraLinea(c)
+                    if let evento = fila.evento, !evento.isEmpty {
+                        Text(evento)
+                            .font(V4Rol.cuerpo.font)
+                            .foregroundStyle(c.tx2)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    meta(c)
+                    if fila.descuadre { descuadre(c) }
+                    pie(c)
+                        .padding(.top, V4Espacio.s1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(V4Espacio.s4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
+                    .fill(c.card)
+                    .v4Sombra(1, radio: V4Radio.xl, c)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous))
+        }
+        .buttonStyle(V4EstiloPulsado(hundimiento: 0.985))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(etiquetaAccesible)
+        .accessibilityHint("Abre el detalle de la orden")
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var circulo: some View {
+        let t: V4Tinte = tinte
+        return Text(V4AdminLogica.inicialesDeOrden(fila.titulo))
+            .font(Font.custom(V4Fuente.anchoBold, size: 18, relativeTo: .headline))
+            .foregroundStyle(t.evInk)
+            .minimumScaleFactor(0.7)
+            .lineLimit(1)
+            .frame(width: 52, height: 52)
+            .background(Circle().fill(t.evSoft))
+            .overlay(Circle().strokeBorder(t.ev.opacity(0.45), lineWidth: 1.5))
+            .accessibilityHidden(true)
+    }
+
+    /// El nombre hasta en dos renglones y el total fijo a la derecha; con letra muy grande el total baja debajo del nombre.
+    @ViewBuilder private func primeraLinea(_ c: V4Colores) -> some View {
+        if tamanoLetra.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                nombre(c)
+                total(c)
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
+                nombre(c)
+                total(c)
+            }
+        }
+    }
+
+    private func nombre(_ c: V4Colores) -> some View {
+        Text(fila.titulo)
+            .font(Font.custom(V4Fuente.anchoSemibold, size: 17, relativeTo: .headline))
+            .foregroundStyle(c.tx)
+            .lineLimit(2)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func total(_ c: V4Colores) -> some View {
+        Text(importe)
+            .v4(.cifraS)
+            .foregroundStyle(c.tx)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+
+    /// «▢ App · hoy 21:36 · 2 boletos»: lo que no se sabe se calla.
+    @ViewBuilder private func meta(_ c: V4Colores) -> some View {
+        let resto: String = [cuando, boletos, reembolsos]
+            .compactMap { (t: String?) -> String? in t }
+            .joined(separator: " · ")
+        HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
+            if !fila.canal.isEmpty {
+                HStack(spacing: V4Espacio.s1) {
+                    V4Glifo(V4AdminLogica.glifoDelCanal(fila.canal), .regular, tam: 16)
+                        .foregroundStyle(c.tx2)
+                    Text(AdminEtiquetas.canal(fila.canal))
+                        .font(V4Rol.etiqueta.font)
+                        .foregroundStyle(c.tx2)
+                        .lineLimit(1)
+                }
+            }
+            if !resto.isEmpty {
+                Text(fila.canal.isEmpty ? resto : "·  " + resto)
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(c.tx3)
+                    .monospacedDigit()
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+    }
+
+    private func descuadre(_ c: V4Colores) -> some View {
+        HStack(spacing: V4Espacio.s1) {
+            V4Glifo("warning", .relleno, tam: 14)
+                .foregroundStyle(c.warn)
+            Text("El cobro no coincide con lo facturado")
+                .font(V4Rol.meta.font)
+                .foregroundStyle(c.warn)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// El folio en letra de código y el estado, uno al lado del otro (uno debajo del otro con letra muy grande).
+    @ViewBuilder private func pie(_ c: V4Colores) -> some View {
+        if tamanoLetra.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                folio(c)
+                V4Chip(texto: estado.texto, tono: estado.tono)
+            }
+        } else {
+            HStack(alignment: .center, spacing: V4Espacio.s2) {
+                folio(c)
+                Spacer(minLength: V4Espacio.s2)
+                V4Chip(texto: estado.texto, tono: estado.tono)
+            }
+        }
+    }
+
+    private func folio(_ c: V4Colores) -> some View {
+        Text(fila.folio)
+            .font(V4Rol.mono.font)
+            .foregroundStyle(c.tx3)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
+}

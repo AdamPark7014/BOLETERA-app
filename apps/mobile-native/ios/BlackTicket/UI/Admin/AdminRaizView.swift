@@ -203,14 +203,24 @@ struct AdminRaizView: View {
             }
         case .ordenes:
             // «Órdenes» es lo de siempre; «Reembolsos» y «Compradores» se suman como secciones solo a quien el API deja entrar.
-            AdminNegocioOrdenesSecciones(rol: rol) {
-                AdminOrdenesView(
-                    modelo: ordenes,
-                    eventos: eventos,
-                    enfocarBusqueda: $enfocarBusqueda,
-                    dosPaneles: AdminTabletaR8.usaDosPaneles(destino: .ordenes, ancho: medidas.ancho, alto: medidas.alto),
-                    anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho),
-                    tituloAfuera: NegSeccionOrdenes.deRol(rol).count > 1)
+            let dosPaneles: Bool = AdminTabletaR8.usaDosPaneles(destino: .ordenes, ancho: medidas.ancho, alto: medidas.alto)
+            AdminNegocioOrdenesSecciones(rol: rol, v4: !dosPaneles) {
+                if dosPaneles {
+                    // Tableta con lista y orden juntas: se queda como estaba.
+                    AdminOrdenesView(
+                        modelo: ordenes,
+                        eventos: eventos,
+                        enfocarBusqueda: $enfocarBusqueda,
+                        dosPaneles: true,
+                        anchoLista: AdminTabletaR8.anchoLista(anchoVentana: medidas.ancho),
+                        tituloAfuera: NegSeccionOrdenes.deRol(rol).count > 1)
+                } else {
+                    V4AdminOrdenesView(
+                        modelo: ordenes,
+                        eventos: eventos,
+                        enfocarBusqueda: $enfocarBusqueda,
+                        tituloAfuera: NegSeccionOrdenes.deRol(rol).count > 1)
+                }
             }
         case .reportes:
             NegReportesView()

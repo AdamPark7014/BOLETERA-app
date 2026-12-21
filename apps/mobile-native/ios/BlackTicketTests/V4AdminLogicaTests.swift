@@ -116,6 +116,71 @@ final class V4AdminLogicaTests: XCTestCase {
         XCTAssertEqual(V4AdminLogica.tonoChip(.peligro), .malo)
         XCTAssertEqual(V4AdminLogica.tonoChip(.neutro), .neutro)
     }
+
+    // MARK: Órdenes
+
+    func testLasInicialesDeUnaOrdenSonLasDeLasDosPrimerasPalabras() {
+        XCTAssertEqual(V4AdminLogica.inicialesDeOrden("Ana López Pérez"), "AL")
+        XCTAssertEqual(V4AdminLogica.inicialesDeOrden("marco aguilar"), "MA")
+        XCTAssertEqual(V4AdminLogica.inicialesDeOrden("Sofía"), "S")
+        XCTAssertEqual(V4AdminLogica.inicialesDeOrden("  Carlos   Mendoza Ibarra "), "CM")
+        XCTAssertEqual(V4AdminLogica.inicialesDeOrden("123 456"), "?")
+        XCTAssertEqual(V4AdminLogica.inicialesDeOrden(""), "?")
+    }
+
+    func testCuandoDeUnaOrdenDiceHoyAyerOLaFecha() {
+        // 2026-12-21 18:00 UTC = 12:00 en la Ciudad de México (UTC-6).
+        let ahora: Date = ahoraV4Admin()
+        let hoy: Date = ISO8601DateFormatter().date(from: "2026-12-22T03:36:00Z") ?? ahora  // 21:36 del 21 de dic en México
+        XCTAssertEqual(V4AdminLogica.cuandoDeOrden(hoy, ahora: ahora), "hoy 21:36")
+        let ayer: Date = ISO8601DateFormatter().date(from: "2026-12-21T00:05:00Z") ?? ahora  // 18:05 del 20 de dic
+        XCTAssertEqual(V4AdminLogica.cuandoDeOrden(ayer, ahora: ahora), "ayer 18:05")
+        let antes: Date = ISO8601DateFormatter().date(from: "2026-12-14T19:30:00Z") ?? ahora  // 13:30 del 14 de dic
+        XCTAssertEqual(V4AdminLogica.cuandoDeOrden(antes, ahora: ahora), "14 dic 13:30")
+    }
+
+    // MARK: Evento por dentro
+
+    func testElEstadoDelEventoUsaLasPalabrasDeLaMaqueta() {
+        XCTAssertEqual(V4AdminLogica.estadoDelEvento("SCHEDULED").texto, "En venta")
+        XCTAssertEqual(V4AdminLogica.estadoDelEvento("SCHEDULED").tono, .ok)
+        XCTAssertEqual(V4AdminLogica.estadoDelEvento("LIVE").texto, "En curso")
+        XCTAssertEqual(V4AdminLogica.estadoDelEvento("DRAFT").texto, "Borrador")
+        XCTAssertEqual(V4AdminLogica.estadoDelEvento("draft").tono, .neutro)
+        XCTAssertEqual(V4AdminLogica.estadoDelEvento("CANCELLED").tono, .malo)
+        XCTAssertEqual(V4AdminLogica.estadoDelEvento(nil).tono, V4AdminLogica.tonoChip(AdminEtiquetas.tonoEvento(nil)))
+    }
+
+    func testLasZonasMasCarasTomanElPrimerColorDeLaRampa() {
+        let precios: [Double] = [350, 1200, 800, 350]
+        XCTAssertEqual(V4AdminLogica.puestoDeZona(precio: 1200, entre: precios), 0)
+        XCTAssertEqual(V4AdminLogica.puestoDeZona(precio: 800, entre: precios), 1)
+        // Dos zonas con el mismo precio comparten color.
+        XCTAssertEqual(V4AdminLogica.puestoDeZona(precio: 350, entre: precios), 2)
+        // Con más zonas que colores, las baratas repiten el último.
+        XCTAssertEqual(V4AdminLogica.puestoDeZona(precio: 10, entre: [500, 400, 300, 200, 100, 10]), 3)
+        XCTAssertEqual(V4AdminLogica.puestoDeZona(precio: 99, entre: []), 0)
+    }
+
+    func testLasPestanasDelEventoSiempreTerminanEnGestionar() {
+        let visibles: [V4AdminPestanaEvento] = V4AdminPestanaEvento.visibles([.resumen, .zonas, .dinero])
+        XCTAssertEqual(visibles, [.resumen, .zonas, .dinero, .gestionar])
+        XCTAssertEqual(V4AdminPestanaEvento.visibles([.resumen]), [.resumen, .gestionar])
+    }
+
+    func testLaPestanaElegidaQueYaNoExisteCaeEnLaPrimera() {
+        let visibles: [V4AdminPestanaEvento] = [.resumen, .zonas, .gestionar]
+        XCTAssertEqual(V4AdminPestanaEvento.activa(elegida: .zonas, visibles: visibles), .zonas)
+        XCTAssertEqual(V4AdminPestanaEvento.activa(elegida: .dinero, visibles: visibles), .resumen)
+    }
+
+    func testLasPestanasDelEventoConservanLosIdentificadoresDeSiempre() {
+        XCTAssertEqual(V4AdminPestanaEvento.resumen.identificador, "admin-seccion-resumen")
+        XCTAssertEqual(V4AdminPestanaEvento.zonas.identificador, "admin-seccion-zonas")
+        XCTAssertEqual(V4AdminPestanaEvento.dias.identificador, "admin-seccion-dias")
+        XCTAssertEqual(V4AdminPestanaEvento.dinero.identificador, "admin-seccion-dinero")
+        XCTAssertEqual(V4AdminPestanaEvento(AdminSeccionEvento.dias), .dias)
+    }
 }
 
 final class V4AdminListaEventosTests: XCTestCase {

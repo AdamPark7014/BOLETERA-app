@@ -46,6 +46,8 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
     @Environment(\.piel) private var piel
 
     let rol: String?
+    /// Con el diseño v4 (teléfono): el título grande y el selector segmentado de la maqueta en lugar de los chips de siempre.
+    var v4 = false
     @ViewBuilder var ordenes: () -> Ordenes
 
     @State private var seccion: NegSeccionOrdenes = .ordenes
@@ -64,7 +66,9 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            if disponibles.count > 1 {
+            if disponibles.count > 1 && v4 {
+                encabezadoV4
+            } else if disponibles.count > 1 {
                 VStack(alignment: .leading, spacing: 0) {
                     // El título de la pestaña, como «EVENTOS» u «HOY»: Reembolsos y Compradores ya traen el suyo debajo.
                     if seccionVigente == .ordenes {
@@ -88,6 +92,29 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
                 .background(piel.fondo)
             }
         }
+    }
+
+    /// «Órdenes» en grande (solo en la lista de órdenes: Reembolsos y Compradores traen su título) y el selector segmentado.
+    private var encabezadoV4: some View {
+        let c: V4Colores = piel.v4
+        let indice: Binding<Int> = Binding<Int>(
+            get: { disponibles.firstIndex(of: seccionVigente) ?? 0 },
+            set: { (nuevo: Int) in
+                if disponibles.indices.contains(nuevo) { seccion = disponibles[nuevo] }
+            })
+        return VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            if seccionVigente == .ordenes {
+                V4AdminTitulo(titulo: "Órdenes", identificador: "admin.ordenes.titulo") { EmptyView() }
+            }
+            V4Segmentado(
+                opciones: disponibles.map { (s: NegSeccionOrdenes) -> String in s.titulo }, seleccion: indice)
+        }
+        .padding(.horizontal, V4Espacio.margen)
+        .padding(.top, V4Espacio.s2)
+        .padding(.bottom, V4Espacio.s3)
+        .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .background(c.bg.ignoresSafeArea(edges: .top))
     }
 
     /// Si el rol cambió y la sección elegida ya no está, se cae a la primera que sí.

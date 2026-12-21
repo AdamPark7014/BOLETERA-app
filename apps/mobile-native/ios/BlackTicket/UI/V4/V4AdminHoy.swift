@@ -48,8 +48,9 @@ struct V4AdminHoyView: View {
                 guard escena == .active else { return }
                 await vivo.mantener(api: api)
             }
-            .sheet(item: $fichaAbierta) { (ficha: AdminEventoFicha) in
-                AdminEventoDetalleView(ficha: ficha, alVerOrdenes: alVerOrdenes)
+            .fullScreenCover(item: $fichaAbierta) { (ficha: AdminEventoFicha) in
+                V4AdminEventoDetalleView(ficha: ficha, alVerOrdenes: alVerOrdenes)
+                    .pielV2()
             }
             .sheet(isPresented: $alertasAbiertas) {
                 AdminAlertasHoja(alertas: vivo.alertas.valor?.alertas ?? [], alVerOrdenes: alVerOrdenes)

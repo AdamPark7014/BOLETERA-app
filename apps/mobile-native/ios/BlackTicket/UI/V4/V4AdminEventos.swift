@@ -84,6 +84,8 @@ enum V4AdminListaEventos {
     /// El tono del chip: «Al corriente» va en azul (informa), no en verde: el verde se queda para lo que va mejor que lo esperado.
     static func tonoDeEstado(_ etiqueta: AdminEtiquetaEvento, riesgo: AdminNivelRiesgo?) -> V4TonoChip {
         if etiqueta.esDeRiesgo, riesgo == .alCorriente, etiqueta.texto != AdminEtiquetaDeEvento.sinVentas { return .info }
+        // Un borrador no es una alerta: gris, no ámbar.
+        if etiqueta.texto == AdminEtiquetas.estadoEvento("DRAFT") { return .neutro }
         return V4AdminLogica.tonoChip(etiqueta.tono)
     }
 }
@@ -154,8 +156,9 @@ struct V4AdminEventosView: View {
                     await modelo.cargar(api: api)
                 }
             }
-            .sheet(item: $fichaAbierta) { (ficha: AdminEventoFicha) in
-                AdminEventoDetalleView(ficha: ficha, alVerOrdenes: alVerOrdenes, alCambiar: { recargarLista() })
+            .fullScreenCover(item: $fichaAbierta) { (ficha: AdminEventoFicha) in
+                V4AdminEventoDetalleView(ficha: ficha, alVerOrdenes: alVerOrdenes, alCambiar: { recargarLista() })
+                    .pielV2()
             }
         }
         .adminEvPresentaCreacion($creando, edicion: $edicionNueva, alCambiar: { recargarLista() })
@@ -275,16 +278,18 @@ struct V4AdminEventosView: View {
 
 // MARK: Aviso
 
-/// Una nota de una línea sobre la lista (por ejemplo, que las cifras de venta no llegaron).
+/// Una nota sobre la lista o una pantalla (por ejemplo, que las cifras de venta no llegaron). `.aviso` ámbar, `.info` azul.
 struct V4AdminNota: View {
     @Environment(\.piel) private var piel
     let texto: String
+    var tono: V4TonoChip = .aviso
 
     var body: some View {
         let c: V4Colores = piel.v4
+        let info: Bool = tono == .info
         HStack(alignment: .top, spacing: V4Espacio.s3) {
             V4Glifo("info", .relleno, tam: 20)
-                .foregroundStyle(c.warn)
+                .foregroundStyle(info ? c.info : c.warn)
             Text(texto)
                 .font(V4Rol.meta.font)
                 .foregroundStyle(c.tx)
@@ -293,7 +298,7 @@ struct V4AdminNota: View {
         }
         .padding(.horizontal, V4Espacio.s4)
         .padding(.vertical, V4Espacio.s3)
-        .background(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(c.warnBg))
+        .background(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(info ? c.infoBg : c.warnBg))
         .accessibilityElement(children: .combine)
     }
 }
