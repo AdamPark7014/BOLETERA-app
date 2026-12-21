@@ -25,10 +25,8 @@ import mx.boletera.mobile.avisos.BloqueoDeBoletos
 import mx.boletera.mobile.avisos.Recordatorios
 import mx.boletera.mobile.data.eventosRecordables
 import mx.boletera.mobile.ui.comprador.HojaDeTitular
-import mx.boletera.mobile.ui.comprador.HojaDeTransferencia
 import mx.boletera.mobile.ui.comun.abrirEnCalendario
 import mx.boletera.mobile.ui.comun.abrirEnMapa
-import mx.boletera.mobile.ui.comprador.TransferenciasScreen
 import mx.boletera.mobile.data.CuentaApi
 import mx.boletera.mobile.ui.comprador.AcercaDeScreen
 import mx.boletera.mobile.ui.comprador.ActualizarAppScreen
@@ -93,6 +91,8 @@ import mx.boletera.mobile.ui.v4.V4PerfilCartel
 import mx.boletera.mobile.ui.v4.V4PerfilLogica
 import mx.boletera.mobile.ui.v4.V4PerfilScreen
 import mx.boletera.mobile.ui.v4.V4CartelDeReventa
+import mx.boletera.mobile.ui.v4.V4HojaDeTransferencia
+import mx.boletera.mobile.ui.v4.V4TransferenciasScreen
 import mx.boletera.mobile.ui.v4.V4ResultadoDePago
 import mx.boletera.mobile.ui.v4.V4ReventaClabe
 import mx.boletera.mobile.ui.v4.V4ReventaCompra
@@ -468,9 +468,10 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val enTransferencia = transferirDesdeInicio
                 if (enTransferencia != null) {
                     val delEvento = cartera.carteras.firstOrNull { w -> w.tickets.any { it.id == enTransferencia.id } }
-                    HojaDeTransferencia(
+                    V4HojaDeTransferencia(
                         cuenta = cuentaApi,
                         boleto = enTransferencia,
+                        evento = delEvento?.event?.title,
                         hermanos = delEvento?.tickets?.filter { it.esUtilizable }.orEmpty().ifEmpty { listOf(enTransferencia) },
                         onCerrar = { transferirDesdeInicio = null },
                         onEnviado = { aviso ->
@@ -935,7 +936,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 )
             }
             composable("transferencias") {
-                TransferenciasScreen(
+                V4TransferenciasScreen(
                     cuenta = cuentaApi,
                     onVolver = { nav.popBackStack() },
                     onVerBoletos = { irATab(Tab.Boletos.route) },
@@ -1166,9 +1167,10 @@ private fun DetalleDeBoleto(
     val enTransferencia = transfer
     if (enTransferencia != null) {
         val cartera0 = hallado?.first
-        HojaDeTransferencia(
+        V4HojaDeTransferencia(
             cuenta = cuenta,
             boleto = enTransferencia,
+            evento = cartera0?.event?.title,
             hermanos = cartera0?.tickets?.filter { it.esUtilizable }.orEmpty().ifEmpty { listOf(enTransferencia) },
             onCerrar = { transfer = null },
             onEnviado = { aviso -> transfer = null; vm.avisarEnBoleto(aviso); vm.cargarCartera() },

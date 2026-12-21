@@ -709,7 +709,7 @@ private fun V4CabeceraDeHoja(titulo: String, evento: String, detalle: String?) {
 
 /** El resultado de un paso de la hoja: un sello de color, el título y la explicación. */
 @Composable
-private fun V4ResultadoDeHoja(glifo: Int, tono: V4Tono, titulo: String, detalle: String) {
+internal fun V4ResultadoDeHoja(glifo: Int, tono: V4Tono, titulo: String, detalle: String) {
     val c = LocalV4.current
     val (fondo, letra) = when (tono) {
         V4Tono.Ok -> c.okBg to c.ok
