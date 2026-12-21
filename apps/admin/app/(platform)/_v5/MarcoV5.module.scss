@@ -242,7 +242,8 @@
 .sub {
   display: grid;
   gap: 1px;
-  margin: 2px 0 10px 24px;
+  // El texto del submenú cae en la misma columna que el del menú (10 + 28 de glifo + 12 = 50 + 14).
+  margin: 2px 0 10px 21px;
   padding-left: 16px;
   border-left: 1px solid var(--v4-line);
   a {

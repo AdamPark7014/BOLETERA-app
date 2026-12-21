@@ -1,0 +1,162 @@
+// Campos de formulario del panel v5: etiqueta, control, pista de dónde salió el dato y error.
+// Misma escala que el marco: letra 12 · 14 · 16, esquinas 8 · 12, control de 40 px con puntero fino (44 en táctil).
+
+.campo {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-content: start;
+}
+.etiqueta {
+  font: 600 14px/1.2 var(--v4-f-text);
+  color: var(--v4-tx);
+  small {
+    font: 500 12px/1.2 var(--v4-f-text);
+    color: var(--v4-tx-3);
+  }
+}
+.soloLector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.obligatorio {
+  margin-left: 2px;
+  color: var(--v4-tx-3);
+}
+.pista,
+.origen,
+.error,
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  font: 400 12px/1.4 var(--v4-f-text);
+  color: var(--v4-tx-3);
+  svg {
+    margin-top: 1px;
+  }
+}
+.origen svg {
+  color: var(--v4-gold-text, #6e563c);
+}
+.error {
+  color: var(--v4-bad, #b3261e);
+}
+.aviso {
+  color: var(--v4-warn);
+}
+
+.caja {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.control {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--campo-borde, var(--v4-line));
+  border-radius: 12px;
+  background: var(--v4-card);
+  color: var(--v4-tx);
+  font: 500 14px/1.2 var(--v4-f-text);
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+  &::placeholder {
+    color: var(--v4-tx-3);
+  }
+  &:hover:not(:disabled) {
+    border-color: var(--v4-tx-3);
+  }
+  &:focus-visible {
+    border-color: var(--v4-gold);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--v4-gold) 28%, transparent);
+  }
+  &:disabled {
+    background: var(--v4-sunk);
+    color: var(--v4-tx-3);
+    cursor: not-allowed;
+  }
+  &[aria-invalid='true'] {
+    border-color: var(--v4-bad, #b3261e);
+  }
+}
+.advertido .control {
+  border-color: var(--v4-warn);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--v4-warn) 22%, transparent);
+}
+.area {
+  height: auto;
+  min-height: 96px;
+  padding: 12px 14px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.conIcono .control {
+  padding-left: 40px;
+}
+.icono {
+  position: absolute;
+  left: 14px;
+  color: var(--v4-tx-3);
+  pointer-events: none;
+}
+.conCaret .control {
+  appearance: none;
+  padding-right: 38px;
+}
+.caret {
+  position: absolute;
+  right: 14px;
+  color: var(--v4-tx-3);
+  pointer-events: none;
+}
+.conPrefijo .control {
+  padding-left: 28px;
+}
+.conSufijo .control {
+  padding-right: 52px;
+}
+.prefijo {
+  position: absolute;
+  left: 14px;
+  color: var(--v4-tx-3);
+  font: 500 14px var(--v4-f-text);
+  pointer-events: none;
+}
+.sufijo {
+  position: absolute;
+  right: 14px;
+  color: var(--v4-tx-3);
+  font: 500 12px var(--v4-f-text);
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
+@media (min-width: 1281px) and (pointer: fine) {
+  .control:not(.area) {
+    height: 40px;
+  }
+}
+@media (max-width: 720px) {
+  // iOS acerca la pantalla si el campo mide menos de 16 px.
+  .control {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .control {
+    transition: none;
+  }
+}

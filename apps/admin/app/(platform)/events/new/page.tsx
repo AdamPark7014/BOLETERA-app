@@ -1,9 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Field, ParameterCard, TicketButton, formatTicketAmount } from '@boletera/ui';
+import { V4Button, V4Icon, V4Segmented, V4Skeleton, formatTicketAmount } from '@boletera/ui';
 import { countSeats } from '@boletera/venue-engine';
 import { ApiError } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
@@ -18,8 +17,9 @@ import {
 } from '@/lib/platform-api';
 import { AnonymousView, NoOrgView, useSession } from '../_shared/api-state';
 import { AdminFrame } from '../_ticket/AdminFrame';
-import { Param, Segment, SheetSelect, Stepper } from '../_ticket/controls';
-import styles from '../_ticket/frame.module.scss';
+import { CampoDinero, CampoFechaHora, CampoSeleccion, CampoTexto } from '../../_v5/campos';
+import { CabezaCrear } from './_v5/CabezaCrear';
+import s from './_v5/crear.module.scss';
 
 const DRAFT_KEY = 'boletera_draft_event';
 const DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -379,255 +379,237 @@ function CreateBody() {
     }
   }
 
+  if (session.status === 'loading') {
+    return (
+      <div className={s.pagina} aria-busy="true" aria-label="Cargando">
+        <V4Skeleton height={44} width={280} radius={12} />
+        <V4Skeleton height={260} radius={24} />
+      </div>
+    );
+  }
   if (session.status === 'anonymous') return <AnonymousView />;
   if (session.status === 'no-org') return <NoOrgView />;
 
+  const mapaNota =
+    map.status === 'loading'
+      ? 'Leyendo el mapa.'
+      : map.status === 'ok'
+        ? `Hasta ${map.seats.toLocaleString('es-MX')}, lo que tiene el mapa del recinto.`
+        : undefined;
+
   return (
-    <section>
-      <header className={styles.sectionHead}>
-        <h1 className={styles.sectionTitle}>Crear evento</h1>
-        <p className={styles.quiet}>
-          Esto crea el borrador; nada sale a la venta todavía. Al terminar te mostramos qué falta
-          para publicarlo.
-        </p>
-        {canCreate ? (
-          <p className={styles.quiet}>
-            ¿Tienes el cartel o el anuncio?{' '}
-            <Link href="/events/new/ia">Créalo con IA en un paso</Link>
-          </p>
-        ) : null}
-      </header>
+    <div className={s.pagina}>
+      <CabezaCrear modo="mano" puedeCrear={canCreate} />
+
       {draftFound ? (
-        <div className={styles.stack}>
-          <p className={styles.quiet}>Hay un borrador sin terminar.</p>
-          <TicketButton
-            variant="secondary"
-            onClick={() => {
-              setForm(draftFound);
-              setDraftFound(null);
-            }}
-          >
-            Retomar borrador
-          </TicketButton>
-          <TicketButton
-            variant="ghost"
-            onClick={() => {
-              localStorage.removeItem(DRAFT_KEY);
-              setDraftFound(null);
-            }}
-          >
-            Descartar
-          </TicketButton>
+        <div className={s.retomar} role="status">
+          <V4Icon name="receipt" size={18} />
+          <b>Hay un borrador sin terminar.</b>
+          <span className={s.acciones}>
+            <V4Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setForm(draftFound);
+                setDraftFound(null);
+              }}
+            >
+              Retomar borrador
+            </V4Button>
+            <V4Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                localStorage.removeItem(DRAFT_KEY);
+                setDraftFound(null);
+              }}
+            >
+              Descartar
+            </V4Button>
+          </span>
         </div>
       ) : null}
-      {!canCreate ? <p className={styles.quiet}>Tu rol no crea eventos.</p> : null}
-      <div className={styles.stack}>
-        <Param name="Título">
-          <ParameterCard name="Título" value={form.title.trim() || '—'} effect="">
-            {canCreate ? (
-              <Field
-                id="new-event-title"
-                label="Título"
-                hint="El nombre que verá el público en la tienda."
-                value={form.title}
-                error={titleError}
-                onChange={(event) => set('title', event.target.value)}
+
+      {!canCreate ? <p className={s.sinPermiso}>Tu rol no crea eventos.</p> : null}
+
+      {canCreate ? (
+        <section className={s.tarjeta} aria-labelledby="mano-minimo">
+          <div className={s.tarjetaCabeza}>
+            <h2 id="mano-minimo">Lo mínimo para crear el borrador</h2>
+            <span className={s.nota}>Lo demás se completa después.</span>
+          </div>
+
+          <div className={s.rejilla}>
+            <CampoTexto
+              className={s.ancho2}
+              id="new-event-title"
+              etiqueta="Título"
+              obligatorio
+              pista="El nombre que verá el público en la tienda."
+              value={form.title}
+              error={titleError}
+              onChange={(event) => set('title', event.target.value)}
+            />
+            <CampoSeleccion
+              id="new-event-venue"
+              etiqueta="Recinto"
+              obligatorio
+              pista={map.status === 'loading' ? 'Leyendo el mapa.' : undefined}
+              value={form.venueId}
+              error={venueError}
+              onChange={(event) => set('venueId', event.target.value)}
+            >
+              <option value="">Elegir recinto</option>
+              {venueOptions(venues).map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                  {o.hint ? ` · ${o.hint}` : ''}
+                </option>
+              ))}
+            </CampoSeleccion>
+            <CampoFechaHora
+              id="new-event-start"
+              etiqueta="Inicio"
+              obligatorio
+              value={form.startDate}
+              error={startError}
+              onChange={(event) => set('startDate', event.target.value)}
+            />
+            <CampoTexto
+              id="new-event-zone"
+              etiqueta="Zona de venta"
+              obligatorio
+              pista="Cómo se llama este boleto: General, VIP… Después puedes agregar más zonas."
+              value={form.zoneName}
+              error={zoneError}
+              onChange={(event) => set('zoneName', event.target.value)}
+            />
+            <CampoDinero
+              id="new-event-price"
+              etiqueta="Precio base"
+              obligatorio
+              pista="Por boleto, sin cargo por servicio ni IVA; el comprador los ve sumados."
+              value={form.basePrice}
+              error={priceError}
+              onChange={(event) => set('basePrice', event.target.value.replace(/[^0-9.]/g, ''))}
+            />
+            <CampoTexto
+              id="new-event-capacity"
+              etiqueta="Boletos a la venta"
+              obligatorio
+              inputMode="numeric"
+              pista={mapaNota}
+              value={form.capacity}
+              error={capacityError}
+              onChange={(event) => set('capacity', event.target.value.replace(/\D/g, ''))}
+            />
+          </div>
+
+          <details className={s.avanzado}>
+            <summary>
+              Avanzado
+              <V4Icon name="caret-down" size={16} />
+            </summary>
+            <div className={s.rejilla}>
+              <CampoTexto
+                className={s.ancho2}
+                etiqueta="Descripción"
+                placeholder="Opcional"
+                value={form.description}
+                onChange={(event) => set('description', event.target.value)}
               />
-            ) : null}
-          </ParameterCard>
-        </Param>
-        <Param name="Recinto">
-          <ParameterCard name="Recinto" value={venueName} effect="">
-            {canCreate ? (
-              <>
-                <div id="new-event-venue" tabIndex={-1}>
-                  <SheetSelect
-                    label="Recinto"
-                    value={form.venueId}
-                    placeholder="Elegir recinto"
-                    options={venueOptions(venues)}
-                    onChange={(venueId) => set('venueId', venueId)}
-                  />
-                </div>
-                {venueError ? <p className={styles.danger}>{venueError}</p> : null}
-                {map.status === 'loading' ? (
-                  <p className={styles.tertiary}>Leyendo el mapa.</p>
-                ) : null}
-              </>
-            ) : null}
-          </ParameterCard>
-        </Param>
-        <Param name="Inicio">
-          <ParameterCard
-            name="Inicio"
-            value={form.startDate ? form.startDate.replace('T', ' ') : '—'}
-            effect=""
-          >
-            {canCreate ? (
-              <Field
-                id="new-event-start"
-                label="Inicio"
-                type="datetime-local"
-                value={form.startDate}
-                error={startError}
-                onChange={(event) => set('startDate', event.target.value)}
+              <CampoFechaHora
+                etiqueta="Fin"
+                value={form.endDate}
+                error={endError}
+                onChange={(event) => set('endDate', event.target.value)}
               />
-            ) : null}
-          </ParameterCard>
-        </Param>
-        <Param name="Zona de venta">
-          <ParameterCard name="Zona de venta" value={form.zoneName.trim() || '—'} effect="">
-            {canCreate ? (
-              <Field
-                id="new-event-zone"
-                label="Zona de venta"
-                hint="Cómo se llama este boleto: General, VIP… Después puedes agregar más zonas."
-                value={form.zoneName}
-                error={zoneError}
-                onChange={(event) => set('zoneName', event.target.value)}
+              <CampoFechaHora
+                etiqueta="Inicio de venta"
+                value={form.salesStartAt}
+                error={salesError}
+                onChange={(event) => set('salesStartAt', event.target.value)}
               />
-            ) : null}
-          </ParameterCard>
-        </Param>
-        <Param name="Precio base">
-          <ParameterCard
-            name="Precio base"
-            value={price > 0 ? formatTicketAmount(price) : '—'}
-            valueStyle="tabular"
-            effect=""
-          >
-            {canCreate ? (
-              <Field
-                id="new-event-price"
-                label="Precio base"
-                hint="Por boleto, sin cargo por servicio ni IVA; el comprador los ve sumados."
-                kind="money"
-                value={form.basePrice}
-                error={priceError}
-                onChange={(event) => set('basePrice', event.target.value)}
+              <CampoFechaHora
+                etiqueta="Fin de venta"
+                value={form.salesEndAt}
+                error={salesError}
+                onChange={(event) => set('salesEndAt', event.target.value)}
               />
-            ) : null}
-          </ParameterCard>
-        </Param>
-        <Param name="Boletos a la venta">
-          <ParameterCard
-            name="Boletos a la venta"
-            value={capacity > 0 ? capacity.toLocaleString('es-MX') : '—'}
-            valueStyle="tabular"
-            effect=""
-            advanced={
-              canCreate ? (
-                <div className={styles.stack}>
-                  <Field
-                    label="Descripción"
-                    value={form.description}
-                    onChange={(event) => set('description', event.target.value)}
+              <div className={s.campoSeg}>
+                <V4Segmented
+                  label="Tipo de evento"
+                  value={form.type}
+                  options={[
+                    { value: 'single', label: 'Único' },
+                    { value: 'series', label: 'Serie' },
+                    { value: 'residency', label: 'Residencia' },
+                  ]}
+                  onChange={(type) => set('type', type)}
+                />
+              </div>
+              {form.type === 'series' ? (
+                <CampoTexto
+                  etiqueta="Fechas"
+                  inputMode="numeric"
+                  pista="Se crea una función por semana a partir del inicio. Para otras fechas usa «Varias fechas» en el menú."
+                  value={form.seriesCount}
+                  onChange={(event) => set('seriesCount', event.target.value.replace(/\D/g, ''))}
+                />
+              ) : null}
+              {form.type === 'residency' ? (
+                <>
+                  <CampoSeleccion
+                    etiqueta="Frecuencia"
+                    value={form.frequency}
+                    onChange={(event) => set('frequency', event.target.value as Frequency)}
+                  >
+                    <option value="daily">Diaria</option>
+                    <option value="weekly">Semanal</option>
+                    <option value="biweekly">Quincenal</option>
+                    <option value="monthly">Mensual</option>
+                  </CampoSeleccion>
+                  <CampoTexto
+                    etiqueta="Funciones"
+                    inputMode="numeric"
+                    value={form.residencyCount}
+                    onChange={(event) =>
+                      set('residencyCount', event.target.value.replace(/\D/g, ''))
+                    }
                   />
-                  <Field
-                    label="Fin"
-                    type="datetime-local"
-                    value={form.endDate}
-                    error={endError}
-                    onChange={(event) => set('endDate', event.target.value)}
-                  />
-                  <Field
-                    label="Inicio de venta"
-                    type="datetime-local"
-                    value={form.salesStartAt}
-                    error={salesError}
-                    onChange={(event) => set('salesStartAt', event.target.value)}
-                  />
-                  <Field
-                    label="Fin de venta"
-                    type="datetime-local"
-                    value={form.salesEndAt}
-                    error={salesError}
-                    onChange={(event) => set('salesEndAt', event.target.value)}
-                  />
-                  <Segment
-                    label="Tipo"
-                    value={form.type}
-                    options={[
-                      { value: 'single', label: 'Único' },
-                      { value: 'series', label: 'Serie' },
-                      { value: 'residency', label: 'Residencia' },
-                    ]}
-                    onChange={(type) => set('type', type)}
-                  />
-                  {form.type === 'series' ? (
-                    <p className={styles.quiet}>
-                      Se crea una función por semana a partir del inicio. Para otras fechas usa
-                      «Varias fechas» en el menú.
-                    </p>
-                  ) : null}
-                  {form.type === 'series' ? (
-                    <Stepper
-                      label="Fechas"
-                      value={Number.isFinite(seriesCount) ? seriesCount : null}
-                      min={2}
-                      max={52}
-                      onChange={(next) => set('seriesCount', String(next))}
-                    />
-                  ) : null}
-                  {form.type === 'residency' ? (
-                    <>
-                      <Segment
-                        label="Frecuencia"
-                        value={form.frequency}
-                        options={[
-                          { value: 'daily', label: 'Diaria' },
-                          { value: 'weekly', label: 'Semanal' },
-                          { value: 'biweekly', label: 'Quincenal' },
-                          { value: 'monthly', label: 'Mensual' },
-                        ]}
-                        onChange={(frequency) => set('frequency', frequency)}
-                      />
-                      <Stepper
-                        label="Funciones"
-                        value={Number.isFinite(residencyCount) ? residencyCount : null}
-                        min={2}
-                        max={100}
-                        onChange={(next) => set('residencyCount', String(next))}
-                      />
-                    </>
-                  ) : null}
-                  {seriesError ? <p className={styles.danger}>{seriesError}</p> : null}
-                </div>
-              ) : (
-                <p className={styles.quiet}>Tu rol no crea eventos.</p>
-              )
-            }
-          >
-            {canCreate ? (
-              <>
-                <div id="new-event-capacity" tabIndex={-1}>
-                  <Stepper
-                    label="Cupo"
-                    editable
-                    value={form.capacity === '' ? null : capacity}
-                    min={1}
-                    max={map.status === 'ok' ? map.seats : null}
-                    onChange={(next) => set('capacity', String(next))}
-                  />
-                </div>
-                {capacityError ? <p className={styles.danger}>{capacityError}</p> : null}
-              </>
-            ) : null}
-          </ParameterCard>
-        </Param>
-      </div>
+                </>
+              ) : null}
+            </div>
+            {seriesError ? <p className={s.errorGeneral}>{seriesError}</p> : null}
+          </details>
+        </section>
+      ) : null}
+
       {error ? (
-        <p className={styles.danger} role="alert">
+        <p className={s.errorGeneral} role="alert">
           {error}
         </p>
       ) : null}
+
       {canCreate ? (
-        <div className={styles.saveBar}>
-          <TicketButton disabled={saving} onClick={() => void submit()}>
-            Crear evento
-          </TicketButton>
+        <div className={s.barra}>
+          <span aria-live="polite">
+            {capacity > 0 && price > 0 ? (
+              <>
+                <b>{capacity.toLocaleString('es-MX')} boletos</b>
+                {' · '}
+                <b>{formatTicketAmount(price)}</b> cada uno
+              </>
+            ) : (
+              <>Llena lo mínimo y crea el borrador; nada sale a la venta todavía.</>
+            )}
+            {form.venueId ? ` · ${venueName}` : ''}
+          </span>
+          <V4Button variant="primary" type="button" disabled={saving} onClick={() => void submit()}>
+            {saving ? 'Creando…' : 'Crear evento'}
+          </V4Button>
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }

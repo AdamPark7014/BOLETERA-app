@@ -6,7 +6,14 @@
 import { RUTAS_V5_LISTAS } from '../_listas/rutas-listas';
 
 /** Rutas exactas (sin barra final). */
-export const RUTAS_V5_EXACTAS: readonly string[] = ['/dashboard', '/events', '/orders', '/reports'];
+export const RUTAS_V5_EXACTAS: readonly string[] = [
+  '/dashboard',
+  '/events',
+  '/orders',
+  '/reports',
+  '/events/new',
+  '/events/new/ia',
+];
 
 /** Rutas que cuentan con todo lo que cuelga de ellas (`/orders` cubre `/orders/abc`). */
 export const RUTAS_V5_PREFIJOS: readonly string[] = [];
@@ -26,10 +33,19 @@ export function esEventoPorDentro(pathname: string): boolean {
   );
 }
 
+/** `/events/[id]/arte`: el editor del arte del evento. */
+export function esArteEvento(pathname: string): boolean {
+  const partes = sinBarra(pathname).split('/').filter(Boolean);
+  return (
+    partes.length === 3 && partes[0] === 'events' && partes[2] === 'arte' && partes[1] !== 'new'
+  );
+}
+
 export function usaMarcoV5(pathname: string, seccionParam: string | null): boolean {
   const ruta = sinBarra(pathname);
   if (RUTAS_V5_EXACTAS.includes(ruta)) return true;
   if (RUTAS_V5_LISTAS.includes(ruta)) return true;
+  if (esArteEvento(ruta)) return true;
   if (RUTAS_V5_PREFIJOS.some((p) => ruta === p || ruta.startsWith(`${p}/`))) return true;
   if (esEventoPorDentro(ruta)) return SECCIONES_EVENTO_V5.includes(seccionParam ?? 'evento');
   return false;

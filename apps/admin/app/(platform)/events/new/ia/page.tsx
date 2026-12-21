@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Field, TicketButton, formatTicketAmount } from '@boletera/ui';
+import { V4Button, V4Icon, V4Skeleton, formatTicketAmount } from '@boletera/ui';
 import { ApiError } from '@/lib/api';
+import { applyArt } from '@/lib/event-art-api';
 import { hasCapability } from '@/lib/permissions';
 import { listVenues, venueOptions, type VenueOption } from '@/lib/platform-api';
 import {
@@ -18,9 +19,16 @@ import {
 } from '@/lib/event-ai-api';
 import { AnonymousView, NoOrgView, useSession } from '../../_shared/api-state';
 import { AdminFrame } from '../../_ticket/AdminFrame';
-import { SheetSelect } from '../../_ticket/controls';
-import frame from '../../_ticket/frame.module.scss';
-import styles from './ia.module.scss';
+import {
+  CampoArea,
+  CampoDinero,
+  CampoFechaHora,
+  CampoSeleccion,
+  CampoTexto,
+} from '../../../_v5/campos';
+import { ArteBorrador, type ArteElegido } from '../_v5/ArteBorrador';
+import { CabezaCrear } from '../_v5/CabezaCrear';
+import s from '../_v5/crear.module.scss';
 
 const CATEGORIES: { value: string; label: string }[] = [
   { value: 'MUSIC', label: 'Música' },
@@ -76,9 +84,11 @@ function AiBody() {
   const [reading, setReading] = useState(false);
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const [zones, setZones] = useState<ZoneRow[]>([]);
-  const [saving, setSaving] = useState(false);
+  const [arte, setArte] = useState<ArteElegido>({ tipo: 'auto' });
+  const [saving, setSaving] = useState<'' | 'evento' | 'arte'>('');
   const [error, setError] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
+  const [creado, setCreado] = useState<{ destino: string; aviso: string } | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -104,6 +114,12 @@ function AiBody() {
     }
     setError(null);
     setPoster({ name: file.name, preview: URL.createObjectURL(file), file });
+    setArte({ tipo: 'cartel' });
+  }
+
+  function quitarCartel() {
+    setPoster(null);
+    setArte({ tipo: 'auto' });
   }
 
   async function read() {
@@ -119,6 +135,7 @@ function AiBody() {
       const result = await draftEventWithAi(token, { text: text.trim() || undefined, image });
       setDraft(result);
       setAttempted(false);
+      setArte(poster ? { tipo: 'cartel' } : { tipo: 'auto' });
       setZones(
         (result.zones.length ? result.zones : [{ name: 'General', price: 0, capacity: null }]).map(
           (zone) => ({
@@ -135,15 +152,16 @@ function AiBody() {
     }
   }
 
-  /** De dónde salió el dato: lo que el promotor debe mirar primero. */
-  function source(key: EvidenceKey, required = false): string | undefined {
+  /** De dónde salió el dato (lo que el promotor debe mirar primero) o, si no venía, un aviso para completarlo. */
+  function nota(key: EvidenceKey, required = false): { origen?: string; aviso?: string } {
     const e = draft?.evidence?.[key];
-    if (!e) return undefined;
-    if (e.from === 'falta') return required ? 'No venía en el cartel: complétalo.' : undefined;
-    if (e.from === 'deducido') return e.quote ? `Deducido: ${e.quote}` : 'Deducido: revísalo.';
+    if (!e) return {};
+    if (e.from === 'falta') return required ? { aviso: 'No venía en el anuncio: complétalo.' } : {};
+    if (e.from === 'deducido')
+      return { origen: e.quote ? `Deducido: ${e.quote}` : 'Deducido: revísalo.' };
     return e.quote
-      ? `${e.from === 'cartel' ? 'Del cartel' : 'Del texto'}: «${e.quote}»`
-      : undefined;
+      ? { origen: `${e.from === 'cartel' ? 'Del cartel' : 'Del texto'}: «${e.quote}»` }
+      : {};
   }
 
   function setExtra(index: number, patch: Partial<EventDraftDate>) {
@@ -194,6 +212,7 @@ function AiBody() {
     extraDates.some((d) => !d.startDate || !d.venueId) ? 'fecha y recinto de cada función' : '',
     zoneErrors.some(Boolean) ? 'zonas completas' : '',
   ].filter(Boolean);
+  const opcionesRecinto = venueOptions(venues);
 
   async function create() {
     if (!token || !draft) return;
@@ -206,7 +225,13 @@ function AiBody() {
       );
       return;
     }
-    setSaving(true);
+    if (arte.tipo === 'opcion' && arte.candidato.permission === 'sin-confirmar') {
+      if (!arte.confirmaDerechos) {
+        setError('Confirma que tienes permiso de usar la foto elegida, o elige otra.');
+        return;
+      }
+    }
+    setSaving('evento');
     setError(null);
     try {
       const { warnings: _w, venueText: _v, city: _c, ...rest } = draft;
@@ -218,172 +243,255 @@ function AiBody() {
           capacity: Math.round(Number(z.capacity)),
         })),
       });
-      router.push(created.ids?.length > 1 ? '/events' : `/events/${created.id}?seccion=zonas`);
+      const destino = created.ids?.length > 1 ? '/events' : `/events/${created.id}?seccion=zonas`;
+      // Con «Usar la que dejó la IA» la API ya arma el arte sola; con el cartel o una foto elegida se aplica aquí.
+      let aviso = '';
+      if (arte.tipo !== 'auto') {
+        setSaving('arte');
+        try {
+          const upload =
+            arte.tipo === 'cartel' && poster ? await posterToBase64(poster.file) : undefined;
+          for (const id of created.ids?.length ? created.ids : [created.id]) {
+            await applyArt(
+              token,
+              id,
+              arte.tipo === 'cartel'
+                ? { upload, confirmRights: true }
+                : { candidateId: arte.candidato.id, confirmRights: arte.confirmaDerechos }
+            );
+          }
+        } catch (cause) {
+          aviso = `${message(cause, 'No se pudo poner la imagen elegida.')} Puedes cambiarla después en «Arte del evento».`;
+        }
+      }
+      if (aviso) {
+        setCreado({ destino, aviso });
+        setSaving('');
+        return;
+      }
+      router.push(destino);
     } catch (cause) {
       setError(message(cause, 'No se guardó. Revisa la conexión.'));
-      setSaving(false);
+      setSaving('');
     }
   }
 
+  if (session.status === 'loading') {
+    return (
+      <div className={s.pagina} aria-busy="true" aria-label="Cargando">
+        <V4Skeleton height={44} width={280} radius={12} />
+        <V4Skeleton height={260} radius={24} />
+      </div>
+    );
+  }
   if (session.status === 'anonymous') return <AnonymousView />;
   if (session.status === 'no-org') return <NoOrgView />;
 
   return (
-    <section>
-      <header className={frame.sectionHead}>
-        <h1 className={`${frame.sectionTitle} ${styles.title}`}>Crear evento con IA</h1>
-        <p className={frame.quiet}>
-          Pega el anuncio o sube el cartel. Queda en borrador para revisarlo antes de vender.
-        </p>
-      </header>
+    <div className={s.pagina}>
+      <CabezaCrear modo="ia" puedeCrear={canCreate} />
 
-      {!canCreate ? <p className={frame.quiet}>Tu rol no crea eventos.</p> : null}
+      {!canCreate ? <p className={s.sinPermiso}>Tu rol no crea eventos.</p> : null}
 
       {canCreate ? (
-        <div className={styles.input}>
-          <label className={styles.label} htmlFor="ai-text">
-            Texto del evento
-          </label>
-          <textarea
-            id="ai-text"
-            className={styles.textarea}
-            rows={5}
-            maxLength={6000}
-            placeholder={EXAMPLE}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
-          <div
-            className={styles.drop}
-            data-filled={poster ? 'true' : 'false'}
-            onDragOver={(event) => event.preventDefault()}
-            onDrop={(event) => {
-              event.preventDefault();
-              pickFile(event.dataTransfer.files?.[0]);
-            }}
-          >
-            {poster ? (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:) */}
-                <img className={styles.thumb} src={poster.preview} alt="Cartel elegido" />
-                <span className={styles.fileName}>{poster.name}</span>
-                <TicketButton variant="ghost" onClick={() => setPoster(null)}>
-                  Quitar
-                </TicketButton>
-              </>
-            ) : (
-              <>
-                <TicketButton variant="secondary" onClick={() => fileInput.current?.click()}>
-                  Subir cartel
-                </TicketButton>
-                <span className={`${frame.quiet} ${styles.dragHint}`}>o arrástralo aquí</span>
-              </>
-            )}
-            <input
-              ref={fileInput}
-              hidden
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => {
-                pickFile(event.target.files?.[0]);
-                event.target.value = '';
-              }}
+        <section className={s.tarjeta} aria-labelledby="ia-entrada">
+          <div className={s.tarjetaCabeza}>
+            <div>
+              <h2 id="ia-entrada">Pega el anuncio o sube el cartel</h2>
+            </div>
+            {draft ? (
+              <span className={s.insignia} data-tono={draft.source === 'ia' ? undefined : 'aviso'}>
+                <V4Icon name={draft.source === 'ia' ? 'check' : 'info'} size={14} />
+                {draft.source === 'ia' ? 'Leído con IA' : 'Leído sin IA'}
+              </span>
+            ) : null}
+          </div>
+          <div className={s.entrada}>
+            <CampoArea
+              etiqueta="Texto del evento"
+              rows={5}
+              maxLength={6000}
+              placeholder={EXAMPLE}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
             />
+            <div className={s.cartelCol}>
+              <span className={s.cartelEtiqueta}>
+                Cartel <small>(opcional)</small>
+              </span>
+              <div
+                className={s.soltar}
+                data-lleno={poster ? 'true' : 'false'}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  pickFile(event.dataTransfer.files?.[0]);
+                }}
+              >
+                {poster ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:) */}
+                    <img className={s.miniatura} src={poster.preview} alt="Cartel elegido" />
+                    <span className={s.nombreArchivo}>{poster.name}</span>
+                    <V4Button type="button" variant="ghost" onClick={quitarCartel}>
+                      Quitar
+                    </V4Button>
+                  </>
+                ) : (
+                  <>
+                    <V4Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => fileInput.current?.click()}
+                    >
+                      <V4Icon name="export" size={16} />
+                      Subir cartel
+                    </V4Button>
+                    <span className={s.soltarAyuda}>JPG, PNG o WebP · o arrástralo aquí</span>
+                  </>
+                )}
+                <input
+                  ref={fileInput}
+                  hidden
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-label="Elegir el cartel del evento"
+                  onChange={(event) => {
+                    pickFile(event.target.files?.[0]);
+                    event.target.value = '';
+                  }}
+                />
+              </div>
+              <div className={s.acciones}>
+                <V4Button
+                  type="button"
+                  variant={draft ? 'secondary' : 'primary'}
+                  disabled={reading}
+                  onClick={() => void read()}
+                >
+                  <V4Icon name="sparkle" size={16} />
+                  {reading ? 'Leyendo…' : draft ? 'Leer otra vez' : 'Leer con IA'}
+                </V4Button>
+                <Link className={s.enlace} href="/events/new">
+                  Prefiero llenarlo a mano
+                </Link>
+              </div>
+            </div>
           </div>
-          <div className={styles.actions}>
-            <TicketButton disabled={reading} onClick={() => void read()}>
-              {reading ? 'Leyendo…' : draft ? 'Leer otra vez' : 'Leer con IA'}
-            </TicketButton>
-            <Link className={styles.manual} href="/events/new">
-              Prefiero llenarlo a mano
-            </Link>
-          </div>
-        </div>
+          {!draft && error ? (
+            <p className={s.errorGeneral} role="alert">
+              {error}
+            </p>
+          ) : null}
+        </section>
       ) : null}
 
-      {draft ? (
-        <div className={styles.review}>
-          <div className={styles.reviewHead}>
-            <h2 className={styles.h2}>Revisa el borrador</h2>
-            <span className={styles.badge} data-source={draft.source}>
-              {draft.source === 'ia' ? 'Leído con IA' : 'Leído sin IA'}
-            </span>
+      {canCreate && draft && token ? (
+        <ArteBorrador
+          token={token}
+          titulo={draft.title}
+          artista={draft.artists[0] ?? ''}
+          categoria={draft.category}
+          cartel={poster?.preview ?? null}
+          elegido={arte}
+          onElegir={setArte}
+          onSubirCartel={() => fileInput.current?.click()}
+          onQuitarCartel={quitarCartel}
+        />
+      ) : null}
+
+      {canCreate && draft ? (
+        <section className={s.tarjeta} aria-labelledby="ia-borrador">
+          <div className={s.tarjetaCabeza}>
+            <div>
+              <h2 id="ia-borrador">Revisa el borrador</h2>
+              <p>Cada dato dice de dónde salió. Cámbialo si algo no es.</p>
+            </div>
           </div>
 
           {draft.warnings.length ? (
-            <ul className={styles.warnings} aria-label="Revisar">
+            <ul className={s.avisos} aria-label="Revisar">
               {draft.warnings.map((warning) => (
                 <li key={warning}>{warning}</li>
               ))}
             </ul>
           ) : null}
 
-          <div className={styles.grid}>
-            <Field
-              label="Título"
-              hint={source('title', true)}
+          <div className={s.rejilla}>
+            <CampoTexto
+              className={s.ancho2}
+              etiqueta="Título"
+              obligatorio
+              {...nota('title', true)}
+              error={attempted && !draft.title.trim() ? 'Escribe el título.' : undefined}
               value={draft.title}
               maxLength={120}
               onChange={(event) => set('title', event.target.value)}
             />
-            <div className={styles.field}>
-              <span className={styles.selectLabel}>Recinto</span>
-              <SheetSelect
-                label="Recinto"
-                value={draft.venueId}
-                placeholder={draft.venueText ? `«${draft.venueText}»: elegir` : 'Elegir recinto'}
-                options={venueOptions(venues)}
-                onChange={(venueId) => set('venueId', venueId)}
-              />
-              {source('venue', true) ? (
-                <span className={styles.source}>{source('venue', true)}</span>
-              ) : null}
-            </div>
-            <Field
-              label={functionsCount > 1 ? 'Inicio (función 1)' : 'Inicio'}
-              hint={source('date', true)}
-              type="datetime-local"
+            <CampoSeleccion
+              etiqueta="Recinto"
+              obligatorio
+              {...nota('venue', true)}
+              error={attempted && !draft.venueId ? 'Elige un recinto.' : undefined}
+              value={draft.venueId}
+              onChange={(event) => set('venueId', event.target.value)}
+            >
+              <option value="">
+                {draft.venueText ? `«${draft.venueText}»: elegir` : 'Elegir recinto'}
+              </option>
+              {opcionesRecinto.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                  {o.hint ? ` · ${o.hint}` : ''}
+                </option>
+              ))}
+            </CampoSeleccion>
+            <CampoFechaHora
+              etiqueta={functionsCount > 1 ? 'Inicio (función 1)' : 'Inicio'}
+              obligatorio
+              {...nota('date', true)}
+              error={attempted && !draft.startDate ? 'Indica la fecha de inicio.' : undefined}
               value={draft.startDate}
               onChange={(event) => set('startDate', event.target.value)}
             />
-            <Field
-              label="Apertura de puertas"
-              hint={source('doors')}
-              type="datetime-local"
+            <CampoFechaHora
+              etiqueta="Apertura de puertas"
+              {...nota('doors')}
               value={draft.doorsAt}
               onChange={(event) => set('doorsAt', event.target.value)}
             />
-            <Field
-              label="Fin"
-              type="datetime-local"
+            <CampoFechaHora
+              etiqueta="Fin"
               value={draft.endDate}
               onChange={(event) => set('endDate', event.target.value)}
             />
-            <Field
-              label="Inicio de venta"
-              hint="Vacío: se vende al publicar."
-              type="datetime-local"
+            <CampoFechaHora
+              etiqueta="Inicio de venta"
+              pista="Vacío: se vende al publicar."
               value={draft.salesStartAt}
               onChange={(event) => set('salesStartAt', event.target.value)}
             />
-            <div className={styles.field}>
-              <span className={styles.selectLabel}>Categoría</span>
-              <SheetSelect
-                label="Categoría"
-                placeholder="Elegir categoría"
-                value={draft.category}
-                options={CATEGORIES}
-                onChange={(category) => set('category', category)}
-              />
-            </div>
-            <Field
-              label="Género"
+            <CampoSeleccion
+              etiqueta="Categoría"
+              value={draft.category}
+              onChange={(event) => set('category', event.target.value)}
+            >
+              <option value="">Elegir categoría</option>
+              {CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </CampoSeleccion>
+            <CampoTexto
+              etiqueta="Género"
               value={draft.genre}
               onChange={(event) => set('genre', event.target.value)}
             />
-            <Field
-              label="Artistas"
-              hint={source('artists') ?? 'Separados por coma; el primero es el principal.'}
+            <CampoTexto
+              etiqueta="Artistas"
+              pista="Separados por coma; el primero es el principal."
+              {...nota('artists')}
               value={draft.artists.join(', ')}
               onChange={(event) =>
                 set(
@@ -395,9 +503,9 @@ function AiBody() {
                 )
               }
             />
-            <Field
-              label="Edad mínima"
-              hint={source('minAge')}
+            <CampoTexto
+              etiqueta="Edad mínima"
+              {...nota('minAge')}
               inputMode="numeric"
               value={draft.minAge ? String(draft.minAge) : ''}
               placeholder="Todas"
@@ -409,35 +517,35 @@ function AiBody() {
           </div>
 
           {extraDates.length ? (
-            <section className={styles.block} aria-labelledby="ai-functions">
-              <div className={styles.zonesHead}>
-                <h3 id="ai-functions" className={styles.h3}>
-                  Otras funciones
-                </h3>
-                <span className={frame.quiet}>
-                  Se crearán {functionsCount} eventos en borrador con las mismas zonas
-                </span>
+            <section className={s.bloque} aria-labelledby="ai-functions">
+              <div className={s.bloqueCabeza}>
+                <h3 id="ai-functions">Otras funciones</h3>
+                <span>Se crearán {functionsCount} eventos en borrador con las mismas zonas</span>
               </div>
               {extraDates.map((d, index) => (
-                <div key={index} className={styles.functionRow}>
-                  <Field
-                    label={`Inicio (función ${index + 2})`}
-                    type="datetime-local"
+                <div key={index} className={`${s.fila} ${s.filaFuncion}`}>
+                  <CampoFechaHora
+                    etiqueta={`Inicio (función ${index + 2})`}
                     value={d.startDate}
                     onChange={(event) => setExtra(index, { startDate: event.target.value })}
                   />
-                  <div className={styles.field}>
-                    <span className={styles.selectLabel}>Recinto</span>
-                    <SheetSelect
-                      label={`Recinto de la función ${index + 2}`}
-                      value={d.venueId}
-                      placeholder={d.venueText ? `«${d.venueText}»: elegir` : 'Elegir recinto'}
-                      options={venueOptions(venues)}
-                      onChange={(venueId) => setExtra(index, { venueId })}
-                    />
-                  </div>
-                  <TicketButton
-                    variant="ghost"
+                  <CampoSeleccion
+                    etiqueta={`Recinto de la función ${index + 2}`}
+                    value={d.venueId}
+                    onChange={(event) => setExtra(index, { venueId: event.target.value })}
+                  >
+                    <option value="">
+                      {d.venueText ? `«${d.venueText}»: elegir` : 'Elegir recinto'}
+                    </option>
+                    {opcionesRecinto.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </CampoSeleccion>
+                  <button
+                    type="button"
+                    className={s.quitar}
                     aria-label={`Quitar la función ${index + 2}`}
                     onClick={() =>
                       set(
@@ -447,49 +555,55 @@ function AiBody() {
                     }
                   >
                     Quitar
-                  </TicketButton>
+                  </button>
                 </div>
               ))}
             </section>
           ) : null}
 
-          <label className={styles.label} htmlFor="ai-description">
-            Descripción
-          </label>
-          <textarea
-            id="ai-description"
-            className={styles.textarea}
-            rows={7}
+          <CampoArea
+            etiqueta="Descripción"
+            rows={5}
             maxLength={4000}
             value={draft.description}
             onChange={(event) => set('description', event.target.value)}
           />
 
-          <div className={styles.zonesHead}>
-            <h3 className={styles.h3}>Zonas y precios</h3>
-            <span className={overCapacity ? frame.danger : frame.quiet}>
-              {totalCapacity.toLocaleString('es-MX')} lugares
-              {venue?.capacity ? ` de ${venue.capacity.toLocaleString('es-MX')}` : ''}
-            </span>
-          </div>
-          <div className={styles.zones}>
+          <section className={s.bloque} aria-labelledby="ai-zonas">
+            <div className={s.bloqueCabeza}>
+              <h3 id="ai-zonas">Zonas y precios</h3>
+              <span className={overCapacity ? s.excede : undefined}>
+                {totalCapacity.toLocaleString('es-MX')} lugares
+                {venue?.capacity ? ` de ${venue.capacity.toLocaleString('es-MX')}` : ''}
+              </span>
+            </div>
+            <div className={`${s.cabecera} ${s.cabeceraZona}`} aria-hidden="true">
+              <span>Zona</span>
+              <span>Precio</span>
+              <span>Cupo</span>
+              <span />
+            </div>
             {zones.map((zone, index) => (
-              <div key={index} className={styles.zone}>
-                <Field
-                  label="Zona"
+              <div key={index} className={`${s.fila} ${s.filaZona}`}>
+                <CampoTexto
+                  className={s.enFila}
+                  etiqueta="Zona"
                   value={zone.name}
                   error={attempted && !zone.name.trim() ? 'Ponle nombre a la zona.' : undefined}
                   onChange={(event) => setZone(index, { name: event.target.value })}
                 />
-                <Field
-                  label="Precio"
-                  kind="money"
+                <CampoDinero
+                  className={s.enFila}
+                  etiqueta="Precio"
                   value={zone.price}
                   error={attempted && !(Number(zone.price) > 0) ? 'Falta el precio.' : undefined}
-                  onChange={(event) => setZone(index, { price: event.target.value })}
+                  onChange={(event) =>
+                    setZone(index, { price: event.target.value.replace(/[^0-9.]/g, '') })
+                  }
                 />
-                <Field
-                  label="Cupo"
+                <CampoTexto
+                  className={s.enFila}
+                  etiqueta="Cupo"
                   inputMode="numeric"
                   value={zone.capacity}
                   error={attempted && !(Number(zone.capacity) > 0) ? 'Falta el cupo.' : undefined}
@@ -497,59 +611,68 @@ function AiBody() {
                     setZone(index, { capacity: event.target.value.replace(/\D/g, '') })
                   }
                 />
-                <TicketButton
-                  variant="ghost"
+                <button
+                  type="button"
+                  className={s.quitar}
                   disabled={zones.length === 1}
                   aria-label={`Quitar zona ${zone.name || index + 1}`}
                   onClick={() => setZones((rows) => rows.filter((_, i) => i !== index))}
                 >
                   Quitar
-                </TicketButton>
+                </button>
               </div>
             ))}
-          </div>
-          <div>
-            <TicketButton
-              variant="secondary"
-              disabled={zones.length >= 20}
-              onClick={() => setZones((rows) => [...rows, { name: '', price: '', capacity: '' }])}
-            >
-              Agregar zona
-            </TicketButton>
-          </div>
-          {draft.priceNote ? <p className={frame.quiet}>{draft.priceNote}</p> : null}
-          {source('zones') ? <p className={styles.source}>{source('zones')}</p> : null}
+            <div className={s.acciones}>
+              <V4Button
+                type="button"
+                variant="secondary"
+                disabled={zones.length >= 20}
+                onClick={() => setZones((rows) => [...rows, { name: '', price: '', capacity: '' }])}
+              >
+                <V4Icon name="plus" size={16} />
+                Agregar zona
+              </V4Button>
+              {nota('zones').origen ? <p className={s.nota}>{nota('zones').origen}</p> : null}
+            </div>
+            {draft.priceNote ? <p className={s.nota}>{draft.priceNote}</p> : null}
+          </section>
 
           {draft.salesPhases.length ? (
-            <section className={styles.block} aria-labelledby="ai-phases">
-              <div className={styles.zonesHead}>
-                <h3 id="ai-phases" className={styles.h3}>
-                  Fases de venta
-                </h3>
-                <span className={frame.quiet}>Se crean junto con el evento</span>
+            <section className={s.bloque} aria-labelledby="ai-fases">
+              <div className={s.bloqueCabeza}>
+                <h3 id="ai-fases">Fases de venta</h3>
+                <span>Se crean junto con el evento</span>
+              </div>
+              <div className={`${s.cabecera} ${s.cabeceraFase}`} aria-hidden="true">
+                <span>Fase</span>
+                <span>Abre</span>
+                <span>Cierra</span>
+                <span />
               </div>
               {draft.salesPhases.map((phase, index) => (
-                <div key={index} className={styles.phaseRow}>
-                  <Field
-                    label={PHASE_LABEL[phase.kind]}
-                    hint={phase.note && !phase.name.includes(phase.note) ? phase.note : undefined}
+                <div key={index} className={`${s.fila} ${s.filaFase}`}>
+                  <CampoTexto
+                    className={s.enFila}
+                    etiqueta={PHASE_LABEL[phase.kind]}
+                    pista={phase.note && !phase.name.includes(phase.note) ? phase.note : undefined}
                     value={phase.name}
                     onChange={(event) => setPhase(index, { name: event.target.value })}
                   />
-                  <Field
-                    label="Abre"
-                    type="datetime-local"
+                  <CampoFechaHora
+                    className={s.enFila}
+                    etiqueta="Abre"
                     value={phase.startsAt}
                     onChange={(event) => setPhase(index, { startsAt: event.target.value })}
                   />
-                  <Field
-                    label="Cierra"
-                    type="datetime-local"
+                  <CampoFechaHora
+                    className={s.enFila}
+                    etiqueta="Cierra"
                     value={phase.endsAt}
                     onChange={(event) => setPhase(index, { endsAt: event.target.value })}
                   />
-                  <TicketButton
-                    variant="ghost"
+                  <button
+                    type="button"
+                    className={s.quitar}
                     aria-label={`Quitar la fase ${phase.name}`}
                     onClick={() =>
                       set(
@@ -559,40 +682,63 @@ function AiBody() {
                     }
                   >
                     Quitar
-                  </TicketButton>
+                  </button>
                 </div>
               ))}
             </section>
           ) : null}
 
           {error ? (
-            <p className={frame.danger} role="alert">
+            <p className={s.errorGeneral} role="alert">
               {error}
             </p>
           ) : null}
+        </section>
+      ) : null}
 
-          <div className={frame.saveBar}>
-            <span className={frame.quiet}>
-              {missing.length
-                ? `Falta: ${missing.join(', ')}`
-                : `${zones.length} ${zones.length === 1 ? 'zona' : 'zonas'} · desde ${formatTicketAmount(
-                    Math.min(...zones.map((z) => Number(z.price) || 0))
-                  )}`}
-            </span>
-            <TicketButton disabled={saving} onClick={() => void create()}>
-              {saving
-                ? 'Creando…'
+      {creado ? (
+        <p className={s.aviso} role="status">
+          <V4Icon name="warning" size={16} />
+          <span>
+            El borrador ya está creado. {creado.aviso}{' '}
+            <Link className={s.enlace} href={creado.destino}>
+              Seguir al evento
+            </Link>
+          </span>
+        </p>
+      ) : null}
+
+      {canCreate && draft ? (
+        <div className={s.barra}>
+          <span className={missing.length ? s.faltante : undefined} aria-live="polite">
+            {missing.length ? (
+              `Falta: ${missing.join(', ')}`
+            ) : (
+              <>
+                <b>
+                  {zones.length} {zones.length === 1 ? 'zona' : 'zonas'}
+                </b>
+                {' · desde '}
+                <b>{formatTicketAmount(Math.min(...zones.map((z) => Number(z.price) || 0)))}</b>
+              </>
+            )}
+          </span>
+          <V4Button
+            variant="primary"
+            type="button"
+            disabled={saving !== '' || Boolean(creado)}
+            onClick={() => void create()}
+          >
+            {saving === 'evento'
+              ? 'Creando…'
+              : saving === 'arte'
+                ? 'Armando el arte…'
                 : functionsCount > 1
                   ? `Crear ${functionsCount} borradores`
                   : 'Crear borrador'}
-            </TicketButton>
-          </div>
+          </V4Button>
         </div>
-      ) : error ? (
-        <p className={frame.danger} role="alert">
-          {error}
-        </p>
       ) : null}
-    </section>
+    </div>
   );
 }

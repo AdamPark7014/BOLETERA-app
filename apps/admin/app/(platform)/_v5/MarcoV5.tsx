@@ -467,7 +467,7 @@ export function MarcoV5(p: MarcoV5Props) {
                 <V4Button
                   as={Link}
                   href={p.dayHref}
-                  variant="primary"
+                  variant="secondary"
                   className={s.dia}
                   aria-label="Modo día del evento"
                 >

@@ -1,0 +1,704 @@
+// Crear evento (con IA y a mano) en el panel v5. Letra 12 · 14 · 16 · 24 · 32, esquinas 8 · 12 · 16 · 24.
+
+.pagina {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+
+// ---------------------------------------------------------------- cabeza
+.cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+.cabezaTexto {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.titulo {
+  margin: 0;
+  font: 700 32px/1.1 var(--v4-f-text);
+  letter-spacing: -0.03em;
+  color: var(--v4-tx);
+  text-wrap: balance;
+}
+.sub {
+  margin: 8px 0 0;
+  font: 400 16px/1.45 var(--v4-f-text);
+  text-wrap: pretty;
+  color: var(--v4-tx-3);
+}
+.modos {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--v4-sunk);
+}
+.modo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font: 600 14px/1 var(--v4-f-text);
+  color: var(--v4-tx-3);
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+  &:hover {
+    color: var(--v4-tx);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: 2px;
+  }
+}
+.modoOn {
+  background: var(--v4-card);
+  color: var(--v4-tx);
+  box-shadow: var(--v4-sh-1, 0 1px 2px rgb(0 0 0 / 12%));
+}
+
+// ---------------------------------------------------------------- tarjeta
+.tarjeta {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  padding: 24px;
+  border-radius: var(--v4-r-lg);
+  background: var(--v4-card);
+  box-shadow: var(--v4-sh-1, 0 1px 2px rgb(0 0 0 / 8%));
+}
+.tarjetaCabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  h2 {
+    margin: 0;
+    font: 700 16px/1.3 var(--v4-f-text);
+    letter-spacing: -0.01em;
+    color: var(--v4-tx);
+  }
+  p {
+    margin: 4px 0 0;
+    font: 400 14px/1.4 var(--v4-f-text);
+    color: var(--v4-tx-3);
+  }
+}
+.insignia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: 650 12px/1 var(--v4-f-text);
+  color: var(--v4-ok);
+  background: var(--v4-ok-bg);
+  &[data-tono='aviso'] {
+    color: var(--v4-warn);
+    background: color-mix(in srgb, var(--v4-warn) 12%, transparent);
+  }
+}
+
+// ---------------------------------------------------------------- entrada (texto + cartel)
+.entrada {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.cartelCol {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.cartelEtiqueta {
+  font: 600 14px/1.2 var(--v4-f-text);
+  color: var(--v4-tx);
+  small {
+    font: 500 12px/1.2 var(--v4-f-text);
+    color: var(--v4-tx-3);
+  }
+}
+.soltar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 64px;
+  padding: 12px;
+  border: 1px dashed var(--campo-borde, var(--v4-line));
+  border-radius: 12px;
+  background: var(--v4-bg-2, transparent);
+  &[data-lleno='true'] {
+    border-style: solid;
+  }
+}
+.soltarAyuda {
+  font: 400 12px/1.4 var(--v4-f-text);
+  color: var(--v4-tx-3);
+}
+.miniatura {
+  width: 48px;
+  height: 64px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--v4-sunk);
+}
+.nombreArchivo {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 500 14px/1.3 var(--v4-f-text);
+  color: var(--v4-tx);
+}
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.enlace {
+  font: 600 14px/1.2 var(--v4-f-text);
+  color: var(--v4-tx);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  &:hover {
+    color: var(--v4-gold-text, #6e563c);
+  }
+}
+
+// ---------------------------------------------------------------- arte
+.arteLienzo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 24px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #101b30, #060b15);
+}
+.tamano {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  figcaption {
+    display: grid;
+    gap: 2px;
+    font: 600 14px/1.2 var(--v4-f-text);
+    color: #f5f5f7;
+    small {
+      font: 500 12px/1.2 var(--v4-f-text);
+      letter-spacing: 0.04em;
+      color: rgb(245 245 247 / 62%);
+    }
+  }
+}
+.tamanoImg {
+  display: block;
+  height: clamp(80px, 6.2vw, 120px);
+  border-radius: 8px;
+  object-fit: cover;
+  background: rgb(255 255 255 / 8%);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 18%);
+}
+.arteVacio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--v4-sunk);
+  font: 400 14px/1.45 var(--v4-f-text);
+  color: var(--v4-tx-2);
+  svg {
+    color: var(--v4-gold-text, #6e563c);
+  }
+}
+.arteOrigen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  font: 400 14px/1.4 var(--v4-f-text);
+  color: var(--v4-tx-2);
+  b {
+    color: var(--v4-tx);
+    font-weight: 650;
+  }
+}
+
+.opciones {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  legend {
+    padding: 0;
+    margin-bottom: 12px;
+    font: 400 14px/1.4 var(--v4-f-text);
+    color: var(--v4-tx-3);
+  }
+}
+.opcionesLista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.opcion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--v4-line);
+  border-radius: 12px;
+  background: var(--v4-card);
+  color: var(--v4-tx);
+  img {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 8px;
+    object-fit: cover;
+    object-position: 50% 28%;
+    background: var(--v4-sunk);
+  }
+  b {
+    font: 600 14px/1.25 var(--v4-f-text);
+    overflow-wrap: break-word;
+  }
+  > :last-child {
+    margin-top: auto;
+  }
+}
+.opcionMeta {
+  font: 400 12px/1.3 var(--v4-f-text);
+  color: var(--v4-tx-3);
+}
+.enUso {
+  align-self: stretch;
+  font: 650 14px/1 var(--v4-f-text);
+  color: var(--v4-gold-text, #6e563c);
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+.paso {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 600 14px/1.3 var(--v4-f-text);
+  color: #f5f5f7;
+}
+.origenFila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.origenMini {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  object-fit: cover;
+  object-position: 50% 28%;
+}
+.origenTexto {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 240px;
+  min-width: 0;
+  b {
+    font: 650 14px/1.3 var(--v4-f-text);
+    color: var(--v4-tx);
+  }
+  span {
+    font: 400 14px/1.35 var(--v4-f-text);
+    color: var(--v4-tx-3);
+    overflow-wrap: break-word;
+  }
+}
+.opcionOn {
+  border-color: var(--v4-gold);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--v4-gold) 30%, transparent);
+}
+.confirma {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font: 500 12px/1.35 var(--v4-f-text);
+  color: var(--v4-tx-2);
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--v4-gold);
+  }
+  @media (pointer: coarse), (max-width: 1280px) {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+.buscar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+// ---------------------------------------------------------------- borrador
+.avisos {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 16px;
+  list-style: none;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--v4-warn) 12%, var(--v4-card));
+  font: 600 14px/1.4 var(--v4-f-text);
+  color: var(--v4-warn);
+}
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px 20px;
+  min-width: 0;
+}
+.ancho2 {
+  grid-column: span 2;
+}
+.ancho3 {
+  grid-column: 1 / -1;
+}
+.bloque {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.bloqueCabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  h3 {
+    margin: 0;
+    font: 700 16px/1.3 var(--v4-f-text);
+    color: var(--v4-tx);
+  }
+  span {
+    font: 400 14px/1.3 var(--v4-f-text);
+    color: var(--v4-tx-3);
+  }
+}
+.excede {
+  color: var(--v4-bad, #b3261e) !important;
+  font-weight: 600 !important;
+}
+.cabecera {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px;
+  font: 500 12px/1.2 var(--v4-f-text);
+  color: var(--v4-tx-3);
+}
+.fila {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--v4-sunk);
+}
+.filaZona,
+.cabeceraZona {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.1fr) minmax(0, 0.8fr) 72px;
+}
+.filaFase,
+.cabeceraFase {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 72px;
+}
+.filaFuncion,
+.cabeceraFuncion {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 72px;
+}
+.quitar {
+  align-self: start;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font: 600 14px/1 var(--v4-f-text);
+  color: var(--v4-tx-3);
+  cursor: pointer;
+  &:hover:not(:disabled) {
+    color: var(--v4-tx);
+  }
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    border-radius: 8px;
+  }
+}
+.nota {
+  margin: 0;
+  font: 400 12px/1.4 var(--v4-f-text);
+  color: var(--v4-tx-3);
+}
+.errorGeneral {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--v4-bad, #b3261e) 10%, var(--v4-card));
+  font: 600 14px/1.4 var(--v4-f-text);
+  color: var(--v4-bad, #b3261e);
+}
+.sinPermiso {
+  margin: 0;
+  padding: 24px;
+  border-radius: var(--v4-r-lg);
+  background: var(--v4-card);
+  font: 400 16px/1.45 var(--v4-f-text);
+  color: var(--v4-tx-2);
+}
+
+// ---------------------------------------------------------------- barra de guardar
+.barra {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 16px 24px;
+  border-radius: var(--v4-r-lg);
+  background: var(--v4-card);
+  box-shadow:
+    0 10px 30px -12px rgb(0 0 0 / 35%),
+    0 0 0 1px var(--v4-line);
+  font: 400 14px/1.4 var(--v4-f-text);
+  color: var(--v4-tx-2);
+  b {
+    color: var(--v4-tx);
+    font-weight: 700;
+  }
+}
+.faltante {
+  color: var(--v4-warn);
+  font-weight: 600;
+}
+
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--v4-warn) 12%, var(--v4-card));
+  font: 500 14px/1.4 var(--v4-f-text);
+  color: var(--v4-tx);
+  svg {
+    flex: none;
+    margin-top: 2px;
+    color: var(--v4-warn);
+  }
+}
+.retomar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border-radius: var(--v4-r-lg);
+  background: color-mix(in srgb, var(--v4-gold) 14%, var(--v4-card));
+  font: 400 14px/1.4 var(--v4-f-text);
+  color: var(--v4-tx);
+  b {
+    font-weight: 650;
+  }
+  .acciones {
+    margin-left: auto;
+  }
+}
+.avanzado {
+  border-top: 1px solid var(--v4-line);
+  padding-top: 16px;
+  display: grid;
+  gap: 16px;
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    font: 650 16px/1.2 var(--v4-f-text);
+    color: var(--v4-tx);
+    cursor: pointer;
+    list-style: none;
+    &::-webkit-details-marker {
+      display: none;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--v4-gold);
+      outline-offset: 2px;
+      border-radius: 8px;
+    }
+    svg {
+      transition: transform 0.15s ease;
+    }
+  }
+  &[open] summary svg {
+    transform: rotate(180deg);
+  }
+}
+.campoSeg {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.enFila {
+  min-width: 0;
+}
+
+@media (min-width: 721px) {
+  // En escritorio el encabezado de la columna hace de etiqueta; la del campo solo la leen los lectores.
+  .enFila > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+@media (min-width: 1281px) and (pointer: fine) {
+  .quitar {
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avanzado summary svg {
+    transition: none;
+  }
+}
+
+// ---------------------------------------------------------------- pantallas medianas y teléfono
+@media (max-width: 1100px) {
+  .rejilla {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ancho2,
+  .ancho3 {
+    grid-column: 1 / -1;
+  }
+  .entrada {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .titulo {
+    font-size: 32px;
+  }
+  .tarjeta {
+    padding: 16px;
+  }
+  .rejilla {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cabecera {
+    display: none;
+  }
+  .filaZona {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    > :first-child {
+      grid-column: 1 / -1;
+    }
+    .quitar {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+  }
+  // Una fecha con hora necesita el ancho entero del teléfono.
+  .filaFase,
+  .filaFuncion {
+    grid-template-columns: minmax(0, 1fr);
+    .quitar {
+      justify-self: start;
+    }
+  }
+  // En el teléfono cada opción es una fila: foto a la izquierda, datos a la derecha.
+  .opcionesLista {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .opcion {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    align-items: start;
+    gap: 6px 12px;
+    img {
+      grid-column: 1;
+      grid-row: 1 / span 6;
+      aspect-ratio: 1;
+      height: auto;
+    }
+    > :not(img) {
+      grid-column: 2;
+      justify-self: start;
+    }
+    > :last-child {
+      justify-self: stretch;
+    }
+    .insignia {
+      white-space: nowrap;
+    }
+  }
+  .barra {
+    position: sticky;
+    bottom: 76px;
+    padding: 12px 16px;
+  }
+  .arteLienzo {
+    padding: 16px;
+  }
+  .buscar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tamanoImg {
+    height: 64px;
+  }
+}
+@media (pointer: coarse), (max-width: 1280px) {
+  .modo {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .modo {
+    transition: none;
+  }
+}

@@ -124,6 +124,13 @@ export function MenuEvento({
       });
     }
   }
+  if (puedeGestionar) {
+    items.push({
+      key: 'arte',
+      label: 'Arte del evento',
+      href: `/events/${eventId}/arte`,
+    });
+  }
   if (puedeOrdenes) {
     items.push({
       key: 'ordenes',
