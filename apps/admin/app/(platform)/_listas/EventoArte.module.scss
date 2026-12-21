@@ -1,0 +1,42 @@
+.caja {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--v4-ev-soft);
+  // Tinte del evento detrás de la imagen mientras carga: nunca un hueco blanco.
+  isolation: isolate;
+}
+
+.circulo {
+  border-radius: 50%;
+}
+
+.caja picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+// Respaldo digno: fondo oscuro con el degradado del tema del evento y el glifo de boleto. Sin letras que se corten.
+.respaldo {
+  display: grid;
+  place-items: center;
+  color: var(--v4-gold-hi);
+  background:
+    radial-gradient(120% 90% at 20% 0%, hsl(var(--v4-ev-h) 46% 30%) 0%, transparent 62%),
+    linear-gradient(160deg, hsl(var(--v4-ev-h) 40% 17%), hsl(var(--v4-ev-h) 34% 8%));
+
+  svg {
+    opacity: 0.75;
+  }
+}
