@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /**
  * «Compartir»: en el celular abre la hoja de compartir del sistema (WhatsApp, Instagram…);
@@ -11,10 +11,13 @@ export function ShareEventButton({
   title,
   text,
   className,
+  icono,
 }: {
   title: string;
   text: string;
   className?: string;
+  /** Icono a la izquierda del texto (mismo tamaño que los otros enlaces de la portada). */
+  icono?: ReactNode;
 }) {
   const [notice, setNotice] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
@@ -54,6 +57,7 @@ export function ShareEventButton({
   return (
     <>
       <button type="button" className={className} onClick={() => void share()}>
+        {icono}
         {notice === 'Enlace copiado' ? 'Enlace copiado' : 'Compartir'}
       </button>
       <span className="sr-only" role="status" aria-live="polite">

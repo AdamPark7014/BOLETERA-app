@@ -363,7 +363,7 @@ export function SeatMapViewer({
     if (vistaPrevia) return { x: 8, top: 8, bottom: 8 };
     const w = gestures.containerRef.current?.clientWidth ?? 800;
     // En el teléfono los controles van en fila arriba: el plano se encuadra debajo de ellos.
-    return w < 520 ? { x: 16, top: 68, bottom: 44 } : { x: 20, top: 20, bottom: 20 };
+    return w < 520 ? { x: 10, top: 60, bottom: 24 } : { x: 20, top: 20, bottom: 20 };
   };
   /** Mientras el usuario no mueva el mapa, se reencuadra al cambiar el tamaño. */
   const autoFitRef = useRef(true);
@@ -498,20 +498,20 @@ export function SeatMapViewer({
   );
 
   /**
-   * Zonas apagadas (otra zona elegida, otro nivel…): en la vista compacta de la tienda se ven como un fantasma del
-   * color de su zona, no como un hueco negro; así el recinto sigue leyéndose entero. Se calcula una vez por sección.
+   * Zonas apagadas (otra zona elegida, otro nivel…): se ven en el color de su zona, un poco más oscuras, no como un hueco
+   * negro ni café; así el recinto sigue leyéndose entero con los mismos colores vivos en la ficha y en Elegir lugares.
+   * Se calcula una vez por sección.
    */
   const dimTone = useMemo(() => {
     const m = new Map<string, string>();
-    if (!compact) return m;
     for (const id of sectionMeta.keys()) {
       m.set(
         id,
-        mixColor(colorMode === 'ocupacion' ? CHAMPANA_LIBRE : zoneTone(id), '#101012', DIM_COMPACTO)
+        mixColor(colorMode === 'ocupacion' ? CHAMPANA_LIBRE : zoneTone(id), '#101012', DIM_ZONA)
       );
     }
     return m;
-  }, [compact, sectionMeta, zoneTone, colorMode]);
+  }, [sectionMeta, zoneTone, colorMode]);
 
   const fillAt = useCallback(
     (index: number, status: SeatStatus, dimmed: boolean): string => {
@@ -634,6 +634,17 @@ export function SeatMapViewer({
     colorMode,
   ]);
 
+  /**
+   * Firma de los colores de las zonas: si llegan tarde (ofertas y tonos se cargan aparte) o cambian con el llenado, la
+   * capa de secciones se repinta aunque ya se vean butacas. Sin esto se quedaba con los colores del primer pintado
+   * (apagados y cafés) en cuanto las butacas estaban a la vista.
+   */
+  const fillSig = useMemo(
+    () => sectionPaints.map((p) => `${p.fill}${p.dimmed ? 'd' : ''}`).join(','),
+    [sectionPaints]
+  );
+  const paintKey = `${colorMode}|${sectionFilter}|${levelFilter}|${fillSig}`;
+
   // ---------------------------------------------------------------------------
   // Canvas + gestos
   // ---------------------------------------------------------------------------
@@ -664,7 +675,7 @@ export function SeatMapViewer({
     accessibleOnly,
     vistaPrevia,
     compact,
-    paintKey: `${colorMode}|${sectionFilter}|${levelFilter}`,
+    paintKey,
   });
   drawRef.current = {
     rowEnds,
@@ -680,7 +691,7 @@ export function SeatMapViewer({
     accessibleOnly,
     vistaPrevia,
     compact,
-    paintKey: `${colorMode}|${sectionFilter}|${levelFilter}`,
+    paintKey,
   };
 
   const gesturesRef = useRef<{ requestFrame: () => void } | null>(null);
@@ -721,7 +732,8 @@ export function SeatMapViewer({
         faded: showSeats,
         // Vista de la tienda: la mancha de cada zona se lee (el recinto se distingue por colores) y una zona
         // apagada sigue teniendo su color, muy por encima de una butaca ocupada.
-        ...(st.compact ? { fadedAlpha: 0.36, dimFactor: 0.62 } : null),
+        fadedAlpha: 0.36,
+        dimFactor: 0.8,
       });
     }
 
@@ -1890,7 +1902,7 @@ const CHAMPANA_LIBRE = '#F3E2BF';
  * Cuánto fondo se mezcla en una zona apagada de la vista de la tienda (0 = color pleno, 1 = fondo). Con 0.74 quedaba
  * tan oscura como una butaca ocupada; con 0.42 sigue teniendo el color de su zona, claramente por debajo de una libre.
  */
-const DIM_COMPACTO = 0.42;
+const DIM_ZONA = 0.3;
 
 function LegendMark({
   kind,

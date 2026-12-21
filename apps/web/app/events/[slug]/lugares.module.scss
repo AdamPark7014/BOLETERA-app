@@ -292,6 +292,11 @@
   }
 }
 
+// Solo teléfono: la lista de zonas va plegada y este botón dice cuál está elegida.
+.zonasToggle {
+  display: none;
+}
+
 .zb {
   display: flex;
   flex-direction: column;
@@ -835,8 +840,8 @@
     display: none;
   }
 
-  // El botón de la tarjeta se pasa a la barra de abajo.
-  .selCta {
+  // El botón de la tarjeta se pasa a la barra de abajo (selector doblado: `.btn`, de otra hoja, también fija `display`).
+  .selCta.selCta {
     display: none;
   }
 
@@ -847,14 +852,48 @@
     bottom: 0;
     left: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
-    padding: 14px 16px max(14px, env(safe-area-inset-bottom));
+    gap: 8px 16px;
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
     border-radius: 26px 26px 0 0;
     background: rgb(11 11 13 / 92%);
     backdrop-filter: blur(22px) saturate(1.5);
     color: #fff;
     --tv-foco: #f3e2bf;
+  }
+
+  // Zona y cantidad arriba, total y botón abajo.
+  .compraZona {
+    display: flex;
+    flex: 1 1 100%;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font: 650 14px / 20px var(--tv-f-u);
+
+    i {
+      flex: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      background: var(--z, var(--tv-champ));
+      box-shadow: 0 0 12px -1px var(--z, var(--tv-champ));
+    }
+
+    span {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    b {
+      flex: none;
+      color: rgb(255 255 255 / 72%);
+      font-weight: 600;
+    }
   }
 
   .compraNum {
@@ -954,16 +993,83 @@
     border-radius: 28px;
   }
 
+  // Plano a todo el ancho de la tarjeta, sin marco negro alrededor.
+  .escena {
+    margin-inline: -16px;
+    border-radius: 0;
+  }
+
+  .zonasToggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    padding: 0 16px;
+    border: 1.5px solid rgb(255 255 255 / 14%);
+    border-radius: 20px;
+    background: rgb(255 255 255 / 6%);
+    color: #fff;
+    text-align: left;
+
+    .zbNom {
+      flex: 1 1 auto;
+
+      span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+
+    small {
+      flex: none;
+      color: rgb(255 255 255 / 72%);
+      font-size: 14px;
+    }
+
+    svg {
+      flex: none;
+      transform: rotate(90deg);
+      transition: transform 0.25s var(--tv-ease);
+    }
+
+    &[aria-expanded='true'] svg {
+      transform: rotate(-90deg);
+    }
+  }
+
+  // Plegada por omisión; abierta, un renglón compacto por zona (nombre y cupo a la izquierda, precio a la derecha).
   .zonas {
-    grid-template-columns: 1fr 1fr;
+    display: none;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+    margin-top: 8px;
+
+    &[data-abierta] {
+      display: grid;
+    }
   }
 
   .zb {
-    padding: 12px 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: center;
+    min-height: 56px;
+    padding: 8px 16px;
 
     b {
-      font-size: 24px;
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      margin: 0;
+      padding: 0;
+      font-size: 20px;
+    }
+
+    small {
+      grid-column: 1;
+      padding-left: 24px;
     }
   }
 
@@ -978,11 +1084,5 @@
 
   .total strong {
     font-size: 32px;
-  }
-}
-
-@media (max-width: 380px) {
-  .zonas {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

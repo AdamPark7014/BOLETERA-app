@@ -186,6 +186,8 @@ export function EventPurchaseClient({
     return `linear-gradient(90deg, ${unicos.map((c, i) => `${c} ${(i / unicos.length) * 100}% ${((i + 1) / unicos.length) * 100}%`).join(', ')})`;
   }, [orderedOffers, tones]);
   const [openFamily, setOpenFamily] = useState<string | null>(null);
+  /** Teléfono: la lista de zonas va plegada (solo se ve la zona elegida) para no alargar la página. */
+  const [zonasAbiertas, setZonasAbiertas] = useState(false);
   /**
    * Sala de espera. Va por delante de todo lo demás: si el evento la tiene
    * activa, el API responde 403 a cualquier hold sin pase, así que dejar elegir
@@ -940,7 +942,10 @@ export function EventPurchaseClient({
         style={{ '--z': tones.get(offer.id) } as CSSProperties}
         aria-pressed={activa}
         disabled={agotada}
-        onClick={() => setZonePick(offer.zone)}
+        onClick={() => {
+          setZonePick(offer.zone);
+          setZonasAbiertas(false);
+        }}
       >
         <span className={l.zbNom}>
           <i aria-hidden="true" />
@@ -1064,7 +1069,29 @@ export function EventPurchaseClient({
             {viewer3dError ? <p className={l.aviso3d}>{viewer3dError}</p> : null}
           </div>
 
-          <ul className={l.zonas} aria-label="Zonas">
+          {conMapa && offers.length > 1 ? (
+            <button
+              type="button"
+              className={l.zonasToggle}
+              aria-expanded={zonasAbiertas}
+              aria-controls="lista-zonas"
+              onClick={() => setZonasAbiertas((v) => !v)}
+            >
+              <span className={l.zbNom} style={{ '--z': puntoSel } as CSSProperties}>
+                <i aria-hidden="true" />
+                <span>{zonasAbiertas ? 'Zonas y precios' : tituloSel}</span>
+              </span>
+              <small>{offers.length} zonas</small>
+              <Icono nombre="chevron" tam={18} />
+            </button>
+          ) : null}
+
+          <ul
+            className={l.zonas}
+            id="lista-zonas"
+            aria-label="Zonas"
+            data-abierta={zonasAbiertas || !conMapa || undefined}
+          >
             {offerGroups.map((group) => {
               if (group.items.length === 1) {
                 return <li key={group.items[0]!.id}>{tarjetaZona(group.items[0]!, false)}</li>;
@@ -1415,8 +1442,13 @@ export function EventPurchaseClient({
         ref={summaryRef}
         aria-label="Continuar con la compra"
       >
+        <span className={l.compraZona} style={{ '--z': puntoSel } as CSSProperties}>
+          <i aria-hidden="true" />
+          <span>{tituloSel}</span>
+          <b>{nTexto}</b>
+        </span>
         <span className={l.compraNum}>
-          <small>{nTexto} · total</small>
+          <small>Total</small>
           <strong>{hayTotal ? formatTicketAmount(allIn) : '—'}</strong>
         </span>
         <button

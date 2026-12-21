@@ -5,7 +5,7 @@
 
 .pagina {
   position: relative;
-  padding-bottom: 96px;
+  padding-bottom: 72px;
 }
 
 // ------------------------------------------------------------------ portada
@@ -38,6 +38,13 @@
     hsl(var(--ev-h) calc(62% * var(--ev-k)) 15%) 44%,
     #06060a 100%
   );
+  // El resplandor muere antes de llegar a la foto (escritorio): ella lleva su propio fondo sólido.
+  mask-image: linear-gradient(90deg, #000 0, #000 28%, transparent 48%);
+
+  // Sin foto, el resplandor es todo el adorno: se queda entero.
+  .portada[data-arte='no'] & {
+    mask-image: none;
+  }
 
   &::before {
     content: '';
@@ -75,6 +82,9 @@
   max-height: calc(100% - 24px);
   aspect-ratio: 3 / 2;
   overflow: hidden;
+  // Fondo sólido bajo la foto (el mismo de la portada): sus orillas desvanecidas llegan a ese color y no al
+  // resplandor de atrás, así ninguna orilla queda marcada ni cortada.
+  background: #06060a;
 }
 
 // La foto se desvanece hacia el fondo por sus cuatro orillas (la portada es un escenario, no una foto pegada): sin orilla
@@ -628,14 +638,6 @@
     height: 100%;
     border-radius: 5px;
     background: var(--z, var(--tv-champ));
-    transform-origin: left;
-    animation: crecer 1.1s var(--tv-ease) both;
-  }
-}
-
-@keyframes crecer {
-  from {
-    transform: scaleX(0);
   }
 }
 
@@ -784,7 +786,7 @@
 
 // ------------------------------------------------------------------ secciones
 .seccion {
-  padding-top: clamp(72px, 8vw, 128px);
+  padding-top: clamp(48px, 5vw, 80px);
 }
 
 .secCab {
@@ -1192,6 +1194,36 @@
   }
 }
 
+// Teléfono horizontal: igual que de pie, la lista de zonas se corta en las 4 más baratas y «Ver las N» abre todas.
+@media (min-width: 721px) and (max-height: 480px) {
+  .dockMuchas {
+    grid-template-areas:
+      'cab'
+      'esc'
+      'mapa'
+      'zonas'
+      'mas'
+      'cta';
+  }
+
+  .dockMuchas.dockSinMapa {
+    grid-template-areas:
+      'cab'
+      'zonas'
+      'mas'
+      'cta';
+  }
+
+  .dkZonas[data-colapsado='si'] > li[data-extra='si'] {
+    display: none;
+  }
+
+  .verMas {
+    display: flex;
+    margin-bottom: 0;
+  }
+}
+
 // Tablet y teléfono: el arte va arriba y el texto debajo; nunca uno sobre el otro.
 @media (max-width: 900px) {
   .portada {
@@ -1237,6 +1269,11 @@
   .portadaIn {
     --col: min(calc(100vw - 2 * var(--tv-gut)), 640px);
   }
+
+  // Con la foto arriba, el resplandor empieza justo debajo de ella.
+  .fondo {
+    mask-image: linear-gradient(180deg, transparent 0, transparent 56vw, #000 calc(56vw + 140px));
+  }
 }
 
 // Pantalla baja (teléfono horizontal): sí caben dos columnas, el arte a la derecha y el nombre arriba a la izquierda.
@@ -1244,6 +1281,10 @@
   .portada {
     min-height: 0;
     padding: 24px 0 132px;
+  }
+
+  .fondo {
+    mask-image: linear-gradient(90deg, #000 0, #000 30%, transparent 46%);
   }
 
   .portada[data-arte='no'] {

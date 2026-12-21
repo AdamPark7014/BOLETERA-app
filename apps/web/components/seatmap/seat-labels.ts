@@ -63,6 +63,40 @@ function seatPhrase(numbers: string[]): string {
   return `asientos ${numbers.slice(0, -1).join(', ')} y ${numbers[numbers.length - 1]}`;
 }
 
+/** «Zona · Fila C · Asiento 11» o, sin la palabra, «Zona · Fila C · 11». */
+const FILA_ASIENTO = /^(.*?)\s*·\s*Fila ([^·]+?)\s*·\s*(?:Asientos?\s+)?(.+)$/;
+
+/** «11», «11 y 12», «11, 12 y 13». */
+function numerosJuntos(numbers: string[]): string {
+  if (numbers.length === 1) return numbers[0]!;
+  return `${numbers.slice(0, -1).join(', ')} y ${numbers[numbers.length - 1]}`;
+}
+
+/**
+ * Un renglón por zona y fila, en el orden de la compra: «Preferente Derecho · Fila C · 11 y 12». Lo que no trae fila y
+ * asiento (zona general) va en `others`, igual que en `describeSeats`.
+ */
+export function seatSummaryLines(labels: readonly string[]): { lines: string[]; others: string[] } {
+  const rows = new Map<string, { head: string; numbers: string[] }>();
+  const others: string[] = [];
+  for (const raw of labels) {
+    const label = plainSeatLabel(raw);
+    const match = FILA_ASIENTO.exec(label);
+    if (!match) {
+      others.push(label);
+      continue;
+    }
+    const head = `${match[1]!.trim()} · Fila ${match[2]!.trim()}`;
+    const row = rows.get(head) ?? { head, numbers: [] };
+    rows.set(head, row);
+    row.numbers.push(match[3]!.trim());
+  }
+  return {
+    lines: [...rows.values()].map((r) => `${r.head} · ${numerosJuntos(r.numbers)}`),
+    others,
+  };
+}
+
 export type SeatDescription = {
   /** Una entrada por zona: la zona se dice una vez y debajo van sus filas («Fila A, asientos 17 y 18»). */
   groups: { zone: string; rows: string[] }[];
@@ -83,7 +117,7 @@ export function describeSeats(labels: readonly string[]): SeatDescription {
   const others: string[] = [];
   for (const raw of labels) {
     const label = plainSeatLabel(raw);
-    const match = /^(.*?)\s*·\s*Fila ([^·]+?)\s*·\s*Asiento (.+)$/.exec(label);
+    const match = FILA_ASIENTO.exec(label);
     if (!match) {
       others.push(label);
       continue;

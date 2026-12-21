@@ -444,13 +444,14 @@ export function EventFicha(p: EventFichaProps) {
                     rel="noreferrer"
                     aria-label="Agregar al calendario"
                   >
-                    <IconoModulo id="agregar_calendario" tam={36} fijo="oscuro" />
+                    <Icono nombre="calendarioMas" tam={20} />
                     Calendario
                   </a>
                 </li>
               )}
               <li>
                 <ShareEventButton
+                  icono={<Icono nombre="compartir" tam={20} />}
                   title={title}
                   text={[title, longWhen(startsAt), lugar].filter(Boolean).join(' · ')}
                   className={f.enlaceBtn}
@@ -463,7 +464,7 @@ export function EventFicha(p: EventFichaProps) {
                     target="_blank"
                     rel="noreferrer"
                   >
-                    <Icono nombre="whatsapp" tam={18} />
+                    <Icono nombre="whatsapp" tam={20} />
                     Dudas por WhatsApp
                   </a>
                 </li>

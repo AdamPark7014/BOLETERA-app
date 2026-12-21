@@ -2,16 +2,7 @@
 
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import {
-  Fragment,
-  Suspense,
-  forwardRef,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { Suspense, forwardRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { formatEventDate, formatTicketAmount, formatTime } from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
@@ -24,7 +15,7 @@ import {
 } from '@/lib/checkout-attempt';
 import { useCartStore } from '@/lib/cart-store';
 import { orderPath, saveOrderAccessToken, saveOrderDeviceToken } from '@/lib/order-access';
-import { describeSeats } from '@/components/seatmap/seat-labels';
+import { describeSeats, seatSummaryLines } from '@/components/seatmap/seat-labels';
 import {
   formatCountdown,
   isDeferredMethod,
@@ -108,13 +99,13 @@ const METHODS: { id: PaymentMethodId; label: string; detail: string; when: strin
   {
     id: 'CARD',
     label: 'Tarjeta de crédito o débito',
-    detail: 'Visa o Mastercard · 3-D Secure',
+    detail: 'Visa o Mastercard',
     when: 'Al instante',
   },
   {
     id: 'SPEI',
     label: 'Transferencia SPEI',
-    detail: 'A la CLABE Banorte del promotor',
+    detail: 'Desde tu banco',
     when: 'Hasta 12 h',
   },
   {
@@ -678,6 +669,7 @@ function CheckoutForm() {
   const seatLabels =
     cartItem?.lines?.flatMap((l) => l.seatLabels ?? []) ?? cartItem?.seatLabels ?? [];
   const seatInfo = describeSeats(seatLabels);
+  const seatLines = seatSummaryLines(seatLabels);
   // Zona general: no hay butacas; se dice la zona («General ×3») en vez de inventar números de asiento.
   const zoneLabels =
     seatLabels.length === 0
@@ -1053,17 +1045,14 @@ function CheckoutForm() {
                         );
                       })}
                     </div>
-                    <p className={p.suave}>
-                      El plan se guarda con tu pago. Si el banco no ofrece MSI en este comercio, se
-                      cobra de contado.
-                    </p>
+                    <p className={p.suave}>Si tu banco no participa, se cobra de contado.</p>
                   </div>
                 ) : null}
 
                 <div className={p.codigo}>
                   <label htmlFor="pago-codigo">
                     <Icono nombre="etiqueta" tam={18} />
-                    Código
+                    Código de descuento
                   </label>
                   <input
                     id="pago-codigo"
@@ -1071,7 +1060,7 @@ function CheckoutForm() {
                     value={promo}
                     disabled={promoChecking}
                     autoComplete="off"
-                    placeholder="Código de descuento"
+                    placeholder="Escribe tu código"
                     aria-invalid={promoMsg && !promoValid ? true : undefined}
                     aria-describedby={promoMsg ? 'pago-codigo-msg' : undefined}
                     onChange={(event) => {
@@ -1088,7 +1077,7 @@ function CheckoutForm() {
                   />
                   <button
                     type="button"
-                    className={`${t.btn} ${t.linea} ${t.sm}`}
+                    className={`${t.btn} ${t.linea} ${t.sm} ${p.codigoBtn}`}
                     disabled={!promo.trim() || promoChecking}
                     onClick={() => void validatePromo()}
                   >
@@ -1215,18 +1204,14 @@ function CheckoutForm() {
                       <dt>Boletos</dt>
                       <dd>{ticketCount}</dd>
                     </div>
-                    {seatInfo.groups.map((group) => (
-                      <Fragment key={group.zone}>
-                        <div className={p.ancho}>
-                          <dt>Zona</dt>
-                          <dd>{group.zone}</dd>
-                        </div>
-                        <div className={p.ancho}>
-                          <dt>Asientos</dt>
-                          <dd>{group.rows.join(' · ')}</dd>
-                        </div>
-                      </Fragment>
-                    ))}
+                    {seatLines.lines.length ? (
+                      <div className={p.ancho}>
+                        <dt>Asientos</dt>
+                        {seatLines.lines.map((linea) => (
+                          <dd key={linea}>{linea}</dd>
+                        ))}
+                      </div>
+                    ) : null}
                     {!seatLabels.length && zoneLabels.length
                       ? zoneLabels.map((z) => (
                           <div key={z} className={p.ancho}>
@@ -1235,10 +1220,10 @@ function CheckoutForm() {
                           </div>
                         ))
                       : null}
-                    {seatInfo.others.length ? (
+                    {seatLines.others.length ? (
                       <div className={p.ancho}>
                         <dt>Asientos</dt>
-                        <dd>{seatInfo.others.join(' · ')}</dd>
+                        <dd>{seatLines.others.join(' · ')}</dd>
                       </div>
                     ) : null}
                   </dl>

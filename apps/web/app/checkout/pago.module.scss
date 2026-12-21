@@ -558,10 +558,11 @@
   }
 }
 
+// Etiqueta arriba y, debajo, el campo con «Aplicar» pegado a su derecha en el mismo renglón (también en teléfono).
 .codigo {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  flex-wrap: wrap;
   gap: 12px 12px;
   margin-top: 20px;
   padding-top: 20px;
@@ -569,15 +570,20 @@
 
   label {
     display: inline-flex;
+    grid-column: 1 / -1;
     align-items: center;
     gap: 8px;
     color: var(--tv-t2);
     font: 600 16px / 1 var(--tv-f-u);
   }
 
+  button.codigoBtn {
+    min-height: 48px;
+    padding: 0 20px;
+  }
+
   input {
-    flex: 1;
-    min-width: 160px;
+    min-width: 0;
     min-height: 48px;
     padding: 0 16px;
     border: 1.5px solid var(--tv-borde-campo);
@@ -790,6 +796,10 @@
     font: 650 16px / 1.3 var(--tv-f-u);
     overflow-wrap: anywhere;
   }
+
+  dd + dd {
+    margin-top: 0;
+  }
 }
 
 .boletoNota {
@@ -980,8 +990,9 @@
     font-size: 32px;
   }
 
-  // El botón del formulario se pasa a la barra de abajo.
-  .pagar {
+  // El botón del formulario se pasa a la barra de abajo. El selector va doblado: `.btn` (otra hoja) también fija
+  // `display` y, con la misma fuerza, ganaba por orden de carga y dejaba el botón repetido en el flujo.
+  .pagar.pagar {
     display: none;
   }
 
