@@ -634,7 +634,14 @@ struct V4EventoBarraAccion: View {
             .padding(.bottom, embebida ? V4Espacio.s1 : V4Espacio.s2)
             .frame(maxWidth: .infinity)
             .background(alignment: .bottom) {
-                if !embebida {
+                if embebida {
+                    // Dentro de la hoja la lista de zonas se desplaza por debajo de la barra: se tapa con el color de la hoja (con una línea
+                    // arriba) para que ningún texto se vea a través de ella.
+                    Rectangle().fill(c.card)
+                        .overlay(alignment: .top) { Rectangle().fill(c.line).frame(height: 1) }
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                } else {
                     LinearGradient(
                         stops: [.init(color: c.bg.opacity(0), location: 0), .init(color: c.bg, location: 0.38), .init(color: c.bg, location: 1)],
                         startPoint: .top, endPoint: .bottom
