@@ -191,13 +191,22 @@ export class PaymentService {
   async reconcileCentumPay(limit = 50) {
     if (!this.gateways) return { checked: 0, completed: 0, failed: 0 };
     const since = new Date(Date.now() - 6 * 60 * 60 * 1000);
+    // Las ventas de órdenes REEMPLAZADAS por el comprador (metadata.replacedByOrderId) se buscan hasta que vence su token
+    // (24 h por omisión) y un margen: un pago ahí es dinero a devolver y no puede quedar sin verse.
+    const sinceReplaced = new Date(Date.now() - 36 * 60 * 60 * 1000);
     const intents = await this.prisma.paymentIntent.findMany({
       where: {
         provider: PaymentGateway.CENTUMPAY,
         status: PaymentStatus.PENDING,
-        createdAt: { gte: since },
         orderId: { not: null },
         NOT: { externalId: { startsWith: 'pending_' } },
+        OR: [
+          { createdAt: { gte: since } },
+          {
+            createdAt: { gte: sinceReplaced },
+            metadata: { path: ['replacedByOrderId'], string_contains: '' },
+          },
+        ],
       },
       orderBy: { createdAt: 'asc' },
       take: limit,
@@ -939,6 +948,11 @@ export class PaymentService {
   ) {
     const result = await this.prisma
       .$transaction(async (tx) => {
+        // Candado de la orden ANTES de leerla: si el comprador la reemplaza (cancela) a la vez que llega este pago,
+        // uno espera al otro y ve el estado ya confirmado. Sin esto la lectura vieja (PENDING) pisaba la cancelación y
+        // la orden «revivía» con los lugares de la nueva. Mismo orden que el reemplazo: primero la orden, luego los
+        // lugares.
+        await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
         const order = await tx.order.findUnique({
           where: { id: orderId },
           include: { items: { include: { offer: true } }, event: true },
@@ -1091,6 +1105,31 @@ export class PaymentService {
               settledAmount: settlement.amount ?? null,
             }
           );
+        }
+
+        // Otra orden EN CURSO reclamó estos mismos lugares (esta quedó FAILED y el comprador abrió otra): no se le
+        // quitan. Este cobro es dinero a devolver, con rastro, y la otra orden sigue su camino.
+        const claimedBy = [
+          ...new Set(holds.map((h) => h.orderId).filter((o): o is string => !!o && o !== order.id)),
+        ];
+        if (claimedBy.length) {
+          const rival = await tx.order.findFirst({
+            where: { id: { in: claimedBy }, status: OrderStatus.PENDING },
+            select: { publicId: true },
+          });
+          if (rival) {
+            throw new SettlementBlockedError(
+              'payment.late_settlement',
+              `Pago tardío en ${order.publicId}: sus lugares ya están en la orden ${rival.publicId}. ` +
+                `No se emiten boletos; el cobro debe devolverse.`,
+              {
+                orderPublicId: order.publicId,
+                previousStatus: order.status,
+                takenByOrderPublicId: rival.publicId,
+                settledAmount: settlement.amount ?? null,
+              }
+            );
+          }
         }
 
         /*
