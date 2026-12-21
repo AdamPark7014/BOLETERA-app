@@ -16,6 +16,17 @@ final class TaqIPadR7MostradorTests: XCTestCase {
         XCTAssertEqual(TaquillaMostrador.anchoMaximo, 1040)
     }
 
+    /// El Corte en un iPad de pie va en una sola columna (como Android); acostado, en dos paneles; con letra grande, siempre una.
+    func testElCorteDeUnIPadDePieVaEnUnaColumna() {
+        XCTAssertFalse(TaquillaMostrador.corteEnDosPaneles(ancho: 724, alto: 1100, letraGrande: false))
+        XCTAssertTrue(TaquillaMostrador.corteEnDosPaneles(ancho: 1084, alto: 780, letraGrande: false))
+        XCTAssertFalse(TaquillaMostrador.corteEnDosPaneles(ancho: 1084, alto: 780, letraGrande: true))
+        XCTAssertFalse(TaquillaMostrador.corteEnDosPaneles(ancho: 390, alto: 800, letraGrande: false))
+        XCTAssertFalse(TaquillaMostrador.corteEnDosPaneles(ancho: 660, alto: 390, letraGrande: false))
+        // Las demás pestañas no cambian: a 724 pt siguen en dos paneles.
+        XCTAssertTrue(TaquillaMostrador.dosPaneles(ancho: 724, letraGrande: false))
+    }
+
     func testUnTelefonoNuncaVaEnDosPaneles() {
         // iPhone vertical (390) y acostado sin riel (~660): una columna.
         XCTAssertFalse(TaquillaMostrador.dosPaneles(ancho: 390, letraGrande: false))

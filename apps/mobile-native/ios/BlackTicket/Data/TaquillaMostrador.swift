@@ -34,6 +34,12 @@ enum TaquillaMostrador {
         return MedidasEquipo.perfilEnDosColumnas(ancho: ancho, letraGrande: letraGrande)
     }
 
+    /// El Corte en dos paneles solo con el iPad acostado: de pie (más alto que ancho) va en UNA columna que ocupa todo el ancho libre,
+    /// como en Android (21-12-2026). Con letra grande o en un teléfono, una columna como siempre.
+    static func corteEnDosPaneles(ancho: CGFloat, alto: CGFloat, letraGrande: Bool) -> Bool {
+        return dosPaneles(ancho: ancho, letraGrande: letraGrande) && ancho > alto
+    }
+
     /// El ancho máximo de la columna de una pestaña: 640 en una columna, 1040 en dos paneles.
     static func anchoDeColumna(dosPaneles: Bool) -> CGFloat {
         return dosPaneles ? anchoMaximo : MedidasEquipo.perfilMax

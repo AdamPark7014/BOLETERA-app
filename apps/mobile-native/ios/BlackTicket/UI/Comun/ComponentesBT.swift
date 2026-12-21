@@ -116,7 +116,7 @@ struct BotonBT: View {
     private func etiquetaV2(_ colores: BtColores) -> some View {
         HStack(spacing: Esp.s) {
             if cargando {
-                ProgressView().tint(estilo == .primario && !peligro ? colores.onPrimary : colores.text1)
+                ProgressView().tint(estilo == .primario && !peligro ? colores.letraPrincipal : colores.text1)
             } else if let icono {
                 IconoBT(icono, tam: 20)
             }

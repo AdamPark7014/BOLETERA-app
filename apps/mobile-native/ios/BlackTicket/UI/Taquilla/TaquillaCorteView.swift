@@ -32,8 +32,9 @@ struct TaquillaCorteView: View {
         return "\(caja.generacion)|" + sesion
     }
 
-    /// TQ3-12: en un iPad (700 pt o más de ancho libre y sin letra grande) el corte va en dos paneles: a la izquierda el
-    /// efectivo que debe haber y el dinero del turno; a la derecha «Retirar efectivo» y las últimas ventas.
+    /// TQ3-12: en un iPad acostado (700 pt o más de ancho libre y sin letra grande) el corte va en dos paneles: a la izquierda el
+    /// efectivo que debe haber y el dinero del turno; a la derecha «Retirar efectivo» y las últimas ventas. De pie, una sola columna
+    /// (`TaquillaMostrador.corteEnDosPaneles`).
     private func dosPaneles(ancho: CGFloat) -> Bool {
         return TaquillaMostrador.dosPaneles(ancho: ancho, letraGrande: Adaptable.esLetraGrande(tamanoLetra))
     }
@@ -41,14 +42,18 @@ struct TaquillaCorteView: View {
     var body: some View {
         NavigationStack {
             GeometryReader { (geo: GeometryProxy) in
-                let dos: Bool = dosPaneles(ancho: geo.size.width)
+                // iPad: el ancho de la columna es el de los dos paneles (1040) aunque de pie el corte vaya en UNA sola columna.
+                let ancha: Bool = dosPaneles(ancho: geo.size.width)
+                let dos: Bool = TaquillaMostrador.corteEnDosPaneles(
+                    ancho: geo.size.width, alto: geo.size.height, letraGrande: Adaptable.esLetraGrande(tamanoLetra)
+                )
                 ScrollView {
                     VStack(spacing: BtEspacio.s4) {
                         TaquillaCabecera(titulo: "Corte", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal, abiertaDesde: caja.turno?.inicio)
                         contenido(dosPaneles: dos)
                     }
-                    // La misma x de título que Vender, Entregar y Perfil (TQ-09); 1040 pt en dos paneles.
-                    .taquillaColumna(maximo: TaquillaMostrador.anchoDeColumna(dosPaneles: dos))
+                    // La misma x de título que Vender, Entregar y Perfil (TQ-09); 1040 pt en un iPad.
+                    .taquillaColumna(maximo: TaquillaMostrador.anchoDeColumna(dosPaneles: ancha))
                 }
                 .refreshable { await modelo.cargar() }
             }

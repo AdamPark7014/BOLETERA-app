@@ -272,8 +272,22 @@ enum BtBotonTipo {
     case destructivo
 }
 
-/// Estilo de pastilla de 52 pt: principal = degradado oro (tinta en Marfil), secundario = contorno, tonal = superficie 4,
-/// destructivo = lavado rojo. Desactivado = contorno apagado con letra apagada (nunca un relleno gris que parezca roto).
+extension BtColores {
+    /// El relleno del botón principal: en Noche, dorado PLANO (el mismo `ink` de `V4Boton`, sin degradado ni brillo); en Marfil,
+    /// el negro de marca de siempre (que ya es plano). Un solo dorado en todos los botones (21-12-2026).
+    var rellenoPrincipal: AnyShapeStyle {
+        oscuro ? AnyShapeStyle(V4Paleta.noche.ink) : AnyShapeStyle(primaryFill)
+    }
+
+    /// La letra sobre `rellenoPrincipal`: en Noche, el `onInk` de `V4Boton` (11,5:1 sobre el dorado plano); en Marfil, el oro claro de siempre.
+    var letraPrincipal: Color {
+        oscuro ? V4Paleta.noche.onInk : onPrimary
+    }
+}
+
+/// Estilo de pastilla de 52 pt: principal = dorado plano en Noche y negro de marca en Marfil (sin degradado ni brillo), secundario =
+/// contorno, tonal = superficie 4, destructivo = lavado rojo. Desactivado = contorno apagado con letra apagada (nunca un relleno gris
+/// que parezca roto).
 struct BtEstiloBoton: ButtonStyle {
     let tipo: BtBotonTipo
     let colores: BtColores
@@ -297,7 +311,7 @@ struct BtEstiloBoton: ButtonStyle {
     private var letra: Color {
         guard habilitado else { return colores.textOff }
         switch tipo {
-        case .principal: return colores.onPrimary
+        case .principal: return colores.letraPrincipal
         case .secundario: return colores.text1
         case .tonal: return colores.text1
         case .destructivo: return colores.danger
@@ -308,7 +322,7 @@ struct BtEstiloBoton: ButtonStyle {
         guard habilitado else { return AnyShapeStyle(Color.clear) }
         switch tipo {
         case .principal:
-            return AnyShapeStyle(colores.primaryFill)
+            return colores.rellenoPrincipal
         case .secundario:
             return AnyShapeStyle(presionado ? colores.surface3 : Color.clear)
         case .tonal:
@@ -330,10 +344,8 @@ struct BtEstiloBoton: ButtonStyle {
         (!habilitado || tipo == .secundario) ? 1.5 : 0
     }
 
-    private var brillo: Color {
-        guard habilitado, tipo == .principal, colores.oscuro else { return Color.clear }
-        return colores.gold.opacity(0.28)
-    }
+    /// Sin brillo dorado: los botones son planos (la sombra de los principales en Noche se quitó el 21-12-2026).
+    private var brillo: Color { Color.clear }
 }
 
 // MARK: Chip
@@ -437,18 +449,17 @@ struct BtPildora: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .foregroundStyle(tipo == .principal ? colores.onPrimary : colores.text1)
+        .foregroundStyle(tipo == .principal ? colores.letraPrincipal : colores.text1)
         .padding(.horizontal, BtEspacio.s6)
         .frame(maxWidth: expandida ? .infinity : nil, minHeight: alto)
         .background(fondo, in: Capsule())
         .overlay(Capsule().stroke(tipo == .secundario ? colores.controlLine : Color.clear, lineWidth: 1.5))
-        .shadow(color: tipo == .principal && colores.oscuro ? colores.gold.opacity(0.28) : Color.clear, radius: 12, x: 0, y: 5)
         .accessibilityElement(children: .ignore)
     }
 
     private var fondo: AnyShapeStyle {
         switch tipo {
-        case .principal: return AnyShapeStyle(colores.primaryFill)
+        case .principal: return colores.rellenoPrincipal
         case .secundario: return AnyShapeStyle(Color.clear)
         case .tonal: return AnyShapeStyle(colores.surface4)
         case .destructivo: return AnyShapeStyle(colores.dangerWash)

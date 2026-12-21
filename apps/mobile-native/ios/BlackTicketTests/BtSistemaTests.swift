@@ -98,4 +98,16 @@ final class BtSistemaTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(contrasteWcag(resuelto(noche.onPrimary, oscuro: true), 0xD2AB6F), 4.5)
         XCTAssertGreaterThanOrEqual(contrasteWcag(resuelto(marfil.onPrimary, oscuro: false), 0x0A0A0C), 4.5)
     }
+
+    /// El botón principal de Noche es dorado PLANO con el mismo token que `V4Boton` (`ink`/`onInk`), no un degradado: la letra llega a 7:1.
+    func testElBotonPrincipalDeNocheEsDoradoPlanoYSeLee() {
+        let noche = BtTemas.noche
+        let relleno = resuelto(V4Paleta.noche.ink, oscuro: true)
+        let letra = resuelto(noche.letraPrincipal, oscuro: true)
+        XCTAssertEqual(relleno, 0xD8C3A3)
+        XCTAssertEqual(letra, resuelto(V4Paleta.noche.onInk, oscuro: true))
+        XCTAssertGreaterThanOrEqual(contrasteWcag(letra, relleno), 7.0)
+        // En Marfil la letra sigue siendo la de siempre.
+        XCTAssertEqual(resuelto(BtTemas.marfil.letraPrincipal, oscuro: false), resuelto(BtTemas.marfil.onPrimary, oscuro: false))
+    }
 }
