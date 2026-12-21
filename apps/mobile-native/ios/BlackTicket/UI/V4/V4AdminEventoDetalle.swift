@@ -115,7 +115,8 @@ struct V4AdminEventoDetalleView: View {
     var body: some View {
         let c: V4Colores = piel.v4
         GeometryReader { (geo: GeometryProxy) in
-            let arriba: CGFloat = geo.safeAreaInsets.top
+            // `ignoresSafeArea` de abajo le quita a `geo` el área de arriba (lee 0): lo que mide la barra de estado se toma de la ventana.
+            let arriba: CGFloat = max(geo.safeAreaInsets.top, MainActor.assumeIsolated { AreaSegura.arriba })
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     V4AdminHeroEvento(ficha: ficha, tinte: tinte, areaSuperior: arriba)
@@ -134,15 +135,14 @@ struct V4AdminEventoDetalleView: View {
             // Cada pestaña arranca arriba: no hereda el desplazamiento de la anterior.
             .id(pestanaActiva.rawValue)
             .overlay(alignment: .topLeading) {
-                V4BotonRedondo(glifo: "arrow-left", etiqueta: "Cerrar", peso: .negrita, lado: V4Espacio.toque, sobreArte: true) {
+                V4BotonRedondo(glifo: "caret-left", etiqueta: "Cerrar", peso: .negrita, lado: V4Espacio.toque, sobreArte: true) {
                     cerrar()
                 }
                 .padding(.leading, V4Espacio.s4)
                 .padding(.top, arriba + V4Espacio.s1)
             }
         }
-        // El lector llega hasta arriba del todo (bajo la barra de estado): así `safeAreaInsets.top` es lo que mide esa barra y el arte
-        // sube hasta el borde de la pantalla.
+        // El lector llega hasta arriba del todo (bajo la barra de estado) y el arte sube hasta el borde de la pantalla.
         .ignoresSafeArea(.container, edges: .top)
         .background(c.bg.ignoresSafeArea())
         .environment(\.v4Tinte, tinte)
@@ -823,30 +823,30 @@ struct V4AdminMosaico: View {
                 HStack(spacing: V4Espacio.s3) {
                     V4AdminTile(glifo: glifo, color: color, lado: 44)
                     VStack(alignment: .leading, spacing: 2) {
+                        Text(titulo)
+                            .font(V4Rol.meta.font)
+                            .foregroundStyle(c.tx2)
                         Text(valor)
                             .v4(.cifraM)
                             .foregroundStyle(c.tx)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
-                        Text(titulo)
-                            .font(V4Rol.meta.font)
-                            .foregroundStyle(c.tx2)
                     }
                     Spacer(minLength: 0)
                 }
             } else {
                 VStack(alignment: .leading, spacing: V4Espacio.s2) {
                     V4AdminTile(glifo: glifo, color: color, lado: 36)
-                    Text(valor)
-                        .v4(.cifraS)
-                        .foregroundStyle(c.tx)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
                     Text(titulo)
                         .font(V4Rol.meta.font)
                         .foregroundStyle(c.tx2)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
+                    Text(valor)
+                        .v4(.cifraS)
+                        .foregroundStyle(c.tx)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
                 }
             }
         }

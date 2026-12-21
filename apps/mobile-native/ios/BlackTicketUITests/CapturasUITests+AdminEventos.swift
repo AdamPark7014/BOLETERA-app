@@ -123,6 +123,23 @@ extension CapturasUITests {
 
     // MARK: - Un evento publicado: el grupo «Evento» y la edición por secciones
 
+    /// La pestaña «Gestionar» de la ficha del evento (el último chip, a medias fuera de la pantalla): se desliza la tira de chips si hace
+    /// falta y se toca. Devuelve si quedó abierta.
+    @discardableResult
+    func abrirGestionarDeLaFicha() -> Bool {
+        let gestionar = porId("admin-seccion-gestionar")
+        guard gestionar.waitForExistence(timeout: 4) else { return false }
+        if !gestionar.tocable {
+            let vecino = porId("admin-seccion-dinero")
+            if vecino.exists { vecino.swipeLeft() }
+            pausa(0.8)
+        }
+        guard gestionar.tocable else { return false }
+        tocarVisible(gestionar)
+        pausa(1.2)
+        return true
+    }
+
     func eventosEditarUnoPublicado() {
         let candidatos = ["Gala en el Foro", "Concierto de Prueba", "Noche Indie", "Función de hoy", "Festival de Verano"]
         guard abrirFichaDeEvento(candidatos) else {
@@ -130,7 +147,9 @@ extension CapturasUITests {
             volcar("sin-evento-para-editar")
             return
         }
-        // El grupo «Evento» de la ficha (solo ADMIN y SUPER_ADMIN): Editar, Revisar y publicar, Duplicar y Cancelar.
+        // El grupo «Evento» de la ficha (solo ADMIN y SUPER_ADMIN): Editar, Revisar y publicar, Duplicar y Cancelar. En la ficha v4
+        // viven en la pestaña «Gestionar» (la última de los chips): se abre antes de buscar la fila.
+        abrirGestionarDeLaFicha()
         let editar = filaDeEventos("Editar evento")
         if desplazarHasta(editar, maximo: 12) {
             pausa(0.8)

@@ -240,6 +240,8 @@ struct V4AdminTituloSeccion: View {
     @Environment(\.piel) private var piel
     let titulo: String
     var detalle: String? = nil
+    /// Una cantidad en pastilla gris pegada al título («Próximos 7 días ③»).
+    var conteo: String? = nil
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -248,6 +250,16 @@ struct V4AdminTituloSeccion: View {
                 .v4(.seccion)
                 .foregroundStyle(c.tx)
                 .accessibilityAddTraits(.isHeader)
+            if let conteo, !conteo.isEmpty {
+                Text(conteo)
+                    .font(V4Rol.etiqueta.font)
+                    .monospacedDigit()
+                    .foregroundStyle(c.tx2)
+                    .padding(.horizontal, V4Espacio.s3)
+                    .frame(minWidth: 28, minHeight: 26)
+                    .background(Capsule(style: .continuous).fill(c.bg2))
+                    .accessibilityLabel(conteo)
+            }
             Spacer(minLength: V4Espacio.s2)
             if let detalle, !detalle.isEmpty {
                 Text(detalle)
@@ -601,8 +613,9 @@ struct V4AdminChipFiltro: View {
                 }
             }
             .foregroundStyle(activo ? c.onInk : c.tx)
-            .padding(.horizontal, V4Espacio.s4)
-            .frame(minHeight: V4Espacio.toqueMinimo)
+            .padding(.horizontal, 14)
+            // La pastilla se ve de 36 pt (como el diseño); el área que responde al toque sigue siendo de 44 pt.
+            .frame(minHeight: 36)
             .background {
                 if activo {
                     Capsule(style: .continuous).fill(c.ink)
@@ -610,7 +623,8 @@ struct V4AdminChipFiltro: View {
                     Capsule(style: .continuous).fill(c.card).v4Sombra(1, radio: 22, c)
                 }
             }
-            .contentShape(Capsule(style: .continuous))
+            .frame(minHeight: V4Espacio.toqueMinimo)
+            .contentShape(Rectangle())
         }
         .buttonStyle(V4EstiloPulsado(hundimiento: 0.97))
         .accessibilityLabel(titulo)

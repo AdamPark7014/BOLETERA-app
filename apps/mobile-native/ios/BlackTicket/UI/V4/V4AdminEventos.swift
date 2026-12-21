@@ -236,7 +236,7 @@ struct V4AdminEventosView: View {
                 }
                 ForEach(grupos) { (grupo: AdminGrupoEventos) in
                     VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-                        V4AdminTituloSeccion(titulo: grupo.titulo, detalle: "\(grupo.eventos.count)")
+                        V4AdminTituloSeccion(titulo: grupo.titulo, conteo: "\(grupo.eventos.count)")
                         VStack(spacing: V4Espacio.s3) {
                             ForEach(grupo.eventos, id: \.id) { (evento: AdminEvento) in
                                 V4AdminEventoTarjeta(evento: evento, ficha: modelo.ficha(de: evento)) {
@@ -421,7 +421,7 @@ struct V4AdminEventoTarjeta: View {
             }
             HStack(spacing: V4Espacio.s2) {
                 if let etiqueta, let texto = textoDelEstado {
-                    V4Chip(texto: texto, tono: V4AdminListaEventos.tonoDeEstado(etiqueta, riesgo: ficha?.riesgo))
+                    chipDeEstado(texto, V4AdminListaEventos.tonoDeEstado(etiqueta, riesgo: ficha?.riesgo))
                 }
                 if hayAnillo, apilada {
                     anillo
@@ -430,6 +430,16 @@ struct V4AdminEventoTarjeta: View {
             .padding(.top, V4Espacio.s1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// El estado con su punto («● Atrasado») cuando lleva color de estado; con el color del evento, la pastilla de siempre.
+    @ViewBuilder private func chipDeEstado(_ texto: String, _ tono: V4TonoChip) -> some View {
+        switch tono {
+        case .ok, .aviso, .malo, .info:
+            V4AdminChipConPunto(texto: texto, tono: tono)
+        default:
+            V4Chip(texto: texto, tono: tono)
+        }
     }
 
     @ViewBuilder private var anillo: some View {
