@@ -939,6 +939,14 @@ def cerrar_teclado(p) -> None:
         time.sleep(0.8)
 
 
+def mover_panel_derecho(p, bajando: bool) -> None:
+    """Desplaza el panel de la derecha del editor (tableta y teléfono acostado): el gesto empieza dentro del panel, sobre el botón fijo de abajo no."""
+    x = int(p.W * 0.8)
+    a, b = (0.62, 0.2) if bajando else (0.2, 0.62)
+    sh(f"input swipe {x} {int(p.H * a)} {x} {int(p.H * b)} 600")
+    time.sleep(1.1)
+
+
 def escribir_bajo_etiqueta(p, etiqueta: str, texto: str) -> bool:
     """Escribe en el campo que está justo debajo de `etiqueta`, bajando hasta verlo (teléfono acostado: caben pocos campos a la vez)."""
     rotulo = p.buscar_bajando(etiqueta, max_pasos=6, exacto=True)
@@ -1283,24 +1291,22 @@ def admin(p: Pantalla) -> None:
                 zona_kw = {"xmin": 0.62} if (dos or ph) else {"ymin": 0.55}
                 if p.tocar("Platea", t=6, **zona_kw):
                     # Con cinco zonas la tarjeta de la elegida queda bajo la lista: el panel de la derecha se baja para verla entera.
-                    p.x_scroll = 0.8 if (dos or ph) else None
                     if dos or ph:
-                        p.bajar(0.5)
+                        mover_panel_derecho(p, True)
                     p.captura("recinto-zona", ["Cambiar nombre", "Color", "Nivel y protección"], t=10, extra_espera=1)
                     if dos or ph:
-                        p.subir(0.5)
+                        mover_panel_derecho(p, False)
                     p.tocar_si_hay("Platea", **zona_kw)
                     time.sleep(1)
                 # Una zona de pie (Pista general): dice «40 de pie», no un cero (en teléfono de pie sus fichas se desplazan: solo si se alcanza).
                 p.volcar()
                 if (dos or ph) and p.tocar_si_hay("Pista general", **zona_kw):
                     time.sleep(1)
-                    p.x_scroll = 0.8 if (dos or ph) else None
                     if dos or ph:
-                        p.bajar(0.5)  # la tarjeta de la elegida queda bajo la lista: se baja para verla entera
+                        mover_panel_derecho(p, True)  # la tarjeta de la elegida queda bajo la lista: se baja para verla entera
                     p.captura("recinto-zona-pie", ["De pie", "Cambiar nombre", "Color"], t=10, extra_espera=1)
                     if dos or ph:
-                        p.subir(0.5)
+                        mover_panel_derecho(p, False)
                     p.tocar_si_hay("Pista general", **zona_kw)
                     time.sleep(1)
                 if p.tocar("Más acciones", t=8, campo="desc"):
@@ -1410,9 +1416,8 @@ def admin(p: Pantalla) -> None:
                 p.captura("noche-recinto-editor", ["Editar con IA", "Más acciones", "Deshacer"], t=90, extra_espera=2)
                 zona_kw = {"xmin": 0.62} if (dos or ph) else {"ymin": 0.55}
                 if p.tocar("Platea", t=6, **zona_kw):
-                    p.x_scroll = 0.8 if (dos or ph) else None
                     if dos or ph:
-                        p.bajar(0.5)
+                        mover_panel_derecho(p, True)
                     p.captura("noche-recinto-zona", ["Cambiar nombre", "Color", "Nivel y protección"], t=10, extra_espera=1)
         al_centro()
 
