@@ -497,7 +497,9 @@ def comprador(p: Pantalla) -> None:
     with Paso(p, "zona-general", rec):
         volver_al_inicio(p, "comprador")
         abrir_evento_por_busqueda(p, "concierto", "Concierto de Prueba 2026")
-        p.captura("ficha-sin-mapa", ["Elige tu zona", "Elige una zona"], t=40, extra_espera=1.5)
+        p.esperar(["Concierto de Prueba 2026"], t=30)
+        p.buscar_bajando(["Elige tu zona", "Elige una zona"], max_pasos=5)  # con letra grande queda debajo del doblez
+        p.captura("ficha-sin-mapa", ["Elige tu zona", "Elige una zona"], t=15, extra_espera=1.5)
         p.volcar()
         fila = p.buscar("General", ymin=0.2, ymax=0.95) or p.buscar("VIP", ymin=0.2, ymax=0.95)
         if not fila:
@@ -526,6 +528,7 @@ def comprador(p: Pantalla) -> None:
         volver_al_inicio(p, "comprador")
         abrir_evento_por_busqueda(p, "prueba", "Clásico de prueba")  # sin acento: `input text` de adb lo pierde
         p.captura("ficha-agotado", ["Agotado", "Lista de espera"], t=40, extra_espera=1.5)
+        p.buscar_bajando("Lista de espera", max_pasos=4, exacto=True, ymin=0.2)  # con letra grande el botón queda debajo del doblez
         p.volcar()
         if p.tocar_si_hay("Lista de espera", exacto=True, ymin=0.2):
             time.sleep(2)

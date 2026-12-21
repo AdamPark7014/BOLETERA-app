@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -183,8 +184,10 @@ private fun V4AvisoListo(claim: WaitlistClaim, onComprar: (String) -> Unit, onVe
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Tiempo para comprar", color = c.tx, style = V4Letra.Strong)
                 val texto = tiempoRestanteTexto(actuales)
+                // El anillo crece con la letra (a 2,0× la cifra de 32 sp no cabe en 172 dp y pisaba el trazo), hasta 280 dp.
+                val ladoAnillo = (172f * LocalDensity.current.fontScale.coerceIn(1f, 2f)).coerceAtMost(280f).dp
                 Box(
-                    Modifier.size(172.dp).semantics { contentDescription = "Quedan $texto" },
+                    Modifier.size(ladoAnillo).semantics { contentDescription = "Quedan $texto" },
                     contentAlignment = Alignment.Center,
                 ) {
                     val fraccion = V4EsperaLogica.fraccion(actuales)

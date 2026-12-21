@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.ui.comun.animacionesActivas
 
@@ -328,6 +329,42 @@ fun V4Segmentado(
 ) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(50)
+    // Con letra al tope (2,0×) tres opciones lado a lado ya no caben sin partir una palabra («Compra / r»): van una bajo otra.
+    if (opciones.size >= 3 && LocalDensity.current.fontScale >= 1.6f) {
+        val formaApilada = RoundedCornerShape(26.dp)
+        Column(
+            modifier
+                .clip(formaApilada)
+                .background(if (sobreArte) Color.Black.copy(alpha = 0.40f) else c.bg2)
+                .padding(3.dp)
+                .selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            opciones.forEachIndexed { i, texto ->
+                val activo = i == indice
+                val fondo by animateColorAsState(if (activo) c.card else Color.Transparent, tween(220), label = "v4-seg-apilado")
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = alto)
+                        .then(if (activo && !c.oscuro) Modifier.v4Sombra(1, formaApilada) else Modifier)
+                        .clip(RoundedCornerShape(23.dp))
+                        .background(fondo)
+                        .selectable(selected = activo, role = Role.Tab, onClick = { onElegir(i) })
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        texto,
+                        color = if (activo) c.tx else if (sobreArte) Color.White.copy(alpha = 0.86f) else c.tx3,
+                        style = if (activo) V4Letra.LabelStrong else V4Letra.Label,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+        return
+    }
     Row(
         modifier
             .clip(forma)
