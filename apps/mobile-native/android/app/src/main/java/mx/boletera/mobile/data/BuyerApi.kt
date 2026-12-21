@@ -144,6 +144,8 @@ data class ResaleListing(
     val status: String?,
     /** El API no manda el título, solo el id del evento del boleto; el título se resuelve con el catálogo. */
     val eventId: String? = null,
+    /** Cargo por servicio que calcula el API (número o texto). El total lo da el API: el teléfono nunca lo calcula. */
+    val fee: Double? = null,
 )
 
 data class ResaleCheckout(
@@ -151,6 +153,9 @@ data class ResaleCheckout(
     val status: String,
     val redirectUrl: String?,
     val reference: String?,
+    /** Cargo por servicio y monto a pagar tal como los manda el API; null si no vienen. Nunca se calculan en el teléfono. */
+    val fee: Double? = null,
+    val amount: Double? = null,
 )
 
 data class WaitlistClaim(
@@ -512,26 +517,12 @@ class BuyerApi(
 
     suspend fun buyResale(listingId: String): ResaleCheckout {
         val raw = api.post("resale/listings/$listingId/buy", JSONObject())
-        val o = JSONObject(raw)
-        val action = o.optJSONObject("paymentAction")
-        return ResaleCheckout(
-            publicId = o.optString("publicId", o.optString("id")),
-            status = o.optString("status", "PENDING"),
-            redirectUrl = action?.optStringOrNull("redirectUrl"),
-            reference = action?.optStringOrNull("reference"),
-        )
+        return parseResaleCheckout(raw)
     }
 
     suspend fun resaleCheckoutStatus(publicId: String): ResaleCheckout {
         val raw = api.get("resale/checkouts/$publicId")
-        val o = JSONObject(raw)
-        val action = o.optJSONObject("paymentAction")
-        return ResaleCheckout(
-            publicId = o.optString("publicId", publicId),
-            status = o.optString("status", "PENDING"),
-            redirectUrl = action?.optStringOrNull("redirectUrl"),
-            reference = action?.optStringOrNull("reference"),
-        )
+        return parseResaleCheckout(raw, publicIdPorOmision = publicId)
     }
 
     suspend fun myResaleSales(): JSONArray {
@@ -726,6 +717,30 @@ class BuyerApi(
 }
 
 
+/** Un número que el API manda como número o como texto («12.50»); null si falta, es null o no es un número. */
+fun numeroOpcional(o: JSONObject, clave: String): Double? {
+    if (!o.has(clave) || o.isNull(clave)) return null
+    val d = o.optDouble(clave, Double.NaN)
+    return d.takeIf { !it.isNaN() && !it.isInfinite() }
+}
+
+/**
+ * La respuesta de comprar en reventa o de consultar su pago. El pago llega en `paymentAction` o en `payment` (el iPhone acepta
+ * los dos); `fee` y `amount` los pone el API y se muestran tal cual.
+ */
+fun parseResaleCheckout(raw: String, publicIdPorOmision: String? = null): ResaleCheckout {
+    val o = JSONObject(raw)
+    val action = o.optJSONObject("paymentAction") ?: o.optJSONObject("payment")
+    return ResaleCheckout(
+        publicId = if (publicIdPorOmision != null) o.optString("publicId", publicIdPorOmision) else o.optString("publicId", o.optString("id")),
+        status = o.optString("status", "PENDING"),
+        redirectUrl = action?.optStringOrNull("redirectUrl"),
+        reference = action?.optStringOrNull("reference"),
+        fee = numeroOpcional(o, "fee"),
+        amount = numeroOpcional(o, "amount"),
+    )
+}
+
 /**
  * `GET resale/listings`: el API manda un arreglo pelón (`[]`); antes `JSONObject(raw)` tronaba
  * y la reventa siempre decía «No se pudo cargar». También se acepta `{items}` y `{listings}`.
@@ -758,6 +773,7 @@ fun parseResaleListings(raw: String): List<ResaleListing> {
             ).joinToString(" · ").ifBlank { o.optStringOrNull("seatLabel") },
             status = o.optStringOrNull("status"),
             eventId = ticket?.optStringOrNull("eventId") ?: o.optStringOrNull("eventId"),
+            fee = numeroOpcional(o, "fee"),
         )
     }
 }
