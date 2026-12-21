@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -124,8 +125,10 @@ fun V4BoletosScreen(
                 onRefresh = { refrescando = true; onRefrescar() },
                 modifier = Modifier.fillMaxSize(),
             ) {
+                val lista = rememberLazyListState()
                 LazyColumn(
-                    Modifier.fillMaxSize(),
+                    Modifier.fillMaxSize().v4VeloDeBarraDeEstado(lista),
+                    state = lista,
                     contentPadding = PaddingValues(start = V4Dim.Pad, end = V4Dim.Pad, top = arriba + 12.dp, bottom = 32.dp),
                 ) {
                     item(key = "encabezado") { V4EncabezadoDeBoletos(sinBoletos = !hayBoletos, onReventa = onReventa) }

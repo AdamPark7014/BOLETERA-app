@@ -67,6 +67,8 @@ import mx.boletera.mobile.ui.comprador.NivelZonas
 import mx.boletera.mobile.ui.comprador.Segmentado
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.ZonaVista
+import mx.boletera.mobile.ui.v4.V4TusBoletos
+import mx.boletera.mobile.ui.v4.V4ZonasSinMapa
 import mx.boletera.mobile.ui.comprador.agruparZonas
 import mx.boletera.mobile.ui.comprador.direccionSinRepetir
 import mx.boletera.mobile.ui.comprador.escalaDeLetra
@@ -291,7 +293,25 @@ fun EventDetailScreen(
     }
 
     // Zonas y boletos: lo que se elige antes de comprar. Lo usan la lista de siempre y la ficha v4 de los eventos sin mapa.
-    val seccionesDeCompra: @Composable ColumnScope.((@Composable () -> Unit)?) -> Unit = { slotMapa ->
+    val seccionesDeCompra: @Composable ColumnScope.((@Composable () -> Unit)?, Boolean) -> Unit = { slotMapa, enV4 ->
+        if (enV4) {
+            // Evento sin mapa en la ficha v4 (maquetas 83 y 84): tarjetas de zona y «Tus boletos» con el sistema nuevo.
+            V4ZonasSinMapa(niveles = niveles, seleccionada = offer, edadEvento = event.eventMinAge ?: 0, onElegir = elegirDeLista)
+            if (offer != null) {
+                Spacer(Modifier.height(28.dp))
+                V4TusBoletos(
+                    oferta = offer,
+                    cantidad = qty,
+                    tope = tope,
+                    onCantidad = { qty = it.coerceIn(1, tope) },
+                    mejorLugar = mejorLugar,
+                    onModo = { mejorLugar = it },
+                    codigo = code,
+                    onCodigo = { code = it },
+                    pideCodigo = pideCodigo,
+                )
+            }
+        } else {
         SeccionZonas(
             niveles = niveles,
             seleccionada = offer,
@@ -318,7 +338,7 @@ fun EventDetailScreen(
             onQuitarAsiento = { a -> asientos = asientos.filter { it.id != a.id } },
             onQuitarTodos = { asientos = emptyList() },
         )
-        
+        }
     }
 
     val zonas: @Composable ColumnScope.(Dp?) -> Unit = { altoMapa ->
@@ -333,7 +353,7 @@ fun EventDetailScreen(
                 event.offers.firstOrNull()?.let(onEspera) ?: onEspera(OfferCard("", "General", null, 0.0, 0.0, 0, false))
             })
         } else {
-            seccionesDeCompra(slotMapa)
+            seccionesDeCompra(slotMapa, false)
         }
         // La reventa es la segunda opción, no compite con el botón de compra: tarjeta con contorno.
         if (event.allowResale) {
@@ -617,7 +637,7 @@ fun EventDetailScreen(
                 } else null,
                 avisoVentaProxima = avisoVenta,
                 seguirRecinto = seguirRecinto,
-                contenidoSinMapa = if (sinMapaV4) ({ seccionesDeCompra(null) }) else null,
+                contenidoSinMapa = if (sinMapaV4) ({ seccionesDeCompra(null, true) }) else null,
             )
         }
         if (!vistaV4 && mapaALaVista && verMapa) {

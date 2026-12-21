@@ -15,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -152,7 +154,8 @@ fun V4Boton(
             V4Icono(icono, letra, tam = 20.dp)
             Spacer(Modifier.width(8.dp))
         }
-        Text(texto, color = letra, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        // Hasta cuatro renglones: con letra grande «Comprar · 2 boletos · $1,562.40» crece de alto y el precio no se corta.
+        Text(texto, color = letra, style = V4Letra.Strong, maxLines = 4, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }
 
@@ -330,6 +333,8 @@ fun V4Segmentado(
             .clip(forma)
             .background(if (sobreArte) Color.Black.copy(alpha = 0.40f) else c.bg2)
             .padding(3.dp)
+            // Con letra grande una opción puede partirse en dos o tres renglones: todas igualan su alto y ninguna se corta.
+            .height(IntrinsicSize.Min)
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -339,19 +344,21 @@ fun V4Segmentado(
             Box(
                 Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .heightIn(min = alto - 6.dp)
                     .then(if (activo && !c.oscuro) Modifier.v4Sombra(1, forma) else Modifier)
                     .clip(forma)
                     .background(fondo)
                     .selectable(selected = activo, role = Role.Tab, onClick = { onElegir(i) })
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     texto,
                     color = if (activo) c.tx else if (sobreArte) Color.White.copy(alpha = 0.86f) else c.tx3,
                     style = if (activo) V4Letra.LabelStrong else V4Letra.Label,
-                    maxLines = 1,
+                    textAlign = TextAlign.Center,
+                    maxLines = 3,
                 )
             }
         }

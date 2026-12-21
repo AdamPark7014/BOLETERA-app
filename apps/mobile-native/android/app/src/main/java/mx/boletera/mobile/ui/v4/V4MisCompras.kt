@@ -10,6 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -290,6 +292,7 @@ private fun V4GrupoDeCompras(g: GrupoDeCompras, ahora: Long, onAbrir: (Compra) -
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun V4FilaDeCompra(compra: Compra, ahora: Long, onClick: () -> Unit) {
     val c = LocalV4.current
@@ -306,8 +309,9 @@ private fun V4FilaDeCompra(compra: Compra, ahora: Long, onClick: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    V4Insignia(titularDeEstado(estado), tono)
+                // Con letra grande el estado y «2 boletos · $1,600.00» no caben juntos: el texto baja a otro renglón y el precio nunca se corta.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    V4Insignia(titularDeEstado(estado), tono, modifier = Modifier.align(Alignment.CenterVertically))
                     Text(
                         listOfNotNull(
                             if (compra.boletos > 0) (if (compra.boletos == 1) "1 boleto" else "${compra.boletos} boletos") else null,
@@ -315,8 +319,7 @@ private fun V4FilaDeCompra(compra: Compra, ahora: Long, onClick: () -> Unit) {
                         ).joinToString(" · "),
                         color = c.tx2,
                         style = V4Letra.Meta,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
                 }
                 val fecha = fechaConAnio(compra.creadaEn)

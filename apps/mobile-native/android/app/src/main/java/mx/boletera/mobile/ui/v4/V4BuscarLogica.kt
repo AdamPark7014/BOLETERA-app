@@ -13,6 +13,9 @@ import mx.boletera.mobile.ui.comprador.FiltrosBusqueda
 object V4BuscarLogica {
     const val PLACEHOLDER = "Busca eventos, artistas o frases"
 
+    /** El marcador de letra grande: cabe completo en una línea. */
+    const val PLACEHOLDER_CORTO = "Buscar eventos"
+
     /** La pista de arriba, en dos renglones: enseña que se puede escribir como se habla. */
     const val PISTA_TITULO = "Escribe como hablas:"
     const val PISTA_EJEMPLO = "rock este fin en CDMX, menos de \$800"

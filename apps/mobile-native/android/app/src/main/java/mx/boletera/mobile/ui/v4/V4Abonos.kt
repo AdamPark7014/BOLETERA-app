@@ -594,7 +594,8 @@ private fun V4TarjetaDeAbonoComprado(compra: AbonoComprado, modifier: Modifier, 
                     V4AbonosLogica.lineaDeAbonoComprado(compra.cantidad, compra.temporada, compra.sede),
                     color = c.tx2,
                     style = V4Letra.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
-                    maxLines = 2,
+                    // La temporada y la sede completas: con letra grande pasan a más renglones, no se cortan en «Ciud…».
+                    maxLines = 6,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

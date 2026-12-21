@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -266,10 +267,35 @@ def abrir_evento_por_busqueda(p: Pantalla, consulta: str, titulo: str) -> None:
         raise RuntimeError(f"no encontré «{titulo}» en la búsqueda")
 
 
-def abrir_enlace(p: Pantalla, url: str) -> None:
-    """Abre un enlace profundo en la app (`boletera://espera/<token>`), como si llegara de un aviso."""
-    sh(f"am start -a android.intent.action.VIEW -d {url} {PAQUETE}")
-    time.sleep(2)
+def abrir_enlace(p: Pantalla, url: str, marcadores=None) -> None:
+    """Abre un enlace profundo en la app (`boletera://espera/<token>`), como si llegara de un aviso.
+
+    Arranque en frío (`-S`): la app lee el enlace al abrirse, que es lo que pasa al tocar un aviso con la app cerrada. Con la app
+    ya abierta el aviso entra por otra puerta y a veces no navega; si no aparece nada de lo esperado se reintenta una vez.
+    """
+    for intento in range(2):
+        sh(f"am start -S -a android.intent.action.VIEW -d {url} {PAQUETE}")
+        time.sleep(4)
+        if not marcadores or p.esperar(marcadores, t=20):
+            return
+        log(f"el enlace {url} no abrió su pantalla (intento {intento + 1})")
+
+
+def espera_sql(sentencia: str) -> bool:
+    """Ajusta la lista de espera SEMBRADA (plazos de las ligas) en la base desechable del runner. Sin `psql` no hace nada.
+
+    Mismo acceso que `api-ci.sh rearmar-espera` (127.0.0.1:5433, base `boletera`); `{dominio}` es el de la siembra de prueba.
+    """
+    dominio = os.environ.get("CI_SEED_DOMINIO", "ci.example.com")
+    try:
+        r = subprocess.run(
+            ["psql", "-h", "127.0.0.1", "-p", "5433", "-U", "postgres", "-d", "boletera", "-v", "ON_ERROR_STOP=1", "-q",
+             "-c", sentencia.replace("{dominio}", dominio)],
+            capture_output=True, timeout=30,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
 
 
 def comprador(p: Pantalla) -> None:
@@ -481,7 +507,9 @@ def comprador(p: Pantalla) -> None:
         if fila:
             p.tocar_nodo(fila[0])
             time.sleep(1)
-            p.captura("zona-general-cantidad", ["Tus boletos", "¿Dónde te sientas?", "Cantidad"], t=15)
+            p.captura("zona-general-elegida", ["Tus boletos", "Elige tu zona"], t=15)
+            p.bajar(0.45)  # «Tus boletos» y «¿Dónde te sientas?» quedan debajo de la lista de zonas
+            p.captura("zona-general-cantidad", ["¿Dónde te sientas?", "Cantidad"], t=15)
             p.volcar()
             if p.tocar_si_hay("Ver desglose"):
                 time.sleep(1)
@@ -496,7 +524,7 @@ def comprador(p: Pantalla) -> None:
     # Maquetas 86 y 87: un evento AGOTADO («Clásico de prueba»): «Agotado» con «Lista de espera» y, al tocarlo, «Te apuntamos a la lista de espera».
     with Paso(p, "agotado", rec):
         volver_al_inicio(p, "comprador")
-        abrir_evento_por_busqueda(p, "clásico", "Clásico de prueba")
+        abrir_evento_por_busqueda(p, "prueba", "Clásico de prueba")  # sin acento: `input text` de adb lo pierde
         p.captura("ficha-agotado", ["Agotado", "Lista de espera"], t=40, extra_espera=1.5)
         p.volcar()
         if p.tocar_si_hay("Lista de espera", exacto=True, ymin=0.2):
@@ -508,13 +536,31 @@ def comprador(p: Pantalla) -> None:
 
     # Maquetas 88 y 89: el aviso «Se liberó un lugar para ti» (liga sembrada, plazo de 4 h) y el turno vencido (liga sembrada ya vencida).
     with Paso(p, "espera-aviso", rec):
-        abrir_enlace(p, "boletera://espera/ci-espera-prueba-0001")
-        p.captura("espera-aviso", ["Tiempo para comprar", "Comprar ahora"], t=45, extra_espera=1)
+        # El plazo de la liga sembrada corre solo: se renueva ~47 min justo antes de abrirla para que la cuenta regresiva sea real.
+        espera_sql(
+            "UPDATE \"WaitlistEntry\" SET status = 'NOTIFIED', \"claimToken\" = 'ci-espera-prueba-0001', "
+            "\"notifiedAt\" = (now() AT TIME ZONE 'utc'), \"claimExpiresAt\" = (now() AT TIME ZONE 'utc') + interval '47 minutes' "
+            "WHERE email = 'espera.pruebas@{dominio}'"
+        )
+        abrir_enlace(p, "boletera://espera/ci-espera-prueba-0001", ["Tiempo para comprar", "Comprar ahora"])
+        p.captura("espera-aviso", ["Tiempo para comprar", "Comprar ahora"], t=30, extra_espera=1)
         p.al_final()
         p.captura("espera-aviso-abajo", ["Comprar ahora", "Ver cartelera"], t=10)
         p.atras()
-        abrir_enlace(p, "boletera://espera/ci-espera-vencida-0002")
-        p.captura("espera-vencida", ["Tu tiempo terminó"], t=45, extra_espera=1)
+
+    with Paso(p, "espera-vencida", rec):
+        # Un turno que vence frente a quien lo mira: la liga de la segunda entrada sembrada se arma con ~50 s de plazo y se deja correr.
+        # (Una liga ya vencida la barre el API cada minuto y queda como «no existe»: no sirve de ejemplo.)
+        listo = espera_sql(
+            "UPDATE \"WaitlistEntry\" SET status = 'NOTIFIED', \"claimToken\" = 'ci-espera-vencida-0002', "
+            "\"notifiedAt\" = (now() AT TIME ZONE 'utc'), \"claimExpiresAt\" = (now() AT TIME ZONE 'utc') + interval '50 seconds' "
+            "WHERE email = 'espera.vencida@{dominio}'"
+        )
+        if not listo:
+            p.omitir("espera-vencida", "no hay `psql` para armar la liga de plazo corto (solo existe en el runner de CI)", p.pantallazo())
+        else:
+            abrir_enlace(p, "boletera://espera/ci-espera-vencida-0002", ["Tiempo para comprar", "Comprar ahora", "Tu tiempo terminó"])
+            p.captura("espera-vencida", ["Tu tiempo terminó"], t=80, extra_espera=1)
         p.atras()
 
     with Paso(p, "boletos", rec):

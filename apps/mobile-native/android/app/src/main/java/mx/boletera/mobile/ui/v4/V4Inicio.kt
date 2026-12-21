@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -72,6 +73,7 @@ import mx.boletera.mobile.ui.comprador.diasParaEvento
 import mx.boletera.mobile.ui.comprador.elegirDestacados
 import mx.boletera.mobile.ui.comprador.filtrar
 import mx.boletera.mobile.ui.comprador.lugarDeTarjeta
+import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.lugarYPrecio
 import mx.boletera.mobile.ui.comprador.mismaCiudad
 import mx.boletera.mobile.ui.comprador.precio
@@ -384,8 +386,10 @@ fun V4InicioScreen(
         val relleno = PaddingValues(top = arriba + 8.dp, bottom = 28.dp)
         if (!forma.acostada) {
             // Teléfono vertical: la columna de siempre. Tableta vertical: una sola columna centrada a 704 dp.
+            val desplazamiento = rememberLazyListState()
             LazyColumn(
-                Modifier.widthIn(max = if (forma == V4Forma.TABLET_V) V4Forma.ANCHO_TABLET_V + V4Dim.Pad * 2 else Dp.Unspecified).fillMaxSize(),
+                Modifier.widthIn(max = if (forma == V4Forma.TABLET_V) V4Forma.ANCHO_TABLET_V + V4Dim.Pad * 2 else Dp.Unspecified).fillMaxSize().v4VeloDeBarraDeEstado(desplazamiento),
+                state = desplazamiento,
                 contentPadding = relleno,
                 verticalArrangement = separacion,
             ) {
@@ -467,7 +471,7 @@ private fun V4BarraInicio(ciudad: String?, onCiudad: () -> Unit, onBuscar: () ->
             ) {
                 Row(
                     Modifier
-                        .height(40.dp)
+                        .heightIn(min = 40.dp)
                         .v4Sombra(1, pastilla)
                         .clip(pastilla)
                         .background(c.card)
@@ -481,9 +485,10 @@ private fun V4BarraInicio(ciudad: String?, onCiudad: () -> Unit, onBuscar: () ->
                         ciudad ?: "Todas las ciudades",
                         color = c.tx,
                         style = V4Letra.Strong.copy(fontSize = 15.sp, lineHeight = 20.sp),
-                        maxLines = 1,
+                        // Con letra grande «Todas las ciudades» pasa a dos renglones en vez de cortarse en «ciud…».
+                        maxLines = if (letraGrande()) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+                        modifier = Modifier.weight(1f, fill = false).padding(vertical = if (letraGrande()) 6.dp else 0.dp),
                     )
                     Spacer(Modifier.width(6.dp))
                     V4Icono(V4Gl.CaretDown, c.tx2, tam = 12.dp)

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +41,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.BarrasDeLaVentanaDeHoja
@@ -216,8 +219,12 @@ fun V4HojaModal(
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {
         BarrasDeLaVentanaDeHoja(oscura = c.oscuro)
+        // Tope de altura: la hoja llega como mucho hasta debajo de la barra de estado (con letra grande el contenido sube hasta ahí
+        // y el reloj se encimaba con el título). Lo que no cabe se desplaza dentro de la hoja; el botón de abajo se queda.
+        val tope = (LocalConfiguration.current.screenHeightDp.dp - WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 40.dp)
+            .coerceAtLeast(240.dp)
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = V4Dim.Pad).padding(bottom = 16.dp),
+            Modifier.fillMaxWidth().heightIn(max = tope).navigationBarsPadding().padding(horizontal = V4Dim.Pad).padding(bottom = 16.dp),
             content = contenido,
         )
     }

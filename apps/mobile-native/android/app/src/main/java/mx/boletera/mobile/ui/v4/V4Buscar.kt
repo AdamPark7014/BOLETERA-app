@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -79,6 +80,7 @@ import mx.boletera.mobile.ui.comprador.ciudadesPresentes
 import mx.boletera.mobile.ui.comprador.estadoDeProximos
 import mx.boletera.mobile.ui.comprador.lugarDeTarjeta
 import mx.boletera.mobile.ui.comprador.mismaCiudad
+import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comprador.rememberDictado
 import mx.boletera.mobile.ui.comun.Ph
@@ -501,7 +503,8 @@ private fun V4CampoDeBusqueda(
             Spacer(Modifier.width(12.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (texto.isEmpty()) {
-                    Text(V4BuscarLogica.PLACEHOLDER, color = c.tx3, style = V4Letra.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Con letra grande la frase completa no cabe en una línea: se queda con lo esencial en vez de cortarse en «arti…».
+                    Text(if (letraGrande()) V4BuscarLogica.PLACEHOLDER_CORTO else V4BuscarLogica.PLACEHOLDER, color = c.tx3, style = V4Letra.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 BasicTextField(
                     value = texto,
@@ -646,7 +649,8 @@ private fun V4CategoriasParaBuscar(ids: List<String>, onElegir: (String) -> Unit
             val m = V4Mod.de(id)
             Column(
                 Modifier
-                    .width(76.dp)
+                    // El mosaico crece con el nombre (con letra grande «Festivales» no cabe en 76 dp): la fila se desliza de lado.
+                    .widthIn(min = 76.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .clickable(role = Role.Button, onClickLabel = "Buscar ${m.nombre}") { onElegir(m.nombre) }
                     .padding(vertical = 4.dp),
@@ -657,7 +661,7 @@ private fun V4CategoriasParaBuscar(ids: List<String>, onElegir: (String) -> Unit
                 Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
                     V4IconoModulo(id, modifier = Modifier.requiredSize(78.dp), tam = 78.dp)
                 }
-                Text(m.nombre, color = c.tx, style = V4Letra.Label, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                Text(m.nombre, color = c.tx, style = V4Letra.Label, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 4.dp))
             }
         }
     }
@@ -806,15 +810,24 @@ private fun V4TarjetaResultado(e: EventoCard, guardado: Boolean, onClick: () -> 
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp),
                 )
-                if (fecha.isNotEmpty()) Text(fecha, color = c.tx, style = V4Letra.Strong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // La fecha nunca se corta: con letra grande pasa a dos o tres renglones.
+                if (fecha.isNotEmpty()) Text(fecha, color = c.tx, style = V4Letra.Strong, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (!lugar.isNullOrBlank()) Text(lugar, color = c.tx3, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f))
                 if (e.agotado) {
                     V4Insignia("Agotado", V4Tono.Neutro, Modifier.padding(top = 4.dp))
                 } else e.precioDesde?.let { p ->
-                    Row(Modifier.padding(top = 4.dp, end = 44.dp), verticalAlignment = Alignment.Bottom) {
-                        Text("desde ", color = c.tx3, style = V4Letra.Body, maxLines = 1)
-                        Text(precio(p), color = c.tx, style = V4Letra.FigM, maxLines = 1, softWrap = false)
+                    if (letraGrande()) {
+                        // El precio baja debajo de «desde» y por encima del corazón: ni se corta ni lo tapa.
+                        Column(Modifier.padding(top = 4.dp, bottom = 36.dp)) {
+                            Text("desde", color = c.tx3, style = V4Letra.Body, maxLines = 1)
+                            Text(precio(p), color = c.tx, style = V4Letra.FigM, maxLines = 1, softWrap = false)
+                        }
+                    } else {
+                        Row(Modifier.padding(top = 4.dp, end = 44.dp), verticalAlignment = Alignment.Bottom) {
+                            Text("desde ", color = c.tx3, style = V4Letra.Body, maxLines = 1)
+                            Text(precio(p), color = c.tx, style = V4Letra.FigM, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }

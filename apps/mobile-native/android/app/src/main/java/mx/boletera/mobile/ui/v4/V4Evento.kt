@@ -561,13 +561,16 @@ private fun V4EligeTuLugar(
     }
 }
 
-/** Sin mapa del recinto: el título y las zonas con su cantidad, en una tarjeta a todo el ancho. */
+/** Sin mapa del recinto: el título y una tarjeta por zona; elegida una, «Tus boletos» (maquetas 83 y 84). */
 @Composable
 private fun V4EligeTuZona(contenido: @Composable ColumnScope.() -> Unit) {
+    val c = LocalV4.current
     Column {
         V4Seccion("Elige tu zona")
+        Text("Los precios ya incluyen cargos e impuestos.", color = c.tx2, style = V4Letra.Body, modifier = Modifier.padding(top = 4.dp))
         Spacer(Modifier.height(V4Dim.TituloAContenido))
-        V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(16.dp), contenido = contenido)
+        // Cada zona es su propia tarjeta (maqueta 83): ya no van dentro de una tarjeta grande.
+        Column(content = contenido)
     }
 }
 
@@ -830,17 +833,26 @@ private fun V4ContenidoDeCompra(compra: V4Compra) {
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
     var verDesglose by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = V4Dim.Tap)
-            .clickable(role = Role.Button, onClickLabel = if (verDesglose) "Ocultar el desglose" else "Ver el desglose") { verDesglose = !verDesglose },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(compra.resumen, color = c.tx, style = V4Letra.Label, modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.width(10.dp))
-        Text(if (verDesglose) "Ocultar desglose" else "Ver desglose", color = tinte.ev, style = V4Letra.LabelStrong, maxLines = 1)
+    val aToqueDeDesglose = Modifier
+        .fillMaxWidth()
+        .heightIn(min = V4Dim.Tap)
+        .clickable(role = Role.Button, onClickLabel = if (verDesglose) "Ocultar el desglose" else "Ver el desglose") { verDesglose = !verDesglose }
+    val accionDeDesglose: @Composable () -> Unit = {
+        Text(if (verDesglose) "Ocultar desglose" else "Ver desglose", color = tinte.ev, style = V4Letra.LabelStrong)
         V4Icono(if (verDesglose) V4Gl.CaretDown else V4Gl.CaretUp, tinte.ev, modifier = Modifier.padding(start = 4.dp), tam = 16.dp)
+    }
+    if (letraGrande()) {
+        // Letra grande: «1 boleto · General» arriba completo y «Ver desglose» debajo; en un renglón se partían las dos cosas.
+        Column(aToqueDeDesglose.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(compra.resumen, color = c.tx, style = V4Letra.Label, modifier = Modifier.fillMaxWidth())
+            Row(verticalAlignment = Alignment.CenterVertically) { accionDeDesglose() }
+        }
+    } else {
+        Row(aToqueDeDesglose, verticalAlignment = Alignment.CenterVertically) {
+            Text(compra.resumen, color = c.tx, style = V4Letra.Label, modifier = Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.width(10.dp))
+            accionDeDesglose()
+        }
     }
     AnimatedVisibility(verDesglose) {
         Column(

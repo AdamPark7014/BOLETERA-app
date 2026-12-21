@@ -529,7 +529,8 @@ private fun V4FranjaDelPlano(capa: CapaPlano, onCapa: (CapaPlano) -> Unit, accio
     }
     if (estrecho) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            selector(Modifier.widthIn(max = 300.dp).fillMaxWidth())
+            // Con letra grande «Ocupación» necesita todo el ancho (no el tope de 300 dp) para no cortarse.
+            selector(if (letraGrande()) Modifier.fillMaxWidth() else Modifier.widthIn(max = 300.dp).fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { botones() }
         }
     } else {
@@ -742,8 +743,8 @@ private fun ColumnScope.V4HojaConZona(
 
     // La información se desplaza si no cabe (letra grande); el botón de abajo no se mueve nunca.
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
+        val bloqueNombre: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(colorZona))
                     Text(
@@ -757,17 +758,36 @@ private fun ColumnScope.V4HojaConZona(
                 }
                 val detalle = if (porAsiento) V4EventoLogica.textoDeAsientos(z.asientos)
                 else textoDisponibles(z.oferta) ?: if (cantidad >= z.tope) "Máximo ${z.tope} por compra" else "Hasta ${z.tope} por compra"
-                Text(detalle, color = c.tx3, style = V4Letra.Body, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                Text(detalle, color = c.tx3, style = V4Letra.Body, maxLines = if (grande) 6 else 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             }
-            Column(horizontalAlignment = Alignment.End) {
+        }
+        val bloquePrecio: @Composable (Alignment.Horizontal) -> Unit = { alineacion ->
+            Column(horizontalAlignment = alineacion) {
                 TextoQueSeEncoge(precio(precioGrande), style = V4Letra.FigL, color = c.tx)
-                Text(precioNota, color = c.tx3, style = V4Letra.Meta, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                Text(precioNota, color = c.tx3, style = V4Letra.Meta, maxLines = if (grande) 3 else 1, modifier = Modifier.padding(top = 2.dp))
             }
+        }
+        val botonCerrar: @Composable () -> Unit = {
             Box(
                 Modifier.size(36.dp).clip(CircleShape).background(c.bg2)
                     .clickable(role = Role.Button, onClickLabel = "Quitar la zona elegida", onClick = onCerrar),
                 contentAlignment = Alignment.Center,
             ) { V4Icono(V4Gl.X, c.tx2, tam = 16.dp, descripcion = "Quitar la zona elegida") }
+        }
+        if (grande) {
+            // Letra grande: el nombre arriba con su ×, y el precio debajo a todo el ancho: ya no se parten «Platea» ni «disponibles».
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                bloqueNombre(Modifier.weight(1f))
+                botonCerrar()
+            }
+            Spacer(Modifier.height(8.dp))
+            bloquePrecio(Alignment.Start)
+        } else {
+            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                bloqueNombre(Modifier.weight(1f))
+                bloquePrecio(Alignment.End)
+                botonCerrar()
+            }
         }
 
         Spacer(Modifier.height(14.dp))

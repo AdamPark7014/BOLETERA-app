@@ -193,7 +193,7 @@ fun V4PerfilScreen(
             V4PerfilFila("Acerca de Black Ticket", onClick = onAcercaDe),
         )
 
-        LazyColumn(Modifier.fillMaxSize(), state = lista, contentPadding = PaddingValues(bottom = 32.dp)) {
+        LazyColumn(Modifier.fillMaxSize().v4VeloDeBarraDeEstado(lista), state = lista, contentPadding = PaddingValues(bottom = 32.dp)) {
             item(key = "cabecera") {
                 V4PerfilCabecera(nombre, correo, iniciales, carteles, conCifras = cifras.isNotEmpty())
             }

@@ -107,6 +107,7 @@ import mx.boletera.mobile.ui.AuthUi
 import mx.boletera.mobile.ui.abrirApp
 import mx.boletera.mobile.ui.ahoraCadaSegundo
 import mx.boletera.mobile.ui.colorDeCorreo
+import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comun.Legal
 import mx.boletera.mobile.ui.comun.coloresDelBotonDeGoogle
 import mx.boletera.mobile.ui.comun.PlacaMarca
@@ -508,17 +509,22 @@ private fun V4PantallaEntrar(
                     ) { V4Icono(if (verClave) V4Gl.EyeSlash else V4Gl.Eye, c.tx2, tam = 22.dp) }
                 },
             )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                V4Enlace("Mejor entro con un código", { oculto = null; onCambiarModo() }, Modifier.weight(1f, fill = false))
-                V4Enlace(
-                    "¿Olvidaste tu contraseña?",
-                    {
-                        oculto = null
-                        toco = true
-                        if (ReglasAlta.errorCorreo(correo) == null) { foco.clearFocus(); onOlvide(correo.trim()) } else enfocarCorreo.requestFocus()
-                    },
-                    Modifier.weight(1f, fill = false),
-                )
+            val alOlvidar: () -> Unit = {
+                oculto = null
+                toco = true
+                if (ReglasAlta.errorCorreo(correo) == null) { foco.clearFocus(); onOlvide(correo.trim()) } else enfocarCorreo.requestFocus()
+            }
+            if (letraGrande()) {
+                // Letra grande: un enlace por renglón, a todo el ancho y sin tocarse (en dos columnas se pegaban uno con otro).
+                Column(Modifier.fillMaxWidth()) {
+                    V4Enlace("Mejor entro con un código", { oculto = null; onCambiarModo() }, Modifier.fillMaxWidth())
+                    V4Enlace("¿Olvidaste tu contraseña?", alOlvidar, Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    V4Enlace("Mejor entro con un código", { oculto = null; onCambiarModo() }, Modifier.weight(1f, fill = false))
+                    V4Enlace("¿Olvidaste tu contraseña?", alOlvidar, Modifier.weight(1f, fill = false))
+                }
             }
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -528,6 +534,8 @@ private fun V4PantallaEntrar(
         Spacer(Modifier.height(8.dp))
         V4Boton(if (conClave) "Entrar" else "Enviar código", onClick = { intentar() }, cargando = ui.busy)
         if (!teclado) V4PieDeEntrada("¿Primera vez?", "Crea tu cuenta", onCrear)
+        // Aire bajo el último renglón: con letra grande «Crea tu cuenta» no se queda pegado a la barra de gestos.
+        if (letraGrande()) Spacer(Modifier.height(16.dp))
     }
 
     if (horizontal) {

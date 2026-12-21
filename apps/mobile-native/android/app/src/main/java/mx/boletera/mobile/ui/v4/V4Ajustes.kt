@@ -61,6 +61,7 @@ import mx.boletera.mobile.avisos.BloqueoDeBoletos
 import mx.boletera.mobile.avisos.Recordatorios
 import mx.boletera.mobile.data.DisponibilidadDelBloqueo
 import mx.boletera.mobile.data.textoDelBloqueo
+import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.LICENCIAS
 import mx.boletera.mobile.ui.comprador.VistaPreviaDeTema
 import mx.boletera.mobile.ui.comprador.abrirAjustesDeNotificacionesDeLaApp
@@ -172,9 +173,18 @@ fun V4AjustesScreen(onVolver: () -> Unit) {
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Tema", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ModoApariencia.entries.forEach { modo ->
-                            V4TarjetaDeTema(modo, elegido = modo == modoActual, modifier = Modifier.weight(1f)) { Apariencia.elegir(contexto, modo) }
+                    if (letraGrande()) {
+                        // Con letra grande «Automática» no cabe en un tercio del ancho: las tres opciones van una debajo de otra.
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ModoApariencia.entries.forEach { modo ->
+                                V4TarjetaDeTema(modo, elegido = modo == modoActual, modifier = Modifier.fillMaxWidth(), alLado = true) { Apariencia.elegir(contexto, modo) }
+                            }
+                        }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            ModoApariencia.entries.forEach { modo ->
+                                V4TarjetaDeTema(modo, elegido = modo == modoActual, modifier = Modifier.weight(1f)) { Apariencia.elegir(contexto, modo) }
+                            }
                         }
                     }
                     Text(
@@ -261,9 +271,35 @@ fun V4AjustesScreen(onVolver: () -> Unit) {
 
 /** Una de las tres opciones de tema: una vista previa chica, el nombre y, si es la elegida, el aro negro y la palomita. */
 @Composable
-private fun V4TarjetaDeTema(modo: ModoApariencia, elegido: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun V4TarjetaDeTema(modo: ModoApariencia, elegido: Boolean, modifier: Modifier, alLado: Boolean = false, onClick: () -> Unit) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(V4Dim.RLg)
+    if (alLado) {
+        Row(
+            modifier
+                .clip(forma)
+                .background(c.card)
+                .border(if (elegido) 2.dp else 1.dp, if (elegido) c.ink else c.line2, forma)
+                .selectable(selected = elegido, role = Role.RadioButton, onClick = onClick)
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            VistaPreviaDeTema(modo, Modifier.width(96.dp).height(64.dp))
+            if (elegido) V4Icono(V4Gl.CheckCircleFill, c.ink, tam = 20.dp)
+            Text(
+                when (modo) {
+                    ModoApariencia.AUTOMATICO -> "Automática"
+                    ModoApariencia.CLARO -> "Clara"
+                    ModoApariencia.OSCURO -> "Oscura"
+                },
+                color = c.tx,
+                style = if (elegido) V4Letra.LabelStrong else V4Letra.Label,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        return
+    }
     Column(
         modifier
             .clip(forma)

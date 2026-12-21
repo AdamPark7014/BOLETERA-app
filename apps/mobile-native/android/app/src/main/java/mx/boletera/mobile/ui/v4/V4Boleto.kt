@@ -606,7 +606,8 @@ private fun V4BoletoCodigo(evento: WalletEvent, boleto: WalletTicket, lado: Dp, 
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
             Text(
-                "· " + V4BoletoLogica.conexion(sincronizada),
+                // Con letra grande baja a su renglón: un «·» al principio del renglón se vería suelto.
+                (if (letraGrande()) "" else "· ") + V4BoletoLogica.conexion(sincronizada),
                 color = if (sincronizada) Color.White.copy(alpha = 0.66f) else n.warn,
                 style = V4Letra.Label,
                 modifier = Modifier.align(Alignment.CenterVertically),
