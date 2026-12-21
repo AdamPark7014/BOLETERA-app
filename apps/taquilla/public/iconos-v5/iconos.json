@@ -10,6 +10,16 @@
     }
   },
   {
+    "id": "buscar",
+    "nombre": "Buscar",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_buscar.imageset",
+      "android": "v5_mod_buscar",
+      "web": "iconos-v5/buscar-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "corte",
     "nombre": "Corte",
     "uso": "Taquilla: corte de caja",
@@ -17,6 +27,16 @@
       "ios": "IconosV4Modulos/v4_mod_corte.imageset",
       "android": "v5_mod_corte",
       "web": "iconos-v5/corte-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "cortesia",
+    "nombre": "Cortesía",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_cortesia.imageset",
+      "android": "v5_mod_cortesia",
+      "web": "iconos-v5/cortesia-{claro|oscuro}-{64|128|192}.webp"
     }
   },
   {
@@ -50,6 +70,26 @@
     }
   },
   {
+    "id": "inicio",
+    "nombre": "Inicio",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_inicio.imageset",
+      "android": "v5_mod_inicio",
+      "web": "iconos-v5/inicio-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "mas",
+    "nombre": "Más",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_mas.imageset",
+      "android": "v5_mod_mas",
+      "web": "iconos-v5/mas-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "mixto",
     "nombre": "Mixto",
     "uso": "Taquilla: cobro mixto, efectivo y tarjeta",
@@ -70,6 +110,16 @@
     }
   },
   {
+    "id": "reembolsos",
+    "nombre": "Reembolsos",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_reembolsos.imageset",
+      "android": "v5_mod_reembolsos",
+      "web": "iconos-v5/reembolsos-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "tarjeta",
     "nombre": "Tarjeta",
     "uso": "Método de pago: tarjeta (comprador, taquilla)",
@@ -77,6 +127,16 @@
       "ios": "IconosV4Modulos/v4_mod_tarjeta.imageset",
       "android": "v5_mod_tarjeta",
       "web": "iconos-v5/tarjeta-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "vender",
+    "nombre": "Vender",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_vender.imageset",
+      "android": "v5_mod_vender",
+      "web": "iconos-v5/vender-{claro|oscuro}-{64|128|192}.webp"
     }
   }
 ]

@@ -30,6 +30,16 @@
     }
   },
   {
+    "id": "calendario",
+    "nombre": "Calendario",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_calendario.imageset",
+      "android": "v5_mod_calendario",
+      "web": "iconos-v5/calendario-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "comedia",
     "nombre": "Comedia",
     "uso": "Categoría Comedia",
@@ -87,6 +97,16 @@
       "ios": "IconosV4Modulos/v4_mod_festivales.imageset",
       "android": "v5_mod_festivales",
       "web": "iconos-v5/festivales-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "mas",
+    "nombre": "Más",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_mas.imageset",
+      "android": "v5_mod_mas",
+      "web": "iconos-v5/mas-{claro|oscuro}-{64|128|192}.webp"
     }
   },
   {

@@ -1,5 +1,45 @@
 [
   {
+    "id": "a_atorados",
+    "nombre": "Pagos atorados",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_a_atorados.imageset",
+      "android": "v5_mod_a_atorados",
+      "web": "iconos-v5/a_atorados-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "a_contracargos",
+    "nombre": "Contracargos abiertos",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_a_contracargos.imageset",
+      "android": "v5_mod_a_contracargos",
+      "web": "iconos-v5/a_contracargos-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "a_reembolsos",
+    "nombre": "Reembolsos por revisar",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_a_reembolsos.imageset",
+      "android": "v5_mod_a_reembolsos",
+      "web": "iconos-v5/a_reembolsos-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "a_sinboletos",
+    "nombre": "Pagadas sin boletos",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_a_sinboletos.imageset",
+      "android": "v5_mod_a_sinboletos",
+      "web": "iconos-v5/a_sinboletos-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "boletos",
     "nombre": "Boletos",
     "uso": "Mis boletos (acceso de Inicio con boleto, perfil, menú) y firma de la marca",
@@ -7,6 +47,66 @@
       "ios": "IconosV4Modulos/v4_mod_boletos.imageset",
       "android": "v5_mod_boletos",
       "web": "iconos-v5/boletos-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "buscar",
+    "nombre": "Buscar",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_buscar.imageset",
+      "android": "v5_mod_buscar",
+      "web": "iconos-v5/buscar-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "calendario",
+    "nombre": "Calendario",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_calendario.imageset",
+      "android": "v5_mod_calendario",
+      "web": "iconos-v5/calendario-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "compradores",
+    "nombre": "Compradores",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_compradores.imageset",
+      "android": "v5_mod_compradores",
+      "web": "iconos-v5/compradores-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "cortesia",
+    "nombre": "Cortesía",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_cortesia.imageset",
+      "android": "v5_mod_cortesia",
+      "web": "iconos-v5/cortesia-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "crear",
+    "nombre": "Crear evento",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_crear.imageset",
+      "android": "v5_mod_crear",
+      "web": "iconos-v5/crear-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "cupones",
+    "nombre": "Cupones",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_cupones.imageset",
+      "android": "v5_mod_cupones",
+      "web": "iconos-v5/cupones-{claro|oscuro}-{64|128|192}.webp"
     }
   },
   {
@@ -20,6 +120,16 @@
     }
   },
   {
+    "id": "equipo",
+    "nombre": "Equipo",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_equipo.imageset",
+      "android": "v5_mod_equipo",
+      "web": "iconos-v5/equipo-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "escanear",
     "nombre": "Escanear",
     "uso": "Escanear (puerta)",
@@ -27,6 +137,46 @@
       "ios": "IconosV4Modulos/v4_mod_escanear.imageset",
       "android": "v5_mod_escanear",
       "web": "iconos-v5/escanear-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "eventos",
+    "nombre": "Eventos",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_eventos.imageset",
+      "android": "v5_mod_eventos",
+      "web": "iconos-v5/eventos-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "inicio",
+    "nombre": "Inicio",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_inicio.imageset",
+      "android": "v5_mod_inicio",
+      "web": "iconos-v5/inicio-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "liquidaciones",
+    "nombre": "Liquidaciones",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_liquidaciones.imageset",
+      "android": "v5_mod_liquidaciones",
+      "web": "iconos-v5/liquidaciones-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "mas",
+    "nombre": "Más",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_mas.imageset",
+      "android": "v5_mod_mas",
+      "web": "iconos-v5/mas-{claro|oscuro}-{64|128|192}.webp"
     }
   },
   {
@@ -70,6 +220,26 @@
     }
   },
   {
+    "id": "recintos",
+    "nombre": "Recintos y planos",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_recintos.imageset",
+      "android": "v5_mod_recintos",
+      "web": "iconos-v5/recintos-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "reembolsos",
+    "nombre": "Reembolsos",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_reembolsos.imageset",
+      "android": "v5_mod_reembolsos",
+      "web": "iconos-v5/reembolsos-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "reportes",
     "nombre": "Reportes",
     "uso": "Reportes (administración, panel web)",
@@ -97,6 +267,16 @@
       "ios": "IconosV4Modulos/v4_mod_tarjeta.imageset",
       "android": "v5_mod_tarjeta",
       "web": "iconos-v5/tarjeta-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
+    "id": "vender",
+    "nombre": "Vender",
+    "uso": "",
+    "archivos": {
+      "ios": "IconosV4Modulos/v4_mod_vender.imageset",
+      "android": "v5_mod_vender",
+      "web": "iconos-v5/vender-{claro|oscuro}-{64|128|192}.webp"
     }
   }
 ]
