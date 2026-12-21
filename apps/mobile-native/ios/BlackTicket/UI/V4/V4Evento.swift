@@ -497,13 +497,35 @@ struct V4EventoRecinto: View {
             }
             escena(c)
             if let aviso = modelo.vista3D.avisoDeFallo {
-                Text(aviso)
-                    .font(V4Rol.meta.font)
-                    .foregroundStyle(c.tx3)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, V4Espacio.s4)
-                    .padding(.top, V4Espacio.s3)
+                // El 3D no abrió y la ficha pasó sola al plano: el aviso dice por qué y lleva un botón al plano completo.
+                VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                    Text(aviso)
+                        .font(V4Rol.meta.font)
+                        .foregroundStyle(c.tx3)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button {
+                        Haptica.toque(.light)
+                        alAbrirMapa()
+                    } label: {
+                        HStack(spacing: 6) {
+                            V4Glifo("map-trifold", .regular, tam: 16)
+                            Text("Ver el plano")
+                                .font(V4Rol.etiqueta.font)
+                                .lineLimit(2)
+                        }
+                        .foregroundStyle(tinte.evInk)
+                        .frame(minHeight: V4Espacio.toqueMinimo)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Ver el plano")
+                    .accessibilityHint("Abre el plano del recinto a pantalla completa")
+                    .accessibilityIdentifier("ficha.ver-plano")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, V4Espacio.s4)
+                .padding(.top, V4Espacio.s3)
             }
             if !niveles.isEmpty {
                 V4LeyendaZonas(niveles: niveles)
