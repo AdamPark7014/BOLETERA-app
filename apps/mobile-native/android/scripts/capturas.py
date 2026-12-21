@@ -768,7 +768,7 @@ def admin(p: Pantalla) -> None:
         en_lista()
         p.captura("eventos-lista", ["Próximos", "Borradores", "Todos"], t=15)
         p.bajar(0.5)
-        p.captura("eventos-lista-abajo", ["Próximos", "Pasados", "Borradores", "Todos"], t=10)
+        p.captura("eventos-lista-abajo", ["Diciembre 2026", "Enero 2027", "Próximos", "Pasados", "Borradores", "Todos"], t=10)
         p.al_inicio()
         n = p.buscar_bajando("Gala en el Foro", ymin=0.12, ymax=0.85)
         if n is None:
@@ -787,7 +787,7 @@ def admin(p: Pantalla) -> None:
             ("Dinero", ["Dinero del evento", "Cobrado a compradores"]),
             ("Gestionar", ["Editar evento", "Operación de venta", "Cupones"]),
         ):
-            if p.tocar(chip, t=8, exacto=True, ymax=0.4):
+            if p.tocar(chip, t=8, exacto=True, ymax=0.55 if dos else 0.4):
                 time.sleep(1.2)
                 p.captura(f"evento-{nz(chip)}", marcas, t=15)
                 if chip == "Gestionar":
@@ -826,7 +826,7 @@ def admin(p: Pantalla) -> None:
             p.omitir("editar-evento", "no vi «Gala en el Foro» en la lista de eventos", p.pantallazo())
         else:
             p.tocar_nodo(n)
-            if p.tocar("Gestionar", t=40, exacto=True, ymax=0.4) and p.tocar("Editar evento", t=15):
+            if p.tocar("Gestionar", t=40, exacto=True, ymax=0.55 if dos else 0.4) and p.tocar("Editar evento", t=15):
                 # Maquetas 50 y 51: tarjeta del evento, publicación con su anillo, filas de «Evento», «Venta» y «Más».
                 p.captura("editar-evento", ["Revisar y publicar", "Ver la revisión", "Publicación", "Revisión del evento"], t=30, extra_espera=1.5)
                 p.bajar(0.5)
