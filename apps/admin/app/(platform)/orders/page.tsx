@@ -29,7 +29,7 @@ import {
 import { ListaRoot } from '../_listas/ListaRoot';
 import { centavos } from '../_listas/dinero';
 import { rec } from '../_listas/leer';
-import { leerVentaPorDia } from '../_listas/serie';
+import { leerVentaPorDia, ventaDeVentana } from '../_listas/serie';
 import { useArteEventos } from '../_listas/useArteEventos';
 import { useMedia } from '../_listas/useMedia';
 import { channelWord, readSalesTotals } from './_bt/read';
@@ -174,7 +174,7 @@ function useResumen(
       if (puedeVentas) {
         const diaria = ventasRes.status === 'fulfilled' ? leerVentaPorDia(ventasRes.value) : null;
         if (diaria) {
-          ventas = { centavos: centavos(diaria.totals.amount), ordenes: diaria.totals.orders };
+          ventas = ventaDeVentana(diaria, null);
         } else {
           const rango = buildDashboardRange('30d');
           const total = await pedir(
@@ -182,7 +182,11 @@ function useResumen(
           )
             .then(readSalesTotals)
             .catch(() => null);
-          if (total) ventas = { centavos: Math.round(total.total * 100), ordenes: total.orders };
+          if (total) {
+            ventas = ventaDeVentana(null, [
+              { total: Math.round(total.total * 100), orders: total.orders },
+            ]);
+          }
         }
       }
       if (vivo) setR({ hoy, ventas, pendientes, cargando: false });
@@ -205,8 +209,8 @@ function OrdenesBody() {
   // Abierta desde un evento («Órdenes» en su menú): solo las de ese evento.
   const eventId = params.get('evento');
   const seleccion = params.get('orden');
-  // Con espacio (1440 px o más: la lista conserva el comprador legible), el detalle va al lado; si no, sube como hoja.
-  const ancho = useMedia('(min-width: 1440px)');
+  // Con espacio (1536 px o más: la lista conserva el comprador en un renglón), el detalle va al lado; si no, sube como hoja.
+  const ancho = useMedia('(min-width: 1536px)');
 
   const [filas, setFilas] = useState<Fila[]>([]);
   const [total, setTotal] = useState<number | null>(null);

@@ -1,6 +1,7 @@
 // Pruebas de la lógica pura de las listas del panel (Eventos, Órdenes, Reportes).
 // Se corren con `node --test --experimental-strip-types` (script `test` del admin).
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { archivosDe, arteDe, matizDe, posicionDe, rutaArte, srcJpg, srcsetDe } from './arte.ts';
 import {
@@ -27,6 +28,7 @@ import {
   leerVentaPorDia,
   prepararBarras,
   techoCentavos,
+  ventaDeVentana,
   type VentaPorDia,
 } from './serie.ts';
 
@@ -241,4 +243,61 @@ test('sin arte o con arte roto se usa el respaldo, nunca se lanza', () => {
   assert.equal(posicionDe(null, null), '50% 40%');
   assert.equal(rutaArte('http://a/api/v1/', '/media/art/x.jpg'), 'http://a/api/v1/media/art/x.jpg');
   assert.equal(rutaArte('http://a/api/v1', 'https://cdn.test/x.jpg'), 'https://cdn.test/x.jpg');
+});
+
+// Cuadre de cifras (21-12-2026): Órdenes («Venta de 30 días») y Reportes (la cifra grande) salen de la misma cuenta.
+const SERIE_30: VentaPorDia = {
+  timezone: 'America/Mexico_City',
+  from: '2026-11-22',
+  to: '2026-12-21',
+  days: 30,
+  series: [
+    { date: '2026-12-10', orders: 80, amount: '12120000.00', net: '10000000.00' },
+    { date: '2026-12-11', orders: 4, amount: '5992.48', net: '5000.00' },
+  ],
+  totals: {
+    orders: 84,
+    amount: '12125992.48',
+    commission: '0.00',
+    refunds: '0.00',
+    net: '10005000.00',
+  },
+};
+const CANALES_30 = [
+  { total: 383615008, orders: 27 },
+  { total: 484720000, orders: 3 },
+  { total: 344264240, orders: 54 },
+];
+
+test('ventaDeVentana: el corte por día y el corte por canal dan la misma cifra', () => {
+  const porDia = ventaDeVentana(SERIE_30, null);
+  const porCanal = ventaDeVentana(null, CANALES_30);
+  assert.deepEqual(porDia, { centavos: 1212599248, ordenes: 84 });
+  assert.deepEqual(porCanal, porDia);
+});
+
+test('ventaDeVentana: con las dos fuentes manda el corte por día; sin ninguna no hay cifra', () => {
+  assert.deepEqual(ventaDeVentana(SERIE_30, [{ total: 1, orders: 1 }]), {
+    centavos: 1212599248,
+    ordenes: 84,
+  });
+  assert.equal(ventaDeVentana(null, null), null);
+  assert.deepEqual(ventaDeVentana(null, []), { centavos: 0, ordenes: 0 });
+});
+
+test('Órdenes y Reportes usan la misma cuenta de venta (ventaDeVentana) y ninguna tiene la suya', () => {
+  const raiz = new URL('../', import.meta.url);
+  for (const pantalla of ['orders/page.tsx', 'reports/page.tsx']) {
+    const fuente = readFileSync(new URL(pantalla, raiz), 'utf8');
+    assert.match(
+      fuente,
+      /ventaDeVentana\(/,
+      `${pantalla} debe calcular la venta con ventaDeVentana`
+    );
+    assert.doesNotMatch(
+      fuente,
+      /centavos\(diaria\.totals\.amount\)|barras\.total\b/,
+      `${pantalla} no debe sumar la venta por su cuenta`
+    );
+  }
 });

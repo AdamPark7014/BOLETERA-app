@@ -8,15 +8,15 @@
 .boton {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--v4-line-2);
   border-radius: var(--v4-r-md);
   background: var(--v4-card);
   color: var(--v4-tx);
-  font: 600 15px/1 var(--v4-f-text);
+  font: 600 14px/1 var(--v4-f-text);
   text-align: left;
   cursor: pointer;
   transition:
@@ -52,7 +52,7 @@
 // Teléfono, filtros en una sola fila: sin ícono y con el texto recortado con puntos suspensivos.
 .compacto .boton {
   @include tel {
-    gap: 6px;
+    gap: 8px;
     padding: 0 12px;
 
     > :global(svg):first-child {
@@ -89,7 +89,7 @@
   min-width: max(100%, 220px);
   max-height: min(340px, 60vh);
   margin: 0;
-  padding: 6px;
+  padding: 8px;
   overflow-y: auto;
   list-style: none;
   border: 1px solid var(--v4-line);
@@ -108,7 +108,7 @@
   padding: 0 12px;
   border-radius: var(--v4-r-sm);
   color: var(--v4-tx);
-  font: 500 15px/1.2 var(--v4-f-text);
+  font: 500 14px/1.2 var(--v4-f-text);
   cursor: pointer;
 
   :global(svg) {
@@ -153,7 +153,7 @@
     top: auto;
     z-index: 41;
     max-height: 70vh;
-    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
     border-radius: 20px 20px 0 0;
     border-bottom: 0;
   }

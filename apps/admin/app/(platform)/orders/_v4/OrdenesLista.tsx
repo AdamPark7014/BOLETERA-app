@@ -39,18 +39,20 @@ function Encabezado({
   onOrden,
   children,
   derecha,
+  clase,
 }: {
   clave: Clave;
   orden: { clave: Clave; sentido: Sentido } | null;
   onOrden: (c: Clave) => void;
   children: string;
   derecha?: boolean;
+  clase?: string;
 }) {
   const activa = orden?.clave === clave;
   return (
     <th
       scope="col"
-      className={`${derecha ? s.derecha : ''} ${clave === 'total' ? s.colTotal : ''}`}
+      className={`${derecha ? s.derecha : ''} ${clave === 'total' ? s.colTotal : ''} ${clase ?? ''}`}
       aria-sort={activa ? (orden!.sentido === 'asc' ? 'ascending' : 'descending') : 'none'}
     >
       <button
@@ -217,7 +219,13 @@ export function OrdenesLista({
           <thead>
             <tr>
               {COLUMNAS.map((c) => (
-                <Encabezado key={c.clave} clave={c.clave} orden={orden} onOrden={onOrden}>
+                <Encabezado
+                  key={c.clave}
+                  clave={c.clave}
+                  orden={orden}
+                  onOrden={onOrden}
+                  clase={c.clase}
+                >
                   {c.texto}
                 </Encabezado>
               ))}
@@ -228,7 +236,7 @@ export function OrdenesLista({
                 Estado
               </th>
               <Encabezado clave="total" orden={orden} onOrden={onOrden} derecha>
-                Total (MXN)
+                Total
               </Encabezado>
             </tr>
           </thead>
@@ -261,10 +269,7 @@ export function OrdenesLista({
                       >
                         {f.publicId}
                       </Link>
-                      <span className={s.fecha}>
-                        {fechaOrden(f.createdAt)}
-                        <span className={s.canalEnFecha}> · {channelWord(f.channel)}</span>
-                      </span>
+                      <span className={s.fecha}>{fechaOrden(f.createdAt)}</span>
                     </div>
                   </td>
                   <td className={s.celdaEvento}>

@@ -27,24 +27,29 @@ const LARGO_MES: Record<string, string> = {
  * «Próximas fechas»: hasta 28 días desde hoy con la portada de cada evento (anillo con su color), «+N» si hay varios el
  * mismo día y, al final, cuántos quedan después. Toda la tira es de eventos reales; un día sin eventos no se inventa nada.
  * Cuántos días se ven depende del ancho que hay (28, 21, 14 o 7): la tira no se desliza de lado salvo en el teléfono,
- * donde son 12 días (10 a 360 px) en un renglón que se arrastra con el dedo, de seis en seis (cinco en cinco) fechas completas.
+ * donde la tira se arrastra con el dedo: caben cinco fechas completas (seis en pantallas anchas) y, de la siguiente, asoman
+ * 24 px con un desvanecido a la derecha, que avisa que la tira sigue sin poner un botón. Al llegar al final el desvanecido se quita.
  */
 export function ProximasFechas({ proximos, hoy }: { proximos: readonly Evento[]; hoy: string }) {
   const caja = useRef<HTMLDivElement>(null);
   const [n, setN] = useState(28);
   const [celda, setCelda] = useState<number | null>(null);
+  const [alFinal, setAlFinal] = useState(false);
   useLayoutEffect(() => {
     const el = caja.current;
     if (!el) return;
     const medir = () => {
       if (window.matchMedia('(max-width: 720px)').matches) {
-        // Fechas completas por pantalla, nunca una a medias: seis si cada una llega a 44 px (con 8 px entre sí) y, si no
-        // (360 px), cinco. La siguiente empieza justo en el borde, fuera de la vista.
-        const util = el.clientWidth - 16;
-        const k = (util - 5 * 8) / 6 >= 44 ? 6 : 5;
-        setCelda(Math.floor(((util - (k - 1) * 8) / k) * 100) / 100);
-        return setN(k * 2);
+        // Fechas completas más 24 px de la siguiente: tantas como quepan con 44 px cada una y 8 px entre sí (cinco o seis).
+        // La primera empieza a 8 px del borde y la que asoma queda a 24 px del borde derecho.
+        let k = 8;
+        while (k > 4 && (el.clientWidth - 32 - 8 * k) / k < 44) k--;
+        setCelda(Math.floor(((el.clientWidth - 32 - 8 * k) / k) * 100) / 100);
+        setN(k * 2);
+        setAlFinal(el.scrollLeft + el.clientWidth >= el.scrollWidth - 2);
+        return;
       }
+      setAlFinal(true);
       setCelda(null);
       const celda = window.matchMedia('(pointer: coarse)').matches ? 52 : 38;
       const cabe = Math.floor((el.clientWidth - 16 - 92) / celda);
@@ -65,7 +70,16 @@ export function ProximasFechas({ proximos, hoy }: { proximos: readonly Evento[];
           {tira.enVentana === 1 ? '1 evento' : `${cuenta(tira.enVentana)} eventos`}
         </span>
       </header>
-      <div ref={caja} className={s.tiraScroll} data-scroll-x="">
+      <div
+        ref={caja}
+        className={s.tiraScroll}
+        data-scroll-x=""
+        data-final={alFinal ? '' : undefined}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          setAlFinal(el.scrollLeft + el.clientWidth >= el.scrollWidth - 2);
+        }}
+      >
         <div
           className={s.tira}
           role="list"

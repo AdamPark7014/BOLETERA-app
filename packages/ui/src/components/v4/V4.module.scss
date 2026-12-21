@@ -29,7 +29,7 @@
   padding: 0 20px;
   border-radius: var(--v4-r-pill, 999px);
   border: 1px solid transparent;
-  font: 600 15px/1 var(--v4-f-text, system-ui);
+  font: 600 14px/1 var(--v4-f-text, system-ui);
   letter-spacing: -0.005em;
   white-space: nowrap;
   text-decoration: none;
@@ -104,7 +104,7 @@
 .xs {
   height: 32px;
   padding: 0 12px;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .sm {
@@ -116,7 +116,7 @@
 .lg {
   height: 56px;
   padding: 0 28px;
-  font-size: 16.5px;
+  font-size: 16px;
 }
 
 .block {
@@ -149,7 +149,7 @@
   height: 26px;
   padding: 0 10px;
   border-radius: var(--v4-r-pill, 999px);
-  font: 600 13px/1 var(--v4-f-text, system-ui);
+  font: 600 12px/1 var(--v4-f-text, system-ui);
   background: var(--v4-sunk, #e9e9ee);
   color: var(--v4-tx-2, #464650);
   white-space: nowrap;
@@ -186,7 +186,7 @@
 }
 
 .count {
-  font: 500 13px/1 var(--v4-f-mono, ui-monospace);
+  font: 500 12px/1 var(--v4-f-mono, ui-monospace);
   min-width: 24px;
   height: 24px;
   padding: 0 8px;
@@ -235,7 +235,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font: 600 13px/1 var(--v4-f-text, system-ui);
+  font: 600 12px/1 var(--v4-f-text, system-ui);
   color: var(--v4-ok, #138a58);
 
   .dot {
@@ -346,7 +346,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 600 14.5px/1 var(--v4-f-text, system-ui);
+  font: 600 14px/1 var(--v4-f-text, system-ui);
   color: var(--v4-tx, #0b0b0f);
   text-decoration: none;
   white-space: nowrap;
@@ -425,7 +425,7 @@
   align-items: center;
   gap: 8px;
   padding: 12px 14px 14px;
-  font: 600 15px/1 var(--v4-f-text, system-ui);
+  font: 600 14px/1 var(--v4-f-text, system-ui);
   color: var(--v4-tx-3, #6a6a76);
   text-decoration: none;
   white-space: nowrap;
@@ -497,7 +497,7 @@
 .stateText {
   margin: 0;
   max-width: 44ch;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
@@ -573,9 +573,10 @@
 
 .logoWord {
   margin-top: 2px;
-  padding-left: 0.42em;
-  font: 500 calc(var(--logo-size, 34px) * 0.27) / 1 var(--v4-f-mono, ui-monospace);
-  letter-spacing: 0.42em;
+  padding-left: 0.3em;
+  // Piso de 12 px: la escala del panel (12·14·16·24·32) no admite una letra de 9.5 px; el espaciado baja para que el logo no se ensanche.
+  font: 500 max(12px, calc(var(--logo-size, 34px) * 0.27)) / 1 var(--v4-f-mono, ui-monospace);
+  letter-spacing: 0.3em;
   white-space: nowrap;
 
   i {

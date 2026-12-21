@@ -24,7 +24,12 @@ import { asRecord, readNumber, readString } from '../events/_ticket/read';
 import { buildDashboardRange, type DashboardRangeKey } from '../dashboard/range';
 import { centavos, cuenta, pesos, pesosDeCentavos, porcentaje } from '../_listas/dinero';
 import { claveDiaMx, diaMesAnio } from '../_listas/fechas';
-import { leerVentaPorDia, prepararBarras, type VentaPorDia } from '../_listas/serie';
+import {
+  leerVentaPorDia,
+  prepararBarras,
+  ventaDeVentana,
+  type VentaPorDia,
+} from '../_listas/serie';
 import { ListaCabecera } from '../_listas/ListaCabecera';
 import {
   ListaError,
@@ -240,8 +245,9 @@ function ReportesBody() {
   if (cargando || !token) return <Esqueleto />;
 
   // La cifra de arriba sale de la venta por día cuando llega; si no, del corte por canal (mismo total).
-  const venta = barras ? barras.total : totalCanales;
-  const ordenes = barras ? barras.ordenes : ordenesCanales;
+  const cifra = ventaDeVentana(diario, canales ? filas : null);
+  const venta = cifra?.centavos ?? 0;
+  const ordenes = cifra?.ordenes ?? 0;
   const principal = filas[0];
   const hayVenta = venta > 0 || ordenes > 0;
   const visibles = todosLosCanales ? filas : filas.slice(0, tope);

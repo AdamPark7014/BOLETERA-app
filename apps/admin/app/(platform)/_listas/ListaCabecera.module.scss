@@ -27,25 +27,17 @@
 }
 
 .titulo {
-  @include display(36px, 700, -0.035em);
+  @include display(24px, 700, -0.035em);
   margin: 0;
   line-height: 1.08;
   color: var(--v4-tx);
-
-  @include tel {
-    font-size: 28px;
-  }
 }
 
 .subtitulo {
-  margin: 6px 0 0;
-  font-size: 15px;
+  margin: 8px 0 0;
+  font-size: 14px;
   line-height: 1.4;
   color: var(--v4-tx-3);
-
-  @include tel {
-    font-size: 14px;
-  }
 }
 
 .controles {
@@ -53,7 +45,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 
   @include medio {
@@ -69,7 +61,7 @@
   grid-area: accion;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 // Sin controles, la acción ocupa su sitio a la derecha en todos los anchos.

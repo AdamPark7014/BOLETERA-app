@@ -4,10 +4,10 @@
 
 .tiraCard {
   margin: 0 0 8px;
-  padding: 22px 24px 20px;
+  padding: 24px 24px 20px;
 
   @include tel {
-    padding: 18px 16px 16px;
+    padding: 20px 16px 16px;
   }
 }
 
@@ -16,10 +16,10 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  margin: 0 0 14px;
+  margin: 0 0 16px;
 
   h2 {
-    @include display(20px, 700, -0.03em);
+    @include display(16px, 700, -0.03em);
     margin: 0;
     color: var(--v4-tx);
   }
@@ -43,16 +43,24 @@
 .tiraScroll {
   // Solo en el teléfono la tira se desliza (marcada con data-scroll-x); las fechas con evento son enlaces y entran por teclado.
   margin: 0 -8px;
-  padding: 2px 8px 6px;
+  padding: 2px 8px 8px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
 
   // Teléfono: la tira avanza por pantallas de fechas completas (la siguiente empieza justo en el borde) y se detiene en cada una.
+  // La siguiente asoma 24 px y se desvanece (no hay botón); al llegar al final (data-final) el desvanecido se quita.
   @include tel {
     padding-bottom: 4px;
     scroll-snap-type: x mandatory;
     scroll-padding-inline: 8px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+
+    &[data-final] {
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
   }
 }
 
@@ -61,7 +69,7 @@
   grid-template-columns: repeat(var(--n, 28), minmax(34px, 1fr)) minmax(84px, 1.8fr);
   grid-template-rows: auto auto;
   column-gap: 4px;
-  row-gap: 6px;
+  row-gap: 8px;
   min-width: 0;
 
   // Tablet: cada fecha con evento mide 44 px de ancho y deja 8 px con la vecina (se muestran menos días).
@@ -70,8 +78,8 @@
     column-gap: 8px;
   }
 
-  // Teléfono: tira de un renglón (menos de 88 px de alto) que se arrastra con el dedo. Doce días; el ancho de cada uno
-  // (--celda) lo mide el componente para que quepan seis completos con 8 px entre sí, y «Después» al final.
+  // Teléfono: tira de un renglón (menos de 88 px de alto) que se arrastra con el dedo. El ancho de cada día (--celda) lo mide
+  // el componente para que quepan cinco o seis completos con 8 px entre sí y asomen 24 px del siguiente; «Después» al final.
   @include tel {
     grid-template-columns: repeat(var(--n, 12), var(--celda, 44px)) 96px;
     column-gap: 8px;
@@ -82,7 +90,7 @@
 }
 
 .mes {
-  font: 650 11px/1 var(--v4-f-text);
+  font: 650 12px/1 var(--v4-f-text);
   letter-spacing: 0.08em;
   color: var(--v4-tx-3);
   white-space: nowrap;
@@ -104,10 +112,10 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 5px;
+  gap: 4px;
   width: 100%;
   min-height: 84px;
-  padding: 6px 0 8px;
+  padding: 8px 0 8px;
   border-radius: inherit;
   color: inherit;
   text-decoration: none;
@@ -116,7 +124,7 @@
   @include tel {
     min-height: 64px;
     gap: 4px;
-    padding: 4px 0 6px;
+    padding: 4px 0 8px;
   }
 
   b {
@@ -124,7 +132,7 @@
   }
 
   small {
-    font: 700 11px/1 var(--v4-f-text);
+    font: 700 12px/1 var(--v4-f-text);
     letter-spacing: 0.04em;
     color: var(--v4-gold-text);
   }
@@ -190,11 +198,11 @@
   right: -7px;
   top: -6px;
   min-width: 20px;
-  padding: 2px 5px;
+  padding: 2px 4px;
   border-radius: 999px;
   background: var(--v4-tx);
   color: var(--v4-card);
-  font: 700 11px/1.2 var(--v4-f-text);
+  font: 700 12px/1.2 var(--v4-f-text);
   text-align: center;
   box-shadow: 0 0 0 2px var(--v4-card);
 
@@ -213,15 +221,15 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 4px;
   min-height: 84px;
-  padding: 6px;
+  padding: 8px;
   border: 1px dashed var(--v4-line-2);
   border-radius: 12px;
   text-align: center;
 
   b {
-    @include display(22px, 700, -0.03em);
+    @include display(24px, 700, -0.03em);
     color: var(--v4-tx);
   }
 
@@ -239,11 +247,11 @@
     scroll-snap-align: end;
 
     b {
-      font-size: 18px;
+      font-size: 16px;
     }
 
     small {
-      font-size: 11px;
+      font-size: 12px;
       white-space: nowrap;
     }
   }
@@ -260,9 +268,9 @@
     margin-top: 16px;
 
     a {
-      gap: 6px;
-      padding: 12px 6px 14px;
-      font-size: 14.5px;
+      gap: 8px;
+      padding: 12px 8px 16px;
+      font-size: 14px;
 
       &[aria-current='page']::after {
         left: 6px;
@@ -294,7 +302,7 @@
   display: grid;
   grid-template-columns: auto auto auto minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--v4-line);
 
@@ -316,7 +324,7 @@
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     gap: 8px;
-    padding: 14px 16px;
+    padding: 16px 16px;
 
     > :global(div) {
       min-width: 0;
@@ -346,7 +354,7 @@
   input {
     width: 100%;
     min-height: 44px;
-    padding: 0 14px 0 42px;
+    padding: 0 16px 0 44px;
     border: 1px solid var(--lista-campo, var(--v4-line-2));
     border-radius: var(--v4-r-md);
     background: var(--v4-card);
@@ -373,7 +381,7 @@
 // En el teléfono la búsqueda va arriba, a todo el ancho (la tira de filtros se desliza).
 .buscarTel {
   display: none;
-  padding: 14px 16px 0;
+  padding: 16px 16px 0;
 
   @include tel {
     display: block;
@@ -439,7 +447,7 @@
   grid-template-columns: var(--cols);
   align-items: center;
   gap: 0 var(--gap, 24px);
-  padding: 14px var(--pad, 24px);
+  padding: 16px var(--pad, 24px);
   border-bottom: 1px solid var(--v4-line);
 
   &:last-child {
@@ -458,7 +466,7 @@
       'arte fecha fecha'
       'arte ocup ocup';
     align-items: start;
-    gap: 3px 14px;
+    gap: 4px 16px;
     padding: 16px;
   }
 }
@@ -492,7 +500,7 @@
 }
 
 .titulo {
-  font-size: 16.5px;
+  font-size: 16px;
   font-weight: 650;
   line-height: 1.25;
   color: var(--v4-tx);
@@ -526,7 +534,7 @@
   padding: 2px 8px;
   border-radius: var(--v4-r-xs);
   background: var(--v4-sunk);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 650;
   vertical-align: 2px;
   color: var(--v4-tx-2);
@@ -559,7 +567,7 @@
   min-width: 0;
 
   b {
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 650;
     color: var(--v4-tx);
     white-space: nowrap;
@@ -573,12 +581,12 @@
   @include tel {
     grid-area: fecha;
     flex-direction: row;
-    gap: 6px;
-    margin-top: 6px;
+    gap: 8px;
+    margin-top: 8px;
     align-items: baseline;
 
     b {
-      font-size: 14.5px;
+      font-size: 14px;
     }
   }
 }
@@ -635,7 +643,7 @@
   @include tel {
     grid-area: estado;
     justify-self: end;
-    font-size: 13px;
+    font-size: 12px;
   }
 }
 
@@ -663,7 +671,7 @@
   right: 0;
   min-width: 220px;
   margin: 0;
-  padding: 6px;
+  padding: 8px;
   list-style: none;
   border: 1px solid var(--v4-line);
   border-radius: var(--v4-r-md);
@@ -680,7 +688,7 @@
   padding: 0 12px;
   border-radius: var(--v4-r-sm);
   color: var(--v4-tx);
-  font: 500 15px/1.2 var(--v4-f-text);
+  font: 500 14px/1.2 var(--v4-f-text);
   text-decoration: none;
   @include foco;
 
@@ -701,11 +709,11 @@
   gap: 16px;
   padding: 16px 24px;
   border-top: 1px solid var(--v4-line);
-  font-size: 14.5px;
+  font-size: 14px;
   color: var(--v4-tx-3);
 
   @include tel {
-    padding: 14px 16px;
+    padding: 16px 16px;
   }
 }
 
@@ -726,7 +734,7 @@
     padding: 0 8px;
     border-radius: var(--v4-r-sm);
     color: var(--v4-tx-2);
-    font: 650 15px/1 var(--v4-f-text);
+    font: 650 14px/1 var(--v4-f-text);
     text-decoration: none;
     font-variant-numeric: tabular-nums;
     @include foco;
@@ -737,7 +745,7 @@
   }
 
   .sig {
-    padding: 0 14px;
+    padding: 0 16px;
     border: 1px solid var(--v4-line-2);
     color: var(--v4-tx);
   }
@@ -775,7 +783,7 @@
     grid-template-columns: 132px minmax(0, 1fr) 120px;
     align-items: center;
     gap: 24px;
-    padding: 18px 24px;
+    padding: 20px 24px;
     border-top: 1px solid var(--v4-line);
   }
 }

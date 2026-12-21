@@ -125,6 +125,29 @@ export function prepararBarras(v: VentaPorDia, hoy: string): Barras {
   };
 }
 
+/** Venta de una ventana de días: bruto en centavos y número de órdenes. */
+export type VentaDeVentana = { centavos: number; ordenes: number };
+
+/**
+ * La venta de una ventana de días, UNA sola cuenta para todas las pantallas (la cifra grande de Reportes y la
+ * «Venta de 30 días» de Órdenes): sale del corte por día si llegó (su `totals` es la suma de los días) y, si no, de
+ * sumar el corte por canal (`total` en centavos). En el API las dos fuentes valen lo mismo para la misma ventana
+ * (`admin.service.sales-daily.db.spec.ts`); aquí se garantiza que las pantallas no tengan cada una su fórmula.
+ */
+export function ventaDeVentana(
+  diaria: VentaPorDia | null,
+  canales: readonly { total: number; orders: number }[] | null
+): VentaDeVentana | null {
+  if (diaria) return { centavos: cent(diaria.totals.amount), ordenes: diaria.totals.orders };
+  if (canales) {
+    return {
+      centavos: canales.reduce((s, c) => s + c.total, 0),
+      ordenes: canales.reduce((s, c) => s + c.orders, 0),
+    };
+  }
+  return null;
+}
+
 /** Qué marcas del eje horizontal se escriben: pocas, parejas y sin encimarse. */
 export function indicesDeEje(n: number, maximoMarcas: number): number[] {
   if (n <= 0) return [];

@@ -63,17 +63,17 @@
 .grande {
   display: flex;
   flex-direction: column;
-  padding: 24px 26px 18px;
+  padding: 24px 24px 20px;
   min-width: 0;
 
   @include tel {
-    padding: 18px 16px 14px;
+    padding: 20px 16px 16px;
   }
 }
 
 .encabezado {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -82,20 +82,12 @@
 }
 
 .cifraGrande {
-  @include display(56px, 700, -0.045em);
+  @include display(32px, 700, -0.045em);
   display: block;
   line-height: 1.02;
   color: var(--v4-tx);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-
-  @include medio {
-    font-size: 46px;
-  }
-
-  @include tel {
-    font-size: clamp(28px, 8.6vw, 38px);
-  }
 }
 
 .rango {
@@ -104,12 +96,12 @@
 }
 
 .neto {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--v4-tx-3);
 }
 
 .grafica {
-  margin-top: 18px;
+  margin-top: 20px;
   min-width: 0;
 }
 
@@ -140,25 +132,21 @@
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  padding: 22px 24px;
+  padding: 24px 24px;
 
   @include tel {
-    padding: 18px 16px;
+    padding: 20px 16px;
   }
 }
 
 .cifraMedia {
-  @include display(44px, 700, -0.045em);
+  @include display(24px, 700, -0.045em);
   display: block;
   margin-top: 2px;
   line-height: 1.05;
   color: var(--v4-tx);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
-
-  @include tel {
-    font-size: 34px;
-  }
 }
 
 .pie {
@@ -167,7 +155,7 @@
 }
 
 .ir {
-  margin-top: 10px;
+  margin-top: 12px;
   align-self: flex-start;
 }
 
@@ -193,7 +181,7 @@
 }
 
 .tarjeta {
-  padding: 0 0 6px;
+  padding: 0 0 8px;
   overflow: hidden;
 }
 
@@ -203,10 +191,10 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 16px;
-  padding: 22px 26px 14px;
+  padding: 24px 24px 16px;
 
   @include tel {
-    padding: 18px 16px 10px;
+    padding: 20px 16px 12px;
   }
 }
 
@@ -218,31 +206,31 @@
 }
 
 .tarjetaTitulo {
-  @include display(20px, 700, -0.03em);
+  @include display(16px, 700, -0.03em);
   margin: 0;
   color: var(--v4-tx);
 
   @include tel {
-    font-size: 18px;
+    font-size: 16px;
   }
 }
 
 .nota {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--v4-tx-3);
 }
 
 .vacioTexto {
   margin: 0;
-  padding: 4px 26px 22px;
-  font-size: 14.5px;
+  padding: 4px 24px 24px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--v4-tx-2);
   max-width: 78ch;
 
   @include tel {
-    padding: 4px 16px 18px;
+    padding: 4px 16px 20px;
   }
 }
 
@@ -254,15 +242,15 @@
 .fila4 {
   display: grid;
   grid-template-columns: 138px minmax(0, 1fr) 70px 138px;
-  gap: 18px;
+  gap: 20px;
   align-items: center;
   min-height: 60px;
-  padding: 0 26px;
+  padding: 0 24px;
   border-top: 1px solid var(--v4-line);
 
   @include medio {
     grid-template-columns: 150px minmax(0, 1fr) 90px 150px;
-    gap: 14px;
+    gap: 16px;
   }
 
   @include tel {
@@ -271,7 +259,7 @@
       'canal total'
       'part part';
     gap: 8px 12px;
-    padding: 14px 16px;
+    padding: 16px 16px;
     min-height: 0;
   }
 }
@@ -293,7 +281,7 @@
 }
 
 .canal {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 650;
   color: var(--v4-tx);
 
@@ -326,7 +314,7 @@
 
 .ordenesCol {
   color: var(--v4-tx-2);
-  font-size: 14.5px;
+  font-size: 14px;
 
   @include tel {
     display: none;
@@ -334,7 +322,7 @@
 }
 
 .totalCol {
-  @include display(17px, 700, -0.025em);
+  @include display(16px, 700, -0.025em);
   color: var(--v4-tx);
 
   @include tel {
@@ -370,7 +358,7 @@
   white-space: nowrap;
   background: none;
   border: 0;
-  font: 650 15px var(--v4-f-text);
+  font: 650 14px var(--v4-f-text);
   color: var(--v4-gold-text);
   cursor: pointer;
   @include foco;
@@ -383,11 +371,11 @@
 // ------------------------------------------------------------------ salida de público
 .cargandoSalida {
   display: grid;
-  gap: 10px;
-  padding: 0 26px 18px;
+  gap: 12px;
+  padding: 0 24px 20px;
 
   @include tel {
-    padding: 0 16px 14px;
+    padding: 0 16px 16px;
   }
 }
 
@@ -407,32 +395,32 @@
 
   align-items: start;
   gap: 8px 24px;
-  padding: 18px 26px;
+  padding: 20px 24px;
   border-top: 1px solid var(--v4-line);
 
   @include tel {
-    padding: 14px 16px;
+    padding: 16px 16px;
   }
 }
 
 .salidaNombre {
   display: grid;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 
   b {
-    font-size: 15.5px;
+    font-size: 16px;
     font-weight: 650;
     color: var(--v4-tx);
   }
 
   span {
-    font-size: 13px;
+    font-size: 12px;
     color: var(--v4-tx-3);
   }
 
   :global([role='meter']) {
-    margin-top: 10px;
+    margin-top: 12px;
   }
 }
 
@@ -465,7 +453,7 @@
   }
 
   b {
-    @include display(18px, 700, -0.025em);
+    @include display(16px, 700, -0.025em);
     color: var(--v4-tx);
     white-space: nowrap;
   }
@@ -483,13 +471,13 @@
   justify-content: space-between;
   gap: 8px 16px;
   margin: 0;
-  padding: 4px 26px 22px;
-  font-size: 14.5px;
+  padding: 4px 24px 24px;
+  font-size: 14px;
   line-height: 1.5;
   color: var(--v4-tx-2);
 
   @include tel {
-    padding: 4px 16px 18px;
+    padding: 4px 16px 20px;
   }
 }
 
