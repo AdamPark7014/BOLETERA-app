@@ -14,6 +14,7 @@ import { useTenantBrand } from '@/components/TenantBrand';
 import { OrderQrCards } from '@/components/OrderQrCards';
 import { SimulateDemoPaymentButton } from '@/components/SimulateDemoPaymentButton';
 import { fetchOrderResource, orderPath, resolveOrderAccessToken } from '@/lib/order-access';
+import { ordenMuerta, soltarIntentoDeOrden } from '@/lib/checkout-attempt';
 import { isDeferredMethod } from '@/lib/payment-window';
 import { getStoredUser } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
@@ -217,6 +218,12 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
     }, 10_000);
     return () => clearInterval(id);
   }, [pendingDeferred, publicId, load]);
+
+  // Orden que el banco dio por fallida: su llave de intento ya no sirve y el siguiente «Pagar» abre una orden nueva.
+  const estadoOrden = state.phase === 'ready' ? state.order.status : undefined;
+  useEffect(() => {
+    if (publicId && ordenMuerta(estadoOrden)) soltarIntentoDeOrden(publicId);
+  }, [publicId, estadoOrden]);
 
   // Imagen del evento para el boleto: la orden no la trae, la ficha pública sí.
   const eventSlug = state.phase === 'ready' ? state.order.event?.slug : undefined;

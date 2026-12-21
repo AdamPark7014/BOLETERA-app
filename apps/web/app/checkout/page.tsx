@@ -12,9 +12,16 @@ import {
   checkoutFingerprint,
   clearCheckoutAttempt,
   getCheckoutIdempotencyKey,
+  registrarOrdenDeIntento,
+  soltarIntentoDeOrden,
 } from '@/lib/checkout-attempt';
 import { useCartStore } from '@/lib/cart-store';
-import { orderPath, saveOrderAccessToken, saveOrderDeviceToken } from '@/lib/order-access';
+import {
+  orderPath,
+  readStoredOrderAccessToken,
+  saveOrderAccessToken,
+  saveOrderDeviceToken,
+} from '@/lib/order-access';
 import { describeSeats, seatSummaryLines } from '@/components/seatmap/seat-labels';
 import { conCandado, crearCandado } from '@/lib/tienda/candado';
 import {
@@ -540,6 +547,8 @@ function CheckoutForm() {
 
   function handleHoldExpired() {
     setHoldExpired(true);
+    // Sin lugares apartados ninguna llave de este pago puede volver a servir.
+    clearCheckoutAttempt();
     // El hold ya no vale en el servidor: dejar la entrada en el carrito solo
     // sirve para que el comprador vuelva a chocar contra el mismo 400.
     if (cartIndex >= 0) removeFromCart(cartIndex);
@@ -551,8 +560,8 @@ function CheckoutForm() {
 
   /**
    * El cobro. Regresa `true` solo cuando la orden quedó creada y la página va a navegar (pasarela o página de la
-   * orden): ahí el candado y «Procesando…» se quedan puestos, porque un toque de más crearía otra orden con otra
-   * llave (la del intento ya se borró) sobre los mismos asientos.
+   * orden): ahí el candado y «Procesando…» se quedan puestos, porque un toque de más, o volver con «atrás», no debe
+   * abrir otra orden sobre los mismos asientos. (La llave del intento se conserva por huella: ver checkout-attempt.)
    */
   async function cobrar(): Promise<boolean> {
     let navega = false;
@@ -587,6 +596,8 @@ function CheckoutForm() {
         setLoading(false);
         return false;
       }
+      // Importe que el comprador vio y aprobó: contra él se compara una orden que el servidor devuelva por repetición.
+      let totalAprobado: number | null = priceChange ? priceChange.to : quotedTotal;
       if (fresh) {
         const freshTotal = pricingTotal(fresh);
         // Con una confirmación pendiente, el importe aprobado es el de la
@@ -600,6 +611,7 @@ function CheckoutForm() {
           setLoading(false);
           return false;
         }
+        totalAprobado = freshTotal;
       }
       setPriceChange(null);
 
@@ -657,20 +669,41 @@ function CheckoutForm() {
       }
 
       const order = (await res.json()) as CreatedOrder;
+      // La llave se queda con su huella y se anota de qué orden es: si el comprador regresa y toca «Pagar» con lo
+      // mismo (o prueba SPEI y vuelve a tarjeta), el API devuelve ESTA orden en vez de abrir otra sobre los mismos
+      // lugares. Solo se suelta si el banco da la orden por fallida (`soltarIntentoDeOrden`).
+      registrarOrdenDeIntento(fingerprint, order.publicId);
+      // Repetición de una llave: el API devuelve la orden sin `accessToken` ni `paymentAction` (solo los entrega al
+      // crearla). Si su total ya no es el que el comprador aprobó, no se le manda a pagar otro importe: se suelta
+      // esa llave y se le dice, para que el siguiente intento sea una orden nueva con el total que ve.
+      const repetida = !order.accessToken;
+      if (repetida && totalAprobado != null && order.totalAmount != null) {
+        const deLaOrden = Number(order.totalAmount);
+        if (Number.isFinite(deLaOrden) && !sameTotal(deLaOrden, totalAprobado)) {
+          soltarIntentoDeOrden(order.publicId);
+          setFailure({
+            status: 409,
+            kind: 'conflict',
+            message: `Tu compra anterior era por ${formatTicketAmount(deLaOrden)} y ahora el total es ${formatTicketAmount(totalAprobado)}. Toca pagar otra vez para continuar con el total nuevo.`,
+          });
+          return false;
+        }
+      }
       // El token vuelve una sola vez. Se archiva ANTES de navegar (o de saltar
       // a la pasarela, que vuelve por una URL que el banco compone y en la que
       // no cabe el token).
       saveOrderAccessToken(order.publicId, order.accessToken);
+      const tokenOrden =
+        order.accessToken ?? readStoredOrderAccessToken(order.publicId) ?? undefined;
       // Este navegador compró: queda confirmado y no se le pide código para ver el QR.
       saveOrderDeviceToken(order.publicId, order.deviceToken);
-      clearCheckoutAttempt();
       clearAffiliateRef();
 
       const action = order.paymentAction;
       // CentumPay se paga dentro de nuestra página; la dirección la lee de la orden.
       navega = true;
       if (action?.gateway === 'CENTUMPAY' && embeddablePaymentUrl(action.redirectUrl)) {
-        router.push(orderPath(order.publicId, order.accessToken, '/pago', { method }));
+        router.push(orderPath(order.publicId, tokenOrden, '/pago', { method }));
         return true;
       }
       if (action?.redirectUrl) {
@@ -680,7 +713,7 @@ function CheckoutForm() {
 
       if (action) {
         router.push(
-          orderPath(order.publicId, order.accessToken, '/pago', {
+          orderPath(order.publicId, tokenOrden, '/pago', {
             method,
             ref: action.reference ?? '',
             clabe: action.metadata?.clabe ?? '',
@@ -690,7 +723,7 @@ function CheckoutForm() {
         return true;
       }
 
-      router.push(orderPath(order.publicId, order.accessToken));
+      router.push(orderPath(order.publicId, tokenOrden));
       return true;
     } catch (e) {
       setFailure(networkError(e));
@@ -748,6 +781,7 @@ function CheckoutForm() {
 
   function dropHold() {
     releaseHolds(holdIds);
+    clearCheckoutAttempt();
     if (cartIndex >= 0) removeFromCart(cartIndex);
     router.push(cartItem?.slug ? `/events/${cartItem.slug}` : '/');
   }

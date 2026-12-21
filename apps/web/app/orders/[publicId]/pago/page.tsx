@@ -14,6 +14,7 @@ import {
   resolveOrderAccessToken,
 } from '@/lib/order-access';
 import { authHeaders } from '@/lib/auth';
+import { ordenMuerta, soltarIntentoDeOrden } from '@/lib/checkout-attempt';
 import { DeferredPaymentPanel } from '../DeferredPaymentPanel';
 import { EmbeddedPaymentPanel, embeddablePaymentUrl } from '../EmbeddedPaymentPanel';
 import { OrderAccessGate } from '../OrderAccessGate';
@@ -68,6 +69,11 @@ function PagoContent() {
   useEffect(() => {
     if (publicId?.startsWith('MEM-')) router.replace(`/membresias/pago/${publicId}`);
   }, [publicId, router]);
+
+  // El banco dio la orden por fallida: su llave de intento ya no sirve y el siguiente «Pagar» abre una orden nueva.
+  useEffect(() => {
+    if (publicId && ordenMuerta(orderMeta?.status)) soltarIntentoDeOrden(publicId);
+  }, [publicId, orderMeta?.status]);
 
   useEffect(() => {
     if (!publicId) return;
