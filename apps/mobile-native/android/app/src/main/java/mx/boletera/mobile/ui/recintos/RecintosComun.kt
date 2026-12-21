@@ -274,11 +274,6 @@ fun ChipOpcion(texto: String, elegido: Boolean, onClick: () -> Unit, modifier: M
     ) { Text(texto, style = V4Letra.LabelStrong, color = if (elegido) c.onInk else c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
-/**
- * El mapa y su panel. Teléfono de pie: mapa arriba (en su tarjeta redonda) y panel abajo. Tableta acostada o teléfono acostado: mapa a la
- * izquierda y el panel (con su barra de título) a la derecha, para que ninguno se aplaste.
- */
-@Composable
 /** La barra de las pantallas de Recintos: la de siempre con 16 dp entre el título y la primera tarjeta (en teclado o pantalla baja, sin aire). */
 @Composable
 internal fun BarraRec(
@@ -290,6 +285,10 @@ internal fun BarraRec(
     acciones: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
 ) = V4BarraAdmin(titulo, modifier, subtitulo = subtitulo, onAtras = onAtras, compacto = compacto, aire = if (compacto) 0.dp else 12.dp, acciones = acciones)
 
+/**
+ * El mapa y su panel. Teléfono de pie: mapa arriba (en su tarjeta redonda) y panel abajo. Tableta acostada o teléfono acostado: mapa a la
+ * izquierda y el panel (con su barra de título) a la derecha, para que ninguno se aplaste.
+ */
 @Composable
 internal fun DisposicionMapa(
     barra: @Composable () -> Unit,
