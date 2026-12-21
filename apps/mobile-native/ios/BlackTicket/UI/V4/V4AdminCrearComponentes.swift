@@ -612,7 +612,8 @@ struct V4AdminCampoFecha: View {
 
     /// La pista del campo y, si el recinto no es de Ciudad de México, «Hora de Cancún» (como la web).
     private var ayudaConZona: String? {
-        let partes: [String] = [ayuda, AdminEvFecha.notaDeZona(zonaId)].compactMap { (s: String?) -> String? in
+        let cuando: Date? = AdminEvFecha.esValida(texto) ? AdminEvFecha.instante(AdminEvFecha.aIsoUtc(texto, zonaId: zonaId ?? AdminEvFecha.zonaPorOmision)) : nil
+        let partes: [String] = [ayuda, AdminEvFecha.notaDeZona(zonaId, en: cuando)].compactMap { (s: String?) -> String? in
             guard let s, !s.isEmpty else { return nil }
             return s
         }

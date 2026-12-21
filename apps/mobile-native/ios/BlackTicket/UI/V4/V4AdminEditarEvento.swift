@@ -156,7 +156,7 @@ struct V4AdminEncabezadoEdicion: View {
         let texto: String = V4AdminEdicionLogica.fechaDelEncabezado(evento.inicioLocal, anioActual: anioActual)
         if texto.isEmpty { return "Sin fecha" }
         // Fuera de Ciudad de México la hora dice de dónde es: «Hora de Cancún».
-        if let nota = AdminEvFecha.notaDeZona(evento.zonaHoraria) { return texto + " · " + nota }
+        if let nota = AdminEvFecha.notaDeZona(evento.zonaHoraria, en: Formato.fecha(evento.inicioIso)) { return texto + " · " + nota }
         return texto
     }
 

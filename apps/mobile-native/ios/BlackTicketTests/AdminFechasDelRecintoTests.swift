@@ -46,14 +46,20 @@ final class AdminFechasDelRecintoTests: XCTestCase {
         XCTAssertEqual(AdminEvFecha.etiquetaDeZona(cancun), "Cancún")
     }
 
-    func testLaNotaDiceHoraDeLaCiudadSoloFueraDeCiudadDeMexico() {
+    func testLaNotaDiceHoraDeLaCiudadSoloSiLaZonaNoMarcaLaHoraDeMexico() {
         XCTAssertNil(AdminEvFecha.notaDeZona(mexico))
         XCTAssertNil(AdminEvFecha.notaDeZona(nil))
         XCTAssertNil(AdminEvFecha.notaDeZona("Mundo/Inexistente"))
         XCTAssertEqual(AdminEvFecha.notaDeZona(cancun), "Hora de Cancún")
         XCTAssertEqual(AdminEvFecha.notaDeZona(tijuana), "Hora de Tijuana")
         XCTAssertEqual(AdminEvFecha.notaDeZona("America/Bogota"), "Hora de Bogotá")
-        XCTAssertEqual(AdminEvFecha.notaDeZona("America/Merida"), "Hora de Mérida")
+        // Mismo reloj que la Ciudad de México todo el año: no hay nada que aclarar (igual que en el resto de la app y en Android).
+        XCTAssertNil(AdminEvFecha.notaDeZona("America/Merida"))
+        XCTAssertNil(AdminEvFecha.notaDeZona("America/Monterrey"))
+        let julio = AdminEvFecha.instante("2027-07-02T03:00:00.000Z")
+        XCTAssertNil(AdminEvFecha.notaDeZona("America/Merida", en: julio))
+        XCTAssertEqual(AdminEvFecha.notaDeZona(tijuana, en: julio), "Hora de Tijuana")
+        XCTAssertEqual(AdminEvFecha.notaDeZona(cancun, en: julio), "Hora de Cancún")
         XCTAssertEqual(AdminEvFecha.ciudadDeLaZona(mexico), "Ciudad de México")
     }
 

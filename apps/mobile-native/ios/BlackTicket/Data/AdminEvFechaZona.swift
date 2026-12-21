@@ -5,7 +5,7 @@ import Foundation
 // web y Android:
 //   - la zona es la del EVENTO (`timezone`: la que ya imprimen el correo, el PDF y el manifiesto de la puerta); solo si falta o no es válida,
 //     la de su recinto (`venue.timezone`); si ninguna sirve, America/Mexico_City (`eventTimeZone`);
-//   - junto a la hora, fuera de Ciudad de México, va «Hora de Cancún»;
+//   - junto a la hora, si la zona no marca la misma hora que Ciudad de México (por el desfase, no por el nombre), va «Hora de Cancún»;
 //   - «hoy» y «mañana» se cuentan por día de calendario en esa zona, no por bloques de 24 horas.
 
 extension AdminEvFecha {
@@ -57,10 +57,13 @@ extension AdminEvFecha {
         return nombresDeCiudad[ultimo] ?? ultimo.replacingOccurrences(of: "_", with: " ")
     }
 
-    /// «Hora de Cancún» junto a una hora cuando el recinto NO es de Ciudad de México; `nil` si es de México (no hace falta decir nada).
-    static func notaDeZona(_ id: String?) -> String? {
-        let identificador: String = zona(id).identifier
-        return identificador == zonaPorOmision ? nil : "Hora de \(ciudadDeLaZona(identificador))"
+    /// «Hora de Cancún» junto a una hora cuando la zona NO marca la misma hora que la Ciudad de México; `nil` si la marca (no hace falta
+    /// decir nada). Se decide por el desfase en la fecha del evento y medio año antes y después, no por el nombre, igual que el resto de la
+    /// app y Android: Monterrey y Mérida llevan el mismo reloj que la Ciudad de México y no dicen nada; Cancún y Tijuana sí.
+    static func notaDeZona(_ id: String?, en fecha: Date? = nil) -> String? {
+        let z: TimeZone = zona(id)
+        guard Formato.esOtraZona(z, en: fecha) else { return nil }
+        return "Hora de \(ciudadDeLaZona(z.identifier))"
     }
 
     /// El número del día de calendario de un instante en esa zona: dos instantes del mismo día de ahí dan el mismo número.
@@ -89,7 +92,7 @@ extension AdminEvFecha {
             .components(separatedBy: " · ")
             .map { (s: String) -> String in s.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { (s: String) -> Bool in !s.isEmpty }
-        if let nota = notaDeZona(zonaId) { piezas.append(nota) }
+        if let nota = notaDeZona(zonaId, en: Formato.fecha(iso)) { piezas.append(nota) }
         return piezas
     }
 }
