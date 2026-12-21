@@ -4,13 +4,20 @@ import { venuePlace } from '@/lib/venue-place';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { NamedStatus, TicketButton, TicketState, formatEventDateTime } from '@boletera/ui';
+import Image from 'next/image';
+import {
+  NamedStatus,
+  StageArt,
+  TicketButton,
+  TicketState,
+  formatEventDateTime,
+} from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
-import { EventPosterArt } from '@/components/EventPosterArt';
 import { normalizeCartItem, secondsUntil, useCartStore, type CartItem } from '@/lib/cart-store';
 import { formatCountdown } from '@/lib/payment-window';
 import { releaseHolds } from '@/lib/release-holds';
-import { compactSeatLabels, plainSeatLabel } from '@/components/seatmap/seat-labels';
+import { compactSeatLabels, describeSeats, plainSeatLabel } from '@/components/seatmap/seat-labels';
+import { withoutNote } from '@/lib/zone-family';
 import { fetchCartPricing, formatMoney, type CartPricing } from '@/lib/pricing';
 import styles from './cart.module.scss';
 
@@ -24,6 +31,12 @@ function releaseItem(item: CartItem) {
 function fmtDate(iso?: string) {
   if (!iso) return null;
   return formatEventDateTime(iso);
+}
+
+/** Aviso de vista («Visibilidad limitada») de los asientos del carrito, dicho una sola vez. */
+function seatViewNote(item: CartItem) {
+  const labels = item.lines?.flatMap((l) => l.seatLabels ?? []) ?? item.seatLabels ?? [];
+  return describeSeats(labels).note;
 }
 
 function seatSummary(item: CartItem) {
@@ -42,18 +55,22 @@ function seatHolds(item: CartItem) {
     )
   );
   // Con una sola zona, la fila «Zonas» ya la dice: la ficha de cada asiento queda en «Fila A · Asiento 23».
-  const zoneOf = (label: string) => label.split(' · ')[0];
-  const sameZone = all.length > 0 && all.every((a) => zoneOf(a.label) === zoneOf(all[0].label));
-  return sameZone
-    ? all.map((a) => ({ ...a, label: a.label.split(' · ').slice(1).join(' · ') || a.label }))
-    : all;
+  // La zona puede traer « · » dentro («Nivel 300 · 301»), por eso se separa por «Fila …», no por el primer punto.
+  const split = (label: string) => {
+    const m = /^(.*?)\s*·\s*(Fila [^·]+·\s*Asiento .+)$/.exec(label);
+    return m ? { zone: m[1]!.trim(), rest: m[2]!.trim() } : null;
+  };
+  const parts = all.map((a) => split(a.label));
+  const sameZone =
+    all.length > 0 && parts.every((p) => p && p.zone === parts[0]!.zone) && parts[0] !== null;
+  return sameZone ? all.map((a, i) => ({ ...a, label: parts[i]!.rest })) : all;
 }
 
 function lineBreakdown(item: CartItem) {
   if (!item.lines?.length) return null;
   if (item.lines.length === 1 && !item.lines[0].offerName) return null;
   return item.lines
-    .map((l) => `${l.offerName || 'Zona'} ×${l.quantity || l.holdIds.length}`)
+    .map((l) => `${withoutNote(l.offerName || 'Zona')} ×${l.quantity || l.holdIds.length}`)
     .join(' · ');
 }
 
@@ -86,15 +103,6 @@ function goCheckout(router: ReturnType<typeof useRouter>, item: CartItem) {
   router.push(`/checkout?${params}`);
 }
 
-function posterFor(item: CartItem) {
-  return {
-    id: item.eventId,
-    slug: item.slug ?? item.eventId,
-    title: item.eventTitle,
-    startsAt: item.startsAt,
-  };
-}
-
 export default function CartPage() {
   const rawItems = useCartStore((s) => s.items);
   const removeAt = useCartStore((s) => s.removeAt);
@@ -102,11 +110,31 @@ export default function CartPage() {
   const clear = useCartStore((s) => s.clear);
   const router = useRouter();
   const [tick, setTick] = useState(0);
+  // El carrito no guarda la foto del evento: se pide a la ficha pública, como en el pago.
+  const [images, setImages] = useState<Record<string, string | null>>({});
 
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(id);
   }, []);
+
+  const slugsKey = rawItems
+    .map((i) => i.slug)
+    .filter(Boolean)
+    .join('|');
+  useEffect(() => {
+    const controller = new AbortController();
+    for (const slug of slugsKey ? slugsKey.split('|') : []) {
+      fetch(`${API}/discovery/events/${encodeURIComponent(slug)}`, { signal: controller.signal })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data: { image?: string | null; bannerImage?: string | null } | null) => {
+          if (!data) return;
+          setImages((prev) => ({ ...prev, [slug]: data.image || data.bannerImage || null }));
+        })
+        .catch(() => {});
+    }
+    return () => controller.abort();
+  }, [slugsKey]);
 
   const items = useMemo(() => rawItems.map(normalizeCartItem), [rawItems, tick]);
 
@@ -224,7 +252,17 @@ export default function CartPage() {
                   <article key={item.eventId} className={styles.card}>
                     <div className={styles.cardInner}>
                       <div className={styles.posterThumb} aria-hidden="true">
-                        <EventPosterArt event={posterFor(item)} size="sm" showDate />
+                        {item.slug && images[item.slug] ? (
+                          <Image
+                            src={images[item.slug]!}
+                            alt=""
+                            fill
+                            sizes="96px"
+                            className={styles.posterImg}
+                          />
+                        ) : (
+                          <StageArt seed={item.slug ?? item.eventId} fade={false} />
+                        )}
                       </div>
                       <div className={styles.cardContent}>
                         <div className={styles.cardTop}>
@@ -300,11 +338,17 @@ export default function CartPage() {
                                     ))}
                                   </ul>
                                 ) : (
-                                  <span className={styles.mono}>{seats}</span>
+                                  <span>{seatHolds(item)[0]?.label ?? seats}</span>
                                 )}
                               </dd>
                             </div>
                           )}
+                          {seatViewNote(item) ? (
+                            <div>
+                              <dt>Vista</dt>
+                              <dd>{seatViewNote(item)}</dd>
+                            </div>
+                          ) : null}
                           {pricing ? (
                             <>
                               <div>
@@ -462,14 +506,11 @@ export default function CartPage() {
                   </TicketButton>
                 ) : active.length > 1 ? (
                   <p className={styles.multiNote}>
-                    Paga cada evento por separado para mantener el hold correcto.
+                    Paga cada evento por separado para conservar cada apartado.
                   </p>
                 ) : null}
 
-                <p className={styles.trust}>Boletos oficiales · Apartado en vivo · Pago Banorte</p>
-                <p className={styles.hint}>
-                  Sin credenciales Banorte el checkout opera en modo demo (sin cargo real).
-                </p>
+                <p className={styles.trust}>Boletos oficiales · Pago seguro</p>
 
                 <div className={styles.summaryFooter}>
                   <Link href="/events">Seguir explorando</Link>

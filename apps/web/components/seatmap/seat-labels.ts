@@ -56,3 +56,47 @@ export function compactSeatLabels(labels: readonly string[]): string[] {
     typeof entry === 'string' ? entry : `${entry.prefix} · ${seatRange(entry.numbers)}`
   );
 }
+
+/** «asiento 17», «asientos 17 y 18», «asientos 17, 18 y 19» (minúscula: va tras «Fila A,»). */
+function seatPhrase(numbers: string[]): string {
+  if (numbers.length === 1) return `asiento ${numbers[0]}`;
+  return `asientos ${numbers.slice(0, -1).join(', ')} y ${numbers[numbers.length - 1]}`;
+}
+
+export type SeatDescription = {
+  /** Una entrada por zona: la zona se dice una vez y debajo van sus filas («Fila A, asientos 17 y 18»). */
+  groups: { zone: string; rows: string[] }[];
+  /** Etiquetas que no traen fila y asiento (zona general): se muestran tal cual. */
+  others: string[];
+  /** Aviso de vista («Visibilidad limitada»), una sola vez y aparte. */
+  note: string | null;
+};
+
+/**
+ * Resumen legible de los asientos de una compra:
+ * «Nivel 300 · 301 · Visibilidad limitada · Fila A · Asiento 17» + «… Asiento 18»
+ *   → zona «Nivel 300 · 301», fila «Fila A, asientos 17 y 18», aviso «Visibilidad limitada».
+ */
+export function describeSeats(labels: readonly string[]): SeatDescription {
+  const note = seatNote(labels);
+  const zones = new Map<string, Map<string, string[]>>();
+  const others: string[] = [];
+  for (const raw of labels) {
+    const label = plainSeatLabel(raw);
+    const match = /^(.*?)\s*·\s*Fila ([^·]+?)\s*·\s*Asiento (.+)$/.exec(label);
+    if (!match) {
+      others.push(label);
+      continue;
+    }
+    const zone = match[1]!.trim();
+    const row = match[2]!.trim();
+    const rows = zones.get(zone) ?? new Map<string, string[]>();
+    zones.set(zone, rows);
+    rows.set(row, [...(rows.get(row) ?? []), match[3]!.trim()]);
+  }
+  const groups = [...zones.entries()].map(([zone, rows]) => ({
+    zone,
+    rows: [...rows.entries()].map(([row, numbers]) => `Fila ${row}, ${seatPhrase(numbers)}`),
+  }));
+  return { groups, others, note };
+}

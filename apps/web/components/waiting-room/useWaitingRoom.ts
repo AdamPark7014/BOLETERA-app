@@ -56,7 +56,7 @@ export type WaitingRoomPhase =
   /** Salió por su propio pie. */
   | 'left';
 
-export type QueueConnectionIssue = 'none' | 'throttled' | 'offline';
+export type QueueConnectionIssue = 'none' | 'throttled' | 'offline' | 'unavailable';
 
 export type WaitingRoomState = {
   phase: WaitingRoomPhase;
@@ -168,7 +168,14 @@ export function useWaitingRoom(eventId: string): WaitingRoomState {
       const queueError =
         error instanceof QueueError ? error : new QueueError(0, 'Error inesperado');
 
-      if (queueError.status === 400 || queueError.status === 404) {
+      // 503 = la fila no está disponible ahora (sin su almacén no hay orden justo). Es temporal: dejar pasar a todos
+      // rompería la fila. Un servidor anterior lo dice con 400, el mismo código de «este evento no tiene fila».
+      const temporarilyDown =
+        queueError.status === 503 ||
+        (queueError.status === 400 &&
+          /no está disponible en este momento/i.test(queueError.message));
+
+      if ((queueError.status === 400 || queueError.status === 404) && !temporarilyDown) {
         // La sala se apagó (o el evento no existe): no hay nada que esperar.
         clearTimer();
         setPhase('disabled');
@@ -187,7 +194,7 @@ export function useWaitingRoom(eventId: string): WaitingRoomState {
         return;
       }
 
-      setConnectionIssue('offline');
+      setConnectionIssue(temporarilyDown ? 'unavailable' : 'offline');
       backoffRef.current = Math.min(Math.max(backoffRef.current * 2, POLL_FAR_MS), BACKOFF_MAX_MS);
       schedule(backoffRef.current);
     }

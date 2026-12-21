@@ -16,3 +16,12 @@
     min-height: 44px;
   }
 }
+
+.barCompact {
+  padding: 6px 12px;
+
+  :global(.wrap),
+  > * {
+    min-height: 0;
+  }
+}

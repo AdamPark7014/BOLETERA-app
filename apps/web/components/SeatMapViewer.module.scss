@@ -804,6 +804,8 @@
 /* Teléfono: la carga es una línea fina con texto corto, sin caja (revisión r15). */
 @media (max-width: 720px) {
   .loadBar.loadBar {
+    // Debajo del plano: arriba lo tapaba el selector Plano / Vista 3D (flotante) y empujaba los botones + y −.
+    order: 9;
     gap: 6px;
     padding: 8px 4px;
     background: transparent;

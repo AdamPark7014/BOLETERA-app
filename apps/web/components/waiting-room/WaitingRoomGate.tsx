@@ -184,6 +184,32 @@ export function WaitingRoomGate({
     );
   }
 
+  // El almacén de la fila no responde y aún no hay lugar: nada de «0 personas» ni «Es tu turno» inventados.
+  if (!status && connectionIssue === 'unavailable') {
+    return (
+      <section className={styles.room} aria-labelledby="waiting-room-title">
+        {hero}
+        {top}
+        <div className={styles.body}>
+          <div className={styles.heading}>
+            <span className={styles.eyebrow}>Sala de espera</span>
+            <h2 className={styles.title} id="waiting-room-title">
+              La fila no está disponible por un momento
+            </h2>
+            {eventTitle ? <span className={styles.eventMeta}>{eventTitle}</span> : null}
+          </div>
+          <p className={styles.lead} role="status">
+            Seguimos intentando entrar solos. No cierres esta página: en cuanto vuelva, entras a la
+            fila.
+          </p>
+          <button type="button" className={styles.primaryAction} onClick={room.rejoin}>
+            Intentar ahora
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   const positionLabel =
     status?.position === null || status === null ? '—' : numberFormat.format(status.position);
 
@@ -303,9 +329,11 @@ export function WaitingRoomGate({
               ? 'Pausamos la actualización porque esta pestaña no está a la vista. Vuelve a ella y seguimos al instante: tu lugar sigue guardado.'
               : connectionIssue === 'throttled'
                 ? 'Estamos consultando más despacio para no saturar el servidor. Tu lugar en la fila no se ve afectado.'
-                : connectionIssue === 'offline'
-                  ? 'Perdimos contacto con el servidor. Seguimos reintentando; tu lugar sigue guardado.'
-                  : 'Te avisamos aquí cuando sea tu turno.'}
+                : connectionIssue === 'unavailable'
+                  ? 'La fila no está disponible por un momento. Seguimos intentando entrar; no cierres esta página.'
+                  : connectionIssue === 'offline'
+                    ? 'Perdimos contacto con el servidor. Seguimos reintentando; tu lugar sigue guardado.'
+                    : 'Te avisamos aquí cuando sea tu turno.'}
           </p>
         </div>
       </div>

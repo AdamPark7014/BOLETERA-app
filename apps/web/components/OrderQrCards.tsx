@@ -14,7 +14,7 @@ import {
   readStoredOrderAccessToken,
 } from '@/lib/order-access';
 import { DeviceGate } from './DeviceGate';
-import { plainSeatLabel } from './seatmap/seat-labels';
+import { plainSeatLabel, seatNote } from './seatmap/seat-labels';
 import { readLastTicketQr, saveLastTicketQr } from '@/lib/offline-ticket';
 import styles from './OrderQrCards.module.scss';
 import ring from './OrderQrCards-ring.module.scss';
@@ -318,6 +318,8 @@ function Stub({
           { k: 'Asiento', v: seat?.seatNumber || '—' },
         ]),
   ];
+  // «Visibilidad limitada» viaja pegado al nombre de la sección: se dice aparte, en una etiqueta, no dentro de ella.
+  const viewNote = seat?.section ? seatNote([seat.section]) : null;
   const cal = calendarHref(event);
   const dashOffset = RING_C * (1 - Math.max(0, Math.min(1, progress)));
 
@@ -367,6 +369,7 @@ function Stub({
           </div>
         ))}
       </dl>
+      {viewNote ? <p className={styles.viewTag}>{viewNote}</p> : null}
 
       <div className={styles.perforation} aria-hidden="true" />
 

@@ -35,10 +35,8 @@ import { groupByFamily, withoutNote, zoneFamily } from '@/lib/zone-family';
 import { WaitingRoomGate } from '@/components/waiting-room/WaitingRoomGate';
 import { isQueueRejection } from '@/components/waiting-room/queue-client';
 import { HumanChallenge, type IssuedPowChallenge } from '@/components/HumanChallenge';
-import { compactSeatLabels, plainSeatLabel, seatNote } from '@/components/seatmap/seat-labels';
 import { HoldStickyBar } from '@/components/HoldStickyBar';
 import { secondsUntil } from '@/lib/payment-window';
-import { releaseHolds } from '@/lib/release-holds';
 import styles from './event.module.scss';
 
 /**
@@ -189,19 +187,6 @@ export function EventPurchaseClient({
 
   const [seats3dStatus, setSeats3dStatus] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string[]>([]);
-  /**
-   * «Mejor lugar»: los lugares que apartó el servidor se enseñan antes de pagar (plano, 3D y vista desde el
-   * asiento), como Ticketmaster. El comprador acepta o pide otros; si pide otros se devuelven a la venta.
-   */
-  const [proposal, setProposal] = useState<{
-    lines: CartOfferLine[];
-    expiresAt: string;
-    seatIds: string[];
-    labels: string[];
-    together: boolean;
-    /** Aviso de vista («Visibilidad limitada»): se dice una vez, no en cada asiento. */
-    note: string | null;
-  } | null>(null);
   const [view3d, setView3d] = useState(initialView3d);
   const [Venue3DViewer, setVenue3DViewer] = useState<ComponentType<Venue3DViewerProps> | null>(
     null
@@ -267,7 +252,7 @@ export function EventPurchaseClient({
   }, [hasSeatMap, isGaOffer]);
 
   // La vista desde el asiento usa el mismo visor 3D: se carga al elegir butaca.
-  const want3d = view3d || (buyMode === 'map' && selected.length > 0) || Boolean(proposal);
+  const want3d = view3d || (buyMode === 'map' && selected.length > 0);
 
   useEffect(() => {
     if (!want3d || Venue3DViewer || viewer3dError) return;
@@ -463,9 +448,16 @@ export function EventPurchaseClient({
       const holdId = holdBySeat.get(info.seatId);
       if (!holdId || !info.offerId) continue;
       const existing = byOffer.get(info.offerId);
-      const label = plainSeatLabel(
-        info.sectionName ? `${info.sectionName} · ${info.label}` : info.label
-      );
+      // «Zona · Fila A · Asiento 6» con el aviso de vista tal cual: el pago y el boleto lo separan y lo dicen una vez.
+      const seat = seats2d.find((x) => x.id === info.seatId);
+      const row = seat?.row?.trim();
+      const number =
+        row && info.label.startsWith(`${row}-`) ? info.label.slice(row.length + 1) : info.label;
+      const label = row
+        ? `${info.sectionName ? `${info.sectionName} · ` : ''}Fila ${row} · Asiento ${number}`
+        : info.sectionName
+          ? `${info.sectionName} · ${info.label}`
+          : info.label;
       if (existing) {
         existing.holdIds.push(holdId);
         existing.seatLabels = [...(existing.seatLabels ?? []), label];
@@ -700,9 +692,9 @@ export function EventPurchaseClient({
                 .join(' · ')
             : s.label || 'Asiento'
       );
-      const viewNote = seatNote([...(rawSeatLabels ?? []), focusedOffer.name || focusedOffer.zone]);
-      // Zona general: sin butacas no hay etiquetas («General · 1», «General · 2»…): la zona ya va en la línea.
-      const seatLabels: string[] = rawSeatLabels?.map(plainSeatLabel) ?? [];
+      // Etiquetas tal cual llegan (con el aviso de vista): el pago y los boletos lo dicen una vez, aparte.
+      // Zona general: sin butacas no hay etiquetas («General · 1»…): la zona ya va en la línea.
+      const seatLabels: string[] = rawSeatLabels ?? [];
       const lines: CartOfferLine[] = [
         {
           offerId: focusedOffer.id,
@@ -714,20 +706,6 @@ export function EventPurchaseClient({
         },
       ];
       const expiresAt = holdData.expiresAt ?? new Date(Date.now() + 900_000).toISOString();
-      const proposedIds = (holdData.seats ?? [])
-        .map((s) => s.seatId)
-        .filter((id): id is string => Boolean(id));
-      if (holdData.mode === 'RESERVED' && proposedIds.length) {
-        setProposal({
-          lines,
-          expiresAt,
-          seatIds: proposedIds,
-          labels: seatLabels,
-          together: holdData.together !== false,
-          note: viewNote,
-        });
-        return true;
-      }
       goCheckout(lines, expiresAt);
       return true;
     } catch (e) {
@@ -766,48 +744,11 @@ export function EventPurchaseClient({
     }
   }
 
-  /** Acepta los lugares propuestos y pasa al pago con ellos apartados. */
-  function acceptProposal() {
-    const current = proposal;
-    if (!current) return;
-    proposalRef.current = null;
-    setProposal(null);
-    goCheckout(current.lines, current.expiresAt);
-  }
-
-  /**
-   * «Buscar otros»: pide el siguiente mejor bloque MIENTRAS los propuestos siguen apartados (así el servidor no
-   * vuelve a dar los mismos) y solo entonces suelta los anteriores. Si no hay otros, se quedan los que tenía.
-   */
-  async function retryProposal() {
-    const previous = proposal;
-    if (!previous) return;
-    const ok = await checkoutBestOrGa();
-    if (ok) releaseHolds(previous.lines.flatMap((l) => l.holdIds));
-  }
-
-  // Cambiar de zona, de cantidad o de modo invalida la propuesta: se devuelve a la venta.
-  const proposalRef = useRef(proposal);
-  proposalRef.current = proposal;
-  const proposalBox = useRef<HTMLElement | null>(null);
-  // En el teléfono la propuesta queda debajo del plano: se lleva a la vista al aparecer.
-  const proposalKey = proposal?.seatIds.join(',') ?? '';
-  useEffect(() => {
-    if (!proposalKey) return;
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    proposalBox.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-  }, [proposalKey]);
-  useEffect(() => {
-    const current = proposalRef.current;
-    if (!current) return;
-    releaseHolds(current.lines.flatMap((l) => l.holdIds));
-    setProposal(null);
-  }, [zonePick, qty, buyMode]);
-
   void minPrice;
   void minPriceAllIn;
   const [moreOpen, setMoreOpen] = useState(false);
-  const zoneWord = focusedOffer ? withoutNote(focusedOffer.name || focusedOffer.zone) : 'esta zona';
+  /** Teléfono: «Detalle» de la barra de compra (asientos y código de preventa). */
+  const [extraOpen, setExtraOpen] = useState(false);
   const canPayMap = selected.length > 0 && buyMode === 'map';
   const canPayQty = (buyMode === 'best' || buyMode === 'ga') && qty > 0 && Boolean(focusedOffer);
   const canApart = buyMode === 'map' ? canPayMap : canPayQty;
@@ -825,7 +766,7 @@ export function EventPurchaseClient({
     setZonePick(cheapest.zone);
   }, [zonePick, buyMode, cheapest, offers.length]);
   // Asientos que van en la compra (elegidos en el mapa o propuestos): cada uno con su ✕ para quitarlo.
-  const chipSeatIds = proposal ? proposal.seatIds : buyMode === 'map' ? selected : [];
+  const chipSeatIds = buyMode === 'map' ? selected : [];
   const seatChips = chipSeatIds
     .map((id) => {
       const seat = seats2d.find((x) => x.id === id);
@@ -837,10 +778,7 @@ export function EventPurchaseClient({
         : null;
     })
     .filter((x): x is { id: string; text: string } => Boolean(x));
-  const clearSeats = () => {
-    editProposal();
-    setSelected([]);
-  };
+  const clearSeats = () => setSelected([]);
   const summary =
     buyMode === 'map'
       ? selected.length
@@ -853,47 +791,19 @@ export function EventPurchaseClient({
   const tones = offerTones(orderedOffers);
   const payLabel = loading
     ? 'Apartando…'
-    : proposal
-      ? 'Ir a pagar'
-      : buyMode === 'map' && selected.length === 0
-        ? 'Elige tus asientos'
-        : !focusedOffer && buyMode !== 'map'
-          ? 'Elige una zona'
-          : pricingLoading
-            ? 'Calculando…'
-            : 'Continuar';
-  const apart = () =>
-    proposal ? acceptProposal() : buyMode === 'map' ? void checkoutMap() : void checkoutBestOrGa();
+    : buyMode === 'map' && selected.length === 0
+      ? 'Elige tus asientos'
+      : !focusedOffer && buyMode !== 'map'
+        ? 'Elige una zona'
+        : pricingLoading
+          ? 'Calculando…'
+          : 'Continuar';
+  const apart = () => (buyMode === 'map' ? void checkoutMap() : void checkoutBestOrGa());
   const payDisabled = loading || pricingLoading || !canApart || allIn == null || allIn <= 0;
   // En 3D la vista desde el asiento ya está arriba, en «Sentarme»: no se repite debajo.
   const showSeatView = buyMode === 'map' && selected.length > 0 && !view3d;
   /** Tocar una butaca (en el plano o en 3D) pasa a «Elegir en el mapa». */
-  /**
-   * Cambiar los lugares propuestos sin perderlos: se sueltan los apartados y pasan como selección del
-   * mapa (2D y 3D muestran los mismos), donde se quita o agrega cualquier butaca. Si se tocó una butaca,
-   * ese toque ya cuenta: quita una propuesta o suma una nueva.
-   */
-  function editProposal(touchedSeatId?: string) {
-    const current = proposalRef.current;
-    if (!current) return false;
-    proposalRef.current = null;
-    releaseHolds(current.lines.flatMap((l) => l.holdIds));
-    setProposal(null);
-    let next = current.seatIds.slice(0, 8);
-    if (touchedSeatId) {
-      next = next.includes(touchedSeatId)
-        ? next.filter((id) => id !== touchedSeatId)
-        : next.length < 8
-          ? [...next, touchedSeatId]
-          : next;
-    }
-    setSelected(next);
-    setBuyMode('map');
-    return true;
-  }
-
   const pickSeat = (seatId: string) => {
-    if (editProposal(seatId)) return;
     if (buyMode !== 'map') setBuyMode('map');
     toggleSeat(seatId);
   };
@@ -947,18 +857,7 @@ export function EventPurchaseClient({
 
   return (
     <div id="compra" className={styles.buyBody}>
-      {/* El apartado corre desde que se proponen los lugares, no solo desde el carrito (antes no había reloj). */}
-      <HoldStickyBar
-        expiresAt={proposal?.expiresAt ?? cartExpiresAt}
-        warnSeconds={120}
-        onExpire={() => {
-          // Vencido el apartado la propuesta ya no existe en el servidor: se limpia para no seguir a un pago imposible.
-          if (proposalRef.current) {
-            proposalRef.current = null;
-            setProposal(null);
-          }
-        }}
-      />
+      <HoldStickyBar expiresAt={cartExpiresAt} warnSeconds={120} compact />
       <ol className={styles.steps} aria-label="Pasos de la compra">
         <li aria-current="step">
           <b>1</b> Elige tus lugares
@@ -1112,7 +1011,10 @@ export function EventPurchaseClient({
             </ul>
           ) : null}
 
-          <div className={styles.mapCard} data-view={view3d ? '3d' : 'plano'}>
+          <div
+            className={styles.mapCard}
+            data-view={!isGaOffer && hasSeatMap ? (view3d ? '3d' : 'plano') : 'zona'}
+          >
             {!isGaOffer && hasSeatMap ? (
               <>
                 {/* El recinto se ve siempre, también en «Mejor lugar»: antes ese modo enseñaba un
@@ -1132,7 +1034,7 @@ export function EventPurchaseClient({
                       height={560}
                       currency={currency}
                       seats={seatsFor3d}
-                      selectedIds={proposal ? proposal.seatIds : selected}
+                      selectedIds={selected}
                       onToggleSeat={pickSeat}
                       onPickGaZone={(zone) => {
                         const sec = normalized.sections.find((x) => x.id === zone.id);
@@ -1159,7 +1061,7 @@ export function EventPurchaseClient({
                   <SeatMapViewer
                     eventId={eventId}
                     mapData={normalized}
-                    selected={proposal ? proposal.seatIds : selected}
+                    selected={selected}
                     offers={offers}
                     currency={currency}
                     focusZone={zonePick}
@@ -1200,79 +1102,6 @@ export function EventPurchaseClient({
                 </li>
               ))}
             </ul>
-          ) : null}
-
-          {proposal ? (
-            <section
-              ref={proposalBox}
-              className={styles.proposal}
-              aria-labelledby="propuesta-titulo"
-            >
-              <div className={styles.seatView}>
-                {Venue3DViewer ? (
-                  <Venue3DViewer
-                    mode="seat"
-                    chrome={false}
-                    height={360}
-                    currency={currency}
-                    seats={seatsFor3d}
-                    selectedIds={proposal.seatIds}
-                    stage={normalized.venue?.stage}
-                    aisles={normalized.venue?.aisles}
-                    obstacles={normalized.venue?.obstacles}
-                    stairs={normalized.venue?.stairs}
-                    exits={normalized.venue?.exits}
-                    furniture={normalized.venue?.furniture}
-                    focusPoints={normalized.venue?.focusPoints}
-                    levels={normalized.venue?.levels}
-                    mapData={normalized}
-                    gaZones={gaZones3d}
-                  />
-                ) : (
-                  <StageArt seed={eventId} className={styles.cover} />
-                )}
-                <span className={styles.seatViewTag}>Vista aproximada</span>
-              </div>
-              <div className={styles.proposalBody}>
-                <h3 id="propuesta-titulo" className={styles.proposalTitle}>
-                  {proposal.together ? 'Tus lugares, juntos' : 'Tus lugares'}
-                </h3>
-                <ul className={styles.proposalSeats}>
-                  {compactSeatLabels(proposal.labels).map((label) => (
-                    <li key={label}>{label}</li>
-                  ))}
-                </ul>
-                {proposal.note ? <p className={styles.viewNote}>{proposal.note}</p> : null}
-                <p className={styles.muted}>
-                  {proposal.together
-                    ? `Los más cercanos al escenario que quedan juntos en ${zoneWord}.`
-                    : `No quedan tantos juntos en ${zoneWord}: te damos los mejores sueltos.`}{' '}
-                  {/* Auditoría 20-12: «mejor lugar» se leía como el mejor de todo el recinto; es el mejor de la zona
-                      elegida, que entra por omisión en la más barata. */}
-                  Están apartados para ti mientras decides.
-                </p>
-                <div className={styles.proposalActions}>
-                  <button type="button" className={styles.proposalPrimary} onClick={acceptProposal}>
-                    Continuar al pago
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.proposalSecondary}
-                    disabled={loading}
-                    onClick={() => void retryProposal()}
-                  >
-                    {loading ? 'Buscando…' : 'Buscar otros'}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.proposalLink}
-                    onClick={() => editProposal()}
-                  >
-                    Cambiar lugares en el mapa
-                  </button>
-                </div>
-              </div>
-            </section>
           ) : null}
 
           {showSeatView ? (
@@ -1454,9 +1283,41 @@ export function EventPurchaseClient({
             })}
           </ul>
 
-          <div className={styles.summary} ref={summaryRef}>
+          <div
+            className={styles.summary}
+            ref={summaryRef}
+            data-extra={extraOpen ? 'open' : undefined}
+          >
             {summary ? (
-              <p className={styles.summaryLine}>{summary}</p>
+              <>
+                <p className={styles.summaryLine}>{summary}</p>
+                {/* Teléfono: el resumen es un renglón y los asientos y el código se abren aquí. */}
+                <button
+                  type="button"
+                  className={styles.extraToggle}
+                  aria-expanded={extraOpen}
+                  onClick={() => setExtraOpen((v) => !v)}
+                >
+                  <span>
+                    {summary}
+                    {accessCode.trim() ? ' · con código' : ''}
+                  </span>
+                  <span className={styles.extraMore}>
+                    Detalle
+                    <svg
+                      aria-hidden="true"
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <path d="M6 15l6-6 6 6" />
+                    </svg>
+                  </span>
+                </button>
+              </>
             ) : (
               <p className={styles.summaryHint}>
                 {buyMode === 'map'

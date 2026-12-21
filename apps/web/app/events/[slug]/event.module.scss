@@ -192,11 +192,15 @@
   position: absolute;
   right: 40px;
   bottom: 40px;
+  display: grid;
+  gap: 12px;
+  justify-items: end;
 
   @include bt.phone {
     position: relative;
     right: auto;
     bottom: auto;
+    justify-items: start;
   }
 }
 
@@ -617,9 +621,10 @@
   display: flex;
   align-items: flex-end;
 
+  // Teléfono: una franja, no media pantalla; así cantidad, precio y botón se ven sin bajar.
   @include bt.phone {
     margin: -8px;
-    min-height: 300px;
+    min-height: 120px;
   }
 }
 
@@ -630,11 +635,21 @@
   gap: 8px;
   padding: 28px;
   max-width: 560px;
+
+  @include bt.phone {
+    gap: 2px;
+    padding: 16px;
+  }
 }
 
 .zoneHeroTitle {
   @include bt.headline(64px);
   line-height: 0.9;
+
+  @include bt.phone {
+    @include bt.headline(36px);
+    line-height: 0.95;
+  }
 }
 
 .seatPanel {
@@ -1754,140 +1769,6 @@ button.textLink {
   }
 }
 
-/* «Mejor lugar»: propuesta antes de pagar (lugares, vista desde el asiento, aceptar u otros). */
-.proposal {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  scroll-margin-top: 88px;
-  margin-top: 16px;
-  padding: 16px;
-  border: 1px solid var(--gold);
-  border-radius: 20px;
-  background: var(--card);
-
-  @media (min-width: 900px) {
-    flex-direction: row;
-
-    .seatView {
-      flex: 1 1 55%;
-    }
-  }
-}
-
-.proposalBody {
-  flex: 1 1 40%;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.proposalTitle {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.proposalSeats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    padding: 8px 12px;
-    border-radius: 999px;
-    background: rgba(166, 138, 107, 0.18);
-    color: var(--text);
-    font-size: 14px;
-    font-weight: 600;
-  }
-}
-
-.viewNote {
-  display: inline-flex;
-  align-self: flex-start;
-  margin: 0;
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line-strong);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.proposalActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 4px;
-}
-
-.proposalPrimary,
-.proposalSecondary {
-  min-height: 48px;
-  padding: 0 20px;
-  border-radius: 999px;
-  font: inherit;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    transform 0.1s ease;
-
-  &:active {
-    transform: scale(0.98);
-  }
-}
-
-.proposalPrimary {
-  border: 0;
-  background: var(--gold-fill, var(--gold));
-  color: #0b0907;
-
-  &:hover {
-    filter: brightness(1.08);
-  }
-}
-
-.proposalSecondary {
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--text);
-
-  &:hover {
-    background: rgba(255, 255, 255, 0.06);
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: progress;
-  }
-}
-
-.proposalLink {
-  min-height: 44px;
-  padding: 0 4px;
-  border: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  font-size: 16px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-
-  &:hover {
-    color: var(--gold);
-  }
-}
-
 // Pasos de la compra (Adam, 17-12: «mejora la experiencia del usuario al comprar boletos»): el comprador sabe
 // dónde está y cuánto le falta.
 .steps {
@@ -1964,85 +1845,6 @@ button.textLink {
 
   @media (max-width: 1100px) {
     display: none;
-  }
-}
-
-// Teléfono: la barra de abajo tapaba un tercio de la pantalla. Total y botón van en un renglón y los asientos en
-// una tira que se desliza. También en tableta y teléfono acostado, donde con ocho asientos tapaba la pantalla entera.
-@media (max-width: 1100px) {
-  .summary {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 8px 16px;
-    padding-block: 10px calc(10px + env(safe-area-inset-bottom));
-
-    > * {
-      grid-column: 1 / -1;
-    }
-
-    > .summaryTotal {
-      grid-column: 1;
-      flex-direction: column;
-      gap: 2px;
-
-      span {
-        font-size: 12px;
-        color: var(--text-secondary);
-      }
-    }
-
-    > .summaryTotal ~ .payButton {
-      grid-column: 2;
-      grid-row: 3;
-    }
-
-    > .summaryTotal {
-      grid-row: 3;
-    }
-
-    > .codeToggle {
-      justify-self: start;
-    }
-
-    .seatChipsWrap {
-      flex-direction: row;
-      align-items: center;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-
-    .seatChips {
-      flex-wrap: nowrap;
-
-      li {
-        white-space: nowrap;
-      }
-    }
-
-    .clearSeats {
-      flex: none;
-    }
-
-    .summaryLine:has(+ .seatChipsWrap) {
-      display: none;
-    }
-  }
-}
-
-// Teléfono acostado: un renglón de asientos y otro con total, código y botón.
-@media (max-width: 1100px) and (max-height: 500px) {
-  .summary {
-    grid-template-columns: auto auto minmax(0, 1fr);
-
-    > .summaryTotal ~ .codeToggle {
-      grid-column: 2;
-      grid-row: 3;
-    }
-
-    > .summaryTotal ~ .payButton {
-      grid-column: 3;
-    }
   }
 }
 
@@ -2140,20 +1942,6 @@ button.textLink {
     > *:active {
       background: rgba(255, 255, 255, 0.08);
     }
-  }
-}
-
-/* Compra en el teléfono: el resumen de la barra fija, corto y sin cortar el precio. */
-@include bt.phone {
-  /* Hasta dos renglones: en uno se cortaba el precio (revisor r3). El dinero nunca lleva puntos suspensivos. */
-  .summaryLine {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    font-size: 14px;
-    line-height: 1.35;
   }
 }
 
@@ -2260,30 +2048,6 @@ button.textLink {
   }
 }
 
-/* Hoja de compra en el teléfono más baja (revisor r5: «tapa el 40 % del mapa»): el resumen en un renglón (el total
-   ya dice el precio), el código de preventa como enlace dorado discreto y menos aire entre renglones. */
-@include bt.phone {
-  .summary.summary {
-    row-gap: 2px;
-    padding-top: 8px;
-
-    .summaryLine {
-      display: block;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      font-size: 14px;
-    }
-
-    > .codeToggle {
-      min-height: 40px;
-      color: var(--bt-pro-gold, #d6b27a);
-      font-size: 14px;
-      text-decoration: none;
-    }
-  }
-}
-
 /* Un solo estilo de segmentado (revisor r5): «Elegir en el mapa / Mejor lugar» marca la opción elegida en blanco,
    igual que «Plano / Vista 3D» y los niveles; antes era gris sobre gris. */
 .segment button[aria-pressed='true'] {
@@ -2295,27 +2059,6 @@ button.textLink {
 @include bt.phone {
   .zonesContinue {
     display: none;
-  }
-}
-
-/* Revisión r8 (20-12-2026): la barra de abajo seguía con tres renglones y tapaba el mapa. En el teléfono parado el
-   código de preventa va debajo del total, a la izquierda del botón: dos renglones en vez de tres. */
-@media (max-width: 1100px) and (min-height: 501px) {
-  .summary {
-    row-gap: 6px;
-
-    > .summaryTotal ~ .codeToggle {
-      grid-column: 1;
-      grid-row: 4;
-      min-height: 28px;
-      padding: 0;
-      font-size: 14px;
-    }
-
-    > .summaryTotal ~ .payButton {
-      grid-row: 3 / span 2;
-      align-self: center;
-    }
   }
 }
 
@@ -2335,7 +2078,7 @@ button.textLink {
   .mapCard[data-view='plano'] .viewSwitch {
     position: absolute;
     left: 12px;
-    bottom: 12px;
+    top: 12px;
     z-index: 6;
     margin: 0;
     padding: 3px;
@@ -2451,4 +2194,155 @@ button.textLink {
   .fichaSide {
     gap: 32px;
   }
+}
+
+/* Barra de compra del teléfono y la tableta, compacta (revisión 21-12): total y botón en UN renglón. Los asientos y
+   el código de preventa van dentro de «Detalle», que se abre con un toque. Escritorio no cambia: ahí es la tarjeta
+   lateral completa. */
+.extraToggle {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .summary {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 14px;
+    padding-block: 6px calc(10px + env(safe-area-inset-bottom));
+
+    > * {
+      flex: 0 0 100%;
+      order: 2;
+    }
+
+    .summaryLine,
+    .summaryHint,
+    .trust {
+      display: none;
+    }
+
+    .extraToggle {
+      display: flex;
+      // Sin esto el botón no baja de lo que mide su texto y «Detalle» se sale de la pantalla con zonas de nombre largo.
+      min-width: 0;
+      max-width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 40px;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--text-secondary);
+      font: inherit;
+      font-size: 14px;
+      text-align: left;
+      cursor: pointer;
+
+      > span:first-child {
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+
+      svg {
+        flex: none;
+        transition: transform 0.15s ease;
+      }
+
+      &[aria-expanded='true'] svg {
+        transform: rotate(180deg);
+      }
+    }
+
+    .extraMore {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    // Detalle cerrado: ni asientos ni código ocupan lugar en la barra.
+    .seatChipsWrap,
+    .codeToggle,
+    .codeField {
+      display: none;
+      order: 1;
+    }
+
+    &[data-extra='open'] {
+      .seatChipsWrap {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 12px;
+        max-height: 30vh;
+        overflow-y: auto;
+      }
+
+      .seatChips {
+        flex-wrap: wrap;
+        gap: 6px;
+
+        li {
+          min-height: 40px;
+          background: rgba(255, 255, 255, 0.09);
+        }
+      }
+
+      .clearSeats {
+        min-height: 40px;
+      }
+
+      .codeToggle {
+        display: inline-flex;
+        align-items: center;
+        min-height: 40px;
+        text-decoration: none;
+      }
+
+      .codeField {
+        display: grid;
+      }
+    }
+
+    > .warn {
+      order: 2;
+    }
+
+    > .summaryTotal {
+      order: 3;
+      flex: 0 0 auto;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0;
+
+      span {
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      strong {
+        font-size: 26px;
+      }
+    }
+
+    > .payButton {
+      order: 4;
+      flex: 1 1 140px;
+      min-height: 52px;
+      padding-inline: 12px;
+    }
+  }
+}
+
+/* Zona general (sin plano): la tarjeta mide lo que mide la ilustración, sin hueco negro debajo. */
+.mapCard[data-view='zona'] {
+  min-height: 0;
 }

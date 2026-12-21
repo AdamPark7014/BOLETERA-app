@@ -132,6 +132,18 @@
   }
 }
 
+/* Aviso de vista («Visibilidad limitada»): una etiqueta bajo los datos, no dentro del nombre de la sección. */
+.viewTag {
+  align-self: flex-start;
+  margin: -4px 18px 12px;
+  padding: 3px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary, #a8a29a);
+}
+
 .perforation {
   position: relative;
   height: 1px;

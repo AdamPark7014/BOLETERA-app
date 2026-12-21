@@ -13,12 +13,15 @@ export function HoldStickyBar({
   onWarn,
   warnSeconds = 120,
   className,
+  compact = false,
 }: {
   expiresAt: string | null | undefined;
   onExpire?: () => void;
   onWarn?: () => void;
   warnSeconds?: number;
   className?: string;
+  /** Una sola línea con el reloj: en la ficha el apartado no debe comerse la pantalla del teléfono. */
+  compact?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -48,7 +51,7 @@ export function HoldStickyBar({
   return (
     <div
       ref={ref}
-      className={`${styles.bar} ${className ?? ''}`.trim()}
+      className={`${styles.bar} ${compact ? styles.barCompact : ''} ${className ?? ''}`.trim()}
       role="region"
       aria-label="Tiempo de apartado"
     >
@@ -57,7 +60,8 @@ export function HoldStickyBar({
         warnSeconds={warnSeconds}
         onExpire={onExpire}
         onWarn={onWarn}
-        label="Apartado"
+        label={compact ? 'Lugares apartados' : 'Apartado'}
+        compact={compact}
         hint="Completa tu compra antes de que se liberen los lugares"
         expiredHint="El apartado venció. Vuelve al mapa y elige de nuevo."
       />

@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { StageArt, formatTime } from '@boletera/ui';
 import { WaitlistSignup } from '@/components/WaitlistSignup';
+import { SaleAlertButton } from '@/components/purchase/SaleAlertButton';
 import { SeatMapViewer } from '@/components/SeatMapViewer';
 import { Countdown } from '@/components/home/Countdown';
 import { availability, longWhen, priceLabel, sizedImage } from '@/lib/event-display';
@@ -337,6 +338,7 @@ export function EventStage({
         {salesSoon ? (
           <div className={styles.heroCount}>
             <Countdown target={salesSoon} label="La venta abre en" />
+            <SaleAlertButton eventId={eventId} />
           </div>
         ) : null}
       </section>

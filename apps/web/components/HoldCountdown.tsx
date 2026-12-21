@@ -50,6 +50,7 @@ export function HoldCountdown({
   onRenew,
   renewLabel = 'Renovar reserva',
   renewing = false,
+  compact = false,
 }: {
   expiresAt: string | null | undefined;
   onExpire?: () => void;
@@ -66,6 +67,8 @@ export function HoldCountdown({
   onRenew?: () => void;
   renewLabel?: string;
   renewing?: boolean;
+  /** Un solo renglón (etiqueta y reloj); el texto de apoyo solo sale al avisar o al vencer. */
+  compact?: boolean;
 }) {
   const [left, setLeft] = useState(() => secondsUntil(expiresAt));
 
@@ -129,7 +132,7 @@ export function HoldCountdown({
 
   return (
     <div
-      className={`${styles.wrap} ${isUrgent ? styles.urgent : ''} ${isExpired ? styles.expired : ''}`}
+      className={`${styles.wrap} ${compact ? styles.compact : ''} ${isUrgent ? styles.urgent : ''} ${isExpired ? styles.expired : ''}`}
     >
       <span className={styles.label}>{isExpired ? 'Tiempo agotado' : (label ?? copy.label)}</span>
       <strong

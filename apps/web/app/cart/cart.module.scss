@@ -135,7 +135,7 @@
 
 .cardInner {
   display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr);
   gap: 16px;
   padding: 16px;
 
@@ -145,14 +145,23 @@
 }
 
 .posterThumb {
+  position: relative;
+  width: 96px;
+  height: 96px;
   border-radius: var(--r-m);
   overflow: hidden;
   background: var(--ink-sunken);
   align-self: start;
 
+  /* Teléfono: una franja baja de ancho completo, no un cuadro que empuja todo medio pantalla hacia abajo. */
   @media (max-width: 560px) {
-    max-width: 120px;
+    width: 100%;
+    height: 72px;
   }
+}
+
+.posterImg {
+  object-fit: cover;
 }
 
 .cardContent {

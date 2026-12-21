@@ -125,3 +125,33 @@
   font-weight: 600;
   font-size: 28px;
 }
+
+/* Variante de un renglón (ficha de compra en el teléfono): «Lugares apartados … 14:54». El texto de apoyo solo
+   aparece al entrar en aviso o al vencer, que es cuando hace falta. */
+.compact {
+  align-items: center;
+  gap: 0 12px;
+  padding: 8px 16px;
+  border-radius: 12px;
+
+  .label {
+    align-self: center;
+    font-size: 14px;
+  }
+
+  .time {
+    justify-self: end;
+    font-size: 22px;
+  }
+
+  .hint {
+    display: none;
+    padding-top: 4px;
+    font-size: 13px;
+  }
+
+  &.urgent .hint,
+  &.expired .hint {
+    display: block;
+  }
+}

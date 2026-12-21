@@ -16,7 +16,7 @@ import {
 } from '@/lib/checkout-attempt';
 import { useCartStore } from '@/lib/cart-store';
 import { orderPath, saveOrderAccessToken, saveOrderDeviceToken } from '@/lib/order-access';
-import { compactSeatLabels } from '@/components/seatmap/seat-labels';
+import { describeSeats } from '@/components/seatmap/seat-labels';
 import {
   formatCountdown,
   isDeferredMethod,
@@ -201,6 +201,12 @@ function CheckoutForm() {
   const [quotedTotal, setQuotedTotal] = useState<number | null>(null);
   const [priceChange, setPriceChange] = useState<{ from: number; to: number } | null>(null);
   const [failure, setFailure] = useState<ApiErrorInfo | null>(null);
+  const failureRef = useRef<HTMLDivElement>(null);
+  // En el teléfono el aviso queda al final de la página y el botón de pagar va fijo abajo: sin esto, un error
+  // del servidor no se ve (el botón solo vuelve a decir «Pagar»).
+  useEffect(() => {
+    if (failure) failureRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [failure]);
   const [gatewayInfo, setGatewayInfo] = useState<GatewayInfo | null>(null);
   const [offered, setOffered] = useState<PaymentMethodId[] | null>(null);
   const [msiConfig, setMsiConfig] = useState<{ minTotal: number; plans: number[] }>({
@@ -577,6 +583,7 @@ function CheckoutForm() {
 
   const seatLabels =
     cartItem?.lines?.flatMap((l) => l.seatLabels ?? []) ?? cartItem?.seatLabels ?? [];
+  const seatInfo = describeSeats(seatLabels);
   // Zona general: no hay butacas; se dice la zona («General ×3») en vez de inventar números de asiento.
   const zoneLabels =
     seatLabels.length === 0
@@ -716,12 +723,20 @@ function CheckoutForm() {
                 </span>
                 <span className={styles.seats}>
                   {ticketCount} {ticketCount === 1 ? 'boleto' : 'boletos'}
-                  {seatLabels.length
-                    ? ` · ${compactSeatLabels(seatLabels).join(' · ')}`
-                    : zoneLabels.length
-                      ? ` · ${zoneLabels.join(' · ')}`
-                      : ''}
+                  {!seatLabels.length && zoneLabels.length ? ` · ${zoneLabels.join(' · ')}` : ''}
                 </span>
+                {seatInfo.groups.map((group) => (
+                  <span key={group.zone} className={styles.seatGroup}>
+                    <span>{group.zone}</span>
+                    <span>{group.rows.join(' · ')}</span>
+                  </span>
+                ))}
+                {seatInfo.others.length ? (
+                  <span className={styles.seatGroup}>
+                    <span>{seatInfo.others.join(' · ')}</span>
+                  </span>
+                ) : null}
+                {seatInfo.note ? <span className={styles.seatNote}>{seatInfo.note}</span> : null}
               </span>
             </section>
 
@@ -986,7 +1001,7 @@ function CheckoutForm() {
               </p>
             ) : null}
             {failure ? (
-              <div className={styles.alert} role="alert">
+              <div className={styles.alert} role="alert" ref={failureRef}>
                 <span>
                   {failure.kind === 'network'
                     ? 'No se guardó. Revisa la conexión.'
