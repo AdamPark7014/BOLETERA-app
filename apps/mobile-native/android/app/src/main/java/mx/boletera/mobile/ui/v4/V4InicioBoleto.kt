@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -488,11 +489,18 @@ private fun V4Accesos(accesos: List<V4Acceso>, onAcceso: (V4Acceso) -> Unit) {
                     .padding(horizontal = 2.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                when (a) {
-                    V4Acceso.MIS_BOLETOS -> V4TileAcceso(V4Gl.TicketFill, V4Modulos.Firma, V4Oro.C300)
-                    V4Acceso.COMO_LLEGAR -> V4TileAcceso(V4Gl.NavigationFill, V4Modulos.Esmeralda, Color.White)
-                    V4Acceso.CALENDARIO -> V4TileAcceso(V4Gl.CalendarPlusFill, V4Modulos.Ambar, Color.White)
-                    V4Acceso.TRANSFERIR -> V4TileAcceso(V4Gl.PaperPlaneTiltFill, V4Modulos.Violeta, Color.White)
+                // Íconos 3D de módulo (claro y oscuro): el cuadro ocupa ~83 % del lienzo, así que el lienzo de 77 dp da un cuadro de 64 dp.
+                Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                    V4IconoModulo(
+                        when (a) {
+                            V4Acceso.MIS_BOLETOS -> "boletos"
+                            V4Acceso.COMO_LLEGAR -> "como_llegar"
+                            V4Acceso.CALENDARIO -> "agregar_calendario"
+                            V4Acceso.TRANSFERIR -> "transferencias"
+                        },
+                        modifier = Modifier.requiredSize(77.dp),
+                        tam = 77.dp,
+                    )
                 }
                 Text(
                     nombre,
@@ -505,25 +513,6 @@ private fun V4Accesos(accesos: List<V4Acceso>, onAcceso: (V4Acceso) -> Unit) {
             }
         }
     }
-}
-
-/** Un mosaico de acceso: color del módulo con un degradado suave, un filo de luz y el glifo lleno. */
-@Composable
-private fun V4TileAcceso(@DrawableRes glifo: Int, base: Color, glifoColor: Color, tam: Dp = 64.dp) {
-    val c = LocalV4.current
-    val forma = RoundedCornerShape(tam * 0.30f)
-    Box(
-        Modifier
-            .size(tam)
-            .then(
-                if (c.oscuro) Modifier
-                else Modifier.shadow(10.dp, forma, clip = false, ambientColor = base.copy(alpha = 0.22f), spotColor = base.copy(alpha = 0.38f)),
-            )
-            .clip(forma)
-            .background(Brush.verticalGradient(listOf(lerp(base, Color.White, 0.16f), base)))
-            .border(1.dp, Color.White.copy(alpha = if (c.oscuro) 0.12f else 0.18f), forma),
-        contentAlignment = Alignment.Center,
-    ) { V4Icono(glifo, glifoColor, tam = tam * 0.50f) }
 }
 
 /* ── Otro evento el mismo día ── */
