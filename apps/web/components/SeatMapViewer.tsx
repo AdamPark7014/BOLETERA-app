@@ -168,7 +168,15 @@ export function SeatMapViewer({
   controls,
   onPickGaZone,
   colorMode = 'precio',
+  abrirAccesibles = false,
+  onAbrirAccesiblesListo,
 }: {
+  /**
+   * «Necesito un lugar accesible» (panel de selección): abre «Elegir por lista» con el filtro de accesibles
+   * puesto y lleva el foco ahí. El visor avisa con `onAbrirAccesiblesListo` para que la petición no se repita.
+   */
+  abrirAccesibles?: boolean;
+  onAbrirAccesiblesListo?: () => void;
   /** Tocar una zona de pie (pista general, sin butacas): el llamador pasa a compra por cantidad. */
   onPickGaZone?: (zone: { slug: string; name: string }) => void;
   eventId: string;
@@ -377,9 +385,30 @@ export function SeatMapViewer({
   const [showEgress, setShowEgress] = useState(false);
   const [priceCap, setPriceCap] = useState<number | null>(null);
   const [accessibleOnly, setAccessibleOnly] = useState(false);
+  const [listaAbierta, setListaAbierta] = useState(false);
+  const listaRef = useRef<HTMLDetailsElement>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const [, setViewScale] = useState(1);
   const [toolsOpen, setToolsOpen] = useState(false);
+
+  // Petición de fuera: filtro de accesibles + lista a la vista. La lista se pinta un cuadro después de abrirse.
+  useEffect(() => {
+    if (!abrirAccesibles) return;
+    setAccessibleOnly(true);
+    setListaAbierta(true);
+    const marco = requestAnimationFrame(() => {
+      const lista = listaRef.current;
+      if (lista) {
+        const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        lista.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'center' });
+        lista
+          .querySelector<HTMLInputElement>('input[type="checkbox"]')
+          ?.focus({ preventScroll: true });
+      }
+      onAbrirAccesiblesListo?.();
+    });
+    return () => cancelAnimationFrame(marco);
+  }, [abrirAccesibles, onAbrirAccesiblesListo]);
   const [panning, setPanning] = useState(false);
   const [ready, setReady] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
@@ -1877,7 +1906,12 @@ export function SeatMapViewer({
 
       {compact ? (
         vistaPrevia ? null : (
-          <details className={styles.listPicker}>
+          <details
+            className={styles.listPicker}
+            ref={listaRef}
+            open={listaAbierta}
+            onToggle={(e) => setListaAbierta(e.currentTarget.open)}
+          >
             <summary>Elegir por lista</summary>
             {accessiblePicker}
           </details>

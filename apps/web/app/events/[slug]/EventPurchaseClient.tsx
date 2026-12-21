@@ -34,6 +34,9 @@ import { useWaitingRoom } from '@/components/waiting-room/useWaitingRoom';
 import { CHAMPANA_ZONA, relleno, tonosEvento } from '@/lib/tienda/tonos';
 import { lineasDeCotizacion } from '@/lib/tienda/cotizacion';
 import { Icono } from '@/components/tienda/Icono';
+import { AVISO_SIN_JUNTOS, pedirAvisoSinJuntos } from '@/lib/tienda/juntos';
+import { releaseHolds } from '@/lib/release-holds';
+import { seatSummaryLines } from '@/components/seatmap/seat-labels';
 import t from '@/components/tienda/tienda.module.scss';
 import { sortOffersForDisplay } from '@/lib/offer-order';
 import { groupByFamily, withoutNote, zoneFamily } from '@/lib/zone-family';
@@ -188,6 +191,20 @@ export function EventPurchaseClient({
   const [openFamily, setOpenFamily] = useState<string | null>(null);
   /** Teléfono: la lista de zonas va plegada (solo se ve la zona elegida) para no alargar la página. */
   const [zonasAbiertas, setZonasAbiertas] = useState(false);
+  /**
+   * «Mejor lugar» sin lugares juntos: los lugares ya están apartados, pero antes de pagar se le dice a quien compra y
+   * decide (seguir con los más cercanos o buscar otra zona). La referencia guarda lo mismo para soltarlos al salir.
+   */
+  const [sinJuntos, setSinJuntos] = useState<{
+    lines: CartOfferLine[];
+    expiresAt: string;
+    resumen: string[];
+  } | null>(null);
+  const sinJuntosRef = useRef<typeof sinJuntos>(null);
+  const sinJuntosBox = useRef<HTMLDivElement | null>(null);
+  /** «Necesito un lugar accesible»: el visor abre «Elegir por lista» con el filtro puesto y avisa cuando ya lo hizo. */
+  const [pedirAccesible, setPedirAccesible] = useState(false);
+  const accesibleListo = useCallback(() => setPedirAccesible(false), []);
   /**
    * Sala de espera. Va por delante de todo lo demás: si el evento la tiene
    * activa, el API responde 403 a cualquier hold sin pase, así que dejar elegir
@@ -747,6 +764,17 @@ export function EventPurchaseClient({
         },
       ];
       const expiresAt = holdData.expiresAt ?? new Date(Date.now() + 900_000).toISOString();
+      if (pedirAvisoSinJuntos(holdData.together, holds.length, buyMode)) {
+        // No hay lugares juntos: se dice antes de pagar. Los lugares quedan apartados mientras decide.
+        const pendiente = {
+          lines,
+          expiresAt,
+          resumen: seatSummaryLines(seatLabels).lines,
+        };
+        sinJuntosRef.current = pendiente;
+        setSinJuntos(pendiente);
+        return true;
+      }
       goCheckout(lines, expiresAt);
       return true;
     } catch (e) {
@@ -821,13 +849,65 @@ export function EventPurchaseClient({
   const focusedRemaining = offers.find((o) => o.id === focusedOffer?.id)?.remainingQuantity;
   const payLabel = loading
     ? 'Apartando…'
-    : !focusedOffer && buyMode !== 'map'
-      ? 'Elige una zona'
-      : pricingLoading
-        ? 'Calculando…'
-        : 'Continuar al pago';
+    : sinJuntos
+      ? 'Revisa el aviso'
+      : !focusedOffer && buyMode !== 'map'
+        ? 'Elige una zona'
+        : pricingLoading
+          ? 'Calculando…'
+          : 'Continuar al pago';
   const apart = () => (buyMode === 'map' ? void checkoutMap() : void checkoutBestOrGa());
-  const payDisabled = loading || pricingLoading || !canApart || allIn == null || allIn <= 0;
+  const payDisabled =
+    loading || pricingLoading || !canApart || allIn == null || allIn <= 0 || sinJuntos !== null;
+
+  /** Quita el aviso de «sin lugares juntos»; con `soltar` también devuelve los lugares apartados a la venta. */
+  const descartarSinJuntos = useCallback((soltar: boolean) => {
+    const actual = sinJuntosRef.current;
+    if (!actual) return;
+    sinJuntosRef.current = null;
+    setSinJuntos(null);
+    if (soltar) releaseHolds(actual.lines.flatMap((linea) => linea.holdIds));
+  }, []);
+  const seguirSinJuntos = () => {
+    const actual = sinJuntosRef.current;
+    if (!actual) return;
+    if (secondsUntil(actual.expiresAt) <= 0) {
+      // Se tardó más que el apartado: no se manda a pagar lugares que ya no son suyos.
+      descartarSinJuntos(true);
+      handleHoldFailure({
+        kind: 'unknown',
+        message:
+          'Se acabó el tiempo de estos lugares. Toca «Reintentar» y buscamos los mejores otra vez.',
+        selfHealing: false,
+        staleMap: false,
+      } satisfies InventoryError);
+      return;
+    }
+    sinJuntosRef.current = null;
+    setSinJuntos(null);
+    goCheckout(actual.lines, actual.expiresAt);
+  };
+  const buscarOtraZona = () => {
+    descartarSinJuntos(true);
+    setZonasAbiertas(true);
+    requestAnimationFrame(() => {
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      document
+        .getElementById('lista-zonas')
+        ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+    });
+  };
+  // Cambiar zona, cantidad o forma de comprar deja sin efecto el aviso: los lugares apartados se sueltan.
+  useEffect(() => {
+    descartarSinJuntos(true);
+  }, [focusedOffer?.id, qty, buyMode, descartarSinJuntos]);
+  // Salir de la página con el aviso abierto también los suelta (si no, quedarían apartados hasta vencer).
+  useEffect(() => () => descartarSinJuntos(true), [descartarSinJuntos]);
+  useEffect(() => {
+    if (!sinJuntos) return;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    sinJuntosBox.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+  }, [sinJuntos]);
   // En 3D la vista desde el asiento ya está arriba, en «Sentarme»: no se repite debajo.
   const showSeatView = buyMode === 'map' && selected.length > 0 && !view3d;
   /** Tocar una butaca (en el plano o en 3D) pasa a «Elegir en el mapa». */
@@ -1050,6 +1130,8 @@ export function EventPurchaseClient({
                   compact
                   tones={tones}
                   colorMode={colorMode}
+                  abrirAccesibles={pedirAccesible}
+                  onAbrirAccesiblesListo={accesibleListo}
                   onPickGaZone={(zone) => {
                     const offer = resolveOfferForSection(offers, zone.slug, zone.name);
                     if (offer) setZonePick(offer.zone);
@@ -1277,6 +1359,21 @@ export function EventPurchaseClient({
                   </button>
                 </div>
               ) : null}
+              {conMapa ? (
+                <button
+                  type="button"
+                  className={l.accesible}
+                  onClick={() => {
+                    // La lista vive en el mapa 2D: si estaba el 3D, se vuelve a él.
+                    setView3d(false);
+                    setBuyMode('map');
+                    setPedirAccesible(true);
+                  }}
+                >
+                  <Icono nombre="persona" tam={18} />
+                  Necesito un lugar accesible
+                </button>
+              ) : null}
               {(conMapa && cheapest && offers.length > 1) || allowResale !== false ? (
                 <button
                   type="button"
@@ -1411,6 +1508,32 @@ export function EventPurchaseClient({
                     setHoldError(null);
                   }}
                 />
+              </div>
+            ) : null}
+
+            {sinJuntos ? (
+              <div className={l.avisos} ref={sinJuntosBox}>
+                <div className={l.juntos} role="alert">
+                  <p className={l.juntosTitulo}>
+                    <Icono nombre="alerta" tam={20} />
+                    {AVISO_SIN_JUNTOS}
+                  </p>
+                  {sinJuntos.resumen.length ? (
+                    <ul className={l.juntosLugares}>
+                      {sinJuntos.resumen.map((linea) => (
+                        <li key={linea}>{linea}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <div className={l.juntosAcciones}>
+                    <button type="button" className={l.juntosOtra} onClick={buscarOtraZona}>
+                      Buscar otra zona
+                    </button>
+                    <button type="button" className={l.juntosSigue} onClick={seguirSinJuntos}>
+                      Continuar
+                    </button>
+                  </div>
+                </div>
               </div>
             ) : null}
 

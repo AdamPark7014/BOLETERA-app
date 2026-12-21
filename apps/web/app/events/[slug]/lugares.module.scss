@@ -566,7 +566,8 @@
   margin-top: 12px;
 }
 
-.mejor {
+.mejor,
+.accesible {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -596,7 +597,8 @@
   }
 }
 
-:global(html[data-bt-tema='oscuro']) .mejor {
+:global(html[data-bt-tema='oscuro']) .mejor,
+:global(html[data-bt-tema='oscuro']) .accesible {
   &:hover {
     background: rgb(216 195 163 / 10%);
   }
@@ -819,6 +821,79 @@
 
 .avisos {
   margin-top: 16px;
+}
+
+// «Mejor lugar» sin lugares juntos: se dice antes de pagar, con dos salidas claras.
+.juntos {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1.5px solid var(--tv-warn);
+  border-radius: 16px;
+  background: var(--tv-warn-soft);
+  color: var(--tv-t1);
+}
+
+.juntosTitulo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--tv-warn);
+  font: 700 16px / 1.35 var(--tv-f-u);
+
+  svg {
+    flex: none;
+    margin-top: 1px;
+  }
+}
+
+.juntosLugares {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--tv-t1);
+  font: 600 14px / 1.4 var(--tv-f-u);
+}
+
+.juntosAcciones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 24px;
+    font: 700 16px / 1.1 var(--tv-f-u);
+    text-align: center;
+  }
+
+  @media (max-width: 360px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.juntosOtra {
+  border: 1.5px solid var(--tv-t2);
+  color: var(--tv-t1);
+}
+
+.juntosSigue {
+  border: 1.5px solid var(--tv-ink);
+  background: var(--tv-ink);
+  color: var(--tv-champ);
+}
+
+:global(html[data-bt-tema='oscuro']) .juntosSigue {
+  border-color: var(--tv-champ);
+  background: var(--tv-champ);
+  color: #0b0b0d;
 }
 
 // ------------------------------------------------------------------ barra fija de compra (teléfono y tableta)
