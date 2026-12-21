@@ -17,12 +17,14 @@ import { readHistory } from '../_ticket/history';
 import { ApartadosSection } from '../_ticket/ApartadosSection';
 import { ComplianceSection } from '../_ticket/ComplianceSection';
 import { OnsaleOpsSection } from '../_ticket/OnsaleOpsSection';
-import { PhasesSection } from '../_ticket/PhasesSection';
 import { ZonesSection } from '../_ticket/ZonesSection';
 import { asRecord, formatWhen, readString, statusLabel } from '../_ticket/read';
 import { NumbersSection } from '../_ticket/NumbersSection';
 import { PromotersSection } from '../_ticket/PromotersSection';
 import { ResumenV5 } from '../_v5/ResumenV5';
+import { CabezaEventoV5 } from '../_v5/CabezaEventoV5';
+import { FasesSeccion } from '../../_listas/fases/FasesSeccion';
+import { SECCIONES_EVENTO_V5 } from '../../_v5/rutas';
 import styles from '../_ticket/frame.module.scss';
 
 export default function EventHubPage() {
@@ -97,7 +99,7 @@ function EventBody() {
   }, [missing, archived, id, markEventMissing]);
 
   // El resumen del evento ya va en el lenguaje v5 (marco claro): sus estados también.
-  const esV5 = frame.section === 'evento';
+  const esV5 = SECCIONES_EVENTO_V5.includes(frame.section);
   if (session.status === 'anonymous') {
     if (!esV5) return <AnonymousView />;
     return (
@@ -215,7 +217,18 @@ function EventBody() {
       );
     }
     if (frame.section === 'fases') {
-      return <PhasesSection eventId={id} event={hub.event} token={token} canWrite={canManage} />;
+      return (
+        <CabezaEventoV5
+          event={hub.event}
+          hub={hub}
+          eventId={id}
+          token={token}
+          role={session.role}
+          activa="fases"
+        >
+          <FasesSeccion eventId={id} event={hub.event} token={token} canWrite={canManage} />
+        </CabezaEventoV5>
+      );
     }
     if (frame.section === 'canales') {
       if (healthState === 'loading') {
@@ -280,7 +293,7 @@ function EventBody() {
   };
 
   // Cada sección menos el resumen dice de qué evento es: antes "Zonas y precios" no nombraba el evento.
-  if (frame.section === 'evento') return renderSection();
+  if (SECCIONES_EVENTO_V5.includes(frame.section)) return renderSection();
   return (
     <>
       <EventContext event={hub.event} eventId={id} />

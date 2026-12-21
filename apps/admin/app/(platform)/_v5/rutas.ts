@@ -3,7 +3,7 @@
 // Quien programe otra pantalla v5 agrega aquí su ruta, y solo cuando esa pantalla ya esté lista para main.
 // Las listas de administración (Clientes, Compradores, Liquidaciones, Reembolsos…) tienen su propia lista en
 // `_listas/rutas-listas.ts`.
-import { RUTAS_V5_LISTAS } from '../_listas/rutas-listas';
+import { RUTAS_V5_LISTAS, esRutaListaDinamica } from '../_listas/rutas-listas';
 
 /** Rutas exactas (sin barra final). */
 export const RUTAS_V5_EXACTAS: readonly string[] = [
@@ -13,13 +13,15 @@ export const RUTAS_V5_EXACTAS: readonly string[] = [
   '/reports',
   '/events/new',
   '/events/new/ia',
+  '/scanner',
+  '/access-control',
 ];
 
 /** Rutas que cuentan con todo lo que cuelga de ellas (`/orders` cubre `/orders/abc`). */
 export const RUTAS_V5_PREFIJOS: readonly string[] = [];
 
 /** Secciones del evento por dentro que ya están en v5 (`/events/[id]?seccion=…`). */
-export const SECCIONES_EVENTO_V5: readonly string[] = ['evento'];
+export const SECCIONES_EVENTO_V5: readonly string[] = ['evento', 'fases'];
 
 function sinBarra(pathname: string): string {
   return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
@@ -45,6 +47,7 @@ export function usaMarcoV5(pathname: string, seccionParam: string | null): boole
   const ruta = sinBarra(pathname);
   if (RUTAS_V5_EXACTAS.includes(ruta)) return true;
   if (RUTAS_V5_LISTAS.includes(ruta)) return true;
+  if (esRutaListaDinamica(ruta)) return true;
   if (esArteEvento(ruta)) return true;
   if (RUTAS_V5_PREFIJOS.some((p) => ruta === p || ruta.startsWith(`${p}/`))) return true;
   if (esEventoPorDentro(ruta)) return SECCIONES_EVENTO_V5.includes(seccionParam ?? 'evento');
