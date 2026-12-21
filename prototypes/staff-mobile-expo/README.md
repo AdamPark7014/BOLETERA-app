@@ -22,7 +22,7 @@ Variables:
 
 ## Pantallas iniciales
 
-- Login con credenciales demo (`admin@demo.boletera.com` / `Admin123!`)
+- Login con una cuenta de demostración local (las credenciales no viven en el repo; están en `C:\dev\secrets\seeders\black-ticket`)
 - Tabs: Inicio, Eventos (catálogo discovery), Boletos, Perfil
 
 ## Próximos pasos

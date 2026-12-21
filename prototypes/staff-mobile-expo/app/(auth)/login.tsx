@@ -22,9 +22,9 @@ import { roleLabel } from '@/lib/navigation';
 export default function LoginScreen() {
   const { signIn } = useAuth();
 
-  const [email, setEmail] = useState('admin@demo.boletera.com');
+  const [email, setEmail] = useState('');
 
-  const [password, setPassword] = useState('Admin123!');
+  const [password, setPassword] = useState('');
 
   const [loading, setLoading] = useState(false);
 

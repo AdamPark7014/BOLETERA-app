@@ -9,13 +9,34 @@ import { AuthShell, StatusBanner } from './_components/AuthShell';
 import { oauthStartUrl, type OauthProvider } from './_lib/oauth';
 import styles from './login.module.scss';
 
-const DEMO_ACCOUNTS =
-  process.env.NODE_ENV === 'production'
-    ? []
-    : [
-        { label: 'Administrador', email: 'admin@demo.boletera.com', password: 'Admin123!' },
-        { label: 'Taquilla', email: 'taquilla@demo.boletera.com', password: 'Admin123!' },
-      ];
+type DemoAccount = { label: string; email: string; password: string };
+
+/**
+ * Cuentas de demostración solo para desarrollo local. Los valores NO viven en el repo: salen de
+ * `NEXT_PUBLIC_DEMO_ACCOUNTS` (JSON) en `apps/admin/.env.local`, ignorado por Git; la fuente está en
+ * `C:\dev\secrets\seeders\black-ticket\admin-demo-accounts.json`. Sin esa variable no sale el bloque y, en
+ * producción, la condición es constante: el compilador quita la lectura y las cuentas no llegan al paquete.
+ */
+function leerCuentasDemo(): DemoAccount[] {
+  if (process.env.NODE_ENV === 'production') return [];
+  const crudo = process.env.NEXT_PUBLIC_DEMO_ACCOUNTS;
+  if (!crudo) return [];
+  try {
+    const lista: unknown = JSON.parse(crudo);
+    if (!Array.isArray(lista)) return [];
+    return lista.filter(
+      (c): c is DemoAccount =>
+        !!c &&
+        typeof c.label === 'string' &&
+        typeof c.email === 'string' &&
+        typeof c.password === 'string'
+    );
+  } catch {
+    return [];
+  }
+}
+
+const DEMO_ACCOUNTS = leerCuentasDemo();
 
 function startSso(provider: OauthProvider) {
   window.location.href = oauthStartUrl(provider, window.location.origin);
