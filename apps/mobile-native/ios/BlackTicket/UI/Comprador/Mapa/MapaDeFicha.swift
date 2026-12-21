@@ -20,6 +20,8 @@ struct MapaDeFicha: View {
     var enPantallaCompleta: Bool = false
     /// «Desde tu asiento» en la pantalla completa: la fila «Plano · 3D» y las capas se esconden (la pantalla dueña lleva su propio panel).
     var ocultarFilaDeVista: Bool = false
+    /// La escena 3D a sangre, sin esquinas redondas (v4 «Desde tu asiento»: llena la pantalla y lleva sus controles encima).
+    var escenaPlena: Bool = false
 
     /// Identificador de la hoja de la zona dentro del scroll de la ficha: se usa para traerla a la vista al tocar una zona.
     static let idDeLaHoja: String = "mapa-hoja-de-zona"
@@ -58,7 +60,7 @@ struct MapaDeFicha: View {
             }
             if en3D {
                 // En la pantalla completa los controles (capas, restablecer, vecinos) van fuera del recinto, en la pantalla dueña.
-                Mapa3DDeFicha(modelo: modelo, alto: altoDelMapa, esPantallaCompleta: enPantallaCompleta, conControles: !enPantallaCompleta, esquinas: true)
+                Mapa3DDeFicha(modelo: modelo, alto: altoDelMapa, esPantallaCompleta: enPantallaCompleta, conControles: !enPantallaCompleta, esquinas: !escenaPlena)
             } else {
                 plano(alto: altoDelMapa)
             }

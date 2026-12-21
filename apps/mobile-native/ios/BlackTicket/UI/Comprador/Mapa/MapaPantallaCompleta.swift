@@ -71,16 +71,30 @@ struct MapaPantallaCompleta: View {
         let enAsiento: Bool = en3D && control.modo == .seat
         let ofertas: [Oferta] = (modelo.evento ?? evento).offers
         let chips: [V4ChipDeZona] = V4MapaLogica.chips(ofertas: ofertas, zonas: modelo.zonasMapa, ofertaElegidaId: modelo.ofertaId)
+        // Una sola pila para «Elegir lugares» y «Desde tu asiento»: el visor 3D queda en el mismo sitio de la jerarquía y no se vuelve a crear
+        // al entrar y salir de la butaca (solo cambian el marco, los márgenes y lo que lleva encima).
         return VStack(spacing: 0) {
-            cabecera(enAsiento: enAsiento, en3D: en3D, control: control)
-            MapaDeFicha(
-                modelo: modelo, alto: nil, disposicion: Self.disposicion, pedirEspera: pedirEspera,
-                enPantallaCompleta: true, ocultarFilaDeVista: true
-            )
-            .padding(.horizontal, V4Espacio.margen)
-            .padding(.bottom, V4Espacio.s2)
+            if !enAsiento {
+                cabecera(enAsiento: false, en3D: en3D, control: control)
+            }
+            ZStack {
+                MapaDeFicha(
+                    modelo: modelo, alto: nil, disposicion: Self.disposicion, pedirEspera: pedirEspera,
+                    enPantallaCompleta: true, ocultarFilaDeVista: true, escenaPlena: enAsiento
+                )
+                .padding(.horizontal, enAsiento ? 0 : V4Espacio.margen)
+                .padding(.bottom, enAsiento ? 0 : V4Espacio.s2)
+                .ignoresSafeArea(edges: enAsiento ? Edge.Set.top : Edge.Set())
+                if enAsiento {
+                    V4AsientoMandos(modelo: modelo, control: control)
+                    VStack(spacing: 0) {
+                        V4AsientoSuperior(alVerGeneral: { control.verRecinto() })
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
             if enAsiento {
-                PanelDesdeTuAsiento(modelo: modelo, control: control)
+                V4AsientoPanel(modelo: modelo, control: control)
             } else {
                 V4MapaCapas(
                     control: control, en3D: en3D, conAsiento: modelo.puedeVer3D && !modelo.asientosElegidos.isEmpty,
@@ -97,7 +111,8 @@ struct MapaPantallaCompleta: View {
                 Color.clear.frame(height: BtHojaAltura.reposo)
             }
         }
-        .background(c.bg.ignoresSafeArea())
+        .background((enAsiento ? V4Negro.boleto : c.bg).ignoresSafeArea())
+        .preferredColorScheme((enAsiento && !piel.oscura) ? ColorScheme.dark : nil)
         .environment(\.v4Tinte, tinte)
         .task {
             // La hoja se pone cuando la pantalla ya terminó de abrirse; presentar las dos a la vez la deja sin abrir.

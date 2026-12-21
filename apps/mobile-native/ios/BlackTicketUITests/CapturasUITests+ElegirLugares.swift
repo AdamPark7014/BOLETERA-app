@@ -79,6 +79,13 @@ extension CapturasUITests {
     /// Cierra el mapa a pantalla completa (desde «Desde tu asiento» hacen falta dos toques: primero vuelve a la vista general).
     func salirDelMapaCompleto() {
         for _ in 0..<4 {
+            // En «Desde tu asiento» (v4) no hay flecha de volver: «Vista general» (arriba) regresa al recinto entero.
+            let vistaGeneral = porId("desde-asiento.vista-general")
+            if vistaGeneral.exists, vistaGeneral.tocable {
+                tocarDelMapa(vistaGeneral)
+                pausa(1.6)
+                continue
+            }
             let cerrar = porId("mapa.completo.cerrar")
             guard cerrar.exists else { return }
             if !cerrar.tocable { moverLaHojaDelMapa(haciaArriba: false) }
