@@ -44,4 +44,27 @@ final class Vista3DFichaTests: XCTestCase {
         vista.cerrar()
         XCTAssertNil(vista.aviso)
     }
+
+    // MARK: Volver del mapa a pantalla completa (el 3D de la ficha tiene que dibujarse otra vez)
+
+    func testSoloSeRehaceElControlSiHayUnVisorConDatos() {
+        XCTAssertTrue(Vista3DDeFicha.debeRehacerElControl(activa: true, hayDatos: true))
+        XCTAssertFalse(Vista3DDeFicha.debeRehacerElControl(activa: true, hayDatos: false), "todavía armando: nada que rearmar")
+        XCTAssertFalse(Vista3DDeFicha.debeRehacerElControl(activa: false, hayDatos: true))
+        XCTAssertFalse(Vista3DDeFicha.debeRehacerElControl(activa: false, hayDatos: false))
+    }
+
+    func testAbrirYCerrarElMapaCompletoSinVisorNoTocaElControlYMarcaLaPantalla() {
+        let vista = Vista3DDeFicha()
+        vista.recordar(evento: Data("{}".utf8), eventId: "e1")
+        let antes: ControlVisor3D = vista.control
+        vista.fijarPantallaCompleta(true)
+        XCTAssertTrue(vista.enPantallaCompleta)
+        XCTAssertTrue(vista.control === antes, "sin visor a la vista no hay nada que rehacer")
+        // Repetir el mismo aviso no cambia nada.
+        vista.fijarPantallaCompleta(true)
+        vista.fijarPantallaCompleta(false)
+        XCTAssertFalse(vista.enPantallaCompleta)
+        XCTAssertTrue(vista.control === antes)
+    }
 }

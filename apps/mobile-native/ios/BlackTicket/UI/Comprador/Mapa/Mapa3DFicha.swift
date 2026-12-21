@@ -110,11 +110,20 @@ final class Vista3DDeFicha {
 
     /// La pantalla completa del mapa se abrió o se cerró. Con ella abierta, el visor de la ficha se suelta (libera la escena); al
     /// volver se arma otra vez, con su estado limpio (la página anterior ya no existe).
+    ///
+    /// En cada cambio el control es NUEVO, no el mismo «reintentado»: `reintentar()` no borra el modo («Desde tu asiento» de la pantalla
+    /// completa se colaba a la ficha), la capa ni la calidad, y reusar el control de una página que ya no existe dejaba a la ficha con
+    /// el estado del visor anterior. Quien llama avisa del cierre cuando la pantalla completa YA terminó de irse (`onDismiss`).
     func fijarPantallaCompleta(_ abierta: Bool) {
         guard enPantallaCompleta != abierta else { return }
         enPantallaCompleta = abierta
-        if activa, datos != nil { control.reintentar() }
+        guard Self.debeRehacerElControl(activa: activa, hayDatos: datos != nil) else { return }
+        control = ControlVisor3D()
+        DiagnosticoVisor3D.compartido.anotar("[app] control nuevo del visor al \(abierta ? "abrir" : "cerrar") el mapa completo")
     }
+
+    /// Solo hay un visor que rearmar si el 3D está a la vista y ya tenía sus datos.
+    static func debeRehacerElControl(activa: Bool, hayDatos: Bool) -> Bool { activa && hayDatos }
 
     /// Este teléfono no puede dibujar el 3D (sin WebGL): se vuelve al plano y no se ofrece otra vez en esta ficha, sin avisos de error.
     func retirar() {

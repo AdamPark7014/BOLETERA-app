@@ -165,8 +165,6 @@ struct EventoContenido: View {
     /// Dónde termina el cartel en la pantalla (y global, en pt) mientras la franja ya está puesta pero el cartel todavía asoma bajo
     /// ella: la franja baja hasta ahí para tapar ese resto (en Marfil quedaba una cinta negra de ~10 pt bajo la franja).
     @State private var bajoDelHeroe: CGFloat = 0
-    /// Armar otra vez el 3D de la ficha tras cerrar el mapa completo (se cancela si se vuelve a abrir).
-    @State private var tareaDeCierreDelMapa: Task<Void, Never>?
 
     private var puedeElegir: Bool {
         if case .libre = modelo.fila { return true }
@@ -282,28 +280,17 @@ struct EventoContenido: View {
         .sheet(item: $espera) { (peticion: EsperaPeticion) in
             EventoListaEsperaHoja(evento: evento, oferta: peticion.oferta, cantidad: modelo.cantidad)
         }
-        .fullScreenCover(isPresented: $mapaCompleto) {
+        // Mientras la pantalla completa está abierta, el visor 3D de la ficha se suelta; al volver se arma de nuevo, con un control NUEVO.
+        // `onDismiss` avisa cuando la pantalla completa YA terminó de irse: el visor de la ficha nace con su tamaño real y no a mitad de la
+        // animación (sin tamaño, o peleando el contexto WebGL con el visor que se desarma), que era lo que dejaba la ficha en «El 3D no se
+        // dibujó bien en este teléfono». Sin relojes: no depende de lo rápido o lento que sea el teléfono.
+        .fullScreenCover(isPresented: $mapaCompleto, onDismiss: { modelo.vista3D.fijarPantallaCompleta(false) }) {
             MapaPantallaCompleta(modelo: modelo, evento: evento)
         }
-        // Mientras la pantalla completa está abierta, el visor 3D de la ficha se suelta; al volver se arma de nuevo. Al CERRAR se espera a
-        // que la pantalla completa termine de irse: si el visor de la ficha se armaba a mitad de la animación nacía sin tamaño (lienzo de
-        // 300×150) o se le quitaba el contexto WebGL y la ficha decía «El 3D no se dibujó bien en este teléfono».
         .onChange(of: mapaCompleto) { _, abierta in
-            tareaDeCierreDelMapa?.cancel()
-            if abierta {
-                modelo.vista3D.fijarPantallaCompleta(true)
-            } else {
-                tareaDeCierreDelMapa = Task { @MainActor in
-                    try? await Task.sleep(nanoseconds: Self.esperaAlCerrarElMapa)
-                    guard !Task.isCancelled, !mapaCompleto else { return }
-                    modelo.vista3D.fijarPantallaCompleta(false)
-                }
-            }
+            if abierta { modelo.vista3D.fijarPantallaCompleta(true) }
         }
     }
-
-    /// Lo que tarda en irse la pantalla completa (la animación del sistema dura ~0.4 s) antes de armar otra vez el 3D de la ficha.
-    private static let esperaAlCerrarElMapa: UInt64 = 550_000_000
 
     /// El mapa completo se puede abrir desde «Elegir lugares»: hay 3D en la ficha o el plano ya cargó.
     private var puedeAbrirMapaCompleto: Bool {
