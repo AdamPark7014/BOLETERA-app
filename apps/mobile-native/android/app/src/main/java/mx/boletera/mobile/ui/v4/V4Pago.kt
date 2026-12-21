@@ -76,12 +76,14 @@ import mx.boletera.mobile.data.AvisoDePago
 import mx.boletera.mobile.data.BuyerApi
 import mx.boletera.mobile.data.BuyerTypeChoice
 import mx.boletera.mobile.data.CartQuote
+import mx.boletera.mobile.data.ConflictoDeOrden
 import mx.boletera.mobile.data.CreatedOrder
 import mx.boletera.mobile.data.PaymentAction
 import mx.boletera.mobile.data.PaymentConfig
 import mx.boletera.mobile.data.ResultadoDeCodigo
 import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.data.UsoArte
+import mx.boletera.mobile.data.avisoDeConflicto
 import mx.boletera.mobile.data.avisoDeFalloDePago
 import mx.boletera.mobile.data.correoPlausible
 import mx.boletera.mobile.data.cotizacionImpideElPago
@@ -130,6 +132,10 @@ fun V4PagoScreen(
     onRecotizar: () -> Unit = {},
     /** Forma de pago y meses que la persona tiene elegidos: la cotización los lleva y se recalcula al cambiarlos. */
     onPago: (metodo: String, meses: Int?) -> Unit = { _, _ -> },
+    /** Un 409 con código estable al crear la orden (lugares en otra orden, el total cambió): manda sobre `error`. */
+    conflicto: ConflictoDeOrden? = null,
+    /** «Continuar mi compra»: retoma la orden propia que el servidor devolvió en el 409. */
+    onContinuarCompra: () -> Unit = {},
     eventDetail: String = "",
     eventId: String? = null,
     codigoPromo: String? = null,
@@ -323,8 +329,9 @@ fun V4PagoScreen(
                 faltanDatos = name.isBlank() || !correoPlausible(email),
                 conMeses = mostrarMsi && installments > 1,
                 meses = installments,
-                fallo = avisoDeFalloDePago(error),
+                fallo = conflicto?.let { avisoDeConflicto(it) { monto -> precio(monto) } } ?: avisoDeFalloDePago(error),
                 onVolver = onVolver,
+                onContinuarCompra = onContinuarCompra,
                 onPagar = {
                     val ahoraMs = System.currentTimeMillis()
                     if (!listoParaPagar || toqueRepetido(ahoraMs, ultimoToque)) return@V4PagoPie
@@ -1088,6 +1095,7 @@ private fun V4PagoPie(
     meses: Int,
     fallo: AvisoDePago?,
     onVolver: () -> Unit,
+    onContinuarCompra: () -> Unit,
     onPagar: () -> Unit,
 ) {
     val c = LocalV4.current
@@ -1111,18 +1119,22 @@ private fun V4PagoPie(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(V4Dim.RMd))
-                        .background(c.badBg)
+                        .background(if (fallo.soloAviso) c.warnBg else c.badBg)
                         .padding(16.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    val tono = if (fallo.soloAviso) c.warn else c.bad
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        V4Icono(V4Gl.WarningOctagonFill, c.bad, tam = 20.dp)
-                        Text(fallo.titulo, color = c.bad, style = V4Letra.Strong, modifier = Modifier.weight(1f))
+                        V4Icono(if (fallo.soloAviso) V4Gl.WarningFill else V4Gl.WarningOctagonFill, tono, tam = 20.dp)
+                        Text(fallo.titulo, color = tono, style = V4Letra.Strong, modifier = Modifier.weight(1f))
                     }
                     Text(fallo.detalle, color = c.tx, style = V4Letra.Body)
+                    if (fallo.continuarCompra) {
+                        V4Boton("Continuar mi compra", onClick = onContinuarCompra, alto = V4Dim.Tap)
+                    }
                     if (fallo.elegirDeNuevo) {
-                        V4Boton("Elegir lugares de nuevo", onClick = onVolver, estilo = V4EstiloBoton.Secundario, alto = V4Dim.Tap)
+                        V4Boton(fallo.etiquetaElegir, onClick = onVolver, estilo = V4EstiloBoton.Secundario, alto = V4Dim.Tap)
                     }
                 }
             }

@@ -1,0 +1,86 @@
+package mx.boletera.mobile.data
+
+import org.json.JSONObject
+
+/**
+ * Los dos 409 de «crear orden» que se deciden por `code`, nunca por el texto (paridad con `lib/tienda/conflicto-orden.ts` de la web):
+ *
+ *  · [HOLDS_IN_ANOTHER_ORDER]: los lugares ya están en otra compra en curso. Solo si el API comprobó que quien pide es el mismo
+ *    comprador agrega `resume` (su orden, con un accessToken nuevo); sin prueba no trae nada de la orden ajena y se dice «Alguien
+ *    más está comprando estos lugares».
+ *  · [ORDER_TOTAL_CHANGED]: el total real es mayor que el que la persona aprobó (`expectedTotal`). No se creó ni se canceló nada:
+ *    se le enseña antes y ahora y se le pide confirmar. Nunca se cobra solo.
+ */
+const val HOLDS_IN_ANOTHER_ORDER = "HOLDS_IN_ANOTHER_ORDER"
+const val ORDER_TOTAL_CHANGED = "ORDER_TOTAL_CHANGED"
+
+/** La compra propia que sigue en curso. Se retoma como si se acabara de crear: banco, referencia SPEI u OXXO. */
+data class OrdenARetomar(
+    val publicId: String,
+    val accessToken: String?,
+    val paymentAction: PaymentAction?,
+) {
+    fun comoOrdenCreada() = CreatedOrder(publicId = publicId, accessToken = accessToken, totalAmount = null, paymentAction = paymentAction)
+}
+
+sealed interface ConflictoDeOrden {
+    /** `retomar == null`: son de alguien más (o no se pudo comprobar de quién son). */
+    data class LugaresEnOtraOrden(val retomar: OrdenARetomar?) : ConflictoDeOrden
+
+    data class TotalCambio(val esperado: Double, val total: Double, val moneda: String?) : ConflictoDeOrden
+}
+
+private fun JSONObject.textoONulo(clave: String): String? = optStringOrNull(clave)?.trim()?.takeIf { it.isNotEmpty() }
+
+private fun JSONObject.monto(clave: String): Double? {
+    if (!has(clave) || isNull(clave)) return null
+    val v = opt(clave)
+    val n = when (v) {
+        is Number -> v.toDouble()
+        is String -> if (v.isBlank()) return null else v.trim().toDoubleOrNull()
+        else -> null
+    }
+    return n?.takeIf { it.isFinite() }
+}
+
+/** Lee el cuerpo de un error HTTP. `null` = no es uno de estos dos casos (se sigue con el error genérico). */
+fun interpretarConflictoDeOrden(codigoHttp: Int, cuerpo: String?): ConflictoDeOrden? {
+    if (codigoHttp != 409 || cuerpo.isNullOrBlank()) return null
+    val o = runCatching { JSONObject(cuerpo) }.getOrNull() ?: return null
+    return when (o.textoONulo("code")) {
+        HOLDS_IN_ANOTHER_ORDER -> {
+            val resume = o.optJSONObject("resume")
+            val publicId = resume?.textoONulo("publicId")
+            if (resume == null || publicId == null) {
+                ConflictoDeOrden.LugaresEnOtraOrden(null)
+            } else {
+                val accion = resume.optJSONObject("paymentAction")
+                val meta = accion?.optJSONObject("metadata")
+                ConflictoDeOrden.LugaresEnOtraOrden(
+                    OrdenARetomar(
+                        publicId = publicId,
+                        accessToken = resume.textoONulo("accessToken"),
+                        paymentAction = accion?.let {
+                            PaymentAction(
+                                gateway = it.textoONulo("gateway"),
+                                intentId = it.textoONulo("intentId"),
+                                redirectUrl = it.textoONulo("redirectUrl"),
+                                reference = it.textoONulo("reference"),
+                                clabe = meta?.textoONulo("clabe"),
+                                concept = meta?.textoONulo("concept"),
+                                status = it.textoONulo("status"),
+                            )
+                        },
+                    ),
+                )
+            }
+        }
+        ORDER_TOTAL_CHANGED -> {
+            val esperado = o.monto("expectedTotal")
+            val total = o.monto("total")
+            // Sin los dos importes no se puede enseñar «antes y ahora»: queda el error genérico, que tampoco cobra.
+            if (esperado == null || total == null) null else ConflictoDeOrden.TotalCambio(esperado, total, o.textoONulo("currency"))
+        }
+        else -> null
+    }
+}

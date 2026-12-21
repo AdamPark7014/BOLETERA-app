@@ -745,6 +745,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                                 defaultEmail = vm.session.userEmail().orEmpty(),
                                 busy = chk.busy,
                                 error = chk.error,
+                                conflicto = chk.conflicto,
+                                onContinuarCompra = vm::continuarCompraEnCurso,
                                 lastOrder = chk.lastOrder,
                                 onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
                                 onVolver = { nav.popBackStack() },
@@ -784,6 +786,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             defaultEmail = vm.session.userEmail().orEmpty(),
                             busy = chk.busy,
                             error = chk.error,
+                            conflicto = chk.conflicto,
+                            onContinuarCompra = vm::continuarCompraEnCurso,
                             lastOrder = chk.lastOrder,
                             onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
                             onVolver = { nav.popBackStack() },
@@ -1256,6 +1260,8 @@ data class CheckoutState(
     val meses: Int? = null,
     val busy: Boolean = false,
     val error: String? = null,
+    /** Un 409 con código estable al crear la orden (lugares en otra orden, el total cambió): manda sobre `error`. */
+    val conflicto: ConflictoDeOrden? = null,
     val lastOrder: CreatedOrder? = null,
     /** Boletos apartados (uno por apartado): lo que se reparte entre general y tipos. */
     val quantity: Int = 0,
@@ -2540,7 +2546,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         if (!candadoDePago.tomar()) return
         viewModelScope.launch {
             var ordenCreada = false
-            _checkout.value = _checkout.value.copy(busy = true, error = null)
+            _checkout.value = _checkout.value.copy(busy = true, error = null, conflicto = null)
             try {
                 val order = buyer.createOrder(
                     eventId = c.eventId,
@@ -2569,14 +2575,31 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 }
                 _checkout.value = _checkout.value.copy(busy = false, lastOrder = order)
             } catch (e: Exception) {
-                _checkout.value = _checkout.value.copy(
-                    busy = false,
-                    error = textoDeFalloDePago(e),
-                )
+                val conflicto = (e as? ApiException)?.let { interpretarConflictoDeOrden(it.code, it.body) }
+                _checkout.value = if (conflicto != null) {
+                    // 409 con código: no es un apartado vencido ni una falla de señal. Los lugares siguen siendo de esta persona.
+                    val total = (conflicto as? ConflictoDeOrden.TotalCambio)?.total
+                    _checkout.value.copy(busy = false, error = null, conflicto = conflicto, estimatedTotal = total ?: _checkout.value.estimatedTotal)
+                } else {
+                    _checkout.value.copy(busy = false, error = textoDeFalloDePago(e))
+                }
+                // El total cambió: se vuelve a cotizar para que el desglose diga lo mismo que el total nuevo. No se cobra solo.
+                if (conflicto is ConflictoDeOrden.TotalCambio) cotizar()
             } finally {
                 if (!ordenCreada) candadoDePago.soltar()
             }
         }
+    }
+
+    /**
+     * «Continuar mi compra»: la orden propia que el servidor devolvió en el 409 se retoma como si se acabara de crear (banco,
+     * referencia SPEI u OXXO). No se crea otra: el candado de pago se queda puesto, como cuando una orden se crea.
+     */
+    fun continuarCompraEnCurso() {
+        val c = _checkout.value
+        val retomar = (c.conflicto as? ConflictoDeOrden.LugaresEnOtraOrden)?.retomar ?: return
+        candadoDePago.tomar()
+        _checkout.value = c.copy(busy = false, error = null, conflicto = null, lastOrder = retomar.comoOrdenCreada())
     }
 
     /** Anuncios de reventa; con `eventId` solo los de ese evento (viene de la ficha del evento). */

@@ -114,11 +114,39 @@ fun toqueRepetido(ahoraMs: Long, ultimoToqueMs: Long?, ventanaMs: Long = 2_000L)
 
 /* ── Cuando el pago falla ── */
 
-enum class CausaDePago { APARTADO_VENCIDO, TARJETA_RECHAZADA, SIN_SENAL, SESION, OTRA }
+enum class CausaDePago { APARTADO_VENCIDO, TARJETA_RECHAZADA, SIN_SENAL, SESION, LUGARES_EN_OTRA_ORDEN, COMPRA_EN_CURSO, TOTAL_CAMBIO, OTRA }
 
-/** Lo que se le dice a la persona y qué sigue. `elegirDeNuevo` = el camino es volver a elegir lugares, no reintentar. */
+/**
+ * Lo que se le dice a la persona y qué sigue. `elegirDeNuevo` = el camino es volver a elegir lugares, no reintentar;
+ * `continuarCompra` = una compra propia sigue en curso y se retoma; `soloAviso` = no es una falla (el total cambió): se ve en
+ * amarillo y el mismo botón de pagar confirma.
+ */
 data class AvisoDePago(val causa: CausaDePago, val titulo: String, val detalle: String) {
-    val elegirDeNuevo: Boolean get() = causa == CausaDePago.APARTADO_VENCIDO
+    val elegirDeNuevo: Boolean get() = causa == CausaDePago.APARTADO_VENCIDO || causa == CausaDePago.LUGARES_EN_OTRA_ORDEN
+    val continuarCompra: Boolean get() = causa == CausaDePago.COMPRA_EN_CURSO
+    val soloAviso: Boolean get() = causa == CausaDePago.TOTAL_CAMBIO
+
+    /** El texto del botón que lleva a elegir lugares. */
+    val etiquetaElegir: String get() = if (causa == CausaDePago.LUGARES_EN_OTRA_ORDEN) "Elegir otros lugares" else "Elegir lugares de nuevo"
+}
+
+/**
+ * El aviso de un 409 con código estable. Mismos textos que la web (`api-errors.ts`): una compra propia en curso se continúa; si los
+ * lugares son de alguien más se eligen otros; si el total cambió se enseña el antes y el ahora y se pide tocar Pagar otra vez.
+ */
+fun avisoDeConflicto(c: ConflictoDeOrden, dinero: (Double) -> String): AvisoDePago = when (c) {
+    is ConflictoDeOrden.LugaresEnOtraOrden ->
+        if (c.retomar != null) {
+            AvisoDePago(CausaDePago.COMPRA_EN_CURSO, "Ya tienes una compra en proceso", "Continúa con ella para no perder tus lugares.")
+        } else {
+            AvisoDePago(CausaDePago.LUGARES_EN_OTRA_ORDEN, "Alguien más está comprando estos lugares", "Elige otros para continuar.")
+        }
+    is ConflictoDeOrden.TotalCambio ->
+        AvisoDePago(
+            CausaDePago.TOTAL_CAMBIO,
+            "El total cambió",
+            "Antes ${dinero(c.esperado)}, ahora ${dinero(c.total)}. Revisa el importe y toca Pagar otra vez para confirmar.",
+        )
 }
 
 /**

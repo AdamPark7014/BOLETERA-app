@@ -475,6 +475,8 @@ class BuyerApi(
         buyerTypes: List<BuyerTypeLine> = emptyList(),
         /** Cupón ya validado con [validarCodigo]; el servidor lo vuelve a revisar al crear la orden. */
         promotionCode: String? = null,
+        /** El total que la persona está viendo y aprobó: si el real es mayor, el servidor responde 409 `ORDER_TOTAL_CHANGED` y no cobra. */
+        expectedTotal: Double? = null,
     ): CreatedOrder {
         val body = JSONObject()
             .put("eventId", eventId)
@@ -487,6 +489,7 @@ class BuyerApi(
         if (buyerTypes.isNotEmpty()) body.put("buyerTypes", buyerTypesJson(buyerTypes))
         if (!buyerPhone.isNullOrBlank()) body.put("buyerPhone", buyerPhone.trim())
         if (!promotionCode.isNullOrBlank()) body.put("promotionCode", promotionCode.trim())
+        if (expectedTotal != null && expectedTotal > 0.0) body.put("expectedTotal", expectedTotal)
         if (paymentMethod == "CARD" && installments != null && installments > 1) {
             body.put("installments", installments)
         }

@@ -42,9 +42,11 @@ import kotlinx.coroutines.delay
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.BuyerTypeChoice
 import mx.boletera.mobile.data.CartQuote
+import mx.boletera.mobile.data.ConflictoDeOrden
 import mx.boletera.mobile.data.CreatedOrder
 import mx.boletera.mobile.data.PaymentAction
 import mx.boletera.mobile.data.PaymentConfig
+import mx.boletera.mobile.data.avisoDeConflicto
 import mx.boletera.mobile.data.avisoDeFalloDePago
 import mx.boletera.mobile.data.cotizacionImpideElPago
 import mx.boletera.mobile.data.fraseSegura
@@ -101,6 +103,10 @@ fun CheckoutScreen(
     onRecotizar: () -> Unit = {},
     /** Forma de pago y meses elegidos: la cotización los lleva y se recalcula al cambiarlos. */
     onPago: (metodo: String, meses: Int?) -> Unit = { _, _ -> },
+    /** Un 409 con código estable al crear la orden (lugares en otra orden, el total cambió): manda sobre `error`. */
+    conflicto: ConflictoDeOrden? = null,
+    /** «Continuar mi compra»: retoma la orden propia que el servidor devolvió en el 409. */
+    onContinuarCompra: () -> Unit = {},
     /** «Sáb 20 dic · 8:30 p. m. · Arena CDMX»: fecha y recinto bajo el nombre del evento (COMP-A4-13). */
     eventDetail: String = "",
     /** Con el id del evento aparece «Código de descuento». Sin él (versión vieja de quien llama) el campo no se muestra. */
@@ -409,18 +415,24 @@ fun CheckoutScreen(
             Text("Modo demostración: no se hace ningún cargo real.", color = Marca.Aviso, style = Tipo.Etiqueta)
         }
 
-        avisoDeFalloDePago(error)?.let { aviso ->
+        (conflicto?.let { avisoDeConflicto(it) { monto -> precio(monto) } } ?: avisoDeFalloDePago(error))?.let { aviso ->
+            val tono = if (aviso.soloAviso) Marca.Aviso else Marca.Peligro
             Spacer(Modifier.height(Esp.S))
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Marca.Peligro.copy(alpha = 0.12f))
-                    .border(1.dp, Marca.Peligro.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(Esp.S + Esp.Mini),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(tono.copy(alpha = 0.12f))
+                    .border(1.dp, tono.copy(alpha = 0.5f), RoundedCornerShape(12.dp)).padding(Esp.S + Esp.Mini),
                 verticalArrangement = Arrangement.spacedBy(Esp.Mini),
             ) {
-                Text(aviso.titulo, color = Marca.Peligro, style = Tipo.Cuerpo.seminegrita())
+                Text(aviso.titulo, color = tono, style = Tipo.Cuerpo.seminegrita())
                 Text(aviso.detalle, color = Marca.Tinta, style = Tipo.Secundario)
+                if (aviso.continuarCompra) {
+                    TextButton(onClick = onContinuarCompra, modifier = Modifier.heightIn(min = Alto.Toque)) {
+                        Text("Continuar mi compra", color = Marca.Dorado, style = Tipo.Cuerpo)
+                    }
+                }
                 if (aviso.elegirDeNuevo) {
                     TextButton(onClick = onVolver, modifier = Modifier.heightIn(min = Alto.Toque)) {
-                        Text("Elegir lugares de nuevo", color = Marca.Dorado, style = Tipo.Cuerpo)
+                        Text(aviso.etiquetaElegir, color = Marca.Dorado, style = Tipo.Cuerpo)
                     }
                 }
             }
