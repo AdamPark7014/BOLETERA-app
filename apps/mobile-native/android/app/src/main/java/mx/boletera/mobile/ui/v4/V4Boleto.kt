@@ -94,7 +94,6 @@ import mx.boletera.mobile.ui.comprador.AvisoDeCaptura
 import mx.boletera.mobile.ui.comprador.AvisoDeEvento
 import mx.boletera.mobile.ui.comprador.VisualEvento
 import mx.boletera.mobile.ui.comprador.avisoDeEvento
-import mx.boletera.mobile.ui.comprador.celdasBoleto
 import mx.boletera.mobile.ui.comprador.etiquetaBoleto
 import mx.boletera.mobile.ui.comprador.eventoYaPaso
 import mx.boletera.mobile.ui.comprador.letraGrande
@@ -662,7 +661,7 @@ private fun V4BoletoInactivo(evento: WalletEvent, boleto: WalletTicket, lado: Dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun V4CeldasDelBoleto(boleto: WalletTicket, apretadas: Boolean = false) {
-    val celdas = remember(boleto) { celdasBoleto(boleto.section, boleto.row, boleto.seatNumber, boleto.gate, boleto.buyerType) }
+    val celdas = remember(boleto) { V4BoletoLogica.celdas(boleto.section, boleto.row, boleto.seatNumber, boleto.gate, boleto.buyerType) }
     val celda: @Composable (Pair<String, String>, Modifier) -> Unit = { (etiqueta, valor), m ->
         Column(m.semantics(mergeDescendants = true) { }) {
             Text(etiqueta, color = Color.White.copy(alpha = 0.62f), style = V4Letra.Label, maxLines = 1)
@@ -810,7 +809,7 @@ private fun V4DetallesDelBoleto(evento: WalletEvent, boleto: WalletTicket, vigen
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Ph.ShieldCheck, contentDescription = null, tint = c.goldText, modifier = Modifier.size(22.dp))
                     Text(
-                        "El código se genera en este teléfono. Una captura no sirve: caduca en ${RotatingTicketCode.ROTATION_SECONDS} segundos.",
+                        "El código se genera en ${v4EsteAparato()}. Una captura no sirve: caduca en ${RotatingTicketCode.ROTATION_SECONDS} segundos.",
                         color = c.tx2,
                         style = V4Letra.Meta,
                         modifier = Modifier.weight(1f),

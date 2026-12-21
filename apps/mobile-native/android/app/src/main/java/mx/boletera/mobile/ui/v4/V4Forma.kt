@@ -54,4 +54,8 @@ fun v4Forma(): V4Forma = V4Forma.de(ventana())
 
 /** El ancho de la columna de lectura: 560 dp en teléfono y 704 en tableta (SISTEMA.md §2). Para `V4Tema(ancho = …)`. */
 @Composable
+/** «este teléfono» en un teléfono y «este aparato» en una tableta: el texto no se equivoca de aparato. */
+@Composable
+fun v4EsteAparato(): String = if (v4Forma().esTableta) "este aparato" else "este teléfono"
+
 fun v4AnchoDeLectura(): Dp = if (v4Forma().esTableta) V4Forma.ANCHO_TABLET_V else V4Dim.AnchoLectura

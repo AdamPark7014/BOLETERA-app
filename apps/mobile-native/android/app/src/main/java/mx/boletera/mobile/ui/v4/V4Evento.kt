@@ -807,7 +807,7 @@ private fun V4ContenidoDeElegir(desde: Double?, onElegirLugares: () -> Unit) {
     val c = LocalV4.current
     val precioDesde: @Composable (Modifier) -> Unit = { m ->
         if (desde != null) Column(m) {
-            Text("desde · precio final", color = c.tx3, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal), maxLines = 1)
+            Text("desde", color = c.tx3, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal), maxLines = 1)
             TextoQueSeEncoge(precio(desde), style = V4Letra.FigL, color = c.tx)
         }
     }
@@ -1112,7 +1112,8 @@ private fun V4FichaAncha(
                             }
                         }
                         fechas()
-                        V4CuandoYDonde(event, ahora, onCalendario, onComoLlegar, seguirRecinto, enFila = !tabletaH)
+                        // Acostada la columna mide unos 470 dp: fecha y recinto lado a lado se cortaban («domingo 10 de en…»); van en dos filas.
+                        V4CuandoYDonde(event, ahora, onCalendario, onComoLlegar, seguirRecinto, enFila = false)
                         when {
                             hayVentaEspecial -> venta()
                             tabletaH -> V4ListaDeNiveles(franja, onElegirLugares)

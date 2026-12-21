@@ -18,6 +18,9 @@ class WalletBuyerTypeTest {
         assertEquals("Niño", t.buyerType)
         // El tipo no cambia dónde se sienta: la ubicación sigue siendo la misma.
         assertEquals("Platea · Fila B · Asiento 12", t.ubicacion)
+        // Un boleto de piso («Fila GENERAL · Asiento 1» no dice nada) dice solo «Admisión general».
+        assertEquals("Admisión general", t.copy(section = "General", row = "GENERAL", seatNumber = "1").ubicacion)
+        assertEquals("Pista · Admisión general", t.copy(section = "Pista", row = "GA", seatNumber = "4").ubicacion)
     }
 
     @Test

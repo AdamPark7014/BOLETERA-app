@@ -1,5 +1,8 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.data.esMarcaDeAdmisionGeneral
+import mx.boletera.mobile.ui.comprador.celdasBoleto
+
 /**
  * La lógica pura del Boleto v4 (maqueta 06): los textos de la barra, del anillo del QR y del titular, y cómo se parte el nombre del
  * evento en título y subtítulo. Solo presentación: el QR se firma y se renueva en el teléfono (`RotatingTicketCode`), igual que siempre.
@@ -10,11 +13,32 @@ object V4BoletoLogica {
 
     /** «Platea baja · Fila F»: zona y fila (sin el asiento, que va en su celda). Sin ninguna va el texto completo de siempre. */
     fun ubicacionCorta(zona: String?, fila: String?, respaldo: String): String {
+        // Boleto de piso: «Fila GENERAL» no dice nada; dice solo «Admisión general» (con la zona si la zona dice algo).
+        if (esMarcaDeAdmisionGeneral(fila?.trim()?.takeIf { it.isNotEmpty() })) {
+            val z = zona?.trim()?.takeIf { it.isNotEmpty() && !esMarcaDeAdmisionGeneral(it) }
+            return if (z != null) "$z · Admisión general" else "Admisión general"
+        }
         val partes = listOfNotNull(
             zona?.trim()?.takeIf { it.isNotEmpty() },
             fila?.trim()?.takeIf { it.isNotEmpty() }?.let { "Fila $it" },
         )
         return if (partes.isEmpty()) respaldo else partes.joinToString(" · ")
+    }
+
+    /**
+     * Las celdas de zona, fila y asiento del boleto. Un boleto de piso (fila «GENERAL», «GA»…) no tiene butaca: en lugar de
+     * «Fila GENERAL · Asiento 1» lleva solo «Admisión general» (y la zona si dice algo: «Pista»). Lo demás, como siempre.
+     */
+    fun celdas(zona: String?, fila: String?, asiento: String?, puerta: String?, tipoComprador: String?): List<Pair<String, String>> {
+        val f = fila?.trim().orEmpty()
+        if (f.isEmpty() || !esMarcaDeAdmisionGeneral(f)) return celdasBoleto(zona, fila, asiento, puerta, tipoComprador)
+        val z = zona?.trim()?.takeIf { it.isNotEmpty() && !esMarcaDeAdmisionGeneral(it) }
+        val celdas = mutableListOf<Pair<String, String>>()
+        if (z != null) celdas += "Zona" to z
+        celdas += (if (z != null) "Acceso" else "Entrada") to "Admisión general"
+        if (celdas.size < 3) puerta?.trim()?.takeIf { it.isNotEmpty() }?.let { celdas += "Puerta" to it }
+        if (celdas.size < 3) tipoComprador?.trim()?.takeIf { it.isNotEmpty() }?.let { celdas += "Tipo" to it }
+        return celdas
     }
 
     /** Lo que queda de la ventana del código, de 0 a 1 (1 = recién cambió). El anillo se vacía con esto. */

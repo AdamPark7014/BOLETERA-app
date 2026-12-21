@@ -531,7 +531,6 @@ private fun V4OtroHoy(
     modifier: Modifier = Modifier,
 ) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     val hora = V4InicioBoletoLogica.fechaYHora(otro.inicioMs, V4InicioBoletoLogica.zonaDe(otro.zonaHoraria)).substringAfterLast(" · ", "")
     val linea = listOf(otro.titulo, hora, textoCantidadBoletos(otro.boletos)).filter { it.isNotEmpty() }.joinToString(" · ")
     V4Tarjeta(
@@ -555,7 +554,7 @@ private fun V4OtroHoy(
                 Text(rotulo, color = c.goldText, style = V4Letra.MetaStrong, maxLines = 1)
                 Text(linea, color = c.tx, style = V4Letra.LabelStrong, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             }
-            V4Icono(V4Gl.CaretRight, tinte.ev, tam = 20.dp)
+            V4Icono(V4Gl.CaretRight, c.goldText, tam = 20.dp)
         }
     }
 }

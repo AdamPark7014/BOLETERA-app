@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.data.CatalogEvent
@@ -836,11 +837,13 @@ private fun ColumnScope.V4HojaConZona(
     )
     if (eligeAsientos) {
         // La compra sin elegir asiento: el sistema asigna. Texto, no otro botón principal (la maqueta lleva una sola salida).
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        // Una acción por renglón y 12 dp de aire bajo el botón negro: en dos columnas se partían en dos líneas y lo tocaban.
+        Spacer(Modifier.height(12.dp))
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                Modifier.weight(1f, fill = false).heightIn(min = V4Dim.Tap).clip(RoundedCornerShape(50))
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
                     .clickable(enabled = !cargando, role = Role.Button, onClick = { onComprar(true) })
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -849,16 +852,16 @@ private fun ColumnScope.V4HojaConZona(
                         if (z.cantidad == 1) "Mejor lugar disponible" else "Mejor lugar · ${z.cantidad} juntos",
                         color = tinte.ev,
                         style = V4Letra.Strong,
-                        maxLines = 2,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
             Box(
-                Modifier.weight(1f, fill = false).heightIn(min = V4Dim.Tap).clip(RoundedCornerShape(50))
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
                     .clickable(enabled = !cargando, role = Role.Button, onClick = { onComprar(false) })
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("Lugar libre en la zona", color = c.tx3, style = V4Letra.LabelStrong, maxLines = 2) }
+            ) { Text("Lugar libre en la zona", color = c.tx3, style = V4Letra.LabelStrong, textAlign = TextAlign.Center) }
         }
     }
 }
@@ -939,7 +942,10 @@ private fun V4ListaDeZonas(
     }
     LazyColumn(Modifier.fillMaxWidth().padding(top = 4.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
         niveles.forEach { n ->
-            item(key = "n-${n.nombre}") {
+            // Un nivel con una sola sección que se llama igual que él («VIP» / «VIP») va en un solo renglón: sin encabezado repetido.
+            val unSoloRenglon = n.zonas.size == 1 &&
+                n.zonas[0].oferta?.let { interpretarZona(it).rotulo.trim().equals(n.nombre.trim(), ignoreCase = true) } == true
+            if (!unSoloRenglon) item(key = "n-${n.nombre}") {
                 Row(
                     Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -957,6 +963,7 @@ private fun V4ListaDeZonas(
                 val disponibles = if (z.agotada) "Agotada" else textoDisponibles(o)
                 Row(
                     Modifier
+                        .padding(top = if (unSoloRenglon) 10.dp else 0.dp)
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .clip(RoundedCornerShape(V4Dim.RSm))
@@ -969,6 +976,7 @@ private fun V4ListaDeZonas(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    if (unSoloRenglon) Box(Modifier.size(12.dp).clip(RoundedCornerShape(4.dp)).background(if (z.agotada) c.seatOff else (n.color ?: c.seatOff)))
                     Column(Modifier.weight(1f)) {
                         Text(rotulo, color = if (z.elegible) c.tx else c.tx3, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val linea = listOfNotNull(disponibles, "Visibilidad limitada".takeIf { z.visibilidadLimitada }).joinToString(" · ")

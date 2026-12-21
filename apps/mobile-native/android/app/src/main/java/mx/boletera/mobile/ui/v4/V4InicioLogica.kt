@@ -7,6 +7,7 @@ import mx.boletera.mobile.data.ArteEvento
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Wallet
 import mx.boletera.mobile.data.WalletTicket
+import mx.boletera.mobile.data.esMarcaDeAdmisionGeneral
 import mx.boletera.mobile.ui.comprador.EventoCard
 import mx.boletera.mobile.ui.comprador.agruparBoletos
 import mx.boletera.mobile.ui.comprador.diaYHora
@@ -115,7 +116,8 @@ object V4InicioLogica {
         val secciones = boletos.mapNotNull { it.section?.trim()?.takeIf { s -> s.isNotEmpty() } }.toSet()
         if (secciones.size > 1) return "${secciones.size} zonas"
         val partes = mutableListOf<String>()
-        primero.section?.trim()?.takeIf { it.isNotEmpty() }?.let { partes += it }
+        // «General» + «Admisión general» dice lo mismo dos veces: la zona solo va si dice algo.
+        primero.section?.trim()?.takeIf { it.isNotEmpty() && !(esFilaDeAdmisionGeneral(primero.row) && esMarcaDeAdmisionGeneral(it)) }?.let { partes += it }
         if (esFilaDeAdmisionGeneral(primero.row)) {
             partes += "Admisión general"
         } else {

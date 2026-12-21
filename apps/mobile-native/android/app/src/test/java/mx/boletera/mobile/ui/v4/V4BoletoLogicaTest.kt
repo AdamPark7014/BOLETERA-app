@@ -17,6 +17,24 @@ class V4BoletoLogicaTest {
     }
 
     @Test
+    fun unBoletoDePisoDiceSoloAdmisionGeneralYNoFilaGeneralAsientoUno() {
+        assertEquals("Admisión general", V4BoletoLogica.ubicacionCorta("General", "GENERAL", "General · Fila GENERAL · Asiento 1"))
+        assertEquals("Pista · Admisión general", V4BoletoLogica.ubicacionCorta("Pista", "GA", "x"))
+        assertEquals(listOf("Entrada" to "Admisión general"), V4BoletoLogica.celdas("General", "GENERAL", "1", null, null))
+        assertEquals(
+            listOf("Zona" to "Pista", "Acceso" to "Admisión general", "Puerta" to "3"),
+            V4BoletoLogica.celdas("Pista", "GENERAL", "7", "3", null),
+        )
+        // Con butaca numerada sigue como siempre.
+        assertEquals(
+            listOf("Zona" to "Platea", "Fila" to "B", "Asiento" to "12"),
+            V4BoletoLogica.celdas("Platea", "B", "12", "3", "Niño"),
+        )
+        // Sin fila (ni marca) tampoco se inventa nada: lo de siempre.
+        assertEquals(listOf("Zona" to "General"), V4BoletoLogica.celdas(" ", "", null, null, null))
+    }
+
+    @Test
     fun elAnilloSeVaciaDeUnoACeroSinSalirseDeRango() {
         assertEquals(1f, V4BoletoLogica.avance(15_000, 15), 0.0001f)
         assertEquals(0.5f, V4BoletoLogica.avance(7_500, 15), 0.0001f)

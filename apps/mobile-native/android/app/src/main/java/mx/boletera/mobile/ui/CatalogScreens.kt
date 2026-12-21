@@ -184,10 +184,11 @@ fun EventDetailScreen(
     var enfoque by remember(event.id) { mutableStateOf<EnfoqueMapa?>(null) }
     var pedidosDeEnfoque by remember(event.id) { mutableIntStateOf(0) }
     // Plano o recinto en 3D: la misma vista en la ficha, en el mapa a pantalla completa y en el panel de tableta.
-    // Sin elegir todavía (null), el recinto abre en 3D si lo tiene: es lo que enseña la maqueta. Quien toca «Plano» o «3D» lo decide.
+    // Sin elegir todavía (null), el recinto abre en Plano: el 3D solo entra cuando la persona toca «3D» (Adam, 21-12: un cuadro
+    // negro enorme esperando el primer cuadro del visor no se ve bien). Quien toca «Plano» o «3D» lo decide.
     var elegida3D by rememberSaveable(event.id) { mutableStateOf<Boolean?>(null) }
     val zonasMapa = remember(mapaUi?.mapa, event.offers) { mapaUi?.mapa?.let { construirZonas(it, event.offers) } }
-    val vista3D: Boolean = elegida3D ?: hayVista3D(mapaUi ?: MapaUi.SinMapa, zonasMapa)
+    val vista3D: Boolean = elegida3D ?: false
 
     val offer = selected
     val agotado = event.offers.isEmpty() || event.offers.all { it.agotada }

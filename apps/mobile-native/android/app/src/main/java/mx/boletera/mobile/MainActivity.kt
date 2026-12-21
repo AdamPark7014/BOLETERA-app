@@ -96,6 +96,8 @@ import mx.boletera.mobile.ui.v4.V4AbonoPagoScreen
 import mx.boletera.mobile.ui.v4.V4AbonosScreen
 import mx.boletera.mobile.ui.v4.V4EntradaComprador
 import mx.boletera.mobile.ui.v4.V4RielDelComprador
+import mx.boletera.mobile.ui.v4.V4Paleta
+import mx.boletera.mobile.ui.v4.V4
 import mx.boletera.mobile.ui.comun.inicialesDe
 import mx.boletera.mobile.ui.v4.V4EsperaScreen
 import mx.boletera.mobile.ui.v4.V4HojaDeTransferencia
@@ -205,6 +207,17 @@ private sealed class Tab(val route: String) {
 
 /** Pestañas del comprador que ya se ven con el diseño v4 (barra inferior incluida). Crece conforme se aprueba cada pantalla. */
 private val PESTANAS_V4 = setOf(Tab.Inicio.route, Tab.Buscar.route, Tab.Boletos.route, Tab.Perfil.route)
+
+/** Las subpantallas de Perfil: en tableta y teléfono acostado conservan el riel con «Perfil» marcado. */
+private val SUBPANTALLAS_DE_PERFIL = setOf("guardados", "compras", "datos", "ajustes", "acerca", "licencias", "transferencias")
+
+/**
+ * Las pantallas que ya se dibujan con su propio fondo v4 (Marfil o Noche) pero que no son «a sangre»: el margen de la barra de
+ * estado lo pone el Scaffold y debe ser del mismo color que la pantalla (no el crema de siempre).
+ */
+private fun esPantallaV4ConMargen(ruta: String): Boolean =
+    ruta in SUBPANTALLAS_DE_PERFIL || ruta.startsWith("espera/") || ruta.startsWith("abonos") || ruta.startsWith("abono-pago/") ||
+        ruta.startsWith("reventa")
 
 /** Ficha del evento; `oferta` y `cantidad` solo llegan desde el aviso de la lista de espera. */
 private const val RUTA_EVENTO = "evento/{slug}?oferta={oferta}&cantidad={cantidad}"
@@ -394,8 +407,11 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     val asangre = route == Tab.Inicio.route || route == Tab.Buscar.route || route == Tab.Boletos.route || route == Tab.Perfil.route || route.startsWith("evento/") || route.startsWith("boleto/")
     // El Pago v4 va a sangre de arriba abajo (barra de estado, de navegación y teclado los resuelve él mismo, también la confirmación).
     val pagoV4 = route == "checkout"
+    // El margen de la barra de estado de las subpantallas v4 lleva el mismo color que su fondo (antes quedaba crema sobre gris).
+    val v4Oscuro = V4.oscuro()
+    val fondoDelMarco = if (esPantallaV4ConMargen(route)) (if (v4Oscuro) V4Paleta.Noche.bg else V4Paleta.Marfil.bg) else Marca.Fondo
     Scaffold(
-        containerColor = Marca.Fondo,
+        containerColor = fondoDelMarco,
         contentWindowInsets = if (pagoV4) {
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
         } else if (asangre) {
@@ -416,7 +432,14 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad)) {
         Row(Modifier.fillMaxSize()) {
         // El boleto de una compra (QR grande) también lleva el riel, con Boletos marcado: así lo dibujan las maquetas 93.
-        val rutaDelRiel = if (route.startsWith("boleto/")) Tab.Boletos.route else route
+        // Las subpantallas de Perfil lo llevan con «Perfil» marcado; la reventa, con la pestaña desde la que se llegó.
+        val rutaDelRiel = when {
+            route.startsWith("boleto/") -> Tab.Boletos.route
+            route in SUBPANTALLAS_DE_PERFIL || route.startsWith("abonos") -> Tab.Perfil.route
+            route.startsWith("reventa") ->
+                if (nav.previousBackStackEntry?.destination?.route == Tab.Boletos.route) Tab.Boletos.route else Tab.Perfil.route
+            else -> route
+        }
         if ((showBar || rutaDelRiel != route) && horizontal) {
             // Tableta y teléfono acostado: el riel flotante del diseño v4 (Inicio · Buscar · Boletos · Perfil, con el globo de Boletos).
             if (rutaDelRiel in PESTANAS_V4) {

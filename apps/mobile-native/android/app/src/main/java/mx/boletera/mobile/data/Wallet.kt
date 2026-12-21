@@ -29,16 +29,32 @@ data class WalletTicket(
     /** Tipo de comprador («Niño», «INAPAM»); null = boleto general. */
     val buyerType: String? = null,
 ) {
-    /** "Platea · Fila B · Asiento 12", saltando lo que no aplique. */
+    /**
+     * "Platea · Fila B · Asiento 12", saltando lo que no aplique. Un boleto de piso (fila «GENERAL», «GA», «-»…) no tiene
+     * butaca: «Fila GENERAL · Asiento 1» no dice nada, así que dice solo «Admisión general» (con su zona si la zona dice algo).
+     */
     val ubicacion: String
-        get() = listOfNotNull(
-            section?.takeIf { it.isNotBlank() },
-            row?.takeIf { it.isNotBlank() }?.let { "Fila $it" },
-            seatNumber?.takeIf { it.isNotBlank() }?.let { "Asiento $it" },
-        ).joinToString(" · ").ifBlank { "Admisión general" }
+        get() {
+            val zona = section?.trim()?.takeIf { it.isNotEmpty() }
+            val fila = row?.trim()?.takeIf { it.isNotEmpty() }
+            if (fila != null && esMarcaDeAdmisionGeneral(fila)) {
+                return if (zona != null && !esMarcaDeAdmisionGeneral(zona)) "$zona · Admisión general" else "Admisión general"
+            }
+            return listOfNotNull(
+                zona,
+                fila?.let { "Fila $it" },
+                seatNumber?.takeIf { it.isNotBlank() }?.let { "Asiento $it" },
+            ).joinToString(" · ").ifBlank { "Admisión general" }
+        }
 
     val esUtilizable: Boolean
         get() = status.equals("SOLD", ignoreCase = true)
+}
+
+/** Las marcas con que el API nombra el piso en la fila o en la zona: «GENERAL», «GA», «-», «N/A», «Admisión general». */
+internal fun esMarcaDeAdmisionGeneral(texto: String?): Boolean {
+    val t = texto?.trim()?.lowercase(java.util.Locale.forLanguageTag("es-MX")).orEmpty()
+    return t == "general" || t == "ga" || t == "-" || t == "n/a" || t == "admisión general" || t == "admision general"
 }
 
 data class WalletEvent(

@@ -418,7 +418,7 @@ private fun V4TarjetaDeBoletos(
                 )
                 if (sePuedeQuitar) {
                     DropdownMenuItem(
-                        text = { Text("Quitar de este teléfono", color = c.tx, style = V4Letra.Body) },
+                        text = { Text("Quitar de ${v4EsteAparato()}", color = c.tx, style = V4Letra.Body) },
                         onClick = { menu = false; onOlvidar(primero.cartera.publicId) },
                     )
                 }
@@ -568,7 +568,7 @@ private fun V4AgregarOrden(cargando: Boolean, onAgregar: (String) -> Unit) {
     ) {
         Text("Agregar con código de orden", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
         Text(
-            "Si compraste sin cuenta, el código viene en el correo de tu orden. Al agregarlo, el boleto queda en este teléfono.",
+            "Si compraste sin cuenta, el código viene en el correo de tu orden. Al agregarlo, el boleto queda en ${v4EsteAparato()}.",
             color = c.tx2,
             style = V4Letra.Body,
         )

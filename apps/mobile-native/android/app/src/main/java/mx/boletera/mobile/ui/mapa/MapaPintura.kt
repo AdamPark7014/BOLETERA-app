@@ -101,18 +101,16 @@ internal class PinturaMapa(
     /**
      * Las formas del letrero de cada zona, de la más completa a la más corta. El precio ya NO va en el plano (capataz r3,
      * M-03): vive en la leyenda de colores, en la hoja de la zona y en la lista; así el rótulo es corto y cabe.
-     * Solo «Agotada» acompaña al nombre, porque es un estado que no debe depender del color.
+     * Una zona agotada lo dice con la palabra «Agotado» (un estado no puede depender del color) y en UNA sola línea: en dos
+     * («Balcón» y «Agotada» una bajo la otra) se salía de la píldora.
      */
     val variantes: List<List<VarianteMedida>> = zonas.zonas.map { z ->
         val relleno = 10f * d
-        val estado = if (z.agotada) "Agotada" else null
+        val estado = if (z.agotada) "Agotado" else null
         // SISTEMA-V2 §5.3: la píldora de cada zona dice su precio («$1,380»); el nombre completo vive en la hoja de abajo.
         val precioCorto = z.oferta?.takeIf { !z.agotada }?.let { "$" + mx.boletera.mobile.data.miles(Math.round(it.allInPrice).toInt()) }
-        fun forma(nombre: String, conEstado: Boolean): VarianteMedida {
-            val capas = buildList {
-                add(medir(nombre, estiloNombre))
-                if (conEstado && estado != null) add(medir(estado, estiloPrecio))
-            }
+        fun forma(nombre: String, @Suppress("UNUSED_PARAMETER") conEstado: Boolean): VarianteMedida {
+            val capas = listOf(medir(nombre, estiloNombre))
             val ancho = capas.maxOf { it.size.width.toFloat() } + relleno
             val alto = capas.sumOf { it.size.height } + relleno * 0.5f
             return VarianteMedida(capas, VarianteLetrero(capas.map { it.layoutInput.text.text }, ancho, alto))
@@ -120,11 +118,13 @@ internal class PinturaMapa(
         val corto = z.nombreCorto
         buildList {
             if (precioCorto != null) add(forma(precioCorto, false))
-            if (estado != null) add(forma(z.nombre, true))
-            add(forma(z.nombre, false))
-            if (corto != z.nombre) {
-                if (estado != null) add(forma(corto, true))
-                add(forma(corto, false))
+            if (estado != null) {
+                add(forma("${z.nombre} · $estado", false))
+                if (corto != z.nombre) add(forma("$corto · $estado", false))
+                add(forma(estado, false))
+            } else {
+                add(forma(z.nombre, false))
+                if (corto != z.nombre) add(forma(corto, false))
             }
         }
     }

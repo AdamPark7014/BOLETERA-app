@@ -291,7 +291,7 @@ private fun LazyListScope.enReposo(
     if (hayDondeBuscar && recientes.isNotEmpty()) {
         item(key = "recientes") {
             Column(Modifier.padding(horizontal = V4Dim.Pad)) {
-                V4Seccion("Recientes", accion = "Borrar", onAccion = onBorrarRecientes)
+                V4Seccion("Recientes", accion = "Borrar", onAccion = onBorrarRecientes, colorAccion = LocalV4.current.goldText)
                 Spacer(Modifier.height(4.dp))
                 recientes.forEachIndexed { i, frase ->
                     V4FraseTocable(

@@ -56,6 +56,8 @@ class V4InicioLogicaTest {
         assertEquals("3 zonas", V4InicioLogica.ubicacion(listOf(boleto("a", "VIP"), boleto("b", "Palco"), boleto("c", "Balcón"))))
         assertEquals("Pista · Admisión general", V4InicioLogica.ubicacion(listOf(boleto("a", "Pista", fila = null))))
         assertEquals("Pista · Admisión general", V4InicioLogica.ubicacion(listOf(boleto("a", "Pista", fila = "GA"))))
+        // «General» + «Admisión general» no se dice dos veces.
+        assertEquals("Admisión general", V4InicioLogica.ubicacion(listOf(boleto("a", "General", fila = "GENERAL"))))
         assertEquals("Platea · Varias filas", V4InicioLogica.ubicacion(listOf(boleto("a", "Platea", "A"), boleto("b", "Platea", "B"))))
         assertEquals("Admisión general", V4InicioLogica.ubicacion(listOf(boleto("a", null, null))))
         assertEquals("", V4InicioLogica.ubicacion(emptyList()))

@@ -318,6 +318,7 @@ fun V4InicioScreen(
                                     secciones.tituloFranja,
                                     Modifier.padding(horizontal = V4Dim.Pad),
                                     accion = if (secciones.esSemana) "Ver todo" else null,
+                                    colorAccion = LocalV4.current.goldText,
                                     onAccion = {
                                         seleccion = SEMANA
                                         limite = PASO_DE_LISTA
@@ -824,7 +825,7 @@ private fun V4ListaDeEventos(
     onAccion: (() -> Unit)? = null,
 ) {
     Column(Modifier.padding(horizontal = V4Dim.Pad)) {
-        V4Seccion(titulo, accion = accion, onAccion = onAccion)
+        V4Seccion(titulo, accion = accion, onAccion = onAccion, colorAccion = LocalV4.current.goldText)
         Spacer(Modifier.height(V4Dim.TituloAContenido))
         V4Tarjeta {
             lista.take(limite).forEachIndexed { i, e -> V4FilaEvento(e, conLinea = i > 0) { onAbrir(e) } }

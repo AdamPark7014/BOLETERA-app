@@ -358,7 +358,10 @@ fun V4Segmentado(
     }
 }
 
-/** Título de sección (20 sp) con una acción a la derecha en el color del evento («Ver todo», «Mapa completo»). */
+/**
+ * Título de sección (20 sp) con una acción a la derecha. Por omisión va en el color del evento («Mapa completo» dentro del evento);
+ * las pestañas (Inicio, Buscar) pasan `colorAccion` y todos sus enlaces llevan un solo color, no el del último evento que se vio.
+ */
 @Composable
 fun V4Seccion(
     titulo: String,
@@ -366,6 +369,7 @@ fun V4Seccion(
     accion: String? = null,
     @DrawableRes glifoAccion: Int? = null,
     onAccion: (() -> Unit)? = null,
+    colorAccion: Color? = null,
 ) {
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
@@ -387,11 +391,12 @@ fun V4Seccion(
                     .padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                val colorDeLaAccion = colorAccion ?: tinte.ev
                 if (glifoAccion != null) {
-                    V4Icono(glifoAccion, tinte.ev, tam = 16.dp)
+                    V4Icono(glifoAccion, colorDeLaAccion, tam = 16.dp)
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(accion, color = tinte.ev, style = V4Letra.LabelStrong, maxLines = 1)
+                Text(accion, color = colorDeLaAccion, style = V4Letra.LabelStrong, maxLines = 1)
             }
         }
     }

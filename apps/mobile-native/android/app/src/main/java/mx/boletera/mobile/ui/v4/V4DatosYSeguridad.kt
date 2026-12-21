@@ -120,12 +120,11 @@ fun V4DatosYSeguridadScreen(
                         },
                         teclado = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     )
-                    // El correo es la llave de la cuenta: se enseña, no se edita.
+                    // El correo es la llave de la cuenta: se enseña, no se edita; debajo va la única acción (sin repetirlo con «No editable»).
                     V4Tarjeta {
                         V4Fila(
                             titulo = "Correo",
                             subtitulo = correo,
-                            fin = { Text("No editable", color = c.tx3, style = V4Letra.Meta) },
                         )
                     }
                     Text(

@@ -277,7 +277,7 @@ fun V4PerfilScreen(
     if (verSalir) {
         ConfirmacionBT(
             titulo = "¿Cerrar sesión?",
-            mensaje = "Saldrás de tu cuenta en este teléfono. Para volver a entrar te mandamos un código a tu correo.",
+            mensaje = "Saldrás de tu cuenta en ${v4EsteAparato()}. Para volver a entrar te mandamos un código a tu correo.",
             textoAccion = "Cerrar sesión",
             onConfirmar = { verSalir = false; onSalir() },
             onCancelar = { verSalir = false },
