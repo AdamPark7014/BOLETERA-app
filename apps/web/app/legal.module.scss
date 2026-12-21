@@ -256,3 +256,86 @@
     margin-bottom: 16px;
   }
 }
+
+/* Ayuda: cada tema se abre con un toque, en vez de un índice de enlaces y un muro de texto (revisión r17). */
+.page .temas {
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--card);
+
+  details + details {
+    border-top: 1px solid var(--line);
+  }
+
+  details[open] {
+    padding-bottom: 12px;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 56px;
+    padding: 0 16px;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: '';
+      flex: none;
+      width: 8px;
+      height: 8px;
+      margin-top: -4px;
+      border-right: 2px solid var(--text-secondary);
+      border-bottom: 2px solid var(--text-secondary);
+      transform: rotate(45deg);
+      transition: transform 0.2s ease;
+    }
+
+    &:hover {
+      background: var(--elevated);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #fff;
+      outline-offset: -2px;
+    }
+  }
+
+  details[open] > summary::after {
+    margin-top: 4px;
+    transform: rotate(-135deg);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  /* Renglones de 65 caracteres como máximo: a 102 cansaba leer (capataz r18, /ayuda a 1180–3440). */
+  p,
+  ul {
+    max-width: 65ch;
+    margin-inline: 16px;
+  }
+}
+
+/* Rojo un poco más claro sobre la tarjeta: #e5484d daba 4.45:1 sobre #1a1a1a (capataz r18 pide 4.5:1). */
+.page a.peligro {
+  color: color-mix(in srgb, var(--danger) 82%, #fff);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page .temas summary::after {
+    transition: none;
+  }
+}
+
+.page:has(.temas) h1 {
+  margin-bottom: 20px;
+}

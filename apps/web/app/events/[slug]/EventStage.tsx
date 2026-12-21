@@ -127,7 +127,11 @@ export function EventStage({
   useEffect(() => {
     const el = heroActionsRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([entry]) => setHeroActionsVisible(entry.isIntersecting));
+    const io = new IntersectionObserver(
+      ([entry]) => setHeroActionsVisible(entry.isIntersecting && entry.intersectionRatio > 0.6),
+      // La barra de arriba tapa 52 px: el botón cuenta como ido en cuanto queda debajo de ella.
+      { rootMargin: '-52px 0px 0px 0px', threshold: [0, 0.6, 1] }
+    );
     io.observe(el);
     return () => io.disconnect();
   }, [stage]);
@@ -531,7 +535,10 @@ export function EventStage({
             <strong className={styles.venueName}>{venueName ?? 'Recinto por confirmar'}</strong>
             {venueAddress || venueCity ? (
               <span className={styles.muted}>
-                {[venueAddress, venueCity].filter(Boolean).join(', ')}
+                {/* La dirección suele traer ya la ciudad: «Monterrey, N. L., Monterrey». */}
+                {venueAddress && venueCity && venueAddress.includes(venueCity)
+                  ? venueAddress
+                  : [venueAddress, venueCity].filter(Boolean).join(', ')}
               </span>
             ) : null}
             {boxOfficeHours ? (

@@ -1,11 +1,15 @@
+import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
+import { columnasCss } from '@/lib/columnas';
+import { fotosDeCartelera } from '@/lib/fotos-cartelera';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import styles from '../hub.module.scss';
-import { TicketState } from '@boletera/ui';
+import { StageArt, TicketState } from '@boletera/ui';
 
 type CityFacet = { name: string; count: number };
 
@@ -21,12 +25,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CiudadesPage() {
   let cities: CityFacet[] = [];
   let failed = false;
+  const fotos = fotosDeCartelera();
   try {
     const facets = await api<{ cities: CityFacet[] }>('/discovery/facets');
     cities = facets.cities ?? [];
   } catch {
     failed = true;
   }
+  const { porCiudad } = await fotos;
 
   return (
     <>
@@ -64,17 +70,37 @@ export default async function CiudadesPage() {
             }
           />
         ) : (
-          <ul className={styles.cityGrid}>
-            {cities.map((c) => (
-              <li key={c.name}>
-                <Link href={`/ciudades/${encodeURIComponent(c.name)}`} className={styles.cityTile}>
-                  <strong>{c.name}</strong>
-                  <span>
-                    {c.count} evento{c.count === 1 ? '' : 's'}
-                  </span>
-                </Link>
-              </li>
-            ))}
+          // La misma ficha con foto que Recintos (revisión r17: «anchos de tarjeta distintos por página»).
+          <ul
+            className={styles.venueGrid}
+            style={columnasCss(cities.length, 3, 5) as CSSProperties}
+          >
+            {cities.map((c) => {
+              const foto = porCiudad.get(c.name);
+              return (
+                <li key={c.name}>
+                  <Link
+                    href={`/ciudades/${encodeURIComponent(c.name)}`}
+                    className={styles.venueTile}
+                  >
+                    <div className={styles.art}>
+                      {foto ? (
+                        /* Decorativa: el nombre de la ciudad va en texto debajo. */
+                        <Image src={foto} alt="" fill sizes="(max-width: 720px) 160px, 640px" />
+                      ) : (
+                        <StageArt seed={c.name} fade={false} />
+                      )}
+                    </div>
+                    <div className={styles.body}>
+                      <strong>{c.name}</strong>
+                      <span>
+                        {c.count} evento{c.count === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         )}
       </main>

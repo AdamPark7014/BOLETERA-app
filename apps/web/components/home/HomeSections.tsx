@@ -50,7 +50,9 @@ export function HomeHero({ event }: { event: CardEvent | null }) {
             fill
             priority
             fetchPriority="high"
-            sizes="(max-width: 720px) 400vw, (max-width: 1200px) 240vw, (max-width: 1920px) 140vw, 1920px"
+            // La foto (2.4:1) cubre la caja: en tableta vertical (casi cuadrada) hace falta 2.4 veces el ancho; a 1180 px
+            // (~1.6:1) basta 1.5 (antes 2.4 en ambas: 442 KB, capataz r19/r22).
+            sizes="(max-width: 720px) 400vw, (max-width: 960px) 240vw, (max-width: 1200px) 150vw, (max-width: 1920px) 140vw, 1920px"
             className={styles.heroImg}
           />
         ) : (

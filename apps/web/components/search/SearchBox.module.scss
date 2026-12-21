@@ -205,3 +205,23 @@
     background: rgba(255, 255, 255, 0.24);
   }
 }
+
+/* Un solo contorno: la ciudad va dentro de la caja con una línea fina, no como otra píldora encimada (revisión r17). */
+.city select {
+  appearance: none;
+  padding: 0 28px 0 16px;
+  border: 0;
+  /* La línea se ve (3:1 contra el fondo, WCAG 1.4.11) y el selector mide 44 px para el dedo en tableta (capataz r18). */
+  border-left: 1px solid #75716a;
+  border-radius: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23b8b2a8' stroke-width='1.8'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 8px center;
+
+  min-height: 44px;
+  height: 44px;
+
+  option {
+    background: #1a1a1a;
+    color: #fff;
+  }
+}

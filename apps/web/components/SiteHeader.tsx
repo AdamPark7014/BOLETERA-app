@@ -46,7 +46,9 @@ function useCollapsedTitle(pathname: string): { title: string; scrolled: boolean
     const read = () => {
       frame = 0;
       const h1 = document.querySelector<HTMLElement>('#contenido h1');
-      const past = Boolean(h1 && h1.getBoundingClientRect().bottom < 52);
+      // Con la página arriba del todo el título grande se ve completo (en Buscar y Boletos la barra ni se pinta):
+      // un título corto que termina antes de 52 px no debe encender la barra encima de él (capataz r18, /buscar a 390).
+      const past = Boolean(h1 && window.scrollY > 0 && h1.getBoundingClientRect().bottom < 52);
       const title = past ? (h1?.textContent?.trim() ?? '') : '';
       const scrolled = window.scrollY > 4;
       setState((prev) =>

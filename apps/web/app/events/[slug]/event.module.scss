@@ -2074,13 +2074,13 @@ button.textLink {
   }
 
   .heroLine {
-    font-size: 15px;
+    font-size: 16px;
     margin-bottom: 0;
     color: var(--text-secondary);
   }
 
   .heroArtists {
-    font-size: 15px;
+    font-size: 16px;
     margin: 0;
     line-height: 1.5;
   }
@@ -2097,7 +2097,7 @@ button.textLink {
   }
 
   .heroFrom {
-    font-size: 15px;
+    font-size: 16px;
     color: var(--text-secondary);
   }
 
@@ -2241,7 +2241,7 @@ button.textLink {
 
     > * {
       padding: 0 6px;
-      font-size: 13px;
+      font-size: 14px;
       white-space: normal;
       line-height: 1.2;
     }
@@ -2260,13 +2260,13 @@ button.textLink {
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
-      font-size: 13px;
+      font-size: 14px;
     }
 
     > .codeToggle {
       min-height: 40px;
       color: var(--bt-pro-gold, #d6b27a);
-      font-size: 13px;
+      font-size: 14px;
       text-decoration: none;
     }
   }
@@ -2297,7 +2297,7 @@ button.textLink {
       grid-row: 4;
       min-height: 28px;
       padding: 0;
-      font-size: 13px;
+      font-size: 14px;
     }
 
     > .summaryTotal ~ .payButton {
@@ -2407,7 +2407,7 @@ button.textLink {
 @include bt.phone {
   /* Sin «…»: regla de Adam «que no quede nada cortado» (revisión r16). Letra un poco menor para que quepa. */
   .topMeta.topMeta {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.35;
   }
 

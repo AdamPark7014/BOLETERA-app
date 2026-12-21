@@ -286,6 +286,20 @@
   }
 }
 
+/* Columnas calculadas por cuántas tarjetas hay (`columnasCss`): la última nunca queda sola en su renglón
+   (capataz r18: «6 tarjetas en 5 columnas»). */
+@media (min-width: 721px) and (max-width: 1023px) {
+  .grid[style*='--cols-t'] {
+    grid-template-columns: repeat(var(--cols-t), minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid[style*='--cols-d'] {
+    grid-template-columns: repeat(var(--cols-d), minmax(0, 1fr));
+  }
+}
+
 /* ------------------------------------------------------------ rails */
 
 .rail {
@@ -902,8 +916,9 @@
   }
 }
 
-/* Tarjetas parejas (revisor r4: «precio a distinta altura, títulos de 7 líneas»): título en dos renglones como
-   máximo y el precio anclado abajo, así toda la fila termina a la misma altura. */
+/* Tarjetas parejas (revisor r4: «precio a distinta altura»): el precio va anclado abajo, así toda la fila termina a la
+   misma altura. El título se lee completo en todos los tamaños, sin «…» (regla de Adam «que no quede nada cortado»;
+   capataz r18: «Gran Festival Internacional de Música, D…» a 820–3440 px). */
 .grid > li,
 .rail > li {
   display: flex;
@@ -914,20 +929,7 @@
 }
 
 .cardTitle {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-
-  /* Teléfono: el título completo, sin «…» (regla de Adam «que no quede nada cortado»; revisión r13:
-     «Gran Festival Internacional de…»). El precio se queda abajo con margin-top: auto. */
-  @include bt.phone {
-    display: block;
-    overflow: visible;
-    -webkit-line-clamp: unset;
-    line-clamp: none;
-  }
+  overflow-wrap: anywhere;
 }
 
 .cardPrice {
@@ -988,6 +990,25 @@
     color: var(--bt-pro-on-light, #0a0a0c);
     font-weight: 600;
   }
+
+  /* El elegido también responde al mouse y al dedo (capataz r18: «Todo» no cambiaba al pasar ni al tocar). */
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  &[aria-pressed='true']:hover {
+    background: #fff;
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:active {
+      transform: none;
+    }
+  }
 }
 
 @include bt.phone {
@@ -1047,9 +1068,10 @@
     }
   }
 
+  /* 8 px entre accesos: con 4 px el dedo tocaba el vecino (capataz r18, `objetivos-pegados`). Cinco caben en 360. */
   .cats .catGrid {
-    grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
-    gap: 12px 4px;
+    grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+    gap: 12px 8px;
   }
 
   .cats .catGrid > li:last-child:nth-child(odd) {
@@ -1080,6 +1102,13 @@
   .cats .catName {
     font-size: 13px;
     font-weight: 500;
+  }
+
+  /* A 360 «Conciertos» a 13 px salía de su celda y comía el margen (capataz r19, 14 px de orilla). */
+  @media (max-width: 380px) {
+    .cats .catName {
+      font-size: 12px;
+    }
   }
 
   .cats .catCount {

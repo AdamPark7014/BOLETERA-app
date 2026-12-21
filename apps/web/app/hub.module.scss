@@ -283,9 +283,22 @@
 // —— Recintos como tarjetas con imagen (o luces de escenario) ——
 .venueGrid {
   display: grid;
-  // Cuatro columnas como máximo: las tarjetas no se encogen a tiras y el último renglón no queda con una sola.
-  grid-template-columns: repeat(auto-fill, minmax(max(280px, calc((100% - 60px) / 4)), 1fr));
+  // Las columnas salen de cuántas tarjetas hay (`columnasCss`): la última nunca queda sola en su renglón
+  // (capataz r18: «5 tarjetas en 2 columnas»). Sin el cálculo, cuatro como máximo.
+  grid-template-columns: repeat(auto-fill, minmax(max(220px, calc((100% - 60px) / 4)), 1fr));
   gap: 20px;
+
+  @media (min-width: 721px) and (max-width: 1023px) {
+    &[style*='--cols-t'] {
+      grid-template-columns: repeat(var(--cols-t), minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1024px) {
+    &[style*='--cols-d'] {
+      grid-template-columns: repeat(var(--cols-d), minmax(0, 1fr));
+    }
+  }
 
   @include bt.phone {
     grid-template-columns: 1fr;
@@ -311,7 +324,8 @@
 .venueGrid .art {
   position: relative;
   width: 100%;
-  height: 180px;
+  height: auto;
+  aspect-ratio: 4 / 3;
   border-radius: 0;
 
   > div {
@@ -328,14 +342,14 @@
 // pasa a renglón con miniatura cuadrada, como la cartelera, y caben cinco o seis por pantalla.
 @include bt.phone {
   .venueGrid {
-    gap: 10px;
+    gap: 12px;
   }
 
   .venueGrid .venueTile {
     flex-direction: row;
     align-items: center;
-    gap: 14px;
-    padding: 10px;
+    gap: 16px;
+    padding: 12px;
     border-radius: var(--r-l);
 
     strong {
@@ -361,7 +375,7 @@
 .cityGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 14px;
+  gap: 16px;
 }
 
 .cityTile strong {
@@ -492,7 +506,7 @@
   }
 
   .venueGrid .venueTile {
-    gap: 14px;
+    gap: 16px;
 
     &::after {
       margin-right: 0;
@@ -501,7 +515,7 @@
 
   .venueGrid .body {
     flex: 1;
-    gap: 2px;
+    gap: 4px;
   }
 
   .venueGrid .art {
@@ -532,17 +546,19 @@
   }
 }
 
-/* Un solo estilo de subtítulo en el teléfono, el mismo de Inicio y de la ficha del evento. */
-@include bt.phone {
-  .sectionTitle.sectionTitle {
-    font-family: inherit;
+/* Un solo estilo de subtítulo en toda la tienda, el de Inicio: solo el título de la página va condensado. */
+.sectionTitle.sectionTitle {
+  font-family: inherit;
+  font-size: 28px;
+  font-stretch: normal;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  word-spacing: 0;
+
+  @include bt.phone {
     font-size: 20px;
-    font-stretch: normal;
-    font-weight: 600;
-    line-height: 1.2;
-    letter-spacing: 0;
-    text-transform: none;
-    word-spacing: 0;
   }
 }
 

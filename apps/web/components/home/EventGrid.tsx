@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { TicketState } from '@boletera/ui';
 import { advertisedPrice, localDay } from '@/lib/event-display';
 import { onePerEvent } from '@/lib/event-dates';
+import { columnasCss } from '@/lib/columnas';
 import { EventCard, type CardEvent } from './EventCard';
 import styles from './home.module.scss';
 
@@ -114,7 +115,7 @@ export function EventGrid({
           }
         />
       ) : (
-        <ul className={styles.grid}>
+        <ul className={styles.grid} style={columnasCss(list.length, 3, 5) as CSSProperties}>
           {list.map((event, index) => (
             <li key={event.id}>
               {/* Las primeras seis bajan de inmediato: en el teléfono son las que se ven al abrir. */}

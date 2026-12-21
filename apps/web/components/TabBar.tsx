@@ -99,7 +99,11 @@ export function TabBar() {
     if (id === 'search') return pathname.startsWith('/buscar');
     if (id === 'tickets') return onCuenta && cuentaTab !== 'datos';
     // Entrar es la cara de «Cuenta» sin sesión.
-    return (onCuenta && cuentaTab === 'datos') || pathname.startsWith('/login');
+    return (
+      (onCuenta && cuentaTab === 'datos') ||
+      pathname.startsWith('/login') ||
+      pathname.startsWith('/ayuda')
+    );
   };
 
   return (

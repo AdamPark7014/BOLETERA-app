@@ -126,9 +126,16 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  /* 8 px de aire con el último evento: pegado a 4 px el dedo tocaba el vecino (capataz r18). */
+  margin-top: 8px;
   color: var(--bt-pro-gold, #d6b27a);
   font-size: 14px;
   font-weight: 600;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 /* Cómo llegar, Llamar y Ver recinto: el mismo botón con borde que en la ficha del evento (revisor r4). */
@@ -146,6 +153,12 @@
     font-size: 14px;
     text-decoration: none;
     text-align: center;
+    transition: background-color 0.15s ease;
+
+    /* Botón que avisa que se puede usar (capataz r18: «Cómo llegar» no cambiaba al pasar el mouse). */
+    &:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
   }
 }
 
@@ -215,16 +228,23 @@
 /* Pantallas anchas: una ciudad por columna. Antes cada ciudad ocupaba su renglón con una sola tarjeta y dos tercios
    de la pantalla quedaban vacíos. */
 .cities {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
-  gap: 40px 24px;
-  align-items: start;
+  columns: 3 340px;
+  column-gap: 24px;
+
+  > section {
+    break-inside: avoid;
+    margin-bottom: 40px;
+  }
 
   .list {
     grid-template-columns: 1fr;
   }
 
   @include bt.phone {
-    gap: 24px;
+    columns: auto;
+
+    > section {
+      margin-bottom: 24px;
+    }
   }
 }

@@ -1,7 +1,11 @@
+import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
+import { columnasCss } from '@/lib/columnas';
+import { fotosDeCartelera } from '@/lib/fotos-cartelera';
 import { initialsOf } from '@/lib/initials';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
@@ -44,12 +48,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function VenuesPage() {
   let venues: VenueHit[] = [];
   let failed = false;
+  const fotos = fotosDeCartelera();
   try {
     venues = await api<VenueHit[]>('/discovery/venues?limit=40');
   } catch {
     // "No hay recintos" y "no pudimos consultarlos" no se le dicen igual a nadie.
     failed = true;
   }
+  const { porRecinto } = await fotos;
 
   return (
     <>
@@ -88,15 +94,23 @@ export default async function VenuesPage() {
             }
           />
         ) : (
-          <ul className={styles.venueGrid}>
+          <ul
+            className={styles.venueGrid}
+            style={columnasCss(venues.length, 3, 5) as CSSProperties}
+          >
             {venues.map((v) => (
               <li key={v.id}>
                 <Link href={`/venues/${v.slug}`} className={styles.venueTile}>
                   <div className={styles.art}>
-                    {v.image ? (
-                      /* Decorativa: el nombre del recinto va en texto debajo. */
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={v.image} alt="" loading="lazy" decoding="async" />
+                    {(v.image ?? porRecinto.get(v.slug)) ? (
+                      /* Decorativa: el nombre del recinto va en texto debajo. Al tamaño en que se ve (la portada
+                         original mide 3840 px; capataz r19, `imagen-pesada`). */
+                      <Image
+                        src={(v.image ?? porRecinto.get(v.slug)) as string}
+                        alt=""
+                        fill
+                        sizes="(max-width: 720px) 160px, 640px"
+                      />
                     ) : (
                       <>
                         <StageArt seed={v.slug} fade={false} />
