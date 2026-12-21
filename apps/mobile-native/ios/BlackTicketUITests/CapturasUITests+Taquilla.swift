@@ -241,20 +241,41 @@ extension CapturasUITests {
         pausa(4)
         capturar("asientos-plano", nota: "plano del recinto con las zonas y la tarjeta de la zona")
         pausa(2)
-        capturarSiCambio("asientos-plano-acercado", motivo: "el plano no se acercó solo a los asientos", nota: "acercado a los asientos de la zona")
         verElLugarEn3DDeLaTaquilla()
 
-        // Un toque en el plano elige un asiento libre (si cae en un pasillo o en una zona sin asientos no pasa nada). Se prueban
-        // varios puntos hasta que «Usar» se enciende.
+        // Un toque en el plano elige un asiento libre (si cae en un pasillo o en una zona sin asientos no pasa nada). El plano abre
+        // COMPLETO (21-12): primero se toca una zona (la de la venta y, si no sirve, las demás) y «Elegir asientos» de su tarjeta acerca
+        // la cámara a sus filas; ahí se prueban varios puntos hasta que «Usar» se enciende.
         let usar = porId("taquilla.asientos.usar")
         let puntos: [(CGFloat, CGFloat)] = [
             (0.50, 0.42), (0.44, 0.40), (0.56, 0.44), (0.50, 0.36), (0.38, 0.46), (0.62, 0.38), (0.50, 0.50), (0.46, 0.34),
         ]
+        // Centro de cada zona del recinto de la siembra, como fracción del lienzo del plano (de arriba abajo: pista, platea, balcón, VIP).
+        let zonas: [(CGFloat, CGFloat)] = [(0.50, 0.74), (0.50, 0.39), (0.50, 0.57), (0.50, 0.22)]
+        let lienzo = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "taquilla.asientos.plano", "Mapa del recinto")
+        ).firstMatch
         var elegido = false
-        for (x, y) in puntos {
-            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
-            pausa(0.9)
-            if usar.exists && usar.isEnabled { elegido = true; break }
+        var acercado = false
+        for (zx, zy) in zonas where !elegido {
+            guard lienzo.exists else { break }
+            lienzo.coordinate(withNormalizedOffset: CGVector(dx: zx, dy: zy)).tap()
+            pausa(1.2)
+            let elegirAsientos = porId("mapa.zona.elegirAsientos")
+            if elegirAsientos.waitForExistence(timeout: 2.5), tocar(elegirAsientos) { pausa(2.5) }
+            if !acercado {
+                acercado = true
+                capturarSiCambio("asientos-plano-acercado", motivo: "el plano no se acercó al tocar la zona", nota: "acercado a los asientos de la zona tocada")
+            }
+            for (x, y) in puntos {
+                app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap()
+                pausa(0.9)
+                if usar.exists && usar.isEnabled { elegido = true; break }
+            }
+            if !elegido {
+                let verTodo = botonPorEtiqueta("Ver todo el recinto", exacto: false)
+                if verTodo.exists { _ = tocar(verTodo); pausa(1.2) }
+            }
         }
         if elegido {
             capturar("asientos-elegidos", nota: "un asiento tocado en el plano: «Usar 1 asiento» y el resumen")
