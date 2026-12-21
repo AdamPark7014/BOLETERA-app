@@ -19,6 +19,7 @@ import { useSession } from '../events/_shared/api-state';
 import { buildDashboardRange } from '../dashboard/range';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
 import { ListaCabecera } from '../_listas/ListaCabecera';
+import { EsperaInicial } from '../_listas/EsperaInicial';
 import {
   ListaError,
   ListaSinAcceso,
@@ -204,8 +205,8 @@ function OrdenesBody() {
   // Abierta desde un evento («Órdenes» en su menú): solo las de ese evento.
   const eventId = params.get('evento');
   const seleccion = params.get('orden');
-  // Con espacio, el detalle va al lado de la lista; si no, sube como hoja.
-  const ancho = useMedia('(min-width: 1180px)');
+  // Con espacio (1440 px o más: la lista conserva el comprador legible), el detalle va al lado; si no, sube como hoja.
+  const ancho = useMedia('(min-width: 1440px)');
 
   const [filas, setFilas] = useState<Fila[]>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -214,6 +215,8 @@ function OrdenesBody() {
   const [cargandoMas, setCargandoMas] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [errorMas, setErrorMas] = useState<string | null>(null);
+  // Hasta que lleguen la lista y el resumen la primera vez: ver EsperaInicial.
+  const [inicial, setInicial] = useState(true);
   const [nonce, setNonce] = useState(0);
   const [nonceResumen, setNonceResumen] = useState(0);
   const [filtros, setFiltros] = useState<Filtros>({ q: '', channel: 'ALL', status: 'ALL' });
@@ -229,6 +232,10 @@ function OrdenesBody() {
   const activo = !!token && puedeVer;
   const resumen = useResumen(token, activo, puedeVentas, nonceResumen);
   const arte = useArteEventos(token, activo);
+
+  useEffect(() => {
+    if (!cargando && !(resumen.cargando && activo)) setInicial(false);
+  }, [cargando, resumen.cargando, activo]);
 
   // La búsqueda espera a que se deje de escribir: una petición por intención, no por tecla.
   useEffect(() => {
@@ -448,62 +455,67 @@ function OrdenesBody() {
         }
       />
 
-      <AvisoSinBoletos cantidad={resumen.pendientes?.paidNotIssued ?? 0} onVer={verSinBoletos} />
-      <ResumenOrdenes
-        hoy={resumen.hoy}
-        ventas={resumen.ventas}
-        pendientes={resumen.pendientes}
-        cargando={resumen.cargando && activo}
-        onAccion={accionPendientes}
-      />
+      <EsperaInicial esperando={inicial}>
+        <AvisoSinBoletos
+          cantidad={inicial ? 0 : (resumen.pendientes?.paidNotIssued ?? 0)}
+          onVer={verSinBoletos}
+        />
+        <ResumenOrdenes
+          hoy={resumen.hoy}
+          ventas={resumen.ventas}
+          pendientes={resumen.pendientes}
+          cargando={inicial || (resumen.cargando && activo)}
+          onAccion={accionPendientes}
+        />
 
-      {error ? (
-        <ListaError error={error} onRetry={() => setNonce((n) => n + 1)} />
-      ) : (
-        <div className={`${s.cuerpo} ${conPanel ? s.conPanel : ''}`}>
-          <div id="lista-ordenes" style={{ scrollMarginTop: 88, minWidth: 0 }}>
-            <OrdenesLista
-              filas={ordenadas}
-              visibles={visibles}
-              total={total}
-              hayMas={cursor != null}
-              cargando={cargando}
-              cargandoMas={cargandoMas}
-              errorMas={errorMas}
-              filtros={filtros}
-              onFiltros={cambiarFiltros}
-              filtrando={filtrando}
-              vacioTotal={filas.length === 0 && !filtrando}
-              opcionesCanal={OPCIONES_CANAL}
-              opcionesEstado={OPCIONES_ESTADO}
-              orden={orden}
-              onOrden={(c) => setOrden((o) => siguienteOrden(o, c))}
-              activoId={activoId}
-              onElegir={seleccionar}
-              arte={arte}
-              puedeBuscarFolio={puedeBuscarFolio}
-              buscandoFolio={folio.ocupado}
-              mensajeFolio={folio.mensaje}
-              onBuscarFolio={() => void buscarFolio()}
-              onVerMas={() => void verMas()}
-              onLimpiar={limpiar}
-            />
-          </div>
-          {conPanel && token && activoId ? (
-            <aside aria-label="Orden elegida">
-              <OrdenDetalle
-                key={activoId}
-                token={token}
-                id={activoId}
-                puedeReembolsar={puedeReembolsar}
-                hoja={false}
-                onCerrar={() => seleccionar(null)}
-                onCambio={alCambiar}
+        {error ? (
+          <ListaError error={error} onRetry={() => setNonce((n) => n + 1)} />
+        ) : (
+          <div className={`${s.cuerpo} ${conPanel ? s.conPanel : ''}`}>
+            <div id="lista-ordenes" style={{ scrollMarginTop: 88, minWidth: 0 }}>
+              <OrdenesLista
+                filas={ordenadas}
+                visibles={visibles}
+                total={total}
+                hayMas={cursor != null}
+                cargando={cargando}
+                cargandoMas={cargandoMas}
+                errorMas={errorMas}
+                filtros={filtros}
+                onFiltros={cambiarFiltros}
+                filtrando={filtrando}
+                vacioTotal={filas.length === 0 && !filtrando}
+                opcionesCanal={OPCIONES_CANAL}
+                opcionesEstado={OPCIONES_ESTADO}
+                orden={orden}
+                onOrden={(c) => setOrden((o) => siguienteOrden(o, c))}
+                activoId={activoId}
+                onElegir={seleccionar}
+                arte={arte}
+                puedeBuscarFolio={puedeBuscarFolio}
+                buscandoFolio={folio.ocupado}
+                mensajeFolio={folio.mensaje}
+                onBuscarFolio={() => void buscarFolio()}
+                onVerMas={() => void verMas()}
+                onLimpiar={limpiar}
               />
-            </aside>
-          ) : null}
-        </div>
-      )}
+            </div>
+            {conPanel && token && activoId ? (
+              <aside aria-label="Orden elegida">
+                <OrdenDetalle
+                  key={activoId}
+                  token={token}
+                  id={activoId}
+                  puedeReembolsar={puedeReembolsar}
+                  hoja={false}
+                  onCerrar={() => seleccionar(null)}
+                  onCambio={alCambiar}
+                />
+              </aside>
+            ) : null}
+          </div>
+        )}
+      </EsperaInicial>
 
       {!ancho && seleccion && token ? (
         <OrdenDetalle

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { V4Button, V4Card, V4Icon, V4Skeleton, V4State, V4Status } from '@boletera/ui';
+import { V4Button, V4Card, V4Icon, V4Skeleton, V4SrOnly, V4State, V4Status } from '@boletera/ui';
 import { EventoArte } from '../../_listas/EventoArte';
 import type { ArteDeEvento } from '../../_listas/useArteEventos';
 import { cuenta, pesos } from '../../_listas/dinero';
@@ -19,6 +19,19 @@ const COLUMNAS: { clave: Clave; texto: string; clase?: string; derecha?: boolean
   { clave: 'evento', texto: 'Evento', clase: s.colEvento },
   { clave: 'comprador', texto: 'Comprador' },
 ];
+
+/** El correo se parte, si hace falta, justo antes de la @: nunca a la mitad de una palabra ni con «…». */
+function Correo({ valor }: { valor: string }) {
+  const i = valor.indexOf('@');
+  if (i <= 0) return <>{valor}</>;
+  return (
+    <>
+      {valor.slice(0, i)}
+      <wbr />
+      {valor.slice(i)}
+    </>
+  );
+}
 
 function Encabezado({
   clave,
@@ -198,11 +211,8 @@ export function OrdenesLista({
         </div>
       ) : (
         <table className={s.tabla}>
-          <caption
-            className="sr-only"
-            style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}
-          >
-            Órdenes, de la más reciente a la más antigua
+          <caption>
+            <V4SrOnly>Órdenes, de la más reciente a la más antigua</V4SrOnly>
           </caption>
           <thead>
             <tr>
@@ -276,7 +286,11 @@ export function OrdenesLista({
                   </td>
                   <td className={s.comprador} title={f.buyerEmail ?? undefined}>
                     <b>{nombre}</b>
-                    {f.buyerName && f.buyerEmail ? <span>{f.buyerEmail}</span> : null}
+                    {f.buyerName && f.buyerEmail ? (
+                      <span>
+                        <Correo valor={f.buyerEmail} />
+                      </span>
+                    ) : null}
                   </td>
                   <td className={s.celdaCanal}>
                     <span className={f.channel === 'TAQUILLA' ? s.fichaTaquilla : s.ficha}>

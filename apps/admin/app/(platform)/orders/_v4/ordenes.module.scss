@@ -162,7 +162,7 @@ button.celda {
   @include display(30px, 700, -0.03em);
   color: var(--v4-tx);
   font-variant-numeric: tabular-nums;
-  @include truncar;
+  white-space: nowrap;
 
   @include tel {
     grid-column: 2;
@@ -173,7 +173,7 @@ button.celda {
 }
 
 .celdaNota {
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.4;
   color: var(--v4-tx-3);
 
@@ -258,7 +258,7 @@ button.celda {
     width: 100%;
     min-height: 44px;
     padding: 0 14px 0 42px;
-    border: 1px solid var(--v4-line-2);
+    border: 1px solid var(--lista-campo, var(--v4-line-2));
     border-radius: var(--v4-r-md);
     background: var(--v4-card);
     color: var(--v4-tx);
@@ -287,7 +287,7 @@ button.celda {
   justify-content: space-between;
   gap: 12px;
   padding: 0 20px 12px;
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--v4-tx-3);
 
   @include tel {
@@ -351,7 +351,8 @@ button.celda {
     width: 122px;
   }
 
-  @media (max-width: 1439px) {
+  // Con el detalle al lado (desde 1440 px) la lista queda en ~725 px: el canal se lee en la hoja del detalle.
+  @media (max-width: 1535px) {
     .colCanal,
     .celdaCanal {
       display: none;
@@ -492,7 +493,8 @@ button.celda {
   letter-spacing: -0.03em;
   color: var(--v4-tx);
   text-decoration: none;
-  @include truncar;
+  // El folio es un código: va de corrido, nunca partido en dos renglones.
+  white-space: nowrap;
   @include foco;
 
   &:hover {
@@ -501,7 +503,7 @@ button.celda {
 }
 
 .fecha {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--v4-tx-3);
   @include truncar;
 }
@@ -547,15 +549,11 @@ button.celda {
   font-weight: 650;
   line-height: 1.25;
   color: var(--v4-tx);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   overflow-wrap: anywhere;
 
   @include tel {
     grid-area: evento;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--v4-tx-3);
     display: block;
@@ -585,9 +583,10 @@ button.celda {
   span {
     display: block;
     margin-top: 2px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--v4-tx-3);
-    @include truncar;
+    min-width: 0;
+    overflow-wrap: break-word;
 
     @include tel {
       display: none;
@@ -1132,5 +1131,39 @@ button.celda {
 @include tel {
   .fecha {
     display: none;
+  }
+}
+
+// ------------------------------------------------------------------ con el dedo: todo lo que se toca mide 44 px
+
+@include tactil {
+  .encabezado,
+  .completa,
+  .accion,
+  .cerrar,
+  .panel button,
+  .hoja button {
+    min-height: 44px;
+  }
+
+  .completa {
+    align-items: center;
+  }
+}
+
+@media (pointer: coarse) and (min-width: 721px) {
+  .folioEnlace {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+// Teléfono: el área que se toca crece a 44 px hacia arriba y abajo sin mover nada del renglón.
+@media (pointer: coarse) and (max-width: 720px) {
+  .folioEnlace {
+    display: inline-block;
+    padding-block: 15px;
+    margin-block: -15px;
   }
 }

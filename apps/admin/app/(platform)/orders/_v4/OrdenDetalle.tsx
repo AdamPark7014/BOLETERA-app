@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { V4Button, V4Card, V4Icon, V4Link, V4Skeleton, V4Status } from '@boletera/ui';
+import { V4Button, V4Card, V4Icon, V4Link, V4Skeleton, V4SrOnly, V4Status } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { fechaOrden } from '../../_listas/fecha-orden';
 import { horaSegMx } from '../../_listas/fechas';
@@ -62,9 +62,7 @@ function Paso({ paso }: { paso: TimelineStep }) {
         <b>
           {paso.label}
           {/* El estado también se dice con palabras, no solo con el color del punto. */}
-          <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>
-            {`, ${palabra}`}
-          </span>
+          <V4SrOnly>{`, ${palabra}`}</V4SrOnly>
         </b>
         {paso.detail ? <span>{paso.detail}</span> : null}
       </div>

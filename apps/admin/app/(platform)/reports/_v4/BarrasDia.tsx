@@ -273,27 +273,30 @@ export function BarrasDia({
       <div aria-live="polite" className={styles.vivo}>
         {sel ? <V4SrOnly>{describir(sel)}</V4SrOnly> : null}
       </div>
-      <table className={styles.tabla} aria-label={`${etiqueta}, por día`} id={idTabla}>
-        <caption>{etiqueta}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Día</th>
-            <th scope="col">Venta</th>
-            <th scope="col">Órdenes</th>
-            <th scope="col">Neto</th>
-          </tr>
-        </thead>
-        <tbody>
-          {barras.map((b) => (
-            <tr key={b.fecha}>
-              <th scope="row">{diaCorto(b.fecha)}</th>
-              <td>{pesosDeCentavos(b.monto)}</td>
-              <td>{b.ordenes}</td>
-              <td>{pesosDeCentavos(b.neto)}</td>
+      {/* La tabla va dentro de una caja de 1 px recortada: una tabla suelta no respeta ese tamaño y estiraba la página en el teléfono. */}
+      <div className={styles.tabla}>
+        <table aria-label={`${etiqueta}, por día`} id={idTabla}>
+          <caption>{etiqueta}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Día</th>
+              <th scope="col">Venta</th>
+              <th scope="col">Órdenes</th>
+              <th scope="col">Neto</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {barras.map((b) => (
+              <tr key={b.fecha}>
+                <th scope="row">{diaCorto(b.fecha)}</th>
+                <td>{pesosDeCentavos(b.monto)}</td>
+                <td>{b.ordenes}</td>
+                <td>{pesosDeCentavos(b.neto)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

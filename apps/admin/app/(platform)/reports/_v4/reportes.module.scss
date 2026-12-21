@@ -492,3 +492,27 @@
     padding: 4px 16px 18px;
   }
 }
+
+// ------------------------------------------------------------------ con el dedo: todo lo que se toca mide 44 px
+
+@include tactil {
+  // Periodo: tres botones de 44 px con 8 px entre sí (la pista gris los sigue agrupando).
+  .periodo {
+    gap: 8px;
+
+    > button {
+      min-height: 44px;
+    }
+  }
+
+  .ir,
+  .verMas {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .ir {
+    margin-top: 0;
+  }
+}

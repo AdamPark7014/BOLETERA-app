@@ -73,8 +73,13 @@ export function FilaEvento({
           {palabra ?? diaDelEvento(e.empieza, e.zona)}
         </b>
         <span>
-          {palabra ? `${diaDelEvento(e.empieza, e.zona)} · ` : ''}
-          {horaDelEvento(e.empieza, e.zona)}
+          {palabra ? (
+            <>
+              <span className={s.junto}>{diaDelEvento(e.empieza, e.zona)}</span>
+              {' · '}
+            </>
+          ) : null}
+          <span className={s.junto}>{horaDelEvento(e.empieza, e.zona)}</span>
         </span>
       </div>
       <div className={s.ocup}>

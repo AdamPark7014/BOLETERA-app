@@ -85,6 +85,8 @@ export function EventoArte({
         <img
           src={legado}
           alt=""
+          width={ancho}
+          height={ancho}
           loading="lazy"
           decoding="async"
           className={styles.img}

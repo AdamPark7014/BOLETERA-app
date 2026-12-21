@@ -442,7 +442,7 @@ function ReportesBody() {
             <h2 className={s.tarjetaTitulo} id="rp-salida">
               Salida de público por recinto
             </h2>
-            <V4Link as={Link} href="/reports/egress">
+            <V4Link as={Link} href="/reports/egress" className={s.verMas}>
               Ver detalle
             </V4Link>
           </header>
@@ -522,7 +522,7 @@ function SalidaDePublico({ recintos }: { recintos: EgressOverviewVenue[] }) {
               ? '1 recinto aún sin pasillos y escaleras en su plano.'
               : `${sinRutas.length} recintos aún sin pasillos y escaleras en su plano.`}
           </span>
-          <V4Link as={Link} href="/venues">
+          <V4Link as={Link} href="/venues" className={s.verMas}>
             Ver recintos
           </V4Link>
         </p>

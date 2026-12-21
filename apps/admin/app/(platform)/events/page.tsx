@@ -39,7 +39,6 @@ import {
   leerEventos,
   leerPestana,
   paginaValida,
-  proximasFechas,
   rango,
   totalPaginas,
   ventanaPaginas,
@@ -134,7 +133,6 @@ function EventosBody() {
   const hoy = claveDiaMx(ahora) ?? '';
 
   const clasif = useMemo(() => clasificar(eventos, ahora), [eventos, ahora]);
-  const tira = useMemo(() => proximasFechas(clasif.proximos, hoy), [clasif.proximos, hoy]);
 
   const estadoDeEvento = (e: Evento, p: Pestana): EstadoVisible =>
     estadoDe(e, { pestana: p, ritmo: ritmoPorId.get(e.id), ahora, etiqueta: statusLabel });
@@ -312,42 +310,45 @@ function EventosBody() {
         </V4State>
       ) : (
         <>
-          <ProximasFechas tira={tira} />
+          <ProximasFechas proximos={clasif.proximos} hoy={hoy} />
 
-          <V4Tabs
-            className={s.pestanas}
-            label="Qué eventos ver"
-            activeId={pestana}
-            items={[
-              {
-                id: 'proximos',
-                label: 'Próximos',
-                href: href('proximos'),
-                count: conteos.proximos,
-              },
-              { id: 'pasados', label: 'Pasados', href: href('pasados'), count: conteos.pasados },
-              ...(clasif.borradores.length > 0
-                ? [
-                    {
-                      id: 'borradores',
-                      label: 'Borradores',
-                      href: href('borradores'),
-                      count: conteos.borradores,
-                    },
-                  ]
-                : []),
-            ]}
-            renderLink={(p) => (
-              <Link
-                href={p.href}
-                scroll={false}
-                className={p.className}
-                aria-current={p['aria-current']}
-              >
-                {p.children}
-              </Link>
-            )}
-          />
+          {/* En 360 px las pestañas pueden deslizarse (borde con degradado): es a propósito. */}
+          <div data-scroll-x="">
+            <V4Tabs
+              className={s.pestanas}
+              label="Qué eventos ver"
+              activeId={pestana}
+              items={[
+                {
+                  id: 'proximos',
+                  label: 'Próximos',
+                  href: href('proximos'),
+                  count: conteos.proximos,
+                },
+                { id: 'pasados', label: 'Pasados', href: href('pasados'), count: conteos.pasados },
+                ...(clasif.borradores.length > 0
+                  ? [
+                      {
+                        id: 'borradores',
+                        label: 'Borradores',
+                        href: href('borradores'),
+                        count: conteos.borradores,
+                      },
+                    ]
+                  : []),
+              ]}
+              renderLink={(p) => (
+                <Link
+                  href={p.href}
+                  scroll={false}
+                  className={p.className}
+                  aria-current={p['aria-current']}
+                >
+                  {p.children}
+                </Link>
+              )}
+            />
+          </div>
 
           <V4Card className={s.tarjeta} aria-label="Eventos">
             <div className={s.buscarTel}>{buscador}</div>

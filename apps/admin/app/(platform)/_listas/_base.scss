@@ -14,10 +14,10 @@
   color: var(--v4-tx-3);
 }
 
+// Regla de Adam (13-12-2026): nada se muestra cortado ni con «…». El dato se acomoda: si no cabe en un renglón, baja a otro.
 @mixin truncar {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 // Puntos de quiebre: laptop chica y teléfono (los mismos del mockup).

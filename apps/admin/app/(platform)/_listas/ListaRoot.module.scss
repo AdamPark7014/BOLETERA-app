@@ -12,3 +12,35 @@
   margin-inline: auto;
   min-width: 0;
 }
+
+// Selectores con [data-v4] para ganarle al orden en que lleguen las hojas del sistema.
+.root[data-v4] {
+  // Borde de los campos de texto con 3:1 contra la tarjeta (WCAG 1.4.11): se ve dónde se escribe.
+  --lista-campo: #8b8b96;
+  // El verde de estado del sistema (#138a58) queda en 4.37:1 sobre blanco: en las listas va un paso más hondo.
+  --v4-ok: #0f7a4c;
+  // El gris de contadores y fines de semana: un punto más claro para que el texto gris llegue a 4.5:1 encima.
+  --v4-sunk: #eeeef2;
+}
+
+// Lo que se toca responde: color, fondo, borde y sombra cambian en 160 ms (y al presionar se oscurece un poco).
+.root[data-v4] :where(a, button, summary, [role='button']) {
+  transition:
+    background-color 0.16s var(--v4-ease, ease),
+    color 0.16s var(--v4-ease, ease),
+    border-color 0.16s var(--v4-ease, ease),
+    box-shadow 0.16s var(--v4-ease, ease);
+
+  &:active:not(:disabled) {
+    filter: brightness(0.94);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.root[data-v4][data-v4-theme='dark'] {
+  --lista-campo: #7c7c88;
+  --v4-ok: #4cc38a;
+}

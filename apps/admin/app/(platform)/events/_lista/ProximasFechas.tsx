@@ -1,10 +1,11 @@
 'use client';
 
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { V4Card } from '@boletera/ui';
 import { EventoArte, matizDeEvento } from '../../_listas/EventoArte';
 import { cuenta } from '../../_listas/dinero';
-import { diaMesDeClave, type Tira } from './eventos';
+import { diaMesDeClave, proximasFechas, type Evento } from './eventos';
 import s from './eventos.module.scss';
 
 const LARGO_MES: Record<string, string> = {
@@ -23,10 +24,29 @@ const LARGO_MES: Record<string, string> = {
 };
 
 /**
- * «Próximas fechas»: 28 días desde hoy con la portada de cada evento (anillo con su color), «+N» si hay varios el mismo
- * día y, al final, cuántos quedan después. Toda la tira es de eventos reales; un día sin eventos no se inventa nada.
+ * «Próximas fechas»: hasta 28 días desde hoy con la portada de cada evento (anillo con su color), «+N» si hay varios el
+ * mismo día y, al final, cuántos quedan después. Toda la tira es de eventos reales; un día sin eventos no se inventa nada.
+ * Cuántos días se ven depende del ancho que hay (28, 21, 14 o 7): la tira no se desliza de lado salvo en el teléfono,
+ * donde sí es una tira de un renglón que se arrastra con el dedo.
  */
-export function ProximasFechas({ tira }: { tira: Tira }) {
+export function ProximasFechas({ proximos, hoy }: { proximos: readonly Evento[]; hoy: string }) {
+  const caja = useRef<HTMLDivElement>(null);
+  const [n, setN] = useState(28);
+  useLayoutEffect(() => {
+    const el = caja.current;
+    if (!el) return;
+    const medir = () => {
+      if (window.matchMedia('(max-width: 720px)').matches) return setN(14);
+      const celda = window.matchMedia('(pointer: coarse)').matches ? 52 : 38;
+      const cabe = Math.floor((el.clientWidth - 16 - 92) / celda);
+      setN(cabe >= 28 ? 28 : cabe >= 21 ? 21 : cabe >= 14 ? 14 : 7);
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const tira = useMemo(() => proximasFechas(proximos, hoy, n), [proximos, hoy, n]);
   return (
     <V4Card className={s.tiraCard} aria-labelledby="ev-tira">
       <header className={s.tiraCabeza}>
@@ -36,8 +56,13 @@ export function ProximasFechas({ tira }: { tira: Tira }) {
           {tira.enVentana === 1 ? '1 evento' : `${cuenta(tira.enVentana)} eventos`}
         </span>
       </header>
-      <div className={s.tiraScroll}>
-        <div className={s.tira} role="list" aria-label="Próximos 28 días">
+      <div ref={caja} className={s.tiraScroll} data-scroll-x="">
+        <div
+          className={s.tira}
+          role="list"
+          aria-label={`Próximos ${n} días`}
+          style={{ ['--n' as string]: n }}
+        >
           {tira.dias.map((d, i) => {
             const primero = d.eventos[0];
             const extra = d.eventos.length - 1;
@@ -70,11 +95,15 @@ export function ProximasFechas({ tira }: { tira: Tira }) {
                         circulo
                       />
                     </span>
-                    {extra > 0 ? <span className={s.mas}>+{extra}</span> : null}
+                    {extra > 0 ? (
+                      <span className={s.mas} aria-hidden="true">
+                        +{extra}
+                      </span>
+                    ) : null}
                   </span>
                 ) : null}
                 <b>{d.dia}</b>
-                {d.esHoy ? <small>HOY</small> : null}
+                {d.esHoy ? <small aria-hidden="true">HOY</small> : null}
               </>
             );
             return (
@@ -112,10 +141,10 @@ export function ProximasFechas({ tira }: { tira: Tira }) {
               </span>
             ) : null
           )}
-          <span className={s.mes} style={{ gridColumn: 29, gridRow: 1 }}>
+          <span className={s.mes} style={{ gridColumn: n + 1, gridRow: 1 }}>
             DESPUÉS
           </span>
-          <div role="listitem" className={s.despues} style={{ gridColumn: 29, gridRow: 2 }}>
+          <div role="listitem" className={s.despues} style={{ gridColumn: n + 1, gridRow: 2 }}>
             {tira.despues ? (
               <>
                 <b>+{cuenta(tira.despues.cantidad)}</b>

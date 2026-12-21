@@ -25,7 +25,7 @@
   }
 
   span {
-    font-size: 13.5px;
+    font-size: 14px;
     color: var(--v4-tx-3);
     text-align: right;
   }
@@ -41,24 +41,39 @@
 }
 
 .tiraScroll {
-  // En pantallas angostas la tira se desliza; las fechas con evento son enlaces y entran por teclado.
+  // Solo en el teléfono la tira se desliza (marcada con data-scroll-x); las fechas con evento son enlaces y entran por teclado.
   margin: 0 -8px;
   padding: 2px 8px 6px;
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
+
+  @include tel {
+    padding-bottom: 4px;
+  }
 }
 
 .tira {
   display: grid;
-  grid-template-columns: repeat(28, minmax(34px, 1fr)) minmax(84px, 1.8fr);
+  grid-template-columns: repeat(var(--n, 28), minmax(34px, 1fr)) minmax(84px, 1.8fr);
   grid-template-rows: auto auto;
   column-gap: 4px;
   row-gap: 6px;
-  min-width: 1060px;
+  min-width: 0;
 
+  // Tablet: cada fecha con evento mide 44 px de ancho y deja 8 px con la vecina (se muestran menos días).
+  @media (pointer: coarse) and (min-width: 721px) {
+    grid-template-columns: repeat(var(--n, 28), minmax(44px, 1fr)) minmax(84px, 1.8fr);
+    column-gap: 8px;
+  }
+
+  // Teléfono: tira de un renglón (menos de 88 px de alto) que se arrastra con el dedo. 14 días, cada uno de 44 px
+  // con 8 px entre sí, y «Después» al final.
   @include tel {
-    min-width: 1180px;
+    grid-template-columns: repeat(var(--n, 14), 44px) 92px;
+    column-gap: 8px;
+    min-width: calc(var(--n, 14) * 52px + 92px);
+    row-gap: 4px;
   }
 }
 
@@ -76,7 +91,7 @@
   scroll-snap-align: start;
   min-width: 0;
   border-radius: 12px;
-  color: var(--v4-tx-4);
+  color: var(--v4-tx-3);
   font-variant-numeric: tabular-nums;
 }
 
@@ -94,19 +109,30 @@
   text-decoration: none;
   @include foco;
 
+  @include tel {
+    min-height: 64px;
+    gap: 4px;
+    padding: 4px 0 6px;
+  }
+
   b {
     font: 600 12px/1 var(--v4-f-text);
   }
 
   small {
-    font: 700 9.5px/1 var(--v4-f-text);
-    letter-spacing: 0.06em;
+    font: 700 11px/1 var(--v4-f-text);
+    letter-spacing: 0.04em;
     color: var(--v4-gold-text);
   }
 }
 
 .finde {
   background: var(--v4-sunk);
+
+  // Sobre el gris del fin de semana, el gris de texto bajaba de 4.5:1.
+  &:not(.conEvento):not(.hoy) {
+    color: var(--v4-tx-2);
+  }
 }
 
 .conEvento {
@@ -140,6 +166,11 @@
   border-radius: 50%;
   background: var(--v4-card);
   box-shadow: 0 0 0 2px hsl(var(--v4-ev-h) 62% 46%);
+
+  @include tel {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 .anilloArte {
@@ -159,7 +190,7 @@
   border-radius: 999px;
   background: var(--v4-tx);
   color: var(--v4-card);
-  font: 700 10.5px/1.2 var(--v4-f-text);
+  font: 700 11px/1.2 var(--v4-f-text);
   text-align: center;
   box-shadow: 0 0 0 2px var(--v4-card);
 }
@@ -186,6 +217,22 @@
     line-height: 1.25;
     color: var(--v4-tx-3);
   }
+
+  // Teléfono: la tira mide menos de 88 px de alto, así que esta celda también es de un renglón corto.
+  @include tel {
+    min-height: 64px;
+    gap: 1px;
+    padding: 4px;
+
+    b {
+      font-size: 18px;
+    }
+
+    small {
+      font-size: 11px;
+      white-space: nowrap;
+    }
+  }
 }
 
 // ------------------------------------------------------------------ pestañas, filtros, lista
@@ -196,18 +243,26 @@
 
   // Teléfono: las tres pestañas caben en una fila (en 360 se desliza y el borde derecho se desvanece).
   @include tel {
-    gap: 0;
     margin-top: 16px;
 
     a {
       gap: 6px;
-      padding: 12px 10px 14px;
+      padding: 12px 6px 14px;
       font-size: 14.5px;
 
       &[aria-current='page']::after {
-        left: 10px;
-        right: 10px;
+        left: 6px;
+        right: 6px;
       }
+    }
+  }
+
+  // Con el dedo, 8 px entre una pestaña y la vecina y 44 px de alto.
+  @include tactil {
+    gap: 8px;
+
+    a {
+      min-height: 44px;
     }
   }
 
@@ -278,7 +333,7 @@
     width: 100%;
     min-height: 44px;
     padding: 0 14px 0 42px;
-    border: 1px solid var(--v4-line-2);
+    border: 1px solid var(--lista-campo, var(--v4-line-2));
     border-radius: var(--v4-r-md);
     background: var(--v4-card);
     color: var(--v4-tx);
@@ -319,8 +374,8 @@
 .columnas {
   display: grid;
   grid-template-columns: var(--cols);
-  gap: 0 24px;
-  padding: 12px 24px;
+  gap: 0 var(--gap, 24px);
+  padding: 12px var(--pad, 24px);
   border-bottom: 1px solid var(--v4-line);
   @include etiqueta;
 
@@ -336,8 +391,18 @@
     --cols: 132px minmax(160px, 1.4fr) 120px minmax(170px, 1fr) 140px 40px;
   }
 
+  // Laptop chica y tablet horizontal: columnas que se encogen en vez de empujar el ancho de la página.
   @include medio {
-    --cols: 112px minmax(140px, 1.4fr) 110px minmax(150px, 1fr) 130px 40px;
+    --gap: 16px;
+    --pad: 20px;
+    --cols: 100px minmax(0, 1.4fr) 108px minmax(0, 1fr) 124px 44px;
+  }
+
+  // Tablet vertical: lo mismo, más apretado.
+  @media (max-width: 900px) {
+    --gap: 12px;
+    --pad: 16px;
+    --cols: 80px minmax(0, 1.3fr) 92px minmax(0, 1fr) 120px 44px;
   }
 }
 
@@ -352,8 +417,8 @@
   display: grid;
   grid-template-columns: var(--cols);
   align-items: center;
-  gap: 0 24px;
-  padding: 14px 24px;
+  gap: 0 var(--gap, 24px);
+  padding: 14px var(--pad, 24px);
   border-bottom: 1px solid var(--v4-line);
 
   &:last-child {
@@ -390,7 +455,7 @@
     grid-area: arte;
     width: 84px;
     aspect-ratio: 3 / 4;
-    border-radius: 14px;
+    border-radius: 12px;
   }
 }
 
@@ -412,11 +477,14 @@
   color: var(--v4-tx);
   text-decoration: none;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   @include foco;
+
+  // Con el dedo el título mide al menos 44 px de alto (un título de un renglón medía 21).
+  @include tactil {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
 
   // Toda la fila abre el evento: el enlace del título se estira sobre ella (el «…» queda por encima).
   &::after {
@@ -454,7 +522,7 @@
 }
 
 .lugar {
-  font-size: 13.5px;
+  font-size: 14px;
   color: var(--v4-tx-3);
   @include truncar;
 
@@ -492,6 +560,11 @@
       font-size: 14.5px;
     }
   }
+}
+
+// El día y la hora no se parten a medias («20:00» arriba y «h» abajo): si no caben juntos, baja el bloque entero.
+.junto {
+  white-space: nowrap;
 }
 
 .fechaHoy {
@@ -535,7 +608,8 @@
 }
 
 .estado {
-  white-space: nowrap;
+  // Si la palabra no cabe en su columna, baja de renglón: nunca se sale de la caja.
+  overflow-wrap: break-word;
 
   @include tel {
     grid-area: estado;
@@ -551,6 +625,13 @@
 
   @include tel {
     display: none;
+  }
+
+  @include tactil {
+    button {
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
 }
 
@@ -638,6 +719,16 @@
     padding: 0 14px;
     border: 1px solid var(--v4-line-2);
     color: var(--v4-tx);
+  }
+
+  @include tactil {
+    gap: 8px;
+
+    a,
+    span.puntos {
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
 
   a[aria-current='page'] {
