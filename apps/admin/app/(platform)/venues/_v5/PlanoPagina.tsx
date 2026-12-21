@@ -4,8 +4,12 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LayoutPublishStatusValue, SeatMapData } from '@boletera/shared';
-import { NamedStatus, V4Button, V4Icon, V4Skeleton } from '@boletera/ui';
-import { SeatMapEditor, type MapValidationState } from '@/components/SeatMapEditor';
+import { V4Button, V4Icon, V4Skeleton } from '@boletera/ui';
+import {
+  SeatMapEditor,
+  type AccionesEditor,
+  type MapValidationState,
+} from '@/components/SeatMapEditor';
 import { LayoutPublishPanel } from '@/components/LayoutPublishPanel';
 import { ApiError } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
@@ -26,6 +30,7 @@ import { NotFound } from '../../events/_ticket/NotFound';
 import { eventChoiceLabel, pickDefaultEvent, formatCount } from '../../events/_ticket/read';
 import { IconoCubo } from './Iconos';
 import { accionesDelPlano } from './plano-acciones';
+import { PlanoBarra } from './PlanoBarra';
 import s from './plano.module.scss';
 
 const PASOS: { id: LayoutPublishStatusValue; etiqueta: string }[] = [
@@ -220,78 +225,17 @@ export function PlanoPagina() {
   const indicePaso = PASOS.findIndex((paso) => paso.id === publishStatus);
   const archivado = publishStatus === 'ARCHIVED';
 
-  const estadoCard = (
-    <section className={s.estado} aria-label="Estado del plano">
-      <div className={s.estadoFila}>
-        <div className={s.version}>
-          <span className={s.versionEt}>Versión</span>
-          <span className={s.versionNum}>{version ?? '—'}</span>
-        </div>
-        <ol className={s.pasos} aria-label="Etapa del plano">
-          {PASOS.map((paso, i) => (
-            <li
-              key={paso.id}
-              className={s.paso}
-              data-estado={
-                archivado
-                  ? 'hecho'
-                  : i < indicePaso
-                    ? 'hecho'
-                    : i === indicePaso
-                      ? 'actual'
-                      : 'luego'
-              }
-              aria-current={i === indicePaso ? 'step' : undefined}
-            >
-              <span className={s.pasoPunto} aria-hidden="true">
-                {archivado || i < indicePaso ? <V4Icon name="check" size={12} /> : i + 1}
-              </span>
-              {paso.etiqueta}
-            </li>
-          ))}
-          {archivado ? (
-            <li className={s.paso} data-estado="actual" aria-current="step">
-              <span className={s.pasoPunto} aria-hidden="true">
-                <V4Icon name="lock-simple" size={12} />
-              </span>
-              Archivado
-            </li>
-          ) : null}
-        </ol>
-        <div className={s.chips}>
-          {destructiveLocked ? <span className={s.chipOro}>Con ventas</span> : null}
-          {!validation.ok ? (
-            <a href="#plano-validacion" className={s.chipMalo}>
-              {validation.errorCount} {validation.errorCount === 1 ? 'error' : 'errores'}
-            </a>
-          ) : validation.warningCount > 0 ? (
-            <a href="#plano-validacion" className={s.chipAviso}>
-              {validation.warningCount} {validation.warningCount === 1 ? 'aviso' : 'avisos'}
-            </a>
-          ) : (
-            <span className={s.chipBueno}>Sin errores</span>
-          )}
-        </div>
-      </div>
-      <div className={s.estadoFila}>
-        <ul className={s.leyenda} aria-label="Leyenda del plano">
-          <li>
-            <NamedStatus status="libre" />
-          </li>
-          <li>
-            <NamedStatus status="apartado" />
-          </li>
-          <li>
-            <NamedStatus status="vendido" />
-          </li>
-          <li>
-            <NamedStatus status="bloqueado" />
-          </li>
-          <li>
-            <NamedStatus status="accesible" />
-          </li>
-        </ul>
-        <div className={s.flujo}>
+  const estadoCard = (accionesEditor: AccionesEditor) => (
+    <PlanoBarra
+      version={version ?? null}
+      pasos={PASOS}
+      indicePaso={indicePaso}
+      archivado={archivado}
+      conVentas={destructiveLocked}
+      validation={validation}
+      acciones={accionesEditor}
+      mas={
+        <>
           {events.length > 1 ? (
             <CampoSeleccion
               etiqueta="Publicar en"
@@ -321,9 +265,9 @@ export function PlanoPagina() {
             }}
             onMapReload={() => void reloadLayout()}
           />
-        </div>
-      </div>
-    </section>
+        </>
+      }
+    />
   );
 
   return (

@@ -97,6 +97,24 @@ export type MapValidationState = {
   ok: boolean;
   errorCount: number;
   warningCount: number;
+  /** Los primeros errores y avisos con su texto (los errores primero), para la barra del plano. */
+  issues?: { severity: 'error' | 'warning'; code?: string; message: string }[];
+};
+
+/** Plantillas de plano que se pueden aplicar desde la barra de la página. */
+export type PlantillaId = 'arena' | 'theater' | 'stadium' | 'festival';
+
+/** Lo que el editor le presta a la barra de la página (el estado del plano vive en el editor, no en la página). */
+export type AccionesEditor = {
+  plantillas: { id: PlantillaId; label: string }[];
+  /** Falso si el plano es de solo lectura, tiene ventas o la página no ofrece plantillas. */
+  puedeAplicarPlantilla: boolean;
+  /** Reemplaza el plano por la plantilla (igual que el botón de «Crear mapa»). */
+  aplicarPlantilla: (id: PlantillaId) => Promise<void>;
+  /** Hay secciones con butacas: aplicar una plantilla las reemplazaría. */
+  hayPlano: boolean;
+  /** Despliega «Crear mapa» (plano guardado, imagen, recinto real o plantilla) y lo trae a la vista. */
+  abrirCrearMapa: () => void;
 };
 
 type ValidationRow = {
@@ -212,8 +230,13 @@ type Props = {
   readOnly?: boolean;
   /** La vista pone la única primaria. El botón interno de guardado no se pinta. */
   hideSaveButton?: boolean;
-  /** Tarjeta de estado de la página: el editor la acomoda arriba (escritorio) o debajo del plano (teléfono). */
-  statusSlot?: import('react').ReactNode;
+  /**
+   * Barra de estado de la página: el editor la acomoda arriba (escritorio) o debajo del plano (teléfono). Puede ser una
+   * función que recibe lo que el editor presta (plantillas, «Crear mapa»).
+   */
+  statusSlot?:
+    | import('react').ReactNode
+    | ((acciones: AccionesEditor) => import('react').ReactNode);
   onBindSave?: (save: () => Promise<boolean>) => void;
   onDirtyChange?: (dirty: boolean) => void;
   onSavingChange?: (saving: boolean) => void;
@@ -1061,13 +1084,30 @@ export function SeatMapEditor({
   const errorCount = publishIssues.filter((i) => i.severity === 'error').length;
   const warningCount = publishIssues.filter((i) => i.severity === 'warning').length;
 
+  // La barra de la página lista los primeros avisos; la firma evita avisarle en cada edición que no los cambia.
+  const issuesParaPagina = useMemo(
+    () =>
+      publishIssues.slice(0, 12).map((i) => ({
+        severity: i.severity,
+        code: i.code as string | undefined,
+        message: i.message,
+      })),
+    [publishIssues]
+  );
+  const issuesFirma = issuesParaPagina
+    .map((i) => `${i.severity}|${i.code ?? ''}|${i.message}`)
+    .join('\n');
+  const issuesRef = useRef(issuesParaPagina);
+  issuesRef.current = issuesParaPagina;
+
   useEffect(() => {
     onValidationChange?.({
       ok: errorCount === 0,
       errorCount,
       warningCount,
+      issues: issuesRef.current,
     });
-  }, [errorCount, warningCount, onValidationChange]);
+  }, [errorCount, warningCount, issuesFirma, onValidationChange]);
 
   const unreachableSectionIds = useMemo(() => {
     const ids = new Set<string>();
@@ -2665,6 +2705,21 @@ export function SeatMapEditor({
     setSelected(EMPTY_SELECTION);
   }
 
+  function abrirCrearMapa() {
+    const caja = createRef.current;
+    if (!caja) return;
+    caja.open = true;
+    requestAnimationFrame(() => caja.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  const accionesEditor: AccionesEditor = {
+    plantillas: TEMPLATES.map((t) => ({ id: t.id, label: t.label })),
+    puedeAplicarPlantilla: Boolean(onApplyTemplate) && !readOnly && !destructiveLocked,
+    aplicarPlantilla: handleTemplate,
+    hayPlano: map.sections.some((sec) => sec.seats.length > 0),
+    abrirCrearMapa,
+  };
+
   // «Crear mapa» se pliega al aplicar algo, para que el lienzo con el resultado quede a la vista.
   const createRef = useRef<HTMLDetailsElement>(null);
   function closeCreate() {
@@ -2831,7 +2886,11 @@ export function SeatMapEditor({
 
   return (
     <div className={styles.designer}>
-      {statusSlot ? <div className={styles.statusSlot}>{statusSlot}</div> : null}
+      {statusSlot ? (
+        <div className={styles.statusSlot}>
+          {typeof statusSlot === 'function' ? statusSlot(accionesEditor) : statusSlot}
+        </div>
+      ) : null}
       <div className={styles.hojaCaja} data-abierta={hojaAbierta || undefined}>
         <button
           type="button"
