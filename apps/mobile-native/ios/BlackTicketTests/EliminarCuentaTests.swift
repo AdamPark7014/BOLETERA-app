@@ -664,16 +664,57 @@ final class BajaApiTests: XCTestCase {
         XCTAssertEqual(r.motivo, .contrasenaIncorrecta)
     }
 
-    func testUnProveedorSinConfigurarNoSeReintentaYMandaASoporte() async throws {
+    func testUnProveedorSinConfigurarNoSeReintentaYOfreceElCodigoAlCorreo() async throws {
         let baja = BajaApi(api: crearApi())
         ProtocoloFalso.respuesta = { _ in (503, #"{"code":"SOCIAL_LOGIN_NOT_CONFIGURED"}"#) }
         let inicio = Date()
         let resultado = try await baja.eliminar(.social(PruebaSocial(proveedor: .google, idToken: "t", nonce: "n")), confirmar: false)
         guard case .rechazada(let r) = resultado else { return XCTFail("debió rechazarse") }
         XCTAssertEqual(r.motivo, .proveedorNoDisponible)
-        XCTAssertTrue(r.soloSoporte)
+        // Ya no manda a soporte (spec cambiado el 20-12-2026): la salida es el código que llega al correo de la cuenta.
+        XCTAssertFalse(r.soloSoporte)
+        XCTAssertEqual(r.metodos, [.codigo])
+        XCTAssertEqual(r.proveedor, .google)
+        XCTAssertTrue(r.mensaje.contains("código"))
+        XCTAssertTrue(r.mensaje.contains("correo"))
+        // Sigue sin reintentar: un 503 de «no configurado» no es saturación.
         XCTAssertEqual(ProtocoloFalso.peticiones.count, 1)
         XCTAssertLessThan(Date().timeIntervalSince(inicio), 1.5, "no espera ni reintenta")
+    }
+
+    /// De punta a punta con el cliente de verdad: Google sin configurar en el servidor -> el código al correo -> la cuenta se elimina.
+    func testConUnProveedorSinConfigurarLaPersonaLlegaAlCodigoDelCorreoYTerminaLaBaja() async throws {
+        let baja = BajaApi(api: crearApi(), correo: "ana@ejemplo.com")
+        ProtocoloFalso.respuesta = { peticion in
+            if peticion.url?.path.hasSuffix("auth/code/request") == true { return (200, "{}") }
+            let cuerpo = String(data: ProtocoloFalso.cuerpos.last ?? Data(), encoding: .utf8) ?? ""
+            if cuerpo.contains("\"provider\"") { return (503, #"{"code":"SOCIAL_LOGIN_NOT_CONFIGURED"}"#) }
+            return (200, #"{"forfeitedTickets":0}"#)
+        }
+        var escondidos: [ProveedorSocial] = []
+        let flujo = FlujoBaja(
+            servicio: baja, metodoInicial: .google, disponibles: [.google],
+            alProveedorNoDisponible: { escondidos.append($0) }
+        )
+        await flujo.confirmar(obtenerPrueba: { proveedor in
+            .listo(PruebaSocial(proveedor: proveedor, idToken: "t", nonce: "n"))
+        })
+        XCTAssertEqual(escondidos, [.google], "su botón deja de salir")
+        XCTAssertEqual(flujo.estado.metodo, .codigo)
+        XCTAssertFalse(flujo.estado.soloSoporte)
+        XCTAssertNotNil(flujo.estado.mensaje, "se le dice por qué")
+        XCTAssertEqual(ProtocoloFalso.peticiones.filter { $0.httpMethod == "DELETE" }.count, 1, "no reintenta")
+
+        await flujo.confirmar(obtenerPrueba: sinProveedor)
+        XCTAssertTrue(flujo.estado.codigoPedido, "el primer toque manda el código a su correo")
+        XCTAssertTrue(ProtocoloFalso.peticiones.contains { $0.url?.path.hasSuffix("auth/code/request") == true })
+
+        flujo.escribirCodigo("123456")
+        await flujo.confirmar(obtenerPrueba: sinProveedor)
+        XCTAssertEqual(flujo.estado.paso, .eliminada)
+        let cuerpo = ultimoCuerpo()
+        XCTAssertEqual(cuerpo["code"] as? String, "123456")
+        XCTAssertNil(cuerpo["provider"])
     }
 }
 
