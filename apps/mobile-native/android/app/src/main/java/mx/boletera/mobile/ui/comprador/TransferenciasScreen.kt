@@ -248,27 +248,13 @@ fun TransferenciasScreen(
 /** Sin nada que mostrar: dice qué pasa aquí y manda a donde se empieza (el boleto), no un párrafo suelto. */
 @Composable
 private fun VacioDeTransferencias(onVerBoletos: () -> Unit) {
-    val piel = LocalPiel.current
-    Column(
-        Modifier.fillMaxWidth().padding(top = Esp.L),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Esp.S),
-    ) {
-        Box(Modifier.size(72.dp).background(AZUL.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Ph.PaperPlaneTilt, null, tint = AZUL, modifier = Modifier.size(36.dp))
-        }
-        Spacer(Modifier.height(Esp.S))
-        Text("Aún no hay transferencias", style = Tipo.Titulo, color = piel.tinta)
-        Text(
-            "Para regalar un boleto, ábrelo y toca Transferir. Aquí verás lo que mandas y lo que recibes.",
-            style = Tipo.Cuerpo,
-            color = piel.tintaSuave,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.padding(horizontal = Esp.M),
-        )
-        Spacer(Modifier.height(Esp.S))
-        BotonBT("Ver mis boletos", onClick = onVerBoletos, estilo = EstiloBoton.Secundario)
-    }
+    EstadoVacio(
+        icono = Ph.PaperPlaneTilt,
+        titulo = "Aún no hay transferencias",
+        detalle = "Para regalar un boleto, ábrelo y toca Transferir. Aquí verás lo que mandas y lo que recibes.",
+        boton = "Ver mis boletos",
+        onBoton = onVerBoletos,
+    )
 }
 
 @Composable

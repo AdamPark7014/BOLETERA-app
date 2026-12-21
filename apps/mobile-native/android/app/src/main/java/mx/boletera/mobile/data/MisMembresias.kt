@@ -47,7 +47,7 @@ data class MisMembresias(
     val vacio: Boolean get() = membresias.isEmpty() && pendientes.isEmpty()
 }
 
-private fun JSONObject.textoONulo(clave: String): String? =
+private fun JSONObject.textoDeMembresia(clave: String): String? =
     if (isNull(clave)) null else optString(clave).trim().takeIf { it.isNotEmpty() && it != "null" }
 
 private fun JSONArray?.objetos(): List<JSONObject> =
@@ -56,30 +56,30 @@ private fun JSONArray?.objetos(): List<JSONObject> =
 fun parseMisMembresias(raw: String): MisMembresias {
     val raiz = runCatching { JSONObject(raw) }.getOrNull() ?: return MisMembresias(emptyList(), emptyList())
     val membresias = raiz.optJSONArray("memberships").objetos().mapNotNull { m ->
-        val id = m.textoONulo("id") ?: return@mapNotNull null
+        val id = m.textoDeMembresia("id") ?: return@mapNotNull null
         val plan = m.optJSONObject("plan") ?: return@mapNotNull null
-        val nombre = plan.textoONulo("name") ?: return@mapNotNull null
+        val nombre = plan.textoDeMembresia("name") ?: return@mapNotNull null
         MembresiaPropia(
             id = id,
-            estado = m.textoONulo("status") ?: "EXPIRED",
-            organizacion = m.textoONulo("organizationName").orEmpty(),
+            estado = m.textoDeMembresia("status") ?: "EXPIRED",
+            organizacion = m.textoDeMembresia("organizationName").orEmpty(),
             plan = nombre,
-            nivel = plan.textoONulo("tier"),
-            periodo = plan.textoONulo("billingPeriod") ?: "ANNUAL",
-            precio = plan.textoONulo("price")?.toDoubleOrNull(),
-            moneda = plan.textoONulo("currency") ?: "MXN",
-            vence = m.textoONulo("expiresAt"),
+            nivel = plan.textoDeMembresia("tier"),
+            periodo = plan.textoDeMembresia("billingPeriod") ?: "ANNUAL",
+            precio = plan.textoDeMembresia("price")?.toDoubleOrNull(),
+            moneda = plan.textoDeMembresia("currency") ?: "MXN",
+            vence = m.textoDeMembresia("expiresAt"),
             puedeRenovar = m.optBoolean("canRenew", false),
             beneficios = m.optJSONArray("benefits").objetos().mapNotNull { b ->
-                val n = b.textoONulo("name") ?: return@mapNotNull null
-                BeneficioDeMembresia(n, b.textoONulo("description"), if (b.isNull("redemptionLimit")) null else b.optInt("redemptionLimit").takeIf { it > 0 })
+                val n = b.textoDeMembresia("name") ?: return@mapNotNull null
+                BeneficioDeMembresia(n, b.textoDeMembresia("description"), if (b.isNull("redemptionLimit")) null else b.optInt("redemptionLimit").takeIf { it > 0 })
             },
             usos = m.optInt("redemptionsUsed", 0),
         )
     }
     val pendientes = raiz.optJSONArray("pending").objetos().mapNotNull { c ->
-        val id = c.textoONulo("publicId") ?: return@mapNotNull null
-        MembresiaPendiente(id, c.textoONulo("planName") ?: "Membresía", c.textoONulo("amount")?.toDoubleOrNull(), c.textoONulo("currency") ?: "MXN", c.textoONulo("expiresAt"))
+        val id = c.textoDeMembresia("publicId") ?: return@mapNotNull null
+        MembresiaPendiente(id, c.textoDeMembresia("planName") ?: "Membresía", c.textoDeMembresia("amount")?.toDoubleOrNull(), c.textoDeMembresia("currency") ?: "MXN", c.textoDeMembresia("expiresAt"))
     }
     return MisMembresias(membresias, pendientes)
 }
@@ -102,7 +102,7 @@ private val ZONA_MX: TimeZone = TimeZone.getTimeZone("America/Mexico_City")
 private const val DIA_MS = 24 * 60 * 60 * 1000L
 
 /** «12 dic 2027», en hora de México (el día cambia a la medianoche de allá, no a la del teléfono). */
-fun fechaConAnio(iso: String?): String {
+fun fechaDeVencimiento(iso: String?): String {
     val ms = FormatoEquipo.parseInstante(iso) ?: return ""
     return SimpleDateFormat("d MMM yyyy", Locale("es", "MX")).apply { timeZone = ZONA_MX }.format(java.util.Date(ms)).replace(".", "")
 }
@@ -113,7 +113,7 @@ fun fechaConAnio(iso: String?): String {
  */
 fun lineaDeVigencia(m: MembresiaPropia, ahoraMs: Long): String {
     val fin = FormatoEquipo.parseInstante(m.vence) ?: return ""
-    val fecha = fechaConAnio(m.vence)
+    val fecha = fechaDeVencimiento(m.vence)
     if (m.estado == "CANCELLED") return "Cancelada · $fecha"
     if (!m.activa || fin <= ahoraMs) return "Venció el $fecha"
     val dias = ((fin - ahoraMs) / DIA_MS).toInt()

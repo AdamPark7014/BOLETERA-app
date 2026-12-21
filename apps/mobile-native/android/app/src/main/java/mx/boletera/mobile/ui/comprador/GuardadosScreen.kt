@@ -165,27 +165,14 @@ private fun FilaGuardado(g: Guardado, ahora: Long, onAbrir: () -> Unit, onQuitar
 
 @Composable
 private fun VacioDeGuardados(onExplorar: () -> Unit) {
-    val piel = LocalPiel.current
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = Adaptable.Margen).padding(bottom = Esp.XXL),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box(Modifier.size(88.dp).background(piel.acento.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Ph.Heart, null, tint = piel.acento, modifier = Modifier.size(40.dp))
-        }
-        Spacer(Modifier.height(Esp.L))
-        Text("Aún no guardas eventos", style = Tipo.Grande, color = piel.tinta, textAlign = TextAlign.Center)
-        Text(
-            "Toca el corazón de un evento y lo tendrás aquí, listo para cuando abra la venta.",
-            style = Tipo.Cuerpo,
-            color = piel.tintaSuave,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = Esp.S),
-        )
-        Spacer(Modifier.height(Esp.L))
-        BotonBT("Ver eventos", onClick = onExplorar, estilo = EstiloBoton.Primario, anchoCompleto = false)
-    }
+    EstadoVacio(
+        icono = Ph.Heart,
+        titulo = "Aún no guardas eventos",
+        detalle = "Toca el corazón de un evento y lo tendrás aquí, listo para cuando abra la venta.",
+        boton = "Ver eventos",
+        onBoton = onExplorar,
+        enPantalla = true,
+    )
 }
 
 @Composable

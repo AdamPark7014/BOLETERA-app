@@ -32,7 +32,7 @@ import mx.boletera.mobile.data.MisMembresias
 import mx.boletera.mobile.data.SessionStore
 import mx.boletera.mobile.data.etiquetaDeEstadoDeMembresia
 import mx.boletera.mobile.data.etiquetaDePeriodoDeMembresia
-import mx.boletera.mobile.data.fechaConAnio
+import mx.boletera.mobile.data.fechaDeVencimiento
 import mx.boletera.mobile.data.lineaDeVigencia
 import mx.boletera.mobile.data.ofreceRenovar
 import mx.boletera.mobile.data.parseMisMembresias
@@ -87,7 +87,7 @@ private fun PagoPendienteDeMembresia(p: MembresiaPendiente, onTerminar: () -> Un
         verticalArrangement = Arrangement.spacedBy(Esp.Mini),
     ) {
         Text("Falta terminar el pago de ${p.plan}", style = BtLetra.BodyStrong.estilo, color = bt.text1)
-        val hasta = fechaConAnio(p.vence)
+        val hasta = fechaDeVencimiento(p.vence)
         if (hasta.isNotEmpty()) Text("Tu lugar queda apartado hasta el $hasta.", style = BtLetra.Callout.estilo, color = bt.text2)
         BotonBT("Terminar el pago", onTerminar, modifier = Modifier.padding(top = Esp.S), estilo = EstiloBoton.Secundario)
     }

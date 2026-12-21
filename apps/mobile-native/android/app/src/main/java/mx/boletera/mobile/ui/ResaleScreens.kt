@@ -40,6 +40,7 @@ import mx.boletera.mobile.ui.comprador.BotonPrimario
 import mx.boletera.mobile.ui.comprador.BotonSecundario
 import mx.boletera.mobile.ui.comprador.CartelEvento
 import mx.boletera.mobile.ui.comprador.EsqueletoFilas
+import mx.boletera.mobile.ui.comprador.EstadoVacio
 import mx.boletera.mobile.ui.comprador.Insignia
 import mx.boletera.mobile.ui.comprador.MedidasComprador
 import mx.boletera.mobile.ui.comprador.MensajeEstado
@@ -229,10 +230,10 @@ private fun PestanaComprar(
         if (cargando) {
             Box(Modifier.padding(top = Esp.S + Esp.Mini)) { EsqueletoFilas(3) }
         } else if (listings.isEmpty() && error == null) {
-            MensajeEstado(
+            EstadoVacio(
+                icono = Ph.Tag,
                 titulo = if (eventoTitulo != null) "Nadie vende boletos de este evento" else "Nadie está revendiendo ahora",
                 detalle = "Cuando alguien publique un boleto, aparece aquí con el precio y la zona. Los anuncios son verificados.",
-                modifier = Modifier.padding(top = Esp.L),
                 boton = "Actualizar",
                 onBoton = onRefresh,
             )
@@ -372,7 +373,8 @@ private fun PestanaVentas(
         when {
             ventas.isEmpty() && cargando -> item { EsqueletoFilas(2) }
             ventas.isEmpty() -> item {
-                MensajeEstado(
+                EstadoVacio(
+                    icono = Ph.Tag,
                     titulo = "Aún no vendes boletos",
                     detalle = "Para vender uno, ábrelo en Boletos y toca «Vender». Aquí verás cada anuncio y su depósito.",
                 )

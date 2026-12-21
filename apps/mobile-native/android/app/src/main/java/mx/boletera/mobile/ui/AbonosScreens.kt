@@ -58,6 +58,7 @@ import mx.boletera.mobile.ui.comprador.BarraTitulo
 import mx.boletera.mobile.ui.comprador.BotonSecundario
 import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.comprador.EsqueletoFilas
+import mx.boletera.mobile.ui.comprador.EstadoVacio
 import mx.boletera.mobile.ui.comprador.Insignia
 import mx.boletera.mobile.ui.comprador.MensajeEstado
 import mx.boletera.mobile.ui.comprador.CartelEvento
@@ -192,10 +193,10 @@ private fun ContenidoDeCompra(
                 onBoton = onReintentar,
             )
         abonos.isEmpty() ->
-            MensajeEstado(
+            EstadoVacio(
+                icono = Ph.IdentificationCard,
                 titulo = "Por ahora no hay abonos a la venta",
                 detalle = "Cuando se abra una temporada, la verás aquí.",
-                modifier = Modifier.padding(horizontal = margen),
             )
         dosPaneles -> Row(
             Modifier.fillMaxSize().padding(horizontal = margen),
@@ -476,10 +477,10 @@ private fun ContenidoDeMisAbonos(ui: AbonosUi, dosPaneles: Boolean, onReintentar
                 onBoton = onReintentar,
             )
         lista.isEmpty() ->
-            MensajeEstado(
+            EstadoVacio(
+                icono = Ph.IdentificationCard,
                 titulo = "Todavía no tienes abonos",
                 detalle = "Cuando pagues uno, aparece aquí.",
-                modifier = Modifier.padding(horizontal = margen),
                 boton = "Ver abonos a la venta",
                 onBoton = onVerVenta,
             )

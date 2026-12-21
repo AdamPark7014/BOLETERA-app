@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -376,8 +378,41 @@ private fun Accesos(accesos: List<Acceso>) {
             accesos.forEach { Mosaico(it, Modifier.fillMaxWidth(), horizontal = true) }
         }
     } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(Esp.S + Esp.Mini)) {
-            accesos.forEach { Mosaico(it, Modifier.weight(1f), horizontal = false) }
+        // Tres cifras en UNA tarjeta con filetes, no tres mosaicos de 150 dp: son atajos, y no deben pesar más que «Mi cuenta».
+        val piel = LocalPiel.current
+        val forma = RoundedCornerShape(Radio.Tarjeta)
+        Row(
+            Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(forma).background(piel.superficie).border(1.dp, piel.borde, forma),
+        ) {
+            accesos.forEachIndexed { i, a ->
+                if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(piel.borde))
+                CeldaDeAcceso(a, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CeldaDeAcceso(a: Acceso, modifier: Modifier) {
+    val piel = LocalPiel.current
+    Column(
+        modifier
+            .heightIn(min = 72.dp)
+            .clickable(role = Role.Button, onClick = a.onClick)
+            .semantics(mergeDescendants = true) { contentDescription = "${a.nombre}. ${a.descripcion}" }
+            .padding(horizontal = Esp.S, vertical = Esp.S + Esp.Mini),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        // Sin cifra conocida (Abonos aún no se pide) va una flecha, no un hueco.
+        if (a.cifra != null) {
+            Text(a.cifra.toString(), style = Tipo.Titulo.tnum().negrita(), color = piel.tinta, maxLines = 1)
+        } else {
+            Icon(Ph.CaretRight, null, tint = piel.tintaSuave, modifier = Modifier.size(22.dp))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.Mini + 2.dp)) {
+            Icon(a.icono, null, tint = if (piel.oscura) Color.White.copy(alpha = 0.8f) else a.color, modifier = Modifier.size(14.dp))
+            Text(a.nombre, style = Tipo.Etiqueta, color = piel.tintaSuave, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

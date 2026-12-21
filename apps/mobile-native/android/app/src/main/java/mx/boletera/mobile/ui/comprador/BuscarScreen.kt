@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.data.CausaDeFalla
 import mx.boletera.mobile.data.conPunto
+import mx.boletera.mobile.data.detalleDeError
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.Alto
@@ -243,32 +244,23 @@ fun BuscarScreen(
                                     CausaDeFalla.SESION -> "Tu sesión venció"
                                     else -> "No pudimos buscar"
                                 },
-                                detalle = conPunto(estado.error),
+                                detalle = detalleDeError(estado.error),
                                 boton = "Reintentar",
                                 onBoton = onReintentar,
                             )
                         }
                     }
                     !hayConsulta -> {
-                        item(key = "populares-t") { Encabezado("Búsquedas populares") }
-                        item(key = "populares") {
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = Adaptable.Margen),
-                                horizontalArrangement = Arrangement.spacedBy(Esp.S),
-                            ) {
-                                items(SUGERENCIAS_BUSQUEDA, key = { it }) { s -> ChipSugerencia(s) { onSugerencia(s) } }
-                            }
+                        // Las búsquedas sugeridas solo se ofrecen si hay un catálogo donde buscar: con la cartelera caída o vacía
+                        // llevaban a «no encontramos» (eran un camino a ninguna parte). Van en renglones que se acomodan, sin chips cortados.
+                        val hayDondeBuscar = proximos.isNotEmpty() || catalogoCargando
+                        if (hayDondeBuscar) {
+                            item(key = "populares-t") { Encabezado("Búsquedas populares") }
+                            item(key = "populares") { SugerenciasEnRenglones(SUGERENCIAS_BUSQUEDA, onSugerencia) }
                         }
-                        if (recientes.isNotEmpty()) {
+                        if (hayDondeBuscar && recientes.isNotEmpty()) {
                             item(key = "recientes-t") { Encabezado("Recientes") }
-                            item(key = "recientes") {
-                                LazyRow(
-                                    contentPadding = PaddingValues(horizontal = Adaptable.Margen),
-                                    horizontalArrangement = Arrangement.spacedBy(Esp.S),
-                                ) {
-                                    items(recientes, key = { it }) { s -> ChipSugerencia(s) { onSugerencia(s) } }
-                                }
-                            }
+                            item(key = "recientes") { SugerenciasEnRenglones(recientes, onSugerencia) }
                         }
                         if (proximos.isNotEmpty()) {
                             item(key = "proximos-t") { Encabezado("Próximos eventos") }
@@ -286,7 +278,7 @@ fun BuscarScreen(
                                                 CausaDeFalla.SESION -> "Tu sesión venció"
                                                 else -> "No pudimos cargar los eventos"
                                             },
-                                            detalle = conPunto(catalogoError ?: "Inténtalo de nuevo"),
+                                            detalle = detalleDeError(catalogoError),
                                             boton = "Reintentar",
                                             onBoton = onReintentarCatalogo,
                                         )
@@ -357,14 +349,9 @@ fun BuscarScreen(
                                 )
                             }
                         }
-                        item(key = "no-hay-t") { Encabezado("Búsquedas populares") }
-                        item(key = "no-hay-s") {
-                            LazyRow(
-                                contentPadding = PaddingValues(horizontal = Adaptable.Margen),
-                                horizontalArrangement = Arrangement.spacedBy(Esp.S),
-                            ) {
-                                items(SUGERENCIAS_BUSQUEDA, key = { it }) { s -> ChipSugerencia(s) { onSugerencia(s) } }
-                            }
+                        if (relleno.isNotEmpty()) {
+                            item(key = "no-hay-t") { Encabezado("Búsquedas populares") }
+                            item(key = "no-hay-s") { SugerenciasEnRenglones(SUGERENCIAS_BUSQUEDA, onSugerencia) }
                         }
                         if (relleno.isNotEmpty()) {
                             item(key = "no-hay-r-t") { Encabezado("Próximos eventos") }
@@ -510,6 +497,18 @@ private fun Encabezado(texto: String) {
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SugerenciasEnRenglones(sugerencias: List<String>, onElegir: (String) -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = Adaptable.Margen),
+        horizontalArrangement = Arrangement.spacedBy(Esp.S),
+        verticalArrangement = Arrangement.spacedBy(Esp.S),
+    ) {
+        sugerencias.forEach { s -> ChipSugerencia(s) { onElegir(s) } }
+    }
+}
+
 @Composable
 private fun ChipSugerencia(texto: String, onClick: () -> Unit) {
     Box(
@@ -521,6 +520,6 @@ private fun ChipSugerencia(texto: String, onClick: () -> Unit) {
             .padding(horizontal = Esp.M),
         contentAlignment = Alignment.Center,
     ) {
-        Text(texto, color = Marca.Tinta, style = Tipo.Secundario, maxLines = 1)
+        Text(texto, color = Marca.Tinta, style = Tipo.Secundario, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

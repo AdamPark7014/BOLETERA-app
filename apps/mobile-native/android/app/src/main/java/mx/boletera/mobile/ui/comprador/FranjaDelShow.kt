@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -111,39 +112,61 @@ fun FranjaDelShow(evento: WalletEvent, boleto: WalletTicket, modifier: Modifier 
         if (modoShow && puerta != null) {
             Text("Entra por la puerta $puerta", color = n.text1, style = BtLetra.BodyStrong.estilo.seminegrita(), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        FlowRow(
-            Modifier.padding(top = Esp.S),
-            horizontalArrangement = Arrangement.spacedBy(Esp.S),
-            verticalArrangement = Arrangement.spacedBy(Esp.S),
-        ) {
-            // Etiquetas cortas para que las tres quepan en UN renglón y el QR se vea sin bajar; TalkBack lee la acción completa.
-            FichaDeAccion("Calendario", Ph.CalendarPlus, "Añadir al calendario") { abrirEnCalendario(contexto, evento.title, lugar, inicio) }
-            if (lugar != null) FichaDeAccion("Cómo llegar", Ph.NavigationArrow, "Cómo llegar al lugar") { abrirEnMapa(contexto, lugar) }
+        // Las acciones van en UN renglón de partes iguales (ícono arriba, nombre abajo), no en un flujo que las deja en dos renglones
+        // desiguales; con letra grande se apilan a todo lo ancho para que ningún nombre se parta.
+        val sinNombre = boleto.holderName.isNullOrBlank()
+        val acciones = buildList<AccionDeFranja> {
+            add(AccionDeFranja("Calendario", Ph.CalendarPlus, "Añadir al calendario") { abrirEnCalendario(contexto, evento.title, lugar, inicio) })
+            if (lugar != null) add(AccionDeFranja("Cómo llegar", Ph.NavigationArrow, "Cómo llegar al lugar") { abrirEnMapa(contexto, lugar) })
             if (onTitular != null) {
-                val sinNombre = boleto.holderName.isNullOrBlank()
-                FichaDeAccion(if (sinNombre) "Nombre" else "Titular", Ph.IdentificationCard, if (sinNombre) "Poner nombre al boleto" else "Cambiar titular del boleto", onClick = onTitular)
+                add(
+                    AccionDeFranja(
+                        if (sinNombre) "Nombre" else "Titular", Ph.IdentificationCard,
+                        if (sinNombre) "Poner nombre al boleto" else "Cambiar titular del boleto", onTitular,
+                    ),
+                )
+            }
+        }
+        if (letraGrande()) {
+            Column(Modifier.padding(top = Esp.S).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
+                acciones.forEach { FichaDeAccion(it, apilada = true, modifier = Modifier.fillMaxWidth()) }
+            }
+        } else {
+            Row(Modifier.padding(top = Esp.S).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
+                acciones.forEach { FichaDeAccion(it, apilada = false, modifier = Modifier.weight(1f)) }
             }
         }
     }
 }
 
-/** Botón chico de vidrio con ícono dorado y letra del pase; 48 dp de alto táctil. */
+private class AccionDeFranja(val texto: String, val icono: ImageVector, val descripcion: String, val onClick: () -> Unit)
+
+/** Botón de vidrio con ícono dorado y letra del pase; 48 dp de alto táctil como mínimo. Apilada: ícono a la izquierda; si no, ícono arriba. */
 @Composable
-private fun FichaDeAccion(texto: String, icono: ImageVector, descripcion: String, onClick: () -> Unit) {
+private fun FichaDeAccion(accion: AccionDeFranja, apilada: Boolean, modifier: Modifier = Modifier) {
     val n = BtTemas.Noche
-    Row(
-        Modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(50))
-            .background(n.glass)
-            .border(1.dp, n.hairline, RoundedCornerShape(50))
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = descripcion }
-            .padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.S),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icono, null, tint = n.gold, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.size(Esp.S))
-        Text(texto, color = n.text1, style = BtLetra.Callout.estilo.seminegrita(), maxLines = 2)
+    val forma = RoundedCornerShape(if (apilada) 50 else 20)
+    val base = modifier
+        .heightIn(min = 48.dp)
+        .clip(forma)
+        .background(n.glass)
+        .border(1.dp, n.hairline, forma)
+        .clickable(role = Role.Button, onClick = accion.onClick)
+        .semantics(mergeDescendants = true) { contentDescription = accion.descripcion }
+    if (apilada) {
+        Row(base.padding(horizontal = Esp.M, vertical = Esp.S), verticalAlignment = Alignment.CenterVertically) {
+            Icon(accion.icono, null, tint = n.gold, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.size(Esp.S))
+            Text(accion.texto, color = n.text1, style = BtLetra.Callout.estilo.seminegrita(), maxLines = 2)
+        }
+    } else {
+        Column(
+            base.padding(horizontal = Esp.Mini, vertical = Esp.S),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Icon(accion.icono, null, tint = n.gold, modifier = Modifier.size(22.dp))
+            Text(accion.texto, color = n.text1, style = BtLetra.Caption.estilo.seminegrita(), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }
     }
 }

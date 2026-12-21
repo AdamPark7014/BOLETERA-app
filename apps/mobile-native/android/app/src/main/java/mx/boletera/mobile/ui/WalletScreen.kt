@@ -62,6 +62,7 @@ import mx.boletera.mobile.data.CausaDeFalla
 import mx.boletera.mobile.data.Wallet
 import mx.boletera.mobile.data.avisoDeCopias
 import mx.boletera.mobile.data.conPunto
+import mx.boletera.mobile.data.detalleDeError
 import mx.boletera.mobile.data.detalleSinRepetirTitulo
 import mx.boletera.mobile.data.WalletTicket
 import mx.boletera.mobile.ui.comprador.Adaptable
@@ -137,8 +138,14 @@ fun WalletScreen(
         val pantallaBaja = maxHeight < 480.dp
         Column(Modifier.widthIn(max = Adaptable.AnchoContenido).fillMaxSize()) {
             BarraPlegable("Boletos", pliegue, compacto = pantallaBaja) {
-                IconButton(onClick = { agregando = true }) {
-                    Icon(Ph.Plus, contentDescription = "Agregar con código de orden", tint = Marca.DoradoSuave)
+                // Un «+» suelto no dice qué hace: la acción lleva su nombre («Agregar boleto», con el código de la orden).
+                TextButton(
+                    onClick = { agregando = true },
+                    modifier = Modifier.heightIn(min = Alto.Toque).semantics { contentDescription = "Agregar un boleto con el código de su orden" },
+                ) {
+                    Icon(Ph.Plus, contentDescription = null, tint = Marca.DoradoSuave, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(Esp.Mini + 2.dp))
+                    Text("Agregar boleto", color = Marca.DoradoSuave, style = Tipo.Secundario.seminegrita(), maxLines = 1)
                 }
             }
             if (!estado.sincronizada && hayBoletos) AvisoDeCopias(estado.causa, onRefrescar)
@@ -168,7 +175,7 @@ fun WalletScreen(
                             }
                             MensajeEstado(
                                 titulo = tituloError,
-                                detalle = detalleSinRepetirTitulo(tituloError, conPunto(it)) +
+                                detalle = detalleSinRepetirTitulo(tituloError, detalleDeError(it)) +
                                     if (hayBoletos) " Tus boletos guardados siguen funcionando." else "",
                                 boton = "Reintentar",
                                 onBoton = onRefrescar,
@@ -362,6 +369,17 @@ private fun HeroeDeBoleto(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    // Cuándo y dónde, en la tarjeta: es lo primero que se busca de un boleto (antes solo decía «1 boleto · General»).
+                    val cuando = listOfNotNull(diaYHora(ev.startsAt).takeIf { it.isNotEmpty() }, ev.venue?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                    if (cuando.isNotEmpty()) {
+                        Text(
+                            cuando,
+                            style = Tipo.Secundario.seminegrita(),
+                            color = Color.White.copy(alpha = 0.96f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Text(
                         resumenDeGrupo(grupo),
                         style = Tipo.Secundario.tnum(),

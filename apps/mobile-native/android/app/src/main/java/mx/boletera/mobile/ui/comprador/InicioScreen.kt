@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.data.conPunto
+import mx.boletera.mobile.data.detalleDeError
 import mx.boletera.mobile.ui.BtLetra
 import mx.boletera.mobile.ui.BtRadio
 import mx.boletera.mobile.ui.BtTemas
@@ -145,7 +146,7 @@ fun InicioScreen(
                 MensajeEstado(
                     titulo = if (sinSenal) "Sin señal" else "No pudimos cargar la cartelera",
                     // Una frase completa con su punto; nunca el cuerpo crudo del servidor pegado a la siguiente frase.
-                    detalle = conPunto(error) + if (tieneBoletos) " Tus boletos guardados siguen funcionando." else "",
+                    detalle = detalleDeError(error) + if (tieneBoletos) " Tus boletos guardados siguen funcionando." else "",
                     modifier = Modifier.padding(horizontal = Adaptable.Margen, vertical = Esp.S + Esp.Mini),
                     boton = "Reintentar",
                     onBoton = onReintentar,

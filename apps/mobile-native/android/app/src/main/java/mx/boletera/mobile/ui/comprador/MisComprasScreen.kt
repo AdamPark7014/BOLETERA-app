@@ -334,26 +334,14 @@ private fun FilaDeCompra(c: Compra, ahora: Long, onClick: () -> Unit) {
 
 @Composable
 private fun SinCompras(onVerBoletos: () -> Unit) {
-    val piel = LocalPiel.current
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = Adaptable.Margen).padding(bottom = Esp.XXL),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box(Modifier.size(88.dp).background(piel.acento.copy(alpha = 0.14f), CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Ph.Receipt, null, tint = piel.acento, modifier = Modifier.size(40.dp))
-        }
-        Spacer(Modifier.height(Esp.L))
-        Text("Aún no tienes compras", style = Tipo.Grande, color = piel.tinta)
-        Text(
-            "Cuando compres boletos, aquí verás el recibo, el estado del pago, los reembolsos y podrás pedir tu factura.",
-            style = Tipo.Cuerpo,
-            color = piel.tintaSuave,
-            modifier = Modifier.padding(top = Esp.S),
-        )
-        Spacer(Modifier.height(Esp.L))
-        BotonBT("Ver mis boletos", onClick = onVerBoletos, anchoCompleto = false)
-    }
+    EstadoVacio(
+        icono = Ph.Receipt,
+        titulo = "Aún no tienes compras",
+        detalle = "Cuando compres boletos, aquí verás el recibo, el estado del pago, los reembolsos y podrás pedir tu factura.",
+        boton = "Ver mis boletos",
+        onBoton = onVerBoletos,
+        enPantalla = true,
+    )
 }
 
 @Composable

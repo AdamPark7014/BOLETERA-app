@@ -64,8 +64,38 @@ fun esTextoTecnico(mensaje: String?): Boolean {
     val m = mensaje?.trim().orEmpty()
     if (m.isEmpty()) return true
     if (m.startsWith("[") || m.startsWith("{")) return true
-    return m.lowercase().trimEnd('.') in TEXTOS_EN_INGLES
+    return m.lowercase().trimEnd('.') in TEXTOS_EN_INGLES || pareceInglesTecnico(m)
 }
+
+private val PALABRAS_EN_INGLES = setOf(
+    "the", "is", "are", "was", "were", "not", "found", "invalid", "failed", "failure", "unable", "cannot", "could", "must", "should",
+    "has", "have", "with", "for", "you", "your", "this", "that", "missing", "required", "denied", "already", "exists", "expired",
+    "tenant", "user", "token", "request", "server", "unexpected", "allowed", "access", "please", "try", "again", "wrong", "bad",
+    "limit", "exceeded", "timeout", "unavailable", "forbidden", "unauthorized", "disabled", "inactive", "nor", "does", "did",
+)
+
+private val PALABRAS_EN_ESPANOL = setOf(
+    "el", "la", "los", "las", "de", "del", "en", "que", "tu", "tus", "un", "una", "y", "o", "se", "con", "por", "para", "al", "es",
+    "está", "están", "ya", "más", "esta", "este", "eso", "lo", "su", "sus", "no", "pudimos", "inténtalo", "revisa", "elige", "intenta",
+)
+
+/**
+ * ¿Parece una frase del servidor en inglés («Tenant not found.», «Invalid or expired holds»)? Se cuentan palabras de cada idioma: gana
+ * el que tenga más, y una frase sin ninguna palabra reconocible no se toca. Una frase en español nunca cae aquí.
+ */
+fun pareceInglesTecnico(mensaje: String): Boolean {
+    val palabras = mensaje.lowercase().split(Regex("[^\\p{L}]+")).filter { it.isNotEmpty() }
+    val ingles = palabras.count { it in PALABRAS_EN_INGLES }
+    val espanol = palabras.count { it in PALABRAS_EN_ESPANOL }
+    return ingles > 0 && ingles > espanol
+}
+
+/**
+ * La línea de detalle de un aviso de error (debajo de «No pudimos cargar…»): el texto del servidor con su punto si está en español;
+ * si es técnico o está en inglés, una frase con qué hacer. Nunca «Tenant not found.» frente a la persona.
+ */
+fun detalleDeError(error: String?, porOmision: String = "Inténtalo de nuevo en un momento."): String =
+    if (esTextoTecnico(error)) porOmision else conPunto(error.orEmpty())
 
 /** El texto en español para un código HTTP cuando el servidor no mandó uno propio (o mandó uno técnico). */
 fun mensajePorCodigo(codigo: Int): String = when (codigo) {

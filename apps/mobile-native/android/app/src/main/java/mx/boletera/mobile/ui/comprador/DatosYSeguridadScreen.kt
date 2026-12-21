@@ -159,6 +159,8 @@ fun DatosYSeguridadScreen(
                 BotonBT(
                     "Guardar cambios",
                     estilo = if (hayCambios) EstiloBoton.Primario else EstiloBoton.Secundario,
+                    // Sin cambios no hay nada que guardar: el botón queda apagado (no «activo» para una acción que no hace nada).
+                    habilitado = hayCambios || guardando,
                     cargando = guardando,
                     onClick = {
                         if (guardando) return@BotonBT

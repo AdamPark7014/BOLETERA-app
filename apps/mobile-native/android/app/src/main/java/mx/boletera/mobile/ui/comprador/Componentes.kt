@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -48,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -419,6 +421,51 @@ fun MensajeEstado(
                 if (boton != null) BotonSecundario(boton, onBoton, anchoCompleto = false)
                 if (botonExtra != null) BotonSecundario(botonExtra, onBotonExtra, anchoCompleto = false)
             }
+        }
+    }
+}
+
+/**
+ * El vacío de una lista («Aún no guardas eventos», «Aún no tienes compras»…): un solo patrón para todas las pantallas del comprador.
+ * Círculo con el ícono de la sección, título, una frase que dice qué pasará aquí y UNA salida. Es para lo que todavía no hay; un
+ * error con «Reintentar» sigue siendo [MensajeEstado]. Con `enPantalla` se centra en lo que queda de pantalla (listas que no
+ * scrollean); si no, queda arriba con aire, para ir dentro de una página con otras cosas.
+ */
+@Composable
+fun EstadoVacio(
+    icono: ImageVector,
+    titulo: String,
+    detalle: String,
+    modifier: Modifier = Modifier,
+    boton: String? = null,
+    onBoton: () -> Unit = {},
+    enPantalla: Boolean = false,
+) {
+    val bt = LocalBt.current
+    Column(
+        modifier
+            .fillMaxWidth()
+            .then(if (enPantalla) Modifier.fillMaxSize().padding(bottom = Esp.XXL) else Modifier.padding(top = Esp.XL, bottom = Esp.L))
+            .padding(horizontal = Adaptable.Margen),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = if (enPantalla) Arrangement.Center else Arrangement.Top,
+    ) {
+        Box(
+            Modifier.size(88.dp).background(bt.goldWash, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icono, contentDescription = null, tint = bt.goldText, modifier = Modifier.size(40.dp)) }
+        Spacer(Modifier.height(Esp.L))
+        Text(titulo, style = BtLetra.Title.estilo, color = bt.text1, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Text(
+            detalle,
+            style = BtLetra.Body.estilo,
+            color = bt.text2,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = Esp.S),
+        )
+        if (boton != null) {
+            Spacer(Modifier.height(Esp.L))
+            BotonBT(boton, onClick = onBoton, estilo = EstiloBoton.Primario, anchoCompleto = false)
         }
     }
 }
