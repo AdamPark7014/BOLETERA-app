@@ -20,6 +20,11 @@ struct AdminKpiV2Dato: Identifiable, Equatable {
 
 enum AdminHoyV2Vista {
 
+    /// El renglón de «Por atender» cuando no hay órdenes pendientes. «Todo al corriente» solo si tampoco hay alertas arriba.
+    static func textoSinPendientes(hayAlertas: Bool) -> String {
+        hayAlertas ? "Sin órdenes por atender" : "Todo al corriente"
+    }
+
     /// «1 boleto», «12 boletos».
     static func boletos(_ cantidad: Int) -> String {
         cantidad == 1 ? "1 boleto" : "\(Formato.entero(cantidad)) boletos"
@@ -295,7 +300,7 @@ struct AdminHoyV2View: View {
                 if !alertasPendientes.isEmpty {
                     AdminAlertasTarjeta(alertas: alertasPendientes) { alertasAbiertas = true }
                 }
-                AdminPorAtenderGrupo(pendientes: datos.pendientes, alVerOrdenes: alVerOrdenes)
+                AdminPorAtenderGrupo(pendientes: datos.pendientes, hayAlertas: !alertasPendientes.isEmpty, alVerOrdenes: alVerOrdenes)
                 AdminKpisRejilla(
                     datos: AdminHoyV2Vista.kpis(periodo: .hoy, datos: datos, resumen: modelo.resumen.valor),
                     alVerOrdenes: alVerOrdenes)
@@ -318,7 +323,7 @@ struct AdminHoyV2View: View {
                     AdminAlertasTarjeta(alertas: alertasPendientes) { alertasAbiertas = true }
                 }
                 if let datos = vivo.hoy.valor {
-                    AdminPorAtenderGrupo(pendientes: datos.pendientes, alVerOrdenes: alVerOrdenes)
+                    AdminPorAtenderGrupo(pendientes: datos.pendientes, hayAlertas: !alertasPendientes.isEmpty, alVerOrdenes: alVerOrdenes)
                 }
                 AdminKpisRejilla(
                     datos: AdminHoyV2Vista.kpis(periodo: modelo.periodo, datos: vivo.hoy.valor, resumen: resumen),
@@ -688,6 +693,8 @@ struct AdminHeroPeriodo: View {
 struct AdminPorAtenderGrupo: View {
     @Environment(\.piel) private var piel
     let pendientes: AdminPendientes
+    /// Con alertas arriba, «Todo al corriente» sería falso: solo se dice lo que sí es cierto (no hay órdenes que atender).
+    var hayAlertas: Bool = false
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
 
     var body: some View {
@@ -695,7 +702,7 @@ struct AdminPorAtenderGrupo: View {
         if filas.isEmpty {
             HStack(spacing: Esp.s + 4) {
                 IconoBT("ph_check_circle", tam: 22).foregroundStyle(piel.bt.success)
-                Text("Todo al corriente")
+                Text(AdminHoyV2Vista.textoSinPendientes(hayAlertas: hayAlertas))
                     .btRol(BtLetra.bodyStrong)
                     .foregroundStyle(piel.bt.text1)
                 Spacer(minLength: 0)

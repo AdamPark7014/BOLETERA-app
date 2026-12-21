@@ -264,15 +264,43 @@ extension AdminAlerta: Decodable {
         }
         let entidad: String? = c.texto("entityId")
         self.id = c.texto("id") ?? ((entidad ?? "") + "|" + titulo)
-        self.dominio = c.texto("domain") ?? "events"
+        let dominio: String = c.texto("domain") ?? "events"
+        self.dominio = dominio
         self.severidad = AdminSeveridad(servidor: c.texto("severity"))
-        self.titulo = titulo
-        self.explicacion = c.texto("explanation") ?? ""
+        // «Inventario bajo» con 0 restantes es «Agotado»: la API manda el mismo título con 0 y con 3 (`metrics.service.ts`).
+        let agotada: Bool = AdminAlertaTextos.estaAgotada(dominio: dominio, titulo: titulo, restante: c.numero("metricValue"))
+        self.titulo = agotada ? AdminAlertaTextos.tituloDeAgotada(titulo) : titulo
+        let explicacion: String = c.texto("explanation") ?? ""
+        self.explicacion = agotada ? AdminAlertaTextos.explicacionDeAgotada(explicacion) : explicacion
         self.accionSugerida = c.texto("suggestedAction")
         self.tipoEntidad = c.texto("entityType")
         self.entidadId = entidad
         self.etiquetaEntidad = c.texto("entityLabel")
         self.detectada = c.texto("detectedAt")
+    }
+}
+
+/// Palabras de las alertas de inventario: lo que la API llama «bajo» cuando ya no queda nada se dice «Agotado».
+enum AdminAlertaTextos {
+    static let prefijoBajo = "Inventario bajo"
+
+    /// Una zona sin boletos: alerta de inventario con 0 restantes. Sin la cifra (`nil`) no se asume nada.
+    static func estaAgotada(dominio: String, titulo: String, restante: Double?) -> Bool {
+        guard dominio == "inventory", titulo.hasPrefix(prefijoBajo), let restante else { return false }
+        return restante <= 0
+    }
+
+    /// «Inventario bajo — General» → «Agotado — General».
+    static func tituloDeAgotada(_ titulo: String) -> String {
+        guard titulo.hasPrefix(prefijoBajo) else { return titulo }
+        return "Agotado" + titulo.dropFirst(prefijoBajo.count)
+    }
+
+    /// «Quedan 0 de 40 en Función» → «Se agotó: 0 de 40 en Función».
+    static func explicacionDeAgotada(_ texto: String) -> String {
+        let inicio = "Quedan 0 de "
+        guard texto.hasPrefix(inicio) else { return texto }
+        return "Se agotó: 0 de " + texto.dropFirst(inicio.count)
     }
 }
 
