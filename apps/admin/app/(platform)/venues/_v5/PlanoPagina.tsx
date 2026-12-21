@@ -25,6 +25,7 @@ import { ApiStateBoundary, useSession } from '../../events/_shared/api-state';
 import { NotFound } from '../../events/_ticket/NotFound';
 import { eventChoiceLabel, pickDefaultEvent, formatCount } from '../../events/_ticket/read';
 import { IconoCubo } from './Iconos';
+import { accionesDelPlano } from './plano-acciones';
 import s from './plano.module.scss';
 
 const PASOS: { id: LayoutPublishStatusValue; etiqueta: string }[] = [
@@ -205,8 +206,16 @@ export function PlanoPagina() {
 
   const authToken: string = token;
   const version = workflow?.version ?? planVersion;
-  const canPublish = events.length > 0 && validation.ok && Boolean(publishEventId) && !publishing;
-  const primaryIsSave = dirty || events.length === 0;
+  const acciones = accionesDelPlano({
+    sucio: dirty,
+    guardando: saving,
+    soloLectura: readOnly,
+    puedeEditar,
+    fechas: events.length,
+    sinErrores: validation.ok,
+    fechaElegida: publishEventId,
+    publicando: publishing,
+  });
   const ciudad = recintos?.find((row) => row.id === venueId)?.city?.trim();
   const indicePaso = PASOS.findIndex((paso) => paso.id === publishStatus);
   const archivado = publishStatus === 'ARCHIVED';
@@ -345,26 +354,24 @@ export function PlanoPagina() {
             <IconoCubo size={18} />
             Vista 3D
           </V4Button>
-          {primaryIsSave ? (
-            <>
-              {events.length > 0 ? <V4Button disabled>Publicar inventario</V4Button> : null}
-              <V4Button
-                variant="primary"
-                disabled={!dirty || saving || readOnly || !puedeEditar}
-                onClick={() => void save()}
-              >
-                {saving ? 'Guardando…' : 'Guardar cambios'}
-              </V4Button>
-            </>
-          ) : (
+          <V4Button
+            variant="secondary"
+            disabled={acciones.guardarDeshabilitado}
+            onClick={() => void save()}
+          >
+            <V4Icon name="check" size={18} />
+            {saving ? 'Guardando…' : 'Guardar cambios'}
+          </V4Button>
+          {acciones.publicarVisible ? (
             <V4Button
               variant="primary"
-              disabled={!canPublish || !puedeEditar}
+              disabled={acciones.publicarDeshabilitado}
+              title={acciones.motivoPublicar ?? undefined}
               onClick={() => void publishInventory()}
             >
               {publishing ? 'Publicando…' : 'Publicar inventario'}
             </V4Button>
-          )}
+          ) : null}
         </div>
       </header>
 
