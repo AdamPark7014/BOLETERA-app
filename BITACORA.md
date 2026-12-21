@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 12:10 (México) · claude-code (iPhone administración v4, rótulos del plano) · Rótulos del plano EMPUJADOS a main (`00537595`) y metidos en la compilación final; láminas de propuesta de iPad (Hoy, Eventos, Órdenes) listas para tu visto bueno
+
+- **Aviso de la coordinación (vía ab40e664f472b4abf y a38842ce660049ad9):** los rótulos entran solo si ya están listos y revisados; a38842ce660049ad9 lanza un solo `ios-build` con el SHA final. Estaban listos: commit `00537595` con ruta explícita (solo `UI/Recintos/RecintoLienzoView.swift`, `UI/Recintos/RotulosDeZona.swift` y `BlackTicketTests/V4RecRotulosTests.swift`) y push fast-forward; a38842ce660049ad9 lo avisó con SHA y notas. El `ios-build` 50864472474 salió sobre `5da4ce64`, que ya lo incluye. La 50859040372 (sobre `09fae20e`) terminó en verde.
+- **Última revisión antes de empujar:** quité una variable sin uso del lienzo (`ocupados`), 19 pruebas en verde en Linux (Docker `swift:5.10`) y `swiftc -parse` de los tres archivos. No se pudo compilar en SwiftUI sin Mac: la compilación de CI es la prueba del dibujo.
+- **Láminas de propuesta para iPad (solo diseño, fuera del repo, nada programado):** `sistema-v4/entrega-11a…11d-admin-ipad-*.png` (generador `fuente/pantallas-m.cjs` y `.css`; HTML en `fuente/html/139…146`): Hoy, Eventos y Órdenes en horizontal (columna de navegación a la izquierda, lista y detalle lado a lado, con las tarjetas de v4), en vertical (una columna con «atrás» para el detalle) y Hoy/Eventos/Órdenes en oscuro. Regla de Adam: las láminas de iPad aprobadas mandan; para estas tres no había lámina aprobada, así que se enseñan antes de programar.
+- **Pendiente (en este orden, tras la compilación):** visto bueno de las láminas 139–146 y programar Hoy/Eventos/Órdenes en iPad; mapa de Bloquear lugares sin la banda angosta; fecha del detalle en un renglón; «Pasar a la zona de <ciudad>» y el aviso 409 tal cual lo diga el API; capturas de Recintos y Crear en iPad.
+- **Paridad:** Web no aplica · API no aplica · Android no aplica · iOS: rótulos hechos y empujados; iPad v4 de Hoy/Eventos/Órdenes pendiente de visto bueno del diseño.
+
 ## 21-12-2026, 12:01 (México) · claude-code (panel web v5) · «Editar evento» al diseño v5, con la prueba de uso real hecha; en main (`6a94bc4c` y `5da4ce64`), sin desplegar
 
 - **Pedido de la coordinación:** «Lleva «Editar evento» al diseño v5: es la única pantalla del panel que sigue con el menú viejo y oscuro fijo». Sin tocar `apps/api` ni los contratos; todas las funciones, validaciones, permisos y el aviso de zona se conservan.
