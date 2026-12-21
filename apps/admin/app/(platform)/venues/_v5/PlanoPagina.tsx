@@ -272,26 +272,25 @@ export function PlanoPagina() {
 
   return (
     <div className={s.pagina}>
-      <nav className={s.migas} aria-label="Dónde estás">
-        <Link href="/venues">Recintos</Link>
-        <V4Icon name="caret-right" size={14} />
-        <Link href={`/venues/${venueId}`}>{venueName || 'Recinto'}</Link>
-      </nav>
-
       <header className={s.cabeza}>
         <div className={s.cabezaTexto}>
           <h1 className={s.titulo}>Plano de butacas</h1>
-          <p className={s.sub}>
-            {[
-              venueName,
-              ciudad,
-              resumen && resumen.butacas > 0
-                ? `${formatCount(resumen.butacas)} butacas en ${formatCount(resumen.secciones)} ${resumen.secciones === 1 ? 'sección' : 'secciones'}`
-                : 'Plano todavía sin butacas',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
+          <div className={s.sub}>
+            <nav className={s.migas} aria-label="Dónde estás">
+              <Link href="/venues">Recintos</Link>
+              {venueName ? <Link href={`/venues/${venueId}`}>{venueName}</Link> : null}
+            </nav>
+            <span>
+              {[
+                ciudad,
+                resumen && resumen.butacas > 0
+                  ? `${formatCount(resumen.butacas)} butacas en ${formatCount(resumen.secciones)} ${resumen.secciones === 1 ? 'sección' : 'secciones'}`
+                  : 'Plano todavía sin butacas',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </div>
         </div>
         <div className={s.acciones}>
           <V4Button as={Link} href={`/venues/${venueId}/3d?v=${layoutVersion}`}>

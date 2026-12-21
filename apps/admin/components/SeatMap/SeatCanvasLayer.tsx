@@ -23,6 +23,7 @@ import {
   type LodMode,
   type SeatIndex,
 } from '@boletera/venue-engine';
+import { umbralesLod } from './lod-adaptivo';
 
 export type SeatCanvasProps = {
   index: SeatIndex;
@@ -46,8 +47,8 @@ export type SeatCanvasProps = {
   className?: string;
 };
 
-/** Con tantas butacas visibles o menos, se dibujan una por una desde un zoom bajo (ver `visibleSeats`). */
-const SEATS_LEGIBLES = 6000;
+/** Por debajo de este zoom, sobre las butacas se escribe el nombre de cada zona. */
+const ZOOM_CON_NOMBRES = 0.7;
 
 /** Colores base, alineados con la paleta del editor. */
 const COLOR = {
@@ -152,10 +153,7 @@ export function SeatCanvasLayer({
     const viewMaxX = (width - tx) / scale;
     const viewMaxY = (height - ty) / scale;
 
-    const mode: LodMode = lodModeFor(
-      scale,
-      visibleSeats <= SEATS_LEGIBLES ? { clusters: 0.12, seats: 0.12 } : undefined
-    );
+    const mode: LodMode = lodModeFor(scale, umbralesLod(visibleSeats));
 
     ctx.save();
     ctx.translate(tx, ty);
@@ -181,6 +179,8 @@ export function SeatCanvasLayer({
         showAccessible,
         scratch.current
       );
+      // Con el plano entero a la vista (zoom bajo) cada zona lleva su nombre, como en la lámina.
+      if (scale < ZOOM_CON_NOMBRES) drawSectionLabels(ctx, index, scale, levelIdxFilter, true);
     }
 
     // Rectángulo de selección.
@@ -278,9 +278,32 @@ function drawSections(
     ctx.globalAlpha = 1;
   }
 
-  // Etiquetas: el nombre completo si cabe en su zona, si no el corto («Platea 120», «324») y si
-  // tampoco cabe o pisa a otra etiqueta, ninguna. Alejado se lee el recinto, no un amontonadero.
+  drawSectionLabels(ctx, index, scale, levelIdxFilter, false);
+}
+
+/**
+ * Etiquetas de las zonas: el nombre completo si cabe en su zona, si no el corto («Platea 120», «324») y si
+ * tampoco cabe o pisa a otra etiqueta, ninguna. Alejado se lee el recinto, no un amontonadero. Sobre las butacas
+ * (`sobreButacas`) llevan un borde oscuro para leerse y solo el nombre, sin aforo.
+ */
+function drawSectionLabels(
+  ctx: CanvasRenderingContext2D,
+  index: SeatIndex,
+  scale: number,
+  levelIdxFilter: number,
+  sobreButacas: boolean
+) {
   const fontPx = 13 / scale;
+  ctx.globalAlpha = 1;
+  const pintar = (texto: string, x: number, y: number) => {
+    if (sobreButacas) {
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 4 / scale;
+      ctx.strokeStyle = 'rgba(6, 9, 18, 0.92)';
+      ctx.strokeText(texto, x, y);
+    }
+    ctx.fillText(texto, x, y);
+  };
   const placed: { x0: number; y0: number; x1: number; y1: number }[] = [];
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -297,11 +320,12 @@ function drawSections(
     const corto = shortSectionName(sec.name);
     const candidatos = [corto, abbreviateName(corto)].filter((t, i, a) => a.indexOf(t) === i);
     let text = candidatos.find((t) => ctx.measureText(t).width <= limite) ?? '';
-    if (!text) {
+    if (!text && !sobreButacas) {
       const cuenta = sec.seatCount.toLocaleString('es-MX');
       if (ctx.measureText(cuenta).width > limite) continue;
       text = cuenta;
     }
+    if (!text) continue;
     const soloCuenta = text === sec.seatCount.toLocaleString('es-MX') && text !== corto;
     const tw = ctx.measureText(text).width;
     const box = {
@@ -313,12 +337,12 @@ function drawSections(
     if (placed.some((b) => b.x0 < box.x1 && box.x0 < b.x1 && b.y0 < box.y1 && box.y0 < b.y1))
       continue;
     placed.push(box);
-    ctx.fillStyle = COLOR.clusterText;
-    if (soloCuenta) {
-      ctx.fillText(text, sec.cx, sec.cy);
+    ctx.fillStyle = sobreButacas ? '#ffffff' : COLOR.clusterText;
+    if (soloCuenta || sobreButacas) {
+      pintar(text, sec.cx, sec.cy);
       continue;
     }
-    ctx.fillText(text, sec.cx, sec.cy - fontPx * 0.6);
+    pintar(text, sec.cx, sec.cy - fontPx * 0.6);
     ctx.font = `${fontPx * 0.85}px system-ui, sans-serif`;
     ctx.globalAlpha = 0.75;
     ctx.fillText(sec.seatCount.toLocaleString('es-MX'), sec.cx, sec.cy + fontPx * 0.7);

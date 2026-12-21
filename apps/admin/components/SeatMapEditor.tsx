@@ -90,6 +90,7 @@ import { Badge, Card, NamedStatus } from '@boletera/ui';
 import { MapEditChat, type MapEditRequest } from './MapEditChat';
 import { GeneratorsModal, type GeneratorApplyPayload } from './SeatMap/GeneratorsModal';
 import { SeatCanvasLayer } from './SeatMap/SeatCanvasLayer';
+import { umbralesLod } from './SeatMap/lod-adaptivo';
 import { limitesDeNivel, nivelInicial } from '../app/(platform)/venues/_v5/plano-encuadre';
 import {
   colorParaSeccion,
@@ -800,11 +801,16 @@ export function SeatMapEditor({
 
   /** Nivel de detalle actual, para explicarlo en la barra de estado. */
   const lodLabel = useMemo(() => {
-    const mode = lodModeFor(scale);
+    let visibles = 0;
+    for (const sec of seatIndex.sections) {
+      if (levelFilter !== 'ALL' && sec.levelId && sec.levelId !== levelFilter) continue;
+      visibles += sec.seatCount;
+    }
+    const mode = lodModeFor(scale, umbralesLod(visibles));
     if (mode === 'seats') return 'butacas';
     if (mode === 'clusters') return 'densidad (acércate para ver butacas)';
     return 'zonas (acércate para ver butacas)';
-  }, [scale]);
+  }, [scale, seatIndex, levelFilter]);
 
   const firstSelectedSeat = useMemo(() => {
     for (const id of selected) {
@@ -870,10 +876,13 @@ export function SeatMapEditor({
     // En pantallas anchas las herramientas flotan sobre el borde izquierdo: el plano se encuadra a su derecha.
     const inset = vw > 600 ? 72 : 0;
     const aw = vw - inset;
-    const next = Math.max(0.03, Math.min(6, Math.min(aw / b.width, vh / b.height) * 0.94));
+    // La leyenda y el zoom flotan sobre el borde de abajo: el plano se encuadra por encima de ellos.
+    const insetAbajo = vh > 360 ? 60 : 0;
+    const ah = vh - insetAbajo;
+    const next = Math.max(0.03, Math.min(6, Math.min(aw / b.width, ah / b.height) * 0.94));
     setScale(next);
     setTx(inset + aw / 2 - (b.minX + b.width / 2) * next);
-    setTy(vh / 2 - (b.minY + b.height / 2) * next);
+    setTy(ah / 2 - (b.minY + b.height / 2) * next);
   }
 
   // La rueda hace zoom en el plano y no desplaza la página. React registra `onWheel` como pasivo (el

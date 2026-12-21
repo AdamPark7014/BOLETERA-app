@@ -1493,7 +1493,9 @@
    ===================================================================== */
 .designer {
   --lienzo: #0b1220;
-  --lienzo-alto: clamp(540px, 76vh, 820px);
+  /* Arriba quedan la cabecera de la página, la barra del plano y las pestañas de nivel (unos 320 px): el lienzo
+     y su renglón de conteo caben completos en la pantalla, como en la lámina panel-plano. */
+  --lienzo-alto: clamp(460px, calc(100vh - 350px), 820px);
   --tabs-alto: 0px;
   --rail-fg: rgb(255 255 255 / 78%);
   --rail-fg-fuerte: #fff;
