@@ -217,9 +217,14 @@ struct V4AdminCrearMarco<Contenido: View, Pie: View>: View {
         .padding(.top, V4Espacio.s5)
         .padding(.bottom, V4Espacio.s2)
         .frame(maxWidth: .infinity)
-        .background {
-            LinearGradient(colors: [c.bg.opacity(0), c.bg, c.bg], startPoint: .top, endPoint: .bottom)
-                .ignoresSafeArea(edges: .bottom)
+        // Sólido: los campos que pasan por detrás no se leen a través del aviso ni del botón. El desvanecido va por encima del pie.
+        .background { c.bg.ignoresSafeArea(edges: .bottom) }
+        .overlay(alignment: .top) {
+            LinearGradient(colors: [c.bg.opacity(0), c.bg], startPoint: .top, endPoint: .bottom)
+                .frame(height: V4Espacio.s5)
+                .offset(y: -V4Espacio.s5)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 }

@@ -127,7 +127,7 @@ struct V4AdminBorradorArte: View {
                     if conCartel {
                         V4Chip(texto: "Cartel subido", glifo: "check-circle", tono: .ok)
                     } else {
-                        V4Chip(texto: "Se arma al crear", glifo: "sparkle", tono: .info)
+                        V4Chip(texto: "Arte automático", glifo: "sparkle", tono: .info)
                     }
                     Text("Arte del evento")
                         .v4(.seccion)
@@ -137,7 +137,7 @@ struct V4AdminBorradorArte: View {
                     Text(
                         conCartel
                             ? "Tu cartel queda como el arte del evento."
-                            : "La IA lo arma con el título, la fecha y el recinto cuando crees el evento."
+                            : "Se arma al crear el evento."
                     )
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
