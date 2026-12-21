@@ -202,7 +202,7 @@ fun ListaRecintos(
             if (estado is Carga.Listo) V4BotonIcono(V4Gl.ArrowClockwise, "Actualizar la lista", { vm.cargar() })
             if (ancha) V4Boton("Nuevo recinto", onCrear, icono = V4Gl.Plus, anchoCompleto = false, alto = 44.dp)
         }
-        V4BarraAdmin(
+        BarraRec(
             titulo = "Recintos y mapas",
             subtitulo = if (estado is Carga.Listo) "${todos.size} ${if (todos.size == 1) "recinto" else "recintos"}" else null,
             onAtras = onCerrar,

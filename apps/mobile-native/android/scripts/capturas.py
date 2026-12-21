@@ -1167,7 +1167,7 @@ def admin(p: Pantalla) -> None:
                     if p.tocar("Armar otro mapa", t=8):
                         p.captura("recinto-armar-mapa", ["Otro mapa", "Desde una plantilla", "Descríbelo con IA"], t=15)
                         if p.tocar_si_hay("Descríbelo con IA"):
-                            p.captura("recinto-describir", ["Descríbela", "Crear con IA", "Ejemplos"], t=15)
+                            p.captura("recinto-describir", ["Describe la sala", "Crear con IA", "Ejemplos"], t=15)
                             p.atras()
                             time.sleep(1)
                         if p.tocar_si_hay("Foto o PDF de un plano"):

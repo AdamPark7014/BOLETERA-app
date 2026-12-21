@@ -89,6 +89,15 @@ class RecintosUiTest {
         assertEquals(1, vista.mapa.secciones.size)
     }
 
+    @Test fun `una zona de pie dice cuantos de pie o, si el dato falta, solo de pie`() {
+        fun zona(json: String) = MapaEditable.desdeJson(JSONObject("""{"sections":[$json]}""")).zonas.first()
+        assertEquals("40 de pie", cifraDeZona(zona("""{"id":"p","name":"Pista","color":"#a855f7","capacity":40,"seats":[]}""")))
+        assertEquals("De pie", cifraDeZona(zona("""{"id":"p","name":"Pista","color":"#a855f7","seats":[]}""")))
+        assertEquals("De pie", cifraDeZona(zona("""{"id":"p","name":"Pista","color":"#a855f7","capacity":0,"seats":[]}""")))
+        val conButacas = zona("""{"id":"v","name":"VIP","color":"#d4af37","seats":[{"id":"a","label":"A-1","row":"A","x":1,"y":1},{"id":"b","label":"A-2","row":"A","x":2,"y":1}]}""")
+        assertEquals("2", cifraDeZona(conButacas))
+    }
+
     @Test fun `un mapa vacio no arma vista`() {
         assertEquals(null, vistaDe(MapaEditable.vacioNuevo()))
     }

@@ -117,7 +117,7 @@ fun CrearMapaMenu(
 ) {
     val c = LocalV4.current
     Column(Modifier.fillMaxSize().background(c.bg)) {
-        V4BarraAdmin(if (reemplaza) "Otro mapa" else "Crear el mapa", subtitulo = nombre, onAtras = onAtras)
+        BarraRec(if (reemplaza) "Otro mapa" else "Crear el mapa", subtitulo = nombre, onAtras = onAtras)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -188,7 +188,7 @@ fun CrearMapaPlantilla(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
     val plantilla = PlantillaMapa.entries.first { it.clave == elegida }
 
     Column(Modifier.fillMaxSize().background(c.bg)) {
-        V4BarraAdmin("Plantilla", subtitulo = "Un punto de partida real", onAtras = onAtras.takeIf { vm.ocupado == null })
+        BarraRec("Plantilla", subtitulo = "Un punto de partida real", onAtras = onAtras.takeIf { vm.ocupado == null })
         if (vm.ocupado != null) {
             Ocupado(vm, "La IA está armando la plantilla…")
             return@Column
@@ -260,7 +260,7 @@ fun CrearMapaDescribir(vm: EditorVM, reemplaza: Boolean, onAtras: () -> Unit) {
     )
 
     Column(Modifier.fillMaxSize().background(c.bg)) {
-        V4BarraAdmin("Descríbela", subtitulo = "La IA entiende la sala y el motor la dibuja", onAtras = onAtras.takeIf { vm.ocupado == null })
+        BarraRec("Describe la sala", onAtras = onAtras.takeIf { vm.ocupado == null })
         if (vm.ocupado != null) {
             Ocupado(vm, "La IA está dibujando la sala…")
             return@Column
@@ -338,7 +338,7 @@ fun CrearMapaPlano(vm: EditorVM, onAtras: () -> Unit, onDescribir: () -> Unit = 
     )
 
     Column(Modifier.fillMaxSize().background(c.bg)) {
-        V4BarraAdmin("Desde un plano", subtitulo = "Foto, captura o PDF del recinto", onAtras = onAtras.takeIf { vm.ocupado == null })
+        BarraRec("Desde un plano", subtitulo = "Foto, captura o PDF del recinto", onAtras = onAtras.takeIf { vm.ocupado == null })
         val p = plano
         if (vm.ocupado != null) {
             LeyendoPlano(vm, p)

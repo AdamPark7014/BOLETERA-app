@@ -98,7 +98,7 @@ internal fun EditorIA(vm: EditorVM, onAtras: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(LocalV4.current.bg)) {
-        V4BarraAdmin("Editar con IA", subtitulo = vm.nombre, onAtras = onAtras)
+        BarraRec("Editar con IA", subtitulo = vm.nombre, onAtras = onAtras)
         if (v.dosPaneles || v.altoBajo) {
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 lienzo(Modifier.weight(1f).fillMaxSize())

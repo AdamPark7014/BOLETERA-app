@@ -721,6 +721,8 @@ internal fun V4BarraAdmin(
     margen: Dp = V4Dim.Pad,
     /** La pantalla se cierra en vez de volver un paso (Evento creado): la flecha es una X que dice «Cerrar». */
     cerrar: Boolean = false,
+    /** Espacio de más debajo del título (con los 4 dp de la barra): lo que sigue no queda pegado a él. */
+    aire: Dp = 0.dp,
     acciones: @Composable RowScope.() -> Unit = {},
 ) = V4Piel {
     val c = LocalV4.current
@@ -761,6 +763,7 @@ internal fun V4BarraAdmin(
                 }
                 if (onAtras == null) acciones()
             }
+            if (aire > 0.dp) Spacer(Modifier.height(aire))
         }
     }
 }

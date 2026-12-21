@@ -137,11 +137,11 @@ fun EditorMapa(
     Column(Modifier.fillMaxSize().background(c.bg)) {
         when (val carga = vm.carga) {
             is Carga.Cargando -> {
-                V4BarraAdmin(vm.nombre, onAtras = onAtras)
+                BarraRec(vm.nombre, onAtras = onAtras)
                 CargandoRec("Descargando el mapa del recinto…", carga.leidos, carga.total, Modifier.padding(top = 32.dp))
             }
             is Carga.Fallo -> {
-                V4BarraAdmin(vm.nombre, onAtras = onAtras)
+                BarraRec(vm.nombre, onAtras = onAtras)
                 ErrorRec(carga.falla, alReintentar = vm::cargar, alSalirDeSesion = onSesionVencida)
             }
             is Carga.Listo -> when {
@@ -244,7 +244,7 @@ private fun PantallaMapa(vm: EditorVM, onAtras: () -> Unit, irA: (Sub) -> Unit, 
         append(lugaresTexto(mapa.capacidad))
     }
     val barra: @Composable () -> Unit = {
-        V4BarraAdmin(
+        BarraRec(
             titulo = vm.nombre, subtitulo = resumen, onAtras = onAtras, compacto = v.altoBajo,
             acciones = { PildoraDelPlano(vm, onVer3D) },
         )
@@ -253,8 +253,13 @@ private fun PantallaMapa(vm: EditorVM, onAtras: () -> Unit, irA: (Sub) -> Unit, 
         Box(m) {
             val vista = vm.vista
             if (vista != null) {
+                // Lo que flota sobre el mapa (controles a la derecha, «Vista previa» arriba, leyenda abajo) no tapa zonas: el mapa se
+                // encuadra en el hueco que queda.
                 LienzoRecinto(
                     vista = vista, modifier = Modifier.fillMaxSize(), zonaElegida = vm.zonaElegida, reencuadre = vm.reencuadre,
+                    reservaDerecha = 72.dp,
+                    reservaArriba = if (vm.propuesta != null) 60.dp else 0.dp,
+                    reservaAbajo = if (dosPaneles && mapa.zonas.isNotEmpty() && vm.propuesta == null) 60.dp else 0.dp,
                     onZona = vm::elegirZona,
                 )
             }
@@ -391,8 +396,15 @@ private fun ZonaFicha(z: Zona, elegida: Boolean, onClick: () -> Unit, modifier: 
     ) {
         PuntoDeColor(colorDeHex(z.color, ZONA_SIN_COLOR))
         Text(z.nombre, style = V4Letra.LabelStrong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 180.dp))
-        Text(FormatoEquipo.entero(z.capacidad), style = V4Letra.MetaStrong, color = c.tx2)
+        Text(cifraDeZona(z), style = V4Letra.MetaStrong, color = c.tx2)
     }
+}
+
+/** Lo que va junto al nombre de una zona: sus lugares; en una de pie, «40 de pie» o, si el dato falta, «De pie» (no un 0 inventado). */
+internal fun cifraDeZona(z: Zona): String = when {
+    z.conButacas -> FormatoEquipo.entero(z.capacidad)
+    z.capacidad > 0 -> "${FormatoEquipo.entero(z.capacidad)} de pie"
+    else -> "De pie"
 }
 
 /** Las zonas en una fila que se desliza: sirven para elegir una zona sin atinarle al dedo y para quien usa lector de pantalla. */
@@ -460,7 +472,7 @@ private fun DetalleZona(vm: EditorVM, z: Zona, enTarjeta: Boolean) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(z.nombre, style = V4Letra.Section, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
-                "${if (z.conButacas) "Con butacas" else "De pie"} · ${lugaresTexto(z.capacidad)}" +
+                (if (z.conButacas) "Con butacas · ${lugaresTexto(z.capacidad)}" else if (z.capacidad > 0) "De pie · ${lugaresTexto(z.capacidad)}" else "De pie") +
                     (z.nivelPrecio?.let { " · Nivel $it" } ?: "") + if (z.bloqueada) " · Protegida de la IA" else "",
                 style = V4Letra.Label, color = c.tx2,
             )
@@ -588,7 +600,7 @@ private fun ZonasDeLaPropuesta(zonas: List<Zona>) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 PuntoDeColor(colorDeHex(z.color, ZONA_SIN_COLOR), 12.dp)
                 Text(z.nombre, style = V4Letra.Body, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text(FormatoEquipo.entero(z.capacidad), style = V4Letra.FigS.copy(fontSize = 16.sp), color = c.tx)
+                Text(cifraDeZona(z), style = V4Letra.FigS.copy(fontSize = 16.sp), color = c.tx)
             }
         }
         if (zonas.size > 8) Text("y ${zonas.size - 8} más", style = V4Letra.Label, color = c.tx2)

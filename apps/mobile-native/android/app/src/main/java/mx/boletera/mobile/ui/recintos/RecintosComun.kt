@@ -53,6 +53,7 @@ import mx.boletera.mobile.data.EstadoMapa
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.ventana
 import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 import mx.boletera.mobile.ui.v4.V4Boton
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4EstiloBoton
@@ -278,6 +279,18 @@ fun ChipOpcion(texto: String, elegido: Boolean, onClick: () -> Unit, modifier: M
  * izquierda y el panel (con su barra de título) a la derecha, para que ninguno se aplaste.
  */
 @Composable
+/** La barra de las pantallas de Recintos: la de siempre con 16 dp entre el título y la primera tarjeta (en teclado o pantalla baja, sin aire). */
+@Composable
+internal fun BarraRec(
+    titulo: String,
+    modifier: Modifier = Modifier,
+    subtitulo: String? = null,
+    onAtras: (() -> Unit)? = null,
+    compacto: Boolean = false,
+    acciones: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+) = V4BarraAdmin(titulo, modifier, subtitulo = subtitulo, onAtras = onAtras, compacto = compacto, aire = if (compacto) 0.dp else 12.dp, acciones = acciones)
+
+@Composable
 internal fun DisposicionMapa(
     barra: @Composable () -> Unit,
     lienzo: @Composable (Modifier) -> Unit,
@@ -295,7 +308,7 @@ internal fun DisposicionMapa(
                 barra()
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), content = panel)
                 // Pantalla ancha: lo principal queda fijo abajo de la columna (maqueta 138); en teléfono de pie va dentro de la hoja.
-                if (pie != null) Column(Modifier.fillMaxWidth().padding(end = V4Dim.Pad, top = 10.dp, bottom = 6.dp), content = pie)
+                if (pie != null) Column(Modifier.fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 10.dp, bottom = 6.dp), content = pie)
             }
         }
     } else {

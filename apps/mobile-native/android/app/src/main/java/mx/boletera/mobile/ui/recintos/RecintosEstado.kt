@@ -114,6 +114,9 @@ class ListaGuardada(private val archivo: File) {
 
 /* ── La lista de recintos ── */
 
+/** Más lugares que esto y el plano completo de la ficha (hasta 7 MB) solo se baja con Wi-Fi. */
+private const val MAX_AFORO_VISTA_SIN_WIFI = 6000
+
 class RecintosVM(
     private val svc: RecintosApi,
     private val cache: SiluetasCache,
@@ -241,8 +244,34 @@ class RecintosVM(
 
     fun verPlano(r: Recinto) { viewModelScope.launch { bajarMiniatura(r) } }
 
+    /** El plano completo de la ficha (zonas y butacas como en el editor), para que la ficha muestre el mismo dibujo y no una silueta. */
+    val vistas = mutableStateMapOf<String, VistaMapa>()
+    private val cargandoVista = HashSet<String>()
+
+    /** Lo baja de uno en uno al abrir la ficha; un recinto enorme solo con Wi-Fi (la silueta de la lista basta mientras tanto). */
+    fun cargarVista(r: Recinto) {
+        if (!r.tieneMapa || vistas.containsKey(r.id) || !cargandoVista.add(r.id)) return
+        if (r.aforo > MAX_AFORO_VISTA_SIN_WIFI && !redSinCosto()) { cargandoVista.remove(r.id); return }
+        viewModelScope.launch {
+            try {
+                val m = svc.cargarMapa(r.id)
+                val v = withContext(Dispatchers.Default) { vistaDe(m.mapa) }
+                if (v != null) vistas[r.id] = v
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Sin plano completo la ficha se queda con la silueta.
+            } finally {
+                cargandoVista.remove(r.id)
+            }
+        }
+    }
+
     /** Una silueta nueva que el editor calculó al abrir o guardar un mapa. */
-    fun siluetaNueva(recintoId: String, s: Silueta) { siluetas[recintoId] = s }
+    fun siluetaNueva(recintoId: String, s: Silueta) {
+        siluetas[recintoId] = s
+        vistas.remove(recintoId)
+    }
 
     /* Crear recinto */
     var creando by mutableStateOf(false)

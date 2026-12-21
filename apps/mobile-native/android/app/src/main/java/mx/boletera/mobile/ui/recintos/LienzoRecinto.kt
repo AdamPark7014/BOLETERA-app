@@ -38,7 +38,9 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.LimitesMapa
 import mx.boletera.mobile.data.MapaRecinto
 import mx.boletera.mobile.data.SeccionMapa
@@ -67,6 +69,7 @@ import mx.boletera.mobile.ui.mapa.rectVisible
 import mx.boletera.mobile.ui.mapa.seCruzan
 import mx.boletera.mobile.ui.mapa.zoomAlrededor
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 
 /*
@@ -114,6 +117,13 @@ fun LienzoRecinto(
     butacasBloqueadas: Set<String> = emptySet(),
     reencuadre: Int = 0,
     controles: Boolean = true,
+    /** Falso: solo se mira (la ficha del recinto); los toques y gestos los atiende quien lo contiene. */
+    interactivo: Boolean = true,
+    fondo: Color? = null,
+    /** Espacio que el mapa deja libre arriba, abajo y a la derecha (etiquetas, leyenda y controles flotantes): no tapan zonas. */
+    reservaArriba: Dp = 0.dp,
+    reservaAbajo: Dp = 0.dp,
+    reservaDerecha: Dp = 0.dp,
     onZona: (String?) -> Unit = {},
     onButaca: (zonaId: String, butacaId: String, etiqueta: String) -> Unit = { _, _, _ -> },
     onAcercarParaElegir: () -> Unit = {},
@@ -128,19 +138,38 @@ fun LienzoRecinto(
     BoxWithConstraints(
         modifier
             .clip(RoundedCornerShape(0.dp))
-            .background(c4.card),
+            .background(fondo ?: c4.card),
     ) {
         val ancho = with(densidad) { maxWidth.toPx() }
         val alto = with(densidad) { maxHeight.toPx() }
         if (ancho <= 0f || alto <= 0f) return@BoxWithConstraints
 
-        val enc = remember(mapa.limites, ancho, alto) { encuadre(mapa.limites, ancho, alto) }
+        // Los límites con los que se encuadra: el mapa, corridos para que quede en el hueco que dejan las reservas.
+        val limites = remember(mapa.limites, ancho, alto, reservaArriba, reservaAbajo, reservaDerecha, d) {
+            val arriba = min(reservaArriba.value * d, alto * 0.3f)
+            val abajo = min(reservaAbajo.value * d, alto * 0.3f)
+            val derecha = min(reservaDerecha.value * d, ancho * 0.3f)
+            val base = mapa.limites
+            if (arriba + abajo + derecha <= 0f) {
+                base
+            } else {
+                val w = max(base.ancho, 1f)
+                val h = max(base.alto, 1f)
+                val s = min((ancho - derecha) * ReglasCamara.OCUPACION / w, (alto - arriba - abajo) * ReglasCamara.OCUPACION / h)
+                val w2 = w * ancho / (ancho - derecha)
+                val h2 = h * alto / (alto - arriba - abajo)
+                val cx2 = base.cx + derecha / (2f * s)
+                val cy2 = base.cy - (arriba - abajo) / (2f * s)
+                LimitesMapa(cx2 - w2 / 2f, cy2 - h2 / 2f, cx2 + w2 / 2f, cy2 + h2 / 2f)
+            }
+        }
+        val enc = remember(limites, ancho, alto) { encuadre(limites, ancho, alto) }
         val escalaMin = enc.escala
         val escalaMax = remember(enc, mapa.pasoAsiento, d, mapa.tieneAsientos) { escalaMaxima(enc, mapa.pasoAsiento, d, mapa.tieneAsientos) }
         val margenPx = ReglasCamara.MARGEN_DP * d
-        val camara = camaraPropia?.let { limitar(it, mapa.limites, ancho, alto, escalaMin, escalaMax, margenPx) } ?: enc
+        val camara = camaraPropia?.let { limitar(it, limites, ancho, alto, escalaMin, escalaMax, margenPx) } ?: enc
 
-        fun poner(c: Camara) { camaraPropia = limitar(c, mapa.limites, ancho, alto, escalaMin, escalaMax, margenPx) }
+        fun poner(c: Camara) { camaraPropia = limitar(c, limites, ancho, alto, escalaMin, escalaMax, margenPx) }
 
         val resumen = remember(vista) {
             "Mapa del recinto con ${mapa.secciones.size} ${if (mapa.secciones.size == 1) "zona" else "zonas"} y ${mapa.totalAsientos} butacas dibujadas."
@@ -152,7 +181,8 @@ fun LienzoRecinto(
             Modifier
                 .fillMaxSize()
                 .semantics { contentDescription = resumen }
-                .pointerInput(vista, modoButacas, escalaMin, escalaMax) {
+                .pointerInput(vista, modoButacas, escalaMin, escalaMax, interactivo) {
+                    if (!interactivo) return@pointerInput
                     detectTapGestures(
                         onDoubleTap = { p ->
                             val actual = camaraPropia ?: enc
@@ -181,7 +211,8 @@ fun LienzoRecinto(
                         },
                     )
                 }
-                .pointerInput(vista, escalaMin, escalaMax) {
+                .pointerInput(vista, escalaMin, escalaMax, interactivo) {
+                    if (!interactivo) return@pointerInput
                     detectTransformGestures { centro, pan, zoom, _ ->
                         val actual = camaraPropia ?: enc
                         val movida = moverPantalla(actual, pan.x, pan.y)
@@ -195,17 +226,33 @@ fun LienzoRecinto(
                 tinta = c4.tx, acento = if (c4.oscuro) V4Oro.C300 else V4Oro.C500, escenarioRelleno = c4.bg2, escenarioBorde = c4.line2,
                 peligro = c4.bad, fondo = c4.card,
             )
-            // Rótulos: el nombre de cada zona cuando cabe, y el escenario.
-            val estiloZona = Tipo.Etiqueta.copy(color = c4.tx)
+            // Rótulos: el nombre de cada zona en una etiqueta sobre su borde de arriba (fuera de las butacas, donde se lee), y el escenario.
+            val estiloZona = Tipo.Etiqueta.copy(fontSize = 11.sp, lineHeight = 14.sp)
             for (s in mapa.secciones) {
                 val nombre = vista.nombres[s.id] ?: continue
                 val w = s.limites.ancho * camara.escala
-                val h = s.limites.alto * camara.escala
-                if (w < 56f * d || h < 20f * d) continue
+                if (w < 40f * d) continue
+                val color = vista.colores[s.id] ?: Color.Gray
+                val elegida = s.id == zonaElegida
+                val tinta = if (elegida) c4.onInk else c4.tx
+                val r = medidor.measure(
+                    nombre, estiloZona.copy(color = tinta), overflow = TextOverflow.Ellipsis, softWrap = false, maxLines = 1,
+                    constraints = Constraints(maxWidth = max(w, 96f * d).toInt().coerceAtLeast(1)),
+                )
+                val padX = 8f * d
+                val padY = 2.5f * d
+                val punto = 4f * d
+                val anchoEt = r.size.width + padX * 2 + punto * 2 + 5f * d
+                val altoEt = r.size.height + padY * 2
                 val x = mundoAPantallaX(camara, s.cx, ancho)
-                val y = mundoAPantallaY(camara, s.cy, alto)
-                val r = medidor.measure(nombre, estiloZona, overflow = TextOverflow.Ellipsis, softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = (w * 0.9f).toInt().coerceAtLeast(1)))
-                drawText(r, topLeft = Offset(x - r.size.width / 2f, y - r.size.height / 2f))
+                val yBorde = mundoAPantallaY(camara, s.limites.minY, alto)
+                val arriba = (yBorde - altoEt - 3f * d).coerceAtLeast(3f * d)
+                val izq = (x - anchoEt / 2f).coerceIn(3f * d, max(3f * d, ancho - anchoEt - 3f * d))
+                val forma = CornerRadius(altoEt / 2f)
+                drawRoundRect(if (elegida) c4.ink else c4.card.copy(alpha = 0.95f), Offset(izq, arriba), Size(anchoEt, altoEt), forma)
+                drawRoundRect(color.copy(alpha = 0.9f), Offset(izq, arriba), Size(anchoEt, altoEt), forma, style = Stroke(1.2f * d))
+                drawCircle(color, punto, Offset(izq + padX + punto, arriba + altoEt / 2f))
+                drawText(r, topLeft = Offset(izq + padX + punto * 2 + 5f * d, arriba + padY))
             }
             mapa.escenario?.let { e ->
                 val x = mundoAPantallaX(camara, e.cx, ancho)

@@ -55,7 +55,7 @@ internal fun FichaPantalla(
 ) {
     val c = LocalV4.current
     Column(Modifier.fillMaxSize().background(c.bg)) {
-        V4BarraAdmin(titulo = r.nombre, subtitulo = r.ciudad.ifBlank { null }, onAtras = onAtras)
+        BarraRec(titulo = r.nombre, subtitulo = r.ciudad.ifBlank { null }, onAtras = onAtras)
         FichaDeRecinto(vm, r, onEditar, con3D, conBloqueo, conTitulo = false, modifier = Modifier.weight(1f).fillMaxWidth())
     }
 }
@@ -83,6 +83,7 @@ internal fun FichaDeRecinto(
     LaunchedEffect(r.id) {
         vm.cargarEventos(r.id)
         if (silueta == null && r.tieneMapa) vm.verPlano(r)
+        vm.cargarVista(r)
     }
     val enDosColumnas = conTitulo && v.dosPaneles
     Column(
@@ -102,11 +103,19 @@ internal fun FichaDeRecinto(
         // El plano.
         TarjetaRec {
             if (r.tieneMapa) {
-                MiniaturaRecinto(
-                    silueta,
-                    Modifier.fillMaxWidth().padding(12.dp).aspectRatio(if (v.altoBajo) 2.6f else if (conTitulo) 2.1f else 1.7f),
-                    descargando = vm.bajando == r.id,
-                )
+                val proporcion = if (v.altoBajo) 2.6f else if (conTitulo) 2.1f else 1.7f
+                val vista = vm.vistas[r.id]
+                if (vista != null) {
+                    // El mismo dibujo del editor (zonas con su nombre y sus butacas), solo para mirar.
+                    val forma = RoundedCornerShape(V4Dim.RMd)
+                    LienzoRecinto(
+                        vista = vista,
+                        modifier = Modifier.fillMaxWidth().padding(12.dp).aspectRatio(proporcion).clip(forma),
+                        controles = false, interactivo = false, fondo = c.bg2,
+                    )
+                } else {
+                    MiniaturaRecinto(silueta, Modifier.fillMaxWidth().padding(12.dp).aspectRatio(proporcion), descargando = vm.bajando == r.id)
+                }
             } else {
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),

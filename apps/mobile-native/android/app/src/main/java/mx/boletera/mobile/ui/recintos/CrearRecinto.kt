@@ -55,7 +55,7 @@ fun CrearRecinto(vm: RecintosVM, onAtras: () -> Unit, onCreado: (id: String, nom
 
     val palabras = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next)
     Column(Modifier.fillMaxSize().background(c.bg)) {
-        V4BarraAdmin("Nuevo recinto", subtitulo = "Después armas su mapa", onAtras = onAtras)
+        BarraRec("Nuevo recinto", subtitulo = "Después armas su mapa", onAtras = onAtras)
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

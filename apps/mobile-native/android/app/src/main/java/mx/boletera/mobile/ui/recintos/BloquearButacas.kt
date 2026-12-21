@@ -67,7 +67,7 @@ internal fun BloquearButacas(vm: EditorVM, onAtras: () -> Unit, onSesionVencida:
 
     Column(Modifier.fillMaxSize().background(c.bg)) {
         if (hayCambios) {
-            V4BarraAdmin("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
+            BarraRec("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
             VacioRec(
                 Ph.Lock, "Primero deja el mapa al día",
                 if (vm.propuesta != null) "Hay una propuesta sin aplicar. Los bloqueos usan los lugares del mapa guardado."
@@ -81,18 +81,18 @@ internal fun BloquearButacas(vm: EditorVM, onAtras: () -> Unit, onSesionVencida:
         }
         when (val e = vm.eventos) {
             is Carga.Cargando -> {
-                V4BarraAdmin("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
+                BarraRec("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
                 CargandoRec("Buscando los eventos de este recinto…", modifier = Modifier.padding(top = 32.dp))
             }
             is Carga.Fallo -> {
-                V4BarraAdmin("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
+                BarraRec("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
                 ErrorRec(e.falla, alReintentar = vm::abrirBloqueos, alSalirDeSesion = onSesionVencida)
             }
             is Carga.Listo -> {
                 val elegido = vm.eventoElegido
                 when {
                     e.dato.isEmpty() -> {
-                        V4BarraAdmin("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
+                        BarraRec("Bloquear lugares", subtitulo = vm.nombre, onAtras = onAtras)
                         VacioRec(
                             Ph.Clock, "Sin eventos vigentes",
                             "Los bloqueos se hacen por evento. Cuando este recinto tenga un evento a la venta podrás apartar lugares aquí.",
@@ -109,7 +109,7 @@ internal fun BloquearButacas(vm: EditorVM, onAtras: () -> Unit, onSesionVencida:
 @Composable
 private fun ColumnScope.ElegirEvento(eventos: List<EventoDelRecinto>, vm: EditorVM, onAtras: () -> Unit) {
     val c = LocalV4.current
-    V4BarraAdmin("¿De qué evento?", subtitulo = vm.nombre, onAtras = onAtras)
+    BarraRec("¿De qué evento?", subtitulo = vm.nombre, onAtras = onAtras)
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -129,7 +129,7 @@ private fun PantallaBloqueo(vm: EditorVM, evento: EventoDelRecinto, puedeCambiar
 
     DisposicionMapa(
         barra = {
-            V4BarraAdmin(
+            BarraRec(
                 "Bloquear lugares", subtitulo = evento.titulo, onAtras = onAtras,
                 acciones = { if (puedeCambiar) BotonRedondoRec(Ph.Table, "Cambiar de evento", { vm.cambiarEvento() }, habilitado = !ocupado) },
             )
@@ -138,7 +138,7 @@ private fun PantallaBloqueo(vm: EditorVM, evento: EventoDelRecinto, puedeCambiar
             Box(m) {
                 vm.vista?.let { vista ->
                     LienzoRecinto(
-                        vista = vista, modifier = Modifier.fillMaxSize(), reencuadre = vm.reencuadre,
+                        vista = vista, modifier = Modifier.fillMaxSize(), reencuadre = vm.reencuadre, reservaDerecha = 72.dp,
                         modoButacas = true, butacasMarcadas = vm.marcadas.toSet(), butacasBloqueadas = bloqueados,
                         onButaca = { _, id, _ ->
                             when {

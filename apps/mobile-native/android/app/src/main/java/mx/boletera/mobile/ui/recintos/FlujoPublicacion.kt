@@ -53,7 +53,7 @@ internal fun FlujoPublicacion(vm: EditorVM, onAtras: () -> Unit, onSesionVencida
     LaunchedEffect(Unit) { if (vm.flujo == null && vm.flujoFalla == null) vm.recargarFlujo() }
 
     Column(Modifier.fillMaxSize().background(c.bg)) {
-        V4BarraAdmin("Publicación", subtitulo = f?.let { ReglasFlujo.resumen(it) } ?: vm.nombre, onAtras = onAtras)
+        BarraRec("Publicación", subtitulo = f?.let { ReglasFlujo.resumen(it) } ?: vm.nombre, onAtras = onAtras)
         if (f == null) {
             val falla = vm.flujoFalla
             if (falla != null) ErrorRec(falla, alReintentar = vm::recargarFlujo, alSalirDeSesion = onSesionVencida)
