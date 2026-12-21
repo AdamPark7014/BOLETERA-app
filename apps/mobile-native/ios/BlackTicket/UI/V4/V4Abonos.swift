@@ -135,22 +135,30 @@ struct V4AbonoTarjeta: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                HStack(alignment: .bottom, spacing: V4Espacio.s3) {
-                    HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
-                        Text(Formato.precio(abono.precio))
-                            .v4(.cifraL)
-                            .foregroundStyle(abono.agotado ? c.tx2 : c.tx)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text("por abono")
-                            .font(V4Rol.meta.font)
-                            .foregroundStyle(c.tx2)
-                            .lineLimit(1)
+                // El precio nunca se corta: si «$3,200.00 por abono» y el chip no caben en un renglón, el chip baja debajo.
+                let precio = HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
+                    Text(Formato.precio(abono.precio))
+                        .v4(.cifraL)
+                        .foregroundStyle(abono.agotado ? c.tx2 : c.tx)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Text("por abono")
+                        .font(V4Rol.meta.font)
+                        .foregroundStyle(c.tx2)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                // Sin «Incluye 0 eventos»: si el API no trae cuántos eventos son, no se dice.
+                let eventos: String? = V4AbonosLogica.textoDeEventos(abono.numEventos)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .bottom, spacing: V4Espacio.s3) {
+                        precio
+                        Spacer(minLength: V4Espacio.s2)
+                        if let eventos { V4Chip(texto: eventos) }
                     }
-                    Spacer(minLength: V4Espacio.s2)
-                    // Sin «Incluye 0 eventos»: si el API no trae cuántos eventos son, no se dice.
-                    if let eventos = V4AbonosLogica.textoDeEventos(abono.numEventos) {
-                        V4Chip(texto: eventos)
+                    VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                        precio
+                        if let eventos { V4Chip(texto: eventos) }
                     }
                 }
             }
