@@ -64,6 +64,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -118,15 +119,18 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import kotlinx.coroutines.delay
 import mx.boletera.mobile.BuildConfig
+import mx.boletera.mobile.data.LecturaDeFotograma
 import mx.boletera.mobile.data.ModoPuerta
 import mx.boletera.mobile.data.ReglasZoom
 import mx.boletera.mobile.data.TonoVeredicto
+import mx.boletera.mobile.data.interpretarFotograma
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.usaRielEquipo
 import mx.boletera.mobile.ui.taquilla.AjustesDeEquipo
+import mx.boletera.mobile.ui.taquilla.AlturaBotonPrincipal
 import mx.boletera.mobile.ui.taquilla.BotonContorno
 import mx.boletera.mobile.ui.taquilla.BotonGrande
 import mx.boletera.mobile.ui.taquilla.Disposicion
@@ -183,6 +187,9 @@ internal fun EscanerScreen(
     var enfoque by remember { mutableStateOf<PuntoDeEnfoque?>(null) }
     var anilloDeEnfoque by remember { mutableStateOf<Offset?>(null) }
     var cuentaDeToques by remember { mutableIntStateOf(0) }
+    // La cámara no arrancó (la usa otra app, falla el equipo): se dice en pantalla y se puede reintentar o escribir el código.
+    var camaraFallo by remember { mutableStateOf(false) }
+    var intentoDeCamara by remember { mutableIntStateOf(0) }
     val lanzador = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     // La primera vez se pide el permiso solo; si lo niega, la pantalla explica y manda a Ajustes.
@@ -197,6 +204,18 @@ internal fun EscanerScreen(
         SinPermisoDeCamara(
             onPermitir = { lanzador.launch(Manifest.permission.CAMERA) },
             onAjustes = { abrirAjustesDeLaApp(ctx) },
+            onEscribirCodigo = onEscribirCodigo,
+            cabecera = cabecera,
+        )
+        return
+    }
+
+    if (camaraFallo) {
+        CamaraNoArranco(
+            onReintentar = {
+                camaraFallo = false
+                intentoDeCamara += 1
+            },
             onEscribirCodigo = onEscribirCodigo,
             cabecera = cabecera,
         )
@@ -248,16 +267,20 @@ internal fun EscanerScreen(
             .onFocusChanged { cajaEnfocada = it.isFocused }
             .focusable(),
     ) {
-        CamaraQr(
-            linterna = linterna,
-            zoom = zoom,
-            enfoqueEn = enfoque,
-            onLectura = vm::leido,
-            onLinternaDisponible = { tieneLinterna = it },
-            onZoomMaximo = { zoomMaximo = it },
-            modifier = Modifier.fillMaxSize(),
-            comoTextura = conRiel,
-        )
+        key(intentoDeCamara) {
+            CamaraQr(
+                linterna = linterna,
+                zoom = zoom,
+                enfoqueEn = enfoque,
+                onLectura = vm::leido,
+                onVarios = vm::variosQrALaVista,
+                onLinternaDisponible = { tieneLinterna = it },
+                onZoomMaximo = { zoomMaximo = it },
+                onFalla = { camaraFallo = true },
+                modifier = Modifier.fillMaxSize(),
+                comoTextura = conRiel,
+            )
+        }
         // Pellizcar acerca; tocar enfoca ahí. Va ENTRE la cámara y los controles: lo que está encima sigue tocándose normal.
         Box(
             Modifier
@@ -279,6 +302,7 @@ internal fun EscanerScreen(
         val centro: @Composable BoxScope.() -> Unit = {
             Column(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (vm.validando) Pastilla("Validando…", Color.White, conPunto = true)
+                vm.avisoDeCamara?.let { Pastilla(it, Color(0xFFFFC857), conPunto = true, maxLineas = 3) }
                 if (zoom > 1.05f) Pastilla("Zoom ${ReglasZoom.rotulo(zoom)}", Color.White)
             }
             Texto(
@@ -528,6 +552,35 @@ private fun SinPermisoDeCamara(onPermitir: () -> Unit, onAjustes: () -> Unit, on
     }
 }
 
+/** La cámara no arrancó: se dice, se puede reintentar y, mientras, la puerta sigue con el código escrito. */
+@Composable
+private fun CamaraNoArranco(onReintentar: () -> Unit, onEscribirCodigo: () -> Unit, cabecera: @Composable () -> Unit) {
+    val piel = LocalPiel.current
+    Column(Modifier.fillMaxSize().background(piel.fondo)) {
+        cabecera()
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(Ph.VideoCameraSlash, contentDescription = null, tint = piel.aviso, modifier = Modifier.size(72.dp))
+            Spacer(Modifier.height(16.dp))
+            Texto("La cámara no arrancó", tamano = 24.sp, peso = FontWeight.Bold, alineacion = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            Texto(
+                "Puede que otra app la esté usando. Ciérrala y vuelve a intentar. Mientras tanto puedes escribir el código del boleto.",
+                color = piel.tintaSuave,
+                tamano = 18.sp,
+                alineacion = TextAlign.Center,
+            )
+            Spacer(Modifier.height(24.dp))
+            BotonGrande("Reintentar la cámara", onReintentar, alto = AlturaBotonPrincipal)
+            Spacer(Modifier.height(12.dp))
+            BotonContorno("Escribir el código del boleto", onEscribirCodigo, icono = Ph.Key)
+        }
+    }
+}
+
 private fun abrirAjustesDeLaApp(ctx: Context) {
     val intento = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -614,8 +667,10 @@ private fun CamaraQr(
     zoom: Float,
     enfoqueEn: PuntoDeEnfoque?,
     onLectura: (String) -> Unit,
+    onVarios: () -> Unit,
     onLinternaDisponible: (Boolean) -> Unit,
     onZoomMaximo: (Float) -> Unit,
+    onFalla: () -> Unit,
     modifier: Modifier = Modifier,
     /**
      * Con riel lateral (tableta, teléfono acostado) la vista de la cámara va como textura y recortada a su caja: con
@@ -626,8 +681,10 @@ private fun CamaraQr(
     val ctx = LocalContext.current
     val dueno = LocalLifecycleOwner.current
     val alLeer by rememberUpdatedState(onLectura)
+    val alVerVarios by rememberUpdatedState(onVarios)
     val alSaberLinterna by rememberUpdatedState(onLinternaDisponible)
     val alSaberZoom by rememberUpdatedState(onZoomMaximo)
+    val alFallar by rememberUpdatedState(onFalla)
     val vista = remember(comoTextura) {
         PreviewView(ctx).apply {
             if (comoTextura) implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -649,7 +706,11 @@ private fun CamaraQr(
         val futuro = ProcessCameraProvider.getInstance(ctx)
         futuro.addListener(
             {
-                val proveedor = runCatching { futuro.get() }.getOrNull() ?: return@addListener
+                val proveedor = runCatching { futuro.get() }.getOrNull()
+                if (proveedor == null) {
+                    alFallar()
+                    return@addListener
+                }
                 val previa = Preview.Builder().build().also { it.surfaceProvider = vista.surfaceProvider }
                 val resolucion = ResolutionSelector.Builder()
                     .setResolutionStrategy(ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
@@ -658,15 +719,17 @@ private fun CamaraQr(
                     .setResolutionSelector(resolucion)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .build()
-                    .also { it.setAnalyzer(ejecutor, AnalizadorQr(lector) { texto -> alLeer(texto) }) }
-                runCatching {
+                    .also { it.setAnalyzer(ejecutor, AnalizadorQr(lector, { texto -> alLeer(texto) }, { alVerVarios() })) }
+                val arranco = runCatching {
                     proveedor.unbindAll()
                     val c = proveedor.bindToLifecycle(dueno, CameraSelector.DEFAULT_BACK_CAMERA, previa, analisis)
                     camara = c
                     alSaberLinterna(c.cameraInfo.hasFlashUnit())
                     // No se ofrece más zoom del que una lectura aguanta: arriba de 8× la imagen ya no mejora.
                     alSaberZoom((c.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f).coerceAtMost(8f))
-                }
+                }.isSuccess
+                // Antes la falla se tragaba y quedaba una pantalla negra sin explicación en plena fila.
+                if (!arranco) alFallar()
             },
             ContextCompat.getMainExecutor(ctx),
         )
@@ -707,6 +770,7 @@ private fun CamaraQr(
 private class AnalizadorQr(
     private val lector: BarcodeScanner,
     private val alLeer: (String) -> Unit,
+    private val alVerVarios: () -> Unit,
 ) : ImageAnalysis.Analyzer {
     @androidx.annotation.OptIn(ExperimentalGetImage::class)
     override fun analyze(imageProxy: ImageProxy) {
@@ -718,7 +782,11 @@ private class AnalizadorQr(
         val imagen = InputImage.fromMediaImage(media, imageProxy.imageInfo.rotationDegrees)
         lector.process(imagen)
             .addOnSuccessListener { lecturas ->
-                lecturas.firstNotNullOfOrNull { it.rawValue?.takeIf { v -> v.isNotBlank() } }?.let(alLeer)
+                when (val f = interpretarFotograma(lecturas.map { it.rawValue })) {
+                    LecturaDeFotograma.Nada -> Unit
+                    is LecturaDeFotograma.Uno -> alLeer(f.texto)
+                    LecturaDeFotograma.Varios -> alVerVarios()
+                }
             }
             .addOnCompleteListener { imageProxy.close() }
     }

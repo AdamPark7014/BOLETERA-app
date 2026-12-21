@@ -17,6 +17,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -157,8 +159,21 @@ internal fun HojaPromotoresDeEvento(
     val carga = rememberCarga("promotores-$eventoId", 0L, alSinSesion) { api.promotores(eventoId) }
     val accion = rememberAccionEnHoja(alSinSesion, eventoId)
     var vista by remember { mutableStateOf<VistaDePromotores>(VistaDePromotores.Lista) }
+    // La contraseña se muestra UNA vez. Atrás, tocar fuera, deslizar o el «Listo» de abajo la perdían sin aviso: mientras se vea y no se
+    // haya copiado o compartido, esas salidas no cierran; la hoja vuelve a abrirse con el aviso (la vista queda donde estaba).
+    var guardada by remember { mutableStateOf(false) }
+    var avisarSalida by remember { mutableStateOf(false) }
+    var reabrir by remember { mutableIntStateOf(0) }
+    val alCerrar: () -> Unit = {
+        if (vista is VistaDePromotores.Credencial && !guardada) {
+            avisarSalida = true
+            reabrir += 1
+        } else {
+            onCerrar()
+        }
+    }
 
-    HojaDeGestion("Promotores", eventoTitulo, onCerrar) {
+    key(reabrir) { HojaDeGestion("Promotores", eventoTitulo, alCerrar) {
         CargaVista(
             carga = carga,
             alReintentar = { alcance.launch { carga.cargar(conIndicador = true) } },
@@ -215,11 +230,19 @@ internal fun HojaPromotoresDeEvento(
                 is VistaDePromotores.Credencial -> CredencialDePromotor(
                     acceso = v.acceso,
                     eventoTitulo = eventoTitulo,
-                    onListo = { accion.limpiar(); vista = VistaDePromotores.Lista },
+                    guardada = guardada,
+                    avisarSalida = avisarSalida,
+                    onGuardada = { guardada = true },
+                    onListo = {
+                        accion.limpiar()
+                        guardada = false
+                        avisarSalida = false
+                        vista = VistaDePromotores.Lista
+                    },
                 )
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -358,7 +381,14 @@ private fun DetalleDePromotor(
 }
 
 @Composable
-private fun CredencialDePromotor(acceso: AccesoDePromotor, eventoTitulo: String, onListo: () -> Unit) {
+private fun CredencialDePromotor(
+    acceso: AccesoDePromotor,
+    eventoTitulo: String,
+    guardada: Boolean,
+    avisarSalida: Boolean,
+    onGuardada: () -> Unit,
+    onListo: () -> Unit,
+) {
     val piel = LocalPiel.current
     val portapapeles = LocalClipboardManager.current
     val contexto = LocalContext.current
@@ -376,16 +406,20 @@ private fun CredencialDePromotor(acceso: AccesoDePromotor, eventoTitulo: String,
         }
     }
     if (acceso.clave != null) {
-        AvisoAmbar("Esta contraseña solo se muestra ahora. Cópiala o mándala antes de salir; si se pierde, genera una nueva.")
+        AvisoAmbar(
+            if (avisarSalida && !guardada) "Aún no la copias ni la mandas. Si sales, se pierde y tendrás que generar una nueva."
+            else "Esta contraseña solo se muestra ahora. Cópiala o mándala antes de salir; si se pierde, genera una nueva.",
+        )
     }
     BotonBT(
         if (copiado) "Copiado" else "Copiar mensaje",
-        { portapapeles.setText(AnnotatedString(mensaje)); copiado = true },
+        { portapapeles.setText(AnnotatedString(mensaje)); copiado = true; onGuardada() },
         estilo = EstiloBoton.Secundario,
         icono = Ph.Copy,
     )
-    BotonBT("Compartir…", { compartirTexto(contexto, mensaje) }, estilo = EstiloBoton.Secundario, icono = Ph.Export)
-    BotonBT("Listo", onListo)
+    BotonBT("Compartir…", { compartirTexto(contexto, mensaje); onGuardada() }, estilo = EstiloBoton.Secundario, icono = Ph.Export)
+    // Mientras no la haya copiado o mandado, el botón lo dice: seguir sin copiarla es una decisión, no un descuido.
+    BotonBT(if (acceso.clave != null && !guardada) "Ya la anoté, continuar" else "Listo", onListo)
 }
 
 /** Abre «Compartir» con un texto. No hace nada si el teléfono no tiene a dónde mandarlo (queda «Copiar»). */

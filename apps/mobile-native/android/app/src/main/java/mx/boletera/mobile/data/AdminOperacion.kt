@@ -222,6 +222,9 @@ sealed interface DestinoAtencion {
     /** Órdenes con ese estado. */
     data class Ordenes(val estado: String) : DestinoAtencion
 
+    /** La sección «Reembolsos» de Órdenes (solicitudes por aprobar): no es una lista de órdenes con ese estado. */
+    data object Reembolsos : DestinoAtencion
+
     /** Los eventos que van atrasados. */
     data object EventosAtrasados : DestinoAtencion
 
@@ -278,7 +281,7 @@ fun itemsPorAtender(
                 "reembolsos",
                 cuantosTexto(pendientes.reembolsos, "reembolso por aprobar", "reembolsos por aprobar"),
                 null,
-                pendientes.reembolsos, Gravedad.AVISO, DestinoAtencion.Ordenes("PENDING_REFUND"),
+                pendientes.reembolsos, Gravedad.AVISO, DestinoAtencion.Reembolsos,
             ),
         )
         if (pendientes.pagosTrabados > 0) add(

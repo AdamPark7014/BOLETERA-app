@@ -107,6 +107,7 @@ internal fun VeredictoPuerta(
     visible: VeredictoVisible?,
     onCerrar: (Long) -> Unit,
     onLlamar: () -> Unit,
+    onNoPasa: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Se recuerda el último para que la pantalla se vea mientras se desvanece.
@@ -128,13 +129,14 @@ internal fun VeredictoPuerta(
         exit = fadeOut(tween(160)),
     ) {
         val v = ultimo ?: return@AnimatedVisibility
-        PantallaDeVeredicto(v, onCerrar, onLlamar)
+        PantallaDeVeredicto(v, onCerrar, onLlamar, onNoPasa)
     }
 }
 
 @Composable
-private fun PantallaDeVeredicto(v: VeredictoVisible, onCerrar: (Long) -> Unit, onLlamar: () -> Unit) {
+private fun PantallaDeVeredicto(v: VeredictoVisible, onCerrar: (Long) -> Unit, onLlamar: () -> Unit, onNoPasa: (Long) -> Unit) {
     val datos = remember(v.id) { datosDeVeredicto(v.resultado) }
+    val alNoPasar: (() -> Unit)? = if (ReglasVeredicto.puedeNoPasar(v.resultado)) ({ onNoPasa(v.id) }) else null
     val c = coloresDeVeredicto(datos.tipo)
     // Fondo claro (PASE, PIDE ID): los íconos de la barra de estado van oscuros para que se lean.
     IconosDeBarraOscuros(luminanciaRelativa(c.fondo.toArgb()) > 0.3)
@@ -176,7 +178,7 @@ private fun PantallaDeVeredicto(v: VeredictoVisible, onCerrar: (Long) -> Unit, o
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            Pie(datos, c, onSiguiente = { onCerrar(v.id) }, onLlamar = onLlamar)
+                            Pie(datos, c, onSiguiente = { onCerrar(v.id) }, onLlamar = onLlamar, onNoPasa = alNoPasar)
                         }
                     }
                 } else {
@@ -193,7 +195,7 @@ private fun PantallaDeVeredicto(v: VeredictoVisible, onCerrar: (Long) -> Unit, o
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        Pie(datos, c, onSiguiente = { onCerrar(v.id) }, onLlamar = onLlamar)
+                        Pie(datos, c, onSiguiente = { onCerrar(v.id) }, onLlamar = onLlamar, onNoPasa = alNoPasar)
                     }
                 }
             }
@@ -391,9 +393,11 @@ private fun Linea(texto: String, c: BtVeredictoColor, tamano: androidx.compose.u
 
 /** El botón de abajo (64 dp, ancho completo) y, cuando no pasa, «Llamar a supervisión» (56 dp) a un toque. */
 @Composable
-private fun Pie(datos: DatosVeredicto, c: BtVeredictoColor, onSiguiente: () -> Unit, onLlamar: () -> Unit) {
+private fun Pie(datos: DatosVeredicto, c: BtVeredictoColor, onSiguiente: () -> Unit, onLlamar: () -> Unit, onNoPasa: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         BotonDeVeredicto(datos.accion, c, principal = true, onClick = onSiguiente)
+        // PIDE ID: si la persona revisa y no pasa, la entrada ya contada se deshace desde aquí, sin ir al historial.
+        if (onNoPasa != null) BotonDeVeredicto("No pasa · deshacer entrada", c, principal = false, onClick = onNoPasa, icono = { Ph.ArrowUUpLeft })
         if (datos.puedeLlamar) BotonDeVeredicto("Llamar a supervisión", c, principal = false, onClick = onLlamar, icono = { Ph.Phone })
     }
 }

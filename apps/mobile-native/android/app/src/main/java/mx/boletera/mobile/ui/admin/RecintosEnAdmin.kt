@@ -1,8 +1,11 @@
 package mx.boletera.mobile.ui.admin
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.SessionStore
+import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.recintos.RecintosRaiz
 import mx.boletera.mobile.ui.visor3d.DatosVisor3D
 import mx.boletera.mobile.ui.visor3d.Visor3D
@@ -44,11 +48,15 @@ internal fun RecintosEnAdmin(
         )
         visor?.let { (_, json) ->
             BackHandler { visor = null }
-            Visor3D(
-                datos = remember(json) { DatosVisor3D(seatMapJson = json) },
-                modifier = Modifier.fillMaxSize(),
-                alVerPlano = { visor = null },
-            )
+            // El visor pinta de borde a borde: sin esto sus botones de arriba quedaban debajo de la barra de estado y los de
+            // abajo debajo de la barra de gestos. El fondo es el de la app, no negro, para que el margen no se vea como un hueco.
+            Box(Modifier.fillMaxSize().background(LocalPiel.current.fondo).statusBarsPadding().navigationBarsPadding()) {
+                Visor3D(
+                    datos = remember(json) { DatosVisor3D(seatMapJson = json) },
+                    modifier = Modifier.fillMaxSize(),
+                    alVerPlano = { visor = null },
+                )
+            }
         }
     }
 }

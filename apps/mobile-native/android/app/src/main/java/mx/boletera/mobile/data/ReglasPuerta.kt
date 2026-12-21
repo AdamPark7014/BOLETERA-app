@@ -290,6 +290,13 @@ object ReglasVeredicto {
     }
 
     /**
+     * ¿Se ofrece «No pasa · deshacer entrada» en el veredicto? Cuando una persona tiene que decidir (PIDE ID o un pase con franja de
+     * revisión) y la respuesta puede ser «no»: sin esto la entrada ya contada solo se deshacía buscándola en el historial.
+     */
+    fun puedeNoPasar(r: ResultadoPuerta): Boolean =
+        r is ResultadoPuerta.Pase && r.accion != AccionPuerta.SALIDA && requiereEntendido(r)
+
+    /**
      * Escáner continuo: mientras se ve un veredicto limpio (o un REPITE) la cámara sigue leyendo y el siguiente boleto lo reemplaza.
      * Lo que pide un «entendido» NO se pisa: un rechazo o un PIDE ID nunca se pasa de largo por leer otro código.
      */
@@ -771,6 +778,31 @@ object CodigoEscrito {
 
     fun esValido(texto: String): Boolean = motivoInvalido(texto) == null
 }
+
+// ───────────────────────── Un fotograma con varios QR ─────────────────────────
+
+/** Lo que dice un fotograma de la cámara: ningún QR, uno (se valida) o varios distintos (no se adivina cuál). */
+sealed interface LecturaDeFotograma {
+    data object Nada : LecturaDeFotograma
+    data class Uno(val texto: String) : LecturaDeFotograma
+    data object Varios : LecturaDeFotograma
+}
+
+/**
+ * La cámara lee todo el cuadro, no solo el marco. Si ve dos boletos distintos (dos teléfonos juntos en la fila) NO se queda con el
+ * primero: se pide enfocar uno solo, porque validar el boleto de la persona de atrás cuenta su entrada a la equivocada.
+ * El mismo QR repetido en el cuadro cuenta como uno.
+ */
+fun interpretarFotograma(valores: List<String?>): LecturaDeFotograma {
+    val distintos = valores.mapNotNull { it?.trim()?.takeIf(String::isNotEmpty) }.distinct()
+    return when (distintos.size) {
+        0 -> LecturaDeFotograma.Nada
+        1 -> LecturaDeFotograma.Uno(distintos[0])
+        else -> LecturaDeFotograma.Varios
+    }
+}
+
+const val AVISO_VARIOS_QR = "Hay más de un QR a la vista. Apunta a un solo boleto."
 
 // ───────────────────────── Lector externo / teclado (P2) ─────────────────────────
 

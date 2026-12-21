@@ -36,7 +36,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -362,10 +364,19 @@ internal fun CampoDeRecinto(
 ) {
     val piel = LocalPiel.current
     var abierto by remember { mutableStateOf(false) }
+    val alcance = rememberCoroutineScope()
     when (val e = recintos.estado) {
         EstadoCarga.Cargando -> Esqueleto(modifier.fillMaxWidth().height(Alto.Campo), RoundedCornerShape(Radio.Campo))
         is EstadoCarga.Fallo -> Column(modifier, verticalArrangement = Arrangement.spacedBy(Esp.S)) {
             AvisoAmbar("No se pudieron cargar los recintos. ${e.error.mensaje}")
+            // Sin esto una falla de red dejaba el evento sin recinto y sin forma de volver a pedirlo (no se podía crear ni editar).
+            BotonBT(
+                "Reintentar",
+                { alcance.launch { recintos.cargar(conIndicador = true) } },
+                estilo = EstiloBoton.Secundario,
+                icono = Ph.ArrowsClockwise,
+                anchoCompleto = false,
+            )
         }
         is EstadoCarga.Listo -> {
             val lista = e.dato

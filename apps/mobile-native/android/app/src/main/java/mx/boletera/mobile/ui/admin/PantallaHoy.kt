@@ -124,6 +124,8 @@ internal class SalidasDeHoy(
     val onVerAtrasados: () -> Unit,
     val onAbrirOrdenes: (FiltroOrdenes) -> Unit,
     val onBuscar: () -> Unit,
+    /** Abre Órdenes › Reembolsos; null si el rol no ve esa sección (la fila no promete lo que no puede abrir). */
+    val onAbrirReembolsos: (() -> Unit)? = null,
 )
 
 /**
@@ -435,6 +437,7 @@ private fun PorAtenderHoy(
                     } else item.detalle
                     val sale: (() -> Unit)? = when (val d = item.destino) {
                         is DestinoAtencion.Ordenes -> ({ salidas.onAbrirOrdenes(FiltroOrdenes(estado = d.estado)) })
+                        DestinoAtencion.Reembolsos -> salidas.onAbrirReembolsos
                         DestinoAtencion.EventosAtrasados -> salidas.onVerAtrasados
                         DestinoAtencion.Eventos -> salidas.onVerEventos
                         is DestinoAtencion.Evento -> ({ salidas.onAbrirEvento(d.id) })

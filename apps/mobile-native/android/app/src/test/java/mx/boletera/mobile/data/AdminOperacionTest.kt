@@ -143,6 +143,8 @@ class AdminOperacionTest {
         assertEquals(Gravedad.CRITICA, items[0].gravedad)
         assertEquals(DestinoAtencion.Ordenes("PENDING_REFUND"), items[0].destino)
         assertEquals(DestinoAtencion.Ordenes("PENDING"), items[2].destino)
+        // Los reembolsos por aprobar son solicitudes (sección Reembolsos), no órdenes con un estado.
+        assertEquals(DestinoAtencion.Reembolsos, items[1].destino)
         assertEquals("1 orden cobrada sin boletos", items[0].titulo)
         assertEquals("3 pagos sin terminar", items[2].titulo)
     }

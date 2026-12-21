@@ -139,6 +139,22 @@ class PuertaViewModel(
 
     var validando by mutableStateOf(false)
         private set
+
+    /** «Hay más de un QR a la vista…»: un aviso breve sobre la cámara (no es un veredicto ni entra al historial). */
+    var avisoDeCamara by mutableStateOf<String?>(null)
+        private set
+    private var avisoDeCamaraJob: Job? = null
+
+    /** La cámara vio dos o más boletos distintos a la vez: no se valida ninguno hasta que quede uno solo a la vista. */
+    fun variosQrALaVista() {
+        if (validando || !ReglasVeredicto.permiteLeerOtro(veredicto?.resultado)) return
+        avisoDeCamara = AVISO_VARIOS_QR
+        avisoDeCamaraJob?.cancel()
+        avisoDeCamaraJob = viewModelScope.launch {
+            delay(2_500)
+            avisoDeCamara = null
+        }
+    }
     var veredicto by mutableStateOf<VeredictoVisible?>(null)
         private set
 
@@ -446,16 +462,25 @@ class PuertaViewModel(
     fun teclaDeLector(caracter: Char?, fin: Boolean) {
         val completo = lectorTeclado.tecla(caracter, fin, SystemClock.elapsedRealtime())
         if (completo != null) {
-            avisarSiNoSirve(leidoEscrito(completo))
+            entregarDelLector(completo)
             return
         }
         if (!fin && caracter != null) {
             vaciadoDelLector?.cancel()
             vaciadoDelLector = viewModelScope.launch {
                 delay(160)
-                lectorTeclado.vaciarSiQuieto(SystemClock.elapsedRealtime())?.let { avisarSiNoSirve(leidoEscrito(it)) }
+                lectorTeclado.vaciarSiQuieto(SystemClock.elapsedRealtime())?.let { entregarDelLector(it) }
             }
         }
+    }
+
+    /**
+     * Lo que armó el lector externo. Un lector de QR escribe el contenido del QR (un JSON con minúsculas): va tal cual, como si
+     * lo hubiera leído la cámara; subirlo a mayúsculas o rechazarlo como «código escrito» dejaba el lector inservible con QR.
+     * Un código de boleto sí pasa por la revisión del código escrito.
+     */
+    private fun entregarDelLector(completo: String) {
+        if (esPayloadQr(completo)) leerCodigo(completo.trim(), escrito = false) else avisarSiNoSirve(leidoEscrito(completo))
     }
 
     /** Un código del lector que no pasa la revisión se dice con un REPITE, no se traga en silencio. */
@@ -487,8 +512,8 @@ class PuertaViewModel(
                     r = validarEnElTelefono(limpio, zona)
                 } else {
                     r = api.escanear(limpio, evento, modo, zona)
-                    if (r is ResultadoPuerta.Aviso && r.tipo == TipoErrorPersonal.SIN_SENAL && validador != null) {
-                        // La señal cayó a medio escaneo: se sigue con la lista del teléfono.
+                    if (r is ResultadoPuerta.Aviso && r.sePuedeValidarEnElTelefono && validador != null) {
+                        // La señal cayó a medio escaneo o el servidor no contestó (5xx, saturado): se sigue con la lista del teléfono.
                         r = validarEnElTelefono(limpio, zona)
                     }
                 }
@@ -615,6 +640,13 @@ class PuertaViewModel(
 
     fun descartarVeredicto(id: Long) {
         if (veredicto?.id == id) veredicto = null
+    }
+
+    /** «No pasa · deshacer entrada» desde el veredicto PIDE ID: cierra el veredicto y abre la confirmación de deshacer esa entrada. */
+    fun noPasaDesdeVeredicto(id: Long) {
+        val registro = historial.firstOrNull { it.id == id }
+        descartarVeredicto(id)
+        if (registro != null) pedirDeshacerDelHistorial(registro)
     }
 
     // ───────────── Deshacer una entrada por error (P4) ─────────────

@@ -234,6 +234,7 @@ fun PuertaApp(
                 visible = vm.veredicto,
                 onCerrar = vm::descartarVeredicto,
                 onLlamar = alLlamar,
+                onNoPasa = vm::noPasaDesdeVeredicto,
                 modifier = Modifier.fillMaxSize(),
             )
         }

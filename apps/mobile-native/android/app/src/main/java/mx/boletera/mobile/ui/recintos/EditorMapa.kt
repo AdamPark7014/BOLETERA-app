@@ -213,6 +213,8 @@ private fun PantallaMapa(vm: EditorVM, onAtras: () -> Unit, irA: (Sub) -> Unit, 
         TopBarBT(
             titulo = vm.nombre, subtitulo = resumen, onAtras = onAtras,
             acciones = {
+                // El 3D estaba en Más › «Ver en 3D» (cinco toques desde la lista): un botón a la vista, con el mapa tal como se ve.
+                if (onVer3D != null) BotonIcono(Ph.Package, "Ver en 3D", habilitado = vm.ocupado == null) { onVer3D() }
                 BotonIcono(Ph.ArrowUUpLeft, vm.historial.etiquetaDeshacer?.let { "Deshacer: $it" } ?: "Deshacer", habilitado = vm.historial.puedeDeshacer && vm.ocupado == null) { vm.deshacer() }
                 Box(Modifier.graphicsLayer { scaleX = -1f }) {
                     BotonIcono(Ph.ArrowUUpLeft, vm.historial.etiquetaRehacer?.let { "Rehacer: $it" } ?: "Rehacer", habilitado = vm.historial.puedeRehacer && vm.ocupado == null) { vm.rehacer() }

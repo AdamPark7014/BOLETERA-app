@@ -79,8 +79,19 @@ sealed class ResultadoPuerta {
         val puertaCorrecta: String? = null,
     ) : ResultadoPuerta()
 
-    /** La falla no es del boleto (sin señal, sin permiso): se puede volver a intentar. */
-    data class Aviso(val titulo: String, val detalle: String, val tipo: TipoErrorPersonal) : ResultadoPuerta()
+    /**
+     * La falla no es del boleto (sin señal, sin permiso): se puede volver a intentar. `servidor` = el servidor no pudo contestar
+     * (5xx, saturado, demasiados intentos): con la lista en el teléfono se sigue validando ahí, como si no hubiera señal.
+     */
+    data class Aviso(
+        val titulo: String,
+        val detalle: String,
+        val tipo: TipoErrorPersonal,
+        val servidor: Boolean = false,
+    ) : ResultadoPuerta() {
+        /** ¿Se puede seguir validando con la lista del teléfono? Sin señal o con el servidor caído, sí. */
+        val sePuedeValidarEnElTelefono: Boolean get() = tipo == TipoErrorPersonal.SIN_SENAL || servidor
+    }
 }
 
 private fun JSONObject.boletoDe(): PuertaBoleto = PuertaBoleto(
@@ -132,7 +143,8 @@ fun interpretarErrorEscaneo(e: Throwable, ahoraMs: Long = System.currentTimeMill
         e.code == 403 -> ResultadoPuerta.Aviso("SIN PERMISO", MENSAJE_SIN_PERMISO, TipoErrorPersonal.SIN_PERMISO)
         e.code == 0 || e.code == 503 || e.code == 429 || e.code >= 500 -> {
             val err = errorParaPersonal(e)
-            ResultadoPuerta.Aviso("NO SE PUDO VALIDAR", err.mensaje + " El boleto no se marcó.", err.tipo)
+            // 429 y 5xx: el servidor no contestó a tiempo. No es del boleto; la puerta sigue con la lista del teléfono.
+            ResultadoPuerta.Aviso("NO SE PUDO VALIDAR", err.mensaje + " El boleto no se marcó.", err.tipo, servidor = e.code != 0)
         }
         codigo == "TICKET_ALREADY_SCANNED" || e.code == 409 -> {
             val cuando = haceCuanto(cuerpo?.optStringOrNull("firstScanAt"), ahoraMs)
@@ -450,7 +462,9 @@ class PuertaApi(private val api: ApiClient) {
 
     private suspend fun escanearEnElServidor(texto: String, eventId: String, modo: ModoPuerta, zoneId: String?): ResultadoPuerta =
         try {
-            interpretarEscaneo(api.post("access/scan", cuerpoDeEscaneo(texto, eventId, modo, zoneId)))
+            // Un 503 no se reintenta 4 veces con la fila esperando, y una conexión que se corta no se reenvía sola: el servidor pudo haber
+            // marcado el boleto y el segundo envío saldría como «YA ENTRÓ». La puerta sigue con la lista del teléfono.
+            interpretarEscaneo(api.post("access/scan", cuerpoDeEscaneo(texto, eventId, modo, zoneId), reintentar503 = false, sinReintentoDeRed = true))
         } catch (e: ApiException) {
             interpretarErrorEscaneo(e)
         } catch (e: java.io.IOException) {

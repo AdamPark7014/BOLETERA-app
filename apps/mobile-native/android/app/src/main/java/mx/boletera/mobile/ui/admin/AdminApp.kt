@@ -270,6 +270,15 @@ private fun AdminRaiz(
         pestana = PESTANA_ORDENES
     }
 
+    // «N reembolsos por aprobar» de Hoy: va a la sección Reembolsos (las solicitudes), no a órdenes con un estado.
+    fun abrirReembolsos() {
+        seccionDeOrdenes = SeccionDeOrdenes.REEMBOLSOS
+        eventoDeOrigen = detalle
+        pestanaDeOrigen = pestana
+        detalle = null
+        pestana = PESTANA_ORDENES
+    }
+
     fun buscar() {
         seccionDeOrdenes = SeccionDeOrdenes.ORDENES
         eventoDeOrigen = null
@@ -435,6 +444,7 @@ private fun AdminRaiz(
                                         },
                                         onAbrirOrdenes = { filtro -> abrirOrdenes(filtro) },
                                         onBuscar = ::buscar,
+                                        onAbrirReembolsos = if (SeccionDeOrdenes.REEMBOLSOS in seccionesOrdenes) ({ abrirReembolsos() }) else null,
                                     ),
                                 )
                                 PESTANA_EVENTOS -> if (verCalendario && puedeCalendario) {

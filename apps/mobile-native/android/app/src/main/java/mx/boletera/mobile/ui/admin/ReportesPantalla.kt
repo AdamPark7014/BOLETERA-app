@@ -410,11 +410,14 @@ private fun AnaliticaDeEventoContenido(a: AnaliticaDeEvento, evento: RitmoEvento
     DosColumnas(
         izquierda = { m -> CifraDeReporte("Ventas", FormatoEquipo.pesos(a.ingresos), m, nota = a.metaIngresos?.let { "Meta ${FormatoEquipo.pesos(it)}" }) },
         derecha = { m ->
+            // «Ventas» y «Boletos» son del MISMO periodo. Antes los boletos salían del mayor entre el periodo y el acumulado del
+            // evento: con «Hoy» enseñaba los de toda la venta junto al dinero de hoy. El acumulado va como nota.
+            val acumulado = "El evento lleva ${FormatoEquipo.entero(evento.vendidos)} de ${FormatoEquipo.entero(evento.capacidad)}"
             CifraDeReporte(
                 "Boletos",
-                FormatoEquipo.entero(maxOf(a.boletos, evento.vendidos)),
+                FormatoEquipo.entero(a.boletos),
                 m,
-                nota = a.metaBoletos?.let { "Meta ${FormatoEquipo.entero(it)}" } ?: "De ${FormatoEquipo.entero(evento.capacidad)} de aforo",
+                nota = a.metaBoletos?.let { "Meta ${FormatoEquipo.entero(it)} · $acumulado" } ?: acumulado,
             )
         },
     )

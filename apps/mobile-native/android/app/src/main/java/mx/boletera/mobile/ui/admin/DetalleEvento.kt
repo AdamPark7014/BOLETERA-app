@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -113,6 +114,9 @@ internal fun EventoDetalle(
     val activa = elegida.coerceIn(0, (secciones.size - 1).coerceAtLeast(0))
     // Con letra 2.0 los cuatro chips no caben en una fila junto a la flecha: pasan a su propio renglón, en dos filas.
     val letraGrande = densidad.fontScale > 1.3f
+    // Con cinco secciones (Resumen, Zonas, Días, Dinero, Gestionar) en un teléfono angosto la última quedaba fuera de la pantalla sin
+    // pista de que existía: los chips pasan a su propio renglón y se parten en dos filas, todos a la vista.
+    val chipsEnSuRenglon = letraGrande || (secciones.size >= 5 && LocalConfiguration.current.screenWidthDp < 600)
     val chips: @Composable () -> Unit = {
         secciones.forEachIndexed { i, sec ->
             ChipFiltro(sec.etiqueta, activo = i == activa, onClick = {
@@ -124,7 +128,8 @@ internal fun EventoDetalle(
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
         // Una sola fila fija de 56 dp: volver y los saltos. Antes eran dos filas (casi el 20 % de la pantalla).
-        Row(
+        // Si los chips van en su renglón y no hay flecha de volver (panel de tableta), la fila de arriba no se dibuja vacía.
+        if (mostrarVolver || !chipsEnSuRenglon) Row(
             Modifier.fillMaxWidth().heightIn(min = Alto.Fila),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -142,7 +147,7 @@ internal fun EventoDetalle(
             } else {
                 Spacer(Modifier.width(Esp.Margen))
             }
-            if (secciones.isNotEmpty() && !letraGrande) {
+            if (secciones.isNotEmpty() && !chipsEnSuRenglon) {
                 Row(
                     Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = Esp.S),
                     horizontalArrangement = Arrangement.spacedBy(Esp.S),
@@ -150,7 +155,7 @@ internal fun EventoDetalle(
                 ) { chips() }
             }
         }
-        if (secciones.isNotEmpty() && letraGrande) {
+        if (secciones.isNotEmpty() && chipsEnSuRenglon) {
             FlowRow(
                 Modifier.fillMaxWidth().padding(horizontal = Esp.Margen),
                 horizontalArrangement = Arrangement.spacedBy(Esp.S),
