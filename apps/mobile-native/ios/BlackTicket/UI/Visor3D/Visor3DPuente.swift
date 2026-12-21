@@ -65,9 +65,10 @@ enum ToqueVisor3D: String {
 
 /// El estilo 3D nuevo (realista) del visor y la calidad con la que arranca. Es el ÚNICO lugar donde se enciende o se apaga en iPhone y iPad.
 enum Visor3DEstilo {
-    /// Interruptor del estilo realista (gradería, butacas con forma, público, luz y escenario). `false`: el visor se ve como siempre en
-    /// toda la app. Se enciende cuando el paquete `Resources/Visor3D/visor3d.js` ya trae el dibujo cerrado por quien lo mantiene.
-    static let realista: Bool = false
+    /// Interruptor del estilo realista (gradería, butacas con forma, público, luz y escenario). Encendido desde la Ronda 6 del paquete
+    /// (`Resources/Visor3D/visor3d.js`, commit c61ef613). Para apagarlo en toda la app (iPhone y iPad) basta cambiarlo a `false`: el visor
+    /// vuelve a dibujar como siempre. Sin WebGL, con poca memoria o si se pierde el contexto, el propio visor cae al dibujo de siempre.
+    static let realista: Bool = true
 
     /// Lo que el teléfono le pide a las apps pesadas.
     struct Estado: Equatable {
