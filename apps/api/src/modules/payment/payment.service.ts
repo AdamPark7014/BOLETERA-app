@@ -56,6 +56,9 @@ import { WaitlistService } from '../waitlist/waitlist.service';
 
 initDefaultProviders();
 
+/** Ventas viejas de órdenes reemplazadas que se vuelven a consultar por corrida de conciliación (ver reconcileCentumPay). */
+const REPLACED_BATCH = 10;
+
 /**
  * Tolerancia al comparar importes (un centavo).
  *
@@ -198,18 +201,28 @@ export class PaymentService {
       where: {
         provider: PaymentGateway.CENTUMPAY,
         status: PaymentStatus.PENDING,
+        createdAt: { gte: since },
         orderId: { not: null },
         NOT: { externalId: { startsWith: 'pending_' } },
-        OR: [
-          { createdAt: { gte: since } },
-          {
-            createdAt: { gte: sinceReplaced },
-            metadata: { path: ['replacedByOrderId'], string_contains: '' },
-          },
-        ],
       },
       orderBy: { createdAt: 'asc' },
       take: limit,
+    });
+    // Reserva APARTE y acotada para las ventas viejas de órdenes reemplazadas: una venta así no sale de PENDING mientras
+    // nadie la paga, y en la misma consulta que las nuevas (más viejas = primero) llenaban el lote de 50 y dejaban sin
+    // conciliar los pagos de verdad. Rotan por `updatedAt` (la que se acaba de mirar pasa al final), así que todas se
+    // ven aunque sean muchas, a costa de a lo más REPLACED_BATCH consultas extra por corrida.
+    const replacedIntents = await this.prisma.paymentIntent.findMany({
+      where: {
+        provider: PaymentGateway.CENTUMPAY,
+        status: PaymentStatus.PENDING,
+        createdAt: { gte: sinceReplaced, lt: since },
+        orderId: { not: null },
+        NOT: { externalId: { startsWith: 'pending_' } },
+        metadata: { path: ['replacedByOrderId'], string_contains: '' },
+      },
+      orderBy: { updatedAt: 'asc' },
+      take: Math.min(REPLACED_BATCH, limit),
     });
     let completed = 0;
     let failed = 0;
@@ -218,7 +231,17 @@ export class PaymentService {
       if (outcome === 'completed') completed++;
       else if (outcome === 'failed') failed++;
     }
-    return { checked: intents.length, completed, failed };
+    for (const intent of replacedIntents) {
+      const outcome = await this.settleCentumPayIntent(intent);
+      if (outcome === 'completed') completed++;
+      else if (outcome === 'failed') failed++;
+      else {
+        await this.prisma.paymentIntent
+          .update({ where: { id: intent.id }, data: { updatedAt: new Date() } })
+          .catch(() => undefined);
+      }
+    }
+    return { checked: intents.length + replacedIntents.length, completed, failed };
   }
 
   /** Consulta una venta en CentumPay y completa o falla su orden. */
@@ -1009,6 +1032,34 @@ export class PaymentService {
           );
         }
         if (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.FAILED) {
+          // Un SEGUNDO cobro distinto a una orden que ya espera devolución también es dinero a devolver: deja rastro
+          // (el primero ya lo dejó `markOrderPendingRefund`). El mismo cobro repetido por la conciliación no se vuelve a anotar.
+          if (order.status === OrderStatus.PENDING_REFUND && externalId) {
+            const seen = await tx.auditEvent.findFirst({
+              where: {
+                entityId: order.id,
+                action: { in: ['payment.late_settlement', 'payment.duplicate_settlement'] },
+                metadata: { path: ['externalId'], equals: externalId },
+              },
+              select: { id: true },
+            });
+            if (!seen) {
+              await this.audit.log({
+                action: 'payment.duplicate_settlement',
+                entityType: 'Order',
+                entityId: order.id,
+                organizationId: order.organizationId,
+                metadata: {
+                  orderPublicId: order.publicId,
+                  externalId,
+                  previousStatus: order.status,
+                  amount: settlement.amount ?? null,
+                  source: settlement.source ?? 'unknown',
+                  action: 'refund_required',
+                },
+              });
+            }
+          }
           throw new ConflictException(
             `La orden ${order.publicId} está en estado ${order.status}; un pago posterior requiere devolución, no emisión.`
           );
@@ -1077,6 +1128,14 @@ export class PaymentService {
         const holdToOffer = new Map<string, string>();
         for (const item of metaItems) {
           for (const hid of item.holdIds ?? []) holdToOffer.set(hid, item.offerId);
+        }
+
+        // Candado de los lugares (por id, el mismo orden que `claimHolds`) ANTES de leerlos: sin él, otra orden podía
+        // reclamarlos entre esta lectura y la conversión de abajo, y esta orden los convertía encima del reclamo ajeno.
+        if (holdIds.length) {
+          await tx.$queryRaw`SELECT id FROM "SeatHold" WHERE id IN (${Prisma.join(
+            [...holdIds].sort()
+          )}) ORDER BY id FOR UPDATE`;
         }
 
         // --- F1-03: solo se emite contra reservas VIVAS -----------------------
