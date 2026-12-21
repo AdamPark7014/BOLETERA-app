@@ -269,6 +269,8 @@ class BuyerApi(
         accessCode: String?,
         queuePass: String? = null,
         clearanceToken: String? = null,
+        /** Una llave por intento de apartar (no por toque): repetir el mismo intento devuelve el mismo apartado en vez de quitar otros lugares. */
+        llaveDeApartado: String = UUID.randomUUID().toString(),
     ): HoldResult {
         val guest = session.ensureGuestSession(api)
         val body = JSONObject()
@@ -283,7 +285,7 @@ class BuyerApi(
             "inventory/holds",
             body,
             auth = session.isLoggedIn(),
-            idempotencyKey = UUID.randomUUID().toString(),
+            idempotencyKey = llaveDeApartado,
         )
         return parseHold(raw)
     }
@@ -344,6 +346,8 @@ class BuyerApi(
         accessCode: String?,
         queuePass: String? = null,
         clearanceToken: String? = null,
+        /** Una llave por intento de apartar (no por toque): repetir el mismo intento devuelve el mismo apartado en vez de quitar otros lugares. */
+        llaveDeApartado: String = UUID.randomUUID().toString(),
     ): HoldResult {
         val guest = session.ensureGuestSession(api)
         val body = JSONObject()
@@ -359,7 +363,7 @@ class BuyerApi(
             "inventory/holds/best-available",
             body,
             auth = session.isLoggedIn(),
-            idempotencyKey = UUID.randomUUID().toString(),
+            idempotencyKey = llaveDeApartado,
         )
         return parseHold(raw)
     }
@@ -371,6 +375,8 @@ class BuyerApi(
         accessCode: String?,
         queuePass: String? = null,
         clearanceToken: String? = null,
+        /** Una llave por intento de apartar (no por toque): repetir el mismo intento devuelve el mismo apartado en vez de quitar otros lugares. */
+        llaveDeApartado: String = UUID.randomUUID().toString(),
     ): HoldResult {
         val guest = session.ensureGuestSession(api)
         val body = JSONObject()
@@ -385,7 +391,7 @@ class BuyerApi(
             "inventory/holds",
             body,
             auth = session.isLoggedIn(),
-            idempotencyKey = UUID.randomUUID().toString(),
+            idempotencyKey = llaveDeApartado,
         )
         return parseHold(raw)
     }

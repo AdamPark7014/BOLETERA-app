@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.data.CatalogEvent
+import mx.boletera.mobile.ui.mapa.FaseAsientos
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.data.fraseSegura
@@ -160,6 +161,8 @@ internal fun V4ElegirLugares(
     var altura by rememberSaveable { mutableStateOf(AlturaHoja.Reposo) }
     var capa by rememberSaveable { mutableStateOf(CapaPlano.PRECIO) }
     var miraAlAbrir by remember { mutableStateOf<String?>(null) }
+    // «Necesito un lugar accesible»: la hoja con los lugares libres de la zona marcados como accesibles.
+    var verAccesibles by rememberSaveable { mutableStateOf(false) }
     if (en3D) {
         vista3DLegada(miraAlAbrir) { miraAlAbrir = null }
         return
@@ -336,6 +339,7 @@ internal fun V4ElegirLugares(
                                 codigo = codigo,
                                 onCodigo = onCodigo,
                                 pideCodigo = pideCodigo,
+                                onAccesible = { verAccesibles = true; onNecesitaAsientos() },
                             )
                         }
                     }
@@ -492,9 +496,34 @@ internal fun V4ElegirLugares(
                         codigo = codigo,
                         onCodigo = onCodigo,
                         pideCodigo = pideCodigo,
+                        onAccesible = { verAccesibles = true; onNecesitaAsientos() },
                     )
                 }
             }
+        }
+        if (verAccesibles && elegida != null && zonas != null) {
+            val oferta = elegida.oferta
+            val estados = mapaUi.asientos
+            val fase = when (mapaUi.faseAsientos) {
+                FaseAsientos.LISTA -> FaseAccesibles.LISTA
+                FaseAsientos.SIN_SENAL -> FaseAccesibles.SIN_SENAL
+                else -> FaseAccesibles.CARGANDO
+            }
+            val lugares = remember(zonas, oferta.id, estados, fase) {
+                if (fase != FaseAccesibles.LISTA) emptyList() else lugaresAccesiblesDeZona(zonas, oferta, estados)
+            }
+            V4HojaLugaresAccesibles(
+                zona = elegida.nombre,
+                fase = fase,
+                lugares = lugares,
+                elegidos = asientosElegidos.filter { it.ofertaId == oferta.id },
+                tope = maxAsientos,
+                onConfirmar = { lista ->
+                    zonas.deOferta(oferta.id)?.let { z -> onAsientos(lista, z) }
+                    verAccesibles = false
+                },
+                onCerrar = { verAccesibles = false },
+            )
         }
     }
 }
@@ -731,6 +760,8 @@ private fun ColumnScope.V4HojaConZona(
     codigo: String,
     onCodigo: (String) -> Unit,
     pideCodigo: Boolean,
+    /** «Necesito un lugar accesible»: abre la lista de lugares libres marcados como accesibles. */
+    onAccesible: () -> Unit = {},
 ) {
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
@@ -860,6 +891,17 @@ private fun ColumnScope.V4HojaConZona(
         // Una acción por renglón y 12 dp de aire bajo el botón negro: en dos columnas se partían en dos líneas y lo tocaban.
         Spacer(Modifier.height(12.dp))
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
+                    .clickable(enabled = !cargando, role = Role.Button, onClick = onAccesible)
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    V4Icono(V4Gl.UserCircle, tinte.ev, tam = 18.dp)
+                    Text("Necesito un lugar accesible", color = tinte.ev, style = V4Letra.Strong, textAlign = TextAlign.Center)
+                }
+            }
             Box(
                 Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50))
                     .clickable(enabled = !cargando, role = Role.Button, onClick = { onComprar(true) })

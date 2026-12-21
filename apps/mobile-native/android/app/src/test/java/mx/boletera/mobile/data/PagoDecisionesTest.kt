@@ -40,6 +40,14 @@ class PagoDecisionesTest {
     }
 
     @Test
+    fun otrosDosGeneralesIgualesSonOtraOrdenPorqueLaHuellaLlevaLosIdsDeLosApartados() {
+        // Misma zona, misma cantidad, mismo método y correo: lo que cambia son los apartados (ids nuevos), y con ellos la llave.
+        val primera = llaveDePedido(huella(holds = listOf("h1", "h2")))
+        val segunda = llaveDePedido(huella(holds = listOf("h3", "h4")))
+        assertNotEquals(primera, segunda)
+    }
+
+    @Test
     fun losMesesSoloCuentanConTarjetaYLosTiposEnCeroNoCuentan() {
         assertEquals(llaveDePedido(huella(metodo = "SPEI", cuotas = 6)), llaveDePedido(huella(metodo = "SPEI")))
         assertEquals(llaveDePedido(huella(cuotas = 1)), llaveDePedido(huella()))

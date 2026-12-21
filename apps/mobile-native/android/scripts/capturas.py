@@ -263,6 +263,8 @@ def abrir_evento_por_busqueda(p: Pantalla, consulta: str, titulo: str) -> None:
     p.esperar([titulo], t=20, ymin=0.12)
     p.ocultar_teclado()
     p.volcar()
+    # Con el teléfono acostado la tarjeta del resultado queda bajo el doblez: se baja hasta verla antes de tocarla.
+    p.buscar_bajando([titulo], max_pasos=3, ymin=0.12)
     if not p.tocar_si_hay(titulo, ymin=0.12):
         raise RuntimeError(f"no encontré «{titulo}» en la búsqueda")
 

@@ -2276,6 +2276,9 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         seatIds: List<String> = emptyList(),
         onOk: () -> Unit,
     ) {
+        // Un apartado a la vez: dos toques seguidos no apartan dos veces (quitaría lugares a otros compradores).
+        if (!candadoDeApartado.tomar()) return
+        val llave = llavesDeApartado.para(huellaDeApartado(event.id, offer.id, qty, best, seatIds, accessCode))
         viewModelScope.launch {
             _detalle.value = _detalle.value.copy(
                 cargando = true,
@@ -2292,19 +2295,21 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 val hold = if (seatIds.isNotEmpty()) {
                     buyer.createSeatHold(
                         event.id, offer.id, seatIds, accessCode.ifBlank { null },
-                        queuePass = pass, clearanceToken = token,
+                        queuePass = pass, clearanceToken = token, llaveDeApartado = llave,
                     )
                 } else if (best) {
                     buyer.createBestAvailableHold(
                         event.id, offer.id, qty, accessCode.ifBlank { null },
-                        queuePass = pass, clearanceToken = token,
+                        queuePass = pass, clearanceToken = token, llaveDeApartado = llave,
                     )
                 } else {
                     buyer.createGaHold(
                         event.id, offer.id, qty, accessCode.ifBlank { null },
-                        queuePass = pass, clearanceToken = token,
+                        queuePass = pass, clearanceToken = token, llaveDeApartado = llave,
                     )
                 }
+                // Apartado logrado: la siguiente compra igual (otros 2 generales) es otro intento y lleva otra llave.
+                llavesDeApartado.cerrar()
                 val config = buyer.paymentConfig(event.id)
                 quoteJob?.cancel()
                 candadoDePago.soltar() // otro apartado = otra pantalla de pago = otro intento
@@ -2358,6 +2363,8 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 } else {
                     _detalle.value = _detalle.value.copy(cargando = false, error = mensajeHoldError(e))
                 }
+            } finally {
+                candadoDeApartado.soltar()
             }
         }
     }
@@ -2506,6 +2513,10 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
      * se queda puesto mientras la pantalla pasa a la compra terminada o al banco.
      */
     private val candadoDePago = CandadoDePago()
+
+    /** Un apartado a la vez y una llave de idempotencia por intento de apartar (ver `LlavesDeApartado`). */
+    private val candadoDeApartado = CandadoDePago()
+    private val llavesDeApartado = LlavesDeApartado()
 
     fun pagar(name: String, email: String, phone: String, method: String, installments: Int?) {
         val c = _checkout.value

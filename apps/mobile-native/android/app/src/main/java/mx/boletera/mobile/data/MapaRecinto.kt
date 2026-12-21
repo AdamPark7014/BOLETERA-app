@@ -56,9 +56,16 @@ class AsientosMapa(
     val palcos: IntArray,
     val restringido: BooleanArray,
     val letrerosDeFila: List<FilaMapa>,
+    /** Lugar marcado como accesible (`metadata.accessible`, o tier accessible/pmr/wheelchair): lo pide «Necesito un lugar accesible». */
+    val accesible: BooleanArray = BooleanArray(0),
 ) {
     val cantidad: Int get() = ids.size
 
+    fun esAccesible(i: Int): Boolean = i in accesible.indices && accesible[i]
+
+    /** Los lugares accesibles que hoy están libres: los que se ofrecen en «Necesito un lugar accesible». Sin estados leídos, ninguno. */
+    fun indicesAccesiblesLibres(estados: Map<String, EstadoAsiento>): List<Int> =
+        ids.indices.filter { esAccesible(it) && estados[ids[it]] == EstadoAsiento.DISPONIBLE }
     /** «Fila A · Asiento 12» o «Palco 3 · Fila A · Asiento 2»: lo que se lee al tocar un asiento. */
     fun descripcion(i: Int): String = descripcionDeAsiento(palcos[i], filas[i], numeros[i])
 }
@@ -204,6 +211,13 @@ fun parseMapaRecinto(snapshot: JSONObject?): MapaRecinto? {
     return MapaRecinto(escenario, secciones, niveles, LimitesMapa(minX, minY, maxX, maxY), paso)
 }
 
+/** Mismo criterio que la web (`readAccessible` de SeatMapViewer): `metadata.accessible` o un tier de accesibilidad. */
+internal fun asientoAccesibleDeJson(a: JSONObject): Boolean {
+    val m = a.optJSONObject("metadata")
+    if (m != null && m.has("accessible") && m.optBoolean("accessible", false)) return true
+    return a.optString("tier", "").lowercase() in setOf("accessible", "pmr", "wheelchair")
+}
+
 private fun parseSeccion(s: JSONObject, slug: String, ordenDe: Map<String, Int>, paso: Float): SeccionMapa? {
     val seatsArr = s.optJSONArray("seats")
     val n = seatsArr?.length() ?: 0
@@ -216,6 +230,7 @@ private fun parseSeccion(s: JSONObject, slug: String, ordenDe: Map<String, Int>,
         val numeros = ArrayList<String>(n)
         val palcos = IntArray(n)
         val restringido = BooleanArray(n)
+        val accesible = BooleanArray(n)
         var k = 0
         for (i in 0 until n) {
             val a = seatsArr!!.optJSONObject(i) ?: continue
@@ -233,6 +248,7 @@ private fun parseSeccion(s: JSONObject, slug: String, ordenDe: Map<String, Int>,
             numeros += numeroDeEtiqueta(etiqueta, fila)
             palcos[k] = a.optJSONObject("metadata")?.optInt("box", 0) ?: 0
             restringido[k] = a.optJSONObject("visibility")?.optBoolean("restrictedView", false) ?: false
+            accesible[k] = asientoAccesibleDeJson(a)
             k++
         }
         if (k > 0) {
@@ -248,6 +264,7 @@ private fun parseSeccion(s: JSONObject, slug: String, ordenDe: Map<String, Int>,
                 palcos = palcos.copyOf(k),
                 restringido = restringido.copyOf(k),
                 letrerosDeFila = letrerosDeFila(filasA, xsK, ysK, paso),
+                accesible = accesible.copyOf(k),
             )
         }
     }
