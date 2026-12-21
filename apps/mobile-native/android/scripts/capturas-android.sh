@@ -22,6 +22,16 @@ adb wait-for-device
 until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
 adb shell wm size 1080x2400
 adb shell wm density 420
+# Otra forma de pantalla (PANTALLA): tableta o teléfono acostado, sin girar el emulador (la app ve un ancho mayor que el alto). Android
+# recorta `wm size` al doble del tamaño físico (2160 de ancho), así que las medidas caben ahí: tablet-v 756x1080 dp, tablet-h 1080x756 dp,
+# telefono-h 844x390 dp, como los diseños 94 y 95.
+case "${PANTALLA:-}" in
+  tablet-v)   adb shell wm size 1512x2160; adb shell wm density 320 ;;
+  tablet-h)   adb shell wm size 2160x1512; adb shell wm density 320 ;;
+  telefono-h) adb shell wm size 2160x998;  adb shell wm density 410 ;;
+  "") ;;
+  *) echo "::warning::PANTALLA desconocida: ${PANTALLA} (usa tablet-v, tablet-h o telefono-h)" ;;
+esac
 adb shell wm size
 adb shell getprop ro.build.version.sdk
 # Tema Noche del sistema (la app abre en «Oscura» por omisión) y teclado de pantalla aunque haya teclado físico.

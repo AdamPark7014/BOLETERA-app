@@ -745,7 +745,9 @@ class Pantalla:
         if len(png) < 2000:
             self.omitir(nombre, "el pantallazo salió vacío", png)
             return False
-        archivo = f"{self.perfil}-{nombre}.png"
+        # Con otra forma de pantalla (PANTALLA=tablet-v, tablet-h, telefono-h) el nombre lleva su sufijo y no pisa las del teléfono vertical.
+        sufijo = f"-{os.environ['PANTALLA']}" if os.environ.get("PANTALLA") else ""
+        archivo = f"{self.perfil}-{nombre}{sufijo}.png"
         with open(os.path.join(self.salida, archivo), "wb") as f:
             f.write(png)
         self._guardar_debug(nombre, None)

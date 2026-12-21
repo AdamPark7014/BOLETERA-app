@@ -38,6 +38,11 @@ on:
         required: false
         default: ''
         type: string
+      pantalla:
+        description: 'Forma de la pantalla del emulador: vacío = teléfono vertical (Pixel 6); tablet-v, tablet-h o telefono-h para revisar Vender y el escáner en tableta y teléfono acostado (las capturas salen con el sufijo -<pantalla>)'
+        required: false
+        default: ''
+        type: string
       animaciones:
         description: 'Dejar las animaciones del sistema encendidas (por omisión van apagadas: la jerarquía de UI se lee mejor y el arranque con placa se salta)'
         required: false
@@ -131,6 +136,7 @@ jobs:
       LOGS_DIR: ${{ github.workspace }}/build/logs
       APK: ${{ github.workspace }}/build/apk/app-debug.apk
       ESCALA_ANIM: ${{ inputs.animaciones && '1' || '0' }}
+      PANTALLA: ${{ inputs.pantalla }}
       API_LINUX: apps/mobile-native/android/scripts/api-ci-linux.sh
     steps:
       - uses: actions/checkout@v4
@@ -260,7 +266,8 @@ jobs:
       # Va DESPUÉS de subir los artefactos: un perfil sin capturas (o sin sus pantallas imprescindibles) tumba el trabajo,
       # pero lo que sí salió ya quedó guardado.
       - name: Exigir la lista esperada
-        if: ${{ always() }}
+        # Con otra forma de pantalla (tableta, teléfono acostado) solo se revisan unas cuantas pantallas: la lista completa no aplica.
+        if: ${{ always() && inputs.pantalla == '' }}
         run: python3 apps/mobile-native/android/scripts/verificar_capturas.py "$PERFIL" "$OUT_DIR"
 
   # Junta las capturas de todos los perfiles en un solo artefacto, el que se baja con `gh run download`.
