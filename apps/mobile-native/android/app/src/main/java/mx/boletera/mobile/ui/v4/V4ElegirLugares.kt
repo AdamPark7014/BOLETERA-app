@@ -837,7 +837,7 @@ private fun ColumnScope.V4HojaConZona(
                     ) { Text("Quitar todos", color = tinte.ev, style = V4Letra.LabelStrong) }
                 }
             }
-            eligeAsientos -> Unit
+            // Con asientos por elegir también se pide cuántos boletos: lo usa «Mejor lugar · N juntos» (antes de v4 la hoja ya traía el contador).
             else -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Boletos", color = c.tx, style = V4Letra.Strong)
@@ -898,7 +898,7 @@ private fun ColumnScope.V4HojaConZona(
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    V4Icono(V4Gl.UserCircle, tinte.ev, tam = 18.dp)
+                    V4Icono(V4Gl.Wheelchair, tinte.ev, tam = 20.dp)
                     Text("Necesito un lugar accesible", color = tinte.ev, style = V4Letra.Strong, textAlign = TextAlign.Center)
                 }
             }

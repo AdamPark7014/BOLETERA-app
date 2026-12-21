@@ -74,12 +74,15 @@ internal fun V4HojaLugaresAccesibles(
     val tinte = LocalV4Tinte.current
     var marcados by remember { mutableStateOf(elegidos.map { it.id }.toSet()) }
     V4HojaModal(onCerrar = onCerrar) {
-        Text(
-            "Lugares accesibles",
-            color = c.tx,
-            style = V4Letra.Section,
-            modifier = Modifier.semantics { heading() },
-        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            V4Icono(V4Gl.Wheelchair, tinte.ev, tam = 26.dp)
+            Text(
+                "Lugares accesibles",
+                color = c.tx,
+                style = V4Letra.Section,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+        }
         Text(
             if (zona.isBlank()) "Libres ahora, marcados como accesibles." else "$zona · libres ahora, marcados como accesibles.",
             color = c.tx3,

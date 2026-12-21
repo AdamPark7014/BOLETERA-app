@@ -13,8 +13,8 @@
  *   - Organización `demo-boletera` (el API la elige sola cuando el Host es localhost) y su tema.
  *   - Cinco cuentas: comprador, admin, promotor, taquilla y scanner, con los permisos por rol del repo.
  *   - Tres recintos, nueve eventos publicados (uno hoy, uno agotado) con zonas, boletos y fotos de stock. Uno solo,
- *     «Gala en el Foro», tiene mapa de asientos (VIP, Platea, Balcón agotado y Pista, con asientos vendidos y
- *     apartados); los otros ocho no tienen mapa.
+ *     «Gala en el Foro», tiene mapa de asientos (VIP, Platea, Balcón agotado, Pista y Mezanine con lugares libres
+ *     salteados y tres accesibles, con asientos vendidos y apartados); los otros ocho no tienen mapa.
  *   - Órdenes completadas (web y taquilla) con boletos vendidos: la cartera del comprador, las listas y métricas del
  *     admin, la búsqueda de la puerta y la entrega en taquilla tienen datos.
  *   - Gente de la función de hoy para la puerta y «Entregar» (todos «… Pruebas»: uno ya entró, uno con nota de la
@@ -260,6 +260,10 @@ type ZonaDeMapa = {
   filas?: { letras: string[]; asientos: number; y0: number; dy: number };
   /** Sin asientos (pista de pie): rectángulo [x0, y0, x1, y1] y aforo. */
   pista?: { caja: [number, number, number, number]; aforo: number };
+  /** Vende los números pares de cada fila: quedan lugares libres salteados, nunca dos juntos («Mejor lugar» con 2 responde together:false). */
+  salteados?: boolean;
+  /** Etiquetas (`A-1`) de los asientos accesibles (silla de ruedas): libres, para la lista «Necesito un lugar accesible». */
+  accesibles?: string[];
 };
 
 const ZONAS_DE_MAPA: ZonaDeMapa[] = [
@@ -296,6 +300,18 @@ const ZONAS_DE_MAPA: ZonaDeMapa[] = [
     precio: 500,
     pista: { caja: [110, 440, 410, 530], aforo: 40 },
   },
+  {
+    // Lugares libres salteados a propósito (solo datos ficticios de CI): con 2 boletos «Mejor lugar» no halla dos juntos y el API
+    // responde `together: false`; tres de sus lugares libres son accesibles.
+    slug: 'mezanine',
+    nombre: 'Mezanine',
+    color: '#F97316',
+    nivel: 'planta-baja',
+    precio: 900,
+    filas: { letras: ['A', 'B'], asientos: 8, y0: 580, dy: 26 },
+    salteados: true,
+    accesibles: ['A-1', 'A-3', 'B-1'],
+  },
 ];
 
 function asientosDeZona(z: ZonaDeMapa) {
@@ -309,6 +325,9 @@ function asientosDeZona(z: ZonaDeMapa) {
     x: number;
     y: number;
     codigo: string;
+    /** Ya vendido (lugares salteados de la zona de prueba). */
+    ocupado: boolean;
+    accesible: boolean;
   }> = [];
   const x0 = CENTRO_MAPA - ((f.asientos - 1) * PASO_MAPA) / 2;
   f.letras.forEach((letra, r) => {
@@ -322,6 +341,8 @@ function asientosDeZona(z: ZonaDeMapa) {
         x: x0 + (n - 1) * PASO_MAPA,
         y: f.y0 + r * f.dy,
         codigo: `CI-MAPA-${z.slug.toUpperCase()}-${letra}${nn}`,
+        ocupado: z.salteados === true && n % 2 === 0,
+        accesible: z.accesibles?.includes(`${letra}-${n}`) === true,
       });
     }
   });
@@ -357,7 +378,16 @@ async function crearEventoConMapa(organizationId: string) {
             },
           }
         : {}),
-      seats: asientos.map((a) => ({ id: a.id, row: a.fila, label: a.etiqueta, x: a.x, y: a.y })),
+      seats: asientos.map((a) => ({
+        id: a.id,
+        row: a.fila,
+        label: a.etiqueta,
+        x: a.x,
+        y: a.y,
+        ...(a.accesible
+          ? { accessible: true, metadata: { accessible: true, accessibleKind: 'wheelchair' } }
+          : {}),
+      })),
     };
   });
   const snapshot = {
@@ -448,6 +478,7 @@ async function crearEventoConMapa(organizationId: string) {
           label: a.etiqueta,
           x: a.x,
           y: a.y,
+          accessible: a.accesible,
         })),
       });
     }
@@ -488,6 +519,7 @@ async function crearEventoConMapa(organizationId: string) {
   for (const z of ZONAS_DE_MAPA) {
     const asientos = asientosDeZona(z);
     const cantidad = z.pista ? z.pista.aforo : asientos.length;
+    const vendidosDeEntrada = asientos.filter((a) => a.ocupado).length;
     const oferta = await prisma.offer.create({
       data: {
         eventId: evento.id,
@@ -495,8 +527,8 @@ async function crearEventoConMapa(organizationId: string) {
         zone: z.slug,
         basePrice: z.precio,
         totalQuantity: cantidad,
-        remainingQuantity: cantidad,
-        soldQuantity: 0,
+        remainingQuantity: cantidad - vendidosDeEntrada,
+        soldQuantity: vendidosDeEntrada,
         startDate: new Date(),
         endDate: inicia,
         isAvailable: true,
@@ -521,7 +553,7 @@ async function crearEventoConMapa(organizationId: string) {
           code: a.codigo,
           eventId: evento.id,
           offerId: oferta.id,
-          status: TicketStatus.AVAILABLE,
+          status: a.ocupado ? TicketStatus.SOLD : TicketStatus.AVAILABLE,
           seatId: a.id,
           seatNumber: String(a.numero),
           row: a.fila,

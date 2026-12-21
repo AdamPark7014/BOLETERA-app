@@ -133,6 +133,9 @@ object V4Gl {
     val TrendUp: Int get() = R.drawable.v4_gl_trend_up_bold
     val UserCircleFill: Int get() = R.drawable.v4_gl_user_circle_fill
     val UserCircle: Int get() = R.drawable.v4_gl_user_circle_regular
+
+    /** Silla de ruedas (símbolo de accesibilidad), dibujada con el trazo bold del catálogo; ver el comentario del drawable. */
+    val Wheelchair: Int get() = R.drawable.v4_gl_wheelchair_bold
     val WarningCircleFill: Int get() = R.drawable.v4_gl_warning_circle_fill
     val WifiSlash: Int get() = R.drawable.v4_gl_wifi_slash_bold
     val X: Int get() = R.drawable.v4_gl_x_bold

@@ -269,6 +269,57 @@ def abrir_evento_por_busqueda(p: Pantalla, consulta: str, titulo: str) -> None:
         raise RuntimeError(f"no encontré «{titulo}» en la búsqueda")
 
 
+def lugares_especiales(p: Pantalla, pre: str = "") -> None:
+    """«Gala en el Foro», zona «Mezanine» (solo semilla de CI: lugares libres salteados y tres accesibles).
+
+    Captura la hoja de la zona con «Necesito un lugar accesible», la lista de lugares accesibles libres y «Mejor lugar · 2 juntos», que
+    no encuentra dos lugares juntos y avisa «No hay lugares juntos» antes de pagar (`together:false`). Al final se pide otra zona: los
+    lugares apartados se sueltan."""
+    volver_al_inicio(p, "comprador")
+    abrir_evento_por_busqueda(p, "gala", "Gala en el Foro")
+    p.esperar(["Elegir lugares", "Elige tu lugar", "Ver mapa y elegir"], t=40)
+    if not p.tocar(["Elegir lugares", "Ver mapa y elegir", "Elegir boletos"], t=15):
+        raise RuntimeError("no encontré cómo abrir el mapa")
+    p.volcar()
+    p.tocar_si_hay("Plano", exacto=True, ymax=0.6)
+    time.sleep(1.5)
+    p.esperar(["Acercar el mapa", "Mapa del recinto"], t=60)
+    if not p.tocar("Ver todas las zonas", t=10):
+        raise RuntimeError("no vi «Ver todas las zonas»")
+    fila = p.buscar_bajando("Mezanine", exacto=True, campo="text", max_pasos=4)
+    if fila is None:
+        raise RuntimeError("no apareció la zona «Mezanine» (¿la semilla de CI no la trae?)")
+    p.tocar_nodo(fila)
+    time.sleep(1.5)
+    p.captura(f"{pre}mezanine-zona", ["Necesito un lugar accesible"], t=15)
+    # Lugares accesibles libres de la zona
+    if p.tocar("Necesito un lugar accesible", t=8):
+        p.captura(f"{pre}lugares-accesibles", ["Elige hasta", "no tiene lugares accesibles", "No pudimos leer"], t=25, extra_espera=1)
+        p.volcar()
+        if p.tocar_si_hay(re.compile(r"^Fila [A-Z] . Asiento \d+$"), ymin=0.4):
+            time.sleep(0.8)
+            p.captura(f"{pre}lugares-accesibles-elegido", ["Elegir este", "Elegir estos"], t=10)
+        p.volcar()
+        if not p.tocar_si_hay("Cerrar", exacto=True, ymin=0.4):
+            p.atras()
+        time.sleep(1)
+    else:
+        p.omitir(f"{pre}lugares-accesibles", "no vi «Necesito un lugar accesible»", p.pantallazo())
+    # «Mejor lugar» con 2 boletos: no hay dos juntos
+    p.volcar()
+    if p.tocar_si_hay("Agregar un boleto", campo="desc") or p.tocar_si_hay("Agregar un boleto"):
+        time.sleep(0.8)
+    p.captura(f"{pre}mezanine-dos-boletos", [re.compile(r"Mejor lugar . 2 juntos")], t=10)
+    if p.tocar(re.compile(r"Mejor lugar . 2 juntos"), t=8):
+        if p.captura(f"{pre}sin-juntos", ["No hay lugares juntos"], t=40, extra_espera=1):
+            p.tocar_si_hay("Buscar otra zona")
+            time.sleep(1.5)
+    else:
+        p.omitir(f"{pre}sin-juntos", "no vi «Mejor lugar · 2 juntos»", p.pantallazo())
+    p.atras()
+    p.atras()
+
+
 def abrir_enlace(p: Pantalla, url: str, marcadores=None) -> None:
     """Abre un enlace profundo en la app (`boletera://espera/<token>`), como si llegara de un aviso.
 
@@ -495,6 +546,9 @@ def comprador(p: Pantalla) -> None:
         p.captura("volver-a-la-ficha", ["Elegir lugares", "Elige tu lugar", "Elegir boletos", "Ver mapa y elegir", "Elige tu lugar en el mapa"], t=15)
         p.atras()
 
+    with Paso(p, "mezanine", rec):
+        lugares_especiales(p)
+
     # Maquetas 83 a 85: un evento SIN mapa («Concierto de Prueba 2026»): las zonas en lista, la cantidad con «¿Dónde te sientas?» y el desglose.
     with Paso(p, "zona-general", rec):
         volver_al_inicio(p, "comprador")
@@ -699,6 +753,9 @@ def comprador(p: Pantalla) -> None:
                 p.captura("noche-plano", ["Acercar el mapa", "Mapa del recinto"], t=60, extra_espera=2)
                 p.atras()
             p.atras()
+
+    with Paso(p, "noche-mezanine", rec):
+        lugares_especiales(p, "noche-")
 
     cruces_sistema_app(p)
 
