@@ -198,6 +198,8 @@ internal fun V4CompraScreen(
                             "Probar con otra tarjeta",
                             onClick = {
                                 val id = publicId ?: return@V4Boton
+                                if (reintentando) return@V4Boton // dos toques en el mismo cuadro: el segundo no abre otro intento
+                                reintentando = true
                                 alcance.launch {
                                     reintentando = true
                                     falloReintento = null

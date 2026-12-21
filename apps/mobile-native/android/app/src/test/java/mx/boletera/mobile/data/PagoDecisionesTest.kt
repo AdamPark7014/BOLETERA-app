@@ -95,6 +95,56 @@ class PagoDecisionesTest {
         assertFalse(toqueRepetido(5_000, 10_000)) // el reloj retrocedió: no bloquea para siempre
     }
 
+    /* ── Un cobro a la vez ── */
+
+    @Test
+    fun conToquesSimultaneosSoloUnoCobra() {
+        val candado = CandadoDePago()
+        val hilos = 32
+        val listos = java.util.concurrent.CountDownLatch(hilos)
+        val salida = java.util.concurrent.CountDownLatch(1)
+        val ganadores = java.util.concurrent.atomic.AtomicInteger(0)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(hilos)
+        repeat(hilos) {
+            pool.execute {
+                listos.countDown()
+                salida.await()
+                if (candado.tomar()) ganadores.incrementAndGet()
+            }
+        }
+        assertTrue(listos.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        salida.countDown()
+        pool.shutdown()
+        assertTrue(pool.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertEquals(1, ganadores.get())
+        assertTrue(candado.estaPuesto)
+    }
+
+    @Test
+    fun unaFallaSueltaElCandadoYUnaOrdenCreadaLoDejaPuesto() {
+        val candado = CandadoDePago()
+        assertTrue(candado.tomar())
+        assertFalse(candado.tomar()) // el segundo toque, o el «reintentar» mientras cobra, no entra
+        candado.soltar() // el cobro falló: se puede volver a intentar
+        assertFalse(candado.estaPuesto)
+        assertTrue(candado.tomar())
+        // La orden se creó: nadie lo suelta y un toque de más no genera otra orden sobre los mismos lugares.
+        assertFalse(candado.tomar())
+        assertTrue(candado.estaPuesto)
+    }
+
+    @Test
+    fun pagarYVolverAPagarTrasUnaFallaMandanLaMismaLlave() {
+        // Sin contador ni estado guardado: la llave sale de lo que se compra, así que un giro, un cambio de tema o la app que vuelve
+        // de segundo plano no la pierden; otro método, cupón o meses sí la cambian.
+        val primera = llaveDePedido(huella())
+        val trasLaFalla = llaveDePedido(huella())
+        assertEquals(primera, trasLaFalla)
+        assertNotEquals(primera, llaveDePedido(huella(cuotas = 6)))
+        assertNotEquals(primera, llaveDePedido(huella(metodo = "OXXO")))
+        assertNotEquals(primera, llaveDePedido(huella(promo = "VERANO")))
+    }
+
     /* ── Cuando falla ── */
 
     @Test

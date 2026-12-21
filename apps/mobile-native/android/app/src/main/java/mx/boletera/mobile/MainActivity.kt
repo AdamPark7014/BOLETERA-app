@@ -2267,6 +2267,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 }
                 val config = buyer.paymentConfig(event.id)
                 quoteJob?.cancel()
+                candadoDePago.soltar() // otro apartado = otra pantalla de pago = otro intento
                 _checkout.value = CheckoutState(
                     eventId = event.id,
                     eventTitle = event.title,
@@ -2426,6 +2427,13 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         }
     }
 
+    /**
+     * Un solo cobro a la vez, igual para «Pagar» y para volver a tocarlo tras una falla (mismo botón, misma llave de idempotencia:
+     * `llaveDePedido` sale de lo que se compra, no de un contador). Se suelta si falla y al apartar otra vez; con la orden creada
+     * se queda puesto mientras la pantalla pasa a la compra terminada o al banco.
+     */
+    private val candadoDePago = CandadoDePago()
+
     fun pagar(name: String, email: String, phone: String, method: String, installments: Int?) {
         val c = _checkout.value
         if (c.holdIds.isEmpty()) {
@@ -2438,8 +2446,10 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             _checkout.value = c.copy(error = it)
             return
         }
+        if (!candadoDePago.tomar()) return
         viewModelScope.launch {
-            _checkout.value = c.copy(busy = true, error = null)
+            var ordenCreada = false
+            _checkout.value = _checkout.value.copy(busy = true, error = null)
             try {
                 val order = buyer.createOrder(
                     eventId = c.eventId,
@@ -2453,6 +2463,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     buyerTypes = buyerTypeLines(c.offerId, c.typeSelection),
                     promotionCode = c.codigoPromo,
                 )
+                ordenCreada = true
                 order.accessToken?.let { /* guest access token kept client-side if needed */ }
                 // Si pagó de contado sin redirect, refrescar cartera.
                 if (order.paymentAction?.redirectUrl.isNullOrBlank() &&
@@ -2471,6 +2482,8 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     busy = false,
                     error = textoDeFalloDePago(e),
                 )
+            } finally {
+                if (!ordenCreada) candadoDePago.soltar()
             }
         }
     }

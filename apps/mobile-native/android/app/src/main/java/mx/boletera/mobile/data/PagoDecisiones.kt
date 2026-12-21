@@ -92,6 +92,22 @@ fun textoDeFalloDePago(e: Throwable?): String {
     return textoDeFalla(e, "completar el pago")
 }
 
+/**
+ * El candado de un cobro a la vez (paridad con `lib/tienda/candado.ts` de la web). Vive en el ViewModel, no en la pantalla: así
+ * lo respetan los toques simultáneos, un giro o cambio de tema que recrea la actividad y la app que vuelve de segundo plano.
+ * [tomar] es atómico: de varios toques a la vez gana uno solo. Si el cobro falla se [soltar]; si la orden se creó se queda puesto
+ * (la pantalla ya pasó a la compra terminada o al banco) hasta que se aparta de nuevo, que es salir de la pantalla de pago.
+ */
+class CandadoDePago {
+    private val puesto = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun tomar(): Boolean = puesto.compareAndSet(false, true)
+
+    fun soltar() = puesto.set(false)
+
+    val estaPuesto: Boolean get() = puesto.get()
+}
+
 /** Un toque a menos de [ventanaMs] del anterior es un doble toque: no se manda otra vez. */
 fun toqueRepetido(ahoraMs: Long, ultimoToqueMs: Long?, ventanaMs: Long = 2_000L): Boolean =
     ultimoToqueMs != null && ahoraMs - ultimoToqueMs in 0 until ventanaMs

@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,7 +150,7 @@ fun V4PagoScreen(
     var method by remember { mutableStateOf("CARD") }
     var installments by remember { mutableIntStateOf(1) }
     // Un doble toque a «Pagar» no manda dos pedidos: el segundo se ignora aunque el estado de «procesando» aún no llegue.
-    var ultimoToque by remember { mutableStateOf<Long?>(null) }
+    var ultimoToque by rememberSaveable { mutableStateOf<Long?>(null) }
     var editando by remember { mutableStateOf(false) }
 
     val metodos = config?.methods?.ifEmpty { listOf("CARD", "SPEI", "OXXO") } ?: listOf("CARD", "SPEI", "OXXO")
@@ -176,9 +177,14 @@ fun V4PagoScreen(
     }
     val listoParaPagar = puedePagar(busy, vencido, cotizando, avisoTipos, cotizacionFallida, name, email)
 
+    // El banco se abre una sola vez por orden: si la actividad se recrea (tema, idioma) no vuelve a abrirse encima de la compra.
+    var bancoAbierto by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(lastOrder) {
         val url = lastOrder?.paymentAction?.redirectUrl
-        if (!url.isNullOrBlank()) openCustomTab(ctx, url)
+        if (!url.isNullOrBlank() && url != bancoAbierto) {
+            bancoAbierto = url
+            openCustomTab(ctx, url)
+        }
     }
 
     // Con o sin acción de pago (un pedido de contado no trae referencia ni banco): el pedido ya existe y se confirma aquí.
