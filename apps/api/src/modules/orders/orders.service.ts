@@ -1009,23 +1009,46 @@ export class OrdersService {
     }
 
     if (asyncBanorte) {
-      const intent = await banorte.createIntent({
-        amount: totalAmount,
-        currency: event.currency,
-        orderId: order.id,
-        channel: 'WEB',
-        buyerEmail: dto.buyerEmail,
-        buyerName,
-        paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO',
-        metadata: {
-          publicId: order.publicId,
-          ...(intentRow.installments != null
-            ? { installments: String(intentRow.installments) }
-            : {}),
-        },
-        idempotencyKey,
-        installments: intentRow.installments ?? undefined, // ENCARGO08_MSI
-      });
+      let intent: Awaited<ReturnType<typeof banorte.createIntent>>;
+      try {
+        intent = await banorte.createIntent({
+          amount: totalAmount,
+          currency: event.currency,
+          orderId: order.id,
+          channel: 'WEB',
+          buyerEmail: dto.buyerEmail,
+          buyerName,
+          paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO',
+          metadata: {
+            publicId: order.publicId,
+            ...(intentRow.installments != null
+              ? { installments: String(intentRow.installments) }
+              : {}),
+          },
+          idempotencyKey,
+          installments: intentRow.installments ?? undefined, // ENCARGO08_MSI
+        });
+      } catch (e) {
+        // Sin referencia ni enlace no hubo cobro posible: la orden falla (libera el reclamo) en lugar de quedar PENDING
+        // con el apartado extendido 12-24 h y sin nada que pagar. Solo si sigue PENDING (no revive una reemplazada).
+        const shortHold = new Date(Date.now() + 15 * 60_000);
+        await this.prisma.$transaction([
+          this.prisma.order.updateMany({
+            where: { id: order.id, status: OrderStatus.PENDING },
+            data: { status: OrderStatus.FAILED },
+          }),
+          this.prisma.paymentIntent.update({
+            where: { id: intentRow.id },
+            data: { status: PaymentStatus.FAILED },
+          }),
+          // El apartado se había extendido hasta la fecha límite de pago: se acorta al de siempre.
+          this.prisma.seatHold.updateMany({
+            where: { id: { in: holdIds }, status: HoldStatus.ACTIVE, expiresAt: { gt: shortHold } },
+            data: { expiresAt: shortHold },
+          }),
+        ]);
+        throw e;
+      }
 
       await this.prisma.paymentIntent.update({
         where: { id: intentRow.id },
@@ -1612,6 +1635,14 @@ export class OrdersService {
     const rival = await this.prisma.order.findUnique({ where: { id: rivalOrderId } });
     const resumed = rival ? await this.resumeForBuyer(rival, dto, { sameHolds: false }) : null;
     if (!resumed) return holdsInAnotherOrder();
+    // Retomar esa orden cobraría SU total: si es mayor al que el comprador aprobó en pantalla, antes se le pide que lo confirme.
+    if (rival && totalExceedsExpected(roundMoney(Number(rival.totalAmount)), dto.expectedTotal)) {
+      return orderTotalChanged(
+        roundMoney(dto.expectedTotal!),
+        roundMoney(Number(rival.totalAmount)),
+        String(rival.currency)
+      );
+    }
     return holdsInAnotherOrder({
       publicId: resumed.publicId,
       status: resumed.status,
@@ -2151,7 +2182,11 @@ export class OrdersService {
         return { shareUrl: orderShareUrl(previous.publicId, token), accessToken: token };
       }
     }
-    throw new ConflictException('No se pudo renovar el enlace de la orden; intenta de nuevo.');
+    throw new ConflictException({
+      statusCode: 409,
+      code: 'ORDER_ACCESS_BUSY',
+      message: 'No se pudo renovar el enlace de la orden; intenta de nuevo.',
+    });
   }
 
   /**
