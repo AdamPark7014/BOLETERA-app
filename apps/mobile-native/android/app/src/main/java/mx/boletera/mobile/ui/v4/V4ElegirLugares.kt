@@ -850,10 +850,10 @@ private fun ColumnScope.V4HojaConZona(
                 contentAlignment = Alignment.Center,
             ) { V4Icono(V4Gl.X, c.tx2, tam = 16.dp, descripcion = "Quitar la zona elegida") }
         }
-        // Apilado (nombre y × arriba, precio debajo) con letra grande o si la hoja es angosta (tableta horizontal: ~300 dp): lado a lado,
-        // «Mezanine» se partía en «Mezanin / e».
+        // Apilado (nombre y × arriba, precio debajo) con letra grande o si la hoja es angosta: lado a lado el nombre se quedaba con
+        // ~110 dp y «Mezanine» se partía en «Mezanin / e» (tableta horizontal y teléfonos de 360 dp; a 411 dp sobran ~170 dp y cabe).
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val apilado = grande || maxWidth < 320.dp
+        val apilado = grande || maxWidth < 360.dp
         Column(Modifier.fillMaxWidth()) {
         if (apilado) {
             // Letra grande: el nombre arriba con su ×, y el precio debajo a todo el ancho: ya no se parten «Platea» ni «disponibles».
