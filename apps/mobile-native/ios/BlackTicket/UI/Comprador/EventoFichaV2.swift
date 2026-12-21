@@ -145,11 +145,12 @@ struct EventoBarraFlotante: View {
 /// la ficha lleva al mapa (o a la lista de zonas); antes era un botón gris apagado que no hacía nada.
 struct EventoElegirBoletosV2: View {
     let evento: EventoCatalogo
+    /// La zona agotada que se acaba de tocar: la barra la nombra en vez de seguir con «desde $…» de otra zona.
+    var zonaAgotada: String? = nil
     let accion: () -> Void
 
     private var titulo: String {
-        if let desde = CarteleraLogica.desdeTexto(evento) { return "Elegir boletos · " + desde }
-        return "Elegir boletos"
+        CarteleraLogica.tituloElegirBoletos(desde: CarteleraLogica.desdeTexto(evento), zonaAgotada: zonaAgotada)
     }
 
     var body: some View {

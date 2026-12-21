@@ -244,11 +244,19 @@ struct BoletoDetalleView: View {
         // con el teléfono en oscuro y la app en Marfil el punto activo salía blanco sobre una píldora clara y no se veía.
         .overlay(alignment: .bottom) {
             if piel.v2 && total > 1 {
-                PuntosDePaginaBT(
-                    total: total, actual: lista.firstIndex(where: { (b: WalletTicket) -> Bool in b.id == seleccion }) ?? 0
-                )
+                // Dos puntos de 8 pt no le dicen a nadie que hay más boletos: con los puntos va la frase «1 de 3 · desliza».
+                let actual: Int = lista.firstIndex(where: { (b: WalletTicket) -> Bool in b.id == seleccion }) ?? 0
+                VStack(spacing: Esp.mini) {
+                    PuntosDePaginaBT(total: total, actual: actual)
+                    Text(BoletoLegible.pistaDeDeslizar(actual: actual, total: total))
+                        .btRol(BtLetra.caption)
+                        .foregroundStyle(piel.bt.text2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
                 .padding(.bottom, Esp.s)
-                .accessibilityHidden(true)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(BoletoLegible.pistaDeDeslizar(actual: actual, total: total))
             }
         }
         .onPreferenceChange(AlturaPaginaClave.self) { (nueva: CGFloat) in
@@ -325,14 +333,17 @@ struct BoletoDetalleView: View {
         // «Repartir boletos»: con dos o más boletos que se pueden mandar, para mandarlos a varias personas a la vez.
         let repartibles: [BoletoParaRepartir] = yaPaso ? [] : boletosParaRepartir()
         return VStack(spacing: Esp.s) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Esp.s) {
-                    botonTransferir(resumen, activo: activo, permitido: permitido)
-                    botonReventa(resumen, activo: activo, yaPaso: yaPaso, permitido: permitido)
-                }
+            // Lado a lado, sin ícono y con letra normal: «Poner en reventa» cabe en UN renglón y los dos botones miden lo mismo (antes
+            // partía en dos y quedaba más alto que «Transferir»). Con letra grande, uno debajo del otro, con su ícono y a todo el ancho.
+            if Adaptable.esLetraGrande(tamano) {
                 VStack(spacing: Esp.s) {
-                    botonTransferir(resumen, activo: activo, permitido: permitido)
-                    botonReventa(resumen, activo: activo, yaPaso: yaPaso, permitido: permitido)
+                    botonTransferir(resumen, activo: activo, permitido: permitido, conIcono: true)
+                    botonReventa(resumen, activo: activo, yaPaso: yaPaso, permitido: permitido, conIcono: true)
+                }
+            } else {
+                HStack(spacing: Esp.s) {
+                    botonTransferir(resumen, activo: activo, permitido: permitido, conIcono: false)
+                    botonReventa(resumen, activo: activo, yaPaso: yaPaso, permitido: permitido, conIcono: false)
                 }
             }
             if folio != nil || paraCalendario != nil || repartibles.count >= 2 {
@@ -356,12 +367,14 @@ struct BoletoDetalleView: View {
                         } label: { Label { Text("Descargar PDF") } icon: { Image("ph_download_simple") } }
                     }
                 } label: {
+                    // Con forma de botón (contorno fino): antes era solo un texto gris que no parecía tocable.
                     HStack(spacing: Esp.s) {
                         IconoBT("ph_dots_three", tam: 22, relleno: false)
                         Text("Más").btRol(BtLetra.bodyStrong)
                     }
-                    .foregroundStyle(piel.bt.text2)
+                    .foregroundStyle(piel.bt.text1)
                     .frame(maxWidth: .infinity, minHeight: BtTamano.tactilMinimo)
+                    .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(piel.bt.hairline, lineWidth: 1))
                     .contentShape(Rectangle())
                 }
                 .disabled(!activo || extras.preparandoPdf)
@@ -370,13 +383,15 @@ struct BoletoDetalleView: View {
         }
     }
 
-    private func botonTransferir(_ resumen: BoletoResumen, activo: Bool, permitido: PermisoTransferir) -> some View {
-        BotonSecundario(titulo: "Transferir", icono: "paperplane.fill") { hoja = .transferir(resumen) }
+    private func botonTransferir(_ resumen: BoletoResumen, activo: Bool, permitido: PermisoTransferir, conIcono: Bool = true) -> some View {
+        BotonSecundario(titulo: "Transferir", icono: conIcono ? "paperplane.fill" : nil) { hoja = .transferir(resumen) }
             .disabled(!activo || permitido != .permitida)
     }
 
-    private func botonReventa(_ resumen: BoletoResumen, activo: Bool, yaPaso: Bool, permitido: PermisoTransferir) -> some View {
-        BotonSecundario(titulo: "Poner en reventa", icono: "tag.fill") { hoja = .reventa(resumen) }
+    private func botonReventa(
+        _ resumen: BoletoResumen, activo: Bool, yaPaso: Bool, permitido: PermisoTransferir, conIcono: Bool = true
+    ) -> some View {
+        BotonSecundario(titulo: "Poner en reventa", icono: conIcono ? "tag.fill" : nil) { hoja = .reventa(resumen) }
             .disabled(!activo || yaPaso || estaOfrecido(permitido))
     }
 

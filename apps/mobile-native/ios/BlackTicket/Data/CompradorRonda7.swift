@@ -74,6 +74,14 @@ enum CarteleraChipLegible {
 /// completo queda para copiarlo (soporte, la puerta); a la vista va el lugar (zona, fila, asiento), el evento y la fecha.
 enum BoletoLegible {
 
+    /// Lo que se lee bajo los puntos del carrusel de boletos: dónde va la persona y que se desliza («1 de 3 · desliza»). Con un solo
+    /// boleto no hay nada que deslizar y es la cadena vacía.
+    static func pistaDeDeslizar(actual: Int, total: Int) -> String {
+        guard total > 1 else { return "" }
+        let n: Int = min(max(actual, 0), total - 1) + 1
+        return "\(n) de \(total) · desliza para ver los demás"
+    }
+
     /// «Boleto 2 de 3» o «Tu boleto». Nunca lleva un fragmento del código.
     static func titulo(numero: Int, de total: Int) -> String {
         CompradorLogica.etiquetaBoleto(numero, de: total)

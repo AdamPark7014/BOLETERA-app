@@ -266,7 +266,9 @@ private struct VeloBarraEstadoCondicional: ViewModifier {
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if activo { content.scrimBarraEstado() } else { content }
+        // Siempre puesto y solo transparente cuando no toca: con un `if` la pantalla entera cambiaba de identidad al cruzar el umbral
+        // (y perdía su desplazamiento). En la captura inicio-desplazado el velo no se veía y «Música» se encimaba con la hora.
+        content.scrimBarraEstado(visible: activo)
     }
 }
 

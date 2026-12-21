@@ -97,6 +97,8 @@ struct CheckoutView: View {
                     // v2: el total ya es lo más grande de la pantalla (arriba) y el botón lo repite («Pagar $892.80»): la fila
                     // «Total» de la barra era el tercer aviso del mismo número.
                     if !piel.v2 { barraTotal }
+                    // Con qué se paga, a la vista antes del botón: el método vive más abajo en la pantalla y no se veía.
+                    resumenDePago
                     BotonPrincipal(
                         titulo: CheckoutLogica.textoBoton(
                             bloqueo: modelo.bloqueo,
@@ -126,6 +128,25 @@ struct CheckoutView: View {
             .frame(maxWidth: .infinity)
             .background(piel.superficie.ignoresSafeArea(edges: .bottom))
             .overlay(alignment: .top) { Rectangle().fill(piel.borde).frame(height: 1) }
+        }
+    }
+
+    /// «Pagas con tarjeta» (o SPEI, OXXO, MSI) junto al botón de pagar.
+    @ViewBuilder
+    private var resumenDePago: some View {
+        if !modelo.metodos.isEmpty {
+            HStack(spacing: Esp.s) {
+                IconoBT(CompraTextos.iconoMetodo(modelo.metodo), tam: 16)
+                    .foregroundStyle(piel.tintaSuave)
+                    .accessibilityHidden(true)
+                Text(modelo.resumenDePago)
+                    .font(Tipografia.texto(13, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("checkout.resumen-pago")
         }
     }
 

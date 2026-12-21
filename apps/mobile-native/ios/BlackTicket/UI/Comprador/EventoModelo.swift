@@ -59,6 +59,8 @@ final class EventoModelo {
     private(set) var asientosElegidos: [AsientoElegido] = []
     /// «Centra esta zona»: cambia cada vez que la zona se elige desde la lista.
     private(set) var enfoque: EnfoqueMapa?
+    /// Nombre de la última zona agotada que se tocó; solo cuenta mientras no hay zona elegida (`zonaAgotadaTocada`).
+    private var ultimaAgotadaTocada: String?
     /// Sube cuando la zona elegida cambió por un toque en el mapa (no en la lista): en dos paneles, la lista se desplaza.
     private(set) var eleccionDelMapa = 0
     /// Sube cada vez que un toque en el mapa abre la hoja de la zona (o del asiento): la ficha la trae a la vista.
@@ -87,6 +89,9 @@ final class EventoModelo {
     // MARK: Lo que se ve
 
     var evento: EventoCatalogo? { estado.valor }
+
+    /// La zona AGOTADA que la persona acaba de tocar en el mapa (nombre), mientras no haya otra elegida: la barra de compra la nombra.
+    var zonaAgotadaTocada: String? { ofertaId == nil ? ultimaAgotadaTocada : nil }
 
     var ofertaElegida: Oferta? {
         guard let evento = estado.valor, let id = ofertaId else { return nil }
@@ -216,6 +221,7 @@ final class EventoModelo {
     /// «Comprar» activo para una zona distinta de la que se tocó. Una zona con lugares no pasa por aquí (`elegirDelMapa`).
     func soltarPorAgotada(_ zona: ZonaMapa) {
         guard zona.oferta != nil, zona.agotada else { return }
+        ultimaAgotadaTocada = zona.nombre
         ofertaId = nil
         asientosElegidos = []
         errorApartar = nil

@@ -150,7 +150,7 @@ struct EventoBarraAccion: View {
     @ViewBuilder
     private var elegirZona: some View {
         if piel.v2 {
-            EventoElegirBoletosV2(evento: evento, accion: alElegirBoletos)
+            EventoElegirBoletosV2(evento: evento, zonaAgotada: modelo.zonaAgotadaTocada, accion: alElegirBoletos)
         } else {
             elegirZonaClasica
         }

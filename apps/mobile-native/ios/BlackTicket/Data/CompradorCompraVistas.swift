@@ -133,6 +133,27 @@ enum CheckoutLogica {
         }
     }
 
+    /// Con qué se va a pagar, dicho antes del botón «Pagar»: «Pagas con tarjeta», «Pagas con tarjeta · 6 meses sin intereses»,
+    /// «Pagas con transferencia SPEI», «Pagas en efectivo en OXXO».
+    static func resumenDePago(metodo: String, mensualidades: Int) -> String {
+        switch metodo.uppercased() {
+        case "CARD":
+            return mensualidades > 1 ? "Pagas con tarjeta · \(mensualidades) meses sin intereses" : "Pagas con tarjeta"
+        case "SPEI": return "Pagas con transferencia SPEI"
+        case "OXXO": return "Pagas en efectivo en OXXO"
+        default: return "Pagas con " + metodo
+        }
+    }
+
+    /// «Ana Pérez · ana@correo.com»: los datos con los que se compra, en una línea.
+    static func resumenDeDatos(nombre: String, correo: String) -> String {
+        let n = nombre.trimmingCharacters(in: .whitespacesAndNewlines)
+        let c = correo.trimmingCharacters(in: .whitespacesAndNewlines)
+        if n.isEmpty { return c }
+        if c.isEmpty { return n }
+        return n + " · " + c
+    }
+
     /// «3 meses», «12 meses» o «De contado».
     static func textoPlan(_ meses: Int) -> String {
         meses <= 1 ? "De contado" : "\(meses) meses"

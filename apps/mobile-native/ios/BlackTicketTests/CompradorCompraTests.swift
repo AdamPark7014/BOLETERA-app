@@ -784,6 +784,86 @@ final class CompradorCompraModeloTests: XCTestCase {
         XCTAssertEqual(modelo.correo, "")
     }
 
+    func testConLosDatosCompletosDeLaCuentaElPagoLosEnseñaEnUnaLinea() {
+        let modelo = CheckoutModelo(apartado: apartadoPrueba())
+        XCTAssertFalse(modelo.datosDeCuenta)
+        modelo.prellenar(usuario: Usuario(id: "u1", email: "ana@correo.com", firstName: "Ana", lastName: "Pérez", phone: nil))
+        XCTAssertTrue(modelo.datosDeCuenta, "Nombre y correo válidos de la cuenta: una línea y «Cambiar»")
+        XCTAssertEqual(CheckoutLogica.resumenDeDatos(nombre: modelo.nombre, correo: modelo.correo), "Ana Pérez · ana@correo.com")
+    }
+
+    func testSinCuentaOConDatosIncompletosSeQuedanLosCampos() {
+        let sinCuenta = CheckoutModelo(apartado: apartadoPrueba())
+        sinCuenta.prellenar(usuario: nil)
+        XCTAssertFalse(sinCuenta.datosDeCuenta)
+        // Sin nombre en la cuenta, la persona tiene que escribirlo: los campos siguen a la vista.
+        let incompleto = CheckoutModelo(apartado: apartadoPrueba())
+        incompleto.prellenar(usuario: Usuario(id: "u3", email: "luis@correo.com"))
+        XCTAssertFalse(incompleto.datosDeCuenta)
+        // Escribir a mano nunca activa la línea: los campos no se esconden mientras se teclea.
+        let escrito = CheckoutModelo(apartado: apartadoPrueba())
+        escrito.prellenar(usuario: nil)
+        escrito.nombre = "Ana Pérez"
+        escrito.correo = "ana@correo.com"
+        XCTAssertTrue(escrito.datosCompletos)
+        XCTAssertFalse(escrito.datosDeCuenta)
+    }
+
+    func testElResumenDeDatosNoTruenaConPartesVacias() {
+        XCTAssertEqual(CheckoutLogica.resumenDeDatos(nombre: "  ", correo: "a@b.mx"), "a@b.mx")
+        XCTAssertEqual(CheckoutLogica.resumenDeDatos(nombre: "Ana", correo: ""), "Ana")
+        XCTAssertEqual(CheckoutLogica.resumenDeDatos(nombre: "", correo: ""), "")
+    }
+
+    func testLaBarraDeElegirBoletosNombraLaZonaAgotadaYNoOfreceElPrecioDeOtra() {
+        XCTAssertEqual(CarteleraLogica.tituloElegirBoletos(desde: "desde $558.00", zonaAgotada: nil), "Elegir boletos · desde $558.00")
+        XCTAssertEqual(CarteleraLogica.tituloElegirBoletos(desde: nil, zonaAgotada: nil), "Elegir boletos")
+        XCTAssertEqual(
+            CarteleraLogica.tituloElegirBoletos(desde: "desde $558.00", zonaAgotada: "Balcón"),
+            "Balcón sin lugares · Elegir otra"
+        )
+        XCTAssertEqual(CarteleraLogica.tituloElegirBoletos(desde: "desde $558.00", zonaAgotada: "  "), "Elegir boletos · desde $558.00")
+    }
+
+    func testEliminarLaCuentaSeSeparaDeCerrarSesionSoloEnElComprador() {
+        XCTAssertTrue(BajaDeCuenta.separaDeCerrarSesion(perfil: .comprador, cuentaDeComprador: true))
+        // La cuenta del equipo en modo comprador y el resto de los perfiles no tienen botón rojo: su pantalla no cambia.
+        XCTAssertFalse(BajaDeCuenta.separaDeCerrarSesion(perfil: .comprador, cuentaDeComprador: false))
+        XCTAssertFalse(BajaDeCuenta.separaDeCerrarSesion(perfil: .taquilla, cuentaDeComprador: true))
+        XCTAssertFalse(BajaDeCuenta.separaDeCerrarSesion(perfil: .puerta, cuentaDeComprador: true))
+    }
+
+    func testLaListaDeBoletosTitulaSusSeccionesConSuCuenta() {
+        XCTAssertEqual(CompradorBoletosLogica.encabezadoDeSeccion("PRÓXIMOS", cantidad: 2), "PRÓXIMOS · 2")
+        XCTAssertEqual(CompradorBoletosLogica.encabezadoDeSeccion("PASADOS", cantidad: 0), "PASADOS")
+    }
+
+    func testElCarruselDeBoletosDiceQueSeDeslizaYEnQueBoletoVa() {
+        XCTAssertEqual(BoletoLegible.pistaDeDeslizar(actual: 0, total: 3), "1 de 3 · desliza para ver los demás")
+        XCTAssertEqual(BoletoLegible.pistaDeDeslizar(actual: 2, total: 3), "3 de 3 · desliza para ver los demás")
+        XCTAssertEqual(BoletoLegible.pistaDeDeslizar(actual: 9, total: 3), "3 de 3 · desliza para ver los demás", "Un índice fuera de rango no truena")
+        XCTAssertEqual(BoletoLegible.pistaDeDeslizar(actual: 0, total: 1), "", "Con un solo boleto no hay nada que deslizar")
+        XCTAssertEqual(BoletoRonda8.espacioInferiorDePuntos(paginas: 3), BoletoRonda8.espacioPuntos)
+        XCTAssertEqual(BoletoRonda8.espacioInferiorDePuntos(paginas: 1), 0)
+    }
+
+    func testElTituloDeLaFranjaDeLaFichaNoQuedaDebajoDeLosBotonesDeVidrio() {
+        // Volver a la izquierda; a la derecha guardar y compartir (y el asistente si está): el título termina antes de ellos.
+        XCTAssertEqual(FranjaDeFicha.margenIzquierdo, 64)
+        XCTAssertEqual(FranjaDeFicha.margenDerecho(botones: 2), 120)
+        XCTAssertEqual(FranjaDeFicha.margenDerecho(botones: 3), 176)
+        XCTAssertGreaterThan(FranjaDeFicha.margenDerecho(botones: 2), 72, "Con 72 pt el corazón tapaba el final del título")
+    }
+
+    func testElResumenDePagoDiceConQueSePaga() {
+        XCTAssertEqual(CheckoutLogica.resumenDePago(metodo: "CARD", mensualidades: 1), "Pagas con tarjeta")
+        XCTAssertEqual(CheckoutLogica.resumenDePago(metodo: "card", mensualidades: 6), "Pagas con tarjeta · 6 meses sin intereses")
+        XCTAssertEqual(CheckoutLogica.resumenDePago(metodo: "SPEI", mensualidades: 1), "Pagas con transferencia SPEI")
+        XCTAssertEqual(CheckoutLogica.resumenDePago(metodo: "OXXO", mensualidades: 1), "Pagas en efectivo en OXXO")
+        let modelo = CheckoutModelo(apartado: apartadoPrueba())
+        XCTAssertEqual(modelo.resumenDePago, CheckoutLogica.resumenDePago(metodo: modelo.metodo, mensualidades: modelo.mensualidades))
+    }
+
     func testApartadoVencidoBloqueaElPago() {
         let modelo = CheckoutModelo(apartado: apartadoPrueba(expira: "2020-01-01T00:00:00.000Z"))
         XCTAssertEqual(modelo.segundos, 0)

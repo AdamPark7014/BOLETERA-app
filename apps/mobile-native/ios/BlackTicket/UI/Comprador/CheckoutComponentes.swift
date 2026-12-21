@@ -241,11 +241,55 @@ struct CheckoutTipoFila: View {
 @MainActor
 struct CheckoutDatos: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
     @Bindable var modelo: CheckoutModelo
+    /// «Cambiar» abre los tres campos aunque los datos de la cuenta estén completos.
+    @State private var editando = false
+
+    /// Con los datos de la cuenta completos, tres campos llenos ocupaban la mitad de la pantalla y empujaban el método de pago fuera de
+    /// vista: se enseña una línea con «Cambiar». Si la persona escribe los suyos (sin cuenta) siguen los campos de siempre.
+    private var enUnaLinea: Bool { modelo.datosDeCuenta && !editando && modelo.erroresFormulario.esValido }
 
     var body: some View {
+        if enUnaLinea {
+            resumen
+        } else {
+            campos
+        }
+    }
+
+    private var resumen: some View {
+        VStack(alignment: .leading, spacing: Esp.s) {
+            Text("Tus datos")
+                .font(Tipografia.texto(17, .bold))
+                .foregroundStyle(piel.tinta)
+            Text(CheckoutLogica.resumenDeDatos(nombre: modelo.nombre, correo: modelo.correo))
+                .font(Tipografia.texto(15))
+                .foregroundStyle(piel.tinta)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Aquí te mandamos tus boletos y el comprobante.")
+                .font(Tipografia.texto(12))
+                .foregroundStyle(piel.tintaSuave)
+            Button {
+                editando = true
+            } label: {
+                Text("Cambiar")
+                    .font(Tipografia.texto(15, .semibold))
+                    .foregroundStyle(piel.acento)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Cambiar mis datos")
+            .accessibilityIdentifier("checkout.cambiar-datos")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tarjeta(piel)
+        .disabled(modelo.vencido)
+    }
+
+    private var campos: some View {
         let errores: CompraFormulario.Errores = modelo.erroresFormulario
-        VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: 12) {
             Text("Tus datos")
                 .font(Tipografia.texto(17, .bold))
                 .foregroundStyle(piel.tinta)

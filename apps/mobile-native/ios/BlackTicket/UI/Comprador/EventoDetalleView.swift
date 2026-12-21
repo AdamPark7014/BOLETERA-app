@@ -81,7 +81,10 @@ struct EventoDetalleView: View {
                 .compradorAnchoLegible(Adaptable.anchoForma)
             }
         case .listo(let evento):
-            EventoContenido(modelo: modelo, evento: evento, alHeroe: { (activo: Bool) in conHeroe = activo })
+            EventoContenido(
+                modelo: modelo, evento: evento, conAsistente: asistenteActivo,
+                alHeroe: { (activo: Bool) in conHeroe = activo }
+            )
         }
     }
 
@@ -147,6 +150,8 @@ struct EventoContenido: View {
     let evento: EventoCatalogo
     /// Avisa a la pantalla si la ficha se dibuja con el cartel a sangre (sistema v2): ella oculta la barra de navegación.
     var alHeroe: (Bool) -> Void = { _ in }
+    /// El asistente está encendido: hay un botón de vidrio más a la derecha (el título de la franja le deja su lugar).
+    var conAsistente = false
     @State private var espera: EsperaPeticion?
     /// El mapa a pantalla completa (teléfono vertical): «Ver el mapa en pantalla completa» bajo el plano.
     @State private var mapaCompleto = false
@@ -351,12 +356,16 @@ struct EventoContenido: View {
         let cubre: CGFloat = max(base, min(bajoDelHeroe, superiorDelHeroe + 140))
         return ZStack(alignment: .top) {
             Rectangle().fill(colores.canvas)
+            // El título se queda entre el botón de volver (a la izquierda) y los botones de vidrio de la derecha (guardar y compartir, y el
+            // asistente si está): antes tenía 72 pt a cada lado y el corazón le tapaba el final («Concierto de Prueba 202»).
             Text(evento.title)
                 .btRol(BtLetra.headline)
                 .foregroundStyle(colores.text1)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 72)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, FranjaDeFicha.margenIzquierdo)
+                .padding(.trailing, FranjaDeFicha.margenDerecho(botones: conAsistente ? 3 : 2))
                 .frame(height: 48)
                 .padding(.top, superiorDelHeroe + Esp.mini)
             Rectangle().fill(colores.hairline).frame(height: 1)
@@ -1011,5 +1020,21 @@ struct EventoReventa: View {
             }
             .buttonStyle(EstiloPresionado())
         }
+    }
+}
+
+/// Lo que mide la franja de arriba de la ficha con el cartel a sangre: dónde deja lugar a los botones de vidrio.
+enum FranjaDeFicha {
+    /// Lado de cada botón de vidrio y espacio entre ellos y con el borde (`EventoBotonVidrio`, `EventoBarraFlotante`).
+    nonisolated static let botonDeVidrio: CGFloat = 48
+    nonisolated static let separacion: CGFloat = 8
+
+    /// Volver, a la izquierda: borde + botón + aire.
+    nonisolated static var margenIzquierdo: CGFloat { separacion + botonDeVidrio + separacion }
+
+    /// A la derecha: borde + los botones (guardar y compartir; con asistente, uno más) + aire. El título termina donde empiezan.
+    nonisolated static func margenDerecho(botones: Int) -> CGFloat {
+        let n = CGFloat(max(botones, 0))
+        return separacion + n * botonDeVidrio + max(n - 1, 0) * separacion + separacion
     }
 }

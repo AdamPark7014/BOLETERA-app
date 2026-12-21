@@ -140,6 +140,8 @@ enum AreaSegura {
 
 private struct ScrimBarraEstado: ViewModifier {
     @Environment(\.piel) private var piel
+    /// `false` lo deja en la vista pero transparente (Inicio lo apaga mientras el cartel del héroe sube hasta el borde).
+    var visible = true
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
@@ -152,6 +154,8 @@ private struct ScrimBarraEstado: ViewModifier {
                     )
                     .frame(height: 10)
                 }
+                .opacity(visible ? 1 : 0)
+                .animation(.easeOut(duration: 0.15), value: visible)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
                 .ignoresSafeArea(edges: .top)
@@ -162,8 +166,9 @@ private struct ScrimBarraEstado: ViewModifier {
 
 extension View {
     /// Fondo de la piel bajo la barra de estado: lo que se desplaza no choca con el reloj ni con las señales.
-    func scrimBarraEstado() -> some View {
-        modifier(ScrimBarraEstado())
+    /// `visible: false` lo hace transparente sin cambiar la vista (quitarlo con un `if` reconstruía la pantalla y su desplazamiento).
+    func scrimBarraEstado(visible: Bool = true) -> some View {
+        modifier(ScrimBarraEstado(visible: visible))
     }
 }
 

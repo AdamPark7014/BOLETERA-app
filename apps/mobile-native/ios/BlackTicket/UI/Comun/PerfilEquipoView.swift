@@ -224,18 +224,29 @@ struct PerfilEquipoView<Extra: View>: View {
         }
         // «Eliminar mi cuenta» va aparte de Legal: es la única acción que no se deshace. Solo el comprador la ve como
         // botón; al equipo se le dice que quien administra su cuenta la da de baja (igual que en Android).
-        bloque {
-            GrupoBT(filas: [
-                BajaDeCuenta.fila(
-                    perfil: activo, cuentaDeComprador: puedeBorrarseDesdeComprador(sesion.rol),
-                    alEliminar: { eliminandoCuenta = true }),
-            ])
+        if BajaDeCuenta.separaDeCerrarSesion(perfil: activo, cuentaDeComprador: puedeBorrarseDesdeComprador(sesion.rol)) {
+            // Comprador: «Cerrar sesión» cierra la lista y «Eliminar mi cuenta» queda al final, con aire de sobra: dos acciones
+            // destructivas pegadas se tocaban sin querer (captura perfil-abajo). El equipo conserva su disposición de siempre.
+            bloque { botonCerrarSesion }
+            bloque { filaDeBaja(activo) }
+                .padding(.top, Esp.xl)
+        } else {
+            bloque { filaDeBaja(activo) }
+            bloque { botonCerrarSesion }
         }
+    }
 
-        bloque {
-            BotonCerrarSesion(cargando: cerrandoSesion) {
-                confirmandoSalida = true
-            }
+    private func filaDeBaja(_ activo: Perfil) -> some View {
+        GrupoBT(filas: [
+            BajaDeCuenta.fila(
+                perfil: activo, cuentaDeComprador: puedeBorrarseDesdeComprador(sesion.rol),
+                alEliminar: { eliminandoCuenta = true }),
+        ])
+    }
+
+    private var botonCerrarSesion: some View {
+        BotonCerrarSesion(cargando: cerrandoSesion) {
+            confirmandoSalida = true
         }
     }
 
@@ -382,6 +393,12 @@ enum BajaDeCuenta {
     /// Solo el comprador tiene el botón «Eliminar mi cuenta».
     static func puedeEliminarDesdeLaApp(_ perfil: Perfil) -> Bool {
         perfil == .comprador
+    }
+
+    /// «Eliminar mi cuenta» es un botón rojo de verdad (solo el comprador con cuenta de comprador): va debajo de «Cerrar sesión» y
+    /// lejos de él, no pegado encima. Para el equipo la fila es un texto sin acción y todo queda como estaba.
+    static func separaDeCerrarSesion(perfil: Perfil, cuentaDeComprador: Bool = true) -> Bool {
+        puedeEliminarDesdeLaApp(perfil) && cuentaDeComprador
     }
 
     /// La fila del grupo de baja: un botón rojo para el comprador; para el equipo, un texto sin acción que dice a quién

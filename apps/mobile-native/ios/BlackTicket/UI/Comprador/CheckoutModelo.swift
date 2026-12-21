@@ -30,6 +30,8 @@ final class CheckoutModelo {
     var nombre = ""
     var correo = ""
     var celular = ""
+    /// Los datos vinieron completos y válidos de la cuenta: se enseñan en una línea y no en tres campos (se pueden cambiar).
+    private(set) var datosDeCuenta = false
 
     // Cómo paga
     var metodo: String
@@ -126,6 +128,12 @@ final class CheckoutModelo {
         if nombre.isEmpty { nombre = usuario.nombreCompleto ?? "" }
         if correo.isEmpty { correo = usuario.email }
         if celular.isEmpty { celular = usuario.phone ?? "" }
+        datosDeCuenta = CompraFormulario.completo(nombre: nombre, correo: correo, celular: celular)
+    }
+
+    /// Con qué paga, en una frase: va junto al botón «Pagar».
+    var resumenDePago: String {
+        CheckoutLogica.resumenDePago(metodo: metodo, mensualidades: mensualidades)
     }
 
     // MARK: Reloj

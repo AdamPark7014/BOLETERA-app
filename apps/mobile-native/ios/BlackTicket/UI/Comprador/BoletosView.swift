@@ -215,11 +215,27 @@ struct BoletosView: View {
         let columnas: Int = CompradorMedidas.columnas(panel: medidas.ancho)
         let separacion: CGFloat = Esp.s + Esp.mini
         return VStack(alignment: .leading, spacing: separacion) {
-            CompradorRejilla(elementos: partes.proximos, columnas: columnas, separacion: separacion) { (cartera: Wallet) in
-                tarjetaDe(cartera, pasado: false)
+            // «Próximos» y «Pasados» con su cuenta: la lista tiene estructura aunque solo haya un evento (captura boletos: 45 % vacía).
+            if !partes.proximos.isEmpty {
+                Text(CompradorBoletosLogica.encabezadoDeSeccion("PRÓXIMOS", cantidad: partes.proximos.count))
+                    .font(Tipografia.texto(TabletaRonda8.apoyo(ancho: medidas.ancho), .bold))
+                    .foregroundStyle(piel.tintaSuave)
+                    .accessibilityAddTraits(.isHeader)
+                CompradorRejilla(elementos: partes.proximos, columnas: columnas, separacion: separacion) { (cartera: Wallet) in
+                    tarjetaDe(cartera, pasado: false)
+                }
+            } else if !partes.anteriores.isEmpty {
+                Text("PRÓXIMOS")
+                    .font(Tipografia.texto(TabletaRonda8.apoyo(ancho: medidas.ancho), .bold))
+                    .foregroundStyle(piel.tintaSuave)
+                    .accessibilityAddTraits(.isHeader)
+                Text("No tienes boletos de eventos que vengan. Los de eventos que ya pasaron están abajo.")
+                    .font(Tipo.secundario)
+                    .foregroundStyle(piel.tintaSuave)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !partes.anteriores.isEmpty {
-                Text("ANTERIORES")
+                Text(CompradorBoletosLogica.encabezadoDeSeccion("PASADOS", cantidad: partes.anteriores.count))
                     .font(Tipografia.texto(TabletaRonda8.apoyo(ancho: medidas.ancho), .bold))
                     .foregroundStyle(piel.tintaSuave)
                     .padding(.top, Esp.s)

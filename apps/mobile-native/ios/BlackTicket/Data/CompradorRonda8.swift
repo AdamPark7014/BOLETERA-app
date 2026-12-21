@@ -307,7 +307,8 @@ enum BoletoRonda8 {
 
     /// Aire al pie de la tarjeta del boleto para que la píldora de puntos del carrusel no toque «Admisión general» (COMP-R7-07:
     /// con 26 pt quedaban ≈ 3 pt de hueco en horizontal). Con un solo boleto no hay puntos y no hace falta aire.
-    static let espacioPuntos: CGFloat = 40
+    /// Con la frase «1 de 3 · desliza» bajo los puntos la píldora mide casi el doble: de 40 a 64.
+    static let espacioPuntos: CGFloat = 64
 
     static func espacioInferiorDePuntos(paginas: Int) -> CGFloat {
         paginas > 1 ? espacioPuntos : 0

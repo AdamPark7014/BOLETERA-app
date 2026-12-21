@@ -90,6 +90,16 @@ enum CarteleraLogica {
         evento.offers.isEmpty || evento.offers.allSatisfy { (oferta: Oferta) -> Bool in oferta.agotada }
     }
 
+    /// Lo que dice la barra de abajo mientras no hay zona elegida. Si la persona acaba de tocar una zona AGOTADA, la barra lo dice y
+    /// ofrece otra: antes seguía con «Elegir boletos · desde $558» como si no hubiera pasado nada (y ese precio era de otra zona).
+    static func tituloElegirBoletos(desde: String?, zonaAgotada: String?) -> String {
+        if let zona = zonaAgotada?.trimmingCharacters(in: .whitespacesAndNewlines), !zona.isEmpty {
+            return zona + " sin lugares · Elegir otra"
+        }
+        if let desde { return "Elegir boletos · " + desde }
+        return "Elegir boletos"
+    }
+
     /// «desde $650», o `nil` si está agotado o el API no mandó precio.
     static func desdeTexto(_ evento: EventoCatalogo) -> String? {
         guard !estaAgotado(evento), evento.minPriceAllIn > 0 else { return nil }

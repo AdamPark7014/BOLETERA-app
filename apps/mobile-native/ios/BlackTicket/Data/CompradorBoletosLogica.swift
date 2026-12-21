@@ -170,6 +170,11 @@ enum CompradorBoletosLogica {
         return (proximos.map { $0.1 }, anteriores.map { $0.1 })
     }
 
+    /// «PRÓXIMOS · 2», «PASADOS · 1»: el título de cada sección de la lista de boletos con cuántos eventos trae.
+    static func encabezadoDeSeccion(_ titulo: String, cantidad: Int) -> String {
+        cantidad > 0 ? "\(titulo) · \(cantidad)" : titulo
+    }
+
     /// Próximos primero y después los anteriores.
     static func ordenar(_ carteras: [Wallet], ahora: Date = Date()) -> [Wallet] {
         let partes = separar(carteras, ahora: ahora)
