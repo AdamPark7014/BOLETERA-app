@@ -24,7 +24,20 @@ const bundle = resolve(
     ? process.argv[2]
     : join(raiz, 'apps/mobile-native/ios/Resources/Visor3D')
 );
-const demo = JSON.parse(readFileSync(join(aqui, '../demo/demo-recinto.json'), 'utf8'));
+// `--fixture <json>` mide otro recinto (p. ej. .salida-fixtures/metropolitano.json) y `--realista` enciende el dibujo realista.
+const opcionFixture = process.argv.includes('--fixture') ? process.argv[process.argv.indexOf('--fixture') + 1] : null;
+const demo = opcionFixture
+  ? (() => {
+      const f = JSON.parse(readFileSync(resolve(opcionFixture), 'utf8'));
+      return {
+        seatMap: typeof f.seatMap === 'string' ? JSON.parse(f.seatMap) : f.seatMap,
+        interactive: f.interactive,
+        moneda: f.moneda ?? 'MXN',
+        zonasPrecio: f.zonasPrecio,
+      };
+    })()
+  : JSON.parse(readFileSync(join(aqui, '../demo/demo-recinto.json'), 'utf8'));
+const realista = process.argv.includes('--realista');
 const grande = existsSync(join(aqui, '../demo/demo-17600.json'))
   ? JSON.parse(readFileSync(join(aqui, '../demo/demo-17600.json'), 'utf8'))
   : null;
@@ -173,7 +186,7 @@ async function medir(nombre, datos, despues) {
     () => window.btVisor && window.__btEventos?.some((e) => e.tipo === 'puente')
   );
   // El presupuesto es el del teléfono bueno: sin `--ligero` se prohíbe el nivel ligero aunque Chrome dibuje por software.
-  await pagina.evaluate((x) => window.btVisor.cargar(x), { ...datos, ligero: process.argv.includes('--ligero') });
+  await pagina.evaluate((x) => window.btVisor.cargar(x), { ...datos, realista, ligero: process.argv.includes('--ligero') });
   await pagina.waitForFunction(
     () => window.__btEventos?.some((e) => e.tipo === 'primerCuadro'),
     null,
@@ -239,7 +252,10 @@ for (const calidad of process.argv.includes('--alta')
     )
   );
 }
-const unAsiento = demo.seatMap.sections.find((s) => s.slug === 'luneta-central').seats[40].id;
+const seccionDelAsiento =
+  demo.seatMap.sections.find((s) => s.slug === 'luneta-central') ??
+  demo.seatMap.sections[Math.floor(demo.seatMap.sections.length / 2)];
+const unAsiento = seccionDelAsiento.seats[Math.min(40, seccionDelAsiento.seats.length - 1)].id;
 filas.push(
   await medir(
     'desde el asiento, calidad media',
