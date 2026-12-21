@@ -13,14 +13,23 @@ struct NegTarjeta<Contenido: View>: View {
     var realce = false
     @ViewBuilder var contenido: () -> Contenido
 
+    /// Rediseño 20-12-2026: solo la cifra principal (`realce`) lleva caja; todo lo demás es un bloque plano con un filete arriba, sin
+    /// cajas dentro de cajas ni paredes de tarjetas.
     var body: some View {
-        VStack(alignment: .leading, spacing: Esp.s) { contenido() }
-            .padding(Esp.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                realce ? piel.bt.surface3 : piel.bt.surface2,
-                in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(piel.bt.hairline, lineWidth: 1))
+        if realce {
+            VStack(alignment: .leading, spacing: Esp.s) { contenido() }
+                .padding(Esp.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(piel.bt.surface3, in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(piel.bt.hairline, lineWidth: 1))
+        } else {
+            VStack(alignment: .leading, spacing: Esp.s) { contenido() }
+                .padding(.vertical, Esp.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(piel.bt.hairline).frame(height: 1)
+                }
+        }
     }
 }
 
