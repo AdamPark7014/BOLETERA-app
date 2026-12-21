@@ -85,7 +85,7 @@ Coordenadas: fracciones de la imagen COMPLETA, de 0 a 1, con el origen arriba a 
 - subject: persona (un solo protagonista), grupo (banda o varias personas), equipo (deporte), obra (cartel o escena de teatro), logo (marca o escudo sobre fondo plano), escena (recinto o público sin protagonista), objeto, otro.
 - people: cuántas personas se ven con claridad.
 - hasFace / face: la caja de la CABEZA del protagonista (cabello a barbilla, no el torso). Si hay varias personas, la del protagonista o la más grande. Sin cara visible: hasFace false y face con ceros.
-- faces: la caja de la CABEZA de cada persona que se ve con claridad (hasta 8, de izquierda a derecha), incluida la del protagonista. Lista vacía si no hay caras.
+- faces: la caja de la CABEZA de cada persona que se ve con claridad (hasta 8, de izquierda a derecha), incluida la del protagonista. Cada caja debe quedar centrada sobre la cara de ESA persona (cabello a barbilla), no sobre su cuerpo ni sobre el hueco entre dos personas: ubica la cara en la imagen completa y mide su distancia al borde izquierdo antes de dar x. Lista vacía si no hay caras.
 - subjectBox: la caja del sujeto principal completo (persona entera visible, grupo, escudo). Debe contener a face.
 - hasText: true si la imagen trae letras legibles como parte del diseño (portada de disco con el nombre, cartel con título, logotipo con palabras). Un sello de agua pequeño o texto en el fondo del escenario NO cuenta.
 - textBox: la caja que abarca TODAS esas letras (con ceros si hasText es false).

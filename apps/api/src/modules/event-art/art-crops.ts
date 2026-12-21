@@ -215,7 +215,9 @@ export function planGroupCover(
       }
     });
   }
-  const margin = (r: Rect) => r.width * 0.12;
+  // La IA ubica cada cabeza con un error de hasta ~0.07 del ancho de la foto: la holgura cubre ese error, para que
+  // no quede una cabeza a medias en el borde aunque la caja venga corrida (el corte real pesa más que la holgura).
+  const margin = (r: Rect) => Math.max(r.width * 0.8, src.width * 0.06);
   let best = base;
   let bestScore = -Infinity;
   const steps = 60;
@@ -226,23 +228,27 @@ export function planGroupCover(
     let insideSpan: [number, number] | null = null;
     rects.forEach((r, idx) => {
       const m = margin(r);
-      const x0 = r.left - m;
-      const x1 = r.left + r.width + m;
-      const overlapsX = x1 > win.left && x0 < win.left + win.width;
-      const insideX = x0 >= win.left && x1 <= win.left + win.width;
+      // Cabeza tal como la dio la IA, y con holgura (la caja puede venir corrida y el hombro asoma antes).
+      const headOverlaps = r.left + r.width > win.left && r.left < win.left + win.width;
+      const headInside = r.left >= win.left && r.left + r.width <= win.left + win.width;
+      const nearOverlaps = r.left + r.width + m > win.left && r.left - m < win.left + win.width;
+      const nearInside = r.left - m >= win.left && r.left + r.width + m <= win.left + win.width;
       const insideY = r.top >= win.top && r.top + r.height <= win.top + win.height;
       const isMain = idx === mainIdx;
       const dist = mainRect
         ? Math.abs(r.left + r.width / 2 - (mainRect.left + mainRect.width / 2))
         : 0;
       const weight = isMain ? 6 : 1.5 / (1 + dist / (base.width * 0.5));
-      if (insideX && insideY) {
+      if (headInside && insideY) {
         score += weight;
+        if (!nearInside) score -= weight * 0.6;
         insideSpan = insideSpan
           ? [Math.min(insideSpan[0], r.left), Math.max(insideSpan[1], r.left + r.width)]
           : [r.left, r.left + r.width];
-      } else if (overlapsX) {
+      } else if (headOverlaps) {
         score -= weight * 4;
+      } else if (nearOverlaps) {
+        score -= weight * 2;
       }
     });
     // A igualdad, el grupo que queda adentro va al centro de la ventana.
