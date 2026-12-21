@@ -39,7 +39,7 @@ class TaquillaPlanoTest {
 
     @Test
     fun laCabeceraDiceLaCajaYDesdeCuandoEstaAbierta() {
-        assertEquals("Caja 1 · abierta desde las 11:22 a. m.", subtituloDeCaja("TAQ-01", "2026-12-20T17:22:00Z", true, ahora))
+        assertEquals("Caja 1 · abierta desde las 11:22", subtituloDeCaja("TAQ-01", "2026-12-20T17:22:00Z", true, ahora))
         val deAyer = subtituloDeCaja("TAQ-01", "2026-12-19T17:22:00Z", true, ahora)
         assertTrue(deAyer, deAyer.startsWith("Caja 1 · abierta desde ") && !deAyer.contains("desde las") && deAyer.contains("11:22"))
         // Sin hora del servidor no se inventa una.

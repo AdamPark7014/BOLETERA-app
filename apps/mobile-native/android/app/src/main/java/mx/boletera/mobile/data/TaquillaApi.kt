@@ -928,10 +928,10 @@ fun esDeHoyEnMexico(iso: String?, ahoraMs: Long = System.currentTimeMillis()): B
     return f.format(java.util.Date(ms)) == f.format(java.util.Date(ahoraMs))
 }
 
-/** «Turno desde las 11:22» si es de hoy; «Turno desde vie 11 dic 11:22» si no. */
+/** «Turno desde las 11:22» (24 h, como el diseño v4) si es de hoy; «Turno desde vie 11 dic 11:22 a. m.» si no. */
 fun etiquetaDeTurno(iso: String?, ahoraMs: Long = System.currentTimeMillis()): String {
-    if (milisDeIso(iso) == null) return "Turno abierto"
-    return if (esDeHoyEnMexico(iso, ahoraMs)) "Turno desde las ${horaCorta(iso)}" else "Turno desde ${fechaHoraTurno(iso)}"
+    val ms = milisDeIso(iso) ?: return "Turno abierto"
+    return if (esDeHoyEnMexico(iso, ahoraMs)) "Turno desde las ${FormatoEquipo.horaMx24(ms)}" else "Turno desde ${fechaHoraTurno(iso)}"
 }
 
 fun turnoDemasiadoLargo(iso: String?, ahoraMs: Long = System.currentTimeMillis()): Boolean {

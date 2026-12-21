@@ -115,7 +115,7 @@ private fun ElegirEventoDeSala(eventos: List<EventoLista>, alElegir: (String) ->
             DatosFila(
                 titulo = e.titulo,
                 icono = Ph.ChatCircle,
-                subtitulo = listOfNotNull(FormatoEquipo.fechaEvento(e.empieza).takeIf { it.isNotBlank() }, e.sede).joinToString(" · ").ifBlank { null },
+                subtitulo = listOfNotNull(FormatoEquipo.fechaEvento24(e.empieza).takeIf { it.isNotBlank() }, e.sede).joinToString(" · ").ifBlank { null },
                 onClick = { alElegir(e.id) },
             )
         },
@@ -210,7 +210,7 @@ private fun filaDeHilo(h: HiloDeSala, alAbrir: (String) -> Unit): DatosFila {
         SalaLogica.etiquetaDeTema(h.tema),
         SalaLogica.etiquetaDePrioridad(h.prioridad),
         h.responsable?.let { "Con $it" }.orEmpty(),
-        FormatoEquipo.fechaHora(h.ultimoMensaje),
+        FormatoEquipo.fechaHora24(h.ultimoMensaje),
     ).filter { it.isNotBlank() }.joinToString(" · ")
     return DatosFila(
         titulo = h.titulo.ifBlank { "Conversación" },
@@ -318,7 +318,7 @@ private fun ConversacionDeHilo(
 @Composable
 private fun BurbujaDeMensaje(m: MensajeDeHilo) {
     val piel = LocalPiel.current
-    val cuando = m.creado.takeIf { it.isNotBlank() }?.let { FormatoEquipo.fechaHora(it) }.orEmpty()
+    val cuando = m.creado.takeIf { it.isNotBlank() }?.let { FormatoEquipo.fechaHora24(it) }.orEmpty()
     if (!SalaLogica.esMensajeDePersona(m)) {
         // Avisos del sistema o de la IA: una línea gris, no un globo de conversación.
         Texto(listOf(m.texto, cuando).filter { it.isNotBlank() }.joinToString(" · "), tam = 13.sp, color = piel.tintaSuave)
@@ -446,7 +446,7 @@ private fun TarjetaDeCuenta(
         val quien = c.correo ?: c.usuario
         if (quien.isNotBlank()) Texto(quien, tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
         Texto(
-            c.ultimoAcceso?.let { "Entró ${FormatoEquipo.fechaHora(it)}" } ?: "Todavía no entra",
+            c.ultimoAcceso?.let { "Entró ${FormatoEquipo.fechaHora24(it)}" } ?: "Todavía no entra",
             tam = 13.sp,
             color = piel.tintaSuave,
         )

@@ -470,7 +470,7 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
             "Compartir evento",
             {
                 val slug = r.slug
-                val cuando = FormatoEquipo.fechaEvento(r.empieza)
+                val cuando = FormatoEquipo.fechaEvento24(r.empieza)
                 val texto = listOf(r.titulo, cuando, r.lugar).filter { it.isNotBlank() }.joinToString(" · ") +
                     (if (slug != null) "\n" + eventShareUrl(BuildConfig.WEB_BASE_URL, slug) else "")
                 compartirTexto(contexto, r.titulo, texto)

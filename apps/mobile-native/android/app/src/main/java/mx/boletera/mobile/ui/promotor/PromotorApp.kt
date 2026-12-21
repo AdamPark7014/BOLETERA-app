@@ -544,7 +544,7 @@ private fun ConEvento(
                         Column(Modifier.weight(1f)) {
                             Texto(e.titulo, peso = FontWeight.SemiBold, maxLineas = 2)
                             Texto(
-                                listOf(FormatoEquipo.fechaEvento(e.empieza), "${FormatoEquipo.pctTexto(e.porcentaje).replace(' ', '\u00A0')}\u00A0vendido")
+                                listOf(FormatoEquipo.fechaEvento24(e.empieza), "${FormatoEquipo.pctTexto(e.porcentaje).replace(' ', '\u00A0')}\u00A0vendido")
                                     .filter { it.isNotBlank() }.joinToString(" · "),
                                 color = piel.tintaSuave,
                                 tam = 14.sp,
@@ -612,7 +612,7 @@ private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, margen:
     val c = LocalV4.current
     val puedeCambiar = total > 1
     val ahora = System.currentTimeMillis()
-    val cuando = listOf(FormatoEquipo.fechaEvento(evento.empieza), FormatoEquipo.cuandoEmpieza(evento.empieza, ahora))
+    val cuando = listOf(FormatoEquipo.fechaEvento24(evento.empieza), FormatoEquipo.cuandoEmpieza(evento.empieza, ahora))
         .filter { it.isNotBlank() }.joinToString(" · ")
     V4Tarjeta(
         Modifier.then(if (margen) Modifier.padding(horizontal = Esp.Margen, vertical = Esp.S) else Modifier).fillMaxWidth(),

@@ -45,6 +45,7 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.admin.PosterDeEvento
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4Fuentes
@@ -302,11 +303,17 @@ private fun EncabezadoDelTotal(vm: TaquillaViewModel, cot: Cotizacion.Lista, mos
     val piel = LocalPiel.current
     val c = LocalV4.current
     // Tarjeta del evento (diseño v4): qué se está vendiendo, en una línea que se lee de un vistazo antes de cobrar.
-    val evento = vm.funcionActual()?.titulo?.takeIf { it.isNotBlank() }
+    val funcion = vm.funcionActual()
+    val evento = funcion?.titulo?.takeIf { it.isNotBlank() }
     val resumen = resumenDelPie(vm.cantidad, vm.zonaActual()?.nombre)
     V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            V4IconoModulo("boletos", tam = 44.dp)
+            // El cartel del evento (diseño 08), el mismo de «Elegir función»; sin función, el ícono de boletos.
+            if (funcion != null) {
+                PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 56.dp, color = mx.boletera.mobile.ui.v4.V4Oro.C400, conFecha = false)
+            } else {
+                V4IconoModulo("boletos", tam = 44.dp)
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 if (evento != null) {
@@ -347,8 +354,7 @@ private fun TarjetaDeCambio(titulo: String, monto: String, recibido: String, col
         Modifier
             .fillMaxWidth()
             .background(fondo, forma)
-            .border(1.5.dp, color.copy(alpha = 0.55f), forma)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
         if (apilada) {
             Text(titulo, color = color, style = V4Letra.Strong.copy(fontSize = 18.sp), maxLines = 1)

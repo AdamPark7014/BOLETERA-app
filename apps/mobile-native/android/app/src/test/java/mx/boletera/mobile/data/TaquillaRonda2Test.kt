@@ -16,7 +16,7 @@ class TaquillaRonda2Test {
 
     @Test
     fun turnoDeHoyDiceLaHoraYElDeOtroDiaDiceLaFecha() {
-        assertEquals("Turno desde las 11:22 a. m.", etiquetaDeTurno("2026-12-13T17:22:00Z", ahora))
+        assertEquals("Turno desde las 11:22", etiquetaDeTurno("2026-12-13T17:22:00Z", ahora))
         val ayer = etiquetaDeTurno("2026-12-12T17:22:00Z", ahora)
         assertTrue(ayer, ayer.startsWith("Turno desde ") && !ayer.startsWith("Turno desde las"))
         assertTrue(ayer, ayer.contains("11:22"))
