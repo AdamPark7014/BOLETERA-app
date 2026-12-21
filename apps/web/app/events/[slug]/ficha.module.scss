@@ -15,7 +15,7 @@
   flex-direction: column;
   justify-content: flex-end;
   min-height: clamp(680px, calc(100svh - 72px), 900px);
-  padding: 96px 0 150px;
+  padding: 120px 0 150px;
   overflow: hidden;
   background: #06060a;
   color: #fff;
@@ -59,18 +59,20 @@
   }
 }
 
-// La foto del artista, a la derecha, fundida con el fondo por tres máscaras (izquierda, abajo y arriba).
+// El arte, a la derecha y sin nada encima: el título y los datos viven en la columna de la izquierda. Solo el
+// borde izquierdo se funde con el fondo; el sujeto nunca queda bajo una letra.
 .placa {
   position: absolute;
   z-index: 1;
   top: 0;
   right: 0;
-  width: min(76vw, 1500px);
-  aspect-ratio: 16 / 9;
+  width: min(56vw, 1160px);
+  max-height: calc(100% - 24px);
+  aspect-ratio: 3 / 2;
   overflow: hidden;
   mask-image:
-    linear-gradient(90deg, transparent 0, #000 40%), linear-gradient(0deg, transparent 0, #000 36%),
-    linear-gradient(180deg, transparent 0, #000 12%);
+    linear-gradient(90deg, transparent 0, #000 38%), linear-gradient(0deg, transparent 0, #000 34%),
+    linear-gradient(180deg, transparent 0, #000 10%);
   mask-composite: intersect;
 }
 
@@ -89,14 +91,17 @@
   background:
     linear-gradient(
       90deg,
-      hsl(var(--ev-h) calc(50% * var(--ev-k)) 6% / 90%) 0%,
-      hsl(var(--ev-h) calc(50% * var(--ev-k)) 6% / 50%) 30%,
-      hsl(var(--ev-h) calc(50% * var(--ev-k)) 6% / 0%) 56%
+      hsl(var(--ev-h) calc(50% * var(--ev-k)) 6% / 92%) 0%,
+      hsl(var(--ev-h) calc(50% * var(--ev-k)) 6% / 60%) 30%,
+      hsl(var(--ev-h) calc(50% * var(--ev-k)) 6% / 0%) 50%
     ),
-    linear-gradient(0deg, #06060a 0%, rgb(6 6 10 / 70%) 16%, rgb(6 6 10 / 0%) 40%);
+    linear-gradient(0deg, #06060a 0%, rgb(6 6 10 / 70%) 14%, rgb(6 6 10 / 0%) 36%);
 }
 
 .portadaIn {
+  // Ancho de la columna de texto: el título calcula su letra para caber aquí.
+  --col: min(44vw, 640px);
+
   position: relative;
   z-index: 4;
   display: flex;
@@ -106,14 +111,8 @@
   margin-inline: auto;
 
   > * {
-    max-width: min(820px, 100%);
+    max-width: var(--col);
     animation: entrar 0.9s var(--tv-ease) both;
-  }
-
-  // El nombre grande puede cruzar la foto y las fechas usan todo el ancho: ocupan todo el ancho de la página.
-  > .titulo,
-  > .fechasHero {
-    max-width: 100%;
   }
 
   > :nth-child(1) {
@@ -166,20 +165,15 @@
   letter-spacing: 0.24em;
 }
 
+// La letra se calcula para que el nombre quepa entero en su columna (`--em` = ancho del texto en em). Blanco liso: el
+// relleno degradado recortado al texto cortaba el acento de «SINFÓNICA» y su caja se encimaba con la línea de arriba.
 .grande {
-  margin-left: -0.04em;
-  padding-bottom: 0.06em;
-  background: linear-gradient(180deg, #fff 30%, var(--tv-g100) 100%);
-  background-clip: text;
-  color: transparent;
-  font: 800 clamp(72px, 8.6vw, 148px) / 0.84 var(--tv-f-d);
+  margin: 0 0 0 -0.04em;
+  color: #fff;
+  font: 800 clamp(44px, calc(var(--col) / (var(--em, 6) * 1.04)), 148px) / 0.84 var(--tv-f-d);
   font-stretch: 112%;
+  letter-spacing: -0.02em;
   overflow-wrap: break-word;
-}
-
-.titulo[data-largo='largo'] .grande {
-  font-size: clamp(52px, 5.8vw, 100px);
-  line-height: 0.9;
 }
 
 // Un título que no se partió y tiene más de 24 letras: letra menor, sin mayúsculas gigantes.
@@ -188,6 +182,8 @@
   letter-spacing: -0.03em;
 
   .grande {
+    margin: 0;
+    padding: 0.06em 0;
     font-size: clamp(32px, 3.6vw, 60px);
     line-height: 1.02;
     font-stretch: 108%;
@@ -238,33 +234,9 @@
   }
 }
 
-// Ficha de ícono: champaña sobre arte, tinta sobre tarjeta clara.
-.ib {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  border-radius: 16px;
-  background: rgb(216 195 163 / 13%);
-  border: 1px solid rgb(216 195 163 / 32%);
-  color: var(--tv-champ);
-}
-
-.ibOscuro {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 16px;
-  background: var(--tv-ink);
-  color: var(--tv-champ);
-}
-
-:global(html[data-bt-tema='oscuro']) .ibOscuro {
-  background: var(--tv-champ);
-  color: #0b0b0d;
+// Los iconos 3D de módulo ya traen su propio fondo: van sueltos, sin ficha detrás.
+.icoInfo {
+  margin: -4px;
 }
 
 .compra {
@@ -340,7 +312,7 @@
   bottom: 118px;
   max-width: 60ch;
   color: rgb(255 255 255 / 70%);
-  font: 400 13px / 1.3 var(--tv-f-u);
+  font: 400 14px / 1.3 var(--tv-f-u);
   text-align: right;
 
   a {
@@ -391,7 +363,7 @@
     0 80px 110px -56px hsl(var(--ev-h) 80% 30% / 80%);
 }
 
-// Recintos con muchas zonas: el plano sube junto al número y las zonas van debajo, en cuadrícula.
+// Recintos con muchas zonas: el plano sube junto al número y las zonas van debajo, en cuadrícula pareja.
 .dockMuchas {
   grid-template-areas:
     'cab mapa'
@@ -403,7 +375,8 @@
 
   .dkZonas {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+    grid-auto-rows: 1fr;
     gap: 12px;
     margin-bottom: 0;
   }
@@ -516,6 +489,11 @@
   }
 }
 
+// La cifra grande lleva interlineado .8: su tinta sobresale de la caja y rozaba el rótulo de arriba (capataz, 21-12).
+.dkKick + .dkNum {
+  margin-top: 14px;
+}
+
 .dkNum {
   display: flex;
   align-items: flex-end;
@@ -588,7 +566,6 @@
   gap: 10px;
   min-width: 0;
   font: 600 16px / 1.2 var(--tv-f-u);
-  overflow-wrap: anywhere;
 
   i {
     flex: none;
@@ -598,6 +575,14 @@
     background: var(--z, var(--tv-champ));
     box-shadow: 0 0 12px -1px var(--z, var(--tv-champ));
   }
+}
+
+// El nombre de la zona va en una línea cuando cabe; si no, baja a dos renglones balanceados (nunca con «…»), y las
+// filas de la rejilla miden lo mismo (`grid-auto-rows: 1fr`).
+.zonaTxt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .zonaPrecio {
@@ -610,7 +595,7 @@
   small {
     margin-right: 2px;
     color: rgb(255 255 255 / 66%);
-    font: 400 13px / 1 var(--tv-f-u);
+    font: 400 14px / 1 var(--tv-f-u);
     letter-spacing: 0;
   }
 }
@@ -682,9 +667,45 @@
   }
 }
 
-.leyendaTip {
+.ver3d {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
   margin-left: auto;
-  color: rgb(255 255 255 / 62%);
+  padding: 0 18px;
+  border: 1px solid rgb(255 255 255 / 26%);
+  border-radius: 24px;
+  background: rgb(255 255 255 / 8%);
+  color: #fff;
+  font: 600 14px / 1 var(--tv-f-u);
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+
+  &:hover {
+    border-color: rgb(255 255 255 / 50%);
+    background: rgb(255 255 255 / 16%);
+  }
+}
+
+// Solo en teléfono: la lista de zonas se corta en las 4 más baratas.
+.verMas {
+  display: none;
+  grid-area: mas;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 0 0 22px;
+  border: 1px solid rgb(255 255 255 / 22%);
+  border-radius: 24px;
+  color: #fff;
+  font: 600 16px / 1 var(--tv-f-u);
+
+  &:hover {
+    background: rgb(255 255 255 / 10%);
+  }
 }
 
 .lg1,
@@ -770,33 +791,13 @@
   overflow-wrap: anywhere;
 }
 
-.secDer {
-  display: grid;
-  justify-items: end;
-  gap: 12px;
-  max-width: 44ch;
-  color: var(--tv-t2);
-  text-align: right;
-}
-
-.enlaceFlecha {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  border-bottom: 1.5px solid var(--tv-t1);
-  color: var(--tv-t1);
-  font: 600 16px / 1 var(--tv-f-u);
-}
-
-// El recinto: tarjeta oscura con el matiz del evento. Sin fotos del recinto (el API aún no las trae):
-// datos reales y la puerta al 3D.
+// El recinto, una sola vez: nombre, dirección, cómo llegar y el 3D. Sin fotos del recinto (el API aún no las trae).
 .recinto {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 24px clamp(24px, 4vw, 64px);
+  gap: 28px clamp(32px, 5vw, 80px);
   padding: clamp(28px, 4vw, 56px);
   border-radius: var(--tv-r5);
   overflow: hidden;
@@ -816,25 +817,61 @@
   box-shadow: 0 0 0 1px rgb(255 255 255 / 8%);
 }
 
-.recintoPastilla {
+.recintoKick {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  margin-bottom: 18px;
-  padding: 0 15px;
-  border: 1px solid rgb(255 255 255 / 22%);
-  border-radius: 24px;
-  background: rgb(10 10 14 / 55%);
-  font: 600 14px / 1 var(--tv-f-u);
+  gap: 12px;
+  margin-bottom: 14px;
+  color: var(--tv-champ);
+  font: 700 14px / 1 var(--tv-f-u);
+  letter-spacing: 0.04em;
+
+  &::before {
+    content: '';
+    width: 22px;
+    height: 1.5px;
+    background: currentcolor;
+    opacity: 0.7;
+  }
 }
 
 .recintoNombre {
-  max-width: 22ch;
-  font: 800 32px / 1.1 var(--tv-f-d);
+  max-width: 18ch;
+  font: 800 40px / 1.05 var(--tv-f-d);
   font-stretch: 110%;
   letter-spacing: -0.04em;
+  text-wrap: balance;
   overflow-wrap: anywhere;
+}
+
+.recintoDir {
+  max-width: 44ch;
+  margin-top: 12px;
+  color: rgb(255 255 255 / 76%);
+  font-size: 16px;
+}
+
+.recintoBotones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-top: 26px;
+}
+
+.recintoEnlace {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  color: rgb(255 255 255 / 84%);
+  font: 600 16px / 1 var(--tv-f-u);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+
+  &:hover {
+    color: #fff;
+  }
 }
 
 .recintoDatos {
@@ -844,7 +881,7 @@
 
   dt {
     color: rgb(255 255 255 / 66%);
-    font: 600 13px / 1 var(--tv-f-u);
+    font: 600 14px / 1 var(--tv-f-u);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
@@ -863,16 +900,10 @@
   letter-spacing: 0 !important;
 }
 
-.recintoBtn {
-  min-height: 58px;
-  padding: 0 28px;
-  font-size: 16px;
-}
-
 // ------------------------------------------------------------------ lo que conviene saber
 .saber {
   display: grid;
-  grid-template-columns: 1.25fr 1fr 1.1fr;
+  grid-template-columns: 1.3fr 1fr;
   gap: 20px;
 }
 
@@ -898,69 +929,30 @@
   white-space: pre-line;
 }
 
+// Datos en dos columnas, sin fichas de ícono: cada renglón es una etiqueta y su valor.
 .datos {
   display: grid;
-  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 28px;
+  margin-top: auto;
 
   > div {
     display: grid;
-    grid-template-columns: 50px 1fr;
-    grid-template-areas:
-      'i t'
-      'i d';
-    column-gap: 16px;
-    align-items: center;
+    align-content: start;
+    gap: 6px;
   }
 
-  // La <dt> se desarma (display: contents) para que el ícono y la etiqueta sean celdas de la cuadrícula del grupo.
   dt {
-    display: contents;
-  }
-
-  .ibOscuro {
-    grid-area: i;
-  }
-
-  dt > span {
-    grid-area: t;
     color: var(--tv-t3);
-    font: 600 13px / 1 var(--tv-f-u);
+    font: 600 14px / 1 var(--tv-f-u);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
 
   dd {
-    grid-area: d;
-    margin: 4px 0 0;
+    margin: 0;
     font: 600 18px / 1.3 var(--tv-f-u);
   }
-}
-
-.recNombre {
-  font: 800 32px / 1 var(--tv-f-d);
-  font-stretch: 110%;
-  letter-spacing: -0.045em;
-  overflow-wrap: anywhere;
-}
-
-.recDir {
-  margin: 8px 0 0;
-  color: var(--tv-t2);
-  font-size: 16px;
-}
-
-.recTaquilla {
-  margin-top: 10px;
-  color: var(--tv-t2);
-  font-size: 16px;
-}
-
-.recBotones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 26px;
 }
 
 .politicas {
@@ -969,7 +961,7 @@
 
   li {
     display: grid;
-    grid-template-columns: 46px 1fr;
+    grid-template-columns: 52px 1fr;
     gap: 16px;
     align-items: center;
     color: var(--tv-t2);
@@ -1069,7 +1061,7 @@
   small {
     margin-bottom: 5px;
     color: rgb(255 255 255 / 66%);
-    font-size: 13px;
+    font-size: 14px;
   }
 
   b {
@@ -1089,15 +1081,70 @@
     grid-template-rows: auto;
     grid-template-areas:
       'cab'
-      'esc'
       'mapa'
       'zonas'
       'cta';
     row-gap: 22px;
   }
 
+  .dockMuchas {
+    grid-template-areas:
+      'cab'
+      'esc'
+      'mapa'
+      'zonas'
+      'cta';
+  }
+
+  .dockSinMapa {
+    grid-template-areas:
+      'cab'
+      'zonas'
+      'cta';
+  }
+
   .dkZonas {
     margin-bottom: 4px;
+  }
+
+  .dockMuchas .dkZonas {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  }
+
+  // Renglón compacto: el nombre completo arriba (una línea) y, debajo, el cupo a la izquierda y el precio a la derecha.
+  .zona {
+    gap: 4px 12px;
+    min-height: 64px;
+    padding: 12px 16px;
+  }
+
+  .zonaNombre {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .zonaLibres {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 0;
+    font-size: 14px;
+  }
+
+  .zonaLibres + .zonaLibres {
+    grid-column: 1 / -1;
+    grid-row: 4;
+  }
+
+  .zonaPrecio {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 18px;
+  }
+
+  .zonaBarra {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin-top: 6px;
   }
 
   .recinto {
@@ -1106,11 +1153,6 @@
 
   .saber {
     grid-template-columns: 1fr;
-  }
-
-  .secDer {
-    justify-items: start;
-    text-align: left;
   }
 }
 
@@ -1135,62 +1177,133 @@
   }
 }
 
-// Pantalla baja (teléfono horizontal): el nombre del evento sube y se ve al abrir.
-@media (max-height: 520px) and (orientation: landscape) {
+// Tablet y teléfono: el arte va arriba y el texto debajo; nunca uno sobre el otro.
+@media (max-width: 900px) {
   .portada {
     justify-content: flex-start;
     min-height: 0;
-    padding: 28px 0 150px;
+    padding: 0 0 76px;
+  }
+
+  .portada[data-arte='no'] {
+    padding-top: 104px;
+  }
+
+  .dock,
+  .aviso {
+    margin-top: -36px;
+  }
+
+  .placa {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: 100%;
+    max-height: none;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 4px;
+    mask-image: linear-gradient(180deg, #000 60%, transparent 100%);
+    mask-composite: add;
+  }
+
+  .velo {
+    background: linear-gradient(180deg, rgb(6 6 10 / 62%) 0%, rgb(6 6 10 / 0%) 16%);
+  }
+
+  .portadaIn {
+    --col: min(calc(100vw - 2 * var(--tv-gut)), 640px);
+  }
+}
+
+// Pantalla baja (teléfono horizontal): sí caben dos columnas, el arte a la derecha y el nombre arriba a la izquierda.
+@media (max-height: 520px) and (orientation: landscape) {
+  .portada {
+    min-height: 0;
+    padding: 24px 0 130px;
+  }
+
+  .portada[data-arte='no'] {
+    padding-top: 24px;
+  }
+
+  .placa {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 52vw;
+    height: 100%;
+    max-height: none;
+    aspect-ratio: auto;
+    mask-image:
+      linear-gradient(90deg, transparent 0, #000 30%),
+      linear-gradient(0deg, transparent 0, #000 30%);
+    mask-composite: intersect;
+  }
+
+  .velo {
+    background: linear-gradient(
+      90deg,
+      hsl(var(--ev-h) calc(50% * var(--ev-k)) 6% / 92%) 0%,
+      hsl(var(--ev-h) calc(50% * var(--ev-k)) 6% / 50%) 34%,
+      hsl(var(--ev-h) calc(50% * var(--ev-k)) 6% / 0%) 52%
+    );
+  }
+
+  .portadaIn {
+    --col: min(48vw, 560px);
+
+    > .etiquetas {
+      order: 0;
+      margin-bottom: 8px;
+    }
+
+    > .titulo {
+      order: 1;
+    }
+
+    > .sub {
+      order: 2;
+    }
+
+    > .compra {
+      order: 3;
+      margin-bottom: 20px;
+    }
+
+    > .info {
+      order: 4;
+    }
+
+    > .proximamente,
+    > .fechasHero {
+      order: 5;
+    }
+
+    > .enlaces {
+      order: 6;
+    }
   }
 }
 
 @media (max-width: 720px) {
-  .portada {
-    min-height: max(100svh, 780px);
-    padding: 0 0 110px;
-  }
-
   .placa {
-    inset: 0 0 auto 0;
-    width: 100%;
-    height: 76%;
     aspect-ratio: auto;
-    mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
-    mask-composite: add;
-  }
-
-  .placaImg {
-    object-position: var(--pos-t, 50% 0%);
-  }
-
-  .velo {
-    background:
-      linear-gradient(
-        0deg,
-        #06060a 0%,
-        rgb(6 6 10 / 95%) 30%,
-        rgb(6 6 10 / 50%) 50%,
-        rgb(6 6 10 / 0%) 68%
-      ),
-      linear-gradient(180deg, rgb(6 6 10 / 62%) 0%, rgb(6 6 10 / 0%) 14%);
+    height: clamp(300px, 92vw, 400px);
   }
 
   .portadaIn {
+    --col: calc(100vw - 40px);
+
     width: calc(100% - 40px);
   }
 
   .primero {
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .grande {
-    font-size: clamp(40px, 11vw, 54px);
     font-stretch: 100%;
     letter-spacing: -0.045em;
-  }
-
-  .titulo[data-largo='largo'] .grande {
-    font-size: clamp(32px, 8.8vw, 40px);
   }
 
   .titulo[data-largo='enorme'] .grande {
@@ -1218,12 +1331,6 @@
     }
   }
 
-  .ib {
-    width: 42px;
-    height: 42px;
-    border-radius: 16px;
-  }
-
   .compra {
     width: 100%;
     flex-wrap: nowrap;
@@ -1243,17 +1350,34 @@
 
   .credito {
     right: 20px;
-    bottom: 50px;
+    bottom: 22px;
     left: 20px;
     max-width: none;
-    font-size: 13px;
+    font-size: 14px;
     text-align: left;
   }
 
   .dock {
-    margin-top: -30px;
+    margin-top: -36px;
     padding: 24px 18px 22px;
     border-radius: 24px;
+  }
+
+  .dockMuchas {
+    grid-template-areas:
+      'cab'
+      'mapa'
+      'zonas'
+      'mas'
+      'cta';
+  }
+
+  .dockMuchas.dockSinMapa {
+    grid-template-areas:
+      'cab'
+      'zonas'
+      'mas'
+      'cta';
   }
 
   .dkNum b,
@@ -1265,8 +1389,13 @@
     font-size: 40px;
   }
 
+  .dkNum {
+    flex-wrap: wrap;
+    gap: 6px 16px;
+  }
+
   .dkNum span {
-    font-size: 16px;
+    font-size: 14px;
     white-space: normal;
   }
 
@@ -1274,20 +1403,57 @@
     display: none;
   }
 
-  .leyendaTip {
+  // Zonas en renglones compactos: nombre y precio en una línea, cupo debajo; sin barra.
+  .dkZonas,
+  .dockMuchas .dkZonas {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .dkZonas[data-colapsado='si'] > li[data-extra='si'] {
     display: none;
   }
 
+  // En teléfono sin barra de cupo: el renglón queda en dos líneas.
   .zona {
-    padding: 12px 14px;
+    padding: 10px 14px;
   }
 
-  .zonaPrecio {
-    font-size: 24px;
+  .zonaBarra {
+    display: none;
+  }
+
+  .zonaLibres + .zonaLibres {
+    grid-row: 3;
+  }
+
+  .verMas {
+    display: flex;
+  }
+
+  .recinto {
+    padding: 24px 20px;
+  }
+
+  .recintoNombre {
+    font-size: 32px;
+  }
+
+  .recintoBotones > a,
+  .recintoBotones > button {
+    flex: 1 1 150px;
+    justify-content: center;
   }
 
   .saberCard {
     padding: 24px 20px 26px;
+  }
+
+  .datos {
+    grid-template-columns: 1fr;
+    gap: 16px;
   }
 
   .barra {
@@ -1307,16 +1473,6 @@
   .barraIm,
   .barraTexto {
     display: none;
-  }
-
-  .recBotones {
-    flex-direction: column;
-    align-items: stretch;
-
-    > * {
-      width: 100%;
-      justify-content: center;
-    }
   }
 
   .barraPrecio {

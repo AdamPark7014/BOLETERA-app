@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { partirTitulo } from './titulo.ts';
+import { anchoLineaEm, anchoTituloEm, partirTitulo } from './titulo.ts';
 
 test('dos palabras: la primera chica, la segunda grande', () => {
   assert.deepEqual(partirTitulo('Daniel Boaventura'), {
@@ -34,4 +34,19 @@ test('título larguísimo no se parte y usa letra menor', () => {
 
 test('espacios de más se limpian', () => {
   assert.equal(partirTitulo('  Daniel   Boaventura ').grande, 'Boaventura');
+});
+
+test('el ancho en em coincide con lo medido en el navegador (SINFÓNICA = 6.35 em)', () => {
+  assert.ok(Math.abs(anchoLineaEm('Sinfónica') - 6.35) < 0.03);
+  // Las letras anchas pesan más que las angostas: GENERAL no cabe donde cabe un nombre con íes.
+  assert.ok(anchoLineaEm('General') > anchoLineaEm('Illinois') + 0.5);
+});
+
+test('un nombre largo de varias palabras se mide en dos renglones', () => {
+  const uno = anchoLineaEm('Ángeles Azules');
+  const dos = anchoTituloEm('Ángeles Azules');
+  assert.ok(dos < uno);
+  assert.ok(dos >= anchoLineaEm('Ángeles'));
+  // Corto o de una palabra: tal cual.
+  assert.equal(anchoTituloEm('Jazz'), anchoLineaEm('Jazz'));
 });

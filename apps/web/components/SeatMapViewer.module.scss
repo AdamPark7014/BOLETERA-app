@@ -681,7 +681,9 @@
 
 // Mini plano de la ficha: no pasa de 620 px para que el número y el botón queden a su lado.
 .wrap[data-compact][data-preview] .viewport {
-  height: clamp(260px, calc(100cqw * var(--map-ratio, 0.6) + 72px), min(78vh, 620px));
+  // Solo se toca: el dedo y la rueda siguen desplazando la página.
+  touch-action: pan-y pinch-zoom;
+  height: clamp(240px, calc(100cqw * var(--map-ratio, 0.6) + 20px), min(78vh, 620px));
 }
 
 .toolsWrap {

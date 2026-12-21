@@ -9,6 +9,7 @@ import { SeatMapViewer } from '@/components/SeatMapViewer';
 import { Countdown } from '@/components/home/Countdown';
 import { ArteEvento } from '@/components/tienda/ArteEvento';
 import { Icono } from '@/components/tienda/Icono';
+import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import { categoryLabel, longWhen, priceLabel, sizedImage } from '@/lib/event-display';
 import { venuePlace } from '@/lib/venue-place';
@@ -17,7 +18,7 @@ import { creditoDe, tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tiend
 import { resumirGrupo, totalesRecinto } from '@/lib/tienda/ficha';
 import { relleno, tonosEvento } from '@/lib/tienda/tonos';
 import { fechaConAnio, horaCorta } from '@/lib/tienda/fechas';
-import { partirTitulo } from '@/lib/tienda/titulo';
+import { anchoTituloEm, partirTitulo } from '@/lib/tienda/titulo';
 import { ShareEventButton } from './ShareEventButton';
 import t from '@/components/tienda/tienda.module.scss';
 import f from './ficha.module.scss';
@@ -181,12 +182,33 @@ export function EventFicha(p: EventFichaProps) {
   const poster = p.image || p.bannerImage;
   const respaldo = sizedImage(p.bannerImage || p.image, 2400);
   const credito = creditoDe(arte);
+  const tieneArte = Boolean(arte?.variants?.web || arte?.variants?.poster || respaldo);
+  // Cuántas «em» ocupa lo grande del título: la letra se calcula para que quepa entero en su columna.
+  const emTitulo = anchoTituloEm(partido.grande);
   const totales = totalesRecinto(offers);
+  // La dirección suele traer ya la ciudad («Monterrey, N. L., Monterrey»): no se repite.
+  const direccionRecinto =
+    venueAddress && venueCity && venueAddress.includes(venueCity)
+      ? venueAddress
+      : [venueAddress, venueCity].filter(Boolean).join(', ');
   const hasOffer = offers.length > 0;
   const conMapa = Boolean(mapData);
   const grupos = groupByFamily(offers, (o) => o.name || o.zone);
   // Recintos con muchas zonas: las zonas pasan debajo, en cuadrícula, y el plano sube junto al número.
   const muchasZonas = grupos.length > 5;
+  const filas = grupos.map((grupo) => {
+    const r = resumirGrupo(grupo.items);
+    const oferta = grupo.items.find((o) => o.id === r.mejor.id) ?? grupo.items[0]!;
+    const varias = grupo.items.length > 1;
+    return { grupo, r, oferta, varias, clave: varias ? `familia-${grupo.family}` : oferta.id };
+  });
+  const clavesBaratas = new Set(
+    [...filas]
+      .sort((a, b) => a.r.desde - b.r.desde)
+      .slice(0, 4)
+      .map((x) => x.clave)
+  );
+  const hayExtras = muchasZonas;
   // Qué precio lleva cada color del plano (solo cuando hay tantas zonas que la lista sola no lo explica).
   const escalas = muchasZonas
     ? [
@@ -242,7 +264,25 @@ export function EventFicha(p: EventFichaProps) {
     io.observe(pie);
     return () => io.disconnect();
   }, []);
-  const barraVisible = !accionesVisibles && !pieVisible;
+  // El botón del dock («Elegir lugares» junto al plano) es el segundo sitio donde ya se ve la acción.
+  const ctaRef = useRef<HTMLDivElement>(null);
+  const [ctaVisible, setCtaVisible] = useState(false);
+  useEffect(() => {
+    const el = ctaRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      ([entry]) => setCtaVisible(Boolean(entry?.isIntersecting)),
+      {
+        threshold: 0.6,
+      }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [canBuy]);
+  const barraVisible = !accionesVisibles && !ctaVisible && !pieVisible;
+
+  // En teléfono la lista de zonas se corta en las 4 más baratas; «Ver las N» las abre todas.
+  const [verTodas, setVerTodas] = useState(false);
 
   const [mapaRef, mapaCerca] = useCercaDePantalla<HTMLDivElement>();
 
@@ -264,21 +304,24 @@ export function EventFicha(p: EventFichaProps) {
           className={`${f.portada} ${t.sobreOscuro}`}
           aria-labelledby="evento-title"
           data-bt-portada=""
+          data-arte={tieneArte ? 'si' : 'no'}
         >
           <div className={f.fondo} aria-hidden="true" />
-          <div className={f.placa}>
-            <ArteEvento
-              arte={arte}
-              variante="web"
-              varianteTelefono="phone"
-              respaldo={respaldo}
-              alt={title}
-              prioridad
-              sizes="(max-width: 720px) 100vw, (min-width: 2200px) 1640px, 76vw"
-              sizesRespaldo="(max-width: 720px) 240vw, (min-width: 2200px) 1640px, 76vw"
-              className={f.placaImg}
-            />
-          </div>
+          {tieneArte ? (
+            <div className={f.placa}>
+              <ArteEvento
+                arte={arte}
+                variante="web"
+                varianteTelefono="poster"
+                respaldo={respaldo}
+                alt={title}
+                prioridad
+                sizes="(max-width: 720px) 100vw, (min-width: 2200px) 1400px, 58vw"
+                sizesRespaldo="(max-width: 720px) 240vw, (max-width: 900px) 150vw, (min-width: 2000px) 2400px, 95vw"
+                className={f.placaImg}
+              />
+            </div>
+          ) : null}
           <i className={f.velo} aria-hidden="true" />
 
           <div className={f.portadaIn}>
@@ -296,7 +339,12 @@ export function EventFicha(p: EventFichaProps) {
                   <span className={f.primero}>{partido.primero}</span>{' '}
                 </>
               ) : null}
-              <span className={f.grande}>{partido.grande}</span>
+              <span
+                className={f.grande}
+                style={{ '--em': Math.max(2, emTitulo).toFixed(2) } as CSSProperties}
+              >
+                {partido.grande}
+              </span>
             </h1>
             {invitados.length ? (
               <p className={f.sub}>
@@ -314,9 +362,7 @@ export function EventFicha(p: EventFichaProps) {
 
             <ul className={f.info}>
               <li>
-                <i className={f.ib}>
-                  <Icono nombre="calendario" tam={22} />
-                </i>
+                <IconoModulo id="calendario" tam={56} fijo="oscuro" className={f.icoInfo} />
                 <span>
                   <b>{fechaConAnio(startsAt)}</b>
                   <small>
@@ -326,9 +372,7 @@ export function EventFicha(p: EventFichaProps) {
               </li>
               {venueName || venueCity ? (
                 <li>
-                  <i className={f.ib}>
-                    <Icono nombre="lugar" tam={22} />
-                  </i>
+                  <IconoModulo id="como_llegar" tam={56} fijo="oscuro" className={f.icoInfo} />
                   <span>
                     <b>{venueName ?? venueCity}</b>
                     {venueName && venueCity ? <small>{venueCity}</small> : null}
@@ -391,7 +435,7 @@ export function EventFicha(p: EventFichaProps) {
                     rel="noreferrer"
                     aria-label="Agregar al calendario"
                   >
-                    <Icono nombre="calendarioMas" tam={18} />
+                    <IconoModulo id="agregar_calendario" tam={36} fijo="oscuro" />
                     Calendario
                   </a>
                 </li>
@@ -532,18 +576,22 @@ export function EventFicha(p: EventFichaProps) {
                       <i className={f.lg2} aria-hidden="true" />
                       Ocupado
                     </span>
-                    <span className={f.leyendaTip}>Toca el plano para elegir tus lugares</span>
+                    <button type="button" className={f.ver3d} onClick={() => onComprar(null, true)}>
+                      <Icono nombre="cubo3d" tam={18} />
+                      Ver en 3D
+                    </button>
                   </p>
                 </div>
               ) : null}
 
-              <ul className={f.dkZonas}>
-                {grupos.map((grupo) => {
+              <ul
+                className={f.dkZonas}
+                data-colapsado={hayExtras && !verTodas ? 'si' : undefined}
+                id="lista-zonas"
+              >
+                {filas.map(({ grupo, r, oferta, varias, clave }) => {
                   // Varias secciones de la misma familia (Gradería 2do nivel · 201…) van en una sola fila:
                   // en un recinto de 7,500 eran 40 renglones iguales.
-                  const r = resumirGrupo(grupo.items);
-                  const oferta = grupo.items.find((o) => o.id === r.mejor.id) ?? grupo.items[0]!;
-                  const varias = grupo.items.length > 1;
                   const edadMas =
                     oferta.minAge != null && oferta.minAge > (eventMinAge ?? 0)
                       ? `Mayores de ${oferta.minAge} años`
@@ -561,7 +609,7 @@ export function EventFicha(p: EventFichaProps) {
                         ? `${grupo.items.length} secciones`
                         : [partes.note, edadMas].filter(Boolean).join(' · ') || null;
                   return (
-                    <li key={varias ? `familia-${grupo.family}` : oferta.id}>
+                    <li key={clave} data-extra={clavesBaratas.has(clave) ? undefined : 'si'}>
                       <button
                         type="button"
                         className={f.zona}
@@ -571,7 +619,9 @@ export function EventFicha(p: EventFichaProps) {
                       >
                         <span className={f.zonaNombre}>
                           <i aria-hidden="true" />
-                          {nombre}
+                          <span className={f.zonaTxt} title={nombre}>
+                            {nombre}
+                          </span>
                         </span>
                         <b className={f.zonaPrecio}>
                           {varias && r.variosPrecios ? <small>desde </small> : null}
@@ -607,8 +657,19 @@ export function EventFicha(p: EventFichaProps) {
                   );
                 })}
               </ul>
+              {hayExtras ? (
+                <button
+                  type="button"
+                  className={f.verMas}
+                  aria-expanded={verTodas}
+                  aria-controls="lista-zonas"
+                  onClick={() => setVerTodas((v) => !v)}
+                >
+                  {verTodas ? 'Ver menos zonas' : `Ver las ${filas.length} zonas`}
+                </button>
+              ) : null}
 
-              <div className={f.dkCta}>
+              <div className={f.dkCta} ref={ctaRef}>
                 <button
                   type="button"
                   className={`${t.btn} ${t.lg} ${t.champ} ${t.bloque}`}
@@ -628,78 +689,70 @@ export function EventFicha(p: EventFichaProps) {
           )}
         </div>
 
-        {/* ------------------------------------------------------------- el recinto */}
+        {/* ------------------------------------------------------------- el recinto (una sola vez) */}
         {venueName ? (
           <section
             className={`${t.envoltura} ${f.seccion}`}
             id="recinto"
             aria-labelledby="recinto-titulo"
           >
-            <header className={f.secCab}>
-              <div>
-                <p className={t.kicker}>El recinto</p>
-                <h2 id="recinto-titulo" className={f.secTitulo}>
-                  {venueName}
-                </h2>
-              </div>
-              {canBuy && conMapa ? (
-                <div className={f.secDer}>
-                  <p>
-                    {totales?.total ? `${totales.total.toLocaleString('es-MX')} butacas. ` : ''}
-                    Mira cómo se ve el recinto y elige tu lugar viéndolo en 3D antes de pagar.
-                  </p>
-                  <button
-                    type="button"
-                    className={f.enlaceFlecha}
-                    onClick={() => onComprar(null, true)}
-                  >
-                    Explorar en 3D
-                    <Icono nombre="siguiente" tam={18} />
-                  </button>
-                </div>
-              ) : null}
-            </header>
             <div className={`${f.recinto} ${t.sobreOscuro}`}>
               <div className={f.recintoTexto}>
-                <span className={f.recintoPastilla}>
-                  <Icono nombre={canBuy && conMapa ? 'cubo3d' : 'lugar'} tam={16} />
-                  {canBuy && conMapa ? 'Recinto en 3D' : 'El recinto'}
-                </span>
-                <p className={f.recintoNombre}>
-                  {venueAddress && venueCity && venueAddress.includes(venueCity)
-                    ? venueAddress
-                    : [venueAddress, venueCity].filter(Boolean).join(', ') || venueName}
-                </p>
+                <p className={f.recintoKick}>El recinto</p>
+                <h2 id="recinto-titulo" className={f.recintoNombre}>
+                  {venueName}
+                </h2>
+                {direccionRecinto ? <p className={f.recintoDir}>{direccionRecinto}</p> : null}
+                <div className={f.recintoBotones}>
+                  {venueAddress || venueCity ? (
+                    <a
+                      className={`${t.btn} ${t.cristal}`}
+                      href={mapsHref([venueAddress, venueName, venueCity])}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <IconoModulo id="como_llegar" tam={32} fijo="oscuro" />
+                      Cómo llegar
+                    </a>
+                  ) : null}
+                  {canBuy && conMapa ? (
+                    <button
+                      type="button"
+                      className={`${t.btn} ${t.champ}`}
+                      onClick={() => onComprar(null, true)}
+                    >
+                      <Icono nombre="cubo3d" tam={20} />
+                      Explorar en 3D
+                    </button>
+                  ) : null}
+                  {venueSlug ? (
+                    <Link href={`/venues/${venueSlug}`} className={f.recintoEnlace}>
+                      Ver recinto
+                    </Link>
+                  ) : null}
+                </div>
               </div>
-              <dl className={f.recintoDatos}>
-                {totales?.total ? (
-                  <div>
-                    <dt>Aforo</dt>
-                    <dd>{totales.total.toLocaleString('es-MX')}</dd>
-                  </div>
-                ) : null}
-                {grupos.length ? (
-                  <div>
-                    <dt>Zonas</dt>
-                    <dd>{grupos.length}</dd>
-                  </div>
-                ) : null}
-                {boxOfficeHours ? (
-                  <div>
-                    <dt>Taquilla</dt>
-                    <dd className={f.recintoDatoTexto}>{boxOfficeHours}</dd>
-                  </div>
-                ) : null}
-              </dl>
-              {canBuy && conMapa ? (
-                <button
-                  type="button"
-                  className={`${t.btn} ${t.champ} ${f.recintoBtn}`}
-                  onClick={() => onComprar(null, true)}
-                >
-                  <Icono nombre="cubo3d" tam={20} />
-                  Explorar en 3D
-                </button>
+              {totales?.total || grupos.length || boxOfficeHours ? (
+                <dl className={f.recintoDatos}>
+                  {totales?.total ? (
+                    <div>
+                      <dt>Aforo</dt>
+                      <dd>{totales.total.toLocaleString('es-MX')}</dd>
+                    </div>
+                  ) : null}
+                  {grupos.length ? (
+                    <div>
+                      <dt>Zonas</dt>
+                      <dd>{grupos.length}</dd>
+                    </div>
+                  ) : null}
+                  {boxOfficeHours ? (
+                    <div>
+                      <dt>Taquilla</dt>
+                      <dd className={f.recintoDatoTexto}>{boxOfficeHours}</dd>
+                    </div>
+                  ) : null}
+                </dl>
               ) : null}
             </div>
           </section>
@@ -711,9 +764,7 @@ export function EventFicha(p: EventFichaProps) {
             <div>
               <p className={t.kicker}>Antes de ir</p>
               <h2 id="saber-titulo" className={f.secTitulo}>
-                Lo que conviene
-                <br />
-                saber
+                Lo que conviene saber
               </h2>
             </div>
           </header>
@@ -723,127 +774,43 @@ export function EventFicha(p: EventFichaProps) {
               {about ? <p className={f.acercaTexto}>{about}</p> : null}
               <dl className={f.datos}>
                 <div>
-                  <dt>
-                    <i className={f.ibOscuro}>
-                      <Icono nombre="calendario" tam={22} />
-                    </i>
-                    <span>Inicio</span>
-                  </dt>
+                  <dt>Inicio</dt>
                   <dd>
                     {fechaConAnio(startsAt)}, {horaCorta(startsAt)} h
                   </dd>
                 </div>
                 {doors ? (
                   <div>
-                    <dt>
-                      <i className={f.ibOscuro}>
-                        <Icono nombre="reloj" tam={22} />
-                      </i>
-                      <span>Puertas</span>
-                    </dt>
+                    <dt>Puertas</dt>
                     <dd>{doors}</dd>
                   </div>
                 ) : null}
                 {rating ? (
                   <div>
-                    <dt>
-                      <i className={f.ibOscuro}>
-                        <Icono nombre="info" tam={22} />
-                      </i>
-                      <span>Clasificación</span>
-                    </dt>
+                    <dt>Clasificación</dt>
                     <dd>{rating}</dd>
                   </div>
                 ) : null}
                 {genre ? (
                   <div>
-                    <dt>
-                      <i className={f.ibOscuro}>
-                        <Icono nombre="musica" tam={22} />
-                      </i>
-                      <span>Género</span>
-                    </dt>
+                    <dt>Género</dt>
                     <dd>{genre}</dd>
                   </div>
                 ) : null}
                 {ageSummary ? (
                   <div>
-                    <dt>
-                      <i className={f.ibOscuro}>
-                        <Icono nombre="usuarios" tam={22} />
-                      </i>
-                      <span>Edad</span>
-                    </dt>
+                    <dt>Edad</dt>
                     <dd>{ageSummary}</dd>
                   </div>
                 ) : null}
-                <div>
-                  <dt>
-                    <i className={f.ibOscuro}>
-                      <Icono nombre="butaca" tam={22} />
-                    </i>
-                    <span>Accesibilidad</span>
-                  </dt>
-                  <dd>Consulta lugares accesibles al elegir asiento en el mapa.</dd>
-                </div>
               </dl>
-            </article>
-
-            <article
-              className={`${t.tarjeta} ${f.saberCard} ${f.saberRecinto}`}
-              aria-labelledby="rec-titulo"
-            >
-              <h3 id="rec-titulo">Recinto</h3>
-              <p className={f.recNombre}>{venueName ?? 'Recinto por confirmar'}</p>
-              {venueAddress || venueCity ? (
-                <p className={f.recDir}>
-                  {/* La dirección suele traer ya la ciudad: «Monterrey, N. L., Monterrey». */}
-                  {venueAddress && venueCity && venueAddress.includes(venueCity)
-                    ? venueAddress
-                    : [venueAddress, venueCity].filter(Boolean).join(', ')}
-                </p>
-              ) : null}
-              {boxOfficeHours ? <p className={f.recTaquilla}>Taquilla: {boxOfficeHours}</p> : null}
-              <div className={f.recBotones}>
-                {venueAddress || venueCity ? (
-                  <a
-                    className={`${t.btn} ${t.sm} ${t.tinta}`}
-                    href={mapsHref([venueAddress, venueName, venueCity])}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <Icono nombre="brujula" tam={18} />
-                    Cómo llegar
-                  </a>
-                ) : null}
-                {venueSlug ? (
-                  <Link href={`/venues/${venueSlug}`} className={`${t.btn} ${t.sm} ${t.linea}`}>
-                    Ver recinto
-                  </Link>
-                ) : null}
-                {boxOfficeHours ? (
-                  <Link href="/puntos-de-venta" className={`${t.btn} ${t.sm} ${t.linea}`}>
-                    Puntos de venta
-                  </Link>
-                ) : null}
-              </div>
             </article>
 
             <article className={`${t.tarjeta} ${f.saberCard}`} aria-labelledby="pol-titulo">
               <h3 id="pol-titulo">Políticas del evento</h3>
               <ul className={f.politicas}>
-                {ageSummary ? (
-                  <li>
-                    <i className={f.ibOscuro}>
-                      <Icono nombre="usuarios" tam={22} />
-                    </i>
-                    <span>{ageSummary}</span>
-                  </li>
-                ) : null}
                 <li>
-                  <i className={f.ibOscuro}>
-                    <Icono nombre="reembolso" tam={22} />
-                  </i>
+                  <IconoModulo id="compras" tam={52} />
                   <span>
                     {p.refundable === false
                       ? 'No reembolsable salvo cancelación del organizador.'
@@ -852,9 +819,7 @@ export function EventFicha(p: EventFichaProps) {
                   </span>
                 </li>
                 <li>
-                  <i className={f.ibOscuro}>
-                    <Icono nombre="transferir" tam={22} />
-                  </i>
+                  <IconoModulo id="transferencias" tam={52} />
                   <span>
                     {p.nonTransferable || p.transferAllowed === false
                       ? 'Este boleto no se puede transferir.'
@@ -862,9 +827,7 @@ export function EventFicha(p: EventFichaProps) {
                   </span>
                 </li>
                 <li>
-                  <i className={f.ibOscuro}>
-                    <Icono nombre="reventa" tam={22} />
-                  </i>
+                  <IconoModulo id="reventa" tam={52} />
                   <span>
                     {p.allowResale === false
                       ? 'Sin reventa oficial para este evento.'

@@ -167,6 +167,7 @@ export function SeatMapViewer({
   tones: tonesProp,
   controls,
   onPickGaZone,
+  colorMode = 'precio',
 }: {
   /** Tocar una zona de pie (pista general, sin butacas): el llamador pasa a compra por cantidad. */
   onPickGaZone?: (zone: { slug: string; name: string }) => void;
@@ -197,6 +198,11 @@ export function SeatMapViewer({
   tones?: ReadonlyMap<string, string>;
   /** Botones extra para la pila flotante (p. ej. 3D). */
   controls?: ReactNode;
+  /**
+   * `precio`: cada butaca libre lleva el color de su zona. `ocupacion`: las libres van en champaña y cada zona de
+   * lejos se apaga hacia el gris según lo vendido, para ver dónde queda lugar de un vistazo.
+   */
+  colorMode?: 'precio' | 'ocupacion';
 }) {
   // ---------------------------------------------------------------------------
   // Geometría (idéntica a la versión SVG: aquí no se re-maqueta nada)
@@ -353,6 +359,8 @@ export function SeatMapViewer({
 
   /** Margen del encuadre según el ancho disponible. */
   const fitPadding = () => {
+    // Vista previa (ficha del evento): sin controles encima, el plano llena todo el recuadro.
+    if (vistaPrevia) return { x: 8, top: 8, bottom: 8 };
     const w = gestures.containerRef.current?.clientWidth ?? 800;
     // En el teléfono los controles van en fila arriba: el plano se encuadra debajo de ellos.
     return w < 520 ? { x: 16, top: 68, bottom: 44 } : { x: 20, top: 20, bottom: 20 };
@@ -499,6 +507,7 @@ export function SeatMapViewer({
       if (status === 'unknown') return '#1C1C1F';
       if (status === 'blocked') return '#2A2A2E';
       if (status === 'sold' || status === 'held') return TAKEN_GRAY;
+      if (colorMode === 'ocupacion') return CHAMPANA_LIBRE;
       // «Vista»: calidad de visión del asiento sobre rampa neutra.
       const score = heatMode === 'view' ? sightlineBySeat?.get(seat.id) : undefined;
       if (typeof score === 'number') {
@@ -507,7 +516,7 @@ export function SeatMapViewer({
       }
       return zoneTone(seat.sectionId);
     },
-    [seats, zoneTone, heatMode, sightlineBySeat]
+    [seats, zoneTone, heatMode, sightlineBySeat, colorMode]
   );
 
   /**
@@ -576,7 +585,10 @@ export function SeatMapViewer({
         shape,
         // Alejado: color de la zona si hay lugar (se apaga un poco conforme se llena, sin perder el tono de la
         // lista «Zonas») y gris cuando está agotada.
-        fill: mixColor(zoneTone(shape.id), TAKEN_GRAY, occupancy >= 1 ? 1 : occupancy * 0.4),
+        fill:
+          colorMode === 'ocupacion'
+            ? mixColor(CHAMPANA_LIBRE, TAKEN_GRAY, occupancy >= 1 ? 1 : occupancy * 0.9)
+            : mixColor(zoneTone(shape.id), TAKEN_GRAY, occupancy >= 1 ? 1 : occupancy * 0.4),
         outline: sectionFilter === shape.id ? '#FFFFFF' : '#000000',
         dimmed,
         // «Gradería 2do nivel · 204» se rotula «204»: decenas de secciones no caben con nombre.
@@ -603,6 +615,7 @@ export function SeatMapViewer({
     sectionFilter,
     sectionMeta,
     offers,
+    colorMode,
   ]);
 
   // ---------------------------------------------------------------------------
@@ -633,6 +646,7 @@ export function SeatMapViewer({
     focusedIndex,
     conflictIndexes,
     accessibleOnly,
+    vistaPrevia,
   });
   drawRef.current = {
     rowEnds,
@@ -646,6 +660,7 @@ export function SeatMapViewer({
     focusedIndex,
     conflictIndexes,
     accessibleOnly,
+    vistaPrevia,
   };
 
   const gesturesRef = useRef<{ requestFrame: () => void } | null>(null);
@@ -680,8 +695,9 @@ export function SeatMapViewer({
       sectionSigRef.current = sig;
       lastPaintsRef.current = st.sectionPaints;
       drawSectionLayer(sectionCtx, size, view, st.sectionPaints, {
-        // Con butacas a la vista, el nombre de la zona estorba encima de ellas: va en la lista.
-        showLabels: !showSeats,
+        // Con butacas a la vista, el nombre de la zona estorba encima de ellas: va en la lista. En la vista previa
+        // de un teléfono las placas taparían zonas enteras: la lista de debajo ya dice cuál es cuál.
+        showLabels: !showSeats && !(st.vistaPrevia && size.width < 560),
         faded: showSeats,
       });
     }
@@ -751,6 +767,7 @@ export function SeatMapViewer({
     onHoverEnd: () => setFocusedIndex(-1),
     onScaleChange: setViewScale,
     onPanningChange: setPanning,
+    soloToque: vistaPrevia,
   });
   gesturesRef.current = gestures;
 
@@ -949,7 +966,16 @@ export function SeatMapViewer({
   useEffect(() => {
     gestures.requestFrame();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [feed.version, sectionPaints, focusedIndex, selectedSet, accessibleOnly, heatMode, priceCap]);
+  }, [
+    feed.version,
+    sectionPaints,
+    focusedIndex,
+    selectedSet,
+    accessibleOnly,
+    heatMode,
+    priceCap,
+    colorMode,
+  ]);
 
   // Butaca perdida en un 409: se centra, late y se anuncia.
   useEffect(() => {
@@ -1328,7 +1354,7 @@ export function SeatMapViewer({
         </div>
       )}
 
-      {compact ? (
+      {compact && !vistaPrevia ? (
         <div className={styles.floatAnchor}>
           <div className={styles.floatStack} role="toolbar" aria-label="Controles del mapa">
             <button
@@ -1835,6 +1861,8 @@ export function SeatMapViewer({
  */
 /** Butaca ocupada (regla de Adam, 14-12-2026: lo ocupado en gris, lo libre con el color de su zona). */
 const TAKEN_GRAY = '#3F3F45';
+/** Libre en el modo «Ocupación»: el champaña de la marca. */
+const CHAMPANA_LIBRE = '#F3E2BF';
 
 function LegendMark({
   kind,

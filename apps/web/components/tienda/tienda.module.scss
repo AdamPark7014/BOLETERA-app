@@ -340,3 +340,34 @@
   font-family: var(--tv-f-d);
   font-stretch: 112%;
 }
+
+// Iconos de módulo v5 (3D): las dos versiones van en el DOM y el tema activo muestra la suya.
+.icoMod {
+  display: inline-grid;
+  flex: none;
+
+  img {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .icoOscuro {
+    display: none;
+  }
+
+  &[data-fijo='oscuro'] .icoOscuro {
+    display: block;
+  }
+}
+
+:global(html[data-bt-tema='oscuro']) .icoMod:not([data-fijo]) {
+  .icoClaro {
+    display: none;
+  }
+
+  .icoOscuro {
+    display: block;
+  }
+}

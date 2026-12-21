@@ -32,6 +32,11 @@ export type GestureOptions = {
   /** Escala publicada a React, como mucho cada 120 ms. */
   onScaleChange?: (scale: number) => void;
   onPanningChange?: (panning: boolean) => void;
+  /**
+   * Vista previa: solo el toque cuenta. No hay arrastre, pellizco ni rueda, así la página sigue desplazándose cuando
+   * el dedo o el cursor pasan por encima del plano.
+   */
+  soloToque?: boolean;
 };
 
 export type GestureController = {
@@ -305,6 +310,7 @@ export function useMapGestures(options: GestureOptions): GestureController {
       prev.x = e.clientX;
       prev.y = e.clientY;
       moved += Math.hypot(dx, dy);
+      if (optsRef.current.soloToque) return;
 
       const view = viewRef.current;
       if (pointers.size >= 2) {
@@ -340,6 +346,11 @@ export function useMapGestures(options: GestureOptions): GestureController {
       if (!pointers.has(e.pointerId)) return;
       pointers.delete(e.pointerId);
       el.releasePointerCapture?.(e.pointerId);
+      // El navegador se quedó con el gesto (p. ej. empezó a desplazar la página): no fue un toque.
+      if (e.type === 'pointercancel') {
+        if (pointers.size === 0) setPanning(false);
+        return;
+      }
       if (pointers.size === 1) {
         pinchDist = 0;
         return;
@@ -392,7 +403,7 @@ export function useMapGestures(options: GestureOptions): GestureController {
     el.addEventListener('pointerup', endPointer);
     el.addEventListener('pointercancel', endPointer);
     el.addEventListener('pointerleave', onPointerLeave);
-    el.addEventListener('wheel', onWheel, { passive: false });
+    if (!optsRef.current.soloToque) el.addEventListener('wheel', onWheel, { passive: false });
 
     return () => {
       el.removeEventListener('pointerdown', onPointerDown);
