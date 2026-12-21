@@ -53,6 +53,8 @@ final class EventoModelo {
     /// «Mejor lugar» sin lugares juntos: los lugares están apartados pero todavía no se manda a pagar; la hoja del aviso espera la
     /// decisión («Continuar» o «Buscar otra zona»). Cambiar zona o cantidad, o salir de la ficha, los suelta.
     var sinJuntos: SinJuntos?
+    /// Sube cada vez que «Buscar otra zona» termina de cerrar su hoja: la ficha lleva a la persona a la lista de zonas (o al mapa).
+    private(set) var pulsoOtraZona = 0
     /// Lo que se eligió en la hoja del aviso; la ficha lo atiende cuando la hoja termina de cerrarse (`atenderDecisionDelAviso`), para
     /// no empujar el pago ni abrir otra pantalla mientras la hoja todavía se está yendo.
     @ObservationIgnored private var decisionDelAviso: (decision: DecisionSinJuntos, apartado: CompraApartado)?
@@ -593,7 +595,10 @@ final class EventoModelo {
     func atenderDecisionDelAviso() -> DecisionSinJuntos? {
         guard let elegida = decisionDelAviso else { return nil }
         decisionDelAviso = nil
-        if elegida.decision == .pagar { irAPago = elegida.apartado }
+        switch elegida.decision {
+        case .pagar: irAPago = elegida.apartado
+        case .otraZona: pulsoOtraZona += 1
+        }
         return elegida.decision
     }
 

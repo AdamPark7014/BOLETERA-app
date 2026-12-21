@@ -923,6 +923,7 @@ struct V4EventoBarraAccion: View {
         ) {
             Task { await modelo.apartar(api: sesion.comprador) }
         }
+        .accessibilityIdentifier("ficha.apartar")
     }
 
     /// Lugares ya apartados: cuenta atrás y salida al pago.

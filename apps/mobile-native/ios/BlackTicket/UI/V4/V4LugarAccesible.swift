@@ -19,11 +19,10 @@ struct EventoLugarAccesible: View {
             abierta = true
         } label: {
             HStack(spacing: V4Espacio.s3) {
-                Image(systemName: "figure.roll")
-                    .font(.system(size: 20, weight: .semibold))
+                // Silla de ruedas con el trazo del catálogo (dibujo propio, igual que en Android: `V4Gl.Wheelchair`).
+                V4Glifo("wheelchair", .negrita, tam: 24)
                     .foregroundStyle(c.goldText)
                     .frame(width: 28)
-                    .accessibilityHidden(true)
                 Text("Necesito un lugar accesible")
                     .font(V4Rol.fuerte.font)
                     .foregroundStyle(c.tx)
@@ -227,10 +226,8 @@ struct V4ListaDeLugaresHoja: View {
                     .foregroundStyle(c.tx)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if lugar.accesible {
-                    Image(systemName: "figure.roll")
-                        .font(.system(size: 16, weight: .semibold))
+                    V4Glifo("wheelchair", .negrita, tam: 18)
                         .foregroundStyle(c.goldText)
-                        .accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, V4Espacio.s4)

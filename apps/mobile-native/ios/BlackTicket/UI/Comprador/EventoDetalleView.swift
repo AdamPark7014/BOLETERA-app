@@ -72,7 +72,7 @@ struct EventoDetalleView: View {
                 )
             }
             // «Mejor lugar» sin lugares juntos: se avisa antes de pagar. Al cerrarse la hoja se atiende lo que se eligió.
-            .sheet(item: $modelo.sinJuntos, onDismiss: { atenderElAviso() }) { (pendiente: SinJuntos) in
+            .sheet(item: $modelo.sinJuntos, onDismiss: { _ = modelo.atenderDecisionDelAviso() }) { (pendiente: SinJuntos) in
                 V4SinJuntosHoja(
                     pendiente: pendiente,
                     alContinuar: { modelo.continuarSinJuntos() },
@@ -81,11 +81,6 @@ struct EventoDetalleView: View {
             }
             // Salir de la ficha con el aviso abierto suelta los lugares (si no, quedarían apartados hasta vencer).
             .onDisappear { modelo.liberarSinJuntosSiHay() }
-    }
-
-    /// La hoja del aviso se cerró: «Continuar» abre el pago (lo hace el modelo) y «Buscar otra zona» lleva a la lista de zonas.
-    private func atenderElAviso() {
-        if modelo.atenderDecisionDelAviso() == .otraZona { pulsoElegirBoletos += 1 }
     }
 
     @ViewBuilder
@@ -348,7 +343,7 @@ struct EventoContenido: View {
                     // la tarjeta, la leyenda y los controles caen en la misma pantalla (el alto del plano ya los cuenta).
                     if mapaALaVista { traerAlMapa(lector, destino: MapaDeFicha.idDelMapa, ancla: .top) }
                 }
-                .onChange(of: pulsoElegirBoletos) { _, _ in
+                .onChange(of: pulsoElegirBoletos + modelo.pulsoOtraZona) { _, _ in
                     // Teléfono vertical (v4): «Elegir lugares» abre el mapa a pantalla completa (donde se eligen zona y asientos).
                     if usaHeroe && puedeAbrirMapaCompleto {
                         mapaCompleto = true
@@ -646,7 +641,7 @@ struct EventoContenido: View {
                         .padding(.bottom, V4Espacio.s6)
                     }
                     .scrollIndicators(.hidden)
-                    .onChange(of: pulsoElegirBoletos) { _, _ in
+                    .onChange(of: pulsoElegirBoletos + modelo.pulsoOtraZona) { _, _ in
                         traerAlMapa(lector, destino: Self.idDeLasZonas, ancla: .top)
                     }
                 }
@@ -707,7 +702,7 @@ struct EventoContenido: View {
                 .safeAreaInset(edge: .top, spacing: 0) {
                     Color.clear.frame(height: 0).background(piel.v4.bg)
                 }
-                .onChange(of: pulsoElegirBoletos) { _, _ in
+                .onChange(of: pulsoElegirBoletos + modelo.pulsoOtraZona) { _, _ in
                     traerAlMapa(lector, destino: Self.idDeLasZonas, ancla: .top)
                 }
             }

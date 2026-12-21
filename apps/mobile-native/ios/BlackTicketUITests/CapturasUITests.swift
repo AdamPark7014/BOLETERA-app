@@ -561,6 +561,14 @@ final class CapturasUITests: XCTestCase {
                         pausa(2.5)
                         flujoDelMapa()
                         volver()
+                        // «No hay lugares juntos» y «Necesito un lugar accesible» (zona «Mezanine» del seed): ficha recién abierta.
+                        if tocarTexto("Gala en el Foro", espera: 8) {
+                            pausa(2.5)
+                            flujoDeLugaresJuntosYAccesible()
+                            volver()
+                        } else {
+                            omitir("lugares-juntos: no se pudo volver a abrir «Gala en el Foro»")
+                        }
                     } else {
                         omitir("mapa: la búsqueda «gala» no mostró «Gala en el Foro»")
                         volcar("sin-gala")
