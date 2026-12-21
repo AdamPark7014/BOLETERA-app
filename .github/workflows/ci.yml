@@ -106,6 +106,17 @@ jobs:
       - name: Tests
         run: pnpm exec turbo run test -- --passWithNoTests
 
+      # Dos órdenes con los mismos apartados solo se prueban con dos conexiones a un Postgres de verdad: la prueba se
+      # salta sin HOLD_CLAIM_DB_URL, así que aquí se le da una base desechable (nombre `_test`) con las migraciones.
+      - name: Carrera de dos órdenes (reclamo de apartados, Postgres real)
+        env:
+          HOLD_CLAIM_DB_URL: postgresql://postgres:postgres@localhost:5432/boletera_claim_test?schema=public
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -d boletera -v ON_ERROR_STOP=1 \
+            -c 'DROP DATABASE IF EXISTS boletera_claim_test' -c 'CREATE DATABASE boletera_claim_test'
+          DATABASE_URL="$HOLD_CLAIM_DB_URL" pnpm --filter @boletera/database exec prisma migrate deploy
+          pnpm --filter @boletera/api exec jest --runInBand orders.hold-claim.db
+
       # Los 11 escenarios de `e2e/load/` necesitan el API arriba y cientos de
       # compradores simultáneos: no caben en este pipeline. Lo que sí cabe —y es
       # lo que de verdad los estaba pudriendo— es comprobar que siguen siendo
