@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { createHmac } from 'node:crypto';
 import { PrismaClient } from '../../packages/database/generated/client/index.js';
+import { requerir } from './_credenciales.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 for (const line of readFileSync(resolve(repoRoot, '.env'), 'utf8').split(/\r?\n/)) {
@@ -49,7 +50,7 @@ const qrDe = (keyHex, ticketId, eventId, nowMs = Date.now()) =>
         .slice(0, 32),
   });
 
-async function login(email, password = 'Admin123!') {
+async function login(email, password) {
   const r = await fetch(`${API}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -134,9 +135,10 @@ async function main() {
   console.log(`  boleto ${ticket.code}`);
   console.log(`  de ${dueño.email} → ${destinatario.email}\n`);
 
-  const tokenDueño = await login(dueño.email);
-  const tokenDest = await login(destinatario.email);
-  const tokenStaff = await login('admin@demo.boletera.com');
+  const claveComprador = requerir('E2E_CUSTOMER_PASSWORD');
+  const tokenDueño = await login(dueño.email, claveComprador);
+  const tokenDest = await login(destinatario.email, claveComprador);
+  const tokenStaff = await login(requerir('E2E_STAFF_EMAIL'), requerir('E2E_STAFF_PASSWORD'));
 
   // --- la clave que YA tiene el teléfono del que regala ----------------------
   const wRes = await fetch(`${API}/orders/${ticket.orderItem.order.publicId}/wallet`, {

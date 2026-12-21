@@ -26,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { PrismaClient } from '../../packages/database/generated/client/index.js';
+import { requerir } from './_credenciales.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 for (const line of readFileSync(resolve(repoRoot, '.env'), 'utf8').split(/\r?\n/)) {
@@ -101,7 +102,7 @@ function canonicalize(value) {
 async function main() {
   console.log(`\nDivulgación previa PROFECO · ${API}\n`);
 
-  const token = await login('admin@demo.boletera.com', 'Admin123!');
+  const token = await login(requerir('E2E_STAFF_EMAIL'), requerir('E2E_STAFF_PASSWORD'));
   const auth = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 
   const org = await prisma.organization.findFirst();

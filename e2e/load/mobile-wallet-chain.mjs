@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { PrismaClient } from '../../packages/database/generated/client/index.js';
+import { requerir } from './_credenciales.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 for (const line of readFileSync(resolve(repoRoot, '.env'), 'utf8').split(/\r?\n/)) {
@@ -22,8 +23,8 @@ const prisma = new PrismaClient();
 
 const API = process.env.API_URL ?? 'http://127.0.0.1:4000/api/v1';
 const ORDEN = process.env.ORDEN ?? 'ORD-0001008';
-const EMAIL = process.env.EMAIL ?? 'cliente.142@demo.boletera.mx';
-const PASS = process.env.PASS ?? 'Admin123!';
+const EMAIL = requerir('E2E_CUSTOMER_EMAIL');
+const PASS = requerir('E2E_CUSTOMER_PASSWORD');
 
 const checks = [];
 const check = (n, ok, d = '') => {
@@ -64,7 +65,10 @@ async function main() {
   const staffRes = await fetch(`${API}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'admin@demo.boletera.com', password: 'Admin123!' }),
+    body: JSON.stringify({
+      email: requerir('E2E_STAFF_EMAIL'),
+      password: requerir('E2E_STAFF_PASSWORD'),
+    }),
   });
   const staff = (await staffRes.json()).accessToken;
   check('el personal de puerta inicia sesión', Boolean(staff));
