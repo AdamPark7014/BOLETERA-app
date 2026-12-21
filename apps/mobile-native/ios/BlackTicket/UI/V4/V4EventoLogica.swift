@@ -84,6 +84,14 @@ enum V4EventoLogica {
 
     /// Los niveles de la leyenda, del más caro al más barato. Los lugares libres salen de las ofertas; la capacidad, de los asientos
     /// del mapa. Sin mapa no hay barra: solo precio y cuántos quedan.
+    /// Los niveles del evento, del más caro al más barato (el orden de la leyenda y de los chips del plano).
+    static func nivelesOrdenados(_ ofertas: [Oferta]) -> [CompradorNivel] {
+        CompradorLogica.agruparZonas(ofertas).sorted { (a: CompradorNivel, b: CompradorNivel) -> Bool in
+            if a.desde != b.desde { return a.desde > b.desde }
+            return a.nombre < b.nombre
+        }
+    }
+
     static func niveles(ofertas: [Oferta], zonas: MapaZonas?) -> [V4NivelLeyenda] {
         var capacidadPorOferta: [String: Int] = [:]
         if let zonas {
@@ -92,10 +100,7 @@ enum V4EventoLogica {
                 capacidadPorOferta[id, default: 0] += n
             }
         }
-        let ordenados: [CompradorNivel] = CompradorLogica.agruparZonas(ofertas).sorted { (a: CompradorNivel, b: CompradorNivel) -> Bool in
-            if a.desde != b.desde { return a.desde > b.desde }
-            return a.nombre < b.nombre
-        }
+        let ordenados: [CompradorNivel] = nivelesOrdenados(ofertas)
         return ordenados.enumerated().map { (item: (offset: Int, element: CompradorNivel)) -> V4NivelLeyenda in
             let nivel: CompradorNivel = item.element
             let ofertasDelNivel: [Oferta] = nivel.zonas.map { (z: CompradorZona) -> Oferta in z.oferta }

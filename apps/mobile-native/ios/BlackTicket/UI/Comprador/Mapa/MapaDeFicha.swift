@@ -58,7 +58,7 @@ struct MapaDeFicha: View {
             }
             if en3D {
                 // En la pantalla completa los controles (capas, restablecer, vecinos) van fuera del recinto, en la pantalla dueña.
-                Mapa3DDeFicha(modelo: modelo, alto: altoDelMapa, esPantallaCompleta: enPantallaCompleta, conControles: !enPantallaCompleta, esquinas: !enPantallaCompleta)
+                Mapa3DDeFicha(modelo: modelo, alto: altoDelMapa, esPantallaCompleta: enPantallaCompleta, conControles: !enPantallaCompleta, esquinas: true)
             } else {
                 plano(alto: altoDelMapa)
             }

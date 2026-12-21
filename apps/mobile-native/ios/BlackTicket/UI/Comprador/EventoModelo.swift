@@ -295,10 +295,11 @@ final class EventoModelo {
         zonasMapa = nil
         pintura = nil
         let ofertas: [Oferta] = evento.offers
+        let paleta: [UInt32] = V4Tinte.rampaDelPlano(matiz: evento.artwork?.matiz)
         tareaMapa = Task { [weak self] in
             let leido: MapaListo? = await Task.detached(priority: .userInitiated) { () -> MapaListo? in
                 guard let mapa = parseMapaDeFicha(datos: datos) else { return nil }
-                let zonas = ZonasMapa.construir(mapa, ofertas: ofertas, paleta: PaletaMapa.oro)
+                let zonas = ZonasMapa.construir(mapa, ofertas: ofertas, paleta: paleta)
                 return MapaListo(mapa: mapa, zonas: zonas, pintura: PinturaMapa(mapa: mapa, zonas: zonas))
             }.value
             guard let self, !Task.isCancelled, self.mapaUi.eventId == eventId else { return }
@@ -316,9 +317,11 @@ final class EventoModelo {
     /// Las ofertas cambiaron (cupo, agotada, precio): las zonas del mapa se vuelven a unir a ellas.
     private func armarVistaDelMapa(_ mapa: MapaRecinto, ofertas: [Oferta], eventId: String) {
         tareaMapa?.cancel()
+        // Las zonas del plano llevan el matiz del evento (el mismo del arte); sin él, el champaña de la marca.
+        let paleta: [UInt32] = V4Tinte.rampaDelPlano(matiz: evento?.artwork?.matiz)
         tareaMapa = Task { [weak self] in
             let vista: MapaListo = await Task.detached(priority: .userInitiated) { () -> MapaListo in
-                let zonas = ZonasMapa.construir(mapa, ofertas: ofertas, paleta: PaletaMapa.oro)
+                let zonas = ZonasMapa.construir(mapa, ofertas: ofertas, paleta: paleta)
                 return MapaListo(mapa: mapa, zonas: zonas, pintura: PinturaMapa(mapa: mapa, zonas: zonas))
             }.value
             guard let self, !Task.isCancelled, self.mapaUi.eventId == eventId else { return }

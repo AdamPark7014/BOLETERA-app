@@ -224,6 +224,49 @@ struct V4Tinte: Equatable {
     }
 }
 
+extension V4Tinte {
+    /// La rampa del plano de «Elegir lugares», de la zona más barata a la más cara, en colores `0xRRGGBB` (el plano se dibuja con
+    /// enteros). El lienzo del plano es siempre oscuro, así que usa la fórmula de Noche aunque la pantalla sea clara. Sin matiz, el de la marca.
+    static func rampaDelPlano(matiz: Double?) -> [UInt32] {
+        let t: V4Tinte = V4Tinte(matiz: matiz, oscuro: true)
+        return [
+            hex(matiz: t.matiz, 0.40, 0.28), hex(matiz: t.matiz, 0.56, 0.42),
+            hex(matiz: t.matiz, 0.70, 0.58), hex(matiz: t.matiz, 0.86, 0.74),
+        ]
+    }
+
+    /// HSL → `0xRRGGBB` (mismas cuentas que `Color(matiz:_:_:)`).
+    static func hex(matiz h: Double, _ s: Double, _ l: Double) -> UInt32 {
+        let hh: Double = ((h.truncatingRemainder(dividingBy: 360)) + 360).truncatingRemainder(dividingBy: 360) / 60
+        let c: Double = (1 - abs(2 * l - 1)) * s
+        let x: Double = c * (1 - abs(hh.truncatingRemainder(dividingBy: 2) - 1))
+        var r: Double = 0
+        var g: Double = 0
+        var b: Double = 0
+        switch hh {
+        case 0..<1: r = c; g = x
+        case 1..<2: r = x; g = c
+        case 2..<3: g = c; b = x
+        case 3..<4: g = x; b = c
+        case 4..<5: r = x; b = c
+        default: r = c; b = x
+        }
+        let m: Double = l - c / 2
+        func byte(_ v: Double) -> UInt32 { UInt32(min(255, max(0, ((v + m) * 255).rounded()))) }
+        return (byte(r) << 16) | (byte(g) << 8) | byte(b)
+    }
+}
+
+/// El color de una zona del plano (el plano las guarda como enteros `0xRRGGBB`): los chips de zona pintan lo mismo que el plano.
+enum V4Plano {
+    static func color(_ hex: UInt32) -> Color { Color(hex: hex) }
+}
+
+/// La capa «Ocupación» del 3D: de verde (casi vacía) a rojo (casi llena), las mismas paradas que pinta el visor.
+enum V4Ocupacion {
+    static let paradas: [Color] = [Color(hex: 0x2F855A), Color(hex: 0xA3A32C), Color(hex: 0xC2410C), Color(hex: 0xBE123C)]
+}
+
 private struct V4TinteClave: EnvironmentKey {
     static let defaultValue: V4Tinte = V4Tinte(oscuro: false)
 }

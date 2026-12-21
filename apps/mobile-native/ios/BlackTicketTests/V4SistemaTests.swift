@@ -344,4 +344,90 @@ final class V4SistemaTests: XCTestCase {
         XCTAssertEqual(nivel(1, 100).textoLibres, "1 libre")
         XCTAssertEqual(nivel(1234, 5000).textoLibres, "1,234 libres")
     }
+
+    // MARK: Elegir lugares (marco, chips, capa Ocupación, defecto 2)
+
+    private func eventoDeVariasZonas() throws -> EventoCatalogo {
+        try evento(
+            """
+            {"id":"ev10","slug":"x","title":"Evento","startsAt":"2027-02-28T03:00:00.000Z","venue":{"name":"V","city":"C"},"minPriceAllIn":300,
+             "offers":[
+               {"id":"o1","name":"Balcón","zone":"Balcón","basePrice":250,"allInPrice":300,"remainingQuantity":120,"isAvailable":true},
+               {"id":"o2","name":"Luneta · 1","zone":"Luneta","basePrice":900,"allInPrice":1080,"remainingQuantity":0,"isAvailable":true},
+               {"id":"o3","name":"Luneta · 2","zone":"Luneta","basePrice":950,"allInPrice":1140,"remainingQuantity":5,"isAvailable":true},
+               {"id":"o4","name":"Platea","zone":"Platea","basePrice":500,"allInPrice":600,"remainingQuantity":0,"isAvailable":true}]}
+            """)
+    }
+
+    func testLosChipsDeZonaVanDelMasCaroAlMasBaratoYElegidoSeMarca() throws {
+        let ev = try eventoDeVariasZonas()
+        let chips = V4MapaLogica.chips(ofertas: ev.offers, zonas: nil, ofertaElegidaId: "o3")
+        XCTAssertEqual(chips.map { (c: V4ChipDeZona) -> String in c.nivel.nombre }, ["Luneta", "Platea", "Balcón"])
+        XCTAssertEqual(chips.map { (c: V4ChipDeZona) -> Bool in c.elegida }, [true, false, false])
+        // La Luneta se elige por su zona CON lugares (o3), no por la agotada (o2).
+        XCTAssertEqual(chips[0].ofertaAElegir, "o3")
+        // Un nivel agotado no se puede elegir.
+        XCTAssertNil(chips[1].ofertaAElegir)
+        XCTAssertEqual(chips[2].ofertaAElegir, "o1")
+    }
+
+    func testSinZonaElegidaNingunChipVaMarcado() throws {
+        let ev = try eventoDeVariasZonas()
+        let chips = V4MapaLogica.chips(ofertas: ev.offers, zonas: nil, ofertaElegidaId: nil)
+        XCTAssertTrue(chips.allSatisfy { (c: V4ChipDeZona) -> Bool in !c.elegida })
+    }
+
+    func testLaOcupacionSoloSeDiceSiSeConocenLasDosCifrasDeTodosLosNiveles() {
+        func nivel(_ nombre: String, _ libres: Int?, _ capacidad: Int?) -> V4NivelLeyenda {
+            V4NivelLeyenda(nombre: nombre, puesto: 0, desde: 100, libres: libres, capacidad: capacidad, agotado: false)
+        }
+        let r = V4MapaLogica.ocupacion([nivel("A", 25, 100), nivel("B", 75, 100)])
+        XCTAssertEqual(r, V4ResumenOcupacion(porcentajeVendido: 50, libres: 100))
+        XCTAssertEqual(r?.texto, "50 % vendido · 100 lugares libres")
+        XCTAssertNil(V4MapaLogica.ocupacion([nivel("A", 25, 100), nivel("B", nil, 100)]), "sin cifra de un nivel no se inventa")
+        XCTAssertNil(V4MapaLogica.ocupacion([nivel("A", 25, nil)]))
+        XCTAssertNil(V4MapaLogica.ocupacion([]))
+        XCTAssertEqual(V4MapaLogica.ocupacion([nivel("A", 1, 100)])?.texto, "99 % vendido · 1 lugar libre")
+        XCTAssertEqual(V4MapaLogica.ocupacion([nivel("A", 1_204, 2_000)])?.texto, "40 % vendido · 1,204 lugares libres")
+    }
+
+    func testLaHojaNoSeApagaCuandoElSistemaLaEscondeAlEntrarADesdeTuAsiento() {
+        // Defecto 2: el sistema avisa «ya no está» (false) y la pantalla lo tomaba como «cerrada para siempre».
+        XCTAssertTrue(V4MapaLogica.hojaPuesta(actual: true, nuevo: false), "esconderla no la apaga")
+        XCTAssertTrue(V4MapaLogica.hojaPuesta(actual: false, nuevo: true))
+        XCTAssertFalse(V4MapaLogica.hojaPuesta(actual: false, nuevo: false))
+        XCTAssertTrue(V4MapaLogica.hojaPuesta(actual: true, nuevo: true))
+    }
+
+    func testLaEtiquetaDeUnAsientoEsFilaYNumero() {
+        let a = AsientoElegido(id: "s1", ofertaId: "o1", zona: "Platea baja", fila: "F", numero: "11", palco: 0, x: 0, y: 0)
+        XCTAssertEqual(V4MapaLogica.etiquetaDeAsiento(a), "F 11")
+        let palco = AsientoElegido(id: "s2", ofertaId: "o1", zona: "Palco", fila: "A", numero: "3", palco: 4, x: 0, y: 0)
+        XCTAssertEqual(V4MapaLogica.etiquetaDeAsiento(palco), palco.descripcion, "un palco conserva su descripción completa")
+        let sinFila = AsientoElegido(id: "s3", ofertaId: "o1", zona: "Z", fila: " ", numero: "7", palco: 0, x: 0, y: 0)
+        XCTAssertEqual(V4MapaLogica.etiquetaDeAsiento(sinFila), sinFila.descripcion)
+    }
+
+    func testElSubtituloDeElegirLugaresNoDejaSeparadoresVacios() {
+        XCTAssertEqual(V4MapaLogica.subtitulo(titulo: "Gala", detalle: "sábado · 21:00"), "Gala · sábado · 21:00")
+        XCTAssertEqual(V4MapaLogica.subtitulo(titulo: "Gala", detalle: ""), "Gala")
+        XCTAssertEqual(V4MapaLogica.subtitulo(titulo: "", detalle: "Foro"), "Foro")
+    }
+
+    func testLaRampaDelPlanoVaDeLoOscuroAlClaroYSigueElMatizDelEvento() {
+        let azul = V4Tinte.rampaDelPlano(matiz: 215)
+        XCTAssertEqual(azul.count, 4)
+        func luz(_ hex: UInt32) -> Double {
+            let r = Double((hex >> 16) & 0xFF), g = Double((hex >> 8) & 0xFF), b = Double(hex & 0xFF)
+            return (r + g + b) / 3
+        }
+        XCTAssertTrue(luz(azul[0]) < luz(azul[1]) && luz(azul[1]) < luz(azul[2]) && luz(azul[2]) < luz(azul[3]), "de la más barata a la más cara")
+        // Un matiz azul tiene más azul que rojo; sin matiz sale el champaña de la marca (más rojo que azul).
+        XCTAssertTrue((azul[2] & 0xFF) > ((azul[2] >> 16) & 0xFF))
+        let marca = V4Tinte.rampaDelPlano(matiz: nil)
+        XCTAssertTrue(((marca[2] >> 16) & 0xFF) > (marca[2] & 0xFF))
+        XCTAssertEqual(V4Tinte.rampaDelPlano(matiz: .nan), marca, "un matiz roto cae al de la marca")
+        // Negro y blanco puros no salen de la rampa y cada color cabe en 24 bits.
+        XCTAssertTrue(azul.allSatisfy { (h: UInt32) -> Bool in h > 0 && h <= 0xFFFFFF })
+    }
 }

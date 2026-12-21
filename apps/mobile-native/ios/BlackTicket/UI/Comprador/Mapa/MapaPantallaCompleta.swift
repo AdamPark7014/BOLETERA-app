@@ -24,12 +24,13 @@ enum AlturaDeHojaDelMapa {
     static func alElegirBoletos() -> PresentationDetent { alta }
 }
 
-/// El mapa del recinto a pantalla completa, con una hoja de tres alturas debajo (la tarjeta de la zona, la lista y la barra de
-/// compra). Es la misma elección que la de la ficha: lo que se toca aquí se ve elegido allá (`EventoModelo` compartido).
+/// «Elegir lugares»: el mapa del recinto a pantalla completa con una hoja de tres alturas debajo (la tarjeta de la zona, la lista y la
+/// barra de compra). Es la misma elección que la de la ficha: lo que se toca aquí se ve elegido allá (`EventoModelo` compartido).
 ///
-/// Sin nada encima del plano: arriba va una barra con el nombre del evento y «Cerrar», y el plano deja abajo el alto de la hoja en
-/// reposo. La hoja es la del sistema (`presentationDetents` con `BtHojaAltura`): deja tocar el mapa mientras está en reposo o a
-/// media altura. Al apartar, el cobro se abre en la ficha, así que esta pantalla se cierra sola.
+/// Sistema v4: arriba, volver, «Plano · 3D» y el título; debajo del recinto, las capas del 3D y «Desde tu asiento», los chips de zona
+/// (o la leyenda de la capa «Ocupación») y la hoja con el resumen de lo elegido y la barra de compra. Nada se encima al recinto. La hoja
+/// es la del sistema (`presentationDetents` con `BtHojaAltura`): deja tocar el mapa mientras está en reposo o a media altura. Al apartar,
+/// el cobro se abre en la ficha, así que esta pantalla se cierra sola.
 @MainActor
 struct MapaPantallaCompleta: View {
     @Environment(SessionStore.self) private var sesion
@@ -52,6 +53,10 @@ struct MapaPantallaCompleta: View {
         return { (oferta: Oferta?) in espera = EsperaPeticion(oferta: oferta) }
     }
 
+    private var tinte: V4Tinte {
+        V4Tinte(matiz: (modelo.evento ?? evento).artwork?.matiz, oscuro: piel.v4.oscuro)
+    }
+
     var body: some View {
         // El control del visor es un `ObservableObject`: este puente hace que la pantalla cambie sola al entrar y salir de «Desde tu asiento».
         ConControlDelVisor(control: modelo.vista3D.control) { (control: ControlVisor3D) -> AnyView in
@@ -60,32 +65,50 @@ struct MapaPantallaCompleta: View {
     }
 
     private func pantalla(_ control: ControlVisor3D) -> some View {
+        let c: V4Colores = piel.v4
         let en3D: Bool = modelo.vista3D.activa
         let enAsiento: Bool = en3D && control.modo == .seat
+        let ofertas: [Oferta] = (modelo.evento ?? evento).offers
+        let chips: [V4ChipDeZona] = V4MapaLogica.chips(ofertas: ofertas, zonas: modelo.zonasMapa, ofertaElegidaId: modelo.ofertaId)
         return VStack(spacing: 0) {
-            cabecera(enAsiento: enAsiento, control: control)
+            cabecera(enAsiento: enAsiento, en3D: en3D, control: control)
             MapaDeFicha(
                 modelo: modelo, alto: nil, disposicion: Self.disposicion, pedirEspera: pedirEspera,
-                enPantallaCompleta: true, ocultarFilaDeVista: enAsiento
+                enPantallaCompleta: true, ocultarFilaDeVista: true
             )
-            // El 3D llena el ancho (a sangre); el plano lleva su margen. Lo que ocupa la hoja en reposo se reserva debajo.
-            .padding(.horizontal, en3D ? 0 : Esp.margen)
-            .padding(.bottom, (en3D || enAsiento) ? 0 : BtHojaAltura.reposo + Esp.s)
+            .padding(.horizontal, V4Espacio.margen)
+            .padding(.bottom, V4Espacio.s2)
             if enAsiento {
                 PanelDesdeTuAsiento(modelo: modelo, control: control)
-            } else if en3D {
-                LeyendaDelMapa3D(rango: FichaTresD.rangoDePrecios(evento.offers), alRestablecer: { control.recentrar() })
-                    .padding(.bottom, BtHojaAltura.reposo)
+            } else {
+                V4MapaCapas(
+                    control: control, en3D: en3D, conAsiento: modelo.puedeVer3D && !modelo.asientosElegidos.isEmpty,
+                    alDesdeAsiento: { desdeTuAsiento() }
+                )
+                if en3D && control.capa == CapaVisor3D.ocupacion {
+                    V4MapaLeyendaOcupacion(resumen: V4MapaLogica.ocupacion(V4EventoLogica.niveles(ofertas: ofertas, zonas: modelo.zonasMapa)))
+                } else if !chips.isEmpty {
+                    V4MapaZonasChips(chips: chips, colorDe: { (chip: V4ChipDeZona) -> Color in colorDeLaZona(chip, c) }) { (chip: V4ChipDeZona) in
+                        if let id = chip.ofertaAElegir { modelo.elegirOferta(id) }
+                    }
+                }
+                // Lo que ocupa la hoja en reposo se reserva debajo.
+                Color.clear.frame(height: BtHojaAltura.reposo)
             }
         }
-        .background(piel.fondo.ignoresSafeArea())
+        .background(c.bg.ignoresSafeArea())
+        .environment(\.v4Tinte, tinte)
         .task {
             // La hoja se pone cuando la pantalla ya terminó de abrirse; presentar las dos a la vez la deja sin abrir.
             try? await Task.sleep(for: .milliseconds(500))
             hojaPuesta = true
         }
         // En «Desde tu asiento» la hoja de abajo se va (el panel del asiento ocupa su lugar) y vuelve al regresar a la vista general.
-        .sheet(isPresented: Binding(get: { hojaPuesta && !enAsiento }, set: { (nuevo: Bool) in hojaPuesta = nuevo })) { hoja }
+        // El sistema avisa «ya no está» al esconderla: eso NO la apaga para siempre (defecto 2 de las capturas reales).
+        .sheet(isPresented: Binding<Bool>(
+            get: { () -> Bool in hojaPuesta && !enAsiento },
+            set: { (nuevo: Bool) -> Void in hojaPuesta = V4MapaLogica.hojaPuesta(actual: hojaPuesta, nuevo: nuevo) }
+        )) { hoja }
         .onChange(of: modelo.aperturasDeHoja) { _, _ in
             withAnimation(.easeOut(duration: 0.2)) { detente = AlturaDeHojaDelMapa.alTocarZona(actual: detente) }
         }
@@ -95,7 +118,7 @@ struct MapaPantallaCompleta: View {
                 detente = nuevo.asientos ? AlturaDeHojaDelMapa.alElegirAsientos() : AlturaDeHojaDelMapa.alElegirZonaDeLaLista()
             }
         }
-        // Con un asiento elegido la hoja sube a media altura: ahí está «Desde tu asiento» y lo que se va a pagar.
+        // Con un asiento elegido la hoja sube a media altura: ahí está lo que se va a pagar.
         .onChange(of: modelo.asientosElegidos.count) { anterior, nuevo in
             if nuevo > anterior, detente == AlturaDeHojaDelMapa.reposo {
                 withAnimation(.easeOut(duration: 0.2)) { detente = AlturaDeHojaDelMapa.media }
@@ -112,27 +135,48 @@ struct MapaPantallaCompleta: View {
         cerrar()
     }
 
+    /// Con asientos elegidos: verlos desde su butaca (el 3D se abre en esa vista).
+    private func desdeTuAsiento() {
+        guard let ultimo = modelo.asientosElegidos.last else { return }
+        modelo.abrir3D(api: sesion.comprador, oscuro: piel.oscura, desdeAsiento: ultimo.id)
+    }
+
+    /// El color con el que el plano pinta la zona del chip (así el chip y el plano dicen lo mismo).
+    private func colorDeLaZona(_ chip: V4ChipDeZona, _ c: V4Colores) -> Color {
+        if let zonas = modelo.zonasMapa, let id = chip.ofertaIds.first, let i = zonas.indiceDeOferta(id), i < zonas.zonas.count {
+            return V4Plano.color(zonas.zonas[i].borde)
+        }
+        return chip.nivel.agotado ? c.seatOff : tinte.zona(chip.nivel.puesto)
+    }
+
     // MARK: Cabecera
 
-    /// «Gala en el Foro» con cuándo y dónde debajo; en «Desde tu asiento», ese título y «Vista general» a la derecha.
-    private func cabecera(enAsiento: Bool, control: ControlVisor3D) -> some View {
-        let cuando: String = CompradorLogica.diaYHora(evento.startsAt)
-        let donde: String = evento.venueName ?? ""
-        let subtituloDelEvento: String = [cuando, donde].filter { (t: String) -> Bool in !t.isEmpty }.joined(separator: " · ")
-        let subtituloDelAsiento: String = [evento.title, donde].filter { (t: String) -> Bool in !t.isEmpty }.joined(separator: " · ")
+    /// «Elegir lugares» con el evento, el día y la hora debajo; en «Desde tu asiento», ese título y «Vista general» a la derecha.
+    private func cabecera(enAsiento: Bool, en3D: Bool, control: ControlVisor3D) -> some View {
+        let actual: EventoCatalogo = modelo.evento ?? evento
+        let donde: String = actual.venueName ?? ""
+        var restablecer: (() -> Void)? = nil
+        if en3D { restablecer = { control.recentrar() } }
+        let alRestablecer: (() -> Void)? = restablecer
         return Group {
             if enAsiento {
-                CabeceraDelMapaCompleto(
-                    titulo: "Desde tu asiento", subtitulo: subtituloDelAsiento,
+                V4MapaCabecera(
+                    titulo: "Desde tu asiento",
+                    subtitulo: V4MapaLogica.subtitulo(titulo: actual.title, detalle: donde),
                     alVolver: { control.verRecinto() }, alVerGeneral: { control.verRecinto() }
                 )
             } else {
-                CabeceraDelMapaCompleto(
-                    titulo: evento.title, subtitulo: subtituloDelEvento,
+                V4MapaCabecera(
+                    titulo: "Elegir lugares",
+                    subtitulo: V4MapaLogica.subtitulo(titulo: actual.title, detalle: CompradorLogica.diaYHora(actual.startsAt)),
+                    conSelector: modelo.puedeVer3D, en3D: en3D,
                     alVolver: {
                         Haptica.toque(.light)
                         cerrarTodo()
-                    }
+                    },
+                    alPlano: { modelo.vista3D.elegirPlano() },
+                    alVer3D: { modelo.abrir3D(api: sesion.comprador, oscuro: piel.oscura) },
+                    alRestablecer: alRestablecer
                 )
             }
         }
@@ -141,15 +185,10 @@ struct MapaPantallaCompleta: View {
     // MARK: La hoja
 
     private var hoja: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Esp.m) {
-                // Con asientos elegidos: verlos desde su butaca (el 3D se abre en esa vista). Va arriba de la hoja, no sobre el recinto.
-                if modelo.puedeVer3D, let ultimo = modelo.asientosElegidos.last {
-                    ChipDesdeTuAsiento {
-                        modelo.abrir3D(api: sesion.comprador, oscuro: piel.oscura, desdeAsiento: ultimo.id)
-                    }
-                    .accessibilityIdentifier("mapa.completo.desde-asiento")
-                }
+        let c: V4Colores = piel.v4
+        return ScrollView {
+            VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                V4MapaResumen(modelo: modelo)
                 PieDelMapaDeFicha(
                     modelo: modelo, conTarjeta: true, conLeyenda: true, tarjetaPrimero: true, pedirEspera: pedirEspera
                 )
@@ -158,24 +197,27 @@ struct MapaPantallaCompleta: View {
                     pedirEspera: pedirEspera
                 )
             }
-            .padding(.horizontal, Esp.margen)
-            .padding(.top, Esp.s)
-            .padding(.bottom, Esp.l)
+            .padding(.horizontal, V4Espacio.margen)
+            .padding(.top, V4Espacio.s3)
+            .padding(.bottom, V4Espacio.s6)
         }
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            EventoBarraAccion(
+            V4EventoBarraAccion(
                 modelo: modelo, evento: evento,
-                alElegirBoletos: {
+                alElegirLugares: {
                     withAnimation(.easeOut(duration: 0.2)) { detente = AlturaDeHojaDelMapa.alElegirBoletos() }
-                }
+                },
+                embebida: true
             )
         }
-        .background(piel.fondo.ignoresSafeArea())
+        .background(c.card.ignoresSafeArea())
+        .environment(\.v4Tinte, tinte)
         .presentationDetents(BtHojaAltura.detentes, selection: $detente)
         .presentationDragIndicator(.visible)
         .presentationBackgroundInteraction(.enabled(upThrough: AlturaDeHojaDelMapa.media))
-        .presentationBackground(piel.fondo)
+        .presentationBackground(c.card)
+        .presentationCornerRadius(V4Radio.xl)
         .interactiveDismissDisabled()
         .sheet(item: $espera) { (peticion: EsperaPeticion) in
             EventoListaEsperaHoja(evento: evento, oferta: peticion.oferta, cantidad: modelo.cantidad)

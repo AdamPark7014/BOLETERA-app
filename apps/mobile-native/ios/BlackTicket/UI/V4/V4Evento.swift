@@ -570,6 +570,9 @@ struct V4EventoBarraAccion: View {
     let evento: EventoCatalogo
     /// «Elegir lugares»: abre el mapa a pantalla completa (o lleva a la lista de zonas si no hay mapa).
     var alElegirLugares: () -> Void = {}
+    /// Dentro de la hoja de «Elegir lugares»: sin pastilla de vidrio ni degradado (la hoja ya es el fondo), con el padding justo para
+    /// que quepa en la altura en reposo de la hoja.
+    var embebida = false
     @State private var verDesglose = false
 
     var body: some View {
@@ -590,22 +593,26 @@ struct V4EventoBarraAccion: View {
                 }
             }
             .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-            .padding(V4Espacio.s4)
+            .padding(embebida ? 0 : V4Espacio.s4)
             .background {
-                forma.fill(.ultraThinMaterial)
-                    .overlay(forma.fill(c.glass))
-                    .overlay(forma.strokeBorder(c.glassLine, lineWidth: 1))
-                    .v4Sombra(2, radio: V4Radio.xxl - 4, c)
+                if !embebida {
+                    forma.fill(.ultraThinMaterial)
+                        .overlay(forma.fill(c.glass))
+                        .overlay(forma.strokeBorder(c.glassLine, lineWidth: 1))
+                        .v4Sombra(2, radio: V4Radio.xxl - 4, c)
+                }
             }
             .compradorAnchoLegible(Adaptable.anchoForma)
-            .padding(.horizontal, V4Espacio.s4)
-            .padding(.top, V4Espacio.s2)
-            .padding(.bottom, V4Espacio.s2)
+            .padding(.horizontal, embebida ? V4Espacio.margen : V4Espacio.s4)
+            .padding(.top, embebida ? V4Espacio.s1 : V4Espacio.s2)
+            .padding(.bottom, embebida ? V4Espacio.s1 : V4Espacio.s2)
             .frame(maxWidth: .infinity)
             .background(alignment: .bottom) {
-                LinearGradient(colors: [c.bg.opacity(0), c.bg.opacity(0.92)], startPoint: .top, endPoint: .bottom)
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
+                if !embebida {
+                    LinearGradient(colors: [c.bg.opacity(0), c.bg.opacity(0.92)], startPoint: .top, endPoint: .bottom)
+                        .ignoresSafeArea(edges: .bottom)
+                        .allowsHitTesting(false)
+                }
             }
             .sheet(isPresented: $verDesglose) {
                 if let oferta = modelo.ofertaElegida {
