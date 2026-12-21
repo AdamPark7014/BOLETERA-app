@@ -221,7 +221,7 @@ struct V4PromotorAvance: View {
                 }
             }
             .padding(.top, 6)
-            Text("De las órdenes pagadas, con los descuentos ya restados. No incluye el cargo por servicio ni las cortesías.")
+            Text("De órdenes pagadas, ya con descuentos. No incluye cargo por servicio ni cortesías.")
                 .font(V4Rol.meta.font)
                 .foregroundStyle(c.tx3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -298,7 +298,7 @@ struct V4PromotorRitmo: View {
                 Capsule(style: .continuous)
                     .fill(tinte.ev)
                     .frame(width: 16, height: 3)
-                Text("Boletos vendidos, acumulados")
+                Text("Boletos acumulados")
                     .font(Font.custom(V4Fuente.medium, size: 12.5, relativeTo: .caption))
                     .foregroundStyle(c.tx3)
                     .lineLimit(2)

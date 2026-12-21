@@ -116,9 +116,11 @@ struct PromotorRaizView: View {
         tema.icono = "circle.lefthalf.filled"
         tema.valor = V4PromotorTema.etiqueta(eligio: apariencia.eligio, elegido: apariencia.modo)
         tema.accion = { eligiendoApariencia = true }
+        // «Pantalla» va antes que «Con Black Ticket»: los renglones largos de la Sala y los Accesos quedan al final del Perfil sin
+        // esconderse bajo el título al llegar abajo.
         return [
-            GrupoPerfil(titulo: "Con Black Ticket", filas: filas),
             GrupoPerfil(titulo: "Pantalla", filas: [tema]),
+            GrupoPerfil(titulo: "Con Black Ticket", filas: filas),
         ]
     }
 
