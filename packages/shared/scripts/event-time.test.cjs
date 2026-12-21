@@ -7,6 +7,7 @@ const {
   addFieldMonths,
   dayKeyInZone,
   dayStartDaysAgo,
+  eventTimeZone,
   fieldIssue,
   fieldToInstant,
   fieldToIso,
@@ -16,6 +17,8 @@ const {
   moveInstantKeepingClock,
   resolveVenueZone,
   zoneCity,
+  zoneLabel,
+  zoneMismatch,
   zoneNote,
 } = require('../dist/event-time.js');
 
@@ -241,5 +244,59 @@ describe('dayStartDaysAgo', () => {
     // Tijuana pasa a horario de invierno el 01-nov-2026: la medianoche del 25-oct sigue en PDT (UTC-7).
     const ahora = new Date('2026-11-05T20:00:00.000Z');
     assert.equal(dayStartDaysAgo(11, TIJUANA, ahora).toISOString(), '2026-10-25T07:00:00.000Z');
+  });
+});
+
+describe('zona del evento: manda la guardada, el recinto solo avisa', () => {
+  it('eventTimeZone usa Event.timezone aunque el recinto sea de otra zona', () => {
+    assert.equal(eventTimeZone({ timezone: MX, venue: { timezone: CANCUN } }), MX);
+    assert.equal(eventTimeZone({ timezone: CANCUN, venue: { timezone: MX } }), CANCUN);
+  });
+
+  it('solo si falta o no es válida usa la del recinto y al final la de la plataforma', () => {
+    assert.equal(eventTimeZone({ timezone: null, venue: { timezone: CANCUN } }), CANCUN);
+    assert.equal(eventTimeZone({ timezone: 'No/Existe', venue: { timezone: TIJUANA } }), TIJUANA);
+    assert.equal(eventTimeZone({ timezone: '', venue: null }), MX);
+    assert.equal(eventTimeZone(null), MX);
+    assert.equal(eventTimeZone(undefined), MX);
+  });
+
+  it('zoneMismatch avisa con el texto del panel cuando las zonas no equivalen', () => {
+    const m = zoneMismatch({
+      timezone: MX,
+      venue: { timezone: CANCUN },
+      startsAt: '2027-02-27T03:00:00.000Z',
+    });
+    assert.ok(m);
+    assert.equal(m.eventZone, MX);
+    assert.equal(m.venueZone, CANCUN);
+    assert.equal(m.message, 'La hora está en zona de México y el recinto es de Cancún. Revísala.');
+    const otra = zoneMismatch({ timezone: TIJUANA, venue: { timezone: MX } });
+    assert.equal(
+      otra.message,
+      'La hora está en zona de Tijuana y el recinto es de México. Revísala.'
+    );
+  });
+
+  it('no avisa si coinciden, si faltan o si dan la misma hora con otro nombre', () => {
+    assert.equal(zoneMismatch({ timezone: MX, venue: { timezone: MX } }), null);
+    assert.equal(zoneMismatch({ timezone: MX, venue: null }), null);
+    assert.equal(zoneMismatch({ timezone: null, venue: { timezone: CANCUN } }), null);
+    // Monterrey y Ciudad de México llevan el mismo reloj todo el año desde 2022.
+    assert.equal(
+      zoneMismatch({
+        timezone: MX,
+        venue: { timezone: 'America/Monterrey' },
+        startsAt: '2027-02-27T03:00:00.000Z',
+      }),
+      null
+    );
+  });
+
+  it('zoneLabel dice México para la zona de la plataforma y la ciudad para las demás', () => {
+    assert.equal(zoneLabel(MX), 'México');
+    assert.equal(zoneLabel(null), 'México');
+    assert.equal(zoneLabel(CANCUN), 'Cancún');
+    assert.equal(zoneLabel(MADRID), 'Madrid');
   });
 });

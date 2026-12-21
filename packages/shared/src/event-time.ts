@@ -1,5 +1,10 @@
 /**
- * Fechas de un evento: se leen, se muestran y se envían en la zona horaria del RECINTO.
+ * Fechas de un evento: se leen, se muestran y se envían en la zona horaria del EVENTO (`Event.timezone`).
+ *
+ * Un evento NUEVO toma la zona de su recinto al crearse (o al cambiar de recinto). Después, la zona guardada manda en
+ * todas partes (panel, tienda, correo, PDF, manifiesto): cambiarla en silencio por la del recinto movería la hora
+ * impresa de boletos ya vendidos. Si la guardada difiere de la del recinto, `zoneMismatch` lo dice para que el panel
+ * avise y quien edita decida.
  *
  * Un campo `datetime-local` entrega «AAAA-MM-DDTHH:mm» sin zona. Antes cada pantalla lo convertía con
  * `new Date(texto)`, que lo interpreta en la zona del navegador: un operador en Madrid que programaba un show
@@ -18,6 +23,7 @@
 
 import {
   formatLocalDateTime,
+  getTimezoneOffsetMinutes,
   getZonedParts,
   isValidTimezone,
   parseLocalDateTime,
@@ -227,4 +233,64 @@ export function clockInZone(
   if (!date) return '';
   const p = getZonedParts(date, resolveVenueZone(zone));
   return `${String(p.hour).padStart(2, '0')}:${String(p.minute).padStart(2, '0')}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Zona del evento: un solo lugar para saber en qué hora se imprime y se muestra
+// ---------------------------------------------------------------------------------------------------------------
+
+export type EventZoneSource = {
+  timezone?: string | null;
+  venue?: { timezone?: string | null } | null;
+};
+
+function validZone(zone: string | null | undefined): string | null {
+  const clean = typeof zone === 'string' ? zone.trim() : '';
+  return clean && isValidTimezone(clean) ? clean : null;
+}
+
+/**
+ * Zona en la que se muestra y se imprime la hora de un evento: la guardada en el evento (`Event.timezone`). Solo si
+ * falta o no es válida se usa la del recinto y, al final, la de la plataforma. Correo, PDF, manifiesto de puerta,
+ * calendario, tienda y panel salen de aquí.
+ */
+export function eventTimeZone(event: EventZoneSource | null | undefined): string {
+  return validZone(event?.timezone) ?? validZone(event?.venue?.timezone) ?? PLATFORM_TIMEZONE;
+}
+
+/** «México» para la zona de la plataforma; para las demás, su ciudad («Cancún»). */
+export function zoneLabel(zone: string | null | undefined): string {
+  const tz = resolveVenueZone(zone);
+  return tz === PLATFORM_TIMEZONE ? 'México' : zoneCity(tz);
+}
+
+export type ZoneMismatch = {
+  eventZone: string;
+  venueZone: string;
+  /** Texto para el panel. */
+  message: string;
+};
+
+/**
+ * Avisa cuando la zona guardada en el evento NO equivale a la de su recinto (dos nombres distintos que dan la misma
+ * hora, como Ciudad de México y Monterrey, no cuentan). Se compara el desfase en el día del evento y medio año
+ * después, para no confundirse con el cambio de horario.
+ */
+export function zoneMismatch(
+  event: EventZoneSource & { startsAt?: Date | string | number | null }
+): ZoneMismatch | null {
+  const eventZone = validZone(event.timezone);
+  const venueZone = validZone(event.venue?.timezone);
+  if (!eventZone || !venueZone || eventZone === venueZone) return null;
+  const start = toDate(event.startsAt) ?? new Date();
+  const later = new Date(start.getTime() + 183 * 86_400_000);
+  const same =
+    getTimezoneOffsetMinutes(start, eventZone) === getTimezoneOffsetMinutes(start, venueZone) &&
+    getTimezoneOffsetMinutes(later, eventZone) === getTimezoneOffsetMinutes(later, venueZone);
+  if (same) return null;
+  return {
+    eventZone,
+    venueZone,
+    message: `La hora está en zona de ${zoneLabel(eventZone)} y el recinto es de ${zoneLabel(venueZone)}. Revísala.`,
+  };
 }
