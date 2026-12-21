@@ -69,7 +69,7 @@ export function CabezaEdicion({
             artwork={row.artwork}
             imagen={imagen}
             variante="web"
-            sizes="(max-width: 720px) 1px, 240px"
+            sizes="(max-width: 720px) 112px, 240px"
             ancho={240}
           />
         </div>
@@ -103,7 +103,7 @@ export function CabezaEdicion({
         <div className={own.cabezaAcciones}>
           <Link href={`/events/${eventId}`} className={own.botonCristal}>
             <V4Icon name="arrow-left" size={16} />
-            Volver al evento
+            Volver<span className={own.extra}> al evento</span>
           </Link>
           {puedeDuplicar ? (
             <button
@@ -113,7 +113,7 @@ export function CabezaEdicion({
               aria-expanded={duplicarAbierto}
               onClick={onDuplicar}
             >
-              Duplicar evento
+              Duplicar<span className={own.extra}> evento</span>
             </button>
           ) : null}
         </div>

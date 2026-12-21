@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { V4Button, V4Icon, V4Skeleton, V4State } from '@boletera/ui';
 import { WEB_URL } from '@/lib/web-url';
 import type { SeccionEdicion } from '../../_editar/editar-logica';
-import { BarraAccion, type EstadoBarra } from './componentes';
+import { BarraAccion, Dialogo, type EstadoBarra } from './componentes';
 import own from './edit-sections.module.scss';
 
 export type PublishCheck = {
@@ -46,9 +46,26 @@ function checkTarget(
   return null;
 }
 
-/** Los avisos del servidor traen nombres de variables y de campos internos; quien crea el evento no los usa. */
+/** «4 aviso(s) de geometría» / «4 avisos en el mapa» dicho como lo ve quien arma el evento. */
+function avisosDelPlano(texto: string): string {
+  return texto.replace(
+    /(\d+)\s+(?:aviso\(s\)\s+de geometría|avisos?\s+en el mapa)/i,
+    (_, n: string) => `${n} ${n === '1' ? 'detalle' : 'detalles'} por revisar en el plano`
+  );
+}
+
+/**
+ * Los avisos del servidor traen nombres de variables y de campos internos, y mandan a «pestañas» que en esta pantalla
+ * no existen; aquí se dicen con las palabras y los lugares de este panel.
+ */
 function plainDetail(check: PublishCheck): string | undefined {
+  if (check.id === 'channels' && check.status !== 'ok') {
+    return 'Reparte el 100 % entre web, taquilla y API en «Canales», dentro del evento (no en Editar). El botón te lleva ahí.';
+  }
   if (!check.detail) return undefined;
+  if (check.id === 'map' && /layout/i.test(check.detail)) {
+    return 'El plano del recinto todavía no está publicado. Ábrelo con «Ver el plano».';
+  }
   if (/[A-Z]{3,}_[A-Z_]{3,}|metadata\./.test(check.detail)) return undefined;
   // El servidor nombra el campo técnico; para quien edita es la explicación de la pestaña Datos.
   return check.detail.replace(/\s*\(capacityExplanation\)/, ' en la pestaña Datos');
@@ -61,7 +78,18 @@ function plainMessage(check: PublishCheck): string {
   if (check.id === 'refund' && /metadata/i.test(check.message + (check.detail ?? ''))) {
     return 'Se puede reembolsar, pero no hay reglas de reembolso por escrito.';
   }
+  if (check.id === 'map') return avisosDelPlano(check.message);
   return check.message;
+}
+
+/** Los dos números del aviso de cupo, tal como los dice el servidor: lo que hay y lo que quedaría. */
+function numerosDelCupo(check: PublishCheck): { actual: string | null; nuevo: string | null } {
+  const actual = /cupo declarado \(([\d.,]+)\)/i.exec(check.message)?.[1] ?? null;
+  const nuevo =
+    /([\d.,]+)\s*butacas/i.exec(check.action?.label ?? '')?.[1] ??
+    /butacas del mapa \(([\d.,]+)\)/i.exec(check.message)?.[1] ??
+    null;
+  return { actual, nuevo };
 }
 
 const ESTADO_TEXTO = { ok: 'Listo', warning: 'Aviso', blocker: 'Falta' } as const;
@@ -99,6 +127,10 @@ export function PublicarPanel({
   puedePublicar: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
+  // Igualar el cupo cambia un número que el promotor escribió: antes se le dicen los dos.
+  const [igualar, setIgualar] = useState<{ actual: string | null; nuevo: string | null } | null>(
+    null
+  );
   // Un segundo toque rápido no lanza otra publicación: el candado se cierra en el mismo instante del toque.
   const candado = useRef(false);
 
@@ -215,7 +247,7 @@ export function PublicarPanel({
                   <V4Button
                     variant="secondary"
                     size="sm"
-                    onClick={onSyncCapacity}
+                    onClick={() => setIgualar(numerosDelCupo(check))}
                     disabled={saving}
                   >
                     {check.action.label}
@@ -283,6 +315,52 @@ export function PublicarPanel({
           )
         ) : null}
       </BarraAccion>
+
+      {igualar ? (
+        <Dialogo
+          titulo="¿Igualar el cupo al mapa?"
+          descripcion={
+            igualar.actual && igualar.nuevo
+              ? `El cupo del evento cambia de ${igualar.actual} a ${igualar.nuevo} boletos, que son las butacas del mapa.`
+              : 'El cupo del evento pasa a ser el número de butacas del mapa.'
+          }
+          onCerrar={() => setIgualar(null)}
+          pie={
+            <>
+              <V4Button variant="ghost" onClick={() => setIgualar(null)} data-foco="">
+                Cancelar
+              </V4Button>
+              <V4Button
+                variant="primary"
+                onClick={() => {
+                  setIgualar(null);
+                  onSyncCapacity();
+                }}
+              >
+                {igualar.nuevo ? `Igualar a ${igualar.nuevo}` : 'Igualar cupo'}
+              </V4Button>
+            </>
+          }
+        >
+          {igualar.actual && igualar.nuevo ? (
+            <dl className={own.cambioCupo}>
+              <div>
+                <dt>Ahora</dt>
+                <dd>{igualar.actual}</dd>
+              </div>
+              <V4Icon name="arrow-right" size={20} />
+              <div>
+                <dt>Quedaría</dt>
+                <dd>{igualar.nuevo}</dd>
+              </div>
+            </dl>
+          ) : null}
+          <p className={own.dialogoNota}>
+            Si vender menos que el mapa es a propósito, deja el cupo como está y explica la
+            diferencia en la pestaña Datos (mínimo 20 caracteres).
+          </p>
+        </Dialogo>
+      ) : null}
     </div>
   );
 }
