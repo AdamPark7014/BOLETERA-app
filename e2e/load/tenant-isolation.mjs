@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { PrismaClient } from '../../packages/database/generated/client/index.js';
+import { randomBytes } from 'node:crypto';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 for (const line of readFileSync(resolve(repoRoot, '.env'), 'utf8').split(/\r?\n/)) {
@@ -126,7 +127,8 @@ async function seedTenant(tag) {
 /** Cajero de una organización concreta. El rol se eleva ANTES de iniciar sesión. */
 async function cashierFor(orgId, tag) {
   const email = `cajero-${tag}-${stamp}@iso.local`;
-  const password = 'Iso-Test-2026!';
+  // Cuenta desechable: clave aleatoria por corrida, nunca escrita en el repo.
+  const password = `Pr-${randomBytes(9).toString('hex')}-Aa1!`;
   await fetch(`${API}/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -17,6 +17,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
 import {
   PrismaClient,
   HoldStatus,
@@ -133,7 +134,8 @@ async function seed() {
 
 async function authenticateCashier(orgId) {
   const email = `cajero-${stamp}@concurrent-hold.local`;
-  const password = 'Concurrent-Hold-2026!';
+  // Cuenta desechable: clave aleatoria por corrida, nunca escrita en el repo.
+  const password = `Pr-${randomBytes(9).toString('hex')}-Aa1!`;
 
   const reg = await fetch(`${API}/auth/register`, {
     method: 'POST',

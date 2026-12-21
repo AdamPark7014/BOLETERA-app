@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { PrismaClient } from '../../packages/database/generated/client/index.js';
+import { randomBytes } from 'node:crypto';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 for (const line of readFileSync(resolve(repoRoot, '.env'), 'utf8').split(/\r?\n/)) {
@@ -178,7 +179,8 @@ async function seedSoldEvent(tag, ticketPrice, fees) {
 
 async function staffFor(orgId, tag) {
   const email = `admin-${tag}-${stamp}@cancel.local`;
-  const password = 'Cancel-Test-2026!';
+  // Cuenta desechable: clave aleatoria por corrida, nunca escrita en el repo.
+  const password = `Pr-${randomBytes(9).toString('hex')}-Aa1!`;
   await fetch(`${API}/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

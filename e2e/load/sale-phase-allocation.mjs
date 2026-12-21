@@ -36,6 +36,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { PrismaClient } from '../../packages/database/generated/client/index.js';
+import { randomBytes } from 'node:crypto';
 
 // Carga .env de la raíz del repo: el script se ejecuta suelto con `node`, sin
 // el arranque de Nest que normalmente resuelve la configuración. Se separa por
@@ -162,7 +163,8 @@ async function seed() {
  */
 async function authenticateCashier(orgId) {
   const email = `cajero-${stamp}@phase-alloc.local`;
-  const password = 'Phase-Alloc-Test-2026!';
+  // Cuenta desechable: clave aleatoria por corrida, nunca escrita en el repo.
+  const password = `Pr-${randomBytes(9).toString('hex')}-Aa1!`;
 
   const reg = await fetch(`${API}/auth/register`, {
     method: 'POST',
