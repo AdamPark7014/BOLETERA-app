@@ -1,0 +1,81 @@
+package mx.boletera.mobile.ui.v4
+
+import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.OfferCard
+import mx.boletera.mobile.ui.comprador.agruparZonas
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Lógica pura de la ficha v4: fecha larga, cuenta de días y la franja de precios con su disponibilidad. */
+class V4EventoLogicaTest {
+    // 20 de febrero de 2027, 12:00 en México (UTC-6 en invierno).
+    private val ahora = FormatoEquipo.parseInstante("2027-02-20T18:00:00Z")!!
+
+    private fun oferta(nombre: String, precio: Double, quedan: Int?, disponible: Boolean = true) =
+        OfferCard("id-$nombre", nombre, null, precio - 100, precio, quedan, disponible)
+
+    @Test
+    fun laFechaSaleEnLetraLargaYElDiaDeMexico() {
+        // 28 de febrero 03:00 UTC = sábado 27 a las 9:00 p. m. en México.
+        assertEquals("sábado 27 de febrero 2027", V4EventoLogica.fechaLarga("2027-02-28T03:00:00Z"))
+        assertEquals("", V4EventoLogica.fechaLarga(null))
+        assertEquals("", V4EventoLogica.fechaLarga("no es fecha"))
+    }
+
+    @Test
+    fun laHoraLlevaCuantoFalta() {
+        assertEquals("9:00 p. m. · en 7 días", V4EventoLogica.horaYProximidad("2027-02-28T03:00:00Z", ahora))
+        assertEquals("9:00 p. m. · mañana", V4EventoLogica.horaYProximidad("2027-02-22T03:00:00Z", ahora))
+        assertEquals("9:00 p. m. · hoy", V4EventoLogica.horaYProximidad("2027-02-21T03:00:00Z", ahora))
+        // Ya pasó: solo la hora, sin «hace…».
+        assertEquals("9:00 p. m.", V4EventoLogica.horaYProximidad("2027-02-10T03:00:00Z", ahora))
+        assertEquals("", V4EventoLogica.horaYProximidad(null, ahora))
+    }
+
+    @Test
+    fun laFranjaVaDeLoMasCaroALoMasBaratoConSuDisponibilidad() {
+        val niveles = agruparZonas(
+            listOf(
+                oferta("Balcón", 669.60, 89),
+                oferta("Luneta", 3090.0, 4),
+                oferta("Platea baja", 1674.0, 39),
+                oferta("Platea alta", 1116.0, 71),
+            ),
+        )
+        val franja = V4EventoLogica.nivelesDePrecio(niveles)
+        assertEquals(listOf("Luneta", "Platea baja", "Platea alta", "Balcón"), franja.map { it.nombre })
+        assertEquals(listOf(4, 39, 71, 89), franja.map { it.libres })
+        // La barra más larga es la del nivel con más lugares; la de 4 libres, la más corta pero visible.
+        assertEquals(1f, franja[3].proporcion, 0.001f)
+        assertTrue(franja[0].proporcion in 0.04f..0.1f)
+        // De lo más caro (0) a lo más barato (3) en la rampa de color.
+        assertEquals(listOf(0f, 1f, 2f, 3f), franja.map { it.posicionEnRampa })
+        assertEquals("4 libres", V4EventoLogica.textoDeLibres(franja[0]))
+        assertEquals("89 libres", V4EventoLogica.textoDeLibres(franja[3]))
+    }
+
+    @Test
+    fun noInventaCuentasNiBarrasCuandoElApiNoLasManda() {
+        val franja = V4EventoLogica.nivelesDePrecio(
+            agruparZonas(listOf(oferta("General", 500.0, null), oferta("VIP", 900.0, 1), oferta("Palco", 1500.0, 0, disponible = false))),
+        )
+        val general = franja.first { it.nombre == "General" }
+        assertNull(general.libres)
+        assertEquals(0f, general.proporcion, 0f)
+        assertEquals("", V4EventoLogica.textoDeLibres(general))
+        assertEquals("1 libre", V4EventoLogica.textoDeLibres(franja.first { it.nombre == "VIP" }))
+        val palco = franja.first { it.nombre == "Palco" }
+        assertTrue(palco.agotado)
+        assertEquals("Agotado", V4EventoLogica.textoDeLibres(palco))
+    }
+
+    @Test
+    fun unSoloNivelQuedaALaMitadDeLaRampaYSinNivelesNoHayFranja() {
+        val uno = V4EventoLogica.nivelesDePrecio(agruparZonas(listOf(oferta("General", 500.0, 120))))
+        assertEquals(1, uno.size)
+        assertEquals(1.5f, uno[0].posicionEnRampa, 0f)
+        assertTrue(V4EventoLogica.nivelesDePrecio(emptyList()).isEmpty())
+    }
+}

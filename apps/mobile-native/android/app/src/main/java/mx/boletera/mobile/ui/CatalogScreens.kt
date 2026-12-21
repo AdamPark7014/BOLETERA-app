@@ -101,6 +101,8 @@ import mx.boletera.mobile.ui.mapa.asientosDeZona
 import mx.boletera.mobile.ui.mapa.construirZonas
 import mx.boletera.mobile.ui.mapa.resumenDeAsientos
 import mx.boletera.mobile.ui.visor3d.GestosVisor3D
+import mx.boletera.mobile.ui.v4.V4Compra
+import mx.boletera.mobile.ui.v4.V4FichaEvento
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 
@@ -450,7 +452,97 @@ fun EventDetailScreen(
                 },
             )
         }
-        ContenidoCentrado {
+        // Una columna (teléfono y tableta vertical) con el mapa a la vista o el evento agotado: la ficha con el diseño v4. Los
+        // demás arreglos (dos paneles, teléfono acostado, evento sin mapa) conservan el diseño anterior hasta su turno.
+        val vistaV4 = (mapaALaVista || agotado) && !panelMapa && !telefonoAcostadoConMapa &&
+            !(dosColumnas && !(mapaALaVista && tabletaVertical)) && !(mapaALaVista && verMapa)
+        if (vistaV4) {
+            val ahoraFicha = remember { System.currentTimeMillis() }
+            val compraV4 = if (!agotado && offer != null) {
+                V4Compra(
+                    texto = if (cargando) "Apartando…" else if (letraGrande()) "Comprar · " + precio(totalPagar) else textoComprar(cantidad, totalPagar),
+                    resumen = (if (porAsiento) (if (asientos.size == 1) "1 asiento" else "${asientos.size} asientos") else FormatoEquipo.boletos(qty)) +
+                        " · " + resumenZona(niveles, offer),
+                    lineas = lineasDesglose(offer, cantidad),
+                    error = fraseSegura(error, "apartar tus lugares"),
+                    habilitado = !cargando && !busy,
+                    cargando = cargando,
+                    onComprar = {
+                        if (!busy && !cargando) {
+                            busy = true
+                            onApartar(offer, cantidad, code, mejorLugar, asientos.map { it.id })
+                            busy = false
+                        }
+                    },
+                )
+            } else null
+            val seguirRecinto: (@Composable () -> Unit)? = if (event.venueSlug != null && event.venueName != null) {
+                { BotonSeguir(TipoSeguido.RECINTO, rememberIdDeRecinto(event.venueSlug, event.venueId), event.venueName) }
+            } else null
+            val avisoVenta: (@Composable () -> Unit)? = if (agotado && ventaProxima != null) {
+                { AvisoDeVentaProxima(eventId = event.id, cuando = ventaProxima) }
+            } else null
+            val hay3D = hayVista3D(mapaUi ?: MapaUi.SinMapa, zonasMapa)
+            V4FichaEvento(
+                event = event,
+                niveles = niveles,
+                ahora = ahoraFicha,
+                guardado = guardado,
+                agotado = agotado,
+                onElegirLugares = { verMapa = true },
+                compra = compraV4,
+                desde = desde,
+                onVolver = onVolver,
+                onGuardar = onGuardar,
+                onCompartir = compartir,
+                onCalendario = { agregarAlCalendario(ctx, event) },
+                onComoLlegar = { comoLlegar(ctx, event) },
+                onFecha = onFecha,
+                onArtista = onArtista,
+                hayPuntosVenta = hayPuntosVenta,
+                onPuntosVenta = onPuntosVenta,
+                onWhatsapp = {
+                    event.supportWhatsapp?.let { wa ->
+                        val cuando = event.startsAt?.take(16)?.replace('T', ' ')
+                        abrirEnlace(ctx, whatsappUrl(wa, event.title, cuando))
+                    }
+                },
+                onReventa = onReventa,
+                onAbrirEnlace = { abrirEnlace(ctx, it) },
+                onEspera = {
+                    event.offers.firstOrNull()?.let(onEspera) ?: onEspera(OfferCard("", "General", null, 0.0, 0.0, 0, false))
+                },
+                hay3D = hay3D,
+                en3D = vista3D,
+                onEn3D = { vista3D = it },
+                vista3D = if (hay3D) {
+                    { alto ->
+                        MapaConVista3D(
+                            ui = mapaUi ?: MapaUi.SinMapa,
+                            zonas = zonasMapa,
+                            evento = event,
+                            ofertaElegidaId = offer?.id,
+                            asientosElegidos = asientos,
+                            enfoque = enfoque,
+                            maxAsientos = tope,
+                            onElegirZona = elegirDelMapa,
+                            onAsientos = elegirAsientos,
+                            onNecesitaAsientos = onNecesitaAsientos,
+                            onReintentarAsientos = onReintentarAsientos,
+                            en3D = vista3D,
+                            onEn3D = { vista3D = it },
+                            onEstados3D = onEstados3D,
+                            alto = alto,
+                            // Dentro de la página con scroll: el 3D no estorba al desplazarte hasta que tocas «Explorar en 3D».
+                            gestos = GestosVisor3D.TOCAR_PARA_EXPLORAR,
+                        )
+                    }
+                } else null,
+                avisoVentaProxima = avisoVenta,
+                seguirRecinto = seguirRecinto,
+            )
+        }
+        if (!vistaV4) ContenidoCentrado {
             if (panelMapa) {
                 Row(Modifier.fillMaxSize()) {
                     Column(
@@ -1524,4 +1616,4 @@ fun mensajeHoldError(e: Throwable): String {
 
 fun HoldResult.resumen(): String =
     if (seatLabels.isNotEmpty()) seatLabels.joinToString(", ")
-    else "${holdIds.size} lugar(es)"
+    else if (holdIds.size == 1) "1 lugar" else "${holdIds.size} lugares"
