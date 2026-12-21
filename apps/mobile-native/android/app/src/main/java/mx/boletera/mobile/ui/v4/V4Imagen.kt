@@ -4,9 +4,10 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,9 +24,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -99,25 +104,76 @@ fun V4ImagenEvento(
 @Composable
 fun rememberMatizDelEvento(arte: ArteEvento?, url: String?): Float? = rememberMatizDeArte(url, respaldo = arte?.matiz?.toFloat())
 
-/** El cartel de un evento sin imagen: filete champaña a 10 dp del borde y el nombre en Archivo ancho, centrado. */
+/**
+ * El cartel de un evento sin imagen: filete champaña cerca del borde y el nombre en Archivo ancho, centrado. NUNCA parte una palabra
+ * («Conci / erto»): mide el nombre y baja la letra hasta que la palabra más larga quepa y el nombre entero en 4 renglones; si ni a
+ * la letra mínima cabe (una miniatura), pone solo las iniciales; si faltan renglones, «…» solo al final (reglas en `V4CartelLogica`).
+ */
 @Composable
 private fun CartelTipografico(titulo: String) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .padding(10.dp)
-            .border(1.dp, V4Oro.C500.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(Modifier.padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                titulo,
-                color = Color.White.copy(alpha = 0.94f),
-                style = V4Letra.Section,
-                textAlign = TextAlign.Center,
-                maxLines = 5,
-                overflow = TextOverflow.Ellipsis,
-            )
+    val medidor = rememberTextMeasurer()
+    val densidad = LocalDensity.current
+    val color = Color.White.copy(alpha = 0.94f)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val chico = minOf(maxWidth, maxHeight) < 72.dp
+        val marco = if (chico) 4.dp else 10.dp
+        val ladoInterior = if (chico) 3.dp else 14.dp
+        val altoInterior = if (chico) 2.dp else 6.dp
+        // Lo que de verdad le queda al texto (2 dp de más por el filete): se mide con estas cifras y se pinta con ellas.
+        val anchoUtil = (maxWidth - marco * 2 - ladoInterior * 2 - 2.dp).coerceAtLeast(0.dp)
+        val altoUtil = (maxHeight - marco * 2 - altoInterior * 2 - 2.dp).coerceAtLeast(0.dp)
+        val anchoPx = with(densidad) { anchoUtil.toPx() }.toInt()
+        val altoPx = with(densidad) { altoUtil.toPx() }
+        val limpio = remember(titulo) { titulo.trim().replace(Regex("\\s+"), " ") }
+        fun estilo(tamano: Float) = V4Letra.Section.copy(fontSize = tamano.sp, lineHeight = (tamano * 1.18f).sp)
+        val plan = remember(limpio, anchoPx, altoPx, densidad.density, densidad.fontScale) {
+            if (anchoPx < 24) {
+                V4CartelLogica.Plan.Iniciales(V4CartelLogica.iniciales(limpio))
+            } else {
+                val limites = Constraints(maxWidth = anchoPx)
+                V4CartelLogica.plan(limpio, altoPx) { tamano ->
+                    val e = estilo(tamano)
+                    val todo = medidor.measure(limpio, e, constraints = limites)
+                    // Una palabra más ancha que el cuadro se parte en dos renglones: eso es justo lo que no se permite.
+                    val partida = limpio.split(' ').any { medidor.measure(it, e, constraints = limites).lineCount > 1 }
+                    V4CartelLogica.Medida(todo.lineCount, todo.size.height.toFloat(), partida)
+                }
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(marco)
+                .border(1.dp, V4Oro.C500.copy(alpha = 0.45f), RoundedCornerShape(if (chico) 6.dp else 10.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (plan) {
+                is V4CartelLogica.Plan.Nombre -> Text(
+                    limpio,
+                    color = color,
+                    style = estilo(plan.tamano),
+                    textAlign = TextAlign.Center,
+                    maxLines = plan.maxRenglones,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(anchoUtil),
+                )
+                is V4CartelLogica.Plan.Iniciales -> if (plan.texto.isNotEmpty()) {
+                    // Una o dos letras que llenan la mitad del lado menor: nunca más grandes que 24 dp ni más chicas que 10.
+                    val lado = minOf(anchoUtil, altoUtil)
+                    val tam = (lado.value * 0.5f).coerceIn(10f, 24f)
+                    Text(
+                        plan.texto,
+                        color = color,
+                        style = V4Letra.Section.copy(
+                            fontSize = with(densidad) { tam.dp.toSp() },
+                            lineHeight = with(densidad) { (tam * 1.2f).dp.toSp() },
+                        ),
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
         }
     }
 }
