@@ -1,0 +1,999 @@
+#!/usr/bin/env python3
+"""Recorrido de capturas REALES de la app de Android (emulador de 1080x2400, tema Noche, API real del runner).
+
+Uso:  python3 capturas.py <perfil>        con perfil = comprador | compra | admin | promotor | taquilla | puerta
+
+Lo lanza `capturas-android.sh` dentro del emulador de `.github/workflows/android-capturas.yml`. No cambia la app: la
+maneja por fuera (adb + uiautomator) igual que lo haría una persona. Las contraseñas de las cuentas de prueba se
+inventan en el runner (BT_CLAVE, enmascarada) y nunca se imprimen.
+
+Cada captura se guarda solo si apareció un elemento propio de su pantalla (ver `capturas_lib.Pantalla.captura`).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from capturas_lib import Paso, Pantalla, ahora, log, nz, sh  # noqa: E402
+
+CLAVE = os.environ.get("BT_CLAVE", "")
+DOMINIO = os.environ.get("CI_SEED_DOMINIO", "ci.example.com")
+API = "http://127.0.0.1:4001/api/v1"
+BARRA = {"ymin": 0.85}
+
+CUENTAS = {
+    "comprador": "comprador",
+    "admin": "admin",
+    "promotor": "promotor",
+    "taquilla": "taquilla",
+    "puerta": "scanner",
+}
+
+# Lo primero que se ve ya dentro de cada app (sirve para saber que el inicio de sesión funcionó).
+HOME = {
+    # Si hay un boleto de un evento en menos de 48 h, la app abre en «Boletos» y no en «Inicio».
+    "comprador": ["Buscar eventos", "Todas las ciudades", "Próximos eventos", "Más para ti", "Esta semana", "Mostrar QR", "Aún no tienes boletos"],
+    "admin": ["Por atender", "Vendido hoy", "Todo al corriente"],
+    "promotor": ["Ingreso de boletos", "Cobrado por órdenes", "Ventas por día", "Aún no tienes eventos"],
+    "taquilla": ["Fondo de caja", "Abrir turno", "Abrir con $", "Retomaste", "Conectando con el servidor"],
+    "puerta": ["¿Qué función escaneas?", "Apunta al QR del boleto", "Cargando funciones", "No hay funciones"],
+}
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Entrada
+# ---------------------------------------------------------------------------------------------------------------------
+def entrar(p: Pantalla, perfil: str, entrada_capturas: bool = False) -> None:
+    correo = f"{CUENTAS[perfil]}@{DOMINIO}"
+    p.lanzar(limpiar=True)
+    n = p.esperar(["Entrar con contraseña", "Tu lugar te espera", "Correo"], t=120)
+    if n is None:
+        p.omitir("auth-entrada", "no apareció la pantalla de entrada", p.pantallazo())
+        raise RuntimeError("la app no llegó a la pantalla de entrada")
+    if entrada_capturas:
+        p.captura("auth-entrada-codigo", ["Tu lugar te espera", "Continuar"], t=5)
+    p.tocar("Entrar con contraseña", t=15)
+    p.esperar(["Mejor entro con un código", "Contraseña"], t=15)
+    if entrada_capturas:
+        p.captura("auth-entrada-clave", ["Mejor entro con un código"], t=5)
+
+    for intento in range(3):
+        p.volcar()
+        campos = p.campos()
+        if campos:
+            p.escribir(campos[0], correo)
+        else:
+            p.tocar("Correo", t=5)
+            p.escribir(None, correo)
+        p.volcar()
+        campos = p.campos()
+        if len(campos) >= 2:
+            p.escribir(campos[1], CLAVE, secreto=True)
+        else:
+            p.tecla(61)  # TAB: pasa a la contraseña
+            p.escribir(None, CLAVE, secreto=True)
+        p.volcar()
+        boton = p.buscar("Entrar", exacto=True, clic=True)
+        if boton:
+            p.tocar_nodo(boton[0])
+        else:
+            p.tecla(66)
+        if p.esperar(HOME[perfil], t=120):
+            log(f"sesión iniciada como {correo}")
+            return
+        p.volcar()
+        if p.hay("incorrectos"):
+            log("el API dijo «Correo o contraseña incorrectos»: se reintenta tecleando más despacio")
+        else:
+            log("la entrada no avanzó: se reintenta")
+        p.ocultar_teclado()
+    p.omitir("auth-entrada", "no se pudo entrar con la cuenta de prueba", p.pantallazo())
+    raise RuntimeError("no se pudo iniciar sesión")
+
+
+def volver_al_inicio(p: Pantalla, perfil: str, pasos: int = 6) -> None:
+    """Después de un error: BACK hasta ver algo propio del inicio; si la app se cerró, la vuelve a abrir."""
+    for _ in range(pasos):
+        p.asegurar_app()
+        p.volcar()
+        if p.buscar(HOME[perfil]):
+            return
+        p.atras()
+
+
+def api(metodo: str, ruta: str, cuerpo=None, token: str | None = None):
+    datos = None if cuerpo is None else json.dumps(cuerpo).encode()
+    req = urllib.request.Request(API + ruta, data=datos, method=metodo)
+    req.add_header("content-type", "application/json")
+    if token:
+        req.add_header("authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            cruda = r.read().decode()
+            return r.status, (json.loads(cruda) if cruda else None)
+    except urllib.error.HTTPError as e:
+        return e.code, None
+    except Exception as e:  # noqa: BLE001
+        log("api:", metodo, ruta, "->", repr(e)[:120])
+        return 0, None
+
+
+def avatar(p: Pantalla):
+    """El avatar del perfil (arriba a la derecha) es un botón sin texto ni descripción."""
+    p.volcar()
+    c = [
+        n
+        for n in p.visibles()
+        if n.clickable and not n.text and not n.desc and n.cy < 0.14 * p.H and n.cx > 0.74 * p.W and 90 < n.w < 260
+    ]
+    return max(c, key=lambda n: n.cx) if c else None
+
+
+def pestana(p: Pantalla, nombre: str, marcadores=None, t: float = 25) -> bool:
+    n = p.tocar(nombre, t=15, **BARRA)
+    if n is None:
+        return False
+    if marcadores:
+        return p.esperar(marcadores, t=t) is not None
+    return True
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Comprador
+# ---------------------------------------------------------------------------------------------------------------------
+def comprador(p: Pantalla) -> None:
+    rec = lambda: volver_al_inicio(p, "comprador")  # noqa: E731
+    entrar(p, "comprador", entrada_capturas=True)
+    pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
+    p.esperar(["desde $", "Ver boletos"], t=60)
+    time.sleep(3)  # carteles
+
+    with Paso(p, "inicio", rec):
+        p.captura("inicio-arriba", ["Buscar eventos", "Todas las ciudades"], t=30)
+        p.bajar(0.5)
+        p.captura("inicio-medio", ["Ver todo", "desde $", "Esta semana"], t=15)
+        p.al_final()
+        p.captura("inicio-abajo", ["Ver todo", "desde $", "Próximos eventos", "Más para ti"], t=15)
+        p.al_inicio()
+
+    with Paso(p, "buscar", rec):
+        pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=20)
+        p.captura("buscar-vacio", ["Búsquedas populares", "rock este sábado"], t=10)
+        campos = p.campos()
+        if campos:
+            p.escribir(campos[0], "gala")
+            p.tecla(66)  # ENTER = «Buscar» del teclado
+        hallo = p.esperar([re.compile(r"\d+ resultados?"), "Nada exacto", "No encontramos"], t=15)
+        if hallo is None:
+            log("ENTER no lanzó la búsqueda: se prueba con una búsqueda popular")
+            p.ocultar_teclado()
+            p.tocar_si_hay("Borrar lo escrito")
+            p.volcar()
+            p.tocar_si_hay("Conciertos este fin de semana")
+            p.esperar([re.compile(r"\d+ resultados?"), "Nada exacto", "No encontramos"], t=20)
+        p.ocultar_teclado()
+        p.captura("buscar-resultados", [re.compile(r"\d+ resultados?"), "Nada exacto", "No encontramos"], t=10)
+        # filtros
+        if p.tocar("Fecha", t=8, ymin=0.08, ymax=0.6):
+            p.captura("buscar-filtro-fecha", ["Cualquier fecha", "Este fin de semana"], t=10)
+            if not p.tocar_si_hay("Este mes"):
+                p.tocar_si_hay("Cualquier fecha")
+            time.sleep(1)
+            p.captura("buscar-filtrado", ["Quitar", "Ningún resultado cumple", re.compile(r"\d+ resultados?")], t=10)
+        if p.tocar("Precio", t=8, ymin=0.08, ymax=0.6):
+            p.captura("buscar-filtro-precio", ["Cualquier precio", "Hasta $500"], t=10)
+            p.tocar_si_hay("Cualquier precio")
+        else:
+            p.omitir("buscar-filtro-precio", "no vi el chip «Precio»", p.pantallazo())
+
+    with Paso(p, "ficha-con-mapa", rec):
+        # La ficha de «Gala en el Foro» (con mapa) desde Buscar.
+        pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=15)
+        campos = p.campos()
+        if campos:
+            p.escribir(campos[0], "gala")
+            p.tecla(66)
+        p.esperar(["Gala en el Foro"], t=20, ymin=0.12)
+        p.ocultar_teclado()
+        p.volcar()
+        if not p.tocar_si_hay("Gala en el Foro", ymin=0.12):
+            p.tocar_si_hay("Conciertos este fin de semana")
+            p.esperar("Gala en el Foro", t=15)
+            p.tocar_si_hay("Gala en el Foro")
+        p.captura("ficha-arriba", ["Elige tu lugar en el mapa", "Ver mapa y elegir", "Elegir boletos"], t=40, extra_espera=1.5)
+        p.bajar(0.5)
+        p.captura("ficha-medio", ["Cómo llegar", "Añadir al calendario", "Taquilla", "reventa", "Elegir boletos"], t=12)
+        p.al_final()
+        p.captura("ficha-abajo", ["Cómo llegar", "Añadir al calendario", "reventa", "Taquilla", "Con:"], t=12)
+        p.al_inicio()
+
+    with Paso(p, "plano", lambda: (p.atras(), p.atras())):
+        if not p.tocar(["Ver mapa y elegir", "Elegir boletos"], t=15):
+            raise RuntimeError("no encontré cómo abrir el mapa")
+        p.captura("plano-2d", ["Acercar el mapa", "Mapa del recinto"], t=60, extra_espera=2)
+        # zonas
+        if p.tocar("Ver todas las zonas", t=8):
+            p.captura("plano-zonas", ["Platea", "Pista general"], t=10)
+            p.tocar_si_hay("Platea")
+            time.sleep(1.5)
+            p.captura("plano-zona-elegida", ["Elegir asientos", "Comprar ·", "Mejor lugar"], t=12)
+        else:
+            p.omitir("plano-zonas", "no vi «Ver todas las zonas»", p.pantallazo())
+        # asientos: se toca alrededor del centro del mapa hasta que la hoja cambie a «Comprar · 1 boleto»
+        p.tocar_si_hay("Elegir asientos")
+        time.sleep(2.5)
+        p.volcar()
+        mapa = p.buscar("Mapa del recinto", campo="desc")
+        elegido = False
+        if mapa:
+            m = mapa[0]
+            dx = int(11 * 2.625)
+            probes = [(0, 0), (dx, 0), (-dx, 0), (0, dx), (0, -dx), (3 * dx, 0), (-3 * dx, 0), (2 * dx, 2 * dx), (-2 * dx, -2 * dx), (0, 4 * dx), (5 * dx, 0), (-5 * dx, 0)]
+            for ox, oy in probes:
+                p.tocar_xy(m.cx + ox, m.cy + oy)
+                p.volcar()
+                if p.hay([re.compile(r"Comprar . 1 boleto"), "Quitar", "Asiento"]):
+                    elegido = True
+                    break
+        if elegido:
+            p.captura("plano-asiento-elegido", [re.compile(r"Comprar . \d+ boleto"), "Asiento"], t=8)
+        else:
+            p.omitir("plano-asiento-elegido", "ningún toque cerca del centro eligió un asiento", p.pantallazo())
+
+        # 3D
+        if p.tocar("3D", t=8, exacto=True):
+            p.esperar_que_no("Preparando el 3D", t=30)
+            ok3d = p.esperar("Recentrar el recinto", t=150, campo="desc")
+            if ok3d:
+                p.esperar_que_no("Cargando el recinto en 3D", t=60, campo="desc")
+                time.sleep(4)
+            png = p.pantallazo()
+            negro = p.negro(png)
+            if p.hay("No pudimos abrir el 3D"):
+                p.omitir("plano-3d", "la app dice «No pudimos abrir el 3D»", png)
+            elif not ok3d:
+                p.omitir("plano-3d", "nunca apareció «Recentrar el recinto» (el 3D no terminó de dibujar)", png)
+            elif negro is not None and negro > 0.93:
+                p.omitir("plano-3d", f"el lienzo 3D salió NEGRO ({negro:.0%} de píxeles negros)", png)
+            else:
+                p.guardar("plano-3d", png)
+                p.notas.append(f"plano-3d: píxeles casi negros en el centro: {negro if negro is None else format(negro, '.0%')}")
+            # Desde tu asiento
+            if p.tocar("Desde tu asiento", t=8):
+                p.esperar(["Vista general", "Mirar atrás"], t=20)
+                time.sleep(4)
+                png = p.pantallazo()
+                negro = p.negro(png)
+                if negro is not None and negro > 0.93:
+                    p.omitir("desde-tu-asiento", f"el lienzo salió NEGRO ({negro:.0%})", png)
+                elif p.hay(["Vista general", "Mirar atrás"]):
+                    p.guardar("desde-tu-asiento", png)
+                else:
+                    p.omitir("desde-tu-asiento", "no apareció «Vista general»", png)
+                p.tocar_si_hay("Vista general")
+                time.sleep(3)
+                p.captura("3d-vista-general", ["Recentrar el recinto", "Desde tu asiento"], t=12, campo="ambos")
+            else:
+                p.omitir("desde-tu-asiento", "no apareció la píldora «Desde tu asiento» (¿sin asiento elegido?)", p.pantallazo())
+            p.tocar_si_hay("Plano", exacto=True, ymax=0.6)
+            time.sleep(2)
+        else:
+            p.omitir("plano-3d", "no vi el segmento «3D»", p.pantallazo())
+
+        # volver al anterior
+        p.volcar()
+        if not p.tocar_si_hay("Volver", exacto=True, campo="desc"):
+            p.atras()
+        p.captura("volver-a-la-ficha", ["Elegir boletos", "Ver mapa y elegir", "Elige tu lugar en el mapa"], t=15)
+        p.atras()
+
+    with Paso(p, "zona-general", rec):
+        volver_al_inicio(p, "comprador")
+        pestana(p, "Inicio", HOME["comprador"], t=20)
+        n = p.buscar_bajando("Concierto de Prueba", ymin=0.12)
+        if n is None:
+            raise RuntimeError("no encontré «Concierto de Prueba» en Inicio")
+        p.tocar_nodo(n)
+        p.captura("ficha-sin-mapa", ["Elige tu zona", "Este evento no tiene mapa"], t=40, extra_espera=1.5)
+        p.volcar()
+        fila = p.buscar("General", ymin=0.2, ymax=0.95)
+        if not fila:
+            p.bajar(0.4)
+            p.volcar()
+            fila = p.buscar("General", ymin=0.2, ymax=0.95)
+        if fila:
+            p.tocar_nodo(fila[0])
+            p.captura("zona-general-cantidad", ["Tus boletos", "Agregar un boleto"], t=15)
+        else:
+            p.omitir("zona-general-cantidad", "no vi la fila «General»", p.pantallazo())
+        p.atras()
+
+    with Paso(p, "boletos", rec):
+        volver_al_inicio(p, "comprador")
+        pestana(p, "Boletos", ["Próximos", "Aún no tienes boletos"], t=30)
+        time.sleep(2)
+        p.captura("boletos", ["Próximos", "Mostrar QR", "Aún no tienes boletos"], t=15)
+        if p.tocar("Pasados", t=6, exacto=True):
+            time.sleep(1.5)
+            p.captura("boletos-pasados", ["Pasados", "Aún no", "Sin boletos"], t=8)
+            p.tocar_si_hay("Próximos", exacto=True)
+            time.sleep(1.2)
+        if p.tocar(["Mostrar QR"], t=8):
+            p.captura("boleto-qr", ["Código de acceso del boleto", "Cambia en", "Boleto 1 de", "Tu boleto"], t=30, extra_espera=1)
+            p.atras()
+
+    with Paso(p, "perfil", rec):
+        volver_al_inicio(p, "comprador")
+        pestana(p, "Perfil", ["TUS ACCESOS", "Mis compras"], t=20)
+        p.captura("perfil", ["TUS ACCESOS", "MI CUENTA", "Mis compras"], t=10)
+        p.bajar(0.55)
+        p.captura("perfil-medio", ["Datos y seguridad", "AYUDA", "Ajustes", "Transferencias"], t=10)
+        p.al_final()
+        p.captura("perfil-abajo", ["Cerrar sesión", "versión"], t=10)
+        p.al_inicio()
+
+        def sub(nombre, toque, marcadores, **kw):
+            p.volcar()
+            n = p.buscar(toque, **kw) or []
+            if not n:
+                p.bajar(0.4)
+                p.volcar()
+                n = p.buscar(toque, **kw)
+            if not n:
+                p.omitir(nombre, f"no vi dónde tocar {toque!r}", p.pantallazo())
+                return
+            p.tocar_nodo(n[0])
+            time.sleep(1.5)
+            p.captura(nombre, marcadores, t=25, ymax=0.2)
+            p.atras()
+            time.sleep(1)
+            p.volcar()
+            if not p.buscar(["TUS ACCESOS", "MI CUENTA", "Mis compras"]):
+                p.atras()
+
+        sub("perfil-mis-compras", "Mis compras", ["Mis compras"])
+        sub("perfil-reventa", "Reventa", ["Reventa oficial", "Reventa"], campo="ambos", ymin=0.1)
+        sub("perfil-abonos", "Abonos", ["Abonos de temporada", "Abonos"], ymin=0.1)
+        sub("perfil-guardados", "Guardados", ["Guardados"])
+        sub("perfil-transferencias", "Transferencias", ["Transferencias"])
+        sub("perfil-datos-seguridad", "Datos y seguridad", ["Datos y seguridad"])
+        sub("perfil-ajustes", "Ajustes", ["Ajustes"], ymin=0.3)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Compra completa (Concierto de Prueba) con el pago de demostración
+# ---------------------------------------------------------------------------------------------------------------------
+def compra(p: Pantalla) -> None:
+    rec = lambda: volver_al_inicio(p, "comprador")  # noqa: E731
+    entrar(p, "comprador")
+    pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
+    p.esperar(["desde $", "Ver boletos"], t=60)
+    time.sleep(3)
+
+    with Paso(p, "compra", rec):
+        n = p.buscar_bajando("Concierto de Prueba", ymin=0.12)
+        if n is None:
+            raise RuntimeError("no encontré «Concierto de Prueba» en Inicio")
+        p.tocar_nodo(n)
+        p.captura("compra-ficha", ["Elige tu zona", "Este evento no tiene mapa"], t=40, extra_espera=1.5)
+        p.volcar()
+        fila = p.buscar("General", ymin=0.2, ymax=0.95) or []
+        if not fila:
+            p.bajar(0.4)
+            p.volcar()
+            fila = p.buscar("General", ymin=0.2, ymax=0.95) or []
+        if not fila:
+            raise RuntimeError("no vi la zona «General»")
+        p.tocar_nodo(fila[0])
+        p.captura("compra-zona-elegida", ["Tus boletos", "Agregar un boleto"], t=15)
+        if not p.tocar(re.compile(r"Comprar . \d+ boleto"), t=10):
+            raise RuntimeError("no vi el botón «Comprar · 1 boleto»")
+        p.captura("compra-pago", ["Tu lugar está apartado", "Método", "Pagar $"], t=60, extra_espera=1.5)
+        p.bajar(0.5)
+        p.captura("compra-pago-abajo", ["Transferencia SPEI", "Efectivo en OXXO", "Pagar $", "Generar referencia"], t=10)
+        if p.tocar("Transferencia SPEI", t=8):
+            time.sleep(1)
+            p.captura("compra-pago-spei", ["Generar referencia", "Transferencia SPEI"], t=10)
+        p.ocultar_teclado()
+        if not p.tocar(["Generar referencia"], t=10):
+            p.bajar(0.5)
+            p.tocar(["Generar referencia"], t=8)
+        p.captura("compra-confirmacion", ["Pedido creado", "Referencia de pago", "Ir a mis boletos"], t=60, extra_espera=1)
+        p.bajar(0.5)
+        p.captura("compra-confirmacion-abajo", ["Referencia de pago", "Copiar", "Ir a mis boletos"], t=10)
+
+    with Paso(p, "pago-de-demostracion", rec):
+        # La app de Android no trae «Simular pago» para eventos: el pago de demostración lo confirma el propio comprador
+        # contra la base desechable del runner (POST orders/:publicId/demo-confirm), igual que lo haría la página del banco.
+        estado, cuerpo = api("POST", "/auth/login", {"email": f"comprador@{DOMINIO}", "password": CLAVE})
+        token = (cuerpo or {}).get("accessToken")
+        if not token:
+            raise RuntimeError(f"no pude iniciar sesión por el API (HTTP {estado})")
+        estado, ordenes = api("GET", "/orders/mine", token=token)
+        lista = ordenes if isinstance(ordenes, list) else next((v for v in (ordenes or {}).values() if isinstance(v, list)), [])
+        pend = [o for o in lista if "PEND" in str(o.get("status", "")).upper()]
+        pend.sort(key=lambda o: str(o.get("createdAt", "")), reverse=True)
+        if not pend:
+            raise RuntimeError(f"no hay orden pendiente en /orders/mine (HTTP {estado}, {len(lista)} órdenes)")
+        publico = pend[0].get("publicId") or pend[0].get("id")
+        estado, _ = api("POST", f"/orders/{publico}/demo-confirm", {}, token=token)
+        log(f"demo-confirm HTTP {estado}")
+        p.notas.append(f"demo-confirm de la orden pendiente más reciente: HTTP {estado}")
+        if estado not in (200, 201):
+            raise RuntimeError(f"demo-confirm respondió HTTP {estado}")
+
+    with Paso(p, "boleto-comprado", rec):
+        p.volcar()
+        if not p.tocar_si_hay("Ir a mis boletos"):
+            p.bajar(0.5)
+            p.tocar_si_hay("Ir a mis boletos")
+        time.sleep(2)
+        pestana(p, "Boletos", ["Próximos", "Mostrar QR"], t=30)
+        p.tocar_si_hay("Próximos", exacto=True)
+        time.sleep(2)
+        p.captura("compra-boletos", ["Próximos", "Mostrar QR"], t=20)
+        if p.tocar("Mostrar QR", t=8):
+            p.captura("compra-boleto-qr", ["Código de acceso del boleto", "Cambia en", "Boleto 1 de", "Tu boleto"], t=30, extra_espera=1)
+            p.atras()
+        pestana(p, "Perfil", ["TUS ACCESOS", "Mis compras"], t=20)
+        if p.tocar("Mis compras", t=8):
+            time.sleep(1.5)
+            p.captura("compra-mis-compras", [re.compile(r"\d+ compras?"), "Compra"], t=25, ymax=0.2)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Admin
+# ---------------------------------------------------------------------------------------------------------------------
+def admin(p: Pantalla) -> None:
+    rec = lambda: volver_al_inicio(p, "admin")  # noqa: E731
+    entrar(p, "admin")
+    time.sleep(2)
+
+    with Paso(p, "hoy", rec):
+        p.captura("hoy-arriba", ["Por atender", "Vendido hoy", "Todo al corriente"], t=40, extra_espera=2)
+        p.bajar(0.5)
+        p.captura("hoy-medio", ["Por canal", "Próximos eventos", "Eventos en riesgo", "Ticket promedio", "Por atender"], t=10)
+        p.al_final()
+        p.captura("hoy-abajo", ["Por canal", "Próximos eventos", "Eventos en riesgo", "Ticket promedio", "Por atender"], t=10)
+        p.al_inicio()
+
+    with Paso(p, "eventos", rec):
+        pestana(p, "Eventos", ["Próximos", "Todos", "Aún no hay eventos"], t=25)
+        time.sleep(1.5)
+        p.captura("eventos-lista", ["Próximos", "Borradores", "Todos"], t=15)
+        p.bajar(0.5)
+        p.captura("eventos-lista-abajo", ["Próximos", "Pasados", "Borradores", "Todos"], t=10)
+        p.al_inicio()
+        n = p.buscar_bajando("Gala en el Foro", ymin=0.12, ymax=0.85)
+        if n is None:
+            raise RuntimeError("no vi «Gala en el Foro» en la lista de eventos")
+        p.tocar_nodo(n)
+        p.captura("evento-ficha", ["Boletos vendidos", "Resumen"], t=40, extra_espera=1.5)
+        p.bajar(0.5)
+        p.captura("evento-ficha-medio", ["Disponibles", "Ya entraron", "Cobrado por órdenes", "% vendido"], t=10)
+        p.al_final()
+        p.captura("evento-ficha-abajo", ["Cobrado por órdenes", "Ver", "Disponibles"], t=10)
+        p.al_inicio()
+        for chip, marcas in (
+            ("Zonas", ["Zonas", "Las más vendidas"]),
+            ("Días", ["Ventas por día", "Todavía no hay ventas"]),
+            ("Dinero", ["Dinero del evento", "Cobrado a compradores"]),
+            ("Gestionar", ["Editar evento", "Operación de venta", "Cupones"]),
+        ):
+            if p.tocar(chip, t=8, exacto=True, ymax=0.4):
+                time.sleep(1.2)
+                p.captura(f"evento-{nz(chip)}", marcas, t=15)
+                if chip == "Gestionar":
+                    p.bajar(0.5)
+                    p.captura("evento-gestionar-abajo", ["Cupones", "Promotores", "Estado de cuenta", "Exportar"], t=10)
+            else:
+                p.omitir(f"evento-{nz(chip)}", f"no vi el chip «{chip}»", p.pantallazo())
+        p.volcar()
+        if not p.tocar_si_hay("Volver", campo="desc"):
+            p.atras()
+        time.sleep(1)
+
+    with Paso(p, "crear-evento", rec):
+        pestana(p, "Eventos", ["Próximos", "Todos"], t=20)
+        p.al_inicio(max_pasos=3)
+        if p.tocar("Crear", t=8, exacto=True, ymax=0.3):
+            p.captura("crear-evento", ["¿Cómo lo quieres armar?", "Paso a paso", "Con IA"], t=20)
+            if p.tocar("Paso a paso", t=8):
+                p.captura("crear-evento-datos", ["Paso 1 de 4", "Datos del evento", "Título"], t=20)
+                p.atras()
+            p.atras()
+        else:
+            p.omitir("crear-evento", "no vi el botón «Crear»", p.pantallazo())
+
+    with Paso(p, "ordenes", rec):
+        volver_al_inicio(p, "admin")
+        pestana(p, "Órdenes", ["Últimas órdenes", "Folio, nombre o correo", "Todavía no hay órdenes"], t=30)
+        time.sleep(1.5)
+        p.captura("ordenes-lista", ["Últimas órdenes", "Folio, nombre o correo", "Todavía no hay órdenes"], t=15)
+        p.bajar(0.5)
+        p.captura("ordenes-lista-abajo", ["Ver más órdenes", "Últimas órdenes", "ORD"], t=10)
+        p.al_inicio()
+        p.volcar()
+        fila = p.buscar(re.compile(r"ORD-|CI-ORD"), ymin=0.3, ymax=0.9)
+        if fila:
+            p.tocar_nodo(fila[0])
+            p.captura("orden-detalle", ["Boletos de la orden", "Método de pago", "Subtotal", "Copiar"], t=25, extra_espera=1)
+            p.atras()
+            time.sleep(1)
+        else:
+            p.omitir("orden-detalle", "no vi una fila de orden (folio ORD-)", p.pantallazo())
+        for seccion, marcas in (("Reembolsos", ["Por cerrar", "Nada por cerrar"]), ("Compradores", ["Nombre, correo o folio", "Más recientes"])):
+            p.volcar()
+            if p.tocar_si_hay(seccion, exacto=True, ymax=0.3):
+                time.sleep(1.2)
+                p.captura(f"ordenes-{nz(seccion)}", marcas, t=20)
+        p.volcar()
+        p.tocar_si_hay("Órdenes", exacto=True, ymax=0.3)
+
+    with Paso(p, "reportes", rec):
+        pestana(p, "Reportes", ["Ventas brutas", "Por canal", "Todavía no hay ventas", "30 días"], t=30)
+        time.sleep(2)
+        p.captura("reportes", ["Ventas brutas", "Por canal", "Todavía no hay ventas", "30 días"], t=15)
+        p.bajar(0.5)
+        p.captura("reportes-medio", ["Ocupación por evento", "Por canal", "Cupones"], t=10)
+        p.al_final()
+        p.captura("reportes-abajo", ["Ocupación por evento", "Exportar CSV", "Cupones", "Por canal"], t=10)
+        p.al_inicio()
+        for seccion, marcas in (("Liquidaciones", ["Neto a pagar", "Pagos por hacer"]), ("Conciliación", ["Todo cuadra", "Hay diferencias"])):
+            p.volcar()
+            if p.tocar_si_hay(seccion, exacto=True, ymax=0.3):
+                time.sleep(1.5)
+                p.captura(f"reportes-{nz(seccion)}", marcas, t=20)
+
+    with Paso(p, "perfil", rec):
+        pestana(p, "Perfil", ["Cambiar de perfil", "Mi organización", "Cerrar sesión"], t=20)
+        p.captura("perfil", ["Cambiar de perfil", "Eventos próximos", "Mi organización"], t=10)
+        p.bajar(0.55)
+        p.captura("perfil-medio", ["Mi organización", "Recintos y mapas", "Mi cuenta"], t=10)
+        p.al_final()
+        p.captura("perfil-abajo", ["Cerrar sesión", "Legal", "Ayuda"], t=10)
+
+    with Paso(p, "equipo", rec):
+        p.volcar()
+        n = p.buscar_bajando("Equipo", ymin=0.1, exacto=True)
+        if n:
+            p.tocar_nodo(n)
+            p.captura("equipo", ["Activos ·", "Invitar a una persona"], t=25)
+            p.tocar_si_hay("Listo")
+            time.sleep(1)
+            p.volcar()
+            if not p.buscar("Mi organización"):
+                p.atras()
+
+    with Paso(p, "recintos", rec):
+        n = p.buscar_bajando("Recintos y mapas", ymin=0.1)
+        if n is None:
+            raise RuntimeError("no vi la fila «Recintos y mapas»")
+        p.tocar_nodo(n)
+        p.captura("recintos-lista", ["Nuevo recinto", "recinto", "Buscar por nombre o ciudad"], t=40, extra_espera=1.5)
+        p.volcar()
+        fila = p.buscar("Foro Central")
+        if not fila:
+            fila = [x for x in p.visibles() if x.clickable and x.cy > 0.2 * p.H and x.cy < 0.9 * p.H and "recinto" not in nz(x.etiqueta)[:12]]
+        if fila:
+            p.tocar_nodo(fila[0])
+            p.captura("recinto-editor", ["Editar con IA", "Más acciones", "Deshacer"], t=90, extra_espera=2)
+            if p.tocar("Más acciones", t=8, campo="desc"):
+                p.captura("recinto-mas-acciones", ["Ver en 3D", "Bloquear lugares", "Publicación"], t=10)
+                if p.tocar("Ver en 3D", t=8):
+                    ok3d = p.esperar("Recentrar el recinto", t=150, campo="desc")
+                    if ok3d:
+                        p.esperar_que_no("Cargando el recinto en 3D", t=60, campo="desc")
+                        time.sleep(4)
+                    png = p.pantallazo()
+                    negro = p.negro(png)
+                    if p.hay("No pudimos abrir el 3D"):
+                        p.omitir("recinto-3d", "la app dice «No pudimos abrir el 3D»", png)
+                    elif not ok3d:
+                        p.omitir("recinto-3d", "nunca apareció «Recentrar el recinto»", png)
+                    elif negro is not None and negro > 0.93:
+                        p.omitir("recinto-3d", f"el lienzo 3D salió NEGRO ({negro:.0%})", png)
+                    else:
+                        p.guardar("recinto-3d", png)
+                    p.atras()
+                    time.sleep(1)
+        else:
+            p.omitir("recinto-editor", "no vi ningún recinto en la lista", p.pantallazo())
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Promotor
+# ---------------------------------------------------------------------------------------------------------------------
+def promotor(p: Pantalla) -> None:
+    rec = lambda: volver_al_inicio(p, "promotor")  # noqa: E731
+    entrar(p, "promotor")
+    time.sleep(2)
+
+    with Paso(p, "ventas", rec):
+        p.captura("ventas-arriba", ["Ingreso de boletos", "Cobrado por órdenes", "Ventas por día", "Aún no tienes eventos"], t=40, extra_espera=2)
+        p.bajar(0.5)
+        p.captura("ventas-medio", ["Ventas por día", "Ritmo de venta", "Por zona", "Disponibles"], t=10)
+        p.bajar(0.5)
+        p.captura("ventas-medio-2", ["Por tipo de comprador", "Por zona", "Ritmo de venta"], t=10)
+        p.al_final()
+        p.captura("ventas-abajo", ["Estado de cuenta", "Exportar", "Ventas en CSV", "Compartir evento", "Por zona"], t=10)
+        p.al_inicio()
+        # selector de evento
+        p.volcar()
+        sel = p.buscar(re.compile(r"\d+ de \d+ eventos"))
+        if sel:
+            p.tocar_nodo(sel[0])
+            p.captura("ventas-elegir-evento", ["Elige un evento"], t=12)
+            p.atras()
+
+    with Paso(p, "entradas", rec):
+        pestana(p, "Entradas", ["personas dentro", "Última hora", "Por entrar", "Todavía no hay boletos vendidos"], t=30)
+        time.sleep(1.5)
+        p.captura("entradas", ["personas dentro", "Última hora", "Por entrar", "Todavía no hay boletos vendidos"], t=15)
+        p.bajar(0.5)
+        p.captura("entradas-abajo", ["Puerta por día", "Entraron", "Por entrar", "Última hora"], t=10)
+
+    with Paso(p, "perfil", rec):
+        pestana(p, "Perfil", ["Cambiar de perfil", "Cerrar sesión", "Mi cuenta"], t=20)
+        p.captura("perfil", ["Eventos", "Cambiar de perfil", "Mi cuenta"], t=10)
+        p.al_final()
+        p.captura("perfil-abajo", ["Cerrar sesión", "Legal", "Ayuda"], t=10)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Taquilla
+# ---------------------------------------------------------------------------------------------------------------------
+def taquilla(p: Pantalla) -> None:
+    def rec():
+        p.asegurar_app()
+        p.volcar()
+        p.tocar_si_hay("Cancelar")
+        p.tocar_si_hay("Volver", campo="desc")
+
+    entrar(p, "taquilla")
+    time.sleep(2)
+
+    with Paso(p, "abrir-turno", rec):
+        p.esperar(["Abrir con $", "Abrir turno con", "Retomaste", "Otro monto"], t=60)
+        time.sleep(1.5)
+        p.captura("abrir-turno", ["Abrir con $", "Abrir turno con", "Fondo de caja", "Retomaste"], t=10)
+        p.volcar()
+        if p.hay("Retomaste"):
+            p.tocar_si_hay("Seguir con este turno")
+        elif p.hay("Otro monto"):
+            p.tocar("Otro monto", t=5)
+            p.captura("abrir-turno-teclado", ["Fondo de caja inicial", "Abrir turno con"], t=10)
+        p.volcar()
+        if p.hay("Abrir turno con"):
+            for tecla in ("5", "0", "0"):
+                p.volcar()
+                t_ = p.buscar(tecla, exacto=True, clic=True, ymin=0.4)
+                if t_:
+                    p.tocar_nodo(t_[0])
+            p.captura("abrir-turno-con-monto", ["Abrir turno con $500", "Abrir turno con"], t=8)
+            p.tocar(["Abrir turno con"], t=8)
+        elif p.hay("Abrir con $"):
+            p.tocar(["Abrir con $"], t=8)
+        if p.esperar(["Elige una zona", "Zona elegida", "Quedan", "No hay funciones a la venta"], t=90) is None:
+            raise RuntimeError("no abrió el turno / no llegó a Vender")
+
+    with Paso(p, "vender", rec):
+        p.esperar_que_no("Conectando con la caja", t=60)
+        time.sleep(2)
+        p.captura("vender", ["Elige una zona", "Quedan", "Disponible", "No hay funciones a la venta"], t=20)
+        p.volcar()
+        zona = p.buscar(["Quedan", "Disponible"], ymin=0.25, ymax=0.8, clic=None)
+        if zona:
+            p.tocar_nodo(zona[0])
+            p.captura("vender-zona-elegida", ["Zona elegida"], t=12)
+            p.tocar_si_hay("Agregar un boleto")
+            time.sleep(1)
+            p.captura("vender-dos-boletos", ["2 boletos"], t=8)
+        else:
+            p.omitir("vender-zona-elegida", "no vi ninguna zona vendible", p.pantallazo())
+        p.volcar()
+        if p.tocar_si_hay("Más", exacto=True, ymin=0.78):
+            p.captura("vender-mas-opciones", ["Más opciones de la venta", "Cortesía", "Código"], t=10)
+            p.atras()
+            time.sleep(1)
+
+    with Paso(p, "cobro-efectivo", rec):
+        if not p.tocar("Efectivo", t=10, exacto=True, ymin=0.78):
+            raise RuntimeError("no vi el botón «Efectivo» de la barra de cobro")
+        p.captura("cobro-efectivo", ["Recibido", "Exacto", "Cobro"], t=25, extra_espera=1.5)
+        p.tocar_si_hay("Exacto", exacto=True)
+        time.sleep(1)
+        p.captura("cobro-efectivo-exacto", ["Cobrar $", "Cambio $"], t=10)
+        p.volcar()
+        if p.tocar_si_hay("$500", exacto=True):
+            time.sleep(1)
+            p.captura("cobro-efectivo-cambio", ["Cambio $"], t=8)
+            p.tocar_si_hay("Exacto", exacto=True)
+        if p.tocar_si_hay("Tarjeta", exacto=True, ymax=0.7):
+            time.sleep(1.5)
+            p.captura("cobro-tarjeta", ["Total a cobrar", "Aprobada: registrar venta", "Referencia de la terminal"], t=15)
+        if p.tocar_si_hay("Mixto", exacto=True, ymax=0.7):
+            time.sleep(1.5)
+            p.captura("cobro-mixto", ["¿Cuánto paga en efectivo?", "Tarjeta (el resto)"], t=15)
+        # vuelve a efectivo exacto y cobra (base desechable del runner)
+        p.tocar_si_hay("Efectivo", exacto=True, ymax=0.7)
+        time.sleep(1)
+        p.tocar_si_hay("Exacto", exacto=True)
+        time.sleep(1)
+        if not p.tocar(re.compile(r"Cobrar \$"), t=10):
+            raise RuntimeError("no vi «Cobrar $…»")
+        p.captura("taquilla-exito", ["COBRADO", "Nueva venta", "Entrega de cambio", "Pago exacto"], t=60, extra_espera=1)
+        p.bajar(0.5)
+        p.captura("taquilla-exito-abajo", ["Nueva venta", "Enviar boletos al cliente", "Entregar boletos", "Folio"], t=10)
+        p.tocar_si_hay("Nueva venta")
+        time.sleep(2)
+
+    with Paso(p, "cobro-tarjeta-venta", rec):
+        p.esperar_que_no("Conectando con la caja", t=30)
+        p.volcar()
+        zona = p.buscar(["Quedan", "Disponible"], ymin=0.25, ymax=0.8)
+        if zona:
+            p.tocar_nodo(zona[0])
+            time.sleep(1)
+        if p.tocar("Tarjeta", t=10, exacto=True, ymin=0.78):
+            p.esperar(["Aprobada: registrar venta"], t=30)
+            p.captura("cobro-tarjeta-lista", ["Aprobada: registrar venta", "Referencia de la terminal"], t=10)
+            if p.tocar_si_hay("Aprobada: registrar venta"):
+                p.captura("taquilla-exito-tarjeta", ["COBRADO", "Nueva venta"], t=60, extra_espera=1)
+                p.tocar_si_hay("Nueva venta")
+                time.sleep(2)
+
+    with Paso(p, "entregar", rec):
+        pestana(p, "Entregar", ["Buscar orden", "Busca la orden del cliente"], t=25)
+        p.captura("entregar", ["Busca la orden del cliente", "Buscar orden"], t=15)
+        campos = p.campos()
+        if campos:
+            p.escribir(campos[0], "pruebas")
+            p.tecla(66)
+        p.esperar(["ORD-", "No encontramos esa orden", "Ninguna es de esta función"], t=40)
+        p.ocultar_teclado()
+        p.captura("entregar-resultados", ["ORD-", "No encontramos esa orden", "Ninguna es de esta función"], t=10)
+        p.volcar()
+        if p.tocar_si_hay("Todas", exacto=True):
+            time.sleep(2)
+            p.captura("entregar-todas", ["ORD-", "No encontramos esa orden"], t=15)
+        p.volcar()
+        orden = p.buscar("ORD-", ymin=0.25, ymax=0.9)
+        if orden:
+            p.tocar_nodo(orden[0])
+            p.captura("entregar-detalle", ["Entregar boletos", "Reenviar boletos", "Boletos de la orden"], t=25, extra_espera=1)
+            p.atras()
+            time.sleep(1)
+
+    with Paso(p, "corte", rec):
+        pestana(p, "Corte", ["Efectivo que debe haber en caja", "Calculando el corte"], t=40)
+        time.sleep(2)
+        p.captura("corte", ["Efectivo que debe haber en caja", "Fondo inicial"], t=25)
+        p.bajar(0.5)
+        p.captura("corte-medio", ["Ventas con tarjeta", "Total vendido", "Ventas en efectivo", "Últimas ventas"], t=10)
+        p.al_final()
+        p.captura("corte-abajo", ["Últimas ventas", "Cerrar turno", "Retirar efectivo"], t=10)
+        # solo se ABRE la hoja de cierre y se cancela: NO se cierra el turno
+        p.volcar()
+        cerrar = p.buscar("Cerrar turno", clic=True)
+        if cerrar:
+            p.tocar_nodo(cerrar[0])
+            p.captura("corte-cerrar-turno-hoja", ["Efectivo contado", "Debe haber en caja"], t=15)
+            p.tocar_si_hay("Cancelar")
+            time.sleep(1)
+
+    with Paso(p, "perfil", rec):
+        a = avatar(p)
+        if a is None:
+            p.al_inicio(max_pasos=3)
+            a = avatar(p)
+        if a is None:
+            raise RuntimeError("no encontré el avatar del perfil")
+        p.tocar_nodo(a)
+        p.captura("perfil", ["Tu turno", "Mi cuenta", "Cerrar sesión"], t=15)
+        p.al_final()
+        p.captura("perfil-abajo", ["Cerrar sesión", "versión", "Legal"], t=10)
+        p.tocar_si_hay("Volver", campo="desc")
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Puerta
+# ---------------------------------------------------------------------------------------------------------------------
+def _verde(p: Pantalla, png: bytes) -> bool:
+    """¿El pantallazo es de un veredicto verde (PASE)? Para el que se cierra solo a los 1.5 s."""
+    try:
+        import io
+
+        from PIL import Image  # type: ignore
+
+        im = Image.open(io.BytesIO(png)).convert("RGB").resize((48, 96))
+        px = list(im.getdata())
+        return sum(1 for r, g, b in px if g > r + 40 and g > b + 40) / len(px) > 0.25
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def puerta(p: Pantalla) -> None:
+    def rec():
+        p.asegurar_app()
+        p.volcar()
+        for q in ("Entendido · siguiente", "Ya revisé · siguiente", "Siguiente"):
+            if p.tocar_si_hay(q):
+                break
+        p.volcar()
+        p.tocar_si_hay("Cerrar")
+        p.tocar_si_hay("Cancelar")
+
+    entrar(p, "puerta")
+    time.sleep(2)
+
+    with Paso(p, "elegir-funcion", rec):
+        if p.esperar(["¿Qué función escaneas?", "Apunta al QR del boleto"], t=60) and p.hay("¿Qué función escaneas?"):
+            p.esperar_que_no("Cargando funciones", t=30)
+            time.sleep(1)
+            p.captura("elegir-funcion", ["¿Qué función escaneas?", "Elegir esta función"], t=10)
+            p.volcar()
+            fila = p.buscar("Función de hoy") or p.buscar("Elegir esta función", campo="desc")
+            if fila:
+                p.tocar_nodo(fila[0])
+            time.sleep(2)
+            p.volcar()
+            if p.hay("¿Por cuál puerta entras?"):
+                p.captura("elegir-puerta", ["¿Por cuál puerta entras?", "Entran:"], t=8)
+                if not p.tocar_si_hay("Entran:"):
+                    p.tocar_si_hay("Sin puerta")
+                time.sleep(1.5)
+
+    with Paso(p, "escanear", rec):
+        p.esperar("Apunta al QR del boleto", t=45)
+        time.sleep(2)
+        p.captura("escanear", ["Apunta al QR del boleto", "Necesitamos la cámara"], t=15)
+
+    with Paso(p, "veredictos", rec):
+        def demo(codigo: str):
+            p.volcar()
+            campos = p.campos()
+            if not campos:
+                letrero = p.buscar("Apunta al QR del boleto")
+                if not letrero:
+                    raise RuntimeError("no vi el letrero del escáner")
+                p.pulsacion_larga(letrero[0])
+                p.volcar()
+                campos = p.campos()
+            if not campos:
+                raise RuntimeError("la pulsación larga no abrió el campo demo")
+            p.escribir(campos[0], codigo)
+            p.volcar()
+            boton = p.buscar("Probar", exacto=True)
+            if not boton:
+                p.ocultar_teclado()
+                p.volcar()
+                boton = p.buscar("Probar", exacto=True)
+            if not boton:
+                raise RuntimeError("no vi el botón «Probar»")
+            return boton[0]
+
+        casos = [
+            ("pase", "demo:pase", ["PASE"], None),
+            ("franja", "demo:franja", ["REVISA", "PASE"], "Ya revisé · siguiente"),
+            ("ya-entro", "demo:yaentro", ["ENTRÓ", "Este boleto ya se usó"], "Entendido · siguiente"),
+            ("puerta-equivocada", "demo:equivocada", ["PUERTA EQUIVOCADA", "puerta Norte"], "Entendido · siguiente"),
+            ("aviso", "demo:aviso", ["REPITE", "Vuelve a escanear"], "Siguiente"),
+            ("sin-red", "demo:sinred", ["PASE", "PIDE ID", "SIN SEÑAL"], "Siguiente"),
+        ]
+        for nombre, codigo, marcas, cierre in casos:
+            try:
+                boton = demo(codigo)
+                if cierre is None:
+                    # el PASE limpio se cierra solo a los 1.5 s: pantallazo inmediato
+                    sh(f"input tap {boton.cx} {boton.cy}")
+                    time.sleep(0.45)
+                    png = p.pantallazo()
+                    if _verde(p, png):
+                        p.guardar(f"veredicto-{nombre}", png)
+                    else:
+                        p.omitir(f"veredicto-{nombre}", "el pantallazo del PASE no salió verde (se cerró antes o no apareció)", png)
+                    time.sleep(2)
+                else:
+                    p.tocar_nodo(boton)
+                    ok = p.captura(f"veredicto-{nombre}", marcas, t=20)
+                    p.volcar()
+                    for q in (cierre, "Entendido · siguiente", "Ya revisé · siguiente", "Siguiente"):
+                        if p.tocar_si_hay(q, clic=True):
+                            break
+                    else:
+                        p.atras()
+                    time.sleep(1.5)
+                    if nombre == "sin-red":
+                        # segunda vez el mismo código = «YA ENTRÓ» con pastilla sin señal
+                        boton = demo(codigo)
+                        p.tocar_nodo(boton)
+                        p.captura("veredicto-sin-red-repetido", ["YA ENTRÓ", "ENTRÓ", "en este teléfono"], t=20)
+                        p.volcar()
+                        for q in ("Entendido · siguiente", "Siguiente", "Ya revisé · siguiente"):
+                            if p.tocar_si_hay(q, clic=True):
+                                break
+                        else:
+                            p.atras()
+                        time.sleep(1.5)
+            except Exception as e:  # noqa: BLE001
+                p.omitir(f"veredicto-{nombre}", f"error del guion: {e}", p.pantallazo())
+                rec()
+        p.ocultar_teclado()
+
+    with Paso(p, "en-vivo", rec):
+        pestana(p, "En vivo", ["Dentro ahora", "Han entrado", "Cargando el conteo"], t=30)
+        time.sleep(2)
+        p.captura("en-vivo", ["Dentro ahora", "Han entrado", "Faltan por entrar"], t=20)
+        p.bajar(0.5)
+        p.captura("en-vivo-abajo", ["Por puerta", "Entradas por minuto", "Han salido"], t=10)
+
+    with Paso(p, "buscar", rec):
+        pestana(p, "Buscar", ["Nombre, correo o código", "¿No trae el teléfono?"], t=25)
+        p.captura("buscar", ["¿No trae el teléfono?", "Nombre, correo o código"], t=10)
+        campos = p.campos()
+        if campos:
+            p.escribir(campos[0], "pruebas")
+            p.tecla(66)
+        p.esperar(["Código BT-", "Sin usar", "Ya entró", "Sin resultados"], t=30)
+        p.ocultar_teclado()
+        p.captura("buscar-resultados", ["Código BT-", "Sin usar", "Ya entró", "Sin resultados"], t=10)
+        p.bajar(0.5)
+        p.captura("buscar-resultados-abajo", ["Código BT-", "Sin usar", "Ya entró", "Revisar"], t=8)
+
+    with Paso(p, "perfil", rec):
+        a = avatar(p)
+        if a is None:
+            pestana(p, "Escanear", ["Apunta al QR del boleto"], t=15)
+            a = avatar(p)
+        if a is None:
+            raise RuntimeError("no encontré el avatar del perfil")
+        p.tocar_nodo(a)
+        p.captura("perfil", ["Esta sesión en la puerta", "Boletos revisados", "Cerrar sesión"], t=15)
+        p.al_final()
+        p.captura("perfil-abajo", ["Cerrar sesión", "versión", "Legal"], t=10)
+
+
+PERFILES = {
+    "comprador": comprador,
+    "compra": compra,
+    "admin": admin,
+    "promotor": promotor,
+    "taquilla": taquilla,
+    "puerta": puerta,
+}
+
+
+def main() -> int:
+    if len(sys.argv) < 2 or sys.argv[1] not in PERFILES:
+        print("Uso: capturas.py " + "|".join(PERFILES), file=sys.stderr)
+        return 2
+    if not CLAVE:
+        print("Falta BT_CLAVE (la contraseña inventada del runner)", file=sys.stderr)
+        return 2
+    perfil = sys.argv[1]
+    salida = os.environ.get("OUT_DIR", "build/capturas")
+    depurar = os.environ.get("DBG_DIR", "build/debug")
+    p = Pantalla(perfil, salida, depurar)
+    minutos = float(os.environ.get("TIEMPO_MAX_MIN", "75"))
+    p.limite = ahora() + minutos * 60
+    log(f"perfil {perfil}: pantalla {p.W}x{p.H}, límite {minutos:.0f} min")
+    try:
+        PERFILES[perfil](p)
+    except Exception as e:  # noqa: BLE001
+        log("FIN CON ERROR:", repr(e))
+        p.notas.append(f"El perfil terminó con error: {e!r}")
+    finally:
+        p.escribir_resumen()
+    log(f"listo: {len(p.ok)} capturas, {len(p.omitidas)} omitidas")
+    return 0 if p.ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

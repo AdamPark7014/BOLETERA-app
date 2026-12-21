@@ -1,0 +1,296 @@
+name: Android · capturas del emulador (capataz)
+
+# Saca capturas REALES de la app de Android (sin emulador ni Gradle en la laptop) para que las revise el capataz de
+# diseño. Corre en Linux de GitHub (gratis: el repo es público) y NO usa secretos: nada se firma ni se sube a Play.
+#
+# Qué hace, en este orden:
+#   1. `apk`: compila el APK de depuración (`:app:assembleDebug`), que trae de fábrica http://10.0.2.2:4001/api/v1.
+#   2. Una máquina por perfil (comprador, compra, admin, promotor, taquilla, puerta), cada una con SU base y SU API:
+#        · Postgres y Redis locales, las migraciones de `packages/database`, la siembra de PRUEBA
+#          (`packages/database/scripts/seed-ci.ts`: solo el motor, datos obviamente falsos, sin contraseñas escritas)
+#          y `apps/api` compilado en 127.0.0.1:4001. Es lo mismo que hace iOS: `apps/mobile-native/ios/scripts/api-ci.sh`
+#          hace todo menos instalar Postgres/Redis (eso es de macOS), y `android/scripts/api-ci-linux.sh` solo cubre
+#          esa etapa en Linux y delega el resto sin duplicar la siembra.
+#        · Un emulador (`reactivecircus/android-emulator-runner`, Pixel 6: 1080x2400 a densidad 420, imagen
+#          google_apis x86_64, GPU por software `swiftshader_indirect` para que el WebView dibuje el 3D con WebGL).
+#        · `android/scripts/capturas.py` maneja la app por fuera (adb + uiautomator, como una persona): entra con la
+#          cuenta del perfil (@ci.example.com, contraseña inventada en el runner y enmascarada) y recorre sus pantallas.
+#          Cada captura se guarda solo si apareció un elemento propio de su pantalla; lo omitido queda anotado en
+#          `resumen-<perfil>.txt` con lo que SÍ había en pantalla, y la jerarquía de UI de cada captura va en `debug/`.
+#   3. `reunir` junta los PNG en el artefacto `android-capturas-boletera`.
+#
+# Lo ÚNICO que escribe el recorrido son datos de la base desechable de la máquina: la compra de `compra` (se confirma con
+# `POST orders/:id/demo-confirm`, modo demostración, porque la app de Android no trae «Simular pago» para eventos) y las
+# dos ventas de efectivo/tarjeta de `taquilla`. NO entrega boletos, NO cierra turno, NO admite a nadie, NO crea eventos.
+#
+# Se lanza SOLO a mano:  gh workflow run android-capturas.yml --ref main
+#   (entrada opcional `perfiles`, para repetir solo una parte mientras se afina):
+#     gh workflow run android-capturas.yml --ref main -f perfiles=puerta,taquilla
+#
+# Credenciales: ninguna va en este archivo ni en el repo. Los secretos del API y la contraseña de las cuentas de prueba se
+# inventan en el runner (`openssl rand`), se enmascaran en el log y mueren con la máquina (regla de seeders, 13-12-2026).
+
+on:
+  workflow_dispatch:
+    inputs:
+      perfiles:
+        description: 'Perfiles separados por coma: comprador, compra, admin, promotor, taquilla, puerta (vacío = los seis)'
+        required: false
+        default: ''
+        type: string
+      animaciones:
+        description: 'Dejar las animaciones del sistema encendidas (por omisión van apagadas: la jerarquía de UI se lee mejor y el arranque con placa se salta)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matriz: ${{ steps.armar.outputs.matriz }}
+    env:
+      PERFILES_ENTRADA: ${{ inputs.perfiles }}
+    steps:
+      - id: armar
+        run: |
+          set -euo pipefail
+          TODOS="comprador compra admin promotor taquilla puerta"
+          ELEGIDOS=""
+          if [ -z "${PERFILES_ENTRADA// /}" ]; then
+            ELEGIDOS="$TODOS"
+          else
+            for g in $(echo "$PERFILES_ENTRADA" | tr ',' ' '); do
+              case " $TODOS " in
+                *" $g "*) ELEGIDOS="$ELEGIDOS $g" ;;
+                *) echo "::error::Perfil desconocido '$g' (usa: $TODOS)"; exit 1 ;;
+              esac
+            done
+          fi
+          JSON="$(printf '%s\n' $ELEGIDOS | python3 -c 'import json,sys; print(json.dumps({"perfil": [l.strip() for l in sys.stdin if l.strip()]}))')"
+          echo "matriz=$JSON" >> "$GITHUB_OUTPUT"
+          echo "Perfiles: $JSON"
+
+  apk:
+    name: APK de depuración
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANDROID_DIR: apps/mobile-native/android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Aceptar licencias del SDK de Android
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Compilar el APK (debug)
+        run: |
+          set -euo pipefail
+          cd "$ANDROID_DIR"
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug
+          ls -l app/build/outputs/apk/debug/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk-debug
+          path: apps/mobile-native/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 3
+
+  capturas:
+    name: Capturas · ${{ matrix.perfil }}
+    needs: [plan, apk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matriz) }}
+    env:
+      PERFIL: ${{ matrix.perfil }}
+      OUT_DIR: ${{ github.workspace }}/build/capturas
+      DBG_DIR: ${{ github.workspace }}/build/debug
+      LOGS_DIR: ${{ github.workspace }}/build/logs
+      APK: ${{ github.workspace }}/build/apk/app-debug.apk
+      ESCALA_ANIM: ${{ inputs.animaciones && '1' || '0' }}
+      API_LINUX: apps/mobile-native/android/scripts/api-ci-linux.sh
+    steps:
+      - uses: actions/checkout@v4
+
+      # El emulador necesita KVM; en los runners de Linux se abre así (receta del propio action).
+      - name: Activar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # Solo lo que el API y el seed necesitan: no se instalan las webs (Next) ni sus paquetes.
+      - name: Instalar dependencias del API y de la base de datos
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile --filter "@boletera/api..." --filter "@boletera/database..."
+
+      # Pillow mide si un lienzo 3D salió negro; sin él el guion igual corre.
+      - name: Pillow
+        run: |
+          sudo apt-get install -y python3-pil > /dev/null 2>&1 || echo "::warning::sin Pillow, no se medirán los lienzos negros"
+
+      - name: Inventar la contraseña de las cuentas de prueba
+        run: bash "$API_LINUX" clave
+
+      - name: Postgres y Redis
+        run: bash "$API_LINUX" bd
+
+      - name: Compilar el API, migrar y sembrar los datos de prueba
+        run: bash "$API_LINUX" preparar
+
+      - name: Arrancar el API
+        run: bash "$API_LINUX" arrancar
+
+      - name: Comprobar las cinco cuentas de prueba contra el API
+        run: bash "$API_LINUX" verificar
+
+      - name: Comprobar los pagos de demostración
+        run: bash "$API_LINUX" pagos-demo
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk-debug
+          path: build/apk
+
+      - name: Emulador y recorrido (${{ matrix.perfil }})
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 3
+          ram-size: 4096M
+          heap-size: 576M
+          disk-size: 6G
+          force-avd-creation: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: ${{ !inputs.animaciones }}
+          script: bash apps/mobile-native/android/scripts/capturas-android.sh
+
+      # Medidas y repetidas: avisa sin tumbar el trabajo.
+      - name: Revisar lo que salió
+        if: ${{ always() }}
+        run: |
+          set +e
+          shopt -s nullglob
+          N=0
+          {
+            echo "## Capturas de Android · $PERFIL"
+            echo ""
+            echo "| Captura | Tamaño |"
+            echo "|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for f in "$OUT_DIR"/*.png; do
+            echo "| $(basename "$f") | $(stat -c %s "$f") B |" >> "$GITHUB_STEP_SUMMARY"
+            N=$((N+1))
+          done
+          echo "Capturas: $N"
+          if [ -f "$OUT_DIR/resumen-$PERFIL.txt" ]; then
+            {
+              echo ""
+              echo '```'
+              sed -n '1,80p' "$OUT_DIR/resumen-$PERFIL.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          REPES="$(cd "$OUT_DIR" 2>/dev/null && sha256sum *.png 2>/dev/null | awk '{c[$1]++; n[$1]=n[$1] " " $2} END {for (h in c) if (c[h] > 1) print n[h]}')"
+          if [ -n "$REPES" ]; then
+            echo "::warning::Capturas idénticas entre sí (¿una navegación no ocurrió?):"
+            echo "$REPES"
+          fi
+          exit 0
+
+      - name: Subir capturas
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-${{ matrix.perfil }}
+          path: build/capturas/
+          if-no-files-found: warn
+          retention-days: 30
+
+      # Jerarquías de UI de cada captura, pantallazos de lo omitido, logcat y el log del API (sin contraseñas ni tokens).
+      - name: Subir depuración y logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: depuracion-${{ matrix.perfil }}
+          path: |
+            build/debug/
+            build/logs/
+            ${{ runner.temp }}/bt-api/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Junta las capturas de todos los perfiles en un solo artefacto, el que se baja con `gh run download`.
+  reunir:
+    name: Reunir capturas
+    needs: capturas
+    if: ${{ always() && needs.capturas.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: capturas-*
+          path: reunidas
+          merge-multiple: true
+      - name: Resumen
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          N="$(ls reunidas/*.png 2>/dev/null | wc -l | tr -d ' ')"
+          echo "PNG reunidos: $N"
+          {
+            echo "## Capturas de Android reunidas: $N"
+            echo ""
+            echo "| Perfil | Capturas |"
+            echo "|---|---|"
+            for p in comprador compra admin promotor taquilla puerta; do
+              echo "| $p | $(ls reunidas/$p-*.png 2>/dev/null | wc -l | tr -d ' ') |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$N" -eq 0 ]; then
+            echo "::error::Ningún perfil dejó capturas. Mira los logs de cada perfil."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-capturas-boletera
+          path: reunidas/
+          retention-days: 30
