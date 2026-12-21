@@ -108,6 +108,7 @@ import mx.boletera.mobile.ui.abrirApp
 import mx.boletera.mobile.ui.ahoraCadaSegundo
 import mx.boletera.mobile.ui.colorDeCorreo
 import mx.boletera.mobile.ui.comun.Legal
+import mx.boletera.mobile.ui.comun.coloresDelBotonDeGoogle
 import mx.boletera.mobile.ui.comun.PlacaMarca
 import mx.boletera.mobile.ui.comun.abrirEnNavegador
 import mx.boletera.mobile.ui.comun.inicialesDe
