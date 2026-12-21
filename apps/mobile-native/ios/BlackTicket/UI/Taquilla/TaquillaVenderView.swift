@@ -115,7 +115,8 @@ struct TaquillaVenderView: View {
             VStack(spacing: 14) {
                 TaquillaCabecera(
                     titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal,
-                    compacta: encabezadoCompacto, subtituloCorto: caja.subtituloCorto, pendientes: caja.pendientesSinSenal
+                    compacta: encabezadoCompacto, subtituloCorto: caja.subtituloCorto, pendientes: caja.pendientesSinSenal,
+                    abiertaDesde: caja.turno?.inicio
                 )
                 avisos
                 contenidoPrincipal
@@ -154,7 +155,8 @@ struct TaquillaVenderView: View {
                 VStack(spacing: enLinea ? 18 : 14) {
                     TaquillaCabecera(
                         titulo: "Vender", subtitulo: caja.subtitulo, sinSenal: caja.sinSenal,
-                        compacta: encabezadoCompacto, subtituloCorto: caja.subtituloCorto, pendientes: caja.pendientesSinSenal
+                        compacta: encabezadoCompacto, subtituloCorto: caja.subtituloCorto, pendientes: caja.pendientesSinSenal,
+                    abiertaDesde: caja.turno?.inicio
                     )
                     avisos
                     contenidoVenta(lista, conBoletos: false, grande: enLinea)
@@ -291,7 +293,7 @@ struct TaquillaVenderView: View {
                 seccionZonas(f, grande: grande)
                 if modelo.oferta != nil {
                     if conBoletos {
-                        filaBoletos().tarjeta(piel)
+                        filaBoletos().taqTarjeta(piel)
                     }
                     seccionTipos
                     filaComprador()
@@ -355,7 +357,7 @@ struct TaquillaVenderView: View {
             }
             if !haySenal {
                 Text("Cortesías y códigos de descuento necesitan señal.")
-                    .font(Tipografia.texto(15))
+                    .font(V4Taq.texto(15))
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -429,7 +431,7 @@ struct TaquillaVenderView: View {
                         Insignia(texto: etiqueta, color: momento == .enCurso ? piel.exito : piel.acento, tamano: 17)
                     }
                     Text(modelo.funcion?.titulo ?? "Elige una función")
-                        .font(Tipografia.texto(grande ? 28 : 22, .bold))
+                        .font(V4Taq.texto(grande ? 28 : 22, .bold))
                         .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)
                         .lineLimit(renglones)
@@ -438,7 +440,7 @@ struct TaquillaVenderView: View {
                         if compacta {
                             // TQ4-12 / TQ6-09: acostado o con letra grande, el detalle va junto («Sáb 20 dic · 8:00 p. m. · Foro»).
                             Text(TaquillaTextos.unir(TaquillaTextos.partes(de: detalle)))
-                                .font(Tipografia.texto(17))
+                                .font(V4Taq.texto(17))
                                 .foregroundStyle(piel.tintaSuave)
                                 .lineLimit(renglones)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -456,7 +458,7 @@ struct TaquillaVenderView: View {
                         .accessibilityHidden(true)
                 }
             }
-            .tarjeta(piel)
+            .taqTarjeta(piel)
             .frame(minHeight: 64)
         }
         .buttonStyle(EstiloPresionado())
@@ -496,7 +498,7 @@ struct TaquillaVenderView: View {
         if !disponibles.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Descuentos")
-                    .font(Tipografia.texto(17, .semibold))
+                    .font(V4Taq.texto(17, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                 ForEach(disponibles) { tipo in
                     filaTipo(tipo)
@@ -505,7 +507,7 @@ struct TaquillaVenderView: View {
                     BannerAviso(texto: aviso, tipo: .error, tamano: 17)
                 }
             }
-            .tarjeta(piel)
+            .taqTarjeta(piel)
         }
     }
 
@@ -515,17 +517,17 @@ struct TaquillaVenderView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Text(tipo.nombre)
-                    .font(Tipografia.texto(19, .bold))
+                    .font(V4Taq.texto(19, .bold))
                     .foregroundStyle(piel.tinta)
                 if tipo.descuento > 0 {
                     Text("-\(tipo.descuento)%")
-                        .font(Tipografia.texto(17, .bold))
+                        .font(V4Taq.texto(17, .bold))
                         .foregroundStyle(piel.exito)
                 }
             }
             if let nota = tipo.notaPuerta {
                 Text(nota)
-                    .font(Tipografia.texto(17))
+                    .font(V4Taq.texto(17))
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -557,10 +559,10 @@ struct TaquillaVenderView: View {
                     .foregroundStyle(piel.acento)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Datos del comprador")
-                        .font(Tipografia.texto(19, .semibold))
+                        .font(V4Taq.texto(19, .semibold))
                         .foregroundStyle(piel.tinta)
                     Text(modelo.comprador.estaVacio ? "Opcional · para mandarle el boleto" : modelo.comprador.resumen)
-                        .font(Tipografia.texto(17))
+                        .font(V4Taq.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                         // TQ8-03: en la columna angosta del iPad vertical «Opcional: nombre, correo o celu…» salía cortado.
                         .lineLimit(2)
@@ -584,7 +586,7 @@ struct TaquillaVenderView: View {
     /// parte y el control no se corta).
     private func renglonConControl<Control: View>(_ etiqueta: String, @ViewBuilder control: () -> Control) -> some View {
         let rotulo = Text(etiqueta)
-            .font(Tipografia.texto(17, .semibold))
+            .font(V4Taq.texto(17, .semibold))
             .foregroundStyle(piel.tintaSuave)
             .lineLimit(1)
         let mando = control()
@@ -645,10 +647,10 @@ struct TaquillaVenderView: View {
                     .foregroundStyle(piel.acento)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Elegir asiento")
-                        .font(Tipografia.texto(19, .semibold))
+                        .font(V4Taq.texto(19, .semibold))
                         .foregroundStyle(piel.tinta)
                     Text("Vende un lugar exacto en el plano")
-                        .font(Tipografia.texto(17))
+                        .font(V4Taq.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -668,14 +670,14 @@ struct TaquillaVenderView: View {
     private func filaAsientosElegidos(grande: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Asientos")
-                .font(Tipografia.texto(17, .semibold))
+                .font(V4Taq.texto(17, .semibold))
                 .foregroundStyle(piel.tintaSuave)
             Text(TaquillaAsientos.titulo(cantidad: modelo.asientos.count))
-                .font(Tipografia.texto(grande ? 30 : 24, .bold))
+                .font(V4Taq.texto(grande ? 30 : 24, .bold))
                 .foregroundStyle(piel.tinta)
                 .accessibilityIdentifier("taquilla.vender.asientos")
             Text(TaquillaAsientos.resumen(modelo.asientos))
-                .font(Tipografia.texto(17))
+                .font(V4Taq.texto(17))
                 .foregroundStyle(piel.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
             ViewThatFits(in: .horizontal) {
@@ -730,7 +732,7 @@ struct TaquillaVenderView: View {
         return Group {
             if modelo.esCortesia {
                 Text("Sin cobro: cortesía")
-                    .font(Tipografia.texto(17, .semibold))
+                    .font(V4Taq.texto(17, .semibold))
                     .foregroundStyle(piel.tinta)
                     .frame(maxWidth: .infinity, minHeight: altoSelector)
                     .background(piel.destacado, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -763,7 +765,7 @@ struct TaquillaVenderView: View {
             if modelo.oferta != nil && conTotal {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Venta")
-                        .font(Tipografia.texto(17, .semibold))
+                        .font(V4Taq.texto(17, .semibold))
                         .foregroundStyle(piel.tintaSuave)
                     // «1 boleto · General»: la zona se nombra una sola vez.
                     TaquillaLineaDePartes(
@@ -781,7 +783,7 @@ struct TaquillaVenderView: View {
                 // El desglose (cargos, IVA aparte o descuento) sigue a la vista aunque el total esté en el pie.
                 if let desglose = c.desgloseSiAporta {
                     Text(desglose)
-                        .font(Tipografia.texto(17))
+                        .font(V4Taq.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -793,7 +795,7 @@ struct TaquillaVenderView: View {
                     // «$500.00» repetía el «Total $500.00» pero sin rótulo.
                     if let desglose = c.desgloseSiAporta {
                         Text(desglose)
-                            .font(Tipografia.texto(17))
+                            .font(V4Taq.texto(17))
                             .foregroundStyle(piel.tintaSuave)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -814,7 +816,7 @@ struct TaquillaVenderView: View {
             Divider().overlay(piel.borde)
             opcionesDelGerente
         }
-        .tarjeta(piel)
+        .taqTarjeta(piel)
     }
 
     /// «Total $X». En el mostrador de iPad la cifra va a 48 pt (la que el cliente lee al otro lado); en las demás
@@ -824,12 +826,12 @@ struct TaquillaVenderView: View {
         if grande {
             EtiquetaValorBT(espacio: 12) {
                 Text("Total")
-                    .font(Tipografia.texto(19, .bold))
+                    .font(V4Taq.texto(19, .bold))
                     .foregroundStyle(piel.tinta)
                     .fixedSize(horizontal: false, vertical: true)
             } valor: {
                 Text(Formato.moneda(total))
-                    .font(Tipografia.cifra(56))
+                    .font(V4Taq.cifra(56))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -846,12 +848,12 @@ struct TaquillaVenderView: View {
                 .foregroundStyle(piel.exito)
                 .accessibilityHidden(true)
             Text("Código \(modelo.codigoPromo)")
-                .font(Tipografia.texto(17, .semibold))
+                .font(V4Taq.texto(17, .semibold))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
             Spacer(minLength: 8)
             Button("Quitar") { modelo.quitarCodigo() }
-                .font(Tipografia.texto(17, .semibold))
+                .font(V4Taq.texto(17, .semibold))
                 .foregroundStyle(piel.peligro)
                 .frame(minHeight: TaquillaQuiosco.toqueMinimo)
         }
@@ -863,11 +865,11 @@ struct TaquillaVenderView: View {
                 .foregroundStyle(piel.acento)
                 .accessibilityHidden(true)
             Text("Cortesía autorizada")
-                .font(Tipografia.texto(17, .semibold))
+                .font(V4Taq.texto(17, .semibold))
                 .foregroundStyle(piel.tinta)
             Spacer(minLength: 8)
             Button("Quitar") { modelo.quitarCortesia() }
-                .font(Tipografia.texto(17, .semibold))
+                .font(V4Taq.texto(17, .semibold))
                 .foregroundStyle(piel.peligro)
                 .frame(minHeight: TaquillaQuiosco.toqueMinimo)
         }
@@ -902,7 +904,7 @@ struct TaquillaVenderView: View {
             }
             if !haySenal {
                 Text("Cortesías y códigos de descuento necesitan señal.")
-                    .font(Tipografia.texto(15))
+                    .font(V4Taq.texto(15))
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -921,7 +923,7 @@ struct TaquillaVenderView: View {
                 Image(systemName: activa ? "checkmark.circle.fill" : icono)
                     .font(.system(size: 18, weight: .semibold))
                 Text(titulo)
-                    .font(Tipografia.texto(17, .bold))
+                    .font(V4Taq.texto(17, .bold))
             }
             .foregroundStyle(activa ? piel.sobreAcento : piel.tinta)
             .frame(maxWidth: .infinity, minHeight: 52)
@@ -975,7 +977,7 @@ struct TaquillaVenderView: View {
             VStack(alignment: .leading, spacing: 8) {
                 if let desglose {
                     Text(desglose)
-                        .font(Tipografia.texto(17))
+                        .font(V4Taq.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1020,16 +1022,16 @@ struct TaquillaVenderView: View {
         let estimado: Bool = modelo.cotizacionEstimada
         return VStack(alignment: .leading, spacing: 0) {
             Text(modelo.resumenVenta)
-                .btRol(BtLetra.callout)
+                .v4Rol(BtLetra.callout)
                 .foregroundStyle(c.text2)
                 .lineLimit(2)
             if estimado {
                 Text(TaquillaSinSenal.estimadoRotulo)
-                    .btRol(BtLetra.caption)
+                    .v4Rol(BtLetra.caption)
                     .foregroundStyle(c.warn)
             }
             Text(Formato.moneda(total))
-                .font(Tipografia.cifra(34))
+                .font(V4Taq.cifra(34))
                 .foregroundStyle(c.text1)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -1044,7 +1046,7 @@ struct TaquillaVenderView: View {
     /// «Cobrar» (la cifra ya está a su izquierda), 64 pt. Para VoiceOver y las pruebas sigue diciendo «Cobrar $X».
     private var botonDeCobrarPlano: some View {
         let titulo: String = modelo.cotizando ? "Calculando…" : (modelo.esCortesia ? "Cortesía" : "Cobrar")
-        return BotonPrincipal(
+        return TaqBotonPrincipal(
             titulo: titulo,
             cargando: modelo.cotizando,
             alto: TaquillaVistaVender.altoDelBotonDeCobro(apaisado: false, grande: false),
@@ -1065,18 +1067,18 @@ struct TaquillaVenderView: View {
         return HStack(alignment: .firstTextBaseline, spacing: BtEspacio.s3) {
             VStack(alignment: .leading, spacing: 0) {
                 Text(modelo.resumenVenta)
-                    .btRol(BtLetra.callout)
+                    .v4Rol(BtLetra.callout)
                     .foregroundStyle(c.text2)
                     .lineLimit(2)
                 if estimado {
                     Text(TaquillaSinSenal.estimadoRotulo)
-                        .btRol(BtLetra.caption)
+                        .v4Rol(BtLetra.caption)
                         .foregroundStyle(c.warn)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(Formato.moneda(total))
-                .font(Tipografia.cifra(40))
+                .font(V4Taq.cifra(40))
                 .foregroundStyle(c.text1)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -1095,7 +1097,7 @@ struct TaquillaVenderView: View {
         let altoBoton: CGFloat = TaquillaVistaVender.altoDelBotonDeCobro(apaisado: apaisado && !grande, grande: grande)
         if let error = modelo.errorCotizacion {
             BannerAviso(texto: error, tipo: .error, tamano: 17)
-            BotonPrincipal(
+            TaqBotonPrincipal(
                 titulo: "Calcular el total otra vez",
                 icono: "arrow.clockwise",
                 alto: altoBoton,
@@ -1104,7 +1106,7 @@ struct TaquillaVenderView: View {
                 modelo.reintentarCotizacion()
             }
         } else {
-            BotonPrincipal(
+            TaqBotonPrincipal(
                 titulo: tituloDeCobrar,
                 icono: modelo.esCortesia ? "gift.fill" : (modelo.metodo == .efectivo ? "banknote.fill" : "creditcard.fill"),
                 cargando: modelo.cotizando,

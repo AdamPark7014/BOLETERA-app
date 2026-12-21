@@ -210,7 +210,7 @@ struct TaquillaCobroHoja: View {
                 opciones: TaquillaMetodoPago.deCobro,
                 seleccion: modelo.metodo,
                 bloqueado: modelo.hayCobroSinConfirmar || modelo.cobrando,
-                alto: compacto || conTeclado ? 48 : 56
+                alto: compacto || conTeclado ? 52 : 92
             ) { (nuevo: TaquillaMetodoPago) in
                 modelo.elegirMetodo(nuevo)
             }
@@ -246,7 +246,7 @@ struct TaquillaCobroHoja: View {
 
     private var etiquetaTotal: some View {
         Text(metodo == .cortesia ? "Valor de los boletos" : "Total a cobrar")
-            .font(Tipografia.texto(19, .semibold))
+            .font(V4Taq.texto(19, .semibold))
             .foregroundStyle(piel.tintaSuave)
     }
 
@@ -254,7 +254,7 @@ struct TaquillaCobroHoja: View {
         VStack(alignment: .leading, spacing: 0) {
             filaEncabezado
             Text(textoDelTotal)
-                .font(Tipografia.cifra(bajo ? 44 : 60))
+                .font(V4Taq.cifra(bajo ? 36 : 44))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -263,11 +263,11 @@ struct TaquillaCobroHoja: View {
                 // TQ6-06: sin cargos ni descuento, el desglose repetiría el total sin rótulo y no se enseña.
                 if let c = modelo.cotizacion, cifraLista, let desglose = c.desgloseSiAporta {
                     Text(desglose)
-                        .font(Tipografia.texto(17))
+                        .font(V4Taq.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                 }
                 Text(descripcion)
-                    .font(Tipografia.texto(17))
+                    .font(V4Taq.texto(17))
                     .foregroundStyle(piel.tintaSuave)
             }
         }
@@ -288,10 +288,10 @@ struct TaquillaCobroHoja: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Recibido")
-                        .font(Tipografia.texto(17, .semibold))
+                        .font(V4Taq.texto(17, .semibold))
                         .foregroundStyle(piel.tintaSuave)
                     Text(TaquillaDinero.montoTecleado(recibidoTexto))
-                        .font(Tipografia.cifra(tamanoRecibido))
+                        .font(V4Taq.cifra(tamanoRecibido))
                         .foregroundStyle(piel.tintaSuave)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
@@ -303,7 +303,7 @@ struct TaquillaCobroHoja: View {
                 filaCambio(cambio, tamano: tamanoCambio)
                     .layoutPriority(1)
             }
-            .tarjeta(piel, relleno: bajo ? 12 : 16)
+            .taqTarjeta(piel, relleno: bajo ? 12 : 16)
         }
     }
 
@@ -315,10 +315,10 @@ struct TaquillaCobroHoja: View {
             // en el teléfono de pie el teclado de 56 pt, la tarjeta y la referencia caben sobre la barra.
             VStack(alignment: .leading, spacing: 6) {
                 Text("¿Cuánto paga en efectivo?")
-                    .font(Tipografia.texto(17, .semibold))
+                    .font(V4Taq.texto(17, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                 Text(TaquillaDinero.montoTecleado(modelo.efectivoMixtoTexto))
-                    .font(Tipografia.cifra(bajo ? 36 : 44))
+                    .font(V4Taq.cifra(bajo ? 36 : 44))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -328,12 +328,12 @@ struct TaquillaCobroHoja: View {
                 TaquillaFilaDato(titulo: "Tarjeta (el resto)", valor: cifraLista ? Formato.moneda(tarjeta) : "—")
                     .accessibilityIdentifier(TaquillaIdsR8.cobroMixtoTarjeta)
             }
-            .tarjeta(piel, relleno: bajo ? 12 : 14)
+            .taqTarjeta(piel, relleno: bajo ? 12 : 14)
             // El aviso fijo «Escribe cuánto paga en efectivo.» ya no se repite: el botón de abajo está apagado y el título de la
             // tarjeta lo dice. Solo se enseña cuando ya hay algo escrito que no cuadra.
             if let falta = modelo.faltaParaCobrar, !modelo.efectivoMixtoTexto.isEmpty {
                 Text(falta)
-                    .font(Tipografia.texto(17, .semibold))
+                    .font(V4Taq.texto(17, .semibold))
                     .foregroundStyle(piel.aviso)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -352,7 +352,7 @@ struct TaquillaCobroHoja: View {
                     if metodo == .efectivo {
                         filaCambio(TaquillaDinero.calcularCambioVista(total: total, recibidoTexto: recibidoTexto, otroMonto: otroMonto))
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .tarjeta(piel)
+                            .taqTarjeta(piel)
                     }
                     avisoDelCobro
                 }
@@ -394,7 +394,7 @@ struct TaquillaCobroHoja: View {
         }
         // El servidor no reconoce un turno activo de este cajero: «Abrir turno» cierra la hoja y abre la caja.
         if modelo.pideAbrirTurno {
-            BotonPrincipal(titulo: TaquillaTurnoPerdido.boton, icono: "lock.open.fill", alto: 56, tamano: 19) {
+            TaqBotonPrincipal(titulo: TaquillaTurnoPerdido.boton, icono: "lock.open.fill", alto: 56, tamano: 19) {
                 abrirTurno()
             }
             .accessibilityIdentifier(TaquillaIdsR8.cobroAbrirTurno)
@@ -412,15 +412,9 @@ struct TaquillaCobroHoja: View {
             BotonTexto(titulo: TaquillaTotalVerificado.reintentar, color: piel.acento, tamano: 17) {
                 Task { await modelo.verificarTotalParaTerminal() }
             }
-        } else if let sello = TaquillaSelloTotal.texto(
-            metodo: metodo,
-            total: modelo.cotizacion?.total,
-            verificado: modelo.totalVerificado,
-            hayCotizacion: modelo.cotizacion != nil
-        ) {
-            // TQ6-07: una sola regla, con cualquier forma de pago y la misma cifra que el total de arriba.
-            TaquillaSelloTotalVista(texto: sello)
         }
+        // Ya no se escribe «Total confirmado por el servidor: $…»: el total que se ve es el que se cobra (maqueta 08). Los avisos de
+        // «confirmando» y de error siguen, porque con tarjeta o mixto el cobro no se registra hasta que el total se confirme.
     }
 
     /// TQ4-07: «Total a cobrar», la cifra y su descripción, SIEMPRE pegados a la izquierda y en el mismo lugar: igual con
@@ -437,28 +431,35 @@ struct TaquillaCobroHoja: View {
     private var resumen: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(metodo == .cortesia ? Formato.moneda(valorDeLosBoletos) : textoDelTotal)
-                .font(Tipografia.cifra(compacto ? 44 : 60))
+                .font(V4Taq.cifra(compacto ? 40 : 48))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .accessibilityIdentifier(TaquillaIdsR8.cobroTotal)
             if metodo == .cortesia {
                 Text("Se cobra \(Formato.moneda(0))")
-                    .font(Tipografia.texto(21, .bold))
+                    .font(V4Taq.texto(21, .bold))
                     .foregroundStyle(piel.exito)
             } else if let c = modelo.cotizacion, cifraLista, let desglose = c.desgloseSiAporta {
                 // TQ6-06: solo si dice algo que el total no dice.
                 Text(desglose)
-                    .font(Tipografia.texto(17))
+                    .font(V4Taq.texto(17))
                     .foregroundStyle(piel.tintaSuave)
                     .multilineTextAlignment(.leading)
             }
             Text(descripcion)
-                .font(Tipografia.texto(17))
+                .font(V4Taq.texto(17))
                 .foregroundStyle(piel.tintaSuave)
                 .multilineTextAlignment(.leading)
+            // La taquilla no cobra cargo por servicio (maqueta 08): se dice para que nadie lo busque.
+            if metodo != .cortesia && cifraLista && modelo.cotizacion?.desgloseSiAporta == nil {
+                Text("Sin cargo por servicio")
+                    .font(V4Taq.texto(15, .medium))
+                    .foregroundStyle(piel.v4.tx3)
+                    .padding(.top, 2)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .taqTarjeta(piel, relleno: compacto ? 12 : 16)
         .accessibilityElement(children: .combine)
     }
 
@@ -537,7 +538,7 @@ struct TaquillaCobroHoja: View {
         // Pantalla 10: sin caja alrededor de las fichas; el cambio es lo único con fondo (verde si hay que devolver).
         return VStack(alignment: .leading, spacing: 12) {
             Text("¿Con cuánto paga?")
-                .font(Tipografia.texto(17, .semibold))
+                .font(V4Taq.texto(17, .semibold))
                 .foregroundStyle(piel.tintaSuave)
             fichasDeEfectivo(alto: compacto ? 52 : 64)
             if !cambioAparte {
@@ -549,15 +550,15 @@ struct TaquillaCobroHoja: View {
     /// Lo recibido y el cambio, en un panel que se lee de un vistazo: verde si hay que devolver, rojo si falta, neutro si es exacto.
     /// Las dos cifras salen de `TaquillaDinero.calcularCambio` (total del servidor y lo que se marcó), no de un dato de ejemplo.
     private func panelDeCambio(_ c: TaquillaCambio) -> some View {
-        let colores: BtColores = piel.bt
-        let fondo: Color = !c.suficiente ? colores.dangerWash : (c.cambio > 0 ? colores.successWash : colores.surface3)
+        let v4: V4Colores = piel.v4
+        let fondo: Color = !c.suficiente ? v4.badBg : (c.cambio > 0 ? v4.okBg : v4.bg2)
         return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Recibido")
-                    .font(Tipografia.texto(17, .semibold))
+                    .font(V4Taq.texto(17, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                 Text(Formato.moneda(c.recibido))
-                    .font(Tipografia.cifra(compacto ? 24 : 28))
+                    .font(V4Taq.cifra(compacto ? 24 : 28))
                     .foregroundStyle(piel.tintaSuave)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -568,7 +569,7 @@ struct TaquillaCobroHoja: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(fondo, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(fondo, in: RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
     }
 
     private func esExacta(_ valor: Double) -> Bool {
@@ -596,19 +597,19 @@ struct TaquillaCobroHoja: View {
         return VStack(alignment: .leading, spacing: 2) {
             if c.suficiente {
                 Text("Cambio")
-                    .font(Tipografia.texto(19, .semibold))
+                    .font(V4Taq.texto(19, .semibold))
                     .foregroundStyle(piel.tintaSuave)
                 Text(Formato.moneda(c.cambio))
-                    .font(Tipografia.cifra(cifra))
+                    .font(V4Taq.cifra(cifra))
                     .foregroundStyle(c.cambio > 0 ? piel.exito : piel.tinta)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             } else {
                 Text("Faltan")
-                    .font(Tipografia.texto(19, .semibold))
+                    .font(V4Taq.texto(19, .semibold))
                     .foregroundStyle(piel.peligro)
                 Text(Formato.moneda(c.falta))
-                    .font(Tipografia.cifra(cifra))
+                    .font(V4Taq.cifra(cifra))
                     .foregroundStyle(piel.peligro)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -713,7 +714,7 @@ struct TaquillaCobroHoja: View {
 
     private var barraConfirmar: some View {
         TaquillaBarraInferior(enFilaApaisado: true) {
-            BotonPrincipal(
+            TaqBotonPrincipal(
                 titulo: tituloConfirmar,
                 icono: modelo.hayCobroSinConfirmar ? "arrow.clockwise" : "checkmark.circle.fill",
                 cargando: modelo.cobrando,
@@ -823,11 +824,11 @@ struct TaquillaAutorizarHoja: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(titulo)
-                    .btRol(BtLetra.title)
+                    .v4Rol(BtLetra.title)
                     .foregroundStyle(piel.tinta)
                     .accessibilityAddTraits(.isHeader)
                 Text(explicacion)
-                    .font(Tipografia.texto(17))
+                    .font(V4Taq.texto(17))
                     .foregroundStyle(piel.tintaSuave)
                 if tipo == .codigo {
                     CampoBT(
@@ -878,7 +879,7 @@ struct TaquillaAutorizarHoja: View {
 
     private var barra: some View {
         TaquillaBarraInferior(enFilaApaisado: true) {
-            BotonPrincipal(
+            TaqBotonPrincipal(
                 titulo: tituloBoton,
                 icono: "lock.open.fill",
                 cargando: modelo.verificandoPin,

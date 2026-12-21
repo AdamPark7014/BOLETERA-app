@@ -452,7 +452,7 @@ struct TaquillaAbrirCajaView: View {
             }
             VStack(alignment: .leading, spacing: BtEspacio.s1) {
                 Text("Fondo de caja")
-                    .btRol(BtLetra.bodyStrong)
+                    .v4Rol(BtLetra.bodyStrong)
                     .foregroundStyle(colores.text2)
                 Text(Formato.moneda(fondoHabitual))
                     .btCifra(compacto ? BtLetra.money : BtLetra.moneyXL)
@@ -460,11 +460,11 @@ struct TaquillaAbrirCajaView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                 Text(TaquillaCorteV2.ayudaDelFondoHabitual(hayGuardado: hayHabitualGuardado))
-                    .btRol(BtLetra.body)
+                    .v4Rol(BtLetra.body)
                     .foregroundStyle(colores.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .tarjeta(piel, relleno: compacto ? Esp.s + 4 : Esp.m - 4)
+            .taqTarjeta(piel, relleno: compacto ? Esp.s + 4 : Esp.m - 4)
             .accessibilityElement(children: .combine)
             avisoDeApertura
         }
@@ -553,7 +553,7 @@ struct TaquillaAbrirCajaView: View {
                 }
                 // Sin recortes: el texto completo, aunque ocupe dos o tres renglones.
                 Text(compacto ? "Efectivo con el que empiezas. Sin fondo, déjalo en cero." : "Escribe el efectivo con el que empiezas el turno. Si no hay fondo, déjalo en cero.")
-                    .font(Tipo.cuerpo)
+                    .font(V4Taq.cuerpo)
                     .foregroundStyle(piel.tintaSuave)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -572,17 +572,17 @@ struct TaquillaAbrirCajaView: View {
         let tamanoCifra: CGFloat = compacto ? 40 : 48
         return VStack(alignment: .leading, spacing: 2) {
             Text("Fondo de caja")
-                .font(Tipo.cuerpoSemi)
+                .font(V4Taq.cuerpoSemi)
                 .foregroundStyle(piel.tintaSuave)
             if usarCampo {
                 HStack(spacing: 2) {
                     Text("$")
-                        .font(Tipografia.cifra(tamanoCifra))
+                        .font(V4Taq.cifra(tamanoCifra))
                         .foregroundStyle(piel.tintaSuave)
                         .accessibilityHidden(true)
                     // TQ6-05: el «0» de ejemplo con el color de marcador legible (7:1 en el quiosco), no el gris del sistema.
                     TextField("0", text: $fondoTexto, prompt: Text("0").foregroundStyle(piel.marcadorCampo))
-                        .font(Tipografia.cifra(tamanoCifra))
+                        .font(V4Taq.cifra(tamanoCifra))
                         .foregroundStyle(piel.tinta)
                         .keyboardType(.decimalPad)
                         .autocorrectionDisabled()
@@ -591,14 +591,14 @@ struct TaquillaAbrirCajaView: View {
                 }
             } else {
                 Text(TaquillaDinero.montoTecleado(fondoTexto))
-                    .font(Tipografia.cifra(tamanoCifra))
+                    .font(V4Taq.cifra(tamanoCifra))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .accessibilityLabel("Fondo de caja: \(Formato.moneda(fondo))")
             }
         }
-        .tarjeta(piel, relleno: compacto ? Esp.s + 4 : Esp.m - 4)
+        .taqTarjeta(piel, relleno: compacto ? Esp.s + 4 : Esp.m - 4)
     }
 
     /// Los fondos que más se usan, a un toque: $0, $500 y $1,000.
@@ -648,7 +648,7 @@ struct TaquillaAbrirCajaView: View {
 
     private var barra: some View {
         TaquillaBarraInferior(enFilaApaisado: true) {
-            BotonPrincipal(
+            TaqBotonPrincipal(
                 titulo: textoDelBoton,
                 icono: estado == .sinSenal ? "wifi.slash" : "lock.open.fill",
                 cargando: caja.abriendo,
@@ -698,7 +698,7 @@ struct TaquillaAbrirCajaView: View {
                 ProgressView().tint(color)
             }
             Text(texto)
-                .font(Tipo.cuerpo)
+                .font(V4Taq.cuerpo)
                 .foregroundStyle(piel.tinta)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

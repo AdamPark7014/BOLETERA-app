@@ -87,7 +87,7 @@ struct TaquillaEntregarEscaner: View {
             VStack(spacing: BtEspacio.s3) {
                 ProgressView().controlSize(.large).tint(c.text2)
                 Text("Abriendo la cámara…")
-                    .btRol(BtLetra.body)
+                    .v4Rol(BtLetra.body)
                     .foregroundStyle(c.text2)
             }
             .accessibilityElement(children: .combine)
@@ -138,7 +138,7 @@ struct TaquillaEntregarEscaner: View {
         }
         .overlay(alignment: .bottom) {
             Text("Apunta al código QR de la orden o del boleto")
-                .btRol(BtLetra.bodyStrong)
+                .v4Rol(BtLetra.bodyStrong)
                 .foregroundStyle(noche.text1)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, BtEspacio.s5)
@@ -161,11 +161,11 @@ struct TaquillaEntregarEscaner: View {
             IconoBT(icono, tam: BtTamano.iconoVacio)
                 .foregroundStyle(c.text2)
             Text(titulo)
-                .btRol(BtLetra.headline)
+                .v4Rol(BtLetra.headline)
                 .foregroundStyle(c.text1)
                 .multilineTextAlignment(.center)
             Text(detalle)
-                .btRol(BtLetra.body)
+                .v4Rol(BtLetra.body)
                 .foregroundStyle(c.text2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -195,7 +195,7 @@ struct TaquillaEntregarEscaner: View {
         let noche: BtColores = BtTemas.noche
         return HStack(spacing: BtEspacio.s3) {
             Text("Escanear código")
-                .btRol(BtLetra.headline)
+                .v4Rol(BtLetra.headline)
                 .foregroundStyle(noche.text1)
                 .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -204,7 +204,7 @@ struct TaquillaEntregarEscaner: View {
             } label: {
                 HStack(spacing: BtEspacio.s1) {
                     IconoBT("ph_x", tam: 20)
-                    Text("Cerrar").btRol(BtLetra.bodyStrong)
+                    Text("Cerrar").v4Rol(BtLetra.bodyStrong)
                 }
                 .foregroundStyle(noche.text1)
                 .padding(.horizontal, BtEspacio.s4)

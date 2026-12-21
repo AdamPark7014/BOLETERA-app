@@ -905,11 +905,11 @@ final class CapturasUITests: XCTestCase {
             } else {
                 omitir("corte-retirar-hoja: no se abrió la hoja «Retirar efectivo»")
             }
-            if abrirHojaProtegida(boton: "Cerrar caja", tituloId: "taquilla.cerrar-caja.titulo") {
+            if abrirHojaProtegida(boton: "Cerrar turno", tituloId: "taquilla.cerrar-caja.titulo") {
                 capturar("corte-cerrar-caja-hoja")
                 cancelarHoja("Cancelar")
             } else {
-                omitir("corte-cerrar-caja-hoja: no se abrió la hoja «Cerrar caja»")
+                omitir("corte-cerrar-caja-hoja: no se abrió la hoja «Cerrar turno»")
             }
         } else {
             omitir("corte: no se encontró la pestaña Corte")

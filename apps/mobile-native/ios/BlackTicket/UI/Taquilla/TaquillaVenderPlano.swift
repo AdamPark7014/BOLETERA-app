@@ -78,12 +78,12 @@ struct TaquillaZonasPlanas: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(oferta.nombre)
-                    .font(Tipografia.texto(22, .bold))
+                    .font(V4Taq.texto(22, .bold))
                     .foregroundStyle(piel.tinta)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(TaquillaPlano.subtitulo(oferta, conCargos: cargosPorOferta[oferta.id] == true))
-                    .font(Tipografia.texto(16))
+                    .font(V4Taq.texto(16))
                     .foregroundStyle(oferta.agotada ? piel.peligro : piel.tintaSuave)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -110,7 +110,7 @@ struct TaquillaZonasPlanas: View {
                     cambiarCantidad(cantidad - 1)
                 }
                 Text("\(cantidad)")
-                    .font(Tipografia.cifra(28))
+                    .font(V4Taq.cifra(28))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
@@ -194,7 +194,7 @@ struct TaquillaAtajo: View {
             HStack(spacing: 8) {
                 IconoBT(activo ? "ph_check_circle" : icono, tam: 22)
                 Text(titulo)
-                    .font(Tipografia.texto(17, .semibold))
+                    .font(V4Taq.texto(17, .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -226,7 +226,7 @@ struct RenglonDelCompradorModificador: ViewModifier {
                     Rectangle().fill(piel.bt.hairline).frame(height: 1)
                 }
         } else {
-            content.tarjeta(piel)
+            content.taqTarjeta(piel)
         }
     }
 }

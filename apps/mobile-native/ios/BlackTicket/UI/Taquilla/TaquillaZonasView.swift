@@ -34,7 +34,7 @@ struct TaquillaZonasView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Zona")
-                .font(Tipografia.texto(17, .semibold))
+                .font(V4Taq.texto(17, .semibold))
                 .foregroundStyle(piel.tintaSuave)
             if muchas {
                 buscador
@@ -72,20 +72,20 @@ struct TaquillaZonasView: View {
             disposicion {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(oferta.nombre)
-                        .font(Tipografia.texto(grande ? 26 : 21, .bold))
+                        .font(V4Taq.texto(grande ? 26 : 21, .bold))
                         .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     // TQ5-11: «Quedan 36» y «Agotado» a 20 pt (antes 16: se leían apenas de pie).
                     if oferta.agotada {
                         Text("Agotado")
-                            .font(Tipografia.texto(19, .semibold))
+                            .font(V4Taq.texto(19, .semibold))
                             .foregroundStyle(piel.peligro)
                     } else if let libres = oferta.libres {
                         // TQ7-05: «Quedan 36» en UN renglón (espacio sin salto y ancho propio): con la palomita de la zona elegida
                         // la columna quedaba corta y se partía en «Quedan / 36»; ahora el precio es el que se ajusta.
                         Text(TaquillaTextos.quedan(libres))
-                            .font(Tipografia.texto(19))
+                            .font(V4Taq.texto(19))
                             .foregroundStyle(piel.tintaSuave)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
@@ -94,13 +94,13 @@ struct TaquillaZonasView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(TaquillaTextos.precioDeZona(oferta.precio))
-                        .font(Tipografia.cifra(grande ? 38 : 30))
+                        .font(V4Taq.cifra(grande ? 38 : 30))
                         .foregroundStyle(piel.tinta)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     if cargosPorOferta[oferta.id] == true {
                         Text(TaquillaTextos.cargosDeZona)
-                            .font(Tipografia.texto(16))
+                            .font(V4Taq.texto(16))
                             .foregroundStyle(piel.tintaSuave)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
@@ -146,7 +146,7 @@ struct TaquillaZonasView: View {
                 text: $consulta,
                 prompt: Text("Buscar sección (ej. 305)").foregroundStyle(piel.marcadorCampo)
             )
-                .font(Tipografia.texto(19))
+                .font(V4Taq.texto(19))
                 .foregroundStyle(piel.tinta)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -181,12 +181,12 @@ struct TaquillaZonasView: View {
         return VStack(alignment: .leading, spacing: 8) {
             if encontradas.isEmpty {
                 Text("Ninguna sección coincide con «\(consultaLimpia)».")
-                    .font(Tipografia.texto(17))
+                    .font(V4Taq.texto(17))
                     .foregroundStyle(piel.tintaSuave)
                     .padding(.vertical, 8)
             } else {
                 Text(encontradas.count == 1 ? "1 sección" : "\(encontradas.count) secciones")
-                    .font(Tipografia.texto(17))
+                    .font(V4Taq.texto(17))
                     .foregroundStyle(piel.tintaSuave)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], spacing: 8) {
                     ForEach(encontradas) { oferta in
@@ -226,17 +226,17 @@ struct TaquillaZonasView: View {
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(nivel.etiqueta(precioTexto: TaquillaTextos.precioDeZona(nivel.precio)))
-                    .font(Tipografia.texto(17, .bold))
+                    .font(V4Taq.texto(17, .bold))
                     .foregroundStyle(activo ? piel.sobreAcento : piel.tinta)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                 if nivel.agotado {
                     Text("Agotado")
-                        .font(Tipografia.texto(17, .semibold))
+                        .font(V4Taq.texto(17, .semibold))
                         .foregroundStyle(activo ? piel.sobreAcento : piel.peligro)
                 } else if let libres = nivel.libres {
                     Text(TaquillaTextos.quedan(libres))
-                        .font(Tipografia.texto(17))
+                        .font(V4Taq.texto(17))
                         .foregroundStyle(activo ? piel.sobreAcento : piel.tintaSuave)
                         .lineLimit(1)
                 }
@@ -281,20 +281,20 @@ struct TaquillaZonasView: View {
         } label: {
             VStack(spacing: 2) {
                 Text(nombre)
-                    .font(Tipografia.texto(19, .bold))
+                    .font(V4Taq.texto(19, .bold))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.8)
                 if oferta.agotada {
                     Text("Agotado")
-                        .font(Tipografia.texto(17, .semibold))
+                        .font(V4Taq.texto(17, .semibold))
                         .foregroundStyle(piel.peligro)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 } else {
                     Text(TaquillaTextos.precioDeZona(oferta.precio))
-                        .font(Tipografia.texto(17))
+                        .font(V4Taq.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)

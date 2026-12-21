@@ -252,7 +252,7 @@ struct TaquillaExitoView: View {
                 .padding(.top, arriba)
                 .accessibilityHidden(true)
             Text(titulo)
-                .btRol(BtLetra.headline)
+                .v4Rol(BtLetra.headline)
                 .foregroundStyle(c.text1)
                 .accessibilityAddTraits(.isHeader)
             if tieneCambio, let cambio {
@@ -260,20 +260,20 @@ struct TaquillaExitoView: View {
                 if metodo != .cortesia {
                     // El total va chico: el cambio es la cifra.
                     Text(textoDelTotal)
-                        .btRol(BtLetra.bodyStrong)
+                        .v4Rol(BtLetra.bodyStrong)
                         .foregroundStyle(c.text2)
                         .accessibilityIdentifier(TaquillaIdsR8.exitoTotal)
                 }
             } else if metodo != .cortesia {
                 Text(Formato.moneda(total))
-                    .font(Tipografia.fijo(m.total).monospacedDigit())
+                    .font(V4Taq.fijo(m.total).monospacedDigit())
                     .foregroundStyle(c.text1)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .accessibilityIdentifier(TaquillaIdsR8.exitoTotal)
                 if estimado {
                     Text(TaquillaSinSenal.estimadoRotulo)
-                        .btRol(BtLetra.callout)
+                        .v4Rol(BtLetra.callout)
                         .foregroundStyle(c.warn)
                 }
             }
@@ -293,10 +293,10 @@ struct TaquillaExitoView: View {
         let colores: BtColores = piel.bt
         VStack(alignment: izquierda ? .leading : .center, spacing: 2) {
             Text("Entrega de cambio")
-                .btRol(BtLetra.bodyStrong)
+                .v4Rol(BtLetra.bodyStrong)
                 .foregroundStyle(colores.text2)
             Text(Formato.moneda(c))
-                .font(Tipografia.fijo(cifra).monospacedDigit())
+                .font(V4Taq.fijo(cifra).monospacedDigit())
                 .foregroundStyle(colores.success)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -319,12 +319,12 @@ struct TaquillaExitoView: View {
         let cambioCero: String? = (cambio ?? 1) <= 0 ? TaquillaTextos.lineaDeCambio(metodo: metodo, cambio: cambio) : nil
         return VStack(alignment: izquierda ? .leading : .center, spacing: BtEspacio.s1) {
             Text(TaquillaTextos.unir(partes))
-                .btRol(BtLetra.body)
+                .v4Rol(BtLetra.body)
                 .foregroundStyle(c.text2)
                 .multilineTextAlignment(izquierda ? .leading : .center)
             if let cambioCero {
                 Text(cambioCero)
-                    .btRol(BtLetra.bodyStrong)
+                    .v4Rol(BtLetra.bodyStrong)
                     .foregroundStyle(c.text2)
             }
         }
@@ -405,7 +405,7 @@ struct TaquillaExitoView: View {
                     TaquillaFilaDato(titulo: "Referencia", valor: referencia)
                 }
             }
-            .tarjeta(piel)
+            .taqTarjeta(piel)
         }
     }
 
@@ -413,7 +413,7 @@ struct TaquillaExitoView: View {
 
     /// El principal de la pantalla: «Nueva venta» (64 pt). Queda fijo abajo (o junto a los datos en el mostrador).
     private var botonPrincipal: some View {
-        BotonPrincipal(titulo: TaquillaTextos.nuevaVenta, icono: "plus.circle.fill", alto: 64, tamano: 19) {
+        TaqBotonPrincipal(titulo: TaquillaTextos.nuevaVenta, icono: "plus.circle.fill", alto: 64, tamano: 19) {
             nuevaVenta()
         }
         .frame(maxWidth: TaquillaMostrador.anchoBoton)

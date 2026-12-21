@@ -110,7 +110,7 @@ struct TaquillaSelloTotalVista: View {
                 .foregroundStyle(piel.exito)
                 .accessibilityHidden(true)
             Text(texto)
-                .font(Tipografia.texto(15))
+                .font(V4Taq.texto(15))
                 .foregroundStyle(piel.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -157,7 +157,7 @@ struct TaquillaApartadoLinea: View {
                 .foregroundStyle(color)
                 .accessibilityHidden(true)
             Text(texto)
-                .font(Tipografia.texto(15))
+                .font(V4Taq.texto(15))
                 .foregroundStyle(piel.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -179,17 +179,17 @@ struct TaquillaIncidenteAviso: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "exclamationmark.octagon.fill")
-                    .font(Tipografia.texto(22, .bold))
+                    .font(V4Taq.texto(22, .bold))
                     .foregroundStyle(piel.peligro)
                     .accessibilityHidden(true)
                 // La letra va en la tinta de la piel (≥ 7:1); el rojo queda en el ícono y el borde.
                 Text(TaquillaCobroPerdido.titulo(incidente))
-                    .font(Tipografia.texto(19, .bold))
+                    .font(V4Taq.texto(19, .bold))
                     .foregroundStyle(piel.tinta)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(TaquillaCobroPerdido.detalle(incidente))
-                .font(Tipografia.texto(17))
+                .font(V4Taq.texto(17))
                 .foregroundStyle(piel.tinta)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -215,29 +215,29 @@ struct TaquillaIncidentesCorte: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: "exclamationmark.octagon.fill")
-                    .font(Tipografia.texto(22, .bold))
+                    .font(V4Taq.texto(22, .bold))
                     .foregroundStyle(piel.peligro)
                     .accessibilityHidden(true)
                 Text(TaquillaCobroPerdido.tituloDelCorte(cantidad: incidentes.count))
-                    .font(Tipografia.texto(19, .bold))
+                    .font(V4Taq.texto(19, .bold))
                     .foregroundStyle(piel.tinta)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(TaquillaCobroPerdido.ayudaDelCorte)
-                .font(Tipografia.texto(17))
+                .font(V4Taq.texto(17))
                 .foregroundStyle(piel.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(incidentes) { (incidente: TaquillaIncidenteCobro) in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(TaquillaCobroPerdido.linea(incidente))
-                        .font(Tipografia.texto(17, .semibold))
+                        .font(V4Taq.texto(17, .semibold))
                         .foregroundStyle(piel.tinta)
                         .fixedSize(horizontal: false, vertical: true)
                     Button {
                         resolver(incidente.id)
                     } label: {
                         Text(TaquillaCobroPerdido.resolver)
-                            .font(Tipografia.texto(17, .bold))
+                            .font(V4Taq.texto(17, .bold))
                             .foregroundStyle(piel.tinta)
                             .frame(maxWidth: .infinity, minHeight: TaquillaQuiosco.toqueMinimo)
                             .background(piel.superficie, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -274,7 +274,7 @@ struct TaquillaUltimasVentas: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Últimas ventas del turno")
-                .font(Tipografia.texto(17, .semibold))
+                .font(V4Taq.texto(17, .semibold))
                 .foregroundStyle(piel.tintaSuave)
             ForEach(ventas) { (venta: TaquillaVentaReciente) in
                 fila(venta)
@@ -289,19 +289,19 @@ struct TaquillaUltimasVentas: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(venta.funcion.isEmpty ? "Venta" : venta.funcion)
-                    .font(Tipografia.texto(19, .semibold))
+                    .font(V4Taq.texto(19, .semibold))
                     .foregroundStyle(piel.tinta)
                     .lineLimit(2)
                 TaquillaLineaDePartes(texto: detalle(de: venta))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Text(Formato.moneda(venta.total))
-                .font(Tipografia.cifra(24, .semibold))
+                .font(V4Taq.cifra(24, .semibold))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .tarjeta(piel, relleno: 14)
+        .taqTarjeta(piel, relleno: 14)
         .accessibilityElement(children: .combine)
     }
 

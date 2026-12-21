@@ -45,14 +45,14 @@ struct TaquillaRetomadoHoja: View {
                         .accessibilityHidden(true)
                 }
                 Text(TaquillaTextos.tituloRetomado(inicio: retomado.inicio))
-                    .font(Tipografia.texto(26, .bold))
+                    .font(V4Taq.texto(26, .bold))
                     .foregroundStyle(piel.tinta)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 tarjetaDeCaja
                 if !compacta {
                     Text(TaquillaTextos.ventasSeSuman)
-                        .font(Tipografia.texto(19))
+                        .font(V4Taq.texto(19))
                         .foregroundStyle(piel.tintaSuave)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -91,7 +91,7 @@ struct TaquillaRetomadoHoja: View {
             if let esperado {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(TaquillaTextos.etiquetaEnCaja)
-                        .font(Tipografia.texto(19, .semibold))
+                        .font(V4Taq.texto(19, .semibold))
                         .foregroundStyle(piel.tintaSuave)
                     // Corte v2: lo que debe haber en la caja es un dato, en blanco y con cifras tabulares (no dorado).
                     Text(Formato.moneda(esperado))
@@ -103,11 +103,11 @@ struct TaquillaRetomadoHoja: View {
             }
             TaquillaFilaDato(titulo: TaquillaTextos.etiquetaFondo, valor: Formato.moneda(retomado.fondo))
             Text(TaquillaTextos.desdeDelTurnoRetomado(inicio: retomado.inicio))
-                .font(Tipografia.texto(17))
+                .font(V4Taq.texto(17))
                 .foregroundStyle(piel.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .tarjeta(piel)
+        .taqTarjeta(piel)
         .accessibilityElement(children: .combine)
     }
 
@@ -118,10 +118,10 @@ struct TaquillaRetomadoHoja: View {
         VStack(alignment: .leading, spacing: 12) {
             Divider().overlay(piel.borde)
             Text(TaquillaTextos.zonaDePeligroRetomado)
-                .font(Tipografia.texto(17))
+                .font(V4Taq.texto(17))
                 .foregroundStyle(piel.tintaSuave)
                 .fixedSize(horizontal: false, vertical: true)
-            BotonSecundario(
+            TaqBotonSecundario(
                 titulo: TaquillaTextos.cerrarTurnoRetomado,
                 icono: "lock.fill",
                 color: piel.peligroTexto,
@@ -137,7 +137,7 @@ struct TaquillaRetomadoHoja: View {
 
     private var barra: some View {
         TaquillaBarraInferior(enFilaApaisado: true) {
-            BotonPrincipal(titulo: TaquillaTextos.seguirConTurno, icono: "checkmark", alto: 64, tamano: 19) {
+            TaqBotonPrincipal(titulo: TaquillaTextos.seguirConTurno, icono: "checkmark", alto: 64, tamano: 19) {
                 caja.seguirConTurnoRetomado()
             }
             .frame(maxWidth: TaquillaMostrador.anchoBoton)

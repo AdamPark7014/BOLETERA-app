@@ -283,6 +283,8 @@ struct TaquillaTituloHoja: View {
     var identificadorCancelar = "taquilla.hoja.cancelar"
     /// El identificador del título (el capturador comprueba por aquí qué hoja se abrió, sin depender de su texto).
     var identificadorTitulo = "taquilla.hoja.titulo"
+    /// Maqueta 68: «Cerrar turno» lleva «Cancelar» abajo, junto al botón que cierra, y no en el título.
+    var conCancelar = true
     let cancelar: () -> Void
 
     /// v2: el título va en minúsculas y mayúscula inicial («Cerrar caja»), con el rol `title` (o `headline` en la hoja compacta).
@@ -293,7 +295,7 @@ struct TaquillaTituloHoja: View {
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             Text(titulo)
-                .btRol(rol)
+                .v4Rol(rol)
                 .foregroundStyle(piel.tinta)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
@@ -301,9 +303,11 @@ struct TaquillaTituloHoja: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(identificadorTitulo)
-            TaquillaBotonCancelar(titulo: textoCancelar, accion: cancelar)
-                .disabled(deshabilitado)
-                .accessibilityIdentifier(identificadorCancelar)
+            if conCancelar {
+                TaquillaBotonCancelar(titulo: textoCancelar, accion: cancelar)
+                    .disabled(deshabilitado)
+                    .accessibilityIdentifier(identificadorCancelar)
+            }
         }
     }
 }
@@ -322,7 +326,7 @@ struct TaquillaBotonCancelar: View {
     var body: some View {
         Button(action: accion) {
             Text(titulo)
-                .font(Tipografia.texto(17, .semibold))
+                .font(V4Taq.texto(17, .semibold))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
@@ -367,7 +371,7 @@ struct TaquillaImporte<Pie: View>: View {
         // Corte v2: el importe es un dato que se escribe, en blanco (tinta); el oro es solo de la acción. Cifras tabulares.
         VStack(alignment: .leading, spacing: 2) {
             Text(titulo)
-                .btRol(BtLetra.bodyStrong)
+                .v4Rol(BtLetra.bodyStrong)
                 .foregroundStyle(piel.bt.text2)
             Text(valor)
                 .btCifra(compacto ? BtLetra.money : BtLetra.moneyXL)
@@ -376,7 +380,7 @@ struct TaquillaImporte<Pie: View>: View {
                 .minimumScaleFactor(0.6)
             pie()
         }
-        .tarjeta(piel, relleno: compacto ? 12 : 16)
+        .taqTarjeta(piel, relleno: compacto ? 12 : 16)
         .accessibilityElement(children: .combine)
     }
 }
@@ -421,7 +425,7 @@ struct TaquillaLineaDePartes: View {
         let tinta: Color = color ?? piel.tintaSuave
         ViewThatFits(in: .horizontal) {
             Text(TaquillaTextos.unir(partes))
-                .font(Tipografia.texto(tamano, peso))
+                .font(V4Taq.texto(tamano, peso))
                 .foregroundStyle(tinta)
                 .fixedSize(horizontal: true, vertical: false)
             // Si no cabe en uno: DOS renglones con las partes de dos en dos («8:24 p. m. · 1 boleto» / «Efectivo · ref. AUT-7421»),
@@ -430,7 +434,7 @@ struct TaquillaLineaDePartes: View {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(Self.pares(de: partes), id: \.self) { (renglon: String) in
                     Text(renglon)
-                        .font(Tipografia.texto(tamano, peso))
+                        .font(V4Taq.texto(tamano, peso))
                         .foregroundStyle(tinta)
                         .fixedSize(horizontal: true, vertical: false)
                 }
@@ -438,7 +442,7 @@ struct TaquillaLineaDePartes: View {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(partes.indices, id: \.self) { (i: Int) in
                     Text(partes[i])
-                        .font(Tipografia.texto(tamano, peso))
+                        .font(V4Taq.texto(tamano, peso))
                         .foregroundStyle(tinta)
                         .fixedSize(horizontal: false, vertical: true)
                 }

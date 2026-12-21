@@ -57,7 +57,7 @@ struct TaquillaAjustesCajaHoja: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: BtEspacio.s5) {
                     Text("Ajustes de la caja")
-                        .btRol(BtLetra.headline)
+                        .v4Rol(BtLetra.headline)
                         .foregroundStyle(colores.text1)
                         .accessibilityAddTraits(.isHeader)
                     if cargando {
@@ -128,11 +128,11 @@ struct TaquillaAjustesCajaHoja: View {
     private func bloqueDelPin(_ colores: BtColores) -> some View {
         VStack(alignment: .leading, spacing: BtEspacio.s4) {
             Text("PIN de gerente")
-                .btRol(BtLetra.subhead)
+                .v4Rol(BtLetra.subhead)
                 .foregroundStyle(colores.text2)
                 .accessibilityAddTraits(.isHeader)
             Text("Lo piden las cortesías, los códigos, los retiros, anular una venta y cambiar boletos. Si ya hay uno, escribe el actual.")
-                .btRol(BtLetra.body)
+                .v4Rol(BtLetra.body)
                 .foregroundStyle(colores.text2)
                 .fixedSize(horizontal: false, vertical: true)
             CampoBT(

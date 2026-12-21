@@ -13,7 +13,7 @@ struct TaquillaFuncionesHoja: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Elegir función")
-                    .btRol(BtLetra.title)
+                    .v4Rol(BtLetra.title)
                     .foregroundStyle(piel.tinta)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(TaquillaFunciones.ordenarParaElegir(funciones)) { funcion in
@@ -39,12 +39,12 @@ struct TaquillaFuncionesHoja: View {
                     Insignia(texto: etiqueta, color: momento == .enCurso ? piel.exito : piel.acento, tamano: 17)
                 }
                 Text(funcion.titulo)
-                    .font(Tipografia.texto(21, .bold))
+                    .font(V4Taq.texto(21, .bold))
                     .foregroundStyle(piel.tinta)
                     .multilineTextAlignment(.leading)
                 if !funcion.detalle.isEmpty {
                     Text(funcion.detalle)
-                        .font(Tipografia.texto(17))
+                        .font(V4Taq.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                         .multilineTextAlignment(.leading)
                 }
@@ -71,12 +71,12 @@ struct TaquillaCompradorHoja: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Datos del comprador")
-                    .btRol(BtLetra.headline)
+                    .v4Rol(BtLetra.headline)
                     .foregroundStyle(piel.bt.text1)
                     .accessibilityAddTraits(.isHeader)
                 // T1/T2: con su correo los boletos le llegan solos y ahí recibe el código de 6 dígitos para ver sus QR.
                 Text("Opcional. Con su correo, los boletos le llegan solos. También sirven para buscar la orden en «Entregar».")
-                    .btRol(BtLetra.body)
+                    .v4Rol(BtLetra.body)
                     .foregroundStyle(piel.bt.text2)
                     .fixedSize(horizontal: false, vertical: true)
                 CampoBT(
@@ -118,7 +118,7 @@ struct TaquillaCompradorHoja: View {
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             TaquillaBarraInferior(enFilaApaisado: true) {
-                BotonPrincipal(titulo: "Listo", icono: "checkmark", alto: 64, tamano: 19) {
+                TaqBotonPrincipal(titulo: "Listo", icono: "checkmark", alto: 64, tamano: 19) {
                     cerrar()
                 }
                 .disabled(!comprador.valido)

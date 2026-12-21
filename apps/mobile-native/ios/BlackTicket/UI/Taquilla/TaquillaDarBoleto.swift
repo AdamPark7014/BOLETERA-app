@@ -133,11 +133,11 @@ struct TaquillaDarBoletoHoja: View {
         HStack(alignment: .top, spacing: BtEspacio.s3) {
             VStack(alignment: .leading, spacing: BtEspacio.s1) {
                 Text("Dar el boleto")
-                    .btRol(BtLetra.headline)
+                    .v4Rol(BtLetra.headline)
                     .foregroundStyle(colores.text1)
                     .accessibilityAddTraits(.isHeader)
                 Text(resumenDeLaVenta)
-                    .btRol(BtLetra.body)
+                    .v4Rol(BtLetra.body)
                     .foregroundStyle(colores.text2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -169,37 +169,37 @@ struct TaquillaDarBoletoHoja: View {
             VStack(alignment: .leading, spacing: BtEspacio.s1) {
                 if let nuevo = correoNuevo {
                     Text("Correo guardado: \(nuevo)")
-                        .btRol(BtLetra.bodyStrong)
+                        .v4Rol(BtLetra.bodyStrong)
                         .foregroundStyle(colores.text1)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("Ahí le llega el código de 6 dígitos para ver sus QR cuando abra su compra.")
-                        .btRol(BtLetra.callout)
+                        .v4Rol(BtLetra.callout)
                         .foregroundStyle(colores.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if let correo = datos.correo {
                     Text("Los boletos salen a \(correo)")
-                        .btRol(BtLetra.bodyStrong)
+                        .v4Rol(BtLetra.bodyStrong)
                         .foregroundStyle(colores.text1)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("El comprador los recibe solo. Si quiere otra copia, mándala aquí abajo.")
-                        .btRol(BtLetra.callout)
+                        .v4Rol(BtLetra.callout)
                         .foregroundStyle(colores.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 } else if estadoVigente == .sinSaber {
                     Text("Manda el enlace de su compra")
-                        .btRol(BtLetra.bodyStrong)
+                        .v4Rol(BtLetra.bodyStrong)
                         .foregroundStyle(colores.text1)
                     Text(TaquillaCompartir.avisoSinSaberElCorreo)
-                        .btRol(BtLetra.callout)
+                        .v4Rol(BtLetra.callout)
                         .foregroundStyle(colores.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text("Sin correo en esta venta")
-                        .btRol(BtLetra.bodyStrong)
+                        .v4Rol(BtLetra.bodyStrong)
                         .foregroundStyle(colores.text1)
                     // Una línea: el código para ver el QR llega al correo de la compra; sin correo, no hay código.
                     Text(TaquillaCompartir.avisoSinCorreo)
-                        .btRol(BtLetra.callout)
+                        .v4Rol(BtLetra.callout)
                         .foregroundStyle(colores.text2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -222,11 +222,11 @@ struct TaquillaDarBoletoHoja: View {
     private func capturaDeCorreo(_ colores: BtColores) -> some View {
         VStack(alignment: .leading, spacing: BtEspacio.s2) {
             Text(estadoVigente == .sinSaber ? "¿Su compra no tiene correo?" : "Pídele su correo")
-                .btRol(BtLetra.bodyStrong)
+                .v4Rol(BtLetra.bodyStrong)
                 .foregroundStyle(colores.text1)
             HStack(spacing: BtEspacio.s2) {
                 TextField("correo@ejemplo.com", text: $correoEscrito)
-                    .font(BtLetra.body.font)
+                    .font(BtLetra.body.v4Font)
                     .foregroundStyle(colores.text1)
                     .keyboardType(.emailAddress)
                     .textContentType(.emailAddress)
@@ -255,7 +255,7 @@ struct TaquillaDarBoletoHoja: View {
             }
             if let falloCorreo {
                 Text(falloCorreo)
-                    .btRol(BtLetra.callout)
+                    .v4Rol(BtLetra.callout)
                     .foregroundStyle(colores.danger)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -307,7 +307,7 @@ struct TaquillaDarBoletoHoja: View {
                 Text(estadoVigente == .hay
                     ? "Que lo escanee con la cámara de su teléfono. Para ver sus QR le llega un código de 6 dígitos a su correo."
                     : "Que lo escanee con la cámara de su teléfono y abra su compra.")
-                    .btRol(BtLetra.callout)
+                    .v4Rol(BtLetra.callout)
                     .foregroundStyle(colores.text2)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -324,13 +324,13 @@ struct TaquillaDarBoletoHoja: View {
             HStack(spacing: BtEspacio.s2) {
                 ProgressView().controlSize(.small)
                 Text("Preparando el enlace de la compra…")
-                    .btRol(BtLetra.callout)
+                    .v4Rol(BtLetra.callout)
                     .foregroundStyle(colores.text2)
             }
         } else if let falloEnlace, liga == nil {
             VStack(alignment: .leading, spacing: BtEspacio.s1) {
                 Text(falloEnlace)
-                    .btRol(BtLetra.callout)
+                    .v4Rol(BtLetra.callout)
                     .foregroundStyle(colores.warn)
                     .fixedSize(horizontal: false, vertical: true)
                 BotonTexto(titulo: "Intentar otra vez") {
@@ -347,13 +347,13 @@ struct TaquillaDarBoletoHoja: View {
             HStack(spacing: BtEspacio.s2) {
                 ProgressView().controlSize(.small)
                 Text("Trayendo el recibo…")
-                    .btRol(BtLetra.callout)
+                    .v4Rol(BtLetra.callout)
                     .foregroundStyle(colores.text2)
             }
         } else if fallo {
             VStack(alignment: .leading, spacing: BtEspacio.s1) {
                 Text("No pudimos traer el recibo completo. Se manda el folio y el total.")
-                    .btRol(BtLetra.callout)
+                    .v4Rol(BtLetra.callout)
                     .foregroundStyle(colores.warn)
                     .fixedSize(horizontal: false, vertical: true)
                 BotonTexto(titulo: "Intentar otra vez") {
@@ -362,7 +362,7 @@ struct TaquillaDarBoletoHoja: View {
             }
         } else if let recibo {
             Text("Recibo \(recibo.folio) · \(recibo.etiquetaMetodo)")
-                .btRol(BtLetra.callout)
+                .v4Rol(BtLetra.callout)
                 .foregroundStyle(colores.text2)
         }
     }

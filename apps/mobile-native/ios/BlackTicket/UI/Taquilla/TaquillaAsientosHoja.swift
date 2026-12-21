@@ -34,7 +34,7 @@ struct TaquillaAsientosHoja: View {
                         cerrar()
                     }
                     Text("Toca una zona y luego los asientos. El precio lo confirma el servidor al volver a la venta.")
-                        .btRol(BtLetra.body)
+                        .v4Rol(BtLetra.body)
                         .foregroundStyle(piel.bt.text2)
                         .fixedSize(horizontal: false, vertical: true)
                     if modelo.hayPlano, modelo.planoJson != nil {
@@ -129,20 +129,20 @@ struct TaquillaAsientosHoja: View {
     private var elegidos: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(TaquillaAsientos.titulo(cantidad: modelo.asientosElegidos.count))
-                .btRol(BtLetra.headline)
+                .v4Rol(BtLetra.headline)
                 .foregroundStyle(piel.bt.text1)
             Text(TaquillaAsientos.resumen(modelo.asientosElegidos))
-                .btRol(BtLetra.body)
+                .v4Rol(BtLetra.body)
                 .foregroundStyle(piel.bt.text2)
                 .fixedSize(horizontal: false, vertical: true)
             if let zona = modelo.oferta {
                 Text(zona.nombre)
-                    .btRol(BtLetra.body)
+                    .v4Rol(BtLetra.body)
                     .foregroundStyle(piel.bt.text2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .tarjeta(piel)
+        .taqTarjeta(piel)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("taquilla.asientos.elegidos")
     }
@@ -150,7 +150,7 @@ struct TaquillaAsientosHoja: View {
     private var barra: some View {
         TaquillaBarraInferior(enFilaApaisado: true) {
             let n: Int = modelo.asientosElegidos.count
-            BotonPrincipal(
+            TaqBotonPrincipal(
                 titulo: n == 0 ? "Elige un asiento" : "Usar " + TaquillaAsientos.titulo(cantidad: n).lowercased(),
                 icono: "checkmark",
                 alto: 64,

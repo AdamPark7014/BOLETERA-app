@@ -39,26 +39,16 @@ struct TaquillaContenedorView: View {
 
     init() {}
 
-    /// v2: una sola marca. La pestaña activa va en oro de acción y las demás apagadas (sin cuatro colores de módulo).
-    private var items: [ItemPestana] {
-        let activa: Color = piel.acento
-        let apagada: Color = piel.tintaSuave
-        return [
-            ItemPestana(id: "vender", titulo: "Vender", icono: "creditcard.fill", color: seleccion == "vender" ? activa : apagada),
-            ItemPestana(id: "entregar", titulo: "Entregar", icono: "shippingbox.fill", color: seleccion == "entregar" ? activa : apagada),
-            ItemPestana(id: "corte", titulo: "Corte", icono: "banknote.fill", color: seleccion == "corte" ? activa : apagada),
-            ItemPestana(id: "perfil", titulo: "Perfil", icono: "person.crop.circle.fill", color: seleccion == "perfil" ? activa : apagada),
-        ]
-    }
+    /// Los cuatro destinos: el glifo del sistema v4 en la barra flotante y el símbolo de siempre para el riel de iPad y del teléfono acostado.
+    static let destinos: [V4DestinoEquipo] = [
+        V4DestinoEquipo(id: "vender", titulo: "Vender", glifo: "ticket", simbolo: "creditcard.fill", colorRiel: V4Modulos.firma),
+        V4DestinoEquipo(id: "entregar", titulo: "Entregar", glifo: "package", simbolo: "shippingbox.fill", colorRiel: V4Modulos.azul),
+        V4DestinoEquipo(id: "corte", titulo: "Corte", glifo: "calculator", simbolo: "banknote.fill", colorRiel: V4Modulos.esmeralda),
+        V4DestinoEquipo(id: "perfil", titulo: "Perfil", glifo: "user-circle", simbolo: "person.crop.circle.fill", colorRiel: V4Modulos.pizarra),
+    ]
 
     var body: some View {
-        MarcoConBarra(
-            items: items,
-            seleccion: $seleccion,
-            alto: compacto ? 48 : 64,
-            tamanoTexto: compacto ? 12 : 14,
-            tamanoIcono: compacto ? 22 : 26
-        ) {
+        V4MarcoEquipo(destinos: Self.destinos, seleccion: $seleccion) {
             contenido
         }
         // TQ5-11: en iPad la letra de toda la taquilla nunca baja de «xxLarge»; en teléfono, de «large».

@@ -57,12 +57,12 @@ struct TaquillaAnularHoja: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: BtEspacio.s5) {
                     Text("Anular venta")
-                        .btRol(BtLetra.headline)
+                        .v4Rol(BtLetra.headline)
                         .foregroundStyle(colores.text1)
                         .accessibilityAddTraits(.isHeader)
                     resumen(colores)
                     Text("Se devuelven los lugares y queda el reembolso a tu nombre. Necesita el PIN del gerente.")
-                        .btRol(BtLetra.body)
+                        .v4Rol(BtLetra.body)
                         .foregroundStyle(colores.text2)
                         .fixedSize(horizontal: false, vertical: true)
                     motivos(colores)
@@ -107,7 +107,7 @@ struct TaquillaAnularHoja: View {
     private func motivos(_ colores: BtColores) -> some View {
         VStack(alignment: .leading, spacing: BtEspacio.s2) {
             Text("Motivo")
-                .btRol(BtLetra.overline)
+                .v4Rol(BtLetra.overline)
                 .foregroundStyle(colores.text2)
             ForEach(TaquillaMotivoAnulacion.allCases) { (opcion: TaquillaMotivoAnulacion) in
                 let elegido: Bool = opcion == motivo
@@ -118,7 +118,7 @@ struct TaquillaAnularHoja: View {
                         IconoBT(elegido ? "ph_check_circle" : "ph_circle", tam: 22, relleno: elegido)
                             .foregroundStyle(elegido ? colores.goldText : colores.text2)
                         Text(opcion.rawValue)
-                            .btRol(BtLetra.body)
+                            .v4Rol(BtLetra.body)
                             .foregroundStyle(colores.text1)
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -168,11 +168,11 @@ struct TaquillaAnularHoja: View {
             IconoBT("ph_check_circle", tam: 56, relleno: true)
                 .foregroundStyle(colores.success)
             Text("Venta anulada")
-                .btRol(BtLetra.headline)
+                .v4Rol(BtLetra.headline)
                 .foregroundStyle(colores.text1)
                 .accessibilityAddTraits(.isHeader)
             Text(TaquillaAnular.textoDeDevolucion(metodo: venta.metodo, total: venta.total))
-                .btRol(BtLetra.body)
+                .v4Rol(BtLetra.body)
                 .foregroundStyle(devolver ? colores.text1 : colores.text2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)

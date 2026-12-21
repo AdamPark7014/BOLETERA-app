@@ -55,7 +55,7 @@ struct TaquillaCargando: View {
         VStack(spacing: 14) {
             ProgressView().controlSize(.large).tint(piel.acento)
             Text(texto)
-                .font(Tipografia.texto(17))
+                .font(V4Taq.texto(17))
                 .foregroundStyle(piel.tintaSuave)
         }
         .frame(maxWidth: .infinity, minHeight: 220)
@@ -90,17 +90,17 @@ struct TaquillaMensaje: View {
                 .font(.system(size: 44, weight: .semibold))
                 .foregroundStyle(color)
             Text(titulo)
-                .font(Tipografia.texto(22, .bold))
+                .font(V4Taq.texto(22, .bold))
                 .foregroundStyle(piel.tinta)
                 .multilineTextAlignment(.center)
             if let detalle {
                 Text(detalle)
-                    .font(Tipografia.texto(17))
+                    .font(V4Taq.texto(17))
                     .foregroundStyle(piel.tintaSuave)
                     .multilineTextAlignment(.center)
             }
             if let accionTitulo, let accion {
-                BotonSecundario(titulo: accionTitulo, color: color, alto: 64, tamano: 19, accion: accion)
+                TaqBotonSecundario(titulo: accionTitulo, color: color, alto: 64, tamano: 19, accion: accion)
                     .padding(.top, 6)
             }
         }
@@ -132,6 +132,8 @@ struct TaquillaCabecera: View {
     var subtituloCorto: String? = nil
     /// T5: ventas guardadas sin señal que todavía no llegan al servidor. Con alguna, la pastilla lo dice.
     var pendientes: Int = 0
+    /// Cuándo se abrió el turno (ISO). Con señal y todo enviado, la cabecera dice «Caja abierta · 18:00» (maquetas v4).
+    var abiertaDesde: String? = nil
 
     var body: some View {
         let escala: CGFloat = Adaptable.escalaDeLetra(tamanoLetra)
@@ -146,13 +148,14 @@ struct TaquillaCabecera: View {
             VStack(alignment: .leading, spacing: 2) {
                 // v2: un título de pantalla, no un cartel. La cifra (el total) es lo que manda en Vender.
                 Text(titulo)
-                    .font(Tipografia.texto(compacta ? 22 : 26, .bold))
+                    .font(Font.custom(V4Fuente.anchoBold, size: compacta ? 24 : 32, relativeTo: .title))
+                    .tracking(compacta ? -0.4 : -0.9)
                     .foregroundStyle(piel.tinta)
                     .lineLimit(compacta ? 1 : 2)
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 Text(textoSubtitulo)
-                    .font(Tipografia.texto(17))
+                    .font(V4Taq.texto(17))
                     .foregroundStyle(piel.tintaSuave)
                     .lineLimit(renglones)
                     .fixedSize(horizontal: false, vertical: true)
@@ -161,6 +164,9 @@ struct TaquillaCabecera: View {
             // v2: la pastilla solo sale cuando dice algo (sin señal o ventas por enviar); con señal y todo enviado no hay «En línea».
             if sinSenal || pendientes > 0 {
                 TaquillaSenalPildora(sinSenal: sinSenal, pendientes: pendientes)
+                    .layoutPriority(1)
+            } else if let abiertaDesde {
+                V4TaqPildoraCaja(hora: V4TaqFormato.hora(iso: abiertaDesde))
                     .layoutPriority(1)
             }
         }
@@ -190,7 +196,7 @@ struct TaquillaSenalPildora: View {
             Circle().fill(color).frame(width: 10, height: 10)
             // TQ7-06: la pastilla nunca se parte en dos renglones; si el renglón es muy angosto se ajusta.
             Text(texto)
-                .font(Tipografia.texto(17, .semibold))
+                .font(V4Taq.texto(17, .semibold))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -234,9 +240,9 @@ struct TaquillaBarraInferior<Contenido: View>: View {
         .frame(maxWidth: .infinity)
         // TQ3-10: con el teléfono acostado la barra cubre también el área segura de los lados (sin la costura de dos
         // tonos junto a la isla o al borde): el relleno y el filete llegan de borde a borde.
-        .background(piel.superficie.ignoresSafeArea(edges: [.bottom, .horizontal]))
+        .background(piel.v4.card.ignoresSafeArea(edges: [.bottom, .horizontal]))
         .overlay(alignment: .top) {
-            Rectangle().fill(piel.borde).frame(height: 1).ignoresSafeArea(edges: .horizontal)
+            Rectangle().fill(piel.v4.line).frame(height: 1).ignoresSafeArea(edges: .horizontal)
         }
         // TQ6-04 / TQ5-03 / TQ4-10 / TQ6-12: lo que se desplaza por debajo de la barra no se corta de golpe: se desvanece en
         // un degradado corto justo encima de ella (el cuerpo desplazable ya termina sobre la barra, no debajo).
@@ -282,12 +288,12 @@ struct TaquillaFilaDato: View {
         // Con letra grande la etiqueta y el valor se apilan: ninguna palabra se parte a media palabra.
         EtiquetaValorBT(espacio: 12) {
             Text(titulo)
-                .font(Tipografia.texto(17, resaltar ? .bold : .regular))
+                .font(V4Taq.texto(17, resaltar ? .bold : .regular))
                 .foregroundStyle(color ?? (resaltar ? piel.tinta : piel.tintaSuave))
                 .fixedSize(horizontal: false, vertical: true)
         } valor: {
             Text(valor)
-                .font(codigo ? Tipografia.codigo(resaltar ? 24 : 20) : Tipografia.cifra(resaltar ? 24 : 20, .semibold))
+                .font(codigo ? V4Taq.codigo(resaltar ? 24 : 20) : V4Taq.cifra(resaltar ? 24 : 20, .semibold))
                 .foregroundStyle(color ?? piel.tinta)
                 // Un código (el folio «ORD XXXX XXXX XXXX») nunca se corta con «…»: si no cabe en un renglón, baja entre bloques.
                 .lineLimit(codigo ? nil : 1)
@@ -321,7 +327,7 @@ struct TaquillaContador: View {
                 cambiar(valor - 1)
             }
             Text("\(valor)")
-                .font(Tipografia.cifra(tamanoCifra))
+                .font(V4Taq.cifra(tamanoCifra))
                 .foregroundStyle(piel.tinta)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
@@ -338,21 +344,21 @@ struct TaquillaContador: View {
     /// secundario (superficie con borde). Sin límite que alcanzar, los dos se ven activos.
     private func boton(icono: String, etiqueta: String, habilitado: Bool, accion: @escaping () -> Void) -> some View {
         let principal: Bool = icono == "plus"
-        let relleno: Color = principal ? piel.acento : piel.superficie
-        let tinta: Color = principal ? piel.sobreAcento : piel.tinta
+        let relleno: Color = principal ? piel.v4.ink : piel.v4.card
+        let tinta: Color = principal ? piel.v4.onInk : piel.v4.tx
         return Button(action: accion) {
             Image(systemName: icono)
                 .font(.system(size: 24, weight: .bold))
                 .foregroundStyle(tinta)
                 .frame(width: lado, height: lado)
-                .background(relleno, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(relleno, in: RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(principal ? piel.acento : piel.borde, lineWidth: 1.5)
+                    RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous)
+                        .strokeBorder(principal ? Color.clear : piel.v4.line2, lineWidth: 1)
                 )
                 .opacity(habilitado ? 1 : 0.4)
         }
-        .buttonStyle(EstiloPresionado())
+        .buttonStyle(V4EstiloPulsado())
         .disabled(!habilitado)
         .accessibilityLabel(etiqueta)
     }
@@ -409,17 +415,17 @@ struct TaquillaTeclado: View {
                         .font(.system(size: 26, weight: .semibold))
                 } else {
                     Text(simbolo)
-                        .font(Tipografia.cifra(30))
+                        .font(V4Taq.cifra(30))
                 }
             }
-            .foregroundStyle(piel.tinta)
+            .foregroundStyle(piel.v4.tx)
             .frame(maxWidth: .infinity, minHeight: alturaTecla)
-            .background(piel.superficie, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(piel.v4.card, in: RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(piel.borde, lineWidth: 1)
+                RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).strokeBorder(piel.v4.line, lineWidth: 1)
             )
         }
-        .buttonStyle(EstiloPresionado())
+        .buttonStyle(V4EstiloPulsado())
         .accessibilityLabel(nombreAccesible(simbolo))
     }
 }
@@ -443,9 +449,10 @@ struct TaquillaFicha: View {
         let letraGrande: Bool = Adaptable.esLetraGrande(tamanoLetra)
         let piso: CGFloat = TaquillaQuiosco.alto(letraGrande ? max(alto, 96) : alto)
         let techo: CGFloat? = letraGrande ? nil : piso
+        let c: V4Colores = piel.v4
         let texto = Text(titulo)
-            .font(Tipografia.cifra(22, .semibold))
-            .foregroundStyle(activa ? piel.sobreAcento : piel.tinta)
+            .font(V4Taq.cifra(21, .semibold))
+            .foregroundStyle(activa ? c.onInk : c.tx)
         Button(action: accion) {
             // TQ3-06 / TQ7-01: en UN renglón si cabe («Otro monto», «$1,000»); si no, en dos renglones por palabras y con aire a
             // los lados (nunca «Otro m…»). Una cifra sola («$1,000») no se parte: en un renglón o ajustada, nunca a media cifra.
@@ -462,15 +469,15 @@ struct TaquillaFicha: View {
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, minHeight: piso, maxHeight: techo)
             .background(
-                activa ? piel.acento : piel.superficie,
-                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                activa ? c.ink : c.card,
+                in: RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .stroke(activa ? piel.acento : piel.borde, lineWidth: 1)
+                RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous)
+                    .strokeBorder(activa ? Color.clear : c.line2, lineWidth: 1)
             )
         }
-        .buttonStyle(EstiloPresionado())
+        .buttonStyle(V4EstiloPulsado())
         .accessibilityLabel(titulo)
         .accessibilityAddTraits(activa ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
     }
@@ -495,48 +502,35 @@ struct TaquillaSelectorMetodo: View {
     var body: some View {
         let apiladas: Bool = Adaptable.esLetraGrande(tamanoLetra)
         let disposicion: AnyLayout = apiladas
-            ? AnyLayout(VStackLayout(alignment: .center, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 4))
+            ? AnyLayout(VStackLayout(alignment: .center, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
         disposicion {
             ForEach(opciones) { metodo in
-                segmento(metodo, apiladas: apiladas)
+                V4TaqMetodoOpcion(
+                    clave: Self.claveDeModulo(metodo),
+                    titulo: metodo.etiqueta,
+                    activo: metodo == seleccion,
+                    alto: alto,
+                    bloqueado: bloqueado
+                ) {
+                    elegir(metodo)
+                }
+                .disabled(bloqueado)
+                .accessibilityIdentifier("taquilla.vender.metodo." + metodo.etiqueta.lowercased())
+                .accessibilityLabel(metodo.etiqueta)
+                .accessibilityAddTraits(metodo == seleccion ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
             }
         }
-        .padding(4)
-        .background(piel.superficie, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(piel.borde, lineWidth: 1)
-        )
         .sensoryFeedback(.selection, trigger: seleccion)
     }
 
-    private func segmento(_ metodo: TaquillaMetodoPago, apiladas: Bool) -> some View {
-        let activo = metodo == seleccion
-        return Button {
-            elegir(metodo)
-        } label: {
-            Text(metodo.etiqueta)
-                .font(Tipografia.texto(17, .bold))
-                .foregroundStyle(activo ? piel.sobreAcento : piel.tinta)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .padding(.horizontal, 6)
-                .frame(maxWidth: .infinity, minHeight: TaquillaQuiosco.alto(alto))
-                .background(
-                    activo ? piel.acento : (apiladas ? piel.fondo : Color.clear),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
-                // TQ6-10: apiladas (letra grande), «Tarjeta» y «Mixto» tienen la misma forma de botón que «Efectivo».
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(apiladas && !activo ? piel.borde : Color.clear, lineWidth: 1)
-                )
-                .opacity(bloqueado && !activo ? 0.45 : 1)
+    /// La clave del ícono de módulo de cada forma de pago (el catálogo v5 trae efectivo, tarjeta, mixto y cortesía).
+    static func claveDeModulo(_ metodo: TaquillaMetodoPago) -> String {
+        switch metodo {
+        case .efectivo: return "efectivo"
+        case .tarjeta: return "tarjeta"
+        case .mixto: return "mixto"
+        case .cortesia: return "cortesia"
         }
-        .buttonStyle(EstiloPresionado())
-        .disabled(bloqueado)
-        .accessibilityIdentifier("taquilla.vender.metodo." + metodo.etiqueta.lowercased())
-        .accessibilityLabel(metodo.etiqueta)
-        .accessibilityAddTraits(activo ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
     }
 }

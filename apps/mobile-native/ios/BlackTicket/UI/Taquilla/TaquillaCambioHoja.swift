@@ -123,12 +123,12 @@ struct TaquillaCambioHoja: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: BtEspacio.s5) {
                     Text("Cambiar boletos")
-                        .btRol(BtLetra.headline)
+                        .v4Rol(BtLetra.headline)
                         .foregroundStyle(colores.text1)
                         .accessibilityAddTraits(.isHeader)
                     resumen(colores)
                     Text("Se venden los boletos nuevos y se anula esta venta. Necesita el PIN del gerente.")
-                        .btRol(BtLetra.body)
+                        .v4Rol(BtLetra.body)
                         .foregroundStyle(colores.text2)
                         .fixedSize(horizontal: false, vertical: true)
                     zonas(colores)
@@ -176,7 +176,7 @@ struct TaquillaCambioHoja: View {
     private func zonas(_ colores: BtColores) -> some View {
         VStack(alignment: .leading, spacing: BtEspacio.s2) {
             Text("Pasar a")
-                .btRol(BtLetra.overline)
+                .v4Rol(BtLetra.overline)
                 .foregroundStyle(colores.text2)
             ForEach(ofertas) { (oferta: TaquillaOferta) in
                 let esLaActual: Bool = oferta.id == contexto.origen.ofertaActualId
@@ -204,7 +204,7 @@ struct TaquillaCambioHoja: View {
     private func cantidadDeBoletos(_ colores: BtColores) -> some View {
         HStack(spacing: BtEspacio.s3) {
             Text("Boletos")
-                .btRol(BtLetra.bodyStrong)
+                .v4Rol(BtLetra.bodyStrong)
                 .foregroundStyle(colores.text1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             TaquillaContador(
@@ -219,7 +219,7 @@ struct TaquillaCambioHoja: View {
     private func formasDePago(_ colores: BtColores) -> some View {
         VStack(alignment: .leading, spacing: BtEspacio.s2) {
             Text("Cómo se paga lo nuevo")
-                .btRol(BtLetra.overline)
+                .v4Rol(BtLetra.overline)
                 .foregroundStyle(colores.text2)
             ForEach(TaquillaPagoCambio.allCases) { (forma: TaquillaPagoCambio) in
                 opcion(titulo: forma.titulo, detalle: nil, elegida: forma == pago, habilitada: true) {
@@ -240,12 +240,12 @@ struct TaquillaCambioHoja: View {
                     .foregroundStyle(elegida ? colores.goldText : colores.text2)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(titulo)
-                        .btRol(BtLetra.body)
+                        .v4Rol(BtLetra.body)
                         .foregroundStyle(colores.text1)
                         .multilineTextAlignment(.leading)
                     if let detalle {
                         Text(detalle)
-                            .btRol(BtLetra.callout)
+                            .v4Rol(BtLetra.callout)
                             .foregroundStyle(colores.text2)
                     }
                 }
@@ -283,7 +283,7 @@ struct TaquillaCambioHoja: View {
                 HStack(spacing: BtEspacio.s2) {
                     ProgressView()
                     Text("Calculando el total nuevo…")
-                        .btRol(BtLetra.body)
+                        .v4Rol(BtLetra.body)
                         .foregroundStyle(colores.text2)
                 }
             } else if let avisoCotizacion {
@@ -296,7 +296,7 @@ struct TaquillaCambioHoja: View {
                     valor: Formato.moneda(abs(diferencia), centavos: true), resaltar: true
                 )
                 Text(TaquillaCambioReglas.textoDeDiferencia(diferencia, pago: pago))
-                    .btRol(BtLetra.bodyStrong)
+                    .v4Rol(BtLetra.bodyStrong)
                     .foregroundStyle(colores.text1)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("taquilla.cambio.diferencia")
@@ -333,7 +333,7 @@ struct TaquillaCambioHoja: View {
             IconoBT("ph_check_circle", tam: 56, relleno: true)
                 .foregroundStyle(colores.success)
             Text("Cambio hecho")
-                .btRol(BtLetra.headline)
+                .v4Rol(BtLetra.headline)
                 .foregroundStyle(colores.text1)
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: BtEspacio.s2) {
@@ -345,12 +345,12 @@ struct TaquillaCambioHoja: View {
             .background(colores.surface2, in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(colores.hairline, lineWidth: 1))
             Text(TaquillaCambioReglas.textoDeDiferencia(diferenciaReal, pago: pago))
-                .btRol(BtLetra.bodyStrong)
+                .v4Rol(BtLetra.bodyStrong)
                 .foregroundStyle(colores.text1)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Los boletos de antes ya no valen. Entrega los nuevos.")
-                .btRol(BtLetra.body)
+                .v4Rol(BtLetra.body)
                 .foregroundStyle(colores.text2)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
