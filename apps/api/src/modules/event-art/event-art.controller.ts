@@ -19,7 +19,7 @@ import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { resolveArtFile } from './art-store';
+import { readSource, resolveArtFile } from './art-store';
 import { EventArtService, decodeUpload, type ArtUpload } from './event-art.service';
 
 /** Arte de los eventos: imágenes públicas (van en la tienda, las apps y los correos) y panel con sesión. */
@@ -60,6 +60,33 @@ export class EventArtController {
     const artwork = await this.art.artworkOf(orgId, id);
     if (artwork === undefined) throw new NotFoundException('Evento no encontrado');
     return { artwork };
+  }
+
+  @Get('events/:id/artwork/source')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @ApiBearerAuth()
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({
+    summary: 'La foto original del arte (reducida a 1280 px) para mover el punto focal en el panel',
+  })
+  async sourceImage(
+    @CurrentUser('organizationId') orgId: string,
+    @Param('id') id: string,
+    @Res() res: Response
+  ) {
+    if (!orgId) throw new BadRequestException('Tu usuario no tiene organización');
+    const artwork = await this.art.artworkOf(orgId, id);
+    if (artwork === undefined) throw new NotFoundException('Evento no encontrado');
+    const original = artwork ? await readSource(artwork.id) : null;
+    if (!original) throw new NotFoundException('Este evento no tiene foto original guardada');
+    const sharp = (await import('sharp')).default;
+    const body = await sharp(original)
+      .resize({ width: 1280, withoutEnlargement: true })
+      .jpeg({ quality: 80, mozjpeg: true })
+      .toBuffer();
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.send(body);
   }
 
   @Post('events/artwork/preview')
