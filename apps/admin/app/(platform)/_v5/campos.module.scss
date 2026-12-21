@@ -103,6 +103,17 @@
   resize: vertical;
   line-height: 1.5;
 }
+.conFinal .control {
+  padding-right: 96px;
+}
+.final {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  transform: translateY(-50%);
+}
 .conIcono .control {
   padding-left: 40px;
 }

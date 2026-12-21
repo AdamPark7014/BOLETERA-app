@@ -2,8 +2,9 @@
 
 import { useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Field, TicketButton } from '@boletera/ui';
+import { V4Button } from '@boletera/ui';
 import { ApiError, login, storeSession } from '@/lib/api';
+import { CampoTexto } from '../(platform)/_v5/campos';
 import { AuthShell, StatusBanner } from './_components/AuthShell';
 import { oauthStartUrl, type OauthProvider } from './_lib/oauth';
 import styles from './login.module.scss';
@@ -73,24 +74,24 @@ export default function LoginPage() {
   return (
     <AuthShell title="Entrar al panel">
       <form onSubmit={(e) => void submit(e)} className={styles.form} noValidate>
-        <Field
+        <CampoTexto
           id="admin-email"
-          label="Correo"
+          etiqueta="Correo"
           type="email"
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           error={showErrors ? fieldErrors.email : undefined}
         />
-        <Field
+        <CampoTexto
           id="admin-password"
-          label="Contraseña"
+          etiqueta="Contraseña"
           type={showPass ? 'text' : 'password'}
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={showErrors ? fieldErrors.password : undefined}
-          trailing={
+          final={
             <button
               type="button"
               className={styles.reveal}
@@ -109,19 +110,19 @@ export default function LoginPage() {
 
         {error ? <StatusBanner tone="error">{error}</StatusBanner> : null}
 
-        <TicketButton type="submit" fullWidth disabled={loading}>
+        <V4Button rect type="submit" variant="primary" className={styles.boton} disabled={loading}>
           {loading ? 'Verificando' : 'Entrar'}
-        </TicketButton>
+        </V4Button>
       </form>
 
-      <p className={styles.divider}>o continúa con</p>
+      <p className={styles.divisor}>o continúa con</p>
       <div className={styles.pair}>
-        <TicketButton variant="secondary" onClick={() => startSso('google')}>
+        <V4Button rect type="button" variant="secondary" onClick={() => startSso('google')}>
           Google Workspace
-        </TicketButton>
-        <TicketButton variant="secondary" onClick={() => startSso('microsoft')}>
+        </V4Button>
+        <V4Button rect type="button" variant="secondary" onClick={() => startSso('microsoft')}>
           Microsoft 365
-        </TicketButton>
+        </V4Button>
       </div>
 
       {DEMO_ACCOUNTS.length > 0 ? (
@@ -129,9 +130,11 @@ export default function LoginPage() {
           <p className={styles.quiet}>Acceso de demostración</p>
           <div className={styles.pair}>
             {DEMO_ACCOUNTS.map((account) => (
-              <TicketButton
+              <V4Button
+                rect
                 key={account.email}
-                variant="ghost"
+                type="button"
+                variant="soft"
                 onClick={() => {
                   setEmail(account.email);
                   setPassword(account.password);
@@ -140,7 +143,7 @@ export default function LoginPage() {
                 }}
               >
                 {account.label}
-              </TicketButton>
+              </V4Button>
             ))}
           </div>
         </div>

@@ -2,8 +2,9 @@
 
 import { FormEvent, useState } from 'react';
 import Link from 'next/link';
-import { Field, TicketButton } from '@boletera/ui';
+import { V4Button } from '@boletera/ui';
 import { looksSpanish, userFacingMessage } from '@/lib/errors';
+import { CampoTexto } from '../../(platform)/_v5/campos';
 import { AuthShell, StatusBanner } from '../_components/AuthShell';
 import styles from '../login.module.scss';
 
@@ -67,9 +68,9 @@ export default function AdminForgotPasswordPage() {
   return (
     <AuthShell title="Recuperar contraseña">
       <form className={styles.form} onSubmit={(e) => void onSubmit(e)} noValidate>
-        <Field
+        <CampoTexto
           id="forgot-email"
-          label="Correo"
+          etiqueta="Correo"
           type="email"
           autoComplete="email"
           value={email}
@@ -88,9 +89,9 @@ export default function AdminForgotPasswordPage() {
           </StatusBanner>
         ) : null}
 
-        <TicketButton type="submit" fullWidth disabled={loading}>
+        <V4Button rect type="submit" variant="primary" className={styles.boton} disabled={loading}>
           {loading ? 'Enviando' : 'Enviar enlace'}
-        </TicketButton>
+        </V4Button>
       </form>
 
       <p className={styles.foot}>

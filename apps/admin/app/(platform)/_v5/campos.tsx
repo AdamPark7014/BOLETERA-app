@@ -97,8 +97,13 @@ export function CampoTexto({
   className,
   ocultarEtiqueta,
   id: idProp,
+  final,
   ...input
-}: BaseProps & InputHTMLAttributes<HTMLInputElement>) {
+}: BaseProps &
+  InputHTMLAttributes<HTMLInputElement> & {
+    /** Control al final del campo (por ejemplo «Mostrar» en una contraseña). */
+    final?: ReactNode;
+  }) {
   const generado = useId();
   const id = idProp ?? generado;
   const base = {
@@ -113,7 +118,7 @@ export function CampoTexto({
   };
   return (
     <Marco id={id} {...base} className={className}>
-      <div className={s.caja}>
+      <div className={`${s.caja} ${final ? s.conFinal : ''}`}>
         <input
           id={id}
           className={s.control}
@@ -122,6 +127,7 @@ export function CampoTexto({
           aria-required={obligatorio || undefined}
           {...input}
         />
+        {final ? <span className={s.final}>{final}</span> : null}
       </div>
     </Marco>
   );

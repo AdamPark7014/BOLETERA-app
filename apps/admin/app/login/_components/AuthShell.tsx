@@ -1,12 +1,16 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { BlackTicketRoot, BrandLogo, StageArt } from '@boletera/ui';
+import { V4Icon, V4Logo, V4Root } from '@boletera/ui';
+import '@boletera/ui/src/styles/v4.scss';
+import { useTemaV5 } from '../../(platform)/_v5/useTemaV5';
+import { ArcoButacas } from './ArcoButacas';
 import styles from '../login.module.scss';
 
 /**
- * Lienzo de las pantallas de acceso: tinta, marca en texto y una columna.
- * Es el mismo patrón que el acceso de taquilla, con la densidad del panel.
+ * Lienzo de las pantallas de acceso del panel: a la izquierda el auditorio con la marca de Black Ticket
+ * (siempre oscuro) y a la derecha el formulario, claro u oscuro como el resto del panel. En teléfono la
+ * escena queda arriba y el formulario sube sobre ella como una hoja.
  */
 export function AuthShell({
   title,
@@ -17,31 +21,33 @@ export function AuthShell({
   lead?: string;
   children: ReactNode;
 }) {
+  const { tema, alternar } = useTemaV5();
   return (
-    <BlackTicketRoot density="admin">
-      <main className={styles.page}>
-        <aside className={styles.stage} aria-hidden="true">
-          <StageArt seed="black-ticket-panel" className={styles.stageArt} />
-          <div className={styles.stageText}>
-            <BrandLogo tone="white" size={64} />
-          </div>
-        </aside>
-        <div className={styles.side}>
-          <header className={styles.bar}>
-            <span className={styles.barLogo}>
-              <BrandLogo tone="white" size={30} />
-            </span>
+    <V4Root theme={tema} className={styles.pagina} data-login-v5="">
+      <V4Root theme="dark" className={styles.escena} aria-hidden="true">
+        <ArcoButacas className={styles.arte} recorte />
+        <span className={styles.marca}>
+          <V4Logo size={52} />
+        </span>
+      </V4Root>
+      <main className={styles.lado} id="contenido">
+        <button
+          type="button"
+          className={styles.tema}
+          onClick={alternar}
+          aria-label={tema === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+        >
+          <V4Icon name={tema === 'dark' ? 'sun' : 'moon'} size={20} />
+        </button>
+        <div className={styles.columna}>
+          <header className={styles.cabeza}>
+            <h1>{title}</h1>
+            {lead ? <p className={styles.quiet}>{lead}</p> : null}
           </header>
-          <div className={styles.column}>
-            <header className={styles.head}>
-              <h1>{title}</h1>
-              {lead ? <p className={styles.quiet}>{lead}</p> : null}
-            </header>
-            {children}
-          </div>
+          {children}
         </div>
       </main>
-    </BlackTicketRoot>
+    </V4Root>
   );
 }
 
@@ -56,10 +62,14 @@ export function StatusBanner({
   children: ReactNode;
 }) {
   const className =
-    tone === 'error' ? styles.danger : tone === 'success' ? styles.success : styles.quiet;
+    tone === 'error' ? styles.danger : tone === 'success' ? styles.success : styles.info;
   return (
     <p id={id} className={className} role={tone === 'error' ? 'alert' : 'status'}>
-      {children}
+      <V4Icon
+        name={tone === 'error' ? 'warning' : tone === 'success' ? 'check-circle' : 'info'}
+        size={18}
+      />
+      <span>{children}</span>
     </p>
   );
 }

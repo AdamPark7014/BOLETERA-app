@@ -3,8 +3,9 @@
 import { FormEvent, Suspense, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Field, TicketButton, TicketState } from '@boletera/ui';
+import { V4Button, V4State } from '@boletera/ui';
 import { userFacingMessage } from '@/lib/errors';
+import { CampoTexto } from '../../(platform)/_v5/campos';
 import { AuthShell, StatusBanner } from '../_components/AuthShell';
 import styles from '../login.module.scss';
 
@@ -51,40 +52,42 @@ function ResetForm() {
 
   if (!token) {
     return (
-      <TicketState
-        kind="empty"
+      <V4State
         title="Este enlace ya no es válido"
+        icon="warning"
         action={
-          <Link href="/login/forgot" className={styles.inlineLink}>
+          <V4Button as={Link} href="/login/forgot" variant="primary">
             Pedir otro
-          </Link>
+          </V4Button>
         }
-      />
+      >
+        Pide uno nuevo para cambiar tu contraseña.
+      </V4State>
     );
   }
 
   return (
     <>
       <form className={styles.form} onSubmit={(e) => void onSubmit(e)}>
-        <Field id="reset-email" label="Correo" type="email" value={email} readOnly />
-        <Field
+        <CampoTexto id="reset-email" etiqueta="Correo" type="email" value={email} readOnly />
+        <CampoTexto
           id="reset-password"
-          label="Nueva contraseña"
+          etiqueta="Nueva contraseña"
           type="password"
           autoComplete="new-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           minLength={8}
-          hint="Al menos 8 caracteres."
+          pista="Al menos 8 caracteres."
           required
         />
 
         {error ? <StatusBanner tone="error">{error}</StatusBanner> : null}
         {msg ? <StatusBanner tone="success">{msg}</StatusBanner> : null}
 
-        <TicketButton type="submit" fullWidth disabled={loading}>
+        <V4Button rect type="submit" variant="primary" className={styles.boton} disabled={loading}>
           {loading ? 'Guardando' : 'Guardar contraseña'}
-        </TicketButton>
+        </V4Button>
       </form>
 
       <p className={styles.foot}>
