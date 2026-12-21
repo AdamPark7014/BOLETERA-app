@@ -132,7 +132,7 @@
     "_nota": "Puerta: la LUMINANCIA manda, no solo el matiz. Claro = deja pasar (pase, pideId); oscuro = no pases (rechazo, repite). El generador comprueba claros >= 0.30 y oscuros <= 0.15, y letra/fondo >= 4.5:1.",
     "pase": { "fondo": "#22C55E", "letra": "#000000" },
     "pideId": { "fondo": "#FBBF24", "letra": "#000000" },
-    "rechazo": { "fondo": "#B91C1C", "letra": "#FFFFFF" },
+    "rechazo": { "fondo": "#991B1B", "letra": "#FFFFFF" },
     "repite": { "fondo": "#334155", "letra": "#FFFFFF" },
     "franja": { "fondo": "#000000", "letra": "#FBBF24" },
     "claros": ["pase", "pideId"],

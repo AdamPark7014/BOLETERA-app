@@ -65,6 +65,13 @@ class BtTokensTest {
     }
 
     @Test
+    fun veredicto_elRechazoEsRojoOscuroConLetraBlancaALoMenosA7a1() {
+        // #991B1B (antes #B91C1C, 6.47:1): el rechazo de la puerta se lee a un metro y con sol sin quedarse en el mínimo AA.
+        assertEquals(Color(0xFF991B1B), BtVeredicto.Rechazo.fondo)
+        assertTrue(contrasteRelativo(BtVeredicto.Rechazo.letra, BtVeredicto.Rechazo.fondo) >= 7.0)
+    }
+
+    @Test
     fun mapa_laRampaDoradaSubeDeClaridadConElPrecio() {
         val l = BtMapa.Rampa.map { it.luminance() }
         assertEquals(5, l.size)

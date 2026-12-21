@@ -1,6 +1,6 @@
 // =============================================================================
 //  GENERADO · NO EDITAR A MANO
-//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 d39e4a7e7f6f)
+//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 edddc55d421f)
 //  Generador : scripts/tokens/gen-mobile-tokens.mjs
 //  Cambiar   : edita la fuente y corre `pnpm tokens:movil`.
 //  Candado   : `pnpm tokens:movil:check` falla si este archivo no coincide con la fuente.
@@ -158,8 +158,8 @@ object BtVeredicto {
     val Pase = BtVeredictoColor(Color(0xFF22C55E), Color(0xFF000000))
     /** Luminancia 0.58 · letra 12.58:1. */
     val PideId = BtVeredictoColor(Color(0xFFFBBF24), Color(0xFF000000))
-    /** Luminancia 0.11 · letra 6.47:1. */
-    val Rechazo = BtVeredictoColor(Color(0xFFB91C1C), Color(0xFFFFFFFF))
+    /** Luminancia 0.08 · letra 8.31:1. */
+    val Rechazo = BtVeredictoColor(Color(0xFF991B1B), Color(0xFFFFFFFF))
     /** Luminancia 0.05 · letra 10.35:1. */
     val Repite = BtVeredictoColor(Color(0xFF334155), Color(0xFFFFFFFF))
     /** Luminancia 0.00 · letra 12.58:1. */

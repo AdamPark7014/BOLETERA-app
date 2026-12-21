@@ -33,7 +33,7 @@ import mx.boletera.mobile.ui.comun.ConVentana
  * sus valores salen de `BtTemas` (generado de `bt-mobile.tokens.json`), no de colores escritos a mano.
  *
  * Lo único que cambia de un perfil a otro es el matiz del anillo del avatar y de la serie 1 de las gráficas
- * (`BtPerfiles`). Taquilla y Puerta son quiosco: siempre Noche, no tienen selector de apariencia.
+ * (`BtPerfiles`). La Puerta es quiosco: siempre Noche. La Taquilla arranca en Marfil y admite elegir otra apariencia.
  */
 data class Piel(
     val fondo: Color,
@@ -78,18 +78,21 @@ object Pieles {
     val Admin = Marfil
     val AdminOscuro = Noche
     val Promotor = Marfil
-    val Taquilla = Noche
+    val Taquilla = Marfil
     val Puerta = Noche
 
-    /** Piel de reposo del perfil: Noche, la marca. */
-    fun de(perfil: Perfil): Piel = de(perfil, oscuro = true)
+    /** Piel de reposo del perfil: Noche, la marca (la Taquilla, Marfil). */
+    fun de(perfil: Perfil): Piel = if (perfil == Perfil.TAQUILLA) Marfil else de(perfil, oscuro = true)
 
-    /** Piel del perfil con la variante pedida; el quiosco (Taquilla y Puerta) ignora `oscuro` y siempre es Noche. */
+    /** Piel del perfil con la variante pedida; la Puerta (quiosco) ignora `oscuro` y siempre es Noche. */
     fun de(perfil: Perfil, oscuro: Boolean): Piel =
         if (!tieneVariantes(perfil) || oscuro) Noche else Marfil
 
-    /** ¿Este perfil admite Marfil? Todos menos el quiosco (Taquilla y Puerta), que siempre va en Noche. */
-    fun tieneVariantes(perfil: Perfil): Boolean = perfil != Perfil.TAQUILLA && perfil != Perfil.PUERTA
+    /** ¿Este perfil admite Marfil? Todos menos la Puerta, que siempre va en Noche. */
+    fun tieneVariantes(perfil: Perfil): Boolean = perfil != Perfil.PUERTA
+
+    /** Perfiles que arrancan en Marfil si la persona no eligió apariencia (la Taquilla, por el rediseño del 20-12-2026). */
+    fun claroPorOmision(perfil: Perfil): Boolean = perfil == Perfil.TAQUILLA
 }
 
 val LocalPiel = staticCompositionLocalOf { Pieles.Comprador }
@@ -101,7 +104,8 @@ val LocalPiel = staticCompositionLocalOf { Pieles.Comprador }
  */
 @Composable
 fun TemaDePerfil(perfil: Perfil, content: @Composable () -> Unit) {
-    val oscuro = !Pieles.tieneVariantes(perfil) || Apariencia.resolverOscuro(isSystemInDarkTheme())
+    val oscuro = !Pieles.tieneVariantes(perfil) ||
+        Apariencia.resolverOscuro(isSystemInDarkTheme(), claroPorOmision = Pieles.claroPorOmision(perfil))
     val colores = BtTemas.de(oscuro)
     val p = Pieles.de(perfil, oscuro)
     // El tema vivo para `Marca.*` (estado de Compose: al cambiar, las pantallas se recomponen).

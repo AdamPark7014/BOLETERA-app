@@ -23,7 +23,8 @@ enum class ModoApariencia(val etiqueta: String, val clave: String) {
  * `modo` es estado de Compose: al cambiarlo, el tema de cada perfil se recompone solo.
  *
  * Noche (oscuro) es el de omisión: es la marca (SISTEMA-V2 §2). Quién admite Marfil lo decide
- * `Pieles.tieneVariantes`: todos menos el quiosco (Taquilla y Puerta), que siempre va en Noche.
+ * `Pieles.tieneVariantes`: todos menos la Puerta, que siempre va en Noche. La Taquilla es la excepción de omisión: arranca en
+ * Marfil (rediseño aprobado 20-12-2026) y solo cambia si quien la usa eligió la apariencia a mano (`eligioAMano`).
  */
 object Apariencia {
     private const val ARCHIVO = "boletera_preferencias"
@@ -32,24 +33,41 @@ object Apariencia {
     var modo by mutableStateOf(ModoApariencia.OSCURO)
         private set
 
+    /** ¿Esta persona eligió la apariencia a mano alguna vez? Sin elección, la Taquilla se ve en Marfil y los demás en Noche. */
+    var eligioAMano by mutableStateOf(false)
+        private set
+
     /** Se llama una vez, en `MainActivity.onCreate`, antes de pintar. */
     fun iniciar(contexto: Context) {
-        modo = ModoApariencia.deClave(
-            contexto.applicationContext.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).getString(CLAVE, null),
-            porOmision = ModoApariencia.OSCURO,
-        )
+        val guardada = contexto.applicationContext.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE).getString(CLAVE, null)
+        eligioAMano = guardada != null && ModoApariencia.entries.any { it.clave == guardada }
+        modo = ModoApariencia.deClave(guardada, porOmision = ModoApariencia.OSCURO)
     }
 
     fun elegir(contexto: Context, nuevo: ModoApariencia) {
         contexto.applicationContext.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
             .edit().putString(CLAVE, nuevo.clave).apply()
         modo = nuevo
+        eligioAMano = true
     }
 
     /** ¿Se ve oscuro ahora? `sistemaOscuro` es el modo del teléfono, para el modo Automático. */
-    fun resolverOscuro(sistemaOscuro: Boolean): Boolean = when (modo) {
-        ModoApariencia.AUTOMATICO -> sistemaOscuro
-        ModoApariencia.CLARO -> false
-        ModoApariencia.OSCURO -> true
+    fun resolverOscuro(sistemaOscuro: Boolean): Boolean = resolverOscuro(sistemaOscuro, claroPorOmision = false)
+
+    /**
+     * Igual, pero con `claroPorOmision` (Taquilla): si la persona no ha elegido apariencia, claro. Quien ya eligió a mano la conserva,
+     * sea Oscura, Clara o Automática.
+     */
+    fun resolverOscuro(sistemaOscuro: Boolean, claroPorOmision: Boolean): Boolean = when {
+        claroPorOmision && !eligioAMano -> false
+        else -> when (modo) {
+            ModoApariencia.AUTOMATICO -> sistemaOscuro
+            ModoApariencia.CLARO -> false
+            ModoApariencia.OSCURO -> true
+        }
     }
+
+    /** El modo que la persona VE (el de la fila «Apariencia»): para la Taquilla sin elección, «Clara». */
+    fun modoVisible(claroPorOmision: Boolean): ModoApariencia =
+        if (claroPorOmision && !eligioAMano) ModoApariencia.CLARO else modo
 }

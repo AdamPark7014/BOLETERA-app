@@ -70,21 +70,28 @@ class ComunTest {
     }
 
     @Test
-    fun `una sola marca con Noche y Marfil y el quiosco siempre en Noche`() {
-        // SISTEMA-V2: ya no hay pieles por perfil. Comprador, Admin y Promotor admiten Marfil; Taquilla y Puerta son quiosco.
-        listOf(Perfil.COMPRADOR, Perfil.ADMIN, Perfil.PROMOTOR).forEach {
+    fun `una sola marca con Noche y Marfil, la puerta siempre en Noche y la taquilla en Marfil por omision`() {
+        // SISTEMA-V2: ya no hay pieles por perfil. Comprador, Admin, Promotor y Taquilla admiten Marfil; solo la Puerta es quiosco.
+        listOf(Perfil.COMPRADOR, Perfil.ADMIN, Perfil.PROMOTOR, Perfil.TAQUILLA).forEach {
             assertTrue(Pieles.tieneVariantes(it))
             assertTrue(Pieles.de(it, oscuro = true).oscura)
             assertFalse(Pieles.de(it, oscuro = false).oscura)
         }
-        listOf(Perfil.TAQUILLA, Perfil.PUERTA).forEach {
+        listOf(Perfil.PUERTA).forEach {
             assertFalse(Pieles.tieneVariantes(it))
             assertEquals(Pieles.de(it, oscuro = false), Pieles.de(it, oscuro = true))
             assertTrue(Pieles.de(it, oscuro = false).oscura)
         }
-        // Noche es el de omisión.
+        // Noche es el de omisión; la Taquilla, Marfil (rediseño aprobado el 20-12-2026).
         assertEquals(Pieles.Noche, Pieles.de(Perfil.ADMIN))
         assertEquals(Pieles.Noche, Pieles.de(Perfil.COMPRADOR))
+        assertEquals(Pieles.Marfil, Pieles.de(Perfil.TAQUILLA))
+        assertEquals(setOf(Perfil.TAQUILLA), Perfil.entries.filter { Pieles.claroPorOmision(it) }.toSet())
+        // Sin apariencia elegida a mano la Taquilla se ve clara aunque el teléfono esté en oscuro; los demás perfiles, no.
+        assertFalse(Apariencia.eligioAMano)
+        assertFalse(Apariencia.resolverOscuro(sistemaOscuro = true, claroPorOmision = true))
+        assertTrue(Apariencia.resolverOscuro(sistemaOscuro = false, claroPorOmision = false))
+        assertEquals(ModoApariencia.CLARO, Apariencia.modoVisible(claroPorOmision = true))
         // Los cinco perfiles comparten fondo y color de acción: lo único propio de cada uno es el matiz del avatar.
         val fondos = Perfil.entries.map { Pieles.de(it, oscuro = true).fondo }.toSet()
         assertEquals(1, fondos.size)

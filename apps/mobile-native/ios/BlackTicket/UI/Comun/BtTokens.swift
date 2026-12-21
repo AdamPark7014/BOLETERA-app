@@ -1,6 +1,6 @@
 // =============================================================================
 //  GENERADO · NO EDITAR A MANO
-//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 d39e4a7e7f6f)
+//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 edddc55d421f)
 //  Generador : scripts/tokens/gen-mobile-tokens.mjs
 //  Cambiar   : edita la fuente y corre `pnpm tokens:movil`.
 //  Candado   : `pnpm tokens:movil:check` falla si este archivo no coincide con la fuente.
@@ -235,8 +235,8 @@ enum BtVeredicto {
     static let pase = BtVeredictoColor(fondo: Color(hex: 0x22C55E), letra: Color(hex: 0x000000))
     /// Luminancia 0.58 · letra 12.58:1.
     static let pideId = BtVeredictoColor(fondo: Color(hex: 0xFBBF24), letra: Color(hex: 0x000000))
-    /// Luminancia 0.11 · letra 6.47:1.
-    static let rechazo = BtVeredictoColor(fondo: Color(hex: 0xB91C1C), letra: Color(hex: 0xFFFFFF))
+    /// Luminancia 0.08 · letra 8.31:1.
+    static let rechazo = BtVeredictoColor(fondo: Color(hex: 0x991B1B), letra: Color(hex: 0xFFFFFF))
     /// Luminancia 0.05 · letra 10.35:1.
     static let repite = BtVeredictoColor(fondo: Color(hex: 0x334155), letra: Color(hex: 0xFFFFFF))
     /// Luminancia 0.00 · letra 12.58:1.

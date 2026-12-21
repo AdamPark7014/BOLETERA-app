@@ -272,7 +272,7 @@ fun PerfilEquipoScreen(
                             DatosFila(
                                 titulo = "Apariencia",
                                 icono = Ph.Moon,
-                                valor = Apariencia.modo.etiqueta,
+                                valor = Apariencia.modoVisible(Pieles.claroPorOmision(perfilActual)).etiqueta,
                                 chevron = true,
                                 onClick = { verApariencia = true },
                             ),
@@ -423,7 +423,7 @@ fun PerfilEquipoScreen(
                         ModoApariencia.CLARO -> "Fondo claro, como de día"
                         ModoApariencia.OSCURO -> "Fondo oscuro, para el evento de noche"
                     },
-                    elegida = it == Apariencia.modo,
+                    elegida = it == Apariencia.modoVisible(Pieles.claroPorOmision(perfilActual)),
                     clave = it.clave,
                 )
             },
