@@ -57,11 +57,16 @@ function exigirBaseLocal() {
   }
 }
 
+// Las apps y el panel muestran todo en hora de México (America/Mexico_City). El seed corre en un runner en UTC: con
+// `setHours` local, «las 9:00 de hoy» eran las 3:00 a. m. de México (en el futuro, o en otro día que el encabezado).
+// México Centro no tiene horario de verano desde 2022: UTC−6 todo el año.
+const MX_UTC = 6;
+/** La fecha de hoy + `n` días, a las `hora` (hora de México). */
 const dias = (n: number, hora = 20) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  d.setHours(hora, 0, 0, 0);
-  return d;
+  const mx = new Date(Date.now() - MX_UTC * 3_600_000); // reloj de pared de México, leído con getUTC*
+  return new Date(
+    Date.UTC(mx.getUTCFullYear(), mx.getUTCMonth(), mx.getUTCDate() + n, hora + MX_UTC, 0, 0, 0)
+  );
 };
 const enHoras = (n: number) => new Date(Date.now() + n * 3_600_000);
 const haceDias = (n: number, hora = 12) => dias(-n, hora);
@@ -170,7 +175,9 @@ type Compra = {
 
 /** Una orden completada con sus boletos vendidos a nombre del comprador (así los ve su cartera). */
 async function vender(c: Compra) {
-  const creada = c.hora === undefined ? haceDias(c.hace) : haceDias(c.hace, c.hora);
+  const deseada = c.hora === undefined ? haceDias(c.hace) : haceDias(c.hace, c.hora);
+  // Una orden no puede ser del futuro: con «hoy a las 9:00» y el seed corrido a las 8:00 se queda en «hace un minuto».
+  const creada = deseada.getTime() > Date.now() - 60_000 ? new Date(Date.now() - 60_000) : deseada;
   const subtotal = c.precio * c.cantidad;
   const orden = await prisma.order.create({
     data: {
