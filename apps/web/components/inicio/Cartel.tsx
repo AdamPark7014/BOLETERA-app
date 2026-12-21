@@ -20,7 +20,13 @@ export function Cartel({ c, oculto }: { c: CartelEvento; oculto?: string }) {
   };
   return (
     <div className={styles.pCelda} data-oculto={oculto || undefined}>
-      <Link className={styles.poster} href={c.href} style={vars} data-spot>
+      <Link
+        className={styles.poster}
+        href={c.href}
+        style={vars}
+        data-spot
+        data-legado={c.foto.tipo === 'legado' ? '' : undefined}
+      >
         <div className={styles.pImg} data-legado={c.foto.tipo === 'legado' ? '' : undefined}>
           <FotoEvento
             foto={c.foto}

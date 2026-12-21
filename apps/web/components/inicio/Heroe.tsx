@@ -102,6 +102,11 @@ function Diapositiva({
         )}
       </div>
       <i className={styles.shade} />
+      <i
+        className={`${styles.plateFilo} ${styles.depth}`}
+        style={{ '--d': -10 } as Vars}
+        aria-hidden="true"
+      />
 
       <div
         className={`${styles.stubWrap} ${styles.depth}`}
