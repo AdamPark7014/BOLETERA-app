@@ -120,13 +120,6 @@ struct TaquillaVenderView: View {
                 )
                 avisos
                 contenidoPrincipal
-                if funcionesListas != nil, modelo.oferta != nil {
-                    if listaPlana {
-                        resumenPlano
-                    } else {
-                        resumenDeVenta(conBoletos: false, conPago: false, conCobro: false, conTotal: false)
-                    }
-                }
             }
             // En iPad la columna no se estira de lado a lado: 640 pt, con la misma x de título que las demás pestañas.
             .taquillaColumna()
@@ -167,27 +160,23 @@ struct TaquillaVenderView: View {
             .refreshable { await modelo.cargar() }
             .frame(maxWidth: .infinity)
 
-            Rectangle().fill(piel.borde).frame(width: 1)
-
             panelDeVenta(enLinea: enLinea)
                 .frame(width: CGFloat(TaquillaDisposicion.anchoDelPanelDeVenta(ancho: ancho)))
-                .background(piel.fondo)
+                .padding(.vertical, 8)
+                .padding(.trailing, 12)
         }
     }
 
-    /// Panel derecho: lo que se está vendiendo. Con el panel alto (iPad) el botón de cobrar va dentro de la tarjeta,
-    /// pegado al total; con el teléfono acostado va anclado abajo.
+    /// Panel derecho (maquetas 94 y 95): una tarjeta con la venta (zona, precio, cantidad, lugar exacto, descuentos y comprador) y, pegado
+    /// abajo, el total con «Cobrar». La venta se desplaza; el total y el botón no.
     private func panelDeVenta(enLinea: Bool) -> some View {
-        VStack(spacing: 0) {
+        let c: V4Colores = piel.v4
+        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
+        return VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 14) {
                     if modelo.oferta != nil {
-                        resumenDeVenta(
-                            conBoletos: true,
-                            conPago: enLinea || pagoEnDesplazamiento,
-                            conCobro: enLinea && cobroVisible,
-                            grande: enLinea
-                        )
+                        contenidoDeLaVenta(grande: enLinea, compacta: !enLinea)
                     } else {
                         TaquillaMensaje(
                             icono: "hand.tap.fill",
@@ -200,10 +189,35 @@ struct TaquillaVenderView: View {
                         TaquillaUltimasVentas(ventas: ventasDelPanel)
                     }
                 }
-                .padding(16)
+                .padding(enLinea ? 24 : 16)
             }
-            if !enLinea {
-                barraCobro(conTotal: false)
+            .scrollDismissesKeyboard(.interactively)
+            if cobroVisible {
+                V4TaqFilete()
+                pieDeCobro(grande: enLinea)
+                    .padding(.horizontal, enLinea ? 24 : 16)
+                    .padding(.vertical, enLinea ? 18 : 12)
+            }
+        }
+        .clipShape(forma)
+        .background { forma.fill(c.card).v4Sombra(2, radio: V4Radio.xl, c) }
+    }
+
+    /// El pie de la tarjeta de venta: «N boletos · zona» con el total grande a la izquierda y «Cobrar» a la derecha. Si falló la
+    /// cotización, el aviso y «Calcular el total otra vez».
+    @ViewBuilder
+    private func pieDeCobro(grande: Bool) -> some View {
+        if modelo.errorCotizacion != nil {
+            VStack(alignment: .leading, spacing: 8) { botonDeCobro(grande: false) }
+        } else {
+            let disposicion: AnyLayout = letraGrande
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+            disposicion {
+                if let cotizacion = modelo.cotizacion {
+                    totalPlano(cotizacion.total)
+                }
+                botonDeCobrarPlano
             }
         }
     }
@@ -281,49 +295,169 @@ struct TaquillaVenderView: View {
         }
     }
 
-    /// La función, las zonas y, bajo ellas, la cantidad (solo con una columna: en dos paneles la cantidad vive en el
-    /// panel de la venta), los descuentos y el comprador.
+    /// La función, las zonas y, bajo ellas (solo con una columna: en dos paneles la venta vive en el panel de la derecha), la
+    /// tarjeta de la venta.
     @ViewBuilder
     private func contenidoVenta(_ lista: [TaquillaFuncion], conBoletos: Bool, grande: Bool = false) -> some View {
         selectorFuncion(cantidadDeFunciones: lista.count, grande: grande)
         if let f = modelo.funcion {
-            if conBoletos && TaquillaPlano.usaRenglones(f.ofertas) {
-                contenidoPlano(f)
-            } else {
-                seccionZonas(f, grande: grande)
-                if modelo.oferta != nil {
-                    if conBoletos {
-                        filaBoletos().taqTarjeta(piel)
+            seccionZonas(f, grande: grande)
+            if modelo.oferta != nil && conBoletos {
+                contenidoDeLaVenta(grande: grande, compacta: false)
+                    .taqTarjeta(piel, relleno: 20, radio: V4Radio.xl)
+            }
+        }
+    }
+
+    // MARK: La venta (maquetas 94 y 95)
+
+    /// Lo que arma la venta, sin tarjeta propia (la pone quien lo usa): «Venta» con su zona y precio, la cantidad (o los asientos
+    /// elegidos), «Elegir lugar exacto», «Código o cortesía», los descuentos por tipo y los datos del comprador, separados por filetes.
+    /// `compacta` es el teléfono acostado: el precio va junto a la zona y la cantidad sin rótulo.
+    @ViewBuilder
+    private func contenidoDeLaVenta(grande: Bool, compacta: Bool) -> some View {
+        if let oferta = modelo.oferta {
+            VStack(alignment: .leading, spacing: compacta ? 12 : 16) {
+                encabezadoDeLaVenta(oferta, grande: grande, compacta: compacta)
+                cantidadDeLaVenta(grande: grande, compacta: compacta)
+                V4TaqFilete()
+                if modelo.puedeElegirAsiento && !modelo.conAsientos {
+                    V4TaqFilaAccion(
+                        glifo: "map-trifold",
+                        titulo: "Elegir lugar exacto",
+                        detalle: "Opcional · si no, se vende por zona y cantidad"
+                    ) {
+                        modelo.abrirPlano()
+                        mostrarAsientos = true
                     }
-                    seccionTipos
-                    filaComprador()
+                    .accessibilityIdentifier("taquilla.vender.elegir-asiento")
+                    V4TaqFilete()
+                }
+                filaCodigoOCortesia
+                V4TaqFilete()
+                contenidoDeTipos
+                filaComprador(plana: true)
+                resumenPlano
+            }
+        }
+    }
+
+    private func encabezadoDeLaVenta(_ oferta: TaquillaOferta, grande: Bool, compacta: Bool) -> some View {
+        let c: V4Colores = piel.v4
+        let ofertas: [TaquillaOferta] = modelo.funcion?.ofertas ?? []
+        let tono: Color = V4TaqZona.tono(oferta, entre: ofertas)
+        let precio: String = V4TaqFormato.precioCorto(oferta.precio)
+        return VStack(alignment: .leading, spacing: compacta ? 4 : 6) {
+            Text("Venta")
+                .font(V4Taq.titulo(grande ? 34 : 28))
+                .foregroundStyle(c.tx)
+                .accessibilityAddTraits(.isHeader)
+            if compacta {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Circle().fill(tono).frame(width: 14, height: 14).accessibilityHidden(true)
+                    Text(oferta.nombre)
+                        .font(V4Taq.nombre(20))
+                        .foregroundStyle(c.tx)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 8)
+                    Text(precio)
+                        .font(V4Taq.cifra(24))
+                        .foregroundStyle(c.tx)
+                        .lineLimit(1)
+                    Text("c/u")
+                        .font(V4Taq.texto(15))
+                        .foregroundStyle(c.tx2)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    Circle().fill(tono).frame(width: 14, height: 14).accessibilityHidden(true)
+                    Text(oferta.nombre)
+                        .font(V4Taq.nombre(grande ? 26 : 22))
+                        .foregroundStyle(c.tx)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(precio)
+                        .font(V4Taq.cifra(grande ? 52 : 40))
+                        .foregroundStyle(c.tx)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text("c/u")
+                        .font(V4Taq.texto(17))
+                        .foregroundStyle(c.tx2)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Venta. " + oferta.nombre + ", " + precio + " cada uno")
+    }
+
+    @ViewBuilder
+    private func cantidadDeLaVenta(grande: Bool, compacta: Bool) -> some View {
+        if modelo.conAsientos {
+            filaAsientosElegidos(grande: grande)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                if !compacta {
+                    Text("Cantidad")
+                        .font(V4Taq.texto(17))
+                        .foregroundStyle(piel.v4.tx2)
+                }
+                V4TaqCantidad(
+                    valor: modelo.cantidad,
+                    minimo: 1,
+                    maximo: max(1, modelo.maxCantidad),
+                    nombre: "Boletos",
+                    lado: compacta ? 48 : (grande ? 64 : 56)
+                ) { (nueva: Int) in
+                    modelo.cambiarCantidad(nueva)
                 }
             }
         }
     }
 
-    /// Pantalla 09: las zonas como renglones planos (cada una con su «+» o su «− N +»), los asientos elegidos si hay, los atajos
-    /// «Lugar exacto» y «Código o cortesía», los descuentos por tipo y el comprador. Sin tarjetas dentro de tarjetas.
+    /// «Código o cortesía»: pide el PIN del gerente. Con una cortesía o un código aplicado lo dice (y abajo está «Quitar»).
+    private var filaCodigoOCortesia: some View {
+        let haySenal: Bool = !modelo.cotizacionEstimada
+        let aplicado: Bool = modelo.esCortesia || !modelo.codigoPromo.isEmpty
+        let detalle: String
+        if modelo.esCortesia {
+            detalle = "Cortesía aplicada"
+        } else if !modelo.codigoPromo.isEmpty {
+            detalle = "Código " + modelo.codigoPromo + " aplicado"
+        } else {
+            detalle = haySenal ? "Con el PIN del gerente" : "Necesita señal"
+        }
+        return V4TaqFilaAccion(glifo: "tag", titulo: "Código o cortesía", detalle: detalle, activa: aplicado) {
+            eligiendoDescuento = true
+        }
+        .disabled(opcionesDeDescuento.isEmpty)
+        .accessibilityIdentifier("taquilla.vender.descuento")
+    }
+
+    /// Los descuentos por tipo de comprador (estudiante, adulto mayor…) con su contador, y cuántos boletos quedan a precio general.
     @ViewBuilder
-    private func contenidoPlano(_ f: TaquillaFuncion) -> some View {
-        TaquillaZonasPlanas(
-            ofertas: f.ofertas,
-            elegida: modelo.ofertaId,
-            cargosPorOferta: modelo.cargosPorOferta,
-            cantidad: modelo.cantidad,
-            maximo: max(1, modelo.maxCantidad),
-            conAsientos: modelo.conAsientos,
-            elegir: { (id: String) in modelo.elegirOferta(id) },
-            cambiarCantidad: { (nueva: Int) in modelo.cambiarCantidad(nueva) }
-        )
-        .id(f.id)
-        if modelo.oferta != nil {
-            if modelo.conAsientos {
-                filaAsientosElegidos(grande: false)
+    private var contenidoDeTipos: some View {
+        let disponibles: [TaquillaTipoComprador] = modelo.tiposDisponibles
+        if !disponibles.isEmpty {
+            let usados: Int = modelo.tipos.values.reduce(0, +)
+            let generales: Int = max(0, modelo.cantidad - usados)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Descuentos")
+                    .font(V4Taq.texto(17))
+                    .foregroundStyle(piel.v4.tx2)
+                ForEach(disponibles) { (tipo: TaquillaTipoComprador) in
+                    filaTipo(tipo)
+                }
+                Text("\(generales) de \(modelo.cantidad) " + (modelo.cantidad == 1 ? "boleto" : "boletos") + " a precio general")
+                    .font(V4Taq.texto(15))
+                    .foregroundStyle(piel.v4.tx2)
+                if let aviso = modelo.avisoTipos {
+                    BannerAviso(texto: aviso, tipo: .error, tamano: 17)
+                }
+                V4TaqFilete()
             }
-            atajos
-            seccionTipos
-            filaComprador(plana: true)
         }
     }
 
@@ -421,17 +555,24 @@ struct TaquillaVenderView: View {
             escala: Adaptable.escalaDeLetra(tamanoLetra),
             compacta: compacta
         )
+        let cartel: URL? = Configuracion.urlImagen(modelo.funcion?.imagen)
         return Button {
             if cantidadDeFunciones > 1 { mostrarFunciones = true }
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 14) {
+                // Maqueta 94: el cartel del evento, solo si el API lo manda.
+                if let cartel {
+                    V4Arte(url: cartel, glifo: "ticket")
+                        .frame(width: compacta ? 44 : 56, height: compacta ? 56 : 72)
+                        .clipShape(RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous))
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     if let etiqueta = momento.etiqueta, modelo.funcion != nil {
                         // TQ5-11: la insignia («Hoy», «En curso») a 16 pt, no 14.
                         Insignia(texto: etiqueta, color: momento == .enCurso ? piel.exito : piel.acento, tamano: 17)
                     }
                     Text(modelo.funcion?.titulo ?? "Elige una función")
-                        .font(V4Taq.texto(grande ? 28 : 22, .bold))
+                        .font(V4Taq.nombre(grande ? 28 : 22))
                         .foregroundStyle(piel.tinta)
                         .multilineTextAlignment(.leading)
                         .lineLimit(renglones)
@@ -492,91 +633,63 @@ struct TaquillaVenderView: View {
 
     // MARK: Tipos de comprador
 
-    @ViewBuilder
-    private var seccionTipos: some View {
-        let disponibles = modelo.tiposDisponibles
-        if !disponibles.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Descuentos")
-                    .font(V4Taq.texto(17, .semibold))
-                    .foregroundStyle(piel.tintaSuave)
-                ForEach(disponibles) { tipo in
-                    filaTipo(tipo)
-                }
-                if let aviso = modelo.avisoTipos {
-                    BannerAviso(texto: aviso, tipo: .error, tamano: 17)
-                }
-            }
-            .taqTarjeta(piel)
-        }
-    }
-
     private func filaTipo(_ tipo: TaquillaTipoComprador) -> some View {
-        let valor = modelo.tipos[tipo.id] ?? 0
-        let tope = TaquillaTipos.maximoParaTipo(cantidad: modelo.cantidad, tipo: tipo, seleccion: modelo.tipos)
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text(tipo.nombre)
-                    .font(V4Taq.texto(19, .bold))
-                    .foregroundStyle(piel.tinta)
-                if tipo.descuento > 0 {
-                    Text("-\(tipo.descuento)%")
-                        .font(V4Taq.texto(17, .bold))
-                        .foregroundStyle(piel.exito)
-                }
+        let c: V4Colores = piel.v4
+        let valor: Int = modelo.tipos[tipo.id] ?? 0
+        let tope: Int = TaquillaTipos.maximoParaTipo(cantidad: modelo.cantidad, tipo: tipo, seleccion: modelo.tipos)
+        let contador: TaquillaContador = TaquillaContador(
+            valor: valor,
+            minimo: 0,
+            maximo: max(valor, tope),
+            lado: 44,
+            tamanoCifra: 24,
+            nombre: tipo.nombre,
+            espacio: 6,
+            anchoCifra: 32
+        ) { (nueva: Int) in
+            modelo.cambiarTipo(tipo.id, a: nueva)
+        }
+        let texto: some View = VStack(alignment: .leading, spacing: 2) {
+            Text(tipo.nombre)
+                .font(V4Taq.nombre(20))
+                .foregroundStyle(c.tx)
+                .fixedSize(horizontal: false, vertical: true)
+            if tipo.descuento > 0 {
+                Text("\(tipo.descuento)% de descuento")
+                    .font(V4Taq.texto(16, .semibold))
+                    .foregroundStyle(c.warn)
             }
             if let nota = tipo.notaPuerta {
                 Text(nota)
-                    .font(V4Taq.texto(17))
-                    .foregroundStyle(piel.tintaSuave)
+                    .font(V4Taq.texto(15))
+                    .foregroundStyle(c.tx2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            TaquillaContador(
-                valor: valor,
-                minimo: 0,
-                maximo: max(valor, tope),
-                tamanoCifra: 32,
-                nombre: tipo.nombre
-            ) { nueva in
-                modelo.cambiarTipo(tipo.id, a: nueva)
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) {
+                texto.frame(maxWidth: .infinity, alignment: .leading)
+                contador
             }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            VStack(alignment: .leading, spacing: 8) {
+                texto
+                contador
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: Comprador
 
-    /// `plana`: pantalla 09, un renglón con filete y sin tarjeta; si no, la tarjeta de siempre (iPad, acostado, muchas zonas).
+    /// «Datos del comprador»: un renglón de la tarjeta de venta (`plana` se conserva por las llamadas de antes).
     private func filaComprador(plana: Bool = false) -> some View {
-        Button {
+        V4TaqFilaAccion(
+            glifo: "user-circle",
+            titulo: "Datos del comprador",
+            detalle: modelo.comprador.estaVacio ? "Opcional · para mandarle sus boletos" : modelo.comprador.resumen
+        ) {
             mostrarComprador = true
-        } label: {
-            HStack(spacing: 12) {
-                // TQ5-09: el ícono lleva el acento de la piel de la taquilla, no un azul suelto.
-                Image(systemName: "person.crop.circle.fill")
-                    .font(.system(size: 26))
-                    .foregroundStyle(piel.acento)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Datos del comprador")
-                        .font(V4Taq.texto(19, .semibold))
-                        .foregroundStyle(piel.tinta)
-                    Text(modelo.comprador.estaVacio ? "Opcional · para mandarle el boleto" : modelo.comprador.resumen)
-                        .font(V4Taq.texto(17))
-                        .foregroundStyle(piel.tintaSuave)
-                        // TQ8-03: en la columna angosta del iPad vertical «Opcional: nombre, correo o celu…» salía cortado.
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(piel.tintaSuave)
-            }
-            .modifier(RenglonDelCompradorModificador(plana: plana, piel: piel))
-            .frame(minHeight: 64)
         }
-        .buttonStyle(EstiloPresionado())
         .accessibilityIdentifier("taquilla.vender.comprador")
     }
 

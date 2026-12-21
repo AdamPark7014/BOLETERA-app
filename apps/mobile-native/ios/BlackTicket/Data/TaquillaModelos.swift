@@ -52,6 +52,8 @@ struct TaquillaOferta: Equatable, Identifiable {
     let disponible: Bool
     /// La zona tal como la nombra el API (`zone`): con ella el plano de asientos une cada sección con su oferta (T7).
     var zona: String? = nil
+    /// Cupo total de la zona (`totalQuantity`); con `libres` dibuja la barra de ocupación. `nil` = el servidor no lo dijo.
+    var cupoTotal: Int? = nil
 
     var agotada: Bool {
         if !disponible { return true }
@@ -70,7 +72,7 @@ struct TaquillaOferta: Equatable, Identifiable {
 
 extension TaquillaOferta: Decodable {
     private enum Llaves: String, CodingKey {
-        case id, name, zone, basePrice, remainingQuantity, isAvailable
+        case id, name, zone, basePrice, remainingQuantity, isAvailable, totalQuantity
     }
 
     init(from decoder: Decoder) throws {
@@ -82,6 +84,7 @@ extension TaquillaOferta: Decodable {
         self.libres = c.entero(.remainingQuantity)
         self.disponible = c.booleano(.isAvailable) ?? true
         self.zona = c.texto(.zone)
+        self.cupoTotal = c.entero(.totalQuantity)
     }
 }
 
@@ -137,6 +140,9 @@ struct TaquillaFuncion: Equatable, Identifiable {
     let recinto: String?
     let ofertas: [TaquillaOferta]
     let tipos: [TaquillaTipoComprador]
+    /// El cartel y el banner del evento (rutas del API); opcionales: la miniatura solo sale si llegan.
+    var imagen: String? = nil
+    var banner: String? = nil
 
     /// «sáb 12 dic · 9:00 p. m. · Auditorio».
     var detalle: String {
@@ -158,7 +164,7 @@ struct TaquillaFuncion: Equatable, Identifiable {
 
 extension TaquillaFuncion: Decodable {
     private enum Llaves: String, CodingKey {
-        case id, title, startsAt, venue, offers, buyerTypes
+        case id, title, startsAt, venue, offers, buyerTypes, image, bannerImage
     }
 
     private struct Recinto: Decodable {
@@ -181,6 +187,8 @@ extension TaquillaFuncion: Decodable {
         let ofertas: [TaquillaOferta] = c.lista(.offers, de: TaquillaOferta.self)
         self.ofertas = TaquillaOferta.ordenadas(ofertas)
         self.tipos = c.lista(.buyerTypes, de: TaquillaTipoComprador.self)
+        self.imagen = c.texto(.image)
+        self.banner = c.texto(.bannerImage)
     }
 }
 

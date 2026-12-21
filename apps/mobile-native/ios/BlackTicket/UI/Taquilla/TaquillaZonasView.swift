@@ -33,10 +33,10 @@ struct TaquillaZonasView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Zona")
-                .font(V4Taq.texto(17, .semibold))
-                .foregroundStyle(piel.tintaSuave)
             if muchas {
+                Text("Zona")
+                    .font(V4Taq.texto(17, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
                 buscador
                 if consultaLimpia.isEmpty {
                     if niveles.count > 1 { chipsDeNivel }
@@ -45,8 +45,9 @@ struct TaquillaZonasView: View {
                     resultados
                 }
             } else {
+                // Maqueta 94: tarjetas de zona de dos en dos; con letra grande, de una en una.
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: CGFloat(TaquillaDisposicion.anchoMinimoDeZona)), spacing: 12)],
+                    columns: [GridItem(.adaptive(minimum: Adaptable.esLetraGrande(tamanoLetra) ? 300 : (grande ? 230 : 150)), spacing: 12)],
                     spacing: 12
                 ) {
                     ForEach(ofertas) { oferta in
@@ -59,69 +60,107 @@ struct TaquillaZonasView: View {
 
     // MARK: Pocas zonas
 
-    /// La tarjeta de una zona. El precio va con el mismo formato que el total y el desglose («$500.00») y dice que son de
-    /// lista: «+ cargos e IVA». El total final lo da el servidor al cotizar; la app no lo calcula (TQ-04).
+    /// La tarjeta de una zona (maqueta 94): una franja del tono de la zona a la izquierda, el nombre, el precio grande, «N disponibles»
+    /// (en ámbar si quedan pocas) y, si el servidor dijo el cupo total, una barra con lo que sigue libre. La elegida va con fondo
+    /// azul claro, filo azul y palomita. El total final lo da el servidor al cotizar; la app no lo calcula (TQ-04).
     private func tarjetaZona(_ oferta: TaquillaOferta) -> some View {
-        let activa = oferta.id == elegida
-        let disposicion: AnyLayout = Adaptable.esLetraGrande(tamanoLetra)
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+        let activa: Bool = oferta.id == elegida
+        let c: V4Colores = piel.v4
+        let tono: Color = V4TaqZona.tono(oferta, entre: ofertas)
+        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous)
         return Button {
             elegir(oferta.id)
         } label: {
-            disposicion {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(oferta.nombre)
-                        .font(V4Taq.texto(grande ? 26 : 21, .bold))
-                        .foregroundStyle(piel.tinta)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    // TQ5-11: «Quedan 36» y «Agotado» a 20 pt (antes 16: se leían apenas de pie).
-                    if oferta.agotada {
-                        Text("Agotado")
-                            .font(V4Taq.texto(19, .semibold))
-                            .foregroundStyle(piel.peligro)
-                    } else if let libres = oferta.libres {
-                        // TQ7-05: «Quedan 36» en UN renglón (espacio sin salto y ancho propio): con la palomita de la zona elegida
-                        // la columna quedaba corta y se partía en «Quedan / 36»; ahora el precio es el que se ajusta.
-                        Text(TaquillaTextos.quedan(libres))
-                            .font(V4Taq.texto(19))
-                            .foregroundStyle(piel.tintaSuave)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
+            HStack(alignment: .top, spacing: 0) {
+                Capsule(style: .continuous)
+                    .fill(tono)
+                    .frame(width: 5)
+                    .padding(.vertical, 14)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .top, spacing: 6) {
+                        Text(oferta.nombre)
+                            .font(V4Taq.nombre(grande ? 24 : 20))
+                            .foregroundStyle(c.tx)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                        if activa {
+                            V4Glifo("check", .negrita, tam: 16)
+                                .foregroundStyle(Color.white)
+                                .frame(width: 28, height: 28)
+                                .background(Circle().fill(V4Modulos.azul))
+                                .accessibilityHidden(true)
+                        }
                     }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .trailing, spacing: 0) {
+                    Spacer(minLength: 10)
                     Text(TaquillaTextos.precioDeZona(oferta.precio))
-                        .font(V4Taq.cifra(grande ? 38 : 30))
-                        .foregroundStyle(piel.tinta)
+                        .font(V4Taq.cifra(grande ? 34 : 26))
+                        .foregroundStyle(c.tx)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        .minimumScaleFactor(0.6)
                     if cargosPorOferta[oferta.id] == true {
                         Text(TaquillaTextos.cargosDeZona)
-                            .font(V4Taq.texto(16))
-                            .foregroundStyle(piel.tintaSuave)
+                            .font(V4Taq.texto(14))
+                            .foregroundStyle(c.tx2)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
+                    estadoDeLaZona(oferta)
+                    barraDeLaZona(oferta, tono: tono)
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 14)
+            }
+            .frame(maxWidth: .infinity, minHeight: grande ? 190 : 150, alignment: .topLeading)
+            .background {
+                forma
+                    .fill(activa ? V4Modulos.azul.opacity(c.oscuro ? 0.22 : 0.14) : c.card)
+                    .v4Sombra(1, radio: V4Radio.lg, c)
+            }
+            .overlay {
                 if activa {
-                    // TQ7-05: 22 pt y 8 pt de separación (antes 24 y 12): la tarjeta elegida pierde menos ancho que la otra.
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 22))
-                        .foregroundStyle(piel.acento)
-                        .accessibilityHidden(true)
+                    forma.strokeBorder(V4Modulos.azul, lineWidth: 2.5)
                 }
             }
-            .taquillaSeleccion(piel, activo: activa)
-            .frame(minHeight: grande ? 104 : 76)
             .opacity(oferta.agotada ? 0.5 : 1)
         }
-        .buttonStyle(EstiloPresionado())
+        .buttonStyle(V4EstiloPulsado(hundimiento: 0.97))
         .disabled(oferta.agotada)
         .accessibilityLabel(etiquetaAccesible(oferta))
         .accessibilityAddTraits(activa ? AccessibilityTraits([.isSelected, .isButton]) : AccessibilityTraits.isButton)
+    }
+
+    @ViewBuilder
+    private func estadoDeLaZona(_ oferta: TaquillaOferta) -> some View {
+        let c: V4Colores = piel.v4
+        if oferta.agotada {
+            Text("Agotado")
+                .font(V4Taq.texto(17, .semibold))
+                .foregroundStyle(c.bad)
+        } else if let libres = oferta.libres {
+            Text(V4TaqZona.disponibles(libres))
+                .font(V4Taq.texto(17, V4TaqZona.quedanPocas(libres: libres) ? .semibold : .regular))
+                .foregroundStyle(V4TaqZona.quedanPocas(libres: libres) ? c.warn : c.tx2)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    /// La barra de lo que sigue libre; solo si el servidor mandó el cupo total de la zona.
+    @ViewBuilder
+    private func barraDeLaZona(_ oferta: TaquillaOferta, tono: Color) -> some View {
+        if let fraccion = V4TaqZona.fraccionLibre(libres: oferta.libres, total: oferta.cupoTotal) {
+            GeometryReader { (geo: GeometryProxy) in
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous).fill(piel.v4.bg2)
+                    Capsule(style: .continuous)
+                        .fill(tono)
+                        .frame(width: max(6, geo.size.width * CGFloat(fraccion)))
+                }
+            }
+            .frame(height: 8)
+            .accessibilityHidden(true)
+        }
     }
 
     private func etiquetaAccesible(_ oferta: TaquillaOferta) -> String {

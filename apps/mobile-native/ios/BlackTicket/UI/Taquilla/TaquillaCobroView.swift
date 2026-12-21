@@ -156,8 +156,15 @@ struct TaquillaCobroHoja: View {
                 ScrollViewReader { (proxy: ScrollViewProxy) in
                     ScrollView {
                         VStack(spacing: 14) {
-                            bloqueDelTotal
-                            seccionMetodo(cambioAparte: false)
+                            cabeceraDelCobro
+                            tarjetaDelEvento
+                            // Maqueta 08: el total, la forma de pago, «¿Con cuánto paga?» y el cambio van en UNA tarjeta.
+                            VStack(alignment: .leading, spacing: 16) {
+                                totalDelCobro
+                                selectorDeMetodo
+                                seccionMetodo(cambioAparte: false)
+                            }
+                            .taqTarjeta(piel, relleno: 20, radio: V4Radio.xl)
                             avisoDelCobro
                             TaquillaMarcaDeFin()
                         }
@@ -170,6 +177,140 @@ struct TaquillaCobroHoja: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { barraConfirmar }
+    }
+
+    /// Maqueta 08: «Cobrar» a la izquierda y, a la derecha, la caja abierta con la hora en que se abrió el turno. «Volver a la venta»
+    /// es la flecha redonda de la izquierda (el mismo botón de siempre, con su identificador).
+    private var cabeceraDelCobro: some View {
+        let c: V4Colores = piel.v4
+        let hora: String = V4TaqFormato.hora(iso: modelo.cajaDeLaVenta?.turno?.inicio)
+        let flecha: some View = Button {
+            salir()
+        } label: {
+            V4Glifo("caret-left", .negrita, tam: 20)
+                .foregroundStyle(c.tx)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(c.card))
+                .v4Sombra(1, radio: 22, c)
+        }
+        .buttonStyle(V4EstiloPulsado())
+        .disabled(modelo.cobrando)
+        .accessibilityLabel("Volver a la venta")
+        .accessibilityIdentifier(TaquillaIdsR8.cobroVolver)
+        let titulo: some View = Text("Cobrar")
+            .font(V4Taq.titulo(32))
+            .foregroundStyle(c.tx)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .accessibilityAddTraits(.isHeader)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 12) {
+                flecha
+                titulo
+                Spacer(minLength: 8)
+                if !hora.isEmpty { V4TaqPildoraCaja(hora: hora) }
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 12) {
+                    flecha
+                    titulo
+                }
+                if !hora.isEmpty { V4TaqPildoraCaja(hora: hora) }
+            }
+        }
+    }
+
+    /// El evento que se cobra: su cartel (solo si el API lo manda), el nombre, cuándo, la zona y los lugares, y debajo
+    /// «N boletos × precio» con su importe. Maqueta 08.
+    @ViewBuilder
+    private var tarjetaDelEvento: some View {
+        if let funcion = modelo.funcion {
+            let c: V4Colores = piel.v4
+            let cartel: URL? = Configuracion.urlImagen(funcion.imagen)
+            let partes: [String] = lineaDelEvento(funcion)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .center, spacing: 14) {
+                    if let cartel {
+                        V4Arte(url: cartel, glifo: "ticket")
+                            .frame(width: 64, height: 80)
+                            .clipShape(RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous))
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(funcion.titulo)
+                            .font(V4Taq.nombre(21))
+                            .foregroundStyle(c.tx)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !partes.isEmpty {
+                            Text(partes.joined(separator: " · "))
+                                .font(V4Taq.texto(15))
+                                .foregroundStyle(c.tx2)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if let renglon = renglonDeBoletos {
+                    Rectangle().fill(c.line).frame(height: 1)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(renglon.izquierda)
+                            .font(V4Taq.texto(17))
+                            .foregroundStyle(c.tx2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Text(renglon.derecha)
+                            .font(V4Taq.cifra(19, .semibold))
+                            .foregroundStyle(c.tx)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .taqTarjeta(piel, relleno: 16, radio: V4Radio.xl)
+            .accessibilityIdentifier("taquilla.cobro.evento")
+        }
+    }
+
+    /// «sáb 27 feb · 21:00», la zona y los lugares elegidos (hasta tres; con más, cuántos son).
+    private func lineaDelEvento(_ funcion: TaquillaFuncion) -> [String] {
+        var partes: [String] = []
+        if funcion.inicio != nil { partes.append(V4TaqFormato.fechaHora(funcion.inicio)) }
+        if let zona = modelo.oferta?.nombre, !zona.isEmpty { partes.append(zona) }
+        let lugares: [AsientoElegido] = modelo.asientos
+        if !lugares.isEmpty {
+            if lugares.count <= 3 {
+                partes.append(lugares.map { (a: AsientoElegido) -> String in a.descripcion }.joined(separator: ", "))
+            } else {
+                partes.append(TaquillaAsientos.titulo(cantidad: lugares.count))
+            }
+        }
+        return partes
+    }
+
+    /// «2 boletos × $1,500.00» con su importe. Con lugares de varias zonas no hay un solo precio: solo «N boletos» y el subtotal
+    /// del servidor.
+    private var renglonDeBoletos: (izquierda: String, derecha: String)? {
+        guard let oferta = modelo.oferta else { return nil }
+        let lugares: [AsientoElegido] = modelo.asientos
+        let cantidad: Int = lugares.isEmpty ? modelo.cantidad : lugares.count
+        let palabra: String = cantidad == 1 ? "boleto" : "boletos"
+        let variasZonas: Bool = Set(lugares.map { (a: AsientoElegido) -> String in a.ofertaId }).count > 1
+        if variasZonas {
+            guard let subtotal = modelo.cotizacion?.subtotal else { return nil }
+            return ("\(cantidad) \(palabra)", Formato.moneda(subtotal))
+        }
+        return ("\(cantidad) \(palabra) × \(Formato.moneda(oferta.precio))", Formato.moneda(oferta.precio * Double(cantidad)))
+    }
+
+    /// «Total a cobrar», la cifra y su descripción, sin tarjeta propia: la tarjeta es la de todo el cobro.
+    private var totalDelCobro: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            etiquetaTotal
+            resumenContenido
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// «Volver a la venta» va arriba, no abajo: así la barra de abajo es un solo botón (confirmar) y deja más alto al cuerpo.
@@ -219,11 +360,13 @@ struct TaquillaCobroHoja: View {
 
     /// La hoja con teclado completo: arriba el total, lo que se escribe (y el cambio) y, si hace falta, la referencia.
     private var hojaConTeclado: some View {
+        // La referencia del pago mixto va en el encabezado, sobre el teclado (no debajo): antes quedaba bajo la barra de «Registrar
+        // cobro» y no se veía sin desplazar. La hoja mide el encabezado completo y reparte el alto de las teclas con él.
         TaquillaHojaDinero(
             texto: textoDelTeclado,
-            conCampos: metodo == .mixto,
+            conCampos: false,
             encabezado: { (bajo: Bool) in encabezadoDinero(bajo: bajo) },
-            campos: { campoReferencia(conAyuda: false) }
+            campos: { EmptyView() }
         )
     }
 
@@ -337,6 +480,7 @@ struct TaquillaCobroHoja: View {
                     .foregroundStyle(piel.aviso)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            campoReferencia(conAyuda: false)
         }
     }
 
@@ -429,6 +573,11 @@ struct TaquillaCobroHoja: View {
     }
 
     private var resumen: some View {
+        resumenContenido
+            .taqTarjeta(piel, relleno: compacto ? 12 : 16)
+    }
+
+    private var resumenContenido: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(metodo == .cortesia ? Formato.moneda(valorDeLosBoletos) : textoDelTotal)
                 .font(V4Taq.cifra(compacto ? 40 : 48))
@@ -459,7 +608,7 @@ struct TaquillaCobroHoja: View {
                     .padding(.top, 2)
             }
         }
-        .taqTarjeta(piel, relleno: compacto ? 12 : 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
@@ -552,24 +701,34 @@ struct TaquillaCobroHoja: View {
     private func panelDeCambio(_ c: TaquillaCambio) -> some View {
         let v4: V4Colores = piel.v4
         let fondo: Color = !c.suficiente ? v4.badBg : (c.cambio > 0 ? v4.okBg : v4.bg2)
+        let color: Color = !c.suficiente ? v4.bad : (c.cambio > 0 ? v4.ok : v4.tx)
+        let etiqueta: String = c.suficiente ? "Cambio" : "Faltan"
+        let monto: Double = c.suficiente ? c.cambio : c.falta
         return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Recibido")
-                    .font(V4Taq.texto(17, .semibold))
-                    .foregroundStyle(piel.tintaSuave)
-                Text(Formato.moneda(c.recibido))
-                    .font(V4Taq.cifra(compacto ? 24 : 28))
-                    .foregroundStyle(piel.tintaSuave)
+                Text(etiqueta)
+                    .font(V4Taq.texto(22, .semibold))
+                    .foregroundStyle(color)
+                Text("Recibido " + Formato.moneda(c.recibido))
+                    .font(V4Taq.texto(16))
+                    .foregroundStyle(v4.tx2)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
+                    .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            filaCambio(c, tamano: compacto ? 40 : 52)
+            Text(Formato.moneda(monto))
+                .font(V4Taq.cifra(compacto ? 34 : 40))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .layoutPriority(1)
         }
-        .padding(16)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(fondo, in: RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
+        .background(fondo, in: RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(TaquillaIdsR8.cobroCambio)
     }
 
     private func esExacta(_ valor: Double) -> Bool {

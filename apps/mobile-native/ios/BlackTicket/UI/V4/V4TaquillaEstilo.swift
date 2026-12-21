@@ -231,6 +231,11 @@ enum V4TaqFormato {
         return hora(d)
     }
 
+    /// «$1,500» (sin centavos si el precio es entero) o «$1,500.50».
+    static func precioCorto(_ valor: Double) -> String {
+        return Formato.moneda(valor, centavos: false)
+    }
+
     /// «sáb 27 feb · 21:00».
     static func fechaHora(_ iso: String?) -> String {
         guard let d = Formato.fecha(iso) else { return "Fecha por confirmar" }
@@ -404,5 +409,142 @@ enum V4TaqCierre {
     /// El botón que cierra el turno: «Cerrar turno» y, si lo contado no cuadra, «Cerrar con diferencia» (la cifra va arriba).
     static func tituloBoton(tono: TaquillaTonoDiferencia) -> String {
         return tono == .noCuadra ? "Cerrar con diferencia" : "Cerrar turno"
+    }
+}
+
+// MARK: Vender (maquetas 94 y 95)
+
+/// El tono de cada zona: el azul del sistema, más firme en la más cara y más claro en la más barata (maqueta 94).
+enum V4TaqZona {
+    static func tono(_ oferta: TaquillaOferta, entre ofertas: [TaquillaOferta]) -> Color {
+        return V4Modulos.azul.opacity(opacidad(de: oferta.id, precios: ofertas.map { (o: TaquillaOferta) -> (String, Double) in (o.id, o.precio) }))
+    }
+
+    /// 1.0 para la zona más cara, hasta 0.4 para la más barata. Una sola zona: 1.0.
+    static func opacidad(de id: String, precios: [(String, Double)]) -> Double {
+        let ordenadas: [(String, Double)] = precios.sorted { (a: (String, Double), b: (String, Double)) -> Bool in a.1 > b.1 }
+        guard ordenadas.count > 1, let posicion = ordenadas.firstIndex(where: { (p: (String, Double)) -> Bool in p.0 == id }) else { return 1 }
+        let paso: Double = Double(posicion) / Double(ordenadas.count - 1)
+        return 1 - 0.6 * paso
+    }
+
+    /// Cuánto de la zona sigue libre (0...1) para la barra de la tarjeta. `nil` si el servidor no dijo el cupo total.
+    static func fraccionLibre(libres: Int?, total: Int?) -> Double? {
+        guard let libres, let total, total > 0 else { return nil }
+        return min(1, max(0, Double(libres) / Double(total)))
+    }
+
+    /// «39 disponibles» / «1 disponible».
+    static func disponibles(_ libres: Int) -> String {
+        return libres == 1 ? "1 disponible" : Formato.entero(libres) + " disponibles"
+    }
+
+    /// «4 disponibles» se pinta en ámbar cuando quedan pocas.
+    static func quedanPocas(libres: Int?) -> Bool {
+        guard let libres else { return false }
+        return libres > 0 && libres <= 10
+    }
+}
+
+/// La cantidad de boletos: `[− N +]` con botones redondos blancos sobre una pista gris (maqueta 94).
+struct V4TaqCantidad: View {
+    @Environment(\.piel) private var piel
+    let valor: Int
+    let minimo: Int
+    let maximo: Int
+    var nombre = "Boletos"
+    var lado: CGFloat = 56
+    let cambiar: (Int) -> Void
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        HStack(spacing: 0) {
+            boton(icono: "minus", etiqueta: "Quitar uno", habilitado: valor > minimo) { cambiar(valor - 1) }
+            Text("\(valor)")
+                .font(V4Taq.cifra(34))
+                .foregroundStyle(c.tx)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel("\(nombre): \(valor)")
+            boton(icono: "plus", etiqueta: "Agregar uno", habilitado: valor < maximo) { cambiar(valor + 1) }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: (lado + 16) / 2, style: .continuous).fill(c.bg2))
+        .sensoryFeedback(.selection, trigger: valor)
+    }
+
+    private func boton(icono: String, etiqueta: String, habilitado: Bool, accion: @escaping () -> Void) -> some View {
+        let c: V4Colores = piel.v4
+        return Button(action: accion) {
+            Image(systemName: icono)
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(c.tx)
+                .frame(width: lado, height: lado)
+                .background(Circle().fill(c.card))
+                .v4Sombra(1, radio: lado / 2, c)
+                .opacity(habilitado ? 1 : 0.4)
+        }
+        .buttonStyle(V4EstiloPulsado())
+        .disabled(!habilitado)
+        .accessibilityLabel(etiqueta)
+    }
+}
+
+/// Un renglón de acción de la tarjeta de venta: glifo, título, detalle y flecha; separado del siguiente por un filete.
+struct V4TaqFilaAccion: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.isEnabled) private var habilitado
+    let glifo: String
+    let titulo: String
+    let detalle: String
+    var activa = false
+    let accion: () -> Void
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        Button(action: accion) {
+            HStack(alignment: .center, spacing: V4Espacio.s3) {
+                V4Glifo(glifo, .regular, tam: 26)
+                    .foregroundStyle(activa ? c.ok : c.tx2)
+                    .frame(width: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titulo)
+                        .font(V4Taq.nombre(18))
+                        .foregroundStyle(c.tx)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(detalle)
+                        .font(V4Taq.texto(15))
+                        .foregroundStyle(activa ? c.ok : c.tx2)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if activa {
+                    V4Glifo("check-circle", .relleno, tam: 24).foregroundStyle(c.ok)
+                } else {
+                    V4Glifo("caret-right", .regular, tam: 20).foregroundStyle(c.tx3)
+                }
+            }
+            .padding(.vertical, V4Espacio.s3)
+            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .contentShape(Rectangle())
+            .opacity(habilitado ? 1 : 0.45)
+        }
+        .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(titulo + ". " + detalle)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// El filete que separa los renglones de la tarjeta de venta.
+struct V4TaqFilete: View {
+    @Environment(\.piel) private var piel
+
+    var body: some View {
+        Rectangle().fill(piel.v4.line).frame(height: 1)
     }
 }
