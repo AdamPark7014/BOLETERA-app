@@ -176,6 +176,26 @@ if [[ ",$PERFILES," == *",taquilla-marfil,"* ]]; then
   esac
 fi
 
+# --- Sistema v4 · Inicio y Evento del comprador, en Noche y en Marfil ---------------------------------------------
+# `-f perfiles=v4` saca SOLO la pasada corta `testV4` (Inicio, ficha sin mapa, ficha con el 3D, mapa completo y la vuelta del 3D): una
+# variante en Noche (la que trae la app por omisión) y otra en Marfil (la app con `-apariencia claro`, el teléfono en oscuro).
+#   iphone-vertical  letra normal, 402 pt        iphone-letra-grande  letra AX L, 402 pt
+if [[ ",$PERFILES," == *",v4,"* ]]; then
+  PERFILES=""
+  case "$GRUPO" in
+    iphone-vertical)
+      VARIANTES=("noche|vertical|0|light|v4||tarjeta|" "marfil|vertical|0|dark|v4||tarjeta|claro")
+      ;;
+    iphone-letra-grande)
+      VARIANTES=("noche-letra-grande|vertical|1|light|v4||tarjeta|" "marfil-letra-grande|vertical|1|dark|v4||tarjeta|claro")
+      ;;
+    *)
+      echo "::error::perfiles=v4 solo existe en iphone-vertical e iphone-letra-grande"
+      exit 2
+      ;;
+  esac
+fi
+
 # --- Ronda 1 · todo en Noche -------------------------------------------------------------------------------------
 # Con `-f perfiles=noche,<perfiles>` el grupo saca esos perfiles (todos los de siempre si solo se pide `noche`) en UNA variante
 # `noche`: teléfono en claro y la app con `-apariencia oscuro` (Noche en el comprador y en el admin; promotor, taquilla y puerta ya
@@ -343,7 +363,7 @@ perfiles_de_fase() {
   local fase="$1" lista="$2" p salida=""
   for p in $(echo "$lista" | tr ',' ' '); do
     case "$fase:$p" in
-      1:auth|1:comprador|1:admin|1:promotor|1:taquilla|1:puerta|2:compra|3:estados|4:maxima|5:movimiento) salida="${salida:+$salida,}$p" ;;
+      1:auth|1:comprador|1:v4|1:admin|1:promotor|1:taquilla|1:puerta|2:compra|3:estados|4:maxima|5:movimiento) salida="${salida:+$salida,}$p" ;;
     esac
   done
   echo "$salida"
@@ -508,6 +528,7 @@ for ENTRADA in "${VARIANTES[@]}"; do
   for P in $(echo "$LISTA" | tr ',' ' '); do
     case "$P" in
       compra) PATRON="comprador-compra-*-$VARIANTE.png" ;;
+      v4) PATRON="comprador-v4-*-$VARIANTE.png" ;;
       estados) PATRON="*-estado-*-$VARIANTE.png" ;;
       maxima | movimiento) PATRON="*-$VARIANTE.png" ;;
       *) PATRON="$P-*-$VARIANTE.png" ;;

@@ -443,7 +443,8 @@ struct V4EventoRecinto: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Mapa completo")
                 .accessibilityHint("Abre el mapa del recinto a pantalla completa")
-                .accessibilityIdentifier("ficha.mapa-completo")
+                // Mismo identificador que tenía «Ver el mapa en pantalla completa»: las pruebas de interfaz y las capturas lo buscan.
+                .accessibilityIdentifier("mapa.completo.abrir")
             }
             tarjeta(c)
         }
