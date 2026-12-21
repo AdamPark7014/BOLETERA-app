@@ -466,10 +466,9 @@ export class DiscoveryService {
     const events = eventIds.length
       ? await this.listEventsUncached({ orgId, eventIds, limit: 100 })
       : [];
-    const { id: _id, ...rest } = artist;
-    void _id;
     return {
-      ...rest,
+      // Va con `id`: `me/follows/ARTIST/:id` lo necesita y sin él la tienda no podía ofrecer «Seguir».
+      ...artist,
       events: events.map((e) => ({ ...e, artistRole: roleBy.get(e.id) })),
       /** true si hay más fechas de las que caben en la página (100). */
       truncated: events.length >= 100,

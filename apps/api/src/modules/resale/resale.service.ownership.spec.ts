@@ -178,4 +178,46 @@ describe('ResaleService · dueño del boleto y del anuncio', () => {
       })
     ).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  describe('retirar el anuncio', () => {
+    function withListing(paying: number, cancelled: number) {
+      const { service, prisma } = build();
+      const tx = {
+        resaleCheckout: { count: jest.fn().mockResolvedValue(paying) },
+        resaleListing: { updateMany: jest.fn().mockResolvedValue({ count: cancelled }) },
+        ticket: { update: jest.fn() },
+      };
+      prisma.resaleListing.findUnique.mockResolvedValue({
+        id: 'l1',
+        sellerId: 'u-duena',
+        status: ResaleStatus.ACTIVE,
+        ticketId: 't1',
+      });
+      (prisma as unknown as { $transaction: unknown }).$transaction = (
+        fn: (t: typeof tx) => unknown
+      ) => fn(tx);
+      return { service, tx };
+    }
+
+    it('no se puede mientras alguien lo está pagando', async () => {
+      const { service, tx } = withListing(1, 1);
+      await expect(service.cancelListing('l1', 'u-duena')).rejects.toThrow('Alguien está pagando');
+      expect(tx.resaleListing.updateMany).not.toHaveBeenCalled();
+      expect(tx.ticket.update).not.toHaveBeenCalled();
+    });
+
+    it('si se vendió en ese instante, no lo pisa ni toca el boleto', async () => {
+      const { service, tx } = withListing(0, 0);
+      await expect(service.cancelListing('l1', 'u-duena')).rejects.toThrow('ya no está activo');
+      expect(tx.ticket.update).not.toHaveBeenCalled();
+    });
+
+    it('sin nadie pagando, lo retira y regresa el boleto', async () => {
+      const { service, tx } = withListing(0, 1);
+      await service.cancelListing('l1', 'u-duena');
+      expect(tx.ticket.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: 'SOLD', resalePrice: null } })
+      );
+    });
+  });
 });

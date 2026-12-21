@@ -8,7 +8,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { generateTicketCode } from '@boletera/crypto';
-import { ResaleStatus, ResaleOfferStatus, SalesChannel } from '@prisma/client';
+import { OrderStatus, Prisma, ResaleOfferStatus, ResaleStatus, SalesChannel } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
 import {
@@ -408,16 +408,37 @@ export class ResaleService {
       throw new ConflictException('El anuncio ya no está activo');
     }
 
-    await this.prisma.resaleListing.update({
-      where: { id: listingId },
-      data: { status: ResaleStatus.CANCELLED },
-    });
-
-    // Revert ticket status to SOLD
-    await this.prisma.ticket.update({
-      where: { id: listing.ticketId },
-      data: { status: 'SOLD', resalePrice: null },
-    });
+    // Serializable, igual que el inicio de compra: retirarlo mientras alguien paga le cobraba un boleto que ya no
+    // se le iba a entregar, y retirarlo justo al venderse dejaba «cancelado» un anuncio ya vendido.
+    try {
+      await this.prisma.$transaction(
+        async (tx) => {
+          const paying = await tx.resaleCheckout.count({
+            where: { listingId, status: OrderStatus.PENDING, expiresAt: { gt: new Date() } },
+          });
+          if (paying > 0) {
+            throw new ConflictException(
+              'Alguien está pagando este boleto. Si no termina en unos minutos, podrás retirarlo.'
+            );
+          }
+          const cancelled = await tx.resaleListing.updateMany({
+            where: { id: listingId, status: ResaleStatus.ACTIVE },
+            data: { status: ResaleStatus.CANCELLED },
+          });
+          if (cancelled.count !== 1) throw new ConflictException('El anuncio ya no está activo');
+          await tx.ticket.update({
+            where: { id: listing.ticketId },
+            data: { status: 'SOLD', resalePrice: null },
+          });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+      );
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+        throw new ConflictException('El anuncio cambió en este momento. Inténtalo de nuevo.');
+      }
+      throw error;
+    }
 
     this.logger.log(`Resale listing cancelled: ${listingId}`);
 

@@ -242,8 +242,13 @@ describe('DiscoveryService.getArtistBySlug', () => {
       cache
     );
     const body = await service.getArtistBySlug('banda-uno', 'org-1');
-    expect(body).not.toHaveProperty('id');
-    expect(body).toMatchObject({ name: 'Banda Uno', bio: 'Desde Mazatlán', truncated: false });
+    // El id es público: con él se sigue al artista (me/follows/ARTIST/:id).
+    expect(body).toMatchObject({
+      id: 'a1',
+      name: 'Banda Uno',
+      bio: 'Desde Mazatlán',
+      truncated: false,
+    });
     const where = eventFindMany.mock.calls[0][0].where;
     expect(where.id).toEqual({ in: ['evt-1'] });
     expect(where.organizationId).toBe('org-1');
