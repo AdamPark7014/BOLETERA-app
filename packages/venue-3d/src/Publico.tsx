@@ -56,6 +56,7 @@ const fragmento = /* glsl */ `
   uniform float uSala;
   uniform float uBorroso;
   uniform float uFoco;
+  uniform float uMetro;
   varying vec2 vUv;
   varying float vAlto;
   varying float vLuz;
@@ -84,12 +85,18 @@ const fragmento = /* glsl */ `
     // El filo mide lo mismo en pantalla (≈ 1.6 px) de lejos y de cerca: una línea fina, no un halo que crece con la cabeza.
     float arriba = 1.0 - texture2D(uGente, vUv + vec2(0.0, px)).a;
     float lado = 1.0 - min(texture2D(uGente, vUv + vec2(px * 0.8, 0.0)).a, texture2D(uGente, vUv - vec2(px * 0.8, 0.0)).a);
-    float orilla = clamp(arriba * 0.9 + lado * 0.55, 0.0, 1.0) * smoothstep(0.35, 0.75, vAlto) * (1.0 - suave);
-    float caida = mix(0.35, 1.0, smoothstep(0.05, 0.7, vAlto));
+    // El filo es de arriba (cabeza y hombros recibiendo la luz que pasa por encima de la fila de adelante), casi nada de los lados, y se
+    // apaga con la distancia: un contorno parejo en toda la gente de lejos las vuelve fichas.
+    float dM = vDist / max(uMetro, 1e-4);
+    float cercania = 1.0 - smoothstep(10.0, 46.0, dM);
+    float orilla = clamp(arriba * 0.95 + lado * 0.1, 0.0, 1.0) * smoothstep(0.35, 0.75, vAlto) * (1.0 - suave) * mix(0.22, 1.0, cercania) * (0.6 + 0.8 * (vLuz - 0.78) / 0.44);
+    // Cuello y hombros en sombra (la piel clara del cuello no debe brillar), y las cabezas cercanas en penumbra.
+    float caida = mix(0.12, 1.0, smoothstep(0.42, 0.8, vAlto));
+    float penumbra = mix(0.5, 1.0, smoothstep(2.0, 12.0, dM));
     // Contraluz: la luz viene del escenario, de frente a la gente, así que de espaldas casi son silueta (la ropa apenas se distingue)
     // y solo el filo de cabeza y hombros recibe luz. Sin relleno claro: el halo del recorte era el relleno.
     float borde = 1.0 - smoothstep(0.62, 0.97, t.a);
-    vec3 cuerpo = t.rgb * 0.5 * uSala * vLuz * caida * (1.0 - 0.75 * borde);
+    vec3 cuerpo = t.rgb * 0.5 * uSala * vLuz * caida * penumbra * (1.0 - 0.75 * borde);
     vec3 filo = uContorno * orilla * 0.6;
     vec3 c = cuerpo + filo;
     c *= mix(1.0, 0.38, smoothstep(0.05, 0.45, vFrente));
@@ -174,6 +181,7 @@ export function Publico({
           uSala: { value: sala },
           uBorroso: { value: borroso ? 1 : 0 },
           uFoco: { value: 3.2 * m },
+          uMetro: { value: m },
         },
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -184,6 +192,7 @@ export function Publico({
     material.uniforms.uSala!.value = sala;
     material.uniforms.uBorroso!.value = borroso ? 1 : 0;
     material.uniforms.uFoco!.value = 3.2 * m;
+    material.uniforms.uMetro!.value = m;
   }, [material, contorno, sala, borroso, m]);
   useEffect(
     () => () => {

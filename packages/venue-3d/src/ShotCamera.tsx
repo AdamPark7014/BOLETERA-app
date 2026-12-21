@@ -79,7 +79,7 @@ export function ShotCamera({
           FOV_SENTADO_MAX,
           Math.max(
             FOV_SENTADO_MIN,
-            (2 * Math.atan((anchoPantalla * 0.55) / distEscenario / Math.max(0.3, aspect)) * 180) / Math.PI
+            (2 * Math.atan((anchoPantalla * 0.47) / distEscenario / Math.max(0.3, aspect)) * 180) / Math.PI
           )
         )
       : null;

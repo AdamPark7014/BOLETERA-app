@@ -239,6 +239,11 @@ export interface Venue3DViewerProps {
   /** Qué se ve en la pantalla grande del escenario (arte del evento o su título), solo con el dibujo realista. */
   pantalla?: PantallaEscenario;
   /**
+   * Solo con el dibujo realista: fracción (0–1) de las butacas LIBRES que se dibujan con público de ambiente, para que una sala con
+   * pocas ventas no se vea vacía en la foto. Es decoración: esas butacas siguen libres, se distinguen y se pueden tocar. 0 por omisión.
+   */
+  publicoAmbiente?: number;
+  /**
    * Nivel ligero, para GPU débil o por software (emulador, teléfonos viejos): densidad de píxeles 1, sin antialias, sombras,
    * efectos ni entorno, escena quieta sin animaciones, dibujo bajo demanda (solo cuando algo cambia) y apagado al salir de
    * pantalla. Manda sobre `realista`. Lo elige la app móvil sola al detectar la GPU.
@@ -689,7 +694,7 @@ function salaFrame(
   const ojoY = Math.min(b.top + 2.5 * m, techo - 1.4 * m);
   const ojoZ = b.cz - sd * b.rz * 0.28;
   const d = Math.max(8 * m, Math.abs(ojoZ - stageZ));
-  const ancho = sala.w * 1.4;
+  const ancho = sala.w * 1.15;
   const hfov = 2 * Math.atan(ancho / 2 / d);
   const vfov = Math.min(76, Math.max(40, (2 * Math.atan(Math.tan(hfov / 2) / Math.max(0.3, aspect)) * 180) / Math.PI));
   const tanV = Math.tan((vfov * Math.PI) / 360);
@@ -1068,9 +1073,11 @@ function Scene({
   realista = false,
   ligero = false,
   pantalla,
+  publicoAmbiente = 0,
 }: {
   realista?: boolean;
   pantalla?: PantallaEscenario;
+  publicoAmbiente?: number;
   /** Nivel ligero (GPU débil): sin sombras de contacto, efectos ni entorno; dibujo bajo demanda. */
   ligero?: boolean;
   cameraCommand?: Venue3DCameraCommand | null;
@@ -1158,6 +1165,18 @@ function Scene({
   const concertMood = stageKind !== 'field' && !heatBySeat && !occupancyMode;
   // Solo las butacas ya vendidas llevan público: las libres siempre se distinguen y se pueden tocar.
   const vendidas = useMemo(() => seats.filter((st) => !st.decorative && st.status === 'sold'), [seats]);
+  // Con `publicoAmbiente`, una parte (fija, por id) de las libres lleva público de adorno. Solo se usa en la vista general de portada
+  // (ver `publicoVisible`): al elegir lugar o sentarse, una butaca libre se ve libre.
+  const ambiente = useMemo(() => {
+    const k = realista ? Math.min(1, Math.max(0, publicoAmbiente)) : 0;
+    if (k <= 0) return [];
+    return seats.filter((st) => {
+      if (st.decorative || (st.status && st.status !== 'available')) return false;
+      let h = 2166136261;
+      for (let i = 0; i < st.id.length; i++) h = Math.imul(h ^ st.id.charCodeAt(i), 16777619);
+      return ((h >>> 0) % 1000) / 1000 < k;
+    });
+  }, [seats, realista, publicoAmbiente]);
   const viewport = useThree((st) => st.size);
   const canvasAspect = Math.round((viewport.width / Math.max(1, viewport.height)) * 10) / 10 || 1.6;
   const overview = useMemo(
@@ -1354,6 +1373,14 @@ function Scene({
         ? selectedSeat
         : cameraShot?.key.startsWith('asiento')
   );
+  // El público de adorno solo en la vista general sin nada elegido: sin asiento, zona enfocada, orden de cámara ni toma.
+  const publicoVisible = useMemo(
+    () =>
+      ambiente.length > 0 && !fromSeat && selectedIds.size === 0 && !commandPose && !cameraShot && !focusIds
+        ? [...vendidas, ...ambiente]
+        : vendidas,
+    [vendidas, ambiente, fromSeat, selectedIds, commandPose, cameraShot, focusIds]
+  );
   // Realista: la luz de la sala la dan el resplandor del escenario y el entorno; las luces generales solo rellenan.
   const L = realista
     ? {
@@ -1486,10 +1513,11 @@ function Scene({
               dimTo: theme.materials.dimTo,
             }}
             tapiz={stageKind === 'field' ? 'azul' : 'vino'}
+            oscura={realista && stageKind !== 'field'}
             quality={quality}
           />
           <Publico
-            butacas={vendidas}
+            butacas={publicoVisible}
             m={metro}
             borroso={fromSeat}
             sala={luminancia(theme.background) < 0.3 ? 0.62 : 0.95}
@@ -1702,6 +1730,7 @@ export function Venue3DViewer({
   realista: realistaProp = false,
   ligero = false,
   pantalla,
+  publicoAmbiente = 0,
 }: Venue3DViewerProps) {
   // El ligero manda: sin el dibujo realista (que cuesta más) ni sus efectos.
   const realista = realistaProp && !ligero;
@@ -2337,6 +2366,7 @@ export function Venue3DViewer({
             onPickSeat={pickZoneSeat}
             realista={realista}
             pantalla={pantalla}
+            publicoAmbiente={publicoAmbiente}
           />
         </Canvas>
 

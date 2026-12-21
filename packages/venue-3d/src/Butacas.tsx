@@ -37,7 +37,7 @@ const deshabilitado = (s: LaidOutSeat) =>
  *  - ocupada: la misma butaca, con el asiento plegado (otra malla) y 45 % menos luz;
  *  - elegida: champaña (y se ilumina aparte).
  */
-function tapizar(c: THREE.Color, base: TapizBase, ocupada: boolean, elegida: boolean) {
+function tapizar(c: THREE.Color, base: TapizBase, ocupada: boolean, elegida: boolean, oscura = false) {
   if (elegida) {
     c.set('#f1dba6');
     return;
@@ -48,7 +48,38 @@ function tapizar(c: THREE.Color, base: TapizBase, ocupada: boolean, elegida: boo
   _zona.getHSL(_hsl);
   _zona.setHSL(_hsl.h, _hsl.s * 0.55, Math.min(_hsl.l, 0.5));
   c.lerp(_zona, 0.14);
+  if (oscura) c.multiplyScalar(0.62);
   if (ocupada) c.multiplyScalar(0.55);
+}
+
+/**
+ * Costuras del tapiz (en el sombreador, con la posición local de la butaca: no suman triángulos): un hilo oscuro a cada lado del
+ * centro del respaldo y del cojín, y el ribete de arriba del respaldo. Se apagan de lejos (por el ancho de píxel).
+ */
+function conCosturas(mat: THREE.MeshStandardMaterial) {
+  const previo = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    previo.call(mat, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLP = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLP;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  float w = max(fwidth(vLP.x), fwidth(vLP.y)) * 1.2;
+  float fino = 1.0 - smoothstep(0.012, 0.05, w);
+  float hx = 1.0 - smoothstep(max(w, 0.004), max(w, 0.004) * 2.2, abs(abs(vLP.x) - 0.17));
+  float rib = 1.0 - smoothstep(max(w, 0.005), max(w, 0.005) * 2.2, abs(vLP.y - 0.985));
+  float hilo = clamp(hx * step(0.34, vLP.y) + rib * step(0.8, vLP.y), 0.0, 1.0) * fino;
+  diffuseColor.rgb *= 1.0 - 0.62 * hilo;
+}`
+      );
+  };
+  const llave = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => llave() + '-costuras';
 }
 
 export type ButacasProps = {
@@ -63,6 +94,8 @@ export type ButacasProps = {
   dimAmount?: number;
   look?: SeatLook;
   tapiz?: TapizBase;
+  /** Dibujo realista de sala a oscuras: tapiz más oscuro, con costuras y el tejido más marcado. */
+  oscura?: boolean;
   quality: 'low' | 'medium' | 'high';
   /** Estático: calcula una vez el detalle (para capturas y pruebas). */
   congelar?: boolean;
@@ -112,6 +145,7 @@ export function Butacas({
   dimAmount = 0,
   look,
   tapiz = 'vino',
+  oscura = false,
   quality,
   congelar = false,
 }: ButacasProps) {
@@ -150,13 +184,13 @@ export function Butacas({
       if (heatBySeat?.get(s.id) || dim > 0) {
         // Capas de datos y enfoque: se respeta el color pedido, solo que como tapiz (sin brillo de pintura).
         if (!selectedIds.has(s.id)) c.multiplyScalar(0.8);
-      } else tapizar(c, tapiz, plegada(s), selectedIds.has(s.id));
+      } else tapizar(c, tapiz, plegada(s), selectedIds.has(s.id), oscura);
       arr[i * 3] = c.r;
       arr[i * 3 + 1] = c.g;
       arr[i * 3 + 2] = c.b;
     }
     return arr;
-  }, [real, n, selectedIds, heatBySeat, focusIds, dimAmount, tapiz, look?.taken, look?.selected, look?.dimTo]);
+  }, [real, n, selectedIds, heatBySeat, focusIds, dimAmount, tapiz, oscura, look?.taken, look?.selected, look?.dimTo]);
 
   // Materiales.
   const recursos = useMemo(() => {
@@ -167,11 +201,12 @@ export function Butacas({
     const tapizMat = conResplandor(
       new THREE.MeshStandardMaterial({
         ...base,
-        roughness: 0.84,
+        roughness: oscura ? 0.9 : 0.84,
         normalMap: normal,
-        normalScale: new THREE.Vector2(0.28, 0.28),
+        normalScale: oscura ? new THREE.Vector2(0.55, 0.55) : new THREE.Vector2(0.28, 0.28),
       })
     );
+    if (oscura) conCosturas(tapizMat);
     const tapizSel = conResplandor(
       new THREE.MeshStandardMaterial({
         ...base,
@@ -192,7 +227,7 @@ export function Butacas({
       })
     );
     return { normal, tapizMat, tapizSel, liso, estructura };
-  }, []);
+  }, [oscura]);
   useEffect(
     () => () => {
       recursos.normal.dispose();

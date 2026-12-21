@@ -164,7 +164,17 @@ function ribbonTexture(): THREE.CanvasTexture | null {
 const _d = new THREE.Object3D();
 
 /** Estructura de techo (armaduras) y luminarias: solo se ve desde dentro del recinto. */
-function RoofRig({ b, roofY, realista = false }: { b: VenueBounds; roofY: number; realista?: boolean }) {
+function RoofRig({
+  b,
+  roofY,
+  realista = false,
+  metro = 1,
+}: {
+  b: VenueBounds;
+  roofY: number;
+  realista?: boolean;
+  metro?: number;
+}) {
   const group = useRef<THREE.Group>(null);
   const truss = useRef<THREE.InstancedMesh>(null);
   const lamps = useRef<THREE.InstancedMesh>(null);
@@ -193,6 +203,39 @@ function RoofRig({ b, roofY, realista = false }: { b: VenueBounds; roofY: number
       }
     return out;
   }, [b]);
+
+  // Plafones: rectángulos cálidos en el techo (lo que se ve al mirar arriba desde una butaca), en rejilla dentro de la elipse.
+  const plafones = useMemo(() => {
+    if (!realista) return [];
+    const out: { x: number; z: number }[] = [];
+    const pasoX = 4.6 * metro;
+    const pasoZ = 4.0 * metro;
+    for (let z = -b.rz * 0.92; z <= b.rz * 0.92; z += pasoZ) {
+      const lim = b.rx * 0.88 * Math.sqrt(Math.max(0, 1 - (z / b.rz) * (z / b.rz)));
+      for (let x = -lim; x <= lim; x += pasoX) out.push({ x: b.cx + x, z: b.cz + z });
+    }
+    return out;
+  }, [realista, b, metro]);
+  const marcos = useRef<THREE.InstancedMesh>(null);
+  const luces = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    if (!realista) return;
+    plafones.forEach((p, i) => {
+      for (const [m, w, h, y] of [
+        [marcos.current, 0.78, 0.5, 0.015],
+        [luces.current, 0.5, 0.3, 0.03],
+      ] as const) {
+        if (!m) continue;
+        _d.position.set(p.x, roofY - y * metro, p.z);
+        _d.rotation.set(0, 0, 0);
+        _d.scale.set(w * metro, 0.02 * metro, h * metro);
+        _d.updateMatrix();
+        m.setMatrixAt(i, _d.matrix);
+      }
+    });
+    if (marcos.current) marcos.current.instanceMatrix.needsUpdate = true;
+    if (luces.current) luces.current.instanceMatrix.needsUpdate = true;
+  }, [plafones, roofY, metro, realista]);
 
   const techoReal = useMemo(
     () =>
@@ -242,6 +285,18 @@ function RoofRig({ b, roofY, realista = false }: { b: VenueBounds; roofY: number
         <meshStandardMaterial color="#0b0b0d" roughness={0.95} />
       )}
     </mesh>
+    {realista && plafones.length > 0 ? (
+      <>
+        <instancedMesh ref={marcos} args={[undefined, undefined, plafones.length]} frustumCulled={false}>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshBasicMaterial color="#050506" />
+        </instancedMesh>
+        <instancedMesh ref={luces} args={[undefined, undefined, plafones.length]} frustumCulled={false}>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshBasicMaterial color="#c98f55" toneMapped={false} />
+        </instancedMesh>
+      </>
+    ) : null}
     <group ref={group}>
       {!realista ? (
         <mesh position={[b.cx, roofY, b.cz]} rotation={[Math.PI / 2, 0, 0]} scale={[b.rx, b.rz, 1]}>
@@ -360,12 +415,15 @@ export function VenueArchitecture({
     const perim = Math.PI * (3 * (b.rx + b.rz) - Math.sqrt((3 * b.rx + b.rz) * (b.rx + 3 * b.rz)));
     const ciclos = Math.max(6, Math.round(perim / (14 * metro)));
     // A 5 y 8.5 m del piso (no sobre la última fila): son las que se ven en los muros junto al escenario, a la altura del ojo.
-    return [5, 8.5].map((alturaM, k) => {
+    return [5, 8.5, 0].map((alturaM, k) => {
       const pts: THREE.Vector3[] = [];
       const N = 360;
       for (let i = 0; i < N; i++) {
         const a = (i / N) * Math.PI * 2;
-        const y = Math.min(wallH - 0.5 * metro, alturaM * metro + Math.sin(a * ciclos + k * 1.7) * 0.3 * metro);
+        const y =
+          k === 2
+            ? wallH - 0.32 * metro
+            : Math.min(wallH - 0.5 * metro, alturaM * metro + Math.sin(a * ciclos + k * 1.7) * 0.3 * metro);
         pts.push(new THREE.Vector3(b.cx + Math.cos(a) * b.rx * 0.996, y, b.cz + Math.sin(a) * b.rz * 0.996));
       }
       return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), N, 0.07 * metro, 5, true);
@@ -465,7 +523,7 @@ export function VenueArchitecture({
 
       {lineasMuro.map((g, i) => (
         <mesh key={i} geometry={g}>
-          <meshBasicMaterial color="#ffd9a0" toneMapped={false} />
+          <meshBasicMaterial color={i === 2 ? '#c98a48' : '#ffd9a0'} toneMapped={false} />
         </mesh>
       ))}
 
@@ -529,7 +587,7 @@ export function VenueArchitecture({
         ))}
       </InsideOnly>
 
-      {showRoof ? <RoofRig b={b} roofY={roofY} realista={realista} /> : null}
+      {showRoof ? <RoofRig b={b} roofY={roofY} realista={realista} metro={metro} /> : null}
     </group>
   );
 }

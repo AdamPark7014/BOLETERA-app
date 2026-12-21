@@ -59,6 +59,11 @@ export interface DatosVisor {
    * se puede leer (CORS, sin red) queda el título sobre el color.
    */
   arte?: ArtePantalla;
+  /**
+   * Solo con `realista`: fracción (0–1) de las butacas LIBRES que se dibujan con público de ambiente, para la foto de una sala con pocas
+   * ventas. Es decoración: siguen libres y se pueden tocar. Por omisión 0 (solo las vendidas llevan público).
+   */
+  publicoAmbiente?: number;
 }
 
 /** Lo que muestra la pantalla del escenario. */

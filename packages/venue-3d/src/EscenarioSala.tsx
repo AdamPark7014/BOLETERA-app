@@ -152,16 +152,30 @@ function usePantalla(p: PantallaEscenario | undefined) {
 function texturaCiclorama(): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
-  c.width = 8;
+  c.width = 256;
   c.height = 256;
   const g = c.getContext('2d')!;
+  // Azul de teatro, no de bandera: poco saturado, oscuro arriba y a los lados, con un baño más claro detrás de los músicos.
   const d = g.createLinearGradient(0, 0, 0, 256);
-  d.addColorStop(0, '#040818');
-  d.addColorStop(0.3, '#08205a');
-  d.addColorStop(0.62, '#0b2a7c');
-  d.addColorStop(1, '#0f3590');
+  d.addColorStop(0, '#03060e');
+  d.addColorStop(0.3, '#08122d');
+  d.addColorStop(0.62, '#0c1d52');
+  d.addColorStop(1, '#16306f');
   g.fillStyle = d;
-  g.fillRect(0, 0, 8, 256);
+  g.fillRect(0, 0, 256, 256);
+  const baño = g.createRadialGradient(128, 214, 6, 128, 214, 150);
+  baño.addColorStop(0, 'rgba(70,112,200,0.42)');
+  baño.addColorStop(0.6, 'rgba(40,70,150,0.14)');
+  baño.addColorStop(1, 'rgba(20,40,110,0)');
+  g.fillStyle = baño;
+  g.fillRect(0, 0, 256, 256);
+  const lados = g.createLinearGradient(0, 0, 256, 0);
+  lados.addColorStop(0, 'rgba(0,0,0,0.82)');
+  lados.addColorStop(0.3, 'rgba(0,0,0,0.12)');
+  lados.addColorStop(0.7, 'rgba(0,0,0,0.12)');
+  lados.addColorStop(1, 'rgba(0,0,0,0.82)');
+  g.fillStyle = lados;
+  g.fillRect(0, 0, 256, 256);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -171,14 +185,22 @@ function texturaTelon(): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 256;
-  c.height = 8;
+  c.height = 64;
   const g = c.getContext('2d')!;
   for (let x = 0; x < 256; x++) {
     const v = 0.5 + 0.5 * Math.sin((x / 256) * Math.PI * 2 * 9);
-    const l = 8 + v * 14;
-    g.fillStyle = `hsl(224, 70%, ${l}%)`;
-    g.fillRect(x, 0, 1, 8);
+    const l = 6 + v * 13;
+    g.fillStyle = `hsl(222, 46%, ${l}%)`;
+    g.fillRect(x, 0, 1, 64);
   }
+  // Cae en sombra hacia el techo y hacia el piso (el telón no es una cinta de un solo color).
+  const alto = g.createLinearGradient(0, 0, 0, 64);
+  alto.addColorStop(0, 'rgba(0,0,0,0.78)');
+  alto.addColorStop(0.35, 'rgba(0,0,0,0.1)');
+  alto.addColorStop(0.8, 'rgba(0,0,0,0.0)');
+  alto.addColorStop(1, 'rgba(0,0,0,0.5)');
+  g.fillStyle = alto;
+  g.fillRect(0, 0, 256, 64);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = THREE.RepeatWrapping;
@@ -319,9 +341,9 @@ function Siluetas({ H, Dm }: { H: number; Dm: number }) {
   const zFondo = -Dm * 0.2;
   return (
     <group position={[0, H, 0]}>
-      <mesh geometry={g.violin} material={MAT_SILUETA} position={[-7.2, 0, zFondo + 1.3]} rotation={[0, 0.25, 0]} />
+      <mesh geometry={g.violin} material={MAT_SILUETA} position={[-5.4, 0, zFondo + 1.3]} rotation={[0, 0.25, 0]} />
       <mesh geometry={g.cantante} material={MAT_SILUETA} position={[-0.9, 0, zFondo + 3.2]} rotation={[0, 0.05, 0]} />
-      <mesh geometry={g.bajo} material={MAT_SILUETA} position={[7.0, 0, zFondo + 0.8]} rotation={[0, -0.3, 0]} />
+      <mesh geometry={g.bajo} material={MAT_SILUETA} position={[5.4, 0, zFondo + 0.8]} rotation={[0, -0.3, 0]} />
       <group position={[0.6, 0, zFondo]} rotation={[0, 0.12, 0]}>
         <mesh geometry={g.piano.negro} material={MAT_PIANO} />
         <mesh geometry={g.piano.teclas}>
@@ -481,7 +503,7 @@ export function EscenarioSala({
       </mesh>
       <mesh position={[0, H - 0.06, Dm / 2 + 0.02]}>
         <boxGeometry args={[Wm, 0.05, 0.03]} />
-        <meshStandardMaterial color="#000" emissive="#ffe6bd" emissiveIntensity={2.6} toneMapped={false} />
+        <meshStandardMaterial color="#000" emissive="#ff9f45" emissiveIntensity={0.85} toneMapped={false} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, H + 0.01, Dm * 0.08]}>
         <planeGeometry args={[Wm * 0.92, Dm * 0.9]} />
@@ -495,12 +517,12 @@ export function EscenarioSala({
       {/* Ciclorama y telones. */}
       <mesh position={[0, H + altoCiclo / 2, zFondo + 0.2]}>
         <planeGeometry args={[Wm * 2.1, altoCiclo]} />
-        <meshBasicMaterial map={ciclorama ?? undefined} color="#d8e2ff" />
+        <meshBasicMaterial map={ciclorama ?? undefined} color="#d0dcf6" />
       </mesh>
       {[-1, 1].map((lado) => (
         <mesh key={lado} position={[lado * (Wm / 2 + 1.5), H + altoCiclo / 2, zFondo + Dm * 0.3]}>
           <boxGeometry args={[3.2, altoCiclo, 0.6]} />
-          <meshStandardMaterial map={telon ?? undefined} color="#ffffff" roughness={0.92} emissive="#071c4d" emissiveIntensity={0.4} />
+          <meshStandardMaterial map={telon ?? undefined} color="#ffffff" roughness={0.92} emissive="#0a1a40" emissiveIntensity={0.22} />
         </mesh>
       ))}
 

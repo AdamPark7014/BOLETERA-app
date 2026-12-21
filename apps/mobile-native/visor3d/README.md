@@ -167,6 +167,9 @@ btVisor.cargar({ seatMap, interactive, realista: true,
 - Sin `url`: el `titulo` sobre `color`. Sin nada: pantalla apagada. Si la imagen no se puede leer (sin CORS, sin red, formato raro) se
   queda el título sobre el color: nunca un hueco. Una `data:` URL siempre se lee.
 - Todo es opcional; sin `realista` el campo se ignora y el visor se ve como siempre.
+- `publicoAmbiente` (0–1, por omisión 0): con `realista`, fracción de las butacas LIBRES que se dibujan con público de ambiente, para la foto de
+  una sala con pocas ventas. Es solo decoración y **solo se dibuja en la vista general sin nada elegido** (portada del recinto): al
+  elegir lugar, enfocar una zona, mandar una orden de cámara o sentarse, vale 0 y una butaca libre se ve libre. La app decide si lo manda.
 - **No cambia ningún mensaje del puente** (`btVisor` sigue en 1.2.0; los eventos, incluido `primerCuadro`, son los mismos): es un campo
   opcional más de `cargar`. Android e iPhone no necesitan tocar nada: una app que no lo manda ve la pantalla con su color base.
 

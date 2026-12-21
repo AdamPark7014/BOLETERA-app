@@ -185,9 +185,12 @@ if (args.includes('--arte') || args.includes('--arte-titulo')) {
   const subtitulo = opcion('--arte-subtitulo', '');
   if (subtitulo) arte.subtitulo = subtitulo;
 }
+// --ambiente 0.5: la mitad de las butacas libres con público de ambiente (solo la foto; dibujo realista).
+const ambiente = Number(opcion('--ambiente', '0')) || 0;
 const datos = {
   seatMap: mapa,
   arte,
+  publicoAmbiente: ambiente || undefined,
   interactive: fixture.interactive,
   moneda: fixture.moneda ?? 'MXN',
   zonasPrecio: fixture.zonasPrecio,
