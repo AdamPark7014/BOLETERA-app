@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 20-12-2026, 23:50 (México) · claude-code (capturas iPhone) · Capturador adaptado al flujo actual (3D de portada, Elegir lugares, Desde tu asiento) y pantallas nuevas
+
+- **Qué cambió** (solo `apps/mobile-native/ios/BlackTicketUITests`, nada de la app): `CapturasUITests+ElegirLugares.swift` (nuevo) recorre `ficha.explorar-3d`, la pastilla «Elegir lugares» (`comprar-elige-zona`), el mapa completo en 3D con «Precio» y «Ocupación», «Plano» → platea → «Elegir asientos» → asientos, «3D» con el asiento, `desde-asiento.*` y la reapertura con los asientos aún elegidos; si el 3D no abre, sigue el flujo viejo del plano. Taquilla: `vender-gala` y `asientos-plano-3d`. Admin: «Equipo» solo lectura y comprobación explícita de «Tu sesión venció» al editar un evento (`7919db37`). Promotor: Sala (lista, Resueltas, formulario vacío, una conversación) y Accesos, solo lectura (`CapturasUITests+SalaAccesosEquipo.swift`). `esperarLienzoDibujado` mide solo lo que la hoja de abajo no tapa.
+- **Verificación local:** no hay Swift en la laptop; revisión estática y balance de llaves. La prueba real es la corrida de capturas.
+- **Orden del coordinador (23:5x):** los mandos del visor ya están en `06bfcee9`; una sola corrida cubre comprador (3D y pago), Editar evento, taquilla con plano, Sala, Accesos y Equipo, con revisión PNG por PNG.
+
 ## 20-12-2026, 23:40 (México) · claude-code (coordinación en la laptop) · Vara real 2/10: lenguaje de NEXARA/ARTA, arte automático y 3D realista
 
 - **Adam, 23:13:** sus referencias son sus propias apps (NEXARA y ARTA) y Black Ticket «se tendría que ver también mejor»; «más limpio, más organizado, más futurista y tech»; «tus mapas se ven súper chafas… que el movimiento, el sentarte, todo se sienta muy natural»; y el arte de Boaventura «ya debería de quedar por default… que la IA en cuanto cargues un evento… te cargue todos los parámetros para que en cada tipo de dispositivo se vea bien». **23:17:** todo está «como al 2 de 10», app y web, también el «interior de cada módulo».

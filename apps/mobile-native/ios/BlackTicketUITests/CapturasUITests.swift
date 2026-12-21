@@ -651,6 +651,8 @@ final class CapturasUITests: XCTestCase {
         perfilYCierreDeSesion()
         // «Recintos y mapas» (Perfil › Administración): la lista y el detalle de un recinto.
         capturarRecintosDelPerfil()
+        // «Equipo» (Perfil › Administración): solo se mira; ninguna fila ni «Agregar a alguien» se toca.
+        capturarEquipoDelPerfil()
 
         // M-EVENTOS: crear (IA de prueba y paso a paso), editar por secciones, publicar, duplicar y cancelar (solo se miran).
         capturarEventosDelAdmin()
@@ -708,6 +710,9 @@ final class CapturasUITests: XCTestCase {
             omitir("entradas: la barra no trae Entradas")
         }
         perfilYCierreDeSesion()
+        // «Con Black Ticket» del Perfil: la Sala del evento y los Accesos de la organización (solo se miran).
+        capturarSalaDelPromotor()
+        capturarAccesosDelPromotor()
         // El Promotor no ve «Recintos y mapas», «Equipo» ni lo de crear y editar eventos.
         comprobarQueElPromotorNoAdministra()
     }
@@ -1225,13 +1230,20 @@ final class CapturasUITests: XCTestCase {
 
     func flujoDelMapa() {
         // Identidad: la ficha del evento con mapa trae «Zonas» y el mapa del recinto.
-        guard buscar([app.staticTexts["Zonas"]], timeout: 12) != nil else {
+        // Con el recinto en 3D de portada (sistema v2) la ficha trae `ficha.explorar-3d` en vez del plano.
+        guard buscar([app.staticTexts["Zonas"], porId("ficha.explorar-3d")], timeout: 12) != nil else {
             omitir("evento-con-mapa: no se abrió la ficha de «Gala en el Foro»")
             volcar("sin-ficha-gala")
             return
         }
         capturar("evento-con-mapa")
         asistenteDelEvento()
+        // Flujo actual (3D de portada, «Elegir lugares», «Desde tu asiento»): ver `CapturasUITests+ElegirLugares.swift`. Si el 3D no
+        // abre y la ficha cae al plano, sigue el flujo de siempre (plano en la ficha, «Plano · 3D», mapa a pantalla completa).
+        if flujoDeLaFichaConEscena3D() {
+            fichaDeArribaAAbajo()
+            return
+        }
         let mapaInicial = elementoDelMapa()
         _ = desplazarHasta(mapaInicial, maximo: 8)
         guard let mapa = esperarMapaListo(timeout: 30) else {

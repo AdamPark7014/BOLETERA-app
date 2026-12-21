@@ -147,6 +147,13 @@ extension CapturasUITests {
             _ = tocarTextoConDesplazamiento("Quedan", intentos: 3)
             pausa(1.5)
         }
+        // 21-12: Vender en «Gala en el Foro» (zonas en renglones planos y el atajo «Lugar exacto» que solo sale con plano).
+        if porId("taquilla.vender.elegir-asiento").exists {
+            capturar("vender-gala", nota: "Vender en «Gala en el Foro» (con plano): zonas, el atajo «Lugar exacto» y la barra de total y Cobrar")
+        } else {
+            omitir("vender-gala: «Lugar exacto» (`taquilla.vender.elegir-asiento`) no salió en «Gala en el Foro»; la venta no ofrece asiento exacto")
+            volcar("vender-gala-sin-lugar-exacto")
+        }
         planoDeAsientosDeVender()
         if cambio {
             if let original = original, elegirFuncionEnVender(original) {
@@ -235,6 +242,7 @@ extension CapturasUITests {
         capturar("asientos-plano", nota: "plano del recinto con las zonas y la tarjeta de la zona")
         pausa(2)
         capturarSiCambio("asientos-plano-acercado", motivo: "el plano no se acercó solo a los asientos", nota: "acercado a los asientos de la zona")
+        verElLugarEn3DDeLaTaquilla()
 
         // Un toque en el plano elige un asiento libre (si cae en un pasillo o en una zona sin asientos no pasa nada). Se prueban
         // varios puntos hasta que «Usar» se enciende.
@@ -270,6 +278,36 @@ extension CapturasUITests {
             pausa(1)
         }
         cerrarHojasAbiertas()
+    }
+
+    /// «Ver el lugar en 3D» de la hoja de asientos (`taquilla.asientos.ver-3d`): el visor del comprador con el plano de este evento. Solo
+    /// se mira; se vuelve con «Atrás» a la hoja de asientos.
+    private func verElLugarEn3DDeLaTaquilla() {
+        let ver3D = porId("taquilla.asientos.ver-3d")
+        guard ver3D.exists, ver3D.tocable else {
+            omitir("asientos-plano-3d: la hoja de asientos no ofreció «Ver el lugar en 3D» a la vista")
+            volcar("sin-ver-3d-taquilla")
+            return
+        }
+        tocarVisible(ver3D)
+        let visor = visorDelRecinto()
+        guard buscar([visor], timeout: 50) != nil else {
+            omitir("asientos-plano-3d: el visor 3D no apareció en 50 s (¿sin WebGL o falló «Armando el 3D»?)")
+            volcar("sin-visor-3d-taquilla")
+            volver()
+            return
+        }
+        let esqueleto = porEtiqueta("Cargando el recinto en 3D")
+        let limite = Date().addingTimeInterval(30)
+        while esqueleto.exists && Date() < limite { pausa(1) }
+        pausa(5)
+        let nota = esperarLienzoDibujado(visor, nombre: "asientos-plano-3d")
+        capturar("asientos-plano-3d", nota: "«Ver el lugar en 3D» desde la taquilla; \(nota)")
+        volver()
+        pausa(1.5)
+        if !porId("taquilla.asientos.titulo").exists {
+            omitir("asientos-plano-3d: al volver del 3D la hoja «Elegir asientos» ya no estaba abierta")
+        }
     }
 
     // MARK: - Venta sin señal

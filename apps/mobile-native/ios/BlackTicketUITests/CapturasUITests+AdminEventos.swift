@@ -101,6 +101,11 @@ extension CapturasUITests {
 
     // MARK: - Lo que llama testAdmin
 
+    /// La app muestra «Tu sesión venció» (un 401 cerró la sesión): el defecto de «Editar evento» en las corridas 50711493741 y 50713718009.
+    func sesionVencidaEnPantalla() -> Bool {
+        return porEtiqueta("Tu sesión venció").exists
+    }
+
     /// Todo el módulo de eventos del Admin. Empieza y termina en la lista de Eventos.
     func capturarEventosDelAdmin() {
         cerrarHojasAbiertas()
@@ -142,6 +147,9 @@ extension CapturasUITests {
             return
         }
         guard buscar([filaDeEventos("Zonas y precios")], timeout: 25) != nil else {
+            if sesionVencidaEnPantalla() {
+                omitir("editar-centro: SESIÓN PERDIDA al abrir «Editar evento» (la app muestra «Tu sesión venció»); el arreglo 7919db37 no bastó")
+            }
             omitir("editar-centro: no apareció la lista de secciones del evento")
             volcar("sin-editar-centro")
             volverDePantallaCompleta()
@@ -160,6 +168,14 @@ extension CapturasUITests {
         ]
         for seccion in secciones {
             capturarSeccionDeEdicion(fila: seccion.fila, captura: seccion.captura)
+        }
+
+        // 7919db37: editar un evento ya no debe cerrar la sesión. Se comprueba aquí, después de abrir las nueve secciones.
+        if sesionVencidaEnPantalla() {
+            omitir("editar-secciones: SESIÓN PERDIDA tras abrir las secciones de «Editar evento» (la app muestra «Tu sesión venció»)")
+            volcar("sesion-perdida-al-editar")
+        } else {
+            capturadas.append("(comprobado) abrir «Editar evento» y sus nueve secciones no cerró la sesión del Admin")
         }
 
         // La revisión de un evento ya publicado («Ver la revisión»).

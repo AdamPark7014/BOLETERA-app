@@ -60,12 +60,15 @@ extension CapturasUITests {
     /// Espera hasta `maximo` segundos a que el lienzo de `elemento` deje de verse negro o liso. Devuelve una nota con lo medido (para la
     /// captura) y anota en el resumen si nunca dibujó: ESA captura no sirve y hay que decirlo.
     @discardableResult
-    func esperarLienzoDibujado(_ elemento: XCUIElement, nombre: String, maximo: TimeInterval = 40) -> String {
+    func esperarLienzoDibujado(_ elemento: XCUIElement, nombre: String, maximo: TimeInterval = 40, recortarEn tope: CGFloat? = nil) -> String {
         let limite = Date().addingTimeInterval(maximo)
         var ultima = "sin medida"
         while Date() < limite {
             guard elemento.exists else { break }
-            if let medida = brilloDeLaRegion(elemento.frame) {
+            // `tope`: la hoja o el panel de abajo tapan parte del visor y su texto daría «variación» con el lienzo negro; se mide solo lo de arriba.
+            var marco = elemento.frame
+            if let tope, marco.maxY > tope { marco.size.height = max(tope - marco.minY, 60) }
+            if let medida = brilloDeLaRegion(marco) {
                 ultima = String(format: "brillo %.2f, variación %.3f", medida.media, medida.variacion)
                 // Brillo mínimo: los botones del visor (Precio, Listo…) dan «variación» aunque el lienzo siga negro (corrida 50714613471:
                 // «dibujado» con brillo 0.01 sobre una captura negra).
