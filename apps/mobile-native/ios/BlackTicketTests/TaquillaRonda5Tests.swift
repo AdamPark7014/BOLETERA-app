@@ -315,8 +315,10 @@ final class TaquillaRonda5LugarTests: XCTestCase {
         XCTAssertEqual(TaquillaEntregas.lugarLegible("VIP-B-12"), "VIP · fila B · asiento 12")
     }
 
+    /// Una zona con la fila repetida («Platea-Platea-8») dice «lugar»; la fila «GENERAL» es admisión general (21-12-2026).
     func testUnaZonaSinFilaDiceLugar() {
-        XCTAssertEqual(TaquillaEntregas.lugarLegible("General-GENERAL-8"), "General · lugar 8")
+        XCTAssertEqual(TaquillaEntregas.lugarLegible("Platea-Platea-8"), "Platea · lugar 8")
+        XCTAssertEqual(TaquillaEntregas.lugarLegible("General-GENERAL-8"), "Admisión general")
     }
 
     func testSiNoTrae3PartesSeDejaTalCual() {
