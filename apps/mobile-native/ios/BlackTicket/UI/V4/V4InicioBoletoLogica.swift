@@ -265,7 +265,7 @@ enum V4InicioBoletoLogica {
         guard let inicio else { return "" }
         let base: String = V4InicioLogica.formatear("EEE d MMM", inicio, zona: zona).lowercased()
             + " · " + V4InicioLogica.formatear("HH:mm", inicio, zona: zona)
-        guard let nota = Formato.notaDeZona(zona) else { return base }
+        guard let nota = Formato.notaDeZona(zona, en: inicio) else { return base }
         return base + " · " + nota
     }
 

@@ -67,7 +67,7 @@ enum V4EventoLogica {
         let hora: String = CompradorLogica.horaDe(iso, zona: zona)
         if !hora.isEmpty {
             partes.append(hora + " h")
-            if let nota = Formato.notaDeZona(zona) { partes.append(nota) }
+            if let nota = Formato.notaDeZona(zona, en: Formato.fecha(iso)) { partes.append(nota) }
         }
         if let cuando = cuando(dias: Formato.diasDeCalendarioHasta(iso, ahora: ahora, zona: zona)) { partes.append(cuando) }
         return partes.joined(separator: " · ")

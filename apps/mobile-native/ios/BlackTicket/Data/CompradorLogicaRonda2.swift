@@ -222,7 +222,7 @@ enum CompradorLogica {
     static func diaYHoraDelEvento(_ iso: String?, zonaId: String?, conNota: Bool = true) -> String {
         let z: TimeZone = Formato.zonaDelEvento(zonaId)
         let texto: String = diaYHora(iso, zona: z)
-        guard conNota, !texto.isEmpty, let nota = Formato.notaDeZona(z) else { return texto }
+        guard conNota, !texto.isEmpty, let nota = Formato.notaDeZona(z, en: Formato.fecha(iso)) else { return texto }
         return texto + " · " + nota
     }
 

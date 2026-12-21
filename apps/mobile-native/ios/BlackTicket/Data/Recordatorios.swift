@@ -103,7 +103,7 @@ enum RecordatoriosLogica {
                   vistos.insert(evento.id).inserted else { continue }
             // La hora del aviso es la del recinto («20:00 (hora de Cancún)» si no es de México), no la del teléfono.
             let zona: TimeZone = Formato.zonaDelEvento(evento.timezone)
-            let nota: String = Formato.notaDeZona(zona).map { (n: String) -> String in " (" + n + ")" } ?? ""
+            let nota: String = Formato.notaDeZona(zona, en: inicio).map { (n: String) -> String in " (" + n + ")" } ?? ""
             salida.append(EventoRecordable(
                 id: evento.id, titulo: evento.title, inicio: inicio,
                 hora: CompradorLogica.horaDe(evento.startsAt, zona: zona) + nota, recinto: evento.venue

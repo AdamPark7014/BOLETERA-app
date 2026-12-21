@@ -132,7 +132,7 @@ enum ArchivoCalendario {
 
     /// Las notas del calendario más la hora de reloj del recinto cuando éste no es de la Ciudad de México.
     static func notasConHoraDelRecinto(_ notas: String?, inicio: Date, zona: TimeZone?) -> String? {
-        guard let zona, let nota = Formato.notaDeZona(zona) else { return notas }
+        guard let zona, let nota = Formato.notaDeZona(zona, en: inicio) else { return notas }
         let linea: String = "Empieza a las " + Formato.hora(inicio, zona: zona) + " (" + nota + ")"
         let base: String = (notas ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return base.isEmpty ? linea : base + " · " + linea

@@ -46,8 +46,31 @@ final class FormatoZonaEventoTests: XCTestCase {
         XCTAssertEqual(Formato.notaDeZona(id: "America/Cancun"), "hora de Cancún")
         XCTAssertEqual(Formato.notaDeZona(id: "America/Tijuana"), "hora de Tijuana")
         XCTAssertEqual(Formato.notaDeZona(id: "America/Bogota"), "hora de Bogotá")
-        XCTAssertEqual(Formato.notaDeZona(id: "America/Bahia_Banderas"), "hora de Bahía de Banderas")
         XCTAssertEqual(Formato.notaDeZona(id: "Europe/Madrid"), "hora de Madrid")
+        // El nombre de la ciudad sale con acento y en español aunque la zona no lleve nota.
+        XCTAssertEqual(Formato.ciudadDeLaZona(Formato.zonaDelEvento("America/Bahia_Banderas")), "Bahía de Banderas")
+        XCTAssertEqual(Formato.ciudadDeLaZona(Formato.zonaDelEvento("America/Merida")), "Mérida")
+    }
+
+    /// La nota se decide por el reloj y no por el nombre (igual que Android, `ZonaDelEvento.esComoCdmx`): Monterrey y Mérida marcan lo
+    /// mismo que la Ciudad de México todo el año y no llevan nota; Cancún (UTC-5) y Tijuana (horario de verano) sí.
+    func testLaNotaSeDecidePorElDesfaseNoPorElNombreDeLaZona() throws {
+        let diciembre: Date = try XCTUnwrap(Formato.fecha(funcion))
+        let julio: Date = try XCTUnwrap(Formato.fecha("2027-07-15T03:00:00.000Z"))
+        for fecha in [diciembre, julio] {
+            XCTAssertNil(Formato.notaDeZona(id: "America/Monterrey", en: fecha), "Monterrey marca la hora de la Ciudad de México")
+            XCTAssertNil(Formato.notaDeZona(id: "America/Merida", en: fecha), "Mérida marca la hora de la Ciudad de México")
+            XCTAssertNil(Formato.notaDeZona(id: "America/Mexico_City", en: fecha))
+            XCTAssertEqual(Formato.notaDeZona(id: "America/Cancun", en: fecha), "hora de Cancún")
+            XCTAssertEqual(Formato.notaDeZona(id: "America/Tijuana", en: fecha), "hora de Tijuana")
+        }
+        XCTAssertFalse(Formato.esOtraZona(Formato.zonaDelEvento("America/Monterrey"), en: diciembre))
+        XCTAssertTrue(Formato.esOtraZona(Formato.zonaDelEvento("America/Cancun"), en: diciembre))
+        // Un evento de Monterrey se lee igual que uno de la Ciudad de México: sin «hora de …» en ninguna de las funciones.
+        XCTAssertFalse(Formato.fechaHoraDelEvento(funcion, zonaId: "America/Monterrey").contains("hora de"))
+        XCTAssertFalse(CompradorLogica.diaYHoraDelEvento(funcion, zonaId: "America/Merida").contains("hora de"))
+        XCTAssertFalse(Formato.horaDelEvento(funcion, zonaId: "America/Monterrey", conNota: true).contains("hora de"))
+        XCTAssertTrue(Formato.fechaHoraDelEvento(funcion, zonaId: "America/Cancun").hasSuffix("hora de Cancún"))
     }
 
     // MARK: Con el teléfono en Madrid

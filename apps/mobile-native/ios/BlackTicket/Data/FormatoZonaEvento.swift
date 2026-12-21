@@ -7,7 +7,9 @@ import Foundation
 /// Reglas:
 /// - La zona del evento es la que manda el API (`timezone` del evento y, si falta, la de su recinto). Si falta o no existe, la de
 ///   la Ciudad de México (`Formato.zona`), la misma que usa el servidor para sus cortes del día.
-/// - Con la zona de la Ciudad de México no se escribe nada de más. Con cualquier otra, junto a la hora va «hora de Cancún».
+/// - Con la hora de la Ciudad de México no se escribe nada de más. Con cualquier otra, junto a la hora va «hora de Cancún». Se compara
+///   el DESFASE y no el nombre (igual que Android, `ZonaDelEvento.esComoCdmx`): Monterrey y Mérida llevan el reloj de la Ciudad de
+///   México y no necesitan nota; Cancún y Tijuana sí.
 /// - El resultado no depende de la zona del teléfono (ni de `TZ`): todas las funciones reciben su zona explícita.
 extension Formato {
 
@@ -27,9 +29,17 @@ extension Formato {
         return TimeZone(identifier: limpio) ?? zona
     }
 
-    /// `true` cuando el evento NO se lee en la hora de la Ciudad de México: ahí hay que decir «hora de Cancún».
-    static func esOtraZona(_ z: TimeZone) -> Bool {
-        z.identifier != zona.identifier
+    /// `true` cuando el reloj del recinto NO es el de la Ciudad de México: ahí hay que decir «hora de Cancún». Compara el desfase
+    /// contra la Ciudad de México en la fecha del evento y medio año antes y después (así un recinto con horario de verano, como
+    /// Tijuana, cuenta como otra hora todo el año, y uno con el mismo reloj, como Monterrey o Mérida, no). Sin fecha usa la de hoy.
+    static func esOtraZona(_ z: TimeZone, en fecha: Date? = nil) -> Bool {
+        let referencia: Date = fecha ?? Date()
+        let medioAnio: TimeInterval = 182 * 24 * 60 * 60
+        for corrimiento in [0, medioAnio, -medioAnio] {
+            let momento: Date = referencia.addingTimeInterval(corrimiento)
+            if z.secondsFromGMT(for: momento) != zona.secondsFromGMT(for: momento) { return true }
+        }
+        return false
     }
 
     /// «America/Cancun» → «Cancún»; «Europe/Madrid» → «Madrid».
@@ -39,13 +49,13 @@ extension Formato {
     }
 
     /// El aviso que va junto a una hora cuando el recinto no es de la Ciudad de México: «hora de Cancún». `nil` en México.
-    static func notaDeZona(_ z: TimeZone) -> String? {
-        esOtraZona(z) ? "hora de " + ciudadDeLaZona(z) : nil
+    static func notaDeZona(_ z: TimeZone, en fecha: Date? = nil) -> String? {
+        esOtraZona(z, en: fecha) ? "hora de " + ciudadDeLaZona(z) : nil
     }
 
     /// Lo mismo a partir del identificador que manda el API.
-    static func notaDeZona(id: String?) -> String? {
-        notaDeZona(zonaDelEvento(id))
+    static func notaDeZona(id: String?, en fecha: Date? = nil) -> String? {
+        notaDeZona(zonaDelEvento(id), en: fecha)
     }
 
     /// «sáb 12 dic · 9:00 p. m.» en la hora del recinto, y «· hora de Cancún» detrás si no es la de la Ciudad de México.
@@ -53,7 +63,7 @@ extension Formato {
     static func fechaHoraDelEvento(_ iso: String?, zonaId: String?, conNota: Bool = true) -> String {
         let z: TimeZone = zonaDelEvento(zonaId)
         let base: String = fechaHora(iso, zona: z)
-        guard conNota, fecha(iso) != nil, let nota = notaDeZona(z) else { return base }
+        guard conNota, let instante = fecha(iso), let nota = notaDeZona(z, en: instante) else { return base }
         return base + " · " + nota
     }
 
@@ -62,7 +72,7 @@ extension Formato {
         let z: TimeZone = zonaDelEvento(zonaId)
         guard let d = fecha(iso) else { return "" }
         let base: String = hora(d, zona: z)
-        guard conNota, let nota = notaDeZona(z) else { return base }
+        guard conNota, let nota = notaDeZona(z, en: d) else { return base }
         return base + " · " + nota
     }
 }
