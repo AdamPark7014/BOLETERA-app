@@ -76,7 +76,7 @@ final class PuertaTests: XCTestCase {
         XCTAssertEqual(accion.titulo, "REINGRESO")
         XCTAssertNil(boleto.titular)
         XCTAssertNil(boleto.nota)
-        XCTAssertEqual(boleto.lugar, "Entrada general")
+        XCTAssertEqual(boleto.lugar, "Admisión general")
         XCTAssertEqual(reingreso.segundosVisible, 1.5)
     }
 
@@ -360,7 +360,7 @@ final class PuertaTests: XCTestCase {
         let sinNombre = respuesta.boletos[1]
         XCTAssertNil(sinNombre.titular)
         XCTAssertFalse(sinNombre.puedeConfirmar, "Sin nombre el servidor nunca lo deja pasar a mano")
-        XCTAssertEqual(sinNombre.lugar, "Entrada general")
+        XCTAssertEqual(sinNombre.lugar, "Admisión general")
         XCTAssertEqual(sinNombre.estadoLegible, "Ya entró")
         XCTAssertEqual(sinNombre.nota, "Credencial")
     }

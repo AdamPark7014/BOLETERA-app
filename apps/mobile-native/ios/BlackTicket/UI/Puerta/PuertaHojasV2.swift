@@ -13,9 +13,22 @@ extension View {
     /// Lo que va sobre vidrio oscuro encima de la cámara (barra de la función, selector de modo) se lee siempre con la piel Noche:
     /// con Marfil la tinta es oscura y quedaba negra sobre el vidrio negro.
     func pielSobreCamara() -> some View {
-        self
-            .environment(\.piel, Pieles.de(.comprador, oscuro: true))
-            .environment(\.colorScheme, ColorScheme.dark)
+        modifier(PielSobreCamaraModificador())
+    }
+}
+
+/// La piel Noche solo cuando de verdad hay cámara debajo (`puertaSobreImagen`); sin cámara la pieza se queda con la piel de la pantalla.
+private struct PielSobreCamaraModificador: ViewModifier {
+    @Environment(\.puertaSobreImagen) private var sobreImagen
+
+    func body(content: Content) -> some View {
+        if sobreImagen {
+            content
+                .environment(\.piel, Pieles.de(.comprador, oscuro: true))
+                .environment(\.colorScheme, ColorScheme.dark)
+        } else {
+            content
+        }
     }
 }
 
@@ -49,11 +62,12 @@ extension View {
 struct ChipMiPuertaView: View {
     let modelo: PuertaModelo
     @Environment(\.piel) var piel
+    @Environment(\.puertaSobreImagen) private var sobreImagen
 
     var body: some View {
         if let texto = modelo.textoDeMiPuerta {
             let pide: Bool = modelo.pideElegirPuerta
-            let c: V4Colores = V4Paleta.noche
+            let c: V4Colores = sobreImagen ? V4Paleta.noche : piel.v4
             Button {
                 modelo.mostrandoPuertas = true
             } label: {
@@ -75,9 +89,7 @@ struct ChipMiPuertaView: View {
                     if pide {
                         Capsule(style: .continuous).fill(c.ink)
                     } else {
-                        Capsule(style: .continuous).fill(.ultraThinMaterial)
-                            .overlay(Capsule(style: .continuous).fill(c.glass))
-                            .overlay(Capsule(style: .continuous).strokeBorder(c.glassLine, lineWidth: 1))
+                        V4PuertaSuperficie(forma: Capsule(style: .continuous), radio: 28)
                     }
                 }
                 .contentShape(Capsule(style: .continuous))
@@ -138,13 +150,13 @@ struct HojaPuertasPuertaView: View {
                 .padding(.vertical, 2)
             }
             if modelo.puertaElegidaId != nil {
-                BotonBT(titulo: "Quitar mi puerta", estilo: .secundario) {
+                V4Boton(titulo: "Quitar mi puerta", estilo: .secundario) {
                     modelo.elegirPuerta(nil)
                 }
                 .accessibilityIdentifier("puerta.puertas.quitar")
             }
             if !acostado {
-                BotonBT(titulo: "Cerrar", estilo: .secundario) { cerrar() }
+                V4Boton(titulo: "Cerrar", estilo: .secundario) { cerrar() }
                     .accessibilityIdentifier("puerta.puertas.cerrar")
             }
         }
@@ -248,7 +260,7 @@ struct HojaCodigoManualPuertaView: View {
             avisos
             Spacer(minLength: 0)
             botonValidar
-            BotonBT(titulo: "Cancelar", estilo: .secundario) { cerrar() }
+            V4Boton(titulo: "Cancelar", estilo: .secundario) { cerrar() }
                 .accessibilityIdentifier("puerta.codigo.cancelar")
         }
     }
@@ -307,7 +319,7 @@ struct HojaCodigoManualPuertaView: View {
     }
 
     private var botonValidar: some View {
-        BotonBT(titulo: modelo.modo == .entrada ? "Validar entrada" : "Registrar salida", icono: "checkmark.circle") {
+        V4Boton(titulo: modelo.modo == .entrada ? "Validar entrada" : "Registrar salida", glifo: "check-circle", estilo: .principal) {
             enviar()
         }
         .disabled(!valido)
@@ -571,9 +583,10 @@ struct BotonPildoraPuerta: View {
     var glifo: String? = nil
     let accion: () -> Void
     @Environment(\.piel) var piel
+    @Environment(\.puertaSobreImagen) private var sobreImagen
 
     var body: some View {
-        let c: V4Colores = V4Paleta.noche
+        let c: V4Colores = sobreImagen ? V4Paleta.noche : piel.v4
         Button(action: accion) {
             HStack(spacing: 8) {
                 if let glifo {
@@ -599,9 +612,7 @@ struct BotonPildoraPuerta: View {
                 if activo {
                     Capsule(style: .continuous).fill(c.ink)
                 } else {
-                    Capsule(style: .continuous).fill(.ultraThinMaterial)
-                        .overlay(Capsule(style: .continuous).fill(c.glass))
-                        .overlay(Capsule(style: .continuous).strokeBorder(c.glassLine, lineWidth: 1))
+                    V4PuertaSuperficie(forma: Capsule(style: .continuous), radio: 28)
                 }
             }
             .contentShape(Capsule(style: .continuous))

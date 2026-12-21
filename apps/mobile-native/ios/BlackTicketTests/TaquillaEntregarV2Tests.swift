@@ -250,7 +250,7 @@ final class TaquillaEntregarTarjetaTests: XCTestCase {
 
     func testEntradaGeneralNoRepiteLosLugares() {
         let orden = ordenV2(boletos: [boletoV2("GA"), boletoV2("GA")])
-        XCTAssertEqual(TaquillaEntregarReglas.resumenDeBoletos(orden), "2 boletos · Entrada general")
+        XCTAssertEqual(TaquillaEntregarReglas.resumenDeBoletos(orden), "2 boletos · Admisión general")
         XCTAssertEqual(TaquillaEntregarReglas.lugares(orden), [])
     }
 

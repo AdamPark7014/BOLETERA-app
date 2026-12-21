@@ -82,7 +82,7 @@ enum EnvioPuerta {
             )
         }
         if sin > 0 {
-            return EstadoDeEnvio(clase: .esperandoAlServidor, texto: "Enviado · esperando al servidor (\(Formato.entero(sin)))")
+            return EstadoDeEnvio(clase: .esperandoAlServidor, texto: "\(Formato.entero(sin)) por confirmar")
         }
         if !hayRed {
             return EstadoDeEnvio(clase: .sinSenalSinPendientes, texto: "Sin señal · nada pendiente")

@@ -301,10 +301,13 @@ final class TaquillaRonda5EntregaTrasCobroTests: XCTestCase {
 final class TaquillaRonda5LugarTests: XCTestCase {
 
     func testEntradaGeneral() {
-        XCTAssertEqual(TaquillaEntregas.lugarLegible("GA"), "Entrada general")
-        XCTAssertEqual(TaquillaEntregas.lugarLegible("ga"), "Entrada general")
-        XCTAssertEqual(TaquillaEntregas.lugarLegible(""), "Entrada general")
-        XCTAssertEqual(TaquillaEntregas.lugarLegible("  "), "Entrada general")
+        XCTAssertEqual(TaquillaEntregas.lugarLegible("GA"), "Admisión general")
+        XCTAssertEqual(TaquillaEntregas.lugarLegible("ga"), "Admisión general")
+        XCTAssertEqual(TaquillaEntregas.lugarLegible(""), "Admisión general")
+        XCTAssertEqual(TaquillaEntregas.lugarLegible("  "), "Admisión general")
+        // La fila «GENERAL» tampoco es una fila de verdad.
+        XCTAssertEqual(TaquillaEntregas.lugarLegible("General-GENERAL-6"), "Admisión general")
+        XCTAssertEqual(TaquillaEntregas.lugarLegible("Cielo 301-GENERAL-6"), "Cielo 301 · Admisión general")
     }
 
     func testSeccionFilaYAsiento() {

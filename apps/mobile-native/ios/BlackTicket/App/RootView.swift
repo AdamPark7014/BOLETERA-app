@@ -86,7 +86,9 @@ struct RootView: View {
             // Con una piel fija aquí, que es la ámbar y oscura de antes, el reloj de la barra de estado salía blanco sobre el fondo marfil.
             TaquillaRaizView()
         case .puerta:
-            PuertaRaizView().conPiel(.puerta)
+            // La puerta se pone sola su piel (Noche por omisión, Marfil si se eligió: `conPielDePuerta()` en `PuertaRaizView`). Con una piel fija
+            // aquí (la azul y oscura de antes) el reloj de la barra de estado salía blanco sobre el fondo marfil.
+            PuertaRaizView()
         }
     }
 

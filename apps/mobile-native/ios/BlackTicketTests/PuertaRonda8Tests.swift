@@ -40,7 +40,7 @@ final class PuertaR8EnvioTests: XCTestCase {
     /// La captura del capataz: «Todo enviado» junto a pases que el servidor aún no cuenta. Ya no.
     func testConCeroEnColaPeroPasesSinConfirmarNoDiceTodoEnviado() {
         let e: EstadoDeEnvio = EnvioPuerta.estado(hayRed: true, enCola: 0, sinConfirmar: 2, sincronizando: false)
-        XCTAssertEqual(e.texto, "Enviado · esperando al servidor (2)")
+        XCTAssertEqual(e.texto, "2 por confirmar")
         XCTAssertFalse(e.todoEnviado)
         XCTAssertTrue(e.hayPendiente)
         XCTAssertEqual(e.clase, .esperandoAlServidor)

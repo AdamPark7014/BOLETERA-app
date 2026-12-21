@@ -651,7 +651,12 @@ extension ConstructorDeAspecto {
         guard let corte = limpio.firstIndex(where: { (c: Character) -> Bool in c.isWhitespace }) else {
             return ColumnaDeLugar(etiqueta: nil, valor: limpio)
         }
-        let etiqueta: String = String(limpio[..<corte])
+        // Solo «Sección», «Fila» y «Asiento» son etiquetas; «Admisión general» o «Cielo 301» son el valor entero.
+        let primera: String = String(limpio[..<corte])
+        guard ["Sección", "Fila", "Asiento"].contains(primera) else {
+            return ColumnaDeLugar(etiqueta: nil, valor: limpio)
+        }
+        let etiqueta: String = primera
         let valor: String = String(limpio[limpio.index(after: corte)...]).trimmingCharacters(in: .whitespacesAndNewlines)
         return valor.isEmpty ? ColumnaDeLugar(etiqueta: nil, valor: etiqueta) : ColumnaDeLugar(etiqueta: etiqueta, valor: valor)
     }

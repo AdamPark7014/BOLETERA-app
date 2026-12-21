@@ -205,9 +205,16 @@ final class PuertaR7ColoresTests: XCTestCase {
         XCTAssertNotEqual(ColoresPuerta.fondo(de: .entrada), ColoresPuerta.fondo(de: .salida))
     }
 
-    func testLaLetraBlancaSobreCadaModoLlegaA7a1() {
-        XCTAssertGreaterThanOrEqual(contrasteWcag(0xFFFFFF, 0x0A5C66), 7.0)
+    /// 21-12-2026: Entrada es el verde de PASE del sistema (un solo verde), con letra negra; Salida sigue azul con letra blanca.
+    func testLaLetraSobreCadaModoLlegaA7a1() {
+        XCTAssertGreaterThanOrEqual(contrasteWcag(0x000000, 0x22C55E), 7.0)
         XCTAssertGreaterThanOrEqual(contrasteWcag(0xFFFFFF, 0x1D4F8C), 7.0)
+    }
+
+    func testEntradaUsaElVerdeDelPaseConLetraNegra() {
+        XCTAssertEqual(ColoresPuerta.fondo(de: .entrada), BtVeredicto.pase.fondo)
+        XCTAssertEqual(ColoresPuerta.letra(de: .entrada), BtVeredicto.pase.letra)
+        XCTAssertEqual(ColoresPuerta.letra(de: .salida), Color.white)
     }
 
     /// «Toca para cerrar» va en blanco pleno: sobre los tres fondos del veredicto llega a 7:1 (PU3-05).

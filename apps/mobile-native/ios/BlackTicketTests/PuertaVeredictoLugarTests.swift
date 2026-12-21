@@ -26,6 +26,27 @@ final class PuertaVeredictoLugarTests: XCTestCase {
         XCTAssertEqual(columnas[0].valor, "General")
     }
 
+    func testAdmisionGeneralNoSeParteEnEtiquetaYValor() {
+        let columnas = ConstructorDeAspecto.columnasDeLugar(seccion: "Admisión general", filaYAsiento: nil)
+        XCTAssertEqual(columnas.count, 1)
+        XCTAssertNil(columnas[0].etiqueta)
+        XCTAssertEqual(columnas[0].valor, "Admisión general")
+    }
+
+    /// 21-12-2026: «Sección General · Fila GENERAL · Asiento 6» se leía como un lugar de verdad.
+    func testLaAdmisionGeneralSeLeeAdmisionGeneral() {
+        XCTAssertEqual(PuertaLugar.texto(seccion: "General", fila: "GENERAL", asiento: "6"), "Admisión general")
+        XCTAssertEqual(PuertaLugar.texto(seccion: "general", fila: " general ", asiento: nil), "Admisión general")
+        XCTAssertEqual(PuertaLugar.texto(seccion: "General", fila: nil, asiento: nil), "Admisión general")
+        XCTAssertEqual(PuertaLugar.texto(seccion: nil, fila: nil, asiento: nil), "Admisión general")
+        XCTAssertEqual(PuertaLugar.texto(seccion: "Cielo 301", fila: "GENERAL", asiento: "14"), "Cielo 301 · Admisión general")
+    }
+
+    func testUnLugarMarcadoNoSeToca() {
+        XCTAssertEqual(PuertaLugar.texto(seccion: "A", fila: "3", asiento: "12"), "Sección A · Fila 3 · Asiento 12")
+        XCTAssertEqual(PuertaLugar.texto(seccion: "VIP", fila: "VIP", asiento: "3"), "Sección VIP · Fila VIP · Asiento 3")
+    }
+
     func testSinLugarNoHayColumnas() {
         XCTAssertTrue(ConstructorDeAspecto.columnasDeLugar(seccion: nil, filaYAsiento: nil).isEmpty)
         XCTAssertTrue(ConstructorDeAspecto.columnasDeLugar(seccion: "  ", filaYAsiento: "").isEmpty)

@@ -83,25 +83,25 @@ enum TaquillaEntregarReglas {
         return cantidad == 1 ? "1 boleto" : "\(cantidad) boletos"
     }
 
-    /// «2 boletos · Entrada general». Si hay lugares marcados, solo la cantidad: los lugares van abajo, uno por renglón.
+    /// «2 boletos · Admisión general». Si hay lugares marcados, solo la cantidad: los lugares van abajo, uno por renglón.
     static func resumenDeBoletos(_ orden: TaquillaOrden) -> String {
         if orden.boletos.isEmpty { return "Sin boletos" }
         let todosGenerales: Bool = orden.boletos.allSatisfy { (b: TaquillaBoleto) -> Bool in b.esGeneral }
         if todosGenerales {
-            return TaquillaTextos.unir([textoBoletos(orden.boletos.count), "Entrada general"])
+            return TaquillaTextos.unir([textoBoletos(orden.boletos.count), "Admisión general"])
         }
         return textoBoletos(orden.boletos.count)
     }
 
     /// Un renglón por lugar marcado («Platea · fila A · asiento 1»), hasta `maximo`, y «y N más». Vacío si todos son de
-    /// entrada general (el resumen ya lo dice).
+    /// admisión general (el resumen ya lo dice).
     static func lugares(_ orden: TaquillaOrden, maximo: Int = TaquillaEntregarReglas.lugaresVisibles) -> [String] {
         if orden.boletos.isEmpty { return [] }
         let todosGenerales: Bool = orden.boletos.allSatisfy { (b: TaquillaBoleto) -> Bool in b.esGeneral }
         if todosGenerales { return [] }
         var lineas: [String] = []
         for boleto in orden.boletos.prefix(maximo) {
-            lineas.append(boleto.esGeneral ? "Entrada general" : TaquillaEntregas.lugarLegible(boleto.lugar))
+            lineas.append(boleto.esGeneral ? "Admisión general" : TaquillaEntregas.lugarLegible(boleto.lugar))
         }
         if orden.boletos.count > maximo {
             lineas.append("y \(orden.boletos.count - maximo) más")

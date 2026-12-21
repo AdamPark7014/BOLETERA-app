@@ -53,7 +53,7 @@ struct EstadoErrorPuertaView: View {
                 .foregroundStyle(piel.tintaSuave)
                 .multilineTextAlignment(.center)
             if let reintentar {
-                BotonBT(titulo: "Reintentar", estilo: .secundario, icono: "arrow.clockwise", accion: reintentar)
+                V4Boton(titulo: "Reintentar", glifo: "arrow-clockwise", estilo: .secundario, accion: reintentar)
                     .frame(maxWidth: 280)
             }
         }

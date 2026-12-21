@@ -630,14 +630,14 @@ final class TaquillaRonda2EntregarTests: XCTestCase {
         XCTAssertEqual(TaquillaEntregas.resumenDeBoletos([]), "Sin boletos")
         XCTAssertEqual(
             TaquillaEntregas.resumenDeBoletos([boleto("1", lugar: "GA"), boleto("2", lugar: "GA")]),
-            "2 × Entrada general"
+            "2 × Admisión general"
         )
-        XCTAssertEqual(TaquillaEntregas.resumenDeBoletos([boleto("1", lugar: "GA")]), "Entrada general")
+        XCTAssertEqual(TaquillaEntregas.resumenDeBoletos([boleto("1", lugar: "GA")]), "Admisión general")
         XCTAssertEqual(
             TaquillaEntregas.resumenDeBoletos([
                 boleto("1", lugar: "GA"), boleto("2", lugar: "101-C-3"), boleto("3", lugar: "GA"),
             ]),
-            "2 × Entrada general, 101-C-3"
+            "2 × Admisión general, 101-C-3"
         )
     }
 }

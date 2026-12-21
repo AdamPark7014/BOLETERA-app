@@ -211,6 +211,9 @@ struct PuertaEscanerView: View {
             }
             #endif
         }
+        // Sin cámara no hay imagen debajo: las píldoras y botones se dibujan con la piel de la pantalla (claro o oscuro), no como vidrio
+        // oscuro sobre el fondo claro, y no hay velo gris encima.
+        .environment(\.puertaSobreImagen, !sinCamara)
     }
 
     @ViewBuilder private func disposicion(_ d: Disposicion) -> some View {
@@ -369,14 +372,17 @@ struct PuertaEscanerView: View {
         // PU7-10: sin cámara la cabecera acota su letra al tope de las barras (1.35×): con letra máxima se comía la mitad de la
         // pantalla y la tarjeta «No se pudo abrir la cámara» enseñaba dos renglones. Con cámara no cambia nada.
         .dynamicTypeSize(...EscanerSinCamaraR9.topeDeLetraDeLaCabecera(sinCamara: sinCamara))
-        .background(
-            LinearGradient(
-                colors: [Color.black.opacity(0.8), Color.black.opacity(0)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .top)
-        )
+        .background {
+            // El velo oscuro ayuda a leer sobre la imagen de la cámara; sin cámara el fondo ya es el de la pantalla y el velo la ensucia.
+            if !sinCamara {
+                LinearGradient(
+                    colors: [Color.black.opacity(0.8), Color.black.opacity(0)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .ignoresSafeArea(edges: .top)
+            }
+        }
     }
 
     /// Sin señal, el chip dice lo mismo que diría la banda («Sin señal · 3 por enviar»): se enseña una sola vez. Con señal
@@ -529,11 +535,12 @@ struct PuertaEscanerView: View {
     }
 
     private var validando: some View {
-        HStack(spacing: 10) {
-            ProgressView().tint(V4Paleta.noche.tx)
+        let tinta: Color = sinCamara ? piel.v4.tx : V4Paleta.noche.tx
+        return HStack(spacing: 10) {
+            ProgressView().tint(tinta)
             Text("Validando…")
                 .font(V4Rol.fuerte.font)
-                .foregroundStyle(V4Paleta.noche.tx)
+                .foregroundStyle(tinta)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 10)
@@ -663,7 +670,7 @@ struct PuertaEscanerView: View {
         .scrollIndicators(.hidden)
         .frame(width: MedidasPuerta.columnaLateral)
         .frame(maxHeight: .infinity)
-        .background(Color.black.opacity(0.6))
+        .background(sinCamara ? Color.clear : Color.black.opacity(0.6))
     }
 
     /// iPad: el selector de modo y la botonera, arriba de la columna «Esta sesión» (PU-15).
@@ -1116,11 +1123,11 @@ private struct SinPermisoCamaraPuertaView: View {
                     .font(Tipo.cuerpo)
                     .foregroundStyle(piel.tintaSuave)
                     .multilineTextAlignment(.center)
-                BotonBT(titulo: "Abrir Ajustes", icono: "gearshape.fill") {
+                V4Boton(titulo: "Abrir Ajustes", glifo: "gear", estilo: .principal) {
                     PermisoCamaraPuerta.abrirAjustes()
                 }
                 if let irABuscar = irABuscar {
-                    BotonBT(titulo: "Ir a Buscar", estilo: .secundario, icono: "magnifyingglass") {
+                    V4Boton(titulo: "Ir a Buscar", glifo: "magnifying-glass", estilo: .secundario) {
                         irABuscar()
                     }
                     .accessibilityIdentifier("puerta.sinPermiso.irABuscar")

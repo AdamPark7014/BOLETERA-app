@@ -25,15 +25,19 @@ enum ColoresPuerta {
     /// Blanco sobre 0x1D4F8C: contraste de 8.6:1.
     static let fondoSalida = Color(hex: 0x1D4F8C)
 
-    /// PU5-04 (ronda 7): el modo Entrada era el MISMO verde del veredicto PASE (0B5A29, medido en las capturas): en la puerta,
-    /// con prisa, la banda y el veredicto se confundían. Entrada es verde azulado (teal) y el verde puro queda solo para PASE.
-    /// Blanco sobre 0A5C66: contraste de 7.7:1.
-    static let fondoEntrada = Color(hex: 0x0A5C66)
+    /// 21-12-2026 (Adam, vía coordinación): UN SOLO verde. Entrada ya no es el verde azulado de la ronda 7 (0A5C66): es el verde de
+    /// «PASE» del sistema (`BtVeredicto.pase`), y con él la letra va NEGRA (9.2:1), como en el veredicto.
+    static let fondoEntrada = BtVeredicto.pase.fondo
 
-    /// El fondo del modo (la banda, el selector y el botón de la hoja): teal Entrada, azul Salida; nunca el color de un
-    /// veredicto (PASE verde, RECHAZO rojo, aviso café).
+    /// El fondo del modo (la banda y el botón de la hoja): verde de PASE en Entrada, azul en Salida; nunca el color de un
+    /// veredicto de rechazo ni de aviso.
     static func fondo(de modo: ModoPuerta) -> Color {
         modo == .entrada ? fondoEntrada : fondoSalida
+    }
+
+    /// La letra que va sobre `fondo(de:)`: negra sobre el verde, blanca sobre el azul.
+    static func letra(de modo: ModoPuerta) -> Color {
+        modo == .entrada ? BtVeredicto.pase.letra : Color.white
     }
 
     /// El color de un tono de veredicto, para chips y renglones sobre fondo oscuro (nunca solo color: llevan palabra).
@@ -83,6 +87,10 @@ struct BarraFuncionPuerta: View {
     var sobreCamara = false
     @Environment(\.piel) var piel
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
+    @Environment(\.puertaSobreImagen) private var sobreImagen
+
+    /// Vidrio oscuro solo si de verdad hay cámara debajo; sin ella, la tarjeta de la piel.
+    private var envidriada: Bool { sobreCamara && sobreImagen }
 
     private var titulo: String {
         if let funcion = modelo.funcionActual { return funcion.titulo }
@@ -99,7 +107,7 @@ struct BarraFuncionPuerta: View {
 
     /// Sistema v4: sobre la cámara es vidrio oscuro; en las demás pestañas, tarjeta de la piel.
     private var colores: V4Colores {
-        sobreCamara ? V4Paleta.noche : piel.v4
+        envidriada ? V4Paleta.noche : piel.v4
     }
 
     var body: some View {
@@ -121,7 +129,7 @@ struct BarraFuncionPuerta: View {
                     if !detalle.isEmpty {
                         // Hasta tres renglones: la fecha y la sede se leen completas, sin «Aren…» (PU-21). En la columna
                         // angosta del iPad el detalle ocupa tres y con dos salía «Arena Ci…».
-                        if sobreCamara && !Adaptable.esLetraGrande(tamanoDeLetra) {
+                        if envidriada && !Adaptable.esLetraGrande(tamanoDeLetra) {
                             // Sobre la cámara la píldora son DOS renglones, como en la maqueta: el nombre y la fecha, la hora y la sede en uno
                             // (la sede se acorta con «…» si no cabe; el nombre completo de la función sí se lee entero).
                             Text(V4Hora.a24(PuertaFormatos.unificarHoras(detalle)))
@@ -146,7 +154,7 @@ struct BarraFuncionPuerta: View {
             .padding(.vertical, 6)
             .frame(minHeight: 56)
             .background {
-                if sobreCamara {
+                if envidriada {
                     forma
                         .fill(.ultraThinMaterial)
                         .overlay(forma.fill(c.glass))
@@ -172,10 +180,14 @@ struct SelectorModoPuerta: View {
     var sobreCamara = false
     @Environment(\.piel) var piel
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
+    @Environment(\.puertaSobreImagen) private var sobreImagen
     @Namespace private var espacio
 
+    /// Vidrio oscuro solo si de verdad hay cámara debajo; sin ella, el hueco liso de la piel.
+    private var envidriada: Bool { sobreCamara && sobreImagen }
+
     private var colores: V4Colores {
-        sobreCamara ? V4Paleta.noche : piel.v4
+        envidriada ? V4Paleta.noche : piel.v4
     }
 
     var body: some View {
@@ -187,7 +199,7 @@ struct SelectorModoPuerta: View {
         }
         .padding(3)
         .background {
-            if sobreCamara {
+            if envidriada {
                 Capsule(style: .continuous)
                     .fill(.ultraThinMaterial)
                     .overlay(Capsule(style: .continuous).fill(c.glass))
@@ -248,6 +260,10 @@ struct BandaModoPuerta: View {
         ColoresPuerta.fondo(de: modo)
     }
 
+    private var letra: Color {
+        ColoresPuerta.letra(de: modo)
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: modo.iconoDeModo)
@@ -258,13 +274,13 @@ struct BandaModoPuerta: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
         }
-        .foregroundStyle(Color.white)
+        .foregroundStyle(letra)
         .padding(.horizontal, Esp.m)
         .frame(maxWidth: .infinity, minHeight: compacta ? 40 : 52)
         .background(fondo, in: RoundedRectangle(cornerRadius: Radio.tarjeta - 4, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Radio.tarjeta - 4, style: .continuous)
-                .stroke(Color.white.opacity(0.35), lineWidth: 1)
+                .stroke(letra.opacity(0.35), lineWidth: 1)
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Modo: \(modo.etiqueta)")
@@ -449,13 +465,14 @@ struct ListaFuncionesPuertaView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Esp.m - 4) {
             if conTitulo {
-                Text("¿QUÉ FUNCIÓN ESCANEAS?")
-                    .font(Tipo.titulo)
-                    .foregroundStyle(piel.acento)
+                // Título normal del sistema v4 (letra ancha, tinta de la piel); antes iba en mayúsculas condensadas y doradas.
+                Text("¿Qué función escaneas?")
+                    .v4(V4Rol.seccion)
+                    .foregroundStyle(piel.v4.tx)
                     .accessibilityAddTraits(.isHeader)
                 Text("Elígela una vez; la app la recuerda.")
-                    .font(Tipo.cuerpo)
-                    .foregroundStyle(piel.tintaSuave)
+                    .v4(V4Rol.cuerpo)
+                    .foregroundStyle(piel.v4.tx2)
             }
             estado
         }
@@ -479,7 +496,7 @@ struct ListaFuncionesPuertaView: View {
                         titulo: "No hay funciones para escanear",
                         detalle: "Cuando tu organización tenga una función a la venta, aparece aquí."
                     )
-                    BotonBT(titulo: "Actualizar", estilo: .secundario) { Task { await modelo.cargarFunciones() } }
+                    V4Boton(titulo: "Actualizar", estilo: .secundario) { Task { await modelo.cargarFunciones() } }
                         .frame(maxWidth: 280)
                 }
             } else {
@@ -859,7 +876,7 @@ struct HojaHistorialPuertaView: View {
                 ListaHistorialPuertaView(modelo: modelo)
                     .padding(.horizontal, Esp.l)
             }
-            BotonBT(titulo: "Cerrar", estilo: .secundario) { cerrar() }
+            V4Boton(titulo: "Cerrar", estilo: .secundario) { cerrar() }
                 .padding(.horizontal, Esp.l)
                 .padding(.vertical, Esp.m)
         }
@@ -907,11 +924,11 @@ struct HojaCambiarFuncionPuertaView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: .infinity)
-            BotonBT(titulo: "Seguir en esta función", color: ColoresPuerta.escanear) {
+            V4Boton(titulo: "Seguir en esta función", estilo: .principal) {
                 modelo.confirmandoCambioFuncion = false
             }
             .accessibilityIdentifier("puerta.cambiarFuncion.seguir")
-            BotonBT(titulo: "Sí, cambiar de función", estilo: .secundario) {
+            V4Boton(titulo: "Sí, cambiar de función", estilo: .secundario) {
                 modelo.confirmarCambioDeFuncion()
             }
             .accessibilityIdentifier("puerta.cambiarFuncion.confirmar")

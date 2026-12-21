@@ -198,13 +198,13 @@ enum TaquillaEntregas {
         return salida
     }
 
-    /// «2 × Entrada general, Platea 104-C-3»: los iguales juntos.
+    /// «2 × Admisión general, Platea 104-C-3»: los iguales juntos.
     static func resumenDeBoletos(_ boletos: [TaquillaBoleto]) -> String {
         if boletos.isEmpty { return "Sin boletos" }
         var orden: [String] = []
         var conteo: [String: Int] = [:]
         for boleto in boletos {
-            let lugar: String = boleto.esGeneral ? "Entrada general" : boleto.lugar
+            let lugar: String = boleto.esGeneral ? "Admisión general" : boleto.lugar
             if conteo[lugar] == nil { orden.append(lugar) }
             conteo[lugar, default: 0] += 1
         }

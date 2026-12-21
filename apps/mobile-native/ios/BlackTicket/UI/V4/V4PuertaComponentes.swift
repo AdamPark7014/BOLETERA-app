@@ -7,22 +7,52 @@ import UIKit
 
 // MARK: Vidrio sobre la cámara
 
-private struct V4PuertaVidrioModificador<Forma: InsettableShape>: ViewModifier {
-    let forma: Forma
+private struct PuertaSobreImagenClave: EnvironmentKey {
+    static let defaultValue: Bool = true
+}
 
-    func body(content: Content) -> some View {
-        let c: V4Colores = V4Paleta.noche
-        content.background {
+extension EnvironmentValues {
+    /// `true` cuando lo que flota en el Escanear va sobre la imagen de la cámara (vidrio oscuro, letra clara). Sin cámara (error, permiso
+    /// negado, simulador) no hay imagen debajo: lo mismo se dibuja con la piel de la pantalla, claro en Marfil y oscuro en Noche, nunca
+    /// una píldora oscura sobre fondo claro ni un velo gris encima.
+    var puertaSobreImagen: Bool {
+        get { self[PuertaSobreImagenClave.self] }
+        set { self[PuertaSobreImagenClave.self] = newValue }
+    }
+}
+
+/// El fondo de lo que flota en el Escanear: vidrio oscuro sobre la cámara o tarjeta de la piel (con su sombra suave) sin ella.
+struct V4PuertaSuperficie<Forma: InsettableShape>: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.puertaSobreImagen) private var sobreImagen
+    let forma: Forma
+    var radio: CGFloat = V4Radio.lg
+
+    var body: some View {
+        if sobreImagen {
+            let c: V4Colores = V4Paleta.noche
             forma
                 .fill(.ultraThinMaterial)
                 .overlay(forma.fill(c.glass))
                 .overlay(forma.strokeBorder(c.glassLine, lineWidth: 1))
+        } else {
+            forma
+                .fill(piel.v4.card)
+                .v4Sombra(1, radio: radio, piel.v4)
         }
     }
 }
 
+private struct V4PuertaVidrioModificador<Forma: InsettableShape>: ViewModifier {
+    let forma: Forma
+
+    func body(content: Content) -> some View {
+        content.background { V4PuertaSuperficie(forma: forma) }
+    }
+}
+
 extension View {
-    /// Fondo de vidrio oscuro (el de la barra del sistema v4 en Noche) para lo que flota sobre la cámara.
+    /// Fondo de vidrio oscuro (el de la barra del sistema v4 en Noche) para lo que flota sobre la cámara; sin cámara, tarjeta de la piel.
     func v4PuertaVidrio<Forma: InsettableShape>(_ forma: Forma) -> some View {
         modifier(V4PuertaVidrioModificador(forma: forma))
     }
@@ -40,9 +70,11 @@ struct V4PuertaBotonRedondo<Cuerpo: View>: View {
     var lado: CGFloat = 56
     let accion: () -> Void
     @ViewBuilder var cuerpo: () -> Cuerpo
+    @Environment(\.piel) private var piel
+    @Environment(\.puertaSobreImagen) private var sobreImagen
 
     var body: some View {
-        let c: V4Colores = V4Paleta.noche
+        let c: V4Colores = sobreImagen ? V4Paleta.noche : piel.v4
         Button {
             Haptica.toque(.light)
             accion()
@@ -54,9 +86,7 @@ struct V4PuertaBotonRedondo<Cuerpo: View>: View {
                     if activo {
                         Circle().fill(c.ink)
                     } else {
-                        Circle().fill(.ultraThinMaterial)
-                            .overlay(Circle().fill(c.glass))
-                            .overlay(Circle().strokeBorder(c.glassLine, lineWidth: 1))
+                        V4PuertaSuperficie(forma: Circle(), radio: lado / 2)
                     }
                 }
                 .contentShape(Circle())

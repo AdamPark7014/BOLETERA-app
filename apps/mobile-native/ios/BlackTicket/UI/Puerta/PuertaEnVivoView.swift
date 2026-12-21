@@ -294,7 +294,7 @@ private struct CifrasEnVivoPuerta: View {
 // MARK: Envío de lo escaneado sin señal
 
 /// UN solo estado de envío (`EnvioPuerta.estado`): el mismo texto del Perfil y de la hoja de cerrar sesión. «Todo enviado» solo
-/// sin nada pendiente (PU6-01); con la cola vacía pero pases sin confirmar dice «Enviado · esperando al servidor (2)».
+/// sin nada pendiente (PU6-01); con la cola vacía pero pases sin confirmar dice «2 por confirmar».
 /// Ámbar si falta algo, verde si todo llegó.
 @MainActor
 private struct EnvioEnVivoPuerta: View {

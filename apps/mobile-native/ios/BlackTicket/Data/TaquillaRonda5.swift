@@ -148,11 +148,12 @@ extension TaquillaEntregas {
         )
     }
 
-    /// El lugar de un boleto como se lee en voz alta: «Platea-A-1» → «Platea · fila A · asiento 1»; «GA» → «Entrada
+    /// El lugar de un boleto como se lee en voz alta: «Platea-A-1» → «Platea · fila A · asiento 1»; «GA» → «Admisión
     /// general». Sin el código interno del boleto (TQ3-08). Si el texto no trae las tres partes, se deja tal cual.
+    /// La fila «GENERAL» («General-GENERAL-6») no es una fila de verdad: también es admisión general.
     static func lugarLegible(_ lugar: String) -> String {
         let limpio: String = lugar.trimmingCharacters(in: .whitespacesAndNewlines)
-        if limpio.isEmpty || limpio.uppercased() == "GA" { return "Entrada general" }
+        if limpio.isEmpty || limpio.uppercased() == "GA" { return "Admisión general" }
         let partes: [String] = limpio.split(separator: "-", omittingEmptySubsequences: true).map { (s: Substring) -> String in
             return String(s)
         }
@@ -160,6 +161,10 @@ extension TaquillaEntregas {
         let seccion: String = partes[0]
         let fila: String = partes[1]
         let asiento: String = partes[2]
+        if CompradorBoletosLogica.esFilaDeAdmisionGeneral(fila) {
+            if let zona = CompradorBoletosLogica.zonaConNombre(seccion) { return zona + " · Admisión general" }
+            return "Admisión general"
+        }
         if fila.lowercased() == seccion.lowercased() {
             return seccion + " · lugar " + asiento
         }

@@ -10,7 +10,7 @@ enum PuertaDestino: String {
 
 /// Interfaz de la PUERTA: Escanear, En vivo, Buscar y Perfil.
 ///
-/// `RootView` la monta con la piel Puerta ya aplicada (`.conPiel(.puerta)`); aquí solo se lee `piel`.
+/// `RootView` la monta sin piel propia: `PuertaRaizView` le pone la suya (`conPielDePuerta()`) y aquí solo se lee `piel`.
 /// Necesita en el entorno el `SessionStore` (de ahí salen el cliente del API con la sesión abierta y el id de la cuenta).
 ///
 /// La función elegida y el modo (Entrada/Salida) valen para Escanear, En vivo y Buscar: viven en un solo

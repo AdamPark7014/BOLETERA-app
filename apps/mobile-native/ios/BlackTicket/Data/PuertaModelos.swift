@@ -60,14 +60,29 @@ enum AccionPuerta: Equatable {
 
 // MARK: Boleto leído
 
-/// «Sección A · Fila 3 · Asiento 12», o «Entrada general» si no hay lugar marcado.
+/// «Sección A · Fila 3 · Asiento 12», o «Admisión general» si no hay lugar marcado.
+///
+/// La admisión general no tiene fila ni asiento de verdad: el servidor manda la fila «GENERAL» y un número de asiento corrido
+/// («Sección General · Fila GENERAL · Asiento 6»). Eso se lee «Admisión general» (con el nombre de la zona delante si tiene uno,
+/// «Cielo 301 · Admisión general»), igual que en el boleto del comprador.
 enum PuertaLugar {
     static func texto(seccion: String?, fila: String?, asiento: String?) -> String {
+        if esAdmisionGeneral(seccion: seccion, fila: fila, asiento: asiento) {
+            if let zona = CompradorBoletosLogica.zonaConNombre(seccion) { return "\(zona) · Admisión general" }
+            return "Admisión general"
+        }
         var partes: [String] = []
         if let s = limpio(seccion) { partes.append("Sección \(s)") }
         if let f = limpio(fila) { partes.append("Fila \(f)") }
         if let a = limpio(asiento) { partes.append("Asiento \(a)") }
-        return partes.isEmpty ? "Entrada general" : partes.joined(separator: " · ")
+        return partes.isEmpty ? "Admisión general" : partes.joined(separator: " · ")
+    }
+
+    /// La fila «GENERAL» la marca; también la sección «General» sola (sin fila ni asiento).
+    static func esAdmisionGeneral(seccion: String?, fila: String?, asiento: String?) -> Bool {
+        if CompradorBoletosLogica.esFilaDeAdmisionGeneral(fila) { return true }
+        return limpio(seccion) != nil && CompradorBoletosLogica.zonaConNombre(seccion) == nil
+            && limpio(fila) == nil && limpio(asiento) == nil
     }
 
     private static func limpio(_ texto: String?) -> String? {

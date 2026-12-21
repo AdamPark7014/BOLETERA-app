@@ -171,7 +171,7 @@ final class PuertaModelo {
     }
 
     /// El estado único del envío (PU6-01) para Perfil, En vivo y la hoja de cerrar sesión: «Todo enviado» SOLO sin nada
-    /// pendiente; con la cola vacía pero pases sin confirmar, «Enviado · esperando al servidor (2)».
+    /// pendiente; con la cola vacía pero pases sin confirmar, «2 por confirmar».
     var envio: EstadoDeEnvio {
         EnvioPuerta.estado(
             hayRed: hayRed, enCola: pendientes, sinConfirmar: sinConfirmar.total, sincronizando: sincronizando
@@ -893,7 +893,7 @@ final class PuertaModelo {
             }
         }
         // Un pase de demostración nunca llega al servidor: se recuerda aparte (`demoLocal`) para que el «dentro» de las capturas
-        // no vuelva atrás con la primera lectura (PU3-01) y para que el envío lo diga («esperando al servidor», PU6-01).
+        // no vuelva atrás con la primera lectura (PU3-01) y para que el envío lo diga («2 por confirmar», PU6-01).
         mostrar(resultado, validadoEnTelefono: enTelefono, listaMs: listaMs, origen: .demo)
         return true
     }

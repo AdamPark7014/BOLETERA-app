@@ -584,7 +584,7 @@ struct HojaAdmisionPuertaView: View {
     }
 
     private var botonCancelar: some View {
-        BotonSecundario(titulo: "Cancelar", alto: 52) {
+        V4Boton(titulo: "Cancelar", estilo: .secundario) {
             modelo.cancelarAdmision()
         }
         .disabled(modelo.admitiendo)
@@ -765,8 +765,8 @@ struct HojaAdmisionPuertaView: View {
         }
     }
 
-    /// Verde oscuro cuando puede pasar, gris azulado legible mientras falta marcar algo, y ROJO cuando el boleto no
-    /// puede pasar. El texto va siempre en blanco a todo color: un botón apagado también se lee (capataz, hallazgo 22).
+    /// Verde de PASE (letra negra) cuando puede pasar; hueco liso con letra tenue mientras falta marcar algo (se ve apagado, y la
+    /// línea de arriba dice qué falta); y borde ROJO cuando el boleto no puede pasar.
     @ViewBuilder private var botonAdmision: some View {
         if let sugerido = PuertaCambioDeModo.modoSugerido(boleto: boleto, modoActual: modelo.modo) {
             // PU4-04: la acción útil es cambiar de modo; un botón que no hace nada, en rojo, engañaba al dedo.
@@ -776,7 +776,8 @@ struct HojaAdmisionPuertaView: View {
                 etiquetaBoton(
                     PuertaCambioDeModo.textoDelBoton(sugerido),
                     icono: sugerido == .salida ? "arrow.up.circle.fill" : "arrow.down.circle.fill",
-                    fondo: ColoresPuerta.fondo(de: sugerido)
+                    fondo: ColoresPuerta.fondo(de: sugerido),
+                    letra: ColoresPuerta.letra(de: sugerido)
                 )
             }
             .buttonStyle(EstiloPresionado())
@@ -802,7 +803,7 @@ struct HojaAdmisionPuertaView: View {
             } label: {
                 if modelo.admitiendo {
                     HStack(spacing: 10) {
-                        ProgressView().tint(Color.white)
+                        ProgressView().tint(ColoresPuerta.letra(de: modelo.modo))
                         Text("Enviando…")
                             .font(Tipografia.texto(20, .bold))
                             .multilineTextAlignment(.center)
@@ -810,14 +811,17 @@ struct HojaAdmisionPuertaView: View {
                     }
                     .padding(.horizontal, EtiquetasDePuertaR8.paddingHorizontalDeBoton)
                     .padding(.vertical, Esp.s)
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(ColoresPuerta.letra(de: modelo.modo))
                     .frame(maxWidth: .infinity, minHeight: 64)
                     .background(ColoresPuerta.fondo(de: modelo.modo), in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
                 } else {
                     etiquetaBoton(
                         modelo.modo.textoDeAdmision,
                         icono: modelo.modo == .entrada ? "checkmark.circle.fill" : "arrow.up.circle.fill",
-                        fondo: puedeEnviar ? ColoresPuerta.fondo(de: modelo.modo) : Color(hex: 0x3A4452)
+                        // Apagado se nota apagado (21-12-2026): hueco liso y letra tenue, como los botones del sistema; el verde (o el azul de
+                        // Salida) con su letra solo cuando de verdad se puede dejar pasar. La razón va en la línea de arriba.
+                        fondo: puedeEnviar ? ColoresPuerta.fondo(de: modelo.modo) : piel.v4.bg2,
+                        letra: puedeEnviar ? ColoresPuerta.letra(de: modelo.modo) : piel.v4.tx3
                     )
                 }
             }
@@ -869,9 +873,9 @@ struct HojaAdmisionPuertaView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func etiquetaBoton(_ texto: String, icono: String, fondo: Color) -> some View {
+    private func etiquetaBoton(_ texto: String, icono: String, fondo: Color, letra: Color) -> some View {
         contenidoDeBoton(texto, icono: icono)
-            .foregroundStyle(Color.white)
+            .foregroundStyle(letra)
             .frame(maxWidth: .infinity, minHeight: 64)
             .background(fondo, in: RoundedRectangle(cornerRadius: Radio.boton, style: .continuous))
     }
