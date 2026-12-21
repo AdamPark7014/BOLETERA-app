@@ -56,7 +56,7 @@ class CuponYPagoTest {
 
     /* ── Texto del error al pagar ── */
 
-    private fun aviso(e: Throwable) = avisoDeFalloDePago(textoDeFalloDePago(e))
+    private fun aviso(e: Throwable): AvisoDePago = avisoDeFalloDePago(textoDeFalloDePago(e))!!
 
     @Test
     fun sinSenalAlPagarEsSinSenalYNoUnTextoTecnico() {
