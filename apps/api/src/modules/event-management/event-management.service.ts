@@ -997,7 +997,8 @@ export class EventManagementService {
     const event = await this.prisma.event.findFirst({
       where: { id: eventId, organizationId: orgId },
       include: {
-        venue: { select: { id: true, name: true, slug: true } },
+        // La zona del recinto viaja con la ficha: el panel avisa cuando la hora del evento está en otra.
+        venue: { select: { id: true, name: true, slug: true, timezone: true } },
         offers: true,
         seatMap: true,
         salePhases: { orderBy: [{ startsAt: 'asc' }, { priority: 'asc' }] },

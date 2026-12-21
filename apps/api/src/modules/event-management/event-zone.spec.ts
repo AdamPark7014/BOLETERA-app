@@ -36,6 +36,22 @@ describe('zona del evento', () => {
     });
   });
 
+  describe('ficha del evento', () => {
+    it('trae la zona del recinto junto a la del evento para poder avisar cuando no coinciden', async () => {
+      const findFirst = jest.fn(async () => null);
+      const service = new EventManagementService(
+        { event: { findFirst } } as never,
+        {} as never,
+        {} as never
+      );
+      await expect(service.getEventHub('ev1', 'org1')).rejects.toThrow('Event not found');
+      const args = findFirst.mock.calls[0] as unknown as [
+        { include: { venue: { select: Record<string, boolean> } } },
+      ];
+      expect(args[0].include.venue.select.timezone).toBe(true);
+    });
+  });
+
   describe('updateEvent con zona explícita', () => {
     function make(opts: { orders: number }) {
       const current = {
