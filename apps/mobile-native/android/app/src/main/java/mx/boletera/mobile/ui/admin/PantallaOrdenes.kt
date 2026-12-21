@@ -61,6 +61,7 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.OpcionHoja
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.TopBarBT
+import mx.boletera.mobile.ui.v4.OrdenesV4
 
 internal val AzulOrdenes = Color(0xFF1F7FD1)
 

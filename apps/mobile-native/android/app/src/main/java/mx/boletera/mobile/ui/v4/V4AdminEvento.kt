@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -167,12 +169,12 @@ internal fun V4CabeceraDeEvento(
 /** Las pestañas del evento en pastilla, en una fila que corre de lado: Resumen · Zonas · Días · Dinero · Gestionar. */
 @Composable
 internal fun V4PestanasDeEvento(etiquetas: List<String>, activa: Int, onElegir: (Int) -> Unit, modifier: Modifier = Modifier) {
-    androidx.compose.foundation.lazy.LazyRow(
+    LazyRow(
         modifier.fillMaxWidth(),
         contentPadding = PaddingValues(horizontal = V4Dim.Pad),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        androidx.compose.foundation.lazy.itemsIndexed(etiquetas) { i, e ->
+        itemsIndexed(etiquetas) { i, e ->
             V4ChipFiltro(e, activo = i == activa, onClick = { onElegir(i) })
         }
     }
