@@ -258,7 +258,7 @@ extension V4TaqFormato {
         hora.timeZone = z
         hora.dateFormat = "HH:mm"
         var texto: String = dia.string(from: d).replacingOccurrences(of: ".", with: "") + " · " + hora.string(from: d)
-        if let nota = Formato.notaDeZona(z) { texto += " · " + nota }
+        if let nota = Formato.notaDeZona(z, en: d) { texto += " · " + nota }
         return texto
     }
 }

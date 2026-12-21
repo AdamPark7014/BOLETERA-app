@@ -1,5 +1,10 @@
 import SwiftUI
 
+private struct V4AltoDeLaHojaDeMonto: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 /// «¿La terminal aprobó este monto?»: la hoja propia que reemplaza al diálogo del sistema al registrar un cobro con tarjeta o mixto.
 /// Cifra grande (lo que debe mostrar la terminal), «Sí, aprobó $450.00» como único botón principal y «Revisar el monto» como
 /// secundario. Solo presentación: el cobro y sus avisos son los de siempre (`TaquillaCobroView.enviar`).
@@ -10,16 +15,28 @@ struct V4TaquillaConfirmaMonto: View {
     let confirmar: () -> Void
     let revisar: () -> Void
 
+    /// El alto del contenido: la hoja mide lo que ocupa (con letra grande crece) y no deja media pantalla vacía debajo de los botones.
+    @State private var altoMedido: CGFloat = 400
+
     var body: some View {
         let c: V4Colores = piel.v4
         ScrollView {
             contenido(c)
+                .background(
+                    GeometryReader { (g: GeometryProxy) in
+                        Color.clear.preference(key: V4AltoDeLaHojaDeMonto.self, value: g.size.height)
+                    }
+                )
         }
         .scrollBounceBehavior(.basedOnSize)
+        .onPreferenceChange(V4AltoDeLaHojaDeMonto.self) { (alto: CGFloat) in
+            if alto > 0 { altoMedido = alto }
+        }
         .background(c.bg.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("taquilla.cobro.terminal")
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(altoMedido + 40), .large])
+        .presentationBackground(c.bg)
         .presentationDragIndicator(.visible)
         // Cerrarla de un deslizamiento equivale a «Revisar el monto»: no registra nada.
     }

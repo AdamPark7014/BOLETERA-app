@@ -12,6 +12,7 @@ struct TaquillaAsientosHoja: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(\.dynamicTypeSize) private var tamanoLetra
+    @Environment(\.verticalSizeClass) private var claseVertical
 
     let modelo: TaquillaAsientosModelo
     /// El evento de la venta: su nombre y «día · lugar» van en la cabecera del 3D (como en «Elegir lugares» del comprador).
@@ -25,37 +26,50 @@ struct TaquillaAsientosHoja: View {
 
     private var letraGrande: Bool { return Adaptable.esLetraGrande(tamanoLetra) }
 
+    /// Teléfono acostado (poco alto): el plano va a la derecha a casi todo el alto y el título, el 3D y «Usar» en una columna a la
+    /// izquierda. En una sola columna el plano quedaba como una franja de 60 pt entre el título y la barra.
+    private var apaisado: Bool { return claseVertical == .compact }
+
     var body: some View {
         GeometryReader { (geo: GeometryProxy) in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    TaquillaTituloHoja(
-                        titulo: "Elegir asientos",
-                        identificadorCancelar: "taquilla.asientos.cancelar",
-                        identificadorTitulo: "taquilla.asientos.titulo"
-                    ) {
-                        cerrar()
+            if apaisado {
+                HStack(alignment: .top, spacing: 0) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
+                            cabecera
+                            if !modelo.asientosElegidos.isEmpty {
+                                elegidos
+                            }
+                            accionesDeUsar
+                        }
+                        .padding(16)
                     }
-                    Text("Toca una zona y luego los asientos.")
-                        .v4Rol(BtLetra.body)
-                        .foregroundStyle(piel.bt.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if modelo.hayPlano, modelo.planoJson != nil {
-                        botonVer3D
+                    .frame(width: min(330, geo.size.width * 0.40))
+                    ScrollView {
+                        plano(altoContenedor: Double(geo.size.height))
+                            .padding(.vertical, 16)
+                            .padding(.trailing, 16)
                     }
-                    plano(altoContenedor: Double(geo.size.height))
-                    if !modelo.asientosElegidos.isEmpty {
-                        elegidos
-                    }
-                    TaquillaMarcaDeFin()
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(16)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        cabecera
+                        plano(altoContenedor: Double(geo.size.height))
+                        if !modelo.asientosElegidos.isEmpty {
+                            elegidos
+                        }
+                        TaquillaMarcaDeFin()
+                    }
+                    .padding(16)
+                }
+                .scrollDismissesKeyboard(.interactively)
             }
-            .scrollDismissesKeyboard(.interactively)
         }
         .background(piel.fondo.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            barra
+            if !apaisado { barra }
         }
         .presentationDetents([.large])
         .taquillaHojaAlta()
@@ -69,6 +83,48 @@ struct TaquillaAsientosHoja: View {
         }
         // El plano abre COMPLETO (todas las filas a la vista). Antes se acercaba solo a la zona de la venta y dejaba las filas de arriba
         // (A y B de VIP) debajo de «Escenario»; la zona se acerca al tocarla.
+    }
+
+    /// El título con «Cancelar», la indicación y «Ver el lugar en 3D».
+    @ViewBuilder
+    private var cabecera: some View {
+        TaquillaTituloHoja(
+            titulo: "Elegir asientos",
+            identificadorCancelar: "taquilla.asientos.cancelar",
+            identificadorTitulo: "taquilla.asientos.titulo"
+        ) {
+            cerrar()
+        }
+        Text("Toca una zona y luego los asientos.")
+            .v4Rol(BtLetra.body)
+            .foregroundStyle(piel.bt.text2)
+            .fixedSize(horizontal: false, vertical: true)
+        if modelo.hayPlano, modelo.planoJson != nil {
+            botonVer3D
+        }
+    }
+
+    /// «Usar N asientos» y «Quitar todos» (en la columna de la izquierda con el teléfono acostado; en la barra de abajo de pie).
+    @ViewBuilder
+    private var accionesDeUsar: some View {
+        let n: Int = modelo.asientosElegidos.count
+        TaqBotonPrincipal(
+            titulo: n == 0 ? "Elige un asiento" : "Usar " + TaquillaAsientos.titulo(cantidad: n).lowercased(),
+            icono: "checkmark",
+            alto: 64,
+            tamano: 19
+        ) {
+            usar(modelo.asientosElegidos, modelo.ofertaId)
+            cerrar()
+        }
+        .disabled(n == 0)
+        .accessibilityIdentifier("taquilla.asientos.usar")
+        if n > 0 {
+            BotonTexto(titulo: "Quitar todos", color: piel.peligro, tamano: 17) {
+                modelo.quitarTodos()
+            }
+            .accessibilityIdentifier("taquilla.asientos.quitar")
+        }
     }
 
     /// «Evento · día y lugar» para la cabecera del 3D; sin evento, «Mapa en 3D».
@@ -157,24 +213,7 @@ struct TaquillaAsientosHoja: View {
 
     private var barra: some View {
         TaquillaBarraInferior(enFilaApaisado: true) {
-            let n: Int = modelo.asientosElegidos.count
-            TaqBotonPrincipal(
-                titulo: n == 0 ? "Elige un asiento" : "Usar " + TaquillaAsientos.titulo(cantidad: n).lowercased(),
-                icono: "checkmark",
-                alto: 64,
-                tamano: 19
-            ) {
-                usar(modelo.asientosElegidos, modelo.ofertaId)
-                cerrar()
-            }
-            .disabled(n == 0)
-            .accessibilityIdentifier("taquilla.asientos.usar")
-            if n > 0 {
-                BotonTexto(titulo: "Quitar todos", color: piel.peligro, tamano: 17) {
-                    modelo.quitarTodos()
-                }
-                .accessibilityIdentifier("taquilla.asientos.quitar")
-            }
+            accionesDeUsar
         }
     }
 }
