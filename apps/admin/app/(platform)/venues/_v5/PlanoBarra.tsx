@@ -220,7 +220,11 @@ export function PlanoBarra({
                       <span className={s.chequeoEt}>{c.etiqueta}</span>
                       {c.detalle ? <span className={s.chequeoDetalle}>{c.detalle}</span> : null}
                     </span>
-                    <span className={s.chequeoEstado}>{ETIQUETA_ESTADO[c.estado]}</span>
+                    <span className={s.chequeoEstado}>
+                      {c.cantidad > 1
+                        ? `${c.cantidad} ${c.estado === 'error' ? 'errores' : 'avisos'}`
+                        : ETIQUETA_ESTADO[c.estado]}
+                    </span>
                   </li>
                 ))}
                 {otros.slice(0, 4).map((o, i) => (

@@ -48,3 +48,25 @@ export function conteoDeSeccion(seccion: SeccionMin): string {
   if (resumen.general) return 'General';
   return resumen.butacas.toLocaleString('es-MX');
 }
+
+/** Colores de zona para las secciones nuevas: distintos entre sí y con buen contraste sobre el lienzo oscuro. */
+export const COLORES_DE_ZONA = [
+  '#c9a96e',
+  '#d98f5f',
+  '#cf7a7a',
+  '#7aa6d9',
+  '#8fbf8f',
+  '#b58fd9',
+  '#d9c25f',
+  '#5fbfc9',
+] as const;
+
+export function colorParaSeccion(indice: number): string {
+  const n = COLORES_DE_ZONA.length;
+  return COLORES_DE_ZONA[((indice % n) + n) % n]!;
+}
+
+/** El selector de color solo entiende «#rrggbb»; cualquier otra cosa (una variable CSS, vacío) cae al color dado. */
+export function colorParaSelector(color: string | undefined, respaldo = '#c9a96e'): string {
+  return color && /^#[0-9a-f]{6}$/i.test(color) ? color : respaldo;
+}

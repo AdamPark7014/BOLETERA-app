@@ -18,6 +18,9 @@ test('cada aviso cae en su chequeo y el error pesa más que el aviso', () => {
   const por = Object.fromEntries(chequeos.map((c) => [c.id, c]));
   assert.equal(por.accesibles!.estado, 'error');
   assert.equal(por.accesibles!.detalle, 'Faltan 4 plazas.');
+  assert.equal(por.accesibles!.cantidad, 1);
+  assert.equal(por.posiciones!.cantidad, 1);
+  assert.equal(por.butacas!.cantidad, 0);
   assert.equal(por.posiciones!.estado, 'aviso');
   assert.equal(por.butacas!.estado, 'listo');
 });

@@ -45,3 +45,20 @@ test('una zona de entrada general se anuncia como «General» y una vacía como 
     '1,234'
   );
 });
+
+test('las secciones nuevas toman colores distintos que se reparten en ciclo', async () => {
+  const { colorParaSeccion, COLORES_DE_ZONA } = await import('./plano-seccion.ts');
+  const vistos = new Set(COLORES_DE_ZONA.map((_, i) => colorParaSeccion(i)));
+  assert.equal(vistos.size, COLORES_DE_ZONA.length);
+  assert.equal(colorParaSeccion(COLORES_DE_ZONA.length), colorParaSeccion(0));
+  assert.equal(colorParaSeccion(-1), colorParaSeccion(COLORES_DE_ZONA.length - 1));
+  assert.ok(COLORES_DE_ZONA.every((c) => /^#[0-9a-f]{6}$/i.test(c)));
+});
+
+test('el selector de color nunca recibe una variable CSS', async () => {
+  const { colorParaSelector } = await import('./plano-seccion.ts');
+  assert.equal(colorParaSelector('#AABBCC'), '#AABBCC');
+  assert.equal(colorParaSelector('var(--bl-accent)'), '#c9a96e');
+  assert.equal(colorParaSelector(undefined, '#112233'), '#112233');
+  assert.equal(colorParaSelector('#abc'), '#c9a96e');
+});

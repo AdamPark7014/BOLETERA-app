@@ -102,7 +102,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 20px;
+  gap: 10px 16px;
   min-width: 0;
 }
 .barraDerecha {
@@ -141,24 +141,14 @@
   align-items: center;
   gap: 8px;
   min-height: 32px;
-  padding: 0 12px 0 4px;
+  padding: 0 10px 0 4px;
   border-radius: 999px;
   font: 500 14px/1 var(--v4-f-text);
   color: var(--v4-tx-3);
-  &:not(:last-child)::after {
-    content: '';
-    width: 14px;
-    height: 1px;
-    margin-left: 8px;
-    background: var(--v4-line-2);
-  }
   &[data-estado='actual'] {
     color: var(--v4-tx);
     font-weight: 700;
     background: var(--v4-sunk);
-    &:not(:last-child)::after {
-      display: none;
-    }
   }
   &[data-estado='hecho'] {
     color: var(--v4-tx-2);
@@ -193,6 +183,12 @@
 .plantillaEt {
   font: 500 14px/1 var(--v4-f-text);
   color: var(--v4-tx-3);
+}
+// Con la rotulación «Plantilla» la barra de 1536 px no cabe en una línea; el grupo sigue rotulado para lectores de pantalla.
+@media (max-width: 1700px) {
+  .plantillaEt {
+    display: none;
+  }
 }
 .segmentos {
   display: inline-flex;
@@ -574,6 +570,9 @@
   .barraDerecha {
     width: 100%;
     margin-left: 0;
+  }
+  .plantillaEt {
+    display: inline;
   }
   .pildora {
     flex: 1 1 auto;

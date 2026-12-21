@@ -11,6 +11,8 @@ export type Chequeo = {
   estado: EstadoChequeo;
   /** Texto del primer aviso del grupo (lo que hay que corregir). */
   detalle: string | null;
+  /** Cuántos hallazgos de la gravedad que manda en el grupo (errores si hay errores; si no, avisos). */
+  cantidad: number;
 };
 
 const GRUPOS: { id: string; etiqueta: string; codigos: readonly string[] }[] = [
@@ -85,6 +87,7 @@ export function chequeosDelPlano(avisos: readonly AvisoPlano[]): {
       etiqueta: g.etiqueta,
       estado: !peor ? 'listo' : peor.severity === 'error' ? 'error' : 'aviso',
       detalle: peor?.message ?? null,
+      cantidad: peor ? lista.filter((a) => a.severity === peor.severity).length : 0,
     };
   });
   return { chequeos, otros };

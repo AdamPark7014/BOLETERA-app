@@ -46,6 +46,9 @@ export type SeatCanvasProps = {
   className?: string;
 };
 
+/** Con tantas butacas visibles o menos, se dibujan una por una desde un zoom bajo (ver `visibleSeats`). */
+const SEATS_LEGIBLES = 6000;
+
 /** Colores base, alineados con la paleta del editor. */
 const COLOR = {
   background: '#0a0a0a',
@@ -112,6 +115,20 @@ export function SeatCanvasLayer({
     return i < 0 ? -2 : i; // -2 = nivel inexistente, no se pinta nada
   }, [levelFilter, index.levels]);
 
+  /**
+   * Butacas que se ven con el filtro de nivel. Si son pocas se dibujan una por una desde mucho más lejos: los
+   * bloques agrupados («clusters») de un nivel de 2,000 butacas se leen como manchas, no como filas.
+   */
+  const visibleSeats = useMemo(() => {
+    let total = 0;
+    for (const sec of index.sections) {
+      if (levelIdxFilter >= 0 && sec.levelId && index.levels[levelIdxFilter] !== sec.levelId)
+        continue;
+      total += sec.seatCount;
+    }
+    return total;
+  }, [index.sections, index.levels, levelIdxFilter]);
+
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -135,7 +152,10 @@ export function SeatCanvasLayer({
     const viewMaxX = (width - tx) / scale;
     const viewMaxY = (height - ty) / scale;
 
-    const mode: LodMode = lodModeFor(scale);
+    const mode: LodMode = lodModeFor(
+      scale,
+      visibleSeats <= SEATS_LEGIBLES ? { clusters: 0.12, seats: 0.12 } : undefined
+    );
 
     ctx.save();
     ctx.translate(tx, ty);
@@ -179,6 +199,7 @@ export function SeatCanvasLayer({
     ctx.restore();
   }, [
     index,
+    visibleSeats,
     selected,
     overlaps,
     sightlines,

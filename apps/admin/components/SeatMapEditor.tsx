@@ -91,7 +91,12 @@ import { MapEditChat, type MapEditRequest } from './MapEditChat';
 import { GeneratorsModal, type GeneratorApplyPayload } from './SeatMap/GeneratorsModal';
 import { SeatCanvasLayer } from './SeatMap/SeatCanvasLayer';
 import { limitesDeNivel, nivelInicial } from '../app/(platform)/venues/_v5/plano-encuadre';
-import { conteoDeSeccion, resumenDeSeccion } from '../app/(platform)/venues/_v5/plano-seccion';
+import {
+  colorParaSeccion,
+  colorParaSelector,
+  conteoDeSeccion,
+  resumenDeSeccion,
+} from '../app/(platform)/venues/_v5/plano-seccion';
 import styles from './SeatMapEditor.module.scss';
 
 /** Estado de validación expuesto al contenedor (p. ej. para bloquear publicación). */
@@ -687,6 +692,25 @@ export function SeatMapEditor({
 
   const activeSection = map.sections.find((s) => s.id === activeSectionId) ?? map.sections[0];
   const nombreSeccionRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const listaSeccionesRef = useRef<HTMLUListElement>(null);
+  // Al elegir otra sección (en la lista o en el lienzo) se ve su ficha, que va arriba del panel, y la lista
+  // mueve su propio desplazamiento hasta mostrar la elegida.
+  const seccionVistaRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = activeSection?.id ?? null;
+    if (seccionVistaRef.current === id) return;
+    const primera = seccionVistaRef.current === null;
+    seccionVistaRef.current = id;
+    if (!primera) panelRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    const lista = listaSeccionesRef.current;
+    const fila = lista?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!lista || !fila) return;
+    const l = lista.getBoundingClientRect();
+    const f = fila.getBoundingClientRect();
+    if (f.top < l.top) lista.scrollTop -= l.top - f.top;
+    else if (f.bottom > l.bottom) lista.scrollTop += f.bottom - l.bottom;
+  }, [activeSection?.id]);
   const resumenActiva = useMemo(
     () => resumenDeSeccion(activeSection ?? { seats: [] }),
     [activeSection]
@@ -888,7 +912,9 @@ export function SeatMapEditor({
   );
   // El escenario es un panel redondeado que crece con su ancho (legible a cualquier encuadre). Crece hacia
   // arriba: el borde de abajo queda donde estaba, para no tapar la primera fila.
-  const stageAlto = Math.max(22, Math.min(80, stage.width * 0.07));
+  // Con el plano alejado el panel crece para que ESCENARIO se lea (unos 30 px de pantalla), sin pasar de la sexta parte
+  // de su ancho.
+  const stageAlto = Math.max(22, Math.min(stage.width * 0.16, 30 / scale));
   const furniture = map.venue?.furniture ?? [];
   const aisles = map.venue?.aisles ?? [];
   const obstacles = map.venue?.obstacles ?? [];
@@ -1507,7 +1533,7 @@ export function SeatMapEditor({
       id,
       name: `Sección ${String.fromCharCode(65 + idx)}`,
       slug: `sec-${idx}`,
-      color: 'var(--bl-accent)',
+      color: colorParaSeccion(idx),
       seats: [],
     };
     updateSections([...map.sections, sec]);
@@ -2949,7 +2975,7 @@ export function SeatMapEditor({
         </div>
       </div>
 
-      <aside className={styles.sidebar} aria-label="Propiedades del plano">
+      <aside ref={panelRef} className={styles.sidebar} aria-label="Propiedades del plano">
         {activeSection ? (
           <section className={styles.inspector} aria-label={`Sección ${activeSection.name}`}>
             <div className={styles.inspNombre}>
@@ -3005,7 +3031,7 @@ export function SeatMapEditor({
                 Color zona
                 <input
                   type="color"
-                  value={activeSection.color || '#e11d48'}
+                  value={colorParaSelector(activeSection.color)}
                   disabled={readOnly}
                   onChange={(e) => setSectionColor(e.target.value)}
                 />
@@ -3045,7 +3071,7 @@ export function SeatMapEditor({
           </section>
         ) : null}
         <h2>Secciones</h2>
-        <ul className={styles.secList}>
+        <ul ref={listaSeccionesRef} className={styles.secList}>
           {map.sections.map((s) => {
             const activa = s.id === activeSection?.id;
             return (
@@ -4520,18 +4546,6 @@ export function SeatMapEditor({
         </ul>
         {levelsWithSeats.length > 1 ? (
           <div className={styles.levelTabs} role="tablist" aria-label="Nivel del plano">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={levelFilter === 'ALL'}
-              className={levelFilter === 'ALL' ? styles.levelTabOn : styles.levelTab}
-              onClick={() => {
-                setLevelFilter('ALL');
-                fitAll('ALL');
-              }}
-            >
-              Todos <small>{seatCount.toLocaleString('es-MX')}</small>
-            </button>
             {levelsWithSeats.map((lv) => (
               <button
                 key={lv.id}
@@ -4547,6 +4561,18 @@ export function SeatMapEditor({
                 {lv.name} <small>{(levelSeatCounts.get(lv.id) ?? 0).toLocaleString('es-MX')}</small>
               </button>
             ))}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={levelFilter === 'ALL'}
+              className={levelFilter === 'ALL' ? styles.levelTabOn : styles.levelTab}
+              onClick={() => {
+                setLevelFilter('ALL');
+                fitAll('ALL');
+              }}
+            >
+              Todos <small>{seatCount.toLocaleString('es-MX')}</small>
+            </button>
           </div>
         ) : null}
         {(destructiveLocked || readOnly) && (

@@ -1731,7 +1731,7 @@
 .designer .main > .railZoom {
   order: 1;
   position: absolute;
-  top: calc(var(--tabs-alto) + var(--lienzo-alto) - 64px);
+  top: calc(var(--tabs-alto) + var(--lienzo-alto) - 92px);
   left: calc(100% - 16px);
   z-index: 3;
   flex-direction: row;
@@ -2379,7 +2379,7 @@
   border-radius: 12px;
   background: transparent;
   color: var(--v4-tx);
-  font: 700 20px/1.2 var(--v4-f-text);
+  font: 700 18px/1.2 var(--v4-f-text);
   text-overflow: ellipsis;
 
   &:hover:not(:read-only) {
@@ -2682,6 +2682,13 @@
   }
 }
 
+/* Arrastrar sobre el plano no selecciona los rótulos del escenario y las secciones. */
+.designer .viewport,
+.designer .viewport svg text {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 /* Zoom en porcentaje y leyenda sobre el lienzo (lámina panel-plano). */
 .designer .main > .railZoom .zoomPct {
   display: grid;
@@ -2695,7 +2702,7 @@
 
 .designer .main > .leyendaLienzo {
   position: absolute;
-  top: calc(var(--tabs-alto) + var(--lienzo-alto) - 64px);
+  top: calc(var(--tabs-alto) + var(--lienzo-alto) - 92px);
   left: 16px;
   z-index: 3;
   display: flex;
