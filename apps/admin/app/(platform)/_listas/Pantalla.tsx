@@ -86,17 +86,36 @@ export function Pantalla({
   children: ReactNode;
 }) {
   let contenido: ReactNode;
-  if (sesion.status === 'anonymous') contenido = <ListaSinSesion />;
-  else if (sesion.status === 'no-org') contenido = <ListaSinOrganizacion />;
-  else if (!permiso && sesion.status !== 'loading') {
+  // Todo estado lleva el título de la pantalla como h1: quien llega sin sesión, sin organización o con un error sabe dónde está.
+  if (sesion.status === 'anonymous') {
+    contenido = (
+      <div className={panel.pila}>
+        <ListaCabecera titulo={titulo} />
+        <ListaSinSesion />
+      </div>
+    );
+  } else if (sesion.status === 'no-org') {
+    contenido = (
+      <div className={panel.pila}>
+        <ListaCabecera titulo={titulo} />
+        <ListaSinOrganizacion />
+      </div>
+    );
+  } else if (!permiso && sesion.status !== 'loading') {
     contenido = (
       <>
         <ListaCabecera titulo={titulo} />
         <ListaSinAcceso />
       </>
     );
-  } else if (error) contenido = <ListaError error={error} onRetry={onReintentar} />;
-  else if (cargando || !sesion.token) {
+  } else if (error) {
+    contenido = (
+      <div className={panel.pila}>
+        <ListaCabecera titulo={titulo} />
+        <ListaError error={error} onRetry={onReintentar} />
+      </div>
+    );
+  } else if (cargando || !sesion.token) {
     contenido = (
       <div className={panel.pila} aria-busy="true">
         <ListaCabecera titulo={titulo} />

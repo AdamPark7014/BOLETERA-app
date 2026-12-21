@@ -231,8 +231,14 @@ function ReportesBody() {
     [diario]
   );
 
-  if (session.status === 'anonymous') return <ListaSinSesion />;
-  if (session.status === 'no-org') return <ListaSinOrganizacion />;
+  if (session.status === 'anonymous' || session.status === 'no-org') {
+    return (
+      <>
+        <ListaCabecera titulo="Reportes" />
+        {session.status === 'anonymous' ? <ListaSinSesion /> : <ListaSinOrganizacion />}
+      </>
+    );
+  }
   if (!puedeVer && session.status !== 'loading') {
     return (
       <>
@@ -241,7 +247,14 @@ function ReportesBody() {
       </>
     );
   }
-  if (error) return <ListaError error={error} onRetry={() => setReintento((n) => n + 1)} />;
+  if (error) {
+    return (
+      <>
+        <ListaCabecera titulo="Reportes" />
+        <ListaError error={error} onRetry={() => setReintento((n) => n + 1)} />
+      </>
+    );
+  }
   if (cargando || !token) return <Esqueleto />;
 
   // La cifra de arriba sale de la venta por día cuando llega; si no, del corte por canal (mismo total).
