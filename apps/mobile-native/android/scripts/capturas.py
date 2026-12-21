@@ -668,10 +668,15 @@ def compra(p: Pantalla) -> None:
             raise RuntimeError(f"demo-confirm respondió HTTP {estado}")
 
     with Paso(p, "boleto-comprado", rec):
+        # El pago de demostración ya se confirmó: la pantalla se entera sola (pregunta cada 4 s) y pasa a «¡Listo!» (maqueta 15).
+        time.sleep(6)
+        p.captura("compra-terminada", ["¡Listo!", "Total pagado", "Ver mis boletos"], t=40, extra_espera=1.5)
+        p.bajar(0.5)
+        p.captura("compra-terminada-abajo", ["Titular", "Agregar al calendario", "Ver mis boletos"], t=10)
         p.volcar()
-        if not p.tocar_si_hay("Ir a mis boletos"):
+        if not (p.tocar_si_hay("Ver mis boletos") or p.tocar_si_hay("Ir a mis boletos")):
             p.bajar(0.5)
-            p.tocar_si_hay("Ir a mis boletos")
+            p.tocar_si_hay("Ver mis boletos") or p.tocar_si_hay("Ir a mis boletos")
         time.sleep(2)
         pestana(p, "Boletos", ["Próximos"], t=30)
         p.tocar_si_hay("Próximos", exacto=True)

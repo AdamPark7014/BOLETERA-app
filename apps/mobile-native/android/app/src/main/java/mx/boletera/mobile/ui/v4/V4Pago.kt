@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +59,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -90,8 +90,6 @@ import mx.boletera.mobile.data.puedePagar
 import mx.boletera.mobile.data.textoDeFalla
 import mx.boletera.mobile.data.toqueRepetido
 import mx.boletera.mobile.data.validarTipos
-import mx.boletera.mobile.ui.ConfirmacionDePedido
-import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comprador.recintoCorto
@@ -186,28 +184,28 @@ fun V4PagoScreen(
     // Con o sin acción de pago (un pedido de contado no trae referencia ni banco): el pedido ya existe y se confirma aquí.
     val pedidoCreado = lastOrder?.let { it.paymentAction ?: PaymentAction(null, null, null, null, null, null, null) }
     if (pedidoCreado != null) {
-        // El pedido ya existe: la pantalla pasa a la confirmación (referencia, banco y «Ir a mis boletos»); el formulario ya no se edita.
-        Box(Modifier.fillMaxSize().background(Marca.Fondo).systemBarsPadding().imePadding()) {
-            ConfirmacionDePedido(
-                eventTitle = eventTitle,
-                eventDetail = eventDetail,
-                seatSummary = seatSummary,
-                total = estimatedTotal,
-                accion = pedidoCreado,
-                onAbrirBanco = { openCustomTab(ctx, it) },
-                onCopiar = { copiar(ctx, it) },
-                onIrBoletos = onIrBoletos,
-                onVolver = onVolver,
-                publicId = lastOrder?.publicId,
-                accessToken = lastOrder?.accessToken,
-                inicioIso = eventoInicio,
-                lugar = eventoLugar,
-                imagen = eventoImagen,
-                nombre = name,
-                correo = email,
-                onSeguirExplorando = onSeguirExplorando,
-            )
-        }
+        // El pedido ya existe: la pantalla pasa a la Compra terminada (referencia, banco y «Ver mis boletos»); el formulario ya no se edita.
+        V4CompraScreen(
+            eventTitle = eventTitle,
+            seatSummary = seatSummary,
+            total = estimatedTotal,
+            accion = pedidoCreado,
+            onAbrirBanco = { openCustomTab(ctx, it) },
+            onCopiar = { copiar(ctx, it) },
+            onIrBoletos = onIrBoletos,
+            onVolver = onVolver,
+            publicId = lastOrder?.publicId,
+            accessToken = lastOrder?.accessToken,
+            inicioIso = eventoInicio,
+            lugar = eventoLugar,
+            imagen = eventoImagen,
+            arte = eventoArte,
+            nombre = name,
+            correo = email,
+            zona = zona,
+            cantidad = cantidad,
+            onSeguirExplorando = onSeguirExplorando,
+        )
         return
     }
 
@@ -1047,13 +1045,13 @@ private fun V4PagoTotales(
 
 /** La cifra del total en una línea: si una cantidad de ocho dígitos no cabe, se encoge hasta caber en lugar de cortarse. */
 @Composable
-private fun V4CifraQueCabe(texto: String, color: Color, modifier: Modifier = Modifier) {
+internal fun V4CifraQueCabe(texto: String, color: Color, modifier: Modifier = Modifier, estilo: TextStyle = V4Letra.FigL) {
     var escala by remember(texto) { mutableFloatStateOf(1f) }
     Text(
         texto,
         color = color,
-        style = V4Letra.FigL,
-        fontSize = V4Letra.FigL.fontSize * escala,
+        style = estilo,
+        fontSize = estilo.fontSize * escala,
         maxLines = 1,
         softWrap = false,
         modifier = modifier,

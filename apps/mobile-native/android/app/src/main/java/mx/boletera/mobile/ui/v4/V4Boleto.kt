@@ -329,7 +329,7 @@ private fun V4BoletoTarjeta(
                     .background(V4Negro)
                     .border(1.dp, V4Oro.C300.copy(alpha = if (c.oscuro) 0.34f else 0.24f), forma),
             ) {
-                V4BoletoCabeza(evento, imagen, arte, modo, ancho)
+                V4BoletoCabeza(evento.title, evento.startsAt, evento.venue, imagen, arte, modo, ancho)
                 V4Perforacion(c.bg)
                 Column(
                     Modifier.fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 12.dp, bottom = V4Dim.Pad),
@@ -369,10 +369,18 @@ private fun V4BoletoTarjeta(
  * y hacia abajo: el título y la fecha nunca quedan sobre la cara. Un cartel con letras va chico y entero. Sin foto, solo texto.
  */
 @Composable
-private fun V4BoletoCabeza(evento: WalletEvent, imagen: String?, arte: mx.boletera.mobile.data.ArteEvento?, modo: V4ModoDeImagen, ancho: Dp) {
-    val partes = remember(evento.title) { V4BoletoLogica.partirTitulo(evento.title) }
-    val fecha = remember(evento.startsAt) { V4InicioBoletoLogica.fechaYHora(evento.startsAt) }
-    val recinto = remember(evento.venue) { recintoCorto(evento.venue) }
+internal fun V4BoletoCabeza(
+    titulo: String,
+    inicioIso: String?,
+    lugar: String?,
+    imagen: String?,
+    arte: mx.boletera.mobile.data.ArteEvento?,
+    modo: V4ModoDeImagen,
+    ancho: Dp,
+) {
+    val partes = remember(titulo) { V4BoletoLogica.partirTitulo(titulo) }
+    val fecha = remember(inicioIso) { V4InicioBoletoLogica.fechaYHora(inicioIso) }
+    val recinto = remember(lugar) { recintoCorto(lugar) }
     val columna = when (modo) {
         V4ModoDeImagen.RETRATO -> ancho * 0.64f
         V4ModoDeImagen.CARTEL -> ancho - V4Dim.Pad * 2 - 84.dp - 12.dp
@@ -392,7 +400,7 @@ private fun V4BoletoCabeza(evento: WalletEvent, imagen: String?, arte: mx.bolete
                 ) {
                     V4ImagenEvento(
                         url = imagen,
-                        titulo = evento.title,
+                        titulo = titulo,
                         modifier = Modifier.matchParentSize(),
                         arte = arte,
                         uso = UsoArte.CARTEL,
@@ -406,7 +414,7 @@ private fun V4BoletoCabeza(evento: WalletEvent, imagen: String?, arte: mx.bolete
             val formaCartel = RoundedCornerShape(V4Dim.RMd)
             V4ImagenEvento(
                 url = imagen,
-                titulo = evento.title,
+                titulo = titulo,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(V4Dim.Pad)
@@ -457,7 +465,7 @@ private fun V4BoletoCabeza(evento: WalletEvent, imagen: String?, arte: mx.bolete
 
 /** El renglón perforado: dos muescas (del color de la pantalla) y una línea punteada champaña. */
 @Composable
-private fun V4Perforacion(fondo: Color) {
+internal fun V4Perforacion(fondo: Color) {
     Canvas(Modifier.fillMaxWidth().height(22.dp)) {
         val y = size.height / 2f
         drawLine(
