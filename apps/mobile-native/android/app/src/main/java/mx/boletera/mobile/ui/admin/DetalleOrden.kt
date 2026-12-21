@@ -250,7 +250,15 @@ internal fun DetalleOrden(
                             icono = Icons.Outlined.Send,
                         )
                     }
-                    if (puedeReembolsar(rol, d.estado) && d.porDevolver > 0.004) {
+                    val conReembolso = puedeReembolsar(rol, d.estado) && d.porDevolver > 0.004
+                    val conCancelar = puedeCancelarOrden(rol, d.estado)
+                    if (conReembolso || conCancelar) {
+                        // Dinero y cancelaciones aparte de «Escribir / Llamar / Reenviar»: no se rozan con un dedo (capturas reales de iPhone).
+                        Spacer(Modifier.height(Esp.S))
+                        Divisor()
+                        Texto("Dinero y cancelaciones", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
+                    }
+                    if (conReembolso) {
                         BotonBT(
                             "Reembolsar",
                             { confirmarReembolso = true },
@@ -262,7 +270,7 @@ internal fun DetalleOrden(
                             cargando = reembolsando,
                         )
                     }
-                    if (puedeCancelarOrden(rol, d.estado)) {
+                    if (conCancelar) {
                         BotonBT(
                             "Cancelar orden",
                             { confirmarCancelar = true },

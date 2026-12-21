@@ -139,8 +139,8 @@ fun interpretarErrorEscaneo(e: Throwable, ahoraMs: Long = System.currentTimeMill
     val codigoBoleto = cuerpo?.optStringOrNull("ticketCode")
     val mensaje = cuerpo?.optStringOrNull("message") ?: e.message
     return when {
-        e.code == 401 -> ResultadoPuerta.Aviso("SESIÓN VENCIDA", MENSAJE_SESION_VENCIDA, TipoErrorPersonal.SESION_VENCIDA)
-        e.code == 403 -> ResultadoPuerta.Aviso("SIN PERMISO", MENSAJE_SIN_PERMISO, TipoErrorPersonal.SIN_PERMISO)
+        e.esSesionVencida -> ResultadoPuerta.Aviso("SESIÓN VENCIDA", MENSAJE_SESION_VENCIDA, TipoErrorPersonal.SESION_VENCIDA)
+        e.esSinPermiso -> ResultadoPuerta.Aviso("SIN PERMISO", MENSAJE_SIN_PERMISO, TipoErrorPersonal.SIN_PERMISO)
         e.code == 0 || e.code == 503 || e.code == 429 || e.code >= 500 -> {
             val err = errorParaPersonal(e)
             // 429 y 5xx: el servidor no contestó a tiempo. No es del boleto; la puerta sigue con la lista del teléfono.
@@ -676,8 +676,8 @@ internal fun interpretarErrorDeshacer(e: Throwable): ResultadoDeshacer {
     val cuerpo = runCatching { JSONObject(e.body.orEmpty()) }.getOrNull()
     val mensaje = cuerpo?.optStringOrNull("message")?.takeIf { parecenEspanol(it) }
     return when {
-        e.code == 401 -> ResultadoDeshacer.Aviso(MENSAJE_SESION_VENCIDA, TipoErrorPersonal.SESION_VENCIDA)
-        e.code == 403 -> ResultadoDeshacer.NoSePuede(mensaje ?: "Solo quien marcó la entrada, o un administrador, puede deshacerla.")
+        e.esSesionVencida -> ResultadoDeshacer.Aviso(MENSAJE_SESION_VENCIDA, TipoErrorPersonal.SESION_VENCIDA)
+        e.esSinPermiso -> ResultadoDeshacer.NoSePuede(mensaje ?: "Solo quien marcó la entrada, o un administrador, puede deshacerla.")
         e.code == 404 -> ResultadoDeshacer.NoSePuede(mensaje ?: "No se encontró ese boleto en esta función.")
         e.code == 409 -> ResultadoDeshacer.NoSePuede(mensaje ?: "Ya no se puede deshacer esta entrada. Pide a un supervisor que la revise.")
         e.code == 0 || e.code == 429 || e.code >= 500 -> {

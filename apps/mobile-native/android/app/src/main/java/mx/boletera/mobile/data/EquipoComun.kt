@@ -48,8 +48,8 @@ fun leerEstadoSimulado(texto: String?): EstadoSimulado? = when (texto?.trim()?.l
 /** Convierte cualquier falla de red o de lectura en algo que la pantalla sabe enseñar. */
 fun clasificarError(e: Throwable): ErrorEquipo = when (e) {
     is ApiException -> when {
-        e.code == 401 -> ErrorEquipo.SinSesion
-        e.code == 403 -> ErrorEquipo.SinPermiso
+        e.esSesionVencida -> ErrorEquipo.SinSesion
+        e.esSinPermiso -> ErrorEquipo.SinPermiso
         e.code == 0 -> ErrorEquipo.SinSenal
         e.code == 400 && e.message.contains("organizationId", ignoreCase = true) ->
             ErrorEquipo.Otro("Tu cuenta no tiene una organización asignada.")

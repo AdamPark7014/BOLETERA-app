@@ -22,7 +22,22 @@ class ApiException(
     val body: String? = null,
     val challengeToken: String? = null,
     val challenge: IssuedPowChallenge? = null,
-) : Exception(message)
+    /**
+     * true = este 401 llegó DESPUÉS de renovar la sesión con éxito: el token es bueno y es esa ruta la que no deja pasar a esta
+     * cuenta. No es «sesión vencida» y no debe sacar a nadie de la app por una sola pantalla (los 403 del equipo, pero con 401).
+     */
+    val sesionRenovada: Boolean = false,
+) : Exception(message) {
+    /** Una copia marcada como «llegó tras renovar la sesión». */
+    fun trasRenovar(): ApiException =
+        ApiException(code, message, reason, errorCode, retryAfterSeconds, body, challengeToken, challenge, sesionRenovada = true)
+}
+
+/** 401 de una sesión que de verdad ya no vale (ni renovando): la persona vuelve a Entrar. */
+val ApiException.esSesionVencida: Boolean get() = code == 401 && !sesionRenovada
+
+/** 403, o un 401 que llegó tras renovar bien la sesión: esta cuenta no puede usar esa ruta, pero sigue dentro. */
+val ApiException.esSinPermiso: Boolean get() = code == 403 || (code == 401 && sesionRenovada)
 
 /**
  * Cliente HTTP del comprador. Sin Retrofit: pocas rutas, org.json basta.
@@ -112,7 +127,7 @@ class ApiClient(private val session: SessionStore) {
                             renovar = error
                             return@use
                         }
-                        throw error
+                        throw if (error.code == 401 && tokenUsado != null && yaRenovo) error.trasRenovar() else error
                     }
                     return@withContext bytes
                 }
@@ -182,7 +197,7 @@ class ApiClient(private val session: SessionStore) {
                         renovar = error
                         return@use
                     }
-                    throw error
+                    throw if (error.code == 401 && tokenUsado != null && yaRenovo) error.trasRenovar() else error
                 }
                 return@withContext raw
             }

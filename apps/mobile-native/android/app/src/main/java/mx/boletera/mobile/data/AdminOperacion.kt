@@ -308,14 +308,32 @@ fun itemsPorAtender(
     }
     // Las de ritmo ya van en la fila de «eventos atrasados»: aquí solo las de inventario.
     alertas.filter { it.dominio == "inventory" }.take(2).forEach { a ->
+        val (titulo, detalle) = textoDeAlertaDeInventario(a)
         add(
             ItemPorAtender(
-                a.id, a.titulo, a.explicacion.ifBlank { null }, 1,
+                a.id, titulo, detalle, 1,
                 if (a.critica) Gravedad.CRITICA else Gravedad.AVISO, DestinoAtencion.Eventos,
             ),
         )
     }
 }.sortedBy { if (it.gravedad == Gravedad.CRITICA) 0 else 1 }
+
+private val QUEDAN_DE = Regex("""Quedan\s+(\d+)\s+de\s+(\d+)(?:\s+en\s+(.+?))?\.?\s*$""")
+
+/**
+ * «Inventario bajo» con 0 por vender no es «bajo»: es agotado (en iOS la alerta decía «Quedan 0 de 40» bajo el título de bajo).
+ * El servidor manda el mismo título para todo lo que baja de 10 %; aquí se dice lo que de verdad pasa.
+ */
+fun textoDeAlertaDeInventario(a: AlertaOperativa): Pair<String, String?> {
+    val m = QUEDAN_DE.find(a.explicacion.trim())
+    if (m != null && m.groupValues[1] == "0") {
+        val zona = a.etiqueta.ifBlank { "una zona" }
+        val total = m.groupValues[2]
+        val evento = m.groupValues.getOrNull(3).orEmpty().ifBlank { null }
+        return "Agotado — $zona" to ("Se vendieron los $total" + (evento?.let { " de $it" } ?: "") + ".")
+    }
+    return a.titulo to a.explicacion.ifBlank { null }
+}
 
 private fun cuantosTexto(n: Int, uno: String, varios: String): String = if (n == 1) "1 $uno" else "${FormatoEquipo.entero(n)} $varios"
 

@@ -101,7 +101,7 @@ class RecintosHttp(private val api: ApiClient, private val session: SessionStore
                         // La renovación va fuera de este `use`: aquí solo se marca que hay que repetir.
                         throw RenovarYRepetir(tokenUsado, error)
                     }
-                    throw error
+                    throw if (error.code == 401 && tokenUsado != null && yaRenovo) error.trasRenovar() else error
                 }
             } catch (r: RenovarYRepetir) {
                 if (api.renovarSesion(r.tokenUsado) != null) {

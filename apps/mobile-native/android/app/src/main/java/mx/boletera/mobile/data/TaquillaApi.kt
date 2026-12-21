@@ -46,8 +46,8 @@ internal fun parecenEspanol(texto: String?): Boolean =
 fun errorParaPersonal(e: Throwable, porOmision: String = "No se pudo completar. Inténtalo de nuevo."): ErrorPersonal {
     if (e is ApiException) {
         return when {
-            e.code == 401 -> ErrorPersonal(TipoErrorPersonal.SESION_VENCIDA, MENSAJE_SESION_VENCIDA)
-            e.code == 403 -> ErrorPersonal(TipoErrorPersonal.SIN_PERMISO, MENSAJE_SIN_PERMISO)
+            e.esSesionVencida -> ErrorPersonal(TipoErrorPersonal.SESION_VENCIDA, MENSAJE_SESION_VENCIDA)
+            e.esSinPermiso -> ErrorPersonal(TipoErrorPersonal.SIN_PERMISO, MENSAJE_SIN_PERMISO)
             e.code == 0 -> ErrorPersonal(TipoErrorPersonal.SIN_SENAL, MENSAJE_SIN_SENAL)
             e.code == 429 -> ErrorPersonal(TipoErrorPersonal.OTRO, "Demasiados intentos. Espera un momento.")
             e.code >= 500 -> ErrorPersonal(
