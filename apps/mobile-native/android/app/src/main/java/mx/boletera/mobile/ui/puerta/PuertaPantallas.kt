@@ -151,6 +151,8 @@ internal fun HojaDeHistorial(vm: PuertaViewModel, onCerrar: () -> Unit) {
             Texto("Todavía no has escaneado nada en esta sesión.", color = piel.tintaSuave, modifier = Modifier.padding(bottom = 12.dp))
         }
         val ahora = System.currentTimeMillis()
+        // Las horas de lectura se dicen en la hora del recinto de la función elegida.
+        val zonaDelRecinto = ZonaDelEvento.zona(vm.funcionActual()?.zona)
         vm.historial.forEach { r ->
             val renglon = renglonDeHistorial(r.resultado)
             val color = colorDelTono(renglon.tono)
@@ -172,7 +174,7 @@ internal fun HojaDeHistorial(vm: PuertaViewModel, onCerrar: () -> Unit) {
                         if (deshecha) Texto("Entrada deshecha: el boleto volvió a quedar sin usar.", color = piel.aviso, peso = FontWeight.SemiBold, maxLineas = 3)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Texto(horaDeHistorial(r.ms, ahora), color = piel.tinta, maxLineas = 2, alineacion = TextAlign.End)
+                    Texto(horaDeHistorial(r.ms, ahora, zonaDelRecinto), color = piel.tinta, maxLineas = 2, alineacion = TextAlign.End)
                 }
                 if (sePuedeDeshacer) {
                     val quedan = ReglasDeshacer.minutosQueQuedan(r.ms, ahora)
@@ -446,6 +448,8 @@ private fun BarrasPorMinuto(valores: List<Int>, color: Color, guia: Color, vacia
 @Composable
 internal fun BuscarScreen(vm: PuertaViewModel) {
     val foco = LocalFocusManager.current
+    // «Entró a las 19:42» se dice en la hora del recinto de la función elegida.
+    val zonaDeLaFuncion = vm.funcionActual()?.zona
     val puedeBuscar = vm.consulta.trim().length >= 2
     // Con el teléfono acostado el selector Entrada/Salida va junto al campo: el resultado ya no se queda en una franja (PU-G3).
     val apaisado = LocalConfiguration.current.screenHeightDp < 480
@@ -525,6 +529,7 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
                                 TarjetaDeBoleto(
                                     b,
                                     vm.modo,
+                                    zona = zonaDeLaFuncion,
                                     onCambiarModo = vm::cambiarModo,
                                     onDeshacer = if (ReglasDeshacer.sePuedeDelBuscado(b, ahoraBusqueda)) {
                                         { vm.pedirDeshacerDeLaBusqueda(b) }
@@ -533,7 +538,7 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
                                     },
                                 ) { vm.pedirAdmision(b) }
                             } else {
-                                TarjetaDeGrupo(g, vm.modo) { vm.pedirAdmision(g.quePasan(vm.modo)) }
+                                TarjetaDeGrupo(g, vm.modo, zonaDeLaFuncion) { vm.pedirAdmision(g.quePasan(vm.modo)) }
                             }
                         }
                         item { Spacer(Modifier.height(12.dp)) }
@@ -552,6 +557,8 @@ internal fun BuscarScreen(vm: PuertaViewModel) {
 private fun UltimosEscaneosDeBuscar(vm: PuertaViewModel) {
     val c = LocalV4.current
     val ahora = System.currentTimeMillis()
+    // Las horas de lectura se dicen en la hora del recinto de la función elegida.
+    val zonaDelRecinto = ZonaDelEvento.zona(vm.funcionActual()?.zona)
     val recientes = vm.historial.take(5)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text("Últimos escaneos", color = c.tx, style = V4Letra.Section, modifier = Modifier.padding(bottom = 10.dp))
@@ -572,7 +579,7 @@ private fun UltimosEscaneosDeBuscar(vm: PuertaViewModel) {
                         Text(renglon.principal, color = c.tx, style = V4Letra.Body.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text(horaDeHistorial(r.ms, ahora), color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, textAlign = TextAlign.End)
+                    Text(horaDeHistorial(r.ms, ahora, zonaDelRecinto), color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, textAlign = TextAlign.End)
                 }
             }
         }
@@ -608,7 +615,7 @@ private fun colorDeBoletoBuscado(estado: String): Color {
  * que faltan con una sola confirmación de identificación.
  */
 @Composable
-private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, onElegir: () -> Unit) {
+private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, zona: String? = null, onElegir: () -> Unit) {
     val c = LocalV4.current
     val pasan = g.quePasan(modo)
     V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
@@ -626,7 +633,7 @@ private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, onElegir: () ->
                 Text(b.estadoLegible, color = colorEstado, style = V4Letra.LabelStrong, maxLines = 1)
             }
             // Cuándo y por dónde entró (o salió): lo que el portero necesita para decidir con un «ya entró».
-            b.movimiento?.let { Text(it, color = colorEstado, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 20.dp, bottom = 3.dp)) }
+            b.movimientoEn(zona)?.let { Text(it, color = colorEstado, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 20.dp, bottom = 3.dp)) }
         }
         Spacer(Modifier.height(12.dp))
         if (pasan.isNotEmpty()) {
@@ -651,6 +658,7 @@ private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, onElegir: () ->
 private fun TarjetaDeBoleto(
     b: PuertaBoletoBuscado,
     modo: ModoPuerta,
+    zona: String? = null,
     onCambiarModo: (ModoPuerta) -> Unit,
     onDeshacer: (() -> Unit)? = null,
     onElegir: () -> Unit,
@@ -669,7 +677,7 @@ private fun TarjetaDeBoleto(
         }
         Spacer(Modifier.height(6.dp))
         Text(b.descripcion, color = c.tx2, style = V4Letra.Body.copy(fontSize = 15.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
-        b.movimiento?.let { Text(it, color = colorEstado, style = V4Letra.Strong.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
+        b.movimientoEn(zona)?.let { Text(it, color = colorEstado, style = V4Letra.Strong.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp)) }
         Text(
             "Código ${codigoLegible(b.codigo)}",
             color = c.tx3,

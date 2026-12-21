@@ -47,11 +47,12 @@ import mx.boletera.mobile.ui.v4.LocalV4Tinte
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Tarjeta
 import mx.boletera.mobile.ui.v4.colorDeZonaDeVenta
-import mx.boletera.mobile.ui.v4.fechaCorta24
+import mx.boletera.mobile.ui.v4.fechaCorta24ConNota
 import mx.boletera.mobile.ui.v4.v4EstiloPlano
 import mx.boletera.mobile.ui.v4.v4Sombra
 import mx.boletera.mobile.ui.mapa.CapaPlano
 import mx.boletera.mobile.ui.v4.horaCorta24
+import mx.boletera.mobile.ui.v4.notaDeZonaDeFuncion
 
 /**
  * Con letra del sistema enorme (2.0) la lista de zonas se dibuja como mucho a 1.5: así caben dos tarjetas junto a la barra de
@@ -292,11 +293,13 @@ private fun BannerTurnoLargo(vm: TaquillaViewModel, onIrACorte: () -> Unit, comp
 
 /** «Hoy · 8:00 p. m. · Arena» (o «En curso · …»); otro día, «sáb 20 dic · 8:00 p. m. · Arena». */
 internal fun detalleDeFuncion(f: PosFuncion): String {
-    val momento = momentoDeFuncion(f.inicio)
+    // La hora y «Hoy» son los del recinto de la función; «hora de Cancún» solo si no es la de Ciudad de México.
+    val momento = momentoDeFuncion(f.inicio, zona = f.zona)
+    val nota = notaDeZonaDeFuncion(f.inicio, f.zona)
     val cuando = if (momento == MomentoFuncion.HOY || momento == MomentoFuncion.EN_CURSO) {
-        listOfNotNull(momento.etiqueta, horaCorta24(f.inicio).takeIf { it.isNotBlank() }).joinToString(" · ")
+        listOfNotNull(momento.etiqueta, horaCorta24(f.inicio, f.zona).takeIf { it.isNotBlank() }, nota).joinToString(" · ")
     } else {
-        fechaCorta24(f.inicio)
+        fechaCorta24ConNota(f.inicio, f.zona)
     }
     return listOfNotNull(cuando.takeIf { it.isNotBlank() }, f.recinto?.takeIf { it.isNotBlank() }).joinToString(" · ")
 }

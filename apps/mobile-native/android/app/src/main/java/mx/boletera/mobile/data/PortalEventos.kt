@@ -21,6 +21,8 @@ data class EventoLista(
     val vendidos: Int,
     /** Foto del evento (la misma que la cartelera); null si no tiene. */
     val imagen: String? = null,
+    /** Zona horaria del evento (`timezone`; si no, `venue.timezone`): su hora se dice en la de su recinto. Null = México. */
+    val zona: String? = null,
 ) {
     /** 0 a 1, para la barra de avance. */
     val avance: Float
@@ -135,6 +137,8 @@ data class ResumenEvento(
     val puerta: List<DiaPuerta> = emptyList(),
     /** Ventas por hora para «Ritmo de venta»; null si el API es de antes de que existiera (la app se queda como siempre). */
     val porHora: VentasPorHora? = null,
+    /** Zona horaria del evento (`event.timezone`; si no, `venue.timezone`): su hora se dice en la de su recinto. Null = México. */
+    val zona: String? = null,
 ) {
     val lugar: String
         get() = listOfNotNull(sede, ciudad).filter { it.isNotBlank() }.joinToString(" · ")
@@ -167,6 +171,7 @@ internal fun parseEventos(raw: String): List<EventoLista> {
             capacidad = o.optInt("capacity", 0),
             vendidos = o.optInt("sold", 0),
             imagen = o.optStringOrNull("image"),
+            zona = o.optStringOrNull("timezone") ?: venue?.optStringOrNull("timezone"),
         )
     }
 }
@@ -236,6 +241,7 @@ internal fun parseResumen(raw: String): ResumenEvento {
         },
         puerta = parsePuerta(o.optJSONArray("door")),
         porHora = parseVentasPorHora(o.optJSONObject("hourly")),
+        zona = ev.optStringOrNull("timezone") ?: venue?.optStringOrNull("timezone"),
     )
 }
 

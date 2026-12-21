@@ -360,7 +360,10 @@ data class PuertaBoletoBuscado(
      * «Entró a las 7:42 p. m. por Puerta Norte» o «Salió a las 9:10 p. m. por Puerta Sur»: lo que el portero necesita para
      * decidir con «ya entró» sin adivinar. Sin datos del servidor, `null` (la pastilla «Ya entró» ya lo dice).
      */
-    val movimiento: String? get() = textoDeMovimiento(estado, entroEn, puertaDeEntrada, ultimoMovimiento)
+    val movimiento: String? get() = movimientoEn(null)
+
+    /** Igual que [movimiento], con la hora en la zona del recinto de la función (null = México). */
+    fun movimientoEn(zona: String?): String? = textoDeMovimiento(estado, entroEn, puertaDeEntrada, ultimoMovimiento, zona)
 
     /** El API compara este nombre (sin mayúsculas) con lo que escribe quien está en la puerta. */
     val nombreParaConfirmar: String get() = titular.orEmpty()
@@ -412,10 +415,16 @@ data class MovimientoDeBoleto(val accion: String, val cuando: String?, val puert
  * «Entró a las 19:42 por Puerta Norte». Si el último movimiento fue una salida: «Salió a las 21:10 por Puerta Sur».
  * Solo habla de boletos que ya se usaron (`USED`); con un boleto sin usar no hay nada que contar.
  */
-internal fun textoDeMovimiento(estado: String, entroEn: String?, puertaDeEntrada: String?, ultimo: MovimientoDeBoleto?): String? {
+internal fun textoDeMovimiento(
+    estado: String,
+    entroEn: String?,
+    puertaDeEntrada: String?,
+    ultimo: MovimientoDeBoleto?,
+    zona: String? = null,
+): String? {
     if (!estado.equals("USED", ignoreCase = true)) return null
     fun frase(verbo: String, iso: String?, puerta: String?): String? {
-        val hora = milisDeIso(iso)?.let { Hora12.formato24(it, FormatoEquipo.zonaMx()) }
+        val hora = milisDeIso(iso)?.let { Hora12.formato24(it, ZonaDelEvento.zona(zona)) }
         val donde = puerta?.trim()?.takeIf { it.isNotEmpty() }?.let { " por $it" }.orEmpty()
         return when {
             hora != null -> "$verbo a las $hora$donde"

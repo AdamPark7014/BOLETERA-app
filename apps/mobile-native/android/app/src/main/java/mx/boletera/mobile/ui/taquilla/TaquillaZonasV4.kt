@@ -377,7 +377,7 @@ internal fun SelectorDeFuncionV4(funcion: PosFuncion, puedeCambiar: Boolean, com
         relleno = PaddingValues(horizontal = 12.dp, vertical = if (compacta) 8.dp else 12.dp),
     ) {
         Row(Modifier.heightIn(min = if (compacta) 48.dp else 64.dp), verticalAlignment = Alignment.CenterVertically) {
-            PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = if (compacta) 40.dp else 52.dp, color = V4Oro.C400, conFecha = false)
+            PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = if (compacta) 40.dp else 52.dp, color = V4Oro.C400, conFecha = false, zona = funcion.zona)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -404,7 +404,7 @@ internal fun SelectorDeFuncionV4(funcion: PosFuncion, puedeCambiar: Boolean, com
 @Composable
 internal fun FilaDeFuncionV4(funcion: PosFuncion, activa: Boolean, onClick: () -> Unit) {
     val c = LocalV4.current
-    val momento = momentoDeFuncion(funcion.inicio)
+    val momento = momentoDeFuncion(funcion.inicio, zona = funcion.zona)
     val detalle = detalleDeFuncion(funcion)
     Row(
         Modifier
@@ -415,7 +415,7 @@ internal fun FilaDeFuncionV4(funcion: PosFuncion, activa: Boolean, onClick: () -
             .padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 52.dp, color = V4Oro.C400, conFecha = false)
+        PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 52.dp, color = V4Oro.C400, conFecha = false, zona = funcion.zona)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             momento.etiqueta?.let {

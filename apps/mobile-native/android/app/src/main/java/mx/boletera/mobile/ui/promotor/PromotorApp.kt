@@ -539,12 +539,12 @@ private fun ConEvento(
                             .padding(horizontal = Esp.Margen, vertical = Esp.S),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        PosterDeEvento(e.imagen, e.titulo, e.empieza, ancho = 48.dp, color = VerdePromotor, conFecha = false)
+                        PosterDeEvento(e.imagen, e.titulo, e.empieza, ancho = 48.dp, color = VerdePromotor, conFecha = false, zona = e.zona)
                         Spacer(Modifier.width(Esp.M))
                         Column(Modifier.weight(1f)) {
                             Texto(e.titulo, peso = FontWeight.SemiBold, maxLineas = 2)
                             Texto(
-                                listOf(FormatoEquipo.fechaEvento24(e.empieza), "${FormatoEquipo.pctTexto(e.porcentaje).replace(' ', '\u00A0')}\u00A0vendido")
+                                listOf(FormatoEquipo.fechaEvento24ConZona(e.empieza, e.zona), "${FormatoEquipo.pctTexto(e.porcentaje).replace(' ', '\u00A0')}\u00A0vendido")
                                     .filter { it.isNotBlank() }.joinToString(" · "),
                                 color = piel.tintaSuave,
                                 tam = 14.sp,
@@ -612,7 +612,7 @@ private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, margen:
     val c = LocalV4.current
     val puedeCambiar = total > 1
     val ahora = System.currentTimeMillis()
-    val cuando = listOf(FormatoEquipo.fechaEvento24(evento.empieza), FormatoEquipo.cuandoEmpieza(evento.empieza, ahora))
+    val cuando = listOf(FormatoEquipo.fechaEvento24ConZona(evento.empieza, evento.zona), FormatoEquipo.cuandoEmpieza(evento.empieza, ahora, evento.zona))
         .filter { it.isNotBlank() }.joinToString(" · ")
     V4Tarjeta(
         Modifier.then(if (margen) Modifier.padding(horizontal = Esp.Margen, vertical = Esp.S) else Modifier).fillMaxWidth(),
@@ -622,7 +622,7 @@ private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, margen:
         relleno = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(Modifier.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            PosterDeEvento(evento.imagen, evento.titulo, evento.empieza, ancho = 54.dp, color = VerdePromotor, conFecha = false)
+            PosterDeEvento(evento.imagen, evento.titulo, evento.empieza, ancho = 54.dp, color = VerdePromotor, conFecha = false, zona = evento.zona)
             Spacer(Modifier.width(Esp.M))
             Column(Modifier.weight(1f)) {
                 Text(evento.titulo, color = c.tx, style = V4Letra.Strong.copy(fontSize = 17.sp, lineHeight = 23.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)

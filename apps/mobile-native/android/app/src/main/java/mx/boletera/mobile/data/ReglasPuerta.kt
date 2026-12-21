@@ -176,14 +176,27 @@ fun aforoDentro(servidor: Int?, recordado: Int?, ajusteLocal: Int): Int? =
 // ───────────────────────── Lo que la puerta recuerda ─────────────────────────
 
 /** La función elegida, con lo que hace falta para nombrarla aunque no haya señal para volver a pedirla. */
-data class FuncionRecordada(val id: String, val titulo: String, val inicio: String?, val recinto: String?) {
-    fun enLinea(): String = listOf(id, titulo, inicio.orEmpty(), recinto.orEmpty()).joinToString("\u001F")
+data class FuncionRecordada(
+    val id: String,
+    val titulo: String,
+    val inicio: String?,
+    val recinto: String?,
+    /** Zona horaria de la función: sin señal, la hora y «hora de Cancún» se siguen diciendo en la del recinto. Va al final: las líneas viejas se leen. */
+    val zona: String? = null,
+) {
+    fun enLinea(): String = listOf(id, titulo, inicio.orEmpty(), recinto.orEmpty(), zona.orEmpty()).joinToString("\u001F")
 
     companion object {
         fun deLinea(linea: String?): FuncionRecordada? {
             val p = linea?.split('\u001F') ?: return null
             if (p.size < 2 || p[0].isBlank() || p[1].isBlank()) return null
-            return FuncionRecordada(p[0], p[1], p.getOrNull(2)?.takeIf { it.isNotBlank() }, p.getOrNull(3)?.takeIf { it.isNotBlank() })
+            return FuncionRecordada(
+                p[0],
+                p[1],
+                p.getOrNull(2)?.takeIf { it.isNotBlank() },
+                p.getOrNull(3)?.takeIf { it.isNotBlank() },
+                p.getOrNull(4)?.takeIf { it.isNotBlank() },
+            )
         }
     }
 }

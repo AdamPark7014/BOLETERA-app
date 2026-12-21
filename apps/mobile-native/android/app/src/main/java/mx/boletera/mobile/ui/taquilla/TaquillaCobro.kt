@@ -310,7 +310,7 @@ private fun EncabezadoDelTotal(vm: TaquillaViewModel, cot: Cotizacion.Lista, mos
         Row(verticalAlignment = Alignment.CenterVertically) {
             // El cartel del evento (diseño 08), el mismo de «Elegir función»; sin función, el ícono de boletos.
             if (funcion != null) {
-                PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 48.dp, color = mx.boletera.mobile.ui.v4.V4Oro.C400, conFecha = false)
+                PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 48.dp, color = mx.boletera.mobile.ui.v4.V4Oro.C400, conFecha = false, zona = funcion.zona)
             } else {
                 V4IconoModulo("boletos", tam = 44.dp)
             }

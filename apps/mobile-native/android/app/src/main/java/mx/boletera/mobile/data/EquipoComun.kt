@@ -210,10 +210,18 @@ object FormatoEquipo {
         return if (TimeZone.getDefault().getOffset(ms) == mx.getOffset(ms)) hora else "$hora (hora de CDMX)"
     }
 
-    /** «sáb 14 dic · 20:00» en hora de México (24 h); vacío si no hay fecha. */
-    fun fechaEvento24(iso: String?): String {
+    /** «sáb 14 dic · 20:00» en hora de México (24 h), o en la zona del recinto si se da `zonaId`; vacío si no hay fecha. */
+    fun fechaEvento24(iso: String?, zonaId: String? = null): String {
         val ms = parseInstante(iso) ?: return ""
-        return sinPuntos(formato("EEE d MMM '·'", zona()).format(ms)) + " " + hora24(ms, zona())
+        val z = if (zonaId == null) zona() else ZonaDelEvento.zona(zonaId)
+        return sinPuntos(formato("EEE d MMM '·'", z).format(ms)) + " " + hora24(ms, z)
+    }
+
+    /** Igual, con «· hora de Cancún» solo si el reloj del recinto no es el de Ciudad de México (Monterrey y Mérida no lo llevan). */
+    fun fechaEvento24ConZona(iso: String?, zonaId: String?): String {
+        val base = fechaEvento24(iso, zonaId)
+        val nota = parseInstante(iso)?.let { ZonaDelEvento.etiqueta(zonaId, it) }
+        return if (base.isEmpty() || nota == null) base else "$base · $nota"
     }
 
     /** «dom 13 dic · 11:05»: cuándo pasó algo (una orden) en hora de México, en 24 h; vacío si no hay fecha. */
@@ -278,6 +286,6 @@ object FormatoEquipo {
     }
 
     /** «hoy», «mañana», «en 2 días» según el calendario de México; vacío si no hay fecha. */
-    fun cuandoEmpieza(iso: String?, ahora: Long): String =
-        diasDeCalendarioHasta(iso, ahora)?.let { cuandoEmpieza(it) } ?: ""
+    fun cuandoEmpieza(iso: String?, ahora: Long, zonaId: String? = null): String =
+        diasDeCalendarioHasta(iso, ahora, zonaId)?.let { cuandoEmpieza(it) } ?: ""
 }

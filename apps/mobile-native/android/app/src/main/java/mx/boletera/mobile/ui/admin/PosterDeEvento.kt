@@ -51,9 +51,9 @@ internal const val RELACION_DEL_POSTER = 3f / 4f
 /** Cuánto de ancho pide la imagen: dos veces lo que se pinta (pantallas de alta densidad), sin pasarse de lo útil. */
 internal fun anchoPedidoDelPoster(anchoPx: Float): Int = (anchoPx * 2f).roundToInt().coerceIn(240, 720)
 
-/** La etiqueta de fecha del póster: «13 DIC», en hora de México; null si el evento no tiene fecha. */
-internal fun etiquetaDeFechaDelPoster(empieza: String?): String? =
-    FormatoEquipo.diaYMes(empieza)?.let { (dia, mes) -> "$dia $mes" }
+/** La etiqueta de fecha del póster: «13 DIC», en hora de México o en la zona del recinto (`zona`); null si el evento no tiene fecha. */
+internal fun etiquetaDeFechaDelPoster(empieza: String?, zona: String? = null): String? =
+    FormatoEquipo.diaYMes(empieza, zona)?.let { (dia, mes) -> "$dia $mes" }
 
 /**
  * El póster del evento en miniatura (3:4) con su fecha como etiqueta abajo. La imagen se carga con la caché de Coil
@@ -72,13 +72,15 @@ internal fun PosterDeEvento(
     color: Color = MoradoEventos,
     /** false en las miniaturas muy chicas, donde la fecha ya va escrita al lado y la etiqueta no cabría. */
     conFecha: Boolean = true,
+    /** Zona del recinto (`timezone` del evento): el día de la etiqueta es el de allá. Null = México, como siempre. */
+    zona: String? = null,
 ) {
     val piel = LocalPiel.current
     val contexto = LocalContext.current
     val densidad = LocalDensity.current
     val anchoPx = remember(ancho, densidad) { anchoPedidoDelPoster(with(densidad) { ancho.toPx() }) }
     val final = remember(url, anchoPx) { urlImagen(url, BuildConfig.WEB_BASE_URL, anchoPx) }
-    val etiqueta = remember(empieza) { etiquetaDeFechaDelPoster(empieza) }
+    val etiqueta = remember(empieza, zona) { etiquetaDeFechaDelPoster(empieza, zona) }
     val forma = RoundedCornerShape(if (ancho < 56.dp) 10.dp else Radio.Campo)
     var estado by remember(final) { mutableStateOf<AsyncImagePainter.State?>(null) }
     val tinta = colorDeTextoSobreTinte(color, piel.oscura)

@@ -264,6 +264,11 @@ data class PosFuncion(
     val tipos: List<BuyerType>,
     /** El arte del evento (`image`), si `taquilla/events` lo manda: la miniatura de «Elegir función». Hoy el servidor no lo manda. */
     val imagen: String? = null,
+    /**
+     * Zona horaria de la función (`timezone` del evento; si no, `venue.timezone`): la hora se dice en la de su recinto y «Hoy» es su
+     * día. Null (API anterior o un teléfono sin señal que no la recuerda) = Ciudad de México, como hasta ahora.
+     */
+    val zona: String? = null,
 )
 
 data class PosTerminal(val id: String, val nombre: String)
@@ -438,6 +443,7 @@ internal fun parsePosFunciones(raw: String): List<PosFuncion> {
             }.sortedWith(compareBy<PosOferta> { it.precio }.thenBy { it.nombre.lowercase() }),
             tipos = parseBuyerTypes(e.optJSONArray("buyerTypes")),
             imagen = e.optStringOrNull("image") ?: e.optStringOrNull("bannerImage"),
+            zona = e.optStringOrNull("timezone") ?: e.optJSONObject("venue")?.optStringOrNull("timezone"),
         )
     }.sortedBy { milisDeIso(it.inicio) ?: Long.MAX_VALUE }
 }
@@ -987,6 +993,12 @@ fun esDeHoyEnMexico(iso: String?, ahoraMs: Long = System.currentTimeMillis()): B
     return f.format(java.util.Date(ms)) == f.format(java.util.Date(ahoraMs))
 }
 
+/** ¿La fecha ISO cae en el mismo día que `ahoraMs` en la zona del recinto de la función? Sin zona, el día de México. */
+fun esDeHoyEnZona(iso: String?, zona: String?, ahoraMs: Long = System.currentTimeMillis()): Boolean {
+    val ms = milisDeIso(iso) ?: return true
+    return ZonaDelEvento.diaIso(ms, zona) == ZonaDelEvento.diaIso(ahoraMs, zona)
+}
+
 /** «Turno desde las 11:22» (24 h, como el diseño v4) si es de hoy; «Turno desde vie 11 dic 11:22 a. m.» si no. */
 fun etiquetaDeTurno(iso: String?, ahoraMs: Long = System.currentTimeMillis()): String {
     val ms = milisDeIso(iso) ?: return "Turno abierto"
@@ -1220,12 +1232,15 @@ enum class MomentoFuncion(val etiqueta: String?) {
     PASADA(null),
 }
 
-/** «En curso» si ya empezó hace menos de 6 h; «Hoy» si es del día de hoy en México; si no, próxima o pasada. */
-fun momentoDeFuncion(inicioIso: String?, ahoraMs: Long = System.currentTimeMillis()): MomentoFuncion {
+/**
+ * «En curso» si ya empezó hace menos de 6 h; «Hoy» si es del día de hoy en el recinto de la función (`zona`; sin ella, México);
+ * si no, próxima o pasada. A las 23:00 en Tijuana la función de esa noche sigue siendo «Hoy» aunque en Ciudad de México ya sea mañana.
+ */
+fun momentoDeFuncion(inicioIso: String?, ahoraMs: Long = System.currentTimeMillis(), zona: String? = null): MomentoFuncion {
     val ms = milisDeIso(inicioIso) ?: return MomentoFuncion.PROXIMA
     return when {
         ms <= ahoraMs && ahoraMs - ms <= HORAS_FUNCION_EN_CURSO * 3600_000L -> MomentoFuncion.EN_CURSO
-        esDeHoyEnMexico(inicioIso, ahoraMs) -> MomentoFuncion.HOY
+        esDeHoyEnZona(inicioIso, zona, ahoraMs) -> MomentoFuncion.HOY
         ms > ahoraMs -> MomentoFuncion.PROXIMA
         else -> MomentoFuncion.PASADA
     }
@@ -1235,7 +1250,7 @@ fun momentoDeFuncion(inicioIso: String?, ahoraMs: Long = System.currentTimeMilli
 fun ordenarFuncionesParaElegir(funciones: List<PosFuncion>, ahoraMs: Long = System.currentTimeMillis()): List<PosFuncion> =
     funciones.sortedWith(
         compareBy<PosFuncion> {
-            when (momentoDeFuncion(it.inicio, ahoraMs)) {
+            when (momentoDeFuncion(it.inicio, ahoraMs, it.zona)) {
                 MomentoFuncion.EN_CURSO -> 0
                 MomentoFuncion.HOY -> 1
                 MomentoFuncion.PROXIMA -> 2

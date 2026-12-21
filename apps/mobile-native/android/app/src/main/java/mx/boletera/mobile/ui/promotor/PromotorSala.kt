@@ -115,7 +115,7 @@ private fun ElegirEventoDeSala(eventos: List<EventoLista>, alElegir: (String) ->
             DatosFila(
                 titulo = e.titulo,
                 icono = Ph.ChatCircle,
-                subtitulo = listOfNotNull(FormatoEquipo.fechaEvento24(e.empieza).takeIf { it.isNotBlank() }, e.sede).joinToString(" · ").ifBlank { null },
+                subtitulo = listOfNotNull(FormatoEquipo.fechaEvento24ConZona(e.empieza, e.zona).takeIf { it.isNotBlank() }, e.sede).joinToString(" · ").ifBlank { null },
                 onClick = { alElegir(e.id) },
             )
         },

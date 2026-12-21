@@ -313,7 +313,7 @@ private fun RitmoDeVenta(r: ResumenEvento) {
     // La curva por hora solo existe si el API ya manda `hourly` y hay algo que dibujar; si no, la tarjeta queda como siempre.
     val curva = remember(r) { curvaDeRitmo(r.porHora) }
     val ahora = System.currentTimeMillis()
-    val cuando = FormatoEquipo.cuandoEmpieza(r.empieza, ahora)
+    val cuando = FormatoEquipo.cuandoEmpieza(r.empieza, ahora, r.zona)
     Carta {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Texto("Ritmo de venta", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -517,7 +517,7 @@ private fun AccionesDeVentas(r: ResumenEvento, promotor: PromotorApi, snackbar: 
             "Compartir evento",
             {
                 val slug = r.slug
-                val cuando = FormatoEquipo.fechaEvento24(r.empieza)
+                val cuando = FormatoEquipo.fechaEvento24ConZona(r.empieza, r.zona)
                 val texto = listOf(r.titulo, cuando, r.lugar).filter { it.isNotBlank() }.joinToString(" · ") +
                     (if (slug != null) "\n" + eventShareUrl(BuildConfig.WEB_BASE_URL, slug) else "")
                 compartirTexto(contexto, r.titulo, texto)

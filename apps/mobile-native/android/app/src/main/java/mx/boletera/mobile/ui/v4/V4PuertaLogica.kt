@@ -51,21 +51,32 @@ fun hora24(ms: Long, zona: java.util.TimeZone): String {
     return String.format(java.util.Locale.US, "%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
 }
 
-/** «04:25» en hora de México (24 h); vacío si el texto no es una fecha. */
-fun horaCorta24(iso: String?): String {
+/** «04:25» en hora de México (24 h), o en la zona del recinto de la función (`zonaId`); vacío si el texto no es una fecha. */
+fun horaCorta24(iso: String?, zonaId: String? = null): String {
     val ms = mx.boletera.mobile.data.milisDeIso(iso) ?: return ""
-    return hora24(ms, mx.boletera.mobile.data.FormatoEquipo.zonaMx())
+    return hora24(ms, mx.boletera.mobile.data.ZonaDelEvento.zona(zonaId))
 }
 
-/** «lun 21 dic · 04:25» en hora de México (24 h); vacío si el texto no es una fecha. */
-fun fechaCorta24(iso: String?): String {
+/** «hora de Cancún» si el reloj del recinto de la función no es el de Ciudad de México; null si lo es (Monterrey, Mérida…). */
+fun notaDeZonaDeFuncion(iso: String?, zonaId: String?): String? =
+    mx.boletera.mobile.data.milisDeIso(iso)?.let { mx.boletera.mobile.data.ZonaDelEvento.etiqueta(zonaId, it) }
+
+/** «lun 21 dic · 04:25» en hora de México (24 h), o en la zona del recinto (`zonaId`); vacío si el texto no es una fecha. */
+fun fechaCorta24(iso: String?, zonaId: String? = null): String {
     val ms = mx.boletera.mobile.data.milisDeIso(iso) ?: return ""
-    val zona = mx.boletera.mobile.data.FormatoEquipo.zonaMx()
+    val zona = mx.boletera.mobile.data.ZonaDelEvento.zona(zonaId)
     val dia = java.text.SimpleDateFormat("EEE d MMM", java.util.Locale("es", "MX"))
         .apply { timeZone = zona }
         .format(java.util.Date(ms))
         .replace(".", "")
     return "$dia · ${hora24(ms, zona)}"
+}
+
+/** «lun 21 dic · 21:00 · hora de Cancún»: la fecha del recinto y, solo fuera de la hora de Ciudad de México, la nota. */
+fun fechaCorta24ConNota(iso: String?, zonaId: String?): String {
+    val base = fechaCorta24(iso, zonaId)
+    val nota = notaDeZonaDeFuncion(iso, zonaId)
+    return if (base.isBlank() || nota == null) base else "$base · $nota"
 }
 
 /**
@@ -77,7 +88,7 @@ fun partirFuncionesParaElegir(
     ahoraMs: Long = System.currentTimeMillis(),
 ): Pair<mx.boletera.mobile.data.PosFuncion?, List<mx.boletera.mobile.data.PosFuncion>> {
     val primera = ordenadas.firstOrNull() ?: return null to emptyList()
-    val momento = mx.boletera.mobile.data.momentoDeFuncion(primera.inicio, ahoraMs)
+    val momento = mx.boletera.mobile.data.momentoDeFuncion(primera.inicio, ahoraMs, primera.zona)
     val esDeHoy = momento == mx.boletera.mobile.data.MomentoFuncion.EN_CURSO || momento == mx.boletera.mobile.data.MomentoFuncion.HOY
     return if (esDeHoy) primera to ordenadas.drop(1) else null to ordenadas
 }

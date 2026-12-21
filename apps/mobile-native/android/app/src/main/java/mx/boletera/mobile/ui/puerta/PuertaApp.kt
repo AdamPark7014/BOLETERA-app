@@ -74,7 +74,7 @@ import mx.boletera.mobile.ui.v4.EsquemaDeEscaner
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.esquemaDeEscaner
 import mx.boletera.mobile.ui.v4.partirFuncionesParaElegir
-import mx.boletera.mobile.ui.v4.fechaCorta24
+import mx.boletera.mobile.ui.v4.fechaCorta24ConNota
 import mx.boletera.mobile.ui.v4.V4Oro
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.admin.PosterDeEvento
@@ -455,7 +455,7 @@ private fun FuncionElegida(vm: PuertaViewModel, modifier: Modifier = Modifier, s
             )
             if (ReglasFuncion.conDetalle(escala) && !acostado) {
                 val detalle = listOfNotNull(
-                    fechaCorta24(funcion?.inicio).takeIf { it.isNotBlank() },
+                    fechaCorta24ConNota(funcion?.inicio, funcion?.zona).takeIf { it.isNotBlank() },
                     funcion?.recinto?.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
                 if (detalle.isNotEmpty()) Text(detalle, color = c.tx2, style = V4Letra.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -779,11 +779,11 @@ private fun ElegirFuncion(vm: PuertaViewModel, enLinea: Boolean, iniciales: Stri
 @Composable
 private fun TarjetaFuncionDestacada(funcion: PosFuncion, onClick: () -> Unit) {
     val c = LocalV4.current
-    val momento = momentoDeFuncion(funcion.inicio)
-    val detalle = listOfNotNull(fechaCorta24(funcion.inicio).takeIf { it.isNotBlank() }, funcion.recinto?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    val momento = momentoDeFuncion(funcion.inicio, zona = funcion.zona)
+    val detalle = listOfNotNull(fechaCorta24ConNota(funcion.inicio, funcion.zona).takeIf { it.isNotBlank() }, funcion.recinto?.takeIf { it.isNotBlank() }).joinToString(" · ")
     V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onClick, relleno = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
-            PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 96.dp, color = V4Oro.C400, conFecha = true)
+            PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 96.dp, color = V4Oro.C400, conFecha = true, zona = funcion.zona)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 momento.etiqueta?.let {
@@ -820,10 +820,10 @@ private fun TarjetaFuncionDestacada(funcion: PosFuncion, onClick: () -> Unit) {
 @Composable
 private fun FilaFuncionCompacta(funcion: PosFuncion, onClick: () -> Unit) {
     val c = LocalV4.current
-    val detalle = listOfNotNull(fechaCorta24(funcion.inicio).takeIf { it.isNotBlank() }, funcion.recinto?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    val detalle = listOfNotNull(fechaCorta24ConNota(funcion.inicio, funcion.zona).takeIf { it.isNotBlank() }, funcion.recinto?.takeIf { it.isNotBlank() }).joinToString(" · ")
     V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RLg, onClick = onClick, relleno = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
         Row(Modifier.heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
-            PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 44.dp, color = V4Oro.C400, conFecha = false)
+            PosterDeEvento(funcion.imagen, funcion.titulo, funcion.inicio, ancho = 44.dp, color = V4Oro.C400, conFecha = false, zona = funcion.zona)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(funcion.titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)

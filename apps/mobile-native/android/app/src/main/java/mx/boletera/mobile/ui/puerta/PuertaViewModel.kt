@@ -284,12 +284,12 @@ class PuertaViewModel(
     /** La función elegida: de la lista que bajó o, si no hay (sin señal), la que el teléfono recuerda. */
     fun funcionActual(): PosFuncion? =
         (funciones as? CargaPersonal.Listo)?.datos?.firstOrNull { it.id == eventoId }
-            ?: recordada?.takeIf { it.id == eventoId }?.let { PosFuncion(it.id, it.titulo, it.inicio, it.recinto, emptyList(), emptyList()) }
+            ?: recordada?.takeIf { it.id == eventoId }?.let { PosFuncion(it.id, it.titulo, it.inicio, it.recinto, emptyList(), emptyList(), zona = it.zona) }
 
     /** Guarda el nombre de la función elegida para poder enseñarlo sin señal. */
     private fun recordarFuncion() {
         val f = (funciones as? CargaPersonal.Listo)?.datos?.firstOrNull { it.id == eventoId } ?: return
-        val r = FuncionRecordada(f.id, f.titulo, f.inicio, f.recinto)
+        val r = FuncionRecordada(f.id, f.titulo, f.inicio, f.recinto, f.zona)
         if (r != recordada) {
             recordada = r
             local.guardarFuncionRecordada(userId, r)
