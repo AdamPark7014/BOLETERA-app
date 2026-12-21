@@ -236,6 +236,8 @@ data class PosOferta(
     /** Boletos libres; null = el servidor no lo dijo. */
     val libres: Int?,
     val disponible: Boolean,
+    /** `zone` del API: con ella el plano del recinto une cada sección con su zona (`section.slug == zone`). */
+    val zona: String? = null,
 ) {
     val agotada: Boolean get() = !disponible || (libres != null && libres <= 0)
 }
@@ -356,12 +358,19 @@ data class PosVenta(
     val codigoPromo: String = "",
     /** Nombre, correo y celular del comprador (opcionales). No entran en la firma: son la misma venta. */
     val comprador: PosComprador = PosComprador(),
+    /**
+     * Lugar exacto: los ids de asiento que se eligieron en el plano o en la lista. Vacío = se vende por zona y cantidad. Con
+     * asientos, `cantidad` es la de asientos y el servidor los aparta o los consume de los apartados (`seatIds`).
+     */
+    val asientos: List<String> = emptyList(),
 ) {
     /** Dos ventas con la misma firma son la misma venta: reutilizan su `clientSaleId`. */
     fun firma(): String =
         "$eventId|$offerId|$cantidad|${metodo.name}|" +
             tipos.filterValues { it > 0 }.toSortedMap().entries.joinToString(",") { "${it.key}=${it.value}" } +
-            "|mx=${efectivoMixto ?: ""}|c=$cortesia|p=$codigoPromo"
+            "|mx=${efectivoMixto ?: ""}|c=$cortesia|p=$codigoPromo" +
+            // Otros asientos son otra venta: no reutilizan el `clientSaleId` de la anterior.
+            if (asientos.isEmpty()) "" else "|s=${asientos.sorted().joinToString(",")}"
 }
 
 // ───────────────────────── Lectura de respuestas ─────────────────────────
@@ -388,6 +397,7 @@ internal fun parsePosFunciones(raw: String): List<PosFuncion> {
                     precio = o.optDouble("basePrice", 0.0).let { if (it.isNaN()) 0.0 else it },
                     libres = o.optIntOrNull("remainingQuantity"),
                     disponible = if (o.has("isAvailable") && !o.isNull("isAvailable")) o.optBoolean("isAvailable", true) else true,
+                    zona = o.optStringOrNull("zone"),
                 )
             }.sortedWith(compareBy<PosOferta> { it.precio }.thenBy { it.nombre.lowercase() }),
             tipos = parseBuyerTypes(e.optJSONArray("buyerTypes")),
@@ -592,6 +602,8 @@ internal fun cuerpoDeCobro(
     if (tipos.length() > 0) datos.put("buyerTypes", tipos)
     // T8: los lugares que se apartaron al abrir el cobro; la orden los consume en vez de apartar otros.
     if (holdIds.isNotEmpty()) datos.put("holdIds", JSONArray(holdIds))
+    // Lugar exacto: los asientos elegidos; si los apartados ya vencieron, el servidor aparta estos mismos y no otros.
+    if (venta.asientos.isNotEmpty()) datos.put("seatIds", JSONArray(venta.asientos))
     // T2: el comprador, si lo dieron. Lo vacío no se manda.
     agregarComprador(datos, venta.comprador)
     return JSONObject()
@@ -752,10 +764,32 @@ class TaquillaApi(private val api: ApiClient) {
     }
 
     /** T8: aparta los lugares de la venta. 409 si otro aparato ya los tiene. */
-    suspend fun apartar(terminalId: String, sessionId: String, eventId: String, offerId: String, cantidad: Int): PosApartado {
-        val raw = api.post("taquilla/holds", TaquillaApartados.cuerpoApartar(terminalId, sessionId, eventId, offerId, cantidad))
+    suspend fun apartar(
+        terminalId: String,
+        sessionId: String,
+        eventId: String,
+        offerId: String,
+        cantidad: Int,
+        asientos: List<String> = emptyList(),
+    ): PosApartado {
+        val raw = api.post("taquilla/holds", TaquillaApartados.cuerpoApartar(terminalId, sessionId, eventId, offerId, cantidad, asientos))
         return TaquillaApartados.apartadoDe(raw, System.currentTimeMillis())
             ?: throw ApiException(0, "El servidor no apartó los lugares.")
+    }
+
+    /**
+     * `GET inventory/{eventId}/map`: el `snapshotData` del plano tal como llega (puede pesar varios MB; se lee fuera del hilo
+     * principal con `parseMapaRecinto`). Un evento sin plano responde 404. Es público: no lleva sesión.
+     */
+    suspend fun planoDelEvento(eventId: String): String = api.get("inventory/${urlSegura(eventId)}/map", auth = false)
+
+    /** Una página del estado de los asientos (`GET inventory/{eventId}/seats`, hasta 5,000 por página). */
+    suspend fun paginaDeAsientos(eventId: String, cursor: String? = null, limite: Int = 5000): PaginaAsientos {
+        val q = buildString {
+            append("inventory/${urlSegura(eventId)}/seats?limit=$limite")
+            if (!cursor.isNullOrBlank()) append("&cursor=${urlSegura(cursor)}")
+        }
+        return parsePaginaAsientos(api.get(q, auth = false))
     }
 
     /** Devuelve los lugares apartados. Un fallo no se enseña: el servidor los libera solo al vencer. */

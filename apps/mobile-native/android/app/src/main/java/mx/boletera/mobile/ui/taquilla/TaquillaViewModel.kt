@@ -16,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mx.boletera.mobile.data.*
+import mx.boletera.mobile.ui.mapa.AsientoElegido
 import java.util.UUID
 
 /** Total que cobrará el servidor para la venta armada en pantalla. */
@@ -68,6 +69,9 @@ class TaquillaViewModel(
     private val api = TaquillaApi(apiClient)
     private val local = TaquillaLocal(contexto)
 
+    /** Lugar exacto: el plano, el estado de los asientos y lo que se va eligiendo (ver `TaquillaLugarEstado.kt`). */
+    val lugar = LugarEstado(viewModelScope, api)
+
     val userId: String = session.userId().orEmpty()
     val organizationId: String? = session.organizationId()
 
@@ -111,6 +115,13 @@ class TaquillaViewModel(
     var zonaId by mutableStateOf<String?>(null)
         private set
     var cantidad by mutableIntStateOf(1)
+        private set
+
+    /**
+     * Lugar exacto: los asientos que el cajero eligió en el plano o la lista. Vacío = se vende por zona y cantidad. Con asientos,
+     * la cantidad es la de asientos (no se cambia con el contador) y todos son de la zona elegida.
+     */
+    var asientos by mutableStateOf<List<AsientoElegido>>(emptyList())
         private set
     var tipos by mutableStateOf<Map<String, Int>>(emptyMap())
         private set
@@ -422,9 +433,11 @@ class TaquillaViewModel(
                     val f = lista.first { it.id == funcionId }
                     if (zonaId != null && f.ofertas.none { it.id == zonaId && !it.agotada }) {
                         zonaId = null
+                        asientos = emptyList()
                         cotizacion = Cotizacion.Nada
                     }
                     cotizar()
+                    precargarLugar()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -450,15 +463,19 @@ class TaquillaViewModel(
         val vendibles = f.ofertas.filter { !it.agotada }
         zonaId = vendibles.singleOrNull()?.id
         cantidad = 1
+        asientos = emptyList()
         tipos = emptyMap()
         limpiarExtrasDeVenta()
         cotizar()
+        precargarLugar()
     }
 
     fun elegirZona(id: String) {
         if (zonaId == id) return
         zonaId = id
         tipos = emptyMap()
+        // Los asientos son de UNA zona: al cambiar de zona se sueltan y la venta vuelve a zona y cantidad.
+        asientos = LugarExacto.deLaZona(asientos, id)
         recortarCantidad()
         // El código de descuento valía para la zona anterior: se vuelve a pedir.
         codigoPromo = ""
@@ -481,10 +498,17 @@ class TaquillaViewModel(
     }
 
     fun cambiarCantidad(delta: Int) {
+        // Con lugar exacto la cantidad es la de asientos: para cambiarla se cambian los asientos.
+        if (asientos.isNotEmpty()) return
         val nueva = (cantidad + delta).coerceIn(1, maximoDeBoletos())
         if (nueva == cantidad) return
         cantidad = nueva
-        // Al bajar, los boletos con descuento no pueden pasar de la cantidad.
+        recortarTipos()
+        cotizar()
+    }
+
+    /** Al bajar la cantidad, los boletos con descuento no pueden pasar de ella. */
+    private fun recortarTipos() {
         var exceso = tipos.values.sum() - cantidad
         if (exceso > 0) {
             val ajustado = tipos.toMutableMap()
@@ -496,11 +520,10 @@ class TaquillaViewModel(
             }
             tipos = ajustado.filterValues { it > 0 }
         }
-        cotizar()
     }
 
     private fun recortarCantidad() {
-        cantidad = cantidad.coerceIn(1, maximoDeBoletos())
+        cantidad = if (asientos.isNotEmpty()) asientos.size else cantidad.coerceIn(1, maximoDeBoletos())
     }
 
     /** Lo que alcanza en la zona; sin dato del servidor, un tope sensato por venta. */
@@ -691,6 +714,7 @@ class TaquillaViewModel(
             pinGerente = c?.pin.orEmpty(),
             codigoPromo = if (c == null) codigoPromo else "",
             comprador = comprador,
+            asientos = LugarExacto.ids(asientos),
         )
     }
 
@@ -982,6 +1006,12 @@ class TaquillaViewModel(
                         perderTurno(if (yaCobroLaTerminal) TurnoDeCaja.SIN_TURNO_TARJETA else TurnoDeCaja.SIN_TURNO)
                         null
                     }
+                    // Lugar exacto: otro aparato ganó uno de los asientos. No hay orden; se vuelve a elegir (el siguiente intento es otra venta).
+                    TaquillaApartados.esOcupado(e) && venta.asientos.isNotEmpty() -> {
+                        intento = null
+                        volverAElegirLugar(LugarExacto.AVISO_GANADO_POR_OTRO)
+                        null
+                    }
                     // Los lugares apartados vencieron o ya no existen: se vuelven a apartar y se cobra otra vez (T8).
                     TaquillaApartados.esApartadoVencido(e) -> {
                         apartarLugares()
@@ -1027,6 +1057,7 @@ class TaquillaViewModel(
         verificando = false
         errorCobro = null
         liberarLugares()
+        lugar.cerrar()
         avisoSinTurno = mensaje
         funciones = CargaPersonal.Cargando
         resumen = CargaPersonal.Cargando
@@ -1042,6 +1073,7 @@ class TaquillaViewModel(
         exito = null
         envio = null
         cantidad = 1
+        asientos = emptyList()
         tipos = emptyMap()
         limpiarExtrasDeVenta()
         recortarCantidad()
@@ -1082,15 +1114,17 @@ class TaquillaViewModel(
         apartarJob?.cancel()
         apartado = EstadoApartado.Apartando
         val n = cantidad
+        // Lugar exacto: se apartan ESOS asientos (y se vuelven a apartar los mismos al renovar), no «n» cualquiera de la zona.
+        val ids = LugarExacto.ids(asientos)
         apartarJob = viewModelScope.launch {
-            if (!pedirApartado(t.id, s.sessionId, f, z, n)) return@launch
+            if (!pedirApartado(t.id, s.sessionId, f, z, n, ids)) return@launch
             while (hojaCobro) {
                 val ahora = System.currentTimeMillis()
                 relojApartadoMs = ahora
                 val a = apartado.activo ?: break
                 if (!cobrando && TaquillaApartados.debeRenovar(a, ahora)) {
                     withContext(NonCancellable) { api.liberar(a.holdIds) }
-                    if (!pedirApartado(t.id, s.sessionId, f, z, n)) break
+                    if (!pedirApartado(t.id, s.sessionId, f, z, n, ids)) break
                 }
                 delay(1000)
             }
@@ -1098,10 +1132,17 @@ class TaquillaViewModel(
     }
 
     /** Aparta. Devuelve false si no quedó apartado (otro aparato lo tomó, error o la hoja ya se cerró). */
-    private suspend fun pedirApartado(terminalId: String, sessionId: String, eventId: String, offerId: String, n: Int): Boolean {
+    private suspend fun pedirApartado(
+        terminalId: String,
+        sessionId: String,
+        eventId: String,
+        offerId: String,
+        n: Int,
+        asientosIds: List<String> = emptyList(),
+    ): Boolean {
         try {
             // Sin cancelar a medias: si la hoja se cierra con la petición en el aire, los lugares apartados se devuelven.
-            val a = withContext(NonCancellable) { api.apartar(terminalId, sessionId, eventId, offerId, n) }
+            val a = withContext(NonCancellable) { api.apartar(terminalId, sessionId, eventId, offerId, n, asientosIds) }
             if (!hojaCobro) {
                 withContext(NonCancellable) { api.liberar(a.holdIds) }
                 apartado = EstadoApartado.Ninguno
@@ -1114,7 +1155,7 @@ class TaquillaViewModel(
             throw e
         } catch (e: Throwable) {
             avisoDe(e, TaquillaApartados.SIN_APARTAR)
-            apartado = if (TaquillaApartados.esOcupado(e)) EstadoApartado.Ocupado(TaquillaApartados.textoOcupado(n))
+            apartado = if (TaquillaApartados.esOcupado(e)) EstadoApartado.Ocupado(TaquillaApartados.textoOcupado(n, asientosIds.isNotEmpty()))
             else EstadoApartado.SinApartar(TaquillaApartados.SIN_APARTAR)
             return false
         }
@@ -1130,6 +1171,84 @@ class TaquillaViewModel(
 
     /** Segundos que le quedan al apartado de la hoja, o null si no hay lugares apartados. */
     fun segundosDeApartado(): Int? = apartado.activo?.segundosRestantes(relojApartadoMs)
+
+    // ── Lugar exacto ──
+
+    /** Lee el plano de la función en segundo plano para saber, antes de ofrecerlo, si hay asientos numerados que elegir. */
+    private fun precargarLugar() {
+        val f = funcionActual() ?: return
+        if (turno == null || sinConexion) return
+        lugar.precargar(f.id, f.ofertas)
+    }
+
+    /** «Elegir lugar exacto» se ofrece con la caja abierta, con señal, sin un cobro en curso y si el plano trae asientos numerados. */
+    fun puedeElegirLugar(): Boolean {
+        if (turno == null || sinConexion || hojaCobro || cobrando || exito != null) return false
+        if ((cotizacion as? Cotizacion.Lista)?.estimado == true) return false
+        val z = zonaActual()
+        if (z != null && z.agotada) return false
+        return lugar.sePuedeOfrecer(funcionId)
+    }
+
+    /** Abre la página de elegir lugar con los asientos que la venta ya trae. */
+    fun abrirLugar(aviso: String? = null) {
+        val f = funcionActual() ?: return
+        lugar.abrir(f.id, f.ofertas, zonaId, asientos, aviso)
+    }
+
+    fun cerrarLugar() {
+        lugar.cerrar()
+    }
+
+    /**
+     * «Usar N asientos»: la zona de los asientos pasa a ser la de la venta y la cantidad es la de asientos. El total lo cotiza el
+     * servidor por cantidad, como siempre; los asientos se apartan al abrir el cobro.
+     */
+    fun usarLugares() {
+        val lista = lugar.elegidos
+        val zona = lugar.ofertaId ?: return
+        if (lista.isEmpty()) return
+        if (zona != zonaId) elegirZona(zona)
+        asientos = LugarExacto.deLaZona(lista, zonaId)
+        if (asientos.isEmpty()) return
+        cantidad = asientos.size
+        recortarTipos()
+        lugar.cerrar()
+        cotizar()
+    }
+
+    /** «Quitar»: la venta vuelve a ser por zona y cantidad, con la misma cantidad que traía. */
+    fun quitarLugares() {
+        if (asientos.isEmpty()) return
+        asientos = emptyList()
+        recortarCantidad()
+        cotizar()
+    }
+
+    /**
+     * Otro aparato se quedó con uno de los asientos (al apartar o al cobrar): se cierra el cobro, se devuelven los lugares que sí se
+     * apartaron y se vuelve a la página de elegir con el aviso. La página revisa los lugares y suelta los que ya no están libres.
+     */
+    fun volverAElegirLugar(aviso: String? = LugarExacto.AVISO_GANADO_POR_OTRO) {
+        hojaCobro = false
+        errorCobro = null
+        errorVerificacion = null
+        avisoDeTotal = null
+        verificarJob?.cancel()
+        mantenerJob?.cancel()
+        claveVerificada = null
+        momentoVerificadoMs = 0L
+        verificando = false
+        apartarJob?.cancel()
+        val sueltos = apartado.activo?.holdIds.orEmpty()
+        apartado = EstadoApartado.Ninguno
+        val f = funcionActual() ?: return
+        viewModelScope.launch {
+            // Primero se devuelven los apartados propios: si no, el plano vería «apartado» en los asientos que aún son nuestros.
+            if (sueltos.isNotEmpty()) api.liberar(sueltos)
+            lugar.abrir(f.id, f.ofertas, zonaId, asientos, aviso)
+        }
+    }
 
     // ── T5: vender sin señal ──
 

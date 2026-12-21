@@ -101,11 +101,14 @@ internal fun Texto(
     alineacion: TextAlign? = null,
     maxLineas: Int = Int.MAX_VALUE,
     fuente: androidx.compose.ui.text.font.FontFamily = Fuentes.Texto,
+    /** Tachado u otra decoración (un asiento ya ocupado se tacha: la forma lo dice, no solo el color). */
+    decoracion: androidx.compose.ui.text.style.TextDecoration? = null,
 ) {
     val tam = if (tamano.value < 16f) 16.sp else tamano
     Text(
         texto,
         modifier = modifier,
+        textDecoration = decoracion,
         color = color,
         fontSize = tam,
         // Los títulos de dos renglones («¿QUÉ FUNCIÓN ESCANEAS?») se pisaban: interlineado propio desde 22 sp (PU-A4-10).

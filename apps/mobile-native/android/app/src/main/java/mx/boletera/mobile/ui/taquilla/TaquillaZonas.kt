@@ -288,8 +288,9 @@ private fun FilaDeZona(vm: TaquillaViewModel, oferta: PosOferta, titulo: String,
                 valor = vm.cantidad,
                 onMenos = { vm.cambiarCantidad(-1) },
                 onMas = { vm.cambiarCantidad(1) },
-                puedeBajar = vm.cantidad > 1,
-                puedeSubir = vm.zonaActual() != null && vm.cantidad < vm.maximoDeBoletos(),
+                // Con lugar exacto la cantidad es la de asientos: para cambiarla se cambian los asientos.
+                puedeBajar = vm.asientos.isEmpty() && vm.cantidad > 1,
+                puedeSubir = vm.asientos.isEmpty() && vm.zonaActual() != null && vm.cantidad < vm.maximoDeBoletos(),
             )
             else -> BotonPaso(mas = true, descripcion = "Elegir $titulo", onClick = { vm.elegirZona(oferta.id) })
         }

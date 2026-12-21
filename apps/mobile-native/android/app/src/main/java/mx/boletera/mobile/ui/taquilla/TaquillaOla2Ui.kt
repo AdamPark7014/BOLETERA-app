@@ -392,7 +392,14 @@ internal fun LineaDeApartado(vm: TaquillaViewModel) {
             val ultimo = TaquillaApartados.enUltimoMinuto(s)
             LineaDeEstado(Ph.Timer, TaquillaApartados.etiqueta(s), if (ultimo) piel.aviso else piel.tintaSuave)
         }
-        is EstadoApartado.Ocupado -> LineaDeEstado(Ph.WarningCircle, a.mensaje, piel.peligro)
+        is EstadoApartado.Ocupado -> {
+            LineaDeEstado(Ph.WarningCircle, a.mensaje, piel.peligro)
+            // Lugar exacto: otro aparato ganó un asiento; se vuelve al plano con los demás ya elegidos.
+            if (vm.asientos.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                BotonContorno("Elegir otro asiento", { vm.volverAElegirLugar() }, icono = Ph.MapTrifold)
+            }
+        }
         is EstadoApartado.SinApartar -> LineaDeEstado(Ph.WarningCircle, a.mensaje, piel.aviso)
     }
 }

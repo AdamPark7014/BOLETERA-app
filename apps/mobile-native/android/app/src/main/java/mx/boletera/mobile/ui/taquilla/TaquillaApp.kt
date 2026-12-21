@@ -220,6 +220,8 @@ fun TaquillaApp(
         }
         // Cobrar es una página completa encima de Vender (con la cabecera y la barra cubiertas).
         if (vm.hojaCobro && hayTurno) PantallaDeCobro(vm)
+        // Elegir lugar exacto es otra página completa (plano y lista); nunca coincide con el cobro.
+        if (vm.lugar.abierta && hayTurno && !vm.hojaCobro) PantallaDeLugar(vm)
     }
 
     if (hayTurno && !verPerfil) {

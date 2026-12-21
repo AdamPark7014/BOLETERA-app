@@ -186,6 +186,8 @@ object VentaSinSenal {
 
     /** Null si esta venta puede guardarse sin señal; si no, por qué no (en palabras de ventanilla). */
     fun razonQueNoPuede(venta: PosVenta): String? = when {
+        // Un asiento exacto lo puede vender otro aparato mientras no hay señal: sin ella solo se vende por zona.
+        venta.asientos.isNotEmpty() -> "Elegir el asiento necesita señal. Sin ella se vende por zona y cantidad."
         venta.cortesia -> "Las cortesías piden el PIN del gerente y necesitan señal."
         venta.codigoPromo.isNotBlank() -> "Los códigos de descuento necesitan señal."
         venta.metodo != MetodoPago.EFECTIVO -> SOLO_EFECTIVO

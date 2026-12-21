@@ -44,18 +44,33 @@ object TaquillaApartados {
     const val SIN_APARTAR = "No pudimos apartar los lugares. Puedes cobrar, pero otro aparato podría vender esos boletos."
     const val VENCIDO = "Los lugares apartados vencieron y se volvieron a apartar. Toca «Cobrar» otra vez."
 
-    fun textoOcupado(cantidad: Int): String =
-        if (cantidad == 1) "Otro aparato ya tomó ese lugar. Elige otro o cambia la zona."
-        else "Otro aparato ya tomó esos lugares. Baja la cantidad o cambia la zona."
+    fun textoOcupado(cantidad: Int, conAsientos: Boolean = false): String = when {
+        conAsientos && cantidad == 1 -> "Otro aparato ya tomó ese asiento. Vuelve al plano y elige otro."
+        conAsientos -> "Otro aparato ya tomó uno de esos asientos. Vuelve al plano y elige de nuevo."
+        cantidad == 1 -> "Otro aparato ya tomó ese lugar. Elige otro o cambia la zona."
+        else -> "Otro aparato ya tomó esos lugares. Baja la cantidad o cambia la zona."
+    }
 
-    /** Cuerpo de `POST taquilla/holds` por zona y cantidad. */
-    internal fun cuerpoApartar(terminalId: String, sessionId: String, eventId: String, offerId: String, cantidad: Int): JSONObject =
-        JSONObject()
+    /**
+     * Cuerpo de `POST taquilla/holds`: por zona y cantidad (`offerId` + `quantity`) o, con `asientos`, ESOS lugares (`seatIds` y sin
+     * `quantity`: el servidor cuenta los asientos). Mismo contrato que iPhone.
+     */
+    internal fun cuerpoApartar(
+        terminalId: String,
+        sessionId: String,
+        eventId: String,
+        offerId: String,
+        cantidad: Int,
+        asientos: List<String> = emptyList(),
+    ): JSONObject {
+        val cuerpo = JSONObject()
             .put("terminalId", terminalId)
             .put("sessionId", sessionId)
             .put("eventId", eventId)
             .put("offerId", offerId)
-            .put("quantity", cantidad)
+        if (asientos.isEmpty()) cuerpo.put("quantity", cantidad) else cuerpo.put("seatIds", JSONArray(asientos))
+        return cuerpo
+    }
 
     internal fun cuerpoLiberar(ids: List<String>): JSONObject = JSONObject().put("holdIds", JSONArray(ids))
 

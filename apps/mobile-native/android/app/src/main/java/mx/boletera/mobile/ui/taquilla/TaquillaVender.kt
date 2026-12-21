@@ -173,6 +173,8 @@ private fun VentaArmada(vm: TaquillaViewModel, funciones: List<PosFuncion>, enLi
                         } else {
                             SelectorDeZonas(vm, funcion.ofertas, 1, enFilas = true)
                         }
+                        // Lugar exacto: solo si el evento trae asientos numerados y hay señal (si no, no sale).
+                        FilaDeLugarExacto(vm)
                         BloqueDeDescuentos(vm, funcion)
                         AtajosDeVenta(vm, onCodigoOCortesia = { verOpciones = true })
                     }
@@ -410,12 +412,14 @@ private fun AtajosDeVenta(vm: TaquillaViewModel, onCodigoOCortesia: () -> Unit) 
 private fun CantidadDeBoletos(vm: TaquillaViewModel, compacto: Boolean) {
     val piel = LocalPiel.current
     val zona = vm.zonaActual()
+    // Con lugar exacto la cantidad es la de asientos: para cambiarla se cambian los asientos.
+    val fija = vm.asientos.isNotEmpty()
     Contador(
         valor = vm.cantidad,
         onMenos = { vm.cambiarCantidad(-1) },
         onMas = { vm.cambiarCantidad(1) },
-        puedeBajar = vm.cantidad > 1,
-        puedeSubir = zona != null && vm.cantidad < vm.maximoDeBoletos(),
+        puedeBajar = !fija && vm.cantidad > 1,
+        puedeSubir = !fija && zona != null && vm.cantidad < vm.maximoDeBoletos(),
         modifier = Modifier.fillMaxWidth(),
         compacto = compacto,
     )
@@ -541,6 +545,7 @@ private fun PanelDeCarrito(vm: TaquillaViewModel, funcion: PosFuncion, enLinea: 
                 Spacer(Modifier.height(10.dp))
                 CantidadDeBoletos(vm, compacto = true)
             }
+            FilaDeLugarExacto(vm)
             BloqueDeDescuentos(vm, funcion)
             if (!compacto) OpcionesExtra(vm)
             if (zona != null) {
