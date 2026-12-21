@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /*
  * Promotor, «Sala» y «Accesos» en el teléfono (paridad PARCIAL con `apps/admin/components/salas`, módulos «Sala» y «Accesos»
- * del portal del promotor; rutas `client-hub/*`).
+ * del portal del promotor; rutas `client-hub` (rutas)).
  *
  *  · Sala: los hilos de soporte con Black Ticket de UN evento. Se leen, se responde, se abre uno nuevo y quien puede marca
  *    «Resuelto» o «Reabrir». El servidor decide qué hilos ve cada quien (círculo); aquí solo se pinta.
@@ -287,7 +287,7 @@ object SalaLogica {
         else "Le llega un enlace a ${c.correo ?: "su correo"} para elegir una contraseña nueva."
 }
 
-/** `client-hub/*` del portal del promotor. El servidor filtra por círculo y por cliente: lo que no le toca responde 404. */
+/** `client-hub` (rutas) del portal del promotor. El servidor filtra por círculo y por cliente: lo que no le toca responde 404. */
 class PromotorSalaApi(private val api: ApiClient) {
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
 
