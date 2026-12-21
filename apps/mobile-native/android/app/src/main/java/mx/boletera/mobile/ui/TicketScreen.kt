@@ -39,6 +39,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +48,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -169,6 +172,11 @@ fun TicketScreen(
     val pager = rememberPagerState(initialPage = indiceInicial.coerceIn(0, (boletos.size - 1).coerceAtLeast(0))) { boletos.size }
     val actual = boletos.getOrNull(pager.currentPage) ?: boletos.firstOrNull() ?: return
     val escala = escalaDeLetra()
+    // Lo que sale de la vista queda en «···» (maqueta 07): reenviar al correo y el PDF. Transferir y Reventa son lo de cada día.
+    val opciones = buildList {
+        if (onReenviar != null) add(OpcionDeBoleto(if (resendBusy) "Enviando a tu correo…" else "Reenviar a mi correo", Ph.EnvelopeSimple, !resendBusy) { onReenviar() })
+        if (onDescargarPdf != null) add(OpcionDeBoleto(if (pdfBusy) "Preparando el PDF…" else "Descargar PDF", Ph.DownloadSimple, !pdfBusy) { onDescargarPdf(actual) })
+    }
     // Con letra ampliada las acciones van dentro de la página, tras el pase: nada fijo le quita lugar al código.
     val accionesEnPagina = Adaptable.accionesEnPagina(escala)
 
@@ -179,7 +187,7 @@ fun TicketScreen(
             ContenidoCentrado {
                 Row(Modifier.fillMaxSize().statusBarsPadding()) {
                     Column(Modifier.weight(0.5f).fillMaxHeight()) {
-                        BarraSuperior(pager.currentPage + 1, boletos.size, onVolver, onReenviar, resendBusy)
+                        BarraSuperior(pager.currentPage + 1, boletos.size, onVolver, opciones)
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Adaptable.Margen)) {
                             CuerpoPase(evento, visual, actual, titularFallback, sincronizada, conMuescas = false, modifier = Modifier.fillMaxWidth(), altoCartel = 56.dp, onTitular = onTitular?.let { f -> { f(actual) } })
                             if (accionesEnPagina) {
@@ -217,7 +225,7 @@ fun TicketScreen(
             val accionesEnPagina = accionesEnPagina || maxWidth.value >= Adaptable.CORTE_MEDIA
             ContenidoCentrado(maximo = Adaptable.AnchoForma) {
                 Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                    BarraSuperior(pager.currentPage + 1, boletos.size, onVolver, onReenviar, resendBusy)
+                    BarraSuperior(pager.currentPage + 1, boletos.size, onVolver, opciones)
                     HorizontalPager(
                         state = pager,
                         modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -265,9 +273,12 @@ private fun FondoDelPase(visual: VisualEvento) {
 
 /* ── Barra superior: volver, «Boleto n de m» con sus puntos y reenviar ── */
 
+private class OpcionDeBoleto(val texto: String, val icono: ImageVector, val activa: Boolean, val onClick: () -> Unit)
+
 @Composable
-private fun BarraSuperior(indice: Int, total: Int, onVolver: () -> Unit, onReenviar: (() -> Unit)?, resendBusy: Boolean) {
+private fun BarraSuperior(indice: Int, total: Int, onVolver: () -> Unit, opciones: List<OpcionDeBoleto>) {
     val bt = LocalBt.current
+    var menuAbierto by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = Esp.S, vertical = Esp.S),
         verticalAlignment = Alignment.CenterVertically,
@@ -297,24 +308,26 @@ private fun BarraSuperior(indice: Int, total: Int, onVolver: () -> Unit, onReenv
                 }
             }
         }
-        // Una sola opción: va como botón a la vista y no escondida en un menú de tres puntos.
         Box(Modifier.size(Alto.Toque)) {
-            if (onReenviar != null) {
+            if (opciones.isNotEmpty()) {
                 Box(
                     Modifier
                         .size(Alto.Toque)
                         .clip(CircleShape)
                         .background(bt.glass)
                         .border(1.dp, bt.hairline, CircleShape)
-                        .clickable(enabled = !resendBusy, role = Role.Button, onClickLabel = "Reenviar a mi correo", onClick = onReenviar),
+                        .clickable(role = Role.Button, onClickLabel = "Más opciones del boleto") { menuAbierto = true },
                     contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Ph.EnvelopeSimple,
-                        contentDescription = if (resendBusy) "Enviando a tu correo" else "Reenviar a mi correo",
-                        tint = if (resendBusy) bt.textOff else bt.text1,
-                        modifier = Modifier.size(22.dp),
-                    )
+                ) { Icon(Ph.DotsThree, contentDescription = "Más opciones del boleto", tint = bt.text1, modifier = Modifier.size(24.dp)) }
+                DropdownMenu(expanded = menuAbierto, onDismissRequest = { menuAbierto = false }) {
+                    opciones.forEach { o ->
+                        DropdownMenuItem(
+                            text = { Text(o.texto) },
+                            leadingIcon = { Icon(o.icono, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            enabled = o.activa,
+                            onClick = { menuAbierto = false; o.onClick() },
+                        )
+                    }
                 }
             }
         }
@@ -457,7 +470,8 @@ private fun CuerpoPase(
             }
         }
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = Esp.M).padding(top = Esp.Mini, bottom = Esp.M + Esp.Mini),
+            // Aire arriba: con el cartel degradado debajo, el nombre del evento no debe quedar pegado ni recortado al borde.
+            Modifier.fillMaxWidth().padding(horizontal = Esp.M).padding(top = Esp.S + Esp.Mini, bottom = Esp.M + Esp.Mini),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(evento.title, color = n.text1, style = BtLetra.Title.estilo, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
@@ -504,7 +518,7 @@ private fun CeldasBoleto(boleto: WalletTicket) {
     }
 }
 
-/** «Comprador Demo · funciona sin señal» en una línea; lo que no cupo (tipo de boleto, puerta) se le suma. */
+/** «Titular · Ana López · Funciona sin internet» en una línea; lo que no cupo (tipo de boleto, puerta) se le suma. */
 @Composable
 private fun LineaTitular(boleto: WalletTicket, titularFallback: String?, sincronizada: Boolean) {
     val n = BtTemas.Noche
@@ -516,7 +530,7 @@ private fun LineaTitular(boleto: WalletTicket, titularFallback: String?, sincron
         boleto.buyerType?.takeIf { b -> b.isNotBlank() && celdas.none { it.first == "Tipo" } },
     )
     Text(
-        (listOfNotNull(titular) + extras + (if (sincronizada) "funciona sin señal" else "sin conexión, copia guardada")).joinToString(" · "),
+        (listOfNotNull(titular?.let { "Titular · $it" }) + extras + (if (sincronizada) "Funciona sin internet" else "Sin conexión, copia guardada")).joinToString(" · "),
         modifier = Modifier.padding(top = Esp.S + Esp.Mini),
         style = BtLetra.Caption.estilo,
         color = if (sincronizada) n.text2 else n.warn,
@@ -547,7 +561,7 @@ private fun TalonPase(evento: WalletEvent, boleto: WalletTicket, lado: Dp, conMu
 }
 
 /**
- * «EN VIVO» con el reloj, la placa blanca con el QR y su barra de renovación, y «Cambia en N s». Lleva su propio reloj (cada
+ * «EN VIVO» con el reloj, la placa blanca con el QR y su barra de renovación, y «Se renueva en N s». Lleva su propio reloj (cada
  * 200 ms): solo se redibuja este bloque, no la pantalla entera.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -615,7 +629,7 @@ private fun QrEnVivo(evento: WalletEvent, boleto: WalletTicket, lado: Dp) {
                 drawStopIndicator = {},
             )
         }
-        Text("Cambia en ${(restanteMs / 1000) + 1} s", color = n.onGold, style = BtLetra.Caption.estilo.tnum())
+        Text("Se renueva en ${(restanteMs / 1000) + 1} s", color = n.onGold, style = BtLetra.Caption.estilo.tnum())
     }
 }
 
@@ -643,7 +657,7 @@ private fun Mensajes(aviso: String?, error: String?, captura: AvisoDeCaptura = A
     }
 }
 
-/* ── Acciones: Transferir, Vender y PDF (tonales: la acción dorada del boleto es el QR mismo) ── */
+/* ── Acciones: Transferir y Reventa (tonales: la acción dorada del boleto es el QR mismo; PDF y reenviar van en «···») ── */
 
 @Composable
 private fun BarraAcciones(
@@ -673,35 +687,19 @@ private fun BarraAccionesInterna(
 ) {
     val modifier = Modifier
     val transferir: @Composable (Modifier) -> Unit = { m ->
-        Accion("Transferir", Ph.ArrowRight, boleto.esUtilizable && activo, m) { onTransferir(boleto) }
+        Accion("Transferir", Ph.PaperPlaneTilt, boleto.esUtilizable && activo, m) { onTransferir(boleto) }
     }
     val vender: @Composable (Modifier) -> Unit = { m ->
-        Accion("Vender", Ph.Tag, boleto.esUtilizable && activo, m) { onVender(boleto) }
+        Accion("Reventa", Ph.Tag, boleto.esUtilizable && activo, m, descripcion = "Vender este boleto en reventa") { onVender(boleto) }
     }
-    val pdf: @Composable (Modifier) -> Unit = { m ->
-        Accion(
-            if (pdfBusy) "…" else "PDF",
-            Ph.DownloadSimple,
-            onDescargarPdf != null && !pdfBusy,
-            m,
-            descripcion = "Descargar PDF",
-        ) { onDescargarPdf?.invoke(boleto) }
-    }
-    when (renglones) {
-        // Letra normal: las tres en un renglón.
-        1 -> Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S + 2.dp)) {
-            transferir(Modifier.weight(1f)); vender(Modifier.weight(1f)); pdf(Modifier.weight(1f))
-        }
-        // Letra ampliada: Transferir y Vender arriba, PDF a lo ancho debajo. Ningún texto se parte.
-        2 -> Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-                transferir(Modifier.weight(1f)); vender(Modifier.weight(1f))
-            }
-            pdf(Modifier.fillMaxWidth())
+    when {
+        // Letra normal o ampliada: las dos en un renglón, de partes iguales. El PDF y el reenvío viven en «···».
+        renglones <= 2 -> Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S + 2.dp)) {
+            transferir(Modifier.weight(1f)); vender(Modifier.weight(1f))
         }
         // Letra muy grande: una por renglón, a lo ancho.
         else -> Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-            transferir(Modifier.fillMaxWidth()); vender(Modifier.fillMaxWidth()); pdf(Modifier.fillMaxWidth())
+            transferir(Modifier.fillMaxWidth()); vender(Modifier.fillMaxWidth())
         }
     }
 }
