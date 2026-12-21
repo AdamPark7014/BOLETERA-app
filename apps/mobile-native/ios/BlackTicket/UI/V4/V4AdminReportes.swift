@@ -475,7 +475,7 @@ struct V4AdminVentasContenido: View {
             }
             Rectangle().fill(c.line).frame(height: 1)
             HStack(alignment: .top, spacing: 0) {
-                celda("Boleto promedio", promedio)
+                celda("Promedio por orden", promedio)
                 Rectangle().fill(c.line).frame(width: 1)
                 celda("Ventas netas", netas, margen: true)
             }
