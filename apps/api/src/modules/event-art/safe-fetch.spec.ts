@@ -9,7 +9,7 @@ import {
 const publicIp = async () => ['93.184.216.34'];
 
 function fakeFetch(handler: (url: string) => Response): typeof fetch {
-  return (async (input: RequestInfo | URL) => handler(String(input))) as typeof fetch;
+  return (async (input: Parameters<typeof fetch>[0]) => handler(String(input))) as typeof fetch;
 }
 
 describe('descarga segura de arte (SSRF)', () => {
