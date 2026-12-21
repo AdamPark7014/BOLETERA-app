@@ -60,14 +60,26 @@ const QUOTE_METHODS = new Set([
  * Canal y forma de pago de la cotización. La taquilla cotizaba sin canal (cargos de la web) y la
  * orden se cobraba como taquilla: el cajero veía otro total. Solo cambia la cotización; la orden
  * fija su canal en el servidor. Un valor que no existe se ignora y se cotiza como la web.
+ *
+ * Los meses (`installments`) también cuentan: una regla de cargo con `minInstallments` (p. ej. el costo de los meses
+ * sin intereses a cargo del comprador) solo aplica si la cotización los conoce. Sin ellos, el carrito mostraba un
+ * total y la orden cobraba otro (21-12-2026). Mismo rango que la orden: entero de 1 a 12; otra cosa se ignora.
  */
-function quoteScope(dto: { channel?: unknown; paymentMethod?: unknown }) {
+function quoteScope(dto: { channel?: unknown; paymentMethod?: unknown; installments?: unknown }) {
   const channel = typeof dto.channel === 'string' ? dto.channel.trim().toUpperCase() : '';
   const method =
     typeof dto.paymentMethod === 'string' ? dto.paymentMethod.trim().toUpperCase() : '';
+  const months =
+    typeof dto.installments === 'string' && dto.installments.trim()
+      ? Number(dto.installments)
+      : dto.installments;
   return {
     channel: QUOTE_CHANNELS.has(channel) ? channel : undefined,
     paymentMethod: QUOTE_METHODS.has(method) ? method : undefined,
+    installments:
+      typeof months === 'number' && Number.isInteger(months) && months >= 1 && months <= 12
+        ? months
+        : undefined,
   };
 }
 
@@ -143,6 +155,8 @@ export class PricingController {
       promotionCode?: string;
       channel?: string;
       paymentMethod?: string;
+      /** Meses sin intereses elegidos (1 a 12), igual que en la orden. */
+      installments?: number;
     }
   ) {
     return await this.pricingService.calculatePrice({
@@ -170,6 +184,8 @@ export class PricingController {
       /** Canal de la venta (la taquilla manda TAQUILLA): decide los cargos al comprador. */
       channel?: string;
       paymentMethod?: string;
+      /** Meses sin intereses elegidos (1 a 12), igual que en la orden. */
+      installments?: number;
     }
   ) {
     if (!dto.items?.length) {

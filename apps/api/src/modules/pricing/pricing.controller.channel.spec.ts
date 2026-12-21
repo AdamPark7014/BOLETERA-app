@@ -48,6 +48,56 @@ describe('PricingController · el canal llega a la cotización', () => {
     );
   });
 
+  it('calculate-cart pasa los meses (installments) igual que la orden', async () => {
+    const { controller, pricingService } = build();
+    await controller.calculateCart({
+      eventId: 'ev',
+      items: [{ offerId: 'of', quantity: 2 }],
+      paymentMethod: 'CARD',
+      installments: 6,
+    });
+    expect(pricingService.calculatePrice).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentMethod: 'CARD', installments: 6 })
+    );
+  });
+
+  it('calculate también pasa los meses', async () => {
+    const { controller, pricingService } = build();
+    await controller.calculatePrice({
+      eventId: 'ev',
+      offerId: 'of',
+      quantity: 1,
+      paymentMethod: 'CARD',
+      installments: 12,
+    });
+    expect(pricingService.calculatePrice).toHaveBeenCalledWith(
+      expect.objectContaining({ installments: 12 })
+    );
+  });
+
+  it.each([[0], [13], [1.5], ['abc'], [-3], [null]])(
+    'meses fuera de rango o raros (%p) se ignoran: se cotiza de contado',
+    async (bad) => {
+      const { controller, pricingService } = build();
+      await controller.calculateCart({
+        eventId: 'ev',
+        items: [{ offerId: 'of', quantity: 1 }],
+        installments: bad as never,
+      });
+      expect(pricingService.calculatePrice.mock.calls[0][0].installments).toBeUndefined();
+    }
+  );
+
+  it('un número escrito como texto ("3") también cuenta', async () => {
+    const { controller, pricingService } = build();
+    await controller.calculateCart({
+      eventId: 'ev',
+      items: [{ offerId: 'of', quantity: 1 }],
+      installments: '3' as never,
+    });
+    expect(pricingService.calculatePrice.mock.calls[0][0].installments).toBe(3);
+  });
+
   it('un canal desconocido se ignora y cotiza como la web', async () => {
     const { controller, pricingService } = build();
     await controller.calculateCart({
