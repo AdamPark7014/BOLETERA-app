@@ -563,7 +563,13 @@ internal fun FilaMonto(
     modifier: Modifier = Modifier,
     color: Color = LocalPiel.current.tinta,
     grande: Boolean = false,
+    /** La cifra que la persona tiene que hacer ahora (el cambio que entrega, lo que falta): panel teñido y cifra de 46 sp. */
+    destacada: Boolean = false,
 ) {
+    if (destacada) {
+        FilaMontoDestacada(etiqueta, monto, color, modifier)
+        return
+    }
     // Un valor en palabras («Función de Hoy · Demo de Puerta», «Sin señal · 3 por enviar») en la fuente condensada gruesa
     // chocaba con la etiqueta y partía palabras (PU-A4-03/12): se apila, etiqueta arriba y valor abajo en letra normal.
     if (filaMontoApilada(monto, LocalDensity.current.fontScale)) {
@@ -586,6 +592,37 @@ internal fun FilaMonto(
         Texto(etiqueta, modifier = Modifier.weight(1f), color = LocalPiel.current.tintaSuave, tamano = if (grande) 18.sp else 16.sp, maxLineas = 2)
         Spacer(Modifier.width(8.dp))
         Monto(monto, color = color, tamano = if (grande) 30.sp else 22.sp)
+    }
+}
+
+/**
+ * La cifra clave de un resumen («Cambio $120.00», «Faltan $30.00»): un panel con el color de la cifra al 12 %, etiqueta de
+ * 20 sp y cifra de 46 sp, bien por encima del Total y del Recibido (30 sp). Con letra grande o un importe largo, la etiqueta
+ * sube y la cifra queda debajo, a la derecha.
+ */
+@Composable
+private fun FilaMontoDestacada(etiqueta: String, monto: String, color: Color, modifier: Modifier) {
+    val piel = LocalPiel.current
+    val forma = RoundedCornerShape(16.dp)
+    val apilada = LocalDensity.current.fontScale >= 1.3f || etiqueta.trim().length + monto.trim().length > 16
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .background(color.copy(alpha = 0.12f), forma)
+            .border(BorderStroke(2.dp, color.copy(alpha = 0.55f)), forma)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        if (apilada) {
+            Texto(etiqueta, color = piel.tinta, tamano = 20.sp, peso = FontWeight.SemiBold, maxLineas = 2)
+            Monto(monto, color = color, tamano = 46.sp, modifier = Modifier.fillMaxWidth(), alineacion = TextAlign.End)
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Texto(etiqueta, color = piel.tinta, tamano = 20.sp, peso = FontWeight.SemiBold, maxLineas = 2, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                Monto(monto, color = color, tamano = 46.sp)
+            }
+        }
     }
 }
 

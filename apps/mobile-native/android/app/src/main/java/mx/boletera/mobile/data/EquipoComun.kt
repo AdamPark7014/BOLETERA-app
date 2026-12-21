@@ -185,8 +185,18 @@ object FormatoEquipo {
     /** «2:32 p. m.» en hora de México. */
     fun horaMx(ms: Long): String = Hora12.formato(ms, zona())
 
-    /** «2:32 p. m.» en el reloj del teléfono: para «actualizado a las…», que se compara con tu reloj. */
-    fun horaLocal(ms: Long): String = Hora12.formato(ms, TimeZone.getDefault())
+    /** La zona de todas las horas del equipo (eventos, órdenes, puerta, «actualizado»): México, no la del teléfono. */
+    fun zonaMx(): TimeZone = zona()
+
+    /**
+     * «2:32 p. m.» para «actualizado a las…». Va en hora de México, igual que las horas de las órdenes y de los eventos de la misma
+     * pantalla (antes iba en la del teléfono y no coincidían). Si el teléfono está en otra zona, lo dice: «2:32 p. m. (hora de CDMX)».
+     */
+    fun horaLocal(ms: Long): String {
+        val mx = zona()
+        val hora = Hora12.formato(ms, mx)
+        return if (TimeZone.getDefault().getOffset(ms) == mx.getOffset(ms)) hora else "$hora (hora de CDMX)"
+    }
 
     private fun sinPuntos(s: String) = s.replace(".", "")
 

@@ -350,6 +350,16 @@ internal fun HojaVentaReciente(vm: TaquillaViewModel, v: PosVentaReciente) {
         )
         Spacer(Modifier.height(10.dp))
         BotonContorno(
+            "Cambiar boletos",
+            onClick = {
+                vm.elegirVenta(null)
+                vm.pedirCambio(v, efectivo)
+            },
+            color = piel.acento,
+            icono = Ph.ArrowsLeftRight,
+        )
+        Spacer(Modifier.height(10.dp))
+        BotonContorno(
             "Anular esta venta",
             onClick = {
                 vm.elegirVenta(null)

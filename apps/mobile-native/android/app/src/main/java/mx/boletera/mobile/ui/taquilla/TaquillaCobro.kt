@@ -89,8 +89,8 @@ internal fun HojaDeCobro(vm: TaquillaViewModel) {
     // para que a letra 2.0 no quede a medias detrás de él (A6-TAQUILLA-05).
     val filaCambio: (@Composable () -> Unit)? = if (venta.metodo == MetodoPago.EFECTIVO && !venta.cortesia) {
         {
-            if (cambio.suficiente) FilaMonto("Cambio", dinero(cambio.cambio), color = piel.exito, grande = true)
-            else FilaMonto("Faltan", dinero(cambio.falta), color = piel.peligro, grande = true)
+            if (cambio.suficiente) FilaMonto("Cambio", dinero(cambio.cambio), color = piel.exito, grande = true, destacada = true)
+            else FilaMonto("Faltan", dinero(cambio.falta), color = piel.peligro, grande = true, destacada = true)
         }
     } else null
 
@@ -616,7 +616,7 @@ private fun AccionesDeExito(onNueva: () -> Unit, onEntregar: (() -> Unit)?, onEn
     if (onEntregar != null || onAnular != null) {
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onEntregar != null) BotonContorno("Entregar boletos", onEntregar, Modifier.weight(1f), color = piel.tinta, alto = 56.dp)
+            if (onEntregar != null) BotonContorno("Registrar entrega", onEntregar, Modifier.weight(1f), color = piel.tinta, alto = 56.dp)
             if (onAnular != null) BotonContorno("Anular venta", onAnular, Modifier.weight(1f), color = piel.peligro, alto = 56.dp)
         }
     }

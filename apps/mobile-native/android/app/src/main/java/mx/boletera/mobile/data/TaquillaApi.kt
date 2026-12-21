@@ -80,6 +80,15 @@ fun redondear2(n: Double): Double =
 /** «$1,234.50»: dos decimales, para totales y desgloses. Un solo formateador: `Dinero`. */
 fun dinero(n: Double): String = Dinero.pesos(redondear2(n), 2)
 
+/**
+ * Un retiro de caja no puede ser mayor que el efectivo que debe haber: sacar más dejaría el corte en negativo. Null si está bien
+ * (o si todavía no se sabe cuánto hay: el servidor sigue siendo quien decide).
+ */
+fun errorDeRetiro(monto: Double?, efectivoEsperado: Double?): String? {
+    if (monto == null || efectivoEsperado == null || monto <= 0) return null
+    return if (redondear2(monto) > redondear2(efectivoEsperado)) "En caja debe haber ${dinero(efectivoEsperado)}. No se puede retirar más." else null
+}
+
 /** «$500» o «$1,000»: para los botones de billete (sin centavos si son pesos exactos). */
 fun billete(n: Double): String = Dinero.pesosAuto(n)
 
@@ -718,6 +727,28 @@ class TaquillaApi(private val api: ApiClient) {
     suspend fun anular(orderId: String, sessionId: String?, motivo: String, pin: String): String? {
         val raw = api.post("taquilla/void", cuerpoDeAnulacion(orderId, sessionId, motivo, pin))
         return runCatching { JSONObject(raw).optStringOrNull("status") }.getOrNull()
+    }
+
+    /**
+     * Cambio de boletos (`POST taquilla/exchange`): anula la venta del turno y emite otra con la diferencia en efectivo. NO se
+     * reintenta solo si se corta la conexión: el servidor pudo haberlo hecho y repetirlo cobraría dos veces (cada intento es
+     * una venta nueva); la pantalla manda a revisar las últimas ventas.
+     */
+    suspend fun cambiar(
+        orderId: String,
+        sessionId: String,
+        terminalId: String,
+        ofertaNuevaId: String?,
+        cantidad: Int,
+        pin: String,
+    ): ResultadoDeCambio {
+        val raw = api.post(
+            "taquilla/exchange",
+            cuerpoDeCambio(orderId, sessionId, terminalId, ofertaNuevaId, cantidad, pin),
+            reintentar503 = false,
+            sinReintentoDeRed = true,
+        )
+        return parseCambio(raw) ?: throw ApiException(0, "El servidor no dijo cómo quedó el cambio. Revisa las últimas ventas.")
     }
 
     /** T8: aparta los lugares de la venta. 409 si otro aparato ya los tiene. */

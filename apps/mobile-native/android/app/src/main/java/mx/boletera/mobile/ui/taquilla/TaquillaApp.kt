@@ -114,6 +114,11 @@ fun TaquillaApp(
     val cobroTerminado = vm.exito != null
     val mostrarNavegacion = hayTurno && !verPerfil && !cobroTerminado && vm.cierreMostrado == null
 
+    // Atrás (el gesto o el botón del sistema) nunca saca de la app a media venta: desde Entregar o Corte vuelve a Vender, y desde el
+    // «COBRADO» equivale a «Nueva venta». Con una hoja abierta, Atrás la cierra (la hoja lo atiende primero).
+    BackHandler(enabled = mostrarNavegacion && pestana != PestanaTaquilla.VENDER) { pestanaNombre = PestanaTaquilla.VENDER.name }
+    BackHandler(enabled = cobroTerminado && !verPerfil) { vm.nuevaVenta() }
+
     // «Cerrar ese turno y abrir uno nuevo» (desde el aviso de turno retomado): al corte, con el cierre abierto.
     LaunchedEffect(vm.cerrarRetomadoPendiente) {
         if (vm.cerrarRetomadoPendiente) {
@@ -203,6 +208,8 @@ fun TaquillaApp(
     // Ola 2: enviar boletos (T1/T4), anular (T3) y el detalle de una venta del corte, desde cualquier pestaña.
     vm.envio?.let { HojaEnviarBoletos(vm, it) }
     vm.anulacion?.let { HojaAnular(vm, it) }
+    vm.cambio?.let { HojaCambiarBoletos(vm, it) }
+    vm.cambioHecho?.let { HojaCambioHecho(vm, it) }
     vm.ventaElegida?.let { HojaVentaReciente(vm, it) }
 }
 

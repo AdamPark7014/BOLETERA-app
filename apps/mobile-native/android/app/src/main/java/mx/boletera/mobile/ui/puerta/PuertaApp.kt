@@ -129,6 +129,10 @@ fun PuertaApp(
     }
     LaunchedEffect(enLinea) { vm.cambioDeRed(enLinea) }
     BackHandler(enabled = verPerfil) { verPerfil = false }
+    // Atrás desde «En vivo» o «Buscar» vuelve al escáner (lo que se espera en la puerta); no saca de la app a media fila.
+    BackHandler(enabled = vm.eventoId != null && !verPerfil && pestana != PestanaPuerta.ESCANEAR) {
+        pestanaNombre = PestanaPuerta.ESCANEAR.name
+    }
 
     // El conteo en vivo se refresca cada 15 s mientras la app se ve; en segundo plano no gasta batería.
     LaunchedEffect(vm.eventoId) {

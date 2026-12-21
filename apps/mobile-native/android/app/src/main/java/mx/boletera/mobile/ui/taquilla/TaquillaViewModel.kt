@@ -243,9 +243,22 @@ class TaquillaViewModel(
     /** «Venta anulada…»: se enseña hasta que la persona lo cierra. */
     var avisoAnulado by mutableStateOf<String?>(null)
         private set
-    /** Una venta de «Últimas ventas» abierta para elegir qué hacer con ella (reenviar o anular). */
+    /** Una venta de «Últimas ventas» abierta para elegir qué hacer con ella (reenviar, cambiar o anular). */
     var ventaElegida by mutableStateOf<PosVentaReciente?>(null)
         private set
+
+    /** Cambio de boletos: la venta que se quiere cambiar (con PIN del gerente), su avance y lo que quedó. */
+    var cambio by mutableStateOf<CambioPendiente?>(null)
+        private set
+    var cambiando by mutableStateOf(false)
+        private set
+    var errorCambio by mutableStateOf<String?>(null)
+        private set
+    var estimadoDeCambio by mutableStateOf<EstimadoDeCambio>(EstimadoDeCambio.Nada)
+        private set
+    var cambioHecho by mutableStateOf<ResultadoDeCambio?>(null)
+        private set
+    private var estimadoCambioJob: Job? = null
 
     // ── Entregar ──
 
@@ -1435,6 +1448,110 @@ class TaquillaViewModel(
         avisoAnulado = null
     }
 
+    // ───────────── Cambio de boletos ─────────────
+
+    /** Abre «Cambiar boletos» para una venta del corte. La función se busca entre las cargadas para ofrecer sus zonas. */
+    fun pedirCambio(v: PosVentaReciente, efectivo: Boolean) {
+        errorCambio = null
+        estimadoDeCambio = EstimadoDeCambio.Nada
+        val funcion = (funciones as? CargaPersonal.Listo)?.datos?.let { funcionDeLaVenta(it, v.funcion) }
+        cambio = CambioPendiente(v.orderId, v.folio, v.total, v.boletos, v.funcion, funcion?.id, efectivo)
+    }
+
+    fun cancelarCambio() {
+        if (cambiando) return
+        estimadoCambioJob?.cancel()
+        cambio = null
+        errorCambio = null
+        estimadoDeCambio = EstimadoDeCambio.Nada
+    }
+
+    /**
+     * Cuánto costaría la venta nueva con la zona y la cantidad elegidas, para decir de antemano si el cliente pone o recibe
+     * dinero (es una cotización: el cobro exacto lo fija el servidor al hacer el cambio). Con «la misma zona» no se estima.
+     */
+    fun estimarCambio(ofertaId: String?, cantidad: Int) {
+        estimadoCambioJob?.cancel()
+        val c = cambio ?: return
+        val evento = c.funcionId
+        if (ofertaId == null || evento == null || cantidad < 1) {
+            estimadoDeCambio = EstimadoDeCambio.Nada
+            return
+        }
+        estimadoDeCambio = EstimadoDeCambio.Calculando
+        estimadoCambioJob = viewModelScope.launch {
+            delay(200)
+            try {
+                val q = api.cotizar(evento, ofertaId, cantidad, emptyMap(), "", MetodoPago.EFECTIVO)
+                val nuevo = redondear2(q.total)
+                estimadoDeCambio = EstimadoDeCambio.Listo(nuevo, redondear2(nuevo - c.total))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                estimadoDeCambio = EstimadoDeCambio.Falla
+            }
+        }
+    }
+
+    fun confirmarCambio(ofertaId: String?, cantidad: Int, pin: String) {
+        val c = cambio ?: return
+        if (cambiando || !puedeCambiar(pin, cantidad)) return
+        val sesion = turno?.sessionId
+        val caja = terminal?.id
+        if (sesion == null || caja == null) {
+            errorCambio = "Abre tu turno para hacer el cambio."
+            return
+        }
+        cambiando = true
+        errorCambio = null
+        viewModelScope.launch {
+            try {
+                val r = api.cambiar(c.orderId, sesion, caja, ofertaId, cantidad, pin)
+                cambio = null
+                ventaElegida = null
+                estimadoDeCambio = EstimadoDeCambio.Nada
+                if (exito?.cobro?.orderId == c.orderId) {
+                    // La venta que se acaba de cobrar ya no vale: se vuelve a una venta nueva.
+                    exito = null
+                    nuevaVenta()
+                }
+                cambioHecho = r
+                Retroalimentacion.cobroListo(contexto)
+                cargarResumen()
+                cargarFunciones()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ApiException) {
+                errorCambio = mensajeDeFallaDeCambio(e.code, e.message)
+                    ?: avisoDe(e, "No se pudo hacer el cambio. Inténtalo de nuevo.").mensaje
+                Retroalimentacion.fallo(contexto)
+            } catch (e: Throwable) {
+                val err = avisoDe(e, "No se pudo hacer el cambio. Inténtalo de nuevo.")
+                // Sin respuesta no se sabe si el servidor lo hizo: se manda a revisar antes de repetir (cada intento es una venta nueva).
+                errorCambio = if (err.sinSenal) {
+                    "Se perdió la señal y no sabemos si el cambio quedó hecho. Revisa «Últimas ventas» en el Corte antes de repetirlo."
+                } else {
+                    err.mensaje
+                }
+                Retroalimentacion.fallo(contexto)
+                cargarResumen()
+            } finally {
+                cambiando = false
+            }
+        }
+    }
+
+    fun cerrarCambioHecho() {
+        cambioHecho = null
+    }
+
+    /** «Enviar boletos nuevos»: la hoja de enviar con la orden que emitió el cambio. */
+    fun enviarBoletosDelCambio() {
+        val r = cambioHecho ?: return
+        cambioHecho = null
+        pedirEnvio(r.orderId, r.folioNuevo, PosComprador(), r.enlace)
+    }
+
     // ───────────── Entregar ─────────────
 
     fun buscarOrdenes() {
@@ -1685,6 +1802,26 @@ data class EnvioDeBoletos(
 
 /** T3: la venta que se va a anular. `efectivo` dice si hay que devolver billetes. */
 data class AnulacionPendiente(val orderId: String, val folio: String, val total: Double, val efectivo: Boolean)
+
+/** La venta del turno que se quiere cambiar. `funcionId` es el evento de la caja que coincide con la venta (null si no se encontró). */
+data class CambioPendiente(
+    val orderId: String,
+    val folio: String,
+    val total: Double,
+    val boletos: Int,
+    val funcion: String,
+    val funcionId: String?,
+    /** La venta se cobró en efectivo pleno: si no, lo que haya que devolver lo resuelve el gerente (tarjeta, mixto). */
+    val efectivo: Boolean = true,
+)
+
+/** Lo que costaría la venta nueva y qué diferencia habría con la anterior (una cotización, no el cobro). */
+sealed interface EstimadoDeCambio {
+    data object Nada : EstimadoDeCambio
+    data object Calculando : EstimadoDeCambio
+    data object Falla : EstimadoDeCambio
+    data class Listo(val totalNuevo: Double, val diferencia: Double) : EstimadoDeCambio
+}
 
 /** Lo que se le dice a la persona cuando el servidor le devolvió un turno que ya estaba abierto. */
 /** `fondoPedido` es lo que tecleó la persona al abrir; si el turno ya tenía otro fondo, hay que decirle que el suyo no se aplicó. */

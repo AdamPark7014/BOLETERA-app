@@ -350,7 +350,9 @@ private fun HojaDeRetiro(vm: TaquillaViewModel) {
     var nota by rememberSaveable { mutableStateOf("") }
     var pin by rememberSaveable { mutableStateOf("") }
     val monto = montoDeTexto(montoTexto)
-    val listo = monto != null && monto > 0 && pin.isNotBlank()
+    val esperado = (vm.resumen as? CargaPersonal.Listo)?.datos?.efectivoEsperado
+    val excede = errorDeRetiro(monto, esperado)
+    val listo = monto != null && monto > 0 && pin.isNotBlank() && excede == null
 
     val disp = rememberDisposicion()
     HojaInferior(
@@ -365,7 +367,7 @@ private fun HojaDeRetiro(vm: TaquillaViewModel) {
                 onCancelar = vm::cancelarRetiro,
                 habilitado = listo,
                 cargando = vm.retirando,
-                error = vm.errorRetiro,
+                error = excede ?: vm.errorRetiro,
             )
         },
     ) {

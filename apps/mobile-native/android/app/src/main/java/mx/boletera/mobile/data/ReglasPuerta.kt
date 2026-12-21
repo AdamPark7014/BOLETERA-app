@@ -37,7 +37,7 @@ data class PresentacionPase(
  * Un solo mensaje (A6-PUERTA-02): el color ya dice «cuidado» y la palabra chica dice QUÉ falta («SIN VERIFICAR»); «sin señal»
  * se dice una vez, en la caja de explicación. Antes salía tres veces y el café con «PASE» enorme se leía como «pasa».
  */
-fun presentacionDePase(r: ResultadoPuerta.Pase, zona: TimeZone = TimeZone.getDefault()): PresentacionPase {
+fun presentacionDePase(r: ResultadoPuerta.Pase, zona: TimeZone = FormatoEquipo.zonaMx()): PresentacionPase {
     val titulo = r.accion.titulo
     if (!r.sinRed) return PresentacionPase(titulo, null, titulo, TonoVeredicto.VERDE, null)
     val lista = r.listaMs?.let { "la lista del teléfono (de las ${horaDelDia(it, zona)})" } ?: "la lista del teléfono"
@@ -79,14 +79,14 @@ fun codigoLegible(codigo: String?): String {
     return if (cola.isEmpty()) "" else "BT-$cola"
 }
 
-/** «6:42 p. m.» en la hora del dispositivo (no en UTC ni en otra zona). */
-fun horaDelDia(ms: Long, zona: TimeZone = TimeZone.getDefault()): String = Hora12.formato(ms, zona)
+/** «6:42 p. m.» en hora de México, la misma de las órdenes y de Buscar (no la del teléfono, no UTC). */
+fun horaDelDia(ms: Long, zona: TimeZone = FormatoEquipo.zonaMx()): String = Hora12.formato(ms, zona)
 
 /**
  * Hora del historial: «18:42» si fue hoy; «12 dic · 18:42» si fue otro día (a medianoche el supervisor no se confunde).
- * Siempre en la hora del dispositivo.
+ * Siempre en hora de México.
  */
-fun horaDeHistorial(ms: Long, ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = TimeZone.getDefault()): String {
+fun horaDeHistorial(ms: Long, ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = FormatoEquipo.zonaMx()): String {
     val dia = SimpleDateFormat("yyyyMMdd", Locale.US).apply { timeZone = zona }
     val hora = horaDelDia(ms, zona)
     if (dia.format(Date(ms)) == dia.format(Date(ahoraMs))) return hora
@@ -106,7 +106,7 @@ data class RenglonHistorial(
     val tono: TonoVeredicto,
 )
 
-fun renglonDeHistorial(r: ResultadoPuerta, zona: TimeZone = TimeZone.getDefault()): RenglonHistorial = when (r) {
+fun renglonDeHistorial(r: ResultadoPuerta, zona: TimeZone = FormatoEquipo.zonaMx()): RenglonHistorial = when (r) {
     is ResultadoPuerta.Pase -> {
         val p = presentacionDePase(r, zona)
         val b = r.boleto
@@ -404,7 +404,7 @@ data class DatosVeredicto(
 )
 
 /** «Entró a las 5:15 p. m. · hace 4 min · Puerta Norte»; null si el servidor no dijo cuándo ni por dónde. */
-fun textoDeEntradaPrevia(primeroIso: String?, puerta: String?, ahoraMs: Long, zona: TimeZone = TimeZone.getDefault()): String? {
+fun textoDeEntradaPrevia(primeroIso: String?, puerta: String?, ahoraMs: Long, zona: TimeZone = FormatoEquipo.zonaMx()): String? {
     val ms = milisDeIso(primeroIso)
     val partes = listOfNotNull(
         ms?.let { "Entró a las ${Hora12.formato(it, zona)}" },
@@ -428,7 +428,7 @@ private fun partesDeLugar(b: PuertaBoleto): Pair<String?, String?> {
 }
 
 /** Arma lo que dice un veredicto (ver SISTEMA-V2 §5.6 y 04-taquilla-puerta §4.1 y §4.2). */
-fun datosDeVeredicto(r: ResultadoPuerta, ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = TimeZone.getDefault()): DatosVeredicto = when (r) {
+fun datosDeVeredicto(r: ResultadoPuerta, ahoraMs: Long = System.currentTimeMillis(), zona: TimeZone = FormatoEquipo.zonaMx()): DatosVeredicto = when (r) {
     is ResultadoPuerta.Pase -> {
         val p = presentacionDePase(r, zona)
         val tipo = tipoDeVeredicto(r)
