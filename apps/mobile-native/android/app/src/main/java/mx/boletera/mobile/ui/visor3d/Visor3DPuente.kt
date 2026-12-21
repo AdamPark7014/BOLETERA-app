@@ -171,6 +171,9 @@ data class DatosVisor3D(
     }
 }
 
+/** Asientos libres de al lado del que se mira; `null` = no hay y ese botón se apaga. Los ids son del visor: la app no los interpreta. */
+data class VecinosVisor3D(val anterior: String?, val siguiente: String?)
+
 /** Lo que la página le avisa a la app. */
 sealed interface EventoVisor3D {
     /** La página ya cargó y entiende comandos. */
@@ -194,7 +197,12 @@ sealed interface EventoVisor3D {
         val seleccionado: Boolean,
     ) : EventoVisor3D
 
-    data class Modo(val modo: ModoVisor3D, val asientoId: String?) : EventoVisor3D
+    /**
+     * Cambió el modo o el asiento desde el que se mira. Con `vecinos` (evento «vecinos» de la página, solo en modo `seat`)
+     * trae además los asientos DISPONIBLES de al lado: el visor los calcula (salta vendidos, apartados y bloqueados) y la
+     * app solo enciende o apaga «Asiento anterior / siguiente». Un «modo» normal trae `vecinos = null`.
+     */
+    data class Modo(val modo: ModoVisor3D, val asientoId: String?, val vecinos: VecinosVisor3D? = null) : EventoVisor3D
 
     /** Cambió la calidad: la pidió la app o el visor la bajó solo porque el teléfono no daba los cuadros. */
     data class Calidad(val calidad: CalidadVisor3D, val automatica: Boolean) : EventoVisor3D
@@ -230,6 +238,8 @@ object PuenteVisor3D {
     fun jsCapa(c: CapaVisor3D) = "btVisor.capa(${literalJs(c.clave)})"
     fun jsPaleta(p: PaletaVisor3D) = "btVisor.paleta(${literalJs(p.clave)})"
     fun jsSeleccion(ids: List<String>) = "btVisor.seleccion(${JSONArray(ids)})"
+    /** Salta al asiento disponible de al lado: -1 anterior, 1 siguiente. La página devuelve `false` si no hay. */
+    fun jsVecino(delta: Int) = "btVisor.irAlVecino(${if (delta < 0) -1 else 1})"
     const val JS_RECENTRAR = "btVisor.recentrar()"
     const val JS_MIRAR_ATRAS = "btVisor.mirarAtras()"
 
@@ -269,6 +279,15 @@ object PuenteVisor3D {
                 "modo" -> {
                     val modo = ModoVisor3D.entries.firstOrNull { it.clave == o.optString("modo") }
                     if (modo == null) null else EventoVisor3D.Modo(modo, if (o.isNull("asientoId")) null else o.optString("asientoId"))
+                }
+                "vecinos" -> {
+                    val id = o.optString("asientoId")
+                    if (id.isEmpty()) {
+                        null
+                    } else {
+                        fun idONulo(clave: String): String? = if (!o.has(clave) || o.isNull(clave)) null else o.optString(clave).ifEmpty { null }
+                        EventoVisor3D.Modo(ModoVisor3D.SEAT, id, VecinosVisor3D(idONulo("anterior"), idONulo("siguiente")))
+                    }
                 }
                 "calidad" -> {
                     val c = CalidadVisor3D.deClave(o.optString("calidad"))
