@@ -32,6 +32,8 @@ struct TaquillaContenedorView: View {
     @State private var corte = TaquillaCorteModelo()
     @State private var listo = false
     @State private var eligiendoTema = false
+    /// «Ajustes de la caja» del Perfil (solo quien gerencia).
+    @State private var ajustesAbiertos = false
     /// T5: avisa cuando el teléfono pierde o recupera la red, para guardar ventas sin señal y enviarlas al volver.
     @State private var red = TaquillaRedMonitor()
 
@@ -88,6 +90,12 @@ struct TaquillaContenedorView: View {
         .hojaEleccion($eligiendoTema, titulo: "Tema de la taquilla", opciones: TaquillaTema.opciones) { (opcion: OpcionHoja) in
             TaquillaTema.elegir(opcion)
         }
+        .fullScreenCover(isPresented: $ajustesAbiertos) {
+            TaquillaAjustesCajaHoja(
+                servicio: caja.servicio, organizacionId: sesion.usuario?.organizationId ?? "", rol: sesion.usuario?.role
+            )
+            .taquillaHoja(piel)
+        }
         // Abrir caja y retomar un turno son pasos de trabajo, no avisos: van a pantalla completa (sin el fondo gris de una hoja).
         .fullScreenCover(isPresented: abrirCajaPedida, onDismiss: { avisarTurnoRetomado() }) { hojaAbrirCaja }
         .fullScreenCover(item: retomadoPedido) { retomado in hojaRetomado(retomado) }
@@ -140,19 +148,7 @@ struct TaquillaContenedorView: View {
                         inicio: caja.inicioDelTurno,
                         hayTurno: caja.abierta
                     ),
-                    gruposExtra: [
-                        GrupoPerfil(
-                            titulo: "Pantalla",
-                            filas: [
-                                DatosFila(
-                                    titulo: "Tema",
-                                    icono: "circle.lefthalf.filled",
-                                    valor: TaquillaTema.nombreActual,
-                                    accion: { eligiendoTema = true }
-                                ),
-                            ]
-                        ),
-                    ],
+                    gruposExtra: gruposDelPerfil,
                     avisoCierre: avisoDeCierre,
                     extra: { AjustesEquipoView() }
                 )
@@ -166,6 +162,32 @@ struct TaquillaContenedorView: View {
         .task(id: caja.turno?.sessionId ?? "") {
             if caja.abierta { await corte.cargar() }
         }
+    }
+
+    /// «Pantalla» para todos; «Caja» (diferencia de efectivo y PIN de gerente) solo para quien gerencia.
+    private var gruposDelPerfil: [GrupoPerfil] {
+        var grupos: [GrupoPerfil] = [
+            GrupoPerfil(
+                titulo: "Pantalla",
+                filas: [
+                    DatosFila(
+                        titulo: "Tema",
+                        icono: "circle.lefthalf.filled",
+                        valor: TaquillaTema.nombreActual,
+                        accion: { eligiendoTema = true }
+                    ),
+                ]
+            ),
+        ]
+        if TaquillaAjustesReglas.puedeCambiarAjustes(rol: sesion.usuario?.role) {
+            var ajustes = DatosFila(titulo: "Ajustes de la caja")
+            ajustes.icono = "ph_sliders_horizontal"
+            ajustes.subtitulo = "Diferencia de efectivo que pide PIN, horas de las funciones y PIN de gerente"
+            ajustes.subtituloCompleto = true
+            ajustes.accion = { ajustesAbiertos = true }
+            grupos.append(GrupoPerfil(titulo: "Caja", filas: [ajustes]))
+        }
+        return grupos
     }
 
     /// Lo que se le dice a quien va a cerrar sesión: la caja abierta y, si las hay, las ventas guardadas sin enviar.
