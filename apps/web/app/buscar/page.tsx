@@ -229,9 +229,18 @@ function BuscarInner() {
           </p>
         ) : null}
         {state === 'loading' ? (
-          <p className={styles.aviso} role="status">
-            Buscando…
-          </p>
+          // Reserva una pantalla de alto con esqueletos de tarjeta: cuando llegan los resultados el pie de página no brinca
+          // dentro de la pantalla (CLS).
+          <div className={styles.cargando}>
+            <p className={styles.aviso} role="status">
+              Buscando…
+            </p>
+            <div className={styles.cargandoSk} aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </div>
+          </div>
         ) : null}
         {state === 'error' ? (
           <p className={styles.aviso} role="alert">
@@ -275,8 +284,8 @@ function BuscarInner() {
 
         {results.length > 0 ? (
           <section aria-labelledby="res">
-            <h2 className={styles.sr} id="res">
-              Resultados
+            <h2 className={`${styles.sh} ${styles.sm}`} id="res">
+              {results.length === 1 ? '1 resultado' : `${results.length} resultados`}
             </h2>
             {enFilas ? (
               <div className={`${styles.rs} ${styles.c2}`}>
@@ -336,7 +345,8 @@ function BuscarInner() {
             ) : (
               <div className={styles.rs} data-scroll-x>
                 {sinImagenesSeguidas(
-                  carteles(alternatives.slice(0, results.length === 0 ? 6 : alternatives.length))
+                  carteles(alternatives.slice(0, results.length === 0 ? 6 : alternatives.length)),
+                  3
                 ).map((c) => (
                   <Cartel key={c.id} c={c} />
                 ))}
@@ -351,8 +361,8 @@ function BuscarInner() {
               Recomendado para ti
             </h2>
             <div className={styles.rs} data-scroll-x>
-              {/* Los mismos ocho, sin dos seguidos con la misma imagen (varios eventos comparten foto de respaldo). */}
-              {sinImagenesSeguidas(carteles(recomendados.slice(0, 8))).map((c) => (
+              {/* Los mismos ocho, sin repetir imagen dentro de una fila de cuatro (varios eventos comparten foto de respaldo). */}
+              {sinImagenesSeguidas(carteles(recomendados.slice(0, 8)), 3).map((c) => (
                 <Cartel key={c.id} c={c} />
               ))}
             </div>

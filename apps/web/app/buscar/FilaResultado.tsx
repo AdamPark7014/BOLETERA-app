@@ -17,17 +17,24 @@ export function FilaResultado({ c }: { c: Cartel }) {
     '--fy': foco?.y ?? '35%',
   };
   return (
+    // Sin `aria-label`: el nombre del enlace es su propio texto visible (axe: label-content-name-mismatch).
     <Link
       className={styles.rw}
       href={c.href}
       style={vars}
-      aria-label={`${c.titulo}, ${c.fecha.chip} ${c.fecha.hora}`}
+      data-legado={c.foto.tipo === 'legado' ? '' : undefined}
     >
       <div className={styles.rwIm}>
         <FotoEvento
           foto={c.foto}
           fuentes={[{ variante: 'card', sizes: '(max-width: 720px) 132px, 22vw' }]}
-          legado={{ ancho: 600, alto: 750, sizes: '(max-width: 720px) 132px, 22vw' }}
+          // La imagen de siempre es un banner apaisado (2.4:1): en el teléfono va arriba, a todo el ancho de la tarjeta, y en
+          // la tableta y el escritorio ocupa media tarjeta; con 132 px pedidos se veía borrosa (ampliada 5×).
+          legado={{
+            ancho: 1200,
+            alto: 500,
+            sizes: '(max-width: 720px) 100vw, (max-width: 1100px) 90vw, 56vw',
+          }}
         />
       </div>
       <div className={styles.rwBd}>

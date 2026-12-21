@@ -156,17 +156,18 @@
   border-bottom: 1.5px solid var(--bt-gold-ink);
 }
 .lgH {
-  margin-top: 16px;
+  margin-top: 24px;
   text-align: center;
   font-size: 16px;
 }
+// 44 px de alto y a 10 px del botón de arriba (antes 4 px): con el dedo no se toca el equivocado.
 .lgH a {
   display: inline-block;
   color: var(--bt-t3);
   text-decoration: underline;
   text-underline-offset: 3px;
-  padding: 12px 8px;
-  margin: -12px -8px;
+  padding: 14px 8px;
+  margin: -14px -8px;
 }
 .lgL {
   font-size: 18px;
@@ -225,12 +226,12 @@
   }
 }
 @media (max-width: 720px) {
-  // El arte toma lo que sobra de la pantalla. Cuentas en 390×844: encabezado 64 + arte + formulario ≈ 622 px, y la barra de
-  // abajo empieza en 764 (844 - 68 - 12). Con 24 px de aire, «Continuar con Google» queda entero sobre la barra y el arte
-  // mide ≈ 118 px. En una pantalla más baja el arte se queda en 112 px y el resto corre con la página (el botón cortado por
+  // El arte toma lo que sobra de la pantalla. Cuentas en 390×844: encabezado 64 + arte + formulario ≈ 626 px, y la barra de
+  // abajo empieza en 764 (844 - 68 - 12). Con ≈ 24 px de aire, «Continuar con Google» queda entero sobre la barra y el arte
+  // mide ≈ 114 px. En una pantalla más baja el arte se queda en 112 px y el resto corre con la página (el botón cortado por
   // la barra deja ver que sigue abajo); en una más alta crece hasta 190 px.
   .lgArt {
-    --art-h: clamp(112px, calc(100svh - 726px), 190px);
+    --art-h: clamp(112px, calc(100svh - 730px), 190px);
     height: var(--art-h);
   }
   .lgn .lgArt::after {
@@ -266,11 +267,11 @@
     display: none;
   }
   .lgF {
-    padding: 24px var(--bt-gut) 40px;
+    padding: 20px var(--bt-gut) 40px;
     align-items: start;
   }
   .lgIn h1 {
-    margin-bottom: 24px;
+    margin-bottom: 20px;
   }
   .lgFm {
     gap: 16px;

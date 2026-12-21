@@ -6,23 +6,39 @@ export function huellaFoto(c: Pick<Cartel, 'foto'>): string {
 }
 
 /**
- * Reordena una lista de carteles para que dos seguidos no enseñen la misma imagen (varios eventos comparten sala o foto de
+ * Reordena una lista de carteles para que no se repita la misma imagen cerca (varios eventos comparten sala o foto de
  * respaldo y la tira se veía como una tarjeta repetida). No quita ni agrega ninguno: conserva el orden de la lista y, en cada
- * lugar, toma el primero de los que faltan cuya imagen sea distinta a la anterior. Si solo quedan repetidas, las pone tal cual.
+ * lugar, toma el primero de los que faltan cuya imagen no esté entre las últimas `separacion` ya puestas (1 = distinta a la
+ * anterior; 3 = que no se repita dentro de una fila de cuatro tarjetas). Si todas repiten alguna reciente, toma la que se
+ * puso hace más tiempo; con una sola imagen disponible las deja tal cual.
  */
-export function sinImagenesSeguidas<T extends Pick<Cartel, 'foto'>>(lista: readonly T[]): T[] {
+export function sinImagenesSeguidas<T extends Pick<Cartel, 'foto'>>(
+  lista: readonly T[],
+  separacion = 1
+): T[] {
   const faltan = [...lista];
   const salida: T[] = [];
-  let anterior = '';
   while (faltan.length > 0) {
-    const i = faltan.findIndex((c) => {
+    const recientes = salida.slice(-separacion).map(huellaFoto);
+    let i = faltan.findIndex((c) => {
       const h = huellaFoto(c);
-      return !h || h !== anterior;
+      return !h || !recientes.includes(h);
     });
-    const [elegido] = faltan.splice(i === -1 ? 0 : i, 1);
+    if (i === -1) {
+      // Todas repiten alguna reciente: gana la que se vio hace más (la primera de la lista si empatan).
+      let mejor = -1;
+      i = 0;
+      faltan.forEach((c, k) => {
+        const lejania = recientes.length - recientes.lastIndexOf(huellaFoto(c));
+        if (lejania > mejor) {
+          mejor = lejania;
+          i = k;
+        }
+      });
+    }
+    const [elegido] = faltan.splice(i, 1);
     if (!elegido) break;
     salida.push(elegido);
-    anterior = huellaFoto(elegido);
   }
   return salida;
 }

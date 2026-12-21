@@ -1703,31 +1703,25 @@
   font: 800 var(--fs-h3) / 0.98 var(--bt-f-d);
   font-stretch: 110%;
   letter-spacing: -0.04em;
+  // Bloque normal (no `-webkit-box` con tope de renglones): así `text-wrap: balance` sí reparte las palabras y no queda una
+  // sola en el último renglón. Un título de más de 36 letras ya baja de tamaño (abajo), así que no hace falta recortarlo.
   text-wrap: balance;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   padding-bottom: 0.06em;
 }
 
 // Un título largo (más de 36 letras) baja de tamaño y se lee completo: nada con puntos suspensivos.
 .pBd h3[data-largo] {
-  display: block;
   font-size: 18px;
   line-height: 1.1;
-  -webkit-line-clamp: unset;
-  overflow: visible;
 }
 
+// El lugar baja de renglón si no cabe: nada con puntos suspensivos (se leía «Auditorio Metropolitano · Pue…»).
 .pBd p {
   margin-top: 8px;
-  overflow: hidden;
   font: 500 14px / 1.3 var(--bt-f-u);
   color: rgb(255 255 255 / 84%);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .pFt {
@@ -3097,6 +3091,13 @@
 
     .pBd p {
       margin-top: 4px;
+    }
+
+    // Un título de más de 36 letras en una tira de ~220 px: 16 px para que no pase de unos 9 renglones y la tira siga
+    // por debajo de la mitad de la pantalla.
+    .pBd h3[data-largo] {
+      font-size: 16px;
+      line-height: 1.08;
     }
 
     .pFt {

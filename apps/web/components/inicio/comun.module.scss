@@ -63,6 +63,12 @@
   padding: 0 32px;
   font-size: 18px;
 }
+// En un teléfono de 360 px «Entrar con un código al correo» (ícono + texto) no cabe con 32 px de relleno a cada lado.
+@media (max-width: 420px) {
+  .btn.lg {
+    padding: 0 20px;
+  }
+}
 .btn.sm {
   height: 44px;
   padding: 0 20px;
@@ -270,6 +276,11 @@
   height: 1px;
   background: var(--bt-line2);
 }
+@media (max-width: 720px) {
+  .or {
+    line-height: 1;
+  }
+}
 .cod {
   font: 600 30px/1 var(--bt-f-mono);
   letter-spacing: 0.42em;
@@ -320,6 +331,20 @@
   text-underline-offset: 4px;
   padding: 12px 8px;
   margin: -12px -8px;
+}
+// Teléfono: el enlace de la etiqueta («Olvidé la contraseña») mide 44 px de alto y queda a 8 px o más del campo de arriba y
+// del de abajo (Apple HIG / WCAG 2.5.8): la fila de la etiqueta crece 13 px y el campo de abajo se separa 8 px más.
+@media (max-width: 720px) {
+  .flR:has(a) {
+    min-height: 30px;
+  }
+  .flR a {
+    padding: 14px 8px;
+    margin: -14px -8px;
+  }
+  .fld:has(> .flR a) {
+    gap: 16px;
+  }
 }
 
 // Campo de dinero: signo a la izquierda y cifra grande.

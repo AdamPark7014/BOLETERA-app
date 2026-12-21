@@ -120,12 +120,12 @@
 }
 .wtM {
   margin-top: 20px;
-  font-size: 18px;
+  font-size: 16px;
   color: rgba(255, 255, 255, 0.82);
 }
 .wtP {
   margin-top: 8px;
-  font-size: 18px;
+  font-size: 16px;
   color: rgba(255, 255, 255, 0.82);
 }
 .wtP b {
@@ -165,7 +165,7 @@
   max-width: 44ch;
   margin-top: 16px;
   text-align: center;
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.8);
 }
@@ -217,8 +217,9 @@
   background: rgba(226, 76, 76, 0.13);
   color: #b3261e;
 }
+// Misma escala que Entrar y Buscar (44 px en el teléfono, 64 desde 1536): el título de la página no cambia de tamaño entre pantallas.
 .ts h1 {
-  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
+  font: 800 clamp(44px, 4.2vw, 64px)/0.98 var(--bt-f-d);
   font-stretch: 112%;
   letter-spacing: -0.05em;
   text-wrap: balance;
@@ -227,7 +228,7 @@
 }
 .ts p {
   max-width: 44ch;
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1.5;
   color: var(--bt-t2);
 }

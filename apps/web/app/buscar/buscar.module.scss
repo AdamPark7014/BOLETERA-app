@@ -30,6 +30,34 @@
   font-size: 18px;
 }
 
+// Mientras busca: una pantalla de alto con tres esqueletos de tarjeta (la forma y el alto de una fila de resultado).
+.cargando {
+  min-height: 100svh;
+}
+.cargandoSk {
+  display: grid;
+  gap: 16px;
+}
+.cargandoSk i {
+  display: block;
+  height: 280px;
+  border-radius: 28px;
+  background: var(--bt-sunk);
+  animation: pulso 1.4s ease-in-out infinite alternate;
+}
+@keyframes pulso {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cargandoSk i {
+    animation: none;
+  }
+}
 .chip {
   display: inline-flex;
   align-items: center;
@@ -109,8 +137,9 @@
   padding: clamp(34px, 4vw, 64px) 0 8px;
   background: radial-gradient(50% 120% at 12% 0%, rgba(216, 195, 163, 0.3), transparent 70%);
 }
+// Misma escala que Entrar y la lista de espera (44 px en el teléfono, 64 desde 1536).
 .bq h1 {
-  font: 800 clamp(30px, 3vw, 44px)/1 var(--bt-f-d);
+  font: 800 clamp(44px, 4.2vw, 64px)/0.98 var(--bt-f-d);
   font-stretch: 114%;
   letter-spacing: -0.055em;
   text-wrap: balance;
@@ -203,9 +232,11 @@
   align-items: center;
   gap: 8px;
   height: 44px;
-  padding: 0 20px 0 20px;
+  padding: 0 19px;
   border-radius: 999px;
   background: var(--bt-sunk);
+  // Borde a 3:1 contra el fondo (WCAG 1.4.11): el relleno gris solo se separaba 1.2:1 de la caja blanca.
+  border: 1.5px solid var(--bt-field-line);
   font: 600 16px/1 var(--bt-f-u);
   flex: none;
 }
@@ -552,10 +583,16 @@
   .rs::-webkit-scrollbar {
     display: none;
   }
+  // Un poco más anchas (antes 62 vw y 240 px): un título largo ocupa menos renglones y la tira no pasa de la mitad de la pantalla.
   .rs > div {
-    flex: 0 0 62vw;
-    max-width: 240px;
+    flex: 0 0 72vw;
+    max-width: 280px;
     scroll-snap-align: start;
+  }
+  // La foto de siempre es un banner 2.4:1: en la tira del teléfono va entera (antes se recortaba a 4:3 y la tira medía más de
+  // la mitad de la pantalla, así que al bajar la página se deslizaba sin querer).
+  .rs a[data-legado] > div:first-child {
+    aspect-ratio: 2.4 / 1;
   }
   .nr {
     padding: 28px 24px;
@@ -713,6 +750,16 @@
     aspect-ratio: auto;
     height: 100%;
     min-height: 208px;
+  }
+  // Con la imagen de siempre (banner 2.4:1) la tarjeta se arma como las de la cartelera: foto arriba a todo el ancho y el
+  // texto debajo. Una tira de 132 px de ancho recortaba el banner a un pedazo borroso.
+  .rw[data-legado] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rw[data-legado] .rwIm {
+    aspect-ratio: 2.4 / 1;
+    height: auto;
+    min-height: 0;
   }
   .rwBd {
     padding: 20px 20px 16px;
