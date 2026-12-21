@@ -683,6 +683,9 @@ class TaquillaApi(private val api: ApiClient) {
         return parsePosOrdenes(api.post("taquilla/willcall/lookup", cuerpo))
     }
 
+    /** Lo que falta por entregar de las próximas funciones (`q` vacío). Un servidor anterior responde 400: ver [PorEntregar]. */
+    suspend fun ordenesPorEntregar(organizationId: String?): List<PosOrden> = buscarOrdenes("", organizationId)
+
     /** Retiro de efectivo a media jornada. Siempre pide el PIN del gerente. Devuelve el corte al día. */
     suspend fun retirar(sessionId: String, cashierId: String?, monto: Double, nota: String, pin: String): PosResumen {
         val cuerpo = JSONObject()

@@ -278,6 +278,10 @@ class TaquillaViewModel(
 
     var consulta by mutableStateOf("")
     var ordenes by mutableStateOf<CargaPersonal<List<PosOrden>>?>(null)
+
+    /** La lista es lo que falta por entregar (consulta vacía), no el resultado de una búsqueda. */
+    var verPorEntregar by mutableStateOf(false)
+        private set
         private set
     var ordenPorEntregar by mutableStateOf<PosOrden?>(null)
         private set
@@ -289,6 +293,9 @@ class TaquillaViewModel(
     var errorEntrega by mutableStateOf<String?>(null)
         private set
     private var buscarJob: Job? = null
+
+    /** null = aún no se sabe; false = el servidor es anterior (400 con la consulta vacía): se queda el buscador de siempre. */
+    private var porEntregarDisponible: Boolean? = null
 
     // ── Corte ──
 
@@ -1676,10 +1683,58 @@ class TaquillaViewModel(
 
     // ───────────── Entregar ─────────────
 
+    /** Al abrir Entregar: sin nada escrito, lo que falta por entregar de las próximas funciones. */
+    fun alAbrirEntregar() {
+        if (consulta.isBlank()) cargarPorEntregar()
+    }
+
+    /** El texto del buscador cambió; al borrarlo todo se vuelve a lo que falta por entregar. */
+    fun escribirConsulta(texto: String) {
+        consulta = texto
+        if (texto.isBlank() && !verPorEntregar) cargarPorEntregar()
+    }
+
+    /**
+     * `willcall/lookup` con la consulta vacía. Si ya había una lista se queda a la vista mientras se actualiza. Un servidor
+     * anterior responde 400: se recuerda y Entregar sigue con el buscador de hoy, sin enseñar un error.
+     */
+    fun cargarPorEntregar() {
+        if (porEntregarDisponible == false) {
+            if (verPorEntregar) {
+                verPorEntregar = false
+                ordenes = null
+            }
+            return
+        }
+        buscarJob?.cancel()
+        val teniaLista = verPorEntregar && ordenes is CargaPersonal.Listo
+        if (!teniaLista) ordenes = CargaPersonal.Cargando
+        verPorEntregar = true
+        buscarJob = viewModelScope.launch {
+            try {
+                val lista = api.ordenesPorEntregar(organizationId)
+                porEntregarDisponible = true
+                // Si escribió algo mientras llegaba, no se pisa su búsqueda.
+                if (consulta.isBlank()) ordenes = CargaPersonal.Listo(lista)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (PorEntregar.servidorSinLista(e)) {
+                    porEntregarDisponible = false
+                    verPorEntregar = false
+                    if (consulta.isBlank()) ordenes = null
+                } else if (consulta.isBlank() && !teniaLista) {
+                    ordenes = CargaPersonal.Falla(avisoDe(e, PorEntregar.FALLO))
+                }
+            }
+        }
+    }
+
     fun buscarOrdenes() {
         val q = consulta.trim()
         if (q.length < 2) return
         buscarJob?.cancel()
+        verPorEntregar = false
         ordenes = CargaPersonal.Cargando
         buscarJob = viewModelScope.launch {
             try {

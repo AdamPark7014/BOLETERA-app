@@ -39,6 +39,8 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
     val foco = LocalFocusManager.current
     val puedeBuscar = vm.consulta.trim().length >= 2
     var escaneando by rememberSaveable { mutableStateOf(false) }
+    // Al abrir Entregar, sin nada escrito, sale lo que falta por entregar (si el servidor es anterior, queda el buscador de siempre).
+    LaunchedEffect(Unit) { vm.alAbrirEntregar() }
 
     // En tableta la búsqueda y la lista no se estiran de lado a lado: una columna centrada de 600 dp.
     ColumnaCentrada(Modifier, maximo = MedidasEquipo.COLUMNA_MAX_DP.dp) {
@@ -50,7 +52,7 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
         ) {
             OutlinedTextField(
                 value = vm.consulta,
-                onValueChange = { vm.consulta = it },
+                onValueChange = vm::escribirConsulta,
                 modifier = Modifier.weight(1f).heightIn(min = AlturaBoton),
                 // Un solo marcador a cualquier escala (A6-TAQUILLA-22): corto para no cortarse con letra 2.0; qué se puede escribir
                 // (folio, correo o nombre) lo dice el estado vacío de abajo.
@@ -123,8 +125,15 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                     modifier = Modifier.padding(vertical = 0.dp),
                 )
             }
-            CargaPersonal.Cargando -> EstadoCargando(texto = "Buscando…", onReintentar = vm::buscarOrdenes)
-            is CargaPersonal.Falla -> EstadoError(r.error.mensaje, r.error.sinSenal, vm::buscarOrdenes)
+            CargaPersonal.Cargando -> EstadoCargando(
+                texto = if (vm.verPorEntregar) PorEntregar.CARGANDO else "Buscando…",
+                onReintentar = if (vm.verPorEntregar) vm::cargarPorEntregar else vm::buscarOrdenes,
+            )
+            is CargaPersonal.Falla -> EstadoError(
+                r.error.mensaje,
+                r.error.sinSenal,
+                if (vm.verPorEntregar) vm::cargarPorEntregar else vm::buscarOrdenes,
+            )
             is CargaPersonal.Listo -> {
                 val visibles = vm.ordenesVisibles(r.datos)
                 if (visibles.isEmpty()) {
@@ -132,9 +141,16 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                         EstadoVacio(
                             Icons.Outlined.Search,
-                            if (r.datos.isEmpty()) "No encontramos esa orden" else "Ninguna es de esta función",
-                            if (r.datos.isEmpty()) "Revisa el folio o el correo, o prueba con el nombre."
-                            else "Hay ${r.datos.size} ${if (r.datos.size == 1) "orden" else "órdenes"} de otras funciones.",
+                            when {
+                                r.datos.isNotEmpty() -> "Ninguna es de esta función"
+                                vm.verPorEntregar -> PorEntregar.VACIO_TITULO
+                                else -> "No encontramos esa orden"
+                            },
+                            when {
+                                r.datos.isNotEmpty() -> "Hay ${r.datos.size} ${if (r.datos.size == 1) "orden" else "órdenes"} de otras funciones."
+                                vm.verPorEntregar -> PorEntregar.VACIO_TEXTO
+                                else -> "Revisa el folio o el correo, o prueba con el nombre."
+                            },
                             piel.tintaSuave,
                             modifier = Modifier.padding(vertical = 8.dp),
                         )
@@ -155,6 +171,19 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        if (vm.verPorEntregar) {
+                            item(key = "encabezado-por-entregar") {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Texto(PorEntregar.encabezado(visibles), tamano = 20.sp, peso = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    Box(
+                                        Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).tocable("Actualizar la lista") { vm.cargarPorEntregar() },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Texto("Actualizar", color = piel.acento, peso = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp))
+                                    }
+                                }
+                            }
+                        }
                         items(visibles, key = { it.orderId }) { orden ->
                             TarjetaDeOrden(
                                 orden,
