@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
+import { eventTimeZone, zoneMismatch } from '@boletera/shared';
 import { V4Icon, V4Skeleton } from '@boletera/ui';
 import type { EventHub } from '@/lib/platform-api';
 import { hasCapability } from '@/lib/permissions';
@@ -95,7 +96,14 @@ function SerieTotal({
 /** Resumen del evento en el lenguaje v5: portada con cifras, venta acumulada, plano de ocupación, zonas y lo que sigue. */
 export function ResumenV5({ event, hub, eventId, token, role }: Props) {
   const row = asRecord(event);
-  const zona = readString(row.timezone) ?? 'America/Mexico_City';
+  const venueZona = { timezone: readString(asRecord(row.venue).timezone) };
+  const zona = eventTimeZone({ timezone: readString(row.timezone), venue: venueZona });
+  // La zona guardada en el evento manda; si no equivale a la del recinto solo se avisa (la hora de boletos vendidos está impresa).
+  const desajusteZona = zoneMismatch({
+    timezone: readString(row.timezone),
+    venue: venueZona,
+    startsAt: readString(row.startsAt),
+  });
   const titulo = readString(row.title) ?? 'Evento';
   const matiz = matizDeEvento(row.artwork);
   const ahora = useAhora();
@@ -163,6 +171,18 @@ export function ResumenV5({ event, hub, eventId, token, role }: Props) {
         puedeOrdenes={puedeOrdenes}
         puedeInventario={puedeInventario}
       />
+
+      {desajusteZona ? (
+        <p className={s.avisoZona} role="note">
+          <V4Icon name="warning" size={18} />
+          <span>{desajusteZona.message}</span>
+          {puedeGestionar ? (
+            <Link href={`/events/${eventId}/edit?seccion=horarios`} className={s.enlaceFlecha}>
+              Revisar en Horarios
+            </Link>
+          ) : null}
+        </p>
+      ) : null}
 
       <PestanasEvento eventId={eventId} role={role} />
 

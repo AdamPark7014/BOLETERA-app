@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { eventTimeZone, zoneNote } from '@boletera/shared';
 import { V4Icon } from '@boletera/ui';
 import { WEB_URL } from '@/lib/web-url';
 import { EventoArte, matizDeEvento } from '../../_listas/EventoArte';
@@ -41,10 +42,12 @@ export function PortadaEvento({
 }: Props) {
   const row = asRecord(event);
   const venue = asRecord(row.venue);
-  const zona = readString(row.timezone) ?? 'America/Mexico_City';
+  const zona = eventTimeZone({ timezone: readString(row.timezone), venue });
   const titulo = readString(row.title) ?? 'Evento';
   const estado = readString(row.status);
-  const cuando = formatWhen(row.startsAt, zona);
+  // Fuera de la zona de la plataforma la hora dice de dónde es («· hora de Cancún»).
+  const notaZona = zoneNote(zona);
+  const cuando = `${formatWhen(row.startsAt, zona)}${notaZona ? ` · ${notaZona}` : ''}`;
   const lugar = [readString(venue.name), readString(venue.city)].filter(Boolean).join(', ');
   const slug = readString(row.slug);
   const publicado =

@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import {
+  eventTimeZone,
   fieldIssue,
   fieldToInstant,
   fieldToIso,
@@ -11,6 +12,8 @@ import {
   instantToField,
   moveInstantKeepingClock,
   resolveVenueZone,
+  zoneCity,
+  zoneMismatch,
   zoneNote,
 } from '@boletera/shared';
 import { Field, ParameterCard, TicketButton, TicketState } from '@boletera/ui';
@@ -135,10 +138,14 @@ const CATEGORIES = [
   { value: 'OTHER', label: 'Otro' },
 ];
 
-/** Zona del RECINTO del evento: ahí se leen, se muestran y se guardan sus fechas (no la del navegador). */
+/**
+ * Zona del EVENTO: la guardada en el evento (`Event.timezone`) y, solo si falta, la de su recinto. Ahí se leen, se
+ * muestran y se guardan sus fechas (no la del navegador). Una zona distinta a la del recinto no se corrige sola: la
+ * hora de boletos ya vendidos está impresa en ella; se avisa y quien edita decide.
+ */
 function zonaDeEvento(event: Record<string, unknown>): string {
   const venue = event.venue as { timezone?: string | null } | null | undefined;
-  return resolveVenueZone(venue?.timezone ?? (event.timezone as string | null | undefined));
+  return eventTimeZone({ timezone: event.timezone as string | null | undefined, venue });
 }
 
 /** Pista de un campo de fecha: la que ya tenía y, si el recinto no es de Ciudad de México, «Hora de Cancún». */
@@ -308,9 +315,18 @@ function EditBody() {
   // Zona del recinto: la del evento al abrirlo y, si se cambia de recinto, la del nuevo. Lo que se teclea se lee en ella.
   const evento = (hub?.event ?? {}) as Record<string, unknown>;
   const zonaOriginal = zonaDeEvento(evento);
-  const zonaForm = resolveVenueZone(
-    venues.find((v) => v.id === form?.venueId)?.timezone ?? zonaOriginal
-  );
+  // Solo si se elige OTRO recinto se lee en su zona; con el mismo recinto manda la zona guardada del evento.
+  const cambioRecinto = Boolean(form?.venueId) && form?.venueId !== String(evento.venueId ?? '');
+  const zonaForm = cambioRecinto
+    ? resolveVenueZone(venues.find((v) => v.id === form?.venueId)?.timezone ?? zonaOriginal)
+    : zonaOriginal;
+  const desajusteZona = hub
+    ? zoneMismatch({
+        timezone: evento.timezone as string | null | undefined,
+        venue: evento.venue as { timezone?: string | null } | null | undefined,
+        startsAt: evento.startsAt as string | null | undefined,
+      })
+    : null;
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {
     setForm((current) => (current ? { ...current, [key]: value } : current));
@@ -482,6 +498,55 @@ function EditBody() {
           : cause instanceof Error
             ? cause.message
             : 'No se pudo guardar.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /**
+   * «Pasar a la zona del recinto»: el evento queda en la zona de su recinto y cada fecha conserva la hora que se leía
+   * (el instante cambia). Si ya hay compras, la API lo rechaza (la hora está impresa en los boletos) y se muestra su aviso.
+   */
+  async function pasarAZonaDelRecinto() {
+    if (!token || !id || !canManage || saving || !desajusteZona) return;
+    const destino = desajusteZona.venueZone;
+    const mover = (valor: unknown): string | undefined =>
+      (valor ? moveInstantKeepingClock(valor as string, zonaOriginal, destino) : null) ?? undefined;
+    const politicas = readPolicies(evento.metadata);
+    const fechas: Record<string, string | undefined> = {
+      startDate: mover(evento.startsAt),
+      doorsAt: mover(evento.doorsAt),
+      salesStartAt: mover(evento.salesStartAt),
+      salesEndAt: mover(evento.salesEndAt),
+    };
+    const plazos: Record<string, string | undefined> = {
+      resaleDeadline: mover(politicas.resaleDeadline),
+      refundDeadline: mover(politicas.refundDeadline),
+      transferDeadline: mover(politicas.transferDeadline),
+    };
+    const sinVacios = (o: Record<string, string | undefined>) =>
+      Object.fromEntries(Object.entries(o).filter(([, v]) => v));
+    setSaving(true);
+    setSaveMsg(null);
+    try {
+      await adminApi(`/events/manage/${id}`, token, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          timezone: destino,
+          ...sinVacios(fechas),
+          ...(Object.values(plazos).some(Boolean) ? { policies: sinVacios(plazos) } : {}),
+        }),
+      });
+      setSaveMsg(`Listo: el evento ahora usa la hora de ${zoneCity(destino)}.`);
+      await reload();
+    } catch (cause) {
+      setSaveMsg(
+        cause instanceof ApiError
+          ? cause.userMessage
+          : cause instanceof Error
+            ? cause.message
+            : 'No se pudo cambiar la zona.'
       );
     } finally {
       setSaving(false);
@@ -678,6 +743,25 @@ function EditBody() {
       </nav>
 
       {saveMsg ? <p className={styles.quiet}>{saveMsg}</p> : null}
+
+      {desajusteZona && (activeTab === 'basics' || activeTab === 'schedule') ? (
+        <div className={own.avisoZona} role="note">
+          <p className={own.avisoZonaTexto}>{desajusteZona.message}</p>
+          <p className={styles.quiet}>
+            Las horas de este evento se leen y se guardan en la zona del evento. Cámbiala solo si la
+            zona está mal; si ya hay compras, la hora impresa en los boletos no se mueve.
+          </p>
+          {canManage ? (
+            <TicketButton
+              variant="ghost"
+              onClick={() => void pasarAZonaDelRecinto()}
+              disabled={saving}
+            >
+              {`Pasar a la zona de ${zoneCity(desajusteZona.venueZone)}`}
+            </TicketButton>
+          ) : null}
+        </div>
+      ) : null}
 
       {activeTab === 'basics' ? (
         <div className={styles.stack}>
