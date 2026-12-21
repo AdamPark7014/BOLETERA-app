@@ -32,7 +32,7 @@ import mx.boletera.mobile.ui.Marca
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.v4.V4GrupoAdmin
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.promotor.compartirCsv
@@ -187,7 +187,7 @@ internal fun HojaExportar(
 
     HojaDeGestion("Exportar", eventoTitulo, onCerrar) {
         val ahora = System.currentTimeMillis()
-        GrupoBT(
+        V4GrupoAdmin(
             filas = listOf(
                 DatosFila(
                     "Ventas",

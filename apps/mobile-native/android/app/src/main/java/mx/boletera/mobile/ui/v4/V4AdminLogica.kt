@@ -125,6 +125,19 @@ internal fun v4ModuloDeAtencion(clave: String): String = when (clave) {
     else -> "eventos"
 }
 
+/**
+ * El glifo y el color de la fila de «Por atender»: cada tipo de pendiente tiene su propio color (dinero en el aire en coral,
+ * reembolsos en ámbar…); una alerta de inventario toma el coral si es crítica y el ámbar si no. Nunca un cuadro gris.
+ */
+internal fun v4TileDeAtencion(clave: String, critica: Boolean): Pair<Int, androidx.compose.ui.graphics.Color> = when (clave) {
+    "sin-emitir" -> V4Gl.TicketFill to V4Modulos.Coral
+    "disputas" -> V4AdminGl.OctagonoRelleno to V4Modulos.Magenta
+    "reembolsos" -> V4AdminGl.ReembolsoNegrita to V4Modulos.Ambar
+    "trabados" -> V4AdminGl.EsperaRelleno to V4Modulos.Violeta
+    "atrasados" -> V4AdminGl.TendenciaBaja to V4Modulos.Azul
+    else -> V4Gl.TicketFill to if (critica) V4Modulos.Coral else V4Modulos.Ambar
+}
+
 /** El canal de la orden que corresponde a cada grupo de Hoy; «otros» junta varios y no abre una lista sola. */
 internal fun v4CanalDeOrden(clave: String): String? = when (clave) {
     "web" -> "WEB"

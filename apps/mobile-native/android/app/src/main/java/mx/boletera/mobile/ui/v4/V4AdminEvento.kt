@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,10 +21,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +39,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +61,7 @@ import mx.boletera.mobile.ui.admin.TonoEtiqueta
 import mx.boletera.mobile.ui.admin.cuantos
 import mx.boletera.mobile.ui.admin.etiquetaDeEvento
 import mx.boletera.mobile.ui.admin.notaDeDinero
+import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 
 /*
@@ -69,6 +82,178 @@ internal fun V4TileDeGlifo(@DrawableRes glifo: Int, color: Color, modifier: Modi
         contentAlignment = Alignment.Center,
     ) {
         V4Icono(glifo, Color.White, tam = tam * 0.56f)
+    }
+}
+
+/** Lo mismo que `V4TileDeGlifo` para un ícono vectorial (los `Ph.*` de las filas de ajustes y gestión). */
+@Composable
+internal fun V4TileDeIcono(icono: ImageVector, color: Color, modifier: Modifier = Modifier, tam: Dp = 40.dp) {
+    val forma = RoundedCornerShape(tam * 0.28f)
+    Box(
+        modifier
+            .size(tam)
+            .clip(forma)
+            .background(Brush.verticalGradient(listOf(lerp(color, Color.White, 0.16f), color))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icono, contentDescription = null, tint = Color.White, modifier = Modifier.size(tam * 0.56f))
+    }
+}
+
+/**
+ * El color de módulo de una fila de gestión o de ajustes: el mismo color para la misma cosa en todas las pantallas (Cupones siempre
+ * orquídea, Exportar siempre pizarra). Una fila que no está en la tabla toma un color fijo según su título, nunca gris.
+ */
+internal fun v4ColorDeFila(titulo: String): Color {
+    val t = titulo.lowercase(java.util.Locale.ROOT)
+    return when {
+        "editar" in t -> V4Modulos.Azul
+        "publicar" in t -> V4Modulos.Esmeralda
+        "duplicar" in t -> V4Modulos.Turquesa
+        "operación de venta" in t -> V4Modulos.Ambar
+        "lista de espera" in t -> V4Modulos.Violeta
+        "avísame" in t -> V4Modulos.Magenta
+        "meta" in t -> V4Modulos.Esmeralda
+        "cupon" in t -> V4Modulos.Orquidea
+        "promotor" in t -> V4Modulos.Azul
+        "estado de cuenta" in t -> V4Modulos.Turquesa
+        "exportar" in t -> V4Modulos.Pizarra
+        "celular" in t -> V4Modulos.Azul
+        "apariencia" in t -> V4Modulos.Violeta
+        "notificaciones" in t -> V4Modulos.Ambar
+        "whatsapp" in t -> V4Modulos.Esmeralda
+        "soporte" in t -> V4Modulos.Azul
+        "términos" in t -> V4Modulos.Pizarra
+        "privacidad" in t -> V4Modulos.Turquesa
+        "baja" in t -> V4Modulos.Pizarra
+        else -> listOf(
+            V4Modulos.Azul, V4Modulos.Esmeralda, V4Modulos.Ambar, V4Modulos.Violeta, V4Modulos.Turquesa,
+            V4Modulos.Magenta, V4Modulos.Orquidea, V4Modulos.Coral,
+        )[((t.hashCode() % 8) + 8) % 8]
+    }
+}
+
+/**
+ * Un grupo de filas de gestión o de ajustes con el diseño v4: título de sección en la letra de títulos, una tarjeta blanca y en cada
+ * fila un ícono de color en tile redondeado, el título, una línea de apoyo, el valor y la flecha. Recibe las mismas `DatosFila` que
+ * el grupo de siempre (`GrupoBT`), así que las pantallas solo cambian el nombre de la pieza.
+ */
+@Composable
+internal fun V4GrupoAdmin(filas: List<DatosFila>, modifier: Modifier = Modifier, titulo: String? = null) {
+    if (filas.isEmpty()) return
+    V4Piel {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(V4Dim.TituloAContenido)) {
+            if (titulo != null) V4SeccionConCuenta(titulo, null, Modifier.padding(horizontal = 4.dp))
+            V4Tarjeta {
+                filas.forEachIndexed { i, f -> V4FilaDeGrupo(f, conLinea = i > 0) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun V4FilaDeGrupo(f: DatosFila, conLinea: Boolean) {
+    val c = LocalV4.current
+    val color = if (f.peligro) c.bad else f.colorIcono ?: v4ColorDeFila(f.titulo)
+    val onClick = f.onClick
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(role = if (f.interruptor != null) Role.Switch else Role.Button, onClick = onClick) else Modifier),
+    ) {
+        if (conLinea) V4Linea(Modifier.padding(start = if (f.icono != null) 68.dp else 16.dp))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (f.icono != null) {
+                V4TileDeIcono(f.icono, color)
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(f.titulo, color = if (f.peligro) c.bad else c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (f.subtitulo != null) Text(f.subtitulo, color = c.tx3, style = V4Letra.Meta, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            }
+            if (f.valor != null) {
+                Spacer(Modifier.width(8.dp))
+                Text(f.valor, color = c.tx2, style = V4Letra.Label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 160.dp))
+            }
+            when {
+                f.interruptor != null -> {
+                    Spacer(Modifier.width(8.dp))
+                    // Solo se dibuja: el toque lo recibe la fila entera.
+                    Switch(
+                        checked = f.interruptor,
+                        onCheckedChange = null,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = c.ok,
+                            checkedThumbColor = Color.White,
+                            checkedBorderColor = c.ok,
+                            uncheckedTrackColor = c.bg2,
+                            uncheckedThumbColor = c.tx3,
+                            uncheckedBorderColor = c.line2,
+                        ),
+                    )
+                }
+                f.marcada -> {
+                    Spacer(Modifier.width(8.dp))
+                    V4Icono(V4Gl.CheckCircleFill, c.ok, tam = 24.dp, descripcion = "Abierta")
+                }
+                f.chevron && onClick != null -> {
+                    Spacer(Modifier.width(8.dp))
+                    V4Icono(V4Gl.CaretRight, c.tx3, tam = 14.dp)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Fila de lista con el ícono de módulo a color a la izquierda: la imagen del módulo si el paquete de íconos ya la trae
+ * (`v5_mod_<clave>`), y si no un tile de color con el glifo blanco (nunca el cuadro gris de respaldo).
+ */
+@Composable
+internal fun V4FilaConTile(
+    titulo: String,
+    claveDeModulo: String,
+    @DrawableRes glifo: Int,
+    color: Color,
+    modifier: Modifier = Modifier,
+    subtitulo: String? = null,
+    onClick: (() -> Unit)? = null,
+    conLinea: Boolean = false,
+    fin: (@Composable RowScope.() -> Unit)? = null,
+) {
+    val c = LocalV4.current
+    val contexto = LocalContext.current
+    val hayImagen = remember(claveDeModulo) { contexto.resources.getIdentifier("v5_mod_$claveDeModulo", "drawable", contexto.packageName) != 0 }
+    Column(
+        modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+    ) {
+        if (conLinea) V4Linea(Modifier.padding(start = 68.dp))
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // La imagen del módulo ocupa ~83 % de su lienzo: a 48 dp se ve de 40, igual que el tile de color.
+            if (hayImagen) {
+                V4IconoModulo(claveDeModulo, tam = 48.dp)
+                Spacer(Modifier.width(4.dp))
+            } else {
+                V4TileDeGlifo(glifo, color)
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (subtitulo != null) Text(subtitulo, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            if (fin != null) {
+                Spacer(Modifier.width(12.dp))
+                fin()
+            }
+        }
     }
 }
 
@@ -116,9 +301,14 @@ internal fun V4CabeceraDeEvento(
     volverA: String,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * A sangre: la foto sube hasta el borde de arriba, por debajo de la barra de estado, y solo las esquinas de abajo van redondas
+     * (maqueta 31). Falso en el panel de una tableta, donde la cabecera es una tarjeta con aire alrededor.
+     */
+    sangrado: Boolean = false,
 ) {
     val t = LocalV4Tinte.current
-    val forma = RoundedCornerShape(30.dp)
+    val forma = if (sangrado) RoundedCornerShape(bottomStart = V4Dim.R2xl, bottomEnd = V4Dim.R2xl) else RoundedCornerShape(30.dp)
     val fondo = lerp(V4Negro, t.evDeep, 0.30f)
     Box(modifier.fillMaxWidth().clip(forma).background(fondo)) {
         Box(Modifier.matchParentSize()) {
@@ -141,7 +331,11 @@ internal fun V4CabeceraDeEvento(
             )
         }
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 250.dp).padding(horizontal = 20.dp, vertical = 14.dp),
+            Modifier
+                .fillMaxWidth()
+                .then(if (sangrado) Modifier.statusBarsPadding() else Modifier)
+                .heightIn(min = 250.dp)
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             if (mostrarVolver) {
@@ -166,17 +360,85 @@ internal fun V4CabeceraDeEvento(
     }
 }
 
-/** Las pestañas del evento en pastilla, en una fila que corre de lado: Resumen · Zonas · Días · Dinero · Gestionar. */
+/**
+ * Las pestañas del evento en pastilla, en una fila que corre de lado: Resumen · Zonas · Días · Dinero · Gestionar. La fila se
+ * desplaza sola a la elegida (dejando asomar la anterior) y un velo en la orilla avisa que hay más a ese lado: ninguna se queda cortada
+ * sin que se note que se puede deslizar.
+ */
 @Composable
 internal fun V4PestanasDeEvento(etiquetas: List<String>, activa: Int, onElegir: (Int) -> Unit, modifier: Modifier = Modifier) {
-    LazyRow(
-        modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = V4Dim.Pad),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        itemsIndexed(etiquetas) { i, e ->
-            V4ChipFiltro(e, activo = i == activa, onClick = { onElegir(i) })
+    val c = LocalV4.current
+    val estado = rememberLazyListState()
+    val asomaPx = with(LocalDensity.current) { 56.dp.roundToPx() }
+    LaunchedEffect(activa, etiquetas.size) {
+        // La elegida con la anterior asomando; en la primera, al inicio; en la última, la fila llega a su fin y se ve completa.
+        estado.animateScrollToItem(activa.coerceIn(0, (etiquetas.size - 1).coerceAtLeast(0)), if (activa > 0) -asomaPx else 0)
+    }
+    Box(modifier.fillMaxWidth()) {
+        LazyRow(
+            Modifier.fillMaxWidth(),
+            state = estado,
+            contentPadding = PaddingValues(horizontal = V4Dim.Pad),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            itemsIndexed(etiquetas) { i, e ->
+                V4ChipFiltro(e, activo = i == activa, onClick = { onElegir(i) })
+            }
         }
+        if (estado.canScrollForward) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(36.dp)
+                    .height(48.dp)
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, c.bg))),
+            )
+        }
+        if (estado.canScrollBackward) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .width(24.dp)
+                    .height(48.dp)
+                    .background(Brush.horizontalGradient(listOf(c.bg, Color.Transparent))),
+            )
+        }
+    }
+}
+
+/**
+ * La barra a la que se pliega la cabecera al desplazar: el nombre del evento y la flecha de volver sobre el fondo de la pantalla,
+ * debajo de la barra de estado. `fraccion` va de 0 (cabecera a la vista) a 1 (cabecera ya arriba, barra completa).
+ */
+@Composable
+internal fun V4BarraPlegadaDeEvento(
+    titulo: String,
+    fraccion: Float,
+    mostrarVolver: Boolean,
+    volverA: String,
+    onVolver: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (fraccion <= 0.02f) return
+    val c = LocalV4.current
+    Column(
+        modifier
+            .fillMaxWidth()
+            .background(c.bg.copy(alpha = fraccion))
+            .statusBarsPadding(),
+    ) {
+        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (mostrarVolver) V4BotonIcono(V4Gl.CaretLeft, "Volver a $volverA", onVolver, tam = 48.dp)
+            Text(
+                titulo,
+                color = c.tx.copy(alpha = fraccion),
+                style = V4Letra.Section,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(start = if (mostrarVolver) 4.dp else 12.dp, end = 16.dp).semantics { heading() },
+            )
+        }
+        V4Linea(Modifier.graphicsLayer { alpha = fraccion })
     }
 }
 

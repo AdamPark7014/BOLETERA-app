@@ -487,10 +487,13 @@ private fun PorAtenderHoy(
                         DestinoAtencion.Ninguno -> null
                     }
                     val (titulo, cuenta) = v4TituloSinCuenta(item.titulo, item.cantidad)
-                    V4Fila(
+                    val (glifo, tono) = v4TileDeAtencion(item.clave, item.gravedad == Gravedad.CRITICA)
+                    V4FilaConTile(
                         titulo = titulo,
                         subtitulo = detalle,
-                        modulo = v4ModuloDeAtencion(item.clave),
+                        claveDeModulo = v4ModuloDeAtencion(item.clave),
+                        glifo = glifo,
+                        color = tono,
                         onClick = sale,
                         conLinea = i > 0,
                         fin = {

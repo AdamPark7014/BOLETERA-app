@@ -37,7 +37,7 @@ import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.v4.V4GrupoAdmin
 import mx.boletera.mobile.ui.comun.Ph
 
 private sealed interface VistaDeEquipo {
@@ -148,11 +148,11 @@ private fun ListaDeEquipo(
     val activos = equipo.filter { it.activo }
     val baja = equipo.filter { !it.activo }
     if (equipo.isEmpty()) Texto("Todavía no hay nadie en el equipo.", color = piel.tintaSuave)
-    GrupoBT(
+    V4GrupoAdmin(
         titulo = if (activos.isEmpty()) null else "Activos · ${activos.size}",
         filas = activos.map { filaDePersona(it, onPersona) },
     )
-    GrupoBT(
+    V4GrupoAdmin(
         titulo = if (invitaciones.isEmpty()) null else "Invitaciones pendientes · ${invitaciones.size}",
         filas = invitaciones.map { inv ->
             DatosFila(
@@ -165,7 +165,7 @@ private fun ListaDeEquipo(
             )
         },
     )
-    GrupoBT(
+    V4GrupoAdmin(
         titulo = if (baja.isEmpty()) null else "Dados de baja · ${baja.size}",
         filas = baja.map { filaDePersona(it, onPersona) },
     )

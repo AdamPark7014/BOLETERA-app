@@ -53,7 +53,7 @@ import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.EleccionBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
-import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.v4.V4GrupoAdmin
 import mx.boletera.mobile.ui.comun.Legal
 import mx.boletera.mobile.ui.comun.ModoApariencia
 import mx.boletera.mobile.ui.comun.OpcionHoja
@@ -238,7 +238,7 @@ fun PerfilEquipoScreen(
             /* Cambiar de perfil (antes «de interfaz»: jerga, A6-PROMOTOR-13). */
             if (disponibles.size > 1) {
                 Spacer(Modifier.height(Esp.L))
-                GrupoBT(
+                V4GrupoAdmin(
                     titulo = "Cambiar de perfil",
                     filas = disponibles.map { p ->
                         val activo = p == perfilActual
@@ -257,13 +257,13 @@ fun PerfilEquipoScreen(
 
             gruposExtra.forEach { g ->
                 Spacer(Modifier.height(Esp.L))
-                GrupoBT(titulo = g.titulo, filas = g.filas)
+                V4GrupoAdmin(titulo = g.titulo, filas = g.filas)
             }
             Column { extra() }
 
             /* Mi cuenta (con Apariencia). */
             Spacer(Modifier.height(Esp.L))
-            GrupoBT(
+            V4GrupoAdmin(
                 titulo = "Mi cuenta",
                 filas = buildList {
                     celular?.let { add(DatosFila("Celular", Ph.DeviceMobile, valor = formatoCelular(it), chevron = false)) }
@@ -313,7 +313,7 @@ fun PerfilEquipoScreen(
 
             /* Ayuda. */
             Spacer(Modifier.height(Esp.L))
-            GrupoBT(
+            V4GrupoAdmin(
                 titulo = "Ayuda",
                 filas = buildList {
                     if (BuildConfig.SOPORTE_WHATSAPP.isNotBlank()) {
@@ -345,7 +345,7 @@ fun PerfilEquipoScreen(
 
             /* Legal. */
             Spacer(Modifier.height(Esp.L))
-            GrupoBT(
+            V4GrupoAdmin(
                 titulo = "Legal",
                 filas = listOf(
                     DatosFila(

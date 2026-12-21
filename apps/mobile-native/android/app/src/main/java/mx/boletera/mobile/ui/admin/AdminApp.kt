@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -331,6 +332,7 @@ private fun AdminRaiz(
                 abrirOrdenes(FiltroOrdenes(eventoId = r.id, zonaId = zona.id), zona = zona.nombre)
             },
             mostrarVolver = mostrarVolver,
+            sangrado = mostrarVolver && !conRiel,
             gestion = GestionDeEvento(
                 admin.operaciones, session.userRole(), session.organizationId(), alSinSesion,
                 alEditar = if (puedeEventos) { id, seccion ->
@@ -361,7 +363,10 @@ private fun AdminRaiz(
                 }
             },
         ) { pad ->
-            Row(Modifier.padding(pad).consumeWindowInsets(pad).fillMaxSize()) {
+            // El evento abierto en el teléfono sube a sangre bajo la barra de estado: solo se deja el aire de abajo (la barra de pestañas).
+            val sangraArriba = detalle != null && !creando && editando == null && !dosPaneles && !conRiel
+            val aireDelAdmin = if (sangraArriba) PaddingValues(bottom = pad.calculateBottomPadding()) else pad
+            Row(Modifier.padding(aireDelAdmin).consumeWindowInsets(aireDelAdmin).fillMaxSize()) {
                 if (conRiel && !enFlujo) RielEquipo(destinos, posicion, alElegir, Modifier.fillMaxHeight())
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     val abierto = detalle

@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -41,7 +42,9 @@ import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.LocalV4Tinte
 import mx.boletera.mobile.ui.v4.V4AvisoDeActualizacion
+import mx.boletera.mobile.ui.v4.V4BarraPlegadaDeEvento
 import mx.boletera.mobile.ui.v4.V4CabeceraDeEvento
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4ErrorAdmin
@@ -100,6 +103,11 @@ internal fun EventoDetalle(
     mostrarVolver: Boolean = true,
     /** Operación de venta, meta, cupones, lista de espera, estado de cuenta y exportar; sin esto la pestaña «Gestionar» no sale. */
     gestion: GestionDeEvento? = null,
+    /**
+     * Teléfono: la cabecera sube a sangre bajo la barra de estado y, al desplazar, se pliega a una barra con el nombre del evento.
+     * Quien llama (`AdminApp`) deja entonces que el contenido llegue hasta arriba. Falso en tableta, donde el evento va en un panel.
+     */
+    sangrado: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     val lista = rememberLazyListState()
@@ -123,13 +131,34 @@ internal fun EventoDetalle(
     // El color del evento sale de su arte: la cabecera, el anillo y los acentos lo llevan.
     val matiz = rememberMatizDeArte(imagen)
 
+    // El plegado de la cabecera: cuánto de la foto queda a la vista (px) y de ahí cuánta barra se ve (0 a 1).
+    val densidad = LocalDensity.current
+    val gapPx = with(densidad) { 16.dp.toPx() }
+    val barraPx = with(densidad) { WindowInsets.statusBars.getTop(densidad) + 56.dp.toPx() }
+    var cabeceraAltoPx by remember { mutableIntStateOf(0) }
+    val cabeceraAbajoPx by remember {
+        derivedStateOf { if (lista.firstVisibleItemIndex == 0) (cabeceraAltoPx - lista.firstVisibleItemScrollOffset).toFloat() else 0f }
+    }
+    val fraccionDeBarra by remember(sangrado, barraPx) {
+        derivedStateOf {
+            when {
+                !sangrado -> 0f
+                lista.firstVisibleItemIndex > 0 -> 1f
+                // La barra aparece cuando la foto ya casi sube del todo: con la cabecera a la vista no hay barra.
+                else -> ((1.4f * barraPx - cabeceraAbajoPx) / (0.4f * barraPx)).coerceIn(0f, 1f)
+            }
+        }
+    }
+
     // Diseño v4 (`ui/v4/V4AdminEvento.kt`): cabecera de arte, pestañas en pastilla y la tarjeta oscura del Resumen.
-    V4Tema(matiz = matiz, columna = false) {
+    // Los íconos de la barra de estado van claros mientras la foto oscura está debajo y oscuros cuando ya hay fondo de pantalla.
+    V4Tema(matiz = matiz, barrasClaras = sangrado && fraccionDeBarra < 0.5f, columna = false) {
         val c = LocalV4.current
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(
             state = lista,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 4.dp, bottom = 28.dp),
+            contentPadding = PaddingValues(top = if (sangrado) 0.dp else 4.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "cabecera") {
@@ -142,19 +171,36 @@ internal fun EventoDetalle(
                     mostrarVolver = mostrarVolver,
                     volverA = volverA,
                     onVolver = onVolver,
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    modifier = (if (sangrado) Modifier else Modifier.padding(horizontal = 12.dp))
+                        .onSizeChanged { cabeceraAltoPx = it.height },
+                    sangrado = sangrado,
                 )
             }
             if (secciones.isNotEmpty()) {
-                // Las pestañas se quedan pegadas arriba al bajar; corren de lado cuando no caben.
+                // Las pestañas se quedan pegadas arriba al bajar; corren de lado cuando no caben. Con la barra plegada encima,
+                // se detienen debajo de ella (sin cambiar su lugar en la lista, para que el contenido no salte).
                 stickyHeader(key = "pestanas") {
-                    Box(Modifier.fillMaxWidth().background(c.bg).padding(vertical = 4.dp)) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer {
+                                translationY = if (sangrado) {
+                                    val natural = if (lista.firstVisibleItemIndex == 0) cabeceraAbajoPx + gapPx else 0f
+                                    (barraPx - natural).coerceIn(0f, barraPx)
+                                } else 0f
+                            }
+                            .background(c.bg)
+                            .padding(vertical = 4.dp),
+                    ) {
                         V4PestanasDeEvento(
                             etiquetas = secciones.map { it.etiqueta },
                             activa = activa,
                             onElegir = {
                                 elegida = it
-                                scope.launch { lista.scrollToItem(0) }
+                                // Con la cabecera ya plegada, la pestaña nueva empieza justo debajo de la barra; si no, desde arriba.
+                                scope.launch {
+                                    if (sangrado && lista.firstVisibleItemIndex > 0) lista.scrollToItem(1, -barraPx.toInt()) else lista.scrollToItem(0)
+                                }
                             },
                         )
                     }
@@ -193,6 +239,10 @@ internal fun EventoDetalle(
                     }
                 }
             }
+        }
+        if (sangrado) {
+            V4BarraPlegadaDeEvento(titulo, fraccionDeBarra, mostrarVolver, volverA, onVolver, Modifier.align(Alignment.TopCenter))
+        }
         }
     }
 }
@@ -385,7 +435,7 @@ private fun FilaGrupo(nombre: String, zonas: List<ZonaResumen>, abierto: Boolean
             )
         }
         Spacer(Modifier.height(Esp.S))
-        BarraAvance(if (capacidad <= 0) 0f else vendidos.toFloat() / capacidad, MoradoEventos)
+        BarraAvance(if (capacidad <= 0) 0f else vendidos.toFloat() / capacidad, LocalV4Tinte.current.ev)
     }
 }
 
@@ -416,7 +466,7 @@ private fun FilaZona(z: ZonaResumen, conIngreso: Boolean, modifier: Modifier = M
             }
         }
         Spacer(Modifier.height(Esp.S))
-        BarraAvance(z.avance, MoradoEventos)
+        BarraAvance(z.avance, LocalV4Tinte.current.ev)
     }
 }
 
@@ -425,7 +475,7 @@ private fun FilaZona(z: ZonaResumen, conIngreso: Boolean, modifier: Modifier = M
 @Composable
 private fun SeccionDias(r: ResumenEvento) {
     TituloSeccion("Ventas por día")
-    VentasPorDia(r, MoradoEventos, Modifier.padding(top = Esp.S))
+    VentasPorDia(r, LocalV4Tinte.current.ev, Modifier.padding(top = Esp.S))
 }
 
 /** Las ventas de los últimos días: barras de dinero por día y la lista de los 7 días más recientes con venta. */

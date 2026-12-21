@@ -70,7 +70,7 @@ import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
-import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.v4.V4GrupoAdmin
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 
@@ -102,7 +102,7 @@ internal fun HojaFasesDeVenta(
             if (datos.fases.isEmpty()) {
                 Texto("Sin fases: todo el evento se vende con las mismas reglas.", color = piel.tintaSuave)
             } else {
-                GrupoBT(
+                V4GrupoAdmin(
                     filas = datos.fases.map { f ->
                         val cuando = listOf(f.abreIso, f.cierraIso).mapNotNull { FechaLocal.deIsoUtc(it, ev.zonaHoraria) }.joinToString(" → ") { FechaLocal.etiquetaDelDia(it) + " " + FechaLocal.etiquetaDeLaHora(it) }
                         DatosFila(
@@ -281,7 +281,7 @@ internal fun HojaArtistasDelEvento(
                         .take(6)
                     if (catalogo.estado is EstadoCarga.Fallo) AvisoAmbar("No pude cargar el catálogo de artistas.")
                     if (disponibles.isNotEmpty()) {
-                        GrupoBT(
+                        V4GrupoAdmin(
                             filas = disponibles.map { c: ArtistaDeCatalogo ->
                                 DatosFila(c.nombre, Ph.MusicNote, c.genero.ifBlank { null }, chevron = false, onClick = { lista = conArtista(actual, c); busqueda = "" })
                             },
@@ -337,7 +337,7 @@ internal fun HojaTiposDeComprador(
             if (lista.isEmpty()) {
                 Texto("Sin tipos: todos pagan el precio de la zona. Un tipo da un descuento a quien lo elige y lo muestra en la puerta.", color = piel.tintaSuave)
             } else {
-                GrupoBT(
+                V4GrupoAdmin(
                     filas = lista.map { t ->
                         DatosFila(
                             titulo = t.nombre,

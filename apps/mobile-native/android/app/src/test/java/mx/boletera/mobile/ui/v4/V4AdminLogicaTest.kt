@@ -346,4 +346,22 @@ class V4AdminLogicaTest {
         assertEquals("1 lugar en 1 sección ya se puede vender.", v4TextoDePublicado(1, 1))
         assertEquals("120 lugares ya se pueden vender.", v4TextoDePublicado(120, 0))
     }
+
+    @Test
+    fun cadaPendienteDeHoyTieneSuPropioColorYNuncaVaGris() {
+        val claves = listOf("sin-emitir", "disputas", "reembolsos", "trabados", "atrasados")
+        val colores = claves.map { v4TileDeAtencion(it, false).second }
+        assertEquals(colores.size, colores.toSet().size)
+        colores.forEach { assertNotEquals(V4Modulos.Pizarra, it) }
+        // Una alerta de inventario: coral si es crítica, ámbar si no.
+        assertEquals(V4Modulos.Coral, v4TileDeAtencion("agotado-1", true).second)
+        assertEquals(V4Modulos.Ambar, v4TileDeAtencion("bajo-1", false).second)
+    }
+
+    @Test
+    fun lasFilasDeGestionTomanElMismoColorEnTodasLasPantallas() {
+        assertEquals(V4Modulos.Orquidea, v4ColorDeFila("Cupones"))
+        assertEquals(V4Modulos.Pizarra, v4ColorDeFila("Exportar"))
+        assertEquals(v4ColorDeFila("Una fila nueva"), v4ColorDeFila("Una fila nueva"))
+    }
 }

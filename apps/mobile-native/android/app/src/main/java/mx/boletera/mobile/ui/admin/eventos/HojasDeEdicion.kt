@@ -51,7 +51,7 @@ import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.v4.V4GrupoAdmin
 import mx.boletera.mobile.ui.comun.Ph
 
 /**
@@ -277,7 +277,7 @@ internal fun HojaZonasDelEvento(
         if (ev.zonas.isEmpty()) {
             AvisoAmbar("Este evento todavía no tiene zonas. Se crean al armar el evento o desde el mapa del recinto.")
         } else {
-            GrupoBT(
+            V4GrupoAdmin(
                 filas = ev.zonas.map { z ->
                     DatosFila(
                         titulo = z.nombre,

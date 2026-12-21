@@ -16,7 +16,7 @@ import mx.boletera.mobile.data.puedeGestionarPromotores
 import mx.boletera.mobile.data.puedeVerCupones
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.v4.V4GrupoAdmin
 import mx.boletera.mobile.ui.admin.eventos.SeccionDeEdicion
 import mx.boletera.mobile.ui.admin.organizacion.HojaPromotoresDeEvento
 import mx.boletera.mobile.ui.comun.Ph
@@ -67,7 +67,7 @@ internal fun AccionesDeEvento(
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.M)) {
         val editar = gestion.alEditar
-        if (gestion.completo && editar != null) GrupoBT(
+        if (gestion.completo && editar != null) V4GrupoAdmin(
             titulo = "Evento",
             filas = listOf(
                 DatosFila("Editar evento", Ph.Gear, "Datos, horarios, zonas, fases y artistas", onClick = { editar(eventoId, null) }),
@@ -76,7 +76,7 @@ internal fun AccionesDeEvento(
                 DatosFila("Cancelar evento", Ph.CalendarX, "Devuelve el dinero de todas las órdenes", peligro = true, onClick = { editar(eventoId, SeccionDeEdicion.CANCELAR) }),
             ),
         )
-        if (gestion.completo) GrupoBT(
+        if (gestion.completo) V4GrupoAdmin(
             titulo = "Venta en vivo",
             filas = listOf(
                 DatosFila("Operación de venta", Ph.Lightning, "Pausar la fila o cerrar la venta", onClick = { abierta = HojaDeEvento.VENTA }),
@@ -88,7 +88,7 @@ internal fun AccionesDeEvento(
                 ),
             ),
         )
-        if (gestion.completo) GrupoBT(
+        if (gestion.completo) V4GrupoAdmin(
             titulo = "Configurar",
             filas = listOfNotNull(
                 DatosFila("Meta de ventas", Ph.ChartLineUp, "Cuántos boletos y cuánto ingreso", onClick = { abierta = HojaDeEvento.META }),
@@ -101,7 +101,7 @@ internal fun AccionesDeEvento(
                 } else null,
             ),
         )
-        GrupoBT(
+        V4GrupoAdmin(
             titulo = "Reportes",
             filas = listOf(
                 DatosFila(

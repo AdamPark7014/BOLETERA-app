@@ -74,6 +74,7 @@ import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.v4.V4GrupoAdmin
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
@@ -413,7 +414,7 @@ internal fun CampoDeRecinto(
                     if (lista.isEmpty()) {
                         AvisoAmbar("Esta organización todavía no tiene recintos. Créalos en Recintos y vuelve.")
                     } else {
-                        GrupoBT(
+                        V4GrupoAdmin(
                             filas = lista.map { r ->
                                 DatosFila(
                                     titulo = r.nombre,

@@ -44,7 +44,7 @@ import mx.boletera.mobile.data.textoDeCambio
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.GrupoBT
+import mx.boletera.mobile.ui.v4.V4GrupoAdmin
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.promotor.ArchivoGuardado
@@ -148,7 +148,7 @@ internal fun SelectorDeOrganizacion(
     if (abierto) {
         HojaDeGestion("Organización", subtituloDeLaHoja, onCerrar = { abierto = false }, textoCerrar = "Cerrar") {
             val lista = organizaciones.ifEmpty { listOf(OrganizacionElegible(propiaId.orEmpty(), propiaNombre ?: "Mi organización", 0)) }
-            GrupoBT(
+            V4GrupoAdmin(
                 filas = lista.map { o ->
                     val marcada = o.id == (elegidaId ?: propiaId)
                     DatosFila(
