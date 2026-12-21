@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import type { MessageEvent } from '@nestjs/common';
 import { SaleWindowService } from '../event-management/sale-window.service';
-import { HoldStatus, Prisma, SalesChannel, TicketStatus } from '@prisma/client';
+import { HoldStatus, OrderStatus, Prisma, SalesChannel, TicketStatus } from '@prisma/client';
 import { isWebLikeChannel } from '../../common/sales-channel';
 import { randomUUID } from 'crypto';
 import { Observable, concatMap, filter, finalize, interval, map, shareReplay } from 'rxjs';
@@ -1143,6 +1143,16 @@ export class InventoryService {
       await this.assertStaffOwnsEvent(hold.eventId, requester);
     } else if (requester) {
       this.assertHoldOwnership(hold, requester);
+      // Lugares que ya están en una compra EN CURSO (orden PENDING con pago abierto o referencia entregada) no los
+      // suelta quien los apartó: se revenderían mientras la orden sigue pagable. La orden los libera sola al vencer o
+      // al fallar. Personal del evento sí puede (cancelaciones, correcciones).
+      if (hold.orderId) {
+        const inOrder = await this.prisma.order.findFirst({
+          where: { id: hold.orderId, status: OrderStatus.PENDING },
+          select: { id: true },
+        });
+        if (inOrder) return { released: false, reason: 'in_order' as const };
+      }
     }
 
     // CAS primero: si el hold ya fue CONVERTED (pagado) o RELEASED, no debemos
