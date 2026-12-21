@@ -25,6 +25,8 @@ struct PromotorRaizView: View {
     @State private var seleccion: String = PromotorDestino.ventas.rawValue
     @State private var eventos = PromotorEventosModelo()
     @State private var resumen = PromotorResumenModelo()
+    @State private var salaAbierta = false
+    @State private var accesosAbiertos = false
 
     init() {}
 
@@ -66,8 +68,35 @@ struct PromotorRaizView: View {
                 seleccion = PromotorDestino.ventas.rawValue
             }
         }
+        .sheet(isPresented: $salaAbierta) {
+            PromotorSalaHoja(eventos: eventos.estado.valor ?? [], eventoInicial: eventos.elegidoId)
+        }
+        .sheet(isPresented: $accesosAbiertos) {
+            PromotorAccesosHoja()
+        }
         // Sistema v2 (Noche / Marfil), igual que el admin: botones, filas, chips y tarjetas se pintan con la marca única.
         .pielV2()
+    }
+
+    /// «Con Black Ticket» del Perfil: la Sala (conversaciones del evento con el equipo) y los Accesos de la organización. La Sala
+    /// necesita un evento; sin eventos no se ofrece. Los Accesos son de la organización y siempre están.
+    private var gruposDelPerfil: [GrupoPerfil] {
+        var filas: [DatosFila] = []
+        if hayEventos {
+            var sala = DatosFila(titulo: "Sala con Black Ticket")
+            sala.icono = "ph_chat_circle"
+            sala.subtitulo = "Preguntas, incidencias y avisos de tu evento"
+            sala.subtituloCompleto = true
+            sala.accion = { salaAbierta = true }
+            filas.append(sala)
+        }
+        var accesos = DatosFila(titulo: "Accesos")
+        accesos.icono = "ph_key"
+        accesos.subtitulo = "Las cuentas de tu taquilla y puerta: habilitar o pedir contraseña"
+        accesos.subtituloCompleto = true
+        accesos.accion = { accesosAbiertos = true }
+        filas.append(accesos)
+        return [GrupoPerfil(titulo: "Con Black Ticket", filas: filas)]
     }
 
     /// Un `NavigationStack` por destino. Las pestañas guardan sus datos en `eventos` y `resumen`, que viven aquí:
@@ -98,7 +127,7 @@ struct PromotorRaizView: View {
                 // y su línea de abajo llegan juntos a las áreas seguras (PR3-03) y la línea separa lo que se desplaza por debajo
                 // («Mi cuenta» ya no se corta a media letra, PR3-04). Las cifras dicen que suman todos sus eventos (PR5-01).
                 PerfilEquipoView(
-                    cifras: PromotorCifrasPerfil.cifrasDelTotal(eventos.estado.valor), conTitulo: false,
+                    cifras: PromotorCifrasPerfil.cifrasDelTotal(eventos.estado.valor), gruposExtra: gruposDelPerfil, conTitulo: false,
                     columnaUnica: PromotorMedidas.anchoMaximo
                 )
                     .safeAreaInset(edge: .top, spacing: 0) {
