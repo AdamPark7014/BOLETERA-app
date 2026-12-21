@@ -43,6 +43,7 @@ export function SceneEffects({
         <Bloom
           key="bloom"
           mipmapBlur
+          levels={5}
           intensity={0.7}
           luminanceThreshold={quality === 'low' ? 0.85 : 0.9}
           luminanceSmoothing={0.2}
@@ -58,7 +59,7 @@ export function SceneEffects({
   if (quality === 'low') {
     return (
       <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur intensity={0.7} luminanceThreshold={0.85} luminanceSmoothing={0.2} />
+        <Bloom mipmapBlur levels={5} intensity={0.7} luminanceThreshold={0.85} luminanceSmoothing={0.2} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       </EffectComposer>
     );
@@ -66,7 +67,7 @@ export function SceneEffects({
   if (quality === 'medium') {
     return (
       <EffectComposer multisampling={0}>
-        <Bloom mipmapBlur intensity={0.7} luminanceThreshold={0.9} luminanceSmoothing={0.2} />
+        <Bloom mipmapBlur levels={5} intensity={0.7} luminanceThreshold={0.9} luminanceSmoothing={0.2} />
         <Vignette offset={0.3} darkness={0.42} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         <SMAA />
@@ -76,7 +77,7 @@ export function SceneEffects({
   return (
     <EffectComposer multisampling={0}>
       <N8AO halfRes aoRadius={0.6} intensity={2.2} distanceFalloff={0.6} quality="medium" />
-      <Bloom mipmapBlur intensity={0.7} luminanceThreshold={0.9} luminanceSmoothing={0.2} />
+      <Bloom mipmapBlur levels={5} intensity={0.7} luminanceThreshold={0.9} luminanceSmoothing={0.2} />
       <Vignette offset={0.3} darkness={0.42} />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
       <SMAA />

@@ -54,6 +54,7 @@ const gancho = () => {
     programas: 0,
     texturas: 0,
     texturasBytes: 0,
+    texturasTam: {},
     buffers: 0,
     bufferBytes: 0,
     fbos: 0,
@@ -145,13 +146,20 @@ const gancho = () => {
     });
     envolver('texImage2D', (gl, a) => {
       // (target, nivel, formato interno, ancho, alto, borde, formato, tipo, datos) o la corta con imagen.
-      if (a.length >= 9 && typeof a[3] === 'number' && a[1] === 0)
+      if (a.length >= 9 && typeof a[3] === 'number' && a[1] === 0) {
         est.texturasBytes += a[3] * a[4] * 4;
-      else if (a.length === 6 && a[5] && a[5].width && a[1] === 0)
+        (est.texturasTam[`${a[3]}x${a[4]}`] ??= { n: 0, mb: 0 }).n += 1;
+        est.texturasTam[`${a[3]}x${a[4]}`].mb += (a[3] * a[4] * 4) / 1048576;
+      } else if (a.length === 6 && a[5] && a[5].width && a[1] === 0) {
         est.texturasBytes += a[5].width * a[5].height * 4;
+        (est.texturasTam[`${a[5].width}x${a[5].height}`] ??= { n: 0, mb: 0 }).n += 1;
+        est.texturasTam[`${a[5].width}x${a[5].height}`].mb += (a[5].width * a[5].height * 4) / 1048576;
+      }
     });
     envolver('texStorage2D', (gl, a) => {
       est.texturasBytes += a[3] * a[4] * 4;
+      (est.texturasTam[`${a[3]}x${a[4]} (storage)`] ??= { n: 0, mb: 0 }).n += 1;
+      est.texturasTam[`${a[3]}x${a[4]} (storage)`].mb += (a[3] * a[4] * 4) / 1048576;
     });
   }
 };
@@ -180,6 +188,12 @@ async function medir(nombre, datos, despues) {
     hasTouch: true,
   });
   await contexto.addInitScript(gancho);
+  // --fija: mide la calidad pedida sin que el visor la baje solo (con WebGL por software siempre iría a menos de 24 cuadros/s y bajaría a los 2.5 s;
+  // el vigilante de cuadros se reinicia mientras la página dice estar oculta, y Chrome sigue dibujando).
+  if (process.argv.includes('--fija'))
+    await contexto.addInitScript(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    });
   const pagina = await contexto.newPage();
   await pagina.goto(`${srv.url}/index.html`);
   await pagina.waitForFunction(
@@ -221,6 +235,13 @@ async function medir(nombre, datos, despues) {
     .sort((a, b) => b.trisPorCuadro - a.trisPorCuadro)
     .slice(0, 8);
   top[nombre] = masPesadas;
+  if (process.argv.includes('--detalle'))
+    tamTex[nombre] = Object.entries(r.texturasTam ?? {}).map(([tam, v]) => ({ tam, n: v.n, mb: +v.mb.toFixed(1) })).sort((a, b) => b.mb - a.mb).slice(0, 14);
+  // --detalle: el inventario completo de llamadas (para saber qué agrupar cuando hay que bajar las llamadas por cuadro).
+  if (process.argv.includes('--detalle'))
+    inventario[nombre] = Object.entries(r.histograma)
+      .map(([llamada, h]) => ({ llamada, vecesPorCuadro: +(h.veces / nCuadros).toFixed(1), tris: Math.round(h.tris / h.veces) }))
+      .sort((a, b) => b.vecesPorCuadro - a.vecesPorCuadro);
   return {
     escenario: nombre,
     cuadrosMedidos: con.length,
@@ -241,6 +262,8 @@ async function medir(nombre, datos, despues) {
 
 const filas = [];
 const top = {};
+const inventario = {};
+const tamTex = {};
 // «alta» es para escritorio (reflejos y oclusión ambiental): con --alta también se mide, pero con WebGL por software tarda minutos.
 for (const calidad of process.argv.includes('--alta')
   ? ['alta', 'media', 'baja']
@@ -278,6 +301,14 @@ const css = readFileSync(join(bundle, 'visor3d.css'));
 console.table(filas);
 for (const [nombre, t] of Object.entries(top)) {
   console.log(`\nLlamadas que más triángulos suman por cuadro — ${nombre}`);
+  console.table(t);
+}
+for (const [nombre, t] of Object.entries(tamTex)) {
+  console.log(`\nTexturas más grandes (nivel 0, sin mipmaps) — ${nombre}`);
+  console.table(t);
+}
+for (const [nombre, t] of Object.entries(inventario)) {
+  console.log(`\nInventario de llamadas por cuadro — ${nombre} (${t.reduce((n, x) => n + x.vecesPorCuadro, 0).toFixed(0)} en total)`);
   console.table(t);
 }
 console.log(

@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { beamFragment, beamVertex, trussTexture, type StagePose } from './ConcertStage';
+import { trussTexture, type StagePose } from './ConcertStage';
+import { ESCENARIO2 } from './arte/escenario2';
 import type { RenderQuality } from './quality';
 
 /**
@@ -189,16 +191,16 @@ function texturaTelon(): THREE.CanvasTexture | null {
   const g = c.getContext('2d')!;
   for (let x = 0; x < 256; x++) {
     const v = 0.5 + 0.5 * Math.sin((x / 256) * Math.PI * 2 * 9);
-    const l = 6 + v * 13;
-    g.fillStyle = `hsl(222, 46%, ${l}%)`;
+    const l = 12 + v * 24;
+    g.fillStyle = `hsl(222, 54%, ${l}%)`;
     g.fillRect(x, 0, 1, 64);
   }
   // Cae en sombra hacia el techo y hacia el piso (el telón no es una cinta de un solo color).
   const alto = g.createLinearGradient(0, 0, 0, 64);
-  alto.addColorStop(0, 'rgba(0,0,0,0.78)');
-  alto.addColorStop(0.35, 'rgba(0,0,0,0.1)');
+  alto.addColorStop(0, 'rgba(0,0,0,0.6)');
+  alto.addColorStop(0.35, 'rgba(0,0,0,0.05)');
   alto.addColorStop(0.8, 'rgba(0,0,0,0.0)');
-  alto.addColorStop(1, 'rgba(0,0,0,0.5)');
+  alto.addColorStop(1, 'rgba(0,0,0,0.38)');
   g.fillStyle = alto;
   g.fillRect(0, 0, 256, 64);
   const t = new THREE.CanvasTexture(c);
@@ -207,158 +209,169 @@ function texturaTelon(): THREE.CanvasTexture | null {
   return t;
 }
 
-function texturaCharco(): THREE.CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
-  const g = c.getContext('2d')!;
-  const r = g.createRadialGradient(128, 64, 4, 128, 64, 124);
-  r.addColorStop(0, 'rgba(150,172,255,0.5)');
-  r.addColorStop(0.55, 'rgba(80,104,210,0.22)');
-  r.addColorStop(1, 'rgba(40,60,150,0)');
-  g.save();
-  g.translate(0, 0);
-  g.scale(1, 0.5);
-  g.fillStyle = r;
-  g.fillRect(0, 0, 256, 256);
-  g.restore();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+const _cache = new Map<string, THREE.Texture>();
+function texturaUri(uri: string): THREE.Texture {
+  let t = _cache.get(uri);
+  if (!t) {
+    t = new THREE.TextureLoader().load(uri);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    _cache.set(uri, t);
+  }
   return t;
 }
 
-type Parte = THREE.BufferGeometry;
-function cil(rt: number, rb: number, h: number, x: number, y: number, z: number, rx = 0, rz = 0): Parte {
-  const g = new THREE.CylinderGeometry(rt, rb, h, 10);
-  if (rx) g.rotateX(rx);
-  if (rz) g.rotateZ(rz);
-  g.translate(x, y, z);
-  return g;
-}
-function esf(r: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1): Parte {
-  const g = new THREE.SphereGeometry(r, 14, 10);
-  g.scale(sx, sy, sz);
-  g.translate(x, y, z);
-  return g;
-}
-function caja(w: number, h: number, d: number, x: number, y: number, z: number, rx = 0): Parte {
-  const g = new THREE.BoxGeometry(w, h, d);
-  if (rx) g.rotateX(rx);
-  g.translate(x, y, z);
-  return g;
-}
-
-/** Una persona de pie, en metros, con los pies en el origen. */
-function persona(): Parte[] {
-  return [
-    cil(0.085, 0.065, 0.88, -0.1, 0.44, 0),
-    cil(0.085, 0.065, 0.88, 0.1, 0.44, 0),
-    cil(0.2, 0.165, 0.64, 0, 1.2, 0),
-    caja(0.46, 0.1, 0.22, 0, 1.47, 0),
-    cil(0.05, 0.05, 0.12, 0, 1.58, 0),
-    esf(0.105, 0, 1.69, 0, 1, 1.15, 1.05),
-  ];
-}
-
-function geometriaViolinista(): Parte {
-  return mergeGeometries([
-    ...persona(),
-    cil(0.045, 0.04, 0.5, -0.22, 1.42, 0.16, -1.15),
-    esf(0.11, -0.1, 1.56, 0.3, 1, 0.34, 1.7),
-    cil(0.045, 0.04, 0.5, 0.26, 1.28, 0.16, -0.95),
-    cil(0.01, 0.01, 0.8, 0.0, 1.34, 0.46, 0, Math.PI / 2 - 0.15),
-  ])!;
-}
-function geometriaCantante(): Parte {
-  return mergeGeometries([
-    ...persona(),
-    cil(0.045, 0.04, 0.56, 0.24, 1.3, 0.17, -1.2),
-    cil(0.045, 0.04, 0.6, -0.26, 1.15, 0, 0, -0.08),
-    cil(0.011, 0.011, 1.55, 0.2, 0.78, 0.42),
-    cil(0.17, 0.17, 0.02, 0.2, 0.01, 0.42),
-    esf(0.035, 0.2, 1.57, 0.42),
-  ])!;
-}
-function geometriaContrabajista(): Parte {
-  return mergeGeometries([
-    ...persona(),
-    esf(0.3, 0.34, 0.86, 0.28, 1, 1.5, 0.42),
-    cil(0.03, 0.025, 1.0, 0.34, 1.95, 0.28),
-    cil(0.045, 0.04, 0.58, 0.18, 1.25, 0.1, -0.9),
-    cil(0.045, 0.04, 0.6, -0.26, 1.15, 0, 0, -0.08),
-  ])!;
-}
-function geometriaPianista(): Parte {
-  const tronco = cil(0.2, 0.17, 0.6, 0, 0.98, 0);
-  return mergeGeometries([
-    cil(0.22, 0.22, 0.07, 0, 0.5, 0),
-    cil(0.02, 0.02, 0.48, -0.15, 0.24, -0.15),
-    cil(0.02, 0.02, 0.48, 0.15, 0.24, 0.15),
-    cil(0.085, 0.075, 0.5, -0.1, 0.6, 0.3, Math.PI / 2),
-    cil(0.085, 0.075, 0.5, 0.1, 0.6, 0.3, Math.PI / 2),
-    cil(0.07, 0.055, 0.5, -0.1, 0.3, 0.52),
-    cil(0.07, 0.055, 0.5, 0.1, 0.3, 0.52),
-    tronco,
-    caja(0.46, 0.1, 0.22, 0, 1.28, 0),
-    cil(0.05, 0.05, 0.1, 0, 1.38, 0.01),
-    esf(0.105, 0, 1.49, 0.03, 1, 1.15, 1.05),
-    cil(0.045, 0.04, 0.62, -0.22, 1.02, 0.3, -1.15),
-    cil(0.045, 0.04, 0.62, 0.22, 1.02, 0.3, -1.15),
-  ])!;
-}
-function geometriaPiano(): { negro: Parte; teclas: Parte } {
-  const lid = new THREE.BoxGeometry(2.0, 0.035, 1.45);
-  lid.translate(0, 0, -0.725);
-  lid.rotateX(0.62);
-  lid.translate(0, 1.02, 0.77);
-  const negro = mergeGeometries([
-    caja(2.1, 0.26, 1.55, 0, 0.88, 0),
-    lid,
-    cil(0.05, 0.045, 0.76, -0.9, 0.38, 0.6),
-    cil(0.05, 0.045, 0.76, 0.9, 0.38, 0.6),
-    cil(0.05, 0.045, 0.76, 0.0, 0.38, -0.6),
-    cil(0.012, 0.012, 0.72, -0.85, 1.28, -0.2, 0.0, 0.0),
-  ])!;
-  const teclas = caja(0.55, 0.03, 1.3, 1.35, 0.8, 0);
-  return { negro, teclas };
-}
-
-const MAT_SILUETA = new THREE.MeshStandardMaterial({ color: '#06070b', roughness: 0.6, metalness: 0, envMapIntensity: 0.2 });
-const MAT_PIANO = new THREE.MeshStandardMaterial({ color: '#040508', roughness: 0.3, metalness: 0.2, envMapIntensity: 0.4 });
-
-function Siluetas({ H, Dm }: { H: number; Dm: number }) {
-  const g = useMemo(
-    () => ({
-      violin: geometriaViolinista(),
-      cantante: geometriaCantante(),
-      bajo: geometriaContrabajista(),
-      pianista: geometriaPianista(),
-      piano: geometriaPiano(),
-    }),
-    []
-  );
-  const zFondo = -Dm * 0.2;
+/**
+ * Piso de la tarima horneado en Blender (la sala sin gente ni pantalla): su luz, los charcos de los focos y los reflejos ya vienen en la
+ * textura (planta de 20.4 x 14.4 m estirada al escenario). Sin luces del visor encima: es lo que se vería en la foto.
+ */
+function PisoHorneado({ Wm, Dm, H, sentado }: { Wm: number; Dm: number; H: number; sentado: boolean }) {
+  const uri = (sentado ? ESCENARIO2.piso.s : ESCENARIO2.piso.g) ?? ESCENARIO2.piso.g ?? ESCENARIO2.piso.s;
+  const tex = useMemo(() => (uri && typeof document !== 'undefined' ? texturaUri(uri) : null), [uri]);
+  if (!tex) return null;
   return (
-    <group position={[0, H, 0]}>
-      <mesh geometry={g.violin} material={MAT_SILUETA} position={[-5.4, 0, zFondo + 1.3]} rotation={[0, 0.25, 0]} />
-      <mesh geometry={g.cantante} material={MAT_SILUETA} position={[-0.9, 0, zFondo + 3.2]} rotation={[0, 0.05, 0]} />
-      <mesh geometry={g.bajo} material={MAT_SILUETA} position={[5.4, 0, zFondo + 0.8]} rotation={[0, -0.3, 0]} />
-      <group position={[0.6, 0, zFondo]} rotation={[0, 0.12, 0]}>
-        <mesh geometry={g.piano.negro} material={MAT_PIANO} />
-        <mesh geometry={g.piano.teclas}>
-          <meshStandardMaterial color="#d9d3c4" roughness={0.4} />
-        </mesh>
-        <mesh geometry={g.pianista} material={MAT_SILUETA} position={[2.2, 0, 0.05]} rotation={[0, -Math.PI / 2, 0]} />
-      </group>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, H + 0.004, 0]}>
+      <planeGeometry args={[Wm, Dm]} />
+      <meshBasicMaterial map={tex} toneMapped={false} />
+    </mesh>
+  );
+}
+
+const vertexElenco = /* glsl */ `
+  attribute vec3 aCentro;
+  uniform vec3 uCamLocal;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    // Cartulina vertical que gira sobre su eje hacia la cámara (en el espacio del escenario): position.x es el ancho, position.y la altura.
+    vec2 d = uCamLocal.xz - aCentro.xz;
+    float yaw = atan(d.x, d.y);
+    vec3 derecha = vec3(cos(yaw), 0.0, -sin(yaw));
+    vec3 p = aCentro + derecha * position.x + vec3(0.0, position.y, 0.0);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  }
+`;
+const fragmentElenco = /* glsl */ `
+  uniform sampler2D uMapa;
+  varying vec2 vUv;
+  void main() {
+    vec4 t = texture2D(uMapa, vUv);
+    if (t.a < 0.5) discard;
+    gl_FragColor = vec4(t.rgb, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+/**
+ * Elenco horneado en Blender: cantante, bajista, guitarrista y pianista con su piano como recortes con transparencia ya iluminados
+ * (uno para la vista general y otro para sentado). Los cuatro van en UNA malla y una textura: cada recorte es una cartulina vertical que
+ * gira hacia la cámara sobre su eje (en el sombreador), así que son una sola llamada de dibujo y ~16 vértices (antes eran siluetas de
+ * ~1,500 triángulos).
+ */
+function ElencoHorneado({ Wm, Dm, H, sentado }: { Wm: number; Dm: number; H: number; sentado: boolean }) {
+  const set = (sentado ? ESCENARIO2.elenco.s : ESCENARIO2.elenco.g) ?? ESCENARIO2.elenco.g ?? ESCENARIO2.elenco.s;
+  const grupo = useRef<THREE.Group>(null);
+  const _c = useMemo(() => new THREE.Vector3(), []);
+  const { geo, mat } = useMemo(() => {
+    if (!set || typeof document === 'undefined') return { geo: null, mat: null };
+    const pos: number[] = [];
+    const centro: number[] = [];
+    const uv: number[] = [];
+    const idx: number[] = [];
+    const zFondo = -Dm / 2;
+    Object.values(set.piezas).forEach((d, i) => {
+      const cx = d.x * (Wm / 2);
+      const cy = H + (0.5 - d.pieV) * d.alto + 0.004;
+      const cz = zFondo + d.z * Dm;
+      const w = d.ancho / 2;
+      const h = d.alto / 2;
+      for (const [sx, sy, u, v] of [
+        [-1, -1, d.u0, d.v0],
+        [1, -1, d.u1, d.v0],
+        [1, 1, d.u1, d.v1],
+        [-1, 1, d.u0, d.v1],
+      ] as const) {
+        pos.push(sx * w, sy * h, 0);
+        centro.push(cx, cy, cz);
+        uv.push(u, v);
+      }
+      idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('aCentro', new THREE.Float32BufferAttribute(centro, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uMapa: { value: texturaUri(set.uri) }, uCamLocal: { value: new THREE.Vector3(0, 5, 40) } },
+      vertexShader: vertexElenco,
+      fragmentShader: fragmentElenco,
+      side: THREE.DoubleSide,
+    });
+    return { geo: g, mat: m };
+  }, [set, Wm, Dm, H]);
+  useEffect(
+    () => () => {
+      geo?.dispose();
+      mat?.dispose();
+    },
+    [geo, mat]
+  );
+  useFrame(({ camera }) => {
+    const g = grupo.current;
+    if (!g || !mat) return;
+    g.updateWorldMatrix(true, false);
+    mat.uniforms.uCamLocal!.value.copy(g.worldToLocal(_c.copy(camera.position)));
+  });
+  return (
+    <group ref={grupo}>
+      {geo && mat ? <mesh geometry={geo} material={mat} frustumCulled={false} renderOrder={2} /> : null}
     </group>
   );
 }
 
-/** Haces blancos abiertos desde la viga hacia el piso, a los lados de la pantalla (los que dibuja la maqueta de Blender). */
+/** Varias cajas con el mismo material, en una sola geometría (una llamada de dibujo en lugar de una por caja). */
+function cajasUnidas(cajas: { tam: [number, number, number]; pos: [number, number, number] }[]): THREE.BufferGeometry {
+  const partes = cajas.map((c) => {
+    const g = new THREE.BoxGeometry(c.tam[0], c.tam[1], c.tam[2]);
+    g.translate(c.pos[0], c.pos[1], c.pos[2]);
+    return g;
+  });
+  const m = mergeGeometries(partes)!;
+  partes.forEach((g) => g.dispose());
+  return m;
+}
+
+const vertexHaz = /* glsl */ `
+  attribute float aT;
+  varying float vT;
+  varying vec3 vN;
+  varying vec3 vView;
+  void main() {
+    vT = aT;
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vN = normalize(normalMatrix * normal);
+    vView = normalize(-mv.xyz);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+const fragmentHaz = /* glsl */ `
+  uniform vec3 uColor;
+  uniform float uOpacity;
+  varying float vT;
+  varying vec3 vN;
+  varying vec3 vView;
+  void main() {
+    float edge = pow(abs(dot(normalize(vN), normalize(vView))), 1.6);
+    float a = uOpacity * pow(clamp(vT, 0.0, 1.0), 1.8) * edge;
+    gl_FragColor = vec4(uColor * a, a);
+  }
+`;
+
+/** Haces blancos abiertos desde la viga hacia el piso, a los lados de la pantalla (los que dibuja la maqueta de Blender). Los 8 en una sola llamada de dibujo. */
 function Haces({ Wm, Dm, H, trussY }: { Wm: number; Dm: number; H: number; trussY: number }) {
-  const lista = useMemo(() => {
-    const out: { origen: THREE.Vector3; largo: number; radio: number; q: THREE.Quaternion }[] = [];
+  const geo = useMemo(() => {
+    const partes: THREE.BufferGeometry[] = [];
     const abajo = new THREE.Vector3(0, -1, 0);
     for (const lado of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
@@ -367,60 +380,50 @@ function Haces({ Wm, Dm, H, trussY }: { Wm: number; Dm: number; H: number; truss
         const dir = fin.clone().sub(origen);
         const largo = dir.length() * 1.04;
         dir.normalize();
-        out.push({
-          origen,
-          largo,
-          radio: largo * (0.034 + 0.005 * i),
-          q: new THREE.Quaternion().setFromUnitVectors(abajo, dir),
-        });
+        const g = new THREE.ConeGeometry(largo * (0.034 + 0.005 * i), largo, 28, 1, true);
+        g.rotateX(Math.PI);
+        g.translate(0, -largo / 2, 0);
+        // Posición a lo largo del haz (0 en el foco, 1 en el piso) antes de moverlo: el sombreador la usa para desvanecerlo.
+        const pos = g.getAttribute('position');
+        const t = new Float32Array(pos.count);
+        for (let k = 0; k < pos.count; k++) t[k] = 1 + pos.getY(k) / largo;
+        g.setAttribute('aT', new THREE.BufferAttribute(t, 1));
+        g.applyMatrix4(
+          new THREE.Matrix4().compose(origen, new THREE.Quaternion().setFromUnitVectors(abajo, dir), new THREE.Vector3(1, 1, 1))
+        );
+        partes.push(g);
       }
     }
-    return out;
+    const m = mergeGeometries(partes)!;
+    partes.forEach((g) => g.dispose());
+    return m;
   }, [Wm, Dm, H, trussY]);
-  const materiales = useMemo(
+  const material = useMemo(
     () =>
-      lista.map(
-        (h) =>
-          new THREE.ShaderMaterial({
-            uniforms: {
-              uColor: { value: new THREE.Color('#fff4de') },
-              uLen: { value: h.largo },
-              uOpacity: { value: 0.55 },
-            },
-            vertexShader: beamVertex,
-            fragmentShader: beamFragment,
-            transparent: true,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-            side: THREE.DoubleSide,
-          })
-      ),
-    [lista]
-  );
-  const geos = useMemo(
-    () =>
-      lista.map((h) => {
-        const g = new THREE.ConeGeometry(h.radio, h.largo, 28, 1, true);
-        g.rotateX(Math.PI);
-        g.translate(0, -h.largo / 2, 0);
-        return g;
+      new THREE.ShaderMaterial({
+        uniforms: { uColor: { value: new THREE.Color('#fff4de') }, uOpacity: { value: 0.55 } },
+        vertexShader: vertexHaz,
+        fragmentShader: fragmentHaz,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
       }),
-    [lista]
+    []
   );
-  return (
-    <group>
-      {lista.map((h, i) => (
-        <group key={i} position={h.origen} quaternion={h.q}>
-          <mesh geometry={geos[i]} material={materiales[i]} frustumCulled={false} />
-        </group>
-      ))}
-    </group>
+  useEffect(
+    () => () => {
+      geo.dispose();
+      material.dispose();
+    },
+    [geo, material]
   );
+  return <mesh geometry={geo} material={material} frustumCulled={false} />;
 }
 
 /**
  * Escenario de sala (auditorio, teatro): tarima oscura, ciclorama y telones azules, pantalla grande con el arte del evento,
- * vigas negras con focos, haces blancos y músicos en silueta. Solo del dibujo realista; el de siempre sigue siendo `ConcertStage`.
+ * vigas con focos, haces blancos, piso horneado en Blender y el elenco como recortes ya iluminados. Solo del dibujo realista; el de siempre sigue siendo `ConcertStage`.
  */
 export function EscenarioSala({
   pose,
@@ -429,6 +432,7 @@ export function EscenarioSala({
   pantalla,
   quality,
   techo,
+  sentado = false,
 }: {
   /** Altura del techo de la sala (unidades del mundo, sobre el piso): el ciclorama y los telones llegan hasta ahí. */
   techo: number;
@@ -437,6 +441,8 @@ export function EscenarioSala({
   metro: number;
   pantalla?: PantallaEscenario;
   quality: RenderQuality;
+  /** Vista desde un asiento: usa el piso y el elenco horneados para esa altura de cámara. */
+  sentado?: boolean;
 }) {
   const Wm = Math.max(6, (pose?.width ?? 8.4) / metro);
   const Dm = Math.max(4, (pose?.depth ?? 3.1) / metro);
@@ -458,7 +464,6 @@ export function EscenarioSala({
     if (t) t.repeat.set(3, 1);
     return t;
   }, []);
-  const charco = useMemo(() => texturaCharco(), []);
   const celosia = useMemo(() => {
     const t = trussTexture()?.clone();
     if (t) {
@@ -467,8 +472,33 @@ export function EscenarioSala({
     }
     return t;
   }, [Wm]);
+  // Telones, filos de la pantalla y vigas: cada juego comparte material, así que va en una sola geometría.
+  const telones = useMemo(
+    () =>
+      cajasUnidas([-1, 1].map((lado) => ({ tam: [3.2, altoCiclo, 0.6], pos: [lado * (Wm / 2 + 1.5), H + altoCiclo / 2, zFondo + Dm * 0.3] }))),
+    [Wm, Dm, H, altoCiclo, zFondo]
+  );
+  const filos = useMemo(
+    () =>
+      cajasUnidas([-1, 1].map((sg) => ({ tam: [pantallaW + 0.2, 0.05, 0.1], pos: [0, pantallaY + sg * (pantallaH / 2 + 0.1), zFondo + 1.6] }))),
+    [pantallaW, pantallaH, pantallaY, zFondo]
+  );
+  const vigas = useMemo(
+    () =>
+      cajasUnidas(
+        [Dm * 0.3, zFondo + Dm * 0.15].map((zz, i) => ({ tam: [Wm * 1.3, 0.55, 0.55], pos: [0, trussY - i * 0.4, zz] }))
+      ),
+    [Wm, Dm, trussY, zFondo]
+  );
+  useEffect(
+    () => () => {
+      telones.dispose();
+      filos.dispose();
+      vigas.dispose();
+    },
+    [telones, filos, vigas]
+  );
   const focos = useRef<THREE.InstancedMesh>(null);
-  const puntos = useRef<THREE.InstancedMesh>(null);
   const nFocos = 14;
   useLayoutEffect(() => {
     const o = new THREE.Object3D();
@@ -480,17 +510,6 @@ export function EscenarioSala({
         m.setMatrixAt(i, o.matrix);
       }
       m.instanceMatrix.needsUpdate = true;
-    }
-    const p = puntos.current;
-    if (p) {
-      let k = 0;
-      for (let fila = 0; fila < 3; fila++)
-        for (let c = 0; c < 9; c++) {
-          o.position.set((c / 8 - 0.5) * Wm * 0.62, H + 0.012, Dm * (0.16 + fila * 0.1));
-          o.updateMatrix();
-          p.setMatrixAt(k++, o.matrix);
-        }
-      p.instanceMatrix.needsUpdate = true;
     }
   }, [Wm, Dm, H, trussY]);
 
@@ -505,26 +524,16 @@ export function EscenarioSala({
         <boxGeometry args={[Wm, 0.05, 0.03]} />
         <meshStandardMaterial color="#000" emissive="#ff9f45" emissiveIntensity={0.85} toneMapped={false} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, H + 0.01, Dm * 0.08]}>
-        <planeGeometry args={[Wm * 0.92, Dm * 0.9]} />
-        <meshBasicMaterial map={charco ?? undefined} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
-      </mesh>
-      <instancedMesh ref={puntos} args={[undefined, undefined, 27]}>
-        <cylinderGeometry args={[0.06, 0.06, 0.012, 10]} />
-        <meshBasicMaterial color="#c8d4ff" toneMapped={false} />
-      </instancedMesh>
+      <PisoHorneado Wm={Wm} Dm={Dm} H={H} sentado={sentado} />
 
       {/* Ciclorama y telones. */}
       <mesh position={[0, H + altoCiclo / 2, zFondo + 0.2]}>
         <planeGeometry args={[Wm * 2.1, altoCiclo]} />
         <meshBasicMaterial map={ciclorama ?? undefined} color="#d0dcf6" />
       </mesh>
-      {[-1, 1].map((lado) => (
-        <mesh key={lado} position={[lado * (Wm / 2 + 1.5), H + altoCiclo / 2, zFondo + Dm * 0.3]}>
-          <boxGeometry args={[3.2, altoCiclo, 0.6]} />
-          <meshStandardMaterial map={telon ?? undefined} color="#ffffff" roughness={0.92} emissive="#0a1a40" emissiveIntensity={0.22} />
-        </mesh>
-      ))}
+      <mesh geometry={telones}>
+        <meshStandardMaterial map={telon ?? undefined} color="#ffffff" roughness={0.9} emissive="#14307a" emissiveIntensity={0.55} />
+      </mesh>
 
       {/* Pantalla: el arte del evento, sin deformarlo, con un filo dorado fino arriba y abajo. */}
       <mesh position={[0, pantallaY, zFondo + 1.5]}>
@@ -535,34 +544,30 @@ export function EscenarioSala({
         <planeGeometry args={[pantallaW, pantallaH]} />
         <meshBasicMaterial map={tex ?? undefined} color="#f2f2f2" toneMapped={false} />
       </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[0, pantallaY + s * (pantallaH / 2 + 0.1), zFondo + 1.6]}>
-          <boxGeometry args={[pantallaW + 0.2, 0.05, 0.1]} />
-          <meshStandardMaterial color="#000" emissive="#d9b56a" emissiveIntensity={0.9} toneMapped={false} />
-        </mesh>
-      ))}
+      <mesh geometry={filos}>
+        <meshStandardMaterial color="#000" emissive="#d9b56a" emissiveIntensity={0.9} toneMapped={false} />
+      </mesh>
 
-      {/* Vigas negras con focos. */}
-      {[Dm * 0.3, zFondo + Dm * 0.15].map((zz, i) => (
-        <mesh key={i} position={[0, trussY - i * 0.4, zz]}>
-          <boxGeometry args={[Wm * 1.3, 0.55, 0.55]} />
-          <meshStandardMaterial
-            color="#16171c"
-            metalness={0.7}
-            roughness={0.45}
-            alphaMap={celosia ?? undefined}
-            alphaTest={0.5}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      ))}
+      {/* Vigas con focos. */}
+      <mesh geometry={vigas}>
+        <meshStandardMaterial
+          color="#8d95a8"
+          metalness={0.35}
+          roughness={0.5}
+          emissive="#2a3f7a"
+          emissiveIntensity={0.55}
+          alphaMap={celosia ?? undefined}
+          alphaTest={0.5}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
       <instancedMesh ref={focos} args={[undefined, undefined, nFocos]}>
         <boxGeometry args={[0.32, 0.34, 0.32]} />
-        <meshStandardMaterial color="#08090c" roughness={0.6} metalness={0.3} />
+        <meshStandardMaterial color="#2b2f3b" roughness={0.55} metalness={0.3} emissive="#1c2a55" emissiveIntensity={0.4} />
       </instancedMesh>
 
       {quality === 'low' ? null : <Haces Wm={Wm} Dm={Dm} H={H} trussY={trussY} />}
-      <Siluetas H={H} Dm={Dm} />
+      <ElencoHorneado Wm={Wm} Dm={Dm} H={H} sentado={sentado} />
     </group>
   );
 }

@@ -22,6 +22,7 @@ const _sphere = new THREE.Sphere();
 const _o = new THREE.Object3D();
 const _zona = new THREE.Color();
 const _hsl = { h: 0, s: 0, l: 0 };
+const _ciruela = new THREE.Color('#2a1030');
 
 /** Vendida: lleva a alguien sentado (el público la dibuja aparte). Apartada o bloqueada: el asiento queda plegado y más oscuro. */
 const plegada = (s: LaidOutSeat) =>
@@ -48,15 +49,19 @@ function tapizar(c: THREE.Color, base: TapizBase, ocupada: boolean, elegida: boo
   _zona.getHSL(_hsl);
   _zona.setHSL(_hsl.h, _hsl.s * 0.55, Math.min(_hsl.l, 0.5));
   c.lerp(_zona, 0.14);
-  if (oscura) c.multiplyScalar(0.62);
+  if (oscura) {
+    c.multiplyScalar(0.5);
+    c.lerp(_ciruela, 0.22);
+  }
   if (ocupada) c.multiplyScalar(0.55);
 }
 
 /**
- * Costuras del tapiz (en el sombreador, con la posición local de la butaca: no suman triángulos): un hilo oscuro a cada lado del
- * centro del respaldo y del cojín, y el ribete de arriba del respaldo. Se apagan de lejos (por el ancho de píxel).
+ * Borde de arriba del respaldo iluminado (en el sombreador, con la posición local de la butaca: no suma triángulos). El respaldo queda
+ * oscuro y solo su canto de arriba recibe la luz del escenario, un tono malva tenue, como en el render de Blender. Se apaga de lejos
+ * (por el ancho de píxel) para no dibujar un hilo en cada butaca de la sala.
  */
-function conCosturas(mat: THREE.MeshStandardMaterial) {
+function conBordeIluminado(mat: THREE.MeshStandardMaterial) {
   const previo = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     previo.call(mat, shader, renderer);
@@ -66,20 +71,18 @@ function conCosturas(mat: THREE.MeshStandardMaterial) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLP;')
       .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
 {
-  float w = max(fwidth(vLP.x), fwidth(vLP.y)) * 1.2;
-  float fino = 1.0 - smoothstep(0.012, 0.05, w);
-  float hx = 1.0 - smoothstep(max(w, 0.004), max(w, 0.004) * 2.2, abs(abs(vLP.x) - 0.17));
-  float rib = 1.0 - smoothstep(max(w, 0.005), max(w, 0.005) * 2.2, abs(vLP.y - 0.985));
-  float hilo = clamp(hx * step(0.34, vLP.y) + rib * step(0.8, vLP.y), 0.0, 1.0) * fino;
-  diffuseColor.rgb *= 1.0 - 0.62 * hilo;
+  float w = max(fwidth(vLP.y), fwidth(vLP.x)) * 1.2;
+  float fino = 1.0 - smoothstep(0.02, 0.09, w);
+  float canto = smoothstep(1.02, 1.05, vLP.y) * step(0.6, vLP.y);
+  totalEmissiveRadiance += vec3(0.34, 0.22, 0.38) * canto * fino * 0.45;
 }`
       );
   };
   const llave = mat.customProgramCacheKey.bind(mat);
-  mat.customProgramCacheKey = () => llave() + '-costuras';
+  mat.customProgramCacheKey = () => llave() + '-canto';
 }
 
 export type ButacasProps = {
@@ -94,7 +97,7 @@ export type ButacasProps = {
   dimAmount?: number;
   look?: SeatLook;
   tapiz?: TapizBase;
-  /** Dibujo realista de sala a oscuras: tapiz más oscuro, con costuras y el tejido más marcado. */
+  /** Dibujo realista de sala a oscuras: tapiz oscuro (ciruela), tejido marcado y solo el canto de arriba del respaldo iluminado. */
   oscura?: boolean;
   quality: 'low' | 'medium' | 'high';
   /** Estático: calcula una vez el detalle (para capturas y pruebas). */
@@ -206,7 +209,7 @@ export function Butacas({
         normalScale: oscura ? new THREE.Vector2(0.55, 0.55) : new THREE.Vector2(0.28, 0.28),
       })
     );
-    if (oscura) conCosturas(tapizMat);
+    if (oscura) conBordeIluminado(tapizMat);
     const tapizSel = conResplandor(
       new THREE.MeshStandardMaterial({
         ...base,

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { LaidOutSeat } from './bowlLayout';
-import { GENTE, GENTE_URI } from './arte/gente';
+import { GENTE2, GENTE2_CERCA_URI, GENTE2_LEJOS_URI } from './arte/gente2';
 import { hashId } from './materiales';
 
 /**
@@ -12,7 +12,9 @@ import { hashId } from './materiales';
  * cada una, una sola llamada de dibujo). La luz del escenario les dibuja el contorno, como se ve una multitud desde atrás en un
  * concierto. Las butacas libres no llevan a nadie, así que siempre se distinguen y se pueden tocar (las personas no reciben toques).
  *
- * Idea y recortes del público de ExperienceBT (`venue-stage/Publico.tsx`), adaptados a las butacas ya colocadas del visor.
+ * Los recortes son espectadores de espaldas HORNEADOS en Blender (28 personas, dos atlas: lejos y cerca) con la luz del Auditorio
+ * Metropolitano: filo azul en el hombro y un lado del pelo, de distinta intensidad por persona, cuerpo casi en silueta. La luz ya está
+ * en la textura; el sombreador solo la atenúa con la distancia y la tiñe con el color de los focos del escenario.
  * En el nivel ligero no se dibuja.
  */
 
@@ -51,7 +53,8 @@ const vertice = /* glsl */ `
 `;
 
 const fragmento = /* glsl */ `
-  uniform sampler2D uGente;
+  uniform sampler2D uLejos;
+  uniform sampler2D uCerca;
   uniform vec3 uContorno;
   uniform float uSala;
   uniform float uBorroso;
@@ -62,10 +65,14 @@ const fragmento = /* glsl */ `
   varying float vLuz;
   varying float vDist;
   varying float vFrente;
+  vec4 muestra(vec2 uv, float kc) {
+    return mix(texture2D(uLejos, uv), texture2D(uCerca, uv), kc);
+  }
   void main() {
-    // Derivadas antes de cualquier salto (blur, discard): así están definidas en todo el bloque de píxeles.
-    float px = max(length(vec2(dFdx(vUv.y), dFdy(vUv.y))), 0.0003) * 1.1;
-    vec4 t = texture2D(uGente, vUv);
+    // Cerca del ojo (menos de ~7 m) se usa el atlas grande; lejos, el chico. En medio se mezclan para que no se vea el salto.
+    float dM = vDist / max(uMetro, 1e-4);
+    float kc = 1.0 - smoothstep(6.0, 9.0, dM);
+    vec4 t = muestra(vUv, kc);
     // Cabezas de las filas de adelante, desenfocadas (solo sentado): entre más cerca del ojo, más suave.
     float suave = uBorroso * (1.0 - smoothstep(uFoco * 0.3, uFoco, vDist));
     if (suave > 0.002) {
@@ -73,54 +80,45 @@ const fragmento = /* glsl */ `
       vec4 acc = vec4(t.rgb * t.a, t.a);
       for (int i = 0; i < 8; i++) {
         float a = float(i) * 0.785398;
-        vec4 s = textureLod(uGente, vUv + vec2(cos(a) * 0.55, sin(a)) * r, 0.0);
+        vec4 s = mix(textureLod(uLejos, vUv + vec2(cos(a) * 0.55, sin(a)) * r, 0.0), textureLod(uCerca, vUv + vec2(cos(a) * 0.55, sin(a)) * r, 0.0), kc);
         acc += vec4(s.rgb * s.a, s.a);
       }
       t = vec4(acc.rgb / max(acc.a, 1e-3), acc.a / 9.0);
     }
     // Sentado, las dos personas pegadas al ojo (las dos filas de enfrente) no se dibujan: tapa el escenario con una mancha y no es lo que se vende.
     if (uBorroso > 0.5 && vDist < uFoco * 0.6) discard;
-    if (t.a < mix(0.52, 0.4, suave)) discard;
-    // Orilla iluminada: donde arriba o a los lados ya no hay persona, pega la luz del escenario.
-    // El filo mide lo mismo en pantalla (≈ 1.6 px) de lejos y de cerca: una línea fina, no un halo que crece con la cabeza.
-    float arriba = 1.0 - texture2D(uGente, vUv + vec2(0.0, px)).a;
-    float lado = 1.0 - min(texture2D(uGente, vUv + vec2(px * 0.8, 0.0)).a, texture2D(uGente, vUv - vec2(px * 0.8, 0.0)).a);
-    // El filo es de arriba (cabeza y hombros recibiendo la luz que pasa por encima de la fila de adelante), casi nada de los lados, y se
-    // apaga con la distancia: un contorno parejo en toda la gente de lejos las vuelve fichas.
-    float dM = vDist / max(uMetro, 1e-4);
-    float cercania = 1.0 - smoothstep(10.0, 46.0, dM);
-    float orilla = clamp(arriba * 0.95 + lado * 0.1, 0.0, 1.0) * smoothstep(0.35, 0.75, vAlto) * (1.0 - suave) * mix(0.22, 1.0, cercania) * (0.6 + 0.8 * (vLuz - 0.78) / 0.44);
-    // Cuello y hombros en sombra (la piel clara del cuello no debe brillar), y las cabezas cercanas en penumbra.
-    float caida = mix(0.12, 1.0, smoothstep(0.42, 0.8, vAlto));
-    float penumbra = mix(0.5, 1.0, smoothstep(2.0, 12.0, dM));
-    // Contraluz: la luz viene del escenario, de frente a la gente, así que de espaldas casi son silueta (la ropa apenas se distingue)
-    // y solo el filo de cabeza y hombros recibe luz. Sin relleno claro: el halo del recorte era el relleno.
-    float borde = 1.0 - smoothstep(0.62, 0.97, t.a);
-    vec3 cuerpo = t.rgb * 0.5 * uSala * vLuz * caida * penumbra * (1.0 - 0.75 * borde);
-    vec3 filo = uContorno * orilla * 0.6;
-    vec3 c = cuerpo + filo;
+    if (t.a < mix(0.5, 0.4, suave)) discard;
+    // La luz ya viene horneada. Lejos el filo se atenúa (un contorno parejo en toda la gente de lejos las vuelve fichas) y cada persona
+    // recibe un poco más o menos luz (vLuz), y la sala más o menos prendida (uSala).
+    float lejania = mix(0.5, 1.0, 1.0 - smoothstep(10.0, 46.0, dM));
+    // Los focos del escenario tiñen el filo: el atlas es azul (#4b78ff), con otro color de contorno el filo cambia de tono.
+    vec3 tinte = uContorno / vec3(0.294, 0.471, 1.0);
+    vec3 c = t.rgb * mix(vec3(1.0), tinte, 0.85) * lejania * (0.62 + 0.9 * uSala) * (0.7 + 0.6 * (vLuz - 0.78) / 0.44);
+    // Visto de frente (desde el lado del escenario) los recortes de espaldas se oscurecen a silueta: no deben enseñar la nuca como cara.
     c *= mix(1.0, 0.38, smoothstep(0.05, 0.45, vFrente));
+    // Las filas cercanas (sentado): casi silueta, con el filo fino y tenue como en el render, no un resplandor azul parejo.
+    c *= mix(1.0, 0.5, kc);
     gl_FragColor = vec4(c, mix(1.0, smoothstep(0.4, 0.56, t.a), suave));
     #include <colorspace_fragment>
   }
 `;
 
-let _textura: THREE.Texture | null = null;
-function texturaGente(): THREE.Texture | null {
-  if (typeof document === 'undefined') return null;
-  if (_textura) return _textura;
-  const t = new THREE.TextureLoader().load(GENTE_URI);
+const _texturas: { lejos: THREE.Texture | null; cerca: THREE.Texture | null } = { lejos: null, cerca: null };
+function cargar(uri: string): THREE.Texture {
+  const t = new THREE.TextureLoader().load(uri);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  _textura = t;
   return t;
 }
+function texturasGente(): { lejos: THREE.Texture | null; cerca: THREE.Texture | null } {
+  if (typeof document === 'undefined') return _texturas;
+  _texturas.lejos ??= cargar(GENTE2_LEJOS_URI);
+  _texturas.cerca ??= cargar(GENTE2_CERCA_URI);
+  return _texturas;
+}
 
-/** Recortes del atlas con los brazos abajo (los demás saludan con la mano o levantan los brazos y no van en la sala). */
-const SIN_BRAZOS = [0, 1, 2, 3, 4, 5, 6, 12, 13, 14, 15, 16, 17] as const;
-
-/** Parte baja del recorte que tapa la butaca: de las caderas para abajo no se ve (queda detrás del cojín y las rodillas). */
-const CORTE_SENTADA = 0.4;
+/** Altura (m, sobre el piso de la butaca) de la parte de abajo del recorte: del cojín al hombro no se ve, queda detrás del respaldo. */
+const BASE_RECORTE = 0.74;
 const _o = new THREE.Object3D();
 
 export function Publico({
@@ -152,8 +150,8 @@ export function Publico({
     const datos = new Float32Array(Math.max(1, n) * 4);
     butacas.forEach((s, i) => {
       const h = hashId(s.id) >>> 0;
-      datos[i * 4] = SIN_BRAZOS[h % SIN_BRAZOS.length]!;
-      datos[i * 4 + 1] = CORTE_SENTADA;
+      datos[i * 4] = h % GENTE2.total;
+      datos[i * 4 + 1] = 0;
       datos[i * 4 + 2] = ((h >>> 7) % 100) / 100;
       datos[i * 4 + 3] = (h >>> 15) & 1;
     });
@@ -174,8 +172,9 @@ export function Publico({
         fragmentShader: fragmento,
         transparent: true,
         uniforms: {
-          uGente: { value: texturaGente() },
-          uCeldas: { value: new THREE.Vector2(GENTE.columnas, GENTE.filas) },
+          uLejos: { value: texturasGente().lejos },
+          uCerca: { value: texturasGente().cerca },
+          uCeldas: { value: new THREE.Vector2(GENTE2.columnas, GENTE2.filas) },
           uTiempo: { value: 0 },
           uContorno: { value: new THREE.Color(contorno) },
           uSala: { value: sala },
@@ -208,15 +207,14 @@ export function Publico({
     mesh.count = n;
     butacas.forEach((s, i) => {
       const h = hashId(s.id) >>> 0;
-      // Estatura de 1.55 a 1.80 m; el recorte es de la figura entera aunque solo se ve de las caderas hacia arriba.
-      const alto = (1.55 + (((h >>> 3) % 100) / 100) * 0.25) * m;
-      const celda = (alto / GENTE.alto) * (1 - CORTE_SENTADA);
-      // Un poco al frente del respaldo, con las caderas a la altura del cojín.
+      // Estatura de 0.95 a 1.07 veces la del modelo; el recorte va del hombro a la coronilla (0.64 x 0.70 m).
+      const k = 0.95 + (((h >>> 3) % 100) / 100) * 0.12;
+      // Un poco al frente del respaldo: de ahí para arriba se ve la persona y de ahí para abajo la tapa su butaca.
       const fx = -Math.sin(s.rotY) * 0.05 * m;
       const fz = -Math.cos(s.rotY) * 0.05 * m;
-      _o.position.set(s.px + fx, s.py + 0.42 * m, s.pz + fz);
+      _o.position.set(s.px + fx, s.py + BASE_RECORTE * m, s.pz + fz);
       _o.rotation.set(0, 0, 0);
-      _o.scale.set((alto / GENTE.alto) * GENTE.ancho, celda, 1);
+      _o.scale.set(GENTE2.ancho * k * m, GENTE2.alto * k * m, 1);
       _o.updateMatrix();
       mesh.setMatrixAt(i, _o.matrix);
     });

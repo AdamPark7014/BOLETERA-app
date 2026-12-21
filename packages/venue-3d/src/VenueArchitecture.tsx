@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { MeshReflectorMaterial, Text } from '@react-three/drei';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LaidOutSeat } from './bowlLayout';
 import type { RenderQuality } from './quality';
 import { conResplandor, maderaListones } from './materiales';
@@ -216,25 +217,29 @@ function RoofRig({
     }
     return out;
   }, [realista, b, metro]);
-  const marcos = useRef<THREE.InstancedMesh>(null);
-  const luces = useRef<THREE.InstancedMesh>(null);
+  // Marcos (negros) y luces (cálidas) de los plafones: una sola malla instanciada, el color va por instancia (una llamada de dibujo, no dos).
+  const plafonMalla = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
-    if (!realista) return;
+    const m = plafonMalla.current;
+    if (!realista || !m) return;
+    const n = plafones.length;
+    const negro = new THREE.Color('#050506');
+    const calido = new THREE.Color('#c98f55');
     plafones.forEach((p, i) => {
-      for (const [m, w, h, y] of [
-        [marcos.current, 0.78, 0.5, 0.015],
-        [luces.current, 0.5, 0.3, 0.03],
-      ] as const) {
-        if (!m) continue;
-        _d.position.set(p.x, roofY - y * metro, p.z);
+      [
+        [i, 0.78, 0.5, 0.015, negro],
+        [n + i, 0.5, 0.3, 0.03, calido],
+      ].forEach(([k, w, h, y, col]) => {
+        _d.position.set(p.x, roofY - (y as number) * metro, p.z);
         _d.rotation.set(0, 0, 0);
-        _d.scale.set(w * metro, 0.02 * metro, h * metro);
+        _d.scale.set((w as number) * metro, 0.02 * metro, (h as number) * metro);
         _d.updateMatrix();
-        m.setMatrixAt(i, _d.matrix);
-      }
+        m.setMatrixAt(k as number, _d.matrix);
+        m.setColorAt(k as number, col as THREE.Color);
+      });
     });
-    if (marcos.current) marcos.current.instanceMatrix.needsUpdate = true;
-    if (luces.current) luces.current.instanceMatrix.needsUpdate = true;
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
   }, [plafones, roofY, metro, realista]);
 
   const techoReal = useMemo(
@@ -286,16 +291,10 @@ function RoofRig({
       )}
     </mesh>
     {realista && plafones.length > 0 ? (
-      <>
-        <instancedMesh ref={marcos} args={[undefined, undefined, plafones.length]} frustumCulled={false}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshBasicMaterial color="#050506" />
-        </instancedMesh>
-        <instancedMesh ref={luces} args={[undefined, undefined, plafones.length]} frustumCulled={false}>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshBasicMaterial color="#c98f55" toneMapped={false} />
-        </instancedMesh>
-      </>
+      <instancedMesh ref={plafonMalla} args={[undefined, undefined, plafones.length * 2]} frustumCulled={false}>
+        <boxGeometry args={[1, 1, 1]} />
+        <meshBasicMaterial color="#ffffff" toneMapped={false} />
+      </instancedMesh>
     ) : null}
     <group ref={group}>
       {!realista ? (
@@ -415,7 +414,7 @@ export function VenueArchitecture({
     const perim = Math.PI * (3 * (b.rx + b.rz) - Math.sqrt((3 * b.rx + b.rz) * (b.rx + 3 * b.rz)));
     const ciclos = Math.max(6, Math.round(perim / (14 * metro)));
     // A 5 y 8.5 m del piso (no sobre la última fila): son las que se ven en los muros junto al escenario, a la altura del ojo.
-    return [5, 8.5, 0].map((alturaM, k) => {
+    const tubos = [5, 8.5, 0].map((alturaM, k) => {
       const pts: THREE.Vector3[] = [];
       const N = 360;
       for (let i = 0; i < N; i++) {
@@ -428,6 +427,11 @@ export function VenueArchitecture({
       }
       return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), N, 0.07 * metro, 5, true);
     });
+    // Las dos ondulantes llevan el mismo color: una sola geometría (una llamada de dibujo); la del borde de arriba va aparte.
+    const claras = mergeGeometries([tubos[0]!, tubos[1]!])!;
+    tubos[0]!.dispose();
+    tubos[1]!.dispose();
+    return [claras, tubos[2]!];
   }, [realista, b, wallH, metro]);
   const ribbonY = b.top + 0.55;
   const ribbonH = Math.max(0.16, (b.rx + b.rz) * 0.012);
@@ -523,7 +527,7 @@ export function VenueArchitecture({
 
       {lineasMuro.map((g, i) => (
         <mesh key={i} geometry={g}>
-          <meshBasicMaterial color={i === 2 ? '#c98a48' : '#ffd9a0'} toneMapped={false} />
+          <meshBasicMaterial color={i === 1 ? '#c98a48' : '#ffd9a0'} toneMapped={false} />
         </mesh>
       ))}
 

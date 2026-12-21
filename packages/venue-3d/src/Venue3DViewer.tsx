@@ -1382,17 +1382,19 @@ function Scene({
     [vendidas, ambiente, fromSeat, selectedIds, commandPose, cameraShot, focusIds]
   );
   // Realista: la luz de la sala la dan el resplandor del escenario y el entorno; las luces generales solo rellenan.
+  // La vista general (portada) lleva un poco más de luz de sala que la sentada: el render de Blender se lee mejor así.
+  const kSala = fromSeat ? 1 : 1.55;
   const L = realista
     ? {
         ...theme.light,
-        ambient: theme.light.ambient * 0.14,
-        ambientSeat: theme.light.ambientSeat * 0.16,
-        sun: { ...theme.light.sun, intensity: theme.light.sun.intensity * 0.16 },
-        fill: { ...theme.light.fill, intensity: theme.light.fill.intensity * 0.2 },
+        ambient: theme.light.ambient * 0.14 * kSala,
+        ambientSeat: theme.light.ambientSeat * 0.16 * kSala,
+        sun: { ...theme.light.sun, intensity: theme.light.sun.intensity * 0.16 * kSala },
+        fill: { ...theme.light.fill, intensity: theme.light.fill.intensity * 0.2 * kSala },
         hemisphere: {
           ...theme.light.hemisphere,
-          intensity: theme.light.hemisphere.intensity * 0.16,
-          intensitySeat: theme.light.hemisphere.intensitySeat * 0.18,
+          intensity: theme.light.hemisphere.intensity * 0.16 * kSala,
+          intensitySeat: theme.light.hemisphere.intensitySeat * 0.18 * kSala,
         },
       }
     : theme.light;
@@ -1473,6 +1475,7 @@ function Scene({
           pantalla={pantalla}
           quality={quality}
           techo={techoRealista(bounds0, metro)}
+          sentado={fromSeat}
         />
       ) : (
         <ConcertStage
@@ -1572,7 +1575,9 @@ function Scene({
           onPickZone={onPickGaZone}
         />
       ) : null}
-      {quality !== 'high' && !ligero && (
+      {/* Sombra de contacto: vuelve a dibujar TODA la escena en una textura cada cuadro (el doble de llamadas y de triángulos). En el dibujo
+          realista no hace falta: la sala está a oscuras, el piso lo tapan las gradas y la luz de cada cosa ya viene horneada. */}
+      {quality !== 'high' && !ligero && !realista && (
         <ContactShadows position={[0, 0, 0]} opacity={0.5} scale={30} blur={2.6} far={14} />
       )}
       {ligero ? null : (
