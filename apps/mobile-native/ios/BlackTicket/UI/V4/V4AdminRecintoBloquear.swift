@@ -174,6 +174,8 @@ struct V4RecMapaDeLugares: View {
     @State private var origen: CGPoint = .zero
     @State private var tam: CGSize = .zero
     @State private var escalaAjuste: CGFloat = 1
+    /// La persona ya movió o acercó el mapa: mientras no lo haga, cualquier cambio de tamaño lo vuelve a encuadrar entero.
+    @State private var movidoPorLaPersona = false
     @State private var ultimaTraslacion: CGSize = .zero
     @State private var ultimaMagnificacion: CGFloat = 1
     @State private var pellizcando = false
@@ -219,18 +221,20 @@ struct V4RecMapaDeLugares: View {
         if nuevo.width <= 0 || nuevo.height <= 0 { return }
         let antes = tam
         tam = nuevo
-        if antes == .zero { ajustar(animado: false) }
+        if antes == .zero || !movidoPorLaPersona { ajustar(animado: false) }
     }
 
     private func ajustar(animado: Bool) {
         guard tam.width > 0, tam.height > 0, let listos, !listos.lugares.isEmpty else { return }
         let caja = listos.caja
-        let disponibleAncho = max(tam.width - Self.riel - 16, 40)
+        // Los controles de zoom flotan a la derecha: se les deja su columna para que ningún lugar quede debajo.
+        let disponibleAncho = max(tam.width - Self.riel - 16 - V4RecControlesZoom.reserva, 40)
         let disponibleAlto = max(tam.height - 24, 40)
         let e = min(disponibleAncho / max(caja.width, 0.01), disponibleAlto / max(caja.height, 0.01))
         let nuevo = CGPoint(
             x: Self.riel + (disponibleAncho + 16 - caja.width * e) / 2 - caja.minX * e,
             y: (tam.height - caja.height * e) / 2 - caja.minY * e)
+        movidoPorLaPersona = false
         escalaAjuste = e
         if animado {
             withAnimation(V4Mov.suave) {
@@ -250,6 +254,7 @@ struct V4RecMapaDeLugares: View {
         let real = nueva / escala
         origen = CGPoint(x: ancla.x - (ancla.x - origen.x) * real, y: ancla.y - (ancla.y - origen.y) * real)
         escala = nueva
+        movidoPorLaPersona = true
     }
 
     // MARK: Gestos
@@ -262,6 +267,7 @@ struct V4RecMapaDeLugares: View {
                 if hypot(v.translation.width, v.translation.height) > 8 { arrastrando = true }
                 if arrastrando && !pellizcando {
                     origen = CGPoint(x: origen.x + delta.width, y: origen.y + delta.height)
+                    movidoPorLaPersona = true
                 }
             }
             .onEnded { (v: DragGesture.Value) in
@@ -603,9 +609,7 @@ struct V4AdminRecintoBloquear: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: V4Espacio.s2) {
                 ForEach(zonasConLugares) { (z: SeccionDoc) in
-                    V4RecChipZona(
-                        nombre: z.nombre, lugares: z.lugares, color: ColorZona.de(z.color), elegido: z.id == zona?.id
-                    ) {
+                    V4RecChipZona(zona: z, elegido: z.id == zona?.id) {
                         zonaId = z.id
                     }
                 }

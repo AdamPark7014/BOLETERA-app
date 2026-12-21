@@ -333,7 +333,7 @@ struct V4AdminBorradorZonas: View {
         let faltas: [AdminEvFalta] = modelo.faltas
         let mostrar: Bool = modelo.mostrarFaltas
         let aforo: Int = modelo.recintoElegido?.aforo ?? 0
-        let hayZonaSinCupo: Bool = b.zonas.contains(where: { (z: AdminEvZonaBorrador) -> Bool in (z.cupo ?? 0) <= 0 })
+        let hayZonaSinCupo: Bool = V4AdminCrearLogica.hayZonaSinCupo(b.zonas)
         let cupo: String? = V4AdminCrearLogica.cupoEnMarkdown(total: b.cupoTotal, aforo: aforo)
         let errorGeneral: String? = AdminEvCrearReglas.mensajeDe(faltas, campo: .zonas, mostrar: mostrar)
         V4AdminCrearTarjeta(titulo: "Zonas y precios", subtitulo: "Cada zona es un tipo de boleto con su precio y su cupo.") {
@@ -353,6 +353,13 @@ struct V4AdminBorradorZonas: View {
                 Text(LocalizedStringKey(cupo))
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if hayZonaSinCupo && !mostrar {
+                // Antes de apretar «Crear evento» ya se dice qué falta; después, cada zona lo dice en rojo en su fila.
+                Text(V4AdminCrearLogica.faltaElCupo)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.warn)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if hayZonaSinCupo && aforo > 0 {
@@ -756,9 +763,18 @@ struct V4AdminBorradorResumen: View {
                         .v4(.seccion)
                         .foregroundStyle(c.tx)
                     Spacer(minLength: V4Espacio.s2)
-                    Text(Formato.entero(b.cupoTotal))
-                        .v4(.cifraM)
-                        .foregroundStyle(c.tx)
+                    if V4AdminCrearLogica.hayZonaSinCupo(b.zonas) {
+                        // Un total a medias engaña, y un «0» parece un dato: se dice lo que falta.
+                        Text(V4AdminCrearLogica.faltaElCupo)
+                            .font(V4Rol.fuerte.font)
+                            .foregroundStyle(c.warn)
+                            .multilineTextAlignment(.trailing)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text(Formato.entero(b.cupoTotal))
+                            .v4(.cifraM)
+                            .foregroundStyle(c.tx)
+                    }
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -768,7 +784,7 @@ struct V4AdminBorradorResumen: View {
     private func filaDeZona(_ i: Int, _ z: AdminEvZonaBorrador, _ c: V4Colores) -> some View {
         let nombre: String = z.nombre.trimmingCharacters(in: .whitespacesAndNewlines)
         let precio: String = z.precio > 0 ? Formato.pesos(z.precio) : "Sin precio"
-        let cupo: String = z.cupo.map { (n: Int) -> String in Formato.entero(n) } ?? "sin cupo"
+        let cupo: String = z.cupo.flatMap { (n: Int) -> String? in n > 0 ? Formato.entero(n) : nil } ?? "sin cupo"
         return HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s3) {
             Circle()
                 .fill(V4AdminCrearLogica.colorDeZona(i))

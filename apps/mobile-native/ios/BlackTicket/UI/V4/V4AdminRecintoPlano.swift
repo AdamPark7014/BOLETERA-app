@@ -184,7 +184,7 @@ struct V4AdminRecintoPlano: View {
             partes.append(modelo.estado.titulo)
             if V4RecLogica.ventasActivas(modelo.flujo) { partes.append("Ventas activas") }
         }
-        partes.append(V4RecLogica.lugares(doc.totalLugares))
+        partes.append(V4RecLogica.totalTexto(doc))
         return partes.joined(separator: " · ")
     }
 
@@ -297,9 +297,7 @@ struct V4AdminRecintoPlano: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: V4Espacio.s2) {
                     ForEach(doc.secciones) { (z: SeccionDoc) in
-                        V4RecChipZona(
-                            nombre: z.nombre, lugares: z.lugares, color: ColorZona.de(z.color), elegido: z.id == modelo.seleccion
-                        ) {
+                        V4RecChipZona(zona: z, elegido: z.id == modelo.seleccion) {
                             modelo.seleccion = (z.id == modelo.seleccion) ? nil : z.id
                         }
                         .id(z.id)
@@ -326,7 +324,7 @@ struct V4AdminRecintoPlano: View {
                         Circle().fill(ColorZona.de(z.color)).frame(width: 16, height: 16)
                         Text(z.nombre).font(V4Rol.fuerte.font).foregroundStyle(c.tx).lineLimit(1)
                         Spacer(minLength: 0)
-                        Text(MotorMapa.numero(z.lugares)).font(V4Rol.fuerte.font).foregroundStyle(c.tx2)
+                        Text(V4RecLogica.cupoCorto(z)).font(V4Rol.fuerte.font).foregroundStyle(c.tx2).lineLimit(1)
                     }
                     .padding(.horizontal, V4Espacio.s4)
                     .frame(minHeight: 52)
@@ -337,14 +335,14 @@ struct V4AdminRecintoPlano: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(z.nombre), \(V4RecLogica.lugares(z.lugares))")
+                .accessibilityLabel("\(z.nombre), \(V4RecLogica.cupoLargo(z))")
                 .accessibilityAddTraits(elegida ? .isSelected : [])
             }
         }
     }
 
     private func detalleZona(_ z: SeccionDoc) -> String {
-        var partes: [String] = [z.conButacas ? "Con butacas" : "De pie", V4RecLogica.lugares(z.lugares)]
+        var partes: [String] = z.conButacas ? ["Con butacas", V4RecLogica.lugares(z.lugares)] : [V4RecLogica.cupoLargo(z)]
         if let n = z.nivelPrecio { partes.append("Nivel \(n)") }
         if z.bloqueada { partes.append("Protegida de la IA") }
         return partes.joined(separator: " · ")
@@ -406,7 +404,11 @@ struct V4AdminRecintoPlano: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 2) {
                     Text("Propuesta").font(V4Rol.etiqueta.font).foregroundStyle(c.tx2)
-                    Text(V4RecLogica.lugares(p.doc.totalLugares)).font(V4Rol.fuerte.font).foregroundStyle(c.goldText)
+                    Text(V4RecLogica.totalTexto(p.doc))
+                        .font(V4Rol.fuerte.font)
+                        .foregroundStyle(c.goldText)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             VStack(spacing: 0) {
@@ -416,7 +418,7 @@ struct V4AdminRecintoPlano: View {
                         Circle().fill(ColorZona.de(par.element.color)).frame(width: 14, height: 14)
                         Text(par.element.nombre).font(V4Rol.cuerpo.font).foregroundStyle(c.tx).lineLimit(1)
                         Spacer(minLength: 0)
-                        Text(V4RecLogica.lugares(par.element.lugares)).font(V4Rol.cuerpo.font).foregroundStyle(c.tx2)
+                        Text(V4RecLogica.cupoLargo(par.element)).font(V4Rol.cuerpo.font).foregroundStyle(c.tx2)
                     }
                     .frame(minHeight: 44)
                     .accessibilityElement(children: .combine)

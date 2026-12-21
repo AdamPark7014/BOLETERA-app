@@ -315,14 +315,16 @@ struct V4AdminRecintosRaiz: View {
                         Button { elegido = r.id } label: {
                             V4RecFila(
                                 recinto: r, servicio: servicio, sinGuardar: abiertos.existente(r.id)?.sucio ?? false,
-                                atenuada: modelo.aviso != nil, elegida: r.id == (elegido ?? lista.first?.id))
+                                atenuada: modelo.aviso != nil, elegida: r.id == (elegido ?? lista.first?.id),
+                                total: abiertos.existente(r.id)?.docActual?.totalLugares)
                         }
                         .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
                     } else {
                         NavigationLink(value: destinoDeLaFila(r)) {
                             V4RecFila(
                                 recinto: r, servicio: servicio, sinGuardar: abiertos.existente(r.id)?.sucio ?? false,
-                                atenuada: modelo.aviso != nil, elegida: false)
+                                atenuada: modelo.aviso != nil, elegida: false,
+                                total: abiertos.existente(r.id)?.docActual?.totalLugares)
                         }
                         .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
                     }
@@ -352,6 +354,8 @@ struct V4RecFila: View {
     var sinGuardar = false
     var atenuada = false
     var elegida = false
+    /// El total del mapa ya abierto (si lo hay): manda sobre el aforo que guardó el servidor.
+    var total: Int? = nil
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -363,7 +367,7 @@ struct V4RecFila: View {
                     .foregroundStyle(c.tx)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
-                Text(V4RecLogica.detalle(recinto))
+                Text(V4RecLogica.detalle(recinto, total: total))
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
                     .lineLimit(2)
@@ -584,7 +588,7 @@ struct V4RecFichaContenido: View {
         .contentShape(Rectangle())
         .onTapGesture { acciones.plano() }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Mapa de \(recinto.nombre): \(doc.secciones.count) zonas, \(V4RecLogica.lugares(doc.totalLugares))")
+        .accessibilityLabel("Mapa de \(recinto.nombre): \(doc.secciones.count) zonas, \(V4RecLogica.totalTexto(doc))")
         .accessibilityHint("Abre el plano")
         .accessibilityAddTraits(.isButton)
     }
@@ -620,15 +624,22 @@ struct V4RecFichaContenido: View {
     @ViewBuilder private func cuadros(_ doc: MapaDoc) -> some View {
         let pisos: [V4RecPiso] = V4RecLogica.pisos(doc)
         let tarjetaDePisos: some View = V4AdminCrearTarjeta(
-            titulo: pisos.isEmpty ? "Zonas" : "Pisos", subtitulo: V4RecLogica.lugares(doc.totalLugares)
+            titulo: pisos.isEmpty ? "Zonas" : "Pisos", subtitulo: V4RecLogica.totalTexto(doc)
         ) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: V4Espacio.s2)], spacing: V4Espacio.s2) {
                 if pisos.isEmpty {
                     ForEach(doc.secciones.prefix(6)) { (z: SeccionDoc) in
-                        cifra(z.nombre, z.lugares)
+                        if z.conButacas {
+                            cifra(z.nombre, MotorMapa.numero(z.lugares))
+                        } else if let c = z.capacidad, c > 0 {
+                            cifra("\(z.nombre) · de pie", MotorMapa.numero(c))
+                        } else {
+                            // De pie y sin aforo en el servidor: sin número, nunca un 0 inventado.
+                            cifra(z.nombre, "De pie")
+                        }
                     }
                 } else {
-                    ForEach(pisos) { (p: V4RecPiso) in cifra(p.nombre, p.lugares) }
+                    ForEach(pisos) { (p: V4RecPiso) in cifra(p.nombre, MotorMapa.numero(p.lugares)) }
                 }
             }
         }
@@ -642,11 +653,11 @@ struct V4RecFichaContenido: View {
         }
     }
 
-    private func cifra(_ nombre: String, _ lugares: Int) -> some View {
+    private func cifra(_ nombre: String, _ valor: String) -> some View {
         let c: V4Colores = piel.v4
         return VStack(alignment: .leading, spacing: 2) {
             Text(nombre).font(V4Rol.etiqueta.font).foregroundStyle(c.tx2).lineLimit(1)
-            Text(MotorMapa.numero(lugares)).v4(.cifraM).foregroundStyle(c.tx).lineLimit(1).minimumScaleFactor(0.7)
+            Text(valor).v4(.cifraM).foregroundStyle(c.tx).lineLimit(1).minimumScaleFactor(0.7)
         }
         .padding(V4Espacio.s3)
         .frame(maxWidth: .infinity, alignment: .leading)

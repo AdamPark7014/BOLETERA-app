@@ -494,7 +494,8 @@ struct AdminEventoDetalleView: View {
 
     /// «dom 3 ene · 2:00 p. m. · en 20 días» como piezas: la fecha, la hora y cuándo es.
     private var piezasDeFecha: [String] {
-        AdminLineaDeDatosLogica.piezasDeFechaYHora(ficha.inicia) + [AdminFormato.cuando(ficha.inicia)]
+        AdminLineaDeDatosLogica.piezasDeFechaYHora(ficha.inicia, zonaId: ficha.zonaHoraria)
+            + [AdminFormato.cuando(ficha.inicia, zonaId: ficha.zonaHoraria)]
     }
 
     private var filtroEvento: AdminEventoFiltro {

@@ -27,6 +27,31 @@ enum V4AdminCrearLogica {
         return serie[((indice % serie.count) + serie.count) % serie.count]
     }
 
+    /// Lo que se dice cuando alguna zona no trae cupo, en lugar de un «0 lugares» que parece un dato.
+    static let faltaElCupo = "Falta el cupo por zona"
+
+    /// ¿Alguna zona no trae cupo (o trae cero)?
+    static func hayZonaSinCupo(_ zonas: [AdminEvZonaBorrador]) -> Bool {
+        zonas.contains(where: { (z: AdminEvZonaBorrador) -> Bool in (z.cupo ?? 0) <= 0 })
+    }
+
+    /// El cupo total de las zonas, o «Falta el cupo por zona» si alguna no lo trae (un total a medias engaña).
+    static func cupoTotalTexto(_ zonas: [AdminEvZonaBorrador]) -> String {
+        if hayZonaSinCupo(zonas) { return faltaElCupo }
+        let total: Int = zonas.reduce(0) { (suma: Int, z: AdminEvZonaBorrador) -> Int in suma + (z.cupo ?? 0) }
+        return Formato.entero(total)
+    }
+
+    /// La tarjeta de la revisión donde se arregla una falta: «datos», «fecha», «zonas» o «extras».
+    static func anclaDeLaFalta(_ campo: AdminEvCampo) -> String {
+        switch campo {
+        case .titulo: return "datos"
+        case .inicio, .fin, .puertas, .abreVenta, .recinto: return "fecha"
+        case .zonas: return "zonas"
+        case .funciones: return "extras"
+        }
+    }
+
     /// «409 lugares», «1 lugar» o «Sin cupo todavía».
     static func textoDeLugares(_ cupo: Int?) -> String {
         guard let cupo, cupo > 0 else { return "Sin cupo todavía" }
@@ -91,6 +116,9 @@ struct V4AdminCrearMarco<Contenido: View, Pie: View>: View {
     var glifoAtras: String = "caret-left"
     var etiquetaAtras: String = "Atrás"
     var senalDeSubir: Int = 0
+    /// Una tarjeta a la que ir (su `id`) cuando `senalDeDestino` sube: «Crear evento» lleva a lo que falta.
+    var destino: String? = nil
+    var senalDeDestino: Int = 0
     var bloqueado: Bool = false
     var hayPie: Bool = true
     /// El renglón de arriba del botón («Se crea como borrador…»).
@@ -126,6 +154,14 @@ struct V4AdminCrearMarco<Contenido: View, Pie: View>: View {
                             proxy.scrollTo("arriba", anchor: .top)
                         } else {
                             withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo("arriba", anchor: .top) }
+                        }
+                    }
+                    .onChange(of: senalDeDestino) { (_: Int, _: Int) in
+                        let ancla: String = destino ?? "arriba"
+                        if reducirMovimiento {
+                            proxy.scrollTo(ancla, anchor: .top)
+                        } else {
+                            withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(ancla, anchor: .top) }
                         }
                     }
                 }
@@ -574,10 +610,19 @@ struct V4AdminCampoFecha: View {
     var sobreHueco = false
     @State private var abierto = false
 
+    /// La pista del campo y, si el recinto no es de Ciudad de México, «Hora de Cancún» (como la web).
+    private var ayudaConZona: String? {
+        let partes: [String] = [ayuda, AdminEvFecha.notaDeZona(zonaId)].compactMap { (s: String?) -> String? in
+            guard let s, !s.isEmpty else { return nil }
+            return s
+        }
+        return partes.isEmpty ? nil : partes.joined(separator: " · ")
+    }
+
     var body: some View {
         let c: V4Colores = piel.v4
         V4AdminCajaDeSeleccion(
-            titulo: titulo, error: error, ayuda: ayuda, origen: origen, sobreHueco: sobreHueco, accion: { abierto = true }
+            titulo: titulo, error: error, ayuda: ayudaConZona, origen: origen, sobreHueco: sobreHueco, accion: { abierto = true }
         ) {
             if AdminEvFecha.esValida(texto) {
                 Text(AdminEvFecha.etiqueta(texto))
@@ -613,9 +658,8 @@ struct V4AdminSelectorDeFecha: View {
         return c
     }
 
-    private var nombreDeLaZona: String {
-        zona.localizedName(for: .standard, locale: Locale(identifier: "es_MX")) ?? zona.identifier
-    }
+    /// «Hora de Cancún», «Hora de Ciudad de México»: la ciudad del recinto, igual que la web y Android.
+    private var nombreDeLaZona: String { AdminEvFecha.ciudadDeLaZona(zonaId) }
 
     var body: some View {
         V4AdminHoja(titulo: titulo, subtitulo: "Hora de \(nombreDeLaZona)") {

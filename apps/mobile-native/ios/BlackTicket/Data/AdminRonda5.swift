@@ -90,6 +90,12 @@ enum AdminLineaDeDatosLogica {
         limpiar(Formato.fechaHora(iso).components(separatedBy: " · "))
     }
 
+    /// Las mismas dos piezas en la hora del recinto del evento y, si no es de Ciudad de México, una tercera: «Hora de Cancún».
+    static func piezasDeFechaYHora(_ iso: String?, zonaId: String) -> [String] {
+        let piezas: [String] = AdminEvFecha.piezasDeFechaYHora(iso, zonaId: zonaId)
+        return piezas.isEmpty ? limpiar(Formato.fechaHora(iso).components(separatedBy: " · ")) : limpiar(piezas)
+    }
+
     /// ¿Algún renglón empieza o termina con el separador? Es lo que ninguna forma debe tener.
     static func tieneSeparadorColgado(_ renglon: String) -> Bool {
         let t: String = renglon.trimmingCharacters(in: .whitespacesAndNewlines)

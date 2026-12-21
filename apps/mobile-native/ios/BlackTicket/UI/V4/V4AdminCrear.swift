@@ -605,30 +605,31 @@ struct V4AdminCrearRevision: View {
         let subtitulo: String? = b.origen == "ia" ? "Lo armó la IA: corrige lo que haga falta." : nil
         V4AdminCrearMarco(
             titulo: "Revisa el borrador", subtitulo: subtitulo, senalDeSubir: modelo.subirPantalla,
+            destino: modelo.destinoDeFalta, senalDeDestino: modelo.senalDeDestino,
             bloqueado: modelo.creando, nota: AdminEvCrearReglas.notaDelArte(conCartel: modelo.cartel != nil), alAtras: alAtras
         ) { (ancho: Bool) in
             if ancho {
                 HStack(alignment: .top, spacing: V4Espacio.s4) {
                     VStack(spacing: V4Espacio.s4) {
                         V4AdminBorradorArte(modelo: modelo)
-                        V4AdminBorradorDatos(modelo: modelo)
+                        V4AdminBorradorDatos(modelo: modelo).id("datos")
                     }
                     .frame(maxWidth: .infinity)
                     VStack(spacing: V4Espacio.s4) {
                         avisos(visibles, b)
-                        V4AdminBorradorFecha(modelo: modelo, ancho: true, alVerRecintos: alVerRecintos)
-                        V4AdminBorradorZonas(modelo: modelo)
-                        V4AdminBorradorExtras(modelo: modelo)
+                        V4AdminBorradorFecha(modelo: modelo, ancho: true, alVerRecintos: alVerRecintos).id("fecha")
+                        V4AdminBorradorZonas(modelo: modelo).id("zonas")
+                        V4AdminBorradorExtras(modelo: modelo).id("extras")
                     }
                     .frame(maxWidth: .infinity)
                 }
             } else {
                 avisos(visibles, b)
                 V4AdminBorradorArte(modelo: modelo)
-                V4AdminBorradorDatos(modelo: modelo)
-                V4AdminBorradorFecha(modelo: modelo, alVerRecintos: alVerRecintos)
-                V4AdminBorradorZonas(modelo: modelo)
-                V4AdminBorradorExtras(modelo: modelo)
+                V4AdminBorradorDatos(modelo: modelo).id("datos")
+                V4AdminBorradorFecha(modelo: modelo, alVerRecintos: alVerRecintos).id("fecha")
+                V4AdminBorradorZonas(modelo: modelo).id("zonas")
+                V4AdminBorradorExtras(modelo: modelo).id("extras")
             }
         } pie: {
             V4AdminAvisosDelPie(modelo: modelo, cantidadDeFaltas: visibles.count, paraCrear: true)

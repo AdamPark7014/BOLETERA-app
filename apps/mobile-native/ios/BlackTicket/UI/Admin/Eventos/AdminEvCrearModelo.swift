@@ -41,6 +41,10 @@ final class AdminEvCrearModelo {
     var mostrarFaltas: Bool = false
     /// Sube cada vez que la pantalla debe volver arriba (para ver las faltas o el paso nuevo).
     var subirPantalla: Int = 0
+    /// Cuando «Crear evento» no puede seguir, la tarjeta donde está lo que falta («datos», «fecha», «zonas», «extras»); la pantalla va
+    /// hasta ella en vez de volver arriba. `senalDeDestino` sube cada vez que debe ir.
+    var destinoDeFalta: String? = nil
+    var senalDeDestino: Int = 0
 
     var cartel: AdminEvImagen? = nil
     var cartelVista: UIImage? = nil
@@ -328,7 +332,9 @@ final class AdminEvCrearModelo {
             crear(api: api)
         } else {
             mostrarFaltas = true
-            subirPantalla += 1
+            // El botón lleva a lo que falta: la tarjeta de la primera falta, con su campo en rojo.
+            destinoDeFalta = faltas.first.map { (f: AdminEvFalta) -> String in V4AdminCrearLogica.anclaDeLaFalta(f.campo) }
+            senalDeDestino += 1
         }
     }
 

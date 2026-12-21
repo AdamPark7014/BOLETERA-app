@@ -338,7 +338,7 @@ struct V4AdminEventoTarjeta: View {
     }
 
     private var cuando: String {
-        AdminLineaDeDatosLogica.piezasDeFechaYHora(evento.inicia).joined(separator: " · ")
+        AdminLineaDeDatosLogica.piezasDeFechaYHora(evento.inicia, zonaId: evento.zonaHoraria).joined(separator: " · ")
     }
 
     private var hayAnillo: Bool {

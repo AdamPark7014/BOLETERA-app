@@ -694,9 +694,9 @@ struct V4AdminOpcionMenu: View {
 
 // MARK: Cartel del evento
 
-/// El cartel (3:4) de un evento del admin: el arte anclado por su punto focal y, si se pide, una franja negra abajo con el día y el mes
-/// («12» y «MAR»). Sin imagen, el fondo del tinte del evento con el ícono de su categoría. Nunca lleva letras sobre la cara: la franja
-/// ocupa el último renglón del cartel.
+/// El cartel (3:4) de un evento del admin: el arte anclado por su punto focal y, si se pide, una franja negra DEBAJO del arte con el día
+/// y el mes («12 MAR»). Sin imagen, el fondo del tinte del evento con el ícono de su categoría. Nada va encima del arte: ni letras ni
+/// franjas tapan la cara ni el cuerpo de quien sale en el cartel.
 struct V4AdminCartel: View {
     @Environment(\.piel) private var piel
     @Environment(\.displayScale) private var escala
@@ -707,19 +707,24 @@ struct V4AdminCartel: View {
     var radio: CGFloat = 14
     var conFecha = true
 
+    /// El alto de la franja de la fecha, debajo del arte.
+    static let franja: CGFloat = 30
+
     var body: some View {
         let tinte: V4Tinte = V4Tinte(matiz: arte?.matiz, oscuro: piel.v4.oscuro)
         let alto: CGFloat = (ancho * 4 / 3).rounded()
         let fuente: V4ArteFuente = V4AdminLogica.fuenteDeArte(
             arte: arte, imagen: imagen, variante: "poster", ancho: ancho, escala: escala)
         let partes: (dia: String, mes: String)? = conFecha ? AdminFormato.diaYMes(iso) : nil
-        ZStack(alignment: .bottom) {
+        VStack(spacing: 0) {
             V4Arte(fuente, glifo: V4Modulo.glifoDelEvento(icono: arte?.icono, categoria: nil))
                 .environment(\.v4Tinte, tinte)
+                .frame(width: ancho, height: alto)
             if let partes {
-                VStack(spacing: 0) {
+                // La fecha va en su propia franja, debajo del arte: nada sobre el artista.
+                HStack(spacing: V4Espacio.s1) {
                     Text(partes.dia)
-                        .font(Font.custom(V4Fuente.anchoBold, size: max(15, ancho * 0.22), relativeTo: .headline))
+                        .font(Font.custom(V4Fuente.anchoBold, size: 16, relativeTo: .headline))
                         .foregroundStyle(V4Oro.c200)
                     Text(partes.mes)
                         .font(Font.custom(V4Fuente.semibold, size: 12, relativeTo: .caption))
@@ -727,13 +732,12 @@ struct V4AdminCartel: View {
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, V4Espacio.s1)
-                .background(V4Negro.boleto.opacity(0.9))
+                .frame(width: ancho, height: Self.franja)
+                .background(V4Negro.boleto)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
-        .frame(width: ancho, height: alto)
+        .frame(width: ancho, height: alto + (partes == nil ? 0 : Self.franja))
         .clipShape(RoundedRectangle(cornerRadius: radio, style: .continuous))
         .accessibilityHidden(true)
     }

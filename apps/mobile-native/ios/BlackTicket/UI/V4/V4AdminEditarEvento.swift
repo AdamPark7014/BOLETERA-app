@@ -154,7 +154,10 @@ struct V4AdminEncabezadoEdicion: View {
 
     private var cuando: String {
         let texto: String = V4AdminEdicionLogica.fechaDelEncabezado(evento.inicioLocal, anioActual: anioActual)
-        return texto.isEmpty ? "Sin fecha" : texto
+        if texto.isEmpty { return "Sin fecha" }
+        // Fuera de Ciudad de México la hora dice de dónde es: «Hora de Cancún».
+        if let nota = AdminEvFecha.notaDeZona(evento.zonaHoraria) { return texto + " · " + nota }
+        return texto
     }
 
     var body: some View {
@@ -215,6 +218,13 @@ struct V4AdminEncabezadoEdicion: View {
                 .font(V4Rol.cuerpo.font)
                 .foregroundStyle(c.tx2)
                 .fixedSize(horizontal: false, vertical: true)
+            if let aviso = evento.avisoDeZona {
+                Text(aviso)
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(c.warn)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 2)
+            }
             if evento.vendidos > 0 {
                 let total: Int = evento.boletos > 0 ? evento.boletos : evento.aforo
                 Text("\(Formato.entero(evento.vendidos)) vendidos de \(Formato.entero(total))")

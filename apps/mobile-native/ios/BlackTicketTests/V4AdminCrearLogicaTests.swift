@@ -57,4 +57,29 @@ final class V4AdminCrearLogicaTests: XCTestCase {
         XCTAssertEqual(V4AdminCrearLogica.colorDeZona(-1), V4AdminCrearLogica.colorDeZona(4))
         XCTAssertNotEqual(V4AdminCrearLogica.colorDeZona(0), V4AdminCrearLogica.colorDeZona(1))
     }
+
+    func testSinCupoEnUnaZonaSeDiceQueFaltaYNoUnCero() {
+        let completas: [AdminEvZonaBorrador] = [
+            AdminEvZonaBorrador(nombre: "VIP", precio: 1200, cupo: 70),
+            AdminEvZonaBorrador(nombre: "General", precio: 500, cupo: 300),
+        ]
+        XCTAssertFalse(V4AdminCrearLogica.hayZonaSinCupo(completas))
+        XCTAssertEqual(V4AdminCrearLogica.cupoTotalTexto(completas), Formato.entero(370))
+        // Una zona sin cupo (o con cero) no se suma como cero: se dice lo que falta.
+        let amedias: [AdminEvZonaBorrador] = completas + [AdminEvZonaBorrador(nombre: "Palco", precio: 900, cupo: nil)]
+        XCTAssertTrue(V4AdminCrearLogica.hayZonaSinCupo(amedias))
+        XCTAssertEqual(V4AdminCrearLogica.cupoTotalTexto(amedias), "Falta el cupo por zona")
+        let conCero: [AdminEvZonaBorrador] = [AdminEvZonaBorrador(nombre: "Palco", precio: 900, cupo: 0)]
+        XCTAssertEqual(V4AdminCrearLogica.cupoTotalTexto(conCero), V4AdminCrearLogica.faltaElCupo)
+        XCTAssertEqual(V4AdminCrearLogica.faltaElCupo, "Falta el cupo por zona")
+    }
+
+    func testElBotonDeCrearLlevaALaTarjetaDeLoQueFalta() {
+        XCTAssertEqual(V4AdminCrearLogica.anclaDeLaFalta(.titulo), "datos")
+        for campo: AdminEvCampo in [.inicio, .fin, .puertas, .abreVenta, .recinto] {
+            XCTAssertEqual(V4AdminCrearLogica.anclaDeLaFalta(campo), "fecha")
+        }
+        XCTAssertEqual(V4AdminCrearLogica.anclaDeLaFalta(.zonas), "zonas")
+        XCTAssertEqual(V4AdminCrearLogica.anclaDeLaFalta(.funciones), "extras")
+    }
 }

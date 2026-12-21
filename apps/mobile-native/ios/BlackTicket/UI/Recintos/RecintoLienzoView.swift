@@ -108,6 +108,38 @@ final class PreparadoMapa {
 
     // MARK: Geometría
 
+    /// El punto del borde de la zona que mira hacia afuera del escenario (hacia abajo si no hay escenario): ahí va su letrero en el
+    /// diseño v4, sobre el borde y no encima de las butacas. Con las puntas del contorno que más se alejan se saca un punto medio.
+    /// La dirección (unitaria) en que mira la zona hacia afuera del escenario; hacia abajo si no hay escenario.
+    static func haciaAfuera(_ z: Zona, escenario: CGRect?) -> CGPoint {
+        if let e = escenario {
+            let vx: CGFloat = z.centro.x - e.midX
+            let vy: CGFloat = z.centro.y - e.midY
+            let largo: CGFloat = hypot(vx, vy)
+            if largo > 0.001 { return CGPoint(x: vx / largo, y: vy / largo) }
+        }
+        return CGPoint(x: 0, y: 1)
+    }
+
+    static func puntoDeBorde(_ z: Zona, escenario: CGRect?) -> CGPoint {
+        let base: [CGPoint] = z.poligono.isEmpty ? [CGPoint(x: z.caja.midX, y: z.caja.maxY)] : z.poligono
+        let dir: CGPoint = haciaAfuera(z, escenario: escenario)
+        let dx: CGFloat = dir.x
+        let dy: CGFloat = dir.y
+        var mejor: CGFloat = -CGFloat.greatestFiniteMagnitude
+        for p in base { mejor = max(mejor, p.x * dx + p.y * dy) }
+        let margen: CGFloat = max(z.caja.width, z.caja.height) * 0.08
+        var sx: CGFloat = 0
+        var sy: CGFloat = 0
+        var n: CGFloat = 0
+        for p in base where p.x * dx + p.y * dy >= mejor - margen {
+            sx += p.x
+            sy += p.y
+            n += 1
+        }
+        return n > 0 ? CGPoint(x: sx / n, y: sy / n) : z.centro
+    }
+
     static func area(_ p: [CGPoint]) -> Double {
         if p.count < 3 { return 0 }
         var a = 0.0
@@ -227,6 +259,8 @@ struct RecintoLienzoView: View {
     @State private var tam: CGSize = .zero
     @State private var escalaAjuste: CGFloat = 1
     @State private var encuadrado = false
+    /// La persona ya movió o acercó el mapa: mientras no lo haga, cualquier cambio de tamaño lo vuelve a encuadrar entero.
+    @State private var movidoPorLaPersona = false
     @State private var ultimaTraslacion: CGSize = .zero
     @State private var ultimaMagnificacion: CGFloat = 1
     @State private var pellizcando = false
@@ -277,7 +311,7 @@ struct RecintoLienzoView: View {
         }
         .onChange(of: revision, initial: true) { _, _ in
             preparado = PreparadoMapa(doc: doc)
-            if !encuadrado { ajustar(animado: false) }
+            if !encuadrado || !movidoPorLaPersona { ajustar(animado: false) }
         }
         .onChange(of: claveEncuadre) { _, _ in
             encuadrado = false
@@ -291,19 +325,24 @@ struct RecintoLienzoView: View {
         if nuevo.width <= 0 || nuevo.height <= 0 { return }
         let antes = tam
         tam = nuevo
-        if !encuadrado || antes == .zero { ajustar(animado: false) }
+        if !encuadrado || antes == .zero || !movidoPorLaPersona { ajustar(animado: false) }
     }
+
+    /// El ancho que se queda para los controles de zoom (solo en el estilo v4, donde flotan sobre el mapa).
+    private var reservaDerecha: CGFloat { estiloV4 ? V4RecControlesZoom.reserva : 0 }
 
     private func ajustar(animado: Bool) {
         guard tam.width > 0, tam.height > 0 else { return }
         let l = MotorMapa.limites(doc, relleno: 18)
         let ancho = CGFloat(l.ancho)
         let alto = CGFloat(l.alto)
-        let e = min(tam.width / ancho, tam.height / alto) * 0.94
+        let util = max(tam.width - reservaDerecha, 40)
+        let e = min(util / ancho, tam.height / alto) * 0.94
         let nuevoOrigen = CGPoint(
-            x: (tam.width - ancho * e) / 2 - CGFloat(l.minX) * e,
+            x: (util - ancho * e) / 2 - CGFloat(l.minX) * e,
             y: (tam.height - alto * e) / 2 - CGFloat(l.minY) * e)
         encuadrado = true
+        movidoPorLaPersona = false
         escalaAjuste = e
         if animado {
             withAnimation(BtMov.standard(BtMov.base)) {
@@ -323,6 +362,7 @@ struct RecintoLienzoView: View {
         let real = nueva / escala
         origen = CGPoint(x: ancla.x - (ancla.x - origen.x) * real, y: ancla.y - (ancla.y - origen.y) * real)
         escala = nueva
+        movidoPorLaPersona = true
     }
 
     // MARK: Gestos
@@ -335,6 +375,7 @@ struct RecintoLienzoView: View {
                 if hypot(v.translation.width, v.translation.height) > 8 { arrastrando = true }
                 if arrastrando && !pellizcando {
                     origen = CGPoint(x: origen.x + delta.width, y: origen.y + delta.height)
+                    movidoPorLaPersona = true
                 }
             }
             .onEnded { (v: DragGesture.Value) in
@@ -444,18 +485,42 @@ struct RecintoLienzoView: View {
             let centro = CGPoint(x: e.midX * escala + origen.x, y: e.midY * escala + origen.y)
             contexto.draw(t, at: centro, anchor: .center)
         }
-        for z in preparado.zonas where !sinLetreros && z.caja.intersects(visible) {
+        // v4: el letrero de cada zona va sobre su borde (el que da hacia afuera del escenario), no encima de las butacas; la zona elegida
+        // primero y luego las más grandes, y el que choca con uno ya puesto se omite.
+        let paraLetrero: [PreparadoMapa.Zona] = estiloV4
+            ? preparado.zonas.sorted { (a: PreparadoMapa.Zona, b: PreparadoMapa.Zona) -> Bool in
+                if a.id == seleccion { return b.id != seleccion }
+                if b.id == seleccion { return false }
+                return a.area > b.area
+            }
+            : preparado.zonas
+        var ocupados: [CGRect] = []
+        for z in paraLetrero where !sinLetreros && z.caja.intersects(visible) {
             if z.caja.width * escala < 64 || z.caja.height * escala < 26 { continue }
             let atenuada = hayElegida && z.id != seleccion
-            let centro = CGPoint(x: z.centro.x * escala + origen.x, y: z.centro.y * escala + origen.y)
+            let ancla: CGPoint = estiloV4 ? PreparadoMapa.puntoDeBorde(z, escenario: preparado.escenario) : z.centro
+            let centro = CGPoint(x: ancla.x * escala + origen.x, y: ancla.y * escala + origen.y)
             if centro.x < -40 || centro.y < -20 || centro.x > tamano.width + 40 || centro.y > tamano.height + 20 { continue }
             let t = contexto.resolve(Text(z.nombre).font(estiloV4 ? .system(size: 12, weight: .semibold) : BtFuente.captionSemibold).foregroundStyle(estiloV4 ? piel.v4.tx : colorLetra))
             let medida = t.measure(in: CGSize(width: 160, height: 30))
-            let caja = CGRect(x: centro.x - medida.width / 2 - 7, y: centro.y - medida.height / 2 - 3, width: medida.width + 14, height: medida.height + 6)
+            var caja = CGRect(x: centro.x - medida.width / 2 - 7, y: centro.y - medida.height / 2 - 3, width: medida.width + 14, height: medida.height + 6)
+            if estiloV4 {
+                // Sobre el borde pero por fuera: el letrero se corre hacia afuera lo que mide, para no tapar ninguna butaca de la zona.
+                let dir: CGPoint = PreparadoMapa.haciaAfuera(z, escenario: preparado.escenario)
+                let afuera: CGFloat = abs(dir.x) * caja.width / 2 + abs(dir.y) * caja.height / 2 + 3
+                caja.origin.x += dir.x * afuera
+                caja.origin.y += dir.y * afuera
+                caja.origin.x = min(max(caja.origin.x, 6), max(tamano.width - caja.width - 6, 6))
+                caja.origin.y = min(max(caja.origin.y, 4), max(tamano.height - caja.height - 4, 4))
+                let choca: Bool = ocupados.contains(where: { (o: CGRect) -> Bool in o.insetBy(dx: -3, dy: -3).intersects(caja) })
+                if choca && z.id != seleccion { continue }
+                ocupados.append(caja)
+            }
+            let puntoDeTexto = CGPoint(x: caja.midX, y: caja.midY)
             contexto.opacity = atenuada ? 0.35 : 1
             contexto.fill(Path(roundedRect: caja, cornerRadius: caja.height / 2), with: .color(estiloV4 ? piel.v4.card.opacity(0.96) : colores.canvas.opacity(0.78)))
             if estiloV4 { contexto.stroke(Path(roundedRect: caja, cornerRadius: caja.height / 2), with: .color(piel.v4.line2), lineWidth: 1) }
-            contexto.draw(t, at: centro, anchor: .center)
+            contexto.draw(t, at: puntoDeTexto, anchor: .center)
             contexto.opacity = 1
         }
 

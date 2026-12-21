@@ -36,12 +36,41 @@ enum V4RecLogica {
         n == 1 ? "1 lugar" : "\(MotorMapa.numero(n)) lugares"
     }
 
-    /// «Puebla, Pue. · 5,634 lugares»; sin aforo y sin mapa, «Sin mapa todavía».
-    static func detalle(_ r: RecintoResumen) -> String {
+    /// Lo que dice una zona de su cupo, corto (chip y fila): «70» con butacas; «De pie · 40» de pie con aforo; «De pie» sin aforo. Una
+    /// zona de pie que el servidor no trae con aforo NUNCA lleva un 0 inventado: se queda sin número.
+    static func cupoCorto(_ z: SeccionDoc) -> String {
+        if z.conButacas { return MotorMapa.numero(z.lugares) }
+        if let c = z.capacidad, c > 0 { return "De pie · \(MotorMapa.numero(c))" }
+        return "De pie"
+    }
+
+    /// El cupo de una zona dicho completo (voz y detalle): «70 lugares», «De pie · 40» o «De pie».
+    static func cupoLargo(_ z: SeccionDoc) -> String {
+        if z.conButacas { return lugares(z.lugares) }
+        return cupoCorto(z)
+    }
+
+    /// Los lugares de las zonas de pie (las que no llevan butacas): su aforo.
+    static func dePie(_ doc: MapaDoc) -> Int {
+        doc.secciones.filter { (s: SeccionDoc) -> Bool in !s.conButacas }
+            .reduce(0) { (acc: Int, s: SeccionDoc) -> Int in acc + s.lugares }
+    }
+
+    /// «178 lugares · 40 de pie»: butacas y zonas de pie juntas, el mismo total en la ficha, el plano y la propuesta. Sin zonas de
+    /// pie, solo «138 lugares».
+    static func totalTexto(_ doc: MapaDoc) -> String {
+        let pie: Int = dePie(doc)
+        return pie > 0 ? "\(lugares(doc.totalLugares)) · \(MotorMapa.numero(pie)) de pie" : lugares(doc.totalLugares)
+    }
+
+    /// «Puebla, Pue. · 5,634 lugares»; sin aforo y sin mapa, «Sin mapa todavía». Con el mapa ya abierto, su total manda sobre el aforo
+    /// que guardó el servidor (así la lista y el plano dicen lo mismo).
+    static func detalle(_ r: RecintoResumen, total: Int? = nil) -> String {
         var partes: [String] = []
         if !r.lugar.isEmpty { partes.append(r.lugar) }
-        if r.capacidad > 0 {
-            partes.append(lugares(r.capacidad))
+        let cuantos: Int = (total ?? 0) > 0 ? (total ?? 0) : r.capacidad
+        if cuantos > 0 {
+            partes.append(lugares(cuantos))
         } else if !r.tieneMapa {
             partes.append("Sin mapa todavía")
         }
@@ -189,7 +218,7 @@ struct V4RecMiniatura: View {
         .accessibilityHidden(true)
         .task(id: MiniaturasMapa.clave(recinto) ?? "sin-mapa") {
             guard recinto.tieneMapa else { return }
-            imagen = await MiniaturasMapa.compartida.imagen(para: recinto, servicio: servicio)
+            imagen = await MiniaturasMapa.compartida.imagen(para: recinto, servicio: servicio, estiloV4: true)
         }
     }
 }
@@ -304,6 +333,9 @@ struct V4RecControlesZoom: View {
     let alejar: () -> Void
     let ajustar: () -> Void
 
+    /// El ancho que los mapas le dejan a esta columna al encuadrarse (ella + su margen): ningún lugar ni el escenario queda debajo.
+    static let reserva: CGFloat = 52 + V4Espacio.s3 + 6
+
     var body: some View {
         let c: V4Colores = piel.v4
         VStack(spacing: 0) {
@@ -382,9 +414,7 @@ extension V4RecHojaDeAbajo {
 /// Un chip de zona del carrusel de abajo: punto del color de la zona, nombre y lugares.
 struct V4RecChipZona: View {
     @Environment(\.piel) private var piel
-    let nombre: String
-    let lugares: Int
-    let color: Color
+    let zona: SeccionDoc
     let elegido: Bool
     let accion: () -> Void
 
@@ -395,9 +425,9 @@ struct V4RecChipZona: View {
             accion()
         } label: {
             HStack(spacing: V4Espacio.s2) {
-                Circle().fill(color).frame(width: 20, height: 20).overlay(Circle().stroke(c.line2, lineWidth: 1))
-                Text(nombre).font(V4Rol.fuerte.font).foregroundStyle(c.tx).lineLimit(1)
-                Text(MotorMapa.numero(lugares)).font(V4Rol.fuerte.font).foregroundStyle(c.tx2)
+                Circle().fill(ColorZona.de(zona.color)).frame(width: 20, height: 20).overlay(Circle().stroke(c.line2, lineWidth: 1))
+                Text(zona.nombre).font(V4Rol.fuerte.font).foregroundStyle(c.tx).lineLimit(1)
+                Text(V4RecLogica.cupoCorto(zona)).font(V4Rol.fuerte.font).foregroundStyle(c.tx2).lineLimit(1)
             }
             .padding(.horizontal, V4Espacio.s4)
             .frame(minHeight: 56)
@@ -406,7 +436,7 @@ struct V4RecChipZona: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(nombre), \(V4RecLogica.lugares(lugares))")
+        .accessibilityLabel("\(zona.nombre), \(V4RecLogica.cupoLargo(zona))")
         .accessibilityAddTraits(elegido ? .isSelected : [])
     }
 }

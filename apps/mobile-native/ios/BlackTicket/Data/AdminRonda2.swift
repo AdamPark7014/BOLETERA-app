@@ -187,6 +187,11 @@ extension AdminFormato {
         return Formato.cuandoEmpieza(dias)
     }
 
+    /// Lo mismo, contado por día de calendario del recinto del evento (Tijuana o Cancún no son México).
+    static func cuando(_ iso: String?, ahora: Date = Date(), zonaId: String) -> String {
+        AdminEvFecha.cuandoEs(iso, ahora: ahora, zonaId: zonaId)
+    }
+
     /// «sáb 14 dic · 8:00 p. m. · hoy»: fecha del evento (hora de 12 horas, como el resto del Admin: ADM-R7-03) y cuándo es,
     /// sin partes vacías.
     static func fechaYCuando(_ iso: String?, ahora: Date = Date()) -> String {

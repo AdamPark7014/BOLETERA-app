@@ -80,6 +80,42 @@ final class V4AdminRecintosLogicaTests: XCTestCase {
         XCTAssertTrue(V4RecLogica.pisos(MapaDoc(secciones: [], raiz: [:])).isEmpty)
     }
 
+    func testElTotalDiceCuantosSonDePieYEsElMismoEnTodosLados() {
+        let butacas: [AsientoDoc] = (0..<138).map { (i: Int) -> AsientoDoc in
+            AsientoDoc(id: "b\(i)", etiqueta: "A-\(i + 1)", fila: "A", x: Double(i), y: 0)
+        }
+        let sentada = SeccionDoc(id: "s", nombre: "Platea", slug: "s", color: "#C8A96B", asientos: butacas)
+        let dePie = SeccionDoc(id: "p", nombre: "General", slug: "p", color: "#2F6BFF", capacidad: 40)
+        let doc = MapaDoc(secciones: [sentada, dePie], raiz: [:])
+        XCTAssertEqual(doc.totalLugares, 178)
+        XCTAssertEqual(V4RecLogica.dePie(doc), 40)
+        XCTAssertEqual(V4RecLogica.totalTexto(doc), "178 lugares · 40 de pie")
+        let soloButacas = MapaDoc(secciones: [sentada], raiz: [:])
+        XCTAssertEqual(V4RecLogica.totalTexto(soloButacas), "138 lugares")
+    }
+
+    func testUnaZonaDePieDiceDePieConSuAforoYSinAforoNoInventaUnCero() {
+        let butacas: [AsientoDoc] = (0..<70).map { (i: Int) -> AsientoDoc in
+            AsientoDoc(id: "b\(i)", etiqueta: "A-\(i + 1)", fila: "A", x: Double(i), y: 0)
+        }
+        let sentada = SeccionDoc(id: "s", nombre: "Platea", slug: "s", color: "#C8A96B", asientos: butacas)
+        let conAforo = SeccionDoc(id: "p", nombre: "Pista", slug: "p", color: "#2F6BFF", capacidad: 1200)
+        let sinAforo = SeccionDoc(id: "q", nombre: "Foso", slug: "q", color: "#10B981")
+        XCTAssertEqual(V4RecLogica.cupoCorto(sentada), "70")
+        XCTAssertEqual(V4RecLogica.cupoLargo(sentada), "70 lugares")
+        XCTAssertEqual(V4RecLogica.cupoCorto(conAforo), "De pie · 1,200")
+        XCTAssertEqual(V4RecLogica.cupoLargo(conAforo), "De pie · 1,200")
+        XCTAssertEqual(V4RecLogica.cupoCorto(sinAforo), "De pie")
+        XCTAssertEqual(V4RecLogica.cupoLargo(sinAforo), "De pie")
+        XCTAssertFalse(V4RecLogica.cupoCorto(sinAforo).contains("0"))
+    }
+
+    func testLaFilaUsaElTotalDelMapaAbiertoSiLoHay() {
+        XCTAssertEqual(V4RecLogica.detalle(recinto(capacidad: 138), total: 178), "Puebla, Puebla · 178 lugares")
+        XCTAssertEqual(V4RecLogica.detalle(recinto(capacidad: 138), total: nil), "Puebla, Puebla · 138 lugares")
+        XCTAssertEqual(V4RecLogica.detalle(recinto(capacidad: 138), total: 0), "Puebla, Puebla · 138 lugares")
+    }
+
     // MARK: La última lista guardada
 
     func testLaListaGuardadaVuelveIgualParaLaMismaPersonaYNoParaOtra() {

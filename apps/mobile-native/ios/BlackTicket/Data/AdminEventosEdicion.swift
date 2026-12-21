@@ -93,6 +93,13 @@ struct AdminEvEditable: Equatable {
     let apartados: Int
     let canales: AdminEvCanales?
     let ordenes: Int
+    /// La zona del recinto (`venue.timezone`), para avisar si la hora del evento está en otra zona. Vacía si el API no la trae.
+    var zonaDelRecinto: String = ""
+
+    /// «La hora está en zona de México y el recinto es de Cancún. Revísala.»; `nil` si las dos zonas dan la misma hora.
+    var avisoDeZona: String? {
+        AdminEvFecha.avisoDeZona(zonaDelEvento: zonaHoraria, zonaDelRecinto: zonaDelRecinto, inicio: Formato.fecha(inicioIso))
+    }
 
     /// Un evento cancelado o terminado ya no se edita.
     var sePuedeEditar: Bool { estado != "CANCELLED" && estado != "COMPLETED" }
@@ -164,7 +171,8 @@ struct AdminEvEditable: Equatable {
             vendidos: AdminEvJSON.entero(inv, "sold") ?? 0,
             apartados: AdminEvJSON.entero(inv, "held") ?? 0,
             canales: AdminEvCanales.desdeMetadata(meta),
-            ordenes: AdminEvJSON.entero(conteo, "orders") ?? 0)
+            ordenes: AdminEvJSON.entero(conteo, "orders") ?? 0,
+            zonaDelRecinto: AdminEvJSON.texto(recinto, "timezone"))
     }
 }
 

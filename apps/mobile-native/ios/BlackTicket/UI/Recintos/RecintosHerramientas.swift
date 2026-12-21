@@ -231,8 +231,10 @@ actor MiniaturasMapa {
         return "\(layout)-\(version)"
     }
 
-    func imagen(para recinto: RecintoResumen, servicio: RecintosServicio) async -> UIImage? {
-        guard let clave = Self.clave(recinto) else { return nil }
+    /// `estiloV4`: la silueta del diseño v4 (sin fondo, zonas con su forma y filo, escenario gris); se guarda aparte de la de siempre.
+    func imagen(para recinto: RecintoResumen, servicio: RecintosServicio, estiloV4: Bool = false) async -> UIImage? {
+        guard let base = Self.clave(recinto) else { return nil }
+        let clave: String = estiloV4 ? base + "-v4" : base
         if let m = enMemoria[clave] { return m }
         if let d = Self.leerDisco(clave) {
             enMemoria[clave] = d
@@ -248,12 +250,12 @@ actor MiniaturasMapa {
             let imagen: UIImage
             if let resumen {
                 imagen = await Task.detached(priority: .utility) { () -> UIImage in
-                    MiniaturasMapa.dibujar(resumen)
+                    estiloV4 ? MiniaturasMapa.dibujarV4(resumen) : MiniaturasMapa.dibujar(resumen)
                 }.value
             } else {
                 guard let capa = try? await servicio.cargarCapa(recinto.id), let doc = capa.doc, !Task.isCancelled else { return nil }
                 imagen = await Task.detached(priority: .utility) { () -> UIImage in
-                    MiniaturasMapa.dibujar(doc)
+                    estiloV4 ? MiniaturasMapa.dibujarV4(doc) : MiniaturasMapa.dibujar(doc)
                 }.value
             }
             Self.guardarDisco(imagen, clave)
@@ -279,6 +281,115 @@ actor MiniaturasMapa {
         guard let datos = imagen.pngData() else { return }
         try? FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
         try? datos.write(to: carpeta.appendingPathComponent(clave + ".png"), options: .atomic)
+    }
+
+    /// Diseño v4, desde el resumen del servidor: sin fondo (lo pone la tarjeta), cada zona con su misma forma del plano, relleno suave y
+    /// filo de su color, y el escenario en gris.
+    static func dibujarV4(_ resumen: ResumenMapa, tam: CGSize = CGSize(width: 240, height: 160)) -> UIImage {
+        var minX = Double.greatestFiniteMagnitude
+        var minY = Double.greatestFiniteMagnitude
+        var maxX = -Double.greatestFiniteMagnitude
+        var maxY = -Double.greatestFiniteMagnitude
+        func incluir(_ x: Double, _ y: Double) {
+            minX = min(minX, x)
+            minY = min(minY, y)
+            maxX = max(maxX, x)
+            maxY = max(maxY, y)
+        }
+        for z in resumen.zonas { for p in z.contorno where p.count >= 2 { incluir(p[0], p[1]) } }
+        if let e = resumen.escenario {
+            incluir(e.x, e.y)
+            incluir(e.x + e.ancho, e.y + (e.fondo ?? 20))
+        }
+        let ancho = max(maxX - minX, 1)
+        let alto = max(maxY - minY, 1)
+        let margen: CGFloat = 10
+        let escala = min((tam.width - margen * 2) / CGFloat(ancho), (tam.height - margen * 2) / CGFloat(alto))
+        let origenX = (tam.width - CGFloat(ancho) * escala) / 2 - CGFloat(minX) * escala
+        let origenY = (tam.height - CGFloat(alto) * escala) / 2 - CGFloat(minY) * escala
+        func px(_ x: Double) -> CGFloat { origenX + CGFloat(x) * escala }
+        func py(_ y: Double) -> CGFloat { origenY + CGFloat(y) * escala }
+        let formato = UIGraphicsImageRendererFormat.default()
+        formato.scale = 2
+        formato.opaque = false
+        return UIGraphicsImageRenderer(size: tam, format: formato).image { (contexto: UIGraphicsImageRendererContext) in
+            let c = contexto.cgContext
+            if let e = resumen.escenario {
+                let r = CGRect(x: px(e.x), y: py(e.y), width: CGFloat(e.ancho) * escala, height: CGFloat(e.fondo ?? 20) * escala)
+                let ruta = UIBezierPath(roundedRect: r, cornerRadius: min(r.height, r.width) * 0.2)
+                UIColor.systemGray.withAlphaComponent(0.22).setFill()
+                ruta.fill()
+                UIColor.systemGray.withAlphaComponent(0.55).setStroke()
+                ruta.lineWidth = 1
+                ruta.stroke()
+            }
+            c.setLineJoin(.round)
+            c.setLineWidth(1.2)
+            for z in resumen.zonas {
+                c.setFillColor(ColorZona.cg(z.color, opacidad: 0.42))
+                c.setStrokeColor(ColorZona.cg(z.color, opacidad: 0.95))
+                c.beginPath()
+                for (i, p) in z.contorno.enumerated() where p.count >= 2 {
+                    let q = CGPoint(x: px(p[0]), y: py(p[1]))
+                    if i == 0 { c.move(to: q) } else { c.addLine(to: q) }
+                }
+                c.closePath()
+                c.drawPath(using: .fillStroke)
+            }
+        }
+    }
+
+    /// Diseño v4, desde el mapa completo (servidor viejo): igual que arriba, con las butacas como puntos y las zonas de pie con su forma.
+    static func dibujarV4(_ doc: MapaDoc, tam: CGSize = CGSize(width: 240, height: 160)) -> UIImage {
+        let l = MotorMapa.limites(doc, relleno: 20)
+        let margen: CGFloat = 10
+        let ancho = CGFloat(l.ancho)
+        let alto = CGFloat(l.alto)
+        let escala = min((tam.width - margen * 2) / ancho, (tam.height - margen * 2) / alto)
+        let origenX = (tam.width - ancho * escala) / 2 - CGFloat(l.minX) * escala
+        let origenY = (tam.height - alto * escala) / 2 - CGFloat(l.minY) * escala
+        func px(_ x: Double) -> CGFloat { origenX + CGFloat(x) * escala }
+        func py(_ y: Double) -> CGFloat { origenY + CGFloat(y) * escala }
+        let formato = UIGraphicsImageRendererFormat.default()
+        formato.scale = 2
+        formato.opaque = false
+        return UIGraphicsImageRenderer(size: tam, format: formato).image { (contexto: UIGraphicsImageRendererContext) in
+            let c = contexto.cgContext
+            if let e = doc.escenario {
+                let r = CGRect(x: px(e.x), y: py(e.y), width: CGFloat(e.ancho) * escala, height: CGFloat(e.fondo ?? 20) * escala)
+                let ruta = UIBezierPath(roundedRect: r, cornerRadius: min(r.height, r.width) * 0.2)
+                UIColor.systemGray.withAlphaComponent(0.22).setFill()
+                ruta.fill()
+                UIColor.systemGray.withAlphaComponent(0.55).setStroke()
+                ruta.lineWidth = 1
+                ruta.stroke()
+            }
+            c.setLineJoin(.round)
+            c.setLineWidth(1.2)
+            let punto: CGFloat = max(1.1, CGFloat(doc.escala * MotorMapa.pasoButacaM) * escala * 0.7)
+            for z in doc.secciones {
+                if z.asientos.isEmpty, let forma = z.forma, forma.count >= 3 {
+                    c.setFillColor(ColorZona.cg(z.color, opacidad: 0.42))
+                    c.setStrokeColor(ColorZona.cg(z.color, opacidad: 0.95))
+                    c.beginPath()
+                    for (i, p) in forma.enumerated() where p.count >= 2 {
+                        let q = CGPoint(x: px(p[0]), y: py(p[1]))
+                        if i == 0 { c.move(to: q) } else { c.addLine(to: q) }
+                    }
+                    c.closePath()
+                    c.drawPath(using: .fillStroke)
+                    continue
+                }
+                c.setFillColor(ColorZona.cg(z.color))
+                let salto = max(1, z.asientos.count / 1500)
+                var i = 0
+                while i < z.asientos.count {
+                    let a = z.asientos[i]
+                    c.fill(CGRect(x: px(a.x) - punto / 2, y: py(a.y) - punto / 2, width: punto, height: punto))
+                    i += salto
+                }
+            }
+        }
     }
 
     /// La misma silueta desde el resumen del servidor: cada zona es su contorno relleno con su color.

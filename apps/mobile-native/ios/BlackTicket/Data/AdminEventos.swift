@@ -23,17 +23,21 @@ struct AdminEvento: Equatable, Identifiable {
     /// El arte del evento que publica el API (`artwork`: matiz del tema y recortes con su punto focal); `nil` si el evento aún no lo trae.
     /// Lo usa el diseño v4 del admin (cartel con foco y tinte del evento); sin él se usa `imagen`.
     var artwork: EventoArte? = nil
+    /// La zona horaria del evento (IANA): la de su recinto y, si falta, la del evento. Sin ninguna, México. Sus fechas se dicen en ella.
+    var zonaHoraria: String = AdminEvFecha.zonaPorOmision
 }
 
-/// `venue`: solo el nombre y la ciudad.
+/// `venue`: el nombre, la ciudad y la zona horaria.
 private struct AdminRecintoRef: Decodable {
     let nombre: String?
     let ciudad: String?
+    let zona: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.contenedorDinamico()
         self.nombre = c.texto("name")
         self.ciudad = c.texto("city")
+        self.zona = c.texto("timezone")
     }
 }
 
@@ -66,6 +70,7 @@ extension AdminEvento: Decodable {
         self.ordenesRegistradas = c.objeto("_count", de: AdminConteoRef.self)?.ordenes
         self.imagen = c.texto("image")
         self.artwork = c.objeto("artwork", de: EventoArte.self)
+        self.zonaHoraria = AdminEvFecha.idDeLaZonaDelEvento(recinto: recinto?.zona, evento: c.texto("timezone"))
     }
 }
 
@@ -112,6 +117,8 @@ struct AdminEventoFicha: Identifiable, Equatable {
     var imagen: String? = nil
     /// El arte del evento (matiz y recortes), si la lista lo trae.
     var artwork: EventoArte? = nil
+    /// La zona horaria del evento (la de su recinto): sus fechas se dicen en ella.
+    var zonaHoraria: String = AdminEvFecha.zonaPorOmision
 
     /// Hay cifras de venta (viene del ritmo de ventas).
     var tieneVentas: Bool { vendidos != nil }
@@ -139,7 +146,8 @@ struct AdminEventoFicha: Identifiable, Equatable {
             diasParaEvento: ritmo?.diasParaEvento,
             ordenesRegistradas: evento?.ordenesRegistradas,
             imagen: evento?.imagen,
-            artwork: evento?.artwork
+            artwork: evento?.artwork,
+            zonaHoraria: evento?.zonaHoraria ?? AdminEvFecha.zonaPorOmision
         )
     }
 }

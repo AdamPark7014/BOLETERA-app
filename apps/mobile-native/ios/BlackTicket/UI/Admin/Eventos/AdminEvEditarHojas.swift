@@ -149,12 +149,14 @@ struct AdminEvHorariosHoja: View {
         intento ? faltas[llave] : nil
     }
 
-    private var lugar: String {
-        evento.recintoNombre.isEmpty ? "el recinto" : evento.recintoNombre
-    }
-
     var body: some View {
-        AdminEvEditarHojaMarco(titulo: "Horarios", subtitulo: "Hora de \(lugar)", accion: accion, alGuardar: { guardar() }) {
+        AdminEvEditarHojaMarco(
+            titulo: "Horarios", subtitulo: "Hora de \(AdminEvFecha.ciudadDeLaZona(evento.zonaHoraria))", accion: accion,
+            alGuardar: { guardar() }
+        ) {
+            if let aviso = evento.avisoDeZona {
+                AdminV2Aviso(texto: aviso, tipo: .aviso)
+            }
             avisoDelEvento
             AdminEvCampoFecha(
                 titulo: "Empieza", texto: $h.inicio, zonaId: evento.zonaHoraria, error: faltaDe("inicio"))

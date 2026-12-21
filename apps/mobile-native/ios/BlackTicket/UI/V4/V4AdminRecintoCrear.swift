@@ -110,12 +110,12 @@ struct V4AdminRecintoCrear: View {
         switch paso {
         case .elegir: return "Crear el mapa"
         case .plano: return "Desde un plano"
-        case .describir: return "Descríbela"
+        case .describir: return "Describe la sala"
         case .plantilla: return "Desde una plantilla"
         case .leyendo, .error:
             switch metodoEnCurso {
             case .plano: return "Desde un plano"
-            case .describir: return "Descríbela"
+            case .describir: return "Describe la sala"
             case .plantilla: return "Desde una plantilla"
             }
         }
@@ -125,12 +125,12 @@ struct V4AdminRecintoCrear: View {
         switch paso {
         case .elegir: return recinto.nombre
         case .plano: return "Foto, captura o PDF del recinto"
-        case .describir: return "La IA entiende la sala y el motor la dibuja"
+        case .describir: return ""
         case .plantilla: return "Arena, teatro, estadio o festival"
         case .leyendo, .error:
             switch metodoEnCurso {
             case .plano: return "Foto, captura o PDF del recinto"
-            case .describir: return "La IA entiende la sala y el motor la dibuja"
+            case .describir: return ""
             case .plantilla: return "Arena, teatro, estadio o festival"
             }
         }
@@ -344,7 +344,7 @@ struct V4AdminRecintoCrear: View {
         return VStack(alignment: .leading, spacing: V4Espacio.s4) {
             V4AdminCampoLargo(
                 titulo: "Cuenta cómo es la sala", texto: $descripcion,
-                marcador: "Cuenta cómo es la sala: tipo, lugares, zonas y nombres.",
+                marcador: "El tipo de sala, cuántos lugares, las zonas y sus nombres.",
                 lineasMinimas: 6, lineasMaximas: 10, maximoDeLetras: Self.maxDescripcion
             )
             .overlay(alignment: .bottomTrailing) { botonMicrofono(paraNotas: false).padding(V4Espacio.s3) }

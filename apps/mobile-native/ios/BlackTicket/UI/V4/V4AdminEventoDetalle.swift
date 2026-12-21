@@ -602,7 +602,7 @@ struct V4AdminHeroEvento: View {
     }
 
     private var cuando: String {
-        AdminLineaDeDatosLogica.piezasDeFechaYHora(ficha.inicia).joined(separator: " · ")
+        AdminLineaDeDatosLogica.piezasDeFechaYHora(ficha.inicia, zonaId: ficha.zonaHoraria).joined(separator: " · ")
     }
 
     private var lugar: String {
@@ -610,20 +610,23 @@ struct V4AdminHeroEvento: View {
     }
 
     var body: some View {
-        let alto: CGFloat = max(266, areaSuperior + 220)
+        let altoMinimo: CGFloat = max(266, areaSuperior + 220)
         let anchoArte: CGFloat = 250
         let forma: UnevenRoundedRectangle = UnevenRoundedRectangle(
             topLeadingRadius: 0, bottomLeadingRadius: 30, bottomTrailingRadius: 30, topTrailingRadius: 0, style: .continuous)
-        ZStack(alignment: .bottomLeading) {
-            tinte.evDeep
-            HStack(spacing: 0) {
-                Spacer(minLength: 0)
+        // El alto lo manda el texto (con un mínimo): arriba se deja el sitio del botón de regreso, así el chip de estado nunca queda
+        // debajo de él aunque el título ocupe varios renglones.
+        textos
+            .padding(.top, areaSuperior + 60)
+            .frame(maxWidth: .infinity, minHeight: altoMinimo, alignment: .bottomLeading)
+            .background(alignment: .trailing) {
                 V4Arte(
                     V4AdminLogica.fuenteDeArte(
                         arte: ficha.artwork, imagen: ficha.imagen, variante: "poster", ancho: anchoArte, escala: escala),
                     glifo: V4Modulo.glifoDelEvento(icono: ficha.artwork?.icono, categoria: nil)
                 )
-                .frame(width: anchoArte, height: alto)
+                .frame(width: anchoArte)
+                .frame(maxHeight: .infinity)
                 .overlay {
                     // Se funde con el tinte hacia el texto, y se oscurece un poco abajo para el borde redondeado.
                     LinearGradient(
@@ -635,12 +638,9 @@ struct V4AdminHeroEvento: View {
                         startPoint: .leading, endPoint: .trailing)
                 }
             }
-            textos
-        }
-        .frame(height: alto)
-        .frame(maxWidth: .infinity)
-        .clipShape(forma)
-        .accessibilityElement(children: .contain)
+            .background(tinte.evDeep)
+            .clipShape(forma)
+            .accessibilityElement(children: .contain)
     }
 
     private var textos: some View {
@@ -669,8 +669,8 @@ struct V4AdminHeroEvento: View {
                     .multilineTextAlignment(.leading)
             }
         }
-        .frame(width: tamanoLetra.isAccessibilitySize ? nil : 200, alignment: .leading)
-        .frame(maxWidth: tamanoLetra.isAccessibilitySize ? .infinity : 200, alignment: .leading)
+        .frame(width: tamanoLetra.isAccessibilitySize ? nil : 188, alignment: .leading)
+        .frame(maxWidth: tamanoLetra.isAccessibilitySize ? .infinity : 188, alignment: .leading)
         .padding(.leading, V4Espacio.margen)
         .padding(.bottom, V4Espacio.s6)
     }
