@@ -238,7 +238,12 @@ export class PaymentService {
       else {
         await this.prisma.paymentIntent
           .update({ where: { id: intent.id }, data: { updatedAt: new Date() } })
-          .catch(() => undefined);
+          .catch((error: unknown) =>
+            // Sin este turno la venta se vuelve a mirar antes que las demás, no se pierde: solo se avisa.
+            this.logger.warn(
+              `Conciliación CentumPay: no se pudo rotar el intent ${intent.id}: ${error instanceof Error ? error.message : error}`
+            )
+          );
       }
     }
     return { checked: intents.length + replacedIntents.length, completed, failed };
