@@ -14,6 +14,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService, orderShareUrl } from '../orders/orders.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { isDevRuntime } from '../../common/runtime';
+import { paymentMethodOfOrder, paymentSplit } from '../../common/payment-parts';
 import { mergePosOrgSettings, posOrgSettingsFrom, roundMoney2 } from './pos-org-settings';
 import { zonesOfSale } from './sale-zones';
 
@@ -777,6 +778,7 @@ export class TaquillaPosService {
                 totalAmount: true,
                 status: true,
                 cashierId: true,
+                posOps: true,
               },
             },
           },
@@ -806,7 +808,9 @@ export class TaquillaPosService {
         valid: order.status === 'COMPLETED',
         orderId: order.id,
         publicId: order.publicId,
-        paymentMethod: order.paymentMethod,
+        // Mixta: `MIXED` (igual que el recibo y el cobro) y las partes; el enum de la orden solo dice CASH.
+        paymentMethod: paymentMethodOfOrder(order),
+        paymentParts: paymentSplit(order),
         total: Number(order.totalAmount),
         tickets: order.items.flatMap((i) =>
           i.tickets.map((t) => ({
@@ -827,7 +831,10 @@ export class TaquillaPosService {
       valid: ticket.status === 'SOLD',
       orderId: ticket.orderItem?.order?.id,
       publicId: ticket.orderItem?.order?.publicId,
-      paymentMethod: ticket.orderItem?.order?.paymentMethod,
+      paymentMethod: ticket.orderItem?.order
+        ? paymentMethodOfOrder(ticket.orderItem.order)
+        : undefined,
+      paymentParts: ticket.orderItem?.order ? paymentSplit(ticket.orderItem.order) : undefined,
       total: ticket.orderItem?.order ? Number(ticket.orderItem.order.totalAmount) : undefined,
     };
   }
@@ -891,7 +898,13 @@ export class TaquillaPosService {
     });
 
     this.logger.log(`POS void ${order.publicId}: ${data.reason || 'void'}`);
-    return { orderId: order.id, publicId: order.publicId, status: nextStatus };
+    // `paymentParts`: de qué se devuelve cada parte (la venta mixta se pagó en efectivo y con tarjeta). Aditivo.
+    return {
+      orderId: order.id,
+      publicId: order.publicId,
+      status: nextStatus,
+      paymentParts: paymentSplit(order),
+    };
   }
 
   /** Reglas para anular una venta de taquilla. El cambio de boletos las revisa antes de vender lo nuevo. */
@@ -1180,6 +1193,12 @@ export class TaquillaPosService {
         eventTitle: o.event.title,
         total: Number(o.totalAmount),
         paymentMethod: o.paymentMethod,
+        /**
+         * Cómo se pagó (aditivo, 21-12-2026): la orden mixta queda con `paymentMethod` CASH (o CARD) porque el enum no
+         * tiene «mixto»; aquí van las partes reales. Una venta normal trae una sola parte con todo el total y una
+         * cortesía, `[]`. Mixta = dos partes con monto.
+         */
+        paymentParts: paymentSplit(o),
         quantity: o.items.reduce((s, i) => s + i.quantity, 0),
         /** Zona(s) de la venta: «Platea baja» o «Platea baja + Luneta»; `zones` trae el desglose. */
         ...zonesOfSale(o.items),

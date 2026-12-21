@@ -87,3 +87,86 @@ describe('EventAnalyticsService · regla única de ventas', () => {
     expect(where.OR).toHaveLength(2);
   });
 });
+
+describe('EventAnalyticsService · por método de pago con venta mixta', () => {
+  const at = new Date('2026-12-21T18:00:00Z');
+  const orden = (
+    paymentMethod: string,
+    totalAmount: number,
+    quantity: number,
+    posOps?: unknown,
+    channel = 'TAQUILLA'
+  ) => ({
+    status: 'COMPLETED',
+    channel,
+    paymentMethod,
+    totalAmount,
+    posOps: posOps ?? null,
+    createdAt: at,
+    completedAt: at,
+    items: [{ quantity, offer: { zone: 'A', name: 'General' } }],
+  });
+
+  function build(rows: unknown[]) {
+    const prisma = {
+      event: {
+        findFirst: jest
+          .fn()
+          .mockResolvedValue({ id: 'e1', title: 'Show', metadata: null, organizationId: 'org' }),
+      },
+      order: { findMany: jest.fn().mockResolvedValue(rows) },
+      seatHold: { count: jest.fn().mockResolvedValue(0) },
+    };
+    const redis = { get: jest.fn().mockResolvedValue(null) };
+    return { prisma, service: new EventAnalyticsService(prisma as never, redis as never) };
+  }
+
+  const mixta = orden('CASH', 500, 2, {
+    paymentParts: [
+      { method: 'CASH', amount: 50 },
+      { method: 'CARD', amount: 450 },
+    ],
+  });
+
+  it('la venta mixta reparte su ingreso entre efectivo y tarjeta (no todo a CASH)', async () => {
+    const { prisma, service } = build([mixta, orden('CASH', 200, 1), orden('CARD', 300, 1)]);
+    const data = await service.getEventAnalytics({ organizationId: 'org', eventId: 'e1' });
+    const porClave = Object.fromEntries(data.byPaymentMethod.map((r) => [r.key, r]));
+    expect(porClave.CASH).toMatchObject({ label: 'Efectivo', revenue: 250 });
+    expect(porClave.CARD).toMatchObject({ label: 'Tarjeta', revenue: 750 });
+    // La suma por método es la venta total de la pantalla: nada se pierde ni se cuenta dos veces.
+    expect(data.byPaymentMethod.reduce((s, r) => s + r.revenue, 0)).toBe(data.goal.revenue);
+    // Lee posOps de la orden para poder repartirla.
+    expect(prisma.order.findMany.mock.calls[0]![0].select.posOps).toBe(true);
+  });
+
+  it('las órdenes y los boletos de la mixta cuentan en cada método que usó', async () => {
+    const { service } = build([mixta, orden('CASH', 200, 1)]);
+    const data = await service.getEventAnalytics({ organizationId: 'org', eventId: 'e1' });
+    const porClave = Object.fromEntries(data.byPaymentMethod.map((r) => [r.key, r]));
+    expect(porClave.CASH).toMatchObject({ orders: 2, tickets: 3 });
+    expect(porClave.CARD).toMatchObject({ orders: 1, tickets: 2 });
+  });
+
+  it('sin partes (web, taquilla de una sola forma de pago) todo sigue como antes', async () => {
+    const { service } = build([
+      orden('CARD', 1000, 2, null, 'WEB'),
+      orden('OXXO', 400, 1, null, 'WEB'),
+      orden('CASH', 0, 1, { isComp: true }, 'COURTESY'),
+    ]);
+    const data = await service.getEventAnalytics({ organizationId: 'org', eventId: 'e1' });
+    expect(data.byPaymentMethod).toEqual([
+      { key: 'CARD', label: 'Tarjeta', orders: 1, tickets: 2, revenue: 1000 },
+      { key: 'OXXO', label: 'OXXO', orders: 1, tickets: 1, revenue: 400 },
+      // La cortesía (total 0) cuenta como orden en su método, sin ingreso, como siempre.
+      { key: 'CASH', label: 'Efectivo', orders: 1, tickets: 1, revenue: 0 },
+    ]);
+  });
+
+  it('el CSV del evento trae la mixta repartida en las filas «pago»', async () => {
+    const { service } = build([mixta]);
+    const csv = await service.exportCsv('org', 'e1');
+    expect(csv).toContain('pago,CARD,Tarjeta,1,2,450');
+    expect(csv).toContain('pago,CASH,Efectivo,1,2,50');
+  });
+});

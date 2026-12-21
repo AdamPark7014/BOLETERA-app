@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { paymentSplit } from '../../common/payment-parts';
 import { RedisService } from '../../common/redis.service';
 import { isSoldOrderStatus, salesChannelLabel, soldAtOf, soldAtWhere } from '../../common/sales';
 import { PrismaService } from '../prisma/prisma.service';
@@ -169,6 +170,7 @@ export class EventAnalyticsService {
           channel: true,
           paymentMethod: true,
           totalAmount: true,
+          posOps: true,
           createdAt: true,
           completedAt: true,
           items: {
@@ -230,7 +232,7 @@ export class EventAnalyticsService {
           revenueTarget && revenueTarget > 0 ? Math.min(1, revenue / revenueTarget) : 0,
       },
       byChannel: this.breakdown(paid, (o) => o.channel, channelLabel),
-      byPaymentMethod: this.breakdown(paid, (o) => String(o.paymentMethod), paymentLabel),
+      byPaymentMethod: this.breakdownByPaymentMethod(paid),
       byZone: this.breakdownByZone(paid),
     };
   }
@@ -259,6 +261,44 @@ export class EventAnalyticsService {
       row.tickets += o.items.reduce((s, i) => s + i.quantity, 0);
       row.revenue += Number(o.totalAmount);
       map.set(key, row);
+    }
+    return Array.from(map.values()).sort((a, b) => b.revenue - a.revenue);
+  }
+
+  /**
+   * Por método de pago, repartiendo la venta mixta de taquilla: el ingreso de cada método es lo que se cobró con él
+   * (`posOps.paymentParts`), no el total de la orden bajo el método guardado (CASH). Las órdenes y los boletos de una
+   * mixta cuentan en cada método que usó (como un corte por tipo de pago): la suma de «órdenes» puede pasar del total.
+   * Una orden sin partes (web, o cortesía en cero) cuenta entera bajo su método, como siempre.
+   */
+  private breakdownByPaymentMethod(
+    orders: {
+      paymentMethod: string;
+      totalAmount: unknown;
+      posOps?: unknown;
+      items: { quantity: number }[];
+    }[]
+  ): BreakdownRow[] {
+    const map = new Map<string, BreakdownRow>();
+    for (const o of orders) {
+      const split = paymentSplit(o);
+      const parts = split.length
+        ? split
+        : [{ method: String(o.paymentMethod), amount: Number(o.totalAmount) }];
+      const tickets = o.items.reduce((s, i) => s + i.quantity, 0);
+      for (const part of parts) {
+        const row = map.get(part.method) ?? {
+          key: part.method,
+          label: paymentLabel(part.method),
+          orders: 0,
+          tickets: 0,
+          revenue: 0,
+        };
+        row.orders += 1;
+        row.tickets += tickets;
+        row.revenue += part.amount;
+        map.set(part.method, row);
+      }
     }
     return Array.from(map.values()).sort((a, b) => b.revenue - a.revenue);
   }

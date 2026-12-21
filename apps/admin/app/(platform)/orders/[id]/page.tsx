@@ -13,6 +13,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Field, TicketButton, formatTicketAmount } from '@boletera/ui';
+import { mixedPaymentLabel } from '@boletera/shared';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
@@ -86,6 +87,11 @@ type OrderDetail = {
   buyerEmail: string | null;
   buyerPhone: string | null;
   paymentMethod: string | null;
+  /**
+   * Cómo se pagó (el API lo deriva de `posOps`): la venta mixta de taquilla trae `paymentMethod` y `payment.method` en
+   * CASH por el total y aquí sus dos partes. Una orden normal trae una sola parte.
+   */
+  paymentParts?: Array<{ method: string; amount: number }>;
   posOps?: { affiliateRef?: string; isComp?: boolean; compReason?: string } | null;
   createdAt: string;
   completedAt: string | null;
@@ -389,16 +395,19 @@ function OrderView({
     }
   }
 
+  // «Mixto · $50 efectivo + $450 tarjeta»: sin esto la venta mixta de taquilla se leía «Efectivo» por el total.
+  const mixedPayment = mixedPaymentLabel(order.paymentParts);
   const paymentMethod = order.payment
-    ? [
+    ? (mixedPayment ??
+      ([
         order.payment.brand,
         order.payment.method ? paymentMethodWord(order.payment.method) : null,
         order.payment.lastFourDigits ? `•••• ${order.payment.lastFourDigits}` : null,
       ]
         .filter(Boolean)
         .join(' · ') ||
-      order.paymentMethod ||
-      '—'
+        order.paymentMethod ||
+        '—'))
     : null;
 
   // Órdenes guardadas antes del 19-12-2026 podían traer el IVA dentro del total con

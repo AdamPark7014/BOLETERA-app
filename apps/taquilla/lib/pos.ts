@@ -89,6 +89,11 @@ export type SessionSummary = {
     eventTitle: string;
     total: number;
     paymentMethod: string;
+    /**
+     * Cómo se pagó (21-12-2026): la venta mixta llega con `paymentMethod` CASH y aquí sus dos partes (efectivo y tarjeta).
+     * Una venta normal trae una sola parte; la cortesía, ninguna. El API anterior no lo manda.
+     */
+    paymentParts?: Array<{ method: string; amount: number }>;
     quantity: number;
     createdAt: string;
     isComp?: boolean;

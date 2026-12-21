@@ -6,6 +6,7 @@ import type { Job, Queue } from 'bull';
 import { createHash, randomBytes } from 'crypto';
 import { OrderStatus, PaymentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { paymentMethodOfOrder } from '../../common/payment-parts';
 import { MailService } from './mail.service';
 import { eventTimeZone } from '@boletera/shared';
 import { renderEmailDocument } from './email-layout';
@@ -310,7 +311,8 @@ export class NotificationProcessor {
       buyerName: order.buyerName,
       totalAmount: order.totalAmount,
       currency: String(order.currency ?? 'MXN'),
-      paymentMethod: order.paymentMethod,
+      // Una venta mixta de taquilla se guarda como CASH: el correo dice «Efectivo y tarjeta».
+      paymentMethod: paymentMethodOfOrder(order),
       tickets,
       event: this.eventContext(order),
       accessUrl: this.orderUrl(order.publicId, accessToken),

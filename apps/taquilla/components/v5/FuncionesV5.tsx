@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { CSSProperties, Ref } from 'react';
-import { stockImageForCategory } from '@boletera/shared';
+import { salePaymentLabel, stockImageForCategory } from '@boletera/shared';
 import { V4Icon, formatTicketAmount } from '@boletera/ui';
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
 import { IconoV5 } from './IconoV5';
@@ -198,18 +198,30 @@ export function FuncionesV5({
       </div>
       {ventas.length ? (
         <div className={s.vts}>
-          {ventas.map((v) => (
-            <div key={v.orderId} className={s.vt}>
-              <b>
-                {v.quantity} × {v.eventTitle}
-              </b>
-              <span className={s.m}>{formatTicketAmount(v.total)}</span>
-              <small>
-                <i>{v.publicId}</i> · {etiquetaPago(v.paymentMethod, v.isComp)}
-              </small>
-              <small className={s.r}>{haceCuanto(v.createdAt)}</small>
-            </div>
-          ))}
+          {ventas.map((v) => {
+            // La venta mixta dice cuánto fue en efectivo y cuánto con tarjeta («Mixto · $50 efectivo + $450 tarjeta»);
+            // el texto largo va en su propio renglón para no cortarse junto al folio.
+            const pago = salePaymentLabel(v, { CARD: 'Terminal' });
+            const mixta = pago.startsWith('Mixto ·');
+            return (
+              <div key={v.orderId} className={s.vt}>
+                <b>
+                  {v.quantity} × {v.eventTitle}
+                </b>
+                <span className={s.m}>{formatTicketAmount(v.total)}</span>
+                <small>
+                  <i>{v.publicId}</i>
+                  {mixta ? '' : ` · ${pago}`}
+                </small>
+                <small className={s.r}>{haceCuanto(v.createdAt)}</small>
+                {mixta ? (
+                  <small title={pago} style={{ gridColumn: '1 / -1' }}>
+                    {pago}
+                  </small>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className={s.vts}>
@@ -252,20 +264,4 @@ export function FuncionesV5({
       </div>
     </aside>
   );
-}
-
-function etiquetaPago(method: string, comp?: boolean): string {
-  if (comp) return 'Cortesía';
-  switch (method) {
-    case 'CASH':
-      return 'Efectivo';
-    case 'CARD':
-      return 'Terminal';
-    case 'MIXED':
-      return 'Mixto';
-    case 'COMP':
-      return 'Cortesía';
-    default:
-      return method;
-  }
 }

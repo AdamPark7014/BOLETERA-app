@@ -4,6 +4,7 @@ import { friendlyError } from '@/lib/errors';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field, NamedStatus, TicketButton, formatDateTime, formatTicketAmount } from '@boletera/ui';
+import { mixedPaymentLabel, salePaymentLabel } from '@boletera/shared';
 import { getTaquillaToken } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
@@ -35,6 +36,8 @@ type ScanResult = {
   orderId?: string;
   publicId?: string;
   paymentMethod?: string;
+  /** Mixta: `paymentMethod` MIXED y las dos partes; una venta normal trae una sola. */
+  paymentParts?: { method: string; amount: number }[];
   total?: number;
   tickets?: { code: string; status: string; seatInfo: string }[];
 };
@@ -77,12 +80,16 @@ function statusLabel(status: string) {
   return names[status] ?? status.charAt(0) + status.slice(1).toLowerCase();
 }
 
-function methodLabel(method: string) {
+function methodLabel(method: string, parts?: ScanResult['paymentParts']) {
+  // «Mixto · $50 efectivo + $450 tarjeta»: la orden mixta se guarda como CASH y sus partes vienen aparte.
+  const mixto = mixedPaymentLabel(parts);
+  if (mixto) return mixto;
   const names: Record<string, string> = {
     CASH: 'Efectivo',
     CARD: 'Tarjeta',
     COMP: 'Cortesía',
     COURTESY: 'Cortesía',
+    MIXED: 'Mixto',
     TRANSFER: 'Transferencia',
     ONLINE: 'En línea',
   };
@@ -91,12 +98,6 @@ function methodLabel(method: string) {
 
 /** «Preferente Oeste-A-1» → «Preferente Oeste · Fila A · Asiento 1»; «Boleto General-GA-9» → «Boleto General · Entrada general». */
 const seatLabel = seatText;
-
-const METHOD_SHORT: Record<string, string> = {
-  CASH: 'Efectivo',
-  CARD: 'Tarjeta',
-  COMP: 'Cortesía',
-};
 
 export default function BuscarPage() {
   const router = useRouter();
@@ -356,7 +357,7 @@ export default function BuscarPage() {
             {result.paymentMethod && (
               <div>
                 <dt>Forma de pago</dt>
-                <dd>{methodLabel(result.paymentMethod)}</dd>
+                <dd>{methodLabel(result.paymentMethod, result.paymentParts)}</dd>
               </div>
             )}
           </dl>
@@ -436,9 +437,7 @@ export default function BuscarPage() {
                   <span className={styles.recentEvent}>{sale.eventTitle}</span>
                   <span className={styles.recentMeta}>
                     {sale.quantity} {sale.quantity === 1 ? 'boleto' : 'boletos'} ·{' '}
-                    {sale.isComp
-                      ? 'Cortesía'
-                      : (METHOD_SHORT[sale.paymentMethod] ?? sale.paymentMethod)}
+                    {salePaymentLabel(sale)}
                   </span>
                   <strong>{formatTicketAmount(sale.total)}</strong>
                 </button>
@@ -451,7 +450,11 @@ export default function BuscarPage() {
       <ManagerPinDialog
         open={prompt === 'VOID'}
         title="Anular esta venta"
-        detail={`${result?.publicId ?? ''} · ${money(result?.total ?? 0)}. El importe se descuenta del corte del turno y la operación queda auditada.`}
+        detail={`${result?.publicId ?? ''} · ${money(result?.total ?? 0)}${
+          mixedPaymentLabel(result?.paymentParts)
+            ? ` (${mixedPaymentLabel(result?.paymentParts)})`
+            : ''
+        }. El importe se descuenta del corte del turno y la operación queda auditada.`}
         confirmLabel="Anular venta"
         danger
         onCancel={() => setPrompt(null)}

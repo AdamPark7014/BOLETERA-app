@@ -19,6 +19,7 @@ import {
 } from '../../common/sales-by-day';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
+import { paymentSplit } from '../../common/payment-parts';
 import { NotificationService } from '../notification/notification.service';
 import { PaymentService, SETTLEMENT_TOLERANCE } from '../payment/payment.service';
 
@@ -767,7 +768,9 @@ export class AdminService {
     void _hash;
     void _at;
     void _prev;
-    return safe;
+    // Cómo se pagó (aditivo): la venta mixta de taquilla tiene `paymentMethod`/`payment.method` CASH por el total y
+    // sus partes solo en `posOps`; el panel lee `paymentParts` para decir «Mixto · $50 efectivo + $450 tarjeta».
+    return { ...safe, paymentParts: paymentSplit(safe) };
   }
 
   async requestRefund(
