@@ -176,6 +176,24 @@ if [[ ",$PERFILES," == *",taquilla-marfil,"* ]]; then
   esac
 fi
 
+# --- Ronda 1 · todo en Noche -------------------------------------------------------------------------------------
+# Con `-f perfiles=noche,<perfiles>` el grupo saca esos perfiles (todos los de siempre si solo se pide `noche`) en UNA variante
+# `noche`: teléfono en claro y la app con `-apariencia oscuro` (Noche en el comprador y en el admin; promotor, taquilla y puerta ya
+# traen su piel fija). Sirve para repartir los perfiles en corridas paralelas, cada una con su máquina y su base desechable:
+#   gh workflow run ios-capturas.yml -f grupos=iphone-vertical -f perfiles=noche,comprador
+if [[ ",$PERFILES," == *",noche,"* ]]; then
+  PERFILES="$(echo ",$PERFILES," | sed 's/,noche,/,/g; s/^,//; s/,$//')"
+  case "$GRUPO" in
+    iphone-vertical)     VARIANTES=("noche|vertical|0|light|$PERFILES_COMPLETOS_Y_ESTADOS|$VENTAS_COMPLETAS|tarjeta|oscuro") ;;
+    iphone-letra-grande) VARIANTES=("noche-letra-grande|vertical|1|light|$PERFILES_COMPLETOS_Y_ESTADOS|$VENTAS_COMPLETAS|spei|oscuro") ;;
+    iphone-horizontal)   VARIANTES=("noche-horizontal|horizontal|0|light|$PERFILES_COMPLETOS_Y_ESTADOS|$VENTAS_COMPLETAS|oxxo|oscuro") ;;
+    *)
+      echo "::error::perfiles=noche solo existe en iphone-vertical, iphone-letra-grande e iphone-horizontal"
+      exit 2
+      ;;
+  esac
+fi
+
 # --- Compilar las pruebas una sola vez ------------------------------------------------------------------------
 FIRMA=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM=)
 

@@ -2323,6 +2323,22 @@ final class CapturasUITests: XCTestCase {
         }
         correo.typeText(Self.correo(rol))
         let campoClave = app.secureTextFields.firstMatch
+        if !campoClave.waitForExistence(timeout: 5) {
+            // Con la letra máxima (AX XXXL) el primer toque a «Entrar con contraseña» no siempre se registra y la pantalla sigue en
+            // «Enviar código» (el árbol de la corrida 50625200147 lo muestra: correo escrito, enlace y «Enviar código» a la vista).
+            // Se repite por coordenada, con el teclado abierto, y se vuelve a escribir el correo si el cambio de modo lo vació.
+            let alterna = porId("auth-entrar-modo-contrasena")
+            if alterna.exists, !alterna.frame.isEmpty {
+                alterna.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                pausa(1.2)
+                let escrito = (correo.value as? String) ?? ""
+                if correo.exists, !escrito.hasPrefix(rol) {
+                    tocar(correo)
+                    pausa(0.6)
+                    correo.typeText(Self.correo(rol))
+                }
+            }
+        }
         guard campoClave.waitForExistence(timeout: 8) else {
             volcar("sin-campo-contrasena")
             XCTFail("No apareció el campo de contraseña")

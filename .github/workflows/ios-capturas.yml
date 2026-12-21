@@ -50,7 +50,7 @@ on:
         default: ''
         type: string
       perfiles:
-        description: 'Perfiles separados por coma: auth,comprador,admin,promotor,taquilla,puerta,compra,estados,maxima,movimiento (vacío = lo que lleva cada variante); acepta perfil@variante'
+        description: 'Perfiles separados por coma: auth,comprador,admin,promotor,taquilla,puerta,compra,estados,maxima,movimiento (vacío = lo que lleva cada variante); acepta perfil@variante; `noche` junto a otros perfiles (p. ej. noche,comprador) los saca todos en Noche en una sola variante'
         required: false
         default: ''
         type: string
