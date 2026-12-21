@@ -841,7 +841,11 @@ private fun V4ContenidoDeCompra(compra: V4Compra) {
         Text(if (verDesglose) "Ocultar desglose" else "Ver desglose", color = tinte.ev, style = V4Letra.LabelStrong)
         V4Icono(if (verDesglose) V4Gl.CaretDown else V4Gl.CaretUp, tinte.ev, modifier = Modifier.padding(start = 4.dp), tam = 16.dp)
     }
-    if (letraGrande()) {
+    // Sin zona elegida (maqueta 83) no hay resumen ni desglose: solo el botón apagado «Elige una zona».
+    val conResumen = compra.resumen.isNotBlank()
+    if (!conResumen) {
+        Spacer(Modifier.height(0.dp))
+    } else if (letraGrande()) {
         // Letra grande: «1 boleto · General» arriba completo y «Ver desglose» debajo; en un renglón se partían las dos cosas.
         Column(aToqueDeDesglose.padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(compra.resumen, color = c.tx, style = V4Letra.Label, modifier = Modifier.fillMaxWidth())
@@ -854,7 +858,7 @@ private fun V4ContenidoDeCompra(compra: V4Compra) {
             accionDeDesglose()
         }
     }
-    AnimatedVisibility(verDesglose) {
+    AnimatedVisibility(verDesglose && conResumen) {
         Column(
             Modifier.padding(bottom = 8.dp).heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp),

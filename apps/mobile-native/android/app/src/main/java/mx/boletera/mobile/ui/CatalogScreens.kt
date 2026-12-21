@@ -542,7 +542,8 @@ fun EventDetailScreen(
         // acostado): la ficha con el diseño v4 (maqueta 91). Solo el evento SIN mapa de recinto en una pantalla ancha conserva el
         // diseño anterior hasta su turno.
         // Un evento sin mapa de recinto (teléfono vertical) también va con la ficha v4: sus zonas y su cantidad entran en «Elige tu zona».
-        val sinMapaV4 = !mapaALaVista && !agotado && !dosColumnas
+        // También en tableta y teléfono acostado: la ficha ancha de V4Evento ya trae «Elige tu zona» con las mismas tarjetas.
+        val sinMapaV4 = !mapaALaVista && !agotado
         val vistaV4 = sinMapaV4 || ((mapaALaVista || agotado) && !(mapaALaVista && verMapa))
         if (vistaV4) {
             val ahoraFicha = remember { System.currentTimeMillis() }
@@ -563,6 +564,9 @@ fun EventDetailScreen(
                         }
                     },
                 )
+            } else if (sinMapaV4) {
+                // Maqueta 83: sin zona elegida la barra de abajo ya está, apagada, con «Elige una zona».
+                V4Compra(texto = "Elige una zona", resumen = "", lineas = emptyList(), error = null, habilitado = false, cargando = false, onComprar = {})
             } else null
             val seguirRecinto: (@Composable () -> Unit)? = if (event.venueSlug != null && event.venueName != null) {
                 { BotonSeguir(TipoSeguido.RECINTO, rememberIdDeRecinto(event.venueSlug, event.venueId), event.venueName, v4 = true) }
