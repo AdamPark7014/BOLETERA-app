@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Hoja de cobro: el importe enorme, de dónde sale (+ cargo + IVA) y un solo botón grande abajo.
-/// La forma de pago ya se eligió en la barra de la venta: aquí solo se confirma.
+/// Rediseño 10 (20-12-2026): la forma de pago `[Efectivo | Tarjeta | Mixto]` se elige AQUÍ, arriba, y se puede cambiar con la hoja
+/// abierta; con efectivo, «Exacto», los billetes sugeridos y «Otro monto», y el cambio grande antes de confirmar.
 ///
 /// - Efectivo: «Exacto» viene marcado (dos toques en total). Total, «¿Con cuánto paga?» y Cambio se ven sin desplazar;
 ///   con el teléfono acostado la hoja se parte en dos columnas (Total y Cambio a la izquierda, los montos a la
@@ -184,15 +185,34 @@ struct TaquillaCobroHoja: View {
     /// TQ4-07: «Total a cobrar» (a la izquierda) y «Volver a la venta» (a la derecha) van SIEMPRE en el mismo renglón de arriba,
     /// igual con Efectivo, Otro monto, Tarjeta o Mixto, de pie o acostado. Si no caben juntos, el botón baja bajo el título.
     private var filaEncabezado: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: 8) {
-                etiquetaTotal
-                Spacer(minLength: 8)
-                botonVolver
+        VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .center, spacing: 8) {
+                    etiquetaTotal
+                    Spacer(minLength: 8)
+                    botonVolver
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    etiquetaTotal
+                    botonVolver
+                }
             }
-            VStack(alignment: .leading, spacing: 0) {
-                etiquetaTotal
-                botonVolver
+            selectorDeMetodo
+        }
+    }
+
+    /// `[Efectivo | Tarjeta | Mixto]` arriba de la hoja, en todos sus acomodos (con teclado, de pie, acostado). Con una cortesía
+    /// autorizada no hay nada que elegir: no se enseña. Cambiarlo con la hoja abierta vuelve a cotizar y a confirmar el total.
+    @ViewBuilder
+    private var selectorDeMetodo: some View {
+        if !modelo.esCortesia {
+            TaquillaSelectorMetodo(
+                opciones: TaquillaMetodoPago.deCobro,
+                seleccion: modelo.metodo,
+                bloqueado: modelo.hayCobroSinConfirmar || modelo.cobrando,
+                alto: compacto || conTeclado ? 48 : 56
+            ) { (nuevo: TaquillaMetodoPago) in
+                modelo.elegirMetodo(nuevo)
             }
         }
     }
@@ -514,16 +534,41 @@ struct TaquillaCobroHoja: View {
     /// Con «Otro monto» la hoja pasa a `hojaConTeclado` (el teclado completo, sin desplazar): aquí no hay teclado.
     private func seccionEfectivo(cambioAparte: Bool) -> some View {
         let cambio = TaquillaDinero.calcularCambio(total: total, recibidoTexto: recibidoTexto)
+        // Pantalla 10: sin caja alrededor de las fichas; el cambio es lo único con fondo (verde si hay que devolver).
         return VStack(alignment: .leading, spacing: 12) {
             Text("¿Con cuánto paga?")
                 .font(Tipografia.texto(17, .semibold))
                 .foregroundStyle(piel.tintaSuave)
             fichasDeEfectivo(alto: compacto ? 52 : 64)
             if !cambioAparte {
-                filaCambio(cambio)
+                panelDeCambio(cambio)
             }
         }
-        .tarjeta(piel)
+    }
+
+    /// Lo recibido y el cambio, en un panel que se lee de un vistazo: verde si hay que devolver, rojo si falta, neutro si es exacto.
+    /// Las dos cifras salen de `TaquillaDinero.calcularCambio` (total del servidor y lo que se marcó), no de un dato de ejemplo.
+    private func panelDeCambio(_ c: TaquillaCambio) -> some View {
+        let colores: BtColores = piel.bt
+        let fondo: Color = !c.suficiente ? colores.dangerWash : (c.cambio > 0 ? colores.successWash : colores.surface3)
+        return HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Recibido")
+                    .font(Tipografia.texto(17, .semibold))
+                    .foregroundStyle(piel.tintaSuave)
+                Text(Formato.moneda(c.recibido))
+                    .font(Tipografia.cifra(compacto ? 24 : 28))
+                    .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            filaCambio(c, tamano: compacto ? 40 : 52)
+                .layoutPriority(1)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(fondo, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func esExacta(_ valor: Double) -> Bool {
@@ -610,7 +655,6 @@ struct TaquillaCobroHoja: View {
             )
             campoReferencia(conAyuda: true)
         }
-        .tarjeta(piel)
     }
 
     // MARK: Mixto
@@ -633,7 +677,6 @@ struct TaquillaCobroHoja: View {
                 tamano: 17
             )
         }
-        .tarjeta(piel)
     }
 
     // MARK: Botón
