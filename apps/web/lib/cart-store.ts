@@ -17,6 +17,8 @@ export type CartItem = {
   eventTitle: string;
   slug?: string;
   startsAt?: string;
+  /** Zona IANA del evento al apartar; los carritos guardados antes no la traen y se leen en la hora de México. */
+  timezone?: string;
   venueName?: string;
   venueCity?: string;
   /**

@@ -1,8 +1,9 @@
 // Formatos de la maqueta para fechas, precios y disponibilidad de un evento.
-// Todo en America/Mexico_City para que SSR (UTC) y navegador coincidan.
+// Cada evento se lee en la zona de su recinto (`zona`, la que manda la API); sin ella, America/Mexico_City.
+// Así SSR (UTC) y navegador coinciden y un comprador en otra parte ve la hora que marca el reloj del recinto.
 
+import { zonaValida } from './tienda/zona.ts';
 import {
-  TIME_ZONE,
   dayKey,
   formatDayMonth,
   formatEventDateTime,
@@ -37,19 +38,23 @@ export function categoryLabel(key?: string | null): string {
   return CATEGORY_LABEL[key || ''] ?? 'Evento';
 }
 
-/** «Vie 20 mar · 21:30» (formato compartido de @boletera/ui). */
-export const shortWhen = (iso: string): string => formatEventDateTime(iso);
+/** «Vie 20 mar · 21:30» (formato compartido de @boletera/ui), en la zona del evento. */
+export const shortWhen = (iso: string, zona?: string | null): string =>
+  formatEventDateTime(iso, zona);
 
 /** «Sábado, 14 de marzo, 21:00» */
-export const longWhen = (iso: string): string => formatEventLong(iso);
+export const longWhen = (iso: string, zona?: string | null): string => formatEventLong(iso, zona);
 
 /** «14 mar» */
-export const dayMonth = (iso: string): string => formatDayMonth(iso);
+export const dayMonth = (iso: string, zona?: string | null): string => formatDayMonth(iso, zona);
 
-/** Fecha local AAAA-MM-DD y día de la semana (0 = domingo) en la zona del evento. */
-export function localDay(date: Date): { key: string; weekday: number } {
-  const key = dayKey(date);
-  const weekdayName = date.toLocaleDateString('en-US', { timeZone: TIME_ZONE, weekday: 'short' });
+/** Fecha local AAAA-MM-DD y día de la semana (0 = domingo) en la zona del evento (por omisión, la de México). */
+export function localDay(date: Date, zona?: string | null): { key: string; weekday: number } {
+  const key = dayKey(date, zona);
+  const weekdayName = date.toLocaleDateString('en-US', {
+    timeZone: zonaValida(zona),
+    weekday: 'short',
+  });
   const weekday = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(weekdayName);
   return { key, weekday };
 }
@@ -96,9 +101,9 @@ export function sizedImage(url: string | null | undefined, width: number): strin
 }
 
 /** Bloque de fecha para tarjetas: día numérico y mes corto («14» / «mar»). */
-export function dateBlock(iso: string): { day: string; month: string } {
+export function dateBlock(iso: string, zona?: string | null): { day: string; month: string } {
   const formatter = new Intl.DateTimeFormat('es-MX', {
-    timeZone: TIME_ZONE,
+    timeZone: zonaValida(zona),
     day: 'numeric',
     month: 'short',
   });

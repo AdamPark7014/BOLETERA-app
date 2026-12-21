@@ -24,6 +24,8 @@ export type WalletEvent = {
   id: string;
   title: string;
   startsAt: string;
+  /** Zona IANA del evento, si la API la manda; sin ella, la hora de México. */
+  timezone: string | null;
   venue: string | null;
   status: string | null;
   cancelledAt: string | null;
@@ -36,6 +38,7 @@ type RawWallet = {
       id?: string;
       title?: string;
       startsAt?: string;
+      timezone?: string | null;
       venue?: string | null;
       status?: string | null;
       cancelledAt?: string | null;
@@ -80,6 +83,7 @@ export async function fetchWallet(signal?: AbortSignal): Promise<WalletResult> {
         id: ev.id,
         title: ev.title ?? 'Evento',
         startsAt: ev.startsAt,
+        timezone: text(ev.timezone),
         venue: text(ev.venue),
         status: text(ev.status),
         cancelledAt: text(ev.cancelledAt),

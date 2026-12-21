@@ -58,6 +58,8 @@ export type EventoInicio = {
   title: string;
   startsAt: string;
   endsAt?: string | null;
+  /** Zona IANA del evento (`America/Cancun`): su hora se lee ahí, no en la del navegador. */
+  timezone?: string | null;
   status?: string;
   category?: string | null;
   genre?: string | null;
@@ -66,7 +68,7 @@ export type EventoInicio = {
   bannerImage?: string | null;
   minPrice?: number | string | null;
   minPriceAllIn?: number | null;
-  venue?: { name: string; city: string; slug?: string } | null;
+  venue?: { name: string; city: string; slug?: string; timezone?: string | null } | null;
   offers?: OfertaInicio[];
   offerCount?: number;
   series?: { id: string; name?: string; dateCount?: number } | null;
@@ -112,7 +114,15 @@ export type Cartel = {
   /** Vacía cuando el título ya dice la categoría («Comedia» en «Comedia Abierta»): no se repite. */
   categoria: string;
   claveCategoria: string;
-  fecha: { chip: string; hora: string; esHoy: boolean; dia: string; iso: string };
+  fecha: {
+    chip: string;
+    hora: string;
+    esHoy: boolean;
+    dia: string;
+    iso: string;
+    /** Zona IANA en la que se leyeron el día y la hora (`America/Mexico_City` si el evento no trae otra). */
+    zona: string;
+  };
   lugar: string;
   precio: number | null;
   moneda: string;
@@ -153,6 +163,8 @@ export type Destacado = {
     hora: string;
     largo: string;
     en: string | null;
+    /** Zona IANA en la que se leyeron el día y la hora. */
+    zona: string;
   };
   lugar: string;
   precio: number | null;

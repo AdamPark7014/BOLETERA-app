@@ -1,13 +1,21 @@
-// Fechas del Inicio. Todo se calcula en la hora de México para que el servidor (UTC) y el navegador coincidan.
+// Fechas del Inicio. Se calculan en una zona fija, nunca la del navegador, para que el servidor (UTC) y el navegador
+// coincidan: la del evento (`zona`, la que manda la API) o, sin ella, la hora de México. «Hoy» siempre es el de México.
+
+import { zonaValida } from '../tienda/zona.ts';
 
 export const ZONA_HORARIA = 'America/Mexico_City';
 
 const cache = new Map<string, Intl.DateTimeFormat>();
-function formato(opciones: Intl.DateTimeFormatOptions, locale = 'es-MX'): Intl.DateTimeFormat {
-  const clave = `${locale}|${JSON.stringify(opciones)}`;
+function formato(
+  opciones: Intl.DateTimeFormatOptions,
+  locale = 'es-MX',
+  zona?: string | null
+): Intl.DateTimeFormat {
+  const timeZone = zonaValida(zona);
+  const clave = `${locale}|${timeZone}|${JSON.stringify(opciones)}`;
   let f = cache.get(clave);
   if (!f) {
-    f = new Intl.DateTimeFormat(locale, { timeZone: ZONA_HORARIA, ...opciones });
+    f = new Intl.DateTimeFormat(locale, { timeZone, ...opciones });
     cache.set(clave, f);
   }
   return f;
@@ -16,11 +24,11 @@ function formato(opciones: Intl.DateTimeFormatOptions, locale = 'es-MX'): Intl.D
 const capital = (s: string) => (s ? s.charAt(0).toLocaleUpperCase('es-MX') + s.slice(1) : s);
 const sinPunto = (s: string) => s.replace(/\./g, '').trim();
 
-/** `AAAA-MM-DD` del día en México. */
-export function claveDia(valor: Date | string | number): string {
+/** `AAAA-MM-DD` del día en México o, con `zona`, en la del evento. */
+export function claveDia(valor: Date | string | number, zona?: string | null): string {
   const d = valor instanceof Date ? valor : new Date(valor);
   if (Number.isNaN(d.getTime())) return '';
-  return formato({}, 'en-CA').format(d);
+  return formato({}, 'en-CA', zona).format(d);
 }
 
 /** Días de calendario entre dos claves `AAAA-MM-DD` (b - a). */
@@ -42,8 +50,8 @@ export type PartesFecha = {
   hora: string;
 };
 
-/** Piezas de una fecha ya en hora de México: «Sáb», «27», «feb», «2027», «21:00». */
-export function partesFecha(valor: Date | string | number): PartesFecha {
+/** Piezas de una fecha en hora de México (o de la `zona` del evento): «Sáb», «27», «feb», «2027», «21:00». */
+export function partesFecha(valor: Date | string | number, zona?: string | null): PartesFecha {
   const d = valor instanceof Date ? valor : new Date(valor);
   const vacio: PartesFecha = {
     clave: '',
@@ -58,11 +66,15 @@ export function partesFecha(valor: Date | string | number): PartesFecha {
   if (Number.isNaN(d.getTime())) return vacio;
   const get = (f: Intl.DateTimeFormat, tipo: string) =>
     f.formatToParts(d).find((p) => p.type === tipo)?.value ?? '';
-  const corto = formato({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  const largo = formato({ weekday: 'long', month: 'long' });
-  const reloj = formato({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const corto = formato(
+    { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' },
+    'es-MX',
+    zona
+  );
+  const largo = formato({ weekday: 'long', month: 'long' }, 'es-MX', zona);
+  const reloj = formato({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, 'es-MX', zona);
   return {
-    clave: claveDia(d),
+    clave: claveDia(d, zona),
     diaSem: capital(sinPunto(get(corto, 'weekday'))),
     diaSemLargo: capital(get(largo, 'weekday')),
     dia: String(Number(get(corto, 'day'))),
@@ -81,9 +93,11 @@ export function cuandoEs(
     hoy: string;
     enDias: (n: number) => string;
     enSemanas: (n: number) => string;
-  }
+  },
+  zona?: string | null
 ): string | null {
-  const dias = diasEntre(claveDia(ahora), claveDia(inicio));
+  // «Hoy» es el día de México; el día del evento es el de su recinto.
+  const dias = diasEntre(claveDia(ahora), claveDia(inicio, zona));
   if (dias < 0) return null;
   if (dias === 0) return t.hoy;
   if (dias <= 13) return t.enDias(dias);
@@ -92,8 +106,8 @@ export function cuandoEs(
 }
 
 /** Etiqueta corta de un día para los chips: «Jue 25». */
-export function etiquetaDia(valor: Date | string | number): string {
-  const p = partesFecha(valor);
+export function etiquetaDia(valor: Date | string | number, zona?: string | null): string {
+  const p = partesFecha(valor, zona);
   return `${p.diaSem} ${p.dia}`;
 }
 

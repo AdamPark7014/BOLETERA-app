@@ -78,11 +78,37 @@ export function formatCompact(value: number): string {
 
 const dateCache = new Map<string, Intl.DateTimeFormat>();
 
-function dateFormatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = JSON.stringify(options);
+const zoneCache = new Map<string, string>();
+
+/**
+ * Zona IANA válida o la de la plataforma. Un evento puede ser de otra zona (Cancún, Tijuana): sus horas se leen en la
+ * del recinto, no en la del navegador ni en la de México. Una zona que `Intl` no conoce nunca debe tirar la pantalla.
+ */
+function resolveZone(zone?: string | null): string {
+  const clean = typeof zone === 'string' ? zone.trim() : '';
+  if (!clean || clean === TIME_ZONE) return TIME_ZONE;
+  const known = zoneCache.get(clean);
+  if (known) return known;
+  let valid = TIME_ZONE;
+  try {
+    new Intl.DateTimeFormat(LOCALE, { timeZone: clean });
+    valid = clean;
+  } catch {
+    valid = TIME_ZONE;
+  }
+  zoneCache.set(clean, valid);
+  return valid;
+}
+
+function dateFormatter(
+  options: Intl.DateTimeFormatOptions,
+  zone?: string | null
+): Intl.DateTimeFormat {
+  const timeZone = resolveZone(zone);
+  const key = `${timeZone}|${JSON.stringify(options)}`;
   let formatter = dateCache.get(key);
   if (!formatter) {
-    formatter = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, ...options });
+    formatter = new Intl.DateTimeFormat(LOCALE, { timeZone, ...options });
     dateCache.set(key, formatter);
   }
   return formatter;
@@ -95,33 +121,37 @@ export function toDate(value: Date | string | number): Date | null {
 }
 
 /** Fecha y hora cortas: "12 mar 2026, 19:40". */
-export function formatDateTime(value: Date | string | number): string {
+export function formatDateTime(value: Date | string | number, zone?: string | null): string {
   const date = toDate(value);
   if (!date) return '';
-  return dateFormatter({
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(date);
+  return dateFormatter(
+    {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    },
+    zone
+  ).format(date);
 }
 
-/** Solo la hora, reloj de 24 h: "19:40". */
-export function formatTime(value: Date | string | number): string {
+/** Solo la hora, reloj de 24 h: "19:40". Con `zone`, en la hora de esa zona (la del recinto del evento). */
+export function formatTime(value: Date | string | number, zone?: string | null): string {
   const date = toDate(value);
   if (!date) return '';
-  return dateFormatter({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
+  return dateFormatter({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, zone).format(date);
 }
 
 /** Dia completo para agrupadores: "jueves, 12 de marzo de 2026". */
-export function formatDayLabel(value: Date | string | number): string {
+export function formatDayLabel(value: Date | string | number, zone?: string | null): string {
   const date = toDate(value);
   if (!date) return '';
-  return dateFormatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(
-    date
-  );
+  return dateFormatter(
+    { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
+    zone
+  ).format(date);
 }
 
 /** Formatea la variacion de un KPI con signo explicito: 0.082 -> "+8.2 %". */
@@ -146,48 +176,48 @@ function clean(text: string): string {
 }
 
 /** "Sáb 12 dic" */
-export function formatEventDate(value: Date | string | number): string {
+export function formatEventDate(value: Date | string | number, zone?: string | null): string {
   const date = toDate(value);
   if (!date) return '';
   return capitalize(
-    clean(dateFormatter({ weekday: 'short', day: 'numeric', month: 'short' }).format(date))
+    clean(dateFormatter({ weekday: 'short', day: 'numeric', month: 'short' }, zone).format(date))
   );
 }
 
 /** "Sáb 12 dic · 21:00" */
-export function formatEventDateTime(value: Date | string | number): string {
+export function formatEventDateTime(value: Date | string | number, zone?: string | null): string {
   const date = toDate(value);
   if (!date) return '';
-  return `${formatEventDate(date)} · ${formatTime(date)}`;
+  return `${formatEventDate(date, zone)} · ${formatTime(date, zone)}`;
 }
 
 /** "Sábado, 12 de diciembre, 21:00" */
-export function formatEventLong(value: Date | string | number): string {
+export function formatEventLong(value: Date | string | number, zone?: string | null): string {
   const date = toDate(value);
   if (!date) return '';
-  const day = dateFormatter({ weekday: 'long', day: 'numeric', month: 'long' }).format(date);
-  return `${capitalize(day)}, ${formatTime(date)}`;
+  const day = dateFormatter({ weekday: 'long', day: 'numeric', month: 'long' }, zone).format(date);
+  return `${capitalize(day)}, ${formatTime(date, zone)}`;
 }
 
 /** "12 dic" (sin día de la semana). */
-export function formatDayMonth(value: Date | string | number): string {
+export function formatDayMonth(value: Date | string | number, zone?: string | null): string {
   const date = toDate(value);
   if (!date) return '';
-  return clean(dateFormatter({ day: 'numeric', month: 'short' }).format(date));
+  return clean(dateFormatter({ day: 'numeric', month: 'short' }, zone).format(date));
 }
 
 /** "12 de diciembre de 2026" */
-export function formatDateLong(value: Date | string | number): string {
+export function formatDateLong(value: Date | string | number, zone?: string | null): string {
   const date = toDate(value);
   if (!date) return '';
-  return dateFormatter({ day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+  return dateFormatter({ day: 'numeric', month: 'long', year: 'numeric' }, zone).format(date);
 }
 
-/** Clave AAAA-MM-DD del día en la zona de la plataforma (agrupar, comparar «hoy»). */
-export function dayKey(value: Date | string | number): string {
+/** Clave AAAA-MM-DD del día en la zona de la plataforma (agrupar, comparar «hoy»), o en la `zone` dada. */
+export function dayKey(value: Date | string | number, zone?: string | null): string {
   const date = toDate(value);
   if (!date) return '';
-  return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(date);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: resolveZone(zone) }).format(date);
 }
 
 /**

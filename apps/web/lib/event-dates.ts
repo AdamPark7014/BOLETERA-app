@@ -4,7 +4,9 @@ export type EventDateOption = {
   slug: string;
   title: string;
   startsAt: string;
-  venue: { name: string; city: string };
+  venue: { name: string; city: string; timezone?: string | null };
+  /** Zona IANA de esta fecha (la manda la API): su hora se lee en la del recinto. */
+  timezone?: string | null;
   /** «Nueva fecha», «Última fecha»… */
   mark: string | null;
   soldOut: boolean;

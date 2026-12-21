@@ -2,6 +2,7 @@
 // red ni navegador. Lo que la API no da se omite; nada se inventa.
 
 import { onePerEvent } from '../event-dates.ts';
+import { zonaDelEvento } from '../tienda/zona.ts';
 import { zoneFamily } from '../zone-family.ts';
 import { ajusteHeroe, archivosDe, focoDe, tonoDe } from './arte.ts';
 import { claveDia, cuandoEs, diasEntre, etiquetaDia, partesFecha } from './fechas.ts';
@@ -167,7 +168,8 @@ function estadoDe(ev: EventoInicio, disp: Disponibilidad, t: Textos): EstadoVent
 // ------------------------------------------------------------------ vistas de un evento
 
 export function cartelDe(ev: EventoInicio, ahora: Date, t: Textos = textos()): Cartel {
-  const p = partesFecha(ev.startsAt);
+  const zona = zonaDelEvento(ev);
+  const p = partesFecha(ev.startsAt, zona);
   const esHoy = p.clave === claveDia(ahora);
   const disp = disponibilidadDe(ev.offers);
   return {
@@ -183,6 +185,7 @@ export function cartelDe(ev: EventoInicio, ahora: Date, t: Textos = textos()): C
       esHoy,
       dia: p.clave,
       iso: ev.startsAt,
+      zona,
     },
     lugar: lugarDe(ev),
     precio: disp?.tipo === 'agotado' ? null : precioDe(ev),
@@ -196,18 +199,24 @@ export function cartelDe(ev: EventoInicio, ahora: Date, t: Textos = textos()): C
 }
 
 export function destacadoDe(ev: EventoInicio, ahora: Date, t: Textos = textos()): Destacado {
-  const p = partesFecha(ev.startsAt);
+  const zona = zonaDelEvento(ev);
+  const p = partesFecha(ev.startsAt, zona);
   const disp = disponibilidadDe(ev.offers);
   const arte = tieneArte(ev.artwork) ? ev.artwork : null;
   const web = archivosDe(arte, 'web');
   const phone = archivosDe(arte, 'phone');
   const focoWeb = focoDe(web, arte);
   const focoPhone = focoDe(phone, arte);
-  const en = cuandoEs(ev.startsAt, ahora, {
-    hoy: t.hoy,
-    enDias: t.enDias,
-    enSemanas: t.enSemanas,
-  });
+  const en = cuandoEs(
+    ev.startsAt,
+    ahora,
+    {
+      hoy: t.hoy,
+      enDias: t.enDias,
+      enSemanas: t.enSemanas,
+    },
+    zona
+  );
   const agotado = disp?.tipo === 'agotado';
   return {
     id: ev.id,
@@ -225,6 +234,7 @@ export function destacadoDe(ev: EventoInicio, ahora: Date, t: Textos = textos())
       hora: p.hora,
       largo: `${p.diaSem} ${p.dia} ${p.mes} · ${p.hora}\u00A0h`,
       en,
+      zona,
     },
     lugar: lugarDe(ev),
     precio: agotado ? null : precioDe(ev),
@@ -326,7 +336,7 @@ function bandaRecinto(candidatos: EventoInicio[], ahora: Date, t: Textos): Banda
 function semanaDe(lista: EventoInicio[], ahora: Date, t: Textos) {
   const hoy = claveDia(ahora);
   const enSemana = lista.filter((e) => {
-    const d = diasEntre(hoy, claveDia(e.startsAt));
+    const d = diasEntre(hoy, claveDia(e.startsAt, zonaDelEvento(e)));
     return d >= 0 && d <= 7;
   });
   const modo = enSemana.length > 0 ? 'semana' : 'proximos';
@@ -337,7 +347,7 @@ function semanaDe(lista: EventoInicio[], ahora: Date, t: Textos) {
   for (const c of eventos) {
     const d = porDia.get(c.fecha.dia) ?? {
       clave: c.fecha.dia,
-      etiqueta: c.fecha.esHoy ? t.hoy : etiquetaDia(c.fecha.iso),
+      etiqueta: c.fecha.esHoy ? t.hoy : etiquetaDia(c.fecha.iso, c.fecha.zona),
       cuenta: 0,
     };
     d.cuenta += 1;
@@ -363,7 +373,7 @@ function proximosDe(resto: EventoInicio[], ahora: Date, t: Textos): InicioDatos[
   if (resto.length === 0) return null;
   const mostrados = resto.slice(0, MAX_PROXIMOS);
   const filas: FilaProxima[] = mostrados.map((e) => {
-    const p = partesFecha(e.startsAt);
+    const p = partesFecha(e.startsAt, zonaDelEvento(e));
     const c = cartelDe(e, ahora, t);
     return {
       ...c,
@@ -374,7 +384,7 @@ function proximosDe(resto: EventoInicio[], ahora: Date, t: Textos): InicioDatos[
       lugarLargo: c.lugar,
     };
   });
-  const meses = new Set(mostrados.map((e) => partesFecha(e.startsAt).mesLargo));
+  const meses = new Set(mostrados.map((e) => partesFecha(e.startsAt, zonaDelEvento(e)).mesLargo));
   const kicker = meses.size === 1 ? [...meses][0]! : t.proximosMeses;
   const nota = t.paraApartar(
     filas.length,
