@@ -115,6 +115,10 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
   const [ready, setReady] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const collapsed = useCollapsedTitle(pathname);
+  // Entrar, registrarse y recuperar la contraseña van sin buscador ni categorías (escritorio): una sola tarea, sin
+  // salidas. /buscar ya trae su propia caja: dos buscadores iguales uno sobre otro confundían.
+  const authPage = pathname.startsWith('/login');
+  const showSearch = !compact && !authPage && pathname !== '/buscar';
 
   useEffect(() => {
     setUser(getStoredUser());
@@ -170,7 +174,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
             </span>
           ) : null}
 
-          {!compact ? (
+          {showSearch ? (
             <div className={styles.searchSlot}>
               <Suspense fallback={<div className={styles.search} aria-hidden="true" />}>
                 <SearchPill />
@@ -230,7 +234,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
             ) : null}
           </div>
         </div>
-        {!compact ? (
+        {!compact && !authPage ? (
           <nav className={styles.nav} aria-label="Categorías">
             <div className={styles.navInner}>
               {NAV_CATEGORIES.map((item) => (

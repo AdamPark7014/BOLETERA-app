@@ -24,6 +24,11 @@
   color: var(--text);
 }
 
+// La miga (44 px) y el título quedan a la misma distancia que en los demás listados (24 px de por medio).
+.page > nav {
+  margin-bottom: 24px;
+}
+
 // Texto largo: el contenedor es ancho, la lectura no (≈ 75 caracteres).
 .page > * {
   max-width: 820px;

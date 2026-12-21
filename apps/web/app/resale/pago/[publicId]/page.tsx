@@ -9,6 +9,7 @@ import { API_BASE as API } from '@/lib/api';
 import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
+import pago from './pago.module.scss';
 import purchase from '@/components/purchase/purchase.module.scss';
 
 type ResaleCheckout = {
@@ -170,8 +171,8 @@ export default function ReventaPagoPage() {
         ) : null}
 
         {checkout ? (
-          <dl className={purchase.stack} aria-label="Desglose del pago">
-            <div className={purchase.chips}>
+          <dl className={pago.breakdown} aria-label="Desglose del pago">
+            <div>
               <dt>Precio del vendedor</dt>
               <dd>
                 {formatMoney(
@@ -180,19 +181,16 @@ export default function ReventaPagoPage() {
                 )}
               </dd>
             </div>
-            <div className={purchase.chips}>
+            <div>
               <dt>Cargo por servicio</dt>
               <dd>{formatMoney(checkout.fee, checkout.currency)}</dd>
             </div>
-            <div className={purchase.chips}>
+            <div className={pago.total}>
               <dt>Total</dt>
-              <dd>
-                <strong>{formatMoney(checkout.amount, checkout.currency)}</strong>
-              </dd>
+              <dd>{formatMoney(checkout.amount, checkout.currency)}</dd>
             </div>
-            <div className={purchase.caption}>
-              Precio del vendedor + cargo por servicio = total. El QR del vendedor deja de valer y
-              recibes uno nuevo.
+            <div className={pago.note}>
+              El QR del vendedor deja de valer y recibes uno nuevo a tu nombre.
             </div>
           </dl>
         ) : null}

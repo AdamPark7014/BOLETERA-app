@@ -3,24 +3,31 @@
 import { FormEvent, Suspense, useState } from 'react';
 import Link from 'next/link';
 import { Field, TicketButton } from '@boletera/ui';
-import { useSearchParams, useRouter } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { SiteHeader } from '@/components/SiteHeader';
+import { mensajeEnEspanol } from '@/lib/api-message';
 import styles from '../login.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 
 function ResetForm() {
   const params = useSearchParams();
-  const router = useRouter();
   const [password, setPassword] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [done, setDone] = useState(false);
   const email = params.get('email') || '';
   const token = params.get('token') || '';
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (password.length < 8) {
+      setFailed(true);
+      setMsg('Usa al menos 8 caracteres.');
+      document.getElementById('reset-password')?.focus();
+      return;
+    }
     setLoading(true);
     setMsg(null);
     setFailed(false);
@@ -33,13 +40,17 @@ function ResetForm() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setFailed(true);
+        // El API todavía responde «Invalid or expired reset token»: se traduce, no se enseña en inglés.
         setMsg(
-          data.message || 'El enlace ya no es válido. Pide uno nuevo desde «Recuperar contraseña».'
+          mensajeEnEspanol(
+            data.message,
+            'El enlace ya no es válido. Pide uno nuevo desde «Recuperar contraseña».'
+          )
         );
         return;
       }
-      setMsg(data.message || 'Listo. Tu contraseña quedó actualizada, ya puedes entrar.');
-      setTimeout(() => router.push('/login'), 1500);
+      // Éxito: el formulario ya no sirve (el enlace es de un solo uso); se muestra el siguiente paso.
+      setDone(true);
     } catch {
       setFailed(true);
       setMsg('No pudimos guardar la contraseña. Revisa tu conexión e inténtalo otra vez.');
@@ -48,10 +59,27 @@ function ResetForm() {
     }
   }
 
+  if (done) {
+    return (
+      <div className={styles.simpleCard}>
+        <h1>Contraseña actualizada</h1>
+        <p className={styles.sub} role="status">
+          Ya puedes entrar con tu contraseña nueva.
+        </p>
+        <Link href="/login" className={styles.primaryLink}>
+          Entrar
+        </Link>
+      </div>
+    );
+  }
+
   if (!token || !email) {
     return (
       <div className={styles.simpleCard}>
         <h1>Este enlace ya no es válido</h1>
+        <p className={styles.sub}>
+          Los enlaces para crear una contraseña duran poco y se usan una sola vez.
+        </p>
         <Link href="/login/forgot" className={styles.primaryLink}>
           Pedir otro enlace
         </Link>
@@ -60,7 +88,7 @@ function ResetForm() {
   }
 
   return (
-    <form className={styles.simpleCard} onSubmit={onSubmit}>
+    <form className={styles.simpleCard} onSubmit={onSubmit} noValidate>
       <h1>Crear contraseña nueva</h1>
       <Field id="reset-email" name="email" label="Correo" type="email" value={email} readOnly />
       <Field

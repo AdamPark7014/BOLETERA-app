@@ -1,6 +1,7 @@
-import { PageTitle, TicketState, formatEventDateTime, formatPrice } from '@boletera/ui';
+import { TicketState, formatEventDateTime, formatPrice } from '@boletera/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Crumbs } from '@/components/Crumbs';
 import { SiteHeader } from '@/components/SiteHeader';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import styles from './resale.module.scss';
@@ -66,19 +67,18 @@ export default async function ResalePage() {
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
-        <PageTitle
-          title="Reventa oficial"
-          actions={
-            <div className={styles.heroActions}>
-              <Link href="/resale/vender" className={styles.ghost}>
-                Vender mi boleto
-              </Link>
-              <Link href="/cuenta" className={styles.ghost}>
-                Mis boletos
-              </Link>
-            </div>
-          }
-        />
+        <Crumbs items={[{ label: 'Cartelera', href: '/' }, { label: 'Reventa oficial' }]} />
+        <header className={styles.head}>
+          <h1>Reventa oficial</h1>
+          <div className={styles.heroActions}>
+            <Link href="/resale/vender" className={styles.headAction}>
+              Vender mi boleto
+            </Link>
+            <Link href="/cuenta" className={styles.headAction}>
+              Mis boletos
+            </Link>
+          </div>
+        </header>
 
         <section aria-labelledby="resale-list-title">
           <div className={styles.sectionHead}>
@@ -112,7 +112,11 @@ export default async function ResalePage() {
               {listings.map((l) => {
                 const event = l.ticket?.event;
                 const when = event?.startsAt ? new Date(event.startsAt) : null;
-                const seat = [l.ticket?.section, l.ticket?.row, l.ticket?.seatNumber]
+                const seat = [
+                  l.ticket?.section,
+                  l.ticket?.row ? `Fila ${l.ticket.row}` : null,
+                  l.ticket?.seatNumber ? `Asiento ${l.ticket.seatNumber}` : null,
+                ]
                   .filter(Boolean)
                   .join(' · ');
                 // Precio final desde la lista: lo que se pide más el cargo por servicio.

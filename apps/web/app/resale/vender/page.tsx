@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Field, TicketButton, formatEventDateTime, formatTicketAmount } from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
+import { mensajeEnEspanol } from '@/lib/api-message';
 import styles from './vender.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -35,8 +36,10 @@ function resaleErrorMessage(status: number, raw?: string | string[]): string {
   if (/resale not allowed/i.test(message)) {
     return 'Este evento no permite reventa.';
   }
-  // Mensajes con acentos o eñes ya vienen en español desde el API.
-  if (message && /[áéíóúñ¿¡]/i.test(message)) return message;
+  // Lo que el API ya dice en español («El precio debe estar entre $390.00 y $780.00») pasa tal cual: antes solo
+  // pasaba si traía una vocal acentuada y el rango de precio salía como «No pudimos publicar el boleto».
+  const spanish = mensajeEnEspanol(message, '');
+  if (spanish) return spanish;
   if (status === 403) return 'Solo el dueño del boleto puede publicarlo en reventa.';
   return 'No pudimos publicar el boleto. Revisa el código y el precio.';
 }

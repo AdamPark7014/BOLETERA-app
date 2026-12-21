@@ -36,6 +36,10 @@ export default function ForgotPasswordPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
       });
+      if (res.status === 429) {
+        setMsg('Demasiados intentos. Espera un minuto e inténtalo otra vez.');
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       setMsg(
         typeof data.message === 'string' && /[áéíóúñ¿¡]/i.test(data.message)

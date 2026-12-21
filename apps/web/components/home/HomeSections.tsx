@@ -70,13 +70,15 @@ export function HomeHero({ event }: { event: CardEvent | null }) {
         >
           {event.title}
         </h1>
+        {/* Fecha y recinto en dos bloques que no se parten: en el teléfono quedan uno bajo el otro y en escritorio, en un renglón. */}
         <p className={styles.heroLine}>
-          {longWhen(event.startsAt)}
-          {/* El recinto no se parte («Arena / Monterrey» dejaba una palabra huérfana, revisión r16). */}
+          <span className={styles.heroWhen}>{longWhen(event.startsAt)}</span>
           {place ? (
-            <span style={place.length <= 28 ? { whiteSpace: 'nowrap' } : undefined}>
-              {' '}
-              · {place}
+            <span
+              className={styles.heroPlace}
+              style={place.length <= 28 ? { whiteSpace: 'nowrap' } : undefined}
+            >
+              {place}
             </span>
           ) : null}
         </p>

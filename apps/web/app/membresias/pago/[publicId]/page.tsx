@@ -80,7 +80,7 @@ export default function MembresiaPagoPage() {
       const data = (await res.json()) as CheckoutStatus;
       setCheckout(data);
       setLoadError(null);
-      if (data.status === 'COMPLETED') router.replace('/cuenta?membresia=activa');
+      if (data.status === 'COMPLETED') router.replace('/cuenta?tab=membresia&membresia=activa');
       return data;
     } catch (e) {
       setLoadError(networkError(e));

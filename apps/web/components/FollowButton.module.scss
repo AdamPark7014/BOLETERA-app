@@ -1,0 +1,51 @@
+.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 120px;
+  padding: 0 24px;
+  border: 1px solid var(--text);
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--ink);
+  font: var(--body);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  &.on {
+    background: transparent;
+    color: var(--text);
+    border-color: var(--line-strong, rgba(255, 255, 255, 0.32));
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gold, #d6b27a);
+    outline-offset: 2px;
+  }
+}
+
+.count {
+  color: var(--text-secondary);
+  font: var(--body-sm);
+}
+
+.error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--danger);
+  font: var(--body-sm);
+}

@@ -53,17 +53,38 @@ export default async function MembresiasPage() {
             <span>{state.message}</span>
           </div>
         ) : state.plans.length === 0 ? (
-          <div className={styles.emptyPlans}>
-            <p className={styles.emptyTitle}>Por ahora no hay planes a la venta</p>
+          <section className={styles.emptyPlans} aria-labelledby="sin-planes">
+            <div className={styles.emptyHead}>
+              <h2 id="sin-planes" className={styles.emptyTitle}>
+                Por ahora no hay planes a la venta
+              </h2>
+              <p className={styles.emptyLead}>
+                Cuando se abra uno lo verás aquí. Esto es lo que trae la membresía.
+              </p>
+            </div>
             <ul className={styles.emptyPerks}>
-              <li>Preventa antes que el público general</li>
-              <li>Beneficios en eventos seleccionados</li>
-              <li>Tus boletos y tu membresía en la misma cuenta</li>
+              <li>
+                <strong>Preventa</strong>
+                <span>Compra antes que el público general.</span>
+              </li>
+              <li>
+                <strong>Beneficios</strong>
+                <span>Ventajas en los eventos seleccionados.</span>
+              </li>
+              <li>
+                <strong>Todo en una cuenta</strong>
+                <span>Tus boletos y tu membresía juntos.</span>
+              </li>
             </ul>
-            <Link href="/" className={styles.emptyAction}>
-              Ver la cartelera
-            </Link>
-          </div>
+            <div className={styles.emptyActions}>
+              <Link href="/" className={styles.emptyAction}>
+                Ver la cartelera
+              </Link>
+              <Link href="/abonos" className={styles.emptyGhost}>
+                Ver abonos de temporada
+              </Link>
+            </div>
+          </section>
         ) : (
           <PlanesClient plans={state.plans} />
         )}

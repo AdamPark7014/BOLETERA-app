@@ -168,11 +168,30 @@
 }
 
 .heroLine {
+  display: flex;
+  flex-wrap: wrap;
   margin: 0;
   font-size: 16px;
   line-height: 1.45;
   color: rgba(255, 255, 255, 0.82);
-  max-width: 42ch;
+
+  // Antes `max-width: 42ch` partía «Domingo, 20 de diciembre, / 20:00 · Arena Monterrey» aunque cupiera (auditoría 20-12).
+  @include bt.phone {
+    flex-direction: column;
+  }
+}
+
+.heroWhen {
+  white-space: nowrap;
+}
+
+.heroPlace::before {
+  content: '·';
+  margin: 0 8px;
+
+  @include bt.phone {
+    content: none;
+  }
 }
 
 .heroActions {

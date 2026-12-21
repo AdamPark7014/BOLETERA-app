@@ -45,6 +45,28 @@
   }
 }
 
+// Migas de los listados que usan la cuadrícula de la cartelera (categoría, ciudad): esas páginas no traen el relleno
+// de `.page`, así que la miga se lo pone y recorta el espacio de arriba de la cuadrícula. Resultado: el título queda a la
+// misma altura (226 px en escritorio) que en Ciudades, Recintos y Artistas.
+.crumbLead {
+  padding-top: 40px;
+  margin-bottom: -66px;
+
+  // En el teléfono la miga es un «‹ Atrás» fuera del flujo: no ocupa lugar ni recorta nada.
+  @include bt.phone {
+    padding-top: 0;
+    margin-bottom: 0;
+  }
+}
+
+// Cuadrícula de la cartelera bajo una miga (categoría, ciudad): en teléfono sube 28 px para que el título quede a la
+// altura de los demás listados.
+.listMain > section {
+  @include bt.phone {
+    margin-top: -28px;
+  }
+}
+
 .hero {
   display: flex;
   flex-direction: column;

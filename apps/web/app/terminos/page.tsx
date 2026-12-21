@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalDraftNotice } from '@/components/LegalDraftNotice';
+import { Crumbs } from '@/components/Crumbs';
 import { SiteHeader } from '@/components/SiteHeader';
 import { hayDato, legal, pendientes, type ClaveLegal } from '@/lib/legal-datos';
 import { fetchTenantCurrent } from '@/lib/tenant';
@@ -38,6 +39,7 @@ export default async function TerminosPage() {
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
+        <Crumbs items={[{ label: 'Cartelera', href: '/' }, { label: 'Términos y condiciones' }]} />
         <h1>Términos y condiciones</h1>
         <p className={styles.updated}>Última actualización: diciembre de 2026</p>
 

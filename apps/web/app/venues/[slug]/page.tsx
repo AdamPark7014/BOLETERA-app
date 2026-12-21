@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { FollowButton } from '@/components/FollowButton';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import type { EventHit } from '@/components/EventDiscoveryPanel';
@@ -93,6 +94,7 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
             {venue.city}
             {venue.state ? `, ${venue.state}` : ''}
           </p>
+          <FollowButton kind="VENUE" targetId={venue.id} name={venue.name} />
         </header>
 
         <section className={styles.metaBlock} aria-label="Datos del recinto">

@@ -5,12 +5,13 @@
 
 .page {
   width: 100%;
-  max-width: 1442px;
+  // La misma columna de /login (832 px): recuperar y crear contraseña no estiran el campo a todo el ancho.
+  max-width: 832px;
   margin: 0 auto;
-  padding: 40px 56px 96px;
+  padding: 40px 56px 160px;
 
   @media (max-width: 720px) {
-    padding: 24px 16px 96px;
+    padding: 24px 16px 160px;
   }
 }
 
@@ -20,8 +21,8 @@
   gap: 24px;
 
   h1 {
-    @include bt.headline(56px);
-    line-height: 0.92;
+    @include bt.headline(40px);
+    line-height: 0.95;
     color: var(--text);
   }
 }

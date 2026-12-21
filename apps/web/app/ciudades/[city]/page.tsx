@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { Crumbs } from '@/components/Crumbs';
 import { SiteHeader } from '@/components/SiteHeader';
 import { EventGrid } from '@/components/home/EventGrid';
 import homeStyles from '@/components/home/home.module.scss';
+import hub from '@/app/hub.module.scss';
 import { api } from '@/lib/api';
 import type { EventHit } from '@/components/EventDiscoveryPanel';
 import { buildHubMetadata } from '@/lib/seo';
@@ -69,7 +71,15 @@ export default async function CiudadPage({ params }: { params: Promise<{ city: s
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <SiteHeader />
-      <main id="contenido" tabIndex={-1} className={homeStyles.wrap}>
+      <main id="contenido" tabIndex={-1} className={`${homeStyles.wrap} ${hub.listMain}`}>
+        <Crumbs
+          lead
+          items={[
+            { label: 'Cartelera', href: '/' },
+            { label: 'Ciudades', href: '/ciudades' },
+            { label: city },
+          ]}
+        />
         <EventGrid
           events={events}
           failed={failed}

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { Crumbs } from '@/components/Crumbs';
 import { SiteHeader } from '@/components/SiteHeader';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import styles from '../legal.module.scss';
@@ -18,6 +19,7 @@ export default function AyudaPage() {
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
+        <Crumbs items={[{ label: 'Cartelera', href: '/' }, { label: 'Ayuda' }]} />
         <h1>Ayuda</h1>
         <div className={styles.temas}>
           <details id="comprar" name="ayuda">

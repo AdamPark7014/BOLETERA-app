@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TicketButton, formatPrice } from '@boletera/ui';
-import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
+import { networkError } from '@/lib/api-errors';
+import { leerMensaje } from '@/lib/api-message';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import purchase from '@/components/purchase/purchase.module.scss';
 import styles from '../membresias/membresias.module.scss';
@@ -55,7 +56,7 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
   const [signedIn, setSignedIn] = useState(false);
   const [mine, setMine] = useState<MyPass[]>([]);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<ApiErrorInfo | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     const has = Boolean(getToken());
@@ -107,7 +108,7 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
         return;
       }
       if (!res.ok) {
-        setFailure(await readApiError(res, 'No se pudo iniciar la compra'));
+        setFailure(await leerMensaje(res, 'No pudimos iniciar la compra. Inténtalo de nuevo.'));
         return;
       }
       const checkout = (await res.json()) as SeasonCheckoutStatus;
@@ -117,7 +118,7 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
       }
       router.push(`/abonos/pago/${encodeURIComponent(checkout.publicId)}`);
     } catch (e) {
-      setFailure(networkError(e));
+      setFailure(networkError(e).message);
     } finally {
       setBusy(false);
     }
@@ -157,17 +158,38 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
       ) : null}
 
       {passes.length === 0 ? (
-        <div className={styles.emptyPlans}>
-          <p className={styles.emptyTitle}>Por ahora no hay abonos a la venta</p>
+        <section className={styles.emptyPlans} aria-labelledby="sin-abonos">
+          <div className={styles.emptyHead}>
+            <h2 id="sin-abonos" className={styles.emptyTitle}>
+              Por ahora no hay abonos a la venta
+            </h2>
+            <p className={styles.emptyLead}>
+              Cuando se abra una temporada la verás aquí. Esto es lo que trae un abono.
+            </p>
+          </div>
           <ul className={styles.emptyPerks}>
-            <li>Un solo pago por toda la temporada</li>
-            <li>El mismo lugar en cada función</li>
-            <li>Tus boletos de la temporada en tu cuenta</li>
+            <li>
+              <strong>Un solo pago</strong>
+              <span>Toda la temporada en una compra.</span>
+            </li>
+            <li>
+              <strong>Tu mismo lugar</strong>
+              <span>El mismo asiento en cada función.</span>
+            </li>
+            <li>
+              <strong>Todo en tu cuenta</strong>
+              <span>Los boletos de la temporada, juntos.</span>
+            </li>
           </ul>
-          <Link href="/" className={styles.emptyAction}>
-            Ver la cartelera
-          </Link>
-        </div>
+          <div className={styles.emptyActions}>
+            <Link href="/" className={styles.emptyAction}>
+              Ver la cartelera
+            </Link>
+            <Link href="/membresias" className={styles.emptyGhost}>
+              Ver membresías
+            </Link>
+          </div>
+        </section>
       ) : (
         <ul className={styles.plans} aria-label="Abonos">
           {passes.map((p) => (
@@ -187,8 +209,8 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
                   <span className={styles.planPrice}>{formatPrice(Number(p.price))}</span>
                 </span>
                 <span className={styles.planMeta}>
-                  Temporada {p.seasonLabel} · {p.eventCount}{' '}
-                  {p.eventCount === 1 ? 'función' : 'funciones'}
+                  {/^temporada/i.test(p.seasonLabel) ? p.seasonLabel : `Temporada ${p.seasonLabel}`}{' '}
+                  · {p.eventCount} {p.eventCount === 1 ? 'función' : 'funciones'}
                   {p.soldOut ? ' · Agotado' : ''}
                 </span>
                 {p.description ? <span className={styles.planText}>{p.description}</span> : null}
@@ -272,7 +294,7 @@ export function AbonosClient({ passes }: { passes: PublicPass[] }) {
           </div>
           {failure ? (
             <div className={purchase.error} role="alert">
-              <span>{failure.message}</span>
+              <span>{failure}</span>
             </div>
           ) : null}
         </section>

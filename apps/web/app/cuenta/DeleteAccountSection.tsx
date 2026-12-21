@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { mensajeEnEspanol } from '@/lib/api-message';
 import { authHeaders, clearSession } from '@/lib/auth';
 import styles from './delete-account.module.scss';
 
@@ -51,8 +52,11 @@ export function DeleteAccountSection() {
         );
         return;
       }
+      // Un fallo del servidor (500) llegaba en inglés («Internal server error»): se traduce y se dice qué hacer.
       setError(
-        typeof body.message === 'string' ? body.message : 'No se pudo eliminar. Inténtalo de nuevo.'
+        res.status >= 500
+          ? 'No pudimos eliminar tu cuenta por un problema de nuestro lado. Tus datos siguen intactos; inténtalo en unos minutos o escríbenos desde Ayuda.'
+          : mensajeEnEspanol(body.message, 'No pudimos eliminar tu cuenta. Inténtalo de nuevo.')
       );
     } catch {
       setError('Sin conexión. Inténtalo de nuevo.');

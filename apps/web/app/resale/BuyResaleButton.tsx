@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { API_BASE as API } from '@/lib/api';
-import { networkError, readApiError } from '@/lib/api-errors';
+import { networkError } from '@/lib/api-errors';
+import { leerMensaje } from '@/lib/api-message';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import styles from './resale.module.scss';
 
@@ -35,7 +36,9 @@ export function BuyResaleButton({ listingId, label }: { listingId: string; label
         return;
       }
       if (!res.ok) {
-        setError((await readApiError(res, 'No pudimos apartar este boleto')).message);
+        // El API ya explica el caso en español («Alguien más está pagando este boleto…», «No puedes comprar tu propio
+        // boleto»); readApiError convertía todo 409 en «Tus lugares ya no están reservados», que aquí no es cierto.
+        setError(await leerMensaje(res, 'No pudimos apartar este boleto. Inténtalo de nuevo.'));
         return;
       }
       const checkout = (await res.json()) as {

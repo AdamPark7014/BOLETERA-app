@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Field, TicketButton } from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
 import { saveSession } from '@/lib/auth';
+import { mensajeEnEspanol } from '@/lib/api-message';
 import own from './login.module.scss';
 import { CodeLogin } from './CodeLogin';
 import purchase from '@/components/purchase/purchase.module.scss';
@@ -69,22 +70,24 @@ export default function LoginPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(
+        // El mensaje del servidor ya viene en español («Ese correo ya tiene cuenta. Entra con tu contraseña.»);
+        // solo el 401 de entrar se reemplaza por el texto de siempre.
+        setError(
           res.status === 401
             ? 'Correo o contraseña incorrectos.'
-            : typeof data.message === 'string' && /[áéíóúñ¿¡]/i.test(data.message)
-              ? data.message
-              : 'No se guardó. Revisa la conexión.'
+            : res.status === 429
+              ? 'Demasiados intentos. Espera un minuto e inténtalo otra vez.'
+              : mensajeEnEspanol(
+                  data.message,
+                  'No pudimos completar la solicitud. Inténtalo de nuevo.'
+                )
         );
+        return;
       }
       saveSession(data.accessToken, data.user);
       router.push(nextTarget());
-    } catch (err) {
-      setError(
-        err instanceof Error && /[áéíóúñ¿¡]/i.test(err.message)
-          ? err.message
-          : 'No se guardó. Revisa la conexión.'
-      );
+    } catch {
+      setError('No pudimos conectarnos. Revisa tu conexión e inténtalo otra vez.');
     } finally {
       setLoading(false);
     }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { FollowButton } from '@/components/FollowButton';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import type { EventHit } from '@/components/EventDiscoveryPanel';
@@ -18,6 +19,8 @@ import styles from '../artistas.module.scss';
 export const revalidate = 30;
 
 type ArtistDetail = {
+  /** El API todavía no lo manda en la ficha (lo quita a propósito): sin él no se pinta «Seguir». */
+  id?: string;
   name: string;
   slug: string;
   bio?: string | null;
@@ -116,6 +119,9 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
           <div className={hub.hero}>
             <h1>{artist.name}</h1>
             {artist.genre ? <p>{artist.genre}</p> : null}
+            {artist.id ? (
+              <FollowButton kind="ARTIST" targetId={artist.id} name={artist.name} />
+            ) : null}
           </div>
         </header>
 

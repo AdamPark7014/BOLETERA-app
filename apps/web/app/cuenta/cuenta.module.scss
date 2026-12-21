@@ -404,6 +404,33 @@
   }
 }
 
+.subTitle {
+  margin: 32px 0 4px;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.checkRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text-secondary);
+  font: var(--body-sm);
+  cursor: pointer;
+
+  input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--gold, #d6b27a);
+  }
+}
+
 .fieldLabel {
   color: var(--text-secondary);
   font: var(--caption);

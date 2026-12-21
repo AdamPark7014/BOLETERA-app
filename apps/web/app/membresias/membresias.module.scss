@@ -137,7 +137,8 @@
 
 .hero {
   position: relative;
-  min-height: 360px;
+  // 360 px de portada para decir una línea empujaban los planes bajo el pliegue (auditoría 20-12): 240 y 160 en teléfono.
+  min-height: 240px;
   display: flex;
   align-items: flex-end;
   border: 1px solid var(--line);
@@ -174,8 +175,14 @@
 }
 
 .heroTitle {
-  @include bt.headline(96px);
+  @include bt.headline(72px);
   line-height: 0.95;
+}
+
+.hero {
+  @include bt.phone {
+    min-height: 168px;
+  }
 }
 
 .heroLead {
@@ -240,49 +247,100 @@
   white-space: nowrap;
 }
 
-/* Sin planes a la venta (revisor r3: «héroe de 360 pt para decir que no hay planes»): tarjeta corta con lo que trae
-   la membresía y un camino de salida. En el teléfono el héroe baja a 160 px. */
+/* Sin planes a la venta (revisor r3 y auditoría 20-12: «se ve pobre»): título, qué trae la membresía en tres fichas
+   con su marca dorada y dos caminos de salida. */
 .emptyPlans {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 20px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
+  gap: 24px;
+  padding: 28px;
+  border-radius: 20px;
   background: var(--card);
+
+  @include bt.phone {
+    padding: 20px;
+    gap: 20px;
+  }
+}
+
+.emptyHead {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .emptyTitle {
   margin: 0;
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 600;
 }
 
+.emptyLead {
+  margin: 0;
+  color: var(--text-secondary);
+  font: var(--body);
+}
+
 .emptyPerks {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--text-secondary);
-  font-size: 15px;
+
+  @include bt.phone {
+    grid-template-columns: 1fr;
+  }
 
   li {
     display: flex;
-    gap: 10px;
-    align-items: baseline;
+    flex-direction: column;
+    gap: 6px;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--ink-raised, rgba(255, 255, 255, 0.04));
+    box-shadow: inset 0 0 0 1px var(--line);
   }
 
   li::before {
     content: '';
-    flex: none;
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
+    width: 28px;
+    height: 3px;
+    margin-bottom: 6px;
+    border-radius: 2px;
     background: var(--bt-pro-gold, #d6b27a);
-    transform: translateY(-2px);
   }
+
+  strong {
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  span {
+    color: var(--text-secondary);
+    font: var(--body-sm);
+  }
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.emptyGhost {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--line-strong, rgba(255, 255, 255, 0.24));
+  border-radius: 999px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .emptyAction {

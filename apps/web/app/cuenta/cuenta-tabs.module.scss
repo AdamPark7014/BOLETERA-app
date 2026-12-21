@@ -6,6 +6,19 @@
   gap: 8px;
   border-bottom: 1px solid var(--line);
   padding-bottom: 8px;
+
+  // Teléfono: las cinco pestañas se desplazan en un solo renglón (antes partían en dos filas y empujaban el contenido).
+  @include bt.phone {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -16px;
+    padding-inline: 16px;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
 }
 
 .cuentaTab {
@@ -17,6 +30,8 @@
   color: var(--text-secondary);
   font: inherit;
   font-weight: 600;
+  white-space: nowrap;
+  flex: none;
   cursor: pointer;
 
   &[aria-selected='true'] {

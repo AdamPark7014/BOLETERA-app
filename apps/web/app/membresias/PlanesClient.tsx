@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { TicketButton } from '@boletera/ui';
-import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
+import { networkError } from '@/lib/api-errors';
+import { leerMensaje } from '@/lib/api-message';
 import { authHeaders, clearSession, getToken } from '@/lib/auth';
 import purchase from '@/components/purchase/purchase.module.scss';
 import styles from './membresias.module.scss';
@@ -38,7 +39,7 @@ export function PlanesClient({ plans }: { plans: PublicPlan[] }) {
   const [offered, setOffered] = useState<MethodId[]>(['CARD', 'SPEI', 'OXXO']);
   const [signedIn, setSignedIn] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<ApiErrorInfo | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     setSignedIn(Boolean(getToken()));
@@ -82,7 +83,9 @@ export function PlanesClient({ plans }: { plans: PublicPlan[] }) {
         return;
       }
       if (!res.ok) {
-        setFailure(await readApiError(res, 'No se pudo iniciar la compra'));
+        // «Ya tienes este plan vigente hasta…» llega en español con 409: readApiError lo cambiaba por el aviso de
+        // asientos apartados de la compra de boletos.
+        setFailure(await leerMensaje(res, 'No pudimos iniciar la compra. Inténtalo de nuevo.'));
         return;
       }
       const checkout = (await res.json()) as CheckoutStatus;
@@ -93,7 +96,7 @@ export function PlanesClient({ plans }: { plans: PublicPlan[] }) {
       }
       router.push(`/membresias/pago/${encodeURIComponent(checkout.publicId)}`);
     } catch (e) {
-      setFailure(networkError(e));
+      setFailure(networkError(e).message);
     } finally {
       setBusy(false);
     }
@@ -168,7 +171,7 @@ export function PlanesClient({ plans }: { plans: PublicPlan[] }) {
           </div>
           {failure ? (
             <div className={purchase.error} role="alert">
-              <span>{failure.message}</span>
+              <span>{failure}</span>
             </div>
           ) : null}
         </section>

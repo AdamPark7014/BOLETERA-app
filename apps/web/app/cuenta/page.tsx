@@ -30,6 +30,9 @@ import styles from './cuenta.module.scss';
 import tabStyles from './cuenta-tabs.module.scss';
 import { ResendTicketButton } from '@/app/orders/[publicId]/ResendTicketButton';
 import { MySalesSection } from './MySalesSection';
+import { MyDataSection } from './MyDataSection';
+import { FollowingSection } from './FollowingSection';
+import { leerMensaje, mensajeEnEspanol } from '@/lib/api-message';
 import { DeleteAccountSection } from './DeleteAccountSection';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -80,8 +83,32 @@ type TransferRow = {
   transferCode: string;
   toEmail: string;
   status: string;
+  /** `sent`: la hice yo; `received`: me la mandaron a mi correo. */
+  direction?: 'sent' | 'received';
   ticket: { code: string; event: { title: string } };
 };
+
+/** Estados de una transferencia en español: el API devuelve constantes en inglés. */
+const TRANSFER_STATUS_LABEL: Record<string, string> = {
+  PENDING: 'Esperando que la acepten',
+  ACCEPTED: 'Aceptada',
+  CANCELLED: 'Cancelada',
+  EXPIRED: 'Vencida',
+};
+
+/** «Nivel 300 · Fila A · Asiento 17» a partir de lo que traiga el boleto; sin lugar, «Entrada general». */
+function seatLabel(t: {
+  section?: string | null;
+  row?: string | null;
+  seatNumber?: string | null;
+}): string {
+  const parts = [
+    t.section || null,
+    t.row ? `Fila ${t.row}` : null,
+    t.seatNumber ? `Asiento ${t.seatNumber}` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'Entrada general';
+}
 
 /** Etiquetas de estado en español: la API devuelve constantes en inglés. */
 const ORDER_STATUS_LABEL: Record<string, string> = {
@@ -264,7 +291,10 @@ export default function CuentaPage() {
           sent?: TransferRow[];
           received?: TransferRow[];
         };
-        setTransfers([...(t.sent ?? []), ...(t.received ?? [])]);
+        setTransfers([
+          ...(t.sent ?? []).map((x) => ({ ...x, direction: 'sent' as const })),
+          ...(t.received ?? []).map((x) => ({ ...x, direction: 'received' as const })),
+        ]);
       } else {
         setTransfers([]);
       }
@@ -440,7 +470,13 @@ export default function CuentaPage() {
     });
     if (handleAuthFailure(res)) return;
     if (!res.ok) {
-      showToast('err', 'No se pudo aceptar la transferencia. Revisa que el código sea correcto.');
+      showToast(
+        'err',
+        await leerMensaje(
+          res,
+          'No pudimos aceptar la transferencia. Revisa que el código sea correcto.'
+        )
+      );
       return;
     }
     setTransferCode('');
@@ -458,7 +494,10 @@ export default function CuentaPage() {
     });
     if (handleAuthFailure(res)) return;
     if (!res.ok) {
-      showToast('err', 'No se pudo iniciar la transferencia. Inténtalo de nuevo.');
+      showToast(
+        'err',
+        await leerMensaje(res, 'No pudimos enviar la transferencia. Inténtalo de nuevo.')
+      );
       return;
     }
     setTransferForm({ ticketId: '', toEmail: '', message: '' });
@@ -484,7 +523,10 @@ export default function CuentaPage() {
       if (handleAuthFailure(res)) return;
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showToast('err', data.message || 'No se pudo solicitar la factura. Inténtalo más tarde.');
+        showToast(
+          'err',
+          mensajeEnEspanol(data.message, 'No pudimos pedir la factura. Inténtalo más tarde.')
+        );
         return;
       }
       showToast('ok', data.sandbox ? `CFDI de prueba: ${data.uuid}` : `CFDI: ${data.uuid}`);
@@ -494,7 +536,25 @@ export default function CuentaPage() {
     }
   }
 
+  async function cancelTransfer(id: string) {
+    const res = await fetch(`${API}/tickets/transfer/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST',
+      headers: { ...authHeaders() },
+    });
+    if (handleAuthFailure(res)) return;
+    if (!res.ok) {
+      showToast(
+        'err',
+        await leerMensaje(res, 'No pudimos cancelar la transferencia. Inténtalo de nuevo.')
+      );
+      return;
+    }
+    showToast('ok', 'Transferencia cancelada. El boleto sigue siendo tuyo.');
+    void reload();
+  }
+
   function logout() {
+    // El token no tiene estado en el servidor (`POST /auth/logout` solo responde ok): salir es borrarlo aquí.
     clearSession();
     router.push('/');
   }
@@ -532,7 +592,7 @@ export default function CuentaPage() {
               aria-expanded={showTools}
               aria-controls="cuenta-tools"
             >
-              {showTools ? 'Ocultar herramientas' : 'Transferencias y factura'}
+              {showTools ? 'Ocultar transferir y factura' : 'Transferir boleto o pedir factura'}
             </button>
             <button type="button" className={styles.browse} onClick={logout}>
               Cerrar sesión
@@ -549,10 +609,7 @@ export default function CuentaPage() {
                 role="tab"
                 className={tabStyles.cuentaTab}
                 aria-selected={tab === item.id}
-                onClick={() => {
-                  setTab(item.id);
-                  if (item.id === 'datos') setShowTools(true);
-                }}
+                onClick={() => setTab(item.id)}
               >
                 {item.label}
               </button>
@@ -759,9 +816,10 @@ export default function CuentaPage() {
 
             {tab === 'proximos' ? (
               <section className={styles.wallet} aria-labelledby="wallet-title">
-                <div className={styles.walletHead}>
-                  <h2 id="wallet-title">Próximos</h2>
-                </div>
+                {/* Ya lo dice la pestaña «Próximos»: el título queda para lectores de pantalla. */}
+                <h2 id="wallet-title" className={styles.srOnly}>
+                  Próximos boletos
+                </h2>
 
                 {state === 'loading' && (
                   <p className={styles.loading} role="status">
@@ -885,7 +943,13 @@ export default function CuentaPage() {
               </section>
             ) : null}
 
-            <div id="cuenta-tools" className={styles.tools} hidden={tab !== 'datos' && !showTools}>
+            {state === 'ready' && tab === 'proximos' ? <FollowingSection /> : null}
+
+            {tab === 'datos' ? (
+              <MyDataSection user={user} onUserChange={(next) => setUser(next)} />
+            ) : null}
+
+            <div id="cuenta-tools" className={styles.tools} hidden={!showTools}>
               {transferCode && (
                 <section className={styles.section}>
                   <h2>Aceptar boleto</h2>
@@ -917,7 +981,7 @@ export default function CuentaPage() {
                           aria-pressed={transferForm.ticketId === t.id}
                           onClick={() => setTransferForm({ ...transferForm, ticketId: t.id })}
                         >
-                          {t.code} · {t.eventTitle}
+                          {t.eventTitle} · {seatLabel(t)}
                         </button>
                       ))}
                     </div>
@@ -946,7 +1010,7 @@ export default function CuentaPage() {
               </section>
 
               <section className={styles.section}>
-                <h2>Factura CFDI (entorno de pruebas)</h2>
+                <h2>Pedir factura</h2>
                 {completedOrders.length === 0 ? (
                   <p className={styles.hint}>
                     Cuando tengas una orden pagada podrás pedir su factura desde aquí.
@@ -954,7 +1018,7 @@ export default function CuentaPage() {
                 ) : (
                   <>
                     <p className={styles.hint}>
-                      Solicita el timbrado de prueba para una orden ya pagada.
+                      Elige una compra pagada y escribe los datos fiscales de quien factura.
                     </p>
                     <form onSubmit={requestCfdi} className={styles.formStack}>
                       <label htmlFor="cfdi-order" className={styles.fieldLabel}>
@@ -969,11 +1033,14 @@ export default function CuentaPage() {
                         <option value="">Selecciona una orden pagada</option>
                         {completedOrders.map((o) => (
                           <option key={o.publicId} value={o.publicId}>
-                            {o.event.title} · {o.publicId}
+                            {o.event.title} · {formatMoney(o.totalAmount, o.currency ?? 'MXN')} ·{' '}
+                            {new Date(o.createdAt).toLocaleDateString('es-MX', {
+                              day: 'numeric',
+                              month: 'short',
+                            })}
                           </option>
                         ))}
                       </select>
-                      <p>Uso CFDI G03. Tipo I. Timbrado de prueba.</p>
                       <Field
                         label="RFC"
                         value={cfdiForm.rfc}
@@ -989,7 +1056,7 @@ export default function CuentaPage() {
                         required
                       />
                       <TicketButton type="submit" variant="secondary" disabled={cfdiBusy}>
-                        {cfdiBusy ? 'Pedir factura' : 'Pedir factura'}
+                        {cfdiBusy ? 'Pidiendo factura…' : 'Pedir factura'}
                       </TicketButton>
                     </form>
                   </>
@@ -1001,12 +1068,27 @@ export default function CuentaPage() {
                   <h2>Mis transferencias</h2>
                   <ul className={styles.list}>
                     {transfers.map((t) => (
-                      <li key={t.id}>
-                        <strong>{t.ticket.event.title}</strong> → {t.toEmail}
+                      <li key={`${t.direction ?? 'x'}-${t.id}`}>
+                        <strong>{t.ticket.event.title}</strong>
                         <br />
                         <small>
-                          Código {t.transferCode} · {t.status}
+                          {t.direction === 'received' ? 'Te la enviaron' : `Enviada a ${t.toEmail}`}{' '}
+                          · {TRANSFER_STATUS_LABEL[t.status] ?? 'En proceso'}
+                          {t.direction !== 'received' && t.status === 'PENDING'
+                            ? ` · Código ${t.transferCode}`
+                            : ''}
                         </small>
+                        {t.direction !== 'received' && t.status === 'PENDING' ? (
+                          <div className={styles.orderLinks}>
+                            <button
+                              type="button"
+                              className={styles.retry}
+                              onClick={() => void cancelTransfer(t.id)}
+                            >
+                              Cancelar transferencia
+                            </button>
+                          </div>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -1055,7 +1137,7 @@ export default function CuentaPage() {
                 </ul>
               </section>
             )}
-            {state === 'ready' ? <DeleteAccountSection /> : null}
+            {state === 'ready' && tab === 'datos' ? <DeleteAccountSection /> : null}
           </>
         )}
       </main>

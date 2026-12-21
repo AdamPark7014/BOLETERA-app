@@ -56,3 +56,18 @@ export function noIndexMetadata(title: string): Metadata {
     robots: { index: false, follow: false },
   };
 }
+
+/**
+ * Título de pestaña «<título> | <tienda>» para pantallas privadas o de formulario (entrar, pago, buscar…).
+ * Sin él, esas páginas heredaban «Black Ticket | Boletos oficiales» y en el historial parecían la portada.
+ */
+export async function pageTitleMetadata(
+  title: string,
+  options?: { index?: boolean }
+): Promise<Metadata> {
+  const tenant = await fetchTenantCurrent();
+  const full = title.includes(tenant.name) ? title : `${title} | ${tenant.name}`;
+  return options?.index
+    ? { title: full }
+    : { title: full, robots: { index: false, follow: false } };
+}

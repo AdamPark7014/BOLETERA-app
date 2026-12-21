@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalDraftNotice } from '@/components/LegalDraftNotice';
+import { Crumbs } from '@/components/Crumbs';
 import { SiteHeader } from '@/components/SiteHeader';
 import { legal, pendientes, type ClaveLegal } from '@/lib/legal-datos';
 import { fetchTenantCurrent } from '@/lib/tenant';
@@ -30,6 +31,7 @@ export default async function EliminarCuentaPage() {
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
+        <Crumbs items={[{ label: 'Cartelera', href: '/' }, { label: 'Eliminar mi cuenta' }]} />
         <h1>Eliminar mi cuenta</h1>
         <p className={styles.updated}>
           Cómo borrar tu cuenta de {marca} y tus datos personales. Es inmediato y no tiene costo.

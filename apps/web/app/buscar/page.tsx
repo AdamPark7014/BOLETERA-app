@@ -34,7 +34,10 @@ function BuscarInner() {
   const [understood, setUnderstood] = useState('');
   const [results, setResults] = useState<Hit[]>([]);
   const [alternatives, setAlternatives] = useState<Hit[]>([]);
-  const [state, setState] = useState<'idle' | 'loading' | 'empty' | 'error' | 'ready'>('idle');
+  const [state, setState] = useState<'idle' | 'loading' | 'empty' | 'error' | 'ready'>(
+    initialQ.trim().length >= 2 ? 'loading' : 'idle'
+  );
+  const [tooShort, setTooShort] = useState(false);
 
   useEffect(() => {
     fetch(`${API}/discovery/facets`)
@@ -48,6 +51,8 @@ function BuscarInner() {
   const run = useCallback(async (query: string, cityName: string) => {
     setQ(query);
     setCity(cityName);
+    // Una letra no busca nada: antes la caja se quedaba muda; ahora dice por qué.
+    setTooShort(query.trim().length > 0 && query.trim().length < 2);
     if (query.trim().length < 2) {
       setState('idle');
       setResults([]);
@@ -170,7 +175,16 @@ function BuscarInner() {
           </div>
         ) : null}
 
-        {state === 'loading' ? <p className={styles.meta}>Buscando…</p> : null}
+        {tooShort ? (
+          <p className={styles.meta} role="status">
+            Escribe al menos 2 letras para buscar.
+          </p>
+        ) : null}
+        {state === 'loading' ? (
+          <p className={styles.meta} role="status">
+            Buscando…
+          </p>
+        ) : null}
         {state === 'error' ? (
           <p className={styles.meta} role="alert">
             No se pudo buscar. Intenta de nuevo.
@@ -232,8 +246,13 @@ function BuscarInner() {
           </nav>
         ) : null}
 
-        {/* «Recomendado» repetía las mismas sugerencias cuando no hubo resultados exactos (revisor r4). */}
-        {results.length === 0 && alternatives.length > 0 ? null : <RecommendedForYou />}
+        {/* «Recomendado» solo cuando no hay una búsqueda con respuesta: debajo de los resultados repetía eventos
+            ya vistos y alargaba la página (revisor r4 y auditoría 20-12). */}
+        {state === 'idle' ||
+        state === 'error' ||
+        (state === 'empty' && alternatives.length === 0) ? (
+          <RecommendedForYou />
+        ) : null}
       </main>
     </>
   );
