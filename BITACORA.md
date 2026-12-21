@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 21-12-2026, 12:11 (México) · claude-code (panel web v5) · «Editar evento», siguiente versión (`9c7f08a5`): cabecera compacta, pantallas bajas, textos de Publicar y cuadro del cupo; en main, sin desplegar y sin probar en navegador todavía
+
+- **Pedido de la coordinación (al ver las hojas de la prueba anterior):** cabecera de teléfono demasiado alta, 844×390 sin espacio para campos, foto que no sale, aviso de canales que manda a una pestaña inexistente, avisos de plano en lenguaje técnico y «Igualar cupo» sin avisar de los números. Se programó sin navegador; la web publicada quedó congelada en `b33ad893` y este commit va en la siguiente versión.
+- **Qué cambió (solo `apps/admin/.../events/[id]/edit/`: `CabezaEdicion.tsx`, `PublicarPanel.tsx`, `edit-sections.module.scss`; sin tocar la API):**
+  - Teléfono (≤720 px): miniatura de 56 px junto al título (2 líneas) y el estado; fecha y recinto en un renglón; «Volver» y «Duplicar» en una fila (las palabras «al evento» y «evento» se quitan de la vista y siguen en el nombre accesible).
+  - Pantallas bajas (≤1100 de ancho y ≤500 de alto, 844×390): la cabecera es un renglón que se va con el desplazamiento; la barra de guardar queda en un botón cuando no hay nada que decir.
+  - Publicar: «Canales» se nombra como lo que es, una sección del menú del evento (`?seccion=canales`), no una pestaña de Editar; los avisos del plano dicen «N detalles por revisar en el plano» y «El plano del recinto todavía no está publicado»; todo reescrito en el panel por `check.id`, sin cambiar el API.
+  - «Igualar cupo al mapa» abre un cuadro con «Ahora 738 → Quedaría 5,634» (números leídos del aviso del servidor) y la salida de dejar el cupo y explicarlo en Datos; «Cancelar» lleva el foco.
+- **Foto del evento que no se veía (diagnóstico, no es error del código de la pantalla):** el `apps/api/dist` compilado del 20-12 21:09 no trae el módulo `event-art`, así que `GET /media/art/:set/:file` no existe y `EventoArte` cae al ícono. El :4000 compartido parece correr ese mismo build viejo (también da 404 en la tienda :3040). Pendiente: comprobarlo con un API compilado de main en el siguiente turno de navegador.
+- **Verificación:** tsc 0 errores; pruebas del admin 189/189; prettier limpio; la hoja de estilos compila. Sin navegador en esta ronda: pendiente comprobar 390, 844×390, 820, el cuadro del cupo y que la foto cargue.
+- **Paridad:** Web hecho (pendiente de ver en navegador) · API no aplica (sin cambios) · Android no aplica · iOS no aplica («Editar evento» no existe en las apps).
+
 ## 21-12-2026, 12:10 (México) · claude-code (iPhone administración v4, rótulos del plano) · Rótulos del plano EMPUJADOS a main (`00537595`) y metidos en la compilación final; láminas de propuesta de iPad (Hoy, Eventos, Órdenes) listas para tu visto bueno
 
 - **Aviso de la coordinación (vía ab40e664f472b4abf y a38842ce660049ad9):** los rótulos entran solo si ya están listos y revisados; a38842ce660049ad9 lanza un solo `ios-build` con el SHA final. Estaban listos: commit `00537595` con ruta explícita (solo `UI/Recintos/RecintoLienzoView.swift`, `UI/Recintos/RotulosDeZona.swift` y `BlackTicketTests/V4RecRotulosTests.swift`) y push fast-forward; a38842ce660049ad9 lo avisó con SHA y notas. El `ios-build` 50864472474 salió sobre `5da4ce64`, que ya lo incluye. La 50859040372 (sobre `09fae20e`) terminó en verde.
