@@ -55,6 +55,12 @@ import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.comun.inicialesDe
+import mx.boletera.mobile.ui.v4.V4AvatarIniciales
+import mx.boletera.mobile.ui.v4.V4CampoBusqueda
+import mx.boletera.mobile.ui.v4.V4ChipFiltro
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4Piel
+import mx.boletera.mobile.ui.v4.v4MatizDe
 
 /** Cuántas órdenes recientes se juntan para armar el directorio: 4 páginas del API. Más allá, se busca por nombre, correo o folio. */
 private const val PAGINAS_DE_COMPRADORES = 4
@@ -98,25 +104,24 @@ internal fun CompradoresPantalla(
         ResultadoDeCompradores(todas, hayMas)
     }
 
+    V4Piel {
     PullTodo(refrescando = carga.refrescando, alJalar = { alcance.launch { carga.cargar(conIndicador = true) } }, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Esp.Margen, end = Esp.Margen, bottom = Esp.L),
+            contentPadding = PaddingValues(start = V4Dim.Pad, end = V4Dim.Pad, bottom = Esp.L),
             verticalArrangement = Arrangement.spacedBy(Esp.S),
         ) {
             item(key = "cabecera") {
                 Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
                     cabecera()
-                    CampoBT(
+                    V4CampoBusqueda(
                         valor = texto,
                         onCambio = { texto = it },
-                        etiqueta = "Nombre, correo o folio",
-                        teclado = KeyboardOptions(imeAction = ImeAction.Search),
-                        acciones = KeyboardActions(onSearch = { buscado = texto.trim() }),
-                        iconoInicial = Icons.Outlined.Search,
+                        pista = "Nombre, correo o folio",
+                        onBuscar = { buscado = texto.trim() },
                     )
-                    FilaDeChips {
-                        OrdenDeCompradores.entries.forEach { o -> ChipFiltro(o.etiqueta, activo = o == orden, onClick = { orden = o }) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OrdenDeCompradores.entries.forEach { o -> V4ChipFiltro(o.etiqueta, activo = o == orden, onClick = { orden = o }) }
                     }
                 }
             }
@@ -174,6 +179,7 @@ internal fun CompradoresPantalla(
             }
         }
     }
+    }
     val elegido = (carga.estado as? EstadoCarga.Listo)?.dato?.let { agruparCompradores(it.ordenes, orden).compradores.firstOrNull { c -> c.clave == abierto } }
     if (elegido != null) {
         // Una hoja a la vez: la orden toma el lugar del comprador (no se apila encima) y al cerrarla se vuelve a él.
@@ -194,11 +200,13 @@ private fun FilaDeComprador(c: Comprador, onClick: () -> Unit) {
     val piel = LocalPiel.current
     Carta(Modifier.clickable(role = Role.Button, onClick = onClick)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            mx.boletera.mobile.ui.comun.AvatarBT(inicialesDe(c.nombre, c.correo), piel.acento, Modifier.padding(end = Esp.M), tamano = 44.dp, tamanoLetra = 16.sp)
+            // El mismo avatar que en Órdenes: iniciales sobre el color del evento de su última compra.
+            val clave = c.ordenesRecientes.firstOrNull()?.let { it.eventoId ?: it.evento }?.takeIf { it.isNotBlank() } ?: c.titulo
+            V4AvatarIniciales(inicialesDe(c.nombre, c.correo), v4MatizDe(clave), Modifier.padding(end = Esp.M), tam = 44.dp)
             Column(Modifier.weight(1f).padding(end = Esp.S)) {
                 Texto(c.titulo, peso = FontWeight.SemiBold, maxLineas = 1)
                 c.correo?.let { if (c.titulo != it) Texto(it, tam = 14.sp, color = piel.tintaSuave, maxLineas = 1) }
-                val ultima = FormatoEquipo.fechaHora(c.ultimaCompra)
+                val ultima = FormatoEquipo.fechaHora24(c.ultimaCompra)
                 Texto(
                     listOfNotNull(cuantos(c.ordenes.size, "orden", "órdenes"), c.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }, ultima.takeIf { it.isNotBlank() }).joinToString(" · "),
                     tam = 12.sp,
@@ -272,7 +280,7 @@ private fun HojaDeComprador(
                 Row(Modifier.fillMaxWidth().padding(top = Esp.S), horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalAlignment = Alignment.CenterVertically) {
                     Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado))
                     Texto(
-                        listOfNotNull(FormatoEquipo.fechaHora(o.creada).ifBlank { null }, etiquetaCanal(o.canal).ifBlank { null }, o.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }).joinToString(" · "),
+                        listOfNotNull(FormatoEquipo.fechaHora24(o.creada).ifBlank { null }, etiquetaCanal(o.canal).ifBlank { null }, o.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }).joinToString(" · "),
                         tam = 12.sp,
                         color = piel.tintaSuave,
                         maxLineas = 2,

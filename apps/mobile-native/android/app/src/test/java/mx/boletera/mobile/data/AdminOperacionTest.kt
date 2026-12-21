@@ -100,7 +100,7 @@ class AdminOperacionTest {
         assertNull(deltaDeHoy(tablero(ventas = 0.0, ayer = 0.0, ordenes = 0)))
         val primero = deltaDeHoy(tablero(ventas = 900.0, ayer = 0.0, ordenes = 2))!!
         assertEquals(SentidoDelta.SUBE, primero.sentido)
-        assertTrue(primero.contexto.contains("no hubo ventas"))
+        assertEquals("Ayer a esta hora no había ventas", primero.texto)
     }
 
     @Test

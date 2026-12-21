@@ -53,12 +53,12 @@ class AdminEventosTest {
         assertFalse(FechaLocal.esValida("2027-02-29T00:00"))
     }
 
-    @Test fun `la etiqueta dice el dia de la semana y la hora en a m y p m`() {
-        assertEquals("dom 14 mar 2027 · 8:00 p. m.", FechaLocal.etiqueta("2027-03-14T20:00"))
-        assertEquals("lun 1 ene 2029 · 12:05 a. m.", FechaLocal.etiqueta("2029-01-01T00:05"))
+    @Test fun `la etiqueta dice el dia de la semana y la hora en 24 h`() {
+        assertEquals("dom 14 mar 2027 · 20:00", FechaLocal.etiqueta("2027-03-14T20:00"))
+        assertEquals("lun 1 ene 2029 · 00:05", FechaLocal.etiqueta("2029-01-01T00:05"))
         assertEquals("", FechaLocal.etiqueta("nada"))
         assertEquals("dom 14 mar", FechaLocal.etiquetaDelDia("2027-03-14T20:00"))
-        assertEquals("8:00 p. m.", FechaLocal.etiquetaDeLaHora("2027-03-14T20:00"))
+        assertEquals("20:00", FechaLocal.etiquetaDeLaHora("2027-03-14T20:00"))
     }
 
     @Test fun `sumar minutos y dias cruza el fin de mes y de año`() {

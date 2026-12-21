@@ -158,7 +158,7 @@ private fun ListaDeEquipo(
             DatosFila(
                 titulo = inv.correo,
                 icono = Ph.EnvelopeSimple,
-                subtitulo = etiquetaRolDeEquipo(inv.rol) + (inv.vence?.let { " · vence ${FormatoEquipo.fechaEvento(it)}" } ?: ""),
+                subtitulo = etiquetaRolDeEquipo(inv.rol) + (inv.vence?.let { " · vence ${FormatoEquipo.fechaEvento24(it)}" } ?: ""),
                 // Solo quien gestiona puede cancelar una invitación: a quien solo mira, la fila no le abre nada.
                 chevron = gestiona,
                 onClick = if (gestiona) ({ revocando = inv }) else null,
@@ -208,7 +208,7 @@ private fun DetalleDePersona(
         FilaDato("Rol", etiquetaRolDeEquipo(m.rol))
         FilaDato("Correo", m.correo)
         FilaDato("Estado", if (m.activo) "Activo" else "Dado de baja", colorValor = if (m.activo) piel.exito else piel.tintaSuave)
-        FilaDato("Último acceso", m.ultimoAcceso?.let { FormatoEquipo.fechaHora(it) } ?: "Nunca ha entrado")
+        FilaDato("Último acceso", m.ultimoAcceso?.let { FormatoEquipo.fechaHora24(it) } ?: "Nunca ha entrado")
     }
     MensajesDeAccion(accion)
     if (motivo != null) {

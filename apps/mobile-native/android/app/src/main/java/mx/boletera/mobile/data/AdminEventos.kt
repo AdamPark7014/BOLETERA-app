@@ -55,10 +55,10 @@ object FechaLocal {
     /** 0 = domingo … 6 = sábado. */
     fun diaDeLaSemana(m: MomentoLocal): Int = GregorianCalendar(m.anio, m.mes - 1, m.dia).get(Calendar.DAY_OF_WEEK) - 1
 
-    /** «sáb 14 mar 2027 · 8:00 p. m.»; vacío si el texto no es una fecha. */
+    /** «sáb 14 mar 2027 · 20:00» (24 h); vacío si el texto no es una fecha. */
     fun etiqueta(texto: String?): String {
         val m = partes(texto) ?: return ""
-        return "${DIAS[diaDeLaSemana(m)]} ${m.dia} ${MESES[m.mes - 1]} ${m.anio} · ${Hora12.formato(m.hora, m.minuto)}"
+        return "${DIAS[diaDeLaSemana(m)]} ${m.dia} ${MESES[m.mes - 1]} ${m.anio} · ${hora24(m)}"
     }
 
     /** «sáb 14 mar»: el día sin año ni hora. */
@@ -67,11 +67,13 @@ object FechaLocal {
         return "${DIAS[diaDeLaSemana(m)]} ${m.dia} ${MESES[m.mes - 1]}"
     }
 
-    /** «8:00 p. m.». */
+    /** «20:00» (24 h). */
     fun etiquetaDeLaHora(texto: String?): String {
         val m = partes(texto) ?: return ""
-        return Hora12.formato(m.hora, m.minuto)
+        return hora24(m)
     }
+
+    private fun hora24(m: MomentoLocal): String = String.format(java.util.Locale.US, "%02d:%02d", m.hora, m.minuto)
 
     /** Mueve el momento `minutos` (negativos hacia atrás); null si el texto no es una fecha. */
     fun sumarMinutos(texto: String?, minutos: Int): String? {

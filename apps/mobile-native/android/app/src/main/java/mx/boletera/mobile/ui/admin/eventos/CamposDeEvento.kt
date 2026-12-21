@@ -77,6 +77,7 @@ import mx.boletera.mobile.ui.comun.GrupoBT
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
+import mx.boletera.mobile.ui.v4.V4Dim
 
 /**
  * Las piezas de formulario que comparten crear y editar un evento: fecha y hora con selector, recinto con su mapa,
@@ -477,7 +478,7 @@ internal fun PieFijo(modifier: Modifier = Modifier, contenido: @Composable Colum
     Column(modifier.fillMaxWidth().background(piel.fondo).imePadding().navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(piel.borde))
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = Esp.Margen, vertical = Esp.S + Esp.Mini),
+            Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.S + Esp.Mini),
             verticalArrangement = Arrangement.spacedBy(Esp.S),
             content = contenido,
         )

@@ -127,7 +127,7 @@ private fun FilasDeEventos(titulo: String, eventos: List<EventoLista>, onAbrir: 
             ) {
                 Column(Modifier.weight(1f)) {
                     Texto(ev.titulo, peso = FontWeight.SemiBold, maxLineas = 2)
-                    val cuando = FormatoEquipo.fechaEvento(ev.empieza)
+                    val cuando = FormatoEquipo.fechaEvento24(ev.empieza)
                     if (cuando.isNotBlank()) Texto(cuando, tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
                 }
                 androidx.compose.material3.Icon(Ph.CaretRight, contentDescription = null, tint = piel.tintaSuave)
@@ -264,7 +264,7 @@ private fun ListaDePromotores(lista: List<PromotorDeEvento>, onAbrir: (String) -
                 }
                 if (p.nombre != p.correo) Texto(p.correo, tam = 14.sp, color = piel.tintaSuave, maxLineas = 1)
                 Texto(
-                    if (p.quitado) "Se le quitó este evento" else if (p.ultimoAcceso != null) "Entró ${FormatoEquipo.fechaEvento(p.ultimoAcceso)}" else "Todavía no entra",
+                    if (p.quitado) "Se le quitó este evento" else if (p.ultimoAcceso != null) "Entró ${FormatoEquipo.fechaEvento24(p.ultimoAcceso)}" else "Todavía no entra",
                     tam = 14.sp,
                     color = piel.tintaSuave,
                 )
@@ -357,8 +357,8 @@ private fun DetalleDePromotor(
     }
     Carta {
         FilaDato("Correo", p.correo)
-        FilaDato("Con acceso desde", p.desde?.let { FormatoEquipo.fechaEvento(it) }?.ifBlank { null } ?: "—")
-        FilaDato("Última vez que entró", p.ultimoAcceso?.let { FormatoEquipo.fechaEvento(it) }?.ifBlank { null } ?: "Todavía no")
+        FilaDato("Con acceso desde", p.desde?.let { FormatoEquipo.fechaEvento24(it) }?.ifBlank { null } ?: "—")
+        FilaDato("Última vez que entró", p.ultimoAcceso?.let { FormatoEquipo.fechaEvento24(it) }?.ifBlank { null } ?: "Todavía no")
     }
     MensajesDeAccion(accion)
     if (p.quitado) {

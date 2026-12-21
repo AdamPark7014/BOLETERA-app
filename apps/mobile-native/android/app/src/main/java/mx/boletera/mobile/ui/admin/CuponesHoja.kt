@@ -216,8 +216,8 @@ private fun DetalleDeCupon(
         FilaDato("Tipo", etiquetaTipoDeCupon(c.tipo))
         FilaDato("Usados", "${FormatoEquipo.entero(c.usados)} de ${FormatoEquipo.entero(c.usosMaximos)}")
         FilaDato("Máximo por persona", FormatoEquipo.boletos(c.porPersona))
-        c.empieza?.let { FilaDato("Desde", FormatoEquipo.fechaEvento(it)) }
-        c.termina?.let { FilaDato("Hasta", FormatoEquipo.fechaEvento(it)) }
+        c.empieza?.let { FilaDato("Desde", FormatoEquipo.fechaEvento24(it)) }
+        c.termina?.let { FilaDato("Hasta", FormatoEquipo.fechaEvento24(it)) }
     }
     val codigo = c.codigo
     if (codigo != null) {

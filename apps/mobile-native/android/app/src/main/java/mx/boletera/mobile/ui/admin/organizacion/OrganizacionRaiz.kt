@@ -36,8 +36,9 @@ import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.admin.rememberCarga
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Ph
-import mx.boletera.mobile.ui.comun.TopBarBT
 import mx.boletera.mobile.ui.comun.barrasYTeclado
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 /**
  * Las pantallas de «Mi organización» (M-ADMIN-3: marca y tienda, artistas, promotores, abonos y membresías) a pantalla completa, encima
@@ -150,14 +151,14 @@ internal fun PantallaDeOrganizacion(
     contenido: @Composable () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        TopBarBT(titulo, subtitulo = subtitulo, onAtras = onAtras)
+        V4BarraAdmin(titulo, subtitulo = subtitulo, onAtras = onAtras)
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier
                     .widthIn(max = ANCHO_MAXIMO_CONTENIDO_DP.dp)
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Esp.Margen, vertical = Esp.S),
+                    .padding(horizontal = V4Dim.Pad, vertical = Esp.S),
                 verticalArrangement = Arrangement.spacedBy(Esp.M),
             ) {
                 contenido()
@@ -166,7 +167,7 @@ internal fun PantallaDeOrganizacion(
         if (pie != null) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 Column(
-                    Modifier.widthIn(max = ANCHO_MAXIMO_CONTENIDO_DP.dp).fillMaxWidth().padding(horizontal = Esp.Margen, vertical = Esp.S),
+                    Modifier.widthIn(max = ANCHO_MAXIMO_CONTENIDO_DP.dp).fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.S),
                     verticalArrangement = Arrangement.spacedBy(Esp.S),
                 ) {
                     pie()

@@ -152,7 +152,10 @@ enum class SentidoDelta { SUBE, BAJA, IGUAL }
  * porcentaje; con menos, un porcentaje engaña («+100 %» sobre dos órdenes) y se dice en pesos. `valor` lleva su signo («+», «−»);
  * la flecha es un ícono aparte (la letra de la marca no trae «▲»).
  */
-data class DeltaHoy(val sentido: SentidoDelta, val valor: String, val contexto: String)
+data class DeltaHoy(val sentido: SentidoDelta, val valor: String, val contexto: String) {
+    /** El texto de la píldora: «+$1,500 vs. ayer a esta hora»; sin valor, solo el contexto. */
+    val texto: String get() = listOf(valor, contexto).filter { it.isNotBlank() }.joinToString(" ")
+}
 
 /** Desde cuántas órdenes un porcentaje ya dice algo. */
 const val ORDENES_PARA_PORCENTAJE = 10
@@ -163,7 +166,8 @@ fun deltaDeHoy(t: TableroHoy): DeltaHoy? {
     if (t.ventasHoy <= 0.0 && ayer <= 0.0) return null
     // De madrugada «hoy $0» contra un ayer con ventas no es una caída: nadie ha tenido tiempo de vender.
     if (t.ventasHoy <= 0.0 && t.horaActual < 12) return null
-    if (ayer <= 0.0) return DeltaHoy(SentidoDelta.SUBE, "+" + FormatoEquipo.pesos(dif), "ayer a esta hora no hubo ventas")
+    // Sin ventas ayer a esta hora no hay contra qué medir: se dice tal cual, sin una cifra suelta que no se entiende.
+    if (ayer <= 0.0) return DeltaHoy(SentidoDelta.SUBE, "", "Ayer a esta hora no había ventas")
     val sentido = when {
         Math.abs(dif) < 0.5 -> SentidoDelta.IGUAL
         dif > 0 -> SentidoDelta.SUBE
@@ -689,6 +693,7 @@ fun etiquetaRolDeEquipo(rol: String): String = when (rol.uppercase()) {
     "MARKETING" -> "Mercadotecnia"
     "AUDITOR" -> "Auditoría"
     "ARTIST" -> "Artista"
+    "CUSTOMER" -> "Comprador"
     else -> rol
 }
 

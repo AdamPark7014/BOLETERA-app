@@ -81,7 +81,8 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
-import mx.boletera.mobile.ui.comun.TopBarBT
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 private enum class RutaDeCreacion { ELEGIR, IA, REVISAR, MANUAL, LISTO }
 
@@ -406,14 +407,14 @@ private fun PantallaConPie(
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        TopBarBT(titulo, subtitulo = subtitulo, onAtras = alAtras)
+        V4BarraAdmin(titulo, subtitulo = subtitulo, onAtras = alAtras)
         arriba?.invoke()
         Column(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(scroll)
-                .padding(horizontal = Esp.Margen, vertical = Esp.S),
+                .padding(horizontal = V4Dim.Pad, vertical = Esp.S),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
             content = contenido,
         )
@@ -426,7 +427,7 @@ private fun PantallaConPie(
 private fun BarraDePasos(actual: Int, total: Int) {
     val piel = LocalPiel.current
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = Esp.Margen, vertical = Esp.S),
+        Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = Esp.S),
         horizontalArrangement = Arrangement.spacedBy(Esp.S),
     ) {
         repeat(total) { i ->
@@ -472,9 +473,9 @@ private fun NotaDeBorrador(conCartel: Boolean) {
 @Composable
 private fun PantallaElegirRuta(alAtras: () -> Unit, alIa: () -> Unit, alAMano: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        TopBarBT("Crear evento", subtitulo = "¿Cómo lo quieres armar?", onAtras = alAtras)
+        V4BarraAdmin("Crear evento", subtitulo = "¿Cómo lo quieres armar?", onAtras = alAtras)
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen, vertical = Esp.S),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad, vertical = Esp.S),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             TarjetaDeRuta(
@@ -533,9 +534,9 @@ private fun PantallaPedirBorrador(
 ) {
     val piel = LocalPiel.current
     Column(Modifier.fillMaxSize()) {
-        TopBarBT("Crear con IA", subtitulo = "Cuéntame el evento", onAtras = alAtras)
+        V4BarraAdmin("Crear con IA", subtitulo = "Cuéntame el evento", onAtras = alAtras)
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen, vertical = Esp.S),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad, vertical = Esp.S),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             CampoDeTextoLargo(
@@ -641,9 +642,9 @@ private fun PantallaEventoCreado(
     var arte by remember { mutableStateOf(false) }
     val ev = (evento.estado as? EstadoCarga.Listo)?.dato
     Column(Modifier.fillMaxSize()) {
-        TopBarBT("Evento creado", subtitulo = "Quedó como borrador", onAtras = alCerrar)
+        V4BarraAdmin("Evento creado", subtitulo = "Quedó como borrador", onAtras = alCerrar)
         Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen, vertical = Esp.S),
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad, vertical = Esp.S),
             verticalArrangement = Arrangement.spacedBy(Esp.M),
         ) {
             Carta {

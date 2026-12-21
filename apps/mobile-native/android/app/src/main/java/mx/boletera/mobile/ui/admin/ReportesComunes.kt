@@ -49,6 +49,7 @@ import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.promotor.ArchivoGuardado
 import mx.boletera.mobile.ui.promotor.guardarCsv
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 // ───────────────────────── Selectores ─────────────────────────
 
@@ -112,7 +113,7 @@ internal fun CabeceraDeOrdenes(
     onElegir: (mx.boletera.mobile.data.SeccionDeOrdenes) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-        mx.boletera.mobile.ui.comun.TopBarBT(if (secciones.size == 1) actual.etiqueta else "Órdenes", margen = 0.dp)
+        V4BarraAdmin(if (secciones.size == 1) actual.etiqueta else "Órdenes", margen = 0.dp)
         if (secciones.size > 1) {
             SelectorDeSecciones(secciones.map { it.etiqueta }, secciones.indexOf(actual).coerceAtLeast(0), onElegir = { onElegir(secciones[it]) })
         }

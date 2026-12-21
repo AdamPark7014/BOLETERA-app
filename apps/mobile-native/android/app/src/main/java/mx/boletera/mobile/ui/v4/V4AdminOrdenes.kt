@@ -459,7 +459,7 @@ private fun V4HojaDeEventos(eventos: List<EventoLista>, elegido: String?, onEleg
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
             item { FilaDeOpcion("Todos los eventos", null, elegido == null) { onElegir(null); onCerrar() } }
             items(eventos, key = { it.id }) { ev ->
-                FilaDeOpcion(ev.titulo, FormatoEquipo.fechaEvento(ev.empieza).ifBlank { null }, elegido == ev.id) { onElegir(ev.id); onCerrar() }
+                FilaDeOpcion(ev.titulo, FormatoEquipo.fechaEvento24(ev.empieza).ifBlank { null }, elegido == ev.id) { onElegir(ev.id); onCerrar() }
             }
         }
     }

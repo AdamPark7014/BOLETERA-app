@@ -145,7 +145,7 @@ private fun ContenidoDeEstadoDeCuenta(e: EstadoDeCuenta) {
         }
     }
     if (e.reserva > 0.0) {
-        val libera = FormatoEquipo.fechaEvento(e.reservaSeLibera)
+        val libera = FormatoEquipo.fechaEvento24(e.reservaSeLibera)
         Texto(
             "Reserva retenida: ${FormatoEquipo.pesos(e.reserva)}" + if (libera.isNotBlank()) ". Se libera el $libera." else ".",
             tam = 14.sp,

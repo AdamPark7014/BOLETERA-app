@@ -25,11 +25,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -444,16 +446,22 @@ private fun FilaDeEdicionV4(f: FilaDeEdicion) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun V4HojaAlta(
+internal fun V4HojaAlta(
     titulo: String,
     subtitulo: String?,
     onCerrar: () -> Unit,
     pie: (@Composable ColumnScope.() -> Unit)? = null,
+    /** Falso mientras haya algo sin guardar: jalar la hoja, tocar fuera o «atrás» no la cierra (quien llama pregunta antes). */
+    puedeOcultar: () -> Boolean = { true },
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     V4Piel {
         val c = LocalV4.current
-        val estado = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val ultimoPuede by rememberUpdatedState(puedeOcultar)
+        val estado = rememberModalBottomSheetState(
+            skipPartiallyExpanded = true,
+            confirmValueChange = { nuevo -> nuevo != SheetValue.Hidden || ultimoPuede() },
+        )
         ModalBottomSheet(
             onDismissRequest = onCerrar,
             sheetState = estado,

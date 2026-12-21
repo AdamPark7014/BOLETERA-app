@@ -110,7 +110,7 @@ internal fun EventoDetalle(
     val lugar = dato?.lugar ?: base?.lugar.orEmpty()
     val imagen = dato?.imagen ?: base?.imagen
     val estadoDelEvento = dato?.estado ?: base?.estado ?: ritmo?.estado
-    val cuando = listOf(FormatoEquipo.fechaEvento(empieza), FormatoEquipo.cuandoEmpieza(empieza, ahora))
+    val cuando = listOf(FormatoEquipo.fechaEvento24(empieza), FormatoEquipo.cuandoEmpieza(empieza, ahora))
         .filter { it.isNotBlank() }.joinToString(" · ")
     val sinOrdenes = dato != null && dato.totales.ordenes == 0
     val secciones = remember(dato != null, sinOrdenes, puedeVerDinero, dato?.interno != null, gestion != null) {

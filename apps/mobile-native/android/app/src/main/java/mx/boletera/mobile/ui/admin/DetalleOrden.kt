@@ -11,15 +11,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.Phone
-import androidx.compose.material.icons.outlined.Replay
-import androidx.compose.material.icons.outlined.Send
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +24,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -48,13 +44,17 @@ import mx.boletera.mobile.data.etiquetaEstadoBoleto
 import mx.boletera.mobile.data.etiquetaEstadoOrden
 import mx.boletera.mobile.data.etiquetaMetodoPago
 import mx.boletera.mobile.ui.LocalPiel
-import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
-import mx.boletera.mobile.ui.comun.EstiloBoton
-import mx.boletera.mobile.ui.comun.HojaBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.escribirCorreo
+import mx.boletera.mobile.ui.v4.V4AdminGl
+import mx.boletera.mobile.ui.v4.V4Boton
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4HojaAlta
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Letra
 
 /** Quién puede registrar un reembolso desde la app; el API vuelve a revisarlo con su permiso `orders.refund`. */
 internal val ROLES_QUE_REEMBOLSAN = setOf("ADMIN", "SUPER_ADMIN", "FINANCE")
@@ -76,7 +76,6 @@ private sealed interface EstadoDetalleOrden {
  * cómo escribirle o llamarle al comprador, reenviar los boletos y, solo con el rol y con confirmación,
  * pedir el reembolso. Las acciones que el API no deja a este rol ni se enseñan.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DetalleOrden(
     orden: OrdenAdmin,
@@ -92,7 +91,6 @@ internal fun DetalleOrden(
     val contexto = LocalContext.current
     val portapapeles = LocalClipboardManager.current
     val alcance = rememberCoroutineScope()
-    val hoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var estado by remember(orden.id) { mutableStateOf<EstadoDetalleOrden>(EstadoDetalleOrden.Cargando) }
     var recarga by remember(orden.id) { mutableIntStateOf(0) }
     var copiado by remember(orden.id) { mutableStateOf(false) }
@@ -139,22 +137,10 @@ internal fun DetalleOrden(
         }
     }
 
-    val contenidoOrden: @Composable ColumnScope.() -> Unit = {
+    // El cuerpo de la orden (sin título: lo pone la hoja o el panel). Lo que ya se sabe de la fila sale al instante mientras llega el resto.
+    val cuerpo: @Composable ColumnScope.() -> Unit = {
         val letraGrande = LocalDensity.current.fontScale > LETRA_GRANDE
-        Column(
-            Modifier
-                .weight(1f, fill = false)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Esp.Margen)
-                .padding(bottom = Esp.M),
-            verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp),
-        ) {
-            // Cabecera con lo que ya se sabe de la fila: sale al instante mientras llega el resto.
-            Column(verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
-                Cifra(orden.titulo, 28.sp, piel.tinta, maxLineas = 2, peso = FontWeight.SemiBold)
-                if (orden.evento.isNotBlank()) Texto(orden.evento, color = piel.tintaSuave, maxLineas = 4)
-            }
+        run {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // Con letra grande el folio baja a un segundo renglón en lugar de cortarse con «…».
                 Texto(orden.folio, peso = FontWeight.SemiBold, tabular = true, maxLineas = 2, modifier = Modifier.weight(1f))
@@ -169,7 +155,7 @@ internal fun DetalleOrden(
                         .padding(horizontal = Esp.S),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    androidx.compose.material3.Icon(Icons.Outlined.ContentCopy, contentDescription = null, tint = piel.acento, modifier = Modifier.size(20.dp))
+                    V4Icono(V4AdminGl.Copiar, piel.acento, tam = 20.dp)
                     Spacer(Modifier.width(Esp.Mini))
                     Texto(if (copiado) "Copiado" else "Copiar", tam = 14.sp, color = piel.acento, peso = FontWeight.SemiBold)
                 }
@@ -208,7 +194,7 @@ internal fun DetalleOrden(
                             Texto("Estado", color = piel.tintaSuave)
                             Etiquetita(etiquetaEstadoOrden(d.estado), colorDeEstadoOrden(d.estado))
                         }
-                        FilaDato("Fecha", FormatoEquipo.fechaHora(d.creada).ifBlank { "Sin dato" })
+                        FilaDato("Fecha", FormatoEquipo.fechaHora24(d.creada).ifBlank { "Sin dato" })
                         FilaDato("Método de pago", etiquetaMetodoPago(d.metodo))
                         FilaDato("Canal", etiquetaCanal(d.canal).ifBlank { "Sin dato" })
                         // Una orden cobrada sin partidas (órdenes sembradas o importadas) no dice «0 boletos»: la fila se calla.
@@ -257,23 +243,23 @@ internal fun DetalleOrden(
                     // completo iban antes del estado y del total).
                     val escribir: (@Composable (Modifier) -> Unit)? = correo?.let { c ->
                         { m ->
-                            BotonBT(
+                            V4Boton(
                                 "Escribir",
                                 { escribirCorreo(contexto, c, "Tu orden ${d.folio}", "") },
                                 m,
-                                estilo = EstiloBoton.Secundario,
-                                icono = Icons.Outlined.Mail,
+                                estilo = V4EstiloBoton.Secundario,
+                                icono = V4AdminGl.SobreRelleno,
                             )
                         }
                     }
                     val llamarBoton: (@Composable (Modifier) -> Unit)? = telefono?.let { t ->
                         { m ->
-                            BotonBT(
+                            V4Boton(
                                 "Llamar",
                                 { llamar(contexto, t) },
                                 m,
-                                estilo = EstiloBoton.Secundario,
-                                icono = Icons.Outlined.Phone,
+                                estilo = V4EstiloBoton.Secundario,
+                                icono = V4AdminGl.TelefonoRelleno,
                             )
                         }
                     }
@@ -291,7 +277,7 @@ internal fun DetalleOrden(
                         }
                     }
                     if (rol?.uppercase() in ROLES_QUE_REENVIAN && correo != null && d.estado == "COMPLETED") {
-                        BotonBT(
+                        V4Boton(
                             "Reenviar boletos",
                             {
                                 alcance.launch {
@@ -299,8 +285,8 @@ internal fun DetalleOrden(
                                 }
                             },
                             cargando = trabajando,
-                            estilo = EstiloBoton.Secundario,
-                            icono = Icons.Outlined.Send,
+                            estilo = V4EstiloBoton.Secundario,
+                            icono = V4Gl.PaperPlaneTiltFill,
                         )
                     }
                     val conReembolso = puedeReembolsar(rol, d.estado) && d.porDevolver > 0.004
@@ -312,24 +298,22 @@ internal fun DetalleOrden(
                         Texto("Dinero y cancelaciones", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
                     }
                     if (conReembolso) {
-                        BotonBT(
+                        V4Boton(
                             "Reembolsar",
                             { confirmarReembolso = true },
-                            // Contorno rojo: no se confunde con «Cancelar orden» (solo texto), que es lo menos frecuente y lo más drástico.
-                            estilo = EstiloBoton.Secundario,
-                            icono = Icons.Outlined.Replay,
-                            peligro = true,
+                            // Rojo suave: no se confunde con «Cancelar orden» (solo texto), que es lo menos frecuente y lo más drástico.
+                            estilo = V4EstiloBoton.Peligro,
+                            icono = V4AdminGl.ReembolsoNegrita,
                             habilitado = !trabajando && !reembolsando,
                             cargando = reembolsando,
                         )
                     }
                     if (conCancelar) {
-                        BotonBT(
+                        V4Boton(
                             "Cancelar orden",
                             { confirmarCancelar = true },
-                            estilo = EstiloBoton.Texto,
-                            icono = Icons.Outlined.Block,
-                            peligro = true,
+                            estilo = V4EstiloBoton.Texto,
+                            icono = V4AdminGl.ProhibirNegrita,
                             habilitado = !trabajando,
                         )
                     }
@@ -389,10 +373,30 @@ internal fun DetalleOrden(
                     androidx.compose.material3.Icon(Icons.Outlined.Close, contentDescription = "Cerrar la orden", tint = piel.tintaSuave)
                 }
             }
-            contenidoOrden()
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Esp.Margen)
+                    .padding(bottom = Esp.M),
+                verticalArrangement = Arrangement.spacedBy(Esp.S + 4.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(Esp.Mini)) {
+                    Text(orden.titulo, style = V4Letra.Title, color = piel.tinta, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (orden.evento.isNotBlank()) Texto(orden.evento, color = piel.tintaSuave, maxLineas = 4)
+                }
+                cuerpo()
+            }
         }
     } else {
-        HojaBT(onCerrar = onCerrar, estado = hoja, contenido = contenidoOrden)
+        // El diseño v4: fondo gris, el comprador como título, el evento debajo y las tarjetas blancas encima.
+        V4HojaAlta(
+            titulo = orden.titulo,
+            subtitulo = orden.evento.takeIf { it.isNotBlank() },
+            onCerrar = onCerrar,
+            contenido = cuerpo,
+        )
     }
 }
 

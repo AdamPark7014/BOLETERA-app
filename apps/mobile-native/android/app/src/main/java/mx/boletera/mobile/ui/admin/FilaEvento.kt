@@ -170,7 +170,7 @@ internal fun sinHuerfano(texto: String): String {
 
 /** «dom 13 dic · 20:00 · en 5 días», con cortes solo entre trozos. */
 internal fun textoCuando(empieza: String?, ahora: Long): String {
-    val fecha = FormatoEquipo.fechaEvento(empieza).split(" · ")
+    val fecha = FormatoEquipo.fechaEvento24(empieza).split(" · ")
     return unirSinPartir(fecha + FormatoEquipo.cuandoEmpieza(empieza, ahora))
 }
 

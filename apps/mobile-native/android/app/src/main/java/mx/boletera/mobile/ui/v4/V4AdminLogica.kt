@@ -81,9 +81,9 @@ internal fun v4CuandoDeOrden(creada: String?, ahora: Long): String {
     val ms = FormatoEquipo.parseInstante(creada) ?: return ""
     val dias = (FormatoEquipo.diaDelCalendarioMx(ahora) - FormatoEquipo.diaDelCalendarioMx(ms)).toInt()
     return when (dias) {
-        0 -> "hoy " + FormatoEquipo.horaMx(ms)
-        1 -> "ayer " + FormatoEquipo.horaMx(ms)
-        else -> FormatoEquipo.fechaEvento(creada)
+        0 -> "hoy " + FormatoEquipo.horaMx24(ms)
+        1 -> "ayer " + FormatoEquipo.horaMx24(ms)
+        else -> FormatoEquipo.fechaEvento24(creada)
     }
 }
 

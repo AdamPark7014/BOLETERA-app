@@ -62,6 +62,7 @@ import mx.boletera.mobile.data.PestanaAdmin
 import mx.boletera.mobile.ui.admin.EventoVista
 import mx.boletera.mobile.ui.admin.etiquetaDeEvento
 import mx.boletera.mobile.ui.admin.textoLugar
+import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 
 /*
  * Piezas del admin v4 (Black Ticket · sistema v4, 21-12-2026): cabecera de pantalla, buscador y filtros en pastilla, anillo de
@@ -122,6 +123,21 @@ internal object V4AdminGl {
     val ArtistaRelleno: Int get() = R.drawable.v4a_gl_microphone_stage_fill
     val CopiarRelleno: Int get() = R.drawable.v4a_gl_copy_fill
     val ProhibirNegrita: Int get() = R.drawable.v4a_gl_prohibit_bold
+
+    // Rellenos de «Gestionar», «Detalle de orden», «Hoy» y «Perfil».
+    val SobreRelleno: Int get() = R.drawable.v4a_gl_envelope_simple_fill
+    val TelefonoRelleno: Int get() = R.drawable.v4a_gl_phone_call_fill
+    val DifundirRelleno: Int get() = R.drawable.v4a_gl_broadcast_fill
+    val AjustesRelleno: Int get() = R.drawable.v4a_gl_gear_six_fill
+    val RayoRelleno: Int get() = R.drawable.v4a_gl_lightning_fill
+    val MetaRelleno: Int get() = R.drawable.v4a_gl_target_fill
+    val EsperaRelleno: Int get() = R.drawable.v4a_gl_hourglass_medium_fill
+    val DocumentoRelleno: Int get() = R.drawable.v4a_gl_file_text_fill
+    val CuponRelleno: Int get() = R.drawable.v4a_gl_seal_percent_fill
+    val ExportarRelleno: Int get() = R.drawable.v4a_gl_export_fill
+    val PastelRelleno: Int get() = R.drawable.v4a_gl_chart_pie_slice_fill
+    val MonedasRelleno: Int get() = R.drawable.v4a_gl_coins_fill
+    val ReembolsoNegrita: Int get() = R.drawable.v4a_gl_arrow_counter_clockwise_bold
 }
 
 // ───────────────────────── Navegación ─────────────────────────
@@ -479,7 +495,7 @@ internal fun V4TarjetaEventoAdmin(
     val c = LocalV4.current
     val etiqueta = etiquetaDeEvento(e)
     val letraEnorme = LocalDensity.current.fontScale > 1.3f
-    val cuando = FormatoEquipo.fechaEvento(e.empieza)
+    val cuando = FormatoEquipo.fechaEvento24(e.empieza)
     val lugar = textoLugar(e.lugar)
     V4ConTinteDeEvento(e.imagen) { t ->
         V4Tarjeta(
@@ -586,7 +602,7 @@ internal fun V4ErrorAdmin(error: ErrorEquipo, onReintentar: (() -> Unit)?, modif
 @Composable
 internal fun V4AvisoDeActualizacion(error: ErrorEquipo, actualizadoMs: Long, modifier: Modifier = Modifier) {
     val c = LocalV4.current
-    val hora = FormatoEquipo.horaLocal(actualizadoMs)
+    val hora = FormatoEquipo.horaLocal24(actualizadoMs)
     val texto = when (error) {
         is ErrorEquipo.SinSenal -> "Sin señal. Mostrando lo último de las $hora."
         is ErrorEquipo.SinPermiso, is ErrorEquipo.SinSesion -> error.mensaje
@@ -631,4 +647,62 @@ internal fun v4GlifoDeCanal(canal: String): Int = when (canal.uppercase()) {
     "PROMOTER", "PROMOTOR" -> V4AdminGl.Promotor
     "COURTESY", "CORTESIA" -> V4AdminGl.Cortesia
     else -> V4AdminGl.Web
+}
+
+// ───────────────────────── Barra de pantalla ─────────────────────────
+
+/**
+ * La barra de las pantallas de ui/admin que no son una pestaña (Crear evento, Recintos, Calendario, Conciliación…): la flecha de
+ * 48 dp arriba (si hay a dónde volver) con las acciones a la derecha y debajo el título en letra de títulos v4, con un subtítulo
+ * opcional. Es `TopBarBT` con la letra del sistema nuevo; no pone el margen de la barra de estado (lo hace el Scaffold).
+ * Con `compacto` (teclado abierto) todo cabe en un renglón.
+ */
+@Composable
+internal fun V4BarraAdmin(
+    titulo: String,
+    modifier: Modifier = Modifier,
+    subtitulo: String? = null,
+    onAtras: (() -> Unit)? = null,
+    compacto: Boolean = false,
+    margen: Dp = V4Dim.Pad,
+    acciones: @Composable RowScope.() -> Unit = {},
+) = V4Piel {
+    val c = LocalV4.current
+    val titular: @Composable (Modifier) -> Unit = { m ->
+        TextoQueSeEncoge(
+            titulo,
+            style = if (compacto) V4Letra.Section else V4Letra.Title,
+            color = c.tx,
+            modifier = m.semantics { heading() },
+        )
+    }
+    if (compacto) {
+        Row(
+            modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = margen),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onAtras != null) V4BotonIcono(V4Gl.CaretLeft, "Volver", onAtras, tam = 48.dp)
+            titular(Modifier.weight(1f))
+            acciones()
+        }
+    } else {
+        Column(modifier.fillMaxWidth().padding(horizontal = margen), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (onAtras != null) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    V4BotonIcono(V4Gl.CaretLeft, "Volver", onAtras, tam = 48.dp)
+                    Spacer(Modifier.weight(1f))
+                    acciones()
+                }
+            } else {
+                Spacer(Modifier.height(V4Dim.Pad))
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Column(Modifier.weight(1f)) {
+                    titular(Modifier.fillMaxWidth())
+                    if (!subtitulo.isNullOrBlank()) Text(subtitulo, color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+                if (onAtras == null) acciones()
+            }
+        }
+    }
 }

@@ -1,38 +1,24 @@
 package mx.boletera.mobile.ui.admin
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.clasificarError
 import mx.boletera.mobile.ui.LocalPiel
-import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
-import mx.boletera.mobile.ui.comun.EstiloBoton
-import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.HojaBT
+import mx.boletera.mobile.ui.v4.V4Boton
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4HojaAlta
 
 /**
  * Una escritura al API dentro de una hoja: mientras corre no deja tocar dos veces, y si falla dice por qué
@@ -95,7 +81,6 @@ internal fun MensajesDeAccion(accion: AccionEnHoja, modifier: Modifier = Modifie
  * `conCambios`: la hoja es un formulario y la persona ya cambió algo sin guardar. Cerrarla (el botón de abajo, jalarla, tocar fuera
  * o «atrás») pregunta antes de tirar lo escrito, en lugar de perderlo en silencio.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HojaDeGestion(
     titulo: String,
@@ -107,22 +92,8 @@ internal fun HojaDeGestion(
     conCambios: Boolean = false,
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
-    val piel = LocalPiel.current
     val hayCambios by rememberUpdatedState(conCambios)
     var preguntando by remember { mutableStateOf(false) }
-    // Cualquier intento de ocultarla (jalar, tocar fuera, «atrás») pasa por aquí: con cambios sin guardar no se oculta, se pregunta.
-    val estado = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { nuevo ->
-            if (nuevo == SheetValue.Hidden && hayCambios) {
-                preguntando = true
-                false
-            } else {
-                true
-            }
-        },
-    )
-    val alcance = rememberCoroutineScope()
     if (preguntando) {
         ConfirmacionBT(
             titulo = "¿Descartar los cambios?",
@@ -134,30 +105,18 @@ internal fun HojaDeGestion(
             textoCancelar = "Seguir editando",
         )
     }
-    HojaBT(onCerrar = onCerrar, estado = estado) {
-        Column(Modifier.padding(horizontal = Esp.Margen)) {
-            Cifra(titulo, 24.sp, piel.tinta, maxLineas = 2, peso = FontWeight.SemiBold)
-            if (!subtitulo.isNullOrBlank()) Texto(subtitulo, tam = 14.sp, color = piel.tintaSuave, maxLineas = 2)
-        }
-        Spacer(Modifier.height(Esp.M))
-        Column(
-            Modifier
-                .weight(1f, fill = false)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Esp.Margen),
-            verticalArrangement = Arrangement.spacedBy(Esp.M),
-            content = contenido,
-        )
-        Spacer(Modifier.height(Esp.S))
-        if (fija != null) {
-            Column(Modifier.padding(horizontal = Esp.Margen).padding(bottom = Esp.S), content = fija)
-        }
-        BotonBT(
-            textoCerrar,
-            { if (hayCambios) preguntando = true else alcance.launch { estado.hide() }.invokeOnCompletion { onCerrar() } },
-            Modifier.padding(horizontal = Esp.Margen).padding(bottom = Esp.M),
-            estilo = EstiloBoton.Secundario,
-        )
-    }
+    val cerrar = { if (hayCambios) preguntando = true else onCerrar() }
+    // El diseño v4 (`V4HojaAlta`): fondo gris con las tarjetas blancas encima, título grande, botón redondo de cerrar y un pie fijo.
+    // Cualquier intento de ocultarla (jalar, tocar fuera, «atrás») pasa por `puedeOcultar`: con cambios sin guardar no se oculta, se pregunta.
+    V4HojaAlta(
+        titulo = titulo,
+        subtitulo = subtitulo,
+        onCerrar = cerrar,
+        puedeOcultar = { if (hayCambios) { preguntando = true; false } else true },
+        pie = {
+            fija?.invoke(this)
+            V4Boton(textoCerrar, cerrar, estilo = V4EstiloBoton.Secundario)
+        },
+        contenido = contenido,
+    )
 }

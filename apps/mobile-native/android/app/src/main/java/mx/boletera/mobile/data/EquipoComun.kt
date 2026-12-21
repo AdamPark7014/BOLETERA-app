@@ -198,6 +198,33 @@ object FormatoEquipo {
         return if (TimeZone.getDefault().getOffset(ms) == mx.getOffset(ms)) hora else "$hora (hora de CDMX)"
     }
 
+    // ───────── La hora en 24 h del diseño v4 del admin («21:41», «sáb 14 dic · 20:00»); las demás pantallas siguen con `Hora12`. ─────────
+
+    /** «14:32» en hora de México (24 h, con cero a la izquierda). */
+    fun horaMx24(ms: Long): String = hora24(ms, zona())
+
+    /** «14:32» para «actualizado a las…»; si el teléfono está en otra zona lo dice: «14:32 (hora de CDMX)». */
+    fun horaLocal24(ms: Long): String {
+        val mx = zona()
+        val hora = hora24(ms, mx)
+        return if (TimeZone.getDefault().getOffset(ms) == mx.getOffset(ms)) hora else "$hora (hora de CDMX)"
+    }
+
+    /** «sáb 14 dic · 20:00» en hora de México (24 h); vacío si no hay fecha. */
+    fun fechaEvento24(iso: String?): String {
+        val ms = parseInstante(iso) ?: return ""
+        return sinPuntos(formato("EEE d MMM '·'", zona()).format(ms)) + " " + hora24(ms, zona())
+    }
+
+    /** «dom 13 dic · 11:05»: cuándo pasó algo (una orden) en hora de México, en 24 h; vacío si no hay fecha. */
+    fun fechaHora24(iso: String?): String = fechaEvento24(iso)
+
+    private fun hora24(ms: Long, zona: TimeZone): String {
+        val c = Calendar.getInstance(zona, LOCALE)
+        c.timeInMillis = ms
+        return String.format(LOCALE, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
+    }
+
     private fun sinPuntos(s: String) = s.replace(".", "")
 
     /** «sáb 14 dic · 8:00 p. m.» en hora de México; vacío si no hay fecha. */

@@ -53,7 +53,8 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
-import mx.boletera.mobile.ui.comun.TopBarBT
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 
 /**
  * Calendario de eventos del mes (Admin, Eventos › Calendario): la cuadrícula con un punto por evento, el día elegido con sus
@@ -77,10 +78,10 @@ internal fun CalendarioPantalla(
     val carga = rememberCarga("calendario|$anio|$mes", 0L, alSinSesion) { negocio.calendario(anio, mes) }
 
     Column(Modifier.fillMaxSize().background(piel.fondo)) {
-        TopBarBT("Calendario", onAtras = onVolver)
+        V4BarraAdmin("Calendario", onAtras = onVolver)
         PullTodo(refrescando = carga.refrescando, alJalar = { alcance.launch { carga.cargar(conIndicador = true) } }, modifier = Modifier.fillMaxSize()) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Esp.Margen).padding(bottom = Esp.L),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(bottom = Esp.L),
                 verticalArrangement = Arrangement.spacedBy(Esp.M),
             ) {
                 EncabezadoDeMes(anio, mes, esElActual = anio == anioHoy && mes == mesHoy, onAntes = {

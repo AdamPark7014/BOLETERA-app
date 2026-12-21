@@ -50,6 +50,7 @@ import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.V4Dim
 
 /** Lo que se ve en la cola de reembolsos. `estado` es el filtro que se manda al API (null = todos). */
 internal enum class FiltroDeReembolsos(val etiqueta: String, val estado: String?) {
@@ -153,7 +154,7 @@ internal fun ReembolsosPantalla(
         LazyColumn(
             state = estadoLista,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = Esp.Margen, end = Esp.Margen, bottom = Esp.L),
+            contentPadding = PaddingValues(start = V4Dim.Pad, end = V4Dim.Pad, bottom = Esp.L),
             verticalArrangement = Arrangement.spacedBy(Esp.S),
         ) {
             item(key = "cabecera") {
@@ -249,7 +250,7 @@ private fun FilaDeReembolso(r: ReembolsoAdmin, onClick: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = Esp.S), horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalAlignment = Alignment.CenterVertically) {
             Etiquetita(etiquetaDeEstadoDeReembolso(r.estado), colorDeEstadoDeReembolso(r.estado))
             if (r.parcial) Etiquetita("Parcial", piel.tintaSuave)
-            val espera = if (r.abierto) textoDeEspera(r.horasPendiente) else FormatoEquipo.fechaHora(r.procesado ?: r.solicitado).ifBlank { null }
+            val espera = if (r.abierto) textoDeEspera(r.horasPendiente) else FormatoEquipo.fechaHora24(r.procesado ?: r.solicitado).ifBlank { null }
             if (espera != null) Texto(espera, tam = 12.sp, color = piel.tintaSuave, maxLineas = 1)
         }
     }
@@ -293,8 +294,8 @@ private fun HojaDeReembolsoAbierto(
             r.correo?.let { FilaDato("Correo", it) }
             if (r.evento.isNotBlank()) FilaDato("Evento", r.evento)
             FilaDato("Motivo", r.etiquetaDeMotivo)
-            FilaDato("Pedido", FormatoEquipo.fechaHora(r.solicitado).ifBlank { "Sin dato" })
-            if (!r.procesado.isNullOrBlank()) FilaDato("Cerrado", FormatoEquipo.fechaHora(r.procesado))
+            FilaDato("Pedido", FormatoEquipo.fechaHora24(r.solicitado).ifBlank { "Sin dato" })
+            if (!r.procesado.isNullOrBlank()) FilaDato("Cerrado", FormatoEquipo.fechaHora24(r.procesado))
             if (r.abierto) textoDeEspera(r.horasPendiente)?.let { FilaDato("Pendiente", it, colorValor = piel.aviso) }
         }
         Carta {

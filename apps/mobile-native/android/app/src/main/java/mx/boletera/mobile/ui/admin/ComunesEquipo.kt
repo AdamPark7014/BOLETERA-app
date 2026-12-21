@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -60,13 +62,16 @@ import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.clasificarError
-import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4Fuentes
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.v4Sombra
 
 /*
  * Piezas comunes de las interfaces del equipo (admin y promotor): estados de carga,
@@ -202,7 +207,7 @@ internal fun PullTodo(
 
 // ───────────────────────── Texto ─────────────────────────
 
-/** Cifra grande: letra de títulos y números tabulares (todos del mismo ancho). */
+/** Cifra grande: letra de títulos v4 (Archivo ancho) y números tabulares (todos del mismo ancho). */
 @Composable
 internal fun Cifra(
     texto: String,
@@ -219,14 +224,15 @@ internal fun Cifra(
         fontSize = tam,
         lineHeight = tam * 1.15f,
         fontWeight = peso,
-        fontFamily = Fuentes.Titulos,
+        fontFamily = V4Fuentes.Ancho,
+        letterSpacing = (-0.02).em,
         style = TextStyle(fontFeatureSettings = "tnum"),
         maxLines = maxLineas,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
-/** Texto normal con la letra de la marca. `tabular` para montos y conteos que se alinean. */
+/** Texto normal con la letra v4 (Geist). `tabular` para montos y conteos que se alinean. */
 @Composable
 internal fun Texto(
     texto: String,
@@ -245,7 +251,7 @@ internal fun Texto(
         fontSize = tam,
         lineHeight = tam * 1.4f,
         fontWeight = peso,
-        fontFamily = Fuentes.Texto,
+        fontFamily = V4Fuentes.Texto,
         style = if (tabular) TextStyle(fontFeatureSettings = "tnum") else TextStyle.Default,
         maxLines = maxLineas,
         overflow = TextOverflow.Ellipsis,
@@ -274,7 +280,7 @@ internal fun Etiquetita(texto: String, color: Color, modifier: Modifier = Modifi
         fontSize = 12.sp,
         lineHeight = 16.sp,
         fontWeight = FontWeight.SemiBold,
-        fontFamily = Fuentes.Texto,
+        fontFamily = V4Fuentes.Texto,
         maxLines = 1,
     )
 }
@@ -303,12 +309,13 @@ internal fun Carta(
     contenido: @Composable ColumnScope.() -> Unit,
 ) {
     val piel = LocalPiel.current
-    val forma = RoundedCornerShape(Radio.Tarjeta)
+    // Tarjeta v4: esquinas de 22, sin filete y con la sombra suave del sistema (en Noche la sombra no se ve y queda el relieve del color).
+    val forma = RoundedCornerShape(V4Dim.RLg)
     Column(
         modifier
             .fillMaxWidth()
+            .v4Sombra(1, forma)
             .background(piel.superficie, forma)
-            .border(1.dp, piel.borde, forma)
             .padding(relleno),
         content = contenido,
     )
@@ -327,7 +334,14 @@ internal fun TituloSeccion(texto: String, modifier: Modifier = Modifier, derecha
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Cifra(texto, 24.sp, LocalPiel.current.tinta, Modifier.weight(1f, fill = false), peso = FontWeight.SemiBold)
+        Text(
+            texto,
+            style = V4Letra.Section,
+            color = LocalPiel.current.tinta,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+        )
         derecha?.invoke()
     }
 }
@@ -725,7 +739,7 @@ internal fun EstadoError(error: ErrorEquipo, alReintentar: (() -> Unit)?, modifi
 /** Franja ámbar: el último refresco falló y lo que se ve es de antes. */
 @Composable
 internal fun AvisoDeActualizacion(error: ErrorEquipo, actualizadoMs: Long) {
-    val hora = FormatoEquipo.horaLocal(actualizadoMs)
+    val hora = FormatoEquipo.horaLocal24(actualizadoMs)
     val texto = when (error) {
         is ErrorEquipo.SinSenal -> "Sin señal. Mostrando lo último de las $hora."
         is ErrorEquipo.SinPermiso, is ErrorEquipo.SinSesion -> error.mensaje
@@ -802,7 +816,7 @@ private fun EtiquetaDeDestino(d: DestinoEquipo, activo: Boolean) {
     Text(
         d.etiqueta,
         fontSize = 12.sp,
-        fontFamily = Fuentes.Texto,
+        fontFamily = V4Fuentes.Texto,
         fontWeight = if (activo) FontWeight.Bold else FontWeight.Medium,
         maxLines = 1,
         softWrap = false,

@@ -285,14 +285,14 @@ private fun HojaDeAbono(
                 FilaDato("Precio", FormatoEquipo.pesos(abono.precio), fuerte = true)
                 FilaDato("Vendidos", "${FormatoEquipo.entero(abono.vendidos)} de ${FormatoEquipo.entero(abono.cupo)}")
                 FilaDato("Disponibles", FormatoEquipo.entero(abono.disponibles))
-                abono.empieza?.let { FilaDato("Desde", FormatoEquipo.fechaEvento(it)) }
-                abono.termina?.let { FilaDato("Hasta", FormatoEquipo.fechaEvento(it)) }
+                abono.empieza?.let { FilaDato("Desde", FormatoEquipo.fechaEvento24(it)) }
+                abono.termina?.let { FilaDato("Hasta", FormatoEquipo.fechaEvento24(it)) }
             }
             if (abono.descripcion.isNotBlank()) Texto(abono.descripcion, tam = 14.sp, color = piel.tintaSuave)
             if (abono.funciones.isNotEmpty()) {
                 Texto("Funciones", tam = 14.sp, color = piel.tintaSuave)
                 abono.funciones.forEach { fu ->
-                    Texto(fu.titulo.ifBlank { "Evento" } + (fu.empieza?.let { " · ${FormatoEquipo.fechaEvento(it)}" } ?: ""), maxLineas = 2)
+                    Texto(fu.titulo.ifBlank { "Evento" } + (fu.empieza?.let { " · ${FormatoEquipo.fechaEvento24(it)}" } ?: ""), maxLineas = 2)
                 }
             } else {
                 Texto("Todavía no tiene funciones: agrégalas al editarlo.", tam = 14.sp, color = piel.tintaSuave)

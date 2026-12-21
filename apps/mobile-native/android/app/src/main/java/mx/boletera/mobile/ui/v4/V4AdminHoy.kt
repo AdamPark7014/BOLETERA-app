@@ -275,8 +275,8 @@ private fun HeroDeHoy(t: TableroHoy, actualizadoMs: Long, sinSenal: Boolean, onC
             if (!t.sinVentas && delta != null) PildoraDeDelta(delta)
         }
         Spacer(Modifier.height(16.dp))
+        Text("Vendido hoy", color = c.tx2, style = V4Letra.Label, modifier = Modifier.padding(bottom = 4.dp))
         TextoQueSeEncoge(v4Pesos(t.ventasHoy), V4Letra.FigXl, c.tx)
-        Text("Vendido hoy", color = c.tx2, style = V4Letra.Label, modifier = Modifier.padding(top = 4.dp))
         if (t.sinVentas) {
             Spacer(Modifier.height(12.dp))
             // Una frase en lugar de «0 boletos · 0 órdenes» y una curva vacía.
@@ -317,7 +317,7 @@ private fun IndicadorEnVivo(actualizadoMs: Long, sinSenal: Boolean) {
         Box(Modifier.size(8.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(8.dp))
         Text(
-            if (sinSenal) "Sin señal · ${FormatoEquipo.horaLocal(actualizadoMs)}" else "En vivo · ${FormatoEquipo.horaLocal(actualizadoMs)}",
+            if (sinSenal) "Sin señal · ${FormatoEquipo.horaLocal24(actualizadoMs)}" else "En vivo · ${FormatoEquipo.horaLocal24(actualizadoMs)}",
             color = color,
             style = V4Letra.LabelStrong.copy(fontFeatureSettings = "tnum"),
             maxLines = 2,
@@ -328,7 +328,7 @@ private fun IndicadorEnVivo(actualizadoMs: Long, sinSenal: Boolean) {
 /** El cambio contra ayer a esta hora: verde con la flecha arriba, rojo abajo, neutro si es igual. */
 @Composable
 private fun PildoraDeDelta(d: DeltaHoy) {
-    PildoraDeCambio(d.sentido, "${d.valor} ${d.contexto}")
+    PildoraDeCambio(d.sentido, d.texto)
 }
 
 @Composable

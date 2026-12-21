@@ -48,7 +48,7 @@ internal fun EventosPantalla(
 
 /** Hora y cuándo empieza, para otras pantallas que lo necesiten igual que la tarjeta. */
 internal fun cuandoDeEvento(empieza: String?, ahora: Long): String =
-    listOf(FormatoEquipo.fechaEvento(empieza), FormatoEquipo.cuandoEmpieza(empieza, ahora))
+    listOf(FormatoEquipo.fechaEvento24(empieza), FormatoEquipo.cuandoEmpieza(empieza, ahora))
         .filter { it.isNotBlank() }.joinToString(" · ")
 
 /** Un grupo de la lista de eventos: «Próximos 7 días», «Enero 2027»… */
