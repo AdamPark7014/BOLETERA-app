@@ -163,7 +163,7 @@ extension CapturasUITests {
 
         let secciones: [(fila: String, captura: String)] = [
             ("Datos", "editar-datos"), ("Horarios", "editar-horarios"), ("Políticas", "editar-politicas"),
-            ("Mapa y recinto", "editar-mapa"), ("Zonas y precios", "editar-zonas"), ("Fases de venta", "editar-fases"),
+            ("Mapa del recinto", "editar-mapa"), ("Zonas y precios", "editar-zonas"), ("Fases de venta", "editar-fases"),
             ("Tipos de comprador", "editar-tipos"), ("Canales de venta", "editar-canales"), ("Artistas", "editar-artistas")
         ]
         for seccion in secciones {
@@ -433,7 +433,7 @@ extension CapturasUITests {
         }
 
         // El arte: solo se mira la hoja (el botón que arma el arte llama a la IA y no se toca).
-        if abrirFilaDeEventos("Armar el arte") {
+        if abrirFilaDeEventos("Arte del evento") {
             if hojaDeEventosAbierta() {
                 pausa(1.5)
                 capturar("arte-hoja")
@@ -443,7 +443,7 @@ extension CapturasUITests {
             }
             cerrarHojaDeEventos()
         } else {
-            omitir("arte-hoja: no se encontró la fila «Armar el arte»")
+            omitir("arte-hoja: no se encontró la fila «Arte del evento»")
         }
 
         // Cancelar el borrador (sin órdenes): proyección y nombre escrito; el botón rojo queda sin tocar.

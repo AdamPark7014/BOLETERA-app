@@ -278,7 +278,8 @@ struct V4AdminEventosView: View {
 
 // MARK: Aviso
 
-/// Una nota sobre la lista o una pantalla (por ejemplo, que las cifras de venta no llegaron). `.aviso` ámbar, `.info` azul.
+/// Una nota sobre la lista o una pantalla (por ejemplo, que las cifras de venta no llegaron). `.aviso` ámbar, `.info` azul,
+/// `.ok` verde (algo salió bien) y `.malo` rojo.
 struct V4AdminNota: View {
     @Environment(\.piel) private var piel
     let texto: String
@@ -286,10 +287,10 @@ struct V4AdminNota: View {
 
     var body: some View {
         let c: V4Colores = piel.v4
-        let info: Bool = tono == .info
+        let par: (glifo: String, color: Color, fondo: Color) = estilo(c)
         HStack(alignment: .top, spacing: V4Espacio.s3) {
-            V4Glifo("info", .relleno, tam: 20)
-                .foregroundStyle(info ? c.info : c.warn)
+            V4Glifo(par.glifo, .relleno, tam: 20)
+                .foregroundStyle(par.color)
             Text(texto)
                 .font(V4Rol.meta.font)
                 .foregroundStyle(c.tx)
@@ -298,8 +299,17 @@ struct V4AdminNota: View {
         }
         .padding(.horizontal, V4Espacio.s4)
         .padding(.vertical, V4Espacio.s3)
-        .background(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(info ? c.infoBg : c.warnBg))
+        .background(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(par.fondo))
         .accessibilityElement(children: .combine)
+    }
+
+    private func estilo(_ c: V4Colores) -> (glifo: String, color: Color, fondo: Color) {
+        switch tono {
+        case .info: return ("info", c.info, c.infoBg)
+        case .ok: return ("check-circle", c.ok, c.okBg)
+        case .malo: return ("warning", c.bad, c.badBg)
+        default: return ("info", c.warn, c.warnBg)
+        }
     }
 }
 

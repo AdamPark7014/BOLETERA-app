@@ -183,6 +183,158 @@ final class V4AdminLogicaTests: XCTestCase {
     }
 }
 
+final class V4AdminReportesLogicaTests: XCTestCase {
+
+    func testElNombreDelDiaSaleDelCalendarioDeMexico() {
+        XCTAssertEqual(V4AdminReportesLogica.nombreDelDia("2026-12-20", esHoy: false), "dom")
+        XCTAssertEqual(V4AdminReportesLogica.nombreDelDia("2026-12-23", esHoy: false), "mié")
+        XCTAssertEqual(V4AdminReportesLogica.nombreDelDia("2026-12-26", esHoy: false), "sáb")
+        XCTAssertEqual(V4AdminReportesLogica.nombreDelDia("2026-12-21", esHoy: true), "hoy")
+    }
+
+    func testLosRotulosDeSieteDiasSonLosNombresYElUltimoEsHoy() {
+        let dias: [String] = ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21"]
+        XCTAssertEqual(V4AdminReportesLogica.rotulos(dias), ["mar", "mié", "jue", "vie", "sáb", "dom", "hoy"])
+    }
+
+    func testLosRotulosDeTreintaDiasSoloMarcanCadaCincoDiasYHoy() {
+        var dias: [String] = []
+        for d in 0..<30 { dias.append(String(format: "2026-11-%02d", d + 1)) }
+        let rotulos: [String] = V4AdminReportesLogica.rotulos(dias)
+        XCTAssertEqual(rotulos.count, 30)
+        XCTAssertEqual(rotulos.last, "hoy")
+        XCTAssertEqual(rotulos[24], "25 nov")
+        XCTAssertEqual(rotulos[0], "")
+        XCTAssertEqual(rotulos.filter { (r: String) -> Bool in !r.isEmpty }.count, 6)
+    }
+
+    func testLaCifraDeArribaDeLaBarraSeAbrevia() {
+        XCTAssertEqual(V4AdminReportesLogica.abreviar(242_000), "$242 k")
+        XCTAssertEqual(V4AdminReportesLogica.abreviar(1_264_310), "$1.3 M")
+        XCTAssertEqual(V4AdminReportesLogica.abreviar(2_000_000), "$2 M")
+        XCTAssertTrue(V4AdminReportesLogica.abreviar(950).contains("950"))
+        XCTAssertFalse(V4AdminReportesLogica.abreviar(950).contains("k"))
+    }
+
+    func testUnaBarraConVentaNuncaDesapareceYUnaSinVentaSi() {
+        XCTAssertEqual(V4AdminReportesLogica.fraccionDeBarra(0, maximo: 100), 0)
+        XCTAssertEqual(V4AdminReportesLogica.fraccionDeBarra(1, maximo: 100_000), 0.04)
+        XCTAssertEqual(V4AdminReportesLogica.fraccionDeBarra(50, maximo: 100), 0.5)
+        XCTAssertEqual(V4AdminReportesLogica.fraccionDeBarra(500, maximo: 100), 1)
+        XCTAssertEqual(V4AdminReportesLogica.fraccionDeBarra(10, maximo: 0), 0)
+    }
+
+    func testLasConversionesDelEmbudoUsanLasPalabrasDeLaMaqueta() {
+        XCTAssertEqual(V4AdminReportesLogica.textoDeConversion(1310, de: 18420, "de las visitas"), "7.1 % de las visitas")
+        XCTAssertEqual(V4AdminReportesLogica.textoDeConversion(842, de: 1310, "de los apartados"), "64 % de los apartados")
+        XCTAssertEqual(V4AdminReportesLogica.textoDeConversion(764, de: 842, "de las órdenes"), "91 % de las órdenes")
+        XCTAssertEqual(V4AdminReportesLogica.conversion(5, de: 100), "5 %")
+        XCTAssertNil(V4AdminReportesLogica.conversion(3, de: 0))
+    }
+
+    func testLosEscalonesDelEmbudoSeAngostanSinBajarDeCuarentaYCincoPorCiento() {
+        XCTAssertEqual(V4AdminReportesLogica.anchoDeEscalon(1310, base: 1310), 1)
+        XCTAssertEqual(V4AdminReportesLogica.anchoDeEscalon(842, base: 1310), 842.0 / 1310.0, accuracy: 0.0001)
+        XCTAssertEqual(V4AdminReportesLogica.anchoDeEscalon(10, base: 1310), 0.45)
+        XCTAssertEqual(V4AdminReportesLogica.anchoDeEscalon(10, base: 0), 1)
+    }
+
+    func testElEventoDeLaMetaEsElElegidoOElDeMasIngresos() {
+        let a: AdminRitmoEvento = ritmoV4Admin("a", ingresos: 900)
+        let b: AdminRitmoEvento = ritmoV4Admin("b", ingresos: 100)
+        XCTAssertEqual(V4AdminReportesLogica.eventoDeLaMeta(elegido: "b", lista: [a, b])?.id, "b")
+        XCTAssertEqual(V4AdminReportesLogica.eventoDeLaMeta(elegido: "zzz", lista: [a, b])?.id, "a")
+        XCTAssertEqual(V4AdminReportesLogica.eventoDeLaMeta(elegido: nil, lista: [a, b])?.id, "a")
+        XCTAssertNil(V4AdminReportesLogica.eventoDeLaMeta(elegido: "a", lista: []))
+    }
+}
+
+private func ritmoV4Admin(_ id: String, ingresos: Double) -> AdminRitmoEvento {
+    AdminRitmoEvento(
+        id: id, titulo: "Evento \(id)", estado: "SCHEDULED", inicia: nil, diasParaEvento: 10, capacidad: 100, vendidos: 10,
+        disponibles: 90, ocupacion: 10, ingresos: ingresos, ritmoReal: 0.1, ritmoEsperado: 0.1, diferencia: 0, riesgo: .alCorriente)
+}
+
+final class V4AdminEdicionLogicaTests: XCTestCase {
+
+    private func punto(_ id: String, _ estado: String, _ mensaje: String, titulo: String = "Punto") -> AdminEvPunto {
+        AdminEvPunto(id: id, titulo: titulo, estado: estado, mensaje: mensaje, detalle: "", accion: nil)
+    }
+
+    private func lista(_ puntos: [AdminEvPunto]) -> AdminEvListaDePublicacion {
+        let bloqueos: Int = puntos.filter { (p: AdminEvPunto) -> Bool in p.bloquea }.count
+        let avisos: Int = puntos.filter { (p: AdminEvPunto) -> Bool in p.avisa }.count
+        let cumplidos: Int = puntos.filter { (p: AdminEvPunto) -> Bool in !p.bloquea && !p.avisa }.count
+        return AdminEvListaDePublicacion(
+            listo: bloqueos == 0, total: puntos.count, cumplidos: cumplidos, avisos: avisos, bloqueos: bloqueos, puntos: puntos)
+    }
+
+    func testLaFechaDelEncabezadoVaEnVeinticuatroHorasYSinAnioEnElAnioActual() {
+        XCTAssertEqual(V4AdminEdicionLogica.fechaDelEncabezado("2027-03-12T20:30", anioActual: 2027), "vie 12 mar · 20:30")
+        XCTAssertEqual(V4AdminEdicionLogica.fechaDelEncabezado("2027-03-12T08:05", anioActual: 2026), "vie 12 mar 2027 · 08:05")
+        XCTAssertEqual(V4AdminEdicionLogica.fechaDelEncabezado("", anioActual: 2027), "")
+        XCTAssertEqual(V4AdminEdicionLogica.fechaDelEncabezado("12/03/2027", anioActual: 2027), "")
+    }
+
+    func testLosNumerosDeUnTextoSalenEnOrden() {
+        XCTAssertEqual(V4AdminEdicionLogica.numeros("Asignación de canales: 80 % (debe ser 100 %)."), ["80", "100"])
+        XCTAssertEqual(V4AdminEdicionLogica.numeros("Suman 12.5 %."), ["12.5"])
+        XCTAssertEqual(V4AdminEdicionLogica.numeros("sin cifras"), [])
+    }
+
+    func testLaLineaRojaDeLosCanalesDiceCuantoSumanYCuantoDebenSumar() {
+        let p: AdminEvPunto = punto("channels", "blocker", "Asignación de canales: 80 % (debe ser 100 %).", titulo: "Canales de venta")
+        XCTAssertEqual(V4AdminEdicionLogica.avisoDeUnPunto(p), "Suman 80 %, deben sumar 100 %")
+    }
+
+    func testLaLineaRojaDeLosHorariosQuitaElParentesisYLoQueSigue() {
+        let p: AdminEvPunto = punto(
+            "sales_window", "blocker",
+            "Falta la ventana de venta (apertura y cierre). Indica cuándo abre y cierra la venta antes de publicar.",
+            titulo: "Ventana de venta")
+        XCTAssertEqual(V4AdminEdicionLogica.avisoDeUnPunto(p), "Falta la ventana de venta")
+    }
+
+    func testUnPuntoSinMensajeUsaSuTitulo() {
+        XCTAssertEqual(V4AdminEdicionLogica.avisoDeUnPunto(punto("venue", "blocker", "", titulo: "Recinto")), "Recinto")
+    }
+
+    func testSoloLosPuntosQueBloqueanLlevanLineaRoja() {
+        XCTAssertNil(V4AdminEdicionLogica.avisoDeUnPunto(punto("channels", "ok", "Todo bien")))
+        XCTAssertNil(V4AdminEdicionLogica.avisoDeUnPunto(punto("channels", "warning", "Casi")))
+    }
+
+    func testLaLineaRojaSeBuscaEnLaFilaQueArreglaElPunto() {
+        let l: AdminEvListaDePublicacion = lista([
+            punto("sales_window", "blocker", "Falta la ventana de venta (apertura y cierre)."),
+            punto("channels", "blocker", "Asignación de canales: 80 % (debe ser 100 %)."),
+            punto("venue", "ok", "Recinto: Teatro"),
+        ])
+        XCTAssertEqual(V4AdminEdicionLogica.aviso(para: .horarios, en: l), "Falta la ventana de venta")
+        XCTAssertEqual(V4AdminEdicionLogica.aviso(para: .canales, en: l), "Suman 80 %, deben sumar 100 %")
+        XCTAssertNil(V4AdminEdicionLogica.aviso(para: .datos, en: l))
+        XCTAssertNil(V4AdminEdicionLogica.aviso(para: .zonas, en: l))
+        XCTAssertNil(V4AdminEdicionLogica.aviso(para: .horarios, en: nil))
+    }
+
+    func testElTitularDicePublicarEnUnBorradorYCorregirEnUnPublicado() {
+        let l: AdminEvListaDePublicacion = lista([
+            punto("sales_window", "blocker", "Falta"), punto("channels", "blocker", "Falta"), punto("venue", "ok", "Bien"),
+        ])
+        XCTAssertEqual(V4AdminEdicionLogica.titularDeLaRevision(l, borrador: true), "Faltan 2 cosas para publicar")
+        XCTAssertEqual(V4AdminEdicionLogica.titularDeLaRevision(l, borrador: false), "Faltan 2 cosas por corregir")
+        let listo: AdminEvListaDePublicacion = lista([punto("venue", "ok", "Bien")])
+        XCTAssertEqual(V4AdminEdicionLogica.titularDeLaRevision(listo, borrador: true), "Todo listo para publicar")
+    }
+
+    func testElAnilloDiceCumplidosSobreTotal() {
+        let l: AdminEvListaDePublicacion = lista([
+            punto("a", "blocker", "x"), punto("b", "ok", "x"), punto("c", "ok", "x"),
+        ])
+        XCTAssertEqual(V4AdminEdicionLogica.textoDelAnillo(l), "2/3")
+    }
+}
+
 final class V4AdminListaEventosTests: XCTestCase {
 
     private let eventos: [AdminEvento] = [

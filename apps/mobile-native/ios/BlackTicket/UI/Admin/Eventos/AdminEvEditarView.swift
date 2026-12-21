@@ -142,10 +142,12 @@ private struct AdminEvEditarContenido: View {
     // MARK: Cuerpo
 
     var body: some View {
+        let c: V4Colores = piel.v4
         VStack(spacing: 0) {
-            TopBarBT(titulo: tituloDeLaPantalla, alAtras: { cerrar() })
+            V4AdminBarraEdicion(titulo: tituloDeLaPantalla, alAtras: { cerrar() })
             pantalla
         }
+        .background(c.bg.ignoresSafeArea())
         .task(id: idActual) {
             await recargar()
             if !inicialAbierta, let destino = inicial, modelo.evento != nil {
@@ -168,20 +170,19 @@ private struct AdminEvEditarContenido: View {
             listaDelEvento(ev)
         } else if let mensaje = modelo.mensajeDeError {
             if modelo.sinPermiso {
-                EstadoVacioView(
-                    icono: "ph_lock", titulo: "Tu cuenta no puede abrir este evento", detalle: mensaje,
-                    color: piel.bt.text2)
+                V4AdminMensaje(
+                    glifo: "prohibit", titulo: "Tu cuenta no puede abrir este evento", detalle: mensaje, tono: .aviso)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                EstadoErrorView(
-                    mensaje: mensaje, sinSenal: modelo.sinSenal,
-                    reintentar: {
-                        Task { await recargar() }
-                    })
+                V4AdminMensaje(
+                    glifo: modelo.sinSenal ? "wifi-slash" : "warning",
+                    titulo: modelo.sinSenal ? "Sin señal" : "No se pudo abrir el evento",
+                    detalle: mensaje, tono: modelo.sinSenal ? .aviso : .malo, accionTitulo: "Reintentar",
+                    accion: { Task { await recargar() } })
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         } else {
-            EstadoCargandoView(texto: "Abriendo el evento…")
+            V4AdminCargando(texto: "Abriendo el evento…")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -190,73 +191,50 @@ private struct AdminEvEditarContenido: View {
 
     private func listaDelEvento(_ ev: AdminEvEditable) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: BtEspacio.grupo) {
-                if let mensaje = modelo.mensajeDeError {
-                    VStack(alignment: .leading, spacing: Esp.s) {
-                        AdminV2Aviso(texto: "No pudimos actualizar el evento. \(mensaje)", tipo: .aviso)
-                        BotonBT(titulo: "Reintentar", estilo: .texto, icono: "ph_arrow_clockwise") {
+            VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                    if let mensaje = modelo.mensajeDeError {
+                        V4AdminAvisoActualizar(texto: "No pudimos actualizar el evento. \(mensaje)") {
                             Task { await recargar() }
                         }
                     }
+                    if let texto = aviso {
+                        V4AdminNota(texto: texto, tono: .ok)
+                    }
+                    V4AdminEncabezadoEdicion(evento: ev)
+                    avisosDelEstado(ev)
+                    if ev.sePuedeEditar {
+                        tarjetaDePublicacion(ev)
+                    }
                 }
-                if let texto = aviso {
-                    AdminV2Aviso(texto: texto, tipo: .exito, icono: "ph_check_circle")
-                }
-                encabezado(ev)
-                avisosDelEstado(ev)
-                if ev.sePuedeEditar {
-                    tarjetaDePublicacion(ev)
-                }
-                GrupoBT(titulo: "Evento", filas: filasDeEvento(ev))
-                GrupoBT(titulo: "Venta", filas: filasDeVenta(ev))
-                GrupoBT(titulo: "Más", filas: filasDeMas(ev))
+                seccion("Evento", filas: filasDeEvento(ev))
+                seccion("Venta", filas: filasDeVenta(ev))
+                seccion("Más", filas: filasDeMas(ev))
             }
             .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, Esp.margen)
-            .padding(.top, Esp.s)
-            .padding(.bottom, Esp.xl)
+            .padding(.horizontal, V4Espacio.margen)
+            .padding(.top, V4Espacio.s2)
+            .padding(.bottom, V4Espacio.s8)
         }
         .scrollBounceBehavior(.basedOnSize)
         .refreshable { await recargar() }
     }
 
-    // MARK: Encabezado
-
-    private func encabezado(_ ev: AdminEvEditable) -> some View {
-        let colores: BtColores = piel.bt
-        let total: Int = ev.boletos > 0 ? ev.boletos : ev.aforo
-        let lugar: String = ev.recintoNombre.isEmpty ? "Sin recinto" : ev.recintoNombre
-        let vendidos: String = "\(Formato.entero(ev.vendidos)) vendidos de \(Formato.entero(total))"
-        return HStack(alignment: .top, spacing: Esp.m) {
-            AdminCartel(id: ev.id, titulo: ev.titulo, imagen: ev.imagen ?? ev.portada, ancho: 84)
-            VStack(alignment: .leading, spacing: Esp.s) {
-                Text(ev.titulo)
-                    .btRol(BtLetra.headline)
-                    .foregroundStyle(colores.text1)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
-                AdminV2Estado(texto: AdminEvEstados.etiqueta(ev.estado), tono: AdminEvEditarTexto.tono(ev.estado))
-                datoDelEvento("ph_calendar_blank", AdminEvEditarTexto.resumenDeHorarios(ev))
-                datoDelEvento("ph_map_pin", lugar)
-                datoDelEvento("ph_users", vendidos)
+    private func seccion(_ titulo: String, filas: [FilaDeEdicion]) -> some View {
+        VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+            V4AdminTituloSeccion(titulo: titulo)
+            V4AdminGrupo {
+                ForEach(Array(filas.enumerated()), id: \.offset) { (item: (offset: Int, element: FilaDeEdicion)) in
+                    if item.offset > 0 { V4AdminFilete() }
+                    V4AdminFila(
+                        glifo: item.element.glifo, color: item.element.color, titulo: item.element.titulo,
+                        detalle: item.element.detalle, aviso: item.element.aviso, peligro: item.element.peligro,
+                        identificador: "admin-editar-" + item.element.clave,
+                        accion: alTocar(item.element.hoja, editable: item.element.editable))
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-    }
-
-    private func datoDelEvento(_ icono: String, _ texto: String) -> some View {
-        let colores: BtColores = piel.bt
-        return HStack(alignment: .top, spacing: Esp.s) {
-            IconoBT(icono, tam: 16)
-                .foregroundStyle(colores.text3)
-                .padding(.top, 2)
-            Text(texto)
-                .btRol(BtLetra.callout)
-                .foregroundStyle(colores.text2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .accessibilityElement(children: .combine)
     }
 
     // MARK: Avisos
@@ -264,19 +242,14 @@ private struct AdminEvEditarContenido: View {
     @ViewBuilder private func avisosDelEstado(_ ev: AdminEvEditable) -> some View {
         if !ev.sePuedeEditar {
             if ev.estado == "CANCELLED" {
-                AdminV2Aviso(texto: "Este evento está cancelado.", tipo: .aviso, icono: "ph_calendar_x")
+                V4AdminNota(texto: "Este evento está cancelado.", tono: .aviso)
             } else {
-                AdminV2Aviso(
-                    texto: "Este evento ya terminó: solo se puede consultar o duplicar.", tipo: .info, icono: "ph_info")
+                V4AdminNota(texto: "Este evento ya terminó: solo se puede consultar o duplicar.", tono: .info)
             }
         } else if ev.tieneCompras {
-            AdminV2Aviso(
-                texto: "Ya tiene compras: el recinto y el día de inicio no se pueden cambiar.", tipo: .aviso,
-                icono: "ph_lock")
+            V4AdminNota(texto: "Ya tiene compras: el recinto y el día de inicio no se pueden cambiar.", tono: .aviso)
         } else if !ev.esBorrador {
-            AdminV2Aviso(
-                texto: "Este evento ya está publicado. Lo que cambies aquí lo ve la gente al momento.", tipo: .info,
-                icono: "ph_info")
+            V4AdminNota(texto: "Este evento ya está publicado. Lo que cambies aquí lo ve la gente al momento.", tono: .info)
         }
     }
 
@@ -284,116 +257,115 @@ private struct AdminEvEditarContenido: View {
 
     private func tarjetaDePublicacion(_ ev: AdminEvEditable) -> some View {
         let borrador: Bool = ev.esBorrador
-        let estilo: EstiloBoton = borrador ? .primario : .secundario
-        let icono: String = borrador ? "ph_broadcast" : "ph_shield_check"
-        return AdminEvTarjeta(titulo: borrador ? "Publicación" : "Revisión del evento") {
-            resumenDeLaRevision
-            if borrador {
-                Text("Mientras sea borrador, nadie lo ve ni puede comprar.")
-                    .font(BtFuente.calloutMedium)
-                    .foregroundStyle(piel.bt.text2)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            BotonBT(titulo: borrador ? "Revisar y publicar" : "Ver la revisión", estilo: estilo, icono: icono) {
-                hoja = .publicar
-            }
+        let lista: AdminEvListaDePublicacion? = modelo.publicacion
+        let parte: Double? = lista.map { (l: AdminEvListaDePublicacion) -> Double in AdminEvRiesgoReglas.parteCumplida(l) }
+        let anillo: String = lista.map { (l: AdminEvListaDePublicacion) -> String in V4AdminEdicionLogica.textoDelAnillo(l) } ?? "–"
+        return V4AdminTarjetaDePublicacion(
+            etiqueta: borrador ? "Publicación" : "Revisión del evento",
+            titular: titularDeLaPublicacion(ev),
+            apoyo: borrador ? "Mientras sea borrador, nadie lo ve ni puede comprar." : nil,
+            parte: parte, textoDelAnillo: anillo,
+            botonTitulo: borrador ? "Revisar y publicar" : "Ver la revisión"
+        ) {
+            hoja = .publicar
         }
     }
 
-    @ViewBuilder private var resumenDeLaRevision: some View {
+    /// Lo que falta, en palabras del evento (borrador: «para publicar»; publicado: «por corregir»).
+    private func titularDeLaPublicacion(_ ev: AdminEvEditable) -> String {
         if let lista = modelo.publicacion {
-            AdminV2Estado(texto: lista.resumen, tono: tonoDeLaRevision(lista))
-        } else if modelo.revisando {
-            Text("Revisando…")
-                .btRol(BtLetra.bodyStrong)
-                .foregroundStyle(piel.bt.text2)
-        } else {
-            Text("Ábrela para ver qué falta.")
-                .btRol(BtLetra.body)
-                .foregroundStyle(piel.bt.text2)
+            return V4AdminEdicionLogica.titularDeLaRevision(lista, borrador: ev.esBorrador)
         }
-    }
-
-    private func tonoDeLaRevision(_ lista: AdminEvListaDePublicacion) -> AdminTono {
-        if !lista.listo { return .peligro }
-        if lista.avisos > 0 { return .aviso }
-        return .exito
+        if modelo.revisando { return "Revisando…" }
+        return "Ábrela para ver qué falta."
     }
 
     // MARK: Filas
+
+    private struct FilaDeEdicion {
+        let clave: String
+        let glifo: String
+        let color: Color
+        let titulo: String
+        var detalle: String? = nil
+        var aviso: String? = nil
+        var peligro: Bool = false
+        let hoja: AdminEvEditarHoja
+        let editable: Bool
+    }
 
     private func alTocar(_ destino: AdminEvEditarHoja, editable: Bool) -> (() -> Void)? {
         if !editable { return nil }
         return { hoja = destino }
     }
 
-    private func filasDeEvento(_ ev: AdminEvEditable) -> [DatosFila] {
+    private func filasDeEvento(_ ev: AdminEvEditable) -> [FilaDeEdicion] {
         let ed: Bool = ev.sePuedeEditar
-        var filas: [DatosFila] = []
+        let lista: AdminEvListaDePublicacion? = modelo.publicacion
+        var filas: [FilaDeEdicion] = []
         filas.append(
-            AdminEvEditarFilas.fila(
-                "Datos", icono: "ph_file_text", subtitulo: AdminEvEditarTexto.resumenDeDatos(ev),
-                accion: alTocar(.datos, editable: ed)))
+            FilaDeEdicion(
+                clave: "datos", glifo: "note-pencil", color: V4Modulos.azul, titulo: "Datos",
+                aviso: V4AdminEdicionLogica.aviso(para: .datos, en: lista), hoja: .datos, editable: ed))
         filas.append(
-            AdminEvEditarFilas.fila(
-                "Horarios", icono: "ph_clock", subtitulo: AdminEvEditarTexto.resumenDeHorarios(ev),
-                accion: alTocar(.horarios, editable: ed)))
+            FilaDeEdicion(
+                clave: "horarios", glifo: "clock", color: V4Modulos.azul, titulo: "Horarios",
+                aviso: V4AdminEdicionLogica.aviso(para: .horarios, en: lista), hoja: .horarios, editable: ed))
         filas.append(
-            AdminEvEditarFilas.fila(
-                "Políticas", icono: "ph_shield_check", subtitulo: AdminEvEditarTexto.resumenDePoliticas(ev),
-                accion: alTocar(.politicas, editable: ed)))
+            FilaDeEdicion(
+                clave: "politicas", glifo: "shield-check", color: V4Modulos.azul, titulo: "Políticas",
+                hoja: .politicas, editable: ed))
         if ed {
             filas.append(
-                AdminEvEditarFilas.fila(
-                    "Armar el arte", icono: "ph_sparkle", subtitulo: "El cartel que ve la gente",
-                    accion: alTocar(.arte, editable: ed)))
+                FilaDeEdicion(
+                    clave: "arte", glifo: "image", color: V4Modulos.azul, titulo: "Arte del evento",
+                    aviso: V4AdminEdicionLogica.aviso(para: .poster, en: lista), hoja: .arte, editable: ed))
         }
         filas.append(
-            AdminEvEditarFilas.fila(
-                "Mapa y recinto", icono: "ph_map_trifold", subtitulo: "Dónde es y cómo va su mapa",
-                accion: alTocar(.mapa, editable: true)))
+            FilaDeEdicion(
+                clave: "mapa", glifo: "map-trifold", color: V4Modulos.azul, titulo: "Mapa del recinto",
+                aviso: V4AdminEdicionLogica.aviso(para: .mapa, en: lista), hoja: .mapa, editable: true))
         return filas
     }
 
-    private func filasDeVenta(_ ev: AdminEvEditable) -> [DatosFila] {
+    private func filasDeVenta(_ ev: AdminEvEditable) -> [FilaDeEdicion] {
         let ed: Bool = ev.sePuedeEditar
-        var canales: String = "Sin repartir"
-        if let c = ev.canales, !c.texto.isEmpty { canales = c.texto }
-        var filas: [DatosFila] = []
+        let lista: AdminEvListaDePublicacion? = modelo.publicacion
+        var filas: [FilaDeEdicion] = []
         filas.append(
-            AdminEvEditarFilas.fila(
-                "Zonas y precios", icono: "ph_ticket", subtitulo: AdminEvEditarTexto.resumenDeZonas(ev),
-                accion: alTocar(.zonas, editable: true)))
+            FilaDeEdicion(
+                clave: "zonas", glifo: "tag", color: V4Modulos.esmeralda, titulo: "Zonas y precios",
+                aviso: V4AdminEdicionLogica.aviso(para: .zonas, en: lista), hoja: .zonas, editable: true))
         filas.append(
-            AdminEvEditarFilas.fila(
-                "Fases de venta", icono: "ph_timer", subtitulo: "Preventa, socios y venta general",
-                accion: alTocar(.fases, editable: ed)))
+            FilaDeEdicion(
+                clave: "fases", glifo: "calendar-check", color: V4Modulos.esmeralda, titulo: "Fases de venta",
+                hoja: .fases, editable: ed))
         filas.append(
-            AdminEvEditarFilas.fila(
-                "Tipos de comprador", icono: "ph_identification_card", subtitulo: "Niño, INAPAM, estudiante…",
-                accion: alTocar(.tipos, editable: ed)))
+            FilaDeEdicion(
+                clave: "tipos", glifo: "users-three", color: V4Modulos.esmeralda, titulo: "Tipos de comprador",
+                hoja: .tipos, editable: ed))
         filas.append(
-            AdminEvEditarFilas.fila(
-                "Canales de venta", icono: "ph_storefront", subtitulo: canales,
-                accion: alTocar(.canales, editable: ed)))
+            FilaDeEdicion(
+                clave: "canales", glifo: "storefront", color: V4Modulos.esmeralda, titulo: "Canales de venta",
+                aviso: V4AdminEdicionLogica.aviso(para: .canales, en: lista), hoja: .canales, editable: ed))
         filas.append(
-            AdminEvEditarFilas.fila(
-                "Artistas", icono: "ph_microphone_stage", subtitulo: "Quién se presenta y en qué orden",
-                accion: alTocar(.artistas, editable: ed)))
+            FilaDeEdicion(
+                clave: "artistas", glifo: "microphone-stage", color: V4Modulos.esmeralda, titulo: "Artistas",
+                hoja: .artistas, editable: ed))
         return filas
     }
 
-    private func filasDeMas(_ ev: AdminEvEditable) -> [DatosFila] {
-        var filas: [DatosFila] = []
+    private func filasDeMas(_ ev: AdminEvEditable) -> [FilaDeEdicion] {
+        var filas: [FilaDeEdicion] = []
         filas.append(
-            AdminEvEditarFilas.fila(
-                "Duplicar evento", icono: "ph_copy", subtitulo: "Una copia en otra fecha",
-                accion: alTocar(.duplicar, editable: true)))
+            FilaDeEdicion(
+                clave: "duplicar", glifo: "copy", color: V4Modulos.pizarra, titulo: "Duplicar evento",
+                hoja: .duplicar, editable: true))
         if ev.sePuedeEditar {
             filas.append(
-                AdminEvEditarFilas.fila(
-                    "Cancelar evento", icono: "ph_calendar_x", subtitulo: "Devuelve el dinero de todas las órdenes",
-                    peligro: true, accion: alTocar(.cancelar, editable: true)))
+                FilaDeEdicion(
+                    clave: "cancelar", glifo: "prohibit", color: V4Modulos.coral, titulo: "Cancelar evento",
+                    detalle: "Devuelve el dinero de todas las órdenes", peligro: true, hoja: .cancelar, editable: true))
         }
         return filas
     }

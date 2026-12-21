@@ -223,7 +223,7 @@ struct AdminRaizView: View {
                 }
             }
         case .reportes:
-            NegReportesView()
+            V4AdminReportesView(catalogo: eventos.lista.valor ?? [])
         case .perfil:
             NavigationStack {
                 PerfilEquipoView(cifras: cifrasDelPerfil, gruposExtra: gruposDelPerfil)

@@ -6,6 +6,7 @@ import SwiftUI
 // el botón que lo arregla. «Publicar evento» solo se enciende con la lista en verde; si el servidor aun así dice que falta algo
 // (400 con `blockers`), se enumera y la lista se vuelve a leer. Antes de publicar de verdad hay una confirmación.
 // «Igualar el cupo al mapa» lo resuelve la propia hoja; los demás arreglos los abre quien la presenta (`alArreglar`).
+// La piel es la v4 (`50-editar-evento`, `52-publicar`): las piezas viven en `UI/V4/V4AdminEditarEvento.swift`.
 
 // MARK: Modelo
 
@@ -106,73 +107,6 @@ final class AdminEvRiesgoPublicarModelo {
     }
 }
 
-// MARK: Un punto de la lista
-
-/// Un punto de la lista: icono y color por estado, lo que dice el servidor y, si hay cómo arreglarlo, su botón.
-struct AdminEvRiesgoPuntoFila: View {
-    @Environment(\.piel) private var piel
-    let punto: AdminEvPunto
-    let trabajando: Bool
-    let alArreglar: (AdminEvArreglo) -> Void
-
-    private var color: Color {
-        let colores: BtColores = piel.bt
-        if punto.bloquea { return colores.danger }
-        if punto.avisa { return colores.warn }
-        return colores.success
-    }
-
-    private var icono: String {
-        if punto.bloquea { return "ph_warning_octagon" }
-        if punto.avisa { return "ph_warning" }
-        return "ph_check_circle"
-    }
-
-    private var estadoParaVoz: String {
-        if punto.bloquea { return "Falta" }
-        if punto.avisa { return "Aviso" }
-        return "En orden"
-    }
-
-    var body: some View {
-        let colores: BtColores = piel.bt
-        let arreglo: AdminEvArreglo = AdminEvEdicion.arregloDelPunto(punto)
-        let textoDelBoton: String = AdminEvRiesgoReglas.textoDelArreglo(arreglo, etiquetaDelServidor: punto.accion?.etiqueta)
-        HStack(alignment: .top, spacing: Esp.m) {
-            IconoBT(icono, tam: 24, relleno: true)
-                .foregroundStyle(color)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Esp.mini) {
-                Text(punto.titulo)
-                    .btRol(BtLetra.bodyStrong)
-                    .foregroundStyle(colores.text1)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("\(estadoParaVoz): \(punto.titulo)")
-                if !punto.mensaje.isEmpty {
-                    Text(punto.mensaje)
-                        .btRol(BtLetra.callout)
-                        .foregroundStyle(colores.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if !punto.detalle.isEmpty {
-                    Text(punto.detalle)
-                        .btRol(BtLetra.callout)
-                        .foregroundStyle(colores.text2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if AdminEvRiesgoReglas.llevaBoton(punto) {
-                    BotonBT(titulo: textoDelBoton, estilo: .secundario) {
-                        alArreglar(arreglo)
-                    }
-                    .disabled(trabajando)
-                    .padding(.top, Esp.s)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
 // MARK: La hoja
 
 @MainActor
@@ -209,7 +143,7 @@ struct AdminEvPublicarHoja: View {
     }
 
     var body: some View {
-        AdminHojaMarco(titulo: tituloDeLaHoja, subtitulo: evento.titulo) {
+        V4AdminHoja(titulo: tituloDeLaHoja, subtitulo: evento.titulo) {
             contenido
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -233,7 +167,7 @@ struct AdminEvPublicarHoja: View {
         if let hecho = modelo.publicado {
             tarjetaDePublicado(hecho)
         } else if let aviso = AdminEvRiesgoReglas.avisoDelEstado(evento.estado) {
-            AdminV2Aviso(texto: aviso, tipo: .aviso)
+            V4AdminNota(texto: aviso, tono: .aviso)
         }
         cuerpoDeLaLista
     }
@@ -245,95 +179,87 @@ struct AdminEvPublicarHoja: View {
             }
             resumen(lista)
             if let ok = modelo.avisoDelCupo {
-                AdminV2Aviso(texto: ok, tipo: .exito)
+                V4AdminNota(texto: ok, tono: .ok)
             }
             if let f = modelo.errorDelCupo {
-                AdminV2Aviso(texto: f.mensaje, tipo: .error)
+                V4AdminNota(texto: f.mensaje, tono: .malo)
             }
             if !modelo.bloqueos.isEmpty {
                 bloqueosDelServidor
             }
             tarjetaDeLosPuntos(lista)
         } else if let f = modelo.fallo {
-            AdminEvRiesgoFalloVista(fallo: f) {
-                Task { await modelo.cargar() }
-            }
+            falloDeLaRevision(f)
         } else {
-            AdminEvRiesgoCargando(texto: "Revisando el evento…")
+            V4AdminCargando(texto: "Revisando el evento…")
         }
     }
 
     private func tarjetaDePublicado(_ hecho: AdminEvPublicado) -> some View {
-        let colores: BtColores = piel.bt
-        return AdminEvRiesgoCaja {
-            HStack(alignment: .top, spacing: Esp.m) {
-                IconoBT("ph_check_circle", tam: 32, relleno: true)
-                    .foregroundStyle(colores.success)
+        let c: V4Colores = piel.v4
+        return V4Tarjeta(relleno: V4Espacio.s5, radio: V4Radio.xl) {
+            HStack(alignment: .top, spacing: V4Espacio.s3) {
+                V4Glifo("check-circle", .relleno, tam: 32)
+                    .foregroundStyle(c.ok)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Esp.mini) {
+                VStack(alignment: .leading, spacing: V4Espacio.s1) {
                     Text("Evento publicado")
-                        .btRol(BtLetra.headline)
-                        .foregroundStyle(colores.text1)
+                        .font(Font.custom(V4Fuente.anchoSemibold, size: 20, relativeTo: .title3))
+                        .foregroundStyle(c.tx)
                     Text(AdminEvRiesgoReglas.textoDePublicado(hecho))
-                        .btRol(BtLetra.callout)
-                        .foregroundStyle(colores.text2)
+                        .font(V4Rol.cuerpo.font)
+                        .foregroundStyle(c.tx2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .accessibilityElement(children: .combine)
         }
-    }
-
-    private func colorDelResumen(_ lista: AdminEvListaDePublicacion) -> Color {
-        let colores: BtColores = piel.bt
-        if lista.bloqueos > 0 { return colores.danger }
-        if lista.avisos > 0 { return colores.warn }
-        return colores.success
     }
 
     private func resumen(_ lista: AdminEvListaDePublicacion) -> some View {
-        let colores: BtColores = piel.bt
-        let color: Color = colorDelResumen(lista)
-        let parte: Double = AdminEvRiesgoReglas.parteCumplida(lista)
-        return AdminEvRiesgoCaja {
-            Text(lista.resumen)
-                .btRol(BtLetra.bodyStrong)
-                .foregroundStyle(color)
-                .fixedSize(horizontal: false, vertical: true)
-            AdminEvRiesgoBarra(parte: parte, color: color)
-            Text(AdminEvRiesgoReglas.textoDelAvance(lista))
-                .btRol(BtLetra.callout)
-                .foregroundStyle(colores.text2)
-        }
+        V4AdminResumenDeRevision(
+            titular: V4AdminEdicionLogica.titularDeLaRevision(lista, borrador: evento.esBorrador),
+            parte: AdminEvRiesgoReglas.parteCumplida(lista),
+            detalle: AdminEvRiesgoReglas.textoDelAvance(lista),
+            bloquea: lista.bloqueos > 0, avisa: lista.avisos > 0)
     }
 
     private func avisoDeRevision(_ f: AdminEvRiesgoFallo) -> some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            AdminV2Aviso(
-                texto: "No pude actualizar la lista; esto es lo último que alcancé a ver. \(f.mensaje)", tipo: .aviso)
-            BotonBT(titulo: "Reintentar", estilo: .texto, icono: "ph_arrow_clockwise") {
-                Task { await modelo.cargar() }
-            }
+        V4AdminAvisoActualizar(texto: "Esto es lo último que alcancé a ver. \(f.mensaje)") {
+            Task { await modelo.cargar() }
         }
     }
 
+    /// La hoja no pudo ni abrir. «Reintentar» solo donde reintentar puede servir (no con un 403 ni con la sesión vencida).
+    private func falloDeLaRevision(_ f: AdminEvRiesgoFallo) -> some View {
+        let sePuedeReintentar: Bool = f.clase == .general || f.clase == .sinSenal
+        let glifo: String = f.clase == .sinSenal ? "wifi-slash" : (f.clase == .general ? "warning" : "prohibit")
+        let tono: V4TonoChip = f.clase == .general ? .malo : .aviso
+        if sePuedeReintentar {
+            return V4AdminMensaje(
+                glifo: glifo, titulo: f.titulo, detalle: f.mensaje, tono: tono, accionTitulo: "Reintentar",
+                accion: { Task { await modelo.cargar() } })
+        }
+        return V4AdminMensaje(glifo: glifo, titulo: f.titulo, detalle: f.mensaje, tono: tono)
+    }
+
     private var bloqueosDelServidor: some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            AdminV2Aviso(texto: "Todavía no se puede publicar. Falta esto:", tipo: .error)
+        VStack(alignment: .leading, spacing: V4Espacio.s2) {
+            V4AdminNota(texto: "Todavía no se puede publicar. Falta esto:", tono: .malo)
             AdminEvRiesgoLista(items: modelo.bloqueos)
+                .padding(.horizontal, V4Espacio.s2)
         }
     }
 
     private func tarjetaDeLosPuntos(_ lista: AdminEvListaDePublicacion) -> some View {
         let puntos: [AdminEvPunto] = lista.ordenados
-        let ultimo: String = puntos.last?.id ?? ""
         let trabajando: Bool = modelo.igualando || modelo.publicando
-        return AdminEvRiesgoCaja(espacio: Esp.s) {
-            ForEach(puntos) { (p: AdminEvPunto) in
-                AdminEvRiesgoPuntoFila(punto: p, trabajando: trabajando) { (arreglo: AdminEvArreglo) in
+        return V4AdminGrupo {
+            ForEach(Array(puntos.enumerated()), id: \.element.id) { (item: (offset: Int, element: AdminEvPunto)) in
+                if item.offset > 0 { V4AdminFilete(sangria: V4Espacio.s4) }
+                V4AdminPuntoDeRevision(punto: item.element, trabajando: trabajando) { (arreglo: AdminEvArreglo) in
                     arreglar(arreglo)
-                }
-                if p.id != ultimo {
-                    AdminEvRiesgoLinea()
                 }
             }
         }
@@ -351,32 +277,33 @@ struct AdminEvPublicarHoja: View {
     }
 
     @ViewBuilder private var pie: some View {
+        let c: V4Colores = piel.v4
         if modelo.publicado != nil {
-            AdminEvPieFijo {
-                BotonBT(titulo: "Listo") {
+            V4AdminPieDeHoja {
+                V4Boton(titulo: "Listo") {
                     cerrar()
                 }
             }
         } else if evento.esBorrador {
-            AdminEvPieFijo {
+            V4AdminPieDeHoja {
                 if let e = modelo.errorAlPublicar {
-                    AdminV2Aviso(texto: e.mensaje, tipo: .error)
+                    V4AdminNota(texto: e.mensaje, tono: .malo)
                 }
                 if let falta = textoDeLaFalta {
                     Text(falta)
-                        .btRol(BtLetra.callout)
-                        .foregroundStyle(piel.bt.text2)
+                        .font(Font.custom(V4Fuente.semibold, size: 15, relativeTo: .subheadline))
+                        .foregroundStyle(modelo.lista?.listo == false ? c.bad : c.tx2)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                BotonBT(titulo: "Publicar evento", icono: "ph_broadcast", cargando: modelo.publicando) {
+                V4Boton(titulo: "Publicar evento", glifo: "broadcast", cargando: modelo.publicando) {
                     confirmando = true
                 }
                 .disabled(!modelo.sePuedePublicar && !modelo.publicando)
             }
         } else {
-            AdminEvPieFijo {
-                BotonBT(titulo: "Cerrar", estilo: .secundario) {
+            V4AdminPieDeHoja {
+                V4Boton(titulo: "Cerrar", estilo: .secundario) {
                     cerrar()
                 }
             }
