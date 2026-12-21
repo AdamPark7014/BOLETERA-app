@@ -210,7 +210,7 @@ fun V4PagoScreen(
     }
 
     val matiz = rememberMatizDelEvento(eventoArte, eventoImagen)
-    V4Tema(matiz = matiz) {
+    V4Tema(matiz = matiz, ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
         // Con sesión no se vuelve a pedir nombre ni correo: se ve en una línea y un lápiz. Los campos salen solo si falta un dato
         // de la cuenta o si la persona toca el lápiz.

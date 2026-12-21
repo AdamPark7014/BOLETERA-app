@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import mx.boletera.mobile.ui.Bt
@@ -212,6 +213,8 @@ fun V4Tema(
     barrasClaras: Boolean = false,
     conLavado: Boolean = false,
     columna: Boolean = true,
+    /** Ancho máximo de la columna (con `columna`); en tableta las pantallas del comprador piden 704 dp (`v4AnchoDeLectura()`). */
+    ancho: Dp = V4Dim.AnchoLectura,
     content: @Composable () -> Unit,
 ) {
     val oscuro = V4.oscuro()
@@ -224,7 +227,7 @@ fun V4Tema(
             contentAlignment = Alignment.TopCenter,
         ) {
             if (columna) {
-                Box(Modifier.widthIn(max = V4Dim.AnchoLectura).fillMaxSize()) { content() }
+                Box(Modifier.widthIn(max = ancho).fillMaxSize()) { content() }
             } else {
                 content()
             }

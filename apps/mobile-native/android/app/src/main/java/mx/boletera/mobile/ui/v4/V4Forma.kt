@@ -51,3 +51,7 @@ enum class V4Forma {
 /** La forma de la pantalla en la que se está dibujando. */
 @Composable
 fun v4Forma(): V4Forma = V4Forma.de(ventana())
+
+/** El ancho de la columna de lectura: 560 dp en teléfono y 704 en tableta (SISTEMA.md §2). Para `V4Tema(ancho = …)`. */
+@Composable
+fun v4AnchoDeLectura(): Dp = if (v4Forma().esTableta) V4Forma.ANCHO_TABLET_V else V4Dim.AnchoLectura

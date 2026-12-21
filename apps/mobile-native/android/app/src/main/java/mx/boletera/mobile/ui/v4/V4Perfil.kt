@@ -141,7 +141,7 @@ fun V4PerfilScreen(
         }
     }
 
-    V4Tema(barrasClaras = cabeceraALaVista) {
+    V4Tema(barrasClaras = cabeceraALaVista, ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
         val iniciales = remember(nombre, correo) { inicialesDe(nombre, correo) }
         val oscuro = c.oscuro

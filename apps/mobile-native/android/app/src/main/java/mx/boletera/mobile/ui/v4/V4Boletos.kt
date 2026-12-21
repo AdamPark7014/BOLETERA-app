@@ -115,7 +115,7 @@ fun V4BoletosScreen(
     val pasados = remember(grupos) { grupos.filter { it.pasado } }
     val hayBoletos = grupos.isNotEmpty()
 
-    V4Tema {
+    V4Tema(ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
         val arriba = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         Box(Modifier.fillMaxSize()) {

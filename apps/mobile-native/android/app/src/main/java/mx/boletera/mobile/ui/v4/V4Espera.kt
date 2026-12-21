@@ -71,7 +71,7 @@ fun V4EsperaScreen(
     onVerReventa: (() -> Unit)? = null,
 ) {
     val matiz = rememberMatizDelEvento(null, claim?.eventImage)
-    V4Tema(matiz = matiz) {
+    V4Tema(matiz = matiz, ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Box(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = 8.dp).heightIn(min = 48.dp), contentAlignment = Alignment.Center) {

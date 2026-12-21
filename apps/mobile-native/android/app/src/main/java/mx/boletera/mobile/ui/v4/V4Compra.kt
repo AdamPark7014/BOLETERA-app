@@ -146,7 +146,7 @@ internal fun V4CompraScreen(
     val pagado = estado == EstadoDePedido.PAGADO
     val malo = estado == EstadoDePedido.RECHAZADO || estado == EstadoDePedido.VENCIDO
     val matiz = rememberMatizDelEvento(arte, imagen)
-    V4Tema(matiz = matiz) {
+    V4Tema(matiz = matiz, ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Column(

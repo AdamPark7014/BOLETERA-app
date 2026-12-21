@@ -152,7 +152,7 @@ fun V4BuscarScreen(
     val entendidos = if (estado.inteligente) estado.chips else emptyList()
     val cantidadDeFiltros = V4BuscarLogica.cantidadDeFiltros(filtros, entendidos.size)
 
-    V4Tema {
+    V4Tema(ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
         Column(Modifier.fillMaxSize().imePadding()) {
             // La cabecera queda fija: lo que se desliza no pasa por debajo del reloj ni del campo.

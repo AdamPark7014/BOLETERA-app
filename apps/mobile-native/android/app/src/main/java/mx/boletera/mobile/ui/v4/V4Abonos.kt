@@ -653,7 +653,7 @@ fun V4AbonoPagoScreen(
     // Con tarjeta real el banco se abre solo, una vez; si se cierra, queda el botón.
     LaunchedEffect(compra?.publicId, compra?.redirectUrl) { urlDelBanco()?.let(onAbrirBanco) }
 
-    V4Tema {
+    V4Tema(ancho = v4AnchoDeLectura()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 28.dp),

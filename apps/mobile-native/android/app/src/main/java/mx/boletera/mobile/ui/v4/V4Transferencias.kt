@@ -81,7 +81,7 @@ fun V4TransferenciasScreen(
     /** Código que ya trae el enlace del correo (puede venir vacío). */
     codigoInicial: String? = null,
 ) {
-    V4Tema {
+    V4Tema(ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
         val alcance = rememberCoroutineScope()
         var carga by remember { mutableStateOf(Carga<Transferencias>()) }

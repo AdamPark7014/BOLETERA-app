@@ -151,7 +151,7 @@ fun V4ReventaScreen(
     onVerTodas: () -> Unit = {},
     pestanaInicial: Int? = null,
 ) {
-    V4Tema {
+    V4Tema(ancho = v4AnchoDeLectura()) {
         val c = LocalV4.current
         var pestana by rememberSaveable { mutableStateOf(pestanaInicial ?: if (ticketInicial != null) PESTANA_VENDER else PESTANA_COMPRAR) }
         var anuncioAbierto by remember { mutableStateOf<ResaleListing?>(null) }
