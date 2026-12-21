@@ -606,6 +606,32 @@ def admin(p: Pantalla) -> None:
         else:
             p.omitir("crear-evento", "no vi el botón «Crear»", p.pantallazo())
 
+    with Paso(p, "editar-evento", rec):
+        volver_al_inicio(p, "admin")
+        pestana(p, "Eventos", ["Próximos", "Todos"], t=20)
+        p.al_inicio(max_pasos=3)
+        n = p.buscar_bajando("Gala en el Foro", ymin=0.12, ymax=0.85)
+        if n is None:
+            p.omitir("editar-evento", "no vi «Gala en el Foro» en la lista de eventos", p.pantallazo())
+        else:
+            p.tocar_nodo(n)
+            if p.tocar("Gestionar", t=40, exacto=True, ymax=0.4) and p.tocar("Editar evento", t=15):
+                # Maquetas 50 y 51: tarjeta del evento, publicación con su anillo, filas de «Evento», «Venta» y «Más».
+                p.captura("editar-evento", ["Revisar y publicar", "Ver la revisión", "Publicación", "Revisión del evento"], t=30, extra_espera=1.5)
+                p.bajar(0.5)
+                p.captura("editar-evento-abajo", ["Duplicar evento", "Cancelar evento", "Canales de venta"], t=10)
+                p.al_inicio()
+                # Maqueta 52: la hoja de la lista de comprobación.
+                p.volcar()
+                if p.tocar_si_hay("Revisar y publicar") or p.tocar_si_hay("Ver la revisión"):
+                    p.captura("publicar-evento", ["puntos en orden", "Publicar evento", "Publicación"], t=25, extra_espera=1.0)
+                    p.atras()
+                    time.sleep(1)
+                else:
+                    p.omitir("publicar-evento", "no vi el botón de revisar y publicar", p.pantallazo())
+            else:
+                p.omitir("editar-evento", "no llegué a «Editar evento» desde Gestionar", p.pantallazo())
+
     with Paso(p, "ordenes", rec):
         volver_al_inicio(p, "admin")
         pestana(p, "Órdenes", ["Últimas órdenes", "Folio, nombre o correo", "Todavía no hay órdenes"], t=30)

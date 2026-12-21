@@ -1,10 +1,15 @@
 package mx.boletera.mobile.ui.v4
 
 import java.util.Locale
+import mx.boletera.mobile.data.ArregloDePublicacion
+import mx.boletera.mobile.data.FechaLocal
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.ListaDePublicacion
+import mx.boletera.mobile.data.PuntoDePublicacion
 import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.SeccionDeOrdenes
 import mx.boletera.mobile.data.SentidoDelta
+import mx.boletera.mobile.data.arregloDelPunto
 import java.text.Normalizer
 import mx.boletera.mobile.data.separarPorFecha
 import mx.boletera.mobile.ui.admin.EtiquetaEvento
@@ -204,4 +209,110 @@ internal fun v4TextoDePorcentaje(porcentaje: Double, valor: Double): String {
 internal fun v4ProgresoDeMeta(valor: Double, meta: Double?): Float? {
     if (meta == null || meta <= 0.0) return null
     return (valor / meta).coerceIn(0.0, 1.0).toFloat()
+}
+
+// ───────────────────────── Editar y publicar un evento ─────────────────────────
+
+/** «Faltan 2 cosas para publicar» en un borrador; «Faltan 3 cosas por corregir» en un evento ya publicado (el mismo texto que iPhone). */
+internal fun v4CosasPorCorregir(faltan: Int, publicado: Boolean): String {
+    val n = maxOf(0, faltan)
+    val cosas = if (n == 1) "1 cosa" else "$n cosas"
+    val verbo = if (n == 1) "Falta" else "Faltan"
+    return "$verbo $cosas ${if (publicado) "por corregir" else "para publicar"}"
+}
+
+/** El título de la tarjeta de publicación: lo que falta; si no falta nada, el resumen de siempre («Todo listo para publicar»). */
+internal fun v4TitularDeRevision(lista: ListaDePublicacion, borrador: Boolean): String =
+    if (!lista.listo) v4CosasPorCorregir(maxOf(lista.bloqueos, 1), publicado = !borrador) else lista.resumen
+
+/** «7/9» en el anillo de la tarjeta de publicación. */
+internal fun v4TextoDelAnillo(lista: ListaDePublicacion): String = "${maxOf(lista.cumplidos, 0)}/${maxOf(lista.total, 0)}"
+
+/** Cuánto de la lista está en orden, de 0 a 1 (el arco del anillo y la barra de la hoja). */
+internal fun v4ParteCumplida(lista: ListaDePublicacion): Float =
+    if (lista.total <= 0) 0f else (lista.cumplidos.toFloat() / lista.total).coerceIn(0f, 1f)
+
+/** «7 de 9 puntos en orden». */
+internal fun v4TextoDelAvance(lista: ListaDePublicacion): String = "${lista.cumplidos} de ${lista.total} puntos en orden"
+
+/** Los números que trae un texto, en orden: «Canales: 80 % (debe ser 100 %)» → «80», «100». */
+internal fun v4NumerosDeTexto(texto: String): List<String> {
+    val salida = mutableListOf<String>()
+    val actual = StringBuilder()
+    fun cerrar() {
+        val limpio = actual.toString().trim('.', ',')
+        if (limpio.isNotEmpty()) salida.add(limpio)
+        actual.clear()
+    }
+    for (ch in texto) {
+        val esDigito = ch in '0'..'9'
+        if (esDigito || ((ch == '.' || ch == ',') && actual.isNotEmpty())) actual.append(ch) else cerrar()
+    }
+    cerrar()
+    return salida
+}
+
+/**
+ * La línea roja de una fila de «Editar evento» («Falta la ventana de venta», «Suman 80 %, deben sumar 100 %»): sale del punto de la
+ * lista de comprobación que bloquea; null si el punto no bloquea. Es el mensaje del servidor sin el paréntesis ni lo que sigue.
+ */
+internal fun v4AvisoDeUnPunto(p: PuntoDePublicacion): String? {
+    if (!p.bloquea) return null
+    val mensaje = p.mensaje.trim()
+    if (p.id == "channels") {
+        val corte = mensaje.indexOf("debe ser")
+        if (corte >= 0) {
+            val actual = v4NumerosDeTexto(mensaje.substring(0, corte)).lastOrNull()
+            val esperado = v4NumerosDeTexto(mensaje.substring(corte + "debe ser".length)).firstOrNull()
+            if (actual != null && esperado != null) return "Suman $actual %, deben sumar $esperado %"
+        }
+    }
+    var corto = mensaje
+    val parentesis = corto.indexOf(" (")
+    if (parentesis >= 0) corto = corto.substring(0, parentesis)
+    val punto = corto.indexOf(". ")
+    if (punto >= 0) corto = corto.substring(0, punto)
+    corto = corto.trim('.', ' ', '\n', '\t', '\r')
+    return corto.ifEmpty { p.titulo }
+}
+
+/** El aviso de la fila que arregla `arreglo`: el del primer punto que bloquea y lleva a esa hoja; null si no hay lista o nada bloquea. */
+internal fun v4AvisoParaArreglo(arreglo: ArregloDePublicacion, lista: ListaDePublicacion?): String? =
+    lista?.ordenados?.firstOrNull { it.bloquea && arregloDelPunto(it) == arreglo }?.let { v4AvisoDeUnPunto(it) }
+
+/** «sáb 14 mar · 20:30» (24 h); con año si no es el de este año. Vacío si el texto no es «AAAA-MM-DDTHH:mm». */
+internal fun v4FechaDelEncabezado(local: String, anioActual: Int): String {
+    val m = FechaLocal.partes(local) ?: return ""
+    val dia = FechaLocal.etiquetaDelDia(local) + if (m.anio != anioActual) " ${m.anio}" else ""
+    return "$dia · " + String.format(Locale.US, "%02d:%02d", m.hora, m.minuto)
+}
+
+/** Lo que dice la hoja de publicar de un evento que ya salió: «N lugares en M secciones ya se pueden vender.». */
+internal fun v4TextoDePublicado(butacas: Int, secciones: Int): String {
+    if (butacas <= 0) return "Ya se puede comprar."
+    val lugares = if (butacas == 1) "1 lugar" else "${FormatoEquipo.entero(butacas)} lugares"
+    val verbo = if (butacas == 1) "se puede" else "se pueden"
+    if (secciones <= 0) return "$lugares ya $verbo vender."
+    val partes = if (secciones == 1) "1 sección" else "${FormatoEquipo.entero(secciones)} secciones"
+    return "$lugares en $partes ya $verbo vender."
+}
+
+/** Lo que se dice junto a «Publicar evento» mientras no se puede; null = se puede. Sin lista todavía, que se espere. */
+internal fun v4FaltaParaPublicar(lista: ListaDePublicacion?): String? {
+    if (lista == null) return "Estoy revisando el evento. Espera un momento."
+    if (lista.listo) return null
+    val faltan = maxOf(lista.bloqueos, 1)
+    return if (faltan == 1) "Antes de publicar falta resolver 1 cosa de la lista." else "Antes de publicar faltan $faltan cosas de la lista."
+}
+
+/** El texto del botón que arregla un punto de la lista de publicación. */
+internal fun v4TextoDelArreglo(a: ArregloDePublicacion, p: PuntoDePublicacion): String = when (a) {
+    ArregloDePublicacion.HORARIOS -> "Completar los horarios"
+    ArregloDePublicacion.CANALES -> "Repartir los canales"
+    ArregloDePublicacion.POSTER -> "Agregar el arte"
+    ArregloDePublicacion.ZONAS -> "Revisar las zonas"
+    ArregloDePublicacion.DATOS -> "Revisar los datos"
+    ArregloDePublicacion.IGUALAR_AFORO -> p.accion?.etiqueta?.takeIf { it.isNotBlank() } ?: "Igualar el cupo al mapa"
+    ArregloDePublicacion.MAPA -> "Ver el mapa del recinto"
+    ArregloDePublicacion.NINGUNO -> ""
 }

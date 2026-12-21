@@ -1,6 +1,10 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.data.AccionDePublicacion
+import mx.boletera.mobile.data.ArregloDePublicacion
 import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.ListaDePublicacion
+import mx.boletera.mobile.data.PuntoDePublicacion
 import mx.boletera.mobile.data.RitmoEvento
 import mx.boletera.mobile.data.Riesgo
 import mx.boletera.mobile.data.SeccionDeOrdenes
@@ -237,5 +241,109 @@ class V4AdminLogicaTest {
         assertNull(v4ProgresoDeMeta(500.0, 0.0))
         assertEquals(0.5f, v4ProgresoDeMeta(500.0, 1000.0)!!, 0.0001f)
         assertEquals(1f, v4ProgresoDeMeta(2000.0, 1000.0)!!, 0.0001f)
+    }
+
+    // ───────────── Editar y publicar un evento ─────────────
+
+    private fun punto(id: String, estado: String, mensaje: String, accion: String? = null, titulo: String = id) =
+        PuntoDePublicacion(id, titulo, estado, mensaje, "", accion?.let { AccionDePublicacion(it, "") })
+
+    private fun lista(vararg puntos: PuntoDePublicacion): ListaDePublicacion {
+        val bloqueos = puntos.count { it.bloquea }
+        return ListaDePublicacion(bloqueos == 0, puntos.size, puntos.count { !it.bloquea && !it.avisa }, puntos.count { it.avisa }, bloqueos, puntos.toList())
+    }
+
+    @Test
+    fun lasCosasPorCorregirCambianDePalabraSegunElEstadoDelEvento() {
+        assertEquals("Faltan 2 cosas para publicar", v4CosasPorCorregir(2, publicado = false))
+        assertEquals("Falta 1 cosa para publicar", v4CosasPorCorregir(1, publicado = false))
+        assertEquals("Faltan 3 cosas por corregir", v4CosasPorCorregir(3, publicado = true))
+        assertEquals("Falta 1 cosa por corregir", v4CosasPorCorregir(1, publicado = true))
+        assertEquals("Faltan 0 cosas para publicar", v4CosasPorCorregir(-4, publicado = false))
+    }
+
+    @Test
+    fun elTitularDeLaRevisionDiceLoQueFaltaOElResumenDeSiempre() {
+        val faltan = lista(punto("a", "blocker", "x"), punto("b", "blocker", "y"), punto("c", "ok", "z"))
+        assertEquals("Faltan 2 cosas para publicar", v4TitularDeRevision(faltan, borrador = true))
+        assertEquals("Faltan 2 cosas por corregir", v4TitularDeRevision(faltan, borrador = false))
+        assertEquals("Todo listo para publicar", v4TitularDeRevision(lista(punto("a", "ok", "x")), borrador = true))
+    }
+
+    @Test
+    fun elAnilloYLaBarraSalenDeLosPuntosEnOrden() {
+        val l = ListaDePublicacion(false, 9, 7, 0, 2, emptyList())
+        assertEquals("7/9", v4TextoDelAnillo(l))
+        assertEquals("7 de 9 puntos en orden", v4TextoDelAvance(l))
+        assertEquals(7f / 9f, v4ParteCumplida(l), 0.0001f)
+        assertEquals(0f, v4ParteCumplida(ListaDePublicacion(true, 0, 0, 0, 0, emptyList())), 0f)
+    }
+
+    @Test
+    fun losNumerosDeUnTextoSalenEnOrden() {
+        assertEquals(listOf("80", "100"), v4NumerosDeTexto("Asignación de canales: 80 % (debe ser 100 %)."))
+        assertEquals(listOf("3", "380"), v4NumerosDeTexto("3 secciones · 380 asientos."))
+        assertEquals(listOf("350.00"), v4NumerosDeTexto("desde \$350.00."))
+        assertTrue(v4NumerosDeTexto("sin cifras").isEmpty())
+    }
+
+    @Test
+    fun laLineaRojaDeUnaFilaSaleDelMensajeDelServidor() {
+        val canales = punto("channels", "blocker", "Asignación de canales: 80 % (debe ser 100 %).")
+        assertEquals("Suman 80 %, deben sumar 100 %", v4AvisoDeUnPunto(canales))
+        val ventana = punto("sales_window", "blocker", "Falta la ventana de venta (apertura y cierre). Indica cuándo abre y cierra la venta antes de publicar.")
+        assertEquals("Falta la ventana de venta", v4AvisoDeUnPunto(ventana))
+        assertEquals("Sin recinto", v4AvisoDeUnPunto(punto("venue", "blocker", "  Sin recinto.  ")))
+        assertEquals("Mapa de asientos", v4AvisoDeUnPunto(punto("map", "blocker", " ", titulo = "Mapa de asientos")))
+        assertNull(v4AvisoDeUnPunto(punto("channels", "ok", "Asignación de canales: 100 %.")))
+        assertNull(v4AvisoDeUnPunto(punto("images", "warning", "Sin imagen de portada.")))
+    }
+
+    @Test
+    fun cadaFilaTomaElAvisoDelPrimerPuntoQueBloqueaYLlevaASuHoja() {
+        val l = lista(
+            punto("sales_window", "blocker", "Falta la ventana de venta (apertura y cierre)."),
+            punto("channels", "blocker", "Canales: 80 % (debe ser 100 %)."),
+            punto("venue", "ok", "Recinto: Teatro."),
+        )
+        assertEquals("Falta la ventana de venta", v4AvisoParaArreglo(ArregloDePublicacion.HORARIOS, l))
+        assertEquals("Suman 80 %, deben sumar 100 %", v4AvisoParaArreglo(ArregloDePublicacion.CANALES, l))
+        assertNull(v4AvisoParaArreglo(ArregloDePublicacion.DATOS, l))
+        assertNull(v4AvisoParaArreglo(ArregloDePublicacion.HORARIOS, null))
+    }
+
+    @Test
+    fun loQueFaltaParaPublicarSeDiceEnSingularOPlural() {
+        assertEquals("Estoy revisando el evento. Espera un momento.", v4FaltaParaPublicar(null))
+        assertNull(v4FaltaParaPublicar(lista(punto("a", "ok", "x"))))
+        assertEquals("Antes de publicar falta resolver 1 cosa de la lista.", v4FaltaParaPublicar(lista(punto("a", "blocker", "x"))))
+        assertEquals("Antes de publicar faltan 2 cosas de la lista.", v4FaltaParaPublicar(lista(punto("a", "blocker", "x"), punto("b", "blocker", "y"))))
+    }
+
+    @Test
+    fun elBotonDeCadaArregloDiceLoQueHace() {
+        val p = punto("x", "blocker", "m")
+        assertEquals("Completar los horarios", v4TextoDelArreglo(ArregloDePublicacion.HORARIOS, p))
+        assertEquals("Repartir los canales", v4TextoDelArreglo(ArregloDePublicacion.CANALES, p))
+        assertEquals("Igualar el cupo al mapa", v4TextoDelArreglo(ArregloDePublicacion.IGUALAR_AFORO, p))
+        val conEtiqueta = PuntoDePublicacion("x", "x", "blocker", "m", "", AccionDePublicacion("sync_capacity", "Igualar a 138 butacas"))
+        assertEquals("Igualar a 138 butacas", v4TextoDelArreglo(ArregloDePublicacion.IGUALAR_AFORO, conEtiqueta))
+        assertEquals("", v4TextoDelArreglo(ArregloDePublicacion.NINGUNO, p))
+    }
+
+    @Test
+    fun laFechaDelEncabezadoLlevaElAnioSoloSiNoEsElDeEsteAno() {
+        assertEquals("vie 12 mar · 20:30", v4FechaDelEncabezado("2027-03-12T20:30", 2027))
+        assertEquals("vie 12 mar 2027 · 20:30", v4FechaDelEncabezado("2027-03-12T20:30", 2026))
+        assertEquals("", v4FechaDelEncabezado("", 2027))
+        assertEquals("", v4FechaDelEncabezado("12 de marzo", 2027))
+    }
+
+    @Test
+    fun elTextoDeEventoPublicadoCuentaLugaresYSecciones() {
+        assertEquals("Ya se puede comprar.", v4TextoDePublicado(0, 0))
+        assertEquals("380 lugares en 3 secciones ya se pueden vender.", v4TextoDePublicado(380, 3))
+        assertEquals("1 lugar en 1 sección ya se puede vender.", v4TextoDePublicado(1, 1))
+        assertEquals("120 lugares ya se pueden vender.", v4TextoDePublicado(120, 0))
     }
 }

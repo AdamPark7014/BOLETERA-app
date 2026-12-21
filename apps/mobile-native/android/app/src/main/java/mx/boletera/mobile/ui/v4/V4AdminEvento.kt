@@ -94,7 +94,7 @@ internal fun V4PildoraSobreOscuro(texto: String, tono: V4Tono, solida: Boolean, 
     }
 }
 
-private fun tonoDeEstadoEvento(estado: String): V4Tono = when (estado) {
+internal fun tonoDeEstadoEvento(estado: String): V4Tono = when (estado) {
     "LIVE", "SCHEDULED" -> V4Tono.Ok
     "CANCELLED" -> V4Tono.Error
     "RESCHEDULED" -> V4Tono.Atencion

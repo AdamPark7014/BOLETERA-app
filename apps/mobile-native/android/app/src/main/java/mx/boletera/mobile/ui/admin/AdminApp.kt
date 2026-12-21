@@ -348,7 +348,8 @@ private fun AdminRaiz(
         val fondoV4 = (if (v4Oscuro) V4Paleta.Noche else V4Paleta.Marfil).bg
         val fondoDeLaPestana = if (pestana == PestanaAdmin.PERFIL && detalle == null) piel.fondo else fondoV4
         Scaffold(
-            containerColor = if (enFlujo) piel.fondo else fondoDeLaPestana,
+            // Editar un evento ya es v4 (su pantalla pinta su propio fondo); crear sigue con la piel de siempre.
+            containerColor = if (creando) piel.fondo else if (editando != null) fondoV4 else fondoDeLaPestana,
             bottomBar = {
                 if (!conRiel && !enFlujo) {
                     V4BarraDeAdmin(

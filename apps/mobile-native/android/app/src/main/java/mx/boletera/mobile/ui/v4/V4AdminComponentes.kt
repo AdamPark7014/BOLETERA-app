@@ -108,6 +108,20 @@ internal object V4AdminGl {
     val Ajustes: Int get() = R.drawable.v4a_gl_sliders_horizontal_regular
     val Pin: Int get() = R.drawable.v4a_gl_map_pin_regular
     val AvisoRelleno: Int get() = R.drawable.v4a_gl_warning_fill
+
+    // Rellenos para los tiles de color de «Editar evento» (el glifo blanco va lleno sobre el color del módulo).
+    val DatosRelleno: Int get() = R.drawable.v4a_gl_note_pencil_fill
+    val RelojRelleno: Int get() = R.drawable.v4a_gl_clock_fill
+    val EscudoRelleno: Int get() = R.drawable.v4a_gl_shield_check_fill
+    val ImagenRelleno: Int get() = R.drawable.v4a_gl_image_fill
+    val MapaRelleno: Int get() = R.drawable.v4a_gl_map_trifold_fill
+    val EtiquetaRelleno: Int get() = R.drawable.v4a_gl_tag_fill
+    val FasesRelleno: Int get() = R.drawable.v4a_gl_calendar_check_fill
+    val CompradoresRelleno: Int get() = R.drawable.v4a_gl_users_three_fill
+    val CanalesRelleno: Int get() = R.drawable.v4a_gl_storefront_fill
+    val ArtistaRelleno: Int get() = R.drawable.v4a_gl_microphone_stage_fill
+    val CopiarRelleno: Int get() = R.drawable.v4a_gl_copy_fill
+    val ProhibirNegrita: Int get() = R.drawable.v4a_gl_prohibit_bold
 }
 
 // ───────────────────────── Navegación ─────────────────────────
