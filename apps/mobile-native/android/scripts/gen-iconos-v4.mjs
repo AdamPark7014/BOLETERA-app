@@ -95,6 +95,9 @@ const GLIFOS = [
   ['clock-counter-clockwise', 'regular'], ['arrow-up-left', 'regular'], ['fire', 'fill'], ['sliders-horizontal', 'fill'],
   // Boletos (Reventa y «¿Compraste sin cuenta?»)
   ['tag', 'regular'], ['receipt', 'regular'],
+  // Pago y Compra terminada (candado, copiar, butaca, cuenta atrás, avisos, banco)
+  ['lock-simple', 'fill'], ['copy', 'fill'], ['armchair', 'fill'], ['clock-countdown', 'fill'], ['info', 'fill'], ['warning', 'fill'],
+  ['warning-octagon', 'fill'], ['bank', 'fill'], ['arrow-u-up-left', 'regular'], ['seal-check', 'fill'], ['envelope-simple', 'fill'],
 ];
 
 const args = process.argv.slice(2);

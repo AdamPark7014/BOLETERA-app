@@ -130,6 +130,18 @@ object V4Gl {
     val WarningCircleFill: Int get() = R.drawable.v4_gl_warning_circle_fill
     val WifiSlash: Int get() = R.drawable.v4_gl_wifi_slash_bold
     val X: Int get() = R.drawable.v4_gl_x_bold
+    // Pago y Compra terminada
+    val LockSimpleFill: Int get() = R.drawable.v4_gl_lock_simple_fill
+    val CopyFill: Int get() = R.drawable.v4_gl_copy_fill
+    val ArmchairFill: Int get() = R.drawable.v4_gl_armchair_fill
+    val ClockCountdownFill: Int get() = R.drawable.v4_gl_clock_countdown_fill
+    val InfoFill: Int get() = R.drawable.v4_gl_info_fill
+    val WarningFill: Int get() = R.drawable.v4_gl_warning_fill
+    val WarningOctagonFill: Int get() = R.drawable.v4_gl_warning_octagon_fill
+    val BankFill: Int get() = R.drawable.v4_gl_bank_fill
+    val ArrowUUpLeft: Int get() = R.drawable.v4_gl_arrow_u_up_left_regular
+    val SealCheckFill: Int get() = R.drawable.v4_gl_seal_check_fill
+    val EnvelopeSimpleFill: Int get() = R.drawable.v4_gl_envelope_simple_fill
 }
 
 /** Un glifo de la interfaz teñido. `descripcion` null = decorativo. */

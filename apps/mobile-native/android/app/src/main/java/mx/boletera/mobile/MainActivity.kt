@@ -88,6 +88,7 @@ import mx.boletera.mobile.ui.v4.V4BoletosScreen
 import mx.boletera.mobile.ui.v4.V4BuscarScreen
 import mx.boletera.mobile.ui.v4.V4InicioLogica
 import mx.boletera.mobile.ui.v4.V4InicioScreen
+import mx.boletera.mobile.ui.v4.V4PagoScreen
 import mx.boletera.mobile.ui.v4.v4PestanasComprador
 import mx.boletera.mobile.ui.comprador.RespuestaInteligente
 import mx.boletera.mobile.ui.comprador.VisualEvento
@@ -119,7 +120,9 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -365,9 +368,13 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     val versionCerrada by vm.avisoVersionCerrado.collectAsState()
     val avisoVersion = (estadoDeVersion as? EstadoDeVersion.Disponible)?.takeIf { (it.version ?: "?") != versionCerrada }
     val asangre = route == Tab.Inicio.route || route == Tab.Buscar.route || route == Tab.Boletos.route || route.startsWith("evento/") || route.startsWith("boleto/")
+    // El Pago v4 va a sangre de arriba abajo (barra de estado, de navegación y teclado los resuelve él mismo, también la confirmación).
+    val pagoV4 = route == "checkout"
     Scaffold(
         containerColor = Marca.Fondo,
-        contentWindowInsets = if (asangre) {
+        contentWindowInsets = if (pagoV4) {
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+        } else if (asangre) {
             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
         } else {
             // Con el teléfono acostado la muesca de la cámara queda a un lado: el contenido no puede caer debajo de ella.
@@ -678,42 +685,89 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             }
             composable("checkout") {
                 val chk by vm.checkout.collectAsState()
-                CheckoutScreen(
-                    eventTitle = chk.eventTitle,
-                    eventDetail = chk.eventDetail,
-                    eventoInicio = chk.eventoInicio,
-                    eventoLugar = chk.eventoLugar,
-                    eventoImagen = chk.eventoImagen,
-                    defaultPhone = vm.session.userPhone().orEmpty(),
-                    onSeguirExplorando = { irATab(Tab.Inicio.route) },
-                    eventId = chk.eventId.takeIf { it.isNotBlank() },
-                    codigoPromo = chk.codigoPromo,
-                    onCodigoPromo = vm::aplicarCodigo,
-                    avisoCodigo = chk.avisoCodigo,
-                    seatSummary = chk.seatSummary,
-                    estimatedTotal = chk.estimatedTotal,
-                    expiresAt = chk.expiresAt,
-                    config = chk.config,
-                    defaultName = vm.session.userName().orEmpty(),
-                    defaultEmail = vm.session.userEmail().orEmpty(),
-                    busy = chk.busy,
-                    error = chk.error,
-                    lastOrder = chk.lastOrder,
-                    onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
-                    onVolver = { nav.popBackStack() },
-                    onIrBoletos = {
-                        vm.cargarCartera()
-                        irATab(Tab.Boletos.route)
-                    },
-                    cantidad = chk.quantity,
-                    tipos = chk.buyerTypes,
-                    seleccion = chk.typeSelection,
-                    cotizacion = chk.quote,
-                    cotizando = chk.quoting,
-                    errorCotizacion = chk.quoteError,
-                    onElegirTipo = vm::elegirTipo,
-                    onRecotizar = vm::recotizar,
-                )
+                // Vertical: el Pago v4 (maqueta 05). Teléfono acostado y tableta horizontal conservan el Pago de antes hasta su diseño (90-93).
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val acostado = maxWidth > maxHeight
+                    if (acostado) {
+                        Box(Modifier.fillMaxSize().systemBarsPadding()) {
+                            CheckoutScreen(
+                                eventTitle = chk.eventTitle,
+                                eventDetail = chk.eventDetail,
+                                eventoInicio = chk.eventoInicio,
+                                eventoLugar = chk.eventoLugar,
+                                eventoImagen = chk.eventoImagen,
+                                defaultPhone = vm.session.userPhone().orEmpty(),
+                                onSeguirExplorando = { irATab(Tab.Inicio.route) },
+                                eventId = chk.eventId.takeIf { it.isNotBlank() },
+                                codigoPromo = chk.codigoPromo,
+                                onCodigoPromo = vm::aplicarCodigo,
+                                avisoCodigo = chk.avisoCodigo,
+                                seatSummary = chk.seatSummary,
+                                estimatedTotal = chk.estimatedTotal,
+                                expiresAt = chk.expiresAt,
+                                config = chk.config,
+                                defaultName = vm.session.userName().orEmpty(),
+                                defaultEmail = vm.session.userEmail().orEmpty(),
+                                busy = chk.busy,
+                                error = chk.error,
+                                lastOrder = chk.lastOrder,
+                                onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
+                                onVolver = { nav.popBackStack() },
+                                onIrBoletos = {
+                                    vm.cargarCartera()
+                                    irATab(Tab.Boletos.route)
+                                },
+                                cantidad = chk.quantity,
+                                tipos = chk.buyerTypes,
+                                seleccion = chk.typeSelection,
+                                cotizacion = chk.quote,
+                                cotizando = chk.quoting,
+                                errorCotizacion = chk.quoteError,
+                                onElegirTipo = vm::elegirTipo,
+                                onRecotizar = vm::recotizar,
+                            )
+                        }
+                    } else {
+                        V4PagoScreen(
+                            eventTitle = chk.eventTitle,
+                            eventDetail = chk.eventDetail,
+                            eventoInicio = chk.eventoInicio,
+                            eventoLugar = chk.eventoLugar,
+                            eventoImagen = chk.eventoImagen,
+                            defaultPhone = vm.session.userPhone().orEmpty(),
+                            onSeguirExplorando = { irATab(Tab.Inicio.route) },
+                            eventId = chk.eventId.takeIf { it.isNotBlank() },
+                            codigoPromo = chk.codigoPromo,
+                            onCodigoPromo = vm::aplicarCodigo,
+                            avisoCodigo = chk.avisoCodigo,
+                            seatSummary = chk.seatSummary,
+                            estimatedTotal = chk.estimatedTotal,
+                            expiresAt = chk.expiresAt,
+                            config = chk.config,
+                            defaultName = vm.session.userName().orEmpty(),
+                            defaultEmail = vm.session.userEmail().orEmpty(),
+                            busy = chk.busy,
+                            error = chk.error,
+                            lastOrder = chk.lastOrder,
+                            onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
+                            onVolver = { nav.popBackStack() },
+                            onIrBoletos = {
+                                vm.cargarCartera()
+                                irATab(Tab.Boletos.route)
+                            },
+                            cantidad = chk.quantity,
+                            tipos = chk.buyerTypes,
+                            seleccion = chk.typeSelection,
+                            cotizacion = chk.quote,
+                            cotizando = chk.quoting,
+                            errorCotizacion = chk.quoteError,
+                            onElegirTipo = vm::elegirTipo,
+                            onRecotizar = vm::recotizar,
+                            zona = chk.zona,
+                            eventoArte = chk.eventoArte,
+                        )
+                    }
+                }
             }
             composable(
                 RUTA_REVENTA,
@@ -1160,6 +1214,10 @@ data class CheckoutState(
     val eventoLugar: String = "",
     /** Cartel del evento para la miniatura del resumen. */
     val eventoImagen: String? = null,
+    /** Arte del evento (recorte del cartel y matiz del tinte) para el Pago v4. */
+    val eventoArte: ArteEvento? = null,
+    /** Nombre de la zona apartada («Platea baja»): el Pago la dice junto a los lugares. */
+    val zona: String = "",
     val offerId: String? = null,
     val holdIds: List<String> = emptyList(),
     val seatSummary: String = "",
@@ -2194,6 +2252,8 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     eventoInicio = event.startsAt,
                     eventoLugar = event.venueName.orEmpty(),
                     eventoImagen = event.image,
+                    eventoArte = event.arte,
+                    zona = offer.name,
                     offerId = offer.id,
                     holdIds = hold.holdIds,
                     seatSummary = hold.resumen(),

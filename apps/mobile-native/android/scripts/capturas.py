@@ -607,7 +607,7 @@ def compra(p: Pantalla) -> None:
         p.captura("compra-zona-elegida", ["Tus boletos", "Agregar un boleto"], t=15)
         if not p.tocar(re.compile(r"Comprar . \d+ boleto"), t=10):
             raise RuntimeError("no vi el botón «Comprar · 1 boleto»")
-        p.captura("compra-pago", ["Tu lugar está apartado", "Método", "Pagar $"], t=60, extra_espera=1.5)
+        p.captura("compra-pago", ["Tu apartado vence en", "Tu lugar está apartado", "Método de pago", "Pagar $"], t=60, extra_espera=1.5)
         p.bajar(0.5)
         p.captura("compra-pago-abajo", ["Transferencia SPEI", "Efectivo en OXXO", "Pagar $", "Generar referencia"], t=10)
         # Campo de cupón del pago (nuevo): se abre y se prueba con un código que no existe; la orden no cambia.
