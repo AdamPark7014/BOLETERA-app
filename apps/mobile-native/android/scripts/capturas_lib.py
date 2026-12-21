@@ -339,6 +339,8 @@ class Pantalla:
             if "dumped" not in salida:
                 # el uiautomator que se quedó colgado en el teléfono se mata para que no se amontonen
                 sh("pkill -f uiautomator", timeout=10)
+                if i == 1:
+                    self._despertar_telefono()
             if "dumped" in salida:
                 xml = adb("exec-out", "cat", "/sdcard/bt_ui.xml", binario=True).decode("utf-8", "replace")
                 if "<hierarchy" in xml:
@@ -352,6 +354,15 @@ class Pantalla:
                     return True
             time.sleep(0.7 + 0.2 * i)
         return False
+
+    def _despertar_telefono(self) -> None:
+        """Si la jerarquía no sale, anota en qué estado está el teléfono (pantalla, foco) y lo despierta."""
+        try:
+            info = sh("dumpsys power | grep -E 'mWakefulness=|Display Power'; dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'", timeout=20)
+            log("  teléfono sin jerarquía:", " | ".join(x.strip() for x in info.splitlines())[:360])
+            sh("input keyevent 224; wm dismiss-keyguard; svc power stayon true", timeout=15)
+        except Exception as e:  # noqa: BLE001
+            log("  _despertar_telefono:", repr(e)[:100])
 
     _RE_DIALOGO = re.compile(r"(isn.t responding|no responde|keeps stopping|se detuvo|has stopped|dejó de funcionar)", re.I)
 
@@ -686,7 +697,13 @@ class Pantalla:
 
     # ------------------------------------------------------------------ capturas
     def pantallazo(self) -> bytes:
-        return adb("exec-out", "screencap", "-p", timeout=45, binario=True)
+        png = adb("exec-out", "screencap", "-p", timeout=45, binario=True)
+        if not png or len(png) < 2000:
+            # «el pantallazo salió vacío» tiró la compra de la primera ronda: se despierta el teléfono y se reintenta una vez
+            self._despertar_telefono()
+            time.sleep(1.5)
+            png = adb("exec-out", "screencap", "-p", timeout=45, binario=True)
+        return png
 
     def _guardar_debug(self, nombre: str, png: bytes | None = None) -> None:
         self._n_dep += 1

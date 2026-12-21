@@ -130,7 +130,7 @@ def avatar(p: Pantalla):
     c = [
         n
         for n in p.visibles()
-        if n.clickable and not n.text and not n.desc and n.cy < 0.14 * p.H and n.cx > 0.74 * p.W and 90 < n.w < 260
+        if n.clickable and (not n.text or re.fullmatch(r"[A-ZÁÉÍÓÚÑ]{1,3}", n.text)) and not n.desc and n.cy < 0.14 * p.H and n.cx > 0.74 * p.W and 90 < n.w < 260
     ]
     return max(c, key=lambda n: n.cx) if c else None
 
@@ -201,6 +201,17 @@ def comprador(p: Pantalla) -> None:
             p.tocar_si_hay("Cualquier precio")
         else:
             p.omitir("buscar-filtro-precio", "no vi el chip «Precio»", p.pantallazo())
+        # Los filtros se quitan: con «Este mes» puesto, «Gala en el Foro» (a 20 días) no sale y el recorrido siguiente se pierde
+        # (así salió vacío el comprador de la corrida 50720101561).
+        p.ocultar_teclado()
+        p.volcar()
+        if not p.tocar_si_hay("Quitar filtros"):
+            for _ in range(3):
+                if not p.tocar_si_hay("Quitar", exacto=True, ymin=0.08, ymax=0.5):
+                    break
+                time.sleep(0.8)
+                p.volcar()
+        p.tocar_si_hay("Borrar lo escrito")
 
     with Paso(p, "ficha-con-mapa", rec):
         # La ficha de «Gala en el Foro» (con mapa) desde Buscar.
@@ -783,36 +794,40 @@ def taquilla(p: Pantalla) -> None:
         p.volcar()
         zona = p.buscar(["Quedan", "Disponible"], ymin=0.25, ymax=0.8, clic=None)
         if zona:
+            # Con el rediseño 09, tocar la zona deja 1 boleto y la barra de abajo dice «1 boleto · General» y «Cobrar».
             p.tocar_nodo(zona[0])
-            p.captura("vender-zona-elegida", ["Zona elegida"], t=12)
+            p.captura("vender-zona-elegida", ["1 boleto", "Cobrar"], t=12)
             p.volcar()
-            if not p.tocar_si_hay("Agregar un boleto"):
-                p.tocar_si_hay("+", exacto=True, campo="text", ymin=0.3, ymax=0.8)
-            time.sleep(1)
+            cuenta = p.buscar("1", exacto=True, campo="text", ymin=0.2, ymax=0.6, cls="TextView")
+            if cuenta:
+                mas = [n for n in p.visibles() if n.clickable and not n.text and not n.desc and abs(n.cy - cuenta[0].cy) < 80 and n.cx > cuenta[0].cx]
+                if mas:
+                    p.tocar_nodo(max(mas, key=lambda n: n.cx))
+                    time.sleep(1)
             p.captura("vender-dos-boletos", ["2 boletos"], t=8)
         else:
             p.omitir("vender-zona-elegida", "no vi ninguna zona vendible", p.pantallazo())
         p.volcar()
-        if p.tocar_si_hay("Más", exacto=True, ymin=0.78):
-            p.captura("vender-mas-opciones", ["Más opciones de la venta", "Cortesía", "Código"], t=10)
+        if p.tocar_si_hay("Código o cortesía"):
+            p.captura("vender-mas-opciones", ["Cortesía", "Código de descuento", "PIN"], t=10)
             p.atras()
             time.sleep(1)
 
     with Paso(p, "cobro-efectivo", rec):
-        if not p.tocar("Efectivo", t=10, exacto=True, ymin=0.78):
-            raise RuntimeError("no vi el botón «Efectivo» de la barra de cobro")
-        p.captura("cobro-efectivo", ["Recibido", "Exacto", "Cobro"], t=25, extra_espera=1.5)
-        # «Exacto» ya viene elegido: esa pantalla es la de arriba. Aquí se cambia el recibido a $1,000 para ver el cambio.
+        # Rediseño 10: «Cobrar» abre la pantalla de cobro (efectivo por omisión) con el selector de método arriba.
+        if not p.tocar("Cobrar", t=10, exacto=True, ymin=0.78):
+            raise RuntimeError("no vi el botón «Cobrar» de la barra de Vender")
+        p.captura("cobro-efectivo", ["Total a cobrar", "¿Con cuánto paga?", "Confirmar cobro"], t=25, extra_espera=1.5)
         p.volcar()
         if p.tocar_si_hay("$1,000", exacto=True):
             time.sleep(1)
-            p.captura("cobro-efectivo-cambio", ["$1,000.00"], t=8)
+            p.captura("cobro-efectivo-cambio", ["Cambio", "$1,000.00"], t=8)
             p.volcar()
             p.tocar_si_hay("Exacto", exacto=True)
             time.sleep(1)
         if p.tocar_si_hay("Tarjeta", exacto=True, ymax=0.7):
             time.sleep(1.5)
-            p.captura("cobro-tarjeta", ["Total a cobrar", "Aprobada: registrar venta", "Referencia de la terminal"], t=15)
+            p.captura("cobro-tarjeta", ["Aprobada: registrar venta", "Referencia de la terminal", "Cobra $"], t=15)
         if p.tocar_si_hay("Mixto", exacto=True, ymax=0.7):
             time.sleep(1.5)
             p.captura("cobro-mixto", ["¿Cuánto paga en efectivo?", "Tarjeta (el resto)"], t=15)
@@ -821,9 +836,9 @@ def taquilla(p: Pantalla) -> None:
         time.sleep(1)
         p.tocar_si_hay("Exacto", exacto=True)
         time.sleep(1)
-        if not p.tocar(re.compile(r"Cobrar \$"), t=10):
-            raise RuntimeError("no vi «Cobrar $…»")
-        p.captura("taquilla-exito", ["COBRADO", "Nueva venta", "Entrega de cambio", "Pago exacto"], t=60, extra_espera=1)
+        if not p.tocar(re.compile(r"Confirmar cobro"), t=10):
+            raise RuntimeError("no vi «Confirmar cobro $…»")
+        p.captura("taquilla-exito", ["COBRADO", "Nueva venta", "Cobrado", "Folio"], t=60, extra_espera=1)
         p.bajar(0.5)
         p.captura("taquilla-exito-abajo", ["Nueva venta", "Enviar boletos al cliente", "Entregar boletos", "Folio"], t=10)
         p.tocar_si_hay("Nueva venta")
@@ -836,13 +851,15 @@ def taquilla(p: Pantalla) -> None:
         if zona:
             p.tocar_nodo(zona[0])
             time.sleep(1)
-        if p.tocar("Tarjeta", t=10, exacto=True, ymin=0.78):
-            p.esperar(["Aprobada: registrar venta"], t=30)
-            p.captura("cobro-tarjeta-lista", ["Aprobada: registrar venta", "Referencia de la terminal"], t=10)
-            if p.tocar_si_hay("Aprobada: registrar venta"):
-                p.captura("taquilla-exito-tarjeta", ["COBRADO", "Nueva venta"], t=60, extra_espera=1)
-                p.tocar_si_hay("Nueva venta")
-                time.sleep(2)
+        if p.tocar("Cobrar", t=10, exacto=True, ymin=0.78):
+            time.sleep(1.5)
+            if p.tocar_si_hay("Tarjeta", exacto=True, ymax=0.7):
+                p.esperar(["Aprobada: registrar venta"], t=30)
+                p.captura("cobro-tarjeta-lista", ["Aprobada: registrar venta", "Referencia de la terminal"], t=10)
+                if p.tocar_si_hay("Aprobada: registrar venta"):
+                    p.captura("taquilla-exito-tarjeta", ["COBRADO", "Nueva venta", "Cobrado", "Folio"], t=60, extra_espera=1)
+                    p.tocar_si_hay("Nueva venta")
+                    time.sleep(2)
 
     with Paso(p, "entregar", rec):
         pestana(p, "Entregar", ["Buscar orden", "Busca la orden del cliente", "Por entregar", "No hay nada por entregar"], t=25)
@@ -927,7 +944,7 @@ def taquilla(p: Pantalla) -> None:
                         p.captura("lugar-lista", ["Elige la sección", "libres de", "Todas las secciones"], t=15)
                         p.volcar()
                         if p.hay("Elige la sección"):
-                            sec = p.buscar("Ver los asientos de", campo="desc", clic=True) or p.buscar(["libres de"], clic=True)
+                            sec = p.buscar(re.compile(r"\d+ libres de \d+"), campo="text", ymin=0.2, ymax=0.8)
                             if sec:
                                 p.tocar_nodo(sec[0])
                                 time.sleep(1.5)
@@ -971,17 +988,15 @@ def taquilla(p: Pantalla) -> None:
             time.sleep(1)
 
     with Paso(p, "perfil", rec):
-        a = avatar(p)
-        if a is None:
-            p.al_inicio(max_pasos=3)
+        # Desde el rediseño 09 el Perfil es la cuarta pestaña de la barra (ya no hay avatar).
+        if not pestana(p, "Perfil", ["Tu turno", "Mi cuenta", "Cerrar sesión"], t=20):
             a = avatar(p)
-        if a is None:
-            raise RuntimeError("no encontré el avatar del perfil")
-        p.tocar_nodo(a)
+            if a is None:
+                raise RuntimeError("no encontré la pestaña ni el avatar del perfil")
+            p.tocar_nodo(a)
         p.captura("perfil", ["Tu turno", "Mi cuenta", "Cerrar sesión"], t=15)
         p.al_final()
         p.captura("perfil-abajo", ["Cerrar sesión", "versión", "Legal"], t=10)
-        p.tocar_si_hay("Volver", campo="desc")
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -1009,6 +1024,7 @@ def puerta(p: Pantalla) -> None:
             if p.tocar_si_hay(q):
                 break
         p.volcar()
+        p.tocar_si_hay("Seguir en esta función")
         p.tocar_si_hay("Cerrar")
         p.tocar_si_hay("Cancelar")
 
@@ -1051,14 +1067,17 @@ def puerta(p: Pantalla) -> None:
             if not campos:
                 raise RuntimeError("la pulsación larga no abrió el campo demo")
             p.escribir(campos[0], codigo)
+            # Con el teclado abierto el botón se mueve: un toque con coordenadas viejas cayó en la tecla «m» y dejó
+            # «demo:franjam» (así se perdieron cinco veredictos de la corrida anterior). Se cierra el teclado y se mide de nuevo.
+            p.ocultar_teclado()
+            time.sleep(0.8)
             p.volcar()
             boton = p.buscar("Probar", exacto=True)
             if not boton:
-                p.ocultar_teclado()
-                p.volcar()
-                boton = p.buscar("Probar", exacto=True)
-            if not boton:
                 raise RuntimeError("no vi el botón «Probar»")
+            texto = [n.text for n in p.campos()][:1]
+            if texto and texto[0] != codigo:
+                log(f"  el campo demo quedó con {texto[0]!r} y no con {codigo!r}")
             return boton[0]
 
         casos = [
@@ -1121,7 +1140,7 @@ def puerta(p: Pantalla) -> None:
         p.captura("buscar", ["¿No trae el teléfono?", "Nombre, correo o código"], t=10)
         campos = p.campos()
         if campos:
-            p.escribir(campos[0], "comprador")
+            p.escribir(campos[0], "Pruebas")  # la gente sembrada de la función de hoy se apellida «Pruebas»
             p.tecla(66)
         p.esperar(["Código BT-", "Sin usar", "Ya entró", "Sin resultados"], t=30)
         p.ocultar_teclado()
