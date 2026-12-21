@@ -3,6 +3,11 @@
 #
 #   bash infra/servidor/desplegar.sh            # construye, sube, migra y levanta
 #   bash infra/servidor/desplegar.sh --sin-build  # reusa la imagen local del commit actual
+#   bash infra/servidor/desplegar.sh --solo-api   # respalda, migra y levanta solo la API
+#   bash infra/servidor/desplegar.sh --resto      # con la API ya arriba: worker, tienda, panel, taquilla y portero
+#
+# Con cambios de contrato en el cobro la API va primero y las pantallas después: usa --solo-api,
+# comprueba la API y termina con --resto. SHA=<commit> fija qué commit se publica (por omisión HEAD).
 #
 # Construye en la laptop (el disco del servidor va justo y un build de Next ahí pesa ~7 GB),
 # manda la imagen comprimida por SSH y levanta el compose en /opt/blackticket.
@@ -17,11 +22,29 @@ DESTINO=/opt/blackticket
 
 cd "$RAIZ"
 [[ "$(git branch --show-current)" == main ]] || { echo "solo desde main"; exit 1; }
-TAG="$(git rev-parse --short HEAD)"
+MODO="${1:-}"
+case "$MODO" in ''|--sin-build|--solo-api|--resto) ;; *) echo "opción desconocida: $MODO"; exit 1;; esac
+COMMIT="$(git rev-parse --verify "${SHA:-HEAD}^{commit}")"
+git merge-base --is-ancestor "$COMMIT" origin/main || { echo "ese commit no está en origin/main"; exit 1; }
+TAG="$(git rev-parse --short=8 "$COMMIT")"
 
-if [[ "${1:-}" != "--sin-build" ]]; then
+if [[ "$MODO" == "--resto" ]]; then
+  "${SSH[@]}" bash -s <<REMOTO
+set -euo pipefail
+cd $DESTINO
+grep -qx "BT_TAG=$TAG" .env || { echo "la API publicada no es $TAG"; exit 1; }
+[ "\$(docker inspect -f '{{.State.Health.Status}}' bt-api)" = healthy ] || { echo "la API no está sana"; exit 1; }
+docker compose up -d --remove-orphans </dev/null
+/opt/traefik/bin/install-route.sh $DESTINO/traefik-blackticket.yml blackticket.yml
+docker compose ps
+REMOTO
+  echo "== listo: https://boletos.blackticketapp.com (pide acceso)"
+  exit 0
+fi
+
+if [[ "$MODO" != "--sin-build" ]] && ! docker image inspect "blackticket:$TAG" >/dev/null 2>&1; then
   # Desde el commit (git archive), no desde la carpeta: otros hilos dejan cambios sin commit.
-  git archive --format=tar HEAD | docker build -f infra/servidor/Dockerfile -t "blackticket:$TAG" -
+  git archive --format=tar "$COMMIT" | docker build -f infra/servidor/Dockerfile -t "blackticket:$TAG" -
 fi
 
 echo "== disco del servidor"
@@ -57,8 +80,24 @@ if [ -f /opt/secrets/centumpay.env ]; then
   grep -v '^CENTUMPAY_LIVE=' /opt/secrets/centumpay.env >> .env || true
   [ -z "\$LIVE_PREVIO" ] || echo "\$LIVE_PREVIO" >> .env
 fi
-docker compose up -d postgres redis </dev/null
+docker compose up -d --no-recreate postgres redis </dev/null
+# Respaldo comprobado antes de migrar: si no se puede leer completo, no se sigue.
+mkdir -p respaldos && chmod 700 respaldos
+umask 077
+R=respaldos/blackticket-\$(date -u +%Y%m%d-%H%M)-antes-$TAG.dump
+docker exec bt-postgres sh -c 'PGPASSWORD="\$POSTGRES_PASSWORD" pg_dump -h 127.0.0.1 -U blackticket -Fc blackticket' </dev/null > "\$R"
+[ "\$(docker exec -i bt-postgres pg_restore --list < "\$R" | grep -c 'TABLE DATA')" -gt 20 ] || { echo "respaldo incompleto; no se migra"; exit 1; }
+echo "RESPALDO=\$R"
 docker compose run --rm -T --no-deps -w /app/packages/database api pnpm exec prisma migrate deploy </dev/null
+# La API primero: si no queda sana, las pantallas siguen en la versión anterior.
+docker compose up -d --no-deps api </dev/null
+SALUD=
+for i in \$(seq 1 40); do
+  SALUD=\$(docker inspect -f '{{.State.Health.Status}}' bt-api); [ "\$SALUD" = healthy ] && break; sleep 3
+done
+echo "API_SALUD=\$SALUD"
+[ "\$SALUD" = healthy ] || { docker logs --tail 60 bt-api; exit 1; }
+if [ "$MODO" = "--solo-api" ]; then docker compose ps; exit 0; fi
 docker compose up -d --remove-orphans </dev/null
 /opt/traefik/bin/install-route.sh $DESTINO/traefik-blackticket.yml blackticket.yml
 # Deja solo la imagen en uso y la anterior.
