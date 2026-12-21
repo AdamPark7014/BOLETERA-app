@@ -20,6 +20,9 @@ struct TaquillaCorteView: View {
     @State private var ventaParaAnular: TaquillaVentaParaAnular?
     /// T4: la venta cuyo boleto se reenvía.
     @State private var boletoParaDar: TaquillaBoletoParaDar?
+    /// La venta cuyas acciones se están viendo. Salen en una hoja de acciones al pie, no en un menú que se abre encima de la fila
+    /// y tapa lo que se quiere leer (capturas iPhone, ronda 1).
+    @State private var ventaConAcciones: TaquillaVentaReciente?
 
     /// Cambia cuando cambia la cuenta o el turno: el ciclo de refresco vuelve a empezar.
     private var claveTarea: String {
@@ -71,6 +74,19 @@ struct TaquillaCorteView: View {
         }
         // T4: reenviar el boleto de una venta del turno.
         .hojaDarBoleto($boletoParaDar, servicio: caja.servicio, terminalId: caja.terminal?.id)
+        .confirmationDialog(
+            TaquillaCorteV2.tituloDeAcciones(ventaConAcciones, hora: ventaConAcciones.map { (v: TaquillaVentaReciente) -> String in Formato.hora(iso: v.creada) }),
+            isPresented: Binding<Bool>(
+                get: { ventaConAcciones != nil },
+                set: { (visible: Bool) in if !visible { ventaConAcciones = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: ventaConAcciones
+        ) { (venta: TaquillaVentaReciente) in
+            Button(TaquillaCorteV2.textoReenviar) { boletoParaDar = TaquillaCorteV2.paraDar(venta) }
+            Button(TaquillaCorteV2.textoAnular, role: .destructive) { ventaParaAnular = TaquillaCorteV2.paraAnular(venta) }
+            Button("Cancelar", role: .cancel) {}
+        }
         // «Cerrar ese turno y abrir uno nuevo» (hoja de turno retomado) deja el cierre listo al llegar aquí.
         .onChange(of: caja.cierreRetomadoPendiente, initial: true) { _, pendiente in
             if pendiente { abrirCierreDeTurnoRetomado() }
@@ -526,26 +542,18 @@ struct TaquillaCorteView: View {
         .frame(minHeight: BtTamano.fila)
     }
 
-    /// Lo que se puede hacer con una venta del turno, sin cargar la fila con botones: un menú de tres puntos de 56 pt.
-    /// «Reenviar boleto» (T4) y, aparte y en rojo, «Anular venta» (T3: la hoja pide el PIN del gerente).
+    /// Lo que se puede hacer con una venta del turno, sin cargar la fila con botones: tres puntos de 56 pt que abren una hoja de
+    /// acciones al pie. «Reenviar boleto» (T4) y, aparte y en rojo, «Anular venta» (T3: la hoja pide el PIN del gerente).
     private func menuDeVenta(_ venta: TaquillaVentaReciente, colores: BtColores) -> some View {
-        Menu {
-            Button {
-                boletoParaDar = TaquillaCorteV2.paraDar(venta)
-            } label: {
-                Label(TaquillaCorteV2.textoReenviar, systemImage: "paperplane")
-            }
-            Button(role: .destructive) {
-                ventaParaAnular = TaquillaCorteV2.paraAnular(venta)
-            } label: {
-                Label(TaquillaCorteV2.textoAnular, systemImage: "trash")
-            }
+        Button {
+            ventaConAcciones = venta
         } label: {
             IconoBT("ph_dots_three_vertical", tam: 24)
                 .foregroundStyle(colores.text2)
                 .frame(width: 56, height: 56)
                 .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Acciones de la venta " + venta.folio)
         .accessibilityIdentifier("taquilla.corte.venta.acciones." + venta.id)
     }
@@ -657,8 +665,29 @@ struct TaquillaBotonNeutro: View {
             }
             .padding(.vertical, BtEspacio.s2)
         }
-        .buttonStyle(BtEstiloBoton(tipo: .tonal, colores: colores, habilitado: habilitado || cargando, alto: alto))
+        .buttonStyle(TaquillaEstiloNeutro(colores: colores, habilitado: habilitado || cargando, alto: alto))
         .accessibilityLabel(titulo)
+    }
+}
+
+/// El estilo de «Cerrar caja»: una pastilla CLARA con letra oscura (la inversa del tema), sin oro, verde ni rojo. Antes era un
+/// gris oscuro sobre el fondo oscuro que parecía apagado (capturas iPhone, ronda 1). Apagado sigue siendo solo contorno.
+private struct TaquillaEstiloNeutro: ButtonStyle {
+    let colores: BtColores
+    let habilitado: Bool
+    let alto: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        let presionado: Bool = configuration.isPressed
+        configuration.label
+            .foregroundStyle(habilitado ? colores.canvas : colores.textOff)
+            .padding(.horizontal, BtEspacio.s4)
+            .frame(maxWidth: .infinity, minHeight: alto)
+            .background(habilitado ? colores.text1.opacity(presionado ? 0.82 : 1) : Color.clear, in: Capsule())
+            .overlay(Capsule().stroke(habilitado ? Color.clear : colores.line, lineWidth: 1.5))
+            .contentShape(Capsule())
+            .scaleEffect(presionado ? BtMov.presionEscala : 1)
+            .animation(BtMov.standard(BtMov.press), value: presionado)
     }
 }
 

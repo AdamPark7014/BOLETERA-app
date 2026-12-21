@@ -460,9 +460,12 @@ struct TaquillaExitoView: View {
                     .accessibilityIdentifier("taquilla.exito.cambiar")
                 }
                 if puedeAnular {
-                    BotonTexto(titulo: "Anular venta", color: piel.peligro, tamano: 17) {
+                    // Con forma de botón (lavado rojo suave, letra roja): antes era una palabra roja suelta, que no se sabía si se
+                    // tocaba (capturas iPhone, ronda 1). Sigue sin competir con «Nueva venta».
+                    TaquillaEntregarBoton(titulo: "Anular venta", icono: "ph_trash", tipo: .destructivo, alto: 48) {
                         anularVenta()
                     }
+                    .frame(maxWidth: TaquillaMostrador.anchoBoton)
                     .accessibilityIdentifier("taquilla.exito.anular")
                 }
             }

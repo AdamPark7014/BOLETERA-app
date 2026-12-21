@@ -426,7 +426,7 @@ struct TaquillaVenderView: View {
                     Text("Datos del comprador")
                         .font(Tipografia.texto(19, .semibold))
                         .foregroundStyle(piel.tinta)
-                    Text(modelo.comprador.estaVacio ? "Opcional: con su correo, los boletos le llegan solos" : modelo.comprador.resumen)
+                    Text(modelo.comprador.estaVacio ? "Opcional · para mandarle el boleto" : modelo.comprador.resumen)
                         .font(Tipografia.texto(17))
                         .foregroundStyle(piel.tintaSuave)
                         // TQ8-03: en la columna angosta del iPad vertical «Opcional: nombre, correo o celu…» salía cortado.

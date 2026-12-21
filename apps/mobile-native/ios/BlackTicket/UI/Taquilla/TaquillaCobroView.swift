@@ -499,10 +499,13 @@ struct TaquillaCobroHoja: View {
                 }
                 .accessibilityIdentifier(esExacta(valor) ? TaquillaIdsR8.cobroFichaExacto : TaquillaIdsR8.cobroFichaBillete(Int(valor.rounded())))
             }
-            TaquillaFicha(titulo: "Otro monto", activa: otroMonto, alto: alto) {
+            // «Otro» (no «Otro monto»): en una ficha de 100 pt «Otro monto» caía a dos renglones y la ficha parecía de otra altura
+            // (capturas iPhone, ronda 1). Para VoiceOver sigue siendo «Otro monto».
+            TaquillaFicha(titulo: "Otro", activa: otroMonto, alto: alto) {
                 otroMonto = true
                 recibidoTexto = ""
             }
+            .accessibilityLabel("Otro monto")
             .accessibilityIdentifier(TaquillaIdsR8.cobroFichaOtroMonto)
         }
     }

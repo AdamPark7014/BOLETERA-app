@@ -424,6 +424,17 @@ struct TaquillaLineaDePartes: View {
                 .font(Tipografia.texto(tamano, peso))
                 .foregroundStyle(tinta)
                 .fixedSize(horizontal: true, vertical: false)
+            // Si no cabe en uno: DOS renglones con las partes de dos en dos («8:24 p. m. · 1 boleto» / «Efectivo · ref. AUT-7421»),
+            // no una parte por renglón (una fila de 5 líneas con la mitad derecha vacía, capturas iPhone ronda 1).
+            // (Con 2 partes o menos es el mismo texto que el de arriba: si ese no cupo, este tampoco, y pasa al de abajo.)
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Self.pares(de: partes), id: \.self) { (renglon: String) in
+                    Text(renglon)
+                        .font(Tipografia.texto(tamano, peso))
+                        .foregroundStyle(tinta)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(partes.indices, id: \.self) { (i: Int) in
                     Text(partes[i])
@@ -434,5 +445,17 @@ struct TaquillaLineaDePartes: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Las partes de dos en dos, cada pareja unida con « · » («A · B», «C · D»; con impares, la última sola).
+    static func pares(de partes: [String]) -> [String] {
+        var renglones: [String] = []
+        var i: Int = 0
+        while i < partes.count {
+            let fin: Int = min(i + 2, partes.count)
+            renglones.append(TaquillaTextos.unir(Array(partes[i..<fin])))
+            i = fin
+        }
+        return renglones
     }
 }

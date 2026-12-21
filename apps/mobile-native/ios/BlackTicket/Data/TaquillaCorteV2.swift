@@ -136,6 +136,12 @@ enum TaquillaCorteV2 {
     static let textoReenviar = "Reenviar boleto"
     static let textoAnular = "Anular venta"
 
+    /// El título de la hoja de acciones de una venta: «Venta de 8:24 p. m.», o «Esta venta» si no se sabe la hora.
+    static func tituloDeAcciones(_ venta: TaquillaVentaReciente?, hora: String?) -> String {
+        guard venta != nil, let hora, !hora.isEmpty else { return "Esta venta" }
+        return "Venta de " + hora
+    }
+
     // MARK: Estados de la pantalla
 
     /// 403: la cuenta no puede ver el corte. No es un fallo de señal ni sirve «Reintentar».

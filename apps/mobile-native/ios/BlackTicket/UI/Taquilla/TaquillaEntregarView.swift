@@ -492,30 +492,62 @@ struct TaquillaEntregarView: View {
             if let entrega {
                 TaquillaEntregarAviso(texto: entrega, tipo: .exito)
                     .accessibilityIdentifier(TaquillaIds.entregarHecho)
+                // Ya entregada: lo que queda es reenviar, y entonces sí va a lo ancho.
+                botonReenviar(orden, tieneCorreo: tieneCorreo, compacto: false)
             } else {
-                // TQ6-11: el botón es de ancho completo también en iPad. Un solo principal por pantalla (TQ3-08).
-                TaquillaEntregarBoton(
-                    titulo: "Entregar boletos",
-                    icono: "ph_package",
-                    tipo: principal ? .principal : .secundario
-                ) {
-                    modelo.pedirEntrega(orden)
+                // «Entregar boletos» y, a su lado, «Reenviar» como un botón cuadrado de solo ícono: la tarjeta pasa de 300 a
+                // unos 240 pt y caben tres órdenes por pantalla (capturas iPhone, ronda 1). Con letra grande, uno bajo el otro.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: BtEspacio.s2) {
+                        botonEntregar(orden, principal: principal)
+                        botonReenviar(orden, tieneCorreo: tieneCorreo, compacto: true)
+                    }
+                    VStack(spacing: BtEspacio.s2) {
+                        botonEntregar(orden, principal: principal)
+                        botonReenviar(orden, tieneCorreo: tieneCorreo, compacto: false)
+                    }
                 }
-                .accessibilityIdentifier(TaquillaIds.botonEntregar(orden.id))
             }
-            // T4: dar o reenviar los boletos. Neutro: no compite con «Entregar boletos».
-            TaquillaEntregarBoton(
-                titulo: TaquillaEntregarReglas.tituloDeReenvio(orden),
-                icono: tieneCorreo ? "ph_envelope_simple" : "ph_export",
-                tipo: .tonal
-            ) {
-                paraDar = TaquillaEntregarReglas.datosParaDar(orden)
-            }
-            .accessibilityIdentifier(TaquillaEntregarIds.reenviar(orden.id))
         }
         .tarjeta(piel)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(TaquillaIds.orden(orden.id))
+    }
+
+    /// TQ6-11: el botón es de ancho completo también en iPad. Un solo principal por pantalla (TQ3-08).
+    private func botonEntregar(_ orden: TaquillaOrden, principal: Bool) -> some View {
+        TaquillaEntregarBoton(
+            titulo: "Entregar boletos",
+            icono: "ph_package",
+            tipo: principal ? .principal : .secundario
+        ) {
+            modelo.pedirEntrega(orden)
+        }
+        .accessibilityIdentifier(TaquillaIds.botonEntregar(orden.id))
+    }
+
+    /// T4: dar o reenviar los boletos. Neutro: no compite con «Entregar boletos». `compacto`: cuadrado de solo ícono (el título
+    /// queda como etiqueta de accesibilidad).
+    @ViewBuilder
+    private func botonReenviar(_ orden: TaquillaOrden, tieneCorreo: Bool, compacto: Bool) -> some View {
+        let titulo: String = TaquillaEntregarReglas.tituloDeReenvio(orden)
+        let icono: String = tieneCorreo ? "ph_envelope_simple" : "ph_export"
+        if compacto {
+            Button {
+                paraDar = TaquillaEntregarReglas.datosParaDar(orden)
+            } label: {
+                IconoBT(icono, tam: BtTamano.iconoFila + 2)
+            }
+            .buttonStyle(BtEstiloBoton(tipo: .tonal, colores: piel.bt, habilitado: true, alto: BtTamano.campo))
+            .frame(width: BtTamano.campo)
+            .accessibilityLabel(titulo)
+            .accessibilityIdentifier(TaquillaEntregarIds.reenviar(orden.id))
+        } else {
+            TaquillaEntregarBoton(titulo: titulo, icono: icono, tipo: .tonal) {
+                paraDar = TaquillaEntregarReglas.datosParaDar(orden)
+            }
+            .accessibilityIdentifier(TaquillaEntregarIds.reenviar(orden.id))
+        }
     }
 
     // MARK: Confirmación
