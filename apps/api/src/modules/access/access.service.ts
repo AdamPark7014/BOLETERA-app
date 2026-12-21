@@ -490,11 +490,16 @@ export class AccessService {
     if (!ticket) throw new NotFoundException('Ticket not found');
 
     const order = ticket.orderItem?.order;
-    const requesterEmail = requester.email?.trim().toLowerCase();
+    // El titular es quien tiene el boleto HOY (`ticket.buyerEmail`), no quien pagó la orden: al transferir o
+    // revender cambia el portador y la orden sigue siendo del comprador original. Con la regla vieja, quien ya lo
+    // había regalado seguía sacando un QR válido y quien lo recibió no podía. Misma regla que `ticketsHeldByRequester`.
+    const lower = (value?: string | null) => value?.trim().toLowerCase() || null;
+    const requesterEmail = lower(requester.email);
+    const holderEmail = lower(ticket.buyerEmail) ?? lower(order?.buyerEmail);
+    const stillWithBuyer = holderEmail === lower(order?.buyerEmail);
     const isOwner =
-      !!order &&
-      (order.userId === requester.sub ||
-        (!!requesterEmail && order.buyerEmail?.trim().toLowerCase() === requesterEmail));
+      (!!requesterEmail && holderEmail === requesterEmail) ||
+      (!!order?.userId && order.userId === requester.sub && stillWithBuyer);
 
     if (!isOwner) {
       if (!QR_REISSUE_ROLES.has(requester.role ?? '')) {

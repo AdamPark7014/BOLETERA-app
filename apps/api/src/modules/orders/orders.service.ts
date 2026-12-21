@@ -1799,6 +1799,7 @@ export class OrdersService {
                 section: true,
                 row: true,
                 seatNumber: true,
+                buyerEmail: true,
               },
             },
           },
@@ -1806,8 +1807,19 @@ export class OrdersService {
       },
     });
     const policies = await this.deadlineDaysByOrg(orders.map((order) => order.organizationId));
+    const lower = (value?: string | null) => value?.trim().toLowerCase() || null;
     return orders.map((order) => ({
       ...order,
+      // Un boleto que ya cambió de portador (transferido o revendido) se marca y va sin código: `ticket.code` se
+      // teclea en la puerta. Tampoco se dice de quién es ahora. Mismo trato que `getForRequester`.
+      items: order.items.map((item) => ({
+        ...item,
+        tickets: item.tickets.map(({ buyerEmail, ...ticket }) =>
+          (lower(buyerEmail) ?? lower(order.buyerEmail)) === lower(order.buyerEmail)
+            ? ticket
+            : { ...ticket, code: null, transferred: true }
+        ),
+      })),
       refunds: order.refunds.map(toBuyerRefund),
       ...this.buyerDeadlineDays(order.organizationId, policies),
     }));
