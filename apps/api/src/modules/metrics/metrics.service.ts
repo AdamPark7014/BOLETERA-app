@@ -1105,8 +1105,11 @@ export class MetricsService {
         id: `inv-${zone.offerId}`,
         domain: 'inventory',
         severity: zone.availabilityPercent < 5 ? 'critical' : 'warning',
-        title: `Inventario bajo — ${zone.tierName}`,
-        explanation: `Quedan ${zone.remainingQuantity} de ${zone.totalQuantity} en ${zone.eventTitle}.`,
+        title: `${zone.remainingQuantity > 0 ? 'Inventario bajo' : 'Agotado'} — ${zone.tierName}`,
+        explanation:
+          zone.remainingQuantity > 0
+            ? `Quedan ${zone.remainingQuantity} de ${zone.totalQuantity} en ${zone.eventTitle}.`
+            : `Se vendieron los ${zone.totalQuantity} lugares en ${zone.eventTitle}.`,
         suggestedAction: 'Evalúa liberar holds o abrir inventario adicional.',
         entityType: 'offer',
         entityId: zone.offerId,

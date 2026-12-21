@@ -31,8 +31,11 @@ type GuardedRequest = {
   body?: Record<string, unknown>;
 } & OrgScopedRequest;
 
-/** Primer identificador de organización presente en params, query o body. */
-function readRequestedOrgId(req: GuardedRequest): string | undefined {
+/**
+ * Todos los identificadores de organización presentes en params, query y body. Se revisan todos y no solo el
+ * primero: con el propio en la URL y otro en el cuerpo, el guard aprobaba y el servicio usaba el ajeno.
+ */
+function readRequestedOrgIds(req: GuardedRequest): string[] {
   const candidates = [
     req.params?.organizationId,
     req.params?.orgId,
@@ -41,12 +44,11 @@ function readRequestedOrgId(req: GuardedRequest): string | undefined {
     req.body?.organizationId,
     req.body?.orgId,
   ];
-  for (const candidate of candidates) {
-    // Express puede entregar arrays en query (?orgId=a&orgId=b); sólo
-    // aceptamos cadenas para que un array no se cuele como "sin solicitar".
-    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
-  }
-  return undefined;
+  // Express puede entregar arrays en query (?orgId=a&orgId=b): se aplanan para que ninguno pase sin revisar.
+  return candidates
+    .flat()
+    .filter((c): c is string => typeof c === 'string' && c.trim() !== '')
+    .map((c) => c.trim());
 }
 
 @Injectable()
@@ -56,13 +58,13 @@ export class OrgAccessGuard implements CanActivate {
     const user = req.user;
     if (!user) throw new ForbiddenException('Authentication required');
 
-    const requested = readRequestedOrgId(req);
+    const requested = readRequestedOrgIds(req);
 
     // SUPER_ADMIN es el único rol de plataforma: puede operar sobre cualquier
     // organización, pero dejamos igualmente el tenant resuelto para que los
     // servicios filtren en lugar de devolver la base entera.
     if (user.role === 'SUPER_ADMIN') {
-      req.scopedOrganizationId = requested ?? user.organizationId ?? null;
+      req.scopedOrganizationId = requested[0] ?? user.organizationId ?? null;
       return true;
     }
 
@@ -72,7 +74,7 @@ export class OrgAccessGuard implements CanActivate {
       throw new ForbiddenException('Organization access denied');
     }
 
-    if (requested && requested !== user.organizationId) {
+    if (requested.some((id) => id !== user.organizationId)) {
       throw new ForbiddenException('Organization access denied');
     }
 
