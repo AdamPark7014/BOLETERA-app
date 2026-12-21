@@ -1,4 +1,12 @@
-import { Archivo, Inter, Pinyon_Script, Roboto, Roboto_Mono } from 'next/font/google';
+import {
+  Archivo,
+  Geist,
+  Geist_Mono,
+  Inter,
+  Pinyon_Script,
+  Roboto,
+  Roboto_Mono,
+} from 'next/font/google';
 
 // Hiperpulida 19-12-2026 (Adam: «premium… limpio como tipo Apple»): el panel usa
 // Inter para texto, títulos y cifras; Roboto/Archivo quedan para lo que aún los lea.
@@ -38,6 +46,20 @@ const mono = Roboto_Mono({
   display: 'swap',
 });
 
-export const blackTicketFontVars = [inter, roboto, archivo, script, mono]
+// Sistema v4/v5 (21-12-2026): Geist para texto y Geist Mono para folios y teclas; Archivo (arriba, con eje de ancho)
+// sirve a los títulos y cifras a font-stretch 112 %. Solo las leen las pantallas con alcance `[data-v4]`.
+const geist = Geist({
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-geist',
+  display: 'swap',
+});
+
+const geistMono = Geist_Mono({
+  subsets: ['latin', 'latin-ext'],
+  variable: '--font-geist-mono',
+  display: 'swap',
+});
+
+export const blackTicketFontVars = [inter, roboto, archivo, script, mono, geist, geistMono]
   .map((font) => font.variable)
   .join(' ');

@@ -1,0 +1,685 @@
+// Marco del panel v5: menú lateral claro, barra superior y, en teléfono y tablet, barra de módulos abajo.
+// Todo lee tokens `--v4-*` (alcance `[data-v4]`); no toca el marco oscuro de las pantallas en pausa.
+
+.marco {
+  --lado: 276px;
+  display: grid;
+  grid-template-columns: var(--lado) minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--v4-bg);
+  color: var(--v4-tx);
+}
+
+:where(.marco a) {
+  text-decoration: none;
+}
+:where(.marco ul, .marco ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:where(.marco h1, .marco h2, .marco h3) {
+  text-wrap: balance;
+}
+
+.saltar {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 200;
+  padding: 10px 16px;
+  border-radius: var(--v4-r-sm);
+  background: var(--v4-cta);
+  color: var(--v4-on-cta);
+  font: 600 14px/1 var(--v4-f-text);
+  &:focus {
+    top: 12px;
+  }
+}
+
+// ------------------------------------------------------------------ menú lateral
+
+.menu {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 22px 14px 14px;
+  background: var(--v4-card);
+  border-right: 1px solid var(--v4-line);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 10px 14px;
+}
+.marcaLink {
+  display: inline-flex;
+  border-radius: 8px;
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: 4px;
+  }
+}
+.cerrarMenu {
+  display: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 1px solid var(--v4-line);
+  background: var(--v4-card);
+  color: var(--v4-tx-2);
+  place-items: center;
+  cursor: pointer;
+}
+
+.org {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--v4-card-2);
+  border: 1px solid var(--v4-line);
+  min-width: 0;
+}
+.orgAv {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--v4-black);
+  color: var(--v4-gold-hi);
+  font: 400 22px/1 var(--v4-f-script);
+  padding-bottom: 3px;
+}
+.orgTexto {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+  b {
+    font-weight: 650;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  span {
+    color: var(--v4-tx-3);
+    font-size: 12.5px;
+  }
+}
+
+.navCaja {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+.nav {
+  display: grid;
+  gap: 1px;
+  align-content: start;
+}
+.ni {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font: 600 14.5px/1.2 var(--v4-f-text);
+  letter-spacing: -0.005em;
+  color: var(--v4-tx-2);
+  transition: background var(--v4-t-1) var(--v4-ease);
+  &:hover {
+    background: var(--v4-sunk);
+    color: var(--v4-tx);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: -2px;
+  }
+}
+.niOn {
+  color: var(--v4-tx);
+  background: var(--v4-sunk);
+}
+.niTexto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sub {
+  display: grid;
+  gap: 1px;
+  margin: 2px 0 10px 24px;
+  padding-left: 16px;
+  border-left: 1px solid var(--v4-line);
+  a {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font: 500 14px/1.2 var(--v4-f-text);
+    color: var(--v4-tx-3);
+    &:hover {
+      color: var(--v4-tx);
+      background: var(--v4-sunk);
+    }
+    &:focus-visible {
+      outline: 2px solid var(--v4-gold);
+      outline-offset: -2px;
+    }
+  }
+}
+.subOn {
+  color: var(--v4-tx) !important;
+  font-weight: 650 !important;
+  background: var(--v4-sunk);
+  &::before {
+    content: '';
+    position: absolute;
+    left: -17px;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--v4-gold);
+  }
+}
+.sinMenu {
+  padding: 8px 12px;
+  color: var(--v4-tx-3);
+  font-size: 14px;
+}
+
+// Lo que solo vive en la hoja del teléfono (en escritorio está en la barra superior).
+.extras {
+  display: none;
+  gap: 8px;
+  padding: 4px 4px 0;
+  margin-top: auto;
+}
+
+.usuario {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--v4-line);
+  min-width: 0;
+}
+.usuarioAv {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--v4-gold-soft);
+  color: var(--v4-gold-text);
+  font: 700 14px/1 var(--v4-f-text);
+}
+.usuarioTexto {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.2;
+  b {
+    font-size: 14px;
+    font-weight: 650;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  span {
+    font-size: 12.5px;
+    color: var(--v4-tx-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.salir {
+  flex: none;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--v4-line-2);
+  background: transparent;
+  color: var(--v4-tx-2);
+  font: 600 13px/1 var(--v4-f-text);
+  cursor: pointer;
+  &:hover {
+    color: var(--v4-tx);
+    border-color: var(--v4-tx);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: 2px;
+  }
+}
+
+// ------------------------------------------------------------------ barra superior
+
+.lado {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.barra {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 68px;
+  padding: 0 40px;
+  background: var(--v4-bg);
+  border-bottom: 1px solid var(--v4-line);
+}
+.titulo {
+  display: none;
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 700 20px/1.1 var(--v4-f-text);
+  letter-spacing: -0.03em;
+}
+.buscaMovil {
+  display: none;
+}
+.cmdk {
+  position: relative;
+  flex: 1;
+  max-width: 560px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line);
+  color: var(--v4-tx-3);
+  &:focus-within {
+    border-color: var(--v4-gold);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--v4-gold) 22%, transparent);
+  }
+}
+.cmdkInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--v4-tx);
+  font: 400 15px/1 var(--v4-f-text);
+  &::placeholder {
+    color: var(--v4-tx-3);
+  }
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+.cmdkAtajo {
+  flex: none;
+}
+.resultados {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 60;
+  max-height: min(70vh, 480px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line-2);
+  box-shadow: var(--v4-sh-3);
+  color: var(--v4-tx);
+}
+.grupoTitulo {
+  margin: 0;
+  padding: 10px 12px 6px;
+  font: 600 12px/1.2 var(--v4-f-text);
+  letter-spacing: 0.02em;
+  color: var(--v4-tx-3);
+}
+.resultado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font: 500 14.5px/1.3 var(--v4-f-text);
+  &:hover,
+  &:focus-visible {
+    background: var(--v4-sunk);
+    outline: 0;
+  }
+}
+.resultadoTexto {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.resultadoMeta {
+  flex: none;
+  color: var(--v4-tx-3);
+  font-size: 12.5px;
+}
+
+.derecha {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vivo,
+.vivoHueco {
+  display: inline-flex;
+  min-width: 92px;
+  justify-content: flex-end;
+}
+.campanaCaja {
+  position: relative;
+}
+.campana {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line);
+  color: var(--v4-tx);
+  cursor: pointer;
+  &:hover {
+    border-color: var(--v4-line-2);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: 2px;
+  }
+}
+.campanaNum {
+  position: absolute;
+  right: -5px;
+  top: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--v4-bad);
+  color: #fff;
+  font: 700 11px/20px var(--v4-f-text);
+  font-style: normal;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.campanaAviso {
+  background: var(--v4-warn);
+}
+.campanaHoja {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 60;
+  width: min(340px, calc(100vw - 24px));
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line-2);
+  box-shadow: var(--v4-sh-3);
+}
+.campanaFila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font: 500 14.5px/1.3 var(--v4-f-text);
+  &:hover {
+    background: var(--v4-sunk);
+  }
+  b {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.campanaTexto {
+  min-width: 0;
+}
+.campanaVacia {
+  margin: 0;
+  padding: 10px 12px 14px;
+  color: var(--v4-tx-3);
+  font-size: 14px;
+}
+.puntoRojo,
+.puntoAmbar {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.puntoRojo {
+  background: var(--v4-bad);
+}
+.puntoAmbar {
+  background: var(--v4-warn);
+}
+.dia {
+  flex: none;
+}
+
+.pagina {
+  width: min(100% - 80px, 1480px);
+  margin: 0 auto;
+  padding: 32px 0 64px;
+  min-width: 0;
+  outline: 0;
+}
+
+.velo {
+  display: none;
+}
+
+// ------------------------------------------------------------------ barra de módulos (teléfono y tablet)
+
+.tabs {
+  display: none;
+}
+
+@media (min-width: 2200px) {
+  .pagina {
+    width: min(100% - 160px, 1680px);
+  }
+}
+
+@media (max-width: 1280px) {
+  .soloAncho {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .marco {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .menu {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 80;
+    width: min(320px, 88vw);
+    transform: translateX(-102%);
+    visibility: hidden;
+    transition:
+      transform var(--v4-t-3) var(--v4-ease),
+      visibility 0s linear var(--v4-t-3);
+    box-shadow: var(--v4-sh-3);
+  }
+  .menuAbierto {
+    transform: none;
+    visibility: visible;
+    transition: transform var(--v4-t-3) var(--v4-ease);
+  }
+  .cerrarMenu {
+    display: grid;
+  }
+  .extras {
+    display: grid;
+  }
+  .velo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    border: 0;
+    background: var(--v4-scrim);
+  }
+  .barra {
+    padding: 0 20px;
+  }
+  .pagina {
+    width: min(100% - 40px, 1480px);
+    padding-bottom: 104px;
+  }
+  .soloEscritorio {
+    display: none;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    position: fixed;
+    z-index: 60;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 6px max(8px, calc((100% - 560px) / 2)) calc(10px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--v4-card) 94%, transparent);
+    backdrop-filter: blur(18px);
+    border-top: 1px solid var(--v4-line);
+  }
+  .tab {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 3px;
+    min-height: 54px;
+    border: 0;
+    background: transparent;
+    font: 600 11.5px/1.1 var(--v4-f-text);
+    color: var(--v4-tx-3);
+    cursor: pointer;
+    > svg {
+      opacity: 0.55;
+    }
+    &:focus-visible {
+      outline: 2px solid var(--v4-gold);
+      outline-offset: -2px;
+      border-radius: 12px;
+    }
+  }
+  .tabOn {
+    color: var(--v4-tx);
+    > svg {
+      opacity: 1;
+    }
+  }
+}
+
+@media (max-width: 720px) {
+  .barra {
+    height: 60px;
+    gap: 10px;
+    padding: 0 16px;
+  }
+  .titulo {
+    display: block;
+  }
+  .buscaMovil {
+    display: grid;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border-radius: 12px;
+    border: 1px solid var(--v4-line);
+    background: var(--v4-card);
+    color: var(--v4-tx);
+    cursor: pointer;
+  }
+  .cmdk {
+    display: none;
+    &[data-abierto='true'] {
+      display: flex;
+      position: fixed;
+      inset: 8px 12px auto 12px;
+      z-index: 90;
+      max-width: none;
+      box-shadow: var(--v4-sh-3);
+    }
+  }
+  .cmdkAtajo {
+    display: none;
+  }
+  .derecha {
+    margin-left: 0;
+    gap: 8px;
+  }
+  .vivo,
+  .vivoHueco {
+    min-width: 0;
+  }
+  .dia {
+    display: none;
+  }
+  .pagina {
+    width: min(100% - 32px, 1480px);
+    padding-top: 20px;
+  }
+}
+
+@media (max-width: 380px) {
+  .vivo {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu,
+  .menuAbierto,
+  .ni {
+    transition: none;
+  }
+}

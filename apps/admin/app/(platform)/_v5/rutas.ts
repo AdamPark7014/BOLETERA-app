@@ -1,0 +1,32 @@
+// Qué pantallas del panel pintan el marco v5 (menú lateral claro, barra superior y barra inferior del teléfono).
+// El resto del panel sigue en el marco oscuro de siempre hasta que Adam apruebe cada pantalla.
+// Quien programe otra pantalla v5 agrega aquí su ruta, y solo cuando esa pantalla ya esté lista para main.
+
+/** Rutas exactas (sin barra final). */
+export const RUTAS_V5_EXACTAS: readonly string[] = ['/dashboard'];
+
+/** Rutas que cuentan con todo lo que cuelga de ellas (`/orders` cubre `/orders/abc`). */
+export const RUTAS_V5_PREFIJOS: readonly string[] = [];
+
+/** Secciones del evento por dentro que ya están en v5 (`/events/[id]?seccion=…`). */
+export const SECCIONES_EVENTO_V5: readonly string[] = ['evento'];
+
+function sinBarra(pathname: string): string {
+  return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+}
+
+/** `/events/[id]` (una sola pieza después de `events`, y que no sea `new` ni `series`). */
+export function esEventoPorDentro(pathname: string): boolean {
+  const partes = sinBarra(pathname).split('/').filter(Boolean);
+  return (
+    partes.length === 2 && partes[0] === 'events' && partes[1] !== 'new' && partes[1] !== 'series'
+  );
+}
+
+export function usaMarcoV5(pathname: string, seccionParam: string | null): boolean {
+  const ruta = sinBarra(pathname);
+  if (RUTAS_V5_EXACTAS.includes(ruta)) return true;
+  if (RUTAS_V5_PREFIJOS.some((p) => ruta === p || ruta.startsWith(`${p}/`))) return true;
+  if (esEventoPorDentro(ruta)) return SECCIONES_EVENTO_V5.includes(seccionParam ?? 'evento');
+  return false;
+}

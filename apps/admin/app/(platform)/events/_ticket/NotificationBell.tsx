@@ -72,15 +72,14 @@ async function criticalSalesAlerts(token: string): Promise<Alert[]> {
     : [];
 }
 
+export type AvisoCampana = Alert;
+
 /**
- * Campana de avisos: solo lo que pide una acción, cada uno con su pantalla. Se consulta al abrir
- * el panel y cada minuto; un fallo de red no borra lo último que se supo.
+ * Avisos que piden acción, listos para pintar en cualquier campana del panel (la de siempre y la del marco v5).
+ * Se consultan al abrir el panel y cada minuto; un fallo de red no borra lo último que se supo.
  */
-export function NotificationBell({ token, role }: { token: string | null; role: string | null }) {
-  const pathname = usePathname();
+export function useAvisos(token: string | null, role: string | null) {
   const [alerts, setAlerts] = useState<Alert[] | null>(null);
-  const [open, setOpen] = useState(false);
-  const boxRef = useRef<HTMLDivElement>(null);
   const canOrders = hasCapability(role, 'orders.view');
   const canAutomations = hasCapability(role, 'marketing.manage');
 
@@ -121,6 +120,21 @@ export function NotificationBell({ token, role }: { token: string | null; role: 
     };
   }, [token, canOrders, canAutomations]);
 
+  const enabled = Boolean(token) && (canOrders || canAutomations);
+  const total = alerts?.reduce((sum, a) => sum + a.count, 0) ?? 0;
+  const urgent = alerts?.some((a) => a.tone === 'danger') ?? false;
+  return { alerts, enabled, total, urgent };
+}
+
+/**
+ * Campana de avisos: solo lo que pide una acción, cada uno con su pantalla.
+ */
+export function NotificationBell({ token, role }: { token: string | null; role: string | null }) {
+  const pathname = usePathname();
+  const { alerts, enabled, total, urgent } = useAvisos(token, role);
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => setOpen(false), [pathname]);
 
   useEffect(() => {
@@ -139,9 +153,7 @@ export function NotificationBell({ token, role }: { token: string | null; role: 
     };
   }, [open]);
 
-  if (!token || (!canOrders && !canAutomations)) return null;
-  const total = alerts?.reduce((sum, a) => sum + a.count, 0) ?? 0;
-  const urgent = alerts?.some((a) => a.tone === 'danger') ?? false;
+  if (!enabled) return null;
 
   return (
     <div className={styles.bellBox} ref={boxRef}>

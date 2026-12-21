@@ -28,6 +28,8 @@ import {
   visibleActiveId,
   type IndexItem,
 } from './catalog';
+import { MarcoV5 } from '../../_v5/MarcoV5';
+import { usaMarcoV5 } from '../../_v5/rutas';
 import { NoAccess } from './NoAccess';
 import { NotificationBell } from './NotificationBell';
 import { useGlobalSearch, type SearchHit } from './useGlobalSearch';
@@ -249,6 +251,53 @@ export function AdminFrame({ children }: { children: ReactNode }) {
     ? SECTIONS.flatMap((group) => group.items).find((item) => item.id === active)
     : undefined;
   const blocked = Boolean(role && activeItem && !eventId && !canSeeItem(role, activeItem));
+
+  // Pantallas ya rediseñadas (v5): marco claro nuevo con la misma lógica de menú, permisos, búsqueda y avisos.
+  if (usaMarcoV5(pathname, sectionParam)) {
+    return (
+      <FrameContext.Provider
+        value={{ query, eventId, section, markEventMissing: setMissingEventId }}
+      >
+        <MarcoV5
+          sections={sections}
+          activeSection={activeSection}
+          marked={marked}
+          eventId={eventId}
+          titulo={eventId ? 'Evento' : (activeItem?.label ?? 'Panel')}
+          bloqueado={
+            blocked ? { titulo: activeItem?.label ?? '', href: firstHref ?? '/dashboard' } : null
+          }
+          role={role}
+          token={session.token}
+          organizationId={session.organizationId}
+          nombre={displayName ?? null}
+          correo={email}
+          rolNombre={roleName(role)}
+          iniciales={initialsOf(displayName)}
+          query={query}
+          onQuery={setQuery}
+          searchOpen={searchOpen}
+          onSearchOpen={setSearchOpen}
+          searchRef={searchRef}
+          hits={hits}
+          searching={data.searching}
+          onEnter={() => {
+            if (hits[0]) {
+              router.push(hits[0].href);
+              setQuery('');
+            }
+          }}
+          menuOpen={menuOpen}
+          onMenu={setMenuOpen}
+          dayHref={dayHref}
+          canExport={canExport}
+          onSalir={() => void salir()}
+        >
+          {children}
+        </MarcoV5>
+      </FrameContext.Provider>
+    );
+  }
 
   return (
     <BlackTicketRoot density="admin" className={styles.root}>
