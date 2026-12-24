@@ -9,6 +9,9 @@
 # Con cambios de contrato en el cobro la API va primero y las pantallas después: usa --solo-api,
 # comprueba la API y termina con --resto. SHA=<commit> fija qué commit se publica (por omisión HEAD).
 #
+# IMAGEN_TGZ=<ruta a blackticket-<tag>.tar.gz> usa la imagen que armó GitHub Actions (imagen-servidor.yml) y no toca
+# Docker en la laptop (Adam, 24-12-2026: no encender Docker en su laptop). Sin IMAGEN_TGZ construye en la laptop.
+#
 # Construye en la laptop (el disco del servidor va justo y un build de Next ahí pesa ~7 GB),
 # manda la imagen comprimida por SSH y levanta el compose en /opt/blackticket.
 # Secretos: C:\dev\secrets\boletera\servidor\.env y usuarios.txt (nunca en el repo).
@@ -42,7 +45,14 @@ REMOTO
   exit 0
 fi
 
-if [[ "$MODO" != "--sin-build" ]] && ! docker image inspect "blackticket:$TAG" >/dev/null 2>&1; then
+IMAGEN_TGZ="${IMAGEN_TGZ:-}"
+if [[ -n "$IMAGEN_TGZ" ]]; then
+  [[ -f "$IMAGEN_TGZ" && "$(basename "$IMAGEN_TGZ")" == "blackticket-$TAG.tar.gz" ]] \
+    || { echo "IMAGEN_TGZ debe ser blackticket-$TAG.tar.gz (la del commit que se publica)"; exit 1; }
+  if [[ -f "$IMAGEN_TGZ.sha256" ]]; then
+    (cd "$(dirname "$IMAGEN_TGZ")" && sha256sum -c "$(basename "$IMAGEN_TGZ").sha256") || { echo "la imagen no coincide con su sha256"; exit 1; }
+  fi
+elif [[ "$MODO" != "--sin-build" ]] && ! docker image inspect "blackticket:$TAG" >/dev/null 2>&1; then
   # Desde el commit (git archive), no desde la carpeta: otros hilos dejan cambios sin commit.
   git archive --format=tar "$COMMIT" | docker build -f infra/servidor/Dockerfile -t "blackticket:$TAG" -
 fi
@@ -55,7 +65,12 @@ if (( LIBRE_GB < 6 )); then
 fi
 
 echo "== subiendo imagen $TAG"
-docker save "blackticket:$TAG" | gzip -1 | "${SSH[@]}" "gunzip | docker load"
+if [[ -n "$IMAGEN_TGZ" ]]; then
+  "${SSH[@]}" "gunzip | docker load" < "$IMAGEN_TGZ"
+else
+  docker save "blackticket:$TAG" | gzip -1 | "${SSH[@]}" "gunzip | docker load"
+fi
+"${SSH[@]}" "docker image inspect blackticket:$TAG --format '{{.Id}}'" || { echo "la imagen no quedó cargada en el servidor"; exit 1; }
 
 "${SSH[@]}" "mkdir -p $DESTINO && chmod 700 $DESTINO"
 "${SCP[@]}" infra/servidor/docker-compose.yml "root@5.78.215.109:$DESTINO/docker-compose.yml"

@@ -20,6 +20,16 @@ import { eventTimeZone } from '@boletera/shared';
 import { paymentMethodOfOrder, paymentSplit } from '../../common/payment-parts';
 import { mergePosOrgSettings, posOrgSettingsFrom, roundMoney2 } from './pos-org-settings';
 import { zonesOfSale } from './sale-zones';
+import { checkoutReplayProblem, checkoutReplayResponse } from './checkout-replay';
+
+/**
+ * Dos peticiones de cobro con la misma `clientSaleId` a la vez: cuánto espera la perdedora a que la ganadora cree su orden
+ * y a que termine de cobrarla, cada cuánto vuelve a mirar y hasta qué edad de la orden vale la pena esperar.
+ */
+const CHECKOUT_TWIN_CREATE_WAIT_MS = 2_000;
+const CHECKOUT_TWIN_PENDING_WAIT_MS = 4_000;
+const CHECKOUT_TWIN_POLL_MS = 120;
+const CHECKOUT_TWIN_RECENT_MS = 15_000;
 
 /** Tope de fallos del PIN de gerente por organización y tiempo de bloqueo. */
 const PIN_MAX_FAILS = 5;
@@ -37,6 +47,8 @@ export type OfflineSyncFailure = {
   paymentMethod?: string;
   expectedTotal?: number;
   total?: number;
+  /** ORDER_PENDING: hasta cuándo puede seguir «en proceso» (ISO). */
+  expiresAt?: string;
 };
 
 @Injectable()
@@ -268,6 +280,65 @@ export class TaquillaPosService {
     if (event.organizationId !== terminal.organizationId) {
       throw new ForbiddenException('Esta función no se vende en esta taquilla');
     }
+    return terminal.organizationId;
+  }
+
+  /**
+   * ¿Ya existe una venta con esta `clientSaleId` (respuesta perdida, doble toque, dos peticiones a la vez)? Si salió,
+   * devuelve LA MISMA respuesta de la primera vez; si no es una venta vigente, lanza el 409 que la describe
+   * (`checkoutReplayProblem`); si no hay ninguna, `null`. Nunca aparta, cobra ni manda correo.
+   *
+   * Dos peticiones simultáneas con la misma llave: la que pierde la carrera espera un momento a que la ganadora cree
+   * (`waitForCreate`) y termine (`waitForPending`) su orden, y contesta con ella; nunca con «lugar ocupado».
+   */
+  private async checkoutReplay(
+    organizationId: string,
+    clientSaleId: string,
+    opts: { waitForCreate: boolean; waitForPending: boolean }
+  ) {
+    const startedAt = Date.now();
+    for (;;) {
+      const order = await this.prisma.order.findUnique({
+        where: { organizationId_clientSaleId: { organizationId, clientSaleId } },
+        select: {
+          id: true,
+          publicId: true,
+          status: true,
+          totalAmount: true,
+          subtotal: true,
+          fees: true,
+          taxAmount: true,
+          currency: true,
+          paymentMethod: true,
+          posOps: true,
+          createdAt: true,
+          items: { select: { quantity: true } },
+        },
+      });
+      const waited = Date.now() - startedAt;
+      if (!order) {
+        if (!opts.waitForCreate || waited >= CHECKOUT_TWIN_CREATE_WAIT_MS) return null;
+      } else if (
+        order.status === 'PENDING' &&
+        opts.waitForPending &&
+        waited < CHECKOUT_TWIN_PENDING_WAIT_MS &&
+        // Solo una venta de hace segundos puede estar a medias; una vieja «en proceso» se contesta de inmediato.
+        Date.now() - order.createdAt.getTime() < CHECKOUT_TWIN_RECENT_MS
+      ) {
+        // la ganadora aún no termina de cobrar: se vuelve a mirar
+      } else {
+        const problem = checkoutReplayProblem(order);
+        if (problem) throw problem;
+        return checkoutReplayResponse(order);
+      }
+      await new Promise((resolve) => setTimeout(resolve, CHECKOUT_TWIN_POLL_MS));
+    }
+  }
+
+  /** Los apartados que ESTA petición creó y ya no hacen falta (la venta la hizo otra con la misma llave). */
+  private async dropNewHolds(holds: { holds: { id: string }[] }, createdHere: boolean) {
+    if (!createdHere) return;
+    await Promise.allSettled(holds.holds.map((h) => this.inventory.releaseHold(h.id)));
   }
 
   /**
@@ -322,7 +393,7 @@ export class TaquillaPosService {
     const startTime = Date.now();
     const isComp = data.isComp || data.paymentMethod === 'COMP';
 
-    await this.assertSaleScope(terminalId, data.eventId, organizationId);
+    const saleOrgId = await this.assertSaleScope(terminalId, data.eventId, organizationId);
 
     // Auditoría 19-12-2026: la venta salía sin turno abierto y con el cajero que
     // dijera el cuerpo. Ahora el turno debe existir en esta terminal, estar abierto
@@ -342,6 +413,19 @@ export class TaquillaPosService {
       throw new ForbiddenException('Ese turno es de otro cajero.');
     }
     data = { ...data, cashierId: saleSession.cashierId };
+
+    // La misma venta repetida (respuesta perdida, doble toque): se contesta con la de la primera vez ANTES de apartar y de
+    // pedir el PIN. Antes se apartaba primero y el reintento recibía «lugar ocupado» (con `holdIds`, «apartados vencidos»;
+    // con `quantity`, apartaba de nuevo y dejaba un apartado huérfano). La cola sin señal no espera: ya revisó su llave.
+    const clientSaleId = data.clientSaleId?.trim() || undefined;
+    const waitForTwin = !opts.allowClosedSession;
+    if (clientSaleId) {
+      const again = await this.checkoutReplay(saleOrgId, clientSaleId, {
+        waitForCreate: false,
+        waitForPending: waitForTwin,
+      });
+      if (again) return again;
+    }
 
     if (isComp) {
       const terminal = await this.prisma.posTerminal.findUnique({ where: { id: terminalId } });
@@ -373,33 +457,47 @@ export class TaquillaPosService {
             : data.paymentMethod;
 
     let holds: { holds: { id: string }[]; expiresAt: Date };
-    if (data.holdIds?.length) {
-      const existing = await this.prisma.seatHold.findMany({
-        where: { id: { in: data.holdIds }, status: 'ACTIVE' },
-      });
-      if (existing.length !== data.holdIds.length) {
-        throw new BadRequestException('Some holds expired or missing');
+    try {
+      if (data.holdIds?.length) {
+        const existing = await this.prisma.seatHold.findMany({
+          where: { id: { in: data.holdIds }, status: 'ACTIVE' },
+        });
+        if (existing.length !== data.holdIds.length) {
+          throw new BadRequestException('Some holds expired or missing');
+        }
+        holds = { holds: existing, expiresAt: existing[0]?.expiresAt ?? new Date() };
+      } else if (data.seatIds?.length) {
+        holds = await this.inventory.createHold({
+          eventId: data.eventId,
+          offerId: data.offerId,
+          seatIds: data.seatIds,
+          sessionId,
+          channel: SalesChannel.TAQUILLA,
+          cashierId: data.cashierId,
+        });
+      } else {
+        const qty = data.quantity ?? 1;
+        holds = await this.inventory.createHold({
+          eventId: data.eventId,
+          offerId: data.offerId,
+          quantity: qty,
+          sessionId,
+          channel: SalesChannel.TAQUILLA,
+          cashierId: data.cashierId,
+        });
       }
-      holds = { holds: existing, expiresAt: existing[0]?.expiresAt ?? new Date() };
-    } else if (data.seatIds?.length) {
-      holds = await this.inventory.createHold({
-        eventId: data.eventId,
-        offerId: data.offerId,
-        seatIds: data.seatIds,
-        sessionId,
-        channel: SalesChannel.TAQUILLA,
-        cashierId: data.cashierId,
-      });
-    } else {
-      const qty = data.quantity ?? 1;
-      holds = await this.inventory.createHold({
-        eventId: data.eventId,
-        offerId: data.offerId,
-        quantity: qty,
-        sessionId,
-        channel: SalesChannel.TAQUILLA,
-        cashierId: data.cashierId,
-      });
+    } catch (e) {
+      // Dos peticiones a la vez con la misma llave: la que perdió el apartado (lugar ocupado, apartados ya tomados) no
+      // contesta «ocupado»; espera a que la ganadora cree su orden y contesta con esa venta (o ORDER_PENDING). Sin
+      // orden para esa llave, el error es el de siempre.
+      if (clientSaleId && e instanceof HttpException) {
+        const again = await this.checkoutReplay(saleOrgId, clientSaleId, {
+          waitForCreate: waitForTwin && e instanceof ConflictException,
+          waitForPending: waitForTwin,
+        });
+        if (again) return again;
+      }
+      throw e;
     }
 
     const buyerName =
@@ -408,8 +506,10 @@ export class TaquillaPosService {
 
     const idempotencyKey = data.clientSaleId || `pos-${sessionId}-${data.eventId}-${Date.now()}`;
 
-    const order = await this.orders
-      .createOrder({
+    const createdHere = !data.holdIds?.length;
+    let order: Awaited<ReturnType<OrdersService['createOrder']>> | undefined;
+    try {
+      order = await this.orders.createOrder({
         eventId: data.eventId,
         offerId: data.offerId,
         holdIds: holds.holds.map((h) => h.id),
@@ -453,9 +553,48 @@ export class TaquillaPosService {
             : {}),
           ...(cashPart > 0 || cardPart > 0 ? { cashPart, cardPart } : {}),
         },
-      })
-      .catch((e: unknown) => this.rethrowReleasingNewHolds(e, holds, !data.holdIds?.length));
+      });
+    } catch (e) {
+      // La otra petición con la misma llave ya hizo la venta (la orden existe, o los apartados ya son de su orden): esa
+      // venta es la respuesta, y lo que apartó ESTA petición sobra. Sin orden para la llave, el error es el de siempre.
+      const totalChanged =
+        (e as { getResponse?: () => { code?: string } })?.getResponse?.()?.code ===
+        'ORDER_TOTAL_CHANGED';
+      if (clientSaleId && e instanceof HttpException && !totalChanged) {
+        let again: Awaited<ReturnType<TaquillaPosService['checkoutReplay']>> = null;
+        try {
+          again = await this.checkoutReplay(saleOrgId, clientSaleId, {
+            waitForCreate: false,
+            waitForPending: waitForTwin,
+          });
+        } catch (problem) {
+          await this.dropNewHolds(holds, createdHere);
+          throw problem;
+        }
+        if (again) {
+          await this.dropNewHolds(holds, createdHere);
+          return again;
+        }
+      }
+      return await this.rethrowReleasingNewHolds(e, holds, createdHere);
+    }
     if (!order) throw new BadRequestException('No se pudo crear la orden');
+
+    // `createOrder` devuelve la venta de siempre cuando la llave ya existe (la otra petición ganó la carrera por un
+    // instante). Lo apartado aquí no es de esa orden: se suelta y se contesta con ella, sin repetir ajustes ni efectos.
+    if (clientSaleId && createdHere) {
+      const claimed = await this.prisma.seatHold.count({
+        where: { id: { in: holds.holds.map((h) => h.id) }, orderId: order.id },
+      });
+      if (claimed === 0) {
+        await this.dropNewHolds(holds, createdHere);
+        const again = await this.checkoutReplay(saleOrgId, clientSaleId, {
+          waitForCreate: false,
+          waitForPending: waitForTwin,
+        });
+        if (again) return again;
+      }
+    }
 
     // Las partes del cobro deben cuadrar con el total real (corte Z).
     if (!isComp && paymentParts.length > 0) {
@@ -1063,6 +1202,7 @@ export class TaquillaPosService {
             totalAmount: true,
             currency: true,
             paymentMethod: true,
+            expiresAt: true,
           },
         });
         if (existing) {
@@ -1111,6 +1251,7 @@ export class TaquillaPosService {
               totalAmount: true,
               currency: true,
               paymentMethod: true,
+              expiresAt: true,
             },
           });
           if (dup) {
@@ -1730,6 +1871,7 @@ export class TaquillaPosService {
     totalAmount: unknown;
     currency: unknown;
     paymentMethod: unknown;
+    expiresAt?: unknown;
   }): HttpException | null {
     switch (order.status) {
       case 'PENDING_REFUND':
@@ -1749,6 +1891,11 @@ export class TaquillaPosService {
           code: 'ORDER_PENDING',
           message: `La venta ${order.publicId} sigue en proceso. Se volverá a intentar.`,
           publicId: order.publicId,
+          // Aditivo: hasta cuándo puede seguir así. Pasada esa hora el worker la cancela 24 h después; la caja puede
+          // pasarla a «Por revisar» sin esperar a que se resuelva sola.
+          ...(order.expiresAt instanceof Date && Number.isFinite(order.expiresAt.getTime())
+            ? { expiresAt: order.expiresAt.toISOString() }
+            : {}),
         });
       default:
         return null;
@@ -1770,6 +1917,7 @@ export class TaquillaPosService {
     const out: OfflineSyncFailure = { clientSaleId, message };
     if (typeof obj.code === 'string') out.code = obj.code;
     if (typeof obj.publicId === 'string') out.publicId = obj.publicId;
+    if (typeof obj.expiresAt === 'string') out.expiresAt = obj.expiresAt;
     if (typeof obj.currency === 'string') out.currency = obj.currency;
     if (typeof obj.paymentMethod === 'string') out.paymentMethod = obj.paymentMethod;
     for (const k of ['refundAmount', 'expectedTotal', 'total'] as const) {

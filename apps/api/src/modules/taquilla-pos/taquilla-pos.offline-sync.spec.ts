@@ -82,6 +82,29 @@ describe('TaquillaPosService.syncOfflineTransactions · ventas que no salieron',
     expect(r.failures[0]).toMatchObject({ code: 'ORDER_PENDING', publicId: 'ORD-1' });
   });
 
+  it('ORDER_PENDING trae `expiresAt` (ISO) para que la caja decida cuándo pasarla a «Por revisar»', async () => {
+    const expiresAt = new Date('2026-12-21T19:30:00.000Z');
+    const { service, prisma } = build(
+      jest.fn().mockResolvedValue(existingOrder({ status: 'PENDING', expiresAt }))
+    );
+    const r = await service.syncOfflineTransactions('term', [sale('cs-1')] as never, 'org-demo');
+    expect(r.failures[0]).toMatchObject({
+      code: 'ORDER_PENDING',
+      publicId: 'ORD-1',
+      expiresAt: '2026-12-21T19:30:00.000Z',
+    });
+    // La consulta lo pide: sin `expiresAt` en el select el campo nunca llegaría.
+    const query = prisma.order.findUnique.mock.calls[0][0] as { select: Record<string, boolean> };
+    expect(query.select.expiresAt).toBe(true);
+  });
+
+  it('ORDER_PENDING sin fecha válida sigue siendo el aviso de siempre, sin inventar `expiresAt`', async () => {
+    const { service } = build(jest.fn().mockResolvedValue(existingOrder({ status: 'PENDING' })));
+    const r = await service.syncOfflineTransactions('term', [sale('cs-1')] as never, 'org-demo');
+    expect(r.failures[0].code).toBe('ORDER_PENDING');
+    expect(r.failures[0]).not.toHaveProperty('expiresAt');
+  });
+
   it('una orden CANCELLED (venció sin cobrarse o la canceló el panel) NO se da por sincronizada: avisa como ORDER_FAILED', async () => {
     const { service } = build(jest.fn().mockResolvedValue(existingOrder({ status: 'CANCELLED' })));
     const r = await service.syncOfflineTransactions('term', [sale('cs-1')] as never, 'org-demo');

@@ -901,6 +901,11 @@ function VentaFlow() {
           // El dinero entró y los boletos no salieron: pantalla «Devuelve $X al cliente». Sin recibo, sin boletos, sin «vendido».
           addRefund(plan.refund);
           dropSale();
+        } else if (plan.type === 'IN_PROGRESS') {
+          // ORDER_PENDING: la venta sigue en proceso en el servidor. No se cobra otra vez ni se sueltan los lugares: el
+          // siguiente toque a Cobrar repite la MISMA venta (misma `clientSaleId`) y el servidor contesta con su resultado.
+          resendRef.current = intent;
+          setRetryNotice(plan.notice);
         } else {
           // Venta fallida sin cobro del servidor: sigue armada y el siguiente toque a Cobrar usa una clientSaleId NUEVA.
           // Con la terminal ya cobrada (tarjeta o mixto) esa vez solo se registra.

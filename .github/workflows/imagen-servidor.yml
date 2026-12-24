@@ -1,0 +1,60 @@
+name: Servidor · Armar imagen
+
+# Arma la imagen de Docker del servidor (infra/servidor/Dockerfile) desde un commit de main y la deja como artefacto
+# comprimido (blackticket-<tag>.tar.gz, 3 días). No usa ningún secreto ni sube nada al servidor: la laptop la baja con
+# `gh run download` y `infra/servidor/desplegar.sh` la manda por SSH (IMAGEN_TGZ=...). Existe porque Adam pidió no
+# encender Docker en su laptop (24-12-2026: «no me vayas a activar Docker… me come muchísimos datos de RAM»).
+# Se lanza SOLO a mano: gh workflow run imagen-servidor.yml -f sha=<commit>
+
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit de main que se arma (40 caracteres o corto)
+        required: true
+
+concurrency:
+  group: imagen-servidor-${{ inputs.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  armar:
+    name: Armar imagen
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Comprobar que el commit está en main
+        run: |
+          set -euo pipefail
+          COMMIT=$(git rev-parse --verify "${{ inputs.sha }}^{commit}")
+          git merge-base --is-ancestor "$COMMIT" origin/main || { echo "::error::ese commit no está en main"; exit 1; }
+          echo "COMMIT=$COMMIT" >> "$GITHUB_ENV"
+          echo "TAG=$(git rev-parse --short=8 "$COMMIT")" >> "$GITHUB_ENV"
+
+      - name: Armar desde el commit (git archive, igual que desplegar.sh)
+        run: |
+          set -euo pipefail
+          git archive --format=tar "$COMMIT" | docker build -f infra/servidor/Dockerfile -t "blackticket:$TAG" -
+          docker image inspect "blackticket:$TAG" --format '{{.Size}}'
+
+      - name: Comprimir
+        run: |
+          set -euo pipefail
+          mkdir -p salida
+          docker save "blackticket:$TAG" | gzip -1 > "salida/blackticket-$TAG.tar.gz"
+          (cd salida && sha256sum "blackticket-$TAG.tar.gz" > "blackticket-$TAG.tar.gz.sha256")
+          ls -la salida
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blackticket-${{ env.TAG }}
+          path: salida/
+          retention-days: 3
+          compression-level: 0
