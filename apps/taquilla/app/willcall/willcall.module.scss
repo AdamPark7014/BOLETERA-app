@@ -325,3 +325,75 @@
   color: var(--text-secondary, #a39e94);
   text-align: center;
 }
+
+// Teléfono (y tablet vertical): el detalle es una hoja inferior que sale al tocar una compra, con «Entregar» siempre a
+// la vista; fuera del teléfono la asa y el velo no existen.
+.asa,
+.velo {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .side {
+    display: none;
+  }
+
+  .side.sideAbierta {
+    display: flex;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 320;
+    max-height: 88dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 8px 16px calc(16px + env(safe-area-inset-bottom));
+    border-radius: 20px 20px 0 0;
+    border-width: 1px 0 0;
+    box-shadow: 0 -16px 48px rgb(0 0 0 / 55%);
+    animation: subir 180ms ease-out;
+  }
+
+  .asa {
+    display: block;
+    align-self: center;
+    flex: none;
+    width: 56px;
+    height: 24px;
+    margin: 0 0 4px;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+
+    &::before {
+      content: '';
+      display: block;
+      width: 40px;
+      height: 5px;
+      margin: 0 auto;
+      border-radius: 3px;
+      background: #3a3a42;
+    }
+  }
+
+  .velo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 310;
+    border: 0;
+    background: rgb(0 0 0 / 55%);
+  }
+}
+
+@keyframes subir {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .side.sideAbierta {
+    animation: none;
+  }
+}

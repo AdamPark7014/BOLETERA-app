@@ -515,7 +515,7 @@ export default function CortePage() {
                 )}
               </div>
 
-              <Card padding="md" className={styles.section}>
+              <Card padding="md" className={`${styles.section} ${styles.arqueo}`}>
                 <CardHeader as="h2" title="Arqueo de efectivo" />
                 <dl className={styles.details}>
                   <div>

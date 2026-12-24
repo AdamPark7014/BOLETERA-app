@@ -44,6 +44,8 @@ export default function WillcallPage() {
   /** La última petición manda: una lista vieja no pisa una búsqueda nueva. */
   const turnRef = useRef(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** En el teléfono el detalle sale como hoja inferior al tocar una compra (en laptop y tablet siempre está a un lado). */
+  const [hoja, setHoja] = useState(false);
 
   useEffect(() => {
     if (!getTaquillaToken()) {
@@ -70,6 +72,16 @@ export default function WillcallPage() {
   }
 
   const selected = rows.find((r) => r.orderId === selectedId) ?? null;
+
+  // Esc cierra la hoja del teléfono.
+  useEffect(() => {
+    if (!hoja) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHoja(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [hoja]);
 
   const hotkeys = useMemo<Hotkey[]>(
     () => [
@@ -153,6 +165,7 @@ export default function WillcallPage() {
         )
       );
       setVerified((v) => ({ ...v, [orderId]: false }));
+      setHoja(false);
       searchRef.current?.focus();
     } catch (err) {
       setToast(friendlyError(err, 'No se pudo entregar'));
@@ -221,6 +234,7 @@ export default function WillcallPage() {
                     onClick={() => {
                       setSelectedId(r.orderId);
                       setVerified((v) => ({ ...v, [r.orderId]: false }));
+                      setHoja(true);
                     }}
                   >
                     <span className={styles.main}>
@@ -236,9 +250,26 @@ export default function WillcallPage() {
             </ul>
           </div>
 
-          <aside className={styles.side}>
+          {hoja && selected ? (
+            <button
+              type="button"
+              className={styles.velo}
+              aria-label="Cerrar detalle"
+              onClick={() => setHoja(false)}
+            />
+          ) : null}
+          <aside
+            className={`${styles.side} ${hoja && selected ? styles.sideAbierta : ''}`}
+            aria-label="Detalle de la compra"
+          >
             {selected ? (
               <>
+                <button
+                  type="button"
+                  className={styles.asa}
+                  aria-label="Cerrar detalle"
+                  onClick={() => setHoja(false)}
+                />
                 <p className={styles.buyer}>{selected.buyerName || 'Sin nombre'}</p>
                 <p className={styles.meta}>
                   {selected.publicId} · {selected.eventTitle}
