@@ -1224,3 +1224,20 @@
     margin-right: 6px;
   }
 }
+
+// Revisión 4: huecos de 24 px entre grupos, Corte con el mismo peso, logo de unos 67 px.
+.app.app .right {
+  > .find + .find,
+  > .find + .cut,
+  > .cut + .enLinea {
+    margin-left: 24px;
+  }
+}
+
+.app.app .cut {
+  font-weight: 400;
+}
+
+.app.app .marca > span:first-child {
+  font-size: 22px;
+}

@@ -4352,3 +4352,108 @@ $champana-2: #e3cfa9;
     }
   }
 }
+
+// ---------------------------------------------------------------- revisión 4 (22:30)
+.venta .co[data-maqueta] {
+  .coH {
+    padding-bottom: 4px;
+  }
+
+  .lnAs {
+    > span:first-child,
+    > span:nth-child(2) {
+      font-size: 18px;
+      font-weight: 500;
+    }
+
+    > span:first-child small {
+      font-size: 16px;
+      font-weight: 400;
+    }
+  }
+
+  .tt {
+    padding: 18px 18px;
+
+    b,
+    b[data-cifra='l'] {
+      font-size: 40px;
+      letter-spacing: -0.01em;
+    }
+  }
+
+  .dscBtn {
+    height: 40px;
+    min-height: 40px;
+  }
+
+  .nomBtn {
+    height: 32px;
+    border: 1px solid #26262c;
+    border-radius: 8px;
+    margin-right: 0;
+    color: #f4f2ee;
+  }
+
+  .rcT {
+    padding: 8px 18px 10px;
+  }
+
+  .bl button,
+  .bl .otro {
+    height: 48px;
+    min-height: 48px;
+  }
+
+  .cambioL {
+    padding-top: 14px;
+
+    &[data-hay] b {
+      font-size: 32px;
+      font-weight: 700;
+    }
+  }
+
+  .ultimas {
+    padding-top: 10px;
+  }
+}
+
+@media (min-width: 1181px) and (max-height: 800px) {
+  .venta .co[data-maqueta] {
+    .coH {
+      padding: 8px 18px 4px;
+    }
+
+    .tt {
+      padding: 16px 18px;
+    }
+
+    .dscBtn {
+      height: 40px;
+      min-height: 40px;
+    }
+
+    .pm {
+      padding-top: 13px;
+    }
+
+    .rcT {
+      padding: 6px 18px 10px;
+    }
+
+    .bl button,
+    .bl .otro {
+      height: 48px;
+      min-height: 48px;
+    }
+
+    .cambioL {
+      padding-top: 12px;
+    }
+
+    .ultimas {
+      padding-top: 8px;
+    }
+  }
+}
