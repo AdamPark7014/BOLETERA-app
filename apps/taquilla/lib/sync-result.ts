@@ -94,6 +94,16 @@ export function clasificarEnvio(outcome: SyncOutcome, clientSaleId?: string): En
     outcome.failures[0] ?? { message: SYNC_FALLBACK_MESSAGE, explicit: false, body: {} };
   if (failure.code === 'ORDER_PENDING') return { kind: 'EN_PROCESO', body: failure.body };
   if (!failure.explicit) return { kind: 'SIN_RESPUESTA', message: failure.message };
+  // El API nuevo manda el estado de cada falla: un 5xx (base de datos, tiempo agotado) es pasajero y se reintenta solo
+  // con la misma clave; no se manda a «Por revisar» ni se deja borrar. Sin `status` (API anterior) cuenta como rechazo.
+  const status = failure.body.status;
+  if (
+    typeof status === 'number' &&
+    !failure.code &&
+    desenlaceDeError(status) !== 'RECHAZO_DEFINITIVO'
+  ) {
+    return { kind: 'SIN_RESPUESTA', message: failure.message };
+  }
   return { kind: 'RECHAZADA', body: failure.body, message: failure.message };
 }
 

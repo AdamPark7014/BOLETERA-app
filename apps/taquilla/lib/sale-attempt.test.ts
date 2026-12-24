@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  arrancarCobro,
   conTerminalCobrada,
+  intentoComprometido,
+  respuestaDevuelta,
+  sinTerminalCobrada,
   conTotalConfirmado,
   conflictoDeRespuesta,
   desenlaceDeError,
@@ -18,8 +22,13 @@ const base: DatosDeFirma = {
   offerId: 'of-1',
   quantity: 2,
   method: 'CARD',
-  expectedTotal: 500,
 };
+
+function empieza(firma: string, nueva: () => string): IntentoDeVenta {
+  const r = arrancarCobro(null, firma, nueva);
+  if (r.kind !== 'COBRAR') throw new Error('debía cobrar');
+  return r.intento;
+}
 
 function claves() {
   let n = 0;
@@ -59,22 +68,21 @@ test('cambia la venta cuando cambia cualquiera de sus datos', () => {
   assert.notEqual(f, firmaDeVenta({ ...base, eventId: 'ev-2' }));
   assert.notEqual(f, firmaDeVenta({ ...base, offerId: 'of-2' }));
   assert.notEqual(f, firmaDeVenta({ ...base, method: 'CASH' }));
-  assert.notEqual(f, firmaDeVenta({ ...base, expectedTotal: 575 }));
   assert.notEqual(f, firmaDeVenta({ ...base, discountCode: 'PROMO' }));
   assert.notEqual(f, firmaDeVenta({ ...base, seatIds: ['a1', 'a2'] }));
   assert.notEqual(f, firmaDeVenta({ ...base, buyerTypes: [{ buyerTypeId: 'nino', quantity: 1 }] }));
-  const mixto = firmaDeVenta({ ...base, method: 'MIXED', cashPart: 100, cardPart: 400 });
-  assert.notEqual(mixto, firmaDeVenta({ ...base, method: 'MIXED', cashPart: 150, cardPart: 350 }));
+});
+
+test('el total y el reparto del mixto no cambian la venta (la cotización llega sola)', () => {
+  const conTotal = (t: number, c: number) =>
+    firmaDeVenta({ ...base, method: 'MIXED', expectedTotal: t, cashPart: c } as DatosDeFirma);
+  assert.equal(conTotal(500, 100), conTotal(575, 150));
 });
 
 test('un tipo de comprador en cero y los centavos de más no cambian la venta', () => {
   assert.equal(
     firmaDeVenta({ ...base, buyerTypes: [{ buyerTypeId: 'nino', quantity: 0 }] }),
     firmaDeVenta(base)
-  );
-  assert.equal(
-    firmaDeVenta({ ...base, expectedTotal: 500.0000001 }),
-    firmaDeVenta({ ...base, expectedTotal: 500 })
   );
   assert.equal(
     firmaDeVenta({ ...base, discountCode: ' PROMO ' }),
@@ -91,7 +99,7 @@ test('el mismo toque repetido de la misma venta reusa la clave; otra venta arma 
   assert.equal(uno.confirmado, null);
 
   // Mismo cobro tras un fallo incierto: misma clave, aunque ya se haya pedido la terminal.
-  const cobrada = conTerminalCobrada(uno);
+  const cobrada = conTerminalCobrada(uno, 500);
   const dos = intentoParaCobrar(cobrada, f, nueva);
   assert.equal(dos.clientSaleId, 'clave-1');
   assert.equal(dos.terminalCobrada, true);
@@ -110,7 +118,7 @@ const confirmado: IntentoCobro = {
 
 function conTerminalYTotal(): IntentoDeVenta {
   const i = intentoParaCobrar(null, firmaDeVenta(base), claves());
-  return conTotalConfirmado(conTerminalCobrada(i), confirmado);
+  return conTotalConfirmado(conTerminalCobrada(i, 500), confirmado);
 }
 
 test('el cobro confirmado lleva la clave del intento', () => {
@@ -126,12 +134,62 @@ test('se descarta cuando la venta terminó: vendida, por devolver o guardada sin
   }
 });
 
-test('total cambiado, en proceso o incierto: es el mismo intento, misma clave, misma terminal', () => {
+test('total cambiado, en proceso o incierto: misma clave, misma terminal', () => {
   const i = conTerminalYTotal();
   for (const d of ['TOTAL_CAMBIO', 'EN_PROCESO', 'INCIERTO'] as const) {
     const s = siguienteIntento(i, d, claves());
-    assert.equal(s, i, d);
+    assert.ok(s, d);
+    assert.equal(s.clientSaleId, i.clientSaleId, d);
+    assert.equal(s.terminalCobrada, true, d);
+    assert.equal(s.confirmado, i.confirmado, d);
+    assert.equal(s.sinRespuesta, d !== 'TOTAL_CAMBIO', d);
   }
+});
+
+test('tras un envío sin respuesta, cambiar la venta queda bloqueado (no se arma otra clave)', () => {
+  const nueva = claves();
+  const f = firmaDeVenta({ ...base, method: 'CASH' });
+  const i = siguienteIntento(empieza(f, nueva), 'INCIERTO', nueva)!;
+  const otra = arrancarCobro(i, firmaDeVenta({ ...base, method: 'CASH', quantity: 1 }), nueva);
+  assert.equal(otra.kind, 'BLOQUEADA');
+  const misma = arrancarCobro(i, f, nueva);
+  assert.equal(misma.kind, 'COBRAR');
+  assert.equal(misma.kind === 'COBRAR' && misma.intento.clientSaleId, i.clientSaleId);
+  // En proceso también bloquea; el servidor contestó «el total cambió» (no creó nada): ya no.
+  assert.equal(
+    arrancarCobro(siguienteIntento(i, 'EN_PROCESO', nueva), 'otra', nueva).kind,
+    'BLOQUEADA'
+  );
+  assert.equal(
+    arrancarCobro(siguienteIntento(i, 'TOTAL_CAMBIO', nueva), 'otra', nueva).kind,
+    'COBRAR'
+  );
+});
+
+test('la venta cambia con la tarjeta ya cobrada y rechazada: nueva clave y lo cobrado va a devolver', () => {
+  const nueva = claves();
+  const f = firmaDeVenta(base);
+  const cobrada = conTerminalCobrada(empieza(f, nueva), 480);
+  const rechazada = siguienteIntento(cobrada, 'RECHAZO_DEFINITIVO', nueva)!;
+  assert.equal(intentoComprometido(rechazada), true);
+  const otra = arrancarCobro(rechazada, firmaDeVenta({ ...base, seatIds: ['c3'] }), nueva);
+  assert.equal(otra.kind, 'COBRAR');
+  if (otra.kind !== 'COBRAR') return;
+  assert.equal(otra.devolver, 480);
+  assert.equal(otra.claveAnterior, rechazada.clientSaleId);
+  assert.equal(otra.intento.terminalCobrada, false);
+  assert.notEqual(otra.intento.clientSaleId, rechazada.clientSaleId);
+  // Sin terminal cobrada no hay nada que devolver.
+  const limpia = arrancarCobro(empieza(f, nueva), 'otra', nueva);
+  assert.equal(limpia.kind === 'COBRAR' && limpia.devolver, 0);
+});
+
+test('una orden ya devuelta suelta la terminal cobrada', () => {
+  assert.equal(respuestaDevuelta({ status: 'REFUNDED' }), true);
+  assert.equal(respuestaDevuelta({ status: 'CANCELLED' }), false);
+  const i = sinTerminalCobrada(conTerminalYTotal());
+  assert.equal(i.terminalCobrada, false);
+  assert.equal(i.montoTerminal, 0);
 });
 
 test('fallida o rechazo definitivo con la terminal cobrada: clave nueva y el total CONFIRMADO se conserva', () => {

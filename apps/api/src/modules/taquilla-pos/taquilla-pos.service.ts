@@ -49,6 +49,11 @@ export type OfflineSyncFailure = {
   total?: number;
   /** ORDER_PENDING: hasta cuándo puede seguir «en proceso» (ISO). */
   expiresAt?: string;
+  /**
+   * El estado HTTP del error (4xx: el servidor dijo que no; 5xx: falla pasajera, la caja la reintenta con la misma clave).
+   * Un error que no es HttpException (base de datos, tiempo agotado) va como 500.
+   */
+  status?: number;
 };
 
 @Injectable()
@@ -1916,7 +1921,11 @@ export class TaquillaPosService {
         : error instanceof Error
           ? error.message
           : String(error);
-    const out: OfflineSyncFailure = { clientSaleId, message };
+    const out: OfflineSyncFailure = {
+      clientSaleId,
+      message,
+      status: error instanceof HttpException ? error.getStatus() : 500,
+    };
     if (typeof obj.code === 'string') out.code = obj.code;
     if (typeof obj.publicId === 'string') out.publicId = obj.publicId;
     if (typeof obj.expiresAt === 'string') out.expiresAt = obj.expiresAt;

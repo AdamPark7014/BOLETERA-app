@@ -139,6 +139,7 @@ describe('TaquillaPosService.syncOfflineTransactions · ventas que no salieron',
         clientSaleId: 'cs-2',
         code: 'ORDER_TOTAL_CHANGED',
         message: 'El total cambió',
+        status: 409,
         expectedTotal: 100,
         total: 117.4,
         currency: 'MXN',
@@ -150,7 +151,8 @@ describe('TaquillaPosService.syncOfflineTransactions · ventas que no salieron',
     const { service } = build(jest.fn().mockResolvedValue(null));
     jest.spyOn(service, 'quickCheckout').mockRejectedValue(new Error('boom'));
     const r = await service.syncOfflineTransactions('term', [sale('cs-3')] as never, 'org-demo');
-    expect(r.failures).toEqual([{ clientSaleId: 'cs-3', message: 'boom' }]);
+    // Un error técnico va como 500: la caja lo reintenta solo con la misma clave.
+    expect(r.failures).toEqual([{ clientSaleId: 'cs-3', message: 'boom', status: 500 }]);
     expect(r.failures[0]).not.toHaveProperty('code');
   });
 

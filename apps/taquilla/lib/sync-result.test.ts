@@ -161,3 +161,33 @@ test('un error HTTP de la llamada: 4xx firme es rechazo, lo demás no se sabe', 
   }
   assert.equal(clasificarErrorDeEnvio(undefined, '').kind, 'SIN_RESPUESTA');
 });
+
+test('una falla 5xx de la cola es pasajera: se reintenta sola, no va a revisión', () => {
+  const r = (status?: number, code?: string) =>
+    clasificarEnvio(
+      readSyncResult(
+        {
+          synced: 0,
+          failed: 1,
+          failures: [
+            {
+              clientSaleId: 'k',
+              message: 'x',
+              ...(status ? { status } : {}),
+              ...(code ? { code } : {}),
+            },
+          ],
+        },
+        1
+      ),
+      'k'
+    ).kind;
+  assert.equal(r(500), 'SIN_RESPUESTA');
+  assert.equal(r(503), 'SIN_RESPUESTA');
+  assert.equal(r(409), 'RECHAZADA');
+  assert.equal(r(400), 'RECHAZADA');
+  // API anterior, sin estado: como antes, rechazo.
+  assert.equal(r(undefined), 'RECHAZADA');
+  // Un 409 con código del cobro sigue su camino.
+  assert.equal(r(409, 'ORDER_PENDING'), 'EN_PROCESO');
+});

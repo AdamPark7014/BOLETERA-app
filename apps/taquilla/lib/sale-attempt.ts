@@ -16,7 +16,12 @@ function round2(n: number): number {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }
 
-/** Lo que identifica a una venta armada: si cambia cualquiera de estos datos, es OTRA venta. */
+/**
+ * Lo que identifica a una venta armada: si cambia cualquiera de estos datos, es OTRA venta.
+ * El total y el reparto del mixto NO entran (24-12, revisor frío): salen de la cotización, que llega sola y puede cambiar
+ * entre dos toques sin que el cajero toque nada; si entraran, un reintento tras un error incierto armaría otra clave y
+ * volvería a pedir la terminal. Con la misma clave el servidor repite lo que ya hizo, con el total que sea.
+ */
 export interface DatosDeFirma {
   eventId: string;
   offerId: string;
@@ -24,18 +29,13 @@ export interface DatosDeFirma {
   quantity?: number;
   seatIds?: string[];
   method: VentaMetodo;
-  /** El total que el cajero tiene en pantalla (en mixto, el completo). */
-  expectedTotal: number;
-  /** Mixto: lo que va en efectivo y en tarjeta. */
-  cashPart?: number;
-  cardPart?: number;
   buyerTypes?: { buyerTypeId: string; quantity: number }[];
   discountCode?: string;
 }
 
 /**
- * La firma de la venta armada. No entran el nombre ni el correo del comprador ni el efectivo recibido: no cambian qué se
- * vende ni cuánto cuesta. El orden de los asientos y de los tipos de comprador tampoco importa.
+ * La firma de la venta armada. No entran el nombre ni el correo del comprador, el efectivo recibido ni el total: no cambian
+ * qué se vende. El orden de los asientos y de los tipos de comprador tampoco importa.
  */
 export function firmaDeVenta(d: DatosDeFirma): string {
   const seats = [...(d.seatIds ?? [])].sort();
@@ -49,9 +49,6 @@ export function firmaDeVenta(d: DatosDeFirma): string {
     seats.length ? 0 : (d.quantity ?? 0),
     seats,
     d.method,
-    round2(d.expectedTotal),
-    round2(d.cashPart ?? 0),
-    round2(d.cardPart ?? 0),
     types,
     (d.discountCode ?? '').trim(),
   ]);
@@ -64,26 +61,90 @@ export interface IntentoDeVenta {
   clientSaleId: string;
   /** La terminal ya aprobó el cobro (tarjeta o mixto): no se vuelve a pedir ni a simular. */
   terminalCobrada: boolean;
+  /** Lo que cobró la terminal (la parte de tarjeta); 0 si no cobró. Es lo que se devuelve si la venta se abandona. */
+  montoTerminal: number;
+  /**
+   * La venta se mandó con esta clave y no se supo en qué quedó (incierto o en proceso): el servidor pudo crear la orden.
+   * Mientras esté así la venta no se puede cambiar: solo repetir el mismo cobro hasta que el servidor conteste.
+   */
+  sinRespuesta: boolean;
   /** El cobro con el total nuevo ya confirmado en «El total cambió»; null si no hubo. Lleva la misma clave del intento. */
   confirmado: IntentoCobro | null;
 }
 
+/** Un intento nuevo, sin nada cobrado ni mandado. */
+export function intentoNuevo(firma: string, nuevaClave: () => string): IntentoDeVenta {
+  return {
+    firma,
+    clientSaleId: nuevaClave(),
+    terminalCobrada: false,
+    montoTerminal: 0,
+    sinRespuesta: false,
+    confirmado: null,
+  };
+}
+
+/** Qué pasa con el intento en este toque a «Cobrar». */
+export type Arranque =
+  /** La misma venta (o ninguna antes): se cobra con este intento. `devolver` > 0 si la venta anterior dejó tarjeta cobrada. */
+  | { kind: 'COBRAR'; intento: IntentoDeVenta; devolver: number; claveAnterior: string | null }
+  /** La venta cambió con un cobro anterior sin respuesta: no se cobra nada hasta repetir aquel con los mismos datos. */
+  | { kind: 'BLOQUEADA'; actual: IntentoDeVenta };
+
 /**
- * El intento para este toque a «Cobrar»: el mismo si la venta es la misma (misma firma); si no hay intento o la venta
- * cambió, uno nuevo con clave nueva.
+ * El intento para este toque a «Cobrar»:
+ *  - Misma firma: el mismo intento (misma clave).
+ *  - Venta distinta con un envío anterior sin respuesta: BLOQUEADA. Cambiarla mandaría otra clave y el servidor pudo
+ *    haber vendido ya la anterior (venta doble).
+ *  - Venta distinta con la terminal ya cobrada (el servidor dijo que no): intento nuevo y `devolver` con lo cobrado, para
+ *    que la pantalla lo deje en «Devoluciones pendientes». Nunca se descarta un cobro en silencio.
+ *  - Si no, intento nuevo.
  */
+export function arrancarCobro(
+  actual: IntentoDeVenta | null,
+  firma: string,
+  nuevaClave: () => string
+): Arranque {
+  if (actual && actual.firma === firma)
+    return { kind: 'COBRAR', intento: actual, devolver: 0, claveAnterior: null };
+  if (actual?.sinRespuesta) return { kind: 'BLOQUEADA', actual };
+  const devolver = actual?.terminalCobrada ? round2(actual.montoTerminal) : 0;
+  return {
+    kind: 'COBRAR',
+    intento: intentoNuevo(firma, nuevaClave),
+    devolver,
+    claveAnterior: devolver > 0 && actual ? actual.clientSaleId : null,
+  };
+}
+
+/** Compatibilidad: el intento para este toque sin bloqueo (las pruebas viejas). */
 export function intentoParaCobrar(
   actual: IntentoDeVenta | null,
   firma: string,
   nuevaClave: () => string
 ): IntentoDeVenta {
   if (actual && actual.firma === firma) return actual;
-  return { firma, clientSaleId: nuevaClave(), terminalCobrada: false, confirmado: null };
+  return intentoNuevo(firma, nuevaClave);
+}
+
+/** ¿Hay algo que no se puede tirar sin avisar? (envío sin respuesta o terminal cobrada). */
+export function intentoComprometido(intento: IntentoDeVenta | null): boolean {
+  return Boolean(intento && (intento.sinRespuesta || intento.terminalCobrada));
 }
 
 /** La terminal respondió: se marca justo antes de mandar la venta, para que un reintento solo la registre. */
-export function conTerminalCobrada(intento: IntentoDeVenta): IntentoDeVenta {
-  return intento.terminalCobrada ? intento : { ...intento, terminalCobrada: true };
+export function conTerminalCobrada(intento: IntentoDeVenta, monto?: number): IntentoDeVenta {
+  if (intento.terminalCobrada) return intento;
+  return {
+    ...intento,
+    terminalCobrada: true,
+    montoTerminal: round2(Number(monto ?? intento.montoTerminal) || 0),
+  };
+}
+
+/** Una respuesta de una orden ya devuelta: el dinero regresó, la terminal ya no cuenta como cobrada. */
+export function sinTerminalCobrada(intento: IntentoDeVenta): IntentoDeVenta {
+  return { ...intento, terminalCobrada: false, montoTerminal: 0 };
 }
 
 /** El cajero confirmó el total nuevo: ese cobro es el que se reenvía mientras la venta no salga. */
@@ -129,9 +190,11 @@ export function siguienteIntento(
     case 'GUARDADA_SIN_RED':
       return null;
     case 'TOTAL_CAMBIO':
+      // El servidor contestó que no creó nada con esta clave: ya no está «sin respuesta».
+      return actual.sinRespuesta ? { ...actual, sinRespuesta: false } : actual;
     case 'EN_PROCESO':
     case 'INCIERTO':
-      return actual;
+      return actual.sinRespuesta ? actual : { ...actual, sinRespuesta: true };
     case 'FALLIDA':
     case 'RECHAZO_DEFINITIVO': {
       if (!actual.terminalCobrada) return null;
@@ -139,6 +202,7 @@ export function siguienteIntento(
       return {
         ...actual,
         clientSaleId,
+        sinRespuesta: false,
         confirmado: actual.confirmado ? { ...actual.confirmado, clientSaleId } : null,
       };
     }
@@ -158,6 +222,12 @@ export function desenlaceDeError(
   return typeof status === 'number' && RECHAZOS_DEFINITIVOS.has(status)
     ? 'RECHAZO_DEFINITIVO'
     : 'INCIERTO';
+}
+
+/** Un 200 de una orden ya devuelta (el dinero regresó al cliente). */
+export function respuestaDevuelta(r: RespuestaDeCobro): boolean {
+  const status = typeof r.status === 'string' ? r.status.trim().toUpperCase() : '';
+  return status === 'REFUNDED' || status === 'PARTIALLY_REFUNDED';
 }
 
 /** Lo que el cobro devuelve con un 200. */
