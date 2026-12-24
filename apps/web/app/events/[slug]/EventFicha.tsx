@@ -908,10 +908,10 @@ export function EventFicha(p: EventFichaProps) {
                 {barraVisible ? (
                   <ArteEvento
                     arte={arte}
-                    variante="icon"
+                    variante="web"
                     respaldo={sizedImage(poster, 200)}
                     alt=""
-                    sizes="52px"
+                    sizes="104px"
                     className={f.barraImg}
                   />
                 ) : null}
@@ -936,11 +936,12 @@ export function EventFicha(p: EventFichaProps) {
               </span>
               <button
                 type="button"
-                className={`${t.btn} ${t.champ}`}
+                className={`${s6.btn} ${s6.oro}`}
                 onClick={() => onComprar(null, false)}
               >
                 Elegir lugares
                 <span className={t.srOnly}> y comprar boletos</span>
+                <Flecha />
               </button>
             </div>
           </div>

@@ -126,6 +126,29 @@ export const traeTextoImpreso = (arte: ArteEvento | null | undefined): boolean =
  * el banner o el póster sueltos; con su punto focal. null si el evento no trae ninguna imagen. Sin esto la pantalla del
  * visor queda apagada (negra), que fue lo que se vio en la tienda el 24-12-2026.
  */
+/**
+ * Lo que se ve en la pantalla del escenario mientras baja la foto: el nombre del evento sobre el tono del arte (nunca negro).
+ */
+export function pantallaEspera(
+  arte: ArteEvento | null | undefined,
+  titulo: string
+): { espera: string; color: string } {
+  const { h } = tonoDe(arte);
+  return { espera: titulo, color: hslHex(h, 0.42, 0.3) };
+}
+
+function hslHex(h: number, s: number, l: number): string {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(c * 255)
+      .toString(16)
+      .padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
 export function pantallaDe(
   arte: ArteEvento | null | undefined,
   bannerImage?: string | null,

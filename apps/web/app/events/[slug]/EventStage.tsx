@@ -1,11 +1,12 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { preload } from 'react-dom';
 import { EventPurchaseClient } from './EventPurchaseClient';
 import { renderRecinto } from '@/components/tienda/recintos';
 import { EventFicha, type ArtistaFicha, type OfertaFicha } from './EventFicha';
 import { availability } from '@/lib/event-display';
-import { pantallaDe, tonoDe, type ArteEvento } from '@/lib/tienda/arte';
+import { pantallaDe, pantallaEspera, tonoDe, type ArteEvento } from '@/lib/tienda/arte';
 import { zonaValida } from '@/lib/tienda/zona';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import { sortOffersForDisplay } from '@/lib/offer-order';
@@ -134,6 +135,13 @@ export function EventStage({
   const stock = availability(orderedOffers);
   const zona = zonaValida(timezone);
   const poster = image || bannerImage;
+  // La foto de la pantalla del escenario se pide con la página (no al final, detrás del 3D): el visor la encuentra en
+  // caché. Mismo `crossOrigin` que el visor, o el navegador la bajaría dos veces. Mientras llega, el nombre sobre el tono.
+  const fotoPantalla = pantallaDe(arte, bannerImage, image);
+  if (fotoPantalla?.url) {
+    preload(fotoPantalla.url, { as: 'image', crossOrigin: 'anonymous', fetchPriority: 'high' });
+  }
+  const pantalla = { ...pantallaEspera(arte, title), ...(fotoPantalla ?? {}) };
   // Igual que la API (6 h de gracia para la taquilla de la noche): una función que ya pasó no ofrece comprar.
   const isPast = Date.now() >= new Date(startsAt).getTime() + 6 * 3_600_000;
   const canBuy = hasOffer && !stock.soldOut && !isPast;
@@ -181,7 +189,7 @@ export function EventStage({
             tono={tono}
             categoria={category ?? undefined}
             onVolver={() => cambiarPaso('ficha')}
-            pantalla={pantallaDe(arte, bannerImage, image) ?? undefined}
+            pantalla={pantalla}
             vistaEjemplo={
               ejemplo?.asiento ? { src: ejemplo.asiento, alt: ejemplo.asientoAlt } : null
             }

@@ -6,6 +6,12 @@
 .pagina {
   position: relative;
   padding-bottom: 72px;
+  // Marfil de la galería aprobada (ficha-lap-claro): el bloque negro del recinto va sobre marfil, no sobre gris frío.
+  background: #f6f3ec;
+
+  :global(html[data-bt-tema='oscuro']) & {
+    background: transparent;
+  }
 
   // Con la barra fija a la vista se reserva su alto: el último renglón nunca queda debajo de ella.
   &[data-barra='si'] {

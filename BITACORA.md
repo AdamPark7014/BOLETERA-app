@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 24-12-2026 ~18:30 UTC — Tienda: foto del escenario precargada, barra dorada y fondo marfil (claude-code, sin publicar)
+
+- Pedido del coordinador tras revisar 970d9f16 en vivo (no es aprobación de Adam; sin publicar: el permiso de Adam fue «Sí, solo esta vez»).
+- `EventStage.tsx`: la foto de la pantalla del escenario se pide con la página (`preload` de react-dom, `crossOrigin: anonymous` como el visor, prioridad alta); una sola descarga.
+- `venue-3d` `PantallaEscenario.espera` + `pantallaEspera()` en `lib/tienda/arte.ts`: mientras llega la foto, la pantalla muestra el nombre del evento sobre el tono del arte (nunca negra).
+- Medición local (gala, caché vacía, `?comprar=1&vista=3d`, 3 cargas): antes la foto se pedía a 3.8–6.8 s, después del último chunk 3D; ahora a 0.6–1.7 s, antes del 3D.
+- `EventFicha.tsx`: barra flotante con botón dorado `s6.btn s6.oro` + flecha y el arte `web` actual (antes `champ` beige e ícono viejo).
+- `ficha.module.scss`: `.pagina` con fondo marfil `#f6f3ec` (galería aprobada) en claro; transparente en oscuro.
+- Verificado: web tsc 0, lint 0 errores/9 avisos, pruebas 185/185; capturas en el scratchpad (ficha-r2, ficha-r3).
+- Pendiente: publicar con el sí de Adam; seguir con la taquilla.
+
 ## 24-12-2026 ~17:50 UTC · Publicada SOLO la tienda con los tres arreglos (970d9f16) y cierre de ventas de caja PENDING (claude-code)
 
 - **Adam (tarjeta, 17:29Z):** «Sí, solo esta vez» a publicar los arreglos de la tienda (537abebc, 608948d9, 970d9f16). Una vez; la próxima se le vuelve a preguntar.

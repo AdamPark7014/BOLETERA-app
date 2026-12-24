@@ -25,6 +25,11 @@ export type PantallaEscenario = {
   subtitulo?: string;
   /** Color de fondo cuando no hay arte (`#RRGGBB`). */
   color?: string;
+  /**
+   * Texto que se ve SOLO mientras el arte no llega (p. ej. el nombre del artista): la pantalla nunca queda negra
+   * esperando la foto. Cuando el arte carga, desaparece (a diferencia de `titulo`, que se queda encima).
+   */
+  espera?: string;
 };
 
 const ASPECTO = 2.4;
@@ -127,7 +132,7 @@ function dibujarPantalla(
     const sy = Math.min(ih - sh, Math.max(0, fy * ih - sh / 2));
     g.drawImage(img, sx, sy, sw, sh, rx, 0, rw, H);
   }
-  const titulo = p?.titulo?.trim();
+  const titulo = p?.titulo?.trim() || (img && img.naturalWidth > 0 ? '' : p?.espera?.trim());
   if (titulo) {
     if (img) {
       const velo = g.createLinearGradient(W * 0.3, 0, W * 0.58, 0);
@@ -193,7 +198,7 @@ function usePantalla(p: PantallaEscenario | undefined) {
     tex.anisotropy = 8;
     return { canvas, g: canvas.getContext('2d')!, tex };
   }, []);
-  const clave = `${p?.url ?? ''}|${p?.foco?.join(',') ?? ''}|${p?.titulo ?? ''}|${p?.subtitulo ?? ''}|${p?.color ?? ''}`;
+  const clave = `${p?.url ?? ''}|${p?.foco?.join(',') ?? ''}|${p?.titulo ?? ''}|${p?.subtitulo ?? ''}|${p?.color ?? ''}|${p?.espera ?? ''}`;
   useEffect(() => {
     if (!estado) return;
     let vivo = true;
