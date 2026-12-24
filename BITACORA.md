@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 24-12-2026 ~17:50 UTC · Publicada SOLO la tienda con los tres arreglos (970d9f16) y cierre de ventas de caja PENDING (claude-code)
+
+- **Adam (tarjeta, 17:29Z):** «Sí, solo esta vez» a publicar los arreglos de la tienda (537abebc, 608948d9, 970d9f16). Una vez; la próxima se le vuelve a preguntar.
+- **Qué se publicó:** solo `bt-web` con `blackticket:970d9f16` (imagen armada en GitHub Actions, run 51634769540, sha256 comprobado). API, worker, portero, panel y taquilla siguen en `c4bb0c8d`: el rescate de la caja (4ed66b09, 18a340be) NO salió. Sin migración, sin respaldo (orden de Adam 16:58Z), sin tocar pagos ni correo.
+- **Cómo:** el compose ahora acepta `BT_TAG_WEB` para la tienda (28e2e3f8); en `/opt/blackticket/.env` quedó `BT_TAG_WEB=970d9f16` junto a `BT_TAG=c4bb0c8d`, y `docker compose up -d --no-deps web`. Un `up -d` posterior no mueve a los demás. Un despliegue completo con `desplegar.sh` copia el `.env` local (sin `BT_TAG_WEB`), así que la tienda vuelve a seguir a `BT_TAG`. Copias previas en el servidor: `docker-compose.yml.antes-tienda` y `.env.antes-tienda` (600). Se borró solo el `.tar.gz` subido. Disco: 3.8 GB libres. La imagen bajada queda en la laptop en `C:\dev\temporal\bt-imagen-970d9f16` (500 MB, se puede borrar).
+- **Regresar solo la tienda:** en `/opt/blackticket`, `sed -i 's/^BT_TAG_WEB=.*/BT_TAG_WEB=c4bb0c8d/' .env && docker compose up -d --no-deps web`.
+- **Verificado:** `bt-web` arriba («Ready»), sin errores en el log; `boletos.blackticketapp.com` pide contraseña (401); portada y ficha del evento de Daniel dicen los mismos **5,632 lugares libres**; la ficha trae «Elegir en el plano» y el banner del evento que usa la pantalla del escenario. La revisión visual con contraseña la hace el coordinador en Chrome.
+- **Caja (18a340be, sin publicar):** la revisión con supervisor cierra una venta de caja PENDING de más de 10 minutos con el mismo candado que la liquidación (si la liquidación ganó: SOLD; si llega tarde: la encuentra cancelada y la pasa a por devolver). Antes la caja quedaba bloqueada hasta el barrido del worker (24 h después del vencimiento). Probado contra Postgres con dos conexiones: confirmar primero → SOLD/COMPLETED; revisar primero → RELEASE/CANCELLED y la confirmación tardía actualiza 0 filas; 6 carreras simultáneas sin mezcla; una PENDING de 5 min no se toca. jest taquilla-pos 125/125. Compras: 40 bien, 2 mal (la zona numerada de prueba se quedó con 1 lugar tras muchas corridas: falta de inventario de prueba, no del código).
+- **Pendiente:** diseño nuevo de la taquilla (capataz 10/10), luego el panel.
+
+
 ## 24-12-2026 ~17:40 UTC · Taquilla: revisión con PIN de supervisor y corte que no cierra con cobro pendiente (claude-code)
 
 - **Qué:** lo que pidió la revisión fría de la caja. Sin publicar (taquilla sin 10 del capataz).
