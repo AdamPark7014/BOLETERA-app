@@ -763,7 +763,7 @@ async function main() {
     await crearEvento({
       ...base,
       venueId: teatro.id,
-      slug: 'jazz-en-vivo-de-prueba-2',
+      slug: 'jazz-segunda-de-prueba',
       titulo: 'Jazz en vivo',
       descripcion: 'Cuarteto de jazz en formato de club. Cupo limitado.',
       categoria: 'MUSIC',
@@ -774,7 +774,7 @@ async function main() {
     await crearEvento({
       ...base,
       venueId: arena.id,
-      slug: 'jazz-en-vivo-de-prueba-3',
+      slug: 'jazz-tercera-de-prueba',
       titulo: 'Jazz en vivo',
       descripcion: 'Cuarteto de jazz en formato de club. Cupo limitado.',
       categoria: 'MUSIC',
