@@ -386,11 +386,12 @@ function VentaFlow() {
   const hasMap = Boolean(mapData?.sections?.length);
   const seatMode = hasMap && pickSeats;
 
-  // Con plano, la venta abre en «Elegir en el plano» (lo que el cajero vino a hacer); M y «Mejor disponible» siguen ahí.
+  // Con plano, la venta abre en «Mejor disponible» con el recinto entero (maqueta): cantidad, zona y Cobrar; tocar
+  // una butaca pasa a elegir en el plano. M cambia entre los dos.
   useEffect(() => {
     if (!hasMap || !eventId || pickedAutoFor.current === eventId) return;
     pickedAutoFor.current = eventId;
-    setPickSeats(true);
+    setPickSeats(false);
   }, [hasMap, eventId]);
 
   // Etiqueta real de cada asiento del plano («F-11» → fila F, asiento 11) para decirlo en palabras de ventanilla.
@@ -443,6 +444,10 @@ function VentaFlow() {
     setHoldExpiresAt(null);
     if (ids.length) await releasePosHolds(ids);
   }, []);
+
+  // «Cualquier zona» (maqueta): la mejor zona con lugar; al escoger una en la lista se queda esa.
+  const [zonaLibre, setZonaLibre] = useState(true);
+  const previaTurno = useRef(0);
 
   // --- importes -----------------------------------------------------------
   const unitPrice = offer ? Number(offer.basePrice) : 0;
@@ -1682,7 +1687,7 @@ function VentaFlow() {
     }
   }
 
-  async function holdBestAvailable() {
+  async function holdBestAvailable(silencioso = false, turno?: number) {
     if (!offer) return;
     try {
       const { sessionId } = requirePosSession();
@@ -1693,15 +1698,21 @@ function VentaFlow() {
         quantity: qty,
         contiguous: true,
       });
+      // Una vista previa vieja (cambió la cantidad o la zona mientras llegaba) se suelta en lugar de pisar la nueva.
+      if (turno != null && turno !== previaTurno.current) {
+        void releasePosHolds(hold.holdIds);
+        return;
+      }
       setHoldIds(hold.holdIds);
       setAsignadas(hold.seatIds);
       setHoldExpiresAt(new Date(hold.expiresAt).getTime());
       // Lo apartado ya es la venta: pasa al cobro (antes se quedaba en «Elige una sección» con los lugares retenidos).
       if (stage === 'ZONE') goTickets();
       const n = hold.holdIds.length;
-      showToast(n === 1 ? '1 lugar apartado' : `${n} lugares juntos apartados`);
+      if (!silencioso) showToast(n === 1 ? '1 lugar apartado' : `${n} lugares juntos apartados`);
     } catch (err) {
       if (err instanceof NoShiftError) setNoShift(true);
+      if (silencioso && turno != null && turno !== previaTurno.current) return;
       showToast(
         err instanceof NoShiftError
           ? err.message
@@ -1709,6 +1720,76 @@ function VentaFlow() {
       );
     }
   }
+
+  // «Mejor disponible» con «Cualquier zona»: la venta toma sola la mejor zona con lugar (la de mayor precio).
+  const mejorZona = useMemo(
+    () =>
+      [...offers]
+        .filter((o) => o.remainingQuantity !== 0 && o.isAvailable !== false)
+        .sort((a, b) => Number(b.basePrice) - Number(a.basePrice))[0] ?? null,
+    [offers]
+  );
+  useEffect(() => {
+    if (!hasMap || pickSeats || !zonaLibre || !mejorZona) return;
+    if (stage !== 'ZONE' && stage !== 'TICKETS') return;
+    if (stage === 'TICKETS' && offer?.id === mejorZona.id) return;
+    selectOffer(mejorZona.id);
+  }, [hasMap, pickSeats, zonaLibre, stage, mejorZona, offer?.id, selectOffer]);
+
+  // «Se asignan VIP · Fila A · 3 y 4»: lo que apartó «Mejor disponible», en palabras de ventanilla.
+  const asignanTxt = useMemo(() => {
+    if (!holdIds.length || !asignadas.length) return null;
+    const porId = new Map<string, { id: string; label: string; row?: string; seccion: string }>();
+    for (const sec of mapData?.sections ?? []) {
+      for (const st of sec.seats ?? []) {
+        porId.set(st.id, {
+          id: st.id,
+          label: st.label ?? '',
+          row: st.row,
+          seccion: sec.name ?? '',
+        });
+      }
+    }
+    const elegidas = asignadas
+      .map((id) => porId.get(id))
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+    if (!elegidas.length) return null;
+    // Maqueta: «VIP · Fila A · 3 y 4».
+    const filas = new Set(elegidas.map((e) => e.row ?? ''));
+    const nums = elegidas
+      .map((e) => e.label.split('-').pop() ?? '')
+      .filter(Boolean)
+      .sort((a, b) => Number(a) - Number(b));
+    const unir = (xs: string[]) =>
+      xs.length === 1 ? xs[0]! : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`;
+    const fila = [...filas][0];
+    const detalle =
+      filas.size === 1 && fila && nums.length === elegidas.length
+        ? `Fila ${fila} · ${unir(nums)}`
+        : resumirSeleccion(elegidas).filas;
+    return [elegidas[0]?.seccion, detalle].filter(Boolean).join(' · ');
+  }, [holdIds, asignadas, mapData]);
+
+  // Vista previa (maqueta «Se asignan VIP · Fila A · 3 y 4»): con cantidad y zona, se apartan solos los mejores lugares
+  // juntos y se marcan en el plano. Cambiar la cantidad o la zona suelta lo anterior y aparta de nuevo.
+  const previaClave = useRef('');
+  useEffect(() => {
+    if (!hasMap || pickSeats || stage !== 'TICKETS' || !offer || qty < 1 || loading || offline)
+      return;
+    const clave = `${offer.id}:${qty}`;
+    if (clave === previaClave.current && holdRef.current.length) return;
+    const turno = ++previaTurno.current;
+    const t = setTimeout(() => {
+      void (async () => {
+        await releaseHolds();
+        if (turno !== previaTurno.current) return;
+        previaClave.current = clave;
+        await holdBestAvailable(true, turno);
+      })();
+    }, 450);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasMap, pickSeats, stage, offer?.id, qty, loading, offline]);
 
   const canCharge =
     inSale &&
@@ -1812,7 +1893,8 @@ function VentaFlow() {
                   nombre: 'Todas',
                   escalon: 0,
                   precio: '',
-                  libres: libresTxt(chipFamilias.reduce((n, f) => n + (f.libres ?? 0), 0)),
+                  // Maqueta: «Todas 5,632», solo el número de libres.
+                  libres: cuenta(chipFamilias.reduce((n, f) => n + (f.libres ?? 0), 0)),
                   agotada: false,
                   activa: !focusFamily,
                 },
@@ -1822,14 +1904,18 @@ function VentaFlow() {
             key: f.key,
             nombre: f.nombre,
             escalon: f.escalon,
-            precio: precio0(f.min),
+            precio: hasMap ? '' : precio0(f.min),
             desde: f.min !== f.max,
-            libres: libresTxt(f.libres),
+            libres: hasMap ? (f.libres == null ? '' : cuenta(f.libres)) : libresTxt(f.libres),
             agotada: f.agotada,
             // La zona que se está vendiendo queda marcada aunque el plano muestre todo el recinto.
+            // En «Mejor disponible» con el recinto entero solo va marcada «Todas» (maqueta).
             activa:
               f.key === focusFamily ||
-              (inSale && !focusFamily && f.ofertas.some((o) => o.id === offer?.id)),
+              (inSale &&
+                !focusFamily &&
+                !(hasMap && !pickSeats) &&
+                f.ofertas.some((o) => o.id === offer?.id)),
             numero: hasMap && stage === 'ZONE' && i < 9 ? i + 1 : undefined,
           })),
         ];
@@ -1910,6 +1996,29 @@ function VentaFlow() {
           total: formatTicketAmount(estimate),
         }
     : null;
+
+  /** Tocar una butaca del plano: la agrega o la quita; si es de otra zona, la venta pasa a esa zona. */
+  const tocarButaca = (id: string, seatOfferId?: string) => {
+    void releaseHolds();
+    // El precio sale de la ZONA elegida: un asiento de otra sección cobrado con la oferta actual se vendía
+    // al precio equivocado (Luneta $532 cobrada como Balcón $285). Al tocar un asiento de otra zona, la
+    // venta pasa a esa zona.
+    if (seatOfferId && seatOfferId !== offer?.id) {
+      const next = offers.find((o) => o.id === seatOfferId);
+      setOfferId(seatOfferId);
+      setSelectedSeats([id]);
+      if (focusFamily) setFocusFamily(familiaDeOferta(seatOfferId));
+      // Tocar un asiento sin haber elegido sección también abre la venta de esa sección.
+      if (stage === 'ZONE') goTickets();
+      if (next) {
+        showToast(
+          `Zona ${next.name || next.zone || 'General'} · ${formatTicketAmount(Number(next.basePrice))}`
+        );
+      }
+      return;
+    }
+    setSelectedSeats((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
 
   const hints: HintV5[] = releaseAsk
     ? [
@@ -2017,29 +2126,7 @@ function VentaFlow() {
           focusOfferIds={focusOfferIds}
           focusKey={String(focusKey)}
           globo={false}
-          onToggle={(id, seatOfferId) => {
-            void releaseHolds();
-            // El precio sale de la ZONA elegida: un asiento de otra sección cobrado con la oferta actual se vendía
-            // al precio equivocado (Luneta $532 cobrada como Balcón $285). Al tocar un asiento de otra zona, la
-            // venta pasa a esa zona.
-            if (seatOfferId && seatOfferId !== offer?.id) {
-              const next = offers.find((o) => o.id === seatOfferId);
-              setOfferId(seatOfferId);
-              setSelectedSeats([id]);
-              if (focusFamily) setFocusFamily(familiaDeOferta(seatOfferId));
-              // Tocar un asiento sin haber elegido sección también abre la venta de esa sección.
-              if (stage === 'ZONE') goTickets();
-              if (next) {
-                showToast(
-                  `Zona ${next.name || next.zone || 'General'} · ${formatTicketAmount(Number(next.basePrice))}`
-                );
-              }
-              return;
-            }
-            setSelectedSeats((prev) =>
-              prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-            );
-          }}
+          onToggle={tocarButaca}
           offers={mapOffers}
         />
       </div>
@@ -2048,54 +2135,21 @@ function VentaFlow() {
     // «Mejor disponible» con el recinto a la vista (maqueta aprobada): lo apartado se marca en el plano y se dice
     // la fila y los asientos; antes el plano desaparecía y quedaba una frase sobre negro.
     const vivas = holdIds.length ? asignadas : [];
-    const porId = new Map<string, { id: string; label: string; row?: string; seccion: string }>();
-    for (const sec of mapData?.sections ?? []) {
-      for (const st of sec.seats ?? []) {
-        porId.set(st.id, {
-          id: st.id,
-          label: st.label ?? '',
-          row: st.row,
-          seccion: sec.name ?? '',
-        });
-      }
-    }
-    const elegidas = vivas
-      .map((id) => porId.get(id))
-      .filter((x): x is NonNullable<typeof x> => Boolean(x));
-    const resumen = elegidas.length ? resumirSeleccion(elegidas) : null;
     centro = (
       <div className={styles.saMap}>
-        <div className={styles.mejorFlota} data-apartado={holdIds.length ? '' : undefined}>
-          {holdIds.length ? (
-            <p>
-              <span>Se asignan</span>
-              <b>
-                {[elegidas[0]?.seccion || offerName(offer), resumen?.filas]
-                  .filter(Boolean)
-                  .join(' · ') || `${holdIds.length} ${holdIds.length === 1 ? 'lugar' : 'lugares'}`}
-              </b>
-            </p>
-          ) : (
-            <>
-              <p>
-                <span>Mejor disponible</span>
-                <b>
-                  {qty} {qty === 1 ? 'lugar' : 'lugares juntos'} · {offerName(offer)}
-                </b>
-              </p>
-              <button type="button" onClick={() => void holdBestAvailable()}>
-                {qty === 1 ? 'Apartar 1 lugar' : `Apartar ${qty} juntos`}
-              </button>
-            </>
-          )}
-        </div>
         <PosSeatMap
           eventId={eventId}
           mapData={mapData}
           selected={vivas}
           focusOfferIds={focusOfferIds}
           focusKey={String(focusKey)}
-          onToggle={() => showToast('Para escoger butacas pasa a «En el plano».')}
+          onToggle={(id, seatOfferId) => {
+            previaTurno.current++;
+            void releaseHolds();
+            setAsignadas([]);
+            setPickSeats(true);
+            tocarButaca(id, seatOfferId);
+          }}
           offers={mapOffers}
         />
       </div>
@@ -2217,28 +2271,24 @@ function VentaFlow() {
             })()}
             onChip={(key) => {
               if (key === '__todas') {
+                setZonaLibre(true);
                 setFocusFamily('');
                 setFocusKey((k) => k + 1);
                 return;
               }
               if (hasMap) {
                 const f = familias.find((x) => x.key === key);
-                if (f) pickFamily(f);
+                // Una zona elegida en los chips manda sobre «Cualquier zona».
+                if (f) {
+                  setZonaLibre(false);
+                  pickFamily(f);
+                }
               } else {
                 setFocusFamily((cur) => (cur === key ? '' : key));
               }
             }}
-            modo={
-              hasMap && stage !== 'EVENT' && stage !== 'DONE'
-                ? {
-                    plano: pickSeats,
-                    onCambiar: (plano) => {
-                      if (plano !== pickSeats) togglePick();
-                    },
-                  }
-                : undefined
-            }
-            barra={barra}
+            modo={undefined}
+            barra={hasMap ? null : barra}
           >
             {centro}
           </SalaV5>
@@ -2262,6 +2312,34 @@ function VentaFlow() {
               precio: unitPrice,
             }))}
             ultimaVenta={ultimaVenta}
+            mejor={
+              hasMap && !pickSeats && stage !== 'EVENT' && stage !== 'DONE'
+                ? {
+                    cantidad: qty,
+                    onMenos: () => setQty((q) => Math.max(1, q - 1)),
+                    onMas: () => setQty((q) => Math.min(20, q + 1)),
+                    zonas: offers
+                      .filter((o) => o.remainingQuantity !== 0 && o.isAvailable !== false)
+                      .map((o) => ({
+                        id: o.id,
+                        nombre: `${offerName(o)} · ${formatTicketAmount(Number(o.basePrice))}`,
+                      })),
+                    zonaId: zonaLibre ? '' : (offer?.id ?? ''),
+                    onZona: (id) => {
+                      if (!id) {
+                        setZonaLibre(true);
+                        if (mejorZona) selectOffer(mejorZona.id);
+                        return;
+                      }
+                      setZonaLibre(false);
+                      selectOffer(id);
+                    },
+                    asignan: asignanTxt,
+                    buscando: !asignanTxt && stage === 'TICKETS',
+                    onPlano: togglePick,
+                  }
+                : null
+            }
             onQuitarAsiento={
               seatMode
                 ? (id) => {

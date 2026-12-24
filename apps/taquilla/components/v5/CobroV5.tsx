@@ -78,6 +78,19 @@ export type CobroProps = {
   ultimoCambio: number | null;
   /** «2 boletos · $2.00» de la venta anterior (maqueta: «Última venta · Últimas ventas ›»). */
   ultimaVenta?: string | null;
+  /** «Mejor disponible» (maqueta): cantidad, zona, qué se asigna y el paso a elegir en el plano. */
+  mejor?: {
+    cantidad: number;
+    onMenos: () => void;
+    onMas: () => void;
+    zonas: { id: string; nombre: string }[];
+    /** '' = «Cualquier zona». */
+    zonaId: string;
+    onZona: (id: string) => void;
+    asignan: string | null;
+    buscando: boolean;
+    onPlano: () => void;
+  } | null;
   apartadoAviso: boolean;
   razon: string | null;
   puedeCobrar: boolean;
@@ -99,7 +112,11 @@ function etiquetaCobrar(p: CobroProps, corto = false): string {
   if (p.cobrando)
     return p.esperandoTarjeta ? (corto ? 'Esperando…' : 'Esperando terminal…') : 'Cobrando…';
   if (p.metodo === 'COMP') return 'Emitir cortesía';
-  return !corto && p.enVenta && p.due > 0 ? `Cobrar ${formatTicketAmount(p.due)}` : 'Cobrar';
+  if (corto || !p.enVenta || p.due <= 0) return 'Cobrar';
+  // «Mejor disponible» (maqueta): «Cobrar 2 · $2.00», la cantidad que se eligió con − y +.
+  return p.mejor && p.boletos > 0
+    ? `Cobrar ${p.boletos} · ${formatTicketAmount(p.due)}`
+    : `Cobrar ${formatTicketAmount(p.due)}`;
 }
 
 /** «7000» se ve «$7,000»: lo tecleado se lee como dinero, pero lo guardado sigue siendo solo dígitos. */
@@ -153,16 +170,19 @@ function CobroAbierto(p: CobroProps) {
       aria-label="Cobro"
       data-etapa={p.etapa}
       data-maqueta=""
+      data-md={p.mejor ? '' : undefined}
     >
       <div className={s.coScroll}>
         <div className={s.coH} data-ancla-cobro="">
           <h2>
-            Esta venta
-            {p.enVenta && !sinAsientos
-              ? ` · ${p.boletos} ${p.boletos === 1 ? 'boleto' : 'boletos'}`
-              : p.metodo === 'COMP' && p.enVenta
-                ? ' · Cortesía'
-                : ''}
+            {p.mejor ? 'Mejor disponible' : 'Esta venta'}
+            {p.mejor
+              ? ''
+              : p.enVenta && !sinAsientos
+                ? ` · ${p.boletos} ${p.boletos === 1 ? 'boleto' : 'boletos'}`
+                : p.metodo === 'COMP' && p.enVenta
+                  ? ' · Cortesía'
+                  : ''}
           </h2>
           {p.enVenta ? (
             <button
@@ -178,7 +198,51 @@ function CobroAbierto(p: CobroProps) {
           ) : null}
         </div>
 
-        {p.enVenta ? (
+        {p.mejor ? (
+          <div className={s.md}>
+            <div className={s.mdFila}>
+              <div className={s.mdCant} role="group" aria-label="Cuántos boletos">
+                <button
+                  type="button"
+                  onClick={p.mejor.onMenos}
+                  disabled={p.mejor.cantidad <= 1}
+                  aria-label="Un boleto menos"
+                >
+                  <Glifo nombre="menos" size={18} />
+                </button>
+                <output aria-live="polite">{p.mejor.cantidad}</output>
+                <button type="button" onClick={p.mejor.onMas} aria-label="Un boleto más">
+                  <Glifo nombre="mas" size={18} />
+                </button>
+              </div>
+              <label className={s.mdZona}>
+                <span className={s.srOnly}>Zona</span>
+                <select value={p.mejor.zonaId} onChange={(e) => p.mejor?.onZona(e.target.value)}>
+                  <option value="">Cualquier zona</option>
+                  {p.mejor.zonas.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.nombre}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p className={s.mdAsig} aria-live="polite">
+              {p.mejor.asignan ? (
+                <>
+                  Se asignan <b>{p.mejor.asignan}</b>
+                </>
+              ) : p.mejor.buscando ? (
+                'Buscando los mejores lugares juntos…'
+              ) : (
+                'Elige cuántos boletos'
+              )}
+            </p>
+            <button type="button" className={s.mdPlano} onClick={p.mejor.onPlano}>
+              O toca butacas en el plano
+            </button>
+          </div>
+        ) : p.enVenta ? (
           <div className={s.lns}>
             {p.asientos?.length ? (
               p.asientos.map((a) => (
@@ -497,7 +561,10 @@ function CobroAbierto(p: CobroProps) {
           aria-describedby={p.razon ? razonId : undefined}
           onClick={p.onCobrar}
         >
-          <span className={s.cobrarTx} data-cifra={ajusteCifra(etiquetaCobrar(p), 17)}>
+          <span
+            className={s.cobrarTx}
+            data-cifra={ajusteCifra(etiquetaCobrar(p), p.mejor ? 22 : 17)}
+          >
             {etiquetaCobrar(p)}
           </span>
           <kbd>Enter</kbd>

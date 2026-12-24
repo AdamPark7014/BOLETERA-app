@@ -372,7 +372,8 @@
 }
 
 .callTx {
-  font: 700 18px var(--v4-f-text, system-ui);
+  font: 650 16px var(--v4-f-text, system-ui);
+  dominant-baseline: central;
   fill: #17140f;
 }
 
@@ -1011,4 +1012,30 @@
 
 .foot {
   transform: translateY(3px);
+}
+
+// Escenario de la maqueta: caja oscura redondeada con «Escenario».
+.stageCaja {
+  fill: #1c1c21;
+  stroke: #3a3a42;
+}
+
+.stageTx {
+  font-weight: 500;
+  letter-spacing: 0;
+  fill: #b8b4ab;
+}
+
+// Recinto entero (revisión 2): lo vendido o apartado es un punto gris liso; la × y la línea punteada solo al acercar.
+.map[data-lejos] {
+  .held,
+  .blocked {
+    fill: #3a3a40;
+    stroke: none;
+  }
+}
+
+.pastilla {
+  fill: rgba(11, 11, 13, 0.9);
+  stroke: rgba(255, 255, 255, 0.08);
 }

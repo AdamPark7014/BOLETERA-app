@@ -198,18 +198,19 @@ const SeatsLayer = memo(function SeatsLayer({
 
 /** Globo champaña sobre lo elegido («F · 11–12»). Se contra-escala para leerse igual con cualquier zoom. */
 function Globo({ x, y, texto, scale }: { x: number; y: number; texto: string; scale: number }) {
-  const w = Math.max(54, texto.length * 6.4 + 22);
+  // Maqueta: píldora champaña de 32 px de alto con letra de 16 y su pico hacia lo elegido.
+  const w = Math.max(64, texto.length * 8.6 + 28);
   return (
     <g
       className={styles.call}
-      transform={`translate(${x} ${y}) scale(${1 / Math.max(scale, 0.35)})`}
+      transform={`translate(${x} ${y}) scale(${1 / Math.max(scale, 0.05)})`}
       pointerEvents="none"
     >
       <path
-        d={`M${-w / 2 + 6},-30 h${w - 12} a6,6 0 0 1 6,6 v13 a6,6 0 0 1 -6,6 h${-(w / 2 - 12)} l-6,6 l-6,-6 h${-(w / 2 - 12)} a6,6 0 0 1 -6,-6 v-13 a6,6 0 0 1 6,-6 z`}
+        d={`M${-w / 2 + 10},-44 h${w - 20} a10,10 0 0 1 10,10 v12 a10,10 0 0 1 -10,10 h${-(w / 2 - 17)} l-7,7 l-7,-7 h${-(w / 2 - 17)} a10,10 0 0 1 -10,-10 v-12 a10,10 0 0 1 10,-10 z`}
         className={styles.callBg}
       />
-      <text x={0} y={-15.5} textAnchor="middle" className={styles.callTx}>
+      <text x={0} y={-28} textAnchor="middle" className={styles.callTx}>
         {texto}
       </text>
     </g>
@@ -411,41 +412,53 @@ export function PosSeatMap({
         const st = projected.stage;
         minX = Math.min(minX, st.x);
         maxX = Math.max(maxX, st.x + (st.width ?? 0));
-        minY = Math.min(minY, st.y + (st.depth ?? 0) - 90);
+        minY = Math.min(minY, st.y + (st.depth ?? 0));
       }
       const vw = el.clientWidth;
       const vh = el.clientHeight;
       if (vw <= 0 || vh <= 0) return;
       if (only && use.length) {
-        // Zona abierta (maqueta 24-12): 8 % de aire a los lados para las letras de fila, la orilla de arriba libre
-        // para la miga y el zoom, y la de abajo para la leyenda.
-        const ex = (maxX - minX) * 0.08;
-        minX -= ex;
-        maxX += ex;
-        minY -= 70;
-        maxY += 90;
-        const izq = vw < 600 ? 20 : 60;
-        const arriba = vw < 600 ? 64 : 70;
-        const abajo = 56;
+        // Zona abierta: la zona llena el lienzo (butacas de unos 19 px a 1366 × 768). Aire en pantalla, no en
+        // unidades del plano: 44 px a los lados para las letras de fila, 72 arriba para la miga y el zoom, 52 abajo
+        // para la leyenda.
+        minX -= R;
+        maxX += R;
+        minY -= R;
+        maxY += R;
+        const izq = vw < 600 ? 28 : 44;
+        const arriba = vw < 600 ? 64 : 72;
+        const abajo = 52;
         const next = Math.min(
           (vw - izq * 2) / Math.max(maxX - minX, 40),
           (vh - arriba - abajo) / Math.max(maxY - minY, 40),
           5
         );
+        const sobra = Math.max(0, vh - arriba - abajo - (maxY - minY) * next);
         setAnimar(animate);
         setScale(next);
         setTx((vw - (maxX - minX) * next) / 2 - minX * next);
-        setTy(arriba - minY * next);
+        setTy(arriba + sobra / 2 - minY * next);
         return;
       }
-      const pad = 22;
-      const w = Math.max(maxX - minX + pad * 2, 40);
-      const h = Math.max(maxY - minY + pad * 2, 40);
-      const next = Math.min(vw / w, vh / h, 4);
+      // Recinto entero (maqueta): aire en pantalla para las zonas y el zoom arriba y la leyenda abajo, que nunca
+      // queda encima de una butaca.
+      minX -= R;
+      maxX += R;
+      maxY += R;
+      const lado = vw < 600 ? 16 : 36;
+      // Arriba cabe la caja de «Escenario» (28 px) con su aire.
+      const arriba = vw < 600 ? 64 : 40;
+      const abajo = vw < 600 ? 56 : 84;
+      const next = Math.min(
+        (vw - lado * 2) / Math.max(maxX - minX, 40),
+        (vh - arriba - abajo) / Math.max(maxY - minY, 40),
+        4
+      );
+      const sobra = Math.max(0, vh - arriba - abajo - (maxY - minY) * next);
       setAnimar(animate);
       setScale(next);
       setTx(vw / 2 - ((minX + maxX) / 2) * next);
-      setTy(vh / 2 - ((minY + maxY) / 2) * next);
+      setTy(arriba + sobra / 2 - minY * next);
     },
     [visibleSeats, projected.stage]
   );
@@ -839,7 +852,18 @@ export function PosSeatMap({
     const resumen = resumirSeleccion(picked.map((s) => ({ id: s.id, label: s.label, row: s.row })));
     const mx = picked.reduce((m, s) => m + s.x, 0) / (picked.length || 1);
     const my = picked.reduce((m, s) => m + s.y, 0) / (picked.length || 1);
-    return { rects, globo: resumen.globo, mx, my, n: picked.length };
+    // Una sola fila: «Fila A · 13 y 14», como la maqueta.
+    const filas = new Set(picked.map((s) => s.row ?? ''));
+    const nums = picked
+      .map((s) => (s.label ?? '').split('-').pop() ?? '')
+      .filter(Boolean)
+      .sort((a, b) => Number(a) - Number(b));
+    const unaFila =
+      filas.size === 1 && [...filas][0] && nums.length === picked.length && nums.length <= 4;
+    const texto = unaFila
+      ? `Fila ${[...filas][0]} · ${nums.length === 1 ? nums[0] : `${nums.slice(0, -1).join(', ')} y ${nums[nums.length - 1]}`}`
+      : resumen.globo;
+    return { rects, globo: texto, mx, my, n: picked.length };
   }, [selected, seatById]);
 
   if (!seats.length) {
@@ -1075,6 +1099,7 @@ export function PosSeatMap({
           )}
           <svg
             className={styles.map}
+            data-lejos={scale * R < 6 ? '' : undefined}
             role="group"
             aria-label={showEgress ? 'Plano con rutas de salida' : 'Plano de butacas'}
             aria-describedby={showEgress ? 'pos-egress-legend pos-egress-status' : undefined}
@@ -1102,33 +1127,31 @@ export function PosSeatMap({
               {stage ? (
                 <g pointerEvents="none">
                   {(() => {
-                    // Un escenario con la proporción de uno de verdad: la altura sale del ancho, no de un número fijo.
+                    // Maqueta: un rectángulo redondeado oscuro con «Escenario» en letra de 16, pegado a la primera fila.
                     const base = stage.y + (stage.depth ?? 60);
-                    const alto = Math.min(stage.depth ?? 60, Math.max(60, stage.width * 0.2));
-                    const curva = Math.max(24, stage.width * 0.045);
-                    // 14 px en pantalla a cualquier acercamiento (antes se topaba en 34 unidades: 6 px con el recinto entero).
-                    const px = Math.min(14 / scale, stage.width * 0.09);
+                    const alto = 28 / scale;
+                    const ancho = Math.min(stage.width, 200 / scale);
+                    const cx = stage.x + stage.width / 2;
                     return (
                       <>
-                        <path
-                          d={`M${stage.x + stage.width * 0.08},${base - alto} h${stage.width * 0.84} l${stage.width * 0.08},${alto} q${-stage.width * 0.5},${curva} ${-stage.width},0 z`}
-                          fill="url(#pos-stage)"
-                        />
-                        <path
-                          d={`M${stage.x},${base} q${stage.width * 0.5},${curva} ${stage.width},0`}
-                          className={styles.stageEdge}
-                          fill="none"
+                        <rect
+                          x={cx - ancho / 2}
+                          y={base - alto}
+                          width={ancho}
+                          height={alto}
+                          rx={8 / scale}
+                          className={styles.stageCaja}
+                          strokeWidth={1 / scale}
                         />
                         <text
-                          x={stage.x + stage.width / 2}
-                          y={base - alto * 0.5}
+                          x={cx}
+                          y={base - alto / 2}
                           textAnchor="middle"
                           dominantBaseline="central"
                           className={styles.stageTx}
-                          fontSize={px}
-                          letterSpacing={px * 0.4}
+                          fontSize={16 / scale}
                         >
-                          ESCENARIO
+                          Escenario
                         </text>
                       </>
                     );
@@ -1460,63 +1483,79 @@ export function PosSeatMap({
                     );
                   })
                 : null}
-              {map.sections.map((sec) => {
-                if (focusSet) return null;
-                if (!sec.seats.length) return null;
-                if (levelFilter !== 'ALL' && (sec.levelId ?? '') !== levelFilter) return null;
-                let minX = Infinity;
-                let maxX = -Infinity;
-                let minY = Infinity;
-                for (const s of sec.seats) {
-                  if (s.x < minX) minX = s.x;
-                  if (s.x > maxX) maxX = s.x;
-                  if (s.y < minY) minY = s.y;
-                }
-                // 16 px en pantalla; solo si el nombre cabe en lo ancho de su sección (si no, se lee al acercar).
-                const ancho = (maxX - minX) * scale;
-                // Al acercar a una zona mandan las letras de fila: el nombre de la sección quedaba impreso sobre las
-                // butacas y parecía la zona elegida (revisión a ojo 24-12).
-                if (ancho < sec.name.length * 9 || scale >= 0.9) return null;
-                // Nunca encima del escenario («VIP» pisaba «ESCENARIO»).
-                if (stage) {
-                  const cx = (minX + maxX) / 2;
-                  const yTx = minY - 16 / scale;
-                  const medioU = (sec.name.length * 4.6) / scale;
-                  const fondo = stage.y + (stage.depth ?? 60) + Math.max(24, stage.width * 0.045);
-                  if (
-                    yTx - 16 / scale < fondo &&
-                    cx + medioU > stage.x &&
-                    cx - medioU < stage.x + stage.width
-                  )
-                    return null;
-                }
-                // Nunca medio nombre contra la orilla del recuadro: si no cabe entero a la vista, no se pinta.
+              {(() => {
+                // Maqueta: el nombre al centro de su sección, sobre una píldora oscura; ninguno se encima con otro,
+                // con el globo de lo elegido ni con la orilla del recuadro.
+                if (focusSet || scale >= 0.9) return null;
                 const vpEl = viewportRef.current;
-                if (vpEl) {
-                  const sx = ((minX + maxX) / 2) * scale + tx;
-                  const sy = minY * scale + ty - 16;
-                  const medio = sec.name.length * 4.6;
+                const puestos: { x: number; y: number; w: number }[] = [];
+                if (globo && halos.n > 0 && halos.globo) {
+                  puestos.push({
+                    x: halos.mx * scale + tx,
+                    y: halos.my * scale + ty - 30,
+                    w: halos.globo.length * 8.6 + 40,
+                  });
+                  // Y los discos de lo elegido.
+                  for (const id of selected) {
+                    const st = seatById.get(id);
+                    if (st) puestos.push({ x: st.x * scale + tx, y: st.y * scale + ty, w: 30 });
+                  }
+                }
+                return map.sections.map((sec) => {
+                  if (!sec.seats.length) return null;
+                  if (levelFilter !== 'ALL' && (sec.levelId ?? '') !== levelFilter) return null;
+                  let sx = 0;
+                  let sy = 0;
+                  for (const st of sec.seats) {
+                    sx += st.x;
+                    sy += st.y;
+                  }
+                  const cx = sx / sec.seats.length;
+                  const cy = sy / sec.seats.length;
+                  const w = sec.name.length * 8.4 + 22;
+                  const px = cx * scale + tx;
+                  const choca = (y: number) =>
+                    puestos.some(
+                      (o) => Math.abs(o.x - px) < (o.w + w) / 2 + 6 && Math.abs(o.y - y) < 32
+                    );
+                  // Reubicar antes que ocultar: si choca, se corre media fila arriba o abajo dentro de su sección.
+                  const dy = [0, 26, -26, 40, -40, 56, 72].find((d) => !choca(cy * scale + ty + d));
+                  if (dy == null) return null;
+                  const py = cy * scale + ty + dy;
                   if (
-                    sx - medio < 4 ||
-                    sx + medio > vpEl.clientWidth - 4 ||
-                    sy < 14 ||
-                    sy > vpEl.clientHeight
+                    vpEl &&
+                    (px - w / 2 < 4 ||
+                      px + w / 2 > vpEl.clientWidth - 4 ||
+                      py < 16 ||
+                      py > vpEl.clientHeight - 16)
                   )
                     return null;
-                }
-                return (
-                  <text
-                    key={sec.id}
-                    x={(minX + maxX) / 2}
-                    y={minY - 16 / scale}
-                    textAnchor="middle"
-                    className={styles.sectionLabel}
-                    fontSize={16 / scale}
-                  >
-                    {sec.name}
-                  </text>
-                );
-              })}
+                  puestos.push({ x: px, y: py, w });
+                  const yy = cy + dy / scale;
+                  return (
+                    <g key={sec.id} pointerEvents="none">
+                      <rect
+                        x={cx - w / 2 / scale}
+                        y={yy - 14 / scale}
+                        width={w / scale}
+                        height={28 / scale}
+                        rx={14 / scale}
+                        className={styles.pastilla}
+                      />
+                      <text
+                        x={cx}
+                        y={yy}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        className={styles.pastillaTx}
+                        fontSize={16 / scale}
+                      >
+                        {sec.name}
+                      </text>
+                    </g>
+                  );
+                });
+              })()}
               {/* Letras de fila: todas cuando cada fila ocupa lo bastante en pantalla; si no, solo las de lo elegido. */}
               {rowLabels.map((r) => {
                 if (levelFilter !== 'ALL' && (r.levelId ?? '') !== levelFilter) return null;
@@ -1525,6 +1564,8 @@ export function PosSeatMap({
                 // Con una zona abierta: todas las letras de esa zona y ninguna de las demás.
                 if (enFoco === false) return null;
                 if (enFoco == null && !on && scale < 0.9) return null;
+                // Recinto entero con globo («Fila A · 13 y 14»): el globo ya dice la fila (maqueta).
+                if (enFoco == null && globo && halos.n > 0 && scale < 0.9) return null;
                 if (enFoco && scale * R * 2 < 9) return null;
                 // Maqueta: la letra a la altura de la butaca del extremo, hacia afuera en horizontal.
                 const d = R + 13 / scale;
@@ -1545,8 +1586,38 @@ export function PosSeatMap({
                 );
               })}
 
+              {scale * R < 9
+                ? selected.map((id) => {
+                    const st = seatById.get(id);
+                    if (!st) return null;
+                    const rr = 9 / scale;
+                    return (
+                      <g key={`grande-${id}`} pointerEvents="none" aria-hidden="true">
+                        <circle
+                          cx={st.x}
+                          cy={st.y}
+                          r={rr + 2.4 / scale}
+                          className={styles.aro}
+                          strokeWidth={2 / scale}
+                        />
+                        <circle
+                          cx={st.x}
+                          cy={st.y}
+                          r={rr}
+                          className={styles.sel}
+                          strokeWidth={1.4 / scale}
+                        />
+                      </g>
+                    );
+                  })
+                : null}
               {globo && halos.n > 0 && halos.globo ? (
-                <Globo x={halos.mx} y={halos.my - 12} texto={halos.globo} scale={scale} />
+                <Globo
+                  x={halos.mx}
+                  y={halos.my - (scale * R < 9 ? 12 / scale : 12)}
+                  texto={halos.globo}
+                  scale={scale}
+                />
               ) : null}
             </g>
           </svg>
