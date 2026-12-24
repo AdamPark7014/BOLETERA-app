@@ -79,3 +79,15 @@
     padding: 20px 16px 96px;
   }
 }
+
+// Párrafos a un ancho cómodo de lectura: 58ch de Geist dan ≈70 caracteres por línea (el «0» es más ancho que el promedio).
+.pagina p {
+  max-width: 58ch;
+}
+
+// Tableta vertical: con dos columnas, la última tarjeta impar ocupa el renglón completo (no queda sola con un hueco).
+@media (min-width: 721px) and (max-width: 900px) {
+  .columnaAncha ul > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}

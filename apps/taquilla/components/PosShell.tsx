@@ -148,14 +148,17 @@ export function PosShell({
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key !== 'Escape') return;
+      // En captura: la puerta escucha Esc para su propio paso y se quedaba con la tecla antes que el menú.
+      e.stopPropagation();
+      setMenuOpen(false);
     };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     // Con el menú abierto, la pantalla de atrás no se desplaza.
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
       document.body.style.overflow = prev;
     };
   }, [menuOpen]);

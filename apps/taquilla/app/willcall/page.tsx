@@ -201,11 +201,16 @@ export default function WillcallPage() {
               <p className={styles.note}>Ninguna compra coincide con esa búsqueda.</p>
             ) : null}
 
-            {pending ? (
+            {/* El renglón existe desde el inicio: al llegar la lista no empuja lo de abajo. */}
+            {searched ? null : (
               <p className={styles.note}>
-                {rows.length === 0 ? 'No hay boletos por entregar.' : 'Por entregar'}
+                {!pending
+                  ? 'Cargando lo pendiente…'
+                  : rows.length === 0
+                    ? 'No hay boletos por entregar.'
+                    : 'Por entregar'}
               </p>
-            ) : null}
+            )}
 
             <ul className={styles.list}>
               {rows.map((r) => (

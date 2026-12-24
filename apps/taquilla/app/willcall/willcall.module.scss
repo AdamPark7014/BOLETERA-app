@@ -198,3 +198,14 @@
     color: var(--tone-violet);
   }
 }
+
+/* Una columna (tableta vertical): la lista tiene alto fijo y se desliza por dentro, así el panel de entrega no
+   brinca cuando llegan las compras (CLS 0.21 a 820). */
+@media (min-width: 721px) and (max-width: 960px) {
+  .list {
+    height: min(46vh, 520px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
