@@ -543,9 +543,7 @@ function CobroAbierto(p: CobroProps) {
         ) : null}
 
         <div className={s.ultimas}>
-          <span>
-            {p.ultimaVenta ? `Última venta: ${p.ultimaVenta}` : 'Sin ventas en este turno'}
-          </span>
+          <span>{p.ultimaVenta ? `Última venta: ${p.ultimaVenta}` : 'Aún sin ventas'}</span>
           <a href="/buscar">Últimas ventas ›</a>
         </div>
 

@@ -7,7 +7,7 @@
   grid-template-columns: minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
-  min-height: 600px;
+  min-height: 560px;
   // Monitores muy anchos: el contenido se queda en 2,200 px, centrado; el resto es fondo.
   padding-inline: max(0px, calc((100vw - 2200px) / 2));
   background: var(--v4-bg);
@@ -416,7 +416,7 @@
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1023px) {
   .app {
     height: auto;
     min-height: 100dvh;
@@ -582,7 +582,7 @@
 .findCorto {
   display: flex;
 
-  @media (max-width: 1180px) {
+  @media (max-width: 1023px) {
     display: none;
   }
 }
@@ -1123,7 +1123,7 @@
   }
 }
 
-@media (max-width: 1180px) {
+@media (max-width: 1023px) {
   .app.app .evt > .evtLugar {
     display: none;
   }

@@ -1648,7 +1648,11 @@ export function PosSeatMap({
                     const w = Math.max(60, halos.globo.length * 7.4 + 20) * k;
                     // ¿La píldora de arriba pisaría la caja de «Escenario»? Entonces va debajo de lo elegido.
                     let abajo = false;
-                    if (stage && Number.isFinite(primeraFilaY)) {
+                    if (
+                      stage &&
+                      Number.isFinite(primeraFilaY) &&
+                      (viewportRef.current?.clientWidth ?? 999) < 600
+                    ) {
                       const base = Math.max(
                         stage.y + (stage.depth ?? 60),
                         primeraFilaY - R - 12 / scale
