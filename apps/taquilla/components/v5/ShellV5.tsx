@@ -15,12 +15,15 @@ import type { ShiftInfo } from './shift-context';
 import { TEMA_KEY } from './tema-key';
 import s from './ShellV5.module.scss';
 
-/** Tema de la venta: Marfil por omisión (Adam, 20-12); el elegido se guarda en esta caja. */
+/**
+ * Tema de la venta: oscuro por omisión desde la maqueta aprobada del 24-12 (taquilla.html: sala negra con el plano al
+ * frente). Quien eligió «Clara» en esta caja la conserva.
+ */
 function useTema() {
-  const [tema, setTema] = useState<V4Theme>('light');
+  const [tema, setTema] = useState<V4Theme>('dark');
   useEffect(() => {
     try {
-      if (window.localStorage.getItem(TEMA_KEY) === 'dark') setTema('dark');
+      if (window.localStorage.getItem(TEMA_KEY) === 'light') setTema('light');
     } catch {
       /* sin almacenamiento: vale solo en esta pestaña */
     }
@@ -45,6 +48,9 @@ export type MenuItemV5 = {
 
 export type HintV5 = { keys: string[]; label: string; range?: boolean };
 
+/** La función que se vende, arriba a la izquierda (maqueta 24-12): tocarla abre la lista para cambiarla. */
+export type EventoBarraV5 = { titulo: string; detalle: string; onCambiar: () => void };
+
 export type ShellV5Props = {
   /** Matiz del arte del evento en pantalla (0–359); null = el respaldo de la pantalla. */
   eventHue: number | null;
@@ -65,6 +71,8 @@ export type ShellV5Props = {
   hotkeysEnabled: boolean;
   hints: HintV5[];
   footNote?: string;
+  /** Con función elegida, su píldora sustituye al nombre de la taquilla en la barra. */
+  evento?: EventoBarraV5 | null;
   children: ReactNode;
   overlay?: ReactNode;
 };
@@ -103,6 +111,7 @@ export function ShellV5({
   hotkeysEnabled,
   hints,
   footNote,
+  evento,
   children,
   overlay,
 }: ShellV5Props) {
@@ -128,17 +137,46 @@ export function ShellV5({
         >
           <V4Logo size={30} />
         </Link>
-        <span className={s.sep} aria-hidden="true" />
-        <div className={s.where}>
-          <b title={`Taquilla · ${orgName || 'Black Ticket'}`}>
-            Taquilla · {orgName || 'Black Ticket'}
-          </b>
-          <span title={terminalLabel}>{terminalLabel}</span>
-        </div>
+        {evento ? (
+          <button
+            type="button"
+            className={s.evt}
+            onClick={evento.onCambiar}
+            title={`${evento.titulo} · ${evento.detalle}. Tocar para cambiar de función`}
+          >
+            <b>{evento.titulo}</b>
+            <span>{evento.detalle}</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="m6 9 6 6 6-6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span className={s.srOnly}>Cambiar de función</span>
+          </button>
+        ) : (
+          <>
+            <span className={s.sep} aria-hidden="true" />
+            <div className={s.where}>
+              <b title={`Taquilla · ${orgName || 'Black Ticket'}`}>
+                Taquilla · {orgName || 'Black Ticket'}
+              </b>
+              <span title={terminalLabel}>{terminalLabel}</span>
+            </div>
+          </>
+        )}
         {isDoorRole ? null : (
-          <Link href="/buscar" className={s.find} aria-label="Buscar boleto, orden o folio (F3)">
+          <Link
+            href="/buscar"
+            className={evento ? `${s.find} ${s.findCorto}` : s.find}
+            aria-label="Buscar boleto, orden o folio (F3)"
+          >
             <IconoV5 id="buscar" size={22} />
-            <span>Buscar boleto, orden o folio</span>
+            <span>{evento ? 'Buscar' : 'Buscar boleto, orden o folio'}</span>
             <kbd>F3</kbd>
           </Link>
         )}

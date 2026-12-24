@@ -51,8 +51,11 @@ export function SalaV5({
   onChip,
   modo,
   barra,
+  sinTitulo = false,
   children,
 }: {
+  /** La función ya va en la barra superior (maqueta 24-12): sin cabecera, solo las zonas y el modo. */
+  sinTitulo?: boolean;
   titulo: string;
   detalle: string;
   chips: ChipV5[];
@@ -64,12 +67,20 @@ export function SalaV5({
 }) {
   const tira = chips.length > 4;
   return (
-    <section className={s.sala} aria-label="Sala: elige tus lugares">
+    <section
+      className={s.sala}
+      aria-label="Sala: elige tus lugares"
+      data-sin-titulo={sinTitulo ? '' : undefined}
+    >
       <div className={s.saH}>
-        <div>
-          <h2>{titulo}</h2>
-          <small>{detalle}</small>
-        </div>
+        {sinTitulo ? (
+          <h2 className={s.srOnly}>{`${titulo}. ${detalle}`}</h2>
+        ) : (
+          <div>
+            <h2>{titulo}</h2>
+            <small>{detalle}</small>
+          </div>
+        )}
         <div className={s.saR}>
           {modo ? (
             <div className={s.modo} role="group" aria-label="Cómo elegir">

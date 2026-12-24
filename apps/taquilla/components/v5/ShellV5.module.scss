@@ -491,3 +491,124 @@
     transition: none !important;
   }
 }
+
+// ---------------------------------------------------------------- función en la barra (maqueta 24-12)
+
+// La función que se vende como píldora: título, fecha y recinto; tocarla abre la lista para cambiarla.
+.evt {
+  flex: 0 1 560px;
+  min-width: 0;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: 8px;
+  padding: 0 14px 0 18px;
+  border-radius: var(--v4-r-sm);
+  border: 1px solid var(--v4-line);
+  background: var(--v4-card-2);
+  color: var(--v4-tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--v4-t-1),
+    background var(--v4-t-1);
+
+  b {
+    flex: none;
+    max-width: 52%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15.5px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  > span:not(.srOnly) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+    color: var(--v4-tx-3);
+  }
+
+  svg {
+    flex: none;
+    margin-left: auto;
+    color: var(--v4-tx-3);
+  }
+
+  &:hover {
+    border-color: var(--v4-line-2);
+    background: var(--v4-sunk);
+  }
+
+  &:active {
+    transform: translateY(1px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 1280px) {
+    > span:not(.srOnly) {
+      display: none;
+    }
+  }
+}
+
+// Con la función en la barra, el buscador se queda en su botón: «Buscar F3».
+.findCorto {
+  flex: none;
+  max-width: none;
+  margin-left: auto;
+  background: transparent;
+  border-color: transparent;
+
+  &:hover {
+    background: var(--v4-card-2);
+  }
+
+  + .right {
+    margin-left: 0;
+  }
+}
+
+.findCorto {
+  display: flex;
+
+  @media (max-width: 1180px) {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .evt {
+    height: 42px;
+    margin-left: 0;
+    padding: 0 10px 0 12px;
+
+    b {
+      max-width: none;
+      font-size: 14px;
+    }
+  }
+}
+
+// Con la píldora de la función, el nombre de quien cobra cede su lugar (queda su inicial y el menú).
+@media (max-width: 1500px) {
+  .evt ~ .right .sellerText {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .evt ~ .right .shift {
+    display: none;
+  }
+}

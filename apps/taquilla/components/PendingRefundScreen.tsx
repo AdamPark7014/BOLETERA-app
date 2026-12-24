@@ -26,9 +26,9 @@ const READ_GUARD_MS = 800;
 
 function savedTheme(): V4Theme {
   try {
-    return window.localStorage.getItem(TEMA_KEY) === 'dark' ? 'dark' : 'light';
+    return window.localStorage.getItem(TEMA_KEY) === 'light' ? 'light' : 'dark';
   } catch {
-    return 'light';
+    return 'dark';
   }
 }
 

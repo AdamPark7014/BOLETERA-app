@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 24-12-2026 ~19:30 UTC — Taquilla: venta con el diseño de la maqueta aprobada (claude-code, sin publicar)
+
+- Base: maqueta `propuesta-taquilla/taquilla.html` (Adam, 24-12 13:05 «Sí, programa las tres»). Solo presentación y un arreglo de flujo; la lógica de cobro no cambia.
+- Tema oscuro por omisión (quien eligió «Clara» la conserva). Con función elegida: la lista se va, la función queda como píldora en la barra (tocarla = cambiar), «Buscar F3» corto, el plano a sangre y el cobro como columna fija de 404 px.
+- Cobro: «Esta venta», un solo siguiente paso en lugar de 3 pasos, descuento en un renglón con «PIN de gerente», formas de pago 2×2 de texto con su tecla, botón «Cobrar» dorado (también en la barra del teléfono); teclado numérico solo en pantallas táctiles.
+- Zonas en píldoras con precio y libres; el modo plano / mejor disponible arriba a la derecha.
+- Arreglo: «Mejor disponible» apartaba lugares y se quedaba en «Elige una sección»; ahora pasa al cobro. Plural «1 lugar apartado».
+- Venta cobrada con palomita verde, alineada a la izquierda. Carteles que no cargan ya no muestran ícono roto (y `/media/...` se pide al origen del API).
+- Probado en local (API Node + taquilla 3002): venta de punta a punta con $1,000 y cambio $310; pruebas de la taquilla 59/59, tsc 0.
+- Pendiente: corte de caja con el mismo estilo, capataz 10/10, publicar con el sí de Adam.
+
 ## 24-12-2026 ~18:30 UTC — Tienda: foto del escenario precargada, barra dorada y fondo marfil (claude-code, sin publicar)
 
 - Pedido del coordinador tras revisar 970d9f16 en vivo (no es aprobación de Adam; sin publicar: el permiso de Adam fue «Sí, solo esta vez»).

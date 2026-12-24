@@ -35,6 +35,8 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v
 export function cartelDe(e: FuncionV5): string {
   const jpg = e.artwork?.variants?.card?.clean?.jpg;
   if (jpg) return `${API_BASE}${jpg}${jpg.includes('?') ? '' : '?w=320'}`;
+  // `/media/...` lo sirve el API (la tienda lo reenvía); en la caja se pide a su origen, no al de la taquilla.
+  if (e.image?.startsWith('/media/')) return `${API_BASE.replace(/\/api\/v1\/?$/, '')}${e.image}`;
   if (e.image) return e.image;
   return stockImageForCategory(e.category, e.title);
 }
@@ -74,7 +76,16 @@ function Tarjeta({
     >
       <span className={s.fnImg} aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element -- cartel del catálogo, sin optimizador en la caja */}
-        <img src={cartelDe(e)} alt="" loading="lazy" decoding="async" />
+        <img
+          src={cartelDe(e)}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          // Sin cartel (ruta de la tienda o sin red): queda el degradado del tono del evento, no un ícono roto.
+          onError={(ev) => {
+            ev.currentTarget.dataset.fallo = '';
+          }}
+        />
       </span>
       <span className={s.fnTxt}>
         <b>{e.title}</b>

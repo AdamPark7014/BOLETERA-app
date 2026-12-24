@@ -19,7 +19,7 @@ import { HotkeyBar } from './HotkeyBar';
 import { NetStatus, useOpsStatus } from './NetStatus';
 import styles from './PosShell.module.scss';
 import { IconTile } from './Glyph';
-import { ShellV5, type HintV5, type MenuItemV5 } from './v5/ShellV5';
+import { ShellV5, type EventoBarraV5, type HintV5, type MenuItemV5 } from './v5/ShellV5';
 import { ShiftContext, type ShiftInfo } from './v5/shift-context';
 
 // Cada pantalla con su icono y su color (16-12: el menú era una lista gris de textos).
@@ -94,6 +94,7 @@ export function PosShell({
   eventHue = null,
   hints = [],
   footNote,
+  evento,
 }: {
   title: string;
   eyebrow?: string;
@@ -120,6 +121,8 @@ export function PosShell({
   /** Solo v5: atajos de la barra inferior. */
   hints?: HintV5[];
   footNote?: string;
+  /** Solo v5: la función que se vende, como píldora en la barra superior. */
+  evento?: EventoBarraV5 | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -437,6 +440,7 @@ export function PosShell({
           hotkeysEnabled={hotkeysEnabled}
           hints={hints}
           footNote={footNote}
+          evento={evento}
           overlay={paletteNode}
         >
           {isDoorRole && pathname !== '/acceso' ? null : children}

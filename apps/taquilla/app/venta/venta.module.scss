@@ -2568,3 +2568,297 @@ $champana-2: #e3cfa9;
     transition: none !important;
   }
 }
+
+// =============================================================================================================
+// Taquilla 24-12 (maqueta aprobada propuesta-taquilla/taquilla.html): con la función elegida, el plano a sangre y el
+// cobro como columna fija a la derecha; zonas en píldoras; formas de pago como botones de texto con su tecla; un solo
+// botón dorado. Va al final a propósito: manda sobre las reglas de arriba solo cuando hay función (`data-con-funcion`).
+// =============================================================================================================
+
+.siguiente {
+  margin: 10px 22px 4px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--v4-tx-3);
+}
+
+.pmTx {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+// Formas de pago: 2 × 2, texto a la izquierda y la tecla en su recuadro a la derecha (sin íconos de colores).
+.pm {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  button {
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 14px 0 16px;
+    font-size: 16px;
+    font-weight: 650;
+    color: var(--v4-tx);
+    background: var(--v4-card-2);
+    border-color: var(--v4-line);
+
+    &:hover {
+      transform: none;
+      border-color: var(--v4-line-2);
+    }
+
+    &:active {
+      transform: scale(0.98);
+    }
+
+    .k {
+      position: static;
+      min-width: 24px;
+      height: 24px;
+      display: inline-grid;
+      place-items: center;
+      padding: 0 6px;
+      border-radius: 7px;
+      border: 1px solid var(--v4-line-2);
+      font: 500 11px var(--v4-f-mono);
+      color: var(--v4-tx-3);
+    }
+
+    .lk {
+      position: static;
+    }
+  }
+
+  button[aria-checked='true'] {
+    background: color-mix(in srgb, var(--v4-gold) 14%, var(--v4-card));
+    border-color: var(--v4-gold);
+    color: var(--v4-gold-hi, var(--v4-gold));
+    box-shadow: none;
+
+    .k {
+      color: inherit;
+      border-color: color-mix(in srgb, var(--v4-gold) 55%, transparent);
+    }
+  }
+}
+
+// «Descuento o código» en un renglón con la nota del PIN a la derecha.
+.dscBtn {
+  min-height: 44px;
+
+  > small {
+    margin-left: auto;
+    font-size: 12.5px;
+    color: var(--v4-tx-4, var(--v4-tx-3));
+  }
+
+  &:hover > span {
+    text-decoration: underline;
+  }
+}
+
+.dsc {
+  margin: 0;
+  padding: 4px 22px;
+  border-top: 1px solid var(--v4-line);
+  border-bottom: 1px solid var(--v4-line);
+}
+
+// El botón de la venta es dorado, como en la tienda: una sola acción principal.
+.cobrar:not(:disabled) {
+  background: linear-gradient(180deg, #f2dc9e 0%, #d9b56a 100%);
+  color: #1a1408;
+  border-color: transparent;
+  box-shadow: 0 18px 34px -18px rgba(217, 181, 106, 0.75);
+
+  &:hover {
+    filter: brightness(1.04);
+  }
+}
+
+// Con mouse y teclado el teclado numérico sobra (se escribe en «Recibido»); en pantallas táctiles se queda.
+@media (pointer: fine) and (min-width: 1181px) {
+  .kp {
+    display: none;
+  }
+}
+
+@media (min-width: 1181px) {
+  .venta[data-con-funcion] .cuerpo {
+    grid-template-columns: minmax(0, 1fr) 404px;
+    gap: 0;
+    padding: 0;
+  }
+
+  // La sala deja de ser tarjeta: el plano llena la pantalla de borde a borde, sobre el fondo de la caja.
+  .venta[data-con-funcion] .sala {
+    gap: 10px;
+    padding: 16px 20px 14px;
+    border-radius: 0;
+    box-shadow: none;
+    background: radial-gradient(80% 70% at 50% 45%, hsl(var(--v4-ev-h) 40% 11%) 0%, #08080a 70%);
+
+    &::before {
+      display: none;
+    }
+  }
+
+  .venta[data-con-funcion] .co {
+    border-radius: 0;
+    border: 0;
+    border-left: 1px solid var(--v4-line);
+    box-shadow: none;
+  }
+}
+
+// Sala sin cabecera: el modo (plano / mejor disponible) se queda a la derecha de las zonas.
+.sala[data-sin-titulo] {
+  .saH {
+    position: absolute;
+    top: 16px;
+    right: 20px;
+    z-index: 2;
+  }
+
+  .zc {
+    padding-right: 300px;
+  }
+}
+
+// Zonas en píldoras: nombre, precio y libres en una línea (maqueta: «VIP 407»).
+.venta[data-con-funcion] {
+  .zc,
+  .zcTira {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin: 0;
+    padding: 2px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  .zc > button {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 999px;
+
+    &:hover:not(:disabled) {
+      transform: none;
+    }
+
+    .nm {
+      font-size: 14.5px;
+      color: #fff;
+
+      kbd {
+        margin-left: 2px;
+      }
+    }
+
+    .pr {
+      margin: 0;
+      font: 650 14.5px var(--v4-f-text);
+      letter-spacing: 0;
+      color: $champana;
+
+      small {
+        font-size: 12px;
+      }
+    }
+
+    .fr {
+      font-size: 13.5px;
+    }
+  }
+
+  .zc > button[aria-pressed='true'] {
+    box-shadow: none;
+  }
+}
+
+// El modo (plano / mejor disponible) va encima a la derecha: las zonas le dejan su lugar.
+.venta[data-con-funcion] .sala[data-sin-titulo] .zc {
+  // margen, no relleno: en una tira que se desliza el relleno solo alarga el final y las píldoras pasaban por debajo.
+  margin-right: 296px;
+
+  @media (max-width: 720px) {
+    margin-right: 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .sala[data-sin-titulo] .saH {
+    position: static;
+  }
+}
+
+// La tira de zonas se desvanece al borde: se lee que hay más hacia la derecha, sin cortar una píldora a la mitad.
+.venta[data-con-funcion] .zcTira {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+}
+
+// El aviso corto sale abajo, sobre el plano: arriba tapaba las zonas y el modo.
+.toast {
+  top: auto;
+  bottom: 150px;
+
+  @media (min-width: 1181px) {
+    left: calc(50% - 202px);
+  }
+}
+
+// «Mejor disponible»: el aviso y su botón al centro de la sala, no pegados arriba con el resto vacío.
+.venta[data-con-funcion] .saPanel:has(> .mejor) {
+  display: grid;
+  place-items: center;
+}
+
+.venta[data-con-funcion] .mejor {
+  width: min(520px, 100%);
+  gap: 16px;
+  padding: 30px 28px;
+}
+
+// Venta cobrada: a la izquierda como en la maqueta y con palomita verde (el cambio grande ya va en el recibo de la sala).
+.hecho {
+  justify-items: start;
+  text-align: left;
+  padding-top: 28px;
+
+  .ok {
+    background: color-mix(in srgb, #3ccf8e 16%, transparent);
+    color: #3ccf8e;
+    box-shadow: none;
+  }
+}
+
+// Barra fija del teléfono: el mismo botón dorado.
+.bar button:not(:disabled):last-child {
+  background: linear-gradient(180deg, #f2dc9e 0%, #d9b56a 100%);
+  color: #1a1408;
+  border-color: transparent;
+}
+
+// En pantallas táctiles la tecla F de cada billete no sirve: solo el monto.
+@media (pointer: coarse) {
+  .bl button small {
+    display: none;
+  }
+}
+
+.fnImg img[data-fallo] {
+  visibility: hidden;
+}

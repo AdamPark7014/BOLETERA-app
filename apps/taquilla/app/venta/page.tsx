@@ -1685,7 +1685,10 @@ function VentaFlow() {
       });
       setHoldIds(hold.holdIds);
       setHoldExpiresAt(new Date(hold.expiresAt).getTime());
-      showToast(`${hold.holdIds.length} lugares juntos apartados`);
+      // Lo apartado ya es la venta: pasa al cobro (antes se quedaba en «Elige una sección» con los lugares retenidos).
+      if (stage === 'ZONE') goTickets();
+      const n = hold.holdIds.length;
+      showToast(n === 1 ? '1 lugar apartado' : `${n} lugares juntos apartados`);
     } catch (err) {
       if (err instanceof NoShiftError) setNoShift(true);
       showToast(
@@ -1922,6 +1925,9 @@ function VentaFlow() {
               ];
 
   const salaTitulo = event && stage !== 'EVENT' ? (event.venue?.name ?? event.title) : 'Taquilla';
+  // Maqueta 24-12: con la función elegida, la lista se va y la función queda como píldora en la barra; el plano ocupa
+  // todo lo que deja el cobro. Elegir otra función vuelve a mostrar la lista.
+  const conFuncion = Boolean(event) && stage !== 'EVENT';
 
   let centro: ReactNode;
   if (stage === 'EVENT') {
@@ -2015,11 +2021,11 @@ function VentaFlow() {
         <div className={styles.mejor}>
           <p>
             {holdIds.length
-              ? `${holdIds.length} lugares juntos apartados${holdClock ? ` · ${holdClock}` : ''}. Cobra o cambia la cantidad abajo.`
+              ? `${holdIds.length === 1 ? '1 lugar apartado' : `${holdIds.length} lugares juntos apartados`}${holdClock ? ` · ${holdClock}` : ''}. Cobra o cambia la cantidad abajo.`
               : `El sistema aparta ${qty} ${qty === 1 ? 'lugar' : 'lugares juntos'} en la mejor zona disponible. Si prefieres escoger, pasa a «En el plano».`}
           </p>
           <button type="button" onClick={() => void holdBestAvailable()}>
-            Apartar {qty} {qty === 1 ? 'lugar' : 'lugares'} juntos
+            {qty === 1 ? 'Apartar 1 lugar' : `Apartar ${qty} lugares juntos`}
           </button>
         </div>
       </div>
@@ -2039,10 +2045,19 @@ function VentaFlow() {
       hotkeysEnabled={!pendingAuth && !totalAsk}
       variant="v5"
       eventHue={eventHue}
+      evento={
+        conFuncion && event
+          ? {
+              titulo: event.title,
+              detalle: [whenLabel(event), event.venue?.name].filter(Boolean).join(' · '),
+              onCambiar: changeEvent,
+            }
+          : null
+      }
       hints={hints}
       footNote="Cortesía y descuento piden el PIN de un gerente"
     >
-      <div className={styles.venta}>
+      <div className={styles.venta} data-con-funcion={conFuncion ? '' : undefined}>
         {offline || noShift || retryNotice || (hayCobroSinCerrar && !loading) ? (
           <div className={styles.avisos}>
             {offline ? (
@@ -2083,22 +2098,25 @@ function VentaFlow() {
         ) : null}
 
         <div className={styles.cuerpo}>
-          <FuncionesV5
-            events={events}
-            loading={eventsLoading}
-            eligiendo={stage === 'EVENT' || !event}
-            filtradas={filteredEvents}
-            filter={filter}
-            onFilter={setFilter}
-            filterRef={filterRef}
-            selectedId={eventId}
-            onSelect={(row) => selectEvent(row as EventRow)}
-            onCambiar={changeEvent}
-            whenLabel={whenLabel}
-            totalButacas={seatInfo.size || null}
-          />
+          {conFuncion ? null : (
+            <FuncionesV5
+              events={events}
+              loading={eventsLoading}
+              eligiendo={stage === 'EVENT' || !event}
+              filtradas={filteredEvents}
+              filter={filter}
+              onFilter={setFilter}
+              filterRef={filterRef}
+              selectedId={eventId}
+              onSelect={(row) => selectEvent(row as EventRow)}
+              onCambiar={changeEvent}
+              whenLabel={whenLabel}
+              totalButacas={seatInfo.size || null}
+            />
+          )}
 
           <SalaV5
+            sinTitulo={conFuncion}
             titulo={salaTitulo}
             detalle={detalleSala}
             chips={chips}

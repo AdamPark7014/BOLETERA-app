@@ -7,8 +7,6 @@ import { MixedTenderPanel } from '../MixedTenderPanel';
 import type { PosReceipt } from '@/lib/pos';
 import { paymentLabel } from '../PrintableReceipt';
 import { Glifo } from './Glifos';
-import { IconoV5 } from './IconoV5';
-import { ICONO_PAGO } from './iconos';
 import type { Etapa, PayMethod, PosBuyerType } from './tipos-venta';
 import s from '../../app/venta/venta.module.scss';
 import { ajusteCifra } from './venta-helpers';
@@ -117,7 +115,7 @@ export function CobroV5(p: CobroProps) {
     <section className={s.co} aria-label="Cobro" data-etapa={p.etapa}>
       <div className={s.coScroll}>
         <div className={s.coH}>
-          <b>Cobro</b>
+          <b>Esta venta</b>
           <span>
             {p.enVenta && !sinAsientos
               ? `${p.boletos} ${p.boletos === 1 ? 'boleto' : 'boletos'}`
@@ -144,29 +142,12 @@ export function CobroV5(p: CobroProps) {
             ))}
           </div>
         ) : (
-          <ol className={s.pasos} aria-label="Pasos de la venta">
-            {[
-              { key: 'EVENT', n: 1, titulo: 'Función', pista: 'Tócala o usa su número' },
-              { key: 'ZONE', n: 2, titulo: 'Zona o asientos', pista: 'En el plano o en la lista' },
-              { key: 'PAY', n: 3, titulo: 'Cobro', pista: 'Efectivo, terminal o mixto' },
-            ].map((paso) => {
-              const actual = paso.key === (p.etapa === 'ZONE' ? 'ZONE' : 'EVENT');
-              const hecho = paso.key === 'EVENT' && p.etapa === 'ZONE';
-              return (
-                <li
-                  key={paso.key}
-                  className={`${s.paso} ${actual ? s.pasoOn : ''} ${hecho ? s.pasoOk : ''}`}
-                  aria-current={actual ? 'step' : undefined}
-                >
-                  <span className={s.n}>{hecho ? '✓' : paso.n}</span>
-                  <span>
-                    <b>{paso.titulo}</b>
-                    <small>{paso.pista}</small>
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
+          // Un solo siguiente paso, no una lista de tres (maqueta 24-12: el panel dice qué hacer ahora).
+          <p className={s.siguiente} aria-live="polite">
+            {p.etapa === 'ZONE'
+              ? 'Toca butacas en el plano o elige una zona arriba.'
+              : 'Elige la función en la lista o con su número.'}
+          </p>
         )}
 
         {p.enVenta && p.tipos.length > 0 && p.boletos > 0 && p.metodo !== 'COMP' ? (
@@ -222,31 +203,6 @@ export function CobroV5(p: CobroProps) {
           <b data-cifra={ajusteCifra(formatTicketAmount(p.due), 10)}>{formatTicketAmount(p.due)}</b>
         </div>
 
-        <div className={s.pm} role="radiogroup" aria-label="Forma de pago">
-          {METODOS.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="radio"
-              aria-checked={p.metodo === m.id}
-              onClick={() => p.onMetodo(m.id)}
-            >
-              <span className={s.k} aria-hidden="true">
-                {m.tecla}
-              </span>
-              {m.id === 'COMP' && !p.autorizada ? (
-                <span className={s.lk} title="Pide el PIN de un gerente">
-                  <Glifo nombre="candado" size={12} />
-                </span>
-              ) : null}
-              <span className={s.tile}>
-                <IconoV5 id={ICONO_PAGO[m.id]} size={28} />
-              </span>
-              {m.label}
-            </button>
-          ))}
-        </div>
-
         {p.descuentoAbierto ? (
           <label className={`${s.campo} ${s.bloque}`}>
             <small>Código de descuento</small>
@@ -259,10 +215,9 @@ export function CobroV5(p: CobroProps) {
         ) : (
           <div className={s.dsc}>
             <button type="button" className={s.dscBtn} onClick={p.onDescuento}>
-              <Glifo nombre="candado" size={14} />
-              <span>
-                Descuento o código: <b>lo desbloquea un gerente</b>
-              </span>
+              <Glifo nombre="candado" size={15} />
+              <span>Descuento o código</span>
+              <small>PIN de gerente</small>
             </button>
             {p.enVenta ? (
               <button
@@ -312,6 +267,30 @@ export function CobroV5(p: CobroProps) {
             </label>
           </div>
         ) : null}
+
+        <div className={s.pm} role="radiogroup" aria-label="Forma de pago">
+          {METODOS.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={p.metodo === m.id}
+              onClick={() => p.onMetodo(m.id)}
+            >
+              <span className={s.pmTx}>
+                {m.label}
+                {m.id === 'COMP' && !p.autorizada ? (
+                  <span className={s.lk} title="Pide el PIN de un gerente">
+                    <Glifo nombre="candado" size={13} />
+                  </span>
+                ) : null}
+              </span>
+              <span className={s.k} aria-hidden="true">
+                {m.tecla}
+              </span>
+            </button>
+          ))}
+        </div>
 
         {p.metodo === 'MIXED' && p.enVenta ? (
           <MixedTenderPanel
@@ -475,7 +454,16 @@ function HechoV5(p: CobroProps) {
     <section className={s.co} aria-label="Venta cobrada" data-done="true">
       <div className={s.hecho}>
         <span className={s.ok}>
-          <Glifo nombre="boleto" size={26} />
+          <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="m5 12.5 4.2 4.2L19 7"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </span>
         <h3>Venta cobrada</h3>
         <span className={s.folio}>{r?.receiptNumber ?? p.folio}</span>
