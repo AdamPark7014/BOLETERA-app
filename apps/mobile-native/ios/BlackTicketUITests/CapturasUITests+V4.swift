@@ -241,7 +241,6 @@ extension CapturasUITests {
             volver()
             return
         }
-        desplazar(0.5)
         pausa(1)
         capturar("v4-evento-fechas", nota: "Elige tu fecha: la actual con contorno, las otras con su recinto y marca")
         let ultima = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Última fecha")).firstMatch
@@ -249,7 +248,6 @@ extension CapturasUITests {
             ultima.tap()
             pausa(3)
             if desplazarHasta(app.staticTexts["Elige tu fecha"], maximo: 6) {
-                desplazar(0.5)
                 pausa(1)
                 capturar("v4-evento-fechas-otra", nota: "la ficha de la última fecha, con esa marcada")
             } else {

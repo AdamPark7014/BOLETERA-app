@@ -629,6 +629,13 @@ def comprador(p: Pantalla) -> None:
         p.buscar_bajando(["Elige tu fecha"], max_pasos=5)
         p.captura("ficha-varias-fechas", ["Elige tu fecha"], t=15, extra_espera=1.5)
         p.volcar()
+        # La tercera tarjeta queda fuera, a la derecha: se desliza la fila de fechas hacia la izquierda.
+        fila = p.buscar("Elige tu fecha")
+        if fila:
+            y = fila[0].t + int(p.H * 0.08)
+            sh(f"input swipe {int(p.W * 0.85)} {y} {int(p.W * 0.15)} {y} 500")
+            time.sleep(1.2)
+            p.volcar()
         if p.tocar_si_hay("Última fecha", ymin=0.12):
             time.sleep(2)
             p.buscar_bajando(["Elige tu fecha"], max_pasos=5)
