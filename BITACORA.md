@@ -3,6 +3,21 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 24-12-2026, 13:40–15:25 UTC (claude-code) — Taquilla: tercera vuelta a ojo, nada publicado
+
+- **Qué cambió** (repo BOLETERA-app, `apps/taquilla`, commits 6d3b83da, d559f2b3, a195d374, e73fce1d en main):
+  - Plano negro con butacas doradas (vendidas gris, elegidas blanco), letras de fila en oro, números al acercar, «Vistas» agrupa niveles/precio/3D.
+  - «Mejor disponible» deja el plano a la vista, marca el lugar apartado y dice «Se asignan <sección> · Fila A · asiento N» (el API ya devolvía `seatId` en los holds; `lib/pos.ts` lo lee).
+  - «Esta venta»: un renglón por asiento con su × y «Soltar lugares apartados». Zonas con chip «Todas», la zona que se vende marcada y deslizada a la vista. Seis montos rápidos siempre (`quickCashOptions`), en rejilla de 3. «Recibido» vacío dice «Exacto».
+  - Teléfono: la barra fija solo aparece si el botón Cobrar del panel no se ve y su botón baja al panel (antes cobraba sin ver Recibido/Cambio).
+  - Tableta: Buscar y Entregar como íconos de 48 px (antes desaparecían de 721 a 1400).
+  - Corte: a ≥1181 el conteo a la izquierda y Esperado/Contado/Diferencia + Cerrar corte fijos a la derecha; en teléfono una sola tarjeta de tres renglones.
+  - Entregar, buscar, ajustes y funciones dentro del marco v5 (`components/v5/PaginaV5`), letra 18 y nada bajo 16. Menú viejo (puerta) cierra con Esc.
+- **Verificación:** tsc 0 errores, pruebas 59/59, `next build` en verde. Capataz automático 10/10 en /venta y /corte (informe `C:\dev\datos\capataz\black-ticket-taquilla\2026-12-24_1518`) y 10/10 en /willcall, /buscar, /acceso, /ajustes, /eventos y / (`2026-12-24_1510`). La sesión de prueba del capataz caduca a las 2 h: se renueva con `renovar-sesion.mjs` del scratchpad.
+- **A ojo:** revisores nuevos de la segunda vuelta dieron 3/10 (parecido a la maqueta) y 4.5/10 (cajero); esta tercera vuelta corrige lo que listaron y está en revisión.
+- **Decisión de Adam vigente:** nada se publica sin un sí nuevo; letra grande (18, mínimo 16) se queda.
+- **Pendiente:** 10 a ojo de revisores nuevos; actualizar «Taquilla ya hecha» en la propuesta; luego panel y apps. Notado, no tocado: el corte muestra «Esperado» antes de contar (conteo ciego es decisión de negocio).
+
 ## 24-12-2026 ~20:30 UTC — Taquilla: capataz 10/10 automático en venta y corte (claude-code, sin publicar)
 
 - Capataz tipo quiosco, 11 anchos, contra la taquilla compilada (`next build` + `next start` en 3012, API Node local): 0 → 2.3 → 4.7 → 8.6 → 9.4 → 6.9 → 10/10 (ronda 8, `C:\dev\datos\capataz\black-ticket-taquilla\2026-12-24_1326`). Falta la revisión a ojo y las demás pantallas.
