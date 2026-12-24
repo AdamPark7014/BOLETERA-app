@@ -1241,3 +1241,33 @@
 .app.app .marca > span:first-child {
   font-size: 22px;
 }
+
+// Revisión 5: huecos visibles como la maqueta (23 / 28 / 24 / 13) contando el relleno de cada botón.
+.app.app .right {
+  > .find,
+  > .cut {
+    padding: 0 4px;
+  }
+
+  > .find + .find {
+    margin-left: 15px;
+  }
+
+  > .find + .cut {
+    margin-left: 20px;
+  }
+
+  > .cut + .enLinea {
+    margin-left: 20px;
+    margin-right: 0;
+  }
+
+  > .enLinea + * {
+    margin-left: 13px;
+  }
+}
+
+.app.app .marca > span:last-child {
+  letter-spacing: 0.32em;
+  padding-left: 0.32em;
+}

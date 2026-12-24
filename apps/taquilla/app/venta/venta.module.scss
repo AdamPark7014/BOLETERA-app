@@ -4457,3 +4457,60 @@ $champana-2: #e3cfa9;
     }
   }
 }
+
+// ---------------------------------------------------------------- revisión 5 (22:45)
+.venta .co[data-maqueta] {
+  .coH {
+    padding-bottom: 6px;
+  }
+
+  .lns {
+    padding-bottom: 11px;
+  }
+
+  .lnAs > span:first-child,
+  .lnAs > span:nth-child(2) {
+    font-weight: 400;
+  }
+
+  .tt {
+    padding: 23px 18px;
+  }
+
+  .nomBtn,
+  .dscBtn {
+    position: relative;
+  }
+
+  .nomBtn::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+
+  .dscBtn {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .pm {
+    padding-bottom: 3px;
+  }
+}
+
+@media (min-width: 1181px) and (max-height: 800px) {
+  .venta .co[data-maqueta] {
+    .tt {
+      padding: 21px 18px;
+    }
+
+    .dscBtn {
+      height: 42px;
+      min-height: 42px;
+    }
+
+    .pm {
+      padding-top: 12px;
+    }
+  }
+}

@@ -999,3 +999,16 @@
     stroke-width: 2.2;
   }
 }
+
+// Revisión 5: anillo oscuro fino y aro dorado algo más grueso; leyenda 3 px más abajo.
+.sel {
+  stroke-width: 1.1;
+}
+
+.aro {
+  stroke-width: 2.5;
+}
+
+.foot {
+  transform: translateY(3px);
+}
