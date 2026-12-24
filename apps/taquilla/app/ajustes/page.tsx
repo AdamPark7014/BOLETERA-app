@@ -7,6 +7,7 @@ import { Button, Input } from '@boletera/ui';
 import { Glyph } from '@/components/Glyph';
 import { apiFetch, getOrgId, getTaquillaToken, getTaquillaUser, isManager } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
+import { PaginaV5 } from '@/components/v5/PaginaV5';
 import { connectSerialPrinter, getSerialPort, isSerialSupported } from '@/lib/thermal';
 import { listManifests, type ManifestMeta } from '@/lib/manifest';
 import { fetchPosSettings, getLocalQuotas, updatePosSettings } from '@/lib/pos';
@@ -98,156 +99,160 @@ export default function AjustesPage() {
   }
 
   return (
-    <PosShell title="Ajustes" backHref="/" size="md">
-      {msg && <p className={styles.msg}>{msg}</p>}
+    <PosShell title="Ajustes" backHref="/" size="md" variant="v5">
+      <PaginaV5 titulo="Ajustes">
+        {msg && <p className={styles.msg}>{msg}</p>}
 
-      <section className={styles.section}>
-        <h2>Impresora térmica</h2>
-        <p>
-          Conexión por USB{' '}
-          {serialSupported === null
-            ? '…'
-            : serialSupported
-              ? 'disponible en este navegador'
-              : 'no disponible en este navegador (usa Chrome o Edge)'}
-          .
-        </p>
-        <p className={styles.statusRow}>
-          Estado
-          <span className={serialOk ? styles.chipOn : styles.chipOff} role="status">
-            <span className={styles.chipDot} aria-hidden="true" />
-            {serialOk ? 'Conectada' : 'Sin conectar'}
-          </span>
-        </p>
-        <Button
-          type="button"
-          variant="secondary"
-          size="lg"
-          iconLeft={<Glyph name="printer" size={20} />}
-          onClick={() => void connectPrinter()}
-        >
-          Conectar impresora USB
-        </Button>
-      </section>
+        <section className={styles.section}>
+          <h2>Impresora térmica</h2>
+          <p>
+            Conexión por USB{' '}
+            {serialSupported === null
+              ? '…'
+              : serialSupported
+                ? 'disponible en este navegador'
+                : 'no disponible en este navegador (usa Chrome o Edge)'}
+            .
+          </p>
+          <p className={styles.statusRow}>
+            Estado
+            <span className={serialOk ? styles.chipOn : styles.chipOff} role="status">
+              <span className={styles.chipDot} aria-hidden="true" />
+              {serialOk ? 'Conectada' : 'Sin conectar'}
+            </span>
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            iconLeft={<Glyph name="printer" size={20} />}
+            onClick={() => void connectPrinter()}
+          >
+            Conectar impresora USB
+          </Button>
+        </section>
 
-      <section className={styles.section}>
-        <h2>Datos descargados para operar sin red</h2>
-        {manifests.length === 0 ? (
-          <p>No hay listas de boletos descargadas. Descárgalas desde Puerta (F6) antes de abrir.</p>
-        ) : (
-          <ul className={styles.list}>
-            {manifests.map((m) => (
-              <li key={m.eventId}>
-                <strong>{m.eventTitle ?? m.eventId}</strong>
-                <span>
-                  {String(m.count)} boletos · emitido {formatDateTime(m.issuedAt)}
-                  {m.complete ? '' : ' · incompleta'}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {Object.keys(quotas).length > 0 && (
-          <ul className={styles.list}>
-            {Object.entries(quotas).map(([eventId, qty]) => (
-              <li key={eventId}>
-                <strong>Cupo local</strong>
-                <span>{qty} boletos que se pueden vender sin red</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <section className={styles.section}>
+          <h2>Datos descargados para operar sin red</h2>
+          {manifests.length === 0 ? (
+            <p>
+              No hay listas de boletos descargadas. Descárgalas desde Puerta (F6) antes de abrir.
+            </p>
+          ) : (
+            <ul className={styles.list}>
+              {manifests.map((m) => (
+                <li key={m.eventId}>
+                  <strong>{m.eventTitle ?? m.eventId}</strong>
+                  <span>
+                    {String(m.count)} boletos · emitido {formatDateTime(m.issuedAt)}
+                    {m.complete ? '' : ' · incompleta'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {Object.keys(quotas).length > 0 && (
+            <ul className={styles.list}>
+              {Object.entries(quotas).map(([eventId, qty]) => (
+                <li key={eventId}>
+                  <strong>Cupo local</strong>
+                  <span>{qty} boletos que se pueden vender sin red</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
-      {/* El API exige rol de gerencia para cambiar el PIN. Ocultarlo al cajero
+        {/* El API exige rol de gerencia para cambiar el PIN. Ocultarlo al cajero
           evita que descubra por un 403 que existe una puerta que no le toca. */}
-      {manager ? (
-        <section className={styles.section}>
-          <h2>Caja y cartelera</h2>
-          <p>
-            Descuadre a partir del cual el corte pide PIN, y cuántas horas atrás se listan funciones
-            en venta.
-          </p>
-          <div className={styles.pinFields}>
-            <Input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="1"
-              placeholder="Descuadre (pesos)"
-              value={varianceThreshold}
-              onChange={(e) => setVarianceThreshold(e.target.value.replace(/[^\d.]/g, ''))}
-            />
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={168}
-              step="1"
-              placeholder="Horas de cartelera"
-              value={lookbackHours}
-              onChange={(e) => setLookbackHours(e.target.value.replace(/\D/g, ''))}
-            />
-            <Button
-              type="button"
-              variant="secondary"
-              size="lg"
-              loading={savingSettings}
-              loadingLabel="Guardando…"
-              disabled={!varianceThreshold || !lookbackHours}
-              onClick={() => void savePosSettings()}
-            >
-              Guardar ajustes de caja
-            </Button>
-          </div>
-        </section>
-      ) : null}
+        {manager ? (
+          <section className={styles.section}>
+            <h2>Caja y cartelera</h2>
+            <p>
+              Descuadre a partir del cual el corte pide PIN, y cuántas horas atrás se listan
+              funciones en venta.
+            </p>
+            <div className={styles.pinFields}>
+              <Input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="1"
+                placeholder="Descuadre (pesos)"
+                value={varianceThreshold}
+                onChange={(e) => setVarianceThreshold(e.target.value.replace(/[^\d.]/g, ''))}
+              />
+              <Input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={168}
+                step="1"
+                placeholder="Horas de cartelera"
+                value={lookbackHours}
+                onChange={(e) => setLookbackHours(e.target.value.replace(/\D/g, ''))}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                size="lg"
+                loading={savingSettings}
+                loadingLabel="Guardando…"
+                disabled={!varianceThreshold || !lookbackHours}
+                onClick={() => void savePosSettings()}
+              >
+                Guardar ajustes de caja
+              </Button>
+            </div>
+          </section>
+        ) : null}
 
-      {manager ? (
-        <section className={styles.section}>
-          <h2>PIN de gerente</h2>
-          <p>
-            Requerido para anulaciones, cambios, cortesías, descuentos, retiros y diferencias de
-            caja.
-          </p>
-          <div className={styles.pinFields}>
-            <Input
-              type="password"
-              inputMode="numeric"
-              autoComplete="current-password"
-              placeholder="PIN actual"
-              value={currentPin}
-              onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, ''))}
-            />
-            <Input
-              type="password"
-              inputMode="numeric"
-              autoComplete="new-password"
-              placeholder="Nuevo PIN"
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-            />
-            <Button
-              type="button"
-              variant="primary"
-              loading={savingPin}
-              loadingLabel="Guardando…"
-              disabled={!pin}
-              onClick={() => void savePin()}
-            >
-              Guardar PIN
-            </Button>
-          </div>
-        </section>
-      ) : (
-        <section className={styles.section}>
-          <h2>Permisos de esta terminal</h2>
-          <p>
-            Sesión de <strong>{roleLabel(role)}</strong>.
-          </p>
-          <p className={styles.note}>Precios, PIN y anulaciones los autoriza gerencia.</p>
-        </section>
-      )}
+        {manager ? (
+          <section className={styles.section}>
+            <h2>PIN de gerente</h2>
+            <p>
+              Requerido para anulaciones, cambios, cortesías, descuentos, retiros y diferencias de
+              caja.
+            </p>
+            <div className={styles.pinFields}>
+              <Input
+                type="password"
+                inputMode="numeric"
+                autoComplete="current-password"
+                placeholder="PIN actual"
+                value={currentPin}
+                onChange={(e) => setCurrentPin(e.target.value.replace(/\D/g, ''))}
+              />
+              <Input
+                type="password"
+                inputMode="numeric"
+                autoComplete="new-password"
+                placeholder="Nuevo PIN"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+              />
+              <Button
+                type="button"
+                variant="primary"
+                loading={savingPin}
+                loadingLabel="Guardando…"
+                disabled={!pin}
+                onClick={() => void savePin()}
+              >
+                Guardar PIN
+              </Button>
+            </div>
+          </section>
+        ) : (
+          <section className={styles.section}>
+            <h2>Permisos de esta terminal</h2>
+            <p>
+              Sesión de <strong>{roleLabel(role)}</strong>.
+            </p>
+            <p className={styles.note}>Precios, PIN y anulaciones los autoriza gerencia.</p>
+          </section>
+        )}
+      </PaginaV5>
     </PosShell>
   );
 }

@@ -1,0 +1,81 @@
+// Página de la caja dentro del marco v5 (entregar, buscar, ajustes, funciones): la misma columna, título y letra que el
+// corte de caja, para que todas las pantallas se lean con la misma escala (cuerpo 18, mínimo 16).
+.pagina {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 28px 24px 48px;
+  font-family: var(--v4-f-text);
+  font-size: 18px;
+  color: var(--v4-tx);
+
+  // Los componentes viejos traen `font: var(--caption)` con Roboto ya resuelto: aquí manda la letra de la caja.
+  :is(
+    h2,
+    h3,
+    h4,
+    dt,
+    dd,
+    span,
+    em,
+    small,
+    p,
+    li,
+    label,
+    button,
+    input,
+    select,
+    textarea,
+    th,
+    td,
+    a,
+    strong,
+    b
+  ) {
+    font-family: var(--v4-f-text);
+  }
+
+  // Nada por debajo de 16 px: las etiquetas de estado («Pendiente») venían a 12.
+  :is(small, span, em, p, li, dd, dt, label, td, th) {
+    font-size: max(16px, 1em);
+  }
+}
+
+.columna {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+}
+
+.columnaAncha {
+  width: min(1480px, 100%);
+  margin: 0 auto;
+}
+
+.cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 0 0 20px;
+}
+
+.titulo {
+  margin: 0;
+  font: 700 28px/1.1 var(--v4-f-display, inherit);
+  font-stretch: 112%;
+  letter-spacing: -0.035em;
+  color: var(--v4-tx, inherit);
+}
+
+.aparte {
+  flex: 1 1 320px;
+  max-width: 480px;
+}
+
+@media (max-width: 720px) {
+  .pagina {
+    padding: 20px 16px 96px;
+  }
+}

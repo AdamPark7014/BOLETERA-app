@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Field, NamedStatus, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { getTaquillaToken } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
+import { PaginaV5 } from '@/components/v5/PaginaV5';
 import { seatText } from '@/lib/seat-label';
 import type { Hotkey } from '@/lib/hotkeys';
 import {
@@ -170,143 +171,146 @@ export default function WillcallPage() {
       size="wide"
       hotkeys={hotkeys}
       escapeGoesBack={false}
+      variant="v5"
     >
-      {toast ? (
-        <p className={styles.note} role="status">
-          {toast}
-        </p>
-      ) : null}
+      <PaginaV5 titulo="Entregar boletos" ancha>
+        {toast ? (
+          <p className={styles.note} role="status">
+            {toast}
+          </p>
+        ) : null}
 
-      <div className={styles.counter}>
-        <div>
-          <form onSubmit={(e) => void search(e)}>
-            <Field
-              ref={searchRef}
-              id="willcall-q"
-              kind="search"
-              label="Buscar"
-              placeholder="Nombre, correo o folio"
-              hint="Escribe y oprime Enter. Revisa la identificación antes de entregar."
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              autoFocus
-            />
-          </form>
+        <div className={styles.counter}>
+          <div>
+            <form onSubmit={(e) => void search(e)}>
+              <Field
+                ref={searchRef}
+                id="willcall-q"
+                kind="search"
+                label="Buscar"
+                placeholder="Nombre, correo o folio"
+                hint="Escribe y oprime Enter. Revisa la identificación antes de entregar."
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                autoFocus
+              />
+            </form>
 
-          {loading ? <p className={styles.note}>Buscando.</p> : null}
-          {!loading && searched && rows.length === 0 ? (
-            <p className={styles.note}>Ninguna compra coincide con esa búsqueda.</p>
-          ) : null}
+            {loading ? <p className={styles.note}>Buscando.</p> : null}
+            {!loading && searched && rows.length === 0 ? (
+              <p className={styles.note}>Ninguna compra coincide con esa búsqueda.</p>
+            ) : null}
 
-          {pending ? (
-            <p className={styles.note}>
-              {rows.length === 0 ? 'No hay boletos por entregar.' : 'Por entregar'}
-            </p>
-          ) : null}
-
-          <ul className={styles.list}>
-            {rows.map((r) => (
-              <li key={r.orderId}>
-                <button
-                  type="button"
-                  className={r.orderId === selectedId ? styles.rowOn : styles.row}
-                  onClick={() => {
-                    setSelectedId(r.orderId);
-                    setVerified((v) => ({ ...v, [r.orderId]: false }));
-                  }}
-                >
-                  <span className={styles.main}>
-                    <strong>{r.buyerName || 'Sin nombre'}</strong>
-                    <small>
-                      {r.publicId} · {r.eventTitle}
-                    </small>
-                  </span>
-                  {r.pickedUpAt ? (
-                    <span className={styles.done}>Entregado</span>
-                  ) : (
-                    <NamedStatus status="pendiente" />
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <aside className={styles.side}>
-          {selected ? (
-            <>
-              <p className={styles.buyer}>{selected.buyerName || 'Sin nombre'}</p>
-              <p className={styles.meta}>
-                {/* El correo sintético de venta en mostrador no es del cliente y,
-                    sin espacios, desbordaba el panel con scroll horizontal. */}
-                {selected.buyerEmail && !selected.buyerEmail.endsWith('@pos.boletera.local')
-                  ? selected.buyerEmail
-                  : 'Sin correo'}
+            {pending ? (
+              <p className={styles.note}>
+                {rows.length === 0 ? 'No hay boletos por entregar.' : 'Por entregar'}
               </p>
-              <ul className={styles.tickets}>
-                {selected.tickets.map((t) => (
-                  <li key={t.code}>
-                    <span>{seatText(t.seatInfo) || t.code}</span>
-                    <span className={styles.statusPill}>{ticketStatus(t.status)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className={styles.total}>{formatTicketAmount(selected.total)} MXN</p>
-              {!selected.pickedUpAt ? (
+            ) : null}
+
+            <ul className={styles.list}>
+              {rows.map((r) => (
+                <li key={r.orderId}>
+                  <button
+                    type="button"
+                    className={r.orderId === selectedId ? styles.rowOn : styles.row}
+                    onClick={() => {
+                      setSelectedId(r.orderId);
+                      setVerified((v) => ({ ...v, [r.orderId]: false }));
+                    }}
+                  >
+                    <span className={styles.main}>
+                      <strong>{r.buyerName || 'Sin nombre'}</strong>
+                      <small>
+                        {r.publicId} · {r.eventTitle}
+                      </small>
+                    </span>
+                    {r.pickedUpAt ? (
+                      <span className={styles.done}>Entregado</span>
+                    ) : (
+                      <NamedStatus status="pendiente" />
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <aside className={styles.side}>
+            {selected ? (
+              <>
+                <p className={styles.buyer}>{selected.buyerName || 'Sin nombre'}</p>
+                <p className={styles.meta}>
+                  {/* El correo sintético de venta en mostrador no es del cliente y,
+                    sin espacios, desbordaba el panel con scroll horizontal. */}
+                  {selected.buyerEmail && !selected.buyerEmail.endsWith('@pos.boletera.local')
+                    ? selected.buyerEmail
+                    : 'Sin correo'}
+                </p>
+                <ul className={styles.tickets}>
+                  {selected.tickets.map((t) => (
+                    <li key={t.code}>
+                      <span>{seatText(t.seatInfo) || t.code}</span>
+                      <span className={styles.statusPill}>{ticketStatus(t.status)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className={styles.total}>{formatTicketAmount(selected.total)} MXN</p>
+                {!selected.pickedUpAt ? (
+                  <button
+                    type="button"
+                    className={verified[selected.orderId] ? styles.checkOn : styles.check}
+                    aria-pressed={Boolean(verified[selected.orderId])}
+                    onClick={() =>
+                      setVerified((v) => ({ ...v, [selected.orderId]: !v[selected.orderId] }))
+                    }
+                  >
+                    Identificación revisada
+                  </button>
+                ) : (
+                  <p className={styles.meta}>{uiTime(new Date(selected.pickedUpAt))}</p>
+                )}
                 <button
                   type="button"
-                  className={verified[selected.orderId] ? styles.checkOn : styles.check}
-                  aria-pressed={Boolean(verified[selected.orderId])}
-                  onClick={() =>
-                    setVerified((v) => ({ ...v, [selected.orderId]: !v[selected.orderId] }))
-                  }
+                  className={styles.secondary}
+                  onClick={() => void reprint(selected.orderId)}
                 >
-                  Identificación revisada
+                  Imprimir
                 </button>
-              ) : (
-                <p className={styles.meta}>{uiTime(new Date(selected.pickedUpAt))}</p>
-              )}
-              <button
-                type="button"
-                className={styles.secondary}
-                onClick={() => void reprint(selected.orderId)}
+              </>
+            ) : (
+              /* Sin compra elegida: cómo se entrega, en vez de un panel vacío con el botón apagado. */
+              <div className={styles.guide}>
+                <IconTile name="handoff" tone="violet" size="lg" />
+                <p className={styles.guideTitle}>Entrega en tres pasos</p>
+                <ol className={styles.guideSteps}>
+                  <li>
+                    <Glyph name="search" size={20} />
+                    Busca por nombre, correo o folio
+                  </li>
+                  <li>
+                    <Glyph name="user" size={20} />
+                    Revisa la identificación del titular
+                  </li>
+                  <li>
+                    <Glyph name="printer" size={20} />
+                    Entrega e imprime los boletos
+                  </li>
+                </ol>
+              </div>
+            )}
+            {selected ? (
+              <TicketButton
+                id="entregar"
+                fullWidth
+                disabled={Boolean(selected.pickedUpAt) || !verified[selected.orderId]}
+                onClick={() => void fulfill(selected.orderId)}
               >
-                Imprimir
-              </button>
-            </>
-          ) : (
-            /* Sin compra elegida: cómo se entrega, en vez de un panel vacío con el botón apagado. */
-            <div className={styles.guide}>
-              <IconTile name="handoff" tone="violet" size="lg" />
-              <p className={styles.guideTitle}>Entrega en tres pasos</p>
-              <ol className={styles.guideSteps}>
-                <li>
-                  <Glyph name="search" size={20} />
-                  Busca por nombre, correo o folio
-                </li>
-                <li>
-                  <Glyph name="user" size={20} />
-                  Revisa la identificación del titular
-                </li>
-                <li>
-                  <Glyph name="printer" size={20} />
-                  Entrega e imprime los boletos
-                </li>
-              </ol>
-            </div>
-          )}
-          {selected ? (
-            <TicketButton
-              id="entregar"
-              fullWidth
-              disabled={Boolean(selected.pickedUpAt) || !verified[selected.orderId]}
-              onClick={() => void fulfill(selected.orderId)}
-            >
-              Entregar
-            </TicketButton>
-          ) : null}
-        </aside>
-      </div>
+                Entregar
+              </TicketButton>
+            ) : null}
+          </aside>
+        </div>
+      </PaginaV5>
     </PosShell>
   );
 }

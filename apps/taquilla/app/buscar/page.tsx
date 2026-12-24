@@ -7,6 +7,7 @@ import { Field, NamedStatus, TicketButton, formatDateTime, formatTicketAmount } 
 import { mixedPaymentLabel, salePaymentLabel } from '@boletera/shared';
 import { getTaquillaToken } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
+import { PaginaV5 } from '@/components/v5/PaginaV5';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { SendTickets } from '@/components/SendTickets';
 import { seatText } from '@/lib/seat-label';
@@ -294,181 +295,185 @@ export default function BuscarPage() {
       hotkeys={hotkeys}
       escapeGoesBack={false}
       hotkeysEnabled={!prompt}
+      variant="v5"
     >
-      {toast && (
-        <p className={styles.toast} role="status">
-          {toast}
-        </p>
-      )}
-
-      <form onSubmit={(e) => void submit(e)} className={styles.searchForm}>
-        <Field
-          ref={inputRef}
-          id="lookup-input"
-          kind="search"
-          label="Código u orden"
-          autoFocus
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Escanea o teclea el código u orden"
-          className={styles.lookupField}
-        />
-        <TicketButton
-          type="submit"
-          variant={result ? 'secondary' : 'primary'}
-          disabled={loading}
-          className={styles.searchButton}
-        >
-          {loading ? 'Buscando' : 'Buscar'}
-        </TicketButton>
-      </form>
-
-      {error && (
-        <p className={styles.danger} role="alert">
-          {error}
-        </p>
-      )}
-
-      {result && (
-        <section className={styles.result} aria-label="Resultado">
-          <div className={styles.resultHead}>
-            <div>
-              <h2 className={styles.resultTitle}>{result.eventTitle ?? 'Orden'}</h2>
-              {result.publicId ? (
-                <p className={styles.resultMeta}>Folio {result.publicId}</p>
-              ) : null}
-            </div>
-            <StatusMark status={result.status} />
-          </div>
-
-          <dl className={styles.details}>
-            {result.seatInfo && seatLabel(result.seatInfo) && (
-              <div>
-                <dt>Lugar</dt>
-                <dd>{seatLabel(result.seatInfo)}</dd>
-              </div>
-            )}
-            {result.total != null && (
-              <div>
-                <dt>Total</dt>
-                <dd className={styles.figure}>{formatTicketAmount(result.total)}</dd>
-              </div>
-            )}
-            {result.paymentMethod && (
-              <div>
-                <dt>Forma de pago</dt>
-                <dd>{methodLabel(result.paymentMethod, result.paymentParts)}</dd>
-              </div>
-            )}
-          </dl>
-
-          {result.tickets && result.tickets.length > 0 && (
-            <div className={styles.ticketBlock}>
-              <h3 className={styles.ticketHeading}>Boletos en la orden</h3>
-              <ul className={styles.ticketList}>
-                {result.tickets.map((t) => (
-                  <li key={t.code}>
-                    <code>{t.code}</code>
-                    <span>{seatLabel(t.seatInfo) || '—'}</span>
-                    <span className={styles.rawStatus}>{statusLabel(t.status)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div className={styles.actions}>
-            {result.orderId && !isDead && (
-              <TicketButton onClick={() => void reprint()}>Reimprimir</TicketButton>
-            )}
-            {canOperate && (
-              <>
-                <TicketButton variant="danger" onClick={() => setPrompt('VOID')}>
-                  Anular
-                </TicketButton>
-                <TicketButton variant="secondary" onClick={() => setPrompt('EXCHANGE')}>
-                  Cambio de boletos
-                </TicketButton>
-              </>
-            )}
-          </div>
-
-          {canOperate && result?.orderId ? (
-            <SendTickets
-              orderId={result.orderId}
-              eventTitle={result.eventTitle ?? 'tu evento'}
-              heading="Entregar al comprador"
-            />
-          ) : null}
-
-          {canOperate ? (
-            <p className={styles.note}>Anular y cambiar piden PIN de gerente.</p>
-          ) : isDead ? (
-            <p className={styles.note}>Esta orden ya está anulada: sus boletos no valen.</p>
-          ) : null}
-        </section>
-      )}
-
-      {!result && !loading && !error && (
-        <div className={styles.empty}>
-          <p className={styles.emptyTitle}>Busca un boleto o una orden</p>
-          <p className={styles.note}>
-            Escanea el QR o escribe el folio de la orden o el código del boleto. Desde el resultado
-            puedes reimprimir, anular, cambiar boletos o mandarlos por correo o WhatsApp.
+      <PaginaV5 titulo="Buscar boleto u orden">
+        {toast && (
+          <p className={styles.toast} role="status">
+            {toast}
           </p>
-        </div>
-      )}
+        )}
 
-      {recent.length > 0 && (
-        <section className={styles.recent} aria-label="Ventas de este turno">
-          <h2 className={styles.recentTitle}>Ventas de este turno</h2>
-          <ul>
-            {recent.map((sale) => (
-              <li key={sale.orderId}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery(sale.publicId);
-                    void runLookup(sale.publicId);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                >
-                  <span className={styles.recentWhen}>{formatDateTime(sale.createdAt)}</span>
-                  <span className={styles.recentEvent}>{sale.eventTitle}</span>
-                  <span className={styles.recentMeta}>
-                    {sale.quantity} {sale.quantity === 1 ? 'boleto' : 'boletos'} ·{' '}
-                    {salePaymentLabel(sale)}
-                  </span>
-                  <strong>{formatTicketAmount(sale.total)}</strong>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        <form onSubmit={(e) => void submit(e)} className={styles.searchForm}>
+          <Field
+            ref={inputRef}
+            id="lookup-input"
+            kind="search"
+            label="Código u orden"
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Escanea o teclea el código u orden"
+            className={styles.lookupField}
+          />
+          <TicketButton
+            type="submit"
+            variant={result ? 'secondary' : 'primary'}
+            disabled={loading}
+            className={styles.searchButton}
+          >
+            {loading ? 'Buscando' : 'Buscar'}
+          </TicketButton>
+        </form>
 
-      <ManagerPinDialog
-        open={prompt === 'VOID'}
-        title="Anular esta venta"
-        detail={`${result?.publicId ?? ''} · ${money(result?.total ?? 0)}${
-          mixedPaymentLabel(result?.paymentParts)
-            ? ` (${mixedPaymentLabel(result?.paymentParts)})`
-            : ''
-        }. El importe se descuenta del corte del turno y la operación queda auditada.`}
-        confirmLabel="Anular venta"
-        danger
-        onCancel={() => setPrompt(null)}
-        onConfirm={(pin) => doVoid(pin)}
-      />
+        {error && (
+          <p className={styles.danger} role="alert">
+            {error}
+          </p>
+        )}
 
-      <ManagerPinDialog
-        open={prompt === 'EXCHANGE'}
-        title="Cambio de boletos"
-        detail="Se anula la orden actual y se emite una nueva. La diferencia se cobra o devuelve en efectivo."
-        confirmLabel="Realizar cambio"
-        onCancel={() => setPrompt(null)}
-        onConfirm={(pin) => doExchange(pin)}
-      />
+        {result && (
+          <section className={styles.result} aria-label="Resultado">
+            <div className={styles.resultHead}>
+              <div>
+                <h2 className={styles.resultTitle}>{result.eventTitle ?? 'Orden'}</h2>
+                {result.publicId ? (
+                  <p className={styles.resultMeta}>Folio {result.publicId}</p>
+                ) : null}
+              </div>
+              <StatusMark status={result.status} />
+            </div>
+
+            <dl className={styles.details}>
+              {result.seatInfo && seatLabel(result.seatInfo) && (
+                <div>
+                  <dt>Lugar</dt>
+                  <dd>{seatLabel(result.seatInfo)}</dd>
+                </div>
+              )}
+              {result.total != null && (
+                <div>
+                  <dt>Total</dt>
+                  <dd className={styles.figure}>{formatTicketAmount(result.total)}</dd>
+                </div>
+              )}
+              {result.paymentMethod && (
+                <div>
+                  <dt>Forma de pago</dt>
+                  <dd>{methodLabel(result.paymentMethod, result.paymentParts)}</dd>
+                </div>
+              )}
+            </dl>
+
+            {result.tickets && result.tickets.length > 0 && (
+              <div className={styles.ticketBlock}>
+                <h3 className={styles.ticketHeading}>Boletos en la orden</h3>
+                <ul className={styles.ticketList}>
+                  {result.tickets.map((t) => (
+                    <li key={t.code}>
+                      <code>{t.code}</code>
+                      <span>{seatLabel(t.seatInfo) || '—'}</span>
+                      <span className={styles.rawStatus}>{statusLabel(t.status)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className={styles.actions}>
+              {result.orderId && !isDead && (
+                <TicketButton onClick={() => void reprint()}>Reimprimir</TicketButton>
+              )}
+              {canOperate && (
+                <>
+                  <TicketButton variant="danger" onClick={() => setPrompt('VOID')}>
+                    Anular
+                  </TicketButton>
+                  <TicketButton variant="secondary" onClick={() => setPrompt('EXCHANGE')}>
+                    Cambio de boletos
+                  </TicketButton>
+                </>
+              )}
+            </div>
+
+            {canOperate && result?.orderId ? (
+              <SendTickets
+                orderId={result.orderId}
+                eventTitle={result.eventTitle ?? 'tu evento'}
+                heading="Entregar al comprador"
+              />
+            ) : null}
+
+            {canOperate ? (
+              <p className={styles.note}>Anular y cambiar piden PIN de gerente.</p>
+            ) : isDead ? (
+              <p className={styles.note}>Esta orden ya está anulada: sus boletos no valen.</p>
+            ) : null}
+          </section>
+        )}
+
+        {!result && !loading && !error && (
+          <div className={styles.empty}>
+            <p className={styles.emptyTitle}>Busca un boleto o una orden</p>
+            <p className={styles.note}>
+              Escanea el QR o escribe el folio de la orden o el código del boleto. Desde el
+              resultado puedes reimprimir, anular, cambiar boletos o mandarlos por correo o
+              WhatsApp.
+            </p>
+          </div>
+        )}
+
+        {recent.length > 0 && (
+          <section className={styles.recent} aria-label="Ventas de este turno">
+            <h2 className={styles.recentTitle}>Ventas de este turno</h2>
+            <ul>
+              {recent.map((sale) => (
+                <li key={sale.orderId}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery(sale.publicId);
+                      void runLookup(sale.publicId);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  >
+                    <span className={styles.recentWhen}>{formatDateTime(sale.createdAt)}</span>
+                    <span className={styles.recentEvent}>{sale.eventTitle}</span>
+                    <span className={styles.recentMeta}>
+                      {sale.quantity} {sale.quantity === 1 ? 'boleto' : 'boletos'} ·{' '}
+                      {salePaymentLabel(sale)}
+                    </span>
+                    <strong>{formatTicketAmount(sale.total)}</strong>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <ManagerPinDialog
+          open={prompt === 'VOID'}
+          title="Anular esta venta"
+          detail={`${result?.publicId ?? ''} · ${money(result?.total ?? 0)}${
+            mixedPaymentLabel(result?.paymentParts)
+              ? ` (${mixedPaymentLabel(result?.paymentParts)})`
+              : ''
+          }. El importe se descuenta del corte del turno y la operación queda auditada.`}
+          confirmLabel="Anular venta"
+          danger
+          onCancel={() => setPrompt(null)}
+          onConfirm={(pin) => doVoid(pin)}
+        />
+
+        <ManagerPinDialog
+          open={prompt === 'EXCHANGE'}
+          title="Cambio de boletos"
+          detail="Se anula la orden actual y se emite una nueva. La diferencia se cobra o devuelve en efectivo."
+          confirmLabel="Realizar cambio"
+          onCancel={() => setPrompt(null)}
+          onConfirm={(pin) => doExchange(pin)}
+        />
+      </PaginaV5>
     </PosShell>
   );
 }

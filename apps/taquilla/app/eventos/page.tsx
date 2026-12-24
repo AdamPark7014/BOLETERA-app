@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Field } from '@boletera/ui';
 import { EventPicker, type EventPickerRow } from '@/components/EventPicker';
 import { PosShell } from '@/components/PosShell';
+import { PaginaV5 } from '@/components/v5/PaginaV5';
 import { apiJson, getTaquillaToken } from '@/lib/auth';
 import { digitPressed, type Hotkey } from '@/lib/hotkeys';
 
@@ -74,28 +75,34 @@ export default function EventosTaquillaPage() {
       size="wide"
       hotkeys={hotkeys}
       escapeGoesBack={false}
-      headerAside={
-        <Field
-          ref={filterRef}
-          kind="search"
-          label="Buscar función"
-          placeholder="Nombre o recinto"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-      }
+      variant="v5"
     >
-      {/* El título y el buscador viven en el encabezado de la pantalla: el selector va sin los suyos
+      <PaginaV5
+        titulo="Elige función"
+        ancha
+        aparte={
+          <Field
+            ref={filterRef}
+            kind="search"
+            label="Buscar función"
+            placeholder="Nombre o recinto"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        }
+      >
+        {/* El título y el buscador viven en el encabezado de la pantalla: el selector va sin los suyos
           (antes «Elige función» salía dos veces, como título y como rótulo). */}
-      <EventPicker
-        bare
-        events={events}
-        loading={loading}
-        filter={filter}
-        onFilterChange={setFilter}
-        showHotkeys
-        onSelect={(row) => openVenta(row.id)}
-      />
+        <EventPicker
+          bare
+          events={events}
+          loading={loading}
+          filter={filter}
+          onFilterChange={setFilter}
+          showHotkeys
+          onSelect={(row) => openVenta(row.id)}
+        />
+      </PaginaV5>
     </PosShell>
   );
 }
