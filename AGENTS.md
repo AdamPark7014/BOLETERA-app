@@ -49,3 +49,18 @@ Estado vivo del proyecto: `.ai/RELEVO.md`
 - Al servidor llegan por SSH/scp o por los secretos de GitHub Actions, nunca en un commit. Seeders: `C:\dev\scripts\ai-os\SEEDERS-FUERA-DE-GITHUB.md`.
 - En el repo solo van ejemplos vacíos (`.env.example`) y valores de prueba que digan que lo son.
 - Si una llave real llega a un commit, se rota de inmediato y se avisa a Adam; no basta con borrarla en el siguiente commit.
+
+## Sin Docker en la laptop de Adam (24-12-2026)
+
+Adam: «no me vayas a activar Docker… me come muchísimos datos de RAM… si vas a probar algo en local, lo pruebes en un
+servidor orgánico y no en Docker».
+
+- No se abre Docker Desktop en la laptop, ni para probar ni para construir.
+- Pruebas locales: API, webs y worker con Node directo en Windows, contra el Postgres 17 nativo (puerto 5432) en una base
+  de prueba aparte (`blackticket_compras`). Ojo: `apps/api/src/load-env.ts` carga el `.env` de la raíz con `override`;
+  una copia de prueba del API va **fuera del repo** con su `.env.local`.
+- La imagen del servidor la arma GitHub Actions (`imagen-servidor.yml`, a mano, sin secretos); se baja con
+  `gh run download` y se publica con `IMAGEN_TGZ=<ruta> SHA=<commit> bash infra/servidor/desplegar.sh --solo-api` y luego
+  `--resto`. No se construye en el servidor.
+- Antes de publicar, `desplegar.sh` se niega si el `.env` del servidor tiene variables que la copia local
+  (`C:\dev\secrets\boletera\servidor\.env`) no trae: el del servidor manda.

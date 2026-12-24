@@ -75,6 +75,10 @@ fi
 "${SSH[@]}" "mkdir -p $DESTINO && chmod 700 $DESTINO"
 "${SCP[@]}" infra/servidor/docker-compose.yml "root@5.78.215.109:$DESTINO/docker-compose.yml"
 "${SCP[@]}" infra/servidor/traefik-blackticket.yml "root@5.78.215.109:$DESTINO/traefik-blackticket.yml"
+# El .env del servidor manda: si tiene variables que la copia local no trae (p. ej. las de CentumPay), no se pisa.
+FALTAN=$(comm -23 <("${SSH[@]}" "[ -f $DESTINO/.env ] && cut -d= -f1 $DESTINO/.env | grep -E '^[A-Z_]+$' | sort -u" </dev/null) \
+  <(tr -d '\r' < "$SECRETOS/.env" | cut -d= -f1 | grep -E '^[A-Z_]+$' | sort -u))
+[[ -z "$FALTAN" ]] || { echo "la copia local del .env no trae: $FALTAN (cópiala del servidor primero)"; exit 1; }
 "${SSH[@]}" "[ -f $DESTINO/.env ] && cp -p $DESTINO/.env $DESTINO/.env.anterior || true"
 "${SCP[@]}" "$SECRETOS/.env" "root@5.78.215.109:$DESTINO/.env"
 "${SCP[@]}" "$SECRETOS/usuarios.txt" "root@5.78.215.109:$DESTINO/usuarios.txt"
