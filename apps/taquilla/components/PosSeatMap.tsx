@@ -199,7 +199,7 @@ const SeatsLayer = memo(function SeatsLayer({
 /** Globo champaña sobre lo elegido («F · 11–12»). Se contra-escala para leerse igual con cualquier zoom. */
 function Globo({ x, y, texto, scale }: { x: number; y: number; texto: string; scale: number }) {
   // Maqueta: píldora champaña de 32 px de alto con letra de 16 y su pico hacia lo elegido.
-  const w = Math.max(64, texto.length * 8.6 + 28);
+  const w = Math.max(64, texto.length * 7.9 + 24);
   return (
     <g
       className={styles.call}
@@ -207,7 +207,7 @@ function Globo({ x, y, texto, scale }: { x: number; y: number; texto: string; sc
       pointerEvents="none"
     >
       <path
-        d={`M${-w / 2 + 10},-44 h${w - 20} a10,10 0 0 1 10,10 v12 a10,10 0 0 1 -10,10 h${-(w / 2 - 17)} l-7,7 l-7,-7 h${-(w / 2 - 17)} a10,10 0 0 1 -10,-10 v-12 a10,10 0 0 1 10,-10 z`}
+        d={`M${-w / 2 + 16},-44 h${w - 32} a16,16 0 0 1 0,32 h${-(w / 2 - 23)} l-7,7 l-7,-7 h${-(w / 2 - 23)} a16,16 0 0 1 0,-32 z`}
         className={styles.callBg}
       />
       <text x={0} y={-28} textAnchor="middle" className={styles.callTx}>
@@ -277,6 +277,13 @@ export function PosSeatMap({
   const projected = useMemo(() => projectTo2D(scene), [scene]);
   const bounds = useMemo(() => projected.bounds, [projected.bounds]);
   const tiers = useMemo(() => escalonesPorOferta(offers), [offers]);
+  // Primera fila del recinto: el escenario se dibuja pegado a ella (maqueta), no donde lo dejó el plano de origen.
+  const primeraFilaY = useMemo(() => {
+    let m = Infinity;
+    for (const sec of mapData?.sections ?? [])
+      for (const st of sec.seats ?? []) if (st.y < m) m = st.y;
+    return m;
+  }, [mapData]);
 
   const seats = useMemo<SeatView[]>(() => {
     const bySection = new Map(map.sections.map((sec) => [sec.id, sec]));
@@ -412,7 +419,6 @@ export function PosSeatMap({
         const st = projected.stage;
         minX = Math.min(minX, st.x);
         maxX = Math.max(maxX, st.x + (st.width ?? 0));
-        minY = Math.min(minY, st.y + (st.depth ?? 0));
       }
       const vw = el.clientWidth;
       const vh = el.clientHeight;
@@ -444,10 +450,11 @@ export function PosSeatMap({
       // queda encima de una butaca.
       minX -= R;
       maxX += R;
+      minY -= R;
       maxY += R;
       const lado = vw < 600 ? 16 : 36;
       // Arriba cabe la caja de «Escenario» (28 px) con su aire.
-      const arriba = vw < 600 ? 64 : 40;
+      const arriba = vw < 600 ? 64 : 50;
       const abajo = vw < 600 ? 56 : 84;
       const next = Math.min(
         (vw - lado * 2) / Math.max(maxX - minX, 40),
@@ -1128,7 +1135,9 @@ export function PosSeatMap({
                 <g pointerEvents="none">
                   {(() => {
                     // Maqueta: un rectángulo redondeado oscuro con «Escenario» en letra de 16, pegado a la primera fila.
-                    const base = stage.y + (stage.depth ?? 60);
+                    const base = Number.isFinite(primeraFilaY)
+                      ? Math.max(stage.y + (stage.depth ?? 60), primeraFilaY - R - 12 / scale)
+                      : stage.y + (stage.depth ?? 60);
                     const alto = 28 / scale;
                     const ancho = Math.min(stage.width, 200 / scale);
                     const cx = stage.x + stage.width / 2;
@@ -1493,7 +1502,7 @@ export function PosSeatMap({
                   puestos.push({
                     x: halos.mx * scale + tx,
                     y: halos.my * scale + ty - 30,
-                    w: halos.globo.length * 8.6 + 40,
+                    w: halos.globo.length * 7.9 + 28,
                   });
                   // Y los discos de lo elegido.
                   for (const id of selected) {
@@ -1512,7 +1521,7 @@ export function PosSeatMap({
                   }
                   const cx = sx / sec.seats.length;
                   const cy = sy / sec.seats.length;
-                  const w = sec.name.length * 8.4 + 22;
+                  const w = sec.name.length * 8.2 + 16;
                   const px = cx * scale + tx;
                   const choca = (y: number) =>
                     puestos.some(
@@ -1536,10 +1545,10 @@ export function PosSeatMap({
                     <g key={sec.id} pointerEvents="none">
                       <rect
                         x={cx - w / 2 / scale}
-                        y={yy - 14 / scale}
+                        y={yy - 12 / scale}
                         width={w / scale}
-                        height={28 / scale}
-                        rx={14 / scale}
+                        height={24 / scale}
+                        rx={12 / scale}
                         className={styles.pastilla}
                       />
                       <text
@@ -1596,9 +1605,9 @@ export function PosSeatMap({
                         <circle
                           cx={st.x}
                           cy={st.y}
-                          r={rr + 2.4 / scale}
+                          r={rr + 3 / scale}
                           className={styles.aro}
-                          strokeWidth={2 / scale}
+                          strokeWidth={3 / scale}
                         />
                         <circle
                           cx={st.x}
@@ -1614,7 +1623,7 @@ export function PosSeatMap({
               {globo && halos.n > 0 && halos.globo ? (
                 <Globo
                   x={halos.mx}
-                  y={halos.my - (scale * R < 9 ? 12 / scale : 12)}
+                  y={halos.my - (scale * R < 9 ? 7 / scale : 12)}
                   texto={halos.globo}
                   scale={scale}
                 />

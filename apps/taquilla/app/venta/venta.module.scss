@@ -4733,3 +4733,74 @@ $champana-2: #e3cfa9;
 .venta .co[data-maqueta][data-md] .tt {
   padding: 15px 18px;
 }
+
+// Revisión «Mejor disponible» 3: «Nombre» como enlace sin caja (área táctil de 44 por fuera), stepper de 48 con − y +
+// blancos de trazo firme, total en 700, textos de apoyo más tenues y «Cobrar  2 · $X» con su respiro.
+.venta .co[data-maqueta][data-md] {
+  .nomBtn {
+    min-height: 0;
+    height: 28px;
+    padding: 0 2px;
+    border: 0;
+    background: transparent;
+    color: #c9c5bc;
+  }
+
+  .mdCant,
+  .mdZona select {
+    height: 48px;
+  }
+
+  .mdCant button {
+    height: 46px;
+    color: #f4f2ee;
+
+    svg {
+      stroke-width: 2.2;
+    }
+
+    &:disabled {
+      color: #55524c;
+    }
+  }
+
+  .mdPlano,
+  .dscBtn small {
+    color: #8a8780;
+  }
+
+  .tt b {
+    font-weight: 700;
+  }
+
+  .cobrarTx {
+    word-spacing: 4px;
+  }
+}
+
+.venta[data-con-funcion] .sala.sala {
+  padding-left: 16px;
+}
+
+// Revisión «Mejor disponible» 4: «Todas» solo con borde, zonas en 500, total con su aire, «Cobrar» sin espacios dobles.
+.venta[data-con-funcion] .zc > button[aria-pressed='true'] {
+  background: transparent;
+}
+
+.venta[data-con-funcion] .zc > button .nm span {
+  font-weight: 500;
+}
+
+.venta .co[data-maqueta][data-md] {
+  .tt {
+    padding: 20px 18px;
+  }
+
+  .cobrarTx {
+    word-spacing: 0;
+  }
+
+  .ultimas {
+    padding-top: 4px;
+  }
+}

@@ -1039,3 +1039,45 @@
   fill: rgba(11, 11, 13, 0.9);
   stroke: rgba(255, 255, 255, 0.08);
 }
+
+// Recinto entero (revisión 3): cada butaca se engruesa con un trazo de su color, así las zonas se leen como bloques
+// sin volver a dibujar miles de butacas al acercar.
+@for $i from 0 through e.$escalones - 1 {
+  .map[data-lejos] .t#{$i} {
+    stroke: e.tono($i);
+    stroke-width: 5;
+  }
+}
+
+.map[data-lejos] .off,
+.map[data-lejos] .held,
+.map[data-lejos] .blocked {
+  fill: #4a4a50;
+  stroke: #4a4a50;
+  stroke-width: 5;
+}
+
+.pastilla {
+  fill: rgba(11, 11, 13, 0.76);
+  stroke: none;
+}
+
+.foot {
+  left: 8px;
+  bottom: 0;
+}
+
+// Revisión 4: butacas lejanas un poco más gruesas (bandas continuas), rótulos casi opacos, escenario en 600.
+@for $i from 0 through e.$escalones - 1 {
+  .map[data-lejos] .t#{$i} {
+    stroke-width: 7;
+  }
+}
+
+.pastilla {
+  fill: rgba(11, 11, 13, 0.92);
+}
+
+.stageTx {
+  font-weight: 600;
+}

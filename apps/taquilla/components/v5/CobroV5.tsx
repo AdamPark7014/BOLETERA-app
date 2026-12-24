@@ -115,7 +115,7 @@ function etiquetaCobrar(p: CobroProps, corto = false): string {
   if (corto || !p.enVenta || p.due <= 0) return 'Cobrar';
   // «Mejor disponible» (maqueta): «Cobrar 2 · $2.00», la cantidad que se eligió con − y +.
   return p.mejor && p.boletos > 0
-    ? `Cobrar ${p.boletos} · ${formatTicketAmount(p.due)}`
+    ? `Cobrar\u2002${p.boletos} · ${formatTicketAmount(p.due)}`
     : `Cobrar ${formatTicketAmount(p.due)}`;
 }
 

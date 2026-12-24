@@ -9,7 +9,8 @@ $escalones: 8;
 }
 
 @function lum($i) {
-  @return math.round(66 - 22 * math.div($i, $escalones - 1)) * 1%;
+  // Lo más barato queda en un arena claro (maqueta: rgb 163 151 118), no en café que parece deshabilitado.
+  @return math.round(66 - 11 * math.div($i, $escalones - 1)) * 1%;
 }
 
 /// Color del escalón: dorados de la maqueta aprobada (de #d8b46a en lo más caro a un oro apagado en lo más barato),
