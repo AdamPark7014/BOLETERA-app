@@ -1271,3 +1271,20 @@
   letter-spacing: 0.32em;
   padding-left: 0.32em;
 }
+
+// Teléfono (revisión 24-12): el logo vuelve a la izquierda, la píldora de la función al centro y el avatar pegado a la
+// orilla derecha con sus iniciales centradas.
+@media (max-width: 720px) {
+  .app.app:has(.evt) .brand {
+    display: inline-flex;
+  }
+
+  .app.app .right {
+    margin-left: auto;
+  }
+
+  .app.app .seller > :first-child {
+    display: inline-grid;
+    place-items: center;
+  }
+}
