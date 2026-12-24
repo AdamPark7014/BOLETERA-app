@@ -117,6 +117,13 @@ jobs:
           DATABASE_URL="$HOLD_CLAIM_DB_URL" pnpm --filter @boletera/database exec prisma migrate deploy
           pnpm --filter @boletera/api exec jest --runInBand orders.hold-claim.db
 
+      # Los scripts Lua de los candados y contadores (`common/redis.service.ts`) solo se prueban contra un Redis de
+      # verdad: la prueba se salta sin REDIS_TEST_URL. Base 15 del servicio `redis`, aparte de la que usan los tests.
+      - name: Candados y contadores (Redis real)
+        env:
+          REDIS_TEST_URL: redis://localhost:6379/15
+        run: pnpm --filter @boletera/api exec jest --runInBand redis.service.redis
+
       # Los 11 escenarios de `e2e/load/` necesitan el API arriba y cientos de
       # compradores simultáneos: no caben en este pipeline. Lo que sí cabe —y es
       # lo que de verdad los estaba pudriendo— es comprobar que siguen siendo
