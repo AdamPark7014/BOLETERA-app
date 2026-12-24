@@ -28,6 +28,7 @@ import t from '@/components/tienda/tienda.module.scss';
 import s6 from '@/components/tienda/tienda6.module.scss';
 import { fuentesInicio } from '@/components/inicio/fuentes';
 import { Flecha, LuzEscenario } from '@/components/tienda/PortadaTienda';
+import { renderRecinto } from '@/components/tienda/recintos';
 import { partirTitulo as partirConGira } from '@/lib/inicio/datos';
 import f from './ficha.module.scss';
 
@@ -206,6 +207,8 @@ export function EventFicha(p: EventFichaProps) {
   const credito = creditoDe(arte);
   const tieneArte = Boolean(arte?.variants?.web || arte?.variants?.poster || respaldo);
   const totales = totalesRecinto(offers);
+  // Galería 24-12-2026: debajo de la portada va el recinto en 3D (la vista ya renderizada del visor), no el plano plano.
+  const render3d = renderRecinto(venueName, p.slug);
   // La dirección suele traer ya la ciudad («Monterrey, N. L., Monterrey»): no se repite.
   const direccionRecinto =
     venueAddress && venueCity && venueAddress.includes(venueCity)
@@ -521,93 +524,115 @@ export function EventFicha(p: EventFichaProps) {
             </section>
           ) : (
             <section
-              className={`${f.dock} ${t.sobreOscuro}${conMapa ? '' : ` ${f.dockSinMapa}`}${muchasZonas ? ` ${f.dockMuchas}` : ''}`}
+              className={`${f.dock} ${t.sobreOscuro}${conMapa ? '' : ` ${f.dockSinMapa}`}`}
               aria-labelledby="zonas-title"
               id="elegir"
             >
-              <header className={f.dkCab}>
-                <p className={f.dkKick}>Elige tu lugar</p>
-                {totales ? (
-                  <h2
-                    id="zonas-title"
-                    className={f.dkNum}
-                    data-digitos={String(totales.libres).length > 3 ? 'muchos' : undefined}
-                  >
-                    <b>{totales.libres.toLocaleString('es-MX')}</b>
-                    <span>
-                      {conMapa ? 'lugares libres' : 'boletos disponibles'}
-                      {totales.total ? (
-                        <>
-                          <br />
-                          de {totales.total.toLocaleString('es-MX')}{' '}
-                          {conMapa ? 'butacas' : 'en total'}
-                        </>
-                      ) : null}
-                    </span>
-                  </h2>
-                ) : (
-                  <h2 id="zonas-title" className={f.dkTitulo}>
-                    Elige tu zona
-                  </h2>
-                )}
-              </header>
-
               {conMapa ? (
-                <div className={f.dkMapa} ref={mapaRef}>
-                  <div className={f.mapaMarco}>
-                    {mapaCerca ? (
-                      <SeatMapViewer
-                        eventId={p.eventId}
-                        mapData={mapData}
-                        selected={[]}
-                        onToggle={() => onComprar(null, false)}
-                        onAbrir={() => onComprar(null, false)}
-                        offers={offers}
-                        currency={p.currency}
-                        tones={tonos}
-                        compact
-                        vistaPrevia
+                <div className={f.vista} data-tipo={render3d ? 'render' : 'plano'} ref={mapaRef}>
+                  {render3d ? (
+                    <picture>
+                      <source media="(max-width: 760px)" srcSet={render3d.tel} />
+                      <img
+                        className={f.vistaImg}
+                        src={render3d.ancha}
+                        alt={`${venueName ?? 'Recinto'} en 3D, visto desde el público`}
+                        loading="lazy"
+                        decoding="async"
                       />
+                    </picture>
+                  ) : (
+                    <div className={f.mapaMarco}>
+                      {mapaCerca ? (
+                        <SeatMapViewer
+                          eventId={p.eventId}
+                          mapData={mapData}
+                          selected={[]}
+                          onToggle={() => onComprar(null, false)}
+                          onAbrir={() => onComprar(null, false)}
+                          offers={offers}
+                          currency={p.currency}
+                          tones={tonos}
+                          compact
+                          vistaPrevia
+                        />
+                      ) : (
+                        <div className={f.mapaCarga} role="status">
+                          {/* Esqueleto del recinto (escenario y tres gradas): ocupa el mismo lugar que el plano. */}
+                          <svg className={f.mapaEsq} viewBox="0 0 320 160" aria-hidden="true">
+                            <rect x="110" y="6" width="100" height="22" rx="5" />
+                            <path d="M105 150 A55 55 0 0 1 215 150" />
+                            <path d="M75 150 A85 85 0 0 1 245 150" />
+                            <path d="M45 150 A115 115 0 0 1 275 150" />
+                          </svg>
+                          <span>Cargando el plano…</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <div className={f.vistaPie} ref={ctaRef}>
+                    {render3d ? (
+                      <p className={f.vistaEtq}>
+                        {venueName} en 3D
+                        {totales
+                          ? ` · ${totales.libres.toLocaleString('es-MX')} lugares libres`
+                          : ''}
+                      </p>
                     ) : (
-                      <div className={f.mapaCarga} role="status">
-                        {/* Esqueleto del recinto (escenario y tres gradas): ocupa el mismo lugar que el plano. */}
-                        <svg className={f.mapaEsq} viewBox="0 0 320 160" aria-hidden="true">
-                          <rect x="110" y="6" width="100" height="22" rx="5" />
-                          <path d="M105 150 A55 55 0 0 1 215 150" />
-                          <path d="M75 150 A85 85 0 0 1 245 150" />
-                          <path d="M45 150 A115 115 0 0 1 275 150" />
-                        </svg>
-                        <span>Cargando el plano…</span>
-                      </div>
+                      <p className={f.leyenda}>
+                        {leyenda.length > 1 ? <span>Libre, según su precio:</span> : null}
+                        {leyenda.map((e) => (
+                          <span key={e.precio} style={{ '--z': e.color } as CSSProperties}>
+                            <i className={f.lg1} aria-hidden="true" />
+                            {leyenda.length > 1
+                              ? priceLabel(e.precio)
+                              : unirConPunto(['Libre', priceLabel(e.precio)])}
+                          </span>
+                        ))}
+                        <span>
+                          <i className={f.lg2} aria-hidden="true" />
+                          Ocupado
+                        </span>
+                      </p>
                     )}
+                    <div className={f.vistaAcc}>
+                      {render3d ? null : (
+                        <button
+                          type="button"
+                          className={f.ver3d}
+                          onClick={() => onComprar(null, true)}
+                        >
+                          <Icono nombre="cubo3d" tam={18} />
+                          Ver en 3D
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={`${s6.btn} ${s6.oro} ${s6.gr}`}
+                        onClick={() => onComprar(null, Boolean(render3d))}
+                      >
+                        Elegir en el plano
+                        <Flecha />
+                      </button>
+                    </div>
                   </div>
-                  <p className={f.leyenda}>
-                    {leyenda.length > 1 ? <span>Libre, según su precio:</span> : null}
-                    {leyenda.map((e) => (
-                      <span key={e.precio} style={{ '--z': e.color } as CSSProperties}>
-                        <i className={f.lg1} aria-hidden="true" />
-                        {leyenda.length > 1
-                          ? priceLabel(e.precio)
-                          : unirConPunto(['Libre', priceLabel(e.precio)])}
-                      </span>
-                    ))}
-                    {leyenda.length === 0 ? (
-                      <span>
-                        <i className={f.lg1} aria-hidden="true" />
-                        Libre
-                      </span>
-                    ) : null}
-                    <span>
-                      <i className={f.lg2} aria-hidden="true" />
-                      Ocupado
-                    </span>
-                    <button type="button" className={f.ver3d} onClick={() => onComprar(null, true)}>
-                      <Icono nombre="cubo3d" tam={18} />
-                      Ver en 3D
-                    </button>
-                  </p>
                 </div>
               ) : null}
+
+              <header className={f.dkCab}>
+                <h2 id="zonas-title" className={f.dkTitulo}>
+                  {conMapa ? 'Zonas y precios' : 'Elige tu zona'}
+                </h2>
+                {totales ? (
+                  <p className={f.dkResumen}>
+                    <b>{totales.libres.toLocaleString('es-MX')}</b>{' '}
+                    {conMapa ? 'lugares libres' : 'boletos disponibles'}
+                    {totales.total
+                      ? ` de ${totales.total.toLocaleString('es-MX')} ${conMapa ? 'butacas' : 'en total'}`
+                      : ''}
+                  </p>
+                ) : null}
+              </header>
 
               <ul
                 className={f.dkZonas}
@@ -696,15 +721,17 @@ export function EventFicha(p: EventFichaProps) {
                 </button>
               ) : null}
 
-              <div className={f.dkCta} ref={ctaRef}>
-                <button
-                  type="button"
-                  className={`${t.btn} ${t.lg} ${t.champ} ${t.bloque}`}
-                  onClick={() => onComprar(null, false)}
-                >
-                  Elegir lugares
-                  <Icono nombre="siguiente" tam={18} />
-                </button>
+              <div className={f.dkCta} ref={conMapa ? undefined : ctaRef}>
+                {conMapa ? null : (
+                  <button
+                    type="button"
+                    className={`${s6.btn} ${s6.oro} ${s6.gr}`}
+                    onClick={() => onComprar(null, false)}
+                  >
+                    Elegir lugares
+                    <Flecha />
+                  </button>
+                )}
                 {anunciado > 0 ? (
                   <p className={f.fino}>
                     Precios finales, con cargo por servicio e IVA. Tu lugar lo eliges en el

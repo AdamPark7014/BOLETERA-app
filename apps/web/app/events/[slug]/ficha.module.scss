@@ -1589,3 +1589,146 @@
 .dkZonas > li:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
+
+// ------------------------------------------------------------------ dock v2 (galería 24-12-2026)
+// Con plano: arriba el recinto en 3D a todo lo ancho con su botón dorado (o el plano si el recinto no tiene render),
+// debajo las zonas en cuadrícula. Sin bloque café, sin hueco a la izquierda y sin el botón champaña.
+.dock:not(.dockSinMapa) {
+  display: block;
+  margin-top: clamp(24px, 3vw, 40px);
+  padding: 0;
+  background: #0b0b0e;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 8%),
+    0 40px 80px -48px rgb(0 0 0 / 55%);
+
+  > .dkCab,
+  > .dkZonas,
+  > .verMas,
+  > .dkCta {
+    margin-inline: clamp(20px, 3vw, 40px);
+  }
+
+  > .dkCab {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding-top: clamp(24px, 2.6vw, 36px);
+    margin-bottom: 18px;
+  }
+
+  .dkTitulo {
+    margin: 0;
+    font-size: clamp(24px, 2.4vw, 30px);
+  }
+
+  > .dkZonas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    grid-auto-rows: 1fr;
+    gap: 12px;
+    margin-bottom: 0;
+  }
+
+  > .verMas {
+    margin-top: 12px;
+  }
+
+  > .dkCta {
+    padding: 16px 0 clamp(24px, 2.6vw, 36px);
+  }
+}
+
+.dkResumen {
+  margin: 0;
+  color: rgb(255 255 255 / 70%);
+  font-size: 15px;
+
+  b {
+    color: #fff;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.vista {
+  position: relative;
+  overflow: hidden;
+  background: #050507;
+
+  &[data-tipo='render'] {
+    aspect-ratio: 1920 / 860;
+    min-height: 340px;
+  }
+
+  &[data-tipo='plano'] {
+    padding: clamp(20px, 3vw, 40px) clamp(20px, 3vw, 40px) 0;
+    background: transparent;
+  }
+}
+
+.vistaImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 45%;
+}
+
+.vistaPie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  .vista[data-tipo='render'] & {
+    position: absolute;
+    inset: auto 20px 20px;
+  }
+
+  .vista[data-tipo='plano'] & {
+    padding-top: 16px;
+  }
+}
+
+.vistaEtq {
+  margin: 0;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 58%);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font: 600 14px / 1.3 var(--tv-f-u);
+}
+
+.vistaAcc {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+@media (max-width: 760px) {
+  .vista[data-tipo='render'] {
+    aspect-ratio: 780 / 900;
+    min-height: 0;
+  }
+
+  .vistaPie {
+    .vista[data-tipo='render'] & {
+      inset: auto 14px 14px;
+    }
+  }
+
+  .vistaAcc {
+    width: 100%;
+
+    > button:last-child {
+      flex: 1;
+    }
+  }
+}
