@@ -2,6 +2,17 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
+## 24-12-2026, 06:35 (México) · claude-code · Taquilla y panel propuestos; 3D nuevo integrado en copia aparte
+
+- **Pedido (coordinador, sin sí de Adam todavía):** ajustes del paso de elegir lugar, cabezas de enfrente por encuadre, propuesta de taquilla y de panel en la galería, y dejar lista la preparación sin cambiar nada visible. No se programa ni se despliega hasta que Adam diga sí.
+- **Galería** «Black Ticket · propuesta de tienda, taquilla y panel», versión **1798115544-d6a0** (https://claude.ai/artifact/CzjcTfmkE8KrTHoJXGK6Uk). Orden: Portada, Ficha, Elegir lugar, Taquilla, Panel; lo técnico al final.
+  - Taquilla: mejor disponible (cantidad, zona, Cobrar), plano real que se acerca a la zona con filas y números, Buscar F3, Entregar F4, Corte, descuento con PIN, ejemplo marcado con media sala vendida (✕ para vendido) y venta terminada.
+  - Panel: inicio y ficha del evento, íconos 3D aprobados, claro y oscuro, tablet, 1920 y teléfono 390.
+  - Cifras reales leídas en solo lectura del servidor: VIP A-1 y A-2 son 2 cortesías del 19-12; $0.00 cobrado; 9 pagos sin completar (7 cancelados, 2 fallidos, pruebas del 17 al 20-12); 5,632 libres de 5,634.
+- **3D nuevo sobre `bc373293`**, en copia aparte (`C:\dev\datos\proyectos-claude\black-ticket\visor3d-2026-12-24\integracion`): fusión de tres vías con la Ronda 11; en `Publico.tsx` se tomó el sombreador nuevo y se portaron las manchas de pista. tsc 0, visor 82/83 (1 omitida), render de arena, pista y asiento sin errores. Peso: 661 → 940 KB brotli por el arte en base64 de `cercanos.ts` y `musicos.ts`; pasarlo a carga diferida antes de subir. Vista desde el asiento sin halo y con las filas de enfrente bajas y oscuras.
+- **Plan por partes:** `docs/PLAN-REDISENO-2026-12-24.md`.
+- **Pendiente:** sí de Adam; integrar 3D en main con carga diferida del arte y regenerar paquetes Android/iOS; programar tienda, taquilla y panel; desplegar `97270abc`.
+
 ## 24-12-2026, 06:05 (México) · claude-code · Ronda 11 del 3D guardada; 3D más real y paso de elegir lugar en propuesta
 
 - **Pedido (coordinador):** guardar la Ronda 11 sin descartarla, terminar su revisión y commitearla aparte; seguir el 3D en copia aparte; diseñar el paso de elegir lugar; total siempre final con cargos e IVA. Portada y ficha siguen esperando el sí de Adam.
