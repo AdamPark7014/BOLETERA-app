@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Alignment
@@ -1100,6 +1102,10 @@ private fun FichaInformacion(
 @Composable
 private fun EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (String) -> Unit) {
     val bt = LocalBt.current
+    // Entrando por la tercera fecha, esa queda a la vista: la fila se recorre hasta la tarjeta actual al dibujarse.
+    val desplazamiento = rememberScrollState()
+    var xActual by remember(actualId) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(xActual) { xActual?.let { desplazamiento.scrollTo(it) } }
     Column(Modifier.padding(bottom = Esp.S)) {
         Text(
             "Elige tu fecha",
@@ -1108,7 +1114,7 @@ private fun EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (St
             modifier = Modifier.padding(vertical = Esp.Mini).semantics { heading() },
         )
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).height(IntrinsicSize.Max),
+            Modifier.horizontalScroll(desplazamiento).height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(Esp.S),
         ) {
             fechas.forEach { f ->
@@ -1119,6 +1125,7 @@ private fun EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (St
                     color = if (actual) bt.goldWash else bt.surface2,
                     border = BorderStroke(if (actual) 2.dp else 1.dp, if (actual) bt.gold else bt.line),
                     modifier = Modifier.widthIn(min = 132.dp, max = 260.dp).fillMaxHeight().heightIn(min = Alto.Toque)
+                        .then(if (actual) Modifier.onGloballyPositioned { xActual = it.positionInParent().x.toInt() } else Modifier)
                         .semantics { selected = actual },
                 ) {
                     Column(Modifier.padding(horizontal = Esp.M, vertical = Esp.S)) {
