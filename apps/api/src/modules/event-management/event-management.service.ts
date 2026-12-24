@@ -1000,7 +1000,8 @@ export class EventManagementService {
         // La zona del recinto viaja con la ficha: el panel avisa cuando la hora del evento está en otra.
         venue: { select: { id: true, name: true, slug: true, timezone: true } },
         offers: true,
-        seatMap: true,
+        // Sin `snapshotData`: es el plano completo (MB) y quien lo pinta lo pide aparte en `/inventory/:id/map`.
+        seatMap: { select: { id: true, eventId: true, layoutId: true, publishedAt: true } },
         salePhases: { orderBy: [{ startsAt: 'asc' }, { priority: 'asc' }] },
         _count: { select: { tickets: true, orders: true } },
       },

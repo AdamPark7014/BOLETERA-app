@@ -165,7 +165,7 @@ function Datos({ token, role }: { token: string | null; role: string | null }) {
       comparisonShortLabel: 'Ayer a esta hora',
     };
   }, [clave]);
-  const data = useDashboardData(rango, 'revenue');
+  const data = useDashboardData(rango, 'revenue', { tendencias: false });
   const eventos = useEvents();
   // Las tarjetas de abajo se muestran todas juntas cuando ya llegaron sus datos (una sola vez): así ninguna cambia
   // de alto en pleno vistazo y la página no salta. Un cambio de periodo después refresca en su lugar.

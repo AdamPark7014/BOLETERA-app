@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { readOrderRows } from '../../orders/_bt/read';
@@ -74,53 +75,54 @@ async function criticalSalesAlerts(token: string): Promise<Alert[]> {
 
 export type AvisoCampana = Alert;
 
+async function cargarAvisos(
+  token: string,
+  canOrders: boolean,
+  canAutomations: boolean
+): Promise<Alert[]> {
+  const next: Alert[] = [];
+  const tasks: Promise<void>[] = [];
+  if (canOrders) {
+    tasks.push(
+      countOrders(token, 'PENDING_REFUND').then((n) => {
+        if (n > 0)
+          next.push({
+            key: 'reembolsos',
+            label: n === 1 ? 'Reembolso obligado' : 'Reembolsos obligados',
+            count: n,
+            href: '/orders/refunds',
+            tone: 'danger',
+          });
+      })
+    );
+  }
+  if (canAutomations) tasks.push(automationAlerts(token).then((list) => void next.push(...list)));
+  if (canOrders) tasks.push(criticalSalesAlerts(token).then((list) => void next.push(...list)));
+  const results = await Promise.allSettled(tasks);
+  // Todo falló (sin red): se lanza para que React Query conserve lo último que se supo.
+  if (results.every((r) => r.status === 'rejected')) throw new Error('Avisos no disponibles');
+  next.sort((a, b) => (a.tone === b.tone ? b.count - a.count : a.tone === 'danger' ? -1 : 1));
+  return next;
+}
+
 /**
  * Avisos que piden acción, listos para pintar en cualquier campana del panel (la de siempre y la del marco v5).
  * Se consultan al abrir el panel y cada minuto; un fallo de red no borra lo último que se supo.
+ * Es UNA consulta compartida (React Query): la campana del marco y «Por atender» del Tablero leen la misma, en vez de
+ * pedir los tres endpoints dos veces al abrir y dos veces por minuto.
  */
 export function useAvisos(token: string | null, role: string | null) {
-  const [alerts, setAlerts] = useState<Alert[] | null>(null);
   const canOrders = hasCapability(role, 'orders.view');
   const canAutomations = hasCapability(role, 'marketing.manage');
-
-  useEffect(() => {
-    if (!token || (!canOrders && !canAutomations)) return;
-    let alive = true;
-    const load = async () => {
-      const next: Alert[] = [];
-      const tasks: Promise<void>[] = [];
-      if (canOrders) {
-        tasks.push(
-          countOrders(token, 'PENDING_REFUND').then((n) => {
-            if (n > 0)
-              next.push({
-                key: 'reembolsos',
-                label: n === 1 ? 'Reembolso obligado' : 'Reembolsos obligados',
-                count: n,
-                href: '/orders/refunds',
-                tone: 'danger',
-              });
-          })
-        );
-      }
-      if (canAutomations)
-        tasks.push(automationAlerts(token).then((list) => void next.push(...list)));
-      if (canOrders) tasks.push(criticalSalesAlerts(token).then((list) => void next.push(...list)));
-      const results = await Promise.allSettled(tasks);
-      if (!alive) return;
-      if (results.every((r) => r.status === 'rejected')) return;
-      next.sort((a, b) => (a.tone === b.tone ? b.count - a.count : a.tone === 'danger' ? -1 : 1));
-      setAlerts(next);
-    };
-    void load();
-    const id = window.setInterval(() => void load(), REFRESH_MS);
-    return () => {
-      alive = false;
-      window.clearInterval(id);
-    };
-  }, [token, canOrders, canAutomations]);
-
   const enabled = Boolean(token) && (canOrders || canAutomations);
+  const { data: alerts = null } = useQuery({
+    queryKey: ['avisos-campana', role, canOrders, canAutomations, Boolean(token)],
+    queryFn: () => cargarAvisos(token as string, canOrders, canAutomations),
+    enabled,
+    refetchInterval: REFRESH_MS,
+    staleTime: REFRESH_MS / 2,
+    retry: false,
+  });
   const total = alerts?.reduce((sum, a) => sum + a.count, 0) ?? 0;
   const urgent = alerts?.some((a) => a.tone === 'danger') ?? false;
   return { alerts, enabled, total, urgent };

@@ -41,7 +41,13 @@ function asError(error: unknown): Error | null {
  * gráfico principal y las sparklines de los KPI, así que cambiar de métrica no
  * dispara peticiones nuevas: TanStack Query reutiliza la misma clave de caché.
  */
-export function useDashboardData(range: DashboardRange, metric: DashboardMetric) {
+export function useDashboardData(
+  range: DashboardRange,
+  metric: DashboardMetric,
+  /** `false`: no baja las series de órdenes y boletos (solo alimentan `trends`, que el Tablero v5 no pinta). */
+  opciones: { tendencias?: boolean } = {}
+) {
+  const tendencias = opciones.tendencias ?? true;
   const params = useMemo(() => ({ from: range.from, to: range.to }), [range.from, range.to]);
   const previousParams = useMemo(
     () => ({ from: range.previousFrom, to: range.previousTo }),
@@ -58,16 +64,22 @@ export function useDashboardData(range: DashboardRange, metric: DashboardMetric)
     granularity: range.granularity,
     metric: 'revenue',
   });
-  const ordersSeries = useMetricsTimeseries({
-    ...params,
-    granularity: range.granularity,
-    metric: 'orders',
-  });
-  const ticketsSeries = useMetricsTimeseries({
-    ...params,
-    granularity: range.granularity,
-    metric: 'tickets',
-  });
+  const ordersSeries = useMetricsTimeseries(
+    {
+      ...params,
+      granularity: range.granularity,
+      metric: 'orders',
+    },
+    { enabled: tendencias || metric === 'orders' }
+  );
+  const ticketsSeries = useMetricsTimeseries(
+    {
+      ...params,
+      granularity: range.granularity,
+      metric: 'tickets',
+    },
+    { enabled: tendencias || metric === 'tickets' }
+  );
   const comparisonSeries = useMetricsTimeseries({
     ...previousParams,
     granularity: range.granularity,

@@ -146,8 +146,12 @@ export function useSettlementsMetrics(params: MetricsRangeParams = {}) {
   });
 }
 
-export function useMetricsTimeseries(params: TimeseriesParams) {
+export function useMetricsTimeseries(
+  params: TimeseriesParams,
+  opciones: { enabled?: boolean } = {}
+) {
   return useQuery({
+    enabled: opciones.enabled ?? true,
     queryKey: queryKeys.metrics.timeseries(params),
     queryFn: ({ signal }) =>
       http<MetricsTimeSeriesResponse>(
