@@ -5,7 +5,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { LaidOutSeat } from './bowlLayout';
 import { butacaAlta, butacaBaja, butacaMedia } from './butaca';
-import { conResplandor, normalTela } from './materiales';
+import { conResplandor, hashId, normalTela } from './materiales';
 import { seatInstanceColor, type SeatLook } from './InstancedSeats';
 
 /** Distancias (en metros) a las que cambia el detalle. */
@@ -23,7 +23,7 @@ const _o = new THREE.Object3D();
 const _zona = new THREE.Color();
 const _hsl = { h: 0, s: 0, l: 0 };
 /** El tapiz de teatro es un solo rojo vino, en la vista general y desde el asiento: solo cambia cuánta luz recibe (nunca el tono). */
-const VINO = '#a3162e';
+const VINO = '#801529';
 const _vinoSombra = new THREE.Color('#2a0a10');
 const _reboteTinte = new THREE.Color('#ff9a86');
 
@@ -79,11 +79,10 @@ function tapizar(
 }
 
 /**
- * Borde de arriba del respaldo iluminado (en el sombreador, con la posición local de la butaca: no suma triángulos). El respaldo queda
- * oscuro y solo su canto de arriba recibe la luz del escenario, un tono malva tenue, como en el render de Blender. Se apaga de lejos
- * (por el ancho de píxel) para no dibujar un hilo en cada butaca de la sala.
+ * Sombra entre filas, horneada en el sombreador con la altura local: el asiento y la parte baja del respaldo quedan a la sombra de la
+ * fila de atrás y de la propia butaca; solo el cabecero recibe de lleno la luz de la sala. Sin triángulos ni texturas de más.
  */
-function conBordeIluminado(mat: THREE.MeshStandardMaterial) {
+function conSombraDeFila(mat: THREE.MeshLambertMaterial) {
   const previo = mat.onBeforeCompile;
   mat.onBeforeCompile = (shader, renderer) => {
     previo.call(mat, shader, renderer);
@@ -92,6 +91,27 @@ function conBordeIluminado(mat: THREE.MeshStandardMaterial) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLP = position;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLP;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+diffuseColor.rgb *= mix(0.5, 1.08, smoothstep(0.34, 1.02, vLP.y));`
+      );
+  };
+  const llave = mat.customProgramCacheKey.bind(mat);
+  mat.customProgramCacheKey = () => llave() + '-fila';
+}
+
+/**
+ * Borde de arriba del respaldo iluminado (en el sombreador, con la posición local de la butaca: no suma triángulos). El respaldo queda
+ * oscuro y solo su canto de arriba recibe la luz del escenario, un tono malva tenue, como en el render de Blender. Se apaga de lejos
+ * (por el ancho de píxel) para no dibujar un hilo en cada butaca de la sala.
+ */
+function conBordeIluminado(mat: THREE.MeshLambertMaterial) {
+  // Usa la posición local (`vLP`) que ya declara `conSombraDeFila`: aplíquese después de ella.
+  const previo = mat.onBeforeCompile;
+  mat.onBeforeCompile = (shader, renderer) => {
+    previo.call(mat, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -105,8 +125,12 @@ function conBordeIluminado(mat: THREE.MeshStandardMaterial) {
   float cosH = 1.0 - smoothstep(0.0012, 0.0042, abs(vLP.y - 0.93));
   float costura = max(cosV, cosH) * espalda * cerca;
   float trama = 0.5 + 0.5 * sin(vLP.x * 430.0) * sin(vLP.y * 430.0);
-  diffuseColor.rgb *= 1.0 - 0.1 * cerca * trama;
+  diffuseColor.rgb *= 1.0 - 0.16 * cerca * trama;
   diffuseColor.rgb *= 1.0 - 0.42 * costura;
+  // Tejido de butaca de teatro: rombos menudos apenas más claros (se apagan antes que la trama).
+  vec2 q = vec2(vLP.x + vLP.y, vLP.x - vLP.y) * 30.0;
+  float rombo = 1.0 - smoothstep(0.1, 0.24, length(fract(q) - 0.5));
+  diffuseColor.rgb *= 1.0 + 0.3 * rombo * (1.0 - smoothstep(0.004, 0.012, wc));
 }`
       )
       .replace(
@@ -116,10 +140,10 @@ function conBordeIluminado(mat: THREE.MeshStandardMaterial) {
   float w = max(fwidth(vLP.y), fwidth(vLP.x)) * 1.2;
   float fino = 1.0 - smoothstep(0.02, 0.09, w);
   float canto = smoothstep(1.036, 1.05, vLP.y) * step(0.6, vLP.y);
-  totalEmissiveRadiance += vec3(0.34, 0.22, 0.38) * canto * fino * 0.45;
-  // Borde acolchado: el contorno de la pieza recibe un filo de luz cálida (lo que separa una butaca de una placa plana).
-  float filo = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.4);
-  totalEmissiveRadiance += vec3(0.19, 0.06, 0.08) * filo * fino;
+  totalEmissiveRadiance += vec3(0.34, 0.22, 0.38) * canto * fino * 0.16;
+  // Terciopelo: de canto se aclara apenas su propio color (un brillo especular se lee como plástico).
+  float felpa = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+  totalEmissiveRadiance += diffuseColor.rgb * felpa * fino * 0.18;
 }`
       );
   };
@@ -259,6 +283,8 @@ export function Butacas({
           rb = Math.pow(Math.max(0, 1 - d), 1.3);
         }
         tapizar(c, tapiz, plegada(s), selectedIds.has(s.id), oscura, vivo, rb, penumbra);
+        if (!selectedIds.has(s.id))
+          c.multiplyScalar(0.86 + 0.24 * ((hashId(s.id) >>> 11) % 100) * 0.01);
       }
       arr[i * 3] = c.r;
       arr[i * 3 + 1] = c.g;
@@ -288,33 +314,34 @@ export function Butacas({
     const normal = normalTela();
     // Trama fina: la tela real tiene hilos de ~2 mm; de lejos no se ve, de cerca es un grano sutil, no una cuadrícula.
     normal.repeat.set(9, 9);
-    const base = { vertexColors: true, metalness: 0 } as const;
+    // Tela mate (Lambert: sin brillo especular ni reflejo del entorno, y más barato que el material físico).
+    const base = { vertexColors: true } as const;
     const tapizMat = conResplandor(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshLambertMaterial({
         ...base,
-        roughness: oscura ? 0.9 : 0.84,
         normalMap: normal,
         normalScale: oscura ? new THREE.Vector2(0.55, 0.55) : new THREE.Vector2(0.28, 0.28),
       })
     );
+    conSombraDeFila(tapizMat);
     if (oscura) conBordeIluminado(tapizMat);
     const tapizSel = conResplandor(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshLambertMaterial({
         ...base,
-        roughness: 0.55,
         normalMap: normal,
         normalScale: new THREE.Vector2(0.2, 0.2),
         emissive: '#e8c887',
         emissiveIntensity: 0.55,
       })
     );
-    const liso = conResplandor(new THREE.MeshStandardMaterial({ ...base, roughness: 0.88 }));
+    const liso = conResplandor(new THREE.MeshLambertMaterial({ ...base }));
+    conSombraDeFila(liso);
     const estructura = conResplandor(
       new THREE.MeshStandardMaterial({
         vertexColors: true,
-        color: '#2a2b2f',
-        roughness: 0.42,
-        metalness: 0.65,
+        color: '#3a3c46',
+        roughness: 0.75,
+        metalness: 0.3,
       })
     );
     return { normal, tapizMat, tapizSel, liso, estructura };
@@ -342,7 +369,7 @@ export function Butacas({
       altaTapiz: mk(alta.tapiz, recursos.tapizMat, cerca),
       altaPleg: mk(plegada.tapiz, recursos.tapizMat, cerca),
       altaEstructura: mk(alta.estructura, recursos.estructura, cerca),
-      media: mk(butacaMedia(), recursos.liso, medio),
+      media: mk(butacaMedia(true), recursos.liso, medio),
       baja: mk(butacaBaja(), recursos.liso, n),
       selTapiz: mk(alta.tapiz, recursos.tapizSel, 64),
       selEstructura: mk(alta.estructura, recursos.estructura, 64),

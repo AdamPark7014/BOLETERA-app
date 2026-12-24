@@ -240,4 +240,6 @@ export type InicioDatos = {
   categorias: TeselaCategoria[];
   membresia: Membresia | null;
   resultados: { titulo: string; eventos: Cartel[] } | null;
+  /** Toda la cartelera vigente, un cartel por evento, en el orden de la API (la más próxima primero). */
+  cartelera: Cartel[];
 };

@@ -1,6 +1,7 @@
-import { SCRIPT_TEMA } from './tema';
-
-/** Pone el tema guardado en <html> antes de pintar. Va en una página de servidor, una vez. */
+/**
+ * El script del tema ahora va una sola vez en `app/layout.tsx` (antes de pintar, para todo el sitio). Este componente
+ * queda vacío por compatibilidad: un <script> dentro de un componente hace que React avise en consola al navegar.
+ */
 export function ScriptTema() {
-  return <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />;
+  return null;
 }

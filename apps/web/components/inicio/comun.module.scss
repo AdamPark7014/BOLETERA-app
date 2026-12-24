@@ -334,7 +334,7 @@
 }
 // Teléfono: el enlace de la etiqueta («Olvidé la contraseña») mide 44 px de alto y queda a 8 px o más del campo de arriba y
 // del de abajo (Apple HIG / WCAG 2.5.8): la fila de la etiqueta crece 13 px y el campo de abajo se separa 8 px más.
-@media (max-width: 720px) {
+@media (max-width: 720px), (pointer: coarse) {
   .flR:has(a) {
     min-height: 30px;
   }

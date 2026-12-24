@@ -34,6 +34,7 @@ import { useWaitingRoom } from '@/components/waiting-room/useWaitingRoom';
 import { CHAMPANA_ZONA, relleno } from '@/lib/tienda/tonos';
 import { leyendaDePrecios, tonosDelPlano } from '@/lib/tienda/plano';
 import { unirConPunto } from '@/lib/tienda/separadores';
+import { horaCorta } from '@/lib/tienda/fechas';
 import {
   cantidadAlElegirZona,
   cantidadInicial,
@@ -142,6 +143,8 @@ export function EventPurchaseClient({
   initialView3d = false,
   tono,
   categoria,
+  onVolver,
+  vistaEjemplo = null,
 }: {
   eventId: string;
   eventTitle?: string;
@@ -167,6 +170,10 @@ export function EventPurchaseClient({
   tono: { h: number; k: number };
   /** `EventCategory` tal cual viene de la API (MUSIC, COMEDY, SPORTS…): el visor 3D decide con ella quién sale en el escenario. */
   categoria?: string;
+  /** Recinto a pantalla completa: «‹» de la fila de controles (vuelve a la ficha). */
+  onVolver?: () => void;
+  /** Foto de ejemplo de la vista desde una butaca (render del recinto), si existe para este evento. */
+  vistaEjemplo?: { src: string; alt: string } | null;
 }) {
   const router = useRouter();
   const addToCart = useCartStore((s) => s.addItem);
@@ -237,10 +244,14 @@ export function EventPurchaseClient({
    */
   const [realista, setRealista] = useState(false);
   useEffect(() => {
-    setRealista(visorRealistaActivo(detectarEntornoVisor()));
+    const activo = visorRealistaActivo(detectarEntornoVisor());
+    setRealista(activo);
+    // Galería 24-12-2026: el recinto abre en 3D a pantalla completa donde el equipo puede; si no, el plano.
+    if (activo && hasSeatMap) setView3d(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [loading, setLoading] = useState(false);
-  const [buyMode, setBuyMode] = useState<'map' | 'best' | 'ga'>(hasSeatMap ? 'best' : 'ga');
+  const [buyMode, setBuyMode] = useState<'map' | 'best' | 'ga'>(hasSeatMap ? 'map' : 'ga');
   const [qty, setQty] = useState(() => cantidadInicial(focusZone));
   /** Último error de reserva ya traducido a algo accionable. */
   const [holdError, setHoldError] = useState<InventoryError | null>(null);
@@ -838,6 +849,21 @@ export function EventPurchaseClient({
   void minPrice;
   void minPriceAllIn;
   const [moreOpen, setMoreOpen] = useState(false);
+  /** Recinto a pantalla completa: alto medido del escenario (el 3D pide un alto en píxeles) y panel de opciones. */
+  const [inmAlto, setInmAlto] = useState<number | null>(null);
+  const [panelPedido, setPanelPedido] = useState(false);
+  const inmRef = useRef<ResizeObserver | null>(null);
+  const escenaInmRef = useCallback((node: HTMLDivElement | null) => {
+    inmRef.current?.disconnect();
+    inmRef.current = null;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([entry]) => {
+      const h = Math.round(entry?.contentRect.height ?? 0);
+      if (h > 0) setInmAlto(h);
+    });
+    ro.observe(node);
+    inmRef.current = ro;
+  }, []);
   const canPayMap = selected.length > 0 && buyMode === 'map';
   const canPayQty = (buyMode === 'best' || buyMode === 'ga') && qty > 0 && Boolean(focusedOffer);
   const canApart = buyMode === 'map' ? canPayMap : canPayQty;
@@ -1061,6 +1087,639 @@ export function EventPurchaseClient({
     );
   };
 
+  const escenaEl = (
+    <div className={l.escena} data-vista={conMapa ? (view3d ? '3d' : 'plano') : 'zona'}>
+      {conMapa ? (
+        view3d ? (
+          Venue3DViewer ? (
+            <Venue3DViewer
+              mode="orbit"
+              categoria={categoria}
+              realista={realista}
+              height={inmAlto ?? (estrecho ? 400 : 560)}
+              currency={currency}
+              seats={seatsFor3d}
+              selectedIds={selected}
+              onToggleSeat={pickSeat}
+              onPickGaZone={(zone) => {
+                const sec = normalized.sections.find((x) => x.id === zone.id);
+                const offer = resolveOfferForSection(offers, sec?.slug ?? '', zone.name);
+                if (offer) elegirZona(offer.zone);
+              }}
+              stage={normalized.venue?.stage}
+              aisles={normalized.venue?.aisles}
+              obstacles={normalized.venue?.obstacles}
+              stairs={normalized.venue?.stairs}
+              exits={normalized.venue?.exits}
+              furniture={normalized.venue?.furniture}
+              focusPoints={normalized.venue?.focusPoints}
+              levels={normalized.venue?.levels}
+              mapData={normalized}
+              gaZones={gaZones3d}
+            />
+          ) : (
+            <p className={l.cargando} role="status">
+              Cargando la vista 3D…
+            </p>
+          )
+        ) : (
+          <SeatMapViewer
+            eventId={eventId}
+            mapData={normalized}
+            selected={selected}
+            offers={offers}
+            currency={currency}
+            focusZone={zonePick}
+            onToggle={pickSeat}
+            onClear={() => setSelected([])}
+            conflictSeatIds={conflictSeatIds}
+            resyncToken={resyncToken}
+            compact
+            tones={tones}
+            colorMode={colorMode}
+            abrirAccesibles={pedirAccesible}
+            onAbrirAccesiblesListo={accesibleListo}
+            onPickGaZone={(zone) => {
+              const offer = resolveOfferForSection(offers, zone.slug, zone.name);
+              if (offer) elegirZona(offer.zone);
+            }}
+          />
+        )
+      ) : (
+        <div className={l.zonaHero}>
+          <strong>
+            {focusedOffer ? focusedOffer.name || focusedOffer.zone : 'Elige una zona'}
+          </strong>
+          {focusedRemaining != null && focusedRemaining <= 20 ? <span>Últimos lugares</span> : null}
+        </div>
+      )}
+      {viewer3dError ? <p className={l.aviso3d}>{viewer3dError}</p> : null}
+    </div>
+  );
+  const zonasEl = (
+    <ul
+      className={l.zonas}
+      id="lista-zonas"
+      aria-label="Zonas"
+      data-abierta={zonasAbiertas || !conMapa || undefined}
+    >
+      {offerGroups.map((group) => {
+        if (group.items.length === 1) {
+          return <li key={group.items[0]!.id}>{tarjetaZona(group.items[0]!, false)}</li>;
+        }
+        const abierta = openFamily === group.family;
+        const precios = group.items.map((o) => offerPrice(o));
+        const bajo = Math.min(...precios);
+        const alto = Math.max(...precios);
+        const todasAgotadas = group.items.every((o) => !zonaDisponible(o));
+        return [
+          <li key={`familia-${group.family}`}>
+            <button
+              type="button"
+              className={l.zb}
+              style={{ '--z': relleno(group.items.map((o) => tones.get(o.id))) } as CSSProperties}
+              aria-expanded={abierta}
+              onClick={() => setOpenFamily(abierta ? null : group.family)}
+            >
+              <span className={l.zbNom}>
+                <i aria-hidden="true" />
+                <span>{group.family}</span>
+              </span>
+              <b>{formatTicketAmount(bajo)}</b>
+              <small>
+                {todasAgotadas ? 'Agotada · ' : ''}
+                {group.items.length} secciones{bajo === alto ? '' : ' · desde'}{' '}
+                {abierta ? '▴' : '▾'}
+              </small>
+            </button>
+          </li>,
+          abierta ? (
+            <li key={`sub-${group.family}`} className={l.subzonas}>
+              {group.items.map((o) => (
+                <div key={o.id}>{tarjetaZona(o, true)}</div>
+              ))}
+            </li>
+          ) : null,
+        ];
+      })}
+    </ul>
+  );
+  const leyendaEl = conMapa ? (
+    <ul className={l.leyenda} aria-label="Leyenda del plano">
+      {colorMode === 'ocupacion' || leyenda.length === 0 ? (
+        <li>
+          <i className={l.lgLibre} style={{ background: CHAMPANA_ZONA }} aria-hidden="true" />
+          Libre
+        </li>
+      ) : (
+        <>
+          {leyenda.length > 1 ? <li>Libre, según su precio:</li> : null}
+          {leyenda.map((e) => (
+            <li key={e.precio}>
+              <i className={l.lgLibre} style={{ background: e.color }} aria-hidden="true" />
+              {leyenda.length > 1
+                ? formatTicketAmount(e.precio)
+                : unirConPunto(['Libre', formatTicketAmount(e.precio)])}
+            </li>
+          ))}
+        </>
+      )}
+      <li>
+        <i className={l.lgOcupado} aria-hidden="true" />
+        Ocupado
+      </li>
+      <li>
+        <i className={l.lgSel} aria-hidden="true" />
+        Tu selección
+      </li>
+    </ul>
+  ) : null;
+  const selEl = (
+    <section className={l.sel} aria-label="Tu selección">
+      <p className={`${t.kicker} ${l.selKick}`}>Tu selección</p>
+      <div className={l.selZona} style={{ '--z': puntoSel } as CSSProperties}>
+        <span className={l.punto} aria-hidden="true" />
+        <div>
+          <h2>{tituloSel}</h2>
+          <p>{subSel}</p>
+        </div>
+      </div>
+
+      {seatChips.length ? (
+        <div className={l.chips}>
+          {seatChips.map((chip) => (
+            <span key={chip.id} className={l.chip}>
+              {chip.text}
+              <button
+                type="button"
+                aria-label={`Quitar ${chip.text}`}
+                title="Quitar"
+                disabled={loading}
+                onClick={() => pickSeat(chip.id)}
+              >
+                <Icono nombre="cerrar" tam={14} />
+              </button>
+            </span>
+          ))}
+          {seatChips.length > 1 ? (
+            <button type="button" className={l.quitarTodos} disabled={loading} onClick={clearSeats}>
+              Quitar todos
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className={l.acciones}>
+        {conMapa ? (
+          <button
+            type="button"
+            className={l.mejor}
+            aria-pressed={buyMode === 'best'}
+            onClick={() => setBuyMode(buyMode === 'best' ? 'map' : 'best')}
+          >
+            <Icono nombre="destello" tam={18} />
+            Mejor lugar disponible
+          </button>
+        ) : null}
+        {buyMode !== 'map' && focusedOffer ? (
+          <div className={l.cantidad} role="group" aria-label="Boletos">
+            <button
+              type="button"
+              onClick={() => setQty((q) => Math.max(1, q - 1))}
+              aria-label="Quitar un boleto"
+              disabled={qty <= 1}
+            >
+              −
+            </button>
+            <span aria-live="polite">
+              {qty} {qty === 1 ? 'boleto' : 'boletos'}
+              {qty >= 8 ? ' · máximo' : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => setQty((q) => Math.min(8, q + 1))}
+              aria-label={qty >= 8 ? 'Máximo 8 boletos por compra' : 'Agregar un boleto'}
+              disabled={qty >= 8}
+            >
+              +
+            </button>
+          </div>
+        ) : null}
+        {conMapa ? (
+          <button
+            type="button"
+            className={l.accesible}
+            aria-pressed={buyMode === 'best' && soloAccesible}
+            onClick={() => {
+              // Mejor lugar, pero solo entre butacas accesibles; otro toque lo quita.
+              if (buyMode === 'best' && soloAccesible) {
+                setSoloAccesible(false);
+                return;
+              }
+              setBuyMode('best');
+              setSoloAccesible(true);
+            }}
+          >
+            <Icono nombre="accesible" tam={18} />
+            Necesito un lugar accesible
+          </button>
+        ) : null}
+        {(conMapa && cheapest && offers.length > 1) || allowResale !== false ? (
+          <button
+            type="button"
+            className={l.mas}
+            aria-expanded={moreOpen}
+            aria-controls="mas-opciones"
+            onClick={() => setMoreOpen((v) => !v)}
+          >
+            Más opciones
+          </button>
+        ) : null}
+      </div>
+      {conMapa && buyMode === 'best' && soloAccesible ? (
+        <p className={l.accesibleNota}>
+          Apartamos los mejores lugares accesibles de la zona.{' '}
+          <button
+            type="button"
+            onClick={() => {
+              // Prefiere verlos: la lista vive en el mapa 2D, con el filtro de accesibles puesto.
+              setView3d(false);
+              setSoloAccesible(false);
+              setBuyMode('map');
+              setPedirAccesible(true);
+            }}
+          >
+            Elegir por lista
+          </button>
+        </p>
+      ) : null}
+      {moreOpen ? (
+        <div className={l.masLista} id="mas-opciones">
+          {conMapa ? (
+            <button
+              type="button"
+              aria-pressed={buyMode === 'ga'}
+              onClick={() => {
+                setBuyMode('ga');
+                setMoreOpen(false);
+              }}
+            >
+              Acceso general
+            </button>
+          ) : null}
+          {cheapest && offers.length > 1 ? (
+            <button
+              type="button"
+              aria-pressed={Boolean(zonePick) && focusedOffer?.id === cheapest.id}
+              onClick={() => {
+                elegirZona(cheapest.zone);
+                setMoreOpen(false);
+              }}
+            >
+              Precio más bajo
+            </button>
+          ) : null}
+          {allowResale !== false ? <Link href="/resale">Reventa oficial</Link> : null}
+        </div>
+      ) : null}
+
+      {lineas.length ? (
+        <dl className={l.lineas}>
+          {lineas.map((linea) => (
+            <div key={linea.clave} data-info={linea.informativa ? '' : undefined}>
+              <dt>{linea.texto}</dt>
+              <dd>{formatTicketAmount(linea.valor)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : buyMode === 'map' && selected.length === 0 ? null : (
+        // Con el plano vacío solo habla la línea de arriba («Toca tus asientos en el plano»).
+        <p className={l.vacio}>
+          {falloCotizacion
+            ? 'Sin total por ahora.'
+            : haySel
+              ? 'Calculando tu total…'
+              : focusedOffer
+                ? 'Elige cuántos boletos.'
+                : 'Elige una zona y cuántos boletos: te damos los mejores lugares juntos.'}
+        </p>
+      )}
+
+      {haySel ? (
+        <div className={l.total}>
+          <span>
+            <b>Total a pagar</b>
+            <small>Incluye cargos e IVA</small>
+          </span>
+          <strong aria-live="polite" data-vacio={hayTotal ? undefined : ''}>
+            {hayTotal ? formatTicketAmount(allIn) : '—'}
+          </strong>
+        </div>
+      ) : null}
+
+      {totalMoved ? (
+        <p className={l.aviso} role="status">
+          El precio cambió.
+        </p>
+      ) : null}
+      {falloCotizacion ? (
+        <p className={l.aviso} role="status">
+          No pudimos calcular el total. Intenta de nuevo.
+        </p>
+      ) : null}
+
+      <button
+        type="button"
+        className={`${t.btn} ${t.lg} ${t.tinta} ${t.bloque} ${l.selCta}`}
+        disabled={payDisabled}
+        onClick={apart}
+      >
+        {payLabel}
+      </button>
+
+      {codeOpen ? (
+        <label className={l.codigo}>
+          <span>Código de preventa</span>
+          <input
+            ref={codeInputRef}
+            value={accessCode}
+            onChange={(e) => setAccessCode(e.target.value.toUpperCase())}
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={40}
+            placeholder="Ej. FANS2026"
+          />
+        </label>
+      ) : (
+        <button
+          type="button"
+          className={l.codigoBtn}
+          onClick={() => {
+            setCodeOpen(true);
+            requestAnimationFrame(() => codeInputRef.current?.focus());
+          }}
+        >
+          ¿Tienes código de preventa?
+        </button>
+      )}
+      <p className={l.nota}>
+        Apartamos tus lugares al continuar. Eliges cómo pagar en el siguiente paso.
+      </p>
+
+      {needChallenge ? (
+        <div className={l.avisos} ref={challengeBox}>
+          <HumanChallenge
+            sessionId={peekGuestSessionId() ?? undefined}
+            challenge={pendingChallenge}
+            onSolved={(token) => {
+              setClearanceToken(token);
+              setPendingChallenge(null);
+              setNeedChallenge(false);
+              setHoldError(null);
+            }}
+          />
+        </div>
+      ) : null}
+
+      {sinJuntos ? (
+        <div className={l.avisos} ref={sinJuntosBox}>
+          <div className={l.juntos} role="alert">
+            <p className={l.juntosTitulo}>
+              <Icono nombre="alerta" tam={20} />
+              {AVISO_SIN_JUNTOS}
+            </p>
+            {sinJuntos.resumen.length ? (
+              <ul className={l.juntosLugares}>
+                {sinJuntos.resumen.map((linea) => (
+                  <li key={linea}>{linea}</li>
+                ))}
+              </ul>
+            ) : null}
+            <div className={l.juntosAcciones}>
+              <button type="button" className={l.juntosOtra} onClick={buscarOtraZona}>
+                Buscar otra zona
+              </button>
+              <button type="button" className={l.juntosSigue} onClick={seguirSinJuntos}>
+                Continuar
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {holdError && !needChallenge ? (
+        <div className={l.avisos} ref={holdErrorBox}>
+          <HoldErrorNotice
+            error={holdError}
+            onRetry={holdError.kind === 'hold-limit' ? undefined : apart}
+            onChooseAgain={() => {
+              setHoldError(null);
+              setConflictSeatIds([]);
+              setSelected([]);
+              setZonePick(null);
+            }}
+            onDismiss={() => {
+              setHoldError(null);
+              setConflictSeatIds([]);
+            }}
+          />
+        </div>
+      ) : null}
+    </section>
+  );
+
+  /** Recinto a pantalla completa (galería 24-12-2026): una fila de controles arriba y el total abajo al escoger. */
+  const inmersivo = () => {
+    const avisoAbierto =
+      needChallenge || sinJuntos !== null || (holdError !== null && !needChallenge);
+    const panel = panelPedido || avisoAbierto || codeOpen;
+    // «Sáb 27 feb 2027 · 21:00», en la hora del recinto.
+    const fechaFila = startsAt
+      ? unirConPunto([
+          new Intl.DateTimeFormat('es-MX', {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+            timeZone: timezone || 'America/Mexico_City',
+          })
+            .format(new Date(startsAt))
+            .replace(/\./g, '')
+            .replace(/,/g, '')
+            .replace(/^./, (c) => c.toUpperCase()),
+          horaCorta(startsAt, timezone),
+        ])
+      : null;
+    const lugarSel = seatChips.length
+      ? seatChips.map((c) => c.text).join(', ')
+      : buyMode === 'map'
+        ? tituloSel
+        : unirConPunto([tituloSel, buyMode === 'best' ? 'mejor lugar' : null]);
+    return (
+      <div id="compra" className={l.inm}>
+        <HoldStickyBar expiresAt={cartExpiresAt} warnSeconds={120} compact />
+        {/* Hasta medir su alto la escena no se ve: así no salta de 560 px al alto real al cargar. */}
+        <div
+          className={l.inmEscena}
+          ref={escenaInmRef}
+          data-medida={inmAlto == null && view3d ? 'no' : undefined}
+        >
+          {escenaEl}
+        </div>
+
+        <header className={l.inmFila}>
+          {onVolver ? (
+            <button
+              type="button"
+              className={l.inmAtras}
+              aria-label="Volver a la ficha del evento"
+              onClick={onVolver}
+            >
+              <Icono nombre="atras" tam={20} />
+            </button>
+          ) : null}
+          <div className={l.inmEv}>
+            <h1>{eventTitle ?? 'Elegir lugares'}</h1>
+            <p>{unirConPunto([fechaFila, venueName])}</p>
+          </div>
+          <div className={l.inmSeg} role="group" aria-label="Vista del recinto">
+            <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>
+              Plano
+            </button>
+            <button type="button" aria-pressed={view3d} onClick={() => setView3d(true)}>
+              3D
+            </button>
+          </div>
+          {offers.length > 1 ? (
+            <button
+              type="button"
+              className={l.inmCtl}
+              aria-expanded={zonasAbiertas}
+              aria-controls="lista-zonas"
+              onClick={() => setZonasAbiertas((v) => !v)}
+            >
+              <span className={l.zbNom} style={{ '--z': puntoSel } as CSSProperties}>
+                <i aria-hidden="true" />
+                <span>{focusedOffer && zonePick ? tituloSel : 'Zonas'}</span>
+              </span>
+              {cheapest ? <small>desde {formatTicketAmount(offerPrice(cheapest))}</small> : null}
+            </button>
+          ) : null}
+          {buyMode !== 'map' ? (
+            <div className={`${l.inmCtl} ${l.inmCant}`} role="group" aria-label="Boletos">
+              <button
+                type="button"
+                onClick={() => setQty((q) => Math.max(1, q - 1))}
+                aria-label="Quitar un boleto"
+                disabled={qty <= 1}
+              >
+                −
+              </button>
+              <span aria-live="polite">
+                {qty} {qty === 1 ? 'boleto' : 'boletos'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQty((q) => Math.min(8, q + 1))}
+                aria-label={qty >= 8 ? 'Máximo 8 boletos por compra' : 'Agregar un boleto'}
+                disabled={qty >= 8}
+              >
+                +
+              </button>
+            </div>
+          ) : null}
+        </header>
+
+        {zonasAbiertas ? (
+          <div className={l.inmZonas}>
+            <p className={l.inmZonasTit}>Zonas y precio final</p>
+            {zonasEl}
+          </div>
+        ) : null}
+
+        {!haySel ? (
+          <div className={l.inmPie}>
+            <p className={l.inmPista} role="status">
+              <i aria-hidden="true" />
+              {view3d ? 'Toca una butaca para elegirla' : 'Toca tu lugar en el plano'}
+            </p>
+            <div className={l.inmBotones}>
+              <button
+                type="button"
+                className={l.inmMejor}
+                onClick={() => {
+                  setBuyMode('best');
+                  // Un toque: sin zona elegida propone la primera zona con lugares (la mejor del orden de la
+                  // lista) y deja la lista abierta para cambiarla. El precio final se ve antes de pagar.
+                  if (!focusedOffer && offers.length > 1) {
+                    const mejor = orderedOffers.find(
+                      (o) => o.isAvailable !== false && o.remainingQuantity !== 0
+                    );
+                    if (mejor) elegirZona(mejor.zone);
+                    setZonasAbiertas(true);
+                  }
+                }}
+              >
+                <Icono nombre="destello" tam={18} />
+                Mejor lugar disponible
+              </button>
+              <button type="button" className={l.inmMas} onClick={() => setPanelPedido(true)}>
+                Opciones
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className={l.inmTotal} aria-label="Tu selección">
+            {vistaEjemplo ? (
+              <figure className={l.inmVista}>
+                <img src={vistaEjemplo.src} alt={vistaEjemplo.alt} width={136} height={77} />
+                <figcaption>Vista de ejemplo</figcaption>
+              </figure>
+            ) : null}
+            <div className={l.inmLugar}>
+              <b>{lugarSel}</b>
+              <span>
+                {nTexto}
+                {' · '}
+                <button type="button" onClick={() => setPanelPedido(true)}>
+                  Detalles
+                </button>
+              </span>
+            </div>
+            <div className={l.inmMonto}>
+              <b aria-live="polite">{hayTotal ? formatTicketAmount(allIn) : '—'}</b>
+              <span>Total con cargos e IVA</span>
+            </div>
+            <button type="button" className={l.inmContinuar} disabled={payDisabled} onClick={apart}>
+              {payLabel}
+            </button>
+          </div>
+        )}
+
+        {panel ? (
+          <div className={l.inmPanel} role="dialog" aria-label="Tu selección y opciones">
+            <button
+              type="button"
+              className={l.inmCerrar}
+              aria-label="Cerrar"
+              onClick={() => {
+                setPanelPedido(false);
+                setCodeOpen(false);
+              }}
+            >
+              <Icono nombre="cerrar" tam={18} />
+            </button>
+            {leyendaEl}
+            {selEl}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  if (conMapa) return inmersivo();
+
   return (
     <div id="compra" className={t.envoltura}>
       <HoldStickyBar expiresAt={cartExpiresAt} warnSeconds={120} compact />
@@ -1105,75 +1764,7 @@ export function EventPurchaseClient({
             </div>
           ) : null}
 
-          <div className={l.escena} data-vista={conMapa ? (view3d ? '3d' : 'plano') : 'zona'}>
-            {conMapa ? (
-              view3d ? (
-                Venue3DViewer ? (
-                  <Venue3DViewer
-                    mode="orbit"
-                    categoria={categoria}
-                    realista={realista}
-                    height={estrecho ? 400 : 560}
-                    currency={currency}
-                    seats={seatsFor3d}
-                    selectedIds={selected}
-                    onToggleSeat={pickSeat}
-                    onPickGaZone={(zone) => {
-                      const sec = normalized.sections.find((x) => x.id === zone.id);
-                      const offer = resolveOfferForSection(offers, sec?.slug ?? '', zone.name);
-                      if (offer) elegirZona(offer.zone);
-                    }}
-                    stage={normalized.venue?.stage}
-                    aisles={normalized.venue?.aisles}
-                    obstacles={normalized.venue?.obstacles}
-                    stairs={normalized.venue?.stairs}
-                    exits={normalized.venue?.exits}
-                    furniture={normalized.venue?.furniture}
-                    focusPoints={normalized.venue?.focusPoints}
-                    levels={normalized.venue?.levels}
-                    mapData={normalized}
-                    gaZones={gaZones3d}
-                  />
-                ) : (
-                  <p className={l.cargando} role="status">
-                    Cargando la vista 3D…
-                  </p>
-                )
-              ) : (
-                <SeatMapViewer
-                  eventId={eventId}
-                  mapData={normalized}
-                  selected={selected}
-                  offers={offers}
-                  currency={currency}
-                  focusZone={zonePick}
-                  onToggle={pickSeat}
-                  onClear={() => setSelected([])}
-                  conflictSeatIds={conflictSeatIds}
-                  resyncToken={resyncToken}
-                  compact
-                  tones={tones}
-                  colorMode={colorMode}
-                  abrirAccesibles={pedirAccesible}
-                  onAbrirAccesiblesListo={accesibleListo}
-                  onPickGaZone={(zone) => {
-                    const offer = resolveOfferForSection(offers, zone.slug, zone.name);
-                    if (offer) elegirZona(offer.zone);
-                  }}
-                />
-              )
-            ) : (
-              <div className={l.zonaHero}>
-                <strong>
-                  {focusedOffer ? focusedOffer.name || focusedOffer.zone : 'Elige una zona'}
-                </strong>
-                {focusedRemaining != null && focusedRemaining <= 20 ? (
-                  <span>Últimos lugares</span>
-                ) : null}
-              </div>
-            )}
-            {viewer3dError ? <p className={l.aviso3d}>{viewer3dError}</p> : null}
-          </div>
+          {escenaEl}
 
           {conMapa && offers.length > 1 ? (
             <button
@@ -1192,89 +1783,9 @@ export function EventPurchaseClient({
             </button>
           ) : null}
 
-          <ul
-            className={l.zonas}
-            id="lista-zonas"
-            aria-label="Zonas"
-            data-abierta={zonasAbiertas || !conMapa || undefined}
-          >
-            {offerGroups.map((group) => {
-              if (group.items.length === 1) {
-                return <li key={group.items[0]!.id}>{tarjetaZona(group.items[0]!, false)}</li>;
-              }
-              const abierta = openFamily === group.family;
-              const precios = group.items.map((o) => offerPrice(o));
-              const bajo = Math.min(...precios);
-              const alto = Math.max(...precios);
-              const todasAgotadas = group.items.every((o) => !zonaDisponible(o));
-              return [
-                <li key={`familia-${group.family}`}>
-                  <button
-                    type="button"
-                    className={l.zb}
-                    style={
-                      { '--z': relleno(group.items.map((o) => tones.get(o.id))) } as CSSProperties
-                    }
-                    aria-expanded={abierta}
-                    onClick={() => setOpenFamily(abierta ? null : group.family)}
-                  >
-                    <span className={l.zbNom}>
-                      <i aria-hidden="true" />
-                      <span>{group.family}</span>
-                    </span>
-                    <b>{formatTicketAmount(bajo)}</b>
-                    <small>
-                      {todasAgotadas ? 'Agotada · ' : ''}
-                      {group.items.length} secciones{bajo === alto ? '' : ' · desde'}{' '}
-                      {abierta ? '▴' : '▾'}
-                    </small>
-                  </button>
-                </li>,
-                abierta ? (
-                  <li key={`sub-${group.family}`} className={l.subzonas}>
-                    {group.items.map((o) => (
-                      <div key={o.id}>{tarjetaZona(o, true)}</div>
-                    ))}
-                  </li>
-                ) : null,
-              ];
-            })}
-          </ul>
+          {zonasEl}
 
-          {conMapa ? (
-            <ul className={l.leyenda} aria-label="Leyenda del plano">
-              {colorMode === 'ocupacion' || leyenda.length === 0 ? (
-                <li>
-                  <i
-                    className={l.lgLibre}
-                    style={{ background: CHAMPANA_ZONA }}
-                    aria-hidden="true"
-                  />
-                  Libre
-                </li>
-              ) : (
-                <>
-                  {leyenda.length > 1 ? <li>Libre, según su precio:</li> : null}
-                  {leyenda.map((e) => (
-                    <li key={e.precio}>
-                      <i className={l.lgLibre} style={{ background: e.color }} aria-hidden="true" />
-                      {leyenda.length > 1
-                        ? formatTicketAmount(e.precio)
-                        : unirConPunto(['Libre', formatTicketAmount(e.precio)])}
-                    </li>
-                  ))}
-                </>
-              )}
-              <li>
-                <i className={l.lgOcupado} aria-hidden="true" />
-                Ocupado
-              </li>
-              <li>
-                <i className={l.lgSel} aria-hidden="true" />
-                Tu selección
-              </li>
-            </ul>
-          ) : null}
+          {leyendaEl}
         </section>
 
         <aside className={l.lado} aria-label="Tu selección">
@@ -1322,303 +1833,7 @@ export function EventPurchaseClient({
             )
           ) : null}
 
-          <section className={l.sel} aria-label="Tu selección">
-            <p className={`${t.kicker} ${l.selKick}`}>Tu selección</p>
-            <div className={l.selZona} style={{ '--z': puntoSel } as CSSProperties}>
-              <span className={l.punto} aria-hidden="true" />
-              <div>
-                <h2>{tituloSel}</h2>
-                <p>{subSel}</p>
-              </div>
-            </div>
-
-            {seatChips.length ? (
-              <div className={l.chips}>
-                {seatChips.map((chip) => (
-                  <span key={chip.id} className={l.chip}>
-                    {chip.text}
-                    <button
-                      type="button"
-                      aria-label={`Quitar ${chip.text}`}
-                      title="Quitar"
-                      disabled={loading}
-                      onClick={() => pickSeat(chip.id)}
-                    >
-                      <Icono nombre="cerrar" tam={14} />
-                    </button>
-                  </span>
-                ))}
-                {seatChips.length > 1 ? (
-                  <button
-                    type="button"
-                    className={l.quitarTodos}
-                    disabled={loading}
-                    onClick={clearSeats}
-                  >
-                    Quitar todos
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-
-            <div className={l.acciones}>
-              {conMapa ? (
-                <button
-                  type="button"
-                  className={l.mejor}
-                  aria-pressed={buyMode === 'best'}
-                  onClick={() => setBuyMode(buyMode === 'best' ? 'map' : 'best')}
-                >
-                  <Icono nombre="destello" tam={18} />
-                  Mejor lugar disponible
-                </button>
-              ) : null}
-              {buyMode !== 'map' && focusedOffer ? (
-                <div className={l.cantidad} role="group" aria-label="Boletos">
-                  <button
-                    type="button"
-                    onClick={() => setQty((q) => Math.max(1, q - 1))}
-                    aria-label="Quitar un boleto"
-                    disabled={qty <= 1}
-                  >
-                    −
-                  </button>
-                  <span aria-live="polite">
-                    {qty} {qty === 1 ? 'boleto' : 'boletos'}
-                    {qty >= 8 ? ' · máximo' : ''}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setQty((q) => Math.min(8, q + 1))}
-                    aria-label={qty >= 8 ? 'Máximo 8 boletos por compra' : 'Agregar un boleto'}
-                    disabled={qty >= 8}
-                  >
-                    +
-                  </button>
-                </div>
-              ) : null}
-              {conMapa ? (
-                <button
-                  type="button"
-                  className={l.accesible}
-                  aria-pressed={buyMode === 'best' && soloAccesible}
-                  onClick={() => {
-                    // Mejor lugar, pero solo entre butacas accesibles; otro toque lo quita.
-                    if (buyMode === 'best' && soloAccesible) {
-                      setSoloAccesible(false);
-                      return;
-                    }
-                    setBuyMode('best');
-                    setSoloAccesible(true);
-                  }}
-                >
-                  <Icono nombre="accesible" tam={18} />
-                  Necesito un lugar accesible
-                </button>
-              ) : null}
-              {(conMapa && cheapest && offers.length > 1) || allowResale !== false ? (
-                <button
-                  type="button"
-                  className={l.mas}
-                  aria-expanded={moreOpen}
-                  aria-controls="mas-opciones"
-                  onClick={() => setMoreOpen((v) => !v)}
-                >
-                  Más opciones
-                </button>
-              ) : null}
-            </div>
-            {conMapa && buyMode === 'best' && soloAccesible ? (
-              <p className={l.accesibleNota}>
-                Apartamos los mejores lugares accesibles de la zona.{' '}
-                <button
-                  type="button"
-                  onClick={() => {
-                    // Prefiere verlos: la lista vive en el mapa 2D, con el filtro de accesibles puesto.
-                    setView3d(false);
-                    setSoloAccesible(false);
-                    setBuyMode('map');
-                    setPedirAccesible(true);
-                  }}
-                >
-                  Elegir por lista
-                </button>
-              </p>
-            ) : null}
-            {moreOpen ? (
-              <div className={l.masLista} id="mas-opciones">
-                {conMapa ? (
-                  <button
-                    type="button"
-                    aria-pressed={buyMode === 'ga'}
-                    onClick={() => {
-                      setBuyMode('ga');
-                      setMoreOpen(false);
-                    }}
-                  >
-                    Acceso general
-                  </button>
-                ) : null}
-                {cheapest && offers.length > 1 ? (
-                  <button
-                    type="button"
-                    aria-pressed={Boolean(zonePick) && focusedOffer?.id === cheapest.id}
-                    onClick={() => {
-                      elegirZona(cheapest.zone);
-                      setMoreOpen(false);
-                    }}
-                  >
-                    Precio más bajo
-                  </button>
-                ) : null}
-                {allowResale !== false ? <Link href="/resale">Reventa oficial</Link> : null}
-              </div>
-            ) : null}
-
-            {lineas.length ? (
-              <dl className={l.lineas}>
-                {lineas.map((linea) => (
-                  <div key={linea.clave} data-info={linea.informativa ? '' : undefined}>
-                    <dt>{linea.texto}</dt>
-                    <dd>{formatTicketAmount(linea.valor)}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : buyMode === 'map' && selected.length === 0 ? null : (
-              // Con el plano vacío solo habla la línea de arriba («Toca tus asientos en el plano»).
-              <p className={l.vacio}>
-                {falloCotizacion
-                  ? 'Sin total por ahora.'
-                  : haySel
-                    ? 'Calculando tu total…'
-                    : focusedOffer
-                      ? 'Elige cuántos boletos.'
-                      : 'Elige una zona y cuántos boletos: te damos los mejores lugares juntos.'}
-              </p>
-            )}
-
-            {haySel ? (
-              <div className={l.total}>
-                <span>
-                  <b>Total a pagar</b>
-                  <small>Incluye cargos e IVA</small>
-                </span>
-                <strong aria-live="polite" data-vacio={hayTotal ? undefined : ''}>
-                  {hayTotal ? formatTicketAmount(allIn) : '—'}
-                </strong>
-              </div>
-            ) : null}
-
-            {totalMoved ? (
-              <p className={l.aviso} role="status">
-                El precio cambió.
-              </p>
-            ) : null}
-            {falloCotizacion ? (
-              <p className={l.aviso} role="status">
-                No pudimos calcular el total. Intenta de nuevo.
-              </p>
-            ) : null}
-
-            <button
-              type="button"
-              className={`${t.btn} ${t.lg} ${t.tinta} ${t.bloque} ${l.selCta}`}
-              disabled={payDisabled}
-              onClick={apart}
-            >
-              {payLabel}
-            </button>
-
-            {codeOpen ? (
-              <label className={l.codigo}>
-                <span>Código de preventa</span>
-                <input
-                  ref={codeInputRef}
-                  value={accessCode}
-                  onChange={(e) => setAccessCode(e.target.value.toUpperCase())}
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  maxLength={40}
-                  placeholder="Ej. FANS2026"
-                />
-              </label>
-            ) : (
-              <button
-                type="button"
-                className={l.codigoBtn}
-                onClick={() => {
-                  setCodeOpen(true);
-                  requestAnimationFrame(() => codeInputRef.current?.focus());
-                }}
-              >
-                ¿Tienes código de preventa?
-              </button>
-            )}
-            <p className={l.nota}>
-              Apartamos tus lugares al continuar. Eliges cómo pagar en el siguiente paso.
-            </p>
-
-            {needChallenge ? (
-              <div className={l.avisos} ref={challengeBox}>
-                <HumanChallenge
-                  sessionId={peekGuestSessionId() ?? undefined}
-                  challenge={pendingChallenge}
-                  onSolved={(token) => {
-                    setClearanceToken(token);
-                    setPendingChallenge(null);
-                    setNeedChallenge(false);
-                    setHoldError(null);
-                  }}
-                />
-              </div>
-            ) : null}
-
-            {sinJuntos ? (
-              <div className={l.avisos} ref={sinJuntosBox}>
-                <div className={l.juntos} role="alert">
-                  <p className={l.juntosTitulo}>
-                    <Icono nombre="alerta" tam={20} />
-                    {AVISO_SIN_JUNTOS}
-                  </p>
-                  {sinJuntos.resumen.length ? (
-                    <ul className={l.juntosLugares}>
-                      {sinJuntos.resumen.map((linea) => (
-                        <li key={linea}>{linea}</li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  <div className={l.juntosAcciones}>
-                    <button type="button" className={l.juntosOtra} onClick={buscarOtraZona}>
-                      Buscar otra zona
-                    </button>
-                    <button type="button" className={l.juntosSigue} onClick={seguirSinJuntos}>
-                      Continuar
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : null}
-
-            {holdError && !needChallenge ? (
-              <div className={l.avisos} ref={holdErrorBox}>
-                <HoldErrorNotice
-                  error={holdError}
-                  onRetry={holdError.kind === 'hold-limit' ? undefined : apart}
-                  onChooseAgain={() => {
-                    setHoldError(null);
-                    setConflictSeatIds([]);
-                    setSelected([]);
-                    setZonePick(null);
-                  }}
-                  onDismiss={() => {
-                    setHoldError(null);
-                    setConflictSeatIds([]);
-                  }}
-                />
-              </div>
-            ) : null}
-          </section>
+          {selEl}
         </aside>
       </div>
 

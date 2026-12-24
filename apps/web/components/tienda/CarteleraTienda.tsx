@@ -1,0 +1,174 @@
+'use client';
+
+import Link from 'next/link';
+import { useMemo, useState } from 'react';
+import { FotoEvento, focoCss } from '@/components/inicio/Arte';
+import { ETIQUETA_CATEGORIA } from '@/lib/inicio/textos';
+import type { Cartel } from '@/lib/inicio/tipos';
+import styles from './tienda6.module.scss';
+
+type Vars = React.CSSProperties & Record<`--${string}`, string | number>;
+
+/** Ícono 3D de cada categoría de la API (los de la galería aprobada). */
+const ICONO: Record<string, string> = {
+  MUSIC: 'musica',
+  THEATER: 'teatro',
+  FAMILY: 'familiar',
+  COMEDY: 'comedia',
+  STANDUP: 'comedia',
+  FESTIVAL: 'festivales',
+  SPORTS: 'deportes',
+};
+
+const ORDEN = ['MUSIC', 'THEATER', 'FAMILY', 'COMEDY', 'STANDUP', 'FESTIVAL', 'SPORTS'];
+
+function IconoCat({ clave }: { clave: string }) {
+  const n = ICONO[clave] ?? 'boletos';
+  return (
+    <>
+      <img
+        className={styles.icoClaro}
+        src={`/tienda/ico-${n}-claro.webp`}
+        alt=""
+        width={40}
+        height={40}
+      />
+      <img
+        className={styles.icoOscuro}
+        src={`/tienda/ico-${n}-oscuro.webp`}
+        alt=""
+        width={40}
+        height={40}
+      />
+    </>
+  );
+}
+
+function Tarjeta({ c, forma }: { c: Cartel; forma: '' | 'g' | 'h' }) {
+  const foco = focoCss(c.foto, forma === 'h' ? 'web' : 'poster');
+  const vars: Vars = { '--ev-h': c.tono.h, '--fx': foco?.x ?? '50%', '--fy': foco?.y ?? '30%' };
+  const clase = `${styles.cartItem} ${forma === 'g' ? styles.cartG : forma === 'h' ? styles.cartH : ''}`;
+  return (
+    <Link href={c.href} className={clase} style={vars}>
+      <div className={styles.pic}>
+        {c.foto.tipo !== 'ninguna' ? (
+          <FotoEvento
+            foto={c.foto}
+            fuentes={[
+              {
+                variante: forma === 'h' ? 'web' : 'poster',
+                sizes: forma ? '(max-width: 760px) 100vw, 33vw' : '(max-width: 760px) 50vw, 17vw',
+              },
+            ]}
+            // La imagen de siempre es un banner apaisado (≈2.4:1) recortado a cartel vertical: para que no se
+            // amplíe, se pide por el alto del cartel (≈3 veces su ancho), no por el ancho.
+            legado={{ ancho: 800, alto: 1000, sizes: '(max-width: 760px) 300vw, 100vw' }}
+          />
+        ) : (
+          // Sin foto: el nombre del evento sobre el color de su tema, nunca un hueco vacío.
+          <span className={styles.picVacia} aria-hidden="true">
+            {c.titulo}
+          </span>
+        )}
+        {c.estado ? (
+          <span className={styles.picEstado} data-agotado={c.agotado ? '' : undefined}>
+            {c.estado.etiqueta}
+          </span>
+        ) : null}
+      </div>
+      <div className={styles.cartTx}>
+        <b>{c.titulo}</b>
+        <span>
+          {c.fecha.chip} · {c.fecha.hora}
+          {c.lugar ? ` · ${c.lugar}` : ''}
+        </span>
+      </div>
+    </Link>
+  );
+}
+
+/** Formas del mosaico: el primero ancho y el segundo grande, como en la galería; con pocos eventos, todos iguales. */
+function formaDe(i: number, total: number): '' | 'g' | 'h' {
+  if (total < 6) return '';
+  if (i === 0) return 'h';
+  if (i === 1) return 'g';
+  return '';
+}
+
+/** Cartelera con filtro por categoría (íconos 3D y cuenta). También pinta los resultados de búsqueda. */
+export function CarteleraTienda({
+  titulo,
+  eventos,
+  vacio,
+  h1 = false,
+}: {
+  titulo: string;
+  eventos: Cartel[];
+  vacio: string;
+  h1?: boolean;
+}) {
+  const [cat, setCat] = useState<string | null>(null);
+  const cats = useMemo(() => {
+    const cuenta = new Map<string, number>();
+    for (const e of eventos) cuenta.set(e.claveCategoria, (cuenta.get(e.claveCategoria) ?? 0) + 1);
+    return [...cuenta.entries()].sort(
+      (a, b) => (ORDEN.indexOf(a[0]) + 1 || 99) - (ORDEN.indexOf(b[0]) + 1 || 99) || b[1] - a[1]
+    );
+  }, [eventos]);
+  const visibles = cat ? eventos.filter((e) => e.claveCategoria === cat) : eventos;
+  const Titulo = h1 ? 'h1' : 'h2';
+
+  return (
+    <section className={styles.cartelera} aria-labelledby="cartelera-titulo">
+      <div className={styles.w} style={h1 ? { paddingTop: 12 } : undefined}>
+        {cats.length > 1 ? (
+          <div
+            className={styles.cats}
+            role="group"
+            aria-label="Filtrar por categoría"
+            data-scroll-x=""
+          >
+            <button
+              type="button"
+              className={styles.cat}
+              aria-pressed={cat === null}
+              onClick={() => setCat(null)}
+            >
+              <IconoCat clave="TODO" />
+              Todo <em>{eventos.length}</em>
+            </button>
+            {cats.map(([clave, n]) => (
+              <button
+                key={clave}
+                type="button"
+                className={styles.cat}
+                aria-pressed={cat === clave}
+                onClick={() => setCat(cat === clave ? null : clave)}
+              >
+                <IconoCat clave={clave} />
+                {ETIQUETA_CATEGORIA[clave] ?? ETIQUETA_CATEGORIA.OTHER} <em>{n}</em>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div className={styles.tit}>
+          <Titulo id="cartelera-titulo" className={styles.d}>
+            {titulo}
+          </Titulo>
+          <small aria-live="polite">
+            {visibles.length === 1 ? '1 evento' : `${visibles.length} eventos`}
+          </small>
+        </div>
+        {visibles.length > 0 ? (
+          <div className={styles.cart}>
+            {visibles.map((c, i) => (
+              <Tarjeta key={c.id} c={c} forma={formaDe(i, visibles.length)} />
+            ))}
+          </div>
+        ) : (
+          <p className={styles.vacio}>{vacio}</p>
+        )}
+      </div>
+    </section>
+  );
+}

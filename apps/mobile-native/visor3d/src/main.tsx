@@ -702,6 +702,12 @@ function Visor() {
         pantalla={e.datos?.arte}
         categoria={e.datos?.categoria}
         publicoAmbiente={e.datos?.publicoAmbiente}
+        publicoModo={e.datos?.publicoModo}
+        rotuloEjemplo={e.datos?.rotuloEjemplo}
+        onVistaEjemplo={(activo) =>
+          emitir({ tipo: 'vistaEjemplo', activo, texto: 'Vista de ejemplo' })
+        }
+        etiquetasZona={e.datos?.etiquetasZona}
         ligero={e.ligero}
         height={altoPx}
         currency={e.moneda}

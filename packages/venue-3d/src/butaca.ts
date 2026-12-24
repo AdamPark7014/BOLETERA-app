@@ -92,6 +92,7 @@ export interface PiezasButaca {
 let _alta: PiezasButaca | null = null;
 let _altaPlegada: PiezasButaca | null = null;
 let _media: THREE.BufferGeometry | null = null;
+let _mediaFaldon: THREE.BufferGeometry | null = null;
 let _baja: THREE.BufferGeometry | null = null;
 
 export function butacaAlta(plegada = false): PiezasButaca {
@@ -128,7 +129,11 @@ export function butacaAlta(plegada = false): PiezasButaca {
   respaldo.rotateX(-0.2);
   mover(respaldo, 0, 0.76, 0.2);
   pintarAO(respaldo, (_x, y) => 0.5 + 0.5 * Math.min(1, Math.max(0, (y - 0.46) / 0.4)));
-  const tapiz = mergeGeometries([cojin, respaldo])!;
+  // Faldón: el respaldo baja tapizado hasta cerca del piso. Con un solo poste negro, cada fila vista por detrás parecía una dentadura.
+  const faldon = cajaSuave(0.49, 0.36, 0.035, 0.012, [1, 1, 1]);
+  mover(faldon, 0, 0.29, 0.165);
+  pintarAO(faldon, (_x, y) => 0.6 + 0.2 * Math.min(1, Math.max(0, (y - 0.11) / 0.36)));
+  const tapiz = mergeGeometries([cojin, respaldo, faldon])!;
 
   const partes: THREE.BufferGeometry[] = [];
   for (const lado of [-1, 1]) {
@@ -141,14 +146,11 @@ export function butacaAlta(plegada = false): PiezasButaca {
     pintarAO(montante, (_x, y) => 0.4 + 0.6 * Math.min(1, y / 0.5));
     partes.push(montante);
   }
-  const pedestal = new THREE.CylinderGeometry(0.035, 0.05, 0.38, 8, 1);
-  mover(pedestal, 0, 0.19, 0.12);
-  pintarAO(pedestal, (_x, y) => 0.3 + 0.7 * Math.min(1, y / 0.38));
-  partes.push(pedestal);
-  const placa = cajaSuave(0.14, 0.02, 0.24, 0.008, [1, 1, 1]);
-  mover(placa, 0, 0.01, 0.06);
-  pintarAO(placa, () => 0.4);
-  partes.push(placa);
+  // Zoclo corrido bajo el faldón: la fila se apoya en una base continua, no en patas sueltas.
+  const zoclo = new THREE.BoxGeometry(0.54, 0.11, 0.05);
+  mover(zoclo, 0, 0.055, 0.14);
+  pintarAO(zoclo, () => 0.9);
+  partes.push(zoclo);
   const estructura = mergeGeometries(partes)!;
   const res = { tapiz, estructura };
   if (plegada) _altaPlegada = res;
@@ -156,9 +158,10 @@ export function butacaAlta(plegada = false): PiezasButaca {
   return res;
 }
 
-/** Nivel medio: cojín, respaldo y base como cajas de borde suave (≈ 60 triángulos), sin estructura aparte. */
-export function butacaMedia(): THREE.BufferGeometry {
-  if (_media) return _media;
+/** Nivel medio: cojín, respaldo y faldón como cajas (≈ 60 triángulos), sin estructura aparte. */
+export function butacaMedia(conFaldon = false): THREE.BufferGeometry {
+  const hecha = conFaldon ? _mediaFaldon : _media;
+  if (hecha) return hecha;
   const cojin = cajaSuave(0.46, 0.12, 0.44, 0.04, [1, 1, 1]);
   mover(cojin, 0, 0.4, -0.05);
   pintarAO(cojin, (_x, y) => 0.45 + 0.55 * Math.min(1, Math.max(0, (y - 0.34) / 0.12)));
@@ -166,11 +169,17 @@ export function butacaMedia(): THREE.BufferGeometry {
   respaldo.rotateX(-0.2);
   mover(respaldo, 0, 0.76, 0.2);
   pintarAO(respaldo, (_x, y) => 0.5 + 0.5 * Math.min(1, Math.max(0, (y - 0.46) / 0.4)));
-  const base = new THREE.BoxGeometry(0.12, 0.38, 0.1);
-  mover(base, 0, 0.19, 0.12);
-  pintarAO(base, () => 0.22);
-  _media = mergeGeometries([cojin, respaldo, base])!;
-  return _media;
+  // `conFaldon` (sala realista): faldón a todo lo ancho; el poste angosto y casi negro se leía de lejos como dientes.
+  // Sin él, la silla de siempre (cancha y dibujo básico).
+  const base = conFaldon
+    ? new THREE.BoxGeometry(0.5, 0.4, 0.05)
+    : new THREE.BoxGeometry(0.12, 0.38, 0.1);
+  mover(base, 0, conFaldon ? 0.2 : 0.19, conFaldon ? 0.165 : 0.12);
+  pintarAO(base, () => (conFaldon ? 0.66 : 0.22));
+  const geo = mergeGeometries([cojin, respaldo, base])!;
+  if (conFaldon) _mediaFaldon = geo;
+  else _media = geo;
+  return geo;
 }
 
 /**
@@ -363,6 +372,7 @@ export function olvidarGeometrias(): void {
   _alta = null;
   _altaPlegada = null;
   _media = null;
+  _mediaFaldon = null;
   _baja = null;
   _lejos = null;
   _posturas.clear();

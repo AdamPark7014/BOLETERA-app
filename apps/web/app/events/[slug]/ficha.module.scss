@@ -805,7 +805,7 @@
   max-width: 9.6em;
   margin-top: 16px;
   text-wrap: balance;
-  font: 800 72px / 0.98 var(--tv-f-d);
+  font: 800 44px / 0.98 var(--tv-f-d);
   font-stretch: 112%;
   letter-spacing: -0.05em;
   overflow-wrap: anywhere;
@@ -857,7 +857,7 @@
 
 .recintoNombre {
   max-width: 18ch;
-  font: 800 40px / 1.05 var(--tv-f-d);
+  font: 800 32px / 1.05 var(--tv-f-d);
   font-stretch: 110%;
   letter-spacing: -0.04em;
   text-wrap: balance;
@@ -1577,4 +1577,15 @@
     min-height: 54px;
     font-size: 16px;
   }
+}
+
+// Portada v6 (24-12-2026): la tarjeta de compra ya no deja hueco abajo; el dock va después, sin encimarse.
+:global([data-bt-portada]) + .dockEnv .dock,
+:global([data-bt-portada]) + .dockEnv .aviso {
+  margin-top: clamp(20px, 3vw, 40px);
+}
+
+// Con dos columnas, una zona sola en el último renglón ocupa todo el ancho (sin hueco a su lado).
+.dkZonas > li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }

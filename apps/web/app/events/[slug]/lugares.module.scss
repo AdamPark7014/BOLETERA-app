@@ -1198,3 +1198,649 @@
     font-size: 32px;
   }
 }
+
+// =============================================================================
+// Recinto a pantalla completa (galería 24-12-2026): el recinto ocupa todo bajo el encabezado; una fila de controles
+// arriba, una pista o el total abajo, y un panel con la selección, el desglose y las opciones.
+// =============================================================================
+.paginaInm {
+  position: relative;
+  --card: var(--tv-card);
+  --text: var(--tv-t1);
+  --text-secondary: var(--tv-t2);
+  --line: var(--tv-line);
+  --line-strong: var(--tv-line2);
+  --bg: var(--tv-bg);
+
+  &:not(:has(.inm)) {
+    padding: 36px 0 calc(72px + var(--compra-barra, 0px));
+  }
+}
+
+.inm {
+  --g-glass: rgba(14, 14, 17, 0.74);
+  --g-line: rgba(255, 255, 255, 0.14);
+  --g-t: #b9b5ad;
+  --g-gold: #d8b46a;
+  --g-gold2: #f0d79c;
+  position: relative;
+  height: calc(100svh - var(--bt-hdr, 69px));
+  min-height: 520px;
+  background: #040405;
+  color: #f4f2ee;
+  overflow: hidden;
+  isolation: isolate;
+
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+}
+
+.inmEscena {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  // El plano y sus botones sobre el fondo negro del recinto (en claro y en oscuro).
+  --card: rgba(22, 22, 26, 0.86);
+  --text: #f4f2ee;
+  --text-secondary: #c9c5bd;
+  --line: rgba(255, 255, 255, 0.16);
+  --line-strong: rgba(255, 255, 255, 0.3);
+  --bg: #040405;
+  color: #f4f2ee;
+
+  > .escena[data-vista='plano'] {
+    padding-top: 68px;
+    padding-bottom: 120px;
+
+    // El plano llena el alto que queda: sus controles arriba y el lienzo en todo lo demás.
+    > :global([class*='__wrap']) {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    :global([class*='__viewport']) {
+      flex: 1;
+      height: auto !important;
+      min-height: 0;
+    }
+
+    // Nivel activo legible sobre negro.
+    :global([class*='__secActive']) {
+      background: #f4f2ee;
+      border-color: #f4f2ee;
+      color: #141416;
+
+      :global(em) {
+        color: #5f5c55;
+      }
+    }
+
+    // El aviso de la butaca y el de «Agregada» siguen para lectores de pantalla; a la vista ya lo dice el total.
+    :global([class*='__focus']),
+    :global([class*='__actionMessage']) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    :global([class*='__listPicker']) {
+      align-self: flex-start;
+      margin: 6px 0 0 12px;
+      font-size: 14px;
+      color: #c9c5bd;
+    }
+  }
+
+  > .escena {
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  > .escena > * {
+    height: 100%;
+  }
+
+  // Las barras propias del visor (vistas, niveles, conteo) se quedan fuera: la fila de controles de arriba manda.
+  :global([class*='overlayTop']),
+  :global([class*='overlayBottom']) {
+    display: none;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(4, 4, 5, 0.85) 0, rgba(4, 4, 5, 0) 96px),
+      linear-gradient(0deg, rgba(4, 4, 5, 0.75) 0, rgba(4, 4, 5, 0) 150px);
+  }
+}
+
+.inmFila {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px max(16px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.glass {
+  background: var(--g-glass);
+  border: 1px solid var(--g-line);
+  backdrop-filter: blur(14px);
+}
+
+// Todo control de la compra a pantalla completa avisa al pasar el mouse y al tocarlo.
+.inmAtras,
+.inmSeg button,
+button.inmCtl,
+.inmMejor,
+.inmMas,
+.inmCant button,
+.inmCerrar {
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    transform 0.12s ease;
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: rgba(255, 255, 255, 0.16);
+    }
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+    background-color: rgba(255, 255, 255, 0.24);
+  }
+}
+
+.inmAtras {
+  @extend .glass;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.inmEv {
+  @extend .glass;
+  min-width: 0;
+  flex: 0 1 auto;
+  margin-right: auto;
+  padding: 5px 16px 6px;
+  border-radius: 14px;
+
+  h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 650;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  p {
+    margin: 0;
+    color: var(--g-t);
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.inmSeg {
+  @extend .glass;
+  flex: none;
+  display: flex;
+  height: 44px;
+  padding: 3px;
+
+  // Táctil y teléfono: cada opción mide 44 px de alto.
+  @media (pointer: coarse), (max-width: 760px) {
+    height: 50px;
+  }
+  border-radius: 999px;
+
+  button {
+    border: 0;
+    background: none;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 550;
+    color: var(--g-t);
+  }
+
+  button[aria-pressed='true'] {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+}
+
+.inmCtl {
+  @extend .glass;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 550;
+  white-space: nowrap;
+  max-width: 280px;
+
+  small {
+    color: var(--g-t);
+    font-weight: 450;
+    font-size: 14px;
+  }
+
+  .zbNom span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.inmCant {
+  padding: 0 4px;
+  gap: 2px;
+
+  button {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    font-size: 20px;
+    display: grid;
+    place-items: center;
+  }
+
+  button:disabled {
+    color: var(--g-t);
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  span {
+    min-width: 74px;
+    text-align: center;
+  }
+}
+
+.inmZonas {
+  @extend .glass;
+  position: absolute;
+  z-index: 4;
+  top: 66px;
+  right: 16px;
+  width: min(380px, calc(100% - 24px));
+  max-height: calc(100% - 170px);
+  overflow: auto;
+  border-radius: 20px;
+  padding: 14px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+
+  .zonas {
+    display: grid;
+  }
+}
+
+.inmZonasTit {
+  margin: 2px 4px 10px;
+  font-size: 14px;
+  color: var(--g-t);
+}
+
+.inmPie {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(760px, calc(100% - 24px));
+}
+
+.inmPista {
+  @extend .glass;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: 999px;
+  font-size: 16px;
+  white-space: nowrap;
+
+  i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--g-gold);
+    box-shadow: 0 0 0 5px rgba(216, 180, 106, 0.22);
+  }
+}
+
+.inmBotones {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.inmMejor,
+.inmMas {
+  @extend .glass;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 550;
+}
+
+.inmMejor {
+  color: var(--g-gold2) !important;
+}
+
+.inmTotal {
+  @extend .glass;
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(760px, calc(100% - 24px));
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  border-radius: 20px;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.inmVista {
+  flex: none;
+  position: relative;
+  width: 136px;
+  margin: 0;
+  border-radius: 12px;
+  overflow: hidden;
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+
+  figcaption {
+    position: absolute;
+    left: 5px;
+    bottom: 5px;
+    font-size: 10.5px;
+    white-space: nowrap;
+    background: rgba(0, 0, 0, 0.65);
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+}
+
+.inmLugar {
+  min-width: 0;
+  flex: 1;
+
+  b {
+    display: block;
+    font-size: 16px;
+    font-weight: 650;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  span {
+    display: block;
+    color: var(--g-t);
+    font-size: 14px;
+  }
+
+  button {
+    border: 0;
+    background: none;
+    padding: 0;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    min-height: 24px;
+  }
+}
+
+.inmMonto {
+  flex: none;
+  text-align: right;
+
+  b {
+    display: block;
+    font-size: 22px;
+    font-weight: 780;
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    display: block;
+    color: var(--g-t);
+    font-size: 12.5px;
+  }
+}
+
+.inmContinuar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--g-gold2), var(--g-gold));
+  color: #1a1306 !important;
+  font-weight: 700 !important;
+  font-size: 16px !important;
+  white-space: nowrap;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.inmPanel {
+  position: absolute;
+  z-index: 5;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(420px, calc(100% - 24px));
+  overflow: auto;
+  border-radius: 22px;
+  background: var(--tv-card, #fff);
+  color: var(--tv-t1, #141416);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
+  padding: 18px;
+
+  .sel {
+    position: static;
+    box-shadow: none;
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .leyenda {
+    margin: 0 36px 14px 0;
+  }
+}
+
+.inmCerrar {
+  position: sticky;
+  top: 0;
+  float: right;
+  z-index: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--tv-line, #e3ddd0);
+  background: var(--tv-card, #fff);
+  display: grid;
+  place-items: center;
+}
+
+@media (max-width: 760px) {
+  .inm {
+    height: calc(100svh - var(--bt-hdr, 61px));
+    min-height: 480px;
+  }
+
+  .inmFila {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .inmEv {
+    display: none;
+  }
+
+  .inmSeg {
+    order: 3;
+  }
+
+  .inmCtl small {
+    display: none;
+  }
+
+  .inmCtl {
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+    max-width: none;
+    padding: 0 12px;
+  }
+
+  .inmCant span {
+    min-width: 58px;
+  }
+
+  .inmBotones > * {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  .inmPista {
+    white-space: normal;
+    text-align: center;
+  }
+
+  .inmTotal {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+  }
+
+  .inmVista {
+    width: 92px;
+
+    figcaption {
+      font-size: 9.5px;
+      left: 4px;
+      bottom: 4px;
+      padding: 2px 5px;
+    }
+  }
+
+  .inmLugar b {
+    font-size: 14px;
+  }
+
+  .inmMonto {
+    margin-left: auto;
+
+    b {
+      font-size: 20px;
+    }
+
+    span {
+      font-size: 11.5px;
+    }
+  }
+
+  .inmContinuar {
+    width: 100%;
+  }
+
+  .inmZonas {
+    top: auto;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+    max-height: 70%;
+  }
+
+  .inmPanel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    max-height: 86%;
+    border-radius: 22px 22px 0 0;
+  }
+}
+
+// Teléfono: el encabezado del sitio se oculta en la compra (globals.css), así que el recinto toma todo el alto.
+@media (max-width: 720px) {
+  .inm {
+    height: 100svh;
+  }
+}
+
+.inmEscena[data-medida='no'] > * {
+  visibility: hidden;
+}

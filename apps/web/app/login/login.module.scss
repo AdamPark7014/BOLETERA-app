@@ -331,6 +331,21 @@
   margin: -12px -8px;
   background: none;
   cursor: pointer;
+  border-radius: 8px;
+  transition:
+    text-decoration-color 0.15s,
+    background-color 0.15s;
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration-color: currentColor;
+      background-color: rgba(0, 0, 0, 0.04);
+    }
+  }
+
+  &:active {
+    background-color: rgba(0, 0, 0, 0.08);
+  }
 }
 
 // Sin carteles con arte propio: el degradado del matiz y la marca al centro, sin fotos borrosas.
@@ -351,5 +366,15 @@
   }
   .lgArt[data-vacio] .lgLg {
     display: block;
+  }
+}
+
+// Teléfono acostado o laptop muy baja: el formulario va primero; el arte se queda fuera para que «Entrar» se vea al abrir.
+@media (max-height: 500px) {
+  .lgn {
+    grid-template-columns: 1fr;
+  }
+  .lgArt {
+    display: none;
   }
 }

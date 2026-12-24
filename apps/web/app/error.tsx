@@ -3,8 +3,7 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { comun as c } from '@/components/inicio/Campo';
-import { BarraInferior } from '@/components/inicio/BarraInferior';
-import { Encabezado } from '@/components/inicio/Encabezado';
+import { EncabezadoTienda } from '@/components/tienda/EncabezadoTienda';
 import { InicioRaiz } from '@/components/inicio/InicioRaiz';
 import { PantallaEstado } from '@/components/inicio/PantallaEstado';
 
@@ -19,10 +18,10 @@ export default function ErrorPage({
     console.error(error);
   }, [error]);
 
-  // Esta pantalla no puede pedir datos (justo falló algo): encabezado sin menú ni ciudades, que no depende de la API.
+  // Esta pantalla no puede pedir datos (justo falló algo): el encabezado único, que no depende de la API.
   return (
     <InicioRaiz>
-      <Encabezado ciudad={null} ciudades={[]} categorias={[]} hayMembresias={false} />
+      <EncabezadoTienda variante="escenario" />
       <main id="contenido" tabIndex={-1} data-marco="">
         <PantallaEstado
           conIcono
@@ -44,7 +43,6 @@ export default function ErrorPage({
           }
         />
       </main>
-      <BarraInferior activa="ninguna" />
     </InicioRaiz>
   );
 }

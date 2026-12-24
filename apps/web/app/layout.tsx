@@ -1,3 +1,4 @@
+import { SCRIPT_TEMA } from '@/components/inicio/tema';
 import type { Metadata, Viewport } from 'next';
 import { SiteFooter } from '@/components/SiteFooter';
 import { BlackTicketRoot } from '@boletera/ui';
@@ -71,6 +72,9 @@ export default async function RootLayout({
     >
       <head>
         <meta name="theme-color" content="#000000" />
+        {/* Tema guardado y marca `bt-js` antes de pintar, una sola vez para todo el sitio. Dentro de un componente,
+            React avisa «Encountered a script tag» al navegar del lado del cliente. */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }}

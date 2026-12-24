@@ -66,10 +66,22 @@ export interface DatosVisor {
    */
   categoria?: string;
   /**
-   * Solo con `realista`: fracción (0–1) de las butacas LIBRES que se dibujan con público de ambiente, para la foto de una sala con pocas
-   * ventas. Es decoración: siguen libres y se pueden tocar. Por omisión 0 (solo las vendidas llevan público).
+   * Solo con `realista`: fracción (0–1) de las butacas LIBRES que se dibujan con público de ejemplo cuando toca sala llena (portada con
+   * `publicoModo: 'lleno'` y la vista desde un asiento). Es decoración: siguen libres. Por omisión 0.94; 0 la apaga.
    */
   publicoAmbiente?: number;
+  /**
+   * Solo estilo realista: a quién se dibuja. `'vendidos'` (POR OMISIÓN, lo seguro al comprar): personas solo en las butacas realmente
+   * vendidas. `'lleno'`: portada o ambiente, sala llena. La vista desde un asiento siempre va llena, con el rótulo «Vista de ejemplo».
+   */
+  publicoModo?: 'lleno' | 'vendidos';
+  /** `false`: el visor no pinta «Vista de ejemplo» y lo pinta la app al recibir el evento `vistaEjemplo`. */
+  rotuloEjemplo?: boolean;
+  /**
+   * `false` quita los letreros de nombre de zona (y el del escenario) para una toma limpia de portada. Por omisión `true`, como siempre.
+   * Campo nuevo y opcional.
+   */
+  etiquetasZona?: boolean;
 }
 
 /** Lo que muestra la pantalla del escenario. */
@@ -167,6 +179,8 @@ export type EventoVisor =
     }
   /** Una orden de `btVisor.camara`: sale con `fase: 'inicio'` al empezar el vuelo y con `fase: 'llego'` al terminar (también si salta). */
   | { tipo: 'camara'; fase: 'inicio'; destino: DestinoCamara; id: string | null; ms: number }
+  /** Desde un asiento hay (`activo`) o ya no hay público de ejemplo en pantalla; `texto` es el rótulo a pintar. */
+  | { tipo: 'vistaEjemplo'; activo: boolean; texto: string }
   | {
       tipo: 'camara';
       fase: 'llego';

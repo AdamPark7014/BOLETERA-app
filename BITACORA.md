@@ -2,6 +2,15 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
+## 24-12-2026, 10:20 (México) · claude-code · Tienda nueva programada en main (sin publicar todavía)
+
+- **Pedido:** Adam, 24-12 13:05Z (tarjeta «Sí, programa las tres»): tienda, taquilla y panel por partes, con contraseña al pasar pruebas. Fotos: «Las fotos sácalas de internet porfa».
+- **Hecho en web:** 3D nuevo integrado en `packages/venue-3d` (músicos, atmósfera, cabezas cercanas con carga diferida) y `visor3d`; un solo encabezado (`components/tienda/EncabezadoTienda.tsx`), portada y cartelera (`PortadaTienda`, `CarteleraTienda`, `tienda6.module.scss`); ficha y elegir lugar con `?comprar=1` en la URL (atrás del navegador funciona, sin brinco al abrir), «Mejor lugar disponible» en un toque; script de tema en `<head>` (quita el error de consola); escalas de letra 44/32/24 y cuerpo 16.
+- **Fotos:** `docs/FOTOS-LICENCIAS.md`. Daniel Boaventura: Commons, Naty Tôrres, CC BY 2.0, con crédito. Falta el permiso de imagen de su equipo antes de vender al público.
+- **Verificación:** tsc 0, lint 0 errores, web 183/183. Capataz ronda 2: 1.2/10 → correcciones; ronda 3 en curso (`C:\dev\datos\capataz\black-ticket-tienda6`). En el capataz se corrigieron 4 falsos positivos con su caso en `prueba/limpia.html` (controles de vidrio sobre lienzo, prueba de compra, hueco en mini plano con rol de botón, foto de portada con fundido a propósito).
+- **No tocado:** `buscar.module.scss` y `SearchBox.module.scss` (otra sesión, sin commit).
+- **Pendiente:** pago, boletos y cuenta con el estilo nuevo; compra de prueba con Node; capturas; respaldo y publicación con contraseña; luego taquilla y panel; regenerar paquetes del visor para Android/iOS.
+
 ## 24-12-2026, 06:35 (México) · claude-code · Taquilla y panel propuestos; 3D nuevo integrado en copia aparte
 
 - **Pedido (coordinador, sin sí de Adam todavía):** ajustes del paso de elegir lugar, cabezas de enfrente por encuadre, propuesta de taquilla y de panel en la galería, y dejar lista la preparación sin cambiar nada visible. No se programa ni se despliega hasta que Adam diga sí.

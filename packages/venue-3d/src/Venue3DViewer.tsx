@@ -262,10 +262,25 @@ export interface Venue3DViewerProps {
    */
   categoria?: string;
   /**
-   * Solo con el dibujo realista: fracción (0–1) de las butacas LIBRES que se dibujan con público de ambiente, para que una sala con
-   * pocas ventas no se vea vacía en la foto. Es decoración: esas butacas siguen libres, se distinguen y se pueden tocar. 0 por omisión.
+   * Solo con el dibujo realista: fracción (0–1) de las butacas LIBRES que se dibujan con público de ambiente CUANDO toca sala llena
+   * (ver `publicoModo` y la vista desde un asiento). Es decoración: esas butacas siguen libres. 0.94 por omisión; 0 la apaga.
    */
   publicoAmbiente?: number;
+  /**
+   * Solo con el dibujo realista: a quién se dibuja en la vista general.
+   * - `'vendidos'` (por omisión, lo seguro al comprar): solo hay personas en las butacas realmente vendidas; las libres van vacías.
+   * - `'lleno'`: portada o ambiente, sala llena.
+   * La vista desde un asiento siempre va con la sala llena y el rótulo «Vista de ejemplo».
+   */
+  publicoModo?: 'lleno' | 'vendidos';
+  /** `false` para que el visor no pinte el rótulo «Vista de ejemplo» (lo pinta la pantalla con `onVistaEjemplo`). */
+  rotuloEjemplo?: boolean;
+  /** Avisa cuando en pantalla hay (o deja de haber) público de ejemplo en la vista desde un asiento. */
+  onVistaEjemplo?: (activo: boolean) => void;
+  /**
+   * `false` oculta los letreros de nombre de zona y el del escenario (para una toma limpia de portada). Por omisión `true`: se ven como siempre.
+   */
+  etiquetasZona?: boolean;
   /**
    * Nivel ligero, para GPU débil o por software (emulador, teléfonos viejos): densidad de píxeles 1, sin antialias, sombras,
    * efectos ni entorno, escena quieta sin animaciones, dibujo bajo demanda (solo cuando algo cambia) y apagado al salir de
@@ -273,6 +288,26 @@ export interface Venue3DViewerProps {
    */
   ligero?: boolean;
 }
+
+/** Fracción de las butacas libres que lleva público de ejemplo cuando toca sala llena. */
+const DENSIDAD_SALA_LLENA = 0.94;
+
+/** Rótulo «Vista de ejemplo»: arriba al centro, debajo de donde las apps ponen sus botones; no recibe toques. */
+const ROTULO_EJEMPLO: React.CSSProperties = {
+  position: 'absolute',
+  top: 'calc(env(safe-area-inset-top, 0px) + 64px)',
+  left: '50%',
+  transform: 'translateX(-50%)',
+  zIndex: 5,
+  padding: '7px 14px',
+  borderRadius: 999,
+  background: 'rgba(8, 10, 18, 0.72)',
+  border: '1px solid rgba(255, 255, 255, 0.2)',
+  color: '#fff',
+  font: '600 13px/1.2 system-ui, -apple-system, Roboto, sans-serif',
+  whiteSpace: 'nowrap',
+  pointerEvents: 'none',
+};
 
 function resolveHeatDefault(heatDefault?: boolean | Venue3DHeatMode): Venue3DHeatMode {
   if (heatDefault === true || heatDefault === 'price') return 'price';
@@ -1205,7 +1240,10 @@ function Scene({
   ligero = false,
   pantalla,
   categoria,
-  publicoAmbiente = 0,
+  publicoAmbiente = DENSIDAD_SALA_LLENA,
+  publicoModo = 'vendidos',
+  onEjemplo,
+  etiquetasZona = true,
   capaDirecta = false,
 }: {
   /** El mapa de colores de la capa ya viene hecho para la sala a oscuras (Precio por zona, Ocupación): no se vuelve a «aclarar». */
@@ -1214,6 +1252,10 @@ function Scene({
   pantalla?: PantallaEscenario;
   categoria?: string;
   publicoAmbiente?: number;
+  publicoModo?: 'lleno' | 'vendidos';
+  /** Hay (o ya no) público de ejemplo a la vista desde un asiento. Debe ser una función estable. */
+  onEjemplo?: (activo: boolean) => void;
+  etiquetasZona?: boolean;
   /** Nivel ligero (GPU débil): sin sombras de contacto, efectos ni entorno; dibujo bajo demanda. */
   ligero?: boolean;
   cameraCommand?: Venue3DCameraCommand | null;
@@ -1304,8 +1346,8 @@ function Scene({
     () => seats.filter((st) => !st.decorative && st.status === 'sold'),
     [seats]
   );
-  // Con `publicoAmbiente`, una parte (fija, por id) de las libres lleva público de adorno. Solo se usa en la vista general de portada
-  // (ver `publicoVisible`): al elegir lugar o sentarse, una butaca libre se ve libre.
+  // Público de adorno: una parte (fija, por id) de las libres. Solo se dibuja en la portada (`publicoModo: 'lleno'`) y en la vista
+  // desde un asiento (ver `publicoVisible`): al elegir lugar, una butaca libre se ve libre.
   const ambiente = useMemo(() => {
     const k = realista ? Math.min(1, Math.max(0, publicoAmbiente)) : 0;
     if (k <= 0) return [];
@@ -1615,49 +1657,52 @@ function Scene({
       ancho: stagePose.width,
     };
   }, [penumbraDeConcierto, stagePose, pantallaEnMundo, gaZones, bounds0, metro]);
-  // El público de adorno solo en la vista general sin nada elegido: sin asiento, zona enfocada, orden de cámara ni toma.
-  const publicoVisible = useMemo(
-    () =>
-      ambiente.length > 0 &&
-      !fromSeat &&
-      selectedIds.size === 0 &&
-      !commandPose &&
-      !cameraShot &&
-      !focusIds &&
-      !heatBySeat &&
-      !occupancyMode
-        ? [...vendidas, ...ambiente]
-        : vendidas,
-    [
-      vendidas,
-      ambiente,
-      fromSeat,
-      selectedIds,
-      commandPose,
-      cameraShot,
-      focusIds,
-      heatBySeat,
-      occupancyMode,
-    ]
-  );
-  // La pista (admisión general) también se ve con gente en la portada de un concierto, aunque aún no haya ventas: de adorno, en la misma
-  // vista general sin nada elegido (figuras de pocos triángulos).
-  const pistaDeAdorno =
-    realista &&
-    ambiente.length > 0 &&
-    !fromSeat &&
-    selectedIds.size === 0 &&
-    !commandPose &&
-    !cameraShot &&
+  // El público de adorno: desde un asiento (sala llena de ejemplo; los lugares elegidos se quedan libres) y en la portada
+  // (`publicoModo: 'lleno'`) sin nada elegido. Al comprar (`'vendidos'`, por omisión) solo hay personas en lo vendido. Nunca con
+  // capas de datos o enfoque.
+  const adornoPermitido =
     !focusIds &&
     !heatBySeat &&
     !occupancyMode &&
-    stageKind !== 'field';
+    (fromSeat || (publicoModo === 'lleno' && selectedIds.size === 0));
+  const publicoVisible = useMemo(() => {
+    if (ambiente.length === 0 || !adornoPermitido) return vendidas;
+    const libres = selectedIds.size ? ambiente.filter((st) => !selectedIds.has(st.id)) : ambiente;
+    return [...vendidas, ...libres];
+  }, [vendidas, ambiente, adornoPermitido, selectedIds]);
+  // De dónde viene el contraluz del público (realista, con escenario): la tarima y hasta dónde derrama su luz.
+  const focoPublico = useMemo(
+    () =>
+      realista && stagePose && stageKind !== 'field'
+        ? { x: stagePose.x, z: stagePose.z, r: Math.max(stagePose.width * 1.7, 14 * metro) }
+        : null,
+    [realista, stagePose, stageKind, metro]
+  );
+  // La pista (admisión general) también se ve con gente en la portada de un concierto, aunque aún no haya ventas, y desde un asiento:
+  // de adorno (figuras de pocos triángulos), con las mismas condiciones que el público sentado.
+  const pistaDeAdorno = realista && ambiente.length > 0 && adornoPermitido && stageKind !== 'field';
   const gaZonesVistas = useMemo(() => {
     if (!pistaDeAdorno || !gaZones || gaZones.length === 0) return gaZones;
     const k = Math.min(1, Math.max(0, publicoAmbiente)) * 0.9;
     return gaZones.map((z) => ({ ...z, sold: Math.max(z.sold, Math.round(z.capacity * k)) }));
   }, [pistaDeAdorno, gaZones, publicoAmbiente]);
+  // Desde un asiento, la butaca propia no se marca: queda a un palmo de la cámara y su champaña se leía como una losa clara abajo.
+  const ojo = fromSeat ? (commandPose ? commandPose.pose.eye : selectedSeat) : undefined;
+  const marcados = useMemo(() => {
+    if (!realista || !ojo) return selectedIds;
+    const propia = seats.find(
+      (st) => selectedIds.has(st.id) && Math.hypot(st.px - ojo.x, st.pz - ojo.z) < 0.35 * metro
+    );
+    if (!propia) return selectedIds;
+    const otros = new Set(selectedIds);
+    otros.delete(propia.id);
+    return otros;
+  }, [realista, ojo, selectedIds, seats, metro]);
+  // Desde un asiento con gente de adorno a la vista: la pantalla lo dice («Vista de ejemplo»).
+  const vistaEjemplo = fromSeat && adornoPermitido && publicoVisible.length > vendidas.length;
+  useEffect(() => {
+    onEjemplo?.(vistaEjemplo);
+  }, [vistaEjemplo, onEjemplo]);
   // Realista: la luz de la sala la dan el resplandor del escenario y el entorno; las luces generales solo rellenan.
   // La vista general (portada) lleva un poco más de luz de sala que la sentada: el render de Blender se lee mejor así.
   const kSala = fromSeat ? 1 : 1.55;
@@ -1767,6 +1812,7 @@ function Scene({
           quality={quality}
           techo={techoRealista(bounds0, metro)}
           sentado={fromSeat}
+          animar={animate}
           tipo={tipoRecinto}
           elenco={elenco}
         />
@@ -1797,7 +1843,7 @@ function Scene({
           <Butacas
             seats={seats}
             m={metro}
-            selectedIds={selectedIds}
+            selectedIds={marcados}
             heatBySeat={heatBySeat}
             onToggleSeat={onToggleSeat}
             onHoverSeat={onHoverSeat}
@@ -1839,6 +1885,7 @@ function Scene({
                 : 0.95
             }
             contorno={stageKind === 'field' ? '#fff3dc' : '#4dadff'}
+            foco={focoPublico}
             escenario={
               penumbraDeConcierto
                 ? {
@@ -1870,8 +1917,8 @@ function Scene({
         />
       )}
       {onPickSeat ? <SeatPicker seats={seats} onPick={onPickSeat} /> : null}
-      <SelectedMarkers seats={seats} selectedIds={selectedIds} seatSize={seatSize} />
-      {mode !== 'seat' && !cameraShot?.key.startsWith('asiento') ? (
+      <SelectedMarkers seats={seats} selectedIds={marcados} seatSize={seatSize} />
+      {etiquetasZona && mode !== 'seat' && !cameraShot?.key.startsWith('asiento') ? (
         realista ? (
           <EtiquetasHtml
             seats={seats}
@@ -2098,11 +2145,23 @@ export function Venue3DViewer({
   ligero = false,
   pantalla,
   categoria,
-  publicoAmbiente = 0,
+  publicoAmbiente,
+  publicoModo,
+  rotuloEjemplo = true,
+  onVistaEjemplo,
+  etiquetasZona = true,
 }: Venue3DViewerProps) {
   // El ligero manda: sin el dibujo realista (que cuesta más) ni sus efectos.
   const realista = realistaProp && !ligero;
   const [hover, setHover] = useState<LaidOutSeat | null>(null);
+  const [vistaEjemplo, setVistaEjemplo] = useState(false);
+  const avisoEjemplo = useRef({ fn: onVistaEjemplo, antes: false });
+  avisoEjemplo.current.fn = onVistaEjemplo;
+  useEffect(() => {
+    if (avisoEjemplo.current.antes === vistaEjemplo) return;
+    avisoEjemplo.current.antes = vistaEjemplo;
+    avisoEjemplo.current.fn?.(vistaEjemplo);
+  }, [vistaEjemplo]);
   const [autoOrbit, setAutoOrbit] = useState(true);
   const [quality, setQuality] = useState<RenderQuality>('medium');
   const [animate, setAnimate] = useState(true);
@@ -2779,8 +2838,18 @@ export function Venue3DViewer({
             pantalla={pantalla}
             categoria={categoria}
             publicoAmbiente={publicoAmbiente}
+            publicoModo={publicoModo}
+            onEjemplo={setVistaEjemplo}
+            etiquetasZona={etiquetasZona}
           />
         </Canvas>
+
+        {/* Es un <div>: la página de las apps esconde los <span> del visor sin «chrome». */}
+        {vistaEjemplo && rotuloEjemplo ? (
+          <div role="note" data-rotulo="ejemplo" style={ROTULO_EJEMPLO}>
+            Vista de ejemplo
+          </div>
+        ) : null}
 
         {selectedIds.length > 0 && (
           <span className={styles.selBadge}>{selectedIds.length} elegidos</span>

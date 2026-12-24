@@ -1,8 +1,6 @@
-import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { Esqueleto } from '@/components/inicio/Estados';
-import { Inicio } from '@/components/inicio/Inicio';
-import { InicioRaiz } from '@/components/inicio/InicioRaiz';
+import { PortadaTienda } from '@/components/tienda/PortadaTienda';
+import { RaizTienda6 } from '@/components/tienda/RaizTienda6';
 import { cargarInicio } from '@/lib/inicio/cargar';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
@@ -19,23 +17,16 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type HomeSearch = { q?: string; city?: string; cuenta?: string };
 
-async function InicioCargado({ q, city, cuenta }: HomeSearch) {
-  const datos = await cargarInicio({ q, city });
-  return <Inicio datos={datos} cuentaEliminada={cuenta === 'eliminada'} />;
-}
-
+// Sin Suspense: la página llega completa desde el primer pintado (el evento, su foto y la cartelera), no un esqueleto.
 export default async function Home({ searchParams }: { searchParams: Promise<HomeSearch> }) {
   const { q, city, cuenta } = await searchParams;
-
+  const datos = await cargarInicio({
+    q: q?.trim() || undefined,
+    city: city?.trim() || undefined,
+  });
   return (
-    <InicioRaiz>
-      <Suspense fallback={<Esqueleto />}>
-        <InicioCargado
-          q={q?.trim() || undefined}
-          city={city?.trim() || undefined}
-          cuenta={cuenta}
-        />
-      </Suspense>
-    </InicioRaiz>
+    <RaizTienda6>
+      <PortadaTienda datos={datos} cuentaEliminada={cuenta === 'eliminada'} />
+    </RaizTienda6>
   );
 }

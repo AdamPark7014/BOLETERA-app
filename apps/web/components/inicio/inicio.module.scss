@@ -42,7 +42,8 @@
   --bt-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --bt-gut: clamp(20px, 5vw, 96px);
   --bt-wrap: min(1384px, 100% - 2 * var(--bt-gut));
-  --bt-hdr: 76px;
+  // Alto del encabezado único de la tienda (68 px + su borde). Las páginas lo usan para su margen de arriba.
+  --bt-hdr: 69px;
 
   // Escala de letra (ESTILO.md: pocos tamaños). Texto: 14 / 16 / 20. Títulos: h3 (tarjetas y filas), h2b (nombre de
   // categoría), h2 (títulos de sección y cifras grandes). El título del héroe y la marca del pie son los otros dos.
@@ -2779,9 +2780,21 @@
   }
 }
 
+// El encabezado sólido va fijo arriba (las páginas del marco reservan su alto con --bt-hdr). En el teléfono mide 61 px.
+.root [data-site-header][data-variante='solido'] {
+  position: fixed;
+  inset: 0 0 auto;
+}
+
+@media (max-width: 760px) {
+  .root {
+    --bt-hdr: 61px;
+  }
+}
+
 @media (max-width: 720px) {
   .root {
-    --bt-hdr: 64px;
+    --bt-hdr: 61px;
     --fs-h3: 24px;
     --fs-h2b: 24px;
     --fs-h2: 44px;

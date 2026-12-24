@@ -148,10 +148,10 @@ export default async function EventPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ zone?: string; ref?: string }>;
+  searchParams: Promise<{ zone?: string; ref?: string; comprar?: string; vista?: string }>;
 }) {
   const { slug } = await params;
-  const { zone, ref } = await searchParams;
+  const { zone, ref, comprar, vista } = await searchParams;
 
   let event: EventDetail;
   try {
@@ -232,6 +232,8 @@ export default async function EventPage({
           boxOfficeHours={event.venue?.boxOfficeHours ?? null}
           artists={event.artists ?? []}
           dateSwitcher={<DateSwitcher dates={event.dates ?? []} currentId={event.id} />}
+          abrirCompra={comprar === '1'}
+          abrir3d={comprar === '1' && vista === '3d'}
         />
       </main>
     </>

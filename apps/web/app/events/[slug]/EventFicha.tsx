@@ -23,9 +23,12 @@ import { puntoPegado, unirConPunto } from '@/lib/tienda/separadores';
 import { fechaConAnio, horaCorta } from '@/lib/tienda/fechas';
 import { zonaValida } from '@/lib/tienda/zona';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
-import { anchoTituloEm, partirTitulo } from '@/lib/tienda/titulo';
 import { ShareEventButton } from './ShareEventButton';
 import t from '@/components/tienda/tienda.module.scss';
+import s6 from '@/components/tienda/tienda6.module.scss';
+import { fuentesInicio } from '@/components/inicio/fuentes';
+import { Flecha, LuzEscenario } from '@/components/tienda/PortadaTienda';
+import { partirTitulo as partirConGira } from '@/lib/inicio/datos';
 import f from './ficha.module.scss';
 
 export type OfertaFicha = {
@@ -186,7 +189,6 @@ export function EventFicha(p: EventFichaProps) {
 
   const tono = tonoDe(arte);
   const tonos = tonosDelPlano(offers, tono.h, tono.k);
-  const partido = partirTitulo(title);
   const lugar = venuePlace(venueName, venueCity, ', ');
   const anunciado = minPriceAllIn && minPriceAllIn > 0 ? minPriceAllIn : minPrice;
   const zona = zonaValida(p.timezone);
@@ -203,8 +205,6 @@ export function EventFicha(p: EventFichaProps) {
   const respaldo = sizedImage(p.bannerImage || p.image, 2400);
   const credito = creditoDe(arte);
   const tieneArte = Boolean(arte?.variants?.web || arte?.variants?.poster || respaldo);
-  // Cuántas «em» ocupa lo grande del título: la letra se calcula para que quepa entero en su columna.
-  const emTitulo = anchoTituloEm(partido.grande);
   const totales = totalesRecinto(offers);
   // La dirección suele traer ya la ciudad («Monterrey, N. L., Monterrey»): no se repite.
   const direccionRecinto =
@@ -301,193 +301,202 @@ export function EventFicha(p: EventFichaProps) {
         ? 'Últimos lugares'
         : null;
   const edadChip = eventMinAge && eventMinAge > 0 ? `Mayores de ${eventMinAge}` : null;
+  // Nombre arriba y gira abajo, igual que en el Inicio («Daniel Boaventura» / «En Casa Tour»).
+  const conGira = partirConGira(title);
+  const nombreFicha = [conGira.primero, conGira.grande].filter(Boolean).join(' ');
+  const giraFicha = conGira.sub;
+  // Hasta 4 zonas (familias) en la tarjeta, de la más cara a la más barata, con el color del plano.
+  const zonasTarjeta = filas
+    .map((x) => ({
+      clave: x.clave,
+      nombre: x.varias ? x.grupo.family : withoutNote(x.oferta.name || x.oferta.zone),
+      desde: x.r.desde,
+      agotada: x.grupo.items.every((o) => o.remainingQuantity === 0 || o.isAvailable === false),
+      color: relleno(x.grupo.items.map((o) => tonos.get(o.id))) ?? 'rgba(255,255,255,.5)',
+    }))
+    .sort((a, b) => b.desde - a.desde)
+    .slice(0, 4);
   const categoria = unirConPunto([categoryLabel(category), genre]);
 
   return (
     <TiendaRaiz tono={tono}>
       <div className={f.pagina} data-barra={canBuy && barraVisible ? 'si' : undefined}>
-        {/* ------------------------------------------------------------- portada */}
+        {/* ------------------------------------------------------------- portada (galería 24-12-2026) */}
         <section
-          className={`${f.portada} ${t.sobreOscuro}`}
+          className={`${fuentesInicio} ${s6.fic} ${t.sobreOscuro}`}
           aria-labelledby="evento-title"
           data-bt-portada=""
           data-arte={tieneArte ? 'si' : 'no'}
         >
-          <div className={f.fondo} aria-hidden="true" />
-          {tieneArte ? (
-            <div className={f.placa}>
-              <div className={f.placaFoto}>
+          <LuzEscenario />
+          <div className={`${s6.w} ${s6.ficIn}`} data-sin-foto={tieneArte ? undefined : ''}>
+            {tieneArte ? (
+              <div className={s6.ficFoto}>
                 <ArteEvento
                   arte={arte}
                   variante="web"
-                  varianteTelefono="poster"
+                  varianteTelefono="web"
                   respaldo={respaldo}
                   alt={title}
                   prioridad
-                  sizes="(max-width: 720px) 100vw, (min-width: 2200px) 1400px, 58vw"
-                  sizesRespaldo="(max-width: 720px) 240vw, (max-width: 900px) 150vw, (min-width: 2000px) 2400px, 95vw"
-                  className={f.placaImg}
+                  sizes="(max-width: 760px) 100vw, 60vw"
+                  // La foto de siempre es un banner apaisado (≈2.4:1) recortado a 4:3 o 3:2: se pide por el alto.
+                  sizesRespaldo="(max-width: 760px) 180vw, 100vw"
+                  className={s6.ficImg}
                 />
+                {credito.texto ? (
+                  <span className={s6.ficCr}>
+                    Foto:{' '}
+                    {credito.url ? (
+                      <a href={credito.url} target="_blank" rel="noreferrer noopener">
+                        {credito.texto}
+                      </a>
+                    ) : (
+                      credito.texto
+                    )}
+                  </span>
+                ) : null}
               </div>
-            </div>
-          ) : null}
-          <i className={f.velo} aria-hidden="true" />
-
-          <div className={f.portadaIn}>
-            <p className={f.etiquetas}>
-              {etiquetaEstado ? (
-                <span className={`${t.chip} ${t.chipChamp}`}>{etiquetaEstado}</span>
-              ) : null}
-              <span className={t.chip}>{categoria}</span>
-              {rating ? <span className={t.chip}>{rating}</span> : null}
-              {edadChip ? <span className={t.chip}>{edadChip}</span> : null}
-            </p>
-            <h1 className={f.titulo} id="evento-title" data-largo={partido.largo}>
-              {partido.primero ? (
-                <>
-                  <span className={f.primero}>{partido.primero}</span>{' '}
-                </>
-              ) : null}
-              <span
-                className={f.grande}
-                style={{ '--em': Math.max(2, emTitulo).toFixed(2) } as CSSProperties}
-              >
-                {partido.grande}
-              </span>
-            </h1>
-            {invitados.length ? (
-              <p className={f.sub}>
-                Con{' '}
-                {invitados.map((a, i) => (
-                  <span key={a.slug}>
-                    {i > 0 ? (i === invitados.length - 1 ? ' y ' : ', ') : ''}
-                    <Link href={`/artistas/${a.slug}`} className={f.subLink}>
-                      {a.name}
-                    </Link>
-                  </span>
-                ))}
-              </p>
             ) : null}
-
-            <ul className={f.info}>
-              <li>
-                <IconoModulo id="calendario" tam={56} fijo="oscuro" className={f.icoInfo} />
-                <span>
-                  <b>{fechaConAnio(startsAt, zona)}</b>
-                  <small>
-                    {unirConPunto([
-                      `${horaCorta(startsAt, zona)} h`,
-                      nota,
-                      doors && `Puertas ${doors}`,
-                    ])}
-                  </small>
+            <div className={s6.tar}>
+              <p className={s6.tarEt}>
+                <span className={s6.et} data-agotado={soldOut || isPast ? '' : undefined}>
+                  <i aria-hidden="true" />
+                  {etiquetaEstado ?? (salesSoon ? 'Próximamente' : 'En venta')}
                 </span>
-              </li>
-              {venueName || venueCity ? (
-                <li>
-                  <IconoModulo id="como_llegar" tam={56} fijo="oscuro" className={f.icoInfo} />
-                  <span>
-                    <b>{venueName ?? venueCity}</b>
-                    {venueName && venueCity ? <small>{venueCity}</small> : null}
-                  </span>
-                </li>
+                {categoria ? <span className={s6.tarCat}>{categoria}</span> : null}
+                {edadChip ? <span className={s6.tarCat}>{edadChip}</span> : null}
+              </p>
+              <h1
+                className={`${s6.tarNombre} ${s6.d}`}
+                id="evento-title"
+                data-largo={
+                  nombreFicha.length > 48 ? 'enorme' : nombreFicha.length > 26 ? 'largo' : undefined
+                }
+              >
+                {nombreFicha}
+              </h1>
+              {giraFicha ? <p className={s6.tarGira}>{giraFicha}</p> : null}
+              {invitados.length ? (
+                <p className={s6.tarGira}>
+                  Con{' '}
+                  {invitados.map((a, i) => (
+                    <span key={a.slug}>
+                      {i > 0 ? (i === invitados.length - 1 ? ' y ' : ', ') : ''}
+                      <Link href={`/artistas/${a.slug}`} className={f.subLink}>
+                        {a.name}
+                      </Link>
+                    </span>
+                  ))}
+                </p>
               ) : null}
-            </ul>
-
-            {canBuy ? (
-              <div ref={accionesRef} className={f.compra}>
-                <button
-                  type="button"
-                  className={`${t.btn} ${t.lg} ${t.champ}`}
-                  onClick={() => onComprar(null, false)}
+              <div className={s6.tarDatos}>
+                <div className={s6.dato}>
+                  <img src="/tienda/ico-calendario-oscuro.webp" alt="" width={40} height={40} />
+                  <div>
+                    <b>{fechaConAnio(startsAt, zona)}</b>
+                    <span>
+                      {unirConPunto([horaCorta(startsAt, zona), nota, doors && `Puertas ${doors}`])}
+                    </span>
+                  </div>
+                </div>
+                {venueName || venueCity ? (
+                  <div className={s6.dato}>
+                    <img src="/tienda/ico-como_llegar-oscuro.webp" alt="" width={40} height={40} />
+                    <div>
+                      <b>{venueName ?? venueCity}</b>
+                      {venueName && venueCity ? <span>{venueCity}</span> : null}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+              {zonasTarjeta.length > 0 ? (
+                <ul
+                  className={s6.zonas}
+                  aria-label="Precio final por zona"
+                  data-cortas={zonasTarjeta.every((z) => z.nombre.length <= 9) ? '' : undefined}
                 >
-                  Elegir lugares
-                  <span className={t.srOnly}> y comprar boletos</span>
-                </button>
-                {conMapa ? (
+                  {zonasTarjeta.map((z) => (
+                    <li key={z.clave} data-agotada={z.agotada ? '' : undefined}>
+                      <span>
+                        <i style={{ background: z.color }} aria-hidden="true" />
+                        {z.nombre}
+                      </span>
+                      <b>{z.agotada ? 'Agotada' : priceLabel(z.desde)}</b>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {canBuy ? (
+                <div ref={accionesRef} className={s6.tarCompra}>
                   <button
                     type="button"
-                    className={`${t.btn} ${t.lg} ${t.cristal} ${f.btn3d}`}
-                    onClick={() => onComprar(null, true)}
+                    className={`${s6.btn} ${s6.oro} ${s6.gr}`}
+                    onClick={() => onComprar(null, false)}
                   >
-                    <Icono nombre="cubo3d" tam={20} />
-                    <span>Explorar en 3D</span>
+                    Elegir lugares
+                    <span className={t.srOnly}> y comprar boletos</span>
+                    <Flecha />
                   </button>
-                ) : null}
-                {anunciado > 0 ? (
-                  <span className={f.precioHero}>
-                    <small>desde · precio final</small>
-                    <b>{priceLabel(anunciado)}</b>
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-
-            {salesSoon ? (
-              <div className={f.proximamente}>
-                <Countdown target={salesSoon} label="La venta abre en" />
-                <SaleAlertButton eventId={p.eventId} />
-              </div>
-            ) : null}
-
-            {p.dateSwitcher ? <div className={f.fechasHero}>{p.dateSwitcher}</div> : null}
-
-            <ul className={f.enlaces} aria-label="Más acciones">
-              {isPast ? null : (
-                <li>
-                  <a
-                    href={calendarioHref({
-                      title,
-                      startsAt,
-                      about,
-                      venueName,
-                      venueAddress,
-                      venueCity,
-                    })}
-                    target="_blank"
-                    rel="noreferrer"
-                    aria-label="Agregar al calendario"
-                  >
-                    <Icono nombre="calendarioMas" tam={20} />
-                    Calendario
-                  </a>
-                </li>
-              )}
-              <li>
-                <ShareEventButton
-                  icono={<Icono nombre="compartir" tam={20} />}
-                  title={title}
-                  text={[title, cuando, lugar].filter(Boolean).join(' · ')}
-                  className={f.enlaceBtn}
-                />
-              </li>
-              {supportWhatsapp ? (
-                <li>
-                  <a
-                    href={whatsappHref(supportWhatsapp, title, cuando)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    <Icono nombre="whatsapp" tam={20} />
-                    Dudas por WhatsApp
-                  </a>
-                </li>
+                  <p className={s6.tarNota}>
+                    {anunciado > 0 && zonasTarjeta.length === 0
+                      ? `Desde ${priceLabel(anunciado)} · `
+                      : ''}
+                    Precio final con cargos e IVA incluidos
+                  </p>
+                </div>
               ) : null}
-            </ul>
+              {salesSoon ? (
+                <div className={f.proximamente}>
+                  <Countdown target={salesSoon} label="La venta abre en" />
+                  <SaleAlertButton eventId={p.eventId} />
+                </div>
+              ) : null}
+              {p.dateSwitcher ? <div className={f.fechasHero}>{p.dateSwitcher}</div> : null}
+              <ul className={s6.tarEnlaces} aria-label="Más acciones">
+                {isPast ? null : (
+                  <li>
+                    <a
+                      href={calendarioHref({
+                        title,
+                        startsAt,
+                        about,
+                        venueName,
+                        venueAddress,
+                        venueCity,
+                      })}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label="Agregar al calendario"
+                    >
+                      <Icono nombre="calendarioMas" tam={18} />
+                      Calendario
+                    </a>
+                  </li>
+                )}
+                <li>
+                  <ShareEventButton
+                    icono={<Icono nombre="compartir" tam={18} />}
+                    title={title}
+                    text={[title, cuando, lugar].filter(Boolean).join(' · ')}
+                    className={f.enlaceBtn}
+                  />
+                </li>
+                {supportWhatsapp ? (
+                  <li>
+                    <a
+                      href={whatsappHref(supportWhatsapp, title, cuando)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Icono nombre="whatsapp" tam={18} />
+                      WhatsApp
+                    </a>
+                  </li>
+                ) : null}
+              </ul>
+            </div>
           </div>
-
-          {credito.texto ? (
-            <p className={f.credito}>
-              Foto:{' '}
-              {credito.url ? (
-                <a href={credito.url} target="_blank" rel="noreferrer noopener">
-                  {credito.texto}
-                </a>
-              ) : (
-                credito.texto
-              )}
-            </p>
-          ) : null}
         </section>
 
         {/* ------------------------------------------------------------- dock: elegir lugar */}

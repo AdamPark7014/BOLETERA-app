@@ -536,6 +536,7 @@ export function armarInicio(entrada: EntradaInicio): InicioDatos {
     categorias: [],
     membresia: null,
     resultados: null,
+    cartelera: [],
   };
 
   const ciudades = (entrada.facetas?.cities ?? [])
@@ -615,5 +616,6 @@ export function armarInicio(entrada: EntradaInicio): InicioDatos {
     categorias: categorias.length >= 2 ? categorias : [],
     membresia,
     resultados: null,
+    cartelera: lista.map((e) => cartelDe(e, ahora, t)),
   };
 }

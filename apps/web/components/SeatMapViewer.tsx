@@ -1562,7 +1562,7 @@ export function SeatMapViewer({
 
       <div
         ref={gestures.containerRef}
-        className={`${styles.viewport} ${panning ? styles.dragging : ''}`}
+        className={`${styles.viewport} ${panning ? styles.dragging : ''} ${vistaPrevia && onAbrir ? styles.previa : ''}`}
         // El mapa es una superficie de manipulación directa: el navegador no
         // debe robar el gesto. La caja mide ≤58vh a propósito, para que quede
         // página alrededor por la que hacer scroll con el dedo.
@@ -1581,7 +1581,7 @@ export function SeatMapViewer({
         role={vistaPrevia && onAbrir ? 'button' : 'application'}
         aria-label={
           vistaPrevia && onAbrir
-            ? 'Plano del recinto: elegir lugares'
+            ? 'Escenario y plano del recinto: elegir lugares'
             : 'Mapa gráfico del recinto. Flechas para desplazar, más y menos para acercar, 0 para ver todo. Para elegir butaca con teclado o lector de pantalla, usa «Elegir butaca por lista», más abajo.'
         }
         onKeyDown={onMapKeyDown}

@@ -1,6 +1,7 @@
-import { SCRIPT_TEMA } from './tema';
-
-/** Corre antes de pintar: pone el tema guardado y la marca `bt-js`. Sin esto el tema parpadearía de claro a oscuro. */
+/**
+ * El script del tema ahora va una sola vez en `app/layout.tsx` (antes de pintar, para todo el sitio). Este componente
+ * queda vacío por compatibilidad: un <script> dentro de un componente hace que React avise en consola al navegar.
+ */
 export function ScriptTema() {
-  return <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />;
+  return null;
 }

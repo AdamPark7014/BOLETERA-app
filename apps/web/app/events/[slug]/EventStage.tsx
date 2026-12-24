@@ -1,18 +1,13 @@
 'use client';
 
-import { venuePlace } from '@/lib/venue-place';
 import { useEffect, useState, type ReactNode } from 'react';
-import { formatTime } from '@boletera/ui';
 import { EventPurchaseClient } from './EventPurchaseClient';
+import { renderRecinto } from '@/components/tienda/recintos';
 import { EventFicha, type ArtistaFicha, type OfertaFicha } from './EventFicha';
-import { availability, longWhen } from '@/lib/event-display';
+import { availability } from '@/lib/event-display';
 import { tonoDe, type ArteEvento } from '@/lib/tienda/arte';
 import { zonaValida } from '@/lib/tienda/zona';
-import { notaDeHora } from '@/lib/tienda/zona-nota';
-import { unirConPunto } from '@/lib/tienda/separadores';
-import { Icono } from '@/components/tienda/Icono';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
-import t from '@/components/tienda/tienda.module.scss';
 import { sortOffersForDisplay } from '@/lib/offer-order';
 import l from './lugares.module.scss';
 
@@ -55,6 +50,8 @@ export function EventStage({
   boxOfficeHours,
   artists = [],
   dateSwitcher = null,
+  abrirCompra = false,
+  abrir3d = false,
 }: {
   eventId: string;
   slug: string;
@@ -96,17 +93,36 @@ export function EventStage({
   artists?: StageArtist[];
   /** Otras fechas del mismo evento, entre la portada y la ficha. */
   dateSwitcher?: ReactNode;
+  /** Llegó con `?comprar=1`: se pinta directo la compra (sin pasar por la ficha y saltar al cargar). */
+  abrirCompra?: boolean;
+  /** `?vista=3d`. */
+  abrir3d?: boolean;
 }) {
   const orderedOffers = sortOffersForDisplay(offers);
-  const [stage, setStage] = useState<'ficha' | 'zona'>('ficha');
+  const [stage, setStage] = useState<'ficha' | 'zona'>(() =>
+    abrirCompra &&
+    offers.length > 0 &&
+    !availability(orderedOffers).soldOut &&
+    Date.now() < new Date(startsAt).getTime() + 6 * 3_600_000
+      ? 'zona'
+      : 'ficha'
+  );
   // La zona tocada en la ficha llega elegida al paso de lugares (revisión r14).
   const [pickedZone, setPickedZone] = useState<string | null>(null);
   // «Explorar en 3D» desde la ficha abre la compra con el recinto ya en 3D (antes el 3D solo se veía tras
   // «Comprar boletos» y nadie lo encontraba).
-  const [open3d, setOpen3d] = useState(false);
+  const [open3d, setOpen3d] = useState(abrir3d);
   // Ficha y «Elegir lugares» comparten la página: cada paso empieza arriba, no a la altura del botón que se tocó.
   const cambiarPaso = (paso: 'ficha' | 'zona') => {
     setStage(paso);
+    // El paso vive en la dirección (?comprar=1): «Atrás» del navegador regresa a la ficha y el enlace se comparte.
+    const u = new URL(window.location.href);
+    if (paso === 'zona') u.searchParams.set('comprar', '1');
+    else {
+      u.searchParams.delete('comprar');
+      u.searchParams.delete('vista');
+    }
+    if (u.href !== window.location.href) window.history.pushState(null, '', u);
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const goBuy = (zone: string | null = null, in3d = false) => {
@@ -114,14 +130,9 @@ export function EventStage({
     setOpen3d(in3d);
     cambiarPaso('zona');
   };
-  const place = venuePlace(venueName, venueCity, ', ');
   const hasOffer = offers.length > 0;
   const stock = availability(orderedOffers);
   const zona = zonaValida(timezone);
-  const doors = doorsAt ? formatTime(doorsAt, zona) : null;
-  // «Sábado, 14 de marzo, 21:00 · hora de Cancún»: la nota solo sale si el evento no es de la Ciudad de México.
-  const nota = notaDeHora({ timezone: zona });
-  const cuando = nota ? `${longWhen(startsAt, zona)} · ${nota}` : longWhen(startsAt, zona);
   const poster = image || bannerImage;
   // Igual que la API (6 h de gracia para la taquilla de la noche): una función que ya pasó no ofrece comprar.
   const isPast = Date.now() >= new Date(startsAt).getTime() + 6 * 3_600_000;
@@ -135,37 +146,21 @@ export function EventStage({
     if (q.get('vista') === '3d') setOpen3d(true);
     setStage('zona');
   }, [canBuy]);
+  useEffect(() => {
+    const alVolver = () => {
+      const q = new URLSearchParams(window.location.search);
+      setStage(canBuy && q.get('comprar') === '1' ? 'zona' : 'ficha');
+    };
+    window.addEventListener('popstate', alVolver);
+    return () => window.removeEventListener('popstate', alVolver);
+  }, [canBuy]);
 
   if (stage === 'zona') {
     const tono = tonoDe(arte);
+    const ejemplo = renderRecinto(venueName ?? '', slug);
     return (
       <TiendaRaiz tono={tono}>
-        <div className={l.pagina} data-bt-funnel="">
-          <div className={`${t.envoltura} ${l.cab}`}>
-            <button
-              type="button"
-              className={`${t.ibtn} ${l.atras}`}
-              aria-label="Volver a la ficha del evento"
-              onClick={() => cambiarPaso('ficha')}
-            >
-              <Icono nombre="atras" tam={22} />
-            </button>
-            <div className={l.cabTxt}>
-              <h1>Elegir lugares</h1>
-              <p>{unirConPunto([title, cuando, place, doors && `Puertas ${doors}`])}</p>
-            </div>
-            <ol className={l.pasos} aria-label="Pasos de la compra">
-              <li aria-current="step" data-on="">
-                <b>1</b>Lugares
-              </li>
-              <li>
-                <b>2</b>Pago
-              </li>
-              <li>
-                <b>3</b>Boletos
-              </li>
-            </ol>
-          </div>
+        <div className={l.paginaInm} data-bt-funnel="">
           <EventPurchaseClient
             eventId={eventId}
             eventTitle={title}
@@ -185,6 +180,10 @@ export function EventStage({
             initialView3d={open3d}
             tono={tono}
             categoria={category ?? undefined}
+            onVolver={() => cambiarPaso('ficha')}
+            vistaEjemplo={
+              ejemplo?.asiento ? { src: ejemplo.asiento, alt: ejemplo.asientoAlt } : null
+            }
           />
         </div>
       </TiendaRaiz>
