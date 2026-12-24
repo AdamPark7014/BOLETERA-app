@@ -247,11 +247,14 @@ extension CapturasUITests {
         // La tercera tarjeta queda fuera, a la derecha (la fila corre hasta la orilla): se desliza la fila antes de tocarla.
         let actual = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", "Fecha que estás viendo")).firstMatch
-        if ultima.waitForExistence(timeout: 5), !ultima.isHittable, actual.exists {
+        // `isHittable` truena con una tarjeta del todo fuera de la pantalla: se mira su marco contra el de la ventana.
+        let ventana: CGRect = app.windows.firstMatch.frame
+        let aLaVista: () -> Bool = { ultima.exists && ventana.contains(CGPoint(x: ultima.frame.midX, y: ultima.frame.midY)) }
+        if ultima.waitForExistence(timeout: 5), !aLaVista(), actual.exists {
             actual.swipeLeft()
             pausa(1)
         }
-        if ultima.exists, ultima.isHittable {
+        if aLaVista() {
             ultima.tap()
             pausa(3)
             if desplazarHasta(app.staticTexts["Elige tu fecha"], maximo: 6) {
