@@ -2,6 +2,15 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
+## 24-12-2026, 04:40 (México) · claude-code · Redis real en CI, tablero del panel más ligero, TestFlight 1.1.0 (4)
+
+- **Pedido (coordinador, 10:13Z):** no programar portada ni ficha hasta el sí de Adam; pendientes: TestFlight, Redis en Actions, aligerar el tablero.
+- **`5bfeb064`:** `apps/api/src/common/redis.service.redis.spec.ts` (8 pruebas contra Redis real: 100 a la vez por un asiento → 1, candado con dueño y TTL, contadores con suelo, reto de un solo uso, sala de espera) y paso «Candados y contadores (Redis real)» en `ci.yml` (base 15). Se salta sin `REDIS_TEST_URL`. CI 51563907650: 8/8.
+- **`97270abc` (en main, sin publicar):** avisos de campana y «Por atender» en una consulta compartida de React Query (`useAvisos`); el Tablero v5 no baja series de órdenes/boletos; el hub del evento ya no manda `seatMap.snapshotData`. tsc panel/API 0, panel 189/189, jest event-management 84/84. Sin cambio visible.
+- **TestFlight:** 1.1.0 (4) VALID / IN_BETA_TESTING (consulta de solo lectura a App Store Connect).
+- **Maqueta (scratchpad, fuera del repo):** Yuri en tarjeta horizontal (banner real), sin carteles «SUITES». El 3D más realista se trabaja en una copia aparte; en `packages/venue-3d/src` hay cambios sin commitear de otra sesión: no tocar.
+- **Pendiente:** sí de Adam a la propuesta; antes/después del 3D en la galería; publicar `97270abc` con el siguiente despliegue.
+
 ## 24-12-2026, 03:45 (México) · claude-code (tienda primero) · Publicado 0a4deca3: API comprimida, compra por cantidad, errores de la ficha, miniatura de taquilla
 
 - **Adam (24-12):** «Ya abrí todos y todos tienen múltiples errores y se ven horribles, en especial el tema del arte de Daniel Bonaventura», «están hiper ineficientes… Es como un -10 de 10», «La página pública está muy fea». Publicar sigue cubierto por «Si tienes mi si y despliega todo porfa» (21-12).
