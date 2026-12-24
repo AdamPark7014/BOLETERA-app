@@ -111,6 +111,8 @@ services:
 
   web:
     <<: *imagen
+    # La tienda puede ir en otra versión que el resto (24-12-2026): BT_TAG_WEB en el .env; sin ella, BT_TAG.
+    image: blackticket:${BT_TAG_WEB:-${BT_TAG:?BT_TAG es obligatorio (commit de la imagen)}}
     container_name: bt-web
     working_dir: /app/apps/web
     command:
