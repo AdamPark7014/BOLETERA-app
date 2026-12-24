@@ -2,6 +2,16 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
+## 24-12-2026, 03:45 (México) · claude-code (tienda primero) · Publicado 0a4deca3: API comprimida, compra por cantidad, errores de la ficha, miniatura de taquilla
+
+- **Adam (24-12):** «Ya abrí todos y todos tienen múltiples errores y se ven horribles, en especial el tema del arte de Daniel Bonaventura», «están hiper ineficientes… Es como un -10 de 10», «La página pública está muy fea». Publicar sigue cubierto por «Si tienes mi si y despliega todo porfa» (21-12).
+- **Commits:** `f4d61ab7` (12 compradores a la vez por cantidad en zona numerada ya compran los 12; la taquilla suelta los apartados nuevos ante cualquier rechazo 4xx) y `0a4deca3` (ficha abre arriba, «·» nunca inicia renglón, barra «Elegir lugares» solo cuando el botón principal ya no se ve, tocar el plano abre el paso, «Cargando disponibilidad…» en vez de gris «Ocupado», leyenda por precio, nada preseleccionado; Traefik `bt-comprimir`; `/media` en panel y taquilla; póster sin título repetido).
+- **Pruebas:** tienda 183/183, tsc tienda/panel/API 0, jest event-ai 58/58, taquilla-pos+inventory+orders 344; compras con Node 28/28 tres veces; CI 51555491239 verde; imagen 51555490658.
+- **Publicado:** respaldo `respaldos/blackticket-20261224-0936-antes-0a4deca3.dump` (verificado por el guion); sin migraciones pendientes; todo en `blackticket:0a4deca3`, sin errores en logs; `CENTUMPAY_LIVE=0`, `.env` intacto salvo BT_TAG. Disco del servidor 92 % (6.1 GB libres); no se borró nada. Volver: `BT_TAG=4b55293b` y `docker compose up -d`.
+- **Velocidad después (Chrome de Adam, 1229×588):** recinto 3D 1608 KB → 99 KB por la red; lugares 1083 KB → 81 KB (zstd); ficha FCP 0.4 s, TTFB 0.2 s; el dominio `api.` también comprime (curl). Taquilla: póster carga (1200 px).
+- **Foto de Daniel:** la del sitio es Commons «Daniel_Boaventura.jpg», Naty Tôrres, CC BY 2.0, 3456×5184 (sesión del Jazz Festival Brasil 2010). La de Flickr 4925172694 (misma sesión, CC BY 2.0, verificada que es él) solo baja públicamente a 683×1024: no sirve a pantalla ancha. **Antes de abrir al público hay que cambiarla** por una oficial con permiso escrito (su imagen para vender requiere consentimiento); la pide el coordinador a Adam.
+- **Pendiente:** propuesta de portada + ficha (sin programar hasta el sí de Adam); arte en la pantalla del escenario 3D; panel con 25 llamadas y respuestas de 2 MB; recortes de la foto desde el original de 3456 px; prueba con Redis en Actions (no instalar Memurai).
+
 
 ## 24-12-2026, 02:40 (México) · claude-code (publicación) · Publicado 4b55293b en blackticketapp.com (con contraseña); doble cobro de taquilla arreglado; Docker fuera de la laptop
 
