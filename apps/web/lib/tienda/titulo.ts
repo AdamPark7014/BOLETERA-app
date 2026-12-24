@@ -16,7 +16,8 @@ const NUMERICA = /^[\d.,°º]+$/;
  * «Daniel Boaventura» → Daniel / Boaventura; «Noche de Jazz» → Noche de / Jazz; un título de 120 letras no se parte.
  */
 export function partirTitulo(titulo: string): TituloPartido {
-  const limpio = titulo.replace(/\s+/g, ' ').trim();
+  // El «·» va pegado a la palabra anterior (espacio que no se corta): así nunca abre un renglón.
+  const limpio = titulo.replace(/\s+/g, ' ').replace(/ ·/g, '\u00A0·').trim();
   const palabras = limpio.split(' ').filter(Boolean);
   let primero = '';
   let grande = limpio;
@@ -85,6 +86,7 @@ const ANCHO_EM: Record<string, number> = {
   8: 0.691,
   9: 0.685,
   ' ': 0.224,
+  '\u00A0': 0.224,
   '.': 0.313,
   ',': 0.313,
   '-': 0.353,

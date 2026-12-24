@@ -117,6 +117,8 @@ function fitSubtitle(text: string, width: number, max: number): number {
 /** El título sin el artista y sin «(función de prueba)», como subtítulo («En Casa Tour»). */
 export function subtitleOf(info: PosterInfo): string {
   const head = (info.headliner || '').trim();
+  // Sin artista principal el título completo ya va como nombre: repetirlo como subtítulo lo duplicaba en el póster.
+  if (!head) return '';
   let rest = info.title;
   if (head && rest.toLowerCase().startsWith(head.toLowerCase())) rest = rest.slice(head.length);
   return rest

@@ -32,7 +32,7 @@ http:
       rule: (Host(`boletos.blackticketapp.com`) || Host(`admin.blackticketapp.com`) || Host(`taquilla.blackticketapp.com`)) && PathPrefix(`/api/v1`)
       priority: 500
       entryPoints: [websecure]
-      middlewares: [bt-portero-auth, bt-noindex]
+      middlewares: [bt-portero-auth, bt-noindex, bt-comprimir]
       service: bt-api
       tls: { certResolver: letsencrypt }
 
@@ -42,7 +42,7 @@ http:
     bt-api:
       rule: Host(`api.blackticketapp.com`)
       entryPoints: [websecure]
-      middlewares: [bt-noindex]
+      middlewares: [bt-noindex, bt-comprimir]
       service: bt-api
       tls: { certResolver: letsencrypt }
 
@@ -68,6 +68,9 @@ http:
       tls: { certResolver: letsencrypt }
 
   middlewares:
+    # La API no comprime: el plano (1.6 MB) y la disponibilidad (1.1 MB) viajaban en crudo. gzip/br aquí (24-12-2026).
+    bt-comprimir:
+      compress: {}
     bt-https:
       redirectScheme: { scheme: https, permanent: true }
     bt-a-boletos:

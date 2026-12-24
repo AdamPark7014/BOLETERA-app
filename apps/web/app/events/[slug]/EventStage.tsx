@@ -9,6 +9,7 @@ import { availability, longWhen } from '@/lib/event-display';
 import { tonoDe, type ArteEvento } from '@/lib/tienda/arte';
 import { zonaValida } from '@/lib/tienda/zona';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
+import { unirConPunto } from '@/lib/tienda/separadores';
 import { Icono } from '@/components/tienda/Icono';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import t from '@/components/tienda/tienda.module.scss';
@@ -103,10 +104,15 @@ export function EventStage({
   // «Explorar en 3D» desde la ficha abre la compra con el recinto ya en 3D (antes el 3D solo se veía tras
   // «Comprar boletos» y nadie lo encontraba).
   const [open3d, setOpen3d] = useState(false);
+  // Ficha y «Elegir lugares» comparten la página: cada paso empieza arriba, no a la altura del botón que se tocó.
+  const cambiarPaso = (paso: 'ficha' | 'zona') => {
+    setStage(paso);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
   const goBuy = (zone: string | null = null, in3d = false) => {
     setPickedZone(zone);
     setOpen3d(in3d);
-    setStage('zona');
+    cambiarPaso('zona');
   };
   const place = venuePlace(venueName, venueCity, ', ');
   const hasOffer = offers.length > 0;
@@ -140,17 +146,13 @@ export function EventStage({
               type="button"
               className={`${t.ibtn} ${l.atras}`}
               aria-label="Volver a la ficha del evento"
-              onClick={() => setStage('ficha')}
+              onClick={() => cambiarPaso('ficha')}
             >
               <Icono nombre="atras" tam={22} />
             </button>
             <div className={l.cabTxt}>
               <h1>Elegir lugares</h1>
-              <p>
-                {title} · {cuando}
-                {place ? ` · ${place}` : ''}
-                {doors ? ` · Puertas ${doors}` : ''}
-              </p>
+              <p>{unirConPunto([title, cuando, place, doors && `Puertas ${doors}`])}</p>
             </div>
             <ol className={l.pasos} aria-label="Pasos de la compra">
               <li aria-current="step" data-on="">

@@ -6,6 +6,11 @@
 .pagina {
   position: relative;
   padding-bottom: 72px;
+
+  // Con la barra fija a la vista se reserva su alto: el último renglón nunca queda debajo de ella.
+  &[data-barra='si'] {
+    padding-bottom: calc(120px + env(safe-area-inset-bottom));
+  }
 }
 
 // ------------------------------------------------------------------ portada
@@ -392,10 +397,9 @@
 .dockMuchas {
   grid-template-areas:
     'cab mapa'
-    'esc mapa'
     'cta mapa'
     'zonas zonas';
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto 1fr auto;
   row-gap: 28px;
 
   .dkZonas {
@@ -452,50 +456,6 @@
   grid-area: cta;
 }
 
-.escalas {
-  grid-area: esc;
-  align-self: start;
-  margin-top: -6px;
-
-  p {
-    margin-bottom: 12px;
-    color: rgb(255 255 255 / 72%);
-    font: 600 14px / 1 var(--tv-f-u);
-  }
-
-  ul {
-    display: grid;
-    gap: 12px;
-  }
-
-  li {
-    display: grid;
-    grid-template-columns: 14px auto 1fr;
-    align-items: center;
-    gap: 12px;
-  }
-
-  i {
-    width: 14px;
-    height: 14px;
-    border-radius: 5px;
-    background: var(--z, var(--tv-champ));
-    box-shadow: 0 0 14px -2px var(--z, var(--tv-champ));
-  }
-
-  b {
-    font: 800 18px / 1 var(--tv-f-d);
-    font-stretch: 110%;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.035em;
-  }
-
-  span {
-    color: rgb(255 255 255 / 66%);
-    font-size: 14px;
-  }
-}
-
 .dkKick {
   display: inline-flex;
   align-items: center;
@@ -517,6 +477,12 @@
 // La cifra grande lleva interlineado .8: su tinta sobresale de la caja y rozaba el rótulo de arriba (capataz, 21-12).
 .dkKick + .dkNum {
   margin-top: 16px;
+}
+
+// Destino de los enlaces `#zonas-title`: deja libre el encabezado.
+.dkNum,
+.dkTitulo {
+  scroll-margin-top: 120px;
 }
 
 .dkNum {
@@ -768,7 +734,11 @@
 }
 
 .lg1 {
-  background: linear-gradient(90deg, hsl(var(--ev-h) 62% 46%), hsl(var(--ev-h) 86% 68%), #f3e2bf);
+  // El mismo color que lleva en el plano (`--z`); sin precio aún, la rampa del evento.
+  background: var(
+    --z,
+    linear-gradient(90deg, hsl(var(--ev-h) 62% 46%), hsl(var(--ev-h) 86% 68%), #f3e2bf)
+  );
 }
 
 .lg2 {
@@ -1140,7 +1110,6 @@
   .dockMuchas {
     grid-template-areas:
       'cab'
-      'esc'
       'mapa'
       'zonas'
       'cta';
@@ -1232,7 +1201,6 @@
   .dockMuchas {
     grid-template-areas:
       'cab'
-      'esc'
       'mapa'
       'zonas'
       'mas'
@@ -1501,10 +1469,6 @@
   .dkNum span {
     font-size: 14px;
     white-space: normal;
-  }
-
-  .escalas {
-    display: none;
   }
 
   // Zonas en renglones compactos: nombre y precio en una línea, cupo debajo; sin barra.

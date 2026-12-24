@@ -16,7 +16,10 @@ import { venuePlace } from '@/lib/venue-place';
 import { groupByFamily, withoutNote, zoneFamily } from '@/lib/zone-family';
 import { creditoDe, tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
 import { resumirGrupo, totalesRecinto } from '@/lib/tienda/ficha';
-import { relleno, tonosEvento } from '@/lib/tienda/tonos';
+import { relleno } from '@/lib/tienda/tonos';
+import { leyendaDePrecios, tonosDelPlano } from '@/lib/tienda/plano';
+import { MARGEN_BOTON, barraDeCompraVisible, botonQuedoArriba } from '@/lib/tienda/barra-compra';
+import { puntoPegado, unirConPunto } from '@/lib/tienda/separadores';
 import { fechaConAnio, horaCorta } from '@/lib/tienda/fechas';
 import { zonaValida } from '@/lib/tienda/zona';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
@@ -182,7 +185,7 @@ export function EventFicha(p: EventFichaProps) {
   } = p;
 
   const tono = tonoDe(arte);
-  const tonos = tonosEvento(offers, tono.h, tono.k);
+  const tonos = tonosDelPlano(offers, tono.h, tono.k);
   const partido = partirTitulo(title);
   const lugar = venuePlace(venueName, venueCity, ', ');
   const anunciado = minPriceAllIn && minPriceAllIn > 0 ? minPriceAllIn : minPrice;
@@ -190,7 +193,9 @@ export function EventFicha(p: EventFichaProps) {
   const doors = doorsAt ? formatTime(doorsAt, zona) : null;
   // «hora de Cancún» solo si el evento no es de la Ciudad de México; en Ciudad de México no se dice nada.
   const nota = notaDeHora({ timezone: zona });
-  const cuando = nota ? `${longWhen(startsAt, zona)} · ${nota}` : longWhen(startsAt, zona);
+  const cuando = puntoPegado(
+    nota ? `${longWhen(startsAt, zona)} · ${nota}` : longWhen(startsAt, zona)
+  );
   const salesSoon =
     salesStartAt && new Date(salesStartAt).getTime() > Date.now() ? salesStartAt : null;
   const about = description?.trim() || '';
@@ -224,42 +229,25 @@ export function EventFicha(p: EventFichaProps) {
       .map((x) => x.clave)
   );
   const hayExtras = muchasZonas;
-  // Qué precio lleva cada color del plano (solo cuando hay tantas zonas que la lista sola no lo explica).
-  const escalas = muchasZonas
-    ? [
-        ...grupos
-          .reduce((m, g) => {
-            const r = resumirGrupo(g.items);
-            const previo = m.get(r.desde);
-            m.set(r.desde, {
-              precio: r.desde,
-              color: tonos.get(r.mejor.id),
-              n: (previo?.n ?? 0) + 1,
-            });
-            return m;
-          }, new Map<number, { precio: number; color: string | undefined; n: number }>())
-          .values(),
-      ]
-        .sort((a, b) => b.precio - a.precio)
-        .slice(0, 8)
-    : [];
+  // Qué significa cada color del plano: «libre» y su precio.
+  const leyenda = leyendaDePrecios(offers, tonos);
 
   // Artistas que no están ya escritos en el título: «Con X y Y» solo aporta si dice algo nuevo.
   const tituloMin = title.toLowerCase();
   const invitados = artists.filter((a) => !tituloMin.includes(a.name.toLowerCase()));
 
-  // La barra fija de abajo solo aparece cuando el botón principal de la portada ya salió de la pantalla:
+  // La barra fija de abajo solo aparece cuando el botón principal de la portada ya quedó arriba de la pantalla:
   // nunca dos botones champaña a la vez.
   const accionesRef = useRef<HTMLDivElement>(null);
-  const [accionesVisibles, setAccionesVisibles] = useState(true);
+  const [botonAtras, setBotonAtras] = useState(false);
   useEffect(() => {
     const el = accionesRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
     const io = new IntersectionObserver(
-      ([entry]) =>
-        setAccionesVisibles(Boolean(entry?.isIntersecting && entry.intersectionRatio > 0.6)),
-      // La barra de arriba tapa ~72 px: el botón cuenta como ido en cuanto queda debajo de ella.
-      { rootMargin: '-72px 0px 0px 0px', threshold: [0, 0.6, 1] }
+      ([entry]) => {
+        if (entry) setBotonAtras(botonQuedoArriba(entry));
+      },
+      { rootMargin: MARGEN_BOTON, threshold: [0, 0.4, 1] }
     );
     io.observe(el);
     return () => io.disconnect();
@@ -294,7 +282,11 @@ export function EventFicha(p: EventFichaProps) {
     io.observe(el);
     return () => io.disconnect();
   }, [canBuy]);
-  const barraVisible = !accionesVisibles && !ctaVisible && !pieVisible;
+  const barraVisible = barraDeCompraVisible({
+    botonAtras,
+    otroBotonALaVista: ctaVisible,
+    pieALaVista: pieVisible,
+  });
 
   // En teléfono la lista de zonas se corta en las 4 más baratas; «Ver las N» las abre todas.
   const [verTodas, setVerTodas] = useState(false);
@@ -309,11 +301,11 @@ export function EventFicha(p: EventFichaProps) {
         ? 'Últimos lugares'
         : null;
   const edadChip = eventMinAge && eventMinAge > 0 ? `Mayores de ${eventMinAge}` : null;
-  const categoria = [categoryLabel(category), genre].filter(Boolean).join(' · ');
+  const categoria = unirConPunto([categoryLabel(category), genre]);
 
   return (
     <TiendaRaiz tono={tono}>
-      <div className={f.pagina}>
+      <div className={f.pagina} data-barra={canBuy && barraVisible ? 'si' : undefined}>
         {/* ------------------------------------------------------------- portada */}
         <section
           className={`${f.portada} ${t.sobreOscuro}`}
@@ -383,8 +375,11 @@ export function EventFicha(p: EventFichaProps) {
                 <span>
                   <b>{fechaConAnio(startsAt, zona)}</b>
                   <small>
-                    {horaCorta(startsAt, zona)} h{nota ? ` · ${nota}` : ''}
-                    {doors ? ` · Puertas ${doors}` : ''}
+                    {unirConPunto([
+                      `${horaCorta(startsAt, zona)} h`,
+                      nota,
+                      doors && `Puertas ${doors}`,
+                    ])}
                   </small>
                 </span>
               </li>
@@ -518,14 +513,14 @@ export function EventFicha(p: EventFichaProps) {
           ) : (
             <section
               className={`${f.dock} ${t.sobreOscuro}${conMapa ? '' : ` ${f.dockSinMapa}`}${muchasZonas ? ` ${f.dockMuchas}` : ''}`}
-              aria-labelledby="dock-titulo"
+              aria-labelledby="zonas-title"
               id="elegir"
             >
               <header className={f.dkCab}>
                 <p className={f.dkKick}>Elige tu lugar</p>
                 {totales ? (
                   <h2
-                    id="dock-titulo"
+                    id="zonas-title"
                     className={f.dkNum}
                     data-digitos={String(totales.libres).length > 3 ? 'muchos' : undefined}
                   >
@@ -542,28 +537,11 @@ export function EventFicha(p: EventFichaProps) {
                     </span>
                   </h2>
                 ) : (
-                  <h2 id="dock-titulo" className={f.dkTitulo}>
+                  <h2 id="zonas-title" className={f.dkTitulo}>
                     Elige tu zona
                   </h2>
                 )}
               </header>
-
-              {conMapa && escalas.length > 1 ? (
-                <div className={f.escalas}>
-                  <p>Precio por color del plano</p>
-                  <ul>
-                    {escalas.map((e) => (
-                      <li key={e.precio} style={{ '--z': e.color } as CSSProperties}>
-                        <i aria-hidden="true" />
-                        <b>{priceLabel(e.precio)}</b>
-                        <span>
-                          {e.n} {e.n === 1 ? 'zona' : 'zonas'}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
 
               {conMapa ? (
                 <div className={f.dkMapa} ref={mapaRef}>
@@ -574,6 +552,7 @@ export function EventFicha(p: EventFichaProps) {
                         mapData={mapData}
                         selected={[]}
                         onToggle={() => onComprar(null, false)}
+                        onAbrir={() => onComprar(null, false)}
                         offers={offers}
                         currency={p.currency}
                         tones={tonos}
@@ -594,10 +573,21 @@ export function EventFicha(p: EventFichaProps) {
                     )}
                   </div>
                   <p className={f.leyenda}>
-                    <span>
-                      <i className={f.lg1} aria-hidden="true" />
-                      Libre
-                    </span>
+                    {leyenda.length > 1 ? <span>Libre, según su precio:</span> : null}
+                    {leyenda.map((e) => (
+                      <span key={e.precio} style={{ '--z': e.color } as CSSProperties}>
+                        <i className={f.lg1} aria-hidden="true" />
+                        {leyenda.length > 1
+                          ? priceLabel(e.precio)
+                          : unirConPunto(['Libre', priceLabel(e.precio)])}
+                      </span>
+                    ))}
+                    {leyenda.length === 0 ? (
+                      <span>
+                        <i className={f.lg1} aria-hidden="true" />
+                        Libre
+                      </span>
+                    ) : null}
                     <span>
                       <i className={f.lg2} aria-hidden="true" />
                       Ocupado
@@ -633,7 +623,7 @@ export function EventFicha(p: EventFichaProps) {
                       ? 'Últimos lugares'
                       : varias
                         ? `${grupo.items.length} secciones`
-                        : [partes.note, edadMas].filter(Boolean).join(' · ') || null;
+                        : unirConPunto([partes.note, edadMas]) || null;
                   return (
                     <li key={clave} data-extra={clavesBaratas.has(clave) ? undefined : 'si'}>
                       <button
@@ -669,13 +659,15 @@ export function EventFicha(p: EventFichaProps) {
                           ) : (
                             'Disponible'
                           )}
-                          {nota && !r.agotada ? ` · ${nota}` : ''}
+                          {nota && !r.agotada ? `\u00A0· ${nota}` : ''}
                         </span>
                         {!r.agotada && oferta.buyerTypePrices?.length ? (
                           <span className={f.zonaLibres}>
-                            {oferta.buyerTypePrices
-                              .map((b) => `${b.name} ${priceLabel(b.allInPrice)}`)
-                              .join(' · ')}
+                            {unirConPunto(
+                              oferta.buyerTypePrices.map(
+                                (b) => `${b.name} ${priceLabel(b.allInPrice)}`
+                              )
+                            )}
                           </span>
                         ) : null}
                       </button>
@@ -803,7 +795,7 @@ export function EventFicha(p: EventFichaProps) {
                   <dt>Inicio</dt>
                   <dd>
                     {fechaConAnio(startsAt, zona)}, {horaCorta(startsAt, zona)} h
-                    {nota ? ` · ${nota}` : ''}
+                    {nota ? `\u00A0· ${nota}` : ''}
                   </dd>
                 </div>
                 {doors ? (
@@ -898,7 +890,7 @@ export function EventFicha(p: EventFichaProps) {
                 ) : (
                   <>
                     <b>{title}</b>
-                    <span>{[cuando, venueName].filter(Boolean).join(' · ')}</span>
+                    <span>{unirConPunto([cuando, venueName])}</span>
                   </>
                 )}
               </span>

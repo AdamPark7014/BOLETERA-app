@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { offerTones } from '@/lib/zone-tones';
 import { zoneFamily } from '@/lib/zone-family';
+import { detallePendiente, estadoZona, ocupacionZona } from '@/lib/tienda/disponibilidad';
 import {
   flatSeats,
   normalizeSeatMap,
@@ -164,6 +165,7 @@ export function SeatMapViewer({
   resyncToken = 0,
   compact = false,
   vistaPrevia = false,
+  onAbrir,
   tones: tonesProp,
   controls,
   onPickGaZone,
@@ -202,6 +204,8 @@ export function SeatMapViewer({
   compact?: boolean;
   /** Mini plano de la ficha: sin la lista de respaldo; tocarlo lleva a elegir lugares. */
   vistaPrevia?: boolean;
+  /** Solo en vista previa: el plano es un acceso, cualquier toque (o Enter) lleva a elegir lugares. */
+  onAbrir?: () => void;
   /** Color de cada zona (id de oferta → hex). Sin esto, la paleta por escalón de precio de siempre. */
   tones?: ReadonlyMap<string, string>;
   /** Botones extra para la pila flotante (p. ej. 3D). */
@@ -414,6 +418,12 @@ export function SeatMapViewer({
   const [statusMessage, setStatusMessage] = useState('');
 
   const feed = useInventoryFeed(eventId);
+  // Sin dato todavía no es «ocupado»: mientras falta detalle el plano se ve en espera, no agotado.
+  const pendiente = detallePendiente({
+    cargando: feed.loadingDetail,
+    recibidos: feed.loadedTickets,
+    total: feed.aggregates?.totalTickets ?? null,
+  });
   const selectedSet = useMemo(() => new Set(selected), [selected]);
 
   const conflictIndexes = useMemo(
@@ -549,7 +559,7 @@ export function SeatMapViewer({
       // ocupado en gris. Blanco solo en «Tu selección».
       if (status === 'selected') return '#FFFFFF';
       if (dimmed) return dimTone.get(seat.sectionId) ?? '#141416';
-      if (status === 'unknown') return '#1C1C1F';
+      if (status === 'unknown') return (pendiente && dimTone.get(seat.sectionId)) || '#1C1C1F';
       if (status === 'blocked') return '#2A2A2E';
       if (status === 'sold' || status === 'held') return TAKEN_GRAY;
       if (colorMode === 'ocupacion') return CHAMPANA_LIBRE;
@@ -561,7 +571,7 @@ export function SeatMapViewer({
       }
       return zoneTone(seat.sectionId);
     },
-    [seats, zoneTone, heatMode, sightlineBySeat, colorMode, dimTone]
+    [seats, zoneTone, heatMode, sightlineBySeat, colorMode, dimTone, pendiente]
   );
 
   /**
@@ -576,7 +586,7 @@ export function SeatMapViewer({
     let held = 0;
     let sold = 0;
     let accessibleFree = 0;
-    const bySection = new Map<string, { free: number; total: number }>();
+    const bySection = new Map<string, { free: number; total: number; sinConfirmar: number }>();
 
     for (let i = 0; i < seats.length; i++) {
       const seat = seats[i];
@@ -586,9 +596,10 @@ export function SeatMapViewer({
           ? 'blocked'
           : (statuses.get(seat.id) ?? 'unknown');
 
-      const stat = bySection.get(seat.sectionId) ?? { free: 0, total: 0 };
+      const stat = bySection.get(seat.sectionId) ?? { free: 0, total: 0, sinConfirmar: 0 };
       stat.total += 1;
       if (status === 'available') stat.free += 1;
+      if (status === 'unknown') stat.sinConfirmar += 1;
       bySection.set(seat.sectionId, stat);
 
       if (dimmedAt(i)) continue;
@@ -598,10 +609,16 @@ export function SeatMapViewer({
       } else if (status === 'held') held += 1;
       else if (status === 'sold' || status === 'blocked') sold += 1;
     }
-    return { counts: { available, held, sold, accessibleFree }, bySection };
-    // `feed.version` no se usa dentro pero es la señal de que statusRef cambió.
+    return {
+      counts: { available, held, sold, accessibleFree },
+      bySection,
+      conocidas: statuses.size,
+    };
+    // `feed.version` no se usa dentro pero es la señal de que statusRef cambió. `pendiente` va para recontar al
+    // terminar la carga: la última página puede llegar antes de que suba `version` (va agrupada) y su zona
+    // saldría «Agotada» por un instante.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seats, selectedSet, dimmedAt, feed.version]);
+  }, [seats, selectedSet, dimmedAt, feed.version, pendiente]);
 
   const sectionPaints: SectionPaint[] = useMemo(() => {
     return sectionShapes.map((shape) => {
@@ -621,7 +638,13 @@ export function SeatMapViewer({
               total: Math.max(shape.seatCount, offer?.remainingQuantity ?? 1),
             }
           : { free: 0, total: shape.seatCount });
-      const occupancy = mapped ? (stat.total ? 1 - stat.free / stat.total : 1) : offerOpen ? 0 : 1;
+      const sinConfirmar = mapped?.sinConfirmar ?? 0;
+      const estado = estadoZona({ libres: stat.free, sinConfirmar, pendiente });
+      const occupancy = mapped
+        ? ocupacionZona({ libres: stat.free, total: stat.total, sinConfirmar, pendiente })
+        : offerOpen
+          ? 0
+          : 1;
       const dimmed =
         (levelFilter !== 'ALL' && (shape.levelId ?? '') !== levelFilter) ||
         (sectionFilter !== 'ALL' && sectionFilter !== shape.id);
@@ -631,24 +654,33 @@ export function SeatMapViewer({
         // Alejado: color de la zona si hay lugar (se apaga un poco conforme se llena, sin perder el tono de la
         // lista «Zonas») y gris cuando está agotada.
         fill:
-          colorMode === 'ocupacion'
-            ? mixColor(CHAMPANA_LIBRE, TAKEN_GRAY, occupancy >= 1 ? 1 : occupancy * 0.9)
-            : mixColor(zoneTone(shape.id), TAKEN_GRAY, occupancy >= 1 ? 1 : occupancy * 0.4),
+          estado === 'pendiente'
+            ? // En espera: su color apagado, nunca el gris de «ocupado».
+              mixColor(
+                colorMode === 'ocupacion' ? CHAMPANA_LIBRE : zoneTone(shape.id),
+                '#101012',
+                0.5
+              )
+            : colorMode === 'ocupacion'
+              ? mixColor(CHAMPANA_LIBRE, TAKEN_GRAY, occupancy >= 1 ? 1 : occupancy * 0.9)
+              : mixColor(zoneTone(shape.id), TAKEN_GRAY, occupancy >= 1 ? 1 : occupancy * 0.4),
         outline: sectionFilter === shape.id ? '#FFFFFF' : '#000000',
         dimmed,
         // «Gradería 2do nivel · 204» se rotula «204»: decenas de secciones no caben con nombre.
         title: zoneFamily(shape.name).code ?? shorten(shape.name, 32),
         subtitle:
-          stat.free > 0
+          estado === 'libre'
             ? price
               ? mapped
                 ? `desde ${formatPrice(price)}`
                 : formatPrice(price)
               : `${stat.free} libres`
-            : 'Agotada',
+            : estado === 'pendiente'
+              ? 'Cargando…'
+              : 'Agotada',
         // Trama diagonal además del color: el «agotado» no puede depender solo
         // del tono (WCAG 1.4.1).
-        hatched: stat.total > 0 && stat.free === 0,
+        hatched: stat.total > 0 && estado === 'agotada',
       } satisfies SectionPaint;
     });
   }, [
@@ -661,6 +693,7 @@ export function SeatMapViewer({
     sectionMeta,
     offers,
     colorMode,
+    pendiente,
   ]);
 
   /**
@@ -669,7 +702,7 @@ export function SeatMapViewer({
    * (apagados y cafés) en cuanto las butacas estaban a la vista.
    */
   const fillSig = useMemo(
-    () => sectionPaints.map((p) => `${p.fill}${p.dimmed ? 'd' : ''}`).join(','),
+    () => sectionPaints.map((p) => `${p.fill}${p.subtitle}${p.dimmed ? 'd' : ''}`).join(','),
     [sectionPaints]
   );
   const paintKey = `${colorMode}|${sectionFilter}|${levelFilter}|${fillSig}`;
@@ -826,7 +859,9 @@ export function SeatMapViewer({
     maxScale,
     onFrame: draw,
     onTap: (x, y) => handlersRef.current.tap(x, y),
-    onDoubleTap: (x, y) => gestures.zoomBy(2.2, x, y, true),
+    onDoubleTap: (x, y) => {
+      if (!(vistaPrevia && onAbrir)) gestures.zoomBy(2.2, x, y, true);
+    },
     onHover: (x, y) => handlersRef.current.hover(x, y),
     onHoverEnd: () => setFocusedIndex(-1),
     onScaleChange: setViewScale,
@@ -917,6 +952,11 @@ export function SeatMapViewer({
 
   const handleTap = useCallback(
     (clientX: number, clientY: number) => {
+      // En el mini plano acercar una zona no llevaba a ningún lado: tocar es «Elegir lugares».
+      if (vistaPrevia && onAbrir) {
+        onAbrir();
+        return;
+      }
       const world = gestures.toWorld(clientX, clientY);
       if (!world) return;
       const view = gestures.viewRef.current;
@@ -982,6 +1022,8 @@ export function SeatMapViewer({
       onPickGaZone,
       selectSeatPx,
       sectionFilter,
+      vistaPrevia,
+      onAbrir,
     ]
   );
 
@@ -1065,6 +1107,13 @@ export function SeatMapViewer({
   // ---------------------------------------------------------------------------
   const onMapKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
+      if (vistaPrevia && onAbrir) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onAbrir();
+        }
+        return;
+      }
       const step = e.shiftKey ? 120 : 48;
       const view = gestures.viewRef.current;
       switch (e.key) {
@@ -1184,7 +1233,13 @@ export function SeatMapViewer({
         </p>
       )}
 
-      {feed.loadingDetail && (
+      {pendiente && !feed.error ? (
+        <p className={styles.srOnly} role="status">
+          Cargando disponibilidad…
+        </p>
+      ) : null}
+
+      {feed.loadingDetail && !vistaPrevia && (
         <div className={styles.loadBar}>
           <div className={styles.loadTrack} aria-hidden>
             <span style={{ width: `${loadPercent}%` }} />
@@ -1513,7 +1568,8 @@ export function SeatMapViewer({
         // página alrededor por la que hacer scroll con el dedo.
         style={
           {
-            touchAction: 'none',
+            // El mini plano solo se toca: el dedo sigue desplazando la página.
+            touchAction: vistaPrevia ? 'pan-y pinch-zoom' : 'none',
             // Proporción del plano: en el teléfono la caja toma su alto y no deja medio marco vacío.
             '--map-ratio': (fitBounds.height / Math.max(1, fitBounds.width)).toFixed(3),
           } as CSSProperties
@@ -1522,8 +1578,12 @@ export function SeatMapViewer({
         // `application` porque las flechas aquí significan «desplazar el
         // mapa», no «leer la siguiente línea». La compra completa está
         // disponible sin este control, en el selector accesible de abajo.
-        role="application"
-        aria-label="Mapa gráfico del recinto. Flechas para desplazar, más y menos para acercar, 0 para ver todo. Para elegir butaca con teclado o lector de pantalla, usa «Elegir butaca por lista», más abajo."
+        role={vistaPrevia && onAbrir ? 'button' : 'application'}
+        aria-label={
+          vistaPrevia && onAbrir
+            ? 'Plano del recinto: elegir lugares'
+            : 'Mapa gráfico del recinto. Flechas para desplazar, más y menos para acercar, 0 para ver todo. Para elegir butaca con teclado o lector de pantalla, usa «Elegir butaca por lista», más abajo.'
+        }
         onKeyDown={onMapKeyDown}
       >
         {/* Capa estructural inferior — pocos nodos, se queda en SVG. */}
@@ -1728,6 +1788,11 @@ export function SeatMapViewer({
         <canvas ref={sectionCanvasRef} className={styles.canvas} aria-hidden />
         {/* Capa de butacas: es la única que repinta cada delta del SSE. */}
         <canvas ref={seatCanvasRef} className={styles.canvas} aria-hidden />
+        {pendiente && !feed.error && derived.conocidas === 0 ? (
+          <div className={styles.espera} aria-hidden="true">
+            <span>Cargando disponibilidad…</span>
+          </div>
+        ) : null}
 
         {/* Overlays estructurales por encima de las butacas. */}
         <svg

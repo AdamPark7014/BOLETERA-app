@@ -50,3 +50,13 @@ test('un nombre largo de varias palabras se mide en dos renglones', () => {
   // Corto o de una palabra: tal cual.
   assert.equal(anchoTituloEm('Jazz'), anchoLineaEm('Jazz'));
 });
+
+test('el «·» viaja con la palabra anterior: ni el título partido ni la portada empiezan renglón con él', () => {
+  const corto = partirTitulo('Daniel · Jazz');
+  assert.equal(corto.primero, 'Daniel\u00A0·');
+  assert.equal(corto.grande, 'Jazz');
+  const largo = partirTitulo('Daniel Boaventura · En Casa Tour (función de prueba)');
+  assert.equal(largo.grande, 'Daniel Boaventura\u00A0· En Casa Tour (función de prueba)');
+  // El espacio que no se corta mide lo mismo que uno normal.
+  assert.equal(anchoLineaEm('a\u00A0b'), anchoLineaEm('a b'));
+});

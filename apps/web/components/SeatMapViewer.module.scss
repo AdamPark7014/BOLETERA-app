@@ -397,6 +397,47 @@
   cursor: grabbing;
 }
 
+// Mientras llega la disponibilidad: velo con brillo sobre el plano. Se distingue a simple vista de «ocupado».
+.espera {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  background:
+    linear-gradient(100deg, transparent 35%, rgba(255, 255, 255, 0.09) 50%, transparent 65%) 0 0 /
+      250% 100%,
+    rgba(9, 9, 11, 0.55);
+  animation: brillo 1.4s linear infinite;
+
+  span {
+    padding: 10px 16px;
+    border-radius: 999px;
+    background: rgba(9, 9, 11, 0.85);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes brillo {
+  from {
+    background-position:
+      150% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      -50% 0,
+      0 0;
+  }
+}
+
 .svg {
   position: absolute;
   inset: 0;
@@ -688,6 +729,7 @@
 .wrap[data-compact][data-preview] .viewport {
   // Solo se toca: el dedo y la rueda siguen desplazando la página.
   touch-action: pan-y pinch-zoom;
+  cursor: pointer;
   height: clamp(240px, calc(100cqw * var(--map-ratio, 0.6) + 20px), min(78vh, 620px));
 }
 

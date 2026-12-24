@@ -6,6 +6,7 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { AffiliateRefCapture } from '@/components/AffiliateRefCapture';
 import { DateSwitcher } from './DateSwitcher';
 import { EventStage } from './EventStage';
+import { AbrirArriba } from './AbrirArriba';
 import { ScriptTema } from '@/components/tienda/ScriptTema';
 import { api } from '@/lib/api';
 import type { EventDateOption } from '@/lib/event-dates';
@@ -193,6 +194,7 @@ export default async function EventPage({
       <SiteHeader />
       <AffiliateRefCapture refCode={ref} eventId={event.id} />
       <ScriptTema />
+      <AbrirArriba />
       <main id="contenido" tabIndex={-1}>
         <EventStage
           eventId={event.id}

@@ -31,7 +31,15 @@ import { formatTicketAmount } from '@boletera/ui';
 import { useCartStore, type CartOfferLine } from '@/lib/cart-store';
 import { fetchCartPricing, pricingTotal, type CartPricing } from '@/lib/pricing';
 import { useWaitingRoom } from '@/components/waiting-room/useWaitingRoom';
-import { CHAMPANA_ZONA, relleno, tonosEvento } from '@/lib/tienda/tonos';
+import { CHAMPANA_ZONA, relleno } from '@/lib/tienda/tonos';
+import { leyendaDePrecios, tonosDelPlano } from '@/lib/tienda/plano';
+import { unirConPunto } from '@/lib/tienda/separadores';
+import {
+  cantidadAlElegirZona,
+  cantidadInicial,
+  haySeleccion,
+  textoContinuar,
+} from '@/lib/tienda/seleccion';
 import { lineasDeCotizacion } from '@/lib/tienda/cotizacion';
 import { Icono } from '@/components/tienda/Icono';
 import { AVISO_SIN_JUNTOS, pedirAvisoSinJuntos } from '@/lib/tienda/juntos';
@@ -176,7 +184,7 @@ export function EventPurchaseClient({
   }, [cartItems, eventId]);
   const orderedOffers = useMemo(() => sortOffersForDisplay(offers), [offers]);
   const tones = useMemo(
-    () => tonosEvento(orderedOffers, tono.h, tono.k),
+    () => tonosDelPlano(orderedOffers, tono.h, tono.k),
     [orderedOffers, tono.h, tono.k]
   );
   // Recintos grandes: decenas de secciones del mismo nivel y precio se listan juntas.
@@ -184,14 +192,8 @@ export function EventPurchaseClient({
     () => groupByFamily(orderedOffers, (o) => o.name || o.zone),
     [orderedOffers]
   );
-  // Muestra de «Libre» en el modo Precio: los colores de las zonas del evento (nunca un azul que el plano no tiene).
-  const leyendaPrecio = useMemo(() => {
-    const unicos = [
-      ...new Set(orderedOffers.map((o) => tones.get(o.id)).filter(Boolean)),
-    ] as string[];
-    if (unicos.length <= 1) return unicos[0] ?? CHAMPANA_ZONA;
-    return `linear-gradient(90deg, ${unicos.map((c, i) => `${c} ${(i / unicos.length) * 100}% ${((i + 1) / unicos.length) * 100}%`).join(', ')})`;
-  }, [orderedOffers, tones]);
+  // Leyenda del modo Precio: cada color del plano con su precio.
+  const leyenda = useMemo(() => leyendaDePrecios(orderedOffers, tones), [orderedOffers, tones]);
   const [openFamily, setOpenFamily] = useState<string | null>(null);
   /** Teléfono: la lista de zonas va plegada (solo se ve la zona elegida) para no alargar la página. */
   const [zonasAbiertas, setZonasAbiertas] = useState(false);
@@ -239,7 +241,7 @@ export function EventPurchaseClient({
   }, []);
   const [loading, setLoading] = useState(false);
   const [buyMode, setBuyMode] = useState<'map' | 'best' | 'ga'>(hasSeatMap ? 'best' : 'ga');
-  const [qty, setQty] = useState(2);
+  const [qty, setQty] = useState(() => cantidadInicial(focusZone));
   /** Último error de reserva ya traducido a algo accionable. */
   const [holdError, setHoldError] = useState<InventoryError | null>(null);
   /** Código de preventa: el campo se abre a pedido o cuando la fase lo exige. */
@@ -252,6 +254,11 @@ export function EventPurchaseClient({
   /** Cambiarlo obliga al visor a resincronizar el inventario. */
   const [resyncToken, setResyncToken] = useState(0);
   const [zonePick, setZonePick] = useState<string | null>(focusZone);
+  /** Elegir zona (lista, plano o 3D) propone dos boletos; antes no hay nada elegido. */
+  const elegirZona = useCallback((zona: string) => {
+    setZonePick(zona);
+    setQty(cantidadAlElegirZona);
+  }, []);
   const [allIn, setAllIn] = useState<number | null>(null);
   const [pricingLoading, setPricingLoading] = useState(false);
   const [totalMoved, setTotalMoved] = useState(false);
@@ -442,7 +449,7 @@ export function EventPurchaseClient({
               return map;
             }, new Map<string, number>())
           ).map(([offerId, quantity]) => ({ offerId, quantity }))
-        : focusedOffer
+        : focusedOffer && qty > 0
           ? [{ offerId: focusedOffer.id, quantity: qty }]
           : [];
     if (!items.length) {
@@ -838,15 +845,6 @@ export function EventPurchaseClient({
   const cheapest = orderedOffers
     .filter((o) => o.isAvailable !== false && o.remainingQuantity !== 0)
     .reduce<Offer | null>((min, o) => (!min || offerPrice(o) < offerPrice(min) ? o : min), null);
-  // Sin zona elegida el botón fijo decía «Elige una zona» y la lista quedaba a casi dos pantallas: se entra con la
-  // más barata ya elegida (como DICE) y se cambia con un toque (revisor de procesos, 19-12).
-  const autoPicked = useRef(false);
-  useEffect(() => {
-    if (autoPicked.current || zonePick || buyMode === 'map' || !cheapest || offers.length < 2)
-      return;
-    autoPicked.current = true;
-    setZonePick(cheapest.zone);
-  }, [zonePick, buyMode, cheapest, offers.length]);
   // Asientos que van en la compra (elegidos en el mapa o propuestos): cada uno con su ✕ para quitarlo.
   const chipSeatIds = buyMode === 'map' ? selected : [];
   const seatChips = chipSeatIds
@@ -862,15 +860,15 @@ export function EventPurchaseClient({
     .filter((x): x is { id: string; text: string } => Boolean(x));
   const clearSeats = () => setSelected([]);
   const focusedRemaining = offers.find((o) => o.id === focusedOffer?.id)?.remainingQuantity;
-  const payLabel = loading
-    ? 'Apartando…'
-    : sinJuntos
-      ? 'Revisa el aviso'
-      : !focusedOffer && buyMode !== 'map'
-        ? 'Elige una zona'
-        : pricingLoading
-          ? 'Calculando…'
-          : 'Continuar al pago';
+  const payLabel = textoContinuar({
+    apartando: loading,
+    avisoSinJuntos: sinJuntos !== null,
+    modo: buyMode,
+    asientos: selected.length,
+    hayZona: Boolean(focusedOffer),
+    cantidad: qty,
+    calculando: pricingLoading,
+  });
   const apart = () => (buyMode === 'map' ? void checkoutMap() : void checkoutBestOrGa());
   const payDisabled =
     loading || pricingLoading || !canApart || allIn == null || allIn <= 0 || sinJuntos !== null;
@@ -902,8 +900,7 @@ export function EventPurchaseClient({
     setSinJuntos(null);
     goCheckout(actual.lines, actual.expiresAt);
   };
-  const buscarOtraZona = () => {
-    descartarSinJuntos(true);
+  const abrirZonas = () => {
     setZonasAbiertas(true);
     requestAnimationFrame(() => {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -911,6 +908,10 @@ export function EventPurchaseClient({
         .getElementById('lista-zonas')
         ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
     });
+  };
+  const buscarOtraZona = () => {
+    descartarSinJuntos(true);
+    abrirZonas();
   };
   // Cambiar zona, cantidad o forma de comprar deja sin efecto el aviso: los lugares apartados se sueltan.
   useEffect(() => {
@@ -1010,11 +1011,18 @@ export function EventPurchaseClient({
         ? 'Los mejores lugares juntos, lo más cerca del escenario.'
         : 'Sin elegir asiento: te asignamos lugares disponibles.';
   // Total y renglones solo cuentan si son de la selección que se ve (si no, «Calculando…», nunca un importe viejo).
-  const hayTotal = allIn != null && allIn > 0 && quote != null && quoteKey === selectionKey;
+  const haySel = haySeleccion({
+    modo: buyMode,
+    asientos: selected.length,
+    hayZona: Boolean(focusedOffer),
+    cantidad: qty,
+  });
+  const hayTotal =
+    haySel && allIn != null && allIn > 0 && quote != null && quoteKey === selectionKey;
+  /** Sin zona no hay qué apartar: el botón fijo del teléfono abre la lista en vez de quedarse apagado. */
+  const faltaZona = buyMode !== 'map' && !focusedOffer && offers.length > 1;
   const falloCotizacion = allIn == null && canApart && !pricingLoading;
-  const lineas = hayTotal
-    ? lineasDeCotizacion(quote, `${nTexto}${nombreSel ? ` · ${nombreSel}` : ''}`)
-    : [];
+  const lineas = hayTotal ? lineasDeCotizacion(quote, unirConPunto([nTexto, nombreSel])) : [];
   const zonaDisponible = (o: Offer) => o.isAvailable !== false && o.remainingQuantity !== 0;
 
   const tarjetaZona = (offer: Offer, anidada: boolean) => {
@@ -1039,7 +1047,7 @@ export function EventPurchaseClient({
         aria-pressed={activa}
         disabled={agotada}
         onClick={() => {
-          setZonePick(offer.zone);
+          elegirZona(offer.zone);
           setZonasAbiertas(false);
         }}
       >
@@ -1048,7 +1056,7 @@ export function EventPurchaseClient({
           <span>{nombre}</span>
         </span>
         <b>{formatTicketAmount(offerPrice(offer))}</b>
-        <small>{[cupo, partes.note].filter(Boolean).join(' · ')}</small>
+        <small>{unirConPunto([cupo, partes.note])}</small>
       </button>
     );
   };
@@ -1113,7 +1121,7 @@ export function EventPurchaseClient({
                     onPickGaZone={(zone) => {
                       const sec = normalized.sections.find((x) => x.id === zone.id);
                       const offer = resolveOfferForSection(offers, sec?.slug ?? '', zone.name);
-                      if (offer) setZonePick(offer.zone);
+                      if (offer) elegirZona(offer.zone);
                     }}
                     stage={normalized.venue?.stage}
                     aisles={normalized.venue?.aisles}
@@ -1150,7 +1158,7 @@ export function EventPurchaseClient({
                   onAbrirAccesiblesListo={accesibleListo}
                   onPickGaZone={(zone) => {
                     const offer = resolveOfferForSection(offers, zone.slug, zone.name);
-                    if (offer) setZonePick(offer.zone);
+                    if (offer) elegirZona(offer.zone);
                   }}
                 />
               )
@@ -1235,14 +1243,28 @@ export function EventPurchaseClient({
 
           {conMapa ? (
             <ul className={l.leyenda} aria-label="Leyenda del plano">
-              <li>
-                <i
-                  className={l.lgLibre}
-                  style={{ background: colorMode === 'ocupacion' ? CHAMPANA_ZONA : leyendaPrecio }}
-                  aria-hidden="true"
-                />
-                {colorMode === 'ocupacion' ? 'Libre' : 'Libre · color de su zona'}
-              </li>
+              {colorMode === 'ocupacion' || leyenda.length === 0 ? (
+                <li>
+                  <i
+                    className={l.lgLibre}
+                    style={{ background: CHAMPANA_ZONA }}
+                    aria-hidden="true"
+                  />
+                  Libre
+                </li>
+              ) : (
+                <>
+                  {leyenda.length > 1 ? <li>Libre, según su precio:</li> : null}
+                  {leyenda.map((e) => (
+                    <li key={e.precio}>
+                      <i className={l.lgLibre} style={{ background: e.color }} aria-hidden="true" />
+                      {leyenda.length > 1
+                        ? formatTicketAmount(e.precio)
+                        : unirConPunto(['Libre', formatTicketAmount(e.precio)])}
+                    </li>
+                  ))}
+                </>
+              )}
               <li>
                 <i className={l.lgOcupado} aria-hidden="true" />
                 Ocupado
@@ -1351,7 +1373,7 @@ export function EventPurchaseClient({
                   Mejor lugar disponible
                 </button>
               ) : null}
-              {buyMode !== 'map' ? (
+              {buyMode !== 'map' && focusedOffer ? (
                 <div className={l.cantidad} role="group" aria-label="Boletos">
                   <button
                     type="button"
@@ -1442,7 +1464,7 @@ export function EventPurchaseClient({
                     type="button"
                     aria-pressed={Boolean(zonePick) && focusedOffer?.id === cheapest.id}
                     onClick={() => {
-                      setZonePick(cheapest.zone);
+                      elegirZona(cheapest.zone);
                       setMoreOpen(false);
                     }}
                   >
@@ -1467,21 +1489,25 @@ export function EventPurchaseClient({
               <p className={l.vacio}>
                 {falloCotizacion
                   ? 'Sin total por ahora.'
-                  : focusedOffer || selected.length
+                  : haySel
                     ? 'Calculando tu total…'
-                    : 'Elige una zona y cuántos boletos: te damos los mejores lugares juntos.'}
+                    : focusedOffer
+                      ? 'Elige cuántos boletos.'
+                      : 'Elige una zona y cuántos boletos: te damos los mejores lugares juntos.'}
               </p>
             )}
 
-            <div className={l.total}>
-              <span>
-                <b>Total a pagar</b>
-                <small>Incluye cargos e IVA</small>
-              </span>
-              <strong aria-live="polite" data-vacio={hayTotal ? undefined : ''}>
-                {hayTotal ? formatTicketAmount(allIn) : '—'}
-              </strong>
-            </div>
+            {haySel ? (
+              <div className={l.total}>
+                <span>
+                  <b>Total a pagar</b>
+                  <small>Incluye cargos e IVA</small>
+                </span>
+                <strong aria-live="polite" data-vacio={hayTotal ? undefined : ''}>
+                  {hayTotal ? formatTicketAmount(allIn) : '—'}
+                </strong>
+              </div>
+            ) : null}
 
             {totalMoved ? (
               <p className={l.aviso} role="status">
@@ -1602,22 +1628,26 @@ export function EventPurchaseClient({
         ref={summaryRef}
         aria-label="Continuar con la compra"
       >
-        <span className={l.compraZona} style={{ '--z': puntoSel } as CSSProperties}>
-          <i aria-hidden="true" />
-          <span>{tituloSel}</span>
-          <b>{nTexto}</b>
-        </span>
-        <span className={l.compraNum}>
-          <small>Total</small>
-          <strong>{hayTotal ? formatTicketAmount(allIn) : '—'}</strong>
-        </span>
+        {haySel || nombreSel ? (
+          <span className={l.compraZona} style={{ '--z': puntoSel } as CSSProperties}>
+            <i aria-hidden="true" />
+            <span>{tituloSel}</span>
+            {haySel ? <b>{nTexto}</b> : null}
+          </span>
+        ) : null}
+        {haySel ? (
+          <span className={l.compraNum}>
+            <small>Total</small>
+            <strong>{hayTotal ? formatTicketAmount(allIn) : '—'}</strong>
+          </span>
+        ) : null}
         <button
           type="button"
           className={`${t.btn} ${t.champ} ${l.compraBtn}`}
-          disabled={payDisabled}
-          onClick={apart}
+          disabled={!faltaZona && payDisabled}
+          onClick={faltaZona ? abrirZonas : apart}
         >
-          {payLabel}
+          {faltaZona ? 'Elegir zona' : payLabel}
         </button>
       </div>
     </div>

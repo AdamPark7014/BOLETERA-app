@@ -2,6 +2,7 @@ import { TicketSkeleton } from '@boletera/ui';
 import { SiteHeader } from '@/components/SiteHeader';
 import { ScriptTema } from '@/components/tienda/ScriptTema';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
+import { AbrirArriba } from './AbrirArriba';
 import f from './ficha.module.scss';
 
 /** Esqueleto del evento con las alturas finales: portada y «dock». */
@@ -10,6 +11,7 @@ export default function EventLoading() {
     <>
       <SiteHeader />
       <ScriptTema />
+      <AbrirArriba />
       <main id="contenido" tabIndex={-1}>
         <TiendaRaiz tono={{ h: 38, k: 0.42 }}>
           <div className={f.pagina}>
