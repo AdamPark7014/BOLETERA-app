@@ -4814,3 +4814,15 @@ $champana-2: #e3cfa9;
 .venta .co[data-maqueta][data-md] .mdPlano {
   margin-top: 4px;
 }
+
+// Lo sugerido se vendió: aviso claro antes de dejar cobrar.
+.venta .co[data-maqueta] .mdAviso {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #8a5a2b;
+  border-radius: 10px;
+  background: rgba(240, 168, 80, 0.1);
+  color: #f3d3a6;
+  font-size: 16px;
+  line-height: 1.35;
+}

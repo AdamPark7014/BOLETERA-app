@@ -10,9 +10,6 @@ import { formatTicketAmount, formatNumber } from '@boletera/ui';
 /** Denominaciones MXN en circulación, de mayor a menor. */
 export const MXN_DENOMINATIONS = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1, 0.5] as const;
 
-/** Billetes con los que se paga en ventanilla (los de $1000 casi nunca). */
-const COMMON_BILLS = [50, 100, 200, 500, 1000];
-
 export function money(n: number): string {
   return formatTicketAmount(Number(n || 0));
 }
@@ -29,30 +26,7 @@ export function round2(n: number): number {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 }
 
-/**
- * Accesos rápidos de efectivo: importe exacto, redondeos "de bolsillo"
- * (siguiente múltiplo de 50 y de 100) y los billetes comunes que alcanzan.
- * Máximo 6 para que quepan en una fila de botones grandes.
- */
-export function quickCashOptions(total: number): number[] {
-  const amount = round2(total);
-  if (!(amount > 0)) return [];
-  const candidates = new Set<number>([amount]);
-  const next50 = Math.ceil(amount / 50) * 50;
-  const next100 = Math.ceil(amount / 100) * 100;
-  if (next50 > amount) candidates.add(next50);
-  if (next100 > amount) candidates.add(next100);
-  for (const bill of COMMON_BILLS) if (bill >= amount) candidates.add(bill);
-  // Totales grandes: siempre seis montos redondos (antes $4,900 dejaba solo «Exacto»).
-  for (const paso of [500, 1000]) {
-    let m = Math.ceil(amount / paso) * paso;
-    while (candidates.size < 6 && m <= amount * 3) {
-      if (m > amount) candidates.add(m);
-      m += paso;
-    }
-  }
-  return [...candidates].sort((a, b) => a - b).slice(0, 6);
-}
+export { quickCashOptions } from './quick-cash';
 
 export type ChangePiece = { value: number; count: number };
 

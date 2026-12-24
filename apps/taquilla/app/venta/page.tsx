@@ -239,6 +239,8 @@ function VentaFlow() {
   const [hayCobroSinCerrar, setHayCobroSinCerrar] = useState(false);
 
   const holdRef = useRef<string[]>([]);
+  // Un apartado que venció no se renueva solo: la venta vuelve a solo sugerir (24-12).
+  const vencioRef = useRef(false);
   /**
    * Lo que la terminal ya cobró en una venta fallida que sigue armada: el siguiente cobro solo la registra, sin pedir ni
    * simular la terminal otra vez. Vale solo para esa misma venta (forma de pago y cantidad).
@@ -428,6 +430,7 @@ function VentaFlow() {
       const left = Math.max(0, Math.floor((holdExpiresAt - Date.now()) / 1000));
       setTtlLeft(left);
       if (left === 0) {
+        vencioRef.current = true;
         setHoldIds([]);
         setHoldExpiresAt(null);
         showToast('La reserva expiró — vuelve a apartar los lugares');
@@ -448,6 +451,13 @@ function VentaFlow() {
   // «Cualquier zona» (maqueta): la mejor zona con lugar; al escoger una en la lista se queda esa.
   const [zonaLibre, setZonaLibre] = useState(true);
   const previaTurno = useRef(0);
+  // «Mejor disponible» sin apartar al abrir (24-12): con varias cajas abiertas sin vender, apartar solo dejaba los mejores
+  // lugares fuera de la tienda en línea. Al abrir la función la caja solo SUGIERE y marca; se aparta con la primera
+  // acción del cajero (cantidad, zona, forma de pago, tocar una butaca o Cobrar).
+  const [sugeridas, setSugeridas] = useState<string[]>([]);
+  const [mejorActivo, setMejorActivo] = useState(false);
+  const [avisoLugares, setAvisoLugares] = useState<string | null>(null);
+  const qtyBase = useRef<number | null>(null);
 
   // --- importes -----------------------------------------------------------
   const unitPrice = offer ? Number(offer.basePrice) : 0;
@@ -1581,7 +1591,7 @@ function VentaFlow() {
           label: 'Cobrar',
           whileTyping: true,
           match: (e) => e.key === 'Enter',
-          run: () => void sell(),
+          run: () => void cobrarRef.current(),
         },
         {
           keys: 'D',
@@ -1738,7 +1748,8 @@ function VentaFlow() {
 
   // «Se asignan VIP · Fila A · 3 y 4»: lo que apartó «Mejor disponible», en palabras de ventanilla.
   const asignanTxt = useMemo(() => {
-    if (!holdIds.length || !asignadas.length) return null;
+    const lista = holdIds.length ? asignadas : sugeridas;
+    if (!lista.length) return null;
     const porId = new Map<string, { id: string; label: string; row?: string; seccion: string }>();
     for (const sec of mapData?.sections ?? []) {
       for (const st of sec.seats ?? []) {
@@ -1750,7 +1761,7 @@ function VentaFlow() {
         });
       }
     }
-    const elegidas = asignadas
+    const elegidas = lista
       .map((id) => porId.get(id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x));
     if (!elegidas.length) return null;
@@ -1768,28 +1779,127 @@ function VentaFlow() {
         ? `Fila ${fila} · ${unir(nums)}`
         : resumirSeleccion(elegidas).filas;
     return [elegidas[0]?.seccion, detalle].filter(Boolean).join(' · ');
-  }, [holdIds, asignadas, mapData]);
+  }, [holdIds, asignadas, sugeridas, mapData]);
 
-  // Vista previa (maqueta «Se asignan VIP · Fila A · 3 y 4»): con cantidad y zona, se apartan solos los mejores lugares
-  // juntos y se marcan en el plano. Cambiar la cantidad o la zona suelta lo anterior y aparta de nuevo.
+  // Al entrar a una función o cerrar una venta, se vuelve a solo sugerir.
+  useEffect(() => {
+    setMejorActivo(false);
+    setSugeridas([]);
+    setAvisoLugares(null);
+    qtyBase.current = null;
+  }, [eventId]);
+  useEffect(() => {
+    if (stage !== 'EVENT' && stage !== 'DONE') return;
+    setMejorActivo(false);
+    setAvisoLugares(null);
+    qtyBase.current = null;
+  }, [stage]);
+  // Venció el apartado: no se renueva; se sugiere otra vez sin apartar.
+  useEffect(() => {
+    if (!vencioRef.current) return;
+    vencioRef.current = false;
+    setMejorActivo(false);
+    setAsignadas([]);
+    qtyBase.current = qty;
+    previaClave.current = '';
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holdIds]);
+
+  // Sugerencia (maqueta «Se asignan VIP · Fila A · 3 y 4»): sin acción del cajero solo se consulta y se marca en el
+  // plano (GET de solo lectura). Cambiar la cantidad o la zona ya es acción: suelta lo anterior y aparta lo nuevo.
   const previaClave = useRef('');
   useEffect(() => {
     if (!hasMap || pickSeats || stage !== 'TICKETS' || !offer || qty < 1 || loading || offline)
       return;
-    const clave = `${offer.id}:${qty}`;
-    if (clave === previaClave.current && holdRef.current.length) return;
+    if (qtyBase.current == null) qtyBase.current = qty;
+    const accion = mejorActivo || qty !== qtyBase.current;
+    const clave = `${offer.id}:${qty}:${accion ? 'a' : 's'}`;
+    if (clave === previaClave.current && (holdRef.current.length || (!accion && sugeridas.length)))
+      return;
     const turno = ++previaTurno.current;
+    const ofertaId = offer.id;
     const t = setTimeout(() => {
       void (async () => {
+        if (accion) {
+          if (!mejorActivo) setMejorActivo(true);
+          await releaseHolds();
+          if (turno !== previaTurno.current) return;
+          previaClave.current = clave;
+          setSugeridas([]);
+          await holdBestAvailable(true, turno);
+          return;
+        }
         await releaseHolds();
-        if (turno !== previaTurno.current) return;
-        previaClave.current = clave;
-        await holdBestAvailable(true, turno);
+        try {
+          const r = await apiJson<{ options?: { seatIds: string[] }[] }>(
+            `/inventory/${encodeURIComponent(eventId)}/best-available?offerId=${encodeURIComponent(ofertaId)}&quantity=${qty}&options=1`
+          );
+          if (turno !== previaTurno.current) return;
+          previaClave.current = clave;
+          setAsignadas([]);
+          setSugeridas(r.options?.[0]?.seatIds ?? []);
+        } catch {
+          if (turno === previaTurno.current) setSugeridas([]);
+        }
       })();
-    }, 450);
+    }, 350);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasMap, pickSeats, stage, offer?.id, qty, loading, offline]);
+  }, [hasMap, pickSeats, stage, offer?.id, qty, loading, offline, mejorActivo]);
+
+  /**
+   * Aparta lo sugerido. Si alguien lo tomó primero (otra caja o la tienda), aparta los siguientes mejores, lo dice claro
+   * y devuelve false: no se cobra hasta que el cajero vea los lugares nuevos.
+   */
+  async function apartarSugeridas(): Promise<boolean> {
+    setMejorActivo(true);
+    if (!offer || !sugeridas.length || holdRef.current.length) return true;
+    previaTurno.current++;
+    const pedidas = sugeridas;
+    try {
+      const { sessionId } = requirePosSession();
+      const hold = await createPosHold({ sessionId, eventId, offerId: offer.id, seatIds: pedidas });
+      holdRef.current = hold.holdIds;
+      setHoldIds(hold.holdIds);
+      setAsignadas(hold.seatIds?.length ? hold.seatIds : pedidas);
+      setHoldExpiresAt(new Date(hold.expiresAt).getTime());
+      setSugeridas([]);
+      previaClave.current = `${offer.id}:${qty}:a`;
+      return true;
+    } catch (err) {
+      if (err instanceof NoShiftError) {
+        setNoShift(true);
+        showToast(err.message);
+        return false;
+      }
+      setSugeridas([]);
+      previaClave.current = `${offer.id}:${qty}:a`;
+      await holdBestAvailable(true);
+      setAvisoLugares(
+        'Esos lugares se acaban de vender. Te asigné los siguientes mejores: revísalos y vuelve a cobrar.'
+      );
+      return false;
+    }
+  }
+
+  /** Cobrar desde «Mejor disponible»: primero aparta lo sugerido; el cobro mismo no cambia. */
+  const cobrar = async () => {
+    if (releaseAsk) {
+      void releaseLast();
+      return;
+    }
+    if (avisoLugares) {
+      setAvisoLugares(null);
+      return;
+    }
+    if (hasMap && !pickSeats && inSale && !holdRef.current.length && sugeridas.length) {
+      const igual = await apartarSugeridas();
+      if (!igual) return;
+    }
+    void sell();
+  };
+  const cobrarRef = useRef(cobrar);
+  cobrarRef.current = cobrar;
 
   const canCharge =
     inSale &&
@@ -2134,7 +2244,7 @@ function VentaFlow() {
   } else if (hasMap) {
     // «Mejor disponible» con el recinto a la vista (maqueta aprobada): lo apartado se marca en el plano y se dice
     // la fila y los asientos; antes el plano desaparecía y quedaba una frase sobre negro.
-    const vivas = holdIds.length ? asignadas : [];
+    const vivas = holdIds.length ? asignadas : sugeridas;
     centro = (
       <div className={styles.saMap}>
         <PosSeatMap
@@ -2281,6 +2391,7 @@ function VentaFlow() {
                 // Una zona elegida en los chips manda sobre «Cualquier zona».
                 if (f) {
                   setZonaLibre(false);
+                  if (!pickSeats) setMejorActivo(true);
                   pickFamily(f);
                 }
               } else {
@@ -2299,6 +2410,8 @@ function VentaFlow() {
             metodo={method}
             onMetodo={(m) => {
               setMethod(m);
+              if (hasMap && !pickSeats && sugeridas.length && !holdRef.current.length)
+                void apartarSugeridas();
               if (m === 'COMP' && !managerPin) setPendingAuth('COMP');
               if (m !== 'MIXED' && m !== 'CASH') setCashPart('');
             }}
@@ -2332,9 +2445,12 @@ function VentaFlow() {
                         return;
                       }
                       setZonaLibre(false);
+                      setMejorActivo(true);
                       selectOffer(id);
                     },
                     asignan: asignanTxt,
+                    sugerido: !holdIds.length,
+                    aviso: avisoLugares,
                     buscando: !asignanTxt && stage === 'TICKETS',
                     onPlano: togglePick,
                   }
@@ -2399,10 +2515,7 @@ function VentaFlow() {
             razon={chargeReason}
             puedeCobrar={canCharge}
             cobrando={loading}
-            onCobrar={() => {
-              if (releaseAsk) void releaseLast();
-              else void sell();
-            }}
+            onCobrar={() => void cobrar()}
             cobrarRef={chargeRef}
             resumenBarra={
               inSale && ticketCount > 0

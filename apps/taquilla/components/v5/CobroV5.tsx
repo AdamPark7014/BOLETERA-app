@@ -88,6 +88,10 @@ export type CobroProps = {
     zonaId: string;
     onZona: (id: string) => void;
     asignan: string | null;
+    /** Aún no se aparta: «Se asignarían…». */
+    sugerido?: boolean;
+    /** Lo sugerido se vendió y se asignaron otros: se dice antes de dejar cobrar. */
+    aviso?: string | null;
     buscando: boolean;
     onPlano: () => void;
   } | null;
@@ -230,7 +234,7 @@ function CobroAbierto(p: CobroProps) {
             <p className={s.mdAsig} aria-live="polite">
               {p.mejor.asignan ? (
                 <>
-                  Se asignan <b>{p.mejor.asignan}</b>
+                  {p.mejor.sugerido ? 'Se asignarían' : 'Se asignan'} <b>{p.mejor.asignan}</b>
                 </>
               ) : p.mejor.buscando ? (
                 'Buscando los mejores lugares juntos…'
@@ -238,6 +242,11 @@ function CobroAbierto(p: CobroProps) {
                 'Elige cuántos boletos'
               )}
             </p>
+            {p.mejor.aviso ? (
+              <p className={s.mdAviso} role="alert">
+                {p.mejor.aviso}
+              </p>
+            ) : null}
             <button type="button" className={s.mdPlano} onClick={p.mejor.onPlano}>
               O toca butacas en el plano
             </button>
