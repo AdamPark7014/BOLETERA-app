@@ -2,6 +2,14 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
+## 24-12-2026, 11:00 (México) · claude-code · Tienda nueva publicada (c4bb0c8d) y taquilla revisada (sin publicar)
+
+- **Decisiones de Adam (tarjetas):** 10:17 «Sí, publica la tienda» (excepción a la regla del 10, solo la tienda y solo esta vez); 10:48 «Sí, bórrala y publica» (borrar la imagen vieja `blackticket:4b55293b`).
+- **Servidor:** comprobado que ningún contenedor usaba `4b55293b`; borrada solo esa imagen con `docker rmi` (sin prune). Respaldo verificado por `desplegar.sh`: `/opt/blackticket/respaldos/blackticket-20261224-1653-antes-c4bb0c8d.dump`. Sin migraciones pendientes. Publicado con la imagen de GitHub Actions (`gh run 51624730289`, sha256 OK): `--solo-api` y `--resto`. Los seis contenedores con `c4bb0c8d`, API sana, sin errores en registros; 401 (contraseña) en tienda, panel y taquilla; `CENTUMPAY_LIVE=0`; `.env` intacto. Disco final: 3.6 GB libres.
+- **Cómo regresar:** en `/opt/blackticket`, `BT_TAG=0a4deca3` en `.env` y `docker compose up -d --remove-orphans` (la imagen `0a4deca3` sigue en el servidor). Base: el respaldo de arriba.
+- **Taquilla (no publicada, commits locales 80a802a7, f3c7a8d0, 74822add):** dos revisiones frías encontraron fallas graves de dinero y se corrigieron: el cobro sin respuesta bloquea cambiar la venta y sobrevive a recargar; la tarjeta cobrada de una venta abandonada va a devoluciones; el total no es parte de la identidad de la venta; el reintento manda los montos ya enviados; un error del apartado no cambia la clave; doble toque; el API contesta una venta repetida antes de revisar el turno y manda el estado de cada falla de la cola. Pruebas: taquilla 58/58, API taquilla-pos 113/113. Tercera revisión en curso.
+- **Pendiente:** capturas en vivo (detrás de la contraseña de Adam); «Tu apartado» sin foto en el checkout; buscador (archivos de otra sesión); notado, no tocado: un 5xx que siempre falla en la cola se reintenta sin tope (no pierde dinero, se ve como error en la fila).
+
 ## 24-12-2026, 10:45 (México) · claude-code · Taquilla: rescate del cobro a medias del 21-12 (sin publicar)
 
 - **Pedido (coordinador, 16:27Z):** rescatar el trabajo sin commit del 21-12 en `apps/taquilla` como la Ronda 11; conservar la protección más fuerte contra el doble cobro; commit aparte y **sin publicar** (taquilla sigue bajo la regla del 10).
