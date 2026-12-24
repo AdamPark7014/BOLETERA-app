@@ -13,6 +13,7 @@ function build(order: Record<string, unknown> | null, terminalOrg = 'org-demo') 
     },
     order: { findUnique: jest.fn().mockResolvedValue(order), update: jest.fn() },
     auditEvent: { create: jest.fn().mockResolvedValue({}) },
+    $transaction: jest.fn(),
   };
   const inventory = { createHold: jest.fn(), releaseHold: jest.fn() };
   const orders = { createOrder: jest.fn() };
@@ -77,8 +78,77 @@ describe('TaquillaPosService · revisión con supervisor', () => {
       status: 'PENDING',
       totalAmount: 1,
       currency: 'MXN',
+      createdAt: new Date(Date.now() - 60_000),
     });
     expect((await service.reviewSale(datos, 'org-demo', 'sup-1')).decision).toBe('PENDING');
+  });
+
+  /** La transacción de `closeStalePosOrder` con lo que la orden tiene cuando toma el candado. */
+  function txCon(statusAlTomarCandado: string, movidas = 1) {
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([]),
+      order: {
+        findUnique: jest.fn().mockResolvedValue({ status: statusAlTomarCandado }),
+        updateMany: jest.fn().mockResolvedValue({ count: movidas }),
+      },
+      paymentIntent: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    };
+    return tx;
+  }
+  const vieja = () => ({
+    id: 'o-1',
+    publicId: 'ORD-3',
+    status: 'PENDING',
+    totalAmount: 900,
+    currency: 'MXN',
+    createdAt: new Date(Date.now() - 11 * 60_000),
+  });
+
+  it('PENDING abandonada (más de 10 min): se cierra con candado y se libera, con registro', async () => {
+    const { service, prisma } = build(vieja());
+    const tx = txCon('PENDING');
+    prisma.$transaction.mockImplementation((fn: (t: unknown) => unknown) => fn(tx));
+    const r = await service.reviewSale(datos, 'org-demo', 'sup-1');
+    expect(r).toMatchObject({ decision: 'RELEASE', status: 'CANCELLED', publicId: 'ORD-3' });
+    expect(tx.$queryRaw).toHaveBeenCalled();
+    expect(tx.order.updateMany).toHaveBeenCalledWith({
+      where: { id: 'o-1', status: 'PENDING' },
+      data: { status: 'CANCELLED' },
+    });
+    expect(tx.paymentIntent.updateMany).toHaveBeenCalledWith({
+      where: { orderId: 'o-1', status: 'PENDING' },
+      data: { status: 'CANCELLED' },
+    });
+    expect(prisma.auditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        metadata: expect.objectContaining({
+          decision: 'RELEASE',
+          closedStalePending: true,
+          cardToRefund: 600,
+        }),
+      }),
+    });
+  });
+
+  it('carrera: la liquidación ganó el candado → la venta quedó, no se cancela ni se libera', async () => {
+    const { service, prisma } = build(vieja());
+    const tx = txCon('COMPLETED');
+    prisma.$transaction.mockImplementation((fn: (t: unknown) => unknown) => fn(tx));
+    const r = await service.reviewSale(datos, 'org-demo', 'sup-1');
+    expect(r).toMatchObject({ decision: 'SOLD', status: 'COMPLETED' });
+    expect(tx.order.updateMany).not.toHaveBeenCalled();
+    expect(tx.paymentIntent.updateMany).not.toHaveBeenCalled();
+    expect(prisma.auditEvent.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        metadata: expect.objectContaining({ decision: 'SOLD', cardToRefund: 0 }),
+      }),
+    });
+  });
+
+  it('PENDING reciente: no se toca (puede estar cobrándose)', async () => {
+    const { service, prisma } = build({ ...vieja(), createdAt: new Date(Date.now() - 9 * 60_000) });
+    expect((await service.reviewSale(datos, 'org-demo', 'sup-1')).decision).toBe('PENDING');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it('sin PIN válido no se busca ni se registra nada', async () => {

@@ -819,7 +819,7 @@ function VentaFlow() {
         const d = desenlaceDeRevision(intento, r);
         if (d.kind === 'EN_PROCESO') {
           setRetryNotice(
-            `La venta${d.publicId ? ` ${d.publicId}` : ''} sigue en proceso en el servidor. No se libera para no venderla dos veces: espera un momento y vuelve a revisarla.`
+            `La venta${d.publicId ? ` ${d.publicId}` : ''} sigue en proceso en el servidor. No se libera para no venderla dos veces: vuelve a revisarla en unos minutos (pasados 10 minutos el servidor la cierra al revisarla).`
           );
           return;
         }

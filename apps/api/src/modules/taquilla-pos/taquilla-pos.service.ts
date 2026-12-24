@@ -34,6 +34,12 @@ const CHECKOUT_TWIN_CREATE_WAIT_MS = 2_000;
 const CHECKOUT_TWIN_PENDING_WAIT_MS = 4_000;
 const CHECKOUT_TWIN_POLL_MS = 120;
 const CHECKOUT_TWIN_RECENT_MS = 15_000;
+/**
+ * Una venta de caja que sigue PENDING pasado este tiempo ya no la está cobrando nadie: la petición que la creó murió
+ * entre crear la orden y liquidarla (ninguna dura minutos; los apartados de caja viven 5). La revisión con supervisor
+ * la cierra (`closeStalePosOrder`) en vez de dejar la caja esperando las 24 h del barrido del worker.
+ */
+export const POS_PENDING_STALE_MS = 10 * 60_000;
 
 /** Tope de fallos del PIN de gerente por organización y tiempo de bloqueo. */
 const PIN_MAX_FAILS = 5;
@@ -1794,8 +1800,10 @@ export class TaquillaPosService {
 
   /**
    * Revisión con supervisor de un cobro que la caja no pudo cerrar (24-12-2026): con el PIN del gerente se busca la
-   * venta por su clave en el servidor y se dice qué hacer (`saleReviewDecision`). Nunca aparta, cobra ni cancela; deja
-   * un registro con quién lo hizo, qué se encontró y cuánto pasó a devolución pendiente.
+   * venta por su clave en el servidor y se dice qué hacer (`saleReviewDecision`). Nunca aparta ni cobra; deja un
+   * registro con quién lo hizo, qué se encontró y cuánto pasó a devolución pendiente. Una venta que sigue PENDING
+   * desde hace más de `POS_PENDING_STALE_MS` se cierra (`closeStalePosOrder`) y se libera: sin eso la caja quedaba
+   * bloqueada hasta que el worker la cancelara, 24 h después de su vencimiento.
    */
   async reviewSale(
     data: {
@@ -1816,8 +1824,25 @@ export class TaquillaPosService {
       where: {
         organizationId_clientSaleId: { organizationId: terminal.organizationId, clientSaleId },
       },
-      select: { publicId: true, status: true, totalAmount: true, currency: true },
+      select: {
+        id: true,
+        publicId: true,
+        status: true,
+        totalAmount: true,
+        currency: true,
+        createdAt: true,
+      },
     });
+    let closedStale = false;
+    if (
+      order?.status === 'PENDING' &&
+      order.createdAt instanceof Date &&
+      Date.now() - order.createdAt.getTime() >= POS_PENDING_STALE_MS
+    ) {
+      const closed = await this.closeStalePosOrder(order.id);
+      closedStale = closed === 'CANCELLED';
+      order.status = closed as typeof order.status;
+    }
     const decision = saleReviewDecision(order);
     const monto = (n: unknown) => roundMoney2(Math.max(0, Number(n) || 0));
     await this.prisma.auditEvent.create({
@@ -1832,6 +1857,7 @@ export class TaquillaPosService {
           decision,
           orderStatus: order?.status ?? null,
           publicId: order?.publicId ?? null,
+          ...(closedStale ? { closedStalePending: true } : {}),
           cashToRefund: decision === 'RELEASE' ? monto(data.cashToRefund) : 0,
           cardToRefund: decision === 'RELEASE' ? monto(data.cardToRefund) : 0,
         },
@@ -1844,6 +1870,33 @@ export class TaquillaPosService {
       totalAmount: order ? roundMoney2(Number(order.totalAmount)) : null,
       currency: order ? String(order.currency) : null,
     };
+  }
+
+  /**
+   * Cierra una venta de caja PENDING abandonada. Toma el mismo candado que la liquidación (`SELECT … FOR UPDATE` sobre
+   * la orden) y solo cancela si sigue PENDING: si la liquidación ganó, la orden ya está COMPLETED y se devuelve eso; si
+   * la liquidación llega después, encuentra la orden cancelada y la pasa a «por devolver» (nunca vende sin cobro ni cobra
+   * sin venta). Los apartados vencen solos; aquí no se sueltan para no pisar un lugar que ya apartó otra caja.
+   */
+  private async closeStalePosOrder(orderId: string): Promise<string> {
+    return await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+      const current = await tx.order.findUnique({
+        where: { id: orderId },
+        select: { status: true },
+      });
+      if (current?.status !== 'PENDING') return String(current?.status ?? 'CANCELLED');
+      const moved = await tx.order.updateMany({
+        where: { id: orderId, status: 'PENDING' },
+        data: { status: 'CANCELLED' },
+      });
+      if (moved.count !== 1) return 'CANCELLED';
+      await tx.paymentIntent.updateMany({
+        where: { orderId, status: 'PENDING' },
+        data: { status: 'CANCELLED' },
+      });
+      return 'CANCELLED';
+    });
   }
 
   async verifyManagerPin(organizationId: string, pin: string) {
