@@ -355,326 +355,348 @@ export default function CortePage() {
       hotkeys={hotkeys}
       escapeGoesBack={false}
       hotkeysEnabled={!prompt}
+      variant="v5"
+      hints={[{ keys: ['Esc'], label: 'Volver a la venta' }]}
+      footNote="Una diferencia grande pide el PIN de un gerente"
     >
-      {toast && (
-        <p className={styles.toast} role="status">
-          {toast}
-        </p>
-      )}
+      {/* Mismo marco que la venta (maqueta 24-12): la barra de la caja arriba y el corte en una columna centrada. */}
+      <div className={styles.paginaV5}>
+        <div className={styles.columnaV5}>
+          <h1 className={styles.tituloV5}>Corte de caja</h1>
+          {toast && (
+            <p className={styles.toast} role="status">
+              {toast}
+            </p>
+          )}
 
-      {!report ? (
-        <EmptyState
-          illustration="chart"
-          title="No hay turno abierto"
-          description="Abre turno con fondo inicial desde el inicio de sesión."
-          action={
-            <Button variant="primary" size="lg" onClick={() => router.push('/login')}>
-              Abrir turno
-            </Button>
-          }
-        />
-      ) : (
-        <>
-          <section className={styles.hero} role="group" aria-label="Esperado, contado y diferencia">
-            <div className={styles.heroCell}>
-              <IconTile name="register" tone="gold" size="sm" />
-              <span>Esperado en caja</span>
-              <strong>{formatTicketAmount(shownExpected)}</strong>
-            </div>
-            <div className={hasCount ? styles.heroCell : styles.heroEmpty}>
-              <IconTile name="cash" tone="green" size="sm" />
-              <span>Contado</span>
-              {hasCount ? (
-                <strong>{formatTicketAmount(shownCounted)}</strong>
-              ) : (
-                <strong className={styles.heroPending} title="Sin contar">
-                  Sin contar
-                </strong>
-              )}
-            </div>
-            <div
-              className={
-                !hasCount
-                  ? styles.heroEmpty
-                  : shownVariance === 0
-                    ? styles.heroOk
-                    : shownVariance > 0
-                      ? styles.heroWarn
-                      : styles.heroBad
+          {!report ? (
+            <EmptyState
+              illustration="chart"
+              title="No hay turno abierto"
+              description="Abre turno con fondo inicial desde el inicio de sesión."
+              action={
+                <Button variant="primary" size="lg" onClick={() => router.push('/login')}>
+                  Abrir turno
+                </Button>
               }
-            >
-              <IconTile
-                name={!hasCount || shownVariance === 0 ? 'check' : 'chart'}
-                tone={
-                  !hasCount
-                    ? 'slate'
-                    : shownVariance === 0
-                      ? 'green'
-                      : shownVariance > 0
-                        ? 'amber'
-                        : 'red'
-                }
-                size="sm"
-              />
-              <span>Diferencia</span>
-              {hasCount ? (
-                <strong>
-                  {shownVariance > 0 ? '+' : ''}
-                  {formatTicketAmount(shownVariance)}
-                </strong>
-              ) : (
-                <strong className={styles.heroPending}>—</strong>
-              )}
-              {/* El color del chip lo da la tarjeta: ámbar pendiente/sobrante, verde cuadrada, rojo faltante. */}
-              <small>
-                {!hasCount
-                  ? 'Pendiente'
-                  : shownVariance === 0
-                    ? 'Caja cuadrada'
-                    : Math.abs(shownVariance) > variancePinThreshold
-                      ? `${shownVariance > 0 ? 'Sobrante' : 'Faltante'} · pide PIN`
-                      : shownVariance > 0
-                        ? 'Sobrante'
-                        : 'Faltante'}
-              </small>
-            </div>
-          </section>
+            />
+          ) : (
+            <>
+              <section
+                className={styles.hero}
+                role="group"
+                aria-label="Esperado, contado y diferencia"
+              >
+                <div className={styles.heroCell}>
+                  <IconTile name="register" tone="gold" size="sm" />
+                  <span>Esperado en caja</span>
+                  <strong>{formatTicketAmount(shownExpected)}</strong>
+                </div>
+                <div className={hasCount ? styles.heroCell : styles.heroEmpty}>
+                  <IconTile name="cash" tone="green" size="sm" />
+                  <span>Contado</span>
+                  {hasCount ? (
+                    <strong>{formatTicketAmount(shownCounted)}</strong>
+                  ) : (
+                    <strong className={styles.heroPending} title="Sin contar">
+                      Sin contar
+                    </strong>
+                  )}
+                </div>
+                <div
+                  className={
+                    !hasCount
+                      ? styles.heroEmpty
+                      : shownVariance === 0
+                        ? styles.heroOk
+                        : shownVariance > 0
+                          ? styles.heroWarn
+                          : styles.heroBad
+                  }
+                >
+                  <IconTile
+                    name={!hasCount || shownVariance === 0 ? 'check' : 'chart'}
+                    tone={
+                      !hasCount
+                        ? 'slate'
+                        : shownVariance === 0
+                          ? 'green'
+                          : shownVariance > 0
+                            ? 'amber'
+                            : 'red'
+                    }
+                    size="sm"
+                  />
+                  <span>Diferencia</span>
+                  {hasCount ? (
+                    <strong>
+                      {shownVariance > 0 ? '+' : ''}
+                      {formatTicketAmount(shownVariance)}
+                    </strong>
+                  ) : (
+                    <strong className={styles.heroPending}>—</strong>
+                  )}
+                  {/* El color del chip lo da la tarjeta: ámbar pendiente/sobrante, verde cuadrada, rojo faltante. */}
+                  <small>
+                    {!hasCount
+                      ? 'Pendiente'
+                      : shownVariance === 0
+                        ? 'Caja cuadrada'
+                        : Math.abs(shownVariance) > variancePinThreshold
+                          ? `${shownVariance > 0 ? 'Sobrante' : 'Faltante'} · pide PIN`
+                          : shownVariance > 0
+                            ? 'Sobrante'
+                            : 'Faltante'}
+                  </small>
+                </div>
+              </section>
 
-          <Card padding="md" className={styles.section}>
-            <CardHeader as="h2" title="Arqueo de efectivo" />
-            <dl className={styles.details}>
-              <div>
-                <dt>Fondo inicial</dt>
-                <dd>{money(report.openingCash)}</dd>
-              </div>
-              <div>
-                <dt>Ventas en efectivo</dt>
-                <dd>{money(report.cashSales)}</dd>
-              </div>
-              <div>
-                <dt>Retiros</dt>
-                <dd>
-                  {(report.dropsTotal ?? 0) > 0 ? '−' : ''}
-                  {money(report.dropsTotal ?? 0)}
-                </dd>
-              </div>
-              <div>
-                <dt>Ventas con tarjeta</dt>
-                <dd>{money(report.cardSales)}</dd>
-              </div>
-              <div>
-                <dt>Cortesías</dt>
-                <dd>{report.compCount ?? 0}</dd>
-              </div>
-            </dl>
+              <Card padding="md" className={styles.section}>
+                <CardHeader as="h2" title="Arqueo de efectivo" />
+                <dl className={styles.details}>
+                  <div>
+                    <dt>Fondo inicial</dt>
+                    <dd>{money(report.openingCash)}</dd>
+                  </div>
+                  <div>
+                    <dt>Ventas en efectivo</dt>
+                    <dd>{money(report.cashSales)}</dd>
+                  </div>
+                  <div>
+                    <dt>Retiros</dt>
+                    <dd>
+                      {(report.dropsTotal ?? 0) > 0 ? '−' : ''}
+                      {money(report.dropsTotal ?? 0)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Ventas con tarjeta</dt>
+                    <dd>{money(report.cardSales)}</dd>
+                  </div>
+                  <div>
+                    <dt>Cortesías</dt>
+                    <dd>{report.compCount ?? 0}</dd>
+                  </div>
+                </dl>
 
-            {!closed && (
-              <>
-                <SegmentedControl
-                  label="Método de conteo"
-                  className={styles.segmented}
-                  fullWidth
-                  value={useDenominations ? 'denoms' : 'total'}
-                  onValueChange={(v) => setUseDenominations(v === 'denoms')}
-                  options={[
-                    { value: 'denoms', label: 'Por denominación' },
-                    { value: 'total', label: 'Escribir total' },
-                  ]}
-                />
+                {!closed && (
+                  <>
+                    <SegmentedControl
+                      label="Método de conteo"
+                      className={styles.segmented}
+                      fullWidth
+                      value={useDenominations ? 'denoms' : 'total'}
+                      onValueChange={(v) => setUseDenominations(v === 'denoms')}
+                      options={[
+                        { value: 'denoms', label: 'Por denominación' },
+                        { value: 'total', label: 'Escribir total' },
+                      ]}
+                    />
 
-                {useDenominations ? (
-                  <ul className={styles.denoms}>
-                    {MXN_DENOMINATIONS.map((d) => (
-                      <li key={d}>
-                        <span>{denomLabel(d)}</span>
-                        <input
-                          type="number"
-                          min={0}
-                          inputMode="numeric"
-                          placeholder="0"
-                          value={counts[String(d)] ?? ''}
-                          onChange={(e) => {
-                            setCountTouched(true);
-                            setCounts((c) => ({
-                              ...c,
-                              [String(d)]: Math.max(0, Number(e.target.value) || 0),
-                            }));
-                          }}
-                          aria-label={`Piezas de ${denomLabel(d)}`}
-                        />
-                        <em>{money(d * (Number(counts[String(d)]) || 0))}</em>
+                    {useDenominations ? (
+                      <ul className={styles.denoms}>
+                        {MXN_DENOMINATIONS.map((d) => (
+                          <li key={d}>
+                            <span>{denomLabel(d)}</span>
+                            <input
+                              type="number"
+                              min={0}
+                              inputMode="numeric"
+                              placeholder="0"
+                              value={counts[String(d)] ?? ''}
+                              onChange={(e) => {
+                                setCountTouched(true);
+                                setCounts((c) => ({
+                                  ...c,
+                                  [String(d)]: Math.max(0, Number(e.target.value) || 0),
+                                }));
+                              }}
+                              aria-label={`Piezas de ${denomLabel(d)}`}
+                            />
+                            <em>{money(d * (Number(counts[String(d)]) || 0))}</em>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <Input
+                        id="manual-counted"
+                        type="number"
+                        label="Efectivo contado (MXN)"
+                        min={0}
+                        step="0.01"
+                        value={manualCounted}
+                        onChange={(e) => setManualCounted(e.target.value)}
+                        inputSize="lg"
+                        className={styles.countField}
+                      />
+                    )}
+                  </>
+                )}
+              </Card>
+
+              {report.cashDrops && report.cashDrops.length > 0 && (
+                <Card padding="md" className={styles.section}>
+                  <CardHeader as="h2" title="Retiros del turno" />
+                  <ul className={styles.drops}>
+                    {report.cashDrops.map((d, i) => (
+                      <li key={`${d.at ?? i}`}>
+                        <strong>{money(Number(d.amount))}</strong>
+                        <span>{d.note || 'Sin nota'}</span>
+                        <em>{d.at ? uiTime(new Date(d.at)) : ''}</em>
                       </li>
                     ))}
                   </ul>
-                ) : (
-                  <Input
-                    id="manual-counted"
-                    type="number"
-                    label="Efectivo contado (MXN)"
-                    min={0}
-                    step="0.01"
-                    value={manualCounted}
-                    onChange={(e) => setManualCounted(e.target.value)}
-                    inputSize="lg"
-                    className={styles.countField}
-                  />
-                )}
-              </>
-            )}
-          </Card>
+                </Card>
+              )}
 
-          {report.cashDrops && report.cashDrops.length > 0 && (
-            <Card padding="md" className={styles.section}>
-              <CardHeader as="h2" title="Retiros del turno" />
-              <ul className={styles.drops}>
-                {report.cashDrops.map((d, i) => (
-                  <li key={`${d.at ?? i}`}>
-                    <strong>{money(Number(d.amount))}</strong>
-                    <span>{d.note || 'Sin nota'}</span>
-                    <em>{d.at ? uiTime(new Date(d.at)) : ''}</em>
-                  </li>
-                ))}
-              </ul>
+              {totalMethods > 0 && (
+                <Card padding="md" className={styles.section}>
+                  <CardHeader as="h2" title="Desglose por método" />
+                  <ul className={styles.breakdown}>
+                    {Object.entries(report.byMethod).map(([m, a]) => {
+                      const amount = Number(a);
+                      const pct = totalMethods ? Math.round((amount / totalMethods) * 100) : 0;
+                      const look = METHOD_LOOK[m] ?? METHOD_LOOK.OTHER;
+                      return (
+                        <li
+                          key={m}
+                          style={{ '--tone': `var(--tone-${look.tone})` } as CSSProperties}
+                        >
+                          <IconTile name={look.glyph} tone={look.tone} size="sm" />
+                          <div className={styles.methodInfo}>
+                            <strong>
+                              {m === 'CASH'
+                                ? 'Efectivo'
+                                : m === 'CARD'
+                                  ? 'Tarjeta'
+                                  : m === 'COMP'
+                                    ? 'Cortesía'
+                                    : m === 'MIXED'
+                                      ? 'Mixto'
+                                      : m}
+                            </strong>
+                            <div className={styles.bar}>
+                              <span style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                          <span className={styles.amount}>{money(amount)}</span>
+                          <Badge tone="neutral" variant="outline" size="sm">
+                            {pct}%
+                          </Badge>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </Card>
+              )}
+            </>
+          )}
+
+          {!closed && report && (
+            <>
+              <div className={styles.actions}>
+                <Button variant="secondary" size="lg" onClick={() => setPrompt('DROP')}>
+                  Retiro parcial
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  disabled={!countEntered || Boolean(cobroSinCerrar)}
+                  onClick={() => setPrompt('HANDOFF')}
+                >
+                  Entregar turno
+                </Button>
+                <TicketButton
+                  fullWidth
+                  disabled={loading || !countEntered || Boolean(cobroSinCerrar)}
+                  aria-describedby={
+                    cobroSinCerrar ? 'corte-cobro' : countEntered ? undefined : 'corte-reason'
+                  }
+                  onClick={() => (needsPin ? setPrompt('CLOSE') : void closeShift())}
+                >
+                  {loading ? 'Cerrando corte' : 'Cerrar corte'}
+                </TicketButton>
+              </div>
+              <ReasonNote
+                id="corte-reason"
+                show={!countEntered && !loading}
+                className={styles.reason}
+              >
+                Cuenta el efectivo para cerrar
+              </ReasonNote>
+              <ReasonNote id="corte-cobro" show={Boolean(cobroSinCerrar)} className={styles.reason}>
+                {cobroSinCerrar && cobroSinCerrar.card > 0
+                  ? `La terminal cobró ${money(cobroSinCerrar.card)} en una venta sin cerrar. `
+                  : 'Hay un cobro sin cerrar. '}
+                Ve a Venta para repetirlo o revisarlo con supervisor: el turno no cierra hasta
+                resolverlo.
+              </ReasonNote>
+            </>
+          )}
+
+          {closed && (
+            <Card padding="md" className={styles.doneCard}>
+              <Badge tone="success" variant="soft" dot>
+                {handoffDone ? 'Turno entregado' : 'Turno cerrado'}
+              </Badge>
+              <p>
+                {handoffDone
+                  ? 'Turno entregado al cajero entrante.'
+                  : 'Corte guardado en el sistema.'}
+              </p>
+              <div className={styles.doneActions}>
+                <TicketButton
+                  fullWidth
+                  onClick={() => printCorte({ ...(report ?? {}), ...(closedReport ?? {}) })}
+                >
+                  Imprimir corte
+                </TicketButton>
+                <Button variant="outline" onClick={() => router.push('/login')}>
+                  Salir
+                </Button>
+              </div>
             </Card>
           )}
 
-          {totalMethods > 0 && (
+          {zReports.length > 0 && (
             <Card padding="md" className={styles.section}>
-              <CardHeader as="h2" title="Desglose por método" />
-              <ul className={styles.breakdown}>
-                {Object.entries(report.byMethod).map(([m, a]) => {
-                  const amount = Number(a);
-                  const pct = totalMethods ? Math.round((amount / totalMethods) * 100) : 0;
-                  const look = METHOD_LOOK[m] ?? METHOD_LOOK.OTHER;
+              <CardHeader as="h2" title="Cortes anteriores" />
+              <ul className={styles.zList}>
+                {zReports.map((z) => {
+                  const when = z.closedAt ? formatDateTime(z.closedAt) : z.id.slice(0, 8);
+                  const who = terminalDisplay(z.terminalName, z.cashierId);
+                  const diff = z.variance;
+                  if (diff == null || !Number.isFinite(diff)) {
+                    return (
+                      <li key={z.id}>
+                        <strong>{when}</strong>
+                        <span>{who}</span>
+                        <em>—</em>
+                      </li>
+                    );
+                  }
                   return (
-                    <li key={m} style={{ '--tone': `var(--tone-${look.tone})` } as CSSProperties}>
-                      <IconTile name={look.glyph} tone={look.tone} size="sm" />
-                      <div className={styles.methodInfo}>
-                        <strong>
-                          {m === 'CASH'
-                            ? 'Efectivo'
-                            : m === 'CARD'
-                              ? 'Tarjeta'
-                              : m === 'COMP'
-                                ? 'Cortesía'
-                                : m === 'MIXED'
-                                  ? 'Mixto'
-                                  : m}
-                        </strong>
-                        <div className={styles.bar}>
-                          <span style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                      <span className={styles.amount}>{money(amount)}</span>
-                      <Badge tone="neutral" variant="outline" size="sm">
-                        {pct}%
-                      </Badge>
+                    <li key={z.id}>
+                      <strong>{when}</strong>
+                      <span>{who}</span>
+                      <em className={styles.zDiff}>
+                        <NamedStatus status={diff === 0 ? 'cuadrado' : 'descuadrado'} />
+                        <span
+                          className={
+                            diff === 0 ? undefined : diff > 0 ? styles.moneyIn : styles.moneyOut
+                          }
+                        >
+                          {formatTicketAmount(diff)}
+                        </span>
+                      </em>
                     </li>
                   );
                 })}
               </ul>
             </Card>
           )}
-        </>
-      )}
-
-      {!closed && report && (
-        <>
-          <div className={styles.actions}>
-            <Button variant="secondary" size="lg" onClick={() => setPrompt('DROP')}>
-              Retiro parcial
-            </Button>
-            <Button
-              variant="secondary"
-              size="lg"
-              disabled={!countEntered || Boolean(cobroSinCerrar)}
-              onClick={() => setPrompt('HANDOFF')}
-            >
-              Entregar turno
-            </Button>
-            <TicketButton
-              fullWidth
-              disabled={loading || !countEntered || Boolean(cobroSinCerrar)}
-              aria-describedby={
-                cobroSinCerrar ? 'corte-cobro' : countEntered ? undefined : 'corte-reason'
-              }
-              onClick={() => (needsPin ? setPrompt('CLOSE') : void closeShift())}
-            >
-              {loading ? 'Cerrando corte' : 'Cerrar corte'}
-            </TicketButton>
-          </div>
-          <ReasonNote id="corte-reason" show={!countEntered && !loading} className={styles.reason}>
-            Cuenta el efectivo para cerrar
-          </ReasonNote>
-          <ReasonNote id="corte-cobro" show={Boolean(cobroSinCerrar)} className={styles.reason}>
-            {cobroSinCerrar && cobroSinCerrar.card > 0
-              ? `La terminal cobró ${money(cobroSinCerrar.card)} en una venta sin cerrar. `
-              : 'Hay un cobro sin cerrar. '}
-            Ve a Venta para repetirlo o revisarlo con supervisor: el turno no cierra hasta
-            resolverlo.
-          </ReasonNote>
-        </>
-      )}
-
-      {closed && (
-        <Card padding="md" className={styles.doneCard}>
-          <Badge tone="success" variant="soft" dot>
-            {handoffDone ? 'Turno entregado' : 'Turno cerrado'}
-          </Badge>
-          <p>
-            {handoffDone ? 'Turno entregado al cajero entrante.' : 'Corte guardado en el sistema.'}
-          </p>
-          <div className={styles.doneActions}>
-            <TicketButton
-              fullWidth
-              onClick={() => printCorte({ ...(report ?? {}), ...(closedReport ?? {}) })}
-            >
-              Imprimir corte
-            </TicketButton>
-            <Button variant="outline" onClick={() => router.push('/login')}>
-              Salir
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      {zReports.length > 0 && (
-        <Card padding="md" className={styles.section}>
-          <CardHeader as="h2" title="Cortes anteriores" />
-          <ul className={styles.zList}>
-            {zReports.map((z) => {
-              const when = z.closedAt ? formatDateTime(z.closedAt) : z.id.slice(0, 8);
-              const who = terminalDisplay(z.terminalName, z.cashierId);
-              const diff = z.variance;
-              if (diff == null || !Number.isFinite(diff)) {
-                return (
-                  <li key={z.id}>
-                    <strong>{when}</strong>
-                    <span>{who}</span>
-                    <em>—</em>
-                  </li>
-                );
-              }
-              return (
-                <li key={z.id}>
-                  <strong>{when}</strong>
-                  <span>{who}</span>
-                  <em className={styles.zDiff}>
-                    <NamedStatus status={diff === 0 ? 'cuadrado' : 'descuadrado'} />
-                    <span
-                      className={
-                        diff === 0 ? undefined : diff > 0 ? styles.moneyIn : styles.moneyOut
-                      }
-                    >
-                      {formatTicketAmount(diff)}
-                    </span>
-                  </em>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      )}
+        </div>
+      </div>
 
       <ManagerPinDialog
         open={prompt === 'DROP'}

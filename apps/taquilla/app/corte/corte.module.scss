@@ -598,3 +598,73 @@
     white-space: nowrap;
   }
 }
+
+// ---------------------------------------------------------------- marco v5 (maqueta 24-12)
+
+// El corte vive en el mismo marco que la venta: se desplaza dentro del cuerpo y queda en una columna centrada.
+.paginaV5 {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 28px 24px 48px;
+}
+
+.columnaV5 {
+  width: min(1100px, 100%);
+  margin: 0 auto;
+}
+
+.tituloV5 {
+  margin: 0 0 20px;
+  font: 700 30px/1.1 var(--v4-f-display, inherit);
+  font-stretch: 112%;
+  letter-spacing: -0.035em;
+  color: var(--v4-tx, inherit);
+}
+
+// En el marco v5 el corte usa la letra y las cifras de la venta (antes, una condensada en mayúsculas espaciadas).
+.paginaV5 {
+  font-family: var(--v4-f-text);
+
+  .heroCell,
+  .heroEmpty,
+  .heroOk,
+  .heroWarn,
+  .heroBad {
+    span {
+      font-size: 14px;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    strong {
+      font-family: var(--v4-f-display);
+      font-stretch: 112%;
+      font-weight: 700;
+      font-size: 44px;
+      letter-spacing: -0.045em;
+    }
+
+    small {
+      font-size: 14px;
+    }
+  }
+
+  strong,
+  b,
+  h2,
+  h3 {
+    font-family: var(--v4-f-display);
+  }
+}
+
+// «Sin contar» no es una cifra: texto tranquilo, no del tamaño del esperado.
+.paginaV5 .heroEmpty strong.heroPending,
+.paginaV5 .heroEmpty strong {
+  font-family: var(--v4-f-text);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--v4-tx-3);
+}
