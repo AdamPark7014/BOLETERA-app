@@ -141,6 +141,15 @@ export type ManagerPinDto = {
   currentPin?: string;
 };
 
+/** Revisión con supervisor de un cobro sin cerrar (24-12-2026). Los montos solo se registran: nada se cobra. */
+export type SaleReviewDto = {
+  terminalId: string;
+  clientSaleId: string;
+  managerPin: string;
+  cashToRefund?: number;
+  cardToRefund?: number;
+};
+
 export type VerifyPinDto = {
   organizationId: string;
   pin: string;

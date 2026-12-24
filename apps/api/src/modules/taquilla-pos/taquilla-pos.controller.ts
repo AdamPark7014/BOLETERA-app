@@ -31,6 +31,7 @@ import type {
   StartSessionDto,
   SyncOfflineDto,
   VerifyPinDto,
+  SaleReviewDto,
   VoidOrderDto,
   WillcallFulfillDto,
   WillcallLookupDto,
@@ -300,6 +301,15 @@ export class TaquillaPosController {
   @ApiOperation({ summary: 'Set organization manager PIN' })
   async setManagerPin(@Body() data: ManagerPinDto) {
     return await this.posService.setManagerPin(data.organizationId, data.pin, data.currentPin);
+  }
+
+  @Post('sale-review')
+  @Throttle({ default: { limit: 8, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Supervisor review (manager PIN) of an unresolved sale by its clientSaleId',
+  })
+  async saleReview(@Request() req: { user: JwtUser }, @Body() data: SaleReviewDto) {
+    return await this.posService.reviewSale(data, posOrgScope(req.user), req.user.sub);
   }
 
   @Post('manager-pin/verify')

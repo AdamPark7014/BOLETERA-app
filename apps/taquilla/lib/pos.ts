@@ -590,6 +590,25 @@ export function fetchSessionSummary(sessionId: string) {
   );
 }
 
+/**
+ * Revisión con supervisor de un cobro que la caja no pudo cerrar (24-12-2026): el servidor busca la venta por su clave
+ * y dice si quedó (`SOLD`), sigue en proceso (`PENDING`) o no hay venta vigente (`RELEASE`). Nada se cobra ni se cancela;
+ * los montos solo quedan en el registro de quién lo revisó.
+ */
+export function reviewSale(data: {
+  terminalId: string;
+  clientSaleId: string;
+  managerPin: string;
+  cashToRefund: number;
+  cardToRefund: number;
+}) {
+  return apiJson<{
+    decision: 'SOLD' | 'PENDING' | 'RELEASE';
+    publicId: string | null;
+    status: string | null;
+  }>('/taquilla/sale-review', { method: 'POST', body: JSON.stringify(data) });
+}
+
 export function endSession(sessionId: string, closingCashCounted: number, managerPin?: string) {
   return apiJson<Record<string, unknown>>('/taquilla/session/end', {
     method: 'POST',

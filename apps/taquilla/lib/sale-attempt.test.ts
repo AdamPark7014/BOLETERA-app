@@ -17,6 +17,8 @@ import {
   siguienteIntento,
   type DatosDeFirma,
   type IntentoDeVenta,
+  desenlaceDeRevision,
+  montosPorDevolver,
 } from './sale-attempt.ts';
 import type { IntentoCobro } from './sale-conflict.ts';
 
@@ -315,4 +317,40 @@ test('el intento comprometido sobrevive a recargar; uno limpio o roto no', () =>
   assert.equal(leerIntentoGuardado(JSON.stringify(empieza(firmaDeVenta(base), nueva))), null);
   assert.equal(leerIntentoGuardado('{roto'), null);
   assert.equal(leerIntentoGuardado(null), null);
+});
+
+test('revisión con supervisor: libera solo sin venta vigente y lo cobrado pasa a devolver', () => {
+  const nueva = claves();
+  const mixto = {
+    clientSaleId: 'x',
+    sale: { tender: 'MIXED', expectedTotal: 1000, cardAmount: 600, cashReceived: 400 },
+    paymentParts: [
+      { method: 'CASH', amount: 400 },
+      { method: 'CARD', amount: 600 },
+    ],
+    cash: { received: 400, change: 0 },
+  } as IntentoCobro;
+  const enviado = conEnviado(
+    conTerminalCobrada(empieza(firmaDeVenta({ ...base, method: 'MIXED' }), nueva), 600),
+    mixto
+  );
+  assert.deepEqual(montosPorDevolver(enviado), { cash: 400, card: 600 });
+  assert.deepEqual(desenlaceDeRevision(enviado, { decision: 'RELEASE', publicId: null }), {
+    kind: 'LIBERADA',
+    devolver: { cash: 400, card: 600 },
+  });
+  assert.deepEqual(desenlaceDeRevision(enviado, { decision: 'SOLD', publicId: 'ORD-1' }), {
+    kind: 'VENDIDA',
+    publicId: 'ORD-1',
+  });
+  assert.equal(
+    desenlaceDeRevision(enviado, { decision: 'PENDING', publicId: 'ORD-1' }).kind,
+    'EN_PROCESO'
+  );
+  // Terminal cobrada pero el servidor ya contestó (no «sin respuesta»): solo la tarjeta.
+  const sinEfectivo = { ...enviado, sinRespuesta: false };
+  assert.deepEqual(montosPorDevolver(sinEfectivo), { cash: 0, card: 600 });
+  // Nada comprometido: nada que devolver.
+  assert.deepEqual(montosPorDevolver(empieza('otra', nueva)), { cash: 0, card: 0 });
+  assert.deepEqual(montosPorDevolver(null), { cash: 0, card: 0 });
 });

@@ -347,6 +347,23 @@ describe('TaquillaPosService · repetir con el turno ya cerrado', () => {
     expect(orders.createOrder).not.toHaveBeenCalled();
   });
 
+  it('la venta que ya existe se contesta aunque el turno ya no exista (borrado o de otra terminal)', async () => {
+    const { service, prisma, orders } = build({ existing: [row()] });
+    prisma.posCashierSession.findUnique.mockResolvedValue(null);
+    const again = await service.quickCheckout('term', 'ses', sale({ quantity: 2 }), 'org-demo');
+    expect(again).toMatchObject({ orderId: 'ord-1', publicId: 'ORD-1' });
+    expect(orders.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('una venta nueva sin turno en esta terminal sigue rechazada', async () => {
+    const { service, prisma, orders } = build({ existing: [null] });
+    prisma.posCashierSession.findUnique.mockResolvedValue(null);
+    await expect(
+      service.quickCheckout('term', 'ses', sale({ quantity: 2 }), 'org-demo')
+    ).rejects.toThrow('Abre tu turno');
+    expect(orders.createOrder).not.toHaveBeenCalled();
+  });
+
   it('una venta nueva con el turno cerrado sigue rechazada', async () => {
     const { service, prisma, orders } = build({ existing: [null] });
     prisma.posCashierSession.findUnique.mockResolvedValue({

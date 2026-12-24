@@ -20,13 +20,19 @@ import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { TotalChangedDialog } from '@/components/TotalChangedDialog';
 import { enqueueSale } from '@/lib/offline-queue';
 import { addRefund } from '@/lib/pending-refunds';
+import {
+  borrarIntentoDelAparato,
+  guardarIntentoEnAparato,
+  leerIntentoDelAparato,
+} from '@/lib/intento-store';
 import { reenvioConTotalNuevo, tenderOf, type IntentoCobro } from '@/lib/sale-conflict';
 import {
   arrancarCobro,
   cobroGuardado,
   conEnviado,
+  desenlaceDeRevision,
   intentoComprometido,
-  leerIntentoGuardado,
+  montosPorDevolver,
   conTerminalCobrada,
   conTotalConfirmado,
   conflictoDeRespuesta,
@@ -55,6 +61,7 @@ import {
   getCashierId,
   getSaleDraft,
   getSessionId,
+  getTerminalId,
   NoShiftError,
   posCheckout,
   printBrowserReceipt,
@@ -62,6 +69,7 @@ import {
   releasePosHolds,
   requirePosSession,
   reserveLocalQuota,
+  reviewSale,
   saveLastReceipt,
   saveSaleDraft,
   syncInventoryCache,
@@ -103,9 +111,6 @@ function montoDeTerminal(intent: IntentoCobro): number {
       : 0;
 }
 
-/** Dónde se guarda el intento comprometido en el aparato. */
-const INTENTO_KEY = 'bt.taquilla.intento.v1';
-
 /** Falló el apartado de lugares (antes de mandar el cobro): no es la respuesta del cobro y la clave no cambia. */
 class ErrorDeApartado extends Error {
   constructor(public causa: unknown) {
@@ -139,7 +144,7 @@ type EventRow = FuncionV5 & {
  */
 type Stage = Etapa;
 
-type PendingAuth = null | 'COMP' | 'DISCOUNT';
+type PendingAuth = null | 'COMP' | 'DISCOUNT' | 'REVISION';
 
 const QTY_TYPING_WINDOW_MS = 900;
 const EVENTS_CACHE_KEY = 'boletera_pos_events';
@@ -225,6 +230,8 @@ function VentaFlow() {
   } | null>(null);
   /** 409 `ORDER_FAILED`: la venta no se completó y sigue armada; se queda a la vista hasta el siguiente cobro. */
   const [retryNotice, setRetryNotice] = useState<string | null>(null);
+  /** Hay un cobro sin cerrar (sin respuesta o con la terminal ya cobrada): se ofrece revisarlo con supervisor. */
+  const [hayCobroSinCerrar, setHayCobroSinCerrar] = useState(false);
 
   const holdRef = useRef<string[]>([]);
   /**
@@ -240,21 +247,18 @@ function VentaFlow() {
    * la página o a salir de la venta (si no, el borrador rearmaría la misma venta con otra clave: venta doble).
    */
   const fijarIntento = useCallback((i: IntentoDeVenta | null) => {
+    const antes = intentoRef.current;
     intentoRef.current = i;
-    try {
-      if (i && (intentoComprometido(i) || i.confirmado))
-        localStorage.setItem(INTENTO_KEY, JSON.stringify(i));
-      else localStorage.removeItem(INTENTO_KEY);
-    } catch {
-      /* sin almacenamiento: queda en memoria */
-    }
+    setHayCobroSinCerrar(intentoComprometido(i));
+    if (i && (intentoComprometido(i) || i.confirmado)) guardarIntentoEnAparato(i);
+    // Solo se borra el intento guardado si es el de esta pantalla (otra pestaña puede tener el suyo).
+    else borrarIntentoDelAparato(i?.clientSaleId ?? antes?.clientSaleId ?? null);
   }, []);
   useEffect(() => {
-    try {
-      const guardado = leerIntentoGuardado(localStorage.getItem(INTENTO_KEY));
-      if (guardado && !intentoRef.current) intentoRef.current = guardado;
-    } catch {
-      /* sin almacenamiento */
+    const guardado = leerIntentoDelAparato();
+    if (guardado && !intentoRef.current) {
+      intentoRef.current = guardado;
+      setHayCobroSinCerrar(intentoComprometido(guardado));
     }
     // Un cobro comprometido no se abandona cerrando la pestaña sin aviso.
     const warn = (e: BeforeUnloadEvent) => {
@@ -777,6 +781,84 @@ function VentaFlow() {
     setChargedLine(null);
     reset();
   }, [releaseHolds, reset]);
+
+  /**
+   * Revisión con supervisor (24-12-2026): un cobro sin cerrar que ya no se puede repetir (la zona se agotó, se perdió el
+   * borrador, cambió el turno) se busca en el servidor por su clave con el PIN del gerente. Si la venta quedó, no se
+   * cobra otra vez; si sigue en proceso, la caja sigue bloqueada; si no hay venta vigente, se libera y lo cobrado (la
+   * terminal y el efectivo enviado) pasa a «Devuelve $X al cliente». El servidor registra quién lo revisó.
+   */
+  const revisarConSupervisor = useCallback(
+    async (pin: string) => {
+      setPendingAuth(null);
+      const intento = intentoRef.current;
+      if (!intento || !intentoComprometido(intento)) {
+        setRetryNotice(null);
+        setHayCobroSinCerrar(false);
+        return;
+      }
+      if (enCursoRef.current) return;
+      enCursoRef.current = true;
+      try {
+        // Solo hace falta la terminal: la revisión vale aunque el turno ya se haya cerrado.
+        const terminalId = getTerminalId();
+        if (!terminalId) {
+          showToast('Esta caja no tiene terminal. Entra de nuevo para revisar la venta.');
+          return;
+        }
+        const devolver = montosPorDevolver(intento);
+        const r = await reviewSale({
+          terminalId,
+          clientSaleId: intento.clientSaleId,
+          managerPin: pin,
+          cashToRefund: devolver.cash,
+          cardToRefund: devolver.card,
+        });
+        // Otra pantalla pudo cambiar el intento mientras tanto: solo se resuelve el que se revisó.
+        if (intentoRef.current?.clientSaleId !== intento.clientSaleId) return;
+        const d = desenlaceDeRevision(intento, r);
+        if (d.kind === 'EN_PROCESO') {
+          setRetryNotice(
+            `La venta${d.publicId ? ` ${d.publicId}` : ''} sigue en proceso en el servidor. No se libera para no venderla dos veces: espera un momento y vuelve a revisarla.`
+          );
+          return;
+        }
+        if (d.kind === 'VENDIDA') {
+          fijarIntento(null);
+          reset(`Venta ${d.publicId ?? ''} confirmada por supervisor`.replace('  ', ' '));
+          showToast(
+            `La venta sí quedó${d.publicId ? ` (${d.publicId})` : ''}. No se cobró otra vez; búscala para reimprimir.`
+          );
+          return;
+        }
+        const total = round2(d.devolver.cash + d.devolver.card);
+        if (total > 0) {
+          addRefund({
+            id: intento.clientSaleId,
+            publicId: null,
+            amount: total,
+            cash: d.devolver.cash,
+            card: d.devolver.card,
+            currency: 'MXN',
+            origin: 'SERVER',
+            createdAt: new Date().toISOString(),
+          });
+        }
+        fijarIntento(null);
+        dropSale();
+        showToast(
+          total > 0
+            ? `La venta no quedó. Caja liberada; devuelve ${money(total)} al cliente.`
+            : 'La venta no quedó y no había cobro. Caja liberada.'
+        );
+      } catch (err) {
+        showToast(friendlyError(err, 'No se pudo revisar la venta'));
+      } finally {
+        enCursoRef.current = false;
+      }
+    },
+    [dropSale, fijarIntento, reset, showToast]
+  );
 
   /**
    * Cobra la venta armada. `resendRef` solo lo llena el diálogo «El total cambió» tras confirmar el total nuevo: el mismo
@@ -1961,19 +2043,29 @@ function VentaFlow() {
       footNote="Cortesía y descuento piden el PIN de un gerente"
     >
       <div className={styles.venta}>
-        {offline || noShift || retryNotice ? (
+        {offline || noShift || retryNotice || (hayCobroSinCerrar && !loading) ? (
           <div className={styles.avisos}>
             {offline ? (
               <p className={styles.aviso} role="status">
                 Sin red. La venta queda guardada en este equipo y el folio dirá «En cola».
               </p>
             ) : null}
-            {retryNotice ? (
+            {retryNotice || (hayCobroSinCerrar && !loading) ? (
               <div className={`${styles.aviso} ${styles.avisoMal}`} role="alert">
-                <span>{retryNotice}</span>
-                <button type="button" onClick={() => setRetryNotice(null)}>
-                  Entendido
-                </button>
+                <span>
+                  {retryNotice ??
+                    'Hay un cobro sin cerrar. Repítelo con la misma venta o revísalo con un supervisor.'}
+                </span>
+                {hayCobroSinCerrar ? (
+                  <button type="button" onClick={() => setPendingAuth('REVISION')}>
+                    Revisar con supervisor
+                  </button>
+                ) : null}
+                {retryNotice ? (
+                  <button type="button" onClick={() => setRetryNotice(null)}>
+                    Entendido
+                  </button>
+                ) : null}
               </div>
             ) : null}
             {noShift ? (
@@ -2116,6 +2208,15 @@ function VentaFlow() {
         prompt={totalAsk?.prompt ?? null}
         onConfirm={confirmTotal}
         onCancel={cancelTotal}
+      />
+
+      <ManagerPinDialog
+        open={pendingAuth === 'REVISION'}
+        title="Revisar el cobro con supervisor"
+        detail="Se busca la venta en el servidor por su clave. Solo se libera la caja si no quedó; lo cobrado pasa a devoluciones. Queda registrado quién lo revisó."
+        confirmLabel="Revisar"
+        onCancel={() => setPendingAuth(null)}
+        onConfirm={revisarConSupervisor}
       />
 
       <ManagerPinDialog

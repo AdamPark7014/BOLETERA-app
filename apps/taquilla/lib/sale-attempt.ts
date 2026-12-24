@@ -334,3 +334,44 @@ export function conflictoDeRespuesta(r: RespuestaDeCobro): CheckoutConflict | nu
   }
   return { kind: 'ORDER_FAILED', publicId, message: null };
 }
+
+/** Lo que la caja tendría que devolver si el cobro sin cerrar no quedó como venta: la terminal y el efectivo enviado. */
+export function montosPorDevolver(intento: IntentoDeVenta | null): { cash: number; card: number } {
+  if (!intento) return { cash: 0, card: 0 };
+  const card = intento.terminalCobrada ? round2(intento.montoTerminal) : 0;
+  const cobro = intento.confirmado ?? intento.enviado;
+  let cash = 0;
+  if (intento.sinRespuesta && cobro) {
+    const { tender, expectedTotal, cardAmount } = cobro.sale;
+    if (tender === 'CASH') cash = round2(expectedTotal);
+    else if (tender === 'MIXED') cash = round2(Math.max(0, expectedTotal - (cardAmount ?? 0)));
+  }
+  return { cash, card };
+}
+
+/** Lo que contesta el servidor a la revisión con supervisor (`POST /taquilla/sale-review`). */
+export interface RespuestaRevision {
+  decision: 'SOLD' | 'PENDING' | 'RELEASE';
+  publicId: string | null;
+}
+
+export type DesenlaceRevision =
+  /** La venta sí quedó: no se cobra otra vez y el intento se cierra. */
+  | { kind: 'VENDIDA'; publicId: string | null }
+  /** El servidor aún la tiene en proceso: la caja sigue bloqueada. */
+  | { kind: 'EN_PROCESO'; publicId: string | null }
+  /** No hay venta vigente: se libera, y lo cobrado va a devoluciones pendientes (si hay algo). */
+  | { kind: 'LIBERADA'; devolver: { cash: number; card: number } };
+
+/**
+ * Revisión con supervisor (24-12-2026): qué hace la caja con lo que encontró el servidor con la clave del intento.
+ * Solo libera si no hay venta vigente, y entonces lo cobrado queda como devolución pendiente.
+ */
+export function desenlaceDeRevision(
+  intento: IntentoDeVenta | null,
+  r: RespuestaRevision
+): DesenlaceRevision {
+  if (r.decision === 'SOLD') return { kind: 'VENDIDA', publicId: r.publicId };
+  if (r.decision === 'PENDING') return { kind: 'EN_PROCESO', publicId: r.publicId };
+  return { kind: 'LIBERADA', devolver: montosPorDevolver(intento) };
+}

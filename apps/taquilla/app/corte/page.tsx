@@ -27,6 +27,8 @@ import {
 import { PosShell } from '@/components/PosShell';
 import { ReasonNote } from '@/components/ReasonNote';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
+import { leerIntentoDelAparato } from '@/lib/intento-store';
+import { intentoComprometido, montosPorDevolver } from '@/lib/sale-attempt';
 import type { Hotkey } from '@/lib/hotkeys';
 import {
   MXN_DENOMINATIONS,
@@ -94,6 +96,26 @@ export default function CortePage() {
   const [handoffCashier, setHandoffCashier] = useState('');
   const [prompt, setPrompt] = useState<Prompt>(null);
   const [loading, setLoading] = useState(false);
+  /**
+   * Un cobro sin cerrar en esta caja (sin respuesta o con la terminal ya cobrada, 24-12-2026): el turno no cierra ni se
+   * entrega hasta repetirlo o revisarlo con supervisor; si no, el corte saldría sin ese dinero.
+   */
+  const [cobroSinCerrar, setCobroSinCerrar] = useState<{ cash: number; card: number } | null>(null);
+  const revisarCobroSinCerrar = useCallback(() => {
+    const i = leerIntentoDelAparato();
+    const pendiente = intentoComprometido(i) ? montosPorDevolver(i) : null;
+    setCobroSinCerrar(pendiente);
+    return pendiente;
+  }, []);
+  useEffect(() => {
+    revisarCobroSinCerrar();
+    window.addEventListener('storage', revisarCobroSinCerrar);
+    window.addEventListener('focus', revisarCobroSinCerrar);
+    return () => {
+      window.removeEventListener('storage', revisarCobroSinCerrar);
+      window.removeEventListener('focus', revisarCobroSinCerrar);
+    };
+  }, [revisarCobroSinCerrar]);
   const [closed, setClosed] = useState(false);
   const [handoffDone, setHandoffDone] = useState(false);
   const [closedReport, setClosedReport] = useState<Record<string, unknown> | null>(null);
@@ -184,6 +206,11 @@ export default function CortePage() {
         showToast('No hay turno abierto. Ábrelo desde el inicio de sesión.');
         return;
       }
+      if (revisarCobroSinCerrar()) {
+        setPrompt(null);
+        showToast('Hay un cobro sin cerrar: resuélvelo en Venta antes de cerrar el turno.');
+        return;
+      }
       setLoading(true);
       try {
         const data = await endSession(sessionId, counted, pin);
@@ -203,6 +230,11 @@ export default function CortePage() {
   );
 
   async function doHandoff(pin: string) {
+    if (revisarCobroSinCerrar()) {
+      setPrompt(null);
+      showToast('Hay un cobro sin cerrar: resuélvelo en Venta antes de entregar el turno.');
+      return;
+    }
     const next = handoffCashier.trim();
     if (!next) {
       showToast('Indica el correo del cajero entrante');
@@ -555,15 +587,17 @@ export default function CortePage() {
             <Button
               variant="secondary"
               size="lg"
-              disabled={!countEntered}
+              disabled={!countEntered || Boolean(cobroSinCerrar)}
               onClick={() => setPrompt('HANDOFF')}
             >
               Entregar turno
             </Button>
             <TicketButton
               fullWidth
-              disabled={loading || !countEntered}
-              aria-describedby={countEntered ? undefined : 'corte-reason'}
+              disabled={loading || !countEntered || Boolean(cobroSinCerrar)}
+              aria-describedby={
+                cobroSinCerrar ? 'corte-cobro' : countEntered ? undefined : 'corte-reason'
+              }
               onClick={() => (needsPin ? setPrompt('CLOSE') : void closeShift())}
             >
               {loading ? 'Cerrando corte' : 'Cerrar corte'}
@@ -571,6 +605,13 @@ export default function CortePage() {
           </div>
           <ReasonNote id="corte-reason" show={!countEntered && !loading} className={styles.reason}>
             Cuenta el efectivo para cerrar
+          </ReasonNote>
+          <ReasonNote id="corte-cobro" show={Boolean(cobroSinCerrar)} className={styles.reason}>
+            {cobroSinCerrar && cobroSinCerrar.card > 0
+              ? `La terminal cobró ${money(cobroSinCerrar.card)} en una venta sin cerrar. `
+              : 'Hay un cobro sin cerrar. '}
+            Ve a Venta para repetirlo o revisarlo con supervisor: el turno no cierra hasta
+            resolverlo.
           </ReasonNote>
         </>
       )}

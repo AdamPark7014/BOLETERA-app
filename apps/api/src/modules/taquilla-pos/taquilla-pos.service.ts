@@ -20,7 +20,11 @@ import { eventTimeZone } from '@boletera/shared';
 import { paymentMethodOfOrder, paymentSplit } from '../../common/payment-parts';
 import { mergePosOrgSettings, posOrgSettingsFrom, roundMoney2 } from './pos-org-settings';
 import { zonesOfSale } from './sale-zones';
-import { checkoutReplayProblem, checkoutReplayResponse } from './checkout-replay';
+import {
+  checkoutReplayProblem,
+  checkoutReplayResponse,
+  saleReviewDecision,
+} from './checkout-replay';
 
 /**
  * Dos peticiones de cobro con la misma `clientSaleId` a la vez: cuánto espera la perdedora a que la ganadora cree su orden
@@ -406,6 +410,18 @@ export class TaquillaPosService {
     // dijera el cuerpo. Ahora el turno debe existir en esta terminal, estar abierto
     // (las ventas sin red se aceptan al sincronizar aunque ya se haya cerrado) y ser
     // de quien vende; el cajero de la orden es siempre el del turno.
+    // La misma venta repetida se contesta aunque el turno ya no exista o sea de otra terminal (24-12, tercera revisión:
+    // tras un cobro incierto con el turno borrado, el 400 hacía que la caja armara otra clave aunque la orden existía).
+    const clientSaleId = data.clientSaleId?.trim() || undefined;
+    const waitForTwin = !opts.allowClosedSession;
+    if (clientSaleId) {
+      const again = await this.checkoutReplay(saleOrgId, clientSaleId, {
+        waitForCreate: false,
+        waitForPending: waitForTwin,
+      });
+      if (again) return again;
+    }
+
     const saleSession = await this.prisma.posCashierSession.findUnique({
       where: { id: String(sessionId ?? '') },
       select: { id: true, terminalId: true, cashierId: true, status: true },
@@ -419,16 +435,6 @@ export class TaquillaPosService {
     // otra clave aunque la orden ya existía): se contesta con la de la primera vez ANTES de apartar y de
     // pedir el PIN. Antes se apartaba primero y el reintento recibía «lugar ocupado» (con `holdIds`, «apartados vencidos»;
     // con `quantity`, apartaba de nuevo y dejaba un apartado huérfano). La cola sin señal no espera: ya revisó su llave.
-    const clientSaleId = data.clientSaleId?.trim() || undefined;
-    const waitForTwin = !opts.allowClosedSession;
-    if (clientSaleId) {
-      const again = await this.checkoutReplay(saleOrgId, clientSaleId, {
-        waitForCreate: false,
-        waitForPending: waitForTwin,
-      });
-      if (again) return again;
-    }
-
     if (saleSession.status !== 'ACTIVE' && !opts.allowClosedSession) {
       throw new BadRequestException('El turno está cerrado. Abre uno nuevo para vender.');
     }
@@ -1784,6 +1790,60 @@ export class TaquillaPosService {
       data: { settings: { ...settings, managerPinHash: hash } } as never,
     });
     return { ok: true };
+  }
+
+  /**
+   * Revisión con supervisor de un cobro que la caja no pudo cerrar (24-12-2026): con el PIN del gerente se busca la
+   * venta por su clave en el servidor y se dice qué hacer (`saleReviewDecision`). Nunca aparta, cobra ni cancela; deja
+   * un registro con quién lo hizo, qué se encontró y cuánto pasó a devolución pendiente.
+   */
+  async reviewSale(
+    data: {
+      terminalId: string;
+      clientSaleId: string;
+      managerPin?: string;
+      cashToRefund?: number;
+      cardToRefund?: number;
+    },
+    organizationId: string | undefined,
+    actorId: string
+  ) {
+    const terminal = await this.assertTerminalInOrg(data.terminalId, organizationId);
+    await this.assertManagerPin(terminal.organizationId, data.managerPin);
+    const clientSaleId = String(data.clientSaleId ?? '').trim();
+    if (!clientSaleId) throw new BadRequestException('Falta la clave de la venta');
+    const order = await this.prisma.order.findUnique({
+      where: {
+        organizationId_clientSaleId: { organizationId: terminal.organizationId, clientSaleId },
+      },
+      select: { publicId: true, status: true, totalAmount: true, currency: true },
+    });
+    const decision = saleReviewDecision(order);
+    const monto = (n: unknown) => roundMoney2(Math.max(0, Number(n) || 0));
+    await this.prisma.auditEvent.create({
+      data: {
+        action: 'POS_SALE_REVIEW',
+        entityType: 'PosSale',
+        entityId: clientSaleId,
+        organizationId: terminal.organizationId,
+        userId: actorId,
+        metadata: {
+          terminalId: terminal.id,
+          decision,
+          orderStatus: order?.status ?? null,
+          publicId: order?.publicId ?? null,
+          cashToRefund: decision === 'RELEASE' ? monto(data.cashToRefund) : 0,
+          cardToRefund: decision === 'RELEASE' ? monto(data.cardToRefund) : 0,
+        },
+      },
+    });
+    return {
+      decision,
+      publicId: order?.publicId ?? null,
+      status: order?.status ?? null,
+      totalAmount: order ? roundMoney2(Number(order.totalAmount)) : null,
+      currency: order ? String(order.currency) : null,
+    };
   }
 
   async verifyManagerPin(organizationId: string, pin: string) {

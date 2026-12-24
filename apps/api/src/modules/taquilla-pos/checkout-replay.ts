@@ -99,3 +99,25 @@ export function checkoutReplayResponse(order: CheckoutReplayOrder) {
     isComp,
   };
 }
+
+/** Qué hacer con un cobro que la caja no pudo cerrar, según la orden (o su ausencia) con esa llave. */
+export type SaleReviewDecision = 'SOLD' | 'PENDING' | 'RELEASE';
+
+/**
+ * Revisión con supervisor (24-12-2026): `SOLD` = la venta sí quedó (no se cobra otra vez); `PENDING` = el servidor aún
+ * la tiene en proceso (no se libera: podría terminar); `RELEASE` = no hay venta vigente (no existe, falló, se canceló o
+ * el servidor ya pide devolverla): la caja se libera y lo cobrado queda como devolución pendiente.
+ */
+export function saleReviewDecision(order: { status: string } | null): SaleReviewDecision {
+  if (!order) return 'RELEASE';
+  switch (order.status) {
+    case 'PENDING':
+      return 'PENDING';
+    case 'FAILED':
+    case 'CANCELLED':
+    case 'PENDING_REFUND':
+      return 'RELEASE';
+    default:
+      return 'SOLD';
+  }
+}

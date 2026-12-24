@@ -2,6 +2,18 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
+
+## 24-12-2026 ~17:40 UTC · Taquilla: revisión con PIN de supervisor y corte que no cierra con cobro pendiente (claude-code)
+
+- **Qué:** lo que pidió la revisión fría de la caja. Sin publicar (taquilla sin 10 del capataz).
+  - API `POST /taquilla/sale-review` (PIN de gerente, 8 por minuto): busca la venta por su `clientSaleId` en la organización de la terminal y contesta `SOLD` (quedó), `PENDING` (sigue en proceso) o `RELEASE` (no existe, fallida, cancelada o por devolver). Nunca cobra ni cancela; deja `AuditEvent` `POS_SALE_REVIEW` con quién, terminal, estado y montos que pasaron a devolución.
+  - API: una venta repetida (misma clave) se contesta aunque su turno ya no exista («turno borrado»); una venta nueva sin turno sigue rechazada.
+  - Caja: con un cobro sin cerrar sale el aviso con «Revisar con supervisor» → PIN → `SOLD` cierra el intento sin cobrar otra vez; `PENDING` sigue bloqueada; `RELEASE` libera y manda tarjeta y efectivo enviado a «Devuelve $X al cliente». El intento guardado solo se borra si es el de esa clave («dos pestañas»: `lib/intento-store.ts`).
+  - Corte: «Cerrar corte» y «Entregar turno» se niegan mientras haya un cobro sin cerrar en el aparato, con el motivo y el monto de la terminal.
+- **Pruebas:** jest taquilla-pos 122/122 (+8), taquilla 59/59, tsc API y taquilla limpios. Compras contra la API con Node (base `blackticket_compras`, PIN de prueba fijado solo en esa base): 38 bien, 0 mal; la que fallaba («general repetida») contaba un apartado vivo de otra prueba de la misma caja: la comprobación quedó acotada a la zona general.
+- **Adam:** «deja de hacer respaldos» (16:58Z): `desplegar.sh` ya no respalda salvo `RESPALDO=1` (a4034ed0).
+- **Pendiente:** diseño nuevo de la taquilla con capataz 10/10, luego el panel. Órdenes PENDING viejas dejan la revisión en PENDING (hay que verlas en el panel).
+
 ## 24-12-2026, 11:05 (México) · claude-code · Sin respaldos por ahora (datos de prueba)
 
 - **Adam (10:58):** «ahorita estamos en pruebas y todo es con datos de prueba deja de hacer respaldos pro el momento va».
