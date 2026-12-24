@@ -2,6 +2,12 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
+## 24-12-2026, 11:05 (México) · claude-code · Sin respaldos por ahora (datos de prueba)
+
+- **Adam (10:58):** «ahorita estamos en pruebas y todo es con datos de prueba deja de hacer respaldos pro el momento va».
+- **Hecho:** `infra/servidor/desplegar.sh` ya no vuelca la base antes de migrar salvo que se pida: `RESPALDO=1 bash infra/servidor/desplegar.sh …` lo vuelve a hacer (comprobado, como antes). Sin `RESPALDO` imprime `RESPALDO=omitido`. No se borró ningún respaldo existente. Tampoco se hacen copias en la laptop.
+- **Regla mientras dure:** si una migración borra o transforma datos, se avisa antes de publicarla. El trabajo sin guardar de otras sesiones se cuida con commits en main, no con copias.
+
 ## 24-12-2026, 11:00 (México) · claude-code · Tienda nueva publicada (c4bb0c8d) y taquilla revisada (sin publicar)
 
 - **Decisiones de Adam (tarjetas):** 10:17 «Sí, publica la tienda» (excepción a la regla del 10, solo la tienda y solo esta vez); 10:48 «Sí, bórrala y publica» (borrar la imagen vieja `blackticket:4b55293b`).

@@ -3,7 +3,7 @@
 #
 #   bash infra/servidor/desplegar.sh            # construye, sube, migra y levanta
 #   bash infra/servidor/desplegar.sh --sin-build  # reusa la imagen local del commit actual
-#   bash infra/servidor/desplegar.sh --solo-api   # respalda, migra y levanta solo la API
+#   bash infra/servidor/desplegar.sh --solo-api   # migra y levanta solo la API (RESPALDO=1: respalda antes)
 #   bash infra/servidor/desplegar.sh --resto      # con la API ya arriba: worker, tienda, panel, taquilla y portero
 #
 # Con cambios de contrato en el cobro la API va primero y las pantallas después: usa --solo-api,
@@ -22,6 +22,8 @@ SECRETOS=/c/dev/secrets/boletera/servidor
 SSH=(ssh -o ConnectTimeout=15 -i "$HOME/.ssh/id_ed25519_nexara_hetzner" -p 2222 root@5.78.215.109)
 SCP=(scp -o ConnectTimeout=15 -i "$HOME/.ssh/id_ed25519_nexara_hetzner" -P 2222)
 DESTINO=/opt/blackticket
+# Volcado de la base antes de migrar: 0 (por omisión, datos de prueba) o 1.
+RESPALDO="${RESPALDO:-0}"
 
 cd "$RAIZ"
 [[ "$(git branch --show-current)" == main ]] || { echo "solo desde main"; exit 1; }
@@ -101,12 +103,18 @@ if [ -f /opt/secrets/centumpay.env ]; then
 fi
 docker compose up -d --no-recreate postgres redis </dev/null
 # Respaldo comprobado antes de migrar: si no se puede leer completo, no se sigue.
+# Apagado por omisión mientras todo es de prueba (Adam, 24-12-2026: «estamos en pruebas y todo es con datos de prueba,
+# deja de hacer respaldos por el momento»). Para volver a hacerlo: RESPALDO=1 bash infra/servidor/desplegar.sh …
+if [ "$RESPALDO" = 1 ]; then
 mkdir -p respaldos && chmod 700 respaldos
 umask 077
 R=respaldos/blackticket-\$(date -u +%Y%m%d-%H%M)-antes-$TAG.dump
 docker exec bt-postgres sh -c 'PGPASSWORD="\$POSTGRES_PASSWORD" pg_dump -h 127.0.0.1 -U blackticket -Fc blackticket' </dev/null > "\$R"
 [ "\$(docker exec -i bt-postgres pg_restore --list < "\$R" | grep -c 'TABLE DATA')" -gt 20 ] || { echo "respaldo incompleto; no se migra"; exit 1; }
 echo "RESPALDO=\$R"
+else
+echo "RESPALDO=omitido (datos de prueba; RESPALDO=1 lo hace)"
+fi
 docker compose run --rm -T --no-deps -w /app/packages/database api pnpm exec prisma migrate deploy </dev/null
 # La API primero: si no queda sana, las pantallas siguen en la versión anterior.
 docker compose up -d --no-deps api </dev/null
