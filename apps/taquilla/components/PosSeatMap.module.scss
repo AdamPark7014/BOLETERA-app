@@ -1101,3 +1101,17 @@
 .aro {
   stroke: #f2d89a;
 }
+
+// Teléfono: «Todo» y «Vistas» se quitan (los chips ya regresan al recinto entero) y la leyenda queda sola abajo.
+@media (max-width: 720px) {
+  .vistasCaja {
+    display: none;
+  }
+}
+
+// Tablet vertical: el lienzo es angosto; «Todo» y «Vistas» se quitan para no encimarse con la leyenda.
+@media (max-width: 900px) {
+  .vistasCaja {
+    display: none;
+  }
+}

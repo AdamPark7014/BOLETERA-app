@@ -4826,3 +4826,121 @@ $champana-2: #e3cfa9;
   font-size: 16px;
   line-height: 1.35;
 }
+
+// Teléfono: el plano del recinto entero es ancho y bajo; el lienzo se ajusta a él en lugar de dejar media pantalla vacía.
+@media (max-width: 720px) {
+  .venta .saMap {
+    height: 340px;
+  }
+}
+
+@media (max-width: 720px) {
+  .venta[data-con-funcion] .sala.sala {
+    padding: 14px 0 6px;
+
+    .zc {
+      padding-left: 14px;
+    }
+  }
+
+  .venta .saMap {
+    height: 300px;
+  }
+}
+
+// Tablet vertical (panel de 300 px): la zona se lee entera, «Cobrar 1 · $X» no choca con «Enter» y la última venta va
+// en una línea.
+@media (max-width: 900px) {
+  .venta .co[data-maqueta][data-md] {
+    .mdFila {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    }
+
+    .mdZona select {
+      padding: 0 30px 0 12px;
+      background-position: right 10px center;
+      text-overflow: ellipsis;
+    }
+
+    .go kbd {
+      display: none;
+    }
+  }
+
+  .venta .co[data-maqueta] .ultimas > :first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+// Laptop baja (588 de alto, maqueta «vacío-baja»): bloque de mejor disponible compacto, total en una línea, métodos en
+// una fila de 44, dos filas de billetes y «Cambio» a la vista; la última venta se quita.
+@media (min-width: 1181px) and (max-height: 620px), (min-width: 1100px) and (max-height: 620px) {
+  .venta .co[data-maqueta][data-md] {
+    .coH {
+      padding-top: 8px;
+      padding-bottom: 4px;
+    }
+
+    .md {
+      padding-bottom: 2px;
+    }
+
+    .mdCant,
+    .mdZona select {
+      height: 44px;
+    }
+
+    .mdCant button {
+      height: 42px;
+    }
+
+    .mdAsig {
+      margin-top: 6px;
+    }
+
+    .mdPlano {
+      height: 28px;
+      margin-top: 0;
+    }
+
+    .tt {
+      padding: 8px 18px;
+
+      > span:first-child {
+        white-space: nowrap;
+      }
+
+      b {
+        font-size: 30px;
+      }
+    }
+
+    .dscBtn {
+      height: 38px;
+      min-height: 38px;
+    }
+
+    .pm button {
+      height: 44px;
+      min-height: 44px;
+    }
+
+    .rcT {
+      margin-top: 6px;
+      margin-bottom: 4px;
+    }
+
+    .bl button,
+    .bl .otro {
+      height: 40px;
+      min-height: 40px;
+    }
+
+    .ultimas {
+      display: none;
+    }
+  }
+}

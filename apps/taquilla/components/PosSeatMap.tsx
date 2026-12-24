@@ -197,20 +197,39 @@ const SeatsLayer = memo(function SeatsLayer({
 });
 
 /** Globo champaña sobre lo elegido («F · 11–12»). Se contra-escala para leerse igual con cualquier zoom. */
-function Globo({ x, y, texto, scale }: { x: number; y: number; texto: string; scale: number }) {
-  // Maqueta: píldora champaña de 32 px de alto con letra de 16 y su pico hacia lo elegido.
+function Globo({
+  x,
+  y,
+  texto,
+  scale,
+  abajo = false,
+}: {
+  x: number;
+  y: number;
+  texto: string;
+  scale: number;
+  abajo?: boolean;
+}) {
+  // Maqueta: píldora champaña de 32 px de alto con letra de 16 y su pico hacia lo elegido. `abajo`: cuando arriba
+  // taparía la caja de «Escenario» (teléfono), la píldora va debajo con el pico hacia arriba.
   const w = Math.max(60, texto.length * 7.4 + 20);
   return (
     <g
       className={styles.call}
-      transform={`translate(${x} ${y}) scale(${1 / Math.max(scale, 0.05)})`}
+      transform={`translate(${x} ${y}) scale(${1 / Math.max(scale, 0.05)})${abajo ? ' scale(1 -1)' : ''}`}
       pointerEvents="none"
     >
       <path
         d={`M${-w / 2 + 14},-40 h${w - 28} a14,14 0 0 1 0,28 h${-(w / 2 - 20)} l-6,6 l-6,-6 h${-(w / 2 - 20)} a14,14 0 0 1 0,-28 z`}
         className={styles.callBg}
       />
-      <text x={0} y={-26} textAnchor="middle" className={styles.callTx}>
+      <text
+        x={0}
+        y={abajo ? 26 : -26}
+        textAnchor="middle"
+        className={styles.callTx}
+        transform={abajo ? 'scale(1 -1)' : undefined}
+      >
         {texto}
       </text>
     </g>
@@ -452,10 +471,10 @@ export function PosSeatMap({
       maxX += R;
       minY -= R;
       maxY += R;
-      const lado = vw < 600 ? 16 : 36;
+      const lado = vw < 600 ? 8 : 36;
       // Arriba cabe la caja de «Escenario» (28 px) con su aire.
-      const arriba = vw < 600 ? 64 : 50;
-      const abajo = vw < 600 ? 56 : 84;
+      const arriba = vw < 600 ? 44 : 50;
+      const abajo = vw < 600 ? 52 : 84;
       const next = Math.min(
         (vw - lado * 2) / Math.max(maxX - minX, 40),
         (vh - arriba - abajo) / Math.max(maxY - minY, 40),
@@ -1139,7 +1158,7 @@ export function PosSeatMap({
                       ? Math.max(stage.y + (stage.depth ?? 60), primeraFilaY - R - 12 / scale)
                       : stage.y + (stage.depth ?? 60);
                     const alto = 28 / scale;
-                    const ancho = Math.min(stage.width, 200 / scale);
+                    const ancho = Math.max(Math.min(stage.width, 200 / scale), 112 / scale);
                     const cx = stage.x + stage.width / 2;
                     return (
                       <>
@@ -1497,6 +1516,8 @@ export function PosSeatMap({
                 // con el globo de lo elegido ni con la orilla del recuadro.
                 if (focusSet || scale >= 0.9) return null;
                 const vpEl = viewportRef.current;
+                // Teléfono: los nombres de 16 px taparían medio recinto; las zonas ya están en los chips de arriba.
+                if (vpEl && vpEl.clientWidth < 600) return null;
                 const puestos: { x: number; y: number; w: number }[] = [];
                 if (globo && halos.n > 0 && halos.globo) {
                   puestos.push({
@@ -1620,14 +1641,34 @@ export function PosSeatMap({
                     );
                   })
                 : null}
-              {globo && halos.n > 0 && halos.globo ? (
-                <Globo
-                  x={halos.mx}
-                  y={halos.my - (scale * R < 9 ? 7 / scale : 12)}
-                  texto={halos.globo}
-                  scale={scale}
-                />
-              ) : null}
+              {globo && halos.n > 0 && halos.globo
+                ? (() => {
+                    const sube = scale * R < 9 ? 7 / scale : 12;
+                    const k = 1 / Math.max(scale, 0.05);
+                    const w = Math.max(60, halos.globo.length * 7.4 + 20) * k;
+                    // ¿La píldora de arriba pisaría la caja de «Escenario»? Entonces va debajo de lo elegido.
+                    let abajo = false;
+                    if (stage && Number.isFinite(primeraFilaY)) {
+                      const base = Math.max(
+                        stage.y + (stage.depth ?? 60),
+                        primeraFilaY - R - 12 / scale
+                      );
+                      const ancho = Math.max(Math.min(stage.width, 200 / scale), 112 / scale);
+                      const cx = stage.x + stage.width / 2;
+                      const arriba = halos.my - sube - 40 * k;
+                      abajo = arriba < base && Math.abs(halos.mx - cx) < ancho / 2 + w / 2;
+                    }
+                    return (
+                      <Globo
+                        x={halos.mx}
+                        y={abajo ? halos.my + sube : halos.my - sube}
+                        texto={halos.globo}
+                        scale={scale}
+                        abajo={abajo}
+                      />
+                    );
+                  })()
+                : null}
             </g>
           </svg>
           {tip ? (
