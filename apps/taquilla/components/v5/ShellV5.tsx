@@ -121,8 +121,8 @@ export function ShellV5({
   setMenuOpen,
   hotkeys,
   hotkeysEnabled,
-  hints,
-  footNote,
+  hints: _hints,
+  footNote: _footNote,
   evento,
   children,
   overlay,
@@ -222,11 +222,12 @@ export function ShellV5({
           {isDoorRole ? null : (
             <>
               {turno.tone === 'ok' ? (
-                <span className={s.shift} role="status">
-                  <span className={s.shiftDot} aria-hidden="true" />
-                  {turno.text}
-                  {turno.sub ? <span className={s.shiftAt}> · {turno.sub}</span> : null}
-                </span>
+                status.online ? (
+                  <span className={s.enLinea} role="status">
+                    <i aria-hidden="true" />
+                    <span>En línea</span>
+                  </span>
+                ) : null
               ) : (
                 <Link
                   href="/corte"
@@ -259,6 +260,12 @@ export function ShellV5({
                   <b>{cashierName}</b>
                   <span>{roleLabel}</span>
                 </span>
+                <span className={s.caja}>
+                  {terminalLabel}
+                  {turno.tone === 'ok' ? (
+                    <span className={s.cajaTurno}> · {turno.text}</span>
+                  ) : null}
+                </span>
               </button>
               {menuOpen ? (
                 <>
@@ -284,6 +291,22 @@ export function ShellV5({
                         </li>
                       ))}
                     </ul>
+                    <button
+                      type="button"
+                      className={s.item}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        // Tras cerrar el menú (los atajos se apagan con él abierto).
+                        window.setTimeout(
+                          () => window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' })),
+                          60
+                        );
+                      }}
+                    >
+                      <IconoV5 id={ICONO_MENU.soporte} size={30} />
+                      <span>Atajos de teclado</span>
+                      <kbd>?</kbd>
+                    </button>
                     <div className={s.menuFoot}>
                       <span>Apariencia</span>
                       <V4Segmented<V4Theme>
@@ -342,23 +365,9 @@ export function ShellV5({
         </nav>
       )}
 
-      <footer className={s.foot}>
-        {hints.map((hint) => (
-          <span key={hint.label} className={s.hint}>
-            {hint.keys.map((k, i) => (
-              <span key={k} className={s.hintKeys}>
-                {i > 0 && hint.range ? <i aria-hidden="true">–</i> : null}
-                <kbd>{k}</kbd>
-              </span>
-            ))}
-            {hint.label}
-          </span>
-        ))}
-        <span className={s.footR}>
-          {footNote ? <span className={s.footNote}>{footNote}</span> : null}
-          <HotkeyBar hotkeys={hotkeys} enabled={hotkeysEnabled && !menuOpen} />
-        </span>
-      </footer>
+      {/* Sin barra de atajos abajo (maqueta 24-12): cada botón ya dice su tecla y la hoja completa se abre con «?»
+          o desde el menú de la caja. */}
+      <HotkeyBar hotkeys={hotkeys} enabled={hotkeysEnabled && !menuOpen} boton={false} />
       {overlay}
     </V4Root>
   );

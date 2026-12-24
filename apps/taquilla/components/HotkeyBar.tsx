@@ -11,9 +11,12 @@ import styles from './HotkeyBar.module.scss';
 export function HotkeyBar({
   hotkeys: _hotkeys,
   enabled = true,
+  boton = true,
 }: {
   hotkeys: Hotkey[];
   enabled?: boolean;
+  /** Sin el botón «?» visible: la hoja se abre con la tecla ? o desde el menú de la caja. */
+  boton?: boolean;
 }) {
   const [helpOpen, setHelpOpen] = useState(false);
 
@@ -49,16 +52,18 @@ export function HotkeyBar({
 
   return (
     <>
-      <button
-        type="button"
-        className={styles.helpButton}
-        aria-label="Atajos de teclado"
-        aria-expanded={helpOpen}
-        title="Atajos de teclado (?)"
-        onClick={() => setHelpOpen((v) => !v)}
-      >
-        ?
-      </button>
+      {boton ? (
+        <button
+          type="button"
+          className={styles.helpButton}
+          aria-label="Atajos de teclado"
+          aria-expanded={helpOpen}
+          title="Atajos de teclado (?)"
+          onClick={() => setHelpOpen((v) => !v)}
+        >
+          ?
+        </button>
+      ) : null}
 
       {helpOpen ? (
         <div

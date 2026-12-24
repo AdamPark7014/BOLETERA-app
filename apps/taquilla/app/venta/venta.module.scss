@@ -3339,3 +3339,596 @@ $champana-2: #e3cfa9;
     }
   }
 }
+
+// ---------------------------------------------------------------- maqueta 24-12 tal cual (venta)
+// Plano de orilla a orilla sobre negro con luz arriba, cobro de 380 px a la derecha (340 hasta 1240), y con una zona
+// abierta la pastilla «‹ Todo el recinto · VIP · 407 libres · $1.00» arriba a la izquierda en lugar de las zonas.
+
+@media (min-width: 1181px) {
+  .venta {
+    --co-ancho: 380px;
+  }
+
+  .venta[data-con-funcion] .sala {
+    background: radial-gradient(120% 90% at 50% 0%, #141418 0, #0b0b0d 70%);
+  }
+}
+
+@media (min-width: 1181px) and (max-width: 1240px) {
+  .venta {
+    --co-ancho: 340px;
+  }
+}
+
+.sala[data-miga] {
+  padding: 0;
+  gap: 0;
+
+  > .saH {
+    display: none;
+  }
+}
+
+.miga {
+  position: absolute;
+  left: 16px;
+  top: 14px;
+  z-index: 5;
+  max-width: calc(100% - 96px);
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px 0 10px;
+  border-radius: 999px;
+  border: 1px solid #26262c;
+  background: #131316;
+  color: #a9a59d;
+  font: 500 16px var(--v4-f-text);
+  white-space: nowrap;
+  cursor: pointer;
+
+  b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #f4f2ee;
+    font-weight: 600;
+  }
+
+  &:hover {
+    background: #1a1a1e;
+    color: #f4f2ee;
+  }
+
+  &:active {
+    background: #222227;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #f0d79c;
+    outline-offset: 2px;
+  }
+}
+
+.migaV {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+@media (max-width: 720px) {
+  .miga {
+    left: 10px;
+    top: 10px;
+    max-width: calc(100% - 76px);
+    gap: 8px;
+  }
+}
+
+// ---------------------------------------------------------------- maqueta 24-12 tal cual (cobro)
+// «Esta venta · 2 boletos», un renglón por asiento, total con cargos e IVA, descuento en una línea, cuatro formas de
+// pago de 56 px, «Recibe» con seis montos en 3×2 y «Cambio» en una línea, la última venta y «Cobrar» de 64 px.
+
+.venta .co[data-maqueta] {
+  background: #131316;
+  color: #f4f2ee;
+
+  .coScroll {
+    padding: 0;
+  }
+
+  .coH {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 14px 18px 4px;
+
+    h2 {
+      margin: 0;
+      font: 550 16px var(--v4-f-text);
+      letter-spacing: 0.01em;
+      color: #a9a59d;
+    }
+  }
+
+  .nomBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    height: 36px;
+    max-width: 50%;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: #a9a59d;
+    font: 500 16px var(--v4-f-text);
+    cursor: pointer;
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &:hover {
+      background: #1a1a1e;
+      color: #f4f2ee;
+    }
+  }
+
+  .nomOn {
+    color: #f0d79c;
+  }
+
+  .lns {
+    padding: 0 18px 10px;
+    border-bottom: 1px solid #26262c;
+  }
+
+  .ln,
+  .lnAs {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 0;
+    line-height: 1.25;
+    border: 0;
+    font-size: 18px;
+
+    > span:first-child {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-weight: 500;
+
+      small {
+        display: block;
+        font-size: 16px;
+        color: #a9a59d;
+      }
+    }
+
+    > span:nth-child(2) {
+      flex: none;
+      font-weight: 500;
+    }
+  }
+
+  .quitar {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin-right: -10px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #a9a59d;
+    cursor: pointer;
+
+    &:hover {
+      background: #1a1a1e;
+      color: #f4f2ee;
+    }
+  }
+
+  .soltar {
+    margin-top: 4px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #f0d79c;
+    font: 600 16px var(--v4-f-text);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .tt {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    padding: 14px 18px;
+    border: 0;
+    border-bottom: 1px solid #26262c;
+    border-radius: 0;
+    background: transparent;
+
+    span {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 16px;
+      color: #a9a59d;
+    }
+
+    b {
+      flex: none;
+      overflow: visible;
+      white-space: nowrap;
+      font: 780 34px/1 var(--v4-f-text);
+      letter-spacing: -0.02em;
+      color: #f4f2ee;
+
+      &[data-cifra='l'] {
+        font-size: 30px;
+      }
+
+      &[data-cifra='xl'],
+      &[data-cifra='xxl'] {
+        font-size: 26px;
+      }
+    }
+  }
+
+  .dsc {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border-bottom: 1px solid #26262c;
+  }
+
+  .dscBtn {
+    width: 100%;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: #a9a59d;
+    font: 500 16px var(--v4-f-text);
+    cursor: pointer;
+
+    span {
+      flex: 1 1 auto;
+      text-align: left;
+    }
+
+    small {
+      font-size: 16px;
+      color: #8b877f;
+    }
+
+    &:hover {
+      background: #1a1a1e;
+      color: #f4f2ee;
+    }
+  }
+
+  .pm {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 0;
+    padding: 14px 18px 6px;
+
+    button {
+      height: 56px;
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      border: 1px solid #26262c;
+      border-radius: 14px;
+      background: #1a1a1e;
+      color: #f4f2ee;
+      font: 600 18px var(--v4-f-text);
+      box-shadow: none;
+
+      &[aria-checked='true'] {
+        border-color: #d8b46a;
+        background: rgba(216, 180, 106, 0.1);
+        color: #f0d79c;
+      }
+    }
+
+    .k {
+      min-width: 0;
+      height: auto;
+      padding: 2px 6px;
+      border: 1px solid #26262c;
+      border-radius: 6px;
+      background: transparent;
+      color: #a9a59d;
+      font: 500 16px var(--v4-f-text);
+    }
+  }
+
+  .rcH {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 18px 8px;
+
+    h3 {
+      margin: 0;
+      font: 550 16px var(--v4-f-text);
+      color: #a9a59d;
+    }
+
+    input {
+      width: 150px;
+      height: 40px;
+      padding: 0 12px;
+      border: 1px solid #26262c;
+      border-radius: 10px;
+      background: #0b0b0d;
+      color: #f4f2ee;
+      font: 600 18px var(--v4-f-text);
+      text-align: right;
+
+      &::placeholder {
+        color: #8b877f;
+        font-weight: 500;
+        font-size: 16px;
+      }
+
+      &:focus-visible {
+        outline: 2px solid #f0d79c;
+        outline-offset: 1px;
+      }
+    }
+  }
+
+  .bl {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 0;
+    padding: 0 18px;
+
+    button {
+      height: 48px;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 0;
+      border: 1px solid #26262c;
+      border-radius: 12px;
+      background: transparent;
+      color: #f4f2ee;
+      font: 600 18px var(--v4-f-text);
+
+      small {
+        display: none;
+      }
+
+      &[aria-pressed='true'] {
+        border-color: #d8b46a;
+        background: rgba(216, 180, 106, 0.1);
+        color: #f0d79c;
+      }
+
+      &:hover {
+        background: #1a1a1e;
+      }
+    }
+  }
+
+  .cambioL {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 12px 20px 0;
+    font-size: 18px;
+
+    b {
+      font: 700 22px var(--v4-f-text);
+    }
+  }
+
+  .cambioFalta b {
+    color: #f0a36b;
+  }
+
+  .ultimas {
+    margin-top: auto;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 18px 0;
+    font-size: 16px;
+    color: #a9a59d;
+
+    a {
+      flex: none;
+      color: #a9a59d;
+      text-decoration: none;
+
+      &:hover {
+        color: #f4f2ee;
+      }
+    }
+  }
+
+  .go {
+    padding: 14px 18px 18px;
+    border-top: 0;
+    background: transparent;
+  }
+
+  .cobrar {
+    height: 64px;
+    min-height: 64px;
+    gap: 10px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #f0d79c, #d8b46a);
+    color: #1a1306;
+    font: 750 20px var(--v4-f-text);
+    box-shadow: none;
+
+    kbd {
+      padding: 2px 7px;
+      border: 1px solid rgba(26, 19, 6, 0.35);
+      border-radius: 6px;
+      background: transparent;
+      color: #1a1306;
+      font: 600 16px var(--v4-f-text);
+    }
+
+    &:disabled {
+      background: #1a1a1e;
+      border: 1px solid #26262c;
+      color: #8b877f;
+
+      kbd {
+        border-color: #26262c;
+        color: #8b877f;
+      }
+    }
+  }
+}
+
+.venta[data-con-funcion] .co[data-maqueta] {
+  border-left: 1px solid #26262c;
+}
+
+// Pantalla baja (laptop chica de 680 o menos): mismo ajuste que la maqueta (`max-height: 680px`).
+@media (min-width: 1181px) and (max-height: 680px) {
+  .venta .co[data-maqueta] {
+    .coH {
+      padding-top: 10px;
+    }
+
+    .ln,
+    .lnAs {
+      padding: 2px 0;
+    }
+
+    .tt {
+      padding: 10px 18px;
+
+      b {
+        font-size: 30px;
+      }
+    }
+
+    .dscBtn {
+      height: 44px;
+    }
+
+    .pm {
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 10px 18px 4px;
+
+      button {
+        height: 48px;
+        min-height: 48px;
+        justify-content: center;
+        padding: 0;
+        font-size: 16px;
+      }
+
+      .k {
+        display: none;
+      }
+    }
+
+    .rcH {
+      padding: 6px 18px;
+    }
+
+    .bl {
+      gap: 6px;
+
+      button {
+        height: 44px;
+        min-height: 44px;
+      }
+    }
+
+    .cambioL {
+      padding-top: 8px;
+    }
+
+    .ultimas {
+      display: none;
+    }
+
+    .go {
+      padding: 10px 18px 12px;
+    }
+
+    .cobrar {
+      height: 56px;
+      min-height: 56px;
+      font-size: 18px;
+    }
+  }
+}
+
+// Laptop de 768: un poco menos de aire para que quepa también la última venta (como la maqueta).
+@media (min-width: 1181px) and (max-height: 800px) {
+  .venta .co[data-maqueta] {
+    .coH {
+      padding: 10px 18px 0;
+    }
+
+    .tt {
+      padding: 10px 18px;
+    }
+
+    .dscBtn {
+      height: 44px;
+    }
+
+    .pm {
+      padding-top: 12px;
+    }
+
+    .rcH {
+      padding: 4px 18px 6px;
+
+      input {
+        height: 36px;
+      }
+    }
+
+    .cambioL {
+      padding-top: 8px;
+    }
+
+    .ultimas {
+      padding-top: 6px;
+    }
+
+    .go {
+      padding: 10px 18px 14px;
+    }
+  }
+}

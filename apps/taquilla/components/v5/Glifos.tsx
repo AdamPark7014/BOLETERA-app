@@ -7,6 +7,7 @@ import type { CSSProperties } from 'react';
 const TRAZOS = {
   mas: 'M12 5v14M5 12h14',
   menos: 'M5 12h14',
+  atras: 'M15 6l-6 6 6 6',
   borrar: 'M20 5H9l-6 7 6 7h11a1 1 0 001-1V6a1 1 0 00-1-1zM13 9.5l5 5M18 9.5l-5 5',
   cerrar: 'M6 6l12 12M18 6L6 18',
   sol: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4',

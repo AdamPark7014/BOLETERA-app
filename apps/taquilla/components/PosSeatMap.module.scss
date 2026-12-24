@@ -755,3 +755,232 @@
 .stageTx {
   fill: #b8b4ab;
 }
+
+// ---------------------------------------------------------------- maqueta 24-12 tal cual (zona abierta)
+// Butacas redondas de color liso, elegida en blanco con aro dorado, vendidas grafito con ×, zoom + y − de 44 px
+// arriba a la derecha y la leyenda sobre el plano abajo a la izquierda.
+
+@for $i from 0 through e.$escalones - 1 {
+  .t#{$i} {
+    fill: e.tono($i);
+  }
+}
+
+.dim {
+  opacity: 0.28;
+}
+
+.sel {
+  fill: #ffffff;
+  stroke: #f0d79c;
+  stroke-width: 3.4;
+  filter: none;
+}
+
+.off {
+  fill: #3a3a40;
+}
+
+.cruz {
+  stroke: #8b877f;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.num {
+  fill: rgba(26, 19, 6, 0.78);
+  font-weight: 600;
+}
+
+.numSel {
+  fill: #0b0b0d;
+  font-weight: 700;
+}
+
+.rowTx {
+  fill: #f0d79c;
+  font-weight: 700;
+}
+
+.pastilla {
+  fill: rgba(11, 11, 13, 0.82);
+}
+
+.pastillaTx {
+  font-family: var(--v4-f-text, system-ui);
+  font-weight: 600;
+  fill: #f4f2ee;
+}
+
+.wrap {
+  position: relative;
+}
+
+.mapShell {
+  border-radius: 0;
+}
+
+.zoom {
+  top: 14px;
+  right: 14px;
+  bottom: auto;
+  gap: 0;
+  padding: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #26262c;
+  background: #131316;
+  backdrop-filter: none;
+
+  button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    border-radius: 0;
+    background: transparent;
+    font-size: 20px;
+    font-weight: 500;
+    color: #f4f2ee;
+
+    & + button {
+      border-top: 1px solid #26262c;
+    }
+
+    &:hover {
+      background: #1a1a1e;
+    }
+
+    &:active {
+      background: #222227;
+    }
+  }
+}
+
+.vistasCaja {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+
+  button {
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid #26262c;
+    background: #131316;
+    color: #f4f2ee;
+    font: 600 16px var(--v4-f-text, system-ui);
+    cursor: pointer;
+
+    &:hover {
+      background: #1a1a1e;
+    }
+
+    &:active {
+      background: #222227;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #f0d79c;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.foot {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  z-index: 3;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(11, 11, 13, 0.8);
+  font-size: 16px;
+  color: #a9a59d;
+  pointer-events: none;
+}
+
+.legend {
+  gap: 16px;
+
+  > span {
+    gap: 6px;
+  }
+
+  i {
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+  }
+}
+
+.lgLibre {
+  background: #d8b46a;
+}
+
+.lgOcupado {
+  background: #3a3a40;
+}
+
+.lgElegido {
+  background: #ffffff;
+  box-shadow: 0 0 0 2px #d8b46a;
+}
+
+// Pantalla táctil: + y − se quedan (los revisores no encontraban cómo acercar sin dos dedos).
+@media (pointer: coarse) {
+  .zoom button:nth-child(1),
+  .zoom button:nth-child(2) {
+    display: grid;
+  }
+}
+
+@media (max-width: 720px) {
+  .zoom {
+    top: 10px;
+    right: 10px;
+    bottom: auto;
+    flex-direction: column;
+
+    button:nth-child(1),
+    button:nth-child(2) {
+      display: grid;
+    }
+  }
+
+  .vistasCaja {
+    right: 10px;
+    bottom: 10px;
+  }
+
+  .foot {
+    left: 10px;
+    bottom: 10px;
+    gap: 12px;
+    padding: 6px 10px;
+    font-size: 16px;
+
+    .liveOff {
+      display: none;
+    }
+  }
+}
+
+@media (max-width: 720px) {
+  .lgMas {
+    display: none;
+  }
+
+  .foot {
+    white-space: nowrap;
+  }
+}
+
+// «Vendido, con ×»: la coma va pegada (el hueco de la leyenda separa piezas, no palabras).
+.lgMas {
+  margin-left: -6px;
+}

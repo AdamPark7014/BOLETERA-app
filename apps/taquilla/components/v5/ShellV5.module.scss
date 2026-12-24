@@ -905,3 +905,254 @@
     display: none;
   }
 }
+
+// ---------------------------------------------------------------- maqueta 24-12 tal cual (barra de 60 px)
+// Una sola barra: logo, función en una línea, Buscar F3 · Entregar F4 · Corte en texto, «● En línea» y la caja con
+// su turno (abre el menú). Sin barra de atajos abajo.
+
+.app.app {
+  grid-template-rows: 60px minmax(0, 1fr);
+}
+
+.app .top {
+  gap: 12px;
+  padding: 0 16px;
+  background: #0e0e11;
+  border-bottom-color: #26262c;
+}
+
+.app[data-v4-theme='light'] .top {
+  background: var(--v4-card);
+  border-bottom-color: var(--v4-line);
+}
+
+.app.app .evt {
+  flex: 0 1 auto;
+  max-width: 640px;
+  height: 44px;
+  min-height: 44px;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin-left: 6px;
+  padding: 0 14px;
+  border-radius: 12px;
+  position: static;
+
+  b {
+    flex: none;
+    max-width: none;
+    white-space: nowrap;
+    font-size: 18px;
+    font-weight: 650;
+  }
+
+  > span:not(.srOnly) {
+    display: block;
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 16px;
+  }
+
+  > .evtLugar {
+    display: block;
+
+    &::before {
+      content: '· ';
+    }
+  }
+
+  svg {
+    position: static;
+    margin: 0;
+    flex: none;
+  }
+}
+
+// Buscar y Entregar: ícono, palabra y tecla, sin caja (maqueta «Buscar F3»).
+.app.app .find {
+  position: static;
+  flex: none;
+  width: auto;
+  min-width: 44px;
+  max-width: none;
+  height: 44px;
+  gap: 8px;
+  margin-left: 0;
+  padding: 0 10px;
+  border-radius: 10px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--v4-tx-3);
+  font-size: 16px;
+
+  &:hover {
+    background: var(--v4-card-2);
+    color: var(--v4-tx);
+  }
+
+  &:active {
+    background: var(--v4-sunk);
+  }
+
+  > span:not(.srOnly) {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
+  kbd {
+    display: inline-block;
+    margin-left: 0;
+    padding: 1px 6px;
+    border-radius: 6px;
+    border: 1px solid var(--v4-line);
+    background: transparent;
+    color: var(--v4-tx-3);
+    font: 500 16px var(--v4-f-text);
+  }
+}
+
+.app.app :not(.find) + .find {
+  margin-left: auto;
+}
+
+.app.app .right {
+  flex: none;
+  margin-left: 0;
+  gap: 12px;
+}
+
+.app.app .cut {
+  height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--v4-tx-3);
+  font-weight: 500;
+  font-size: 16px;
+
+  &:hover {
+    background: var(--v4-card-2);
+    color: var(--v4-tx);
+  }
+}
+
+.app.app .cutMas {
+  display: none;
+}
+
+.enLinea {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-size: 16px;
+  color: var(--v4-tx-3);
+
+  i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3fb37f;
+  }
+}
+
+// La caja con su turno es el botón del menú.
+.app.app .seller {
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--v4-line);
+  border-radius: 12px;
+
+  > :first-child,
+  .sellerText {
+    display: none;
+  }
+
+  &:active {
+    background: var(--v4-sunk);
+  }
+}
+
+.caja {
+  white-space: nowrap;
+  font-size: 16px;
+  color: var(--v4-tx);
+}
+
+// Hasta 1300 se quitan las palabras de Buscar y Entregar (queda ícono y tecla); hasta 1240, «En línea».
+@media (max-width: 1300px) {
+  .app.app .find > span:not(.srOnly) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+// Sin lugar para todo: el recinto se quita entero antes de cortar la fecha.
+@media (max-width: 1500px) {
+  .app.app .evt > span.evtLugar {
+    display: none;
+  }
+}
+
+@media (max-width: 1240px) {
+  .enLinea span {
+    display: none;
+  }
+
+  .app.app .evt > span:not(.srOnly) {
+    max-width: 220px;
+  }
+}
+
+@media (max-width: 1180px) {
+  .app.app .evt > .evtLugar {
+    display: none;
+  }
+
+  .app.app .find kbd,
+  .cajaTurno {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .app.app .evt > span:not(.srOnly) {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .app.app {
+    grid-template-rows: 56px auto;
+  }
+
+  .app.app .find,
+  .app.app .cut,
+  .enLinea {
+    display: none;
+  }
+
+  .app.app .seller {
+    padding: 0;
+    border: 0;
+
+    > :first-child {
+      display: inline-flex;
+    }
+  }
+
+  .caja {
+    display: none;
+  }
+}

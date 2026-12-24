@@ -32,6 +32,10 @@ type HeatMode = 'off' | 'price' | 'view';
 
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 9;
+/** Radio de la butaca: 0.48 del paso entre butacas (22 unidades en los recintos sembrados), como la maqueta. */
+const R = 10.5;
+/** Las de otras zonas, con una zona abierta: chicas y tenues. */
+const R_OTRA = R * 0.55;
 
 /** Sólo AVAILABLE se puede vender. Todo lo demás (SOLD, USED, TRANSFERRED,
  *  RESOLD, REFUNDED, EXPIRED) es lugar ocupado desde la ventanilla. */
@@ -135,7 +139,11 @@ const SeatsLayer = memo(function SeatsLayer({
         if (picked) cls = CLS.sel;
         else if (s.blocked) cls = CLS.blocked;
         else if (st === 'held') cls = CLS.held;
-        else if (!sellable) cls = CLS.off;
+        else if (!sellable)
+          cls =
+            focusSet != null && !(s.offerId && focusSet.has(s.offerId))
+              ? `${CLS.off} ${styles.dim}`
+              : CLS.off;
         else if (heatMode === 'price' && price > 0 && priceRange.max > 0) {
           cls = CLS.heat;
           fill = priceHeatColor(price, priceRange.min, priceRange.max);
@@ -146,6 +154,8 @@ const SeatsLayer = memo(function SeatsLayer({
           const dimmed = focusSet != null && !(s.offerId && focusSet.has(s.offerId));
           cls = dimmed ? CLS.dim[s.tier]! : CLS.free[s.tier]!;
         }
+        const otra = focusSet != null && !picked && !(s.offerId && focusSet.has(s.offerId));
+        const r = otra ? R_OTRA : R;
         return (
           <rect
             key={s.id}
@@ -153,11 +163,11 @@ const SeatsLayer = memo(function SeatsLayer({
             className={overBudget ? `${cls} ${styles.dim}` : cls}
             style={fill ? { fill } : undefined}
             transform={s.transform}
-            x={-7}
-            y={-6}
-            width={14}
-            height={12}
-            rx={2.4}
+            x={-r}
+            y={-r}
+            width={r * 2}
+            height={r * 2}
+            rx={r}
             tabIndex={disabled ? -1 : 0}
             role="button"
             aria-label={s.label}
@@ -198,6 +208,7 @@ export function PosSeatMap({
   offers = [],
   focusOfferIds = null,
   focusKey = '',
+  globo = true,
 }: {
   eventId: string;
   mapData: PosMapData | null;
@@ -211,6 +222,8 @@ export function PosSeatMap({
    */
   focusOfferIds?: string[] | null;
   focusKey?: string;
+  /** Globo «Fila A · 3 y 4» sobre lo elegido. En la venta por butaca la maqueta no lo lleva: lo dice el panel. */
+  globo?: boolean;
 }) {
   const [statusBySeat, setStatusBySeat] = useState<Record<string, string>>({});
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
@@ -384,13 +397,35 @@ export function PosSeatMap({
         maxX = Math.max(maxX, st.x + (st.width ?? 0));
         minY = Math.min(minY, st.y + (st.depth ?? 0) - 90);
       }
-      const pad = only ? 26 : 22;
-      const w = Math.max(maxX - minX + pad * 2, 40);
-      const h = Math.max(maxY - minY + pad * 2, 40);
       const vw = el.clientWidth;
       const vh = el.clientHeight;
       if (vw <= 0 || vh <= 0) return;
-      const next = Math.min(vw / w, vh / h, only ? 5 : 4);
+      if (only && use.length) {
+        // Zona abierta (maqueta 24-12): 8 % de aire a los lados para las letras de fila, la orilla de arriba libre
+        // para la miga y el zoom, y la de abajo para la leyenda.
+        const ex = (maxX - minX) * 0.08;
+        minX -= ex;
+        maxX += ex;
+        minY -= 70;
+        maxY += 90;
+        const izq = vw < 600 ? 20 : 60;
+        const arriba = vw < 600 ? 64 : 70;
+        const abajo = 56;
+        const next = Math.min(
+          (vw - izq * 2) / Math.max(maxX - minX, 40),
+          (vh - arriba - abajo) / Math.max(maxY - minY, 40),
+          5
+        );
+        setAnimar(animate);
+        setScale(next);
+        setTx((vw - (maxX - minX) * next) / 2 - minX * next);
+        setTy(arriba - minY * next);
+        return;
+      }
+      const pad = 22;
+      const w = Math.max(maxX - minX + pad * 2, 40);
+      const h = Math.max(maxY - minY + pad * 2, 40);
+      const next = Math.min(vw / w, vh / h, 4);
       setAnimar(animate);
       setScale(next);
       setTx(vw / 2 - ((minX + maxX) / 2) * next);
@@ -698,26 +733,63 @@ export function PosSeatMap({
   }
 
   // Letras de fila: la primera butaca de cada fila de cada sección, apenas hacia afuera.
+  // Letra de fila a los dos lados de cada fila (maqueta): se pone afuera de la primera y la última butaca, en la
+  // dirección de la fila. `d` es cuánto se separa, en unidades, y se calcula al pintar según el zoom.
   const rowLabels = useMemo(() => {
-    const first = new Map<string, { seat: SeatView; n: number }>();
+    const filas = new Map<string, { seat: SeatView; n: number }[]>();
     for (const s of seats) {
       if (!s.row) continue;
       const m = /(\d+)\D*$/.exec(s.label);
-      const n = m ? parseInt(m[1]!, 10) : Number.MAX_SAFE_INTEGER;
+      const n = m ? parseInt(m[1]!, 10) : 0;
       const key = `${s.sectionId}|${s.row}`;
-      const cur = first.get(key);
-      if (!cur || n < cur.n) first.set(key, { seat: s, n });
+      const lista = filas.get(key);
+      if (lista) lista.push({ seat: s, n });
+      else filas.set(key, [{ seat: s, n }]);
     }
-    return [...first.values()].map(({ seat }) => {
-      const r = (seat.rotation * Math.PI) / 180;
-      return {
-        key: `${seat.sectionId}|${seat.row}`,
-        row: seat.row!,
-        levelId: seat.levelId,
-        x: seat.x - 13 * Math.cos(r),
-        y: seat.y - 13 * Math.sin(r),
-      };
-    });
+    const out: {
+      key: string;
+      fila: string;
+      row: string;
+      levelId?: string;
+      offerId?: string;
+      x: number;
+      y: number;
+      ux: number;
+      uy: number;
+    }[] = [];
+    for (const [key, lista] of filas) {
+      lista.sort((a, b) => a.n - b.n);
+      const extremos: [SeatView, SeatView | undefined, string][] = [
+        [lista[0]!.seat, lista[1]?.seat, 'a'],
+        [lista[lista.length - 1]!.seat, lista[lista.length - 2]?.seat, 'b'],
+      ];
+      for (const [e, vecino, lado] of extremos) {
+        let ux = 0;
+        let uy = 0;
+        if (vecino && vecino !== e) {
+          const d = Math.hypot(e.x - vecino.x, e.y - vecino.y) || 1;
+          ux = (e.x - vecino.x) / d;
+          uy = (e.y - vecino.y) / d;
+        } else {
+          const r = (e.rotation * Math.PI) / 180;
+          ux = lado === 'a' ? -Math.cos(r) : Math.cos(r);
+          uy = lado === 'a' ? -Math.sin(r) : Math.sin(r);
+        }
+        out.push({
+          key: `${key}|${lado}`,
+          fila: key,
+          row: e.row!,
+          levelId: e.levelId,
+          offerId: e.offerId,
+          x: e.x,
+          y: e.y,
+          ux,
+          uy,
+        });
+        if (lista.length === 1) break;
+      }
+    }
+    return out;
   }, [seats]);
   // «sección|fila» de lo elegido: solo esas letras se destacan (una «B» suelta de otra sección sería ruido).
   const selectedRows = useMemo(() => {
@@ -969,22 +1041,22 @@ export function PosSeatMap({
             <button type="button" onClick={() => zoomBy(1 / 1.4)} aria-label="Alejar">
               <Glifo nombre="menos" size={18} />
             </button>
-            <button
-              type="button"
-              onClick={() => fit(focusSet, true)}
-              aria-label="Ver todo el plano"
-            >
-              Todo
-            </button>
-            <button
-              type="button"
-              className={styles.vistas}
-              aria-expanded={opciones}
-              onClick={() => setOpciones((v) => !v)}
-            >
-              Vistas
-            </button>
           </div>
+          {focusSet ? null : (
+            <div className={styles.vistasCaja}>
+              <button type="button" onClick={() => fit(null, true)} aria-label="Ver todo el plano">
+                Todo
+              </button>
+              <button
+                type="button"
+                className={styles.vistas}
+                aria-expanded={opciones}
+                onClick={() => setOpciones((v) => !v)}
+              >
+                Vistas
+              </button>
+            </div>
+          )}
           <svg
             className={styles.map}
             role="group"
@@ -1251,7 +1323,7 @@ export function PosSeatMap({
               </g>
 
               {/* Número en cada butaca cuando ya se ve grande (como en la maqueta): 16 px en pantalla, solo lo visible. */}
-              {scale >= 2
+              {(focusSet ? scale * R * 2 >= 13 : scale >= 2)
                 ? (() => {
                     const el = viewportRef.current;
                     const vw = el?.clientWidth ?? 0;
@@ -1265,11 +1337,26 @@ export function PosSeatMap({
                       if (out.length > 600) break;
                       if (st.x < x0 || st.x > x1 || st.y < y0 || st.y > y1) continue;
                       if (levelFilter !== 'ALL' && (st.levelId ?? '') !== levelFilter) continue;
+                      if (focusSet && !(st.offerId && focusSet.has(st.offerId))) continue;
                       const m = /(\d+)\D*$/.exec(st.label);
                       if (!m) continue;
                       const on = selectedSet.has(st.id);
                       const libre =
                         isSellable(statusBySeat[st.id]) && statusBySeat[st.id] !== 'held';
+                      if (!libre && !on) {
+                        // Vendida: una × gris en lugar del número (maqueta «Vendido, con ×»).
+                        const k = R * 0.42;
+                        out.push(
+                          <path
+                            key={st.id}
+                            d={`M${st.x - k},${st.y - k}L${st.x + k},${st.y + k}M${st.x + k},${st.y - k}L${st.x - k},${st.y + k}`}
+                            className={styles.cruz}
+                            strokeWidth={Math.max(1.4 / scale, R * 0.16)}
+                            pointerEvents="none"
+                          />
+                        );
+                        continue;
+                      }
                       out.push(
                         <text
                           key={st.id}
@@ -1277,7 +1364,7 @@ export function PosSeatMap({
                           y={st.y}
                           textAnchor="middle"
                           dominantBaseline="central"
-                          fontSize={8}
+                          fontSize={Math.max(8 / scale, R * 0.95)}
                           className={on ? styles.numSel : libre ? styles.num : styles.numOff}
                           pointerEvents="none"
                         >
@@ -1289,7 +1376,7 @@ export function PosSeatMap({
                   })()
                 : null}
 
-              {halos.rects.map((h) => (
+              {(focusSet ? [] : halos.rects).map((h) => (
                 <rect
                   key={h.key}
                   className={styles.halo}
@@ -1304,7 +1391,61 @@ export function PosSeatMap({
               ))}
 
               {/* Nombres de sección: con el recinto entero se ven los de cada bloque; al acercar, las filas. */}
+              {focusSet
+                ? map.sections.map((sec) => {
+                    if (!sec.seats.length) return null;
+                    if (levelFilter !== 'ALL' && (sec.levelId ?? '') !== levelFilter) return null;
+                    const oferta = seatById.get(sec.seats[0]!.id)?.offerId;
+                    if (oferta && focusSet.has(oferta)) return null;
+                    let ax = 0;
+                    let ay = 0;
+                    for (const st of sec.seats) {
+                      ax += st.x;
+                      ay += st.y;
+                    }
+                    ax /= sec.seats.length;
+                    ay /= sec.seats.length;
+                    const vpEl = viewportRef.current;
+                    const ancho = sec.name.length * 8.6 + 20;
+                    if (vpEl) {
+                      const sx = ax * scale + tx;
+                      const sy = ay * scale + ty;
+                      if (
+                        sx - ancho / 2 < 8 ||
+                        sx + ancho / 2 > vpEl.clientWidth - 8 ||
+                        sy < 74 ||
+                        sy > vpEl.clientHeight - 64
+                      )
+                        return null;
+                    }
+                    return (
+                      <g
+                        key={sec.id}
+                        transform={`translate(${ax} ${ay}) scale(${1 / scale})`}
+                        pointerEvents="none"
+                      >
+                        <rect
+                          x={-ancho / 2}
+                          y={-14}
+                          width={ancho}
+                          height={28}
+                          rx={14}
+                          className={styles.pastilla}
+                        />
+                        <text
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          className={styles.pastillaTx}
+                          fontSize={16}
+                        >
+                          {sec.name}
+                        </text>
+                      </g>
+                    );
+                  })
+                : null}
               {map.sections.map((sec) => {
+                if (focusSet) return null;
                 if (!sec.seats.length) return null;
                 if (levelFilter !== 'ALL' && (sec.levelId ?? '') !== levelFilter) return null;
                 let minX = Infinity;
@@ -1363,17 +1504,22 @@ export function PosSeatMap({
               {/* Letras de fila: todas cuando cada fila ocupa lo bastante en pantalla; si no, solo las de lo elegido. */}
               {rowLabels.map((r) => {
                 if (levelFilter !== 'ALL' && (r.levelId ?? '') !== levelFilter) return null;
-                const on = selectedRows.has(r.key);
-                if (!on && scale < 0.9) return null;
+                const on = selectedRows.has(r.fila);
+                const enFoco = focusSet ? Boolean(r.offerId && focusSet.has(r.offerId)) : null;
+                // Con una zona abierta: todas las letras de esa zona y ninguna de las demás.
+                if (enFoco === false) return null;
+                if (enFoco == null && !on && scale < 0.9) return null;
+                if (enFoco && scale * R * 2 < 9) return null;
+                const d = R + 14 / scale;
                 return (
                   <text
                     key={r.key}
-                    x={r.x}
-                    y={r.y}
+                    x={r.x + r.ux * d}
+                    y={r.y + r.uy * d}
                     textAnchor="middle"
                     dominantBaseline="central"
                     className={on ? `${styles.rowTx} ${styles.rowOn}` : styles.rowTx}
-                    fontSize={(on ? 17 : 15) / scale}
+                    fontSize={16 / scale}
                     pointerEvents="none"
                   >
                     {r.row}
@@ -1381,7 +1527,7 @@ export function PosSeatMap({
                 );
               })}
 
-              {halos.n > 0 && halos.globo ? (
+              {globo && halos.n > 0 && halos.globo ? (
                 <Globo x={halos.mx} y={halos.my - 12} texto={halos.globo} scale={scale} />
               ) : null}
             </g>
@@ -1398,35 +1544,30 @@ export function PosSeatMap({
         </div>
       )}
 
-      <div className={styles.foot}>
-        <span className={styles.legend} aria-hidden="true">
-          <span>
-            <i className={styles.lgLibre} />
-            Libre
+      {view3d ? null : (
+        <div className={styles.foot}>
+          <span className={styles.legend}>
+            <span>
+              <i className={styles.lgLibre} aria-hidden="true" />
+              Libre
+            </span>
+            <span>
+              <i className={styles.lgOcupado} aria-hidden="true" />
+              Vendido<span className={styles.lgMas}>, con ×</span>
+            </span>
+            <span>
+              <i className={styles.lgElegido} aria-hidden="true" />
+              En esta venta
+            </span>
           </span>
-          <span>
-            <i className={styles.lgOcupado} />
-            Ocupado
-          </span>
-          <span>
-            <i className={styles.lgElegido} />
-            Elegido
-          </span>
-        </span>
-        <span>
-          <b>{formatNumber(counts.available, 0)}</b> libres
-          {counts.held ? (
-            <>
-              {' '}
-              · <b>{formatNumber(counts.held, 0)}</b> apartados
-            </>
-          ) : null}
-        </span>
-        <span className={live ? styles.liveOn : styles.liveOff}>
-          <i aria-hidden="true" />
-          {live ? 'En vivo' : 'Actualiza cada 30 s'}
-        </span>
-      </div>
+          {live ? null : (
+            <span className={styles.liveOff} title={`${formatNumber(counts.available, 0)} libres`}>
+              <i aria-hidden="true" />
+              Actualiza cada 30 s
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

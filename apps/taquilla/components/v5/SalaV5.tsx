@@ -52,8 +52,11 @@ export function SalaV5({
   modo,
   barra,
   sinTitulo = false,
+  miga,
   children,
 }: {
+  /** Zona abierta (maqueta 24-12): en lugar de las zonas y el modo, una pastilla «‹ Todo el recinto · VIP · …». */
+  miga?: { detalle: string; onVolver: () => void } | null;
   /** La función ya va en la barra superior (maqueta 24-12): sin cabecera, solo las zonas y el modo. */
   sinTitulo?: boolean;
   titulo: string;
@@ -85,8 +88,23 @@ export function SalaV5({
       className={s.sala}
       aria-label="Sala: elige tus lugares"
       data-sin-titulo={sinTitulo ? '' : undefined}
+      data-miga={miga ? '' : undefined}
     >
-      <div className={s.saH}>
+      {miga ? (
+        <button
+          type="button"
+          className={s.miga}
+          onClick={miga.onVolver}
+          title="Regresar al recinto (Esc)"
+        >
+          <span className={s.migaV}>
+            <Glifo nombre="atras" size={16} />
+            Todo el recinto
+          </span>
+          <b>{miga.detalle}</b>
+        </button>
+      ) : null}
+      <div className={s.saH} hidden={Boolean(miga)}>
         {sinTitulo ? (
           <h2 className={s.srOnly}>{`${titulo}. ${detalle}`}</h2>
         ) : (
@@ -119,7 +137,7 @@ export function SalaV5({
         </div>
       </div>
 
-      {chips.length ? (
+      {chips.length && !miga ? (
         <div
           ref={tiraRef}
           className={tira ? `${s.zc} ${s.zcTira}` : s.zc}

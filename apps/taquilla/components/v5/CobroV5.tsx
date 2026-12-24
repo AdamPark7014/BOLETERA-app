@@ -76,6 +76,8 @@ export type CobroProps = {
   onMotivo: (v: string) => void;
   // pie
   ultimoCambio: number | null;
+  /** «2 boletos · $2.00» de la venta anterior (maqueta: «Última venta · Últimas ventas ›»). */
+  ultimaVenta?: string | null;
   apartadoAviso: boolean;
   razon: string | null;
   puedeCobrar: boolean;
@@ -145,17 +147,35 @@ function CobroAbierto(p: CobroProps) {
   const sinAsientos = p.boletos < 1;
 
   return (
-    <section ref={seccionRef} className={s.co} aria-label="Cobro" data-etapa={p.etapa}>
+    <section
+      ref={seccionRef}
+      className={s.co}
+      aria-label="Cobro"
+      data-etapa={p.etapa}
+      data-maqueta=""
+    >
       <div className={s.coScroll}>
         <div className={s.coH} data-ancla-cobro="">
-          <b>Esta venta</b>
-          <span>
+          <h2>
+            Esta venta
             {p.enVenta && !sinAsientos
-              ? `${p.boletos} ${p.boletos === 1 ? 'boleto' : 'boletos'}`
+              ? ` · ${p.boletos} ${p.boletos === 1 ? 'boleto' : 'boletos'}`
               : p.metodo === 'COMP' && p.enVenta
-                ? 'Cortesía'
-                : 'Sin venta en curso'}
-          </span>
+                ? ' · Cortesía'
+                : ''}
+          </h2>
+          {p.enVenta ? (
+            <button
+              type="button"
+              className={p.nombre ? `${s.nomBtn} ${s.nomOn}` : s.nomBtn}
+              aria-expanded={p.compradorAbierto}
+              title="Nombre, correo o teléfono en el boleto (opcional)"
+              onClick={p.onComprador}
+            >
+              <Glifo nombre="persona" size={16} />
+              <span>{p.nombre ? p.nombre : 'Nombre'}</span>
+            </button>
+          ) : null}
         </div>
 
         {p.enVenta ? (
@@ -165,7 +185,7 @@ function CobroAbierto(p: CobroProps) {
                 <div key={a.id} className={`${s.ln} ${s.lnAs}`}>
                   <span>
                     {a.texto}
-                    <small>{a.tarifa}</small>
+                    {a.tarifa ? <small>{a.tarifa}</small> : null}
                   </span>
                   <span>{formatTicketAmount(a.precio)}</span>
                   {p.onQuitarAsiento ? (
@@ -259,8 +279,8 @@ function CobroAbierto(p: CobroProps) {
         ) : null}
 
         <div className={p.due > 0 ? s.tt : `${s.tt} ${s.ttMudo}`}>
-          <span>Total a cobrar</span>
-          <b data-cifra={ajusteCifra(formatTicketAmount(p.due), 10)}>{formatTicketAmount(p.due)}</b>
+          <span>Total con cargos e IVA</span>
+          <b data-cifra={ajusteCifra(formatTicketAmount(p.due), 8)}>{formatTicketAmount(p.due)}</b>
         </div>
 
         {p.descuentoAbierto ? (
@@ -275,26 +295,10 @@ function CobroAbierto(p: CobroProps) {
         ) : (
           <div className={s.dsc}>
             <button type="button" className={s.dscBtn} onClick={p.onDescuento}>
-              <Glifo nombre="candado" size={15} />
+              <Glifo nombre="candado" size={16} />
               <span>Descuento o código</span>
               <small>PIN de gerente</small>
             </button>
-            {p.enVenta ? (
-              <button
-                type="button"
-                className={p.nombre ? `${s.nomBtn} ${s.nomOn}` : s.nomBtn}
-                aria-expanded={p.compradorAbierto}
-                aria-label={
-                  p.nombre ? `Nombre en el boleto: ${p.nombre}` : 'Nombre en el boleto (opcional)'
-                }
-                title={
-                  p.nombre ? `Nombre en el boleto: ${p.nombre}` : 'Nombre en el boleto (opcional)'
-                }
-                onClick={p.onComprador}
-              >
-                <Glifo nombre="persona" size={16} />
-              </button>
-            ) : null}
           </div>
         )}
         {p.enVenta && p.compradorAbierto ? (
@@ -364,45 +368,44 @@ function CobroAbierto(p: CobroProps) {
 
         {efectivo ? (
           <>
-            <div className={s.rc}>
-              <label>
-                <small>Recibido</small>
-                <input
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder="Exacto"
-                  aria-label="Efectivo recibido"
-                  value={verRecibido(p.recibido)}
-                  data-cifra={ajusteCifra(verRecibido(p.recibido) || formatTicketAmount(p.due), 8)}
-                  onChange={(e) => p.onRecibido(e.target.value.replace(/[^\d.]/g, ''))}
-                />
-              </label>
-              <div
-                className={p.cash.sufficient ? s.chg : s.falta}
-                title={
-                  p.cash.sufficient && p.cash.change > 0
-                    ? changeBreakdownLabel(p.cash.change)
-                    : undefined
-                }
-              >
-                <small>{p.cash.sufficient ? 'Cambio' : 'Faltan'}</small>
-                <b
-                  data-cifra={ajusteCifra(
-                    formatTicketAmount(p.cash.sufficient ? p.cash.change : p.cash.missing),
-                    8
-                  )}
-                >
-                  {formatTicketAmount(p.cash.sufficient ? p.cash.change : p.cash.missing)}
-                </b>
-              </div>
+            <div className={s.rcH}>
+              <h3 id="recibe-t">Recibe</h3>
+              <input
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="Otro monto"
+                aria-label="Efectivo recibido, otro monto"
+                value={verRecibido(p.recibido)}
+                onChange={(e) => p.onRecibido(e.target.value.replace(/[^\d.]/g, ''))}
+              />
             </div>
-            <div className={s.bl}>
-              {p.billetes.slice(0, 6).map((monto, i) => (
-                <button key={`${monto}-${i}`} type="button" onClick={() => p.onBillete(monto)}>
-                  <small>F{i + 1}</small>
-                  {monto === p.due ? 'Exacto' : billLabel(monto)}
-                </button>
-              ))}
+            <div className={s.bl} role="group" aria-labelledby="recibe-t">
+              {p.billetes.slice(0, 6).map((monto, i) => {
+                const on = p.recibido ? Number(p.recibido) === monto : monto === p.due && p.due > 0;
+                return (
+                  <button
+                    key={`${monto}-${i}`}
+                    type="button"
+                    aria-pressed={on}
+                    title={`F${i + 1}`}
+                    onClick={() => p.onBillete(monto)}
+                  >
+                    {monto === p.due ? 'Exacto' : billLabel(monto)}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              className={p.cash.sufficient ? s.cambioL : `${s.cambioL} ${s.cambioFalta}`}
+              title={
+                p.cash.sufficient && p.cash.change > 0
+                  ? changeBreakdownLabel(p.cash.change)
+                  : undefined
+              }
+              aria-live="polite"
+            >
+              <span>{p.cash.sufficient ? 'Cambio' : 'Faltan'}</span>
+              <b>{formatTicketAmount(p.cash.sufficient ? p.cash.change : p.cash.missing)}</b>
             </div>
             <div className={s.kp} role="group" aria-label="Teclado de importe recibido">
               {TECLAS.map((k) => (
@@ -459,6 +462,13 @@ function CobroAbierto(p: CobroProps) {
             <small>{changeBreakdownLabel(p.ultimoCambio)}</small>
           </div>
         ) : null}
+
+        <div className={s.ultimas}>
+          <span>
+            {p.ultimaVenta ? `Última venta: ${p.ultimaVenta}` : 'Sin ventas en este turno'}
+          </span>
+          <a href="/buscar">Últimas ventas ›</a>
+        </div>
 
         {p.apartadoAviso ? (
           <p className={s.apartado} role="alert">

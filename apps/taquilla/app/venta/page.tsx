@@ -214,6 +214,8 @@ function VentaFlow() {
   const [releaseAsk, setReleaseAsk] = useState(false);
   /** Cambio del último cobro: se queda a la vista hasta la siguiente venta. */
   const [lastChange, setLastChange] = useState<number | null>(null);
+  /** «2 boletos · $2.00»: la última venta del turno, al pie del cobro (maqueta). */
+  const [ultimaVenta, setUltimaVenta] = useState<string | null>(null);
   /** Familia de zonas elegida en los chips de la sala (vacío = todas): el plano se acerca a ella. */
   const [focusFamily, setFocusFamily] = useState('');
   /** Sube cada vez que se elige (o se suelta) una zona, para que el plano vuelva a encuadrar. */
@@ -1097,6 +1099,11 @@ function VentaFlow() {
       setStage('DONE');
       setChargedLine(folio ? `Cobrado · ${folio}` : 'Cobrado');
       setLastChange(method === 'CASH' || method === 'MIXED' ? change : null);
+      if (rec) {
+        setUltimaVenta(
+          `${rec.quantity} ${rec.quantity === 1 ? 'boleto' : 'boletos'} · ${formatTicketAmount(rec.total)}`
+        );
+      }
       setCashReceived('');
       setCashPart('');
       setQty(1);
@@ -2009,6 +2016,7 @@ function VentaFlow() {
           selected={selectedSeats}
           focusOfferIds={focusOfferIds}
           focusKey={String(focusKey)}
+          globo={false}
           onToggle={(id, seatOfferId) => {
             void releaseHolds();
             // El precio sale de la ZONA elegida: un asiento de otra sección cobrado con la oferta actual se vendía
@@ -2188,6 +2196,24 @@ function VentaFlow() {
             titulo={salaTitulo}
             detalle={detalleSala}
             chips={chips}
+            miga={(() => {
+              const f = hasMap && focusFamily ? familias.find((x) => x.key === focusFamily) : null;
+              if (!f) return null;
+              const fc = chipFamilias.find((x) => x.key === f.key);
+              return {
+                detalle: [
+                  f.nombre,
+                  fc ? libresTxt(fc.libres) : null,
+                  fc ? `${fc.min !== fc.max ? 'desde ' : ''}${formatTicketAmount(fc.min)}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+                onVolver: () => {
+                  setFocusFamily('');
+                  setFocusKey((k) => k + 1);
+                },
+              };
+            })()}
             onChip={(key) => {
               if (key === '__todas') {
                 setFocusFamily('');
@@ -2230,10 +2256,11 @@ function VentaFlow() {
             detalle={seatMode && selectedSeats.length ? seatResumen.filas : ''}
             asientos={(seatMode ? selectedSeats : holdIds.length ? asignadas : []).map((id) => ({
               id,
-              texto: textoAsiento(seatInfo.get(id) ?? { id }),
-              tarifa: offerName(offer),
+              texto: `${offerName(offer)} · ${textoAsiento(seatInfo.get(id) ?? { id })}`,
+              tarifa: zoneTypes.length ? '' : 'General',
               precio: unitPrice,
             }))}
+            ultimaVenta={ultimaVenta}
             onQuitarAsiento={
               seatMode
                 ? (id) => {
