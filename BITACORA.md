@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 24-12-2026 · 21:30–21:50 UTC · Taquilla: venta en laptop pasada tal cual de la maqueta (claude-code)
+
+- Qué cambió (commit 871e0286, solo `apps/taquilla`): plano con butacas redondas numeradas, letras de fila a los dos lados y otras zonas atenuadas; miga «‹ Todo el recinto · VIP · libres · precio»; solo + y − para acercar; leyenda abajo; barra de 60 px en una línea (En línea, caja y turno; atajos pasan al menú); panel de cobro con «Esta venta · N boletos», un renglón por asiento, «Total con cargos e IVA», descuento en una línea, 4 formas de pago, «Recibe» 3×2 con «Otro monto», Cambio, última venta y Cobrar de 64 px en oro. La lógica del cobro y sus pruebas no se tocaron.
+- Pedido: relevo del coordinador de las 21:27Z («toma el HTML y CSS de la maqueta… empieza solo por la venta con zona abierta en laptop… nada se publica»).
+- Verificado: tsc 0 errores, pruebas 59/59, `next build` en verde, captura 1366×768 junto a la maqueta en el artefacto «Taquilla ya hecha» (actualizado).
+- Nada publicado. Producción sigue en 970d9f16 (web) y c4bb0c8d (resto).
+- Pendiente: revisor fresco con la misma escala; luego mejor disponible, tablet y teléfono, entregar y corte; después el panel.
+
+
 ## 24-12-2026, 13:40–15:25 UTC (claude-code) — Taquilla: tercera vuelta a ojo, nada publicado
 
 - **Qué cambió** (repo BOLETERA-app, `apps/taquilla`, commits 6d3b83da, d559f2b3, a195d374, e73fce1d en main):
