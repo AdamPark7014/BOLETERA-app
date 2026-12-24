@@ -2119,7 +2119,8 @@ function VentaFlow() {
         conFuncion && event
           ? {
               titulo: event.title,
-              detalle: whenLabel(event),
+              // Barra (maqueta): «Sáb 2 ene · 21:00», sin el «de» para que quepa el recinto.
+              detalle: whenLabel(event).replace(/(\d) de /, '$1 '),
               lugar: event.venue?.name ?? undefined,
               onCambiar: changeEvent,
             }

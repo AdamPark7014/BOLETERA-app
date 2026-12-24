@@ -772,9 +772,15 @@
 
 .sel {
   fill: #ffffff;
-  stroke: #f0d79c;
-  stroke-width: 3.4;
+  stroke: #0b0b0d;
+  stroke-width: 1.6;
   filter: none;
+}
+
+.aro {
+  fill: none;
+  stroke: #f0d79c;
+  stroke-width: 2;
 }
 
 .off {
@@ -983,4 +989,13 @@
 // «Vendido, con ×»: la coma va pegada (el hueco de la leyenda separa piezas, no palabras).
 .lgMas {
   margin-left: -6px;
+}
+
+// Revisión 3: + y − iguales; la × de la leyenda como la butaca vendida.
+.zoom button {
+  color: #f4f2ee;
+
+  svg {
+    stroke-width: 2.2;
+  }
 }

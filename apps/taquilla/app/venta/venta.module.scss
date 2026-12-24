@@ -3360,9 +3360,10 @@ $champana-2: #e3cfa9;
   }
 }
 
-.sala[data-miga] {
+.venta .sala.sala[data-miga] {
   padding: 0;
   gap: 0;
+  border: 0;
 
   > .saH {
     display: none;
@@ -3929,6 +3930,425 @@ $champana-2: #e3cfa9;
 
     .go {
       padding: 10px 18px 14px;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- revisión 24-12 (21:55): lo que faltaba para el 10
+.venta .co[data-maqueta] {
+  .nomBtn {
+    margin-right: -10px;
+    font-size: 16px;
+  }
+
+  // Un boleto = un bloque: 4 px dentro, 10 px entre boletos.
+  .lnAs {
+    padding: 6px 0;
+    line-height: 1.2;
+
+    > span:first-child small {
+      margin-top: 2px;
+    }
+  }
+
+  .lnAs + .lnAs {
+    border-top: 1px solid #1f1f24;
+  }
+
+  .quitar svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .tt {
+    padding: 16px 18px;
+
+    b,
+    b[data-cifra='l'] {
+      font-size: 38px;
+      font-weight: 750;
+      font-variant-numeric: tabular-nums;
+    }
+
+    b[data-cifra='xl'],
+    b[data-cifra='xxl'] {
+      font-size: 32px;
+    }
+  }
+
+  .dscBtn {
+    height: 44px;
+  }
+
+  .lk {
+    display: none;
+  }
+
+  .rcH {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    align-items: center;
+
+    h3 {
+      grid-column: 1;
+    }
+
+    input {
+      grid-column: 2 / 4;
+      width: 100%;
+      height: 44px;
+      border-radius: 12px;
+      text-align: left;
+      background: transparent;
+    }
+  }
+
+  .cambioL {
+    padding-top: 10px;
+
+    span {
+      font-size: 16px;
+      color: #a9a59d;
+    }
+  }
+
+  .ultimas {
+    padding-top: 8px;
+  }
+
+  .cobrarTx {
+    word-spacing: 6px;
+  }
+}
+
+@media (min-width: 1181px) and (max-height: 800px) {
+  .venta .co[data-maqueta] {
+    .tt {
+      padding: 12px 18px;
+    }
+
+    .dscBtn {
+      height: 40px;
+    }
+
+    .pm {
+      padding-top: 10px;
+      gap: 8px;
+
+      button {
+        height: 52px;
+        min-height: 52px;
+      }
+    }
+
+    .rcH {
+      padding: 6px 18px;
+
+      input {
+        height: 40px;
+      }
+    }
+
+    .bl button {
+      height: 46px;
+      min-height: 46px;
+    }
+
+    .cambioL {
+      padding-top: 6px;
+    }
+
+    .ultimas {
+      padding-top: 4px;
+    }
+
+    .go {
+      padding: 8px 18px 12px;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- revisión 2 (22:05)
+.venta .co[data-maqueta] {
+  .nomBtn,
+  .nomBtn span {
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  .lnAs {
+    padding: 5px 0;
+
+    > span:first-child,
+    > span:nth-child(2) {
+      font-weight: 500;
+    }
+  }
+
+  .lnAs + .lnAs {
+    border-top: 0;
+    margin-top: 6px;
+  }
+
+  .tt {
+    padding: 22px 18px;
+
+    span {
+      font-weight: 400;
+    }
+  }
+
+  .dsc {
+    border-top: 0;
+  }
+
+  .tt + .dsc,
+  .dsc {
+    box-shadow: none;
+  }
+
+  .dscBtn {
+    height: 40px;
+  }
+
+  .pm button {
+    height: 56px;
+    min-height: 56px;
+  }
+
+  .rcT {
+    margin: 0;
+    padding: 6px 18px 8px;
+    font: 550 16px var(--v4-f-text);
+    color: #a9a59d;
+  }
+
+  .bl button,
+  .bl .otro {
+    height: 48px;
+    min-height: 48px;
+  }
+
+  .bl .otro {
+    width: 100%;
+    padding: 0 12px;
+    border: 1px solid #26262c;
+    border-radius: 12px;
+    background: transparent;
+    color: #f4f2ee;
+    font: 600 18px var(--v4-f-text);
+    text-align: center;
+
+    &::placeholder {
+      color: #a9a59d;
+      font-weight: 500;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #f0d79c;
+      outline-offset: 1px;
+    }
+  }
+
+  .cambioL {
+    padding-top: 14px;
+    align-items: center;
+
+    span {
+      color: #f4f2ee;
+      font-size: 18px;
+    }
+
+    &[data-hay] b {
+      font-size: 30px;
+    }
+  }
+
+  .go {
+    padding: 12px 18px 8px;
+  }
+}
+
+@media (min-width: 1181px) and (max-height: 800px) {
+  .venta .co[data-maqueta] {
+    .tt {
+      padding: 18px 18px;
+    }
+
+    .dscBtn {
+      height: 40px;
+    }
+
+    .pm {
+      padding-top: 10px;
+
+      button {
+        height: 56px;
+        min-height: 56px;
+      }
+    }
+
+    .bl button,
+    .bl .otro {
+      height: 48px;
+      min-height: 48px;
+    }
+
+    .cambioL {
+      padding-top: 12px;
+    }
+
+    .go {
+      padding: 10px 18px 8px;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- revisión 3 (22:15)
+.venta .co[data-maqueta] {
+  .lnAs {
+    padding: 3px 0;
+
+    > span:first-child,
+    > span:nth-child(2) {
+      font-size: 16px;
+      font-weight: 400;
+    }
+  }
+
+  .lnAs + .lnAs {
+    margin-top: 4px;
+  }
+
+  .tt {
+    padding: 22px 18px;
+
+    b,
+    b[data-cifra='l'] {
+      font-size: 36px;
+    }
+  }
+
+  .dscBtn {
+    height: 40px;
+    font-weight: 400;
+  }
+
+  .pm {
+    padding-top: 12px;
+
+    button {
+      font-size: 16px;
+    }
+  }
+
+  .bl {
+    gap: 8px;
+
+    button {
+      height: 50px;
+      min-height: 50px;
+      font-size: 16px;
+    }
+
+    .otro {
+      height: 50px;
+      min-height: 50px;
+      font-size: 16px;
+
+      &::placeholder {
+        color: #f4f2ee;
+        font-weight: 600;
+      }
+    }
+  }
+
+  .cambioL {
+    padding-top: 14px;
+
+    span {
+      font-size: 16px;
+    }
+
+    b {
+      font-size: 20px;
+    }
+
+    &[data-hay] b {
+      font-size: 28px;
+    }
+  }
+
+  .ultimas {
+    padding: 14px 18px 0;
+  }
+
+  .go {
+    padding: 15px 18px 8px;
+  }
+}
+
+@media (min-width: 1181px) and (max-height: 800px) {
+  .venta .co[data-maqueta] {
+    .tt {
+      padding: 20px 18px;
+    }
+
+    .pm button {
+      height: 56px;
+      min-height: 56px;
+    }
+
+    .bl button,
+    .bl .otro {
+      height: 50px;
+      min-height: 50px;
+    }
+
+    .cambioL {
+      padding-top: 14px;
+    }
+
+    .ultimas {
+      padding-top: 12px;
+    }
+
+    .go {
+      padding: 14px 18px 8px;
+    }
+  }
+}
+
+// Laptop de 768: que la última venta quepa con aire sobre Cobrar.
+@media (min-width: 1181px) and (max-height: 800px) {
+  .venta .co[data-maqueta] {
+    .coH {
+      padding-top: 8px;
+    }
+
+    .tt {
+      padding: 18px 18px;
+    }
+
+    .pm {
+      padding-top: 10px;
+    }
+
+    .rcT {
+      padding: 6px 18px 6px;
+    }
+
+    .cambioL {
+      padding-top: 10px;
+    }
+
+    .ultimas {
+      padding-top: 8px;
+    }
+
+    .go {
+      padding: 12px 18px 8px;
     }
   }
 }

@@ -156,7 +156,23 @@ const SeatsLayer = memo(function SeatsLayer({
         }
         const otra = focusSet != null && !picked && !(s.offerId && focusSet.has(s.offerId));
         const r = otra ? R_OTRA : R;
-        return (
+        // Elegida (maqueta): blanca, con un anillo oscuro y un aro dorado por fuera; no se confunde con las libres.
+        const aro = picked ? (
+          <rect
+            key={`${s.id}-aro`}
+            className={styles.aro}
+            transform={s.transform}
+            x={-r - 2.6}
+            y={-r - 2.6}
+            width={(r + 2.6) * 2}
+            height={(r + 2.6) * 2}
+            rx={r + 2.6}
+            pointerEvents="none"
+            aria-hidden="true"
+          />
+        ) : null;
+        return [
+          aro,
           <rect
             key={s.id}
             data-i={s.index}
@@ -173,8 +189,8 @@ const SeatsLayer = memo(function SeatsLayer({
             aria-label={s.label}
             aria-pressed={picked}
             aria-disabled={disabled}
-          />
-        );
+          />,
+        ];
       })}
     </g>
   );
@@ -1510,12 +1526,14 @@ export function PosSeatMap({
                 if (enFoco === false) return null;
                 if (enFoco == null && !on && scale < 0.9) return null;
                 if (enFoco && scale * R * 2 < 9) return null;
-                const d = R + 14 / scale;
+                // Maqueta: la letra a la altura de la butaca del extremo, hacia afuera en horizontal.
+                const d = R + 13 / scale;
+                const hx = r.ux === 0 ? 0 : Math.sign(r.ux);
                 return (
                   <text
                     key={r.key}
-                    x={r.x + r.ux * d}
-                    y={r.y + r.uy * d}
+                    x={r.x + hx * d}
+                    y={r.y}
                     textAnchor="middle"
                     dominantBaseline="central"
                     className={on ? `${styles.rowTx} ${styles.rowOn}` : styles.rowTx}

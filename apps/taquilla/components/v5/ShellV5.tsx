@@ -147,7 +147,7 @@ export function ShellV5({
           className={s.brand}
           aria-label={isDoorRole ? 'Black Ticket, puerta' : 'Black Ticket, venta'}
         >
-          <V4Logo size={30} />
+          <V4Logo size={19} className={s.marca} />
         </Link>
         {evento ? (
           <button
@@ -221,6 +221,10 @@ export function ShellV5({
           ) : null}
           {isDoorRole ? null : (
             <>
+              <Link href="/corte" className={s.cut}>
+                <Glifo nombre="corte" size={22} />
+                Corte<span className={s.cutMas}> de caja</span>
+              </Link>
               {turno.tone === 'ok' ? (
                 status.online ? (
                   <span className={s.enLinea} role="status">
@@ -239,10 +243,6 @@ export function ShellV5({
                   {turno.sub ? <span className={s.shiftAt}> · {turno.sub}</span> : null}
                 </Link>
               )}
-              <Link href="/corte" className={s.cut}>
-                <Glifo nombre="corte" size={22} />
-                Corte<span className={s.cutMas}> de caja</span>
-              </Link>
             </>
           )}
           {isDoorRole ? null : (

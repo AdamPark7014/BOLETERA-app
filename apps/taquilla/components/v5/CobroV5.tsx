@@ -368,19 +368,11 @@ function CobroAbierto(p: CobroProps) {
 
         {efectivo ? (
           <>
-            <div className={s.rcH}>
-              <h3 id="recibe-t">Recibe</h3>
-              <input
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="Otro monto"
-                aria-label="Efectivo recibido, otro monto"
-                value={verRecibido(p.recibido)}
-                onChange={(e) => p.onRecibido(e.target.value.replace(/[^\d.]/g, ''))}
-              />
-            </div>
+            <h3 className={s.rcT} id="recibe-t">
+              Recibe
+            </h3>
             <div className={s.bl} role="group" aria-labelledby="recibe-t">
-              {p.billetes.slice(0, 6).map((monto, i) => {
+              {p.billetes.slice(0, 5).map((monto, i) => {
                 const on = p.recibido ? Number(p.recibido) === monto : monto === p.due && p.due > 0;
                 return (
                   <button
@@ -394,9 +386,23 @@ function CobroAbierto(p: CobroProps) {
                   </button>
                 );
               })}
+              <input
+                className={s.otro}
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="Otro"
+                aria-label="Efectivo recibido, otro monto"
+                value={
+                  p.recibido && !p.billetes.slice(0, 5).includes(Number(p.recibido))
+                    ? verRecibido(p.recibido)
+                    : ''
+                }
+                onChange={(e) => p.onRecibido(e.target.value.replace(/[^\d.]/g, ''))}
+              />
             </div>
             <div
               className={p.cash.sufficient ? s.cambioL : `${s.cambioL} ${s.cambioFalta}`}
+              data-hay={p.cash.sufficient ? (p.cash.change > 0 ? '' : undefined) : ''}
               title={
                 p.cash.sufficient && p.cash.change > 0
                   ? changeBreakdownLabel(p.cash.change)
