@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 24-12-2026, 23:40–00:30 UTC — Taquilla: entregar, buscar y corte con el sistema de la venta (claude-code)
+
+- Commit 8c9e9384 en main (nada publicado; producción sigue en web 970d9f16 / resto c4bb0c8d).
+- Entregar, Buscar y Corte comparten orilla izquierda, título de 28 con la letra de texto, foco en oro (`:has()` sobre el contenedor del campo) y botón principal en oro como Cobrar (`botonOro` de `components/v5/PaginaV5.tsx`), apagado liso.
+- Entregar: renglones de 64, casilla real de identificación, total con rótulo, folio · evento, motivo bajo el botón apagado.
+- Buscar: sin párrafo repetido; hora corta y folio en cada venta (en teléfono el folio va en su renglón).
+- Corte: rótulos «Efectivo»/«Tarjeta», subtotales de denominación solo al contar, sin chip «Pendiente» vacío, radio 16, margen 16 en teléfono.
+- Pruebas taquilla 60/60, tsc limpio. Artefacto privado CzjcTfmkE8KrTHoJXGK6Uk actualizado: «Taquilla ya hecha» sin historial ni commits ni medidas, solo capturas actuales junto a la maqueta.
+- Pendiente: hoja inferior de Entregar en teléfono; conteo y «Cerrar corte» fijos en teléfono del corte; en la copia local unos SeatHold vencidos dejan boletos HELD (la tarea que los suelta no parece correr en local; revisar). Siguiente: panel desde `propuesta/panel.html`.
+
 ## 24-12-2026 · 22:00–23:40 UTC · Taquilla: mejor disponible, sugerencia sin apartar, tablet y teléfono (claude-code)
 
 - Qué cambió (solo `apps/taquilla`, commits 062982ae…fc365c50 en main):
