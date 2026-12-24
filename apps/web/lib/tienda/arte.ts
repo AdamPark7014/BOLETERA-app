@@ -120,3 +120,26 @@ export function creditoDe(arte: ArteEvento | null | undefined): {
 /** El cartel ya trae título, fecha y lugar impresos: la pantalla no debe escribir nada encima. */
 export const traeTextoImpreso = (arte: ArteEvento | null | undefined): boolean =>
   Boolean(arte?.analysis?.hasText ?? arte?.hasText);
+
+/**
+ * Lo que va en la pantalla grande del escenario 3D al elegir lugar: el arte apaisado del evento (banner, luego web), o
+ * el banner o el póster sueltos; con su punto focal. null si el evento no trae ninguna imagen. Sin esto la pantalla del
+ * visor queda apagada (negra), que fue lo que se vio en la tienda el 24-12-2026.
+ */
+export function pantallaDe(
+  arte: ArteEvento | null | undefined,
+  bannerImage?: string | null,
+  image?: string | null
+): { url: string; foco: [number, number] } | null {
+  for (const v of ['banner', 'web'] as const) {
+    const a = archivosDe(arte, v);
+    if (a?.jpg) {
+      const f = focoDe(a, arte);
+      return { url: srcJpg(a, 1536), foco: [f.x, f.y] };
+    }
+  }
+  const suelta = bannerImage || image;
+  if (!suelta) return null;
+  const f = focoDe(null, arte);
+  return { url: suelta, foco: [f.x, f.y] };
+}

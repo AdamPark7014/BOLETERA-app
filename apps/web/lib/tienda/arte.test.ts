@@ -11,6 +11,7 @@ import {
   traeTextoImpreso,
   type ArchivosArte,
   type ArteEvento,
+  pantallaDe,
 } from './arte.ts';
 
 const archivo = (width: number, focal?: { x: number; y: number }): ArchivosArte => ({
@@ -89,4 +90,20 @@ test('creditoDe: texto y enlace solo si es http(s)', () => {
 test('traeTextoImpreso', () => {
   assert.equal(traeTextoImpreso(arte({ analysis: { hasText: true } })), true);
   assert.equal(traeTextoImpreso(arte()), false);
+});
+
+test('pantalla del escenario 3D: arte apaisado, luego banner o póster sueltos; nada sin imagen', () => {
+  assert.equal(pantallaDe(null, null, null), null);
+  assert.deepEqual(pantallaDe(null, '/media/b.jpg', '/media/p.jpg'), {
+    url: '/media/b.jpg',
+    foco: [0.5, 0.4],
+  });
+  assert.deepEqual(pantallaDe(null, null, '/media/p.jpg')?.url, '/media/p.jpg');
+  const conArte = arte({
+    focal: { x: 0.3, y: 0.2 },
+    variants: { banner: { ratio: '21:9', mode: 'recorte', clean: archivo(2400) } },
+  });
+  const p = pantallaDe(conArte, '/media/b.jpg', null);
+  assert.ok(p && p.url !== '/media/b.jpg', 'usa el arte, no el banner suelto');
+  assert.deepEqual(p?.foco, [0.3, 0.2]);
 });

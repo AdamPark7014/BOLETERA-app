@@ -5,7 +5,7 @@ import { EventPurchaseClient } from './EventPurchaseClient';
 import { renderRecinto } from '@/components/tienda/recintos';
 import { EventFicha, type ArtistaFicha, type OfertaFicha } from './EventFicha';
 import { availability } from '@/lib/event-display';
-import { tonoDe, type ArteEvento } from '@/lib/tienda/arte';
+import { pantallaDe, tonoDe, type ArteEvento } from '@/lib/tienda/arte';
 import { zonaValida } from '@/lib/tienda/zona';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import { sortOffersForDisplay } from '@/lib/offer-order';
@@ -181,6 +181,7 @@ export function EventStage({
             tono={tono}
             categoria={category ?? undefined}
             onVolver={() => cambiarPaso('ficha')}
+            pantalla={pantallaDe(arte, bannerImage, image) ?? undefined}
             vistaEjemplo={
               ejemplo?.asiento ? { src: ejemplo.asiento, alt: ejemplo.asientoAlt } : null
             }

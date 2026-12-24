@@ -24,7 +24,7 @@ import {
 } from '@/components/seatmap/session';
 import { HoldErrorNotice } from '@/components/seatmap/HoldErrorNotice';
 import { flatSeats, normalizeSeatMap, resolveOfferForSection } from '@boletera/venue-engine';
-import type { Venue3DViewerProps } from '@boletera/venue-3d';
+import type { PantallaEscenario, Venue3DViewerProps } from '@boletera/venue-3d';
 import { detectarEntornoVisor, visorRealistaActivo } from '@/lib/tienda/visor';
 import Link from 'next/link';
 import { formatTicketAmount } from '@boletera/ui';
@@ -145,6 +145,7 @@ export function EventPurchaseClient({
   categoria,
   onVolver,
   vistaEjemplo = null,
+  pantalla,
 }: {
   eventId: string;
   eventTitle?: string;
@@ -174,6 +175,8 @@ export function EventPurchaseClient({
   onVolver?: () => void;
   /** Foto de ejemplo de la vista desde una butaca (render del recinto), si existe para este evento. */
   vistaEjemplo?: { src: string; alt: string } | null;
+  /** La pantalla grande del escenario 3D (arte del evento); sin ella queda apagada. */
+  pantalla?: PantallaEscenario;
 }) {
   const router = useRouter();
   const addToCart = useCartStore((s) => s.addItem);
@@ -1106,6 +1109,7 @@ export function EventPurchaseClient({
               mode="orbit"
               categoria={categoria}
               realista={realista}
+              pantalla={pantalla}
               height={inmAlto ?? (estrecho ? 400 : 560)}
               currency={currency}
               seats={seatsFor3d}
@@ -1807,6 +1811,7 @@ export function EventPurchaseClient({
                     mode="seat"
                     categoria={categoria}
                     realista={realista}
+                    pantalla={pantalla}
                     chrome={false}
                     height={estrecho ? 220 : 260}
                     currency={currency}
