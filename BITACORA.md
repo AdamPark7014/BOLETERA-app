@@ -2,6 +2,14 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
+## 24-12-2026, 06:05 (México) · claude-code · Ronda 11 del 3D guardada; 3D más real y paso de elegir lugar en propuesta
+
+- **Pedido (coordinador):** guardar la Ronda 11 sin descartarla, terminar su revisión y commitearla aparte; seguir el 3D en copia aparte; diseñar el paso de elegir lugar; total siempre final con cargos e IVA. Portada y ficha siguen esperando el sí de Adam.
+- **`bc373293`:** Ronda 11 del hilo del visor (8 archivos que quedaron sin commit el 21-12, 12:16–12:23): gradas bajas y túneles en el piso del partido, arreglo de `huecoDeCancha`. Respaldo previo en `C:\dev\datos\proyectos-claude\black-ticket\visor3d-2026-12-24\ronda11-respaldo-20261224`. Revisado en Chrome con GPU (arena 17,599 y pista 22,300 de `pruebas/fixtures.mjs`) contra el paquete publicado, sin errores de shader. Visor 82/82, tsc venue-3d y tienda 0. Los paquetes de Android/iOS no se regeneraron.
+- **3D nuevo (copia aparte `scratchpad\espejo3d`, NO en main):** siluetas a contraluz, butacas de tela, bruma y haces, músicos 3D, piso con reflejo, faldones hasta el piso, cabezas cercanas horneadas en Blender, `publicoModo: 'lleno' | 'vendidos'` (por omisión `vendidos`), `etiquetasZona`, rótulo «Vista de ejemplo». Renders y guiones de Blender copiados a `C:\dev\datos\proyectos-claude\black-ticket\visor3d-2026-12-24`. Para integrar: aplicar diffs contra los `.orig` sobre `bc373293` (Publico.tsx y Venue3DViewer.tsx se cruzan con la Ronda 11); la portada debe mandar `publicoModo: 'lleno'`.
+- **Propuesta (galería https://claude.ai/artifact/CzjcTfmkE8KrTHoJXGK6Uk):** antes/después del 3D, paso de elegir lugar (recinto a pantalla completa, una fila de controles, empieza vacío, total final «con cargos e IVA» solo tras escoger), cartelera sin «SUITES» y Yuri horizontal.
+- **Pendiente:** sí de Adam; cabezas cercanas aún de plastilina; túneles de arena como cajas; medir en teléfono real.
+
 ## 24-12-2026, 04:40 (México) · claude-code · Redis real en CI, tablero del panel más ligero, TestFlight 1.1.0 (4)
 
 - **Pedido (coordinador, 10:13Z):** no programar portada ni ficha hasta el sí de Adam; pendientes: TestFlight, Redis en Actions, aligerar el tablero.
