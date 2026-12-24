@@ -2939,12 +2939,21 @@ $champana-2: #e3cfa9;
   text-overflow: clip;
 }
 
-// En el teléfono la barra de cobro va encima de la barra de secciones.
-@media (max-width: 720px), (max-width: 1023px) and (orientation: portrait) {
+// En el teléfono la barra de cobro va encima de la barra de secciones. En la tablet vertical no hay barra de
+// secciones: la de cobro va pegada abajo (revisión 24-12: flotaba 72 px arriba y tapaba los métodos de pago).
+@media (max-width: 720px) {
   .bar {
     bottom: 72px;
   }
+}
 
+@media (min-width: 721px) and (max-width: 1023px) and (orientation: portrait) {
+  .bar {
+    bottom: 0;
+  }
+}
+
+@media (max-width: 720px), (max-width: 1023px) and (orientation: portrait) {
   .cuerpo {
     padding-bottom: 112px;
   }
@@ -3358,7 +3367,7 @@ $champana-2: #e3cfa9;
 
 @media (min-width: 1024px) and (max-width: 1240px) {
   .venta {
-    --co-ancho: 340px;
+    --co-ancho: 360px;
   }
 }
 
@@ -5020,5 +5029,50 @@ $champana-2: #e3cfa9;
 @media (min-width: 721px) and (max-width: 1023px) and (orientation: portrait) {
   .venta .saMap {
     height: 460px;
+  }
+}
+
+// Tablet horizontal: «Total con cargos e IVA» y el importe en un solo renglón, como la maqueta (revisión 24-12: «IVA»
+// caía solo en otro renglón y empujaba todo 34 px).
+@media (min-width: 1024px) and (max-width: 1240px) {
+  .venta .co[data-maqueta] .tt {
+    flex-wrap: nowrap;
+    gap: 8px;
+
+    > span {
+      white-space: nowrap;
+    }
+
+    b {
+      font-size: 28px;
+    }
+  }
+}
+
+// Teléfono: el plano va a sangre, sin tarjeta alrededor ni los 60 px vacíos bajo el encabezado (revisión 24-12: se veía
+// como web encogida). Chips y leyenda a 16 px de la orilla, como todo lo demás.
+@media (max-width: 720px) {
+  .venta .sala.sala.sala {
+    margin-top: 0;
+    padding: 0 0 4px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .venta .cuerpo {
+    padding-top: 0;
+  }
+
+  .venta .sala .zc.zc {
+    padding-left: 0;
+    padding-top: 0;
+  }
+}
+
+// Barra de cobro del teléfono y la tablet vertical: botón de radio 12 como el Cobrar de la maqueta (no píldora).
+@media (max-width: 720px), (max-width: 1023px) and (orientation: portrait) {
+  .venta .bar.bar button {
+    border-radius: 12px;
   }
 }

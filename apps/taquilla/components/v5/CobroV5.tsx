@@ -580,7 +580,13 @@ function CobroAbierto(p: CobroProps) {
 
       <div className={s.bar} data-oculta={panelVisible ? '' : undefined}>
         <div>
-          <small id={razonIdM}>{p.razon ?? p.resumenBarra}</small>
+          {/* Teléfono: la barra dice también la forma de pago elegida (revisión 24-12: se cobraba sin verla). */}
+          <small id={razonIdM}>
+            {p.razon ??
+              [p.resumenBarra, METODOS.find((m) => m.id === p.metodo)?.label]
+                .filter(Boolean)
+                .join(' · ')}
+          </small>
           <b data-cifra={ajusteCifra(formatTicketAmount(p.due), 12)}>{formatTicketAmount(p.due)}</b>
         </div>
         <button

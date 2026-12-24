@@ -438,6 +438,7 @@ export default function BuscarPage() {
                       {new Date(sale.createdAt).toLocaleTimeString('es-MX', {
                         hour: '2-digit',
                         minute: '2-digit',
+                        hourCycle: 'h23',
                       })}
                     </span>
                     <span className={styles.recentEvent}>{sale.eventTitle}</span>

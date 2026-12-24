@@ -397,3 +397,10 @@
     animation: none;
   }
 }
+
+// Rótulo como en la venta («Mejor disponible»): gris, sin mayúsculas espaciadas.
+.rotulo {
+  letter-spacing: 0;
+  text-transform: none;
+  color: #a9a59d;
+}

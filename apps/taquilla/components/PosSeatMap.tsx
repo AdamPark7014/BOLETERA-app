@@ -1390,8 +1390,10 @@ export function PosSeatMap({
               </g>
 
               {/* Número en cada butaca cuando ya se ve grande (como en la maqueta): 16 px en pantalla, solo lo visible. */}
-              {(focusSet ? scale * R * 2 >= 13 : scale >= 2)
+              {/* Butacas chicas (tablet): al menos lo elegido lleva su número, para confirmar «H 13 y 14» en el plano. */}
+              {(focusSet ? scale * R * 2 >= 13 : scale >= 2) || (focusSet && selectedSet.size > 0)
                 ? (() => {
+                    const todos = focusSet ? scale * R * 2 >= 13 : scale >= 2;
                     const el = viewportRef.current;
                     const vw = el?.clientWidth ?? 0;
                     const vh = el?.clientHeight ?? 0;
@@ -1408,6 +1410,7 @@ export function PosSeatMap({
                       const m = /(\d+)\D*$/.exec(st.label);
                       if (!m) continue;
                       const on = selectedSet.has(st.id);
+                      if (!todos && !on) continue;
                       const libre =
                         isSellable(statusBySeat[st.id]) && statusBySeat[st.id] !== 'held';
                       if (!libre && !on) {
@@ -1543,15 +1546,57 @@ export function PosSeatMap({
                   const cx = sx / sec.seats.length;
                   const cy = sy / sec.seats.length;
                   const w = sec.name.length * 8.2 + 16;
-                  const px = cx * scale + tx;
-                  const choca = (y: number) =>
+                  const choca = (x: number, y: number) =>
                     puestos.some(
-                      (o) => Math.abs(o.x - px) < (o.w + w) / 2 + 6 && Math.abs(o.y - y) < 32
+                      (o) => Math.abs(o.x - x) < (o.w + w) / 2 + 6 && Math.abs(o.y - y) < 32
                     );
-                  // Reubicar antes que ocultar: si choca, se corre media fila arriba o abajo dentro de su sección.
-                  const dy = [0, 26, -26, 40, -40, 56, 72].find((d) => !choca(cy * scale + ty + d));
-                  if (dy == null) return null;
-                  const py = cy * scale + ty + dy;
+                  // El rótulo se queda SOBRE su sección (revisión 24-12: «VIP» caía en Luneta Central y «Preferente
+                  // Derecho» sobre VIP). Se prueba el centro y corrimientos chicos; cada punto tiene que caer encima de
+                  // butacas de esa misma sección, si no se descarta. En una cuña curva el promedio puede quedar fuera
+                  // de la banda: por eso se mide contra las butacas, no contra el recuadro.
+                  const cerca = 14 / scale;
+                  const sobreSeccion = (x: number, y: number) =>
+                    sec.seats.some(
+                      (st) => Math.abs(st.x - x) < cerca && Math.abs(st.y - y) < cerca
+                    );
+                  // Si el centro no cae sobre butacas, se ancla a la butaca más cercana al centro.
+                  let ax = cx;
+                  let ay = cy;
+                  if (!sobreSeccion(cx, cy)) {
+                    let best = Infinity;
+                    for (const st of sec.seats) {
+                      const d = (st.x - cx) ** 2 + (st.y - cy) ** 2;
+                      if (d < best) {
+                        best = d;
+                        ax = st.x;
+                        ay = st.y;
+                      }
+                    }
+                  }
+                  const pasos: Array<[number, number]> = [
+                    [0, 0],
+                    [0, 20],
+                    [0, -20],
+                    [24, 0],
+                    [-24, 0],
+                    [0, 36],
+                    [0, -36],
+                    [40, 16],
+                    [-40, 16],
+                    [40, -16],
+                    [-40, -16],
+                    [0, 52],
+                    [0, -52],
+                  ];
+                  const hit = pasos.find(([ddx, ddy]) => {
+                    const x = ax + ddx / scale;
+                    const y = ay + ddy / scale;
+                    return sobreSeccion(x, y) && !choca(x * scale + tx, y * scale + ty);
+                  });
+                  if (!hit) return null;
+                  const lx = ax + hit[0] / scale;
+                  const px = lx * scale + tx;
+                  const py = (ay + hit[1] / scale) * scale + ty;
                   if (
                     vpEl &&
                     (px - w / 2 < 4 ||
@@ -1561,11 +1606,11 @@ export function PosSeatMap({
                   )
                     return null;
                   puestos.push({ x: px, y: py, w });
-                  const yy = cy + dy / scale;
+                  const yy = ay + hit[1] / scale;
                   return (
                     <g key={sec.id} pointerEvents="none">
                       <rect
-                        x={cx - w / 2 / scale}
+                        x={lx - w / 2 / scale}
                         y={yy - 12 / scale}
                         width={w / scale}
                         height={24 / scale}
@@ -1573,7 +1618,7 @@ export function PosSeatMap({
                         className={styles.pastilla}
                       />
                       <text
-                        x={cx}
+                        x={lx}
                         y={yy}
                         textAnchor="middle"
                         dominantBaseline="central"

@@ -202,7 +202,6 @@ export default function WillcallPage() {
                 kind="search"
                 label="Buscar"
                 placeholder="Nombre, correo o folio"
-                hint="Revisa la identificación antes de entregar."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 autoFocus

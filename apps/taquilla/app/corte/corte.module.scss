@@ -1063,3 +1063,77 @@
     padding-bottom: 176px;
   }
 }
+
+// Revisión 24-12, mismo sistema que la columna de cobro de la venta: tarjetas #131316, botones secundarios rectángulos
+// de radio 12 (no píldoras) y la opción elegida en oro con tinte.
+.paginaV5 .section,
+.paginaV5 .hero {
+  background: #131316;
+  border-color: #26262c;
+}
+
+.paginaV5 .actions > :not(:last-child) {
+  border-radius: 12px;
+}
+
+.paginaV5 .segmented :global([role='radio'][aria-checked='true']) {
+  color: #f0d79c;
+  background: #27231f;
+  border-color: #d8b46a;
+}
+
+// Teléfono: «Cerrar corte» va sobre una barra sólida (antes flotaba encima de las celdas y asomaban por los lados). La
+// barra es un fondo fijo de la página, detrás del botón; solo existe mientras hay corte por cerrar.
+@media (max-width: 720px) {
+  .paginaV5 .actions > :last-child {
+    box-shadow: none;
+  }
+
+  .paginaV5:has(.actions)::after {
+    content: '';
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    z-index: 89;
+    height: 88px;
+    background: #0b0b0d;
+    border-top: 1px solid #26262c;
+  }
+}
+
+// Teléfono: sin tarjeta alrededor del arqueo (metía el contenido 50 px) y las piezas en dos columnas, para ver las
+// once sin tanto desplazamiento; el subtotal aparece debajo de cada pieza al contarla.
+@media (max-width: 720px) {
+  .paginaV5 .arqueo.arqueo {
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+
+  .paginaV5 .denoms.denoms {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+
+    li {
+      grid-template-columns: 64px minmax(0, 1fr);
+      gap: 8px;
+      min-height: 64px;
+      padding: 8px 10px;
+    }
+
+    input {
+      min-width: 0;
+      width: 100%;
+    }
+
+    em {
+      grid-column: 1 / -1;
+      text-align: right;
+
+      &:empty {
+        display: none;
+      }
+    }
+  }
+}

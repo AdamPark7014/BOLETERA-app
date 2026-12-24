@@ -116,9 +116,10 @@
 
 // El aro va en la caja del campo (antes blanco doble), en oro como lo activo de la venta.
 .pagina :has(> :is(input, select, textarea):focus-visible) {
-  outline: 2px solid #d8b46a;
-  outline-offset: 2px;
+  // Un solo borde oro de 2 px (revisión 24-12: el aro separado se leía doble, oro, hueco y gris).
+  outline: 0;
   border-color: #d8b46a;
+  box-shadow: inset 0 0 0 1px #d8b46a;
 }
 
 // Botón principal de la caja (como «Cobrar»): oro degradado, radio 16, 64 de alto. Apagado: gris liso con texto legible,
@@ -146,4 +147,14 @@
     outline: 2px solid #f0d79c;
     outline-offset: 3px;
   }
+}
+
+// La etiqueta repetía el título y el texto de ejemplo: queda solo para lectores de pantalla.
+.pagina :is(label[for='willcall-q'], label[for='lookup-input']) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

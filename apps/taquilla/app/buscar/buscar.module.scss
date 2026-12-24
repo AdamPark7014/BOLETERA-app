@@ -377,7 +377,7 @@
 }
 
 // Botón Buscar en oro junto al campo de 56 (revisión 24-12).
-.searchForm .searchButton.searchButton {
+.searchForm .searchButton.searchButton.searchButton.searchButton.searchButton {
   min-height: 56px;
   height: 56px;
   padding: 0 28px;
@@ -397,4 +397,11 @@
   .recentFolio::after {
     content: none;
   }
+}
+
+// Rótulo como en la venta («Mejor disponible»): gris, sin mayúsculas espaciadas.
+.recentTitle {
+  letter-spacing: 0;
+  text-transform: none;
+  color: #a9a59d;
 }

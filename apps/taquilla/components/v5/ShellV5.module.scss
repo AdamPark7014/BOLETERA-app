@@ -1288,3 +1288,62 @@
     place-items: center;
   }
 }
+
+// Revisión 24-12: fuera de la venta, «Vender» es lo primero de la barra y la sección abierta se marca como en la venta
+// (texto oro sobre tinte oro).
+.find.vender {
+  margin-left: 12px;
+}
+
+.find.findOn,
+.cut.findOn {
+  color: #f0d79c;
+  background: rgb(216 180 106 / 12%);
+  border-color: rgb(216 180 106 / 45%);
+
+  svg {
+    color: #f0d79c;
+  }
+}
+
+// Teléfono: la función dice su fecha y hora bajo el título (revisión 24-12: se vendía sin ver qué función).
+@media (max-width: 720px) {
+  .app.app.app .evt {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    height: auto;
+    min-height: 52px;
+    padding: 4px 36px 4px 12px;
+    position: relative;
+    min-width: 0;
+
+    b {
+      font-size: 16px;
+      line-height: 1.2;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    > span:not(.srOnly):not(.evtLugar) {
+      display: block;
+      font-size: 16px;
+      line-height: 1.2;
+      color: var(--v4-tx-3);
+      white-space: nowrap;
+    }
+
+    > .evtLugar {
+      display: none;
+    }
+
+    svg {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      margin-top: -8px;
+    }
+  }
+}

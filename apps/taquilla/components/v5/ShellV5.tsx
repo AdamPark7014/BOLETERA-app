@@ -171,7 +171,7 @@ export function ShellV5({
             </svg>
             <span className={s.srOnly}>Cambiar de función</span>
           </button>
-        ) : (
+        ) : isDoorRole ? (
           <>
             <span className={s.sep} aria-hidden="true" />
             <div className={s.where}>
@@ -181,21 +181,37 @@ export function ShellV5({
               <span title={terminalLabel}>{terminalLabel}</span>
             </div>
           </>
+        ) : (
+          // Fuera de la venta (entregar, buscar, corte): la vuelta a vender es lo primero de la barra (revisión 24-12).
+          <Link
+            href="/venta"
+            className={`${s.find} ${s.findCorto} ${s.vender}`}
+            title="Volver a vender"
+          >
+            <Glifo nombre="vender" size={22} />
+            <span>Vender</span>
+          </Link>
         )}
         {isDoorRole ? null : (
           <Link
             href="/buscar"
-            className={evento ? `${s.find} ${s.findCorto}` : s.find}
+            className={`${s.find} ${s.findCorto} ${pathname === '/buscar' ? s.findOn : ''}`}
+            aria-current={pathname === '/buscar' ? 'page' : undefined}
             title="Buscar (F3)"
           >
             <Glifo nombre="buscar" size={22} />
-            <span>{evento ? 'Buscar' : 'Buscar boleto o folio'}</span>
+            <span>Buscar</span>
             <kbd aria-hidden="true">F3</kbd>
           </Link>
         )}
         {isDoorRole ? null : (
           // Tareas diarias a un clic (maqueta 24-12): buscar, entregar y corte en la barra.
-          <Link href="/willcall" className={`${s.find} ${s.findCorto}`} title="Entregar (F4)">
+          <Link
+            href="/willcall"
+            className={`${s.find} ${s.findCorto} ${pathname === '/willcall' ? s.findOn : ''}`}
+            aria-current={pathname === '/willcall' ? 'page' : undefined}
+            title="Entregar (F4)"
+          >
             <Glifo nombre="entregar" size={22} />
             <span>Entregar</span>
             <kbd aria-hidden="true">F4</kbd>
@@ -221,7 +237,11 @@ export function ShellV5({
           ) : null}
           {isDoorRole ? null : (
             <>
-              <Link href="/corte" className={s.cut}>
+              <Link
+                href="/corte"
+                className={`${s.cut} ${pathname === '/corte' ? s.findOn : ''}`}
+                aria-current={pathname === '/corte' ? 'page' : undefined}
+              >
                 <Glifo nombre="corte" size={22} />
                 Corte<span className={s.cutMas}> de caja</span>
               </Link>
