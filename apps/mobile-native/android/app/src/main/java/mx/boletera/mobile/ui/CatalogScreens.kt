@@ -1105,7 +1105,12 @@ private fun EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (St
     // Entrando por la tercera fecha, esa queda a la vista: la fila se recorre hasta la tarjeta actual al dibujarse.
     val desplazamiento = rememberScrollState()
     var xActual by remember(actualId) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(xActual) { xActual?.let { desplazamiento.scrollTo(it) } }
+    // `maxValue` se conoce hasta que la fila se mide: el efecto vuelve a correr cuando cambia, y no recorre de más.
+    val maximo = desplazamiento.maxValue
+    LaunchedEffect(xActual, maximo) {
+        val x = xActual ?: return@LaunchedEffect
+        if (maximo > 0 && desplazamiento.value == 0) desplazamiento.scrollTo(minOf(x, maximo))
+    }
     Column(Modifier.padding(bottom = Esp.S)) {
         Text(
             "Elige tu fecha",
