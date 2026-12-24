@@ -43,6 +43,14 @@ export function quickCashOptions(total: number): number[] {
   if (next50 > amount) candidates.add(next50);
   if (next100 > amount) candidates.add(next100);
   for (const bill of COMMON_BILLS) if (bill >= amount) candidates.add(bill);
+  // Totales grandes: siempre seis montos redondos (antes $4,900 dejaba solo «Exacto»).
+  for (const paso of [500, 1000]) {
+    let m = Math.ceil(amount / paso) * paso;
+    while (candidates.size < 6 && m <= amount * 3) {
+      if (m > amount) candidates.add(m);
+      m += paso;
+    }
+  }
   return [...candidates].sort((a, b) => a - b).slice(0, 6);
 }
 

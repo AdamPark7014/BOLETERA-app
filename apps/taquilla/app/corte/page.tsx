@@ -395,74 +395,122 @@ export default function CortePage() {
             />
           ) : (
             <>
-              <section
-                className={styles.hero}
-                role="group"
-                aria-label="Esperado, contado y diferencia"
-              >
-                <div className={styles.heroCell}>
-                  <IconTile name="register" tone="gold" size="sm" />
-                  <span>Esperado en caja</span>
-                  <strong>{formatTicketAmount(shownExpected)}</strong>
-                </div>
-                <div className={hasCount ? styles.heroCell : styles.heroEmpty}>
-                  <IconTile name="cash" tone="green" size="sm" />
-                  <span>Contado</span>
-                  {hasCount ? (
-                    <strong>{formatTicketAmount(shownCounted)}</strong>
-                  ) : (
-                    <strong className={styles.heroPending} title="Sin contar">
-                      Sin contar
-                    </strong>
-                  )}
-                </div>
-                <div
-                  className={
-                    !hasCount
-                      ? styles.heroEmpty
-                      : shownVariance === 0
-                        ? styles.heroOk
-                        : shownVariance > 0
-                          ? styles.heroWarn
-                          : styles.heroBad
-                  }
+              {/* Esperado, contado, diferencia y el cierre juntos: en laptop van fijos a la derecha. */}
+              <div className={styles.ladoV5}>
+                <section
+                  className={styles.hero}
+                  role="group"
+                  aria-label="Esperado, contado y diferencia"
                 >
-                  <IconTile
-                    name={!hasCount || shownVariance === 0 ? 'check' : 'chart'}
-                    tone={
+                  <div className={styles.heroCell}>
+                    <IconTile name="register" tone="gold" size="sm" />
+                    <span>Esperado en caja</span>
+                    <strong>{formatTicketAmount(shownExpected)}</strong>
+                  </div>
+                  <div className={hasCount ? styles.heroCell : styles.heroEmpty}>
+                    <IconTile name="cash" tone="green" size="sm" />
+                    <span>Contado</span>
+                    {hasCount ? (
+                      <strong>{formatTicketAmount(shownCounted)}</strong>
+                    ) : (
+                      <strong className={styles.heroPending} title="Sin contar">
+                        Sin contar
+                      </strong>
+                    )}
+                  </div>
+                  <div
+                    className={
                       !hasCount
-                        ? 'slate'
+                        ? styles.heroEmpty
                         : shownVariance === 0
-                          ? 'green'
+                          ? styles.heroOk
                           : shownVariance > 0
-                            ? 'amber'
-                            : 'red'
+                            ? styles.heroWarn
+                            : styles.heroBad
                     }
-                    size="sm"
-                  />
-                  <span>Diferencia</span>
-                  {hasCount ? (
-                    <strong>
-                      {shownVariance > 0 ? '+' : ''}
-                      {formatTicketAmount(shownVariance)}
-                    </strong>
-                  ) : (
-                    <strong className={styles.heroPending}>—</strong>
-                  )}
-                  {/* El color del chip lo da la tarjeta: ámbar pendiente/sobrante, verde cuadrada, rojo faltante. */}
-                  <small>
-                    {!hasCount
-                      ? 'Pendiente'
-                      : shownVariance === 0
-                        ? 'Caja cuadrada'
-                        : Math.abs(shownVariance) > variancePinThreshold
-                          ? `${shownVariance > 0 ? 'Sobrante' : 'Faltante'} · pide PIN`
-                          : shownVariance > 0
-                            ? 'Sobrante'
-                            : 'Faltante'}
-                  </small>
-                </div>
-              </section>
+                  >
+                    <IconTile
+                      name={!hasCount || shownVariance === 0 ? 'check' : 'chart'}
+                      tone={
+                        !hasCount
+                          ? 'slate'
+                          : shownVariance === 0
+                            ? 'green'
+                            : shownVariance > 0
+                              ? 'amber'
+                              : 'red'
+                      }
+                      size="sm"
+                    />
+                    <span>Diferencia</span>
+                    {hasCount ? (
+                      <strong>
+                        {shownVariance > 0 ? '+' : ''}
+                        {formatTicketAmount(shownVariance)}
+                      </strong>
+                    ) : (
+                      <strong className={styles.heroPending}>—</strong>
+                    )}
+                    {/* El color del chip lo da la tarjeta: ámbar pendiente/sobrante, verde cuadrada, rojo faltante. */}
+                    <small>
+                      {!hasCount
+                        ? 'Pendiente'
+                        : shownVariance === 0
+                          ? 'Caja cuadrada'
+                          : Math.abs(shownVariance) > variancePinThreshold
+                            ? `${shownVariance > 0 ? 'Sobrante' : 'Faltante'} · pide PIN`
+                            : shownVariance > 0
+                              ? 'Sobrante'
+                              : 'Faltante'}
+                    </small>
+                  </div>
+                </section>
+                {!closed && report && (
+                  <>
+                    <div className={styles.actions}>
+                      <Button variant="secondary" size="lg" onClick={() => setPrompt('DROP')}>
+                        Retiro parcial
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        disabled={!countEntered || Boolean(cobroSinCerrar)}
+                        onClick={() => setPrompt('HANDOFF')}
+                      >
+                        Entregar turno
+                      </Button>
+                      <TicketButton
+                        fullWidth
+                        disabled={loading || !countEntered || Boolean(cobroSinCerrar)}
+                        aria-describedby={
+                          cobroSinCerrar ? 'corte-cobro' : countEntered ? undefined : 'corte-reason'
+                        }
+                        onClick={() => (needsPin ? setPrompt('CLOSE') : void closeShift())}
+                      >
+                        {loading ? 'Cerrando corte' : 'Cerrar corte'}
+                      </TicketButton>
+                    </div>
+                    <ReasonNote
+                      id="corte-reason"
+                      show={!countEntered && !loading}
+                      className={styles.reason}
+                    >
+                      Cuenta el efectivo para cerrar
+                    </ReasonNote>
+                    <ReasonNote
+                      id="corte-cobro"
+                      show={Boolean(cobroSinCerrar)}
+                      className={styles.reason}
+                    >
+                      {cobroSinCerrar && cobroSinCerrar.card > 0
+                        ? `La terminal cobró ${money(cobroSinCerrar.card)} en una venta sin cerrar. `
+                        : 'Hay un cobro sin cerrar. '}
+                      Ve a Venta para repetirlo o revisarlo con supervisor: el turno no cierra hasta
+                      resolverlo.
+                    </ReasonNote>
+                  </>
+                )}
+              </div>
 
               <Card padding="md" className={styles.section}>
                 <CardHeader as="h2" title="Arqueo de efectivo" />
@@ -602,48 +650,6 @@ export default function CortePage() {
                   </ul>
                 </Card>
               )}
-            </>
-          )}
-
-          {!closed && report && (
-            <>
-              <div className={styles.actions}>
-                <Button variant="secondary" size="lg" onClick={() => setPrompt('DROP')}>
-                  Retiro parcial
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  disabled={!countEntered || Boolean(cobroSinCerrar)}
-                  onClick={() => setPrompt('HANDOFF')}
-                >
-                  Entregar turno
-                </Button>
-                <TicketButton
-                  fullWidth
-                  disabled={loading || !countEntered || Boolean(cobroSinCerrar)}
-                  aria-describedby={
-                    cobroSinCerrar ? 'corte-cobro' : countEntered ? undefined : 'corte-reason'
-                  }
-                  onClick={() => (needsPin ? setPrompt('CLOSE') : void closeShift())}
-                >
-                  {loading ? 'Cerrando corte' : 'Cerrar corte'}
-                </TicketButton>
-              </div>
-              <ReasonNote
-                id="corte-reason"
-                show={!countEntered && !loading}
-                className={styles.reason}
-              >
-                Cuenta el efectivo para cerrar
-              </ReasonNote>
-              <ReasonNote id="corte-cobro" show={Boolean(cobroSinCerrar)} className={styles.reason}>
-                {cobroSinCerrar && cobroSinCerrar.card > 0
-                  ? `La terminal cobró ${money(cobroSinCerrar.card)} en una venta sin cerrar. `
-                  : 'Hay un cobro sin cerrar. '}
-                Ve a Venta para repetirlo o revisarlo con supervisor: el turno no cierra hasta
-                resolverlo.
-              </ReasonNote>
             </>
           )}
 

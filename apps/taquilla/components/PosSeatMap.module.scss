@@ -710,9 +710,10 @@
 
 // Teléfono: se acerca con dos dedos; el zoom queda en una fila chica arriba a la derecha y no tapa butacas abajo.
 @media (max-width: 720px) {
+  // Abajo a la derecha: arriba tapaba el rótulo de la zona y las primeras filas.
   .zoom {
-    top: 8px;
-    bottom: auto;
+    top: auto;
+    bottom: 8px;
     flex-direction: row;
 
     button:nth-child(1),
@@ -734,4 +735,23 @@
   .zoom button:nth-child(2) {
     display: none;
   }
+}
+
+// Escenario como en la maqueta: gris grafito con borde suave, sin el color del evento.
+.stageTop {
+  stop-color: #26262c;
+}
+
+.stageBot {
+  stop-color: #1a1a1f;
+}
+
+.stageEdge {
+  stroke: #4a4a52;
+  stroke-width: 2;
+  opacity: 1;
+}
+
+.stageTx {
+  fill: #b8b4ab;
 }

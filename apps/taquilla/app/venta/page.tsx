@@ -97,6 +97,7 @@ import {
   escalonesPorOferta,
   matizDelEvento,
   resumirSeleccion,
+  textoAsiento,
   type Familia,
 } from '@/components/v5/venta-helpers';
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
@@ -182,6 +183,8 @@ function VentaFlow() {
   const [cashPart, setCashPart] = useState('');
   const [mapData, setMapData] = useState<PosMapData | null>(null);
   const [pickSeats, setPickSeats] = useState(false);
+  // Butacas que apartó «Mejor disponible»: se ven marcadas en el plano y se dice fila y asiento.
+  const [asignadas, setAsignadas] = useState<string[]>([]);
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [holdIds, setHoldIds] = useState<string[]>([]);
   const [holdExpiresAt, setHoldExpiresAt] = useState<number | null>(null);
@@ -1684,6 +1687,7 @@ function VentaFlow() {
         contiguous: true,
       });
       setHoldIds(hold.holdIds);
+      setAsignadas(hold.seatIds);
       setHoldExpiresAt(new Date(hold.expiresAt).getTime());
       // Lo apartado ya es la venta: pasa al cobro (antes se quedaba en «Elige una sección» con los lugares retenidos).
       if (stage === 'ZONE') goTickets();
@@ -1792,19 +1796,36 @@ function VentaFlow() {
   const chips: ChipV5[] =
     !event || stage === 'EVENT' || stage === 'DONE'
       ? []
-      : chipFamilias.map((f, i) => ({
-          key: f.key,
-          nombre: f.nombre,
-          escalon: f.escalon,
-          precio: precio0(f.min),
-          desde: f.min !== f.max,
-          libres: libresTxt(f.libres),
-          agotada: f.agotada,
-          activa:
-            f.key === focusFamily ||
-            (hasMap && selectedSeats.length > 0 && f.ofertas.some((o) => o.id === offer?.id)),
-          numero: hasMap && stage === 'ZONE' && i < 9 ? i + 1 : undefined,
-        }));
+      : [
+          // «Todas» primero (maqueta): regresa al recinto completo sin soltar lo elegido.
+          ...(hasMap && chipFamilias.length > 1
+            ? [
+                {
+                  key: '__todas',
+                  nombre: 'Todas',
+                  escalon: 0,
+                  precio: '',
+                  libres: libresTxt(chipFamilias.reduce((n, f) => n + (f.libres ?? 0), 0)),
+                  agotada: false,
+                  activa: !focusFamily,
+                },
+              ]
+            : []),
+          ...chipFamilias.map((f, i) => ({
+            key: f.key,
+            nombre: f.nombre,
+            escalon: f.escalon,
+            precio: precio0(f.min),
+            desde: f.min !== f.max,
+            libres: libresTxt(f.libres),
+            agotada: f.agotada,
+            // La zona que se está vendiendo queda marcada aunque el plano muestre todo el recinto.
+            activa:
+              f.key === focusFamily ||
+              (inSale && !focusFamily && f.ofertas.some((o) => o.id === offer?.id)),
+            numero: hasMap && stage === 'ZONE' && i < 9 ? i + 1 : undefined,
+          })),
+        ];
   const secciones: SeccionV5[] = seccionesVisibles.map((o, i) => ({
     id: o.id,
     nombre: offerName(o),
@@ -2016,21 +2037,59 @@ function VentaFlow() {
       </div>
     );
   } else if (hasMap) {
+    // «Mejor disponible» con el recinto a la vista (maqueta aprobada): lo apartado se marca en el plano y se dice
+    // la fila y los asientos; antes el plano desaparecía y quedaba una frase sobre negro.
+    const vivas = holdIds.length ? asignadas : [];
+    const porId = new Map<string, { id: string; label: string; row?: string; seccion: string }>();
+    for (const sec of mapData?.sections ?? []) {
+      for (const st of sec.seats ?? []) {
+        porId.set(st.id, {
+          id: st.id,
+          label: st.label ?? '',
+          row: st.row,
+          seccion: sec.name ?? '',
+        });
+      }
+    }
+    const elegidas = vivas
+      .map((id) => porId.get(id))
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+    const resumen = elegidas.length ? resumirSeleccion(elegidas) : null;
     centro = (
-      <div className={styles.saPanel}>
-        <div className={styles.mejor} data-apartado={holdIds.length ? '' : undefined}>
-          <p>
-            {holdIds.length
-              ? `${holdIds.length === 1 ? '1 lugar apartado' : `${holdIds.length} lugares juntos apartados`}${holdClock ? ` · vence en ${holdClock}` : ''}. Cobra o cambia la cantidad abajo.`
-              : `El sistema aparta ${qty} ${qty === 1 ? 'lugar' : 'lugares juntos'} en la mejor zona disponible. Si prefieres escoger, pasa a «En el plano».`}
-          </p>
-          {/* Con lugares ya apartados no se ofrece apartar otra vez: los anteriores quedarían retenidos sin verse. */}
-          {holdIds.length ? null : (
-            <button type="button" onClick={() => void holdBestAvailable()}>
-              {qty === 1 ? 'Apartar 1 lugar' : `Apartar ${qty} lugares juntos`}
-            </button>
+      <div className={styles.saMap}>
+        <div className={styles.mejorFlota} data-apartado={holdIds.length ? '' : undefined}>
+          {holdIds.length ? (
+            <p>
+              <span>Se asignan</span>
+              <b>
+                {[elegidas[0]?.seccion || offerName(offer), resumen?.filas]
+                  .filter(Boolean)
+                  .join(' · ') || `${holdIds.length} ${holdIds.length === 1 ? 'lugar' : 'lugares'}`}
+              </b>
+            </p>
+          ) : (
+            <>
+              <p>
+                <span>Mejor disponible</span>
+                <b>
+                  {qty} {qty === 1 ? 'lugar' : 'lugares juntos'} · {offerName(offer)}
+                </b>
+              </p>
+              <button type="button" onClick={() => void holdBestAvailable()}>
+                {qty === 1 ? 'Apartar 1 lugar' : `Apartar ${qty} juntos`}
+              </button>
+            </>
           )}
         </div>
+        <PosSeatMap
+          eventId={eventId}
+          mapData={mapData}
+          selected={vivas}
+          focusOfferIds={focusOfferIds}
+          focusKey={String(focusKey)}
+          onToggle={() => showToast('Para escoger butacas pasa a «En el plano».')}
+          offers={mapOffers}
+        />
       </div>
     );
   } else {
@@ -2130,6 +2189,11 @@ function VentaFlow() {
             detalle={detalleSala}
             chips={chips}
             onChip={(key) => {
+              if (key === '__todas') {
+                setFocusFamily('');
+                setFocusKey((k) => k + 1);
+                return;
+              }
               if (hasMap) {
                 const f = familias.find((x) => x.key === key);
                 if (f) pickFamily(f);
@@ -2164,6 +2228,28 @@ function VentaFlow() {
             boletos={ticketCount}
             renglon={`${ticketCount} × ${offerName(offer)}`}
             detalle={seatMode && selectedSeats.length ? seatResumen.filas : ''}
+            asientos={(seatMode ? selectedSeats : holdIds.length ? asignadas : []).map((id) => ({
+              id,
+              texto: textoAsiento(seatInfo.get(id) ?? { id }),
+              tarifa: offerName(offer),
+              precio: unitPrice,
+            }))}
+            onQuitarAsiento={
+              seatMode
+                ? (id) => {
+                    void releaseHolds();
+                    setSelectedSeats((prev) => prev.filter((x) => x !== id));
+                  }
+                : undefined
+            }
+            onSoltar={
+              !seatMode && holdIds.length
+                ? () => {
+                    void releaseHolds();
+                    setAsignadas([]);
+                  }
+                : undefined
+            }
             subtotal={subtotal}
             extras={extras}
             due={due}
@@ -2214,7 +2300,13 @@ function VentaFlow() {
             cobrarRef={chargeRef}
             resumenBarra={
               inSale && ticketCount > 0
-                ? `${ticketCount} × ${offerName(offer)}${seatMode && seatResumen.globo ? ` · ${seatResumen.globo.replace(' · ', ' ')}` : ''}`
+                ? (() => {
+                    const ids = seatMode ? selectedSeats : holdIds.length ? asignadas : [];
+                    const g = ids.length
+                      ? resumirSeleccion(ids.map((id) => seatInfo.get(id) ?? { id })).globo
+                      : '';
+                    return `${ticketCount} × ${offerName(offer)}${g ? ` · ${g.replace(' · ', ' ')}` : ''}`;
+                  })()
                 : 'Sin venta en curso'
             }
             recibo={receipt}

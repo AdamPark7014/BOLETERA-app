@@ -186,19 +186,19 @@ export function ShellV5({
           <Link
             href="/buscar"
             className={evento ? `${s.find} ${s.findCorto}` : s.find}
-            aria-label={evento ? 'Buscar boleto, orden o folio (F3)' : undefined}
+            title="Buscar (F3)"
           >
             <Glifo nombre="buscar" size={22} />
             <span>{evento ? 'Buscar' : 'Buscar boleto o folio'}</span>
-            <kbd>F3</kbd>
+            <kbd aria-hidden="true">F3</kbd>
           </Link>
         )}
         {isDoorRole ? null : (
           // Tareas diarias a un clic (maqueta 24-12): buscar, entregar y corte en la barra.
-          <Link href="/willcall" className={`${s.find} ${s.findCorto}`}>
+          <Link href="/willcall" className={`${s.find} ${s.findCorto}`} title="Entregar (F4)">
             <Glifo nombre="entregar" size={22} />
             <span>Entregar</span>
-            <kbd>F4</kbd>
+            <kbd aria-hidden="true">F4</kbd>
           </Link>
         )}
         <div className={s.right}>

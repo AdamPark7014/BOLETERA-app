@@ -1317,7 +1317,22 @@ export function PosSeatMap({
                 }
                 // 16 px en pantalla; solo si el nombre cabe en lo ancho de su sección (si no, se lee al acercar).
                 const ancho = (maxX - minX) * scale;
-                if (ancho < sec.name.length * 9 || scale > 2.6) return null;
+                // Al acercar a una zona mandan las letras de fila: el nombre de la sección quedaba impreso sobre las
+                // butacas y parecía la zona elegida (revisión a ojo 24-12).
+                if (ancho < sec.name.length * 9 || scale >= 0.9) return null;
+                // Nunca encima del escenario («VIP» pisaba «ESCENARIO»).
+                if (stage) {
+                  const cx = (minX + maxX) / 2;
+                  const yTx = minY - 16 / scale;
+                  const medioU = (sec.name.length * 4.6) / scale;
+                  const fondo = stage.y + (stage.depth ?? 60) + Math.max(24, stage.width * 0.045);
+                  if (
+                    yTx - 16 / scale < fondo &&
+                    cx + medioU > stage.x &&
+                    cx - medioU < stage.x + stage.width
+                  )
+                    return null;
+                }
                 // Nunca medio nombre contra la orilla del recuadro: si no cabe entero a la vista, no se pinta.
                 const vpEl = viewportRef.current;
                 if (vpEl) {

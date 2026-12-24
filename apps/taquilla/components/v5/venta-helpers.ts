@@ -145,6 +145,15 @@ export function matizDelEvento(event: {
 
 export type AsientoRef = { id: string; label?: string; row?: string };
 
+/** «Fila A · 18» para el renglón de un asiento en «Esta venta». */
+export function textoAsiento(a: AsientoRef): string {
+  const label = (a.label ?? '').trim();
+  const m = /^(.*?)[-\s]?(\d+[A-Za-z]?)$/.exec(label);
+  const fila = (a.row ?? m?.[1] ?? '').toString().trim();
+  const num = m?.[2] ?? label;
+  return fila ? `Fila ${fila} · ${num}` : `Asiento ${num || '—'}`;
+}
+
 /**
  * «F · 11–12» (globo del plano) y «Fila F · asientos 11 y 12» (barra de selección) a partir de los asientos elegidos.
  * La etiqueta del asiento es «F-11» (fila y número); si trae otra forma se usa tal cual.

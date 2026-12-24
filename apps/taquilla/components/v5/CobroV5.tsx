@@ -1,6 +1,6 @@
 'use client';
 
-import type { RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { formatTicketAmount, v4ButtonClass } from '@boletera/ui';
 import { billLabel, changeBreakdownLabel, type CashState } from '@/lib/cash';
 import { MixedTenderPanel } from '../MixedTenderPanel';
@@ -30,6 +30,11 @@ export type CobroProps = {
   renglon: string;
   /** «Fila F · asientos 11 y 12» */
   detalle: string;
+  /** Un renglón por asiento (maqueta): «Fila A · 3», tarifa y su × para quitarlo. */
+  asientos?: { id: string; texto: string; tarifa: string; precio: number }[];
+  onQuitarAsiento?: (id: string) => void;
+  /** Lugares apartados por «Mejor disponible»: se sueltan todos juntos. */
+  onSoltar?: () => void;
   subtotal: number;
   extras: { label: string; amount: number }[];
   due: number;
@@ -105,6 +110,34 @@ function verRecibido(crudo: string): string {
 
 export function CobroV5(p: CobroProps) {
   if (p.etapa === 'DONE') return <HechoV5 {...p} />;
+  return <CobroAbierto {...p} />;
+}
+
+/** ¿El elemento se ve en pantalla? Para quitar la barra fija del teléfono cuando su botón ya está a la vista. */
+function useSeVe(ref: RefObject<HTMLElement | null>): boolean {
+  const [ve, setVe] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setVe(Boolean(e?.isIntersecting)), {
+      threshold: 0.6,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return ve;
+}
+
+function CobroAbierto(p: CobroProps) {
+  // Teléfono: la barra fija solo aparece mientras el botón «Cobrar» del panel está fuera de la vista, y su botón
+  // baja al panel en lugar de cobrar a ciegas (antes cobraba sin ver Recibido ni Cambio, y tapaba esos campos).
+  const seccionRef = useRef<HTMLElement>(null);
+  const panelVisible = useSeVe(p.cobrarRef);
+  const irAlPanel = () => {
+    const destino =
+      seccionRef.current?.querySelector<HTMLElement>('[data-ancla-cobro]') ?? seccionRef.current;
+    destino?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   const efectivo = p.metodo === 'CASH' && p.enVenta;
   const razonId = 'cobrar-razon';
@@ -112,9 +145,9 @@ export function CobroV5(p: CobroProps) {
   const sinAsientos = p.boletos < 1;
 
   return (
-    <section className={s.co} aria-label="Cobro" data-etapa={p.etapa}>
+    <section ref={seccionRef} className={s.co} aria-label="Cobro" data-etapa={p.etapa}>
       <div className={s.coScroll}>
-        <div className={s.coH}>
+        <div className={s.coH} data-ancla-cobro="">
           <b>Esta venta</b>
           <span>
             {p.enVenta && !sinAsientos
@@ -127,13 +160,40 @@ export function CobroV5(p: CobroProps) {
 
         {p.enVenta ? (
           <div className={s.lns}>
-            <div className={s.ln}>
-              <span>
-                {sinAsientos ? 'Toca los asientos en el plano' : p.renglon}
-                {!sinAsientos && p.detalle ? <small>{p.detalle}</small> : null}
-              </span>
-              <span>{sinAsientos ? '' : formatTicketAmount(p.subtotal)}</span>
-            </div>
+            {p.asientos?.length ? (
+              p.asientos.map((a) => (
+                <div key={a.id} className={`${s.ln} ${s.lnAs}`}>
+                  <span>
+                    {a.texto}
+                    <small>{a.tarifa}</small>
+                  </span>
+                  <span>{formatTicketAmount(a.precio)}</span>
+                  {p.onQuitarAsiento ? (
+                    <button
+                      type="button"
+                      className={s.quitar}
+                      onClick={() => p.onQuitarAsiento?.(a.id)}
+                      aria-label={`Quitar ${a.texto}`}
+                    >
+                      <Glifo nombre="cerrar" size={18} />
+                    </button>
+                  ) : null}
+                </div>
+              ))
+            ) : (
+              <div className={s.ln}>
+                <span>
+                  {sinAsientos ? 'Toca los asientos en el plano' : p.renglon}
+                  {!sinAsientos && p.detalle ? <small>{p.detalle}</small> : null}
+                </span>
+                <span>{sinAsientos ? '' : formatTicketAmount(p.subtotal)}</span>
+              </div>
+            )}
+            {p.onSoltar ? (
+              <button type="button" className={s.soltar} onClick={p.onSoltar}>
+                Soltar lugares apartados
+              </button>
+            ) : null}
             {p.extras.map((x) => (
               <div key={x.label} className={`${s.ln} ${s.lnSub}`}>
                 <span>{x.label}</span>
@@ -310,7 +370,7 @@ export function CobroV5(p: CobroProps) {
                 <input
                   inputMode="decimal"
                   autoComplete="off"
-                  placeholder={formatTicketAmount(p.due)}
+                  placeholder="Exacto"
                   aria-label="Efectivo recibido"
                   value={verRecibido(p.recibido)}
                   data-cifra={ajusteCifra(verRecibido(p.recibido) || formatTicketAmount(p.due), 8)}
@@ -428,7 +488,7 @@ export function CobroV5(p: CobroProps) {
         </button>
       </div>
 
-      <div className={s.bar}>
+      <div className={s.bar} data-oculta={panelVisible ? '' : undefined}>
         <div>
           <small id={razonIdM}>{p.razon ?? p.resumenBarra}</small>
           <b data-cifra={ajusteCifra(formatTicketAmount(p.due), 12)}>{formatTicketAmount(p.due)}</b>
@@ -438,7 +498,7 @@ export function CobroV5(p: CobroProps) {
           className={v4ButtonClass({ variant: 'primary', size: 'lg' })}
           disabled={p.apartadoAviso ? false : !p.puedeCobrar}
           aria-describedby={razonIdM}
-          onClick={p.onCobrar}
+          onClick={irAlPanel}
         >
           {etiquetaCobrar(p, true)}
         </button>
@@ -450,6 +510,8 @@ export function CobroV5(p: CobroProps) {
 /** Venta cobrada: folio, total y las dos acciones. El recibo completo va en la sala. */
 function HechoV5(p: CobroProps) {
   const r = p.recibo;
+  const accionesRef = useRef<HTMLDivElement>(null);
+  const accionesVisibles = useSeVe(accionesRef);
   return (
     <section className={s.co} aria-label="Venta cobrada" data-done="true">
       <div className={s.hecho}>
@@ -476,7 +538,7 @@ function HechoV5(p: CobroProps) {
           </>
         ) : null}
       </div>
-      <div className={s.acciones}>
+      <div ref={accionesRef} className={s.acciones}>
         <button
           type="button"
           data-newsale
@@ -497,7 +559,7 @@ function HechoV5(p: CobroProps) {
           </button>
         ) : null}
       </div>
-      <div className={s.bar}>
+      <div className={s.bar} data-oculta={accionesVisibles ? '' : undefined}>
         <button
           type="button"
           data-newsale

@@ -858,3 +858,50 @@
   max-height: 32px;
   min-height: 0;
 }
+
+// Tableta y laptop chica: Buscar y Entregar se quedan como íconos de 48 px (antes desaparecían de 721 a 1400 y no
+// había otra forma visible de llegar a ellos; en el teléfono viven en la barra de abajo).
+@media (min-width: 721px) and (max-width: 1400px) {
+  .app .find {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    min-width: 48px;
+    max-width: 48px;
+    height: 48px;
+    padding: 0;
+    margin-left: 0;
+    border-color: transparent;
+    background: transparent;
+
+    kbd {
+      display: none;
+    }
+
+    // El texto se queda para el lector de pantalla (da el nombre del enlace), solo deja de verse.
+    > span:not(.srOnly) {
+      display: block;
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  .app :not(.find) + .find {
+    margin-left: auto;
+  }
+}
+
+// Tableta vertical: el nombre de la caja cede su lugar a Buscar y Entregar (antes el avatar se salía a 820).
+@media (min-width: 721px) and (max-width: 900px) {
+  .app .where,
+  .app .sep {
+    display: none;
+  }
+}

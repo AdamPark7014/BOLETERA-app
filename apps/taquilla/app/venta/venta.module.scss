@@ -3186,3 +3186,156 @@ $champana-2: #e3cfa9;
     }
   }
 }
+
+// «Mejor disponible» sobre el plano: qué se aparta (o qué se asignó) y un solo botón, arriba a la izquierda.
+.mejorFlota {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  max-width: min(560px, calc(100% - 24px));
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: rgba(11, 11, 13, 0.88);
+  border: 1px solid var(--v4-line-2);
+  backdrop-filter: blur(12px);
+
+  p {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    min-width: 0;
+  }
+
+  span,
+  small {
+    font-size: 16px;
+    color: var(--v4-tx-3);
+  }
+
+  b {
+    font-size: 18px;
+    font-weight: 700;
+    color: #f0d79c;
+  }
+
+  button {
+    min-height: 48px;
+    padding: 0 20px;
+    border-radius: 12px;
+    border: 1px solid #d8b46a;
+    background: linear-gradient(180deg, #f0d79c, #d8b46a);
+    color: #1a1306;
+    font: 700 18px var(--v4-f-text);
+    cursor: pointer;
+  }
+}
+
+// «Esta venta» con un renglón por asiento y su × (maqueta), y la salida para soltar lo apartado.
+.lnAs {
+  align-items: center;
+  padding-top: 8px;
+
+  > span:first-child {
+    flex: 1 1 auto;
+  }
+
+  small {
+    display: block;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--v4-tx-3);
+  }
+}
+
+.quitar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--v4-tx-3);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--v4-card-2);
+    color: var(--v4-tx);
+  }
+}
+
+.soltar {
+  justify-self: start;
+  min-height: 44px;
+  margin: 8px 24px 0;
+  padding: 0 14px;
+  border: 1px solid var(--v4-line-2);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--v4-tx-2);
+  font: 600 16px var(--v4-f-text);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--v4-card-2);
+    color: var(--v4-tx);
+  }
+}
+
+// Vacío, «Recibido» dice «Exacto» a tamaño legible: antes mostraba el total en gris chico y parecía cobrado.
+.rc input::placeholder {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--v4-tx-3);
+  opacity: 1;
+}
+
+// Seis billetes en dos renglones de tres (maqueta): antes iban seis en una fila y los montos se enciman.
+.bl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bl button {
+  height: 48px;
+  justify-content: space-between;
+  padding: 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+// Teléfono: el aviso de «Mejor disponible» va encima del plano, no flotando sobre él.
+@media (max-width: 720px) {
+  .mejorFlota {
+    position: static;
+    max-width: none;
+    margin: 0 0 8px;
+  }
+
+  .saMap:has(> .mejorFlota) {
+    flex-direction: column;
+  }
+}
+
+// La barra fija del teléfono se va cuando el botón «Cobrar» del panel ya se ve.
+.bar[data-oculta] {
+  display: none !important;
+}
+
+// Teléfono: los billetes sin su tecla (no hay teclado de función) para que el monto quepa entero.
+@media (max-width: 720px) {
+  .bl button {
+    justify-content: center;
+
+    small {
+      display: none;
+    }
+  }
+}

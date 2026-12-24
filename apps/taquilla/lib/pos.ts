@@ -308,7 +308,7 @@ export async function openShift(opts: {
 // ---------------------------------------------------------------------------
 
 type StaffHoldResponse = {
-  holds: Array<{ id: string }>;
+  holds: Array<{ id: string; seatId?: string | null }>;
   expiresAt: string;
   ttlSeconds?: number;
 };
@@ -316,6 +316,8 @@ type StaffHoldResponse = {
 function normalizeHold(res: StaffHoldResponse) {
   return {
     holdIds: (res.holds ?? []).map((h) => h.id),
+    /** Butacas que quedaron apartadas (con plano): la caja las marca y dice fila y asiento. */
+    seatIds: (res.holds ?? []).map((h) => h.seatId).filter((x): x is string => Boolean(x)),
     expiresAt: res.expiresAt,
     ttlSeconds: res.ttlSeconds ?? 0,
   };

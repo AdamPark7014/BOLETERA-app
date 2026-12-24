@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { Glifo } from './Glifos';
 import { ajusteCifra, ESCALONES } from './venta-helpers';
 import s from '../../app/venta/venta.module.scss';
@@ -66,6 +66,20 @@ export function SalaV5({
   children: ReactNode;
 }) {
   const tira = chips.length > 4;
+  const tiraRef = useRef<HTMLDivElement>(null);
+  const activa = chips.find((c) => c.activa && c.key !== '__todas')?.key ?? '';
+  // La zona que se vende se desliza a la vista: antes quedaba fuera de la tira y no se veía cuál era.
+  useEffect(() => {
+    const el = tiraRef.current?.querySelector<HTMLElement>(
+      'button[aria-pressed="true"]:not([data-todas])'
+    );
+    if (!el || !tiraRef.current) return;
+    const box = tiraRef.current;
+    const izq = el.offsetLeft - box.offsetLeft;
+    if (izq < box.scrollLeft || izq + el.offsetWidth > box.scrollLeft + box.clientWidth - 48) {
+      box.scrollTo({ left: Math.max(0, izq - 4), behavior: 'smooth' });
+    }
+  }, [activa]);
   return (
     <section
       className={s.sala}
@@ -107,6 +121,7 @@ export function SalaV5({
 
       {chips.length ? (
         <div
+          ref={tiraRef}
           className={tira ? `${s.zc} ${s.zcTira}` : s.zc}
           data-scroll-x={tira ? '' : undefined}
           style={{ '--n': Math.max(1, Math.min(4, chips.length)) } as CSSProperties}
@@ -119,6 +134,7 @@ export function SalaV5({
               type="button"
               aria-pressed={c.activa}
               disabled={c.agotada}
+              data-todas={c.key === '__todas' ? '' : undefined}
               onClick={() => onChip(c.key)}
             >
               <span className={s.nm}>
@@ -126,10 +142,12 @@ export function SalaV5({
                 <span>{c.nombre}</span>
                 {c.numero ? <kbd>{c.numero}</kbd> : null}
               </span>
-              <span className={s.pr}>
-                {c.desde ? <small>desde</small> : null}
-                {c.precio}
-              </span>
+              {c.precio ? (
+                <span className={s.pr}>
+                  {c.desde ? <small>desde</small> : null}
+                  {c.precio}
+                </span>
+              ) : null}
               <span className={s.fr}>{c.agotada ? 'Agotada' : c.libres}</span>
             </button>
           ))}

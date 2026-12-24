@@ -863,16 +863,142 @@
 
     > div {
       display: flex;
+      flex-direction: row;
       justify-content: space-between;
       align-items: baseline;
       gap: 12px;
       padding: 8px 0;
+      border-radius: 0;
       border-bottom: 1px solid var(--v4-line);
     }
 
     dd {
       margin: 0;
       text-align: right;
+    }
+  }
+}
+
+@mixin heroEnLista {
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin-bottom: 12px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  overflow: hidden;
+
+  > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+
+    > small {
+      grid-column: 1 / -1;
+      justify-self: end;
+    }
+
+    padding: 16px 20px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+
+    & + div {
+      border-top: 1px solid var(--line);
+    }
+
+    // El ícono decorativo sobra en la columna: la etiqueta ya dice qué es.
+    > :first-child {
+      display: none;
+    }
+
+    strong {
+      font-size: 28px;
+      line-height: 1.1;
+    }
+  }
+}
+
+// Laptop y escritorio: el conteo a la izquierda y, a la derecha, Esperado · Contado · Diferencia con «Cerrar corte»
+// siempre a la vista (antes las tres tarjetas se comían la pantalla y el botón quedaba bajo el pliegue).
+@media (min-width: 1181px) {
+  .paginaV5 .columnaV5 {
+    width: min(1320px, 100%);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-auto-flow: row dense;
+    column-gap: 24px;
+    align-items: start;
+
+    > * {
+      grid-column: 1;
+    }
+
+    > .tituloV5,
+    > .toast {
+      grid-column: 1 / -1;
+    }
+
+    > .ladoV5,
+    > .doneCard {
+      grid-column: 2;
+      grid-row: 2 / span 6;
+    }
+  }
+
+  .ladoV5 {
+    position: sticky;
+    top: 0;
+  }
+
+  .paginaV5 .hero {
+    @include heroEnLista;
+  }
+
+  .paginaV5 .actions {
+    grid-template-columns: 1fr 1fr;
+
+    > :last-child {
+      grid-column: 1 / -1;
+      grid-row: 1;
+    }
+  }
+}
+
+// Tableta y teléfono: el lado se deshace y «Cerrar corte» queda después del conteo.
+.ladoV5 {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 1180px) {
+  .paginaV5 .columnaV5 {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ladoV5 {
+    display: contents;
+  }
+
+  .ladoV5 > .actions,
+  .ladoV5 > .reason {
+    order: 10;
+  }
+
+  .paginaV5 .columnaV5 > :not(.ladoV5):not(.tituloV5):not(.toast) {
+    order: 5;
+  }
+}
+
+// Teléfono: Esperado, Contado y Diferencia en una sola tarjeta de tres renglones.
+@media (max-width: 720px) {
+  .paginaV5 .hero {
+    @include heroEnLista;
+
+    > div strong {
+      font-size: 24px;
     }
   }
 }
