@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   arrancarCobro,
+  cobroGuardado,
+  conEnviado,
+  leerIntentoGuardado,
   conTerminalCobrada,
   intentoComprometido,
   respuestaDevuelta,
@@ -269,4 +272,38 @@ test('un 200 con la orden PENDING_REFUND es «por devolver» con el total cobrad
   });
   // Sin total válido no se puede decir cuánto devolver: cae a venta fallida.
   assert.equal(conflictoDeRespuesta({ status: 'PENDING_REFUND', total: 0 })?.kind, 'ORDER_FAILED');
+});
+
+test('con la terminal cobrada o sin respuesta, el reintento manda lo ya enviado y no la pantalla', () => {
+  const nueva = claves();
+  const mixto: IntentoCobro = {
+    clientSaleId: 'x',
+    sale: { tender: 'MIXED', expectedTotal: 1000, cardAmount: 600, cashReceived: 400 },
+    paymentParts: [
+      { method: 'CASH', amount: 400 },
+      { method: 'CARD', amount: 600 },
+    ],
+    cash: { received: 400, change: 0 },
+  } as IntentoCobro;
+  const i = conEnviado(empieza(firmaDeVenta({ ...base, method: 'MIXED' }), nueva), mixto);
+  assert.equal(cobroGuardado(i), null, 'sin nada comprometido se arma de la pantalla');
+  const cobrada = conTerminalCobrada(i, 600);
+  assert.equal(cobroGuardado(cobrada)?.sale.cardAmount, 600);
+  assert.equal(cobroGuardado(cobrada)?.clientSaleId, i.clientSaleId);
+  const incierta = siguienteIntento(i, 'INCIERTO', nueva)!;
+  assert.equal(cobroGuardado(incierta)?.sale.expectedTotal, 1000);
+  // Rechazo con la terminal cobrada: clave nueva, mismos montos.
+  const rechazada = siguienteIntento(cobrada, 'RECHAZO_DEFINITIVO', () => 'k2')!;
+  assert.equal(cobroGuardado(rechazada)?.clientSaleId, 'k2');
+  assert.equal(cobroGuardado(rechazada)?.sale.cardAmount, 600);
+});
+
+test('el intento comprometido sobrevive a recargar; uno limpio o roto no', () => {
+  const nueva = claves();
+  const i = siguienteIntento(empieza(firmaDeVenta(base), nueva), 'INCIERTO', nueva)!;
+  const leido = leerIntentoGuardado(JSON.stringify(i));
+  assert.deepEqual(leido, i);
+  assert.equal(leerIntentoGuardado(JSON.stringify(empieza(firmaDeVenta(base), nueva))), null);
+  assert.equal(leerIntentoGuardado('{roto'), null);
+  assert.equal(leerIntentoGuardado(null), null);
 });

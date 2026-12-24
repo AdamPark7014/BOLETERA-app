@@ -333,6 +333,35 @@ describe('TaquillaPosService · checkout repetido con la misma clientSaleId', ()
   });
 });
 
+describe('TaquillaPosService · repetir con el turno ya cerrado', () => {
+  it('la venta que ya existe se contesta aunque el turno se haya cerrado (no 400, no clave nueva)', async () => {
+    const { service, prisma, orders } = build({ existing: [row()] });
+    prisma.posCashierSession.findUnique.mockResolvedValue({
+      id: 'ses',
+      terminalId: 'term',
+      cashierId: 'c1',
+      status: 'CLOSED',
+    });
+    const again = await service.quickCheckout('term', 'ses', sale({ quantity: 2 }), 'org-demo');
+    expect(again).toMatchObject({ orderId: 'ord-1', publicId: 'ORD-1' });
+    expect(orders.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('una venta nueva con el turno cerrado sigue rechazada', async () => {
+    const { service, prisma, orders } = build({ existing: [null] });
+    prisma.posCashierSession.findUnique.mockResolvedValue({
+      id: 'ses',
+      terminalId: 'term',
+      cashierId: 'c1',
+      status: 'CLOSED',
+    });
+    await expect(
+      service.quickCheckout('term', 'ses', sale({ quantity: 2 }), 'org-demo')
+    ).rejects.toThrow('El turno está cerrado');
+    expect(orders.createOrder).not.toHaveBeenCalled();
+  });
+});
+
 describe('checkout-replay (puras)', () => {
   it('COMPLETED, REFUNDED y PARTIALLY_REFUNDED no son problema; el resto sí', () => {
     for (const status of ['COMPLETED', 'REFUNDED', 'PARTIALLY_REFUNDED']) {

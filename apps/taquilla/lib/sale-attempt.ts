@@ -70,6 +70,12 @@ export interface IntentoDeVenta {
   sinRespuesta: boolean;
   /** El cobro con el total nuevo ya confirmado en «El total cambió»; null si no hubo. Lleva la misma clave del intento. */
   confirmado: IntentoCobro | null;
+  /**
+   * Lo que se mandó la última vez con esta clave (montos, partes del mixto, efectivo). Mientras el envío esté sin respuesta
+   * o la terminal ya haya cobrado, el reintento manda ESTO y no lo que diga la pantalla: la cotización o el reparto del
+   * mixto pueden cambiar y el corte quedaría descuadrado con lo que cobró la terminal.
+   */
+  enviado: IntentoCobro | null;
 }
 
 /** Un intento nuevo, sin nada cobrado ni mandado. */
@@ -81,7 +87,59 @@ export function intentoNuevo(firma: string, nuevaClave: () => string): IntentoDe
     montoTerminal: 0,
     sinRespuesta: false,
     confirmado: null,
+    enviado: null,
   };
+}
+
+/** Se va a mandar este cobro con la clave del intento: queda anotado para los reintentos. */
+export function conEnviado(intento: IntentoDeVenta, cobro: IntentoCobro): IntentoDeVenta {
+  return { ...intento, enviado: { ...cobro, clientSaleId: intento.clientSaleId } };
+}
+
+/**
+ * El cobro que se manda en este toque: el confirmado en «El total cambió» si lo hay; si no, lo ya enviado cuando hay algo
+ * comprometido (envío sin respuesta o terminal cobrada); si no, null (se arma de la pantalla).
+ */
+export function cobroGuardado(intento: IntentoDeVenta): IntentoCobro | null {
+  if (intento.confirmado) return intento.confirmado;
+  if (intento.enviado && (intento.sinRespuesta || intento.terminalCobrada)) return intento.enviado;
+  return null;
+}
+
+function esCobro(v: unknown): v is IntentoCobro {
+  if (!v || typeof v !== 'object') return false;
+  const c = v as Record<string, unknown>;
+  const sale = c.sale as Record<string, unknown> | undefined;
+  return (
+    typeof c.clientSaleId === 'string' &&
+    !!sale &&
+    typeof sale.tender === 'string' &&
+    typeof sale.expectedTotal === 'number'
+  );
+}
+
+/**
+ * El intento guardado en el aparato (sobrevive a recargar la página o salir de la venta). Si el texto no es un intento
+ * válido devuelve null. Solo se guardan intentos con algo comprometido.
+ */
+export function leerIntentoGuardado(raw: string | null | undefined): IntentoDeVenta | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof v.firma !== 'string' || typeof v.clientSaleId !== 'string') return null;
+    const i: IntentoDeVenta = {
+      firma: v.firma,
+      clientSaleId: v.clientSaleId,
+      terminalCobrada: v.terminalCobrada === true,
+      montoTerminal: Number.isFinite(Number(v.montoTerminal)) ? round2(Number(v.montoTerminal)) : 0,
+      sinRespuesta: v.sinRespuesta === true,
+      confirmado: esCobro(v.confirmado) ? v.confirmado : null,
+      enviado: esCobro(v.enviado) ? v.enviado : null,
+    };
+    return intentoComprometido(i) || i.confirmado ? i : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Qué pasa con el intento en este toque a «Cobrar». */
@@ -204,6 +262,7 @@ export function siguienteIntento(
         clientSaleId,
         sinRespuesta: false,
         confirmado: actual.confirmado ? { ...actual.confirmado, clientSaleId } : null,
+        enviado: actual.enviado ? { ...actual.enviado, clientSaleId } : null,
       };
     }
   }

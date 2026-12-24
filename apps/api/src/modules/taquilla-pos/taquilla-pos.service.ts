@@ -413,15 +413,10 @@ export class TaquillaPosService {
     if (!saleSession || saleSession.terminalId !== terminalId) {
       throw new BadRequestException('Abre tu turno en esta terminal antes de vender.');
     }
-    if (saleSession.status !== 'ACTIVE' && !opts.allowClosedSession) {
-      throw new BadRequestException('El turno está cerrado. Abre uno nuevo para vender.');
-    }
-    if (opts.actorId && saleSession.cashierId !== opts.actorId) {
-      throw new ForbiddenException('Ese turno es de otro cajero.');
-    }
-    data = { ...data, cashierId: saleSession.cashierId };
 
-    // La misma venta repetida (respuesta perdida, doble toque): se contesta con la de la primera vez ANTES de apartar y de
+    // La misma venta repetida (respuesta perdida, doble toque), ANTES de revisar si el turno sigue abierto y es de quien
+    // vende (24-12, revisor frío: si el turno se cerró tras un cobro incierto, el reintento recibía 400 y la caja armaba
+    // otra clave aunque la orden ya existía): se contesta con la de la primera vez ANTES de apartar y de
     // pedir el PIN. Antes se apartaba primero y el reintento recibía «lugar ocupado» (con `holdIds`, «apartados vencidos»;
     // con `quantity`, apartaba de nuevo y dejaba un apartado huérfano). La cola sin señal no espera: ya revisó su llave.
     const clientSaleId = data.clientSaleId?.trim() || undefined;
@@ -433,6 +428,14 @@ export class TaquillaPosService {
       });
       if (again) return again;
     }
+
+    if (saleSession.status !== 'ACTIVE' && !opts.allowClosedSession) {
+      throw new BadRequestException('El turno está cerrado. Abre uno nuevo para vender.');
+    }
+    if (opts.actorId && saleSession.cashierId !== opts.actorId) {
+      throw new ForbiddenException('Ese turno es de otro cajero.');
+    }
+    data = { ...data, cashierId: saleSession.cashierId };
 
     if (isComp) {
       const terminal = await this.prisma.posTerminal.findUnique({ where: { id: terminalId } });
