@@ -2,6 +2,15 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
+## 24-12-2026, 10:45 (México) · claude-code · Taquilla: rescate del cobro a medias del 21-12 (sin publicar)
+
+- **Pedido (coordinador, 16:27Z):** rescatar el trabajo sin commit del 21-12 en `apps/taquilla` como la Ronda 11; conservar la protección más fuerte contra el doble cobro; commit aparte y **sin publicar** (taquilla sigue bajo la regla del 10).
+- **Nadie lo tocaba:** los 14 archivos con fecha 21-12 12:23–12:29. Copia y diff en `C:\dev\datos\proyectos-claude\black-ticket\taquilla-rescate-20261224\` (`wip.tar`, `wip.diff`).
+- **Qué era:** el «intento de venta» (`lib/sale-attempt.ts`): la misma venta armada lleva SIEMPRE la misma `clientSaleId` mientras el servidor no diga que la orden no existe; un error incierto (red, tiempo agotado, 5xx, respuesta perdida) repite con la misma clave y la terminal no se vuelve a pedir; un 200 con la orden sin completar se trata como su 409. Más la cola sin red que solo borra lo subido (`sendQueuedSale`, `queue-review`, `queue-advice`). La taquilla no compilaba: `app/venta/page.tsx` (de `4b55293b`) usaba `cobroDeTerminalVale`/`terminalReady`, que el trabajo quitó.
+- **Hecho:** `app/venta/page.tsx` integrado con el intento (firma de la venta, `conTerminalCobrada` antes de mandar, `siguienteIntento` por desenlace, `conflictoDeRespuesta` en el 200, total confirmado guardado en el intento). Es más fuerte que lo publicado: antes cada toque a Cobrar tras un error incierto mandaba clave nueva. `package.json` corre también `sale-attempt` y `queue-review`.
+- **Pruebas:** tsc de taquilla 0; 51/51 pruebas puras. Contra la API local con Node (`compras.mjs`, sección 5b nueva): dos cajas con los mismos lugares a la vez → una venta; respuesta perdida y reintento con la misma clave → misma venta; tarjeta repetida → misma venta; otra caja sobre un lugar vendido → rechazo; efectivo, doble toque, dos toques a la vez, mixto, sin señal y volver a subir → bien. **31 bien, 1 «mal» de la prueba:** cuenta apartados vencidos de una sesión de caja de las 08:50 que el `session/start` reutiliza (en local no corre el worker que los vence); no hay venta doble. Ningún lugar con dos boletos vendidos.
+- **Pendiente:** Android/iOS de la cola de taquilla (`TaquillaCola.kt`, etc.) siguen sin commit, de otra sesión; no se tocaron.
+
 ## 24-12-2026, 10:35 (México) · claude-code · Tienda: arreglos de la ronda 3 y paso de pago con el estilo nuevo
 
 - **Excepción de Adam a la regla del capataz (10/10), solo para la tienda y solo esta vez:** tarjeta del 24-12 16:17Z «¿Publico esta vez la tienda sin llegar a 10 automático?» → «Sí, publica la tienda» («La ves hoy en vivo, con contraseña, aunque le falten detalles»). Capataz en 3.2/10 (rondas 1.2 → 3.2). Taquilla y panel siguen bajo la regla del 10.

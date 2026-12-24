@@ -2,30 +2,33 @@
 
 import { useCallback, useEffect } from 'react';
 import { flushQueue } from '@/lib/offline-queue';
+import { consejoDeFila } from '@/lib/queue-advice';
 import { syncScans, listConflicts } from '@/lib/scan-queue';
-import { getFailedSync, syncQueuedSale, type OfflinePosPayload } from '@/lib/pos';
+
+/** Cada cuánto se revisa qué ventas de la cola ya les toca reenviarse (su calendario: 15 s, 30 s, 1 min, 2 min, 5 min). */
+const TICK_MS = 5000;
 
 /** La cola local se vacía en cualquier pantalla del turno, no solo en el inicio. */
 export function ShiftSync() {
-  const syncAll = useCallback(() => {
+  const syncSales = useCallback((force: boolean) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-    void flushQueue(async (payload) => {
-      // Solo regresa si el servidor registró la venta; si la rechazó lanza y la venta se queda en la cola.
-      if ((payload as OfflinePosPayload).type === 'pos') {
-        await syncQueuedSale(payload as OfflinePosPayload);
-      }
-    }).then(() => {
-      const failed = getFailedSync();
-      if (!failed.length) return;
-      // Las que rechazó el servidor van con su consejo; las que solo fallaron por la red se reintentan solas.
-      const review = failed.filter((f) => f.review);
-      const message = review.length
-        ? review.length === 1
-          ? `1 venta sin red quedó por revisar. ${review[0]!.error}`
-          : `${review.length} ventas sin red quedaron por revisar. ${review[0]!.error}`
-        : `${failed.length} venta(s) no se pudieron subir. Revisa el aviso de conflictos.`;
-      window.dispatchEvent(new CustomEvent('bt-sync-conflict', { detail: { message } }));
-    });
+    void flushQueue({ force })
+      .then(({ newlyReview }) => {
+        if (!newlyReview.length) return;
+        // Solo las que el servidor acaba de rechazar: cada una queda «por revisar» con su consejo, según cómo pagó el cliente.
+        const first = consejoDeFila(newlyReview[0]!);
+        const message =
+          newlyReview.length === 1
+            ? `1 venta sin red quedó por revisar. ${first}`
+            : `${newlyReview.length} ventas sin red quedaron por revisar. ${first}`;
+        window.dispatchEvent(new CustomEvent('bt-sync-conflict', { detail: { message } }));
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const syncAll = useCallback(() => {
+    syncSales(true);
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
     void syncScans()
       .then(async () => {
         const conflicts = await listConflicts().catch(() => []);
@@ -40,13 +43,17 @@ export function ShiftSync() {
         }
       })
       .catch(() => undefined);
-  }, []);
+  }, [syncSales]);
 
   useEffect(() => {
     syncAll();
+    const tick = setInterval(() => syncSales(false), TICK_MS);
     window.addEventListener('online', syncAll);
-    return () => window.removeEventListener('online', syncAll);
-  }, [syncAll]);
+    return () => {
+      clearInterval(tick);
+      window.removeEventListener('online', syncAll);
+    };
+  }, [syncAll, syncSales]);
 
   return null;
 }

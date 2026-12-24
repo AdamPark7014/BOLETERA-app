@@ -1,4 +1,5 @@
 import {
+  ApiError,
   getTerminalLabel,
   apiFetch,
   apiJson,
@@ -8,10 +9,15 @@ import {
   getTaquillaUser,
 } from './auth';
 import { formatDateTime } from '@boletera/ui';
-import { checkoutConflictFromBody, eventZoneNote, reviewAdvice } from '@boletera/shared';
+import { eventZoneNote } from '@boletera/shared';
 import type { PaymentPart } from './cash';
-import { labelPaymentParts, money } from './cash';
-import { readSyncResult, type SyncFailure } from './sync-result';
+import { labelPaymentParts } from './cash';
+import {
+  clasificarEnvio,
+  clasificarErrorDeEnvio,
+  readSyncResult,
+  type EnvioDeCola,
+} from './sync-result';
 import { availableByOffer, fetchAvailability } from './inventory';
 import { saveOfflineQuota } from './offline-catalog';
 import { buildEscPosReceipt, printEscPos, printViaSerial } from './thermal';
@@ -783,37 +789,19 @@ export type OfflineSyncResponse = {
 };
 
 /**
- * Una venta sin señal que el servidor NO aceptó. Se lanza para que la venta SE QUEDE en la cola local y quede apuntada
- * en `failedSync` con su motivo: nunca se descarta una venta ya cobrada al cliente ni se reenvía con otra clave.
+ * Sube UNA venta de la cola y dice qué pasó (ver `EnvioDeCola`): solo `SUBIDA` autoriza a borrarla. Si el API la rechazó
+ * (por devolver, fallida, total cambiado…) vuelve `RECHAZADA` con el cuerpo del 409; `ORDER_PENDING` es `EN_PROCESO` (se
+ * reenvía con la misma clave en su calendario); la red caída, un 5xx o una respuesta ilegible son `SIN_RESPUESTA`.
+ * Nunca lanza: la venta ya está cobrada al cliente y el que llama decide, con el resultado, qué le pasa a su fila.
  */
-export class OfflineSyncError extends Error {
-  constructor(
-    message: string,
-    public failures: SyncFailure[]
-  ) {
-    super(message);
-    this.name = 'OfflineSyncError';
+export async function sendQueuedSale(payload: OfflinePosPayload): Promise<EnvioDeCola> {
+  try {
+    const res = await syncOfflineSales([payload]);
+    return clasificarEnvio(readSyncResult(res, 1), payload.clientSaleId);
+  } catch (e) {
+    if (e instanceof ApiError) return clasificarErrorDeEnvio(e.status, e.message, e.body);
+    return clasificarErrorDeEnvio(undefined, e instanceof Error ? e.message : '');
   }
-}
-
-/**
- * Sube UNA venta de la cola y solo regresa si de verdad quedó registrada. Si el API la rechazó (por devolver, fallida,
- * total cambiado, en proceso…) lanza `OfflineSyncError` con el consejo para el cajero (`reviewAdvice` de
- * `@boletera/shared`); un 409 sin código conocido cae al motivo del servidor.
- */
-export async function syncQueuedSale(payload: OfflinePosPayload): Promise<void> {
-  const res = await syncOfflineSales([payload]);
-  const outcome = readSyncResult(res, 1);
-  if (outcome.ok) return;
-  const first = outcome.failures[0] ?? { message: '', body: {} };
-  const conflict = checkoutConflictFromBody(first.body);
-  const amount = Number(payload.checkoutData.expectedTotal ?? 0);
-  // `ORDER_PENDING` («sigue en proceso, se volverá a intentar») no pide nada al cajero: va con el texto del servidor.
-  const message =
-    first.code !== 'ORDER_PENDING' && (conflict || amount > 0)
-      ? reviewAdvice(conflict, amount, money)
-      : first.message;
-  throw new OfflineSyncError(message, outcome.failures);
 }
 
 export async function syncOfflineSales(
@@ -886,7 +874,7 @@ export type FailedSyncItem = {
   /** El motivo, con el consejo para el cajero cuando el servidor rechazó la venta. */
   error: string;
   at: string;
-  /** `true`: el servidor la rechazó y alguien debe revisarla. Sin esto fue solo la red y se reintenta sola. */
+  /** `true`: el servidor la rechazó y alguien debe revisarla. Sin esto está en proceso o fue solo la red. */
   review?: boolean;
 };
 

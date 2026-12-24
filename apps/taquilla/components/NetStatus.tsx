@@ -2,13 +2,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { TOKEN_WARN_MINUTES, tokenTimeLeftMs } from '@/lib/auth';
-import { getQueueSize } from '@/lib/offline-queue';
+import { QUEUE_EVENT, listQueue } from '@/lib/offline-queue';
+import { estadoDeVenta } from '@/lib/queue-review';
 import { listConflicts, pendingScanCount } from '@/lib/scan-queue';
 import styles from './NetStatus.module.scss';
 
 export type OpsStatus = {
   online: boolean;
+  /** Ventas sin red que esperan subir o siguen en proceso (las «por revisar» van aparte). */
   pendingSales: number;
+  /** Ventas sin red que el servidor rechazó: el cajero las resuelve en el Corte. */
+  reviewSales: number;
   pendingScans: number;
   conflicts: number;
   tokenMinutesLeft: number | null;
@@ -23,13 +27,20 @@ export type OpsStatus = {
 export function useOpsStatus(): OpsStatus {
   const [online, setOnline] = useState(true);
   const [pendingSales, setPendingSales] = useState(0);
+  const [reviewSales, setReviewSales] = useState(0);
   const [pendingScans, setPendingScans] = useState(0);
   const [conflicts, setConflicts] = useState(0);
   const [tokenMinutesLeft, setTokenMinutesLeft] = useState<number | null>(null);
 
   const refresh = useCallback(() => {
     if (typeof navigator !== 'undefined') setOnline(navigator.onLine);
-    void getQueueSize().then(setPendingSales);
+    void listQueue()
+      .then((rows) => {
+        const review = rows.filter((r) => estadoDeVenta(r) === 'POR_REVISAR').length;
+        setReviewSales(review);
+        setPendingSales(rows.length - review);
+      })
+      .catch(() => undefined);
     void pendingScanCount().then(setPendingScans);
     void listConflicts().then((list) => setConflicts(list.length));
     const left = tokenTimeLeftMs();
@@ -41,14 +52,16 @@ export function useOpsStatus(): OpsStatus {
     const id = setInterval(refresh, 5000);
     window.addEventListener('online', refresh);
     window.addEventListener('offline', refresh);
+    window.addEventListener(QUEUE_EVENT, refresh);
     return () => {
       clearInterval(id);
       window.removeEventListener('online', refresh);
       window.removeEventListener('offline', refresh);
+      window.removeEventListener(QUEUE_EVENT, refresh);
     };
   }, [refresh]);
 
-  return { online, pendingSales, pendingScans, conflicts, tokenMinutesLeft, refresh };
+  return { online, pendingSales, reviewSales, pendingScans, conflicts, tokenMinutesLeft, refresh };
 }
 
 export function NetStatus({ status }: { status: OpsStatus }) {
@@ -66,6 +79,9 @@ export function NetStatus({ status }: { status: OpsStatus }) {
             : 'En línea'
           : `Sin red${pending > 0 ? ` · ${pending} por subir` : ''}`}
       </span>
+      {status.reviewSales > 0 ? (
+        <span className={styles.meta}>{status.reviewSales} por revisar</span>
+      ) : null}
       {status.conflicts > 0 ? (
         <span className={styles.meta}>{status.conflicts} conflictos</span>
       ) : null}

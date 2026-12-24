@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { readSyncResult, SYNC_FALLBACK_MESSAGE } from './sync-result.ts';
+import {
+  clasificarEnvio,
+  clasificarErrorDeEnvio,
+  readSyncResult,
+  SYNC_FALLBACK_MESSAGE,
+} from './sync-result.ts';
 
 test('subió: una venta mandada y una sincronizada, sin fallos', () => {
   const r = readSyncResult({ synced: 1, failed: 0, errors: [], failures: [] }, 1);
@@ -67,4 +72,92 @@ test('synced como texto numérico se lee igual', () => {
 
 test('menos subidas que enviadas no es éxito aunque no haya fallos', () => {
   assert.equal(readSyncResult({ synced: 1, failed: 0 }, 2).ok, false);
+});
+
+test('clasifica el envío: subida, en proceso, rechazada o sin respuesta', () => {
+  assert.deepEqual(clasificarEnvio(readSyncResult({ synced: 1 }, 1)), { kind: 'SUBIDA' });
+
+  const proceso = clasificarEnvio(
+    readSyncResult(
+      {
+        synced: 0,
+        failed: 1,
+        failures: [
+          { clientSaleId: 'v1', code: 'ORDER_PENDING', message: 'En proceso', publicId: 'BT-1' },
+        ],
+      },
+      1
+    ),
+    'v1'
+  );
+  assert.equal(proceso.kind, 'EN_PROCESO');
+  if (proceso.kind === 'EN_PROCESO') assert.equal(proceso.body.publicId, 'BT-1');
+
+  const rechazo = clasificarEnvio(
+    readSyncResult(
+      {
+        synced: 0,
+        failed: 1,
+        failures: [
+          {
+            clientSaleId: 'v1',
+            code: 'ORDER_TOTAL_CHANGED',
+            message: 'El total cambió',
+            expectedTotal: 500,
+            total: 575,
+            currency: 'MXN',
+          },
+        ],
+      },
+      1
+    ),
+    'v1'
+  );
+  assert.equal(rechazo.kind, 'RECHAZADA');
+  if (rechazo.kind === 'RECHAZADA') {
+    assert.equal(rechazo.body.code, 'ORDER_TOTAL_CHANGED');
+    assert.equal(rechazo.body.total, 575);
+  }
+
+  // Un API anterior con solo texto también es un rechazo del servidor.
+  assert.equal(
+    clasificarEnvio(readSyncResult({ synced: 0, failed: 1, errors: ['Seat not available'] }, 1))
+      .kind,
+    'RECHAZADA'
+  );
+  // Sin terminal en la caja no se supo nada del servidor: se reintenta, no se marca por revisar.
+  assert.equal(clasificarEnvio(readSyncResult({ synced: 0 }, 1)).kind, 'SIN_RESPUESTA');
+  // Una respuesta ilegible (portal de red, proxy) tampoco es un rechazo.
+  assert.equal(clasificarEnvio(readSyncResult('<html>', 1)).kind, 'SIN_RESPUESTA');
+});
+
+test('con varias fallas toma la de esa venta', () => {
+  const r = clasificarEnvio(
+    readSyncResult(
+      {
+        synced: 0,
+        failed: 2,
+        failures: [
+          { clientSaleId: 'otra', code: 'ORDER_FAILED', message: 'Fallida' },
+          { clientSaleId: 'mia', code: 'ORDER_PENDING', message: 'En proceso' },
+        ],
+      },
+      1
+    ),
+    'mia'
+  );
+  assert.equal(r.kind, 'EN_PROCESO');
+});
+
+test('un error HTTP de la llamada: 4xx firme es rechazo, lo demás no se sabe', () => {
+  const rechazo = clasificarErrorDeEnvio(403, 'Terminal no autorizada', { code: 'FORBIDDEN' });
+  assert.equal(rechazo.kind, 'RECHAZADA');
+  if (rechazo.kind === 'RECHAZADA') {
+    assert.equal(rechazo.message, 'Terminal no autorizada');
+    assert.equal(rechazo.body.message, 'Terminal no autorizada');
+  }
+  for (const status of [401, 408, 429, 500, 502, 503, undefined]) {
+    assert.equal(clasificarErrorDeEnvio(status, 'x').kind, 'SIN_RESPUESTA', String(status));
+  }
+  assert.equal(clasificarErrorDeEnvio(undefined, '').kind, 'SIN_RESPUESTA');
 });

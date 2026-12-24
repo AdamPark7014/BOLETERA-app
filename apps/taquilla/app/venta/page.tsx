@@ -9,6 +9,7 @@ import {
   pendingRefundFromCancel,
   planForConflict,
   retryAfterTotalConfirmed,
+  type CheckoutConflict,
   type TotalChangedConflict,
   type TotalChangedPrompt,
 } from '@boletera/shared';
@@ -19,13 +20,18 @@ import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { TotalChangedDialog } from '@/components/TotalChangedDialog';
 import { enqueueSale } from '@/lib/offline-queue';
 import { addRefund } from '@/lib/pending-refunds';
+import { reenvioConTotalNuevo, tenderOf, type IntentoCobro } from '@/lib/sale-conflict';
 import {
-  cobroDeTerminalVale,
-  reenvioConTotalNuevo,
-  tenderOf,
-  type CobroDeTerminal,
-  type IntentoCobro,
-} from '@/lib/sale-conflict';
+  conTerminalCobrada,
+  conTotalConfirmado,
+  conflictoDeRespuesta,
+  desenlaceDeError,
+  firmaDeVenta,
+  intentoParaCobrar,
+  siguienteIntento,
+  type Desenlace,
+  type IntentoDeVenta,
+} from '@/lib/sale-attempt';
 import { anyDigitPressed, digitPressed, fKeyPressed, type Hotkey } from '@/lib/hotkeys';
 import {
   computeCash,
@@ -81,6 +87,14 @@ import {
 } from '@/components/v5/venta-helpers';
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
 import styles from './venta.module.scss';
+
+/** Un 200 del cobro con la orden sin completar: se trata por el mismo camino que su 409. */
+class CobroSinCompletar extends Error {
+  constructor(public conflict: CheckoutConflict) {
+    super('El cobro no quedó completado');
+    this.name = 'CobroSinCompletar';
+  }
+}
 
 type Offer = OrderableOffer;
 
@@ -187,7 +201,8 @@ function VentaFlow() {
    * Lo que la terminal ya cobró en una venta fallida que sigue armada: el siguiente cobro solo la registra, sin pedir ni
    * simular la terminal otra vez. Vale solo para esa misma venta (forma de pago y cantidad).
    */
-  const terminalChargeRef = useRef<CobroDeTerminal | null>(null);
+  /** El intento de cobro de la venta armada (`lib/sale-attempt`): su clave y si la terminal ya cobró. */
+  const intentoRef = useRef<IntentoDeVenta | null>(null);
   /** El cobro con el total nuevo que el diálogo «El total cambió» le deja a `sell` al confirmar. */
   const resendRef = useRef<IntentoCobro | null>(null);
   /**
@@ -673,7 +688,7 @@ function VentaFlow() {
       setMethod(compMode ? 'COMP' : 'CASH');
       setQuote(null);
       setRetryNotice(null);
-      terminalChargeRef.current = null;
+      intentoRef.current = null;
       if (line) setChargedLine(line);
       qtyBuffer.current = { value: '', at: 0 };
       queueMicrotask(() => filterRef.current?.focus());
@@ -699,8 +714,11 @@ function VentaFlow() {
 
   /**
    * Cobra la venta armada. `resendRef` solo lo llena el diálogo «El total cambió» tras confirmar el total nuevo: el mismo
-   * cobro (misma `clientSaleId`, la orden no se creó) con el total nuevo, sin volver a pedir la terminal. Cada toque nuevo
-   * a «Cobrar» arma una `clientSaleId` NUEVA: una venta fallida o por devolver no se repite con la misma clave.
+   * cobro (misma `clientSaleId`, la orden no se creó) con el total nuevo, sin volver a pedir la terminal.
+   * Regla de dinero (`lib/sale-attempt`): la misma venta armada lleva SIEMPRE la misma `clientSaleId` mientras el servidor no
+   * diga que la orden no existe (fallida o rechazada). Un error incierto (red, tiempo agotado, 5xx) repite con la misma clave:
+   * el servidor devuelve la venta que ya hizo y no vende ni cobra dos veces. Si cambia la venta (zona, lugares, cantidad,
+   * forma de pago o total), es otra venta y lleva clave nueva.
    */
   const sell = useCallback(async () => {
     const retry = resendRef.current;
@@ -744,28 +762,38 @@ function VentaFlow() {
     const tender = tenderOf(method);
     const cashNow =
       method === 'MIXED' ? mixedCash : method === 'CASH' ? computeCash(due, cashReceived) : null;
-    const intent: IntentoCobro = retry ?? {
-      clientSaleId: crypto.randomUUID(),
-      sale: {
-        tender: tender ?? 'CASH',
-        expectedTotal: due,
-        ...(tender === 'MIXED' ? { cardAmount: mixed.cardPart } : {}),
-        ...(cashNow ? { cashReceived: cashNow.received } : {}),
-      },
-      paymentParts: method === 'MIXED' ? mixed.parts : undefined,
-      cash: cashNow ? { received: cashNow.received, change: cashNow.change } : null,
-      // Venta fallida con la terminal ya cobrada: solo se registra, no se vuelve a cobrar.
-      terminalReady: cobroDeTerminalVale(
-        terminalChargeRef.current,
-        method,
-        method === 'MIXED' ? mixed.cardPart : due
-      ),
-    };
-    if (!intent.terminalReady) terminalChargeRef.current = null;
+    const firma = firmaDeVenta({
+      eventId,
+      offerId: offer.id,
+      quantity: seatMode ? undefined : qty,
+      seatIds: seatMode ? selectedSeats : undefined,
+      method,
+      expectedTotal: due,
+      cashPart: method === 'MIXED' ? mixed.cashPart : undefined,
+      cardPart: method === 'MIXED' ? mixed.cardPart : undefined,
+      buyerTypes: buyerTypeLines,
+      discountCode: discountUnlocked && promoCode ? promoCode : undefined,
+    });
+    const nuevaClave = () => crypto.randomUUID();
+    let intento = intentoParaCobrar(intentoRef.current, firma, nuevaClave);
+    intentoRef.current = intento;
+    const intent: IntentoCobro = retry ??
+      intento.confirmado ?? {
+        clientSaleId: intento.clientSaleId,
+        sale: {
+          tender: tender ?? 'CASH',
+          expectedTotal: due,
+          ...(tender === 'MIXED' ? { cardAmount: mixed.cardPart } : {}),
+          ...(cashNow ? { cashReceived: cashNow.received } : {}),
+        },
+        paymentParts: method === 'MIXED' ? mixed.parts : undefined,
+        cash: cashNow ? { received: cashNow.received, change: cashNow.change } : null,
+      };
 
     setLoading(true);
     setRetryNotice(null);
-    const needsCard = (method === 'CARD' || method === 'MIXED') && !intent.terminalReady;
+    // Con la terminal ya cobrada en este mismo intento, solo se registra: no se vuelve a pedir la tarjeta.
+    const needsCard = (method === 'CARD' || method === 'MIXED') && !intento.terminalCobrada;
     if (needsCard) setCardWaiting(true);
     cardCancelRef.current = needsCard ? 'waiting' : 'idle';
 
@@ -795,6 +823,8 @@ function VentaFlow() {
           return;
         }
         cardCancelRef.current = 'sent';
+        intento = conTerminalCobrada(intento);
+        intentoRef.current = intento;
       }
 
       const apiMethod = method === 'MIXED' ? 'CASH' : method;
@@ -825,7 +855,11 @@ function VentaFlow() {
         buyerTypes: buyerTypeLines,
       });
 
-      terminalChargeRef.current = null;
+      // Un 200 no siempre es venta hecha: con la orden sin completar se trata como su 409 (en proceso, por devolver…).
+      const sinCompletar = conflictoDeRespuesta(result);
+      if (sinCompletar) throw new CobroSinCompletar(sinCompletar);
+
+      intentoRef.current = siguienteIntento(intento, 'VENDIDA', nuevaClave);
       setHoldIds([]);
       setHoldExpiresAt(null);
       const realTotal = round2(Number(result.total));
@@ -891,9 +925,31 @@ function VentaFlow() {
         return;
       }
       // Los tres 409 del cobro: antes de la rama sin red y de cualquier otro error. Los textos son los de `@boletera/shared`.
-      const conflict = err instanceof ApiError ? checkoutConflictFrom(err.status, err.body) : null;
+      const conflict =
+        err instanceof CobroSinCompletar
+          ? err.conflict
+          : err instanceof ApiError
+            ? checkoutConflictFrom(err.status, err.body)
+            : null;
       if (conflict) {
         const plan = planForConflict(conflict, intent.sale, new Date().toISOString(), money);
+        const desenlace: Desenlace =
+          plan.type === 'ASK_TOTAL'
+            ? 'TOTAL_CAMBIO'
+            : plan.type === 'SHOW_REFUND'
+              ? 'POR_DEVOLVER'
+              : plan.type === 'IN_PROGRESS'
+                ? 'EN_PROCESO'
+                : 'FALLIDA';
+        if (
+          desenlace === 'FALLIDA' &&
+          plan.type !== 'ASK_TOTAL' &&
+          'terminalAlreadyCharged' in plan &&
+          plan.terminalAlreadyCharged
+        ) {
+          intento = conTerminalCobrada(intento);
+        }
+        intentoRef.current = siguienteIntento(intento, desenlace, nuevaClave);
         if (plan.type === 'ASK_TOTAL') {
           // El servidor no cobró ni creó la orden. Se confirma el total nuevo (o se cancela y, si la terminal ya cobró, se devuelve).
           setTotalAsk({ prompt: plan.prompt, conflict: plan.conflict, intent });
@@ -908,13 +964,7 @@ function VentaFlow() {
           setRetryNotice(plan.notice);
         } else {
           // Venta fallida sin cobro del servidor: sigue armada y el siguiente toque a Cobrar usa una clientSaleId NUEVA.
-          // Con la terminal ya cobrada (tarjeta o mixto) esa vez solo se registra.
-          terminalChargeRef.current = plan.terminalAlreadyCharged
-            ? {
-                method: method === 'MIXED' ? 'MIXED' : 'CARD',
-                amount: method === 'MIXED' ? mixed.cardPart : due,
-              }
-            : null;
+          // Con la terminal ya cobrada (tarjeta o mixto) esa vez solo se registra (lo guarda el intento).
           setRetryNotice(plan.notice);
           void releaseHolds();
         }
@@ -973,7 +1023,15 @@ function VentaFlow() {
           showToast('No se pudo registrar la venta ni en local');
         }
       } else {
-        showToast(friendlyError(err, 'No se pudo cobrar'));
+        // Sin uno de los 409 del cobro: si el servidor dijo que no, la siguiente vez es otra clave; si no se sabe (red,
+        // tiempo agotado, 5xx), el siguiente toque repite la MISMA venta y el servidor contesta lo que ya hizo.
+        const desenlace = desenlaceDeError(err instanceof ApiError ? err.status : null);
+        intentoRef.current = siguienteIntento(intento, desenlace, nuevaClave);
+        showToast(
+          desenlace === 'INCIERTO'
+            ? `${friendlyError(err, 'No se pudo confirmar el cobro')} Toca Cobrar otra vez: es la misma venta y no se cobra dos veces.`
+            : friendlyError(err, 'No se pudo cobrar')
+        );
       }
     } finally {
       setLoading(false);
@@ -1018,7 +1076,9 @@ function VentaFlow() {
       totalAsk.intent,
       retryAfterTotalConfirmed(totalAsk.intent.sale, totalAsk.conflict)
     );
-    resendRef.current = next;
+    // El cobro confirmado queda en el intento: si este envío se pierde, el siguiente toque lo repite con la misma clave.
+    if (intentoRef.current) intentoRef.current = conTotalConfirmado(intentoRef.current, next);
+    resendRef.current = intentoRef.current?.confirmado ?? next;
     setTotalAsk(null);
     void sell();
   }, [totalAsk, sell]);

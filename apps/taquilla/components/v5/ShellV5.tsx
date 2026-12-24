@@ -110,7 +110,8 @@ export function ShellV5({
   const pending = status.pendingSales + status.pendingScans;
   const warnToken =
     status.tokenMinutesLeft != null && status.tokenMinutesLeft <= TOKEN_WARN_MINUTES;
-  const offlineNote = !status.online || pending > 0 || status.conflicts > 0;
+  const review = status.reviewSales;
+  const offlineNote = !status.online || pending > 0 || review > 0 || status.conflicts > 0;
 
   let turno: { tone: 'ok' | 'warn' | 'bad'; text: string; sub: string | null };
   if (!hasSession) turno = { tone: 'bad', text: 'Sin turno', sub: null };
@@ -149,12 +150,14 @@ export function ShellV5({
               title="Estado de la red y de lo pendiente por subir"
             >
               {!status.online
-                ? `Sin red${pending > 0 ? ` · ${pending} por subir` : ''}`
+                ? `Sin red${pending > 0 ? ` · ${pending} por subir` : ''}${review > 0 ? ` · ${review} por revisar` : ''}`
                 : pending > 0
-                  ? `${pending} por subir`
-                  : status.conflicts > 0
-                    ? `${status.conflicts} conflictos`
-                    : `Sesión ${status.tokenMinutesLeft} min`}
+                  ? `${pending} por subir${review > 0 ? ` · ${review} por revisar` : ''}`
+                  : review > 0
+                    ? `${review} por revisar`
+                    : status.conflicts > 0
+                      ? `${status.conflicts} conflictos`
+                      : `Sesión ${status.tokenMinutesLeft} min`}
             </span>
           ) : null}
           {isDoorRole ? null : (

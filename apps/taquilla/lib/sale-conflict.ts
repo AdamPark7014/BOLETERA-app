@@ -19,15 +19,13 @@ export function tenderOf(method: VentaMetodo): SaleTender | null {
 
 /** Un cobro armado: lo que se manda al servidor y lo que hace falta para repartir una devolución. */
 export interface IntentoCobro {
-  /** La misma mientras el servidor no haya creado la orden (total cambiado); una nueva en cada cobro nuevo. */
+  /** La del intento de la venta (`lib/sale-attempt`): la misma mientras el servidor no haya dicho que la orden no existe. */
   clientSaleId: string;
   sale: SaleSnapshot;
   /** Partes del pago mixto, tal como se mandan. */
   paymentParts?: PaymentPart[];
   /** Efectivo recibido y cambio a dar (efectivo y mixto). */
   cash: { received: number; change: number } | null;
-  /** La terminal ya aprobó el cobro: no se vuelve a pedir ni a simular. */
-  terminalReady: boolean;
 }
 
 /** Lo que dice `retryAfterTotalConfirmed` de `@boletera/shared`. */
@@ -40,7 +38,8 @@ export interface TotalConfirmado {
 
 /**
  * El cajero confirmó el total nuevo: el mismo cobro, con el total nuevo como `expectedTotal`. En mixto la tarjeta queda
- * como estaba y el efectivo sube a `cashDue`; el efectivo recibido sube lo que haga falta. La terminal ya aprobó.
+ * como estaba y el efectivo sube a `cashDue`; el efectivo recibido sube lo que haga falta. Si la terminal ya aprobó es cosa del
+ * intento de la venta (`terminalCobrada`), no de este cobro.
  */
 export function reenvioConTotalNuevo(prev: IntentoCobro, retry: TotalConfirmado): IntentoCobro {
   const tender = prev.sale.tender;
@@ -69,24 +68,5 @@ export function reenvioConTotalNuevo(prev: IntentoCobro, retry: TotalConfirmado)
           change: round2(Math.max(0, retry.cashReceived - (retry.cashDue ?? retry.expectedTotal))),
         };
 
-  return { clientSaleId: prev.clientSaleId, sale, paymentParts, cash, terminalReady: true };
-}
-
-/** Lo que la terminal ya cobró en una venta que quedó armada (venta fallida con tarjeta o mixto). */
-export interface CobroDeTerminal {
-  method: 'CARD' | 'MIXED';
-  amount: number;
-}
-
-/**
- * ¿Sigue valiendo el cobro de la terminal para la venta que se va a registrar? Solo si es la misma forma de pago y la
- * misma cantidad: si el cajero cambió la venta, la terminal se pide de nuevo.
- */
-export function cobroDeTerminalVale(
-  charge: CobroDeTerminal | null,
-  method: VentaMetodo,
-  cardAmount: number
-): boolean {
-  if (!charge || (method !== 'CARD' && method !== 'MIXED')) return false;
-  return charge.method === method && Math.abs(round2(charge.amount) - round2(cardAmount)) < 0.005;
+  return { clientSaleId: prev.clientSaleId, sale, paymentParts, cash };
 }
