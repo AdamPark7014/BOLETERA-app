@@ -1002,3 +1002,27 @@
     }
   }
 }
+
+// Revisión 24-12: título con la letra de la venta, misma orilla izquierda que entregar y buscar, tarjetas con el mismo
+// radio de 16.
+.tituloV5 {
+  font: 600 28px/1.15 var(--v4-f-text);
+  font-stretch: normal;
+  letter-spacing: -0.02em;
+}
+
+.columnaV5 {
+  width: min(1480px, 100%);
+  margin: 0;
+}
+
+.paginaV5 .section,
+.paginaV5 .ladoV5 > * {
+  border-radius: 16px;
+}
+
+@media (max-width: 720px) {
+  .paginaV5 {
+    padding: 20px 16px 96px;
+  }
+}

@@ -91,3 +91,59 @@
     grid-column: 1 / -1;
   }
 }
+
+// Revisión 24-12 (entregar, buscar, corte iguales a la venta): misma orilla izquierda en las tres pantallas, título con
+// la letra del texto (no la ancha de la tienda) y foco en oro, no el doble aro blanco.
+.columna {
+  width: min(1480px, 100%);
+  margin: 0;
+}
+
+.columnaAncha {
+  margin: 0;
+}
+
+.titulo {
+  font: 600 28px/1.15 var(--v4-f-text);
+  font-stretch: normal;
+  letter-spacing: -0.02em;
+}
+
+.pagina :is(input, select, textarea):focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
+// El aro va en la caja del campo (antes blanco doble), en oro como lo activo de la venta.
+.pagina :has(> :is(input, select, textarea):focus-visible) {
+  outline: 2px solid #d8b46a;
+  outline-offset: 2px;
+  border-color: #d8b46a;
+}
+
+// Botón principal de la caja (como «Cobrar»): oro degradado, radio 16, 64 de alto. Apagado: gris liso con texto legible,
+// sin punteado; el motivo va escrito debajo.
+.oro.oro.oro.oro {
+  min-height: 64px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(#f0d79c, #d8b46a);
+  color: #1a1306;
+  font: 700 20px/1 var(--v4-f-text);
+  box-shadow: none;
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    background: #26262c;
+    color: #9a9aa6;
+    border: 0;
+    outline: 0;
+    opacity: 1;
+    cursor: not-allowed;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #f0d79c;
+    outline-offset: 3px;
+  }
+}

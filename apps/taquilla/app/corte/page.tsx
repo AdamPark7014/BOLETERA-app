@@ -53,6 +53,7 @@ import {
 } from '@/lib/pos';
 import { buildEscPosReceipt, printEscPos, printViaSerial } from '@/lib/thermal';
 import styles from './corte.module.scss';
+import { botonOro } from '@/components/v5/PaginaV5';
 import { IconTile, type GlyphName, type Tone } from '@/components/Glyph';
 import type { CSSProperties } from 'react';
 
@@ -452,17 +453,18 @@ export default function CortePage() {
                       <strong className={styles.heroPending}>—</strong>
                     )}
                     {/* El color del chip lo da la tarjeta: ámbar pendiente/sobrante, verde cuadrada, rojo faltante. */}
-                    <small>
-                      {!hasCount
-                        ? 'Pendiente'
-                        : shownVariance === 0
+                    {/* Sin contar, «Sin contar» y el aviso de abajo ya lo dicen: el chip «Pendiente» sobraba. */}
+                    {hasCount ? (
+                      <small>
+                        {shownVariance === 0
                           ? 'Caja cuadrada'
                           : Math.abs(shownVariance) > variancePinThreshold
                             ? `${shownVariance > 0 ? 'Sobrante' : 'Faltante'} · pide PIN`
                             : shownVariance > 0
                               ? 'Sobrante'
                               : 'Faltante'}
-                    </small>
+                      </small>
+                    ) : null}
                   </div>
                 </section>
                 {!closed && report && (
@@ -480,6 +482,7 @@ export default function CortePage() {
                         Entregar turno
                       </Button>
                       <TicketButton
+                        className={botonOro}
                         fullWidth
                         disabled={loading || !countEntered || Boolean(cobroSinCerrar)}
                         aria-describedby={
@@ -520,7 +523,7 @@ export default function CortePage() {
                     <dd>{money(report.openingCash)}</dd>
                   </div>
                   <div>
-                    <dt>Ventas en efectivo</dt>
+                    <dt>Efectivo</dt>
                     <dd>{money(report.cashSales)}</dd>
                   </div>
                   <div>
@@ -531,7 +534,7 @@ export default function CortePage() {
                     </dd>
                   </div>
                   <div>
-                    <dt>Ventas con tarjeta</dt>
+                    <dt>Tarjeta</dt>
                     <dd>{money(report.cardSales)}</dd>
                   </div>
                   <div>
@@ -574,7 +577,12 @@ export default function CortePage() {
                               }}
                               aria-label={`Piezas de ${denomLabel(d)}`}
                             />
-                            <em>{money(d * (Number(counts[String(d)]) || 0))}</em>
+                            {/* El subtotal aparece al contar (antes, once «$0.00» grises). */}
+                            <em>
+                              {Number(counts[String(d)]) > 0
+                                ? money(d * Number(counts[String(d)]))
+                                : ''}
+                            </em>
                           </li>
                         ))}
                       </ul>

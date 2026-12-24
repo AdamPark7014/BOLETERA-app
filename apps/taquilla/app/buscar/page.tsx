@@ -3,11 +3,11 @@
 import { friendlyError } from '@/lib/errors';
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Field, NamedStatus, TicketButton, formatDateTime, formatTicketAmount } from '@boletera/ui';
+import { Field, NamedStatus, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { mixedPaymentLabel, salePaymentLabel } from '@boletera/shared';
 import { getTaquillaToken } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
-import { PaginaV5 } from '@/components/v5/PaginaV5';
+import { PaginaV5, botonOro } from '@/components/v5/PaginaV5';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { SendTickets } from '@/components/SendTickets';
 import { seatText } from '@/lib/seat-label';
@@ -320,7 +320,7 @@ export default function BuscarPage() {
             type="submit"
             variant={result ? 'secondary' : 'primary'}
             disabled={loading}
-            className={styles.searchButton}
+            className={`${styles.searchButton} ${botonOro}`}
           >
             {loading ? 'Buscando' : 'Buscar'}
           </TicketButton>
@@ -412,15 +412,12 @@ export default function BuscarPage() {
           </section>
         )}
 
-        {!result && !loading && !error && (
-          <div className={styles.empty}>
-            <p className={styles.emptyTitle}>Busca un boleto o una orden</p>
-            <p className={styles.note}>
-              Escanea el QR o escribe el folio de la orden o el código del boleto. Desde el
-              resultado puedes reimprimir, anular, cambiar boletos o mandarlos por correo o
-              WhatsApp.
-            </p>
-          </div>
+        {/* Sin resultado: una línea de qué se puede hacer, y solo si todavía no hay ventas del turno (revisión 24-12:
+            la instrucción se repetía en título, campo y párrafo). */}
+        {!result && !loading && !error && recent.length === 0 && (
+          <p className={styles.note}>
+            Desde el resultado se reimprime, anula, cambia o se manda por correo.
+          </p>
         )}
 
         {recent.length > 0 && (
@@ -437,9 +434,15 @@ export default function BuscarPage() {
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   >
-                    <span className={styles.recentWhen}>{formatDateTime(sale.createdAt)}</span>
+                    <span className={styles.recentWhen}>
+                      {new Date(sale.createdAt).toLocaleTimeString('es-MX', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
                     <span className={styles.recentEvent}>{sale.eventTitle}</span>
                     <span className={styles.recentMeta}>
+                      <span className={styles.recentFolio}>{sale.publicId}</span>
                       {sale.quantity} {sale.quantity === 1 ? 'boleto' : 'boletos'} ·{' '}
                       {salePaymentLabel(sale)}
                     </span>

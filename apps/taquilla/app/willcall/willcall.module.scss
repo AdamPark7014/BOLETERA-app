@@ -209,3 +209,119 @@
     scrollbar-width: thin;
   }
 }
+
+// Revisión 24-12: mismo sistema que la venta (renglones con aire, sin letra monoespaciada, panel como la columna de
+// cobro, casilla de identificación con su cuadro, total con rótulo y motivo debajo del botón apagado).
+.rotulo {
+  margin: 24px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary, #a39e94);
+}
+
+.row,
+.rowOn {
+  min-height: 64px;
+  padding: 10px 16px;
+  border-color: #26262c;
+  border-radius: 12px;
+  background: #131316;
+}
+
+.rowOn {
+  border-color: #d8b46a;
+  background: rgba(216, 180, 106, 0.08);
+  box-shadow: none;
+}
+
+.main {
+  gap: 2px;
+
+  strong {
+    font-weight: 600;
+  }
+
+  small {
+    font-family: inherit;
+    font-size: 16px;
+  }
+}
+
+.side {
+  gap: 14px;
+  padding: 20px;
+  background: #131316;
+  border-color: #26262c;
+  border-radius: 16px;
+}
+
+.buyer {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.tickets li {
+  font-family: inherit;
+  min-height: 48px;
+  gap: 12px;
+}
+
+.total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid #26262c;
+  padding-top: 14px;
+
+  span {
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--text-secondary, #a39e94);
+  }
+}
+
+.check,
+.checkOn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-color: #3a3a42;
+  border-radius: 12px;
+
+  &::before {
+    content: '';
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border: 2px solid #8a8780;
+    border-radius: 6px;
+  }
+}
+
+.checkOn {
+  border-color: #d8b46a;
+  box-shadow: none;
+
+  &::before {
+    border-color: #d8b46a;
+    background: #d8b46a
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231a1306' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5 9-10'/%3E%3C/svg%3E")
+      center / 18px no-repeat;
+  }
+}
+
+.secondary {
+  text-align: center;
+  border-radius: 12px;
+  font-weight: 600;
+}
+
+.motivo {
+  margin: -4px 0 0;
+  font-size: 16px;
+  color: var(--text-secondary, #a39e94);
+  text-align: center;
+}

@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import s from './PaginaV5.module.scss';
 
+/** Clase del botón principal de la caja (como «Cobrar»), para el `TicketButton` de entregar, buscar y corte. */
+export const botonOro = s.oro;
+
 /** Columna con título para las pantallas de la caja que viven dentro del marco v5 (`PosShell variant="v5"`). */
 export function PaginaV5({
   titulo,

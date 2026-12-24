@@ -4,10 +4,10 @@ import { friendlyError } from '@/lib/errors';
 import { formatTime as uiTime } from '@boletera/ui';
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Field, NamedStatus, TicketButton, formatTicketAmount } from '@boletera/ui';
+import { Field, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { getTaquillaToken } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
-import { PaginaV5 } from '@/components/v5/PaginaV5';
+import { PaginaV5, botonOro } from '@/components/v5/PaginaV5';
 import { seatText } from '@/lib/seat-label';
 import type { Hotkey } from '@/lib/hotkeys';
 import {
@@ -189,7 +189,7 @@ export default function WillcallPage() {
                 kind="search"
                 label="Buscar"
                 placeholder="Nombre, correo o folio"
-                hint="Escribe y oprime Enter. Revisa la identificación antes de entregar."
+                hint="Revisa la identificación antes de entregar."
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 autoFocus
@@ -203,7 +203,7 @@ export default function WillcallPage() {
 
             {/* El renglón existe desde el inicio: al llegar la lista no empuja lo de abajo. */}
             {searched ? null : (
-              <p className={styles.note}>
+              <p className={pending && rows.length > 0 ? styles.rotulo : styles.note}>
                 {!pending
                   ? 'Cargando lo pendiente…'
                   : rows.length === 0
@@ -229,11 +229,7 @@ export default function WillcallPage() {
                         {r.publicId} · {r.eventTitle}
                       </small>
                     </span>
-                    {r.pickedUpAt ? (
-                      <span className={styles.done}>Entregado</span>
-                    ) : (
-                      <NamedStatus status="pendiente" />
-                    )}
+                    {r.pickedUpAt ? <span className={styles.done}>Entregado</span> : null}
                   </button>
                 </li>
               ))}
@@ -245,6 +241,9 @@ export default function WillcallPage() {
               <>
                 <p className={styles.buyer}>{selected.buyerName || 'Sin nombre'}</p>
                 <p className={styles.meta}>
+                  {selected.publicId} · {selected.eventTitle}
+                </p>
+                <p className={styles.meta}>
                   {/* El correo sintético de venta en mostrador no es del cliente y,
                     sin espacios, desbordaba el panel con scroll horizontal. */}
                   {selected.buyerEmail && !selected.buyerEmail.endsWith('@pos.boletera.local')
@@ -255,11 +254,16 @@ export default function WillcallPage() {
                   {selected.tickets.map((t) => (
                     <li key={t.code}>
                       <span>{seatText(t.seatInfo) || t.code}</span>
-                      <span className={styles.statusPill}>{ticketStatus(t.status)}</span>
+                      {t.status === 'SOLD' ? null : (
+                        <span className={styles.statusPill}>{ticketStatus(t.status)}</span>
+                      )}
                     </li>
                   ))}
                 </ul>
-                <p className={styles.total}>{formatTicketAmount(selected.total)} MXN</p>
+                <p className={styles.total}>
+                  <span>Total</span>
+                  {formatTicketAmount(selected.total)}
+                </p>
                 {!selected.pickedUpAt ? (
                   <button
                     type="button"
@@ -305,6 +309,7 @@ export default function WillcallPage() {
             )}
             {selected ? (
               <TicketButton
+                className={botonOro}
                 id="entregar"
                 fullWidth
                 disabled={Boolean(selected.pickedUpAt) || !verified[selected.orderId]}
@@ -312,6 +317,9 @@ export default function WillcallPage() {
               >
                 Entregar
               </TicketButton>
+            ) : null}
+            {selected && !selected.pickedUpAt && !verified[selected.orderId] ? (
+              <p className={styles.motivo}>Marca «Identificación revisada» para entregar</p>
             ) : null}
           </aside>
         </div>

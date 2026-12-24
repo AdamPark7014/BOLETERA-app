@@ -375,3 +375,26 @@
     }
   }
 }
+
+// Botón Buscar en oro junto al campo de 56 (revisión 24-12).
+.searchForm .searchButton.searchButton {
+  min-height: 56px;
+  height: 56px;
+  padding: 0 28px;
+  font-size: 18px;
+}
+
+// Folio de la venta: en laptop en la misma línea («ORD-… · 1 boleto · Efectivo»); en el teléfono en su propio renglón.
+.recentFolio::after {
+  content: ' · ';
+}
+
+@media (max-width: 640px) {
+  .recentFolio {
+    display: block;
+  }
+
+  .recentFolio::after {
+    content: none;
+  }
+}
