@@ -273,6 +273,26 @@ test('la banda del recinto exige dos zonas con precio', () => {
   assert.equal(d.recinto?.zonas.length, 2);
 });
 
+test('los libres de la portada son los de todo el recinto, como en la ficha (no solo las 4 zonas de la banda)', () => {
+  const offers = [
+    oferta('VIP', 900, 10),
+    oferta('Platea A', 700, 100),
+    oferta('Platea B', 600, 200),
+    oferta('Balcón', 400, 300),
+    oferta('Galería', 300, 400),
+    oferta('Gradas', 200, 500),
+    oferta('Agotada', 150, 0),
+  ];
+  const d = armar([evento(2, { offers })]);
+  assert.equal(d.recinto?.zonas.length, 4);
+  assert.equal(d.recinto?.libres, 1510);
+  // Sin dato de una zona no se inventa un total.
+  assert.equal(
+    armar([evento(2, { offers: [...offers, oferta('X', 100, null)] })]).recinto?.libres,
+    null
+  );
+});
+
 test('búsqueda: resultados con su título y sin héroe', () => {
   const d = armar([evento(1)], { consulta: 'rock', ciudad: 'Puebla', busqueda: [evento(3)] });
   assert.equal(d.estado, 'ok');

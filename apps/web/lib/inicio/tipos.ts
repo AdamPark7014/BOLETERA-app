@@ -193,6 +193,8 @@ export type BandaRecinto = {
   evento: Cartel;
   recinto: string;
   zonas: ZonaRecinto[];
+  /** Lugares libres de todo el recinto (todas las zonas, no solo las que se muestran); null si no se sabe. */
+  libres: number | null;
   hue: number;
 };
 

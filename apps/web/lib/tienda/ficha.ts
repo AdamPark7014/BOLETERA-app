@@ -17,7 +17,13 @@ export function precioFinal(o: Pick<OfertaLite, 'basePrice' | 'allInPrice'>): nu
   return Number.isFinite(v) ? v : 0;
 }
 
-const agotada = (o: OfertaLite) => o.isAvailable === false || o.remainingQuantity === 0;
+type ConCupo = {
+  remainingQuantity?: number | null;
+  totalQuantity?: number | null;
+  isAvailable?: boolean | null;
+};
+
+const agotada = (o: ConCupo) => o.isAvailable === false || o.remainingQuantity === 0;
 
 export type ResumenGrupo = {
   /** La oferta más barata del grupo: es la que se anuncia. */
@@ -66,9 +72,12 @@ export function resumirGrupo(items: readonly OfertaLite[]): ResumenGrupo {
   };
 }
 
-/** Lugares libres y aforo de todo el recinto para el número grande del «dock»; null si no se puede decir. */
+/**
+ * Lugares libres y aforo de TODO el recinto (todas las ofertas): la única cuenta que usan la ficha y la portada, para
+ * que digan el mismo número. null si no se puede decir.
+ */
 export function totalesRecinto(
-  ofertas: readonly OfertaLite[]
+  ofertas: readonly ConCupo[]
 ): { libres: number; total: number | null } | null {
   if (!ofertas.length) return null;
   if (!ofertas.every((o) => typeof o.remainingQuantity === 'number')) return null;

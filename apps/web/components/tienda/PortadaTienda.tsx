@@ -154,7 +154,7 @@ function Recinto({ banda, d, ahoraIso }: { banda: BandaRecinto; d: Destacado; ah
   const falta = Math.max(0, Date.parse(banda.evento.fecha.iso) - Date.parse(ahoraIso));
   const dias = Math.floor(falta / 864e5);
   const horas = Math.floor(falta / 36e5) % 24;
-  const libres = banda.zonas.reduce((a, z) => a + (z.libres ?? 0), 0);
+  const libres = banda.libres ?? 0;
   return (
     <section className={styles.r3} aria-labelledby="recinto-titulo">
       {render ? (

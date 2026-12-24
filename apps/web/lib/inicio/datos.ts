@@ -3,6 +3,7 @@
 
 import { onePerEvent } from '../event-dates.ts';
 import { zonaDelEvento } from '../tienda/zona.ts';
+import { totalesRecinto } from '../tienda/ficha.ts';
 import { zoneFamily } from '../zone-family.ts';
 import { ajusteHeroe, archivosDe, focoDe, tonoDe } from './arte.ts';
 import { claveDia, cuandoEs, diasEntre, etiquetaDia, partesFecha } from './fechas.ts';
@@ -328,7 +329,9 @@ function bandaRecinto(candidatos: EventoInicio[], ahora: Date, t: Textos): Banda
     const zonas = zonasDe(ev);
     if (zonas.length < 2) continue;
     const cartel = cartelDe(ev, ahora, t);
-    return { evento: cartel, recinto: ev.venue.name, zonas, hue: cartel.tono.h };
+    // Los libres son los de TODO el recinto, con la misma cuenta que la ficha; las zonas de la banda son solo cuatro.
+    const libres = totalesRecinto(ev.offers ?? [])?.libres ?? null;
+    return { evento: cartel, recinto: ev.venue.name, zonas, libres, hue: cartel.tono.h };
   }
   return null;
 }
