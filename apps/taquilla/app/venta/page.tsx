@@ -2049,7 +2049,8 @@ function VentaFlow() {
         conFuncion && event
           ? {
               titulo: event.title,
-              detalle: [whenLabel(event), event.venue?.name].filter(Boolean).join(' · '),
+              detalle: whenLabel(event),
+              lugar: event.venue?.name ?? undefined,
               onCambiar: changeEvent,
             }
           : null

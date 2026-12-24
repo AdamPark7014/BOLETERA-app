@@ -22,7 +22,7 @@ $champana-2: #e3cfa9;
   min-height: 0;
   display: grid;
   grid-template-columns: 284px minmax(0, 1fr) 392px;
-  gap: 18px;
+  gap: 16px;
   padding: 16px 24px;
 
   > * {
@@ -44,10 +44,10 @@ $champana-2: #e3cfa9;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 10px 16px;
-  border-radius: 14px;
-  font-size: 14px;
+  gap: 16px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  font-size: 18px;
   font-weight: 550;
   line-height: 1.35;
   background: var(--v4-warn-bg);
@@ -58,7 +58,7 @@ $champana-2: #e3cfa9;
     flex: none;
     height: 36px;
     padding: 0 16px;
-    border-radius: 11px;
+    border-radius: 12px;
     border: 1px solid currentColor;
     background: transparent;
     color: inherit;
@@ -83,10 +83,10 @@ $champana-2: #e3cfa9;
   max-width: min(560px, calc(100vw - 32px));
   margin: 0;
   padding: 12px 20px;
-  border-radius: 16px;
+  border-radius: 20px;
   background: var(--v4-tx);
   color: var(--v4-bg);
-  font-size: 14.5px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.35;
   text-align: center;
@@ -106,12 +106,12 @@ $champana-2: #e3cfa9;
 .izq {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--v4-line-2) transparent;
-  padding: 2px 2px 2px 0;
+  padding: 4px 4px 4px 0;
   margin: -2px 0;
 
   > * {
@@ -124,8 +124,8 @@ $champana-2: #e3cfa9;
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-  margin: 2px 2px 0;
-  font-size: 12.5px;
+  margin: 4px 4px 0;
+  font-size: 18px;
   font-weight: 600;
   color: var(--v4-tx-3);
 
@@ -145,7 +145,7 @@ $champana-2: #e3cfa9;
 .filtro {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   height: 42px;
   padding: 0 12px;
   border-radius: 12px;
@@ -167,7 +167,7 @@ $champana-2: #e3cfa9;
     background: transparent;
     color: var(--v4-tx);
     font: inherit;
-    font-size: 14.5px;
+    font-size: 18px;
 
     &::placeholder {
       color: var(--v4-tx-3);
@@ -175,9 +175,9 @@ $champana-2: #e3cfa9;
   }
 
   kbd {
-    font: 500 11.5px var(--v4-f-mono);
-    padding: 2px 7px;
-    border-radius: 6px;
+    font: 500 18px var(--v4-f-mono);
+    padding: 4px 8px;
+    border-radius: 8px;
     background: var(--v4-sunk);
     color: var(--v4-tx-3);
   }
@@ -187,11 +187,11 @@ $champana-2: #e3cfa9;
   position: relative;
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
-  gap: 13px;
+  gap: 12px;
   align-items: center;
   width: 100%;
-  padding: 10px;
-  border-radius: 18px;
+  padding: 8px;
+  border-radius: 20px;
   background: var(--v4-card);
   border: 1px solid var(--v4-line);
   color: inherit;
@@ -255,7 +255,7 @@ $champana-2: #e3cfa9;
     -webkit-line-clamp: 2;
     overflow: hidden;
     overflow-wrap: anywhere;
-    font-size: 15.5px;
+    font-size: 18px;
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.2;
@@ -263,18 +263,18 @@ $champana-2: #e3cfa9;
 
   span {
     display: block;
-    margin-top: 3px;
+    margin-top: 4px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: 18px;
     color: var(--v4-tx-3);
   }
 }
 
 .fnQ {
-  margin-top: 6px;
-  font-size: 12.5px;
+  margin-top: 8px;
+  font-size: 18px;
   font-weight: 650;
   color: var(--v4-ok);
 
@@ -282,7 +282,7 @@ $champana-2: #e3cfa9;
     display: inline-block;
     width: 7px;
     height: 7px;
-    margin-right: 7px;
+    margin-right: 8px;
     border-radius: 50%;
     background: var(--v4-ok);
     box-shadow: 0 0 0 3px var(--v4-ok-bg);
@@ -297,21 +297,21 @@ $champana-2: #e3cfa9;
   position: absolute;
   top: 8px;
   right: 9px;
-  font: 500 11px var(--v4-f-mono);
-  padding: 1px 6px;
-  border-radius: 6px;
+  font: 500 18px var(--v4-f-mono);
+  padding: 1px 8px;
+  border-radius: 8px;
   background: var(--v4-sunk);
   color: var(--v4-tx-3);
 }
 
 .fnMas {
   height: 40px;
-  border-radius: 13px;
+  border-radius: 12px;
   border: 1px dashed var(--v4-line-2);
   background: transparent;
   color: var(--v4-tx-2);
   font: inherit;
-  font-size: 13.5px;
+  font-size: 18px;
   font-weight: 650;
   cursor: pointer;
 
@@ -322,18 +322,18 @@ $champana-2: #e3cfa9;
 
 .fnVacio {
   margin: 0;
-  padding: 18px 14px;
-  border-radius: 16px;
+  padding: 16px 16px;
+  border-radius: 20px;
   border: 1px dashed var(--v4-line-2);
   color: var(--v4-tx-3);
-  font-size: 14px;
+  font-size: 18px;
   line-height: 1.4;
   text-align: center;
 }
 
 .fnEsq {
   height: 92px;
-  border-radius: 18px;
+  border-radius: 20px;
   background: linear-gradient(100deg, var(--v4-card) 30%, var(--v4-card-2) 50%, var(--v4-card) 70%);
   background-size: 200% 100%;
   border: 1px solid var(--v4-line);
@@ -354,10 +354,10 @@ $champana-2: #e3cfa9;
 .vt {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 10px;
+  gap: 4px 8px;
   align-items: center;
-  padding: 10px 13px;
-  border-radius: 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
   background: var(--v4-card);
   border: 1px solid var(--v4-line);
 
@@ -365,13 +365,13 @@ $champana-2: #e3cfa9;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 650;
     letter-spacing: -0.01em;
   }
 
   .m {
-    font-size: 14.5px;
+    font-size: 18px;
     font-weight: 650;
     font-variant-numeric: tabular-nums;
     text-align: right;
@@ -381,7 +381,7 @@ $champana-2: #e3cfa9;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 12px;
+    font-size: 18px;
     color: var(--v4-tx-3);
   }
 
@@ -390,7 +390,7 @@ $champana-2: #e3cfa9;
   }
 
   small i {
-    font: 500 11px var(--v4-f-mono);
+    font: 500 18px var(--v4-f-mono);
     font-style: normal;
     color: var(--v4-tx-3);
   }
@@ -401,8 +401,8 @@ $champana-2: #e3cfa9;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
   align-items: center;
-  padding: 12px 14px;
-  border-radius: 18px;
+  padding: 12px 16px;
+  border-radius: 20px;
   background: var(--v4-card);
   border: 1px solid var(--v4-line);
   color: inherit;
@@ -418,20 +418,20 @@ $champana-2: #e3cfa9;
 
   b {
     display: block;
-    font-size: 14.5px;
+    font-size: 18px;
     font-weight: 650;
     letter-spacing: -0.01em;
   }
 
   small {
-    font-size: 12.5px;
+    font-size: 18px;
     color: var(--v4-tx-3);
   }
 
   kbd {
-    font: 500 11px var(--v4-f-mono);
-    padding: 3px 7px;
-    border-radius: 6px;
+    font: 500 18px var(--v4-f-mono);
+    padding: 4px 8px;
+    border-radius: 8px;
     background: var(--v4-sunk);
     color: var(--v4-tx-3);
     border: 1px solid var(--v4-line);
@@ -440,8 +440,8 @@ $champana-2: #e3cfa9;
 
 .tn {
   margin-top: auto;
-  padding: 16px 16px 14px;
-  border-radius: 22px;
+  padding: 16px 16px 16px;
+  border-radius: 20px;
   background: var(--v4-card);
   border: 1px solid var(--v4-line);
   box-shadow: var(--v4-sh-1);
@@ -451,16 +451,16 @@ $champana-2: #e3cfa9;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
-    font-size: 12.5px;
+    font-size: 18px;
     font-weight: 600;
     color: var(--v4-tx-3);
   }
 
   .big {
-    margin-top: 6px;
+    margin-top: 8px;
     overflow: hidden;
     text-overflow: ellipsis;
-    font: 700 30px/1 var(--v4-f-display);
+    font: 700 28px/1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.045em;
     font-variant-numeric: tabular-nums;
@@ -468,7 +468,7 @@ $champana-2: #e3cfa9;
 
   .tsub {
     margin-top: 4px;
-    font-size: 13px;
+    font-size: 18px;
     color: var(--v4-tx-3);
   }
 
@@ -478,7 +478,7 @@ $champana-2: #e3cfa9;
     border-top: 1px dashed var(--v4-line-2);
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 10px;
+    gap: 8px;
 
     b {
       display: block;
@@ -491,7 +491,7 @@ $champana-2: #e3cfa9;
     }
 
     span {
-      font-size: 12.5px;
+      font-size: 18px;
       color: var(--v4-tx-3);
     }
   }
@@ -506,7 +506,7 @@ $champana-2: #e3cfa9;
     background: var(--v4-card-2);
     border: 1px solid var(--v4-line-2);
     color: var(--v4-tx);
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 650;
     text-decoration: none;
 
@@ -527,8 +527,8 @@ $champana-2: #e3cfa9;
 }
 
 .tnSin {
-  margin: 10px 0 0;
-  font-size: 13px;
+  margin: 8px 0 0;
+  font-size: 18px;
   line-height: 1.4;
   color: var(--v4-tx-3);
 }
@@ -542,8 +542,8 @@ $champana-2: #e3cfa9;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 20px 22px 18px;
-  border-radius: 28px;
+  padding: 20px 24px 16px;
+  border-radius: 20px;
   color: #fff;
   background: radial-gradient(
     90% 74% at 50% 40%,
@@ -585,7 +585,7 @@ $champana-2: #e3cfa9;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font: 700 21px/1.15 var(--v4-f-display);
+    font: 700 22px/1.15 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.035em;
   }
@@ -596,7 +596,7 @@ $champana-2: #e3cfa9;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13px;
+    font-size: 18px;
     color: rgba(255, 255, 255, 0.64);
   }
 }
@@ -605,28 +605,28 @@ $champana-2: #e3cfa9;
   display: flex;
   flex: none;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
 }
 
 .lg {
   display: flex;
-  gap: 14px;
-  padding-top: 3px;
+  gap: 16px;
+  padding-top: 4px;
   white-space: nowrap;
-  font-size: 12.5px;
+  font-size: 18px;
   color: rgba(255, 255, 255, 0.68);
 
   span {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
   }
 
   i {
     display: inline-block;
     width: 11px;
     height: 9px;
-    border-radius: 3px;
+    border-radius: 8px;
   }
 
   .l {
@@ -646,8 +646,8 @@ $champana-2: #e3cfa9;
 .modo {
   display: inline-flex;
   flex: none;
-  padding: 3px;
-  gap: 2px;
+  padding: 4px;
+  gap: 4px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -656,11 +656,11 @@ $champana-2: #e3cfa9;
     height: 30px;
     padding: 0 12px;
     border: 0;
-    border-radius: 9px;
+    border-radius: 8px;
     background: transparent;
     color: rgba(255, 255, 255, 0.72);
     font: inherit;
-    font-size: 13px;
+    font-size: 18px;
     font-weight: 650;
     white-space: nowrap;
     cursor: pointer;
@@ -696,7 +696,7 @@ $champana-2: #e3cfa9;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   margin: 0 -22px;
-  padding: 2px 22px;
+  padding: 4px 24px;
 
   &::-webkit-scrollbar {
     display: none;
@@ -711,10 +711,10 @@ $champana-2: #e3cfa9;
 .zc > button {
   position: relative;
   display: grid;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
-  padding: 11px 13px 10px;
-  border-radius: 16px;
+  padding: 12px 12px 8px;
+  border-radius: 20px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: inherit;
@@ -746,14 +746,14 @@ $champana-2: #e3cfa9;
     align-items: center;
     gap: 8px;
     min-width: 0;
-    font-size: 13px;
+    font-size: 18px;
     font-weight: 600;
     color: rgba(255, 255, 255, 0.88);
 
     i {
       width: 9px;
       height: 9px;
-      border-radius: 3px;
+      border-radius: 8px;
       flex: none;
     }
 
@@ -765,16 +765,16 @@ $champana-2: #e3cfa9;
 
     kbd {
       margin-left: auto;
-      font: 500 10.5px var(--v4-f-mono);
+      font: 500 18px var(--v4-f-mono);
       color: rgba(255, 255, 255, 0.5);
     }
   }
 
   .pr {
-    margin-top: 3px;
+    margin-top: 4px;
     display: flex;
     align-items: baseline;
-    gap: 5px;
+    gap: 4px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -784,7 +784,7 @@ $champana-2: #e3cfa9;
     font-variant-numeric: tabular-nums;
 
     small {
-      font: 600 12px var(--v4-f-text);
+      font: 600 18px var(--v4-f-text);
       letter-spacing: 0;
       color: rgba(255, 255, 255, 0.62);
     }
@@ -794,7 +794,7 @@ $champana-2: #e3cfa9;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 12.5px;
+    font-size: 18px;
     color: rgba(255, 255, 255, 0.62);
 
     b {
@@ -839,7 +839,7 @@ $champana-2: #e3cfa9;
   scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .vacia {
@@ -847,7 +847,7 @@ $champana-2: #e3cfa9;
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 24px;
   text-align: center;
 
@@ -864,7 +864,7 @@ $champana-2: #e3cfa9;
 
   h3 {
     margin: 4px 0 0;
-    font: 700 26px/1.1 var(--v4-f-display);
+    font: 700 28px/1.1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.04em;
   }
@@ -872,7 +872,7 @@ $champana-2: #e3cfa9;
   p {
     margin: 0;
     max-width: 340px;
-    font-size: 14.5px;
+    font-size: 18px;
     line-height: 1.45;
     color: rgba(255, 255, 255, 0.66);
   }
@@ -881,7 +881,7 @@ $champana-2: #e3cfa9;
 .secs {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
-  gap: 10px;
+  gap: 8px;
   align-content: start;
 }
 
@@ -893,16 +893,16 @@ $champana-2: #e3cfa9;
 
 .secsGrandes {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
+  gap: 16px;
   align-content: center;
 
   .sec {
-    gap: 6px;
-    padding: 22px 22px 20px;
-    border-radius: 22px;
+    gap: 8px;
+    padding: 24px 24px 20px;
+    border-radius: 20px;
 
     .pr {
-      font-size: 34px;
+      font-size: 40px;
     }
   }
 }
@@ -910,17 +910,17 @@ $champana-2: #e3cfa9;
 .secsPista {
   margin: 0;
   text-align: center;
-  font-size: 13.5px;
+  font-size: 18px;
   color: rgba(255, 255, 255, 0.58);
 }
 
 .sec {
   position: relative;
   display: grid;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
-  padding: 14px 16px 13px;
-  border-radius: 18px;
+  padding: 16px 16px 12px;
+  border-radius: 20px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: inherit;
@@ -951,13 +951,13 @@ $champana-2: #e3cfa9;
     align-items: center;
     gap: 8px;
     min-width: 0;
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 650;
 
     i {
       width: 10px;
       height: 10px;
-      border-radius: 3px;
+      border-radius: 8px;
       flex: none;
     }
 
@@ -969,20 +969,20 @@ $champana-2: #e3cfa9;
 
     kbd {
       margin-left: auto;
-      font: 500 10.5px var(--v4-f-mono);
+      font: 500 18px var(--v4-f-mono);
       color: rgba(255, 255, 255, 0.5);
     }
   }
 
   .pr {
-    font: 700 24px/1.1 var(--v4-f-display);
+    font: 700 22px/1.1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
   }
 
   .fr {
-    font-size: 12.5px;
+    font-size: 18px;
     color: rgba(255, 255, 255, 0.62);
   }
 }
@@ -1000,8 +1000,8 @@ $champana-2: #e3cfa9;
 .mejor {
   display: grid;
   justify-items: center;
-  gap: 10px;
-  padding: 18px;
+  gap: 8px;
+  padding: 16px;
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px dashed rgba(255, 255, 255, 0.2);
@@ -1010,20 +1010,20 @@ $champana-2: #e3cfa9;
   p {
     margin: 0;
     max-width: 380px;
-    font-size: 14px;
+    font-size: 18px;
     line-height: 1.45;
     color: rgba(255, 255, 255, 0.7);
   }
 
   button {
     height: 44px;
-    padding: 0 22px;
-    border-radius: 14px;
+    padding: 0 24px;
+    border-radius: 12px;
     border: 1px solid $champana-2;
     background: rgba(227, 207, 169, 0.16);
     color: $champana;
     font: inherit;
-    font-size: 14.5px;
+    font-size: 18px;
     font-weight: 700;
     cursor: pointer;
 
@@ -1038,7 +1038,7 @@ $champana-2: #e3cfa9;
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 10px 12px 10px 18px;
+  padding: 8px 12px 8px 16px;
   border-radius: 20px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.05));
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -1054,17 +1054,17 @@ $champana-2: #e3cfa9;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-size: 12px;
+      font-size: 18px;
       color: rgba(255, 255, 255, 0.62);
     }
 
     b {
       display: block;
-      margin-top: 2px;
+      margin-top: 4px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-size: 16.5px;
+      font-size: 18px;
       font-weight: 650;
       line-height: 1.25;
       letter-spacing: -0.015em;
@@ -1079,12 +1079,12 @@ $champana-2: #e3cfa9;
   .tot {
     flex: none;
     max-width: 38%;
-    padding-left: 6px;
+    padding-left: 8px;
     text-align: right;
 
     small {
       display: block;
-      font-size: 12px;
+      font-size: 18px;
       color: rgba(255, 255, 255, 0.62);
     }
 
@@ -1105,9 +1105,9 @@ $champana-2: #e3cfa9;
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   padding: 4px;
-  border-radius: 15px;
+  border-radius: 20px;
   background: rgba(255, 255, 255, 0.09);
 
   button {
@@ -1116,7 +1116,7 @@ $champana-2: #e3cfa9;
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: 11px;
+    border-radius: 12px;
     background: rgba(255, 255, 255, 0.1);
     color: #fff;
     cursor: pointer;
@@ -1146,7 +1146,7 @@ $champana-2: #e3cfa9;
   span {
     min-width: 46px;
     text-align: center;
-    font: 700 26px/1 var(--v4-f-display);
+    font: 700 28px/1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
@@ -1157,12 +1157,12 @@ $champana-2: #e3cfa9;
   flex: none;
   height: 42px;
   padding: 0 16px;
-  border-radius: 13px;
+  border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.24);
   background: rgba(255, 255, 255, 0.1);
   color: #fff;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 18px;
   font-weight: 650;
   white-space: nowrap;
   cursor: pointer;
@@ -1213,7 +1213,7 @@ $champana-2: #e3cfa9;
   overflow: hidden;
   background: var(--v4-card);
   border: 1px solid var(--v4-line);
-  border-radius: 26px;
+  border-radius: 20px;
   box-shadow: var(--v4-sh-2);
 
   > * {
@@ -1241,8 +1241,8 @@ $champana-2: #e3cfa9;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
-  padding: 18px 22px 0;
+  gap: 8px;
+  padding: 16px 24px 0;
 
   b {
     font: 700 18px var(--v4-f-display);
@@ -1251,7 +1251,7 @@ $champana-2: #e3cfa9;
   }
 
   span {
-    font-size: 13px;
+    font-size: 18px;
     color: var(--v4-tx-3);
   }
 }
@@ -1265,8 +1265,8 @@ $champana-2: #e3cfa9;
   justify-content: space-between;
   gap: 12px;
   align-items: baseline;
-  padding: 12px 22px 0;
-  font-size: 15px;
+  padding: 12px 24px 0;
+  font-size: 18px;
 
   > span:first-child {
     min-width: 0;
@@ -1275,9 +1275,9 @@ $champana-2: #e3cfa9;
 
     small {
       display: block;
-      margin-top: 2px;
+      margin-top: 4px;
       font-weight: 400;
-      font-size: 13px;
+      font-size: 18px;
       color: var(--v4-tx-3);
     }
   }
@@ -1291,7 +1291,7 @@ $champana-2: #e3cfa9;
 
 .lnSub {
   color: var(--v4-tx-3);
-  font-size: 13px;
+  font-size: 18px;
 
   > span:first-child {
     font-weight: 500;
@@ -1301,7 +1301,7 @@ $champana-2: #e3cfa9;
 .pasos {
   display: grid;
   gap: 8px;
-  margin: 14px 22px 0;
+  margin: 16px 24px 0;
   padding: 0;
   list-style: none;
 }
@@ -1311,8 +1311,8 @@ $champana-2: #e3cfa9;
   grid-template-columns: 30px minmax(0, 1fr);
   gap: 12px;
   align-items: center;
-  padding: 10px 12px;
-  border-radius: 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
   border: 1px solid var(--v4-line);
   color: var(--v4-tx-3);
 
@@ -1323,19 +1323,19 @@ $champana-2: #e3cfa9;
     place-items: center;
     border-radius: 50%;
     background: var(--v4-sunk);
-    font-size: 13px;
+    font-size: 18px;
     font-weight: 700;
   }
 
   b {
     display: block;
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 650;
     color: inherit;
   }
 
   small {
-    font-size: 12.5px;
+    font-size: 18px;
   }
 }
 
@@ -1357,16 +1357,16 @@ $champana-2: #e3cfa9;
 
 .tt {
   margin-top: 12px;
-  padding: 14px 22px 16px;
+  padding: 16px 24px 16px;
   border-top: 1px dashed var(--v4-line-2);
   background: linear-gradient(180deg, var(--v4-card-2), var(--v4-card));
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 
   span {
-    font-size: 14px;
+    font-size: 18px;
     font-weight: 600;
     color: var(--v4-tx-2);
   }
@@ -1375,7 +1375,7 @@ $champana-2: #e3cfa9;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    font: 700 50px/1 var(--v4-f-display);
+    font: 700 40px/1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.05em;
     font-variant-numeric: tabular-nums;
@@ -1389,14 +1389,14 @@ $champana-2: #e3cfa9;
 .tipos {
   display: grid;
   gap: 8px;
-  margin: 12px 22px 0;
-  padding: 12px 14px;
-  border-radius: 16px;
+  margin: 12px 24px 0;
+  padding: 12px 16px;
+  border-radius: 20px;
   background: var(--v4-card-2);
   border: 1px solid var(--v4-line);
 
   > small {
-    font-size: 12.5px;
+    font-size: 18px;
     font-weight: 600;
     color: var(--v4-tx-3);
   }
@@ -1406,20 +1406,20 @@ $champana-2: #e3cfa9;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 
   > span {
     min-width: 0;
 
     b {
       display: block;
-      font-size: 14px;
+      font-size: 18px;
       font-weight: 650;
       overflow-wrap: anywhere;
     }
 
     small {
-      font-size: 12px;
+      font-size: 18px;
       color: var(--v4-tx-3);
     }
   }
@@ -1429,8 +1429,8 @@ $champana-2: #e3cfa9;
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
+  gap: 4px;
+  padding: 4px;
   border-radius: 12px;
   background: var(--v4-sunk);
 
@@ -1440,7 +1440,7 @@ $champana-2: #e3cfa9;
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: 9px;
+    border-radius: 8px;
     background: var(--v4-card);
     color: var(--v4-tx);
     cursor: pointer;
@@ -1467,7 +1467,7 @@ $champana-2: #e3cfa9;
 
 .errorTipo {
   margin: 0;
-  font-size: 13px;
+  font-size: 18px;
   font-weight: 600;
   color: var(--v4-bad);
 }
@@ -1476,7 +1476,7 @@ $champana-2: #e3cfa9;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  padding: 14px 22px 0;
+  padding: 16px 24px 0;
 
   button {
     position: relative;
@@ -1486,12 +1486,12 @@ $champana-2: #e3cfa9;
     align-content: center;
     gap: 4px;
     min-width: 0;
-    border-radius: 16px;
+    border-radius: 20px;
     border: 1px solid var(--v4-line-2);
     background: var(--v4-card);
     color: var(--v4-tx-2);
     font: inherit;
-    font-size: 13px;
+    font-size: 18px;
     font-weight: 650;
     cursor: pointer;
     transition:
@@ -1511,7 +1511,7 @@ $champana-2: #e3cfa9;
       position: absolute;
       left: 7px;
       top: 6px;
-      font: 500 10px var(--v4-f-mono);
+      font: 500 18px var(--v4-f-mono);
       color: var(--v4-tx-4);
     }
 
@@ -1525,7 +1525,7 @@ $champana-2: #e3cfa9;
 
     .tile {
       display: inline-flex;
-      border-radius: 9px;
+      border-radius: 8px;
     }
   }
 
@@ -1550,8 +1550,8 @@ $champana-2: #e3cfa9;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 10px 22px 0;
-  font-size: 13px;
+  margin: 8px 24px 0;
+  font-size: 18px;
   color: var(--v4-tx-3);
 
   b {
@@ -1586,7 +1586,7 @@ $champana-2: #e3cfa9;
   &:focus-visible {
     outline: 2px solid var(--v4-gold);
     outline-offset: 3px;
-    border-radius: 6px;
+    border-radius: 8px;
   }
 }
 
@@ -1596,7 +1596,7 @@ $champana-2: #e3cfa9;
   height: 32px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--v4-line-2);
   background: var(--v4-card);
   color: var(--v4-tx-2);
@@ -1624,7 +1624,7 @@ $champana-2: #e3cfa9;
   min-width: 0;
 
   small {
-    font-size: 12.5px;
+    font-size: 18px;
     font-weight: 600;
     color: var(--v4-tx-3);
   }
@@ -1638,7 +1638,7 @@ $champana-2: #e3cfa9;
     background: var(--v4-card);
     color: var(--v4-tx);
     font: inherit;
-    font-size: 14.5px;
+    font-size: 18px;
 
     &:focus {
       outline: 0;
@@ -1651,18 +1651,18 @@ $champana-2: #e3cfa9;
 .comprador {
   display: grid;
   gap: 8px;
-  margin: 10px 22px 0;
+  margin: 8px 24px 0;
 }
 
 .bloque {
-  margin: 10px 22px 0;
+  margin: 8px 24px 0;
 }
 
 .rc {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
-  padding: 12px 22px 0;
+  gap: 8px;
+  padding: 12px 24px 0;
 
   > div,
   > label {
@@ -1670,12 +1670,12 @@ $champana-2: #e3cfa9;
     display: grid;
     gap: 1px;
     padding: 12px 16px;
-    border-radius: 16px;
+    border-radius: 20px;
     background: var(--v4-sunk);
   }
 
   small {
-    font-size: 12.5px;
+    font-size: 18px;
     font-weight: 600;
     color: var(--v4-tx-3);
   }
@@ -1691,7 +1691,7 @@ $champana-2: #e3cfa9;
     outline: 0;
     background: transparent;
     color: var(--v4-tx);
-    font: 700 30px/1.1 var(--v4-f-display);
+    font: 700 28px/1.1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
@@ -1726,8 +1726,8 @@ $champana-2: #e3cfa9;
 
 .bl {
   display: flex;
-  gap: 7px;
-  padding: 12px 22px 0;
+  gap: 8px;
+  padding: 12px 24px 0;
 
   button {
     position: relative;
@@ -1735,11 +1735,11 @@ $champana-2: #e3cfa9;
     height: 54px;
     min-width: 0;
     padding: 8px 0 0;
-    border-radius: 13px;
+    border-radius: 12px;
     background: var(--v4-card);
     border: 1px solid var(--v4-line-2);
     color: var(--v4-tx);
-    font: 700 14px var(--v4-f-text);
+    font: 700 18px var(--v4-f-text);
     letter-spacing: -0.03em;
     cursor: pointer;
     transition:
@@ -1763,7 +1763,7 @@ $champana-2: #e3cfa9;
       position: absolute;
       right: 5px;
       top: 3px;
-      font: 500 9px var(--v4-f-mono);
+      font: 500 18px var(--v4-f-mono);
       color: var(--v4-tx-4);
     }
   }
@@ -1775,7 +1775,7 @@ $champana-2: #e3cfa9;
   grid-template-rows: repeat(3, minmax(52px, 84px));
   align-content: start;
   gap: 8px;
-  padding: 12px 22px 0;
+  padding: 12px 24px 0;
   flex: 1 1 auto;
   min-height: 190px;
 
@@ -1784,10 +1784,10 @@ $champana-2: #e3cfa9;
     display: grid;
     place-items: center;
     border: 0;
-    border-radius: 13px;
+    border-radius: 12px;
     background: var(--v4-sunk);
     color: var(--v4-tx);
-    font: 650 19px var(--v4-f-text);
+    font: 650 18px var(--v4-f-text);
     cursor: pointer;
     transition:
       transform var(--v4-t-1) var(--v4-ease),
@@ -1816,19 +1816,19 @@ $champana-2: #e3cfa9;
 .estado {
   display: grid;
   gap: 4px;
-  margin: 12px 22px 0;
-  padding: 14px 16px;
-  border-radius: 16px;
+  margin: 12px 24px 0;
+  padding: 16px 16px;
+  border-radius: 20px;
   background: var(--v4-card-2);
   border: 1px solid var(--v4-line);
 
   strong {
-    font-size: 15px;
+    font-size: 18px;
     font-weight: 700;
   }
 
   span {
-    font-size: 13.5px;
+    font-size: 18px;
     line-height: 1.4;
     color: var(--v4-tx-3);
   }
@@ -1853,45 +1853,45 @@ $champana-2: #e3cfa9;
 }
 
 .apartado {
-  margin: 12px 22px 0;
-  padding: 10px 14px;
-  border-radius: 14px;
+  margin: 12px 24px 0;
+  padding: 8px 16px;
+  border-radius: 12px;
   background: var(--v4-warn-bg);
   color: var(--v4-warn);
-  font-size: 13.5px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 1.35;
 }
 
 .cambioPrev {
   display: grid;
-  gap: 2px;
-  margin: 14px 22px 0;
-  padding: 14px 16px;
-  border-radius: 16px;
+  gap: 4px;
+  margin: 16px 24px 0;
+  padding: 16px 16px;
+  border-radius: 20px;
   background: var(--v4-ok-bg);
   color: var(--v4-ok);
 
   strong {
-    font: 700 32px/1.1 var(--v4-f-display);
+    font: 700 28px/1.1 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.04em;
     font-variant-numeric: tabular-nums;
   }
 
   small {
-    font-size: 12.5px;
+    font-size: 18px;
   }
 }
 
 .go {
-  padding: 14px 22px 20px;
+  padding: 16px 24px 20px;
   border-top: 1px solid var(--v4-line);
   background: var(--v4-card);
 
   .motivo {
     margin: 0 0 8px;
-    font-size: 13.5px;
+    font-size: 18px;
     font-weight: 600;
     text-align: center;
     color: var(--v4-tx-3);
@@ -1917,7 +1917,7 @@ $champana-2: #e3cfa9;
   justify-content: center;
   gap: 12px;
   border-radius: 20px;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   box-shadow: 0 18px 30px -16px rgba(11, 11, 15, 0.7);
 
@@ -1926,9 +1926,9 @@ $champana-2: #e3cfa9;
   }
 
   kbd {
-    font: 500 12px var(--v4-f-mono);
+    font: 500 18px var(--v4-f-mono);
     background: color-mix(in srgb, currentColor 16%, transparent);
-    padding: 3px 9px;
+    padding: 4px 8px;
     border-radius: 8px;
   }
 }
@@ -1936,8 +1936,8 @@ $champana-2: #e3cfa9;
 .hecho {
   display: grid;
   justify-items: center;
-  gap: 6px;
-  padding: 26px 22px 6px;
+  gap: 8px;
+  padding: 24px 24px 8px;
   text-align: center;
 
   .ok {
@@ -1961,7 +1961,7 @@ $champana-2: #e3cfa9;
   .folio {
     max-width: 100%;
     overflow-wrap: anywhere;
-    font: 500 13px var(--v4-f-mono);
+    font: 500 18px var(--v4-f-mono);
     color: var(--v4-tx-3);
   }
 
@@ -1969,30 +1969,30 @@ $champana-2: #e3cfa9;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
-    font: 700 44px/1.05 var(--v4-f-display);
+    font: 700 40px/1.05 var(--v4-f-display);
     font-stretch: 112%;
     letter-spacing: -0.05em;
     font-variant-numeric: tabular-nums;
   }
 
   .meta {
-    font-size: 14px;
+    font-size: 18px;
     color: var(--v4-tx-3);
   }
 }
 
 .acciones {
   display: grid;
-  gap: 10px;
-  margin: auto 22px 0;
-  padding-top: 18px;
+  gap: 8px;
+  margin: auto 24px 0;
+  padding-top: 16px;
 
   .sec2 {
     height: 48px;
     width: 100%;
-    border-radius: 15px;
-    gap: 10px;
-    font-size: 15px;
+    border-radius: 20px;
+    gap: 8px;
+    font-size: 18px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -2010,12 +2010,12 @@ $champana-2: #e3cfa9;
 @media (max-width: 1400px) {
   .cuerpo {
     grid-template-columns: 252px minmax(0, 1fr) 372px;
-    gap: 14px;
-    padding: 14px 18px;
+    gap: 16px;
+    padding: 16px 16px;
   }
 
   .avisos {
-    padding: 12px 18px 0;
+    padding: 12px 16px 0;
   }
 }
 
@@ -2039,7 +2039,7 @@ $champana-2: #e3cfa9;
 
   .cobrar {
     height: 58px;
-    font-size: 19px;
+    font-size: 18px;
   }
 
   .go {
@@ -2049,7 +2049,7 @@ $champana-2: #e3cfa9;
 
   .rc b,
   .rc input {
-    font-size: 25px;
+    font-size: 28px;
   }
 }
 
@@ -2057,15 +2057,15 @@ $champana-2: #e3cfa9;
 @media (max-height: 800px) and (min-width: 1181px) {
   .tt {
     margin-top: 8px;
-    padding: 8px 22px 10px;
+    padding: 8px 24px 8px;
 
     b {
-      font-size: 36px;
+      font-size: 40px;
     }
   }
 
   .pm {
-    padding-top: 10px;
+    padding-top: 8px;
 
     button {
       height: 58px;
@@ -2073,7 +2073,7 @@ $champana-2: #e3cfa9;
   }
 
   .dsc {
-    margin-top: 6px;
+    margin-top: 8px;
   }
 
   .rc {
@@ -2081,7 +2081,7 @@ $champana-2: #e3cfa9;
 
     > div,
     > label {
-      padding: 8px 14px;
+      padding: 8px 16px;
     }
 
     b,
@@ -2102,7 +2102,7 @@ $champana-2: #e3cfa9;
     padding-top: 8px;
     min-height: 118px;
     grid-template-rows: repeat(3, minmax(34px, 1fr));
-    gap: 6px;
+    gap: 8px;
   }
 
   .cobrar {
@@ -2111,8 +2111,8 @@ $champana-2: #e3cfa9;
   }
 
   .go {
-    padding-top: 10px;
-    padding-bottom: 14px;
+    padding-top: 8px;
+    padding-bottom: 16px;
   }
 
   .vts .vt:nth-of-type(n + 2) {
@@ -2127,7 +2127,7 @@ $champana-2: #e3cfa9;
       'izq izq'
       'sala co';
     align-items: start;
-    padding: 14px 18px 18px;
+    padding: 16px 16px 16px;
   }
 
   .izq {
@@ -2176,17 +2176,17 @@ $champana-2: #e3cfa9;
   .cuerpo {
     grid-template-columns: minmax(0, 1fr) 324px;
     gap: 12px;
-    padding: 12px 14px 16px;
+    padding: 12px 16px 16px;
   }
 
   .sala {
     min-height: max(560px, calc(100dvh - 300px));
-    padding: 18px 16px 14px;
+    padding: 16px 16px 16px;
   }
 
   .saH {
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
 
     > div:first-child {
       flex: 1 1 100%;
@@ -2214,7 +2214,7 @@ $champana-2: #e3cfa9;
   .selBar {
     flex-wrap: wrap;
     gap: 8px 12px;
-    padding: 10px 12px 10px 16px;
+    padding: 8px 12px 8px 16px;
 
     .tx {
       flex: 1 1 100%;
@@ -2228,15 +2228,15 @@ $champana-2: #e3cfa9;
 
   .rc b,
   .rc input {
-    font-size: 24px;
+    font-size: 22px;
   }
 
   .tt {
     flex-wrap: wrap;
-    row-gap: 2px;
+    row-gap: 4px;
 
     b {
-      font-size: 42px;
+      font-size: 40px;
     }
   }
 
@@ -2247,7 +2247,7 @@ $champana-2: #e3cfa9;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
     margin: 0 -16px;
-    padding: 2px 16px;
+    padding: 4px 16px;
 
     &::-webkit-scrollbar {
       display: none;
@@ -2280,8 +2280,8 @@ $champana-2: #e3cfa9;
     z-index: 90;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+    gap: 16px;
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
     background: color-mix(in srgb, var(--v4-card) 92%, transparent);
     backdrop-filter: blur(16px);
     border-top: 1px solid var(--v4-line);
@@ -2295,7 +2295,7 @@ $champana-2: #e3cfa9;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-size: 13px;
+      font-size: 18px;
       font-weight: 600;
       color: var(--v4-tx-2);
     }
@@ -2313,8 +2313,8 @@ $champana-2: #e3cfa9;
     button {
       flex: none;
       height: 56px;
-      padding: 0 30px;
-      border-radius: 18px;
+      padding: 0 32px;
+      border-radius: 20px;
       font-size: 18px;
       font-weight: 700;
     }
@@ -2350,7 +2350,7 @@ $champana-2: #e3cfa9;
   }
 
   .avisos {
-    padding: 10px 16px 0;
+    padding: 8px 16px 0;
   }
 
   .cuerpo {
@@ -2359,8 +2359,8 @@ $champana-2: #e3cfa9;
       'izq'
       'sala'
       'co';
-    gap: 14px;
-    padding: 14px 16px 104px;
+    gap: 16px;
+    padding: 16px 16px 104px;
   }
 
   .izq {
@@ -2370,27 +2370,27 @@ $champana-2: #e3cfa9;
     .fnImg {
       width: 46px;
       height: 58px;
-      border-radius: 10px;
+      border-radius: 12px;
     }
   }
 
   .fn {
     grid-template-columns: 46px minmax(0, 1fr);
-    padding: 9px;
+    padding: 8px;
     gap: 12px;
-    border-radius: 16px;
+    border-radius: 20px;
   }
 
   .sala {
     min-height: 0;
-    padding: 16px 14px 14px;
-    border-radius: 26px;
-    gap: 11px;
+    padding: 16px 16px 16px;
+    border-radius: 20px;
+    gap: 12px;
   }
 
   .saH {
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
 
     > div:first-child {
       flex: 1 1 100%;
@@ -2425,8 +2425,8 @@ $champana-2: #e3cfa9;
     scroll-snap-type: x proximity;
     scrollbar-width: none;
     margin: 0 -14px;
-    padding: 2px 14px;
-    gap: 7px;
+    padding: 4px 16px;
+    gap: 8px;
 
     &::-webkit-scrollbar {
       display: none;
@@ -2435,8 +2435,8 @@ $champana-2: #e3cfa9;
     > button {
       flex: 0 0 142px;
       scroll-snap-align: start;
-      padding: 9px 12px 8px;
-      border-radius: 14px;
+      padding: 8px 12px 8px;
+      border-radius: 12px;
     }
 
     .pr {
@@ -2445,14 +2445,14 @@ $champana-2: #e3cfa9;
     }
 
     .nm {
-      font-size: 12.5px;
+      font-size: 18px;
     }
   }
 
   .zcTira {
     display: flex;
     margin: 0 -14px;
-    padding: 2px 14px;
+    padding: 4px 16px;
 
     > button {
       flex-basis: 156px;
@@ -2471,8 +2471,8 @@ $champana-2: #e3cfa9;
 
   .selBar {
     flex-wrap: wrap;
-    gap: 10px 12px;
-    padding: 12px 12px 12px 14px;
+    gap: 8px 12px;
+    padding: 12px 12px 12px 16px;
 
     .tx {
       flex: 1 1 100%;
@@ -2483,7 +2483,7 @@ $champana-2: #e3cfa9;
       max-width: 55%;
 
       b {
-        font-size: 26px;
+        font-size: 28px;
       }
     }
   }
@@ -2493,7 +2493,7 @@ $champana-2: #e3cfa9;
   }
 
   .co {
-    border-radius: 24px;
+    border-radius: 20px;
     padding-bottom: 16px;
   }
 
@@ -2529,22 +2529,22 @@ $champana-2: #e3cfa9;
 
     > div,
     > label {
-      padding: 11px 13px;
+      padding: 12px 12px;
     }
 
     b,
     input {
-      font-size: 25px;
+      font-size: 28px;
     }
   }
 
   .pm {
-    gap: 6px;
+    gap: 8px;
 
     button {
       height: 66px;
-      font-size: 12.5px;
-      border-radius: 14px;
+      font-size: 18px;
+      border-radius: 12px;
     }
   }
 
@@ -2576,8 +2576,8 @@ $champana-2: #e3cfa9;
 // =============================================================================================================
 
 .siguiente {
-  margin: 10px 22px 4px;
-  font-size: 14px;
+  margin: 8px 24px 4px;
+  font-size: 18px;
   line-height: 1.45;
   color: var(--v4-tx-3);
 }
@@ -2585,7 +2585,7 @@ $champana-2: #e3cfa9;
 .pmTx {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -2599,8 +2599,8 @@ $champana-2: #e3cfa9;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 0 14px 0 16px;
-    font-size: 16px;
+    padding: 0 16px 0 16px;
+    font-size: 18px;
     font-weight: 650;
     color: var(--v4-tx);
     background: var(--v4-card-2);
@@ -2621,10 +2621,10 @@ $champana-2: #e3cfa9;
       height: 24px;
       display: inline-grid;
       place-items: center;
-      padding: 0 6px;
-      border-radius: 7px;
+      padding: 0 8px;
+      border-radius: 8px;
       border: 1px solid var(--v4-line-2);
-      font: 500 11px var(--v4-f-mono);
+      font: 500 18px var(--v4-f-mono);
       color: var(--v4-tx-3);
     }
 
@@ -2652,7 +2652,7 @@ $champana-2: #e3cfa9;
 
   > small {
     margin-left: auto;
-    font-size: 12.5px;
+    font-size: 18px;
     color: var(--v4-tx-4, var(--v4-tx-3));
   }
 
@@ -2663,7 +2663,7 @@ $champana-2: #e3cfa9;
 
 .dsc {
   margin: 0;
-  padding: 4px 22px;
+  padding: 4px 24px;
   border-top: 1px solid var(--v4-line);
   border-bottom: 1px solid var(--v4-line);
 }
@@ -2696,8 +2696,8 @@ $champana-2: #e3cfa9;
 
   // La sala deja de ser tarjeta: el plano llena la pantalla de borde a borde, sobre el fondo de la caja.
   .venta[data-con-funcion] .sala {
-    gap: 10px;
-    padding: 16px 20px 14px;
+    gap: 8px;
+    padding: 16px 20px 16px;
     border-radius: 0;
     box-shadow: none;
     background: radial-gradient(80% 70% at 50% 45%, hsl(var(--v4-ev-h) 40% 11%) 0%, #08080a 70%);
@@ -2737,7 +2737,7 @@ $champana-2: #e3cfa9;
     flex-wrap: nowrap;
     gap: 8px;
     margin: 0;
-    padding: 2px 0;
+    padding: 4px 0;
     overflow-x: auto;
     scrollbar-width: none;
 
@@ -2750,7 +2750,7 @@ $champana-2: #e3cfa9;
     flex: none;
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     height: 44px;
     padding: 0 16px;
     border-radius: 999px;
@@ -2760,27 +2760,27 @@ $champana-2: #e3cfa9;
     }
 
     .nm {
-      font-size: 14.5px;
+      font-size: 18px;
       color: #fff;
 
       kbd {
-        margin-left: 2px;
+        margin-left: 4px;
       }
     }
 
     .pr {
       margin: 0;
-      font: 650 14.5px var(--v4-f-text);
+      font: 650 18px var(--v4-f-text);
       letter-spacing: 0;
       color: $champana;
 
       small {
-        font-size: 12px;
+        font-size: 18px;
       }
     }
 
     .fr {
-      font-size: 13.5px;
+      font-size: 18px;
     }
   }
 
@@ -2792,7 +2792,7 @@ $champana-2: #e3cfa9;
 // El modo (plano / mejor disponible) va encima a la derecha: las zonas le dejan su lugar.
 .venta[data-con-funcion] .sala[data-sin-titulo] .zc {
   // margen, no relleno: en una tira que se desliza el relleno solo alarga el final y las píldoras pasaban por debajo.
-  margin-right: 296px;
+  margin-right: 324px;
 
   @media (max-width: 720px) {
     margin-right: 0;
@@ -2829,7 +2829,7 @@ $champana-2: #e3cfa9;
 .venta[data-con-funcion] .mejor {
   width: min(520px, 100%);
   gap: 16px;
-  padding: 30px 28px;
+  padding: 32px 28px;
 }
 
 // Venta cobrada: a la izquierda como en la maqueta y con palomita verde (el cambio grande ya va en el recibo de la sala).
@@ -2861,4 +2861,127 @@ $champana-2: #e3cfa9;
 
 .fnImg img[data-fallo] {
   visibility: hidden;
+}
+
+// ---------------------------------------------------------------- capataz 24-12
+
+// Tablet y teléfono: la lista va arriba. Hasta elegir función no hay plano ni cobro que mostrar, y tenerlos debajo
+// hacía que todo saltara cuando llegaba la lista (CLS 0.34). Un paso a la vez: primero la función.
+@media (max-width: 1180px) {
+  .venta:not([data-con-funcion]) {
+    .sala,
+    .co,
+    .bar {
+      display: none;
+    }
+  }
+
+  // Columnas que llenan el renglón (antes quedaba una tarjeta sola al final).
+  .izq {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .izq {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Nada con «…»: la fecha y el recinto bajan a otro renglón; las ventas recientes y el turno, igual.
+.fnTxt span,
+.vt b,
+.vt small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.two {
+  grid-template-columns: max-content minmax(0, 1fr);
+
+  b {
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+// Formas de pago: 2 × 2 en todos los anchos, 8 px entre botones y 56 px de alto.
+.co .pm {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+
+  button {
+    height: 56px;
+  }
+}
+
+// Descuento: 48 px y el «PIN de gerente» en el gris legible.
+.dscBtn {
+  min-height: 48px;
+
+  small {
+    color: var(--v4-tx-3);
+  }
+}
+
+.filtro input {
+  min-height: 48px;
+}
+
+.fnTxt b {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+// En el teléfono la barra de cobro va encima de la barra de secciones.
+@media (max-width: 720px) {
+  .bar {
+    bottom: 72px;
+  }
+
+  .cuerpo {
+    padding-bottom: 112px;
+  }
+}
+
+.filtro {
+  margin-bottom: 8px;
+}
+
+.tn .two {
+  grid-template-columns: max-content minmax(0, 1fr);
+
+  b {
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+// Título de la función completo, sin recorte a dos renglones.
+.fnTxt b {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+// La forma de pago cabe completa con su candado y su tecla.
+.co .pm button {
+  gap: 8px;
+  padding-inline: 12px;
+}
+
+.pmTx {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
+// El esqueleto mide lo que una tarjeta con la letra de 18 px (antes 92 px contra ~130 px).
+.fnEsq {
+  height: 128px;
+  flex: none;
 }

@@ -55,7 +55,7 @@
 
   /* Título del bloque más grande que las etiquetas de adentro (antes 16 px contra 18 px: jerarquía al revés). */
   h2 {
-    font-size: 24px;
+    font-size: 22px;
     line-height: 32px;
     font-weight: 600;
     color: var(--text, #fff);
@@ -71,7 +71,7 @@
   div {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 4px;
     padding: var(--bl-space-3);
     border-radius: var(--bl-radius-md);
     background: var(--bg-deep);
@@ -118,7 +118,7 @@
   @media (max-width: 480px) {
     :global(button),
     :global([role='radio']) {
-      font-size: 16px;
+      font-size: 18px;
       padding-inline: 8px;
     }
   }
@@ -143,7 +143,7 @@
   margin: var(--bl-space-0) var(--bl-space-0) var(--bl-space-3);
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 10px;
+  gap: 8px;
 
   /* Cada billete en su celda: antes el subtotal de uno quedaba pegado al nombre del siguiente. */
   li {
@@ -152,8 +152,8 @@
     min-width: 0;
     gap: var(--bl-space-2);
     align-items: center;
-    padding: 6px 12px;
-    border-radius: 14px;
+    padding: 8px 12px;
+    border-radius: 12px;
     background: rgba(255, 255, 255, 0.025);
     border: 1px solid var(--line, #26262a);
   }
@@ -417,7 +417,7 @@
     font-family: var(--font-display), sans-serif;
     font-stretch: var(--headline-stretch, 72%);
     font-weight: 900;
-    font-size: 52px;
+    font-size: 40px;
     line-height: 1;
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
@@ -471,7 +471,7 @@
   font-family: var(--font-ui, 'Roboto'), sans-serif;
   font-stretch: 100%;
   font-weight: 600;
-  font-size: 24px;
+  font-size: 22px;
   line-height: 52px;
   color: var(--text-secondary, #bab4ab) !important;
 }
@@ -489,7 +489,7 @@
   gap: 8px;
   padding: 4px 12px;
   border-radius: 999px;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   line-height: 22px;
   color: var(--chip);
@@ -522,7 +522,7 @@
   .heroOk strong,
   .heroWarn strong,
   .heroBad strong {
-    font-size: 36px;
+    font-size: 40px;
   }
 }
 
@@ -532,7 +532,7 @@
   .heroOk strong,
   .heroWarn strong,
   .heroBad strong {
-    font-size: 44px;
+    font-size: 40px;
   }
 }
 
@@ -549,7 +549,7 @@
   }
 
   dd {
-    font-size: 24px;
+    font-size: 22px;
     line-height: 32px;
     font-weight: 600;
   }
@@ -617,7 +617,7 @@
 
 .tituloV5 {
   margin: 0 0 20px;
-  font: 700 30px/1.1 var(--v4-f-display, inherit);
+  font: 700 28px/1.1 var(--v4-f-display, inherit);
   font-stretch: 112%;
   letter-spacing: -0.035em;
   color: var(--v4-tx, inherit);
@@ -633,7 +633,7 @@
   .heroWarn,
   .heroBad {
     span {
-      font-size: 14px;
+      font-size: 18px;
       letter-spacing: 0;
       text-transform: none;
     }
@@ -642,12 +642,12 @@
       font-family: var(--v4-f-display);
       font-stretch: 112%;
       font-weight: 700;
-      font-size: 44px;
+      font-size: 40px;
       letter-spacing: -0.045em;
     }
 
     small {
-      font-size: 14px;
+      font-size: 18px;
     }
   }
 
@@ -667,4 +667,134 @@
   font-weight: 600;
   letter-spacing: 0;
   color: var(--v4-tx-3);
+}
+
+// ---------------------------------------------------------------- capataz 24-12
+
+// Mientras llega el turno: el mismo lugar que ocupará el resumen (antes salía «No hay turno abierto» y saltaba).
+.esqV5 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+
+  span,
+  i {
+    display: block;
+    height: 200px;
+    border-radius: 20px;
+    background: var(--v4-card, rgba(255, 255, 255, 0.04));
+    border: 1px solid var(--v4-line, rgba(255, 255, 255, 0.08));
+  }
+
+  i {
+    grid-column: 1 / -1;
+    height: 420px;
+  }
+
+  @media (max-width: 720px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.paginaV5 {
+  // Montos a 7:1 sobre el fondo oscuro.
+  --money-out: #ff8f92;
+  --money-in: #74dca0;
+
+  .heroCell,
+  .heroEmpty,
+  .heroOk,
+  .heroWarn,
+  .heroBad {
+    span,
+    small {
+      font-size: 18px;
+    }
+  }
+
+  // La fecha de cada corte se encimaba con la caja (columna fija de 120 px).
+  .zList {
+    gap: 12px;
+
+    li {
+      grid-template-columns: max-content minmax(0, 1fr) auto;
+      column-gap: 16px;
+    }
+
+    span,
+    em {
+      font-size: 18px;
+    }
+  }
+
+  .denoms li {
+    grid-template-columns: max-content minmax(0, 1fr) minmax(72px, auto);
+  }
+
+  .heroCell strong,
+  .heroOk strong,
+  .heroWarn strong,
+  .heroBad strong {
+    white-space: nowrap;
+  }
+}
+
+.paginaV5 .denoms li {
+  grid-template-columns: 76px minmax(0, 1fr) minmax(72px, auto);
+}
+
+// Las hojas viejas usan `font: var(--caption)` (Roboto): dentro del corte todo hereda la letra de la caja.
+.paginaV5 * {
+  font-family: inherit;
+}
+
+// `font: var(--caption)` trae Roboto ya resuelto desde la raíz: se fija la letra de la caja en el texto del corte.
+.paginaV5.paginaV5 :is(dt, dd, span, em, small, p, li, label) {
+  font-family: var(--v4-f-text);
+}
+
+// Teléfono: cada corte en dos renglones (fecha y diferencia arriba, caja abajo), no en tres.
+@media (max-width: 480px) {
+  .paginaV5 .zList li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'fecha fecha'
+      'caja dif';
+    row-gap: 4px;
+    padding: 8px 12px;
+
+    > strong {
+      grid-area: fecha;
+    }
+
+    > span {
+      grid-area: caja;
+    }
+
+    > em {
+      grid-area: dif;
+      align-self: center;
+      flex-wrap: nowrap;
+    }
+  }
+}
+
+@media (max-width: 480px) {
+  .paginaV5 .zList {
+    gap: 8px;
+  }
+}
+
+// La caja conserva su ancho; si no cabe, el estado y el monto bajan de renglón a la derecha.
+@media (max-width: 480px) {
+  .paginaV5 .zList li {
+    grid-template-columns: max-content minmax(0, 1fr);
+
+    > em {
+      justify-self: end;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      row-gap: 4px;
+    }
+  }
 }

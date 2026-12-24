@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 24-12-2026 ~20:30 UTC — Taquilla: capataz 10/10 automático en venta y corte (claude-code, sin publicar)
+
+- Capataz tipo quiosco, 11 anchos, contra la taquilla compilada (`next build` + `next start` en 3012, API Node local): 0 → 2.3 → 4.7 → 8.6 → 9.4 → 6.9 → 10/10 (ronda 8, `C:\dev\datos\capataz\black-ticket-taquilla\2026-12-24_1326`). Falta la revisión a ojo y las demás pantallas.
+- Escala de letra de la caja: 16 · 18 · 22 · 28 · 40 (mínimo 16, cuerpo 18); `--bl-text-*` apuntan a la misma escala dentro de `ShellV5`. Radios 8 · 12 · 20 · píldora; espacios en múltiplos de 4; Geist y Archivo (Roboto fuera); gris secundario a 7:1 en oscuro.
+- Barra: «Entregar F4» junto a Buscar; en laptop las teclas y «de caja» ceden para que quepan; en el teléfono, barra inferior Vender · Entregar · Buscar · Corte (la barra de cobro va encima).
+- Sin saltos al cargar: en tablet/teléfono el plano y el cobro esperan a que se elija función; esqueleto de 6 tarjetas a su alto; el corte ya no enseña «No hay turno abierto» mientras carga y los cortes anteriores salen después del turno (3, en dos renglones en el teléfono).
+- Nada con «…»: títulos y fechas de funciones bajan de renglón; la píldora de la función quita el recinto entero si no cabe. Carteles de `/demo/...` (de la tienda) usan la foto de categoría.
+- Pruebas taquilla 59/59, tsc 0. Nada publicado.
+
 ## 24-12-2026 ~19:30 UTC — Taquilla: venta con el diseño de la maqueta aprobada (claude-code, sin publicar)
 
 - Base: maqueta `propuesta-taquilla/taquilla.html` (Adam, 24-12 13:05 «Sí, programa las tres»). Solo presentación y un arreglo de flujo; la lógica de cobro no cambia.

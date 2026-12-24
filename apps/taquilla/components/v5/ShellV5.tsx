@@ -11,6 +11,13 @@ import type { Hotkey } from '@/lib/hotkeys';
 import { Glifo } from './Glifos';
 import { IconoV5 } from './IconoV5';
 import { ICONO_CORTE, ICONO_MENU } from './iconos';
+
+const TABS = [
+  { href: '/venta', label: 'Vender', icono: 'vender' },
+  { href: '/willcall', label: 'Entregar', icono: 'entregar' },
+  { href: '/buscar', label: 'Buscar', icono: 'buscar' },
+  { href: '/corte', label: 'Corte', icono: 'corte' },
+] as const;
 import type { ShiftInfo } from './shift-context';
 import { TEMA_KEY } from './tema-key';
 import s from './ShellV5.module.scss';
@@ -49,7 +56,12 @@ export type MenuItemV5 = {
 export type HintV5 = { keys: string[]; label: string; range?: boolean };
 
 /** La función que se vende, arriba a la izquierda (maqueta 24-12): tocarla abre la lista para cambiarla. */
-export type EventoBarraV5 = { titulo: string; detalle: string; onCambiar: () => void };
+export type EventoBarraV5 = {
+  titulo: string;
+  detalle: string;
+  lugar?: string;
+  onCambiar: () => void;
+};
 
 export type ShellV5Props = {
   /** Matiz del arte del evento en pantalla (0–359); null = el respaldo de la pantalla. */
@@ -142,10 +154,11 @@ export function ShellV5({
             type="button"
             className={s.evt}
             onClick={evento.onCambiar}
-            title={`${evento.titulo} · ${evento.detalle}. Tocar para cambiar de función`}
+            title={`${[evento.titulo, evento.detalle, evento.lugar].filter(Boolean).join(' · ')}. Tocar para cambiar de función`}
           >
             <b>{evento.titulo}</b>
             <span>{evento.detalle}</span>
+            {evento.lugar ? <span className={s.evtLugar}>{evento.lugar}</span> : null}
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="m6 9 6 6 6-6"
@@ -173,11 +186,19 @@ export function ShellV5({
           <Link
             href="/buscar"
             className={evento ? `${s.find} ${s.findCorto}` : s.find}
-            aria-label="Buscar boleto, orden o folio (F3)"
+            aria-label={evento ? 'Buscar boleto, orden o folio (F3)' : undefined}
           >
             <IconoV5 id="buscar" size={22} />
-            <span>{evento ? 'Buscar' : 'Buscar boleto, orden o folio'}</span>
+            <span>{evento ? 'Buscar' : 'Buscar boleto o folio'}</span>
             <kbd>F3</kbd>
+          </Link>
+        )}
+        {isDoorRole ? null : (
+          // Tareas diarias a un clic (maqueta 24-12): buscar, entregar y corte en la barra.
+          <Link href="/willcall" className={`${s.find} ${s.findCorto}`}>
+            <IconoV5 id="entregar" size={22} />
+            <span>Entregar</span>
+            <kbd>F4</kbd>
           </Link>
         )}
         <div className={s.right}>
@@ -219,7 +240,7 @@ export function ShellV5({
               )}
               <Link href="/corte" className={s.cut}>
                 <IconoV5 id={ICONO_CORTE} size={22} />
-                Corte de caja
+                Corte<span className={s.cutMas}> de caja</span>
               </Link>
             </>
           )}
@@ -233,7 +254,7 @@ export function ShellV5({
                 onClick={() => setMenuOpen(!menuOpen)}
                 title={cashierName}
               >
-                <V4Avatar initials={initials(cashierName)} size={38} />
+                <V4Avatar initials={initials(cashierName)} size={44} />
                 <span className={s.sellerText}>
                   <b>{cashierName}</b>
                   <span>{roleLabel}</span>
@@ -303,6 +324,23 @@ export function ShellV5({
         <h1 className={s.srOnly}>{title}</h1>
         {children}
       </div>
+
+      {isDoorRole ? null : (
+        // Teléfono: las cuatro tareas de la caja abajo, al alcance del pulgar (en pantallas grandes van arriba).
+        <nav className={s.tabs} aria-label="Secciones de la caja">
+          {TABS.map((t) => (
+            <Link
+              key={t.href}
+              href={t.href}
+              className={s.tab}
+              aria-current={pathname === t.href ? 'page' : undefined}
+            >
+              <IconoV5 id={t.icono} size={24} />
+              <span>{t.label}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
 
       <footer className={s.foot}>
         {hints.map((hint) => (

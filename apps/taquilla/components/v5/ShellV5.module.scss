@@ -66,7 +66,7 @@
 
   b {
     display: block;
-    font-size: 15px;
+    font-size: 18px;
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.15;
@@ -76,7 +76,7 @@
   }
 
   span {
-    font-size: 12.5px;
+    font-size: 18px;
     color: var(--v4-tx-3);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -92,13 +92,13 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-left: 6px;
-  padding: 0 14px 0 10px;
+  margin-left: 8px;
+  padding: 0 16px 0 8px;
   border-radius: var(--v4-r-sm);
   background: var(--v4-card-2);
   border: 1px solid var(--v4-line);
   color: var(--v4-tx-3);
-  font-size: 14.5px;
+  font-size: 18px;
   text-decoration: none;
   transition: border-color var(--v4-t-1);
 
@@ -115,9 +115,9 @@
 
   kbd {
     margin-left: auto;
-    font: 500 11.5px var(--v4-f-mono);
-    padding: 2px 7px;
-    border-radius: 6px;
+    font: 500 18px var(--v4-f-mono);
+    padding: 4px 8px;
+    border-radius: 8px;
     background: var(--v4-sunk);
     color: var(--v4-tx-2);
   }
@@ -136,12 +136,12 @@
 .shiftBad {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   height: 40px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: var(--v4-r-sm);
   font-weight: 650;
-  font-size: 14px;
+  font-size: 18px;
   white-space: nowrap;
   text-decoration: none;
 }
@@ -181,7 +181,7 @@
   height: 34px;
   padding: 0 12px;
   border-radius: var(--v4-r-pill);
-  font-size: 13px;
+  font-size: 18px;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -199,15 +199,15 @@
 .cut {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   height: 44px;
-  padding: 0 16px 0 10px;
+  padding: 0 16px 0 8px;
   border-radius: var(--v4-r-sm);
   background: var(--v4-card);
   border: 1px solid var(--v4-line-2);
   color: var(--v4-tx);
   font-weight: 650;
-  font-size: 14.5px;
+  font-size: 18px;
   text-decoration: none;
   white-space: nowrap;
   transition: border-color var(--v4-t-1);
@@ -224,8 +224,8 @@
 .seller {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 4px 6px 4px 4px;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
   min-width: 0;
   background: none;
   border: 0;
@@ -242,7 +242,7 @@
 .sellerText {
   display: grid;
   min-width: 0;
-  font-size: 14px;
+  font-size: 18px;
   line-height: 1.2;
 
   b {
@@ -254,7 +254,7 @@
   }
 
   span {
-    font-size: 12.5px;
+    font-size: 18px;
     color: var(--v4-tx-3);
   }
 }
@@ -286,7 +286,7 @@
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 2px;
+    gap: 4px;
   }
 }
 
@@ -296,10 +296,10 @@
   align-items: center;
   gap: 12px;
   min-height: 48px;
-  padding: 6px 10px;
+  padding: 8px 8px;
   border-radius: var(--v4-r-sm);
   color: var(--v4-tx);
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   text-decoration: none;
 
@@ -308,9 +308,9 @@
   }
 
   kbd {
-    font: 500 11.5px var(--v4-f-mono);
-    padding: 2px 7px;
-    border-radius: 6px;
+    font: 500 18px var(--v4-f-mono);
+    padding: 4px 8px;
+    border-radius: 8px;
     background: var(--v4-sunk);
     color: var(--v4-tx-2);
   }
@@ -331,9 +331,9 @@
   justify-content: space-between;
   gap: 12px;
   margin-top: 8px;
-  padding: 12px 10px 6px;
+  padding: 12px 8px 8px;
   border-top: 1px solid var(--v4-line);
-  font-size: 13px;
+  font-size: 18px;
   font-weight: 600;
   color: var(--v4-tx-3);
 }
@@ -341,7 +341,7 @@
 .seg {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 // ---------------------------------------------------------------- cuerpo y pie
@@ -358,20 +358,20 @@
 .foot {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 24px;
   padding: 0 24px;
   min-width: 0;
   background: var(--v4-card);
   border-top: 1px solid var(--v4-line);
-  font-size: 13px;
+  font-size: 18px;
   color: var(--v4-tx-3);
   white-space: nowrap;
   overflow: hidden;
 
   kbd {
-    font: 500 11.5px var(--v4-f-mono);
-    padding: 3px 8px;
-    border-radius: 7px;
+    font: 500 18px var(--v4-f-mono);
+    padding: 4px 8px;
+    border-radius: 8px;
     background: var(--v4-sunk);
     color: var(--v4-tx-2);
     border: 1px solid var(--v4-line);
@@ -381,13 +381,13 @@
 .hint {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 
 .hintKeys {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 
   i {
     font-style: normal;
@@ -399,7 +399,7 @@
   margin-left: auto;
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
 }
 
@@ -449,7 +449,7 @@
   }
 
   .top {
-    padding: 0 12px 0 14px;
+    padding: 0 12px 0 16px;
     gap: 8px;
   }
 
@@ -464,8 +464,8 @@
   .shiftWarn,
   .shiftBad {
     height: 44px;
-    padding: 0 11px;
-    font-size: 13px;
+    padding: 0 12px;
+    font-size: 18px;
   }
 
   .shiftAt {
@@ -503,7 +503,7 @@
   align-items: center;
   gap: 12px;
   margin-left: 8px;
-  padding: 0 14px 0 18px;
+  padding: 0 16px 0 16px;
   border-radius: var(--v4-r-sm);
   border: 1px solid var(--v4-line);
   background: var(--v4-card-2);
@@ -521,7 +521,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 15.5px;
+    font-size: 18px;
     font-weight: 700;
     letter-spacing: -0.015em;
   }
@@ -531,7 +531,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 14px;
+    font-size: 18px;
     color: var(--v4-tx-3);
   }
 
@@ -591,11 +591,11 @@
   .evt {
     height: 42px;
     margin-left: 0;
-    padding: 0 10px 0 12px;
+    padding: 0 8px 0 12px;
 
     b {
       max-width: none;
-      font-size: 14px;
+      font-size: 18px;
     }
   }
 }
@@ -611,4 +611,189 @@
   .evt ~ .right .shift {
     display: none;
   }
+}
+
+// ---------------------------------------------------------------- capataz 24-12 (quiosco: se lee de pie y de lejos)
+
+// Escala de la caja: 16 · 18 · 22 · 28 · 40. Los componentes compartidos (tarjetas, campos, diálogos) leen
+// `--bl-text-*`; dentro de la caja apuntan a la misma escala, sin letra menor de 16 px.
+// Texto secundario a 7:1 en oscuro (el gris de la tienda daba 5.7:1 y el terciario 2.9:1).
+.app.app {
+  --bl-text-xs: 16px;
+  --bl-text-sm: 16px;
+  --bl-text-md: 16px;
+  --bl-text-lg: 18px;
+  --bl-text-xl: 22px;
+  --bl-text-2xl: 22px;
+  --bl-text-3xl: 28px;
+}
+
+.app.app[data-v4-theme='dark'] {
+  --v4-tx-3: #ababb6;
+  --v4-tx-4: #9a9aa6;
+}
+
+// Tocables de 44 px en el teléfono: marca y avatar.
+.brand {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+// El nombre de la caja no se encoge por 2 px: cede el espacio lo que sobra a la derecha.
+.where {
+  flex: 0 0 auto;
+}
+
+// Píldora de la función sin «…»: el título baja a dos renglones si hace falta; la fecha y el recinto se quitan
+// enteros cuando no caben (el recinto primero), nunca cortados.
+.evt {
+  b {
+    max-width: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: visible;
+    white-space: normal;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+
+  > span:not(.srOnly) {
+    flex: none;
+    overflow: visible;
+  }
+
+  @media (max-width: 1600px) {
+    > .evtLugar {
+      display: none;
+    }
+  }
+}
+
+// Teléfono con función elegida: la píldora es el contexto y la marca cede su lugar al avatar.
+@media (max-width: 720px) {
+  .app:has(.evt) .brand {
+    display: none;
+  }
+
+  .evt {
+    margin-left: 0;
+  }
+}
+
+// El nombre de la caja completo (antes 150–200 px con «…»).
+.where b {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+// Las teclas se quedan en 16 px aunque el texto de la caja sea de 18.
+.app.app kbd {
+  font-size: 16px;
+}
+
+// Barra de secciones: solo en el teléfono.
+.tabs {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .app {
+    padding-bottom: 72px;
+  }
+
+  .tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 95;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: 72px;
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
+    background: var(--v4-card);
+    border-top: 1px solid var(--v4-line);
+  }
+
+  .tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 56px;
+    border-radius: 12px;
+    color: var(--v4-tx-3);
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+
+    &[aria-current='page'] {
+      color: var(--v4-gold);
+      background: var(--v4-card-2);
+    }
+
+    &:active {
+      transform: translateY(1px);
+    }
+  }
+
+  // Buscar y Entregar ya están en la barra de abajo.
+  .findCorto {
+    display: none;
+  }
+}
+
+// Dos familias en toda la caja (Geist y Archivo) y cuatro radios (8 · 12 · 20 · píldora), también en los
+// componentes compartidos que leen `--bl-*` (antes traían Roboto y radios de 4 a 28 px).
+.app.app {
+  --bl-font-sans: var(--v4-f-text);
+  --bl-font-display: var(--v4-f-display);
+  --font-sans: var(--v4-f-text);
+  --font-display: var(--v4-f-display);
+  --bl-radius-xs: 8px;
+  --bl-radius-sm: 8px;
+  --bl-radius-md: 12px;
+  --bl-radius-lg: 12px;
+  --bl-radius-xl: 20px;
+  --bl-radius-2xl: 20px;
+  --v4-r-xs: 8px;
+  --v4-r-sm: 12px;
+  --v4-r-md: 20px;
+  --v4-r-lg: 20px;
+  --v4-r-xl: 20px;
+  --bl-text-md: 18px;
+  font-family: var(--v4-f-text);
+}
+
+// Laptop con función elegida: la barra cabe entera (antes «Corte de caja» y el avatar se salían a 1366).
+@media (max-width: 1500px) {
+  .findCorto kbd,
+  .cutMas {
+    display: none;
+  }
+}
+
+@media (max-width: 1400px) {
+  .evt > span:not(.srOnly) {
+    display: none;
+  }
+}
+
+.evt {
+  flex: 1 1 0;
+  max-width: 560px;
+}
+
+// Lo que aún pide Roboto (hojas viejas del corte y la paleta de estados) cae en Geist dentro de la caja.
+.app.app {
+  --font-roboto: var(--font-geist, 'Geist');
+  --font-ui: var(--v4-f-text);
+}
+
+.find span {
+  overflow: visible;
+  text-overflow: clip;
 }

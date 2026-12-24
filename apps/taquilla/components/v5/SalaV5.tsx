@@ -108,6 +108,7 @@ export function SalaV5({
       {chips.length ? (
         <div
           className={tira ? `${s.zc} ${s.zcTira}` : s.zc}
+          data-scroll-x={tira ? '' : undefined}
           style={{ '--n': Math.max(1, Math.min(4, chips.length)) } as CSSProperties}
           role="group"
           aria-label="Zona"

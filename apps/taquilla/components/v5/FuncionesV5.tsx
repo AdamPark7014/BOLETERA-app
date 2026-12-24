@@ -37,7 +37,8 @@ export function cartelDe(e: FuncionV5): string {
   if (jpg) return `${API_BASE}${jpg}${jpg.includes('?') ? '' : '?w=320'}`;
   // `/media/...` lo sirve el API (la tienda lo reenvía); en la caja se pide a su origen, no al de la taquilla.
   if (e.image?.startsWith('/media/')) return `${API_BASE.replace(/\/api\/v1\/?$/, '')}${e.image}`;
-  if (e.image) return e.image;
+  // Otra ruta relativa (p. ej. `/demo/portadas/...`) vive en el `public/` de la tienda: la caja no la tiene.
+  if (e.image && !e.image.startsWith('/')) return e.image;
   return stockImageForCategory(e.category, e.title);
 }
 
@@ -168,9 +169,10 @@ export function FuncionesV5({
           </label>
           {loading ? (
             <>
-              <div className={s.fnEsq} aria-hidden="true" />
-              <div className={s.fnEsq} aria-hidden="true" />
-              <div className={s.fnEsq} aria-hidden="true" />
+              {/* Seis lugares del alto de una tarjeta: lo que va debajo ya queda fuera de la vista y no brinca. */}
+              {[0, 1, 2, 3, 4, 5].map((n) => (
+                <div key={n} className={s.fnEsq} aria-hidden="true" />
+              ))}
               <span role="status" className={s.srOnly}>
                 Cargando funciones…
               </span>

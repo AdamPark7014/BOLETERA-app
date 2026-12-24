@@ -87,6 +87,8 @@ function terminalDisplay(name: unknown, cashierId: unknown): string {
 export default function CortePage() {
   const router = useRouter();
   const [report, setReport] = useState<SessionSummary | null>(null);
+  // Hasta que responde el turno no se sabe si hay uno abierto: se reserva el lugar en vez de enseñar el vacío.
+  const [cargado, setCargado] = useState(false);
   const [counts, setCounts] = useState<DenominationCount>({});
   const [manualCounted, setManualCounted] = useState('');
   const [countTouched, setCountTouched] = useState(false);
@@ -145,10 +147,14 @@ export default function CortePage() {
 
   const refresh = useCallback(() => {
     const sessionId = getSessionId();
-    if (!sessionId) return;
+    if (!sessionId) {
+      setCargado(true);
+      return;
+    }
     fetchSessionSummary(sessionId)
       .then(setReport)
-      .catch((err: unknown) => showToast(friendlyError(err, 'No se pudo cargar el turno')));
+      .catch((err: unknown) => showToast(friendlyError(err, 'No se pudo cargar el turno')))
+      .finally(() => setCargado(true));
   }, [showToast]);
 
   useEffect(() => {
@@ -157,7 +163,7 @@ export default function CortePage() {
 
   useEffect(() => {
     listZReports(resolveOrgId())
-      .then((list) => setZReports(Array.isArray(list) ? list.slice(0, 8) : []))
+      .then((list) => setZReports(Array.isArray(list) ? list.slice(0, 3) : []))
       .catch(() => setZReports([]));
   }, []);
 
@@ -369,7 +375,14 @@ export default function CortePage() {
             </p>
           )}
 
-          {!report ? (
+          {!cargado ? (
+            <div className={styles.esqV5} role="status" aria-label="Cargando el turno">
+              <span />
+              <span />
+              <span />
+              <i />
+            </div>
+          ) : !report ? (
             <EmptyState
               illustration="chart"
               title="No hay turno abierto"
@@ -658,7 +671,7 @@ export default function CortePage() {
             </Card>
           )}
 
-          {zReports.length > 0 && (
+          {cargado && zReports.length > 0 && (
             <Card padding="md" className={styles.section}>
               <CardHeader as="h2" title="Cortes anteriores" />
               <ul className={styles.zList}>
