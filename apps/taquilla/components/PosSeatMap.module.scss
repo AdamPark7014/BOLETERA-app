@@ -655,3 +655,83 @@
     }
   }
 }
+
+// Maqueta aprobada: vendidas en gris sólido (antes casi invisibles) y elegidas en blanco.
+.off {
+  fill: #3a3a40;
+}
+
+.blocked,
+.held {
+  fill: #2a2a2f;
+}
+
+// Números de butaca al acercar (maqueta aprobada): oscuro sobre oro, oscuro sobre blanco, tenue en vendidas.
+.num,
+.numSel,
+.numOff {
+  font-family: var(--v4-f-text, system-ui);
+  font-weight: 650;
+}
+
+.num {
+  fill: rgba(26, 19, 6, 0.82);
+}
+
+.numSel {
+  fill: #0b0b0d;
+  font-weight: 750;
+}
+
+.numOff {
+  fill: rgba(255, 255, 255, 0.28);
+}
+
+.lgLibre {
+  background: #d8b46a;
+}
+
+.lgOcupado {
+  background: #3a3a40;
+}
+
+.lgElegido {
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(240, 215, 156, 0.35);
+}
+
+.bar[hidden] {
+  display: none;
+}
+
+.zoom .vistas {
+  font-size: 16px;
+}
+
+// Teléfono: se acerca con dos dedos; el zoom queda en una fila chica arriba a la derecha y no tapa butacas abajo.
+@media (max-width: 720px) {
+  .zoom {
+    top: 8px;
+    bottom: auto;
+    flex-direction: row;
+
+    button:nth-child(1),
+    button:nth-child(2) {
+      display: none;
+    }
+  }
+}
+
+// Letras de fila en oro, como la maqueta.
+.rowTx {
+  fill: rgba(240, 215, 156, 0.78);
+  font-weight: 700;
+}
+
+// Pantalla táctil: se acerca con dos dedos; sin + y − que tapen butacas.
+@media (pointer: coarse) {
+  .zoom button:nth-child(1),
+  .zoom button:nth-child(2) {
+    display: none;
+  }
+}

@@ -10,13 +10,13 @@ import type { OpsStatus } from '../NetStatus';
 import type { Hotkey } from '@/lib/hotkeys';
 import { Glifo } from './Glifos';
 import { IconoV5 } from './IconoV5';
-import { ICONO_CORTE, ICONO_MENU } from './iconos';
+import { ICONO_MENU } from './iconos';
 
 const TABS = [
-  { href: '/venta', label: 'Vender', icono: 'vender' },
-  { href: '/willcall', label: 'Entregar', icono: 'entregar' },
-  { href: '/buscar', label: 'Buscar', icono: 'buscar' },
-  { href: '/corte', label: 'Corte', icono: 'corte' },
+  { href: '/venta', label: 'Vender', icono: 'vender' as const },
+  { href: '/willcall', label: 'Entregar', icono: 'entregar' as const },
+  { href: '/buscar', label: 'Buscar', icono: 'buscar' as const },
+  { href: '/corte', label: 'Corte', icono: 'corte' as const },
 ] as const;
 import type { ShiftInfo } from './shift-context';
 import { TEMA_KEY } from './tema-key';
@@ -188,7 +188,7 @@ export function ShellV5({
             className={evento ? `${s.find} ${s.findCorto}` : s.find}
             aria-label={evento ? 'Buscar boleto, orden o folio (F3)' : undefined}
           >
-            <IconoV5 id="buscar" size={22} />
+            <Glifo nombre="buscar" size={22} />
             <span>{evento ? 'Buscar' : 'Buscar boleto o folio'}</span>
             <kbd>F3</kbd>
           </Link>
@@ -196,7 +196,7 @@ export function ShellV5({
         {isDoorRole ? null : (
           // Tareas diarias a un clic (maqueta 24-12): buscar, entregar y corte en la barra.
           <Link href="/willcall" className={`${s.find} ${s.findCorto}`}>
-            <IconoV5 id="entregar" size={22} />
+            <Glifo nombre="entregar" size={22} />
             <span>Entregar</span>
             <kbd>F4</kbd>
           </Link>
@@ -239,7 +239,7 @@ export function ShellV5({
                 </Link>
               )}
               <Link href="/corte" className={s.cut}>
-                <IconoV5 id={ICONO_CORTE} size={22} />
+                <Glifo nombre="corte" size={22} />
                 Corte<span className={s.cutMas}> de caja</span>
               </Link>
             </>
@@ -335,7 +335,7 @@ export function ShellV5({
               className={s.tab}
               aria-current={pathname === t.href ? 'page' : undefined}
             >
-              <IconoV5 id={t.icono} size={24} />
+              <Glifo nombre={t.icono} size={24} />
               <span>{t.label}</span>
             </Link>
           ))}

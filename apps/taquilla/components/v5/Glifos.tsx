@@ -23,6 +23,12 @@ const TRAZOS = {
   ayuda:
     'M12 3.5a8.5 8.5 0 100 17 8.5 8.5 0 000-17zM9.7 9.5a2.4 2.4 0 114 1.7c-.9.7-1.7 1.1-1.7 2.3M12 16.8h.01',
   persona: 'M12 12a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM5 20a7 7 0 0114 0',
+  // Barra y pestañas de la caja, de línea como en la maqueta (los de color parecían emoji).
+  buscar: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-4-4',
+  entregar: 'M3 8h18v8H3zM8 8v8M12 12h5',
+  corte: 'M5 4h14v16l-3-2-2 2-2-2-2 2-2-2-3 2zM9 9h6M9 13h6',
+  vender:
+    'M4 7a1 1 0 011-1h14a1 1 0 011 1v3a2 2 0 000 4v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3a2 2 0 000-4zM14 6v12',
 } as const;
 
 export type NombreGlifo = keyof typeof TRAZOS;

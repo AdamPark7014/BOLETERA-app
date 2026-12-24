@@ -228,6 +228,8 @@ export function PosSeatMap({
   const [ty, setTy] = useState(0);
   const [animar, setAnimar] = useState(false);
   const [big, setBig] = useState(false);
+  // Niveles, capas, 3D y ampliar van juntos detrás de «Vistas» (la maqueta solo trae la zona y el zoom).
+  const [opciones, setOpciones] = useState(false);
   const [view3d, setView3d] = useState(false);
   const [Viewer3D, setViewer3D] = useState<ComponentType<Venue3DViewerProps> | null>(null);
   const [viewer3dError, setViewer3dError] = useState(false);
@@ -760,7 +762,12 @@ export function PosSeatMap({
 
   return (
     <div className={big ? `${styles.wrap} ${styles.wrapBig}` : styles.wrap}>
-      <div className={styles.bar}>
+      <div
+        className={styles.bar}
+        hidden={
+          !(opciones || view3d || big || heatMode !== 'off' || levelFilter !== 'ALL' || showEgress)
+        }
+      >
         {!view3d && levels.length > 0 ? (
           <div className={styles.group} role="toolbar" aria-label="Niveles">
             <button
@@ -969,6 +976,14 @@ export function PosSeatMap({
             >
               Todo
             </button>
+            <button
+              type="button"
+              className={styles.vistas}
+              aria-expanded={opciones}
+              onClick={() => setOpciones((v) => !v)}
+            >
+              Vistas
+            </button>
           </div>
           <svg
             className={styles.map}
@@ -984,8 +999,8 @@ export function PosSeatMap({
                 </linearGradient>
               ))}
               <linearGradient id="pos-seat-sel" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#fff3d6" />
-                <stop offset="1" stopColor="#f0d49a" />
+                <stop offset="0" stopColor="#ffffff" />
+                <stop offset="1" stopColor="#f1ede4" />
               </linearGradient>
               <linearGradient id="pos-stage" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" className={styles.stageTop} />
@@ -1003,7 +1018,8 @@ export function PosSeatMap({
                     const base = stage.y + (stage.depth ?? 60);
                     const alto = Math.min(stage.depth ?? 60, Math.max(60, stage.width * 0.2));
                     const curva = Math.max(24, stage.width * 0.045);
-                    const px = Math.min(34, 11 / scale);
+                    // 14 px en pantalla a cualquier acercamiento (antes se topaba en 34 unidades: 6 px con el recinto entero).
+                    const px = Math.min(14 / scale, stage.width * 0.09);
                     return (
                       <>
                         <path
@@ -1017,8 +1033,9 @@ export function PosSeatMap({
                         />
                         <text
                           x={stage.x + stage.width / 2}
-                          y={base - alto * 0.42}
+                          y={base - alto * 0.5}
                           textAnchor="middle"
+                          dominantBaseline="central"
                           className={styles.stageTx}
                           fontSize={px}
                           letterSpacing={px * 0.4}
@@ -1233,6 +1250,45 @@ export function PosSeatMap({
                 />
               </g>
 
+              {/* Número en cada butaca cuando ya se ve grande (como en la maqueta): 16 px en pantalla, solo lo visible. */}
+              {scale >= 2
+                ? (() => {
+                    const el = viewportRef.current;
+                    const vw = el?.clientWidth ?? 0;
+                    const vh = el?.clientHeight ?? 0;
+                    const x0 = -tx / scale;
+                    const y0 = -ty / scale;
+                    const x1 = x0 + vw / scale;
+                    const y1 = y0 + vh / scale;
+                    const out: React.ReactNode[] = [];
+                    for (const st of seats) {
+                      if (out.length > 600) break;
+                      if (st.x < x0 || st.x > x1 || st.y < y0 || st.y > y1) continue;
+                      if (levelFilter !== 'ALL' && (st.levelId ?? '') !== levelFilter) continue;
+                      const m = /(\d+)\D*$/.exec(st.label);
+                      if (!m) continue;
+                      const on = selectedSet.has(st.id);
+                      const libre =
+                        isSellable(statusBySeat[st.id]) && statusBySeat[st.id] !== 'held';
+                      out.push(
+                        <text
+                          key={st.id}
+                          x={st.x}
+                          y={st.y}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fontSize={8}
+                          className={on ? styles.numSel : libre ? styles.num : styles.numOff}
+                          pointerEvents="none"
+                        >
+                          {m[1]}
+                        </text>
+                      );
+                    }
+                    return out;
+                  })()
+                : null}
+
               {halos.rects.map((h) => (
                 <rect
                   key={h.key}
@@ -1259,8 +1315,23 @@ export function PosSeatMap({
                   if (s.x > maxX) maxX = s.x;
                   if (s.y < minY) minY = s.y;
                 }
+                // 16 px en pantalla; solo si el nombre cabe en lo ancho de su sección (si no, se lee al acercar).
                 const ancho = (maxX - minX) * scale;
-                if (ancho < 64 || scale > 2.6) return null;
+                if (ancho < sec.name.length * 9 || scale > 2.6) return null;
+                // Nunca medio nombre contra la orilla del recuadro: si no cabe entero a la vista, no se pinta.
+                const vpEl = viewportRef.current;
+                if (vpEl) {
+                  const sx = ((minX + maxX) / 2) * scale + tx;
+                  const sy = minY * scale + ty - 16;
+                  const medio = sec.name.length * 4.6;
+                  if (
+                    sx - medio < 4 ||
+                    sx + medio > vpEl.clientWidth - 4 ||
+                    sy < 14 ||
+                    sy > vpEl.clientHeight
+                  )
+                    return null;
+                }
                 return (
                   <text
                     key={sec.id}
@@ -1268,7 +1339,7 @@ export function PosSeatMap({
                     y={minY - 16 / scale}
                     textAnchor="middle"
                     className={styles.sectionLabel}
-                    fontSize={Math.min(12 / scale, 46)}
+                    fontSize={16 / scale}
                   >
                     {sec.name}
                   </text>
@@ -1278,7 +1349,7 @@ export function PosSeatMap({
               {rowLabels.map((r) => {
                 if (levelFilter !== 'ALL' && (r.levelId ?? '') !== levelFilter) return null;
                 const on = selectedRows.has(r.key);
-                if (!on && scale < 0.7) return null;
+                if (!on && scale < 0.9) return null;
                 return (
                   <text
                     key={r.key}
@@ -1287,7 +1358,7 @@ export function PosSeatMap({
                     textAnchor="middle"
                     dominantBaseline="central"
                     className={on ? `${styles.rowTx} ${styles.rowOn}` : styles.rowTx}
-                    fontSize={Math.min(24, (on ? 11.5 : 9.5) / scale)}
+                    fontSize={(on ? 17 : 15) / scale}
                     pointerEvents="none"
                   >
                     {r.row}

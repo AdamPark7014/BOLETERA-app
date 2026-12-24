@@ -1837,7 +1837,7 @@ function VentaFlow() {
           etiqueta: holdClock
             ? `Apartados para esta caja · vence en ${holdClock}`
             : selectedSeats.length
-              ? `Tu selección · ${offerName(offer)}`
+              ? `Selección · ${offerName(offer)}`
               : 'Selección',
           resumen: selectedSeats.length
             ? (seatResumen.prefijo ?? seatResumen.filas)
@@ -2061,7 +2061,12 @@ function VentaFlow() {
       hints={hints}
       footNote="Cortesía y descuento piden el PIN de un gerente"
     >
-      <div className={styles.venta} data-con-funcion={conFuncion ? '' : undefined}>
+      <div
+        className={styles.venta}
+        data-con-funcion={conFuncion ? '' : undefined}
+        data-modo={hasMap && pickSeats ? 'plano' : 'mejor'}
+        data-apartado={holdIds.length ? '' : undefined}
+      >
         {offline || noShift || retryNotice || (hayCobroSinCerrar && !loading) ? (
           <div className={styles.avisos}>
             {offline ? (

@@ -5,14 +5,15 @@
 $escalones: 8;
 
 @function sat($i) {
-  @return math.round(90 - 40 * math.div($i, $escalones - 1)) * 1%;
+  @return math.round(60 - 38 * math.div($i, $escalones - 1)) * 1%;
 }
 
 @function lum($i) {
-  @return math.round(80 - 44 * math.div($i, $escalones - 1)) * 1%;
+  @return math.round(66 - 22 * math.div($i, $escalones - 1)) * 1%;
 }
 
-/// Color del escalón con el matiz del evento (`--v4-ev-h`). `$dl`: puntos de luz de más o de menos.
+/// Color del escalón: dorados de la maqueta aprobada (de #d8b46a en lo más caro a un oro apagado en lo más barato),
+/// igual para todos los eventos; el azul por evento se veía ajeno al negro y oro. `$dl`: puntos de luz de más o de menos.
 @function tono($i, $dl: 0) {
-  @return unquote('hsl(var(--v4-ev-h) #{sat($i)} #{lum($i) + $dl})');
+  @return unquote('hsl(40 #{sat($i)} #{lum($i) + $dl})');
 }

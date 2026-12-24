@@ -3128,3 +3128,61 @@ $champana-2: #e3cfa9;
   overflow: visible;
   text-overflow: clip;
 }
+
+// Maqueta aprobada: el plano es negro (sin degradado ni halo del color del evento).
+.sala {
+  background: #0b0b0d;
+  border: 1px solid var(--v4-line);
+  box-shadow: none;
+
+  &::before {
+    display: none;
+  }
+}
+
+// La caja de selección bajo el plano no repite lo que ya dice «Esta venta»: en el plano, con el cobro al lado, no va;
+// en el teléfono solo sirve para la cantidad de «Mejor disponible» antes de apartar.
+@media (min-width: 1181px) {
+  .venta[data-modo='plano'] .selBar {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .venta[data-modo='plano'] .selBar,
+  .venta[data-apartado] .selBar {
+    display: none;
+  }
+}
+
+// Pantallas bajas (tablet horizontal, laptop de 768): el teclado numérico no cabe bajo los billetes; el importe se
+// escribe con el teclado físico o con los billetes. Antes quedaba cortado bajo Cobrar.
+@media (max-height: 900px) and (min-width: 721px) and (pointer: fine) {
+  .kp {
+    display: none;
+  }
+}
+
+// Laptop y escritorio sin función elegida: la lista ocupa el centro en tarjetas anchas (antes una columna de 250 px con
+// el recinto partido en cinco renglones, y un recuadro vacío que repetía «Elige una función»).
+@media (min-width: 1181px) {
+  .venta:not([data-con-funcion]) {
+    .cuerpo {
+      grid-template-columns: minmax(0, 1fr) var(--co-ancho, 392px);
+    }
+
+    .sala {
+      display: none;
+    }
+
+    .izq {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      align-content: start;
+
+      > :not(.fn):not(.fnEsq) {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+}
