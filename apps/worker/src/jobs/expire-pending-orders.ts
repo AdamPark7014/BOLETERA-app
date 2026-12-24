@@ -196,14 +196,16 @@ export async function cancelExpiredOrder(
         });
       } else if (hold.offerId) {
         // Admisión general: el hold no sabe qué boletos reclamó, solo cuántos.
-        // Mismo criterio que el barrido de holds: se sueltan los retenidos hace más.
+        // Mismo criterio que el barrido de holds: se sueltan los retenidos hace más, y solo los que no tienen asiento (en
+        // una zona mixta el HELD con asiento es de otro comprador).
         await tx.$executeRaw`
           UPDATE "Ticket"
-             SET status = 'AVAILABLE'::"TicketStatus", "updatedAt" = now()
+             SET status = 'AVAILABLE'::"TicketStatus", "updatedAt" = (now() AT TIME ZONE 'UTC')
            WHERE id IN (
              SELECT id FROM "Ticket"
               WHERE "eventId" = ${hold.eventId}
                 AND "offerId" = ${hold.offerId}
+                AND "seatId" IS NULL
                 AND status = 'HELD'::"TicketStatus"
               ORDER BY "updatedAt" ASC
                 FOR UPDATE SKIP LOCKED

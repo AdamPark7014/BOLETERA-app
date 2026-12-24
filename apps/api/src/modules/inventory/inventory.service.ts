@@ -22,6 +22,7 @@ import { WaitlistService } from '../waitlist/waitlist.service';
 import { priceBreakdown, ratesFromSettings } from '../../common/pricing-rates';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { pickBestSeats, stageFocalPoint, type StageFocus } from './best-seats';
+import { reclaimExpiredHoldsForEvent } from './reclaim-expired-holds';
 
 const HOLD_TTL_WEB_SECONDS = 900;
 const HOLD_TTL_TAQUILLA_SECONDS = 300;
@@ -64,6 +65,8 @@ const STREAM_SAFETY_LAG_MS = Number(process.env.INVENTORY_STREAM_LAG_MS ?? 1_000
 /** Snapshot agregado: cache en proceso alineado con el `max-age=5` de la respuesta. */
 const AVAILABILITY_CACHE_MS = 5_000;
 const AVAILABILITY_CACHE_MAX_ENTRIES = 512;
+/** Cada cuánto, como mucho, una lectura barre los apartados vencidos del evento (al apartar se barre siempre). */
+const READ_RECLAIM_MS = 2_000;
 const SEAT_PAGE_DEFAULT = 500;
 // 5,000 por página: un recinto de 22,000 butacas carga en 5 vueltas en lugar de 11 (cada fila es id + estado).
 const SEAT_PAGE_MAX = 5_000;
@@ -234,6 +237,38 @@ export class InventoryService {
     return process.env.NODE_ENV === 'production';
   }
 
+  /** Última vez que una lectura de este proceso barrió los apartados vencidos de cada evento. */
+  private lastReclaimAt?: Map<string, number>;
+
+  /**
+   * Devuelve a la venta los apartados vencidos del evento (ver `reclaim-expired-holds.ts`): la disponibilidad no
+   * depende de que el worker esté vivo. Al apartar se llama siempre; en lecturas, como mucho cada `READ_RECLAIM_MS`
+   * por evento. Un fallo aquí no tumba la lectura ni el apartado: el worker sigue de respaldo.
+   */
+  async reclaimExpiredHolds(eventId: string, opts: { force?: boolean } = {}): Promise<number> {
+    // Perezoso: algunas pruebas arman el servicio con `Object.create` (sin inicializadores de campo).
+    const last = (this.lastReclaimAt ??= new Map());
+    const now = Date.now();
+    if (!opts.force && now - (last.get(eventId) ?? 0) < READ_RECLAIM_MS) return 0;
+    last.set(eventId, now);
+    if (last.size > AVAILABILITY_CACHE_MAX_ENTRIES) {
+      for (const [key, at] of last) if (now - at > READ_RECLAIM_MS) last.delete(key);
+    }
+    try {
+      const released = await reclaimExpiredHoldsForEvent(this.prisma, eventId);
+      if (released > 0) {
+        this.availabilityCache.delete(eventId);
+        await this.readCache.invalidate(this.readCache.availabilityKey(eventId));
+      }
+      return released;
+    } catch (error) {
+      this.logger?.warn(
+        `Barrido de apartados vencidos falló (${eventId}): ${(error as Error).message}`
+      );
+      return 0;
+    }
+  }
+
   async getMap(eventId: string) {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
@@ -287,6 +322,7 @@ export class InventoryService {
   }
 
   private async loadAvailability(eventId: string): Promise<AvailabilitySnapshot> {
+    await this.reclaimExpiredHolds(eventId);
     const [grouped, activeHolds] = await Promise.all([
       // Un solo groupBy por (offerId, status): los totales se derivan en memoria.
       this.prisma.ticket.groupBy({
@@ -336,6 +372,8 @@ export class InventoryService {
     opts: { cursor?: string; limit?: number; status?: TicketStatus } = {}
   ) {
     const limit = Math.min(Math.max(opts.limit ?? SEAT_PAGE_DEFAULT, 1), SEAT_PAGE_MAX);
+    // Solo la primera página: barrer a media paginación movería asientos entre páginas ya leídas.
+    if (!opts.cursor) await this.reclaimExpiredHolds(eventId);
     const rows = await this.prisma.ticket.findMany({
       where: {
         eventId,
@@ -543,6 +581,8 @@ export class InventoryService {
     if (quantity < 1 || quantity > maxPerHold) {
       throw new BadRequestException(`quantity must be between 1 and ${maxPerHold}`);
     }
+    // Un asiento con apartado vencido es libre: se devuelve antes de intentar tomarlo (no depende del worker).
+    await this.reclaimExpiredHolds(dto.eventId, { force: true });
 
     // Apartar por CANTIDAD en una zona con asientos numerados (tiendas y apps ya publicadas, taquilla, cortesías): el
     // apartado general solo toca boletos SIN asiento (otro comprador pudo elegir ese asiento), así que aquí se reparte
@@ -934,6 +974,7 @@ export class InventoryService {
   }) {
     const quantity = Math.min(Math.max(Math.floor(Number(dto.quantity) || 1), 1), 12);
     const howMany = Math.min(Math.max(Math.floor(Number(dto.options) || 3), 1), 3);
+    await this.reclaimExpiredHolds(dto.eventId);
     const offer = await this.prisma.offer.findFirst({
       where: {
         id: dto.offerId,
@@ -1046,6 +1087,7 @@ export class InventoryService {
     maxQuantity?: number;
   }) {
     const quantity = Math.min(Math.max(dto.quantity || 1, 1), dto.maxQuantity ?? 12);
+    await this.reclaimExpiredHolds(dto.eventId, { force: true });
     const offer = await this.prisma.offer.findFirst({
       where: { id: dto.offerId, eventId: dto.eventId, isAvailable: true },
     });

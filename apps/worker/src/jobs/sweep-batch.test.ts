@@ -128,7 +128,7 @@ describe('sweepBatch', () => {
     assert.equal(executed.length, 1, 'los dos holds de la misma oferta van en un UPDATE');
     assert.deepEqual(executed[0].values, ['e1', 'o1', 5], 'debe soltar 2+3 boletos');
     assert.ok(
-      executed[0].sql.includes('"updatedAt" = now()'),
+      executed[0].sql.includes('"updatedAt" = (now() AT TIME ZONE \'UTC\')'),
       'sin refrescar updatedAt el SSE de disponibilidad no ve la liberación'
     );
     assert.ok(

@@ -93,11 +93,11 @@ export async function sweepBatch(db: HoldsDb, batchSize: number): Promise<number
       // los que siguen ACTIVE, así que reprocesar nunca libera de más.
       const expired = await tx.$queryRaw<ExpiredHold[]>`
         UPDATE "SeatHold" AS h
-           SET status = 'EXPIRED'::"HoldStatus", "releasedAt" = now()
+           SET status = 'EXPIRED'::"HoldStatus", "releasedAt" = (now() AT TIME ZONE 'UTC')
          WHERE h.id IN (
            SELECT id FROM "SeatHold"
             WHERE status = 'ACTIVE'::"HoldStatus"
-              AND "expiresAt" < now()
+              AND "expiresAt" < (now() AT TIME ZONE 'UTC')
             ORDER BY "expiresAt" ASC
               FOR UPDATE SKIP LOCKED
             LIMIT ${batchSize}::int
@@ -122,15 +122,18 @@ export async function sweepBatch(db: HoldsDb, batchSize: number): Promise<number
         // así que aquí sólo se garantiza el CONTEO. Se ordena por `updatedAt`
         // ascendente para soltar primero los retenidos hace más tiempo, que son
         // precisamente los de los holds vencidos.
+        // Solo boletos SIN asiento: en una zona mixta el boleto HELD con asiento es de otro comprador, que lo eligió en
+        // el mapa; soltarlo por conteo lo regalaba a la venta mientras él pagaba.
         // `updatedAt` se fija a mano: el SSE de disponibilidad lee por
         // `Ticket(eventId, updatedAt)` y sin esto el cambio sería invisible.
         await tx.$executeRaw`
           UPDATE "Ticket"
-             SET status = 'AVAILABLE'::"TicketStatus", "updatedAt" = now()
+             SET status = 'AVAILABLE'::"TicketStatus", "updatedAt" = (now() AT TIME ZONE 'UTC')
            WHERE id IN (
              SELECT id FROM "Ticket"
               WHERE "eventId" = ${eventId}
                 AND "offerId" = ${offerId}
+                AND "seatId" IS NULL
                 AND status = 'HELD'::"TicketStatus"
               ORDER BY "updatedAt" ASC
                 FOR UPDATE SKIP LOCKED
