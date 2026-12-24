@@ -621,6 +621,22 @@ def comprador(p: Pantalla) -> None:
             p.omitir("ficha-espera-apuntada", "no vi el botón «Lista de espera»", p.pantallazo())
         p.atras()
 
+    # Un evento con varias fechas («Jazz en vivo», solo semilla de CI): «Elige tu fecha» en la ficha y, al tocar otra, su propia ficha.
+    with Paso(p, "varias-fechas", rec):
+        volver_al_inicio(p, "comprador")
+        abrir_evento_por_busqueda(p, "jazz", "Jazz en vivo")
+        p.esperar(["Jazz en vivo"], t=30)
+        p.buscar_bajando(["Elige tu fecha"], max_pasos=5)
+        p.captura("ficha-varias-fechas", ["Elige tu fecha"], t=15, extra_espera=1.5)
+        p.volcar()
+        if p.tocar_si_hay("Última fecha", ymin=0.12):
+            time.sleep(2)
+            p.buscar_bajando(["Elige tu fecha"], max_pasos=5)
+            p.captura("ficha-otra-fecha", ["Elige tu fecha", "Última fecha"], t=25, extra_espera=1.5)
+        else:
+            p.omitir("ficha-otra-fecha", "no vi la tarjeta «Última fecha»", p.pantallazo())
+        p.atras()
+
     # Maquetas 88 y 89: el aviso «Se liberó un lugar para ti» (liga sembrada, plazo de 4 h) y el turno vencido (liga sembrada ya vencida).
     with Paso(p, "espera-aviso", rec):
         # El plazo de la liga sembrada corre solo: se renueva ~47 min justo antes de abrirla para que la cuenta regresiva sea real.

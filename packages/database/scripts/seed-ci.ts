@@ -746,17 +746,65 @@ async function main() {
     imagen: EVENT_STOCK_IMAGES.FESTIVAL,
     zonas: [general(950, 80), vip(2400)],
   });
-  await crearEvento({
-    ...base,
-    venueId: teatro.id,
-    slug: 'jazz-en-vivo-de-prueba',
-    titulo: 'Jazz en vivo',
-    descripcion: 'Cuarteto de jazz en formato de club. Cupo limitado.',
-    categoria: 'MUSIC',
-    inicia: dias(16),
-    imagen: EVENT_STOCK_IMAGES.JAZZ,
-    zonas: [general(420, 50)],
+  // Un evento con varias fechas («Jazz en vivo» tres veces, dos recintos): la cartelera junta una tarjeta «3 fechas» y la ficha
+  // trae «Elige tu fecha». La tercera va marcada como «Última fecha».
+  const jazz = [
+    await crearEvento({
+      ...base,
+      venueId: teatro.id,
+      slug: 'jazz-en-vivo-de-prueba',
+      titulo: 'Jazz en vivo',
+      descripcion: 'Cuarteto de jazz en formato de club. Cupo limitado.',
+      categoria: 'MUSIC',
+      inicia: dias(16),
+      imagen: EVENT_STOCK_IMAGES.JAZZ,
+      zonas: [general(420, 50)],
+    }),
+    await crearEvento({
+      ...base,
+      venueId: teatro.id,
+      slug: 'jazz-en-vivo-de-prueba-2',
+      titulo: 'Jazz en vivo',
+      descripcion: 'Cuarteto de jazz en formato de club. Cupo limitado.',
+      categoria: 'MUSIC',
+      inicia: dias(23),
+      imagen: EVENT_STOCK_IMAGES.JAZZ,
+      zonas: [general(420, 50)],
+    }),
+    await crearEvento({
+      ...base,
+      venueId: arena.id,
+      slug: 'jazz-en-vivo-de-prueba-3',
+      titulo: 'Jazz en vivo',
+      descripcion: 'Cuarteto de jazz en formato de club. Cupo limitado.',
+      categoria: 'MUSIC',
+      inicia: dias(30),
+      imagen: EVENT_STOCK_IMAGES.JAZZ,
+      zonas: [general(480, 120)],
+    }),
+  ];
+  const serieJazz = await prisma.eventSeries.create({
+    data: {
+      organizationId: org.id,
+      name: 'Jazz en vivo',
+      slug: 'jazz-en-vivo-de-prueba',
+      kind: 'SERIES',
+      status: 'ACTIVE',
+      timezone: 'America/Mexico_City',
+    },
   });
+  for (const [orden, fecha] of jazz.entries()) {
+    await prisma.event.update({
+      where: { id: fecha.evento.id },
+      data: {
+        seriesId: serieJazz.id,
+        seriesOrder: orden,
+        ...(orden === jazz.length - 1
+          ? { metadata: { ...(fecha.evento.metadata as object), dateMark: 'ULTIMA' } }
+          : {}),
+      },
+    });
+  }
 
   // Compras de la cuenta del comprador: su cartera («Boletos») sale de los boletos vendidos a su correo.
   const correoComprador = `comprador@${DOMINIO}`;
