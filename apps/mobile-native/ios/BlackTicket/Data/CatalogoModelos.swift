@@ -213,6 +213,8 @@ struct EventoCatalogo: Identifiable, Hashable {
     var artwork: EventoArte? = nil
     /// Zona horaria del recinto («America/Mexico_City»), si el API la manda: la cuenta regresiva de Inicio cuenta los días en ella.
     var timezone: String? = nil
+    /// Todas las fechas próximas del mismo evento, incluida esta (solo en la ficha); vacío si es una sola.
+    var fechas: [FechaEvento] = []
 
     /// El evento se canceló: ya no se vende y el aviso lo dice.
     var cancelado: Bool { status?.uppercased() == "CANCELLED" }
@@ -230,7 +232,7 @@ extension EventoCatalogo: Decodable {
     enum CodingKeys: String, CodingKey {
         case id, slug, title, startsAt, venue, image, bannerImage, minPriceAllIn, currency, offers
         case policies, supportWhatsapp, artists, buyerTypes, category, genre, salesStartAt, allowResale, series
-        case status, cancellationReason, rescheduledFrom, artwork, timezone
+        case status, cancellationReason, rescheduledFrom, artwork, timezone, dates
     }
 
     private struct Serie: Decodable {
@@ -329,6 +331,7 @@ extension EventoCatalogo: Decodable {
         rescheduledFrom = c.texto(.rescheduledFrom)
         artwork = c.objeto(.artwork, de: EventoArte.self)
         timezone = c.texto(.timezone) ?? recinto?.timezone
+        fechas = c.lista(.dates, de: FechaEvento.self)
     }
 }
 

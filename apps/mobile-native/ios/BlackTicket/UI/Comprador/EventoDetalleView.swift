@@ -18,6 +18,8 @@ struct EventoDetalleView: View {
     /// Tableta o teléfono acostado (v4, pantalla 91): la ficha trae sus propios botones de arriba, así que la barra del sistema se oculta.
     @State private var conTabletaV4 = false
     @Environment(\.dismiss) private var cerrar
+    /// Otra fecha del mismo evento que el comprador eligió en «Elige tu fecha»: se abre su ficha encima.
+    @State private var otraFecha: String?
 
     /// `ofertaSugerida` y `cantidadSugerida` vienen del aviso de la lista de espera: la ficha abre con esa zona y esos
     /// boletos elegidos, y la compra sigue el flujo de siempre (con «¿Quiénes van?»).
@@ -63,6 +65,7 @@ struct EventoDetalleView: View {
             .task { await modelo.cargarSiHaceFalta(api: sesion.comprador) }
             .task(id: modelo.sondeoActivo) { await modelo.sondear(api: sesion.comprador) }
             .task(id: modelo.apartado?.id) { await modelo.vigilarApartado() }
+            .navigationDestination(item: $otraFecha) { (slug: String) in EventoDetalleView(slug: slug) }
             .navigationDestination(item: $modelo.irAPago) { (apartado: CompraApartado) in
                 CheckoutView(
                     apartado: apartado,
@@ -103,6 +106,7 @@ struct EventoDetalleView: View {
                 alTableta: { (activo: Bool) in conTabletaV4 = activo },
                 alVolver: { cerrar() },
                 alAsistente: { verAsistente = true },
+                alElegirFecha: { (slug: String) in otraFecha = slug },
                 conAsistente: asistenteActivo
             )
         }
@@ -177,6 +181,8 @@ struct EventoContenido: View {
     /// «Volver» y «Preguntar sobre este evento» de los botones de arriba que la ficha de tableta lleva dentro.
     var alVolver: () -> Void = {}
     var alAsistente: () -> Void = {}
+    /// Otra fecha del mismo evento (su slug), elegida en «Elige tu fecha».
+    var alElegirFecha: (String) -> Void = { _ in }
     /// El asistente está encendido: hay un botón de vidrio más a la derecha (el título de la franja le deja su lugar).
     var conAsistente = false
     @State private var espera: EsperaPeticion?
@@ -425,6 +431,7 @@ struct EventoContenido: View {
     private var cuerpoV4: some View {
         VStack(alignment: .leading, spacing: V4Espacio.seccion) {
             V4EventoInfo(evento: evento)
+            if FechasDelEvento.hayVarias(evento) { V4EventoFechas(evento: evento, alElegir: alElegirFecha) }
             // Sin avisos, el bloque ni existe: antes dejaba un hueco de ~70 pt (dos separaciones de sección y una interna) entre la
             // tarjeta de cuándo y dónde y «Elige tu lugar».
             if hayAvisosDeLaFicha {
@@ -634,6 +641,7 @@ struct EventoContenido: View {
                                 rol: V4Rol.titulo
                             )
                             V4EventoInfo(evento: evento)
+                            if FechasDelEvento.hayVarias(evento) { V4EventoFechas(evento: evento, alElegir: alElegirFecha) }
                             avisosV4
                             zonasYRestoV4
                         }
@@ -680,6 +688,7 @@ struct EventoContenido: View {
                             .frame(width: botones)
                         }
                         V4EventoInfo(evento: evento)
+                        if FechasDelEvento.hayVarias(evento) { V4EventoFechas(evento: evento, alElegir: alElegirFecha) }
                         avisosV4
                         if mapaALaVista {
                             V4EventoRecinto(
@@ -893,6 +902,7 @@ struct EventoContenido: View {
     private func cuerpoConMapa(altoMapa: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             if usaHeroe && !conEscena3D { EventoDatos(evento: evento, parte: .cuandoDonde) }
+            if FechasDelEvento.hayVarias(evento) { V4EventoFechas(evento: evento, alElegir: alElegirFecha) }
             EventoAvisoDeCambio(evento: evento)
             if let aviso = modelo.avisoRefresco {
                 BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
@@ -929,6 +939,7 @@ struct EventoContenido: View {
 
     private func cuerpo(altoMapa: CGFloat?, conTarjetaDelMapa: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 18) {
+            if FechasDelEvento.hayVarias(evento) { V4EventoFechas(evento: evento, alElegir: alElegirFecha) }
             EventoAvisoDeCambio(evento: evento)
             if let aviso = modelo.avisoRefresco {
                 BannerAviso(texto: aviso + " Se muestra la última información.", tipo: .aviso)
