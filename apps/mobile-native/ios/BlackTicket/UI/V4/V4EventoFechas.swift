@@ -32,9 +32,12 @@ struct V4EventoFechas: View {
                         }
                     }
                     // El contorno de 2 pt de la fecha actual no se corta en las orillas.
-                    .padding(2)
+                    // El contorno de 2 pt de la fecha actual no se corta, y la fila corre hasta la orilla de la pantalla.
+                    .padding(.vertical, 2)
+                    .padding(.horizontal, V4Espacio.margen)
                 }
                 .scrollIndicators(.hidden)
+                .padding(.horizontal, -V4Espacio.margen)
                 // Entrando por la tercera fecha, esa queda a la vista.
                 .onAppear { lector.scrollTo(evento.id, anchor: .center) }
             }

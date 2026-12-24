@@ -56,7 +56,9 @@ enum FechasDelEvento {
 
     /// «sáb 9 ene · 9:00 p. m.», en la hora del recinto de esa fecha.
     static func cuando(_ f: FechaEvento) -> String {
-        Formato.fechaHora(f.startsAt, zona: Formato.zonaDelEvento(f.timezone))
+        // «Sáb 9 ene · 20:00»: la misma hora de 24 h que la tarjeta de cuándo y dónde de arriba y que Android.
+        let texto = CompradorLogica.diaYHora(f.startsAt, zona: Formato.zonaDelEvento(f.timezone))
+        return texto.isEmpty ? "Fecha por confirmar" : texto
     }
 
     /// «Auditorio GNP, Puebla»; vacío si no llegó el recinto.

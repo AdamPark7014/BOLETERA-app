@@ -32,9 +32,9 @@ final class FechasDelEventoTests: XCTestCase {
         """)
         // 03:00 UTC = 21:00 del sábado 9 en la Ciudad de México; 04:30 UTC = 20:30 del sábado 13 en Tijuana.
         XCTAssertTrue(FechasDelEvento.cuando(e.fechas[0]).contains("9"))
-        XCTAssertTrue(FechasDelEvento.cuando(e.fechas[0]).contains("9:00"))
+        XCTAssertTrue(FechasDelEvento.cuando(e.fechas[0]).contains("21:00"))
         XCTAssertTrue(FechasDelEvento.cuando(e.fechas[1]).contains("13"))
-        XCTAssertTrue(FechasDelEvento.cuando(e.fechas[1]).contains("8:30"))
+        XCTAssertTrue(FechasDelEvento.cuando(e.fechas[1]).contains("20:30"))
         XCTAssertTrue(FechasDelEvento.etiquetaAccesible(e.fechas[1], actual: true).hasPrefix("Fecha que estás viendo."))
     }
 
