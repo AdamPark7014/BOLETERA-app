@@ -45,7 +45,9 @@ const { correccionDe, proyeccionCorregida, giroLateral, proyeccionLateral } = aw
   pathToFileURL(join(salida, 'proyeccionVertical.mjs')).href
 );
 const { zonasVivas } = await import(pathToFileURL(join(salida, 'capasRealistas.mjs')).href);
-const { huecoDeCancha } = await import(pathToFileURL(join(salida, 'huecoCancha.mjs')).href);
+const { huecoDeCancha, ocupacionDeCancha } = await import(
+  pathToFileURL(join(salida, 'huecoCancha.mjs')).href
+);
 const { plantillaArena, MITAD_LARGO } = await import(
   pathToFileURL(join(salida, 'arenaPlantilla.mjs')).href
 );
@@ -328,9 +330,11 @@ test('plantilla de arena: pone mesa, bancas y túneles solo si caben y nada se m
   const holgado = plantillaArena(15, { xn: 20, xp: 20, zn: 30, zp: 30 });
   assert.ok(holgado.mesa && holgado.tunel.n && holgado.tunel.p);
   assert.ok(holgado.solidas.length > 50 && holgado.brillo.length > 0);
-  // Apretado: sin mesa (lado +x chico) ni túnel en la cabecera −z.
-  const apretado = plantillaArena(15, { xn: 20, xp: 10, zn: 20, zp: 30 });
+  // Apretado: sin mesa (los dos lados chicos) ni túnel en la cabecera −z.
+  const apretado = plantillaArena(15, { xn: 10, xp: 10, zn: 20, zp: 30 });
   assert.ok(!apretado.mesa && !apretado.tunel.n && apretado.tunel.p);
+  // Si solo un lado es chico, la mesa se va al otro.
+  assert.ok(plantillaArena(15, { xn: 20, xp: 10, zn: 20, zp: 30 }).mesa);
   // Sin datos del hueco se supone que sobra.
   assert.ok(plantillaArena(15).mesa);
   // Ninguna caja pasa del hueco que se dio (con 0.1 m de tolerancia): ni al lado, ni en las cabeceras.
@@ -348,4 +352,60 @@ test('plantilla de arena: pone mesa, bancas y túneles solo si caben y nada se m
       Math.abs(c.p[2]) - c.s[2] / 2 < MITAD_LARGO - 0.05;
     assert.ok(!dentro, `en la cancha ${JSON.stringify(c)}`);
   }
+});
+
+test('piso con butacas de verdad pegadas a los lados: túneles y gradas bajas en las cabeceras, nada sobre butacas ni sobre la cancha', () => {
+  // Como la arena de prueba: butacas de cancha a 8.6 m del centro a lo largo de los lados, y el aro de gradas a ~30 m en las cabeceras.
+  const cm = 0.1;
+  const pose = { x: 0, z: 0, width: 15 * cm, depth: 28 * cm, rotation: 0 };
+  const seats = [];
+  for (let z = -13; z <= 13; z += 0.6)
+    for (const sx of [-1, 1]) seats.push({ px: sx * 8.6 * cm, pz: z * cm });
+  for (let x = -14; x <= 14; x += 0.6)
+    for (const sz of [-1, 1]) seats.push({ px: x * cm, pz: sz * 30.5 * cm });
+  const h = huecoDeCancha(seats, pose);
+  assert.ok(
+    Math.abs(h.xp / cm - 8.6) < 0.01 && Math.abs(h.zp / cm - 30.5) < 0.01,
+    JSON.stringify(h)
+  );
+  const oc = ocupacionDeCancha(seats, pose);
+  assert.equal(oc.libre(-1, -1, 1, 1), true); // el centro de la cancha
+  assert.equal(oc.libre(8, -2, 9, 2), false); // sobre las butacas del lado
+  assert.equal(oc.libre(-1, 29, 1, 31), false); // sobre las del fondo
+  assert.equal(oc.libre(-60, 0, 60, 1), false); // fuera del mapa no cuenta como libre
+  const t = plantillaArena(15, h, oc);
+  assert.ok(
+    t.mesa && t.cabeceraMesa !== 0,
+    'los lados tienen butacas de verdad: la mesa va en una cabecera'
+  );
+  // La mesa (5.6 m) y su banca quedan a un lado y otro del túnel, detrás de la valla y sin tocar el carril del túnel.
+  const zMesa = t.solidas.filter(
+    (c) => Math.abs(c.p[2]) > 15 && Math.abs(c.p[2]) < 19 && c.p[0] > 3.5
+  );
+  assert.ok(zMesa.length > 30, `piezas de la mesa: ${zMesa.length}`);
+  for (const c of zMesa) assert.ok(c.p[0] - c.s[0] / 2 > 3.3, JSON.stringify(c));
+  assert.ok(t.tunel.n && t.tunel.p, 'las cabeceras tienen 16 m libres: con túnel');
+  assert.ok(t.gradasBajas >= 4, `gradas bajas: ${t.gradasBajas}`);
+  // Ninguna caja ni butaca decorativa cae sobre una butaca de verdad (su mapa con margen) ni dentro de la cancha.
+  for (const c of [...t.solidas, ...t.brillo]) {
+    const x0 = c.p[0] - c.s[0] / 2;
+    const x1 = c.p[0] + c.s[0] / 2;
+    const z0 = c.p[2] - c.s[2] / 2;
+    const z1 = c.p[2] + c.s[2] / 2;
+    const dentro =
+      Math.abs(c.p[0]) - c.s[0] / 2 < 7.5 - 0.05 &&
+      Math.abs(c.p[2]) - c.s[2] / 2 < MITAD_LARGO - 0.05;
+    assert.ok(!dentro, `en la cancha ${JSON.stringify(c)}`);
+    assert.ok(
+      oc.libre(x0 + 0.01, z0 + 0.01, x1 - 0.01, z1 - 0.01),
+      `sobre butacas ${JSON.stringify(c)}`
+    );
+  }
+  for (const b of t.butacas)
+    assert.ok(oc.libre(b.x - 0.2, b.z - 0.2, b.x + 0.2, b.z + 0.2), `butaca ${JSON.stringify(b)}`);
+  // Butacas decorativas en bloques: ninguna dentro del carril del túnel y todas del lado de las cabeceras (aquí no hay lado libre).
+  assert.ok(t.butacas.length >= 10, `butacas decorativas: ${t.butacas.length}`);
+  for (const b of t.butacas) assert.ok(Math.abs(b.z) > 15, `butaca de lado ${JSON.stringify(b)}`);
+  for (const b of t.butacas)
+    assert.ok(Math.abs(b.x) > 2.9 || Math.abs(b.z) < 15, `en el túnel ${JSON.stringify(b)}`);
 });

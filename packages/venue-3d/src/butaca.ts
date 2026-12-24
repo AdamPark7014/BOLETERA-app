@@ -180,14 +180,14 @@ export function butacaMedia(): THREE.BufferGeometry {
 export function butacaBaja(): THREE.BufferGeometry {
   if (_baja) return _baja;
   const hx = 0.25;
-  // Perfil lateral (z, y): frente del cojín → fondo → remate del respaldo → frente del respaldo → frente del cojín.
+  // Perfil lateral (z, y) de lejos: cojín arriba → respaldo por el frente hasta la cresta → respaldo por atrás. Tres caras (6 triángulos) en
+  // lugar de cinco: de lejos el frente del cojín y el remate del respaldo (de 12 cm) no se distinguen, y las butacas lejanas son la mayor
+  // parte de los triángulos de la vista general de una arena.
   const pf: Array<[number, number]> = [
-    [-0.27, 0.34], // 0 frente del cojín, abajo
-    [-0.27, 0.46], // 1 frente del cojín, arriba
-    [0.15, 0.47], // 2 cojín contra el respaldo
-    [0.12, 1.05], // 3 respaldo, arriba al frente
-    [0.24, 1.05], // 4 respaldo, arriba atrás
-    [0.22, 0.34], // 5 atrás, abajo
+    [-0.27, 0.46], // 0 frente del cojín, arriba
+    [0.15, 0.47], // 1 cojín contra el respaldo
+    [0.18, 1.05], // 2 cresta del respaldo
+    [0.22, 0.34], // 3 atrás, abajo
   ];
   const pos: number[] = [];
   const nor: number[] = [];
@@ -215,11 +215,9 @@ export function butacaBaja(): THREE.BufferGeometry {
     }
     idx.push(k, k + 2, k + 1, k, k + 3, k + 2);
   };
-  cara(0, 1, 0.78); // frente del cojín
-  cara(1, 2, 0.95); // cojín, arriba
-  cara(2, 3, 0.62); // respaldo, frente
-  cara(3, 4, 0.92); // respaldo, arriba
-  cara(4, 5, 0.55); // respaldo, atrás
+  cara(0, 1, 0.95); // cojín, arriba
+  cara(1, 2, 0.62); // respaldo, frente
+  cara(2, 3, 0.55); // respaldo, atrás
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));

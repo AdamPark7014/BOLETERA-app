@@ -36,7 +36,7 @@ import { SceneEffects } from './SceneEffects';
 import { ApagarFuera, Demanda } from './Demanda';
 import { Publico } from './Publico';
 import { CorreccionVertical } from './CorreccionVertical';
-import { huecoDeCancha } from './huecoCancha';
+import { huecoDeCancha, ocupacionDeCancha } from './huecoCancha';
 import { HacesPista } from './HacesPista';
 import { TrazaCamara } from './TrazaCamara';
 import { Gradas } from './Gradas';
@@ -1332,6 +1332,13 @@ function Scene({
         : undefined,
     [realista, stageKind, stagePose, venueSeats]
   );
+  const ocupacionCancha = useMemo(
+    () =>
+      realista && stageKind === 'field' && stagePose
+        ? ocupacionDeCancha(venueSeats, stagePose)
+        : undefined,
+    [realista, stageKind, stagePose, venueSeats]
+  );
   // Dónde queda la pantalla del escenario (centro y ancho): la vista desde un asiento mira a ella, no al centro de la tarima.
   const pantallaEnMundo = useMemo(
     () =>
@@ -1749,6 +1756,7 @@ function Scene({
           realista={realista}
           piso={{ x: bounds0.cx, z: bounds0.cz, rx: bounds0.rx * 1.02, rz: bounds0.rz * 1.02 }}
           hueco={huecoCancha}
+          ocupacion={ocupacionCancha}
         />
       ) : realista ? (
         <EscenarioSala

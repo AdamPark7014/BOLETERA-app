@@ -74,7 +74,7 @@ export function HacesPista({
       const dir = fin.clone().sub(o);
       const largo = dir.length() * 1.04;
       dir.normalize();
-      const g = new THREE.ConeGeometry(2.4 * metro * (0.85 + 0.12 * (i % 3)), largo, 28, 1, true);
+      const g = new THREE.ConeGeometry(3.4 * metro * (0.85 + 0.12 * (i % 3)), largo, 28, 1, true);
       g.rotateX(Math.PI);
       g.translate(0, -largo / 2, 0);
       const pos = g.getAttribute('position');
@@ -105,7 +105,7 @@ export function HacesPista({
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
-        uniforms: { uOpacity: { value: 0.2 } },
+        uniforms: { uOpacity: { value: 0.46 } },
         vertexShader: vertex,
         fragmentShader: fragment,
         transparent: true,

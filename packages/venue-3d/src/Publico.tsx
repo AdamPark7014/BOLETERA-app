@@ -33,6 +33,7 @@ const vertice = /* glsl */ `
   uniform float uPie;
   uniform vec3 uEsc;
   varying float vEsc;
+  varying float vMota;
   varying float vPelo;
   varying float vBaja;
   varying float vCU;
@@ -67,6 +68,8 @@ const vertice = /* glsl */ `
     vBaja = baja;
     // Pista: qué tan cerca del escenario está esta persona (1 pegada a la tarima, 0 al fondo): la luz del escenario solo llega a las primeras filas.
     vEsc = uEsc.z > 0.0 ? 1.0 - smoothstep(0.0, uEsc.z, length(centro.xz - uEsc.xy)) : 1.0;
+    // Manchas de luz y de gente en el fondo de la pista (grupos más iluminados y otros en sombra), para que no sea una masa pareja.
+    vMota = 0.5 + 0.5 * sin(centro.x / uMetro * 0.23 + 1.3) * sin(centro.z / uMetro * 0.19 + 0.7);
     vec3 p = centro.xyz + der * (position.x * ancho * afina + vaiven) + vec3(0.0, position.y * alto, 0.0);
     vec4 mv = viewMatrix * vec4(p, 1.0);
     float u = aDato.w > 0.5 ? 1.0 - uv.x : uv.x;
@@ -100,6 +103,7 @@ const fragmento = /* glsl */ `
   uniform float uPie;
   uniform vec3 uEsc;
   varying float vEsc;
+  varying float vMota;
   varying vec2 vUv;
   varying float vAlto;
   varying float vLuz;
@@ -155,10 +159,13 @@ const fragmento = /* glsl */ `
       // De pie (pista): ropa más apagada y la luz del escenario solo en las primeras filas; hacia el fondo, penumbra.
       float pista = step(0.5, uPie) * step(0.0, uEsc.z);
       c = mix(vec3(l), c, mix(1.28, 0.72, pista));
-      c *= mix(1.0, mix(0.4, 2.0, vEsc * vEsc), pista);
+      // La luz del escenario llega más lejos que el cuadrado de la cercanía (alcanza más filas) y el fondo se rompe en manchas.
+      float luz = pow(vEsc, 0.7);
+      c *= mix(1.0, mix(0.4, 2.0, luz * luz), pista);
+      c *= mix(1.0, 0.68 + 0.64 * vMota, pista * (1.0 - luz));
       // El color del escenario baña las primeras filas (más fuerte cerca de la tarima) y se pierde hacia atrás.
       vec3 bano = mix(uContorno, vec3(1.0), 0.3);
-      c = mix(c, c * (0.5 + 1.9 * bano), pista * pow(vEsc, 1.3) * 0.8);
+      c = mix(c, c * (0.5 + 1.9 * bano), pista * pow(luz, 1.3) * 0.8);
       // Sentado en un concierto con pista: la gente de las gradas queda en la misma penumbra que la pista, más oscura mientras más lejos de la tarima.
       c *= mix(1.0, 0.16 + 0.84 * vEsc, (1.0 - step(0.5, uPie)) * step(0.001, uEsc.z));
       // Borde de color: la luz del escenario de frente recorta la coronilla y los hombros de quien está cerca de la tarima (solo el filo del recorte).

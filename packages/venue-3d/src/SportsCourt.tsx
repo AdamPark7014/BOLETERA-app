@@ -7,7 +7,7 @@ import { conResplandor } from './materiales';
 import { butacaMedia } from './butaca';
 import { ArenaCancha } from './ArenaCancha';
 import { plantillaArena, type PlantillaArena } from './arenaPlantilla';
-import type { HuecoCancha } from './huecoCancha';
+import type { HuecoCancha, Ocupacion } from './huecoCancha';
 import type { StagePose } from './ConcertStage';
 import type { RenderQuality } from './quality';
 import { nearHoopSide, type Venue3DHide } from './sceneControl';
@@ -117,9 +117,12 @@ function luzDeCanchaTexture(): THREE.CanvasTexture | null {
   const g = c.getContext('2d')!;
   const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
   // Pareja: casi igual de fuerte en la mitad del radio y se apaga despacio, sin un foco naranja en el centro.
-  r.addColorStop(0, 'rgba(255,255,255,0.9)');
-  r.addColorStop(0.4, 'rgba(255,255,255,0.7)');
-  r.addColorStop(0.72, 'rgba(255,255,255,0.28)');
+  // La cola larga y suave (sin escalón) para que la mancha se funda con el piso y no termine como un óvalo recortado.
+  r.addColorStop(0, 'rgba(255,255,255,0.88)');
+  r.addColorStop(0.3, 'rgba(255,255,255,0.7)');
+  r.addColorStop(0.55, 'rgba(255,255,255,0.4)');
+  r.addColorStop(0.76, 'rgba(255,255,255,0.16)');
+  r.addColorStop(0.9, 'rgba(255,255,255,0.05)');
   r.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = r;
   g.fillRect(0, 0, 256, 256);
@@ -196,35 +199,11 @@ function dibujarMarcadorNeutro(c: HTMLCanvasElement) {
  * y base de bordes suaves) que las del resto del recinto, en gris azulado apagado: son decorado, no lugares que se vendan (no se pueden
  * tocar). Una sola llamada de dibujo.
  */
-function ButacasCancha({ w, d, plantilla }: { w: number; d: number; plantilla: PlantillaArena }) {
+function ButacasCancha({ d, plantilla }: { d: number; plantilla: PlantillaArena }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   // Una cancha mide ~28 m de largo: de ahí sale la escala (unidades del mundo por metro) sin depender del resto del recinto.
   const cm = d / 28;
-  const puestos = useMemo(() => {
-    const out: { x: number; z: number; yaw: number; fila: number }[] = [];
-    const hx = (w * 1.18) / 2;
-    const hz = (d * 1.1) / 2;
-    const paso = 0.56 * cm;
-    [1.0, 1.9].forEach((f, fila) => {
-      const X = hx + f * cm;
-      const Z = hz + f * cm;
-      // La butaca mira a −z local: a la derecha (x > 0) gira +90° para mirar a −x, y así hacia el centro.
-      for (let z = -hz; z <= hz + 1e-6; z += paso)
-        for (const sx of [-1, 1]) {
-          // Donde van la mesa de jueces y las bancas (lado +x) no hay butacas.
-          if (sx > 0 && plantilla.mesa && Math.abs(z) < plantilla.largoMesa * cm) continue;
-          out.push({ x: sx * X, z, yaw: sx * (Math.PI / 2), fila });
-        }
-      for (let x = -hx + paso / 2; x <= hx; x += paso)
-        for (const sz of [-1, 1]) {
-          // Ni donde sale el túnel de jugadores.
-          const tunel = sz < 0 ? plantilla.tunel.n : plantilla.tunel.p;
-          if (tunel && Math.abs(x) < plantilla.pasoTunel * cm) continue;
-          out.push({ x, z: sz * Z, yaw: sz > 0 ? 0 : Math.PI, fila });
-        }
-    });
-    return out;
-  }, [w, d, cm, plantilla]);
+  const puestos = plantilla.butacas;
   const geo = useMemo(() => butacaMedia(), []);
   const mat = useMemo(
     () =>
@@ -244,7 +223,7 @@ function ButacasCancha({ w, d, plantilla }: { w: number; d: number; plantilla: P
     if (!m) return;
     const c = new THREE.Color();
     puestos.forEach((p, i) => {
-      _sillaO.position.set(p.x, 0.01, p.z);
+      _sillaO.position.set(p.x * cm, (p.y + 0.01) * cm, p.z * cm);
       _sillaO.rotation.set(0, p.yaw, 0);
       _sillaO.scale.set(cm, cm, cm);
       _sillaO.updateMatrix();
@@ -277,11 +256,14 @@ export function SportsCourt({
   realista = false,
   piso,
   hueco,
+  ocupacion,
 }: {
   /** Con `realista`: el piso del recinto bajo toda la gradería (centro y radios en el mundo), para que entre la duela y las gradas no quede el vacío negro. */
   piso?: { x: number; z: number; rx: number; rz: number };
   /** Con `realista`: el piso libre entre la cancha y las gradas (unidades del mundo, por sentido): ahí van las mesas, bancas, vallas y túneles. */
   hueco?: HuecoCancha;
+  /** Con `realista`: dónde hay butacas de verdad alrededor de la cancha (metros de la cancha); manda sobre `hueco` para poner cada pieza del piso. */
+  ocupacion?: Ocupacion;
   /** Dibujo realista: la tapa del marcador no se sobreexpone con el reflector de arriba (se leía como un disco crema enorme). */
   realista?: boolean;
   pose: StagePose;
@@ -356,9 +338,10 @@ export function SportsCourt({
               zn: hueco.zn / cmCancha,
               zp: hueco.zp / cmCancha,
             }
-          : undefined
+          : undefined,
+        ocupacion
       ),
-    [w, cmCancha, hueco]
+    [w, cmCancha, hueco, ocupacion]
   );
   const pisoMat = useMemo(
     () =>
@@ -395,11 +378,11 @@ export function SportsCourt({
               <planeGeometry args={[w * 1.18 + 7.4 * (d / 28), d * 1.1 + 7.4 * (d / 28)]} />
               <meshStandardMaterial color="#202228" roughness={0.6} emissive="#0b0c10" />
             </mesh>
-            <ButacasCancha w={w} d={d} plantilla={plantilla} />
+            <ButacasCancha d={d} plantilla={plantilla} />
             <ArenaCancha w={w} d={d} plantilla={plantilla} />
             {luzCancha ? (
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0075, 0]} renderOrder={1}>
-                <planeGeometry args={[w * 3.4, d * 2.1]} />
+                <planeGeometry args={[w * 3.9, d * 2.5]} />
                 <meshBasicMaterial
                   map={luzCancha}
                   color="#f4f2ee"
