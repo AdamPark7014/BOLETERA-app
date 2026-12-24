@@ -244,7 +244,14 @@ extension CapturasUITests {
         pausa(1)
         capturar("v4-evento-fechas", nota: "Elige tu fecha: la actual con contorno, las otras con su recinto y marca")
         let ultima = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Última fecha")).firstMatch
-        if ultima.waitForExistence(timeout: 5) {
+        // La tercera tarjeta queda fuera, a la derecha (la fila corre hasta la orilla): se desliza la fila antes de tocarla.
+        let actual = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Fecha que estás viendo")).firstMatch
+        if ultima.waitForExistence(timeout: 5), !ultima.isHittable, actual.exists {
+            actual.swipeLeft()
+            pausa(1)
+        }
+        if ultima.exists, ultima.isHittable {
             ultima.tap()
             pausa(3)
             if desplazarHasta(app.staticTexts["Elige tu fecha"], maximo: 6) {
@@ -256,7 +263,7 @@ extension CapturasUITests {
             volver()
             pausa(1)
         } else {
-            omitir("v4-evento-fechas-otra: no vi la tarjeta «Última fecha»")
+            omitir("v4-evento-fechas-otra: la tarjeta «Última fecha» no quedó a la vista para tocarla")
         }
         volver()
     }
