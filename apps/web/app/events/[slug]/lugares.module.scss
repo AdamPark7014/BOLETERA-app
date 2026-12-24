@@ -1238,6 +1238,12 @@
   }
 }
 
+.inmEspera {
+  display: grid;
+  place-items: center;
+  color: var(--g-t);
+}
+
 .inmEscena {
   position: absolute;
   inset: 0;
@@ -1422,7 +1428,11 @@ button.inmCtl,
 
   // Táctil y teléfono: cada opción mide 44 px de alto.
   @media (pointer: coarse), (max-width: 760px) {
-    height: 50px;
+    height: auto;
+
+    button {
+      min-height: 44px;
+    }
   }
   border-radius: 999px;
 

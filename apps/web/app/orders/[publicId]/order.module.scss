@@ -806,3 +806,101 @@
   text-align: center;
   color: var(--text-secondary);
 }
+
+// =============================================================================
+// Paso de pago con la tienda nueva (24-12-2026): `.shell` va sobre `TiendaRaiz`, así que hereda letra, fondo y tema
+// claro/oscuro. Los paneles de siempre hablan en los tokens del sitio y aquí se les prestan los de la tienda.
+// =============================================================================
+.shell {
+  --card: var(--tv-card);
+  --card-2: var(--tv-sunk);
+  --text: var(--tv-t1);
+  --text-secondary: var(--tv-t2);
+  --text-tertiary: var(--tv-t3);
+  --text-disabled: var(--tv-t3);
+  --line: var(--tv-line);
+  --line-strong: var(--tv-line2);
+  --ink-raised: var(--tv-sunk);
+  --danger: var(--tv-bad);
+  --bg: var(--tv-bg);
+  min-height: calc(100svh - var(--bt-hdr, 69px));
+  background: var(--tv-bg);
+  color: var(--tv-t1);
+  font-family: var(--tv-f-u);
+
+  .page {
+    max-width: 1180px;
+    padding-top: 32px;
+    gap: 28px;
+  }
+
+  .steps {
+    gap: 6px;
+    font: 600 16px / 1 var(--tv-f-u);
+    letter-spacing: 0;
+  }
+
+  .stepDone,
+  .stepTodo,
+  .stepActive {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid var(--tv-line);
+    border-radius: 24px;
+    background: var(--tv-card);
+  }
+
+  .stepDone {
+    color: var(--tv-t1);
+  }
+
+  .stepTodo {
+    color: var(--tv-t3);
+  }
+
+  .stepActive {
+    border-color: var(--tv-ink);
+    background: var(--tv-ink);
+    color: var(--tv-champ);
+  }
+
+  .hero h1,
+  .empty h1 {
+    margin: 0;
+    font: 600 44px / 1.05 var(--tv-f-d, var(--tv-f-u));
+    letter-spacing: -0.02em;
+    text-transform: none;
+    color: var(--tv-t1);
+
+    @media (max-width: 760px) {
+      font-size: 32px;
+    }
+  }
+
+  .pending {
+    font: 600 14px / 1.2 var(--tv-f-u);
+    letter-spacing: 0;
+    color: var(--tv-t2);
+  }
+
+  .sub,
+  .empty p {
+    font: 400 16px / 1.5 var(--tv-f-u);
+  }
+
+  .empty {
+    max-width: 640px;
+    padding: 28px;
+    border: 1px solid var(--tv-line);
+    border-radius: 24px;
+    background: var(--tv-card);
+  }
+}
+
+:global(html[data-bt-tema='oscuro']) .shell .stepActive {
+  border-color: var(--tv-champ);
+  background: var(--tv-champ);
+  color: #0b0b0d;
+}

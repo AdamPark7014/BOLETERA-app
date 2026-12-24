@@ -2,6 +2,14 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
+## 24-12-2026, 10:35 (México) · claude-code · Tienda: arreglos de la ronda 3 y paso de pago con el estilo nuevo
+
+- **Excepción de Adam a la regla del capataz (10/10), solo para la tienda y solo esta vez:** tarjeta del 24-12 16:17Z «¿Publico esta vez la tienda sin llegar a 10 automático?» → «Sí, publica la tienda» («La ves hoy en vivo, con contraseña, aunque le falten detalles»). Capataz en 3.2/10 (rondas 1.2 → 3.2). Taquilla y panel siguen bajo la regla del 10.
+- **Arreglos que afectan a personas:** Plano/3D y caja de búsqueda a 44 px táctiles; «Un momento…» de la compra ya ocupa el marco a pantalla completa (CLS 0.128 → 0); «Mejor lugar» ya no mueve la página ni esconde la barra de arriba.
+- **Pago:** `orders/[publicId]/pago` sobre `TiendaRaiz` con letra, fondo, pasos y tarjetas de la tienda (claro y oscuro); el cobro no cambió. Checkout, orden pagada y error de orden ya tenían el estilo nuevo.
+- **Compra de prueba en pantalla (local, Node, sin dinero):** Jazz al Atardecer, mejor lugar (2 boletos, Galería Central fila A 15-16), $848.16, pagada con el pago de demostración → «Tus boletos». En local el API manda de regreso a `localhost:3000` (su `WEB_URL` de prueba), no afecta producción.
+- **Verificación:** tsc 0, lint 0 errores, web 183/183.
+
 ## 24-12-2026, 10:20 (México) · claude-code · Tienda nueva programada en main (sin publicar todavía)
 
 - **Pedido:** Adam, 24-12 13:05Z (tarjeta «Sí, programa las tres»): tienda, taquilla y panel por partes, con contraseña al pasar pruebas. Fotos: «Las fotos sácalas de internet porfa».

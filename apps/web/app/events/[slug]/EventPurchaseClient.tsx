@@ -928,6 +928,8 @@ export function EventPurchaseClient({
   };
   const abrirZonas = () => {
     setZonasAbiertas(true);
+    // Con plano a pantalla completa la lista se abre encima del recinto: mover la página escondería la barra de arriba.
+    if (hasSeatMap && !isGaOffer) return;
     requestAnimationFrame(() => {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       document
@@ -981,6 +983,14 @@ export function EventPurchaseClient({
   // --- puerta de la sala de espera -------------------------------------------
   // Todo lo de arriba son hooks y se ejecuta siempre; sólo el render se corta.
   if (room.phase === 'checking') {
+    // Con plano, el «Un momento…» ya ocupa el mismo marco a pantalla completa: la página no brinca al abrir la compra.
+    if (hasSeatMap && !isGaOffer) {
+      return (
+        <div className={`${l.inm} ${l.inmEspera}`} id="compra">
+          <p role="status">Un momento…</p>
+        </div>
+      );
+    }
     return (
       <div className={`${t.envoltura} ${l.centro}`} id="compra">
         <p role="status">Un momento…</p>

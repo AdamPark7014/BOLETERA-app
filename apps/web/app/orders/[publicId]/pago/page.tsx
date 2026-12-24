@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { SiteHeader } from '@/components/SiteHeader';
+import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import { SimulateDemoPaymentButton } from '@/components/SimulateDemoPaymentButton';
 import { networkError, readApiError, type ApiErrorInfo } from '@/lib/api-errors';
 import {
@@ -19,6 +20,9 @@ import { DeferredPaymentPanel } from '../DeferredPaymentPanel';
 import { EmbeddedPaymentPanel, embeddablePaymentUrl } from '../EmbeddedPaymentPanel';
 import { OrderAccessGate } from '../OrderAccessGate';
 import styles from '../order.module.scss';
+
+/** Matiz dorado de la tienda: el paso de pago no conoce el arte del evento. */
+const TONO_PAGO = { h: 38, k: 1 };
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:4000/api/v1';
 
@@ -255,220 +259,228 @@ function PagoContent() {
 
   if (result === 'cancel') {
     return (
-      <div className={styles.shell}>
+      <>
         <SiteHeader />
-        <main className={styles.page}>
-          <div className={styles.empty}>
-            <h1>Pago cancelado</h1>
-            <p>
-              {cargoDescartado
-                ? `No se realizó ningún cargo${gatewayDemo || meta?.demo === true ? ' (demo)' : ' en Banorte'}. `
-                : 'Cancelaste el pago desde el banco; todavía no confirmamos que no se haya cobrado. Revisa el estado de la orden antes de intentarlo de nuevo. '}
-              Tus lugares siguen apartados un rato más
-              {isDemoFlow
-                ? '; puedes intentarlo de nuevo.'
-                : '; vuelve al evento si quieres elegirlos de nuevo.'}
-            </p>
-            <div className={styles.actions}>
-              {isDemoFlow && !isDeferred ? (
-                // Antes el texto decía «puedes intentarlo de nuevo» y no había con qué: la orden pendiente de tarjeta
-                // no muestra botón de pago. En demo, volver a la pasarela demo es otra vuelta con ?result=ok.
-                <Link
-                  href={orderPath(publicId, token, '/pago', { result: 'ok', demo: '1', method })}
-                  className={styles.link}
-                >
-                  Intentar el pago de nuevo
+        <TiendaRaiz tono={TONO_PAGO} className={styles.shell}>
+          <main className={styles.page}>
+            <div className={styles.empty}>
+              <h1>Pago cancelado</h1>
+              <p>
+                {cargoDescartado
+                  ? `No se realizó ningún cargo${gatewayDemo || meta?.demo === true ? ' (demo)' : ' en Banorte'}. `
+                  : 'Cancelaste el pago desde el banco; todavía no confirmamos que no se haya cobrado. Revisa el estado de la orden antes de intentarlo de nuevo. '}
+                Tus lugares siguen apartados un rato más
+                {isDemoFlow
+                  ? '; puedes intentarlo de nuevo.'
+                  : '; vuelve al evento si quieres elegirlos de nuevo.'}
+              </p>
+              <div className={styles.actions}>
+                {isDemoFlow && !isDeferred ? (
+                  // Antes el texto decía «puedes intentarlo de nuevo» y no había con qué: la orden pendiente de tarjeta
+                  // no muestra botón de pago. En demo, volver a la pasarela demo es otra vuelta con ?result=ok.
+                  <Link
+                    href={orderPath(publicId, token, '/pago', { result: 'ok', demo: '1', method })}
+                    className={styles.link}
+                  >
+                    Intentar el pago de nuevo
+                  </Link>
+                ) : null}
+                <Link href={orderPath(publicId, token)} className={styles.ghost}>
+                  Ver estado de la orden
                 </Link>
-              ) : null}
-              <Link href={orderPath(publicId, token)} className={styles.ghost}>
-                Ver estado de la orden
-              </Link>
-              <Link href="/events" className={styles.ghost}>
-                Volver a eventos
-              </Link>
+                <Link href="/events" className={styles.ghost}>
+                  Volver a eventos
+                </Link>
+              </div>
             </div>
-          </div>
-        </main>
-      </div>
+          </main>
+        </TiendaRaiz>
+      </>
     );
   }
 
   if (embedUrl && !result) {
     const open = !orderMeta?.status || orderMeta.status === 'PENDING';
     return (
-      <div className={styles.shell}>
+      <>
         <SiteHeader />
-        <main id="contenido" tabIndex={-1} className={styles.page}>
-          <div className={styles.steps} aria-label="Progreso">
-            <span className={styles.stepDone}>Asientos</span>
-            <span className={styles.stepActive} aria-current="step">
-              Pago
-            </span>
-            <span className={styles.stepTodo}>Boletos</span>
-          </div>
-          {open ? (
-            <EmbeddedPaymentPanel
-              url={embedUrl}
-              eventTitle={orderMeta?.event?.title}
-              amount={orderMeta?.totalAmount}
-              onCheck={checkEmbedded}
-            />
-          ) : orderMeta?.status === 'FAILED' ? (
-            <div className={styles.empty}>
-              <h1>Tu tarjeta no pasó</h1>
-              <p>
-                No se hizo ningún cargo. Si tus lugares siguen apartados, puedes intentar con otra
-                tarjeta.
-              </p>
-              {retryError ? (
-                <p role="alert" className={styles.errorBox}>
-                  {retryError}
+        <TiendaRaiz tono={TONO_PAGO} className={styles.shell}>
+          <main id="contenido" tabIndex={-1} className={styles.page}>
+            <div className={styles.steps} aria-label="Progreso">
+              <span className={styles.stepDone}>Asientos</span>
+              <span className={styles.stepActive} aria-current="step">
+                Pago
+              </span>
+              <span className={styles.stepTodo}>Boletos</span>
+            </div>
+            {open ? (
+              <EmbeddedPaymentPanel
+                url={embedUrl}
+                eventTitle={orderMeta?.event?.title}
+                amount={orderMeta?.totalAmount}
+                onCheck={checkEmbedded}
+              />
+            ) : orderMeta?.status === 'FAILED' ? (
+              <div className={styles.empty}>
+                <h1>Tu tarjeta no pasó</h1>
+                <p>
+                  No se hizo ningún cargo. Si tus lugares siguen apartados, puedes intentar con otra
+                  tarjeta.
                 </p>
-              ) : null}
-              <div className={styles.actions}>
-                <button
-                  type="button"
-                  className={styles.link}
-                  onClick={() => void retryCard()}
-                  disabled={retrying}
-                  aria-busy={retrying}
-                >
-                  {retrying ? 'Abriendo el pago…' : 'Intentar con otra tarjeta'}
-                </button>
-                {orderMeta?.event?.slug ? (
-                  <Link href={`/events/${orderMeta.event.slug}`} className={styles.ghost}>
-                    Elegir otros lugares
-                  </Link>
+                {retryError ? (
+                  <p role="alert" className={styles.errorBox}>
+                    {retryError}
+                  </p>
                 ) : null}
+                <div className={styles.actions}>
+                  <button
+                    type="button"
+                    className={styles.link}
+                    onClick={() => void retryCard()}
+                    disabled={retrying}
+                    aria-busy={retrying}
+                  >
+                    {retrying ? 'Abriendo el pago…' : 'Intentar con otra tarjeta'}
+                  </button>
+                  {orderMeta?.event?.slug ? (
+                    <Link href={`/events/${orderMeta.event.slug}`} className={styles.ghost}>
+                      Elegir otros lugares
+                    </Link>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className={styles.empty}>
-              <h1>
-                {orderMeta?.status === 'COMPLETED' ? 'Pago aprobado' : 'El pago no se completó'}
-              </h1>
-              <p>
-                {orderMeta?.status === 'COMPLETED'
-                  ? 'Tus boletos ya están listos.'
-                  : 'Tus lugares se liberaron. Puedes elegirlos de nuevo.'}
-              </p>
-              <div className={styles.actions}>
-                <Link
-                  href={
-                    orderMeta?.status === 'COMPLETED' || !orderMeta?.event?.slug
-                      ? orderPath(publicId, token)
-                      : `/events/${orderMeta.event.slug}`
-                  }
-                  className={styles.link}
-                >
-                  {orderMeta?.status === 'COMPLETED' ? 'Ver mis boletos' : 'Elegir lugares'}
-                </Link>
+            ) : (
+              <div className={styles.empty}>
+                <h1>
+                  {orderMeta?.status === 'COMPLETED' ? 'Pago aprobado' : 'El pago no se completó'}
+                </h1>
+                <p>
+                  {orderMeta?.status === 'COMPLETED'
+                    ? 'Tus boletos ya están listos.'
+                    : 'Tus lugares se liberaron. Puedes elegirlos de nuevo.'}
+                </p>
+                <div className={styles.actions}>
+                  <Link
+                    href={
+                      orderMeta?.status === 'COMPLETED' || !orderMeta?.event?.slug
+                        ? orderPath(publicId, token)
+                        : `/events/${orderMeta.event.slug}`
+                    }
+                    className={styles.link}
+                  >
+                    {orderMeta?.status === 'COMPLETED' ? 'Ver mis boletos' : 'Elegir lugares'}
+                  </Link>
+                </div>
               </div>
-            </div>
-          )}
-        </main>
-      </div>
+            )}
+          </main>
+        </TiendaRaiz>
+      </>
     );
   }
 
   if (isDeferred) {
     return (
-      <div className={styles.shell}>
+      <>
         <SiteHeader />
-        <main className={styles.page}>
-          <div className={styles.steps} aria-label="Progreso">
-            <span className={styles.stepDone}>Asientos</span>
-            <span className={styles.stepActive} aria-current="step">
-              Pago
-            </span>
-            <span className={styles.stepTodo}>Boletos</span>
-          </div>
+        <TiendaRaiz tono={TONO_PAGO} className={styles.shell}>
+          <main className={styles.page}>
+            <div className={styles.steps} aria-label="Progreso">
+              <span className={styles.stepDone}>Asientos</span>
+              <span className={styles.stepActive} aria-current="step">
+                Pago
+              </span>
+              <span className={styles.stepTodo}>Boletos</span>
+            </div>
 
+            <header className={styles.hero}>
+              <h1>Falta un paso</h1>
+              <p className={styles.sub}>
+                Orden <code>{publicId}</code>
+              </p>
+            </header>
+
+            <DeferredPaymentPanel
+              method={method as 'SPEI' | 'OXXO'}
+              reference={reference}
+              clabe={clabe}
+              concept={concept}
+              amount={orderMeta?.totalAmount}
+              currency={orderMeta?.currency || 'MXN'}
+              expiresAt={orderMeta?.expiresAt}
+              demo={isDemoFlow}
+              onExpire={() => void loadOrder()}
+            />
+
+            {isDemoFlow && publicId ? (
+              <SimulateDemoPaymentButton
+                orderId={orderMeta?.id}
+                publicId={publicId}
+                accessToken={token}
+              />
+            ) : null}
+
+            {failure && (
+              <p className={styles.errorBox} role="alert">
+                {failure.message}
+              </p>
+            )}
+
+            <div className={styles.actions}>
+              <Link href={orderPath(publicId, token)} className={styles.link}>
+                Ver estado de la orden
+              </Link>
+              <Link href="/ayuda" className={styles.ghost}>
+                Necesito ayuda
+              </Link>
+            </div>
+          </main>
+        </TiendaRaiz>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <SiteHeader />
+      <TiendaRaiz tono={TONO_PAGO} className={styles.shell}>
+        <main className={styles.page}>
           <header className={styles.hero}>
-            <h1>Falta un paso</h1>
+            <p className={styles.pending}>Pago en proceso</p>
+            <h1>Confirmando tu pago</h1>
             <p className={styles.sub}>
               Orden <code>{publicId}</code>
             </p>
           </header>
 
-          <DeferredPaymentPanel
-            method={method as 'SPEI' | 'OXXO'}
-            reference={reference}
-            clabe={clabe}
-            concept={concept}
-            amount={orderMeta?.totalAmount}
-            currency={orderMeta?.currency || 'MXN'}
-            expiresAt={orderMeta?.expiresAt}
-            demo={isDemoFlow}
-            onExpire={() => void loadOrder()}
-          />
-
-          {isDemoFlow && publicId ? (
-            <SimulateDemoPaymentButton
-              orderId={orderMeta?.id}
-              publicId={publicId}
-              accessToken={token}
-            />
-          ) : null}
-
-          {failure && (
-            <p className={styles.errorBox} role="alert">
-              {failure.message}
-            </p>
-          )}
-
-          <div className={styles.actions}>
-            <Link href={orderPath(publicId, token)} className={styles.link}>
-              Ver estado de la orden
-            </Link>
-            <Link href="/ayuda" className={styles.ghost}>
-              Necesito ayuda
-            </Link>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  return (
-    <div className={styles.shell}>
-      <SiteHeader />
-      <main className={styles.page}>
-        <header className={styles.hero}>
-          <p className={styles.pending}>Pago en proceso</p>
-          <h1>Confirmando tu pago</h1>
-          <p className={styles.sub}>
-            Orden <code>{publicId}</code>
-          </p>
-        </header>
-
-        <section className={styles.section} aria-live="polite">
-          {confirming && (
-            <p>
-              {isDemoFlow
-                ? 'Simulando confirmación… No cierres esta pestaña.'
-                : 'Esperando la confirmación del banco (IPN Banorte). No cierres esta pestaña ni vuelvas a pagar: si ya se cargó, te llevamos a tus boletos solos.'}
-            </p>
-          )}
-          {!confirming && !failure && <p>Redirigiendo a tus boletos…</p>}
-          {failure && (
-            <>
-              <p className={styles.errorBox} role="alert">
-                {failure.message}
+          <section className={styles.section} aria-live="polite">
+            {confirming && (
+              <p>
+                {isDemoFlow
+                  ? 'Simulando confirmación… No cierres esta pestaña.'
+                  : 'Esperando la confirmación del banco (IPN Banorte). No cierres esta pestaña ni vuelvas a pagar: si ya se cargó, te llevamos a tus boletos solos.'}
               </p>
-              <div className={styles.actions}>
-                <Link href={orderPath(publicId, token)} className={styles.link}>
-                  Ver estado de la orden
-                </Link>
-                <Link href="/ayuda" className={styles.ghost}>
-                  Necesito ayuda
-                </Link>
-              </div>
-            </>
-          )}
-        </section>
-      </main>
-    </div>
+            )}
+            {!confirming && !failure && <p>Redirigiendo a tus boletos…</p>}
+            {failure && (
+              <>
+                <p className={styles.errorBox} role="alert">
+                  {failure.message}
+                </p>
+                <div className={styles.actions}>
+                  <Link href={orderPath(publicId, token)} className={styles.link}>
+                    Ver estado de la orden
+                  </Link>
+                  <Link href="/ayuda" className={styles.ghost}>
+                    Necesito ayuda
+                  </Link>
+                </div>
+              </>
+            )}
+          </section>
+        </main>
+      </TiendaRaiz>
+    </>
   );
 }
 

@@ -184,6 +184,11 @@
     flex: none;
   }
 
+  // Táctil (tablet): la caja crece a 46 para que el campo mida 44 por dentro.
+  @media (pointer: coarse) {
+    height: 46px;
+  }
+
   input {
     flex: 1;
     min-width: 0;
