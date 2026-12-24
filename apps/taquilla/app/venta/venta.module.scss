@@ -4804,3 +4804,13 @@ $champana-2: #e3cfa9;
     padding-top: 4px;
   }
 }
+
+// Revisión «Mejor disponible» 5: zonas más ceñidas y «O toca butacas» con su respiro.
+.venta[data-con-funcion] .zc > button {
+  gap: 5px;
+  padding: 0 12px;
+}
+
+.venta .co[data-maqueta][data-md] .mdPlano {
+  margin-top: 4px;
+}

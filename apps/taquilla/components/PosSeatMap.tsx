@@ -199,7 +199,7 @@ const SeatsLayer = memo(function SeatsLayer({
 /** Globo champaña sobre lo elegido («F · 11–12»). Se contra-escala para leerse igual con cualquier zoom. */
 function Globo({ x, y, texto, scale }: { x: number; y: number; texto: string; scale: number }) {
   // Maqueta: píldora champaña de 32 px de alto con letra de 16 y su pico hacia lo elegido.
-  const w = Math.max(64, texto.length * 7.9 + 24);
+  const w = Math.max(60, texto.length * 7.4 + 20);
   return (
     <g
       className={styles.call}
@@ -207,10 +207,10 @@ function Globo({ x, y, texto, scale }: { x: number; y: number; texto: string; sc
       pointerEvents="none"
     >
       <path
-        d={`M${-w / 2 + 16},-44 h${w - 32} a16,16 0 0 1 0,32 h${-(w / 2 - 23)} l-7,7 l-7,-7 h${-(w / 2 - 23)} a16,16 0 0 1 0,-32 z`}
+        d={`M${-w / 2 + 14},-40 h${w - 28} a14,14 0 0 1 0,28 h${-(w / 2 - 20)} l-6,6 l-6,-6 h${-(w / 2 - 20)} a14,14 0 0 1 0,-28 z`}
         className={styles.callBg}
       />
-      <text x={0} y={-28} textAnchor="middle" className={styles.callTx}>
+      <text x={0} y={-26} textAnchor="middle" className={styles.callTx}>
         {texto}
       </text>
     </g>
@@ -1502,7 +1502,7 @@ export function PosSeatMap({
                   puestos.push({
                     x: halos.mx * scale + tx,
                     y: halos.my * scale + ty - 30,
-                    w: halos.globo.length * 7.9 + 28,
+                    w: halos.globo.length * 7.4 + 24,
                   });
                   // Y los discos de lo elegido.
                   for (const id of selected) {

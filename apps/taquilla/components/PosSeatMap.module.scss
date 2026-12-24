@@ -1081,3 +1081,23 @@
 .stageTx {
   font-weight: 600;
 }
+
+// Revisión 5: vendidas con más contraste, rótulos en 600 y más ligeros, aro de lo elegido sólido.
+.map[data-lejos] .off,
+.map[data-lejos] .held,
+.map[data-lejos] .blocked {
+  fill: #5c5c64;
+  stroke: #5c5c64;
+}
+
+.pastillaTx {
+  font-weight: 600;
+}
+
+.pastilla {
+  fill: rgba(11, 11, 13, 0.85);
+}
+
+.aro {
+  stroke: #f2d89a;
+}
