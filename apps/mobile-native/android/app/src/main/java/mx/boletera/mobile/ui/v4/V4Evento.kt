@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +52,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -406,11 +409,19 @@ private fun V4EncabezadoDeLaFicha(
 private fun V4EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (String) -> Unit) {
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
+    // Entrando por la tercera fecha, esa queda a la vista: la fila se recorre hasta la tarjeta actual cuando ya tiene medida.
+    val desplazamiento = rememberScrollState()
+    var xActual by remember(actualId) { mutableStateOf<Int?>(null) }
+    val maximo = desplazamiento.maxValue
+    LaunchedEffect(xActual, maximo) {
+        val x = xActual ?: return@LaunchedEffect
+        if (maximo > 0 && desplazamiento.value == 0) desplazamiento.scrollTo(minOf(x, maximo))
+    }
     Column {
         V4Seccion("Elige tu fecha")
         Spacer(Modifier.height(V4Dim.TituloAContenido))
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).height(IntrinsicSize.Max),
+            Modifier.fillMaxWidth().horizontalScroll(desplazamiento).height(IntrinsicSize.Max),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             fechas.forEach { f ->
@@ -421,6 +432,7 @@ private fun V4EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (
                         .widthIn(min = 150.dp, max = 260.dp)
                         .fillMaxHeight()
                         .heightIn(min = V4Dim.Tap)
+                        .then(if (actual) Modifier.onGloballyPositioned { xActual = it.positionInParent().x.toInt() } else Modifier)
                         .clip(forma)
                         .background(if (actual) tinte.evSoft else c.card)
                         .border(if (actual) 2.dp else 1.dp, if (actual) tinte.ev else c.line2, forma)
