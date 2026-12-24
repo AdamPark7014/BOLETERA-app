@@ -2985,3 +2985,43 @@ $champana-2: #e3cfa9;
   height: 128px;
   flex: none;
 }
+
+// Descuento en dos renglones a propósito: qué es arriba y que pide PIN abajo (antes se partían los dos a la mitad).
+.dscBtn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 0;
+  align-content: center;
+  padding-block: 4px;
+
+  > span {
+    white-space: nowrap;
+  }
+
+  > small {
+    grid-column: 2;
+    margin-left: 0;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+}
+
+// Billetes: el importe al centro y su tecla en un recuadro a la derecha, no flotando sobre el borde.
+.bl button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 8px;
+
+  small {
+    position: static;
+    order: 2;
+    padding: 0 4px;
+    border-radius: 8px;
+    border: 1px solid var(--v4-line-2);
+    font: 600 16px var(--v4-f-mono);
+    color: var(--v4-tx-3);
+  }
+}

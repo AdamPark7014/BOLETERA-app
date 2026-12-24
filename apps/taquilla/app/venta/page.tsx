@@ -2024,9 +2024,12 @@ function VentaFlow() {
               ? `${holdIds.length === 1 ? '1 lugar apartado' : `${holdIds.length} lugares juntos apartados`}${holdClock ? ` · ${holdClock}` : ''}. Cobra o cambia la cantidad abajo.`
               : `El sistema aparta ${qty} ${qty === 1 ? 'lugar' : 'lugares juntos'} en la mejor zona disponible. Si prefieres escoger, pasa a «En el plano».`}
           </p>
-          <button type="button" onClick={() => void holdBestAvailable()}>
-            {qty === 1 ? 'Apartar 1 lugar' : `Apartar ${qty} lugares juntos`}
-          </button>
+          {/* Con lugares ya apartados no se ofrece apartar otra vez: los anteriores quedarían retenidos sin verse. */}
+          {holdIds.length ? null : (
+            <button type="button" onClick={() => void holdBestAvailable()}>
+              {qty === 1 ? 'Apartar 1 lugar' : `Apartar ${qty} lugares juntos`}
+            </button>
+          )}
         </div>
       </div>
     );
