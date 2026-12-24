@@ -3,6 +3,21 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 24-12-2026 · 22:00–23:40 UTC · Taquilla: mejor disponible, sugerencia sin apartar, tablet y teléfono (claude-code)
+
+- Qué cambió (solo `apps/taquilla`, commits 062982ae…fc365c50 en main):
+  - Venta en laptop: cinco rondas de revisión contra la maqueta (barra, total, ritmo del panel). Cambio de 32 px y butacas de ~19 px en zona abierta (relevo 22:14Z).
+  - «Mejor disponible» como la maqueta: cantidad, «Cualquier zona», «Se asignarían VIP · Fila C · 13 y 14», «O toca butacas en el plano», «Cobrar 2 · $X». Plano del recinto con caja «Escenario», nombres de zona en píldora y globo de lo elegido.
+  - Relevo 22:46Z («abrir la caja aparte lugares solos no se vale»): al abrir solo SUGIERE (consulta `best-available`, sin apartar). Aparta con la primera acción del cajero (cantidad, zona, forma de pago, butaca o Cobrar). Si otra caja los tomó, asigna otros, lo avisa y el primer Cobrar solo cierra el aviso. Un apartado vencido no se renueva; al salir se suelta.
+  - Montos rápidos (`lib/quick-cash.ts`, con prueba): exacto y lo que un cliente da con billetes ($4,900 → $5,000). El cálculo del cambio no cambió.
+  - Tablet horizontal (desde 1024 px) con la disposición de laptop, como la maqueta. Tablet vertical en una columna con barra de cobro abajo. Laptop baja sin Cobrar cortado (alto mínimo 560). Teléfono: plano a todo lo ancho, sin nombres de zona ni Todo/Vistas, globo debajo si tapa «Escenario», logo y avatar centrado en el encabezado.
+- Verificado:
+  - pruebas de la taquilla 60/60 y tsc 0;
+  - con la copia local (datos de prueba): caja abierta sin tocar = 0 apartados nuevos; dos cajas con la misma sugerencia → una se quedó Fila D·20, la otra recibió Fila D·2 con aviso; vendidas una vez cada una;
+  - revisores frescos: laptop 8.5·8.5·8.5, mejor disponible 8·7·8; tablet/teléfono corregidos tras su lista (tab 7·6·7, baja 7·5·6, tabv 5·4·6, tel 4·4·4 antes de corregir).
+- Nada publicado: producción sigue en 970d9f16 (web) y c4bb0c8d (resto).
+- Pendiente: entregar, buscar y corte con el mismo método; limpiar «Taquilla ya hecha» (solo capturas actuales junto a la maqueta); luego el panel desde `panel.html`.
+
 ## 24-12-2026 · 21:30–21:50 UTC · Taquilla: venta en laptop pasada tal cual de la maqueta (claude-code)
 
 - Qué cambió (commit 871e0286, solo `apps/taquilla`): plano con butacas redondas numeradas, letras de fila a los dos lados y otras zonas atenuadas; miga «‹ Todo el recinto · VIP · libres · precio»; solo + y − para acercar; leyenda abajo; barra de 60 px en una línea (En línea, caja y turno; atajos pasan al menú); panel de cobro con «Esta venta · N boletos», un renglón por asiento, «Total con cargos e IVA», descuento en una línea, 4 formas de pago, «Recibe» 3×2 con «Otro monto», Cambio, última venta y Cobrar de 64 px en oro. La lógica del cobro y sus pruebas no se tocaron.
