@@ -797,3 +797,64 @@
   overflow: visible;
   text-overflow: clip;
 }
+
+// ---------------------------------------------------------------- revisión a ojo 24-12 (ronda 1)
+
+// La píldora siempre dice la fecha: en pantallas medianas va debajo del título, no se quita.
+@media (max-width: 1400px) {
+  .evt {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    height: auto;
+    min-height: 48px;
+    padding-block: 4px;
+    position: relative;
+    padding-right: 36px;
+
+    b,
+    > span:not(.srOnly):not(.evtLugar) {
+      display: block;
+      line-height: 1.15;
+    }
+
+    > span:not(.srOnly):not(.evtLugar) {
+      font-size: 16px;
+    }
+
+    svg {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      margin-top: -8px;
+    }
+  }
+}
+
+// Monitores 2K y ultrawide: barra y pie de orilla a orilla; solo el contenido se queda centrado.
+@media (min-width: 2201px) {
+  .app {
+    padding-inline: 0;
+  }
+
+  .top,
+  .foot {
+    padding-inline: calc((100vw - 2200px) / 2 + 24px);
+  }
+
+  .body {
+    padding-inline: calc((100vw - 2200px) / 2);
+  }
+}
+
+// La barra de secciones por encima de todo.
+.tabs {
+  z-index: 300;
+}
+
+// El «?» del pie cabe en su barra.
+.foot button {
+  max-height: 32px;
+  min-height: 0;
+}

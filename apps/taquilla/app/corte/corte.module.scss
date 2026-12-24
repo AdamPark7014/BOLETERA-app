@@ -798,3 +798,28 @@
     }
   }
 }
+
+// ---------------------------------------------------------------- revisión a ojo 24-12 (ronda 1)
+
+// Las tres cifras de arriba: tarjetas sólidas (las punteadas parecían huecos) y más bajas.
+.paginaV5 {
+  .heroEmpty {
+    border-style: solid;
+  }
+
+  .heroCell,
+  .heroEmpty,
+  .heroOk,
+  .heroWarn,
+  .heroBad {
+    padding: 16px 20px;
+    gap: 4px;
+  }
+}
+
+// Tablet angosta y teléfono: las tres cifras una debajo de otra, completas.
+@media (max-width: 900px) {
+  .paginaV5 .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

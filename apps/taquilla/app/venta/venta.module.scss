@@ -2689,7 +2689,7 @@ $champana-2: #e3cfa9;
 
 @media (min-width: 1181px) {
   .venta[data-con-funcion] .cuerpo {
-    grid-template-columns: minmax(0, 1fr) 404px;
+    grid-template-columns: minmax(0, 1fr) var(--co-ancho, 392px);
     gap: 0;
     padding: 0;
   }
@@ -2816,7 +2816,7 @@ $champana-2: #e3cfa9;
   bottom: 150px;
 
   @media (min-width: 1181px) {
-    left: calc(50% - 202px);
+    left: calc(50% - calc(var(--co-ancho, 392px) / 2));
   }
 }
 
@@ -3024,4 +3024,107 @@ $champana-2: #e3cfa9;
     font: 600 16px var(--v4-f-mono);
     color: var(--v4-tx-3);
   }
+}
+
+// ---------------------------------------------------------------- revisión a ojo 24-12 (ronda 1)
+
+// El número de atajo ya no pisa el título de la función.
+.fnTxt {
+  padding-right: 40px;
+}
+
+// Pantalla táctil: sin atajos de teclado (números de tarjeta y zona, E/T/X/C, F1–F3, Enter).
+@media (pointer: coarse) {
+  .fnNum,
+  .zc kbd,
+  .pm .k,
+  .bl button small,
+  .cobrar kbd,
+  .filtro kbd {
+    display: none;
+  }
+
+  // Todo lo que se toca mide 48 px: segmentos, zoom, billetes, buscador.
+  .sala button,
+  .co button,
+  .filtro input,
+  .bl button {
+    min-height: 48px;
+  }
+}
+
+// Sin función elegida el centro es neutro (antes un rectángulo azul con halo) y no repite la instrucción.
+.venta:not([data-con-funcion]) .sala {
+  background: var(--v4-card);
+  box-shadow: none;
+
+  &::before,
+  &::after {
+    display: none;
+  }
+
+  .saH {
+    display: none;
+  }
+}
+
+// Cobrar apagado: contorno y texto gris, no un café sucio.
+.cobrar:disabled {
+  background: transparent;
+  border: 1px solid var(--v4-line-2);
+  color: var(--v4-tx-3);
+  box-shadow: none;
+
+  kbd {
+    background: transparent;
+    color: var(--v4-tx-3);
+  }
+}
+
+// Barra de cobro del teléfono: el resumen baja de renglón en vez de cortarse.
+.bar small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+// Zonas y niveles que no caben: se deslizan con una orilla que se desvanece, nunca cortados a secas.
+.zc,
+.sala [role='radiogroup'] {
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent);
+}
+
+// El cobro mide lo mismo con y sin función elegida (antes 371 contra 403 px: saltaba al elegir).
+@media (max-width: 1400px) {
+  .venta {
+    --co-ancho: 372px;
+  }
+}
+
+// El Cobrar de la barra del teléfono, apagado, igual que el de escritorio.
+.bar button:disabled {
+  background: transparent;
+  border: 1px solid var(--v4-line-2);
+  color: var(--v4-tx-3);
+  box-shadow: none;
+}
+
+// Con lugares apartados el centro confirma sin caja punteada (no es una zona para soltar), y en teléfono no repite la barra.
+.mejor[data-apartado] {
+  border: 0;
+  background: transparent;
+
+  @media (max-width: 720px) {
+    display: none;
+  }
+}
+
+// La etiqueta de lo apartado baja de renglón; nunca «vence e…».
+.selBar .tx small,
+.selBar .tx b {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
 }

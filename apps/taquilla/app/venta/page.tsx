@@ -1835,10 +1835,10 @@ function VentaFlow() {
     ? seatMode
       ? {
           etiqueta: holdClock
-            ? `Apartados para esta caja · ${holdClock}`
+            ? `Apartados para esta caja · vence en ${holdClock}`
             : selectedSeats.length
               ? `Tu selección · ${offerName(offer)}`
-              : 'Tu selección',
+              : 'Selección',
           resumen: selectedSeats.length
             ? (seatResumen.prefijo ?? seatResumen.filas)
             : 'Toca los asientos en el plano',
@@ -1869,7 +1869,7 @@ function VentaFlow() {
             ) : undefined,
         }
       : {
-          etiqueta: holdClock ? `Apartados para esta caja · ${holdClock}` : 'Tu selección',
+          etiqueta: holdClock ? `Apartados para esta caja · vence en ${holdClock}` : 'Selección',
           resumen: `${offerName(offer)} · ${qty} ${qty === 1 ? 'boleto' : 'boletos'}`,
           cantidad: qty,
           onMenos: () => setQty((q) => Math.max(1, q - 1)),
@@ -2018,10 +2018,10 @@ function VentaFlow() {
   } else if (hasMap) {
     centro = (
       <div className={styles.saPanel}>
-        <div className={styles.mejor}>
+        <div className={styles.mejor} data-apartado={holdIds.length ? '' : undefined}>
           <p>
             {holdIds.length
-              ? `${holdIds.length === 1 ? '1 lugar apartado' : `${holdIds.length} lugares juntos apartados`}${holdClock ? ` · ${holdClock}` : ''}. Cobra o cambia la cantidad abajo.`
+              ? `${holdIds.length === 1 ? '1 lugar apartado' : `${holdIds.length} lugares juntos apartados`}${holdClock ? ` · vence en ${holdClock}` : ''}. Cobra o cambia la cantidad abajo.`
               : `El sistema aparta ${qty} ${qty === 1 ? 'lugar' : 'lugares juntos'} en la mejor zona disponible. Si prefieres escoger, pasa a «En el plano».`}
           </p>
           {/* Con lugares ya apartados no se ofrece apartar otra vez: los anteriores quedarían retenidos sin verse. */}
