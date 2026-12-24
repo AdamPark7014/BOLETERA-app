@@ -22,6 +22,8 @@ extension CapturasUITests {
         cerrarHojasAbiertas()
         v4EventoConMapa()
         cerrarHojasAbiertas()
+        v4VariasFechas()
+        cerrarHojasAbiertas()
         v4Buscar()
         v4BoletosYBoleto()
         v4Perfil()
@@ -221,6 +223,43 @@ extension CapturasUITests {
         desplazar(1)
         capturarSiCambio("v4-evento-sin-mapa-medio", motivo: "la ficha cabe en una pantalla")
         capturarAlFinal("v4-evento-sin-mapa-abajo", maximo: 10)
+        volver()
+    }
+
+    /// «Jazz en vivo» (solo semilla de CI, tres fechas): «Elige tu fecha» en la ficha y la ficha de otra fecha al tocarla.
+    private func v4VariasFechas() {
+        guard irAPestana("Buscar"), buscarEnComprador("jazz"), tocarTexto("Jazz en vivo", espera: 8) else {
+            omitir("v4-evento-fechas: no se pudo abrir «Jazz en vivo» desde Buscar")
+            volcar("sin-jazz-v4")
+            return
+        }
+        pausa(3)
+        let titulo = app.staticTexts["Elige tu fecha"]
+        guard desplazarHasta(titulo, maximo: 6) else {
+            omitir("v4-evento-fechas: la ficha no trae «Elige tu fecha»")
+            volcar("sin-fechas-v4")
+            volver()
+            return
+        }
+        desplazar(0.5)
+        pausa(1)
+        capturar("v4-evento-fechas", nota: "Elige tu fecha: la actual con contorno, las otras con su recinto y marca")
+        let ultima = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Última fecha")).firstMatch
+        if ultima.waitForExistence(timeout: 5) {
+            ultima.tap()
+            pausa(3)
+            if desplazarHasta(app.staticTexts["Elige tu fecha"], maximo: 6) {
+                desplazar(0.5)
+                pausa(1)
+                capturar("v4-evento-fechas-otra", nota: "la ficha de la última fecha, con esa marcada")
+            } else {
+                omitir("v4-evento-fechas-otra: la ficha de la otra fecha no trae «Elige tu fecha»")
+            }
+            volver()
+            pausa(1)
+        } else {
+            omitir("v4-evento-fechas-otra: no vi la tarjeta «Última fecha»")
+        }
         volver()
     }
 
