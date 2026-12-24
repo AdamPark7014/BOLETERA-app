@@ -96,12 +96,25 @@ export function pickBestSeats<T extends BestSeatCandidate>(
   all: T[],
   quantity: number,
   focal: { x: number; y: number } | null,
-  opts: { contiguous?: boolean } = {}
+  opts: { contiguous?: boolean; jitter?: number } = {}
 ): BestSeatPick<T> | null {
   const free = all.filter((s) => s.available);
   if (free.length < quantity || quantity < 1) return null;
   const scores = scoreSeats(all, focal);
-  const scoreOf = (s: T) => scores.get(s.seatId) ?? 0;
+  // `jitter` (0 por omisión: siempre el mejor): ruido fijo por butaca dentro de esta llamada. Cuando muchos compradores
+  // piden lo mismo a la vez y chocan, todos calculan el MISMO mejor bloque; al reintentar con ruido, cada uno prueba uno
+  // distinto y no se pisan.
+  const noise = new Map<string, number>();
+  const jitterOf = (s: T) => {
+    if (!opts.jitter) return 0;
+    let n = noise.get(s.seatId);
+    if (n === undefined) {
+      n = Math.random() * opts.jitter;
+      noise.set(s.seatId, n);
+    }
+    return n;
+  };
+  const scoreOf = (s: T) => (scores.get(s.seatId) ?? 0) + jitterOf(s);
 
   if (opts.contiguous !== false) {
     const rows = new Map<string, T[]>();

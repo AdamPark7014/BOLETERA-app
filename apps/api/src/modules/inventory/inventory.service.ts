@@ -117,7 +117,7 @@ type AvailabilitySnapshot = {
 /** El asiento lo tiene alguien más: «Mejores lugares» puede probar con otro; quien lo eligió a mano, no. */
 class SeatTakenException extends ConflictException {}
 /** Veces que «Mejores lugares» prueba con otros asientos cuando alguien se adelanta. */
-const BEST_SEATS_ATTEMPTS = 6;
+const BEST_SEATS_ATTEMPTS = 10;
 
 const seatLockKey = (eventId: string, seatId: string) => `hold:${eventId}:${seatId}`;
 const holdMetaKey = (holdId: string) => `hold:meta:${holdId}`;
@@ -1083,7 +1083,7 @@ export class InventoryService {
           .filter((t) => t.status === TicketStatus.AVAILABLE && eligible(t))
           .map((t) => t.seatId!)
       );
-      const choose = () =>
+      const choose = (jitter = 0) =>
         pickBestSeats(
           seated.map((t) => ({
             ticketId: t.id,
@@ -1098,7 +1098,7 @@ export class InventoryService {
           })),
           quantity,
           focal,
-          { contiguous: dto.contiguous }
+          { contiguous: dto.contiguous, jitter }
         );
       let pick = choose();
       if (!pick) throw new BadRequestException('Not enough tickets available');
@@ -1120,9 +1120,16 @@ export class InventoryService {
           break;
         } catch (error) {
           if (!(error instanceof SeatTakenException) || attempt >= BEST_SEATS_ATTEMPTS) throw error;
-          // Alguien se adelantó: se descartan esos lugares y se prueba con los siguientes mejores.
+          // Alguien se adelantó: se descartan esos lugares, se vuelven a mirar TODOS los candados (los de quienes ganaron
+          // en este mismo instante) y se prueba con los siguientes mejores. Con varios compradores a la vez todos
+          // calculan el mismo mejor bloque y solo uno gana por ronda: desde el segundo intento se añade ruido a la
+          // puntuación para que cada quien pruebe un bloque distinto (hasta ser casi al azar), sin tocar el primero.
           pick.seats.forEach((t) => taken.add(t.seatId));
-          const next = choose();
+          const candidates = seated
+            .filter((t) => t.status === TicketStatus.AVAILABLE && eligible(t))
+            .map((t) => t.seatId!);
+          (await this.lockedSeats(dto.eventId, candidates)).forEach((id) => taken.add(id));
+          const next = choose(Math.min(1.5, 0.35 * attempt));
           if (!next) throw error;
           pick = next;
         }

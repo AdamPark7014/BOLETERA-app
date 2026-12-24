@@ -342,17 +342,19 @@ export class TaquillaPosService {
   }
 
   /**
-   * Si el total real superó el que el cajero confirmó (409 ORDER_TOTAL_CHANGED), los apartados que ESTA llamada creó se
-   * sueltan: el cajero confirma y reenvía, y sin esto cada intento dejaba otros lugares apartados hasta que vencieran.
-   * Los apartados que el cajero ya traía (`holdIds`) no se tocan: son suyos y reenviará con ellos.
+   * La venta no se hizo y el servidor lo rechazó de forma definitiva (cualquier 4xx: total cambiado, tope por correo,
+   * cupo, datos inválidos): los apartados que ESTA llamada creó se sueltan. Sin esto cada intento fallido dejaba esos
+   * lugares apartados hasta que vencieran y la caja veía «lugar ocupado» en butacas libres. Un 5xx o un error sin estado
+   * no suelta nada (no se sabe si la orden llegó a crearse; el vencimiento los libera). Los apartados que el cajero ya
+   * traía (`holdIds`) no se tocan: son suyos y reenviará con ellos.
    */
   private async rethrowReleasingNewHolds(
     error: unknown,
     holds: { holds: { id: string }[] },
     createdHere: boolean
   ): Promise<never> {
-    const code = (error as { getResponse?: () => { code?: string } })?.getResponse?.()?.code;
-    if (createdHere && code === 'ORDER_TOTAL_CHANGED') {
+    const status = error instanceof HttpException ? error.getStatus() : 0;
+    if (createdHere && status >= 400 && status < 500) {
       await Promise.allSettled(holds.holds.map((h) => this.inventory.releaseHold(h.id)));
     }
     throw error;

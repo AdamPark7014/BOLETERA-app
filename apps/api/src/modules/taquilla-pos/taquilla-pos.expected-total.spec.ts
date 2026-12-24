@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { TaquillaPosService } from './taquilla-pos.service';
 
 /**
@@ -108,7 +108,18 @@ describe('TaquillaPosService.quickCheckout · expectedTotal', () => {
     expect(inventory.releaseHold).not.toHaveBeenCalled();
   });
 
-  it('otros errores de la orden no sueltan apartados (comportamiento de siempre)', async () => {
+  it('un rechazo definitivo (400 tope por correo) suelta los apartados que creó: la caja no ve «lugar ocupado» después', async () => {
+    const createOrder = jest
+      .fn()
+      .mockRejectedValue(
+        new BadRequestException('Alcanzaste el máximo de 50 boletos por correo en este evento.')
+      );
+    const { service, inventory } = build(createOrder);
+    await service.quickCheckout('term', 'ses', sale, 'org-demo').catch(() => undefined);
+    expect(inventory.releaseHold).toHaveBeenCalledWith('h1');
+  });
+
+  it('un error sin estado HTTP (no se sabe si la orden se creó) no suelta apartados', async () => {
     const createOrder = jest.fn().mockRejectedValue(new Error('boom'));
     const { service, inventory } = build(createOrder);
     await service.quickCheckout('term', 'ses', sale, 'org-demo').catch(() => undefined);

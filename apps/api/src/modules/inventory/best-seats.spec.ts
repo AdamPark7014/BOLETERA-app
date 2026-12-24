@@ -67,4 +67,31 @@ describe('mejor lugar con punto focal', () => {
     const scores = scoreSeats(row('G', 60, 3), null);
     expect(new Set(scores.values()).size).toBe(1);
   });
+  it('sin ruido (jitter 0) siempre elige el mismo bloque', () => {
+    const seats = [...row('M', 60, 20), ...row('N', 90, 20), ...row('O', 120, 20)];
+    const keys = new Set(
+      Array.from({ length: 10 }, () =>
+        pickBestSeats(seats, 2, focal)!
+          .seats.map((s) => s.seatId)
+          .join()
+      )
+    );
+    expect(keys.size).toBe(1);
+  });
+
+  it('con ruido, muchos compradores que chocaron prueban bloques distintos (12 a la vez no se pisan)', () => {
+    const seats = [...row('M', 60, 20), ...row('N', 90, 20), ...row('O', 120, 20)];
+    const keys = new Set(
+      Array.from({ length: 12 }, () =>
+        pickBestSeats(seats, 2, focal, { jitter: 1.05 })!
+          .seats.map((s) => s.seatId)
+          .join()
+      )
+    );
+    expect(keys.size).toBeGreaterThan(4);
+    // Sigue siendo un bloque junto en la misma fila.
+    const pick = pickBestSeats(seats, 2, focal, { jitter: 1.05 })!;
+    expect(pick.contiguous).toBe(true);
+    expect(new Set(pick.seats.map((s) => s.row)).size).toBe(1);
+  });
 });
