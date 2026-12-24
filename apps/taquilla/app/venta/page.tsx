@@ -1146,6 +1146,8 @@ function VentaFlow() {
         // tiempo agotado, 5xx), el siguiente toque repite la MISMA venta y el servidor contesta lo que ya hizo.
         const desenlace = desenlaceDeError(err instanceof ApiError ? err.status : null);
         fijarIntento(siguienteIntento(intento, desenlace, nuevaClave));
+        // El servidor dijo que no: los lugares apartados ya no sirven a esta venta (como con ORDER_FAILED).
+        if (desenlace === 'RECHAZO_DEFINITIVO') void releaseHolds();
         const cobradoEnTerminal = desenlace !== 'INCIERTO' && intento.terminalCobrada;
         showToast(
           desenlace === 'INCIERTO'

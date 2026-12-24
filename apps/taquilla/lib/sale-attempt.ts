@@ -91,9 +91,17 @@ export function intentoNuevo(firma: string, nuevaClave: () => string): IntentoDe
   };
 }
 
-/** Se va a mandar este cobro con la clave del intento: queda anotado para los reintentos. */
+/**
+ * Se va a mandar este cobro con la clave del intento: queda anotado para los reintentos y queda «sin respuesta» desde
+ * ANTES de mandarlo (24-12, tercera revisión): si la página se recarga con el cobro en camino, el servidor pudo crear la
+ * orden y la venta no debe salir con otra clave. La respuesta del servidor lo aclara (`siguienteIntento`).
+ */
 export function conEnviado(intento: IntentoDeVenta, cobro: IntentoCobro): IntentoDeVenta {
-  return { ...intento, enviado: { ...cobro, clientSaleId: intento.clientSaleId } };
+  return {
+    ...intento,
+    sinRespuesta: true,
+    enviado: { ...cobro, clientSaleId: intento.clientSaleId },
+  };
 }
 
 /**
@@ -286,7 +294,8 @@ export function desenlaceDeError(
 /** Un 200 de una orden ya devuelta (el dinero regresó al cliente). */
 export function respuestaDevuelta(r: RespuestaDeCobro): boolean {
   const status = typeof r.status === 'string' ? r.status.trim().toUpperCase() : '';
-  return status === 'REFUNDED' || status === 'PARTIALLY_REFUNDED';
+  // Solo la devolución total suelta la terminal: una parcial deja boletos vigentes.
+  return status === 'REFUNDED';
 }
 
 /** Lo que el cobro devuelve con un 200. */

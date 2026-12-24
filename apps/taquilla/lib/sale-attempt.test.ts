@@ -190,6 +190,7 @@ test('la venta cambia con la tarjeta ya cobrada y rechazada: nueva clave y lo co
 test('una orden ya devuelta suelta la terminal cobrada', () => {
   assert.equal(respuestaDevuelta({ status: 'REFUNDED' }), true);
   assert.equal(respuestaDevuelta({ status: 'CANCELLED' }), false);
+  assert.equal(respuestaDevuelta({ status: 'PARTIALLY_REFUNDED' }), false);
   const i = sinTerminalCobrada(conTerminalYTotal());
   assert.equal(i.terminalCobrada, false);
   assert.equal(i.montoTerminal, 0);
@@ -286,7 +287,15 @@ test('con la terminal cobrada o sin respuesta, el reintento manda lo ya enviado 
     cash: { received: 400, change: 0 },
   } as IntentoCobro;
   const i = conEnviado(empieza(firmaDeVenta({ ...base, method: 'MIXED' }), nueva), mixto);
-  assert.equal(cobroGuardado(i), null, 'sin nada comprometido se arma de la pantalla');
+  // Mandado y sin respuesta todavía: ya está comprometido desde antes de enviar.
+  assert.equal(i.sinRespuesta, true);
+  assert.equal(cobroGuardado(i)?.sale.cardAmount, 600);
+  assert.equal(leerIntentoGuardado(JSON.stringify(i))?.clientSaleId, i.clientSaleId);
+  assert.equal(
+    cobroGuardado(empieza('otra', nueva)),
+    null,
+    'sin nada comprometido se arma de la pantalla'
+  );
   const cobrada = conTerminalCobrada(i, 600);
   assert.equal(cobroGuardado(cobrada)?.sale.cardAmount, 600);
   assert.equal(cobroGuardado(cobrada)?.clientSaleId, i.clientSaleId);
