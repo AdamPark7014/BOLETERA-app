@@ -1672,7 +1672,7 @@ export function EventPurchaseClient({
                 }}
               >
                 <Icono nombre="destello" tam={18} />
-                Mejor lugar disponible
+                Mejor lugar<span className={l.inmLargo}> disponible</span>
               </button>
               <button type="button" className={l.inmMas} onClick={() => setPanelPedido(true)}>
                 Opciones

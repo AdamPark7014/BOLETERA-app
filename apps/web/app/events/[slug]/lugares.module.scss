@@ -1854,3 +1854,19 @@ button.inmCtl,
 .inmEscena[data-medida='no'] > * {
   visibility: hidden;
 }
+
+// En el teléfono el botón dice «Mejor lugar» en un solo renglón; el lector de pantalla oye el nombre completo.
+.inmLargo {
+  @media (max-width: 560px) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.inmMejor {
+  white-space: nowrap;
+}
