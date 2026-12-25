@@ -303,7 +303,8 @@
   font-weight: 600;
   text-decoration: none;
 
-  span {
+  // Solo el texto se estira: el ícono también es un <span> y con `flex: 1` quedaba separado de su nombre.
+  .itemTx {
     flex: 1;
   }
 
@@ -323,6 +324,26 @@
 .itemOn {
   background: var(--v4-gold-soft);
   box-shadow: inset 0 0 0 1px var(--v4-line-2);
+}
+
+// «Atajos de teclado» es un botón: sin esto salía con el fondo gris del navegador.
+button.item {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--v4-card-2);
+  }
+}
+
+// Sin teclado a la mano (teléfono y tableta) no hay atajos que enseñar.
+@media (hover: none) and (pointer: coarse) {
+  button.atajos {
+    display: none;
+  }
 }
 
 .menuFoot {
@@ -482,6 +503,8 @@
     right: 12px;
     left: 12px;
     width: auto;
+    max-height: calc(100dvh - 146px);
+    overflow-y: auto;
   }
 }
 
@@ -1366,5 +1389,121 @@
   span,
   b {
     color: #f0d79c;
+  }
+}
+
+// ---------------------------------------------------------------- nada encimado en la barra (25-12)
+// «Turno de otro día» y la función competían por el mismo hueco en teléfono y tableta vertical. En tableta el aviso
+// usa su versión corta; en el teléfono baja a su propio renglón. La píldora cede (primero el recinto, luego el
+// título) con puntos suspensivos en lugar de salirse.
+.turnoCorto,
+.turnoAviso {
+  display: none;
+}
+
+.app.app .evt {
+  min-width: 0;
+  overflow: hidden;
+
+  b {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  > span.evtLugar {
+    flex-shrink: 100000;
+  }
+}
+
+@media (max-width: 1023px) {
+  .turnoLargo,
+  .shiftAt {
+    display: none;
+  }
+
+  .turnoCorto {
+    display: inline;
+  }
+}
+
+@media (max-width: 720px) {
+  .app.app:has(> .turnoAviso) {
+    grid-template-rows: 56px auto auto;
+  }
+
+  .app.app .right .shiftWarn {
+    display: none;
+  }
+
+  .turnoAviso {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 6px 16px;
+    background: var(--v4-warn-bg);
+    color: var(--v4-warn-text);
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+
+    > span:not(:first-child) {
+      flex: 1;
+      min-width: 0;
+    }
+
+    b {
+      flex: none;
+      font-weight: 700;
+    }
+  }
+
+  .app.app.app .evt {
+    flex: 1 1 0;
+
+    b,
+    > span:not(.srOnly):not(.evtLugar) {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  }
+}
+
+// Tableta vertical: título y fecha en dos renglones; en uno solo el título se quedaba en «J…».
+@media (min-width: 721px) and (max-width: 1023px) and (orientation: portrait) {
+  .app.app.app .evt {
+    position: relative;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    height: 48px;
+    min-height: 48px;
+    padding: 2px 36px 2px 14px;
+
+    b,
+    > span:not(.srOnly):not(.evtLugar) {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
+    }
+
+    svg {
+      position: absolute;
+      top: 50%;
+      right: 12px;
+      margin-top: -8px;
+    }
+  }
+}
+
+// Teléfonos angostos (360–380): la marca cede su lugar para que la fecha de la función se lea completa.
+@media (max-width: 380px) {
+  .app.app:has(.evt) .brand {
+    display: none;
   }
 }

@@ -18,8 +18,9 @@ export const ICONO_MENU = {
   buscar: 'buscar',
   acceso: 'escanear',
   corte: 'corte',
-  soporte: 'mas',
-  ajustes: 'mas',
+  soporte: 'ayuda',
+  ajustes: 'ajustes',
+  atajos: 'mas',
 } as const satisfies Record<string, ModuleIconId>;
 
 /** Tarjeta «Entregar boletos» de la columna izquierda y botón «Corte de caja». */

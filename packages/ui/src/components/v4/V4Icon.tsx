@@ -82,6 +82,7 @@ export type ModuleIconId =
 const EXTRA: Record<string, { glyph: string; color: string; ink?: boolean; name: string }> = {
   inicio: { glyph: 'house', color: '#17140F', ink: true, name: 'Inicio' },
   descuento: { glyph: 'seal-percent', color: '#5FA31B', name: 'Descuento' },
+  ajustes: { glyph: 'gear', color: '#5B687A', name: 'Ajustes' },
 };
 
 export interface ModuleIconProps {
@@ -104,7 +105,7 @@ export function ModuleIcon({ id, size = 28, className, style, title }: ModuleIco
     ? { glyph: found.glyph, color: found.color, ink: found.ink, name: found.name }
     : EXTRA[id];
   if (!def) return null;
-  const path = GLYPH_FILL[def.glyph];
+  const path = GLYPH_FILL[def.glyph] ?? GLYPH_REGULAR[def.glyph];
   if (!path) return null;
   const glyphColor = def.ink ? '#D0B896' : '#FFFFFF';
   const top = def.ink ? '#26221B' : lighten(def.color, 0.1);

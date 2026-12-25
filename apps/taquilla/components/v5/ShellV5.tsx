@@ -134,9 +134,18 @@ export function ShellV5({
   const review = status.reviewSales;
   const offlineNote = !status.online || pending > 0 || review > 0 || status.conflicts > 0;
 
-  let turno: { tone: 'ok' | 'warn' | 'bad'; text: string; sub: string | null };
+  let turno: { tone: 'ok' | 'warn' | 'bad'; text: string; sub: string | null; corto?: string };
   if (!hasSession) turno = { tone: 'bad', text: 'Sin turno', sub: null };
-  else if (shift.stale) turno = { tone: 'warn', text: 'Turno de otro día', sub: shift.openedLabel };
+  else if (shift.stale)
+    turno = {
+      tone: 'warn',
+      text: 'Turno de otro día',
+      sub: shift.openedLabel,
+      // En teléfono y tableta vertical el aviso largo encimaba la función: ahí dice solo de cuándo es.
+      corto: shift.openedLabel?.startsWith('ayer')
+        ? 'Turno de ayer'
+        : `Turno ${shift.openedLabel?.split(' · ')[0] ?? 'anterior'}`,
+    };
   else turno = { tone: 'ok', text: 'Turno abierto', sub: shift.openedLabel };
 
   return (
@@ -259,7 +268,14 @@ export function ShellV5({
                   role="status"
                 >
                   <span className={s.shiftDot} aria-hidden="true" />
-                  {turno.text}
+                  {turno.corto ? (
+                    <>
+                      <span className={s.turnoLargo}>{turno.text}</span>
+                      <span className={s.turnoCorto}>{turno.corto}</span>
+                    </>
+                  ) : (
+                    turno.text
+                  )}
                   {turno.sub ? <span className={s.shiftAt}> · {turno.sub}</span> : null}
                 </Link>
               )}
@@ -305,7 +321,7 @@ export function ShellV5({
                             aria-current={pathname === item.href ? 'page' : undefined}
                           >
                             <IconoV5 id={ICONO_MENU[item.icon]} size={30} />
-                            <span>{item.label}</span>
+                            <span className={s.itemTx}>{item.label}</span>
                             {item.keys ? <kbd>{item.keys}</kbd> : null}
                           </Link>
                         </li>
@@ -313,7 +329,7 @@ export function ShellV5({
                     </ul>
                     <button
                       type="button"
-                      className={s.item}
+                      className={`${s.item} ${s.atajos}`}
                       onClick={() => {
                         setMenuOpen(false);
                         // Tras cerrar el menú (los atajos se apagan con él abierto).
@@ -323,8 +339,8 @@ export function ShellV5({
                         );
                       }}
                     >
-                      <IconoV5 id={ICONO_MENU.soporte} size={30} />
-                      <span>Atajos de teclado</span>
+                      <IconoV5 id={ICONO_MENU.atajos} size={30} />
+                      <span className={s.itemTx}>Atajos de teclado</span>
                       <kbd>?</kbd>
                     </button>
                     <div className={s.menuFoot}>
@@ -362,6 +378,18 @@ export function ShellV5({
           )}
         </div>
       </header>
+
+      {!isDoorRole && turno.tone === 'warn' ? (
+        // Teléfono: el aviso no cabe en la barra junto a la función; va en su propio renglón.
+        <Link href="/corte" className={s.turnoAviso}>
+          <span className={s.shiftDot} aria-hidden="true" />
+          <span>
+            {turno.text}
+            {turno.sub ? ` · ${turno.sub}` : ''}
+          </span>
+          <b>Ir al corte ›</b>
+        </Link>
+      ) : null}
 
       <div className={s.body}>
         <h1 className={s.srOnly}>{title}</h1>
