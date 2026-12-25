@@ -40,6 +40,8 @@ export type ArtistaApi = {
   pastEvents?: PasadoApi[];
   /** Fotos de sus funciones, sin repetir el retrato. */
   gallery?: (Parameters<typeof fotoDeArtista>[0] & { title: string })[];
+  /** La lista de funciones llegó a su tope: no se cuentan fechas. */
+  truncated?: boolean;
   /** Mismo género; vacío si hay menos de tres. */
   similar?: ArtistaDeLista[];
 };
@@ -48,6 +50,7 @@ const fechas = (n: number) => `${n} ${n === 1 ? 'fecha' : 'fechas'}`;
 
 function Fila({ p }: { p: Parada }) {
   const t = p.primera;
+  const sinCompra = p.estado === 'agotado' || p.estado === 'cerrado';
   return (
     <li id={t.slug}>
       <span className="l-dia">
@@ -64,13 +67,15 @@ function Fila({ p }: { p: Parada }) {
         </p>
       </div>
       <div className="l-fin">
-        {p.precio !== null && p.estado !== 'agotado' ? (
+        {p.precio !== null && !sinCompra ? (
           <span className="l-precio">
             desde <b>{precioCorto(p.precio, t.moneda)}</b>
           </span>
         ) : null}
-        {p.estado === 'agotado' ? (
-          <span className="btn btn-linea btn-ch l-off">Agotado</span>
+        {sinCompra ? (
+          <span className="btn btn-linea btn-ch l-off">
+            {p.estado === 'agotado' ? 'Agotado' : 'Venta cerrada'}
+          </span>
         ) : (
           <Link
             className={p.estado === 'preventa' ? 'btn btn-linea btn-ch' : 'btn btn-oro btn-ch'}
@@ -157,9 +162,13 @@ export async function PaginaArtista({ artista }: { artista: ArtistaApi }) {
         }
         titulo={artista.name}
         bajada={
-          total
-            ? `${gira ? `${gira}\u00A0· ` : ''}${fechas(total)} en ${ciudades.length} ${ciudades.length === 1 ? 'ciudad' : 'ciudades'}.`
-            : 'Por ahora no hay fechas anunciadas.'
+          artista.truncated
+            ? gira
+              ? `${gira}.`
+              : ''
+            : total
+              ? `${gira ? `${gira}\u00A0· ` : ''}${fechas(total)} en ${ciudades.length} ${ciudades.length === 1 ? 'ciudad' : 'ciudades'}.`
+              : 'Por ahora no hay fechas anunciadas.'
         }
         lado={
           retrato.tipo === 'ninguna' ? null : (

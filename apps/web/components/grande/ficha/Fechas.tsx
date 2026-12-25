@@ -17,7 +17,8 @@ export function Fechas({ dates, currentId }: { dates: EventDateOption[]; current
           // Cada fecha se lee en la hora de su recinto; «hora de Cancún» solo si no es Ciudad de México.
           const zona = zonaDelEvento({ timezone: d.timezone, venue: d.venue });
           const p = partesFecha(d.startsAt, zona);
-          const nota = d.soldOut ? 'Agotado' : (d.mark ?? 'Disponible');
+          // La API de fechas solo dice si está agotada (y su marca): «Disponible» no se supone.
+          const nota = d.soldOut ? 'Agotado' : d.mark;
           const hora = notaDeHora({ timezone: zona });
           const actual = d.id === currentId;
           return (
@@ -39,9 +40,7 @@ export function Fechas({ dates, currentId }: { dates: EventDateOption[]; current
                     {d.venue.name}, {d.venue.city}
                   </span>
                 )}
-                <span className={g.fechaNota} data-libre={nota === 'Disponible' ? '' : undefined}>
-                  {nota}
-                </span>
+                {nota ? <span className={g.fechaNota}>{nota}</span> : null}
                 {actual ? <span className={g.fechaActual}>Estás viendo esta</span> : null}
               </Link>
             </li>

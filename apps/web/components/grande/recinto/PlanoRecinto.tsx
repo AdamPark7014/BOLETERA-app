@@ -73,16 +73,12 @@ export function PlanoRecinto({
     }
   }, [eventoId]);
 
-  // Sin captura, el plano 2D es lo primero que se ve. En una computadora, además, las zonas aparecen solas al llegar
-  // a la sección; en el teléfono se piden (el mapa gasta datos).
+  // En una computadora el mapa se baja solo al llegar a la sección (con sus zonas); en el teléfono se pide: pesa.
   const caja = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!imagen) {
-      void cargar();
-      return;
-    }
     const nodo = caja.current;
-    if (!nodo || !window.matchMedia('(min-width: 1100px) and (pointer: fine)').matches) return;
+    if (!eventoId || !nodo) return;
+    if (!window.matchMedia('(min-width: 1100px) and (pointer: fine)').matches) return;
     const vigia = new IntersectionObserver(
       (entradas) => {
         if (!entradas.some((e) => e.isIntersecting)) return;
@@ -93,7 +89,7 @@ export function PlanoRecinto({
     );
     vigia.observe(nodo);
     return () => vigia.disconnect();
-  }, [imagen, cargar]);
+  }, [eventoId, cargar]);
 
   const dibujo = plano?.dibujo;
   useEffect(() => {
@@ -103,6 +99,7 @@ export function PlanoRecinto({
 
   const ver = (m: Modo) => {
     setModo(m);
+    setFallo(false);
     if (m !== '3d' && !plano && !cargando) void cargar();
     if (m === 'girar' && !Visor) {
       import('@boletera/venue-3d')
@@ -174,11 +171,15 @@ export function PlanoRecinto({
         ) : (
           <figcaption role="status">
             {fallo ? (
-              <button type="button" className="btn btn-linea btn-ch" onClick={() => void cargar()}>
+              <button type="button" className="btn btn-linea btn-ch" onClick={() => ver(modo)}>
                 No pudimos cargar el plano. Reintentar
               </button>
-            ) : (
+            ) : cargando || plano ? (
               'Cargando el plano…'
+            ) : (
+              <button type="button" className="btn btn-linea btn-ch" onClick={() => ver(modo)}>
+                Ver el plano
+              </button>
             )}
           </figcaption>
         )}

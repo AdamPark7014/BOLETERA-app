@@ -109,7 +109,12 @@ async function deCartelera(ciudad: string | null, ahora: Date): Promise<Portada>
 }
 
 /** La foto grande elegida y los artistas de verdad (no compañías, circo ni equipos). */
-async function curar(p: Portada, ciudad: string | null, ahora: Date): Promise<Portada> {
+async function curar(
+  p: Portada,
+  ciudad: string | null,
+  ahora: Date,
+  facetas: Facetas | null
+): Promise<Portada> {
   let hero = p.hero;
   if (PORTADA_ELEGIDA.length) {
     const { eventos } = await cartelera(ciudad);
@@ -122,7 +127,7 @@ async function curar(p: Portada, ciudad: string | null, ahora: Date): Promise<Po
   const todos = await intentar<RecintoPortada[]>(
     `/discovery/venues?${new URLSearchParams({ limit: '100', ...(ciudad ? { city: ciudad } : {}) })}`
   );
-  const recintos = Array.isArray(todos) ? recintosDe(todos) : [];
+  const recintos = Array.isArray(todos) ? recintosDe(recintosContados(todos, facetas)) : [];
   return {
     ...p,
     hero,
@@ -200,8 +205,9 @@ export async function cargarGrande(opciones: { city?: string }): Promise<DatosGr
     if (!esNoEncontrado(e)) throw e;
     portada = await deCartelera(ciudad, ahora);
   }
-  portada = conConteos(portada, await facetasDeBusqueda(ciudad));
-  portada = await curar(portada, ciudad, ahora);
+  const facetas = (await facetasDeBusqueda(ciudad)) ?? null;
+  portada = conConteos(portada, facetas, Boolean(ciudad));
+  portada = await curar(portada, ciudad, ahora, facetas);
   return {
     portada: sinFotosRepetidas(await conGiraGrande(portada, ahora)),
     ciudad,

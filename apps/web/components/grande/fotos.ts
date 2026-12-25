@@ -79,7 +79,7 @@ export const FOTO_CIUDAD: Record<string, FotoFija> = {
   monterrey: foto('monterrey', [640, 1280], 960, 'ProtoplasmaKid', 'CC BY-SA 4.0', '50% 4%'),
   puebla: foto('puebla', [640, 1280], 919, 'Diego Delso', 'CC BY-SA 3.0'),
   queretaro: foto('queretaro', [640, 1280], 853, 'icastaneda', 'CC BY-SA 4.0'),
-  leon: foto('leon', [640, 1280], 853, 'Wikimedia Commons', 'CC BY-SA 4.0'),
+  leon: foto('leon', [640, 1280], 853, 'ProtoplasmaKid', 'CC BY-SA 4.0'),
   cancun: foto('cancun', [480, 960], 539, 'dronepicr', 'CC BY 2.0'),
   merida: foto('merida', [480, 960], 827, 'Sharon Hahn Darlin', 'CC BY 2.0'),
   oaxaca: foto('oaxaca', [480, 960], 643, 'Xaltotum', 'CC BY-SA 3.0'),

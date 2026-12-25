@@ -45,3 +45,9 @@ test('la forma de ver se conserva en la dirección sin volver a la primera pági
   assert.equal(leerFiltros({ vista: 'otra' }).vista, undefined);
   assert.equal(hrefCon({ page: '3' }, { vista: 'lista' }), '/buscar?page=3&vista=lista');
 });
+
+test('una fecha que no existe se ignora', () => {
+  assert.equal(leerFiltros({ from: '2026-02-31' }).from, undefined);
+  assert.equal(leerFiltros({ to: '2027-13-01' }).to, undefined);
+  assert.equal(leerFiltros({ from: '2027-02-28' }).from, '2027-02-28');
+});

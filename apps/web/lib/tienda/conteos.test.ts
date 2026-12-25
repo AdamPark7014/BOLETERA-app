@@ -36,3 +36,16 @@ test('los recintos toman su cuenta de la búsqueda', () => {
     ]
   );
 });
+
+test('con ciudad elegida, una categoría sin nada ahí no enseña la cuenta del país', () => {
+  const p = {
+    categorias: [
+      { clave: 'MUSIC', cuenta: 119 },
+      { clave: 'THEATER', cuenta: 12 },
+    ],
+    ciudades: [],
+    recintos: [],
+  };
+  const r = conConteos(p, { categories: [{ key: 'MUSIC', count: 3 }] }, true);
+  assert.deepEqual(r.categorias, [{ clave: 'MUSIC', cuenta: 3 }]);
+});

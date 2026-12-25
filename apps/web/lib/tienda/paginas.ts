@@ -10,7 +10,7 @@ export type Parada = {
   /** «vie 12 feb» o «12 – 14 feb». */
   cuando: string;
   precio: number | null;
-  estado: 'comprar' | 'preventa' | 'agotado';
+  estado: 'comprar' | 'preventa' | 'agotado' | 'cerrado';
 };
 
 /** Las funciones de un artista, una fila por recinto y en orden de fecha. Las pasadas y canceladas no salen. */
@@ -26,7 +26,8 @@ export function paradasDeArtista(eventos: EventoApi[], ahora: Date): Parada[] {
     });
   return [...porLugar.values()].map((l) => {
     const precios = l.flatMap((t) => (t.precio === null ? [] : [t.precio]));
-    const primera = l.find((t) => !t.agotado) ?? l[0]!;
+    const sinCompra = (t: Tarjeta) => t.agotado || Boolean(t.cerrado);
+    const primera = l.find((t) => !sinCompra(t)) ?? l[0]!;
     return {
       primera,
       funciones: l.length,
@@ -37,9 +38,11 @@ export function paradasDeArtista(eventos: EventoApi[], ahora: Date): Parada[] {
       precio: precios.length ? Math.min(...precios) : null,
       estado: l.every((t) => t.agotado)
         ? 'agotado'
-        : l.every((t) => t.preventa || t.agotado)
-          ? 'preventa'
-          : 'comprar',
+        : l.every(sinCompra)
+          ? 'cerrado'
+          : l.every((t) => t.preventa || sinCompra(t))
+            ? 'preventa'
+            : 'comprar',
     };
   });
 }

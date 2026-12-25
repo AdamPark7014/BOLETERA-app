@@ -23,6 +23,7 @@ export type Diapositiva = {
   moneda: string;
   preventa: boolean;
   agotado: boolean;
+  cerrado?: boolean;
   muestra: boolean;
   foto: FotoDeEvento;
   focoWeb: { x: number; y: number };
@@ -155,7 +156,11 @@ export function Heroe({ diapositivas }: { diapositivas: Diapositiva[] }) {
                 </div>
                 <div className="acciones">
                   <Link className="btn btn-oro btn-gr" href={d.href} prefetch={i === 0}>
-                    {d.agotado ? 'Ver evento' : d.preventa ? 'Ver preventa' : 'Comprar boletos'}{' '}
+                    {d.agotado || d.cerrado
+                      ? 'Ver evento'
+                      : d.preventa
+                        ? 'Ver preventa'
+                        : 'Comprar boletos'}{' '}
                     <Ico id="flecha" />
                   </Link>
                   <Link className="btn btn-vidrio btn-gr" href={d.hrefFechas} prefetch={false}>

@@ -45,6 +45,7 @@ function diapositiva(d: Destacada): Diapositiva {
     moneda: d.moneda,
     preventa: d.preventa,
     agotado: d.agotado,
+    cerrado: d.cerrado,
     muestra: d.muestra,
     foto: d.foto,
     focoWeb: d.focoWeb,
@@ -145,12 +146,13 @@ export function PortadaGrande({
         )}
         <Buscador
           ciudades={p.ciudades.map((c) => c.nombre)}
-          ciudad={p.ciudadPropia}
+          // Solo la que la persona eligió: si no, buscar un artista de otra ciudad no hallaría nada.
+          ciudad={ciudad}
           fechas={fechas}
           categorias={p.categorias.map((c) => c.clave)}
           atajos={atajos}
         />
-        {p.categorias.length ? <Categorias lista={p.categorias} /> : null}
+        {p.categorias.length ? <Categorias lista={p.categorias} ciudad={ciudad} /> : null}
         {p.semana ? (
           <Semana key={p.semana.ciudad} datos={p.semana} ahora={ahora.toISOString()} />
         ) : null}
@@ -166,7 +168,9 @@ export function PortadaGrande({
             categorias={enOrdenDeMenu(p.categorias).map((c) => c.clave)}
           />
         ) : null}
-        {p.ciudades.length >= 2 ? <Ciudades lista={p.ciudades} propia={p.ciudadPropia} /> : null}
+        {p.ciudades.length >= 2 ? (
+          <Ciudades lista={p.ciudades} propia={p.ciudadPropia} elegida={Boolean(ciudad)} />
+        ) : null}
         {p.recintos.length ? <Recintos lista={p.recintos} /> : null}
         {p.artistas.length ? <Artistas lista={p.artistas} /> : null}
         {giras ? <Giras destacada={p.destacada} otras={p.giras} /> : null}

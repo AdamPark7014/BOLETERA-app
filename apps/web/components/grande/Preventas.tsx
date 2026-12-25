@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { Preventa } from '@/lib/tienda/portada';
 import { Foto } from './Foto';
@@ -30,13 +31,20 @@ export function Preventas({ lista, ahora }: { lista: Preventa[]; ahora: string }
     return () => window.clearInterval(t);
   }, []);
 
+  // Cuando un reloj llega a cero se vuelve a pedir la página: la preventa ya cambió de estado.
+  const router = useRouter();
+  const vencida = lista.some((e) => Date.parse(e.hasta) <= reloj);
+  useEffect(() => {
+    if (vencida) router.refresh();
+  }, [vencida, router]);
+
   return (
     <section className="preventas" id="preventas" aria-labelledby="preventas-t">
       <div className="w">
         <div className="sec-hd">
           <div>
             <h2 id="preventas-t">Preventas</h2>
-            <p>Cuando el reloj llega a cero, se abren los lugares.</p>
+            <p>El reloj dice cuánto falta para que abra la venta o para que cierre la preventa.</p>
           </div>
         </div>
         <div className="pre">

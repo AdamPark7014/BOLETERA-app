@@ -125,6 +125,8 @@ services:
       SSR_FORWARD_SECRET: ${SSR_FORWARD_SECRET:-}
       # Tienda «en grande»: apagada salvo TIENDA_GRANDE=1 en el .env (se lee al pedir la página, no al compilar).
       TIENDA_GRANDE: ${TIENDA_GRANDE:-}
+      # Prefijos de los eventos que van en la foto grande de su portada (separados por coma).
+      TIENDA_PORTADA: ${TIENDA_PORTADA:-}
     depends_on: [api]
     networks: [interna, proxy]
 

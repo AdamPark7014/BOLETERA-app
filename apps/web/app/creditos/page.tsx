@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PaginaGrande } from '@/components/grande/CabezaGrande';
-import { CreditoLibre } from '@/components/grande/CreditoLibre';
+import { CreditoLibre, CreditoTexto } from '@/components/grande/CreditoLibre';
 import { FOTO_CATEGORIA, FOTO_CIUDAD, type FotoFija } from '@/components/grande/fotos';
 import { categoriaDe } from '@/components/grande/nombres';
 import { pageTitleMetadata } from '@/lib/seo';
-import { creditosDeEventos, licenciaEnCredito, urlDeLicencia } from '@/lib/tienda/credito';
+import { creditosDeEventos, urlDeLicencia, type CreditoDeEvento } from '@/lib/tienda/credito';
 import { intentar } from '@/lib/tienda/grande-cargar';
 import { tiendaGrande } from '@/lib/tienda/interruptor';
 
@@ -57,9 +57,33 @@ async function fotosDeEventos() {
   return creditosDeEventos([primera, ...resto].flatMap((p) => p?.items ?? []));
 }
 
+async function fotosDeArtistas() {
+  const artistas = await intentar<
+    { slug: string; name: string; artwork?: { credit?: string | null } | null }[]
+  >('/discovery/artists?limit=200');
+  return creditosDeEventos(
+    (artistas ?? []).map((a) => ({ slug: a.slug, title: a.name, artwork: a.artwork }))
+  );
+}
+
+function Renglones({ lista, base }: { lista: CreditoDeEvento[]; base: string }) {
+  return (
+    <ul className="de-eventos">
+      {lista.map((c) => (
+        <li key={c.credito}>
+          <span>
+            <CreditoTexto credito={c.credito} />
+          </span>
+          <a href={`${base}/${c.slug}`}>{c.titulo}</a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default async function Page() {
   if (!(await tiendaGrande())) notFound();
-  const deEventos = await fotosDeEventos();
+  const [deEventos, deArtistas] = await Promise.all([fotosDeEventos(), fotosDeArtistas()]);
   return (
     <PaginaGrande>
       <section className="w creditos">
@@ -97,29 +121,13 @@ export default async function Page() {
         {deEventos.length ? (
           <>
             <h2>Fotos de los eventos</h2>
-            <ul className="de-eventos">
-              {deEventos.map((c) => {
-                const l = licenciaEnCredito(c.credito);
-                return (
-                  <li key={c.credito}>
-                    <span>
-                      {l ? (
-                        <>
-                          {l.antes}
-                          <a href={l.url} target="_blank" rel="noreferrer noopener">
-                            {l.licencia}
-                          </a>
-                          {l.despues}
-                        </>
-                      ) : (
-                        c.credito
-                      )}
-                    </span>
-                    <a href={`/events/${c.slug}`}>{c.titulo}</a>
-                  </li>
-                );
-              })}
-            </ul>
+            <Renglones lista={deEventos} base="/events" />
+          </>
+        ) : null}
+        {deArtistas.length ? (
+          <>
+            <h2>Fotos de los artistas</h2>
+            <Renglones lista={deArtistas} base="/artistas" />
           </>
         ) : null}
       </section>

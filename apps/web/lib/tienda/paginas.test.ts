@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { paradasDeArtista, parecidos } from './paginas.ts';
-import type { EventoApi } from './portada.ts';
+import { fechasDeGira, type EventoApi } from './portada.ts';
 
 // Viernes 25-12-2026 a mediodía en México.
 const AHORA = new Date('2026-12-25T18:00:00Z');
@@ -60,4 +60,18 @@ test('parecidos: mismo género, con fechas y sin el propio', () => {
     ['b', 'a']
   );
   assert.deepEqual(parecidos(todos, { slug: 'yo', genre: null }), []);
+});
+
+test('la venta cerrada no se vende: ni precio ni «Comprar»', () => {
+  const cerrada = { saleState: 'closed' as const };
+  const [sola] = paradasDeArtista([funcion(1, 'A', cerrada)], AHORA);
+  assert.deepEqual([sola!.estado, sola!.precio], ['cerrado', null]);
+  const [p] = paradasDeArtista([funcion(1, 'A', cerrada), funcion(2, 'A')], AHORA);
+  assert.deepEqual([p!.estado, p!.primera.slug], ['comprar', 'muestra-e2']);
+});
+
+test('una gira con la primera noche agotada lleva a la que todavía se compra', () => {
+  const agotada = { offers: [{ name: 'VIP', remainingQuantity: 0 }] };
+  const [fila] = fechasDeGira([funcion(1, 'A', agotada), funcion(2, 'A')], AHORA);
+  assert.deepEqual([fila!.noches, fila!.estado, fila!.href], [2, 'comprar', '/events/muestra-e2']);
 });

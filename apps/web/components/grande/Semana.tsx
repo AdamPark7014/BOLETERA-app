@@ -8,6 +8,7 @@ import { enFinDeSemana, type Portada } from '@/lib/tienda/portada';
 import { unirConPunto } from '@/lib/tienda/separadores';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
+import { hrefBuscar } from './nombres';
 import { Nombre } from './comunes';
 
 /** «Esta semana cerca de ti»: ciudad y día arriba, un destacado de foto alta y la lista a un lado. */
@@ -38,8 +39,12 @@ export function Semana({
         <div>
           <h2 id="semana-t">Esta semana cerca de ti</h2>
           <p aria-live="polite">
-            {etiqueta} en {datos.ciudad}: {lista.length}{' '}
-            {lista.length === 1 ? 'función' : 'funciones'}.
+            {etiqueta} en {datos.ciudad}
+            {/* La semana llega con un tope de 30: en el tope no se sabe cuántas son. */}
+            {datos.eventos.length < 30
+              ? `: ${lista.length} ${lista.length === 1 ? 'función' : 'funciones'}`
+              : ''}
+            . <Link href={hrefBuscar({ city: datos.ciudad })}>Ver todo en {datos.ciudad}</Link>
           </p>
         </div>
         {datos.ciudades.length > 1 ? (

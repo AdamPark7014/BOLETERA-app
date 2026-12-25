@@ -38,11 +38,13 @@ function Tarjeta({ e, ahora }: { e: EventoApi; ahora: Date }) {
   const d = categoriaDe(t.clave);
   const estado = t.agotado
     ? { clase: 'etq-rojo', texto: 'Agotado' }
-    : t.preventa
-      ? { clase: 'etq-oro', texto: 'Preventa' }
-      : e.lowStock
-        ? { clase: 'etq-amb', texto: 'Últimos lugares' }
-        : null;
+    : t.cerrado
+      ? { clase: 'etq-amb', texto: 'Venta cerrada' }
+      : t.preventa
+        ? { clase: 'etq-oro', texto: 'Preventa' }
+        : e.lowStock
+          ? { clase: 'etq-amb', texto: 'Últimos lugares' }
+          : null;
   return (
     <Link className="l-card" href={t.href} prefetch={false}>
       <div className="l-foto">
@@ -115,6 +117,9 @@ export function Filas({ eventos, dos = false }: { eventos: Datos[]; dos?: boolea
               <p>
                 {e.fechas > 1 ? e.cuando : `${e.cuando} · ${e.hora} h`}{' '}
                 {e.agotado ? <span className="etq etq-rojo">Agotado</span> : null}
+                {!e.agotado && e.cerrado ? (
+                  <span className="etq etq-amb">Venta cerrada</span>
+                ) : null}
                 {!e.agotado && e.preventa ? <span className="etq etq-oro">Preventa</span> : null}
                 {e.muestra ? <span className="ejemplo">Ejemplo</span> : null}
               </p>

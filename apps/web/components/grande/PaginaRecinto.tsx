@@ -108,6 +108,10 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
   const eventoConPlano = recinto.plans?.find((p) => p.eventId)?.eventId ?? null;
   const hayPlano = Boolean(imagen?.tresD || eventoConPlano);
   const pasados = pasadosDe(recinto.pastEvents);
+  // La cuenta de la búsqueda; la lista de funciones llega recortada a 40 y no sirve para contar.
+  const enCartelera =
+    facetas?.venues?.find((v) => v.slug === recinto.slug)?.count ??
+    (recinto.events.length < 40 ? eventos.length : 0);
   const aforo = recinto.totalCapacity ? `${numero(recinto.totalCapacity)} lugares` : '';
   const estado =
     recinto.state && plegar(recinto.state) !== plegar(recinto.city) ? `, ${recinto.state}` : '';
@@ -129,8 +133,8 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
         bajada={[
           `${recinto.city}${estado}`,
           aforo,
-          eventos.length
-            ? `${eventos.length} ${eventos.length === 1 ? 'evento' : 'eventos'} a la venta`
+          enCartelera
+            ? `${enCartelera} ${enCartelera === 1 ? 'evento' : 'eventos'} en cartelera`
             : '',
         ]
           .filter(Boolean)

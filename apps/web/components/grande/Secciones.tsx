@@ -21,12 +21,23 @@ import { Flechas } from './Flechas';
 import { Fija, Foto } from './Foto';
 import { FOTO_CATEGORIA, FOTO_CIUDAD, claveCiudad } from './fotos';
 import { Ico } from './iconos';
-import { categoriaDe, hrefCategoria } from './nombres';
+import { categoriaDe, hrefBuscar, hrefCategoria } from './nombres';
 import { Nombre } from './comunes';
 
 const corto = (ciudad: string) => (ciudad === 'Ciudad de México' ? 'CDMX' : ciudad);
-const desde = (t: { precio: number | null; moneda: string; agotado?: boolean }) =>
-  t.agotado ? 'Agotado' : t.precio !== null ? `desde ${precioCorto(t.precio, t.moneda)}` : '';
+const desde = (t: {
+  precio: number | null;
+  moneda: string;
+  agotado?: boolean;
+  cerrado?: boolean;
+}) =>
+  t.agotado
+    ? 'Agotado'
+    : t.cerrado
+      ? 'Venta cerrada'
+      : t.precio !== null
+        ? `desde ${precioCorto(t.precio, t.moneda)}`
+        : '';
 const juntar = (...partes: (string | null | undefined)[]) => partes.filter(Boolean).join(' · ');
 
 export function Seccion({
@@ -60,7 +71,7 @@ export function Seccion({
 
 const SEIS = ['conciertos', 'teatro', 'deportes', 'comedia', 'familiar', 'festivales'];
 
-export function Categorias({ lista }: { lista: Categoria[] }) {
+export function Categorias({ lista, ciudad }: { lista: Categoria[]; ciudad: string | null }) {
   const clases = lista.map((c) => categoriaDe(c.clave).clase);
   const seis = lista.length === 6 && SEIS.every((c) => clases.includes(c));
   return (
@@ -74,7 +85,14 @@ export function Categorias({ lista }: { lista: Categoria[] }) {
           const d = categoriaDe(c.clave);
           const foto = FOTO_CATEGORIA[c.clave] ?? FOTO_CATEGORIA.CONFERENCE!;
           return (
-            <Link key={c.clave} className={`cat cat-${d.clase}`} href={hrefCategoria(c.clave)}>
+            <Link
+              key={c.clave}
+              className={`cat cat-${d.clase}`}
+              // Con ciudad elegida la cuenta es de esa ciudad: el enlace lleva a la misma búsqueda.
+              href={
+                ciudad ? hrefBuscar({ category: c.clave, city: ciudad }) : hrefCategoria(c.clave)
+              }
+            >
               <Fija foto={foto} sizes="(max-width: 699px) 100vw, (max-width: 1099px) 66vw, 36vw" />
               <Ico id={d.icono} />
               <h3>{d.nombre}</h3>
@@ -147,7 +165,16 @@ export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendar
   );
 }
 
-export function Ciudades({ lista, propia }: { lista: Portada['ciudades']; propia: string | null }) {
+export function Ciudades({
+  lista,
+  propia,
+  elegida,
+}: {
+  lista: Portada['ciudades'];
+  propia: string | null;
+  /** La persona la escogió: solo entonces se le llama «Tu ciudad». */
+  elegida: boolean;
+}) {
   const esPropia = (n: string) => Boolean(propia) && plegar(n) === plegar(propia!);
   // Como la maqueta: la capital en grande, la ciudad propia y la que sigue en medianas.
   const grande = lista.find((c) => claveCiudad(c.nombre) === 'ciudad de mexico') ?? lista[0]!;
@@ -173,7 +200,9 @@ export function Ciudades({ lista, propia }: { lista: Portada['ciudades']; propia
               ) : (
                 <Foto foto={{ tipo: 'ninguna' }} titulo={c.nombre} sizes={sizes} />
               )}
-              {esPropia(c.nombre) ? <span className="etq etq-oro">Tu ciudad</span> : null}
+              {elegida && esPropia(c.nombre) ? (
+                <span className="etq etq-oro">Tu ciudad</span>
+              ) : null}
               <h3>{c.nombre}</h3>
               <p>
                 {numero(c.cuenta)} {c.cuenta === 1 ? 'evento' : 'eventos'}
@@ -251,10 +280,10 @@ export function Artistas({ lista }: { lista: Artista[] }) {
 }
 
 function BotonFecha({ f }: { f: FechaGira }) {
-  if (f.estado === 'agotado') {
+  if (f.estado === 'agotado' || f.estado === 'cerrado') {
     return (
       <span className="btn btn-linea btn-ch" aria-disabled="true">
-        Agotado
+        {f.estado === 'agotado' ? 'Agotado' : 'Venta cerrada'}
       </span>
     );
   }
@@ -365,7 +394,13 @@ export function Teatro({ lista }: { lista: Tarjeta[] }) {
             <div className="info">
               <span>{[e.recinto, corto(e.ciudad)].filter(Boolean).join(', ')}</span>
               <b>
-                {e.agotado ? 'Agotado' : e.precio !== null ? precioCorto(e.precio, e.moneda) : ''}
+                {e.agotado
+                  ? 'Agotado'
+                  : e.cerrado
+                    ? 'Venta cerrada'
+                    : e.precio !== null
+                      ? precioCorto(e.precio, e.moneda)
+                      : ''}
               </b>
             </div>
           </Link>

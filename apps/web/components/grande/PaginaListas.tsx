@@ -299,7 +299,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
       {local?.items.length && ciudad ? (
         <Bloque
           titulo={`En ${ciudad}`}
-          sub="Tu ciudad, por fecha."
+          sub="Por fecha."
           extra={
             <Ver
               href={hrefCon({ category: clave }, { city: ciudad })}
@@ -419,11 +419,33 @@ export function TarjetasRecinto({ lista }: { lista: ReturnType<typeof conImagenD
   );
 }
 
+/** La ciudad existe (tiene recintos) pero hoy no tiene funciones: se dice; una inventada sigue siendo 404. */
+async function CiudadSinFunciones({ pedida }: { pedida: string }) {
+  const sedes = await leer<RecintoApi[]>(`/discovery/venues?city=${encodeURIComponent(pedida)}`);
+  const lista = conImagenDeRecinto(sedes.map((r) => ({ ...r, eventCount: 0 })));
+  const ciudad = sedes[0]?.city?.trim();
+  if (!ciudad) notFound();
+  return (
+    <PaginaGrande ciudad={null}>
+      <Bloque titulo={ciudad} sub="Por ahora no hay funciones anunciadas aquí.">
+        <Link className="btn btn-oro" href="/ciudades">
+          Ver otras ciudades
+        </Link>
+      </Bloque>
+      {lista.length ? (
+        <Bloque titulo="Recintos">
+          <TarjetasRecinto lista={lista} />
+        </Bloque>
+      ) : null}
+    </PaginaGrande>
+  );
+}
+
 export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
   const facetas = (await leer<{ facets?: Facetas }>(buscar({}, 1))).facets ?? {};
   const ciudades = (facetas.cities ?? []).filter((c) => c.count > 0);
   const esta = ciudades.find((c) => plegar(c.name) === plegar(pedida));
-  if (!esta) notFound();
+  if (!esta) return <CiudadSinFunciones pedida={pedida} />;
   const ciudad = esta.name;
   const ahora = new Date();
   // «¿Cuándo vas?»: esta semana, el fin de semana y los dos meses que siguen, con las fechas del buscador.
@@ -488,7 +510,7 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
           </>
         }
         titulo={ciudad}
-        bajada={`${cuantos(todo.total)}${recintos?.length ? ` en ${recintos.length} ${recintos.length === 1 ? 'recinto' : 'recintos'}` : ''}.`}
+        bajada={`${cuantos(todo.total)}${recintos?.length && recintos.length < 24 ? ` en ${recintos.length} ${recintos.length === 1 ? 'recinto' : 'recintos'}` : ''}.`}
         lado={fija(FOTO_CIUDAD[claveCiudad(ciudad)])}
       >
         <div className="l-chips">
@@ -571,7 +593,11 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
                 const foto = FOTO_CIUDAD[claveCiudad(c.name)];
                 return (
                   <Link key={c.name} className="l-cd" href={hrefCiudad(c.name)} prefetch={false}>
-                    {foto ? <Fija foto={foto} sizes="(max-width: 699px) 50vw, 320px" /> : null}
+                    {foto ? (
+                      <Fija foto={foto} sizes="(max-width: 699px) 50vw, 320px" />
+                    ) : (
+                      <Foto foto={{ tipo: 'ninguna' }} titulo={ciudadCorta(c.name)} sizes="320px" />
+                    )}
                     <span>
                       <b>{ciudadCorta(c.name)}</b>
                       <small>{cuantos(c.count)}</small>

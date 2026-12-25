@@ -72,8 +72,11 @@ export function leerFiltros(sp: Record<string, string | string[] | undefined>): 
     const t = (Array.isArray(v) ? v[0] : v)?.trim().slice(0, 80);
     if (t) f[k] = t;
   }
-  if (f.from && !FECHA.test(f.from)) delete f.from;
-  if (f.to && !FECHA.test(f.to)) delete f.to;
+  // Una fecha imposible («31 de febrero») haría fallar la búsqueda para siempre: se ignora.
+  const existe = (v: string) =>
+    FECHA.test(v) && Boolean(new Date(`${v}T00:00:00Z`).toJSON()?.startsWith(v));
+  if (f.from && !existe(f.from)) delete f.from;
+  if (f.to && !existe(f.to)) delete f.to;
   if (f.priceMax && !/^\d{1,7}$/.test(f.priceMax)) delete f.priceMax;
   if (f.page && !/^[1-9]\d{0,3}$/.test(f.page)) delete f.page;
   if (f.sale && !(f.sale in VENTA)) delete f.sale;

@@ -41,6 +41,8 @@ export type Tarjeta = {
   precio: number | null;
   moneda: string;
   agotado: boolean;
+  /** Venta cerrada (terminó o la cerró el organizador): sin precio ni «Comprar». */
+  cerrado?: boolean;
   preventa: boolean;
   muestra: boolean;
   fechas: number;
@@ -55,6 +57,7 @@ export type Destacada = Destacado & {
   fechas: number;
   muestra: boolean;
   preventa: boolean;
+  cerrado?: boolean;
 };
 
 export type Categoria = { clave: string; etiqueta: string; cuenta: number; generos: string[] };
@@ -119,7 +122,7 @@ export type FechaGira = {
   ciudad: string;
   recinto: string;
   noches: number;
-  estado: 'comprar' | 'preventa' | 'agotado' | 'ultimos';
+  estado: 'comprar' | 'preventa' | 'agotado' | 'ultimos' | 'cerrado';
 };
 
 export type Gira = {
@@ -238,9 +241,10 @@ export function tarjetaDe(e: EventoApi, ahora: Date, series?: Map<string, string
     cuando: cuando.texto,
     ciudad: e.venue?.city?.trim() ?? '',
     recinto: e.venue?.name?.trim() ?? '',
-    precio: c.precio,
+    precio: e.saleState === 'closed' ? null : c.precio,
     moneda: c.moneda,
     agotado: c.agotado || e.saleState === 'soldout',
+    cerrado: e.saleState === 'closed',
     preventa: e.saleState === 'presale',
     muestra: esMuestra(e),
     fechas: cuando.fechas,
@@ -261,6 +265,7 @@ export function destacadaDe(e: EventoApi, ahora: Date, series?: Map<string, stri
     fechas: cuando.fechas,
     muestra: esMuestra(e),
     preventa: e.saleState === 'presale',
+    ...(e.saleState === 'closed' ? { precio: null, cerrado: true } : {}),
   };
 }
 
@@ -476,6 +481,15 @@ export function calendarioDeCartelera(
 /** Una función de la gira: del artista (con ofertas) o de las fechas de una serie (con `soldOut`). */
 export type FuncionDeGira = EventoApi & { artistRole?: string; soldOut?: boolean };
 
+function estadoDeFuncion(e: FuncionDeGira): FechaGira['estado'] {
+  if (e.saleState === 'closed') return 'cerrado';
+  if (e.soldOut || e.saleState === 'soldout' || estaAgotada(e)) return 'agotado';
+  if (e.saleState === 'presale') return 'preventa';
+  return e.lowStock ? 'ultimos' : 'comprar';
+}
+
+const sinCompra = (estado: FechaGira['estado']) => estado === 'agotado' || estado === 'cerrado';
+
 /** Las fechas de una gira: una fila por recinto (las noches seguidas en el mismo recinto se juntan). */
 export function fechasDeGira(funciones: FuncionDeGira[], ahora: Date, max = 7): FechaGira[] {
   const orden = [...funciones]
@@ -485,8 +499,13 @@ export function fechasDeGira(funciones: FuncionDeGira[], ahora: Date, max = 7): 
   for (const e of orden) {
     const llave = `${e.venue?.name ?? ''}|${e.venue?.city ?? ''}`;
     const antes = filas.find((f) => f.llave === llave);
+    const estado = estadoDeFuncion(e);
     if (antes) {
       antes.noches += 1;
+      // La fila lleva a la primera noche que todavía se puede comprar, no a una agotada o cerrada.
+      if (sinCompra(antes.estado) && !sinCompra(estado)) {
+        Object.assign(antes, { id: e.id, href: `/events/${e.slug}`, estado });
+      }
       continue;
     }
     const p = partesFecha(e.startsAt, zonaDelEvento(e));
@@ -499,14 +518,7 @@ export function fechasDeGira(funciones: FuncionDeGira[], ahora: Date, max = 7): 
       ciudad: e.venue?.city?.trim() ?? '',
       recinto: e.venue?.name?.trim() ?? '',
       noches: 1,
-      estado:
-        e.soldOut || e.saleState === 'soldout' || estaAgotada(e)
-          ? 'agotado'
-          : e.saleState === 'presale'
-            ? 'preventa'
-            : e.lowStock
-              ? 'ultimos'
-              : 'comprar',
+      estado,
     });
   }
   return filas.slice(0, max).map(({ llave: _, ...f }) => f);
