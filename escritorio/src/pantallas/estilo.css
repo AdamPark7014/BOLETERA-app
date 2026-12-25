@@ -21,7 +21,7 @@
 :root {
   --negro: #0b0b0d;
   --tinta: #0b0b0f;
-  --gris: #5f5f6b;
+  --gris: #4a4a55;
   --linea: rgba(11, 11, 15, 0.1);
   --oro: #d0b896;
   --champana: #e0cfb8;
@@ -53,6 +53,13 @@ button {
   background: none;
   border: 0;
   cursor: default;
+  transition:
+    background 0.14s,
+    color 0.14s,
+    transform 0.14s;
+}
+button:active:enabled {
+  transform: scale(0.985);
 }
 :focus-visible {
   outline: 2px solid #a68a6b;
@@ -67,11 +74,12 @@ svg {
 }
 h1 {
   font:
-    650 34px/1.1 Archivo,
+    650 40px/1.1 Archivo,
     'Segoe UI',
     sans-serif;
   font-stretch: 112%;
   letter-spacing: -0.015em;
+  text-wrap: balance;
 }
 
 /* Barra */
@@ -220,14 +228,15 @@ h1 {
 .ajustes {
   display: flex;
   flex-direction: column;
-  padding: 40px 56px 32px;
+  /* En monitores grandes el contenido no se estira: queda al centro. */
+  padding: max(40px, 50vh - 400px) max(56px, 50% - 380px) max(32px, 50vh - 400px);
   min-height: 0;
   overflow-y: auto;
 }
 .ajustes h2 {
-  font: 600 14px/1.4 Geist;
+  font: 600 16px/1.5 Geist;
   color: var(--gris);
-  margin: 24px 0 10px;
+  margin: 20px 0 8px;
 }
 #impresoras,
 #opciones {
@@ -237,8 +246,11 @@ h1 {
 }
 #impresoras {
   flex: 0 1 auto;
-  min-height: 116px;
+  min-height: 56px;
   overflow-y: auto;
+}
+#impresoras:has(.renglon + .renglon) {
+  min-height: 112px;
 }
 .renglon {
   display: flex;
@@ -246,15 +258,16 @@ h1 {
   gap: 16px;
   width: 100%;
   min-height: 56px;
-  padding: 0 18px;
+  padding: 4px 20px;
   position: relative;
-  font-size: 16.5px;
+  font-size: 18px;
+  line-height: 24px;
   text-align: left;
 }
 .renglon + .renglon::before {
   content: '';
   position: absolute;
-  inset: 0 18px auto 56px;
+  inset: 0 20px auto 60px;
   border-top: 1px solid var(--linea);
 }
 .renglon svg {
@@ -274,6 +287,10 @@ h1 {
 button.renglon:hover:enabled {
   background: #ececf0;
 }
+button.renglon:active:enabled {
+  background: #e0e0e6;
+  transform: none;
+}
 .renglon:focus-visible {
   outline-offset: -2px;
 }
@@ -284,12 +301,10 @@ button.renglon:hover:enabled {
   flex: 1;
   font-weight: 500;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .renglon small {
-  font-size: 15px;
+  font-size: 16px;
   color: var(--gris);
 }
 .palomita {
@@ -332,10 +347,20 @@ button.renglon:hover:enabled {
 }
 .liga {
   margin-left: auto;
-  height: 44px;
+  height: 48px;
+  padding: 0 12px;
+  margin-right: -12px;
+  white-space: nowrap;
+  border-radius: 12px;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.liga:hover {
+  background: #e6e6eb;
+}
+.liga:active {
+  background: #dadae0;
 }
 .botones {
   display: flex;
@@ -347,16 +372,19 @@ button.renglon:hover:enabled {
   padding-top: 28px;
 }
 .botones button {
-  height: 46px;
+  height: 48px;
   padding: 0 24px;
   border-radius: 12px;
   border: 1px solid rgba(11, 11, 15, 0.16);
   font-weight: 600;
-  font-size: 15.5px;
+  font-size: 18px;
   white-space: nowrap;
 }
 .botones button:hover:enabled {
   background: #f3f3f5;
+}
+.botones button:active:enabled {
+  background: #e6e6eb;
 }
 .botones button:disabled {
   color: #8b8b96;
@@ -369,6 +397,9 @@ button.renglon:hover:enabled {
 .botones .principal:hover:enabled {
   background: #26262b;
 }
+.botones .principal:active:enabled {
+  background: #3a3a41;
+}
 aside {
   position: relative;
   background: radial-gradient(90% 60% at 50% 30%, #2b2620, #0d0c0c 70%, #060607);
@@ -378,13 +409,13 @@ aside {
 }
 /* El recibo sale de la ranura de una impresora. */
 aside {
-  --ranura: max(24px, calc(50% - 300px));
+  --ranura: max(24px, calc(50% - 312px));
 }
 .ranura {
   position: absolute;
   z-index: 1;
   top: var(--ranura);
-  width: 356px;
+  width: 384px;
   height: 14px;
   border-radius: 8px;
   background: linear-gradient(180deg, #f0dcb0, #b98f4c 45%, #4a3616);
@@ -398,12 +429,12 @@ aside {
 .papel {
   --d: 8px;
   animation: salir 1.3s cubic-bezier(0.3, 0.1, 0.2, 1) both;
-  width: 300px;
-  padding: 44px 24px 36px;
+  width: 328px;
+  padding: 40px 24px 32px;
   background: #fdfdfb;
   color: #16161a;
   font:
-    400 13px/1.75 'Geist Mono',
+    400 16px/24px 'Geist Mono',
     monospace;
   mask:
     conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 15px
@@ -433,19 +464,19 @@ aside {
 }
 .papel .total {
   font-weight: 500;
-  font-size: 17px;
+  font-size: 18px;
 }
 .papel hr {
   border: 0;
   border-top: 1px dashed #8a8a92;
-  margin: 10px 0;
+  margin: 8px 0;
 }
 
 /* Sin conexión */
 #desconectado {
   height: 100%;
   position: relative;
-  padding: 0 clamp(56px, 7vw, 140px);
+  padding: 0 max(56px, min(round(7vw, 8px), 144px), 50vw - 760px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -454,33 +485,39 @@ aside {
   background: #050505;
 }
 #desconectado .boleto {
-  right: 3vw;
+  right: max(3vw, 50vw - 800px);
+  /* En pantallas casi cuadradas se encoge para no tapar el texto ni el botón. */
+  height: min(100%, 900px, calc((97vw - 470px) * 15 / 14));
 }
 #desconectado h1,
-#desconectado p {
+#desconectado p,
+#reintentar {
   position: relative;
 }
 #desconectado h1 {
-  font-size: 46px;
   max-width: 400px;
 }
 #desconectado p {
   color: #b6b6c0;
   font-size: 18px;
-  margin: 16px 0 34px;
+  margin: 16px 0 32px;
   max-width: 340px;
 }
 .oro {
   height: 52px;
-  padding: 0 34px;
+  padding: 0 32px;
   border-radius: 14px;
-  background: linear-gradient(180deg, #f0dcb0, #cda767 55%, #b98f4c);
+  background: linear-gradient(180deg, #f0dcb0, #d3ae70 55%, #c79d5a);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
   color: #1a1206;
   font-weight: 600;
+  font-size: 18px;
 }
 .oro:hover {
   background: linear-gradient(180deg, #fff0cd, #dfbd80 55%, #caa05a);
+}
+.oro:active {
+  background: linear-gradient(180deg, #d9c28f, #c79d5a);
 }
 
 /* Avisos */
@@ -493,26 +530,32 @@ aside {
 }
 #aviso {
   width: 452px;
-  padding: 30px 30px 24px;
+  padding: 32px 32px 24px;
   border-radius: 18px;
   background: #fff;
   box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
 }
 #a-foto {
   display: block;
-  width: calc(100% + 60px);
-  margin: -30px -30px 26px;
+  width: calc(100% + 64px);
+  margin: -32px -32px 24px;
   border-radius: 18px 18px 0 0;
+  height: auto;
   background: #050505;
 }
-#aviso h1 {
-  font-size: 23px;
-  line-height: 1.2;
+#aviso h2 {
+  font:
+    650 28px/1.2 Archivo,
+    'Segoe UI',
+    sans-serif;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
   font-stretch: 108%;
 }
 #aviso p {
   color: #464650;
-  margin: 8px 0 26px;
+  font-size: 18px;
+  margin: 8px 0 24px;
 }
 @media (prefers-reduced-motion: reduce) {
   * {

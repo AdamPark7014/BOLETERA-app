@@ -2,6 +2,19 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba.
 
+## 25-12-2026, 12:00 · Diseño aprobado y revisión con el capataz
+
+- **Adam:** «Si está bien continúa con todo a full porfa que te falta». Se toma como el sí al diseño; no habló de la firma ni
+  de repartir los instaladores.
+- **Corregido:** el instalador no cabía en pantallas chicas con escala grande (ahora baja de escala); el boleto tapaba
+  «Reintentar» en pantallas casi cuadradas; nombres largos de impresora cortados; letra mínima de 16; botones con respuesta
+  al presionar; contenido al centro en monitores anchos.
+- **Capataz (vara `quiosco`, la de Taquilla):** 0 → 7.7 → 9.7 → 10/10 automático en 1024, 1366, 1536, 1920, 2560 y 3440, y
+  revisión a ojo. Después se centró el contenido y se repitió solo en 1536 y 2560 con las tres pantallas tocadas: 10/10. No
+  se corrieron teléfonos: la ventana mide mínimo 1024 x 700. Informes en `C:\dev\datos\capataz\black-ticket-escritorio`.
+- **Probado:** el instalador con `BT_ESCALA` 100, 150, 175 y 200; instalar en otra carpeta sin tocar lo ajeno.
+- **Falta:** una térmica física, que Adam decida la firma y dónde se publican las versiones.
+
 ## 25-12-2026, 01:07 · Prueba en una computadora limpia
 
 - **Hecho:** `.github/workflows/escritorio-windows.yml`, a mano y sin subir los instaladores (el repo es público).

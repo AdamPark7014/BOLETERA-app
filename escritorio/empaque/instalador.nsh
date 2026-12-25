@@ -159,6 +159,11 @@ Function ${UN}btVentana
   System::Call 'user32::GetDpiForSystem() i .r0'
   IntOp $0 $0 * 100
   IntOp $0 $0 / 96
+  ; Para ver otras escalas sin cambiar la de Windows: BT_ESCALA=150.
+  ReadEnvStr $1 BT_ESCALA
+  ${If} $1 != ""
+    StrCpy $0 $1
+  ${EndIf}
   ${If} $0 < 113
     StrCpy $btEscala 100
   ${ElseIf} $0 < 138
@@ -170,8 +175,27 @@ Function ${UN}btVentana
   ${Else}
     StrCpy $btEscala 200
   ${EndIf}
-  ${btPuntos} $btAncho 960
-  ${btPuntos} $btAlto 600
+
+  ; Área libre de la pantalla: x en $1, y en $2, derecha en $5, abajo en $6.
+  System::Call '*(i, i, i, i) p .r9'
+  System::Call 'user32::SystemParametersInfo(i 0x30, i 0, p r9, i 0)'
+  System::Call '*$9(i .r1, i .r2, i .r5, i .r6)'
+  System::Free $9
+  ; En una pantalla chica con escala grande (1366 x 768 al 125 %) la ventana no cabría: baja de escala hasta que quepa.
+  ${Do}
+    ${btPuntos} $btAncho 960
+    ${btPuntos} $btAlto 600
+    IntOp $3 $5 - $1
+    IntOp $4 $6 - $2
+    ${If} $btEscala <= 100
+      ${ExitDo}
+    ${EndIf}
+    ${If} $btAncho <= $3
+    ${AndIf} $btAlto <= $4
+      ${ExitDo}
+    ${EndIf}
+    IntOp $btEscala $btEscala - 25
+  ${Loop}
 
   ; Sin marco de Windows: la ventana es la imagen. Conserva el menú y minimizar para la barra de tareas.
   System::Call 'user32::GetWindowLong(p $HWNDPARENT, i -16) i .r0'
@@ -187,10 +211,6 @@ Function ${UN}btVentana
   SendMessage $HWNDPARENT ${WM_SETTEXT} 0 "STR:${PRODUCT_NAME}"
   SetCtlColors $HWNDPARENT 0xFFFFFF 0x050505
 
-  System::Call '*(i, i, i, i) p .r9'
-  System::Call 'user32::SystemParametersInfo(i 0x30, i 0, p r9, i 0)'
-  System::Call '*$9(i .r1, i .r2, i .r5, i .r6)'
-  System::Free $9
   IntOp $1 $1 + $5
   IntOp $1 $1 - $btAncho
   IntOp $1 $1 / 2

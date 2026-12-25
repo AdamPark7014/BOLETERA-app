@@ -63,4 +63,16 @@ jobs:
             for ($i = 0; $i -lt 30 -and (Test-Path $carpeta); $i++) { Start-Sleep 1 }
             if (Test-Path $carpeta) { throw "Quedaron restos de $($p[0])" }
             "$($p[0]): instala y desinstala sin restos"
+
+            # En otra carpeta, junto a un archivo ajeno que no debe tocarse.
+            $otra = "$env:RUNNER_TEMP\otra carpeta"
+            New-Item -ItemType Directory -Force $otra | Out-Null
+            Set-Content "$otra\ajeno.txt" 'no borrar'
+            $carpeta = "$otra\Black Ticket $($p[1])"
+            Start-Process $instalador.FullName "/S /D=$carpeta" -Wait
+            if (!(Test-Path "$carpeta\Black Ticket $($p[1]).exe")) { throw "No respetó la otra carpeta" }
+            Start-Process "$carpeta\Uninstall Black Ticket $($p[1]).exe" '/currentuser /S' -Wait
+            for ($i = 0; $i -lt 30 -and (Test-Path $carpeta); $i++) { Start-Sleep 1 }
+            if ((Test-Path $carpeta) -or !(Test-Path "$otra\ajeno.txt")) { throw "Desinstaló mal en la otra carpeta" }
+            "$($p[0]): otra carpeta, bien"
           }
