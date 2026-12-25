@@ -382,6 +382,10 @@ final class TaquillaCaja {
             } catch {
                 if esCancelacion(error) { break }
                 switch TaquillaFallaDeEnvio.de(error) {
+                case .sinConfirmar where venta.conflicto?.tipo == .enProceso:
+                    // Ya estaba «en proceso»: un 5xx en su reintento no es otra respuesta del servidor. Sigue igual y espera su
+                    // turno contado desde ESE envío (no suma reintentos ni reinicia los 30 s).
+                    cola.marcarIntento(clientSaleId: venta.clientSaleId)
                 case .sinConfirmar(let motivo):
                     // 5xx, tiempo agotado, corte a medio envío: no se sabe si llegó → «en proceso», misma clave, en «Por revisar».
                     cola.marcarConflicto(
