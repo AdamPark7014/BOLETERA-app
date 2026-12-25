@@ -25,6 +25,8 @@ import { SeasonService } from '../season/season.service';
 const url = process.env.HOLD_CLAIM_DB_URL;
 const suite = url && /_test(\?|$)/.test(url) ? describe : describe.skip;
 
+jest.setTimeout(40_000);
+
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'j'.repeat(64);
 process.env.TICKET_QR_SECRET = process.env.TICKET_QR_SECRET || 'q'.repeat(64);
 
