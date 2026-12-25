@@ -91,6 +91,10 @@ test('portada → buscar → evento → fecha → zona → asiento → resumen, 
 
   // La foto de la portada, si el API dice dónde está la cara.
   const m = await medirFotoPrincipal(page);
+  // Un carril que se escapa de su recorte ensancha la página entera en el teléfono.
+  expect(await page.evaluate(() => innerWidth), 'la portada es más ancha que el teléfono').toBe(
+    page.viewportSize()!.width
+  );
   if (m?.telFy) {
     const p = puntoEnPantalla(m, { x: 0.5, y: Number(m.telFy) });
     expect(p.y, 'el buscador tapa la cara de la portada').toBeGreaterThan(m.buscadorAbajo);
