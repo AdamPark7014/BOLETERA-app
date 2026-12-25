@@ -32,6 +32,53 @@ final class PuertaTransferidoTests: XCTestCase {
         return nil
     }
 
+    @MainActor
+    func testAlBajarUnaListaNuevaNoSeOlvidaLoQueEllaNoRefleja() async throws {
+        let carpeta = FileManager.default.temporaryDirectory
+            .appendingPathComponent("puerta-registro-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: carpeta) }
+        let almacen = AlmacenSinRed(carpeta: carpeta)
+        [
+            EscaneoLocal(ms: ahora - 60_000, ticketId: "sinComprobar", modo: .entrada),
+            EscaneoLocal(ms: ahora - 50_000, ticketId: "aMano", modo: .entrada, manual: true),
+            EscaneoLocal(ms: ahora - 40_000, ticketId: "yaEnLista", modo: .entrada, comprobado: true),
+            EscaneoLocal(ms: ahora - 35_000, ticketId: "reactivado", modo: .entrada, comprobado: true),
+            EscaneoLocal(ms: ahora - 30_000, ticketId: "salio", modo: .salida, comprobado: true),
+            EscaneoLocal(ms: ahora + 1_000, ticketId: "mientrasBajaba", modo: .entrada, comprobado: true),
+        ].forEach { (e: EscaneoLocal) in almacen.anotarSoloRegistro(e) }
+        let entradas = [
+            EntradaManifiesto(id: "sinComprobar", usado: false, huella: "a"),
+            EntradaManifiesto(id: "aMano", usado: false, huella: "b"),
+            EntradaManifiesto(id: "yaEnLista", usado: true, huella: "c"),
+            EntradaManifiesto(id: "reactivado", usado: false, huella: "d"),
+            EntradaManifiesto(id: "salio", usado: true, huella: "e"),
+            EntradaManifiesto(id: "mientrasBajaba", usado: false, huella: "f"),
+        ]
+        let motor = MotorSinRedPuerta(eventId: "ev1", almacen: almacen)
+        let meta = MetaManifiesto(
+            eventId: "ev1", emitido: nil, descargadoMs: ahora + 2_000, total: entradas.count, completo: true,
+            clavesVencenMs: nil
+        )
+        try await motor.instalarLista(entradas, meta: meta, inicioDescargaMs: ahora)
+
+        XCTAssertEqual(almacen.registro().map { $0.ticketId }, ["sinComprobar", "aMano", "salio", "mientrasBajaba"])
+        func repetido(_ id: String) throws -> String? {
+            let texto = "{\"v\":2,\"t\":\"\(id)\",\"e\":\"ev1\",\"s\":\"v2.x\"}"
+            return titulo(try XCTUnwrap(motor.validar(texto, modo: .entrada, ahoraMs: ahora + 3_000, puertaId: "z1")))
+        }
+        XCTAssertEqual(try repetido("sinComprobar"), "REVISA")
+        XCTAssertEqual(try repetido("aMano"), "YA SE DEJÓ PASAR A MANO")
+        XCTAssertEqual(try repetido("yaEnLista"), "YA ENTRÓ")
+        XCTAssertEqual(try repetido("mientrasBajaba"), "YA ENTRÓ")
+
+        // La puerta elegida viaja con lo hecho sin red.
+        let pasado = try XCTUnwrap(
+            motor.dejarPasar(ticketId: "reactivado", firma: nil, ahoraMs: ahora + 4_000, puertaId: "z1")
+        )
+        XCTAssertEqual(pasado.escaneo?.zoneId, "z1")
+    }
+
     func testElQrDelDuenoAnteriorNoEntraConClaveNiSinElla() throws {
         for vigente in [nueva, nil] as [String?] {
             let r = try validador(vigente).validar(qr(vieja), modo: .entrada, ahoraMs: ahora)

@@ -519,7 +519,9 @@ final class PuertaModelo {
             Task { await self.vencerClaves(motor) }
             return nil
         }
-        guard let resultado = motor.validar(texto, modo: modo, ahoraMs: PuertaSinRed.ahoraMs()) else { return nil }
+        guard let resultado = motor.validar(
+            texto, modo: modo, ahoraMs: PuertaSinRed.ahoraMs(), puertaId: puertaElegidaId
+        ) else { return nil }
         if let escaneo = resultado.escaneo { encolado(escaneo) }
         return resultado
     }
@@ -600,7 +602,9 @@ final class PuertaModelo {
         if ajustaAforo { registrarEntradaDeshacible(nuevo, idDelQr: idDelBoleto, origen: origen) }
         if ajustaAforo, origen == .servidor, case .pase(let accion, _) = resultado,
            let id = boletoDelPase(resultado, idDelQr: idDelBoleto) {
-            motor?.anotarEnLinea(ticketId: id, accion: accion, ahoraMs: PuertaSinRed.ahoraMs())
+            motor?.anotarEnLinea(
+                ticketId: id, accion: accion, ahoraMs: PuertaSinRed.ahoraMs(), puertaId: puertaElegidaId
+            )
         }
         if ajustaAforo { guardarCifras() }
         retroalimentar(nuevo)
@@ -629,7 +633,9 @@ final class PuertaModelo {
         switch decision {
         case .sinRed(let ticketId, let firma):
             guard let motor = motor, motor.eventId == evento,
-                  let local = motor.dejarPasar(ticketId: ticketId, firma: firma, ahoraMs: PuertaSinRed.ahoraMs()) else { return }
+                  let local = motor.dejarPasar(
+                      ticketId: ticketId, firma: firma, ahoraMs: PuertaSinRed.ahoraMs(), puertaId: puertaElegidaId
+                  ) else { return }
             if let escaneo = local.escaneo { encolado(escaneo) }
             idDeLecturaEnCurso = ticketId
             mostrar(
@@ -1074,6 +1080,7 @@ final class PuertaModelo {
         // Lo escaneado sin señal debe haber llegado al servidor antes de reemplazar la lista.
         if pendientes > 0 { return }
         lista = .descargando(cargados: 0)
+        let inicioDescarga = PuertaSinRed.ahoraMs()
         do {
             var todas: [EntradaManifiesto] = []
             var clavesDePaginas: [ClavesManifiesto?] = []
@@ -1111,7 +1118,7 @@ final class PuertaModelo {
                 sinClavesMotivo: decision.guardar ? nil : decision.motivo
             )
             if motor !== delMotor || eventoId != evento { return }
-            try await delMotor.instalarLista(entradas, meta: meta)
+            try await delMotor.instalarLista(entradas, meta: meta, inicioDescargaMs: inicioDescarga)
             if motor === delMotor {
                 lista = .lista(meta)
                 vigilarVencimiento(delMotor)

@@ -312,6 +312,20 @@ enum MotivoBorrado: Equatable, Sendable {
 // MARK: Contratos con el API (lectura y cuerpos)
 
 enum PuertaSinRed {
+    /// Lo del registro que una lista nueva todavía no refleja y por eso no se olvida: las salidas (la lista solo dice
+    /// usado o no), lo que entró sin comprobar o a mano (no queda usado en el servidor) y lo admitido mientras bajaba.
+    static func registroQueSigueValiendo(
+        _ registro: [EscaneoLocal], lista: [String: EntradaManifiesto], inicioDescargaMs: Int64
+    ) -> [EscaneoLocal] {
+        var ultimo: [String: EscaneoLocal] = [:]
+        for e in registro { ultimo[e.ticketId] = e }
+        let siguen = Set(ultimo.values.filter { (e: EscaneoLocal) -> Bool in
+            guard let boleto = lista[e.ticketId] else { return false }
+            return e.modo == .salida || (!boleto.usado && (!e.comprobado || e.ms >= inicioDescargaMs))
+        }.map { (e: EscaneoLocal) -> String in e.ticketId })
+        return registro.filter { siguen.contains($0.ticketId) }
+    }
+
     /// El servidor exige lotes de máximo 500 escaneos por llamada.
     static let loteMaximo = 500
     /// Una lista de menos de 20 minutos no se vuelve a bajar al cambiar de pestaña o de señal.
@@ -551,7 +565,9 @@ final class ValidadorLocal {
         }
     }
 
-    func validar(_ texto: String, modo: ModoPuerta, ahoraMs: Int64) -> ValidacionLocal {
+    /// `puertaId` es la puerta elegida: queda anotada en el escaneo y viaja al servidor al sincronizar.
+    func validar(_ texto: String, modo: ModoPuerta, ahoraMs: Int64, puertaId: String? = nil) -> ValidacionLocal {
+        let puerta = puertaId ?? zoneId
         guard let qr = PuertaSinRed.leerQr(texto) else {
             return ValidacionLocal(
                 resultado: .aviso(AvisoPuerta(
@@ -658,7 +674,7 @@ final class ValidadorLocal {
                 )
             }
             let escaneo = EscaneoLocal(
-                ms: ahoraMs, ticketId: qr.ticketId, modo: .entrada, zoneId: zoneId, firma: firmaDelQr,
+                ms: ahoraMs, ticketId: qr.ticketId, modo: .entrada, zoneId: puerta, firma: firmaDelQr,
                 comprobado: firmaVerificada
             )
             ultimo[qr.ticketId] = escaneo
@@ -677,7 +693,7 @@ final class ValidadorLocal {
                 )
             }
             let escaneo = EscaneoLocal(
-                ms: ahoraMs, ticketId: qr.ticketId, modo: .salida, zoneId: zoneId, firma: firmaDelQr,
+                ms: ahoraMs, ticketId: qr.ticketId, modo: .salida, zoneId: puerta, firma: firmaDelQr,
                 comprobado: firmaVerificada
             )
             ultimo[qr.ticketId] = escaneo
@@ -721,8 +737,10 @@ final class ValidadorLocal {
     }
 
     /// «Dejar pasar a mano», ya confirmado: queda anotado con hora y puerta; el nombre lo pone la sesión al sincronizar.
-    func dejarPasar(ticketId: String, firma: String?, ahoraMs: Int64) -> ValidacionLocal {
-        let escaneo = EscaneoLocal(ms: ahoraMs, ticketId: ticketId, modo: .entrada, zoneId: zoneId, firma: firma, manual: true)
+    func dejarPasar(ticketId: String, firma: String?, ahoraMs: Int64, puertaId: String? = nil) -> ValidacionLocal {
+        let escaneo = EscaneoLocal(
+            ms: ahoraMs, ticketId: ticketId, modo: .entrada, zoneId: puertaId ?? zoneId, firma: firma, manual: true
+        )
         ultimo[ticketId] = escaneo
         return ValidacionLocal(
             resultado: .pase(.entrada, boletoSinDatos(ticketId)),
@@ -1045,7 +1063,15 @@ final class AlmacenSinRed: @unchecked Sendable {
         }
     }
 
-    /// Tras una lista nueva y una cola vacía, lo escaneado antes ya está en la lista.
+    func reemplazarRegistro(_ lineas: [EscaneoLocal]) {
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        quitarSiExiste("registro.log")
+        if !lineas.isEmpty {
+            agregar(lineas.map { (e: EscaneoLocal) -> String in e.enLinea() + "\n" }.joined(), a: "registro.log")
+        }
+    }
+
     func reiniciarRegistro() {
         AlmacenSinRed.candado.lock()
         defer { AlmacenSinRed.candado.unlock() }
@@ -1316,10 +1342,12 @@ final class MotorSinRedPuerta {
         )
     }
 
-    /// Guarda una lista recién descargada y empieza a validar con ella. Solo se llama con la cola vacía: lo escaneado
-    /// antes ya está en la lista nueva, así que el registro se reinicia. Si la meta no trae claves, la lista anterior
+    /// Guarda una lista recién descargada y empieza a validar con ella. Solo se llama con la cola vacía; del registro
+    /// se conserva lo que la lista todavía no refleja. Si la meta no trae claves, la lista anterior
     /// (que pudo traerlas) se borra y ninguna entrada conserva la suya.
-    func instalarLista(_ entradas: [EntradaManifiesto], meta nueva: MetaManifiesto) async throws {
+    func instalarLista(
+        _ entradas: [EntradaManifiesto], meta nueva: MetaManifiesto, inicioDescargaMs: Int64? = nil
+    ) async throws {
         let almacen = self.almacen
         let utiles: [EntradaManifiesto]
         if nueva.conClaves {
@@ -1327,15 +1355,25 @@ final class MotorSinRedPuerta {
         } else {
             utiles = entradas.map { (e: EntradaManifiesto) -> EntradaManifiesto in e.sinClave() }
         }
-        try await Task.detached(priority: .utility) { () throws -> Void in
+        // El registro se lee antes de borrar: una descarga sin claves se lo lleva si no hay cola.
+        let antes = try await Task.detached(priority: .utility) { () throws -> [EscaneoLocal] in
+            let previo = almacen.registro()
             if !nueva.conClaves { almacen.borrar(.descargaSinClaves) }
             try almacen.guardarLista(utiles, meta: nueva)
-            almacen.reiniciarRegistro()
+            return previo
         }.value
         var mapa: [String: EntradaManifiesto] = [:]
         mapa.reserveCapacity(utiles.count)
         for e in utiles { mapa[e.id] = e }
-        validador = ValidadorLocal(eventId: eventId, lista: mapa, zoneId: zoneId)
+        // De aquí al final no se suspende: nada se anota entre leer y reescribir el registro.
+        let todas = antes + almacen.registro().filter { !antes.contains($0) }
+        let siguen = PuertaSinRed.registroQueSigueValiendo(
+            todas, lista: mapa, inicioDescargaMs: inicioDescargaMs ?? nueva.descargadoMs
+        )
+        almacen.reemplazarRegistro(siguen)
+        let v = ValidadorLocal(eventId: eventId, lista: mapa, zoneId: zoneId)
+        v.aplicar(siguen)
+        validador = v
         meta = nueva
     }
 
@@ -1346,17 +1384,17 @@ final class MotorSinRedPuerta {
     }
 
     /// Valida con la lista del teléfono y, si el boleto pasó, lo deja en la cola. `nil` si todavía no hay lista.
-    func validar(_ texto: String, modo: ModoPuerta, ahoraMs: Int64) -> ValidacionLocal? {
+    func validar(_ texto: String, modo: ModoPuerta, ahoraMs: Int64, puertaId: String? = nil) -> ValidacionLocal? {
         guard let v = validador else { return nil }
-        let resultado = v.validar(texto, modo: modo, ahoraMs: ahoraMs)
+        let resultado = v.validar(texto, modo: modo, ahoraMs: ahoraMs, puertaId: puertaId)
         if let escaneo = resultado.escaneo { almacen.anotar(escaneo) }
         return resultado
     }
 
     /// Lo que el servidor comprobó con señal queda anotado: si se cae la red, su repetido es «YA ENTRÓ».
-    func anotarEnLinea(ticketId: String, accion: AccionPuerta, ahoraMs: Int64) {
+    func anotarEnLinea(ticketId: String, accion: AccionPuerta, ahoraMs: Int64, puertaId: String? = nil) {
         guard let v = validador else { return }
-        let escaneo = EscaneoLocal.conSenal(ticketId: ticketId, accion: accion, ms: ahoraMs)
+        let escaneo = EscaneoLocal.conSenal(ticketId: ticketId, accion: accion, ms: ahoraMs, zoneId: puertaId ?? zoneId)
         almacen.anotarSoloRegistro(escaneo)
         v.aplicar([escaneo])
     }
@@ -1368,9 +1406,9 @@ final class MotorSinRedPuerta {
     }
 
     /// Lo que el personal dejó pasar a mano queda en la cola como cualquier otro pase. `nil` si ya no hay lista.
-    func dejarPasar(ticketId: String, firma: String?, ahoraMs: Int64) -> ValidacionLocal? {
+    func dejarPasar(ticketId: String, firma: String?, ahoraMs: Int64, puertaId: String? = nil) -> ValidacionLocal? {
         guard let v = validador else { return nil }
-        let resultado = v.dejarPasar(ticketId: ticketId, firma: firma, ahoraMs: ahoraMs)
+        let resultado = v.dejarPasar(ticketId: ticketId, firma: firma, ahoraMs: ahoraMs, puertaId: puertaId)
         if let escaneo = resultado.escaneo { almacen.anotar(escaneo) }
         return resultado
     }
