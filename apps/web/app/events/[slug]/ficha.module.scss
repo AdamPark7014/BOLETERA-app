@@ -693,6 +693,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
   min-height: 44px;
   margin-left: auto;
   padding: 0 20px;
@@ -903,7 +904,7 @@
 .recintoDatos {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px clamp(24px, 3vw, 48px);
+  gap: 16px clamp(24px, 3vw, 48px);
 
   dt {
     color: rgb(255 255 255 / 66%);
@@ -924,6 +925,11 @@
   max-width: 22ch;
   font: 600 18px / 1.3 var(--tv-f-u) !important;
   letter-spacing: 0 !important;
+}
+
+.recintoBotones > a,
+.recintoBotones > button {
+  gap: 8px;
 }
 
 // ------------------------------------------------------------------ lo que conviene saber
@@ -1507,19 +1513,62 @@
     display: flex;
   }
 
+  // En el teléfono la tarjeta del recinto no pasa de un tercio de la pantalla.
   .recinto {
-    padding: 24px 20px;
+    gap: 16px;
+    padding: 20px 16px 16px;
+  }
+
+  .recintoKick {
+    margin-bottom: 8px;
   }
 
   .recintoNombre {
-    font-size: 32px;
+    font-size: 24px;
   }
 
-  // Uno debajo del otro y a todo lo ancho («Cómo llegar», «Explorar en 3D», «Ver recinto»): de anchos distintos se veían desparejos.
+  .recintoDir {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+
+  // «Cómo llegar» y «Explorar en 3D» del mismo ancho en un renglón (en los más angostos, uno debajo del otro);
+  // «Ver recinto» debajo, a todo lo ancho.
+  .recintoBotones {
+    gap: 8px;
+    margin-top: 16px;
+  }
+
   .recintoBotones > a,
   .recintoBotones > button {
-    flex: 1 1 100%;
+    flex: 1 1 136px;
     justify-content: center;
+    padding-inline: 8px;
+    font-size: 14px;
+
+    // El icono del módulo, a 24 (su caja es un `span` con la medida en línea).
+    > span {
+      width: 24px !important;
+      height: 24px !important;
+
+      img {
+        width: 24px;
+        height: 24px;
+      }
+    }
+  }
+
+  .recintoBotones > .recintoEnlace {
+    flex-basis: 100%;
+  }
+
+  .recintoDatos {
+    gap: 8px 32px;
+
+    dd {
+      margin-top: 4px;
+      font-size: 24px;
+    }
   }
 
   .saberCard {
@@ -1560,7 +1609,7 @@
 
   .barraIn {
     gap: 16px;
-    padding: 14px 16px max(14px, env(safe-area-inset-bottom));
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
     border-radius: 24px 24px 0 0;
   }
 
@@ -1627,7 +1676,7 @@
     justify-content: space-between;
     gap: 8px 16px;
     padding-top: clamp(24px, 2.6vw, 36px);
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
 
   .dkTitulo {
@@ -1719,7 +1768,7 @@
 .vistaAcc {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin-left: auto;
 }
 
