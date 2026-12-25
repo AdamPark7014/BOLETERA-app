@@ -128,7 +128,8 @@ export function AdminFrame({ children }: { children: ReactNode }) {
       ? '/access-control'
       : '/scanner'
     : null;
-  const canExport = hasCapability(role, 'reports.view');
+  // Descargar ventas trae correos de compradores: solo quien administra (Reportes sigue en el menú de los demás).
+  const canExport = role === 'ADMIN' || role === 'SUPER_ADMIN';
 
   useEffect(() => {
     if (pathname !== '/dashboard' || !role) return;

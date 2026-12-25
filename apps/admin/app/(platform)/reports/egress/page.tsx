@@ -93,7 +93,7 @@ function EgressBody() {
   const [exportError, setExportError] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
   const token = session.token;
-  const canSee = hasCapability(session.role, 'reports.view');
+  const canSee = hasCapability(session.role, 'safety.view');
 
   useEffect(() => {
     if (!token || !canSee) {
