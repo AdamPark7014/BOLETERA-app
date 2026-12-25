@@ -115,6 +115,16 @@ function extractTicketId(raw: string): string | undefined {
   }
 }
 
+/** La firma del QR: con ella el servidor sabe, al sincronizar, que era el dueño de un boleto regalado o vendido. */
+function extractSignature(raw: string): string | undefined {
+  try {
+    const parsed = JSON.parse(raw.trim()) as { s?: unknown };
+    return typeof parsed.s === 'string' && parsed.s.length <= 64 ? parsed.s : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function scanBody(raw: string) {
   const trimmed = raw.trim();
   return trimmed.startsWith('{') ? { qrPayload: trimmed } : { ticketCode: trimmed };
@@ -308,6 +318,7 @@ function ScannerBody() {
               ticketId: i.ticketId,
               scannedAt: i.at,
               zoneId: i.zoneId || undefined,
+              signature: extractSignature(i.raw),
             })),
           }),
         });

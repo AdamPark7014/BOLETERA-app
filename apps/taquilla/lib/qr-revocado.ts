@@ -1,23 +1,27 @@
 /**
- * Boleto regalado o vendido: la lista de puerta trae en `rk` sus claves que ya no abren. Sin red, con ellas se reconoce
- * el QR de quien lo dio. Mismo cálculo que el servidor (`access.revoked-keys.ts`): ventanas de 15 s, una hora hacia
- * atrás (capturas) y dos minutos adelante. Las claves no sirven para entrar, solo para rechazar.
+ * Boleto regalado o vendido: la lista de puerta trae en `rk` sus claves que ya no abren. Sin red, de ese boleto no pasa
+ * un QR sin firma ni uno firmado con una de ellas (mismo cálculo que el servidor, `access.revoked-keys.ts`: ventanas de
+ * 15 s, un día hacia atrás por las capturas y dos minutos adelante). Las claves no sirven para entrar, solo para rechazar.
  */
 const ROTATION_SECONDS = 15;
-const WINDOWS_BACK = 240;
+const WINDOWS_BACK = 5760;
 const WINDOWS_AHEAD = 8;
 const SIGNATURE_HEX_LENGTH = 32;
+/** La forma de la firma que pone la app del comprador. */
+const FIRMA_V2 = /^v2\.[0-9a-f]{32}$/;
 
-export async function firmadoConClaveRevocada(
+export async function qrDeDuenoAnterior(
   ticketId: string,
   eventId: string,
   signature: string | undefined,
   keys: string[] | undefined,
   atMs: number
 ): Promise<boolean> {
-  const given = signature?.startsWith('v2.') ? signature.slice(3) : signature;
+  if (!keys?.length) return false;
+  if (!signature || !FIRMA_V2.test(signature)) return true;
+  const given = signature.slice(3);
   const subtle = globalThis.crypto?.subtle;
-  if (!given || given.length !== SIGNATURE_HEX_LENGTH || !keys?.length || !subtle) return false;
+  if (!subtle) return false;
 
   const center = Math.floor(atMs / (ROTATION_SECONDS * 1000));
   const encoder = new TextEncoder();
@@ -27,7 +31,8 @@ export async function firmadoConClaveRevocada(
     const key = await subtle.importKey('raw', bytes, { name: 'HMAC', hash: 'SHA-256' }, false, [
       'sign',
     ]);
-    for (let w = center - WINDOWS_BACK; w <= center + WINDOWS_AHEAD; w += 1) {
+    // De la más nueva hacia atrás: las capturas suelen ser recientes.
+    for (let w = center + WINDOWS_AHEAD; w >= center - WINDOWS_BACK; w -= 1) {
       const mac = await subtle.sign('HMAC', key, encoder.encode(`v2:${ticketId}:${eventId}:${w}`));
       const expected = Array.from(new Uint8Array(mac, 0, SIGNATURE_HEX_LENGTH / 2), (b) =>
         b.toString(16).padStart(2, '0')

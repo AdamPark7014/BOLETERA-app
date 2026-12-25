@@ -19,7 +19,7 @@ import {
   recordLocalScan,
   type ManifestMeta,
 } from '@/lib/manifest';
-import { firmadoConClaveRevocada } from '@/lib/qr-revocado';
+import { qrDeDuenoAnterior } from '@/lib/qr-revocado';
 import {
   clearConflicts,
   enqueueScan,
@@ -317,9 +317,7 @@ export default function AccesoPage() {
       }
 
       // El QR de quien regaló o vendió el boleto. No se anota como pasada: quien lo recibió todavía tiene que entrar.
-      if (
-        await firmadoConClaveRevocada(qr.ticketId, qr.eventId, qr.signature, entry.rk, Date.now())
-      ) {
+      if (await qrDeDuenoAnterior(qr.ticketId, qr.eventId, qr.signature, entry.rk, Date.now())) {
         pushOutcome({
           verdict: 'INVALID',
           title: 'BOLETO TRANSFERIDO',
