@@ -6,8 +6,8 @@ import Foundation
 
 enum AdminTabletaV4 {
 
-    /// Apagado hasta que Adam vea las capturas del iPad (25-12-2026): con `false` el riel y las pestañas son los de antes.
-    static let activo: Bool = false
+    /// Encendido con el sí de Adam (25-12-2026, «Sí, progámalas todas»). Con `false` vuelven el riel y las pestañas de antes.
+    static let activo: Bool = true
 
     /// Cómo se acomoda una pestaña.
     enum Modo: Equatable {

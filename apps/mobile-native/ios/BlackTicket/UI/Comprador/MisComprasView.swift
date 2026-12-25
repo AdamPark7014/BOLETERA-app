@@ -1,17 +1,20 @@
 import SwiftUI
 
-/// «Mis compras»: las compras de la cuenta con su estado, el recibo, los reembolsos y la factura (`GET orders/mine`).
-/// Gemelo de `ui/comprador/MisComprasScreen.kt` (Android). La regla de negocio vive en el API; aquí solo se arma la pantalla.
+/// «Mis compras» (lámina 149): arriba solo lo que pide algo, luego «En curso» y el «Historial» (`GET orders/mine`).
+/// Gemelo de `ui/v4/V4MisCompras.kt` (Android). La regla de negocio vive en el API; aquí solo se arma la pantalla.
 ///
-/// No lleva su propio `NavigationStack`: la empuja el Perfil. La lista separa lo que sigue vivo («En curso») de lo demás
-/// («Historial»); tocar una compra abre su detalle.
+/// No lleva su propio `NavigationStack`: la empuja el Perfil. Tocar una compra abre su recibo.
 @MainActor
 @Observable
 final class MisComprasModelo {
     var estado: EstadoCarga<[Compra]> = .inicial
+    /// Imagen, desglose y lugares de cada compra, por folio (vienen en la misma respuesta de la lista).
+    var extras: [String: ExtraDeCompra] = [:]
     /// «Ahora» se toma al cargar la lista: decide qué compras sin pagar siguen apartadas.
     var ahora = Date()
     var recargando = false
+    /// El último refresco no tuvo señal y se sigue viendo lo de antes.
+    var sinSenalAlRefrescar = false
 
     func cargar(_ cuenta: ApiCuenta) async {
         guard !recargando else { return }
@@ -21,12 +24,18 @@ final class MisComprasModelo {
         let habia: [Compra]? = estado.valor
         if habia == nil { estado = .cargando }
         do {
-            let lista: [Compra] = try await cuenta.compras()
+            let datos: Data = try await cuenta.api.get("orders/mine")
+            extras = ExtraDeCompraParser.extras(datos)
             ahora = Date()
-            estado = .listo(lista)
+            sinSenalAlRefrescar = false
+            estado = .listo(ComprasParser.compras(datos))
         } catch {
             if esCancelacion(error) { return }
-            if habia == nil { estado = .desde(error) }
+            if habia == nil {
+                estado = .desde(error)
+            } else {
+                sinSenalAlRefrescar = (error as? ApiError)?.esSinSenal ?? false
+            }
         }
     }
 
@@ -35,35 +44,17 @@ final class MisComprasModelo {
     }
 }
 
-/// El color de cada estado: ninguno es gris; la palabra va escrita siempre (el color solo apoya).
-extension EstadoDeCompra {
-    func color(_ piel: Piel) -> Color {
-        switch self {
-        case .pagada: return piel.exito
-        case .porPagar, .vencida: return piel.aviso
-        case .fallida: return piel.peligro
-        case .cancelada: return ColorModulo.morado
-        case .reembolsoEnCurso: return ColorModulo.azul
-        case .reembolsada: return ColorModulo.turquesa
-        }
-    }
-
-    var icono: String {
-        switch self {
-        case .pagada: return "ph_check_circle"
-        case .porPagar: return "ph_clock"
-        case .vencida: return "ph_hourglass"
-        case .fallida: return "ph_warning_circle"
-        case .cancelada: return "ph_x_circle"
-        case .reembolsoEnCurso: return "ph_arrow_counter_clockwise"
-        case .reembolsada: return "ph_arrow_circle_down"
-        }
-    }
+/// La cuenta para un reembolso que se pide desde el aviso de arriba.
+struct CuentaPorDar: Identifiable {
+    let folio: String
+    let reembolsoId: String
+    var id: String { folio + "-" + reembolsoId }
 }
 
 @MainActor
 struct MisComprasView: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
 
     /// Lleva a la pestaña de boletos y cierra Mis compras (lo decide quien la empujó).
@@ -71,57 +62,51 @@ struct MisComprasView: View {
 
     @State private var modelo = MisComprasModelo()
     @State private var abierta: String?
+    @State private var porDar: CuentaPorDar?
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Esp.m) {
-                EncabezadoPantalla(titulo: "Mis compras", subtitulo: subtitulo)
+            VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                V4CuentaEncabezado(titulo: "Mis compras", subtitulo: "Recibos, reembolsos y facturas") { cerrar() }
                 contenido
             }
-            .padding(.horizontal, Esp.margen)
-            .padding(.top, Esp.mini)
-            .padding(.bottom, Esp.xl)
+            .padding(.horizontal, V4Espacio.margen)
+            .padding(.top, V4Espacio.s2)
+            .padding(.bottom, V4Espacio.s8)
             .compradorAnchoLegible(Adaptable.anchoForma)
         }
-        .scrollIndicators(.hidden)
         .refreshable { await modelo.cargar(sesion.cuenta) }
-        .background(piel.fondo.ignoresSafeArea())
-        .ocultaBarraInferior()
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(piel.fondo, for: .navigationBar)
-        .toolbarColorScheme(piel.esquema, for: .navigationBar)
+        .paginaDeCuentaV4()
         .task { await modelo.cargar(sesion.cuenta) }
         .navigationDestination(item: $abierta) { (folio: String) in
             CompraDetalleView(modelo: modelo, folio: folio, alVerBoletos: alVerBoletos)
         }
-    }
-
-    private var subtitulo: String? {
-        guard let n = modelo.estado.valor?.count, n > 0 else { return nil }
-        return n == 1 ? "1 compra" : "\(n) compras"
+        .sheet(item: $porDar) { (pedido: CuentaPorDar) in
+            hojaDeCuenta(pedido)
+        }
     }
 
     @ViewBuilder
     private var contenido: some View {
         switch modelo.estado {
         case .inicial, .cargando:
-            EsqueletoLista(filas: 4, alto: 76)
+            V4EsqueletoLista(filas: 4, alto: 112)
                 .accessibilityLabel("Cargando tus compras")
+                .padding(.top, V4Espacio.s2)
         case .fallo(let mensaje, let sinSenal):
-            EstadoErrorView(mensaje: mensaje, sinSenal: sinSenal) {
+            V4EstadoError(mensaje: mensaje, sinSenal: sinSenal) {
                 Task { await modelo.cargar(sesion.cuenta) }
             }
         case .listo(let lista):
             if lista.isEmpty {
-                EstadoVacioView(
-                    icono: "ph_receipt",
+                V4CuentaVacio(
+                    clave: "compras", glifo: "receipt", color: V4Modulos.violeta,
                     titulo: "Aún no tienes compras",
                     detalle: "Cuando compres boletos, aquí verás el recibo, el estado del pago, los reembolsos y podrás pedir tu factura.",
-                    color: BtAccion.marca,
                     accionTitulo: "Ver mis boletos",
                     accion: alVerBoletos
                 )
+                .padding(.top, V4Espacio.s10 * 2)
             } else {
                 listaDe(lista)
             }
@@ -129,97 +114,168 @@ struct MisComprasView: View {
     }
 
     private func listaDe(_ lista: [Compra]) -> some View {
-        let vigentes: [Compra] = lista.filter { $0.esVigente(ahora: modelo.ahora) }
-        let resto: [Compra] = lista.filter { !$0.esVigente(ahora: modelo.ahora) }
-        return VStack(alignment: .leading, spacing: Esp.s) {
-            if !vigentes.isEmpty {
-                etiqueta("En curso")
-                ForEach(vigentes) { (c: Compra) in fila(c) }
+        let ahora: Date = modelo.ahora
+        let pendientes: [PendienteDeCompra] = CuentaMaqueta.pendientes(lista, ahora: ahora)
+        let vivas: [Compra] = lista.filter { CuentaMaqueta.enCurso($0, ahora: ahora) }
+        let historial: [Compra] = lista.filter { !CuentaMaqueta.enCurso($0, ahora: ahora) }
+        return LazyVStack(alignment: .leading, spacing: V4Espacio.s3) {
+            if modelo.sinSenalAlRefrescar {
+                V4LineaSinSenal(texto: "Sin señal: ves lo último que se cargó.")
             }
-            if !resto.isEmpty {
-                etiqueta(vigentes.isEmpty ? "Compras" : "Historial")
-                    .padding(.top, vigentes.isEmpty ? 0 : Esp.m)
-                ForEach(resto) { (c: Compra) in fila(c) }
+            ForEach(pendientes) { (p: PendienteDeCompra) in
+                aviso(p)
+            }
+            if !vivas.isEmpty {
+                V4CuentaSeccion(titulo: "En curso").padding(.top, V4Espacio.s4)
+                ForEach(vivas) { (c: Compra) in fila(c) }
+            }
+            if !historial.isEmpty {
+                V4CuentaSeccion(titulo: "Historial").padding(.top, V4Espacio.s4)
+                ForEach(historial) { (c: Compra) in fila(c) }
+            }
+        }
+        .padding(.top, V4Espacio.s2)
+    }
+
+    // MARK: Lo que pide algo
+
+    private func aviso(_ p: PendienteDeCompra) -> some View {
+        let c: V4Colores = piel.v4
+        let esPago: Bool = p.accion == .terminarPago
+        return HStack(alignment: .top, spacing: V4Espacio.s3) {
+            ZStack {
+                Circle().fill(c.warn)
+                Text("!")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(c.oscuro ? Color.black : Color.white)
+            }
+            .frame(width: 24, height: 24)
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(p.titulo)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(p.detalle)
+                    .font(V4Rol.etiqueta.font)
+                    .foregroundStyle(c.tx)
+                    .fixedSize(horizontal: false, vertical: true)
+                V4Boton(
+                    titulo: esPago ? "Terminar mi pago" : "Dar mi cuenta",
+                    glifo: esPago ? "credit-card" : "bank",
+                    estilo: .tonal,
+                    alto: V4Espacio.toqueMinimo
+                ) {
+                    atender(p)
+                }
+                .padding(.top, 6)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, V4Espacio.s4)
+        .padding(.vertical, 14)
+        .background(c.warnBg, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func atender(_ p: PendienteDeCompra) {
+        switch p.accion {
+        case .darCuenta(let reembolsoId):
+            porDar = CuentaPorDar(folio: p.folio, reembolsoId: reembolsoId)
+        case .terminarPago:
+            abierta = p.folio
+        }
+    }
+
+    @ViewBuilder
+    private func hojaDeCuenta(_ pedido: CuentaPorDar) -> some View {
+        if let compra = modelo.compra(folio: pedido.folio),
+           let reembolso = compra.reembolsos.first(where: { $0.id == pedido.reembolsoId }) {
+            CuentaDeReembolsoHoja(compra: compra, reembolso: reembolso) {
+                porDar = nil
+                Task { await modelo.cargar(sesion.cuenta) }
             }
         }
     }
 
-    private func etiqueta(_ texto: String) -> some View {
-        Text(texto.uppercased())
-            .font(Tipo.etiquetaNegrita)
-            .foregroundStyle(piel.tintaSuave)
-            .padding(.leading, Esp.mini)
-            .accessibilityAddTraits(.isHeader)
-    }
-
     private func fila(_ c: Compra) -> some View {
-        FilaDeCompra(compra: c, ahora: modelo.ahora) {
+        FilaDeCompra(compra: c, imagen: modelo.extras[c.folio]?.imagen, ahora: modelo.ahora) {
             Haptica.toque(.light)
             abierta = c.folio
         }
     }
 }
 
-/// Una compra en la lista: círculo del estado, evento, «estado · boletos · total», fecha y, si hay algo pendiente, la frase.
+/// Una compra en la lista: cartel, evento, «2 boletos · sáb 27 feb», lo que se pagó y cómo va.
 private struct FilaDeCompra: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
     let compra: Compra
+    let imagen: String?
     let ahora: Date
     let alTocar: () -> Void
 
-    private var estado: EstadoDeCompra { compra.estadoEn(ahora: ahora) }
-    private var titulo: String {
-        let t: String = compra.evento?.titulo ?? ""
-        return t.isEmpty ? "Compra \(compra.folio)" : t
-    }
-
-    private var resumen: String {
-        var partes: [String] = [estado.titular]
-        if compra.boletos > 0 { partes.append(compra.boletos == 1 ? "1 boleto" : "\(compra.boletos) boletos") }
-        partes.append(Formato.precio(compra.total))
-        return partes.joined(separator: " · ")
-    }
-
     var body: some View {
-        let color: Color = estado.color(piel)
-        let aviso: ReglasDeCompra.AvisoDeCompra? = ReglasDeCompra.aviso(de: compra, ahora: ahora)
-        let fecha: String = ReglasDeCompra.fechaConAnio(compra.creadaEn)
-        return Button(action: alTocar) {
-            HStack(spacing: Esp.m) {
-                ZStack {
-                    Circle().fill(color.opacity(0.14))
-                    IconoBT(estado.icono, tam: 24, relleno: true).foregroundStyle(color)
-                }
-                .frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(titulo)
-                        .font(Tipo.cuerpoSemi).foregroundStyle(piel.tinta)
-                        .lineLimit(2).multilineTextAlignment(.leading)
-                    Text(resumen)
-                        .font(Tipo.secundario).foregroundStyle(piel.tintaSuave).tnum()
-                        .lineLimit(2).multilineTextAlignment(.leading)
-                    if !fecha.isEmpty {
-                        Text("Compraste el \(fecha)")
-                            .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
-                    }
-                    if let aviso {
-                        Text(aviso.texto)
-                            .font(Tipo.secundarioSemi)
-                            .foregroundStyle(aviso.peligro ? piel.peligro : piel.tinta)
-                            .multilineTextAlignment(.leading)
+        Button(action: alTocar) {
+            V4Tarjeta(relleno: 0) {
+                Group {
+                    if Adaptable.esLetraGrande(tamano) {
+                        VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                            miniatura
+                            textos
+                            importe
+                            V4CuentaInsignia(insignia: CuentaMaqueta.insignia(compra, ahora: ahora))
+                        }
+                    } else {
+                        HStack(spacing: 14) {
+                            miniatura
+                            textos
+                            VStack(alignment: .trailing, spacing: 6) {
+                                importe
+                                V4CuentaInsignia(insignia: CuentaMaqueta.insignia(compra, ahora: ahora))
+                            }
+                            .fixedSize(horizontal: true, vertical: false)
+                        }
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                IconoBT("ph_caret_right", tam: 20).foregroundStyle(piel.tintaSuave)
+                .padding(.horizontal, V4Espacio.s4)
+                .padding(.vertical, 14)
             }
-            .padding(Esp.m)
-            .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Ver la compra de \(titulo)")
+        .accessibilityHint("Ver la compra de \(CuentaMaqueta.titulo(compra))")
+    }
+
+    private var miniatura: some View {
+        V4Arte(url: Configuracion.urlImagen(imagen))
+            .frame(width: 56, height: 56)
+            .clipShape(RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous))
+    }
+
+    private var textos: some View {
+        let c: V4Colores = piel.v4
+        let subtitulo: String = CuentaMaqueta.subtituloDeFila(compra, ahora: ahora)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(CuentaMaqueta.titulo(compra))
+                .font(V4Rol.fuerte.font)
+                .foregroundStyle(c.tx)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            if !subtitulo.isEmpty {
+                Text(subtitulo)
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(c.tx3)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var importe: some View {
+        Text(Formato.precio(CuentaMaqueta.montoDeFila(compra, ahora: ahora)))
+            .font(V4CuentaLetra.importe)
+            .foregroundStyle(piel.v4.tx)
     }
 }

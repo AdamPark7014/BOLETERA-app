@@ -1,11 +1,14 @@
 import SwiftUI
 import UIKit
 
-/// El detalle de una compra: cómo va, qué se puede hacer (reintentar el pago), los reembolsos con su plazo, el recibo y la
-/// factura. Gemelo de `DetalleDeCompra` (Android). Busca la compra por folio en el modelo para refrescarse al recargar.
+/// El recibo de una compra (lámina 150): cómo va, qué se puede hacer (reintentar el pago), los reembolsos con su plazo, el
+/// folio, el desglose y la factura. Gemelo de `DetalleDeCompra` (Android). Busca la compra por folio en el modelo para
+/// refrescarse al recargar.
 @MainActor
 struct CompraDetalleView: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dismiss) private var cerrar
+    @Environment(\.dynamicTypeSize) private var tamano
     @Environment(SessionStore.self) private var sesion
 
     let modelo: MisComprasModelo
@@ -30,41 +33,50 @@ struct CompraDetalleView: View {
             if let compra = modelo.compra(folio: folio) {
                 contenido(compra)
             } else {
-                EstadoVacioView(
-                    icono: "ph_receipt", titulo: "No encontramos esta compra",
-                    detalle: "Puede que ya no esté en tu cuenta. Vuelve a la lista y actualízala."
-                )
-                .padding(Esp.margen)
+                noEncontrada
             }
         }
-        .background(piel.fondo.ignoresSafeArea())
-        .ocultaBarraInferior()
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(piel.fondo, for: .navigationBar)
-        .toolbarColorScheme(piel.esquema, for: .navigationBar)
+        .paginaDeCuentaV4()
+    }
+
+    private var noEncontrada: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                V4CuentaEncabezado(titulo: "Tu compra") { cerrar() }
+                V4CuentaVacio(
+                    clave: "compras", glifo: "receipt", color: V4Modulos.violeta,
+                    titulo: "No encontramos esta compra",
+                    detalle: "Puede que ya no esté en tu cuenta. Vuelve a la lista y actualízala."
+                )
+                .padding(.top, V4Espacio.s10)
+            }
+            .padding(.horizontal, V4Espacio.margen)
+            .padding(.top, V4Espacio.s2)
+            .compradorAnchoLegible(Adaptable.anchoForma)
+        }
     }
 
     private func contenido(_ compra: Compra) -> some View {
         let ahora: Date = modelo.ahora
         let estado: EstadoDeCompra = compra.estadoEn(ahora: ahora)
+        let recibo: ReciboDeCompra = CuentaMaqueta.recibo(compra, extra: modelo.extras[compra.folio], ahora: ahora)
         return ScrollView {
-            VStack(alignment: .leading, spacing: Esp.m) {
+            VStack(alignment: .leading, spacing: V4Espacio.s4) {
                 cabecera(compra, estado: estado, ahora: ahora)
                 if compra.puedeReintentarElPago(ahora: ahora) { reintentar(compra) }
                 if estado == .reembolsoEnCurso && compra.reembolsos.isEmpty { reembolsoEnPreparacion(compra) }
                 ForEach(compra.reembolsos) { (r: ReembolsoDeCompra) in
                     TarjetaDeReembolso(compra: compra, reembolso: r) { reembolsoPorCuenta = r.id }
                 }
-                GrupoBT(titulo: "Recibo", filas: recibo(compra))
-                if compra.estado == .pagada { acciones(compra) }
+                tarjetaDeFolio(compra.folio)
+                tarjetaDeRecibo(recibo)
+                if compra.estado == .pagada { acciones }
             }
-            .padding(.horizontal, Esp.margen)
-            .padding(.top, Esp.mini)
-            .padding(.bottom, Esp.xl)
+            .padding(.horizontal, V4Espacio.margen)
+            .padding(.top, V4Espacio.s2)
+            .padding(.bottom, V4Espacio.s8)
             .compradorAnchoLegible(Adaptable.anchoForma)
         }
-        .scrollIndicators(.hidden)
         .refreshable { await modelo.cargar(sesion.cuenta) }
         .sheet(isPresented: $verFactura) {
             FacturaHoja(compra: compra) { mensaje in
@@ -93,101 +105,127 @@ struct CompraDetalleView: View {
     // MARK: Partes
 
     private func cabecera(_ compra: Compra, estado: EstadoDeCompra, ahora: Date) -> some View {
-        let color: Color = estado.color(piel)
-        let inicio: String = compra.evento?.inicio.map { Formato.fechaHoraDelEvento($0, zonaId: compra.evento?.zonaHorariaId) } ?? ""
-        let cuando: String = [inicio, compra.evento?.recinto ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+        let c: V4Colores = piel.v4
         let titulo: String = compra.evento?.titulo ?? ""
-        return VStack(alignment: .leading, spacing: Esp.s) {
-            Text(titulo.isEmpty ? "Tu compra" : titulo)
-                .font(Tipo.grande).foregroundStyle(piel.tinta)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            if !cuando.isEmpty {
-                Text(cuando).font(Tipo.cuerpo).foregroundStyle(piel.tintaSuave)
+        return VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            V4CuentaEncabezado(
+                titulo: titulo.isEmpty ? "Tu compra" : titulo,
+                subtitulo: CuentaMaqueta.subtituloDeDetalle(compra, ahora: ahora)
+            ) { cerrar() }
+            // Pagada no necesita etiqueta: el recibo ya dice «Total pagado».
+            if estado != .pagada {
+                V4CuentaInsignia(insignia: CuentaMaqueta.insignia(compra, ahora: ahora))
             }
-            HStack(spacing: Esp.s) {
-                IconoBT(estado.icono, tam: 18, relleno: true).foregroundStyle(color)
-                Text(estado.titular).font(Tipo.secundarioNegrita).foregroundStyle(piel.tinta)
-            }
-            .padding(.horizontal, Esp.m).padding(.vertical, Esp.s)
-            .background(color.opacity(0.14), in: Capsule())
-            .accessibilityElement(children: .combine)
             if estado == .vencida || (estado == .fallida && !compra.sigueApartada(ahora: ahora)) {
                 Text(Compra.avisoDeTiempoAgotado(estado: estado))
-                    .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+                    .font(V4Rol.etiqueta.font)
+                    .foregroundStyle(c.tx2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if compra.evento?.cancelado == true {
                 let motivo: String = compra.evento?.motivoDeCancelacion.map { ": \($0)" } ?? ""
                 Text("El evento se canceló\(motivo).")
-                    .font(Tipo.secundarioSemi).foregroundStyle(piel.peligro)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.bad)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
     private func reintentar(_ compra: Compra) -> some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            BotonBT(titulo: "Reintentar el pago", icono: "ph_credit_card", cargando: reintentando) {
+        VStack(alignment: .leading, spacing: V4Espacio.s2) {
+            V4Boton(titulo: "Reintentar el pago", glifo: "credit-card", cargando: reintentando) {
                 Task { await reintentarPago(compra) }
             }
-            .disabled(reintentando)
             if let errorDeReintento {
-                Text(errorDeReintento).font(Tipo.secundario).foregroundStyle(piel.peligro)
+                V4CuentaAviso(texto: errorDeReintento)
             }
             Text("Tus lugares siguen apartados unos minutos. Si pasa el tiempo, tendrás que elegirlos de nuevo.")
-                .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+                .font(V4Rol.meta.font)
+                .foregroundStyle(piel.v4.tx3)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private func reembolsoEnPreparacion(_ compra: Compra) -> some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            Text("Estamos preparando tu reembolso").font(Tipo.cuerpoSemi).foregroundStyle(piel.tinta)
-            Text("Ya quedó registrado por \(Formato.precio(compra.total)). Cuando salga el dinero te avisamos por correo, con la fecha en que debe llegar a \(ReglasDeCompra.medioDeReembolso(compra.metodo)).")
-                .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+        let c: V4Colores = piel.v4
+        return V4Tarjeta {
+            VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                Text("Estamos preparando tu reembolso")
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                Text("Ya quedó registrado por \(Formato.precio(compra.total)). Cuando salga el dinero te avisamos por correo, con la fecha en que debe llegar a \(ReglasDeCompra.medioDeReembolso(compra.metodo)).")
+                    .font(V4Rol.etiqueta.font)
+                    .foregroundStyle(c.tx2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func tarjetaDeFolio(_ folio: String) -> some View {
+        let c: V4Colores = piel.v4
+        return V4Tarjeta {
+            HStack(spacing: V4Espacio.s3) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Folio")
+                        .font(V4Rol.meta.font)
+                        .foregroundStyle(c.tx3)
+                    Text(folio)
+                        .font(V4CuentaLetra.folio)
+                        .foregroundStyle(c.tx)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.6)
+                        .textSelection(.enabled)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                V4BotonRedondo(
+                    glifo: folioCopiado ? "check" : "copy",
+                    etiqueta: folioCopiado ? "Folio copiado" : "Copiar folio"
+                ) {
+                    copiarFolio(folio)
+                }
+            }
+        }
+    }
+
+    private func tarjetaDeRecibo(_ recibo: ReciboDeCompra) -> some View {
+        let c: V4Colores = piel.v4
+        return VStack(alignment: .leading, spacing: V4Espacio.s2) {
+            V4Tarjeta(relleno: 0) {
+                VStack(spacing: 0) {
+                    ForEach(recibo.lineas) { (l: LineaDeRecibo) in
+                        RenglonDeRecibo(titulo: l.titulo, detalle: l.detalle, importe: l.monto.map { Formato.precio($0) })
+                        Rectangle().fill(c.line).frame(height: 1)
+                    }
+                    RenglonDeRecibo(titulo: recibo.etiquetaDelTotal, importe: Formato.precio(recibo.total), destacado: true)
+                }
+                .padding(.horizontal, V4Espacio.s4)
+                .padding(.vertical, 6)
+            }
+            if let nota = recibo.nota {
+                Text(nota)
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(c.tx3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var acciones: some View {
+        V4Boton(titulo: "Ver mis boletos", glifo: "ticket", accion: alVerBoletos)
+        if let facturaPedida {
+            V4CuentaAviso(texto: facturaPedida, error: false)
+        } else {
+            V4Boton(titulo: "Pedir factura", glifo: "file-text", estilo: .tonal) { verFactura = true }
+            Text("Con tu RFC, lista en minutos.")
+                .font(V4Rol.meta.font)
+                .foregroundStyle(piel.v4.tx3)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tarjeta(piel)
-    }
-
-    private func recibo(_ compra: Compra) -> [DatosFila] {
-        var filas: [DatosFila] = [
-            DatosFila(titulo: "Total", icono: "ph_receipt", valor: Formato.precio(compra.total), chevron: false,
-                      colorIcono: ColorModulo.oro, valorDestacado: true),
-        ]
-        if compra.boletos > 0 {
-            filas.append(DatosFila(titulo: "Boletos", icono: "ph_ticket", valor: "\(compra.boletos)", chevron: false,
-                                   colorIcono: ColorModulo.azul))
-        }
-        filas.append(DatosFila(titulo: "Pago", icono: "ph_credit_card",
-                               valor: ReglasDeCompra.nombreDelMetodo(compra.metodo) ?? "Tarjeta", chevron: false,
-                               colorIcono: ColorModulo.morado))
-        let fecha: String = ReglasDeCompra.fechaConAnio(compra.creadaEn)
-        if !fecha.isEmpty {
-            filas.append(DatosFila(titulo: "Fecha de compra", icono: "ph_calendar_blank", valor: fecha, chevron: false,
-                                   colorIcono: ColorModulo.turquesa))
-        }
-        // Un toque copia el folio: sirve para escribir a soporte o buscarlo en el correo.
-        filas.append(DatosFila(
-            titulo: "Folio", icono: "ph_tag", subtitulo: compra.folio, valor: folioCopiado ? "Copiado" : "Copiar",
-            chevron: false, colorIcono: ColorModulo.coral, accion: { copiarFolio(compra.folio) }
-        ))
-        return filas
-    }
-
-    private func acciones(_ compra: Compra) -> some View {
-        GrupoBT(filas: [
-            DatosFila(titulo: "Ver mis boletos", icono: "ph_qr_code", colorIcono: ColorModulo.oro, accion: alVerBoletos),
-            DatosFila(
-                titulo: "Pedir factura", icono: "ph_file_text",
-                subtitulo: facturaPedida ?? "Con tu RFC, lista en minutos",
-                chevron: facturaPedida == nil, colorIcono: ColorModulo.verde,
-                accion: facturaPedida == nil ? { verFactura = true } : nil,
-                subtituloCompleto: true
-            ),
-        ])
     }
 
     // MARK: Acciones
@@ -221,6 +259,62 @@ struct CompraDetalleView: View {
     }
 }
 
+/// Un renglón del recibo: concepto a la izquierda e importe a la derecha; con letra grande, uno debajo del otro.
+private struct RenglonDeRecibo: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamano
+    let titulo: String
+    var detalle: String? = nil
+    var importe: String? = nil
+    var destacado: Bool = false
+
+    var body: some View {
+        Group {
+            if Adaptable.esLetraGrande(tamano) {
+                VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                    concepto
+                    valor
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s3) {
+                    concepto
+                    valor
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var concepto: some View {
+        let c: V4Colores = piel.v4
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(titulo)
+                .font(destacado ? V4CuentaLetra.total : V4CuentaLetra.renglon)
+                .foregroundStyle(destacado ? c.tx : c.tx2)
+                .fixedSize(horizontal: false, vertical: true)
+            if let detalle {
+                Text(detalle)
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(c.tx3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private var valor: some View {
+        if let importe {
+            Text(importe)
+                .font(destacado ? V4CuentaLetra.total : V4CuentaLetra.renglon.monospacedDigit())
+                .foregroundStyle(destacado ? piel.v4.tx : piel.v4.tx2)
+                .fixedSize()
+        }
+    }
+}
+
 /// Un reembolso con su estado en palabras: qué falta, quién lo hace y cuándo (nunca solo «pendiente»).
 private struct TarjetaDeReembolso: View {
     @Environment(\.piel) private var piel
@@ -229,43 +323,50 @@ private struct TarjetaDeReembolso: View {
     let darCuenta: () -> Void
 
     var body: some View {
+        let c: V4Colores = piel.v4
         let fechas = compra.fechasDeReembolso(reembolso)
         let texto = ReglasDeCompra.textoDeReembolso(
             estado: reembolso.estado, medio: ReglasDeCompra.medioDeReembolso(compra.metodo),
             enviadoA: ReglasDeCompra.fechaDePlazo(fechas.enviadoA), visibleEn: ReglasDeCompra.fechaDePlazo(fechas.visibleEn)
         )
-        let color: Color = texto.alerta ? piel.peligro : (texto.listo ? piel.exito : ColorModulo.azul)
+        let color: Color = texto.alerta ? c.bad : (texto.listo ? c.ok : c.info)
+        let fondo: Color = texto.alerta ? c.badBg : (texto.listo ? c.okBg : c.infoBg)
         let pideCuenta: Bool = compra.reembolsoQuePideCuenta?.id == reembolso.id
-        let icono: String = texto.listo ? "ph_check_circle" : (texto.alerta ? "ph_warning_circle" : "ph_arrow_counter_clockwise")
-        return VStack(alignment: .leading, spacing: Esp.s) {
-            HStack(spacing: Esp.m) {
-                ZStack {
-                    Circle().fill(color.opacity(0.14))
-                    IconoBT(icono, tam: 20, relleno: true).foregroundStyle(color)
-                }
-                .frame(width: 36, height: 36)
-                Text(texto.titular).font(Tipo.cuerpoSemi).foregroundStyle(piel.tinta)
+        let glifo: String = texto.listo ? "check-circle" : (texto.alerta ? "warning-circle" : "arrow-counter-clockwise")
+        return V4Tarjeta {
+            VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                HStack(alignment: .top, spacing: V4Espacio.s3) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous).fill(fondo)
+                        V4Glifo(glifo, texto.listo ? .relleno : .regular, tam: 22).foregroundStyle(color)
+                    }
+                    .frame(width: 40, height: 40)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(texto.titular)
+                            .font(V4Rol.fuerte.font)
+                            .foregroundStyle(c.tx)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(Formato.precio(reembolso.monto))
+                            .font(V4CuentaLetra.importe)
+                            .foregroundStyle(c.tx)
+                    }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(Formato.precio(reembolso.monto)).font(Tipo.cuerpoNegrita).foregroundStyle(piel.tinta).tnum()
-            }
-            Text(texto.detalle).font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
-                .fixedSize(horizontal: false, vertical: true)
-            if reembolso.yaDioSuCuenta {
-                let titular: String = reembolso.titular.map { " · \($0)" } ?? ""
-                Text("Tu cuenta: \(reembolso.clabe ?? "")\(titular)")
-                    .font(Tipo.secundarioSemi).foregroundStyle(piel.tinta).tnum()
+                }
+                Text(texto.detalle)
+                    .font(V4Rol.etiqueta.font)
+                    .foregroundStyle(c.tx2)
                     .fixedSize(horizontal: false, vertical: true)
-            } else if pideCuenta {
-                BotonBT(titulo: "Dar mi cuenta para el reembolso", estilo: .secundario, icono: "ph_bank", accion: darCuenta)
+                if reembolso.yaDioSuCuenta {
+                    let titular: String = reembolso.titular.map { " · \($0)" } ?? ""
+                    Text("Tu cuenta: \(reembolso.clabe ?? "")\(titular)")
+                        .font(V4Rol.etiqueta.font.monospacedDigit())
+                        .foregroundStyle(c.tx)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if pideCuenta {
+                    V4Boton(titulo: "Dar mi cuenta", glifo: "bank", estilo: .tonal, alto: V4Espacio.toque, accion: darCuenta)
+                }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Esp.m)
-        .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous)
-                .stroke(texto.alerta ? color.opacity(0.6) : piel.borde, lineWidth: 1)
-        )
     }
 }
 
@@ -305,32 +406,33 @@ private struct FacturaHoja: View {
     }
 
     var body: some View {
-        HojaAjustada {
-            VStack(alignment: .leading, spacing: Esp.m) {
-                Text("Pedir factura").font(Tipo.grande).foregroundStyle(piel.tinta)
+        let c: V4Colores = piel.v4
+        V4CuentaHoja {
+            VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                Text("Pedir factura")
+                    .font(V4CuentaLetra.tituloDeHoja)
+                    .foregroundStyle(c.tx)
                     .accessibilityAddTraits(.isHeader)
                 Text("Escribe los datos fiscales tal como están en tu Constancia de Situación Fiscal. Factura de \(Formato.precio(compra.total)).")
-                    .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+                    .font(V4CuentaLetra.renglon)
+                    .foregroundStyle(c.tx3)
                     .fixedSize(horizontal: false, vertical: true)
-                CampoBT(
+                V4CuentaCampo(
                     titulo: "RFC",
                     texto: Binding(get: { rfc }, set: { rfc = Self.rfcLimpio($0) }),
                     marcador: "XAXX010101000", teclado: .asciiCapable, mayusculas: .characters, corregir: false,
                     error: errorRfc
                 )
-                CampoBT(
+                V4CuentaCampo(
                     titulo: "Nombre o razón social",
                     texto: Binding(get: { nombre }, set: { nombre = String($0.prefix(160)) }),
                     mayusculas: .words, error: errorNombre
                 )
-                GrupoBT(filas: [
-                    DatosFila(titulo: "Uso de la factura", icono: "ph_file_text", valor: usoElegido,
-                              colorIcono: ColorModulo.verde, accion: { eligiendoUso = true }),
-                ])
-                if let fallo { BannerAviso(texto: fallo, tipo: .error) }
-                BotonBT(titulo: "Pedir factura", cargando: enviando) { Task { await pedir() } }
+                selectorDeUso
+                if let fallo { V4CuentaAviso(texto: fallo) }
+                V4Boton(titulo: "Pedir factura", cargando: enviando) { Task { await pedir() } }
+                V4Boton(titulo: "Cancelar", estilo: .texto, alto: V4Espacio.toque) { cerrar() }
                     .disabled(enviando)
-                BotonBT(titulo: "Cancelar", estilo: .texto) { cerrar() }.disabled(enviando)
             }
         }
         .interactiveDismissDisabled(enviando)
@@ -340,6 +442,37 @@ private struct FacturaHoja: View {
                 OpcionHoja(clave: $0.clave, titulo: $0.nombre, detalle: $0.clave, elegida: $0.clave == uso)
             }
         ) { (o: OpcionHoja) in uso = o.clave }
+    }
+
+    private var selectorDeUso: some View {
+        let c: V4Colores = piel.v4
+        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Uso de la factura")
+                .font(V4CuentaLetra.etiquetaDeCampo)
+                .foregroundStyle(c.tx2)
+                .accessibilityHidden(true)
+            Button {
+                eligiendoUso = true
+            } label: {
+                HStack(spacing: V4Espacio.s2) {
+                    Text(usoElegido)
+                        .font(V4Rol.cuerpo.font)
+                        .foregroundStyle(c.tx)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    V4Glifo("caret-down", .negrita, tam: 16).foregroundStyle(c.tx3)
+                }
+                .padding(.horizontal, V4Espacio.s4)
+                .padding(.vertical, V4Espacio.s2)
+                .frame(minHeight: 52)
+                .background(c.card, in: forma)
+                .overlay(forma.strokeBorder(c.line2, lineWidth: 1))
+                .contentShape(forma)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Uso de la factura: \(usoElegido)")
+        }
     }
 
     /// Mayúsculas y solo letras, cifras y «&»; tope de 13.
@@ -371,8 +504,9 @@ private struct FacturaHoja: View {
 }
 
 /// «¿A qué cuenta te devolvemos?»: la CLABE y el titular de quien pagó en efectivo (`PATCH orders/:id/refunds/:rid/clabe`).
+/// También la abre el aviso de arriba de «Mis compras».
 @MainActor
-private struct CuentaDeReembolsoHoja: View {
+struct CuentaDeReembolsoHoja: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(SessionStore.self) private var sesion
@@ -400,27 +534,32 @@ private struct CuentaDeReembolsoHoja: View {
     }
 
     var body: some View {
-        HojaAjustada {
-            VStack(alignment: .leading, spacing: Esp.m) {
-                Text("¿A qué cuenta te devolvemos?").font(Tipo.grande).foregroundStyle(piel.tinta)
+        let c: V4Colores = piel.v4
+        V4CuentaHoja {
+            VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                Text("¿A qué cuenta te devolvemos?")
+                    .font(V4CuentaLetra.tituloDeHoja)
+                    .foregroundStyle(c.tx)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 Text("Pagaste en efectivo, así que no hay tarjeta a la que volver. Te depositamos \(Formato.precio(reembolso.monto)) por transferencia SPEI. La cuenta debe estar a tu nombre.")
-                    .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+                    .font(V4CuentaLetra.renglon)
+                    .foregroundStyle(c.tx3)
                     .fixedSize(horizontal: false, vertical: true)
-                CampoBT(
+                V4CuentaCampo(
                     titulo: "CLABE (18 dígitos)",
                     texto: Binding(get: { clabe }, set: { clabe = String(CompradorBoletosLogica.clabeLimpia($0).prefix(18)) }),
                     marcador: "012345678901234567", teclado: .numberPad, corregir: false, error: errorClabe
                 )
-                CampoBT(
+                V4CuentaCampo(
                     titulo: "Nombre del titular",
                     texto: Binding(get: { titular }, set: { titular = String($0.prefix(120)) }),
                     mayusculas: .words, error: errorTitular
                 )
-                if let fallo { BannerAviso(texto: fallo, tipo: .error) }
-                BotonBT(titulo: "Guardar mi cuenta", cargando: enviando) { Task { await guardar() } }
+                if let fallo { V4CuentaAviso(texto: fallo) }
+                V4Boton(titulo: "Guardar mi cuenta", cargando: enviando) { Task { await guardar() } }
+                V4Boton(titulo: "Cancelar", estilo: .texto, alto: V4Espacio.toque) { cerrar() }
                     .disabled(enviando)
-                BotonBT(titulo: "Cancelar", estilo: .texto) { cerrar() }.disabled(enviando)
             }
         }
         .interactiveDismissDisabled(enviando)

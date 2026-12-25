@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// «Datos y seguridad» (Perfil): corregir el nombre y el celular (`PATCH auth/me`), cambiar o crear la contraseña
-/// (`POST auth/me/password`) y salir de todos los aparatos (`POST auth/sessions/revoke-all`). Gemelo de
-/// `ui/comprador/DatosYSeguridadScreen.kt` (Android). El correo no se edita aquí (es la llave de la cuenta): se enseña y,
-/// para cambiarlo, se escribe a soporte.
+/// «Datos y seguridad» (Perfil, lámina 151): corregir el nombre y el celular (`PATCH auth/me`), cambiar o crear la contraseña
+/// (hoja, lámina 152; `POST auth/me/password`) y salir de todos los aparatos (`POST auth/sessions/revoke-all`). Gemelo de
+/// `ui/v4/V4DatosYSeguridad.kt` (Android). El correo no se edita aquí (es la llave de la cuenta): se enseña y, para cambiarlo,
+/// se escribe a soporte.
 ///
 /// No lleva su propio `NavigationStack`: la empuja el Perfil.
 @MainActor
 struct DatosYSeguridadView: View {
     @Environment(\.piel) private var piel
+    @Environment(\.dismiss) private var cerrar
     @Environment(\.openURL) private var abrirURL
     @Environment(SessionStore.self) private var sesion
 
@@ -23,7 +24,6 @@ struct DatosYSeguridadView: View {
     @State private var confirmandoSalida = false
     @State private var saliendo = false
     @State private var errorAlSalir: String?
-    @State private var listo = false
 
     private var nombreGuardado: String { sesion.usuario?.nombreCompleto ?? "" }
     private var celularGuardado: String { ValidadorRegistro.celularDiezDigitos(sesion.usuario?.phone ?? "") ?? "" }
@@ -34,25 +34,22 @@ struct DatosYSeguridadView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Esp.m) {
-                EncabezadoPantalla(titulo: "Datos y seguridad")
-                if let aviso { avisoDeExito(aviso) }
+            VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                V4CuentaEncabezado(titulo: "Datos y seguridad") { cerrar() }
+                if let aviso { V4CuentaAviso(texto: aviso, error: false) }
+                V4CuentaSeccion(titulo: "Tus datos").padding(.top, V4Espacio.s2)
                 datos
+                V4CuentaSeccion(titulo: "Seguridad").padding(.top, V4Espacio.s3)
                 seguridad
             }
-            .padding(.horizontal, Esp.margen)
-            .padding(.top, Esp.mini)
-            .padding(.bottom, Esp.xl)
+            .padding(.horizontal, V4Espacio.margen)
+            .padding(.top, V4Espacio.s2)
+            .padding(.bottom, V4Espacio.s6)
             .compradorAnchoLegible(Adaptable.anchoForma)
         }
-        .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .background(piel.fondo.ignoresSafeArea())
-        .ocultaBarraInferior()
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(piel.fondo, for: .navigationBar)
-        .toolbarColorScheme(piel.esquema, for: .navigationBar)
+        .safeAreaInset(edge: .bottom, spacing: 0) { barraDeGuardar }
+        .paginaDeCuentaV4()
         .onAppear { rellenarSiHaceFalta() }
         // La cuenta puede llegar después (recién leída): se rellena sin pisar lo que ya se escribió.
         .onChange(of: sesion.usuario) { _, _ in rellenarSiHaceFalta() }
@@ -73,80 +70,103 @@ struct DatosYSeguridadView: View {
         }
     }
 
-    // MARK: Partes
-
-    private func avisoDeExito(_ texto: String) -> some View {
-        HStack(spacing: Esp.s) {
-            IconoBT("ph_check_circle", tam: 24, relleno: true).foregroundStyle(piel.exito)
-            Text(texto).font(Tipo.cuerpoSemi).foregroundStyle(piel.tinta)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(Esp.m)
-        .background(piel.exito.opacity(0.14), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .accessibilityElement(children: .combine)
-    }
+    // MARK: Tus datos
 
     private var datos: some View {
-        VStack(alignment: .leading, spacing: Esp.m) {
-            etiqueta("Tus datos")
-            CampoBT(
+        VStack(alignment: .leading, spacing: V4Espacio.s4) {
+            V4CuentaCampo(
                 titulo: "Nombre completo",
                 texto: Binding(get: { nombre }, set: { nombre = String($0.prefix(160)); errorNombre = nil; aviso = nil }),
                 contenido: .name, mayusculas: .words, error: errorNombre
             )
-            CampoBT(
-                titulo: "Celular (10 dígitos)",
+            correo
+            V4CuentaCampo(
+                titulo: "Celular (+52, 10 dígitos)",
                 texto: Binding(
                     get: { celular },
                     set: { celular = ValidadorRegistro.celularMientrasSeEscribe($0); errorCelular = nil; aviso = nil }
                 ),
                 marcador: "222 123 4567", teclado: .phonePad, contenido: .telephoneNumber, corregir: false,
-                error: errorCelular, ayuda: "Lo usamos solo para avisarte de tus boletos.", prefijo: "+52"
+                error: errorCelular, ayuda: "Lo usamos solo para avisarte de tus boletos.",
+                alMostrar: { ValidadorRegistro.celularAlSalir($0) }
             )
-            GrupoBT(filas: [
-                DatosFila(titulo: "Correo", icono: "ph_envelope_simple", subtitulo: sesion.usuario?.email,
-                          chevron: false, colorIcono: ColorModulo.azul, subtituloCompleto: true),
-            ])
-            Button(action: escribirASoporte) {
-                Text("Para cambiar tu correo, escríbenos")
-                    .font(Tipo.secundarioSemi).foregroundStyle(piel.acento)
-                    .frame(maxWidth: .infinity, minHeight: Alto.toque, alignment: .leading)
-                    .padding(.leading, Esp.m)
+            if let errorDeGuardado { V4CuentaAviso(texto: errorDeGuardado) }
+        }
+    }
+
+    private var correo: some View {
+        let c: V4Colores = piel.v4
+        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous)
+        let direccion: String = sesion.usuario?.email ?? ""
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Correo")
+                .font(V4CuentaLetra.etiquetaDeCampo)
+                .foregroundStyle(c.tx2)
+                .accessibilityHidden(true)
+            HStack(spacing: V4Espacio.s2) {
+                Text(direccion)
+                    .font(V4Rol.cuerpo.font)
+                    .foregroundStyle(c.tx2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                V4Glifo("lock-simple", .relleno, tam: 18).foregroundStyle(c.tx3)
+            }
+            .padding(.horizontal, V4Espacio.s4)
+            .padding(.vertical, V4Espacio.s2)
+            .frame(minHeight: 52)
+            .background(c.bg2, in: forma)
+            .overlay(forma.strokeBorder(c.line2, lineWidth: 1))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Correo: \(direccion). No se cambia aquí.")
+            Button {
+                escribirASoporte()
+            } label: {
+                Text("Para cambiar tu correo, escríbenos.")
+                    .font(V4CuentaLetra.filaDetalle)
+                    .underline()
+                    .foregroundStyle(c.tx3)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, minHeight: V4Espacio.toqueMinimo, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if let errorDeGuardado { BannerAviso(texto: errorDeGuardado, tipo: .error) }
-            BotonBT(titulo: "Guardar cambios", estilo: hayCambios ? .primario : .secundario, cargando: guardando) {
-                Task { await guardar() }
-            }
-            .disabled(guardando)
+            .accessibilityHint("Abre un correo para \(Soporte.email)")
         }
     }
+
+    private var barraDeGuardar: some View {
+        V4Boton(titulo: "Guardar cambios", cargando: guardando) { Task { await guardar() } }
+            .padding(.horizontal, V4Espacio.margen)
+            .padding(.top, V4Espacio.s3)
+            .padding(.bottom, V4Espacio.s2)
+            .compradorAnchoLegible(Adaptable.anchoForma)
+            .background(piel.v4.bg.ignoresSafeArea(edges: .bottom))
+    }
+
+    // MARK: Seguridad
 
     private var seguridad: some View {
-        VStack(alignment: .leading, spacing: Esp.s) {
-            GrupoBT(titulo: "Seguridad", filas: [
-                DatosFila(titulo: "Contraseña", icono: "ph_key", subtitulo: "Cambiarla o crear una",
-                          colorIcono: ColorModulo.morado, accion: { aviso = nil; verContrasena = true }),
-                DatosFila(titulo: "Cerrar sesión en todos lados", icono: "ph_device_mobile",
-                          subtitulo: "Sales de este teléfono y de cualquier otro aparato", peligro: true,
-                          colorIcono: ColorModulo.coral, accion: { errorAlSalir = nil; confirmandoSalida = true },
-                          subtituloCompleto: true),
-            ])
-            if let errorAlSalir { BannerAviso(texto: errorAlSalir, tipo: .error) }
-            if let diez = ValidadorRegistro.celularDiezDigitos(celular) {
-                Text("Tu celular se guarda como \(ReglasDeCuenta.celularLegible(diez)).")
-                    .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
-                    .padding(.leading, Esp.mini)
+        VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            V4Tarjeta(relleno: 0) {
+                VStack(spacing: 0) {
+                    FilaDeSeguridad(glifo: "lock", titulo: "Contraseña", detalle: "Cambiarla o crear una") {
+                        aviso = nil
+                        verContrasena = true
+                    }
+                    Rectangle().fill(piel.v4.line).frame(height: 1)
+                    FilaDeSeguridad(
+                        glifo: "sign-out", titulo: "Cerrar sesión en todos lados",
+                        detalle: "Sales de este teléfono y de cualquier otro aparato",
+                        peligro: true, cargando: saliendo
+                    ) {
+                        errorAlSalir = nil
+                        confirmandoSalida = true
+                    }
+                }
             }
+            if let errorAlSalir { V4CuentaAviso(texto: errorAlSalir) }
         }
-        .padding(.top, Esp.s)
-    }
-
-    private func etiqueta(_ texto: String) -> some View {
-        Text(texto.uppercased())
-            .font(Tipo.etiquetaNegrita).foregroundStyle(piel.tintaSuave)
-            .padding(.leading, Esp.mini)
-            .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: Acciones
@@ -154,7 +174,6 @@ struct DatosYSeguridadView: View {
     private func rellenarSiHaceFalta() {
         if nombre.isEmpty && !nombreGuardado.isEmpty { nombre = nombreGuardado }
         if celular.isEmpty && !celularGuardado.isEmpty { celular = celularGuardado }
-        listo = true
     }
 
     private func escribirASoporte() {
@@ -168,6 +187,7 @@ struct DatosYSeguridadView: View {
     private func guardar() async {
         guard !guardando else { return }
         errorDeGuardado = nil
+        aviso = nil
         if let problema = ReglasDeCuenta.validarPerfil(nombreCompleto: nombre, celular: celular) {
             switch problema.campo {
             case .nombre: errorNombre = problema.mensaje
@@ -212,6 +232,54 @@ struct DatosYSeguridadView: View {
     }
 }
 
+/// Una fila de «Seguridad»: el icono en su cuadro, título, frase y la flecha.
+private struct FilaDeSeguridad: View {
+    @Environment(\.piel) private var piel
+    let glifo: String
+    let titulo: String
+    let detalle: String
+    var peligro: Bool = false
+    var cargando: Bool = false
+    let alTocar: () -> Void
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        Button(action: alTocar) {
+            HStack(spacing: V4Espacio.s3) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous).fill(peligro ? c.badBg : c.bg2)
+                    V4Glifo(glifo, .relleno, tam: 20).foregroundStyle(peligro ? c.bad : c.tx)
+                }
+                .frame(width: 40, height: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(titulo)
+                        .font(V4Rol.fuerte.font)
+                        .foregroundStyle(peligro ? c.bad : c.tx)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(detalle)
+                        .font(V4Rol.meta.font)
+                        .foregroundStyle(c.tx3)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if cargando {
+                    ProgressView()
+                } else {
+                    V4Glifo("caret-right", .negrita, tam: 16).foregroundStyle(c.tx3)
+                }
+            }
+            .padding(.horizontal, V4Espacio.s4)
+            .padding(.vertical, V4Espacio.s3)
+            .frame(minHeight: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
+        .disabled(cargando)
+    }
+}
+
 /// «Cambiar contraseña» y «Crear una contraseña» (cuentas que entran con código o con Google o Apple): con la actual, o con el
 /// código de 6 dígitos que llega al correo. El servidor cierra las demás sesiones y devuelve una nueva para este teléfono.
 @MainActor
@@ -248,35 +316,21 @@ private struct ContrasenaHoja: View {
     }
 
     var body: some View {
-        HojaAjustada {
-            VStack(alignment: .leading, spacing: Esp.m) {
-                Text(titulo).font(Tipo.grande).foregroundStyle(piel.tinta)
+        let c: V4Colores = piel.v4
+        V4CuentaHoja {
+            VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                Text(titulo)
+                    .font(V4CuentaLetra.tituloDeHoja)
+                    .foregroundStyle(c.tx)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(explicacion).font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
+                Text(explicacion)
+                    .font(V4CuentaLetra.renglon)
+                    .foregroundStyle(c.tx3)
                     .fixedSize(horizontal: false, vertical: true)
                 campos
-                if let error { BannerAviso(texto: error, tipo: .error) }
-                BotonBT(titulo: textoDelBoton, cargando: enviando || pidiendoCodigo) { Task { await enviar() } }
-                    .disabled(enviando || pidiendoCodigo)
-                if correo != nil {
-                    BotonBT(
-                        titulo: conCodigo ? "Mejor uso mi contraseña actual" : "No tengo contraseña (entro con código)",
-                        estilo: .texto
-                    ) {
-                        conCodigo.toggle()
-                        error = nil
-                    }
-                    .disabled(enviando)
-                    if conCodigo && codigoPedido {
-                        BotonBT(titulo: "Mandar otro código", estilo: .texto, cargando: pidiendoCodigo) {
-                            Task { await pedirCodigo() }
-                        }
-                        .disabled(enviando || pidiendoCodigo)
-                    }
-                }
-                Text("Usa 8 caracteres o más. Una frase larga es más segura que una palabra.")
-                    .font(Tipo.secundario).foregroundStyle(piel.tintaSuave)
-                BotonBT(titulo: "Cancelar", estilo: .texto) { cerrar() }.disabled(enviando)
+                if let error { V4CuentaAviso(texto: error) }
+                botones
             }
         }
         .interactiveDismissDisabled(enviando)
@@ -285,29 +339,55 @@ private struct ContrasenaHoja: View {
     @ViewBuilder
     private var campos: some View {
         if !conCodigo {
-            CampoBT(
+            V4CuentaCampo(
                 titulo: "Contraseña actual",
                 texto: Binding(get: { actual }, set: { actual = String($0.prefix(128)); error = nil }),
                 contenido: .password, segura: true
             )
         } else if codigoPedido {
-            CampoBT(
+            V4CuentaCampo(
                 titulo: "Código de 6 dígitos",
                 texto: Binding(get: { codigo }, set: { codigo = BajaLogica.codigoLimpio($0); error = nil }),
                 marcador: "123456", teclado: .numberPad, contenido: .oneTimeCode, mayusculas: .never, corregir: false
             )
         }
         if !conCodigo || codigoPedido {
-            CampoBT(
+            V4CuentaCampo(
                 titulo: "Contraseña nueva (8 o más)",
                 texto: Binding(get: { nueva }, set: { nueva = String($0.prefix(128)); error = nil }),
-                contenido: .newPassword, segura: true
+                contenido: .newPassword,
+                ayuda: "Usa 8 caracteres o más. Una frase larga es más segura que una palabra.",
+                segura: true
             )
-            CampoBT(
+            V4CuentaCampo(
                 titulo: "Repite la contraseña nueva",
                 texto: Binding(get: { repetida }, set: { repetida = String($0.prefix(128)); error = nil }),
                 contenido: .newPassword, segura: true
             )
+        }
+    }
+
+    private var botones: some View {
+        VStack(spacing: V4Espacio.s2) {
+            V4Boton(titulo: textoDelBoton, cargando: enviando || pidiendoCodigo) { Task { await enviar() } }
+            if correo != nil {
+                V4Boton(
+                    titulo: conCodigo ? "Mejor uso mi contraseña actual" : "No tengo contraseña (entro con código)",
+                    estilo: .texto, alto: V4Espacio.toque
+                ) {
+                    conCodigo.toggle()
+                    error = nil
+                }
+                .disabled(enviando)
+                if conCodigo && codigoPedido {
+                    V4Boton(titulo: "Mandar otro código", estilo: .texto, alto: V4Espacio.toque) {
+                        Task { await pedirCodigo() }
+                    }
+                    .disabled(enviando || pidiendoCodigo)
+                }
+            }
+            V4Boton(titulo: "Cancelar", estilo: .texto, alto: V4Espacio.toque) { cerrar() }
+                .disabled(enviando)
         }
     }
 
