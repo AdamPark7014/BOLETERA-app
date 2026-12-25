@@ -18,6 +18,11 @@ import { PosSeatMap, type PosMapData } from '@/components/PosSeatMap';
 import { PosShell } from '@/components/PosShell';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { TotalChangedDialog } from '@/components/TotalChangedDialog';
+import {
+  ConfirmarCobroDialog,
+  ESPERA_CONFIRMAR_MS,
+  type ResumenDeCobro,
+} from '@/components/ConfirmarCobroDialog';
 import { enqueueSale } from '@/lib/offline-queue';
 import { addRefund } from '@/lib/pending-refunds';
 import {
@@ -249,6 +254,12 @@ function VentaFlow() {
   const intentoRef = useRef<IntentoDeVenta | null>(null);
   /** Candado contra el doble toque: el estado `loading` tarda un pintado; esto no. */
   const enCursoRef = useRef(false);
+  /** El paso «Confirma el cobro» está abierto: «Cobrar» nunca cobra solo. */
+  const [confirmando, setConfirmando] = useState(false);
+  // Al cerrar la confirmación, el segundo toque de un doble toque caía en lo que había debajo (p. ej. «Cortesía»).
+  const [escudo, setEscudo] = useState(false);
+  /** «Cobrar» está apartando lo sugerido antes de abrir la confirmación: otro toque no aparta dos veces. */
+  const apartandoRef = useRef(false);
   /**
    * Fija el intento y lo guarda en el aparato: un cobro sin respuesta o con la terminal ya cobrada sobrevive a recargar
    * la página o a salir de la venta (si no, el borrador rearmaría la misma venta con otra clave: venta doble).
@@ -431,6 +442,8 @@ function VentaFlow() {
       setTtlLeft(left);
       if (left === 0) {
         vencioRef.current = true;
+        // Lo que se iba a confirmar ya no está apartado.
+        setConfirmando(false);
         setHoldIds([]);
         setHoldExpiresAt(null);
         showToast('La reserva expiró — vuelve a apartar los lugares');
@@ -1383,8 +1396,8 @@ function VentaFlow() {
   }, []);
 
   const hotkeys = useMemo<Hotkey[]>(() => {
-    // Con un diálogo encima (PIN, «El total cambió») las teclas son suyas, no de la venta.
-    if (pendingAuth || totalAsk) return [];
+    // Con un diálogo encima (PIN, «El total cambió», confirmar el cobro) las teclas son suyas, no de la venta.
+    if (pendingAuth || totalAsk || confirmando) return [];
     if (releaseAsk) {
       return [
         {
@@ -1645,6 +1658,7 @@ function VentaFlow() {
   }, [
     pendingAuth,
     totalAsk,
+    confirmando,
     releaseAsk,
     releaseLast,
     stage,
@@ -1882,25 +1896,6 @@ function VentaFlow() {
     }
   }
 
-  /** Cobrar desde «Mejor disponible»: primero aparta lo sugerido; el cobro mismo no cambia. */
-  const cobrar = async () => {
-    if (releaseAsk) {
-      void releaseLast();
-      return;
-    }
-    if (avisoLugares) {
-      setAvisoLugares(null);
-      return;
-    }
-    if (hasMap && !pickSeats && inSale && !holdRef.current.length && sugeridas.length) {
-      const igual = await apartarSugeridas();
-      if (!igual) return;
-    }
-    void sell();
-  };
-  const cobrarRef = useRef(cobrar);
-  cobrarRef.current = cobrar;
-
   const canCharge =
     inSale &&
     ticketCount >= 1 &&
@@ -1929,6 +1924,90 @@ function VentaFlow() {
                 : method === 'COMP' && !managerPin
                   ? 'Falta el PIN de gerente'
                   : null;
+
+  /**
+   * «Cobrar» (columna, hoja o Enter) nunca cobra solo: abre «Confirma el cobro» con total, lugares y forma de pago, y solo
+   * su botón llama a `sell`. Antes aparta lo sugerido por «Mejor disponible», para confirmar los lugares de verdad.
+   */
+  const cobrar = async () => {
+    if (releaseAsk) {
+      void releaseLast();
+      return;
+    }
+    if (avisoLugares) {
+      setAvisoLugares(null);
+      return;
+    }
+    if (confirmando || loading || enCursoRef.current || totalAsk || apartandoRef.current) return;
+    if (!eventId || !offer || typeError || !canCharge) {
+      if (method === 'COMP' && !managerPin && inSale && ticketCount >= 1) setPendingAuth('COMP');
+      else showToast(typeError ?? chargeReason ?? 'Selecciona evento y zona');
+      return;
+    }
+    if (hasMap && !pickSeats && !holdRef.current.length && sugeridas.length) {
+      apartandoRef.current = true;
+      const igual = await apartarSugeridas().finally(() => {
+        apartandoRef.current = false;
+      });
+      if (!igual) return;
+    }
+    setConfirmando(true);
+  };
+  const cobrarRef = useRef(cobrar);
+  cobrarRef.current = cobrar;
+
+  /** Segundo toque, ya en la confirmación: aquí sí se cobra (`sell` trae su propio candado contra el doble envío). */
+  const cerrarConfirmacion = () => {
+    setConfirmando(false);
+    setEscudo(true);
+    window.setTimeout(() => setEscudo(false), ESPERA_CONFIRMAR_MS);
+  };
+  const confirmarCobro = () => {
+    cerrarConfirmacion();
+    void sell();
+  };
+  const cancelarConfirmacion = () => {
+    cerrarConfirmacion();
+    queueMicrotask(() => chargeRef.current?.focus());
+  };
+  /** Lo que se va a cobrar, en palabras de ventanilla. Solo presenta: los importes son los de la venta. */
+  const resumenDeCobro = (): ResumenDeCobro => {
+    const ids = seatMode ? selectedSeats : holdIds.length ? asignadas : [];
+    const filas = ids.length
+      ? resumirSeleccion(ids.map((id) => seatInfo.get(id) ?? { id })).filas
+      : '';
+    const tipos = buyerTypeLines.map(
+      (l) =>
+        `Incluye ${l.quantity} ${zoneTypes.find((t) => t.id === l.buyerTypeId)?.name ?? 'con tarifa especial'}`
+    );
+    const dinero = (etiqueta: string, n: number) => ({ etiqueta, valor: formatTicketAmount(n) });
+    const efectivo = method === 'CASH' ? cash : method === 'MIXED' ? mixedCash : null;
+    const importes =
+      method === 'MIXED'
+        ? [dinero('En efectivo', mixed.cashPart), dinero('Con tarjeta', mixed.cardPart)]
+        : [];
+    if (efectivo) {
+      importes.push(dinero('Recibe', efectivo.received));
+      // Con cambio por entregar sale enorme aparte; sin él, se dice que es cero.
+      if (efectivo.change <= 0) importes.push(dinero('Cambio', 0));
+    }
+    return {
+      total: formatTicketAmount(due),
+      boletos: `${ticketCount} ${ticketCount === 1 ? 'boleto' : 'boletos'}`,
+      lugares: [offerName(offer), filas, ...tipos].filter(Boolean),
+      pago: { CASH: 'Efectivo', CARD: 'Terminal', MIXED: 'Mixto', COMP: 'Cortesía' }[method],
+      importes,
+      cambio: efectivo && efectivo.change > 0 ? formatTicketAmount(efectivo.change) : undefined,
+      nota:
+        method === 'CARD' || method === 'MIXED'
+          ? 'Al confirmar, cobra en la terminal bancaria.'
+          : method === 'COMP'
+            ? `Sin cobro. Motivo: ${compReason}`
+            : undefined,
+      accion:
+        method === 'COMP' ? 'Confirmar cortesía' : `Confirmar y cobrar ${formatTicketAmount(due)}`,
+    };
+  };
   // «Hoy» y la hora son los del recinto de la función (`timezone` del evento); «· hora de Cancún» solo fuera de la hora de CDMX.
   const whenLabel = (e: FuncionV5) => eventWhenText(e.startsAt, e).label;
   const offerName = (o: Offer | null) => (o ? o.name || o.zone || 'General' : 'Sin sección');
@@ -2276,7 +2355,7 @@ function VentaFlow() {
       backHref="/venta"
       hotkeys={hotkeys}
       escapeGoesBack={false}
-      hotkeysEnabled={!pendingAuth && !totalAsk}
+      hotkeysEnabled={!pendingAuth && !totalAsk && !confirmando}
       variant="v5"
       eventHue={eventHue}
       evento={
@@ -2541,6 +2620,15 @@ function VentaFlow() {
           </p>
         ) : null}
       </div>
+
+      {confirmando ? (
+        <ConfirmarCobroDialog
+          resumen={resumenDeCobro()}
+          onConfirm={confirmarCobro}
+          onCancel={cancelarConfirmacion}
+        />
+      ) : null}
+      {escudo ? <div className={styles.escudo} data-escudo="" aria-hidden="true" /> : null}
 
       <TotalChangedDialog
         prompt={totalAsk?.prompt ?? null}

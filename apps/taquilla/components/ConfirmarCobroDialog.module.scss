@@ -1,0 +1,179 @@
+// «Confirma el cobro»: caja, título y colores de Dialog.module.scss. Anclada arriba y con alto máximo para que sus
+// botones queden a media pantalla, lejos de los «Cobrar» de abajo (barra del teléfono, hoja del cobro, columna).
+
+.velo {
+  place-items: start center;
+  padding: max(12px, 6dvh) 16px 16px;
+  padding-top: max(12px, 6dvh, env(safe-area-inset-top, 0px));
+}
+
+.velo .hoja {
+  width: min(460px, 100%);
+  max-height: 72dvh;
+  gap: 12px;
+}
+
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+
+  span {
+    color: var(--v4-tx-2, var(--muted));
+    font-size: 15px;
+  }
+
+  strong {
+    font: 700 40px/1.1 var(--v4-f-display, inherit);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+}
+
+// Con muchos lugares se desplaza la lista, no los botones.
+.datos {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--v4-line, var(--line, #2c2c2f));
+  border-bottom: 1px solid var(--v4-line, var(--line, #2c2c2f));
+
+  dl {
+    margin: 0;
+  }
+
+  dl > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+  }
+
+  dt {
+    flex: 0 0 auto;
+    color: var(--v4-tx-2, var(--muted));
+  }
+
+  dd {
+    margin: 0;
+    min-width: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+
+    span {
+      display: block;
+    }
+  }
+}
+
+.nota {
+  margin: 0 0 10px;
+  color: var(--v4-tx-2, var(--muted));
+  font-size: 14px;
+}
+
+.cambio {
+  display: grid;
+  flex: 0 0 auto;
+  justify-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: color-mix(in srgb, #3ccf8e 14%, transparent);
+
+  span {
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  strong {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font: 800 clamp(48px, 16vw, 72px) / 1 var(--v4-f-display, inherit);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.04em;
+  }
+}
+
+.acciones {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 10px;
+
+  button {
+    min-height: 56px;
+    padding: 0 20px;
+    border-radius: var(--v4-r-pill, 999px);
+    font-family: var(--v4-f-text, inherit);
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+
+    &:focus-visible {
+      outline: 3px solid var(--v4-gold, #c6a56d);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.confirmar {
+  border: 1px solid transparent;
+  background: var(--v4-cta, #c6a56d);
+  color: var(--v4-on-cta, #0b0b0c);
+
+  &[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.acciones .volver {
+  min-height: 48px;
+  border: 1px solid var(--v4-line-2, var(--border-strong, #3a3a42));
+  background: transparent;
+  color: var(--v4-tx, var(--text, #f3f0e8));
+  font-weight: 600;
+}
+
+// Teléfono en horizontal: todo cabe recortando aire.
+@media (max-height: 500px) {
+  .velo {
+    padding-top: 8px;
+  }
+
+  .velo .hoja {
+    max-height: 78dvh;
+    padding: 12px 16px;
+    gap: 8px;
+  }
+
+  .total strong {
+    font-size: 28px;
+  }
+
+  .cambio {
+    grid-auto-flow: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 12px;
+
+    strong {
+      font-size: 32px;
+    }
+  }
+
+  .acciones {
+    flex-direction: row-reverse;
+
+    button {
+      flex: 1;
+      min-height: 44px;
+    }
+  }
+}

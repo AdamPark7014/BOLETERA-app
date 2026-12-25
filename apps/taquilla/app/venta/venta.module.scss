@@ -78,7 +78,8 @@ $champana-2: #e3cfa9;
   position: fixed;
   left: 50%;
   top: 76px;
-  z-index: 80;
+  // Sobre la hoja del cobro del teléfono (340) y debajo de los diálogos (400).
+  z-index: 380;
   transform: translateX(-50%);
   max-width: min(560px, calc(100vw - 32px));
   margin: 0;
@@ -1996,6 +1997,35 @@ $champana-2: #e3cfa9;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+}
+
+// El cambio es lo primero que el cajero necesita al cobrar: enorme y arriba del total.
+.vuelto {
+  display: grid;
+  gap: 4px;
+  justify-self: stretch;
+  margin: 8px 0;
+  padding: 16px;
+  border-radius: 16px;
+  background: color-mix(in srgb, #3ccf8e 14%, transparent);
+  text-align: center;
+
+  span {
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  b {
+    overflow-wrap: anywhere;
+    font: 800 clamp(56px, 17vw, 76px) / 1 var(--v4-f-display);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.04em;
+  }
+
+  small {
+    color: var(--v4-tx-2);
+    font-size: 15px;
   }
 }
 
@@ -5141,6 +5171,13 @@ $champana-2: #e3cfa9;
   display: none;
 }
 
+// Traga el segundo toque mientras la confirmación del cobro se cierra (encima de la hoja y de los diálogos).
+.escudo {
+  position: fixed;
+  inset: 0;
+  z-index: 410;
+}
+
 .pagoGrupo {
   display: contents;
 }
@@ -5229,6 +5266,22 @@ $champana-2: #e3cfa9;
 @media (prefers-reduced-motion: reduce) {
   .venta .co.co[data-hoja] {
     animation: none;
+  }
+}
+
+// Venta cobrada: el cambio y «Imprimir» arriba; el recibo queda debajo.
+@media (max-width: 720px), (max-width: 1023px) and (orientation: portrait) {
+  .venta .cuerpo:has(> .co[data-done]) {
+    grid-template-areas:
+      'izq'
+      'co'
+      'sala';
+  }
+
+  .venta .co[data-done] .bar button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 12px;
   }
 }
 

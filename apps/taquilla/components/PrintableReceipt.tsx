@@ -38,8 +38,8 @@ export function PrintableReceipt({ receipt, onClose, buyer, hideActions }: Props
     <>
       <div id="bt-receipt-print" className={styles.printRoot} aria-hidden="true" />
       <div className={styles.panel} role="status">
-        {/* El cambio se dice una sola vez y grande, arriba: es lo primero que el cajero necesita al cobrar. */}
-        {change > 0 ? (
+        {/* El cambio se dice una sola vez y grande. En la venta lo dice el panel de cobro (`hideActions`). */}
+        {change > 0 && !hideActions ? (
           <div className={styles.changeHero}>
             <span>Cambio a entregar</span>
             <strong>{formatTicketAmount(change)}</strong>

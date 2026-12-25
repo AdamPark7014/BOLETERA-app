@@ -19,6 +19,10 @@ const METODOS = [
 ] as const satisfies readonly { id: PayMethod; label: string; tecla: string }[];
 
 const TECLAS = ['7', '8', '9', '⌫', '4', '5', '6', 'C', '1', '2', '3', '0'] as const;
+/** Recién cobrada, «Nueva venta» no responde este rato: el segundo toque de un doble toque no la dispara. */
+const ESPERA_NUEVA_MS = 600;
+/** El segundo toque de un doble toque en el «Cobrar» de la barra no hace nada en la hoja que se está abriendo. */
+const ESPERA_HOJA_MS = 450;
 
 export type CobroProps = {
   etapa: Etapa;
@@ -166,8 +170,10 @@ function CobroAbierto(p: CobroProps) {
   // Teléfono (24-12): «Cobrar» de la barra abre el cobro como hoja inferior sobre el plano, con forma de pago,
   // Recibe, Cambio y el botón final; antes bajaba la página y se perdía el plano. En pantallas mayores no hay barra.
   const [hoja, setHoja] = useState(false);
+  const hojaDesdeRef = useRef(0);
   const irAlPanel = () => {
     if (window.matchMedia(HOJA_MEDIA).matches) {
+      hojaDesdeRef.current = performance.now();
       setHoja(true);
       return;
     }
@@ -184,6 +190,13 @@ function CobroAbierto(p: CobroProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, [hoja]);
 
+  // Ese segundo toque caía en «Últimas ventas ›» (o en el velo): sacaba al cajero de la venta o cerraba la hoja.
+  const sinRebote = (e: { preventDefault: () => void; stopPropagation: () => void }) => {
+    if (performance.now() - hojaDesdeRef.current >= ESPERA_HOJA_MS) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
   const efectivo = p.metodo === 'CASH' && p.enVenta;
   const razonId = 'cobrar-razon';
   const razonIdM = 'cobrar-razon-m';
@@ -196,6 +209,7 @@ function CobroAbierto(p: CobroProps) {
           type="button"
           className={s.coVelo}
           aria-label="Cerrar cobro"
+          onClickCapture={sinRebote}
           onClick={() => setHoja(false)}
         />
       ) : null}
@@ -203,6 +217,7 @@ function CobroAbierto(p: CobroProps) {
         ref={seccionRef}
         className={s.co}
         aria-label="Cobro"
+        onClickCapture={sinRebote}
         data-hoja={hoja ? '' : undefined}
         data-etapa={p.etapa}
         data-maqueta=""
@@ -660,11 +675,26 @@ function CobroAbierto(p: CobroProps) {
   );
 }
 
-/** Venta cobrada: folio, total y las dos acciones. El recibo completo va en la sala. */
+/** Venta cobrada: el cambio en grande, «Imprimir» como acción principal y «Nueva venta». El recibo va en la sala. */
 function HechoV5(p: CobroProps) {
   const r = p.recibo;
   const accionesRef = useRef<HTMLDivElement>(null);
   const accionesVisibles = useSeVe(accionesRef);
+  // El toque de sobra al confirmar el cobro no debe saltar a otra venta y borrar el cambio de la vista.
+  const [cobradaEn] = useState(() => performance.now());
+  const nueva = () => {
+    if (performance.now() - cobradaEn > ESPERA_NUEVA_MS) p.onNueva();
+  };
+  const imprimir = (
+    <button
+      type="button"
+      className={`${v4ButtonClass({ variant: 'primary', size: 'lg', block: true })} ${s.cobrar}`}
+      onClick={p.onImprimir}
+    >
+      <Glifo nombre="imprimir" size={22} />
+      Imprimir
+    </button>
+  );
   return (
     <section className={s.co} aria-label="Venta cobrada" data-done="true">
       <div className={s.hecho}>
@@ -682,6 +712,15 @@ function HechoV5(p: CobroProps) {
         </span>
         <h3>Venta cobrada</h3>
         <span className={s.folio}>{r?.receiptNumber ?? p.folio}</span>
+        {p.ultimoCambio != null && p.ultimoCambio > 0 ? (
+          <div className={s.vuelto} data-vuelto="">
+            <span>Cambio a entregar</span>
+            <b data-cifra={ajusteCifra(formatTicketAmount(p.ultimoCambio), 8)}>
+              {formatTicketAmount(p.ultimoCambio)}
+            </b>
+            <small>{changeBreakdownLabel(p.ultimoCambio)}</small>
+          </div>
+        ) : null}
         {r ? (
           <>
             <strong>{formatTicketAmount(r.total)}</strong>
@@ -692,43 +731,43 @@ function HechoV5(p: CobroProps) {
         ) : null}
       </div>
       <div ref={accionesRef} className={s.acciones}>
+        {r ? imprimir : null}
         <button
           type="button"
           data-newsale
-          className={`${v4ButtonClass({ variant: 'primary', size: 'lg', block: true })} ${s.cobrar}`}
-          onClick={p.onNueva}
+          className={
+            r
+              ? `${v4ButtonClass({ variant: 'secondary', size: 'md', block: true })} ${s.sec2}`
+              : `${v4ButtonClass({ variant: 'primary', size: 'lg', block: true })} ${s.cobrar}`
+          }
+          onClick={nueva}
         >
           Nueva venta
           <kbd>Enter</kbd>
         </button>
-        {r ? (
-          <button
-            type="button"
-            className={`${v4ButtonClass({ variant: 'secondary', size: 'md', block: true })} ${s.sec2}`}
-            onClick={p.onImprimir}
-          >
-            <Glifo nombre="imprimir" size={18} />
-            Imprimir
-          </button>
-        ) : null}
       </div>
+      {/* La barra del teléfono pinta de dorado el último botón: «Imprimir» va al final. */}
       <div className={s.bar} data-oculta={accionesVisibles ? '' : undefined}>
         <button
           type="button"
           data-newsale
-          className={v4ButtonClass({ variant: 'primary', size: 'lg', block: true })}
-          onClick={p.onNueva}
+          className={v4ButtonClass({
+            variant: r ? 'secondary' : 'primary',
+            size: 'lg',
+            block: true,
+          })}
+          onClick={nueva}
         >
           Nueva venta
         </button>
         {r ? (
           <button
             type="button"
-            className={v4ButtonClass({ variant: 'secondary', size: 'lg', iconOnly: true })}
-            aria-label="Imprimir"
+            className={v4ButtonClass({ variant: 'primary', size: 'lg', block: true })}
             onClick={p.onImprimir}
           >
             <Glifo nombre="imprimir" size={22} />
+            Imprimir
           </button>
         ) : null}
       </div>
