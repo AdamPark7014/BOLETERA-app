@@ -1216,6 +1216,7 @@ export class TaquillaPosService {
       status: string;
       organizationId: string;
       createdAt: Date;
+      posOps?: unknown;
     },
     data: { sessionId?: string; cashierId?: string; managerPin?: string }
   ) {
@@ -1240,6 +1241,20 @@ export class TaquillaPosService {
       }
       if (order.createdAt < session.startedAt) {
         throw new BadRequestException('Can only void sales from the current shift');
+      }
+      // Una venta sin red que subió después de cerrar su turno tiene fecha de hoy, pero su dinero quedó en aquel corte:
+      // devolverlo de este cajón lo dejaría corto.
+      const suTurno = turnoDeLaOrden(order);
+      if (suTurno && suTurno !== data.sessionId) {
+        const suyo = await this.prisma.posCashierSession.findUnique({
+          where: { id: suTurno },
+          select: { endedAt: true },
+        });
+        if (suyo?.endedAt && order.createdAt > suyo.endedAt) {
+          throw new BadRequestException(
+            'Esa venta es de un turno ya cerrado (subió tarde): no se anula ni se cambia en este. Pídelo a administración.'
+          );
+        }
       }
     }
   }

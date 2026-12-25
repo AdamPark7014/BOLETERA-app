@@ -313,6 +313,53 @@ suite('Corte con ventas por revisar · contra Postgres', () => {
     expect((corte!.report as { pendientes: object }).pendientes).not.toHaveProperty('ventas');
   });
 
+  it('una venta que subió tarde no se anula ni se cambia desde el turno nuevo', async () => {
+    const s = await seed();
+    await s.cerrar(PIN, 'No subió por falla de red');
+    const nuevo = await prisma.posCashierSession.create({
+      data: {
+        terminalId: s.terminal.id,
+        cashierId: s.turno.cashierId,
+        startedAt: new Date(Date.now() - 1000),
+      },
+    });
+    await orden(s, s.venta.clientSaleId, s.turno.id);
+    await orden(s, `${s.venta.clientSaleId}-hoy`, nuevo.id, 100);
+    const de = (clientSaleId: string) =>
+      prisma.order.findFirstOrThrow({
+        where: { organizationId: s.org.id, clientSaleId },
+        select: { id: true, status: true },
+      });
+    const tarde = await de(s.venta.clientSaleId);
+    const pedido = {
+      orderId: tarde.id,
+      sessionId: nuevo.id,
+      cashierId: s.turno.cashierId,
+      managerPin: PIN,
+    };
+    // Su dinero entró en el turno anterior: devolverlo del cajón de hoy lo dejaría corto.
+    await expect(s.caja.voidOrder(pedido)).rejects.toMatchObject({ status: 400 });
+    await expect(
+      s.caja.exchange({ ...pedido, terminalId: s.terminal.id, paymentMethod: 'CASH' })
+    ).rejects.toMatchObject({ status: 400 });
+    expect((await de(s.venta.clientSaleId)).status).toBe('COMPLETED');
+    // La de otro turno que sigue abierto (un supervisor anula la de un cajero) se anula como siempre.
+    const otraCaja = await prisma.posCashierSession.create({
+      data: {
+        terminalId: s.terminal.id,
+        cashierId: 'otro-cajero',
+        startedAt: new Date(Date.now() - 1000),
+      },
+    });
+    await orden(s, `${s.venta.clientSaleId}-otra`, otraCaja.id, 100);
+    const otra = await de(`${s.venta.clientSaleId}-otra`);
+    await s.caja.voidOrder({ orderId: otra.id, sessionId: nuevo.id, managerPin: PIN });
+    expect((await de(`${s.venta.clientSaleId}-otra`)).status).toBe('REFUNDED');
+    const hoy = await de(`${s.venta.clientSaleId}-hoy`);
+    await s.caja.voidOrder({ ...pedido, orderId: hoy.id });
+    expect((await de(`${s.venta.clientSaleId}-hoy`)).status).toBe('REFUNDED');
+  });
+
   it('si la caja no pudo leer su lista, cerrar pide PIN y motivo y el corte lo dice', async () => {
     const s = await seed();
     const cerrar = (pin?: string) =>
