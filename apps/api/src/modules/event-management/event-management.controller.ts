@@ -379,10 +379,16 @@ export class EventManagementController {
   @ApiOperation({ summary: 'Minutos del apartado. El próximo expiresAt los usa.' })
   async updateAnnouncedHold(
     @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('sub') userId: string,
     @Param('eventId') eventId: string,
     @Body() body: { minutes?: number }
   ) {
-    return await this.eventService.updateAnnouncedHold(orgId, eventId, Number(body?.minutes));
+    return await this.eventService.updateAnnouncedHold(
+      orgId,
+      eventId,
+      Number(body?.minutes),
+      userId
+    );
   }
 
   @Patch(':eventId')

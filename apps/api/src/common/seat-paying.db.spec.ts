@@ -1,6 +1,7 @@
 import { PrismaClient, SalesChannel } from '@prisma/client';
 import { initDefaultProviders } from '@boletera/payments';
 import { AdminService } from '../modules/admin/admin.service';
+import { EventManagementService } from '../modules/event-management/event-management.service';
 import { InventoryService } from '../modules/inventory/inventory.service';
 import { OrdersService } from '../modules/orders/orders.service';
 import { SEAT_PAYING_CODE } from './seat-paying';
@@ -549,6 +550,37 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
       data: { status: 'FAILED' },
     });
     await expect(inventory().releaseHold(s.hold.id, admin(s))).resolves.toEqual({ released: true });
+  });
+
+  it('cambiar la duración del apartado deja en la bitácora el antes, el después y quién', async () => {
+    const s = await seed();
+    const eventos = new EventManagementService(prisma as never, {} as never, {} as never);
+    const bitacora = () =>
+      prisma.auditEvent.findMany({
+        where: { organizationId: s.org.id, action: 'EVENT_HOLD_DURATION_CHANGE' },
+        orderBy: { createdAt: 'asc' },
+        select: { userId: true, entityId: true, metadata: true },
+      });
+    await eventos.updateAnnouncedHold(s.org.id, s.event.id, 20, 'admin-1');
+    await eventos.updateAnnouncedHold(s.org.id, s.event.id, 20, 'admin-1');
+    await eventos.updateAnnouncedHold(s.org.id, s.event.id, 45, 'admin-2');
+    const primero = (await bitacora())[0]!.metadata as { beforeSeconds: number | null };
+    expect(await bitacora()).toEqual([
+      {
+        userId: 'admin-1',
+        entityId: s.event.id,
+        metadata: { beforeSeconds: primero.beforeSeconds, afterSeconds: 1200 },
+      },
+      {
+        userId: 'admin-2',
+        entityId: s.event.id,
+        metadata: { beforeSeconds: 1200, afterSeconds: 2700 },
+      },
+    ]);
+    await expect(eventos.updateAnnouncedHold('otra-org', s.event.id, 5, 'x')).rejects.toMatchObject(
+      { status: 404 }
+    );
+    expect(await bitacora()).toHaveLength(2);
   });
 
   it('con Redis caído, lo soltado vuelve a la venta igual', async () => {

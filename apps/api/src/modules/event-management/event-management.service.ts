@@ -224,22 +224,39 @@ export class EventManagementService {
 
   /**
    * Minutos del apartado (`holdExpiration`, en segundos).
-   * El próximo `SeatHold.expiresAt` usa este número.
+   * El próximo `SeatHold.expiresAt` usa este número. Queda en la bitácora con el antes, el después y quién.
    */
-  async updateAnnouncedHold(orgId: string, eventId: string, minutes: number) {
+  async updateAnnouncedHold(orgId: string, eventId: string, minutes: number, userId?: string) {
     if (!orgId) throw new BadRequestException('organizationId requerido');
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 24 * 60) {
       throw new BadRequestException('La duración del apartado va de 1 a 1440 min.');
     }
-    const event = await this.prisma.event.findFirst({
-      where: { id: eventId, organizationId: orgId },
-      select: { id: true },
-    });
-    if (!event) throw new NotFoundException('Evento no encontrado');
-    return this.prisma.event.update({
-      where: { id: eventId },
-      data: { holdExpiration: minutes * 60 },
-      select: { id: true, holdExpiration: true },
+    return this.prisma.$transaction(async (tx) => {
+      // La fila bloqueada: dos cambios a la vez dejan cada uno su «antes» verdadero.
+      await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId} FOR UPDATE`;
+      const event = await tx.event.findFirst({
+        where: { id: eventId, organizationId: orgId },
+        select: { id: true, holdExpiration: true },
+      });
+      if (!event) throw new NotFoundException('Evento no encontrado');
+      const updated = await tx.event.update({
+        where: { id: eventId },
+        data: { holdExpiration: minutes * 60 },
+        select: { id: true, holdExpiration: true },
+      });
+      if (event.holdExpiration !== updated.holdExpiration) {
+        await tx.auditEvent.create({
+          data: {
+            organizationId: orgId,
+            userId,
+            action: 'EVENT_HOLD_DURATION_CHANGE',
+            entityType: 'Event',
+            entityId: eventId,
+            metadata: { beforeSeconds: event.holdExpiration, afterSeconds: minutes * 60 },
+          },
+        });
+      }
+      return updated;
     });
   }
 
