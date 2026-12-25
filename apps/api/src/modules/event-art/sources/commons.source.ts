@@ -127,7 +127,7 @@ export class CommonsSource implements ArtSource {
     const category = claimStrings(entity, 'P373')[0] ?? top.h.label ?? query.name;
 
     const pages: CommonsPage[] = [];
-    const base = `&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=2400&iiextmetadatafilter=${EXTMETA}&format=json`;
+    const base = `&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=4000&iiextmetadatafilter=${EXTMETA}&format=json`;
     if (titles.length) {
       const joined = titles.map((t) => `File:${t}`).join('|');
       const res = await io.json<{ query?: { pages?: Record<string, CommonsPage> } }>(

@@ -124,8 +124,11 @@ export const VARIANTS: VariantSpec[] = [
   },
 ];
 
-/** Cuánto se permite agrandar la foto respecto a sus píxeles reales antes de componerla en vez de recortarla. */
-export const MAX_UPSCALE = 1.35;
+/**
+ * Cuánto se permite agrandar la foto respecto a sus píxeles reales antes de componerla en vez de recortarla: nada (Adam,
+ * 25-12-2026: la portada se veía «toda pixeleada»). El archivo grande nunca pasa de los píxeles reales del recorte.
+ */
+export const MAX_UPSCALE = 1;
 /** En una composición la foto se dibuja con esta ampliación máxima: se ve nítida. */
 export const COMPOSE_UPSCALE = 1.15;
 
@@ -429,7 +432,7 @@ export function planCover(
   focal: ArtFocal,
   ratio: number,
   focus: { x: number; y: number },
-  options: { faceFraction?: number; text?: Box | null } = {}
+  options: { faceFraction?: number; text?: Box | null; minWidth?: number } = {}
 ): Rect {
   let cw: number;
   let ch: number;
@@ -442,7 +445,8 @@ export function planCover(
   }
   if (options.faceFraction && focal.face) {
     const want = (focal.face.w * src.width) / options.faceFraction;
-    cw = clamp(want, cw * 0.3, cw);
+    // El acercamiento a la cara nunca deja la ventana con menos píxeles que el archivo que va a salir de ella.
+    cw = clamp(want, Math.max(cw * 0.3, Math.min(options.minWidth ?? 0, cw)), cw);
     ch = cw / ratio;
   }
   const fx = focal.x * src.width;

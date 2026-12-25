@@ -47,9 +47,9 @@ describe('image-io', () => {
     ).rejects.toBeInstanceOf(ImageRejected);
   });
 
-  it('reduce lo gigante a 3000 px como máximo', async () => {
-    const out = await normalizeSource(await solid(4000, 3000, '#222'), { minSide: 300 });
-    expect(Math.max(out.width, out.height)).toBeLessThanOrEqual(3000);
+  it('reduce lo gigante a 4000 px como máximo', async () => {
+    const out = await normalizeSource(await solid(5000, 3000, '#222'), { minSide: 300 });
+    expect(Math.max(out.width, out.height)).toBeLessThanOrEqual(4000);
   });
 
   it('un png con transparencia real se marca como logo', async () => {

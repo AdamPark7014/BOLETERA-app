@@ -762,7 +762,9 @@ export async function renderVariant(
   const isGroup = isGroupShot(focal) && !printed;
   // Ícono: al protagonista se le deja aire hacia donde mira; en un grupo, dos caras completas.
   const coverOf = (ratio: number, at: { x: number; y: number }, useFraction: boolean): Rect => {
-    const how = useFraction ? { faceFraction, text: printed } : { text: printed };
+    const how = useFraction
+      ? { faceFraction, text: printed, minWidth: spec.nominalW }
+      : { text: printed };
     if (spec.name === 'icon') {
       return planIconCover(src, focal, ratio, at, {
         ...how,

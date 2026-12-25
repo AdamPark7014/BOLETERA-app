@@ -18,7 +18,8 @@ export type SourceImage = {
   format: 'jpeg' | 'png';
 };
 
-const MAX_SIDE = 3000;
+/** Lado mayor que se guarda de la foto de origen: alcanza para un cartel ancho de 2400 px sin agrandar. */
+const MAX_SIDE = 4000;
 const MIN_SIDE = 300;
 
 export async function normalizeSource(
