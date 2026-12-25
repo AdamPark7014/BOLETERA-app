@@ -10,6 +10,7 @@ import { EventoArte, matizDeEvento } from '../_listas/EventoArte';
 import { useArteEventos } from '../_listas/useArteEventos';
 import { claveDiaMx, diaCorto, partesDeClave } from '../_listas/fechas';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
+import { RevisionDePuerta } from './RevisionDePuerta';
 import s from './dia.module.scss';
 import { formatCount, formatPercentPoints } from './_lib/format';
 import { ACCESS_RANGE_OPTIONS, buildAccessRange, type AccessRangeKey } from './_lib/range';
@@ -71,6 +72,8 @@ function PuertaBody() {
   // Las funciones de hoy van primero: el modo día es para operar la puerta, no para leer métricas
   // (auditoría 20-12: la pantalla abría con «Vendidos 73» de toda la organización y sin evento).
   const [dayEvents, setDayEvents] = useState<DayEvent[] | null>(null);
+  // Lo que hay que revisar incluye las funciones recién pasadas que la puerta todavía lista.
+  const [reviewEvents, setReviewEvents] = useState<DayEvent[]>([]);
   const [token, setToken] = useState<string | null>(null);
   const [now] = useState(() => new Date());
   useEffect(() => {
@@ -81,7 +84,12 @@ function PuertaBody() {
       return;
     }
     adminApi<DayEvent[]>('/taquilla/events', stored)
-      .then((list) => setDayEvents(todaysEvents(Array.isArray(list) ? list : [], new Date())))
+      .then((list) => {
+        const all = Array.isArray(list) ? list : [];
+        const limit = Date.now() + 12 * 3_600_000;
+        setDayEvents(todaysEvents(all, new Date()));
+        setReviewEvents(all.filter((e) => new Date(e.startsAt).getTime() <= limit));
+      })
       .catch(() => setDayEvents([]));
   }, []);
   const arte = useArteEventos(token, Boolean(dayEvents && dayEvents.length > 0));
@@ -207,6 +215,8 @@ function PuertaBody() {
           </ul>
         )}
       </div>
+
+      <RevisionDePuerta funciones={reviewEvents} token={token} />
 
       {accessQ.error ? (
         <V4State

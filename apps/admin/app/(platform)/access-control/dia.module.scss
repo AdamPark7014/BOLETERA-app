@@ -322,6 +322,43 @@
     color: var(--v4-tx-3);
   }
 }
+// ---------------------------------------------------------------- por revisar en puerta
+.revision,
+.revisionEntradas {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.revision {
+  gap: 16px;
+}
+.revisionBoleto {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.revisionEntradas {
+  gap: 4px;
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font: 400 14px/1.4 var(--v4-f-text);
+    color: var(--v4-tx-3);
+    overflow-wrap: anywhere;
+  }
+  b {
+    color: var(--v4-tx);
+    font-variant-numeric: tabular-nums;
+  }
+  li[data-kind='UNVERIFIED'] span:first-of-type,
+  li[data-kind='MANUAL'] span:first-of-type {
+    font-weight: 700;
+    color: var(--v4-tx);
+  }
+}
+
 .zonaCifra {
   grid-row: 1 / span 2;
   grid-column: 2;
