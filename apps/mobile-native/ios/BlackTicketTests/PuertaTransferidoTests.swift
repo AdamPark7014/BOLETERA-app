@@ -79,6 +79,31 @@ final class PuertaTransferidoTests: XCTestCase {
         XCTAssertEqual(pasado.escaneo?.zoneId, "z1")
     }
 
+    @MainActor
+    func testUnRegistroGrandeSeConservaSinDuplicarNiCongelar() async throws {
+        let carpeta = FileManager.default.temporaryDirectory
+            .appendingPathComponent("puerta-registro-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: carpeta) }
+        let almacen = AlmacenSinRed(carpeta: carpeta)
+        let ids = (0..<20_000).map { "tk\($0)" }
+        let momento = ahora - 1_000
+        almacen.reescribirRegistro { (_: [EscaneoLocal]) -> [EscaneoLocal] in
+            ids.map { EscaneoLocal(ms: momento, ticketId: $0, modo: .entrada) }
+        }
+        let entradas = ids.map { EntradaManifiesto(id: $0, usado: false, huella: "h") }
+        let motor = MotorSinRedPuerta(eventId: "ev1", almacen: almacen)
+        let meta = MetaManifiesto(
+            eventId: "ev1", emitido: nil, descargadoMs: ahora, total: entradas.count, completo: true,
+            clavesVencenMs: nil
+        )
+        let empezo = Date()
+        try await motor.instalarLista(entradas, meta: meta, inicioDescargaMs: ahora)
+
+        XCTAssertLessThan(Date().timeIntervalSince(empezo), 15)
+        XCTAssertEqual(almacen.registro().count, ids.count)
+    }
+
     func testElQrDelDuenoAnteriorNoEntraConClaveNiSinElla() throws {
         for vigente in [nueva, nil] as [String?] {
             let r = try validador(vigente).validar(qr(vieja), modo: .entrada, ahoraMs: ahora)

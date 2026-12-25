@@ -194,7 +194,7 @@ struct MetaManifiesto: Equatable {
 // MARK: Escaneos hechos sin señal
 
 /// Un escaneo validado en el teléfono. `ms` es la hora real del escaneo (el servidor la respeta al sincronizar).
-struct EscaneoLocal: Equatable {
+struct EscaneoLocal: Hashable {
     let ms: Int64
     let ticketId: String
     let modo: ModoPuerta
@@ -1063,9 +1063,11 @@ final class AlmacenSinRed: @unchecked Sendable {
         }
     }
 
-    func reemplazarRegistro(_ lineas: [EscaneoLocal]) {
+    /// Lee, transforma y reescribe el registro sin soltar el candado: lo que se anote a la vez espera y no se pisa.
+    func reescribirRegistro(_ transformar: ([EscaneoLocal]) -> [EscaneoLocal]) {
         AlmacenSinRed.candado.lock()
         defer { AlmacenSinRed.candado.unlock() }
+        let lineas = transformar(leerEscaneos("registro.log"))
         quitarSiExiste("registro.log")
         if !lineas.isEmpty {
             agregar(lineas.map { (e: EscaneoLocal) -> String in e.enLinea() + "\n" }.joined(), a: "registro.log")
@@ -1355,24 +1357,27 @@ final class MotorSinRedPuerta {
         } else {
             utiles = entradas.map { (e: EntradaManifiesto) -> EntradaManifiesto in e.sinClave() }
         }
-        // El registro se lee antes de borrar: una descarga sin claves se lo lleva si no hay cola.
-        let antes = try await Task.detached(priority: .utility) { () throws -> [EscaneoLocal] in
+        let inicio = inicioDescargaMs ?? nueva.descargadoMs
+        // Fuera del hilo de la pantalla: con miles de líneas, juntar y filtrar el registro la congelaba.
+        let mapa = try await Task.detached(priority: .utility) { () throws -> [String: EntradaManifiesto] in
+            // El registro se lee antes de borrar: una descarga sin claves se lo lleva si no hay cola.
             let previo = almacen.registro()
             if !nueva.conClaves { almacen.borrar(.descargaSinClaves) }
             try almacen.guardarLista(utiles, meta: nueva)
-            return previo
+            var porId: [String: EntradaManifiesto] = [:]
+            porId.reserveCapacity(utiles.count)
+            for e in utiles { porId[e.id] = e }
+            let vistos = Set(previo)
+            almacen.reescribirRegistro { (actual: [EscaneoLocal]) -> [EscaneoLocal] in
+                PuertaSinRed.registroQueSigueValiendo(
+                    previo + actual.filter { !vistos.contains($0) }, lista: porId, inicioDescargaMs: inicio
+                )
+            }
+            return porId
         }.value
-        var mapa: [String: EntradaManifiesto] = [:]
-        mapa.reserveCapacity(utiles.count)
-        for e in utiles { mapa[e.id] = e }
-        // De aquí al final no se suspende: nada se anota entre leer y reescribir el registro.
-        let todas = antes + almacen.registro().filter { !antes.contains($0) }
-        let siguen = PuertaSinRed.registroQueSigueValiendo(
-            todas, lista: mapa, inicioDescargaMs: inicioDescargaMs ?? nueva.descargadoMs
-        )
-        almacen.reemplazarRegistro(siguen)
         let v = ValidadorLocal(eventId: eventId, lista: mapa, zoneId: zoneId)
-        v.aplicar(siguen)
+        // Se vuelve a leer aquí: lo escaneado mientras tanto ya está en el registro.
+        v.aplicar(almacen.registro())
         validador = v
         meta = nueva
     }
