@@ -24,12 +24,22 @@ type GuardedRequest = {
   body?: Record<string, unknown>;
 } & OrgScopedRequest;
 
+/**
+ * El `eventId` de la petición, mirando ruta, query Y cuerpo: cada handler lee de un sitio distinto, así que quedarse
+ * con el primero validaba un evento y actuaba sobre otro (`?eventId=<mío>` con `eventId: <ajeno>` en el cuerpo de
+ * `POST /inventory/staff/holds`, 25-12-2026). Todo lo que venga tiene que ser el MISMO texto; una lista, un objeto,
+ * un vacío o un nulo se niegan.
+ */
 function readEventId(req: GuardedRequest): string | undefined {
-  const candidates = [req.params?.eventId, req.query?.eventId, req.body?.eventId];
-  for (const candidate of candidates) {
-    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+  const present = [req.params?.eventId, req.query?.eventId, req.body?.eventId].filter(
+    (value) => value !== undefined
+  );
+  if (!present.length) return undefined;
+  const [first] = present;
+  if (typeof first !== 'string' || !first.trim() || present.some((value) => value !== first)) {
+    throw new ForbiddenException('El evento de la petición no coincide o no es válido.');
   }
-  return undefined;
+  return first;
 }
 
 @Injectable()
