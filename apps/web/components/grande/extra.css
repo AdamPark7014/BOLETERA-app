@@ -620,19 +620,7 @@ html:has(.btg) body {
   color: #fff;
 }
 
-/* Teléfono y tableta: la foto entera arriba y el texto debajo, nada encima de la foto; el hueco es el encabezado. */
-@media (max-width: 1099px) {
-  .btg .ev-hero {
-    padding-top: 69px;
-  }
-}
-
-@media (max-width: 760px) {
-  .btg .ev-hero {
-    padding-top: 61px;
-  }
-}
-
+/* Teléfono y tableta: la foto entera arriba y el texto debajo, nada encima de la foto. */
 .btg .ev-hero > .foto {
   width: 100%;
   aspect-ratio: 4 / 3;
@@ -1007,7 +995,26 @@ html:has(.btg) body {
 @media (max-height: 500px) and (orientation: landscape) {
   .btg .ev-hero > .foto {
     aspect-ratio: auto;
-    height: 170px;
+    height: 130px;
+  }
+
+  /* La portada deja a la vista el título y «Comprar boletos». */
+  .btg .hero {
+    height: 460px;
+  }
+
+  .btg .slide h1,
+  .btg .slide h2,
+  .btg .slide h1.largo,
+  .btg .slide h2.largo {
+    font-size: 2.4rem;
+  }
+}
+
+/* En un teléfono angosto el nombre de la ciudad encimaba la lupa sobre el logotipo; queda el pin. */
+@media (max-width: 389px) {
+  .btg .hdr-ciudad .ciudad span {
+    display: none;
   }
 }
 
