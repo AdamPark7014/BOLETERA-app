@@ -19,7 +19,7 @@ const suite = url && /_test(\?|$)/.test(url) ? describe : describe.skip;
 
 const TAG = 'rnv';
 const MIN = 60_000;
-/** Plazo del evento de estas pruebas: 10 minutos; el tope son 30 desde que se apartó. */
+/** Plazo del evento de estas pruebas: 10 minutos; el tope son 20 desde que se apartó. */
 const PLAZO = 10 * MIN;
 
 suite('InventoryService · renovar el apartado · contra Postgres', () => {
@@ -200,7 +200,7 @@ suite('InventoryService · renovar el apartado · contra Postgres', () => {
   it('cerca del tope alarga solo hasta el tope, y después ya no', async () => {
     const s = await seed();
     const ids = await apartar(s);
-    await reloj(ids, 25 * MIN, MIN);
+    await reloj(ids, 15 * MIN, MIN);
 
     const r = await service().renewHolds(ids, yo(s));
     expect(r.ttlSeconds).toBeGreaterThan(290);

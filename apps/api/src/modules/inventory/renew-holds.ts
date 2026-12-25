@@ -11,8 +11,11 @@ import { apartadoEsDelComprador, HOLD_NOT_YOURS, type Comprador } from '../order
  * contado desde que se apartó por primera vez (`SeatHold.createdAt`).
  */
 
-/** Tope total: tres plazos normales desde el primer apartado. PENDIENTE de que Adam lo confirme. */
-export const HOLD_RENEW_MAX_FACTOR = 3;
+/**
+ * Tope total: dos plazos normales desde el primer apartado (web 30 min, caja 10, o 2× el del evento). Además, los clientes
+ * solo piden renovar si la persona sigue activa en el pago.
+ */
+export const HOLD_RENEW_MAX_FACTOR = 2;
 
 export const HOLD_EXPIRED_CODE = 'HOLD_EXPIRED';
 /** Ya se vendieron con este apartado: no es un vencimiento y no hay que pedir que se compre otra vez. */
