@@ -1615,6 +1615,11 @@
     margin-inline: clamp(20px, 3vw, 40px);
   }
 
+  // Con `width: 100%` más el margen, «Ver las N zonas» se salía del bloque y en el teléfono quedaba cortado.
+  > .verMas {
+    width: calc(100% - 2 * clamp(20px, 3vw, 40px));
+  }
+
   > .dkCab {
     display: flex;
     flex-wrap: wrap;

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { api } from '@/lib/api';
+import { esNoEncontrado } from '@/lib/tienda/errores-api';
 import { VenueShowcase } from './VenueShowcase';
 
 type Params = { params: Promise<{ slug: string }> };
@@ -20,8 +21,9 @@ export default async function Venue3DPage({ params }: Params) {
   let venue: { name?: string; slug?: string } | null = null;
   try {
     venue = await api(`/discovery/venues/${slug}`);
-  } catch {
-    notFound();
+  } catch (e) {
+    if (esNoEncontrado(e)) notFound();
+    throw e;
   }
   if (!venue) notFound();
   return <VenueShowcase slug={slug} venueName={venue.name || slug} />;

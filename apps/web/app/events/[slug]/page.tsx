@@ -11,6 +11,7 @@ import { cargarFichaGrande } from '@/components/grande/ficha/cargar';
 import { AbrirArriba } from './AbrirArriba';
 import { ScriptTema } from '@/components/tienda/ScriptTema';
 import { api } from '@/lib/api';
+import { esNoEncontrado } from '@/lib/tienda/errores-api';
 import type { EventDateOption } from '@/lib/event-dates';
 import { buildEventJsonLd, localPosterFallback } from '@/lib/seo/event-jsonld';
 import { absUrlWithOrigin, getSiteOrigin } from '@/lib/site-url';
@@ -160,8 +161,10 @@ export default async function EventPage({
   let event: EventDetail;
   try {
     event = await loadEvent(slug);
-  } catch {
-    notFound();
+  } catch (e) {
+    // Solo un 404 de verdad es «no existe». Un 429 o un 5xx suben a la pantalla de error, que reintenta.
+    if (esNoEncontrado(e)) notFound();
+    throw e;
   }
   const [tenant, origin, grande] = await Promise.all([
     fetchTenantCurrent(),

@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { FollowButton } from '@/components/FollowButton';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
+import { esNoEncontrado } from '@/lib/tienda/errores-api';
 import type { EventHit } from '@/components/EventDiscoveryPanel';
 import { initialsOf } from '@/lib/initials';
 import { buildHubMetadata } from '@/lib/seo';
@@ -33,13 +35,15 @@ type ArtistDetail = {
   truncated?: boolean;
 };
 
-async function loadArtist(slug: string): Promise<ArtistDetail | null> {
+/** `null` = el API dijo que no existe; cualquier otro fallo sube a la pantalla de error, que reintenta. */
+const loadArtist = cache(async (slug: string): Promise<ArtistDetail | null> => {
   try {
     return await api<ArtistDetail>(`/discovery/artists/${encodeURIComponent(slug)}`);
-  } catch {
-    return null;
+  } catch (e) {
+    if (esNoEncontrado(e)) return null;
+    throw e;
   }
-}
+});
 
 export async function generateMetadata({
   params,
@@ -48,7 +52,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const tenant = await fetchTenantCurrent();
-  const artist = await loadArtist(slug);
+  const artist = await loadArtist(slug).catch(() => null);
   if (!artist?.name) return { title: `Artista | ${tenant.name}` };
   const dates = artist.events.length;
   return buildHubMetadata({

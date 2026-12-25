@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { FotoEvento } from '@/components/inicio/Arte';
 import { Logo } from '@/components/inicio/Logo';
 import { Marco } from '@/components/inicio/Marco';
-import { API_BASE } from '@/lib/api';
+import { API_BASE, getTenantHostHeaders } from '@/lib/api';
 import { cargarCartelesArte } from '@/lib/inicio/marco';
 import { SIN_SOCIAL, accesoSocial, type AccesoSocial } from '@/lib/inicio/social';
 import { pageTitleMetadata } from '@/lib/seo';
@@ -23,7 +23,9 @@ const POSICION = [styles.c1, styles.c2, styles.c3];
  */
 async function leerAccesoSocial(): Promise<AccesoSocial> {
   try {
+    // Con las cabeceras del visitante (tienda y su IP): sin ellas el límite del API cuenta todo al servidor web.
     const res = await fetch(`${API_BASE}/app/config`, {
+      headers: await getTenantHostHeaders(),
       next: { revalidate: 60 },
       signal: AbortSignal.timeout(2500),
     });

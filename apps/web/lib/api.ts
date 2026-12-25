@@ -1,3 +1,5 @@
+import { ErrorApi, esFalloDeRed } from './tienda/errores-api';
+
 const PUBLIC_API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:4000/api/v1';
 
 /**
@@ -64,24 +66,38 @@ export function clientTenantHostHeaders(): Record<string, string> {
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const tenantHeaders = await getTenantHostHeaders();
   const maxAttempts = 4;
+  const esLectura = !init?.method || init.method.toUpperCase() === 'GET';
+  let limitado = false;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const res = await fetch(`${API_BASE}${path}`, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...tenantHeaders,
-        ...init?.headers,
-      },
-      cache: 'no-store',
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${API_BASE}${path}`, {
+        ...init,
+        headers: {
+          'Content-Type': 'application/json',
+          ...tenantHeaders,
+          ...init?.headers,
+        },
+        cache: 'no-store',
+      });
+    } catch (e) {
+      if (esFalloDeRed(e)) throw new ErrorApi(0, 'No pudimos conectar con el servidor.');
+      throw e;
+    }
     if (res.status === 503) {
       const ra = Number(res.headers.get('retry-after') || '2');
       const waitMs = Math.max(500, (Number.isFinite(ra) ? ra : 2) * 1000);
       await new Promise((r) => setTimeout(r, waitMs));
       continue;
     }
-    if (!res.ok) throw new Error(await res.text());
+    // Una lectura que topa el límite por segundo se pide una vez más; las escrituras nunca se repiten solas.
+    if (res.status === 429 && esLectura && !limitado) {
+      limitado = true;
+      await new Promise((r) => setTimeout(r, 1100));
+      continue;
+    }
+    if (!res.ok) throw new ErrorApi(res.status, await res.text());
     return res.json() as Promise<T>;
   }
-  throw new Error('El servidor está saturado. Intenta de nuevo en unos segundos.');
+  throw new ErrorApi(503, 'El servidor está saturado. Intenta de nuevo en unos segundos.');
 }

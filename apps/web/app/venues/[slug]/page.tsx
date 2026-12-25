@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { FollowButton } from '@/components/FollowButton';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
+import { esNoEncontrado } from '@/lib/tienda/errores-api';
 import type { EventHit } from '@/components/EventDiscoveryPanel';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
@@ -64,8 +65,8 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
   let venue: VenueDetail | null = null;
   try {
     venue = await api<VenueDetail>(`/discovery/venues/${slug}`);
-  } catch {
-    venue = null;
+  } catch (e) {
+    if (!esNoEncontrado(e)) throw e;
   }
 
   if (!venue) notFound();

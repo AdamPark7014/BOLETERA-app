@@ -13,7 +13,7 @@ import { fetchTenantCurrent } from '@/lib/tenant';
 import styles from './resale.module.scss';
 import { BuyResaleButton } from './BuyResaleButton';
 
-import { API_BASE as API } from '@/lib/api';
+import { API_BASE as API, getTenantHostHeaders } from '@/lib/api';
 
 export async function generateMetadata(): Promise<Metadata> {
   const tenant = await fetchTenantCurrent();
@@ -83,7 +83,10 @@ export default async function ResalePage() {
   let listings: Listing[] = [];
   let failed = false;
   try {
-    const res = await fetch(`${API}/resale/listings?limit=40`, { cache: 'no-store' });
+    const res = await fetch(`${API}/resale/listings?limit=40`, {
+      headers: await getTenantHostHeaders(),
+      cache: 'no-store',
+    });
     if (!res.ok) throw new Error('resale');
     const data = await res.json();
     listings = Array.isArray(data) ? data : (data.listings ?? []);
