@@ -162,6 +162,8 @@
 - **Tarea:** motor de conceptos de cobro ($500 ⇒ $558): calculadora única en `apps/api/src/common/charges`, reglas `ChargeRule` (migración 20261216110000, solo en la base demo), admin Dinero → Conceptos de cobro con simulador, estado de cuenta del promotor. Comisión al promotor 0 % por omisión (Adam, 16-12; sale de las líneas de cobro, migración 20261216140000). Detalle y pendientes en `BITACORA.md` (16-12 01:15 y 01:25).
 
 
+- **Precios (25-12, 04:40 México, claude-code):** cambio de precio de zona probado hasta el cobro y «desde/hasta» corregido, en main sin publicar. Precio por forma de pago: diseño enseñado, espera el sí de Adam. Detalle en `BITACORA.md`.
+
 ## 20-12-2026 01:45 (claude-code): teléfono a 10, ronda 8
 
 - Commits f95ba129…31eb43c5 en main, sin desplegar. Detalle en BITACORA.md.

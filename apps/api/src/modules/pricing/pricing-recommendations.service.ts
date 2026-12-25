@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit.service';
+import { syncEventPriceRange } from '../../common/event-price-range';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   bundleSummary,
@@ -409,6 +410,7 @@ export class PricingRecommendationsService {
         'El precio de la oferta cambió desde que se calculó la recomendación. Vuelve a generarla.'
       );
     }
+    await syncEventPriceRange(tx, input.eventId);
     const event = await tx.event.findUnique({
       where: { id: input.eventId },
       select: { startsAt: true, endsAt: true },

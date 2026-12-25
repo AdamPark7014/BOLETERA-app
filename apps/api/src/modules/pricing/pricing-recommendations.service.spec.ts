@@ -30,8 +30,16 @@ function pendingRow(overrides: Record<string, unknown> = {}) {
 
 function setup(row: ReturnType<typeof pendingRow> | null, offerUpdateCount = 1) {
   const tx = {
-    offer: { updateMany: jest.fn().mockResolvedValue({ count: offerUpdateCount }) },
-    event: { findUnique: jest.fn().mockResolvedValue({ startsAt: now, endsAt: null }) },
+    offer: {
+      updateMany: jest.fn().mockResolvedValue({ count: offerUpdateCount }),
+      aggregate: jest
+        .fn()
+        .mockResolvedValue({ _min: { basePrice: 900 }, _max: { basePrice: 1500 } }),
+    },
+    event: {
+      findUnique: jest.fn().mockResolvedValue({ startsAt: now, endsAt: null }),
+      update: jest.fn().mockResolvedValue({}),
+    },
     dynamicPrice: { create: jest.fn().mockResolvedValue({}) },
     pricingRecommendation: { update: jest.fn().mockResolvedValue({}) },
   };
@@ -66,6 +74,8 @@ describe('cola de aprobación de precios', () => {
     const history = tx.dynamicPrice.create.mock.calls[0][0].data;
     expect(history.reason.startsWith('applied_recommendation|')).toBe(true);
     expect(tx.pricingRecommendation.update.mock.calls[0][0].data.status).toBe('APPLIED');
+    // El «desde» y el «hasta» del evento siguen a sus zonas.
+    expect(tx.event.update.mock.calls[0][0].data).toEqual({ minPrice: 900, maxPrice: 1500 });
     expect(audit.log).toHaveBeenCalled();
   });
 

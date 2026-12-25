@@ -29,6 +29,7 @@ import { readAgeInput } from '../discovery/public-event';
 import { eventTimeZone, isValidTimezone, resolveVenueZone } from '@boletera/shared';
 import { residencyStarts } from './residency-dates';
 import { REAL_EVENT } from '../../common/sample-event';
+import { syncEventPriceRange } from '../../common/event-price-range';
 
 type EventMetadata = Record<string, unknown>;
 
@@ -511,6 +512,15 @@ export class EventManagementService {
   ) {
     const offer = await this.prisma.offer.findFirst({ where: { id: offerId, eventId } });
     if (!offer) throw new BadRequestException('Offer not found');
+    if (data.basePrice !== undefined) {
+      // 0 es válido (zona gratis). Un negativo o un texto se guardaba tal cual y se cobraba.
+      const price = data.basePrice === null ? Number.NaN : Number(data.basePrice);
+      if (!Number.isFinite(price) || price < 0) {
+        throw new BadRequestException(
+          'El precio de la zona tiene que ser un número de 0 en adelante'
+        );
+      }
+    }
 
     const updated = await this.prisma.offer.update({
       where: { id: offerId },
@@ -521,17 +531,8 @@ export class EventManagementService {
       },
     });
 
-    if (data.basePrice != null) {
-      const min = await this.prisma.offer.aggregate({
-        where: { eventId, isAvailable: true },
-        _min: { basePrice: true },
-      });
-      if (min._min.basePrice) {
-        await this.prisma.event.update({
-          where: { id: eventId },
-          data: { minPrice: min._min.basePrice },
-        });
-      }
+    if (data.basePrice != null || data.isAvailable != null) {
+      await syncEventPriceRange(this.prisma, eventId);
     }
 
     return updated;

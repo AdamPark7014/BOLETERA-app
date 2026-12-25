@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 04:40 (México) · claude-code (precios) · Cambio de precio de zona probado hasta el cobro; «desde/hasta» y precios inválidos corregidos (en main, sin publicar)
+
+- **Adam:** «asegúrate que cambias precios en el admin, se vean reflejados y que de verdad se cobre con el nuevo precio en todos lados… Y que puedas tener precio dependiendo si es tarjeta o efectivo».
+- **Probado en la API contra `boletera_claim_test` (pago de prueba, sin cobro real):** el precio nuevo llega a cartelera, ficha, zona, cotización, orden, monto que se manda a la pasarela y venta en efectivo de taquilla. Con lugar ya apartado se respeta el total visto: si baja se cobra el menor, si sube no. Las pantallas y las apps solo se leyeron, no se ejecutaron.
+- **Corregido:** `syncEventPriceRange` recalcula «desde» y «hasta» al cambiar precio o disponibilidad de zona y al aprobar una recomendación (antes solo el «desde», y solo desde el editor); un precio negativo, vacío o de texto responde 400.
+- **Defecto abierto:** los cargos por orden, entrega y forma de pago de «Conceptos de cobro» salen en el simulador pero no se cobran en ninguna venta (`calculatePrice` no pasa `includeOrderLevel`). No se activó: subiría el total al final. La prueba lo deja documentado.
+- **Notado, no tocado:** `PUT events/manage/:id/offers/:offerId` y `PATCH pricing/rates` aceptan al rol PROMOTER, contra «solo ADMIN y SUPER_ADMIN»; la búsqueda inteligente guarda precio 10 min (lo lleva otra sesión).
+- **Diseño enseñado a Adam, espera su sí:** precio normal por zona y precios menores opcionales por transferencia y efectivo, https://claude.ai/artifact/W2aDcyo3LvriiFBeQetHPF. Sin migración ni pantallas hasta entonces.
+- **Verificado:** tsc y eslint de la API en 0; jest de precios, cargos y eventos 178 de 178. No se corrió la suite completa del repo (el árbol trae cambios de otra sesión).
+- **Paridad móvil:** API hecho; Web, Android e iOS no aplica en este arreglo (consumen la API). El precio por forma de pago sí llevará las cuatro.
+
 ## 25-12-2026 04:40 México (10:40 UTC) · claude-code · Publicado el paquete chico 5df84b2c
 
 - **Qué decidió Adam:** tarjeta del 25-12 10:20 UTC, «Sí, publícalos» (arreglos chicos antes de la tienda grande).
