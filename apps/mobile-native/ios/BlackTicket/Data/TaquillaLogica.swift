@@ -392,6 +392,16 @@ struct TaquillaIntento: Codable, Equatable {
 // MARK: Cuerpos que se envían
 
 enum TaquillaCuerpos {
+    /// El `checkoutData` que se guarda sin señal: el del cobro normal, con su `holdIds`. Son los apartados de ESTA venta
+    /// (o ninguno): al enviarla el servidor suelta esos y no lo apartado para la venta que la caja tenga después.
+    static func datosParaLaCola(_ cuerpo: [String: Any]) -> String? {
+        guard let datos: [String: Any] = cuerpo["checkoutData"] as? [String: Any],
+              JSONSerialization.isValidJSONObject(datos),
+              let crudo: Data = try? JSONSerialization.data(withJSONObject: datos)
+        else { return nil }
+        return String(data: crudo, encoding: .utf8)
+    }
+
 
     static func tiposDeCobro(_ seleccion: [String: Int]) -> [[String: Any]] {
         var salida: [[String: Any]] = []
@@ -507,7 +517,8 @@ enum TaquillaCuerpos {
         let tipos = tiposDeCobro(venta.tipos)
         if !tipos.isEmpty { datos["buyerTypes"] = tipos }
         // TQ6-02: los asientos que se apartaron al abrir el cobro; la orden los consume en vez de apartar otros.
-        if let holdIds, !holdIds.isEmpty { datos["holdIds"] = holdIds }
+        // Va SIEMPRE, también vacía: sin la lista, al subir una venta guardada el servidor suelta apartados de la caja que pueden ser de otra venta.
+        datos["holdIds"] = holdIds ?? [String]()
         // T7: los asientos exactos; el servidor los aparta si los `holdIds` ya no valen.
         if !venta.asientos.isEmpty { datos["seatIds"] = venta.asientos }
 

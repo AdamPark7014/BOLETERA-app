@@ -1181,13 +1181,7 @@ final class TaquillaVenderModelo {
         sessionId: String
     ) -> Bool {
         if venta.metodo != .efectivo || TaquillaSinSenal.razonQueNoPuede(venta) != nil { return false }
-        guard var datos: [String: Any] = cuerpo["checkoutData"] as? [String: Any] else { return false }
-        // Sin asientos apartados: al llegar la venta el servidor aparta los suyos (los de ahora ya habrían vencido).
-        datos.removeValue(forKey: "holdIds")
-        guard JSONSerialization.isValidJSONObject(datos),
-              let crudo: Data = try? JSONSerialization.data(withJSONObject: datos),
-              let texto: String = String(data: crudo, encoding: .utf8)
-        else { return false }
+        guard let texto: String = TaquillaCuerpos.datosParaLaCola(cuerpo) else { return false }
         let zona: String = oferta?.nombre ?? "boletos"
         let guardada = TaquillaVentaEnCola(
             clientSaleId: clientSaleId,

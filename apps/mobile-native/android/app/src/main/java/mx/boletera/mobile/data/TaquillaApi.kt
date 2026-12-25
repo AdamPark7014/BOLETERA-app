@@ -667,7 +667,8 @@ internal fun cuerpoDeCobro(
     val tipos = tiposDeCobroJson(venta.tipos)
     if (tipos.length() > 0) datos.put("buyerTypes", tipos)
     // T8: los lugares que se apartaron al abrir el cobro; la orden los consume en vez de apartar otros.
-    if (holdIds.isNotEmpty()) datos.put("holdIds", JSONArray(holdIds))
+    // Va SIEMPRE, también vacía: sin la lista, al subir una venta guardada el servidor suelta apartados de la caja que pueden ser de otra venta.
+    datos.put("holdIds", JSONArray(holdIds))
     // Lugar exacto: los asientos elegidos; si los apartados ya vencieron, el servidor aparta estos mismos y no otros.
     if (venta.asientos.isNotEmpty()) datos.put("seatIds", JSONArray(venta.asientos))
     // T2: el comprador, si lo dieron. Lo vacío no se manda.

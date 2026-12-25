@@ -1681,7 +1681,13 @@ class TaquillaViewModel(
         val t = terminal ?: return
         val s = turno ?: return
         // `expectedTotal` = el total guardado (el que el cajero vio y cobró): si el servidor pide más al enviarla, queda «por revisar».
-        val datos = cuerpoDeCobro(t.id, s.sessionId, userId, venta, clientSaleId, cambio?.recibido, cambio?.cambio, total, expectedTotal = total)
+        // Solo lo apartado para ESTA venta (o nada): al enviarla el servidor suelta eso y no lo de la venta que siga.
+        val susApartados = ApartadoDeVenta.holdIds(
+            apartado.activo,
+            ventaApartada,
+            ApartadoDeVenta.clave(s.sessionId, venta.eventId, venta.offerId, venta.cantidad, venta.asientos),
+        )
+        val datos = cuerpoDeCobro(t.id, s.sessionId, userId, venta, clientSaleId, cambio?.recibido, cambio?.cambio, total, susApartados, total)
             .getJSONObject("checkoutData")
         val zona = zonaActual()
         val estimado = (cotizacion as? Cotizacion.Lista)?.estimado ?: true

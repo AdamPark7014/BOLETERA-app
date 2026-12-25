@@ -216,7 +216,7 @@ final class TaqR8ApartadosTests: XCTestCase {
         XCTAssertFalse(TaquillaEstadoApartado.listo(a).estaOcupado)
     }
 
-    func testElCobroManda_holdIds_SoloSiHayApartados() {
+    func testElCobroManda_holdIds_SiempreTambienVacio() {
         let venta = ventaDePrueba(.efectivo)
         let con = TaquillaCuerpos.cobro(
             terminalId: "t1", sessionId: "s1", cajeroId: "u1", venta: venta, clientSaleId: "id",
@@ -228,13 +228,28 @@ final class TaqR8ApartadosTests: XCTestCase {
             terminalId: "t1", sessionId: "s1", cajeroId: "u1", venta: venta, clientSaleId: "id",
             recibido: nil, cambio: nil, comprador: TaquillaComprador(), pin: nil, motivo: nil, total: 500
         )
-        XCTAssertNil((sin["checkoutData"] as? [String: Any])?["holdIds"])
+        // La lista vacía le dice al servidor «no sueltes nada»; si falta, suelta por cantidad apartados que pueden ser de otra venta.
+        XCTAssertEqual((sin["checkoutData"] as? [String: Any])?["holdIds"] as? [String], [String]())
         let vacio = TaquillaCuerpos.cobro(
             terminalId: "t1", sessionId: "s1", cajeroId: "u1", venta: venta, clientSaleId: "id",
             recibido: nil, cambio: nil, comprador: TaquillaComprador(), pin: nil, motivo: nil, total: 500,
             holdIds: []
         )
-        XCTAssertNil((vacio["checkoutData"] as? [String: Any])?["holdIds"])
+        XCTAssertEqual((vacio["checkoutData"] as? [String: Any])?["holdIds"] as? [String], [String]())
+    }
+
+    func testLoQueSeGuardaSinSenalConservaSusApartados() throws {
+        let venta = ventaDePrueba(.efectivo)
+        for ids in [["h1", "h2"], [String]()] {
+            let cuerpo = TaquillaCuerpos.cobro(
+                terminalId: "t1", sessionId: "s1", cajeroId: "u1", venta: venta, clientSaleId: "id",
+                recibido: 500, cambio: 0, comprador: TaquillaComprador(), pin: nil, motivo: nil, total: 500,
+                holdIds: ids
+            )
+            let texto = try XCTUnwrap(TaquillaCuerpos.datosParaLaCola(cuerpo))
+            let datos = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(texto.utf8)) as? [String: Any])
+            XCTAssertEqual(datos["holdIds"] as? [String], ids)
+        }
     }
 }
 

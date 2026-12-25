@@ -78,9 +78,10 @@ class TaquillaOla2Test {
     }
 
     @Test
-    fun sinApartados_noSeManda_holdIds() {
+    fun sinApartados_mandaLaListaVacia() {
+        // La lista vacía le dice al servidor «no sueltes nada»; si falta, suelta por cantidad apartados que pueden ser de otra venta.
         val d = cuerpoDeCobro("t1", "s1", "u1", ventaBasica(), "id-1", 500.0, 0.0).getJSONObject("checkoutData")
-        assertFalse(d.has("holdIds"))
+        assertEquals(0, d.getJSONArray("holdIds").length())
     }
 
     @Test
