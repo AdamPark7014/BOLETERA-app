@@ -115,7 +115,7 @@ struct PerfilEquipoView<Extra: View>: View {
             EliminarCuentaHoja(sesion: sesion)
         }
         .sheet(item: $legal) { pagina in
-            VistaSafari(url: pagina.url).ignoresSafeArea()
+            PaginaLegalView(pagina)
         }
     }
 

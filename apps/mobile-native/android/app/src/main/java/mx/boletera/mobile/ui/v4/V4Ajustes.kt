@@ -71,7 +71,7 @@ import mx.boletera.mobile.ui.comun.Apariencia
 import mx.boletera.mobile.ui.comun.Legal
 import mx.boletera.mobile.ui.comun.ModoApariencia
 import mx.boletera.mobile.ui.comun.PlacaMarca
-import mx.boletera.mobile.ui.comun.abrirEnNavegador
+import mx.boletera.mobile.ui.comun.abrirLegal
 import mx.boletera.mobile.ui.comun.escribirCorreo
 
 /*
@@ -352,8 +352,8 @@ fun V4AcercaDeScreen(onVolver: () -> Unit, onLicencias: () -> Unit) {
                 }
                 V4Tarjeta {
                     V4FilaDeTexto("Licencias de código abierto", "La letra y los íconos de la app", conLinea = false, onClick = onLicencias)
-                    V4FilaDeTexto("Términos de uso", null, conLinea = true) { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) }
-                    V4FilaDeTexto("Aviso de privacidad", null, conLinea = true) { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) }
+                    V4FilaDeTexto("Términos de uso", null, conLinea = true) { abrirLegal(contexto, Legal.RUTA_TERMINOS) }
+                    V4FilaDeTexto("Aviso de privacidad", null, conLinea = true) { abrirLegal(contexto, Legal.RUTA_PRIVACIDAD) }
                     V4FilaDeTexto("Escribir a soporte", "Te respondemos por correo", conLinea = true) {
                         escribirCorreo(contexto, BuildConfig.SOPORTE_EMAIL, "Ayuda con Black Ticket", "Hola, necesito ayuda con Black Ticket ${BuildConfig.VERSION_NAME}.\n\n")
                     }

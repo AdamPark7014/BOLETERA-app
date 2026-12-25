@@ -244,7 +244,7 @@ struct V4AdminEventoDetalleView: View {
         if let texto = ficha.artwork?.creditoVisible {
             let c: V4Colores = piel.v4
             if let enlace = ficha.artwork?.enlaceDelCredito {
-                EnlaceDentro(url: enlace) {
+                CreditoDeFoto(credito: texto, fuente: enlace) {
                     Text(texto)
                         .font(V4Rol.meta.font)
                         .underline()

@@ -8,7 +8,7 @@ import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
 import mx.boletera.mobile.BuildConfig
 
-/** Páginas legales de la web pública; la app las abre en el navegador, nunca las copia. */
+/** Páginas legales de la web pública; la app las enseña en su propia pantalla (`abrirLegal`), nunca las copia. */
 object Legal {
     const val RUTA_TERMINOS = "/terminos"
     const val RUTA_PRIVACIDAD = "/privacidad"

@@ -60,7 +60,7 @@ import mx.boletera.mobile.ui.comun.OpcionHoja
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.TopBarBT
-import mx.boletera.mobile.ui.comun.abrirEnNavegador
+import mx.boletera.mobile.ui.comun.abrirLegal
 import mx.boletera.mobile.ui.comun.abrirWhatsApp
 import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.comun.inicialesDe
@@ -356,11 +356,11 @@ fun PerfilEquipoScreen(
                 filas = listOf(
                     DatosFila(
                         "Términos de uso", Ph.FileText,
-                        onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) },
+                        onClick = { abrirLegal(contexto, Legal.RUTA_TERMINOS) },
                     ),
                     DatosFila(
                         "Aviso de privacidad", Ph.ShieldCheck,
-                        onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) },
+                        onClick = { abrirLegal(contexto, Legal.RUTA_PRIVACIDAD) },
                     ),
                 ),
             )

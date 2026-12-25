@@ -603,7 +603,6 @@ fun EventDetailScreen(
                     }
                 },
                 onReventa = onReventa,
-                onAbrirEnlace = { abrirEnlace(ctx, it) },
                 onEspera = {
                     event.offers.firstOrNull()?.let(onEspera) ?: onEspera(OfferCard("", "General", null, 0.0, 0.0, 0, false))
                 },

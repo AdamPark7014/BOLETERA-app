@@ -51,6 +51,12 @@
                 <data android:scheme="https" android:pathPrefix="/espera/" />
             </intent-filter>
         </activity>
+        <!-- Términos y privacidad dentro de la app. -->
+        <activity
+            android:name=".ui.comun.PaginaLegalActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|fontScale|uiMode"
+            android:theme="@style/Theme.Boletera" />
         <receiver android:name=".avisos.RecordatorioReceiver" android:exported="false" />
         <receiver android:name=".avisos.ArranqueReceiver" android:exported="false">
             <intent-filter>

@@ -99,7 +99,7 @@ import mx.boletera.mobile.ui.comun.ventana
 import mx.boletera.mobile.ui.comun.TransformacionCelular
 import mx.boletera.mobile.ui.comun.formatearCelular
 import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.abrirEnNavegador
+import mx.boletera.mobile.ui.comun.abrirLegal
 import mx.boletera.mobile.ui.comun.barrasYTeclado
 import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.comun.soloDigitosCelular
@@ -962,13 +962,13 @@ fun RegistroScreen(
                     append("Acepto los ")
                     withLink(
                         LinkAnnotation.Clickable("terminos", enlace) {
-                            abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS))
+                            abrirLegal(contexto, Legal.RUTA_TERMINOS)
                         },
                     ) { append("términos") }
                     append(" y el ")
                     withLink(
                         LinkAnnotation.Clickable("privacidad", enlace) {
-                            abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD))
+                            abrirLegal(contexto, Legal.RUTA_PRIVACIDAD)
                         },
                     ) { append("aviso de privacidad") }
                     append(".")

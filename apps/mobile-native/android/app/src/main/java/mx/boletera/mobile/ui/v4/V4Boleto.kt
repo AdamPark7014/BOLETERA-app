@@ -107,7 +107,6 @@ import mx.boletera.mobile.ui.comun.PlacaMarca
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 import mx.boletera.mobile.ui.comun.abrirEnCalendario
 import mx.boletera.mobile.ui.comun.abrirEnMapa
-import mx.boletera.mobile.ui.comun.abrirEnNavegador
 import mx.boletera.mobile.ui.comun.animacionesActivas
 import mx.boletera.mobile.ui.comun.destello
 
@@ -383,21 +382,7 @@ private fun V4BoletoTarjeta(
         }
         // El crédito de la foto (licencias que lo exigen): lleva a la página de la foto si el API la manda.
         if (arte != null && arte.tieneCredito && modo == V4ModoDeImagen.RETRATO) {
-            val destino = arte.creditoUrl
-            Text(
-                "Foto: ${arte.credito}",
-                color = c.tx3,
-                style = V4Letra.Meta,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .padding(top = 8.dp, end = 4.dp)
-                    .then(
-                        if (destino != null) Modifier.clickable(role = Role.Button, onClickLabel = "Abrir la página de la foto") { abrirEnNavegador(contexto, destino) }
-                        else Modifier,
-                    ),
-            )
+            V4CreditoDeFoto(arte, "Foto", Modifier.align(Alignment.End).padding(top = 8.dp, end = 4.dp))
         }
     }
 }

@@ -120,7 +120,6 @@ fun V4FichaEvento(
     onPuntosVenta: () -> Unit,
     onWhatsapp: () -> Unit,
     onReventa: () -> Unit,
-    onAbrirEnlace: (String) -> Unit,
     onEspera: () -> Unit,
     /** Hay recinto en 3D que ofrecer, y si la vista previa va en 3D (el plano es lo de siempre). */
     hay3D: Boolean,
@@ -161,7 +160,6 @@ fun V4FichaEvento(
             onPuntosVenta = onPuntosVenta,
             onWhatsapp = onWhatsapp,
             onReventa = onReventa,
-            onAbrirEnlace = onAbrirEnlace,
             onEspera = onEspera,
             hay3D = hay3D,
             en3D = en3D,
@@ -246,22 +244,7 @@ fun V4FichaEvento(
 
                     // El crédito del arte va siempre a la vista (≥ 12 sp) y, si trae enlace, lo abre.
                     event.arte?.takeIf { it.tieneCredito }?.let { arte ->
-                        val url = arte.creditoUrl
-                        Text(
-                            "Imagen: ${arte.credito}",
-                            color = c.tx3,
-                            style = V4Letra.Meta,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = V4Dim.Tap)
-                                .then(
-                                    if (!url.isNullOrBlank()) Modifier.clickable(role = Role.Button, onClickLabel = "Abrir la fuente de la imagen") { onAbrirEnlace(url) }
-                                    else Modifier,
-                                )
-                                .padding(vertical = 14.dp),
-                        )
+                        V4CreditoDeFoto(arte, "Imagen", Modifier.fillMaxWidth().heightIn(min = V4Dim.Tap), Modifier.padding(vertical = 14.dp))
                     }
                 }
                 // Lo que mide la barra de abajo: el último contenido nunca queda debajo de ella.
@@ -927,7 +910,6 @@ private fun V4FichaAncha(
     onPuntosVenta: () -> Unit,
     onWhatsapp: () -> Unit,
     onReventa: () -> Unit,
-    onAbrirEnlace: (String) -> Unit,
     onEspera: () -> Unit,
     hay3D: Boolean,
     en3D: Boolean,
@@ -994,22 +976,7 @@ private fun V4FichaAncha(
             if (event.allowResale) V4TarjetaDeReventa(onReventa)
             V4MasDelEvento(event, hayPuntosVenta, onPuntosVenta, onArtista, onWhatsapp)
             event.arte?.takeIf { it.tieneCredito }?.let { arte ->
-                val url = arte.creditoUrl
-                Text(
-                    "Imagen: ${arte.credito}",
-                    color = c.tx3,
-                    style = V4Letra.Meta,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = V4Dim.Tap)
-                        .then(
-                            if (!url.isNullOrBlank()) Modifier.clickable(role = Role.Button, onClickLabel = "Abrir la fuente de la imagen") { onAbrirEnlace(url) }
-                            else Modifier,
-                        )
-                        .padding(vertical = 14.dp),
-                )
+                V4CreditoDeFoto(arte, "Imagen", Modifier.fillMaxWidth().heightIn(min = V4Dim.Tap), Modifier.padding(vertical = 14.dp))
             }
         }
         val cartel: @Composable (Modifier) -> Unit = { m ->

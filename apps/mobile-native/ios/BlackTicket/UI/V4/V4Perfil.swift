@@ -124,7 +124,7 @@ struct V4PerfilComprador: View {
             EliminarCuentaHoja(sesion: sesion)
         }
         .sheet(item: $legal) { pagina in
-            VistaSafari(url: pagina.url).ignoresSafeArea()
+            PaginaLegalView(pagina)
         }
     }
 

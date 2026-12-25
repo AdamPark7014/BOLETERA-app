@@ -111,7 +111,7 @@ import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comun.Legal
 import mx.boletera.mobile.ui.comun.coloresDelBotonDeGoogle
 import mx.boletera.mobile.ui.comun.PlacaMarca
-import mx.boletera.mobile.ui.comun.abrirEnNavegador
+import mx.boletera.mobile.ui.comun.abrirLegal
 import mx.boletera.mobile.ui.comun.inicialesDe
 import mx.boletera.mobile.ui.comun.tecladoVisible
 
@@ -623,9 +623,9 @@ private fun V4PantallaCrear(
         val enlace = TextLinkStyles(SpanStyle(color = c.tx, fontWeight = FontWeight.SemiBold))
         buildAnnotatedString {
             append("Acepto los ")
-            withLink(LinkAnnotation.Clickable("terminos", enlace) { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) }) { append("términos") }
+            withLink(LinkAnnotation.Clickable("terminos", enlace) { abrirLegal(contexto, Legal.RUTA_TERMINOS) }) { append("términos") }
             append(" y el ")
-            withLink(LinkAnnotation.Clickable("privacidad", enlace) { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) }) { append("aviso de privacidad") }
+            withLink(LinkAnnotation.Clickable("privacidad", enlace) { abrirLegal(contexto, Legal.RUTA_PRIVACIDAD) }) { append("aviso de privacidad") }
             append(".")
         }
     }

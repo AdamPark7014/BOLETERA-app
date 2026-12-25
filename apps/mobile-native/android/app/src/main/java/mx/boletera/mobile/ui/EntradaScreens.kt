@@ -112,7 +112,7 @@ import mx.boletera.mobile.ui.comun.PlacaMarca
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.SeparadorO
 import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.abrirEnNavegador
+import mx.boletera.mobile.ui.comun.abrirLegal
 import mx.boletera.mobile.ui.comun.animacionesActivas
 import mx.boletera.mobile.ui.comun.barrasYTeclado
 import mx.boletera.mobile.ui.comun.destello
@@ -581,9 +581,9 @@ private fun PantallaCrear(
         val enlace = TextLinkStyles(SpanStyle(color = piel.acento, fontWeight = FontWeight.SemiBold))
         buildAnnotatedString {
             append("Acepto los ")
-            withLink(LinkAnnotation.Clickable("terminos", enlace) { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) }) { append("términos") }
+            withLink(LinkAnnotation.Clickable("terminos", enlace) { abrirLegal(contexto, Legal.RUTA_TERMINOS) }) { append("términos") }
             append(" y el ")
-            withLink(LinkAnnotation.Clickable("privacidad", enlace) { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) }) { append("aviso de privacidad") }
+            withLink(LinkAnnotation.Clickable("privacidad", enlace) { abrirLegal(contexto, Legal.RUTA_PRIVACIDAD) }) { append("aviso de privacidad") }
             append(".")
         }
     }

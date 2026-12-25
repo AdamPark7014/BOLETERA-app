@@ -254,7 +254,7 @@ struct V4EventoCredito: View {
     @ViewBuilder
     private func credito(_ texto: String, _ c: V4Colores) -> some View {
         if let enlace = evento.artwork?.enlaceDelCredito {
-            EnlaceDentro(url: enlace) {
+            CreditoDeFoto(credito: texto, fuente: enlace) {
                 Text(texto)
                     .font(V4Rol.meta.font)
                     .underline()

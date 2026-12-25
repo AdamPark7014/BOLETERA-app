@@ -65,7 +65,7 @@ import mx.boletera.mobile.ui.comprador.SeccionMembresias
 import mx.boletera.mobile.ui.comprador.SeccionSiguiendo
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
 import mx.boletera.mobile.ui.comun.Legal
-import mx.boletera.mobile.ui.comun.abrirEnNavegador
+import mx.boletera.mobile.ui.comun.abrirLegal
 import mx.boletera.mobile.ui.comun.abrirWhatsApp
 import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.comun.inicialesDe
@@ -188,8 +188,8 @@ fun V4PerfilScreen(
             if (hayPuntosDeVenta) add(V4PerfilFila("Puntos de venta", "Dónde comprar en persona", modulo = "como_llegar", onClick = onPuntosDeVenta))
         }
         val legal = listOf(
-            V4PerfilFila("Términos de uso") { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) },
-            V4PerfilFila("Aviso de privacidad") { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) },
+            V4PerfilFila("Términos de uso") { abrirLegal(contexto, Legal.RUTA_TERMINOS) },
+            V4PerfilFila("Aviso de privacidad") { abrirLegal(contexto, Legal.RUTA_PRIVACIDAD) },
             V4PerfilFila("Acerca de Black Ticket", onClick = onAcercaDe),
         )
 

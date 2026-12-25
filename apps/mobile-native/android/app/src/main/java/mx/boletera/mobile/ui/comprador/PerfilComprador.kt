@@ -68,7 +68,7 @@ import mx.boletera.mobile.ui.comun.Legal
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
 import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.abrirEnNavegador
+import mx.boletera.mobile.ui.comun.abrirLegal
 import mx.boletera.mobile.ui.comun.abrirWhatsApp
 import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.comun.inicialesDe
@@ -265,8 +265,8 @@ fun PerfilCompradorScreen(
                             titulo = "Legal",
                             modifier = Modifier.padding(horizontal = margen).padding(top = Esp.L),
                             filas = listOf(
-                                DatosFila("Términos de uso", Ph.FileText, colorIcono = Acentos.Cian, onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_TERMINOS)) }),
-                                DatosFila("Aviso de privacidad", Ph.ShieldCheck, colorIcono = Acentos.Verde, onClick = { abrirEnNavegador(contexto, Legal.url(Legal.RUTA_PRIVACIDAD)) }),
+                                DatosFila("Términos de uso", Ph.FileText, colorIcono = Acentos.Cian, onClick = { abrirLegal(contexto, Legal.RUTA_TERMINOS) }),
+                                DatosFila("Aviso de privacidad", Ph.ShieldCheck, colorIcono = Acentos.Verde, onClick = { abrirLegal(contexto, Legal.RUTA_PRIVACIDAD) }),
                                 DatosFila("Acerca de Black Ticket", Ph.Info, colorIcono = Acentos.Dorado, onClick = onAcercaDe),
                             ),
                         )

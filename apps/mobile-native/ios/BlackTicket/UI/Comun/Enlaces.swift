@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Páginas legales de la web pública: la app las abre dentro de Safari, nunca las copia.
+/// Páginas legales de la web pública: la app las enseña en su propia pantalla (`PaginaLegalView`), nunca las copia.
 /// Gemela de `ui/comun/Enlaces.kt` de Android.
 enum Legal {
     static let rutaTerminos = "/terminos"
@@ -15,7 +15,7 @@ enum Legal {
     static var privacidad: URL { url(rutaPrivacidad) }
 }
 
-/// Página legal que se abre en una hoja con Safari (`VistaSafari`).
+/// Página legal que se abre en una hoja de la app (`PaginaLegalView`).
 enum PaginaLegal: String, Identifiable {
     case terminos, privacidad
 
@@ -23,10 +23,15 @@ enum PaginaLegal: String, Identifiable {
 
     var url: URL { self == .terminos ? Legal.terminos : Legal.privacidad }
 
+    var titulo: String { self == .terminos ? "Términos de uso" : "Aviso de privacidad" }
+
     /// Para un enlace tocado dentro de un texto: ¿cuál de las dos es?
     static func de(_ url: URL) -> PaginaLegal? {
-        if url == Legal.terminos { return .terminos }
-        if url == Legal.privacidad { return .privacidad }
+        for pagina in [PaginaLegal.terminos, .privacidad] {
+            let nuestra = pagina.url
+            if url.user == nil, url.scheme == nuestra.scheme, url.host == nuestra.host, url.port == nuestra.port,
+               url.path.trimmingSlash() == nuestra.path { return pagina }
+        }
         return nil
     }
 }

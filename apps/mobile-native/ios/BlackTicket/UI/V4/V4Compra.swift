@@ -192,7 +192,7 @@ struct V4CompraTarjeta: View {
             .font(Font.custom(V4Fuente.regular, size: 11, relativeTo: .caption2))
         return Group {
             if let url = credito.url {
-                EnlaceDentro(url: url) { texto.underline() }
+                CreditoDeFoto(credito: credito.texto, fuente: url) { texto.underline() }
             } else {
                 texto
             }

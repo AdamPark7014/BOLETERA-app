@@ -58,7 +58,7 @@ struct CrearCuentaView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $legal) { pagina in
-            VistaSafari(url: pagina.url).ignoresSafeArea()
+            PaginaLegalView(pagina)
         }
         .onChange(of: nombre) { _, _ in if modelo.error != nil { modelo.error = nil } }
         .onChange(of: correo) { _, _ in if modelo.error != nil { modelo.error = nil } }
