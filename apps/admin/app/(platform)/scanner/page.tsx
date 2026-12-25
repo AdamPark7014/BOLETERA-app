@@ -88,6 +88,8 @@ type Verdict =
       notFound?: boolean;
     }
   | { kind: 'queued'; pending: number }
+  /** Ya entró sin comprobar por una puerta sin red: decide el personal. `body` es el escaneo a confirmar. */
+  | { kind: 'check'; reason: string; body: Record<string, unknown> }
   | { kind: 'localDuplicate'; at: string }
   | { kind: 'error'; reason: string };
 
@@ -304,6 +306,7 @@ function ScannerBody() {
     let applied = 0;
     let conflicts = 0;
     let rejected = 0;
+    let unverified = 0;
 
     if (withId.length) {
       try {
@@ -311,6 +314,7 @@ function ScannerBody() {
           applied?: unknown[];
           conflicts?: unknown[];
           rejected?: unknown[];
+          unverified?: unknown[];
         }>('/access/scans/sync', token, {
           method: 'POST',
           body: JSON.stringify({
@@ -325,6 +329,7 @@ function ScannerBody() {
         applied += res.applied?.length ?? 0;
         conflicts += res.conflicts?.length ?? 0;
         rejected += res.rejected?.length ?? 0;
+        unverified += res.unverified?.length ?? 0;
       } catch {
         remaining.push(...withId);
       }
@@ -353,6 +358,7 @@ function ScannerBody() {
     setQueued(remaining.length);
     setSyncReport(
       `Sincronizados ${applied} · ${conflicts} en conflicto · ${rejected} rechazados` +
+        (unverified ? ` · ${unverified} sin comprobar (revísalos en Puerta)` : '') +
         (remaining.length ? ` · ${remaining.length} siguen en cola` : '')
     );
   }, []);
@@ -459,6 +465,20 @@ function ScannerBody() {
           setVerdict({ kind: 'duplicate', ...body });
         } else if (e instanceof ApiError && e.status >= 400 && e.status < 500) {
           const body = (e.body ?? {}) as { code?: string; ticketEventTitle?: string };
+          if (body.code === 'TICKET_ENTERED_UNVERIFIED') {
+            setVerdict({
+              kind: 'check',
+              reason: e.userMessage,
+              body: {
+                ...scanBody(trimmed),
+                channel: 'ADMIN',
+                zoneId: zoneId || undefined,
+                eventId,
+              },
+            });
+            feedback(false);
+            return;
+          }
           setVerdict({
             kind: 'invalid',
             reason: e.userMessage,
@@ -481,6 +501,31 @@ function ScannerBody() {
     [zoneId, eventId]
   );
 
+  /** El personal ya revisó el aviso y decide dejarlo pasar. */
+  const letIn = async (body: Record<string, unknown>) => {
+    const token = getStoredToken();
+    if (!token) return;
+    focusInput();
+    setLoading(true);
+    try {
+      await adminApi('/access/scan', token, {
+        method: 'POST',
+        body: JSON.stringify({ ...body, confirmUnverified: true }),
+      });
+      setVerdict({ kind: 'granted' });
+      feedback(true);
+    } catch (e) {
+      setVerdict({
+        kind: 'error',
+        reason: e instanceof Error ? e.message : 'No se pudo registrar',
+      });
+      feedback(false);
+    } finally {
+      setLoading(false);
+      focusInput();
+    }
+  };
+
   /** Texto plano del veredicto, para que el lector de pantalla lo anuncie. */
   const spoken = useMemo(() => {
     if (!verdict) return '';
@@ -495,6 +540,8 @@ function ScannerBody() {
         return `Rechazo. Ya escaneado en este equipo el ${formatMoment(verdict.at) ?? ''}.`;
       case 'invalid':
         return `Rechazo. ${verdict.reason}`;
+      case 'check':
+        return `Revisa. ${verdict.reason}`;
       case 'queued':
         return `Pendiente. Sin conexión: el escaneo no se validó. ${verdict.pending} por sincronizar.`;
       default:
@@ -646,6 +693,19 @@ function ScannerBody() {
                   <>
                     <p className={styles.motivo}>{view.detail}</p>
                     {view.sub ? <p className={styles.motivoSub}>{view.sub}</p> : null}
+                    {verdict?.kind === 'check' ? (
+                      <div className={styles.acciones}>
+                        <button
+                          type="button"
+                          className={`${styles.boton} ${styles.botonBlanco}`}
+                          disabled={loading}
+                          onClick={() => void letIn(verdict.body)}
+                        >
+                          <V4Icon name="user" size={20} />
+                          Dejar pasar (queda a tu nombre)
+                        </button>
+                      </div>
+                    ) : null}
                     {view.tone === 'bad' ? (
                       <div className={styles.acciones}>
                         <button
@@ -888,6 +948,13 @@ function verdictView(verdict: Verdict | null): View {
         sub: verdict.notFound
           ? 'Posible boleto falso o mal escrito.'
           : 'Cancelado, reembolsado, transferido o QR alterado.',
+      };
+    case 'check':
+      return {
+        tone: 'warn',
+        title: 'Revisa',
+        detail: verdict.reason,
+        sub: 'No se ha marcado como usado.',
       };
     case 'queued':
       return {
