@@ -3,6 +3,18 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 06:40 (México) · claude-code (sistema) · Apartados seguros, caché de precios, cobro en dos pasos y tienda grande (sin publicar)
+
+- Adam: «Y de la mano continúa con todo el sistema porfa perfeccionándolo hasta llegar a diez»; tarjeta «Sí, con esos permisos» (apartados en el plano). Nada de este bloque está publicado; producción sigue en 5df84b2c.
+- **Apartados:** 012e579d (soltar solo con rechazo confirmado, criterio único `common/seat-paying.ts`), cdd837e8 y 3bd2c7ee (arreglos de la ronda 1 del revisor frío; la caja solo cobra su apartado, mismo cajero y turno), 48774527 (ruta de solo lectura del plano, sin datos del comprador), 77266ee4 (pantallas de panel y taquilla, táctiles WebKit a 440). Revisor frío: ronda 1 con 3 graves (uno falso), ronda 2 sin graves.
+- **Boletos generales:** db41e439, commit independiente: `UPDATE … IN (SELECT … LIMIT n FOR UPDATE SKIP LOCKED)` tomaba de más (pedir 2 apartaba 3) y soltaba apartados vivos. Fallo también en producción; sale en la próxima publicación.
+- **Precios frescos:** b4ccdc49 y 94fd75a2 (el buscador guarda solo ids; cachés con versión por organización; prueba $558 → $892.80 al instante), b8e168e4 (plano público sin stale-while-revalidate, 3 s como máximo; la vista 3D ya no da precios inventados). Para la sesión de precios: `CatalogVersionService.markEventChanged(eventId)` fuera de peticiones HTTP.
+- **Taquilla y panel** (inventario táctil de 90 pantallas, 35 hallazgos): 72f92ae3 y c35bb8be (el «Cobrar» final en otra posición; un doble toque ya no cobra, probado a 440/820/1180/1536), 3a564c85 (cabecera y menú de la caja), aa450a7b (plano a dos dedos y 3D que avisa), 1dd34348 (Clientes: la cifra correcta es 387; la vista avanzada solo veía las últimas 200 órdenes), 63648197 (Conciliación y Reembolsos). Detalle de las cifras: `C:\dev\datos\proyectos-claude\black-ticket\sistema-unico\CIFRAS.md`.
+- **Republicar plano:** ad7a4d70 conserva lo vendido, apartado, bloqueado y lo que se está pagando (409 si el plano nuevo lo quita). En curso, en ese orden: POST /orders valida de quién es el apartado; la conciliación registra «declined» y excluye la muestra (hoy sumaría $430,800.04 de pago demo); cobro tardío → «Cobrado sin boleto, por reembolsar».
+- **Tienda grande (apagada, `TIENDA_GRANDE`):** 53c28236 (API de artista y recinto: pasados, galería, planos y conteos de «Cuándo»), 621cbc95, d8cf6493, ac3a5a06, 4e6d5e7d (créditos CC). Muestra: 214 compras demo sembradas para «Lo más comprado» (scripts fuera del repo).
+- **Diseño «Panel y taquilla como un solo sistema»:** la v1 a la v3 salieron peor que NEXARA, Arta y ExperienceBT según el revisor frío; ahora hay una pasada nueva que parte del iPad aprobado: 4 pantallas y revisor a ciegas.
+- **Pendiente:** terminar lo anterior; capataz y revisión de la tienda grande; publicar todo junto con el sí de Adam. Disco C: ~40 GB libres (umbral 150).
+
 ## 25-12-2026, 05:30 (México) · claude-code (precios) · Diseño de taquilla ajustado a los dos pasos de 72f92ae3
 
 - El diseño del precio por forma de pago ya muestra «Cobrar» y luego «Confirma el cobro», con el precio de la forma de pago elegida, y la venta cobrada con el cambio en grande. Mismo enlace: https://claude.ai/artifact/W2aDcyo3LvriiFBeQetHPF.
