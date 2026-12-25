@@ -5,6 +5,7 @@
 #   bash infra/servidor/desplegar.sh --sin-build  # reusa la imagen local del commit actual
 #   bash infra/servidor/desplegar.sh --solo-api   # migra y levanta solo la API (RESPALDO=1: respalda antes)
 #   bash infra/servidor/desplegar.sh --resto      # con la API ya arriba: worker, tienda, panel, taquilla y portero
+#   TIENDA=1 …                                     # la tienda también pasa a esta versión (si no, conserva BT_TAG_WEB)
 #
 # Con cambios de contrato en el cobro la API va primero y las pantallas después: usa --solo-api,
 # comprueba la API y termina con --resto. SHA=<commit> fija qué commit se publica (por omisión HEAD).
@@ -24,6 +25,9 @@ SCP=(scp -o ConnectTimeout=15 -i "$HOME/.ssh/id_ed25519_nexara_hetzner" -P 2222)
 DESTINO=/opt/blackticket
 # Volcado de la base antes de migrar: 0 (por omisión, datos de prueba) o 1.
 RESPALDO="${RESPALDO:-0}"
+# La tienda puede ir en su propia versión (BT_TAG_WEB en el .env del servidor). TIENDA=1 la pone en la misma versión
+# que lo demás (borra BT_TAG_WEB); sin TIENDA=1 la tienda se queda donde está aunque se publique el resto.
+TIENDA="${TIENDA:-0}"
 
 cd "$RAIZ"
 [[ "$(git branch --show-current)" == main ]] || { echo "solo desde main"; exit 1; }
@@ -39,6 +43,8 @@ set -euo pipefail
 cd $DESTINO
 grep -qx "BT_TAG=$TAG" .env || { echo "la API publicada no es $TAG"; exit 1; }
 [ "\$(docker inspect -f '{{.State.Health.Status}}' bt-api)" = healthy ] || { echo "la API no está sana"; exit 1; }
+if [ "$TIENDA" = 1 ]; then cp -p .env .env.antes-tienda; sed -i "/^BT_TAG_WEB=/d" .env; fi
+echo "TIENDA=\$(grep '^BT_TAG_WEB=' .env | cut -d= -f2 | grep . || echo $TAG)"
 docker compose up -d --remove-orphans </dev/null
 /opt/traefik/bin/install-route.sh $DESTINO/traefik-blackticket.yml blackticket.yml
 docker compose ps
@@ -125,10 +131,17 @@ done
 echo "API_SALUD=\$SALUD"
 [ "\$SALUD" = healthy ] || { docker logs --tail 60 bt-api; exit 1; }
 if [ "$MODO" = "--solo-api" ]; then docker compose ps; exit 0; fi
+if [ "$TIENDA" = 1 ]; then cp -p .env .env.antes-tienda; sed -i "/^BT_TAG_WEB=/d" .env; fi
+echo "TIENDA=\$(grep '^BT_TAG_WEB=' .env | cut -d= -f2 | grep . || echo $TAG)"
 docker compose up -d --remove-orphans </dev/null
 /opt/traefik/bin/install-route.sh $DESTINO/traefik-blackticket.yml blackticket.yml
-# Deja solo la imagen en uso y la anterior.
-docker images blackticket --format '{{.Tag}}' | tail -n +3 | xargs -r -I{} docker rmi blackticket:{} || true
+# Limpieza de imágenes viejas, sin tocar nunca las del despliegue anterior (BT_TAG y BT_TAG_WEB de .env.anterior):
+# son el camino de vuelta. Antes se quedaban «las dos más nuevas» y, con la API y la tienda en versiones distintas, se
+# borraba la imagen de la API que seguía siendo la de regreso (25-12-2026).
+CONSERVAR=" $TAG \$(grep -hE '^BT_TAG(_WEB)?=' .env .env.anterior 2>/dev/null | cut -d= -f2 | tr '\n' ' ') "
+docker images blackticket --format '{{.Tag}}' | tail -n +4 | while read -r T; do
+  case "\$CONSERVAR" in *" \$T "*) ;; *) docker rmi "blackticket:\$T" || true ;; esac
+done
 docker compose ps
 REMOTO
 
