@@ -6,48 +6,9 @@ import { precioCorto } from '@/lib/tienda/precio';
 import type { NombreVariante, Foto } from '@/lib/inicio/tipos';
 import { partirTitulo } from '@/lib/inicio/datos';
 import type { EventoVista } from '@/lib/tienda/grande';
-import tienda from '@/components/tienda/tienda6.module.scss';
-import s from './grande.module.scss';
-import { creditoFoto, type FotoFija } from './fotos';
+import { clasesComunes as s } from '@/lib/tienda/hojas-grande';
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
-
-/** Sección de la portada o de la ficha: título, una línea y (opcional) «Ver todo». */
-export function Seccion({
-  id,
-  titulo,
-  sub,
-  ver,
-  children,
-  extra,
-}: {
-  id: string;
-  titulo: string;
-  sub?: string;
-  ver?: { href: string; texto: string };
-  extra?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section id={id} className={`${tienda.w} ${s.sec}`} aria-labelledby={`${id}-t`}>
-      <header className={s.cab}>
-        <div>
-          <h2 id={`${id}-t`} className={`${tienda.d} ${s.titulo}`}>
-            {titulo}
-          </h2>
-          {sub ? <p className={s.sub}>{sub}</p> : null}
-        </div>
-        {extra}
-        {ver ? (
-          <Link href={ver.href} className={s.ver}>
-            {ver.texto}
-          </Link>
-        ) : null}
-      </header>
-      {children}
-    </section>
-  );
-}
 
 /** Carril horizontal (teléfono) marcado como tal para que no cuente como desbordamiento de la página. */
 export function Carril({
@@ -185,44 +146,5 @@ export function Tarjeta({
         <Precio precio={v.precio} moneda={v.moneda} agotado={v.agotado} />
       </span>
     </Link>
-  );
-}
-
-/** Foto fija (categoría o ciudad) con srcset de dos anchos; nunca se agranda. */
-export function ImagenFija({ f, sizes }: { f: FotoFija; sizes: string }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- ya viene en sus dos anchos y en webp
-    <img
-      src={`${f.base}-${f.anchos[0]}.webp`}
-      srcSet={f.anchos.map((a) => `${f.base}-${a}.webp ${a}w`).join(', ')}
-      sizes={sizes}
-      width={f.ancho}
-      height={f.alto}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      style={f.posicion ? { objectPosition: f.posicion } : undefined}
-    />
-  );
-}
-
-/** Columnas de un mosaico según cuántas teselas hay, para no dejar huecos (hasta 5 en una fila; más, en dos). */
-export function rejilla(n: number) {
-  const cols = n <= 5 ? n : Math.ceil((n + (n % 2)) / 2);
-  return {
-    style: { '--cols': cols } as CSSProperties,
-    'data-doble': n > 5 && n % 2 === 1 ? '' : undefined,
-    'data-impar': n % 2 === 1 ? '' : undefined,
-  };
-}
-
-/** Créditos de las fotos fijas (las CC BY y CC BY-SA lo exigen), juntos al pie de su sección. */
-export function Creditos({ fotos }: { fotos: { de: string; f: FotoFija }[] }) {
-  const conCredito = fotos.filter(({ f }) => f.licencia !== 'CC0');
-  if (conCredito.length === 0) return null;
-  return (
-    <p className={s.creditos}>
-      {conCredito.map(({ de, f }) => `${de}: ${creditoFoto(f)}`).join(' · ')}
-    </p>
   );
 }

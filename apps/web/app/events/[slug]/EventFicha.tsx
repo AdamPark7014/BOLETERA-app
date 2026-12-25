@@ -47,7 +47,7 @@ import {
   type DatosFicha,
 } from '@/components/grande/ficha/Secciones';
 import type { FichaGrande } from '@/components/grande/ficha/tipos';
-import g from '@/components/grande/ficha/ficha-grande.module.scss';
+import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 export type OfertaFicha = {
   id: string;

@@ -1,13 +1,13 @@
 import { duracionTexto, momentos, preguntasDe } from '@/lib/tienda/ficha-grande';
 import { fechaConAnio, horaCorta } from '@/lib/tienda/fechas';
-import enFicha from '../grande.module.scss';
+import { clasesComunes as enFicha } from '@/lib/tienda/hojas-grande';
 import { Escena, type EnEscena } from './Escena';
 import { Pestanas, type Seccion } from './Pestanas';
 import { Preguntas } from './Preguntas';
 import { Reglas } from './Reglas';
 import { Show, type Hecho } from './Show';
 import type { FichaGrande } from './tipos';
-import g from './ficha-grande.module.scss';
+import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 /** Lo que la ficha ya sabe del evento y las secciones nuevas necesitan. */
 export type DatosFicha = {

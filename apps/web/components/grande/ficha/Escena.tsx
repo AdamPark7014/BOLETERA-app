@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { fotoArtista, type ArtistaPortada } from '@/lib/tienda/grande';
 import { Marco } from '../comunes';
 import { Bloque } from './Bloque';
-import g from './ficha-grande.module.scss';
+import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 export type EnEscena = {
   name: string;

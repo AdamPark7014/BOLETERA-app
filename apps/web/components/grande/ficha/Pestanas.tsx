@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import g from './ficha-grande.module.scss';
+import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 export type Seccion = { id: string; texto: string };
 

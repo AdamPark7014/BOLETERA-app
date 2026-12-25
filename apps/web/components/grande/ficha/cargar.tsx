@@ -4,7 +4,7 @@ import type { EventDateOption } from '@/lib/event-dates';
 import { vigentes } from '@/lib/inicio/datos';
 import type { EventoInicio } from '@/lib/inicio/tipos';
 import { otrasParadas } from '@/lib/tienda/ficha-grande';
-import enFicha from '../grande.module.scss';
+import { clasesComunes as enFicha } from '@/lib/tienda/hojas-grande';
 import { Fechas } from './Fechas';
 import { Gira } from './Gira';
 import { TeGusta } from './TeGusta';

@@ -3,7 +3,7 @@ import { numero, partesFecha } from '@/lib/inicio/fechas';
 import { precioCorto } from '@/lib/tienda/precio';
 import type { ParadaGira } from '@/lib/tienda/ficha-grande';
 import { Bloque } from './Bloque';
-import g from './ficha-grande.module.scss';
+import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 /** Las otras paradas del artista: otras ciudades u otras temporadas. Sin paradas, no hay sección. */
 export function Gira({ artista, paradas }: { artista: string; paradas: ParadaGira[] }) {

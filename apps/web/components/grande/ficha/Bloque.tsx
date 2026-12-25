@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import t from '@/components/tienda/tienda.module.scss';
-import g from './ficha-grande.module.scss';
+import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 /** Sección de la ficha «en grande»: ancla para las pestañas, título y una línea opcional. */
 export function Bloque({

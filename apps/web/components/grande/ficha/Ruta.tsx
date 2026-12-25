@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { categoryLabel } from '@/lib/event-display';
-import g from './ficha-grande.module.scss';
+import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 /** Inicio / categoría / género: dónde está parado quien llegó de un enlace. */
 export function Ruta({ category, genre }: { category?: string | null; genre?: string | null }) {

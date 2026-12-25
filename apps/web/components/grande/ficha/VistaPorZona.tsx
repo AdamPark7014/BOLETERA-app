@@ -6,7 +6,7 @@ import { flatSeats, normalizeSeatMap } from '@boletera/venue-engine';
 import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
 import { asientoTipico } from '@/lib/tienda/asiento-tipico';
 import { asientosVisor } from './asientos-visor';
-import g from './ficha-grande.module.scss';
+import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 type Mapa = Parameters<typeof normalizeSeatMap>[0];
 

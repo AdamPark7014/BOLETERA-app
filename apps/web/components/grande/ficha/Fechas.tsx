@@ -4,7 +4,7 @@ import { partesFecha } from '@/lib/inicio/fechas';
 import { zonaDelEvento } from '@/lib/tienda/zona';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { Bloque } from './Bloque';
-import g from './ficha-grande.module.scss';
+import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 /** «Elige tu fecha»: las funciones del mismo evento; cada una abre su ficha, con su recinto y sus precios. */
 export function Fechas({ dates, currentId }: { dates: EventDateOption[]; currentId: string }) {

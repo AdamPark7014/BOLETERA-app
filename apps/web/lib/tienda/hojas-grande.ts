@@ -1,0 +1,67 @@
+// Las hojas de la tienda en grande viven en `public/tienda-grande` y solo se enlazan cuando está encendida: así, apagada,
+// no viaja ni un byte suyo. Por eso sus nombres de clase van fijos, con prefijo, en lugar de salir de un módulo SCSS.
+
+/** En este orden se enlazan. */
+export const HOJAS_GRANDE = ['maqueta', 'listas', 'extra', 'ficha'] as const;
+
+/** Tarjetas y piezas compartidas. */
+export const clasesComunes = {
+  agotado: 'bgc-agotado',
+  ancha: 'bgc-ancha',
+  carril: 'bgc-carril',
+  cartel: 'bgc-cartel',
+  cartelNombre: 'bgc-cartelNombre',
+  cartelSin: 'bgc-cartelSin',
+  enFicha: 'bgc-enFicha',
+  giraSub: 'bgc-giraSub',
+  marco: 'bgc-marco',
+  precio: 'bgc-precio',
+  sello: 'bgc-sello',
+  separador: 'bgc-separador',
+  tarjeta: 'bgc-tarjeta',
+  tx: 'bgc-tx',
+} as const;
+
+/** La ficha. */
+export const clasesFicha = {
+  ancla: 'bgf-ancla',
+  bloque: 'bgf-bloque',
+  cab: 'bgf-cab',
+  edad: 'bgf-edad',
+  entradilla: 'bgf-entradilla',
+  escena: 'bgf-escena',
+  fecha: 'bgf-fecha',
+  fechaActual: 'bgf-fechaActual',
+  fechaDia: 'bgf-fechaDia',
+  fechaHora: 'bgf-fechaHora',
+  fechaLugar: 'bgf-fechaLugar',
+  fechaMes: 'bgf-fechaMes',
+  fechaNota: 'bgf-fechaNota',
+  fechas: 'bgf-fechas',
+  hechoIco: 'bgf-hechoIco',
+  hechos: 'bgf-hechos',
+  inicial: 'bgf-inicial',
+  momentos: 'bgf-momentos',
+  parada: 'bgf-parada',
+  paradaDia: 'bgf-paradaDia',
+  paradaPrecio: 'bgf-paradaPrecio',
+  paradaTx: 'bgf-paradaTx',
+  paradas: 'bgf-paradas',
+  persona: 'bgf-persona',
+  personaVer: 'bgf-personaVer',
+  pestanas: 'bgf-pestanas',
+  politicas: 'bgf-politicas',
+  porZona: 'bgf-porZona',
+  porZonaChips: 'bgf-porZonaChips',
+  porZonaVista: 'bgf-porZonaVista',
+  preguntas: 'bgf-preguntas',
+  reglas: 'bgf-reglas',
+  retrato: 'bgf-retrato',
+  ruta: 'bgf-ruta',
+  soloLector: 'bgf-soloLector',
+  sub: 'bgf-sub',
+  suelto: 'bgf-suelto',
+  titulo: 'bgf-titulo',
+  unaLinea: 'bgf-unaLinea',
+  ver: 'bgf-ver',
+} as const;

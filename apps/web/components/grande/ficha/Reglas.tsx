@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { IconoModulo } from '@/components/tienda/IconoModulo';
 import { Bloque } from './Bloque';
-import g from './ficha-grande.module.scss';
+import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 /** «Reglas y edades»: la edad mínima y las políticas del evento, tal como las publica el promotor. */
 export function Reglas({

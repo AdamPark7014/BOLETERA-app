@@ -1,6 +1,6 @@
 import { Ico, type NombreIcono } from '../iconos';
 import { Bloque } from './Bloque';
-import g from './ficha-grande.module.scss';
+import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
 
 export type Hecho = { etiqueta: string; valor: string };
 

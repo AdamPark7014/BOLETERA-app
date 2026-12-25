@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 import { fuentesInicio } from '@/components/inicio/fuentes';
+import { Hojas } from './Hojas';
 import { Sprite } from './iconos';
-import './maqueta.css';
-import './listas.css';
-import './extra.css';
 
 /** Envuelve una pantalla de la tienda en grande: hoja de la maqueta, letra precargada e íconos. */
 export function RaizGrande({
@@ -15,6 +13,7 @@ export function RaizGrande({
 }) {
   return (
     <div className={`btg con-tabbar ${fuentesInicio}`} data-pagina={pagina}>
+      <Hojas />
       <Sprite />
       {children}
     </div>
@@ -32,6 +31,7 @@ export function TrozoGrande({
 }) {
   return (
     <div className={`btg btg-trozo ${fuentesInicio}`} data-pagina="interior">
+      <Hojas />
       {iconos ? <Sprite /> : null}
       {children}
     </div>

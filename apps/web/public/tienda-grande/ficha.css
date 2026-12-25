@@ -1,0 +1,899 @@
+/* Tienda «en grande»: las tarjetas compartidas (.bgc-*) y la ficha (.bgf-*). Usan los colores de la tienda (`--tv-*`,
+   claro por omisión y oscuro con `data-bt-tema`). Se sirve aparte y solo se enlaza con la tienda encendida. */
+.bgc-enFicha {
+  --t-bg: var(--tv-bg);
+  --t-bg2: var(--tv-card);
+  --t-line: var(--tv-line);
+  --t-ink: var(--tv-t1);
+  --t-tx: var(--tv-t3);
+  --t-gold: var(--tv-gold-ink);
+  --t-chip: var(--tv-sunk);
+  --t-display: var(--tv-f-d);
+  color: var(--t-ink);
+}
+
+/* Carril: en el teléfono se desliza con el dedo; llega hasta el borde de la pantalla. */
+.bgc-carril {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0 10px;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.bgc-carril > li {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.bgc-marco {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+  /* El cartel sin foto va oscuro en los dos temas: la fecha en blanco se lee igual. */
+  background:
+    radial-gradient(80% 70% at 50% 30%, hsl(var(--ev-h, 38), 45%, 34%), transparent 75%), #17151a;
+  color: #fff;
+}
+.bgc-marco picture {
+  display: contents;
+}
+.bgc-marco img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--fx, 50%) var(--fy, 30%);
+}
+
+.bgc-cartelSin {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
+/* Evento sin arte: cartel tipográfico con su nombre, nunca un cuadro vacío. */
+.bgc-cartelNombre {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 8%;
+  border: 1px solid rgba(246, 223, 164, 0.3);
+  background:
+    radial-gradient(130% 90% at 50% 0%, hsl(var(--ev-h), 55%, 30%), transparent 68%),
+    linear-gradient(165deg, hsl(var(--ev-h), 40%, 17%), #0c0b0e 75%);
+  color: #fbf6e8;
+  font-family: var(--t-display, inherit);
+  font-size: clamp(16px, 1.6vw, 22px);
+  font-weight: 800;
+  line-height: 1.1;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.bgc-precio {
+  color: var(--t-tx);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.bgc-precio b {
+  color: var(--t-ink);
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bgc-agotado {
+  font-size: 13px;
+  font-weight: 700;
+  color: #b3343c;
+}
+html[data-bt-tema='oscuro'] .bgc-agotado {
+  color: #f3b3ac;
+}
+
+/* ------------------------------------------------------------------ carteles */
+.bgc-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 14px;
+}
+.bgc-tarjeta:hover .bgc-marco img {
+  transform: scale(1.03);
+}
+.bgc-tarjeta .bgc-marco img {
+  transition: transform 0.4s;
+}
+.bgc-tarjeta:focus-visible {
+  outline: 3px solid var(--t-gold);
+  outline-offset: 4px;
+}
+
+.bgc-cartel {
+  aspect-ratio: 3/4;
+}
+
+.bgc-ancha {
+  aspect-ratio: 16/10;
+}
+
+.bgc-sello {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.bgc-tx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.bgc-tx > b {
+  font-size: 15.5px;
+  font-weight: 660;
+  line-height: 1.22;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.bgc-tx > span {
+  font-size: 13px;
+  color: var(--t-tx);
+}
+.bgc-tx > .bgc-precio b {
+  color: var(--t-ink);
+}
+.bgc-tx > .bgc-agotado {
+  color: #b3343c;
+}
+/* ------------------------------------------------------------------ teléfono */
+@media (max-width: 760px) {
+  .bgc-carril {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bgc-tarjeta .bgc-marco img {
+    transition: none;
+  }
+}
+/* La gira de una tarjeta va en su renglón, más discreta que el nombre. */
+.bgc-giraSub {
+  display: block;
+  font-size: 0.86em;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.78;
+}
+
+/* El punto entre nombre y gira se lee y se copia, pero no se dibuja: la gira ya va en otro renglón. Sin
+   `position: absolute`: en los carriles se escapaba del recorte y ensanchaba la página en el teléfono. */
+.bgc-separador {
+  display: inline-block;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ la ficha */
+/* La ficha «en grande»: ruta, pestañas, fechas y las secciones de debajo. Usa los colores de la tienda (`--tv-*`, claro */
+/* por omisión y oscuro con `data-bt-tema`). */
+.bgf-bloque {
+  padding-top: clamp(44px, 5vw, 80px);
+}
+
+/* Debajo del encabezado fijo y de las pestañas. */
+.bgf-bloque,
+.bgf-ancla {
+  scroll-margin-top: 130px;
+}
+
+/* El bloque de compra ya no va pegado a la portada (van las pestañas y las fechas): no se encima hacia arriba. */
+section.bgf-suelto {
+  margin-top: clamp(44px, 5vw, 80px);
+  /* «Ver las N zonas» traía ancho 100 % más margen y en el teléfono quedaba cortado. */
+}
+section.bgf-suelto > button {
+  justify-self: stretch;
+  width: auto;
+}
+
+.bgf-unaLinea {
+  white-space: nowrap;
+}
+
+.bgf-cab {
+  margin-bottom: 22px;
+}
+
+.bgf-titulo {
+  margin: 0;
+  color: var(--tv-t1);
+  font: 800 clamp(26px, 3vw, 40px)/1.05 var(--tv-f-d);
+  font-stretch: 112%;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.bgf-sub {
+  margin: 8px 0 0;
+  color: var(--tv-t3);
+  font: 400 15px/1.45 var(--tv-f-u);
+}
+
+.bgf-ver {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--tv-gold-ink);
+  font: 620 15px/1 var(--tv-f-u);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.bgf-soloLector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ ruta (dentro de la tarjeta oscura de la portada) */
+.bgf-ruta ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: -10px 0 0;
+  padding: 0;
+  list-style: none;
+  color: rgba(255, 255, 255, 0.68);
+  font: 500 13.5px/1.2 var(--tv-f-u);
+}
+.bgf-ruta ol li + li::before {
+  content: '/';
+  margin: 0 8px;
+  color: rgba(255, 255, 255, 0.4);
+}
+.bgf-ruta ol a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  /* El toque mide 44 px sin correr el texto de su lugar. */
+  padding-inline: 6px;
+  margin-inline: -6px;
+  color: inherit;
+}
+.bgf-ruta ol a:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.bgf-ruta ol a:focus-visible {
+  outline: 2px solid #f0d79c;
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ pestañas */
+.bgf-pestanas {
+  position: sticky;
+  top: 69px;
+  z-index: 20;
+  background: var(--tv-card);
+  border-bottom: 1px solid var(--tv-line);
+  /* Teléfono acostado: fijas taparían lo que se quiere tocar. */
+}
+@media (max-height: 500px) {
+  .bgf-pestanas {
+    position: static;
+  }
+}
+.bgf-pestanas ul {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  /* El texto de la primera pestaña arranca donde arranca el contenido; la fila se desliza hasta la orilla. */
+  padding: 0 max(8px, (100% - var(--tv-wrap)) / 2 - 12px);
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bgf-pestanas li {
+  flex: none;
+}
+.bgf-pestanas a {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 12px;
+  border-bottom: 3px solid transparent;
+  color: var(--tv-t3);
+  font: 620 14.5px/1 var(--tv-f-u);
+  white-space: nowrap;
+}
+.bgf-pestanas a:hover {
+  color: var(--tv-t1);
+}
+.bgf-pestanas a[aria-current] {
+  color: var(--tv-t1);
+  border-bottom-color: var(--tv-gold-ink);
+}
+.bgf-pestanas a:focus-visible {
+  outline: 2px solid var(--tv-gold-ink);
+  outline-offset: -4px;
+}
+
+/* ------------------------------------------------------------------ fechas */
+.bgf-fechas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bgf-fecha {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-r3);
+  background: var(--tv-card);
+  color: var(--tv-t1);
+  font-family: var(--tv-f-u);
+}
+.bgf-fecha:hover {
+  border-color: var(--tv-gold-ink);
+}
+.bgf-fecha:focus-visible {
+  outline: 2px solid var(--tv-gold-ink);
+  outline-offset: 3px;
+}
+.bgf-fecha[aria-current='page'] {
+  border: 2px solid var(--tv-gold-ink);
+  padding: 15px 17px;
+}
+.bgf-fecha {
+  position: relative;
+}
+.bgf-fecha[aria-current='page']::after {
+  content: '✓';
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--tv-gold-ink);
+  border-radius: 50%;
+  color: var(--tv-gold-ink);
+  font: 700 15px/1 var(--tv-f-u);
+}
+.bgf-fecha b {
+  font: 800 clamp(40px, 3.6vw, 62px)/1.02 var(--tv-f-d);
+  font-stretch: 115%;
+}
+.bgf-fecha[data-agotada] b {
+  color: var(--tv-t3);
+}
+
+.bgf-fechaDia {
+  color: var(--tv-gold-ink);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.bgf-fechaMes {
+  color: var(--tv-t3);
+  font-size: 13px;
+  text-transform: capitalize;
+}
+
+.bgf-fechaHora {
+  margin-top: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.bgf-fechaLugar,
+.bgf-fechaActual {
+  color: var(--tv-t3);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.bgf-fechaNota {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tv-gold-ink);
+}
+
+/* ------------------------------------------------------------------ sobre el show */
+.bgf-entradilla {
+  max-width: 62ch;
+  margin: 0 0 22px;
+  color: var(--tv-t1);
+  font: 400 clamp(17px, 1.5vw, 21px)/1.55 var(--tv-f-u);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.bgf-hechos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-r3);
+  background: var(--tv-line);
+}
+.bgf-hechos > div {
+  padding: 16px 18px;
+  background: var(--tv-card);
+}
+.bgf-hechos .bgf-hechoIco {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin-bottom: 10px;
+}
+.bgf-hechos dt {
+  color: var(--tv-t3);
+  font: 700 12px/1.3 var(--tv-f-u);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.bgf-hechos dd {
+  margin: 6px 0 0;
+  color: var(--tv-t1);
+  font: 700 16px/1.35 var(--tv-f-u);
+}
+
+/* ------------------------------------------------------------------ en escena */
+.bgf-escena {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bgf-persona {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--tv-t1);
+  font-family: var(--tv-f-u);
+}
+.bgf-persona b {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.25;
+}
+.bgf-persona > span:last-child {
+  color: var(--tv-t3);
+  font-size: 13px;
+}
+.bgf-persona:focus-visible {
+  outline: 2px solid var(--tv-gold-ink);
+  outline-offset: 4px;
+}
+
+.bgf-retrato {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--tv-r3);
+}
+
+.bgf-personaVer {
+  display: none;
+}
+
+/* Un solo artista: tarjeta ancha con su foto grande, no una miniatura suelta. */
+.bgf-escena[data-uno] {
+  grid-template-columns: minmax(0, 720px);
+}
+.bgf-escena[data-uno] .bgf-persona {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto auto 1fr;
+  column-gap: clamp(16px, 2.4vw, 32px);
+  padding: 14px;
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-r3);
+  background: var(--tv-card);
+}
+.bgf-escena[data-uno] .bgf-persona > :first-child {
+  grid-row: 1/-1;
+}
+.bgf-escena[data-uno] .bgf-persona b {
+  grid-row: 2;
+  margin: 0;
+  font: 800 clamp(22px, 2.6vw, 36px)/1.05 var(--tv-f-d);
+  font-stretch: 112%;
+}
+.bgf-escena[data-uno] .bgf-persona > span:last-child {
+  grid-row: 4;
+  display: block;
+  margin-top: 14px;
+  color: var(--tv-gold-ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* En teléfono la foto del único artista es chica: a su lado tiene que caber el texto. */
+@media (max-width: 480px) {
+  .bgf-escena[data-uno] .bgf-persona {
+    grid-template-columns: minmax(0, 112px) minmax(0, 1fr);
+  }
+}
+.bgf-inicial {
+  font: 800 44px/1 var(--tv-f-d);
+  color: #f0d79c;
+}
+
+/* ------------------------------------------------------------------ reglas */
+.bgf-reglas {
+  display: grid;
+  gap: 14px;
+}
+.bgf-reglas[data-edad] {
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
+}
+
+.bgf-edad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 26px;
+  border-radius: var(--tv-r3);
+  border: 1px solid var(--tv-line);
+  background: var(--tv-card);
+  text-align: center;
+}
+.bgf-edad b {
+  color: var(--tv-gold-ink);
+  font: 800 64px/1 var(--tv-f-d);
+  font-stretch: 115%;
+}
+.bgf-edad p {
+  margin: 0;
+  color: var(--tv-t1);
+  font: 500 15px/1.45 var(--tv-f-u);
+}
+
+.bgf-politicas {
+  display: grid;
+  align-content: center;
+  gap: 16px;
+  margin: 0;
+  padding: 24px;
+  list-style: none;
+  border-radius: var(--tv-r3);
+  border: 1px solid var(--tv-line);
+  background: var(--tv-card);
+}
+.bgf-politicas li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 14px;
+  align-items: center;
+  color: var(--tv-t1);
+  font: 400 15.5px/1.45 var(--tv-f-u);
+}
+.bgf-politicas a {
+  display: inline-block;
+  padding: 12px 0;
+  margin: -12px 0;
+  color: var(--tv-t1);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ------------------------------------------------------------------ preguntas */
+.bgf-preguntas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+  font-family: var(--tv-f-u);
+}
+.bgf-preguntas details {
+  align-self: start;
+  border-bottom: 1px solid var(--tv-line);
+}
+.bgf-preguntas summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  color: var(--tv-t1);
+  font-size: 15.5px;
+  font-weight: 620;
+  list-style: none;
+  cursor: pointer;
+}
+.bgf-preguntas summary::-webkit-details-marker {
+  display: none;
+}
+.bgf-preguntas summary::after {
+  content: '+';
+  color: var(--tv-gold-ink);
+  font-size: 22px;
+  font-weight: 500;
+}
+.bgf-preguntas summary:focus-visible {
+  outline: 2px solid var(--tv-gold-ink);
+  outline-offset: 2px;
+}
+.bgf-preguntas details[open] summary::after {
+  content: '−';
+}
+.bgf-preguntas p {
+  margin: 0 0 18px;
+  color: var(--tv-t3);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+/* ------------------------------------------------------------------ más fechas del artista */
+.bgf-paradas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bgf-parada {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 76px;
+  padding: 12px 18px;
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-r3);
+  background: var(--tv-card);
+  color: var(--tv-t1);
+  font-family: var(--tv-f-u);
+}
+.bgf-parada:hover {
+  border-color: var(--tv-gold-ink);
+}
+.bgf-parada:focus-visible {
+  outline: 2px solid var(--tv-gold-ink);
+  outline-offset: 3px;
+}
+
+.bgf-paradaDia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  width: 44px;
+}
+.bgf-paradaDia b {
+  font: 800 26px/1 var(--tv-f-d);
+  font-stretch: 115%;
+}
+.bgf-paradaDia span {
+  color: var(--tv-t3);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.bgf-paradaTx {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.bgf-paradaTx > b {
+  font-size: 16px;
+  line-height: 1.25;
+}
+.bgf-paradaTx > span {
+  color: var(--tv-t3);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.bgf-paradaPrecio {
+  flex: none;
+  color: var(--tv-t3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.bgf-paradaPrecio b {
+  color: var(--tv-t1);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------------ la tarde del show (dentro del bloque del recinto) */
+.bgf-momentos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 14px;
+  width: 100%;
+  grid-column: 1/-1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bgf-momentos li {
+  padding-top: 12px;
+  border-top: 2px solid var(--tv-champ);
+  font-family: var(--tv-f-u);
+}
+.bgf-momentos b {
+  display: block;
+  font: 800 24px/1.1 var(--tv-f-d);
+  font-variant-numeric: tabular-nums;
+}
+.bgf-momentos span {
+  font-size: 13.5px;
+  opacity: 0.75;
+}
+
+/* ------------------------------------------------------------------ teléfono y tableta */
+@media (max-width: 900px) {
+  .bgf-reglas[data-edad] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bgf-preguntas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bgf-paradas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .bgf-pestanas {
+    top: 61px;
+  }
+  /* Las fechas se deslizan con el dedo. */
+  .bgf-fechas {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    /* Sangra hasta la orilla de la pantalla y la primera tarjeta queda alineada con el título. */
+    margin: 0 calc(-1 * var(--tv-gut));
+    padding: 2px var(--tv-gut) 8px;
+    scroll-padding-inline: var(--tv-gut);
+    scrollbar-width: none;
+  }
+  .bgf-fechas > li {
+    flex: none;
+    width: 168px;
+    scroll-snap-align: start;
+  }
+  .bgf-escena {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* ------------------------------------------------------------------ plano y precios, en escritorio */
+/* Como la maqueta: el plano a la izquierda y las zonas en una columna a la derecha. */
+@media (min-width: 1101px) {
+  section.bgf-suelto.bgf-suelto:not([data-sin-mapa]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(360px, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    align-content: start;
+  }
+  section.bgf-suelto.bgf-suelto:not([data-sin-mapa]) > div:first-child {
+    grid-column: 1;
+    grid-row: 1/-1;
+    align-self: stretch;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  section.bgf-suelto.bgf-suelto:not([data-sin-mapa]) > header,
+  section.bgf-suelto.bgf-suelto:not([data-sin-mapa]) > ul,
+  section.bgf-suelto.bgf-suelto:not([data-sin-mapa]) > button,
+  section.bgf-suelto.bgf-suelto:not([data-sin-mapa]) > div:last-child {
+    grid-column: 2;
+  }
+  section.bgf-suelto.bgf-suelto:not([data-sin-mapa]) > ul {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+}
+/* «Mira desde cada zona»: fichas de color y la vista real del visor desde una butaca. */
+.bgf-porZona {
+  grid-column: 1/-1;
+  margin-top: 18px;
+}
+.bgf-porZona > p {
+  margin: 0 0 10px;
+  font-weight: 700;
+}
+
+.bgf-porZonaChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.bgf-porZonaChips button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bgf-porZonaChips button[aria-pressed='true'] {
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+.bgf-porZonaChips i {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+
+.bgf-porZonaVista {
+  margin: 14px 0 0;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #050506;
+}
+.bgf-porZonaVista > p {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  margin: 0;
+  color: #cfccd4;
+}
+.bgf-porZonaVista figcaption {
+  padding: 10px 14px;
+  color: #cfccd4;
+  font-size: 0.88rem;
+}
