@@ -6,6 +6,7 @@ import { FOTO_CATEGORIA, FOTO_CIUDAD, type FotoFija } from '@/components/grande/
 import { categoriaDe } from '@/components/grande/nombres';
 import { pageTitleMetadata } from '@/lib/seo';
 import { creditosDeEventos, urlDeLicencia, type CreditoDeEvento } from '@/lib/tienda/credito';
+import { leerCreditos, type CreditoObra } from '@/lib/tienda/creditos-manifiesto';
 import { intentar } from '@/lib/tienda/grande-cargar';
 import { tiendaGrande } from '@/lib/tienda/interruptor';
 
@@ -81,9 +82,51 @@ function Renglones({ lista, base }: { lista: CreditoDeEvento[]; base: string }) 
   );
 }
 
+const fuera = { target: '_blank', rel: 'noreferrer noopener' } as const;
+
+/** Título y original, autor, licencia y cambios: lo que pide cada licencia libre. */
+function Obras({ obras }: { obras: CreditoObra[] }) {
+  return (
+    <ul className="obras">
+      {obras.map((o) => (
+        <li key={o.clave}>
+          <b>{o.nombre}</b>
+          <a href={o.url} {...fuera}>
+            {o.titulo}
+          </a>
+          <span>
+            de{' '}
+            {o.autorUrl ? (
+              <a href={o.autorUrl} {...fuera}>
+                {o.autor}
+              </a>
+            ) : (
+              o.autor
+            )}{' '}
+            ·{' '}
+            <a href={o.licenciaUrl} {...fuera}>
+              {o.licencia}
+            </a>{' '}
+            · {o.cambios}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default async function Page() {
   if (!(await tiendaGrande())) notFound();
-  const [deEventos, deArtistas] = await Promise.all([fotosDeEventos(), fotosDeArtistas()]);
+  const [deEventos, deArtistas, obras] = await Promise.all([
+    fotosDeEventos(),
+    fotosDeArtistas(),
+    leerCreditos(process.env.TIENDA_CREDITOS),
+  ]);
+  // Lo que ya va completo en el manifiesto no se repite en las listas cortas del API.
+  const citados = new Set(obras ? [...obras.eventos, ...obras.recintos].map((o) => o.autor) : []);
+  const faltan = (l: CreditoDeEvento[]) =>
+    l.filter((c) => !citados.has(c.credito.split('·')[0]!.trim()));
+  const [otrosEventos, otrosArtistas] = [faltan(deEventos), faltan(deArtistas)];
   return (
     <PaginaGrande>
       <section className="w creditos">
@@ -118,16 +161,34 @@ export default async function Page() {
             </li>
           ))}
         </ul>
-        {deEventos.length ? (
+        {obras ? (
           <>
-            <h2>Fotos de los eventos</h2>
-            <Renglones lista={deEventos} base="/events" />
+            <h2>Fotos de la muestra</h2>
+            <p>
+              De Wikimedia Commons. Todas se muestran recortadas y redimensionadas; las versiones
+              recortadas o retocadas de obras CC BY-SA se ofrecen bajo la misma licencia que la
+              original. Las personas y lugares que aparecen no son los artistas ni recintos de la
+              muestra, y sus autores no respaldan este sitio ni sus eventos.
+            </p>
+            <Obras obras={obras.eventos} />
+            {obras.recintos.length ? (
+              <>
+                <h2>Fotos de los recintos</h2>
+                <Obras obras={obras.recintos} />
+              </>
+            ) : null}
           </>
         ) : null}
-        {deArtistas.length ? (
+        {otrosEventos.length ? (
+          <>
+            <h2>Fotos de los eventos</h2>
+            <Renglones lista={otrosEventos} base="/events" />
+          </>
+        ) : null}
+        {otrosArtistas.length ? (
           <>
             <h2>Fotos de los artistas</h2>
-            <Renglones lista={deArtistas} base="/artistas" />
+            <Renglones lista={otrosArtistas} base="/artistas" />
           </>
         ) : null}
       </section>

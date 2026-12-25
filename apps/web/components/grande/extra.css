@@ -578,6 +578,17 @@ html:has(.btg) body {
   margin-top: 48px;
 }
 
+.btg .creditos ul.obras {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.btg .creditos ul.obras li {
+  overflow-wrap: anywhere;
+}
+
 .btg .creditos ul.de-eventos {
   margin-top: 20px;
   gap: 16px;

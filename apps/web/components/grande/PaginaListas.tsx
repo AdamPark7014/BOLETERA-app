@@ -11,6 +11,7 @@ import { consulta, hrefCon, type RespuestaBusqueda } from '@/lib/tienda/busqueda
 import { recintosContados, type Facetas } from '@/lib/tienda/conteos';
 import { facetasDeBusqueda, intentar, leer } from '@/lib/tienda/grande-cargar';
 import { ciudadPropia } from '@/lib/tienda/portada-armar';
+import { conCara } from '@/lib/tienda/portada-curar';
 import {
   hrefCiudad,
   imagenRecinto,
@@ -209,7 +210,10 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
     intentar<ArtistaDeLista[]>('/discovery/artists'),
     intentar<RecintoApi[]>('/discovery/venues'),
   ]);
-  const destacados = (portada?.hero ?? []).filter((e) => e.category === clave).slice(0, 3);
+  // «Lo destacado» es un anuncio: sin caras que se reconozcan.
+  const destacados = (portada?.hero ?? [])
+    .filter((e) => e.category === clave && !conCara(e.artwork))
+    .slice(0, 3);
   const conFechas = meses.filter((m) => m.r?.items.length);
   const deAqui = new Set(generos.map((g) => plegar(g.name)));
   const delGenero = conFoto(Array.isArray(artistas) ? artistas : [])

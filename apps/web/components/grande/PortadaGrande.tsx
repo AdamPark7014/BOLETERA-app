@@ -1,6 +1,7 @@
 import { partesFecha } from '@/lib/inicio/fechas';
 import type { DatosGrande } from '@/lib/tienda/grande-cargar';
 import type { Destacada, Portada, Tarjeta } from '@/lib/tienda/portada';
+import { sinCara } from '@/lib/tienda/portada-curar';
 import { Barra, type CategoriaBarra } from './Barra';
 import { Buscador } from './Buscador';
 import { Calendario } from './Calendario';
@@ -66,7 +67,7 @@ function categoriasDeBarra(p: Portada): CategoriaBarra[] {
             titulo: t.titulo,
             linea: [t.cuando, t.recinto].filter(Boolean).join(' · '),
             muestra: t.muestra,
-            foto: t.foto,
+            foto: sinCara(t.foto),
           }
         : null,
     };

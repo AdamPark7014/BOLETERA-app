@@ -33,6 +33,30 @@ export function elegidos<T extends { slug: string; title: string; startsAt: stri
   return salida;
 }
 
+type Marcas = { aptaPortada?: boolean; personaReconocible?: boolean };
+
+/** Se le reconoce la cara a alguien: esa foto no va en la portada ni en un anuncio. */
+export const conCara = (a: Marcas | null | undefined): boolean => a?.personaReconocible === true;
+
+/** La foto para un anuncio: con una cara que se reconoce sale el cartel con el nombre. */
+export const sinCara = (f: Foto): Foto =>
+  f.tipo === 'arte' && conCara(f.arte) ? { tipo: 'ninguna' } : f;
+
+/**
+ * Los que pueden ir en la foto grande; `null` mientras el API no marque las fotos (manda el orden de siempre). Uno de
+ * muestra necesita la marca de apta; el de un promotor sin marca sigue entrando.
+ */
+export function aptosParaPortada<
+  T extends { slug: string; isSample?: boolean; artwork?: Marcas | null },
+>(eventos: T[]): T[] | null {
+  if (eventos.every((e) => e.artwork?.aptaPortada === undefined)) return null;
+  return eventos.filter(
+    (e) =>
+      !conCara(e.artwork) &&
+      (e.artwork?.aptaPortada ?? !(e.isSample ?? e.slug.startsWith('muestra-')))
+  );
+}
+
 // Géneros de quien se presenta en un concierto, un festival o un show de comedia (no una obra, un circo ni un equipo).
 const CATEGORIAS_DE_ARTISTA = new Set(['MUSIC', 'COMEDY', 'STANDUP', 'FESTIVAL']);
 const NO_ES_ARTISTA = new Set(['arte y cultura', 'sabor y música']);

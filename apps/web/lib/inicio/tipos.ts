@@ -37,6 +37,10 @@ export type ArteLite = {
   palette?: { dominant?: string; accent?: string; dark?: string; hue?: number };
   icon?: string;
   hasText?: boolean;
+  /** La foto sirve para la portada principal y los anuncios. */
+  aptaPortada?: boolean;
+  /** Se le reconoce la cara a alguien: nunca en la portada ni en anuncios. */
+  personaReconocible?: boolean;
   variants: Partial<Record<NombreVariante, VarianteArte>>;
   urlTemplate?: string;
 };
