@@ -452,9 +452,8 @@ export class EventDatesService {
         });
         if (blocked) {
           throw new ConflictException(
-            `Esta fecha tiene ${blocked === 1 ? '1 lugar bloqueado' : `${blocked} lugares bloqueados`} y el otro ` +
-              'recinto tiene otros asientos. Desbloquéalos en Inventario y cambia el recinto enseguida: al ' +
-              'desbloquear vuelven a la venta.'
+            `Hay ${blocked === 1 ? '1 lugar bloqueado' : `${blocked} lugares bloqueados`} y el otro recinto tiene ` +
+              'otros asientos. Desbloquea en Inventario y cambia enseguida: vuelven a la venta.'
           );
         }
       }

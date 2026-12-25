@@ -149,10 +149,14 @@ suite('Cambiar una fecha con lugares bloqueados · contra Postgres', () => {
   it('cambiar de recinto con un lugar bloqueado se niega y no borra nada', async () => {
     const s = await seed();
     await bloquea(s);
-    await expect(cambia(s, { venueId: s.alla.id })).rejects.toMatchObject({
-      status: 409,
-      message: expect.stringContaining('1 lugar bloqueado'),
-    });
+    const error = (await cambia(s, { venueId: s.alla.id }).catch((e: unknown) => e)) as {
+      status: number;
+      message: string;
+    };
+    expect(error).toMatchObject({ status: 409 });
+    expect(error.message).toContain('1 lugar bloqueado');
+    // El panel cambia por «Alguien más cambió esto» cualquier mensaje de más de 160 (admin/lib/errors.ts).
+    expect(error.message.length).toBeLessThanOrEqual(160);
     expect(await estado(s)).toEqual({
       venueId: s.event.venueId,
       boletos: ['AVAILABLE', 'BLOCKED'],
