@@ -297,6 +297,30 @@ internal fun HojaDeshacer(vm: PuertaViewModel) {
     }
 }
 
+// ───────────────────────── Dejar pasar a mano ─────────────────────────
+
+/** Confirmación antes de dejar pasar a alguien que la puerta no pudo comprobar: queda a nombre de quien la opera. */
+@Composable
+internal fun HojaDejarPasar(vm: PuertaViewModel) {
+    val piel = LocalPiel.current
+    HojaInferior(
+        onCerrar = vm::cancelarDejarPasar,
+        pie = {
+            ConLetraAcotada(LETRA_TOPE_HOJA) {
+                BotonGrande("Sí, dejar pasar", onClick = vm::confirmarDejarPasar, alto = AlturaBotonPrincipal)
+                Spacer(Modifier.height(8.dp))
+                BotonContorno("No, volver", vm::cancelarDejarPasar)
+            }
+        },
+    ) {
+        ConLetraAcotada(LETRA_TOPE_HOJA) {
+            Texto("¿Dejar pasar a mano?", tamano = 22.sp, peso = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
+            Texto("Queda registrado tu nombre, la hora y la puerta. Hazlo solo si revisaste el boleto en su app.", color = piel.tintaSuave)
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
 // ───────────────────────── Llamar a supervisión ─────────────────────────
 
 /** Abre el marcador del teléfono con el número (no llama solo: la persona toca «llamar»). No pide permisos. */

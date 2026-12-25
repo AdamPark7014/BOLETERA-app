@@ -40,6 +40,9 @@ data class PresentacionPase(
 fun presentacionDePase(r: ResultadoPuerta.Pase, zona: TimeZone = FormatoEquipo.zonaMx()): PresentacionPase {
     val titulo = r.accion.titulo
     if (!r.sinRed) return PresentacionPase(titulo, null, titulo, TonoVeredicto.VERDE, null)
+    if (r.aMano) {
+        return PresentacionPase(titulo, "A MANO", "$titulo · A MANO", TonoVeredicto.VERDE, "Dejado pasar a mano: queda registrado a tu nombre.")
+    }
     val lista = r.listaMs?.let { "la lista del teléfono (de las ${horaDelDia(it, zona)})" } ?: "la lista del teléfono"
     return if (r.firmaVerificada) {
         PresentacionPase(
@@ -426,6 +429,8 @@ data class DatosVeredicto(
     val conRayas: Boolean = false,
     /** «Llamar a supervisión» a un toque (solo cuando no pasa). */
     val puedeLlamar: Boolean = false,
+    /** «Dejar pasar a mano»: la puerta no decide sola. */
+    val puedeDejarPasar: Boolean = false,
     /** Un pase limpio se cierra a 1.5 s; el resto espera un toque. */
     val cierraSolo: Boolean = false,
 )
@@ -499,8 +504,9 @@ fun datosDeVeredicto(r: ResultadoPuerta, ahoraMs: Long = System.currentTimeMilli
             codigo = codigoLegible(r.codigo ?: b?.codigo?.takeIf { it.isNotBlank() }).takeIf { it.isNotEmpty() },
             primerEscaneo = if (r.yaEntro) textoDeEntradaPrevia(r.primerEscaneoIso, r.primeraPuerta, ahoraMs, zona) else null,
             puertaCorrecta = r.puertaCorrecta,
-            accion = "Entendido · siguiente",
+            accion = if (r.decidir != null) "No pasa · siguiente" else "Entendido · siguiente",
             puedeLlamar = true,
+            puedeDejarPasar = r.decidir != null,
             pastilla = "sin señal".takeIf { r.sinRed },
         )
     }

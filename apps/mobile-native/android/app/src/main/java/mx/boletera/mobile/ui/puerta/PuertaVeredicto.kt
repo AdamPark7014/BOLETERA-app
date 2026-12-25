@@ -123,6 +123,7 @@ internal fun VeredictoPuerta(
     onCerrar: (Long) -> Unit,
     onLlamar: () -> Unit,
     onNoPasa: (Long) -> Unit,
+    onDejarPasar: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Se recuerda el último para que la pantalla se vea mientras se desvanece.
@@ -144,7 +145,7 @@ internal fun VeredictoPuerta(
         exit = fadeOut(tween(160)),
     ) {
         val v = ultimo ?: return@AnimatedVisibility
-        PantallaDeVeredicto(v, onCerrar, onLlamar, onNoPasa)
+        PantallaDeVeredicto(v, onCerrar, onLlamar, onNoPasa, onDejarPasar)
     }
 }
 
@@ -163,8 +164,15 @@ private fun tintaSobreLetra(c: BtVeredictoColor): Color =
     if (luminanciaRelativa(c.letra.toArgb()) < 0.5) Color.White else c.fondo
 
 @Composable
-private fun PantallaDeVeredicto(v: VeredictoVisible, onCerrar: (Long) -> Unit, onLlamar: () -> Unit, onNoPasa: (Long) -> Unit) {
+private fun PantallaDeVeredicto(
+    v: VeredictoVisible,
+    onCerrar: (Long) -> Unit,
+    onLlamar: () -> Unit,
+    onNoPasa: (Long) -> Unit,
+    onDejarPasar: (Long) -> Unit,
+) {
     val datos = remember(v.id) { datosDeVeredicto(v.resultado) }
+    val alDejarPasar: (() -> Unit)? = if (datos.puedeDejarPasar) ({ onDejarPasar(v.id) }) else null
     val alNoPasar: (() -> Unit)? = if (ReglasVeredicto.puedeNoPasar(v.resultado)) ({ onNoPasa(v.id) }) else null
     val c = coloresDeVeredicto(datos.tipo)
     val brocha = remember(datos.tipo) { brochaDeFondo(datos.tipo, c) }
@@ -218,7 +226,7 @@ private fun PantallaDeVeredicto(v: VeredictoVisible, onCerrar: (Long) -> Unit, o
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
-                            Pie(datos, c, onSiguiente = { onCerrar(v.id) }, onLlamar = onLlamar, onNoPasa = alNoPasar)
+                            Pie(datos, c, onSiguiente = { onCerrar(v.id) }, onLlamar = onLlamar, onNoPasa = alNoPasar, onDejarPasar = alDejarPasar)
                         }
                     }
                 } else {
@@ -241,7 +249,7 @@ private fun PantallaDeVeredicto(v: VeredictoVisible, onCerrar: (Long) -> Unit, o
                             }
                         }
                         Spacer(Modifier.height(12.dp))
-                        Pie(datos, c, onSiguiente = { onCerrar(v.id) }, onLlamar = onLlamar, onNoPasa = alNoPasar)
+                        Pie(datos, c, onSiguiente = { onCerrar(v.id) }, onLlamar = onLlamar, onNoPasa = alNoPasar, onDejarPasar = alDejarPasar)
                     }
                 }
             }
@@ -490,9 +498,17 @@ private fun Linea(
 
 /** El botón de abajo (64 dp, ancho completo) y, cuando no pasa, «Llamar a supervisión» (56 dp) a un toque. */
 @Composable
-private fun Pie(datos: DatosVeredicto, c: BtVeredictoColor, onSiguiente: () -> Unit, onLlamar: () -> Unit, onNoPasa: (() -> Unit)? = null) {
+private fun Pie(
+    datos: DatosVeredicto,
+    c: BtVeredictoColor,
+    onSiguiente: () -> Unit,
+    onLlamar: () -> Unit,
+    onNoPasa: (() -> Unit)? = null,
+    onDejarPasar: (() -> Unit)? = null,
+) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BotonDeVeredicto(datos.accion, c, principal = true, onClick = onSiguiente)
+        if (onDejarPasar != null) BotonDeVeredicto("Dejar pasar a mano", c, principal = false, onClick = onDejarPasar)
         // PIDE ID: si la persona revisa y no pasa, la entrada ya contada se deshace desde aquí, sin ir al historial.
         if (onNoPasa != null) BotonDeVeredicto("No pasa · deshacer entrada", c, principal = false, onClick = onNoPasa, icono = V4Gl.ArrowCounterClockwise)
         if (datos.puedeLlamar) BotonDeVeredicto("Llamar a supervisión", c, principal = false, onClick = onLlamar, icono = V4GlEquipo.PhoneCallBold)

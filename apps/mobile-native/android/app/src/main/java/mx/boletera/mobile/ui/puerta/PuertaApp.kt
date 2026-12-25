@@ -270,6 +270,7 @@ private fun PuertaContenido(
                 onCerrar = vm::descartarVeredicto,
                 onLlamar = alLlamar,
                 onNoPasa = vm::noPasaDesdeVeredicto,
+                onDejarPasar = vm::pedirDejarPasar,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -279,6 +280,7 @@ private fun PuertaContenido(
     if (vm.hojaDePuerta) HojaElegirPuerta(vm)
     if (verCodigo) HojaCodigoManual(vm) { verCodigo = false }
     if (vm.porDeshacer != null) HojaDeshacer(vm)
+    if (vm.porDejarPasar != null) HojaDejarPasar(vm)
     if (verSupervision) HojaSupervision(vm) { verSupervision = false }
     if (confirmarCambio) {
         HojaConfirmarCambio(

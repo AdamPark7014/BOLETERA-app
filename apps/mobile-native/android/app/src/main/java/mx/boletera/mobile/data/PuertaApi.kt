@@ -48,6 +48,15 @@ data class PuertaBoleto(
         }
 }
 
+/** Un «revisa» que resuelve una persona: la puerta no deja pasar sola, pero quien está ahí puede hacerlo. */
+sealed class DecisionPersonal {
+    /** Sin señal: se anota en el teléfono como «dejado pasar a mano» y sube al volver la señal. */
+    data class SinRed(val ticketId: String, val firma: String?) : DecisionPersonal()
+
+    /** En línea: se vuelve a mandar el mismo código, ya confirmado. */
+    object EnLinea : DecisionPersonal()
+}
+
 sealed class ResultadoPuerta {
     /** El boleto pasa (entrada, salida o reingreso). */
     data class Pase(
@@ -61,6 +70,8 @@ sealed class ResultadoPuerta {
         val listaMs: Long? = null,
         /** Id del boleto (el QR sin señal lo trae; con señal, solo si el servidor lo manda): sirve para deshacer la entrada. */
         val ticketId: String? = null,
+        /** El personal lo dejó pasar a mano, sin señal. */
+        val aMano: Boolean = false,
     ) : ResultadoPuerta()
 
     /** El boleto NO pasa y se explica por qué, en palabras. */
@@ -82,6 +93,8 @@ sealed class ResultadoPuerta {
          * YA ENTRÓ). Un servidor anterior no lo manda: queda null y el veredicto se ve como siempre, solo con el motivo.
          */
         val boleto: PuertaBoleto? = null,
+        /** «Dejar pasar a mano» se ofrece cuando no es null. */
+        val decidir: DecisionPersonal? = null,
     ) : ResultadoPuerta()
 
     /**
@@ -151,6 +164,15 @@ fun interpretarErrorEscaneo(e: Throwable, ahoraMs: Long = System.currentTimeMill
             // 429 y 5xx: el servidor no contestó a tiempo. No es del boleto; la puerta sigue con la lista del teléfono.
             ResultadoPuerta.Aviso("NO SE PUDO VALIDAR", err.mensaje + " El boleto no se marcó.", err.tipo, servidor = e.code != 0)
         }
+        codigo == "TICKET_ENTERED_UNVERIFIED" -> ResultadoPuerta.Rechazo(
+            titulo = "REVISA",
+            detalle = mensaje,
+            consejo = "No se ha marcado como usado.",
+            codigo = codigoBoleto,
+            primeraPuertaId = cuerpo?.optStringOrNull("firstScanZoneId"),
+            boleto = cuerpo?.optJSONObject("ticket")?.boletoDe(),
+            decidir = DecisionPersonal.EnLinea,
+        )
         codigo == "TICKET_ALREADY_SCANNED" || e.code == 409 -> {
             val cuando = haceCuanto(cuerpo?.optStringOrNull("firstScanAt"), ahoraMs)
             ResultadoPuerta.Rechazo(
@@ -242,13 +264,20 @@ internal fun codigoEscritoInvalido(): ResultadoPuerta = ResultadoPuerta.Rechazo(
 fun esPayloadQr(texto: String): Boolean = texto.trim().startsWith("{")
 
 /** Cuerpo de `POST access/scan`. */
-internal fun cuerpoDeEscaneo(texto: String, eventId: String, modo: ModoPuerta, zoneId: String? = null): JSONObject {
+internal fun cuerpoDeEscaneo(
+    texto: String,
+    eventId: String,
+    modo: ModoPuerta,
+    zoneId: String? = null,
+    confirmarSinComprobar: Boolean = false,
+): JSONObject {
     val limpio = texto.trim()
     val o = JSONObject()
     if (esPayloadQr(limpio)) o.put("qrPayload", limpio) else o.put("ticketCode", limpio)
     o.put("eventId", eventId).put("mode", modo.api).put("channel", "MOBILE")
     // La puerta que eligió quien escanea: el API rechaza (WRONG_GATE) el boleto que no entra por ahí y cuenta por puerta.
     if (!zoneId.isNullOrBlank()) o.put("zoneId", zoneId)
+    if (confirmarSinComprobar) o.put("confirmUnverified", true)
     return o
 }
 
@@ -470,17 +499,30 @@ class PuertaApi(private val api: ApiClient) {
     suspend fun funciones(): List<PosFuncion> = funcionesParaHoy(parsePosFunciones(api.get("taquilla/events")))
 
     /** `zoneId` es la puerta que eligió quien escanea («mi puerta»): sin ella el API no puede decir PUERTA EQUIVOCADA. */
-    suspend fun escanear(texto: String, eventId: String, modo: ModoPuerta, zoneId: String? = null): ResultadoPuerta {
+    suspend fun escanear(
+        texto: String,
+        eventId: String,
+        modo: ModoPuerta,
+        zoneId: String? = null,
+        confirmarSinComprobar: Boolean = false,
+    ): ResultadoPuerta {
         // El API (19-12-2026) rechaza un `ticketCode` que no sea texto o pase de 64 caracteres: no se manda y se dice en la puerta.
         if (!esPayloadQr(texto) && texto.trim().length > LARGO_MAXIMO_CODIGO_ESCRITO) return codigoEscritoInvalido()
-        return escanearEnElServidor(texto, eventId, modo, zoneId)
+        return escanearEnElServidor(texto, eventId, modo, zoneId, confirmarSinComprobar)
     }
 
-    private suspend fun escanearEnElServidor(texto: String, eventId: String, modo: ModoPuerta, zoneId: String?): ResultadoPuerta =
+    private suspend fun escanearEnElServidor(
+        texto: String,
+        eventId: String,
+        modo: ModoPuerta,
+        zoneId: String?,
+        confirmarSinComprobar: Boolean,
+    ): ResultadoPuerta =
         try {
             // Un 503 no se reintenta 4 veces con la fila esperando, y una conexión que se corta no se reenvía sola: el servidor pudo haber
             // marcado el boleto y el segundo envío saldría como «YA ENTRÓ». La puerta sigue con la lista del teléfono.
-            interpretarEscaneo(api.post("access/scan", cuerpoDeEscaneo(texto, eventId, modo, zoneId), reintentar503 = false, sinReintentoDeRed = true))
+            val cuerpo = cuerpoDeEscaneo(texto, eventId, modo, zoneId, confirmarSinComprobar)
+            interpretarEscaneo(api.post("access/scan", cuerpo, reintentar503 = false, sinReintentoDeRed = true))
         } catch (e: ApiException) {
             interpretarErrorEscaneo(e)
         } catch (e: java.io.IOException) {

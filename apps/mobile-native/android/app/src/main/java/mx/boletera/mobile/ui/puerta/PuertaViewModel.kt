@@ -611,6 +611,54 @@ class PuertaViewModel(
         return true
     }
 
+    /** «Dejar pasar a mano», esperando la confirmación. El veredicto sigue detrás: no se lee otro boleto entre tanto. */
+    var porDejarPasar by mutableStateOf<VeredictoVisible?>(null)
+        private set
+
+    fun pedirDejarPasar(id: Long) {
+        porDejarPasar = veredicto?.takeIf { it.id == id && (it.resultado as? ResultadoPuerta.Rechazo)?.decidir != null }
+    }
+
+    fun cancelarDejarPasar() {
+        porDejarPasar = null
+    }
+
+    fun confirmarDejarPasar() {
+        val v = porDejarPasar ?: return
+        porDejarPasar = null
+        val decision = (v.resultado as? ResultadoPuerta.Rechazo)?.decidir ?: return
+        val evento = eventoId ?: return
+        if (validando) return
+        validando = true
+        val zona = miPuertaId
+        viewModelScope.launch {
+            try {
+                val r = when (decision) {
+                    is DecisionPersonal.SinRed -> {
+                        val res = validador?.dejarPasar(decision.ticketId, decision.firma, System.currentTimeMillis(), zona)
+                        if (res != null) {
+                            guardarEscaneo(evento, res)
+                            res.resultado
+                        } else {
+                            ResultadoPuerta.Aviso("SIN SEÑAL", MENSAJE_SIN_SENAL, TipoErrorPersonal.SIN_SENAL)
+                        }
+                    }
+                    DecisionPersonal.EnLinea ->
+                        api.escanear(v.codigoLeido.orEmpty(), evento, modo, zona, confirmarSinComprobar = true)
+                }
+                if (r is ResultadoPuerta.Aviso) antirrebote.olvidar()
+                mostrar(r, codigoLeido = v.codigoLeido)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                antirrebote.olvidar()
+                mostrar(ResultadoPuerta.Aviso("NO SE PUDO VALIDAR", "Algo falló. Vuelve a escanear.", TipoErrorPersonal.OTRO))
+            } finally {
+                validando = false
+            }
+        }
+    }
+
     /** Suma un resultado a las cifras de la sesión y al aforo, sin enseñar veredicto ni sonar. */
     private fun contarSinMostrar(r: ResultadoPuerta) {
         marcarSesion(r)
@@ -1128,12 +1176,15 @@ class PuertaViewModel(
         val v = validador ?: return ResultadoPuerta.Aviso("SIN SEÑAL", MENSAJE_SIN_SENAL, TipoErrorPersonal.SIN_SENAL)
         // La puerta elegida viaja con el escaneo de la cola: al sincronizar el servidor lo cuenta en ESA puerta.
         val res = v.validar(texto, modo, System.currentTimeMillis(), zona)
-        res.escaneo?.let { e ->
-            withContext(Dispatchers.IO) { AlmacenSinRed(carpetaDe(evento)).anotar(e) }
-            pendientes += 1
-            sinConfirmar = sinConfirmar.con(e.modo)
-        }
+        guardarEscaneo(evento, res)
         return res.resultado
+    }
+
+    private suspend fun guardarEscaneo(evento: String, res: ValidacionLocal) {
+        val e = res.escaneo ?: return
+        withContext(Dispatchers.IO) { AlmacenSinRed(carpetaDe(evento)).anotar(e) }
+        pendientes += 1
+        sinConfirmar = sinConfirmar.con(e.modo)
     }
 
     fun descartarConflictos() {

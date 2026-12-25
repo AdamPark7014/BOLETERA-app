@@ -57,8 +57,64 @@ class PuertaTransferidoTest {
     }
 
     @Test
+    fun sinLaClaveUnBoletoQueCambioDeDuenoNoPasaSoloYElPersonalDecide() {
+        val v = validador(null)
+        val r = v.validar(qr(nueva), ModoPuerta.ENTRADA, ahora, puertaId = "z1")
+        val aviso = r.resultado as ResultadoPuerta.Rechazo
+        assertEquals("SIN COMPROBAR", aviso.titulo)
+        assertNull(r.escaneo)
+        val decidir = aviso.decidir as DecisionPersonal.SinRed
+        val pantalla = datosDeVeredicto(aviso)
+        assertTrue(pantalla.puedeDejarPasar)
+        assertEquals("No pasa · siguiente", pantalla.accion)
+
+        val pasado = v.dejarPasar(decidir.ticketId, decidir.firma, ahora + 5_000, "z1")
+        assertEquals(TipoVeredicto.PASE, tipoDeVeredicto(pasado.resultado))
+        val escaneo = pasado.escaneo!!
+        assertTrue(escaneo.manual)
+        assertEquals("z1", escaneo.zoneId)
+        assertEquals(escaneo, EscaneoLocal.deLinea(escaneo.enLinea()))
+        assertEquals(escaneo.copy(firma = null), EscaneoLocal.deLinea(escaneo.copy(firma = null).enLinea()))
+        val envio = cuerpoDeSincronizacion(listOf(escaneo)).getJSONArray("scans").getJSONObject(0)
+        assertTrue(envio.getBoolean("manual"))
+        assertEquals(decidir.firma, envio.getString("signature"))
+
+        val otra = v.validar(qr(nueva), ModoPuerta.ENTRADA, ahora + 60_000, puertaId = "z1").resultado as ResultadoPuerta.Rechazo
+        assertEquals("YA SE DEJÓ PASAR A MANO", otra.titulo)
+        assertNull(otra.decidir)
+    }
+
+    @Test
+    fun sinLaClaveUnRepetidoAvisaYDecideElPersonal_conLaClaveEsYaEntro() {
+        val libre = EntradaManifiesto("tk1", usado = false, huella = "h")
+        val sinClave = ValidadorLocal("ev1", mapOf("tk1" to libre))
+        sinClave.validar(qr(nueva), ModoPuerta.ENTRADA, ahora)
+        val repetido = sinClave.validar(qr(nueva), ModoPuerta.ENTRADA, ahora + 1_000).resultado as ResultadoPuerta.Rechazo
+        assertEquals("REVISA", repetido.titulo)
+        assertTrue(repetido.detalle.startsWith("Ya entró una vez sin comprobar"))
+        assertTrue(repetido.decidir is DecisionPersonal.SinRed)
+
+        val conClave = ValidadorLocal("ev1", mapOf("tk1" to libre.copy(claveFirma = nueva)))
+        conClave.validar(qr(nueva), ModoPuerta.ENTRADA, ahora)
+        val doble = conClave.validar(qr(nueva), ModoPuerta.ENTRADA, ahora + 1_000).resultado as ResultadoPuerta.Rechazo
+        assertEquals("YA ENTRÓ", doble.titulo)
+        assertNull(doble.decidir)
+    }
+
+    @Test
+    fun elAvisoEnLineaOfreceDejarPasarConElTextoDelServidor() {
+        val cuerpo = """{"statusCode":400,"code":"TICKET_ENTERED_UNVERIFIED","message":"Ya entró una vez sin comprobar. Revisa al cliente y decide","firstScanAt":"2027-01-15T08:00:00.000Z"}"""
+        val r = interpretarErrorEscaneo(ApiException(400, "x", body = cuerpo), ahora) as ResultadoPuerta.Rechazo
+        assertEquals("REVISA", r.titulo)
+        assertEquals("Ya entró una vez sin comprobar. Revisa al cliente y decide", r.detalle)
+        assertEquals(DecisionPersonal.EnLinea, r.decidir)
+        val confirmado = cuerpoDeEscaneo("BT-1", "ev1", ModoPuerta.ENTRADA, confirmarSinComprobar = true)
+        assertTrue(confirmado.getBoolean("confirmUnverified"))
+    }
+
+    @Test
     fun elQrDelDuenoNuevoEntraYViajaConSuFirma() {
-        for (clave in listOf(nueva, null)) {
+        for (clave in listOf(nueva)) {
             val r = validador(clave).validar(qr(nueva), ModoPuerta.ENTRADA, ahora)
             assertTrue(r.resultado is ResultadoPuerta.Pase)
             val escaneo = r.escaneo!!

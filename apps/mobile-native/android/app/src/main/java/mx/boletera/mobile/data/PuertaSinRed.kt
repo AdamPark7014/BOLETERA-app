@@ -199,10 +199,13 @@ data class EscaneoLocal(
     val zoneId: String? = null,
     /** Firma del QR leído: con ella el servidor reconoce, al sincronizar, el QR de quien ya no es el dueño. */
     val firma: String? = null,
+    /** El personal de la puerta lo dejó pasar a mano. */
+    val manual: Boolean = false,
 ) {
-    /** Una línea de texto: `ms|ticketId|E|zona|firma`. Los ids de boleto no llevan `|`. */
+    /** Una línea de texto: `ms|ticketId|E|zona|firma|M` (M = dejado pasar a mano). Los ids de boleto no llevan `|`. */
     fun enLinea(): String = "$ms|$ticketId|${if (modo == ModoPuerta.ENTRADA) "E" else "S"}|${zoneId.orEmpty()}" +
-        firma?.let { "|$it" }.orEmpty()
+        (if (firma != null || manual) "|${firma.orEmpty()}" else "") +
+        (if (manual) "|M" else "")
 
     companion object {
         fun deLinea(linea: String): EscaneoLocal? {
@@ -219,6 +222,7 @@ data class EscaneoLocal(
                 ms, p[1], modo,
                 p.getOrNull(3)?.takeIf { it.isNotBlank() },
                 p.getOrNull(4)?.takeIf { it.isNotBlank() },
+                manual = p.getOrNull(5) == "M",
             )
         }
     }
@@ -243,6 +247,7 @@ internal fun cuerpoDeSincronizacion(lote: List<EscaneoLocal>): JSONObject {
             .put("mode", e.modo.api)
         e.zoneId?.let { o.put("zoneId", it) }
         e.firma?.let { o.put("signature", it) }
+        if (e.manual) o.put("manual", true)
         arr.put(o)
     }
     return JSONObject().put("channel", "MOBILE").put("scans", arr)
@@ -356,9 +361,12 @@ class ValidadorLocal(
                 null,
             )
 
+        // ¿Lo firmó la clave vigente? null = la lista no la trae y aquí no se puede saber.
+        val vigente = entrada.claveFirma?.let { firmaCorrecta(it, qr, ahoraMs) }
+
         // El QR de quien regaló o vendió el boleto: se reconoce aunque la lista no traiga la clave vigente. De un boleto
-        // que cambió de dueño tampoco pasa un QR sin firma.
-        if (entrada.revocadas.isNotEmpty() &&
+        // que cambió de dueño tampoco pasa un QR sin firma. Con la firma vigente correcta no hace falta buscar.
+        if (entrada.revocadas.isNotEmpty() && vigente != true &&
             (!FIRMA_V2.matches(qr.firma) || firmaRevocada(entrada.revocadas, qr, ahoraMs))
         ) {
             return ValidacionLocal(
@@ -376,21 +384,19 @@ class ValidadorLocal(
         val firma = qr.firma.takeIf { it.length <= 64 && '|' !in it && it.isNotBlank() }
 
         // Si la lista trae la clave de firma del boleto, la firma del QR sí se comprueba aquí.
-        val firmaVerificada = entrada.claveFirma?.let { clave ->
-            if (!firmaCorrecta(clave, qr, ahoraMs)) {
-                return ValidacionLocal(
-                    ResultadoPuerta.Rechazo(
-                        titulo = "QR VENCIDO O FALSO",
-                        detalle = "El código venció o fue alterado.",
-                        consejo = "Pide que abra su boleto de nuevo en su app.",
-                        codigo = qr.ticketId,
-                        sinRed = true,
-                    ),
-                    null,
-                )
-            }
-            true
-        } ?: false
+        if (vigente == false) {
+            return ValidacionLocal(
+                ResultadoPuerta.Rechazo(
+                    titulo = "QR VENCIDO O FALSO",
+                    detalle = "El código venció o fue alterado.",
+                    consejo = "Pide que abra su boleto de nuevo en su app.",
+                    codigo = qr.ticketId,
+                    sinRed = true,
+                ),
+                null,
+            )
+        }
+        val firmaVerificada = vigente == true
 
         val previo = ultimo[qr.ticketId]
         // ¿Está dentro? Lo escaneado aquí manda; si no hay nada, lo que decía la lista.
@@ -402,7 +408,23 @@ class ValidadorLocal(
 
         return when (modo) {
             ModoPuerta.ENTRADA -> {
-                if (estaDentro) {
+                // Sin la clave aquí no se comprueba nada: un repetido no se rechaza solo (lo primero pudo ser un QR falso)
+                // y un boleto que cambió de dueño no pasa solo. Decide una persona.
+                if (vigente == null && previo != null && previo.modo == ModoPuerta.ENTRADA) {
+                    ValidacionLocal(repetidoSinComprobar(qr.ticketId, previo, firma, ahoraMs), null)
+                } else if (vigente == null && previo == null && !entrada.usado && entrada.revocadas.isNotEmpty()) {
+                    ValidacionLocal(
+                        ResultadoPuerta.Rechazo(
+                            titulo = "SIN COMPROBAR",
+                            detalle = "Este boleto cambió de dueño. Revisa su app o espera la red.",
+                            consejo = "No ha entrado. Solo si lo ves en su app, déjalo pasar a mano.",
+                            codigo = qr.ticketId,
+                            sinRed = true,
+                            decidir = DecisionPersonal.SinRed(qr.ticketId, firma),
+                        ),
+                        null,
+                    )
+                } else if (estaDentro) {
                     ValidacionLocal(
                         ResultadoPuerta.Rechazo(
                             titulo = "YA ENTRÓ",
@@ -465,6 +487,42 @@ class ValidadorLocal(
                 }
             }
         }
+    }
+
+    private fun repetidoSinComprobar(ticketId: String, previo: EscaneoLocal, firma: String?, ahoraMs: Long): ResultadoPuerta {
+        val cuando = haceCuanto(isoDeMs(previo.ms), ahoraMs) ?: "hace un momento"
+        return ResultadoPuerta.Rechazo(
+            titulo = if (previo.manual) "YA SE DEJÓ PASAR A MANO" else "REVISA",
+            detalle = if (previo.manual) {
+                "Se dejó pasar a mano $cuando, en este teléfono."
+            } else {
+                "Ya entró una vez sin comprobar, $cuando. Revisa al cliente y decide."
+            },
+            consejo = if (previo.manual) "Llama a supervisión." else "No se ha vuelto a marcar.",
+            codigo = ticketId,
+            yaEntro = true,
+            sinRed = true,
+            primerEscaneoIso = isoDeMs(previo.ms),
+            primeraPuertaId = previo.zoneId,
+            decidir = if (previo.manual) null else DecisionPersonal.SinRed(ticketId, firma),
+        )
+    }
+
+    /** «Dejar pasar a mano», ya confirmado: queda anotado con hora y puerta; el nombre lo pone la sesión al sincronizar. */
+    fun dejarPasar(ticketId: String, firma: String?, ahoraMs: Long, puertaId: String? = zoneId): ValidacionLocal {
+        val e = EscaneoLocal(ahoraMs, ticketId, ModoPuerta.ENTRADA, puertaId, firma, manual = true)
+        ultimo[ticketId] = e
+        return ValidacionLocal(
+            ResultadoPuerta.Pase(
+                AccionPuerta.ENTRADA,
+                boletoSinDatos(ticketId),
+                sinRed = true,
+                listaMs = listaMs,
+                ticketId = ticketId,
+                aMano = true,
+            ),
+            e,
+        )
     }
 
     /** La firma del QR vale en la ventana de 15 s actual y en la anterior (igual que el servidor). */
