@@ -83,6 +83,11 @@ function actorOf(user: JwtUser): string | undefined {
   return user?.role === 'SUPER_ADMIN' ? undefined : user?.sub;
 }
 
+/** El gerente de recinto no ve compradores: comparte y corrige solo las ventas que él cobró (Adam, 25-12-2026). */
+function soloSusVentas(user: JwtUser): string | undefined {
+  return user.role === 'VENUE_MANAGER' ? user.sub : undefined;
+}
+
 @ApiTags('Taquilla / POS')
 @ApiBearerAuth()
 @Controller('taquilla')
@@ -204,7 +209,12 @@ export class TaquillaPosController {
   @Post('orders/:orderId/share-link')
   @ApiOperation({ summary: 'Mint a shareable order link' })
   async shareLink(@Request() req: { user: JwtUser }, @Param('orderId') orderId: string) {
-    return await this.posService.shareLink(orderId, posOrgScope(req.user), actorOf(req.user));
+    return await this.posService.shareLink(
+      orderId,
+      posOrgScope(req.user),
+      actorOf(req.user),
+      soloSusVentas(req.user)
+    );
   }
 
   /** Pone o corrige el correo del comprador de una venta ya cobrada (misma organización, auditado). */
@@ -220,8 +230,7 @@ export class TaquillaPosController {
       body ?? {},
       posOrgScope(req.user),
       actorOf(req.user),
-      // El gerente de recinto no ve compradores: solo corrige las ventas que él cobró (Adam, 25-12-2026).
-      req.user.role === 'VENUE_MANAGER' ? req.user.sub : undefined
+      soloSusVentas(req.user)
     );
   }
 

@@ -920,12 +920,21 @@ export class TaquillaPosService {
   }
 
   /** Enlace nuevo para reenviar la compra (reimpresión o el cobro no lo trajo). */
-  async shareLink(orderId: string, organizationId?: string, actorId?: string) {
+  async shareLink(
+    orderId: string,
+    organizationId?: string,
+    actorId?: string,
+    /** Con valor, solo la venta que cobró esa persona: la página del enlace enseña al comprador. */
+    soloDeCajero?: string
+  ) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      select: { id: true, organizationId: true, status: true, channel: true },
+      select: { id: true, organizationId: true, status: true, channel: true, cashierId: true },
     });
     if (!order || (organizationId && order.organizationId !== organizationId)) {
+      throw new BadRequestException('Order not found');
+    }
+    if (soloDeCajero && order.cashierId !== soloDeCajero) {
       throw new BadRequestException('Order not found');
     }
     if (order.status !== 'COMPLETED') {

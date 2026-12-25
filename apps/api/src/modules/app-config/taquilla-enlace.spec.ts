@@ -80,6 +80,18 @@ describe('Enlace de la compra desde taquilla', () => {
   });
 });
 
+describe('Enlace de una venta para el gerente de recinto', () => {
+  it('solo se crea en la venta que él cobró', async () => {
+    const mintShareLink = jest.fn().mockResolvedValue({ shareUrl: 'https://x/orders/1?t=z' });
+    const order = { id: 'o1', organizationId: 'org', status: 'COMPLETED', cashierId: 'u2' };
+    const prisma = { order: { findUnique: jest.fn().mockResolvedValue(order) } };
+    const svc = new TaquillaPosService(prisma as never, {} as never, { mintShareLink } as never);
+    await expect(svc.shareLink('o1', 'org', 'u1', 'u1')).rejects.toThrow('Order not found');
+    expect(mintShareLink).not.toHaveBeenCalled();
+    await expect(svc.shareLink('o1', 'org', 'u2', 'u2')).resolves.toMatchObject({ orderId: 'o1' });
+  });
+});
+
 describe('Correo del comprador en una venta de taquilla', () => {
   const build = (order: Record<string, unknown> | null) => {
     const prisma = {
