@@ -1619,7 +1619,7 @@
   }
   i[data-l='vendido'] {
     background: #fff;
-    box-shadow: inset 0 0 0 2px #0b0b0d;
+    box-shadow: 0 0 0 1px #b9b4aa;
   }
 }
 
@@ -1708,6 +1708,7 @@ ul:has(> .sigue) {
 
 // ---------- Ronda del revisor (25-12) ----------
 .etqTotal {
+  white-space: nowrap;
   font: 500 12px/1 var(--v4-f-text);
   color: var(--v4-tx-3);
 }
@@ -1773,4 +1774,8 @@ ul:has(> .sigue) {
   .cabFoto {
     aspect-ratio: 3 / 1;
   }
+}
+
+.ingreso {
+  white-space: nowrap;
 }

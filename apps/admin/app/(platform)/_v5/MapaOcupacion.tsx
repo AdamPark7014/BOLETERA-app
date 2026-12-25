@@ -154,10 +154,10 @@ export function MapaOcupacion({
       const d = Math.max(1.8, separacion * esc * 0.8);
       const r = d / 2;
       const capas: Array<['libre' | 'otra' | 'apartada' | 'vendida', string, number]> = [
-        ['libre', 'rgba(214,190,150,.42)', r],
+        ['libre', 'rgba(214,190,150,.72)', r],
         ['otra', 'rgba(255,255,255,.12)', r],
         ['apartada', 'rgba(214,190,150,.8)', r],
-        ['vendida', '#ffffff', Math.max(r * 1.25, 1.6)],
+        ['vendida', '#ffffff', Math.max(r * 1.4, 2)],
       ];
       for (const [estado, color, radio] of capas) {
         g.fillStyle = color;

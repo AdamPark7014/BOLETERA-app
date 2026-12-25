@@ -81,7 +81,7 @@
 }
 .fila {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.8fr) minmax(0, 1.3fr) auto;
+  grid-template-columns: minmax(0, 1.2fr) 120px minmax(0, 1.4fr) 128px;
   align-items: center;
   gap: 12px;
   min-height: 56px;
@@ -194,7 +194,7 @@
     outline-offset: 2px;
   }
 }
-@container (max-width: 520px) {
+@container (max-width: 460px) {
   .fila {
     grid-template-columns: minmax(0, 1fr) auto;
     .cifra {
@@ -206,7 +206,7 @@
     }
   }
 }
-@media (max-width: 1100px) {
+@media (max-width: 1280px) {
   .rej {
     grid-template-columns: minmax(0, 1fr);
   }
