@@ -1,4 +1,5 @@
 # RELEVO
+> 25-12 05:30 México · claude-code (precios) · Diseño de taquilla en dos pasos (Cobrar, Confirmar) y `price-change.db` en verde en la CI. Espera el sí de Adam al diseño.
 > 25-12 05:24 México · claude-code (precios) · `price-change.db` agregada al paso con Postgres de la CI (95 de 95 en local). El precio por forma de pago sigue esperando el sí de Adam al diseño.
 > 25-12 05:10 México · claude-code (precios) · Cálculo del precio por forma de pago en `common/method-price.ts` con 21 pruebas, sin conectar al cobro; espera el sí de Adam al diseño. Dos huecos por cerrar al conectarlo (mixto y cambio de forma de pago) en BITACORA.md.
 > 25-12 05:00 México · claude-code (precios) · Diseño pulido del precio por forma de pago enseñado, espera el sí de Adam; rutas de precio solo ADMIN y SUPER_ADMIN (el promotor ya estaba bloqueado por `RolesGuard`). En main, sin publicar. Detalle en BITACORA.md.

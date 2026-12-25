@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 05:30 (México) · claude-code (precios) · Diseño de taquilla ajustado a los dos pasos de 72f92ae3
+
+- El diseño del precio por forma de pago ya muestra «Cobrar» y luego «Confirma el cobro», con el precio de la forma de pago elegida, y la venta cobrada con el cambio en grande. Mismo enlace: https://claude.ai/artifact/W2aDcyo3LvriiFBeQetHPF.
+- `price-change.db` pasó en la CI (71d1fe10, corrida 51777450244).
+- **Pendiente:** el sí de Adam al diseño. `orders.service` y `payment.service` los tiene otro hilo.
+
 ## 25-12-2026, 05:24 (México) · claude-code (precios) · La prueba del cambio de precio ya corre en la CI
 
 - `price-change.db.spec.ts` (cambio en el panel seguido hasta el cobro) entra al paso con Postgres de `ci.yml`. El mismo grupo de cinco archivos en la base local desechable: 95 de 95.
