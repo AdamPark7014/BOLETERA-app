@@ -1301,7 +1301,10 @@ export class TaquillaPosService {
     if (actorId && turno.cashierId !== actorId) return;
 
     const butacas = venta.seatIds ?? [];
-    const exactos = !butacas.length && Array.isArray(deLaVenta) && deLaVenta.length > 0;
+    // La caja manda siempre su lista, vacía si la venta se guardó sin apartados: entonces no hay nada suyo que soltar.
+    // Sin lista es la cola de una app o de una versión anterior.
+    const exactos = !butacas.length && Array.isArray(deLaVenta);
+    if (exactos && !deLaVenta!.length) return;
     const mios = await this.prisma.seatHold.findMany({
       where: {
         status: 'ACTIVE',

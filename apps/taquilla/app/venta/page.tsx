@@ -1382,7 +1382,8 @@ function VentaFlow() {
               quantity: seatMode ? undefined : qty,
               seatIds: seatMode ? selectedSeats : undefined,
               paymentMethod: offlineMethod,
-              ...(holdRef.current.length ? { holdIds: [...holdRef.current] } : {}),
+              // Vacía también: así el servidor no suelta lo de otra venta al subir esta.
+              holdIds: [...holdRef.current],
               cashierId: getCashierId(),
               buyerName: buyerName.trim() || undefined,
               buyerEmail: buyerEmail.trim() || undefined,

@@ -1089,6 +1089,46 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     expect(await vivos([enCurso.id, s.hold.id])).toBe(2);
   });
 
+  it('venta sin red que se guardó sin apartados: no suelta los de la venta que la caja tiene en curso', async () => {
+    const s = await seed();
+    const general = await prisma.offer.create({
+      data: {
+        eventId: s.event.id,
+        name: 'General',
+        zone: 'GENERAL',
+        basePrice: '100.00',
+        totalQuantity: 2,
+        remainingQuantity: 2,
+        startDate: s.offer.startDate,
+        endDate: s.offer.endDate,
+      },
+    });
+    const { sinRed, turno } = await cajaConOrdenes(s);
+    for (const [n, status] of [
+      [1, 'HELD'],
+      [2, 'AVAILABLE'],
+    ] as const) {
+      await prisma.ticket.create({
+        data: { eventId: s.event.id, offerId: general.id, code: `${s.event.id}-i${n}`, status },
+      });
+    }
+    const enCurso = await prisma.seatHold.create({
+      data: {
+        eventId: s.event.id,
+        offerId: general.id,
+        channel: SalesChannel.TAQUILLA,
+        cashierId: 'caja-1',
+        sessionId: turno.id,
+        expiresAt: s.hold.expiresAt,
+      },
+    });
+    await expect(sinRed({ offerId: general.id, quantity: 1, holdIds: [] })).resolves.toMatchObject({
+      synced: 1,
+      failed: 0,
+    });
+    expect(await vivos([enCurso.id, s.hold.id])).toBe(2);
+  });
+
   it('venta sin red que manda sus apartados: suelta esos y no los de otra venta, aunque sean más viejos', async () => {
     const s = await seed();
     const general = await prisma.offer.create({
