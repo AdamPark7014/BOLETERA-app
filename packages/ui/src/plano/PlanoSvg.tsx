@@ -89,6 +89,7 @@ const Butacas = memo(function Butacas({
   tocables,
   filtro,
   parada,
+  recortadas,
 }: {
   lugares: Lugar[];
   paso: number;
@@ -98,6 +99,8 @@ const Butacas = memo(function Butacas({
   filtro: EstadoLugar | null;
   /** La única butaca que toma el tabulador; entre ellas se anda con las flechas. */
   parada: string | undefined;
+  /** Las que el recorte de columnas deja enteras fuera: no se ven. */
+  recortadas: Set<string>;
 }) {
   const r = paso * 0.42;
   return (
@@ -112,7 +115,7 @@ const Butacas = memo(function Butacas({
           <g
             key={l.id}
             transform={`translate(${l.x} ${l.y})`}
-            className={`${s.butaca} ${s[l.estado]} ${apagado ? s.apagada : ''}`}
+            className={`${s.butaca} ${s[l.estado]} ${apagado ? s.apagada : ''} ${recortadas.has(l.id) ? s.recortada : ''}`}
             data-lugar={l.id}
             data-estado={l.estado}
             data-elegido={elegido || undefined}
@@ -364,6 +367,14 @@ export function PlanoSvg({
   const despues = enZona && !cabe ? suyos.filter((l) => !aLaVista(l) && xDe(l) >= tam.w / 2) : [];
   const vistos = enZona && !cabe ? numerosDe(suyos.filter(aLaVista)) : [];
   const totalNumeros = Math.max(0, ...numerosDe(suyos));
+  // Enteras fuera de la ventana de columnas: el recorte no las pinta y así tampoco cuentan como visibles (quedaban
+  // debajo de las letras de fila). Siguen en el teclado: al recibir el foco, el plano va a ellas.
+  const claveRecortadas = [...antes, ...despues]
+    .filter((l) => xDe(l) + p * 0.42 <= canal - 2 || xDe(l) - p * 0.42 >= tam.w - canal + 2)
+    .map((l) => l.id)
+    .join(' ');
+  // La misma lista mientras no cambie cuáles son: el arrastre no rehace el dibujo de las butacas en cada paso.
+  const recortadas = useMemo(() => new Set(claveRecortadas.split(' ')), [claveRecortadas]);
 
   const pasar = (sentido: -1 | 1) =>
     setCol(Math.min(maxCol, Math.max(0, Math.round(primera + sentido * Math.max(1, n - 1)))));
@@ -636,6 +647,7 @@ export function PlanoSvg({
                     tocables={enZona}
                     filtro={filtro}
                     parada={parada}
+                    recortadas={recortadas}
                   />
                   {rotulos.map((t) => (
                     <g key={t.id} transform={`translate(${t.x} ${altoDeRotulo(t)})`}>

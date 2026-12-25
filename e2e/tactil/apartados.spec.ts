@@ -510,6 +510,21 @@ test('caja: controles de 44 px, 8 px entre ellos y letra de 14 px, también «Si
       .locator('[data-lugar][role="button"] > :first-child')
       .evaluateAll((c) => Math.min(...c.map((e) => e.getBoundingClientRect().width)));
     expect(butacas, 'butaca de caja').toBeGreaterThanOrEqual(48);
+    // Ninguna butaca que cuente como visible queda debajo de otra cosa del dibujo (las de columnas fuera de la vista no
+    // cuentan). Lo que pasa bajo la barra de abajo no es del plano: se libera al bajar.
+    const tapadas = await page.locator('[data-lugar][role="button"]').evaluateAll((grupos) =>
+      grupos
+        .filter((g) => {
+          if (getComputedStyle(g).opacity === '0') return false;
+          const r = g.firstElementChild!.getBoundingClientRect();
+          const encima = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return (
+            !!encima && !g.contains(encima) && (g as SVGElement).ownerSVGElement!.contains(encima)
+          );
+        })
+        .map((g) => g.getAttribute('data-lugar'))
+    );
+    expect(tapadas, `butacas tapadas ${vista.width}`).toEqual([]);
     await tocar(page, butaca('platea', 'B', 3));
     await expect(hoja(page)).toContainText('No es tuyo');
     expect(await faltas(page, HOJA), `hoja ${vista.width}`).toEqual([]);

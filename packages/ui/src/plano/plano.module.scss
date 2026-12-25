@@ -508,6 +508,11 @@
   opacity: 0.18;
 }
 
+// Fuera de la ventana de columnas: ya la tapa el recorte; así tampoco cuenta como visible.
+.butaca.recortada {
+  opacity: 0;
+}
+
 .escenario {
   rect {
     fill: var(--p-sunk);
