@@ -88,7 +88,9 @@ section.suelto {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    min-width: 44px;
+    // El toque mide 44 px sin correr el texto de su lugar.
+    padding-inline: 6px;
+    margin-inline: -6px;
     color: inherit;
 
     &:hover {
