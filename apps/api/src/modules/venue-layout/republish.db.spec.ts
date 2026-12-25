@@ -292,7 +292,8 @@ suite('Republicar un plano · contra Postgres', () => {
     });
     const holds = await prisma.seatHold.findMany({
       where: { eventId: s.event.id },
-      orderBy: { createdAt: 'asc' },
+      // Por id y no por `createdAt`: dos apartados del mismo milisegundo empatan y Postgres los da en cualquier orden.
+      orderBy: { id: 'asc' },
       select: { seatId: true, status: true },
     });
     const butacas = await prisma.seat.count({
