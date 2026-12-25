@@ -386,6 +386,8 @@ export function PosSeatMap({
   }, [showEgress, scene, levelFilter]);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
+  const selectedRef = useRef(selectedSet);
+  selectedRef.current = selectedSet;
   const seatById = useMemo(() => new Map(seats.map((s) => [s.id, s])), [seats]);
 
   const highlightEgressSectionId = useMemo(() => {
@@ -458,6 +460,50 @@ export function PosSeatMap({
           (vh - arriba - abajo) / Math.max(maxY - minY, 40),
           5
         );
+        // Teléfono: la zona abre lo bastante cerca para tocar una butaca con el dedo (paso de 34 px o más entre
+        // butacas vecinas, sin encimarse). Si la zona no cabe, se recorre arrastrando o con dos dedos; «‹» vuelve
+        // al recinto. El paso se mide en la propia zona (mediana entre vecinas de la misma fila).
+        if (vw < 600) {
+          // Vecina más cercana de cada butaca (muestra de hasta 160): la mediana es el paso real de la zona.
+          const muestra = use.filter((_, i) => i % Math.max(1, Math.floor(use.length / 160)) === 0);
+          const pasos: number[] = [];
+          for (const a of muestra) {
+            let best = Infinity;
+            for (const b of use) {
+              if (b === a) continue;
+              const d = Math.hypot(b.x - a.x, b.y - a.y);
+              if (d > 0 && d < best) best = d;
+            }
+            if (Number.isFinite(best)) pasos.push(best);
+          }
+          pasos.sort((a, b) => a - b);
+          const paso = pasos.length ? pasos[Math.floor(pasos.length / 2)]! : R * 2.4;
+          const tocable = Math.min(MAX_SCALE, 34 / paso);
+          if (tocable > next) {
+            // Con butacas elegidas, la vista se centra en ellas; si no, arriba al centro de la zona (fila A).
+            const elegidas = use.filter((st) => selectedRef.current.has(st.id));
+            const cx = elegidas.length
+              ? elegidas.reduce((n, st) => n + st.x, 0) / elegidas.length
+              : (() => {
+                  // Centro de la primera fila (la del escenario), no el de la caja de la zona: en una cuña la caja
+                  // se corre hacia el lado ancho.
+                  const y0 = minY + R * 3;
+                  const primera = use.filter((st) => st.y <= y0);
+                  const xs = (primera.length ? primera : use).map((st) => st.x);
+                  return (Math.min(...xs) + Math.max(...xs)) / 2;
+                })();
+            setAnimar(animate);
+            setScale(tocable);
+            setTx(vw / 2 - cx * tocable);
+            if (elegidas.length) {
+              const cy = elegidas.reduce((n, st) => n + st.y, 0) / elegidas.length;
+              setTy(arriba + (vh - arriba - abajo) / 2 - cy * tocable);
+            } else {
+              setTy(arriba - minY * tocable);
+            }
+            return;
+          }
+        }
         const sobra = Math.max(0, vh - arriba - abajo - (maxY - minY) * next);
         setAnimar(animate);
         setScale(next);
@@ -471,10 +517,13 @@ export function PosSeatMap({
       maxX += R;
       minY -= R;
       maxY += R;
-      const lado = vw < 600 ? 8 : 36;
+      // Pantalla baja (laptop de 588 de alto): menos aire arriba y abajo para que el plano llegue al ancho de la
+      // maqueta (~666 px) en vez de encogerse a ~520.
+      const corto = vw >= 600 && vh < 480;
+      const lado = vw < 600 ? 8 : corto ? 16 : 36;
       // Arriba cabe la caja de «Escenario» (28 px) con su aire.
-      const arriba = vw < 600 ? 44 : 50;
-      const abajo = vw < 600 ? 52 : 84;
+      const arriba = vw < 600 ? 44 : corto ? 40 : 50;
+      const abajo = vw < 600 ? 52 : corto ? 52 : 84;
       const next = Math.min(
         (vw - lado * 2) / Math.max(maxX - minX, 40),
         (vh - arriba - abajo) / Math.max(maxY - minY, 40),

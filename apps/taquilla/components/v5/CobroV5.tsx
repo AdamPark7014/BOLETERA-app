@@ -156,11 +156,26 @@ function CobroAbierto(p: CobroProps) {
   // baja al panel en lugar de cobrar a ciegas (antes cobraba sin ver Recibido ni Cambio, y tapaba esos campos).
   const seccionRef = useRef<HTMLElement>(null);
   const panelVisible = useSeVe(p.cobrarRef);
+  // Teléfono (24-12): «Cobrar» de la barra abre el cobro como hoja inferior sobre el plano, con forma de pago,
+  // Recibe, Cambio y el botón final; antes bajaba la página y se perdía el plano. En pantallas mayores no hay barra.
+  const [hoja, setHoja] = useState(false);
   const irAlPanel = () => {
+    if (window.matchMedia('(max-width: 720px)').matches) {
+      setHoja(true);
+      return;
+    }
     const destino =
       seccionRef.current?.querySelector<HTMLElement>('[data-ancla-cobro]') ?? seccionRef.current;
     destino?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  useEffect(() => {
+    if (!hoja) return undefined;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHoja(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [hoja]);
 
   const efectivo = p.metodo === 'CASH' && p.enVenta;
   const razonId = 'cobrar-razon';
@@ -168,439 +183,464 @@ function CobroAbierto(p: CobroProps) {
   const sinAsientos = p.boletos < 1;
 
   return (
-    <section
-      ref={seccionRef}
-      className={s.co}
-      aria-label="Cobro"
-      data-etapa={p.etapa}
-      data-maqueta=""
-      data-md={p.mejor ? '' : undefined}
-    >
-      <div className={s.coScroll}>
-        <div className={s.coH} data-ancla-cobro="">
-          <h2>
-            {p.mejor ? 'Mejor disponible' : 'Esta venta'}
-            {p.mejor
-              ? ''
-              : p.enVenta && !sinAsientos
-                ? ` · ${p.boletos} ${p.boletos === 1 ? 'boleto' : 'boletos'}`
-                : p.metodo === 'COMP' && p.enVenta
-                  ? ' · Cortesía'
-                  : ''}
-          </h2>
-          {p.enVenta ? (
-            <button
-              type="button"
-              className={p.nombre ? `${s.nomBtn} ${s.nomOn}` : s.nomBtn}
-              aria-expanded={p.compradorAbierto}
-              title="Nombre, correo o teléfono en el boleto (opcional)"
-              onClick={p.onComprador}
+    <>
+      {hoja ? (
+        <button
+          type="button"
+          className={s.coVelo}
+          aria-label="Cerrar cobro"
+          onClick={() => setHoja(false)}
+        />
+      ) : null}
+      <section
+        ref={seccionRef}
+        className={s.co}
+        aria-label="Cobro"
+        data-hoja={hoja ? '' : undefined}
+        data-etapa={p.etapa}
+        data-maqueta=""
+        data-md={p.mejor ? '' : undefined}
+      >
+        <div className={s.coScroll}>
+          {hoja ? (
+            <div className={s.coAsa}>
+              <span aria-hidden="true" />
+              <button type="button" aria-label="Cerrar cobro" onClick={() => setHoja(false)}>
+                ×
+              </button>
+            </div>
+          ) : null}
+          <div className={s.coH} data-ancla-cobro="">
+            <h2>
+              {p.mejor ? 'Mejor disponible' : 'Esta venta'}
+              {p.mejor
+                ? ''
+                : p.enVenta && !sinAsientos
+                  ? ` · ${p.boletos} ${p.boletos === 1 ? 'boleto' : 'boletos'}`
+                  : p.metodo === 'COMP' && p.enVenta
+                    ? ' · Cortesía'
+                    : ''}
+            </h2>
+            {p.enVenta ? (
+              <button
+                type="button"
+                className={p.nombre ? `${s.nomBtn} ${s.nomOn}` : s.nomBtn}
+                aria-expanded={p.compradorAbierto}
+                title="Nombre, correo o teléfono en el boleto (opcional)"
+                onClick={p.onComprador}
+              >
+                <Glifo nombre="persona" size={16} />
+                <span>{p.nombre ? p.nombre : 'Nombre'}</span>
+              </button>
+            ) : null}
+          </div>
+
+          {p.mejor ? (
+            <div className={s.md}>
+              <div className={s.mdFila}>
+                <div className={s.mdCant} role="group" aria-label="Cuántos boletos">
+                  <button
+                    type="button"
+                    onClick={p.mejor.onMenos}
+                    disabled={p.mejor.cantidad <= 1}
+                    aria-label="Un boleto menos"
+                  >
+                    <Glifo nombre="menos" size={18} />
+                  </button>
+                  <output aria-live="polite">{p.mejor.cantidad}</output>
+                  <button type="button" onClick={p.mejor.onMas} aria-label="Un boleto más">
+                    <Glifo nombre="mas" size={18} />
+                  </button>
+                </div>
+                <label className={s.mdZona}>
+                  <span className={s.srOnly}>Zona</span>
+                  <select value={p.mejor.zonaId} onChange={(e) => p.mejor?.onZona(e.target.value)}>
+                    <option value="">Cualquier zona</option>
+                    {p.mejor.zonas.map((z) => (
+                      <option key={z.id} value={z.id}>
+                        {z.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <p className={s.mdAsig} aria-live="polite">
+                {p.mejor.asignan ? (
+                  <>
+                    {p.mejor.cantidad === 1
+                      ? p.mejor.sugerido
+                        ? 'Se asignaría'
+                        : 'Se asigna'
+                      : p.mejor.sugerido
+                        ? 'Se asignarían'
+                        : 'Se asignan'}{' '}
+                    <b>{p.mejor.asignan}</b>
+                  </>
+                ) : p.mejor.buscando ? (
+                  'Buscando los mejores lugares juntos…'
+                ) : (
+                  'Elige cuántos boletos'
+                )}
+              </p>
+              {p.mejor.aviso ? (
+                <p className={s.mdAviso} role="alert">
+                  {p.mejor.aviso}
+                </p>
+              ) : null}
+              <button type="button" className={s.mdPlano} onClick={p.mejor.onPlano}>
+                O toca butacas en el plano
+              </button>
+            </div>
+          ) : p.enVenta ? (
+            <div className={s.lns}>
+              {p.asientos?.length ? (
+                p.asientos.map((a) => (
+                  <div key={a.id} className={`${s.ln} ${s.lnAs}`}>
+                    <span>
+                      {a.texto}
+                      {a.tarifa ? <small>{a.tarifa}</small> : null}
+                    </span>
+                    <span>{formatTicketAmount(a.precio)}</span>
+                    {p.onQuitarAsiento ? (
+                      <button
+                        type="button"
+                        className={s.quitar}
+                        onClick={() => p.onQuitarAsiento?.(a.id)}
+                        aria-label={`Quitar ${a.texto}`}
+                      >
+                        <Glifo nombre="cerrar" size={18} />
+                      </button>
+                    ) : null}
+                  </div>
+                ))
+              ) : (
+                <div className={s.ln}>
+                  <span>
+                    {sinAsientos ? 'Toca los asientos en el plano' : p.renglon}
+                    {!sinAsientos && p.detalle ? <small>{p.detalle}</small> : null}
+                  </span>
+                  <span>{sinAsientos ? '' : formatTicketAmount(p.subtotal)}</span>
+                </div>
+              )}
+              {p.onSoltar ? (
+                <button type="button" className={s.soltar} onClick={p.onSoltar}>
+                  Soltar lugares apartados
+                </button>
+              ) : null}
+              {p.extras.map((x) => (
+                <div key={x.label} className={`${s.ln} ${s.lnSub}`}>
+                  <span>{x.label}</span>
+                  <span>{formatTicketAmount(x.amount)}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            // Un solo siguiente paso, no una lista de tres (maqueta 24-12: el panel dice qué hacer ahora).
+            <p className={s.siguiente} aria-live="polite">
+              {p.etapa === 'ZONE'
+                ? 'Toca butacas en el plano o elige una zona arriba.'
+                : 'Elige la función en la lista o con su número.'}
+            </p>
+          )}
+
+          {p.enVenta && p.tipos.length > 0 && p.boletos > 0 && p.metodo !== 'COMP' ? (
+            <div className={s.tipos} role="group" aria-label="Tipos de boleto">
+              <small>
+                Tipos de boleto · {p.boletos - p.tiposContados}{' '}
+                {p.boletos - p.tiposContados === 1 ? 'general' : 'generales'}
+              </small>
+              {p.tipos.map((t) => {
+                const n = p.tipoCant[t.id] ?? 0;
+                const tope = t.maxPerOrder ?? Infinity;
+                const puedeMas = p.tiposContados < p.boletos && n < tope;
+                return (
+                  <div key={t.id} className={s.tipo}>
+                    <span>
+                      <b>
+                        {t.name} −{t.discountPercent}%
+                      </b>
+                      {t.doorNote ? <small>{t.doorNote}</small> : null}
+                    </span>
+                    <div className={s.mini}>
+                      <button
+                        type="button"
+                        disabled={n <= 0}
+                        onClick={() => p.onTipo(t.id, Math.max(0, n - 1))}
+                        aria-label={`Quitar un boleto ${t.name}`}
+                      >
+                        <Glifo nombre="menos" size={16} />
+                      </button>
+                      <span aria-live="polite">{n}</span>
+                      <button
+                        type="button"
+                        disabled={!puedeMas}
+                        onClick={() => p.onTipo(t.id, n + 1)}
+                        aria-label={`Agregar un boleto ${t.name}`}
+                      >
+                        <Glifo nombre="mas" size={16} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+              {p.tipoError ? (
+                <p className={s.errorTipo} role="alert">
+                  {p.tipoError}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className={p.due > 0 ? s.tt : `${s.tt} ${s.ttMudo}`}>
+            <span>Total con cargos e IVA</span>
+            <b data-cifra={ajusteCifra(formatTicketAmount(p.due), 8)}>
+              {formatTicketAmount(p.due)}
+            </b>
+          </div>
+
+          {p.descuentoAbierto ? (
+            <label className={`${s.campo} ${s.bloque}`}>
+              <small>Código de descuento</small>
+              <input
+                value={p.codigo}
+                autoComplete="off"
+                onChange={(e) => p.onCodigo(e.target.value.toUpperCase())}
+              />
+            </label>
+          ) : (
+            <div className={s.dsc}>
+              <button type="button" className={s.dscBtn} onClick={p.onDescuento}>
+                <Glifo nombre="candado" size={16} />
+                <span>Descuento o código</span>
+                <small>PIN de gerente</small>
+              </button>
+            </div>
+          )}
+          {p.enVenta && p.compradorAbierto ? (
+            <div className={s.comprador}>
+              <label className={s.campo}>
+                <small>Nombre</small>
+                <input
+                  value={p.nombre}
+                  onChange={(e) => p.onNombre(e.target.value)}
+                  autoComplete="off"
+                />
+              </label>
+              <label className={s.campo}>
+                <small>Correo</small>
+                <input
+                  type="email"
+                  value={p.correo}
+                  onChange={(e) => p.onCorreo(e.target.value)}
+                  autoComplete="off"
+                />
+              </label>
+              <label className={s.campo}>
+                <small>Teléfono</small>
+                <input
+                  inputMode="tel"
+                  value={p.telefono}
+                  onChange={(e) => p.onTelefono(e.target.value.replace(/\D/g, ''))}
+                  autoComplete="off"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          <div className={s.pm} role="radiogroup" aria-label="Forma de pago">
+            {METODOS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={p.metodo === m.id}
+                onClick={() => p.onMetodo(m.id)}
+              >
+                <span className={s.pmTx}>
+                  {m.label}
+                  {m.id === 'COMP' && !p.autorizada ? (
+                    <span className={s.lk} title="Pide el PIN de un gerente">
+                      <Glifo nombre="candado" size={13} />
+                    </span>
+                  ) : null}
+                </span>
+                <span className={s.k} aria-hidden="true">
+                  {m.tecla}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          {p.metodo === 'MIXED' && p.enVenta ? (
+            <MixedTenderPanel
+              due={p.due}
+              cashPart={p.parteEfectivo}
+              onCashPartChange={p.onParteEfectivo}
+              cashReceived={p.recibido}
+              onCashReceivedChange={p.onRecibido}
+            />
+          ) : null}
+
+          {efectivo ? (
+            <>
+              <h3 className={s.rcT} id="recibe-t">
+                Recibe
+              </h3>
+              <div className={s.bl} role="group" aria-labelledby="recibe-t">
+                {p.billetes.slice(0, 5).map((monto, i) => {
+                  const on = p.recibido
+                    ? Number(p.recibido) === monto
+                    : monto === p.due && p.due > 0;
+                  return (
+                    <button
+                      key={`${monto}-${i}`}
+                      type="button"
+                      aria-pressed={on}
+                      title={`F${i + 1}`}
+                      onClick={() => p.onBillete(monto)}
+                    >
+                      {monto === p.due ? 'Exacto' : billLabel(monto)}
+                    </button>
+                  );
+                })}
+                <input
+                  className={s.otro}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="Otro"
+                  aria-label="Efectivo recibido, otro monto"
+                  value={
+                    p.recibido && !p.billetes.slice(0, 5).includes(Number(p.recibido))
+                      ? verRecibido(p.recibido)
+                      : ''
+                  }
+                  onChange={(e) => p.onRecibido(e.target.value.replace(/[^\d.]/g, ''))}
+                />
+              </div>
+              <div
+                className={p.cash.sufficient ? s.cambioL : `${s.cambioL} ${s.cambioFalta}`}
+                data-hay={p.cash.sufficient ? (p.cash.change > 0 ? '' : undefined) : ''}
+                title={
+                  p.cash.sufficient && p.cash.change > 0
+                    ? changeBreakdownLabel(p.cash.change)
+                    : undefined
+                }
+                aria-live="polite"
+              >
+                <span>{p.cash.sufficient ? 'Cambio' : 'Faltan'}</span>
+                <b>{formatTicketAmount(p.cash.sufficient ? p.cash.change : p.cash.missing)}</b>
+              </div>
+              <div className={s.kp} role="group" aria-label="Teclado de importe recibido">
+                {TECLAS.map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={k === '⌫' || k === 'C' ? s.w : undefined}
+                    aria-label={
+                      k === '⌫' ? 'Borrar un dígito' : k === 'C' ? 'Borrar todo' : undefined
+                    }
+                    onClick={() => p.onTecla(k)}
+                  >
+                    {k === '⌫' ? <Glifo nombre="borrar" size={22} /> : k}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          {p.metodo === 'CARD' && p.enVenta ? (
+            <div
+              className={p.esperandoTarjeta ? `${s.estado} ${s.estadoEspera}` : s.estado}
+              role="status"
             >
-              <Glifo nombre="persona" size={16} />
-              <span>{p.nombre ? p.nombre : 'Nombre'}</span>
-            </button>
+              <strong>
+                {p.esperandoTarjeta ? 'Esperando la terminal' : 'Cobro con terminal bancaria'}
+              </strong>
+              <span>
+                {p.esperandoTarjeta
+                  ? 'Esc cancela el cobro con tarjeta mientras no se haya enviado.'
+                  : 'Pasa la tarjeta en la terminal y confirma con Enter.'}
+              </span>
+            </div>
+          ) : null}
+
+          {p.metodo === 'COMP' && p.enVenta ? (
+            <div className={`${s.estado} ${p.autorizada ? '' : s.estadoMal}`}>
+              <strong>{p.autorizada ? 'Autorizada por gerente' : 'Requiere PIN de gerente'}</strong>
+              <label className={s.campo}>
+                <small>Motivo</small>
+                <input
+                  value={p.motivo}
+                  onChange={(e) => p.onMotivo(e.target.value)}
+                  autoComplete="off"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {!p.enVenta && p.ultimoCambio != null && p.ultimoCambio > 0 ? (
+            <div className={s.cambioPrev} role="status">
+              <small>Cambio de la última venta</small>
+              <strong>{formatTicketAmount(p.ultimoCambio)}</strong>
+              <small>{changeBreakdownLabel(p.ultimoCambio)}</small>
+            </div>
+          ) : null}
+
+          <div className={s.ultimas}>
+            <span>{p.ultimaVenta ? `Última venta: ${p.ultimaVenta}` : 'Aún sin ventas'}</span>
+            <a href="/buscar">Últimas ventas ›</a>
+          </div>
+
+          {p.apartadoAviso ? (
+            <p className={s.apartado} role="alert">
+              Hay lugares apartados. Enter suelta el último apartado; Esc vuelve al cobro.
+            </p>
           ) : null}
         </div>
 
-        {p.mejor ? (
-          <div className={s.md}>
-            <div className={s.mdFila}>
-              <div className={s.mdCant} role="group" aria-label="Cuántos boletos">
-                <button
-                  type="button"
-                  onClick={p.mejor.onMenos}
-                  disabled={p.mejor.cantidad <= 1}
-                  aria-label="Un boleto menos"
-                >
-                  <Glifo nombre="menos" size={18} />
-                </button>
-                <output aria-live="polite">{p.mejor.cantidad}</output>
-                <button type="button" onClick={p.mejor.onMas} aria-label="Un boleto más">
-                  <Glifo nombre="mas" size={18} />
-                </button>
-              </div>
-              <label className={s.mdZona}>
-                <span className={s.srOnly}>Zona</span>
-                <select value={p.mejor.zonaId} onChange={(e) => p.mejor?.onZona(e.target.value)}>
-                  <option value="">Cualquier zona</option>
-                  {p.mejor.zonas.map((z) => (
-                    <option key={z.id} value={z.id}>
-                      {z.nombre}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <p className={s.mdAsig} aria-live="polite">
-              {p.mejor.asignan ? (
-                <>
-                  {p.mejor.cantidad === 1
-                    ? p.mejor.sugerido
-                      ? 'Se asignaría'
-                      : 'Se asigna'
-                    : p.mejor.sugerido
-                      ? 'Se asignarían'
-                      : 'Se asignan'}{' '}
-                  <b>{p.mejor.asignan}</b>
-                </>
-              ) : p.mejor.buscando ? (
-                'Buscando los mejores lugares juntos…'
-              ) : (
-                'Elige cuántos boletos'
-              )}
+        <div className={s.go}>
+          {p.razon ? (
+            <p className={s.motivo} id={razonId}>
+              {p.razon}
             </p>
-            {p.mejor.aviso ? (
-              <p className={s.mdAviso} role="alert">
-                {p.mejor.aviso}
-              </p>
-            ) : null}
-            <button type="button" className={s.mdPlano} onClick={p.mejor.onPlano}>
-              O toca butacas en el plano
-            </button>
-          </div>
-        ) : p.enVenta ? (
-          <div className={s.lns}>
-            {p.asientos?.length ? (
-              p.asientos.map((a) => (
-                <div key={a.id} className={`${s.ln} ${s.lnAs}`}>
-                  <span>
-                    {a.texto}
-                    {a.tarifa ? <small>{a.tarifa}</small> : null}
-                  </span>
-                  <span>{formatTicketAmount(a.precio)}</span>
-                  {p.onQuitarAsiento ? (
-                    <button
-                      type="button"
-                      className={s.quitar}
-                      onClick={() => p.onQuitarAsiento?.(a.id)}
-                      aria-label={`Quitar ${a.texto}`}
-                    >
-                      <Glifo nombre="cerrar" size={18} />
-                    </button>
-                  ) : null}
-                </div>
-              ))
-            ) : (
-              <div className={s.ln}>
-                <span>
-                  {sinAsientos ? 'Toca los asientos en el plano' : p.renglon}
-                  {!sinAsientos && p.detalle ? <small>{p.detalle}</small> : null}
-                </span>
-                <span>{sinAsientos ? '' : formatTicketAmount(p.subtotal)}</span>
-              </div>
-            )}
-            {p.onSoltar ? (
-              <button type="button" className={s.soltar} onClick={p.onSoltar}>
-                Soltar lugares apartados
-              </button>
-            ) : null}
-            {p.extras.map((x) => (
-              <div key={x.label} className={`${s.ln} ${s.lnSub}`}>
-                <span>{x.label}</span>
-                <span>{formatTicketAmount(x.amount)}</span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          // Un solo siguiente paso, no una lista de tres (maqueta 24-12: el panel dice qué hacer ahora).
-          <p className={s.siguiente} aria-live="polite">
-            {p.etapa === 'ZONE'
-              ? 'Toca butacas en el plano o elige una zona arriba.'
-              : 'Elige la función en la lista o con su número.'}
-          </p>
-        )}
-
-        {p.enVenta && p.tipos.length > 0 && p.boletos > 0 && p.metodo !== 'COMP' ? (
-          <div className={s.tipos} role="group" aria-label="Tipos de boleto">
-            <small>
-              Tipos de boleto · {p.boletos - p.tiposContados}{' '}
-              {p.boletos - p.tiposContados === 1 ? 'general' : 'generales'}
-            </small>
-            {p.tipos.map((t) => {
-              const n = p.tipoCant[t.id] ?? 0;
-              const tope = t.maxPerOrder ?? Infinity;
-              const puedeMas = p.tiposContados < p.boletos && n < tope;
-              return (
-                <div key={t.id} className={s.tipo}>
-                  <span>
-                    <b>
-                      {t.name} −{t.discountPercent}%
-                    </b>
-                    {t.doorNote ? <small>{t.doorNote}</small> : null}
-                  </span>
-                  <div className={s.mini}>
-                    <button
-                      type="button"
-                      disabled={n <= 0}
-                      onClick={() => p.onTipo(t.id, Math.max(0, n - 1))}
-                      aria-label={`Quitar un boleto ${t.name}`}
-                    >
-                      <Glifo nombre="menos" size={16} />
-                    </button>
-                    <span aria-live="polite">{n}</span>
-                    <button
-                      type="button"
-                      disabled={!puedeMas}
-                      onClick={() => p.onTipo(t.id, n + 1)}
-                      aria-label={`Agregar un boleto ${t.name}`}
-                    >
-                      <Glifo nombre="mas" size={16} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-            {p.tipoError ? (
-              <p className={s.errorTipo} role="alert">
-                {p.tipoError}
-              </p>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className={p.due > 0 ? s.tt : `${s.tt} ${s.ttMudo}`}>
-          <span>Total con cargos e IVA</span>
-          <b data-cifra={ajusteCifra(formatTicketAmount(p.due), 8)}>{formatTicketAmount(p.due)}</b>
-        </div>
-
-        {p.descuentoAbierto ? (
-          <label className={`${s.campo} ${s.bloque}`}>
-            <small>Código de descuento</small>
-            <input
-              value={p.codigo}
-              autoComplete="off"
-              onChange={(e) => p.onCodigo(e.target.value.toUpperCase())}
-            />
-          </label>
-        ) : (
-          <div className={s.dsc}>
-            <button type="button" className={s.dscBtn} onClick={p.onDescuento}>
-              <Glifo nombre="candado" size={16} />
-              <span>Descuento o código</span>
-              <small>PIN de gerente</small>
-            </button>
-          </div>
-        )}
-        {p.enVenta && p.compradorAbierto ? (
-          <div className={s.comprador}>
-            <label className={s.campo}>
-              <small>Nombre</small>
-              <input
-                value={p.nombre}
-                onChange={(e) => p.onNombre(e.target.value)}
-                autoComplete="off"
-              />
-            </label>
-            <label className={s.campo}>
-              <small>Correo</small>
-              <input
-                type="email"
-                value={p.correo}
-                onChange={(e) => p.onCorreo(e.target.value)}
-                autoComplete="off"
-              />
-            </label>
-            <label className={s.campo}>
-              <small>Teléfono</small>
-              <input
-                inputMode="tel"
-                value={p.telefono}
-                onChange={(e) => p.onTelefono(e.target.value.replace(/\D/g, ''))}
-                autoComplete="off"
-              />
-            </label>
-          </div>
-        ) : null}
-
-        <div className={s.pm} role="radiogroup" aria-label="Forma de pago">
-          {METODOS.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="radio"
-              aria-checked={p.metodo === m.id}
-              onClick={() => p.onMetodo(m.id)}
-            >
-              <span className={s.pmTx}>
-                {m.label}
-                {m.id === 'COMP' && !p.autorizada ? (
-                  <span className={s.lk} title="Pide el PIN de un gerente">
-                    <Glifo nombre="candado" size={13} />
-                  </span>
-                ) : null}
-              </span>
-              <span className={s.k} aria-hidden="true">
-                {m.tecla}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        {p.metodo === 'MIXED' && p.enVenta ? (
-          <MixedTenderPanel
-            due={p.due}
-            cashPart={p.parteEfectivo}
-            onCashPartChange={p.onParteEfectivo}
-            cashReceived={p.recibido}
-            onCashReceivedChange={p.onRecibido}
-          />
-        ) : null}
-
-        {efectivo ? (
-          <>
-            <h3 className={s.rcT} id="recibe-t">
-              Recibe
-            </h3>
-            <div className={s.bl} role="group" aria-labelledby="recibe-t">
-              {p.billetes.slice(0, 5).map((monto, i) => {
-                const on = p.recibido ? Number(p.recibido) === monto : monto === p.due && p.due > 0;
-                return (
-                  <button
-                    key={`${monto}-${i}`}
-                    type="button"
-                    aria-pressed={on}
-                    title={`F${i + 1}`}
-                    onClick={() => p.onBillete(monto)}
-                  >
-                    {monto === p.due ? 'Exacto' : billLabel(monto)}
-                  </button>
-                );
-              })}
-              <input
-                className={s.otro}
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="Otro"
-                aria-label="Efectivo recibido, otro monto"
-                value={
-                  p.recibido && !p.billetes.slice(0, 5).includes(Number(p.recibido))
-                    ? verRecibido(p.recibido)
-                    : ''
-                }
-                onChange={(e) => p.onRecibido(e.target.value.replace(/[^\d.]/g, ''))}
-              />
-            </div>
-            <div
-              className={p.cash.sufficient ? s.cambioL : `${s.cambioL} ${s.cambioFalta}`}
-              data-hay={p.cash.sufficient ? (p.cash.change > 0 ? '' : undefined) : ''}
-              title={
-                p.cash.sufficient && p.cash.change > 0
-                  ? changeBreakdownLabel(p.cash.change)
-                  : undefined
-              }
-              aria-live="polite"
-            >
-              <span>{p.cash.sufficient ? 'Cambio' : 'Faltan'}</span>
-              <b>{formatTicketAmount(p.cash.sufficient ? p.cash.change : p.cash.missing)}</b>
-            </div>
-            <div className={s.kp} role="group" aria-label="Teclado de importe recibido">
-              {TECLAS.map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className={k === '⌫' || k === 'C' ? s.w : undefined}
-                  aria-label={
-                    k === '⌫' ? 'Borrar un dígito' : k === 'C' ? 'Borrar todo' : undefined
-                  }
-                  onClick={() => p.onTecla(k)}
-                >
-                  {k === '⌫' ? <Glifo nombre="borrar" size={22} /> : k}
-                </button>
-              ))}
-            </div>
-          </>
-        ) : null}
-
-        {p.metodo === 'CARD' && p.enVenta ? (
-          <div
-            className={p.esperandoTarjeta ? `${s.estado} ${s.estadoEspera}` : s.estado}
-            role="status"
+          ) : null}
+          <button
+            ref={p.cobrarRef}
+            type="button"
+            className={`${v4ButtonClass({ variant: 'primary', size: 'lg', block: true })} ${s.cobrar}`}
+            disabled={p.apartadoAviso ? false : !p.puedeCobrar}
+            aria-describedby={p.razon ? razonId : undefined}
+            onClick={p.onCobrar}
           >
-            <strong>
-              {p.esperandoTarjeta ? 'Esperando la terminal' : 'Cobro con terminal bancaria'}
-            </strong>
-            <span>
-              {p.esperandoTarjeta
-                ? 'Esc cancela el cobro con tarjeta mientras no se haya enviado.'
-                : 'Pasa la tarjeta en la terminal y confirma con Enter.'}
+            <span
+              className={s.cobrarTx}
+              data-cifra={ajusteCifra(etiquetaCobrar(p), p.mejor ? 22 : 17)}
+            >
+              {etiquetaCobrar(p)}
             </span>
-          </div>
-        ) : null}
-
-        {p.metodo === 'COMP' && p.enVenta ? (
-          <div className={`${s.estado} ${p.autorizada ? '' : s.estadoMal}`}>
-            <strong>{p.autorizada ? 'Autorizada por gerente' : 'Requiere PIN de gerente'}</strong>
-            <label className={s.campo}>
-              <small>Motivo</small>
-              <input
-                value={p.motivo}
-                onChange={(e) => p.onMotivo(e.target.value)}
-                autoComplete="off"
-              />
-            </label>
-          </div>
-        ) : null}
-
-        {!p.enVenta && p.ultimoCambio != null && p.ultimoCambio > 0 ? (
-          <div className={s.cambioPrev} role="status">
-            <small>Cambio de la última venta</small>
-            <strong>{formatTicketAmount(p.ultimoCambio)}</strong>
-            <small>{changeBreakdownLabel(p.ultimoCambio)}</small>
-          </div>
-        ) : null}
-
-        <div className={s.ultimas}>
-          <span>{p.ultimaVenta ? `Última venta: ${p.ultimaVenta}` : 'Aún sin ventas'}</span>
-          <a href="/buscar">Últimas ventas ›</a>
+            <kbd>Enter</kbd>
+          </button>
         </div>
 
-        {p.apartadoAviso ? (
-          <p className={s.apartado} role="alert">
-            Hay lugares apartados. Enter suelta el último apartado; Esc vuelve al cobro.
-          </p>
-        ) : null}
-      </div>
-
-      <div className={s.go}>
-        {p.razon ? (
-          <p className={s.motivo} id={razonId}>
-            {p.razon}
-          </p>
-        ) : null}
-        <button
-          ref={p.cobrarRef}
-          type="button"
-          className={`${v4ButtonClass({ variant: 'primary', size: 'lg', block: true })} ${s.cobrar}`}
-          disabled={p.apartadoAviso ? false : !p.puedeCobrar}
-          aria-describedby={p.razon ? razonId : undefined}
-          onClick={p.onCobrar}
-        >
-          <span
-            className={s.cobrarTx}
-            data-cifra={ajusteCifra(etiquetaCobrar(p), p.mejor ? 22 : 17)}
+        <div className={s.bar} data-oculta={panelVisible ? '' : undefined}>
+          <div>
+            <small id={razonIdM}>{p.razon ?? p.resumenBarra}</small>
+            <b data-cifra={ajusteCifra(formatTicketAmount(p.due), 12)}>
+              {formatTicketAmount(p.due)}
+            </b>
+          </div>
+          <button
+            type="button"
+            className={v4ButtonClass({ variant: 'primary', size: 'lg' })}
+            disabled={p.apartadoAviso ? false : !p.puedeCobrar}
+            aria-describedby={razonIdM}
+            onClick={irAlPanel}
           >
-            {etiquetaCobrar(p)}
-          </span>
-          <kbd>Enter</kbd>
-        </button>
-      </div>
-
-      <div className={s.bar} data-oculta={panelVisible ? '' : undefined}>
-        <div>
-          <small id={razonIdM}>{p.razon ?? p.resumenBarra}</small>
-          <b data-cifra={ajusteCifra(formatTicketAmount(p.due), 12)}>{formatTicketAmount(p.due)}</b>
+            {etiquetaCobrar(p, true)}
+          </button>
         </div>
-        <button
-          type="button"
-          className={v4ButtonClass({ variant: 'primary', size: 'lg' })}
-          disabled={p.apartadoAviso ? false : !p.puedeCobrar}
-          aria-describedby={razonIdM}
-          onClick={irAlPanel}
-        >
-          {etiquetaCobrar(p, true)}
-        </button>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }
 

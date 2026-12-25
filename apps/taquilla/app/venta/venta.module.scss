@@ -5125,3 +5125,105 @@ $champana-2: #e3cfa9;
     }
   }
 }
+
+// Teléfono: el cobro como hoja inferior (se abre con «Cobrar» de la barra). Fuera del teléfono no existe.
+.coVelo,
+.coAsa {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .coVelo {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 330;
+    border: 0;
+    background: rgb(0 0 0 / 55%);
+    cursor: pointer;
+  }
+
+  .venta .co.co[data-hoja] {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 340;
+    max-height: 90dvh;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 20px 20px 0 0;
+    border: 1px solid #26262c;
+    border-bottom: 0;
+    background: #131316;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: coSube 0.22s ease-out;
+  }
+
+  .venta .co[data-hoja] .coAsa {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    height: 52px;
+    background: #131316;
+
+    > span {
+      width: 40px;
+      height: 5px;
+      border-radius: 3px;
+      background: #3a3a42;
+    }
+
+    > button {
+      position: absolute;
+      right: 12px;
+      top: 4px;
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #26262c;
+      border-radius: 12px;
+      background: #1a1a1f;
+      color: #f4f1ea;
+      font-size: 24px;
+      line-height: 1;
+      cursor: pointer;
+    }
+  }
+
+  .venta .co[data-hoja] .bar {
+    display: none;
+  }
+}
+
+@keyframes coSube {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .venta .co.co[data-hoja] {
+    animation: none;
+  }
+}
+
+// La hoja del teléfono termina siempre con «Cobrar» a la vista (pie fijo dentro de la hoja).
+@media (max-width: 720px) {
+  .venta .co[data-hoja] .go.go {
+    display: block;
+    margin-top: auto;
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    background: #131316;
+    border-top: 1px solid #26262c;
+  }
+}

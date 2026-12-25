@@ -274,3 +274,11 @@ html,
 .bt-app [class*='Input-module'][class*='label'] {
   font-weight: 600;
 }
+
+// Teclas (E, T, X, C, Enter, F3, F4) solo con teclado físico: en una pantalla táctil sin ratón son ruido (decisión
+// 24-12). Un lector de código USB no cambia esto: escribe como teclado pero el puntero sigue siendo el dedo.
+@media (hover: none) and (pointer: coarse) {
+  kbd {
+    display: none !important;
+  }
+}
