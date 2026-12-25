@@ -5,6 +5,8 @@ import type { APIRequestContext } from '@playwright/test';
 const sinBarra = (u: string) => u.replace(/\/+$/, '');
 
 export const WEB_URL = sinBarra(process.env.WEB_URL || 'http://localhost:3040');
+/** La tienda con `TIENDA_GRANDE=1`. CI levanta las dos a la vez; en local es la misma `WEB_URL`. */
+export const WEB_GRANDE_URL = sinBarra(process.env.TACTIL_WEB_GRANDE_URL || WEB_URL);
 export const ADMIN_URL = sinBarra(process.env.ADMIN_URL || 'http://localhost:3001');
 export const API_URL = sinBarra(process.env.API_URL || 'http://127.0.0.1:4055/api/v1');
 export const TAQUILLA_URL = sinBarra(process.env.TAQUILLA_URL || 'http://localhost:3002');

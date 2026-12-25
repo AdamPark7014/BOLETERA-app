@@ -6,8 +6,9 @@
  * tienda usa como llave para su ficha con vista 3D (nombre del recinto y principio del slug, ver `recintos.ts`).
  *
  * Crea: una organización, el usuario SUPER_ADMIN, una caja (`caja.` + TACTIL_EMAIL, rol TAQUILLA), otra con un turno que
- * quedó abierto hace tres días (`turno-viejo.` + TACTIL_EMAIL), dos recintos con el mismo plano (3 zonas, 200 butacas),
- * dos eventos con plano (el principal trae arte para la portada) y diez eventos sin plano para que las listas sean largas.
+ * quedó abierto hace tres días (`turno-viejo.` + TACTIL_EMAIL), tres recintos con el mismo plano (3 zonas, 200 butacas),
+ * dos eventos con plano (el principal trae arte para la portada), una gira con dos fechas sobre el tercero (la usa la
+ * tienda «en grande») y diez eventos sin plano para que las listas sean largas.
  *
  * Uso (desde packages/database, con las migraciones aplicadas):
  *   DATABASE_URL=… TACTIL_EMAIL=… TACTIL_PASSWORD=… ART_DIR=… node --import tsx ../../scripts/ci/tactil/fixture.ts
@@ -364,16 +365,8 @@ async function main() {
         },
       });
 
-    /** Recinto, plano publicado, evento, ofertas por zona y un boleto libre por butaca. */
-    async function crearEventoConPlano(o: {
-      clave: string;
-      recinto: string;
-      recintoSlug: string;
-      slug: string;
-      titulo: string;
-      dias: number;
-      artwork?: object;
-    }) {
+    /** Recinto con su plano publicado: secciones, filas y butacas. */
+    async function crearPlano(o: { clave: string; recinto: string; recintoSlug: string }) {
       const recinto = await crearRecinto(o.recinto, o.recintoSlug, TOTAL);
       const id = `tactil-${o.clave}`;
       const snapshot = {
@@ -441,17 +434,33 @@ async function main() {
         });
       }
 
+      return { recintoId: recinto.id, planoId: plano.id, id, snapshot };
+    }
+
+    type Funcion = {
+      clave: string;
+      slug: string;
+      titulo: string;
+      dias: number;
+      artwork?: object;
+      serie?: { seriesId: string; seriesOrder: number };
+    };
+
+    /** Evento sobre un plano ya creado: ofertas por zona y un boleto libre por butaca. */
+    async function crearFuncion(p: Awaited<ReturnType<typeof crearPlano>>, o: Funcion) {
       const datos = datosDeEvento({
-        venueId: recinto.id,
+        venueId: p.recintoId,
         slug: o.slug,
         title: o.titulo,
         dias: o.dias,
         capacidad: TOTAL,
         precios: ZONAS.map((z) => z.precio),
       });
-      const evento = await prisma.event.create({ data: { ...datos, artwork: o.artwork } });
+      const evento = await prisma.event.create({
+        data: { ...datos, artwork: o.artwork, ...o.serie },
+      });
       await prisma.eventSeatMap.create({
-        data: { eventId: evento.id, layoutId: plano.id, snapshotData: snapshot },
+        data: { eventId: evento.id, layoutId: p.planoId, snapshotData: p.snapshot },
       });
       for (const z of ZONAS) {
         const oferta = await crearOferta(evento.id, z, z.filas.length * z.porFila, datos.startsAt);
@@ -461,7 +470,7 @@ async function main() {
             eventId: evento.id,
             offerId: oferta.id,
             status: 'AVAILABLE' as const,
-            seatId: `${id}-${z.slug}-${b.clave}`,
+            seatId: `${p.id}-${z.slug}-${b.clave}`,
             seatNumber: String(b.numero),
             row: b.fila,
             section: z.nombre,
@@ -470,6 +479,13 @@ async function main() {
       }
     }
 
+    async function crearEventoConPlano(
+      o: Funcion & { recinto: string; recintoSlug: string }
+    ): Promise<void> {
+      await crearFuncion(await crearPlano(o), o);
+    }
+
+    const arte = await crearArte(artDir);
     // El primero en fecha: es el de la portada de la tienda y el «próximo» del inicio del panel.
     await crearEventoConPlano({
       clave: 'uno',
@@ -478,7 +494,7 @@ async function main() {
       slug: 'evento-de-prueba-tactil',
       titulo: 'Evento de prueba táctil',
       dias: 30,
-      artwork: await crearArte(artDir),
+      artwork: arte,
     });
     // La tienda reconoce este nombre de recinto y este principio de slug y muestra la ficha con vista 3D armada.
     await crearEventoConPlano({
@@ -489,6 +505,33 @@ async function main() {
       titulo: 'Evento de prueba táctil (vista 3D)',
       dias: 40,
     });
+
+    // Una gira con dos fechas: en la tienda «en grande» se cambia de fecha antes de elegir asiento. Va después de todos
+    // los demás en el calendario para no mover la portada de siempre ni el «próximo» del panel.
+    const teatro = await crearPlano({
+      clave: 'gira',
+      recinto: 'Teatro de prueba táctil',
+      recintoSlug: 'teatro-de-prueba-tactil',
+    });
+    const gira = await prisma.eventSeries.create({
+      data: {
+        organizationId: org.id,
+        venueId: teatro.recintoId,
+        name: 'Gira de prueba táctil',
+        slug: 'gira-de-prueba-tactil',
+        status: 'ACTIVE',
+      },
+    });
+    for (const [i, dias] of [60, 61].entries()) {
+      await crearFuncion(teatro, {
+        clave: `gira${i + 1}`,
+        slug: `gira-de-prueba-tactil-${i + 1}`,
+        titulo: 'Gira de prueba táctil',
+        dias,
+        artwork: arte,
+        serie: { seriesId: gira.id, seriesOrder: i + 1 },
+      });
+    }
 
     // Sin plano: hacen que la lista de eventos del panel sea más alta que el teléfono.
     const salon = await crearRecinto('Salón de prueba táctil', 'salon-de-prueba-tactil', 100);

@@ -5,7 +5,7 @@
  */
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { esperarHidratado } from './comprobaciones';
-import { API_URL, WEB_URL } from './entorno';
+import { API_URL, EXIGIR, WEB_GRANDE_URL } from './entorno';
 import { medirFotoPrincipal, puntoEnPantalla } from './foco';
 import { barraDeSeleccion, elegirUnAsiento, esperarPlano } from './plano';
 
@@ -70,7 +70,7 @@ async function comprobarFotoSinTapar(page: Page): Promise<void> {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(`${WEB_URL}/`, { waitUntil: 'load' });
+  await page.goto(`${WEB_GRANDE_URL}/`, { waitUntil: 'load' });
   if ((await page.locator('main[data-grande]').count()) === 0) {
     const exigida = process.env.TACTIL_TIENDA_GRANDE === '1';
     expect(exigida, 'TACTIL_TIENDA_GRANDE=1 y se sirve la portada de siempre').toBe(false);
@@ -85,6 +85,9 @@ test('portada → buscar → evento → fecha → zona → asiento → resumen, 
   // Con margen para esperar el cupo del API si está agotado.
   test.setTimeout(400_000);
   const destino = await eventoDeVariasFechas(request);
+  // En CI los datos los pone el fixture: ahí, que falte es una falla y no un salto.
+  if (EXIGIR)
+    expect(destino, 'los datos no traen un evento con varias fechas y plano').toBeTruthy();
   test.skip(!destino, 'No hay un evento con varias fechas y plano en estos datos.');
   const errores: string[] = [];
   page.on('pageerror', (e) => errores.push(String(e)));
@@ -163,7 +166,7 @@ test('ningún enlace muerto en la portada', async ({ page, request }) => {
   const enlaces = await page.evaluate(() =>
     [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')!)
   );
-  const origen = new URL(WEB_URL).origin;
+  const origen = new URL(WEB_GRANDE_URL).origin;
   const rutas = new Set<string>();
   const sinDestino: string[] = [];
   for (const href of enlaces) {
@@ -172,14 +175,14 @@ test('ningún enlace muerto en la portada', async ({ page, request }) => {
       if (id && (await page.locator(`[id="${id}"]`).count()) === 0) sinDestino.push(href);
       continue;
     }
-    const u = new URL(href, `${WEB_URL}/`);
+    const u = new URL(href, `${WEB_GRANDE_URL}/`);
     if (u.origin === origen) rutas.add(u.pathname + u.search);
   }
   expect(sinDestino, 'anclas que no existen en la portada').toEqual([]);
   expect(rutas.size, 'la portada casi no tiene enlaces').toBeGreaterThan(10);
 
   const fallo = async (ruta: string): Promise<string | null> => {
-    const r = await request.get(`${WEB_URL}${ruta}`, { timeout: 120_000 });
+    const r = await request.get(`${WEB_GRANDE_URL}${ruta}`, { timeout: 120_000 });
     // Next puede contestar 200 y pintar la página de «no encontrada»: su marca la delata.
     const muerta = !r.ok() || (await r.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404');
     return muerta ? `${r.status()} ${ruta}` : null;

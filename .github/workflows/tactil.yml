@@ -3,6 +3,7 @@ name: Táctil (iPhone, WebKit)
 # Pruebas en WebKit con medidas y dedo de iPhone de lo que ya falló en un teléfono de verdad: el plano de asientos,
 # el desplazamiento y el menú del panel, y la cara de la foto de la portada. Ver e2e/tactil/.
 # Todo es desechable: base vacía, datos de prueba y una cuenta con correo y contraseña que se inventan en el job.
+# La tienda arranca dos veces con la misma compilación: apagada (:3040) y con TIENDA_GRANDE=1 (:3041), para probar ambas.
 
 on:
   workflow_dispatch:
@@ -60,6 +61,7 @@ jobs:
       REDIS_URL: redis://localhost:6379
       API_URL: http://127.0.0.1:4000/api/v1
       WEB_URL: http://localhost:3040
+      TACTIL_WEB_GRANDE_URL: http://localhost:3041
       ADMIN_URL: http://localhost:3001
       TAQUILLA_URL: http://localhost:3002
       # Next los fija al compilar.
@@ -139,7 +141,9 @@ jobs:
           nohup pnpm --filter @boletera/web run start > "$RUNNER_TEMP/tactil/registros/web.log" 2>&1 &
           nohup pnpm --filter @boletera/admin run start > "$RUNNER_TEMP/tactil/registros/admin.log" 2>&1 &
           nohup pnpm --filter @boletera/taquilla run start > "$RUNNER_TEMP/tactil/registros/taquilla.log" 2>&1 &
-          for url in "$WEB_URL/" "$ADMIN_URL/login" "$TAQUILLA_URL/login"; do
+          # El interruptor se lee en cada petición: la misma compilación sirve la tienda «en grande».
+          TIENDA_GRANDE=1 nohup pnpm --filter @boletera/web exec next start --port 3041 > "$RUNNER_TEMP/tactil/registros/web-grande.log" 2>&1 &
+          for url in "$WEB_URL/" "$TACTIL_WEB_GRANDE_URL/" "$ADMIN_URL/login" "$TAQUILLA_URL/login"; do
             listo=''
             for i in $(seq 1 60); do
               if curl -fsS -o /dev/null "$url"; then listo=1; break; fi
@@ -163,6 +167,7 @@ jobs:
       - name: Pruebas táctiles
         env:
           TACTIL_EXIGIR: '1'
+          TACTIL_TIENDA_GRANDE: '1'
           TACTIL_SALIDA: ${{ runner.temp }}/tactil/capturas
         run: pnpm exec playwright test -c e2e/tactil/playwright.config.ts --trace off
 
