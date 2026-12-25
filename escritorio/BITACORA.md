@@ -2,6 +2,18 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba.
 
+## 25-12-2026, 00:50 · Cada paso rehecho, con movimiento
+
+- **Adam:** «que se vea mucho más bonito, mucho más estético cada paso, cada cosa. Todo muy padre».
+- **Hecho:** instalador y desinstalador sin marco de Windows, con el boleto 3D en movimiento, botones que se iluminan y barra
+  de avance; arranque, contraseña del sitio, «Prepara esta caja», aviso de versión y «no responde» rehechos.
+- **Corregido:** el video del instalador no corría (MP4 no abre en 32 bits; ahora AVI con MJPEG).
+- **Verificado en la laptop, a 125 %:** `npm test` y `test:ventana`; los dos instaladores reales de principio a fin (instalar,
+  abrir o cerrar, desinstalar sin restos); Administración de 0.1.0 a 0.1.1 al cerrar, desde un servidor local.
+- **Sin probar:** lo mismo que en la entrada anterior, y el brillo de los botones al pasar el cursor en la versión final.
+- **Escenas:** `render_escena.py` y `procesar.py` en `C:\dev\datos\proyectos-claude\black-ticket\instalador-2026-12-25`.
+- **Falta (Adam):** visto bueno, firma y dónde publicar versiones. Nada publicado.
+
 ## 25-12-2026, 00:15 · Pantallas e instaladores de prueba
 
 - **Adam:** «Si el logo está bien, solo que tiene que ser siempre dorado». Los dos programas llevan el mismo ícono dorado y

@@ -10,6 +10,7 @@ const { imprimirDirecto } = require('./impresora');
 const { cuidarConexion } = require('./conexion');
 const { cuidarActualizaciones } = require('./actualizaciones');
 const { crearAvisos } = require('./avisos');
+const { vestirPuerta } = require('./acceso');
 const { crearVentana, crearArranque } = require('./ventana');
 
 const perfil = elegirPerfil(process.argv, require('../package.json').perfil);
@@ -227,6 +228,7 @@ function abrirPrograma(preferencias) {
     async version() {
       if (!versionLista) return;
       const ahora = await avisos.preguntar({
+        foto: true,
         titulo: 'Nueva versión lista',
         texto: 'Se instala al cerrar el programa. Tarda menos de un minuto.',
         si: 'Instalar ahora',
@@ -273,6 +275,7 @@ function abrirPrograma(preferencias) {
   });
 
   protegerNavegacion(sitio);
+  vestirPuerta(sitio);
   encerrar(barra);
   encerrar(capa);
   encerrar(arranque.webContents);

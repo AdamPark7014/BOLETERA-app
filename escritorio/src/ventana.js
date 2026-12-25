@@ -74,8 +74,8 @@ function crearVentana({ perfil, pantallaCompleta }) {
 function crearArranque(perfil) {
   const arranque = new BrowserWindow({
     title: perfil.nombre,
-    width: 760,
-    height: 471,
+    width: 960,
+    height: 600,
     frame: false,
     resizable: false,
     maximizable: false,

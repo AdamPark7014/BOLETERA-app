@@ -15,6 +15,8 @@ Vive fuera del workspace de pnpm, con su propio `package-lock.json`: no toca el 
 
 - `empaque/fondos.cjs` dibuja las ventanas con Edge en cada escala de Windows; `empaque/instalador.nsh` las usa para instalar
   y desinstalar. Los textos de esas ventanas son parte de la imagen: se cambian en `fondos.cjs`.
+- `empaque/escenas/` trae la foto y el video de cada paso. El video es AVI con MJPEG porque el instalador es de 32 bits y ahí
+  Windows no abre MP4. Si no puede reproducirse, queda la foto. Los MP4 de `src/pantallas/` son los del programa.
 - Se instala por usuario, sin pedir administrador. Al desinstalar se quedan los datos de `%APPDATA%\Black Ticket …`,
   porque ahí viven las ventas sin internet que aún no suben.
 - Actualizaciones: apagadas. `BT_VERSIONES=<dirección>` al armar las enciende. `BT_VERSION=0.1.1` arma otra versión para
@@ -26,14 +28,15 @@ Vive fuera del workspace de pnpm, con su propio `package-lock.json`: no toca el 
 `src/ventana.js` apila tres vistas: la barra, el sitio y una capa (`src/pantallas/capa.html`) para preparar la caja y los
 avisos. El sitio nunca ve las funciones de esa capa.
 
+`src/acceso.js` viste la página de contraseña del sitio de prueba: solo estilos, no lee ni manda lo que se escribe.
+
 ## Impresión
 
 La taquilla web escribe el recibo en `window.__boleteraPort` (`apps/taquilla/lib/thermal.ts`). `src/preload.js` pone ahí la
 impresora elegida; `src/recibo.js` pasa el texto a la página 858 y `src/impresora.js` manda los bytes a la cola de Windows.
 Si cambia ese nombre o `buildDrawerKick` en la web, hay que cambiarlo aquí también.
 
-El cajón: hoy la web manda el pulso en todas las ventas, también con tarjeta. El programa puede quitarlo siempre o nunca;
-para abrirlo solo con efectivo hay que cambiar `printReceipt` en la web.
+El cajón: la web solo manda el pulso cuando entró efectivo (`apps/taquilla/lib/cajon.ts`). El programa puede quitarlo.
 
 ## Contraseñas
 

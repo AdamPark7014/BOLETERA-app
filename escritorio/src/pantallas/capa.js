@@ -9,6 +9,25 @@ function crear(tipo, clase, texto) {
   return pieza;
 }
 
+const TRAZOS = {
+  impresora:
+    'M7 8V3.5h10V8M7 17H4.5A1.5 1.5 0 0 1 3 15.5V10a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5.5a1.5 1.5 0 0 1-1.5 1.5H17M7 13.5h10v7H7z',
+  esTermica: 'M6 3.5h12v17l-2-1.300-2 1.300-2-1.300-2 1.300-2-1.300-2 1.300zM9 8h6M9 12h6',
+  abrirCajon: 'M5 4.5h14L21 13v5.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V13zM3 13h18M10 16.200h4',
+  abrirConWindows: 'M12 3.5v8M7.200 6.5a7.5 7.5 0 1 0 9.600 0',
+  pantallaCompleta:
+    'M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4',
+};
+function icono(cual) {
+  const dibujo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  dibujo.setAttribute('viewBox', '0 0 24 24');
+  dibujo.setAttribute('aria-hidden', 'true');
+  const trazo = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  trazo.setAttribute('d', TRAZOS[cual]);
+  dibujo.append(trazo);
+  return dibujo;
+}
+
 /** Los programas que «imprimen» a un archivo no sirven en una caja y solo estorban en la lista. */
 const NO_ES_PAPEL =
   /^(microsoft print to pdf|microsoft xps|onenote|enviar a onenote|send to onenote|fax|anydesk)/i;
@@ -37,7 +56,11 @@ function pintarImpresoras({ impresoras, preferencias }) {
     renglon.setAttribute('aria-checked', String(nombre === elegida));
     renglon.tabIndex = i === activa ? 0 : -1;
     renglon.dataset.clave = `impresora:${nombre}`;
-    renglon.append(crear('b', '', titulo), crear('small', '', falta ? 'No está conectada' : ''));
+    renglon.append(
+      icono('impresora'),
+      crear('b', '', titulo),
+      crear('small', '', falta ? 'No está conectada' : '')
+    );
     renglon.append(crear('i', 'palomita'));
     renglon.onclick = () =>
       nombre !== elegida &&
@@ -67,7 +90,7 @@ function pintarOpciones({ corto, preferencias }) {
     renglon.setAttribute('aria-checked', String(!apagada && preferencias[clave]));
     renglon.disabled = Boolean(apagada);
     renglon.dataset.clave = clave;
-    renglon.append(crear('b', '', texto), crear('i', 'interruptor'));
+    renglon.append(icono(clave), crear('b', '', texto), crear('i', 'interruptor'));
     renglon.onclick = () => hacer('guardar', { [clave]: !preferencias[clave] });
     return renglon;
   });
@@ -89,6 +112,9 @@ function pintar(estado) {
   }
 
   $('desconectado').hidden = fondo !== 'desconectado';
+  const boleto = $('desconectado').querySelector('video');
+  if (fondo === 'desconectado') void boleto.play().catch(() => {});
+  else boleto.pause();
   $('desconectado').querySelector('h1').textContent = hayRed
     ? 'Black Ticket no responde'
     : 'Sin conexión a internet';
@@ -98,6 +124,7 @@ function pintar(estado) {
 
   $('velo').hidden = !aviso;
   for (const pantalla of ['preparar', 'desconectado']) $(pantalla).inert = Boolean(aviso);
+  $('a-foto').hidden = !aviso?.foto;
   if (aviso) {
     $('a-titulo').textContent = aviso.titulo;
     $('a-texto').textContent = aviso.texto;

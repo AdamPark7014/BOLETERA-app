@@ -157,19 +157,34 @@ h1 {
 
 /* Arranque */
 .arranque {
-  background: #050505 url(heroe.webp) center / cover;
+  background: #050505;
   color: #fff;
   -webkit-app-region: drag;
 }
 .arranque .marca {
   position: absolute;
-  left: 52px;
+  left: 56px;
   top: 50%;
-  font-size: 72px;
-  transform: translateY(-58%);
+  font-size: 84px;
+  transform: translateY(-56%);
+  animation: aparecer 0.9s 0.15s ease-out both;
 }
 .arranque .marca small {
   color: var(--oro);
+}
+.boleto {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  height: min(100%, 900px);
+  aspect-ratio: 14 / 15;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
 }
 .avance {
   position: absolute;
@@ -200,19 +215,25 @@ h1 {
   height: 100%;
   background: #fff;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 38%);
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 40%);
 }
 .ajustes {
   display: flex;
   flex-direction: column;
-  padding: 44px 56px 32px;
+  padding: 40px 56px 32px;
   min-height: 0;
   overflow-y: auto;
 }
 .ajustes h2 {
   font: 600 14px/1.4 Geist;
   color: var(--gris);
-  margin: 28px 0 2px;
+  margin: 24px 0 10px;
+}
+#impresoras,
+#opciones {
+  flex: none;
+  border-radius: 16px;
+  background: #f5f5f7;
 }
 #impresoras {
   flex: 0 1 auto;
@@ -225,13 +246,33 @@ h1 {
   gap: 16px;
   width: 100%;
   min-height: 56px;
-  padding: 0;
-  border-bottom: 1px solid var(--linea);
+  padding: 0 18px;
+  position: relative;
   font-size: 16.5px;
   text-align: left;
 }
+.renglon + .renglon::before {
+  content: '';
+  position: absolute;
+  inset: 0 18px auto 56px;
+  border-top: 1px solid var(--linea);
+}
+.renglon svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.renglon:first-child {
+  border-radius: 16px 16px 0 0;
+}
+.renglon:last-child {
+  border-radius: 0 0 16px 16px;
+}
+.renglon:only-child {
+  border-radius: 16px;
+}
 button.renglon:hover:enabled {
-  background: #f7f7f8;
+  background: #ececf0;
 }
 .renglon:focus-visible {
   outline-offset: -2px;
@@ -322,22 +363,43 @@ button.renglon:hover:enabled {
 }
 .botones .principal {
   background: var(--negro);
-  color: var(--champana);
+  color: #ecd9b0;
   border-color: var(--negro);
 }
 .botones .principal:hover:enabled {
   background: #26262b;
 }
 aside {
-  background: linear-gradient(160deg, #1a1a1f, #060607);
-  display: grid;
-  place-items: center;
+  position: relative;
+  background: radial-gradient(90% 60% at 50% 30%, #2b2620, #0d0c0c 70%, #060607);
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+/* El recibo sale de la ranura de una impresora. */
+aside {
+  --ranura: max(24px, calc(50% - 300px));
+}
+.ranura {
+  position: absolute;
+  z-index: 1;
+  top: var(--ranura);
+  width: 356px;
+  height: 14px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #f0dcb0, #b98f4c 45%, #4a3616);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.6);
+}
+.salida {
+  position: absolute;
+  top: calc(var(--ranura) + 7px);
   overflow: hidden;
 }
 .papel {
   --d: 8px;
+  animation: salir 1.3s cubic-bezier(0.3, 0.1, 0.2, 1) both;
   width: 300px;
-  padding: 28px 24px 36px;
+  padding: 44px 24px 36px;
   background: #fdfdfb;
   color: #16161a;
   font:
@@ -347,6 +409,11 @@ aside {
     conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 15px
       var(--d) repeat-x,
     linear-gradient(#000 0 0) top / 100% calc(100% - var(--d) + 1px) no-repeat;
+}
+@keyframes salir {
+  from {
+    transform: translateY(-100%);
+  }
 }
 .papel .marca {
   display: flex;
@@ -377,17 +444,25 @@ aside {
 /* Sin conexión */
 #desconectado {
   height: 100%;
+  position: relative;
   padding: 0 clamp(56px, 7vw, 140px);
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: flex-start;
   color: #fff;
-  background: #050505 url(heroe.webp) center / cover;
+  background: #050505;
+}
+#desconectado .boleto {
+  right: 3vw;
+}
+#desconectado h1,
+#desconectado p {
+  position: relative;
 }
 #desconectado h1 {
   font-size: 46px;
-  max-width: 440px;
+  max-width: 400px;
 }
 #desconectado p {
   color: #b6b6c0;
@@ -396,15 +471,16 @@ aside {
   max-width: 340px;
 }
 .oro {
-  height: 48px;
+  height: 52px;
   padding: 0 34px;
-  border-radius: 10px;
-  background: var(--oro);
-  color: var(--negro);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #f0dcb0, #cda767 55%, #b98f4c);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  color: #1a1206;
   font-weight: 600;
 }
 .oro:hover {
-  background: var(--champana);
+  background: linear-gradient(180deg, #fff0cd, #dfbd80 55%, #caa05a);
 }
 
 /* Avisos */
@@ -422,6 +498,13 @@ aside {
   background: #fff;
   box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
 }
+#a-foto {
+  display: block;
+  width: calc(100% + 60px);
+  margin: -30px -30px 26px;
+  border-radius: 18px 18px 0 0;
+  background: #050505;
+}
 #aviso h1 {
   font-size: 23px;
   line-height: 1.2;
@@ -434,6 +517,10 @@ aside {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+  .papel,
+  .arranque .marca {
+    animation: none;
   }
   .avance::after {
     width: 100%;
