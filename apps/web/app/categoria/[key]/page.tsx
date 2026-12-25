@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { PaginaCategoria } from '@/components/grande/PaginaListas';
 import { Crumbs } from '@/components/Crumbs';
 import { SiteHeader } from '@/components/SiteHeader';
 import { EventGrid } from '@/components/home/EventGrid';
@@ -11,6 +12,7 @@ import { buildHubMetadata } from '@/lib/seo';
 import { buildItemListJsonLd } from '@/lib/seo/item-list-jsonld';
 import { getSiteOrigin } from '@/lib/site-url';
 import { fetchTenantCurrent } from '@/lib/tenant';
+import { tiendaGrande } from '@/lib/tienda/interruptor';
 
 const CATEGORY_LABEL: Record<string, string> = {
   MUSIC: 'Conciertos',
@@ -51,6 +53,7 @@ export default async function CategoriaPage({ params }: { params: Promise<{ key:
   const { key: raw } = await params;
   const key = raw.toUpperCase();
   if (!ALLOWED.has(key)) notFound();
+  if (await tiendaGrande()) return <PaginaCategoria clave={key} />;
 
   let events: EventHit[] = [];
   let failed = false;

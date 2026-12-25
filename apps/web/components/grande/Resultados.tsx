@@ -1,0 +1,321 @@
+// Resultados de búsqueda (maqueta resultados.html): los filtros son los de `GET discovery/search` y viven en la
+// dirección. Si el API no contesta, sube a la pantalla de error, que reintenta.
+
+import Link from 'next/link';
+import {
+  CLAVES,
+  consulta,
+  hrefCon,
+  VENTA,
+  type Filtros,
+  type RespuestaBusqueda,
+} from '@/lib/tienda/busqueda';
+import { claveDia, partesFecha } from '@/lib/inicio/fechas';
+import { leer } from '@/lib/tienda/grande-cargar';
+import { ordenarCategorias } from '@/lib/tienda/portada';
+import { PaginaGrande } from './CabezaGrande';
+import { opcionesDeFecha } from './fechas-opciones';
+import { Ico } from './iconos';
+import { Migas, Paginas, Rejilla } from './ListaEventos';
+import { categoriaDe } from './nombres';
+import { Orden } from './Orden';
+import { PanelFiltros } from './PanelFiltros';
+
+const POR_PAGINA = '24';
+
+function titulo(f: Filtros): string {
+  if (f.q) return `Resultados para «${f.q}»`;
+  const cat = f.category ? categoriaDe(f.category).nombre : '';
+  if (cat && f.city) return `${cat} en ${f.city}`;
+  if (cat) return cat;
+  if (f.city) return `Eventos en ${f.city}`;
+  if (f.sale === 'presale') return 'Preventas';
+  if (f.sale === 'lowstock') return 'Últimos lugares';
+  return 'Todos los eventos';
+}
+
+function Opcion({
+  href,
+  activa,
+  texto,
+  cuantos,
+}: {
+  href: string;
+  activa: boolean;
+  texto: string;
+  cuantos?: number;
+}) {
+  return (
+    <Link className="l-op" href={href} aria-current={activa ? 'true' : undefined} scroll={false}>
+      <span>{texto}</span>
+      {cuantos === undefined ? null : <small>{cuantos}</small>}
+    </Link>
+  );
+}
+
+function Grupo({
+  titulo: t,
+  abierto = false,
+  children,
+}: {
+  titulo: string;
+  abierto?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <details className="l-grupo" open={abierto}>
+      <summary>
+        <h2>{t}</h2>
+        <Ico id="abajo" />
+      </summary>
+      <div className="l-ops">{children}</div>
+    </details>
+  );
+}
+
+function ListaFiltros({ f, r, ahora }: { f: Filtros; r: RespuestaBusqueda; ahora: Date }) {
+  const facetas = r.facets ?? {};
+  const categorias = ordenarCategorias(
+    (facetas.categories ?? []).map((c) => ({
+      clave: c.key,
+      etiqueta: c.key,
+      cuenta: c.count,
+      generos: [],
+    }))
+  );
+  const hoy = claveDia(ahora);
+  const fechas = [
+    { valor: 'hoy', texto: 'Hoy', desde: hoy, hasta: hoy },
+    ...opcionesDeFecha(ahora),
+  ];
+  return (
+    <>
+      <Grupo titulo="Categoría" abierto>
+        <Opcion href={hrefCon(f, { category: '', genre: '' })} activa={!f.category} texto="Todas" />
+        {categorias.map((c) => (
+          <Opcion
+            key={c.clave}
+            href={hrefCon(f, { category: c.clave, genre: '' })}
+            activa={f.category === c.clave}
+            texto={categoriaDe(c.clave).nombre}
+            cuantos={c.cuenta}
+          />
+        ))}
+        {f.category && facetas.genres?.length ? (
+          <div className="l-subs">
+            {facetas.genres.slice(0, 12).map((g) => (
+              <Opcion
+                key={g.name}
+                href={hrefCon(f, { genre: f.genre === g.name ? '' : g.name })}
+                activa={f.genre === g.name}
+                texto={g.name}
+                cuantos={g.count}
+              />
+            ))}
+          </div>
+        ) : null}
+      </Grupo>
+      <Grupo titulo="Ciudad" abierto>
+        <Opcion href={hrefCon(f, { city: '' })} activa={!f.city} texto="Todo México" />
+        {(facetas.cities ?? []).map((c) => (
+          <Opcion
+            key={c.name}
+            href={hrefCon(f, { city: c.name })}
+            activa={f.city === c.name}
+            texto={c.name}
+            cuantos={c.count}
+          />
+        ))}
+      </Grupo>
+      <Grupo titulo="Cuándo" abierto>
+        <Opcion
+          href={hrefCon(f, { from: '', to: '' })}
+          activa={!f.from && !f.to}
+          texto="Cualquier fecha"
+        />
+        {fechas.map((o) => (
+          <Opcion
+            key={o.valor}
+            href={hrefCon(f, { from: o.desde, to: o.hasta })}
+            activa={f.from === o.desde && f.to === o.hasta}
+            texto={o.texto}
+          />
+        ))}
+        <form className="l-rango" action="/buscar">
+          {CLAVES.filter((k) => !['from', 'to', 'page'].includes(k) && f[k]).map((k) => (
+            <input key={k} type="hidden" name={k} value={f[k]} />
+          ))}
+          <label>
+            Desde
+            <input type="date" name="from" min={hoy} defaultValue={f.from} />
+          </label>
+          <label>
+            Hasta
+            <input type="date" name="to" min={hoy} defaultValue={f.to} />
+          </label>
+          <button type="submit" className="btn btn-linea btn-ch">
+            Ver esas fechas
+          </button>
+        </form>
+      </Grupo>
+      {facetas.priceMax?.length ? (
+        <Grupo titulo="Precio desde">
+          <Opcion
+            href={hrefCon(f, { priceMax: '' })}
+            activa={!f.priceMax}
+            texto="Cualquier precio"
+          />
+          {facetas.priceMax.map((p) => (
+            <Opcion
+              key={p.value}
+              href={hrefCon(f, { priceMax: String(p.value) })}
+              activa={f.priceMax === String(p.value)}
+              texto={`Hasta $${p.value.toLocaleString('es-MX')}`}
+              cuantos={p.count}
+            />
+          ))}
+        </Grupo>
+      ) : null}
+      {facetas.sale?.length ? (
+        <Grupo titulo="Disponibilidad">
+          <Opcion href={hrefCon(f, { sale: '' })} activa={!f.sale} texto="Todo" />
+          {facetas.sale
+            .filter((s) => VENTA[s.key])
+            .map((s) => (
+              <Opcion
+                key={s.key}
+                href={hrefCon(f, { sale: s.key })}
+                activa={f.sale === s.key}
+                texto={VENTA[s.key]!}
+                cuantos={s.count}
+              />
+            ))}
+        </Grupo>
+      ) : null}
+      {facetas.venues?.length ? (
+        <Grupo titulo="Recinto">
+          <Opcion href={hrefCon(f, { venueSlug: '' })} activa={!f.venueSlug} texto="Todos" />
+          {facetas.venues.slice(0, 20).map((v) => (
+            <Opcion
+              key={v.slug}
+              href={hrefCon(f, { venueSlug: v.slug })}
+              activa={f.venueSlug === v.slug}
+              texto={v.name}
+              cuantos={v.count}
+            />
+          ))}
+        </Grupo>
+      ) : null}
+    </>
+  );
+}
+
+/** Los filtros puestos, cada uno con su forma de quitarse. */
+function activos(f: Filtros, r: RespuestaBusqueda): { texto: string; href: string }[] {
+  const l: { texto: string; href: string }[] = [];
+  const quitar = (texto: string, cambio: Filtros) => l.push({ texto, href: hrefCon(f, cambio) });
+  if (f.q) quitar(`«${f.q}»`, { q: '' });
+  if (f.category) quitar(categoriaDe(f.category).nombre, { category: '', genre: '' });
+  if (f.genre) quitar(f.genre, { genre: '' });
+  if (f.city) quitar(f.city, { city: '' });
+  if (f.venueSlug) {
+    const v = r.facets?.venues?.find((x) => x.slug === f.venueSlug);
+    quitar(v?.name ?? 'Recinto', { venueSlug: '' });
+  }
+  if (f.artistSlug) quitar('Artista', { artistSlug: '' });
+  if (f.from || f.to) {
+    // La fecha sin hora se lee en UTC: en México saldría el día anterior.
+    const dia = (x?: string) => {
+      if (!x) return '';
+      const p = partesFecha(x, 'UTC');
+      return `${p.dia} ${p.mes}`;
+    };
+    const desde = dia(f.from);
+    const hasta = dia(f.to);
+    quitar(
+      desde && hasta && desde !== hasta ? `Del ${desde} al ${hasta}` : desde || `Hasta ${hasta}`,
+      { from: '', to: '' }
+    );
+  }
+  if (f.priceMax) quitar(`Hasta $${Number(f.priceMax).toLocaleString('es-MX')}`, { priceMax: '' });
+  if (f.sale) quitar(VENTA[f.sale]!, { sale: '' });
+  return l;
+}
+
+export async function Resultados({ filtros: f }: { filtros: Filtros }) {
+  const r = await leer<RespuestaBusqueda>(
+    `/discovery/search?${consulta(f, { limit: POR_PAGINA })}`
+  );
+  const ahora = new Date();
+  const puestos = activos(f, r);
+  return (
+    <PaginaGrande ciudad={f.city ?? null} muestra={r.items.some((e) => e.isSample)}>
+      <section className="l-busq w">
+        <Migas partes={[{ texto: 'Resultados' }]} />
+        <h1>{titulo(f)}</h1>
+        <form className="l-campo" role="search" action="/buscar">
+          <Ico id="lupa" />
+          {CLAVES.filter((k) => !['q', 'page'].includes(k) && f[k]).map((k) => (
+            <input key={k} type="hidden" name={k} value={f[k]} />
+          ))}
+          <input
+            key={f.q ?? ''}
+            type="search"
+            name="q"
+            defaultValue={f.q}
+            placeholder="Artista, evento o recinto"
+            aria-label="Buscar artista, evento o recinto"
+            autoComplete="off"
+          />
+          <button className="btn btn-oro btn-ch" type="submit">
+            Buscar
+          </button>
+        </form>
+      </section>
+      <PanelFiltros
+        filtros={<ListaFiltros f={f} r={r} ahora={ahora} />}
+        activos={puestos.length}
+        total={r.total}
+        orden={
+          <>
+            <p className="l-cuenta" role="status">
+              <b>
+                {r.total.toLocaleString('es-MX')} {r.total === 1 ? 'evento' : 'eventos'}
+              </b>
+              {r.pages > 1 ? ` · página ${r.page} de ${r.pages}` : ''}
+            </p>
+            {r.items.length ? <Orden filtros={f} actual={r.sort} opciones={r.sortOptions} /> : null}
+          </>
+        }
+      >
+        <div className="l-activos">
+          {puestos.map((p) => (
+            <Link key={p.texto} className="l-activo" href={p.href} scroll={false}>
+              <span className="sr">Quitar filtro </span>
+              {p.texto}
+              <Ico id="x" />
+            </Link>
+          ))}
+          {puestos.length > 1 ? (
+            <Link className="l-activo todo" href="/buscar">
+              Quitar todo
+            </Link>
+          ) : null}
+        </div>
+        {r.items.length ? (
+          <Rejilla eventos={r.items} ahora={ahora} />
+        ) : (
+          <div className="l-vacio">
+            <Ico id="lupa" />
+            <h2>Sin coincidencias</h2>
+            <p>Ningún evento cumple estos filtros.</p>
+            <Link className="btn btn-oro" href="/buscar">
+              Quitar filtros
+            </Link>
+          </div>
+        )}
+        <Paginas actual={r.page} total={r.pages} href={(n) => hrefCon(f, { page: String(n) })} />
+      </PanelFiltros>
+    </PaginaGrande>
+  );
+}

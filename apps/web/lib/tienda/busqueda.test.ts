@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { consulta, hrefCon, leerFiltros, paginas } from './busqueda.ts';
+
+test('solo pasan los parámetros conocidos y con forma válida', () => {
+  assert.deepEqual(
+    leerFiltros({
+      q: '  jazz ',
+      category: 'music',
+      from: '2027-01-01',
+      to: 'mañana',
+      priceMax: '500x',
+      page: '0',
+      sale: 'gratis',
+      sort: 'price',
+      otro: 'x',
+    }),
+    { q: 'jazz', category: 'MUSIC', from: '2027-01-01', sort: 'price' }
+  );
+});
+
+test('cambiar un filtro vuelve a la primera página; paginar conserva los filtros', () => {
+  const f = { city: 'Puebla', page: '3' };
+  assert.equal(hrefCon(f, { category: 'MUSIC' }), '/buscar?category=MUSIC&city=Puebla');
+  assert.equal(hrefCon(f, { page: '4' }), '/buscar?city=Puebla&page=4');
+  assert.equal(hrefCon(f, { page: '1' }), '/buscar?city=Puebla');
+  assert.equal(hrefCon({ city: 'Puebla' }, { city: '' }), '/buscar');
+});
+
+test('la consulta al API lleva lo mismo que la dirección', () => {
+  assert.equal(
+    consulta({ q: 'a b', sale: 'presale' }, { limit: '24' }),
+    'q=a+b&sale=presale&limit=24'
+  );
+});
+
+test('las páginas se resumen con saltos', () => {
+  assert.deepEqual(paginas(1, 1), [1]);
+  assert.deepEqual(paginas(1, 3), [1, 2, 3]);
+  assert.deepEqual(paginas(6, 14), [1, 0, 5, 6, 7, 0, 14]);
+});

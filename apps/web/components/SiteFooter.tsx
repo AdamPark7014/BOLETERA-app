@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { PieTienda } from '@/components/tienda/EncabezadoTienda';
 
 /** Pantallas que, con la tienda en grande encendida, traen su propio pie. */
-const CON_PIE_GRANDE = /^\/(events\/[^/]+|creditos)$/;
+const CON_PIE_GRANDE = /^\/(events\/[^/]+|creditos|buscar|categoria\/[^/]+|ciudades\/[^/]+)$/;
 
 /** Pie único de la tienda en todas las páginas menos el Inicio, que lo trae dentro. */
 export function SiteFooter({ grande = false }: { grande?: boolean }) {

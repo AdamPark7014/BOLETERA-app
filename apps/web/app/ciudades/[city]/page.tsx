@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { PaginaCiudad } from '@/components/grande/PaginaListas';
 import { Crumbs } from '@/components/Crumbs';
 import { SiteHeader } from '@/components/SiteHeader';
 import { EventGrid } from '@/components/home/EventGrid';
@@ -11,6 +12,7 @@ import { buildHubMetadata } from '@/lib/seo';
 import { buildItemListJsonLd } from '@/lib/seo/item-list-jsonld';
 import { getSiteOrigin } from '@/lib/site-url';
 import { fetchTenantCurrent } from '@/lib/tenant';
+import { tiendaGrande } from '@/lib/tienda/interruptor';
 
 export const revalidate = 30;
 
@@ -32,6 +34,7 @@ export async function generateMetadata({
 export default async function CiudadPage({ params }: { params: Promise<{ city: string }> }) {
   const { city: raw } = await params;
   const city = decodeURIComponent(raw);
+  if (await tiendaGrande()) return <PaginaCiudad ciudad={city} />;
   let events: EventHit[] = [];
   let failed = false;
   try {

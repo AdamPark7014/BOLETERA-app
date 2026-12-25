@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Foto as FotoDeEvento } from '@/lib/inicio/tipos';
 import { Foto } from './Foto';
@@ -48,6 +48,7 @@ export function Barra({
   secciones: string[];
 }) {
   const router = useRouter();
+  const ruta = usePathname();
   const [solido, setSolido] = useState(pagina === 'interior');
   const [pasado, setPasado] = useState(false);
   const [mega, setMega] = useState<string | null>(null);
@@ -388,7 +389,7 @@ export function Barra({
 
       <nav className="tabbar" aria-label="Accesos rápidos">
         {item('/', 'casa', 'Inicio', pagina === 'portada')}
-        {item('/buscar', 'lupa', 'Buscar')}
+        {item('/buscar', 'lupa', 'Buscar', ruta === '/buscar')}
         {item(hay('categorias') ? ancla('categorias') : '/buscar', 'cuadros', 'Categorías')}
         {item('/cuenta', 'boleto', 'Mis boletos')}
       </nav>

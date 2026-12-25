@@ -1,0 +1,104 @@
+// Los parámetros de /buscar (los mismos de `GET discovery/search`), sus etiquetas y sus direcciones.
+
+import type { EventoApi } from './portada.ts';
+
+export const CLAVES = [
+  'q',
+  'category',
+  'genre',
+  'city',
+  'venueSlug',
+  'artistSlug',
+  'from',
+  'to',
+  'priceMax',
+  'sale',
+  'sort',
+  'page',
+] as const;
+
+export type Clave = (typeof CLAVES)[number];
+export type Filtros = Partial<Record<Clave, string>>;
+
+export type Cuenta = { count: number };
+
+export type RespuestaBusqueda = {
+  items: EventoApi[];
+  total: number;
+  page: number;
+  limit: number;
+  pages: number;
+  sort: string;
+  sortOptions: string[];
+  facets?: {
+    categories?: ({ key: string } & Cuenta)[];
+    genres?: ({ name: string } & Cuenta)[];
+    cities?: ({ name: string } & Cuenta)[];
+    venues?: ({ slug: string; name: string } & Cuenta)[];
+    sale?: ({ key: string } & Cuenta)[];
+    priceMax?: ({ value: number } & Cuenta)[];
+  };
+};
+
+export const VENTA: Record<string, string> = {
+  onsale: 'En venta',
+  presale: 'Preventa',
+  lowstock: 'Últimos lugares',
+  soldout: 'Agotado',
+  closed: 'Venta cerrada',
+};
+
+export const ORDEN: Record<string, string> = {
+  date: 'Fecha más cercana',
+  popular: 'Más comprados',
+  price: 'Precio menor',
+  price_desc: 'Precio mayor',
+  name: 'Nombre (A a Z)',
+};
+
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Solo los parámetros conocidos y con forma válida: lo demás de la dirección no llega al API. */
+export function leerFiltros(sp: Record<string, string | string[] | undefined>): Filtros {
+  const f: Filtros = {};
+  for (const k of CLAVES) {
+    const v = sp[k];
+    const t = (Array.isArray(v) ? v[0] : v)?.trim().slice(0, 80);
+    if (t) f[k] = t;
+  }
+  if (f.from && !FECHA.test(f.from)) delete f.from;
+  if (f.to && !FECHA.test(f.to)) delete f.to;
+  if (f.priceMax && !/^\d{1,7}$/.test(f.priceMax)) delete f.priceMax;
+  if (f.page && !/^[1-9]\d{0,3}$/.test(f.page)) delete f.page;
+  if (f.sale && !(f.sale in VENTA)) delete f.sale;
+  if (f.sort && !(f.sort in ORDEN)) delete f.sort;
+  if (f.category) f.category = f.category.toUpperCase();
+  return f;
+}
+
+export function consulta(f: Filtros, extra: Record<string, string> = {}): string {
+  const q = new URLSearchParams();
+  for (const k of CLAVES) {
+    const v = f[k];
+    if (v) q.set(k, v);
+  }
+  for (const [k, v] of Object.entries(extra)) q.set(k, v);
+  return q.toString();
+}
+
+/** La dirección con un cambio de filtros; todo cambio que no sea de página vuelve a la primera. */
+export function hrefCon(f: Filtros, cambio: Filtros): string {
+  const nuevo: Filtros = { ...f, ...cambio };
+  if (!('page' in cambio)) delete nuevo.page;
+  if (nuevo.page === '1') delete nuevo.page;
+  const q = consulta(nuevo);
+  return q ? `/buscar?${q}` : '/buscar';
+}
+
+/** Páginas que se enseñan: la primera, las vecinas y la última; `0` marca un salto. */
+export function paginas(actual: number, total: number): number[] {
+  const n = [...new Set([1, actual - 1, actual, actual + 1, total])]
+    .filter((x) => x >= 1 && x <= total)
+    .sort((a, b) => a - b);
+  return n.flatMap((x, i) => (i && x - n[i - 1]! > 1 ? [0, x] : [x]));
+}
