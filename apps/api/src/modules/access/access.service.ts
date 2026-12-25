@@ -316,7 +316,15 @@ export class AccessService {
       }
     }
 
-    if (ticket.status === TicketStatus.SOLD && !params.offline && !params.confirmUnverified) {
+    // Con un QR firmado y vigente (ya verificado arriba) es el titular: entra como siempre. El aviso es para lo que
+    // no lleva firma: el código del PDF o del boleto impreso, escrito o leído.
+    const unsigned = !params.qrPayload;
+    if (
+      unsigned &&
+      ticket.status === TicketStatus.SOLD &&
+      !params.offline &&
+      !params.confirmUnverified
+    ) {
       await this.warnIfEnteredUnverified(ticket.id, ticket.code, payload);
     }
 
@@ -1034,10 +1042,11 @@ export class AccessService {
       select: { scannedAt: true, zoneId: true, scannedBy: true },
     });
     if (!first) return;
-    throw new ConflictException({
-      statusCode: 409,
+    // 400 y no 409: los escáneres ya publicados pintan cualquier 409 como «YA ENTRÓ» sin leer `message`.
+    throw new BadRequestException({
+      statusCode: 400,
       code: 'TICKET_ENTERED_UNVERIFIED',
-      message: 'Ya entró una vez sin comprobar, revisa',
+      message: 'Ya entró una vez sin comprobar. Revisa al cliente y decide',
       ticketCode,
       firstScanAt: first.scannedAt.toISOString(),
       firstScanZoneId: first.zoneId,

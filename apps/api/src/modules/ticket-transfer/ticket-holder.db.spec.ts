@@ -663,14 +663,30 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
           confirmUnverified,
         });
       await expect(online()).rejects.toMatchObject({
-        status: 409,
-        response: expect.objectContaining({ code: 'TICKET_ENTERED_UNVERIFIED' }),
+        status: 400,
+        response: expect.objectContaining({
+          code: 'TICKET_ENTERED_UNVERIFIED',
+          message: 'Ya entró una vez sin comprobar. Revisa al cliente y decide',
+        }),
       });
       expect((await ticketRow(ticket.id)).status).toBe('SOLD');
       await expect(online(true)).resolves.toMatchObject({ success: true, action: 'ENTRY' });
       await expect(online(true)).rejects.toMatchObject({
         response: expect.objectContaining({ code: 'TICKET_ALREADY_SCANNED' }),
       });
+    });
+
+    it('el comprador con su QR firmado entra sin aviso aunque alguien haya pasado antes sin comprobar', async () => {
+      const { s, ticket } = await bought();
+      await sync(s, ticket.id);
+      await expect(
+        access.scanTicket({
+          ...gate(s),
+          qrPayload: buildQrPayload(ticket.id, s.event.id, SECRET(), 0),
+          eventId: s.event.id,
+        })
+      ).resolves.toMatchObject({ success: true, action: 'ENTRY' });
+      expect((await review(s)).items).toHaveLength(1);
     });
 
     it('dejado pasar a mano con la firma vigente queda usado y anotado; la salida con firma vieja se rechaza', async () => {
