@@ -407,7 +407,6 @@ export default function AccesoPage() {
               : 'La lista descargada ya lo tenía como usado.',
             extra: 'Habla con la persona o llama a supervisión.',
           });
-          if (!decision.previa) await register('duplicate');
           return;
         case 'no-esta-dentro':
           show({

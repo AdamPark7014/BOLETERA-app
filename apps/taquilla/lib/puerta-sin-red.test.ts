@@ -85,6 +85,12 @@ test('la lista ya lo traía usado: ya entró', async () => {
   assert.equal(await decide({ previa: pasada('duplicate') }), 'ya-entro');
 });
 
+test('si la lista nueva ya lo trae usado, manda sobre una pasada local sin comprobar', async () => {
+  for (const previa of [pasada('ok'), pasada('manual')]) {
+    assert.equal(await decide({ entry: { st: 'U' }, previa }), 'ya-entro');
+  }
+});
+
 test('un QR que no estaba en la lista no se vuelve «ya entró» al repetirlo', async () => {
   assert.equal(await decide({ entry: null, previa: pasada('unknown') }), 'no-en-lista');
 });

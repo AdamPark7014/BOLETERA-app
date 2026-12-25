@@ -45,10 +45,11 @@ export async function decidirSinRed(opts: {
   if (modo === 'EXIT') {
     return { tipo: entry.st === 'U' || previa ? 'salida' : 'no-esta-dentro' };
   }
-  if (previa?.outcome === 'manual') return { tipo: 'ya-a-mano', previa };
   if (previa?.outcome === 'duplicate' || previa?.comprobado) return { tipo: 'ya-entro', previa };
-  if (previa) return { tipo: 'ya-entro-sin-comprobar', previa };
+  // Una lista que ya lo trae usado manda sobre lo anotado aquí sin comprobar.
   if (entry.st === 'U') return { tipo: 'ya-entro' };
+  if (previa?.outcome === 'manual') return { tipo: 'ya-a-mano', previa };
+  if (previa) return { tipo: 'ya-entro-sin-comprobar', previa };
   if (entry.rk?.length) return { tipo: 'sin-comprobar' };
   return { tipo: 'adelante' };
 }
