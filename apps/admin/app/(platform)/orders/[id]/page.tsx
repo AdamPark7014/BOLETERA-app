@@ -42,11 +42,11 @@ import {
   checkSettlement,
   isRefundOpen,
   orderStatusMeta,
-  pistaDeOrden,
   refundStatusMeta,
   type PaymentLike,
   type TimelineStep,
 } from '../_ui/orderModel';
+import { DEVUELTA, fraseDevolucion, type Devolucion } from '../_v4/ordenes';
 
 type Refund = {
   id: string;
@@ -97,6 +97,8 @@ type OrderDetail = {
   createdAt: string;
   completedAt: string | null;
   refundedAt: string | null;
+  /** Cancelada con el dinero ya devuelto: cuánto, cuándo y quién. */
+  devolucion?: Devolucion | null;
   event: { id: string; title: string; slug: string };
   payment: (PaymentLike & { id?: string }) | null;
   refunds: Refund[];
@@ -241,7 +243,7 @@ function OrderView({
   /** En pesos va sin el «MXN» en cada renglón (el título de la sección ya lo dice); otra moneda sí lleva su código. */
   const money = (value: string | number | null | undefined, code: string = currency) =>
     code === 'MXN' ? formatTicketAmount(toNumber(value)) : formatMoney(value, code);
-  const meta = orderStatusMeta(order.status);
+  const meta = order.devolucion ? DEVUELTA : orderStatusMeta(order.status);
   const settlement = checkSettlement(order.totalAmount, order.payment, order.currency);
   const tickets = order.items.flatMap((i) => i.tickets);
   const issued = tickets.filter((t) => ISSUED_TICKET_STATES.has(t.status)).length;
@@ -474,7 +476,15 @@ function OrderView({
         <div className={bt.summaryCell}>
           <p className={bt.summaryLabel}>Estado</p>
           <p className={`${bt.summaryValue} ${bt[`tone_${meta.tone}`] ?? ''}`}>{meta.label}</p>
-          <p className={bt.summaryHint}>{pistaDeOrden(order.status, order.refunds)}</p>
+          <p className={bt.summaryHint}>
+            {order.devolucion
+              ? fraseDevolucion(
+                  money(order.devolucion.monto, order.devolucion.moneda),
+                  formatWhen(order.devolucion.fecha),
+                  order.devolucion.por ?? null
+                )
+              : meta.hint}
+          </p>
         </div>
         <div className={bt.summaryCell}>
           <p className={bt.summaryLabel}>Total de la orden · {currency}</p>
@@ -745,7 +755,9 @@ function OrderView({
 
           <div className={bt.block} id="reembolsos">
             <p className={styles.rowTitle}>Reembolsos</p>
-            {order.status === 'CANCELLED' || order.status === 'EXPIRED' ? (
+            {order.devolucion ? (
+              <p className={styles.quiet}>El dinero ya se devolvió.</p>
+            ) : order.status === 'CANCELLED' || order.status === 'EXPIRED' ? (
               <p className={styles.quiet}>
                 Esta orden se cerró antes de cobrarse, así que no hay nada que reembolsar.
               </p>

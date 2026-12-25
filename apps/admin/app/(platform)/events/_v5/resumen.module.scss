@@ -1757,7 +1757,8 @@ ul:has(> .sigue) {
   padding: 4px 10px;
   border-radius: 999px;
   font: 600 12px/1.2 var(--v4-f-text);
-  white-space: nowrap;
+  max-width: 150px;
+  text-align: center;
   color: var(--v4-tx-3);
   background: var(--v4-sunk);
   &[data-tono='ok'] {

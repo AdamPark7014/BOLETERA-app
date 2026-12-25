@@ -6,6 +6,7 @@ import { Field, TicketButton, useEscapeKey, useFocusTrap, useLockBodyScroll } fr
 import { ApiError, adminApi } from '@/lib/api';
 import { formatWhen } from '../../events/_ticket/read';
 import { orderStatusMeta } from '../../orders/_ui/orderModel';
+import { DEVUELTA } from '../../orders/_v4/ordenes';
 import { URGENT_HOURS, isOff, money, queueTime, signedMoney, type ReviewRow } from './data';
 import styles from './conciliacion.module.scss';
 
@@ -69,7 +70,11 @@ export function DetailPanel({
     }
   }
 
-  const status = row.orderStatus ? orderStatusMeta(row.orderStatus) : null;
+  const status = row.orderStatus
+    ? row.devuelta
+      ? DEVUELTA
+      : orderStatusMeta(row.orderStatus)
+    : null;
   const buyer = refund
     ? [refund.buyerName, refund.buyerEmail].filter(Boolean).join(' · ') || null
     : null;

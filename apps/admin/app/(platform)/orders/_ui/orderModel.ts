@@ -74,13 +74,6 @@ export const ORDER_STATUS: Record<string, OrderStatusMeta> = {
   },
 };
 
-/** La explicación del estado. Una cancelada que sí se cobró (sin boletos) y ya se devolvió lo dice. */
-export function pistaDeOrden(status: string, reembolsos?: Array<{ status: string }>): string {
-  return status === 'CANCELLED' && reembolsos?.some((r) => r.status === 'COMPLETED')
-    ? 'Se cobró sin emitir boletos y ya se devolvió.'
-    : orderStatusMeta(status).hint;
-}
-
 export function orderStatusMeta(status: string): OrderStatusMeta {
   return (
     ORDER_STATUS[status] ?? {
@@ -267,27 +260,30 @@ export function buildOrderTimeline(order: OrderTimelineInput): TimelineStep[] {
   });
 
   const issued = order.issuedTicketCount > 0;
-  steps.push({
-    key: 'issued',
-    label: 'Boletos emitidos',
-    at: null,
-    detail: order.ticketCount
-      ? `${order.issuedTicketCount} de ${order.ticketCount}`
-      : status === 'REFUNDED'
-        ? 'Anulados con el reembolso'
-        : 'Sin boletos asociados',
-    state:
-      status === 'PENDING_REFUND'
-        ? 'failed'
-        : // Reembolsada del todo: los boletos se anularon a propósito; no es un paso pendiente.
-          status === 'REFUNDED' && order.ticketCount === 0
-          ? 'done'
-          : issued && order.issuedTicketCount >= order.ticketCount
+  // Una cancelada sin boletos ya no los va a emitir: no es un paso pendiente.
+  const sinEmision = status === 'CANCELLED' && !order.ticketCount;
+  if (!sinEmision)
+    steps.push({
+      key: 'issued',
+      label: 'Boletos emitidos',
+      at: null,
+      detail: order.ticketCount
+        ? `${order.issuedTicketCount} de ${order.ticketCount}`
+        : status === 'REFUNDED'
+          ? 'Anulados con el reembolso'
+          : 'Sin boletos asociados',
+      state:
+        status === 'PENDING_REFUND'
+          ? 'failed'
+          : // Reembolsada del todo: los boletos se anularon a propósito; no es un paso pendiente.
+            status === 'REFUNDED' && order.ticketCount === 0
             ? 'done'
-            : issued
-              ? 'current'
-              : 'pending',
-  });
+            : issued && order.issuedTicketCount >= order.ticketCount
+              ? 'done'
+              : issued
+                ? 'current'
+                : 'pending',
+    });
 
   const anyRefund = refunds.length > 0;
   if (

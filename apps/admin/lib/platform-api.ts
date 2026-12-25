@@ -47,6 +47,8 @@ export type PlatformOverview = {
     totalAmount: string;
     eventTitle: string;
     createdAt: string;
+    /** Cancelada con el dinero ya devuelto. */
+    devolucion?: { monto: number } | null;
   }[];
 };
 

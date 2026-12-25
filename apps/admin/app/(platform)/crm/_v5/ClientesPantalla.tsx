@@ -17,6 +17,7 @@ import { hasCapability } from '@/lib/permissions';
 import { useSession } from '../../events/_shared/api-state';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { orderStatusMeta } from '../../orders/_ui/orderModel';
+import { DEVUELTA } from '../../orders/_v4/ordenes';
 import { leerPagina, type Fila } from '../../orders/_v4/ordenes';
 import { BarrasDia } from '../../reports/_v4/BarrasDia';
 import { pesos, pesosDeCentavos, centavos } from '../../_listas/dinero';
@@ -407,7 +408,9 @@ function Contenido({
           {datos.actividad && datos.actividad.length > 0 ? (
             <ul className={s.actividad}>
               {datos.actividad.map((o) => {
-                const estado = orderStatusMeta(o.status).label.toLowerCase();
+                const estado = (
+                  o.devolucion ? DEVUELTA : orderStatusMeta(o.status)
+                ).label.toLowerCase();
                 return (
                   <li key={o.id} className={s.actividadFila}>
                     <strong>

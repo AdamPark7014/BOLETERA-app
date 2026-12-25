@@ -60,6 +60,7 @@ import {
 import { makeOrderItemPicker } from '../../common/order-item-picker';
 import { checkoutMethodOffered } from '../payment/payment-methods';
 import { PrismaService } from '../prisma/prisma.service';
+import { devolucionDe } from '../../common/devolucion';
 import { liteArtworkOf, publicArtwork } from '../event-art/public-artwork';
 import { requireTicketQrSecret } from '../auth/jwt-secret';
 import { PricingService } from '../pricing/pricing.service';
@@ -2175,6 +2176,7 @@ export class OrdersService {
       // El JSON guardado trae datos de edición; solo sale el contrato público del arte.
       event: { ...order.event, artwork: publicArtwork(order.event.artwork) },
       refunds: order.refunds.map(toBuyerRefund),
+      devolucion: devolucionDe(order, { conQuien: false }),
       pendingPayment: pendingIntent
         ? {
             reference: pendingIntent.externalId,
@@ -2552,6 +2554,7 @@ export class OrdersService {
       // Antes 50: un comprador frecuente perdía sus órdenes viejas sin aviso.
       take: 200,
       include: {
+        payment: { select: { currency: true } },
         event: {
           select: {
             id: true,
@@ -2614,7 +2617,8 @@ export class OrdersService {
     });
     const policies = await this.deadlineDaysByOrg(orders.map((order) => order.organizationId));
     const lower = (value?: string | null) => value?.trim().toLowerCase() || null;
-    return orders.map((order) => ({
+    // `payment` solo se lee para la moneda de lo devuelto: no viaja en la lista del comprador.
+    return orders.map(({ payment, ...order }) => ({
       ...order,
       event: { ...order.event, artwork: liteArtworkOf(order.event.artwork) },
       // Un boleto que ya cambió de portador (transferido o revendido) se marca y va sin código: `ticket.code` se
@@ -2628,6 +2632,7 @@ export class OrdersService {
         ),
       })),
       refunds: order.refunds.map(toBuyerRefund),
+      devolucion: devolucionDe({ ...order, payment }, { conQuien: false }),
       ...this.buyerDeadlineDays(order.organizationId, policies),
     }));
   }

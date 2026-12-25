@@ -380,6 +380,10 @@ a.fila:hover .tx b {
   font-variant-numeric: tabular-nums;
 
   small {
+    // «Cancelada · dinero devuelto» baja a dos renglones en vez de comerse el nombre del evento.
+    white-space: normal;
+    max-width: 130px;
+    margin-left: auto;
     display: block;
     color: var(--v4-tx-3);
     font-weight: 400;

@@ -2822,6 +2822,8 @@ export class PaymentService {
       expectedCurrency: string;
       settledCurrency: string | null;
       createdAt: Date;
+      /** Cancelada cuyo dinero ya volvió: la pantalla no la nombra solo «Cancelada». */
+      devuelta?: boolean;
     }[] = [];
     let cursor: string | undefined;
     let truncated = false;
@@ -2890,6 +2892,9 @@ export class PaymentService {
               orderId: o.id,
               publicId: o.publicId,
               status: o.status,
+              devuelta:
+                o.status === OrderStatus.CANCELLED &&
+                o.refunds.some((r) => r.status === RefundStatus.COMPLETED),
               reason: currencyMismatch
                 ? `moneda liquidada ${o.payment.currency} ≠ moneda de la orden ${o.currency}`
                 : 'importe liquidado ≠ total de la orden',

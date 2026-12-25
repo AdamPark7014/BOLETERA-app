@@ -100,6 +100,8 @@ export type Mismatch = {
   orderId: string;
   publicId: string;
   status: string;
+  /** Cancelada cuyo dinero ya volvió. */
+  devuelta?: boolean;
   kind: MismatchKind;
   reason: string;
   expected: number;
@@ -177,6 +179,7 @@ export function readReport(raw: unknown, key: string): Report | null {
       orderId,
       publicId: readString(row.publicId) ?? orderId,
       status: readString(row.status) ?? '',
+      devuelta: row.devuelta === true,
       kind,
       reason: readString(row.reason) ?? '',
       expected: expectedAmount,
@@ -253,6 +256,7 @@ export type ReviewRow = {
   folio: string;
   orderId: string | null;
   orderStatus: string | null;
+  devuelta?: boolean;
   /** Motivo en una frase. */
   title: string;
   /** Qué pasó, en una o dos frases. */
@@ -376,8 +380,9 @@ export function mismatchRow(item: Mismatch): ReviewRow {
           ]
             .filter(Boolean)
             .join(' ');
-  const nextStep =
-    kind === 'sin_pago'
+  const nextStep = item.devuelta
+    ? 'El cobro ya se devolvió. Confirma en el portal de pagos que salió completo.'
+    : kind === 'sin_pago'
       ? 'Abre la orden y busca su folio en el portal de Banorte.'
       : kind === 'moneda'
         ? 'Abre la orden y confirma la moneda del cobro en el portal de Banorte.'
@@ -392,6 +397,7 @@ export function mismatchRow(item: Mismatch): ReviewRow {
     folio: item.publicId,
     orderId: item.orderId,
     orderStatus: item.status || null,
+    devuelta: item.devuelta,
     title: MISMATCH_TITLE[kind],
     detail,
     nextStep,

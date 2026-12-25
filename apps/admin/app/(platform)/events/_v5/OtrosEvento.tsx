@@ -17,6 +17,7 @@ import {
 } from '../_ticket/read';
 import { dinero, nombreCanal, useMovil } from './util';
 import s from './resumen.module.scss';
+import { DEVUELTA } from '../../orders/_v4/ordenes';
 
 export function PorCanal({ hub }: { hub: EventHub }) {
   const canales = (hub.channels ?? [])
@@ -111,7 +112,9 @@ export function VentasRecientes({ eventId, zona }: { eventId: string; zona: stri
             const persona =
               o.buyerName && o.buyerName.toLowerCase() !== canal.toLowerCase() ? o.buyerName : null;
             const titulo = persona ?? canal;
-            const [estado, tono] = ESTADO_ORDEN[o.status] ?? [o.status, 'neutral'];
+            const [estado, tono] = (o as { devolucion?: unknown }).devolucion
+              ? [DEVUELTA.label, 'neutral' as const]
+              : (ESTADO_ORDEN[o.status] ?? [o.status, 'neutral']);
             return (
               <li key={o.id}>
                 <Link href={`/orders/${o.id}`} className={s.ultima}>

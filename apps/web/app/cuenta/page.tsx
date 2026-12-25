@@ -42,6 +42,7 @@ import { ReceivedTickets } from './ReceivedTickets';
 import { SaleAlertsSection } from './SaleAlertsSection';
 import { leerMensaje, mensajeEnEspanol } from '@/lib/api-message';
 import { DeleteAccountSection } from './DeleteAccountSection';
+import { DEVUELTA, fraseDevolucion, type Devolucion } from '@/lib/tienda/devolucion';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
 const LOGIN_BACK = '/login?next=%2Fcuenta';
@@ -86,6 +87,8 @@ type OrderRow = {
    * estado, nunca inventar una cifra.
    */
   refunds?: OrderRefund[] | null;
+  /** Cancelada con el dinero ya devuelto. */
+  devolucion?: Devolucion | null;
   settlementBusinessDays?: number | null;
   bankBusinessDays?: number | null;
 };
@@ -1320,10 +1323,18 @@ export default function CuentaPage() {
                           <div>
                             <strong>{o.event.title}</strong>
                             <span className={v.estado}>
-                              {ORDER_STATUS_LABEL[o.status] ?? o.status}
+                              {o.devolucion ? DEVUELTA : (ORDER_STATUS_LABEL[o.status] ?? o.status)}
                             </span>
                           </div>
                           <p>{formatMoney(o.totalAmount, o.currency ?? 'MXN')}</p>
+                          {o.devolucion ? (
+                            <p>
+                              {fraseDevolucion(
+                                formatMoney(o.devolucion.monto, o.devolucion.moneda),
+                                formatPolicyDate(new Date(o.devolucion.fecha))
+                              )}
+                            </p>
+                          ) : null}
                           <div className={v.enlaces}>
                             {o.status === 'PENDING' ? (
                               <Link href={`/orders/${o.publicId}`} className={v.btnInk}>

@@ -29,6 +29,8 @@ const API = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:4000/api/v1';
 type OrderMeta = {
   id?: string;
   status?: string;
+  /** Cancelada con el dinero ya devuelto. */
+  devolucion?: unknown;
   totalAmount?: string;
   currency?: string;
   paymentMethod?: string | null;
@@ -114,6 +116,11 @@ function PagoContent() {
     if (!tokenReady) return;
     void loadOrder();
   }, [tokenReady, loadOrder]);
+
+  // Ya se cobró y se devolvió: aquí diría «no se realizó ningún cargo». La orden lo explica.
+  useEffect(() => {
+    if (orderMeta?.devolucion && publicId) router.replace(orderPath(publicId, token));
+  }, [orderMeta?.devolucion, publicId, router, token]);
 
   // Vuelta desde la pasarela. En demo confirmamos nosotros; en real, esperamos
   // al IPN de Banorte sondeando el estado público (que ya no trae importes).
@@ -209,7 +216,7 @@ function PagoContent() {
     gatewayDemo ||
     meta?.demo === true ||
     orderMeta?.status === 'FAILED' ||
-    orderMeta?.status === 'CANCELLED';
+    (orderMeta?.status === 'CANCELLED' && !orderMeta.devolucion);
   const embedUrl = isDeferred ? null : embeddablePaymentUrl(meta?.redirectUrl);
 
   /** Pregunta por el pago incrustado; al aprobarse pasa a los boletos. */
@@ -221,8 +228,10 @@ function PagoContent() {
       );
       if (!res.ok) return;
       const data = (await res.json()) as { status?: string };
-      if (data.status === 'COMPLETED') router.replace(orderPath(publicId, token));
-      else if (data.status && data.status !== 'PENDING') {
+      // Cobrado sin boleto o ya devuelto: la orden lo explica; aquí diría «el pago no se completó».
+      if (['COMPLETED', 'PENDING_REFUND', 'CANCELLED'].includes(data.status ?? '')) {
+        router.replace(orderPath(publicId, token));
+      } else if (data.status && data.status !== 'PENDING') {
         setOrderMeta((prev) => ({ ...prev, status: data.status }));
       }
     } catch {

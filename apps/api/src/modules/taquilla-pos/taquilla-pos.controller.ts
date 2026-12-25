@@ -232,7 +232,12 @@ export class TaquillaPosController {
     @Request() req: { user: JwtUser },
     @Body() data: { terminalId: string; barcode: string }
   ) {
-    return await this.posService.scanBarcode(data.terminalId, data.barcode, posOrgScope(req.user));
+    return await this.posService.scanBarcode(
+      data.terminalId,
+      data.barcode,
+      posOrgScope(req.user),
+      req.user.role
+    );
   }
 
   @Post('void')

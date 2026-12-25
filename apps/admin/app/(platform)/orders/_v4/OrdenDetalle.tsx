@@ -9,14 +9,11 @@ import { horaSegMx } from '../../_listas/fechas';
 import { useHoja } from '../../_listas/useHoja';
 import { pesos } from '../../_listas/dinero';
 import { REFUND_REASON_OPTIONS, channelWord } from '../_bt/read';
+import { buildOrderTimeline, orderStatusMeta, type TimelineStep } from '../_ui/orderModel';
 import {
-  buildOrderTimeline,
-  orderStatusMeta,
-  pistaDeOrden,
-  type TimelineStep,
-} from '../_ui/orderModel';
-import {
+  DEVUELTA,
   ESTADOS_REEMBOLSABLES,
+  fraseDevolucion,
   boletosEmitidos,
   cobrado,
   devuelto,
@@ -144,7 +141,7 @@ export function OrdenDetalle({
     setMotivo('CUSTOMER_REQUEST');
   }, [id]);
 
-  const meta = orden ? orderStatusMeta(orden.status) : null;
+  const meta = orden ? (orden.devolucion ? DEVUELTA : orderStatusMeta(orden.status)) : null;
   const moneda = orden?.currency ?? 'MXN';
   const restante = orden ? restanteReembolsable(orden) : 0;
   const puedeDevolver = !!orden && puedeReembolsar && ESTADOS_REEMBOLSABLES.has(orden.status);
@@ -344,7 +341,13 @@ export function OrdenDetalle({
         <p
           className={`${s.dicho} ${tono === 'ok' ? s.dichoOk : tono === 'warn' ? s.dichoWarn : tono === 'bad' ? s.dichoBad : ''}`}
         >
-          {pistaDeOrden(orden.status, orden.reembolsos)}
+          {orden.devolucion
+            ? fraseDevolucion(
+                dinero(orden.devolucion.monto, orden.devolucion.moneda),
+                fechaOrden(orden.devolucion.fecha),
+                orden.devolucion.por
+              )
+            : meta.hint}
         </p>
         {abiertos.length > 0 ? (
           <p className={`${s.dicho} ${s.dichoWarn}`}>

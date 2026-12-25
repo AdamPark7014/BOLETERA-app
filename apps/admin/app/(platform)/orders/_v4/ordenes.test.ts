@@ -15,6 +15,9 @@ import {
   tonoV4,
   boletosEmitidos,
   etiquetaBoleto,
+  DEVUELTA,
+  fraseDevolucion,
+  leerFila,
 } from './ordenes.ts';
 
 const fila = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -177,4 +180,32 @@ test('problemaReembolso: monto inválido, excedido y nada por devolver', () => {
   assert.match(problemaReembolso('', 0, $)!, /Ya no queda nada/);
   assert.equal(montoDeReembolso(' $1,250.50 '), 1250.5);
   assert.equal(montoDeReembolso(''), undefined);
+});
+
+test('cancelada con dinero devuelto: la fila y el detalle traen lo que dice el API', () => {
+  const devolucion = {
+    monto: 100,
+    moneda: 'MXN',
+    fecha: '2026-12-25T18:30:00.000Z',
+    por: 'finanzas@correo.test',
+  };
+  assert.deepEqual(
+    leerFila(fila('a', { status: 'CANCELLED', devolucion }))?.devolucion,
+    devolucion
+  );
+  assert.deepEqual(
+    leerDetalle(fila('a', { status: 'CANCELLED', devolucion }))?.devolucion,
+    devolucion
+  );
+  assert.equal(leerFila(fila('b', { status: 'CANCELLED' }))?.devolucion, null);
+  assert.equal(leerDetalle(fila('b', { status: 'CANCELLED', devolucion: null }))?.devolucion, null);
+  assert.equal(DEVUELTA.label, 'Cancelada · dinero devuelto');
+  assert.equal(
+    fraseDevolucion('$100.00', '25 dic · 12:30', 'finanzas@correo.test'),
+    'Devueltos $100.00 el 25 dic · 12:30 por finanzas@correo.test.'
+  );
+  assert.equal(
+    fraseDevolucion('$100.00', '25 dic · 12:30', null),
+    'Devueltos $100.00 el 25 dic · 12:30.'
+  );
 });

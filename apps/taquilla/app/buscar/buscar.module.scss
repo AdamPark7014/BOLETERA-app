@@ -113,6 +113,18 @@
   margin: 4px 0 0;
 }
 
+// Cancelada con el dinero devuelto: en su propio renglón; como etiqueta junto al título lo dejaba de una letra de ancho.
+.devuelta {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 16px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
 .details {
   margin: 0;
   display: grid;

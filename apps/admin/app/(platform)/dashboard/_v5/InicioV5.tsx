@@ -15,6 +15,7 @@ import { IconoModulo } from '../../_v5/IconoModulo';
 import { MapaOcupacion } from '../../_v5/MapaOcupacion';
 import { diasHasta, entero } from '../../_v5/numeros';
 import type { EventoVivo } from '../../_v5/useEventoVivo';
+import { DEVUELTA } from '../../orders/_v4/ordenes';
 import { channelRows, recentOrders } from '../_lib/derive';
 import type { DashboardData } from '../_lib/use-dashboard-data';
 import { channelLabel, orderStatusLabel } from '../format';
@@ -246,7 +247,8 @@ export function VentasResumen({
   const desde = Date.parse(rango.from);
   const recientes = recentOrders(data.overview.data, 50);
   const delPeriodo = recientes.filter((o) => Date.parse(o.createdAt) >= desde);
-  const sinCompletar = delPeriodo.filter((o) => SIN_COMPLETAR.has(o.status));
+  // Una cancelada con el dinero devuelto sí se cobró: no es un pago sin completar.
+  const sinCompletar = delPeriodo.filter((o) => SIN_COMPLETAR.has(o.status) && !o.devolucion);
   const canceladas = sinCompletar.filter(
     (o) => o.status === 'CANCELLED' || o.status === 'EXPIRED'
   ).length;
@@ -318,7 +320,9 @@ export function VentasResumen({
                 </span>
                 <span className={s.v}>
                   {pesos(monto)}
-                  <small data-estado={o.status}>{orderStatusLabel(o.status)}</small>
+                  <small data-estado={o.status}>
+                    {o.devolucion ? DEVUELTA.label : orderStatusLabel(o.status)}
+                  </small>
                 </span>
               </>
             );
@@ -363,7 +367,9 @@ export function LugaresOcupados({
     <Tarjeta
       titulo="Lugares ocupados"
       className={`${s.crece} ${s.o4}`}
-      enlace={puedeAbrir ? { href: `/events/${evento.id}?seccion=apartados`, texto: 'Abrir plano' } : null}
+      enlace={
+        puedeAbrir ? { href: `/events/${evento.id}?seccion=apartados`, texto: 'Abrir plano' } : null
+      }
     >
       <p className={s.sub}>{sub}</p>
       <div className={s.mapa}>

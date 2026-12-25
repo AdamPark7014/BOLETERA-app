@@ -27,6 +27,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
 import { paymentSplit } from '../../common/payment-parts';
+import { devolucionDe } from '../../common/devolucion';
 import { NotificationService } from '../notification/notification.service';
 import { PaymentService, SETTLEMENT_TOLERANCE } from '../payment/payment.service';
 import { REAL_EVENT, REAL_ORDER_SQL } from '../../common/sample-event';
@@ -206,8 +207,21 @@ export class AdminService {
           status: true,
           channel: true,
           totalAmount: true,
+          currency: true,
           createdAt: true,
           event: { select: { title: true } },
+          payment: { select: { currency: true } },
+          refunds: {
+            where: { status: 'COMPLETED' },
+            select: {
+              amount: true,
+              status: true,
+              processedAt: true,
+              requestedAt: true,
+              processedBy: true,
+              requestedBy: true,
+            },
+          },
         },
       }),
     ]);
@@ -224,6 +238,7 @@ export class AdminService {
         totalAmount: String(o.totalAmount),
         eventTitle: o.event.title,
         createdAt: o.createdAt,
+        devolucion: devolucionDe(o, { conQuien: true }),
       })),
     };
   }
@@ -689,6 +704,17 @@ export class AdminService {
             },
           },
           _count: { select: { refunds: true } },
+          refunds: {
+            where: { status: 'COMPLETED' },
+            select: {
+              amount: true,
+              status: true,
+              processedAt: true,
+              requestedAt: true,
+              processedBy: true,
+              requestedBy: true,
+            },
+          },
         },
       }),
     ]);
@@ -716,6 +742,7 @@ export class AdminService {
           /** «VIP · Fila H · 13 y 14», «General · 2 boletos» o null. */
           seatSummary: resumenLugares(o.items),
           refundCount: o._count.refunds,
+          devolucion: devolucionDe(o, { conQuien: true }),
           /** Lo facturado. */
           expectedAmount: o.totalAmount.toString(),
           expectedCurrency: o.currency,
@@ -792,7 +819,11 @@ export class AdminService {
     void _prev;
     // Cómo se pagó (aditivo): la venta mixta de taquilla tiene `paymentMethod`/`payment.method` CASH por el total y
     // sus partes solo en `posOps`; el panel lee `paymentParts` para decir «Mixto · $50 efectivo + $450 tarjeta».
-    return { ...safe, paymentParts: paymentSplit(safe) };
+    return {
+      ...safe,
+      paymentParts: paymentSplit(safe),
+      devolucion: devolucionDe(safe, { conQuien: true }),
+    };
   }
 
   async requestRefund(

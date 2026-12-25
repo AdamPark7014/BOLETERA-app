@@ -9,7 +9,7 @@ import { fechaOrden } from '../../_listas/fecha-orden';
 import { ListaFiltro, type OpcionFiltro } from '../../_listas/ListaFiltro';
 import { channelWord } from '../_bt/read';
 import { orderStatusMeta } from '../_ui/orderModel';
-import { tonoV4, type Clave, type Fila, type Sentido } from './ordenes';
+import { DEVUELTA, fraseDevolucion, tonoV4, type Clave, type Fila, type Sentido } from './ordenes';
 import s from './ordenes.module.scss';
 
 export type Filtros = { q: string; channel: string; status: string };
@@ -242,7 +242,16 @@ export function OrdenesLista({
           </thead>
           <tbody>
             {mostradas.map((f) => {
-              const meta = orderStatusMeta(f.status);
+              const meta = f.devolucion ? DEVUELTA : orderStatusMeta(f.status);
+              const pista = f.devolucion
+                ? fraseDevolucion(
+                    f.devolucion.moneda === 'MXN'
+                      ? pesos(f.devolucion.monto)
+                      : `${pesos(f.devolucion.monto)} ${f.devolucion.moneda}`,
+                    fechaOrden(f.devolucion.fecha),
+                    f.devolucion.por
+                  )
+                : meta.hint;
               const a = f.eventId ? arte.get(f.eventId) : undefined;
               const elegida = f.id === activoId;
               const cerrada = f.status === 'REFUNDED' || f.status === 'CANCELLED';
@@ -300,7 +309,7 @@ export function OrdenesLista({
                       {channelWord(f.channel)}
                     </span>
                   </td>
-                  <td className={s.estado} title={meta.hint}>
+                  <td className={s.estado} title={pista}>
                     <V4Status tone={tonoV4(meta.tone)}>{meta.label}</V4Status>
                   </td>
                   <td className={`${s.total} ${cerrada ? s.tachado : ''}`}>

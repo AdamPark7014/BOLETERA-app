@@ -17,6 +17,7 @@ import { useLectorUsb } from '@/lib/use-lector-usb';
 import { seatText } from '@/lib/seat-label';
 import type { Hotkey } from '@/lib/hotkeys';
 import { money } from '@/lib/cash';
+import { DEVUELTA, fraseDevolucion, type Devolucion } from '@/lib/devolucion';
 import {
   NoShiftError,
   exchangeOrder,
@@ -45,6 +46,8 @@ type ScanResult = {
   paymentParts?: { method: string; amount: number }[];
   total?: number;
   tickets?: { code: string; status: string; seatInfo: string }[];
+  /** Cancelada con el dinero ya devuelto. */
+  devolucion?: Devolucion | null;
 };
 
 type Prompt = null | 'VOID' | 'EXCHANGE';
@@ -331,8 +334,26 @@ export default function BuscarPage() {
                         <p className={styles.resultMeta}>Folio {result.publicId}</p>
                       ) : null}
                     </div>
-                    <StatusMark status={result.status} />
+                    {result.devolucion ? null : <StatusMark status={result.status} />}
                   </div>
+                  {result.devolucion ? (
+                    <p className={styles.devuelta} role="status">
+                      <strong>{DEVUELTA}</strong>
+                      {fraseDevolucion(
+                        result.devolucion.moneda === 'MXN'
+                          ? money(result.devolucion.monto)
+                          : `${money(result.devolucion.monto)} ${result.devolucion.moneda}`,
+                        new Date(result.devolucion.fecha).toLocaleString('es-MX', {
+                          day: 'numeric',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          timeZone: 'America/Mexico_City',
+                        }),
+                        result.devolucion.por
+                      )}
+                    </p>
+                  ) : null}
 
                   <dl className={styles.details}>
                     {result.seatInfo && seatLabel(result.seatInfo) && (

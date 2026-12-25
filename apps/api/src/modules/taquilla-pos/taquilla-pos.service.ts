@@ -28,6 +28,7 @@ import {
 } from './checkout-replay';
 import { REAL_EVENT, assertNotSample } from '../../common/sample-event';
 import { puedeCobrarEste } from '../../common/seat-paying';
+import { devolucionDe } from '../../common/devolucion';
 
 /**
  * Dos peticiones de cobro con la misma `clientSaleId` a la vez: cuánto espera la perdedora a que la ganadora cree su orden
@@ -998,7 +999,12 @@ export class TaquillaPosService {
     };
   }
 
-  async scanBarcode(_terminalId: string, rawBarcode: string, organizationId?: string) {
+  async scanBarcode(
+    _terminalId: string,
+    rawBarcode: string,
+    organizationId?: string,
+    role?: string
+  ) {
     // El folio que ve e imprime el cajero es «RCP-ORD-…»: se acepta tal cual.
     const barcode = rawBarcode.trim().replace(/^RCP-/i, '');
     const ticket = await this.prisma.ticket.findFirst({
@@ -1035,6 +1041,8 @@ export class TaquillaPosService {
         include: {
           event: { select: { title: true } },
           items: { include: { tickets: true } },
+          payment: { select: { currency: true } },
+          refunds: true,
         },
       });
       if (!order) throw new BadRequestException('Ticket or order not found');
@@ -1042,6 +1050,8 @@ export class TaquillaPosService {
       return {
         ticketId: first?.id,
         status: order.status,
+        // El escáner de puerta no tiene por qué saber quién del equipo devolvió el dinero.
+        devolucion: devolucionDe(order, { conQuien: role !== 'SCANNER' }),
         eventId: order.eventId,
         eventTitle: order.event.title,
         seatInfo: 'ORDER',

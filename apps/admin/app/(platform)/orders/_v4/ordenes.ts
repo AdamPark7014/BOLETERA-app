@@ -1,6 +1,30 @@
 // Lógica pura de la pantalla de Órdenes (sin React ni imports cruzados: se prueba con `node --test`).
 import { lista, numero, plural, rec, texto } from '../../_listas/leer.ts';
 
+// ------------------------------------------------------------------ cancelada con el dinero devuelto
+
+/** Lo manda el API (`devolucion`) solo en una orden cancelada cuyo dinero ya volvió. */
+export type Devolucion = { monto: number; moneda: string; fecha: string; por: string | null };
+
+export function leerDevolucion(raw: unknown): Devolucion | null {
+  const r = rec(raw);
+  const monto = numero(r.monto);
+  const fecha = texto(r.fecha);
+  if (monto == null || !fecha) return null;
+  return { monto, moneda: (texto(r.moneda) ?? 'MXN').toUpperCase(), fecha, por: texto(r.por) };
+}
+
+/** Cómo se lee esa orden, en vez de «Cancelada». */
+export const DEVUELTA = {
+  label: 'Cancelada · dinero devuelto',
+  tone: 'neutral' as const,
+  hint: 'Se cobró sin emitir boletos y ya se devolvió.',
+};
+
+export function fraseDevolucion(monto: string, fecha: string, por: string | null): string {
+  return `Devueltos ${monto} el ${fecha}${por ? ` por ${por}` : ''}.`;
+}
+
 // ------------------------------------------------------------------ filas de la lista
 
 export type Fila = {
@@ -16,6 +40,7 @@ export type Fila = {
   createdAt: string | null;
   eventId: string | null;
   eventTitle: string;
+  devolucion: Devolucion | null;
 };
 
 export function leerFila(raw: unknown): Fila | null {
@@ -35,6 +60,7 @@ export function leerFila(raw: unknown): Fila | null {
     createdAt: texto(r.createdAt),
     eventId: texto(evento.id),
     eventTitle: texto(evento.title) ?? 'Sin evento',
+    devolucion: leerDevolucion(r.devolucion),
   };
 }
 
@@ -204,6 +230,7 @@ export type Detalle = {
   } | null;
   boletos: Boleto[];
   reembolsos: Reembolso[];
+  devolucion: Devolucion | null;
 };
 
 export function leerDetalle(payload: unknown): Detalle | null {
@@ -259,6 +286,7 @@ export function leerDetalle(payload: unknown): Detalle | null {
         }
       : null,
     boletos,
+    devolucion: leerDevolucion(r.devolucion),
     reembolsos: lista(r.refunds).flatMap((x) => {
       const q = rec(x);
       const rid = texto(q.id);

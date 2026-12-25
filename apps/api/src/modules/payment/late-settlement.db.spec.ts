@@ -2,6 +2,9 @@ import { PrismaClient } from '@prisma/client';
 import { initDefaultProviders } from '@boletera/payments';
 import { AuditService } from '../../common/audit.service';
 import { SETTLEMENT_ORDERS } from '../../common/sales';
+import { AdminService } from '../admin/admin.service';
+import { OrdersService } from '../orders/orders.service';
+import { TaquillaPosService } from '../taquilla-pos/taquilla-pos.service';
 import { PaymentService } from './payment.service';
 
 /**
@@ -775,6 +778,106 @@ suite('Cobro tardío · contra Postgres', () => {
       expect(r.bitacora).not.toContain('payment.duplicate_settlement');
     }
   );
+
+  /** Los cuatro lugares por donde una pantalla lee la orden. */
+  async function lecturas(s: Caso) {
+    const conBase = <T>(clase: { prototype: T }) => {
+      const servicio = Object.create(clase.prototype as object) as T;
+      Object.assign(servicio as object, { prisma, logger: { warn: jest.fn(), error: jest.fn() } });
+      return servicio;
+    };
+    const admin = conBase<AdminService>(AdminService);
+    const compras = conBase<OrdersService>(OrdersService);
+    const caja = conBase<TaquillaPosService>(TaquillaPosService);
+    return {
+      lista: (await admin.listOrders(s.org.id)).data.find((o) => o.id === s.order.id)!,
+      detalle: await admin.getOrder(s.org.id, s.order.id),
+      escaneo: await caja.scanBarcode('t1', s.order.publicId, s.org.id),
+      compra: await compras.getByPublicId(s.order.publicId),
+      misCompras: (await compras.listForUser(s.user.id)).find((o) => o.id === s.order.id)!,
+    };
+  }
+
+  it('devuelta entera se lee con monto, fecha y quién; al comprador no se le dice quién del personal', async () => {
+    const s = await sinBoletos('CENTUMPAY');
+    const antes = await lecturas(s);
+    for (const lectura of Object.values(antes)) expect(lectura).toMatchObject({ devolucion: null });
+
+    const { refund } = await payments().createRefund({
+      orderId: s.order.id,
+      reason: 'CUSTOMER_REQUEST',
+    });
+    await payments().completeManualRefund(refund.id, 'finanzas@tar.test');
+
+    const despues = await lecturas(s);
+    const devolucion = { monto: 100, moneda: 'MXN', fecha: expect.any(String) };
+    for (const lectura of [despues.lista, despues.detalle, despues.escaneo]) {
+      expect(lectura).toMatchObject({
+        status: 'CANCELLED',
+        devolucion: { ...devolucion, por: 'finanzas@tar.test' },
+      });
+    }
+    for (const lectura of [despues.compra, despues.misCompras]) {
+      expect(lectura).toMatchObject({ status: 'CANCELLED', devolucion });
+      expect(JSON.stringify(lectura)).not.toContain('finanzas@tar.test');
+    }
+  });
+
+  async function devuelve(s: Caso, quien: string, amount?: number) {
+    const { refund } = await payments().createRefund({
+      orderId: s.order.id,
+      reason: 'CUSTOMER_REQUEST',
+      ...(amount ? { amount } : {}),
+    });
+    await payments().completeManualRefund(refund.id, quien);
+  }
+
+  it('la moneda es la del cobro, «quién» nombra a todos y el escáner de puerta no lo recibe', async () => {
+    const s = await sinBoletos('CENTUMPAY');
+    await prisma.payment.updateMany({
+      where: { orders: { some: { id: s.order.id } } },
+      data: { currency: 'USD' },
+    });
+    await devuelve(s, 'ana@tar.test', 80);
+    await devuelve(s, 'beto@tar.test', 20);
+
+    const { lista, detalle, compra, misCompras } = await lecturas(s);
+    for (const lectura of [lista, detalle, compra, misCompras]) {
+      expect(lectura.devolucion).toMatchObject({ monto: 100, moneda: 'USD' });
+    }
+    expect(detalle.devolucion!.por).toBe('ana@tar.test, beto@tar.test');
+    expect(JSON.stringify(misCompras)).not.toContain('"payment"');
+
+    const caja = Object.create(TaquillaPosService.prototype) as TaquillaPosService;
+    Object.assign(caja, { prisma });
+    const escanear = caja.scanBarcode.bind(caja) as (
+      ...args: string[]
+    ) => ReturnType<TaquillaPosService['scanBarcode']>;
+    const puerta = await escanear('t1', s.order.publicId, s.org.id, 'SCANNER');
+    expect(puerta).toMatchObject({ devolucion: { monto: 100 } });
+    expect(JSON.stringify(puerta)).not.toContain('@tar.test');
+  });
+
+  it('el inicio del panel y la conciliación también saben que el dinero ya volvió', async () => {
+    const s = await sinBoletos('CENTUMPAY');
+    await devuelve(s, 'finanzas@tar.test');
+    await prisma.payment.updateMany({
+      where: { orders: { some: { id: s.order.id } } },
+      data: { amount: 90 },
+    });
+
+    const admin = Object.create(AdminService.prototype) as AdminService;
+    Object.assign(admin, { prisma });
+    const inicio = await admin.platformOverview(s.org.id);
+    expect(inicio.recentOrders.find((o) => o.publicId === s.order.publicId)).toMatchObject({
+      status: 'CANCELLED',
+      devolucion: { monto: 100, por: 'finanzas@tar.test' },
+    });
+    const report = await payments().reconciliationReport({ organizationId: s.org.id });
+    expect(report.mismatches).toEqual([
+      expect.objectContaining({ orderId: s.order.id, devuelta: true }),
+    ]);
+  });
 
   it('un pago a tiempo de un evento cancelado tampoco emite', async () => {
     const s = await seed();

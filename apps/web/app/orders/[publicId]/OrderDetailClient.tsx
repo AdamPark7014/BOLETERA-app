@@ -18,7 +18,8 @@ import { ordenMuerta, soltarIntentoDeOrden } from '@/lib/checkout-attempt';
 import { isDeferredMethod } from '@/lib/payment-window';
 import { getStoredUser } from '@/lib/auth';
 import { formatMoney } from '@/lib/pricing';
-import { orderHasRefund, summarizeRefunds } from '@/lib/refund-policy';
+import { formatPolicyDate, orderHasRefund, summarizeRefunds } from '@/lib/refund-policy';
+import { DEVUELTA, fraseDevolucion, type Devolucion } from '@/lib/tienda/devolucion';
 import { DeferredPaymentPanel } from './DeferredPaymentPanel';
 
 /** El correo del comprador solo se muestra a su dueño (quien abre por enlace no ve correos ajenos). */
@@ -76,6 +77,8 @@ type OrderDetail = {
    * ellas y se enciende sola en cuanto lleguen.
    */
   refunds?: BuyerRefund[] | null;
+  /** Cancelada con el dinero ya devuelto. */
+  devolucion?: Devolucion | null;
   event?: {
     title: string;
     slug: string;
@@ -327,27 +330,32 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
   const reembolso = summarizeRefunds(order.refunds);
 
   // Lo que dice la etiqueta de arriba: el estado real de la orden, no un texto genérico.
-  const estado: { clave: string; texto: string; icono: NombreIcono } = refunded
-    ? {
-        clave: 'reembolso',
-        texto: reembolso?.status === 'COMPLETED' ? 'Reembolsado' : 'Reembolso en camino',
-        icono: 'reembolso',
-      }
-    : eventCancelled
-      ? { clave: 'cancelado', texto: 'Evento cancelado', icono: 'alerta' }
-      : completed
-        ? { clave: 'pagado', texto: 'Pagado', icono: 'check' }
-        : {
-            clave: 'pendiente',
-            texto: showDeferred ? 'Falta un paso' : 'Pendiente',
-            icono: 'reloj',
-          };
+  const estado: { clave: string; texto: string; icono: NombreIcono } = order.devolucion
+    ? { clave: 'reembolso', texto: DEVUELTA, icono: 'reembolso' }
+    : refunded
+      ? {
+          clave: 'reembolso',
+          texto: reembolso?.status === 'COMPLETED' ? 'Reembolsado' : 'Reembolso en camino',
+          icono: 'reembolso',
+        }
+      : eventCancelled
+        ? { clave: 'cancelado', texto: 'Evento cancelado', icono: 'alerta' }
+        : completed
+          ? { clave: 'pagado', texto: 'Pagado', icono: 'check' }
+          : order.status === 'CANCELLED'
+            ? // Antes una cancelada caía en «Pendiente», como si todavía se pudiera pagar.
+              { clave: 'cancelado', texto: 'Cancelada', icono: 'alerta' }
+            : {
+                clave: 'pendiente',
+                texto: showDeferred ? 'Falta un paso' : 'Pendiente',
+                icono: 'reloj',
+              };
   const vigente = completed && !eventCancelled;
   const kicker = vigente
     ? 'Compra terminada'
     : eventCancelled
       ? 'Evento cancelado'
-      : refunded
+      : refunded || order.devolucion
         ? 'Reembolso'
         : showDeferred
           ? 'Falta un paso'
@@ -424,6 +432,14 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
               Orden <code>{order.publicId}</code>
               {ownEmail(order.buyerEmail) ? ` · ${order.buyerEmail}` : ''}
             </p>
+            {order.devolucion ? (
+              <p className={c.heroOrden}>
+                {fraseDevolucion(
+                  formatMoney(order.devolucion.monto, order.devolucion.moneda),
+                  formatPolicyDate(new Date(order.devolucion.fecha))
+                )}
+              </p>
+            ) : null}
             {order.event ? (
               <>
                 <p className={c.heroEvento}>{order.event.title}</p>
@@ -562,7 +578,11 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
                   </li>
                 ))}
                 {!tickets.length && (
-                  <li className={c.muted}>Los códigos QR aparecerán cuando el pago se confirme.</li>
+                  <li className={c.muted}>
+                    {order.status === 'CANCELLED'
+                      ? 'Esta orden se canceló sin emitir boletos.'
+                      : 'Los códigos QR aparecerán cuando el pago se confirme.'}
+                  </li>
                 )}
               </ul>
             </section>
@@ -653,7 +673,13 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
               </dl>
               <div className={c.total}>
                 <span>
-                  <b>{completed ? 'Total cobrado' : 'Total a pagar'}</b>
+                  <b>
+                    {completed
+                      ? 'Total cobrado'
+                      : order.status === 'CANCELLED'
+                        ? 'Total de la orden'
+                        : 'Total a pagar'}
+                  </b>
                 </span>
                 <strong>{formatMoney(order.totalAmount, order.currency)}</strong>
               </div>
