@@ -24,6 +24,14 @@
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"]
     },
+    "@boletera/payments#test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
+    "@boletera/shared#test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
     "@boletera/venue-engine#test": {
       "dependsOn": ["build"],
       "outputs": []
