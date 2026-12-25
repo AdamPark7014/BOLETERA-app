@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 09:40 (México) · claude-code (apartados) · Apartados en el plano: API, web, Android e iOS (en main, sin publicar)
+
+- **Adam (tarjeta, 04:18):** «Sí, con esos permisos»: administración aparta, suelta y bloquea con motivo; taquilla ve todo y solo suelta lo suyo; nadie suelta lo que se está pagando.
+- **Reglas en el servidor:** `apps/api/src/common/seat-paying.ts` (`puedeSoltarEste`, `puedeCobrarEste`) e `inventory.service.releaseHoldsAsStaff` (lote todo o nada, motivo y bitácora en la misma transacción). Sin migración.
+- **Commits:** 4a461bda, b0bc4493, 3f5a169f (el promotor ya no suelta el apartado de un comprador en línea), fb3929ff (web: primero la zona, butacas de 44 px), e199b523 (Android), b5e4f9c2 (iOS), de632d15, 2e38ec89 y 7460b336 (no se vende si lo apartado no son los lugares de la venta; «Soltar apartado» ya no cobra 2 y vende 1).
+- **Verificado:** jest de apartados, caja, órdenes e inventario; táctil 51806656909 y CI 51806656867 verdes en 2e38ec89; iOS 51803178567 verde; unitarias Android en verde en local; CI 51807998489 verde en 7460b336. Revisor frío: 3 rondas (tope); los arreglos de la tercera tienen prueba en rojo y verde, sin cuarta revisión.
+- **Capataz, sin llegar a 10:** panel 3.1, caja 4.7, panel por zona 0, caja por zona 0. En las vistas de zona, los «botón tapado» son butacas fuera de la ventana, recortadas bajo la letra de la fila. Quedan reales: 6 px entre filtros, botones de 52×32 y 128×40 y letra de 10.8 px.
+- **Pendiente:** capataz a 10; cancelar una orden suelta con un motivo fijo; una venta sin red con butacas puede quedar «por revisar»; iOS no renueva el apartado a los 90 s; si se pierde la respuesta al soltar, la pantalla cree que sigue apartado.
+
 ## 25-12-2026, 05:30 (México) · claude-code (precios) · Diseño de taquilla ajustado a los dos pasos de 72f92ae3
 
 - El diseño del precio por forma de pago ya muestra «Cobrar» y luego «Confirma el cobro», con el precio de la forma de pago elegida, y la venta cobrada con el cambio en grande. Mismo enlace: https://claude.ai/artifact/W2aDcyo3LvriiFBeQetHPF.
