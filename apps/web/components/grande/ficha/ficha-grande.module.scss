@@ -1,0 +1,592 @@
+// La ficha «en grande»: ruta, pestañas, fechas y las secciones de debajo. Usa los colores de la tienda (`--tv-*`, claro
+// por omisión y oscuro con `data-bt-tema`).
+
+.bloque {
+  padding-top: clamp(44px, 5vw, 80px);
+}
+
+// Debajo del encabezado fijo y de las pestañas.
+.bloque,
+.ancla {
+  scroll-margin-top: 130px;
+}
+
+// El bloque de compra ya no va pegado a la portada (van las pestañas y las fechas): no se encima hacia arriba.
+section.suelto {
+  margin-top: clamp(44px, 5vw, 80px);
+}
+
+.cab {
+  margin-bottom: 22px;
+}
+
+.titulo {
+  margin: 0;
+  color: var(--tv-t1);
+  font: 800 clamp(26px, 3vw, 40px) / 1.05 var(--tv-f-d);
+  font-stretch: 112%;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.sub {
+  margin: 8px 0 0;
+  color: var(--tv-t3);
+  font: 400 15px / 1.45 var(--tv-f-u);
+}
+
+.ver {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 8px;
+  color: var(--tv-gold-ink);
+  font: 620 15px/1 var(--tv-f-u);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.soloLector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// ------------------------------------------------------------------ ruta (dentro de la tarjeta oscura de la portada)
+
+.ruta ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: -10px 0 0;
+  padding: 0;
+  list-style: none;
+  color: rgb(255 255 255 / 68%);
+  font: 500 13.5px/1.2 var(--tv-f-u);
+
+  li + li::before {
+    content: '/';
+    margin: 0 8px;
+    color: rgb(255 255 255 / 40%);
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 28px;
+    color: inherit;
+
+    &:hover {
+      color: #fff;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #f0d79c;
+      outline-offset: 2px;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ pestañas
+
+.pestanas {
+  position: sticky;
+  top: 69px;
+  z-index: 20;
+  background: var(--tv-card);
+  border-bottom: 1px solid var(--tv-line);
+
+  ul {
+    display: flex;
+    gap: 4px;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 clamp(12px, 2.4vw, 36px);
+    list-style: none;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  li {
+    flex: none;
+  }
+
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    padding: 0 12px;
+    border-bottom: 3px solid transparent;
+    color: var(--tv-t3);
+    font: 620 14.5px/1 var(--tv-f-u);
+    white-space: nowrap;
+
+    &:hover {
+      color: var(--tv-t1);
+    }
+
+    &[aria-current] {
+      color: var(--tv-t1);
+      border-bottom-color: var(--tv-gold-ink);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--tv-gold-ink);
+      outline-offset: -4px;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ fechas
+
+.fechas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fecha {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-r3);
+  background: var(--tv-card);
+  color: var(--tv-t1);
+  font-family: var(--tv-f-u);
+
+  &:hover {
+    border-color: var(--tv-gold-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tv-gold-ink);
+    outline-offset: 3px;
+  }
+
+  &[aria-current='page'] {
+    border: 2px solid var(--tv-gold-ink);
+    padding: 15px 17px;
+  }
+
+  b {
+    font: 800 40px / 1.05 var(--tv-f-d);
+    font-stretch: 115%;
+  }
+
+  &[data-agotada] b {
+    color: var(--tv-t3);
+  }
+}
+
+.fechaDia {
+  color: var(--tv-gold-ink);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fechaMes {
+  color: var(--tv-t3);
+  font-size: 13px;
+  text-transform: capitalize;
+}
+
+.fechaHora {
+  margin-top: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.fechaLugar,
+.fechaActual {
+  color: var(--tv-t3);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.fechaNota {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tv-gold-ink);
+}
+
+// ------------------------------------------------------------------ sobre el show
+
+.entradilla {
+  max-width: 62ch;
+  margin: 0 0 22px;
+  color: var(--tv-t1);
+  font: 400 clamp(17px, 1.5vw, 21px) / 1.55 var(--tv-f-u);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.hechos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-r3);
+  background: var(--tv-line);
+
+  > div {
+    padding: 16px 18px;
+    background: var(--tv-card);
+  }
+
+  dt {
+    color: var(--tv-t3);
+    font: 700 11.5px/1.3 var(--tv-f-u);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  dd {
+    margin: 6px 0 0;
+    color: var(--tv-t1);
+    font: 700 16px/1.35 var(--tv-f-u);
+  }
+}
+
+// ------------------------------------------------------------------ en escena
+
+.escena {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 16px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.persona {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--tv-t1);
+  font-family: var(--tv-f-u);
+
+  b {
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  > span:last-child {
+    color: var(--tv-t3);
+    font-size: 13px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tv-gold-ink);
+    outline-offset: 4px;
+  }
+}
+
+.retrato {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--tv-r3);
+}
+
+.inicial {
+  font: 800 44px/1 var(--tv-f-d);
+  color: #f0d79c;
+}
+
+// ------------------------------------------------------------------ reglas
+
+.reglas {
+  display: grid;
+  gap: 14px;
+
+  &[data-edad] {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.6fr);
+  }
+}
+
+.edad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 26px;
+  border-radius: var(--tv-r3);
+  border: 1px solid var(--tv-line);
+  background: var(--tv-card);
+  text-align: center;
+
+  b {
+    color: var(--tv-gold-ink);
+    font: 800 64px / 1 var(--tv-f-d);
+    font-stretch: 115%;
+  }
+
+  p {
+    margin: 0;
+    color: var(--tv-t1);
+    font: 500 15px/1.45 var(--tv-f-u);
+  }
+}
+
+.politicas {
+  display: grid;
+  align-content: center;
+  gap: 16px;
+  margin: 0;
+  padding: 24px;
+  list-style: none;
+  border-radius: var(--tv-r3);
+  border: 1px solid var(--tv-line);
+  background: var(--tv-card);
+
+  li {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 14px;
+    align-items: center;
+    color: var(--tv-t1);
+    font: 400 15.5px/1.45 var(--tv-f-u);
+  }
+
+  a {
+    display: inline-block;
+    padding: 12px 0;
+    margin: -12px 0;
+    color: var(--tv-t1);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+// ------------------------------------------------------------------ preguntas
+
+.preguntas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+  font-family: var(--tv-f-u);
+
+  details {
+    align-self: start;
+    border-bottom: 1px solid var(--tv-line);
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    color: var(--tv-t1);
+    font-size: 15.5px;
+    font-weight: 620;
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: '+';
+      color: var(--tv-gold-ink);
+      font-size: 22px;
+      font-weight: 500;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--tv-gold-ink);
+      outline-offset: 2px;
+    }
+  }
+
+  details[open] summary::after {
+    content: '−';
+  }
+
+  p {
+    margin: 0 0 18px;
+    color: var(--tv-t3);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+}
+
+// ------------------------------------------------------------------ más fechas del artista
+
+.paradas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parada {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 76px;
+  padding: 12px 18px;
+  border: 1px solid var(--tv-line);
+  border-radius: var(--tv-r3);
+  background: var(--tv-card);
+  color: var(--tv-t1);
+  font-family: var(--tv-f-u);
+
+  &:hover {
+    border-color: var(--tv-gold-ink);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--tv-gold-ink);
+    outline-offset: 3px;
+  }
+}
+
+.paradaDia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: none;
+  width: 44px;
+
+  b {
+    font: 800 26px / 1 var(--tv-f-d);
+    font-stretch: 115%;
+  }
+
+  span {
+    color: var(--tv-t3);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}
+
+.paradaTx {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+
+  > b {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+
+  > span {
+    color: var(--tv-t3);
+    font-size: 13px;
+    line-height: 1.4;
+  }
+}
+
+.paradaPrecio {
+  flex: none;
+  color: var(--tv-t3);
+  font-size: 13px;
+  white-space: nowrap;
+
+  b {
+    color: var(--tv-t1);
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// ------------------------------------------------------------------ la tarde del show (dentro del bloque del recinto)
+
+.momentos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 14px;
+  width: 100%;
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-top: 12px;
+    border-top: 2px solid var(--tv-champ);
+    font-family: var(--tv-f-u);
+  }
+
+  b {
+    display: block;
+    font: 800 24px / 1.1 var(--tv-f-d);
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    font-size: 13.5px;
+    opacity: 0.75;
+  }
+}
+
+// ------------------------------------------------------------------ teléfono y tableta
+
+@media (max-width: 900px) {
+  .reglas[data-edad] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preguntas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .paradas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .pestanas {
+    top: 61px;
+  }
+
+  // Las fechas se deslizan con el dedo.
+  .fechas {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    // Sangra hasta la orilla de la pantalla y la primera tarjeta queda alineada con el título.
+    margin: 0 calc(-1 * var(--tv-gut));
+    padding: 2px var(--tv-gut) 8px;
+    scroll-padding-inline: var(--tv-gut);
+    scrollbar-width: none;
+
+    > li {
+      flex: none;
+      width: 168px;
+      scroll-snap-align: start;
+    }
+  }
+
+  .escena {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

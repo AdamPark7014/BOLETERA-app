@@ -8,6 +8,7 @@ import { EventFicha, type ArtistaFicha, type OfertaFicha } from './EventFicha';
 import { availability } from '@/lib/event-display';
 import { pantallaDe, pantallaEspera, tonoDe, type ArteEvento } from '@/lib/tienda/arte';
 import { zonaValida } from '@/lib/tienda/zona';
+import type { FichaGrande } from '@/components/grande/ficha/tipos';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
 import { sortOffersForDisplay } from '@/lib/offer-order';
 import l from './lugares.module.scss';
@@ -51,6 +52,7 @@ export function EventStage({
   boxOfficeHours,
   artists = [],
   dateSwitcher = null,
+  grande = null,
   abrirCompra = false,
   abrir3d = false,
 }: {
@@ -94,6 +96,8 @@ export function EventStage({
   artists?: StageArtist[];
   /** Otras fechas del mismo evento, entre la portada y la ficha. */
   dateSwitcher?: ReactNode;
+  /** Ficha «en grande» (con `TIENDA_GRANDE`). */
+  grande?: FichaGrande | null;
   /** Llegó con `?comprar=1`: se pinta directo la compra (sin pasar por la ficha y saltar al cargar). */
   abrirCompra?: boolean;
   /** `?vista=3d`. */
@@ -234,6 +238,7 @@ export function EventStage({
       boxOfficeHours={boxOfficeHours}
       artists={artists}
       dateSwitcher={dateSwitcher}
+      grande={grande}
       isPast={isPast}
       canBuy={canBuy}
       soldOut={stock.soldOut}

@@ -6,6 +6,8 @@ import { SiteHeader } from '@/components/SiteHeader';
 import { AffiliateRefCapture } from '@/components/AffiliateRefCapture';
 import { DateSwitcher } from './DateSwitcher';
 import { EventStage } from './EventStage';
+import type { ArtistaFicha } from './EventFicha';
+import { cargarFichaGrande } from '@/components/grande/ficha/cargar';
 import { AbrirArriba } from './AbrirArriba';
 import { ScriptTema } from '@/components/tienda/ScriptTema';
 import { api } from '@/lib/api';
@@ -14,6 +16,7 @@ import { buildEventJsonLd, localPosterFallback } from '@/lib/seo/event-jsonld';
 import { absUrlWithOrigin, getSiteOrigin } from '@/lib/site-url';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import type { ArteEvento } from '@/lib/tienda/arte';
+import { tiendaGrande } from '@/lib/tienda/interruptor';
 import { zonaDelEvento } from '@/lib/tienda/zona';
 
 /** Alineado con Cache-Control de discovery (s-maxage=30). */
@@ -31,6 +34,7 @@ type EventDetail = {
   /** Zona IANA del evento (la manda la API); sin ella, la hora de México. */
   timezone?: string | null;
   doorsAt?: string | null;
+  durationMinutes?: number | null;
   salesStartAt?: string | null;
   category?: string | null;
   genre?: string | null;
@@ -68,7 +72,7 @@ type EventDetail = {
   /** Todas las fechas próximas del mismo evento; vacío si es una sola. */
   dates?: EventDateOption[];
   /** Quién se presenta, en el orden del cartel. */
-  artists?: { name: string; slug: string; role: 'HEADLINER' | 'SUPPORT' }[];
+  artists?: ArtistaFicha[];
   venue?: {
     name: string;
     slug?: string | null;
@@ -159,7 +163,11 @@ export default async function EventPage({
   } catch {
     notFound();
   }
-  const [tenant, origin] = await Promise.all([fetchTenantCurrent(), getSiteOrigin()]);
+  const [tenant, origin, grande] = await Promise.all([
+    fetchTenantCurrent(),
+    getSiteOrigin(),
+    tiendaGrande().then((on) => (on ? cargarFichaGrande(event) : null)),
+  ]);
   const brandName = tenant.name;
   const prices = event.offers.map((o) => Number(o.basePrice)).filter((n) => !Number.isNaN(n));
   const minPrice = prices.length ? Math.min(...prices) : 0;
@@ -231,7 +239,10 @@ export default async function EventPage({
           supportWhatsapp={event.supportWhatsapp ?? null}
           boxOfficeHours={event.venue?.boxOfficeHours ?? null}
           artists={event.artists ?? []}
-          dateSwitcher={<DateSwitcher dates={event.dates ?? []} currentId={event.id} />}
+          dateSwitcher={
+            grande ? grande.fechas : <DateSwitcher dates={event.dates ?? []} currentId={event.id} />
+          }
+          grande={grande?.ficha}
           abrirCompra={comprar === '1'}
           abrir3d={comprar === '1' && vista === '3d'}
         />

@@ -32,6 +32,17 @@ import { renderRecinto } from '@/components/tienda/recintos';
 import { partirTitulo as partirConGira } from '@/lib/inicio/datos';
 import f from './ficha.module.scss';
 import { esTelefonoTactil } from '@/lib/tienda/visor';
+import type { EnEscena } from '@/components/grande/ficha/Escena';
+import { Ruta } from '@/components/grande/ficha/Ruta';
+import {
+  AntesDelRecinto,
+  DespuesDelRecinto,
+  Horarios,
+  PestanasFicha,
+  type DatosFicha,
+} from '@/components/grande/ficha/Secciones';
+import type { FichaGrande } from '@/components/grande/ficha/tipos';
+import g from '@/components/grande/ficha/ficha-grande.module.scss';
 
 export type OfertaFicha = {
   id: string;
@@ -49,7 +60,7 @@ export type OfertaFicha = {
   buyerTypePrices?: { buyerTypeId: string; name: string; allInPrice: number }[];
 };
 
-export type ArtistaFicha = { name: string; slug: string; role: 'HEADLINER' | 'SUPPORT' };
+export type ArtistaFicha = EnEscena & { role: 'HEADLINER' | 'SUPPORT' };
 
 /** Abre WhatsApp con la duda ya encabezada por el evento. */
 function whatsappHref(digits: string, title: string, cuando: string): string {
@@ -150,6 +161,8 @@ export type EventFichaProps = {
   artists?: ArtistaFicha[];
   /** Otras fechas del mismo evento, entre la portada y el «dock». */
   dateSwitcher?: ReactNode;
+  /** Ficha «en grande» (con `TIENDA_GRANDE`); sin esto, la de siempre. */
+  grande?: FichaGrande | null;
   isPast: boolean;
   canBuy: boolean;
   soldOut: boolean;
@@ -321,6 +334,24 @@ export function EventFicha(p: EventFichaProps) {
     .sort((a, b) => b.desde - a.desde)
     .slice(0, 4);
   const categoria = unirConPunto([categoryLabel(category), genre]);
+  const grande = p.grande ?? null;
+  const datos: DatosFicha = {
+    descripcion: about,
+    startsAt,
+    zona,
+    nota,
+    doorsAt,
+    puertas: doors,
+    genero: genre,
+    clasificacion: rating,
+    edad: ageSummary,
+    edadMinima: eventMinAge,
+    reembolsable: p.refundable !== false,
+    transferible: !(p.nonTransferable || p.transferAllowed === false),
+    reventa: p.allowResale !== false,
+    taquilla: boxOfficeHours,
+    artistas: artists,
+  };
 
   return (
     <TiendaRaiz tono={tono}>
@@ -363,12 +394,21 @@ export function EventFicha(p: EventFichaProps) {
               </div>
             ) : null}
             <div className={s6.tar}>
+              {grande ? <Ruta category={category} genre={genre} /> : null}
               <p className={s6.tarEt}>
                 <span className={s6.et} data-agotado={soldOut || isPast ? '' : undefined}>
                   <i aria-hidden="true" />
                   {etiquetaEstado ?? (salesSoon ? 'Próximamente' : 'En venta')}
                 </span>
-                {categoria ? <span className={s6.tarCat}>{categoria}</span> : null}
+                {grande?.insignias.length ? (
+                  grande.insignias.map((x) => (
+                    <span key={x} className={s6.tarCat}>
+                      {x}
+                    </span>
+                  ))
+                ) : categoria ? (
+                  <span className={s6.tarCat}>{categoria}</span>
+                ) : null}
                 {edadChip ? <span className={s6.tarCat}>{edadChip}</span> : null}
               </p>
               <h1
@@ -456,7 +496,9 @@ export function EventFicha(p: EventFichaProps) {
                   <SaleAlertButton eventId={p.eventId} />
                 </div>
               ) : null}
-              {p.dateSwitcher ? <div className={f.fechasHero}>{p.dateSwitcher}</div> : null}
+              {!grande && p.dateSwitcher ? (
+                <div className={f.fechasHero}>{p.dateSwitcher}</div>
+              ) : null}
               <ul className={s6.tarEnlaces} aria-label="Más acciones">
                 {isPast ? null : (
                   <li>
@@ -503,10 +545,23 @@ export function EventFicha(p: EventFichaProps) {
           </div>
         </section>
 
+        {grande ? (
+          <>
+            <PestanasFicha
+              datos={datos}
+              ficha={grande}
+              compra={canBuy}
+              conMapa={conMapa}
+              recinto={Boolean(venueName)}
+            />
+            <div>{p.dateSwitcher}</div>
+          </>
+        ) : null}
+
         {/* ------------------------------------------------------------- dock: elegir lugar */}
         <div className={`${t.envoltura} ${f.dockEnv}`}>
           {isPast ? (
-            <section className={`${f.aviso} ${t.sobreOscuro}`}>
+            <section className={`${f.aviso} ${t.sobreOscuro}${grande ? ` ${g.suelto}` : ''}`}>
               <h2>Esta función ya pasó</h2>
               <p>Mira lo que viene en la cartelera.</p>
               <Link href="/events" className={`${t.btn} ${t.champ}`}>
@@ -514,7 +569,7 @@ export function EventFicha(p: EventFichaProps) {
               </Link>
             </section>
           ) : !hasOffer || soldOut ? (
-            <section className={`${f.aviso} ${t.sobreOscuro}`}>
+            <section className={`${f.aviso} ${t.sobreOscuro}${grande ? ` ${g.suelto}` : ''}`}>
               <h2>{soldOut ? 'Agotado' : 'Pronto a la venta'}</h2>
               <p>
                 {soldOut
@@ -525,7 +580,7 @@ export function EventFicha(p: EventFichaProps) {
             </section>
           ) : (
             <section
-              className={`${f.dock} ${t.sobreOscuro}${conMapa ? '' : ` ${f.dockSinMapa}`}`}
+              className={`${f.dock} ${t.sobreOscuro}${conMapa ? '' : ` ${f.dockSinMapa}`}${grande ? ` ${g.ancla} ${g.suelto}` : ''}`}
               aria-labelledby="zonas-title"
               id="elegir"
             >
@@ -745,10 +800,12 @@ export function EventFicha(p: EventFichaProps) {
           )}
         </div>
 
+        {grande ? <AntesDelRecinto datos={datos} ficha={grande} /> : null}
+
         {/* ------------------------------------------------------------- el recinto (una sola vez) */}
         {venueName ? (
           <section
-            className={`${t.envoltura} ${f.seccion}`}
+            className={`${t.envoltura} ${f.seccion}${grande ? ` ${g.ancla}` : ''}`}
             id="recinto"
             aria-labelledby="recinto-titulo"
           >
@@ -810,91 +867,96 @@ export function EventFicha(p: EventFichaProps) {
                   ) : null}
                 </dl>
               ) : null}
+              {grande ? <Horarios datos={datos} ficha={grande} /> : null}
             </div>
           </section>
         ) : null}
 
         {/* ------------------------------------------------------------- lo que conviene saber */}
-        <section className={`${t.envoltura} ${f.seccion}`} aria-labelledby="saber-titulo">
-          <header className={f.secCab}>
-            <div>
-              <p className={t.kicker}>Antes de ir</p>
-              <h2 id="saber-titulo" className={f.secTitulo}>
-                Lo que conviene saber
-              </h2>
-            </div>
-          </header>
-          <div className={f.saber}>
-            <article className={`${t.tarjeta} ${f.saberCard}`} aria-labelledby="acerca-titulo">
-              <h3 id="acerca-titulo">Acerca del evento</h3>
-              {about ? <p className={f.acercaTexto}>{about}</p> : null}
-              <dl className={f.datos}>
-                <div>
-                  <dt>Inicio</dt>
-                  <dd>
-                    {fechaConAnio(startsAt, zona)}, {horaCorta(startsAt, zona)} h
-                    {nota ? `\u00A0· ${nota}` : ''}
-                  </dd>
-                </div>
-                {doors ? (
+        {grande ? (
+          <DespuesDelRecinto datos={datos} ficha={grande} />
+        ) : (
+          <section className={`${t.envoltura} ${f.seccion}`} aria-labelledby="saber-titulo">
+            <header className={f.secCab}>
+              <div>
+                <p className={t.kicker}>Antes de ir</p>
+                <h2 id="saber-titulo" className={f.secTitulo}>
+                  Lo que conviene saber
+                </h2>
+              </div>
+            </header>
+            <div className={f.saber}>
+              <article className={`${t.tarjeta} ${f.saberCard}`} aria-labelledby="acerca-titulo">
+                <h3 id="acerca-titulo">Acerca del evento</h3>
+                {about ? <p className={f.acercaTexto}>{about}</p> : null}
+                <dl className={f.datos}>
                   <div>
-                    <dt>Puertas</dt>
-                    <dd>{doors}</dd>
+                    <dt>Inicio</dt>
+                    <dd>
+                      {fechaConAnio(startsAt, zona)}, {horaCorta(startsAt, zona)} h
+                      {nota ? `\u00A0· ${nota}` : ''}
+                    </dd>
                   </div>
-                ) : null}
-                {rating ? (
-                  <div>
-                    <dt>Clasificación</dt>
-                    <dd>{rating}</dd>
-                  </div>
-                ) : null}
-                {genre ? (
-                  <div>
-                    <dt>Género</dt>
-                    <dd>{genre}</dd>
-                  </div>
-                ) : null}
-                {ageSummary ? (
-                  <div>
-                    <dt>Edad</dt>
-                    <dd>{ageSummary}</dd>
-                  </div>
-                ) : null}
-              </dl>
-            </article>
+                  {doors ? (
+                    <div>
+                      <dt>Puertas</dt>
+                      <dd>{doors}</dd>
+                    </div>
+                  ) : null}
+                  {rating ? (
+                    <div>
+                      <dt>Clasificación</dt>
+                      <dd>{rating}</dd>
+                    </div>
+                  ) : null}
+                  {genre ? (
+                    <div>
+                      <dt>Género</dt>
+                      <dd>{genre}</dd>
+                    </div>
+                  ) : null}
+                  {ageSummary ? (
+                    <div>
+                      <dt>Edad</dt>
+                      <dd>{ageSummary}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </article>
 
-            <article className={`${t.tarjeta} ${f.saberCard}`} aria-labelledby="pol-titulo">
-              <h3 id="pol-titulo">Políticas del evento</h3>
-              <ul className={f.politicas}>
-                <li>
-                  <IconoModulo id="compras" tam={52} />
-                  <span>
-                    {p.refundable === false
-                      ? 'No reembolsable salvo cancelación del organizador.'
-                      : 'Reembolsable según la política publicada.'}{' '}
-                    <Link href="/terminos#reembolsos">Ver detalle</Link>
-                  </span>
-                </li>
-                <li>
-                  <IconoModulo id="transferencias" tam={52} />
-                  <span>
-                    {p.nonTransferable || p.transferAllowed === false
-                      ? 'Este boleto no se puede transferir.'
-                      : 'Puedes transferir el boleto a otra persona desde tu cuenta.'}
-                  </span>
-                </li>
-                <li>
-                  <IconoModulo id="reventa" tam={52} />
-                  <span>
-                    {p.allowResale === false
-                      ? 'Sin reventa oficial para este evento.'
-                      : 'Reventa oficial disponible con QR nuevo para el comprador.'}
-                  </span>
-                </li>
-              </ul>
-            </article>
-          </div>
-        </section>
+              <article className={`${t.tarjeta} ${f.saberCard}`} aria-labelledby="pol-titulo">
+                <h3 id="pol-titulo">Políticas del evento</h3>
+                <ul className={f.politicas}>
+                  <li>
+                    <IconoModulo id="compras" tam={52} />
+                    <span>
+                      {p.refundable === false
+                        ? 'No reembolsable salvo cancelación del organizador.'
+                        : 'Reembolsable según la política publicada.'}{' '}
+                      <Link href="/terminos#reembolsos">Ver detalle</Link>
+                    </span>
+                  </li>
+                  <li>
+                    <IconoModulo id="transferencias" tam={52} />
+                    <span>
+                      {p.nonTransferable || p.transferAllowed === false
+                        ? 'Este boleto no se puede transferir.'
+                        : 'Puedes transferir el boleto a otra persona desde tu cuenta.'}
+                    </span>
+                  </li>
+                  <li>
+                    <IconoModulo id="reventa" tam={52} />
+                    <span>
+                      {p.allowResale === false
+                        ? 'Sin reventa oficial para este evento.'
+                        : 'Reventa oficial disponible con QR nuevo para el comprador.'}
+                    </span>
+                  </li>
+                </ul>
+              </article>
+            </div>
+          </section>
+        )}
 
         {/* ------------------------------------------------------------- barra de compra fija */}
         {canBuy ? (

@@ -1,0 +1,124 @@
+import { duracionTexto, momentos, preguntasDe } from '@/lib/tienda/ficha-grande';
+import { fechaConAnio, horaCorta } from '@/lib/tienda/fechas';
+import enFicha from '../grande.module.scss';
+import { Escena, type EnEscena } from './Escena';
+import { Pestanas, type Seccion } from './Pestanas';
+import { Preguntas } from './Preguntas';
+import { Reglas } from './Reglas';
+import { Show, type Hecho } from './Show';
+import type { FichaGrande } from './tipos';
+import g from './ficha-grande.module.scss';
+
+/** Lo que la ficha ya sabe del evento y las secciones nuevas necesitan. */
+export type DatosFicha = {
+  descripcion: string;
+  startsAt: string;
+  zona: string;
+  /** «hora de Cancún», si no es la de Ciudad de México. */
+  nota: string | null;
+  doorsAt?: string | null;
+  puertas: string | null;
+  genero?: string | null;
+  clasificacion?: string | null;
+  edad?: string | null;
+  edadMinima?: number | null;
+  reembolsable: boolean;
+  transferible: boolean;
+  reventa: boolean;
+  taquilla?: string | null;
+  artistas: EnEscena[];
+};
+
+function hechosDe(d: DatosFicha, g_: FichaGrande): Hecho[] {
+  const duracion = duracionTexto(g_.durationMinutes);
+  const hora = `${fechaConAnio(d.startsAt, d.zona)}, ${horaCorta(d.startsAt, d.zona)} h`;
+  return [
+    { etiqueta: 'Inicio', valor: d.nota ? `${hora}\u00A0· ${d.nota}` : hora },
+    ...(d.puertas ? [{ etiqueta: 'Puertas', valor: d.puertas }] : []),
+    ...(duracion ? [{ etiqueta: 'Duración', valor: duracion }] : []),
+    ...(d.genero ? [{ etiqueta: 'Género', valor: d.genero }] : []),
+    ...(d.clasificacion ? [{ etiqueta: 'Clasificación', valor: d.clasificacion }] : []),
+    ...(d.edad ? [{ etiqueta: 'Edad', valor: d.edad }] : []),
+  ];
+}
+
+/** «Sobre el show» sale con descripción o con al menos dos datos además de la hora. */
+const conShow = (d: DatosFicha, f: FichaGrande) =>
+  Boolean(d.descripcion) || hechosDe(d, f).length > 2;
+
+export function PestanasFicha({
+  datos,
+  ficha,
+  compra,
+  conMapa,
+  recinto,
+}: {
+  datos: DatosFicha;
+  ficha: FichaGrande;
+  /** Hay bloque para elegir lugar. */
+  compra: boolean;
+  conMapa: boolean;
+  recinto: boolean;
+}) {
+  const secciones: Seccion[] = [
+    ...(ficha.fechas > 1 ? [{ id: 'fechas', texto: 'Fechas' }] : []),
+    ...(compra ? [{ id: 'elegir', texto: conMapa ? 'Plano y precios' : 'Zonas y precios' }] : []),
+    ...(conShow(datos, ficha) ? [{ id: 'show', texto: 'El show' }] : []),
+    ...(datos.artistas.length > 1 ? [{ id: 'escena', texto: 'En escena' }] : []),
+    ...(recinto ? [{ id: 'recinto', texto: 'Recinto' }] : []),
+    { id: 'reglas', texto: 'Reglas' },
+    { id: 'preguntas', texto: 'Preguntas' },
+    ...(ficha.conGira ? [{ id: 'gira', texto: 'Más fechas' }] : []),
+  ];
+  return <Pestanas secciones={secciones} />;
+}
+
+export function AntesDelRecinto({ datos, ficha }: { datos: DatosFicha; ficha: FichaGrande }) {
+  return (
+    <div className={enFicha.enFicha}>
+      {conShow(datos, ficha) ? (
+        <Show descripcion={datos.descripcion} hechos={hechosDe(datos, ficha)} />
+      ) : null}
+      <Escena artistas={datos.artistas} />
+    </div>
+  );
+}
+
+/** Puertas, inicio y fin aproximado, dentro de la tarjeta del recinto. */
+export function Horarios({ datos, ficha }: { datos: DatosFicha; ficha: FichaGrande }) {
+  const tarde = momentos(datos.startsAt, datos.doorsAt, ficha.durationMinutes);
+  if (!tarde) return null;
+  return (
+    <ol className={g.momentos} aria-label="Horarios">
+      {tarde.map((m) => (
+        <li key={m.etiqueta}>
+          <b>{horaCorta(m.iso, datos.zona)}</b>
+          <span>{m.etiqueta}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function DespuesDelRecinto({ datos, ficha }: { datos: DatosFicha; ficha: FichaGrande }) {
+  return (
+    <div className={enFicha.enFicha}>
+      <Reglas
+        edadMinima={datos.edadMinima}
+        resumenEdad={datos.edad}
+        reembolsable={datos.reembolsable}
+        transferible={datos.transferible}
+        reventa={datos.reventa}
+      />
+      <Preguntas
+        lista={preguntasDe({
+          holdSeconds: ficha.holdSeconds,
+          transferible: datos.transferible,
+          reembolsable: datos.reembolsable,
+          taquilla: datos.taquilla,
+        })}
+      />
+      <div>{ficha.despues}</div>
+    </div>
+  );
+}
