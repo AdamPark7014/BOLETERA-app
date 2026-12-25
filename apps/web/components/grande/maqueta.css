@@ -1458,7 +1458,7 @@ html:has(.btg) {
   font-weight: 800;
 }
 .btg .fecha-b small {
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   color: var(--gold-hi);
@@ -1661,7 +1661,7 @@ html:has(.btg) {
   line-height: 1.1;
 }
 .btg .regresiva small {
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--tx2);
@@ -2459,7 +2459,7 @@ html:has(.btg) {
 .btg .cel .qr small {
   font-weight: 700;
   letter-spacing: 0.14em;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
 }
 .btg .ayuda {
   display: grid;

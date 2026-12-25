@@ -49,7 +49,13 @@ export function Semana({
           </p>
         </div>
         {datos.ciudades.length > 1 ? (
-          <div className="chips" id="semana-ciudades" role="group" aria-label="Ciudad">
+          <div
+            className="chips"
+            id="semana-ciudades"
+            role="group"
+            aria-label="Ciudad"
+            data-scroll-x
+          >
             {datos.ciudades.map((c) => (
               <button
                 key={c}
@@ -67,7 +73,7 @@ export function Semana({
           </div>
         ) : null}
       </div>
-      <div className="pestanas" role="group" aria-label="Día">
+      <div className="pestanas" role="group" aria-label="Día" data-scroll-x>
         {dias.map((d) => (
           <button
             key={d.clave || 'todos'}
@@ -87,7 +93,7 @@ export function Semana({
                 foto={primero.foto}
                 titulo={primero.titulo}
                 hue={primero.hue}
-                sizes="(max-width: 1099px) 100vw, 40vw"
+                sizes="(max-width: 1099px) 100vw, 52vw"
                 ancho={1100}
               />
               {primero.muestra ? (

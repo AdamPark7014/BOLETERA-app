@@ -280,6 +280,20 @@ html:has(.btg) body {
   display: none;
 }
 
+/*
+ * Al llegar navegando desde otra pantalla, el navegador alinea el contenido con la orilla de arriba y el encabezado fijo
+ * quedaba encima de la foto: con este margen se detiene justo debajo.
+ */
+.btg.btg-trozo ~ #contenido {
+  scroll-margin-top: 69px;
+}
+
+@media (max-width: 760px) {
+  .btg.btg-trozo ~ #contenido {
+    scroll-margin-top: 61px;
+  }
+}
+
 /* La ficha ya deja su aire abajo: el pie va pegado. */
 .btg.btg-trozo .pie {
   margin-top: 0;
@@ -374,7 +388,7 @@ html:has(.btg) body {
   border: 1px dashed var(--line2);
   border-radius: 6px;
   color: var(--tx2);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
 }
 
 .btg .l-pags a {
@@ -639,7 +653,7 @@ html:has(.btg) body {
   z-index: 1;
   margin: -1.5rem 0 0;
   padding: 0 10px;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   line-height: 1.35;
   text-align: right;
   color: rgba(255, 255, 255, 0.82);
@@ -1024,4 +1038,26 @@ html:has(.btg) body {
 
 #show > div > p {
   max-width: 65ch;
+}
+
+/* La letra del título (interlínea 0.9) asoma por abajo de su caja: este aire evita que se corte. */
+.btg .slide h1,
+.btg .slide h2 {
+  padding-bottom: 0.1em;
+}
+
+.btg .pos h3 {
+  -webkit-line-clamp: 5;
+}
+
+/* 8 px entre los días. */
+.btg .pestanas[role='group'] {
+  gap: 8px;
+}
+
+/* Teléfono acostado: el encabezado no se queda encima de lo que se quiere tocar. */
+@media (max-height: 500px) {
+  .btg[data-pagina='interior'] .hdr {
+    position: static;
+  }
 }

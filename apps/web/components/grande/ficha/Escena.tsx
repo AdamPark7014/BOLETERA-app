@@ -26,7 +26,11 @@ export function Escena({ artistas }: { artistas: EnEscena[] }) {
                 foto={fotoArtista({ ...a, upcomingCount: 0 })}
                 hue={a.artwork?.eventHue ?? 38}
                 variante="icon"
-                sizes="(max-width: 760px) 45vw, 220px"
+                sizes={
+                  artistas.length === 1
+                    ? '(max-width: 480px) 130px, 260px'
+                    : '(max-width: 760px) 45vw, 220px'
+                }
                 legado={{ ancho: 440, alto: 440 }}
                 className={g.retrato}
                 sinFoto={<span className={g.inicial}>{a.name.slice(0, 1).toUpperCase()}</span>}

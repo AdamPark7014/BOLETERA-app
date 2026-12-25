@@ -47,14 +47,15 @@ export function Preventas({ lista, ahora }: { lista: Preventa[]; ahora: string }
             <p>El reloj dice cuánto falta para que abra la venta o para que cierre la preventa.</p>
           </div>
         </div>
-        <div className="pre">
+        <div className="pre" data-scroll-x>
           {lista.map((e) => (
             <article key={e.id} className="pre-c hov">
               <Foto
                 foto={e.foto}
                 titulo={e.titulo}
                 hue={e.hue}
-                sizes="(max-width: 699px) 100vw, (max-width: 1099px) 50vw, 25vw"
+                // En tableta la tercera tarjeta ocupa el renglón entero.
+                sizes="(max-width: 1099px) 100vw, 25vw"
               />
               <div className="cuerpo">
                 {e.muestra ? (

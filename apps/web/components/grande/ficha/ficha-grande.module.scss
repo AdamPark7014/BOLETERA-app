@@ -387,6 +387,13 @@ section.suelto {
   }
 }
 
+// En teléfono la foto del único artista es chica: a su lado tiene que caber el texto.
+@media (max-width: 480px) {
+  .escena[data-uno] .persona {
+    grid-template-columns: minmax(0, 112px) minmax(0, 1fr);
+  }
+}
+
 .inicial {
   font: 800 44px/1 var(--tv-f-d);
   color: #f0d79c;

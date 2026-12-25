@@ -94,7 +94,7 @@ export function Categorias({ lista, ciudad }: { lista: Categoria[]; ciudad: stri
                 ciudad ? hrefBuscar({ category: c.clave, city: ciudad }) : hrefCategoria(c.clave)
               }
             >
-              <Fija foto={foto} sizes="(max-width: 699px) 130vw, (max-width: 1099px) 80vw, 45vw" />
+              <Fija foto={foto} sizes="(max-width: 699px) 130vw, (max-width: 1099px) 80vw, 60vw" />
               <Ico id={d.icono} />
               <h3>{d.nombre}</h3>
               <p>
@@ -196,7 +196,7 @@ export function Ciudades({
         {orden.map((c) => {
           const tam = c === grande ? 'gg' : medianas.includes(c) ? 'g' : '';
           const foto = FOTO_CIUDAD[claveCiudad(c.nombre)];
-          const sizes = tam ? '(max-width: 699px) 130vw, 50vw' : '(max-width: 699px) 100vw, 30vw';
+          const sizes = tam ? '(max-width: 699px) 130vw, 65vw' : '(max-width: 699px) 100vw, 32vw';
           return (
             <Link key={c.nombre} className={`cd ${tam}`} href={c.href} prefetch={false}>
               {foto ? (
@@ -280,7 +280,12 @@ export function Artistas({ lista }: { lista: Artista[] }) {
       <div className="carril art w" id="art" data-scroll-x>
         {lista.map((a) => (
           <Link key={a.slug} className="ar hov" href={`/artistas/${a.slug}`} prefetch={false}>
-            <Foto foto={a.foto} titulo={a.nombre} sizes="300px" ancho={500} />
+            <Foto
+              foto={a.foto}
+              titulo={a.nombre}
+              sizes="(max-width: 1699px) 300px, 370px"
+              ancho={500}
+            />
             <h3>{a.nombre}</h3>
             <p>{a.detalle}</p>
           </Link>
@@ -394,7 +399,7 @@ export function Teatro({ lista }: { lista: Tarjeta[] }) {
                 foto={e.foto}
                 titulo={e.titulo}
                 hue={e.hue}
-                sizes="(max-width: 1099px) 300px, 20vw"
+                sizes="(max-width: 1099px) 360px, 20vw"
                 ancho={600}
               />
               {e.genero ? <span>{e.genero}</span> : null}
