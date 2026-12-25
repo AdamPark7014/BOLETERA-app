@@ -1864,6 +1864,49 @@ export function PosSeatMap({
                 : null}
             </g>
           </svg>
+          {/* Teléfono con la zona abierta: la vista recorta los extremos de la fila y con ellos su letra; una
+              columna fija a la izquierda dice la fila de cada renglón visible (revisor, 25-12). */}
+          {focusSet && (viewportRef.current?.clientWidth ?? 999) < 600
+            ? (() => {
+                const alto = viewportRef.current?.clientHeight ?? 0;
+                // En un plano curvo los extremos de la fila suben: la letra se pone a la altura de la butaca de esa
+                // fila que queda más cerca de la orilla izquierda de la vista, no al promedio de sus extremos.
+                const porFila = new Map<
+                  string,
+                  { row: string; y: number; dx: number; on: boolean }
+                >();
+                const orilla = 48;
+                for (const st of seats) {
+                  if (!st.row || !st.offerId || !focusSet.has(st.offerId)) continue;
+                  const sx = tx + st.x * scale;
+                  if (sx < -40 || sx > 160) continue;
+                  const k = `${st.sectionId}|${st.row}`;
+                  const dx = Math.abs(sx - orilla);
+                  const f = porFila.get(k);
+                  if (!f || dx < f.dx)
+                    porFila.set(k, { row: st.row, y: st.y, dx, on: selectedRows.has(k) });
+                }
+                return (
+                  <div className={styles.filasTel} aria-hidden="true">
+                    {[...porFila.entries()].map(([k, f]) => {
+                      const y = ty + f.y * scale;
+                      if (y < 12 || y > alto - 12) return null;
+                      return (
+                        <span
+                          key={k}
+                          className={
+                            f.on ? `${styles.filaTel} ${styles.filaTelOn}` : styles.filaTel
+                          }
+                          style={{ top: y }}
+                        >
+                          {f.row}
+                        </span>
+                      );
+                    })}
+                  </div>
+                );
+              })()
+            : null}
           {tip ? (
             <div
               className={tip.x < 0 ? `${styles.tip} ${styles.tipFixed}` : styles.tip}

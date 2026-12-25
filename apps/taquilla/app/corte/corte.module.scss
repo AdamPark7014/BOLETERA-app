@@ -1367,3 +1367,33 @@
     margin-bottom: 16px;
   }
 }
+
+// Teléfono (revisor, 25-12): el orden se declara completo para que nada se cuele antes del conteo.
+// Título → conteo → cuenta del esperado → Esperado/Contado/Diferencia → lo demás → cierre.
+@media (max-width: 720px) {
+  .paginaV5 .columnaV5.columnaV5 > .tituloV5,
+  .paginaV5 .columnaV5.columnaV5 > .toast {
+    order: 0;
+  }
+  .paginaV5 .columnaV5.columnaV5 > .arqueo.arqueo.arqueo.arqueo {
+    order: 1;
+  }
+  .paginaV5 .columnaV5.columnaV5 .ladoV5 > .formula,
+  .paginaV5 .columnaV5.columnaV5 .ladoV5 > .ciegoNota,
+  .paginaV5 .columnaV5.columnaV5 .ladoV5 > .vacioTurno {
+    order: 2;
+  }
+  .paginaV5 .columnaV5.columnaV5 .ladoV5 > .hero {
+    order: 3;
+  }
+}
+
+// Turno sin ventas: lo dice antes de pedir el conteo.
+.vacioTurno {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--v4-sunk, rgba(255, 255, 255, 0.05));
+  color: var(--v4-tx-2, rgba(255, 255, 255, 0.78));
+  font: 400 14px/1.45 var(--v4-f-text);
+}

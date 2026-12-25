@@ -481,6 +481,12 @@ export default function CortePage() {
                     ) : null}
                   </div>
                 </section>
+                {/* Turno sin ventas (revisor, 25-12): que se entienda por qué solo se cuenta el fondo. */}
+                {report.totalTransactions === 0 ? (
+                  <p className={styles.vacioTurno} role="note">
+                    Este turno no tiene ventas. Solo cuenta el fondo inicial y cierra.
+                  </p>
+                ) : null}
                 {/* Laptop: de dónde sale el esperado, en el hueco del panel (se calculaba de cabeza). */}
                 {ciego ? (
                   <p className={styles.ciegoNota}>

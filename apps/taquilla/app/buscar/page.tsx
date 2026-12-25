@@ -462,6 +462,17 @@ export default function BuscarPage() {
           </p>
         )}
 
+        {recent.length === 0 && !result ? (
+          // Turno sin ventas (revisor, 25-12): en laptop baja la columna quedaba vacía bajo el buscador.
+          <section className={styles.recent} aria-label="Ventas de este turno">
+            <h2 className={styles.recentTitle}>Ventas de este turno</h2>
+            <p className={styles.recentVacio}>
+              Aún no hay ventas en este turno. Las que hagas aparecen aquí para reimprimir, anular o
+              cambiar con un toque.
+            </p>
+          </section>
+        ) : null}
+
         {recent.length > 0 && (
           <section className={styles.recent} aria-label="Ventas de este turno">
             <h2 className={styles.recentTitle}>Ventas de este turno</h2>
