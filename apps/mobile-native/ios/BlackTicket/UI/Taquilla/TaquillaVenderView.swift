@@ -232,6 +232,11 @@ struct TaquillaVenderView: View {
 
     @ViewBuilder
     private var avisos: some View {
+        if let aviso = modelo.avisoSinSoltar {
+            BannerAviso(texto: aviso, tipo: .aviso, tamano: 17)
+                .onTapGesture { modelo.descartarAvisoSinSoltar() }
+                .accessibilityIdentifier("taquilla.vender.sin-soltar")
+        }
         if let aviso = TaquillaTurno.avisoDeTurnoLargo(caja.inicioDelTurno), caja.abierta {
             BannerAviso(texto: aviso, tipo: .aviso, tamano: 17)
         }

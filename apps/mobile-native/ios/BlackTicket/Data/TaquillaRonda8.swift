@@ -136,7 +136,32 @@ struct TaquillaRespuestaApartado: Decodable, Equatable {
     }
 }
 
+/// Lugares de una venta que el servidor no pudo devolver: siguen en ella y sirven mientras sea la misma y no venzan.
+struct TaquillaSinDevolver: Equatable {
+    let venta: String
+    let apartado: TaquillaApartado
+
+    func sirve(_ venta: String, ahora: Date = Date()) -> Bool {
+        return self.venta == venta && apartado.vigente(ahora: ahora)
+    }
+}
+
 enum TaquillaApartados {
+    static let sigueApartado = "Sigue apartado en esta venta."
+    static let seLiberaSolo = "No se devolvieron los lugares apartados; se liberan solos al vencer."
+
+    /// Devuelve lo apartado. Nil si quedó devuelto (o no había nada); si el servidor no pudo, el aviso para el cajero: el
+    /// lugar sigue apartado y no se quita en silencio.
+    static func devolver(_ ids: [String], liberar: ([String]) async throws -> Void) async -> String? {
+        if ids.isEmpty { return nil }
+        do {
+            try await liberar(ids)
+            return nil
+        } catch {
+            return TaquillaErrores.aviso(error, porOmision: "No se pudo quitar el lugar.") + " " + sigueApartado
+        }
+    }
+
     /// Con menos de 90 s de vida, el apartado se renueva (el servidor no tiene «extender»: se libera y se aparta de nuevo).
     static let renovarFaltando = 90
     /// Lo que dura un apartado si el servidor no lo dice (300 s en el API).
@@ -245,11 +270,11 @@ extension TaquillaServicio {
         return try await api.post("taquilla/holds", json: cuerpo, como: TaquillaRespuestaApartado.self)
     }
 
-    /// `POST taquilla/holds/release`: devuelve los lugares apartados. Un fallo aquí no se enseña: el servidor los libera al
-    /// vencer.
-    func liberar(holdIds: [String]) async {
+    /// `POST taquilla/holds/release`: devuelve los lugares apartados (sin motivo: el servidor anota «Quitado de la venta»).
+    /// Si no se puede, lanza: quien llama lo dice en pantalla (ver `TaquillaApartados.devolver`).
+    func liberar(holdIds: [String]) async throws {
         if holdIds.isEmpty { return }
-        _ = try? await api.post("taquilla/holds/release", json: TaquillaApartados.cuerpoLiberar(holdIds))
+        _ = try await api.post("taquilla/holds/release", json: TaquillaApartados.cuerpoLiberar(holdIds))
     }
 }
 

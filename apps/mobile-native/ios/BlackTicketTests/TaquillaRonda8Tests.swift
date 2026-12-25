@@ -109,6 +109,29 @@ final class TaqR8ApartadosTests: XCTestCase {
         XCTAssertEqual(c["quantity"] as? Int, 3)
     }
 
+    func testSiElServidorNoPuedeDevolverSeAvisaQueSigueApartado() async {
+        let aviso = await TaquillaApartados.devolver(["h1"]) { _ in throw errorApi(500) }
+        let porQue = TaquillaErrores.aviso(errorApi(500), porOmision: "No se pudo quitar el lugar.")
+        XCTAssertEqual(aviso, porQue + " Sigue apartado en esta venta.")
+    }
+
+    func testDevueltoNoAvisaYSinLugaresNoSeLlama() async {
+        var llamadas = 0
+        let bien = await TaquillaApartados.devolver(["h1"]) { _ in llamadas += 1 }
+        let vacio = await TaquillaApartados.devolver([]) { _ in llamadas += 1 }
+        XCTAssertNil(bien)
+        XCTAssertNil(vacio)
+        XCTAssertEqual(llamadas, 1)
+    }
+
+    func testLoQueNoSeDevolvioSirveSoloParaLaMismaVentaYSinVencer() {
+        let apartado = TaquillaApartado(holdIds: ["h1"], vence: ahora.addingTimeInterval(60))
+        let guardado = TaquillaSinDevolver(venta: "turno|ev|zona|2|", apartado: apartado)
+        XCTAssertTrue(guardado.sirve("turno|ev|zona|2|", ahora: ahora))
+        XCTAssertFalse(guardado.sirve("turno|ev|zona|3|", ahora: ahora))
+        XCTAssertFalse(guardado.sirve("turno|ev|zona|2|", ahora: ahora.addingTimeInterval(60)))
+    }
+
     func testElCuerpoDeLiberarLlevaLosIds() {
         XCTAssertEqual(TaquillaApartados.cuerpoLiberar(["h1", "h2"])["holdIds"] as? [String], ["h1", "h2"])
     }

@@ -603,6 +603,11 @@ struct TaquillaCobroHoja: View {
         estadoDelTotal
         // TQ6-02: «Asientos apartados · N min», o el aviso de que otro aparato ya los tomó.
         TaquillaApartadoLinea(estado: modelo.apartadoEstado)
+        if let aviso = modelo.avisoSinSoltar {
+            BannerAviso(texto: aviso, tipo: .aviso, tamano: 17)
+                .onTapGesture { modelo.descartarAvisoSinSoltar() }
+                .accessibilityIdentifier("taquilla.cobro.sin-soltar")
+        }
         if let aviso = modelo.avisoCobro {
             BannerAviso(texto: aviso, tipo: modelo.hayCobroSinConfirmar ? .aviso : .error, tamano: 17)
                 .accessibilityIdentifier(TaquillaIdsR8.cobroAviso)

@@ -116,6 +116,9 @@ final class TaquillaVenderModelo {
     @ObservationIgnored private var apartando = false
     @ObservationIgnored private var cobroAbierto = false
     @ObservationIgnored private var claveApartada: String?
+    /// El servidor no pudo devolver unos lugares: se dice y se queda en pantalla hasta que la persona lo toca o vende otra.
+    private(set) var avisoSinSoltar: String?
+    @ObservationIgnored private var sinDevolver: TaquillaSinDevolver?
 
     /// T7: el plano de asientos de esta venta (el estado que dibuja el mapa del comprador).
     let plano = TaquillaAsientosModelo()
@@ -1099,7 +1102,7 @@ final class TaquillaVenderModelo {
             caja.registrarDevolucion(devolucion)
             caja.resolverIncidente(id: clave)
             // No hubo orden: los asientos apartados para esta venta se sueltan.
-            liberarApartado()
+            descartarApartado()
             terminarVentaPorDevolver(caja: caja)
             return true
         }
@@ -1194,9 +1197,18 @@ final class TaquillaVenderModelo {
 
     // MARK: Asientos apartados (TQ6-02)
 
+    func descartarAvisoSinSoltar() {
+        avisoSinSoltar = nil
+    }
+
+    private func devolver(_ ids: [String], con servicio: TaquillaServicio) async -> String? {
+        await TaquillaApartados.devolver(ids) { try await servicio.liberar(holdIds: $0) }
+    }
+
     private var claveDeApartado: String? {
         guard let v = venta else { return nil }
-        return v.eventId + "|" + v.offerId + "|" + String(v.cantidad) + "|" + v.asientos.sorted().joined(separator: ",")
+        let turno: String = caja?.turno?.sessionId ?? ""
+        return turno + "|" + v.eventId + "|" + v.offerId + "|" + String(v.cantidad) + "|" + v.asientos.sorted().joined(separator: ",")
     }
 
     /// Aparta los asientos al abrir la hoja de cobro y los renueva (se libera y se aparta de nuevo: el servidor no tiene
@@ -1220,8 +1232,23 @@ final class TaquillaVenderModelo {
         if let actual = apartadoEstado.apartado, actual.vigente(), claveApartada == clave { return }
         apartando = true
         defer { apartando = false }
+        // Quedaron de antes porque no se pudieron devolver: con la misma venta se usan; con otra, se intenta de nuevo.
+        if let quedaron = sinDevolver {
+            sinDevolver = nil
+            if quedaron.sirve(clave) {
+                apartadoEstado = .listo(quedaron.apartado)
+                claveApartada = clave
+                return
+            }
+            if await devolver(quedaron.apartado.holdIds, con: servicio) != nil {
+                avisoSinSoltar = TaquillaApartados.seLiberaSolo
+            }
+        }
         if let viejo = apartadoEstado.apartado {
-            await servicio.liberar(holdIds: viejo.holdIds)
+            // Vencido, o de una venta que ya cambió: si no se puede devolver y aún vive, se dice.
+            if await devolver(viejo.holdIds, con: servicio) != nil && viejo.vigente() {
+                avisoSinSoltar = TaquillaApartados.seLiberaSolo
+            }
         }
         apartadoEstado = .apartando
         do {
@@ -1240,7 +1267,11 @@ final class TaquillaVenderModelo {
             if !cobroAbierto {
                 // La hoja se cerró mientras se apartaba: no se deja nada colgado.
                 apartadoEstado = .ninguno
-                await servicio.liberar(holdIds: nuevo.holdIds)
+                // En una tarea propia: la de la hoja ya está cancelada y la petición no saldría.
+                if let aviso = await Task(operation: { await devolver(nuevo.holdIds, con: servicio) }).value {
+                    sinDevolver = TaquillaSinDevolver(venta: clave, apartado: nuevo)
+                    avisoSinSoltar = aviso
+                }
                 return
             }
             apartadoEstado = .listo(nuevo)
@@ -1266,16 +1297,34 @@ final class TaquillaVenderModelo {
         await apartar()
     }
 
-    /// Libera los asientos apartados (al cancelar o volver a la venta). Un fallo al liberar no se enseña: vencen solos.
+    /// Libera los asientos de la venta que sigue armada (al cancelar o volver a ella). Si no se puede, se dice y se quedan.
     private func liberarApartado() {
         let viejo: TaquillaApartado? = apartadoEstado.apartado
+        let clave: String? = claveApartada
         apartadoEstado = .ninguno
         claveApartada = nil
         cobroAbierto = false
         guard let viejo, let servicio = caja?.servicio else { return }
         // Con un cobro sin confirmar la orden pudo haber consumido ya esos apartados: no se sueltan; si no, vencen solos.
         if intento.incierto { return }
-        Task { await servicio.liberar(holdIds: viejo.holdIds) }
+        Task {
+            guard let aviso = await devolver(viejo.holdIds, con: servicio) else { return }
+            if let clave { sinDevolver = TaquillaSinDevolver(venta: clave, apartado: viejo) }
+            avisoSinSoltar = aviso
+        }
+    }
+
+    /// La venta ya no sigue (se canceló con la terminal ya cobrada): se devuelve o se dice que vencen solos.
+    private func descartarApartado() {
+        let ids: [String] = (apartadoEstado.apartado?.holdIds ?? []) + (sinDevolver?.apartado.holdIds ?? [])
+        apartadoEstado = .ninguno
+        claveApartada = nil
+        cobroAbierto = false
+        sinDevolver = nil
+        guard !ids.isEmpty, let servicio = caja?.servicio else { return }
+        Task {
+            if await devolver(ids, con: servicio) != nil { avisoSinSoltar = TaquillaApartados.seLiberaSolo }
+        }
     }
 
     /// La referencia de tarjeta solo se guarda en este teléfono, por orden (el API no la recibe).
@@ -1432,6 +1481,8 @@ final class TaquillaVenderModelo {
         apartadoEstado = .ninguno
         claveApartada = nil
         cobroAbierto = false
+        sinDevolver = nil
+        avisoSinSoltar = nil
         cobrado = nil
         guardadaSinSenal = false
         cambioEntregado = nil
