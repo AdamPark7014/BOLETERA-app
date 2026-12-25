@@ -295,7 +295,9 @@ export default function AccesoPage() {
         return;
       }
 
-      const entry = await lookupManifestEntry(qr.ticketId);
+      // Un boleto de OTRA función guardado en este equipo no vale, aunque el QR diga ser de esta.
+      const found = await lookupManifestEntry(qr.ticketId);
+      const entry = found?.eventId === (eventId || qr.eventId) ? found : undefined;
       const scannedAt = new Date().toISOString();
 
       if (!entry) {

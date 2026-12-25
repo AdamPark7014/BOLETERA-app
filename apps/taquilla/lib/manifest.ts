@@ -4,11 +4,13 @@ import {
   STORE_MANIFEST,
   STORE_MANIFEST_META,
   idbBulkPut,
+  idbDeleteWhere,
   idbGet,
   idbGetAll,
   idbPut,
   idbAvailable,
 } from './idb';
+import { bajarPaginas } from './lista-puerta';
 
 /**
  * Manifiesto de evento para operar la puerta SIN RED.
@@ -87,32 +89,35 @@ export async function downloadManifest(
   opts: { eventTitle?: string; onProgress?: (loaded: number) => void } = {}
 ): Promise<ManifestMeta> {
   if (!idbAvailable()) throw new Error('Este navegador no permite almacenamiento offline');
-  let cursor: string | null = null;
-  let loaded = 0;
   let issuedAt = new Date().toISOString();
   let signature = '';
-  let complete = false;
-
-  for (let page = 0; page < MAX_MANIFEST_PAGES; page += 1) {
-    const qs = new URLSearchParams({ limit: String(MANIFEST_PAGE_LIMIT) });
-    if (cursor) qs.set('cursor', cursor);
-    const data = await apiJson<ManifestPage>(
-      `/access/events/${encodeURIComponent(eventId)}/manifest?${qs.toString()}`
-    );
-    await idbBulkPut<ManifestEntry>(
-      STORE_MANIFEST,
-      data.entries.map((e) => ({ ...e, eventId }))
-    );
-    loaded += data.entries.length;
-    issuedAt = data.issuedAt;
-    signature = data.signature;
-    opts.onProgress?.(loaded);
-    cursor = data.nextCursor;
-    if (!cursor) {
-      complete = true;
-      break;
-    }
-  }
+  const { total: loaded, completa: complete } = await bajarPaginas<
+    ManifestPage['entries'][number],
+    ManifestPage
+  >({
+    maxPaginas: MAX_MANIFEST_PAGES,
+    pagina: (cursor) => {
+      const qs = new URLSearchParams({ limit: String(MANIFEST_PAGE_LIMIT) });
+      if (cursor) qs.set('cursor', cursor);
+      return apiJson<ManifestPage>(
+        `/access/events/${encodeURIComponent(eventId)}/manifest?${qs.toString()}`
+      );
+    },
+    guardar: async (data, total) => {
+      await idbBulkPut<ManifestEntry>(
+        STORE_MANIFEST,
+        data.entries.map((e) => ({ ...e, eventId }))
+      );
+      issuedAt = data.issuedAt;
+      signature = data.signature;
+      opts.onProgress?.(total);
+    },
+    quitarLoQueNoVino: (vinieron) =>
+      idbDeleteWhere<ManifestEntry>(
+        STORE_MANIFEST,
+        (e) => e.eventId === eventId && !vinieron.has(e.id)
+      ),
+  });
 
   const meta: ManifestMeta = {
     eventId,

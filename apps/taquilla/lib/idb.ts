@@ -120,6 +120,26 @@ export function idbBulkPut<T>(store: string, values: T[]): Promise<void> {
   );
 }
 
+/** Borra, en UNA transacción, lo que cumpla la condición. */
+export function idbDeleteWhere<T>(store: string, sobra: (value: T) => boolean): Promise<void> {
+  return openDb().then(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(store, 'readwrite');
+        const request = tx.objectStore(store).openCursor();
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          if (sobra(cursor.value as T)) cursor.delete();
+          cursor.continue();
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error ?? new Error('IndexedDB delete error'));
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB delete abort'));
+      })
+  );
+}
+
 /** Borra en bloque las claves indicadas (usado al confirmar un lote de sync). */
 export function idbBulkDelete(store: string, keys: IDBValidKey[]): Promise<void> {
   if (!keys.length) return Promise.resolve();
