@@ -36,6 +36,7 @@ import { PaymentGatewayService } from './payment-gateway.service';
 import { generateTicketCode } from '@boletera/crypto';
 import { AuditService } from '../../common/audit.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
+import { fueCambioDeBoletos, isMixedPayment, paymentSplit } from '../../common/payment-parts';
 import { DB_RETRY_ATTEMPTS, isRetryableDbConflict, withDbRetry } from '../../common/db-retry';
 import { paymentDeadline } from '../../common/payment-window';
 import {
@@ -1957,11 +1958,13 @@ export class PaymentService {
           event: { select: { esMuestra: true } },
         },
       });
-      if (!order?.payment) throw new BadRequestException('No payment found');
+      if (!order) throw new BadRequestException('No payment found');
       if (data.organizationId && order.organizationId !== data.organizationId) {
         throw new ForbiddenException('Organization access denied');
       }
       assertNotSample(order.event, 'refund');
+      order.payment ??= await this.asentarCobroSinBoletos(tx, order);
+      if (!order.payment) throw new BadRequestException('No payment found');
 
       if (idempotencyKey) {
         const seen = await tx.auditEvent.findFirst({
@@ -1975,7 +1978,8 @@ export class PaymentService {
         });
         if (seen?.entityId) {
           const previous = await tx.refund.findUnique({ where: { id: seen.entityId } });
-          if (previous && previous.orderId === order.id) return { replay: previous } as const;
+          if (previous && previous.orderId === order.id)
+            return { replay: previous, order } as const;
           throw new BadRequestException('Esa Idempotency-Key ya se usó en otra orden');
         }
       }
@@ -2019,7 +2023,7 @@ export class PaymentService {
           },
           orderBy: { requestedAt: 'desc' },
         });
-        if (twin) return { replay: twin } as const;
+        if (twin) return { replay: twin, order } as const;
       }
       const refund = await tx.refund.create({
         data: {
@@ -2057,19 +2061,17 @@ export class PaymentService {
         banorte: null,
         replayed: true,
         nextStep:
-          previous.status === RefundStatus.PENDING
-            ? `Process refund in Banorte portal, then POST /api/v1/payments/refunds/${previous.id}/complete`
-            : null,
+          previous.status !== RefundStatus.PENDING
+            ? null
+            : this.devolucionManual(reserved.order, previous.amount).aMano
+              ? this.devolucionManual(reserved.order, previous.amount).instruccion
+              : `Process refund in Banorte portal, then POST /api/v1/payments/refunds/${previous.id}/complete`,
       };
     }
 
     const { order } = reserved;
     const refundAmount = Number(reserved.refund.amount);
-    // Solo Banorte se pide desde aquí. Otro procesador (o Banorte sin credenciales en producción, que en demostración
-    // contesta «éxito») deja el reembolso PENDIENTE: una persona devuelve en su portal y lo cierra.
-    const portal = order.payment!.gateway === PaymentGateway.CENTUMPAY ? 'CentumPay' : 'Banorte';
-    const aMano = portal === 'CentumPay' || (getBanorteConfig().isDemo && !demoPaymentsAllowed());
-    const instruccion = `Devuélvelo en el portal de ${portal} y márcalo como completado en la orden.`;
+    const { aMano, instruccion } = this.devolucionManual(order, refundAmount);
     const result = aMano
       ? { success: false, refundId: '', error: instruccion }
       : await this.banorte.refund(order.payment!.externalId, refundAmount);
@@ -2099,9 +2101,11 @@ export class PaymentService {
       refund = await this.prisma.refund.update({
         where: { id: refund.id },
         data: {
+          // A mano, la instrucción va junto a la nota de quien pide: quien la cierra desde la cola solo ve la nota.
           notes:
-            data.notes ||
-            result.error ||
+            (aMano
+              ? [data.notes, instruccion].filter(Boolean).join(' · ')
+              : data.notes || result.error) ||
             'Pending manual Banorte portal refund — call POST /payments/refunds/:id/complete when done',
         },
       });
@@ -2337,6 +2341,108 @@ export class PaymentService {
   }
 
   /**
+   * Reembolso que no se le pide al banco desde aquí (efectivo, CentumPay, o Banorte sin credenciales en producción, que en
+   * demostración contesta «éxito»): queda PENDIENTE y una persona lo hace y lo cierra. `instruccion` dice cómo.
+   */
+  private devolucionManual(
+    order: {
+      status: OrderStatus;
+      paymentMethod: PaymentMethod;
+      totalAmount: Prisma.Decimal;
+      posOps: Prisma.JsonValue;
+      payment: { gateway: PaymentGateway; metadata: Prisma.JsonValue } | null;
+    },
+    importe: Prisma.Decimal | number
+  ): { aMano: boolean; instruccion: string } {
+    const gateway = order.payment?.gateway;
+    const portal = gateway === PaymentGateway.CENTUMPAY ? 'CentumPay' : 'Banorte';
+    // La venta de caja que no pudo emitir ya le dijo al cajero que devolviera el efectivo o anulara en la terminal: que
+    // nadie lo devuelva otra vez, y menos el banco solo.
+    const yaPedido =
+      order.status === OrderStatus.PENDING_REFUND &&
+      (order.payment?.metadata as { source?: unknown } | null)?.source === 'settlement_failed';
+    const aMano =
+      yaPedido ||
+      gateway === PaymentGateway.CASH ||
+      gateway === PaymentGateway.CENTUMPAY ||
+      (getBanorteConfig().isDemo && !demoPaymentsAllowed());
+    const cierre = 'y márcalo como completado en la orden.';
+    const partes = paymentSplit(order);
+    if (isMixedPayment(partes)) {
+      const reparto = partes
+        .map(
+          (x) => `$${x.amount.toFixed(2)} ${x.method === 'CASH' ? 'en efectivo' : 'con tarjeta'}`
+        )
+        .join(' y ');
+      const aviso = yaPedido ? 'La caja ya pidió devolver este dinero: confirma qué entregó. ' : '';
+      return {
+        aMano: true,
+        instruccion:
+          `${aviso}Devuelve $${Number(importe).toFixed(2)} (venta mixta: ${reparto}); no devuelvas por una vía más ` +
+          `de lo que entró por ella, contando lo ya devuelto, ${cierre}`,
+      };
+    }
+    if (gateway === PaymentGateway.CASH) {
+      return {
+        aMano,
+        instruccion: yaPedido
+          ? `La caja ya pidió devolver este efectivo: confirma que no se haya entregado ${cierre}`
+          : `Devuelve el efectivo al cliente ${cierre}`,
+      };
+    }
+    return {
+      aMano,
+      instruccion: yaPedido
+        ? `La caja ya pidió anular este cobro en la terminal: confirma que no se haya anulado antes de devolverlo ${cierre}`
+        : `Devuélvelo en el portal de ${portal} ${cierre}`,
+    };
+  }
+
+  /**
+   * Órdenes que nacieron «por devolver» sin `Payment` (venta de caja que no pudo emitir, antes del 25-12-2026): el cobro
+   * consta en su intent. Se asienta aquí, bajo el candado de la orden, para que la devolución se pueda registrar.
+   */
+  private async asentarCobroSinBoletos(
+    tx: Prisma.TransactionClient,
+    order: {
+      id: string;
+      status: OrderStatus;
+      totalAmount: Prisma.Decimal;
+      currency: Currency;
+      paymentMethod: PaymentMethod;
+      posOps: Prisma.JsonValue;
+    }
+  ) {
+    if (order.status !== OrderStatus.PENDING_REFUND || Number(order.totalAmount) <= 0) return null;
+    // Un cambio de boletos que falló no cobró el total de la venta nueva: no se le inventa un cobro.
+    if (fueCambioDeBoletos(order.posOps)) return null;
+    const intent = await tx.paymentIntent.findFirst({
+      where: { orderId: order.id, status: PaymentStatus.COMPLETED, externalId: { not: null } },
+      orderBy: { updatedAt: 'desc' },
+    });
+    if (!intent?.externalId) return null;
+    const usado = await tx.payment.findUnique({
+      where: { externalId: intent.externalId },
+      select: { id: true },
+    });
+    if (usado) return null;
+    const cobro = await tx.payment.create({
+      data: {
+        gateway: intent.provider,
+        externalId: intent.externalId,
+        status: PaymentStatus.COMPLETED,
+        amount: order.totalAmount,
+        currency: order.currency,
+        method: order.paymentMethod,
+        processedAt: intent.updatedAt,
+        metadata: { source: 'settlement_failed', withoutTickets: true },
+      },
+    });
+    await tx.order.update({ where: { id: order.id }, data: { paymentId: cobro.id } });
+    return cobro;
+  }
+
+  /**
    * Lo que queda por devolver de una orden.
    *
    * Se calcula sobre `Payment.amount` (lo REALMENTE liquidado por el banco), no
@@ -2391,6 +2497,7 @@ export class PaymentService {
         throw new NotFoundException('Order not found');
       }
       assertNotSample(order.event, 'refund');
+      order.payment ??= await this.asentarCobroSinBoletos(tx, order);
       if (!order.payment) {
         throw new BadRequestException('La orden no tiene cobro asentado: no hay nada que devolver');
       }

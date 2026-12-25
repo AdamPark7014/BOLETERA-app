@@ -26,6 +26,7 @@ const ACTION_LABELS: Record<string, string> = {
   'payment.late_issued': 'Pago tardío con boletos entregados',
   'payment.duplicate_settlement': 'Se cobró dos veces',
   'order.settlement_failed': 'Se cobró, pero faltan los boletos',
+  'order.issue_failed': 'No se emitieron los boletos (sin cobro)',
   'order.capture_uncertain': 'No sabemos si se cobró',
   'order.insufficient_inventory': 'Pagó, pero ya no había boletos',
   'order.comp_issued': 'Cortesía emitida',

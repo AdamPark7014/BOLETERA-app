@@ -226,11 +226,9 @@ export function OrdenDetalle({
         setAviso({ texto: 'Reembolso completado por la pasarela.', mal: false });
       } else {
         // Camino normal en producción: Banorte no reembolsa por API.
-        setSiguientePaso(
-          r.nextStep ?? 'Procésalo en el portal de pagos y márcalo como completado en la orden.'
-        );
+        setSiguientePaso(r.nextStep ?? 'Devuelve el dinero y márcalo como completado en la orden.');
         setAviso({
-          texto: 'Reembolso registrado. Falta hacer la devolución en el portal de pagos.',
+          texto: 'Reembolso registrado. Falta devolver el dinero y marcarlo como hecho.',
           mal: false,
         });
       }
@@ -353,8 +351,8 @@ export function OrdenDetalle({
           <p className={`${s.dicho} ${s.dichoWarn}`}>
             {abiertos.length === 1
               ? '1 reembolso por cerrar'
-              : `${abiertos.length} reembolsos por cerrar`}{' '}
-            en el portal de pagos.{' '}
+              : `${abiertos.length} reembolsos por cerrar`}
+            : devolver el dinero y marcarlo.{' '}
             <Link href={`/orders/${orden.id}`}>Cerrarlo en la orden completa</Link>
           </p>
         ) : null}
@@ -447,8 +445,8 @@ export function OrdenDetalle({
             </label>
             <p>
               Se devuelven <b>{dinero(montoDeReembolso(monto) ?? restante, moneda)}</b> a{' '}
-              {orden.buyerName || 'quien compró'}. En producción el segundo paso se cierra en el
-              portal de pagos.
+              {orden.buyerName || 'quien compró'}. El segundo paso es devolver el dinero (en
+              efectivo o en el portal del banco) y marcarlo como hecho.
             </p>
             <V4Button
               variant="danger"

@@ -332,11 +332,8 @@ function OrderView({
         setNotice('Reembolso completado por la pasarela.');
       } else {
         // Camino normal en producción: Banorte no reembolsa por API.
-        setNextStep(
-          res.nextStep ??
-            'Procesa el reembolso en el portal de pagos y márcalo como completado aquí.'
-        );
-        setNotice('Reembolso registrado. Falta hacer la devolución en el portal de pagos.');
+        setNextStep(res.nextStep ?? 'Devuelve el dinero y márcalo como completado aquí.');
+        setNotice('Reembolso registrado. Falta devolver el dinero y marcarlo como devuelto.');
       }
       setRefundAmount('');
       setRefundNotes('');
@@ -763,9 +760,9 @@ function OrderView({
               </p>
             ) : (
               <p className={styles.quiet}>
-                Dos pasos. Paso 1: registrar la solicitud aquí. Paso 2: ejecutarla en el portal
-                Banorte y marcarla como completada. En producción la pasarela no reembolsa por API:
-                sin el paso 2 el dinero no sale.
+                Dos pasos. Paso 1: registrar la solicitud aquí. Paso 2: devolver el dinero (en
+                efectivo o en el portal del banco) y marcarlo como devuelto. Sin el paso 2 no consta
+                que el dinero haya salido.
               </p>
             )}
 
@@ -900,7 +897,7 @@ function OrderView({
                       {open ? (
                         <div className={styles.stack}>
                           <Field
-                            label="Referencia Banorte"
+                            label="Referencia de la devolución"
                             hint="Opcional, pero ayuda a conciliar."
                             value={references[r.id] ?? ''}
                             onChange={(e) =>
@@ -913,7 +910,7 @@ function OrderView({
                               disabled={busy !== null}
                               onClick={() => void completeRefund(r.id)}
                             >
-                              {busy === r.id ? 'Cerrando' : 'Paso 2 · Marcar pagado en Banorte'}
+                              {busy === r.id ? 'Cerrando' : 'Paso 2 · Marcar como devuelto'}
                             </TicketButton>
                           </div>
                         </div>

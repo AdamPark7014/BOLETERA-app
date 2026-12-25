@@ -171,7 +171,7 @@ export function DetailPanel({
             <p className={styles.sheetText}>{row.nextStep}</p>
             {refund && canRefund ? (
               <Field
-                label="Referencia de Banorte"
+                label="Referencia de la devolución"
                 hint="Opcional. Ayuda a conciliar."
                 value={reference}
                 maxLength={80}
@@ -195,8 +195,8 @@ export function DetailPanel({
           {refund && canRefund && confirming ? (
             <>
               <p className={styles.confirmText} aria-live="polite">
-                ¿Ya devolviste {money(refund.amount, row.currency)} en el portal de Banorte? Se
-                marca como hecho y se avisa al comprador.
+                ¿Ya devolviste {money(refund.amount, row.currency)} (en efectivo o en el portal del
+                banco)? Se marca como hecho y se avisa al comprador.
               </p>
               <div className={styles.footActions}>
                 <TicketButton

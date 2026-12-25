@@ -598,7 +598,7 @@ export function readPendingRefunds(raw: unknown): { rows: ReviewRow[]; hasMore: 
       title: reasonText,
       detail: eventTitle,
       nextStep:
-        'Devuelve el dinero en el portal de Banorte y marca aquí el reembolso como hecho, con su referencia.',
+        'Devuelve el dinero (en efectivo o en el portal del banco) y marca aquí el reembolso como hecho.',
       currency,
       expected: null,
       settled: null,

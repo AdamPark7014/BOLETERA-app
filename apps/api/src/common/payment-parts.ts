@@ -48,6 +48,19 @@ export function readPaymentParts(posOps: unknown): PaymentPart[] {
   return [...byMethod].map(([method, amount]) => ({ method, amount }));
 }
 
+/**
+ * Cambio de boletos (`exchange` de taquilla): la caja solo cobra o devuelve la diferencia, así que el total de la venta
+ * nueva nunca entra como cobro. La marca `exchangeOf` la pone el servidor, no la pantalla.
+ */
+export function esCambioDeBoletos(posOps: unknown): boolean {
+  return typeof opsOf(posOps).exchangeOf === 'string';
+}
+
+/** Las órdenes anteriores a la marca (25-12-2026) solo lo dicen en su `clientSaleId`: sirve para no asentarles un cobro. */
+export function fueCambioDeBoletos(posOps: unknown): boolean {
+  return esCambioDeBoletos(posOps) || String(opsOf(posOps).clientSaleId ?? '').startsWith('exch-');
+}
+
 /** ¿Se pagó con dos o más métodos distintos (la cortesía no cuenta como método)? */
 export function isMixedPayment(parts: PaymentPart[]): boolean {
   return new Set(parts.filter((p) => p.method !== 'COMP').map((p) => p.method)).size >= 2;

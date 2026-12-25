@@ -12,6 +12,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import {
+  Currency,
   OrderStatus,
   PaymentGateway,
   PaymentMethod,
@@ -41,6 +42,7 @@ import QRCode from 'qrcode';
 import { AuditService } from '../../common/audit.service';
 import { isWebLikeChannel } from '../../common/sales-channel';
 import { withDbRetry } from '../../common/db-retry';
+import { esCambioDeBoletos } from '../../common/payment-parts';
 import { isKnownAffiliateRef, normalizeAffiliateRef } from '../../common/affiliate-ref';
 import { isDeferredMethod, paymentDeadline } from '../../common/payment-window';
 import { SAMPLE_LABEL, assertNotSample, isSample, sampleRefusal } from '../../common/sample-event';
@@ -1415,10 +1417,13 @@ export class OrdersService {
         userId,
         channel,
         totalAmount,
-        currency: String(event.currency),
+        currency: event.currency,
         paymentMethod: String(method),
-        gateway: String(providerGateway),
+        method: payMethodEnum,
+        gateway: providerGateway,
         externalId: capture.externalId ?? intent.intentId,
+        // Cortesía, total en cero o cambio de boletos: el total no entró y no hay qué devolver.
+        huboDinero: totalAmount > 0 && !esCambioDeBoletos(posOps),
         error: settlementError,
         ipAddress: dto.ipAddress,
       });
@@ -1536,17 +1541,23 @@ export class OrdersService {
     userId?: string;
     channel: unknown;
     totalAmount: number;
-    currency: string;
+    currency: Currency;
     paymentMethod: string;
-    gateway: string;
+    method: PaymentMethod;
+    gateway: PaymentGateway;
     externalId: string;
+    huboDinero: boolean;
     error: unknown;
     ipAddress?: string;
   }): Promise<void> {
     const unavailable = p.error instanceof SettlementUnavailableError ? p.error : null;
     const reason = unavailable?.reason ?? 'technical';
     const detail = p.error instanceof Error ? p.error.message : String(p.error);
-    let outcome: 'completed' | 'refund';
+    // Sin dinero no hay nada «por devolver»: la venta solo falló. Va con otra acción porque conciliación lee
+    // `order.settlement_failed` como «se cobró y faltan boletos».
+    const { huboDinero } = p;
+    const action = huboDinero ? 'order.settlement_failed' : 'order.issue_failed';
+    let outcome: 'completed' | 'refund' | 'failed';
     try {
       outcome = await withDbRetry(() =>
         this.prisma.$transaction(async (tx) => {
@@ -1556,21 +1567,54 @@ export class OrdersService {
             select: { status: true },
           });
           if (current?.status === OrderStatus.COMPLETED) return 'completed' as const;
-          await tx.order.updateMany({
+          const marcada = await tx.order.updateMany({
             where: {
               id: p.order.id,
-              status: { in: [OrderStatus.PENDING, OrderStatus.FAILED, OrderStatus.CANCELLED] },
+              status: {
+                in: huboDinero
+                  ? [OrderStatus.PENDING, OrderStatus.FAILED, OrderStatus.CANCELLED]
+                  : [OrderStatus.PENDING],
+              },
             },
-            data: { status: OrderStatus.PENDING_REFUND },
+            data: { status: huboDinero ? OrderStatus.PENDING_REFUND : OrderStatus.FAILED },
           });
-          // El dinero SÍ se capturó: el intent lo dice (nadie lo reintenta ni lo da por fallido).
+          // El dinero SÍ se capturó: se asienta con la orden, para que la devolución se pueda registrar.
+          if (
+            huboDinero &&
+            marcada.count &&
+            !(await tx.payment.findUnique({
+              where: { externalId: p.externalId },
+              select: { id: true },
+            }))
+          ) {
+            const cobro = await tx.payment.create({
+              data: {
+                gateway: p.gateway,
+                externalId: p.externalId,
+                status: PaymentStatus.COMPLETED,
+                amount: p.totalAmount,
+                currency: p.currency,
+                method: p.method,
+                processedAt: new Date(),
+                metadata: { source: 'settlement_failed', withoutTickets: true },
+              },
+            });
+            await tx.order.updateMany({
+              where: { id: p.order.id, paymentId: null },
+              data: { paymentId: cobro.id },
+            });
+          }
+          // El intent dice lo que pasó: con dinero, cobrado (nadie lo reintenta ni lo da por fallido).
           await tx.paymentIntent.update({
             where: { id: p.intentId },
-            data: { status: PaymentStatus.COMPLETED, externalId: p.externalId },
+            data: {
+              status: huboDinero ? PaymentStatus.COMPLETED : PaymentStatus.FAILED,
+              externalId: p.externalId,
+            },
           });
           await tx.auditEvent.create({
             data: {
-              action: 'order.settlement_failed',
+              action,
               entityType: 'Order',
               entityId: p.order.id,
               organizationId: p.organizationId,
@@ -1584,12 +1628,12 @@ export class OrdersService {
                 externalId: p.externalId,
                 reason: detail,
                 reasonCode: reason,
-                refundRequired: true,
+                refundRequired: huboDinero,
                 ...(unavailable?.detail ?? {}),
               },
             },
           });
-          return 'refund' as const;
+          return huboDinero ? ('refund' as const) : ('failed' as const);
         })
       );
     } catch (cleanup) {
@@ -1601,7 +1645,7 @@ export class OrdersService {
       );
       await this.audit
         .log({
-          action: 'order.settlement_failed',
+          action,
           entityType: 'Order',
           entityId: p.order.id,
           organizationId: p.organizationId,
@@ -1612,7 +1656,7 @@ export class OrdersService {
             externalId: p.externalId,
             reason: detail,
             reasonCode: reason,
-            refundRequired: true,
+            refundRequired: huboDinero,
           },
           ipAddress: p.ipAddress,
         })
@@ -1620,6 +1664,7 @@ export class OrdersService {
       throw p.error;
     }
     if (outcome === 'completed') return;
+    if (outcome === 'failed') throw orderFailedConflict(p.order.publicId);
     throw refundRequiredConflict({
       publicId: p.order.publicId,
       totalAmount: p.totalAmount,

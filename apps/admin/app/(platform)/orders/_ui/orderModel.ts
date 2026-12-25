@@ -91,7 +91,7 @@ export const REFUND_STATUS: Record<string, RefundStatusMeta> = {
   PENDING: {
     label: 'Pendiente de cerrar',
     tone: 'danger',
-    hint: 'Solicitado en el sistema. Falta ejecutarlo en el portal de pagos y marcarlo aquí.',
+    hint: 'Solicitado en el sistema. Falta devolver el dinero y marcarlo aquí.',
   },
   COMPLETED: { label: 'Completado', tone: 'ok', hint: 'Dinero devuelto y confirmado.' },
   FAILED: { label: 'Fallido', tone: 'danger', hint: 'No se pudo devolver. Hay que reintentarlo.' },
@@ -301,7 +301,7 @@ export function buildOrderTimeline(order: OrderTimelineInput): TimelineStep[] {
       detail: !anyRefund
         ? 'Todavía no se ha solicitado'
         : open.length
-          ? `${open.length} sin cerrar en Banorte`
+          ? `${open.length} sin cerrar`
           : `${completed.length} completado(s)`,
       state: !anyRefund
         ? 'pending'

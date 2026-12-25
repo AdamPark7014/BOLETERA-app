@@ -318,7 +318,7 @@ function QueueView({
                     </Link>
                   ) : null}
                   <Field
-                    label="Referencia Banorte"
+                    label="Referencia de la devolución"
                     hint="Opcional, pero ayuda a conciliar."
                     value={references[refund.id] ?? ''}
                     onChange={(e) =>
