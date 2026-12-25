@@ -12,8 +12,16 @@ import { barraDeSeleccion, elegirUnAsiento, esperarPlano } from './plano';
 type EnLista = { slug: string; title: string; series?: { id: string } | null };
 type Detalle = { slug: string; title: string; seatMap?: unknown; dates?: { slug: string }[] };
 
+/** El API limita las peticiones por IP; si toca el tope (429), se espera a que se libere y se pide otra vez. */
+async function pedir(request: APIRequestContext, url: string) {
+  const r = await request.get(url);
+  if (r.status() !== 429) return r;
+  await new Promise((listo) => setTimeout(listo, 61_000));
+  return request.get(url);
+}
+
 async function detalle(request: APIRequestContext, slug: string): Promise<Detalle | null> {
-  const r = await request.get(`${API_URL}/discovery/events/${encodeURIComponent(slug)}`);
+  const r = await pedir(request, `${API_URL}/discovery/events/${encodeURIComponent(slug)}`);
   return r.ok() ? ((await r.json()) as Detalle) : null;
 }
 
@@ -24,7 +32,8 @@ async function eventoDeVariasFechas(
   const porSerie = new Map<string, EnLista[]>();
   let cursor = '';
   for (let pagina = 0; pagina < 4; pagina += 1) {
-    const r = await request.get(
+    const r = await pedir(
+      request,
       `${API_URL}/discovery/events?limit=100${cursor ? `&cursor=${cursor}` : ''}`
     );
     expect(r.ok(), `el API no dio la cartelera (${r.status()})`).toBe(true);
@@ -73,6 +82,8 @@ test('portada → buscar → evento → fecha → zona → asiento → resumen, 
   page,
   request,
 }) => {
+  // Con margen para esperar el cupo del API si está agotado.
+  test.setTimeout(400_000);
   const destino = await eventoDeVariasFechas(request);
   test.skip(!destino, 'No hay un evento con varias fechas y plano en estos datos.');
   const errores: string[] = [];
@@ -158,18 +169,27 @@ test('ningún enlace muerto en la portada', async ({ page, request }) => {
   expect(sinDestino, 'anclas que no existen en la portada').toEqual([]);
   expect(rutas.size, 'la portada casi no tiene enlaces').toBeGreaterThan(10);
 
-  const muertos: string[] = [];
+  const fallo = async (ruta: string): Promise<string | null> => {
+    const r = await request.get(`${WEB_URL}${ruta}`, { timeout: 120_000 });
+    // Next puede contestar 200 y pintar la página de «no encontrada»: su marca la delata.
+    const muerta = !r.ok() || (await r.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404');
+    return muerta ? `${r.status()} ${ruta}` : null;
+  };
   const lista = [...rutas];
+  const sospechosas: string[] = [];
   for (let i = 0; i < lista.length; i += 4) {
-    await Promise.all(
-      lista.slice(i, i + 4).map(async (ruta) => {
-        const r = await request.get(`${WEB_URL}${ruta}`, { timeout: 120_000 });
-        // Next puede contestar 200 y pintar la página de «no encontrada»: su marca la delata.
-        if (!r.ok() || (await r.text()).includes('NEXT_HTTP_ERROR_FALLBACK;404')) {
-          muertos.push(`${r.status()} ${ruta}`);
-        }
-      })
-    );
+    const lote = lista.slice(i, i + 4);
+    const fallos = await Promise.all(lote.map(fallo));
+    sospechosas.push(...lote.filter((_, j) => fallos[j]));
+  }
+  // El API limita las peticiones por IP (10 por segundo, 120 por minuto) y entonces la página sale como
+  // «no encontrada». Lo que falló se pide otra vez, ya con el cupo libre y sin prisa, antes de darlo por muerto.
+  const muertos: string[] = [];
+  if (sospechosas.length > 0) await page.waitForTimeout(61_000);
+  for (const ruta of sospechosas) {
+    const sigue = await fallo(ruta);
+    if (sigue) muertos.push(sigue);
+    await page.waitForTimeout(600);
   }
   test.info().annotations.push({ type: 'enlaces', description: `${lista.length} revisados` });
   expect(muertos).toEqual([]);

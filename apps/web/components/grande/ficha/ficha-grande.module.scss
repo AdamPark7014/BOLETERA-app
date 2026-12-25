@@ -14,6 +14,16 @@
 // El bloque de compra ya no va pegado a la portada (van las pestañas y las fechas): no se encima hacia arriba.
 section.suelto {
   margin-top: clamp(44px, 5vw, 80px);
+
+  // «Ver las N zonas» traía ancho 100 % más margen y en el teléfono quedaba cortado.
+  > button {
+    justify-self: stretch;
+    width: auto;
+  }
+}
+
+.unaLinea {
+  white-space: nowrap;
 }
 
 .cab {
@@ -106,9 +116,9 @@ section.suelto {
   ul {
     display: flex;
     gap: 4px;
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 0 clamp(12px, 2.4vw, 36px);
+    margin: 0;
+    // El texto de la primera pestaña arranca donde arranca el contenido; la fila se desliza hasta la orilla.
+    padding: 0 max(8px, calc((100% - var(--tv-wrap)) / 2 - 12px));
     list-style: none;
     overflow-x: auto;
     scrollbar-width: none;

@@ -655,7 +655,7 @@ export function EventFicha(p: EventFichaProps) {
                       {render3d ? null : (
                         <button
                           type="button"
-                          className={f.ver3d}
+                          className={grande ? `${f.ver3d} ${g.unaLinea}` : f.ver3d}
                           onClick={() => onComprar(null, true)}
                         >
                           <Icono nombre="cubo3d" tam={18} />
