@@ -32,6 +32,7 @@ export const COURTESY_MAX_QUANTITY = 10;
 
 export { isRealBuyerEmail } from '../../common/buyer-email';
 import { isRealBuyerEmail } from '../../common/buyer-email';
+import { assertNotSample } from '../../common/sample-event';
 
 export function maskRecipient(email: string): string {
   const [user, domain] = email.split('@');
@@ -97,9 +98,10 @@ export class BuyerOutreachService {
     }
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
-      select: { id: true, title: true, slug: true },
+      select: { id: true, title: true, slug: true, esMuestra: true },
     });
     if (!event) throw new NotFoundException('Evento no encontrado');
+    assertNotSample(event, 'notice');
     const to = await this.recipients(eventId);
     const preview = {
       eventTitle: event.title,

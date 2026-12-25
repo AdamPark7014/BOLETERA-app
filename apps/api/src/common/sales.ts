@@ -1,4 +1,5 @@
 import { OrderStatus, Prisma, RefundStatus, SalesChannel } from '@prisma/client';
+import { REAL_EVENT } from './sample-event';
 
 /**
  * Regla única de ventas (20-12-2026). Antes cada pantalla contaba distinto: unas solo COMPLETED y otras
@@ -191,6 +192,7 @@ export function settlementRefundWhere(
       ...(eventId ? { eventId } : {}),
       status: SETTLEMENT_ORDERS,
       channel: SETTLEMENT_CHANNELS,
+      event: REAL_EVENT,
     },
   };
 }

@@ -5,6 +5,7 @@ import { isRealBuyerEmail } from '../../common/buyer-email';
 import { isPublicCatalogEvent } from '../../common/event-visibility';
 import { NotificationService } from '../notification/notification.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { assertNotSample } from '../../common/sample-event';
 
 export const SALE_ALERTS_LIMIT = 200;
 
@@ -153,9 +154,11 @@ export class SaleAlertsService {
         status: true,
         salesStartAt: true,
         salesEndAt: true,
+        esMuestra: true,
       },
     });
     if (!event) throw new NotFoundException('Evento no encontrado');
+    assertNotSample(event, 'notice');
     const waiting = await this.prisma.saleAlert.findMany({
       where: { eventId, notifiedAt: null },
       select: { id: true, user: { select: { email: true, active: true } } },

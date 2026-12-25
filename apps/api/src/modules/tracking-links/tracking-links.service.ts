@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { readAnalyticsMeta } from '../metrics/event-analytics.service';
 import type { AnalyticsTrackingLink } from '../metrics/event-analytics.types';
 import { parseMetricsRange } from '../metrics/metrics.helpers';
+import { REAL_EVENT } from '../../common/sample-event';
 
 const CLICK_TTL_SEC = 90 * 24 * 60 * 60;
 
@@ -197,6 +198,7 @@ export class TrackingLinksService {
         eventId,
         organizationId,
         status: SOLD_ORDERS,
+        event: REAL_EVENT,
         ...soldAtWhere({ gte: range.from, lte: range.to }),
       },
       select: {

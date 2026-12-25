@@ -613,9 +613,11 @@ export class EventSeriesService {
     const organizationId = this.requireOrg(orgId);
     const series = await this.prisma.eventSeries.findFirst({
       where: { id: seriesId, organizationId },
-      include: { events: { select: { startsAt: true, seriesOrder: true } } },
+      include: { events: { select: { startsAt: true, seriesOrder: true, esMuestra: true } } },
     });
     if (!series) throw new NotFoundException('Serie no encontrada');
+    // Las fechas nuevas de una serie de muestra también son muestra.
+    const esMuestra = series.events.some((e) => e.esMuestra);
     const rule = storedRule(series.recurrence);
     const template = storedTemplate(series.template);
     if (!rule || !template) {
@@ -681,6 +683,7 @@ export class EventSeriesService {
         for (const [i, item] of annotated.entries()) {
           const created = await tx.event.create({
             data: {
+              esMuestra,
               title: series.name,
               description: template.description ?? series.description ?? series.name,
               slug: `${slugBase(series.name)}-${item.localDate}-${Date.now().toString(36)}${i}`,

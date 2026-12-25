@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ticketTypeLabel } from '../../common/buyer-types';
+import { SAMPLE_LABEL, isSample } from '../../common/sample-event';
 import { eventTimeZone } from '@boletera/shared';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
@@ -65,6 +66,8 @@ export type TicketPdfOptions = {
   event?: Partial<EventContext>;
   totalAmount?: unknown;
   currency?: string;
+  /** Evento de muestra: cada página lleva la leyenda «Muestra, no válido» cruzada. */
+  sample?: boolean;
 };
 
 /** Medidas del documento. A4 en puntos (72 pt = 1 pulgada). */
@@ -121,6 +124,7 @@ export class TicketPdfService {
       // Un boleto por página: se recorta, se reparte y se escanea de uno en uno.
       if (i > 0) doc.addPage();
       await this.drawTicketPage(doc, tickets[i], i, tickets.length, context, opts);
+      if (context.sample) this.drawSampleMark(doc);
     }
 
     doc.end();
@@ -141,8 +145,10 @@ export class TicketPdfService {
     totalAmount: unknown;
     currency: string;
     offerByTicketCode: Map<string, string>;
+    sample: boolean;
   }> {
     const provided = opts.event ?? {};
+    let sample = opts.sample === true;
     const offerByTicketCode = new Map<string, string>();
     const needsLookup = !provided.venueName || !provided.startsAt;
 
@@ -161,7 +167,7 @@ export class TicketPdfService {
     let totalAmount = opts.totalAmount;
     let currency = opts.currency ?? 'MXN';
 
-    if (!needsLookup) return { event, totalAmount, currency, offerByTicketCode };
+    if (!needsLookup) return { event, totalAmount, currency, offerByTicketCode, sample };
 
     try {
       const order = await this.prisma.order.findUnique({
@@ -172,6 +178,7 @@ export class TicketPdfService {
         },
       });
       if (order) {
+        sample = sample || isSample(order.event);
         event = {
           title: order.event?.title ?? opts.eventTitle,
           startsAt: order.event?.startsAt ?? null,
@@ -199,7 +206,27 @@ export class TicketPdfService {
       );
     }
 
-    return { event, totalAmount, currency, offerByTicketCode };
+    return { event, totalAmount, currency, offerByTicketCode, sample };
+  }
+
+  /** Sello cruzado sobre el boleto de muestra: se ve igual impreso en blanco y negro. */
+  private drawSampleMark(doc: PDFKit.PDFDocument) {
+    const text = SAMPLE_LABEL.toUpperCase();
+    const x = doc.page.width / 2;
+    const y = MARGIN + 58 + 150;
+    doc.save();
+    doc.rotate(-22, { origin: [x, y] });
+    doc.font('Helvetica-Bold').fontSize(38);
+    const w = doc.widthOfString(text);
+    doc
+      .rect(x - w / 2 - 16, y - 30, w + 32, 58)
+      .fillOpacity(0.92)
+      .fill('#ffffff');
+    doc
+      .fillOpacity(1)
+      .fillColor('#b3141b')
+      .text(text, x - w / 2, y - 14, { lineBreak: false });
+    doc.restore();
   }
 
   /**

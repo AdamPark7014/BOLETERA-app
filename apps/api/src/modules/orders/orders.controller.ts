@@ -218,7 +218,13 @@ export class OrdersController {
     @Request() req: OptionalAuthRequest,
     @Query('accessToken') accessToken?: string
   ) {
-    if (!this.payments.isBuyerDemoConfirmAvailable()) throw new NotFoundException();
+    // La muestra se paga con esta confirmación en cualquier entorno; lo real, solo con la pasarela en demo.
+    if (
+      !this.payments.isBuyerDemoConfirmAvailable() &&
+      !(await this.payments.isSampleOrder(publicId))
+    ) {
+      throw new NotFoundException();
+    }
     if (!req.user?.sub && !accessToken?.trim()) {
       throw new UnauthorizedException('Inicia sesión o abre la orden desde el enlace del correo.');
     }

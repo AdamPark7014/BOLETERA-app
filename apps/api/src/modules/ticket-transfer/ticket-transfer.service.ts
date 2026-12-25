@@ -12,6 +12,7 @@ import { deadlinesFromSettings } from '../notification/refund-policy';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
 import { NotificationService } from '../notification/notification.service';
+import { assertNotSample } from '../../common/sample-event';
 
 /**
  * Titular actual del boleto: quien recibió la última transferencia aceptada o, si
@@ -72,6 +73,7 @@ export class TicketTransferService {
             transferAllowed: true,
             nonTransferable: true,
             organizationId: true,
+            esMuestra: true,
           },
         },
         orderItem: { include: { order: { select: { userId: true } } } },
@@ -79,6 +81,7 @@ export class TicketTransferService {
     });
 
     if (!ticket) throw new NotFoundException('Ticket not found');
+    assertNotSample(ticket.event, 'transfer');
     if (ticket.status !== TicketStatus.SOLD) {
       throw new BadRequestException('Solo se pueden transferir boletos activos');
     }

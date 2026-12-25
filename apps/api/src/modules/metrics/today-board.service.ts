@@ -9,6 +9,7 @@ import {
   sumOrderRefunds,
 } from '../../common/sales';
 import { PrismaService } from '../prisma/prisma.service';
+import { REAL_EVENT } from '../../common/sample-event';
 
 const HOUR_MS = 60 * 60 * 1000;
 /** Un pago que sigue «pendiente» después de esto ya no es un cliente pagando: es algo que revisar. */
@@ -81,7 +82,7 @@ export class TodayBoardService {
     const todayStart = mexicoDayStart(now);
     const yesterdayStart = new Date(todayStart.getTime() - 24 * HOUR_MS);
     const sameTimeYesterday = new Date(now.getTime() - 24 * HOUR_MS);
-    const scope = { organizationId, ...(eventId ? { eventId } : {}) };
+    const scope = { organizationId, ...(eventId ? { eventId } : {}), event: REAL_EVENT };
 
     const [orders, pending] = await Promise.all([
       this.prisma.order.findMany({
@@ -152,7 +153,7 @@ export class TodayBoardService {
 
   /** «Por atender»: lo que alguien del equipo tiene que mover. */
   async pending(organizationId: string, eventId?: string, now = new Date()) {
-    const order = { organizationId, ...(eventId ? { eventId } : {}) };
+    const order = { organizationId, ...(eventId ? { eventId } : {}), event: REAL_EVENT };
     const [refundRequests, paidNotIssued, disputes, stuckPayments] = await Promise.all([
       this.prisma.refund.count({ where: { status: 'PENDING', order } }),
       // El dinero entró pero no se pudo emitir: hay que devolverlo.

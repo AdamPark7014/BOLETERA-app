@@ -405,7 +405,11 @@ export class NotificationService implements OnModuleInit {
   private async add(
     payload: NotificationJob,
     owner: OutboxOwner = {}
-  ): Promise<'queued' | 'outbox'> {
+  ): Promise<'queued' | 'outbox' | 'skipped'> {
+    if (await this.isSampleNotice(payload)) {
+      this.logger.log(`Aviso ${payload.type} de un evento de muestra: no se manda`);
+      return 'skipped';
+    }
     try {
       await this.enqueue(payload);
       return 'queued';
@@ -413,6 +417,26 @@ export class NotificationService implements OnModuleInit {
       if (!OUTBOX_KINDS.has(payload.type)) throw error;
       return this.saveInOutbox(payload, owner, error);
     }
+  }
+
+  /**
+   * Evento de muestra (common/sample-event): ni confirmación ni avisos. Se mira en la base por la orden o el evento del
+   * aviso, así que cubre a quien lo pida. Si la consulta falla, el aviso sigue su camino de siempre.
+   */
+  private async isSampleNotice(payload: NotificationJob): Promise<boolean> {
+    try {
+      if ('eventId' in payload && payload.eventId) {
+        const where = { id: payload.eventId, esMuestra: true };
+        return (await this.prisma.event.count({ where })) > 0;
+      }
+      if ('orderId' in payload && payload.orderId) {
+        const where = { id: payload.orderId, event: { esMuestra: true } };
+        return (await this.prisma.order.count({ where })) > 0;
+      }
+    } catch {
+      return false;
+    }
+    return false;
   }
 
   private async saveInOutbox(

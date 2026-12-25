@@ -363,7 +363,12 @@ describe('Promotor por evento · servicio', () => {
     const r = await svc.summary({ sub: 'a1', role: 'ADMIN', organizationId: 'org1' }, 'ev1');
     expect(m.refund.findMany.mock.calls[0][0].where).toEqual({
       status: 'COMPLETED',
-      order: { status: SOLD, channel: { notIn: ['COURTESY', 'RESALE'] }, eventId: 'ev1' },
+      order: {
+        status: SOLD,
+        channel: { notIn: ['COURTESY', 'RESALE'] },
+        event: { esMuestra: false },
+        eventId: 'ev1',
+      },
     });
     // Se devolvieron $580 al público, de los cuales $500 eran boleto: el cargo y el IVA nunca fueron del promotor.
     expect(r).toMatchObject({

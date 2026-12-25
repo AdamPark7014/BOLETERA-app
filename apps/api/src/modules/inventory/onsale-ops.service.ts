@@ -3,6 +3,7 @@ import { HoldStatus, OrderStatus, Prisma } from '@prisma/client';
 import { RedisService } from '../../common/redis.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { WaitingRoomConfig, WaitingRoomService } from './waiting-room.service';
+import { REAL_EVENT } from '../../common/sample-event';
 
 export type OnsaleOpsSnapshot = {
   eventId: string;
@@ -63,7 +64,7 @@ export class OnsaleOpsService {
         },
       }),
       this.prisma.order.findMany({
-        where: { eventId, createdAt: { gte: since } },
+        where: { eventId, createdAt: { gte: since }, event: REAL_EVENT },
         select: {
           status: true,
           totalAmount: true,

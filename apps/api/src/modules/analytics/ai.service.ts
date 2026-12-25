@@ -35,6 +35,7 @@ import {
   type SaleRow,
   type UpcomingEventSignal,
 } from './ai-insights';
+import { REAL_EVENT } from '../../common/sample-event';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 366;
@@ -166,6 +167,7 @@ export class AiService {
       where: {
         organizationId,
         status: { in: SOLD_STATUSES },
+        event: REAL_EVENT,
         ...(eventId ? { eventId } : {}),
         OR: [
           { completedAt: { gte: range.from, lte: range.to } },
@@ -207,7 +209,7 @@ export class AiService {
       where: {
         status: RefundStatus.COMPLETED,
         processedAt: { gte: range.from, lte: range.to },
-        order: { organizationId, ...(eventId ? { eventId } : {}) },
+        order: { organizationId, ...(eventId ? { eventId } : {}), event: REAL_EVENT },
       },
       select: { amount: true, processedAt: true },
     });
@@ -386,6 +388,7 @@ export class AiService {
             organizationId,
             userId: { in: userIds },
             status: { in: SOLD_STATUSES },
+            event: REAL_EVENT,
             ...(query.eventId ? { eventId: query.eventId } : {}),
             OR: [
               { completedAt: { lte: range.to } },
@@ -426,7 +429,7 @@ export class AiService {
   /** Serie diaria de boletos del evento desde la primera venta hasta hoy (o su inicio). */
   private async eventPace(eventId: string, startsAt: Date, now: Date) {
     const orders = await this.prisma.order.findMany({
-      where: { eventId, status: { in: SOLD_STATUSES } },
+      where: { eventId, status: { in: SOLD_STATUSES }, event: REAL_EVENT },
       select: {
         totalAmount: true,
         completedAt: true,

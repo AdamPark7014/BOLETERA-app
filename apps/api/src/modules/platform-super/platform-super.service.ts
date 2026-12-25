@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { OrgType, Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { REAL_EVENT } from '../../common/sample-event';
 
 const DEFAULT_SEARCH_LIMIT = 5;
 const MAX_SEARCH_LIMIT = 20;
@@ -82,9 +83,9 @@ export class PlatformSuperService {
         _count: { role: true },
       }),
       this.prisma.event.count(),
-      this.prisma.order.count(),
+      this.prisma.order.count({ where: { event: REAL_EVENT } }),
       this.prisma.venue.count(),
-      this.prisma.order.count({ where: { createdAt: { gte: today } } }),
+      this.prisma.order.count({ where: { createdAt: { gte: today }, event: REAL_EVENT } }),
       this.prisma.payment.count({ where: { status: 'FAILED' } }),
       this.prisma.refund.count({ where: { status: 'PENDING' } }),
     ]);

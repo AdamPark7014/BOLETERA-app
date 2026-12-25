@@ -44,6 +44,7 @@ import {
   sumOrderCommission,
   sumOrderRevenue,
 } from './metrics.helpers';
+import { REAL_EVENT } from '../../common/sample-event';
 
 type RangeParams = {
   organizationId: string;
@@ -77,6 +78,7 @@ export class MetricsService {
       organizationId: orgId,
       ...(eventId ? { eventId } : {}),
       ...soldAtWhere({ gte: range.from, lte: range.to }),
+      event: REAL_EVENT,
     };
   }
 
@@ -440,7 +442,7 @@ export class MetricsService {
         this.prisma.refund.count({
           where: {
             requestedAt: { gte: range.from, lte: range.to },
-            order: { organizationId: params.organizationId },
+            order: { organizationId: params.organizationId, event: REAL_EVENT },
           },
         }),
         this.soldOrders(params.organizationId, range.from, range.to, params.eventId),
@@ -530,6 +532,7 @@ export class MetricsService {
           event: {
             organizationId: params.organizationId,
             ...(params.eventId ? { id: params.eventId } : {}),
+            esMuestra: false,
           },
           status: 'SOLD',
         },
@@ -1007,7 +1010,7 @@ export class MetricsService {
       const refunds = await this.prisma.refund.findMany({
         where: {
           requestedAt: { gte: range.from, lte: range.to },
-          order: { organizationId: params.organizationId },
+          order: { organizationId: params.organizationId, event: REAL_EVENT },
         },
         select: { requestedAt: true, amount: true },
       });

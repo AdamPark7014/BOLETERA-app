@@ -226,6 +226,8 @@ describe('reembolsos de una liquidación', () => {
         organizationId: 'org',
         status: SETTLEMENT_ORDERS,
         channel: SETTLEMENT_CHANNELS,
+        // La muestra no es dinero.
+        event: { esMuestra: false },
       },
     });
     expect(settlementRefundWhere('org', period, 'e1').order).toMatchObject({ eventId: 'e1' });

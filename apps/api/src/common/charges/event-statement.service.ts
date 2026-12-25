@@ -5,6 +5,7 @@ import { salesChannelLabel } from '../sales';
 import { CONCEPT_LABELS } from './charge-defaults';
 import { round2 } from './compute-charges';
 import { promoterCommission, type FrozenChargeLine } from './freeze-lines';
+import { REAL_EVENT } from '../sample-event';
 
 /** Retención para contracargos: 5 % del neto, 90 días después del evento (DICE retiene hasta 5 % por 6 meses). */
 export const RESERVE_RATE = 0.05;
@@ -75,7 +76,8 @@ export class EventStatementService {
     }
 
     const orders = await this.prisma.order.findMany({
-      where: { eventId, status: { in: [...SOLD] } },
+      // La muestra no es venta: su estado de cuenta sale en cero.
+      where: { eventId, status: { in: [...SOLD] }, event: REAL_EVENT },
       select: {
         id: true,
         channel: true,

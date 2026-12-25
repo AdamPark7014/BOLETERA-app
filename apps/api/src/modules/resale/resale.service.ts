@@ -22,6 +22,7 @@ import { currentHolderId } from '../ticket-transfer/ticket-transfer.service';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { resolveChargeRules } from '../../common/charges/compute-charges';
 import { resaleSellerFee } from '../../common/charges/resale-cap';
+import { assertNotSample } from '../../common/sample-event';
 
 @Injectable()
 export class ResaleService {
@@ -143,11 +144,14 @@ export class ResaleService {
         id: string;
         organizationId?: string;
         allowResale: boolean;
+        esMuestra?: boolean;
         organization: { resaleCommission: number | null; settings: unknown };
       };
     },
     data: { askingPrice: number; currency: string; sellerId: string; sellerName: string }
   ) {
+    // Un boleto de muestra no vale: ni se publica en reventa.
+    assertNotSample(ticket.event, 'transfer');
     if (ticket.status !== 'SOLD') {
       throw new BadRequestException('Solo se puede revender un boleto vendido y sin usar');
     }

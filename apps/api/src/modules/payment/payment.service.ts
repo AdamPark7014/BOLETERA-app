@@ -35,6 +35,12 @@ import { generateTicketCode } from '@boletera/crypto';
 import { AuditService } from '../../common/audit.service';
 import { DB_RETRY_ATTEMPTS, isRetryableDbConflict, withDbRetry } from '../../common/db-retry';
 import { paymentDeadline } from '../../common/payment-window';
+import {
+  SAMPLE_PAYMENT_SOURCE,
+  assertNotSample,
+  isSample,
+  sampleRefusal,
+} from '../../common/sample-event';
 import { makeOrderItemPicker } from '../../common/order-item-picker';
 import {
   deadlinesFromSettings,
@@ -438,6 +444,7 @@ export class PaymentService {
       include: { event: true },
     });
     if (!order) throw new BadRequestException('Order not found');
+    assertNotSample(order.event, 'payment');
     if (order.status !== OrderStatus.PENDING) {
       throw new BadRequestException('Order must be PENDING');
     }
@@ -640,7 +647,10 @@ export class PaymentService {
     chargeId: string,
     publicId: string
   ): Promise<{ publicId: string; status: string }> {
-    if (!this.isBuyerDemoConfirmAvailable()) throw new NotFoundException();
+    // La muestra se paga con la confirmación de demostración en cualquier entorno.
+    if (!this.isBuyerDemoConfirmAvailable()) {
+      return this.confirmSamplePurchase(chargeId, publicId);
+    }
     await this.confirmBanortePayment({
       orderId: chargeId,
       externalId: `banorte_demo_${publicId}`,
@@ -654,6 +664,44 @@ export class PaymentService {
     if (order) return { publicId, status: order.status };
     const external = await this.findExternalCharge(chargeId);
     return { publicId, status: external?.charge.status ?? OrderStatus.COMPLETED };
+  }
+
+  /** ¿La orden es de un evento de muestra? */
+  async isSampleOrder(publicId: string): Promise<boolean> {
+    const order = await this.prisma.order.findUnique({
+      where: { publicId },
+      select: { event: { select: { esMuestra: true } } },
+    });
+    return isSample(order?.event);
+  }
+
+  /** Confirma la compra de un evento de muestra aunque la pasarela demo esté apagada; cualquier otra cosa, 404. */
+  private async confirmSamplePurchase(
+    orderId: string,
+    publicId: string
+  ): Promise<{ publicId: string; status: string }> {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        status: true,
+        totalAmount: true,
+        currency: true,
+        event: { select: { esMuestra: true } },
+      },
+    });
+    if (!order || !isSample(order.event)) throw new NotFoundException();
+    if (order.status !== OrderStatus.COMPLETED) {
+      await this.completeOrder(orderId, `muestra_demo_${publicId}`, {
+        amount: Number(order.totalAmount),
+        currency: order.currency,
+        source: SAMPLE_PAYMENT_SOURCE,
+      });
+    }
+    const done = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { status: true },
+    });
+    return { publicId, status: done?.status ?? OrderStatus.COMPLETED };
   }
 
   // ==================== COBROS QUE NO SON ÓRDENES (membresías) ==============
@@ -1052,6 +1100,7 @@ export class PaymentService {
       gateway?: PaymentGateway;
     } = {}
   ) {
+    let sample = false;
     const result = await withDbRetry(
       () =>
         this.prisma.$transaction(async (tx) => {
@@ -1065,6 +1114,10 @@ export class PaymentService {
             include: { items: { include: { offer: true } }, event: true },
           });
           if (!order) throw new NotFoundException('Order not found');
+          // Muestra: solo la confirmación de demostración completa la orden. Ningún aviso de pasarela, conciliación ni
+          // confirmación manual, aunque el cobro real esté encendido.
+          sample = isSample(order.event);
+          if (sample && settlement.source !== SAMPLE_PAYMENT_SOURCE) throw sampleRefusal('payment');
           if (order.status === OrderStatus.COMPLETED) {
             const paid = await tx.payment.findFirst({ where: { id: order.paymentId ?? '' } });
             // Otra venta de la misma orden también se cobró (p. ej. tras un reintento con otra
@@ -1526,6 +1579,8 @@ export class PaymentService {
 
     // Reintento idempotente del IPN: no se reenvía la confirmación al comprador.
     if (result.alreadyCompleted) return result;
+    // Muestra: ni correo, ni uso de promoción, ni saldo de lealtad.
+    if (sample) return result;
 
     // El cobro ya está confirmado y cerrado: un fallo al avisar al comprador no puede
     // devolver 5xx al banco (reintentaría el IPN y ya no encontraría qué avisar). Si la
@@ -1606,12 +1661,14 @@ export class PaymentService {
         include: {
           payment: true,
           refunds: { select: { id: true, amount: true, status: true } },
+          event: { select: { esMuestra: true } },
         },
       });
       if (!order?.payment) throw new BadRequestException('No payment found');
       if (data.organizationId && order.organizationId !== data.organizationId) {
         throw new ForbiddenException('Organization access denied');
       }
+      assertNotSample(order.event, 'refund');
 
       if (idempotencyKey) {
         const seen = await tx.auditEvent.findFirst({
@@ -2011,13 +2068,18 @@ export class PaymentService {
       await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${data.orderId} FOR UPDATE`;
       const order = await tx.order.findUnique({
         where: { id: data.orderId },
-        include: { payment: true, refunds: { select: { amount: true, status: true } } },
+        include: {
+          payment: true,
+          refunds: { select: { amount: true, status: true } },
+          event: { select: { esMuestra: true } },
+        },
       });
       if (!order) throw new NotFoundException('Order not found');
       // Mismo 404 que "no existe": no se confirma la existencia de órdenes ajenas.
       if (data.organizationId && order.organizationId !== data.organizationId) {
         throw new NotFoundException('Order not found');
       }
+      assertNotSample(order.event, 'refund');
       if (!order.payment) {
         throw new BadRequestException('La orden no tiene cobro asentado: no hay nada que devolver');
       }
@@ -2679,9 +2741,26 @@ export class PaymentService {
     if (!id || id.length > 128) return config;
     const event = await this.prisma.event.findUnique({
       where: { id },
-      select: { organizationId: true, organization: { select: { settings: true } } },
+      select: {
+        organizationId: true,
+        esMuestra: true,
+        organization: { select: { settings: true } },
+      },
     });
     if (!event) return config;
+    // Muestra: solo tarjeta de demostración, sin importar qué pasarela esté encendida.
+    if (isSample(event)) {
+      return {
+        ...config,
+        demo: true,
+        mode: 'demo' as const,
+        productionReady: false,
+        methods: ['CARD'],
+        settlement: 'Evento de muestra: no hay cobro',
+        buyerNote: 'Evento de muestra: el pago es de demostración, no se hace ningún cargo.',
+        accountClabeMasked: null,
+      };
+    }
     const account = (await this.gateways?.accountForSale(event.organizationId)) ?? null;
     const methods = chargeableMethods(offeredCheckoutMethods(event.organization.settings), {
       // En producción Banorte no acepta el modo demo: sin llaves no cobra.

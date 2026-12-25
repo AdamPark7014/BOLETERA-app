@@ -22,6 +22,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { paymentSplit } from '../../common/payment-parts';
 import { NotificationService } from '../notification/notification.service';
 import { PaymentService, SETTLEMENT_TOLERANCE } from '../payment/payment.service';
+import { REAL_EVENT, REAL_ORDER_SQL } from '../../common/sample-event';
 
 /** Subdominios que nunca puede tomar una organización (son de la plataforma). */
 const RESERVED_SUBDOMAINS = new Set([
@@ -134,14 +135,14 @@ export class AdminService {
     const [ordersToday, activeEvents, activeHolds, dailyRevenue, fraudFlags, totalUsers] =
       await Promise.all([
         this.prisma.order.count({
-          where: { organizationId: orgId, ...soldToday, status: SOLD_ORDERS },
+          where: { organizationId: orgId, ...soldToday, status: SOLD_ORDERS, event: REAL_EVENT },
         }),
         this.prisma.event.count({ where: { organizationId: orgId, status: 'SCHEDULED' } }),
         this.prisma.ticket.count({
-          where: { event: { organizationId: orgId }, status: 'HELD' },
+          where: { event: { organizationId: orgId, esMuestra: false }, status: 'HELD' },
         }),
         this.prisma.order.aggregate({
-          where: { organizationId: orgId, status: SOLD_ORDERS, ...soldToday },
+          where: { organizationId: orgId, status: SOLD_ORDERS, ...soldToday, event: REAL_EVENT },
           _sum: { totalAmount: true },
         }),
         this.prisma.fraudFlag.count({
@@ -152,7 +153,7 @@ export class AdminService {
 
     const channelBreakdown = await this.prisma.order.groupBy({
       by: ['channel'],
-      where: { organizationId: orgId, status: SOLD_ORDERS, ...soldToday },
+      where: { organizationId: orgId, status: SOLD_ORDERS, ...soldToday, event: REAL_EVENT },
       _sum: { totalAmount: true },
       _count: true,
     });
@@ -190,7 +191,7 @@ export class AdminService {
       this.prisma.venue.count({ where: { organizationId: orgId } }),
       this.salesReport(orgId),
       this.prisma.order.findMany({
-        where: { organizationId: orgId },
+        where: { organizationId: orgId, event: REAL_EVENT },
         orderBy: { createdAt: 'desc' },
         take: 8,
         select: {
@@ -933,7 +934,7 @@ export class AdminService {
     const [byChannel, payouts] = await Promise.all([
       this.prisma.order.groupBy({
         by: ['channel', 'currency'],
-        where: { organizationId: orgId, status: SOLD_ORDERS },
+        where: { organizationId: orgId, status: SOLD_ORDERS, event: REAL_EVENT },
         _sum: { totalAmount: true, commissionAmount: true },
         _count: true,
       }),
@@ -1069,6 +1070,7 @@ export class AdminService {
       where: {
         organizationId: orgId,
         status: SOLD_ORDERS,
+        event: REAL_EVENT,
         ...soldAtWhere({ gte: start, lte: end }),
       },
       _sum: { totalAmount: true },
@@ -1108,6 +1110,7 @@ export class AdminService {
       ) refunded ON true
       WHERE o."organizationId" = ${orgId}
         AND o."status" IN (${SOLD_ORDER_STATUS_SQL})
+        AND ${REAL_ORDER_SQL}
         AND (
           (o."completedAt" >= ${window.start}::timestamptz AT TIME ZONE 'UTC'
             AND o."completedAt" <= ${window.end}::timestamptz AT TIME ZONE 'UTC')

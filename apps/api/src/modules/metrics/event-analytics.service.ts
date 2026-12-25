@@ -13,6 +13,7 @@ import type {
   EventAnalyticsPayload,
   SeriesPoint,
 } from './event-analytics.types';
+import { REAL_EVENT } from '../../common/sample-event';
 
 const VISIT_TTL_SEC = 90 * 24 * 60 * 60;
 
@@ -163,6 +164,7 @@ export class EventAnalyticsService {
         where: {
           eventId: event.id,
           organizationId: params.organizationId,
+          event: REAL_EVENT,
           ...soldAtWhere({ gte: range.from, lte: range.to }),
         },
         select: {

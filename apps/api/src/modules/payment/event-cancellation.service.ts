@@ -4,6 +4,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notification/notification.service';
 import { PaymentService } from './payment.service';
+import { REAL_EVENT } from '../../common/sample-event';
 
 /**
  * Cancelación y reprogramación de eventos, con las devoluciones que exige la ley.
@@ -313,6 +314,8 @@ export class EventCancellationService {
       where: {
         eventId,
         status: { in: [OrderStatus.COMPLETED, OrderStatus.PARTIALLY_REFUNDED] },
+        // La muestra no movió dinero: nada que devolver ni que compensar.
+        event: REAL_EVENT,
       },
       select: {
         id: true,

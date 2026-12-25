@@ -25,6 +25,7 @@ import {
   checkoutReplayResponse,
   saleReviewDecision,
 } from './checkout-replay';
+import { REAL_EVENT, assertNotSample } from '../../common/sample-event';
 
 /**
  * Dos peticiones de cobro con la misma `clientSaleId` a la vez: cuánto espera la perdedora a que la ganadora cree su orden
@@ -174,6 +175,7 @@ export class TaquillaPosService {
     const events = await this.prisma.event.findMany({
       where: {
         ...(organizationId ? { organizationId } : {}),
+        ...REAL_EVENT,
         status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] },
         startsAt: { gte: new Date(Date.now() - lookbackHours * 3600 * 1000) },
       },
@@ -285,7 +287,10 @@ export class TaquillaPosService {
         where: { id: terminalId },
         select: { organizationId: true },
       }),
-      this.prisma.event.findUnique({ where: { id: eventId }, select: { organizationId: true } }),
+      this.prisma.event.findUnique({
+        where: { id: eventId },
+        select: { organizationId: true, esMuestra: true },
+      }),
     ]);
     if (!terminal) throw new BadRequestException('Terminal no encontrada');
     if (!event) throw new BadRequestException('Función no encontrada');
@@ -295,6 +300,7 @@ export class TaquillaPosService {
     if (event.organizationId !== terminal.organizationId) {
       throw new ForbiddenException('Esta función no se vende en esta taquilla');
     }
+    assertNotSample(event, 'channel');
     return terminal.organizationId;
   }
 

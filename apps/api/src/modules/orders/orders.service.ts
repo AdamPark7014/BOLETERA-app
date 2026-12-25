@@ -43,6 +43,7 @@ import { isWebLikeChannel } from '../../common/sales-channel';
 import { withDbRetry } from '../../common/db-retry';
 import { isKnownAffiliateRef, normalizeAffiliateRef } from '../../common/affiliate-ref';
 import { isDeferredMethod, paymentDeadline } from '../../common/payment-window';
+import { SAMPLE_LABEL, assertNotSample, isSample, sampleRefusal } from '../../common/sample-event';
 import { resolveInstallments } from '../../common/msi';
 import { freezeChargeLines, promoterCharges } from '../../common/charges/freeze-lines';
 import type { ChargeLine } from '../../common/charges/charge-types';
@@ -351,6 +352,18 @@ export class OrdersService {
     });
     if (!event) throw new NotFoundException('Event not found');
 
+    // Evento de muestra (common/sample-event.ts): solo la tienda en línea, con tarjeta de demostración. Se decide aquí,
+    // con la marca de la base, no con nada de lo que mande quien compra.
+    const muestra = isSample(event);
+    if (muestra) {
+      const asked = (dto.paymentMethod ?? 'CARD').toUpperCase();
+      if (!dto.untrustedRequest || dto.isComp === true || asked === 'COMP') {
+        throw sampleRefusal('channel');
+      }
+      if (asked !== 'CARD') throw sampleRefusal('payment');
+      if (dto.promotionCode?.trim()) throw sampleRefusal('promo');
+    }
+
     // POS offline/online: unique (organizationId, clientSaleId) is the durable
     // dedupe key. Checked before holds so a replay does not burn inventory.
     if (clientSaleId) {
@@ -382,7 +395,8 @@ export class OrdersService {
       email: dto.buyerEmail,
     });
 
-    const affiliateRef = normalizeAffiliateRef(dto.affiliateRef);
+    // En la muestra no hay comisión de afiliado que anotar.
+    const affiliateRef = muestra ? undefined : normalizeAffiliateRef(dto.affiliateRef);
 
     // --- Canal, cajero y cortesías: decisiones de dinero, nunca de headers ---
     const actor = dto.untrustedRequest ? await this.resolveActor(dto.actorUserId) : null;
@@ -502,7 +516,7 @@ export class OrdersService {
     // Cotización congelada por concepto (common/charges). Se guarda en la orden y es lo que se factura y reembolsa.
     const chargeLines: ChargeLine[] = [];
     let appliedPromotionCode = dto.promotionCode?.trim() || undefined;
-    if (!appliedPromotionCode && !compRequested) {
+    if (!appliedPromotionCode && !compRequested && !muestra) {
       appliedPromotionCode = (await this.campaigns.loyaltyChargeCode(dto.eventId)) ?? undefined;
     }
 
@@ -644,19 +658,22 @@ export class OrdersService {
     // guiones bajos sueltos). Ahora 12 letras y números sin confundibles (≈59 bits).
     const publicId = newOrderFolio();
 
-    const fraudResult = await this.fraud.analyzeFraud({
-      userId,
-      eventId: dto.eventId,
-      buyerEmail: dto.buyerEmail,
-      amount: totalAmount,
-      currency: event.currency,
-      channel,
-      paymentMethod: isComp ? 'CASH' : dto.paymentMethod,
-      ipAddress: dto.ipAddress,
-      deviceFingerprint: dto.deviceFingerprint,
-    });
+    // La muestra no pasa por antifraude: no hay cobro que proteger y sus compras no deben marcar a nadie.
+    const fraudResult = muestra
+      ? null
+      : await this.fraud.analyzeFraud({
+          userId,
+          eventId: dto.eventId,
+          buyerEmail: dto.buyerEmail,
+          amount: totalAmount,
+          currency: event.currency,
+          channel,
+          paymentMethod: isComp ? 'CASH' : dto.paymentMethod,
+          ipAddress: dto.ipAddress,
+          deviceFingerprint: dto.deviceFingerprint,
+        });
 
-    if (fraudResult.recommendedAction === 'BLOCK') {
+    if (fraudResult?.recommendedAction === 'BLOCK') {
       for (const f of fraudResult.flags) {
         await this.fraud.createFlag({
           type: f.type,
@@ -675,7 +692,7 @@ export class OrdersService {
       });
     }
 
-    if (fraudResult.recommendedAction === 'REVIEW') {
+    if (fraudResult?.recommendedAction === 'REVIEW') {
       // Una alerta de revisión que no se puede encolar no justifica rechazar una
       // compra que el propio motor consideró aceptable.
       await this.afterSale(publicId, 'alerta de fraude', () =>
@@ -695,6 +712,7 @@ export class OrdersService {
       );
     }
     if (
+      !muestra &&
       dto.untrustedRequest &&
       (method === 'CARD' || method === 'SPEI' || method === 'OXXO') &&
       !checkoutMethodOffered(event.organization?.settings, method)
@@ -707,8 +725,9 @@ export class OrdersService {
     // se saltaba CentumPay y caía en la captura síncrona de Banorte, ver abajo).
     const onlineSale =
       channelType === 'WEB' || channelType === 'MOBILE' || channelType === 'AFFILIATE';
+    // Ninguna pasarela real para la muestra, esté encendida la que esté.
     const centumAccount =
-      !isComp && method === 'CARD' && onlineSale && this.gateways
+      !muestra && !isComp && method === 'CARD' && onlineSale && this.gateways
         ? await this.gateways.accountForSale(event.organizationId)
         : null;
     const providerId = method === 'CASH' ? 'cash' : 'banorte';
@@ -735,18 +754,20 @@ export class OrdersService {
       ...(isComp ? { isComp: true, compReason: dto.compReason || 'house' } : {}),
     };
 
+    // La muestra siempre queda pendiente de la confirmación de demostración (nunca captura síncrona).
     const asyncBanorte =
-      !centumAccount &&
-      providerId === 'banorte' &&
-      banorte.requiresAsyncCapture({
-        amount: totalAmount,
-        currency: event.currency,
-        orderId: 'pending',
-        channel: channelType,
-        buyerEmail: dto.buyerEmail,
-        buyerName,
-        paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO',
-      });
+      muestra ||
+      (!centumAccount &&
+        providerId === 'banorte' &&
+        banorte.requiresAsyncCapture({
+          amount: totalAmount,
+          currency: event.currency,
+          orderId: 'pending',
+          channel: channelType,
+          buyerEmail: dto.buyerEmail,
+          buyerName,
+          paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO',
+        }));
 
     // Candado de la auditoría del 19-12-2026: una compra que entra por la ruta
     // pública NUNCA se liquida en esta misma petición. Solo la confirma el aviso
@@ -757,7 +778,7 @@ export class OrdersService {
     }
     // Banorte sin credenciales (modo demo) no cobra: en el servidor no se abre la
     // orden con él. Antes el comprador la «confirmaba» solo (`demo-confirm`).
-    if (asyncBanorte && getBanorteConfig().isDemo && !demoPaymentsAllowed()) {
+    if (!muestra && asyncBanorte && getBanorteConfig().isDemo && !demoPaymentsAllowed()) {
       throw new ForbiddenException(
         'Este método de pago no está disponible por ahora. Paga con tarjeta.'
       );
@@ -770,7 +791,7 @@ export class OrdersService {
         : PaymentGateway.CASH;
     // Lo que Black Ticket le descuenta al promotor sale de las mismas líneas que cobró: la comisión sobre el boleto
     // (0 % por omisión desde el 16-12-2026, decisión de Adam) y el cargo por servicio cuando el promotor lo absorbe.
-    const commissionAmount = isComp ? 0 : promoterCharges(chargeLines);
+    const commissionAmount = isComp || muestra ? 0 : promoterCharges(chargeLines);
     // Un solo reloj para orden, intent y hold: si el intent dura más que la
     // reserva, prometemos un plazo que el inventario no respeta (ver
     // common/payment-window.ts).
@@ -839,6 +860,8 @@ export class OrdersService {
                           buyerTypeDoorNote: slot.buyerType.doorNote,
                         }
                       : {}),
+                    // La leyenda viaja en la partida: la orden, el boleto, el PDF y las apps la enseñan.
+                    ...(muestra ? { buyerTypeName: SAMPLE_LABEL } : {}),
                   }))
                 ),
               },
@@ -1031,23 +1054,25 @@ export class OrdersService {
     if (asyncBanorte) {
       let intent: Awaited<ReturnType<typeof banorte.createIntent>>;
       try {
-        intent = await banorte.createIntent({
-          amount: totalAmount,
-          currency: event.currency,
-          orderId: order.id,
-          channel: 'WEB',
-          buyerEmail: dto.buyerEmail,
-          buyerName,
-          paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO',
-          metadata: {
-            publicId: order.publicId,
-            ...(intentRow.installments != null
-              ? { installments: String(intentRow.installments) }
-              : {}),
-          },
-          idempotencyKey,
-          installments: intentRow.installments ?? undefined, // ENCARGO08_MSI
-        });
+        intent = muestra
+          ? sampleIntent(order.id, order.publicId)
+          : await banorte.createIntent({
+              amount: totalAmount,
+              currency: event.currency,
+              orderId: order.id,
+              channel: 'WEB',
+              buyerEmail: dto.buyerEmail,
+              buyerName,
+              paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO',
+              metadata: {
+                publicId: order.publicId,
+                ...(intentRow.installments != null
+                  ? { installments: String(intentRow.installments) }
+                  : {}),
+              },
+              idempotencyKey,
+              installments: intentRow.installments ?? undefined, // ENCARGO08_MSI
+            });
       } catch (e) {
         // Sin referencia ni enlace no hubo cobro posible: la orden falla (libera el reclamo) en lugar de quedar PENDING
         // con el apartado extendido 12-24 h y sin nada que pagar. Solo si sigue PENDING (no revive una reemplazada).
@@ -1389,7 +1414,13 @@ export class OrdersService {
       entityId: order.id,
       organizationId: event.organizationId,
       userId,
-      metadata: { publicId, channel, totalAmount, fraudScore: fraudResult.score, affiliateRef },
+      metadata: {
+        publicId,
+        channel,
+        totalAmount,
+        fraudScore: fraudResult?.score ?? 0,
+        affiliateRef,
+      },
       ipAddress: dto.ipAddress,
     });
 
@@ -2189,9 +2220,11 @@ export class OrdersService {
     const safe = await this.authorizeBuyerAction(publicId, requester);
     const order = await this.prisma.order.findUnique({
       where: { id: safe.id },
-      include: { event: { select: { title: true, organizationId: true } } },
+      include: { event: { select: { title: true, organizationId: true, esMuestra: true } } },
     });
     if (!order) throw new NotFoundException('Order not found');
+    // Un reintento abre una venta en la pasarela real: la muestra no la tiene.
+    assertNotSample(order.event, 'payment');
     if (order.status !== OrderStatus.FAILED && order.status !== OrderStatus.PENDING) {
       throw new ConflictException('Esta orden ya no admite otro intento de pago.');
     }
@@ -2874,6 +2907,7 @@ export class OrdersService {
       buyerName: order.buyerName,
       eventId: order.eventId,
       tickets,
+      sample: isSample(order.event),
     });
   }
 
@@ -2899,4 +2933,16 @@ export class OrdersService {
       receptorUsoCfdi: data.receptorUsoCfdi,
     });
   }
+}
+
+/** Venta de demostración de un evento de muestra: se arma aquí mismo; no se llama a ninguna pasarela. */
+function sampleIntent(orderId: string, publicId: string) {
+  const intentId = `muestra_${orderId}`;
+  return {
+    intentId,
+    externalId: intentId,
+    status: 'requires_action' as const,
+    redirectUrl: `${getBanorteConfig().returnUrl.replace(/\/$/, '')}/orders/${publicId}/pago?result=ok&demo=1`,
+    metadata: { type: 'CARD', demo: true, muestra: true },
+  };
 }

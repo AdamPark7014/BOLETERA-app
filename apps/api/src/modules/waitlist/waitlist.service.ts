@@ -10,6 +10,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
 import { NotificationService } from '../notification/notification.service';
+import { isSample } from '../../common/sample-event';
 
 /** Apartado de lista de espera estilo DICE: 60 minutos a precio original. */
 export const CLAIM_TTL_MS = 60 * 60 * 1000;
@@ -122,9 +123,10 @@ export class WaitlistService {
 
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
-      select: { id: true, title: true, slug: true, organizationId: true },
+      select: { id: true, title: true, slug: true, organizationId: true, esMuestra: true },
     });
-    if (!event) return null;
+    // De un evento de muestra no sale ningún correo.
+    if (!event || isSample(event)) return null;
 
     const claimToken = randomBytes(24).toString('hex');
     const now = new Date();

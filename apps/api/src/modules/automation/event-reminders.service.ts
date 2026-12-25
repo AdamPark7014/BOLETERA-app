@@ -52,6 +52,8 @@ export class EventRemindersService {
 
     const events = await this.prisma.event.findMany({
       where: {
+        // La muestra no manda correos.
+        esMuestra: false,
         status: { in: ['SCHEDULED', 'RESCHEDULED'] },
         startsAt: {
           gte: new Date(now.getTime() + REMINDER_WINDOW_FROM_MS),

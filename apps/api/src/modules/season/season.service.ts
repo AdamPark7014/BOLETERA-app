@@ -7,6 +7,7 @@ import {
 import { Currency, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
+import { isSample, sampleRefusal } from '../../common/sample-event';
 
 @Injectable()
 export class SeasonService {
@@ -87,11 +88,13 @@ export class SeasonService {
   ) {
     const events = await this.prisma.event.findMany({
       where: { organizationId: orgId, id: { in: eventIds } },
-      select: { id: true, title: true, startsAt: true },
+      select: { id: true, title: true, startsAt: true, esMuestra: true },
     });
     if (events.length !== eventIds.length) {
       throw new BadRequestException('Hay una función que no es de esta organización');
     }
+    // Un abono se cobra de verdad: no lleva funciones de muestra.
+    if (events.some(isSample)) throw sampleRefusal('season');
     const fuera = events.filter(
       (e) => e.startsAt.getTime() < startsAt.getTime() || e.startsAt.getTime() > endsAt.getTime()
     );

@@ -19,6 +19,7 @@ import {
   sumOrderRefunds,
 } from '../../common/sales';
 import { PrismaService } from '../prisma/prisma.service';
+import { REAL_EVENT } from '../../common/sample-event';
 
 @Injectable()
 export class ReportingService {
@@ -58,6 +59,7 @@ export class ReportingService {
         organizationId,
         ...(eventId && { eventId }),
         status: SOLD_ORDERS,
+        event: REAL_EVENT,
         ...soldAtWhere({ gte: today, lt: tomorrow }),
       },
     });
@@ -70,6 +72,7 @@ export class ReportingService {
         organizationId,
         ...(eventId && { eventId }),
         status: SOLD_ORDERS,
+        event: REAL_EVENT,
         ...soldAtWhere({ gte: weekStart, lt: tomorrow }),
       },
     });
@@ -83,6 +86,7 @@ export class ReportingService {
         organizationId,
         ...(eventId && { eventId }),
         status: SOLD_ORDERS,
+        event: REAL_EVENT,
         ...soldAtWhere({ gte: weekStart, lt: tomorrow }),
       },
       _sum: { totalAmount: true },
@@ -165,6 +169,7 @@ export class ReportingService {
       where: {
         organizationId,
         status: SOLD_ORDERS,
+        event: REAL_EVENT,
         ...soldAtWhere(dateFilter),
       },
       include: {
@@ -331,6 +336,7 @@ export class ReportingService {
             channel,
             ...(eventId && { eventId }),
             status: SOLD_ORDERS,
+            event: REAL_EVENT,
           },
         });
 
@@ -367,7 +373,7 @@ export class ReportingService {
     // Repeat customers
     const customerOrders = await this.prisma.order.groupBy({
       by: ['userId'],
-      where: { organizationId, status: SOLD_ORDERS },
+      where: { organizationId, status: SOLD_ORDERS, event: REAL_EVENT },
       _count: { _all: true },
       _sum: { totalAmount: true },
     });
@@ -408,6 +414,7 @@ export class ReportingService {
         where: {
           organizationId,
           status: SOLD_ORDERS,
+          event: REAL_EVENT,
           ...soldAtWhere({ gte: date, lt: addMexicoDays(date, 1) }),
         },
       });
@@ -456,6 +463,7 @@ export class ReportingService {
     const where = {
       organizationId,
       status: SOLD_ORDERS,
+      event: REAL_EVENT,
       ...(from || to ? soldAtWhere({ ...(from && { gte: from }), ...(to && { lte: to }) }) : {}),
     };
     const { rows: orders, truncated } = await readInBatches(
@@ -512,6 +520,7 @@ export class ReportingService {
         organizationId,
         ...(eventId && { eventId }),
         status: SOLD_ORDERS,
+        event: REAL_EVENT,
         ...soldAtWhere({ gte: addMexicoDays(weekStart, -7), lt: weekStart }),
       },
     });

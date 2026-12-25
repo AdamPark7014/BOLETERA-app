@@ -9,6 +9,7 @@ import {
   type TaquillaLocationDto,
 } from './channel.dto';
 import { enabledChannelAllocationTotal } from './channel-validate';
+import { REAL_EVENT } from '../../common/sample-event';
 
 type ChannelInventoryBucket = {
   tickets?: number;
@@ -139,7 +140,7 @@ export class ChannelManagementService {
       }),
       this.prisma.order.groupBy({
         by: ['channel'],
-        where: { eventId },
+        where: { eventId, event: REAL_EVENT },
         _count: true,
         _sum: { totalAmount: true },
       }),
@@ -246,7 +247,7 @@ export class ChannelManagementService {
 
   async getChannelAnalytics(eventId: string) {
     const orders = await this.prisma.order.findMany({
-      where: { eventId },
+      where: { eventId, event: REAL_EVENT },
       select: { channel: true, totalAmount: true, status: true, createdAt: true },
     });
 

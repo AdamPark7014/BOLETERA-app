@@ -15,6 +15,7 @@ import {
   type CustomerRisk,
   type CustomerSegment,
 } from './customers.rules';
+import { REAL_ORDER_SQL } from '../../common/sample-event';
 
 /** Tope de compradores que se agregan por consulta: más allá se avisa con `truncated`, no se calla. */
 export const CUSTOMERS_MAX_ROWS = 100_000;
@@ -82,6 +83,7 @@ export class CustomersService {
       FROM "Order" o
       WHERE o."organizationId" = ${orgId}
         AND o."status" IN (${SOLD_ORDER_STATUS_SQL})
+        AND ${REAL_ORDER_SQL}
         AND o."buyerEmail" LIKE '%@%'
         AND lower(o."buyerEmail") NOT LIKE ${'%' + ANONYMOUS_EMAIL_SUFFIX}
       GROUP BY 1
@@ -141,6 +143,7 @@ export class CustomersService {
       FROM "Order" o
       WHERE o."organizationId" = ${orgId}
         AND o."status" IN (${SOLD_ORDER_STATUS_SQL})
+        AND ${REAL_ORDER_SQL}
         AND (
           (o."completedAt" >= ${window.start}::timestamptz AT TIME ZONE 'UTC'
             AND o."completedAt" <= ${window.end}::timestamptz AT TIME ZONE 'UTC')
@@ -229,12 +232,13 @@ export class CustomersService {
       SELECT COUNT(*)::int AS total,
              COUNT(*) FILTER (WHERE o."status" IN (${SOLD_ORDER_STATUS_SQL}))::int AS sold
       FROM "Order" o
-      WHERE o."organizationId" = ${orgId} AND lower(o."buyerEmail") = ${email}`;
+      WHERE o."organizationId" = ${orgId} AND lower(o."buyerEmail") = ${email}
+        AND ${REAL_ORDER_SQL}`;
     const favorite = await this.prisma.$queryRaw<{ title: string; n: number }[]>`
       SELECT e."title" AS title, COUNT(*)::int AS n
       FROM "Order" o JOIN "Event" e ON e."id" = o."eventId"
       WHERE o."organizationId" = ${orgId} AND lower(o."buyerEmail") = ${email}
-        AND o."status" IN (${SOLD_ORDER_STATUS_SQL})
+        AND o."status" IN (${SOLD_ORDER_STATUS_SQL}) AND ${REAL_ORDER_SQL}
       GROUP BY e."title" ORDER BY n DESC, e."title" LIMIT 1`;
     const { rows } = await this.load(orgId, now);
     const mine = rows.find((r) => r.email === email);

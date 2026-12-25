@@ -33,6 +33,7 @@ import {
   ticketIsInside,
 } from './access.flow';
 import { SCAN_REASON_ENTRY_UNDONE, UNDO_ENTRY_WINDOW_MS, readAccessConfig } from './access.ops';
+import { assertNotSample, isSample, sampleRefusal } from '../../common/sample-event';
 
 /** Identidad del solicitante. Siempre sale del JWT, nunca del cuerpo (F2-14). */
 export type Requester = {
@@ -195,7 +196,7 @@ export class AccessService {
     const ticket = await this.prisma.ticket.findFirst({
       where: ticketId ? { id: ticketId } : { code: params.ticketCode },
       include: {
-        event: { select: { title: true, metadata: true, organizationId: true } },
+        event: { select: { title: true, metadata: true, organizationId: true, esMuestra: true } },
         offer: { select: { name: true, zone: true } },
         orderItem: { select: { buyerTypeName: true, buyerTypeDoorNote: true } },
       },
@@ -214,6 +215,12 @@ export class AccessService {
     ) {
       await this.recordScan(ticket.id, context, false, 'Other organization', scannedAt);
       throw new NotFoundException('Ticket not found');
+    }
+
+    // Un boleto de muestra no abre la puerta, con o sin función elegida; no se marca como usado.
+    if (isSample(ticket.event)) {
+      await this.recordScan(ticket.id, context, false, 'Sample ticket', scannedAt);
+      throw sampleRefusal('gate');
     }
 
     if (params.eventId && ticket.eventId !== params.eventId) {
@@ -587,6 +594,7 @@ export class AccessService {
         endsAt: true,
         timezone: true,
         status: true,
+        esMuestra: true,
       },
     });
     if (!event) throw new NotFoundException('Event not found');
@@ -596,6 +604,7 @@ export class AccessService {
         throw new ForbiddenException('Esta función es de otra organización');
       }
     }
+    assertNotSample(event, 'gate');
 
     // Las claves salen solo para el personal de puerta de la organización DUEÑA del
     // evento (un SUPER_ADMIN ajeno ve la lista pero no recibe ninguna clave), solo el
@@ -1083,13 +1092,13 @@ export class AccessService {
   ) {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
-      select: { organizationId: true },
+      select: { organizationId: true, esMuestra: true },
     });
     if (!event) throw new NotFoundException('Función no encontrada');
-    if (role === 'SUPER_ADMIN') return;
-    if (!organizationId || event.organizationId !== organizationId) {
+    if (role !== 'SUPER_ADMIN' && (!organizationId || event.organizationId !== organizationId)) {
       throw new ForbiddenException('Esta función es de otra organización');
     }
+    assertNotSample(event, 'gate');
   }
 
   /** El QR debe ser JSON compacto `{v,t,e,s}`; `v` es opcional para los QR v1. */

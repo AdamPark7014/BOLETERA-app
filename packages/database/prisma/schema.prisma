@@ -485,6 +485,9 @@ model Event {
   bannerImage String?
   /// Juego de arte (JSON, aditivo): formatos por dispositivo, punto focal, paleta y crédito. Contrato: docs/ARTE-DEL-EVENTO.md.
   artwork     Json?
+  /// Evento de muestra (demostración): solo pago demo, sin correos ni CFDI, fuera de las cifras de dinero; la taquilla y
+  /// la puerta lo rechazan. Solo la semilla lo enciende: ninguna ruta de la API lo apaga.
+  esMuestra   Boolean @default(false)
 
   // Event Classification
   category EventCategory @default(MUSIC) // MUSIC, SPORTS, THEATER, COMEDY, etc.

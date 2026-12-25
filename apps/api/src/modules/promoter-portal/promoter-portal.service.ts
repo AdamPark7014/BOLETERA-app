@@ -23,6 +23,7 @@ import {
 } from '../../common/sales';
 import { EventStatementService, statementCsv } from '../../common/charges/event-statement.service';
 import { assembleHourly, hourlyWindow, type HourlyDbRow } from './hourly-sales';
+import { REAL_EVENT, REAL_ORDER_SQL } from '../../common/sample-event';
 
 /** Quien pide: lo que deja JwtStrategy en `req.user`. */
 export type PortalActor = { sub: string; role: string; organizationId?: string | null };
@@ -37,6 +38,7 @@ const TZ = 'America/Mexico_City';
 const PAID = {
   status: SOLD_ORDERS,
   channel: { notIn: [SalesChannel.COURTESY, SalesChannel.RESALE] as SalesChannel[] },
+  event: REAL_EVENT,
 } as const;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -212,7 +214,7 @@ export class PromoterPortalService {
                  COALESCE(SUM(i.subtotal), 0) AS revenue
           FROM "Order" o JOIN "OrderItem" i ON i."orderId" = o.id
           WHERE o."eventId" = ${eventId} AND o.status IN (${SOLD_ORDER_STATUS_SQL})
-            AND o.channel NOT IN ('COURTESY', 'RESALE')
+            AND o.channel NOT IN ('COURTESY', 'RESALE') AND ${REAL_ORDER_SQL}
           GROUP BY 1 ORDER BY 1`,
       // Misma cuenta que `daily`, abierta por hora de México y limitada a hoy y los 7 días anteriores.
       this.prisma.$queryRaw<HourlyDbRow[]>`
@@ -222,7 +224,7 @@ export class PromoterPortalService {
                  COALESCE(SUM(i.subtotal), 0) AS revenue
           FROM "Order" o JOIN "OrderItem" i ON i."orderId" = o.id
           WHERE o."eventId" = ${eventId} AND o.status IN (${SOLD_ORDER_STATUS_SQL})
-            AND o.channel NOT IN ('COURTESY', 'RESALE')
+            AND o.channel NOT IN ('COURTESY', 'RESALE') AND ${REAL_ORDER_SQL}
             AND COALESCE(o."completedAt", o."createdAt") >= ${hourlyWin.start}::timestamptz AT TIME ZONE 'UTC'
           GROUP BY 1 ORDER BY 1`,
       this.prisma.ticket.count({ where: { eventId, checkedInAt: { not: null } } }),
@@ -451,7 +453,7 @@ export class PromoterPortalService {
                COUNT(DISTINCT o.id) AS orders
         FROM "Order" o JOIN "OrderItem" i ON i."orderId" = o.id
         WHERE o."eventId" = ${eventId} AND o.status IN (${SOLD_ORDER_STATUS_SQL}) AND o."completedAt" IS NOT NULL
-          AND o.channel NOT IN ('COURTESY', 'RESALE')
+          AND o.channel NOT IN ('COURTESY', 'RESALE') AND ${REAL_ORDER_SQL}
         GROUP BY 1, 2, 3, 4`,
     ]);
     return {
@@ -487,7 +489,7 @@ export class PromoterPortalService {
     const { rows: orders, truncated } = await readInBatches(
       (take, cursor) =>
         this.prisma.order.findMany({
-          where: { eventId, status: SOLD_ORDERS },
+          where: { eventId, status: SOLD_ORDERS, event: REAL_EVENT },
           orderBy: [{ completedAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
           take,
           ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),

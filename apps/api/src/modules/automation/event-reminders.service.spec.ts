@@ -47,6 +47,8 @@ describe('EventRemindersService', () => {
     expect(prisma.event.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          // La muestra no manda correos.
+          esMuestra: false,
           status: { in: ['SCHEDULED', 'RESCHEDULED'] },
           startsAt: {
             gte: new Date(NOW.getTime() + REMINDER_WINDOW_FROM_MS),

@@ -20,6 +20,7 @@ import {
   settlementRefundWhere,
   soldAtWhere,
 } from '../../common/sales';
+import { REAL_EVENT } from '../../common/sample-event';
 
 @Injectable()
 export class AnalyticsService {
@@ -40,10 +41,10 @@ export class AnalyticsService {
     const [completedOrders, failedOrders, totalTickets, soldTickets, refundedTickets, fraudFlags] =
       await Promise.all([
         this.prisma.order.count({
-          where: { eventId, status: SOLD_ORDERS },
+          where: { eventId, status: SOLD_ORDERS, event: REAL_EVENT },
         }),
         this.prisma.order.count({
-          where: { eventId, status: 'FAILED' },
+          where: { eventId, status: 'FAILED', event: REAL_EVENT },
         }),
         this.prisma.ticket.count({
           where: { eventId },
@@ -107,7 +108,12 @@ export class AnalyticsService {
     const startDate = this.getPeriodStartDate(now, period);
 
     const orders = await this.prisma.order.findMany({
-      where: { organizationId, ...soldAtWhere({ gte: startDate }), status: SOLD_ORDERS },
+      where: {
+        organizationId,
+        ...soldAtWhere({ gte: startDate }),
+        status: SOLD_ORDERS,
+        event: REAL_EVENT,
+      },
       include: { items: true, refunds: COUNTED_REFUNDS },
     });
 
@@ -192,6 +198,7 @@ export class AnalyticsService {
               organizationId,
               status: SETTLEMENT_ORDERS,
               channel: SETTLEMENT_CHANNELS,
+              event: REAL_EVENT,
               ...soldAtWhere(period),
             },
             include: { event: true, items: true },
@@ -299,7 +306,7 @@ export class AnalyticsService {
     const { figures, eventBreakdown, payout, carriedBalance, payableNet } = result;
     const chargebacks = await this.prisma.refund.count({
       where: {
-        order: { organizationId },
+        order: { organizationId, event: REAL_EVENT },
         status: 'COMPLETED',
         requestedAt: { gte: startDate, lte: endDate },
       },
@@ -344,7 +351,7 @@ export class AnalyticsService {
 
     const customerGroups = await this.prisma.order.groupBy({
       by: ['userId'],
-      where: { organizationId, status: SOLD_ORDERS },
+      where: { organizationId, status: SOLD_ORDERS, event: REAL_EVENT },
     });
     const totalCustomers = customerGroups.length;
 
@@ -420,7 +427,7 @@ export class AnalyticsService {
         where: { eventId: { in: eventIds }, severity: 'CRITICAL' },
       }),
       this.prisma.order.count({
-        where: { eventId: { in: eventIds }, status: 'FAILED' },
+        where: { eventId: { in: eventIds }, status: 'FAILED', event: REAL_EVENT },
       }),
     ]);
 
@@ -449,7 +456,7 @@ export class AnalyticsService {
 
   private async getEventRevenue(eventId: string) {
     const orders = await this.prisma.order.findMany({
-      where: { eventId, status: SOLD_ORDERS },
+      where: { eventId, status: SOLD_ORDERS, event: REAL_EVENT },
       include: { refunds: COUNTED_REFUNDS },
     });
 
@@ -458,7 +465,12 @@ export class AnalyticsService {
 
   private async getTopEvents(organizationId: string, startDate: Date) {
     const orders = await this.prisma.order.findMany({
-      where: { organizationId, ...soldAtWhere({ gte: startDate }), status: SOLD_ORDERS },
+      where: {
+        organizationId,
+        ...soldAtWhere({ gte: startDate }),
+        status: SOLD_ORDERS,
+        event: REAL_EVENT,
+      },
       include: { event: true },
     });
 

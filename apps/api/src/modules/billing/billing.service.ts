@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { createHash } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
+import { assertNotSample } from '../../common/sample-event';
 import { createInvoicingProvider, type InvoicingProvider } from './invoicing.provider';
 
 /**
@@ -78,8 +79,10 @@ export class BillingService {
 
     const order = await this.prisma.order.findFirst({
       where: { id: data.orderId, organizationId: orgId, status: 'COMPLETED' },
+      include: { event: { select: { esMuestra: true } } },
     });
     if (!order) throw new NotFoundException('Completed order not found');
+    assertNotSample(order.event, 'invoice');
 
     const existing = await this.prisma.cfdiInvoice.findFirst({
       where: { orderId: order.id, status: 'STAMPED', tipo: 'I' },

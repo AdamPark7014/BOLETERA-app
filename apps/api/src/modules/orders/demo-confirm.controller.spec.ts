@@ -12,9 +12,10 @@ import type { OrdersService } from './orders.service';
  * administración exige rol). Reglas: demo y no producción, o 404; sin
  * credencial, 401; la credencial es la misma que para leer la orden.
  */
-function makePayments(available: boolean) {
+function makePayments(available: boolean, sample = false) {
   return {
     isBuyerDemoConfirmAvailable: jest.fn(() => available),
+    isSampleOrder: jest.fn(async () => sample),
     confirmBuyerDemoPurchase: jest.fn(async (_id: string, publicId: string) => ({
       publicId,
       status: 'COMPLETED',
@@ -23,8 +24,8 @@ function makePayments(available: boolean) {
 }
 
 describe('POST /orders/:publicId/demo-confirm', () => {
-  function setup(available: boolean) {
-    const payments = makePayments(available);
+  function setup(available: boolean, sample = false) {
+    const payments = makePayments(available, sample);
     const orders = {
       authorizeBuyerAction: jest.fn(async (publicId: string, requester: { userId?: string }) => {
         if (requester.userId === 'otro')
@@ -87,6 +88,18 @@ describe('POST /orders/:publicId/demo-confirm', () => {
     await expect(controller.demoConfirm('ORD-1', {})).rejects.toBeInstanceOf(NotFoundException);
     expect(orders.authorizeBuyerAction).not.toHaveBeenCalled();
     expect(payments.confirmBuyerDemoPurchase).not.toHaveBeenCalled();
+  });
+
+  it('evento de muestra → se confirma aunque la pasarela demo esté apagada, con la misma credencial', async () => {
+    const { controller, payments, orders } = setup(false, true);
+    await expect(controller.demoConfirm('ORD-1', {})).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(controller.demoConfirm('ORD-1', { user: { sub: 'otro' } })).rejects.toBeInstanceOf(
+      ForbiddenException
+    );
+    expect(payments.confirmBuyerDemoPurchase).not.toHaveBeenCalled();
+    await controller.demoConfirm('ORD-1', {}, 'tok');
+    expect(orders.authorizeBuyerAction).toHaveBeenCalled();
+    expect(payments.confirmBuyerDemoPurchase).toHaveBeenCalledWith('order-1', 'ORD-1');
   });
 });
 

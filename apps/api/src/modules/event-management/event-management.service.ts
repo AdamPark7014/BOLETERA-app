@@ -28,6 +28,7 @@ import { storedRule, storedTemplate } from './event-series.service';
 import { readAgeInput } from '../discovery/public-event';
 import { eventTimeZone, isValidTimezone, resolveVenueZone } from '@boletera/shared';
 import { residencyStarts } from './residency-dates';
+import { REAL_EVENT } from '../../common/sample-event';
 
 type EventMetadata = Record<string, unknown>;
 
@@ -1020,7 +1021,7 @@ export class EventManagementService {
 
     const channelOrders = await this.prisma.order.groupBy({
       by: ['channel'],
-      where: { eventId, status: SOLD_ORDERS },
+      where: { eventId, status: SOLD_ORDERS, event: REAL_EVENT },
       _sum: { totalAmount: true },
       _count: true,
     });
@@ -1376,6 +1377,8 @@ export class EventManagementService {
         slug: `${this.slugify(title)}${target.slugSuffix ?? ''}`,
         organizationId: orgId,
         venueId: target.venueId ?? source.venueId,
+        // La copia de una muestra sigue siendo muestra: la marca no se quita duplicando.
+        esMuestra: source.esMuestra,
         startsAt: newStart,
         endsAt: shift(source.endsAt) ?? undefined,
         doorsAt:

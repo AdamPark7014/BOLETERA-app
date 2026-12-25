@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { FraudSeverity, FraudStatus, FraudType, OrderStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { REAL_EVENT } from '../../common/sample-event';
 
 /**
  * F2-11 — Aislamiento multi-inquilino de las señales de fraude.
@@ -102,6 +103,8 @@ export class FraudService {
           userId: ctx.userId,
           createdAt: { gte: new Date(Date.now() - 5 * 60 * 1000) }, // Last 5 min
           status: OrderStatus.COMPLETED,
+          // Las compras de muestra no cuentan contra quien luego compra de verdad.
+          event: REAL_EVENT,
         },
       });
       if (recentOrders > 3) {
@@ -121,6 +124,7 @@ export class FraudService {
           userId: ctx.userId,
           eventId: ctx.eventId,
           status: OrderStatus.COMPLETED,
+          event: REAL_EVENT,
           createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
         },
       });
@@ -191,6 +195,7 @@ export class FraudService {
         where: {
           userId: ctx.userId,
           status: OrderStatus.FAILED,
+          event: REAL_EVENT,
           createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
         },
       });
