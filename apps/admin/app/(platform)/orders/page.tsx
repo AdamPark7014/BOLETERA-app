@@ -14,7 +14,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { V4Button, V4Count, V4Icon } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
-import { hasCapability } from '@/lib/permissions';
+import { hasCapability, ordersReadOnly } from '@/lib/permissions';
 import { useSession } from '../events/_shared/api-state';
 import { buildDashboardRange } from '../dashboard/range';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
@@ -208,7 +208,8 @@ function OrdenesBody() {
   const params = useSearchParams();
   const token = session.token;
   const puedeVer = hasCapability(session.role, 'orders.view');
-  const puedeReembolsar = hasCapability(session.role, 'orders.refund');
+  const soloLectura = ordersReadOnly(session.role);
+  const puedeReembolsar = hasCapability(session.role, 'orders.refund') && !soloLectura;
   const puedeVentas = SALES_ROLES.has(session.role ?? '');
   // Abierta desde un evento («Órdenes» en su menú): solo las de ese evento.
   const eventId = params.get('evento');
@@ -526,6 +527,7 @@ function OrdenesBody() {
                   token={token}
                   id={activoId}
                   puedeReembolsar={puedeReembolsar}
+                  soloLectura={soloLectura}
                   hoja={false}
                   onCerrar={() => seleccionar(null)}
                   onCambio={alCambiar}
@@ -542,6 +544,7 @@ function OrdenesBody() {
           token={token}
           id={seleccion}
           puedeReembolsar={puedeReembolsar}
+          soloLectura={soloLectura}
           hoja
           onCerrar={() => seleccionar(null)}
           onCambio={alCambiar}

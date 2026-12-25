@@ -11,7 +11,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Field, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
-import { hasCapability } from '@/lib/permissions';
+import { hasCapability, ordersReadOnly } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import styles from '../../events/_ticket/frame.module.scss';
@@ -144,17 +144,25 @@ function ColaBody() {
   if (loading || !token) return <p className={styles.quiet}>Cargando reembolsos.</p>;
 
   return (
-    <QueueView token={token} rows={rows} hasMore={hasMore} reload={() => setNonce((n) => n + 1)} />
+    <QueueView
+      token={token}
+      soloLectura={ordersReadOnly(session.role)}
+      rows={rows}
+      hasMore={hasMore}
+      reload={() => setNonce((n) => n + 1)}
+    />
   );
 }
 
 function QueueView({
   token,
+  soloLectura,
   rows,
   hasMore,
   reload,
 }: {
   token: string;
+  soloLectura: boolean;
   rows: RefundRow[];
   hasMore: boolean;
   reload: () => void;
@@ -317,23 +325,27 @@ function QueueView({
                       Abrir la orden {refund.publicId}
                     </Link>
                   ) : null}
-                  <Field
-                    label="Referencia de la devolución"
-                    hint="Opcional, pero ayuda a conciliar."
-                    value={references[refund.id] ?? ''}
-                    onChange={(e) =>
-                      setReferences((current) => ({ ...current, [refund.id]: e.target.value }))
-                    }
-                  />
-                  <div className={bt.actions}>
-                    <TicketButton
-                      variant="secondary"
-                      disabled={busy !== null}
-                      onClick={() => void complete(refund)}
-                    >
-                      {busy === refund.id ? 'Cerrando' : 'Paso 2 · Marcar pagado'}
-                    </TicketButton>
-                  </div>
+                  {soloLectura ? null : (
+                    <>
+                      <Field
+                        label="Referencia de la devolución"
+                        hint="Opcional, pero ayuda a conciliar."
+                        value={references[refund.id] ?? ''}
+                        onChange={(e) =>
+                          setReferences((current) => ({ ...current, [refund.id]: e.target.value }))
+                        }
+                      />
+                      <div className={bt.actions}>
+                        <TicketButton
+                          variant="secondary"
+                          disabled={busy !== null}
+                          onClick={() => void complete(refund)}
+                        >
+                          {busy === refund.id ? 'Cerrando' : 'Paso 2 · Marcar pagado'}
+                        </TicketButton>
+                      </div>
+                    </>
+                  )}
                 </div>
               ) : null}
             </div>

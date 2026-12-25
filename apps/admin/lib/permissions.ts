@@ -101,10 +101,10 @@ const MATRIX: Record<Role, Capability[]> = {
   TAQUILLA_SUPERVISOR: ['boxoffice.operate', 'access.scan'],
 
   /**
-   * Finanzas: métricas y reembolsar. El API también le abre el listado de órdenes (`GET admin/orders`),
-   * pero mostrárselo en el panel lo decide Adam; no le abre las liquidaciones ni la conciliación.
+   * Finanzas: métricas, reembolsar y ver las órdenes de su organización en solo lectura (25-12-2026): sin códigos de
+   * boletos y sin acciones en la ficha. No le abre las liquidaciones ni la conciliación.
    */
-  FINANCE: ['dashboard.view', 'orders.refund'],
+  FINANCE: ['dashboard.view', 'orders.refund', 'orders.view'],
 
   /** Afiliado: ningún endpoint del backoffice lo admite todavía. */
   AFFILIATE: [],
@@ -177,6 +177,11 @@ export function hasCapability(role: string | null | undefined, cap: Capability):
   if (role === 'SUPER_ADMIN') return true;
   if (!isKnownRole(role)) return false;
   return MATRIX[role].includes(cap);
+}
+
+/** Abren las órdenes solo para leer: la ficha no les ofrece reenviar, cancelar ni devolver. */
+export function ordersReadOnly(role: string | null | undefined): boolean {
+  return role === 'FINANCE';
 }
 
 export function hasAnyCapability(role: string | null | undefined, caps: Capability[]): boolean {

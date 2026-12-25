@@ -15,7 +15,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { Field, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { mixedPaymentLabel } from '@boletera/shared';
 import { ApiError, adminApi } from '@/lib/api';
-import { hasCapability } from '@/lib/permissions';
+import { hasCapability, ordersReadOnly } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
 import { NotFound } from '../../events/_ticket/NotFound';
 import { AdminFrame } from '../../events/_ticket/AdminFrame';
@@ -289,6 +289,8 @@ function OrderView({
   );
   const affiliateRef =
     typeof order.posOps?.affiliateRef === 'string' ? order.posOps.affiliateRef : null;
+  /** Finanzas abre la ficha solo para leer. */
+  const soloLectura = ordersReadOnly(role);
   const canRefund =
     order.status === 'COMPLETED' ||
     order.status === 'PARTIALLY_REFUNDED' ||
@@ -522,7 +524,7 @@ function OrderView({
                 {ajena ? 'No la devuelvas tú: ya la tiene esa persona.' : null}
               </p>
             ) : null}
-            {cobro.autorizado && !ajena ? (
+            {cobro.autorizado && !ajena && !soloLectura ? (
               <Field
                 label="Referencia del banco"
                 hint="Opcional."
@@ -545,7 +547,7 @@ function OrderView({
             {pregunta === 'mismo' ? (
               <p>Solo si en el banco hay un único cargo. El aviso se cierra sin devolver dinero.</p>
             ) : null}
-            {!ajena || puedeTomar ? (
+            {!soloLectura && (!ajena || puedeTomar) ? (
               <div className={bt.actions}>
                 {pregunta ? (
                   <>
@@ -640,14 +642,16 @@ function OrderView({
           </p>
         </div>
         <div className={bt.summaryActions}>
-          <TicketButton
-            variant={mainIsResend ? 'primary' : 'secondary'}
-            disabled={busy !== null}
-            onClick={() => void resend()}
-          >
-            {busy === 'resend' ? 'Reenviando' : 'Reenviar correo'}
-          </TicketButton>
-          {canRefund ? (
+          {soloLectura ? null : (
+            <TicketButton
+              variant={mainIsResend ? 'primary' : 'secondary'}
+              disabled={busy !== null}
+              onClick={() => void resend()}
+            >
+              {busy === 'resend' ? 'Reenviando' : 'Reenviar correo'}
+            </TicketButton>
+          )}
+          {canRefund && !soloLectura ? (
             <TicketButton
               variant="secondary"
               disabled={busy !== null}
@@ -658,7 +662,7 @@ function OrderView({
               Reembolsar
             </TicketButton>
           ) : null}
-          {order.status === 'PENDING' ? (
+          {order.status === 'PENDING' && !soloLectura ? (
             confirmCancel ? (
               <>
                 <TicketButton
@@ -780,7 +784,7 @@ function OrderView({
                 {tickets.map((t) => (
                   <li key={t.id} className={styles.row}>
                     <div className={styles.rowMain}>
-                      <p className={styles.mono}>{t.code}</p>
+                      {t.code ? <p className={styles.mono}>{t.code}</p> : null}
                       <p className={styles.rowMeta}>
                         {[
                           t.section,
@@ -904,7 +908,7 @@ function OrderView({
               <p className={styles.quiet}>
                 Esta orden se cerró antes de cobrarse, así que no hay nada que reembolsar.
               </p>
-            ) : (
+            ) : soloLectura ? null : (
               <p className={styles.quiet}>
                 Dos pasos. Paso 1: registrar la solicitud aquí. Paso 2: devolver el dinero (en
                 efectivo o en el portal del banco) y marcarlo como devuelto. Sin el paso 2 no consta
@@ -912,7 +916,7 @@ function OrderView({
               </p>
             )}
 
-            {canRefund ? (
+            {canRefund && !soloLectura ? (
               <div className={styles.stack}>
                 <Field
                   label="Monto"
@@ -1040,7 +1044,7 @@ function OrderView({
                         <span />
                         <p className={`${styles.figure} ${styles.out}`}>{money(r.amount)}</p>
                       </div>
-                      {open ? (
+                      {open && !soloLectura ? (
                         <div className={styles.stack}>
                           <Field
                             label="Referencia de la devolución"
