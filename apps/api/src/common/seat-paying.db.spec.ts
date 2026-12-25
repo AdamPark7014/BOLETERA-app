@@ -244,7 +244,8 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
       buyerName: 'Ana Pérez',
       buyerEmail: `ana-${s.event.id}@${TAG}.test`,
       paymentMethod: 'CARD',
-      untrustedRequest: true,
+      // El apartado sembrado es de caja, que por la vía pública no se paga (hold-claim.ts): aquí solo importa la carrera.
+      untrustedRequest: false,
       idempotencyKey: `${RUN}-${key}`,
     } as never) as unknown as Promise<{ id: string; publicId: string }>;
 

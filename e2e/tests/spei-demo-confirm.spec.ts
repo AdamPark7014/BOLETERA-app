@@ -52,12 +52,13 @@ async function createPendingAsyncOrder(
   );
   if (!offer?.id) throw new Error('Sin ofertas disponibles');
 
+  const sessionId = `e2e-spei-${paymentMethod}-${Date.now()}`;
   const holdRes = await request.post(`${API}/inventory/holds`, {
     data: {
       eventId: detail.id,
       offerId: offer.id,
       quantity: 1,
-      sessionId: `e2e-spei-${paymentMethod}-${Date.now()}`,
+      sessionId,
     },
   });
   if (!holdRes.ok()) {
@@ -74,6 +75,8 @@ async function createPendingAsyncOrder(
     headers: {
       'Content-Type': 'application/json',
       'Idempotency-Key': `e2e-${paymentMethod}-${Date.now()}`,
+      // La misma sesión con la que se apartó: sin ella POST /orders responde 409.
+      'x-session-id': sessionId,
     },
     data: {
       eventId: detail.id,

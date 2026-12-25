@@ -118,7 +118,12 @@ export function purchase() {
       paymentMethod: 'SPEI',
     }),
     {
-      headers: { 'Content-Type': 'application/json', 'Idempotency-Key': sessionId },
+      // `x-session-id`: la misma sesión con la que se apartó; sin ella POST /orders responde 409.
+      headers: {
+        'Content-Type': 'application/json',
+        'Idempotency-Key': sessionId,
+        'x-session-id': sessionId,
+      },
       tags: { name: 'order' },
     }
   );

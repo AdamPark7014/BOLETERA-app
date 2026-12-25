@@ -43,6 +43,9 @@ import { createHmac, randomBytes, timingSafeEqual } from 'crypto';
 
 const VERSION = 'v2';
 
+/** La forma de los ids que emite `issue()`: 16 bytes en base64url. */
+const ISSUED_ID = /^[A-Za-z0-9_-]{22}$/;
+
 /** Vida de la identidad. Larga: sobrevive a un onsale y a dudarlo un rato. */
 const TTL_MS = Number(process.env.GUEST_SESSION_TTL_HOURS ?? 12) * 3_600_000;
 
@@ -150,6 +153,22 @@ export class GuestSessionService {
     }
 
     return { id, signed: true };
+  }
+
+  /**
+   * Qué sesión demuestra este valor para PAGAR un apartado. Una firmada cuenta aunque haya vencido (el apartado tiene su
+   * propio plazo). Un id pelado de los que emite el servidor no cuenta: el panel lo ve, y solo el token completo prueba
+   * que es de quien compra. Un id local sin firma cuenta mientras `GUEST_SESSION_STRICT` siga apagado.
+   */
+  holderId(raw: string | undefined): string | undefined {
+    const token = raw?.trim();
+    if (!token) return undefined;
+    const parts = token.split('.');
+    if (parts.length === 4 && parts[0] === VERSION) {
+      const [, id, issuedAtRaw, signature] = parts;
+      return equals(signature!, sign(`${VERSION}.${id}.${issuedAtRaw}`)) ? id : undefined;
+    }
+    return STRICT || ISSUED_ID.test(token) ? undefined : token;
   }
 
   /** ¿Se está exigiendo firma? Lo usan las métricas y el diagnóstico. */

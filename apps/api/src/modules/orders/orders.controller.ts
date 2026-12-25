@@ -50,9 +50,8 @@ export class OrdersController {
   ) {}
 
   /**
-   * Sesión de invitado FIRMADA del header `x-session-id` (la misma con la que se apartaron los lugares). Una sesión
-   * ausente, sin firma (un id elegido por el cliente) o inválida no prueba nada: no rompe la compra, solo no sirve
-   * para retomar una orden (ver order-resume.ts).
+   * Sesión de invitado FIRMADA y vigente del header `x-session-id`. Ausente, falsa o vencida no es un error: no rompe la
+   * compra, solo no sirve para retomar una orden (ver order-resume.ts).
    */
   private signedGuestSession(raw?: string): string | undefined {
     if (!raw) return undefined;
@@ -60,7 +59,7 @@ export class OrdersController {
       const verified = this.guests.verify(raw);
       return verified?.signed ? verified.id : undefined;
     } catch {
-      return undefined; // firma falsa o vencida: sin prueba, no es un error de la compra
+      return undefined;
     }
   }
 
@@ -85,6 +84,8 @@ export class OrdersController {
       channel: requestedChannel,
       untrustedRequest: true,
       guestSessionId: this.signedGuestSession(sessionHeader),
+      // Con qué sesión se apartó: es lo que prueba que el apartado es de quien compra (hold-claim.ts).
+      holderSessionId: this.guests.holderId(sessionHeader),
       idempotencyKey,
       // IP según el proxy de confianza: el cliente no puede escribir la suya.
       ipAddress: clientIp(req) || undefined,

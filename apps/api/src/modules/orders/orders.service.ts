@@ -334,6 +334,11 @@ export class OrdersService {
      * sirve para demostrar que quien pide es quien apartó los lugares al retomar una orden; ver order-resume.ts.
      */
     guestSessionId?: string;
+    /**
+     * La sesión del mismo header, firmada o no (las sin firma se aceptan mientras `GUEST_SESSION_STRICT` siga apagado):
+     * prueba que el apartado es de quien compra (hold-claim.ts). No sirve para retomar órdenes.
+     */
+    holderSessionId?: string;
   }) {
     const idempotencyKey = dto.idempotencyKey?.trim() || undefined;
     const clientSaleId = this.resolveClientSaleId(dto.posOps);
@@ -877,6 +882,9 @@ export class OrdersService {
             eventId: event.id,
             holdIds,
             guestSessionId: dto.guestSessionId,
+            comprador: dto.untrustedRequest
+              ? { userId: dto.actorUserId, sessionId: dto.holderSessionId ?? dto.guestSessionId }
+              : undefined,
             replace: replaceable.size
               ? (t, liveIds) => this.replacePendingOrders(t, liveIds, replaceable, created)
               : undefined,

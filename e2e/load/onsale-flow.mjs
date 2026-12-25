@@ -238,6 +238,8 @@ async function oneBuyer(i, ctx, holdLat) {
     headers: {
       'Content-Type': 'application/json',
       'Idempotency-Key': sessionId,
+      // La misma sesión con la que se apartó: sin ella POST /orders responde 409.
+      'x-session-id': sessionId,
     },
     body: JSON.stringify({
       eventId: ctx.event.id,

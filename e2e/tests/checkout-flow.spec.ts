@@ -42,8 +42,9 @@ test.describe('Checkout Banorte (demo)', () => {
     const seatId = avail.tickets?.find((t) => t.status === 'AVAILABLE' && t.seatId)?.seatId ?? null;
     test.skip(!seatId, 'Sin asientos disponibles');
 
+    const sessionId = `e2e-${Date.now()}`;
     const holdRes = await request.post(`${API}/inventory/holds`, {
-      data: { eventId: detail.id, seatIds: [seatId], sessionId: `e2e-${Date.now()}` },
+      data: { eventId: detail.id, seatIds: [seatId], sessionId },
     });
     test.skip(!holdRes.ok(), 'No se pudo reservar asiento');
     const holdData = (await holdRes.json()) as { holds?: { id: string }[] };
@@ -51,6 +52,8 @@ test.describe('Checkout Banorte (demo)', () => {
     test.skip(!holdIds, 'Hold vacío');
 
     const q = new URLSearchParams({ eventId: detail.id, offerId, holdIds });
+    // El navegador tiene que traer la sesión con la que se apartó: el pago de un apartado ajeno responde 409.
+    await page.addInitScript((id) => localStorage.setItem('boletera_guest_session', id), sessionId);
     await page.goto(`/checkout?${q}`);
     await expect(page.getByText(/modo demo/i)).toBeVisible({ timeout: 15_000 });
     await page.getByLabel(/Nombre/i).fill('E2E Comprador');
