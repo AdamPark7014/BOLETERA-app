@@ -5,6 +5,7 @@ const PERFILES = {
   taquilla: {
     id: 'taquilla',
     nombre: 'Black Ticket Taquilla',
+    corto: 'Taquilla',
     appId: 'com.blackticketapp.escritorio.taquilla',
     url: 'https://taquilla.blackticketapp.com/',
     imprime: true,
@@ -12,6 +13,7 @@ const PERFILES = {
   administracion: {
     id: 'administracion',
     nombre: 'Black Ticket Administración',
+    corto: 'Administración',
     appId: 'com.blackticketapp.escritorio.administracion',
     url: 'https://admin.blackticketapp.com/',
     imprime: false,

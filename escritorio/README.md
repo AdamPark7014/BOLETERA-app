@@ -9,6 +9,23 @@ Vive fuera del workspace de pnpm, con su propio `package-lock.json`: no toca el 
 - `npm test`: reglas, recibo e impresora. `npm run test:ventana`: abre el programa contra un sitio de mentira local.
 - `npm run taquilla`: abre el sitio publicado. Con `BT_URL=http://localhost:3002/` abre la taquilla local.
 
+## Instaladores
+
+`npm run armar:taquilla` y `npm run armar:administracion` dejan el `.exe` en `salida/<perfil>`. No firman ni publican.
+
+- `empaque/fondos.cjs` dibuja las ventanas con Edge en cada escala de Windows; `empaque/instalador.nsh` las usa para instalar
+  y desinstalar. Los textos de esas ventanas son parte de la imagen: se cambian en `fondos.cjs`.
+- Se instala por usuario, sin pedir administrador. Al desinstalar se quedan los datos de `%APPDATA%\Black Ticket …`,
+  porque ahí viven las ventas sin internet que aún no suben.
+- Actualizaciones: apagadas. `BT_VERSIONES=<dirección>` al armar las enciende. `BT_VERSION=0.1.1` arma otra versión para
+  probarlas. Junto al `.exe` hay que servir `latest.yml` y el `.blockmap`.
+- El logo es siempre dorado e igual en los dos programas; se distinguen por el nombre.
+
+## Pantallas
+
+`src/ventana.js` apila tres vistas: la barra, el sitio y una capa (`src/pantallas/capa.html`) para preparar la caja y los
+avisos. El sitio nunca ve las funciones de esa capa.
+
 ## Impresión
 
 La taquilla web escribe el recibo en `window.__boleteraPort` (`apps/taquilla/lib/thermal.ts`). `src/preload.js` pone ahí la

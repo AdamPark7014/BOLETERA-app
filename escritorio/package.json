@@ -9,7 +9,9 @@
     "taquilla": "electron . --perfil=taquilla",
     "administracion": "electron . --perfil=administracion",
     "test": "node --test pruebas/*.test.js",
-    "test:ventana": "node --test pruebas/ventana.e2e.js"
+    "test:ventana": "node --test pruebas/ventana.e2e.js",
+    "armar:taquilla": "node empaque/armar.cjs taquilla",
+    "armar:administracion": "node empaque/armar.cjs administracion"
   },
   "dependencies": {
     "electron-updater": "6.8.11",
@@ -17,6 +19,7 @@
   },
   "devDependencies": {
     "electron": "45.8.2",
+    "electron-builder": "26.18.0",
     "playwright-core": "1.60.0"
   },
   "overrides": {

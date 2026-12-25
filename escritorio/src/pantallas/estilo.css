@@ -1,0 +1,442 @@
+@font-face {
+  font-family: Archivo;
+  src: url(fuentes/archivo-latin-wdth-normal.woff2) format('woff2');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+}
+@font-face {
+  font-family: Geist;
+  src: url(fuentes/geist-latin-wght-normal.woff2) format('woff2');
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url(fuentes/geist-mono-latin-wght-normal.woff2) format('woff2');
+  font-weight: 100 900;
+}
+@font-face {
+  font-family: 'Pinyon Script';
+  src: url(fuentes/pinyon-script-latin-400-normal.woff2) format('woff2');
+}
+:root {
+  --negro: #0b0b0d;
+  --tinta: #0b0b0f;
+  --gris: #5f5f6b;
+  --linea: rgba(11, 11, 15, 0.1);
+  --oro: #d0b896;
+  --champana: #e0cfb8;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+body {
+  font:
+    400 16px/1.45 Geist,
+    'Segoe UI',
+    sans-serif;
+  color: var(--tinta);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid #a68a6b;
+  outline-offset: 2px;
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+h1 {
+  font:
+    650 34px/1.1 Archivo,
+    'Segoe UI',
+    sans-serif;
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
+}
+
+/* Barra */
+.barra {
+  height: 38px;
+  background: var(--negro);
+  color: #e9e9ed;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 14px;
+  font-size: 13.5px;
+  -webkit-app-region: drag;
+}
+.barra .estado {
+  /* Los botones de Windows ocupan la esquina; su ancho lo dice el propio sistema. */
+  margin-left: auto;
+  margin-right: calc(
+    100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 140px))
+  );
+  padding-right: 8px;
+  display: flex;
+  align-items: center;
+  height: 38px;
+}
+.barra.completa .estado {
+  margin-right: 0;
+}
+.barra button,
+.barra .icono {
+  -webkit-app-region: no-drag;
+  height: 38px;
+  color: #b9b9c3;
+}
+.barra .icono {
+  width: 38px;
+  display: grid;
+  place-items: center;
+}
+.barra svg {
+  width: 17px;
+  height: 17px;
+}
+.barra button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.barra :focus-visible {
+  outline-offset: -3px;
+}
+.barra .falla {
+  color: #ffb4a8;
+}
+.barra .tacha {
+  display: none;
+}
+.barra .falla .tacha {
+  display: block;
+}
+.barra #version {
+  color: var(--oro);
+  font-weight: 500;
+  padding: 0 12px;
+}
+
+/* Marca */
+.marca {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.marca span {
+  font: 400 1em/1 'Pinyon Script';
+  margin-bottom: -0.14em;
+}
+.marca small {
+  font: 500 0.29em Geist;
+  letter-spacing: 0.42em;
+  padding-left: 0.42em;
+  white-space: nowrap;
+}
+
+/* Arranque */
+.arranque {
+  background: #050505 url(heroe.webp) center / cover;
+  color: #fff;
+  -webkit-app-region: drag;
+}
+.arranque .marca {
+  position: absolute;
+  left: 52px;
+  top: 50%;
+  font-size: 72px;
+  transform: translateY(-58%);
+}
+.arranque .marca small {
+  color: var(--oro);
+}
+.avance {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.16);
+}
+.avance::after {
+  content: '';
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--oro);
+  animation: avance 1.4s ease-in-out infinite;
+}
+@keyframes avance {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+/* Preparar la caja */
+#preparar {
+  height: 100%;
+  background: #fff;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 38%);
+}
+.ajustes {
+  display: flex;
+  flex-direction: column;
+  padding: 44px 56px 32px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.ajustes h2 {
+  font: 600 14px/1.4 Geist;
+  color: var(--gris);
+  margin: 28px 0 2px;
+}
+#impresoras {
+  flex: 0 1 auto;
+  min-height: 116px;
+  overflow-y: auto;
+}
+.renglon {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 0;
+  border-bottom: 1px solid var(--linea);
+  font-size: 16.5px;
+  text-align: left;
+}
+button.renglon:hover:enabled {
+  background: #f7f7f8;
+}
+.renglon:focus-visible {
+  outline-offset: -2px;
+}
+.renglon:disabled {
+  color: #8b8b96;
+}
+.renglon b {
+  flex: 1;
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.renglon small {
+  font-size: 15px;
+  color: var(--gris);
+}
+.palomita {
+  width: 9px;
+  height: 16px;
+  margin: -4px 8px 0 5px;
+  border: solid var(--negro);
+  border-width: 0 2.2px 2.2px 0;
+  transform: rotate(42deg);
+  visibility: hidden;
+}
+[aria-checked='true'] .palomita {
+  visibility: visible;
+}
+.interruptor {
+  width: 44px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 20px;
+  background: #8b8b96;
+  transition: background 0.16s;
+}
+.interruptor::after {
+  content: '';
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.16s;
+}
+[aria-checked='true'] .interruptor {
+  background: var(--negro);
+}
+[aria-checked='true'] .interruptor::after {
+  transform: translateX(18px);
+}
+.renglon:disabled .interruptor {
+  opacity: 0.35;
+}
+.liga {
+  margin-left: auto;
+  height: 44px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.ajustes .botones {
+  margin-top: auto;
+  padding-top: 28px;
+}
+.botones button {
+  height: 46px;
+  padding: 0 24px;
+  border-radius: 12px;
+  border: 1px solid rgba(11, 11, 15, 0.16);
+  font-weight: 600;
+  font-size: 15.5px;
+  white-space: nowrap;
+}
+.botones button:hover:enabled {
+  background: #f3f3f5;
+}
+.botones button:disabled {
+  color: #8b8b96;
+}
+.botones .principal {
+  background: var(--negro);
+  color: var(--champana);
+  border-color: var(--negro);
+}
+.botones .principal:hover:enabled {
+  background: #26262b;
+}
+aside {
+  background: linear-gradient(160deg, #1a1a1f, #060607);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.papel {
+  --d: 8px;
+  width: 300px;
+  padding: 28px 24px 36px;
+  background: #fdfdfb;
+  color: #16161a;
+  font:
+    400 13px/1.75 'Geist Mono',
+    monospace;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 15px
+      var(--d) repeat-x,
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--d) + 1px) no-repeat;
+}
+.papel .marca {
+  display: flex;
+  font-size: 44px;
+  margin-bottom: 16px;
+}
+.papel p {
+  display: flex;
+  justify-content: space-between;
+}
+.papel .centro {
+  justify-content: center;
+}
+.papel hr + .centro,
+.papel p + .centro {
+  margin-top: 12px;
+}
+.papel .total {
+  font-weight: 500;
+  font-size: 17px;
+}
+.papel hr {
+  border: 0;
+  border-top: 1px dashed #8a8a92;
+  margin: 10px 0;
+}
+
+/* Sin conexión */
+#desconectado {
+  height: 100%;
+  padding: 0 clamp(56px, 7vw, 140px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  color: #fff;
+  background: #050505 url(heroe.webp) center / cover;
+}
+#desconectado h1 {
+  font-size: 46px;
+  max-width: 440px;
+}
+#desconectado p {
+  color: #b6b6c0;
+  font-size: 18px;
+  margin: 16px 0 34px;
+  max-width: 340px;
+}
+.oro {
+  height: 48px;
+  padding: 0 34px;
+  border-radius: 10px;
+  background: var(--oro);
+  color: var(--negro);
+  font-weight: 600;
+}
+.oro:hover {
+  background: var(--champana);
+}
+
+/* Avisos */
+#velo {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 8, 10, 0.62);
+}
+#aviso {
+  width: 452px;
+  padding: 30px 30px 24px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
+}
+#aviso h1 {
+  font-size: 23px;
+  line-height: 1.2;
+  font-stretch: 108%;
+}
+#aviso p {
+  color: #464650;
+  margin: 8px 0 26px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+  .avance::after {
+    width: 100%;
+    animation: none;
+  }
+}

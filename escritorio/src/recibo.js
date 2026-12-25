@@ -59,4 +59,24 @@ function prepararRecibo(utf8, { abrirCajon }) {
   return Buffer.concat([Buffer.from([...INICIO, ...USAR_858]), resto]);
 }
 
-module.exports = { PAGINA_858, PULSO_CAJON, prepararRecibo };
+const COLUMNAS = 42;
+
+/** Papel de prueba: dice qué caja y qué impresora son, y enseña que los acentos salen bien. */
+function reciboDePrueba({ caja, impresora, cuando }) {
+  const linea = '-'.repeat(COLUMNAS);
+  return new TextEncoder().encode(
+    [
+      '\x1b@\x1ba\x01\x1b!\x30BLACK TICKET\x1b!\x00',
+      caja,
+      linea,
+      '\x1ba\x00Impresora: ' + impresora,
+      cuando,
+      'Acentos: á é í ó ú ñ Ñ ü ¿ ¡',
+      linea,
+      '\x1ba\x01Esta caja está lista para vender',
+      '\n\n\n\x1dV\x42\x00',
+    ].join('\n')
+  );
+}
+
+module.exports = { PAGINA_858, PULSO_CAJON, prepararRecibo, reciboDePrueba };

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'"
+  />
+  <title>Black Ticket</title>
+  <link rel="stylesheet" href="estilo.css" />
+  <body class="capa">
+    <main id="preparar" hidden>
+      <section class="ajustes">
+        <h1>Prepara esta caja</h1>
+        <h2 id="t-impresora">Impresora</h2>
+        <div id="impresoras" role="radiogroup" aria-labelledby="t-impresora"></div>
+        <h2>Caja</h2>
+        <div id="opciones"></div>
+        <div class="botones">
+          <button id="prueba">Imprimir prueba</button>
+          <button id="continuar" class="principal">Continuar</button>
+        </div>
+      </section>
+      <aside aria-hidden="true">
+        <div class="papel">
+          <div class="marca"><span>Black</span><small>★ TICKET ★</small></div>
+          <p class="centro">ORD-0000-0000</p>
+          <hr />
+          <p>Evento de ejemplo</p>
+          <p>Boletos<span>2</span></p>
+          <hr />
+          <p>Subtotal<span>$1,000.00</span></p>
+          <p>IVA<span>$160.00</span></p>
+          <p class="total">TOTAL<span>$1,160.00</span></p>
+          <hr />
+          <p>Efectivo<span>$1,200.00</span></p>
+          <p>Cambio<span>$40.00</span></p>
+          <hr />
+          <p>Fila B<span>Asientos 8 y 9</span></p>
+          <p class="centro">Gracias por su compra</p>
+        </div>
+      </aside>
+    </main>
+    <main id="desconectado" hidden>
+      <h1></h1>
+      <p></p>
+      <button id="reintentar" class="oro">Reintentar</button>
+    </main>
+    <div id="velo" hidden>
+      <div
+        id="aviso"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="a-titulo"
+        aria-describedby="a-texto"
+      >
+        <h1 id="a-titulo"></h1>
+        <p id="a-texto"></p>
+        <div class="botones">
+          <button id="no"></button>
+          <button id="si" class="principal"></button>
+        </div>
+      </div>
+    </div>
+    <script src="capa.js"></script>
+  </body>
+</html>

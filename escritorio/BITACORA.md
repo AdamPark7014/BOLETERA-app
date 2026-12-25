@@ -2,6 +2,22 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba.
 
+## 25-12-2026, 00:15 · Pantallas e instaladores de prueba
+
+- **Adam:** «Si el logo está bien, solo que tiene que ser siempre dorado». Los dos programas llevan el mismo ícono dorado y
+  se distinguen por el nombre. Del resto de las láminas no ha dicho nada; se armó la prueba porque es local y se puede cambiar.
+- **Hecho:** barra propia, pantalla de arranque, «Prepara esta caja», avisos, instalador y desinstalador con diseño propio.
+- **Verificado en la laptop, a 125 %:** `npm test` 12 bien y 1 omitida; `test:ventana` 6 de 6. Con los instaladores reales:
+  instalar Taquilla y abrirla con clics; instalar Administración en silencio y abrirla; pasar Administración de 0.1.0 a 0.1.1
+  desde un servidor local, al cerrar y con «Instalar ahora»; desinstalar los dos con el programa abierto, sin restos salvo
+  los datos de la caja.
+- **Corregido:** Enter no servía en los avisos; la X no cerraba al terminar de instalar; quedaba una carpeta vacía al quitar.
+- **Sin probar:** imprimir en una térmica real, instalar en otra carpeta (solo se abrió el selector), otras escalas de
+  Windows, otra computadora, desinstalar con turno abierto, y la auditoría de diseño (capataz).
+- **Falta decidir (Adam):** el visto bueno a lo que se ve, si se compra firma y dónde se publican las versiones. Nada
+  publicado. Falta también el flujo de GitHub Actions que arme los instaladores y pruebe la impresora de archivo.
+- **Archivos:** instaladores en `C:\dev\datos\proyectos-claude\black-ticket\instalador-2026-12-25\listos`.
+
 ## 24-12-2026, 23:37 · Conexión y actualizaciones, sin pantallas
 
 - **Hecho:** si el sitio no abre (sin internet o servidor reiniciándose) el programa reintenta solo cada 2, 5, 10 y 30 s.

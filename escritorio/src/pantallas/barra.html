@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; font-src 'self'"
+  />
+  <title>Black Ticket</title>
+  <link rel="stylesheet" href="estilo.css" />
+  <body class="barra">
+    <img src="icono.png" alt="" width="22" height="22" />
+    <span id="nombre"></span>
+    <div class="estado">
+      <button id="version" hidden>Nueva versión lista</button>
+      <button
+        id="normal"
+        class="icono"
+        hidden
+        title="Salir de pantalla completa"
+        aria-label="Salir de pantalla completa"
+      >
+        <svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /></svg>
+      </button>
+      <span id="red" class="icono" role="img">
+        <svg viewBox="0 0 24 24">
+          <path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 16.8a5 5 0 0 1 6 0M12 20h.01" />
+          <path class="tacha" d="M4 3l16 18" />
+        </svg>
+      </span>
+      <button id="impresora" class="icono" hidden>
+        <svg viewBox="0 0 24 24">
+          <path d="M7 8V3h10v5M7 17H4v-7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v7h-3M7 14h10v7H7z" />
+        </svg>
+      </button>
+    </div>
+    <script src="barra.js"></script>
+  </body>
+</html>

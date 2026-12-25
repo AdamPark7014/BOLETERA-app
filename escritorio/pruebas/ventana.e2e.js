@@ -48,19 +48,31 @@ async function abrir(t, caja, fallas = 0) {
     env: { ...process.env, BT_URL: url, BT_DATOS: datos },
     timeout: 20000,
   });
-  await programa.evaluate(({ dialog, shell }) => {
-    globalThis.avisos = [];
+  await programa.evaluate(({ shell }) => {
     globalThis.abiertas = [];
-    dialog.showMessageBox = async (_ventana, opciones) => {
-      globalThis.avisos.push(opciones.message);
-      return { response: 1 };
-    };
     shell.openExternal = async (destino) => void globalThis.abiertas.push(destino);
   });
-  const pagina = await programa.firstWindow();
+  const buscar = async (parte) => {
+    let hallada;
+    await esperar(() => {
+      hallada = programa.windows().find((p) => p.url().includes(parte));
+      return Boolean(hallada);
+    }, parte);
+    return hallada;
+  };
+  const pagina = await buscar(url);
   await pagina.waitForSelector('h1:text("Taquilla de prueba")', { state: 'attached' });
-  return { programa, pagina, url };
+  const capa = await buscar('capa.html');
+  const barra = await buscar('barra.html');
+  return { programa, pagina, capa, barra, url, datos };
 }
+
+const LISTA = { preparada: true };
+const capaVisible = (programa) =>
+  programa.evaluate(({ BrowserWindow }) => {
+    const ventana = BrowserWindow.getAllWindows().find((v) => v.contentView.children.length > 1);
+    return ventana.contentView.children[1].getVisible();
+  });
 
 test('sin impresora, la web usa su impresión de siempre y no alcanza a Node', async (t) => {
   const { pagina } = await abrir(t);
@@ -72,7 +84,7 @@ test('sin impresora, la web usa su impresión de siempre y no alcanza a Node', a
 });
 
 test('una liga ajena sale al navegador y la ventana no se mueve', async (t) => {
-  const { programa, pagina, url } = await abrir(t);
+  const { programa, pagina, url } = await abrir(t, LISTA);
   await pagina.evaluate(() => void window.open('https://wa.me/521'));
   await pagina.evaluate(() => void (location.href = '/ajena'));
   await esperar(
@@ -87,7 +99,10 @@ test('una liga ajena sale al navegador y la ventana no se mueve', async (t) => {
 });
 
 test('con térmica elegida, el recibo llega al programa y una falla se avisa cada vez', async (t) => {
-  const { programa, pagina } = await abrir(t, { impresora: 'BT impresora que no existe' });
+  const { pagina, capa, barra } = await abrir(t, {
+    ...LISTA,
+    impresora: 'BT impresora que no existe',
+  });
   await esperar(() => pagina.evaluate(() => Boolean(window.__boleteraPort)), 'impresora lista');
   // Igual que `printViaSerial` de la taquilla, dos veces: una falla no debe dejar muerto el puerto.
   const enviar = () =>
@@ -98,13 +113,61 @@ test('con térmica elegida, el recibo llega al programa y una falla se avisa cad
     });
   await enviar();
   await enviar();
-  await esperar(
-    async () => (await programa.evaluate(() => globalThis.avisos.length)) === 2,
-    'dos avisos'
+  for (let i = 0; i < 2; i++) {
+    await capa.getByRole('alertdialog', { name: 'La impresora no responde' }).waitFor();
+    await capa.getByRole('button', { name: 'Ahora no' }).click();
+  }
+  await capa.getByRole('alertdialog').waitFor({ state: 'hidden' });
+  assert.equal(
+    await barra.locator('#impresora').getAttribute('aria-label'),
+    'BT impresora que no existe no responde'
   );
 });
 
 test('si el sitio no abre, se vuelve a intentar solo hasta que abre', async (t) => {
-  const { pagina, url } = await abrir(t, null, 2);
+  const { pagina, url } = await abrir(t, LISTA, 2);
   assert.equal(pagina.url(), url);
+});
+
+test('la primera vez se prepara la caja, y ya no vuelve a preguntar', async (t) => {
+  const { programa, capa, datos } = await abrir(t);
+  await capa.getByRole('heading', { name: 'Prepara esta caja' }).waitFor();
+  const arranca = capa.getByRole('switch', { name: 'Abrir Taquilla al encender' });
+  assert.equal(await arranca.getAttribute('aria-checked'), 'false');
+  await arranca.click();
+  await capa.locator('[data-clave=abrirConWindows][aria-checked=true]').waitFor();
+  assert.equal(await capaVisible(programa), true);
+  await capa.getByRole('button', { name: 'Continuar' }).click();
+  await esperar(async () => !(await capaVisible(programa)), 'la capa se quita');
+  const caja = JSON.parse(fs.readFileSync(path.join(datos, 'caja.json'), 'utf8'));
+  assert.equal(caja.preparada, true);
+  assert.equal(caja.abrirConWindows, true);
+});
+
+test('con turno abierto se pregunta antes de cerrar', async (t) => {
+  const { programa, pagina, capa, url } = await abrir(t, LISTA);
+  await pagina.evaluate(() => localStorage.setItem('boletera_pos_session', 'x'));
+  const cerrar = () =>
+    programa.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()
+        .find((v) => v.contentView.children.length > 1)
+        .close()
+    );
+  const aviso = capa.getByRole('alertdialog', { name: 'Tu turno sigue abierto' });
+
+  await cerrar();
+  await aviso.waitFor();
+  await capa.keyboard.press('Escape');
+  await aviso.waitFor({ state: 'hidden' });
+  assert.equal(pagina.url(), url);
+
+  await cerrar();
+  await aviso.waitFor();
+  await capa.keyboard.press('Enter'); // El botón principal ya tiene el foco.
+  await pagina.waitForURL(`${url}corte`);
+
+  const termina = new Promise((listo) => programa.once('close', listo));
+  await cerrar();
+  await capa.getByRole('button', { name: 'Cerrar Taquilla' }).click();
+  await termina;
 });

@@ -8,6 +8,7 @@ const { PERFILES, elegirPerfil } = require('../src/perfiles');
 const { destinoDe, permisoConcedido } = require('../src/navegacion');
 const { crearPreferencias } = require('../src/preferencias');
 const { PAGINA_858, PULSO_CAJON, prepararRecibo } = require('../src/recibo');
+const { crearAvisos } = require('../src/avisos');
 
 const url = PERFILES.taquilla.url;
 const utf8 = (texto) => new TextEncoder().encode(texto);
@@ -71,4 +72,18 @@ test('las preferencias sobreviven a cerrar, a un archivo dañado y a datos ajeno
   assert.equal('clave' in leidas, false);
   fs.writeFileSync(path.join(carpeta, 'caja.json'), '{"impreso');
   assert.equal(crearPreferencias(carpeta).leer().impresora, null);
+});
+
+test('los avisos salen de uno en uno y un doble toque no contesta el siguiente', async () => {
+  const avisos = crearAvisos(() => {});
+  const primero = avisos.preguntar({ titulo: 'A', volver: true });
+  const segundo = avisos.preguntar({ titulo: 'B' });
+  const { id } = avisos.actual();
+  avisos.responder(id, null);
+  avisos.responder(id, true);
+  assert.equal(await primero, null);
+  assert.equal(avisos.actual().titulo, 'B');
+  avisos.responder(avisos.actual().id, null);
+  assert.equal(await segundo, false);
+  assert.equal(avisos.actual(), null);
 });

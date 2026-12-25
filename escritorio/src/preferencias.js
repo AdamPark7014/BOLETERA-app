@@ -4,6 +4,7 @@ const path = require('node:path');
 
 /** Lo propio de esta computadora. Aquí nunca va una contraseña ni una sesión. */
 const INICIALES = {
+  preparada: false,
   impresora: null,
   esTermica: true,
   abrirCajon: true,
@@ -16,8 +17,9 @@ function limpiar(datos) {
   if (!datos || typeof datos !== 'object') return limpio;
   if (typeof datos.impresora === 'string' && datos.impresora.trim())
     limpio.impresora = datos.impresora;
-  for (const clave of ['esTermica', 'abrirCajon', 'abrirConWindows', 'pantallaCompleta']) {
-    if (typeof datos[clave] === 'boolean') limpio[clave] = datos[clave];
+  for (const [clave, inicial] of Object.entries(INICIALES)) {
+    if (typeof inicial === 'boolean' && typeof datos[clave] === 'boolean')
+      limpio[clave] = datos[clave];
   }
   return limpio;
 }
