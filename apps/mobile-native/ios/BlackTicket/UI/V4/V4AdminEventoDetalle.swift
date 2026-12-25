@@ -61,6 +61,9 @@ struct V4AdminEventoDetalleView: View {
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
     /// Se editó, publicó, duplicó o canceló el evento: la lista se recarga.
     var alCambiar: (() -> Void)? = nil
+    /// Va en el panel de la derecha, al lado de la lista (iPad acostado): sin botón de regreso, sin arte hasta el borde de arriba y,
+    /// con ancho de sobra, «Gestionar» a la derecha del Resumen en lugar de pestaña.
+    var incrustado = false
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
@@ -97,10 +100,19 @@ struct V4AdminEventoDetalleView: View {
     }
 
     private var secciones: [V4AdminPestanaEvento] {
-        V4AdminPestanaEvento.visibles(
+        let todas: [V4AdminPestanaEvento] = V4AdminPestanaEvento.visibles(
             AdminSeccionesEvento.visibles(
                 hayZonas: !zonas.isEmpty, hayDias: !diasConVenta.isEmpty, sinOrdenes: sinOrdenes, conDinero: interno != nil))
+        // Con «Gestionar» a la derecha del Resumen ya no hace falta la pestaña.
+        if incrustado && anchoDelPanel >= V4AdminEventoDetalleView.anchoParaDosColumnas {
+            return todas.filter { (p: V4AdminPestanaEvento) -> Bool in p != .gestionar }
+        }
+        return todas
     }
+
+    /// Desde este ancho el Resumen lleva «Gestionar» al lado (solo en el panel del iPad acostado).
+    static let anchoParaDosColumnas: CGFloat = 640
+    @State private var anchoDelPanel: CGFloat = 0
 
     private var pestanaActiva: V4AdminPestanaEvento {
         V4AdminPestanaEvento.activa(elegida: elegida, visibles: secciones)
@@ -116,35 +128,46 @@ struct V4AdminEventoDetalleView: View {
         let c: V4Colores = piel.v4
         GeometryReader { (geo: GeometryProxy) in
             // `ignoresSafeArea` de abajo le quita a `geo` el área de arriba (lee 0): lo que mide la barra de estado se toma de la ventana.
-            let arriba: CGFloat = max(geo.safeAreaInsets.top, MainActor.assumeIsolated { AreaSegura.arriba })
+            let arriba: CGFloat = incrustado ? 0 : max(geo.safeAreaInsets.top, MainActor.assumeIsolated { AreaSegura.arriba })
+            let anchoTotal: CGFloat = geo.size.width
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    V4AdminHeroEvento(ficha: ficha, tinte: tinte, areaSuperior: arriba)
+                VStack(alignment: .leading, spacing: incrustado ? V4Espacio.s4 : 0) {
+                    V4AdminHeroEvento(
+                        ficha: ficha, tinte: tinte, areaSuperior: arriba, anchoTotal: anchoTotal, tarjeta: incrustado)
                     VStack(alignment: .leading, spacing: V4Espacio.seccion) {
                         pestanas
                         contenidoDeLaPestana
                         credito
                     }
-                    .padding(.horizontal, V4Espacio.margen)
-                    .padding(.top, V4Espacio.s4)
+                    .padding(.horizontal, incrustado ? 0 : V4Espacio.margen)
+                    .padding(.top, incrustado ? 0 : V4Espacio.s4)
                     .padding(.bottom, V4Espacio.s8)
-                    .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
+                    .frame(maxWidth: incrustado ? CGFloat.infinity : Adaptable.anchoPanel, alignment: .leading)
                     .frame(maxWidth: .infinity)
                 }
+                .padding(.horizontal, incrustado ? V4Espacio.margen : 0)
+                .padding(.top, incrustado ? V4Espacio.s4 : 0)
             }
             // Cada pestaña arranca arriba: no hereda el desplazamiento de la anterior.
             .id(pestanaActiva.rawValue)
             .overlay(alignment: .topLeading) {
-                V4BotonRedondo(glifo: "caret-left", etiqueta: "Cerrar", peso: .negrita, lado: V4Espacio.toque, sobreArte: true) {
-                    cerrar()
+                if !incrustado {
+                    V4BotonRedondo(glifo: "caret-left", etiqueta: "Cerrar", peso: .negrita, lado: V4Espacio.toque, sobreArte: true) {
+                        cerrar()
+                    }
+                    .padding(.leading, V4Espacio.s4)
+                    .padding(.top, arriba + V4Espacio.s1)
                 }
-                .padding(.leading, V4Espacio.s4)
-                .padding(.top, arriba + V4Espacio.s1)
+            }
+            .onChange(of: anchoTotal, initial: true) { _, nuevo in
+                anchoDelPanel = nuevo
             }
         }
         // El lector llega hasta arriba del todo (bajo la barra de estado) y el arte sube hasta el borde de la pantalla.
-        .ignoresSafeArea(.container, edges: .top)
-        .background(c.bg.ignoresSafeArea())
+        .ignoresSafeArea(.container, edges: incrustado ? Edge.Set([]) : Edge.Set.top)
+        .background {
+            if !incrustado { c.bg.ignoresSafeArea() }
+        }
         .environment(\.v4Tinte, tinte)
         .refreshable { await resumen.cargar(api: api, id: ficha.id) }
         .task { await resumen.cargar(api: api, id: ficha.id) }
@@ -161,7 +184,7 @@ struct V4AdminEventoDetalleView: View {
     }
 
     private func verOrdenes(_ consulta: AdminOrdenesConsulta) {
-        cerrar()
+        if !incrustado { cerrar() }
         alVerOrdenes(consulta)
     }
 
@@ -186,8 +209,20 @@ struct V4AdminEventoDetalleView: View {
         }
     }
 
+    /// «Gestionar» junto al Resumen: solo en el panel del iPad con ancho de sobra.
+    private var gestionarAlLado: Bool {
+        incrustado && anchoDelPanel >= V4AdminEventoDetalleView.anchoParaDosColumnas
+    }
+
     @ViewBuilder private var contenidoDeLaPestana: some View {
         switch pestanaActiva {
+        case .resumen where gestionarAlLado:
+            HStack(alignment: .top, spacing: V4Espacio.s5) {
+                seccionResumen
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                seccionGestionar
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
         case .resumen:
             seccionResumen
         case .zonas:
@@ -567,16 +602,30 @@ struct V4AdminEventoDetalleView: View {
                         ) {
                             edicion = AdminEvEdicionPedida(eventoId: ficha.id, inicial: .duplicar)
                         }
-                        V4AdminFilete()
-                        V4AdminFila(
-                            glifo: "prohibit", color: V4Modulos.coral, titulo: "Cancelar evento",
-                            detalle: "Devuelve el dinero de todas las órdenes", peligro: true
-                        ) {
-                            edicion = AdminEvEdicionPedida(eventoId: ficha.id, inicial: .cancelar)
+                        if !incrustado {
+                            V4AdminFilete()
+                            filaCancelar
                         }
                     }
                 }
+                if incrustado {
+                    // En el panel del iPad, lo que no se puede deshacer va aparte, con aire arriba y abajo.
+                    V4AdminGrupo {
+                        filaCancelar
+                    }
+                    .padding(.top, V4Espacio.s4)
+                    .padding(.bottom, V4Espacio.s6)
+                }
             }
+        }
+    }
+
+    private var filaCancelar: some View {
+        V4AdminFila(
+            glifo: "prohibit", color: V4Modulos.coral, titulo: "Cancelar evento",
+            detalle: "Devuelve el dinero de todas las órdenes", peligro: true
+        ) {
+            edicion = AdminEvEdicionPedida(eventoId: ficha.id, inicial: .cancelar)
         }
     }
 }
@@ -593,6 +642,23 @@ struct V4AdminHeroEvento: View {
     let tinte: V4Tinte
     /// Lo que mide la barra de estado: el arte llega hasta arriba del todo y el texto baja lo suyo.
     let areaSuperior: CGFloat
+    /// Lo que mide el contenedor (para decidir dónde termina el texto antes de la cara del arte); 0 = no se sabe.
+    var anchoTotal: CGFloat = 0
+    /// En el panel del iPad: tarjeta con las cuatro esquinas redondas, sin botón de regreso, y el texto termina antes de la cara.
+    var tarjeta = false
+
+    /// Ancho del arte: los 250 de siempre; en el panel, poco más de la mitad de la tarjeta, sin pasar de 340.
+    private var anchoArte: CGFloat {
+        if tarjeta, anchoTotal > 0 { return min(340, max(220, anchoTotal * 0.52)) }
+        return 250
+    }
+
+    /// Ancho del texto: fijo en teléfono (188); en el panel, lo que queda a la izquierda del arte menos el margen, con el degradado
+    /// ya fundido, para que el borde de la foto no roce el título.
+    private var anchoTexto: CGFloat {
+        if tarjeta, anchoTotal > 0 { return max(200, anchoTotal - anchoArte - V4Espacio.margen - V4Espacio.s2) }
+        return 188
+    }
 
     private var estado: (texto: String, tono: V4TonoChip) {
         if let etiqueta = AdminEtiquetaDeEvento.para(ficha: ficha), !etiqueta.esDeRiesgo {
@@ -601,8 +667,18 @@ struct V4AdminHeroEvento: View {
         return V4AdminLogica.estadoDelEvento(ficha.estado)
     }
 
+    private var piezasDeCuando: [String] {
+        AdminLineaDeDatosLogica.piezasDeFechaYHora(ficha.inicia, zonaId: ficha.zonaHoraria)
+    }
+
+    /// «sáb 14 dic · 8:00 p. m.»: el día y la hora, siempre en UN renglón (si no cabe, la letra baja un poco; no se parte).
     private var cuando: String {
-        AdminLineaDeDatosLogica.piezasDeFechaYHora(ficha.inicia, zonaId: ficha.zonaHoraria).joined(separator: " · ")
+        piezasDeCuando.prefix(2).joined(separator: " · ")
+    }
+
+    /// «Hora de Cancún» y lo demás que acompañe a la fecha: va en su propio renglón, no pegado a ella.
+    private var notaDeHora: String {
+        piezasDeCuando.dropFirst(2).joined(separator: " · ")
     }
 
     private var lugar: String {
@@ -610,14 +686,15 @@ struct V4AdminHeroEvento: View {
     }
 
     var body: some View {
-        let altoMinimo: CGFloat = max(266, areaSuperior + 220)
-        let anchoArte: CGFloat = 250
+        let altoMinimo: CGFloat = tarjeta ? 200 : max(266, areaSuperior + 220)
+        let radioArriba: CGFloat = tarjeta ? 30 : 0
         let forma: UnevenRoundedRectangle = UnevenRoundedRectangle(
-            topLeadingRadius: 0, bottomLeadingRadius: 30, bottomTrailingRadius: 30, topTrailingRadius: 0, style: .continuous)
+            topLeadingRadius: radioArriba, bottomLeadingRadius: 30, bottomTrailingRadius: 30, topTrailingRadius: radioArriba,
+            style: .continuous)
         // El alto lo manda el texto (con un mínimo): arriba se deja el sitio del botón de regreso, así el chip de estado nunca queda
         // debajo de él aunque el título ocupe varios renglones.
         textos
-            .padding(.top, areaSuperior + 60)
+            .padding(.top, tarjeta ? V4Espacio.s6 : areaSuperior + 60)
             .frame(maxWidth: .infinity, minHeight: altoMinimo, alignment: .bottomLeading)
             .background(alignment: .trailing) {
                 V4Arte(
@@ -658,8 +735,16 @@ struct V4AdminHeroEvento: View {
                 Text(cuando)
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(Color.white.opacity(0.88))
-                    .lineLimit(2)
+                    .lineLimit(tamanoLetra.isAccessibilitySize ? 3 : 1)
+                    .minimumScaleFactor(tamanoLetra.isAccessibilitySize ? 1 : 0.7)
                     .multilineTextAlignment(.leading)
+            }
+            if !notaDeHora.isEmpty {
+                Text(notaDeHora)
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(Color.white.opacity(0.75))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             if !lugar.isEmpty {
                 Text(lugar)
@@ -669,8 +754,8 @@ struct V4AdminHeroEvento: View {
                     .multilineTextAlignment(.leading)
             }
         }
-        .frame(width: tamanoLetra.isAccessibilitySize ? nil : 188, alignment: .leading)
-        .frame(maxWidth: tamanoLetra.isAccessibilitySize ? .infinity : 188, alignment: .leading)
+        .frame(width: tamanoLetra.isAccessibilitySize ? nil : anchoTexto, alignment: .leading)
+        .frame(maxWidth: tamanoLetra.isAccessibilitySize ? .infinity : anchoTexto, alignment: .leading)
         .padding(.leading, V4Espacio.margen)
         .padding(.bottom, V4Espacio.s6)
     }

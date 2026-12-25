@@ -62,10 +62,29 @@ struct AdminMarcoAdaptable<Contenido: View>: View {
         let conRiel = actuales.usaRiel
         HStack(spacing: 0) {
             if conRiel {
-                // Con el teclado abierto en un teléfono acostado el riel no se encoge ni se corta (ADM-R3-09): sigue con su
-                // alto de siempre y el teclado lo cubre.
-                AdminRielNavegacion(items: items, seleccion: $seleccion)
+                if AdminTabletaV4.activo {
+                    // El riel flotante del sistema v4 (láminas 139 a 146), el mismo del comprador. Con el teclado abierto en un teléfono
+                    // acostado no se encoge ni se corta (ADM-R3-09): sigue con su alto de siempre y el teclado lo cubre.
+                    let acostado: Bool = V4RielMedidas.esTelefonoAcostado(alto: actuales.alto)
+                    V4AdminRiel(
+                        items: items, seleccion: $seleccion, acostado: acostado,
+                        alto: actuales.alto
+                            - V4RielMedidas.margenSuperior(acostado: acostado) - V4RielMedidas.margenInferior(acostado: acostado)
+                    )
+                    .padding(.leading, V4RielMedidas.aire)
+                    .padding(.trailing, V4RielMedidas.aire)
+                    .padding(.top, V4RielMedidas.margenSuperior(acostado: acostado))
+                    .padding(.bottom, V4RielMedidas.margenInferior(acostado: acostado))
+                    .frame(maxHeight: .infinity)
+                    .background(
+                        (seleccion == AdminDestino.perfil.rawValue ? piel.fondo : piel.v4.bg).ignoresSafeArea(edges: .vertical)
+                    )
                     .ignoresSafeArea(.keyboard)
+                } else {
+                    // Riel de siempre mientras el v4 del iPad está apagado (AdminTabletaV4.activo).
+                    AdminRielNavegacion(items: items, seleccion: $seleccion)
+                        .ignoresSafeArea(.keyboard)
+                }
             }
             // La barra ocupa su propio renglón (no un `safeAreaInset`): ver `BarraInferior.swift`.
             ContenidoConBarraInferior(conRiel: conRiel) {

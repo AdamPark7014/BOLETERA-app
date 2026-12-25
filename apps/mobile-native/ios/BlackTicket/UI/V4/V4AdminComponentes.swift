@@ -190,6 +190,8 @@ enum V4AdminColores {
 /// El marco de una pantalla del admin: columna que se desplaza, margen de 20, un máximo de ancho centrado (iPad) y el fondo v4.
 struct V4AdminPagina<Contenido: View>: View {
     var espacio: CGFloat = V4Espacio.seccion
+    /// El tope de ancho de la columna: 720 en teléfono; en iPad (`AdminTabletaV4.anchoDeColumna`) la columna ancha o los dos paneles.
+    var anchoMaximo: CGFloat = Adaptable.anchoPanel
     @ViewBuilder var contenido: () -> Contenido
 
     var body: some View {
@@ -200,7 +202,7 @@ struct V4AdminPagina<Contenido: View>: View {
             .padding(.horizontal, V4Espacio.margen)
             .padding(.top, V4Espacio.s2)
             .padding(.bottom, V4Espacio.s8)
-            .frame(maxWidth: Adaptable.anchoPanel)
+            .frame(maxWidth: anchoMaximo)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)

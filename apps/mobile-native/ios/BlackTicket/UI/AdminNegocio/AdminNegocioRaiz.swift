@@ -48,6 +48,9 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
     let rol: String?
     /// Con el diseño v4 (teléfono): el título grande y el selector segmentado de la maqueta en lugar de los chips de siempre.
     var v4 = false
+    /// iPad acostado (lista y orden juntas): el encabezado v4 se queda sobre la lista, a la izquierda y de su ancho, en vez de
+    /// centrarse en 720 pt sobre las dos columnas. `nil` = como en el teléfono.
+    var anchoEncabezado: CGFloat? = nil
     @ViewBuilder var ordenes: () -> Ordenes
 
     @State private var seccion: NegSeccionOrdenes = .ordenes
@@ -112,8 +115,8 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
         .padding(.horizontal, V4Espacio.margen)
         .padding(.top, V4Espacio.s2)
         .padding(.bottom, V4Espacio.s3)
-        .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: anchoEncabezado ?? Adaptable.anchoPanel, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: anchoEncabezado == nil ? .center : .leading)
         .background(c.bg.ignoresSafeArea(edges: .top))
     }
 

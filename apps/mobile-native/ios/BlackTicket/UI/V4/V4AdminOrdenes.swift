@@ -15,12 +15,20 @@ struct V4AdminOrdenesView: View {
     @Binding var enfocarBusqueda: Bool
     /// El título «Órdenes» lo pone la pieza de afuera (la que lleva Órdenes · Reembolsos · Compradores).
     var tituloAfuera = false
+    /// Lo que mide el contenido en iPad (ventana menos riel) y el alto de la ventana: con 0 se supone teléfono (una columna).
+    var anchoUtil: CGFloat = 0
+    var alto: CGFloat = 0
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     @State private var ordenAbierta: AdminOrdenFila?
+    @State private var ordenElegidaId: String?
     @FocusState private var campoEnfocado: Bool
+
+    private var modo: AdminTabletaV4.Modo { AdminTabletaV4.modo(anchoUtil: anchoUtil, alto: alto) }
+    /// iPad acostado: la lista a la izquierda y la orden elegida a la derecha.
+    private var dosPaneles: Bool { modo == .horizontal }
 
     private var busquedaEnlazada: Binding<String> {
         Binding<String>(
@@ -39,20 +47,19 @@ struct V4AdminOrdenesView: View {
 
     var body: some View {
         NavigationStack {
-            V4AdminPagina {
-                if !tituloAfuera {
-                    V4AdminTitulo(titulo: "Órdenes", identificador: "admin.ordenes.titulo") { EmptyView() }
+            Group {
+                if dosPaneles {
+                    HStack(spacing: 0) {
+                        pagina(ancho: AdminTabletaV4.anchoLista(anchoUtil: anchoUtil))
+                            .frame(width: AdminTabletaV4.anchoLista(anchoUtil: anchoUtil))
+                        Rectangle().fill(piel.v4.line).frame(width: 1)
+                        panelDeDetalle
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                } else {
+                    pagina(ancho: AdminTabletaV4.anchoDeColumna(modo: modo))
                 }
-                VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                    V4AdminBusqueda(
-                        placeholder: "Folio, nombre o correo", texto: busquedaEnlazada,
-                        identificador: "admin-ordenes-busqueda", identificadorBorrar: "admin-ordenes-busqueda-borrar",
-                        enfoque: $campoEnfocado)
-                    filtros
-                }
-                contenido
             }
-            .refreshable { await modelo.recargar(api: api) }
             .toolbar(.hidden, for: .navigationBar)
             .task(id: modelo.consulta) {
                 await modelo.alCambiarConsulta(api: api)
@@ -63,11 +70,71 @@ struct V4AdminOrdenesView: View {
             .onChange(of: enfocarBusqueda) { _, nuevo in
                 if nuevo { Task { await enfocarSiHaceFalta() } }
             }
+            // Con dos paneles el de la derecha no se queda en «Elige una orden»: se elige la primera de la lista.
+            .onChange(of: claveDeSeleccion, initial: true) { _, _ in
+                elegirPrimeraSiHaceFalta()
+            }
             .sheet(item: $ordenAbierta) { (fila: AdminOrdenFila) in
                 AdminOrdenDetalleView(fila: fila, alCambiar: {
                     Task { await modelo.recargar(api: api) }
                 })
             }
+        }
+    }
+
+    /// La columna de la lista: título, búsqueda, filtros y las órdenes.
+    private func pagina(ancho: CGFloat) -> some View {
+        V4AdminPagina(anchoMaximo: ancho) {
+            if !tituloAfuera {
+                V4AdminTitulo(titulo: "Órdenes", identificador: "admin.ordenes.titulo") { EmptyView() }
+            }
+            VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                V4AdminBusqueda(
+                    placeholder: "Folio, nombre o correo", texto: busquedaEnlazada,
+                    identificador: "admin-ordenes-busqueda", identificadorBorrar: "admin-ordenes-busqueda-borrar",
+                    enfoque: $campoEnfocado)
+                filtros
+            }
+            contenido
+        }
+        .refreshable { await modelo.recargar(api: api) }
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    // MARK: Dos paneles (iPad acostado)
+
+    private var idsVisibles: [String] {
+        modelo.visibles.map { (f: AdminOrdenFila) -> String in f.id }
+    }
+
+    /// Cambia cuando llegan órdenes, se busca o se filtra, o se pasa de una columna a dos paneles.
+    private var claveDeSeleccion: String {
+        (dosPaneles ? "2|" : "1|") + (ordenElegidaId ?? "") + "|" + idsVisibles.joined(separator: ",")
+    }
+
+    private func elegirPrimeraSiHaceFalta() {
+        if let id = AdminSeleccionInicial.idPorElegir(elegido: ordenElegidaId, visibles: idsVisibles, dosPaneles: dosPaneles) {
+            ordenElegidaId = id
+        }
+    }
+
+    /// Tocar una orden: en el panel de la derecha (iPad acostado) o en una hoja.
+    private func abrir(_ fila: AdminOrdenFila) {
+        if dosPaneles {
+            ordenElegidaId = fila.id
+        } else {
+            ordenAbierta = fila
+        }
+    }
+
+    @ViewBuilder private var panelDeDetalle: some View {
+        if let id = ordenElegidaId, let fila = modelo.visibles.first(where: { (f: AdminOrdenFila) -> Bool in f.id == id }) {
+            AdminOrdenDetalleView(
+                fila: fila, alCambiar: { Task { await modelo.recargar(api: api) } }, incrustado: true)
+                .id(fila.id)
+                .contenidoCentrado(maximo: Adaptable.anchoPanel)
+        } else {
+            AdminOrdenSinElegir()
         }
     }
 
@@ -211,18 +278,42 @@ struct V4AdminOrdenesView: View {
         }
     }
 
-    private func tarjetas(_ filas: [AdminOrdenFila]) -> some View {
+    @ViewBuilder private func tarjetas(_ filas: [AdminOrdenFila]) -> some View {
         let matices: [String: Double] = matizPorEvento
-        return LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 340), spacing: V4Espacio.s3, alignment: .top)], spacing: V4Espacio.s3
-        ) {
-            ForEach(filas, id: \.id) { (fila: AdminOrdenFila) in
-                V4AdminOrdenTarjeta(fila: fila, matiz: fila.eventoId.flatMap { (id: String) -> Double? in matices[id] }) {
-                    ordenAbierta = fila
+        if modo == .vertical {
+            // iPad de pie: una tabla (una fila por orden) con el nombre hasta en dos renglones, sin «…».
+            V4Tarjeta(relleno: 0) {
+                LazyVStack(spacing: 0) {
+                    ForEach(filas, id: \.id) { (fila: AdminOrdenFila) in
+                        V4AdminOrdenFilaTabla(
+                            fila: fila, matiz: fila.eventoId.flatMap { (id: String) -> Double? in matices[id] },
+                            ultima: fila.id == filas.last?.id
+                        ) {
+                            abrir(fila)
+                        }
+                        .onAppear {
+                            if fila.id == filas.last?.id {
+                                Task { await modelo.cargarMas(api: api) }
+                            }
+                        }
+                    }
                 }
-                .onAppear {
-                    if fila.id == filas.last?.id {
-                        Task { await modelo.cargarMas(api: api) }
+            }
+        } else {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 340), spacing: V4Espacio.s3, alignment: .top)], spacing: V4Espacio.s3
+            ) {
+                ForEach(filas, id: \.id) { (fila: AdminOrdenFila) in
+                    V4AdminOrdenTarjeta(
+                        fila: fila, matiz: fila.eventoId.flatMap { (id: String) -> Double? in matices[id] },
+                        resaltada: dosPaneles && ordenElegidaId == fila.id
+                    ) {
+                        abrir(fila)
+                    }
+                    .onAppear {
+                        if fila.id == filas.last?.id {
+                            Task { await modelo.cargarMas(api: api) }
+                        }
                     }
                 }
             }
@@ -332,6 +423,8 @@ struct V4AdminOrdenTarjeta: View {
     let fila: AdminOrdenFila
     /// El matiz del arte de su evento, si se sabe.
     var matiz: Double? = nil
+    /// La orden abierta en el panel de la derecha (iPad acostado).
+    var resaltada = false
     let accion: () -> Void
 
     private var tinte: V4Tinte { V4Tinte(matiz: matiz, oscuro: piel.v4.oscuro) }
@@ -395,9 +488,15 @@ struct V4AdminOrdenTarjeta: View {
             .padding(V4Espacio.s4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
-                RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
-                    .fill(c.card)
-                    .v4Sombra(1, radio: V4Radio.xl, c)
+                ZStack {
+                    RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
+                        .fill(c.card)
+                    if resaltada {
+                        RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
+                            .strokeBorder(tinte.ev, lineWidth: 2)
+                    }
+                }
+                .v4Sombra(1, radio: V4Radio.xl, c)
             }
             .contentShape(RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous))
         }
@@ -405,7 +504,7 @@ struct V4AdminOrdenTarjeta: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(etiquetaAccesible)
         .accessibilityHint("Abre el detalle de la orden")
-        .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(resaltada ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
     }
 
     private var circulo: some View {
@@ -513,5 +612,135 @@ struct V4AdminOrdenTarjeta: View {
             .foregroundStyle(c.tx3)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
+    }
+}
+
+// MARK: Fila de tabla (iPad de pie)
+
+/// Una orden como renglón de tabla: iniciales, nombre (hasta dos renglones) y folio, evento y canal, total y estado. Con letra muy grande
+/// vuelve a la tarjeta de siempre, que apila todo.
+struct V4AdminOrdenFilaTabla: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    let fila: AdminOrdenFila
+    var matiz: Double? = nil
+    /// La última fila no lleva filete debajo.
+    var ultima = false
+    let accion: () -> Void
+
+    private var tinte: V4Tinte { V4Tinte(matiz: matiz, oscuro: piel.v4.oscuro) }
+
+    private var cuando: String? {
+        guard let fecha = Formato.fecha(fila.creada) else { return nil }
+        return V4AdminLogica.cuandoDeOrden(fecha)
+    }
+
+    private var importe: String { AdminFormato.importe(fila.esperado, moneda: fila.moneda) }
+
+    private var estado: (texto: String, tono: V4TonoChip) {
+        (AdminEtiquetas.estadoOrden(fila.estado), V4AdminLogica.tonoChip(AdminEtiquetas.tonoOrden(fila.estado)))
+    }
+
+    /// «App · hoy 21:36 · 2 boletos»: lo que no se sabe se calla.
+    private var detalleDelCanal: String {
+        var partes: [String] = []
+        if !fila.canal.isEmpty { partes.append(AdminEtiquetas.canal(fila.canal)) }
+        if let cuando { partes.append(cuando) }
+        if let boletos = AdminOrdenesTexto.boletos(fila.boletos) { partes.append(boletos) }
+        if fila.reembolsos > 0 { partes.append(fila.reembolsos == 1 ? "1 reembolso" : "\(fila.reembolsos) reembolsos") }
+        return partes.joined(separator: " · ")
+    }
+
+    private var etiquetaAccesible: String {
+        var partes: [String] = [fila.titulo, importe]
+        if let evento = fila.evento { partes.append(evento) }
+        partes.append(estado.texto)
+        if !detalleDelCanal.isEmpty { partes.append(detalleDelCanal) }
+        partes.append("Folio \(fila.folio)")
+        if fila.descuadre { partes.append("El cobro no coincide con lo facturado") }
+        return partes.joined(separator: ", ")
+    }
+
+    var body: some View {
+        if tamanoLetra.isAccessibilitySize {
+            V4AdminOrdenTarjeta(fila: fila, matiz: matiz, accion: accion)
+                .padding(V4Espacio.s2)
+        } else {
+            renglon
+        }
+    }
+
+    private var renglon: some View {
+        let c: V4Colores = piel.v4
+        let t: V4Tinte = tinte
+        return Button {
+            Haptica.toque(.light)
+            accion()
+        } label: {
+            VStack(spacing: 0) {
+                HStack(alignment: .center, spacing: V4Espacio.s4) {
+                    Text(V4AdminLogica.inicialesDeOrden(fila.titulo))
+                        .font(Font.custom(V4Fuente.anchoBold, size: 16, relativeTo: .headline))
+                        .foregroundStyle(t.evInk)
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(t.evSoft))
+                        .overlay(Circle().strokeBorder(t.ev.opacity(0.45), lineWidth: 1.5))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(fila.titulo)
+                            .font(Font.custom(V4Fuente.anchoSemibold, size: 17, relativeTo: .headline))
+                            .foregroundStyle(c.tx)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        Text(fila.folio)
+                            .font(V4Rol.mono.font)
+                            .foregroundStyle(c.tx3)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let evento = fila.evento, !evento.isEmpty {
+                            Text(evento)
+                                .font(V4Rol.cuerpo.font)
+                                .foregroundStyle(c.tx2)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+                        if !detalleDelCanal.isEmpty {
+                            Text(detalleDelCanal)
+                                .font(V4Rol.meta.font)
+                                .foregroundStyle(c.tx3)
+                                .monospacedDigit()
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .trailing, spacing: V4Espacio.s2) {
+                        Text(importe)
+                            .v4(.cifraS)
+                            .foregroundStyle(c.tx)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                        V4Chip(texto: estado.texto, tono: estado.tono)
+                    }
+                }
+                .padding(.horizontal, V4Espacio.s4)
+                .padding(.vertical, V4Espacio.s3)
+                .frame(minHeight: 76)
+                if !ultima {
+                    Rectangle().fill(c.line).frame(height: 1).padding(.leading, 76)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(V4EstiloPulsado(hundimiento: 0.995))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(etiquetaAccesible)
+        .accessibilityHint("Abre el detalle de la orden")
+        .accessibilityAddTraits(.isButton)
     }
 }

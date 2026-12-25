@@ -97,6 +97,9 @@ struct V4AdminEventosView: View {
     let modelo: AdminEventosModelo
     /// Abre la pestaña de órdenes ya filtrada (por evento o por zona).
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
+    /// Lo que mide el contenido en iPad (ventana menos riel) y el alto de la ventana: con 0 se supone teléfono (una columna).
+    var anchoUtil: CGFloat = 0
+    var alto: CGFloat = 0
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
@@ -109,6 +112,10 @@ struct V4AdminEventosView: View {
 
     private var puedeCrear: Bool { AdminEvPermisos.puedeAdministrarEventos(rol: sesion.usuario?.role) }
     private var puedeVerCalendario: Bool { NegPermisos.puedeVerCalendario(sesion.usuario?.role) }
+
+    private var modo: AdminTabletaV4.Modo { AdminTabletaV4.modo(anchoUtil: anchoUtil, alto: alto) }
+    /// iPad acostado: la lista a la izquierda y el evento elegido a la derecha.
+    private var dosPaneles: Bool { modo == .horizontal }
 
     private func recargarLista() {
         Task { await modelo.cargar(api: api) }
@@ -130,31 +137,28 @@ struct V4AdminEventosView: View {
 
     var body: some View {
         NavigationStack {
-            V4AdminPagina {
-                V4AdminTitulo(titulo: "Eventos", identificador: "admin.eventos.titulo") {
-                    if puedeVerCalendario {
-                        V4BotonRedondo(glifo: "calendar-dots", etiqueta: "Ver el calendario", lado: V4Espacio.toque) {
-                            calendarioAbierto = true
-                        }
+            Group {
+                if dosPaneles {
+                    HStack(spacing: 0) {
+                        pagina(ancho: AdminTabletaV4.anchoLista(anchoUtil: anchoUtil))
+                            .frame(width: AdminTabletaV4.anchoLista(anchoUtil: anchoUtil))
+                        Rectangle().fill(piel.v4.line).frame(width: 1)
+                        panelDeDetalle
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    if puedeCrear {
-                        botonCrear
-                    }
+                } else {
+                    pagina(ancho: AdminTabletaV4.anchoDeColumna(modo: modo))
                 }
-                VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                    V4AdminBusqueda(
-                        placeholder: "Buscar evento o sede", texto: busquedaEnlazada,
-                        identificador: "admin-eventos-busqueda", identificadorBorrar: "admin-eventos-busqueda-borrar")
-                    chips
-                }
-                contenido
             }
-            .refreshable { await modelo.cargar(api: api) }
             .toolbar(.hidden, for: .navigationBar)
             .task {
                 if modelo.lista.valor == nil {
                     await modelo.cargar(api: api)
                 }
+            }
+            // Con dos paneles el de la derecha no se queda en «Elige un evento»: se elige el primero de la lista.
+            .onChange(of: claveDeSeleccion, initial: true) { _, _ in
+                elegirPrimeroSiHaceFalta()
             }
             .fullScreenCover(item: $fichaAbierta) { (ficha: AdminEventoFicha) in
                 V4AdminEventoDetalleView(ficha: ficha, alVerOrdenes: alVerOrdenes, alCambiar: { recargarLista() })
@@ -165,6 +169,80 @@ struct V4AdminEventosView: View {
         .adminEvPresentaEdicion($edicionNueva, alCambiar: { recargarLista() })
         .fullScreenCover(isPresented: $calendarioAbierto) {
             AdminNegocioRaiz(destino: .calendario, alAtras: { calendarioAbierto = false })
+        }
+    }
+
+    /// La columna de la lista: título con el calendario y «Crear», búsqueda, chips y las tarjetas.
+    private func pagina(ancho: CGFloat) -> some View {
+        V4AdminPagina(anchoMaximo: ancho) {
+            V4AdminTitulo(titulo: "Eventos", identificador: "admin.eventos.titulo") {
+                if puedeVerCalendario {
+                    V4BotonRedondo(glifo: "calendar-dots", etiqueta: "Ver el calendario", lado: V4Espacio.toque) {
+                        calendarioAbierto = true
+                    }
+                }
+                if puedeCrear {
+                    botonCrear
+                }
+            }
+            VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                V4AdminBusqueda(
+                    placeholder: "Buscar evento o sede", texto: busquedaEnlazada,
+                    identificador: "admin-eventos-busqueda", identificadorBorrar: "admin-eventos-busqueda-borrar")
+                chips
+            }
+            contenido
+        }
+        .refreshable { await modelo.cargar(api: api) }
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    // MARK: Dos paneles (iPad acostado)
+
+    /// Los ids de la lista tal como se ve (con el filtro y la búsqueda de ahora), en orden.
+    private var idsVisibles: [String] {
+        let grupos: [AdminGrupoEventos] = V4AdminListaEventos.grupos(
+            eventos: modelo.lista.valor ?? [], filtro: filtro, texto: modelo.consultaTexto, riesgoPorId: riesgoPorId)
+        return grupos.flatMap { (g: AdminGrupoEventos) -> [String] in
+            g.eventos.map { (e: AdminEvento) -> String in e.id }
+        }
+    }
+
+    /// Cambia cuando se arma la lista, se busca algo, se cambia de filtro o se pasa a dos paneles.
+    private var claveDeSeleccion: String {
+        (dosPaneles ? "2|" : "1|") + (modelo.eventoElegido ?? "") + "|" + idsVisibles.joined(separator: ",")
+    }
+
+    private func elegirPrimeroSiHaceFalta() {
+        if let id = AdminSeleccionInicial.idPorElegir(elegido: modelo.eventoElegido, visibles: idsVisibles, dosPaneles: dosPaneles) {
+            modelo.eventoElegido = id
+        }
+    }
+
+    /// El evento elegido, con su detalle a todo el ancho del panel. Sin evento (lista vacía) se dice qué hacer.
+    @ViewBuilder private var panelDeDetalle: some View {
+        Group {
+            if let ficha = modelo.fichaElegida {
+                V4AdminEventoDetalleView(
+                    ficha: ficha, alVerOrdenes: alVerOrdenes, alCambiar: { recargarLista() }, incrustado: true)
+                    .id(ficha.id)
+            } else {
+                V4AdminMensaje(
+                    glifo: "calendar-star", titulo: "Elige un evento",
+                    detalle: "Toca uno de la lista para ver sus ventas, sus zonas y lo que puedes hacer con él.")
+                    .padding(V4Espacio.margen)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .v4Fondo()
+    }
+
+    private func abrir(_ evento: AdminEvento) {
+        Haptica.toque(.light)
+        if dosPaneles {
+            modelo.eventoElegido = evento.id
+        } else {
+            fichaAbierta = modelo.ficha(de: evento)
         }
     }
 
@@ -239,9 +317,12 @@ struct V4AdminEventosView: View {
                         V4AdminTituloSeccion(titulo: grupo.titulo, conteo: "\(grupo.eventos.count)")
                         VStack(spacing: V4Espacio.s3) {
                             ForEach(grupo.eventos, id: \.id) { (evento: AdminEvento) in
-                                V4AdminEventoTarjeta(evento: evento, ficha: modelo.ficha(de: evento)) {
-                                    Haptica.toque(.light)
-                                    fichaAbierta = modelo.ficha(de: evento)
+                                V4AdminEventoTarjeta(
+                                    evento: evento, ficha: modelo.ficha(de: evento),
+                                    resaltado: dosPaneles && modelo.eventoElegido == evento.id,
+                                    ancha: modo == .vertical
+                                ) {
+                                    abrir(evento)
                                 }
                             }
                         }
@@ -323,9 +404,27 @@ struct V4AdminEventoTarjeta: View {
     let evento: AdminEvento
     let ficha: AdminEventoFicha?
     var resaltado = false
+    /// iPad de pie: la tarjeta es más alta y agrega, abajo, lo vendido, lo que queda y lo cobrado (solo lo que el API dio).
+    var ancha = false
     let accion: () -> Void
 
     private var tinte: V4Tinte { V4Tinte(matiz: evento.artwork?.matiz, oscuro: piel.v4.oscuro) }
+
+    /// Las cifras de la franja de abajo en la tarjeta ancha; las que el API no trae no salen.
+    private var datosDeVenta: [(titulo: String, valor: String)] {
+        guard ancha, let ficha, ficha.tieneVentas else { return [] }
+        var datos: [(titulo: String, valor: String)] = []
+        if let vendidos = ficha.vendidos, let capacidad = ficha.capacidad, capacidad > 0 {
+            datos.append((titulo: "Vendidos de aforo", valor: "\(Formato.entero(vendidos)) de \(Formato.entero(capacidad))"))
+        }
+        if let disponibles = ficha.disponibles {
+            datos.append((titulo: "Disponibles", valor: Formato.entero(disponibles)))
+        }
+        if let ingresos = ficha.ingresos {
+            datos.append((titulo: "Cobrado por órdenes", valor: Formato.pesos(ingresos, decimales: 0)))
+        }
+        return datos
+    }
 
     private var apilada: Bool { tamanoLetra >= .accessibility1 }
 
@@ -366,12 +465,18 @@ struct V4AdminEventoTarjeta: View {
         let c: V4Colores = piel.v4
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous)
         Button(action: accion) {
-            HStack(alignment: .top, spacing: V4Espacio.s3) {
-                V4AdminCartel(
-                    arte: evento.artwork, imagen: evento.imagen, iso: evento.inicia, ancho: apilada ? 64 : 84, radio: V4Radio.sm)
-                textos
-                if hayAnillo, !apilada {
-                    anillo
+            VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                HStack(alignment: .top, spacing: V4Espacio.s3) {
+                    V4AdminCartel(
+                        arte: evento.artwork, imagen: evento.imagen, iso: evento.inicia,
+                        ancho: apilada ? 64 : (ancha ? 104 : 84), radio: V4Radio.sm)
+                    textos
+                    if hayAnillo, !apilada {
+                        anillo
+                    }
+                }
+                if !datosDeVenta.isEmpty {
+                    franjaDeVenta(c)
                 }
             }
             .padding(V4Espacio.s3)
@@ -395,6 +500,41 @@ struct V4AdminEventoTarjeta: View {
         .accessibilityLabel(etiquetaAccesible)
         .accessibilityHint("Abre el detalle del evento")
         .accessibilityAddTraits(resaltado ? AccessibilityTraits([.isButton, .isSelected]) : AccessibilityTraits.isButton)
+    }
+
+    /// Una línea de datos bajo el cartel: etiqueta chica y cifra grande, separadas por un filete.
+    private func franjaDeVenta(_ c: V4Colores) -> some View {
+        VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            Rectangle().fill(c.line).frame(height: 1)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: V4Espacio.s5) {
+                    ForEach(Array(datosDeVenta.enumerated()), id: \.offset) { (item: (offset: Int, element: (titulo: String, valor: String))) in
+                        dato(item.element.titulo, item.element.valor, c)
+                    }
+                    Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                    ForEach(Array(datosDeVenta.enumerated()), id: \.offset) { (item: (offset: Int, element: (titulo: String, valor: String))) in
+                        dato(item.element.titulo, item.element.valor, c)
+                    }
+                }
+            }
+        }
+    }
+
+    private func dato(_ titulo: String, _ valor: String, _ c: V4Colores) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(titulo)
+                .font(V4Rol.meta.font)
+                .foregroundStyle(c.tx3)
+                .lineLimit(1)
+            Text(valor)
+                .font(V4Rol.fuerte.font)
+                .monospacedDigit()
+                .foregroundStyle(c.tx)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
     }
 
     private var textos: some View {

@@ -19,6 +19,9 @@ struct V4AdminHoyView: View {
     var catalogo: [AdminEvento] = []
     /// El rol lee las órdenes (Mercadotecnia y Auditoría no): sin eso no hay lupa que abra una pantalla que daría 403.
     var puedeBuscarOrdenes = true
+    /// Lo que mide el contenido en iPad (ventana menos riel) y el alto de la ventana: con 0 se supone teléfono (una columna).
+    var anchoUtil: CGFloat = 0
+    var alto: CGFloat = 0
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
@@ -28,15 +31,25 @@ struct V4AdminHoyView: View {
     @State private var fichaAbierta: AdminEventoFicha?
     @State private var alertasAbiertas: Bool = false
 
+    /// Una columna (teléfono), columna ancha con bloques de dos en dos (iPad de pie) o dos columnas (iPad acostado).
+    private var modo: AdminTabletaV4.Modo {
+        AdminTabletaV4.modo(anchoUtil: anchoUtil, alto: alto)
+    }
+
     var body: some View {
         NavigationStack {
-            V4AdminPagina {
-                VStack(alignment: .leading, spacing: V4Espacio.s5) {
-                    cabecera
-                    saludo
-                    selectorPeriodo
+            V4AdminPagina(anchoMaximo: AdminTabletaV4.anchoDeColumna(modo: modo)) {
+                if modo == .telefono {
+                    VStack(alignment: .leading, spacing: V4Espacio.s5) {
+                        cabecera
+                        saludo
+                        selectorPeriodo
+                    }
+                    contenido
+                } else {
+                    cabeceraTableta
+                    contenidoTableta
                 }
-                contenido
             }
             .refreshable { await recargar() }
             .toolbar(.hidden, for: .navigationBar)
@@ -87,11 +100,18 @@ struct V4AdminHoyView: View {
     }
 
     private var cabecera: some View {
-        let cantidad: Int = alertasPendientes.count
-        return HStack(spacing: V4Espacio.s3) {
+        HStack(spacing: V4Espacio.s3) {
             LogoMarca(lado: 44)
                 .shadow(color: Color.black.opacity(0.18), radius: 6, x: 0, y: 4)
             Spacer(minLength: 0)
+            botonesDeCabecera
+        }
+    }
+
+    /// La lupa y la campana con su punto de alerta.
+    private var botonesDeCabecera: some View {
+        let cantidad: Int = alertasPendientes.count
+        return HStack(spacing: V4Espacio.s3) {
             if puedeBuscarOrdenes {
                 V4BotonRedondo(glifo: "magnifying-glass", etiqueta: "Buscar una orden", lado: V4Espacio.toque, accion: alBuscar)
             }
@@ -112,6 +132,26 @@ struct V4AdminHoyView: View {
                         .offset(x: -6, y: 6)
                         .accessibilityHidden(true)
                 }
+            }
+        }
+    }
+
+    /// iPad: el saludo a la izquierda y, a la derecha, el periodo con la lupa y la campana en el mismo renglón (el logo ya va en el riel).
+    private var cabeceraTableta: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: V4Espacio.s4) {
+                saludo
+                Spacer(minLength: V4Espacio.s3)
+                selectorPeriodo.frame(width: 330)
+                botonesDeCabecera
+            }
+            VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                HStack(alignment: .center, spacing: V4Espacio.s3) {
+                    saludo
+                    Spacer(minLength: V4Espacio.s3)
+                    botonesDeCabecera
+                }
+                selectorPeriodo
             }
         }
     }
@@ -167,6 +207,16 @@ struct V4AdminHoyView: View {
     }
 
     @ViewBuilder private var contenidoHoy: some View {
+        heroHoy
+        bloqueAlertas
+    }
+
+    @ViewBuilder private var contenidoPeriodo: some View {
+        heroPeriodo
+        bloqueAlertas
+    }
+
+    @ViewBuilder private var heroHoy: some View {
         V4AdminCarga(
             pantalla: vivo.hoy,
             textoCargando: "Cargando ventas…",
@@ -177,12 +227,9 @@ struct V4AdminHoyView: View {
                 kpis: AdminHoyV2Vista.kpis(periodo: .hoy, datos: datos, resumen: modelo.resumen.valor),
                 alVerOrdenes: alVerOrdenes)
         }
-        if !alertasPendientes.isEmpty {
-            V4AdminAlertasTarjeta(alertas: alertasPendientes) { alertasAbiertas = true }
-        }
     }
 
-    @ViewBuilder private var contenidoPeriodo: some View {
+    @ViewBuilder private var heroPeriodo: some View {
         V4AdminCarga(
             pantalla: modelo.resumen,
             textoCargando: "Cargando ventas…",
@@ -193,8 +240,88 @@ struct V4AdminHoyView: View {
                 kpis: AdminHoyV2Vista.kpis(periodo: modelo.periodo, datos: vivo.hoy.valor, resumen: resumen),
                 alVerOrdenes: alVerOrdenes)
         }
+    }
+
+    @ViewBuilder private var bloqueAlertas: some View {
         if !alertasPendientes.isEmpty {
             V4AdminAlertasTarjeta(alertas: alertasPendientes) { alertasAbiertas = true }
+        }
+    }
+
+    // MARK: iPad
+
+    /// Las órdenes del periodo elegido: van al centro de la dona de canales (las mismas cifras que el héroe).
+    private var ordenesDelPeriodo: Int? {
+        if modelo.periodo == .hoy { return vivo.hoy.valor?.hoy.ordenes }
+        return modelo.resumen.valor?.ordenes.enteroValor
+    }
+
+    @ViewBuilder private var bloquePorAtender: some View {
+        if let datos = vivo.hoy.valor {
+            V4AdminPorAtender(pendientes: datos.pendientes, hayAlertas: !alertasPendientes.isEmpty, alVerOrdenes: alVerOrdenes)
+        }
+    }
+
+    @ViewBuilder private var bloqueCanales: some View {
+        let canales: [AdminCanalIngreso] = AdminHoyV2Vista.canales(
+            periodo: modelo.periodo, datos: vivo.hoy.valor, resumen: modelo.resumen.valor)
+        if !canales.isEmpty {
+            V4AdminCanales(
+                canales: canales, periodo: modelo.periodo, alVerOrdenes: alVerOrdenes, dona: true, ordenes: ordenesDelPeriodo,
+                detalle: modelo.periodo.tituloVendido)
+        }
+    }
+
+    @ViewBuilder private var bloqueRiesgo: some View {
+        if let eventos = modelo.ritmo.valor {
+            V4AdminEventosEnRiesgo(
+                eventos: eventos, catalogo: catalogo,
+                alAbrir: { (evento: AdminRitmoEvento) in
+                    let completo: AdminEvento? = catalogo.first(where: { (e: AdminEvento) -> Bool in e.id == evento.id })
+                    fichaAbierta = AdminEventoFicha.combinar(evento: completo, ritmo: evento)
+                },
+                alVerEventos: alVerEventos,
+                enDosColumnas: true)
+        }
+    }
+
+    /// iPad acostado: a la izquierda lo vendido y los eventos en riesgo; a la derecha lo que espera una persona, las alertas y los
+    /// canales. iPad de pie: lo vendido a todo lo ancho y, debajo, los bloques de dos en dos.
+    @ViewBuilder private var contenidoTableta: some View {
+        if modo == .horizontal {
+            HStack(alignment: .top, spacing: V4Espacio.s6) {
+                VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                    heroDelPeriodo
+                    bloqueRiesgo
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                    bloquePorAtender
+                    bloqueAlertas
+                    bloqueCanales
+                }
+                .frame(width: AdminTabletaV4.anchoColumnaDerechaHoy(anchoUtil: anchoUtil), alignment: .topLeading)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                heroDelPeriodo
+                HStack(alignment: .top, spacing: V4Espacio.s5) {
+                    bloquePorAtender
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                    bloqueCanales
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+                bloqueAlertas
+                bloqueRiesgo
+            }
+        }
+    }
+
+    @ViewBuilder private var heroDelPeriodo: some View {
+        if modelo.periodo == .hoy {
+            heroHoy
+        } else {
+            heroPeriodo
         }
     }
 
@@ -207,7 +334,8 @@ struct V4AdminHoyView: View {
         let canales: [AdminCanalIngreso] = AdminHoyV2Vista.canales(
             periodo: modelo.periodo, datos: vivo.hoy.valor, resumen: modelo.resumen.valor)
         if !canales.isEmpty {
-            V4AdminCanales(canales: canales, periodo: modelo.periodo, alVerOrdenes: alVerOrdenes)
+            V4AdminCanales(
+                canales: canales, periodo: modelo.periodo, alVerOrdenes: alVerOrdenes, detalle: modelo.periodo.tituloVendido)
         }
         if let eventos = modelo.ritmo.valor {
             V4AdminEventosEnRiesgo(
@@ -800,6 +928,12 @@ struct V4AdminCanales: View {
     let canales: [AdminCanalIngreso]
     let periodo: AdminPeriodo
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
+    /// iPad: una dona con el total de órdenes al centro en lugar de la barra apilada (lámina 139).
+    var dona = false
+    /// Las órdenes del periodo, al centro de la dona; `nil` si no se sabe (entonces el centro queda vacío).
+    var ordenes: Int? = nil
+    /// Lo que se dice al lado del título: «Vendido hoy». Las cifras por canal son ventas, no neto.
+    var detalle: String? = nil
 
     private func color(_ canal: AdminCanalIngreso, _ puesto: Int) -> Color {
         V4AdminColores.canal(canal.clave, puesto: puesto)
@@ -807,18 +941,73 @@ struct V4AdminCanales: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-            V4AdminTituloSeccion(titulo: "Por canal")
+            V4AdminTituloSeccion(titulo: "Por canal", detalle: detalle)
             V4Tarjeta(relleno: V4Espacio.s4) {
-                VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                    barra
-                    VStack(spacing: 0) {
-                        ForEach(Array(canales.enumerated()), id: \.element.id) { (item: (offset: Int, element: AdminCanalIngreso)) in
-                            fila(item.element, color: color(item.element, item.offset))
-                        }
+                if dona {
+                    conDona
+                } else {
+                    VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                        barra
+                        filas
                     }
                 }
             }
         }
+    }
+
+    private var filas: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(canales.enumerated()), id: \.element.id) { (item: (offset: Int, element: AdminCanalIngreso)) in
+                fila(item.element, color: color(item.element, item.offset))
+            }
+        }
+    }
+
+    /// La dona a un lado y las filas al otro; si no caben (letra grande, columna angosta) la dona va arriba, centrada.
+    private var conDona: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: V4Espacio.s4) {
+                graficaDona.frame(width: 128, height: 128)
+                filas
+            }
+            VStack(alignment: .center, spacing: V4Espacio.s3) {
+                graficaDona.frame(width: 128, height: 128)
+                filas
+            }
+        }
+    }
+
+    private var graficaDona: some View {
+        let c: V4Colores = piel.v4
+        return Chart {
+            ForEach(Array(canales.enumerated()), id: \.element.id) { (item: (offset: Int, element: AdminCanalIngreso)) in
+                SectorMark(
+                    angle: .value("Parte", max(item.element.valor, 0.01)),
+                    innerRadius: .ratio(0.64),
+                    angularInset: 1.5)
+                    .cornerRadius(3)
+                    .foregroundStyle(color(item.element, item.offset))
+            }
+        }
+        .chartLegend(.hidden)
+        .overlay {
+            if let ordenes {
+                VStack(spacing: 0) {
+                    Text(Formato.entero(ordenes))
+                        .v4(.cifraM)
+                        .foregroundStyle(c.tx)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(ordenes == 1 ? "orden" : "órdenes")
+                        .font(V4Rol.meta.font)
+                        .foregroundStyle(c.tx3)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .padding(.horizontal, V4Espacio.s6)
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     private var barra: some View {
@@ -894,6 +1083,8 @@ struct V4AdminEventosEnRiesgo: View {
     var catalogo: [AdminEvento] = []
     let alAbrir: (AdminRitmoEvento) -> Void
     let alVerEventos: () -> Void
+    /// iPad: las tarjetas de dos en dos (con un solo evento, una sola).
+    var enDosColumnas = false
 
     var body: some View {
         let enAlerta: [AdminRitmoEvento] = AdminRitmoLogica.eventosEnAlerta(eventos)
@@ -901,9 +1092,20 @@ struct V4AdminEventosEnRiesgo: View {
             let visibles: [AdminRitmoEvento] = Array(enAlerta.prefix(3))
             VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
                 V4AdminTituloSeccion(titulo: "Eventos en riesgo")
-                VStack(spacing: V4Espacio.s3) {
-                    ForEach(visibles) { (evento: AdminRitmoEvento) in
-                        fila(evento)
+                if enDosColumnas {
+                    LazyVGrid(
+                        columns: [GridItem(.flexible(), spacing: V4Espacio.s3, alignment: .top), GridItem(.flexible(), alignment: .top)],
+                        spacing: V4Espacio.s3
+                    ) {
+                        ForEach(visibles) { (evento: AdminRitmoEvento) in
+                            fila(evento)
+                        }
+                    }
+                } else {
+                    VStack(spacing: V4Espacio.s3) {
+                        ForEach(visibles) { (evento: AdminRitmoEvento) in
+                            fila(evento)
+                        }
                     }
                 }
                 if enAlerta.count > visibles.count {

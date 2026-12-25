@@ -179,6 +179,65 @@ struct AdminRaizView: View {
     /// Un `NavigationStack` por destino (cada vista de pestaña trae el suyo; Perfil lo recibe aquí).
     @ViewBuilder
     private func destinoActual(_ medidas: MedidasBT) -> some View {
+        // El iPad con el diseño v4 (láminas 139 a 146) queda apagado hasta que Adam vea las capturas: mientras tanto, lo de siempre.
+        if AdminTabletaV4.activo {
+            destinoV4(medidas)
+        } else {
+            destinoClasico(medidas)
+        }
+    }
+
+    @ViewBuilder
+    private func destinoV4(_ medidas: MedidasBT) -> some View {
+        // Lo que queda de ancho junto al riel flotante; en teléfono, la ventana entera.
+        let anchoUtil: CGFloat = AdminTabletaV4.anchoUtil(ventana: medidas.ancho, alto: medidas.alto)
+        switch AdminDestino(rawValue: seleccionVigente) ?? .hoy {
+        case .hoy:
+            V4AdminHoyView(
+                modelo: hoy,
+                alVerEventos: { irAEventos() },
+                alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) },
+                alBuscar: { buscar() },
+                catalogo: eventos.lista.valor ?? [],
+                puedeBuscarOrdenes: tiene(.ordenes),
+                anchoUtil: anchoUtil,
+                alto: medidas.alto)
+        case .eventos:
+            // Teléfono: una columna. iPad de pie: una columna ancha con tarjetas más altas. iPad acostado: lista y evento juntos
+            // (láminas 139 a 146; antes la tableta usaba `AdminEventosView`, que queda sin uso).
+            V4AdminEventosView(
+                modelo: eventos,
+                alVerOrdenes: { (consulta: AdminOrdenesConsulta) in verOrdenes(consulta) },
+                anchoUtil: anchoUtil,
+                alto: medidas.alto)
+        case .ordenes:
+            // «Órdenes» es lo de siempre; «Reembolsos» y «Compradores» se suman como secciones solo a quien el API deja entrar.
+            let horizontal: Bool = AdminTabletaV4.modo(anchoUtil: anchoUtil, alto: medidas.alto) == .horizontal
+            AdminNegocioOrdenesSecciones(
+                rol: rol, v4: true,
+                anchoEncabezado: horizontal ? AdminTabletaV4.anchoLista(anchoUtil: anchoUtil) : nil
+            ) {
+                V4AdminOrdenesView(
+                    modelo: ordenes,
+                    eventos: eventos,
+                    enfocarBusqueda: $enfocarBusqueda,
+                    tituloAfuera: NegSeccionOrdenes.deRol(rol).count > 1,
+                    anchoUtil: anchoUtil,
+                    alto: medidas.alto)
+            }
+        case .reportes:
+            V4AdminReportesView(catalogo: eventos.lista.valor ?? [])
+        case .perfil:
+            NavigationStack {
+                PerfilEquipoView(cifras: cifrasDelPerfil, gruposExtra: gruposDelPerfil)
+                    .toolbar(.hidden, for: .navigationBar)
+            }
+        }
+    }
+
+    /// Lo de antes del v4 en iPad (tableta con dos paneles de `AdminTabletaR8`); en teléfono es igual al v4.
+    @ViewBuilder
+    private func destinoClasico(_ medidas: MedidasBT) -> some View {
         switch AdminDestino(rawValue: seleccionVigente) ?? .hoy {
         case .hoy:
             V4AdminHoyView(
