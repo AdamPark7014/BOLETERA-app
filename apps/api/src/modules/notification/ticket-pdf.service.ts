@@ -72,6 +72,10 @@ export type TicketPdfOptions = {
 
 /** Medidas del documento. A4 en puntos (72 pt = 1 pulgada). */
 const MARGIN = 42;
+/** Tarjeta del boleto: dónde empieza, cuánto mide y el ancho del talón. */
+const CARD_TOP = MARGIN + 58;
+const CARD_H = 300;
+const STUB_W = 158;
 
 /** Colores de la marca Black Ticket (mismos valores que `@boletera/ui`). */
 const PDF = {
@@ -209,23 +213,31 @@ export class TicketPdfService {
     return { event, totalAmount, currency, offerByTicketCode, sample };
   }
 
-  /** Sello cruzado sobre el boleto de muestra: se ve igual impreso en blanco y negro. */
+  /**
+   * Sello del boleto de muestra, sin tapar ningún dato: un recuadro en el hueco del talón (viaja con la tarjeta si se
+   * recorta) y la leyenda cruzada en la parte blanca de la hoja. Se lee igual impreso en blanco y negro.
+   */
   private drawSampleMark(doc: PDFKit.PDFDocument) {
+    const [primera, segunda] = SAMPLE_LABEL.toUpperCase().split(', ');
+    const stubLeft = doc.page.width - MARGIN - STUB_W;
+    const box = { x: stubLeft + 14, y: CARD_TOP + CARD_H - 86, w: STUB_W - 28, h: 48 };
+    doc.save();
+    doc.rect(box.x, box.y, box.w, box.h).lineWidth(2).fillAndStroke('#ffffff', '#b3141b');
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(17)
+      .fillColor('#b3141b')
+      .text(primera, box.x, box.y + 8, { width: box.w, align: 'center', lineBreak: false })
+      .text(segunda, box.x, box.y + 27, { width: box.w, align: 'center', lineBreak: false });
+    doc.restore();
+
     const text = SAMPLE_LABEL.toUpperCase();
     const x = doc.page.width / 2;
-    const y = MARGIN + 58 + 150;
+    const y = CARD_TOP + CARD_H + 270;
     doc.save();
-    doc.rotate(-22, { origin: [x, y] });
-    doc.font('Helvetica-Bold').fontSize(38);
-    const w = doc.widthOfString(text);
-    doc
-      .rect(x - w / 2 - 16, y - 30, w + 32, 58)
-      .fillOpacity(0.92)
-      .fill('#ffffff');
-    doc
-      .fillOpacity(1)
-      .fillColor('#b3141b')
-      .text(text, x - w / 2, y - 14, { lineBreak: false });
+    doc.rotate(-16, { origin: [x, y] });
+    doc.font('Helvetica-Bold').fontSize(40).fillColor('#b3141b');
+    doc.text(text, x - doc.widthOfString(text) / 2, y - 16, { lineBreak: false });
     doc.restore();
   }
 
@@ -266,9 +278,9 @@ export class TicketPdfService {
       .text(`Orden ${opts.publicId}`, left, doc.y + 1, { width, align: 'right' });
 
     // --- Tarjeta del boleto
-    const top = MARGIN + 58;
-    const cardH = 300;
-    const stubW = 158;
+    const top = CARD_TOP;
+    const cardH = CARD_H;
+    const stubW = STUB_W;
     const bodyW = width - stubW;
     const cutX = left + bodyW;
 

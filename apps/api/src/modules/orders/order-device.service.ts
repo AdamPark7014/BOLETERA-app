@@ -8,6 +8,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { RedisService } from '../../common/redis.service';
+import { assertNotSample } from '../../common/sample-event';
 import { renderEmailDocument } from '../notification/email-layout';
 import { deviceCodeEmail } from '../notification/email-templates';
 import { MailService } from '../notification/mail.service';
@@ -61,6 +62,12 @@ export class OrderDeviceService {
     if (order.status !== 'COMPLETED' && order.status !== 'PARTIALLY_REFUNDED') {
       throw new ConflictException('Tus boletos aparecen aquí en cuanto se confirme el pago.');
     }
+    const event = await this.prisma.order.findUnique({
+      where: { id: order.id },
+      select: { event: { select: { title: true, esMuestra: true } } },
+    });
+    // Comprar muestra no cuesta: con el correo de otra persona, el código sería correo no pedido.
+    assertNotSample(event?.event, 'device');
     this.requireRedis();
 
     const cooldown = await this.redis.acquireLock(
@@ -84,10 +91,6 @@ export class OrderDeviceService {
     }
     await this.redis.del(this.triesKey(order.id));
 
-    const event = await this.prisma.order.findUnique({
-      where: { id: order.id },
-      select: { event: { select: { title: true } } },
-    });
     const doc = deviceCodeEmail({
       firstName: order.buyerName?.split(' ')[0] ?? null,
       code,

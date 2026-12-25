@@ -14,6 +14,7 @@ import { NotificationService } from '../notification/notification.service';
 import { PaymentService } from '../payment/payment.service';
 import { ReportingService } from '../reporting-service/reporting.service';
 import { TaquillaPosService } from '../taquilla-pos/taquilla-pos.service';
+import { OrderDeviceService } from './order-device.service';
 import { OrdersService } from './orders.service';
 
 /**
@@ -506,6 +507,37 @@ suite('Evento de muestra · candados en el servidor · contra Postgres', () => {
       'Ana'
     );
     expect(queue.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('código al correo: la muestra no lo manda aunque haya cola y correo; la venta real sí', async () => {
+    const { real, sample } = await seedSales();
+    const order = (eventId: string) => prisma.order.findFirstOrThrow({ where: { eventId } });
+    const mail = { send: jest.fn(async () => undefined) };
+    const redis = {
+      isReady: true,
+      acquireLock: jest.fn(async () => 'ACQUIRED'),
+      incrementWithTtl: jest.fn(async () => 1),
+      setJson: jest.fn(async () => true),
+      del: jest.fn(async () => undefined),
+    };
+    const serviceFor = async (eventId: string) => {
+      const found = await order(eventId);
+      return new OrderDeviceService(
+        { authorizeBuyerAction: jest.fn(async () => found) } as never,
+        prisma as never,
+        redis as never,
+        mail as never
+      );
+    };
+
+    const blocked = await serviceFor(sample.event.id);
+    await expect(
+      blocked.sendDeviceCode('x', {}).catch((e) => Promise.reject(code(e)))
+    ).rejects.toBe('EVENT_IS_SAMPLE');
+    expect(mail.send).not.toHaveBeenCalled();
+
+    await (await serviceFor(real.event.id)).sendDeviceCode('x', {});
+    expect(mail.send).toHaveBeenCalledTimes(1);
   });
 
   it('duplicar una muestra deja la copia marcada: la marca no se quita copiando', async () => {

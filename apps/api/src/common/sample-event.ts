@@ -38,6 +38,8 @@ const REFUSALS = {
   transfer: 'Los boletos de muestra no se pueden transferir ni revender.',
   season: 'Un abono no puede incluir funciones de muestra.',
   notice: 'Es un evento de muestra: no se mandan correos.',
+  device:
+    'Boleto de muestra: ábrelo en el mismo navegador o teléfono donde lo compraste. No se mandan códigos por correo.',
 } as const;
 
 export type SampleRefusal = keyof typeof REFUSALS;
