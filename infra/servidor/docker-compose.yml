@@ -127,6 +127,10 @@ services:
       TIENDA_GRANDE: ${TIENDA_GRANDE:-}
       # Prefijos de los eventos que van en la foto grande de su portada (separados por coma).
       TIENDA_PORTADA: ${TIENDA_PORTADA:-}
+      # Créditos de sus fotos (fotos.json y recintos/recintos.json). Vacía = se usan los del API. Receta en README.md.
+      TIENDA_CREDITOS: ${TIENDA_CREDITOS:-}
+    volumes:
+      - ./tienda-datos:/datos/tienda:ro
     depends_on: [api]
     networks: [interna, proxy]
 

@@ -35,3 +35,31 @@ empresarios compren boletos de prueba.
 
 Cuidado: con `NODE_ENV` distinto de `production` el API devuelve `devResetUrl` al pedir restablecer contraseña. Detrás
 del portero solo lo ven invitados, pero no se crean cuentas reales de terceros aquí.
+
+## Tienda «en grande» (apagada)
+
+Se enciende con `TIENDA_GRANDE=1` y se apaga quitándola; se lee al pedir cada página, sin compilar de nuevo. Las
+variables van en la copia local `C:\dev\secrets\boletera\servidor\.env`: `desplegar.sh` la copia encima de la del
+servidor.
+
+| Variable          | Qué hace                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------- |
+| `TIENDA_GRANDE`   | `1` = tienda en grande. Sin ella, la de siempre.                                      |
+| `TIENDA_PORTADA`  | Opcional: principios de los eventos que van en la foto grande, separados por coma.    |
+| `TIENDA_CREDITOS` | `/datos/tienda`: créditos de las fotos (`/creditos`). Sin ella, los que manda el API. |
+
+El contenedor `bt-web` monta `/opt/blackticket/tienda-datos` en `/datos/tienda`, solo para leer. Los dos archivos se
+suben una vez (y cuando cambien las fotos), desde Git Bash:
+
+```bash
+F=/c/dev/datos/proyectos-claude/black-ticket/fotos-muestra
+LLAVE="$HOME/.ssh/id_ed25519_nexara_hetzner"
+D=/opt/blackticket/tienda-datos
+ssh -i "$LLAVE" -p 2222 root@5.78.215.109 "mkdir -p $D/recintos && chmod 755 $D $D/recintos"
+scp -i "$LLAVE" -P 2222 "$F/fotos.json" "root@5.78.215.109:$D/fotos.json"
+scp -i "$LLAVE" -P 2222 "$F/recintos/recintos.json" "root@5.78.215.109:$D/recintos/recintos.json"
+ssh -i "$LLAVE" -p 2222 root@5.78.215.109 "chmod 644 $D/fotos.json $D/recintos/recintos.json"
+```
+
+Después se agregan las variables a la copia local del `.env` y se corre `bash infra/servidor/desplegar.sh`. No hace falta
+subir las imágenes de `fotos-muestra` (pesan 1.7 GB): las que usa la tienda ya van dentro de la imagen.
