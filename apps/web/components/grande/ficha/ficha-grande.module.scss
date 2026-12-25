@@ -88,7 +88,7 @@ section.suelto {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    min-width: 28px;
+    min-width: 44px;
     color: inherit;
 
     &:hover {
@@ -292,7 +292,7 @@ section.suelto {
 
   dt {
     color: var(--tv-t3);
-    font: 700 11.5px/1.3 var(--tv-f-u);
+    font: 700 12px/1.3 var(--tv-f-u);
     letter-spacing: 0.08em;
     text-transform: uppercase;
   }

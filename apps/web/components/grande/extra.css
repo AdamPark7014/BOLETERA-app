@@ -1047,7 +1047,16 @@ html:has(.btg) body {
 }
 
 .btg .pos h3 {
-  -webkit-line-clamp: 5;
+  display: block;
+  overflow: visible;
+}
+
+/* En teléfono cada día del calendario mide al menos 44 px de ancho. */
+@media (max-width: 430px) {
+  .btg .cal-rej {
+    gap: 1px;
+    padding-inline: 2px;
+  }
 }
 
 /* 8 px entre los días. */
