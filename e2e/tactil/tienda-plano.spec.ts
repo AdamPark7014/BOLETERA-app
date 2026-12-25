@@ -104,8 +104,9 @@ test.describe('plano de asientos', () => {
     const max = await comprobarQueLlegaAlFinal(page);
     expect(max, 'la ficha debería ser más alta que la pantalla').toBeGreaterThan(0);
 
-    // Ida al plano y vuelta: un candado de desplazamiento que no se suelta aparece aquí.
-    await page.evaluate(() => window.scrollTo(0, 0));
+    // Ida al plano y vuelta: un candado de desplazamiento que no se suelta aparece aquí. Sin animación: el toque
+    // no debe perseguir un botón que todavía se está moviendo.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await tocarElegirEnElPlano(page);
     await esperarPlano(page);
     await page.getByRole('button', { name: 'Volver a la ficha del evento' }).tap();
