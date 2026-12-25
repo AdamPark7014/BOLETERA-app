@@ -240,12 +240,19 @@ export async function resolveQueued(id: string): Promise<void> {
   announce();
 }
 
-/** Un supervisor cerró el turno con estas ventas aún en proceso: se quedan en la lista y dejan de bloquear. */
-export async function markSupervisorClosed(ids: string[]): Promise<void> {
+/**
+ * Un supervisor cerró el turno de `cajeroId` con estas ventas sin registrar: se quedan en la lista. Las suyas dejan de
+ * bloquear; las que vendió otra persona dejan de detenerlo a él, pero todavía salen en el corte de quien las vendió.
+ */
+export async function markSupervisorClosed(ids: string[], cajeroId: string): Promise<void> {
   const at = new Date().toISOString();
   for (const id of ids) {
     const row = await idbGet<QueuedSale>(STORE_SALES, id).catch(() => undefined);
-    if (row) await idbPut<QueuedSale>(STORE_SALES, { ...row, supervisorClosedAt: at });
+    if (!row) continue;
+    const marca = esDeOtroCajero(row.payload, cajeroId)
+      ? { avisadaEn: [...new Set([...(row.avisadaEn ?? []), cajeroId])] }
+      : { supervisorClosedAt: at };
+    await idbPut<QueuedSale>(STORE_SALES, { ...row, ...marca });
   }
   announce();
 }

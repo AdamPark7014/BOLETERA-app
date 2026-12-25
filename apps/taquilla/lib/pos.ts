@@ -85,6 +85,8 @@ export type OfflinePosPayload = {
      * API no la registra y responde `ORDER_TOTAL_CHANGED`: queda en la cola con su aviso. Las cortesías no lo mandan.
      */
     expectedTotal?: number;
+    /** Los apartados de esta venta: al subir se sueltan esos y ningún otro. */
+    holdIds?: string[];
   };
 };
 
@@ -666,8 +668,8 @@ export function endSession(
   sessionId: string,
   closingCashCounted: number,
   managerPin?: string,
-  /** Ventas sin red sin registrar: con ellas el API pide PIN de gerente y motivo. */
-  sinRegistrar?: { pendientes: unknown[]; motivo: string }
+  /** Ventas sin red sin registrar (o lista ilegible): con ellas el API pide PIN de gerente y motivo. */
+  sinRegistrar?: { pendientes: unknown[]; motivo: string; sinLeer?: boolean }
 ) {
   return apiJson<Record<string, unknown>>('/taquilla/session/end', {
     method: 'POST',
@@ -678,6 +680,23 @@ export function endSession(
       managerPin,
       ...(sinRegistrar ?? {}),
     }),
+  });
+}
+
+/** Devolver o anular una venta sin red que no subió: con PIN de gerente y motivo; queda anotado en el servidor. */
+export function resolvePendingSale(data: {
+  terminalId: string;
+  sessionId?: string;
+  clientSaleId: string;
+  total: number;
+  forma: string;
+  detalle?: string;
+  motivo: string;
+  managerPin: string;
+}) {
+  return apiJson<{ ok: boolean }>('/taquilla/pendientes/resolver', {
+    method: 'POST',
+    body: JSON.stringify(data),
   });
 }
 

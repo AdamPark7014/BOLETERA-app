@@ -12,7 +12,7 @@ import {
   type CheckoutConflict,
 } from '@boletera/shared';
 import { money } from './cash';
-import { montoDeVenta, tenderDePayload, type VentaEnCola } from './queue-review';
+import { montoDeVenta, tenderDePayload, yaResuelta, type VentaEnCola } from './queue-review';
 
 /** El conflicto de la venta: el motivo que guardó el servidor o, si está en proceso, `ORDER_PENDING`. Sin motivo legible, null. */
 export function conflictoDeFila(v: VentaEnCola): CheckoutConflict | null {
@@ -28,6 +28,7 @@ export function conflictoDeFila(v: VentaEnCola): CheckoutConflict | null {
  * Una venta guardada con una versión anterior no trae el motivo ni el monto: se da el consejo genérico sin inventar cifras.
  */
 export function consejoDeFila(v: VentaEnCola): string {
+  if (yaResuelta(v)) return 'No entregues boletos de esta venta. Quítala de la lista.';
   const conflict = conflictoDeFila(v);
   const tender = tenderDePayload(v.payload);
   const amount = montoDeVenta(v);

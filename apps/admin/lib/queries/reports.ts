@@ -19,6 +19,10 @@ export type ZReport = {
   startedAt?: string;
   endedAt?: string;
   report?: unknown;
+  /** Ventas sin red de ese turno que subieron después de cerrado. */
+  registradasDespues?: { cuantas: number; efectivo: number };
+  /** Ventas sin red de ese turno que se devolvieron o anularon en la caja. */
+  resueltas?: { cuantas: number; total: number };
 };
 
 /** Caja abierta ahora (GET /taquilla/sessions/open). */

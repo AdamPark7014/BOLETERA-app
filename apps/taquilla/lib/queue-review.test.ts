@@ -428,6 +428,7 @@ test('al cerrar con gerente se reporta cada venta que bloquea, con monto, detall
   ];
   assert.deepEqual(pendientesDeCierre(ventas), [
     {
+      vendedorId: 'caja-1',
       clientSaleId: 'cs-1',
       total: 250,
       forma: 'CASH',
@@ -458,4 +459,29 @@ test('el efectivo cobrado y sin registrar: efectivo completo, la parte en efecti
   // La ya reportada en un corte se apartó entonces: no es dinero de este turno.
   assert.equal(efectivoSinRegistrar(filas), 800);
   assert.equal(efectivoSinRegistrar([]), 0);
+});
+
+test('lo que vendió otra persona: detiene el corte y se reporta una vez; su efectivo no es de este turno', () => {
+  const ajena = sinRed();
+  assert.equal(bloqueoDeCierre([ajena], T0, 'caja-2').kind, 'BLOQUEADO');
+  assert.equal(pendientesDeCierre([ajena], 'caja-2')[0]!.vendedorId, 'caja-1');
+  assert.equal(efectivoSinRegistrar([ajena], 'caja-2'), 0);
+  assert.equal(efectivoSinRegistrar([ajena], 'caja-1'), 250);
+
+  // Ya la reportó la otra persona: no la detiene más, pero el corte de quien la vendió todavía la pide.
+  const avisada = sinRed({}, { avisadaEn: ['caja-2'] });
+  assert.equal(bloqueoDeCierre([avisada], T0, 'caja-2').kind, 'LIBRE');
+  assert.deepEqual(pendientesDeCierre([avisada], 'caja-2'), []);
+  assert.equal(bloqueoDeCierre([avisada], T0, 'caja-1').kind, 'BLOQUEADO');
+  assert.equal(pendientesDeCierre([avisada], 'caja-1').length, 1);
+});
+
+test('la que el servidor dice que ya se resolvió no bloquea el corte ni cuenta como efectivo', () => {
+  const lista = sinRed(
+    {},
+    { revision: { code: 'SALE_ALREADY_RESOLVED', message: 'Ya se resolvió', markedAt: iso(1) } }
+  );
+  assert.equal(bloqueoDeCierre([lista], T0, 'caja-1').kind, 'LIBRE');
+  assert.deepEqual(pendientesDeCierre([lista], 'caja-1'), []);
+  assert.equal(efectivoSinRegistrar([lista], 'caja-1'), 0);
 });

@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Input } from '@boletera/ui';
+import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { money } from '@/lib/cash';
 import {
   QUEUE_EVENT,
@@ -11,7 +13,7 @@ import {
   type ManualResult,
   type QueuedSale,
 } from '@/lib/offline-queue';
-import { getCashierId } from '@/lib/pos';
+import { getCashierId, resolvePendingSale, type OfflinePosPayload } from '@/lib/pos';
 import { conflictoDeFila, consejoDeFila, preguntaDeResolver } from '@/lib/queue-advice';
 import {
   clienteDePayload,
@@ -21,6 +23,8 @@ import {
   hora24,
   montoDeVenta,
   motivoEnPalabras,
+  tenderDePayload,
+  yaResuelta,
   type EstadoDeVenta,
 } from '@/lib/queue-review';
 import styles from './PorRevisar.module.scss';
@@ -66,6 +70,8 @@ const ESTADO: Record<EstadoDeVenta, string> = {
 };
 
 const SIGUE_GUARDADA = 'La venta sigue guardada en esta caja.';
+/** Letras mínimas del motivo (el API pide las mismas). */
+const LETRAS_MOTIVO = 8;
 
 function avisoDe(resultado: ManualResult): string {
   switch (resultado) {
@@ -84,8 +90,56 @@ function avisoDe(resultado: ManualResult): string {
   }
 }
 
-export function PorRevisar({ ventas }: { ventas: QueuedSale[] }) {
+export function PorRevisar({
+  ventas,
+  alPreguntar,
+}: {
+  ventas: QueuedSale[];
+  /** Se abre o se cierra el diálogo de resolver: la pantalla apaga sus atajos mientras tanto. */
+  alPreguntar?: (abierto: boolean) => void;
+}) {
   const [aviso, setAviso] = useState<string | null>(null);
+  const [porResolver, setPorResolver] = useState<QueuedSale | null>(null);
+  const [motivo, setMotivo] = useState('');
+  // Resolver queda anotado en el servidor: sin red no se puede y la venta se queda en la lista.
+  const [sinRed, setSinRed] = useState(false);
+  useEffect(() => {
+    const ver = () => setSinRed(!navigator.onLine);
+    ver();
+    window.addEventListener('online', ver);
+    window.addEventListener('offline', ver);
+    return () => {
+      window.removeEventListener('online', ver);
+      window.removeEventListener('offline', ver);
+    };
+  }, []);
+
+  const preguntar = (venta: QueuedSale | null) => {
+    setMotivo('');
+    setPorResolver(venta);
+    alPreguntar?.(Boolean(venta));
+  };
+
+  async function resolver(venta: QueuedSale, managerPin: string) {
+    if (motivo.trim().length < LETRAS_MOTIVO) {
+      throw new Error(`Escribe el motivo: al menos ${LETRAS_MOTIVO} letras.`);
+    }
+    const { terminalId, sessionId } = venta.payload as OfflinePosPayload;
+    await resolvePendingSale({
+      terminalId,
+      sessionId,
+      clientSaleId: venta.id,
+      total: montoDeVenta(venta) ?? 0,
+      forma: tenderDePayload(venta.payload),
+      detalle: detalleDeVenta(venta.payload),
+      motivo: motivo.trim(),
+      managerPin,
+    });
+    await resolveQueued(venta.id);
+    preguntar(null);
+    setAviso('Venta resuelta y quitada de la lista.');
+  }
+
   if (!ventas.length && !aviso) return null;
   const orden = [...ventas].sort((a, b) => ORDEN[estadoDeVenta(a)] - ORDEN[estadoDeVenta(b)]);
 
@@ -108,16 +162,44 @@ export function PorRevisar({ ventas }: { ventas: QueuedSale[] }) {
       ) : null}
       <ul className={styles.lista}>
         {orden.map((v) => (
-          <Venta key={v.id} venta={v} avisar={setAviso} />
+          <Venta key={v.id} venta={v} avisar={setAviso} resolver={preguntar} sinRed={sinRed} />
         ))}
       </ul>
+      <ManagerPinDialog
+        open={porResolver !== null}
+        title="Resolver la venta"
+        detail={`${porResolver ? (preguntaDeResolver(porResolver) ?? '') : ''} La venta sale de la lista, queda anotado quién y por qué, y ya no se registra.`.trim()}
+        confirmLabel="Quitar de la lista"
+        danger
+        onCancel={() => preguntar(null)}
+        onConfirm={(pin) => resolver(porResolver!, pin)}
+      >
+        <Input
+          id="resolver-motivo"
+          label="Motivo"
+          value={motivo}
+          onChange={(e) => setMotivo(e.target.value)}
+          placeholder="Qué se hizo con el cliente"
+          inputSize="lg"
+        />
+      </ManagerPinDialog>
     </section>
   );
 }
 
-function Venta({ venta, avisar }: { venta: QueuedSale; avisar: (texto: string) => void }) {
+function Venta({
+  venta,
+  avisar,
+  resolver,
+  sinRed,
+}: {
+  venta: QueuedSale;
+  avisar: (texto: string) => void;
+  resolver: (venta: QueuedSale) => void;
+  sinRed: boolean;
+}) {
   const [ocupado, setOcupado] = useState(false);
-  const [preguntando, setPreguntando] = useState(false);
+  const resuelta = yaResuelta(venta);
   const estado = estadoDeVenta(venta);
   const conflicto = conflictoDeFila(venta);
   const monto = montoDeVenta(venta);
@@ -138,9 +220,8 @@ function Venta({ venta, avisar }: { venta: QueuedSale; avisar: (texto: string) =
     }
   }
 
-  async function resolver() {
+  async function quitar() {
     await resolveQueued(venta.id);
-    setPreguntando(false);
     avisar('Venta quitada de la lista.');
   }
 
@@ -160,7 +241,7 @@ function Venta({ venta, avisar }: { venta: QueuedSale; avisar: (texto: string) =
         {motivoEnPalabras(venta)}
       </p>
       {estado === 'EN_CAMINO' ? null : <p className={styles.consejo}>{consejoDeFila(venta)}</p>}
-      {venta.supervisorClosedAt ? (
+      {venta.supervisorClosedAt || venta.avisadaEn?.length ? (
         <p className={styles.nota}>Ya quedó reportada en un corte.</p>
       ) : null}
       {ajena ? (
@@ -169,47 +250,41 @@ function Venta({ venta, avisar }: { venta: QueuedSale; avisar: (texto: string) =
         </p>
       ) : null}
 
-      {preguntando ? (
-        <div className={styles.pregunta}>
-          <p>{preguntaDeResolver(venta) ?? '¿Ya le devolviste el dinero al cliente?'}</p>
-          <div className={styles.botones}>
-            <button type="button" className={styles.peligro} onClick={() => void resolver()}>
-              Sí, quitar de la lista
-            </button>
-            <button type="button" onClick={() => setPreguntando(false)}>
-              Cancelar
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className={styles.botones}>
-          {totalNuevo != null && !ajena ? (
-            <button
-              type="button"
-              className={styles.principal}
-              disabled={ocupado}
-              onClick={() => void enviar(confirmAndSend)}
-            >
-              Confirmar {money(totalNuevo)} y enviar
-            </button>
-          ) : null}
-          {!ajena && !devolver && totalNuevo == null ? (
-            <button
-              type="button"
-              className={styles.principal}
-              disabled={ocupado}
-              onClick={() => void enviar(retryNow)}
-            >
-              {ocupado ? 'Enviando' : 'Reintentar'}
-            </button>
-          ) : null}
-          {estado === 'POR_REVISAR' ? (
-            <button type="button" disabled={ocupado} onClick={() => setPreguntando(true)}>
-              {devolver ? 'Ya devolví' : 'Resolver: devolver o anular'}
-            </button>
-          ) : null}
-        </div>
-      )}
+      <div className={styles.botones}>
+        {resuelta ? (
+          <button type="button" onClick={() => void quitar()}>
+            Quitar de la lista
+          </button>
+        ) : null}
+        {totalNuevo != null && !ajena && !resuelta ? (
+          <button
+            type="button"
+            className={styles.principal}
+            disabled={ocupado}
+            onClick={() => void enviar(confirmAndSend)}
+          >
+            Confirmar {money(totalNuevo)} y enviar
+          </button>
+        ) : null}
+        {!ajena && !devolver && totalNuevo == null && !resuelta ? (
+          <button
+            type="button"
+            className={styles.principal}
+            disabled={ocupado}
+            onClick={() => void enviar(retryNow)}
+          >
+            {ocupado ? 'Enviando' : 'Reintentar'}
+          </button>
+        ) : null}
+        {estado === 'POR_REVISAR' && !resuelta ? (
+          <button type="button" disabled={ocupado || sinRed} onClick={() => resolver(venta)}>
+            {devolver ? 'Ya devolví' : 'Resolver: devolver o anular'}
+          </button>
+        ) : null}
+      </div>
+      {estado === 'POR_REVISAR' && !resuelta && sinRed ? (
+        <p className={styles.nota}>Para resolverla hace falta red. Se queda en la lista.</p>
+      ) : null}
     </li>
   );
 }

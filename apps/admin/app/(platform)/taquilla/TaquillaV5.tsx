@@ -46,7 +46,22 @@ function leerCorte(z: ZReport) {
   const retiros = Array.isArray(r.cashDrops)
     ? (r.cashDrops as { amount?: unknown }[]).reduce((a, d) => a + (num(d.amount) ?? 0), 0)
     : null;
+  const p = (r.pendientes && typeof r.pendientes === 'object' ? r.pendientes : null) as {
+    cuantas?: unknown;
+    total?: unknown;
+    motivo?: unknown;
+    sinLeer?: unknown;
+  } | null;
   return {
+    // Ventas sin red que no estaban registradas al cerrar (se cerró con PIN de gerente y motivo).
+    pendientes: p
+      ? {
+          cuantas: num(p.cuantas) ?? 0,
+          total: num(p.total) ?? 0,
+          motivo: typeof p.motivo === 'string' ? p.motivo : '',
+          sinLeer: p.sinLeer === true,
+        }
+      : null,
     ventas: num(r.totalRevenue),
     operaciones: num(r.totalTransactions),
     esperado: num(r.expectedCash),
@@ -158,6 +173,13 @@ function Cortes({ orgId }: { orgId: string | null }) {
                           {z.cashierName ? `Cerró ${z.cashierName} · ` : ''}
                           {cuando(z.endedAt)}
                         </span>
+                        {c.pendientes ? (
+                          <span>
+                            {c.pendientes.sinLeer
+                              ? 'Cerrado sin leer sus ventas sin red'
+                              : `${c.pendientes.cuantas} ${c.pendientes.cuantas === 1 ? 'venta' : 'ventas'} sin registrar al cerrar`}
+                          </span>
+                        ) : null}
                       </div>
                       <div className={s.cifra}>
                         <span className={s.etq}>Vendido</span>
@@ -237,6 +259,37 @@ function Cortes({ orgId }: { orgId: string | null }) {
                           </div>
                         ) : null}
                       </dl>
+                      {c.pendientes || z.resueltas || z.registradasDespues ? (
+                        <dl className={s.cuenta} aria-label="Ventas sin red del turno">
+                          <p className={s.subt}>Ventas sin red</p>
+                          {c.pendientes && !c.pendientes.sinLeer ? (
+                            <div>
+                              <dt>Sin registrar al cerrar ({c.pendientes.cuantas})</dt>
+                              <dd>{dinero(c.pendientes.total)}</dd>
+                            </div>
+                          ) : null}
+                          {z.registradasDespues ? (
+                            <div>
+                              <dt>
+                                Subieron después ({z.registradasDespues.cuantas}), en efectivo
+                              </dt>
+                              <dd>{dinero(z.registradasDespues.efectivo)}</dd>
+                            </div>
+                          ) : null}
+                          {z.resueltas ? (
+                            <div>
+                              <dt>Devueltas o anuladas ({z.resueltas.cuantas})</dt>
+                              <dd>{dinero(z.resueltas.total)}</dd>
+                            </div>
+                          ) : null}
+                          {c.pendientes?.motivo ? (
+                            <div>
+                              <dt>Motivo del cierre</dt>
+                              <dd>{c.pendientes.motivo}</dd>
+                            </div>
+                          ) : null}
+                        </dl>
+                      ) : null}
                     </div>
                   </details>
                 </li>

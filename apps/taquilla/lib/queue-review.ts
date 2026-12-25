@@ -70,6 +70,19 @@ export interface VentaEnCola {
   sendError?: string;
   /** Un supervisor cerró el turno con esta venta aún en proceso: sigue en la lista, ya no bloquea. */
   supervisorClosedAt?: string;
+  /** Otros cajeros que ya la reportaron en su corte: a ellos no los detiene más; a quien la vendió, sí. */
+  avisadaEn?: string[];
+}
+
+/** El servidor dice que ya se resolvió: no se va a registrar. Solo falta quitarla de la lista. */
+export function yaResuelta(v: Pick<VentaEnCola, 'revision'>): boolean {
+  return v.revision?.code === 'SALE_ALREADY_RESOLVED';
+}
+
+/** ¿Esta venta todavía tiene que salir en el corte de este cajero? */
+export function cuentaParaElCorte(v: VentaEnCola, cajeroId?: string | null): boolean {
+  if (v.supervisorClosedAt || yaResuelta(v)) return false;
+  return !(cajeroId && v.avisadaEn?.includes(cajeroId));
 }
 
 export type EstadoDeVenta = 'EN_CAMINO' | 'EN_PROCESO' | 'POR_REVISAR';
@@ -237,7 +250,11 @@ export interface BloqueoDeCierre {
  * El Corte no cierra con ventas por revisar, por enviar ni en proceso. Salvo las que llevan más de 15 min en proceso con al
  * menos 3 reintentos: esas piden un supervisor. Las que un supervisor ya dejó así en un cierre anterior no vuelven a bloquear.
  */
-export function bloqueoDeCierre(ventas: VentaEnCola[], nowMs: number): BloqueoDeCierre {
+export function bloqueoDeCierre(
+  ventas: VentaEnCola[],
+  nowMs: number,
+  cajeroId?: string | null
+): BloqueoDeCierre {
   const b: BloqueoDeCierre = {
     kind: 'LIBRE',
     porRevisar: 0,
@@ -247,7 +264,7 @@ export function bloqueoDeCierre(ventas: VentaEnCola[], nowMs: number): BloqueoDe
     idsAtascadas: [],
   };
   for (const v of ventas) {
-    if (v.supervisorClosedAt) continue;
+    if (!cuentaParaElCorte(v, cajeroId)) continue;
     const estado = estadoDeVenta(v);
     if (estado === 'POR_REVISAR') b.porRevisar += 1;
     else if (estado === 'EN_CAMINO') b.porEnviar += 1;
@@ -459,10 +476,13 @@ export function motivoEnPalabras(
   return enEspanol ? r.message : 'El servidor no aceptó la venta.';
 }
 
-/** Efectivo cobrado que el servidor aún no tiene: está en el cajón y no entra en «Esperado en caja». */
-export function efectivoSinRegistrar(ventas: VentaEnCola[]): number {
+/**
+ * Efectivo cobrado que el servidor aún no tiene: está en el cajón y no entra en «Esperado en caja». Solo el de quien
+ * cierra: lo que vendió otra persona se apartó (o se debe apartar) con su turno, no con este.
+ */
+export function efectivoSinRegistrar(ventas: VentaEnCola[], cajeroId?: string | null): number {
   const suma = ventas
-    .filter((v) => !v.supervisorClosedAt)
+    .filter((v) => cuentaParaElCorte(v, cajeroId) && !esDeOtroCajero(v.payload, cajeroId))
     .reduce((total, v) => {
       const forma = tenderDePayload(v.payload);
       if (forma === 'CASH') return total + (montoDeVenta(v) ?? 0);
@@ -478,11 +498,14 @@ export function efectivoSinRegistrar(ventas: VentaEnCola[]): number {
   return round2(suma);
 }
 
-/** Lo que el corte manda al API: las ventas sin registrar que hoy no dejan cerrar. */
-export function pendientesDeCierre(ventas: VentaEnCola[]) {
+/** Lo que el corte manda al API: las ventas sin registrar que hoy no dejan cerrar, con quién las vendió. */
+export function pendientesDeCierre(ventas: VentaEnCola[], cajeroId?: string | null) {
   return ventas
-    .filter((v) => !v.supervisorClosedAt)
+    .filter((v) => cuentaParaElCorte(v, cajeroId))
     .map((v) => ({
+      ...(str(checkoutDeVenta(v.payload).cashierId)
+        ? { vendedorId: str(checkoutDeVenta(v.payload).cashierId) }
+        : {}),
       clientSaleId: v.id,
       total: montoDeVenta(v) ?? 0,
       forma: tenderDePayload(v.payload),

@@ -1337,6 +1337,16 @@ function VentaFlow() {
         return;
       }
       if (!navigator.onLine) {
+        // La cortesía y el descuento piden autorización del servidor: guardarlos sin red los registraba a precio completo.
+        if (method === 'COMP' || (discountUnlocked && promoCode)) {
+          fijarIntento(siguienteIntento(intento, 'INCIERTO', nuevaClave));
+          showToast(
+            method === 'COMP'
+              ? 'Sin red no se puede dar una cortesía. Espera la red o cobra la venta.'
+              : 'Sin red no se puede aplicar el descuento. Espera la red o quítalo.'
+          );
+          return;
+        }
         const needed = seatMode ? selectedSeats.length : qty;
         if (!reserveLocalQuota(eventId, needed || 1)) {
           // El envío pudo salir antes de caer la red: no se sabe si quedó. Misma clave hasta saberlo.
@@ -1346,7 +1356,7 @@ function VentaFlow() {
         }
         try {
           const { terminalId, sessionId } = requirePosSession();
-          const offlineMethod = method === 'COMP' || method === 'MIXED' ? 'CASH' : method;
+          const offlineMethod = method === 'MIXED' ? 'CASH' : method;
           const payload: OfflinePosPayload = {
             type: 'pos',
             terminalId,
@@ -1364,9 +1374,8 @@ function VentaFlow() {
               offerId: offer.id,
               quantity: seatMode ? undefined : qty,
               seatIds: seatMode ? selectedSeats : undefined,
-              // Una cortesía sin red no se puede autorizar: se registra como
-              // efectivo a 0 y queda para revisión al sincronizar.
               paymentMethod: offlineMethod,
+              ...(holdRef.current.length ? { holdIds: [...holdRef.current] } : {}),
               cashierId: getCashierId(),
               buyerName: buyerName.trim() || undefined,
               buyerEmail: buyerEmail.trim() || undefined,
@@ -1379,7 +1388,7 @@ function VentaFlow() {
                   }
                 : {}),
               // El total que el cajero vio: si al subir la venta el total real es mayor, el API no la registra y queda por revisar.
-              ...(method === 'COMP' ? {} : { expectedTotal: intent.sale.expectedTotal }),
+              expectedTotal: intent.sale.expectedTotal,
               ...(buyerTypeLines.length ? { buyerTypes: buyerTypeLines } : {}),
             },
           };

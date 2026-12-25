@@ -7,7 +7,13 @@
  *
  * Cuentas de la fixture: `caja.` y `turno-viejo.` + TACTIL_EMAIL. El PIN de gerente es el de desarrollo.
  */
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
 import { esperarHidratado } from './comprobaciones';
 import { ADMIN_URL, API_URL, EXIGIR, sesionPanel, TAQUILLA_URL } from './entorno';
 
@@ -148,17 +154,17 @@ async function cobrar(page: Page) {
 const enCola = (page: Page) =>
   page.evaluate(
     () =>
-      new Promise<Array<{ id: string; payload: { checkoutData: { seatIds?: string[] } } }>>(
-        (ok, mal) => {
-          const abrir = indexedDB.open('boletera-taquilla');
-          abrir.onerror = () => mal(abrir.error);
-          abrir.onsuccess = () => {
-            const q = abrir.result.transaction('sales').objectStore('sales').getAll();
-            q.onsuccess = () => ok(q.result);
-            q.onerror = () => mal(q.error);
-          };
-        }
-      )
+      new Promise<
+        Array<{ id: string; payload: { terminalId: string; checkoutData: { seatIds?: string[] } } }>
+      >((ok, mal) => {
+        const abrir = indexedDB.open('boletera-taquilla');
+        abrir.onerror = () => mal(abrir.error);
+        abrir.onsuccess = () => {
+          const q = abrir.result.transaction('sales').objectStore('sales').getAll();
+          q.onsuccess = () => ok(q.result);
+          q.onerror = () => mal(q.error);
+        };
+      })
   );
 
 async function contarEfectivo(page: Page, cuanto: string) {
@@ -170,14 +176,11 @@ async function contarEfectivo(page: Page, cuanto: string) {
   await page.locator('#manual-counted').fill(cuanto);
 }
 
-// La caja instala un service worker y sus peticiones no pasarían por la ruta que corta la red a media cobranza.
-test.use({ serviceWorkers: 'block' });
-test('venta sin red: se ve claro, no imprime, el corte pide gerente y nadie la pierde', async ({
-  page,
-  context,
-  request,
-}) => {
-  await entrar(page, cuenta('caja'));
+/**
+ * Vende dos butacas en efectivo, la red se cae a media cobranza (se revisa lo que ve el cajero) y administración aparta
+ * esos lugares antes de que vuelva: al subir, el servidor rechaza la venta y queda «por revisar» en la caja.
+ */
+async function ventaRechazada(page: Page, context: BrowserContext, request: APIRequestContext) {
   await page.goto(`${TAQUILLA_URL}/venta?eventId=${eventId}`);
   await elegirDos(page);
   // La red se cae a media cobranza: los lugares ya se apartaron y el cobro no llega al servidor. (Sin red desde antes,
@@ -204,8 +207,6 @@ test('venta sin red: se ve claro, no imprime, el corte pide gerente y nadie la p
   const [venta] = await enCola(page);
   const seatIds = venta!.payload.checkoutData.seatIds!;
   expect(seatIds).toHaveLength(2);
-  // Mientras la caja no tiene red, administración le quita el apartado y aparta esos lugares: al subir, el servidor
-  // rechaza la venta.
   await soltarTodo(request);
   const bloqueo = await request.post(`${API_URL}/layouts/plano/seats/hold`, {
     headers: con(tokenPanel()),
@@ -214,6 +215,27 @@ test('venta sin red: se ve claro, no imprime, el corte pide gerente y nadie la p
   expect(bloqueo.ok(), `apartar: ${bloqueo.status()}`).toBeTruthy();
   await page.unroute('**/taquilla/checkout');
   await context.setOffline(false);
+  return { id: venta!.id, terminalId: venta!.payload.terminalId };
+}
+
+/** Entra a «Corte» por el aviso «1 por revisar» y devuelve la lista. */
+async function abrirPorRevisar(page: Page) {
+  const liga = page.getByRole('link', { name: /1 por revisar/ });
+  await expect(liga).toBeVisible({ timeout: 90_000 });
+  await liga.tap();
+  await expect(page).toHaveURL(/\/corte/);
+  return page.locator('#por-revisar');
+}
+
+// La caja instala un service worker y sus peticiones no pasarían por la ruta que corta la red a media cobranza.
+test.use({ serviceWorkers: 'block' });
+test('venta sin red: se ve claro, no imprime, el corte pide gerente y nadie la pierde', async ({
+  page,
+  context,
+  request,
+}) => {
+  await entrar(page, cuenta('caja'));
+  await ventaRechazada(page, context, request);
 
   const liga = page.getByRole('link', { name: /1 por revisar/ });
   await expect(liga).toBeVisible({ timeout: 90_000 });
@@ -250,12 +272,63 @@ test('venta sin red: se ve claro, no imprime, el corte pide gerente y nadie la p
     for (const p of pares) localStorage.setItem(p.name, p.value);
   }, sesionPanel());
   await page.goto(`${ADMIN_URL}/taquilla`);
+  await expect(page.getByText('1 venta sin registrar al cerrar').first()).toBeVisible({
+    timeout: 60_000,
+  });
   const espera = page.locator('#sin-red');
   await expect(espera).toContainText(MOTIVO, { timeout: 60_000 });
-  await espera.getByRole('button', { name: 'Ya la atendí' }).first().tap();
+  const porAtender = espera.getByRole('button', { name: 'Ya la atendí' });
+  const habia = await porAtender.count();
+  await porAtender.first().tap();
   await espera.getByLabel('Qué hiciste con ella').fill('Se devolvió el efectivo al cliente');
   await espera.getByRole('button', { name: 'Guardar' }).tap();
-  await expect(page.locator('#sin-red')).toHaveCount(0);
+  await expect(porAtender).toHaveCount(habia - 1);
+});
+
+test('resolver en la caja pide PIN y motivo, y lo ya resuelto no se puede volver a subir', async ({
+  page,
+  context,
+  request,
+}) => {
+  await entrar(page, cuenta('caja'));
+  await ventaRechazada(page, context, request);
+  const lista = await abrirPorRevisar(page);
+  await lista.getByRole('button', { name: /Resolver/ }).tap();
+  const dialogo = page.getByRole('alertdialog', { name: 'Resolver la venta' });
+  const quitar = dialogo.getByRole('button', { name: 'Quitar de la lista' });
+  await expect(quitar).toBeDisabled();
+  await dialogo.locator('input[type="password"]').fill(PIN);
+  await quitar.tap();
+  await expect(dialogo).toContainText('Escribe el motivo');
+  await dialogo.getByLabel('Motivo').fill('Se devolvió el efectivo al cliente');
+  await dialogo.locator('input[type="password"]').fill(PIN);
+  for (const b of await dialogo.getByRole('button').all()) {
+    expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  const [resuelta] = await Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/taquilla/pendientes/resolver')),
+    quitar.tap(),
+  ]);
+  expect(resuelta.status()).toBe(201);
+  await expect(lista).toContainText('Venta resuelta y quitada de la lista.');
+  expect(await enCola(page)).toHaveLength(0);
+
+  // Se resolvió desde otro lado: la caja no puede volver a subirla y solo le queda quitarla.
+  await soltarTodo(request);
+  const { id, terminalId } = await ventaRechazada(page, context, request);
+  const otra = await abrirPorRevisar(page);
+  const atendida = await request.post(`${API_URL}/taquilla/pendientes/resolver`, {
+    headers: con(tokenPanel()),
+    data: { terminalId, clientSaleId: id, managerPin: PIN, motivo: 'Se le dieron otros lugares' },
+  });
+  expect(atendida.ok(), `resolver: ${atendida.status()}`).toBeTruthy();
+  await page.waitForTimeout(5500);
+  await otra.getByRole('button', { name: 'Reintentar' }).tap();
+  await expect(otra).toContainText('ya se resolvió', { timeout: 30_000 });
+  await expect(otra.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
+  await otra.getByRole('button', { name: 'Quitar de la lista' }).tap();
+  await expect(otra).toContainText('Venta quitada de la lista.');
+  expect(await enCola(page)).toHaveLength(0);
 });
 
 test('el apartado de la caja se alarga sin soltarse y sigue tras recargar', async ({
