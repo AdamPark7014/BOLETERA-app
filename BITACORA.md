@@ -3,6 +3,27 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026 03:50 UTC — Claude Code: publicadas taquilla, panel y tienda en e007ea2f (con contraseña)
+
+- Adam, en la tarjeta del coordinador (03:39 UTC): «Sí, publica las tres». Es su excepción a la regla del 10 para esta publicación, una sola vez: a ojo iban entre 7.3 y 7.9.
+- Imagen de Actions, run 51712189145 (blackticket-e007ea2f, 501 MB, sha256 comprobado). No se encendió Docker en la laptop.
+- Pasos:
+  - `IMAGEN_TGZ=… SHA=e007ea2f desplegar.sh --solo-api`: «No pending migrations to apply», API healthy.
+  - `TIENDA=1 SHA=e007ea2f desplegar.sh --resto`.
+  - Sin respaldo de base (datos de prueba); no se borró ninguna imagen ni dato.
+- Después de e007ea2f solo hay commits de apps y de la bitácora; nada de API, web, taquilla, panel ni paquetes.
+- Verificado:
+  - api, web, admin, taquilla, worker y portero corren en e007ea2f, la API está healthy, 0 reinicios y 0 errores en los logs de los primeros minutos;
+  - `/api/v1/health` responde ok (base, redis);
+  - boletos., admin. y taquilla. contestan 401 (piden la contraseña) y por dentro responden 200/307;
+  - la caja TAQ-01 (cmy1bj19…, del 24-12 08:47) sigue abierta e intacta, con 0 movimientos, y hay 0 órdenes de taquilla pendientes.
+- Pago: sigue en modo de demostración; no se tocó la configuración de pagos ni de correo.
+- Disco: 4.6 GB libres (94 %). Imágenes en el servidor: e007ea2f, 970d9f16 y c4bb0c8d (2.56 GB cada una).
+- **Regreso:** en /opt/blackticket, `cp .env.anterior .env && docker compose up -d`. Así vuelve todo a c4bb0c8d, con la tienda en 970d9f16. También existe `.env.antes-tienda`.
+- **Pendiente:**
+  - borrar c4bb0c8d para recuperar espacio (solo con el OK de Adam, después de un día);
+  - los arreglos de la segunda ronda del revisor (encimado a 1536 y desborde a 721) están en local y no se publicaron.
+
 ## 25-12-2026 03:35 UTC — Claude Code: preparación de publicación, pasada en producción local y apps
 
 - **Nada publicado.** El coordinador pidió los datos para preguntarle a Adam si publica taquilla, panel y tienda; reporte enviado.
