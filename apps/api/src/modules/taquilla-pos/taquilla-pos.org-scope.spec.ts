@@ -321,8 +321,12 @@ describe('TaquillaPosService · corte Z y operaciones por organización', () => 
     await expect(service.assertTerminalInOrg('t', 'org-a')).rejects.toThrow(/no encontrada/);
     await expect(service.assertOrderInOrg('o', 'org-a')).rejects.toThrow(/not found/);
     // 404, no 400: lo de otra organización se ve igual que lo que no existe.
-    await expect(service.assertSessionInOrg('s', 'org-a')).rejects.toBeInstanceOf(NotFoundException);
-    await expect(service.assertTerminalInOrg('t', 'org-a')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.assertSessionInOrg('s', 'org-a')).rejects.toBeInstanceOf(
+      NotFoundException
+    );
+    await expect(service.assertTerminalInOrg('t', 'org-a')).rejects.toBeInstanceOf(
+      NotFoundException
+    );
     await expect(service.assertOrderInOrg('o', 'org-a')).rejects.toBeInstanceOf(NotFoundException);
     await expect(service.assertOrderInOrg('o', 'org-b')).resolves.toMatchObject({ id: 'o' });
     await expect(service.assertOrderInOrg('o', undefined)).resolves.toMatchObject({ id: 'o' });
@@ -333,7 +337,9 @@ describe('getTerminalAnalytics · aislamiento por organización', () => {
   function build(sesiones: { cashierId: string }[]) {
     const prisma = {
       posTerminal: {
-        findUnique: jest.fn().mockResolvedValue({ id: 't', name: 'Caja 1', organizationId: 'org-a' }),
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: 't', name: 'Caja 1', organizationId: 'org-a' }),
       },
       posCashierSession: { findMany: jest.fn().mockResolvedValue(sesiones) },
       order: { findMany: jest.fn().mockResolvedValue([{ totalAmount: 100 }, { totalAmount: 50 }]) },
@@ -343,7 +349,11 @@ describe('getTerminalAnalytics · aislamiento por organización', () => {
   }
 
   it('solo suma ventas de la organización de la terminal y de sus cajeros', async () => {
-    const { service, prisma } = build([{ cashierId: 'c1' }, { cashierId: 'c1' }, { cashierId: 'c2' }]);
+    const { service, prisma } = build([
+      { cashierId: 'c1' },
+      { cashierId: 'c1' },
+      { cashierId: 'c2' },
+    ]);
     const r = await service.getTerminalAnalytics('t', 'TODAY');
     expect(prisma.order.findMany.mock.calls[0][0].where).toMatchObject({
       organizationId: 'org-a',
