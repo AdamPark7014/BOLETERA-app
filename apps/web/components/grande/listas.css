@@ -165,7 +165,7 @@
 }
 .btg .l-dia small {
   color: var(--gold-hi);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.1em;
@@ -1410,7 +1410,7 @@
 }
 .btg .l-ficha dt {
   color: var(--tx2);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;

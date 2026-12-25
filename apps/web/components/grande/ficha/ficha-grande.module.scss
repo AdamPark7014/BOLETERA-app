@@ -113,6 +113,11 @@ section.suelto {
   background: var(--tv-card);
   border-bottom: 1px solid var(--tv-line);
 
+  // Teléfono acostado: fijas taparían lo que se quiere tocar.
+  @media (max-height: 500px) {
+    position: static;
+  }
+
   ul {
     display: flex;
     gap: 4px;

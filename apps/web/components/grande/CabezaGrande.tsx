@@ -97,7 +97,7 @@ export async function PieGrande({ muestra = false }: { muestra?: boolean }) {
   const { ciudades, categorias } = await leerFacetas();
   const columnas = await columnasCompletas(categorias, ciudades);
   return (
-    <TrozoGrande>
+    <TrozoGrande iconos={false}>
       <Pie columnas={columnas} anio={Number(partesFecha(new Date()).anio)} muestra={muestra} />
     </TrozoGrande>
   );

@@ -910,3 +910,106 @@ html:has(.btg) body {
     contain-intrinsic-size: auto 600px;
   }
 }
+
+/* ---- Toque, lectura y teléfono acostado ---- */
+
+/* El campo del buscador se toca entero (44 px) y su orilla se distingue del fondo. */
+.btg .campo input,
+.btg .campo select {
+  height: 44px;
+}
+
+.btg .busca .campo {
+  padding-block: 1px;
+  border: 1px solid #6e6a76;
+}
+
+/* 8 px entre objetivos vecinos. */
+.btg .hdr-der,
+.btg .puntos {
+  gap: 8px;
+}
+
+.btg :is(a[href], button, summary):not(:disabled):hover {
+  filter: brightness(1.15);
+}
+
+.btg :is(a[href], button, summary):not(:disabled):active {
+  opacity: 0.72;
+}
+
+.btg h1,
+.btg h2,
+.btg h3 {
+  text-wrap: balance;
+}
+
+.btg .sec-hd p a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Un título largo no se corta con «…». */
+.btg .slide h1,
+.btg .slide h2 {
+  -webkit-line-clamp: 4;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 430px) {
+  .btg .slide h1.largo,
+  .btg .slide h2.largo {
+    font-size: 1.9rem;
+  }
+}
+
+/* Sin tarjeta sola en su renglón ni columnas de pie a medias. */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .btg .pre > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .btg .pie-cols {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1299px) {
+  .btg .ult > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1100px) {
+  .btg .pie-cols {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+/* Tableta parada: la foto vertical del evento, con su punto focal. */
+@media (min-width: 700px) and (max-width: 1199px) and (orientation: portrait) {
+  .btg .hero .foto img {
+    object-position: var(--fp-tab, var(--fp, 50% 30%));
+  }
+}
+
+/* Teléfono acostado: las barras fijas no se comen la pantalla. */
+@media (max-height: 500px) {
+  .btg .hdr .tira {
+    display: none;
+  }
+}
+
+/* La ficha con el teléfono acostado: la foto no empuja el título fuera de la primera pantalla. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .btg .ev-hero > .foto {
+    aspect-ratio: auto;
+    height: 170px;
+  }
+}
+
+#show > div > p {
+  max-width: 65ch;
+}

@@ -154,7 +154,7 @@ export const conFoto = (lista: ArtistaDeLista[]) =>
 
 export function CarrilArtistas({ id, artistas }: { id: string; artistas: ArtistaDeLista[] }) {
   return (
-    <div className="carril l-carril ars" id={id}>
+    <div className="carril l-carril ars" id={id} data-scroll-x>
       {artistas.map((a) => (
         <Link key={a.slug} className="l-ar hov" href={`/artistas/${a.slug}`} prefetch={false}>
           <Foto foto={fotoDeArtista(a)} titulo={a.name} sizes="320px" ancho={500} />

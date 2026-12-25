@@ -114,7 +114,7 @@ export function Bloque({
 
 function Carril({ id, eventos, ahora }: { id: string; eventos: EventoApi[]; ahora: Date }) {
   return (
-    <div className="carril l-carril" id={id}>
+    <div className="carril l-carril" id={id} data-scroll-x>
       <Rejilla eventos={eventos} ahora={ahora} suelta />
     </div>
   );

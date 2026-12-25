@@ -28,6 +28,8 @@ export type Diapositiva = {
   foto: FotoDeEvento;
   focoWeb: { x: number; y: number };
   focoTel: { x: number; y: number };
+  /** Punto focal de la foto vertical, la de una tableta parada. */
+  focoTab: { x: string; y: string } | null;
 };
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
@@ -101,6 +103,7 @@ export function Heroe({ diapositivas }: { diapositivas: Diapositiva[] }) {
                         '--fp-tel': `${pct(d.focoTel.x)} ${pct(d.focoTel.y)}`,
                         '--fy-web': d.focoWeb.y,
                         '--fy-tel': d.focoTel.y,
+                        ...(d.focoTab ? { '--fp-tab': `${d.focoTab.x} ${d.focoTab.y}` } : {}),
                       } as Vars)
                     : undefined
                 }
@@ -113,6 +116,12 @@ export function Heroe({ diapositivas }: { diapositivas: Diapositiva[] }) {
                     prioridad={i === 0}
                     fuentes={[
                       { variante: 'phone', media: '(max-width: 699px)', sizes: '100vw' },
+                      {
+                        variante: 'poster',
+                        media:
+                          '(min-width: 700px) and (max-width: 1199px) and (orientation: portrait)',
+                        sizes: '100vw',
+                      },
                       { variante: 'web', sizes: '100vw' },
                     ]}
                     legado={{

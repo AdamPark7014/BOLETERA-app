@@ -1,6 +1,7 @@
 import { partesFecha } from '@/lib/inicio/fechas';
 import type { DatosGrande } from '@/lib/tienda/grande-cargar';
 import type { Destacada, Portada, Tarjeta } from '@/lib/tienda/portada';
+import { focoCss } from '@/components/inicio/Arte';
 import { fotoDeAnuncio } from '@/lib/tienda/portada-curar';
 import { Barra, type CategoriaBarra } from './Barra';
 import { Buscador } from './Buscador';
@@ -51,6 +52,7 @@ function diapositiva(d: Destacada): Diapositiva {
     foto: d.foto,
     focoWeb: d.focoWeb,
     focoTel: d.focoPhone,
+    focoTab: focoCss(d.foto, 'poster'),
   };
 }
 

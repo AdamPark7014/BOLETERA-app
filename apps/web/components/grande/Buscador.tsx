@@ -180,7 +180,7 @@ export function Buscador({
         </button>
       </form>
       {atajos.length ? (
-        <div className="rapidas">
+        <div className="rapidas" data-scroll-x>
           {atajos.map((a) => (
             <a key={a.id} href={a.href}>
               <Ico id={a.icono} />

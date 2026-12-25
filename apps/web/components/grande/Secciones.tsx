@@ -93,7 +93,7 @@ export function Categorias({ lista, ciudad }: { lista: Categoria[]; ciudad: stri
                 ciudad ? hrefBuscar({ category: c.clave, city: ciudad }) : hrefCategoria(c.clave)
               }
             >
-              <Fija foto={foto} sizes="(max-width: 699px) 100vw, (max-width: 1099px) 66vw, 36vw" />
+              <Fija foto={foto} sizes="(max-width: 699px) 130vw, (max-width: 1099px) 80vw, 45vw" />
               <Ico id={d.icono} />
               <h3>{d.nombre}</h3>
               <p>
@@ -142,7 +142,9 @@ export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendar
                 titulo={e.titulo}
                 hue={e.hue}
                 sizes={
-                  i === 0 ? '(max-width: 1099px) 100vw, 34vw' : '(max-width: 1699px) 90px, 22vw'
+                  i === 0
+                    ? '(max-width: 699px) 130vw, (max-width: 1099px) 100vw, 34vw'
+                    : '(max-width: 699px) 90px, (max-width: 1699px) 320px, 22vw'
                 }
                 ancho={i === 0 ? 1100 : 420}
               />
@@ -192,7 +194,7 @@ export function Ciudades({
         {orden.map((c) => {
           const tam = c === grande ? 'gg' : medianas.includes(c) ? 'g' : '';
           const foto = FOTO_CIUDAD[claveCiudad(c.nombre)];
-          const sizes = tam ? '(max-width: 699px) 100vw, 40vw' : '(max-width: 699px) 50vw, 20vw';
+          const sizes = tam ? '(max-width: 699px) 130vw, 50vw' : '(max-width: 699px) 100vw, 30vw';
           return (
             <Link key={c.nombre} className={`cd ${tam}`} href={c.href} prefetch={false}>
               {foto ? (
@@ -223,12 +225,19 @@ export function Recintos({ lista }: { lista: Recinto[] }) {
       titulo={tresD ? 'Recintos en 3D' : 'Recintos'}
       sub="Antes de pagar, mira dónde vas a estar sentado."
     >
-      <div className="rec">
+      <div className="rec" data-scroll-x>
         {lista.map((r) => (
           <Link key={r.slug} className="rc" href={`/venues/${r.slug}`} prefetch={false}>
             <div className="plano">
               {/* eslint-disable-next-line @next/next/no-img-element -- render propio en webp */}
-              <img src={r.imagen!} alt="" loading="lazy" decoding="async" />
+              <img
+                src={r.imagen!}
+                alt=""
+                width={1600}
+                height={1000}
+                loading="lazy"
+                decoding="async"
+              />
             </div>
             <div className="cuerpo">
               <div>
@@ -266,7 +275,7 @@ export function Artistas({ lista }: { lista: Artista[] }) {
           <Flechas carril="art" />
         </div>
       </div>
-      <div className="carril art w" id="art">
+      <div className="carril art w" id="art" data-scroll-x>
         {lista.map((a) => (
           <Link key={a.slug} className="ar hov" href={`/artistas/${a.slug}`} prefetch={false}>
             <Foto foto={a.foto} titulo={a.nombre} sizes="300px" ancho={500} />
@@ -375,7 +384,7 @@ export function Teatro({ lista }: { lista: Tarjeta[] }) {
         </Link>
       }
     >
-      <div className="carril cartelera">
+      <div className="carril cartelera" data-scroll-x>
         {lista.slice(0, 7).map((e) => (
           <Link key={e.id} className="cartel hov" href={e.href} prefetch={false}>
             <div className="arte">

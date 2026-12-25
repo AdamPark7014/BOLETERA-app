@@ -22,10 +22,17 @@ export function RaizGrande({
 }
 
 /** Solo el encabezado (o el pie) de la maqueta sobre una pantalla que tiene su propio diseño, como la ficha. */
-export function TrozoGrande({ children }: { children: ReactNode }) {
+export function TrozoGrande({
+  children,
+  iconos = true,
+}: {
+  children: ReactNode;
+  /** `false` cuando otro trozo de la misma página ya puso los íconos. */
+  iconos?: boolean;
+}) {
   return (
     <div className={`btg btg-trozo ${fuentesInicio}`} data-pagina="interior">
-      <Sprite />
+      {iconos ? <Sprite /> : null}
       {children}
     </div>
   );

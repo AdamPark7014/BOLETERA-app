@@ -270,7 +270,7 @@ html:has(.btg) {
   border-radius: 5px;
   border: 1px dashed rgba(246, 223, 164, 0.6);
   color: var(--gold-hi);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -540,7 +540,7 @@ html:has(.btg) {
   justify-content: center;
   gap: 2px;
   min-height: 52px;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--tx);
   border-radius: 12px;
@@ -1129,7 +1129,7 @@ html:has(.btg) {
   min-width: 0;
 }
 .btg .campo label small {
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--tx2);
@@ -1728,7 +1728,7 @@ html:has(.btg) {
 }
 .btg .cal-rej .dsem {
   text-align: center;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -2092,7 +2092,7 @@ html:has(.btg) {
 }
 .btg .fechas .d-b small {
   text-transform: uppercase;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--gold);
   letter-spacing: 0.08em;
@@ -2899,7 +2899,7 @@ html:has(.btg) {
   }
   .btg .cal-rej button .noms span:not(.cats-d) {
     display: block;
-    font-size: 0.72rem;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1.2;
     padding: 2px 5px;

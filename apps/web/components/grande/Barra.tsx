@@ -254,7 +254,7 @@ export function Barra({
           </div>
         </div>
         {tira ? (
-          <nav className="tira" aria-label="Categorías">
+          <nav className="tira" aria-label="Categorías" data-scroll-x>
             {categorias.map((c) => (
               <Link key={c.clave} href={hrefCategoria(c.clave)}>
                 <Ico id={categoriaDe(c.clave).icono} />
