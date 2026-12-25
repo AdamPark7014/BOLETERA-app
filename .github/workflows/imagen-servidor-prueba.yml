@@ -111,6 +111,20 @@ jobs:
           docker compose run --rm -T --no-deps -w /app/packages/database api pnpm exec prisma migrate deploy </dev/null
           docker compose run --rm -T --no-deps -w /app/packages/database api pnpm exec prisma migrate status </dev/null
 
+      # Antes de arrancar: tenant.service.ts guarda 30 s el «no hay organización» si alguien pregunta con la base vacía.
+      - name: Datos de prueba (con tsx, prisma, bcrypt y sharp de la imagen)
+        run: |
+          set -euo pipefail
+          CUENTA="prueba-$(openssl rand -hex 4)@example.com"
+          SECRETA="prueba-$(openssl rand -hex 16)"
+          echo "::add-mask::$SECRETA"
+          echo "CUENTA=$CUENTA" >> "$GITHUB_ENV"
+          echo "SECRETA=$SECRETA" >> "$GITHUB_ENV"
+          docker run --rm --network host -v "$PWD/scripts:/app/scripts:ro" -v blackticket_art:/data/art \
+            -e DATABASE_URL='postgresql://blackticket:solo-de-prueba-no-es-secreto@127.0.0.1:5432/blackticket?schema=public' \
+            -e TACTIL_EMAIL="$CUENTA" -e TACTIL_PASSWORD="$SECRETA" -e ART_DIR=/data/art \
+            -w /app/packages/database "blackticket:$TAG" node --import tsx ../../scripts/ci/tactil/fixture.ts
+
       - name: Arrancar todo como en el servidor
         run: |
           set -euo pipefail
@@ -126,20 +140,8 @@ jobs:
             curl -fsS -o /dev/null -w "%{http_code} $u\n" "$u"
           done
 
-      - name: Datos de prueba (con tsx, prisma, bcrypt y sharp de la imagen)
-        run: |
-          set -euo pipefail
-          CUENTA="prueba-$(openssl rand -hex 4)@example.com"
-          SECRETA="prueba-$(openssl rand -hex 16)"
-          echo "::add-mask::$SECRETA"
-          echo "CUENTA=$CUENTA" >> "$GITHUB_ENV"
-          echo "SECRETA=$SECRETA" >> "$GITHUB_ENV"
-          docker run --rm --network host -v "$PWD/scripts:/app/scripts:ro" -v blackticket_art:/data/art \
-            -e DATABASE_URL='postgresql://blackticket:solo-de-prueba-no-es-secreto@127.0.0.1:5432/blackticket?schema=public' \
-            -e TACTIL_EMAIL="$CUENTA" -e TACTIL_PASSWORD="$SECRETA" -e ART_DIR=/data/art \
-            -w /app/packages/database "blackticket:$TAG" node --import tsx ../../scripts/ci/tactil/fixture.ts
-
       - name: Tienda, ficha, 3D, recursos, panel, taquilla y fotos
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/ver.sh" <<'EOF'
@@ -150,7 +152,9 @@ jobs:
             base=$(echo "$url" | grep -oE '^https?://[^/]+')
             cuerpo=$(mktemp)
             curl -fsS -o "$cuerpo" "$url"
-            if [ -n "${2:-}" ]; then grep -qF "$2" "$cuerpo" || { echo "::error::$url no trae «$2»"; return 1; }; fi
+            if [ -n "${2:-}" ] && ! grep -qF "$2" "$cuerpo"; then
+              echo "::error::$url no trae «$2»"; sed 's/<script.*<\/script>//g; s/<[^>]*>/ /g' "$cuerpo" | tr -s ' \n' ' ' | head -c 900; return 1
+            fi
             for r in $(grep -oE '/_next/static/[^"\\ )<>]+' "$cuerpo" | sort -u); do
               curl -fsS -o /dev/null "$base$r" || { echo "::error::falta $r ($url)"; return 1; }
               n=$((n+1))
@@ -181,7 +185,8 @@ jobs:
           for par in web:3000 admin:3001 taquilla:3002; do
             app=${par%:*}; n=0
             while read -r f; do
-              curl -fsS -o /dev/null "http://127.0.0.1:${par#*:}/$f" || { echo "::error::falta public/$f de $app"; exit 1; }
+              c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${par#*:}/$f")
+              [ "$c" = 200 ] || { echo "::error::public/$f de $app -> $c"; exit 1; }
               n=$((n+1))
             done < <(git ls-files "apps/$app/public" | sed "s#^apps/$app/public/##" | grep -v ' ')
             echo "public de $app: $n archivos en 200"
@@ -193,6 +198,7 @@ jobs:
             -d "{\"email\":\"$CUENTA\",\"password\":\"$SECRETA\"}" -o /dev/null -w 'login de panel por API: %{http_code}\n'
 
       - name: Compra de demostración y PDF del boleto
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           API=http://127.0.0.1:4000/api/v1
@@ -201,7 +207,7 @@ jobs:
           SESION=$(curl -fsS -X POST "$API/inventory/session" | jq -r .sessionId)
           enviar() { # <url> <json> [cabecera]
             local r; r=$(mktemp)
-            local c; c=$(curl -sS -o "$r" -w '%{http_code}' -X POST "$1" -H 'content-type: application/json' -H "${3:-x-prueba: 1}" -d "$2")
+            local c; c=$(curl -sS -A 'Mozilla/5.0 (prueba de imagen)' -o "$r" -w '%{http_code}' -X POST "$1" -H 'content-type: application/json' -H "${3:-x-prueba: 1}" -d "$2")
             [[ "$c" == 2* ]] || { echo "::error::$1 -> $c $(head -c 600 "$r")" >&2; return 1; }
             cat "$r"
           }
@@ -219,6 +225,7 @@ jobs:
           echo "PDF del boleto: $(stat -c %s "$RUNNER_TEMP/boleto.pdf") bytes"
 
       - name: Póster dibujado por la API, órdenes de mantenimiento y portero
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           cd "$BT"
@@ -244,6 +251,7 @@ jobs:
           echo "portero: pide acceso, deja entrar con la clave de prueba y niega sin ella"
 
       - name: Tienda «en grande»
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           cd "$BT"
