@@ -7,7 +7,7 @@ import { Calendario } from './Calendario';
 import { opcionesDeFecha } from './fechas-opciones';
 import { Heroe, type Diapositiva } from './Heroe';
 import type { NombreIcono } from './iconos';
-import { categoriaDe, hrefBuscar } from './nombres';
+import { categoriaDe, hrefBuscar, enOrdenDeMenu } from './nombres';
 import { Pie } from './Pie';
 import { columnasDePie } from './pie-columnas';
 import { Preventas } from './Preventas';
@@ -163,7 +163,7 @@ export function PortadaGrande({
             key={ciudad ?? 'todo'}
             datos={p.calendario}
             ciudad={ciudad}
-            categorias={p.categorias.map((c) => c.clave)}
+            categorias={enOrdenDeMenu(p.categorias).map((c) => c.clave)}
           />
         ) : null}
         {p.ciudades.length >= 2 ? <Ciudades lista={p.ciudades} propia={p.ciudadPropia} /> : null}
@@ -180,7 +180,7 @@ export function PortadaGrande({
         columnas={columnasDePie({
           categorias: p.categorias,
           ciudades: p.ciudades,
-          recintos: p.recintos,
+          recintos: datos.recintosPie,
           finde: fechas[0],
         })}
         anio={Number(partesFecha(ahora).anio)}

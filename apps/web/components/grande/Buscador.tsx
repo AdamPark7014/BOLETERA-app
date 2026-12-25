@@ -8,6 +8,7 @@ import { tarjetaDe, type EventoApi, type Tarjeta } from '@/lib/tienda/portada';
 import { Foto } from './Foto';
 import { Ico, type NombreIcono } from './iconos';
 import { categoriaDe, hrefBuscar } from './nombres';
+import { Nombre } from './comunes';
 
 /** Cada opción de fecha ya trae sus días (los calcula el servidor, con la hora de México). */
 export type OpcionFecha = { valor: string; texto: string; desde: string; hasta: string };
@@ -108,7 +109,9 @@ export function Buscador({
                   <Link key={t.id} href={t.href} prefetch={false}>
                     <Foto foto={t.foto} titulo={t.titulo} hue={t.hue} sizes="50px" ancho={120} />
                     <span>
-                      <b>{t.titulo}</b>
+                      <b>
+                        <Nombre titulo={t.titulo} />
+                      </b>
                       <small>
                         {t.cuando} · {[t.recinto, t.ciudad].filter(Boolean).join(', ')}
                       </small>

@@ -13,13 +13,13 @@ import {
 } from '@/lib/tienda/busqueda';
 import { claveDia, partesFecha } from '@/lib/inicio/fechas';
 import { leer } from '@/lib/tienda/grande-cargar';
-import { ordenarCategorias, tarjetaDe } from '@/lib/tienda/portada';
+import { tarjetaDe } from '@/lib/tienda/portada';
 import { PaginaGrande } from './CabezaGrande';
 import { opcionesDeFecha } from './fechas-opciones';
 import { Ico } from './iconos';
 import { Filas, Migas, Paginas, Rejilla } from './ListaEventos';
 import { MapaMexico } from './MapaMexico';
-import { categoriaDe } from './nombres';
+import { categoriaDe, enOrdenDeMenu } from './nombres';
 import { Orden } from './Orden';
 import { PanelFiltros } from './PanelFiltros';
 
@@ -77,14 +77,10 @@ function Grupo({
 
 function ListaFiltros({ f, r, ahora }: { f: Filtros; r: RespuestaBusqueda; ahora: Date }) {
   const facetas = r.facets ?? {};
-  const categorias = ordenarCategorias(
-    (facetas.categories ?? []).map((c) => ({
-      clave: c.key,
-      etiqueta: c.key,
-      cuenta: c.count,
-      generos: [],
-    }))
+  const categorias = enOrdenDeMenu(
+    (facetas.categories ?? []).map((c) => ({ clave: c.key, cuenta: c.count }))
   );
+  const suma = (l: { count: number }[] = []) => l.reduce((n, x) => n + x.count, 0) || undefined;
   const hoy = claveDia(ahora);
   const fechas = [
     { valor: 'hoy', texto: 'Hoy', desde: hoy, hasta: hoy },
@@ -93,7 +89,12 @@ function ListaFiltros({ f, r, ahora }: { f: Filtros; r: RespuestaBusqueda; ahora
   return (
     <>
       <Grupo titulo="Categoría" abierto>
-        <Opcion href={hrefCon(f, { category: '', genre: '' })} activa={!f.category} texto="Todas" />
+        <Opcion
+          href={hrefCon(f, { category: '', genre: '' })}
+          activa={!f.category}
+          texto="Todas"
+          cuantos={suma(facetas.categories)}
+        />
         {categorias.map((c) => (
           <Opcion
             key={c.clave}
@@ -118,7 +119,12 @@ function ListaFiltros({ f, r, ahora }: { f: Filtros; r: RespuestaBusqueda; ahora
         ) : null}
       </Grupo>
       <Grupo titulo="Ciudad" abierto>
-        <Opcion href={hrefCon(f, { city: '' })} activa={!f.city} texto="Todo México" />
+        <Opcion
+          href={hrefCon(f, { city: '' })}
+          activa={!f.city}
+          texto="Todo México"
+          cuantos={suma(facetas.cities)}
+        />
         {(facetas.cities ?? []).map((c) => (
           <Opcion
             key={c.name}

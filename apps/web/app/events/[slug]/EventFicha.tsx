@@ -15,11 +15,14 @@ import { categoryLabel, longWhen, priceLabel, sizedImage } from '@/lib/event-dis
 import { venuePlace } from '@/lib/venue-place';
 import { groupByFamily, withoutNote, zoneFamily } from '@/lib/zone-family';
 import { creditoDe, tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
+import { creditoLibre } from '@/lib/tienda/credito';
+import { CreditoLibre } from '@/components/grande/CreditoLibre';
 import { resumirGrupo, totalesRecinto } from '@/lib/tienda/ficha';
 import { relleno } from '@/lib/tienda/tonos';
 import { leyendaDePrecios, tonosDelPlano } from '@/lib/tienda/plano';
 import { MARGEN_BOTON, barraDeCompraVisible, botonQuedoArriba } from '@/lib/tienda/barra-compra';
 import { puntoPegado, unirConPunto } from '@/lib/tienda/separadores';
+import { precioCorto } from '@/lib/tienda/precio';
 import { fechaConAnio, horaCorta } from '@/lib/tienda/fechas';
 import { zonaValida } from '@/lib/tienda/zona';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
@@ -33,7 +36,7 @@ import { partirTitulo as partirConGira } from '@/lib/inicio/datos';
 import f from './ficha.module.scss';
 import { esTelefonoTactil } from '@/lib/tienda/visor';
 import type { EnEscena } from '@/components/grande/ficha/Escena';
-import { Ruta } from '@/components/grande/ficha/Ruta';
+import { HeroeFicha, type ZonaPrecio } from '@/components/grande/ficha/HeroeFicha';
 import {
   AntesDelRecinto,
   DespuesDelRecinto,
@@ -219,6 +222,8 @@ export function EventFicha(p: EventFichaProps) {
   const poster = p.image || p.bannerImage;
   const respaldo = sizedImage(p.bannerImage || p.image, 2400);
   const credito = creditoDe(arte);
+  // En la tienda nueva, una foto libre se cita completa; con el interruptor apagado queda como siempre.
+  const libre = p.grande ? creditoLibre(arte?.source) : null;
   const tieneArte = Boolean(arte?.variants?.web || arte?.variants?.poster || respaldo);
   const totales = totalesRecinto(offers);
   // Galería 24-12-2026: debajo de la portada va el recinto en 3D (la vista ya renderizada del visor), no el plano plano.
@@ -322,8 +327,8 @@ export function EventFicha(p: EventFichaProps) {
   const conGira = partirConGira(title);
   const nombreFicha = [conGira.primero, conGira.grande].filter(Boolean).join(' ');
   const giraFicha = conGira.sub;
-  // Hasta 4 zonas (familias) en la tarjeta, de la más cara a la más barata, con el color del plano.
-  const zonasTarjeta = filas
+  // Las zonas (familias) de la más cara a la más barata, con el color del plano.
+  const zonasPrecio: ZonaPrecio[] = filas
     .map((x) => ({
       clave: x.clave,
       nombre: x.varias ? x.grupo.family : withoutNote(x.oferta.name || x.oferta.zone),
@@ -331,10 +336,14 @@ export function EventFicha(p: EventFichaProps) {
       agotada: x.grupo.items.every((o) => o.remainingQuantity === 0 || o.isAvailable === false),
       color: relleno(x.grupo.items.map((o) => tonos.get(o.id))) ?? 'rgba(255,255,255,.5)',
     }))
-    .sort((a, b) => b.desde - a.desde)
-    .slice(0, 4);
+    .sort((a, b) => b.desde - a.desde);
+  const zonasTarjeta = zonasPrecio.slice(0, 4);
   const categoria = unirConPunto([categoryLabel(category), genre]);
   const grande = p.grande ?? null;
+  // Sin correo encendido no se promete ningún aviso.
+  const correoActivo = process.env.NEXT_PUBLIC_AVISOS_DE_VENTA === 'true';
+  // En la tienda nueva un precio redondo se anuncia sin «.00»; con el interruptor apagado, como siempre.
+  const precio = grande ? (n: number) => precioCorto(n, p.currency) : priceLabel;
   const datos: DatosFicha = {
     descripcion: about,
     startsAt,
@@ -353,197 +362,256 @@ export function EventFicha(p: EventFichaProps) {
     artistas: artists,
   };
 
+  // Las piezas que comparten el encabezado de siempre y el de la tienda nueva.
+  const creditoNodo = credito.texto ? (
+    <>
+      Foto:{' '}
+      {libre ? (
+        <CreditoLibre c={libre} />
+      ) : credito.url ? (
+        <a href={credito.url} target="_blank" rel="noreferrer noopener">
+          {credito.texto}
+        </a>
+      ) : (
+        credito.texto
+      )}
+    </>
+  ) : null;
+  const proximamente = salesSoon ? (
+    <div className={f.proximamente}>
+      <Countdown target={salesSoon} label="La venta abre en" />
+      <SaleAlertButton eventId={p.eventId} />
+    </div>
+  ) : null;
+  const enlaces = (clase: string | undefined) => (
+    <ul className={clase} aria-label="Más acciones">
+      {isPast ? null : (
+        <li>
+          <a
+            href={calendarioHref({ title, startsAt, about, venueName, venueAddress, venueCity })}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Agregar al calendario"
+          >
+            <Icono nombre="calendarioMas" tam={18} />
+            Calendario
+          </a>
+        </li>
+      )}
+      <li>
+        <ShareEventButton
+          icono={<Icono nombre="compartir" tam={18} />}
+          title={title}
+          text={[title, cuando, lugar].filter(Boolean).join(' · ')}
+          className={f.enlaceBtn}
+        />
+      </li>
+      {supportWhatsapp ? (
+        <li>
+          <a href={whatsappHref(supportWhatsapp, title, cuando)} target="_blank" rel="noreferrer">
+            <Icono nombre="whatsapp" tam={18} />
+            WhatsApp
+          </a>
+        </li>
+      ) : null}
+    </ul>
+  );
+
   return (
     <TiendaRaiz tono={tono}>
       <div className={f.pagina} data-barra={canBuy && barraVisible ? 'si' : undefined}>
         {/* ------------------------------------------------------------- portada (galería 24-12-2026) */}
-        <section
-          className={`${fuentesInicio} ${s6.fic} ${t.sobreOscuro}`}
-          aria-labelledby="evento-title"
-          data-bt-portada=""
-          data-arte={tieneArte ? 'si' : 'no'}
-        >
-          <LuzEscenario />
-          <div className={`${s6.w} ${s6.ficIn}`} data-sin-foto={tieneArte ? undefined : ''}>
-            {tieneArte ? (
-              <div className={s6.ficFoto}>
+        {grande ? (
+          <HeroeFicha
+            ficha={grande}
+            foto={
+              tieneArte ? (
                 <ArteEvento
                   arte={arte}
                   variante="web"
-                  varianteTelefono="web"
+                  varianteTelefono="tablet"
                   respaldo={respaldo}
                   alt={title}
                   prioridad
-                  sizes="(max-width: 760px) 100vw, 60vw"
-                  // La foto de siempre es un banner apaisado (≈2.4:1) recortado a 4:3 o 3:2: se pide por el alto.
-                  sizesRespaldo="(max-width: 760px) 180vw, 100vw"
-                  className={s6.ficImg}
+                  sizes="100vw"
+                  sizesRespaldo="180vw"
                 />
-                {credito.texto ? (
-                  <span className={s6.ficCr}>
-                    Foto:{' '}
-                    {credito.url ? (
-                      <a href={credito.url} target="_blank" rel="noreferrer noopener">
-                        {credito.texto}
-                      </a>
-                    ) : (
-                      credito.texto
-                    )}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
-            <div className={s6.tar}>
-              {grande ? <Ruta category={category} genre={genre} /> : null}
-              <p className={s6.tarEt}>
-                <span className={s6.et} data-agotado={soldOut || isPast ? '' : undefined}>
-                  <i aria-hidden="true" />
-                  {etiquetaEstado ?? (salesSoon ? 'Próximamente' : 'En venta')}
-                </span>
-                {grande?.insignias.length ? (
-                  grande.insignias.map((x) => (
-                    <span key={x} className={s6.tarCat}>
-                      {x}
-                    </span>
-                  ))
-                ) : categoria ? (
-                  <span className={s6.tarCat}>{categoria}</span>
-                ) : null}
-                {edadChip ? <span className={s6.tarCat}>{edadChip}</span> : null}
-              </p>
-              <h1
-                className={`${s6.tarNombre} ${s6.d}`}
-                id="evento-title"
-                data-largo={
-                  nombreFicha.length > 48 ? 'enorme' : nombreFicha.length > 26 ? 'largo' : undefined
-                }
-              >
-                {nombreFicha}
-              </h1>
-              {giraFicha ? <p className={s6.tarGira}>{giraFicha}</p> : null}
-              {invitados.length ? (
-                <p className={s6.tarGira}>
+              ) : null
+            }
+            credito={creditoNodo}
+            category={category}
+            genre={genre}
+            estado={etiquetaEstado ?? (salesSoon ? 'Próximamente' : null)}
+            nombre={nombreFicha}
+            gira={giraFicha}
+            con={
+              invitados.length ? (
+                <>
                   Con{' '}
                   {invitados.map((a, i) => (
                     <span key={a.slug}>
                       {i > 0 ? (i === invitados.length - 1 ? ' y ' : ', ') : ''}
-                      <Link href={`/artistas/${a.slug}`} className={f.subLink}>
-                        {a.name}
-                      </Link>
+                      <Link href={`/artistas/${a.slug}`}>{a.name}</Link>
                     </span>
                   ))}
-                </p>
-              ) : null}
-              <div className={s6.tarDatos}>
-                <div className={s6.dato}>
-                  <img src="/tienda/ico-calendario-oscuro.webp" alt="" width={40} height={40} />
-                  <div>
-                    <b>{fechaConAnio(startsAt, zona)}</b>
-                    <span>
-                      {unirConPunto([horaCorta(startsAt, zona), nota, doors && `Puertas ${doors}`])}
-                    </span>
-                  </div>
-                </div>
-                {venueName || venueCity ? (
-                  <div className={s6.dato}>
-                    <img src="/tienda/ico-como_llegar-oscuro.webp" alt="" width={40} height={40} />
-                    <div>
-                      <b>{venueName ?? venueCity}</b>
-                      {venueName && venueCity ? <span>{venueCity}</span> : null}
-                    </div>
+                </>
+              ) : null
+            }
+            startsAt={startsAt}
+            zona={zona}
+            hora={unirConPunto([
+              `${horaCorta(startsAt, zona)} h`,
+              nota,
+              doors && `Puertas ${doors}`,
+            ])}
+            lugar={[venueName, venueCity].filter(Boolean).join(', ')}
+            edad={edadChip}
+            zonas={zonasPrecio}
+            moneda={p.currency}
+            compra={canBuy}
+            accionesRef={accionesRef}
+            onElegir={() => onComprar(null, false)}
+            conPlano={conMapa}
+          >
+            {proximamente}
+            {enlaces('ev-enlaces')}
+          </HeroeFicha>
+        ) : (
+          <>
+            <section
+              className={`${fuentesInicio} ${s6.fic} ${t.sobreOscuro}`}
+              aria-labelledby="evento-title"
+              data-bt-portada=""
+              data-arte={tieneArte ? 'si' : 'no'}
+            >
+              <LuzEscenario />
+              <div className={`${s6.w} ${s6.ficIn}`} data-sin-foto={tieneArte ? undefined : ''}>
+                {tieneArte ? (
+                  <div className={s6.ficFoto}>
+                    <ArteEvento
+                      arte={arte}
+                      variante="web"
+                      varianteTelefono="web"
+                      respaldo={respaldo}
+                      alt={title}
+                      prioridad
+                      sizes="(max-width: 760px) 100vw, 60vw"
+                      // La foto de siempre es un banner apaisado (≈2.4:1) recortado a 4:3 o 3:2: se pide por el alto.
+                      sizesRespaldo="(max-width: 760px) 180vw, 100vw"
+                      className={s6.ficImg}
+                    />
+                    {creditoNodo ? <span className={s6.ficCr}>{creditoNodo}</span> : null}
                   </div>
                 ) : null}
-              </div>
-              {zonasTarjeta.length > 0 ? (
-                <ul
-                  className={s6.zonas}
-                  aria-label="Precio final por zona"
-                  data-cortas={zonasTarjeta.every((z) => z.nombre.length <= 9) ? '' : undefined}
-                >
-                  {zonasTarjeta.map((z) => (
-                    <li key={z.clave} data-agotada={z.agotada ? '' : undefined}>
-                      <span>
-                        <i style={{ background: z.color }} aria-hidden="true" />
-                        {z.nombre}
-                      </span>
-                      <b>{z.agotada ? 'Agotada' : priceLabel(z.desde)}</b>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {canBuy ? (
-                <div ref={accionesRef} className={s6.tarCompra}>
-                  <button
-                    type="button"
-                    className={`${s6.btn} ${s6.oro} ${s6.gr}`}
-                    onClick={() => onComprar(null, false)}
-                  >
-                    Elegir lugares
-                    <span className={t.srOnly}> y comprar boletos</span>
-                    <Flecha />
-                  </button>
-                  <p className={s6.tarNota}>
-                    {anunciado > 0 && zonasTarjeta.length === 0
-                      ? `Desde ${priceLabel(anunciado)} · `
-                      : ''}
-                    Precio final con cargos e IVA incluidos
+                <div className={s6.tar}>
+                  <p className={s6.tarEt}>
+                    <span className={s6.et} data-agotado={soldOut || isPast ? '' : undefined}>
+                      <i aria-hidden="true" />
+                      {etiquetaEstado ?? (salesSoon ? 'Próximamente' : 'En venta')}
+                    </span>
+                    {categoria ? <span className={s6.tarCat}>{categoria}</span> : null}
+                    {edadChip ? <span className={s6.tarCat}>{edadChip}</span> : null}
                   </p>
-                </div>
-              ) : null}
-              {salesSoon ? (
-                <div className={f.proximamente}>
-                  <Countdown target={salesSoon} label="La venta abre en" />
-                  <SaleAlertButton eventId={p.eventId} />
-                </div>
-              ) : null}
-              {!grande && p.dateSwitcher ? (
-                <div className={f.fechasHero}>{p.dateSwitcher}</div>
-              ) : null}
-              <ul className={s6.tarEnlaces} aria-label="Más acciones">
-                {isPast ? null : (
-                  <li>
-                    <a
-                      href={calendarioHref({
-                        title,
-                        startsAt,
-                        about,
-                        venueName,
-                        venueAddress,
-                        venueCity,
-                      })}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label="Agregar al calendario"
+                  <h1
+                    className={`${s6.tarNombre} ${s6.d}`}
+                    id="evento-title"
+                    data-largo={
+                      nombreFicha.length > 48
+                        ? 'enorme'
+                        : nombreFicha.length > 26
+                          ? 'largo'
+                          : undefined
+                    }
+                  >
+                    {nombreFicha}
+                  </h1>
+                  {giraFicha ? <p className={s6.tarGira}>{giraFicha}</p> : null}
+                  {invitados.length ? (
+                    <p className={s6.tarGira}>
+                      Con{' '}
+                      {invitados.map((a, i) => (
+                        <span key={a.slug}>
+                          {i > 0 ? (i === invitados.length - 1 ? ' y ' : ', ') : ''}
+                          <Link href={`/artistas/${a.slug}`} className={f.subLink}>
+                            {a.name}
+                          </Link>
+                        </span>
+                      ))}
+                    </p>
+                  ) : null}
+                  <div className={s6.tarDatos}>
+                    <div className={s6.dato}>
+                      <img src="/tienda/ico-calendario-oscuro.webp" alt="" width={40} height={40} />
+                      <div>
+                        <b>{fechaConAnio(startsAt, zona)}</b>
+                        <span>
+                          {unirConPunto([
+                            horaCorta(startsAt, zona),
+                            nota,
+                            doors && `Puertas ${doors}`,
+                          ])}
+                        </span>
+                      </div>
+                    </div>
+                    {venueName || venueCity ? (
+                      <div className={s6.dato}>
+                        <img
+                          src="/tienda/ico-como_llegar-oscuro.webp"
+                          alt=""
+                          width={40}
+                          height={40}
+                        />
+                        <div>
+                          <b>{venueName ?? venueCity}</b>
+                          {venueName && venueCity ? <span>{venueCity}</span> : null}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                  {zonasTarjeta.length > 0 ? (
+                    <ul
+                      className={s6.zonas}
+                      aria-label="Precio final por zona"
+                      data-cortas={zonasTarjeta.every((z) => z.nombre.length <= 9) ? '' : undefined}
                     >
-                      <Icono nombre="calendarioMas" tam={18} />
-                      Calendario
-                    </a>
-                  </li>
-                )}
-                <li>
-                  <ShareEventButton
-                    icono={<Icono nombre="compartir" tam={18} />}
-                    title={title}
-                    text={[title, cuando, lugar].filter(Boolean).join(' · ')}
-                    className={f.enlaceBtn}
-                  />
-                </li>
-                {supportWhatsapp ? (
-                  <li>
-                    <a
-                      href={whatsappHref(supportWhatsapp, title, cuando)}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <Icono nombre="whatsapp" tam={18} />
-                      WhatsApp
-                    </a>
-                  </li>
-                ) : null}
-              </ul>
-            </div>
-          </div>
-        </section>
+                      {zonasTarjeta.map((z) => (
+                        <li key={z.clave} data-agotada={z.agotada ? '' : undefined}>
+                          <span>
+                            <i style={{ background: z.color }} aria-hidden="true" />
+                            {z.nombre}
+                          </span>
+                          <b>{z.agotada ? 'Agotada' : priceLabel(z.desde)}</b>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {canBuy ? (
+                    <div ref={accionesRef} className={s6.tarCompra}>
+                      <button
+                        type="button"
+                        className={`${s6.btn} ${s6.oro} ${s6.gr}`}
+                        onClick={() => onComprar(null, false)}
+                      >
+                        Elegir lugares
+                        <span className={t.srOnly}> y comprar boletos</span>
+                        <Flecha />
+                      </button>
+                      <p className={s6.tarNota}>
+                        {anunciado > 0 && zonasTarjeta.length === 0
+                          ? `Desde ${priceLabel(anunciado)} · `
+                          : ''}
+                        Precio final con cargos e IVA incluidos
+                      </p>
+                    </div>
+                  ) : null}
+                  {proximamente}
+                  {p.dateSwitcher ? <div className={f.fechasHero}>{p.dateSwitcher}</div> : null}
+                  {enlaces(s6.tarEnlaces)}
+                </div>
+              </div>
+            </section>
+          </>
+        )}
 
         {grande ? (
           <>
@@ -573,8 +641,12 @@ export function EventFicha(p: EventFichaProps) {
               <h2>{soldOut ? 'Agotado' : 'Pronto a la venta'}</h2>
               <p>
                 {soldOut
-                  ? 'Si se libera un boleto al precio original, te avisamos con un enlace de 60 minutos.'
-                  : 'La venta de esta función todavía no abre. Puedes dejar tu correo en la lista de espera.'}
+                  ? correoActivo
+                    ? 'Si se libera un boleto al precio original, te avisamos con un enlace de 60 minutos.'
+                    : 'No quedan lugares para esta función. Mira las otras fechas o la cartelera.'
+                  : correoActivo
+                    ? 'La venta de esta función todavía no abre. Puedes dejar tu correo en la lista de espera.'
+                    : 'La venta de esta función todavía no abre.'}
               </p>
               <WaitlistSignup eventId={p.eventId} eventTitle={title} />
             </section>
@@ -583,6 +655,7 @@ export function EventFicha(p: EventFichaProps) {
               className={`${f.dock} ${t.sobreOscuro}${conMapa ? '' : ` ${f.dockSinMapa}`}${grande ? ` ${g.ancla} ${g.suelto}` : ''}`}
               aria-labelledby="zonas-title"
               id="elegir"
+              data-sin-mapa={conMapa ? undefined : ''}
             >
               {conMapa ? (
                 <div className={f.vista} data-tipo={render3d ? 'render' : 'plano'} ref={mapaRef}>
@@ -641,8 +714,8 @@ export function EventFicha(p: EventFichaProps) {
                           <span key={e.precio} style={{ '--z': e.color } as CSSProperties}>
                             <i className={f.lg1} aria-hidden="true" />
                             {leyenda.length > 1
-                              ? priceLabel(e.precio)
-                              : unirConPunto(['Libre', priceLabel(e.precio)])}
+                              ? precio(e.precio)
+                              : unirConPunto(['Libre', precio(e.precio)])}
                           </span>
                         ))}
                         <span>
@@ -732,7 +805,7 @@ export function EventFicha(p: EventFichaProps) {
                         </span>
                         <b className={f.zonaPrecio}>
                           {varias && r.variosPrecios ? <small>desde </small> : null}
-                          {priceLabel(r.desde)}
+                          {precio(r.desde)}
                         </b>
                         {r.pct !== null ? (
                           <span className={f.zonaBarra} aria-hidden="true">
@@ -755,9 +828,7 @@ export function EventFicha(p: EventFichaProps) {
                         {!r.agotada && oferta.buyerTypePrices?.length ? (
                           <span className={f.zonaLibres}>
                             {unirConPunto(
-                              oferta.buyerTypePrices.map(
-                                (b) => `${b.name} ${priceLabel(b.allInPrice)}`
-                              )
+                              oferta.buyerTypePrices.map((b) => `${b.name} ${precio(b.allInPrice)}`)
                             )}
                           </span>
                         ) : null}
@@ -996,7 +1067,7 @@ export function EventFicha(p: EventFichaProps) {
               </span>
               <span className={f.barraPrecio}>
                 <small>{anunciado > 0 ? 'desde · precio final' : 'Elige tu zona'}</small>
-                {anunciado > 0 ? <b>{priceLabel(anunciado)}</b> : null}
+                {anunciado > 0 ? <b>{precio(anunciado)}</b> : null}
               </span>
               <button
                 type="button"

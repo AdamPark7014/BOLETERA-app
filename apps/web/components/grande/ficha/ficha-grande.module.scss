@@ -158,7 +158,7 @@ section.suelto {
 
 .fechas {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -190,8 +190,25 @@ section.suelto {
     padding: 15px 17px;
   }
 
+  position: relative;
+
+  &[aria-current='page']::after {
+    content: '✓';
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--tv-gold-ink);
+    border-radius: 50%;
+    color: var(--tv-gold-ink);
+    font: 700 15px/1 var(--tv-f-u);
+  }
+
   b {
-    font: 800 40px / 1.05 var(--tv-f-d);
+    font: 800 clamp(40px, 3.6vw, 62px) / 1.02 var(--tv-f-d);
     font-stretch: 115%;
   }
 
@@ -233,6 +250,10 @@ section.suelto {
   font-size: 13px;
   font-weight: 700;
   color: var(--tv-gold-ink);
+
+  &[data-libre] {
+    color: #5fc98c;
+  }
 }
 
 // ------------------------------------------------------------------ sobre el show
@@ -259,6 +280,13 @@ section.suelto {
   > div {
     padding: 16px 18px;
     background: var(--tv-card);
+  }
+
+  .hechoIco {
+    display: block;
+    width: 28px;
+    height: 28px;
+    margin-bottom: 10px;
   }
 
   dt {
@@ -314,6 +342,48 @@ section.suelto {
   width: 100%;
   aspect-ratio: 1;
   border-radius: var(--tv-r3);
+}
+
+.personaVer {
+  display: none;
+}
+
+// Un solo artista: tarjeta ancha con su foto grande, no una miniatura suelta.
+.escena[data-uno] {
+  grid-template-columns: minmax(0, 720px);
+
+  .persona {
+    display: grid;
+    grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto auto 1fr;
+    column-gap: clamp(16px, 2.4vw, 32px);
+    padding: 14px;
+    border: 1px solid var(--tv-line);
+    border-radius: var(--tv-r3);
+    background: var(--tv-card);
+  }
+
+  .persona > :first-child {
+    grid-row: 1 / -1;
+  }
+
+  .persona b {
+    grid-row: 2;
+    margin: 0;
+    font: 800 clamp(22px, 2.6vw, 36px) / 1.05 var(--tv-f-d);
+    font-stretch: 112%;
+  }
+
+  .persona > span:last-child {
+    grid-row: 4;
+    display: block;
+    margin-top: 14px;
+    color: var(--tv-gold-ink);
+    font-size: 15px;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
 }
 
 .inicial {
@@ -598,5 +668,36 @@ section.suelto {
 
   .escena {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+// ------------------------------------------------------------------ plano y precios, en escritorio
+
+// Como la maqueta: el plano a la izquierda y las zonas en una columna a la derecha.
+@media (min-width: 1101px) {
+  section.suelto.suelto:not([data-sin-mapa]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(360px, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    align-content: start;
+
+    > div:first-child {
+      grid-column: 1;
+      grid-row: 1 / -1;
+      align-self: stretch;
+      border-right: 1px solid rgb(255 255 255 / 8%);
+    }
+
+    > header,
+    > ul,
+    > button,
+    > div:last-child {
+      grid-column: 2;
+    }
+
+    > ul {
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-rows: auto;
+    }
   }
 }

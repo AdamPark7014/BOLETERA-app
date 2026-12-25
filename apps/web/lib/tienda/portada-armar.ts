@@ -75,7 +75,7 @@ export function ciudadPropia(pedida: string | null, ciudades: string[]): string 
   return ciudades.find((c) => plegar(c) === busca) ?? (pedida ? pedida : null);
 }
 
-const artistaTarjeta = (a: ArtistaPortada) => ({
+export const artistaTarjeta = (a: ArtistaPortada) => ({
   slug: a.slug,
   nombre: a.name,
   detalle: [
@@ -181,7 +181,8 @@ export function portadaDeHome(
       : null,
     ciudades,
     recintos: recintosDe(home.venues3d),
-    artistas: home.artists.map(artistaTarjeta),
+    // Ninguna tarjeta sin foto: el artista sin imagen propia no entra al carril.
+    artistas: home.artists.map(artistaTarjeta).filter((a) => a.foto.tipo !== 'ninguna'),
     destacada: null,
     giras,
     teatro: porEspectaculo(tarjetas(home.theater)),

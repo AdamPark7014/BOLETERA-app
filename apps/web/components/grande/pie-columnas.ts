@@ -55,5 +55,13 @@ export function columnasDePie({
         { texto: 'Mi cuenta', href: '/cuenta' },
       ],
     },
+    {
+      titulo: 'Legales',
+      enlaces: [
+        { texto: 'Aviso de privacidad', href: '/privacidad' },
+        { texto: 'Términos y condiciones', href: '/terminos' },
+        { texto: 'Créditos de fotos', href: '/creditos' },
+      ],
+    },
   ];
 }

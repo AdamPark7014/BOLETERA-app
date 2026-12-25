@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { FotoEvento } from '@/components/inicio/Arte';
-import { dinero } from '@/lib/inicio/fechas';
+import { precioCorto } from '@/lib/tienda/precio';
 import type { Foto as FotoDeEvento } from '@/lib/inicio/tipos';
 import { Foto, matizDe } from './Foto';
 import { Ico, type NombreIcono } from './iconos';
@@ -149,7 +149,7 @@ export function Heroe({ diapositivas }: { diapositivas: Diapositiva[] }) {
                   {d.precio !== null ? (
                     <span>
                       <Ico id="boleto" />
-                      Desde {dinero(d.precio, d.moneda)}
+                      Desde {precioCorto(d.precio, d.moneda)}
                     </span>
                   ) : null}
                 </div>

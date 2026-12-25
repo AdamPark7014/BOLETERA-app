@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { Preventa } from '@/lib/tienda/portada';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
+import { Nombre } from './comunes';
 
 const dos = (n: number) => String(n).padStart(2, '0');
 
@@ -53,7 +54,9 @@ export function Preventas({ lista, ahora }: { lista: Preventa[]; ahora: string }
                     Ejemplo
                   </span>
                 ) : null}
-                <h3>{e.titulo}</h3>
+                <h3>
+                  <Nombre titulo={e.titulo} />
+                </h3>
                 <p>
                   {e.cuando} · {[e.recinto, e.ciudad].filter(Boolean).join(', ')}
                 </p>
@@ -67,8 +70,7 @@ export function Preventas({ lista, ahora }: { lista: Preventa[]; ahora: string }
                   ))}
                 </div>
                 <Link className="btn btn-linea" href={e.href} prefetch={false}>
-                  <Ico id="campana" />
-                  Ver preventa
+                  Ver preventa <Ico id="flecha" />
                 </Link>
               </div>
             </article>

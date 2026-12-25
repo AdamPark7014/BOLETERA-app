@@ -13,12 +13,12 @@ export type EnEscena = {
   artwork?: ArtistaPortada['artwork'];
 };
 
-/** «En escena»: el cartel completo, cuando son dos o más. */
+/** «En escena»: quién se presenta, con su foto. */
 export function Escena({ artistas }: { artistas: EnEscena[] }) {
-  if (artistas.length < 2) return null;
+  if (artistas.length === 0) return null;
   return (
     <Bloque id="escena" titulo="En escena">
-      <ul className={g.escena}>
+      <ul className={g.escena} data-uno={artistas.length === 1 ? '' : undefined}>
         {artistas.map((a) => (
           <li key={a.slug}>
             <Link href={`/artistas/${a.slug}`} className={g.persona}>
@@ -33,6 +33,9 @@ export function Escena({ artistas }: { artistas: EnEscena[] }) {
               />
               <b>{a.name}</b>
               <span>{a.role === 'SUPPORT' ? 'Invitado' : (a.genre ?? 'Estelar')}</span>
+              {artistas.length === 1 ? (
+                <span className={g.personaVer}>Ver artista y sus fechas</span>
+              ) : null}
             </Link>
           </li>
         ))}

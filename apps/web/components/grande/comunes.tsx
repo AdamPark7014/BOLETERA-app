@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { FotoEvento, focoCss } from '@/components/inicio/Arte';
-import { dinero, partesFecha } from '@/lib/inicio/fechas';
+import { partesFecha } from '@/lib/inicio/fechas';
+import { precioCorto } from '@/lib/tienda/precio';
 import type { NombreVariante, Foto } from '@/lib/inicio/tipos';
+import { partirTitulo } from '@/lib/inicio/datos';
 import type { EventoVista } from '@/lib/tienda/grande';
 import tienda from '@/components/tienda/tienda6.module.scss';
 import s from './grande.module.scss';
@@ -125,8 +127,24 @@ export function Precio({
   if (precio === null) return null;
   return (
     <span className={s.precio}>
-      Desde <b>{dinero(precio, moneda)}</b>
+      Desde <b>{precioCorto(precio, moneda)}</b>
     </span>
+  );
+}
+
+/** En una tarjeta: el nombre y, en segundo renglón, la gira («Mateo Alborada» / «Gira Amanecer»). */
+export function Nombre({ titulo }: { titulo: string }) {
+  const t = partirTitulo(titulo);
+  return (
+    <>
+      {[t.primero, t.grande].filter(Boolean).join(' ')}
+      {t.sub ? (
+        <>
+          <span className={s.separador}> · </span>
+          <small className={s.giraSub}>{t.sub}</small>
+        </>
+      ) : null}
+    </>
   );
 }
 
@@ -158,7 +176,9 @@ export function Tarjeta({
         {nota ? <span className={s.sello}>{nota}</span> : null}
       </Marco>
       <span className={s.tx}>
-        <b>{v.titulo}</b>
+        <b>
+          <Nombre titulo={v.titulo} />
+        </b>
         <span>
           {fechaCorta(v)} · {v.ciudad || v.recinto}
         </span>

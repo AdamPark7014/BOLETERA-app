@@ -3,15 +3,16 @@
 
 import Link from 'next/link';
 import { FollowButton } from '@/components/FollowButton';
-import { dinero, partesFecha } from '@/lib/inicio/fechas';
+import { partesFecha } from '@/lib/inicio/fechas';
+import { precioCorto } from '@/lib/tienda/precio';
 import { intentar } from '@/lib/tienda/grande-cargar';
-import { paradasDeArtista, parecidos, type Parada } from '@/lib/tienda/paginas';
+import { nombreDeGira, paradasDeArtista, parecidos, type Parada } from '@/lib/tienda/paginas';
 import { fotoDeArtista, type EventoApi } from '@/lib/tienda/portada';
 import { PaginaGrande } from './CabezaGrande';
 import { Flechas } from './Flechas';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
-import { CarrilArtistas, type ArtistaDeLista } from './ListaEventos';
+import { CarrilArtistas, conFoto, type ArtistaDeLista } from './ListaEventos';
 import { MapaMexico } from './MapaMexico';
 import { categoriaDe, hrefCategoria } from './nombres';
 import { Bloque, Cabecera } from './PaginaListas';
@@ -52,7 +53,7 @@ function Fila({ p }: { p: Parada }) {
       <div className="l-fin">
         {p.precio !== null && p.estado !== 'agotado' ? (
           <span className="l-precio">
-            desde <b>{dinero(p.precio, t.moneda)}</b>
+            desde <b>{precioCorto(p.precio, t.moneda)}</b>
           </span>
         ) : null}
         {p.estado === 'agotado' ? (
@@ -72,20 +73,39 @@ function Fila({ p }: { p: Parada }) {
   );
 }
 
+const facetasDeCategoria = async (clave: string) =>
+  (
+    await intentar<{ facets?: { genres?: { name: string }[] } }>(
+      `/discovery/search?${new URLSearchParams({ category: clave, limit: '1' })}`
+    )
+  )?.facets ?? null;
+
 export async function PaginaArtista({ artista }: { artista: ArtistaApi }) {
   const ahora = new Date();
   const paradas = paradasDeArtista(artista.events, ahora);
   const primera = paradas[0]?.primera;
   const d = categoriaDe(primera?.clave ?? artista.events[0]?.category ?? 'OTHER');
   const f = primera ? partesFecha(primera.iso, primera.zona) : null;
-  const larga = f ? `${f.diaSemLargo} ${f.dia} de ${f.mesLargo.toLocaleLowerCase('es-MX')}` : '';
+  const larga = f
+    ? `${f.diaSemLargo} ${f.dia} de ${f.mesLargo.toLocaleLowerCase('es-MX')} de ${f.anio}`
+    : '';
   const ciudades = [...new Set(paradas.map((p) => p.primera.ciudad).filter(Boolean))];
   const total = paradas.reduce((n, p) => n + p.funciones, 0);
+  const clave = primera?.clave ?? artista.events[0]?.category;
+  const [todos, deLaCategoria] = await Promise.all([
+    intentar<ArtistaDeLista[]>('/discovery/artists'),
+    clave ? facetasDeCategoria(clave) : null,
+  ]);
   const similares = parecidos(
-    (await intentar<ArtistaDeLista[]>('/discovery/artists')) ?? [],
-    artista
+    conFoto(todos ?? []),
+    artista,
+    (deLaCategoria?.genres ?? []).map((g) => g.name)
   );
-  const conFoto = fotoDeArtista(artista);
+  const retrato = fotoDeArtista(artista);
+  const gira = nombreDeGira(
+    artista.name,
+    artista.events.map((e) => e.title)
+  );
   const enlaces = [
     { href: artista.website, texto: 'Sitio oficial' },
     { href: artista.instagram, texto: 'Instagram' },
@@ -115,13 +135,13 @@ export async function PaginaArtista({ artista }: { artista: ArtistaApi }) {
         titulo={artista.name}
         bajada={
           total
-            ? `${fechas(total)} en ${ciudades.length} ${ciudades.length === 1 ? 'ciudad' : 'ciudades'}.`
+            ? `${gira ? `${gira}\u00A0· ` : ''}${fechas(total)} en ${ciudades.length} ${ciudades.length === 1 ? 'ciudad' : 'ciudades'}.`
             : 'Por ahora no hay fechas anunciadas.'
         }
         lado={
-          conFoto.tipo === 'ninguna' ? null : (
+          retrato.tipo === 'ninguna' ? null : (
             <Foto
-              foto={conFoto}
+              foto={retrato}
               titulo={artista.name}
               sizes="(max-width: 1099px) 100vw, 960px"
               ancho={1100}
@@ -193,6 +213,12 @@ export async function PaginaArtista({ artista }: { artista: ArtistaApi }) {
                 <div>
                   <dt>Género</dt>
                   <dd>{artista.genre}</dd>
+                </div>
+              ) : null}
+              {gira ? (
+                <div>
+                  <dt>Gira</dt>
+                  <dd>{gira}</dd>
                 </div>
               ) : null}
               <div>

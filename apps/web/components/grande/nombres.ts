@@ -36,6 +36,9 @@ const puesto = (clave: string) => {
 export const enOrdenDeMenu = <T extends { clave: string }>(lista: T[]): T[] =>
   [...lista].sort((a, b) => puesto(a.clave) - puesto(b.clave));
 
+/** «CDMX» donde no cabe el nombre entero, como en la maqueta. */
+export const ciudadCorta = (c: string) => (c === 'Ciudad de México' ? 'CDMX' : c);
+
 export const hrefCategoria = (clave: string) => `/categoria/${encodeURIComponent(clave)}`;
 
 export const hrefBuscar = (filtros: Record<string, string | undefined>) => {

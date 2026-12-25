@@ -20,6 +20,7 @@ export async function cargarFichaGrande(event: {
   bannerImage?: string | null;
   durationMinutes?: number | null;
   holdExpiration?: number | null;
+  isSample?: boolean;
   dates?: EventDateOption[];
   artists?: { name: string; slug: string; role: 'HEADLINER' | 'SUPPORT' }[];
 }): Promise<{ fechas: ReactNode; ficha: FichaGrande }> {
@@ -50,6 +51,8 @@ export async function cargarFichaGrande(event: {
       ) : null,
     ficha: {
       fechas: fechas.length,
+      funciones: fechas.map((d) => d.startsAt),
+      muestra: Boolean(event.isSample),
       insignias: [
         ...(fechas.length > 1
           ? [`${fechas.length} fechas${mismaCiudad ? ` en ${fechas[0]!.venue.city}` : ''}`]

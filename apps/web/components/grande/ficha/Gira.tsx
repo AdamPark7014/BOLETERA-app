@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { dinero, numero, partesFecha } from '@/lib/inicio/fechas';
+import { numero, partesFecha } from '@/lib/inicio/fechas';
+import { precioCorto } from '@/lib/tienda/precio';
 import type { ParadaGira } from '@/lib/tienda/ficha-grande';
 import { Bloque } from './Bloque';
 import g from './ficha-grande.module.scss';
@@ -34,7 +35,7 @@ export function Gira({ artista, paradas }: { artista: string; paradas: ParadaGir
                     'Agotado'
                   ) : p.precio !== null ? (
                     <>
-                      Desde <b>{dinero(p.precio, p.moneda)}</b>
+                      Desde <b>{precioCorto(p.precio, p.moneda)}</b>
                     </>
                   ) : (
                     'Ver'

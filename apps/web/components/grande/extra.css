@@ -523,3 +523,347 @@ html:has(.btg) body {
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
+
+/* Con interlineado justo, el acento de la línea recortada asomaba. */
+.btg .l-grande h3 {
+  line-height: 1.16;
+}
+
+.btg .l-campo input::placeholder {
+  color: #8f897c;
+}
+
+.btg .l-pags .apagada {
+  display: grid;
+  place-items: center;
+  min-width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--line2);
+  opacity: 0.35;
+}
+
+/* Sin galería, los datos del artista usan todo el ancho en vez de dejar media página vacía. */
+.btg .l-sobre:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 900px) {
+  .btg .l-sobre > div:only-child .l-ficha {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+
+  .btg .l-sobre > div:only-child .l-ficha > div:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}
+
+/* Cinco recintos caben en una fila en laptop, sin dejar uno solo abajo. */
+@media (min-width: 1100px) {
+  .btg .rec:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.btg .creditos a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  display: inline-block;
+  padding-block: 0.3rem;
+}
+
+/* Créditos de las fotos de eventos: solo texto, más juntos. */
+.btg .creditos h2 {
+  margin-top: 48px;
+}
+
+.btg .creditos ul.de-eventos {
+  margin-top: 20px;
+  gap: 16px;
+}
+
+.btg .creditos ul.de-eventos a {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Encabezado de la ficha (maqueta evento.html) ---- */
+.btg .ev-hero {
+  position: relative;
+  isolation: isolate;
+  background: #08080a;
+  color: #fff;
+}
+
+/* Teléfono y tableta: la foto entera arriba y el texto debajo, nada encima de la foto; el hueco es el encabezado. */
+@media (max-width: 1099px) {
+  .btg .ev-hero {
+    padding-top: 69px;
+  }
+}
+
+@media (max-width: 760px) {
+  .btg .ev-hero {
+    padding-top: 61px;
+  }
+}
+
+.btg .ev-hero > .foto {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+}
+
+.btg .ev-hero > .foto::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 28%;
+  background: linear-gradient(to top, #08080a, rgba(8, 8, 10, 0));
+}
+
+.btg .ev-cr {
+  position: relative;
+  z-index: 1;
+  margin: -1.5rem 0 0;
+  padding: 0 10px;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  text-align: right;
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 4px #000;
+}
+
+.btg .ev-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  padding-block: 14px 30px;
+}
+
+.btg .ev-txt {
+  min-width: 0;
+}
+
+.btg .ev-txt nav {
+  margin: 0 0 12px;
+}
+
+.btg .etqs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 14px;
+}
+
+.btg .ev-hero h1 {
+  font-size: clamp(2.9rem, 12vw, 4.6rem);
+  font-weight: 880;
+  text-transform: uppercase;
+  line-height: 0.92;
+  text-shadow: 0 6px 40px rgba(0, 0, 0, 0.5);
+  overflow-wrap: anywhere;
+}
+
+.btg .ev-hero h1[data-largo] {
+  font-size: clamp(2.2rem, 8.6vw, 3.6rem);
+}
+
+.btg .ev-gira {
+  font-family: var(--d);
+  font-stretch: 112%;
+  font-size: clamp(1.4rem, 2.6vw, 2.8rem);
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--gold-hi);
+  margin-top: 0.6rem;
+}
+
+.btg .ev-con {
+  margin-top: 0.4rem;
+  color: var(--tx);
+}
+
+.btg .ev-con a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.btg .ev-hero .btn {
+  text-decoration: none;
+}
+
+.btg .ev-enlaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.4rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.btg .ev-enlaces :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--tx);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btg .ev-enlaces :is(a, button):hover {
+  color: var(--gold-hi);
+}
+
+.btg .ev-tarjeta {
+  display: none;
+}
+
+@media (min-width: 721px) {
+  .btg .ev-hero > .foto {
+    aspect-ratio: 16 / 9;
+    max-height: 62svh;
+  }
+
+  .btg .ev-hero h1 {
+    font-size: clamp(4rem, 9vw, 6.6rem);
+  }
+
+  .btg .ev-hero h1[data-largo] {
+    font-size: clamp(3rem, 6.6vw, 4.8rem);
+  }
+}
+
+/* Escritorio: la foto llena el encabezado; el texto a la izquierda y los precios a la derecha. */
+@media (min-width: 1100px) {
+  .btg .ev-hero {
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+    min-height: clamp(600px, calc(100svh - 69px), 1100px);
+  }
+
+  .btg .ev-hero > .foto {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    aspect-ratio: auto;
+    max-height: none;
+  }
+
+  .btg .ev-hero > .foto::after {
+    display: none;
+  }
+
+  .btg .ev-hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(
+        to right,
+        rgba(8, 8, 10, 0.95) 0%,
+        rgba(8, 8, 10, 0.8) 38%,
+        rgba(8, 8, 10, 0.18) 68%,
+        rgba(8, 8, 10, 0.34) 100%
+      ),
+      linear-gradient(to top, #08080a 0%, rgba(8, 8, 10, 0.45) 22%, rgba(8, 8, 10, 0) 48%);
+  }
+
+  .btg .ev-cr {
+    position: absolute;
+    top: 8px;
+    right: 6px;
+    margin: 0;
+    max-width: 46%;
+  }
+
+  .btg .ev-in {
+    grid-template-columns: minmax(0, 1fr) clamp(320px, 24vw, 500px);
+    align-items: end;
+    gap: 3rem;
+    padding-block: 72px 44px;
+  }
+
+  .btg .ev-hero h1 {
+    font-size: clamp(4.4rem, 6.8vw, 10rem);
+    max-width: 11ch;
+  }
+
+  .btg .ev-hero h1[data-largo] {
+    font-size: clamp(3.2rem, 4.8vw, 7rem);
+    max-width: 16ch;
+  }
+
+  .btg .ev-al-plano {
+    display: none;
+  }
+
+  .btg .ev-tarjeta {
+    display: block;
+    padding: 1.4rem;
+    border: 1px solid rgba(246, 223, 164, 0.3);
+    border-radius: var(--r2);
+    background: rgba(12, 12, 15, 0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .btg .ev-tarjeta .t-sub {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  .btg .ev-tarjeta ul {
+    margin: 0.6rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .btg .ev-tarjeta li {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 46px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .btg .ev-tarjeta li i {
+    flex: none;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 3px;
+  }
+
+  .btg .ev-tarjeta li span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .btg .ev-tarjeta li b {
+    font-size: 1.2rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .btg .ev-nota {
+    margin-top: 0.7rem;
+    font-size: 0.82rem;
+    color: var(--tx2);
+  }
+
+  .btg .ev-tarjeta .btn {
+    width: 100%;
+    margin-top: 0.9rem;
+  }
+}

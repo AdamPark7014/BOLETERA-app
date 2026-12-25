@@ -1,7 +1,17 @@
+import { Ico, type NombreIcono } from '../iconos';
 import { Bloque } from './Bloque';
 import g from './ficha-grande.module.scss';
 
 export type Hecho = { etiqueta: string; valor: string };
+
+const ICONOS: Record<string, NombreIcono> = {
+  Inicio: 'cal',
+  Puertas: 'reloj',
+  Duración: 'reloj',
+  Género: 'boleto',
+  Clasificación: 'id',
+  Edad: 'persona',
+};
 
 /** «Sobre el show»: la descripción del promotor y los datos que haya (duración, puertas, edad…). */
 export function Show({ descripcion, hechos }: { descripcion: string; hechos: Hecho[] }) {
@@ -13,6 +23,7 @@ export function Show({ descripcion, hechos }: { descripcion: string; hechos: Hec
         <dl className={g.hechos}>
           {hechos.map((h) => (
             <div key={h.etiqueta}>
+              <Ico id={ICONOS[h.etiqueta] ?? 'boleto'} clase={g.hechoIco} />
               <dt>{h.etiqueta}</dt>
               <dd>{h.valor}</dd>
             </div>

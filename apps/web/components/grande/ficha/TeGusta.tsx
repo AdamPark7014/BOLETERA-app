@@ -4,7 +4,6 @@ import type { EventoInicio } from '@/lib/inicio/tipos';
 import { parecidos } from '@/lib/tienda/ficha-grande';
 import { conFotoPrimero, conFotoUnica, crearRegistro, vistaDe } from '@/lib/tienda/grande';
 import { Carril, Tarjeta } from '../comunes';
-import comun from '../grande.module.scss';
 import { Bloque } from './Bloque';
 
 /**
@@ -50,10 +49,10 @@ export async function TeGusta({
   );
   return (
     <Bloque id="parecidos" titulo="También te puede gustar">
-      <Carril etiqueta="También te puede gustar" className={comun.anchas}>
+      <Carril etiqueta="También te puede gustar">
         {vistas.map((v) => (
           <li key={v.id}>
-            <Tarjeta v={v} forma="ancha" sizes="(max-width: 760px) 75vw, 340px" />
+            <Tarjeta v={v} sizes="(max-width: 760px) 60vw, 300px" />
           </li>
         ))}
       </Carril>

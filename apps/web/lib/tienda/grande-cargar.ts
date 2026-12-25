@@ -6,9 +6,11 @@ import { api, getTenantHostHeaders } from '@/lib/api';
 import { onePerEvent } from '@/lib/event-dates';
 import { vigentes } from '@/lib/inicio/datos';
 import { conCache } from './cache-corta';
+import { conConteos, recintosContados, type Facetas } from './conteos';
 import { esNoEncontrado } from './errores-api';
 import type { ArtistaPortada, RecintoPortada, Tendencia } from './grande';
 import {
+  destacadaDe,
   diasDeApi,
   fechasDeGira,
   type DiaApi,
@@ -16,16 +18,30 @@ import {
   type FuncionDeGira,
   type Portada,
 } from './portada';
-import { portadaDeCartelera, portadaDeHome, type RespuestaHome } from './portada-armar';
+import {
+  artistaTarjeta,
+  portadaDeCartelera,
+  portadaDeHome,
+  type RespuestaHome,
+} from './portada-armar';
+import { artistasEnGira, elegidos, sinFotosRepetidas } from './portada-curar';
 
 export type DatosGrande = {
   portada: Portada;
   /** La ciudad que pidió la persona (`?city=`); `null` = todo México. */
   ciudad: string | null;
   ahora: Date;
+  /** Columna «Recintos» del pie, la misma en todas las pantallas. */
+  recintosPie: { slug: string; nombre: string }[];
 };
 
 const DURA_MS = 30_000;
+// Qué eventos van en la foto grande, por principio de slug y en orden («muestra-valentina-,muestra-cuarzo-»). Sin esta
+// variable manda lo que ordene el API.
+const PORTADA_ELEGIDA = (process.env.TIENDA_PORTADA ?? '')
+  .split(',')
+  .map((x) => x.trim())
+  .filter(Boolean);
 const POR_PAGINA = 100;
 const PAGINAS = 4;
 
@@ -91,6 +107,27 @@ async function deCartelera(ciudad: string | null, ahora: Date): Promise<Portada>
   );
 }
 
+/** La foto grande elegida y los artistas de verdad (no compañías, circo ni equipos). */
+async function curar(p: Portada, ciudad: string | null, ahora: Date): Promise<Portada> {
+  let hero = p.hero;
+  if (PORTADA_ELEGIDA.length) {
+    const { eventos } = await cartelera(ciudad);
+    const escogidos = elegidos(vigentes(eventos, ahora) as EventoApi[], PORTADA_ELEGIDA);
+    if (escogidos.length >= 2) hero = escogidos.map((e) => destacadaDe(e, ahora));
+  }
+  // Los artistas no se filtran por ciudad en el API: con ciudad elegida no se enseñan.
+  const artistas = ciudad ? null : await intentar<ArtistaPortada[]>('/discovery/artists?limit=200');
+  return {
+    ...p,
+    hero,
+    artistas: Array.isArray(artistas)
+      ? artistasEnGira(artistas, p.categorias)
+          .map(artistaTarjeta)
+          .filter((a) => a.foto.tipo !== 'ninguna')
+      : p.artistas,
+  };
+}
+
 /** Las fechas de la gira grande: la primera gira que tenga dos o más, preferentemente de un artista. */
 async function conGiraGrande(p: Portada, ahora: Date): Promise<Portada> {
   const candidata = p.giras.find((g) => g.artista) ?? p.giras[0];
@@ -126,6 +163,24 @@ async function conPrimerMes(p: Portada, ciudad: string | null): Promise<Portada>
   return { ...p, calendario: { ...cal, porDia: diasDeApi(dias) } };
 }
 
+/** Las cuentas de la búsqueda (espectáculos), con la ciudad elegida si la hay. */
+export async function facetasDeBusqueda(ciudad: string | null = null): Promise<Facetas | null> {
+  const q = new URLSearchParams({ limit: '1', ...(ciudad ? { city: ciudad } : {}) });
+  return (await intentar<{ facets?: Facetas }>(`/discovery/search?${q}`))?.facets ?? null;
+}
+
+/** Los recintos con más eventos, para el pie. */
+export async function recintosDelPie(): Promise<{ slug: string; nombre: string }[]> {
+  const [lista, facetas] = await Promise.all([
+    intentar<{ slug: string; name: string; eventCount?: number }[]>('/discovery/venues'),
+    facetasDeBusqueda(),
+  ]);
+  return recintosContados(Array.isArray(lista) ? lista : [], facetas)
+    .filter((r) => (r.eventCount ?? 0) > 0)
+    .sort((a, b) => (b.eventCount ?? 0) - (a.eventCount ?? 0) || a.name.localeCompare(b.name))
+    .map((r) => ({ slug: r.slug, nombre: r.name }));
+}
+
 export async function cargarGrande(opciones: { city?: string }): Promise<DatosGrande> {
   const ahora = new Date();
   const ciudad = opciones.city?.trim() || null;
@@ -138,5 +193,12 @@ export async function cargarGrande(opciones: { city?: string }): Promise<DatosGr
     if (!esNoEncontrado(e)) throw e;
     portada = await deCartelera(ciudad, ahora);
   }
-  return { portada: await conGiraGrande(portada, ahora), ciudad, ahora };
+  portada = conConteos(portada, await facetasDeBusqueda(ciudad));
+  portada = await curar(portada, ciudad, ahora);
+  return {
+    portada: sinFotosRepetidas(await conGiraGrande(portada, ahora)),
+    ciudad,
+    ahora,
+    recintosPie: await recintosDelPie(),
+  };
 }

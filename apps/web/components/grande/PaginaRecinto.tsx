@@ -6,7 +6,8 @@ import { FollowButton } from '@/components/FollowButton';
 import { renderRecinto } from '@/components/tienda/recintos';
 import { onePerEvent } from '@/lib/event-dates';
 import { numero } from '@/lib/inicio/fechas';
-import { intentar } from '@/lib/tienda/grande-cargar';
+import { recintosContados } from '@/lib/tienda/conteos';
+import { facetasDeBusqueda, intentar } from '@/lib/tienda/grande-cargar';
 import { hrefCiudad, imagenRecinto, plegar, tarjetaDe, type EventoApi } from '@/lib/tienda/portada';
 import { PaginaGrande } from './CabezaGrande';
 import { Ico, type NombreIcono } from './iconos';
@@ -48,12 +49,12 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
   const eventos = onePerEvent(recinto.events).map((e) =>
     tarjetaDe({ ...e, venue: { ...e.venue, name: recinto.name, city: recinto.city } }, ahora)
   );
+  const [deLaCiudad, facetas] = await Promise.all([
+    intentar<RecintoApi[]>(`/discovery/venues?city=${encodeURIComponent(recinto.city)}`),
+    facetasDeBusqueda(),
+  ]);
   const otros = conImagenDeRecinto(
-    (
-      (await intentar<RecintoApi[]>(
-        `/discovery/venues?city=${encodeURIComponent(recinto.city)}`
-      )) ?? []
-    ).filter((r) => r.slug !== recinto.slug)
+    recintosContados(deLaCiudad ?? [], facetas).filter((r) => r.slug !== recinto.slug)
   ).slice(0, 4);
   const mapa =
     recinto.latitude != null && recinto.longitude != null
@@ -183,7 +184,15 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
         </Bloque>
       ) : null}
 
-      <Bloque id="eventos" titulo="Próximos eventos">
+      <Bloque
+        id="eventos"
+        titulo="Próximos eventos"
+        sub={
+          eventos.length
+            ? `${eventos.length} ${eventos.length === 1 ? 'evento' : 'eventos'} en este recinto.`
+            : undefined
+        }
+      >
         {eventos.length ? (
           <PestanasEventos eventos={eventos} />
         ) : (

@@ -33,6 +33,13 @@ const CONTORNO = BORDE.split(' ')
   })
   .join('L');
 
+/** Qué tan lejos quedan dos ciudades en el mapa; la desconocida va al final. */
+export function distanciaEntre(a: string, b: string): number {
+  const x = CIUDADES[plegar(a)];
+  const y = CIUDADES[plegar(b)];
+  return x && y ? Math.hypot(x[0] - y[0], x[1] - y[1]) : 999;
+}
+
 export type PinCiudad = { ciudad: string; numero: number; href: string; activa?: boolean };
 
 export function MapaMexico({

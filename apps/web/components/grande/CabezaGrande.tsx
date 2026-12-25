@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 
 import { partesFecha } from '@/lib/inicio/fechas';
-import { intentar } from '@/lib/tienda/grande-cargar';
+import { facetasDeBusqueda, recintosDelPie } from '@/lib/tienda/grande-cargar';
 import { hrefCiudad, ordenarCategorias } from '@/lib/tienda/portada';
 import { ciudadPropia } from '@/lib/tienda/portada-armar';
 import { opcionesDeFecha } from './fechas-opciones';
@@ -13,13 +13,8 @@ import { Pie } from './Pie';
 import { columnasDePie } from './pie-columnas';
 import { RaizGrande, TrozoGrande } from './RaizGrande';
 
-type Facetas = {
-  cities?: { name: string; count: number }[];
-  categories?: { key: string; count: number }[];
-};
-
 async function leerFacetas() {
-  const f = await intentar<Facetas>('/discovery/facets');
+  const f = await facetasDeBusqueda();
   const ciudades = (f?.cities ?? [])
     .filter((c) => c.count > 0)
     .map((c) => ({ nombre: c.name, cuenta: c.count, href: hrefCiudad(c.name) }));
@@ -39,15 +34,10 @@ async function columnasCompletas(
   categorias: { clave: string }[],
   ciudades: { nombre: string; href: string }[]
 ) {
-  const recintos =
-    await intentar<{ slug: string; name: string; eventCount?: number }[]>('/discovery/venues');
   return columnasDePie({
     categorias,
     ciudades,
-    recintos: [...(Array.isArray(recintos) ? recintos : [])]
-      .filter((r) => (r.eventCount ?? 0) > 0)
-      .sort((a, b) => (b.eventCount ?? 0) - (a.eventCount ?? 0))
-      .map((r) => ({ slug: r.slug, nombre: r.name })),
+    recintos: await recintosDelPie(),
     finde: opcionesDeFecha(new Date())[0],
   });
 }

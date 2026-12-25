@@ -64,7 +64,7 @@ export function PestanasFicha({
     ...(ficha.fechas > 1 ? [{ id: 'fechas', texto: 'Fechas' }] : []),
     ...(compra ? [{ id: 'elegir', texto: conMapa ? 'Plano y precios' : 'Zonas y precios' }] : []),
     ...(conShow(datos, ficha) ? [{ id: 'show', texto: 'El show' }] : []),
-    ...(datos.artistas.length > 1 ? [{ id: 'escena', texto: 'En escena' }] : []),
+    ...(datos.artistas.length > 0 ? [{ id: 'escena', texto: 'En escena' }] : []),
     ...(recinto ? [{ id: 'recinto', texto: 'Recinto' }] : []),
     { id: 'reglas', texto: 'Reglas' },
     { id: 'preguntas', texto: 'Preguntas' },

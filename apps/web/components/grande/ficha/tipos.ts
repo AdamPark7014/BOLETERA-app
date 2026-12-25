@@ -4,6 +4,10 @@ import type { ReactNode } from 'react';
 export type FichaGrande = {
   /** Cuántas funciones tiene este evento (pestaña «Fechas»). */
   fechas: number;
+  /** Inicio de cada función, para «12, 13 y 14 de febrero de 2027». */
+  funciones: string[];
+  /** Evento de muestra: se dice «Ejemplo». */
+  muestra: boolean;
   /** «3 fechas en Puebla», «Fechas en 8 ciudades»: datos reales junto al estado. */
   insignias: string[];
   durationMinutes?: number | null;

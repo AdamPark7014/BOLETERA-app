@@ -43,18 +43,32 @@ export function paradasDeArtista(eventos: EventoApi[], ahora: Date): Parada[] {
   });
 }
 
-/** Otros artistas del mismo género con fechas: es lo que el API permite decir de «parecidos». */
+/** «Gira Cielo Abierto», si todos los eventos se llaman «Artista · lo mismo». */
+export function nombreDeGira(artista: string, titulos: string[]): string {
+  const sufijos = titulos.map((t) => {
+    const [antes = '', ...resto] = t.split(/\s+·\s+/);
+    return plegar(antes) === plegar(artista) ? resto.join(' · ') : '';
+  });
+  return sufijos.length && sufijos.every((s) => s && s === sufijos[0]) ? sufijos[0]! : '';
+}
+
+/** Artistas con fechas: primero los de su género y luego los de la misma categoría. */
 export function parecidos<
   T extends { slug: string; genre?: string | null; upcomingCount?: number },
->(todos: T[], actual: { slug: string; genre?: string | null }, max = 10): T[] {
-  if (!actual.genre) return [];
+>(
+  todos: T[],
+  actual: { slug: string; genre?: string | null },
+  generosDeLaCategoria: string[] = [],
+  max = 10
+): T[] {
+  const mio = plegar(actual.genre ?? '');
+  const afines = new Set(generosDeLaCategoria.map(plegar));
+  const peso = (a: T) => {
+    const g = plegar(a.genre ?? '');
+    return mio && g === mio ? 0 : afines.has(g) ? 1 : 2;
+  };
   return todos
-    .filter(
-      (a) =>
-        a.slug !== actual.slug &&
-        (a.upcomingCount ?? 0) > 0 &&
-        plegar(a.genre ?? '') === plegar(actual.genre!)
-    )
-    .sort((a, b) => (b.upcomingCount ?? 0) - (a.upcomingCount ?? 0))
+    .filter((a) => a.slug !== actual.slug && (a.upcomingCount ?? 0) > 0 && peso(a) < 2)
+    .sort((a, b) => peso(a) - peso(b) || (b.upcomingCount ?? 0) - (a.upcomingCount ?? 0))
     .slice(0, max);
 }

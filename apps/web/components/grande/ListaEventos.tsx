@@ -2,7 +2,7 @@
 // recinto).
 
 import Link from 'next/link';
-import { dinero } from '@/lib/inicio/fechas';
+import { precioCorto } from '@/lib/tienda/precio';
 import {
   fotoDeArtista,
   tarjetaDe,
@@ -12,7 +12,8 @@ import {
 import { paginas } from '@/lib/tienda/busqueda';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
-import { categoriaDe } from './nombres';
+import { categoriaDe, ciudadCorta } from './nombres';
+import { Nombre } from './comunes';
 
 export function Migas({ partes }: { partes: { texto: string; href?: string }[] }) {
   return (
@@ -58,15 +59,17 @@ function Tarjeta({ e, ahora }: { e: EventoApi; ahora: Date }) {
           {t.genero || d.uno}
           {t.muestra ? <em>Ejemplo</em> : null}
         </span>
-        <h3>{t.titulo}</h3>
+        <h3>
+          <Nombre titulo={t.titulo} />
+        </h3>
         <p>{t.fechas > 1 ? `${t.cuando} · ${t.fechas} funciones` : `${t.cuando} · ${t.hora} h`}</p>
-        <p>{[t.recinto, t.ciudad].filter(Boolean).join(', ')}</p>
+        <p>{[t.recinto, ciudadCorta(t.ciudad)].filter(Boolean).join(', ')}</p>
         <div className="l-pie">
           <span className="l-precio">
             {t.agotado ? 'Agotado' : null}
             {!t.agotado && t.precio !== null ? (
               <>
-                desde <b>{dinero(t.precio, t.moneda)}</b>
+                desde <b>{precioCorto(t.precio, t.moneda)}</b>
               </>
             ) : null}
           </span>
@@ -105,8 +108,10 @@ export function Filas({ eventos, dos = false }: { eventos: Datos[]; dos?: boolea
               <Foto foto={e.foto} titulo={e.titulo} hue={e.hue} sizes="140px" ancho={300} />
             </div>
             <div className="l-info">
-              <h3>{e.titulo}</h3>
-              <p>{[e.recinto, e.ciudad].filter(Boolean).join(', ')}</p>
+              <h3>
+                <Nombre titulo={e.titulo} />
+              </h3>
+              <p>{[e.recinto, ciudadCorta(e.ciudad)].filter(Boolean).join(', ')}</p>
               <p>
                 {e.fechas > 1 ? e.cuando : `${e.cuando} · ${e.hora} h`}{' '}
                 {e.agotado ? <span className="etq etq-rojo">Agotado</span> : null}
@@ -117,7 +122,7 @@ export function Filas({ eventos, dos = false }: { eventos: Datos[]; dos?: boolea
             <div className="l-fin">
               {e.precio !== null && !e.agotado ? (
                 <span className="l-precio">
-                  desde <b>{dinero(e.precio, e.moneda)}</b>
+                  desde <b>{precioCorto(e.precio, e.moneda)}</b>
                 </span>
               ) : null}
               <Ico id="flecha" />
@@ -137,6 +142,10 @@ export type ArtistaDeLista = {
   artwork?: Parameters<typeof fotoDeArtista>[0]['artwork'];
   upcomingCount?: number;
 };
+
+/** Ninguna tarjeta sin foto: quien no tiene imagen propia no entra. */
+export const conFoto = (lista: ArtistaDeLista[]) =>
+  lista.filter((a) => fotoDeArtista(a).tipo !== 'ninguna');
 
 export function CarrilArtistas({ id, artistas }: { id: string; artistas: ArtistaDeLista[] }) {
   return (
@@ -165,15 +174,22 @@ export function Paginas({
   href: (pagina: number) => string;
 }) {
   if (total < 2) return null;
+  const atras = (
+    <span className="l-volteo">
+      <Ico id="flecha" />
+    </span>
+  );
   return (
     <nav className="l-pags" aria-label="Páginas">
       {actual > 1 ? (
         <Link href={href(actual - 1)} aria-label="Página anterior">
-          <span className="l-volteo">
-            <Ico id="flecha" />
-          </span>
+          {atras}
         </Link>
-      ) : null}
+      ) : (
+        <span className="apagada" aria-hidden="true">
+          {atras}
+        </span>
+      )}
       {paginas(actual, total).map((n, i) =>
         n ? (
           <Link key={n} href={href(n)} aria-current={n === actual ? 'page' : undefined}>

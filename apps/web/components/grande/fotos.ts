@@ -11,6 +11,36 @@ export type FotoFija = {
   licencia: string;
   /** Posición del recorte (`object-position`). */
   posicion?: string;
+  /** Página del original. */
+  url: string;
+};
+
+/** Página de cada original en Wikimedia Commons (la licencia pide enlazarlo). */
+const ORIGEN: Record<string, string> = {
+  conciertos:
+    'https://commons.wikimedia.org/wiki/File:Ross_Thompson_of_One_Step_Closer_playing_at_The_Roxy_in_Lakewood,_OH.jpg',
+  teatro: 'https://commons.wikimedia.org/wiki/File:Tbilisi_Opera_House_-_Main_Hall_from_Stage.jpg',
+  deportes: 'https://commons.wikimedia.org/wiki/File:Chiba_Marine_Stadium_at_Night_20101104.JPG',
+  comedia: 'https://commons.wikimedia.org/wiki/File:LATE_NIGHT_(Unsplash).jpg',
+  familia: 'https://commons.wikimedia.org/wiki/File:Puppet_show_inside_HawaMahal_Jaipur.jpg',
+  festival: 'https://commons.wikimedia.org/wiki/File:Light_Festival_(Unsplash).jpg',
+  escena: 'https://commons.wikimedia.org/wiki/File:Microphone_on_a_karaoke_night_(Unsplash).jpg',
+  cdmx: 'https://commons.wikimedia.org/wiki/File:Palacio_de_Bellas_Artes,_M%C3%A9xico_D.F.,_M%C3%A9xico,_2014-10-13,_DD_37.JPG',
+  guadalajara:
+    'https://commons.wikimedia.org/wiki/File:Catedral_de_Guadalajara_en_la_noche_08-09-2022.jpg',
+  monterrey: 'https://commons.wikimedia.org/wiki/File:Macroplaza_Monterrey_2022_-_3.jpg',
+  puebla:
+    'https://commons.wikimedia.org/wiki/File:Catedral_de_Puebla,_M%C3%A9xico,_2013-10-11,_DD_13.JPG',
+  queretaro:
+    'https://commons.wikimedia.org/wiki/File:Acueducto_de_Quer%C3%A9taro_en_Calzada_de_los_Arcos.jpg',
+  leon: 'https://commons.wikimedia.org/wiki/File:Arco_de_la_Calzada,_Le%C3%B3n,_Guanajuato_-_6.jpg',
+  cancun:
+    'https://commons.wikimedia.org/wiki/File:Cancun_beach_aerial_-_Luftbild_(18632395003).jpg',
+  merida:
+    'https://commons.wikimedia.org/wiki/File:Catedral_de_M%C3%A9rida_-_San_Ildefonso,_Merida,_Yucatan,_Mexico_-_Marzo_2021_con_Policia_Turistica.jpg',
+  oaxaca:
+    'https://commons.wikimedia.org/wiki/File:Iglesia_de_Santo_Domingo_Oaxaca_de_Juarez,_Oax._M%C3%A9xico.JPG',
+  tijuana: 'https://commons.wikimedia.org/wiki/File:Tijuana_Arch_2019.jpg',
 };
 
 const foto = (
@@ -28,6 +58,7 @@ const foto = (
   autor,
   licencia,
   posicion,
+  url: ORIGEN[archivo]!,
 });
 
 export const FOTO_CATEGORIA: Record<string, FotoFija> = {
@@ -45,7 +76,7 @@ export const FOTO_CIUDAD: Record<string, FotoFija> = {
   'ciudad de mexico': foto('cdmx', [640, 1280], 920, 'Diego Delso', 'CC BY-SA 3.0'),
   cdmx: foto('cdmx', [640, 1280], 920, 'Diego Delso', 'CC BY-SA 3.0'),
   guadalajara: foto('guadalajara', [640, 1280], 1081, 'Alejan98', 'CC0'),
-  monterrey: foto('monterrey', [640, 1280], 960, 'ProtoplasmaKid', 'CC BY-SA 4.0'),
+  monterrey: foto('monterrey', [640, 1280], 960, 'ProtoplasmaKid', 'CC BY-SA 4.0', '50% 4%'),
   puebla: foto('puebla', [640, 1280], 919, 'Diego Delso', 'CC BY-SA 3.0'),
   queretaro: foto('queretaro', [640, 1280], 853, 'icastaneda', 'CC BY-SA 4.0'),
   leon: foto('leon', [640, 1280], 853, 'Wikimedia Commons', 'CC BY-SA 4.0'),

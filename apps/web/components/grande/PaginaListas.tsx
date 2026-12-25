@@ -3,11 +3,13 @@
 
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { type ReactNode } from 'react';
-import { claveDia, dinero, numero, partesFecha } from '@/lib/inicio/fechas';
+import { type CSSProperties, type ReactNode } from 'react';
+import { claveDia, numero, partesFecha } from '@/lib/inicio/fechas';
+import { precioCorto } from '@/lib/tienda/precio';
 import { renderRecinto } from '@/components/tienda/recintos';
 import { consulta, hrefCon, type RespuestaBusqueda } from '@/lib/tienda/busqueda';
-import { intentar, leer } from '@/lib/tienda/grande-cargar';
+import { recintosContados, type Facetas } from '@/lib/tienda/conteos';
+import { facetasDeBusqueda, intentar, leer } from '@/lib/tienda/grande-cargar';
 import { ciudadPropia } from '@/lib/tienda/portada-armar';
 import {
   hrefCiudad,
@@ -17,16 +19,25 @@ import {
   tarjetaDe,
   type EventoApi,
 } from '@/lib/tienda/portada';
+import { unirConPunto } from '@/lib/tienda/separadores';
 import { PaginaGrande } from './CabezaGrande';
 import { Flechas } from './Flechas';
 import { opcionesDeFecha } from './fechas-opciones';
 import { Foto, Fija } from './Foto';
 import { claveCiudad, FOTO_CATEGORIA, FOTO_CIUDAD, type FotoFija } from './fotos';
 import { Ico } from './iconos';
-import { MapaMexico } from './MapaMexico';
-import { CarrilArtistas, Filas, Migas, Rejilla, type ArtistaDeLista } from './ListaEventos';
-import { categoriaDe } from './nombres';
+import { distanciaEntre, MapaMexico } from './MapaMexico';
+import {
+  CarrilArtistas,
+  conFoto,
+  Filas,
+  Migas,
+  Rejilla,
+  type ArtistaDeLista,
+} from './ListaEventos';
+import { categoriaDe, ciudadCorta } from './nombres';
 import { Pestanas } from './Pestanas';
+import { Nombre } from './comunes';
 
 const buscar = (f: Parameters<typeof consulta>[0], limite: number) =>
   `/discovery/search?${consulta(f, { limit: String(limite) })}`;
@@ -107,9 +118,17 @@ function Carril({ id, eventos, ahora }: { id: string; eventos: EventoApi[]; ahor
   );
 }
 
-export const Ver = ({ href, texto }: { href: string; texto: string }) => (
+export const Ver = ({
+  href,
+  texto,
+  flecha = true,
+}: {
+  href: string;
+  texto: string;
+  flecha?: boolean;
+}) => (
   <Link className="ver" href={href} prefetch={false}>
-    {texto} <Ico id="flecha" />
+    {texto} {flecha ? <Ico id="flecha" /> : null}
   </Link>
 );
 
@@ -130,10 +149,12 @@ function Destacados({ eventos, ahora }: { eventos: EventoApi[]; ahora: Date }) {
             />
             <div>
               {t.muestra ? <span className="ejemplo">Ejemplo</span> : null}
-              <h3>{t.titulo}</h3>
+              <h3>
+                <Nombre titulo={t.titulo} />
+              </h3>
               <p>{[t.cuando, t.recinto, t.ciudad].filter(Boolean).join(' · ')}</p>
               {!t.agotado && t.precio !== null ? (
-                <span className="btn btn-oro btn-ch">Desde {dinero(t.precio, t.moneda)}</span>
+                <span className="btn btn-oro btn-ch">Desde {precioCorto(t.precio, t.moneda)}</span>
               ) : null}
             </div>
           </Link>
@@ -164,7 +185,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
   const d = categoriaDe(clave);
   const [todo, facetas] = await Promise.all([
     leer<RespuestaBusqueda>(buscar({ category: clave }, 8)),
-    intentar<{ cities?: { name: string; count: number }[] }>('/discovery/facets'),
+    facetasDeBusqueda(),
   ]);
   const ahora = new Date();
   const generos = (todo.facets?.genres ?? []).filter((g) => g.count > 0);
@@ -190,14 +211,19 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
   const destacados = (portada?.hero ?? []).filter((e) => e.category === clave).slice(0, 3);
   const conFechas = meses.filter((m) => m.r?.items.length);
   const deAqui = new Set(generos.map((g) => plegar(g.name)));
-  const delGenero = (Array.isArray(artistas) ? artistas : [])
+  const delGenero = conFoto(Array.isArray(artistas) ? artistas : [])
     .filter((a) => (a.upcomingCount ?? 0) > 0 && deAqui.has(plegar(a.genre ?? '')))
     .sort((a, b) => (b.upcomingCount ?? 0) - (a.upcomingCount ?? 0))
     .slice(0, 12);
   // Los recintos con más eventos de la categoría que tienen imagen propia.
   const orden = [...(todo.facets?.venues ?? [])].sort((a, b) => b.count - a.count);
   const sedes = conImagenDeRecinto(
-    orden.flatMap((v) => (Array.isArray(recintos) ? recintos : []).filter((r) => r.slug === v.slug))
+    recintosContados(
+      orden.flatMap((v) =>
+        (Array.isArray(recintos) ? recintos : []).filter((r) => r.slug === v.slug)
+      ),
+      facetas
+    )
   ).slice(0, 4);
   const [local, ...porGenero] = await Promise.all([
     enCiudad ? intentar<RespuestaBusqueda>(buscar({ category: clave, city: ciudad }, 8)) : null,
@@ -294,6 +320,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
                 <Ver
                   href={hrefCon({ category: clave }, { genre: genero.name })}
                   texto="Ver todos"
+                  flecha={false}
                 />
                 <Flechas carril={`genero-${i}`} />
               </div>
@@ -358,26 +385,27 @@ export const conImagenDeRecinto = (lista: RecintoApi[]) =>
   });
 
 export function TarjetasRecinto({ lista }: { lista: ReturnType<typeof conImagenDeRecinto> }) {
+  const columnas = lista.length === 5 ? 5 : lista.length === 3 || lista.length === 6 ? 3 : 4;
   return (
-    <div className="rec">
+    <div className="l-recintos" style={{ '--col': columnas } as CSSProperties}>
       {lista.map((r) => (
-        <Link key={r.slug} className="rc" href={`/venues/${r.slug}`} prefetch={false}>
-          <div className="plano">
+        <Link key={r.slug} className="l-rc hov" href={`/venues/${r.slug}`} prefetch={false}>
+          <div className="l-plano">
             {/* eslint-disable-next-line @next/next/no-img-element -- render propio en webp */}
             <img src={r.imagen} alt="" loading="lazy" decoding="async" />
           </div>
-          <div className="cuerpo">
-            <div>
-              <h3>{r.name}</h3>
-              {r.totalCapacity ? <p>{numero(r.totalCapacity)} lugares</p> : null}
-              {r.eventCount ? <p>{cuantos(r.eventCount)}</p> : null}
+          <div className="l-cuerpo">
+            <h3>{r.name}</h3>
+            <p>
+              {unirConPunto([
+                r.city ? ciudadCorta(r.city) : '',
+                r.totalCapacity ? `${numero(r.totalCapacity)} lugares` : '',
+              ])}
+            </p>
+            <div className="l-pie">
+              <span>{r.eventCount ? cuantos(r.eventCount) : ''}</span>
+              <Ico id="flecha" />
             </div>
-            {r.tresD ? (
-              <span className="ver3d">
-                <Ico id="cubo" />
-                3D
-              </span>
-            ) : null}
           </div>
         </Link>
       ))}
@@ -386,7 +414,7 @@ export function TarjetasRecinto({ lista }: { lista: ReturnType<typeof conImagenD
 }
 
 export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
-  const facetas = await leer<{ cities?: { name: string; count: number }[] }>('/discovery/facets');
+  const facetas = (await leer<{ facets?: Facetas }>(buscar({}, 1))).facets ?? {};
   const ciudades = (facetas.cities ?? []).filter((c) => c.count > 0);
   const esta = ciudades.find((c) => plegar(c.name) === plegar(pedida));
   if (!esta) notFound();
@@ -427,8 +455,11 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
         }))
       )
   );
-  const conImagen = conImagenDeRecinto(recintos ?? []);
-  const otras = ciudades.filter((c) => c.name !== ciudad);
+  const conImagen = conImagenDeRecinto(recintosContados(recintos ?? [], facetas));
+  // Primero las que quedan cerca: «si la fecha no te acomoda aquí, quizá sí cerca».
+  const otras = ciudades
+    .filter((c) => c.name !== ciudad)
+    .sort((a, b) => distanciaEntre(ciudad, a.name) - distanciaEntre(ciudad, b.name));
   const hrefTodo = hrefCon({ city: ciudad }, {});
   const tramos = [
     ...periodos.map((p, i) => ({
@@ -443,7 +474,7 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
   return (
     <PaginaGrande ciudad={ciudad} muestra={todo.items.some((e) => e.isSample)}>
       <Cabecera
-        ruta={[{ texto: ciudad }]}
+        ruta={[{ texto: 'Ciudades', href: '/ciudades' }, { texto: ciudad }]}
         kicker={
           <>
             <Ico id="pin" />
@@ -463,7 +494,7 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
               aria-current={c.name === ciudad ? 'page' : undefined}
               prefetch={false}
             >
-              {c.name === 'Ciudad de México' ? 'CDMX' : c.name}
+              {ciudadCorta(c.name)}
             </Link>
           ))}
         </div>
@@ -498,7 +529,11 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
             sub={`${cuantos(c.cuenta)}.`}
             extra={
               <div className="l-hd-der">
-                <Ver href={hrefCon({ city: ciudad }, { category: c.clave })} texto="Ver todos" />
+                <Ver
+                  href={hrefCon({ city: ciudad }, { category: c.clave })}
+                  texto="Ver todos"
+                  flecha={false}
+                />
                 <Flechas carril={`cat-${c.clave}`} />
               </div>
             }
@@ -532,7 +567,7 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
                   <Link key={c.name} className="l-cd" href={hrefCiudad(c.name)} prefetch={false}>
                     {foto ? <Fija foto={foto} sizes="(max-width: 699px) 50vw, 320px" /> : null}
                     <span>
-                      <b>{c.name}</b>
+                      <b>{ciudadCorta(c.name)}</b>
                       <small>{cuantos(c.count)}</small>
                     </span>
                   </Link>

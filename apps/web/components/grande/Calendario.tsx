@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
-import { dinero, partesFecha } from '@/lib/inicio/fechas';
+import { partesFecha } from '@/lib/inicio/fechas';
+import { precioCorto } from '@/lib/tienda/precio';
 import {
   diasDeApi,
   type DatosCalendario,
@@ -14,6 +15,7 @@ import {
 import { Foto } from './Foto';
 import { Chevron } from './iconos';
 import { categoriaDe } from './nombres';
+import { Nombre } from './comunes';
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const CUANTOS = 5;
@@ -38,7 +40,9 @@ function Fila({ e }: { e: FilaCalendario }) {
     <Link href={e.href} prefetch={false}>
       <Foto foto={e.foto} titulo={e.titulo} sizes="64px" ancho={140} />
       <div>
-        <h4>{e.titulo}</h4>
+        <h4>
+          <Nombre titulo={e.titulo} />
+        </h4>
         <p>{e.lugar}</p>
       </div>
       <span className="h">{e.hora}</span>
@@ -243,13 +247,15 @@ export function Calendario({
                           <Link href={e.href} prefetch={false}>
                             <Foto foto={e.foto} titulo={e.titulo} sizes="64px" ancho={140} />
                             <div>
-                              <h4>{e.titulo}</h4>
+                              <h4>
+                                <Nombre titulo={e.titulo} />
+                              </h4>
                               <p>
                                 {fechaLarga(clave)} · {e.lugar}
                               </p>
                             </div>
                             {e.precio !== null ? (
-                              <span className="h">{dinero(e.precio, e.moneda)}</span>
+                              <span className="h">{precioCorto(e.precio, e.moneda)}</span>
                             ) : null}
                           </Link>
                         </li>

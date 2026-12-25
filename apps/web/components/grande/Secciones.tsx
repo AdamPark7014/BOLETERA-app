@@ -3,7 +3,8 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { dinero, numero } from '@/lib/inicio/fechas';
+import { numero } from '@/lib/inicio/fechas';
+import { precioCorto } from '@/lib/tienda/precio';
 import {
   plegar,
   type Artista,
@@ -21,10 +22,11 @@ import { Fija, Foto } from './Foto';
 import { FOTO_CATEGORIA, FOTO_CIUDAD, claveCiudad } from './fotos';
 import { Ico } from './iconos';
 import { categoriaDe, hrefCategoria } from './nombres';
+import { Nombre } from './comunes';
 
 const corto = (ciudad: string) => (ciudad === 'Ciudad de México' ? 'CDMX' : ciudad);
 const desde = (t: { precio: number | null; moneda: string; agotado?: boolean }) =>
-  t.agotado ? 'Agotado' : t.precio !== null ? `desde ${dinero(t.precio, t.moneda)}` : '';
+  t.agotado ? 'Agotado' : t.precio !== null ? `desde ${precioCorto(t.precio, t.moneda)}` : '';
 const juntar = (...partes: (string | null | undefined)[]) => partes.filter(Boolean).join(' · ');
 
 export function Seccion({
@@ -132,7 +134,9 @@ export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendar
                 </span>
               ) : null}
               <div>
-                <h3>{e.titulo}</h3>
+                <h3>
+                  <Nombre titulo={e.titulo} />
+                </h3>
                 <p>{juntar(e.cuando, corto(e.ciudad), desde(e))}</p>
               </div>
             </Link>
@@ -354,11 +358,15 @@ export function Teatro({ lista }: { lista: Tarjeta[] }) {
                 ancho={600}
               />
               {e.genero ? <span>{e.genero}</span> : null}
-              <h3>{e.titulo}</h3>
+              <h3>
+                <Nombre titulo={e.titulo} />
+              </h3>
             </div>
             <div className="info">
               <span>{[e.recinto, corto(e.ciudad)].filter(Boolean).join(', ')}</span>
-              <b>{e.agotado ? 'Agotado' : e.precio !== null ? dinero(e.precio, e.moneda) : ''}</b>
+              <b>
+                {e.agotado ? 'Agotado' : e.precio !== null ? precioCorto(e.precio, e.moneda) : ''}
+              </b>
             </div>
           </Link>
         ))}
@@ -389,7 +397,7 @@ export function Familia({ lista }: { lista: Tarjeta[] }) {
           <div className="acciones">
             <Link className="btn btn-oro btn-gr" href={primero.href} prefetch={false}>
               {primero.precio !== null && !primero.agotado
-                ? `Comprar desde ${dinero(primero.precio, primero.moneda)}`
+                ? `Comprar desde ${precioCorto(primero.precio, primero.moneda)}`
                 : 'Ver evento'}
             </Link>
           </div>
@@ -405,7 +413,9 @@ export function Familia({ lista }: { lista: Tarjeta[] }) {
                 ancho={420}
               />
               <div>
-                <h3>{e.titulo}</h3>
+                <h3>
+                  <Nombre titulo={e.titulo} />
+                </h3>
                 <p>{juntar(e.cuando, [e.recinto, corto(e.ciudad)].filter(Boolean).join(', '))}</p>
                 <p>{juntar(e.genero, desde(e))}</p>
               </div>
@@ -430,7 +440,9 @@ export function Ultimos({ lista }: { lista: Ultimo[] }) {
             <Link className="ul hov" href={e.href} prefetch={false}>
               <Foto foto={e.foto} titulo={e.titulo} hue={e.hue} sizes="90px" ancho={200} />
               <div>
-                <h3>{e.titulo}</h3>
+                <h3>
+                  <Nombre titulo={e.titulo} />
+                </h3>
                 <p>{juntar(e.cuando, [e.recinto, corto(e.ciudad)].filter(Boolean).join(', '))}</p>
                 <div className="zonas">
                   {e.zonas.map((z) => (

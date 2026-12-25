@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { dinero } from '@/lib/inicio/fechas';
+import { precioCorto } from '@/lib/tienda/precio';
 import { enFinDeSemana, type Portada } from '@/lib/tienda/portada';
+import { unirConPunto } from '@/lib/tienda/separadores';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
+import { Nombre } from './comunes';
 
 /** «Esta semana cerca de ti»: ciudad y día arriba, un destacado de foto alta y la lista a un lado. */
 export function Semana({
@@ -22,7 +24,11 @@ export function Semana({
   const lista = datos.eventos.filter((e) =>
     !dia ? true : dia === 'finde' ? enFinDeSemana(e.dia, new Date(ahora)) : e.dia === dia
   );
-  const [primero, ...resto] = lista;
+  // En «Toda la semana» cada espectáculo sale una vez; sus demás funciones están en el día que toca.
+  const vistos = new Set<string>();
+  const [primero, ...resto] = dia
+    ? lista
+    : lista.filter((e) => !vistos.has(e.titulo) && Boolean(vistos.add(e.titulo)));
   const dias = [{ clave: '', etiqueta: 'Toda la semana' }, ...datos.dias];
   const etiqueta = dias.find((d) => d.clave === dia)?.etiqueta ?? '';
 
@@ -37,7 +43,7 @@ export function Semana({
           </p>
         </div>
         {datos.ciudades.length > 1 ? (
-          <div className="chips" role="group" aria-label="Ciudad">
+          <div className="chips" id="semana-ciudades" role="group" aria-label="Ciudad">
             {datos.ciudades.map((c) => (
               <button
                 key={c}
@@ -102,7 +108,7 @@ export function Semana({
                   {primero.agotado
                     ? 'Ver evento'
                     : primero.precio !== null
-                      ? `Comprar desde ${dinero(primero.precio, primero.moneda)}`
+                      ? `Comprar desde ${precioCorto(primero.precio, primero.moneda)}`
                       : 'Comprar boletos'}
                 </Link>
               </div>
@@ -125,17 +131,17 @@ export function Semana({
                       </span>
                     </Foto>
                     <div>
-                      <h3>{e.titulo}</h3>
-                      <p>
-                        {e.recinto} · {e.hora} h
-                      </p>
+                      <h3>
+                        <Nombre titulo={e.titulo} />
+                      </h3>
+                      <p>{unirConPunto([e.recinto, `${e.hora}\u00A0h`])}</p>
                     </div>
                     <div className="precio">
                       {e.agotado ? (
                         <span>Agotado</span>
                       ) : e.precio !== null ? (
                         <span>
-                          desde <b>{dinero(e.precio, e.moneda)}</b>
+                          desde <b>{precioCorto(e.precio, e.moneda)}</b>
                         </span>
                       ) : null}
                       <Ico id="flecha" clase="ir" />

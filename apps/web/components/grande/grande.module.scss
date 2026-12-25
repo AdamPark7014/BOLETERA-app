@@ -1315,3 +1315,23 @@
     transition: none;
   }
 }
+
+/* La gira de una tarjeta va en su renglón, más discreta que el nombre. */
+.giraSub {
+  display: block;
+  font-size: 0.86em;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.78;
+}
+
+/* El punto entre nombre y gira se lee y se copia, pero no se dibuja: la gira ya va en otro renglón. */
+.separador {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

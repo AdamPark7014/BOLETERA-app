@@ -3,6 +3,7 @@
 // navegador.
 
 import { cartelDe, destacadoDe, disponibilidadDe, tieneArte } from '../inicio/datos.ts';
+import { puntoPegado } from './separadores.ts';
 import { claveDia, diasEntre, etiquetaDia, partesFecha } from '../inicio/fechas.ts';
 import { ETIQUETA_CATEGORIA, ETIQUETA_CATEGORIA_UNA, ORDEN_CATEGORIAS } from '../inicio/textos.ts';
 import { zonaDelEvento } from './zona.ts';
@@ -207,7 +208,11 @@ function cuandoDe(e: EventoApi, series?: Map<string, string[]>): { texto: string
   const fechas = lista?.length ?? e.series?.dateCount ?? e.dateCount ?? 1;
   if (lista && lista.length > 1) return { texto: rango(lista, zona), fechas };
   const uno = rango([e.startsAt], zona);
-  return { texto: fechas > 1 ? `${uno} y ${fechas - 1} más` : uno, fechas };
+  // Sin la lista de fechas no se sabe la última: se dice desde cuándo (quien lo muestra añade cuántas son).
+  return {
+    texto: fechas > 1 ? `Desde ${uno.charAt(0).toLocaleLowerCase('es-MX')}${uno.slice(1)}` : uno,
+    fechas,
+  };
 }
 
 // ------------------------------------------------------------------ tarjetas
@@ -220,7 +225,7 @@ export function tarjetaDe(e: EventoApi, ahora: Date, series?: Map<string, string
     id: e.id,
     slug: e.slug,
     href: c.href,
-    titulo: e.title,
+    titulo: puntoPegado(e.title),
     clave: e.category ?? 'OTHER',
     genero: e.genre?.trim() ?? '',
     dia: c.fecha.dia,
@@ -246,8 +251,10 @@ export function tarjetaDe(e: EventoApi, ahora: Date, series?: Map<string, string
 
 export function destacadaDe(e: EventoApi, ahora: Date, series?: Map<string, string[]>): Destacada {
   const cuando = cuandoDe(e, series);
+  const d = destacadoDe(e, ahora);
   return {
-    ...destacadoDe(e, ahora),
+    ...d,
+    tituloCompleto: puntoPegado(d.tituloCompleto),
     clave: e.category ?? 'OTHER',
     genero: e.genre?.trim() ?? '',
     cuando: cuando.fechas > 1 ? `${cuando.texto} · ${cuando.fechas} fechas` : cuando.texto,

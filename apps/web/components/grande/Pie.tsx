@@ -66,17 +66,6 @@ export function Pie({
             © {anio} Black Ticket
             {muestra ? ' · Hay eventos de muestra, que no están a la venta.' : ''}
           </span>
-          <nav aria-label="Avisos legales">
-            <Link href="/terminos" prefetch={false}>
-              Términos
-            </Link>
-            <Link href="/privacidad" prefetch={false}>
-              Privacidad
-            </Link>
-            <Link href="/creditos" prefetch={false}>
-              Créditos de fotos
-            </Link>
-          </nav>
         </div>
       </div>
     </footer>

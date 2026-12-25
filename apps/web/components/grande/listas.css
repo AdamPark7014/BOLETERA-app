@@ -1373,7 +1373,7 @@
 .btg[data-pagina='resultados'] .hdr-buscar {
   visibility: hidden;
 }
-.btg .sec-hd > .ver,
+.btg[data-pagina='interior'] .sec-hd > .ver,
 .btg .sec-hd > .l-hd-der,
 .btg .sec-hd > .flechas {
   margin-left: auto;
@@ -1434,7 +1434,7 @@
 .btg .l-salida .l-mapa .mx {
   max-height: 440px;
 }
-.btg .pie-marca {
+.btg[data-pagina='interior'] .pie-marca {
   justify-content: flex-start;
   align-items: center;
 }
