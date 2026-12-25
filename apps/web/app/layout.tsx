@@ -73,6 +73,7 @@ export default async function RootLayout({
       data-theme="light"
       // La tienda en grande va siempre oscura hasta que Adam apruebe la clara.
       data-bt-tema={grande ? 'oscuro' : undefined}
+      data-tienda={grande ? 'grande' : undefined}
       // Next 16 avisa en consola si hay scroll-behavior suave y falta este atributo (cambia el desplazamiento al navegar).
       data-scroll-behavior="smooth"
       suppressHydrationWarning

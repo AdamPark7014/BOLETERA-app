@@ -229,3 +229,11 @@ main:focus-visible {
     padding-bottom: 24px;
   }
 }
+
+/* Tienda en grande (va oscura): el pie común no puede quedar claro debajo de una página negra. */
+html[data-tienda='grande'] footer {
+  --t-bg: #08080a;
+  --t-line: rgb(255 255 255 / 8%);
+  --t-tx: #a9a5b0;
+  --t-ink: #fff;
+}

@@ -1516,7 +1516,7 @@ function CheckoutForm() {
                       <div>
                         <dt>Hora</dt>
                         <dd>
-                          {hora} h{notaHora ? ` · ${notaHora}` : ''}
+                          {hora}&nbsp;h{notaHora ? ` · ${notaHora}` : ''}
                         </dd>
                       </div>
                     ) : null}

@@ -1053,4 +1053,21 @@
     flex: 1;
     min-height: 52px;
   }
+
+  // Tienda en grande: la barra fija no tapa los enlaces del pie al llegar al final.
+  :global(html[data-tienda='grande'] body):has(.barra) footer {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+}
+
+// Tienda en grande: un solo botón principal en toda la tienda, el dorado de la portada.
+:global(html[data-tienda='grande']) {
+  .pagar:not(:disabled),
+  .barraBtn:not(:disabled) {
+    background: linear-gradient(180deg, #f8e3aa 0%, #dcb86c 46%, #b88b3b 100%);
+    color: #1a1205;
+    box-shadow:
+      0 14px 30px -14px rgb(220 184 108 / 70%),
+      inset 0 1px 0 rgb(255 255 255 / 55%);
+  }
 }
