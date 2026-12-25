@@ -9,6 +9,16 @@ import { CatalogVersionService } from '../../common/catalog-version.service';
 import { createHash } from 'node:crypto';
 import { eventTimeZone } from '@boletera/shared';
 import { publicEventPolicies, publicVenue } from './public-event';
+import {
+  GALLERY_SCANNED,
+  GALLERY_SELECT,
+  galleryOf,
+  PAST_EVENT_SELECT,
+  PAST_SHOWN,
+  pastEventCard,
+  similarArtists,
+  venueServices,
+} from './profiles';
 import { EVENT_DATE_MARKS, eventDateMark } from '../../common/event-dates';
 import { buyerTypeAllInPrice, buyerTypeAppliesTo } from '../../common/buyer-types';
 import { liteArtworkOf, publicArtwork } from '../event-art/public-artwork';
@@ -686,8 +696,37 @@ export class DiscoveryService {
     });
   }
 
-  /** Página del artista: datos y todas sus fechas públicas próximas (como la cartelera). */
-  async getArtistBySlug(slug: string, orgId: string) {
+  /** Lo publicado de la tienda, haya pasado o no. */
+  private everPublic(orgId: string, where: Prisma.EventWhereInput): Prisma.EventWhereInput {
+    return {
+      AND: [
+        publicCatalogEventWhere(),
+        { organizationId: orgId },
+        where,
+        { status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE, EventStatus.COMPLETED] } },
+      ],
+    };
+  }
+
+  /** Funciones públicas que ya pasaron (archivo), de la más reciente a la más antigua. */
+  private async pastEvents(orgId: string, where: Prisma.EventWhereInput) {
+    const rows = await this.prisma.event.findMany({
+      // Nadie pasa las funciones a `COMPLETED`: pasada es la que ya empezó.
+      where: { AND: [this.everPublic(orgId, where), { startsAt: { lt: new Date() } }] },
+      orderBy: { startsAt: 'desc' },
+      take: PAST_SHOWN,
+      select: PAST_EVENT_SELECT,
+    });
+    return rows.map(pastEventCard);
+  }
+
+  /** Página del artista: datos, sus fechas públicas próximas, archivo, galería y parecidos. */
+  getArtistBySlug(slug: string, orgId: string) {
+    const key = this.readCache.catalogListKey(orgId, `artist:${slug}`);
+    return this.cached(orgId, key, () => this.getArtistBySlugUncached(slug, orgId));
+  }
+
+  private async getArtistBySlugUncached(slug: string, orgId: string) {
     const artist = await this.prisma.artist.findFirst({
       where: { slug, organizationId: orgId },
       select: {
@@ -714,6 +753,17 @@ export class DiscoveryService {
     const events = eventIds.length
       ? await this.listEventsUncached({ orgId, eventIds, limit: 100 })
       : [];
+    const theirs: Prisma.EventWhereInput = { artists: { some: { artistId: artist.id } } };
+    const [past, productions, others] = await Promise.all([
+      this.pastEvents(orgId, theirs),
+      this.prisma.event.findMany({
+        where: this.everPublic(orgId, theirs),
+        orderBy: { startsAt: 'desc' },
+        take: GALLERY_SCANNED,
+        select: GALLERY_SELECT,
+      }),
+      artist.genre?.trim() ? this.listArtists(orgId, 200) : [],
+    ]);
     return {
       // Va con `id`: `me/follows/ARTIST/:id` lo necesita y sin él la tienda no podía ofrecer «Seguir».
       ...artist,
@@ -721,6 +771,9 @@ export class DiscoveryService {
       events: events.map((e) => ({ ...e, artistRole: roleBy.get(e.id) })),
       /** true si hay más fechas de las que caben en la página (100). */
       truncated: events.length >= 100,
+      pastEvents: past,
+      gallery: galleryOf(productions, artist),
+      similar: similarArtists(others, artist),
     };
   }
 
@@ -959,7 +1012,36 @@ export class DiscoveryService {
     }));
   }
 
-  async getVenueBySlug(slug: string, orgId?: string) {
+  /** Planos en uso del recinto y, si alguna función próxima tiene el suyo publicado, con cuál verlo. */
+  private async venuePlans(venueId: string) {
+    const layouts = await this.prisma.venueLayout.findMany({
+      where: { venueId, isActive: true },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true },
+    });
+    if (!layouts.length) return [];
+    const mapped = await this.prisma.event.findMany({
+      where: {
+        AND: [
+          this.upcomingPublic(),
+          { venueId, seatMap: { is: { layoutId: { in: layouts.map((l) => l.id) } } } },
+        ],
+      },
+      orderBy: { startsAt: 'asc' },
+      select: { id: true, slug: true, seatMap: { select: { layoutId: true } } },
+    });
+    return layouts.map((layout) => {
+      const event = mapped.find((e) => e.seatMap?.layoutId === layout.id);
+      return { layoutId: layout.id, eventId: event?.id ?? null, eventSlug: event?.slug ?? null };
+    });
+  }
+
+  getVenueBySlug(slug: string, orgId?: string) {
+    const key = this.readCache.catalogListKey(orgId ?? 'none', `venue:${slug}`);
+    return this.cached(orgId ?? 'none', key, () => this.getVenueBySlugUncached(slug, orgId));
+  }
+
+  private async getVenueBySlugUncached(slug: string, orgId?: string) {
     const venue = await this.prisma.venue.findFirst({
       where: {
         slug,
@@ -973,6 +1055,19 @@ export class DiscoveryService {
       venueSlug: slug,
       limit: 40,
     });
+    const [past, plans, zones, owner] = await Promise.all([
+      this.pastEvents(venue.organizationId, { venueId: venue.id }),
+      this.venuePlans(venue.id),
+      this.prisma.accessZone.findMany({
+        where: { venueId: venue.id },
+        orderBy: { name: 'asc' },
+        select: { name: true },
+      }),
+      this.prisma.organization.findUnique({
+        where: { id: venue.organizationId },
+        select: { settings: true },
+      }),
+    ]);
 
     return {
       id: venue.id,
@@ -993,6 +1088,14 @@ export class DiscoveryService {
       totalCapacity: venue.totalCapacity,
       eventCount: events.length,
       events,
+      pastEvents: past,
+      plans,
+      has3d: plans.length > 0,
+      services: venueServices(owner?.settings, venue.id),
+      /** Nombres de las puertas o zonas de acceso dadas de alta. */
+      accesses: zones.map((zone) => zone.name),
+      /** Lugares accesibles declarados del recinto; `null` si no se capturaron. */
+      accessibleSeats: venue.accessibilitySeats > 0 ? venue.accessibilitySeats : null,
     };
   }
 

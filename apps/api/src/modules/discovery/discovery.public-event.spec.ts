@@ -242,7 +242,10 @@ describe('DiscoveryService.getArtistBySlug', () => {
     const eventFindMany = jest.fn().mockResolvedValue([]);
     const service = new DiscoveryService(
       {
-        artist: { findFirst: jest.fn().mockResolvedValue(artist) },
+        artist: {
+          findFirst: jest.fn().mockResolvedValue(artist),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
         eventArtist: {
           findMany: jest.fn().mockResolvedValue([{ eventId: 'evt-1', role: 'SUPPORT' }]),
         },

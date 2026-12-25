@@ -3,7 +3,7 @@
  * Cada conteo aplica los demás filtros pero no el suyo, para poder cambiar de opción.
  */
 import { BadRequestException } from '@nestjs/common';
-import { CatalogEntry, countShows, fold, showsOf, Show } from './catalog';
+import { CatalogEntry, countShows, dayKeyOf, fold, showsOf, Show } from './catalog';
 import { topSellingShows } from './home';
 
 export const PRICE_STEPS = [300, 500, 800, 1300] as const;
@@ -34,7 +34,7 @@ export type SearchQuery = {
   grouped?: string;
 };
 
-type Dimension = 'category' | 'genre' | 'city' | 'venue' | 'price' | 'sale';
+type Dimension = 'category' | 'genre' | 'city' | 'venue' | 'price' | 'sale' | 'date';
 type Test = (entry: CatalogEntry) => boolean;
 
 const given = (value: string | undefined): string | undefined => {
@@ -75,6 +75,10 @@ function filtersOf(query: SearchQuery): Partial<Record<Dimension, Test>> {
   const venue = given(query.venueSlug);
   const sale = given(query.sale);
   const priceMax = Number(given(query.priceMax));
+  const from = given(query.from);
+  const to = given(query.to);
+  const bounds = [...(from ? [dateBound(from, 'from')] : []), ...(to ? [dateBound(to, 'to')] : [])];
+  if (bounds.length) tests.date = (e) => bounds.every((test) => test(e));
   if (category) tests.category = (e) => e.item.category === category;
   if (genre) tests.genre = (e) => fold(e.item.genre) === genre;
   if (city) tests.city = (e) => fold(e.item.venue.city) === city;
@@ -125,16 +129,37 @@ function options(
     .sort((a, b) => b.count - a.count || a.key.localeCompare(b.key, 'es'));
 }
 
+/**
+ * «Cuándo»: las mismas fechas que ofrece la tienda, contadas con los días de México. Cada una se aplica con `from` y
+ * `to`; los meses siguientes llevan de llave `AAAA-MM`.
+ */
+export function whenOptions(now: Date): { key: string; from: string; to: string }[] {
+  const today = dayKeyOf(now, 'America/Mexico_City');
+  const [year, month, date] = today.split('-').map(Number);
+  const iso = (m: number, d: number) =>
+    new Date(Date.UTC(year, m - 1, d)).toISOString().slice(0, 10);
+  const day = (plus: number) => iso(month, date + plus);
+  const weekday = new Date(Date.UTC(year, month - 1, date)).getUTCDay();
+  // En domingo, el fin de semana es hoy.
+  const saturday = weekday === 0 ? -1 : 6 - weekday;
+  return [
+    { key: 'hoy', from: today, to: today },
+    { key: 'finde', from: day(Math.max(0, saturday)), to: day(saturday + 1) },
+    { key: 'semana', from: today, to: day(6) },
+    { key: 'mes', from: today, to: iso(month + 1, 0) },
+    ...[1, 2, 3].map((k) => {
+      const from = iso(month + k, 1);
+      return { key: from.slice(0, 7), from, to: iso(month + k + 1, 0) };
+    }),
+  ];
+}
+
 export function searchCatalog(all: CatalogEntry[], query: SearchQuery, now: Date) {
   const words = fold(given(query.q)?.slice(0, 80)).split(/\s+/).filter(Boolean);
   const artist = given(query.artistSlug);
-  const from = given(query.from);
-  const to = given(query.to);
   const always: Test[] = [(e) => e.item.startsAt.getTime() >= now.getTime()];
   if (words.length) always.push((e) => words.every((w) => e.searchText.includes(w)));
   if (artist) always.push((e) => e.artists.some((a) => a.slug === artist));
-  if (from) always.push(dateBound(from, 'from'));
-  if (to) always.push(dateBound(to, 'to'));
 
   const upcoming = all.filter((e) => e.item.startsAt.getTime() >= now.getTime());
   const base = upcoming.filter((e) => always.every((test) => test(e)));
@@ -168,6 +193,7 @@ export function searchCatalog(all: CatalogEntry[], query: SearchQuery, now: Date
 
   const saleBase = matching('sale');
   const priceBase = matching('price');
+  const dateBase = matching('date');
 
   return {
     items: rows.slice((page - 1) * limit, page * limit).map((r) => r.entry.item),
@@ -200,6 +226,12 @@ export function searchCatalog(all: CatalogEntry[], query: SearchQuery, now: Date
         value,
         count: count(priceBase.filter((e) => underPrice(e, value))),
       })).filter((o) => o.count > 0),
+      when: whenOptions(now)
+        .map((o) => ({
+          ...o,
+          count: count(dateBase.filter((e) => e.dayKey >= o.from && e.dayKey <= o.to)),
+        }))
+        .filter((o) => o.count > 0),
     },
   };
 }
