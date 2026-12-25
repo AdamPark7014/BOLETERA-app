@@ -64,6 +64,27 @@ struct VistaSafari: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
 }
 
+/// Enlace a una página web que se abre en una hoja dentro de la app, no en Safari. Safari en hoja solo admite http y https:
+/// con cualquier otra dirección se queda el texto, sin enlace.
+struct EnlaceDentro<Etiqueta: View>: View {
+    let url: URL
+    @ViewBuilder let etiqueta: () -> Etiqueta
+    @State private var abierto = false
+
+    var body: some View {
+        if ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+            Button { abierto = true } label: { etiqueta() }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isLink)
+                .sheet(isPresented: $abierto) {
+                    VistaSafari(url: url).ignoresSafeArea()
+                }
+        } else {
+            etiqueta()
+        }
+    }
+}
+
 /// Hoja para compartir texto, archivos o ligas con el menú nativo.
 struct HojaCompartir: UIViewControllerRepresentable {
     let elementos: [Any]
