@@ -3,6 +3,11 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 05:24 (México) · claude-code (precios) · La prueba del cambio de precio ya corre en la CI
+
+- `price-change.db.spec.ts` (cambio en el panel seguido hasta el cobro) entra al paso con Postgres de `ci.yml`. El mismo grupo de cinco archivos en la base local desechable: 95 de 95.
+- **Pendiente:** que esa corrida de la CI termine en verde, y el sí de Adam al diseño del precio por forma de pago.
+
 ## 25-12-2026, 05:10 (México) · claude-code (precios) · Cálculo del precio por forma de pago, sin conectar al cobro (en main, sin publicar)
 
 - **Qué hay:** `common/method-price.ts` (función pura): tarjeta = precio normal; transferencia (SPEI) y efectivo (caja y OXXO) con % por evento o precio propio por zona, nunca arriba del normal. Regla inválida, forma desconocida o mixto = precio normal. 21 pruebas; tsc y eslint en 0. Ningún cobro lo usa todavía.
