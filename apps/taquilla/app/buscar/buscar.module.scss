@@ -615,3 +615,16 @@
     padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
   }
 }
+
+// Campo, «Cámara» y «Buscar» en una fila; en teléfono campo y cámara arriba (como Entregar) y «Buscar» debajo.
+.searchForm.searchForm {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+
+  @media (max-width: 640px) {
+    grid-template-columns: minmax(0, 1fr) 56px;
+
+    > :last-child {
+      grid-column: 1 / -1;
+    }
+  }
+}

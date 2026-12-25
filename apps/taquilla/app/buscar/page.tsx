@@ -11,6 +11,9 @@ import { PaginaV5, botonOro } from '@/components/v5/PaginaV5';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { SendTickets } from '@/components/SendTickets';
 import { Glyph, IconTile } from '@/components/Glyph';
+import { EscanerCamara } from '@/components/v5/EscanerCamara';
+import { leerCodigo } from '@/lib/codigo-escaneado';
+import { useLectorUsb } from '@/lib/use-lector-usb';
 import { seatText } from '@/lib/seat-label';
 import type { Hotkey } from '@/lib/hotkeys';
 import { money } from '@/lib/cash';
@@ -117,8 +120,6 @@ export default function BuscarPage() {
   useEffect(() => {
     if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
   }, []);
-  const buffer = useRef('');
-  const lastKey = useRef(0);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -156,30 +157,20 @@ export default function BuscarPage() {
     }
   }, []);
 
-  /**
-   * Lector HID: teclea el código muy rápido y cierra con Enter. Se acumula en
-   * un buffer para no depender de que el input tenga el foco.
-   */
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-      const now = Date.now();
-      if (now - lastKey.current > 80) buffer.current = '';
-      lastKey.current = now;
-      if (e.key === 'Enter') {
-        if (buffer.current.length >= 4) {
-          setQuery(buffer.current);
-          void runLookup(buffer.current);
-        }
-        buffer.current = '';
+  /** Cámara o lector USB: el QR del boleto trae su id; el código de barras y el folio van tal cual. */
+  const buscarEscaneado = useCallback(
+    (raw: string) => {
+      const c = leerCodigo(raw);
+      if (!c) {
+        setError('Ese código no es de un boleto de Black Ticket.');
         return;
       }
-      if (e.key.length === 1) buffer.current += e.key;
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [runLookup]);
+      setQuery(c.texto);
+      void runLookup(c.texto);
+    },
+    [runLookup]
+  );
+  useLectorUsb(buscarEscaneado, !prompt);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -451,6 +442,7 @@ export default function BuscarPage() {
             placeholder="Escanea o teclea el código u orden"
             className={styles.lookupField}
           />
+          <EscanerCamara onCodigo={buscarEscaneado} onEscribir={() => inputRef.current?.focus()} />
           <TicketButton
             type="submit"
             variant={result ? 'secondary' : 'primary'}

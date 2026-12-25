@@ -289,6 +289,9 @@ importers:
       '@react-three/postprocessing':
         specifier: 3.0.4
         version: 3.0.4(@react-three/fiber@9.6.1(be42475a0a05e59ad41efa21c9e195d3))(@types/three@0.170.0)(react@19.2.6)(three@0.170.0)
+      jsqr:
+        specifier: 1.4.0
+        version: 1.4.0
       next:
         specifier: ^16.2.0
         version: 16.2.6(@babel/core@7.29.0)(@opentelemetry/api@1.10.0)(@playwright/test@1.60.0)(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(sass@1.99.0)

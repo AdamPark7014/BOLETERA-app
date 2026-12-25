@@ -15,8 +15,12 @@ import {
   getTerminalId,
   printReceipt,
   willcallFulfill,
+  scanTicket,
   willcallLookup,
 } from '@/lib/pos';
+import { EscanerCamara } from '@/components/v5/EscanerCamara';
+import { leerCodigo } from '@/lib/codigo-escaneado';
+import { useLectorUsb } from '@/lib/use-lector-usb';
 import styles from './willcall.module.scss';
 import { Glyph, IconTile } from '@/components/Glyph';
 
@@ -127,9 +131,10 @@ export default function WillcallPage() {
     [router, selected, verified]
   );
 
-  async function search(e?: FormEvent) {
+  async function search(e?: FormEvent, valor?: string) {
     e?.preventDefault();
-    if (!q.trim()) {
+    const term = (valor ?? q).trim();
+    if (!term) {
       setSearched(false);
       setVerified({});
       void loadPending();
@@ -140,7 +145,7 @@ export default function WillcallPage() {
     setSearched(true);
     setPending(false);
     try {
-      const data = (await willcallLookup(q.trim())) as Row[];
+      const data = (await willcallLookup(term)) as Row[];
       if (turn !== turnRef.current) return;
       setRows(data);
       setVerified({});
@@ -154,6 +159,31 @@ export default function WillcallPage() {
       setLoading(false);
     }
   }
+
+  /**
+   * Cámara o lector USB. El QR del boleto trae el id del boleto, que Entregar no busca: se resuelve primero a su
+   * folio con el mismo lector de Buscar. El código de barras y el folio van directo.
+   */
+  async function buscarEscaneado(raw: string) {
+    const c = leerCodigo(raw);
+    if (!c) {
+      setToast('Ese código no es de un boleto de Black Ticket.');
+      return;
+    }
+    let term = c.texto;
+    if (c.ticketId) {
+      try {
+        const r = (await scanTicket(c.ticketId)) as { publicId?: string };
+        if (r.publicId) term = r.publicId;
+      } catch (err) {
+        setToast(friendlyError(err, 'No se pudo leer el boleto.', 'No encontramos ese boleto.'));
+        return;
+      }
+    }
+    setQ(term);
+    void search(undefined, term);
+  }
+  useLectorUsb((codigo) => void buscarEscaneado(codigo));
 
   async function fulfill(orderId: string) {
     if (!verified[orderId]) {
@@ -323,7 +353,7 @@ export default function WillcallPage() {
 
         <div className={styles.counter}>
           <div>
-            <form onSubmit={(e) => void search(e)}>
+            <form onSubmit={(e) => void search(e)} className={styles.buscaFila}>
               <Field
                 ref={searchRef}
                 id="willcall-q"
@@ -332,6 +362,10 @@ export default function WillcallPage() {
                 placeholder="Nombre, correo o folio"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
+              />
+              <EscanerCamara
+                onCodigo={(c) => void buscarEscaneado(c)}
+                onEscribir={() => searchRef.current?.focus()}
               />
             </form>
 

@@ -449,3 +449,15 @@
     margin-top: auto;
   }
 }
+
+// Buscador con el botón «Cámara» a la derecha.
+.buscaFila {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+
+  > :first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
