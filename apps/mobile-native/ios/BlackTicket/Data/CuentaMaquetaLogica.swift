@@ -226,6 +226,7 @@ enum CuentaMaqueta {
 
     /// La insignia de la fila. «No te cobramos» solo con el pago rechazado por el servidor y el apartado vencido.
     static func insignia(_ c: Compra, ahora: Date) -> InsigniaDeCuenta {
+        if c.devolucion != nil { return InsigniaDeCuenta(texto: Devolucion.etiqueta, tono: .gris) }
         if c.reembolsoQuePideCuenta != nil { return InsigniaDeCuenta(texto: "Falta tu cuenta", tono: .aviso) }
         switch c.estadoEn(ahora: ahora) {
         case .pagada: return InsigniaDeCuenta(texto: "Pagada", tono: .ok)
@@ -252,7 +253,9 @@ enum CuentaMaqueta {
         var partes: [String] = []
         if c.boletos > 0 { partes.append(Formato.boletos(c.boletos)) }
         let estado: EstadoDeCompra = c.estadoEn(ahora: ahora)
-        if c.evento?.cancelado == true {
+        if let devuelta = fraseDeDevolucion(c, ahora: ahora) {
+            partes.append(devuelta)
+        } else if c.evento?.cancelado == true {
             partes.append("El evento se canceló")
         } else if estado == .fallida {
             partes.append("El banco rechazó el pago")
@@ -271,6 +274,13 @@ enum CuentaMaqueta {
     }
 
     // MARK: Detalle
+
+    /// «Devueltos $X el jue 18 feb por el organizador.»; `nil` si la compra no es una cancelada ya devuelta.
+    static func fraseDeDevolucion(_ c: Compra, ahora: Date) -> String? {
+        guard let d = c.devolucion else { return nil }
+        return Devolucion.fraseDelComprador(
+            monto: Formato.precio(d.monto), fecha: fechaCorta(d.fecha, zona: Formato.zona, ahora: ahora))
+    }
 
     /// «jue 18 feb», con el año si es de un año anterior o falta casi un año. Vacío si no hay fecha.
     static func fechaCorta(_ iso: String?, zona: TimeZone, ahora: Date) -> String {

@@ -622,7 +622,7 @@ struct AdminOrdenRenglon: View {
     var resaltada = false
     let accion: () -> Void
 
-    private var tono: AdminTono { AdminEtiquetas.tonoOrden(fila.estado) }
+    private var tono: AdminTono { AdminEtiquetas.tonoOrden(fila.estado, devolucion: fila.devolucion) }
 
     /// «2 boletos · 1 reembolso»; una orden sin partidas no dice «0 boletos» (se calla ese dato).
     private var lineaBoletos: String? {
@@ -647,6 +647,13 @@ struct AdminOrdenRenglon: View {
                         .multilineTextAlignment(.leading)
                 }
                 segundaLinea
+                if let devolucion = fila.devolucion {
+                    Text(AdminEtiquetas.fraseDevolucion(devolucion))
+                        .font(Tipografia.texto(13))
+                        .foregroundStyle(piel.tintaSuave)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if fila.descuadre {
                     descuadre
                 }
@@ -707,7 +714,9 @@ struct AdminOrdenRenglon: View {
     }
 
     private var etiquetaEstado: some View {
-        AdminEtiquetita(texto: AdminEtiquetas.estadoOrden(fila.estado), color: tono.color(piel), lineas: 2)
+        AdminEtiquetita(
+            texto: AdminEtiquetas.etiquetaOrden(fila.estado, devolucion: fila.devolucion),
+            color: tono.color(piel), lineas: 2)
     }
 
     @ViewBuilder private var textoBoletos: some View {
@@ -794,7 +803,9 @@ struct AdminOrdenDetalleView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                AdminOrdenCabecera(fila: fila, conCerrar: !incrustado)
+                AdminOrdenCabecera(
+                    fila: fila, conCerrar: !incrustado,
+                    devolucion: modelo.pantalla.valor?.devolucion ?? fila.devolucion)
                 AdminCargaView(
                     pantalla: modelo.pantalla,
                     textoCargando: "Cargando la orden…",
@@ -1077,11 +1088,12 @@ struct AdminOrdenCabecera: View {
     let fila: AdminOrdenFila
     /// `false` en el panel de la tableta: ahí no hay hoja que cerrar.
     var conCerrar = true
+    var devolucion: Devolucion? = nil
 
     private var etiquetaEstado: some View {
         AdminEtiquetita(
-            texto: AdminEtiquetas.estadoOrden(fila.estado),
-            color: AdminEtiquetas.tonoOrden(fila.estado).color(piel),
+            texto: AdminEtiquetas.etiquetaOrden(fila.estado, devolucion: devolucion),
+            color: AdminEtiquetas.tonoOrden(fila.estado, devolucion: devolucion).color(piel),
             lineas: 2)
     }
 
@@ -1107,6 +1119,12 @@ struct AdminOrdenCabecera: View {
                     .foregroundStyle(piel.tinta)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                if let devolucion {
+                    Text(AdminEtiquetas.fraseDevolucion(devolucion))
+                        .font(Tipografia.texto(15))
+                        .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if Adaptable.esLetraGrande(tamanoLetra) {
                     VStack(alignment: .leading, spacing: Esp.mini) {
                         etiquetaEstado

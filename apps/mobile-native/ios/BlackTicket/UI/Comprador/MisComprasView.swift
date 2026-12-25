@@ -226,6 +226,16 @@ private struct FilaDeCompra: View {
                             importe
                             V4CuentaInsignia(insignia: CuentaMaqueta.insignia(compra, ahora: ahora))
                         }
+                    } else if compra.devolucion != nil {
+                        // «Cancelada · dinero devuelto» no cabe a la derecha: baja con el texto.
+                        HStack(alignment: .top, spacing: 14) {
+                            miniatura
+                            VStack(alignment: .leading, spacing: 6) {
+                                textos
+                                importe
+                                V4CuentaInsignia(insignia: CuentaMaqueta.insignia(compra, ahora: ahora))
+                            }
+                        }
                     } else {
                         HStack(spacing: 14) {
                             miniatura

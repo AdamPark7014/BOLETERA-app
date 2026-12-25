@@ -44,7 +44,9 @@ import mx.boletera.mobile.data.OrdenDeCompradores
 import mx.boletera.mobile.data.agruparCompradores
 import mx.boletera.mobile.data.csvDeCompradores
 import mx.boletera.mobile.data.etiquetaCanal
+import mx.boletera.mobile.data.etiquetaDeOrden
 import mx.boletera.mobile.data.etiquetaEstadoOrden
+import mx.boletera.mobile.data.fraseDevolucionDelPersonal
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.CampoBT
@@ -277,10 +279,20 @@ private fun HojaDeComprador(
                     }
                     Texto(FormatoEquipo.pesos(o.total), peso = FontWeight.Bold, maxLineas = 1, tabular = true)
                 }
-                // La frase larga («Cobrado sin boleto…») va sola en su renglón: al lado dejaría la fecha sin lugar.
-                val estadoAparte = o.estado == "PENDING_REFUND"
+                // La frase larga va sola en su renglón: al lado dejaría la fecha sin lugar.
+                val devuelta = o.devolucion != null
+                val estadoAparte = devuelta || o.estado == "PENDING_REFUND"
                 if (estadoAparte) {
-                    Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado), Modifier.padding(top = Esp.S), lineas = 2)
+                    Etiquetita(etiquetaDeOrden(o.estado, o.devolucion), colorDeEstadoOrden(o.estado, devuelta), Modifier.padding(top = Esp.S), lineas = 2)
+                }
+                o.devolucion?.let { d ->
+                    Texto(
+                        fraseDevolucionDelPersonal(FormatoEquipo.pesos(d.monto, 2), FormatoEquipo.fechaHora24(d.fecha), d.por),
+                        tam = 12.sp,
+                        color = piel.tintaSuave,
+                        maxLineas = 3,
+                        modifier = Modifier.padding(top = Esp.Mini),
+                    )
                 }
                 Row(Modifier.fillMaxWidth().padding(top = Esp.S), horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalAlignment = Alignment.CenterVertically) {
                     if (!estadoAparte) Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado))

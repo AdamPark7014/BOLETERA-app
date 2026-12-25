@@ -93,6 +93,8 @@ struct AdminOrdenFila: Identifiable, Equatable {
     let descuadre: Bool
     let pasarela: String?
     let estadoPago: String?
+    /// Cancelada con el dinero ya devuelto; `nil` en todas las demás.
+    var devolucion: Devolucion? = nil
 
     /// Lo que va como título del renglón: nombre, o correo, o folio.
     var titulo: String {
@@ -158,6 +160,7 @@ extension AdminOrdenFila: Decodable {
         let pago = c.objeto("payment", de: AdminPagoFilaRef.self)
         self.pasarela = pago?.pasarela
         self.estadoPago = pago?.estado
+        self.devolucion = c.objeto("devolucion", de: Devolucion.self)
     }
 }
 
@@ -442,6 +445,8 @@ struct AdminOrdenDetalle: Identifiable, Equatable {
     let pago: AdminPago?
     let partidas: [AdminPartida]
     let reembolsos: [AdminReembolso]
+    /// Cancelada con el dinero ya devuelto; `nil` en todas las demás.
+    var devolucion: Devolucion? = nil
 
     var boletos: [AdminBoleto] {
         var todos: [AdminBoleto] = []
@@ -493,5 +498,6 @@ extension AdminOrdenDetalle: Decodable {
         self.pago = c.objeto("payment", de: AdminPago.self)
         self.partidas = c.lista("items", de: AdminPartida.self)
         self.reembolsos = c.lista("refunds", de: AdminReembolso.self)
+        self.devolucion = c.objeto("devolucion", de: Devolucion.self)
     }
 }

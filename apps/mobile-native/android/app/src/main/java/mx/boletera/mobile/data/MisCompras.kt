@@ -67,6 +67,8 @@ data class Compra(
     val reembolsos: List<ReembolsoDeCompra>,
     val diasDeLiquidacion: Int,
     val diasDeBanco: Int,
+    /** Cancelada con el dinero ya devuelto; al comprador no se le dice quién. */
+    val devolucion: Devolucion? = null,
 ) {
     /** Se puede pedir factura solo de lo ya pagado (el API rechaza el resto). */
     val sePuedeFacturar: Boolean get() = estado == EstadoDeCompra.Pagada
@@ -136,6 +138,7 @@ fun parseCompra(o: JSONObject?): Compra? {
         reembolsos = reembolsos,
         diasDeLiquidacion = o.optInt("settlementBusinessDays", 5).coerceIn(1, 90),
         diasDeBanco = o.optInt("bankBusinessDays", 10).coerceIn(1, 90),
+        devolucion = parseDevolucion(o.optJSONObject("devolucion")),
     )
 }
 

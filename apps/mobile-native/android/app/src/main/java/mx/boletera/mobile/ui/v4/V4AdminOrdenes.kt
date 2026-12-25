@@ -55,6 +55,9 @@ import mx.boletera.mobile.data.OrdenAdmin
 import mx.boletera.mobile.data.SeccionDeOrdenes
 import mx.boletera.mobile.data.etiquetaCanal
 import mx.boletera.mobile.data.etiquetaCortaEstadoOrden
+import mx.boletera.mobile.data.FormatoEquipo
+import mx.boletera.mobile.data.etiquetaDeOrden
+import mx.boletera.mobile.data.fraseDevolucionDelPersonal
 import mx.boletera.mobile.data.etiquetaEstadoOrden
 import mx.boletera.mobile.ui.admin.BuscadorFijo
 import mx.boletera.mobile.ui.admin.DetalleOrden
@@ -437,12 +440,22 @@ private fun V4TarjetaDeOrden(
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                // Todas las órdenes dicen su estado; con el filtro de estado puesto, el chip ya lo dice.
-                val conEstado = !BuscadorFijo.estadoRepetido(estadoYaFiltrado, o.estado)
-                // La frase larga («Cobrado sin boleto…») lleva su propio renglón: al lado dejaría el folio sin lugar.
-                val estadoAparte = conEstado && o.estado == "PENDING_REFUND"
+                // Todas las órdenes dicen su estado; con el filtro de estado puesto, el chip ya lo dice (salvo «dinero devuelto»,
+                // que dice algo más que el filtro).
+                val devuelta = o.devolucion != null
+                val conEstado = devuelta || !BuscadorFijo.estadoRepetido(estadoYaFiltrado, o.estado)
+                // La frase larga lleva su propio renglón: al lado dejaría el folio sin lugar.
+                val estadoAparte = conEstado && (devuelta || o.estado == "PENDING_REFUND")
                 if (estadoAparte) {
-                    V4Insignia(etiquetaEstadoOrden(o.estado), v4TonoDeOrden(o.estado), lineas = 2)
+                    V4Insignia(etiquetaDeOrden(o.estado, o.devolucion), v4TonoDeOrden(o.estado, devuelta), lineas = 2)
+                    Spacer(Modifier.height(4.dp))
+                }
+                o.devolucion?.let { d ->
+                    Text(
+                        fraseDevolucionDelPersonal(FormatoEquipo.pesos(d.monto, 2), FormatoEquipo.fechaHora24(d.fecha), d.por),
+                        color = c.tx2,
+                        style = V4Letra.Meta,
+                    )
                     Spacer(Modifier.height(4.dp))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -52,6 +52,23 @@ enum AdminEtiquetas {
         }
     }
 
+    /// La devolución manda sobre el estado: «Cancelada · dinero devuelto», en neutro como la web.
+    static func etiquetaOrden(_ estado: String?, devolucion: Devolucion?) -> String {
+        devolucion != nil ? Devolucion.etiqueta : estadoOrden(estado)
+    }
+
+    static func tonoOrden(_ estado: String?, devolucion: Devolucion?) -> AdminTono {
+        devolucion != nil ? .neutro : tonoOrden(estado)
+    }
+
+    /// «Devueltos $500.00 el … por …», con los formatos del panel.
+    static func fraseDevolucion(_ d: Devolucion) -> String {
+        Devolucion.fraseDelPersonal(
+            monto: AdminFormato.importe(d.monto, moneda: d.moneda),
+            fecha: AdminFormato.fechaHora(d.fecha) ?? d.fecha,
+            por: d.por)
+    }
+
     static func tonoOrden(_ estado: String?) -> AdminTono {
         switch (estado ?? "").uppercased() {
         case "COMPLETED": return .exito

@@ -294,8 +294,9 @@ internal object BuscadorFijo {
 }
 
 @Composable
-internal fun colorDeEstadoOrden(estado: String): Color {
+internal fun colorDeEstadoOrden(estado: String, devuelta: Boolean = false): Color {
     val piel = LocalPiel.current
+    if (devuelta) return piel.tintaSuave
     return when (estado) {
         "COMPLETED" -> piel.exito
         "PENDING", "PARTIALLY_REFUNDED" -> piel.aviso

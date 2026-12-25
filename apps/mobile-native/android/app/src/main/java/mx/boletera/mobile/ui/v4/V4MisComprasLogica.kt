@@ -5,6 +5,7 @@ import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 import mx.boletera.mobile.data.ArteEvento
+import mx.boletera.mobile.data.CANCELADA_Y_DEVUELTA
 import mx.boletera.mobile.data.Compra
 import mx.boletera.mobile.data.EstadoDeCompra
 import mx.boletera.mobile.data.FormatoEquipo
@@ -13,6 +14,7 @@ import mx.boletera.mobile.data.ZonaDelEvento
 import mx.boletera.mobile.data.agruparIntentos
 import mx.boletera.mobile.data.esVigente
 import mx.boletera.mobile.data.estadoEn
+import mx.boletera.mobile.data.fraseDevolucionDelComprador
 import mx.boletera.mobile.data.optStringOrNull
 import mx.boletera.mobile.data.parseArteEvento
 import mx.boletera.mobile.data.puedeReintentarElPago
@@ -114,7 +116,9 @@ object V4MisComprasLogica {
     fun fila(c: Compra, ahora: Long, intentoAnterior: Boolean = false): V4TextoDeFila {
         val estado = c.estadoEn(ahora)
         val liberadaSinCobro = estado == EstadoDeCompra.Fallida && !c.sigueApartada(ahora)
+        val devuelta = fraseDeDevolucion(c, ahora)
         val motivo = when {
+            devuelta != null -> devuelta
             intentoAnterior -> intentoDel(c.creadaEn, ahora)
             c.evento?.cancelado == true -> "El evento se canceló"
             estado == EstadoDeCompra.Fallida -> "El banco rechazó el pago"
@@ -125,6 +129,7 @@ object V4MisComprasLogica {
                 ?: fechaCorta(c.evento?.inicio, c.evento?.timezone, ahora)
         }
         val (chip, tono) = when {
+            c.devolucion != null -> CANCELADA_Y_DEVUELTA to V4Tono.Neutro
             c.reembolsoQuePideCuenta != null -> "Falta tu cuenta" to V4Tono.Atencion
             liberadaSinCobro -> "No te cobramos" to V4Tono.Neutro
             estado == EstadoDeCompra.Fallida -> "Pago rechazado" to V4Tono.Error
@@ -142,6 +147,11 @@ object V4MisComprasLogica {
             estado = chip,
             tono = tono,
         )
+    }
+
+    /** «Devueltos $X el jue 18 feb por el organizador.»; null si la compra no es una cancelada ya devuelta. */
+    fun fraseDeDevolucion(c: Compra, ahora: Long): String? = c.devolucion?.let {
+        fraseDevolucionDelComprador(precio(it.monto), fechaCorta(it.fecha, null, ahora))
     }
 
     /** «sáb 27 feb»; con el año si es de un año anterior o falta casi un año. Vacío sin fecha. */

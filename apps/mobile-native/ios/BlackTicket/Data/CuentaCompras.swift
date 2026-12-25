@@ -73,6 +73,8 @@ struct Compra: Equatable, Identifiable {
     let reembolsos: [ReembolsoDeCompra]
     let diasDeLiquidacion: Int
     let diasDeBanco: Int
+    /// Cancelada con el dinero ya devuelto; al comprador no se le dice quién.
+    var devolucion: Devolucion? = nil
 
     var id: String { folio }
 
@@ -346,6 +348,10 @@ enum ComprasParser {
             suma + Int(item.numero("quantity") ?? 0)
         }
         let metodo: String? = o.texto("paymentMethod") ?? o.objeto("payment")?.texto("method")
+        let devolucion: Devolucion? = o.objeto("devolucion").flatMap { (d: [String: Any]) -> Devolucion? in
+            guard let monto = d.numero("monto"), let fecha = d.texto("fecha") else { return nil }
+            return Devolucion(monto: monto, moneda: d.texto("moneda") ?? "MXN", fecha: fecha)
+        }
         return Compra(
             folio: folio,
             estadoCrudo: crudo,
@@ -359,7 +365,8 @@ enum ComprasParser {
             evento: evento,
             reembolsos: reembolsos,
             diasDeLiquidacion: min(90, max(1, Int(o.numero("settlementBusinessDays") ?? 5))),
-            diasDeBanco: min(90, max(1, Int(o.numero("bankBusinessDays") ?? 10)))
+            diasDeBanco: min(90, max(1, Int(o.numero("bankBusinessDays") ?? 10))),
+            devolucion: devolucion
         )
     }
 

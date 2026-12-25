@@ -444,8 +444,12 @@ struct V4AdminOrdenTarjeta: View {
     private var importe: String { AdminFormato.importe(fila.esperado, moneda: fila.moneda) }
 
     private var estado: (texto: String, tono: V4TonoChip) {
-        (AdminEtiquetas.estadoOrden(fila.estado), V4AdminLogica.tonoChip(AdminEtiquetas.tonoOrden(fila.estado)))
+        (AdminEtiquetas.etiquetaOrden(fila.estado, devolucion: fila.devolucion),
+         V4AdminLogica.tonoChip(AdminEtiquetas.tonoOrden(fila.estado, devolucion: fila.devolucion)))
     }
+
+    /// Las frases largas («Cobrado sin boleto…», «Cancelada · dinero devuelto») van en su renglón o en dos.
+    private var estadoLargo: Bool { fila.estado == "PENDING_REFUND" || fila.devolucion != nil }
 
     /// Lo que lee VoiceOver y buscan las capturas: «Nombre, $1,200.00, Evento, Estado, 2 boletos, hoy 21:36, Folio».
     private var etiquetaAccesible: String {
@@ -457,6 +461,7 @@ struct V4AdminOrdenTarjeta: View {
         if let reembolsos { partes.append(reembolsos) }
         if let cuando { partes.append(cuando) }
         partes.append("Folio \(fila.folio)")
+        if let devolucion = fila.devolucion { partes.append(AdminEtiquetas.fraseDevolucion(devolucion)) }
         if fila.descuadre { partes.append("El cobro no coincide con lo facturado") }
         return partes.joined(separator: ", ")
     }
@@ -479,6 +484,12 @@ struct V4AdminOrdenTarjeta: View {
                             .multilineTextAlignment(.leading)
                     }
                     meta(c)
+                    if let devolucion = fila.devolucion {
+                        Text(AdminEtiquetas.fraseDevolucion(devolucion))
+                            .font(V4Rol.meta.font)
+                            .foregroundStyle(c.tx2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     if fila.descuadre { descuadre(c) }
                     pie(c)
                         .padding(.top, V4Espacio.s1)
@@ -592,8 +603,8 @@ struct V4AdminOrdenTarjeta: View {
 
     /// El folio en letra de código y el estado, uno al lado del otro (uno debajo del otro con letra muy grande).
     @ViewBuilder private func pie(_ c: V4Colores) -> some View {
-        // La frase larga («Cobrado sin boleto…») va en su renglón: al lado dejaría el folio sin lugar.
-        if tamanoLetra.isAccessibilitySize || fila.estado == "PENDING_REFUND" {
+        // La frase larga va en su renglón: al lado dejaría el folio sin lugar.
+        if tamanoLetra.isAccessibilitySize || estadoLargo {
             VStack(alignment: .leading, spacing: V4Espacio.s2) {
                 folio(c)
                 V4Chip(texto: estado.texto, tono: estado.tono, lineas: 2)
@@ -639,8 +650,12 @@ struct V4AdminOrdenFilaTabla: View {
     private var importe: String { AdminFormato.importe(fila.esperado, moneda: fila.moneda) }
 
     private var estado: (texto: String, tono: V4TonoChip) {
-        (AdminEtiquetas.estadoOrden(fila.estado), V4AdminLogica.tonoChip(AdminEtiquetas.tonoOrden(fila.estado)))
+        (AdminEtiquetas.etiquetaOrden(fila.estado, devolucion: fila.devolucion),
+         V4AdminLogica.tonoChip(AdminEtiquetas.tonoOrden(fila.estado, devolucion: fila.devolucion)))
     }
+
+    /// Las frases largas («Cobrado sin boleto…», «Cancelada · dinero devuelto») van en su renglón o en dos.
+    private var estadoLargo: Bool { fila.estado == "PENDING_REFUND" || fila.devolucion != nil }
 
     /// «App · hoy 21:36 · 2 boletos»: lo que no se sabe se calla.
     private var detalleDelCanal: String {
@@ -658,6 +673,7 @@ struct V4AdminOrdenFilaTabla: View {
         partes.append(estado.texto)
         if !detalleDelCanal.isEmpty { partes.append(detalleDelCanal) }
         partes.append("Folio \(fila.folio)")
+        if let devolucion = fila.devolucion { partes.append(AdminEtiquetas.fraseDevolucion(devolucion)) }
         if fila.descuadre { partes.append("El cobro no coincide con lo facturado") }
         return partes.joined(separator: ", ")
     }
@@ -726,8 +742,16 @@ struct V4AdminOrdenFilaTabla: View {
                             .foregroundStyle(c.tx)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                        V4Chip(texto: estado.texto, tono: estado.tono, lineas: fila.estado == "PENDING_REFUND" ? 2 : 1)
-                            .frame(maxWidth: fila.estado == "PENDING_REFUND" ? 180 : nil, alignment: .trailing)
+                        V4Chip(texto: estado.texto, tono: estado.tono, lineas: estadoLargo ? 2 : 1)
+                            .frame(maxWidth: estadoLargo ? 180 : nil, alignment: .trailing)
+                        if let devolucion = fila.devolucion {
+                            Text(AdminEtiquetas.fraseDevolucion(devolucion))
+                                .font(V4Rol.meta.font)
+                                .foregroundStyle(c.tx3)
+                                .multilineTextAlignment(.trailing)
+                                .frame(maxWidth: 220, alignment: .trailing)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 .padding(.horizontal, V4Espacio.s4)

@@ -192,6 +192,8 @@ data class OrdenAdmin(
     val reembolsos: Int,
     /** El API marca los correos de relleno de taquilla (`syntheticEmail`): no hay a quién escribirle. */
     val correoDeRelleno: Boolean = false,
+    /** Cancelada con el dinero ya devuelto; null en todas las demás. */
+    val devolucion: Devolucion? = null,
 ) {
     /** ¿El correo no es de una persona? Lo dice el API; con un servidor viejo se deduce del dominio. */
     val sinCorreoReal: Boolean
@@ -258,6 +260,8 @@ data class OrdenDetalle(
     val cobrado: Double? = null,
     /** Reembolsos pedidos que siguen abiertos (pendientes de cerrar o en disputa): ya están en camino, no se pueden volver a pedir. */
     val reembolsosAbiertos: List<ReembolsoDeOrden> = emptyList(),
+    /** Cancelada con el dinero ya devuelto; null en todas las demás. */
+    val devolucion: Devolucion? = null,
 ) {
     /**
      * Lo que todavía se puede devolver: lo cobrado menos lo ya devuelto y lo que está en camino. Una orden sin cobro registrado
@@ -597,6 +601,7 @@ internal fun parsePaginaOrdenes(raw: String): PaginaOrdenes {
             total = o.optString("expectedAmount").toDoubleOrNull() ?: o.optDouble("total", 0.0),
             reembolsos = o.optInt("refundCount"),
             correoDeRelleno = o.optBoolean("syntheticEmail", false),
+            devolucion = parseDevolucion(o.optJSONObject("devolucion")),
         )
     }
     return PaginaOrdenes(filas, siguiente, hayMas, aplicados)
@@ -687,5 +692,6 @@ internal fun parseOrdenDetalle(raw: String): OrdenDetalle {
         reembolsado = reembolsado,
         cobrado = o.optJSONObject("payment")?.optString("amount")?.toDoubleOrNull(),
         reembolsosAbiertos = abiertos,
+        devolucion = parseDevolucion(o.optJSONObject("devolucion")),
     )
 }

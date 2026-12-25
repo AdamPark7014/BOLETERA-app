@@ -298,8 +298,16 @@ struct NegCompradorHoja: View {
                 Text(AdminFormato.importe(o.esperado, moneda: o.moneda)).btRol(BtLetra.bodyStrong).foregroundStyle(piel.bt.text1)
             }
             HStack(spacing: Esp.s) {
-                NegEtiqueta(texto: AdminEtiquetas.estadoOrden(o.estado), tono: NegTonos.deOrden(o.estado))
+                NegEtiqueta(
+                    texto: AdminEtiquetas.etiquetaOrden(o.estado, devolucion: o.devolucion),
+                    tono: o.devolucion != nil ? .neutro : NegTonos.deOrden(o.estado))
                 Text(detalleDeOrden(o)).btRol(BtLetra.caption).foregroundStyle(piel.bt.text2).lineLimit(2)
+            }
+            if let devolucion = o.devolucion {
+                Text(AdminEtiquetas.fraseDevolucion(devolucion))
+                    .btRol(BtLetra.caption)
+                    .foregroundStyle(piel.bt.text2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .accessibilityElement(children: .combine)

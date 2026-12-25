@@ -81,6 +81,7 @@ import mx.boletera.mobile.data.clabeValida
 import mx.boletera.mobile.data.detalleSinRepetirTitulo
 import mx.boletera.mobile.data.estadoEn
 import mx.boletera.mobile.data.medioDeReembolso
+import mx.boletera.mobile.data.CANCELADA_Y_DEVUELTA
 import mx.boletera.mobile.data.parseCompras
 import mx.boletera.mobile.data.puedeReintentarElPago
 import mx.boletera.mobile.data.rfcValido
@@ -377,8 +378,8 @@ private fun V4FilaDeCompra(compra: Compra, extra: V4ExtraDeCompra?, ahora: Long,
     val texto = V4MisComprasLogica.fila(compra, ahora, intentoAnterior)
     val (fondo, tinta) = colorDeTono(texto.tono)
     val titulo = compra.evento?.titulo?.ifBlank { null } ?: "Compra ${compra.folio}"
-    // Con letra grande la cifra y el estado no caben a la derecha: bajan con el texto y nada se corta.
-    val apilada = LocalDensity.current.fontScale >= 1.3f
+    // Con letra grande o un estado largo («Cancelada · dinero devuelto») no caben a la derecha: bajan con el texto y nada se corta.
+    val apilada = LocalDensity.current.fontScale >= 1.3f || compra.devolucion != null
     val cifra: @Composable () -> Unit = {
         Text(precio(texto.importe), color = c.tx, style = V4Letra.CifraTexto, maxLines = 1, softWrap = false)
     }
@@ -472,8 +473,13 @@ private fun V4DetalleDeCompra(
                 ) {
                     V4Icono(glifoDeEstado(estado), tinta, tam = 18.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text(titularDeEstado(estado), color = tinta, style = V4Letra.LabelStrong)
+                    Text(
+                        if (compra.devolucion != null) CANCELADA_Y_DEVUELTA else titularDeEstado(estado),
+                        color = tinta,
+                        style = V4Letra.LabelStrong,
+                    )
                 }
+                V4MisComprasLogica.fraseDeDevolucion(compra, ahora)?.let { Text(it, color = c.tx, style = V4Letra.Body) }
                 if (estado == EstadoDeCompra.Vencida || (estado == EstadoDeCompra.Fallida && !compra.sigueApartada(ahora))) {
                     Text(
                         // «No te cobramos nada» solo si el servidor dice FAILED; «vencida» se deduce con el reloj del teléfono y no lo confirma.

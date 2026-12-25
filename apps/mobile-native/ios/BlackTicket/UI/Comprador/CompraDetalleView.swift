@@ -116,6 +116,12 @@ struct CompraDetalleView: View {
             if estado != .pagada {
                 V4CuentaInsignia(insignia: CuentaMaqueta.insignia(compra, ahora: ahora))
             }
+            if let devuelta = CuentaMaqueta.fraseDeDevolucion(compra, ahora: ahora) {
+                Text(devuelta)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if estado == .vencida || (estado == .fallida && !compra.sigueApartada(ahora: ahora)) {
                 Text(Compra.avisoDeTiempoAgotado(estado: estado))
                     .font(V4Rol.etiqueta.font)

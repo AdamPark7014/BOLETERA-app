@@ -41,7 +41,8 @@ import mx.boletera.mobile.data.mensajeDeOrdenCancelada
 import mx.boletera.mobile.data.puedeCancelarOrden
 import mx.boletera.mobile.data.etiquetaCanal
 import mx.boletera.mobile.data.etiquetaEstadoBoleto
-import mx.boletera.mobile.data.etiquetaEstadoOrden
+import mx.boletera.mobile.data.etiquetaDeOrden
+import mx.boletera.mobile.data.fraseDevolucionDelPersonal
 import mx.boletera.mobile.data.etiquetaMetodoPago
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ConfirmacionBT
@@ -192,7 +193,15 @@ internal fun DetalleOrden(
                     Carta {
                         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Texto("Estado", color = piel.tintaSuave)
-                            Etiquetita(etiquetaEstadoOrden(d.estado), colorDeEstadoOrden(d.estado), Modifier.padding(start = Esp.S), lineas = 2)
+                            Etiquetita(etiquetaDeOrden(d.estado, d.devolucion), colorDeEstadoOrden(d.estado, d.devolucion != null), Modifier.padding(start = Esp.S), lineas = 2)
+                        }
+                        d.devolucion?.let { dev ->
+                            Texto(
+                                fraseDevolucionDelPersonal(FormatoEquipo.pesos(dev.monto, 2), FormatoEquipo.fechaHora24(dev.fecha), dev.por),
+                                tam = 14.sp,
+                                color = piel.tintaSuave,
+                                maxLineas = 3,
+                            )
                         }
                         FilaDato("Fecha", FormatoEquipo.fechaHora24(d.creada).ifBlank { "Sin dato" })
                         FilaDato("Método de pago", etiquetaMetodoPago(d.metodo))
