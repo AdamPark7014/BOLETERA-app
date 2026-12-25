@@ -34,6 +34,7 @@ import {
 } from '@boletera/payments';
 import { PaymentGatewayService } from './payment-gateway.service';
 import { generateTicketCode } from '@boletera/crypto';
+import { liberarBoletos } from '../../common/liberar-boleto';
 import { AuditService } from '../../common/audit.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { fueCambioDeBoletos, isMixedPayment, paymentSplit } from '../../common/payment-parts';
@@ -2395,23 +2396,13 @@ export class PaymentService {
       });
 
       for (const item of items) {
-        const released = await tx.ticket.updateMany({
-          where: { orderItemId: item.id },
-          data: {
-            status: TicketStatus.AVAILABLE,
-            orderItemId: null,
-            buyerName: null,
-            buyerEmail: null,
-            checkedInAt: null,
-            usedAt: null,
-          },
-        });
-        if (released.count === 0) continue;
+        const released = await liberarBoletos(tx, { orderItemId: item.id });
+        if (released === 0) continue;
         await tx.offer.update({
           where: { id: item.offerId },
           data: {
-            soldQuantity: { decrement: released.count },
-            remainingQuantity: { increment: released.count },
+            soldQuantity: { decrement: released },
+            remainingQuantity: { increment: released },
           },
         });
       }
