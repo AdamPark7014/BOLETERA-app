@@ -445,6 +445,19 @@ export class EventDatesService {
             : 'Ya hay compras para esta fecha. Usa «Reprogramar» para moverla y avisar a los compradores.'
         );
       }
+      if (changesVenue) {
+        // Cambiar de recinto borra el plano de la fecha: lo que alguien bloqueó no se va con él.
+        const blocked = await this.prisma.ticket.count({
+          where: { eventId: event.id, status: TicketStatus.BLOCKED },
+        });
+        if (blocked) {
+          throw new ConflictException(
+            `Esta fecha tiene ${blocked === 1 ? '1 lugar bloqueado' : `${blocked} lugares bloqueados`} y el otro ` +
+              'recinto tiene otros asientos. Desbloquéalos en Inventario y cambia el recinto enseguida: al ' +
+              'desbloquear vuelven a la venta.'
+          );
+        }
+      }
       if (!patch.force) {
         const clash = await this.venueClash(venue, startsAt, event.durationMinutes, event.id);
         if (clash) throw new ConflictException(clash);
@@ -544,7 +557,15 @@ export class EventDatesService {
         });
         if (orders || taken)
           throw new ConflictException('Alguien acaba de apartar boletos de esta fecha.');
-        await tx.ticket.deleteMany({ where: { eventId: event.id } });
+        // Solo se van los libres. Si en medio alguien bloqueó o apartó uno, sigue aquí y todo el cambio se deshace.
+        await tx.ticket.deleteMany({
+          where: { eventId: event.id, status: TicketStatus.AVAILABLE },
+        });
+        if (await tx.ticket.count({ where: { eventId: event.id } })) {
+          throw new ConflictException(
+            'Alguien acaba de bloquear o apartar lugares de esta fecha. Revísalo y vuelve a intentar.'
+          );
+        }
         await tx.eventSeatMap.deleteMany({ where: { eventId: event.id } });
       }
       await tx.event.update({ where: { id: event.id }, data });
