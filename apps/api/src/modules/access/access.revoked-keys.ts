@@ -9,9 +9,12 @@ import { createHmac, timingSafeEqual } from 'crypto';
 
 /** Tope de seguridad: viajan todas las versiones anteriores, pasar el boleto muchas veces no revive la primera. */
 const REVOKED_KEYS_MAX = 200;
-/** Ventanas de 15 s que se miran alrededor del escaneo: una hora hacia atrás (capturas) y dos minutos adelante. */
-export const REVOKED_WINDOWS_BACK = 240;
-export const REVOKED_WINDOWS_AHEAD = 8;
+/**
+ * Ventanas de 15 s que valen como prueba del titular al sincronizar: un día hacia atrás (su captura es suya: esa clave
+ * solo la tiene él) y dos minutos adelante por el reloj del escáner.
+ */
+const HOLDER_WINDOWS_BACK = 5760;
+const HOLDER_WINDOWS_AHEAD = 8;
 
 export function revokedKeysFor(
   ticketId: string,
@@ -27,27 +30,26 @@ export function revokedKeysFor(
   return keys;
 }
 
-/** ¿La firma del QR (`v2.<hex>`) se hizo con una de esas claves cerca de esa hora? */
-export function signedWithRevokedKey(
+/** ¿La firma del QR (`v2.<hex>`) es de esa versión de la clave del boleto, de ese día? */
+export function signedByEpoch(
   ticketId: string,
   eventId: string,
   signature: string,
-  keys: string[],
+  secret: string,
+  keyEpoch: number,
   at: Date
 ): boolean {
   const given = Buffer.from(signature.startsWith('v2.') ? signature.slice(3) : signature, 'utf8');
-  if (given.length !== 32 || keys.length === 0) return false;
+  if (given.length !== 32) return false;
+  const key = Buffer.from(deriveTicketKeyHex(ticketId, eventId, secret, keyEpoch), 'hex');
   const center = Math.floor(at.getTime() / (QR_ROTATION_SECONDS * 1000));
-  let matched = false;
-  for (const hex of keys) {
-    const key = Buffer.from(hex, 'hex');
-    for (let w = center - REVOKED_WINDOWS_BACK; w <= center + REVOKED_WINDOWS_AHEAD; w += 1) {
-      const expected = createHmac('sha256', key)
-        .update(`v2:${ticketId}:${eventId}:${w}`)
-        .digest('hex')
-        .slice(0, 32);
-      matched = timingSafeEqual(given, Buffer.from(expected, 'utf8')) || matched;
-    }
+  // De la más nueva hacia atrás: casi siempre acierta en las primeras.
+  for (let w = center + HOLDER_WINDOWS_AHEAD; w >= center - HOLDER_WINDOWS_BACK; w -= 1) {
+    const expected = createHmac('sha256', key)
+      .update(`v2:${ticketId}:${eventId}:${w}`)
+      .digest('hex')
+      .slice(0, 32);
+    if (timingSafeEqual(given, Buffer.from(expected, 'utf8'))) return true;
   }
-  return matched;
+  return false;
 }

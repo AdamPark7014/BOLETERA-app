@@ -18,7 +18,7 @@ import { AuditService } from '../../common/audit.service';
 import { ticketTypeLabel } from '../../common/buyer-types';
 import { requireTicketQrSecret } from '../auth/jwt-secret';
 import { accountEmail, HOLDER_ORDER_SELECT, holderOf, isMine } from '../../common/ticket-holder';
-import { revokedKeysFor, signedWithRevokedKey } from './access.revoked-keys';
+import { revokedKeysFor, signedByEpoch } from './access.revoked-keys';
 import { doorNamesMatch } from './access.names';
 import { MANIFEST_KEY_ROLES, isEventDay, keysExpireAt } from './access.manifest-keys';
 import {
@@ -776,9 +776,10 @@ export class AccessService {
         continue;
       }
 
-      // Un escáner con la lista vieja dejó pasar el QR de quien ya no tiene el boleto: queda anotado y NO quema el
-      // boleto de quien lo recibió.
-      if (await this.signedByFormerHolder(ticket, scan.signature, scannedAt)) {
+      // De un boleto que ya cambió de manos, la entrada solo la gasta quien lo tenía a esa hora. Sin la firma de su QR
+      // (captura vieja de quien lo dio, escáner sin actualizar que no la manda) queda anotado y NO quema el boleto de
+      // quien lo recibió.
+      if (mode === 'ENTRY' && (await this.lacksHolderProof(ticket, scan.signature, scannedAt))) {
         await this.recordScan(ticketId, context, false, 'Transferred ticket (old QR)', scannedAt);
         rejected.push({ ticketId, reason: 'TICKET_TRANSFERRED' });
         continue;
@@ -1176,25 +1177,16 @@ export class AccessService {
   }
 
   /**
-   * ¿El QR leído sin red ya no era del titular a la hora del escaneo? Se descuentan los regalos y ventas POSTERIORES:
-   * quien entró antes de regalar el boleto sí entró, y esa entrada se anota.
+   * ¿A esa hora el boleto ya había cambiado de manos y la firma que llega no es la de quien lo tenía? Lo que se pasó
+   * DESPUÉS del escaneo no cuenta: quien entró antes de regalarlo sí entró.
    */
-  private async signedByFormerHolder(
+  private async lacksHolderProof(
     ticket: { id: string; eventId: string; keyEpoch?: number | null },
     signature: unknown,
     scannedAt: Date
   ): Promise<boolean> {
     const epoch = ticket.keyEpoch ?? 0;
-    if (!epoch || typeof signature !== 'string' || signature.length > 64) return false;
-    const signedBefore = (current: number) =>
-      signedWithRevokedKey(
-        ticket.id,
-        ticket.eventId,
-        signature,
-        revokedKeysFor(ticket.id, ticket.eventId, requireTicketQrSecret(), current),
-        scannedAt
-      );
-    if (!signedBefore(epoch)) return false;
+    if (!epoch) return false;
     const [transfers, resales] = await Promise.all([
       this.prisma.ticketTransfer.count({
         where: { ticketId: ticket.id, status: 'ACCEPTED', acceptedAt: { gt: scannedAt } },
@@ -1203,7 +1195,11 @@ export class AccessService {
         where: { ticketId: ticket.id, soldAt: { gt: scannedAt } },
       }),
     ]);
-    return signedBefore(Math.max(0, epoch - transfers - resales));
+    const then = Math.max(0, epoch - transfers - resales);
+    if (!then) return false;
+    if (typeof signature !== 'string' || signature.length > 64) return true;
+    const secret = requireTicketQrSecret();
+    return !signedByEpoch(ticket.id, ticket.eventId, signature, secret, then, scannedAt);
   }
 
   private async recordScan(

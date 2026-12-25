@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { createHmac } from 'crypto';
 import { buildQrPayload, deriveTicketKeyHex, signTicketPayload } from '@boletera/crypto';
 import { AccessService } from '../access/access.service';
 import { OrdersService } from '../orders/orders.service';
@@ -242,6 +243,13 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
   }
 
   const ticketRow = (id: string) => prisma.ticket.findUniqueOrThrow({ where: { id } });
+  /** La firma que mostraba el teléfono a esa hora (una captura vieja). */
+  const signedAt = (ticketId: string, eventId: string, epoch: number, ms: number) =>
+    'v2.' +
+    createHmac('sha256', Buffer.from(deriveTicketKeyHex(ticketId, eventId, SECRET(), epoch), 'hex'))
+      .update(`v2:${ticketId}:${eventId}:${Math.floor(ms / 15_000)}`)
+      .digest('hex')
+      .slice(0, 32);
   const me = (user: Person) => ({ userId: user.id, email: user.email });
   const gate = (s: Seed) => ({
     scannedBy: 'puerta-prueba',
@@ -290,13 +298,24 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
     const seen = await everythingSeenBy(ana, order.publicId);
     expect(seen).not.toContain(now.code);
     expect(seen).not.toContain(deriveTicketKeyHex(ticket.id, s.event.id, SECRET(), 1));
+    // Tampoco quién lo tiene ahora: ni con su sesión ni con el enlace del correo.
+    const link = await orders.mintShareLink(order.id);
+    for (const requester of [me(ana), { accessToken: link.accessToken }]) {
+      const detail = await orders.getForRequester(order.publicId, requester);
+      const gone = detail.items[0].tickets[0] as Record<string, unknown>;
+      expect(gone).toMatchObject({ code: null, transferred: true });
+      expect(gone.buyerEmail).toBeNull();
+      expect(gone.buyerName).toBeNull();
+      expect(JSON.stringify(detail)).not.toContain(beto.email);
+    }
     const sent = (await transfers.listByUser(ana.id)).sent[0].ticket as Record<string, unknown>;
     expect(sent).toMatchObject({ code: null, transferred: true });
     const listed = (await orders.listForUser(ana.id))[0].items[0].tickets[0] as Record<
       string,
       unknown
     >;
-    expect(listed).toMatchObject({ code: null, transferred: true });
+    expect(listed).toMatchObject({ code: null, transferred: true, buyerName: null });
+    expect(listed.buyerEmail).toBeUndefined();
     expect(
       await statusOf(() =>
         access.getQrForTicket(ticket.id, { sub: ana.id, email: ana.email, role: 'CUSTOMER' })
@@ -491,6 +510,46 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
       ],
     });
     expect(stale.rejected).toEqual([{ ticketId: ticket.id, reason: 'TICKET_TRANSFERRED' }]);
+  });
+
+  it('sin red, un boleto regalado solo lo quema la firma de su dueño de ese momento', async () => {
+    const s = await seedEvent();
+    const ana = await person('ana');
+    const beto = await person('beto');
+    const { ticket } = await purchase(s, ana);
+    // La captura que Ana guardó dos horas antes de regalarlo, un escáner sin firma y una inventada.
+    const capture = signedAt(ticket.id, s.event.id, 0, Date.now() - 2 * 3_600_000);
+    await give(ticket.id, ana, beto);
+    for (const signature of [capture, undefined, `v2.${'0'.repeat(32)}`]) {
+      const synced = await access.syncOfflineScans({
+        ...gate(s),
+        scans: [
+          {
+            ticketId: ticket.id,
+            scannedAt: new Date().toISOString(),
+            mode: 'ENTRY',
+            signature,
+          } as never,
+        ],
+      });
+      expect(synced.accepted).toEqual([]);
+      expect(synced.rejected).toEqual([{ ticketId: ticket.id, reason: 'TICKET_TRANSFERRED' }]);
+    }
+    expect((await ticketRow(ticket.id)).status).toBe('SOLD');
+
+    // Quien lo recibió sí entra, aunque enseñe una captura de hace horas (solo él puede tener la firma de hoy).
+    const own = await access.syncOfflineScans({
+      ...gate(s),
+      scans: [
+        {
+          ticketId: ticket.id,
+          scannedAt: new Date().toISOString(),
+          mode: 'ENTRY',
+          signature: signedAt(ticket.id, s.event.id, 1, Date.now() - 2 * 3_600_000),
+        } as never,
+      ],
+    });
+    expect(own.accepted).toHaveLength(1);
   });
 
   it('volver a mandar los boletos no le entrega a quien regaló uno su código nuevo', async () => {

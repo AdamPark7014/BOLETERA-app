@@ -2287,7 +2287,8 @@ export class OrdersService {
           ? deviceVerified
             ? t
             : { ...t, code: null }
-          : { ...t, code: null, transferred: true }
+          : // Ni el código ni de quién es ahora.
+            { ...t, code: null, buyerName: null, buyerEmail: null, transferred: true }
       ),
     }));
     const policies = await this.deadlineDaysByOrg([order.organizationId]);
@@ -2728,7 +2729,7 @@ export class OrdersService {
         tickets: item.tickets.map(({ buyerEmail, ...ticket }) =>
           isMine(me, holders.get(ticket.id), buyerEmail, order.buyerEmail)
             ? ticket
-            : { ...ticket, code: null, transferred: true }
+            : { ...ticket, code: null, buyerName: null, transferred: true }
         ),
       })),
       refunds: order.refunds.map(toBuyerRefund),
