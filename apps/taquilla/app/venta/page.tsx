@@ -481,25 +481,38 @@ function VentaFlow() {
     return () => clearInterval(id);
   }, [holdExpiresAt, showToast]);
 
+  // Un soltado a la vez: quien llegue mientras tanto espera la misma respuesta.
+  const soltandoRef = useRef<Promise<boolean> | null>(null);
+  const unSoltado = useCallback((pedido: () => Promise<boolean>) => {
+    soltandoRef.current ??= pedido().finally(() => {
+      soltandoRef.current = null;
+    });
+    return soltandoRef.current;
+  }, []);
+
   const releaseHolds = useCallback(
-    async (alFallar?: string) => {
+    (alFallar?: string) => {
       const ids = holdRef.current;
-      if (!ids.length) return true;
-      if (!(await devolverLugares(ids, alFallar))) return false;
-      // Solo se limpia lo devuelto: mientras llegaba la respuesta pudo apartarse otra cosa.
-      if (holdRef.current === ids) {
-        holdRef.current = [];
-        setHoldIds([]);
-        setHoldExpiresAt(null);
-      }
-      return true;
+      if (!ids.length) return Promise.resolve(true);
+      return unSoltado(async () => {
+        if (!(await devolverLugares(ids, alFallar))) return false;
+        // Solo se limpia lo devuelto: mientras llegaba la respuesta pudo apartarse otra cosa.
+        if (holdRef.current === ids) {
+          holdRef.current = [];
+          setHoldIds([]);
+          setHoldExpiresAt(null);
+        }
+        return true;
+      });
     },
-    [devolverLugares]
+    [devolverLugares, unSoltado]
   );
 
   /** Un cambio de la venta que deja lugares fuera: primero se devuelven; si no se puede, la venta queda como estaba. */
   const alQuitar = useCallback(
     (cambio: () => void) => {
+      // Mientras se aparta o se suelta, otro toque cambiaría la venta a espaldas de lo apartado.
+      if (apartandoRef.current || soltandoRef.current) return;
       if (!holdRef.current.length) cambio();
       else void releaseHolds().then((ok) => (ok ? cambio() : undefined));
     },
@@ -831,6 +844,10 @@ function VentaFlow() {
       setPromoCode('');
       setDiscountUnlocked(false);
       setReleaseAsk(false);
+      // La venta terminó: sus apartados no pasan a la siguiente.
+      holdRef.current = [];
+      setHoldIds([]);
+      setHoldExpiresAt(null);
       setMethod(compMode ? 'COMP' : 'CASH');
       setQuote(null);
       setRetryNotice(null);
@@ -1089,6 +1106,18 @@ function VentaFlow() {
         }
       }
 
+      // Antes de pasar la tarjeta: lo apartado es lo que se cobra (el servidor tampoco lo vende si no coincide).
+      const deLaVenta = seatMode ? selectedSeats.length : qty;
+      const yaEnviado = intento.sinRespuesta || intento.terminalCobrada;
+      if (holds.length && holds.length !== deLaVenta && !yaEnviado) {
+        void releaseHolds();
+        showToast(
+          'Los lugares apartados no eran los de la venta. No se cobró: revísalos y vuelve a cobrar.',
+          7000
+        );
+        return;
+      }
+
       if (needsCard) {
         // Hueco del pinpad: el flujo real lo cierra el integrador de Banorte.
         await new Promise((r) => setTimeout(r, 800));
@@ -1303,6 +1332,8 @@ function VentaFlow() {
           };
           await enqueueSale(payload);
           // Guardada en la cola con su misma clave: la venta de esta pantalla terminó.
+          // Al subirla se apartan sus lugares de nuevo: se intentan soltar; sin red, vencen solos.
+          void releasePosHolds(holdRef.current).catch(() => undefined);
           fijarIntento(null);
           clearSaleDraft();
           showToast(
@@ -1448,11 +1479,20 @@ function VentaFlow() {
     const ids = holdRef.current;
     const last = ids[ids.length - 1];
     setReleaseAsk(false);
-    if (!last) return;
-    if (!(await devolverLugares([last]))) return;
-    setHoldIds(ids.slice(0, -1));
-    if (ids.length === 1) setHoldExpiresAt(null);
-  }, [devolverLugares]);
+    if (!last || soltandoRef.current) return;
+    if (!(await unSoltado(() => devolverLugares([last])))) return;
+    // La venta queda con lo que sigue apartado: si no, se cobraría también lo soltado.
+    const quedan = ids.slice(0, -1);
+    holdRef.current = quedan;
+    setHoldIds(quedan);
+    setSelectedSeats((prev) => prev.slice(0, quedan.length));
+    setAsignadas((prev) => prev.slice(0, quedan.length));
+    if (!quedan.length) setHoldExpiresAt(null);
+    else if (!seatMode && offer) {
+      previaClave.current = `${offer.id}:${quedan.length}:a`;
+      setQty(quedan.length);
+    }
+  }, [devolverLugares, unSoltado, seatMode, offer]);
 
   const hotkeys = useMemo<Hotkey[]>(() => {
     // Con un diálogo encima (PIN, «El total cambió», confirmar el cobro) las teclas son suyas, no de la venta.
@@ -1750,7 +1790,8 @@ function VentaFlow() {
   }, [stage]);
 
   async function reserveSelection() {
-    if (!offer || !selectedSeats.length) return;
+    if (!offer || !selectedSeats.length || apartandoRef.current) return;
+    apartandoRef.current = true;
     try {
       const { sessionId } = requirePosSession();
       const hold = await createPosHold({
@@ -1767,6 +1808,8 @@ function VentaFlow() {
       showToast(
         err instanceof NoShiftError ? err.message : friendlyError(err, 'No se pudieron apartar')
       );
+    } finally {
+      apartandoRef.current = false;
     }
   }
 
@@ -2007,7 +2050,8 @@ function VentaFlow() {
       setAvisoLugares(null);
       return;
     }
-    if (confirmando || loading || enCursoRef.current || totalAsk || apartandoRef.current) return;
+    if (confirmando || loading || enCursoRef.current || totalAsk) return;
+    if (apartandoRef.current || soltandoRef.current) return;
     if (!eventId || !offer || typeError || !canCharge) {
       if (method === 'COMP' && !managerPin && inSale && ticketCount >= 1) setPendingAuth('COMP');
       else showToast(typeError ?? chargeReason ?? 'Selecciona evento y zona');

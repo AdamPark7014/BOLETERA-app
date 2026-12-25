@@ -274,4 +274,41 @@ test.describe(() => {
       page.getByRole('status').filter({ hasText: 'siguen apartados hasta que venzan' })
     ).toBeVisible();
   });
+
+  test('«Soltar apartado» deja la venta con lo que sigue apartado, no con lo soltado', async ({
+    page,
+  }) => {
+    await entrar(page);
+    await page.goto(`${TAQUILLA_URL}/venta?eventId=${eventId}`);
+    const mas = page.getByRole('button', { name: 'Un boleto más' });
+    await expect(mas).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(1500);
+    await mas.tap();
+    const cantidad = page.getByRole('group', { name: 'Cuántos boletos' }).locator('output');
+    await expect(page.locator('[data-apartado]')).toHaveCount(1, { timeout: 30_000 });
+    await expect(cantidad).toHaveText('2');
+
+    const apartados: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().includes('/inventory/staff/holds'))
+        apartados.push(r.url());
+    });
+    await page.keyboard.press('Escape');
+    const soltado = page.waitForResponse('**/taquilla/holds/release');
+    const soltar = page.getByRole('button', { name: /Soltar apartado/ }).filter({ visible: true });
+    await soltar.first().tap();
+    // En teléfono el botón de la barra abre la hoja de cobro, con su propio botón.
+    const deLaHoja = page.locator('[data-hoja] button').filter({ hasText: 'Soltar apartado' });
+    if (await deLaHoja.count()) {
+      await page.waitForTimeout(600);
+      await deLaHoja.first().tap();
+    }
+    const respuesta = await soltado;
+    expect(respuesta.ok()).toBe(true);
+    expect((respuesta.request().postDataJSON() as { holdIds: string[] }).holdIds).toHaveLength(1);
+    // Antes la venta seguía en 2: se cobraban 2 y salía 1.
+    await expect(cantidad).toHaveText('1');
+    await page.waitForTimeout(1500);
+    expect(apartados, 'no se aparta otra vez a espaldas del cajero').toEqual([]);
+  });
 });
