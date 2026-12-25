@@ -1091,7 +1091,8 @@ private fun V4PagoTotales(
                     Text("Total a pagar", color = c.tx, style = V4Letra.Strong)
                     Text("Incluye cargos e IVA", color = c.tx2, style = V4Letra.Meta)
                 }
-                V4CifraQueCabe(precio(total), if (cotizando) c.tx2 else c.tx, Modifier.align(Alignment.CenterVertically))
+                // Mientras recalcula no se enseña el total de antes: puede ser el de otra forma de pago.
+                V4CifraQueCabe(if (cotizando) "—" else precio(total), if (cotizando) c.tx2 else c.tx, Modifier.align(Alignment.CenterVertically))
             }
             val falla = fraseSegura(errorCotizacion, "calcular el total")
             if (falla != null) {

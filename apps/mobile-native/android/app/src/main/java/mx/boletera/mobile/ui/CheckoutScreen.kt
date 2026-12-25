@@ -206,18 +206,18 @@ fun CheckoutScreen(
                 EnlaceDeAccion(if (verDesglose) "Ocultar desglose" else "Ver desglose") { verDesglose = !verDesglose }
             }
             if (grande) {
-                Text(precio(estimatedTotal), color = bt.text1, style = BtLetra.Money.estilo, maxLines = 1)
+                Text(if (cotizando) "—" else precio(estimatedTotal), color = bt.text1, style = BtLetra.Money.estilo, maxLines = 1)
                 enlace()
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(precio(estimatedTotal), color = bt.text1, style = BtLetra.Money.estilo, maxLines = 1, modifier = Modifier.weight(1f))
+                    Text(if (cotizando) "—" else precio(estimatedTotal), color = bt.text1, style = BtLetra.Money.estilo, maxLines = 1, modifier = Modifier.weight(1f))
                     enlace()
                 }
             }
         }
         if (verDesglose) {
             Column(Modifier.fillMaxWidth().padding(top = Esp.S), verticalArrangement = Arrangement.spacedBy(Esp.Mini + 2.dp)) {
-                if (cotizacion == null) {
+                if (cotizacion == null || cotizando) {
                     Text("El desglose aparece cuando termina de calcularse el total.", color = bt.text2, style = BtLetra.Callout.estilo)
                 } else {
                     LineaDeDesglose("Boletos", precio(cotizacion.subtotal))
