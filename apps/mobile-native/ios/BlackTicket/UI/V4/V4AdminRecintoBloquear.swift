@@ -168,6 +168,9 @@ struct V4RecMapaDeLugares: View {
     var zoomMas = 0
     var zoomMenos = 0
     var verTodoMarca = 0
+    /// Cuando la zona es ancha y baja, encuadrada a lo ancho ocupa una franja: aquí se avisa qué alto necesita el marco para que no
+    /// le sobre un mar de puntos arriba y abajo. `nil` = la zona llena el alto disponible (que el marco lo use todo).
+    var alAjustar: ((CGFloat?) -> Void)? = nil
 
     @State private var listos: V4RecLugaresListos?
     @State private var escala: CGFloat = 1
@@ -230,7 +233,11 @@ struct V4RecMapaDeLugares: View {
         // Los controles de zoom flotan a la derecha: se les deja su columna para que ningún lugar quede debajo.
         let disponibleAncho = max(tam.width - Self.riel - 16 - V4RecControlesZoom.reserva, 40)
         let disponibleAlto = max(tam.height - 24, 40)
-        let e = min(disponibleAncho / max(caja.width, 0.01), disponibleAlto / max(caja.height, 0.01))
+        let eAncho: CGFloat = disponibleAncho / max(caja.width, 0.01)
+        let eAlto: CGFloat = disponibleAlto / max(caja.height, 0.01)
+        let e = min(eAncho, eAlto)
+        // Limitada por el ancho: el mapa sobra de alto. Se pide un marco que apenas lo rodee (con aire para respirar).
+        alAjustar?(eAncho <= eAlto ? caja.height * e + 40 : nil)
         let nuevo = CGPoint(
             x: Self.riel + (disponibleAncho + 16 - caja.width * e) / 2 - caja.minX * e,
             y: (tam.height - caja.height * e) / 2 - caja.minY * e)
@@ -399,6 +406,8 @@ struct V4AdminRecintoBloquear: View {
     @State private var elegidos: Set<String> = []
     @State private var pidiendoMotivo = false
     @State private var verLista = false
+    /// El alto que necesita el marco del mapa según la zona elegida (`nil` mientras no se sabe o si llena el alto).
+    @State private var alturaMapa: CGFloat? = nil
     @State private var enviando = false
     @State private var categoria: CategoriaBloqueo = .cortesia
     @State private var motivo = ""
@@ -581,7 +590,10 @@ struct V4AdminRecintoBloquear: View {
         VStack(spacing: V4Espacio.s3) {
             cabecera(ev, hayVarios: hayVarios, compacta: false)
             carruselDeZonas.padding(.horizontal, V4Espacio.margen)
-            tarjetaDeLugares.padding(.horizontal, V4Espacio.margen)
+            tarjetaDeLugares
+                .padding(.horizontal, V4Espacio.margen)
+                .layoutPriority(1)
+            Spacer(minLength: 0)
             V4RecHojaDeAbajo { controles(ev) }
         }
     }
@@ -624,14 +636,18 @@ struct V4AdminRecintoBloquear: View {
                 V4RecMapaDeLugares(
                     zona: z, bloqueados: idsBloqueados, elegidos: elegidos, liberando: modo == .liberar,
                     alTocarLugar: { (id: String) in tocarLugar(id) }, alTocarFila: { (fila: String) in tocarFila(fila) },
-                    zoomMas: zoomMas, zoomMenos: zoomMenos, verTodoMarca: verTodo)
+                    zoomMas: zoomMas, zoomMenos: zoomMenos, verTodoMarca: verTodo,
+                    alAjustar: { (ideal: CGFloat?) in
+                        if alturaMapa != ideal { alturaMapa = ideal }
+                    })
                     .accessibilityLabel("Lugares de \(z.nombre)")
             }
             if cargandoBloqueos {
                 ProgressView().controlSize(.large)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Con una zona ancha y baja el marco rodea el mapa (sin franja de puntos vacía); los botones de zoom piden su alto mínimo.
+        .frame(maxWidth: .infinity, maxHeight: alturaMapa.map { (a: CGFloat) -> CGFloat in max(a, 210) } ?? CGFloat.infinity)
         .overlay(alignment: .topTrailing) {
             V4RecControlesZoom(acercar: { zoomMas += 1 }, alejar: { zoomMenos += 1 }, ajustar: { verTodo += 1 })
                 .padding(V4Espacio.s3)
