@@ -1347,6 +1347,11 @@ export class TaquillaPosService {
     const failed: string[] = [];
     // Un registro por venta que NO quedó sincronizada, con el código del 409 si lo hubo (aditivo: `errors` no cambia).
     const failures: OfflineSyncFailure[] = [];
+    const yaResuelta = (clientSaleId: string, nota: string) => {
+      const message = `Esta venta ya se resolvió y no se registra: ${nota}`;
+      failures.push({ clientSaleId, code: VENTA_YA_RESUELTA, message, status: 409 });
+      failed.push(message);
+    };
     for (const txn of transactions) {
       let marca: string | undefined;
       try {
@@ -1389,6 +1394,15 @@ export class TaquillaPosService {
           },
         });
         if (existing) {
+          // Ya dada por devuelta y sin venta en pie: se contesta eso, no «devuelve el efectivo» otra vez.
+          const nota =
+            saleReviewDecision(existing) === 'RELEASE'
+              ? await this.ventaResuelta(terminal.organizationId, clientSaleId)
+              : null;
+          if (nota !== null) {
+            yaResuelta(clientSaleId, nota);
+            continue;
+          }
           // Que exista una orden con esa llave NO es que la venta salió: una fallida o «por devolver» sigue siendo una venta
           // cobrada al cliente que alguien debe resolver; contarla como sincronizada la sacaba de la cola sin avisar.
           const problem = this.offlineExistingProblem(existing);
@@ -1421,9 +1435,7 @@ export class TaquillaPosService {
           }
         );
         if (resuelta !== null) {
-          const message = `Esta venta ya se resolvió y no se registra: ${resuelta}`;
-          failures.push({ clientSaleId, code: VENTA_YA_RESUELTA, message, status: 409 });
-          failed.push(message);
+          yaResuelta(clientSaleId, resuelta);
           continue;
         }
         // Las colas viejas traen apartados ya vencidos («Some holds expired» con el efectivo cobrado): se aparta de nuevo

@@ -425,6 +425,18 @@ suite('Corte con ventas por revisar · contra Postgres', () => {
       expect(final.status).toBe('CANCELLED');
     });
 
+    it('la atorada que ya se dio por devuelta vuelve a la caja como resuelta, no como «devuelve»', async () => {
+      const s = await seed();
+      await s.cerrar(PIN, 'No subió por falla de red');
+      await orden(s, s.venta.clientSaleId, s.turno.id);
+      await prisma.order.updateMany({
+        where: { clientSaleId: s.venta.clientSaleId },
+        data: { status: 'PENDING', createdAt: new Date(Date.now() - 60 * 60_000) },
+      });
+      await expect(atender(s)).resolves.toEqual({ ok: true });
+      await expect(subir(s)).resolves.toMatchObject(YA_RESUELTA);
+    });
+
     it('una subida que se quedó a medias hace rato ya no estorba, y la que falla no deja marca', async () => {
       const s = await seed();
       await s.cerrar(PIN, 'No subió por falla de red');
