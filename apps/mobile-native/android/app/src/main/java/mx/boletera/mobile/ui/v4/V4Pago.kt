@@ -305,6 +305,9 @@ fun V4PagoScreen(
                     plan = installments,
                     onPlan = { installments = it },
                     total = estimatedTotal,
+                    // Mientras se vuelve a cotizar, los totales de antes ya no valen: las filas dicen que se calculan, sin brincar.
+                    cotizacion = cotizacion?.takeIf { !cotizando },
+                    calculando = cotizando && !cotizacion?.methodTotals.isNullOrEmpty(),
                     habilitado = !vencido,
                 )
                 if (eventId != null) {
@@ -786,6 +789,8 @@ private fun V4PagoMetodos(
     plan: Int,
     onPlan: (Int) -> Unit,
     total: Double,
+    cotizacion: CartQuote?,
+    calculando: Boolean,
     habilitado: Boolean,
 ) {
     val c = LocalV4.current
@@ -803,6 +808,9 @@ private fun V4PagoMetodos(
                     activo = metodo.equals(clave, ignoreCase = true),
                     conLinea = i < metodos.lastIndex || mostrarMsi,
                     habilitado = habilitado,
+                    total = cotizacion?.methodTotals?.get(clave.uppercase()),
+                    ahorro = cotizacion?.ahorroCon(clave),
+                    calculando = calculando,
                     onElegir = { onMetodo(clave) },
                 )
             }
@@ -838,9 +846,19 @@ private fun V4PagoMetodos(
     }
 }
 
-/** Un método: ícono, nombre, cómo se paga y el círculo de elegido. */
+/** Un método: ícono, nombre, cómo se paga y el círculo de elegido. Con precios por forma de pago, también su total y lo que se ahorra. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun V4PagoMetodoFila(clave: String, activo: Boolean, conLinea: Boolean, habilitado: Boolean, onElegir: () -> Unit) {
+private fun V4PagoMetodoFila(
+    clave: String,
+    activo: Boolean,
+    conLinea: Boolean,
+    habilitado: Boolean,
+    total: Double?,
+    ahorro: Double?,
+    calculando: Boolean,
+    onElegir: () -> Unit,
+) {
     val c = LocalV4.current
     val nombre = V4PagoLogica.nombreDeMetodo(clave)
     val detalle = V4PagoLogica.detalleDeMetodo(clave)
@@ -858,6 +876,16 @@ private fun V4PagoMetodoFila(clave: String, activo: Boolean, conLinea: Boolean, 
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(nombre, color = c.tx, style = V4Letra.Strong)
                 Text(detalle, color = c.tx2, style = V4Letra.Meta)
+                if (calculando) Text("Calculando…", color = c.tx2, style = V4Letra.Strong, modifier = Modifier.padding(top = 2.dp))
+                if (total != null) {
+                    FlowRow(
+                        Modifier.padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(precio(total), color = c.tx, style = V4Letra.Strong.copy(fontFeatureSettings = "tnum"))
+                        if (ahorro != null) Text("Ahorras ${precio(ahorro)}", color = c.ok, style = V4Letra.Meta.copy(fontFeatureSettings = "tnum"), modifier = Modifier.align(Alignment.CenterVertically))
+                    }
+                }
             }
             Box(
                 Modifier

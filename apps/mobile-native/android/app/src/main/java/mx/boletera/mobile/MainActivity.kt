@@ -2117,7 +2117,9 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             _checkout.value = _checkout.value.copy(quoting = true, quoteError = null)
             try {
                 if (espera > 0) kotlinx.coroutines.delay(espera)
-                val q = buyer.calculateCart(c.eventId, offerId, c.quantity, seleccion, codigo, metodo, meses)
+                val q = buyer.calculateCart(
+                    c.eventId, offerId, c.quantity, seleccion, codigo, metodo, meses, holds, c.sesionDelApartado,
+                )
                 if (_checkout.value.holdIds != holds || _checkout.value.codigoPromo != codigo ||
                     _checkout.value.metodo != metodo || _checkout.value.meses != meses
                 ) return@launch

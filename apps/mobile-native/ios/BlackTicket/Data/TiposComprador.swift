@@ -67,6 +67,17 @@ struct CotizacionCarrito: Hashable {
     let total: Double
     let discount: Double
     let lines: [LineaCotizacion]
+    /// Total de esta misma compra con cada forma de pago (`methodTotals`); vacío cuando todas cuestan igual.
+    var methodTotals: [String: Double] = [:]
+
+    /// Lo que se ahorra con cada forma frente a la tarjeta de contado (`methodSavings`).
+    var methodSavings: [String: Double] = [:]
+
+    /// Lo que se ahorra con esta forma de pago según el servidor; `nil` si no cuesta menos.
+    func ahorro(con metodo: String) -> Double? {
+        guard let ahorro = methodSavings[metodo.uppercased()], ahorro >= 0.01 else { return nil }
+        return ahorro
+    }
 
     /// Partidas con descuento por tipo (sin el general).
     var partidasConTipo: [PartidaCotizacion] {
@@ -75,17 +86,27 @@ struct CotizacionCarrito: Hashable {
 }
 
 extension CotizacionCarrito: Decodable {
-    enum CodingKeys: String, CodingKey { case subtotal, fees, taxes, total, discount, lines }
+    enum CodingKeys: String, CodingKey { case subtotal, fees, taxes, total, discount, lines, methodTotals, methodSavings }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        func porForma(_ campo: CodingKeys) -> [String: Double] {
+            var montos: [String: Double] = [:]
+            guard let formas = try? c.nestedContainer(keyedBy: ClaveDinamica.self, forKey: campo) else { return montos }
+            for llave in formas.allKeys {
+                if let monto = formas.numero(llave) { montos[llave.stringValue.uppercased()] = monto }
+            }
+            return montos
+        }
         self.init(
             subtotal: c.numero(.subtotal) ?? 0,
             fees: c.numero(.fees) ?? 0,
             taxes: c.numero(.taxes) ?? 0,
             total: c.numero(.total) ?? 0,
             discount: c.numero(.discount) ?? 0,
-            lines: c.lista(.lines, de: LineaCotizacion.self)
+            lines: c.lista(.lines, de: LineaCotizacion.self),
+            methodTotals: porForma(.methodTotals),
+            methodSavings: porForma(.methodSavings)
         )
     }
 }
@@ -171,11 +192,15 @@ enum TiposComprador {
     static func cuerpoCotizacion(
         eventId: String, offerId: String, cantidad: Int, seleccion: [String: Int], promocion: String? = nil,
         /// Con qué se va a cobrar: una regla de cobro puede cambiar el total según la forma de pago (y, después, los meses).
-        metodo: String? = nil, mensualidades: Int? = nil
+        metodo: String? = nil, mensualidades: Int? = nil,
+        /// Los apartados de la zona: el API cotiza lo que va a cobrar, nunca más que el precio con que se apartaron.
+        holdIds: [String] = []
     ) -> [String: Any] {
+        var partida: [String: Any] = ["offerId": offerId, "quantity": cantidad]
+        if !holdIds.isEmpty { partida["holdIds"] = holdIds }
         var cuerpo: [String: Any] = [
             "eventId": eventId,
-            "items": [["offerId": offerId, "quantity": cantidad]],
+            "items": [partida],
         ]
         let tipos = lineas(offerId: offerId, seleccion: seleccion)
         if !tipos.isEmpty { cuerpo["buyerTypes"] = json(tipos) }

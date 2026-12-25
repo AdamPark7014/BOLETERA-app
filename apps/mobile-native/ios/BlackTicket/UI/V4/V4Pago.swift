@@ -639,7 +639,14 @@ struct V4PagoMetodos: View {
             V4Tarjeta(relleno: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(modelo.metodos, id: \.self) { (clave: String) in
-                        V4PagoMetodoFila(clave: clave, activo: modelo.metodo == clave, ultima: clave == modelo.metodos.last && !modelo.muestraMsi) {
+                        V4PagoMetodoFila(
+                            clave: clave,
+                            activo: modelo.metodo == clave,
+                            ultima: clave == modelo.metodos.last && !modelo.muestraMsi,
+                            total: modelo.cotizacionVigente?.methodTotals[clave.uppercased()],
+                            ahorro: modelo.cotizacionVigente?.ahorro(con: clave),
+                            calculando: modelo.cotizando && !(modelo.cotizacion?.methodTotals.isEmpty ?? true)
+                        ) {
                             Haptica.toque(.light)
                             modelo.metodo = clave
                             if clave != "CARD" { modelo.mensualidades = 1 }
@@ -708,12 +715,16 @@ struct V4PagoMetodos: View {
     }
 }
 
-/// Un método: ícono, nombre, cómo se paga y el círculo de elegido.
+/// Un método: ícono, nombre, cómo se paga y el círculo de elegido. Con precios por forma de pago, también su total y lo que se ahorra.
 struct V4PagoMetodoFila: View {
     @Environment(\.piel) private var piel
     let clave: String
     let activo: Bool
     let ultima: Bool
+    var total: Double?
+    var ahorro: Double?
+    /// Se está volviendo a cotizar: la fila lo dice en vez de enseñar el total de antes, y no cambia de alto.
+    var calculando = false
     let accion: () -> Void
 
     var body: some View {
@@ -734,6 +745,19 @@ struct V4PagoMetodoFila: View {
                         .foregroundStyle(c.tx2)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
+                    if calculando {
+                        Text("Calculando…")
+                            .font(V4Rol.fuerte.font)
+                            .foregroundStyle(c.tx2)
+                            .padding(.top, 2)
+                    }
+                    if let total {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) { montos(total) }
+                            VStack(alignment: .leading, spacing: 2) { montos(total) }
+                        }
+                        .padding(.top, 2)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 marca
@@ -751,8 +775,30 @@ struct V4PagoMetodoFila: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(nombre)
-        .accessibilityValue(detalle)
+        .accessibilityValue(([detalle, calculando ? "Calculando" : nil, total.map(Formato.precio), textoDeAhorro].compactMap { $0 }).joined(separator: ", "))
         .accessibilityAddTraits(activo ? AccessibilityTraits.isSelected : AccessibilityTraits())
+    }
+
+    private var textoDeAhorro: String? {
+        guard let ahorro else { return nil }
+        return "Ahorras " + Formato.precio(ahorro)
+    }
+
+    @ViewBuilder
+    private func montos(_ total: Double) -> some View {
+        let c: V4Colores = piel.v4
+        Text(Formato.precio(total))
+            .font(V4Rol.fuerte.font)
+            .monospacedDigit()
+            .foregroundStyle(c.tx)
+            .lineLimit(1)
+        if let textoDeAhorro {
+            Text(textoDeAhorro)
+                .font(V4Rol.meta.font)
+                .monospacedDigit()
+                .foregroundStyle(c.ok)
+                .lineLimit(1)
+        }
     }
 
     private var marca: some View {

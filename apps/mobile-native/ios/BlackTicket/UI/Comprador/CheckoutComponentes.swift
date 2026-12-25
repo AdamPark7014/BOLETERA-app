@@ -348,7 +348,12 @@ struct CheckoutMetodos: View {
                 .font(Tipografia.texto(17, .bold))
                 .foregroundStyle(piel.tinta)
             ForEach(modelo.metodos, id: \.self) { (clave: String) in
-                CheckoutMetodoFila(clave: clave, activo: modelo.metodo == clave) {
+                CheckoutMetodoFila(
+                    clave: clave,
+                    activo: modelo.metodo == clave,
+                    total: modelo.cotizacionVigente?.methodTotals[clave.uppercased()],
+                    ahorro: modelo.cotizacionVigente?.ahorro(con: clave)
+                ) {
                     modelo.metodo = clave
                     if clave != "CARD" { modelo.mensualidades = 1 }
                 }
@@ -396,6 +401,9 @@ struct CheckoutMetodoFila: View {
     @Environment(\.piel) private var piel
     let clave: String
     let activo: Bool
+    /// Total de la compra con esta forma, cuando no todas cuestan igual.
+    var total: Double?
+    var ahorro: Double?
     let accion: () -> Void
 
     private var color: Color {
@@ -410,11 +418,26 @@ struct CheckoutMetodoFila: View {
         Button(action: accion) {
             HStack(spacing: 12) {
                 IconoCuadro(sistema: CompraTextos.iconoMetodo(clave), color: color, lado: 38)
-                Text(CompraTextos.etiquetaMetodo(clave))
-                    .font(Tipografia.texto(16, .semibold))
-                    .foregroundStyle(piel.tinta)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(CompraTextos.etiquetaMetodo(clave))
+                        .font(Tipografia.texto(16, .semibold))
+                        .foregroundStyle(piel.tinta)
+                    if let ahorro {
+                        Text("Ahorras \(Formato.precio(ahorro))")
+                            .font(Tipografia.texto(14))
+                            .foregroundStyle(piel.exito)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let total {
+                    Text(Formato.precio(total))
+                        .font(Tipografia.texto(16, .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(piel.tinta)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
                 IconoBT(activo ? "largecircle.fill.circle" : "circle", tam: 24)
                     .font(.system(size: 22))
                     .foregroundStyle(piel.acento)

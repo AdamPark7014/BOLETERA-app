@@ -116,6 +116,9 @@ final class CheckoutModelo {
     /// Identifica lo que se cotiza: los tipos elegidos y el cupón. Si cambia, hay que cotizar de nuevo y el total anterior no vale.
     var claveCotizacion: String { CuponPagoLogica.clave(seleccion: seleccion, codigo: codigoPromo) }
 
+    /// La cotización, salvo mientras se vuelve a pedir: los totales de antes ya no valen.
+    var cotizacionVigente: CotizacionCarrito? { cotizando ? nil : cotizacion }
+
     /// Hay un total del servidor y es de la elección que está en pantalla.
     var hayTotal: Bool {
         cotizacion != nil && cotizacionClave == claveCotizacion && cotizacionCobro == cobroCotizado && !cotizando
@@ -358,7 +361,9 @@ final class CheckoutModelo {
                 seleccion: seleccion,
                 promocion: codigo,
                 metodo: metodoAlPedir,
-                mensualidades: mesesAlPedir
+                mensualidades: mesesAlPedir,
+                holdIds: apartado.holdIds,
+                sesion: apartado.sesionInvitado
             )
             if Task.isCancelled || mia != generacionCotizacion { return }
             cotizacion = resultado

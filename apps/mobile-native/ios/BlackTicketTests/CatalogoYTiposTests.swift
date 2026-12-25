@@ -228,6 +228,14 @@ final class CatalogoYTiposTests: XCTestCase {
         XCTAssertTrue(TiposComprador.lineas(offerId: "of-platea", seleccion: [:]).isEmpty)
     }
 
+    func testCotizacionMandaLosApartadosSoloSiLosHay() {
+        func partida(_ cuerpo: [String: Any]) -> [String: Any]? { (cuerpo["items"] as? [[String: Any]])?.first }
+        let con = TiposComprador.cuerpoCotizacion(eventId: "ev1", offerId: "of-gen", cantidad: 2, seleccion: [:], holdIds: ["h1", "h2"])
+        XCTAssertEqual(partida(con)?["holdIds"] as? [String], ["h1", "h2"])
+        let sin = TiposComprador.cuerpoCotizacion(eventId: "ev1", offerId: "of-gen", cantidad: 2, seleccion: [:])
+        XCTAssertNil(partida(sin)?["holdIds"])
+    }
+
     func testCotizacionSinTiposNoMandaBuyerTypes() {
         let cuerpo = TiposComprador.cuerpoCotizacion(eventId: "ev1", offerId: "of-gen", cantidad: 2, seleccion: [:])
         XCTAssertEqual(cuerpo["eventId"] as? String, "ev1")
@@ -282,6 +290,23 @@ final class CatalogoYTiposTests: XCTestCase {
         XCTAssertEqual(linea.slots[1].discountPercent, 50)
         XCTAssertEqual(linea.slots[1].total, 360, accuracy: 0.001)
         XCTAssertEqual(q.partidasConTipo.map(\.buyerTypeId), ["bt-nino"])
+    }
+
+    func testCotizacionTraeElTotalDeCadaFormaDePago() throws {
+        let json = #"{"total":"558.00","lines":[],"methodTotals":{"CARD":"600.00","SPEI":"530.10","OXXO":"558.00"},"methodSavings":{"SPEI":"27.90"}}"#
+        let q = try JSONDecoder().decode(CotizacionCarrito.self, from: Data(json.utf8))
+        XCTAssertEqual(try XCTUnwrap(q.methodTotals["SPEI"]), 530.10, accuracy: 0.001)
+        // El ahorro es el del servidor (contra tarjeta de contado), no la resta con una tarjeta a meses.
+        XCTAssertEqual(try XCTUnwrap(q.ahorro(con: "SPEI")), 27.90, accuracy: 0.001)
+        XCTAssertNil(q.ahorro(con: "OXXO"))
+        XCTAssertNil(q.ahorro(con: "CARD"))
+    }
+
+    func testCotizacionSinPreciosDistintosNoTraeTotalesPorForma() throws {
+        let json = #"{"total":"558.00","lines":[]}"#
+        let q = try JSONDecoder().decode(CotizacionCarrito.self, from: Data(json.utf8))
+        XCTAssertTrue(q.methodTotals.isEmpty)
+        XCTAssertNil(q.ahorro(con: "SPEI"))
     }
 
     func testCotizacionVaciaNoTruena() throws {

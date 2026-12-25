@@ -341,7 +341,7 @@ fun CheckoutScreen(
                 "OXXO" -> Triple("OXXO", Ph.Money, "Te damos una referencia para pagar en efectivo en la tienda.")
                 else -> Triple(m, Ph.CreditCard, "")
             }
-            FormaDePago(etiqueta, icono, elegido = method == m, conLinea = i > 0, onElegir = { method = m }) {
+            FormaDePago(etiqueta, icono, elegido = method == m, conLinea = i > 0, onElegir = { method = m }, total = cotizacion?.takeIf { !cotizando }?.methodTotals?.get(m), ahorro = cotizacion?.takeIf { !cotizando }?.ahorroCon(m)) {
                 if (m == "CARD" && showMsi) {
                     Text("Meses sin intereses", color = bt.text2, style = BtLetra.Callout.estilo)
                     Spacer(Modifier.height(Esp.S))
@@ -624,6 +624,9 @@ private fun FormaDePago(
     elegido: Boolean,
     conLinea: Boolean,
     onElegir: () -> Unit,
+    /** Total de la compra con esta forma, cuando no todas cuestan igual. */
+    total: Double? = null,
+    ahorro: Double? = null,
     detalle: @Composable ColumnScope.() -> Unit,
 ) {
     val bt = LocalBt.current
@@ -640,7 +643,13 @@ private fun FormaDePago(
                 if (elegido) Box(Modifier.size(12.dp).background(bt.gold, CircleShape))
             }
             Spacer(Modifier.width(Esp.M))
-            Text(etiqueta, color = bt.text1, style = BtLetra.BodyStrong.estilo, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(etiqueta, color = bt.text1, style = BtLetra.BodyStrong.estilo)
+                if (ahorro != null) Text("Ahorras ${precio(ahorro)}", color = bt.success, style = BtLetra.Callout.estilo.tnum())
+            }
+            if (total != null) {
+                Text(precio(total), color = bt.text1, style = BtLetra.BodyStrong.estilo.tnum(), maxLines = 1, modifier = Modifier.padding(horizontal = Esp.S))
+            }
             Icon(icono, contentDescription = null, tint = bt.text1, modifier = Modifier.size(24.dp))
         }
         if (elegido) Column(Modifier.fillMaxWidth().padding(start = 40.dp, bottom = Esp.M), content = detalle)

@@ -70,13 +70,20 @@ struct ApiComprador {
     /// motivo en español (llega en `ApiError.mensaje`).
     func cotizar(
         eventId: String, offerId: String, cantidad: Int, seleccion: [String: Int] = [:], promocion: String? = nil,
-        metodo: String? = nil, mensualidades: Int? = nil
+        metodo: String? = nil, mensualidades: Int? = nil, holdIds: [String] = [], sesion: String? = nil
     ) async throws -> CotizacionCarrito {
         let cuerpo = TiposComprador.cuerpoCotizacion(
             eventId: eventId, offerId: offerId, cantidad: cantidad, seleccion: seleccion, promocion: promocion,
-            metodo: metodo, mensualidades: mensualidades
+            metodo: metodo, mensualidades: mensualidades, holdIds: holdIds
         )
-        return try await api.post("pricing/calculate-cart", json: cuerpo, auth: false, como: CotizacionCarrito.self)
+        // La sesión con la que se apartó (o la cuenta) prueba que `holdIds` son de esta persona. Sin ella se cotiza el precio de hoy.
+        let conApartado: Bool = !holdIds.isEmpty
+        var cabeceras: [String: String] = [:]
+        if conApartado, let sesion { cabeceras["x-session-id"] = sesion }
+        let datos = try await api.post(
+            "pricing/calculate-cart", json: cuerpo, auth: conApartado && api.tieneSesion, cabeceras: cabeceras
+        )
+        return try api.decodificar(CotizacionCarrito.self, de: datos)
     }
 
     /// ¿Aplica este cupón a este evento? (`POST campaigns/validate-code`). El servidor contesta 200 con `valid:false` cuando el

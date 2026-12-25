@@ -216,6 +216,14 @@ class BuyerTypesTest {
     }
 
     @Test
+    fun cotizacionMandaLosApartadosSoloSiLosHay() {
+        fun partida(body: JSONObject) = body.getJSONArray("items").getJSONObject(0)
+        val con = partida(cartQuoteBody("ev1", "of-gen", 2, emptyMap(), holdIds = listOf("h1", "h2")))
+        assertEquals(listOf("h1", "h2"), (0 until 2).map { con.getJSONArray("holdIds").getString(it) })
+        assertFalse(partida(cartQuoteBody("ev1", "of-gen", 2, emptyMap())).has("holdIds"))
+    }
+
+    @Test
     fun cotizacionSinTiposNoMandaBuyerTypes() {
         val body = cartQuoteBody("ev1", "of-gen", 2, emptyMap())
         assertEquals("ev1", body.getString("eventId"))
@@ -273,6 +281,25 @@ class BuyerTypesTest {
         assertEquals(50, ninoSlot.discountPercent)
         assertEquals(360.0, ninoSlot.total, 0.001)
         assertEquals(listOf("bt-nino"), q.partidasConTipo.map { it.buyerTypeId })
+    }
+
+    @Test
+    fun cotizacionTraeElTotalDeCadaFormaDePago() {
+        val q = parseCartQuote(
+            """{"total":"558.00","lines":[],"methodTotals":{"CARD":"600.00","SPEI":"530.10","OXXO":"558.00"},"methodSavings":{"SPEI":"27.90"}}""",
+        )
+        assertEquals(530.10, q.methodTotals.getValue("SPEI"), 0.001)
+        // El ahorro es el del servidor (contra tarjeta de contado), no la resta con una tarjeta a meses.
+        assertEquals(27.90, q.ahorroCon("SPEI")!!, 0.001)
+        assertNull(q.ahorroCon("OXXO"))
+        assertNull(q.ahorroCon("CARD"))
+    }
+
+    @Test
+    fun cotizacionSinPreciosDistintosNoMuestraTotalesPorForma() {
+        val q = parseCartQuote("""{"total":"558.00","lines":[]}""")
+        assertTrue(q.methodTotals.isEmpty())
+        assertNull(q.ahorroCon("SPEI"))
     }
 
     @Test

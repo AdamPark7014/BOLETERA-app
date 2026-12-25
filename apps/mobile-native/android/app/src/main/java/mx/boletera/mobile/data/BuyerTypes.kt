@@ -59,7 +59,14 @@ data class CartQuote(
     val total: Double,
     val discount: Double,
     val lines: List<CartLine>,
+    /** Total de esta misma compra con cada forma de pago (`methodTotals`); vacío cuando todas cuestan igual. */
+    val methodTotals: Map<String, Double> = emptyMap(),
+    /** Lo que se ahorra con cada forma frente a la tarjeta de contado (`methodSavings`). */
+    val methodSavings: Map<String, Double> = emptyMap(),
 ) {
+    /** Lo que se ahorra con esta forma de pago según el servidor (contra tarjeta de contado); `null` si no cuesta menos. */
+    fun ahorroCon(metodo: String): Double? = methodSavings[metodo.uppercase()]?.takeIf { it >= 0.01 }
+
     /** Partidas con descuento por tipo (sin el general). */
     val partidasConTipo: List<CartSlot>
         get() = lines.flatMap { it.slots }.filter { it.buyerTypeId != null && it.quantity > 0 }
@@ -106,12 +113,21 @@ internal fun parseBuyerTypePrices(arr: JSONArray?): List<BuyerTypePrice> {
 internal fun parseCartQuote(raw: String): CartQuote {
     val o = JSONObject(raw)
     val lines = o.optJSONArray("lines")
+    fun porForma(campo: String): Map<String, Double> {
+        val montos = o.optJSONObject(campo) ?: return emptyMap()
+        return montos.keys().asSequence()
+            .map { it.uppercase() to montos.optDouble(it) }
+            .filter { (_, monto) -> monto.isFinite() }
+            .toMap()
+    }
     return CartQuote(
         subtotal = o.optDouble("subtotal", 0.0),
         fees = o.optDouble("fees", 0.0),
         taxes = o.optDouble("taxes", 0.0),
         total = o.optDouble("total", 0.0),
         discount = o.optDouble("discount", 0.0),
+        methodTotals = porForma("methodTotals"),
+        methodSavings = porForma("methodSavings"),
         lines = if (lines == null) emptyList()
         else (0 until lines.length()).mapNotNull { i ->
             val l = lines.optJSONObject(i) ?: return@mapNotNull null
@@ -213,12 +229,16 @@ internal fun cartQuoteBody(
     /** Cómo se paga: cambia los cargos (paridad con la web 4b78ad57). El API lee hoy `paymentMethod`; `installments` aún no, pero viaja. */
     paymentMethod: String? = null,
     installments: Int? = null,
+    /** Los apartados de la zona: el API cotiza lo que va a cobrar, nunca más que el precio con que se apartaron. */
+    holdIds: List<String> = emptyList(),
 ): JSONObject {
+    val partida = JSONObject().put("offerId", offerId).put("quantity", quantity)
+    if (holdIds.isNotEmpty()) partida.put("holdIds", JSONArray(holdIds))
     val body = JSONObject()
         .put("eventId", eventId)
         .put(
             "items",
-            JSONArray().put(JSONObject().put("offerId", offerId).put("quantity", quantity)),
+            JSONArray().put(partida),
         )
     val tipos = buyerTypeLines(offerId, seleccion)
     if (tipos.isNotEmpty()) body.put("buyerTypes", buyerTypesJson(tipos))

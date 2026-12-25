@@ -313,11 +313,15 @@ class BuyerApi(
         promotionCode: String? = null,
         paymentMethod: String? = null,
         installments: Int? = null,
+        holdIds: List<String> = emptyList(),
+        /** La sesión con la que se apartó: prueba que `holdIds` son de esta persona. Sin ella se cotiza el precio de hoy. */
+        sesionDelApartado: String? = null,
     ): CartQuote = parseCartQuote(
         api.post(
             "pricing/calculate-cart",
-            cartQuoteBody(eventId, offerId, quantity, seleccion, promotionCode, paymentMethod, installments),
-            auth = false,
+            cartQuoteBody(eventId, offerId, quantity, seleccion, promotionCode, paymentMethod, installments, holdIds),
+            auth = holdIds.isNotEmpty() && session.isLoggedIn(),
+            sessionId = sesionDelApartado.takeIf { holdIds.isNotEmpty() },
         ),
     )
 
