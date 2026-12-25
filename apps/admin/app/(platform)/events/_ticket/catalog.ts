@@ -175,6 +175,13 @@ export const SECTIONS: IndexSection[] = [
     ],
   },
   {
+    id: 'taquilla',
+    // Maqueta del panel (24-12): Taquilla es un módulo propio entre Ventas y Contabilidad: cajas, cortes y ajustes.
+    label: 'Taquilla',
+    icon: 'orders',
+    items: [{ id: 'taquilla', label: 'Taquilla', href: '/taquilla', caps: ['boxoffice.operate'] }],
+  },
+  {
     id: 'finanzas',
     label: 'Contabilidad',
     icon: 'payouts',

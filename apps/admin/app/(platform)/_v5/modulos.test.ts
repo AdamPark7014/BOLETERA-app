@@ -10,7 +10,8 @@ const seccionesDelMenu = [...catalogo.matchAll(/^ {4}id: '([a-z]+)',/gm)].map((m
 // En tablet y teléfono acostado la barra de abajo lleva TODOS los módulos, cada uno a un toque.
 test('cada módulo del menú tiene icono y un nombre corto que cabe en la barra', () => {
   assert.ok(seccionesDelMenu.length >= 4, 'no se leyeron las secciones del catálogo');
-  assert.ok(seccionesDelMenu.length <= 7, 'más de 7 módulos ya no caben en la barra de 721 px');
+  // 8 módulos + «Menú» = 9 celdas de ~80 px: comprobado en captura a 721 px el 25-12-2026 (con Taquilla, como la maqueta).
+  assert.ok(seccionesDelMenu.length <= 8, 'más de 8 módulos ya no caben en la barra de 721 px');
   for (const id of seccionesDelMenu) {
     assert.ok(MODULO_DE_SECCION[id], `sin icono: ${id}`);
     const corto = ETIQUETA_BARRA[id];

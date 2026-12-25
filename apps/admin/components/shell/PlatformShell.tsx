@@ -73,6 +73,7 @@ const SECTION_PREFIXES = [
   '/clientes',
   '/salas',
   '/lo-tuyo',
+  '/taquilla',
   '/compradores',
   '/promotores',
 ];

@@ -16,6 +16,7 @@ export const RUTAS_V5_EXACTAS: readonly string[] = [
   '/venues',
   '/scanner',
   '/access-control',
+  '/taquilla',
 ];
 
 /** Rutas que cuentan con todo lo que cuelga de ellas (`/orders` cubre `/orders/abc`). */

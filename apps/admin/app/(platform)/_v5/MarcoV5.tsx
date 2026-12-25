@@ -213,6 +213,14 @@ function useTituloVisible(): boolean {
   return visible;
 }
 
+/** Barra del teléfono como la maqueta: Inicio, Eventos, Taquilla y Ventas (las que el rol tenga) y luego las demás. */
+const PRIMERAS_TEL = ['inicio', 'eventos', 'taquilla', 'ordenes'];
+function tabsTelefono(sections: IndexSection[]): IndexSection[] {
+  const primero = PRIMERAS_TEL.flatMap((id) => sections.filter((g) => g.id === id));
+  const resto = sections.filter((g) => !PRIMERAS_TEL.includes(g.id));
+  return [...primero, ...resto].slice(0, 4);
+}
+
 export function MarcoV5(p: MarcoV5Props) {
   const tituloVisible = useTituloVisible();
   const menuMontado = useMenuMontado(p.menuOpen);
@@ -221,7 +229,7 @@ export function MarcoV5(p: MarcoV5Props) {
   const { tema, alternar } = useTemaV5();
   const org = useNombreOrganizacion(p.token, p.organizationId);
   const [buscaMovil, setBuscaMovil] = useState(false);
-  const tabs = barraAncha ? p.sections : p.sections.slice(0, 4);
+  const tabs = barraAncha ? p.sections : tabsTelefono(p.sections);
   const masActivo =
     p.menuOpen || (Boolean(p.activeSection) && !tabs.some((g) => g.id === p.activeSection));
 
