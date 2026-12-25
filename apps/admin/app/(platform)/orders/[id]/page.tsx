@@ -66,6 +66,7 @@ type Refund = {
 
 /** Roles que ven la CLABE completa para pagar el reembolso. El resto, últimos 4. */
 const CLABE_FULL_ROLES = new Set(['ADMIN', 'SUPER_ADMIN', 'FINANCE']);
+const ADMIN_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
 
 /** Últimos 4 a la vista; el resto con puntos. */
 function maskClabe(clabe: string): string {
@@ -93,6 +94,15 @@ type OrderDetail = {
    * CASH por el total y aquí sus dos partes. Una orden normal trae una sola parte.
    */
   paymentParts?: Array<{ method: string; amount: number }>;
+  /** Cobros de más (la orden ya estaba pagada) sin cerrar. */
+  cobrosDuplicados?: Array<{
+    externalId: string;
+    cobroDeLaVenta: string | null;
+    monto: number | null;
+    fecha: string;
+    sinNumero: boolean;
+    autorizado: { por: string; fecha: string; esMia: boolean } | null;
+  }>;
   posOps?: { affiliateRef?: string; isComp?: boolean; compReason?: string } | null;
   createdAt: string;
   completedAt: string | null;
@@ -234,6 +244,12 @@ function OrderView({
   const [references, setReferences] = useState<Record<string, string>>({});
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [confirmRefund, setConfirmRefund] = useState(false);
+  /** Qué cobro repetido pide confirmación y de qué. */
+  const [askDuplicate, setAskDuplicate] = useState<{
+    externalId: string;
+    paso: 'autorizar' | 'devuelto' | 'mismo';
+  } | null>(null);
+  const [duplicateReferences, setDuplicateReferences] = useState<Record<string, string>>({});
   /** Instrucción del backend cuando el reembolso queda a medias. */
   const [nextStep, setNextStep] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -378,6 +394,34 @@ function OrderView({
     }
   }
 
+  /** El dinero se devuelve en el portal del banco; aquí queda quién lo apartó y quién lo cerró. */
+  async function duplicateStep(externalId: string, paso: 'autorizar' | 'devuelto' | 'mismo') {
+    begin('duplicate');
+    try {
+      await adminApi(`/admin/orders/${order.id}/duplicate-charges`, token, {
+        method: 'POST',
+        body: JSON.stringify({
+          externalId,
+          paso,
+          reference: duplicateReferences[externalId]?.trim() || undefined,
+        }),
+      });
+      setNotice(
+        paso === 'autorizar'
+          ? 'Devolución autorizada. Hazla en el portal del banco y márcala aquí.'
+          : paso === 'devuelto'
+            ? 'El cobro repetido quedó como devuelto.'
+            : 'El aviso quedó cerrado: era el mismo cobro.'
+      );
+      setAskDuplicate(null);
+    } catch (e) {
+      setActionError(failMessage(e, 'No se pudo registrar.'));
+    } finally {
+      reload();
+      setBusy(null);
+    }
+  }
+
   async function cancel() {
     begin('cancel');
     try {
@@ -453,6 +497,108 @@ function OrderView({
           .
         </p>
       ) : null}
+      {(order.cobrosDuplicados ?? []).map((cobro) => {
+        const cuanto = cobro.monto === null ? 'el cobro repetido' : money(cobro.monto);
+        const pregunta = askDuplicate?.externalId === cobro.externalId ? askDuplicate.paso : null;
+        // Apartada por otra persona: solo ella o un administrador la cierran.
+        const ajena = !!cobro.autorizado && !cobro.autorizado.esMia;
+        const puedeTomar = ajena && ADMIN_ROLES.has(String(role ?? '').toUpperCase());
+        const pide = (paso: 'autorizar' | 'devuelto' | 'mismo') =>
+          setAskDuplicate({ externalId: cobro.externalId, paso });
+        return (
+          <div key={cobro.externalId} className={styles.danger} role="alert">
+            <p>
+              Posible cobro doble: llegó un segundo cobro por {cuanto} (referencia{' '}
+              {cobro.externalId}, {formatWhen(cobro.fecha)}).{' '}
+              {cobro.cobroDeLaVenta ? `La venta se pagó con ${cobro.cobroDeLaVenta}.` : null}{' '}
+              {cobro.sinNumero
+                ? 'El aviso del banco llegó sin número: puede ser el mismo cobro.'
+                : null}
+            </p>
+            {cobro.autorizado ? (
+              <p>
+                Devolución autorizada por {cobro.autorizado.por} (
+                {formatWhen(cobro.autorizado.fecha)}).{' '}
+                {ajena ? 'No la devuelvas tú: ya la tiene esa persona.' : null}
+              </p>
+            ) : null}
+            {cobro.autorizado && !ajena ? (
+              <Field
+                label="Referencia del banco"
+                hint="Opcional."
+                value={duplicateReferences[cobro.externalId] ?? ''}
+                onChange={(e) =>
+                  setDuplicateReferences((all) => ({ ...all, [cobro.externalId]: e.target.value }))
+                }
+              />
+            ) : null}
+            {pregunta === 'autorizar' ? (
+              <p>
+                {cobro.autorizado
+                  ? `Tómala solo si ya confirmaste con ${cobro.autorizado.por} que no la ha pagado.`
+                  : 'Comprueba antes en el portal del banco que hay dos cargos. Al autorizar queda apartada a tu nombre para que nadie más la pague.'}
+              </p>
+            ) : null}
+            {pregunta === 'devuelto' ? (
+              <p>Confirma solo si el dinero ya salió en el banco: el aviso se cierra.</p>
+            ) : null}
+            {pregunta === 'mismo' ? (
+              <p>Solo si en el banco hay un único cargo. El aviso se cierra sin devolver dinero.</p>
+            ) : null}
+            {!ajena || puedeTomar ? (
+              <div className={bt.actions}>
+                {pregunta ? (
+                  <>
+                    <TicketButton
+                      variant="danger"
+                      disabled={busy !== null}
+                      onClick={() => void duplicateStep(cobro.externalId, pregunta)}
+                    >
+                      {pregunta === 'autorizar'
+                        ? `${cobro.autorizado ? 'Tomar la' : 'Autorizar'} devolución de ${cuanto}`
+                        : pregunta === 'devuelto'
+                          ? `Confirmar: ya devolví ${cuanto}`
+                          : 'Confirmar: es el mismo cobro'}
+                    </TicketButton>
+                    <TicketButton
+                      variant="ghost"
+                      disabled={busy !== null}
+                      onClick={() => setAskDuplicate(null)}
+                    >
+                      Cancelar
+                    </TicketButton>
+                  </>
+                ) : puedeTomar ? (
+                  <TicketButton
+                    variant="secondary"
+                    disabled={busy !== null}
+                    onClick={() => pide('autorizar')}
+                  >
+                    Tomar la devolución
+                  </TicketButton>
+                ) : (
+                  <>
+                    <TicketButton
+                      variant="secondary"
+                      disabled={busy !== null}
+                      onClick={() => pide(cobro.autorizado ? 'devuelto' : 'autorizar')}
+                    >
+                      {cobro.autorizado ? `Ya devolví ${cuanto}` : 'Devolver'}
+                    </TicketButton>
+                    <TicketButton
+                      variant="ghost"
+                      disabled={busy !== null}
+                      onClick={() => pide('mismo')}
+                    >
+                      Es el mismo cobro
+                    </TicketButton>
+                  </>
+                )}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
       {settlement.mismatch ? (
         <p className={styles.danger} role="alert">
           Lo liquidado no coincide con el total. La orden esperaba{' '}

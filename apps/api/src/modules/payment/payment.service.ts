@@ -37,6 +37,7 @@ import { generateTicketCode } from '@boletera/crypto';
 import { AuditService } from '../../common/audit.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { fueCambioDeBoletos, isMixedPayment, paymentSplit } from '../../common/payment-parts';
+import { claveDeCobro, cobrosDuplicadosPendientes } from '../../common/cobros-duplicados';
 import { DB_RETRY_ATTEMPTS, isRetryableDbConflict, withDbRetry } from '../../common/db-retry';
 import { paymentDeadline } from '../../common/payment-window';
 import {
@@ -191,6 +192,14 @@ export class ExternalChargeBlockedError extends Error {
 function isStrictSettlementMode(): boolean {
   return process.env.PAYMENT_STRICT_SETTLEMENT === 'true';
 }
+
+export type PasoCobroDuplicado = 'autorizar' | 'devuelto' | 'mismo';
+
+const ACCION_COBRO_DUPLICADO: Record<PasoCobroDuplicado, string> = {
+  autorizar: 'payment.duplicate_refund_authorized',
+  devuelto: 'payment.duplicate_refunded',
+  mismo: 'payment.duplicate_dismissed',
+};
 
 @Injectable()
 export class PaymentService {
@@ -1052,6 +1061,7 @@ export class PaymentService {
         });
         if (!order) return;
         const metadata = {
+          amount: settlement.amount ?? null,
           ...blocked.metadata,
           externalId,
           message: blocked.message,
@@ -2150,6 +2160,65 @@ export class PaymentService {
     };
   }
 
+  /**
+   * Un segundo cobro lo resuelve una persona: aparta la devolución (`autorizar`), la hace en el portal del banco y la
+   * marca (`devuelto`); o comprueba que era el mismo cargo con otra referencia (`mismo`). Aquí no se llama a ninguna
+   * pasarela, no se crea un `Refund` (descuadraría la venta buena) ni se toca la orden.
+   */
+  async resolveDuplicateCharge(data: {
+    orderId: string;
+    organizationId?: string;
+    externalId: string;
+    paso: PasoCobroDuplicado;
+    reference?: string;
+    processedBy: string;
+    userId?: string;
+    esAdministrador?: boolean;
+  }) {
+    const { externalId, paso, processedBy } = data;
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.order.findFirst({
+        where: { id: data.orderId, organizationId: data.organizationId },
+        select: { id: true, organizationId: true },
+      });
+      if (!order) throw new NotFoundException('Orden no encontrada');
+      // Dos personas a la vez: la segunda espera aquí y ya ve lo que hizo la primera.
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
+      const cobro = (await cobrosDuplicadosPendientes(tx, { orderId: order.id })).find(
+        (c) => c.externalId === externalId
+      );
+      if (!cobro) throw new ConflictException('Ese cobro no está pendiente de devolver');
+      const respuesta = { externalId, monto: cobro.monto };
+      // Apartada, solo la cierra quien la apartó (ya puede haber pagado en el banco). Un administrador puede tomarla
+      // (`autorizar`), y solo entonces cerrarla.
+      const deOtro = !!cobro.autorizado && cobro.autorizado.por !== processedBy;
+      if (deOtro && !(paso === 'autorizar' && data.esAdministrador)) {
+        throw new ConflictException(`La devolución ya la tiene ${cobro.autorizado!.por}`);
+      }
+      if (paso === 'autorizar' && cobro.autorizado && !deOtro) return respuesta;
+      if (paso === 'devuelto' && !cobro.autorizado) {
+        throw new ConflictException('Primero autoriza la devolución');
+      }
+      await tx.auditEvent.create({
+        data: {
+          action: ACCION_COBRO_DUPLICADO[paso],
+          entityType: 'Order',
+          entityId: order.id,
+          // La de la orden: un administrador sin organización dejaba la constancia donde nadie la veía.
+          organizationId: order.organizationId,
+          userId: data.userId,
+          metadata: {
+            externalId,
+            amount: cobro.monto,
+            reference: data.reference || null,
+            processedBy,
+          },
+        },
+      });
+      return respuesta;
+    });
+  }
+
   /** After staff completes Banorte portal refund, finalize order + inventory. */
   async completeManualRefund(
     refundId: string,
@@ -3118,8 +3187,21 @@ export class PaymentService {
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
 
+    // Se pide devolver solo lo mismo que ofrece la ficha: ni lo ya cerrado ni el cobro de la venta.
+    const repetidos = page.filter((r) => r.action === 'payment.duplicate_settlement');
+    const ids = repetidos.flatMap((r) => (r.entityId ? [r.entityId] : []));
+    const pendientes = new Set(
+      (ids.length ? await cobrosDuplicadosPendientes(this.prisma, { orderIds: ids }) : []).map(
+        (c) => `${c.orderId}:${c.externalId}`
+      )
+    );
+    const devuelto = (r: (typeof page)[number]) => {
+      const clave = r.action === 'payment.duplicate_settlement' ? claveDeCobro(r) : null;
+      return clave !== null && !pendientes.has(clave);
+    };
+
     return {
-      data: page,
+      data: page.filter((r) => !devuelto(r)),
       nextCursor: hasMore ? page[page.length - 1]!.id : null,
       hasMore,
       limit,

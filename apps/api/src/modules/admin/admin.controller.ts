@@ -106,10 +106,15 @@ export class AdminController {
   @Get('orders/:id')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER', 'FINANCE')
   async orderDetail(
-    @Request() req: { user: { organizationId?: string; role?: string } },
+    @Request()
+    req: { user: { organizationId?: string; role?: string; email?: string; sub?: string } },
     @Param('id') id: string
   ) {
-    const raw = await this.admin.getOrder(scopeOf(req), id);
+    const raw = await this.admin.getOrderDetail(
+      scopeOf(req),
+      id,
+      req.user.email || req.user.sub || 'staff'
+    );
     // FINANCE entra para reembolsar (20-12-2026), no para la puerta: sin el código de cada
     // boleto (con él se arma un QR válido) ni la respuesta cruda de la pasarela.
     const order =
@@ -147,6 +152,27 @@ export class AdminController {
       ...body,
       requestedBy: req.user.email || req.user.sub || 'staff',
       idempotencyKey,
+    });
+  }
+
+  @Post('orders/:id/duplicate-charges')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'TAQUILLA_SUPERVISOR', 'FINANCE')
+  @RequirePermissions(PermissionKey.ORDERS_REFUND)
+  duplicateCharge(
+    @Request()
+    req: { user: { organizationId?: string; email?: string; sub?: string; role?: string } },
+    @Param('id') id: string,
+    @Body() body: { externalId?: string; paso?: string; reference?: string }
+  ) {
+    const paso = (['autorizar', 'devuelto', 'mismo'] as const).find((p) => p === body.paso);
+    if (!paso) throw new BadRequestException('paso debe ser autorizar, devuelto o mismo');
+    return this.admin.resolveDuplicateCharge(scopeOf(req), id, {
+      externalId: String(body.externalId ?? ''),
+      paso,
+      reference: typeof body.reference === 'string' ? body.reference.trim() : undefined,
+      processedBy: req.user.email || req.user.sub || 'staff',
+      userId: req.user.sub,
+      esAdministrador: req.user.role === 'ADMIN' || req.user.role === 'SUPER_ADMIN',
     });
   }
 

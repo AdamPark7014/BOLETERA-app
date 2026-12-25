@@ -28,8 +28,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
 import { paymentSplit } from '../../common/payment-parts';
 import { devolucionDe } from '../../common/devolucion';
+import { cobrosDuplicadosPendientes } from '../../common/cobros-duplicados';
 import { NotificationService } from '../notification/notification.service';
-import { PaymentService, SETTLEMENT_TOLERANCE } from '../payment/payment.service';
+import {
+  PaymentService,
+  SETTLEMENT_TOLERANCE,
+  type PasoCobroDuplicado,
+} from '../payment/payment.service';
 import { REAL_EVENT, REAL_ORDER_SQL } from '../../common/sample-event';
 
 /** Subdominios que nunca puede tomar una organización (son de la plataforma). */
@@ -824,6 +829,44 @@ export class AdminService {
       paymentParts: paymentSplit(safe),
       devolucion: devolucionDe(safe, { conQuien: true }),
     };
+  }
+
+  /** La ficha del panel: la orden y los cobros de más que faltan por devolver. */
+  async getOrderDetail(orgId: string, orderId: string, quien?: string) {
+    const order = await this.getOrder(orgId, orderId);
+    const cobros = await cobrosDuplicadosPendientes(this.prisma, {
+      organizationId: orgId,
+      orderId: order.id,
+    });
+    return {
+      ...order,
+      cobrosDuplicados: cobros.map((c) => ({
+        ...c,
+        // Apartada por quien mira la ficha: solo a esa persona se le pide hacerla en el banco.
+        autorizado: c.autorizado ? { ...c.autorizado, esMia: c.autorizado.por === quien } : null,
+      })),
+    };
+  }
+
+  /** El dinero de un segundo cobro se devuelve en el portal del banco; aquí una persona deja constancia. */
+  async resolveDuplicateCharge(
+    orgId: string,
+    orderId: string,
+    data: {
+      externalId: string;
+      paso: PasoCobroDuplicado;
+      reference?: string;
+      processedBy: string;
+      userId?: string;
+      esAdministrador?: boolean;
+    }
+  ) {
+    const order = await this.getOrder(orgId, orderId);
+    return this.payments.resolveDuplicateCharge({
+      ...data,
+      orderId: order.id,
+      organizationId: orgId,
+    });
   }
 
   async requestRefund(

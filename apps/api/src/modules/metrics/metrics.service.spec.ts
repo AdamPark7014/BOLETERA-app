@@ -29,6 +29,7 @@ function build(overrides: Record<string, unknown> = {}) {
     event: { findMany: jest.fn().mockResolvedValue([]) },
     offer: { findMany: jest.fn().mockResolvedValue([]) },
     seatHold: { count: jest.fn().mockResolvedValue(0) },
+    auditEvent: { findMany: jest.fn().mockResolvedValue([]) },
     ...overrides,
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -45,6 +45,7 @@ import {
   sumOrderRevenue,
 } from './metrics.helpers';
 import { REAL_EVENT } from '../../common/sample-event';
+import { cobrosDuplicadosPendientes } from '../../common/cobros-duplicados';
 
 type RangeParams = {
   organizationId: string;
@@ -1084,6 +1085,28 @@ export class MetricsService {
     const inventory = await this.inventory(params);
 
     const alerts: MetricsAlert[] = [];
+
+    // Dinero de más sin devolver: no depende del rango del tablero, sigue pendiente hasta que alguien lo marque.
+    const dobles = await cobrosDuplicadosPendientes(this.prisma, {
+      organizationId: params.organizationId,
+    });
+    // El aviso sin número no suena aquí: se revisa en la ficha y en conciliación.
+    for (const doble of dobles.filter((d) => !d.sinNumero)) {
+      const cuanto = doble.monto ? ` de $${doble.monto.toFixed(2)} ${doble.moneda}` : '';
+      alerts.push({
+        id: `cobro-duplicado:${doble.orderId}:${doble.externalId}`,
+        domain: 'orders',
+        severity: 'critical',
+        title: 'Posible cobro doble',
+        explanation: `La orden ${doble.publicId} recibió un segundo aviso de cobro${cuanto}.`,
+        suggestedAction: 'Abre la orden: si en el banco hay dos cargos, devuelve uno.',
+        entityType: 'order',
+        entityId: doble.orderId,
+        entityLabel: doble.publicId,
+        metricValue: doble.monto ?? undefined,
+        detectedAt: doble.fecha.toISOString(),
+      });
+    }
 
     // Sin tope: el contador de «críticas» debe coincidir con las filas marcadas en el ritmo de venta.
     for (const event of pace.atRisk) {

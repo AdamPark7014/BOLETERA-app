@@ -47,7 +47,7 @@ export function textoDeIncidente(
       detail:
         'La orden ya estaba atendida y llegó otro cobro por la misma venta. Hay que devolver ese cobro de más.',
       nextStep:
-        'Abre la orden y devuelve el cobro repetido; luego márcalo como hecho en «Reembolsos por completar».',
+        'Abre la orden, comprueba en el banco los dos cargos y devuelve el cobro repetido con «Devolver».',
       group: {
         one: 'orden cobrada dos veces',
         many: 'órdenes cobradas dos veces',
