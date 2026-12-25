@@ -706,8 +706,9 @@ html:has(.btg) body {
   overflow-wrap: anywhere;
 }
 
-/* Mientras llega la ficha: la foto y el título que ya traía la tarjeta. */
-.btg .ev-anticipo .ev-cargando {
+/* Mientras llega la ficha, el artista o el recinto: la foto y el nombre que ya traía la tarjeta. */
+.btg .ev-anticipo .ev-cargando,
+.btg .l-anticipo .ev-cargando {
   margin-top: 1rem;
   color: var(--tx2);
   animation: bt-anticipo 1.2s ease-in-out infinite alternate;
@@ -715,12 +716,13 @@ html:has(.btg) body {
 
 @keyframes bt-anticipo {
   from {
-    opacity: 0.45;
+    opacity: 0.75;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .btg .ev-anticipo .ev-cargando {
+  .btg .ev-anticipo .ev-cargando,
+  .btg .l-anticipo .ev-cargando {
     animation: none;
   }
 }

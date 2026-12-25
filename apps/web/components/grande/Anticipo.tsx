@@ -1,8 +1,9 @@
 'use client';
 
-// Al entrar a un evento, su foto y su título ya se conocen (los traía la tarjeta que se tocó): se enseñan al momento
-// en lugar de un recuadro negro, y la ficha los sustituye cuando llega.
+// Al entrar a un evento, un artista o un recinto, su foto y su nombre ya se conocen (los traía la tarjeta que se tocó):
+// se enseñan al momento en lugar de un recuadro negro, y la página los sustituye cuando llega.
 
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AbrirArriba } from '@/app/events/[slug]/AbrirArriba';
@@ -31,9 +32,28 @@ function laMayor(img: HTMLImageElement): string | null {
   return fuentes.find((x) => x.w <= 1600)?.url ?? fuentes[0]?.url ?? null;
 }
 
+const recordar = (ruta: string, titulo: string, img: HTMLImageElement) => {
+  tocado = {
+    ruta,
+    titulo,
+    src: img.currentSrc,
+    mayor: laMayor(img),
+    foco: getComputedStyle(img).objectPosition,
+  };
+};
+
 function anotar(ev: MouseEvent) {
-  const enlace = (ev.target as Element | null)?.closest?.('a[href*="/events/"]');
+  const enlace = (ev.target as Element | null)?.closest?.(
+    'a[href*="/events/"], a[href*="/artistas/"], a[href*="/venues/"]'
+  );
   if (!(enlace instanceof HTMLAnchorElement)) return;
+  // Artista y recinto: solo su tarjeta completa. Una liga de texto tomaría la foto de lo que la rodea.
+  if (!enlace.pathname.startsWith('/events/')) {
+    const img = enlace.querySelector('img');
+    const nombre = enlace.querySelector('h3, b')?.textContent?.trim();
+    if (img?.currentSrc && nombre) recordar(enlace.pathname, nombre, img);
+    return;
+  }
   // La tarjeta es el enlace o quien lo envuelve: la primera caja con foto y título.
   let caja: Element | null = enlace;
   for (let i = 0; caja && i < 5; i++, caja = caja.parentElement) {
@@ -44,13 +64,7 @@ function anotar(ev: MouseEvent) {
       [...caja.querySelectorAll('b')].find((b) => /\p{L}{3}/u.test(b.textContent ?? ''))
     )?.textContent?.trim();
     if (img?.currentSrc && titulo) {
-      tocado = {
-        ruta: enlace.pathname,
-        titulo,
-        src: img.currentSrc,
-        mayor: laMayor(img),
-        foco: getComputedStyle(img).objectPosition,
-      };
+      recordar(enlace.pathname, titulo, img);
       return;
     }
     if (caja.tagName === 'SECTION') return;
@@ -82,6 +96,16 @@ export function Anticipo({ respaldo }: { respaldo: ReactNode }) {
   }, [visto]);
 
   if (!visto) return respaldo;
+  if (!ruta.startsWith('/events/')) {
+    return (
+      <AnticipoFicha
+        recinto={ruta.startsWith('/venues/')}
+        nombre={visto.titulo}
+        src={afinada ?? visto.src}
+        foco={visto.foco}
+      />
+    );
+  }
   const [nombre, ...resto] = visto.titulo.split(' · ');
   return (
     <div className={`btg btg-trozo ${fuentesInicio}`} data-pagina="interior">
@@ -108,6 +132,59 @@ export function Anticipo({ respaldo }: { respaldo: ReactNode }) {
               Cargando fechas y lugares…
             </p>
           </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** La cabecera de artista o de recinto, con las mismas clases que la página para que nada brinque al llegar. */
+function AnticipoFicha({
+  recinto,
+  nombre,
+  src,
+  foco,
+}: {
+  recinto: boolean;
+  nombre: string;
+  src: string;
+  foco: string;
+}) {
+  // eslint-disable-next-line @next/next/no-img-element -- es la imagen que ya está en caché
+  const imagen = <img src={src} alt="" style={{ objectPosition: foco }} />;
+  return (
+    <div className={`btg ${fuentesInicio}`} data-pagina="interior">
+      <Hojas />
+      <AbrirArriba />
+      <header className="hdr solido">
+        <div className="hdr-in">
+          <Logo />
+        </div>
+      </header>
+      <section className="l-hero l-anticipo" aria-busy="true">
+        <div className="l-hero-in w">
+          <div className="l-hero-txt">
+            <nav className="l-migas" aria-label="Ruta">
+              <Link href="/">Inicio</Link>
+            </nav>
+            <span className="kicker">{recinto ? 'Recinto' : 'Artista'}</span>
+            <h1
+              data-titulo-previo=""
+              className={nombre.split(/\s+/).some((p) => p.length > 10) ? 'largo' : undefined}
+            >
+              {nombre}
+            </h1>
+            <p className="l-bajada ev-cargando" role="status">
+              Cargando fechas…
+            </p>
+          </div>
+          {recinto ? (
+            <div className="l-hero-plano">{imagen}</div>
+          ) : (
+            <div className="l-hero-foto">
+              <div className="foto">{imagen}</div>
+            </div>
+          )}
         </div>
       </section>
     </div>
