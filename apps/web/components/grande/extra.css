@@ -1009,6 +1009,10 @@ html:has(.btg) body {
   .btg .slide h2.largo {
     font-size: 2.4rem;
   }
+
+  .btg .ev-hero h1 {
+    font-size: 2.6rem;
+  }
 }
 
 /* En un teléfono angosto el nombre de la ciudad encimaba la lupa sobre el logotipo; queda el pin. */
