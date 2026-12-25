@@ -22,7 +22,13 @@ function build(claimed = 1) {
       update: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: claimed }),
     },
-    ticket: { update: jest.fn() },
+    ticket: {
+      update: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    ticketTransfer: { updateMany: jest.fn() },
+    resaleListing: { updateMany: jest.fn() },
     offer: { update: jest.fn() },
     refund: { create: jest.fn() },
   };

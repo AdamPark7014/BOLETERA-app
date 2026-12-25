@@ -1,4 +1,6 @@
+import { buildQrPayload } from '@boletera/crypto';
 import { PrismaClient } from '@prisma/client';
+import { AccessService } from '../modules/access/access.service';
 import { TaquillaPosService } from '../modules/taquilla-pos/taquilla-pos.service';
 
 /**
@@ -10,6 +12,8 @@ import { TaquillaPosService } from '../modules/taquilla-pos/taquilla-pos.service
  */
 const url = process.env.HOLD_CLAIM_DB_URL;
 const suite = url && /_test(\?|$)/.test(url) ? describe : describe.skip;
+
+process.env.TICKET_QR_SECRET = process.env.TICKET_QR_SECRET || 'q'.repeat(64);
 
 jest.setTimeout(40_000);
 
@@ -36,7 +40,13 @@ suite('Corte con ventas por revisar · contra Postgres', () => {
         where: { terminalId: { in: terminals.map((t) => t.id) } },
       });
       await prisma.posTerminal.deleteMany({ where: { organizationId: id } });
+      const deLaOrg = { event: { organizationId: id } };
+      await prisma.ticketScan.deleteMany({ where: { ticket: deLaOrg } });
+      await prisma.ticket.deleteMany({ where: deLaOrg });
+      await prisma.refund.deleteMany({ where: { order: { organizationId: id } } });
+      await prisma.orderItem.deleteMany({ where: { order: { organizationId: id } } });
       await prisma.order.deleteMany({ where: { organizationId: id } });
+      await prisma.offer.deleteMany({ where: deLaOrg });
       await prisma.event.deleteMany({ where: { organizationId: id } });
       await prisma.venue.deleteMany({ where: { organizationId: id } });
       await prisma.auditEvent.deleteMany({ where: { organizationId: id } });
@@ -358,6 +368,109 @@ suite('Corte con ventas por revisar · contra Postgres', () => {
     const hoy = await de(`${s.venta.clientSaleId}-hoy`);
     await s.caja.voidOrder({ ...pedido, orderId: hoy.id });
     expect((await de(`${s.venta.clientSaleId}-hoy`)).status).toBe('REFUNDED');
+  });
+
+  it('anular en la caja: el QR del comprador deja de abrir y el boleto revendido no vuelve a la venta', async () => {
+    const s = await seed();
+    await prisma.event.update({
+      where: { id: s.event.id },
+      data: { startsAt: new Date(Date.now() + 60 * 60_000) },
+    });
+    const offer = await prisma.offer.create({
+      data: {
+        eventId: s.event.id,
+        name: 'General',
+        zone: 'general',
+        basePrice: '100.00',
+        totalQuantity: 2,
+        remainingQuantity: 0,
+        soldQuantity: 2,
+        startDate: new Date(Date.now() - 86_400_000),
+        endDate: new Date(Date.now() + 86_400_000),
+      },
+    });
+    /** Una orden de caja con sus boletos de esa zona. */
+    const conBoletos = async (clave: string, boletos: number) => {
+      await orden(s, clave, s.turno.id, 100 * boletos);
+      const { id } = await prisma.order.findFirstOrThrow({
+        where: { organizationId: s.org.id, clientSaleId: clave },
+      });
+      const renglon = await prisma.orderItem.create({
+        data: {
+          orderId: id,
+          offerId: offer.id,
+          quantity: boletos,
+          unitPrice: 100,
+          unitFees: 0,
+          subtotal: 100 * boletos,
+        },
+      });
+      return { id, renglon: renglon.id };
+    };
+    const venta = await conBoletos(s.venta.clientSaleId, 2);
+    const reventa = await conBoletos(`${s.venta.clientSaleId}-reventa`, 1);
+    const boleto = (n: number, orderItemId: string) =>
+      prisma.ticket.create({
+        data: {
+          eventId: s.event.id,
+          offerId: offer.id,
+          code: `${s.venta.clientSaleId}-b${n}`,
+          status: 'SOLD',
+          orderItemId,
+        },
+      });
+    const suyo = await boleto(1, venta.renglon);
+    // El segundo ya es de quien lo compró en reventa.
+    const revendido = await boleto(2, reventa.renglon);
+    const qrViejo = buildQrPayload(
+      suyo.id,
+      s.event.id,
+      process.env.TICKET_QR_SECRET!,
+      suyo.keyEpoch
+    );
+
+    await s.caja.voidOrder({
+      orderId: venta.id,
+      sessionId: s.turno.id,
+      cashierId: s.turno.cashierId,
+      managerPin: PIN,
+    });
+
+    const de = (id: string) => prisma.ticket.findUniqueOrThrow({ where: { id } });
+    await expect(de(suyo.id)).resolves.toMatchObject({
+      status: 'AVAILABLE',
+      orderItemId: null,
+      keyEpoch: suyo.keyEpoch + 1,
+    });
+    await expect(de(revendido.id)).resolves.toMatchObject({
+      status: 'SOLD',
+      orderItemId: reventa.renglon,
+      keyEpoch: revendido.keyEpoch,
+    });
+    await expect(
+      prisma.offer.findUniqueOrThrow({ where: { id: offer.id } })
+    ).resolves.toMatchObject({ soldQuantity: 1, remainingQuantity: 1 });
+    // El lugar se vuelve a vender: el QR de quien anuló no lo abre.
+    await prisma.ticket.update({
+      where: { id: suyo.id },
+      data: { status: 'SOLD', orderItemId: reventa.renglon },
+    });
+    const puerta = new AccessService(
+      prisma as never,
+      new Proxy({} as Record<string, unknown>, {
+        get: (t, p: string) =>
+          p === 'then' ? undefined : (t[p] ??= jest.fn(async () => undefined)),
+      }) as never
+    );
+    await expect(
+      puerta.scanTicket({
+        scannedBy: 'puerta',
+        channel: 'WEB',
+        scannerOrganizationId: s.org.id,
+        scannerRole: 'SCANNER',
+        qrPayload: qrViejo,
+      })
+    ).rejects.toMatchObject({ status: 400 });
   });
 
   it('si la caja no pudo leer su lista, cerrar pide PIN y motivo y el corte lo dice', async () => {

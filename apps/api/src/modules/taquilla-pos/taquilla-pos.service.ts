@@ -14,6 +14,7 @@ import { EventStatus, Prisma, SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService, orderShareUrl } from '../orders/orders.service';
 import { orderFailedConflict, refundRequiredConflict } from '../orders/settlement-conflicts';
+import { liberarBoletos } from '../../common/liberar-boleto';
 import { MOTIVO_VENTA, motivoObligatorio } from '../../common/motivo';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { isDevRuntime } from '../../common/runtime';
@@ -1167,7 +1168,7 @@ export class TaquillaPosService {
   }) {
     const order = await this.prisma.order.findUnique({
       where: { id: data.orderId },
-      include: { items: { include: { tickets: true } } },
+      include: { items: true },
     });
     if (!order) throw new BadRequestException('Order not found');
     await this.assertVoidable(order, data);
@@ -1185,18 +1186,15 @@ export class TaquillaPosService {
         throw new ConflictException('Esta venta ya se anuló o se cambió.');
       }
       for (const item of order.items) {
-        for (const ticket of item.tickets) {
-          await tx.ticket.update({
-            where: { id: ticket.id },
-            data: { status: 'AVAILABLE', orderItemId: null },
-          });
-        }
-        if (item.offerId) {
+        // Suelta el boleto subiendo su clave: el QR que el comprador tiene en el teléfono deja de abrir.
+        const liberados = await liberarBoletos(tx, { orderItemId: item.id });
+        // Vuelve a la venta solo lo que se soltó de verdad: lo que ya es de otra compra (reventa) no.
+        if (item.offerId && liberados) {
           await tx.offer.update({
             where: { id: item.offerId },
             data: {
-              soldQuantity: { decrement: item.quantity },
-              remainingQuantity: { increment: item.quantity },
+              soldQuantity: { decrement: liberados },
+              remainingQuantity: { increment: liberados },
             },
           });
         }
@@ -2877,7 +2875,7 @@ export class TaquillaPosService {
   private async abortFreshPosSale(orderId: string) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: { items: { include: { tickets: true } } },
+      include: { items: true },
     });
     if (!order) return;
     await this.prisma.$transaction(async (tx) => {
@@ -2886,18 +2884,15 @@ export class TaquillaPosService {
         data: { status: 'CANCELLED' },
       });
       for (const item of order.items) {
-        for (const ticket of item.tickets) {
-          await tx.ticket.update({
-            where: { id: ticket.id },
-            data: { status: 'AVAILABLE', orderItemId: null },
-          });
-        }
-        if (item.offerId) {
+        // Suelta el boleto subiendo su clave: el QR que el comprador tiene en el teléfono deja de abrir.
+        const liberados = await liberarBoletos(tx, { orderItemId: item.id });
+        // Vuelve a la venta solo lo que se soltó de verdad: lo que ya es de otra compra (reventa) no.
+        if (item.offerId && liberados) {
           await tx.offer.update({
             where: { id: item.offerId },
             data: {
-              soldQuantity: { decrement: item.quantity },
-              remainingQuantity: { increment: item.quantity },
+              soldQuantity: { decrement: liberados },
+              remainingQuantity: { increment: liberados },
             },
           });
         }

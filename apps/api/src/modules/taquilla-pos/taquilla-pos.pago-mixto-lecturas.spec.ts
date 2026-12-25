@@ -269,7 +269,13 @@ describe('TaquillaPosService · lecturas de una venta mixta', () => {
     it('la respuesta dice de qué se devuelve cada parte; el reembolso sigue siendo por el total', async () => {
       const tx = {
         order: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-        ticket: { update: jest.fn() },
+        ticket: {
+          update: jest.fn(),
+          findMany: jest.fn().mockResolvedValue([{ id: 't1' }, { id: 't2' }]),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        ticketTransfer: { updateMany: jest.fn() },
+        resaleListing: { updateMany: jest.fn() },
         offer: { update: jest.fn() },
         refund: { create: jest.fn() },
       };

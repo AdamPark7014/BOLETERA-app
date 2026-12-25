@@ -161,6 +161,7 @@ describe('TaquillaPosService · pago mixto', () => {
     expect(receipt.changeGiven).toBe(100);
   });
   it('partes mixtas que no suman: ajusta el efectivo, anula solo si la tarjeta cobró de más', async () => {
+    const oferta = jest.fn();
     const prisma = {
       posTerminal: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-demo' }) },
       posCashierSession: {
@@ -184,14 +185,22 @@ describe('TaquillaPosService · pago mixto', () => {
         async (
           fn: (tx: {
             order: { update: jest.Mock };
-            ticket: { update: jest.Mock };
+            ticket: Record<string, jest.Mock>;
+            ticketTransfer: Record<string, jest.Mock>;
+            resaleListing: Record<string, jest.Mock>;
             offer: { update: jest.Mock };
           }) => Promise<unknown>
         ) =>
           fn({
             order: { update: jest.fn() },
-            ticket: { update: jest.fn() },
-            offer: { update: jest.fn() },
+            ticket: {
+              update: jest.fn(),
+              findMany: jest.fn().mockResolvedValue([{ id: 't1' }]),
+              updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+            },
+            ticketTransfer: { updateMany: jest.fn() },
+            resaleListing: { updateMany: jest.fn() },
+            offer: { update: oferta },
           })
       ),
     };
@@ -240,6 +249,11 @@ describe('TaquillaPosService · pago mixto', () => {
     // Solo si la tarjeta cobró más que la venta se anula y se pide cancelar el cobro.
     await expect(sell(200)).rejects.toThrow(/Cancela ese cobro en la terminal/);
     expect(prisma.$transaction).toHaveBeenCalled();
+    // Vuelve a la venta lo que se soltó.
+    expect(oferta).toHaveBeenCalledWith({
+      where: { id: 'of' },
+      data: { soldQuantity: { decrement: 1 }, remainingQuantity: { increment: 1 } },
+    });
   });
 
   it('corrige una sola parte si el importe no coincide con el total', async () => {
