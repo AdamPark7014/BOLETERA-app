@@ -1,3 +1,9 @@
+import { ExecutionContext } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { AdminController } from '../modules/admin/admin.controller';
+import { RolesGuard } from '../modules/auth/roles.guard';
+import { LayoutManagementController } from '../modules/layout-management/layout-management.controller';
+import { LayoutManagementService } from '../modules/layout-management/layout-management.service';
 import {
   esRechazoConfirmado,
   marcaSinRespuesta,
@@ -52,10 +58,15 @@ describe('seat-paying · soltar', () => {
     expect(puedeSoltarse(orden, [])).toBe(false);
   });
 
-  it('una orden cerrada no emite: sus lugares se pueden soltar', () => {
-    for (const status of ['CANCELLED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'PENDING_REFUND']) {
-      expect(puedeSoltarse({ status: status as never }, [intento('PENDING')])).toBe(true);
+  it('con el dinero ya recibido no queda nada por cobrar; cancelada, solo sin ventas abiertas', () => {
+    for (const status of ['REFUNDED', 'PARTIALLY_REFUNDED', 'PENDING_REFUND']) {
+      expect(puedeSoltarse({ status: status as never }, [intento('COMPLETED')])).toBe(true);
     }
+    const cancelada = { status: 'CANCELLED' as const };
+    expect(puedeSoltarse(cancelada, [])).toBe(true);
+    expect(puedeSoltarse(cancelada, [intento('FAILED')])).toBe(true);
+    // Reemplazada por otro método: su enlace de CentumPay sigue vivo 24 h.
+    expect(puedeSoltarse(cancelada, [intento('PENDING')])).toBe(false);
     expect(puedeSoltarse({ status: 'COMPLETED' }, [intento('COMPLETED')])).toBe(false);
   });
 
@@ -99,5 +110,41 @@ describe('seat-paying · reclamar al comprar', () => {
       puedeReclamarse({ ...anterior, status: 'PENDING' }, [], { ...ana, tieneLaSesion: true })
     ).toBe(false);
     expect(puedeReclamarse({ ...anterior, status: 'CANCELLED' }, [], otra)).toBe(true);
+  });
+});
+
+describe('Apartados · puertas de la API', () => {
+  const entra = (cls: { prototype: object }, ruta: string, role: string) => {
+    const handler = (cls.prototype as Record<string, unknown>)[ruta];
+    expect(typeof handler).toBe('function');
+    return new RolesGuard(new Reflector()).canActivate({
+      getHandler: () => handler,
+      getClass: () => cls,
+      switchToHttp: () => ({ getRequest: () => ({ user: { role } }) }),
+    } as unknown as ExecutionContext);
+  };
+
+  it('el promotor no llega a cancelar órdenes ni a apartar, soltar, bloquear o desbloquear', () => {
+    expect(entra(AdminController, 'cancelOrder', 'PROMOTER')).toBe(false);
+    for (const ruta of ['holdSeats', 'releaseSeats', 'blockSeats', 'unblockSeats']) {
+      expect(entra(LayoutManagementController, ruta, 'PROMOTER')).toBe(false);
+      expect(entra(LayoutManagementController, ruta, 'TAQUILLA')).toBe(false);
+      expect(entra(LayoutManagementController, ruta, 'ADMIN')).toBe(true);
+    }
+  });
+
+  it('cortesía, prensa y producción no se apartan con vencimiento, se escriban como se escriban', async () => {
+    const service = new LayoutManagementService({} as never, {} as never, {} as never, {} as never);
+    for (const category of ['cortesia', 'Cortesía', ' prensa ', 'PRODUCCIÓN']) {
+      await expect(
+        service.holdSeats(
+          'l',
+          'ev',
+          ['s'],
+          { userId: 'u', organizationId: 'o', role: 'ADMIN' },
+          { reason: 'motivo de prueba', category: category as never }
+        )
+      ).rejects.toMatchObject({ status: 400 });
+    }
   });
 });

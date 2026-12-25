@@ -62,7 +62,13 @@ export class LayoutManagementService {
         `El motivo es obligatorio y debe tener al menos ${MIN_REASON_LENGTH} caracteres.`
       );
     }
-    return { reason, category: action?.category ?? 'OTRO' };
+    // Sin acentos y en mayúsculas: «Cortesía» o «prensa» siguen siendo bloqueos que no vencen.
+    const category = String(action?.category || 'OTRO')
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .trim()
+      .toUpperCase() as ReasonedAction['category'];
+    return { reason, category };
   }
 
   /**

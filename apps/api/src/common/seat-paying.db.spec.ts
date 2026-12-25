@@ -1,5 +1,6 @@
 import { PrismaClient, SalesChannel } from '@prisma/client';
 import { initDefaultProviders } from '@boletera/payments';
+import { AdminService } from '../modules/admin/admin.service';
 import { InventoryService } from '../modules/inventory/inventory.service';
 import { OrdersService } from '../modules/orders/orders.service';
 import { SEAT_PAYING_CODE } from './seat-paying';
@@ -154,7 +155,7 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
   }
   type Seed = Awaited<ReturnType<typeof seed>>;
 
-  function inventory() {
+  function inventory(fallas: Record<string, unknown> = {}) {
     const redis = {
       acquireLock: jest.fn().mockResolvedValue('ACQUIRED'),
       releaseLock: jest.fn().mockResolvedValue(true),
@@ -162,6 +163,7 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
       getJson: jest.fn().mockResolvedValue(null),
       del: jest.fn().mockResolvedValue(1),
       decrement: jest.fn().mockResolvedValue(0),
+      ...fallas,
     };
     return new InventoryService(
       prisma as never,
@@ -470,5 +472,79 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
       status: 409,
     });
     expect(await prisma.seatHold.count({ where: { id: { in: ids }, status: 'ACTIVE' } })).toBe(2);
+  });
+
+  const panel = () =>
+    new AdminService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      { log: jest.fn() } as never,
+      inventory()
+    );
+  const estadoOrden = async (id: string) =>
+    (await prisma.order.findUniqueOrThrow({ where: { id } })).status;
+
+  it('cancelar una orden cuyos lugares ya son de otra no suelta los de la otra', async () => {
+    const s = await seed();
+    const { service } = orders();
+    const vieja = await buy(service, s, `vieja-${seq}`);
+    await prisma.order.update({ where: { id: vieja.id }, data: { status: 'FAILED' } });
+    await rechazada(s, service, `nueva-${seq}`);
+    await panel().cancelOrderForOrg(s.org.id, vieja.id, 'orden repetida', 'admin-1', 'ADMIN');
+    expect(await estadoOrden(vieja.id)).toBe('CANCELLED');
+    expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
+  });
+
+  it('un supervisor de taquilla no cancela una orden con lugares de un comprador en línea', async () => {
+    const s = await seed();
+    const { service } = orders();
+    await prisma.seatHold.update({
+      where: { id: s.hold.id },
+      data: { cashierId: null, channel: 'WEB' },
+    });
+    const order = await rechazada(s, service, `super-${seq}`);
+    await expect(
+      panel().cancelOrderForOrg(
+        s.org.id,
+        order.id,
+        'quiero el lugar',
+        'super-1',
+        'TAQUILLA_SUPERVISOR'
+      )
+    ).rejects.toMatchObject({ status: 403 });
+    expect(await estadoOrden(order.id)).toBe('FAILED');
+    expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
+
+    await panel().cancelOrderForOrg(s.org.id, order.id, 'pedido del cliente', 'admin-1', 'ADMIN');
+    expect(await estado(s)).toEqual({ hold: 'RELEASED', boleto: 'AVAILABLE' });
+  });
+
+  it('una orden reemplazada que dejó su venta abierta sigue contando como «está pagando»', async () => {
+    const s = await seed();
+    const { service } = orders();
+    const vieja = await buy(service, s, `reemplazada-${seq}`);
+    // Lo que deja el reemplazo por cambio de método: la vieja CANCELLED con su venta todavía abierta.
+    await prisma.order.update({ where: { id: vieja.id }, data: { status: 'CANCELLED' } });
+    await expect(inventory().releaseHold(s.hold.id, admin(s))).rejects.toMatchObject({
+      status: 409,
+    });
+    await prisma.paymentIntent.updateMany({
+      where: { orderId: vieja.id },
+      data: { status: 'FAILED' },
+    });
+    await expect(inventory().releaseHold(s.hold.id, admin(s))).resolves.toEqual({ released: true });
+  });
+
+  it('con Redis caído, lo soltado vuelve a la venta igual', async () => {
+    const s = await seed();
+    const caido = jest.fn().mockRejectedValue(new Error('Redis caído'));
+    await expect(
+      inventory({ getJson: caido, del: caido, decrement: caido }).releaseHoldsAsStaff(
+        [s.hold.id],
+        admin(s)
+      )
+    ).resolves.toMatchObject({ released: 1 });
+    expect(await estado(s)).toEqual({ hold: 'RELEASED', boleto: 'AVAILABLE' });
   });
 });

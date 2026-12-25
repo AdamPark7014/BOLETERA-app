@@ -1,12 +1,18 @@
 import { OrderStatus, Prisma, type RefundReason, type SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
-import { asientoPagando, bloquearApartados, puedeSoltarse } from '../../common/seat-paying';
+import {
+  asientoPagando,
+  bloquearApartados,
+  puedeSoltarEste,
+  puedeSoltarse,
+} from '../../common/seat-paying';
 import {
   Injectable,
   Logger,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { AuditService } from '../../common/audit.service';
@@ -826,9 +832,17 @@ export class AdminService {
    * de pago; `releaseHold` es CAS y no toca un apartado ya convertido.
    *
    * Desde el 25-12-2026, con lugares apartados y un pago que aún puede entrar responde 409
-   * «Está pagando» y no cancela nada (common/seat-paying.ts).
+   * «Está pagando» y no cancela nada (common/seat-paying.ts). Cancelar suelta lugares, así que
+   * sigue la regla de soltar: quien no administra solo cancela si los apartó él. Solo se suelta
+   * lo que la orden retiene hoy, nunca lo que otra orden ya reclamó.
    */
-  async cancelOrderForOrg(orgId: string, orderId: string, reason: string, actorId?: string) {
+  async cancelOrderForOrg(
+    orgId: string,
+    orderId: string,
+    reason: string,
+    actorId?: string,
+    actorRole?: string
+  ) {
     const order = await this.getOrder(orgId, orderId);
     if (order.status !== 'PENDING' && order.status !== 'FAILED') {
       throw new BadRequestException(
@@ -838,7 +852,7 @@ export class AdminService {
       );
     }
     // La orden y sus apartados van bloqueados, en el mismo orden que `completeOrder`, para no cruzarse con el cobro.
-    const { holdIds, previousStatus } = await this.prisma.$transaction(async (tx) => {
+    const { suyos, previousStatus } = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
       const current = await tx.order.findUnique({
         where: { id: order.id },
@@ -865,8 +879,14 @@ export class AdminService {
           status: 'ACTIVE',
           OR: [{ orderId: order.id }, { id: { in: ids }, orderId: null }],
         },
-        select: { id: true, expiresAt: true },
+        select: { id: true, expiresAt: true, cashierId: true },
       });
+      const quien = { role: actorRole, userId: actorId };
+      if (vivos.some((h) => !puedeSoltarEste(quien, h))) {
+        throw new ForbiddenException(
+          'La orden tiene lugares que no apartaste tú: la cancela administración, o espera a que el apartado venza.'
+        );
+      }
       if (current && vivos.length && !puedeSoltarse(current, intents)) throw asientoPagando(vivos);
       const claimed = await tx.order.updateMany({
         where: { id: order.id, status: { in: ['PENDING', 'FAILED'] } },
@@ -874,10 +894,10 @@ export class AdminService {
       });
       if (!claimed.count)
         throw new BadRequestException('La orden cambió de estado; vuelve a cargarla.');
-      return { holdIds: ids, previousStatus: current?.status ?? order.status };
+      return { suyos: vivos.map((h) => h.id), previousStatus: current?.status ?? order.status };
     });
     let released = 0;
-    for (const holdId of holdIds) {
+    for (const holdId of suyos) {
       try {
         const r = await this.inventory.releaseHold(holdId);
         if (r.released) released += 1;

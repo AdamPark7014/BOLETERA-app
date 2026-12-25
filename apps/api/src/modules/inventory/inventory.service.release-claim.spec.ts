@@ -33,9 +33,9 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
     };
     const redis = {
       getJson: jest.fn(async () => null),
-      del: jest.fn(),
-      releaseLock: jest.fn(),
-      decrement: jest.fn(),
+      del: jest.fn(async () => undefined),
+      releaseLock: jest.fn(async () => undefined),
+      decrement: jest.fn(async () => undefined),
     };
     const service = Object.create(InventoryService.prototype) as InventoryService;
     Object.assign(service, {
@@ -69,9 +69,9 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
     expect(updateMany).not.toHaveBeenCalled();
   });
 
-  it('orden cancelada, o fallida con rechazo confirmado: sí los suelta', async () => {
+  it('orden cancelada o fallida con rechazo confirmado: sí los suelta', async () => {
     for (const [status, intent] of [
-      ['CANCELLED', 'PENDING'],
+      ['CANCELLED', 'FAILED'],
       ['FAILED', 'FAILED'],
     ]) {
       const { service, updateMany } = build(hold, status!, [{ status: intent! }]);
@@ -102,6 +102,23 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
       expect(updateMany).not.toHaveBeenCalled();
     }
   );
+
+  it('cancelada con su venta todavía abierta (reemplazada): sigue pagando', async () => {
+    const { service, updateMany } = build(hold, 'CANCELLED', [{ status: 'PENDING' }]);
+    await expect(service.releaseHold('h1', admin)).rejects.toMatchObject({ status: 409 });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('si los boletos no vuelven, el apartado queda vencido para que el barrido lo termine', async () => {
+    const { service, updateMany } = build(hold, 'FAILED', [{ status: 'FAILED' }]);
+    const { prisma } = service as unknown as { prisma: { ticket: { updateMany: jest.Mock } } };
+    prisma.ticket.updateMany.mockRejectedValueOnce(new Error('sin base'));
+    await expect(service.releaseHold('h1', admin)).rejects.toThrow('sin base');
+    expect(updateMany).toHaveBeenLastCalledWith({
+      where: { id: 'h1', status: 'RELEASED' },
+      data: { status: 'ACTIVE', releasedAt: null, expiresAt: expect.any(Date) },
+    });
+  });
 
   it('administración suelta cuando el rechazo está confirmado', async () => {
     const { service } = build(hold, 'FAILED', [{ status: 'FAILED' }]);

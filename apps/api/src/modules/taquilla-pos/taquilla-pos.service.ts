@@ -26,6 +26,7 @@ import {
   saleReviewDecision,
 } from './checkout-replay';
 import { REAL_EVENT, assertNotSample } from '../../common/sample-event';
+import { puedeCobrarEste } from '../../common/seat-paying';
 
 /**
  * Dos peticiones de cobro con la misma `clientSaleId` a la vez: cuánto espera la perdedora a que la ganadora cree su orden
@@ -493,6 +494,12 @@ export class TaquillaPosService {
         if (existing.length !== data.holdIds.length) {
           throw new BadRequestException('Some holds expired or missing');
         }
+        const venta = { cashierId: saleSession.cashierId, sessionId };
+        if (!existing.every((h) => puedeCobrarEste(venta, h))) {
+          throw new ForbiddenException(
+            'Ese apartado es de otra caja o de otro turno: que lo suelte quien lo apartó y vuelve a apartarlo.'
+          );
+        }
         holds = { holds: existing, expiresAt: existing[0]?.expiresAt ?? new Date() };
       } else if (data.seatIds?.length) {
         holds = await this.inventory.createHold({
@@ -797,12 +804,24 @@ export class TaquillaPosService {
       holdIds = own.map((h) => h.id);
     }
     // Una caja solo suelta lo que apartó ella, y nada que se esté pagando (409). Sin organización solo pasa SUPER_ADMIN.
-    const { released } = await this.inventory.releaseHoldsAsStaff(holdIds, {
+    const { released, holdIds: soltados } = await this.inventory.releaseHoldsAsStaff(holdIds, {
       staff: true,
       staffRole: operator.role,
       staffOrganizationId: organizationId,
       userId: operator.userId,
     });
+    if (released && organizationId) {
+      await this.prisma.auditEvent.create({
+        data: {
+          organizationId,
+          userId: operator.userId,
+          action: 'POS_HOLDS_RELEASE',
+          entityType: 'SeatHold',
+          entityId: soltados[0]!,
+          metadata: { holdIds: soltados, role: operator.role ?? null },
+        },
+      });
+    }
     return { released };
   }
 

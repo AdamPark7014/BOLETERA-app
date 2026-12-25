@@ -10,8 +10,9 @@ import { normalizeEmail } from '../modules/orders/order-resume';
  * ligada al apartado. Pendiente, desconocido, sin respuesta, cancelado o vencido → sigue pagando.
  *
  * Reclamar (`puedeReclamarse`) difiere a propósito: el MISMO comprador retoma su orden FAILED por rechazo sin esperar a
- * que se cierren sus ventas viejas en la pasarela (otra tarjeta, otro método). La compra no se atora y, si una vieja se
- * cobrara tarde, `completeOrder` ya no encuentra los lugares y la deja a devolver. Una captura sin respuesta no se cede.
+ * que se cierren sus ventas viejas en la pasarela (otra tarjeta, otro método). La compra no se atora. Si una vieja se
+ * cobrara tarde, `completeOrder` la deja a devolver cuando los lugares ya se vendieron o los tiene otra orden en curso;
+ * si siguen libres, se los entrega al mismo comprador que pagó. Una captura sin respuesta no se cede.
  */
 
 export const SEAT_PAYING_CODE = 'SEAT_PAYING';
@@ -19,9 +20,8 @@ export const SEAT_PAYING_CODE = 'SEAT_PAYING';
 /** Clave en `PaymentIntent.metadata`: la captura falló sin que el proveedor dijera que NO cobró. */
 const SIN_RESPUESTA = 'captureUnconfirmed';
 
-/** `completeOrder` no emite boletos a una orden en estos estados: un cobro tardío queda a devolver. */
-const ORDEN_CERRADA: OrderStatus[] = [
-  OrderStatus.CANCELLED,
+/** El dinero ya entró (y va o fue de regreso): no queda ningún cobro en camino. */
+const YA_COBRADA: OrderStatus[] = [
   OrderStatus.REFUNDED,
   OrderStatus.PARTIALLY_REFUNDED,
   OrderStatus.PENDING_REFUND,
@@ -60,8 +60,11 @@ const rechazado = (intento: Intento) =>
 
 /** ¿Los lugares de esta orden se pueden soltar sin arriesgar un pago en camino? */
 export function puedeSoltarse(orden: { status: OrderStatus }, intentos: Intento[]): boolean {
-  if (ORDEN_CERRADA.includes(orden.status)) return true;
+  if (YA_COBRADA.includes(orden.status)) return true;
   if (orden.status === OrderStatus.PENDING) return false;
+  // Cancelada (reemplazada por otro método, o desde el panel): su enlace o referencia puede seguir vivo. Sin ninguna
+  // venta abierta no hay nada que esperar.
+  if (orden.status === OrderStatus.CANCELLED) return intentos.every(rechazado);
   return intentos.length > 0 && intentos.every(rechazado);
 }
 
@@ -75,6 +78,17 @@ export function puedeSoltarEste(
 ): boolean {
   if (ADMINISTRA_APARTADOS.includes(quien.role ?? '')) return true;
   return !!quien.userId && apartado.cashierId === quien.userId;
+}
+
+/**
+ * Taquilla cobra solo lo que apartó ese cajero en ese turno. Si otra caja debe cobrarlo, quien lo apartó lo suelta y se
+ * vuelve a apartar.
+ */
+export function puedeCobrarEste(
+  venta: { cashierId: string; sessionId: string },
+  apartado: { cashierId: string | null; sessionId: string | null }
+): boolean {
+  return apartado.cashierId === venta.cashierId && apartado.sessionId === venta.sessionId;
 }
 
 /** ¿Una orden nueva puede quedarse con los lugares que tenía `anterior`? (ver la nota de arriba) */
@@ -121,7 +135,8 @@ export async function apartadosPagando(tx: Prisma.TransactionClient, holdIds: st
   const porIntento = await tx.$queryRaw<Array<{ holdId: string; orderId: string }>>`
     SELECT DISTINCT h.id AS "holdId", o.id AS "orderId"
       FROM "SeatHold" h
-      JOIN "Order" o ON o."eventId" = h."eventId" AND o.status::text IN ('PENDING', 'FAILED')
+      JOIN "Order" o ON o."eventId" = h."eventId"
+       AND o.status IN ('PENDING'::"OrderStatus", 'FAILED'::"OrderStatus", 'CANCELLED'::"OrderStatus")
       JOIN "PaymentIntent" pi ON pi."orderId" = o.id AND pi.metadata -> 'holdIds' ? h.id
      WHERE h.id IN (${Prisma.join(vivos.map((h) => h.id))})`;
 

@@ -1333,7 +1333,7 @@ export class InventoryService {
       if (claimed.count === 0) return { released: false, reason: 'not_active' as const };
     }
 
-    await this.afterRelease(hold);
+    await this.finishRelease(hold);
     return { released: true };
   }
 
@@ -1355,16 +1355,22 @@ export class InventoryService {
     const { pagando, soltados } = await this.releaseLocked(propios.map((h) => h.id));
     if (pagando.length) throw asientoPagando(pagando);
     // Uno por uno: en admisión general dos liberaciones a la vez elegirían los mismos boletos.
+    const devueltos: string[] = [];
     for (const hold of propios.filter((h) => soltados.includes(h.id))) {
       try {
-        await this.afterRelease(hold);
+        await this.finishRelease(hold);
+        devueltos.push(hold.id);
       } catch (error) {
         this.logger.error(
-          `Apartado ${hold.id} soltado, pero sus boletos no volvieron a la venta: ${error instanceof Error ? error.message : error}`
+          `Apartado ${hold.id}: sus boletos no volvieron a la venta, lo hará el barrido: ${error instanceof Error ? error.message : error}`
         );
       }
     }
-    return { released: soltados.length, ajenos: holds.length - propios.length, holdIds: soltados };
+    return {
+      released: devueltos.length,
+      ajenos: holds.length - propios.length,
+      holdIds: devueltos,
+    };
   }
 
   private assertPuedeSoltar(requester: StaffRequester, hold: { cashierId: string | null }) {
@@ -1394,6 +1400,22 @@ export class InventoryService {
     });
   }
 
+  /**
+   * Si los boletos no logran volver a la venta, el apartado regresa a ACTIVE ya vencido para que el barrido lo termine:
+   * un RELEASED con su boleto en HELD no lo recoge nadie.
+   */
+  private async finishRelease(hold: Parameters<InventoryService['afterRelease']>[0]) {
+    try {
+      await this.afterRelease(hold);
+    } catch (error) {
+      await this.prisma.seatHold.updateMany({
+        where: { id: hold.id, status: HoldStatus.RELEASED },
+        data: { status: HoldStatus.ACTIVE, releasedAt: null, expiresAt: new Date() },
+      });
+      throw error;
+    }
+  }
+
   /** Lo que sigue a marcar RELEASED: candado y ficha en Redis, boletos de vuelta a la venta y lista de espera. */
   private async afterRelease(hold: {
     id: string;
@@ -1404,11 +1426,18 @@ export class InventoryService {
     channel: SalesChannel;
     quantity: number;
   }) {
-    const meta = await this.redis.getJson<HoldMeta>(holdMetaKey(hold.id));
+    // Redis caído no puede dejar el boleto retenido: la ficha y el candado expiran solos.
+    const sinRedis = (error: unknown) => {
+      this.logger.warn(
+        `Soltar ${hold.id}: Redis no respondió: ${error instanceof Error ? error.message : error}`
+      );
+      return null;
+    };
+    const meta = await this.redis.getJson<HoldMeta>(holdMetaKey(hold.id)).catch(sinRedis);
 
     if (hold.seatId) {
       if (meta?.lockKey && meta.lockToken) {
-        await this.redis.releaseLock(meta.lockKey, meta.lockToken);
+        await this.redis.releaseLock(meta.lockKey, meta.lockToken).catch(sinRedis);
       }
       // Sin ficha no borramos el candado a ciegas (F1-15): borraríamos el de
       // otro. Vive en el mismo Redis que la ficha, así que si la ficha no está
@@ -1421,9 +1450,11 @@ export class InventoryService {
       await this.releaseGeneralAdmissionTickets(hold, meta);
     }
 
-    await this.redis.del(holdMetaKey(hold.id));
+    await this.redis.del(holdMetaKey(hold.id)).catch(sinRedis);
     if (hold.sessionId && isWebLikeChannel(hold.channel)) {
-      await this.redis.decrement(sessionBudgetKey(hold.eventId, hold.sessionId), hold.quantity);
+      await this.redis
+        .decrement(sessionBudgetKey(hold.eventId, hold.sessionId), hold.quantity)
+        .catch(sinRedis);
     }
 
     void this.waitlist.notifyBatch(hold.eventId, 5).catch(() => undefined);
