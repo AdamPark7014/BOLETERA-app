@@ -107,3 +107,11 @@ test('pantalla del escenario 3D: arte apaisado, luego banner o póster sueltos; 
   assert.ok(p && p.url !== '/media/b.jpg', 'usa el arte, no el banner suelto');
   assert.deepEqual(p?.foco, [0.3, 0.2]);
 });
+
+test('el crédito no repite «Foto:» cuando ya llega escrito', () => {
+  assert.equal(
+    creditoDe({ version: 1, id: 'x', eventHue: 0, variants: {}, credit: 'Foto: Ana · CC BY 2.0' })
+      .texto,
+    'Ana · CC BY 2.0'
+  );
+});

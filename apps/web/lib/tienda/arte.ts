@@ -112,7 +112,8 @@ export function creditoDe(arte: ArteEvento | null | undefined): {
   texto: string;
   url: string | null;
 } {
-  const texto = (arte?.source?.credit ?? arte?.credit ?? '').trim();
+  // La pantalla ya escribe «Foto:»; si el crédito llega con él, no se repite.
+  const texto = (arte?.source?.credit ?? arte?.credit ?? '').trim().replace(/^foto:\s*/i, '');
   const url = arte?.source?.pageUrl?.trim() || null;
   return { texto, url: texto && url && /^https?:\/\//i.test(url) ? url : null };
 }
