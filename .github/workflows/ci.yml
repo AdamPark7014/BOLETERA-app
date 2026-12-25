@@ -101,6 +101,10 @@ jobs:
       - name: Compilar API
         run: pnpm --filter @boletera/api run build
 
+      # Una prueba que compila choca con el build del mismo paquete (dos tsc sobre dist). Ver el script.
+      - name: Ninguna prueba compila
+        run: node scripts/ci/pruebas-sin-compilar.mjs
+
       # Antes el pipeline no ejecutaba ningún test: solo typecheck y el build de
       # un paquete. Ahora una prueba en rojo detiene el merge.
       - name: Tests
