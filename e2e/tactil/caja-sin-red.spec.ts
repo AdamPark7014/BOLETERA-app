@@ -390,6 +390,21 @@ test('el apartado se alarga solo sin soltarse, sigue tras recargar y avisa si se
   }
 });
 
+test('un «+» antes de que lleguen las funciones aparta los dos lugares', async ({
+  page,
+  request,
+}) => {
+  await entrar(page, cuenta('caja'));
+  // El plano llega antes que las funciones: el «+» ya está en pantalla y el toque no puede quedarse en sugerencia.
+  await page.route('**/taquilla/events**', async (route) => {
+    await new Promise((listo) => setTimeout(listo, 5000));
+    await route.continue();
+  });
+  await page.goto(`${TAQUILLA_URL}/venta?eventId=${eventId}`);
+  await page.getByRole('button', { name: 'Un boleto más' }).tap();
+  await expect.poll(async () => (await plano(request)).holds.length, { timeout: 20_000 }).toBe(2);
+});
+
 test('un «+» y un «−» seguidos mientras se aparta no dejan la venta sin lugares', async ({
   page,
   request,

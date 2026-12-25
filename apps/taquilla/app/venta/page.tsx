@@ -554,6 +554,13 @@ function VentaFlow() {
   const [mejorActivo, setMejorActivo] = useState(false);
   const [avisoLugares, setAvisoLugares] = useState<string | null>(null);
   const qtyBase = useRef<number | null>(null);
+  /** La cajera cambió la cantidad: eso ya es apartar, aunque el «+» llegara antes de que cargaran las funciones. */
+  const cambiarCantidad = useCallback((siguiente: (q: number) => number) => {
+    setQty((q) => {
+      qtyBase.current ??= q;
+      return siguiente(q);
+    });
+  }, []);
 
   // --- importes -----------------------------------------------------------
   const unitPrice = offer ? Number(offer.basePrice) : 0;
@@ -1537,13 +1544,16 @@ function VentaFlow() {
   }, [askHoldsTerminal]);
 
   // --- teclado ------------------------------------------------------------
-  const pushQtyDigit = useCallback((digit: number) => {
-    const now = Date.now();
-    const prev = now - qtyBuffer.current.at < QTY_TYPING_WINDOW_MS ? qtyBuffer.current.value : '';
-    const next = `${prev}${digit}`.replace(/^0+/, '').slice(0, 3);
-    qtyBuffer.current = { value: next, at: now };
-    setQty(Math.min(999, Math.max(1, Number(next) || 1)));
-  }, []);
+  const pushQtyDigit = useCallback(
+    (digit: number) => {
+      const now = Date.now();
+      const prev = now - qtyBuffer.current.at < QTY_TYPING_WINDOW_MS ? qtyBuffer.current.value : '';
+      const next = `${prev}${digit}`.replace(/^0+/, '').slice(0, 3);
+      qtyBuffer.current = { value: next, at: now };
+      cambiarCantidad(() => Math.min(999, Math.max(1, Number(next) || 1)));
+    },
+    [cambiarCantidad]
+  );
 
   const pushCashDigit = useCallback((digit: number) => {
     setCashReceived((v) => (v === '0' ? String(digit) : `${v}${digit}`).slice(0, 9));
@@ -1672,7 +1682,8 @@ function VentaFlow() {
           label: 'Ajustar',
           whileTyping: true,
           match: (e) => e.key === '+' || e.key === '-',
-          run: (e) => setQty((q) => Math.max(1, Math.min(999, q + (e.key === '+' ? 1 : -1)))),
+          run: (e) =>
+            cambiarCantidad((q) => Math.max(1, Math.min(999, q + (e.key === '+' ? 1 : -1)))),
         },
         {
           keys: 'Enter',
@@ -2525,8 +2536,8 @@ function VentaFlow() {
           etiqueta: holdClock ? `Apartados para esta caja · vence en ${holdClock}` : 'Selección',
           resumen: `${offerName(offer)} · ${qty} ${qty === 1 ? 'boleto' : 'boletos'}`,
           cantidad: qty,
-          onMenos: () => setQty((q) => Math.max(1, q - 1)),
-          onMas: () => setQty((q) => Math.min(999, q + 1)),
+          onMenos: () => cambiarCantidad((q) => Math.max(1, q - 1)),
+          onMas: () => cambiarCantidad((q) => Math.min(999, q + 1)),
           menosOff: qty <= 1,
           masOff: qty >= 999,
           menosTitulo: 'Quitar un boleto (−)',
@@ -2884,8 +2895,8 @@ function VentaFlow() {
               hasMap && !pickSeats && stage !== 'EVENT' && stage !== 'DONE'
                 ? {
                     cantidad: qty,
-                    onMenos: () => setQty((q) => Math.max(1, q - 1)),
-                    onMas: () => setQty((q) => Math.min(20, q + 1)),
+                    onMenos: () => cambiarCantidad((q) => Math.max(1, q - 1)),
+                    onMas: () => cambiarCantidad((q) => Math.min(20, q + 1)),
                     zonas: offers
                       .filter((o) => o.remainingQuantity !== 0 && o.isAvailable !== false)
                       .map((o) => ({
