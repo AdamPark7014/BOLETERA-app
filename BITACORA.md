@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 13:50 (México) · claude-code (apartados y caja) · Plano de apartados: ya no quedan butacas bajo la letra de fila (en main, sin publicar)
+
+- **Qué:** `f916f049`. Las butacas de columnas fuera de la vista ya no se pintan bajo las letras de fila (`packages/ui/src/plano/PlanoSvg.tsx`, `plano.module.scss`). Producción (`5df84b2c`) no trae este plano: el defecto era de este paquete.
+- **Verificado:** táctil local 13/13 sobre copia limpia de main, con la comprobación nueva en rojo sin el arreglo; CI verde en `f916f049`. El Táctil de `f8fade1c` (ya con este arreglo) falló una vez en «el apartado se alarga solo» (no llegó la renovación en 30 s, además de un error interno de WebKit que pasó al reintento) y salió verde al relanzarlo: prueba intermitente por vigilar.
+- **Capataz (11 anchos), sin llegar a 10:** caja por zona 9.2 (antes 4.7), panel por zona 8.3 (antes 4.0), caja 9.0, panel 8.7. Informes en `C:\dev\datos\proyectos-claude\black-ticket\apartados-plano\tmp\capataz\<vista>-r7\INFORME.md`.
+- **Lo que queda:** a 360 la tarjeta del plan ocupa 73 % del alto; en escritorio los controles de 44 px chocan con el canon de panel (28–40); demasiados controles; letra de 16 px en caja; pesos, rejilla y botones sin transición.
+- **Paridad:** web (panel y caja). Android e iOS no aplica (arreglo del plano web en SVG).
+
 ## 25-12-2026, 13:05 (México) · claude-code (apartados y caja) · Apartados y venta sin red: arreglos de la revisión final (en main, sin publicar)
 
 - **Adam:** el sí de las 04:18 a «Apartados en el plano» (entrada de las 09:40). Estos arreglos salieron de la revisión fría y los pidió la coordinación para el paquete; nada se publicó ni se migró en servidores.
