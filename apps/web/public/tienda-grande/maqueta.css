@@ -1001,6 +1001,24 @@ html:has(.btg) {
   right: 0;
   bottom: 84px;
 }
+/* Debajo del escritorio la foto llega detrás del texto: el degradado sube hasta donde empieza, sea de una línea o de
+   tres, sin oscurecer la parte de arriba. */
+@media (max-width: 1099px) {
+  .btg .slide-txt::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -64px 0 -24px;
+    background: linear-gradient(
+      to bottom,
+      rgba(8, 8, 10, 0),
+      rgba(8, 8, 10, 0.64) 64px,
+      rgba(8, 8, 10, 0.64) 55%,
+      rgba(8, 8, 10, 0)
+    );
+    pointer-events: none;
+  }
+}
 .btg .slide-txt .kicker {
   color: var(--gold-hi);
   margin-bottom: 0.8rem;
@@ -1530,7 +1548,7 @@ html:has(.btg) {
   font-size: 4rem;
   line-height: 0.8;
   text-align: right;
-  background: linear-gradient(180deg, #ffefc0, #d5ac5c 55%, #7c5a1c);
+  background: linear-gradient(180deg, #fff3d0, #e6c274 55%, #b08a3c);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1581,8 +1599,9 @@ html:has(.btg) {
   background: linear-gradient(
     to top,
     rgba(6, 6, 8, 0.96),
-    rgba(6, 6, 8, 0.45) 45%,
-    rgba(6, 6, 8, 0) 75%
+    rgba(6, 6, 8, 0.76) 42%,
+    rgba(6, 6, 8, 0.45) 64%,
+    rgba(6, 6, 8, 0) 86%
   );
 }
 .btg .rank li:first-child .num {
@@ -2713,6 +2732,17 @@ html:has(.btg) {
     height: auto;
     aspect-ratio: 16 / 8;
     border-radius: 0;
+  }
+  .btg .rank li:nth-child(n + 2) .foto::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      55% 80% at 0 0,
+      rgba(6, 6, 8, 0.88),
+      rgba(6, 6, 8, 0.6) 45%,
+      rgba(6, 6, 8, 0)
+    );
   }
   .btg .rank li:nth-child(n + 2) .num {
     font-size: 4.6rem;
