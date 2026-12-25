@@ -32,6 +32,18 @@ import { ChannelManagementService } from '../channel-management/channel-manageme
 import { AuditService } from '../../common/audit.service';
 import { buildEgressPdfBuffer, egressPdfFilename } from './egress-pdf';
 import { egressOverviewCsv, egressReportCsv } from './egress-csv';
+import {
+  generalesEnUso,
+  eventoSinTerminar,
+  assertPlanoConservaLoEnUso,
+  butacasDeOtroPlano,
+  lugaresEnUso,
+  planoQuitaLugaresEnUso,
+  quitarButacas,
+  type LugarEnUso,
+  BOLETO_SIN_DUENO,
+  estadoDeBoleto,
+} from './lugares-en-uso';
 import { VenueAiInterpreter, type PlanImage, type VenueBrief } from './venue-ai';
 import { planMapEdit, sanitizeTurns, sanitizeZones } from './map-edit.claude';
 
@@ -49,6 +61,22 @@ export function standingCapacity(value: unknown): number | undefined {
   if (!Number.isFinite(n)) return undefined;
   const whole = Math.floor(n);
   return whole > 0 ? whole : undefined;
+}
+
+/** Lo que la zona no ha vendido. Apartar y bloquear no descuentan el disponible; cobrar sí. */
+const SIN_VENDER: TicketStatus[] = [
+  TicketStatus.AVAILABLE,
+  TicketStatus.HELD,
+  TicketStatus.BLOCKED,
+];
+
+/** Fila y número como quedan impresos en el boleto. */
+function lugarImpreso(seat: { label: string; row?: { label: string } | null }) {
+  const conGuion = seat.label.includes('-');
+  return {
+    row: seat.row?.label ?? (conGuion ? seat.label.split('-')[0] : 'GA'),
+    seatNumber: conGuion ? seat.label.split('-').pop() : seat.label,
+  };
 }
 
 @Injectable()
@@ -626,19 +654,6 @@ export class VenueLayoutService {
       !opts?.skipDestructiveCheck &&
       destructive.length &&
       layout.publishStatus === LayoutPublishStatus.PUBLISHED &&
-      sales.locked
-    ) {
-      throw new ForbiddenException({
-        message: 'Edición destructiva bloqueada: hay ventas vinculadas a este mapa publicado.',
-        reasons: destructive,
-        soldTicketCount: sales.soldCount,
-      });
-    }
-
-    if (
-      !opts?.skipDestructiveCheck &&
-      destructive.length &&
-      layout.publishStatus === LayoutPublishStatus.PUBLISHED &&
       !sales.locked
     ) {
       // Republicar requiere volver a borrador tras cambios estructurales.
@@ -658,15 +673,71 @@ export class VenueLayoutService {
       });
       const keepSectionIds = new Set(mapData.sections.map((s) => s.id).filter(Boolean));
       const orphanSections = existingSections.filter((s) => !keepSectionIds.has(s.id));
-      if (orphanSections.length) {
-        await tx.seat.deleteMany({
-          where: { sectionId: { in: orphanSections.map((s) => s.id) } },
+
+      // Butaca → zona en el plano nuevo. Las que solo cambian de zona se conservan (la misma fila en la base, con sus
+      // boletos y apartados); se borran únicamente las que el plano ya no trae en ninguna, y ninguna que alguien tenga.
+      const destino = new Map(
+        mapData.sections.flatMap((s) => s.seats.map((seat) => [seat.id, s.id] as const))
+      );
+      const quitadas = existingSections.flatMap((s) =>
+        s.seats.map((seat) => seat.id).filter((id) => !destino.has(id))
+      );
+      // Sus boletos generales no tienen butaca que los cuide: se revisan las zonas que se van del plano y las de pie
+      // que pasan a butacas. Si no se rechaza aquí, el plano ya no se podría publicar.
+      const zonasNuevas = new Map(
+        mapData.sections.map((s, i) => [s.slug || `section-${i}`, s.seats?.length ?? 0])
+      );
+      const zonasQueSeVan = existingSections
+        .filter((s) => {
+          const butacas = zonasNuevas.get(s.slug);
+          return butacas === undefined || (!s.seats.length && butacas > 0);
+        })
+        .map((s) => s.slug);
+      const enUso = await lugaresEnUso(tx, quitadas);
+      if (zonasQueSeVan.length) {
+        enUso.push(
+          ...(await generalesEnUso(tx, {
+            event: { ...eventoSinTerminar(), seatMap: { layoutId: layout.id } },
+            offer: { zone: { in: zonasQueSeVan } },
+          }))
+        );
+      }
+      if (enUso.length) throw planoQuitaLugaresEnUso(enUso);
+      if (
+        !opts?.skipDestructiveCheck &&
+        destructive.length &&
+        layout.publishStatus === LayoutPublishStatus.PUBLISHED &&
+        sales.locked
+      ) {
+        throw new ForbiddenException({
+          message: 'Edición destructiva bloqueada: hay ventas vinculadas a este mapa publicado.',
+          reasons: destructive,
+          soldTicketCount: sales.soldCount,
         });
-        await tx.seatRow.deleteMany({
-          where: { sectionId: { in: orphanSections.map((s) => s.id) } },
-        });
-        await tx.section.deleteMany({
-          where: { id: { in: orphanSections.map((s) => s.id) } },
+      }
+      await quitarButacas(tx, quitadas);
+
+      // Un id de butaca que ya es de otro plano no se toma ni se mueve: esa butaca es de otro recinto.
+      const propias = new Set(existingSections.flatMap((s) => s.seats.map((seat) => seat.id)));
+      const ajenas = await butacasDeOtroPlano(
+        tx,
+        [...destino.keys()].filter((id) => id && !id.startsWith('tmp-') && !propias.has(id))
+      );
+
+      // La que se muda suelta antes su etiqueta, y la zona que se va, su slug: así otra puede usarlos.
+      for (const section of existingSections) {
+        for (const seat of section.seats) {
+          if (!destino.has(seat.id) || destino.get(seat.id) === section.id) continue;
+          await tx.seat.update({
+            where: { id: seat.id },
+            data: { label: `${seat.label}~${seat.id}` },
+          });
+        }
+      }
+      for (const section of orphanSections) {
+        await tx.section.update({
+          where: { id: section.id },
+          data: { slug: `${section.slug}~${section.id}` },
         });
       }
 
@@ -748,22 +819,11 @@ export class VenueLayoutService {
           }
         }
 
-        const keepSeatIds = Array.from(new Set(sec.seats.map((s) => s.id).filter(Boolean)));
-        if (keepSeatIds.length) {
-          await tx.seat.deleteMany({
-            where: {
-              sectionId: section.id,
-              id: { notIn: keepSeatIds },
-            },
-          });
-        } else {
-          await tx.seat.deleteMany({ where: { sectionId: section.id } });
-        }
-
         for (const seat of sec.seats) {
           const rowLabel = seat.row || seat.label.split('-')[0] || 'A';
           const rowId = rowByLabel.get(rowLabel)!;
-          const existing = seat.id ? await tx.seat.findFirst({ where: { id: seat.id } }) : null;
+          const id = seat.id && !ajenas.has(seat.id) ? seat.id : undefined;
+          const existing = id ? await tx.seat.findFirst({ where: { id } }) : null;
           if (existing) {
             await tx.seat.update({
               where: { id: existing.id },
@@ -802,10 +862,17 @@ export class VenueLayoutService {
               coord3d: this.seatCoord3d(seat),
               viewQuality: this.viewQualityFromVisibility(seat.visibility),
             };
-            if (seat.id && !seat.id.startsWith('tmp-')) seatData.id = seat.id;
+            if (id && !id.startsWith('tmp-')) seatData.id = id;
             await tx.seat.create({ data: seatData });
           }
         }
+      }
+
+      // Ya sin butacas (las que seguían en uso se mudaron arriba).
+      if (orphanSections.length) {
+        const ids = orphanSections.map((s) => s.id);
+        await tx.seatRow.deleteMany({ where: { sectionId: { in: ids } } });
+        await tx.section.deleteMany({ where: { id: { in: ids } } });
       }
 
       // Refresh mapData with DB ids
@@ -1327,21 +1394,110 @@ export class VenueLayoutService {
         });
       }
 
+      // Las zonas como estaban publicadas: dicen qué boletos sin butaca son generales de una zona de pie y cuáles
+      // quedaron sueltos de una zona numerada.
+      const publicadas =
+        (event.seatMap?.snapshotData as unknown as SeatMapData | null)?.sections ?? [];
+      const dePie = layout.sections.filter((s) => !s.seats.length).map((s) => s.slug);
+      const numeradasAntes = new Set(publicadas.filter((s) => s.seats?.length).map((s) => s.slug));
+      const conservar = dePie.filter((slug) => !numeradasAntes.has(slug));
+
+      const impresoHoy = new Map(
+        layout.sections.flatMap((section) =>
+          section.seats.map((seat) => [
+            seat.id,
+            [section.name, ...Object.values(lugarImpreso(seat))].join('|'),
+          ])
+        )
+      );
+
+      // Solo lo libre se vuelve a generar; de lo libre, los generales de una zona de pie que sigue se quedan (publicar no
+      // los vuelve a crear). Primero se borra y DESPUÉS se mira qué quedó: un apartado que entra a la vez espera aquí o
+      // sobrevive al borrado.
       await tx.ticket.deleteMany({
-        where: { eventId, status: { in: [TicketStatus.AVAILABLE, TicketStatus.HELD] } },
+        where: {
+          eventId,
+          status: TicketStatus.AVAILABLE,
+          OR: [{ seatId: { not: null } }, { offer: { zone: { notIn: conservar } } }],
+        },
       });
 
-      // Los boletos que sobreviven al republicado (vendidos, usados, y ahora
-      // también BLOCKED) siguen ocupando su butaca: `@@unique([eventId, seatId])`
+      // Un vendido (o bloqueado) que se quedó sin butaca conserva impreso su lugar: recupera esa butaca, o el mismo
+      // lugar se volvería a vender. Un apartado no: su apartado se borró con la butaca y se quedaría atorado.
+      const sueltos = await tx.ticket.findMany({
+        where: {
+          eventId,
+          seatId: null,
+          status: { notIn: [...BOLETO_SIN_DUENO, TicketStatus.HELD] },
+          row: { not: null },
+        },
+        select: { id: true, section: true, row: true, seatNumber: true },
+      });
+      if (sueltos.length) {
+        const butacaDe = new Map([...impresoHoy].map(([seatId, impreso]) => [impreso, seatId]));
+        const conBoleto = new Set(
+          (
+            await tx.ticket.findMany({
+              where: { eventId, seatId: { not: null } },
+              select: { seatId: true },
+            })
+          ).map((t) => t.seatId)
+        );
+        for (const t of sueltos) {
+          const seatId = butacaDe.get([t.section, t.row, t.seatNumber].join('|'));
+          if (!seatId || conBoleto.has(seatId)) continue;
+          await tx.ticket.update({ where: { id: t.id }, data: { seatId } });
+          await tx.inventoryBlock.updateMany({
+            where: { ticketId: t.id, releasedAt: null },
+            data: { seatId },
+          });
+          conBoleto.add(seatId);
+        }
+      }
+
+      // Se van las zonas de pie que ya no lo son y cualquier zona que el plano nuevo no trae.
+      const zonasDelPlano = new Set(layout.sections.map((s) => s.slug));
+      await assertPlanoConservaLoEnUso(
+        tx,
+        eventId,
+        new Set(layout.sections.flatMap((s) => s.seats.map((seat) => seat.id))),
+        publicadas.length
+          ? {
+              in: publicadas
+                .map((s) => ({ slug: s.slug ?? '', dePie: !s.seats?.length }))
+                .filter((s) => !zonasDelPlano.has(s.slug) || (s.dePie && !dePie.includes(s.slug)))
+                .map((s) => s.slug),
+            }
+          : { notIn: [...zonasDelPlano] }
+      );
+
+      // Los boletos que sobreviven al republicado (vendidos, usados, apartados y
+      // bloqueados) siguen ocupando su butaca: `@@unique([eventId, seatId])`
       // rechazaría crear otra unidad para la misma. Se saltan.
       const survivors = await tx.ticket.findMany({
         where: { eventId, seatId: { not: null } },
-        select: { seatId: true },
+        select: { seatId: true, status: true, section: true, row: true, seatNumber: true },
       });
       const occupiedSeatIds = new Set(survivors.map((t) => t.seatId as string));
 
+      // Boletos en uso cuya butaca cambió de zona o de etiqueta: el lugar que llevan impreso no se le da a otra.
+      const tomados = new Map<string, LugarEnUso>();
+      for (const t of survivors) {
+        if (BOLETO_SIN_DUENO.includes(t.status) || t.status === TicketStatus.BLOCKED) continue;
+        const impreso = [t.section, t.row, t.seatNumber].join('|');
+        if (impresoHoy.get(t.seatId as string) === impreso) continue;
+        tomados.set(impreso, {
+          seatId: t.seatId,
+          label: `${t.section} ${t.row}-${t.seatNumber}`,
+          estado: estadoDeBoleto(t.status),
+          eventId,
+        });
+      }
+      const repetidos: LugarEnUso[] = [];
+
       const offersBySection: Record<string, string> = {};
       const keepZones: string[] = [];
+      const porContar: { offerId: string; butacas: number }[] = [];
 
       for (const section of layout.sections) {
         const slug = section.slug;
@@ -1375,10 +1531,42 @@ export class VenueLayoutService {
           },
         });
         offersBySection[section.id] = offer.id;
+        porContar.push({ offerId: offer.id, butacas: qty });
 
-        let created = 0;
+        // Lo bloqueado no se ha vendido: toma la oferta y el lugar impreso de donde hoy está su butaca (con la de antes
+        // no se podría vender al desbloquearlo). Lo apartado y lo vendido conservan lo suyo, que es lo que se aceptó.
+        const bloqueados = await tx.ticket.findMany({
+          where: { eventId, status: TicketStatus.BLOCKED, seat: { sectionId: section.id } },
+          select: {
+            id: true,
+            seatId: true,
+            offerId: true,
+            section: true,
+            row: true,
+            seatNumber: true,
+          },
+        });
+        const butacas = new Map(section.seats.map((seat) => [seat.id, seat]));
+        for (const t of bloqueados) {
+          const seat = butacas.get(t.seatId as string);
+          if (!seat) continue;
+          const lugar = { section: section.name, ...lugarImpreso(seat) };
+          if (
+            t.offerId === offer.id &&
+            impresoHoy.get(seat.id) === [t.section, t.row, t.seatNumber].join('|')
+          ) {
+            continue;
+          }
+          const ajeno = tomados.get([lugar.section, lugar.row, lugar.seatNumber].join('|'));
+          if (ajeno) repetidos.push(ajeno);
+          await tx.ticket.update({ where: { id: t.id }, data: { offerId: offer.id, ...lugar } });
+        }
+
         for (const seat of section.seats) {
           if (occupiedSeatIds.has(seat.id)) continue;
+          const { row, seatNumber } = lugarImpreso(seat);
+          const mismo = tomados.get([section.name, row, seatNumber].join('|'));
+          if (mismo) repetidos.push(mismo);
           await tx.ticket.create({
             data: {
               code: generateTicketCode(),
@@ -1386,22 +1574,33 @@ export class VenueLayoutService {
               offerId: offer.id,
               status: TicketStatus.AVAILABLE,
               seatId: seat.id,
-              seatNumber: seat.label.includes('-') ? seat.label.split('-').pop() : seat.label,
-              row: seat.row?.label ?? (seat.label.includes('-') ? seat.label.split('-')[0] : 'GA'),
+              seatNumber,
+              row,
               section: section.name,
             },
           });
-          created += 1;
         }
+      }
 
-        // `totalQuantity` es el aforo físico de la zona; lo que queda a la venta
-        // no lo es si hay butacas vendidas o bloqueadas que sobrevivieron.
-        if (created !== qty) {
-          await tx.offer.update({
-            where: { id: offer.id },
-            data: { remainingQuantity: created },
-          });
-        }
+      // `totalQuantity` es el aforo físico de la zona (en una de pie, los generales que ya tiene: publicar no los
+      // genera). Disponible, como en el resto del sistema: apartar y bloquear no descuentan; cobrar sí. Se cuenta al
+      // final, cuando lo bloqueado ya está en su zona.
+      for (const { offerId, butacas } of porContar) {
+        await tx.offer.update({
+          where: { id: offerId },
+          data: {
+            totalQuantity: butacas || (await tx.ticket.count({ where: { offerId } })),
+            remainingQuantity: await tx.ticket.count({
+              where: { offerId, status: { in: SIN_VENDER } },
+            }),
+          },
+        });
+      }
+      if (repetidos.length) {
+        throw planoQuitaLugaresEnUso(
+          repetidos,
+          'El plano nuevo le da a otra butaca el lugar de un boleto vendido o apartado'
+        );
       }
 
       // Hide orphan offers left from previous layouts (old a/b/c zones, etc.)
@@ -1410,9 +1609,29 @@ export class VenueLayoutService {
           eventId,
           zone: { notIn: keepZones },
           isAvailable: true,
+          tickets: { none: { status: TicketStatus.HELD } },
         },
         data: { isAvailable: false },
       });
+      // Una zona que ya no está pero tiene apartados sigue viva para que se puedan pagar; solo le quedan esos.
+      const conApartados = await tx.offer.findMany({
+        where: {
+          eventId,
+          zone: { notIn: keepZones },
+          tickets: { some: { status: TicketStatus.HELD } },
+        },
+        select: { id: true },
+      });
+      for (const { id } of conApartados) {
+        await tx.offer.update({
+          where: { id },
+          data: {
+            remainingQuantity: await tx.ticket.count({
+              where: { offerId: id, status: { in: SIN_VENDER } },
+            }),
+          },
+        });
+      }
 
       const updatedEvent = await tx.event.update({
         where: { id: eventId },

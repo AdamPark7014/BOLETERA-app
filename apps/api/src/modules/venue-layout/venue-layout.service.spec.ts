@@ -38,7 +38,13 @@ function prismaEnMemoria(inicial: { mapData?: unknown; secciones?: Fila[] } = {}
       })),
   });
 
+  const nadie = { findMany: jest.fn(async () => []) };
   const tx = {
+    // Nadie tiene butacas aquí: el cuidado de los lugares en uso se prueba en `republish.db.spec.ts`.
+    $queryRaw: jest.fn(async () => []),
+    seatHold: nadie,
+    ticket: { ...nadie, groupBy: jest.fn(async () => []) },
+    inventoryBlock: nadie,
     venueLayout: {
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       findUnique: jest.fn(async () => conSecciones()),
@@ -51,7 +57,13 @@ function prismaEnMemoria(inicial: { mapData?: unknown; secciones?: Fila[] } = {}
       }),
     },
     section: {
-      findMany: jest.fn(async () => secciones.map((s) => ({ ...s, seats: [], rows: [] }))),
+      findMany: jest.fn(async () =>
+        secciones.map((s) => ({
+          ...s,
+          seats: butacas.filter((b) => b.sectionId === s.id).map((b) => ({ ...b })),
+          rows: [],
+        }))
+      ),
       deleteMany: jest.fn(async ({ where }: { where: Fila }) => {
         const ids: string[] = where.id.in;
         for (const id of ids)
@@ -93,13 +105,11 @@ function prismaEnMemoria(inicial: { mapData?: unknown; secciones?: Fila[] } = {}
       }),
     },
     seat: {
+      findMany: jest.fn(async ({ where }: { where: Fila }) =>
+        butacas.filter((b) => where.id.in.includes(b.id))
+      ),
       deleteMany: jest.fn(async ({ where }: { where: Fila }) => {
-        const quedan: Fila[] = [];
-        for (const b of butacas) {
-          const borra =
-            b.sectionId === where.sectionId && (!where.id?.notIn || !where.id.notIn.includes(b.id));
-          if (!borra) quedan.push(b);
-        }
+        const quedan = butacas.filter((b) => !where.id.in.includes(b.id));
         butacas.length = 0;
         butacas.push(...quedan);
       }),
