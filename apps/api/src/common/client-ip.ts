@@ -1,4 +1,5 @@
-import { timingSafeEqual } from 'crypto';
+import { createHash, timingSafeEqual } from 'crypto';
+import { isIP } from 'net';
 
 /** Cabeceras con las que el SSR de la tienda reenvía la IP real del comprador. */
 export const SSR_CLIENT_IP_HEADER = 'x-bt-client-ip';
@@ -14,17 +15,16 @@ function header(req: RequestLike, name: string): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
+/** Se comparan los resúmenes: mismo largo siempre, así el tiempo no dice ni cuánto mide el secreto. */
 function sameSecret(given: string, expected: string): boolean {
-  const a = Buffer.from(given);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  return timingSafeEqual(digest(given), digest(expected));
 }
 
-/** Acepta solo una IP v4/v6 razonable; cualquier otra cosa se descarta. */
+/** Acepta solo una IP v4/v6 bien formada; cualquier otra cosa se descarta. */
 function plausibleIp(value: string | undefined): string | undefined {
   const ip = value?.split(',')[0]?.trim();
-  if (!ip || ip.length > 45) return undefined;
-  return /^[0-9a-fA-F:.]+$/.test(ip) ? ip : undefined;
+  return ip && isIP(ip) ? ip : undefined;
 }
 
 /**

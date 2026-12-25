@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AllExceptionsFilter } from './common/http-exception.filter';
 import { isDevRuntime } from './common/runtime';
+import { trustProxySetting } from './common/trust-proxy';
 
 /** Rutas del editor de recintos que reciben planos completos. */
 const LAYOUT_BODY_RE = /^\/api\/v1\/venues\/[^/]+\/layout(?:\/|$|\?)/;
@@ -65,19 +66,15 @@ async function bootstrap() {
 
   // Detrás de un balanceador o CDN, `req.ip` es la IP del proxy: el rate
   // limiting contaría a los 30.000 compradores como un solo cliente y el límite
-  // de ráfaga cortaría el onsale entero. TRUST_PROXY = número de saltos de
-  // proxy delante del API (1 con un solo balanceador), o 'true'/'loopback'.
-  const trustProxy = process.env.TRUST_PROXY;
-  if (trustProxy) {
-    const hops = Number.parseInt(trustProxy, 10);
-    app
-      .getHttpAdapter()
-      .getInstance()
-      .set('trust proxy', Number.isFinite(hops) ? hops : trustProxy);
+  // de ráfaga cortaría el onsale entero. TRUST_PROXY = redes de los proxies de
+  // confianza (en el servidor, las de Docker), nunca «cualquiera».
+  const trustProxy = trustProxySetting(process.env.TRUST_PROXY);
+  if (trustProxy !== null) {
+    app.getHttpAdapter().getInstance().set('trust proxy', trustProxy);
   } else if (isProduction) {
     console.warn(
       'TRUST_PROXY no está definido: si el API está detrás de un balanceador, el rate ' +
-        'limiting verá una sola IP para todo el tráfico. Define TRUST_PROXY=1 (o los saltos que haya).'
+        'limiting verá una sola IP para todo el tráfico. Define TRUST_PROXY="loopback, uniquelocal".'
     );
   }
 

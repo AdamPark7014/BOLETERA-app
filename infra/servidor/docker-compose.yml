@@ -71,7 +71,8 @@ services:
       API_HOST: 0.0.0.0
       DATABASE_URL: postgresql://blackticket:${POSTGRES_PASSWORD}@bt-postgres:5432/blackticket?schema=public&connection_limit=15
       REDIS_URL: redis://bt-redis:6379
-      TRUST_PROXY: '1'
+      # Solo Traefik y los contenedores (redes privadas de Docker) pueden decir de qué IP viene la visita.
+      TRUST_PROXY: 'loopback, uniquelocal'
       BANORTE_ALLOW_UNSIGNED_WEBHOOK: 'false'
       POSTERS_DIR: /data/posters
       # Arte automático de los eventos: en volumen, para que no se pierda en cada despliegue.

@@ -5,11 +5,7 @@ import type { Request, Response } from 'express';
 import { TenantService } from '../tenant/tenant.service';
 import { pickTenantHost } from '../tenant/tenant-host';
 import { SmartSearchService } from './smart-search.service';
-
-function clientIp(req: Request): string {
-  const xf = (req.headers['x-forwarded-for'] as string | undefined)?.split(',')[0]?.trim();
-  return xf || req.ip || 'unknown';
-}
+import { clientIp } from '../../common/client-ip';
 
 @ApiTags('SmartSearch')
 @Controller('smart-search')

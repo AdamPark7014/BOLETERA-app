@@ -6,6 +6,7 @@ import { PushDevicesModule } from './modules/push-devices/push-devices.module';
 import { AppConfigModule } from './modules/app-config/app-config.module';
 import { Logger, Module } from '@nestjs/common';
 import { clientIp } from './common/client-ip';
+import { rateLimit } from './rate-limit';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { BullModule } from '@nestjs/bull';
@@ -194,14 +195,17 @@ async function createThrottlerOptions(): Promise<ThrottlerModuleOptions> {
         // sin castigar la navegación normal.
         name: 'burst',
         ttl: envInt('THROTTLE_BURST_TTL_MS', 1_000),
-        limit: envInt('THROTTLE_BURST_LIMIT', 10),
+        limit: rateLimit(
+          envInt('THROTTLE_BURST_LIMIT', 10),
+          envInt('THROTTLE_READ_BURST_LIMIT', 100)
+        ),
       },
       {
         // El nombre 'default' es obligatorio: los @Throttle({ default: … }) de
         // login y del PIN de taquilla sobrescriben precisamente este nivel.
         name: 'default',
         ttl: envInt('THROTTLE_TTL_MS', 60_000),
-        limit: envInt('THROTTLE_LIMIT', 120),
+        limit: rateLimit(envInt('THROTTLE_LIMIT', 120), envInt('THROTTLE_READ_LIMIT', 1_200)),
       },
     ],
     // Las sondas de salud nunca se limitan: un 429 al balanceador saca la
@@ -253,10 +257,10 @@ import { PromoterPortalModule } from './modules/promoter-portal/promoter-portal.
       envFilePath: ['.env.local', '.env', '../../.env'],
     }),
     // forRootAsync porque el almacén de Redis se resuelve en el arranque y
-    // puede degradar a memoria. Dos niveles: sostenido (120/min, generoso para
-    // no molestar a la navegación normal) y de ráfaga (10/s). Las rutas
-    // sensibles a fuerza bruta (login, PIN de taquilla) siguen fijando su
-    // propio @Throttle({ default: … }) más estricto.
+    // puede degradar a memoria. Dos niveles: sostenido (120/min) y de ráfaga
+    // (10/s); las lecturas públicas de la tienda tienen un techo más amplio
+    // (`rate-limit.ts`). Las rutas sensibles a fuerza bruta (login, PIN de
+    // taquilla) siguen fijando su propio @Throttle({ default: … }) más estricto.
     ThrottlerModule.forRootAsync({
       useFactory: createThrottlerOptions,
     }),
