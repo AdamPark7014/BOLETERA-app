@@ -3,6 +3,30 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026 03:35 UTC — Claude Code: preparación de publicación, pasada en producción local y apps
+
+- **Nada publicado.** El coordinador pidió los datos para preguntarle a Adam si publica taquilla, panel y tienda; reporte enviado.
+- Producción (solo lectura): API/taquilla/panel en c4bb0c8d, tienda en 970d9f16; 1 caja abierta (TAQ-01, fondo $0, 0 ventas), 0 órdenes de taquilla pendientes, 0 apartados vivos vencidos, disco 91 % (6.7 GB libres); cada imagen 2.56 GB.
+- Sin migraciones desde c4bb0c8d. Cambian datos en uso normal: liberar apartados vencidos al leer (e33195d0) y la cancelación de pendientes abandonados al revisar el supervisor (18a340be).
+- `desplegar.sh`: 65e616f1 ya no borra las imágenes de regreso (conserva la nueva y las de .env/.env.anterior) y agrega `TIENDA=1`; 98c8ea26 ignora BT_TAG_WEB en la revisión de variables y la pasa del .env.anterior (antes la publicación se frenaba sola).
+- 8f3db1b8: la imagen del panel lleva NEXT_PUBLIC_TAQUILLA_URL (el botón «Abrir taquilla» iba a taquilla.boletos…).
+- Pasada con `next build` + `next start` (3040/3002/3001) contra la API compilada de prueba: compra en tienda (2 boletos, demo), venta en taquilla en efectivo y corte cuadrado, panel con el evento y el corte nuevo. Sin errores.
+- e007ea2f: al cerrar el corte la barra dice «Sin turno» y el corte sale en «Cortes anteriores».
+- Imagen e007ea2f en Actions (run 51712189145): falló por `next/font` de Google en la tienda; reintento lanzado.
+- Apps:
+  - 3b3741e0 Android manda `expectedTotal` aunque sea $0.
+  - 193cf674 iOS «Pasar a la zona del recinto» y marco del mapa de bloqueos, cada uno en su commit.
+  - 9dbd02a5 iPad v4 detrás de `AdminTabletaV4.activo = false` (sin TestFlight).
+  - 126b888a cola de Android con ORDER_PENDING: misma clave, espera creciente, «Reintentar ahora» nunca la quita. Regla del coordinador aplicada: no se sabe → «por revisar»; error técnico solo si no llegó al servidor. 2,061 pruebas de Android en verde.
+  - `.gitignore` con caché de Python. Visor3D.kt (imports sin uso) se dejó como estaba.
+- CI de iOS (run 51712669354) corriendo al cerrar esta entrada.
+- **Pendiente:**
+  - el sí de Adam para publicar;
+  - la recalificación del revisor (evento y Taquilla);
+  - el CI de iOS;
+  - la imagen;
+  - un 200 en línea con orden PENDING en Android (`planDeEstadoDeCobro` sin conectar): notado, no tocado.
+
 ## 25-12-2026 03:00 UTC — Taquilla (tanda corta), panel (zonas, plano, órdenes, Taquilla) e inventario de apps · claude-code
 
 - **Taquilla** (462d015a): letra de fila fija a la izquierda en el teléfono con la zona abierta; corte en teléfono con el conteo primero y aviso de turno sin ventas; Buscar con estado vacío de «Ventas de este turno» (laptop baja). Zona en tableta revisada a ojo: bien.
