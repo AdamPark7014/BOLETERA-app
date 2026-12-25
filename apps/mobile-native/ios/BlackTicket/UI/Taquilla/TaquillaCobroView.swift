@@ -34,6 +34,9 @@ struct TaquillaCobroHoja: View {
     /// La cifra que la persona tenía en pantalla al tocar «Confirmar» con tarjeta o mixto: si el servidor da otra antes del
     /// envío, `cobrar` no registra nada (TQ5-01).
     @State private var totalAlConfirmar: Double?
+    /// Cuándo se abrieron Cobrar y la hoja del monto (reloj monótono): recién abiertos, confirmar no hace nada (`GraciaDeCobro`).
+    @State private var abiertoEn = ProcessInfo.processInfo.systemUptime
+    @State private var montoAbiertoEn: TimeInterval = 0
 
     private var compacto: Bool { return claseVertical == .compact }
 
@@ -117,6 +120,7 @@ struct TaquillaCobroHoja: View {
                 monto: montoEnTerminal,
                 detalle: detalleDeMonto,
                 confirmar: {
+                    guard GraciaDeCobro.aceptaElToque(abiertoEn: montoAbiertoEn, ahora: ProcessInfo.processInfo.systemUptime) else { return }
                     enviarAlCerrarMonto = true
                     confirmarMonto = false
                 },
@@ -983,6 +987,8 @@ struct TaquillaCobroHoja: View {
     /// Con tarjeta (y con el pago mixto) el primer toque pide confirmar el monto de la terminal; el reintento de un
     /// cobro que ya se confirmó no lo vuelve a pedir.
     private func tocarConfirmar() {
+        // El segundo toque de un doble toque en «Cobrar» cae aquí: recién abierto, no confirma.
+        guard GraciaDeCobro.aceptaElToque(abiertoEn: abiertoEn, ahora: ProcessInfo.processInfo.systemUptime) else { return }
         if modelo.hayCobroSinConfirmar {
             enviar()
             return
@@ -990,6 +996,7 @@ struct TaquillaCobroHoja: View {
         switch metodo {
         case .tarjeta, .mixto:
             totalAlConfirmar = total
+            montoAbiertoEn = ProcessInfo.processInfo.systemUptime
             confirmarMonto = true
         case .efectivo, .cortesia:
             enviar()

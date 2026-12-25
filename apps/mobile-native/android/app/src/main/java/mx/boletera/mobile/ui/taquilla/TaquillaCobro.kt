@@ -1,5 +1,6 @@
 package mx.boletera.mobile.ui.taquilla
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -87,7 +88,7 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
     val sinSenalEstimado = cot.estimado
     // T8: con los lugares ocupados por otro aparato, o mientras se apartan, el botón dice por qué no cobra.
     val apartadoActual = vm.apartado
-    val accion = when {
+    val accionDelMetodo = when {
         apartadoActual is EstadoApartado.Ocupado -> AccionDeCobro("Lugares ocupados", false) {}
         apartadoActual == EstadoApartado.Apartando -> AccionDeCobro("Apartando lugares…", false) {}
         venta.cortesia -> AccionDeCobro("Registrar cortesía", true) { vm.confirmarCobro("") }
@@ -98,6 +99,11 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
         venta.metodo == MetodoPago.EFECTIVO -> AccionDeCobro("Confirmar cobro ${dinero(total)}", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
         venta.metodo == MetodoPago.MIXTO -> AccionDeCobro("Aprobada: registrar venta mixta", faltaMixto == null) { vm.confirmarCobro("", total) }
         else -> AccionDeCobro("Aprobada: registrar venta", true) { vm.confirmarCobro("", total) }
+    }
+    // Al abrir Cobrar se ignoran los toques un instante: el segundo toque de un doble toque en «Cobrar» no confirma la venta.
+    val abiertoMs = remember { SystemClock.uptimeMillis() }
+    val accion = AccionDeCobro(accionDelMetodo.texto, accionDelMetodo.habilitada) {
+        if (aceptaElToqueDeConfirmar(abiertoMs, SystemClock.uptimeMillis())) accionDelMetodo.onClick()
     }
     val enCurso = vm.cobrando
 
