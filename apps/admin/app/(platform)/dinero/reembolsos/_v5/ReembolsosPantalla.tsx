@@ -345,7 +345,18 @@ function Devolucion({
       <td className={`${s.celdaMeta} ${s.celdaPedido}`} data-etiqueta="Pedido">
         <div className={s.pedido}>
           <span>{cuandoCorto(d.requestedAt)}</span>
-          {pidio ? <span title={pidio}>por {pidio}</span> : null}
+          {pidio ? (
+            <span title={pidio}>
+              {/* Un correo largo parte en la arroba, no a media palabra. */}
+              por {pidio.split('@')[0]}
+              {pidio.includes('@') ? (
+                <>
+                  @<wbr />
+                  {pidio.slice(pidio.indexOf('@') + 1)}
+                </>
+              ) : null}
+            </span>
+          ) : null}
         </div>
       </td>
       <td className={`${s.celdaMeta} ${s.celdaEstado}`} data-etiqueta="Estado">

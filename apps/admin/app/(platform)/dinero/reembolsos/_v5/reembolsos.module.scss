@@ -15,6 +15,12 @@
   }
 }
 
+// La columna de la orden lleva el nombre del evento: sin un ancho mínimo la tabla la aplastaba a una palabra por renglón.
+.colOrden {
+  width: 36%;
+  min-width: 240px;
+}
+
 .celdaOrden {
   display: flex;
   flex-wrap: wrap;
@@ -29,7 +35,7 @@
     font-size: 14px;
     font-weight: 600;
     line-height: 1.25;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .comprador {
@@ -78,6 +84,33 @@
 .accion {
   text-align: right;
   white-space: nowrap;
+}
+
+// Tablet y laptop chica: la tabla cabe entera porque el correo de quien pidió y el botón pueden ir en dos renglones.
+@include medio {
+  .colOrden {
+    width: 28%;
+    min-width: 200px;
+  }
+
+  .pedido {
+    min-width: 126px;
+
+    span:last-child {
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+  }
+
+  .accion {
+    white-space: normal;
+
+    button {
+      white-space: normal;
+      padding-inline: 12px;
+      line-height: 1.2;
+    }
+  }
 }
 
 .errorFila {
@@ -220,6 +253,7 @@
   .colOrden {
     grid-column: 1;
     grid-row: 1;
+    width: auto;
     min-width: 0;
   }
 

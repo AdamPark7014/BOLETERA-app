@@ -93,7 +93,7 @@ export function CuadreCard({
         <Cell
           label="Esperado"
           value={money(bucket.expected, currency)}
-          note="Suma de las órdenes"
+          note="Lo cobrado, también lo ya devuelto"
         />
         <Cell
           label="Liquidado"
