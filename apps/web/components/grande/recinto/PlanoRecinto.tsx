@@ -1,0 +1,204 @@
+'use client';
+
+// «Plano del recinto» (maqueta recinto.html): la captura del visor, el plano 2D, el recinto para girarlo y la vista
+// desde cada zona. El mapa pesa (miles de butacas): se baja solo cuando hace falta, y el plano 2D se dibuja como
+// imagen.
+
+import dynamic from 'next/dynamic';
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
+import type { Seat3D, Venue3DViewerProps } from '@boletera/venue-3d';
+import type { SeatMapData } from '@boletera/shared';
+import { API_BASE } from '@/lib/api';
+import { dibujoPlano } from '@/lib/tienda/plano-dibujo';
+import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
+import { Ico } from '../iconos';
+import type { ZonaVista } from '../ficha/VistaPorZona';
+
+const VistaPorZona = dynamic(() => import('../ficha/VistaPorZona').then((m) => m.VistaPorZona), {
+  ssr: false,
+});
+
+type Plano = { mapa: SeatMapData; dibujo: string; zonas: ZonaVista[]; asientos: Seat3D[] };
+type Modo = '3d' | '2d' | 'girar';
+
+const porSeccion = (_slug: string, nombre: string) => nombre;
+
+export function PlanoRecinto({
+  nombre,
+  imagen,
+  eventoId,
+}: {
+  nombre: string;
+  /** Captura propia del visor 3D, si el recinto ya la tiene. */
+  imagen: string | null;
+  /** Un evento con plano: de él sale el mapa. */
+  eventoId: string | null;
+}) {
+  const [modo, setModo] = useState<Modo>(imagen ? '3d' : '2d');
+  const [Visor, setVisor] = useState<ComponentType<Venue3DViewerProps> | null>(null);
+  const [plano, setPlano] = useState<Plano | null>(null);
+  const [cargando, setCargando] = useState(false);
+  const [fallo, setFallo] = useState(false);
+
+  const cargar = useCallback(async () => {
+    if (!eventoId) return;
+    setCargando(true);
+    setFallo(false);
+    try {
+      // Petición simple (sin encabezados propios): el mapa es público y así no depende del permiso de CORS.
+      const res = await fetch(`${API_BASE}/inventory/${eventoId}/map`);
+      if (!res.ok) throw new Error(`mapa ${res.status}`);
+      const mapa: unknown = await res.json();
+      const motor = await import('@boletera/venue-engine');
+      const { asientosVisor } = await import('../ficha/asientos-visor');
+      const normal = motor.normalizeSeatMap(mapa as Parameters<typeof motor.normalizeSeatMap>[0]);
+      const svg = dibujoPlano(normal.sections, normal.venue?.stage);
+      const zonas = new Map<string, ZonaVista>();
+      for (const s of normal.sections) {
+        if (!zonas.has(s.name)) {
+          zonas.set(s.name, { clave: s.name, nombre: s.name, color: s.color || '#d9b45a' });
+        }
+      }
+      const colores = new Map(normal.sections.map((s) => [s.id, s.color]));
+      setPlano({
+        mapa: normal,
+        asientos: asientosVisor(normal, (id) => colores.get(id)),
+        dibujo: URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })),
+        zonas: [...zonas.values()],
+      });
+    } catch {
+      setFallo(true);
+    } finally {
+      setCargando(false);
+    }
+  }, [eventoId]);
+
+  // Sin captura, el plano 2D es lo primero que se ve. En una computadora, además, las zonas aparecen solas al llegar
+  // a la sección; en el teléfono se piden (el mapa gasta datos).
+  const caja = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!imagen) {
+      void cargar();
+      return;
+    }
+    const nodo = caja.current;
+    if (!nodo || !window.matchMedia('(min-width: 1100px) and (pointer: fine)').matches) return;
+    const vigia = new IntersectionObserver(
+      (entradas) => {
+        if (!entradas.some((e) => e.isIntersecting)) return;
+        vigia.disconnect();
+        void cargar();
+      },
+      { rootMargin: '200px' }
+    );
+    vigia.observe(nodo);
+    return () => vigia.disconnect();
+  }, [imagen, cargar]);
+
+  const dibujo = plano?.dibujo;
+  useEffect(() => {
+    if (!dibujo) return;
+    return () => URL.revokeObjectURL(dibujo);
+  }, [dibujo]);
+
+  const ver = (m: Modo) => {
+    setModo(m);
+    if (m !== '3d' && !plano && !cargando) void cargar();
+    if (m === 'girar' && !Visor) {
+      import('@boletera/venue-3d')
+        .then((x) => setVisor(() => x.Venue3DViewer))
+        .catch(() => setFallo(true));
+    }
+  };
+  const sede = plano?.mapa.venue;
+
+  return (
+    <div className="l-plano-caja" ref={caja}>
+      {eventoId ? (
+        <div className="l-modos" role="group" aria-label="Vista del plano">
+          {imagen ? (
+            <button type="button" aria-pressed={modo === '3d'} onClick={() => ver('3d')}>
+              <Ico id="cubo" />
+              Frente
+            </button>
+          ) : null}
+          <button type="button" aria-pressed={modo === '2d'} onClick={() => ver('2d')}>
+            <Ico id="cuadros" />
+            Plano 2D
+          </button>
+          <button type="button" aria-pressed={modo === 'girar'} onClick={() => ver('girar')}>
+            <Ico id="cubo" />
+            Girar 3D
+          </button>
+        </div>
+      ) : null}
+
+      <figure className="l-lienzo">
+        {modo === '3d' && imagen ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- captura propia del visor */}
+            <img src={imagen} alt={`Vista en 3D de ${nombre}`} loading="lazy" decoding="async" />
+            <figcaption>
+              <b>3D de frente</b>
+            </figcaption>
+          </>
+        ) : modo === 'girar' && plano && Visor ? (
+          <div style={{ width: '100%' }}>
+            <Visor
+              mode="orbit"
+              realista={visorRealistaActivo(detectarEntornoVisor())}
+              ligero={esTelefonoTactil()}
+              height={esTelefonoTactil() ? 320 : 520}
+              seats={plano.asientos}
+              selectedIds={[]}
+              chrome={false}
+              stage={sede?.stage}
+              aisles={sede?.aisles}
+              obstacles={sede?.obstacles}
+              stairs={sede?.stairs}
+              exits={sede?.exits}
+              furniture={sede?.furniture}
+              focusPoints={sede?.focusPoints}
+              levels={sede?.levels}
+              mapData={plano.mapa}
+            />
+          </div>
+        ) : modo === '2d' && plano ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- plano dibujado en el navegador */}
+            <img src={plano.dibujo} alt={`Plano 2D de ${nombre}, visto desde arriba`} />
+            <figcaption>
+              <b>Plano 2D</b>
+            </figcaption>
+          </>
+        ) : (
+          <figcaption role="status">
+            {fallo ? (
+              <button type="button" className="btn btn-linea btn-ch" onClick={() => void cargar()}>
+                No pudimos cargar el plano. Reintentar
+              </button>
+            ) : (
+              'Cargando el plano…'
+            )}
+          </figcaption>
+        )}
+      </figure>
+
+      {plano ? (
+        <VistaPorZona mapData={plano.mapa} zonas={plano.zonas} zonaDe={porSeccion} />
+      ) : eventoId && modo === '3d' ? (
+        <div className="l-acciones">
+          <button
+            type="button"
+            className="btn btn-linea btn-gr"
+            disabled={cargando}
+            onClick={() => void cargar()}
+          >
+            {cargando ? 'Cargando…' : 'Ver desde cada zona'}
+          </button>
+        </div>
+      ) : null}
+      <p className="l-nota">La distribución cambia en cada evento.</p>
+    </div>
+  );
+}

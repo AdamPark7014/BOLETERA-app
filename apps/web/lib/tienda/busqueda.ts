@@ -38,6 +38,8 @@ export type RespuestaBusqueda = {
     venues?: ({ slug: string; name: string } & Cuenta)[];
     sale?: ({ key: string } & Cuenta)[];
     priceMax?: ({ value: number } & Cuenta)[];
+    /** Periodos con funciones («Cuándo»): hoy, finde, semana, mes y los tres meses siguientes. */
+    when?: ({ key: string; from: string; to: string } & Cuenta)[];
   };
 };
 

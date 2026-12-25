@@ -867,3 +867,12 @@ html:has(.btg) body {
     margin-top: 0.9rem;
   }
 }
+
+/* Los botones bajo el plano del recinto van centrados, como la nota. */
+.btg .l-plano-caja > .l-acciones {
+  justify-content: center;
+}
+
+.btg .l-plano-caja .l-modos button {
+  white-space: nowrap;
+}

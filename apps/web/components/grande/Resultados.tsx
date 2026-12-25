@@ -15,6 +15,7 @@ import { claveDia, partesFecha } from '@/lib/inicio/fechas';
 import { leer } from '@/lib/tienda/grande-cargar';
 import { tarjetaDe } from '@/lib/tienda/portada';
 import { PaginaGrande } from './CabezaGrande';
+import { opcionesContadas, type OpcionCuando } from '@/lib/tienda/cuando';
 import { opcionesDeFecha } from './fechas-opciones';
 import { Ico } from './iconos';
 import { Filas, Migas, Paginas, Rejilla } from './ListaEventos';
@@ -82,10 +83,10 @@ function ListaFiltros({ f, r, ahora }: { f: Filtros; r: RespuestaBusqueda; ahora
   );
   const suma = (l: { count: number }[] = []) => l.reduce((n, x) => n + x.count, 0) || undefined;
   const hoy = claveDia(ahora);
-  const fechas = [
-    { valor: 'hoy', texto: 'Hoy', desde: hoy, hasta: hoy },
-    ...opcionesDeFecha(ahora),
-  ];
+  // Con conteos del API, los periodos que sí tienen funciones; sin ellos, las opciones de siempre.
+  const fechas: OpcionCuando[] = facetas.when
+    ? opcionesContadas(facetas.when)
+    : [{ valor: 'hoy', texto: 'Hoy', desde: hoy, hasta: hoy }, ...opcionesDeFecha(ahora)];
   return (
     <>
       <Grupo titulo="Categoría" abierto>
@@ -147,6 +148,7 @@ function ListaFiltros({ f, r, ahora }: { f: Filtros; r: RespuestaBusqueda; ahora
             href={hrefCon(f, { from: o.desde, to: o.hasta })}
             activa={f.from === o.desde && f.to === o.hasta}
             texto={o.texto}
+            cuantos={o.cuantos}
           />
         ))}
         <form className="l-rango" action="/buscar">

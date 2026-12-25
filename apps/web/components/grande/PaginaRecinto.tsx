@@ -1,12 +1,12 @@
-// Página de recinto (maqueta recinto.html): el plano de su visor 3D, sus eventos, cómo llegar con los datos que
-// tenga y los demás recintos de la ciudad. Lo que el recinto no ha publicado (servicios, pasados) no sale.
+// Página de recinto (maqueta recinto.html): el plano de su visor, sus eventos, cómo llegar con los datos que tenga,
+// las funciones que ya pasaron y los demás recintos de la ciudad. Lo que el recinto no ha publicado no sale.
 
-import Link from 'next/link';
 import { FollowButton } from '@/components/FollowButton';
 import { renderRecinto } from '@/components/tienda/recintos';
 import { onePerEvent } from '@/lib/event-dates';
 import { numero } from '@/lib/inicio/fechas';
 import { recintosContados } from '@/lib/tienda/conteos';
+import { pasadosDe, type PasadoApi } from '@/lib/tienda/paginas';
 import { facetasDeBusqueda, intentar } from '@/lib/tienda/grande-cargar';
 import { hrefCiudad, imagenRecinto, plegar, tarjetaDe, type EventoApi } from '@/lib/tienda/portada';
 import { PaginaGrande } from './CabezaGrande';
@@ -19,7 +19,9 @@ import {
   Ver,
   type RecintoApi,
 } from './PaginaListas';
+import { Pasados } from './Pasados';
 import { PestanasEventos } from './PestanasEventos';
+import { PlanoRecinto } from './recinto/PlanoRecinto';
 
 export type RecintoDetalle = {
   id: string;
@@ -38,6 +40,8 @@ export type RecintoDetalle = {
   boxOfficeHours?: string | null;
   totalCapacity?: number;
   events: (EventoApi & { series?: { id: string; dateCount?: number } | null })[];
+  pastEvents?: PasadoApi[];
+  plans?: { layoutId: string; eventId?: string | null; eventSlug?: string | null }[];
 };
 
 export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
@@ -97,6 +101,9 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
     texto: string;
     enlace?: { href: string; texto: string };
   }[];
+  const eventoConPlano = recinto.plans?.find((p) => p.eventId)?.eventId ?? null;
+  const hayPlano = Boolean(imagen?.tresD || eventoConPlano);
+  const pasados = pasadosDe(recinto.pastEvents);
   const aforo = recinto.totalCapacity ? `${numero(recinto.totalCapacity)} lugares` : '';
   const estado =
     recinto.state && plegar(recinto.state) !== plegar(recinto.city) ? `, ${recinto.state}` : '';
@@ -138,7 +145,7 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
               Ver eventos <Ico id="flecha" />
             </a>
           ) : null}
-          {imagen?.tresD ? (
+          {hayPlano ? (
             <a className="btn btn-linea btn-gr" href="#plano">
               <Ico id="cubo" />
               Plano del recinto
@@ -154,33 +161,21 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
         </div>
       </Cabecera>
 
-      {imagen?.tresD ? (
+      {hayPlano ? (
         <Bloque
           id="plano"
           titulo="Plano del recinto"
-          sub="Capturas de nuestro visor 3D. Ábrelo para girar el recinto y ver sus zonas."
+          sub={
+            imagen?.tresD
+              ? 'Capturas de nuestro visor 3D y su plano 2D.'
+              : 'El plano visto desde arriba y la vista desde cada zona.'
+          }
         >
-          <div className="l-plano-caja">
-            <figure className="l-lienzo">
-              {/* eslint-disable-next-line @next/next/no-img-element -- captura propia del visor */}
-              <img
-                src={imagen.imagen}
-                alt={`Vista en 3D de ${recinto.name}`}
-                loading="lazy"
-                decoding="async"
-              />
-              <figcaption>
-                <b>3D de frente</b>
-              </figcaption>
-            </figure>
-            <p className="l-nota">
-              <Link className="btn btn-oro" href={`/venues/${recinto.slug}/3d`} prefetch={false}>
-                <Ico id="cubo" />
-                Abrir el plano en 3D
-              </Link>
-            </p>
-            <p className="l-nota">La distribución cambia en cada evento.</p>
-          </div>
+          <PlanoRecinto
+            nombre={recinto.name}
+            imagen={imagen?.tresD ? imagen.imagen : null}
+            eventoId={eventoConPlano}
+          />
         </Bloque>
       ) : null}
 
@@ -222,6 +217,16 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
           ))}
         </div>
       </Bloque>
+
+      {pasados.length ? (
+        <Bloque
+          id="pasados"
+          titulo="Eventos pasados"
+          sub="Archivo. Estas funciones ya terminaron y no están a la venta."
+        >
+          <Pasados lista={pasados} deRecinto />
+        </Bloque>
+      ) : null}
 
       {recinto.description ? (
         <Bloque titulo="Sobre el recinto">

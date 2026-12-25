@@ -1,5 +1,6 @@
 // Lo que necesitan las páginas de artista y de recinto, sacado de las respuestas del API.
 
+import { partesFecha } from '../inicio/fechas.ts';
 import { plegar, rango, tarjetaDe, type EventoApi, type Tarjeta } from './portada.ts';
 
 export type Parada = {
@@ -71,4 +72,42 @@ export function parecidos<
     .filter((a) => a.slug !== actual.slug && (a.upcomingCount ?? 0) > 0 && peso(a) < 2)
     .sort((a, b) => peso(a) - peso(b) || (b.upcomingCount ?? 0) - (a.upcomingCount ?? 0))
     .slice(0, max);
+}
+
+/** Una función que ya pasó, como la manda el API en las páginas de artista y de recinto. */
+export type PasadoApi = {
+  id: string;
+  title: string;
+  startsAt: string;
+  timezone?: string | null;
+  venue?: { name?: string | null; city?: string | null } | null;
+};
+
+export type Pasado = {
+  id: string;
+  titulo: string;
+  recinto: string;
+  ciudad: string;
+  dia: string;
+  mes: string;
+  anio: number;
+};
+
+/** El archivo, del más reciente al más antiguo, con el día en la hora del recinto. */
+export function pasadosDe(lista: PasadoApi[] | null | undefined): Pasado[] {
+  return [...(lista ?? [])]
+    .filter((e) => !Number.isNaN(Date.parse(e.startsAt)))
+    .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
+    .map((e) => {
+      const p = partesFecha(e.startsAt, e.timezone ?? undefined);
+      return {
+        id: e.id,
+        titulo: e.title,
+        recinto: e.venue?.name ?? '',
+        ciudad: e.venue?.city ?? '',
+        dia: String(p.dia),
+        mes: p.mes,
+        anio: Number(p.anio),
+      };
+    });
 }

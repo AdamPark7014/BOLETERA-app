@@ -1,12 +1,19 @@
 // Página de artista o espectáculo (maqueta artista.html): próximas fechas con el recorrido en el mapa, datos y
-// parecidos. Sin archivo de funciones pasadas: el API no lo da, y la sección no sale.
+// fotos, las funciones que ya pasaron y artistas parecidos. Lo que no tenga dato no sale.
 
 import Link from 'next/link';
 import { FollowButton } from '@/components/FollowButton';
 import { partesFecha } from '@/lib/inicio/fechas';
 import { precioCorto } from '@/lib/tienda/precio';
 import { intentar } from '@/lib/tienda/grande-cargar';
-import { nombreDeGira, paradasDeArtista, parecidos, type Parada } from '@/lib/tienda/paginas';
+import {
+  nombreDeGira,
+  paradasDeArtista,
+  parecidos,
+  pasadosDe,
+  type Parada,
+  type PasadoApi,
+} from '@/lib/tienda/paginas';
 import { fotoDeArtista, type EventoApi } from '@/lib/tienda/portada';
 import { PaginaGrande } from './CabezaGrande';
 import { Flechas } from './Flechas';
@@ -16,6 +23,7 @@ import { CarrilArtistas, conFoto, type ArtistaDeLista } from './ListaEventos';
 import { MapaMexico } from './MapaMexico';
 import { categoriaDe, hrefCategoria } from './nombres';
 import { Bloque, Cabecera } from './PaginaListas';
+import { Pasados } from './Pasados';
 
 export type ArtistaApi = {
   id?: string;
@@ -29,6 +37,11 @@ export type ArtistaApi = {
   instagram?: string | null;
   spotify?: string | null;
   events: EventoApi[];
+  pastEvents?: PasadoApi[];
+  /** Fotos de sus funciones, sin repetir el retrato. */
+  gallery?: (Parameters<typeof fotoDeArtista>[0] & { title: string })[];
+  /** Mismo género; vacío si hay menos de tres. */
+  similar?: ArtistaDeLista[];
 };
 
 const fechas = (n: number) => `${n} ${n === 1 ? 'fecha' : 'fechas'}`;
@@ -96,11 +109,21 @@ export async function PaginaArtista({ artista }: { artista: ArtistaApi }) {
     intentar<ArtistaDeLista[]>('/discovery/artists'),
     clave ? facetasDeCategoria(clave) : null,
   ]);
-  const similares = parecidos(
-    conFoto(todos ?? []),
-    artista,
-    (deLaCategoria?.genres ?? []).map((g) => g.name)
-  );
+  // Primero los que el API da de su género; el carril se completa con los de la misma categoría.
+  const suyos = conFoto(artista.similar ?? []);
+  const similares = [
+    ...suyos,
+    ...parecidos(
+      conFoto(todos ?? []),
+      artista,
+      (deLaCategoria?.genres ?? []).map((g) => g.name)
+    ).filter((a) => !suyos.some((s) => s.slug === a.slug)),
+  ].slice(0, 10);
+  const pasados = pasadosDe(artista.pastEvents);
+  const galeria = (artista.gallery ?? [])
+    .map(fotoDeArtista)
+    .filter((f) => f.tipo !== 'ninguna')
+    .slice(0, 3);
   const retrato = fotoDeArtista(artista);
   const gira = nombreDeGira(
     artista.name,
@@ -239,8 +262,31 @@ export async function PaginaArtista({ artista }: { artista: ArtistaApi }) {
               ) : null}
             </dl>
           </div>
+          {galeria.length ? (
+            <div className="l-galeria">
+              {galeria.map((foto, i) => (
+                <Foto
+                  key={i}
+                  foto={foto}
+                  titulo={artista.name}
+                  alt={`${artista.name}, foto ${i + 1}`}
+                  sizes="(max-width: 699px) 100vw, 33vw"
+                />
+              ))}
+            </div>
+          ) : null}
         </div>
       </Bloque>
+
+      {pasados.length ? (
+        <Bloque
+          id="pasados"
+          titulo="Eventos pasados"
+          sub="Archivo. Estas funciones ya terminaron y no están a la venta."
+        >
+          <Pasados lista={pasados} />
+        </Bloque>
+      ) : null}
 
       {similares.length ? (
         <Bloque

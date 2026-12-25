@@ -16,6 +16,7 @@ import { venuePlace } from '@/lib/venue-place';
 import { groupByFamily, withoutNote, zoneFamily } from '@/lib/zone-family';
 import { creditoDe, tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
 import { creditoLibre } from '@/lib/tienda/credito';
+import { resolveOfferForSection } from '@boletera/venue-engine';
 import { CreditoLibre } from '@/components/grande/CreditoLibre';
 import { resumirGrupo, totalesRecinto } from '@/lib/tienda/ficha';
 import { relleno } from '@/lib/tienda/tonos';
@@ -37,6 +38,7 @@ import f from './ficha.module.scss';
 import { esTelefonoTactil } from '@/lib/tienda/visor';
 import type { EnEscena } from '@/components/grande/ficha/Escena';
 import { HeroeFicha, type ZonaPrecio } from '@/components/grande/ficha/HeroeFicha';
+import { VistaPorZona } from '@/components/grande/ficha/VistaPorZona';
 import {
   AntesDelRecinto,
   DespuesDelRecinto,
@@ -338,6 +340,11 @@ export function EventFicha(p: EventFichaProps) {
     }))
     .sort((a, b) => b.desde - a.desde);
   const zonasTarjeta = zonasPrecio.slice(0, 4);
+  // En qué zona (fila de precios) cae una sección del plano.
+  const zonaDeSeccion = (slug: string, nombre: string) => {
+    const id = resolveOfferForSection(offers, slug, nombre)?.id;
+    return filas.find((x) => x.grupo.items.some((o) => o.id === id))?.clave;
+  };
   const categoria = unirConPunto([categoryLabel(category), genre]);
   const grande = p.grande ?? null;
   // Sin correo encendido no se promete ningún aviso.
@@ -937,6 +944,14 @@ export function EventFicha(p: EventFichaProps) {
                     </div>
                   ) : null}
                 </dl>
+              ) : null}
+              {grande && conMapa ? (
+                <VistaPorZona
+                  mapData={mapData}
+                  zonas={zonasPrecio}
+                  zonaDe={zonaDeSeccion}
+                  categoria={category}
+                />
               ) : null}
               {grande ? <Horarios datos={datos} ficha={grande} /> : null}
             </div>
