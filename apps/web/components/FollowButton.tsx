@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { API_BASE as API } from '@/lib/api';
 import { leerMensaje } from '@/lib/api-message';
@@ -15,10 +15,15 @@ export function FollowButton({
   kind,
   targetId,
   name,
+  clase,
+  icono,
 }: {
   kind: 'VENUE' | 'ARTIST';
   targetId: string;
   name: string;
+  /** La tienda nueva trae su propio botón (con ícono); sin esto, el de siempre. */
+  clase?: string;
+  icono?: ReactNode;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -77,15 +82,16 @@ export function FollowButton({
   }
 
   return (
-    <div className={styles.wrap}>
+    <div className={clase ? undefined : styles.wrap}>
       <button
         type="button"
-        className={following ? `${styles.btn} ${styles.on}` : styles.btn}
+        className={clase ?? (following ? `${styles.btn} ${styles.on}` : styles.btn)}
         aria-pressed={following}
         aria-label={following ? `Dejar de seguir a ${name}` : `Seguir a ${name}`}
         onClick={() => void toggle()}
         disabled={busy}
       >
+        {icono}
         {following ? 'Siguiendo' : 'Seguir'}
       </button>
       {followers ? (

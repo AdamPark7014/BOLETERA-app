@@ -21,6 +21,7 @@ import { Flechas } from './Flechas';
 import { Fija } from './Foto';
 import { claveCiudad, FOTO_CATEGORIA, FOTO_CIUDAD, type FotoFija } from './fotos';
 import { Ico } from './iconos';
+import { MapaMexico } from './MapaMexico';
 import { Migas, Rejilla } from './ListaEventos';
 import { categoriaDe } from './nombres';
 
@@ -29,54 +30,60 @@ const buscar = (f: Parameters<typeof consulta>[0], limite: number) =>
 
 const cuantos = (n: number) => `${numero(n)} ${n === 1 ? 'evento' : 'eventos'}`;
 
-function Cabecera({
+export function Cabecera({
   ruta,
   kicker,
   titulo,
   bajada,
-  foto,
+  lado,
+  claseLado = 'l-hero-foto',
   children,
 }: {
-  ruta: string;
+  ruta: { texto: string; href?: string }[];
   kicker: ReactNode;
   titulo: string;
   bajada: string;
-  foto: FotoFija | undefined;
+  /** La foto o el plano de la derecha; sin imagen propia, la cabecera va sola. */
+  lado: ReactNode;
+  claseLado?: string;
   children: ReactNode;
 }) {
   return (
     <section className="l-hero">
       <div className="l-hero-in w">
         <div className="l-hero-txt">
-          <Migas partes={[{ texto: ruta }]} />
+          <Migas partes={ruta} />
           <span className="kicker">{kicker}</span>
-          <h1>{titulo}</h1>
+          <h1 className={titulo.split(/\s+/).some((p) => p.length > 10) ? 'largo' : undefined}>
+            {titulo}
+          </h1>
           <p className="l-bajada">{bajada}</p>
           {children}
         </div>
-        {foto ? (
-          <div className="l-hero-foto">
-            <Fija foto={foto} sizes="(max-width: 1099px) 100vw, 960px" />
-          </div>
-        ) : null}
+        {lado ? <div className={claseLado}>{lado}</div> : null}
       </div>
     </section>
   );
 }
 
-function Bloque({
+const fija = (foto: FotoFija | undefined) =>
+  foto ? <Fija foto={foto} sizes="(max-width: 1099px) 100vw, 960px" /> : null;
+
+export function Bloque({
+  id,
   titulo,
   sub,
   extra,
   children,
 }: {
+  id?: string;
   titulo: string;
   sub?: string;
   extra?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="sec w">
+    <section className="sec w" id={id}>
       <div className="sec-hd">
         <div>
           <h2>{titulo}</h2>
@@ -97,7 +104,7 @@ function Carril({ id, eventos, ahora }: { id: string; eventos: EventoApi[]; ahor
   );
 }
 
-const Ver = ({ href, texto }: { href: string; texto: string }) => (
+export const Ver = ({ href, texto }: { href: string; texto: string }) => (
   <Link className="ver" href={href} prefetch={false}>
     {texto} <Ico id="flecha" />
   </Link>
@@ -134,7 +141,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
   return (
     <PaginaGrande ciudad={ciudad} muestra={todo.items.some((e) => e.isSample)}>
       <Cabecera
-        ruta={d.nombre}
+        ruta={[{ texto: d.nombre }]}
         kicker={
           <>
             <Ico id={d.icono} />
@@ -143,7 +150,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
         }
         titulo={d.nombre}
         bajada={`${cuantos(todo.total)}${ciudades.length > 1 ? ` en ${ciudades.length} ciudades` : ''}.`}
-        foto={FOTO_CATEGORIA[clave]}
+        lado={fija(FOTO_CATEGORIA[clave])}
       >
         {generos.length ? (
           <div className="l-chips">
@@ -211,7 +218,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
   );
 }
 
-type RecintoApi = {
+export type RecintoApi = {
   slug: string;
   name: string;
   city?: string | null;
@@ -219,6 +226,41 @@ type RecintoApi = {
   totalCapacity?: number | null;
   eventCount?: number;
 };
+
+/** Los recintos con imagen propia (render, captura de su visor 3D o foto); los demás no llevan tarjeta. */
+export const conImagenDeRecinto = (lista: RecintoApi[]) =>
+  lista.flatMap((r) => {
+    const img = imagenRecinto({ ...r, render: renderRecinto(r.name, '')?.ancha ?? null });
+    return img ? [{ ...r, ...img }] : [];
+  });
+
+export function TarjetasRecinto({ lista }: { lista: ReturnType<typeof conImagenDeRecinto> }) {
+  return (
+    <div className="rec">
+      {lista.map((r) => (
+        <Link key={r.slug} className="rc" href={`/venues/${r.slug}`} prefetch={false}>
+          <div className="plano">
+            {/* eslint-disable-next-line @next/next/no-img-element -- render propio en webp */}
+            <img src={r.imagen} alt="" loading="lazy" decoding="async" />
+          </div>
+          <div className="cuerpo">
+            <div>
+              <h3>{r.name}</h3>
+              {r.totalCapacity ? <p>{numero(r.totalCapacity)} lugares</p> : null}
+              {r.eventCount ? <p>{cuantos(r.eventCount)}</p> : null}
+            </div>
+            {r.tresD ? (
+              <span className="ver3d">
+                <Ico id="cubo" />
+                3D
+              </span>
+            ) : null}
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
+}
 
 export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
   const facetas = await leer<{ cities?: { name: string; count: number }[] }>('/discovery/facets');
@@ -256,17 +298,14 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
         }))
       )
   );
-  const conImagen = (recintos ?? []).flatMap((r) => {
-    const img = imagenRecinto({ ...r, render: renderRecinto(r.name, '')?.ancha ?? null });
-    return img ? [{ ...r, ...img }] : [];
-  });
+  const conImagen = conImagenDeRecinto(recintos ?? []);
   const otras = ciudades.filter((c) => c.name !== ciudad);
   const hrefTodo = hrefCon({ city: ciudad }, {});
 
   return (
     <PaginaGrande ciudad={ciudad} muestra={todo.items.some((e) => e.isSample)}>
       <Cabecera
-        ruta={ciudad}
+        ruta={[{ texto: ciudad }]}
         kicker={
           <>
             <Ico id="pin" />
@@ -275,7 +314,7 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
         }
         titulo={ciudad}
         bajada={`${cuantos(todo.total)}${recintos?.length ? ` en ${recintos.length} ${recintos.length === 1 ? 'recinto' : 'recintos'}` : ''}.`}
-        foto={FOTO_CIUDAD[claveCiudad(ciudad)]}
+        lado={fija(FOTO_CIUDAD[claveCiudad(ciudad)])}
       >
         <div className="l-chips">
           {categorias.map((c) => (
@@ -340,46 +379,36 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
       )}
       {conImagen.length ? (
         <Bloque titulo="Recintos de la ciudad" sub="Mira el lugar antes de elegir.">
-          <div className="rec">
-            {conImagen.map((r) => (
-              <Link key={r.slug} className="rc" href={`/venues/${r.slug}`} prefetch={false}>
-                <div className="plano">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- render propio en webp */}
-                  <img src={r.imagen} alt="" loading="lazy" decoding="async" />
-                </div>
-                <div className="cuerpo">
-                  <div>
-                    <h3>{r.name}</h3>
-                    {r.totalCapacity ? <p>{numero(r.totalCapacity)} lugares</p> : null}
-                    {r.eventCount ? <p>{cuantos(r.eventCount)}</p> : null}
-                  </div>
-                  {r.tresD ? (
-                    <span className="ver3d">
-                      <Ico id="cubo" />
-                      3D
-                    </span>
-                  ) : null}
-                </div>
-              </Link>
-            ))}
-          </div>
+          <TarjetasRecinto lista={conImagen} />
         </Bloque>
       ) : null}
       {otras.length ? (
-        <Bloque titulo="Otras ciudades">
-          <div className="l-ciudades cuatro">
-            {otras.map((c) => {
-              const foto = FOTO_CIUDAD[claveCiudad(c.name)];
-              return (
-                <Link key={c.name} className="l-cd" href={hrefCiudad(c.name)} prefetch={false}>
-                  {foto ? <Fija foto={foto} sizes="(max-width: 699px) 50vw, 320px" /> : null}
-                  <span>
-                    <b>{c.name}</b>
-                    <small>{cuantos(c.count)}</small>
-                  </span>
-                </Link>
-              );
-            })}
+        <Bloque titulo="Otras ciudades" sub="Si la fecha no te acomoda aquí, quizá sí cerca.">
+          <div className="l-mapa-par">
+            <MapaMexico
+              titulo="Mapa esquemático de México con eventos por ciudad"
+              nota="Toca una ciudad. Mapa esquemático."
+              pines={ciudades.map((c) => ({
+                ciudad: c.name,
+                numero: c.count,
+                href: hrefCiudad(c.name),
+                activa: c.name === ciudad,
+              }))}
+            />
+            <div className="l-ciudades">
+              {otras.slice(0, 6).map((c) => {
+                const foto = FOTO_CIUDAD[claveCiudad(c.name)];
+                return (
+                  <Link key={c.name} className="l-cd" href={hrefCiudad(c.name)} prefetch={false}>
+                    {foto ? <Fija foto={foto} sizes="(max-width: 699px) 50vw, 320px" /> : null}
+                    <span>
+                      <b>{c.name}</b>
+                      <small>{cuantos(c.count)}</small>
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </Bloque>
       ) : null}

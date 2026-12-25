@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { FollowButton } from '@/components/FollowButton';
+import { PaginaArtista, type ArtistaApi } from '@/components/grande/PaginaArtista';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { esNoEncontrado } from '@/lib/tienda/errores-api';
@@ -10,6 +11,7 @@ import type { EventHit } from '@/components/EventDiscoveryPanel';
 import { initialsOf } from '@/lib/initials';
 import { buildHubMetadata } from '@/lib/seo';
 import { getSiteOrigin } from '@/lib/site-url';
+import { tiendaGrande } from '@/lib/tienda/interruptor';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import { EventCard, type CardEvent } from '@/components/home/EventCard';
 import homeStyles from '@/components/home/home.module.scss';
@@ -88,6 +90,18 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
     ...(artist.bio ? { description: artist.bio.slice(0, 500) } : {}),
     ...(links.length ? { sameAs: links.map((l) => l.href) } : {}),
   };
+
+  if (await tiendaGrande()) {
+    return (
+      <>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+        <PaginaArtista artista={artist as unknown as ArtistaApi} />
+      </>
+    );
+  }
 
   return (
     <>

@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { FollowButton } from '@/components/FollowButton';
+import { PaginaRecinto, type RecintoDetalle } from '@/components/grande/PaginaRecinto';
 import { SiteHeader } from '@/components/SiteHeader';
 import { api } from '@/lib/api';
 import { esNoEncontrado } from '@/lib/tienda/errores-api';
 import type { EventHit } from '@/components/EventDiscoveryPanel';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
+import { tiendaGrande } from '@/lib/tienda/interruptor';
 import styles from '../../hub.module.scss';
 import { onePerEvent } from '@/lib/event-dates';
 import { EventCard, type CardEvent } from '@/components/home/EventCard';
@@ -70,6 +72,9 @@ export default async function VenuePage({ params }: { params: Promise<{ slug: st
   }
 
   if (!venue) notFound();
+  if (await tiendaGrande()) {
+    return <PaginaRecinto recinto={venue as unknown as RecintoDetalle} />;
+  }
 
   const mapsUrl =
     venue.latitude != null && venue.longitude != null
