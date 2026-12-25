@@ -804,6 +804,9 @@ struct AdminAlertasHoja: View {
     @Environment(\.dismiss) private var cerrar
     let alertas: [AdminAlerta]
     let alVerOrdenes: (AdminOrdenesConsulta) -> Void
+    @Environment(\.api) private var api
+    /// La orden de un cobro repetido, abierta encima de la hoja de alertas.
+    @State private var ordenAbierta: AdminOrdenFila?
 
     var body: some View {
         AdminHojaMarco(
@@ -820,6 +823,26 @@ struct AdminAlertasHoja: View {
                     tarjeta(alerta)
                 }
             }
+        }
+        .sheet(item: $ordenAbierta) { (fila: AdminOrdenFila) in
+            AdminOrdenDetalleView(fila: fila)
+        }
+    }
+
+    /// Busca la fila de la orden por su folio y abre el detalle. Si no la puede leer, manda a Órdenes con el folio escrito (allí
+    /// se ve el error y se puede reintentar).
+    @MainActor
+    private func abrir(_ cobro: AdminCobroRepetido) async {
+        let consulta = AdminOrdenesConsulta(texto: cobro.folio)
+        let pagina: AdminOrdenesPagina? = try? await api.get(
+            AdminConsultas.rutaOrdenes,
+            consulta: AdminConsultas.ordenes(consulta: consulta, cursor: nil),
+            como: AdminOrdenesPagina.self)
+        if let fila = pagina?.filas.first(where: { (f: AdminOrdenFila) -> Bool in f.id == cobro.ordenId }) {
+            ordenAbierta = fila
+        } else {
+            cerrar()
+            alVerOrdenes(consulta)
         }
     }
 
@@ -846,6 +869,11 @@ struct AdminAlertasHoja: View {
                 BotonBT(titulo: "Ver las órdenes", estilo: .secundario, icono: "ph_receipt") {
                     cerrar()
                     alVerOrdenes(destino)
+                }
+            }
+            if let cobro = AdminHoyCalculo.cobroRepetido(de: alerta) {
+                BotonBT(titulo: "Abrir la orden", estilo: .secundario, icono: "ph_receipt") {
+                    Task { await abrir(cobro) }
                 }
             }
         }

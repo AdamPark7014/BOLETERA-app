@@ -241,6 +241,12 @@ enum AdminSeveridad: Int, Comparable, Equatable {
 }
 
 /// Una alerta de `metrics/alerts`.
+/// La orden con un segundo cobro: su `id` y su folio.
+struct AdminCobroRepetido: Equatable {
+    let ordenId: String
+    let folio: String
+}
+
 struct AdminAlerta: Identifiable, Equatable {
     let id: String
     /// `events` o `inventory`.
@@ -263,13 +269,17 @@ extension AdminAlerta: Decodable {
                 DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Alerta sin título"))
         }
         let entidad: String? = c.texto("entityId")
-        self.id = c.texto("id") ?? ((entidad ?? "") + "|" + titulo)
+        let idDeAlerta: String = c.texto("id") ?? ((entidad ?? "") + "|" + titulo)
+        self.id = idDeAlerta
         let dominio: String = c.texto("domain") ?? "events"
         self.dominio = dominio
         self.severidad = AdminSeveridad(servidor: c.texto("severity"))
         // «Inventario bajo» con 0 restantes es «Agotado»: la API manda el mismo título con 0 y con 3 (`metrics.service.ts`).
         let agotada: Bool = AdminAlertaTextos.estaAgotada(dominio: dominio, titulo: titulo, restante: c.numero("metricValue"))
-        self.titulo = agotada ? AdminAlertaTextos.tituloDeAgotada(titulo) : titulo
+        let repetido: Bool = idDeAlerta.hasPrefix(AdminAlertaTextos.prefijoCobroRepetido)
+        self.titulo = repetido
+            ? AdminAlertaTextos.tituloCobroRepetido
+            : (agotada ? AdminAlertaTextos.tituloDeAgotada(titulo) : titulo)
         let explicacion: String = c.texto("explanation") ?? ""
         self.explicacion = agotada ? AdminAlertaTextos.explicacionDeAgotada(explicacion) : explicacion
         self.accionSugerida = c.texto("suggestedAction")
@@ -283,6 +293,9 @@ extension AdminAlerta: Decodable {
 /// Palabras de las alertas de inventario: lo que la API llama «bajo» cuando ya no queda nada se dice «Agotado».
 enum AdminAlertaTextos {
     static let prefijoBajo = "Inventario bajo"
+    /// El id con el que el servidor marca un segundo cobro de la misma orden (`cobro-duplicado:<orden>:<cobro>`).
+    static let prefijoCobroRepetido = "cobro-duplicado:"
+    static let tituloCobroRepetido = "Cobro repetido por devolver"
 
     /// Una zona sin boletos: alerta de inventario con 0 restantes. Sin la cifra (`nil`) no se asume nada.
     static func estaAgotada(dominio: String, titulo: String, restante: Double?) -> Bool {
@@ -483,6 +496,15 @@ enum AdminHoyCalculo {
         var consulta = AdminOrdenesConsulta()
         consulta.evento = AdminEventoFiltro(id: id, titulo: alerta.etiquetaEntidad ?? "Evento")
         return consulta
+    }
+
+    /// La orden que abre una alerta de cobro repetido.
+    static func cobroRepetido(de alerta: AdminAlerta) -> AdminCobroRepetido? {
+        guard alerta.id.hasPrefix(AdminAlertaTextos.prefijoCobroRepetido),
+              let id = alerta.entidadId, !id.isEmpty,
+              let folio = alerta.etiquetaEntidad, !folio.isEmpty
+        else { return nil }
+        return AdminCobroRepetido(ordenId: id, folio: folio)
     }
 
     /// El nivel más alto entre las alertas (para teñir la campana). `nil` si no hay.

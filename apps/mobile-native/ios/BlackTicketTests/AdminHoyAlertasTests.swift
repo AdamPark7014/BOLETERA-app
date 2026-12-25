@@ -37,6 +37,22 @@ final class AdminHoyAlertasTests: XCTestCase {
         XCTAssertEqual(lista.first?.titulo, "Inventario bajo — Platea")
     }
 
+    func testElCobroRepetidoSeVeComoPorDevolverYSabeQueOrdenAbrir() throws {
+        let lista = try alertas("""
+        {"alerts":[{"id":"cobro-duplicado:o1:ch_2","domain":"orders","severity":"critical","title":"Posible cobro doble",
+        "explanation":"La orden BT-ABC123 recibió un segundo aviso de cobro.","entityType":"order","entityId":"o1",
+        "entityLabel":"BT-ABC123"},
+        {"id":"x","domain":"orders","severity":"warning","title":"Otra","entityType":"order","entityId":"o2",
+        "entityLabel":"BT-XYZ999"}]}
+        """)
+        XCTAssertEqual(lista.first?.titulo, "Cobro repetido por devolver")
+        XCTAssertEqual(lista.first?.explicacion, "La orden BT-ABC123 recibió un segundo aviso de cobro.")
+        XCTAssertEqual(
+            lista.first.flatMap { AdminHoyCalculo.cobroRepetido(de: $0) },
+            AdminCobroRepetido(ordenId: "o1", folio: "BT-ABC123"))
+        XCTAssertNil(lista.last.flatMap { AdminHoyCalculo.cobroRepetido(de: $0) })
+    }
+
     func testOtrasAlertasNoSeTocan() throws {
         XCTAssertFalse(AdminAlertaTextos.estaAgotada(dominio: "events", titulo: "Inventario bajo — X", restante: 0))
         XCTAssertFalse(AdminAlertaTextos.estaAgotada(dominio: "inventory", titulo: "Ritmo de venta bajo — X", restante: 0))
