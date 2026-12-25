@@ -228,6 +228,11 @@ export default function CortePage() {
         setClosed(true);
         setPrompt(null);
         localStorage.removeItem('boletera_pos_session');
+        // La barra deja de decir «Turno abierto» y el corte recién guardado entra en «Cortes anteriores».
+        window.dispatchEvent(new Event('bt-shift-refresh'));
+        listZReports(resolveOrgId())
+          .then((list) => setZReports(Array.isArray(list) ? list.slice(0, 3) : []))
+          .catch(() => undefined);
         printCorte({ ...(report ?? {}), ...data });
       } catch (err) {
         const body = (err as { body?: { code?: string } } | null)?.body;
