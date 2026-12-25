@@ -642,7 +642,8 @@ final class ValidadorLocal {
         case .entrada:
             // Si la primera pasada fue sin comprobar (pudo ser un QR falso), el repetido no se rechaza solo; y sin la clave,
             // un boleto que cambió de dueño no pasa solo. Decide una persona.
-            if let anterior = previo, anterior.modo == .entrada, !anterior.comprobado {
+            // Una lista que ya lo trae usado manda sobre lo anotado aquí sin comprobar (igual que en la web).
+            if let anterior = previo, anterior.modo == .entrada, !anterior.comprobado, !entrada.usado {
                 return repetidoSinComprobar(qr.ticketId, previo: anterior, firma: firmaDelQr, ahoraMs: ahoraMs)
             }
             if vigente == nil && previo == nil && !entrada.usado && !entrada.revocadas.isEmpty {

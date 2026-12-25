@@ -104,6 +104,23 @@ final class PuertaTransferidoTests: XCTestCase {
         XCTAssertEqual(almacen.registro().count, ids.count)
     }
 
+    /// Como en la web: si la lista ya lo trae usado, es «ya entró» aunque aquí se anotara sin comprobar o a mano.
+    func testLaListaQueYaLoTraeUsadoMandaSobreUnaPasadaSinComprobar() {
+        let texto = "{\"v\":2,\"t\":\"tk\",\"e\":\"ev1\",\"s\":\"v2.x\"}"
+        func conPrevia(_ e: EscaneoLocal) -> ValidadorLocal {
+            let v = ValidadorLocal(eventId: "ev1", lista: ["tk": EntradaManifiesto(id: "tk", usado: true, huella: "a")])
+            v.aplicar([e])
+            return v
+        }
+        for manual in [false, true] {
+            let v = conPrevia(EscaneoLocal(ms: ahora - 60_000, ticketId: "tk", modo: .entrada, manual: manual))
+            XCTAssertEqual(titulo(v.validar(texto, modo: .entrada, ahoraMs: ahora)), "YA ENTRÓ")
+        }
+        // Quien salió por aquí sigue pudiendo volver a entrar.
+        let salio = conPrevia(EscaneoLocal(ms: ahora - 60_000, ticketId: "tk", modo: .salida))
+        XCTAssertNotNil(salio.validar(texto, modo: .entrada, ahoraMs: ahora).escaneo)
+    }
+
     func testElQrDelDuenoAnteriorNoEntraConClaveNiSinElla() throws {
         for vigente in [nueva, nil] as [String?] {
             let r = try validador(vigente).validar(qr(vieja), modo: .entrada, ahoraMs: ahora)
