@@ -644,7 +644,9 @@ html:has(.btg) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2rem 1.25rem;
 }
-.btg .pie-cols h4 {
+.btg .pie-cols h3 {
+  font-stretch: 100%;
+  line-height: normal;
   font-size: 0.8rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -865,7 +867,7 @@ html:has(.btg) {
 .btg .pc-col summary::-webkit-details-marker {
   display: none;
 }
-.btg .pc-col summary h4 {
+.btg .pc-col summary h3 {
   margin: 0;
 }
 .btg .pc-col summary .ic {

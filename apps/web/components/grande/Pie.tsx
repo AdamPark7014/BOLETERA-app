@@ -46,7 +46,7 @@ export function Pie({
                     if (window.matchMedia('(min-width: 700px)').matches) e.preventDefault();
                   }}
                 >
-                  <h4>{c.titulo}</h4>
+                  <h3>{c.titulo}</h3>
                   <Ico id="abajo" />
                 </summary>
                 <ul>

@@ -944,7 +944,8 @@ html:has(.btg) body {
   text-wrap: balance;
 }
 
-.btg .sec-hd p a {
+/* Un enlace dentro de un párrafo se distingue del texto. */
+.btg p > a:not([class]) {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
