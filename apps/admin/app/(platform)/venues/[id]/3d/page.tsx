@@ -13,8 +13,18 @@ import { AdminFrame } from '../../../events/_ticket/AdminFrame';
 import frame from '../../../events/_ticket/frame.module.scss';
 import styles from './venue-3d.module.scss';
 
+/** Mientras bajan el visor y sus texturas: antes la pantalla se quedaba en blanco varios segundos. */
+function Cargando3D() {
+  return (
+    <p className={styles.aviso} role="status">
+      Cargando la vista 3D…
+    </p>
+  );
+}
+
 const Venue3DViewer = dynamic(() => import('@boletera/venue-3d').then((m) => m.Venue3DViewer), {
   ssr: false,
+  loading: Cargando3D,
 });
 
 const STATUS_LABEL: Record<LayoutPublishStatusValue, string> = {
@@ -43,6 +53,13 @@ function Venue3DBody() {
   const [publishStatus, setPublishStatus] = useState<LayoutPublishStatusValue>('DRAFT');
   const [error, setError] = useState<unknown>(null);
   const [nonce, setNonce] = useState(0);
+  // Igual que la tienda: en el teléfono el visor va ligero, y si el navegador le quita la memoria se dice.
+  const [telefono, setTelefono] = useState(false);
+  const [sinMemoria, setSinMemoria] = useState(false);
+  useEffect(
+    () => setTelefono(window.matchMedia('(pointer: coarse) and (max-width: 760px)').matches),
+    []
+  );
   const session = useSession();
   const token = session.token;
 
@@ -125,12 +142,21 @@ function Venue3DBody() {
             Abrir editor
           </Link>
         </div>
+      ) : sinMemoria ? (
+        <div className={styles.aviso} role="alert">
+          <p>El navegador se quedó sin memoria para dibujar el 3D.</p>
+          <button type="button" className={frame.ghostLink} onClick={() => setSinMemoria(false)}>
+            Intentar de nuevo
+          </button>
+        </div>
       ) : (
         <div className={styles.viewer}>
           <Venue3DViewer
             mode="orbit"
             seats={seats}
-            height={620}
+            height={telefono ? 440 : 620}
+            ligero={telefono}
+            onSinMemoria={() => setSinMemoria(true)}
             stage={normalized?.venue?.stage}
             aisles={normalized?.venue?.aisles}
             obstacles={normalized?.venue?.obstacles}

@@ -85,6 +85,7 @@ import {
   type MapEditOp,
 } from '@boletera/venue-engine';
 import { PlanImportPanel } from './venue-builder/panels/PlanImportPanel';
+import { usePellizco } from './venue-builder/hooks/usePellizco';
 import { SavedPlansPicker } from './SavedPlansPicker';
 import { Badge, Card, NamedStatus } from '@boletera/ui';
 import { MapEditChat, type MapEditRequest } from './MapEditChat';
@@ -638,6 +639,47 @@ export function SeatMapEditor({
   const viewportRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef(map);
   mapRef.current = map;
+
+  // Dedos: el pellizco acerca y mueve el plano; en el teléfono («ver y seleccionar») un dedo lo arrastra.
+  const vistaRef = useRef({ scale, tx, ty });
+  vistaRef.current = { scale, tx, ty };
+  const antesDelToqueRef = useRef<{
+    map: SeatMapData;
+    history: HistoryState;
+    selected: ReadonlySet<string>;
+    gaDraft: Point[];
+    polyDraft: Point[];
+  } | null>(null);
+  const toqueVacioRef = useRef<{ x: number; y: number } | null>(null);
+  const soloMira = (e: React.PointerEvent) => telefono && e.pointerType === 'touch';
+  const pellizco = usePellizco({
+    alTocar: () => {
+      antesDelToqueRef.current = { map: mapRef.current, history, selected, gaDraft, polyDraft };
+    },
+    alPellizcar: () => {
+      dragRef.current = null;
+      marqueeRef.current = null;
+      toqueVacioRef.current = null;
+      setMarquee(null);
+      const antes = antesDelToqueRef.current;
+      if (!antes) return;
+      setMap(antes.map);
+      setHistory(antes.history);
+      setSelected(antes.selected);
+      setGaDraft(antes.gaDraft);
+      setPolyDraft(antes.polyDraft);
+    },
+    alMover: ({ factor, de, a }) => {
+      const v = vistaRef.current;
+      const next = Math.min(6, Math.max(0.03, v.scale * factor));
+      const k = next / v.scale;
+      const nueva = { scale: next, tx: a.x - (de.x - v.tx) * k, ty: a.y - (de.y - v.ty) * k };
+      vistaRef.current = nueva;
+      setScale(nueva.scale);
+      setTx(nueva.tx);
+      setTy(nueva.ty);
+    },
+  });
 
   useEffect(() => {
     setMap(cloneMap(initial));
@@ -1983,7 +2025,7 @@ export function SeatMapEditor({
     blockId: string,
     origin: Point
   ) {
-    if (tool !== 'select') return;
+    if (tool !== 'select' || soloMira(e)) return;
     if (sectionLocked(sectionId)) {
       warnLocked('La sección está bloqueada.');
       return;
@@ -2854,7 +2896,7 @@ export function SeatMapEditor({
   }
 
   function handleStagePointerDown(e: React.PointerEvent) {
-    if (tool !== 'select') return;
+    if (tool !== 'select' || soloMira(e)) return;
     if (cadLocks.stage) {
       warnLocked('El escenario está bloqueado.');
       return;
@@ -2871,7 +2913,7 @@ export function SeatMapEditor({
   }
 
   function handleStageResizePointerDown(e: React.PointerEvent, side: 'left' | 'right') {
-    if (tool !== 'select') return;
+    if (tool !== 'select' || soloMira(e)) return;
     if (cadLocks.stage) {
       warnLocked('El escenario está bloqueado.');
       return;
@@ -2897,6 +2939,7 @@ export function SeatMapEditor({
     e.stopPropagation();
     setSelectedFurnitureId(item.id);
     setSelected(EMPTY_SELECTION);
+    if (soloMira(e)) return;
     const world = clientToWorld(e.clientX, e.clientY);
     dragRef.current = {
       mode: 'furniture',
@@ -4832,6 +4875,7 @@ export function SeatMapEditor({
             showCirculation ? 'Plano del recinto con rutas de salida' : 'Plano del recinto'
           }
           aria-describedby={showCirculation ? 'egress-legend egress-status' : undefined}
+          {...pellizco}
           onPointerDown={(e) => {
             if (tool === 'ga') {
               if (e.button !== 0) return;
@@ -4866,6 +4910,16 @@ export function SeatMapEditor({
             }
             if (tool === 'select' && e.button === 0) {
               const world = clientToWorldRaw(e.clientX, e.clientY);
+              const arrastrarPlano = () => {
+                dragRef.current = {
+                  mode: 'pan',
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  panTx: tx,
+                  panTy: ty,
+                };
+                (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+              };
 
               // Impacto directo sobre una butaca: la rejilla resuelve en microsegundos.
               const hit = hitTestSeat(seatIndex, world.x, world.y, seatIndex.pitch * 0.6);
@@ -4880,6 +4934,11 @@ export function SeatMapEditor({
                 setSelected(next);
                 setSelectedFurnitureId(null);
                 if (sectionId) setActiveSectionId(sectionId);
+
+                if (soloMira(e)) {
+                  arrastrarPlano();
+                  return;
+                }
 
                 if (sectionId && !sectionLocked(sectionId)) {
                   const orig: Record<string, Point> = {};
@@ -4903,6 +4962,13 @@ export function SeatMapEditor({
                     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
                   }
                 }
+                return;
+              }
+
+              if (soloMira(e)) {
+                // Un toque sin arrastre quita la selección al levantar el dedo.
+                toqueVacioRef.current = { x: e.clientX, y: e.clientY };
+                arrastrarPlano();
                 return;
               }
 
@@ -5103,7 +5169,13 @@ export function SeatMapEditor({
               }));
             }
           }}
-          onPointerUp={() => {
+          onPointerUp={(e) => {
+            const toque = toqueVacioRef.current;
+            toqueVacioRef.current = null;
+            if (toque && Math.hypot(e.clientX - toque.x, e.clientY - toque.y) < 8) {
+              setSelected(EMPTY_SELECTION);
+              setSelectedFurnitureId(null);
+            }
             // Cierre de la selección por rectángulo.
             const mq = marqueeRef.current;
             if (mq) {
@@ -5281,6 +5353,7 @@ export function SeatMapEditor({
                     }}
                     onPointerDown={(e) => {
                       if (tool !== 'focus' && tool !== 'select') return;
+                      if (tool === 'select' && soloMira(e)) return;
                       e.stopPropagation();
                       if (cadLocks.focusPoints) {
                         if (tool === 'focus') warnLocked('Los focos están bloqueados.');

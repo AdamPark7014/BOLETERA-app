@@ -32,3 +32,25 @@
   border-radius: var(--r-m);
   background: var(--ink);
 }
+
+// Cargando o sin memoria: ocupa el lugar del visor para que la página no salte.
+.aviso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 620px;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  font: var(--body-sm);
+}
+
+@media (pointer: coarse) and (max-width: 760px) {
+  .aviso {
+    min-height: 440px;
+  }
+}
