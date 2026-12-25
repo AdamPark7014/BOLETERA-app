@@ -66,6 +66,7 @@ export type ModuleIconId =
   | 'corte'
   | 'efectivo'
   | 'tarjeta'
+  | 'spei'
   | 'mixto'
   | 'cortesia'
   | 'escanear'

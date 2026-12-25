@@ -22,8 +22,19 @@ export const RUTAS_V5_EXACTAS: readonly string[] = [
 /** Rutas que cuentan con todo lo que cuelga de ellas (`/orders` cubre `/orders/abc`). */
 export const RUTAS_V5_PREFIJOS: readonly string[] = [];
 
+/**
+ * La pestaña «Precios» nueva entra con el sistema único. Se decide al compilar, igual que en la taquilla; apagado, el
+ * evento conserva su pestaña de zonas y su encabezado de siempre.
+ */
+export const PRECIOS_NUEVOS = process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1';
+
 /** Secciones del evento por dentro que ya están en v5 (`/events/[id]?seccion=…`). */
-export const SECCIONES_EVENTO_V5: readonly string[] = ['evento', 'fases', 'apartados'];
+export const SECCIONES_EVENTO_V5: readonly string[] = [
+  'evento',
+  ...(PRECIOS_NUEVOS ? ['zonas'] : []),
+  'fases',
+  'apartados',
+];
 
 function sinBarra(pathname: string): string {
   return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;

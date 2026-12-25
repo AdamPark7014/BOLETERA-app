@@ -1,5 +1,6 @@
 'use client';
 
+import { PRECIOS_NUEVOS } from '../../_v5/rutas';
 import Link from 'next/link';
 import { eventTimeZone, zoneNote } from '@boletera/shared';
 import { V4Icon } from '@boletera/ui';
@@ -75,12 +76,26 @@ export function PortadaEvento({
                 unidad: dias === -1 ? 'día atrás' : 'días atrás',
               };
 
+  // Dentro de <dd> la lista de cifras es válida para lectores de pantalla; apagado, el orden es el de siempre.
+  const ocupacion = (
+    <span
+      className={s.cabPista}
+      role="progressbar"
+      aria-label="Lugares ocupados"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(pct)}
+    >
+      <i style={{ width: `${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%` }} />
+    </span>
+  );
+
   // Maqueta «Ficha del evento» (propuesta, 24-12): cabecera clara con la foto, el estado, el título y las tres
   // acciones; debajo, cuatro cifras en su propia franja.
   return (
     <>
       <section
-        className={s.cabClara}
+        className={PRECIOS_NUEVOS ? `${s.cabClara} ${s.cabNueva}` : s.cabClara}
         aria-labelledby="evento-titulo"
         data-evento=""
         style={{ ['--v4-ev-h' as string]: matiz }}
@@ -162,23 +177,18 @@ export function PortadaEvento({
         </div>
       </section>
 
-      <dl className={s.cabCifras} aria-label="Cifras del evento">
+      <dl
+        className={PRECIOS_NUEVOS ? `${s.cabCifras} ${s.cabNueva}` : s.cabCifras}
+        aria-label="Cifras del evento"
+      >
         <div>
           <dt>Ocupados</dt>
           <dd>
             <b>{entero(vendidos)}</b>
             {total > 0 ? <small> de {entero(total)}</small> : null}
+            {PRECIOS_NUEVOS ? ocupacion : null}
           </dd>
-          <span
-            className={s.cabPista}
-            role="progressbar"
-            aria-label="Lugares ocupados"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(pct)}
-          >
-            <i style={{ width: `${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%` }} />
-          </span>
+          {PRECIOS_NUEVOS ? null : ocupacion}
         </div>
         <div>
           <dt>Cobrado</dt>

@@ -12,7 +12,11 @@ type Destino = { tipo: 'enlace'; href: string } | { tipo: 'atras' };
  * tocar cualquier enlace del panel que saque de esta pantalla y al volver con «atrás» (cuadro propio con
  * «Seguir editando» / «Salir sin guardar»).
  */
-export function useAvisoSalida(hayCambios: boolean) {
+export function useAvisoSalida(
+  hayCambios: boolean,
+  /** La sección vive en `?seccion=`: cambiar de pestaña del evento también pierde lo escrito. */
+  { porSeccion = false }: { porSeccion?: boolean } = {}
+) {
   const router = useRouter();
   const [destino, setDestino] = useState<Destino | null>(null);
   const liberado = useRef(false);
@@ -48,7 +52,8 @@ export function useAvisoSalida(hayCambios: boolean) {
       }
       if (url.origin !== window.location.origin) return;
       // Mismo lugar (otra pestaña de esta misma pantalla o un ancla): no se pierde nada.
-      if (url.pathname === window.location.pathname) return;
+      const mismaRuta = url.pathname === window.location.pathname;
+      if (mismaRuta && (!porSeccion || url.search === window.location.search)) return;
       evento.preventDefault();
       evento.stopPropagation();
       setDestino({ tipo: 'enlace', href: `${url.pathname}${url.search}${url.hash}` });
@@ -71,7 +76,7 @@ export function useAvisoSalida(hayCambios: boolean) {
       window.removeEventListener('popstate', alVolver);
       document.removeEventListener('click', alTocar, true);
     };
-  }, [hayCambios]);
+  }, [hayCambios, porSeccion]);
 
   const seguir = useCallback(() => setDestino(null), []);
   const salir = useCallback(() => {

@@ -23,8 +23,9 @@ import { NumbersSection } from '../_ticket/NumbersSection';
 import { PromotersSection } from '../_ticket/PromotersSection';
 import { ResumenV5 } from '../_v5/ResumenV5';
 import { CabezaEventoV5 } from '../_v5/CabezaEventoV5';
+import { PreciosSeccion } from '../_precios/PreciosSeccion';
 import { FasesSeccion } from '../../_listas/fases/FasesSeccion';
-import { SECCIONES_EVENTO_V5 } from '../../_v5/rutas';
+import { PRECIOS_NUEVOS, SECCIONES_EVENTO_V5 } from '../../_v5/rutas';
 import styles from '../_ticket/frame.module.scss';
 
 export default function EventHubPage() {
@@ -205,7 +206,7 @@ function EventBody() {
     if (frame.section === 'agenda') return <AgendaSection event={hub.event} />;
     if (frame.section === 'numeros') return <NumbersSection eventId={id} token={token} />;
     if (frame.section === 'promotores') return <PromotersSection eventId={id} token={token} />;
-    if (frame.section === 'zonas') {
+    if (frame.section === 'zonas' && !PRECIOS_NUEVOS) {
       return (
         <ZonesSection
           eventId={id}
@@ -214,6 +215,20 @@ function EventBody() {
           canWrite={canManage}
           onSaved={() => setNonce((current) => current + 1)}
         />
+      );
+    }
+    if (frame.section === 'zonas') {
+      return (
+        <CabezaEventoV5
+          event={hub.event}
+          hub={hub}
+          eventId={id}
+          token={token}
+          role={session.role}
+          activa="zonas"
+        >
+          <PreciosSeccion eventId={id} event={hub.event} token={token} canWrite={canManage} />
+        </CabezaEventoV5>
       );
     }
     if (frame.section === 'fases') {

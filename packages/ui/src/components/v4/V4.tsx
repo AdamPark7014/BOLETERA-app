@@ -472,8 +472,11 @@ export function V4State({
   children,
   action,
   icon,
+  heading: Titulo = 'h3',
 }: {
   kind?: 'empty' | 'error';
+  /** Nivel del título, para no saltarse uno cuando la página no trae un h2 antes. */
+  heading?: 'h2' | 'h3';
   title: ReactNode;
   children?: ReactNode;
   action?: ReactNode;
@@ -487,7 +490,7 @@ export function V4State({
       <span className={s.stateIcon}>
         <V4Icon name={icon ?? (kind === 'error' ? 'warning' : 'calendar-blank')} size={26} />
       </span>
-      <h3 className={s.stateTitle}>{title}</h3>
+      <Titulo className={s.stateTitle}>{title}</Titulo>
       {children ? <p className={s.stateText}>{children}</p> : null}
       {action ? <div className={s.stateAction}>{action}</div> : null}
     </div>

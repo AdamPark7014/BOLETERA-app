@@ -16,6 +16,7 @@ const ACTION_LABELS: Record<string, string> = {
   EVENT_RESCHEDULED: 'Evento reprogramado',
   EVENT_CANCELLED: 'Evento cancelado',
   EVENT_SALE_WINDOWS_UPDATED: 'Ventanas de venta',
+  EVENT_PRICES_CHANGE: 'Precios del evento cambiados',
   SEASON_PASS_CREATED: 'Pase de temporada',
   WAITLIST_JOIN: 'Alta en lista de espera',
   WAITLIST_NOTIFY_BATCH: 'Aviso de lista de espera',

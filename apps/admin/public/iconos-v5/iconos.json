@@ -250,6 +250,15 @@
     }
   },
   {
+    "id": "spei",
+    "nombre": "Transferencia",
+    "uso": "Forma de pago: transferencia (SPEI)",
+    "archivos": {
+      "android": "v5_mod_spei",
+      "web": "iconos-v5/spei-{claro|oscuro}-{64|128|192}.webp"
+    }
+  },
+  {
     "id": "taquilla",
     "nombre": "Taquilla",
     "uso": "Rol Taquilla (caseta de venta)",

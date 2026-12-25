@@ -1848,3 +1848,52 @@ ul:has(> .sigue) {
     display: inline;
   }
 }
+
+/* Encabezado del sistema único: escala 24/20/14/12 y cifras tabulares. Solo con el interruptor encendido. */
+.cabNueva {
+  .cabTitulo {
+    font: 700 24px/1.15 var(--v4-f-display);
+  }
+  .cabTituloLargo {
+    font-size: 20px;
+  }
+  .cabMeta {
+    font-size: 14px;
+  }
+  &.cabCifras dt,
+  &.cabCifras dd small {
+    font-size: 12px;
+  }
+  &.cabCifras dd {
+    font-variant-numeric: normal;
+  }
+  &.cabCifras dd b {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .estado {
+    padding-inline: 12px;
+  }
+  .cabMeta,
+  .cabMeta li {
+    row-gap: 8px;
+    column-gap: 8px;
+  }
+  .cabMeta {
+    column-gap: 16px;
+  }
+  @media (min-width: 721px) {
+    &.cabClara {
+      gap: 24px;
+      padding-block: 20px;
+    }
+    &.cabCifras > div {
+      padding-block: 16px;
+    }
+  }
+  @media (max-width: 720px) {
+    .cabTitulo {
+      font-size: 20px;
+    }
+  }
+}
