@@ -4,11 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { V4Skeleton } from '@boletera/ui';
 import { http } from '@/lib/http';
 import { hasCapability } from '@/lib/permissions';
-import { useZReports, type ZReport } from '@/lib/queries/reports';
+import { useCajasAbiertas, useZReports, type ZReport } from '@/lib/queries/reports';
 import { TAQUILLA_URL } from '@/lib/web-url';
 import { AnonymousView, useSession } from '../events/_shared/api-state';
 import { IconoModulo } from '../_v5/IconoModulo';
-import { entero, fechaHora } from '../_v5/numeros';
+import { entero } from '../_v5/numeros';
 import { dinero } from '../events/_v5/util';
 import s from './taquilla.module.scss';
 
@@ -26,15 +26,57 @@ function num(v: unknown): number | null {
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
 }
 
+const METODO: Record<string, string> = {
+  CASH: 'Efectivo',
+  CARD: 'Tarjeta',
+  TRANSFER: 'Transferencia',
+  SPEI: 'Transferencia',
+  MIXED: 'Mixto',
+  COURTESY: 'Cortesía',
+};
+
 function leerCorte(z: ZReport) {
   const r = (z.report && typeof z.report === 'object' ? z.report : {}) as Record<string, unknown>;
+  const porMetodo = Object.entries(
+    (r.byMethod && typeof r.byMethod === 'object' ? r.byMethod : {}) as Record<string, unknown>
+  )
+    .map(([k, v]) => [METODO[k] ?? k, num(v) ?? 0] as const)
+    .filter(([, v]) => v > 0);
+  const retiros = Array.isArray(r.cashDrops)
+    ? (r.cashDrops as { amount?: unknown }[]).reduce((a, d) => a + (num(d.amount) ?? 0), 0)
+    : null;
   return {
     ventas: num(r.totalRevenue),
     operaciones: num(r.totalTransactions),
     esperado: num(r.expectedCash),
     contado: num(r.closingCashCounted),
     diferencia: num(r.variance),
+    fondo: num(r.openingCash),
+    efectivo: num(r.cashSales),
+    cortesias: num(r.compCount),
+    retiros,
+    porMetodo,
   };
+}
+
+const HORA = new Intl.DateTimeFormat('es-MX', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'America/Mexico_City',
+});
+const hora = (iso?: string | null) => (iso ? HORA.format(new Date(iso)) : '—');
+const DIA = new Intl.DateTimeFormat('es-MX', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'America/Mexico_City',
+});
+/** «19:07» si fue hoy; «24 dic, 19:07» si no. */
+function cuando(iso?: string | null): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  const dia = DIA.format(d).replace('.', '');
+  return dia === DIA.format(new Date()).replace('.', '') ? hora(iso) : `${dia}, ${hora(iso)}`;
 }
 
 /** Módulo Taquilla del panel (maqueta 24-12): abrir la taquilla, los cortes de caja y las reglas del corte. */
@@ -57,6 +99,7 @@ export function TaquillaV5() {
           Abrir taquilla
         </a>
       </header>
+      {veCortes ? <Abiertas orgId={orgId} /> : null}
       <div className={s.rej}>
         {veCortes ? <Cortes orgId={orgId} /> : null}
         <Reglas puedeCambiar={CAMBIA_CIEGO.has(role ?? '')} listo={Boolean(session.token)} />
@@ -87,42 +130,158 @@ function Cortes({ orgId }: { orgId: string | null }) {
           Todavía no hay cortes. Aparecen aquí cuando una caja cierra turno.
         </p>
       ) : (
-        <ul className={s.lista}>
-          {filas.map((z) => {
-            const c = leerCorte(z);
-            const dif = c.diferencia ?? 0;
-            const tono = c.diferencia == null ? 'neutral' : Math.abs(dif) < 0.005 ? 'ok' : 'bad';
-            return (
-              <li key={z.sessionId} className={s.fila}>
-                <div className={s.tx}>
-                  <b>{z.terminalName ?? 'Caja'}</b>
-                  <span>
-                    {fechaHora(z.endedAt ?? null)}
-                    {c.operaciones != null
-                      ? ` · ${entero(c.operaciones)} ${c.operaciones === 1 ? 'venta' : 'ventas'}`
-                      : ''}
-                  </span>
-                </div>
-                <div className={s.cifra}>
-                  <span>Vendido</span>
-                  <b>{dinero(c.ventas)}</b>
-                </div>
-                <div className={s.cifra}>
-                  <span>Efectivo esperado · contado</span>
-                  <b>
-                    {dinero(c.esperado)} · {dinero(c.contado)}
-                  </b>
-                </div>
-                <span className={s.chip} data-tono={tono}>
-                  {c.diferencia == null
-                    ? 'Sin conteo'
-                    : tono === 'ok'
-                      ? 'Cuadró'
-                      : `${dif > 0 ? 'Sobran' : 'Faltan'} ${dinero(Math.abs(dif))}`}
+        <>
+          {/* Encabezado una vez, no en cada renglón (revisor, 25-12). */}
+          <div className={`${s.fila} ${s.filaCab}`} aria-hidden="true">
+            <span>Caja y cierre</span>
+            <span>Vendido</span>
+            <span>Esperado · contado</span>
+            <span className={s.der}>Resultado</span>
+          </div>
+          <ul className={s.lista}>
+            {filas.map((z) => {
+              const c = leerCorte(z);
+              const dif = c.diferencia ?? 0;
+              const tono = c.diferencia == null ? 'neutral' : Math.abs(dif) < 0.005 ? 'ok' : 'bad';
+              return (
+                <li key={z.sessionId}>
+                  {/* Cada corte se abre para ver de dónde sale el esperado (revisor, 25-12). */}
+                  <details className={s.corte}>
+                    <summary className={s.fila}>
+                      <div className={s.tx}>
+                        <b>{z.terminalName ?? 'Caja'}</b>
+                        <span>
+                          {z.cashierName ? `Cerró ${z.cashierName} · ` : ''}
+                          {cuando(z.endedAt)}
+                        </span>
+                      </div>
+                      <div className={s.cifra}>
+                        <span className={s.etq}>Vendido</span>
+                        <b>{dinero(c.ventas)}</b>
+                        {c.operaciones != null ? (
+                          <span>
+                            {entero(c.operaciones)} {c.operaciones === 1 ? 'venta' : 'ventas'}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className={s.cifra}>
+                        <span className={s.etq}>Esperado · contado</span>
+                        <b>
+                          {dinero(c.esperado)} · {dinero(c.contado)}
+                        </b>
+                      </div>
+                      <span className={s.chip} data-tono={tono}>
+                        {c.diferencia == null
+                          ? 'Sin conteo'
+                          : tono === 'ok'
+                            ? 'Cuadró'
+                            : `${dif > 0 ? 'Sobran' : 'Faltan'} ${dinero(Math.abs(dif))}`}
+                      </span>
+                    </summary>
+                    <div className={s.detalle}>
+                      <dl className={s.cuenta} aria-label="Cómo se calculó el esperado">
+                        <div>
+                          <dt>Turno</dt>
+                          <dd>
+                            {cuando(z.startedAt)} a {hora(z.endedAt)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt>Fondo inicial</dt>
+                          <dd>{dinero(c.fondo)}</dd>
+                        </div>
+                        <div>
+                          <dt>+ Efectivo vendido</dt>
+                          <dd>{dinero(c.efectivo)}</dd>
+                        </div>
+                        <div>
+                          <dt>− Retiros</dt>
+                          <dd>{dinero(c.retiros)}</dd>
+                        </div>
+                        <div className={s.total}>
+                          <dt>Esperado en caja</dt>
+                          <dd>{dinero(c.esperado)}</dd>
+                        </div>
+                        <div>
+                          <dt>Contado</dt>
+                          <dd>{dinero(c.contado)}</dd>
+                        </div>
+                      </dl>
+                      <dl className={s.cuenta} aria-label="Vendido por forma de pago">
+                        {c.porMetodo.length === 0 ? (
+                          <div>
+                            <dt>Sin ventas cobradas</dt>
+                            <dd>—</dd>
+                          </div>
+                        ) : (
+                          c.porMetodo.map(([m, v]) => (
+                            <div key={m}>
+                              <dt>{m}</dt>
+                              <dd>{dinero(v)}</dd>
+                            </div>
+                          ))
+                        )}
+                        {c.cortesias ? (
+                          <div>
+                            <dt>Cortesías</dt>
+                            <dd>{entero(c.cortesias)}</dd>
+                          </div>
+                        ) : null}
+                      </dl>
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Cajas abiertas ahora: quién atiende, desde cuándo y cuánto lleva (revisor, 25-12). */
+function Abiertas({ orgId }: { orgId: string | null }) {
+  const q = useCajasAbiertas(orgId);
+  const cajas = q.data ?? [];
+  return (
+    <section className={s.tarjeta} aria-labelledby="abiertas-t">
+      <header className={s.cab}>
+        <div>
+          <h2 id="abiertas-t">
+            Cajas abiertas{cajas.length ? <span className={s.cuantas}>{cajas.length}</span> : null}
+          </h2>
+          <p className={s.nota}>Se actualiza cada minuto.</p>
+        </div>
+      </header>
+      {q.isPending ? (
+        <V4Skeleton height={64} radius={12} />
+      ) : q.error ? (
+        <p className={s.vacio} role="alert">
+          No se pudieron leer las cajas abiertas. Intenta de nuevo en un momento.
+        </p>
+      ) : cajas.length === 0 ? (
+        <p className={s.vacio}>Ninguna caja abierta ahora.</p>
+      ) : (
+        <ul className={s.cajas}>
+          {cajas.map((c) => (
+            <li key={c.sessionId} className={s.caja}>
+              <span className={s.punto} aria-hidden="true" />
+              <div className={s.tx}>
+                <b>{c.terminalName ?? 'Caja'}</b>
+                <span>
+                  {c.cashierName ?? 'Sin nombre'} · desde {cuando(c.startedAt)}
                 </span>
-              </li>
-            );
-          })}
+              </div>
+              <div className={`${s.cifra} ${s.der}`}>
+                <b>{dinero(c.salesTotal)}</b>
+                <span>
+                  {entero(c.salesCount)} {c.salesCount === 1 ? 'venta' : 'ventas'} · fondo{' '}
+                  {dinero(c.openingCash)}
+                </span>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
     </section>

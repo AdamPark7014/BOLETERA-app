@@ -1974,14 +1974,75 @@ export class TaquillaPosService {
       orderBy: { endedAt: 'desc' },
       take,
     });
+    const nombres = await this.cashierNames(sessions.map((s) => s.cashierId));
     return sessions.map((s) => ({
       sessionId: s.id,
       terminalId: s.terminalId,
       terminalName: terminals.find((t) => t.id === s.terminalId)?.name,
       cashierId: s.cashierId,
+      /** Quién cerró el turno (el cajero de la sesión). */
+      cashierName: nombres.get(s.cashierId) ?? null,
+      startedAt: s.startedAt,
       endedAt: s.endedAt,
       report: s.metadata,
     }));
+  }
+
+  /** Nombre visible de cada cajero («Ana López»), para listas del panel. */
+  private async cashierNames(ids: string[]): Promise<Map<string, string>> {
+    const unicos = [...new Set(ids.filter(Boolean))];
+    if (!unicos.length) return new Map();
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: unicos } },
+      select: { id: true, firstName: true, lastName: true },
+    });
+    return new Map(
+      users.map((u) => [u.id, `${u.firstName ?? ''} ${u.lastName ?? ''}`.trim() || 'Sin nombre'])
+    );
+  }
+
+  /**
+   * Cajas abiertas ahora en la organización (panel: módulo Taquilla). Por turno: caja, cajero, desde cuándo, fondo
+   * inicial y lo vendido hasta el momento (órdenes completadas del cajero desde que abrió, como el corte).
+   */
+  async listOpenSessions(organizationId: string) {
+    const terminals = await this.prisma.posTerminal.findMany({
+      where: { organizationId },
+      select: { id: true, name: true },
+    });
+    if (!terminals.length) return [];
+    const sessions = await this.prisma.posCashierSession.findMany({
+      where: { terminalId: { in: terminals.map((t) => t.id) }, status: 'ACTIVE' },
+      orderBy: { startedAt: 'asc' },
+      take: 50,
+    });
+    const nombres = await this.cashierNames(sessions.map((s) => s.cashierId));
+    return await Promise.all(
+      sessions.map(async (s) => {
+        const meta = (s.metadata as Record<string, unknown>) || {};
+        const ventas = await this.prisma.order.aggregate({
+          where: {
+            channel: { in: [SalesChannel.TAQUILLA, SalesChannel.COURTESY] },
+            status: 'COMPLETED',
+            createdAt: { gte: s.startedAt },
+            cashierId: s.cashierId,
+          },
+          _count: { _all: true },
+          _sum: { totalAmount: true },
+        });
+        return {
+          sessionId: s.id,
+          terminalId: s.terminalId,
+          terminalName: terminals.find((t) => t.id === s.terminalId)?.name ?? null,
+          cashierId: s.cashierId,
+          cashierName: nombres.get(s.cashierId) ?? null,
+          startedAt: s.startedAt,
+          openingCash: Number(meta.openingCash ?? 0),
+          salesCount: ventas._count._all,
+          salesTotal: Number(ventas._sum.totalAmount ?? 0),
+        };
+      })
+    );
   }
 
   private hashPin(pin: string) {

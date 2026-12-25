@@ -14,9 +14,33 @@ export type ZReport = {
   sessionId: string;
   terminalName?: string;
   cashierId: string;
+  /** Quién cerró el turno. */
+  cashierName?: string | null;
+  startedAt?: string;
   endedAt?: string;
   report?: unknown;
 };
+
+/** Caja abierta ahora (GET /taquilla/sessions/open). */
+export type CajaAbierta = {
+  sessionId: string;
+  terminalName: string | null;
+  cashierName: string | null;
+  startedAt: string;
+  openingCash: number;
+  salesCount: number;
+  salesTotal: number;
+};
+
+export function useCajasAbiertas(organizationId: string | null) {
+  return useQuery({
+    queryKey: ['taquilla', 'cajas-abiertas', organizationId ?? ''],
+    queryFn: ({ signal }) =>
+      http<CajaAbierta[]>(`/taquilla/sessions/open?organizationId=${organizationId}`, { signal }),
+    enabled: Boolean(organizationId),
+    refetchInterval: 60_000,
+  });
+}
 
 export function useSalesReport() {
   return useQuery({

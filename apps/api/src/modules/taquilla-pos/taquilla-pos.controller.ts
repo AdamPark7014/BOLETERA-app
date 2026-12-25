@@ -337,6 +337,20 @@ export class TaquillaPosController {
     return await this.posService.listZReports(orgId);
   }
 
+  @Get('sessions/open')
+  @Roles('TAQUILLA_SUPERVISOR', 'TAQUILLA_ADMIN', 'VENUE_MANAGER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({ summary: 'Cajas abiertas ahora en la organización' })
+  async openSessions(
+    @Request() req: { user: JwtUser },
+    @Query('organizationId') organizationId?: string
+  ) {
+    const orgId = posOrgScope(req.user, organizationId);
+    if (!orgId) {
+      throw new ForbiddenException('Sin organización válida');
+    }
+    return await this.posService.listOpenSessions(orgId);
+  }
+
   @Post('sync-inventory')
   @ApiOperation({ summary: 'Sync inventory with terminal' })
   async syncInventory(

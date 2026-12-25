@@ -159,18 +159,21 @@ describe('TaquillaPosService · lecturas de una venta mixta', () => {
       // `GET taquilla/z-reports` lee ese mismo corte: no vuelve a calcular nada por método.
       const prismaHist = {
         posTerminal: { findMany: jest.fn().mockResolvedValue([{ id: 'term', name: 'Caja 1' }]) },
-        posCashierSession: {
+        user: {
           findMany: jest
             .fn()
-            .mockResolvedValue([
-              {
-                id: 'ses',
-                terminalId: 'term',
-                cashierId: 'c1',
-                endedAt: new Date(),
-                metadata: guardado,
-              },
-            ]),
+            .mockResolvedValue([{ id: 'c1', firstName: 'Ana', lastName: 'López' }]),
+        },
+        posCashierSession: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'ses',
+              terminalId: 'term',
+              cashierId: 'c1',
+              endedAt: new Date(),
+              metadata: guardado,
+            },
+          ]),
         },
       };
       const historial = new TaquillaPosService(prismaHist as never, {} as never, {} as never);
@@ -179,6 +182,8 @@ describe('TaquillaPosService · lecturas de una venta mixta', () => {
         CASH: 250,
         CARD: 450,
       });
+      // Quién cerró el turno, para el panel.
+      expect(filas[0]!.cashierName).toBe('Ana López');
     });
   });
 

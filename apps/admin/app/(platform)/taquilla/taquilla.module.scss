@@ -81,7 +81,7 @@
 }
 .fila {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) 120px minmax(0, 1.4fr) 128px;
+  grid-template-columns: minmax(0, 1.6fr) 120px minmax(0, 1.3fr) 112px;
   align-items: center;
   gap: 12px;
   min-height: 56px;
@@ -194,15 +194,20 @@
     outline-offset: 2px;
   }
 }
+// Tarjeta angosta (teléfono): caja y resultado arriba; Vendido y Esperado · contado lado a lado debajo.
 @container (max-width: 460px) {
   .fila {
-    grid-template-columns: minmax(0, 1fr) auto;
-    .cifra {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px 12px;
+    .tx {
       grid-column: 1;
     }
     .chip {
       grid-row: 1;
       grid-column: 2;
+    }
+    .cifra {
+      grid-row: 2;
     }
   }
 }
@@ -224,5 +229,128 @@
   .switch,
   .switch i {
     transition: none;
+  }
+}
+
+// ---------- 25-12: encabezado único, corte que se abre y cajas abiertas ----------
+.filaCab {
+  min-height: 0;
+  padding: 0 0 8px;
+  font: 600 12px/1.2 var(--v4-f-text);
+  color: var(--v4-tx-3);
+}
+.der {
+  justify-self: end;
+  text-align: right;
+}
+.lista > li {
+  border-top: 1px solid var(--v4-line);
+}
+.lista .fila {
+  border-top: 0;
+}
+// Con encabezado arriba, la etiqueta de cada cifra sobra (vuelve en tarjeta angosta).
+.etq {
+  display: none;
+}
+.corte > summary {
+  list-style: none;
+  cursor: pointer;
+  border-radius: 10px;
+  &::-webkit-details-marker {
+    display: none;
+  }
+  &:hover b {
+    color: var(--v4-gold-text, var(--v4-tx));
+  }
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: 2px;
+  }
+}
+.detalle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--v4-sunk);
+}
+.cuenta {
+  margin: 0;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+  }
+  dt {
+    color: var(--v4-tx-3);
+  }
+  dd {
+    margin: 0;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--v4-tx);
+  }
+}
+.total {
+  padding-top: 6px;
+  border-top: 1px solid var(--v4-line);
+  dt {
+    color: var(--v4-tx) !important;
+    font-weight: 600;
+  }
+}
+.cuantas {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--v4-ok-bg);
+  color: var(--v4-ok);
+  font: 700 12px/1 var(--v4-f-text);
+  vertical-align: 2px;
+}
+.cajas {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 0 24px;
+}
+.caja {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  border-top: 1px solid var(--v4-line);
+}
+.punto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--v4-ok);
+  box-shadow: 0 0 0 3px var(--v4-ok-bg);
+}
+@container (max-width: 460px) {
+  .filaCab {
+    display: none;
+  }
+  .etq {
+    display: block;
+  }
+  .detalle {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
