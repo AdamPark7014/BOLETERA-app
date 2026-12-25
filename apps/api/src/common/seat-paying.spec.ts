@@ -64,6 +64,8 @@ describe('seat-paying · soltar', () => {
     }
     const cancelada = { status: 'CANCELLED' as const };
     expect(puedeSoltarse(cancelada, [])).toBe(true);
+    // Cobrada sin boletos y ya devuelta: cancelada con su cobro asentado, no queda nada en camino.
+    expect(puedeSoltarse({ ...cancelada, paymentId: 'p1' }, [intento('CANCELLED')])).toBe(true);
     expect(puedeSoltarse(cancelada, [intento('FAILED')])).toBe(true);
     // Reemplazada por otro método: su enlace de CentumPay sigue vivo 24 h.
     expect(puedeSoltarse(cancelada, [intento('PENDING')])).toBe(false);

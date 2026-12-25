@@ -42,6 +42,7 @@ import {
   checkSettlement,
   isRefundOpen,
   orderStatusMeta,
+  pistaDeOrden,
   refundStatusMeta,
   type PaymentLike,
   type TimelineStep,
@@ -331,9 +332,9 @@ function OrderView({
         // Camino normal en producción: Banorte no reembolsa por API.
         setNextStep(
           res.nextStep ??
-            'Procesa el reembolso en el portal Banorte y márcalo como completado aquí.'
+            'Procesa el reembolso en el portal de pagos y márcalo como completado aquí.'
         );
-        setNotice('Reembolso registrado. Falta el paso 2 en el portal Banorte.');
+        setNotice('Reembolso registrado. Falta hacer la devolución en el portal de pagos.');
       }
       setRefundAmount('');
       setRefundNotes('');
@@ -445,8 +446,8 @@ function OrderView({
 
       {order.status === 'PENDING_REFUND' ? (
         <p className={styles.danger} role="alert">
-          Reembolso obligado: el cobro se liquidó pero no fue posible emitir los boletos. Hay que
-          devolver {formatMoney(owedToCustomer, settlement.currency)}
+          Cobrado sin boleto, por reembolsar: el cobro se liquidó pero no se emitieron boletos. Hay
+          que devolver {formatMoney(owedToCustomer, settlement.currency)}
           {refundedTotal > 0
             ? ` (ya se devolvieron ${formatMoney(refundedTotal, settlement.currency)})`
             : ''}
@@ -473,7 +474,7 @@ function OrderView({
         <div className={bt.summaryCell}>
           <p className={bt.summaryLabel}>Estado</p>
           <p className={`${bt.summaryValue} ${bt[`tone_${meta.tone}`] ?? ''}`}>{meta.label}</p>
-          <p className={bt.summaryHint}>{meta.hint}</p>
+          <p className={bt.summaryHint}>{pistaDeOrden(order.status, order.refunds)}</p>
         </div>
         <div className={bt.summaryCell}>
           <p className={bt.summaryLabel}>Total de la orden · {currency}</p>
@@ -616,7 +617,7 @@ function OrderView({
               <p className={styles.quiet}>
                 Esta orden no tiene boletos emitidos.
                 {order.status === 'PENDING_REFUND'
-                  ? ' Ese es justamente el motivo del reembolso obligado.'
+                  ? ' Se cobró y no se emitieron: falta reembolsar.'
                   : order.status === 'REFUNDED'
                     ? ' Se anularon con el reembolso y los lugares quedaron libres.'
                     : ''}

@@ -9,7 +9,12 @@ import { horaSegMx } from '../../_listas/fechas';
 import { useHoja } from '../../_listas/useHoja';
 import { pesos } from '../../_listas/dinero';
 import { REFUND_REASON_OPTIONS, channelWord } from '../_bt/read';
-import { buildOrderTimeline, orderStatusMeta, type TimelineStep } from '../_ui/orderModel';
+import {
+  buildOrderTimeline,
+  orderStatusMeta,
+  pistaDeOrden,
+  type TimelineStep,
+} from '../_ui/orderModel';
 import {
   ESTADOS_REEMBOLSABLES,
   boletosEmitidos,
@@ -225,10 +230,10 @@ export function OrdenDetalle({
       } else {
         // Camino normal en producción: Banorte no reembolsa por API.
         setSiguientePaso(
-          r.nextStep ?? 'Procésalo en el portal Banorte y márcalo como completado en la orden.'
+          r.nextStep ?? 'Procésalo en el portal de pagos y márcalo como completado en la orden.'
         );
         setAviso({
-          texto: 'Reembolso registrado. Falta el paso 2 en el portal Banorte.',
+          texto: 'Reembolso registrado. Falta hacer la devolución en el portal de pagos.',
           mal: false,
         });
       }
@@ -339,14 +344,14 @@ export function OrdenDetalle({
         <p
           className={`${s.dicho} ${tono === 'ok' ? s.dichoOk : tono === 'warn' ? s.dichoWarn : tono === 'bad' ? s.dichoBad : ''}`}
         >
-          {meta.hint}
+          {pistaDeOrden(orden.status, orden.reembolsos)}
         </p>
         {abiertos.length > 0 ? (
           <p className={`${s.dicho} ${s.dichoWarn}`}>
             {abiertos.length === 1
               ? '1 reembolso por cerrar'
               : `${abiertos.length} reembolsos por cerrar`}{' '}
-            en el portal Banorte.{' '}
+            en el portal de pagos.{' '}
             <Link href={`/orders/${orden.id}`}>Cerrarlo en la orden completa</Link>
           </p>
         ) : null}
@@ -440,7 +445,7 @@ export function OrdenDetalle({
             <p>
               Se devuelven <b>{dinero(montoDeReembolso(monto) ?? restante, moneda)}</b> a{' '}
               {orden.buyerName || 'quien compró'}. En producción el segundo paso se cierra en el
-              portal Banorte.
+              portal de pagos.
             </p>
             <V4Button
               variant="danger"

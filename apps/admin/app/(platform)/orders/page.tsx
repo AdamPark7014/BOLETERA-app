@@ -91,7 +91,11 @@ const OPCIONES_CANAL = [
 ];
 const OPCIONES_ESTADO = [
   { value: 'ALL', label: 'Todos los estados' },
-  ...STATUS_VALUES.map((x) => ({ value: x, label: orderStatusMeta(x).label })),
+  // En el botón del filtro cabe la forma corta; la fila y el detalle dicen la frase completa.
+  ...STATUS_VALUES.map((x) => {
+    const { corta, label } = orderStatusMeta(x);
+    return { value: x, label: corta ?? label };
+  }),
 ];
 
 export default function OrdersPage() {
@@ -223,8 +227,19 @@ function OrdenesBody() {
   const [inicial, setInicial] = useState(true);
   const [nonce, setNonce] = useState(0);
   const [nonceResumen, setNonceResumen] = useState(0);
-  const [filtros, setFiltros] = useState<Filtros>({ q: '', channel: 'ALL', status: 'ALL' });
+  // `?estado=` abre la lista ya filtrada (la campana de «Cobrado sin boleto»).
+  const [filtros, setFiltros] = useState<Filtros>(() => ({
+    q: '',
+    channel: 'ALL',
+    status: STATUS_VALUES.find((v) => v === params.get('estado')) ?? 'ALL',
+  }));
   const [consulta, setConsulta] = useState('');
+  // Y la sigue si la campana se toca estando ya en Órdenes.
+  const estadoUrl = params.get('estado');
+  useEffect(() => {
+    const status = STATUS_VALUES.find((v) => v === estadoUrl);
+    if (status) setFiltros((f) => (f.status === status ? f : { ...f, status }));
+  }, [estadoUrl]);
   const [visibles, setVisibles] = useState(DE_A);
   const [orden, setOrden] = useState<{ clave: Clave; sentido: Sentido } | null>(null);
   const [folio, setFolio] = useState<{ ocupado: boolean; mensaje: string | null }>({

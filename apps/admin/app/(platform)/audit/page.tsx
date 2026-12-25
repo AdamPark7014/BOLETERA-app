@@ -54,6 +54,7 @@ const LIMIT_OPTIONS = PAGE_SIZES.map((value) => ({ value, label: `Últimas ${val
 const NOTABLE_ACTIONS: { value: string; label: string; severity: 'alert' | 'info' }[] = [
   { value: 'payment.settlement_mismatch', label: 'Cobro con monto distinto', severity: 'alert' },
   { value: 'payment.late_settlement', label: 'Pago que llegó tarde', severity: 'alert' },
+  { value: 'payment.late_issued', label: 'Pago tardío con boletos entregados', severity: 'info' },
   { value: 'payment.duplicate_settlement', label: 'Se cobró dos veces', severity: 'alert' },
   {
     value: 'order.settlement_failed',

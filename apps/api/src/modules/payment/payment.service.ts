@@ -9,7 +9,9 @@ import {
   Optional,
 } from '@nestjs/common';
 import {
+  EventStatus,
   Currency,
+  SalesChannel,
   PaymentGateway,
   PaymentMethod,
   PaymentStatus,
@@ -33,6 +35,7 @@ import {
 import { PaymentGatewayService } from './payment-gateway.service';
 import { generateTicketCode } from '@boletera/crypto';
 import { AuditService } from '../../common/audit.service';
+import { isRealBuyerEmail } from '../../common/buyer-email';
 import { DB_RETRY_ATTEMPTS, isRetryableDbConflict, withDbRetry } from '../../common/db-retry';
 import { paymentDeadline } from '../../common/payment-window';
 import {
@@ -102,7 +105,7 @@ type SettlementBlockAction =
  *
  * Se lanza dentro de la transacción de `completeOrder` para abortarla: la orden
  * queda intacta (sin boletos, sin Payment) y el manejador externo la marca
- * PENDING_REFUND y audita el motivo. Marcar la orden dentro de la misma
+ * PENDING_REFUND, asienta el cobro y audita el motivo. Marcar la orden dentro de la misma
  * transacción sería inútil: el rollback borraría también esa marca.
  */
 /** Estados desde los que un cobro que no se puede emitir manda la orden a «por devolver». */
@@ -1008,7 +1011,13 @@ export class PaymentService {
   private async markOrderPendingRefund(
     orderId: string,
     externalId: string,
-    blocked: SettlementBlockedError
+    blocked: SettlementBlockedError,
+    settlement: {
+      amount?: number;
+      currency?: string;
+      source?: string;
+      gateway?: PaymentGateway;
+    } = {}
   ) {
     try {
       await this.prisma.$transaction(async (tx) => {
@@ -1023,6 +1032,10 @@ export class PaymentService {
             publicId: true,
             organizationId: true,
             status: true,
+            paymentId: true,
+            totalAmount: true,
+            currency: true,
+            paymentMethod: true,
             payment: { select: { externalId: true } },
           },
         });
@@ -1034,9 +1047,34 @@ export class PaymentService {
           markedAt: new Date().toISOString(),
         };
         if (REFUNDABLE_FROM.includes(order.status)) {
+          // Sin `Payment` el panel decía «devolver $0.00» y ningún reembolso se podía registrar.
+          let paymentId = order.paymentId;
+          if (
+            !paymentId &&
+            externalId &&
+            !(await tx.payment.findUnique({ where: { externalId }, select: { id: true } }))
+          ) {
+            const moneda = settlement.currency as Currency;
+            const payment = await tx.payment.create({
+              data: {
+                gateway: settlement.gateway ?? PaymentGateway.BANORTE,
+                externalId,
+                status: PaymentStatus.COMPLETED,
+                amount:
+                  settlement.amount && settlement.amount > 0
+                    ? settlement.amount
+                    : order.totalAmount,
+                currency: Object.values(Currency).includes(moneda) ? moneda : order.currency,
+                method: order.paymentMethod,
+                processedAt: new Date(),
+                metadata: { source: settlement.source ?? 'banorte_direct', withoutTickets: true },
+              },
+            });
+            paymentId = payment.id;
+          }
           await tx.order.updateMany({
             where: { id: order.id, status: { in: REFUNDABLE_FROM } },
-            data: { status: OrderStatus.PENDING_REFUND },
+            data: { status: OrderStatus.PENDING_REFUND, paymentId },
           });
           await tx.auditEvent.create({
             data: {
@@ -1082,6 +1120,183 @@ export class PaymentService {
         `No se pudo marcar PENDING_REFUND la orden ${orderId} tras ${blocked.action}: ${e}`
       );
     }
+  }
+
+  /**
+   * Por qué este cobro no puede emitir aunque los lugares estén libres; `null` = sí puede. `tardio`: la orden ya se
+   * había dado por rechazada o vencida, o sus apartados se habían soltado.
+   */
+  private async motivoParaNoEmitir(
+    tx: Prisma.TransactionClient,
+    order: {
+      id: string;
+      eventId: string;
+      userId: string;
+      buyerEmail: string;
+      buyerName: string | null;
+      channel: SalesChannel;
+      cashierId: string | null;
+      createdAt: Date;
+      event: { status: EventStatus; startsAt: Date; endsAt: Date | null };
+      items: Array<{ offerId: string }>;
+    },
+    { tardio, sesiones }: { tardio: boolean; sesiones: string[] }
+  ): Promise<string | null> {
+    // Un evento cancelado nunca emite: la cancelación solo devuelve las órdenes que ya tenían boletos.
+    if (order.event.status === EventStatus.CANCELLED) return 'el evento está cancelado';
+    const caja = order.channel === SalesChannel.TAQUILLA || !!order.cashierId;
+    if (tardio) {
+      if ((order.event.endsAt ?? order.event.startsAt) < new Date()) return 'el evento ya pasó';
+      // En caja no se reconoce al comprador (la sesión es la del turno) y pudo pagar de otra forma antes o después de
+      // que entrara la tarjeta: un cobro que llega tarde no emite solo.
+      if (caja) return 'es una venta de caja y el cobro llegó tarde';
+    }
+    if (caja) return null;
+
+    // Nunca dos cobros con boletos para la misma compra: misma persona (cuenta, navegador o correo) y misma zona,
+    // pagada mientras esta orden seguía abierta.
+    const correo = isRealBuyerEmail(order.buyerEmail) ? order.buyerEmail.toLowerCase() : null;
+    const delNavegador = sesiones.length
+      ? (
+          await tx.seatHold.findMany({
+            where: {
+              eventId: order.eventId,
+              sessionId: { in: sesiones },
+              cashierId: null,
+              orderId: { not: null },
+            },
+            select: { orderId: true },
+          })
+        ).map((h) => h.orderId as string)
+      : [];
+    const candidatas = await tx.order.findMany({
+      where: {
+        id: { not: order.id },
+        eventId: order.eventId,
+        completedAt: { gt: order.createdAt },
+        status: { in: [OrderStatus.COMPLETED, OrderStatus.PARTIALLY_REFUNDED] },
+        // Una cortesía o una reventa no son pagar otra vez esta compra.
+        channel: { notIn: [SalesChannel.COURTESY, SalesChannel.RESALE] },
+        items: { some: { offerId: { in: order.items.map((i) => i.offerId) } } },
+        OR: [
+          { userId: order.userId, cashierId: null },
+          { id: { in: delNavegador }, cashierId: null },
+          ...(correo
+            ? [{ buyerEmail: { equals: order.buyerEmail, mode: 'insensitive' as const } }]
+            : []),
+        ],
+      },
+      select: {
+        id: true,
+        publicId: true,
+        userId: true,
+        buyerEmail: true,
+        buyerName: true,
+        cashierId: true,
+      },
+    });
+    // En un navegador compartido compran personas distintas: ahí además tiene que ser el mismo nombre.
+    const nombre = (valor: string | null) =>
+      (valor ?? '')
+        .normalize('NFD')
+        .replace(/\p{M}/gu, '')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ');
+    // «Sin distinguir mayúsculas» es ILIKE, donde «_» hace de comodín: el correo se confirma aquí.
+    const pagadas = candidatas.filter(
+      (o) =>
+        (!o.cashierId &&
+          (o.userId === order.userId ||
+            (delNavegador.includes(o.id) && nombre(o.buyerName) === nombre(order.buyerName)))) ||
+        o.buyerEmail.toLowerCase() === correo
+    );
+    if (!pagadas.length) return null;
+    let otra: (typeof pagadas)[number] | undefined = pagadas[0];
+    // En una venta a tiempo solo sobra si la otra fue un cobro tardío: dos compras normales a la vez son dos compras.
+    if (!tardio) {
+      const emitida = await tx.auditEvent.findFirst({
+        where: { action: 'payment.late_issued', entityId: { in: pagadas.map((p) => p.id) } },
+        select: { entityId: true },
+      });
+      otra = pagadas.find((p) => p.id === emitida?.entityId);
+    }
+    return otra ? `quien pagó ya tiene esa compra pagada en ${otra.publicId}` : null;
+  }
+
+  /** Un apartado que ya se soltó: se retoma solo si el lugar está libre o lo volvió a apartar la misma persona. */
+  private async retomarLugar(
+    tx: Prisma.TransactionClient,
+    order: { id: string; eventId: string; publicId: string },
+    hold: {
+      id: string;
+      seatId: string | null;
+      sessionId: string | null;
+      userId: string | null;
+      cashierId: string | null;
+    },
+    offerId: string | null | undefined
+  ): Promise<void> {
+    const perdido = (detalle: string) =>
+      new SettlementBlockedError(
+        'payment.late_settlement',
+        `Pago tardío en ${order.publicId}: ${detalle}. No se emiten boletos; el cobro debe devolverse.`,
+        { orderPublicId: order.publicId, holdId: hold.id, seatId: hold.seatId }
+      );
+
+    if (!hold.seatId) {
+      // Admisión general: basta con que quede un boleto libre de su zona.
+      const tomado = offerId
+        ? await tx.$queryRaw<Array<{ id: string }>>`
+            UPDATE "Ticket" SET status = 'HELD'::"TicketStatus", "updatedAt" = now()
+             WHERE id = (
+               SELECT id FROM "Ticket"
+                WHERE "eventId" = ${order.eventId} AND "offerId" = ${offerId} AND "seatId" IS NULL
+                  AND status = 'AVAILABLE'::"TicketStatus"
+                ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED
+             )
+            RETURNING id`
+        : [];
+      if (tomado.length !== 1) throw perdido('ya no queda lugar libre en su zona');
+      return;
+    }
+
+    // Si al republicar el plano la butaca pasó a otra zona, ya no es lo que se pagó.
+    const butaca = { eventId: order.eventId, seatId: hold.seatId, ...(offerId ? { offerId } : {}) };
+    const activo = await tx.seatHold.findFirst({
+      where: { eventId: order.eventId, seatId: hold.seatId, status: HoldStatus.ACTIVE },
+    });
+    if (!activo) {
+      const tomado = await tx.ticket.updateMany({
+        where: { ...butaca, status: TicketStatus.AVAILABLE },
+        data: { status: TicketStatus.HELD },
+      });
+      if (tomado.count !== 1) throw perdido('su asiento ya no está libre en su zona');
+      return;
+    }
+    // En caja la sesión es la del turno, igual para todos sus clientes: nunca identifica a una persona.
+    const mismaPersona =
+      !hold.cashierId &&
+      !activo.cashierId &&
+      ((!!hold.sessionId && activo.sessionId === hold.sessionId) ||
+        (!!hold.userId && activo.userId === hold.userId));
+    // Con otra orden encima solo si esa ya falló o se canceló; en curso o pagada, el lugar es de esa compra.
+    const sinOtraCompra =
+      !activo.orderId ||
+      activo.orderId === order.id ||
+      !!(await tx.order.findFirst({
+        where: { id: activo.orderId, status: { in: [OrderStatus.FAILED, OrderStatus.CANCELLED] } },
+        select: { id: true },
+      }));
+    if (!mismaPersona || !sinOtraCompra)
+      throw perdido('su asiento lo tiene otra persona u otra compra');
+    // Con condición: si en este instante venció y lo tomó otra persona, no se le quita.
+    const suyo = await tx.seatHold.updateMany({
+      where: { id: activo.id, status: HoldStatus.ACTIVE },
+      data: { status: HoldStatus.CONVERTED, orderId: order.id },
+    });
+    const apartado = await tx.ticket.count({ where: { ...butaca, status: TicketStatus.HELD } });
+    if (suyo.count !== 1 || apartado !== 1) throw perdido('su asiento cambió de manos o de zona');
   }
 
   /**
@@ -1162,9 +1377,22 @@ export class PaymentService {
            * PENDING_REFUND son terminales: un abono posterior es dinero a devolver,
            * nunca una emisión.
            */
-          // Orden cancelada (p. ej. vencida por el barrido de 24 h) y el banco avisa que sí cobró: es dinero real
-          // sin boletos. Se marca PENDING_REFUND y se audita como liquidación tardía, nunca solo un 409 sin rastro.
-          if (order.status === OrderStatus.CANCELLED) {
+          const intents = await tx.paymentIntent.findMany({
+            where: { orderId },
+            orderBy: { createdAt: 'desc' },
+          });
+          // Cancelada nada más porque venció (`expire-pending-orders` lo anota en el intento): un cobro tardío todavía
+          // puede recuperar sus lugares. Reemplazada o cancelada a mano, no: ese dinero se devuelve.
+          // Cancelada con cobro asentado: se cobró sin boletos y ya se devolvió. Es terminal, como una reembolsada; sin
+          // esto el aviso repetido del banco la revivía.
+          const devuelta = order.status === OrderStatus.CANCELLED && !!order.paymentId;
+          const vencida =
+            !devuelta &&
+            order.status === OrderStatus.CANCELLED &&
+            intents.some(
+              (i) => (i.metadata as Record<string, unknown> | null)?.cancelledReason === 'expired'
+            );
+          if (order.status === OrderStatus.CANCELLED && !vencida && !devuelta) {
             throw new SettlementBlockedError(
               'payment.late_settlement',
               `Pago tardío en ${order.publicId}: la orden ya estaba cancelada. No se emiten boletos; requiere devolución.`,
@@ -1177,10 +1405,15 @@ export class PaymentService {
               }
             );
           }
-          if (order.status !== OrderStatus.PENDING && order.status !== OrderStatus.FAILED) {
+          if (
+            order.status !== OrderStatus.PENDING &&
+            order.status !== OrderStatus.FAILED &&
+            !vencida
+          ) {
             // Un SEGUNDO cobro distinto a una orden que ya espera devolución también es dinero a devolver: deja rastro
             // (el primero ya lo dejó `markOrderPendingRefund`). El mismo cobro repetido por la conciliación no se vuelve a anotar.
             const paidAlready =
+              devuelta ||
               order.status === OrderStatus.REFUNDED ||
               order.status === OrderStatus.PARTIALLY_REFUNDED
                 ? await tx.payment.findFirst({
@@ -1192,7 +1425,8 @@ export class PaymentService {
               externalId &&
               // El aviso repetido del MISMO cobro que ya se devolvió no es un segundo cobro.
               paidAlready?.externalId !== externalId &&
-              (order.status === OrderStatus.PENDING_REFUND ||
+              (devuelta ||
+                order.status === OrderStatus.PENDING_REFUND ||
                 order.status === OrderStatus.REFUNDED ||
                 order.status === OrderStatus.PARTIALLY_REFUNDED)
             ) {
@@ -1261,10 +1495,6 @@ export class PaymentService {
             });
           }
 
-          const intents = await tx.paymentIntent.findMany({
-            where: { orderId },
-            orderBy: { createdAt: 'desc' },
-          });
           /*
            * La reserva vive en el intent que creó la orden. Un intent posterior
            * (POST /payments/intents al reintentar el pago) no repite `holdIds`, así
@@ -1286,6 +1516,18 @@ export class PaymentService {
             for (const hid of item.holdIds ?? []) holdToOffer.set(hid, item.offerId);
           }
 
+          // Un cobro a destiempo se liquida a solas en su evento, y los de a tiempo en paralelo entre sí: sin esto, el
+          // tardío y el de su reintento preguntaban a la vez «¿ya tiene esa compra pagada?» y los dos emitían. Va antes
+          // de los lugares, para que no se interbloqueen.
+          const llave = `cobro:${order.eventId}`;
+          const aSolas =
+            order.status !== OrderStatus.PENDING ||
+            (await tx.seatHold.count({
+              where: { id: { in: holdIds }, status: HoldStatus.ACTIVE },
+            })) < holdIds.length;
+          if (aSolas) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${llave}))`;
+          else await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${llave}))`;
+
           // Candado de los lugares (por id, el mismo orden que `claimHolds`) ANTES de leerlos: sin él, otra orden podía
           // reclamarlos entre esta lectura y la conversión de abajo, y esta orden los convertía encima del reclamo ajeno.
           if (holdIds.length) {
@@ -1294,27 +1536,27 @@ export class PaymentService {
             )}) ORDER BY id FOR UPDATE`;
           }
 
-          // --- F1-03: solo se emite contra reservas VIVAS -----------------------
+          // --- F1-03: solo se emite lo que sigue siendo de quien pagó o está libre -------
           const holds = holdIds.length
             ? await tx.seatHold.findMany({
-                where: {
-                  id: { in: holdIds },
-                  eventId: order.eventId,
-                  status: HoldStatus.ACTIVE,
-                },
+                where: { id: { in: holdIds }, eventId: order.eventId },
               })
             : [];
-          if (holds.length !== holdIds.length) {
-            const alive = new Set(holds.map((h) => h.id));
+          const perdidos = holds.filter((h) => h.status !== HoldStatus.ACTIVE);
+          // Un apartado que falta, o que ya se convirtió en boletos de otra compra, no se recupera.
+          if (
+            holds.length !== holdIds.length ||
+            perdidos.some((h) => h.status === HoldStatus.CONVERTED)
+          ) {
+            const alive = new Set(holds.filter((h) => !perdidos.includes(h)).map((h) => h.id));
             throw new SettlementBlockedError(
               'payment.late_settlement',
-              `Pago tardío en ${order.publicId}: ${holdIds.length - holds.length} de ${holdIds.length} ` +
-                `reservas ya no están activas (la referencia OXXO/SPEI sobrevive al hold de 15 min y el lugar ` +
-                `pudo revenderse). No se emiten boletos; el cobro debe devolverse.`,
+              `Pago tardío en ${order.publicId}: ${holdIds.length - alive.size} de ${holdIds.length} ` +
+                `reservas ya se usaron o no existen. No se emiten boletos; el cobro debe devolverse.`,
               {
                 orderPublicId: order.publicId,
                 expectedHolds: holdIds.length,
-                activeHolds: holds.length,
+                activeHolds: alive.size,
                 lostHoldIds: holdIds.filter((id) => !alive.has(id)),
                 intentExpiresAt: pendingIntent?.expiresAt ?? null,
                 settledAmount: settlement.amount ?? null,
@@ -1347,6 +1589,34 @@ export class PaymentService {
                 }
               );
             }
+          }
+
+          // Cobro fuera de su camino normal: la orden ya se había dado por rechazada o vencida, o sus apartados se
+          // soltaron. Se emite solo si todo sigue libre (o es suyo) y no es pagar dos veces lo mismo.
+          const tardio = order.status !== OrderStatus.PENDING || perdidos.length > 0;
+          // Sus apartados se soltaron justo ahora: se pide el candado a solas antes de preguntar.
+          if (tardio && !aSolas) {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${llave}))`;
+          }
+          const motivo = await this.motivoParaNoEmitir(tx, order, {
+            tardio,
+            sesiones: holds.flatMap((h) => (h.sessionId && !h.cashierId ? [h.sessionId] : [])),
+          });
+          if (motivo) {
+            throw new SettlementBlockedError(
+              'payment.late_settlement',
+              `${tardio ? 'Pago tardío' : 'Cobro'} en ${order.publicId}: ${motivo}. No se emiten boletos; ` +
+                `el cobro debe devolverse.`,
+              {
+                orderPublicId: order.publicId,
+                previousStatus: order.status,
+                settledAmount: settlement.amount ?? null,
+              }
+            );
+          }
+          // Los lugares soltados se retoman por id; si uno falla, la transacción entera se deshace.
+          for (const hold of [...perdidos].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+            await this.retomarLugar(tx, order, hold, holdToOffer.get(hold.id) ?? hold.offerId);
           }
 
           /*
@@ -1527,11 +1797,31 @@ export class PaymentService {
             }
           }
 
-          // Se cierran todos los intents vivos de la orden, no solo el último.
+          // Se cierran todos los intents vivos de la orden, no solo el último; y el que se cobró, aunque se hubiera
+          // dado por fallido o vencido.
           await tx.paymentIntent.updateMany({
-            where: { orderId, status: PaymentStatus.PENDING },
+            where: { orderId, OR: [{ status: PaymentStatus.PENDING }, { externalId }] },
             data: { status: PaymentStatus.COMPLETED },
           });
+
+          if (tardio) {
+            await tx.auditEvent.create({
+              data: {
+                action: 'payment.late_issued',
+                entityType: 'Order',
+                entityId: order.id,
+                organizationId: order.organizationId,
+                metadata: {
+                  orderPublicId: order.publicId,
+                  // No es «externalId»: esa llave marca cobros con rastro de devolución (`hasRefundTrace`).
+                  paidExternalId: externalId,
+                  previousStatus: order.status,
+                  recoveredHoldIds: perdidos.map((h) => h.id),
+                  source: settlement.source ?? 'unknown',
+                },
+              },
+            });
+          }
 
           const tickets = await tx.ticket.findMany({
             where: { orderItemId: { in: updatedOrder.items.map((i) => i.id) } },
@@ -1548,7 +1838,7 @@ export class PaymentService {
       }
     ).catch(async (error: unknown): Promise<never> => {
       if (error instanceof SettlementBlockedError) {
-        await this.markOrderPendingRefund(orderId, externalId, error);
+        await this.markOrderPendingRefund(orderId, externalId, error, settlement);
         throw new ConflictException(error.message);
       }
       if (isRetryableDbConflict(error)) {
@@ -1692,7 +1982,8 @@ export class PaymentService {
 
       if (
         order.status !== OrderStatus.COMPLETED &&
-        order.status !== OrderStatus.PARTIALLY_REFUNDED
+        order.status !== OrderStatus.PARTIALLY_REFUNDED &&
+        order.status !== OrderStatus.PENDING_REFUND
       ) {
         throw new BadRequestException('Only completed orders can be refunded');
       }
@@ -1774,7 +2065,14 @@ export class PaymentService {
 
     const { order } = reserved;
     const refundAmount = Number(reserved.refund.amount);
-    const result = await this.banorte.refund(order.payment!.externalId, refundAmount);
+    // Solo Banorte se pide desde aquí. Otro procesador (o Banorte sin credenciales en producción, que en demostración
+    // contesta «éxito») deja el reembolso PENDIENTE: una persona devuelve en su portal y lo cierra.
+    const portal = order.payment!.gateway === PaymentGateway.CENTUMPAY ? 'CentumPay' : 'Banorte';
+    const aMano = portal === 'CentumPay' || (getBanorteConfig().isDemo && !demoPaymentsAllowed());
+    const instruccion = `Devuélvelo en el portal de ${portal} y márcalo como completado en la orden.`;
+    const result = aMano
+      ? { success: false, refundId: '', error: instruccion }
+      : await this.banorte.refund(order.payment!.externalId, refundAmount);
 
     let refund = reserved.refund;
     if (result.success) {
@@ -1830,9 +2128,11 @@ export class PaymentService {
       banorte: result,
       nextStep: result.success
         ? null
-        : 'Process refund in Banorte portal, then POST /api/v1/payments/refunds/' +
-          refund.id +
-          '/complete',
+        : aMano
+          ? instruccion
+          : 'Process refund in Banorte portal, then POST /api/v1/payments/refunds/' +
+            refund.id +
+            '/complete',
     };
   }
 
@@ -1972,17 +2272,25 @@ export class PaymentService {
       full = new Decimal(done._sum.amount ?? 0).greaterThanOrEqualTo(
         charged.minus(SETTLEMENT_TOLERANCE)
       );
-      const wasFull = orderMeta?.status === OrderStatus.REFUNDED;
-      becameFull = full && !wasFull;
+      // Cobrada sin boletos nunca fue venta: devuelta entera queda cancelada, no «reembolsada», para que ni las ventas
+      // ni la liquidación del promotor la cuenten.
+      const estado = orderMeta?.status;
+      const cerrada = estado === OrderStatus.REFUNDED || estado === OrderStatus.CANCELLED;
+      becameFull = full && !cerrada;
 
       // Nunca se baja de REFUNDED a parcial.
-      if (!wasFull) {
+      if (!cerrada) {
+        const sinBoletos = estado === OrderStatus.PENDING_REFUND;
+        const siguiente = sinBoletos
+          ? full
+            ? OrderStatus.CANCELLED
+            : OrderStatus.PENDING_REFUND
+          : full
+            ? OrderStatus.REFUNDED
+            : OrderStatus.PARTIALLY_REFUNDED;
         await tx.order.update({
           where: { id: orderId },
-          data: {
-            status: full ? OrderStatus.REFUNDED : OrderStatus.PARTIALLY_REFUNDED,
-            refundedAt: new Date(),
-          },
+          data: { status: siguiente, refundedAt: new Date() },
         });
       }
 
@@ -2452,14 +2760,20 @@ export class PaymentService {
       createdAt: { gte: from, lte: to },
       // Todo estado en el que el dinero YA entró: PENDING_REFUND incluido, que
       // es precisamente el cobro sin emisión que hay que detectar y devolver.
-      status: {
-        in: [
-          OrderStatus.COMPLETED,
-          OrderStatus.PARTIALLY_REFUNDED,
-          OrderStatus.REFUNDED,
-          OrderStatus.PENDING_REFUND,
-        ],
-      },
+      OR: [
+        {
+          status: {
+            in: [
+              OrderStatus.COMPLETED,
+              OrderStatus.PARTIALLY_REFUNDED,
+              OrderStatus.REFUNDED,
+              OrderStatus.PENDING_REFUND,
+            ],
+          },
+        },
+        // Lo cobrado sin boletos y ya devuelto queda cancelado: su cobro y su devolución siguen en el banco.
+        { status: OrderStatus.CANCELLED, payment: { isNot: null } },
+      ],
       ...(params.organizationId ? { organizationId: params.organizationId } : {}),
       ...(params.eventId ? { eventId: params.eventId } : {}),
       // El pago de demostración de un evento de muestra no es dinero que cuadrar.

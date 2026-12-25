@@ -226,12 +226,13 @@ button.celda {
 
 .barra {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px 150px;
+  // El filtro de estado crece con lo elegido en vez de partirlo en varios renglones.
+  grid-template-columns: minmax(0, 1fr) 150px minmax(150px, max-content);
   gap: 12px;
   padding: 16px 20px;
 
   @include tel {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
     padding: 16px;
 
     .buscar {
@@ -355,7 +356,7 @@ button.celda {
   }
 
   .colEstado {
-    width: 120px;
+    width: 160px;
   }
 
   .colTotal {
@@ -628,12 +629,21 @@ button.celda {
   }
 }
 
+// Las etiquetas largas («Cobrado sin boleto, por reembolsar») bajan de renglón en vez de montarse sobre el total.
 .estado {
-  white-space: nowrap;
+  > span {
+    white-space: normal;
+    text-wrap: balance;
+
+    > span {
+      flex: none;
+    }
+  }
 
   @include tel {
     grid-area: estado;
     justify-self: end;
+    max-width: 152px;
   }
 }
 

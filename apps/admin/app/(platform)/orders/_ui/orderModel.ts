@@ -18,6 +18,8 @@ export type OrderStatusTone = 'ok' | 'pending' | 'danger' | 'neutral' | 'attenti
 
 export type OrderStatusMeta = {
   label: string;
+  /** Para donde la frase completa no cabe (botón del filtro). */
+  corta?: string;
   tone: OrderStatusTone;
   /** Qué significa para quien atiende al cliente. */
   hint: string;
@@ -40,7 +42,8 @@ export const ORDER_STATUS: Record<string, OrderStatusMeta> = {
     hint: 'La pasarela aún no confirma el cobro.',
   },
   PENDING_REFUND: {
-    label: 'Reembolso obligado',
+    label: 'Cobrado sin boleto, por reembolsar',
+    corta: 'Sin boleto',
     tone: 'danger',
     hint: 'El cobro entró pero no se pudieron emitir los boletos. Hay que devolver el dinero.',
   },
@@ -71,6 +74,13 @@ export const ORDER_STATUS: Record<string, OrderStatusMeta> = {
   },
 };
 
+/** La explicación del estado. Una cancelada que sí se cobró (sin boletos) y ya se devolvió lo dice. */
+export function pistaDeOrden(status: string, reembolsos?: Array<{ status: string }>): string {
+  return status === 'CANCELLED' && reembolsos?.some((r) => r.status === 'COMPLETED')
+    ? 'Se cobró sin emitir boletos y ya se devolvió.'
+    : orderStatusMeta(status).hint;
+}
+
 export function orderStatusMeta(status: string): OrderStatusMeta {
   return (
     ORDER_STATUS[status] ?? {
@@ -88,7 +98,7 @@ export const REFUND_STATUS: Record<string, RefundStatusMeta> = {
   PENDING: {
     label: 'Pendiente de cerrar',
     tone: 'danger',
-    hint: 'Solicitado en el sistema. Falta ejecutarlo en el portal Banorte y marcarlo aquí.',
+    hint: 'Solicitado en el sistema. Falta ejecutarlo en el portal de pagos y marcarlo aquí.',
   },
   COMPLETED: { label: 'Completado', tone: 'ok', hint: 'Dinero devuelto y confirmado.' },
   FAILED: { label: 'Fallido', tone: 'danger', hint: 'No se pudo devolver. Hay que reintentarlo.' },

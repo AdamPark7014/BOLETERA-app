@@ -88,9 +88,9 @@ async function cargarAvisos(
         if (n > 0)
           next.push({
             key: 'reembolsos',
-            label: n === 1 ? 'Reembolso obligado' : 'Reembolsos obligados',
+            label: 'Cobrado sin boleto, por reembolsar',
             count: n,
-            href: '/orders/refunds',
+            href: '/orders?estado=PENDING_REFUND',
             tone: 'danger',
           });
       })

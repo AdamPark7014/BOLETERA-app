@@ -66,8 +66,13 @@ const rechazado = (intento: Intento) =>
   intento.status === PaymentStatus.FAILED && !sinRespuesta(intento);
 
 /** ¿Los lugares de esta orden se pueden soltar sin arriesgar un pago en camino? */
-export function puedeSoltarse(orden: { status: OrderStatus }, intentos: Intento[]): boolean {
+export function puedeSoltarse(
+  orden: { status: OrderStatus; paymentId?: string | null },
+  intentos: Intento[]
+): boolean {
   if (YA_COBRADA.includes(orden.status)) return true;
+  // Cancelada con cobro asentado: se cobró sin boletos y ya se devolvió.
+  if (orden.status === OrderStatus.CANCELLED && orden.paymentId) return true;
   if (orden.status === OrderStatus.PENDING) return false;
   // Cancelada (reemplazada por otro método, o desde el panel): su enlace o referencia puede seguir vivo. Sin ninguna
   // venta abierta no hay nada que esperar.
@@ -154,7 +159,7 @@ export async function apartadosPagando(tx: Prisma.TransactionClient, holdIds: st
 
   const ordenes = await tx.order.findMany({
     where: { id: { in: orderIds } },
-    select: { id: true, status: true },
+    select: { id: true, status: true, paymentId: true },
   });
   const intentos = await tx.paymentIntent.findMany({
     where: { orderId: { in: orderIds } },

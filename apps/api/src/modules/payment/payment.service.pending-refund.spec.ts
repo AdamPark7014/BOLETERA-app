@@ -14,9 +14,17 @@ describe('PaymentService.markOrderPendingRefund', () => {
           publicId: 'BT-1',
           organizationId: 'org',
           status,
+          paymentId: null,
+          totalAmount: 100,
+          currency: 'MXN',
+          paymentMethod: 'SPEI',
           payment: paymentExternalId ? { externalId: paymentExternalId } : null,
         })),
         updateMany: jest.fn(async () => ({ count: 1 })),
+      },
+      payment: {
+        findUnique: jest.fn(async () => null),
+        create: jest.fn(async () => ({ id: 'pay-1' })),
       },
       auditEvent: {
         findFirst: jest.fn(async () => (existingTrace ? { id: 'a1' } : null)),
@@ -49,8 +57,12 @@ describe('PaymentService.markOrderPendingRefund', () => {
       const { tx, prisma, mark } = build(status);
       await mark();
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      // El cobro queda asentado y ligado a la orden: sin él no se podría devolver.
+      expect(tx.payment.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ externalId: 'cobro-1', amount: 100, status: 'COMPLETED' }),
+      });
       expect(tx.order.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { status: 'PENDING_REFUND' } })
+        expect.objectContaining({ data: { status: 'PENDING_REFUND', paymentId: 'pay-1' } })
       );
       expect(tx.auditEvent.create).toHaveBeenCalledWith(
         expect.objectContaining({

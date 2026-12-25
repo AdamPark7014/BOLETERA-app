@@ -23,6 +23,7 @@ const ACTION_LABELS: Record<string, string> = {
   'order.completed': 'Orden completada',
   'payment.settlement_mismatch': 'Cobro con monto distinto',
   'payment.late_settlement': 'Pago que llegó tarde',
+  'payment.late_issued': 'Pago tardío con boletos entregados',
   'payment.duplicate_settlement': 'Se cobró dos veces',
   'order.settlement_failed': 'Se cobró, pero faltan los boletos',
   'order.capture_uncertain': 'No sabemos si se cobró',

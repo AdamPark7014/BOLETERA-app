@@ -228,7 +228,7 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
   REFUNDED: 'Reembolsada',
   CANCELLED: 'Cancelada',
   PARTIALLY_REFUNDED: 'Reembolso parcial',
-  PENDING_REFUND: 'Por reembolsar',
+  PENDING_REFUND: 'Cobrado sin boleto, por reembolsar',
 };
 
 /** Canal con su nombre en español (reportes, CSV). Si no lo conoce, devuelve el código tal cual. */
