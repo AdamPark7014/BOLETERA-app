@@ -195,11 +195,12 @@ export class LayoutManagementController {
   @Roles(...INVENTORY_STAFF_ROLES)
   @ApiOperation({ summary: 'Liberación administrativa de holds (motivo obligatorio)' })
   async releaseSeats(
-    @Param('layoutId') _layoutId: string,
+    @Param('layoutId') layoutId: string,
     @CurrentUser() user: { sub: string; organizationId: string | null; role: string },
     @Body() data: ReleaseSeatsDto
   ) {
     return await this.layoutService.releaseSeats(
+      layoutId,
       data.eventId,
       data.seatIds,
       { userId: user.sub, organizationId: user.organizationId, role: user.role },

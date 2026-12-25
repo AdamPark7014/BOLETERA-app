@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import { AuditService } from '../../common/audit.service';
 import { InventoryService } from '../inventory/inventory.service';
+import { claimHolds } from '../orders/hold-claim';
 import { LayoutManagementService } from './layout-management.service';
 
 /**
@@ -36,6 +37,13 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
         select: { id: true },
       });
       const eventIds = events.map((e) => e.id);
+      const pedidos = await prisma.order.findMany({
+        where: { organizationId: id },
+        select: { id: true },
+      });
+      await prisma.paymentIntent.deleteMany({
+        where: { orderId: { in: pedidos.map((o) => o.id) } },
+      });
       await prisma.order.deleteMany({ where: { organizationId: id } });
       await prisma.seatHold.deleteMany({ where: { eventId: { in: eventIds } } });
       await prisma.ticket.deleteMany({ where: { eventId: { in: eventIds } } });
@@ -194,8 +202,21 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
       return order;
     };
 
+    /** Intento de pago de la orden. Abierto = PENDING y sin vencer. */
+    const intento = (orderId: string, status: 'PENDING' | 'FAILED' = 'PENDING', minutes = 10) =>
+      prisma.paymentIntent.create({
+        data: {
+          orderId,
+          provider: 'CENTUMPAY',
+          amount: '100.00',
+          currency: 'MXN',
+          status,
+          expiresAt: new Date(Date.now() + minutes * 60_000),
+        },
+      });
+
     const operator = { userId: user.id, organizationId: org.id, role: 'ADMIN' };
-    return { org, layout, s1, s2, a, b, operator, reclamar };
+    return { org, layout, s1, s2, a, b, operator, reclamar, intento };
   }
 
   const estado = async (eventId: string, seatId: string) => ({
@@ -207,7 +228,13 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
 
   it('soltar en la función A no toca el apartado de la misma butaca en la función B', async () => {
     const s = await seed();
-    const res = await services().layouts.releaseSeats(s.a.event.id, [s.s1.id], s.operator, MOTIVO);
+    const res = await services().layouts.releaseSeats(
+      s.layout.id,
+      s.a.event.id,
+      [s.s1.id],
+      s.operator,
+      MOTIVO
+    );
     expect(res).toMatchObject({ released: 1, notActive: 0, failed: [], paying: [] });
     expect(await estado(s.a.event.id, s.s1.id)).toEqual(LIBRE);
     expect(await estado(s.b.event.id, s.s1.id)).toEqual(APARTADO);
@@ -216,17 +243,52 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
   it('sin eventId responde 400 y no suelta nada en ninguna función', async () => {
     const s = await seed();
     await expect(
-      services().layouts.releaseSeats(undefined as never, [s.s1.id], s.operator, MOTIVO)
+      services().layouts.releaseSeats(
+        s.layout.id,
+        undefined as never,
+        [s.s1.id],
+        s.operator,
+        MOTIVO
+      )
     ).rejects.toMatchObject({ status: 400 });
     expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
     expect(await estado(s.b.event.id, s.s1.id)).toEqual(APARTADO);
+  });
+
+  it('las butacas repetidas cuentan una sola vez', async () => {
+    const s = await seed();
+    const res = await services().layouts.releaseSeats(
+      s.layout.id,
+      s.a.event.id,
+      [s.s1.id, s.s1.id],
+      s.operator,
+      MOTIVO
+    );
+    expect(res).toMatchObject({ requested: 1, released: 1, notActive: 0 });
+  });
+
+  it('butacas que no son del plano de la ruta: 400 y nada se suelta', async () => {
+    const s = await seed();
+    const otro = await seed();
+    await expect(
+      services().layouts.releaseSeats(otro.layout.id, s.a.event.id, [s.s1.id], s.operator, MOTIVO)
+    ).rejects.toMatchObject({ status: 400 });
+    expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
+  });
+
+  it('más de 500 butacas a la vez: 400', async () => {
+    const s = await seed();
+    const muchas = Array.from({ length: 501 }, (_, i) => `butaca-${i}`);
+    await expect(
+      services().layouts.releaseSeats(s.layout.id, s.a.event.id, muchas, s.operator, MOTIVO)
+    ).rejects.toMatchObject({ status: 400, message: expect.stringContaining('500') });
   });
 
   it('operador de otra organización: 403 y nada se suelta', async () => {
     const s = await seed();
     const ajeno = await seed();
     await expect(
-      services().layouts.releaseSeats(s.a.event.id, [s.s1.id], ajeno.operator, MOTIVO)
+      services().layouts.releaseSeats(s.layout.id, s.a.event.id, [s.s1.id], ajeno.operator, MOTIVO)
     ).rejects.toMatchObject({ status: 403 });
     expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
   });
@@ -235,6 +297,7 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
     const s = await seed();
     await s.reclamar(s.a.holds[s.s1.id]!, s.a.event.id, 'PENDING');
     const res = await services().layouts.releaseSeats(
+      s.layout.id,
       s.a.event.id,
       [s.s1.id, s.s2.id],
       s.operator,
@@ -249,7 +312,7 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
     const s = await seed();
     await s.reclamar(s.a.holds[s.s1.id]!, s.a.event.id, 'PENDING');
     await expect(
-      services().layouts.releaseSeats(s.a.event.id, [s.s1.id], s.operator, MOTIVO)
+      services().layouts.releaseSeats(s.layout.id, s.a.event.id, [s.s1.id], s.operator, MOTIVO)
     ).rejects.toMatchObject({
       status: 409,
       response: { code: 'SEAT_PAYING', message: 'Está pagando', paying: [s.s1.id] },
@@ -257,12 +320,68 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
     expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
   });
 
-  it('si el pago falló (orden FAILED), administración sí lo suelta', async () => {
+  it('una orden FAILED con un intento de pago todavía abierto sigue «pagando»: no se suelta', async () => {
     const s = await seed();
-    await s.reclamar(s.a.holds[s.s1.id]!, s.a.event.id, 'FAILED');
-    const res = await services().layouts.releaseSeats(s.a.event.id, [s.s1.id], s.operator, MOTIVO);
-    expect(res).toMatchObject({ released: 1, paying: [] });
+    const holdId = s.a.holds[s.s1.id]!;
+    const order = await s.reclamar(holdId, s.a.event.id, 'FAILED');
+    // El reintento de tarjeta deja abiertas las ventas anteriores y `completeOrder` acepta órdenes FAILED.
+    await s.intento(order.id);
+    await expect(
+      services().inventory.releaseHold(holdId, { sessionId: `${s.org.slug}-a-otro` })
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      services().inventory.releaseHold(holdId, { staff: true, staffRole: 'SUPER_ADMIN' })
+    ).resolves.toEqual({ released: false, reason: 'in_order' });
+    await expect(services().inventory.releaseHold(holdId)).resolves.toEqual({
+      released: false,
+      reason: 'in_order',
+    });
+    expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
+  });
+
+  it('si el pago falló y no queda intento abierto (rechazado o vencido), administración sí lo suelta', async () => {
+    const s = await seed();
+    const holdId = s.a.holds[s.s1.id]!;
+    const order = await s.reclamar(holdId, s.a.event.id, 'FAILED');
+    await s.intento(order.id, 'FAILED');
+    await s.intento(order.id, 'PENDING', -1);
+    await expect(
+      services().inventory.releaseHold(holdId, { staff: true, staffRole: 'SUPER_ADMIN' })
+    ).resolves.toEqual({ released: true });
     expect(await estado(s.a.event.id, s.s1.id)).toEqual(LIBRE);
+  });
+
+  it('dos a la vez: un reintento de tarjeta que se está abriendo gana y soltar responde «está pagando»', async () => {
+    const s = await seed();
+    const holdId = s.a.holds[s.s1.id]!;
+    const order = await s.reclamar(holdId, s.a.event.id, 'FAILED');
+
+    let abrirPuerta!: () => void;
+    const puerta = new Promise<void>((r) => (abrirPuerta = r));
+    let yaReclamado!: () => void;
+    const reclamado = new Promise<void>((r) => (yaReclamado = r));
+    // Lo mismo que `retryCardPayment`: orden bajo candado, vuelve a PENDING, reclama el lugar y abre el intento.
+    const reintento = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
+        await tx.order.update({ where: { id: order.id }, data: { status: 'PENDING' } });
+        await claimHolds(tx, { orderId: order.id, eventId: s.a.event.id, holdIds: [holdId] });
+        yaReclamado();
+        await puerta;
+      },
+      { timeout: 20_000 }
+    );
+    await reclamado;
+    // Sin confirmar todavía: quien lea sin candado ve la orden FAILED y soltaría.
+    const soltar = services().inventory.releaseHold(holdId, {
+      staff: true,
+      staffRole: 'SUPER_ADMIN',
+    });
+    await new Promise((r) => setTimeout(r, 500));
+    abrirPuerta();
+    await reintento;
+    await expect(soltar).resolves.toEqual({ released: false, reason: 'in_order' });
+    expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
   });
 
   it('soltar por id como personal (DELETE staff/holds) tampoco suelta un lugar que está pagando', async () => {

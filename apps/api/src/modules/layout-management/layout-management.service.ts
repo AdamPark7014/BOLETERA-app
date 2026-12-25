@@ -37,6 +37,9 @@ const MIN_REASON_LENGTH = 8;
  */
 const MAX_HOLD_MINUTES = 24 * 60;
 
+/** Butacas que administración puede soltar de una vez (cada una va en su propia transacción). */
+const MAX_RELEASE_SEATS = 500;
+
 @Injectable()
 export class LayoutManagementService {
   private logger = new Logger(LayoutManagementService.name);
@@ -554,6 +557,7 @@ export class LayoutManagementService {
    * no se suelta: va en `paying`, y si todos están pagando se responde 409.
    */
   async releaseSeats(
+    layoutId: string,
     eventId: string,
     seatIds: string[],
     operator: OperatorContext,
@@ -569,10 +573,23 @@ export class LayoutManagementService {
     if (!Array.isArray(seatIds) || seatIds.length === 0) {
       throw new BadRequestException('seatIds es obligatorio');
     }
+    // Repetidas cuentan una vez: si no, `requested` y `notActive` mienten.
+    const unique = [...new Set(seatIds)];
+    if (unique.length > MAX_RELEASE_SEATS) {
+      throw new BadRequestException(
+        `No se pueden soltar más de ${MAX_RELEASE_SEATS} butacas a la vez.`
+      );
+    }
+    const inLayout = await this.prisma.seat.count({
+      where: { id: { in: unique }, section: { layoutId } },
+    });
+    if (inLayout !== unique.length) {
+      throw new BadRequestException('Hay butacas que no son de este plano.');
+    }
 
     // Un apartado ACTIVE por (evento, butaca): lo garantiza `SeatHold_active_seat_unique`.
     const targets = await this.prisma.seatHold.findMany({
-      where: { eventId, seatId: { in: seatIds }, status: 'ACTIVE' },
+      where: { eventId, seatId: { in: unique }, status: 'ACTIVE' },
       select: { id: true, seatId: true },
     });
 
@@ -596,10 +613,10 @@ export class LayoutManagementService {
       organizationId: operator.organizationId ?? undefined,
       userId: operator.userId,
       metadata: {
-        requestedSeatIds: seatIds,
-        requested: seatIds.length,
+        requestedSeatIds: unique,
+        requested: unique.length,
         released,
-        notActive: seatIds.length - targets.length,
+        notActive: unique.length - targets.length,
         failed,
         paying,
         eventIds: [eventId],
@@ -609,7 +626,7 @@ export class LayoutManagementService {
     });
 
     this.logger.log(
-      `Admin release: ${released}/${seatIds.length} butacas de ${eventId} por ${operator.userId} — ${reasoned.category}`
+      `Admin release: ${released}/${unique.length} butacas de ${eventId} por ${operator.userId} — ${reasoned.category}`
     );
 
     if (paying.length && paying.length === targets.length) {
@@ -622,10 +639,10 @@ export class LayoutManagementService {
     }
 
     return {
-      requested: seatIds.length,
+      requested: unique.length,
       released,
       /** Butacas pedidas que no tenían hold activo (no es un error). */
-      notActive: seatIds.length - targets.length,
+      notActive: unique.length - targets.length,
       failed,
       /** Butacas con pago en curso: siguen apartadas. */
       paying,

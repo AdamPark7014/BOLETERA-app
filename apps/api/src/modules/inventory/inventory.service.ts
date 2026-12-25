@@ -12,6 +12,7 @@ import type { MessageEvent } from '@nestjs/common';
 import { SaleWindowService } from '../event-management/sale-window.service';
 import { HoldStatus, OrderStatus, Prisma, SalesChannel, TicketStatus } from '@prisma/client';
 import { isWebLikeChannel } from '../../common/sales-channel';
+import { openPaymentWhere } from '../../common/open-payment';
 import { randomUUID } from 'crypto';
 import { Observable, concatMap, filter, finalize, interval, map, shareReplay } from 'rxjs';
 import { RedisService } from '../../common/redis.service';
@@ -1277,31 +1278,30 @@ export class InventoryService {
     } else if (requester) {
       this.assertHoldOwnership(hold, requester);
     }
-    // Lugares que ya están en una compra EN CURSO (orden PENDING con pago abierto o referencia entregada) no los suelta
-    // NADIE: ni quien los apartó, ni una llamada interna sin solicitante (cancelar una orden FAILED desde el panel,
-    // taquilla que pierde señal), ni administración (Adam, 25-12-2026: «está pagando»). Se revenderían mientras esa
-    // orden sigue pagable. La orden los libera sola al vencer o al fallar.
-    if (hold.orderId) {
-      const inOrder = await this.prisma.order.findFirst({
-        where: { id: hold.orderId, status: OrderStatus.PENDING },
-        select: { id: true },
+    // Lugares que ya están en una compra EN CURSO no los suelta NADIE: ni quien los apartó, ni una llamada interna sin
+    // solicitante (cancelar una orden FAILED desde el panel, taquilla que pierde señal), ni administración (Adam,
+    // 25-12-2026: «está pagando»). Se revenderían mientras esa orden sigue pagable. La orden los libera al vencer.
+    //
+    // Todo bajo el candado del apartado (`FOR UPDATE`, el mismo de `claimHolds`): sin él, entre la comprobación y el
+    // soltado un reintento de tarjeta podía volver la orden a PENDING y reclamar este lugar, y se soltaba igual.
+    //
+    // CAS antes que nada: si el hold ya fue CONVERTED (pagado) o RELEASED, no debemos tocar sus boletos. El `update`
+    // incondicional anterior podía degradar un hold ya convertido y devolver a la venta boletos de una orden viva.
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "SeatHold" WHERE id = ${holdId} FOR UPDATE`;
+      const current = await tx.seatHold.findUnique({
+        where: { id: holdId },
+        select: { status: true, orderId: true },
       });
-      if (inOrder) return { released: false, reason: 'in_order' as const };
-    }
-
-    // CAS primero: si el hold ya fue CONVERTED (pagado) o RELEASED, no debemos
-    // tocar sus boletos. El `update` incondicional anterior podía degradar un
-    // hold ya convertido y devolver a la venta boletos de una orden viva.
-    // `orderId` en el CAS: si entre la lectura de arriba y esta línea otra orden reclamó el lugar, no se suelta.
-    const claimed = await this.prisma.seatHold.updateMany({
-      where: {
-        id: holdId,
-        status: HoldStatus.ACTIVE,
-        orderId: hold.orderId ?? null,
-      },
-      data: { status: HoldStatus.RELEASED, releasedAt: new Date() },
+      if (!current || current.status !== HoldStatus.ACTIVE) return 'not_active' as const;
+      if (current.orderId && (await this.isPaying(tx, current.orderId))) return 'in_order' as const;
+      const claimed = await tx.seatHold.updateMany({
+        where: { id: holdId, status: HoldStatus.ACTIVE, orderId: current.orderId ?? null },
+        data: { status: HoldStatus.RELEASED, releasedAt: new Date() },
+      });
+      return claimed.count === 0 ? ('not_active' as const) : ('released' as const);
     });
-    if (claimed.count === 0) return { released: false, reason: 'not_active' as const };
+    if (outcome !== 'released') return { released: false, reason: outcome };
 
     const meta = await this.redis.getJson<HoldMeta>(holdMetaKey(holdId));
 
@@ -1328,6 +1328,20 @@ export class InventoryService {
     void this.waitlist.notifyBatch(hold.eventId, 5).catch(() => undefined);
 
     return { released: true };
+  }
+
+  /** La orden sigue en compra: PENDING, o con un intento de pago abierto (una FAILED también puede tenerlo). */
+  private async isPaying(tx: Prisma.TransactionClient, orderId: string) {
+    const pending = await tx.order.findFirst({
+      where: { id: orderId, status: OrderStatus.PENDING },
+      select: { id: true },
+    });
+    if (pending) return true;
+    const open = await tx.paymentIntent.findFirst({
+      where: openPaymentWhere(orderId),
+      select: { id: true },
+    });
+    return Boolean(open);
   }
 
   /**

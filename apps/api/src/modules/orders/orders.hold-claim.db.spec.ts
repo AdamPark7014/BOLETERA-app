@@ -443,7 +443,7 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
     expect(holdsCode(err)).toBe('HOLDS_IN_ANOTHER_ORDER');
   });
 
-  it('soltar lugares que otra orden reclamó entre la lectura y el CAS: no se sueltan (contra la base real)', async () => {
+  it('soltar un lugar que ya reclamó una orden: se lee bajo candado y responde en curso (contra la base real)', async () => {
     const s = await seed(1);
     const { service } = makeService();
     const first = await create(service, online(s, key('k-release-cas-1')));
@@ -451,27 +451,10 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
     expect(real.orderId).toBe(first.id);
 
     const inventory = Object.create(InventoryService.prototype) as InventoryService;
-    Object.assign(inventory, {
-      prisma: {
-        // La lectura vio el lugar libre (justo antes de que la orden lo reclamara); el CAS corre contra la base real.
-        seatHold: {
-          findUnique: async () => ({ ...real, orderId: null }),
-          updateMany: (args: never) => prisma.seatHold.updateMany(args),
-        },
-        order: prisma.order,
-      },
-      redis: {
-        getJson: async () => null,
-        del: async () => 0,
-        releaseLock: async () => 0,
-        decrement: async () => 0,
-      },
-      waitlist: { notifyBatch: async () => undefined },
-      assertHoldOwnership: () => undefined,
-    });
+    Object.assign(inventory, { prisma, assertHoldOwnership: () => undefined });
     await expect(inventory.releaseHold(s.holdIds[0], { sessionId: 'x' })).resolves.toEqual({
       released: false,
-      reason: 'not_active',
+      reason: 'in_order',
     });
     const after = await prisma.seatHold.findUniqueOrThrow({ where: { id: s.holdIds[0] } });
     expect(after).toMatchObject({ status: 'ACTIVE', orderId: first.id });
