@@ -629,7 +629,8 @@ internal fun cuerpoDeCobro(
     /**
      * Lo que el cajero tenía en pantalla (en pago mixto, el total completo). Si el total real es MAYOR el servidor no cobra ni crea la
      * orden: contesta 409 `ORDER_TOTAL_CHANGED` y se confirma antes. Una cortesía no cobra: no lo lleva. Sin él (ventas ya guardadas
-     * por una versión anterior) el servidor no compara nada.
+     * por una versión anterior) el servidor no compara nada. Un total en pantalla de $0 (descuento total) SÍ se manda: el API acepta 0
+     * (`@Min(0)` y `totalExceedsExpected(total, 0)`), y omitirlo dejaba esa venta sin protección si el total real resulta mayor.
      */
     expectedTotal: Double? = null,
 ): JSONObject {
@@ -661,7 +662,7 @@ internal fun cuerpoDeCobro(
             )
         }
         if (venta.codigoPromo.isNotBlank()) datos.put("discountCode", venta.codigoPromo.trim())
-        if (expectedTotal != null && expectedTotal > 0.0) datos.put("expectedTotal", redondear2(expectedTotal))
+        if (expectedTotal != null && expectedTotal >= 0.0) datos.put("expectedTotal", redondear2(expectedTotal))
     }
     val tipos = tiposDeCobroJson(venta.tipos)
     if (tipos.length() > 0) datos.put("buyerTypes", tipos)
