@@ -74,7 +74,7 @@ export default function LoginPage() {
         // solo el 401 de entrar se reemplaza por el texto de siempre.
         setError(
           res.status === 401
-            ? 'Correo o contraseña incorrectos.'
+            ? 'Correo o contraseña incorrectos. También puedes entrar con un código al correo.'
             : res.status === 429
               ? 'Demasiados intentos. Espera un minuto e inténtalo otra vez.'
               : mensajeEnEspanol(

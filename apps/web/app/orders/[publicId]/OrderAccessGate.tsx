@@ -1,6 +1,9 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { ConfirmEmailNotice } from '@/app/cuenta/ConfirmEmailNotice';
+import { getStoredUser } from '@/lib/auth';
 import { SiteHeader } from '@/components/SiteHeader';
 import { Icono } from '@/components/tienda/Icono';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
@@ -20,13 +23,18 @@ export function OrderAccessGate({
   publicId,
   reason = 'forbidden',
   message,
+  onVerified,
 }: {
   publicId: string;
-  reason?: 'forbidden' | 'not-found' | 'error';
+  reason?: 'forbidden' | 'verify' | 'not-found' | 'error';
   message?: string;
+  onVerified?: () => void;
 }) {
   const notFound = reason === 'not-found';
   const failed = reason === 'error';
+  const [email, setEmail] = useState('');
+  useEffect(() => setEmail(getStoredUser()?.email ?? ''), []);
+  const verify = reason === 'verify' && !!email;
 
   return (
     <>
@@ -42,17 +50,22 @@ export function OrderAccessGate({
                 ? 'No encontramos esa compra'
                 : failed
                   ? 'No pudimos cargar tu compra'
-                  : 'Inicia sesión para ver tus boletos'}
+                  : verify
+                    ? 'Falta confirmar tu correo'
+                    : 'Inicia sesión para ver tus boletos'}
             </h1>
             <p>
               {notFound
                 ? 'Revisa el enlace de tu correo de confirmación.'
                 : failed
                   ? (message ?? 'Intenta de nuevo en unos segundos.')
-                  : 'Usa el correo con el que compraste o abre el enlace de tu correo.'}
+                  : verify
+                    ? 'Confírmalo para ver esta compra, o abre el enlace de tu correo de compra.'
+                    : 'Usa el correo con el que compraste o abre el enlace de tu correo.'}
             </p>
+            {verify ? <ConfirmEmailNotice email={email} onVerified={() => onVerified?.()} /> : null}
             <div className={c.vacioAcc}>
-              {notFound || failed ? (
+              {verify ? null : notFound || failed ? (
                 <Link href="/cuenta" className={`${t.btn} ${t.lg} ${t.tinta}`}>
                   Ir a Mis boletos
                 </Link>

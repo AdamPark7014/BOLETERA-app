@@ -753,6 +753,31 @@
   }
 }
 
+/* «Confirma tu correo»: va entre las pestañas y el contenido, con aire a ambos lados. */
+.avisoCorreo {
+  margin-block: 24px;
+}
+
+/* El formulario del código es el de Entrar: aquí toma los colores y la letra de la tienda. */
+.codigoEnCuenta {
+  width: 100%;
+  max-width: 440px;
+  --bt-ink: var(--tv-ink);
+  --bt-champ: var(--tv-champ);
+  --bt-card: var(--tv-card);
+  --bt-sunk: var(--tv-sunk);
+  --bt-line: var(--tv-line);
+  --bt-line2: var(--tv-line2);
+  --bt-field-line: var(--tv-line2);
+  --bt-gold-ink: var(--tv-t1);
+  --bt-t1: var(--tv-t1);
+  --bt-t2: var(--tv-t2);
+  --bt-t3: var(--tv-t2);
+  --bt-f-u: var(--tv-f-u);
+  --bt-f-d: var(--tv-f-d);
+  --bt-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 .avisoError h2 {
   color: var(--tv-bad);
 }

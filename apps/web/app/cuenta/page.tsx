@@ -39,6 +39,7 @@ import { MySalesSection } from './MySalesSection';
 import { MyDataSection } from './MyDataSection';
 import { FollowingSection } from './FollowingSection';
 import { ReceivedTickets } from './ReceivedTickets';
+import { ConfirmEmailNotice, pideConfirmarCorreo } from './ConfirmEmailNotice';
 import { SaleAlertsSection } from './SaleAlertsSection';
 import { leerMensaje, mensajeEnEspanol } from '@/lib/api-message';
 import { DeleteAccountSection } from './DeleteAccountSection';
@@ -257,6 +258,8 @@ export default function CuentaPage() {
   const [cfdiBusy, setCfdiBusy] = useState(false);
   const [tab, setTab] = useState<CuentaTab>('proximos');
   const [membership, setMembership] = useState<MembershipState>({ kind: 'loading' });
+  /** El API dice que falta confirmar el correo: se ven las compras propias y un aviso. */
+  const [needsEmail, setNeedsEmail] = useState(false);
 
   // En el teléfono las pestañas se desplazan: la activa siempre queda a la vista (antes «Datos» quedaba fuera).
   useEffect(() => {
@@ -292,11 +295,17 @@ export default function CuentaPage() {
   const reload = useCallback(async () => {
     const headers = authHeaders();
     try {
-      const [ordersRes, transfersRes, membershipRes] = await Promise.all([
+      const [ordersRes, transfersRes, membershipRes, meRes] = await Promise.all([
         fetch(`${API}/orders/mine`, { headers, cache: 'no-store' }),
         fetch(`${API}/tickets/transfer/mine`, { headers, cache: 'no-store' }),
         fetch(`${API}/memberships/mine`, { headers, cache: 'no-store' }).catch(() => null),
+        fetch(`${API}/auth/me`, { headers, cache: 'no-store' }).catch(() => null),
       ]);
+
+      if (meRes?.ok) {
+        const me = (await meRes.json()) as { emailVerificationRequired?: boolean };
+        setNeedsEmail(me.emailVerificationRequired === true);
+      }
 
       if (membershipRes?.ok) {
         const m = (await membershipRes.json()) as {
@@ -549,7 +558,13 @@ export default function CuentaPage() {
   );
 
   /** Cualquier mutación puede toparse con la sesión caducada a mitad de camino. */
-  function handleAuthFailure(res: Response) {
+  async function handleAuthFailure(res: Response) {
+    // Falta confirmar el correo: la sesión sigue viva y se dice cómo resolverlo.
+    if (await pideConfirmarCorreo(res)) {
+      setNeedsEmail(true);
+      showToast('err', 'Confirma tu correo para continuar: usa el aviso de arriba.');
+      return true;
+    }
     if (res.status === 401 || res.status === 403) {
       clearSession();
       setState('expired');
@@ -565,7 +580,7 @@ export default function CuentaPage() {
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ transferCode }),
     });
-    if (handleAuthFailure(res)) return;
+    if (await handleAuthFailure(res)) return;
     if (!res.ok) {
       showToast(
         'err',
@@ -589,7 +604,7 @@ export default function CuentaPage() {
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(transferForm),
     });
-    if (handleAuthFailure(res)) return;
+    if (await handleAuthFailure(res)) return;
     if (!res.ok) {
       showToast(
         'err',
@@ -617,7 +632,7 @@ export default function CuentaPage() {
           orderId: order?.id,
         }),
       });
-      if (handleAuthFailure(res)) return;
+      if (await handleAuthFailure(res)) return;
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         showToast(
@@ -638,7 +653,7 @@ export default function CuentaPage() {
       method: 'POST',
       headers: { ...authHeaders() },
     });
-    if (handleAuthFailure(res)) return;
+    if (await handleAuthFailure(res)) return;
     if (!res.ok) {
       showToast(
         'err',
@@ -1128,6 +1143,18 @@ export default function CuentaPage() {
                 ))}
               </nav>
             )}
+
+            {state === 'ready' && needsEmail && user?.email ? (
+              <ConfirmEmailNotice
+                email={user.email}
+                onVerified={() => {
+                  setUser(getStoredUser());
+                  setNeedsEmail(false);
+                  showToast('ok', 'Correo confirmado. Ya ves tus compras y boletos recibidos.');
+                  void reload();
+                }}
+              />
+            ) : null}
 
             {state === 'expired' ? (
               <section

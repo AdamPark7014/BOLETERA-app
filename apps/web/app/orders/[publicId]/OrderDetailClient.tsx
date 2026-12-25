@@ -147,7 +147,7 @@ function googleCalendarUrl(order: OrderDetail, brandName: string) {
 type LoadState =
   | { phase: 'loading' }
   | { phase: 'ready'; order: OrderDetail }
-  | { phase: 'denied'; reason: 'forbidden' | 'not-found' | 'error'; message?: string };
+  | { phase: 'denied'; reason: 'forbidden' | 'verify' | 'not-found' | 'error'; message?: string };
 
 /**
  * Detalle de la orden.
@@ -194,7 +194,9 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
       return;
     }
     if (result.forbidden) {
-      setState({ phase: 'denied', reason: 'forbidden' });
+      // La compra es de su correo, pero falta confirmarlo.
+      const reason = result.code === 'EMAIL_NOT_VERIFIED' ? 'verify' : 'forbidden';
+      setState({ phase: 'denied', reason });
       return;
     }
     if (result.notFound) {
@@ -301,7 +303,17 @@ export function OrderDetailClient({ publicId, urlToken }: { publicId: string; ur
   }
 
   if (state.phase === 'denied') {
-    return <OrderAccessGate publicId={publicId} reason={state.reason} message={state.message} />;
+    return (
+      <OrderAccessGate
+        publicId={publicId}
+        reason={state.reason}
+        message={state.message}
+        onVerified={() => {
+          setState({ phase: 'loading' });
+          void load();
+        }}
+      />
+    );
   }
 
   const order = state.order;

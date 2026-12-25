@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Campo, comun as c } from '@/components/inicio/Campo';
 import { Icono } from '@/components/inicio/Icono';
@@ -23,10 +23,15 @@ export function CodeLogin({
   initialEmail,
   onDone,
   onBack,
+  confirming = false,
+  backLabel = 'Entrar con contraseña',
 }: {
   initialEmail: string;
   onDone: () => void;
   onBack: () => void;
+  /** Ya con sesión, confirmando su correo: manda el código sin preguntar y sin ayuda ni cambio de correo. */
+  confirming?: boolean;
+  backLabel?: string;
 }) {
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState(initialEmail);
@@ -34,6 +39,15 @@ export function CodeLogin({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [wait, setWait] = useState(0);
+
+  // Una sola vez: cada petición manda un correo.
+  const sent = useRef(false);
+  useEffect(() => {
+    if (!confirming || sent.current) return;
+    sent.current = true;
+    void requestCode();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirming]);
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -112,12 +126,14 @@ export function CodeLogin({
     <>
       <p className={own.lgP}>
         <button type="button" className={own.enlace} onClick={onBack}>
-          Entrar con contraseña
+          {backLabel}
         </button>
       </p>
-      <p className={own.lgH}>
-        <Link href="/ayuda">Ayuda, términos y privacidad</Link>
-      </p>
+      {confirming ? null : (
+        <p className={own.lgH}>
+          <Link href="/ayuda">Ayuda, términos y privacidad</Link>
+        </p>
+      )}
     </>
   );
 
@@ -153,8 +169,18 @@ export function CodeLogin({
     <>
       <form onSubmit={verify} className={own.lgFm} noValidate>
         <p className={own.lgL}>
-          Si <b>{email.trim()}</b> tiene cuenta, ya le llegó un código. Revisa también correo no
-          deseado.
+          {confirming ? (
+            <>
+              Te mandamos un código para confirmar tu correo y ver tus compras y boletos recibidos.
+              Llega a <b>{email.trim()}</b>; revisa también correo no deseado.
+            </>
+          ) : (
+            // Sin decir si el correo tiene cuenta o compras.
+            <>
+              Si <b>{email.trim()}</b> tiene cuenta, le mandamos un código para confirmar su correo
+              y ver sus compras y boletos recibidos. Revisa también correo no deseado.
+            </>
+          )}
         </p>
         <Campo
           id="code-digits"
@@ -173,7 +199,7 @@ export function CodeLogin({
           className={`${c.btn} ${c.btnInk} ${c.lg} ${c.block}`}
           disabled={loading || code.replace(/\D/g, '').length !== 6}
         >
-          {loading ? 'Entrando…' : 'Entrar'}
+          {loading ? 'Un momento…' : confirming ? 'Confirmar' : 'Entrar'}
         </button>
         <div className={own.lg2}>
           <button
@@ -184,20 +210,26 @@ export function CodeLogin({
           >
             {wait > 0 ? `Pedir otro en ${wait} s` : 'Pedir otro código'}
           </button>
-          <button
-            type="button"
-            className={c.tl}
-            onClick={() => {
-              setStep('email');
-              setCode('');
-              setError('');
-            }}
-          >
-            Cambiar correo
-          </button>
+          {confirming ? (
+            <button type="button" className={c.tl} onClick={onBack}>
+              {backLabel}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={c.tl}
+              onClick={() => {
+                setStep('email');
+                setCode('');
+                setError('');
+              }}
+            >
+              Cambiar correo
+            </button>
+          )}
         </div>
       </form>
-      {pie}
+      {confirming ? null : pie}
     </>
   );
 }
