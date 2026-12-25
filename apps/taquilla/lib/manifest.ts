@@ -80,6 +80,8 @@ export type LocalScan = {
   outcome: 'ok' | 'duplicate' | 'unknown' | 'manual';
   /** Quién lo dejó pasar a mano. */
   staff?: string;
+  /** La comprobó el servidor (se escaneó con señal). */
+  comprobado?: boolean;
 };
 
 const MANIFEST_PAGE_LIMIT = 2000;

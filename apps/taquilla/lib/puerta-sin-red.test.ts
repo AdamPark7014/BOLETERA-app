@@ -67,6 +67,19 @@ test('repetido en esta puerta sin poder comprobar: avisa y decide el personal', 
   assert.equal(await decide({ previa: pasada('ok') }), 'ya-entro-sin-comprobar');
 });
 
+test('si la primera pasada en esta puerta sí se comprobó, el repetido es «ya entró»', async () => {
+  const comprobada = { ...pasada('ok'), comprobado: true };
+  assert.equal(await decide({ previa: comprobada }), 'ya-entro');
+  assert.equal(
+    await decide({ entry: regalado, signature: `v2.${'0'.repeat(32)}`, previa: comprobada }),
+    'ya-entro'
+  );
+});
+
+test('una salida ya no cuenta como «está dentro» al volver a entrar', async () => {
+  assert.equal(await decide({ previa: pasada('unknown') }), 'adelante');
+});
+
 test('la lista ya lo traía usado: ya entró', async () => {
   assert.equal(await decide({ entry: { st: 'U' } }), 'ya-entro');
   assert.equal(await decide({ previa: pasada('duplicate') }), 'ya-entro');

@@ -519,6 +519,7 @@ export default function AccesoPage() {
           const data = await apiJson<{
             action?: string;
             ticket?: {
+              id?: string;
               code?: string;
               section?: string | null;
               row?: string | null;
@@ -559,6 +560,19 @@ export default function AccesoPage() {
             doorNote: t?.doorNote,
             at: Date.now(),
           });
+          // Lo que el servidor ya comprobó queda anotado: si se cae la red, su repetido es «ya entró».
+          // Una salida deja de contar como «está dentro».
+          const comprobado = qr?.ticketId ?? t?.id;
+          if (comprobado) {
+            await recordLocalScan({
+              ticketId: comprobado,
+              eventId,
+              scannedAt: new Date().toISOString(),
+              zoneId: zoneId || undefined,
+              outcome: action === 'EXIT' ? 'unknown' : 'ok',
+              comprobado: true,
+            });
+          }
         } catch (err) {
           if (!(err instanceof ApiError)) {
             // Caída de red a mitad del escaneo: se degrada a manifiesto local.

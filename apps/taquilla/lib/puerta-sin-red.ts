@@ -4,7 +4,8 @@ import { qrDeDuenoAnterior } from './qr-revocado.ts';
  * Qué hace la puerta web SIN RED con un QR (25-12-2026). Este equipo nunca tiene la clave vigente del boleto, así que
  * no puede comprobar la firma:
  *  · un boleto que cambió de dueño no pasa solo: decide el personal y queda anotado;
- *  · uno que ya pasó aquí tampoco se rechaza solo (lo que entró pudo ser un QR falso): se avisa y decide;
+ *  · uno que ya pasó aquí SIN COMPROBAR tampoco se rechaza solo (lo que entró pudo ser un QR falso): se avisa y decide;
+ *  · uno cuya primera pasada sí la comprobó el servidor (con señal) es «ya entró»;
  *  · uno que ya se dejó pasar a mano solo avisa.
  */
 export type PasadaLocal = {
@@ -12,6 +13,8 @@ export type PasadaLocal = {
   scannedAt: string;
   staff?: string;
   zoneId?: string;
+  /** La comprobó el servidor (se escaneó con señal). */
+  comprobado?: boolean;
 };
 
 export type DecisionSinRed =
@@ -43,7 +46,7 @@ export async function decidirSinRed(opts: {
     return { tipo: entry.st === 'U' || previa ? 'salida' : 'no-esta-dentro' };
   }
   if (previa?.outcome === 'manual') return { tipo: 'ya-a-mano', previa };
-  if (previa?.outcome === 'duplicate') return { tipo: 'ya-entro', previa };
+  if (previa?.outcome === 'duplicate' || previa?.comprobado) return { tipo: 'ya-entro', previa };
   if (previa) return { tipo: 'ya-entro-sin-comprobar', previa };
   if (entry.st === 'U') return { tipo: 'ya-entro' };
   if (entry.rk?.length) return { tipo: 'sin-comprobar' };
