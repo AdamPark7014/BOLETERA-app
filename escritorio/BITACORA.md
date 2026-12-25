@@ -2,6 +2,13 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba.
 
+## 25-12-2026, 01:07 · Prueba en una computadora limpia
+
+- **Hecho:** `.github/workflows/escritorio-windows.yml`, a mano y sin subir los instaladores (el repo es público).
+- **Verificado en GitHub (corrida 51743604876):** `npm test` 13 de 13, con los bytes del recibo y del cajón llegando iguales a una
+  impresora de archivo; `test:ventana` 6 de 6; los dos instaladores se instalan en silencio y se quitan sin restos.
+- **Sin probar:** una térmica física, otra carpeta de instalación, otras escalas de Windows, y el capataz.
+
 ## 25-12-2026, 00:50 · Cada paso rehecho, con movimiento
 
 - **Adam:** «que se vea mucho más bonito, mucho más estético cada paso, cada cosa. Todo muy padre».
