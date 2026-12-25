@@ -7,8 +7,16 @@ import { RedisService } from './redis.service';
  * espera a que venza: cambia la llave (`CatalogVersionService`).
  */
 export const CATALOG_TTL_SECONDS = 5;
-/** Disponibilidad: se invalida al vender; TTL corto de respaldo. */
-export const AVAILABILITY_TTL_SECONDS = 5;
+/**
+ * Disponibilidad. Las ventas de la caja y los apartados no mueven la versión de la tienda, así que esto es lo más que
+ * tardan en verse (más el segundo que el API la guarda en memoria).
+ */
+export const AVAILABILITY_TTL_SECONDS = 2;
+/**
+ * Lo público que trae precio o lugares libres: el navegador y las apps preguntan siempre y un proxy lo comparte 3 s. Sin
+ * `stale-while-revalidate`: serviría el dato anterior mientras pide el nuevo.
+ */
+export const PUBLIC_READ_CACHE = 'public, max-age=0, s-maxage=3, must-revalidate';
 
 /**
  * Caché de lectura en Redis con un solo recálculo por llave (anti-estampida).

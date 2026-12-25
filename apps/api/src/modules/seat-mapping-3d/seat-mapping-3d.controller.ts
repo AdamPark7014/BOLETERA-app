@@ -1,7 +1,8 @@
-import { Controller, Get, Post, Param, Query, UseGuards, Body } from '@nestjs/common';
+import { Controller, Get, Post, Param, Query, UseGuards, Body, Header } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { SeatMapping3DService } from './seat-mapping-3d.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PUBLIC_READ_CACHE } from '../../common/read-cache.service';
 
 @ApiTags('3D Seat Mapping')
 @Controller('3d')
@@ -24,6 +25,7 @@ export class SeatMapping3DController {
   // ==================== INTERACTIVE 3D VIEW ====================
 
   @Get('events/:eventId/interactive')
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
   @ApiOperation({
     summary: 'Live seat status for 3D clients',
     description:

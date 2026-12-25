@@ -54,6 +54,8 @@ suite('Precio nuevo en todos los listados · contra Postgres', () => {
     if (!prisma) return;
     if (orgId) {
       await prisma.offer.deleteMany({ where: { event: { organizationId: orgId } } });
+      await prisma.eventSeatMap.deleteMany({ where: { event: { organizationId: orgId } } });
+      await prisma.venueLayout.deleteMany({ where: { venue: { organizationId: orgId } } });
       await prisma.event.deleteMany({ where: { organizationId: orgId } });
       await prisma.venue.deleteMany({ where: { organizationId: orgId } });
       await prisma.organization.delete({ where: { id: orgId } });
@@ -107,6 +109,15 @@ suite('Precio nuevo en todos los listados · contra Postgres', () => {
       },
     });
 
+    // El plano publicado: la ficha lo manda junto a las ofertas, que son las que traen el precio de cada zona.
+    const plan = { sections: [{ id: 'general', name: 'General', seats: [] }] };
+    const layout = await prisma.venueLayout.create({
+      data: { venueId: venue.id, name: RUN, mapData: plan },
+    });
+    await prisma.eventSeatMap.create({
+      data: { eventId: event.id, layoutId: layout.id, snapshotData: plan },
+    });
+
     const redis = memoryRedis();
     const db = prisma as never;
     const rules = new ChargeRulesService(db);
@@ -154,11 +165,21 @@ suite('Precio nuevo en todos los listados · contra Postgres', () => {
       calendario: price,
       buscador: price,
     });
+    /** Lo que pinta el plano de la ficha: el plano y el precio de su zona. */
+    const planned = async () => {
+      const page = JSON.parse(JSON.stringify(await discovery.getBySlug(RUN, orgId)));
+      return {
+        plano: page.seatMap?.snapshotData.sections[0].id,
+        zona: Number(page.offers[0].basePrice),
+        final: page.offers[0].allInPrice,
+      };
+    };
     const cheap = async () =>
       (await smart.search({ q: `${RUN} menos de 600`, orgId })).results.length;
 
     // $500: cargo 10 % = 50 + IVA 8 = $558. $800: 80 + 12.80 = $892.80.
     expect(await shown()).toEqual(all(558));
+    expect(await planned()).toEqual({ plano: 'general', zona: 500, final: 558 });
     expect(await cheap()).toBe(1);
 
     await prisma.offer.update({ where: { id: offer.id }, data: { basePrice: '800.00' } });
@@ -167,6 +188,7 @@ suite('Precio nuevo en todos los listados · contra Postgres', () => {
 
     await versions.markEventChanged(event.id);
     expect(await shown()).toEqual(all(892.8));
+    expect(await planned()).toEqual({ plano: 'general', zona: 800, final: 892.8 });
     expect(await cheap()).toBe(0);
 
     // Agotado: el buscador lo dice al momento, sin avisar.

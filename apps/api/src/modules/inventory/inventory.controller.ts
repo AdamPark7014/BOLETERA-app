@@ -22,6 +22,7 @@ import { GuestSessionService } from './guest-session.service';
 import { SalesChannel, TicketStatus } from '@prisma/client';
 import { parseSalesChannel } from '../../common/sales-channel';
 import { AuditService } from '../../common/audit.service';
+import { PUBLIC_READ_CACHE } from '../../common/read-cache.service';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { EventOrgAccessGuard } from '../auth/event-org-access.guard';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -83,8 +84,6 @@ function positiveIntEnv(name: string, fallback: number): number {
   const parsed = Number(process.env[name]);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
-
-const AVAILABILITY_CACHE_HEADER = 'public, max-age=5, stale-while-revalidate=30';
 
 type PublicUser = { sub?: string; email?: string; role?: string } | undefined;
 
@@ -164,6 +163,7 @@ export class InventoryController {
   }
 
   @Get(':eventId/map')
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
   getMap(@Param('eventId') eventId: string) {
     return this.inventory.getMap(eventId);
   }
@@ -173,6 +173,7 @@ export class InventoryController {
    * `accessible=1` solo propone butacas accesibles. Para apartar: `holds` con `seatIds`.
    */
   @Get(':eventId/best-available')
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
   @ApiOperation({ summary: 'Proponer los mejores lugares sin apartarlos' })
   proposeBest(
@@ -199,7 +200,7 @@ export class InventoryController {
    * eso era una lista completa por visor. El detalle vive en `:eventId/seats`.
    */
   @Get(':eventId/availability')
-  @Header('Cache-Control', AVAILABILITY_CACHE_HEADER)
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
   @ApiOperation({ summary: 'Conteos agregados por estado y por offer (sin detalle por butaca)' })
   availability(@Param('eventId') eventId: string) {
     return this.inventory.getAvailability(eventId);
@@ -207,7 +208,7 @@ export class InventoryController {
 
   /** Detalle por butaca, paginado por keyset. Obligatorio paginar. */
   @Get(':eventId/seats')
-  @Header('Cache-Control', AVAILABILITY_CACHE_HEADER)
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
   @ApiOperation({ summary: 'Detalle de butacas paginado (cursor sobre id, máx. 5000 por página)' })
   seats(
     @Param('eventId') eventId: string,

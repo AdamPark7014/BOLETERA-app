@@ -116,7 +116,7 @@ export class SeatMapping3DService {
     const projected = projectTo3D(scene);
     const poseById = new Map(projected.seats.map((s) => [s.id, s]));
 
-    return map.sections.map((sec, i) => {
+    return map.sections.map((sec) => {
       const seats: SeatPosition[] = sec.seats.map((s, idx) => {
         const numMatch = s.label.match(/(\d+)\s*$/);
         const pose = poseById.get(s.id);
@@ -150,7 +150,8 @@ export class SeatMapping3DService {
         seats,
         capacity: seats.length,
         soldCount: seats.filter((s) => s.status === 'sold').length,
-        price: this.calculateSectionPrice(i),
+        // El precio vive en las ofertas del evento; aquí iba uno inventado por el orden de la sección.
+        price: 0,
         geometry: {
           shape: 'rectangular' as const,
           width: 50,
@@ -197,12 +198,6 @@ export class SeatMapping3DService {
     };
   }
 
-  private calculateSectionPrice(sectionIndex: number): number {
-    if (sectionIndex === 0 || sectionIndex === 4) return 150;
-    if (sectionIndex % 2 === 1) return 120;
-    return 80;
-  }
-
   // ==================== INTERACTIVE 3D VIEW ====================
 
   /**
@@ -214,7 +209,7 @@ export class SeatMapping3DService {
     const ticketMap = await this.ticketStatusMap(eventId);
 
     const statusBySeat: Record<string, string> = {};
-    const venue = map.sections.map((sec, i) => {
+    const venue = map.sections.map((sec) => {
       const seats: SeatPosition[] = sec.seats.map((s, idx) => {
         const numMatch = s.label.match(/(\d+)\s*$/);
         const statusRaw = ticketMap.get(s.id) ?? 'available';
@@ -248,7 +243,8 @@ export class SeatMapping3DService {
         seats,
         capacity: seats.length,
         soldCount: seats.filter((s) => s.status === 'sold').length,
-        price: this.calculateSectionPrice(i),
+        // El precio vive en las ofertas del evento; aquí iba uno inventado por el orden de la sección.
+        price: 0,
         geometry: {
           shape: 'rectangular' as const,
           width: 50,

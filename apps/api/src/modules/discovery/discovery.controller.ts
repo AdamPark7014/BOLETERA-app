@@ -9,7 +9,7 @@ import {
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { ReadCacheService } from '../../common/read-cache.service';
+import { PUBLIC_READ_CACHE, ReadCacheService } from '../../common/read-cache.service';
 import { ApiTags } from '@nestjs/swagger';
 import { DiscoveryService } from './discovery.service';
 import { TenantService } from '../tenant/tenant.service';
@@ -19,7 +19,6 @@ import { pickTenantHost } from '../tenant/tenant-host';
  * Cartelera y ficha: un CDN puede juntar visitas unos segundos; el navegador y las apps preguntan cada vez (con ETag).
  * Sin `stale-while-revalidate`: servía el precio anterior hasta dos minutos después de cambiarlo.
  */
-const PUBLIC_READ_CACHE = 'public, max-age=0, s-maxage=3, must-revalidate';
 
 /** Solo parámetros de texto: `?q=a&q=b` llega como arreglo y se ignora. */
 function textParams(query: Record<string, unknown>): Record<string, string> {

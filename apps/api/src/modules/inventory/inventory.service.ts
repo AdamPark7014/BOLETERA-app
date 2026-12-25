@@ -22,6 +22,7 @@ import { randomUUID } from 'crypto';
 import { Observable, concatMap, filter, finalize, interval, map, shareReplay } from 'rxjs';
 import { RedisService } from '../../common/redis.service';
 import { AVAILABILITY_TTL_SECONDS, ReadCacheService } from '../../common/read-cache.service';
+import { CatalogVersionService } from '../../common/catalog-version.service';
 import { ChannelQuotaService } from '../channel-management/channel-quota.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { WaitlistService } from '../waitlist/waitlist.service';
@@ -79,8 +80,8 @@ const STREAM_MAX_BOUNDARY_IDS = 5_000;
  */
 const STREAM_SAFETY_LAG_MS = Number(process.env.INVENTORY_STREAM_LAG_MS ?? 1_000);
 
-/** Snapshot agregado: cache en proceso alineado con el `max-age=5` de la respuesta. */
-const AVAILABILITY_CACHE_MS = 5_000;
+/** Disponibilidad: copia en proceso de un segundo, para no ir a Redis en cada petición. Suma a `AVAILABILITY_TTL_SECONDS`. */
+const AVAILABILITY_CACHE_MS = 1_000;
 const AVAILABILITY_CACHE_MAX_ENTRIES = 512;
 /** Cada cuánto, como mucho, una lectura barre los apartados vencidos del evento (al apartar se barre siempre). */
 const READ_RECLAIM_MS = 2_000;
@@ -204,8 +205,34 @@ export class InventoryService {
     private quotas: ChannelQuotaService,
     private waitlist: WaitlistService,
     private saleWindow: SaleWindowService,
-    @Optional() private chargeRules?: ChargeRulesService
+    @Optional() private chargeRules?: ChargeRulesService,
+    @Optional() private catalogVersion?: CatalogVersionService
   ) {}
+
+  /** De qué tienda es cada evento (no cambia), para ponerle su versión a la llave de disponibilidad. */
+  private eventOrgs?: Map<string, string>;
+
+  /**
+   * Llave de la disponibilidad en Redis, con la versión de la tienda: un cambio del organizador (bloquear lugares, cambiar
+   * cupos o zonas) la deja sin efecto, igual que a la cartelera.
+   */
+  private async availabilityCacheKey(eventId: string): Promise<string> {
+    const key = this.readCache.availabilityKey(eventId);
+    if (!this.catalogVersion) return key;
+    const orgs = (this.eventOrgs ??= new Map());
+    let orgId = orgs.get(eventId);
+    if (!orgId) {
+      const event = await this.prisma.event.findUnique({
+        where: { id: eventId },
+        select: { organizationId: true },
+      });
+      if (!event) return key;
+      orgId = event.organizationId;
+      if (orgs.size >= AVAILABILITY_CACHE_MAX_ENTRIES) orgs.clear();
+      orgs.set(eventId, orgId);
+    }
+    return `${key}:${await this.catalogVersion.stamp(orgId)}`;
+  }
 
   /** Plazo del canal cuando `holdExpiration` está vacío. */
   private channelHoldTtl(channel: SalesChannel) {
@@ -275,7 +302,7 @@ export class InventoryService {
       const released = await reclaimExpiredHoldsForEvent(this.prisma, eventId);
       if (released > 0) {
         this.availabilityCache.delete(eventId);
-        await this.readCache.invalidate(this.readCache.availabilityKey(eventId));
+        await this.readCache.invalidate(await this.availabilityCacheKey(eventId));
       }
       return released;
     } catch (error) {
@@ -310,9 +337,9 @@ export class InventoryService {
     const cached = this.availabilityCache.get(eventId);
     if (cached && Date.now() - cached.at < AVAILABILITY_CACHE_MS) return cached.value;
 
-    const value = this.readCache
-      .getOrSet(this.readCache.availabilityKey(eventId), AVAILABILITY_TTL_SECONDS, () =>
-        this.loadAvailability(eventId)
+    const value = this.availabilityCacheKey(eventId)
+      .then((key) =>
+        this.readCache.getOrSet(key, AVAILABILITY_TTL_SECONDS, () => this.loadAvailability(eventId))
       )
       .catch((error: unknown) => {
         this.availabilityCache.delete(eventId);
@@ -326,7 +353,7 @@ export class InventoryService {
   /** Invalida disponibilidad tras vender o liberar. */
   async invalidateAvailabilityCache(eventId: string): Promise<void> {
     this.availabilityCache.delete(eventId);
-    await this.readCache.invalidate(this.readCache.availabilityKey(eventId));
+    await this.readCache.invalidate(await this.availabilityCacheKey(eventId));
   }
 
   /** Un evento visitado una vez no debe quedarse en memoria para siempre. */
