@@ -101,8 +101,8 @@ const MATRIX: Record<Role, Capability[]> = {
   TAQUILLA_SUPERVISOR: ['boxoffice.operate', 'access.scan'],
 
   /**
-   * Finanzas: métricas, reembolsar y ver las órdenes de su organización en solo lectura (25-12-2026): sin códigos de
-   * boletos y sin acciones en la ficha. No le abre las liquidaciones ni la conciliación.
+   * Finanzas: métricas, reembolsar y ver las órdenes de su organización (25-12-2026), sin códigos de boletos y sin
+   * editarlas ni cancelarlas. No le abre las liquidaciones ni la conciliación.
    */
   FINANCE: ['dashboard.view', 'orders.refund', 'orders.view'],
 
@@ -179,9 +179,17 @@ export function hasCapability(role: string | null | undefined, cap: Capability):
   return MATRIX[role].includes(cap);
 }
 
-/** Abren las órdenes solo para leer: la ficha no les ofrece reenviar, cancelar ni devolver. */
-export function ordersReadOnly(role: string | null | undefined): boolean {
-  return role === 'FINANCE';
+/**
+ * Lo que las pantallas de Órdenes ofrecen a cada rol: lo mismo que le deja el API. Finanzas devuelve dinero, pero no
+ * edita ni cancela la orden.
+ */
+export function orderActions(role: string | null | undefined) {
+  const edita = role !== 'FINANCE';
+  return {
+    reembolsar: hasCapability(role, 'orders.refund'),
+    reenviar: edita,
+    cancelar: edita,
+  };
 }
 
 export function hasAnyCapability(role: string | null | undefined, caps: Capability[]): boolean {

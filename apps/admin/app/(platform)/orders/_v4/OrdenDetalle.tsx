@@ -89,7 +89,7 @@ export function OrdenDetalle({
   token: string;
   id: string;
   puedeReembolsar: boolean;
-  /** Ver sin actuar: sin reenviar, reembolsar ni cancelar. */
+  /** Finanzas: sin reenviar ni cancelar. Devolver sigue según `puedeReembolsar`. */
   soloLectura?: boolean;
   hoja: boolean;
   onCerrar: () => void;
@@ -355,17 +355,13 @@ export function OrdenDetalle({
             {abiertos.length === 1
               ? '1 reembolso por cerrar'
               : `${abiertos.length} reembolsos por cerrar`}
-            {soloLectura ? null : (
-              <>
-                : devolver el dinero y marcarlo.{' '}
-                <Link href={`/orders/${orden.id}`}>Cerrarlo en la orden completa</Link>
-              </>
-            )}
+            : devolver el dinero y marcarlo.{' '}
+            <Link href={`/orders/${orden.id}`}>Cerrarlo en la orden completa</Link>
           </p>
         ) : null}
 
-        {soloLectura ? null : (
-          <div className={s.acciones}>
+        <div className={s.acciones}>
+          {soloLectura ? null : (
             <V4Button
               variant="secondary"
               size="sm"
@@ -376,35 +372,35 @@ export function OrdenDetalle({
               <V4Icon name="export" size={18} />
               {ocupado === 'reenviar' ? 'Reenviando' : 'Reenviar correo'}
             </V4Button>
-            {puedeDevolver ? (
-              <V4Button
-                variant="secondary"
-                size="sm"
-                className={s.accion}
-                disabled={ocupado !== null || restante <= 0.009}
-                aria-expanded={confirmando === 'reembolso'}
-                onClick={() => {
-                  setAviso(null);
-                  setConfirmando((c) => (c === 'reembolso' ? null : 'reembolso'));
-                }}
-              >
-                <V4Icon name="arrow-u-up-left" size={18} />
-                Reembolsar
-              </V4Button>
-            ) : null}
-            {orden.status === 'PENDING' ? (
-              <V4Button
-                variant="danger"
-                size="sm"
-                className={s.accion}
-                disabled={ocupado !== null}
-                onClick={() => setConfirmando((c) => (c === 'cancelar' ? null : 'cancelar'))}
-              >
-                Cancelar orden
-              </V4Button>
-            ) : null}
-          </div>
-        )}
+          )}
+          {puedeDevolver ? (
+            <V4Button
+              variant="secondary"
+              size="sm"
+              className={s.accion}
+              disabled={ocupado !== null || restante <= 0.009}
+              aria-expanded={confirmando === 'reembolso'}
+              onClick={() => {
+                setAviso(null);
+                setConfirmando((c) => (c === 'reembolso' ? null : 'reembolso'));
+              }}
+            >
+              <V4Icon name="arrow-u-up-left" size={18} />
+              Reembolsar
+            </V4Button>
+          ) : null}
+          {orden.status === 'PENDING' && !soloLectura ? (
+            <V4Button
+              variant="danger"
+              size="sm"
+              className={s.accion}
+              disabled={ocupado !== null}
+              onClick={() => setConfirmando((c) => (c === 'cancelar' ? null : 'cancelar'))}
+            >
+              Cancelar orden
+            </V4Button>
+          ) : null}
+        </div>
 
         {confirmando === 'cancelar' ? (
           <div className={s.formulario}>

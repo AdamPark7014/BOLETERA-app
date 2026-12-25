@@ -2,13 +2,14 @@ import { ExecutionContext, ForbiddenException, NotFoundException } from '@nestjs
 import { Reflector } from '@nestjs/core';
 import { OrgAccessGuard } from '../auth/org-access.guard';
 import { RolesGuard } from '../auth/roles.guard';
+import { PaymentController } from '../payment/payment.controller';
 import { ReportingController } from '../reporting-service/reporting.controller';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
 
 /**
- * Finanzas ve las órdenes en solo lectura (25-12-2026): solo las de su organización, sin códigos de boletos (con ellos
- * se arma un QR válido) y sin exportar compradores.
+ * Finanzas ve las órdenes (25-12-2026): solo las de su organización, sin códigos de boletos (con ellos se arma un QR
+ * válido) y sin exportar compradores. Devuelve dinero; no edita ni cancela. El panel ofrece eso mismo.
  */
 type Handler = () => unknown;
 
@@ -28,7 +29,7 @@ function contextFor(
 
 const finanzas = { role: 'FINANCE', organizationId: 'org-a', email: 'finanzas@a.test' };
 
-describe('Finanzas: órdenes en solo lectura', () => {
+describe('Finanzas: ve las órdenes y devuelve, sin editarlas', () => {
   const roles = new RolesGuard(new Reflector());
 
   it('pedir las órdenes de otra organización es 403', () => {
@@ -89,6 +90,18 @@ describe('Finanzas: órdenes en solo lectura', () => {
       expect(roles.canActivate(contextFor(AdminController, handler, { user: finanzas }))).toBe(
         true
       );
+    }
+  });
+
+  it('devuelve: pide el reembolso, lo cierra y atiende el cobro repetido', () => {
+    const puede = (controller: { prototype: unknown; name: string }, handler: string) =>
+      roles.canActivate(contextFor(controller, handler, { user: finanzas }));
+
+    for (const handler of ['refundOrder', 'duplicateCharge']) {
+      expect(puede(AdminController, handler)).toBe(true);
+    }
+    for (const handler of ['createRefund', 'completeManualRefund']) {
+      expect(puede(PaymentController, handler)).toBe(true);
     }
   });
 
