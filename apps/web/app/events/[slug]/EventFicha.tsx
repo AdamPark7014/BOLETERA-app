@@ -519,7 +519,7 @@ export function EventFicha(p: EventFichaProps) {
               <p>
                 {soldOut
                   ? 'Si se libera un boleto al precio original, te avisamos con un enlace de 60 minutos.'
-                  : 'Deja tu correo y te avisamos en cuanto haya lugares a la venta.'}
+                  : 'La venta de esta función todavía no abre. Puedes dejar tu correo en la lista de espera.'}
               </p>
               <WaitlistSignup eventId={p.eventId} eventTitle={title} />
             </section>

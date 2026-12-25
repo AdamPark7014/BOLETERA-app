@@ -62,6 +62,9 @@ export function SaleAlertButton({ eventId }: { eventId: string }) {
     }
   }
 
+  // El correo del aviso está apagado y no hay push (SPEC-DELTA): no se promete hasta que exista de verdad.
+  if (process.env.NEXT_PUBLIC_AVISOS_DE_VENTA !== 'true') return null;
+
   if (state === 'on') {
     return (
       <div className={styles.done} role="status">
