@@ -115,7 +115,7 @@ jobs:
           PGPASSWORD=postgres psql -h localhost -U postgres -d boletera -v ON_ERROR_STOP=1 \
             -c 'DROP DATABASE IF EXISTS boletera_claim_test' -c 'CREATE DATABASE boletera_claim_test'
           DATABASE_URL="$HOLD_CLAIM_DB_URL" pnpm --filter @boletera/database exec prisma migrate deploy
-          pnpm --filter @boletera/api exec jest --runInBand orders.hold-claim.db sample-event.db seat-paying.db price-fresh.db price-change.db
+          pnpm --filter @boletera/api exec jest --runInBand orders.hold-claim.db sample-event.db seat-paying.db price-fresh.db price-change.db hold-map.db
 
       # Los scripts Lua de los candados y contadores (`common/redis.service.ts`) solo se prueban contra un Redis de
       # verdad: la prueba se salta sin REDIS_TEST_URL. Base 15 del servicio `redis`, aparte de la que usan los tests.

@@ -57,6 +57,7 @@ import { SmartSearchModule } from './modules/smart-search/smart-search.module';
 import { AutomationModule } from './modules/automation/automation.module';
 import { ClientHubModule } from './modules/client-hub/client-hub.module';
 import { EventAiModule } from './modules/event-ai/event-ai.module';
+import { HoldMapModule } from './modules/hold-map/hold-map.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
@@ -324,6 +325,7 @@ import { PromoterPortalModule } from './modules/promoter-portal/promoter-portal.
     ChannelManagementModule,
     TaquillaPosModule,
     LayoutManagementModule,
+    HoldMapModule,
     SearchModule,
     ReportingModule,
     CampaignExecutionModule,
