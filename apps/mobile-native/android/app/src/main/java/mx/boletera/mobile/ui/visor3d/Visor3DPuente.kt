@@ -120,7 +120,8 @@ data class DatosVisor3D(
                     id = id,
                     zona = o.optString("zone"),
                     nombre = o.optString("name").ifEmpty { null },
-                    precio = o.optDouble("basePrice", 0.0),
+                    // El precio que se enseña es el final (con cargos e impuestos) que manda el API; el base solo si no viene.
+                    precio = o.optDouble("allInPrice", o.optDouble("basePrice", 0.0)),
                     disponibles = if (o.has("remainingQuantity") && !o.isNull("remainingQuantity")) o.optInt("remainingQuantity") else null,
                 )
             }

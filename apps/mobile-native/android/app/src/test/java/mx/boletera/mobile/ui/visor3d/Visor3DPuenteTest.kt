@@ -1,5 +1,8 @@
 package mx.boletera.mobile.ui.visor3d
 
+import mx.boletera.mobile.data.parseOfferCard
+import mx.boletera.mobile.ui.comprador.lineasDesglose
+import mx.boletera.mobile.ui.comprador.precio
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,6 +15,17 @@ import org.junit.Test
 class Visor3DPuenteTest {
 
     private val seatMap = """{"name":"Teatro","sections":[{"id":"s1","name":"Luneta \"A\"","rows":[]}]}"""
+
+    @Test fun `el 3D dice el mismo precio que el resumen de la compra`() {
+        val oferta = """{"id":"o1","name":"Luneta","zone":"luneta","basePrice":"950.00","allInPrice":1212.2,
+            "priceBreakdown":{"base":950,"fees":95,"taxes":167.2,"total":1212.2}}"""
+        val sinFinal = """{"id":"o2","name":"Palcos","zone":"palcos","basePrice":1800}"""
+        val datos = DatosVisor3D.desdeEvento("""{"seatMap":{"snapshotData":$seatMap},"offers":[$oferta,$sinFinal]}""")!!
+
+        val totalDelResumen = lineasDesglose(parseOfferCard(JSONObject(oferta)), 1).last().second
+        assertEquals(totalDelResumen, precio(datos.zonasPrecio[0].precio))
+        assertEquals(precio(parseOfferCard(JSONObject(sinFinal)).allInPrice), precio(datos.zonasPrecio[1].precio))
+    }
 
     @Test fun `cargar arma un JSON valido sin volver a armar el mapa`() {
         val datos = DatosVisor3D(
