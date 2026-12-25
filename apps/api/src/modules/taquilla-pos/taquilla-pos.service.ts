@@ -414,7 +414,7 @@ export class TaquillaPosService {
       buyerTypes?: Array<{ buyerTypeId: string; quantity: number }>;
     },
     organizationId?: string,
-    opts: { actorId?: string; allowClosedSession?: boolean } = {}
+    opts: { actorId?: string; allowClosedSession?: boolean; exchangeOf?: string } = {}
   ) {
     const startTime = Date.now();
     const isComp = data.isComp || data.paymentMethod === 'COMP';
@@ -597,6 +597,8 @@ export class TaquillaPosService {
           : {}),
         posOps: {
           clientSaleId: data.clientSaleId,
+          // La orden nueva de un cambio: lo dice el servidor (ver esCambioDeBoletos), nunca la pantalla.
+          ...(opts.exchangeOf ? { exchangeOf: opts.exchangeOf } : {}),
           terminalId,
           sessionId,
           seatIds: data.seatIds,
@@ -1784,19 +1786,25 @@ export class TaquillaPosService {
     const offerId = data.newOfferId || old.items[0]?.offerId;
     if (!offerId) throw new BadRequestException('Offer required for exchange');
 
-    const result = await this.quickCheckout(data.terminalId, data.sessionId, {
-      eventId: old.eventId,
-      offerId,
-      seatIds: data.newSeatIds,
-      quantity:
-        data.quantity || data.newSeatIds?.length || old.items.reduce((s, i) => s + i.quantity, 0),
-      paymentMethod: data.paymentMethod,
-      cashierId: data.cashierId,
-      buyerName: old.buyerName,
-      buyerEmail: old.buyerEmail,
-      buyerPhone: old.buyerPhone || undefined,
-      clientSaleId: `exch-${old.id}-${randomUUID()}`,
-    });
+    const result = await this.quickCheckout(
+      data.terminalId,
+      data.sessionId,
+      {
+        eventId: old.eventId,
+        offerId,
+        seatIds: data.newSeatIds,
+        quantity:
+          data.quantity || data.newSeatIds?.length || old.items.reduce((s, i) => s + i.quantity, 0),
+        paymentMethod: data.paymentMethod,
+        cashierId: data.cashierId,
+        buyerName: old.buyerName,
+        buyerEmail: old.buyerEmail,
+        buyerPhone: old.buyerPhone || undefined,
+        clientSaleId: `exch-${old.id}-${randomUUID()}`,
+      },
+      undefined,
+      { exchangeOf: old.id }
+    );
 
     try {
       await this.voidOrder({

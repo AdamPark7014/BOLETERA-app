@@ -36,8 +36,18 @@ describe('TaquillaPosService · cambio en efectivo', () => {
       }),
     };
     const service = new TaquillaPosService(prisma as never, inventory as never, orders as never);
-    return { service, prisma };
+    return { service, prisma, orders };
   }
+
+  it('la marca de cambio la pone el servidor: lo que mande la pantalla no la crea', async () => {
+    const { service, orders } = build(500);
+    const venta = { eventId: 'ev', offerId: 'of', quantity: 1, paymentMethod: 'CARD' as const };
+    await service.quickCheckout('term', 'ses', { ...venta, exchangeOf: 'x' } as never, 'org-demo');
+    expect(orders.createOrder.mock.calls[0][0].posOps).not.toHaveProperty('exchangeOf');
+
+    await service.quickCheckout('term', 'ses', venta, 'org-demo', { exchangeOf: 'old' } as never);
+    expect(orders.createOrder.mock.calls[1][0].posOps).toMatchObject({ exchangeOf: 'old' });
+  });
 
   it('efectivo: cambio = recibido − total real, no lo que mandó la pantalla', async () => {
     const { service, prisma } = build(500);

@@ -73,6 +73,13 @@ describe('TaquillaPosService · cambio de boletos', () => {
     expect(abort).not.toHaveBeenCalled();
   });
 
+  it('la venta nueva queda marcada como cambio por el servidor, no por el texto de su llave', async () => {
+    const { sell, run } = build();
+    sell.mockResolvedValue({ orderId: 'new', total: 800 } as never);
+    await run();
+    expect(sell.mock.calls[0]?.[4]).toEqual({ exchangeOf: 'old' });
+  });
+
   it('doble toque: si la original ya se anuló, deshace la venta nueva', async () => {
     const { sell, tx, run, abort } = build(0);
     sell.mockResolvedValue({ orderId: 'new', total: 800 } as never);
