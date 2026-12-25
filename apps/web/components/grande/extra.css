@@ -1,0 +1,331 @@
+/* Lo propio de la tienda «en grande» que la maqueta no trae: la tienda va siempre oscura, el cartel de los eventos sin
+   foto, el buscador de arriba como formulario y los casos con menos secciones que la maqueta. */
+
+html:has(.btg),
+html:has(.btg) body {
+  background: #08080a;
+  color-scheme: dark;
+}
+
+.btg {
+  min-height: 100vh;
+}
+
+.btg [id] {
+  scroll-margin-top: calc(var(--hh, 76px) + 12px);
+}
+
+/* Selects y campos: oscuros en todos los navegadores (WebKit pintaba texto negro sobre gris). */
+.btg select,
+.btg input {
+  color: var(--ink);
+  color-scheme: dark;
+  -webkit-text-fill-color: var(--ink);
+  font-family: var(--t);
+}
+
+.btg input::placeholder {
+  -webkit-text-fill-color: #d7d2c7;
+}
+
+.btg select option {
+  background: #15151a;
+  color: #f8f5ee;
+  -webkit-text-fill-color: #f8f5ee;
+}
+
+/* Punto focal propio de la foto del teléfono. */
+@media (max-width: 699px) {
+  .btg .hero .foto img {
+    object-position: var(--fp-tel, var(--fp, 50% 30%));
+  }
+}
+
+/* Cartel tipográfico: un evento sin foto enseña su nombre, con el matiz del evento. */
+.btg .cartel-t {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4cqmin;
+  padding: 8cqmin;
+  text-align: center;
+  overflow: hidden;
+  background:
+    radial-gradient(130% 90% at 50% 0%, hsl(var(--h) 55% 30%), transparent 68%),
+    linear-gradient(165deg, hsl(var(--h) 40% 17%), #0c0b0e 75%);
+}
+
+.btg .cartel-t::before {
+  content: '';
+  position: absolute;
+  inset: 4cqmin;
+  border: 1px solid rgba(246, 223, 164, 0.42);
+  border-radius: 3cqmin;
+}
+
+.btg .cartel-t span {
+  font-size: clamp(0.5rem, 6cqmin, 0.9rem);
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gold-hi);
+}
+
+.btg .cartel-t b {
+  font-family: var(--d);
+  font-stretch: 112%;
+  font-weight: 800;
+  font-size: clamp(0.7rem, 12cqmin, 2.6rem);
+  line-height: 1.02;
+  text-transform: uppercase;
+  color: #fbf6e8;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+/* En cajas donde el texto va encima de la foto, el cartel no repite el nombre. */
+.btg .slide .cartel-t > *,
+.btg .estelar .cartel-t b,
+.btg .fam-gr .cartel-t b,
+.btg .gira-foto .cartel-t b {
+  visibility: hidden;
+}
+
+/* ------------------------------------------------------------ encabezado */
+.btg .hdr-busca {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.btg .hdr-busca .hdr-buscar input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  height: 100%;
+  font-size: 0.95rem;
+}
+
+.btg .hdr-buscar:focus-within {
+  border-color: var(--gold);
+  visibility: visible !important;
+}
+
+/* En pantallas angostas la lupa abre el campo debajo del encabezado. */
+@media (max-width: 1499px) {
+  .btg .hdr-busca.abierta .hdr-buscar {
+    display: flex;
+    position: absolute;
+    z-index: 2;
+    left: var(--pad);
+    right: var(--pad);
+    top: calc(var(--hh, 76px) - 4px);
+    height: 52px;
+    background: #15151a;
+    border-color: var(--line2);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+  }
+}
+
+.btg .hdr-busca + .hdr-der {
+  margin-left: 0;
+}
+
+.btg[data-pagina='interior'] .hdr {
+  position: sticky;
+}
+
+.btg .hdr-ciudad {
+  position: relative;
+}
+
+.btg .hdr-ciudad > ul {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: min(280px, 80vw);
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 0.5rem;
+  list-style: none;
+  background: #121216;
+  border: 1px solid var(--line2);
+  border-radius: var(--r);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.btg .hdr-ciudad > ul a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.btg .hdr-ciudad > ul a:hover,
+.btg .hdr-ciudad > ul a[aria-current] {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--gold-hi);
+}
+
+.btg .hdr-ciudad > ul small {
+  color: var(--tx2);
+  font-weight: 500;
+}
+
+/* ------------------------------------------------------------ héroe */
+.btg .slide h1.largo,
+.btg .slide h2.largo {
+  font-size: clamp(2.2rem, 5.2vw, 6.4rem);
+  max-width: 18ch;
+}
+
+.btg .slide h1,
+.btg .slide h2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  padding-top: 0.06em;
+}
+
+.btg .slide .gira-n {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------ secciones con menos datos que la maqueta */
+.btg .cats:not(.seis) {
+  grid-template-areas: none;
+  grid-template-rows: none;
+  grid-auto-rows: clamp(230px, 19vw, 420px);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+
+.btg .cats:not(.seis) .cat {
+  grid-area: auto;
+}
+
+.btg .ult .zonas em:only-child {
+  margin-left: 0;
+}
+
+/* Calendario: aviso mientras llega un mes. */
+.btg .cal-rej.cargando {
+  opacity: 0.45;
+}
+
+.btg .cal-dia .cargando-dia {
+  padding: 1rem 0;
+}
+
+/* Teléfonos de ejemplo: un título largo no estira el aparato. */
+.btg .cel h4 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* Pie: menos columnas que la maqueta; se reparten el ancho. */
+@media (min-width: 700px) {
+  .btg .pie-cols {
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  }
+
+  .btg .pc-col summary {
+    cursor: default;
+  }
+
+  .btg .pc-col summary .ic {
+    display: none;
+  }
+}
+
+/* Encabezado suelto sobre la ficha: la caja no existe, solo presta la hoja y las variables. */
+.btg.btg-trozo {
+  display: contents;
+}
+
+.btg.btg-trozo .tabbar {
+  display: none;
+}
+
+/* La ficha ya deja su aire abajo: el pie va pegado. */
+.btg.btg-trozo .pie {
+  margin-top: 0;
+}
+
+/* Sobre la ficha el encabezado mide lo mismo que el de siempre: sus pestañas se pegan justo debajo. */
+.btg.btg-trozo .hdr-in {
+  height: 69px;
+}
+
+.btg.btg-trozo .hdr {
+  --hh: 69px;
+}
+
+@media (max-width: 760px) {
+  .btg.btg-trozo .hdr-in {
+    height: 61px;
+  }
+
+  .btg.btg-trozo .hdr {
+    --hh: 61px;
+  }
+}
+
+/* Créditos de fotos */
+.btg .creditos {
+  padding-block: 40px 64px;
+}
+
+.btg .creditos p {
+  color: var(--tx);
+  max-width: 68ch;
+  margin-top: 12px;
+}
+
+.btg .creditos ul {
+  list-style: none;
+  padding: 0;
+  margin: 32px 0 0;
+  display: grid;
+  gap: 24px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+
+.btg .creditos li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.btg .creditos img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: var(--r1, 12px);
+  margin-bottom: 6px;
+}
+
+.btg .creditos span {
+  color: var(--tx);
+  font-size: 0.9rem;
+}

@@ -107,18 +107,6 @@ export function Marco({
   );
 }
 
-/** «25 ene» en grande, para el cartel sin foto y las insignias de fecha. */
-export function Insignia({ iso, zona }: { iso: string; zona: string }) {
-  const p = partesFecha(iso, zona);
-  return (
-    <span className={s.insignia}>
-      <small>{p.diaSem}</small>
-      <b>{p.dia}</b>
-      <small>{p.mes}</small>
-    </span>
-  );
-}
-
 export function fechaCorta(v: Pick<EventoVista, 'fecha'>): string {
   const p = partesFecha(v.fecha.iso, v.fecha.zona);
   return `${p.diaSem} ${p.dia} ${p.mes}`;
@@ -165,7 +153,7 @@ export function Tarjeta({
         sizes={sizes}
         legado={forma === 'ancha' ? { ancho: 800, alto: 500 } : { ancho: 640, alto: 800 }}
         className={forma === 'ancha' ? s.ancha : s.cartel}
-        sinFoto={<Insignia iso={v.fecha.iso} zona={v.fecha.zona} />}
+        sinFoto={<span className={s.cartelNombre}>{v.titulo}</span>}
       >
         {nota ? <span className={s.sello}>{nota}</span> : null}
       </Marco>

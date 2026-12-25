@@ -1,48 +1,65 @@
-import { api } from '@/lib/api';
+// Solo servidor: lo que pide la portada «en grande». Con `discovery/home` son una o dos peticiones; si el API aún no la
+// tiene (404), se calcula de la cartelera. Una sección secundaria que falla se esconde y queda en el registro del
+// servidor; si falla lo principal, sube a la pantalla de error (que reintenta), nunca a una portada vacía.
+
+import { api, getTenantHostHeaders } from '@/lib/api';
 import { onePerEvent } from '@/lib/event-dates';
-import { cargarInicio } from '@/lib/inicio/cargar';
-import { armarInicio, vigentes } from '@/lib/inicio/datos';
-import type { EventoInicio, Faceta, InicioDatos } from '@/lib/inicio/tipos';
+import { vigentes } from '@/lib/inicio/datos';
+import { conCache } from './cache-corta';
+import { esNoEncontrado } from './errores-api';
 import type { ArtistaPortada, RecintoPortada, Tendencia } from './grande';
+import {
+  diasDeApi,
+  fechasDeGira,
+  type DiaApi,
+  type EventoApi,
+  type FuncionDeGira,
+  type Portada,
+} from './portada';
+import { portadaDeCartelera, portadaDeHome, type RespuestaHome } from './portada-armar';
 
 export type DatosGrande = {
-  base: InicioDatos;
-  /** Todas las funciones que vienen (una por fecha), ordenadas. */
-  funciones: EventoInicio[];
-  /** Las mismas, una por evento (una serie sale una vez). */
-  unicos: EventoInicio[];
-  /** `false` = la cartelera es más larga que lo que se trajo. */
-  completo: boolean;
-  facetas: Faceta | null;
-  tendencias: Tendencia[];
-  recintos: RecintoPortada[];
-  artistas: ArtistaPortada[];
+  portada: Portada;
+  /** La ciudad que pidió la persona (`?city=`); `null` = todo México. */
+  ciudad: string | null;
   ahora: Date;
 };
 
+const DURA_MS = 30_000;
 const POR_PAGINA = 100;
 const PAGINAS = 4;
 
-async function intentar<T>(ruta: string): Promise<T | null> {
+/** Lectura pública con unos segundos de caché por tienda. */
+export async function leer<T>(ruta: string): Promise<T> {
+  const tienda = (await getTenantHostHeaders())['x-tenant-host'] ?? '';
+  return conCache(`${tienda}|${ruta}`, DURA_MS, () => api<T>(ruta));
+}
+
+/** Una sección secundaria: si falla, no sale. */
+export async function intentar<T>(ruta: string): Promise<T | null> {
   try {
-    return await api<T>(ruta);
-  } catch {
+    return await leer<T>(ruta);
+  } catch (e) {
+    console.error(`[portada] ${ruta}: ${e instanceof Error ? e.message : String(e)}`);
     return null;
   }
 }
 
-/** La cartelera completa (hasta 400 funciones), en páginas. `eventos: null` = no respondió. */
+const lista = <T>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
+
+/** La cartelera completa (hasta 400 funciones), en páginas. La primera es imprescindible. */
 async function cartelera(
   ciudad: string | null
-): Promise<{ eventos: EventoInicio[] | null; completo: boolean }> {
-  const todos: EventoInicio[] = [];
+): Promise<{ eventos: EventoApi[]; completo: boolean }> {
+  const todos: EventoApi[] = [];
   let cursor = '';
   for (let pagina = 0; pagina < PAGINAS; pagina++) {
     const p = new URLSearchParams({ limit: String(POR_PAGINA) });
     if (ciudad) p.set('city', ciudad);
     if (cursor) p.set('cursor', cursor);
-    const lote = await intentar<EventoInicio[]>(`/discovery/events?${p}`);
-    if (!Array.isArray(lote)) return { eventos: pagina === 0 ? null : todos, completo: false };
+    const ruta = `/discovery/events?${p}`;
+    const lote = pagina === 0 ? await leer<EventoApi[]>(ruta) : await intentar<EventoApi[]>(ruta);
+    if (!Array.isArray(lote)) return { eventos: todos, completo: false };
     todos.push(...lote);
     if (lote.length < POR_PAGINA) return { eventos: todos, completo: true };
     cursor = lote[lote.length - 1]!.id;
@@ -50,60 +67,76 @@ async function cartelera(
   return { eventos: todos, completo: false };
 }
 
-const lista = <T>(x: unknown): T[] => (Array.isArray(x) ? (x as T[]) : []);
-
-/**
- * Lo que necesita la portada «en grande». Todo se pide a la vez; una consulta que falla solo esconde su sección.
- * Con búsqueda (`?q=`) no hay secciones: se usa la carga de siempre.
- */
-export async function cargarGrande(opciones: { q?: string; city?: string }): Promise<DatosGrande> {
-  const ahora = new Date();
-  if (opciones.q?.trim()) {
-    const base = await cargarInicio(opciones);
-    return {
-      base,
-      funciones: [],
-      unicos: [],
-      completo: false,
-      facetas: null,
-      tendencias: [],
-      recintos: [],
-      artistas: [],
-      ahora,
-    };
-  }
-  const ciudad = opciones.city?.trim() || null;
-  const [{ eventos, completo }, facetas, tendencias, recintos, artistas] = await Promise.all([
+async function deCartelera(ciudad: string | null, ahora: Date): Promise<Portada> {
+  const [{ eventos, completo }, tendencias, recintos, artistas] = await Promise.all([
     cartelera(ciudad),
-    intentar<Faceta>('/discovery/facets'),
     intentar<Tendencia[]>('/search/trending?limit=20'),
     intentar<RecintoPortada[]>(
       `/discovery/venues?${new URLSearchParams({ limit: '60', ...(ciudad ? { city: ciudad } : {}) })}`
     ),
     intentar<ArtistaPortada[]>('/discovery/artists?limit=200'),
   ]);
-  const faceta = facetas && Array.isArray(facetas.cities) ? facetas : null;
-  const base = armarInicio({
-    eventos,
-    busqueda: undefined,
-    facetas: faceta,
-    planes: null,
-    ciudad,
-    consulta: null,
-    ahora,
-  });
-  const funciones = vigentes(lista<EventoInicio>(eventos), ahora);
+  const funciones = vigentes(eventos, ahora) as EventoApi[];
+  return portadaDeCartelera(
+    {
+      funciones,
+      unicos: onePerEvent(funciones),
+      completo,
+      tendencias: lista<Tendencia>(tendencias),
+      recintos: lista<RecintoPortada>(recintos),
+      // Los artistas no se filtran por ciudad en el API: con ciudad elegida no se enseñan (mezclarían todo el país).
+      artistas: ciudad ? [] : lista<ArtistaPortada>(artistas),
+    },
+    { ahora, ciudad }
+  );
+}
+
+/** Las fechas de la gira grande: la primera gira que tenga dos o más, preferentemente de un artista. */
+async function conGiraGrande(p: Portada, ahora: Date): Promise<Portada> {
+  const candidata = p.giras.find((g) => g.artista) ?? p.giras[0];
+  if (!candidata) return p;
+  let funciones: FuncionDeGira[] = [];
+  if (candidata.artista) {
+    const a = await intentar<{ events?: FuncionDeGira[] }>(
+      `/discovery/artists/${encodeURIComponent(candidata.artista)}`
+    );
+    funciones = a?.events ?? [];
+  } else {
+    const e = await intentar<{ title: string; dates?: FuncionDeGira[] }>(
+      `/discovery/events/${encodeURIComponent(candidata.evento)}`
+    );
+    funciones = (e?.dates ?? []).map((d) => ({ ...d, title: e!.title }));
+  }
+  const fechas = fechasDeGira(funciones, ahora);
+  if (fechas.length === 0 || fechas.reduce((s, f) => s + f.noches, 0) < 2) return p;
   return {
-    base,
-    funciones,
-    unicos: onePerEvent(funciones),
-    completo,
-    facetas: faceta,
-    // El ranking trae el evento entero; aquí solo hace falta cuál y cuánto.
-    tendencias: lista<Tendencia>(tendencias).map((t) => ({ eventId: t.eventId, score: t.score })),
-    recintos: lista<RecintoPortada>(recintos),
-    // Los artistas no se filtran por ciudad en el API: con ciudad elegida no se enseñan (mezclarían todo el país).
-    artistas: ciudad ? [] : lista<ArtistaPortada>(artistas),
-    ahora,
+    ...p,
+    destacada: { ...candidata, lista: fechas },
+    giras: p.giras.filter((g) => g !== candidata),
   };
+}
+
+/** El primer mes del calendario llega pintado desde el servidor; los demás los pide el navegador. */
+async function conPrimerMes(p: Portada, ciudad: string | null): Promise<Portada> {
+  const cal = p.calendario;
+  if (!cal?.remoto || !cal.meses[0]) return p;
+  const q = new URLSearchParams({ month: cal.meses[0].clave, ...(ciudad ? { city: ciudad } : {}) });
+  const dias = await intentar<DiaApi[]>(`/discovery/calendar?${q}`);
+  if (!Array.isArray(dias)) return { ...p, calendario: null };
+  return { ...p, calendario: { ...cal, porDia: diasDeApi(dias) } };
+}
+
+export async function cargarGrande(opciones: { city?: string }): Promise<DatosGrande> {
+  const ahora = new Date();
+  const ciudad = opciones.city?.trim() || null;
+  const q = ciudad ? `?${new URLSearchParams({ city: ciudad })}` : '';
+  let portada: Portada;
+  try {
+    const home = await leer<RespuestaHome>(`/discovery/home${q}`);
+    portada = await conPrimerMes(portadaDeHome(home, { ahora, ciudad }), ciudad);
+  } catch (e) {
+    if (!esNoEncontrado(e)) throw e;
+    portada = await deCartelera(ciudad, ahora);
+  }
+  return { portada: await conGiraGrande(portada, ahora), ciudad, ahora };
 }

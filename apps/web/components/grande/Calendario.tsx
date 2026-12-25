@@ -1,139 +1,267 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { dinero } from '@/lib/inicio/fechas';
-import type { Calendario as Datos } from '@/lib/tienda/grande';
-import { Seccion } from './comunes';
-import s from './grande.module.scss';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
+import { dinero, partesFecha } from '@/lib/inicio/fechas';
+import {
+  diasDeApi,
+  type DatosCalendario,
+  type DiaApi,
+  type DiaCalendario,
+  type FilaCalendario,
+} from '@/lib/tienda/portada';
+import { Foto } from './Foto';
+import { Chevron } from './iconos';
+import { categoriaDe } from './nombres';
 
 const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
-const NOMBRES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const CUANTOS = 5;
 
 const claveDe = (mes: string, dia: number) => `${mes}-${String(dia).padStart(2, '0')}`;
 
-/** Calendario de los próximos meses: cada día con eventos dice cuántos y abre su lista. */
-export function Calendario({ datos }: { datos: Datos }) {
-  const [mes, setMes] = useState(0);
-  const primerDia = () => Object.keys(datos.porDia).sort()[0] ?? '';
-  const [elegido, setElegido] = useState(primerDia);
-  const actual = datos.meses[mes]!;
+function fechaLarga(clave: string): string {
+  const p = partesFecha(new Date(`${clave}T18:00:00Z`));
+  return `${p.diaSemLargo} ${p.dia} de ${p.mesLargo.toLocaleLowerCase('es-MX')}`;
+}
 
-  const irA = (i: number) => {
-    setMes(i);
-    const clave = datos.meses[i]!.clave;
-    const conEventos = Object.keys(datos.porDia)
-      .filter((k) => k.startsWith(clave))
-      .sort()[0];
-    if (conEventos) setElegido(conEventos);
+/** El primer día con funciones de un mes, de hoy en adelante. */
+function primerDia(porDia: Record<string, DiaCalendario>, mes: string, hoy: string): string {
+  const dias = Object.keys(porDia)
+    .filter((k) => k.startsWith(mes) && k >= hoy)
+    .sort();
+  return dias[0] ?? `${mes}-01`;
+}
+
+function Fila({ e }: { e: FilaCalendario }) {
+  return (
+    <Link href={e.href} prefetch={false}>
+      <Foto foto={e.foto} titulo={e.titulo} sizes="64px" ancho={140} />
+      <div>
+        <h4>{e.titulo}</h4>
+        <p>{e.lugar}</p>
+      </div>
+      <span className="h">{e.hora}</span>
+    </Link>
+  );
+}
+
+export function Calendario({
+  datos,
+  ciudad,
+  categorias,
+}: {
+  datos: DatosCalendario;
+  ciudad: string | null;
+  categorias: string[];
+}) {
+  const [indice, setIndice] = useState(0);
+  const [porDia, setPorDia] = useState(datos.porDia);
+  const [pedidos, setPedidos] = useState<string[]>([datos.meses[0]?.clave ?? '']);
+  const [fallo, setFallo] = useState(false);
+  const [dia, setDia] = useState(() =>
+    primerDia(datos.porDia, datos.meses[0]?.clave ?? '', datos.hoy)
+  );
+  const [todos, setTodos] = useState(false);
+  const mes = datos.meses[indice]!;
+  const falta = datos.remoto && !pedidos.includes(mes.clave);
+
+  // Los meses siguientes se piden al llegar a ellos.
+  useEffect(() => {
+    if (!falta) return;
+    let vigente = true;
+    const q = new URLSearchParams({ month: mes.clave, ...(ciudad ? { city: ciudad } : {}) });
+    api<DiaApi[]>(`/discovery/calendar?${q}`)
+      .then((r) => {
+        if (!vigente) return;
+        const nuevos = diasDeApi(r);
+        setFallo(false);
+        setPorDia((antes) => ({ ...antes, ...nuevos }));
+        setPedidos((antes) => [...antes, mes.clave]);
+        setDia(primerDia(nuevos, mes.clave, datos.hoy));
+      })
+      .catch(() => vigente && setFallo(true));
+    return () => {
+      vigente = false;
+    };
+  }, [falta, mes.clave, ciudad, datos.hoy]);
+
+  const cambiar = (d: number) => {
+    const i = Math.max(0, Math.min(datos.meses.length - 1, indice + d));
+    setIndice(i);
+    setTodos(false);
+    setFallo(false);
+    setDia(primerDia(porDia, datos.meses[i]!.clave, datos.hoy));
   };
 
-  const info = datos.porDia[elegido];
-  const [a = 0, m = 1, d = 1] = elegido.split('-').map(Number);
-  const tituloDia = new Intl.DateTimeFormat('es-MX', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(a, m - 1, d, 12)));
+  const elegido = porDia[dia];
+  const lista = elegido?.eventos ?? [];
+  const visibles = lista.slice(0, todos ? lista.length : CUANTOS);
+  const vistos = new Set(lista.map((e) => e.titulo));
+  const siguientes: { clave: string; e: FilaCalendario }[] = [];
+  for (const clave of Object.keys(porDia)
+    .filter((k) => k > dia && k.startsWith(mes.clave))
+    .sort()) {
+    for (const e of porDia[clave]!.eventos) {
+      if (siguientes.length >= Math.max(0, CUANTOS - visibles.length)) break;
+      if (vistos.has(e.titulo)) continue;
+      vistos.add(e.titulo);
+      siguientes.push({ clave, e });
+    }
+  }
+  const total = elegido?.total ?? 0;
 
   return (
-    <Seccion
-      id="calendario"
-      titulo="Calendario"
-      sub="Elige un día y mira qué hay."
-      extra={
-        <div className={s.meses}>
-          <button
-            type="button"
-            className={s.redondo}
-            aria-label="Mes anterior"
-            disabled={mes === 0}
-            onClick={() => irA(mes - 1)}
-          >
-            ‹
-          </button>
-          <p aria-live="polite">{actual.nombre}</p>
-          <button
-            type="button"
-            className={s.redondo}
-            aria-label="Mes siguiente"
-            disabled={mes >= datos.meses.length - 1}
-            onClick={() => irA(mes + 1)}
-          >
-            ›
-          </button>
+    <section className="marfil" id="calendario" aria-labelledby="calendario-t">
+      <div className="w">
+        <div className="sec-hd">
+          <div>
+            <h2 id="calendario-t">Calendario</h2>
+            <p>Elige un día y mira qué hay {ciudad ? `en ${ciudad}` : 'en todo el país'}.</p>
+          </div>
+          <div className="mes-nav">
+            <button
+              type="button"
+              aria-label="Mes anterior"
+              disabled={indice === 0}
+              onClick={() => cambiar(-1)}
+            >
+              <Chevron sentido={-1} />
+            </button>
+            <strong aria-live="polite">{mes.nombre}</strong>
+            <button
+              type="button"
+              aria-label="Mes siguiente"
+              disabled={indice === datos.meses.length - 1}
+              onClick={() => cambiar(1)}
+            >
+              <Chevron sentido={1} />
+            </button>
+          </div>
         </div>
-      }
-    >
-      <div className={s.calendario}>
-        <div className={s.rejilla}>
-          {DIAS_SEMANA.map((n) => (
-            <span key={n} className={s.diaSem} aria-hidden="true">
-              {n}
-            </span>
-          ))}
-          {Array.from({ length: actual.huecos }, (_, i) => (
-            <span key={`h${i}`} aria-hidden="true" />
-          ))}
-          {Array.from({ length: actual.dias }, (_, i) => {
-            const dia = i + 1;
-            const clave = claveDe(actual.clave, dia);
-            const hay = datos.porDia[clave];
-            const semana = NOMBRES[(actual.huecos + i) % 7];
-            if (!hay) {
-              return (
-                <span
-                  key={clave}
-                  className={s.diaVacio}
-                  data-hoy={clave === datos.hoy || undefined}
-                >
-                  {dia}
+        <div className="cal">
+          <div className="cal-izq">
+            <div
+              className={falta && !fallo ? 'cal-rej cargando' : 'cal-rej'}
+              aria-busy={falta && !fallo}
+            >
+              {DIAS_SEMANA.map((d) => (
+                <span key={d} className="dsem">
+                  {d}
                 </span>
-              );
-            }
-            return (
-              <button
-                key={clave}
-                type="button"
-                className={s.dia}
-                aria-pressed={clave === elegido}
-                data-hoy={clave === datos.hoy || undefined}
-                aria-label={`${semana} ${dia}: ${hay.total} ${hay.total === 1 ? 'evento' : 'eventos'}`}
-                onClick={() => setElegido(clave)}
-              >
-                {dia}
-                <small aria-hidden="true">{hay.total}</small>
-              </button>
-            );
-          })}
-        </div>
-        <div className={s.diaLista}>
-          <h3 aria-live="polite">{tituloDia}</h3>
-          {info ? (
-            <ul>
-              {info.eventos.map((e) => (
-                <li key={e.id}>
-                  <Link href={e.href} className={s.diaFila}>
-                    <span>
-                      <b>{e.titulo}</b>
-                      <span>
-                        {e.hora} h · {e.lugar}
-                      </span>
-                    </span>
-                    <span className={e.agotado ? s.agotado : s.precio}>
-                      {e.agotado ? 'Agotado' : e.precio !== null ? dinero(e.precio, e.moneda) : ''}
-                    </span>
-                  </Link>
+              ))}
+              {Array.from({ length: mes.huecos }, (_, i) => (
+                <span key={`h${i}`} />
+              ))}
+              {Array.from({ length: mes.dias }, (_, i) => {
+                const k = claveDe(mes.clave, i + 1);
+                const info = k >= datos.hoy ? porDia[k] : undefined;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={k === dia}
+                    disabled={!info?.total}
+                    aria-label={`${fechaLarga(k)}: ${info?.total ?? 0} funciones`}
+                    onClick={() => {
+                      setDia(k);
+                      setTodos(false);
+                    }}
+                  >
+                    <b>{i + 1}</b>
+                    {info?.total ? (
+                      <>
+                        <span className="pts">
+                          {Array.from({ length: Math.min(3, info.total) }, (_, j) => (
+                            <i key={j} />
+                          ))}
+                        </span>
+                        <span className="noms">
+                          <span className="cats-d">
+                            {info.categorias.slice(0, 5).map((c) => (
+                              <i key={c} className={`d-${categoriaDe(c).clase}`} />
+                            ))}
+                          </span>
+                          <em>
+                            {info.total} {info.total === 1 ? 'evento' : 'eventos'}
+                          </em>
+                        </span>
+                      </>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            <ul className="cal-leyenda" aria-label="Colores por categoría">
+              {categorias.map((c) => (
+                <li key={c}>
+                  <i className={`d-${categoriaDe(c).clase}`} />
+                  {categoriaDe(c).nombre}
                 </li>
               ))}
             </ul>
-          ) : null}
-          {info && info.total > info.eventos.length ? (
-            <p className={s.sub}>Hay {info.total - info.eventos.length} más ese día.</p>
-          ) : null}
+          </div>
+          <div className="cal-dia" aria-live="polite">
+            <h3>{fechaLarga(dia)}</h3>
+            {fallo ? (
+              <p className="cargando-dia">
+                No pudimos cargar este mes. Cambia de mes para reintentar.
+              </p>
+            ) : falta ? (
+              <p className="cargando-dia">Cargando el mes…</p>
+            ) : (
+              <>
+                <p>
+                  {total} {total === 1 ? 'función' : 'funciones'}
+                </p>
+                <ul>
+                  {visibles.length ? (
+                    visibles.map((e) => (
+                      <li key={e.id}>
+                        <Fila e={e} />
+                      </li>
+                    ))
+                  ) : (
+                    <li>
+                      <p style={{ padding: '1rem 0' }}>Sin funciones este día.</p>
+                    </li>
+                  )}
+                </ul>
+                {lista.length > visibles.length ? (
+                  <div className="mas">
+                    <button type="button" onClick={() => setTodos(true)}>
+                      Ver las {lista.length} funciones
+                    </button>
+                  </div>
+                ) : null}
+                {siguientes.length ? (
+                  <div className="cal-sig">
+                    <h4 className="tit">Más adelante este mes</h4>
+                    <ul>
+                      {siguientes.map(({ clave, e }) => (
+                        <li key={e.id}>
+                          <Link href={e.href} prefetch={false}>
+                            <Foto foto={e.foto} titulo={e.titulo} sizes="64px" ancho={140} />
+                            <div>
+                              <h4>{e.titulo}</h4>
+                              <p>
+                                {fechaLarga(clave)} · {e.lugar}
+                              </p>
+                            </div>
+                            {e.precio !== null ? (
+                              <span className="h">{dinero(e.precio, e.moneda)}</span>
+                            ) : null}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </div>
         </div>
       </div>
-    </Seccion>
+    </section>
   );
 }

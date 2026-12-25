@@ -13,6 +13,7 @@ import '@boletera/ui/src/styles/theme.scss';
 import './globals.css';
 import { blackTicketFontVars } from './fonts';
 import { TrackingBootstrap } from '@/lib/tracking';
+import { tiendaGrande } from '@/lib/tienda/interruptor';
 import { RegistroErrores } from '@/components/RegistroErrores';
 
 // Next 16 pide el color de la barra del navegador en `viewport`, no en `metadata` (avisaba en cada página).
@@ -48,7 +49,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [tenant, origin] = await Promise.all([fetchTenantCurrent(), getSiteOrigin()]);
+  const [tenant, origin, grande] = await Promise.all([
+    fetchTenantCurrent(),
+    getSiteOrigin(),
+    tiendaGrande(),
+  ]);
   const brand = {
     name: tenant.name,
     logoUrl: tenant.theme?.logoUrl ?? null,
@@ -66,6 +71,8 @@ export default async function RootLayout({
     <html
       lang="es"
       data-theme="light"
+      // La tienda en grande va siempre oscura hasta que Adam apruebe la clara.
+      data-bt-tema={grande ? 'oscuro' : undefined}
       // Next 16 avisa en consola si hay scroll-behavior suave y falta este atributo (cambia el desplazamiento al navegar).
       data-scroll-behavior="smooth"
       suppressHydrationWarning
@@ -87,7 +94,7 @@ export default async function RootLayout({
             <TrackingBootstrap />
             <RegistroErrores />
             <div className="app-shell__content">{children}</div>
-            <SiteFooter />
+            <SiteFooter grande={grande} />
           </BlackTicketRoot>
         </TenantBrandProvider>
       </body>

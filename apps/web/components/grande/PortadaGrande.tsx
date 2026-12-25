@@ -1,53 +1,103 @@
-import { CarteleraTienda } from '@/components/tienda/CarteleraTienda';
-import { EncabezadoTienda, PieTienda } from '@/components/tienda/EncabezadoTienda';
-import { Escenario, Recinto, SinEventos } from '@/components/tienda/PortadaTienda';
-import tienda from '@/components/tienda/tienda6.module.scss';
-import { destacadoDe } from '@/lib/inicio/datos';
-import { ETIQUETA_CATEGORIA } from '@/lib/inicio/textos';
-import {
-  artistasEnCartelera,
-  calendarioDe,
-  candidatosDePortada,
-  ciudadesConEventos,
-  claveFoto,
-  conFotoPrimero,
-  conFotoUnica,
-  crearRegistro,
-  esDeEsteFin,
-  facetasVigentes,
-  fotoArtista,
-  girasDeArtistas,
-  girasDeSeries,
-  masComprados,
-  porCategoria,
-  recintosConEventos,
-  semanaCerca,
-  ultimosLugares,
-  vistaDe,
-} from '@/lib/tienda/grande';
+import { claveDia, partesFecha } from '@/lib/inicio/fechas';
 import type { DatosGrande } from '@/lib/tienda/grande-cargar';
-import { Artistas, Giras } from './Artistas';
-import { CompraConCalma } from './Ayuda';
-import { BuscadorPortada, type Atajo } from './BuscadorPortada';
+import type { Destacada, Portada, Tarjeta } from '@/lib/tienda/portada';
+import { Barra, type CategoriaBarra } from './Barra';
+import { Buscador, type OpcionFecha } from './Buscador';
 import { Calendario } from './Calendario';
-import { Categorias } from './Categorias';
-import { Coleccion, UltimosLugares } from './Colecciones';
-import { HeroSigue } from './HeroSigue';
-import { Ciudades, Recintos, fotoRecinto } from './Lugares';
-import { PieGrande } from './PieGrande';
-import { Ranking } from './Ranking';
+import { Heroe, type Diapositiva } from './Heroe';
+import type { NombreIcono } from './iconos';
+import { categoriaDe } from './nombres';
+import { Pie } from './Pie';
+import { columnasDePie } from './pie-columnas';
+import { Preventas } from './Preventas';
+import { RaizGrande } from './RaizGrande';
+import {
+  App,
+  Artistas,
+  Ayuda,
+  Categorias,
+  Ciudades,
+  Familia,
+  Giras,
+  MasComprados,
+  Recintos,
+  Teatro,
+  Ultimos,
+} from './Secciones';
 import { Semana } from './Semana';
 
-/** Con pocos eventos la tienda enseña todo junto; las secciones «en grande» solo tienen sentido con cartelera grande. */
-const GRANDE = 12;
+function diapositiva(d: Destacada): Diapositiva {
+  const cat = categoriaDe(d.clave);
+  const titulo = [d.titulo.primero, d.titulo.grande].filter(Boolean).join(' ');
+  return {
+    id: d.id,
+    href: d.href,
+    hrefFechas: `/events/${d.slug}#fechas`,
+    titulo,
+    linea: d.titulo.sub || d.genero,
+    kicker: d.preventa ? `${cat.uno} · preventa` : cat.uno,
+    icono: cat.icono,
+    fechas: d.cuando,
+    lugar: d.lugar,
+    corto: [cat.uno, d.fecha.dia + ' ' + d.fecha.mes].join(' · '),
+    precio: d.precio,
+    moneda: d.moneda,
+    preventa: d.preventa,
+    agotado: d.agotado,
+    muestra: d.muestra,
+    foto: d.foto,
+    focoWeb: d.focoWeb,
+    focoTel: d.focoPhone,
+  };
+}
 
-// El API todavía no resume el mes por día ni dice «quedan pocos» en la lista (SPEC-DELTA): escondidas hasta entonces.
-const CON_CALENDARIO = false;
-const CON_ULTIMOS = false;
+/** Las opciones de «Fecha» del buscador, con los días de México. */
+function opcionesDeFecha(ahora: Date): OpcionFecha[] {
+  const hoy = claveDia(ahora);
+  const [a = 0, m = 1, d = 1] = hoy.split('-').map(Number);
+  const dia = (mas: number) => new Date(Date.UTC(a, m - 1, d + mas)).toISOString().slice(0, 10);
+  const semana = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+  const sabado = semana === 0 ? -1 : 6 - semana;
+  const meses = [1, 2, 3].map((k) => {
+    const primero = new Date(Date.UTC(a, m - 1 + k, 1, 18));
+    const p = partesFecha(primero);
+    const clave = primero.toISOString().slice(0, 7);
+    const ultimo = new Date(Date.UTC(a, m + k, 0)).toISOString().slice(0, 10);
+    return { valor: clave, texto: `${p.mesLargo} ${p.anio}`, desde: `${clave}-01`, hasta: ultimo };
+  });
+  return [
+    {
+      valor: 'finde',
+      texto: 'Este fin de semana',
+      desde: dia(Math.max(0, sabado)),
+      hasta: dia(sabado + 1),
+    },
+    { valor: 'semana', texto: 'Esta semana', desde: hoy, hasta: dia(6) },
+    ...meses,
+  ];
+}
 
-const etiqueta = (clave: string) => ETIQUETA_CATEGORIA[clave] ?? ETIQUETA_CATEGORIA.OTHER!;
+function categoriasDeBarra(p: Portada): CategoriaBarra[] {
+  const de = new Map<string, Tarjeta>(p.muestrario.map((t) => [t.clave, t]));
+  return p.categorias.map((c) => {
+    const t = de.get(c.clave);
+    return {
+      clave: c.clave,
+      generos: c.generos,
+      destacado: t
+        ? {
+            href: t.href,
+            titulo: t.titulo,
+            linea: [t.cuando, t.recinto].filter(Boolean).join(' · '),
+            muestra: t.muestra,
+            foto: t.foto,
+          }
+        : null,
+    };
+  });
+}
 
-/** Portada de la tienda «en grande»: cada sección sale solo si hay datos reales que la llenen. */
+/** Portada de la tienda «en grande»: cada sección sale solo si hay datos que la llenen. */
 export function PortadaGrande({
   datos,
   cuentaEliminada,
@@ -55,179 +105,102 @@ export function PortadaGrande({
   datos: DatosGrande;
   cuentaEliminada: boolean;
 }) {
-  const { base, unicos, funciones, ahora } = datos;
-  const aviso = cuentaEliminada ? (
-    <p className={tienda.w} role="status" style={{ paddingTop: 96 }}>
-      Tu cuenta se eliminó.
-    </p>
-  ) : null;
-
-  if (base.resultados || base.estado !== 'ok' || unicos.length === 0) {
-    return (
-      <>
-        <EncabezadoTienda variante={base.resultados ? 'solido' : 'escenario'} />
-        <main data-grande id="contenido" tabIndex={-1} className={tienda.main}>
-          {aviso}
-          {base.resultados ? (
-            <CarteleraTienda
-              titulo={base.resultados.titulo}
-              eventos={base.resultados.eventos}
-              vacio={
-                base.estado === 'error'
-                  ? 'No pudimos buscar ahora. Intenta de nuevo.'
-                  : 'Sin resultados.'
-              }
-              h1
-            />
-          ) : (
-            <SinEventos error={base.estado === 'error'} />
-          )}
-        </main>
-        <PieTienda />
-      </>
-    );
-  }
-
-  const grande = unicos.length > GRANDE;
-  // La foto grande: primero el arte donde se ve a alguien; después, por fecha.
-  const candidatos = candidatosDePortada(unicos);
-  const principalEv = candidatos[0]!;
-  const principal = destacadoDe(principalEv, ahora);
-  const registro = crearRegistro();
-  registro.tomar(principal.foto, principal.id);
-
-  const categorias = base.navCategorias.map((c) => ({ href: c.href, etiqueta: c.etiqueta }));
-
-  if (!grande) {
-    const resto = base.cartelera.filter((c) => c.id !== principal.id);
-    return (
-      <>
-        <EncabezadoTienda variante="escenario" categorias={categorias} />
-        <main data-grande id="contenido" tabIndex={-1} className={tienda.main}>
-          {aviso}
-          <Escenario d={principal} varios={resto.length > 0} />
-          {resto.length > 0 ? (
-            <CarteleraTienda titulo="Cartelera" eventos={conFotoUnica(resto, registro)} vacio="" />
-          ) : base.recinto ? (
-            <Recinto banda={base.recinto} d={principal} ahoraIso={base.ahoraIso} />
-          ) : null}
-          <CompraConCalma />
-        </main>
-        <PieTienda />
-      </>
-    );
-  }
-
-  const sigue = conFotoUnica(
-    candidatos.slice(1, 5).map((e) => vistaDe(e, ahora)),
-    registro
-  );
-  const semana = semanaCerca(unicos, ahora, 24);
-  if (semana && semana.eventos[0]?.id === principal.id && semana.eventos.length > 1) {
-    // El destacado grande de la semana no repite el de la portada.
-    [semana.eventos[0], semana.eventos[1]] = [semana.eventos[1]!, semana.eventos[0]!];
-  }
-  if (semana) semana.eventos = conFotoUnica(semana.eventos, registro);
-  const rankingCrudo = masComprados(datos.tendencias, funciones, ahora);
-  const ranking = rankingCrudo ? conFotoUnica(rankingCrudo, registro) : null;
-  const calendario = CON_CALENDARIO ? calendarioDe(funciones, ahora, datos.completo) : null;
-  // Conteos de funciones por venir (el API cuenta también las pasadas). Si la cartelera no vino completa, sin número.
-  const vigentesPorTipo = facetasVigentes(unicos);
-  const ciudades = base.ciudad ? null : ciudadesConEventos(vigentesPorTipo);
-  // Las fotos se reparten en el orden de la página: cada sección toma las que nadie usó antes.
-  const recintos =
-    recintosConEventos(datos.recintos)?.map((r) => ({
-      ...r,
-      foto: registro.tomar(fotoRecinto(r), `recinto:${r.id}`),
-    })) ?? null;
-  // Artistas en círculos solo si a la mayoría le queda foto propia: un muro de iniciales no dice nada. Sin ella quedan
-  // las giras, con sus fechas y ciudades; con ella, las giras traen a los demás.
-  const enCartelera = artistasEnCartelera(datos.artistas) ?? [];
-  const conFoto = new Set(
-    enCartelera.flatMap((a) => {
-      const foto = fotoArtista(a);
-      return registro.libre(foto, `artista:${a.slug}`) ? [claveFoto(foto)] : [];
-    })
-  );
-  const artistas =
-    enCartelera.length > 0 && conFoto.size * 2 >= enCartelera.length
-      ? enCartelera.map((a) => ({
-          ...a,
-          foto: registro.tomar(fotoArtista(a), `artista:${a.slug}`),
-        }))
-      : null;
-  const enGira =
-    girasDeArtistas(datos.artistas, { max: artistas ? 30 : 9 }) ?? girasDeSeries(funciones, ahora);
-  const otras = enGira?.filter((g) => !artistas?.some((a) => a.slug === g.clave)).slice(0, 9) ?? [];
-  const giras =
-    otras.length >= 2
-      ? otras.map((g) => ({ ...g, foto: registro.tomar(g.foto, `artista:${g.clave}`) }))
-      : null;
-
-  // Una fila completa en escritorio: seis carteles o cuatro tarjetas anchas.
-  const coleccion = (categoria: string[], minimo: number, max: number) => {
-    const lista = porCategoria(unicos, categoria, ahora, { minimo, max: 30 });
-    return lista ? conFotoUnica(conFotoPrimero(lista, registro).slice(0, max), registro) : null;
-  };
-  const teatro = coleccion(['THEATER'], 4, 6);
-  const familia = coleccion(['FAMILY'], 3, 4);
-  const ultimosCrudos = CON_ULTIMOS ? ultimosLugares(unicos, ahora, { max: 6 }) : null;
-  const ultimos = ultimosCrudos ? conFotoUnica(ultimosCrudos, registro) : null;
-
-  const finde = funciones.some((e) => esDeEsteFin(e.startsAt, e.timezone ?? null, ahora));
-  const atajos: Atajo[] = [
-    ...(finde ? [{ href: '/buscar?q=este+fin+de+semana', texto: 'Este fin de semana' }] : []),
-    ...(ultimos ? [{ href: '#ultimos', texto: 'Últimos lugares' }] : []),
-    ...(familia ? [{ href: '#familia', texto: 'Para niños' }] : []),
-    ...(giras ? [{ href: '#giras', texto: 'Varias fechas' }] : []),
-    ...(calendario ? [{ href: '#calendario', texto: 'Calendario' }] : []),
-  ];
+  const { portada: p, ciudad, ahora } = datos;
+  const fechas = opcionesDeFecha(ahora);
+  const giras = Boolean(p.destacada) || p.giras.length > 0;
+  const secciones = [
+    p.categorias.length > 0 && 'categorias',
+    p.semana && 'semana',
+    p.preventas.length > 0 && 'preventas',
+    p.calendario && 'calendario',
+    p.recintos.length > 0 && 'recintos',
+    giras && 'giras',
+    p.familia.length > 0 && 'familia',
+    p.ultimos.length > 0 && 'ultimos',
+  ].filter((x): x is string => Boolean(x));
+  const hay = (id: string) => secciones.includes(id);
+  const atajos = (
+    [
+      ['semana', 'Esta semana', 'reloj'],
+      ['preventas', 'Preventas abiertas', 'campana'],
+      ['ultimos', 'Últimos lugares', 'boleto'],
+      ['familia', 'Para niños', 'globo'],
+      ['recintos', 'Planos 3D', 'cubo'],
+      ['giras', 'Giras', 'nota'],
+    ] as [string, string, NombreIcono][]
+  )
+    .filter(([id]) => hay(id))
+    .map(([id, texto, icono]) => ({ id, texto, icono }));
+  const muestra = p.muestrario.some((t) => t.muestra) || p.hero.some((h) => h.muestra);
 
   return (
-    <>
-      <EncabezadoTienda variante="escenario" categorias={categorias} />
-      <main data-grande id="contenido" tabIndex={-1} className={tienda.main}>
-        {aviso}
-        <Escenario d={principal} varios sigue={<HeroSigue lista={sigue} />} />
-        <BuscadorPortada
-          ciudades={base.ciudades.map((c) => c.nombre)}
-          categorias={vigentesPorTipo.categories.map((c) => ({
-            clave: c.key,
-            etiqueta: etiqueta(c.key),
-          }))}
-          ciudad={base.ciudad}
+    <RaizGrande pagina="portada">
+      <Barra
+        pagina="portada"
+        categorias={categoriasDeBarra(p)}
+        ciudades={p.ciudades.map((c) => ({ nombre: c.nombre, cuenta: c.cuenta }))}
+        ciudad={p.ciudadPropia}
+        secciones={secciones}
+      />
+      <main data-grande id="contenido" tabIndex={-1}>
+        {cuentaEliminada ? (
+          <p
+            className="w"
+            role="status"
+            style={{ paddingTop: 140, position: 'relative', zIndex: 5 }}
+          >
+            Tu cuenta se eliminó.
+          </p>
+        ) : null}
+        {p.hero.length ? (
+          <Heroe diapositivas={p.hero.map(diapositiva)} />
+        ) : (
+          <section className="w" style={{ paddingTop: 160 }}>
+            <h1>Pronto habrá eventos</h1>
+            <p>Todavía no hay funciones a la venta.</p>
+          </section>
+        )}
+        <Buscador
+          ciudades={p.ciudades.map((c) => c.nombre)}
+          ciudad={p.ciudadPropia}
+          fechas={fechas}
+          categorias={p.categorias.map((c) => c.clave)}
           atajos={atajos}
         />
-        {base.ciudad ? null : <Categorias facetas={vigentesPorTipo} conteos={datos.completo} />}
-        {semana ? <Semana datos={semana} /> : null}
-        {ranking ? <Ranking lista={ranking} /> : null}
-        {calendario ? <Calendario datos={calendario} /> : null}
-        {ciudades ? <Ciudades lista={ciudades} conteos={datos.completo} /> : null}
-        {recintos ? <Recintos lista={recintos} /> : null}
-        {artistas ? <Artistas lista={artistas} /> : null}
-        {giras ? <Giras lista={giras} /> : null}
-        {teatro ? (
-          <Coleccion id="teatro" titulo="En el teatro" href="/categoria/THEATER" lista={teatro} />
+        {p.categorias.length ? <Categorias lista={p.categorias} /> : null}
+        {p.semana ? (
+          <Semana key={p.semana.ciudad} datos={p.semana} ahora={ahora.toISOString()} />
         ) : null}
-        {familia ? (
-          <Coleccion
-            id="familia"
-            titulo="Para toda la familia"
-            href="/categoria/FAMILY"
-            lista={familia}
-            forma="ancha"
+        {p.masComprados.length ? <MasComprados lista={p.masComprados} /> : null}
+        {p.preventas.length ? <Preventas lista={p.preventas} ahora={ahora.toISOString()} /> : null}
+        {p.calendario ? (
+          <Calendario
+            key={ciudad ?? 'todo'}
+            datos={p.calendario}
+            ciudad={ciudad}
+            categorias={p.categorias.map((c) => c.clave)}
           />
         ) : null}
-        {ultimos ? <UltimosLugares lista={ultimos} /> : null}
-        <CompraConCalma />
+        {p.ciudades.length >= 2 ? <Ciudades lista={p.ciudades} propia={p.ciudadPropia} /> : null}
+        {p.recintos.length ? <Recintos lista={p.recintos} /> : null}
+        {p.artistas.length ? <Artistas lista={p.artistas} /> : null}
+        {giras ? <Giras destacada={p.destacada} otras={p.giras} /> : null}
+        {p.teatro.length ? <Teatro lista={p.teatro} /> : null}
+        {p.familia.length ? <Familia lista={p.familia} /> : null}
+        {p.ultimos.length ? <Ultimos lista={p.ultimos} /> : null}
+        {p.hero.length >= 2 ? <App eventos={p.hero} /> : null}
+        <Ayuda />
       </main>
-      <PieGrande
-        categorias={base.navCategorias.map((c) => ({ href: c.href, texto: c.etiqueta }))}
-        ciudades={(ciudades ?? []).slice(0, 8).map((c) => ({ href: c.href, texto: c.nombre }))}
-        recintos={(recintos ?? [])
-          .slice(0, 8)
-          .map((r) => ({ href: `/venues/${r.slug}`, texto: r.name }))}
+      <Pie
+        columnas={columnasDePie({
+          categorias: p.categorias,
+          ciudades: p.ciudades,
+          recintos: p.recintos,
+          finde: fechas[0],
+        })}
+        anio={Number(partesFecha(ahora).anio)}
+        muestra={muestra}
       />
-    </>
+    </RaizGrande>
   );
 }

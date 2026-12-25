@@ -101,7 +101,12 @@ test('portada → buscar → evento → fecha → zona → asiento → resumen, 
     });
   }
 
-  const caja = page.locator('[data-site-header] [role="search"] input');
+  // En el teléfono la barra trae la lupa y el campo se abre al tocarla.
+  const cabecera = page.locator('[data-site-header] [role="search"]');
+  const lupa = cabecera.getByRole('button', { name: 'Buscar' });
+  await esperarHidratado(lupa);
+  await lupa.tap();
+  const caja = cabecera.locator('input');
   await esperarHidratado(caja);
   await caja.tap();
   await caja.fill(destino!.titulo);

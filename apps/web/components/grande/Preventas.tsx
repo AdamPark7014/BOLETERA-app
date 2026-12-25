@@ -1,0 +1,80 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import type { Preventa } from '@/lib/tienda/portada';
+import { Foto } from './Foto';
+import { Ico } from './iconos';
+
+const dos = (n: number) => String(n).padStart(2, '0');
+
+function falta(hasta: string, ahora: number): [string, string][] {
+  const s = Math.max(0, Math.floor((Date.parse(hasta) - ahora) / 1000));
+  return [
+    [dos(Math.floor(s / 86_400)), 'días'],
+    [dos(Math.floor((s % 86_400) / 3600)), 'horas'],
+    [dos(Math.floor((s % 3600) / 60)), 'min'],
+    [dos(s % 60), 'seg'],
+  ];
+}
+
+/** Preventas con el reloj que cuenta a la apertura (o al cierre) que dice el API. */
+export function Preventas({ lista, ahora }: { lista: Preventa[]; ahora: string }) {
+  const [reloj, setReloj] = useState(() => Date.parse(ahora));
+
+  useEffect(() => {
+    const andar = () => setReloj(Date.now());
+    andar();
+    const t = window.setInterval(andar, 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  return (
+    <section className="preventas" id="preventas" aria-labelledby="preventas-t">
+      <div className="w">
+        <div className="sec-hd">
+          <div>
+            <h2 id="preventas-t">Preventas</h2>
+            <p>Cuando el reloj llega a cero, se abren los lugares.</p>
+          </div>
+        </div>
+        <div className="pre">
+          {lista.map((e) => (
+            <article key={e.id} className="pre-c hov">
+              <Foto
+                foto={e.foto}
+                titulo={e.titulo}
+                hue={e.hue}
+                sizes="(max-width: 699px) 100vw, (max-width: 1099px) 50vw, 25vw"
+              />
+              <div className="cuerpo">
+                {e.muestra ? (
+                  <span className="ejemplo" style={{ alignSelf: 'flex-start' }}>
+                    Ejemplo
+                  </span>
+                ) : null}
+                <h3>{e.titulo}</h3>
+                <p>
+                  {e.cuando} · {[e.recinto, e.ciudad].filter(Boolean).join(', ')}
+                </p>
+                <p>{e.abre ? 'La venta abre en' : 'La preventa cierra en'}</p>
+                <div className="regresiva" role="timer" aria-label="Tiempo que falta">
+                  {falta(e.hasta, reloj).map(([n, etiqueta]) => (
+                    <div key={etiqueta}>
+                      <b suppressHydrationWarning>{n}</b>
+                      <small>{etiqueta}</small>
+                    </div>
+                  ))}
+                </div>
+                <Link className="btn btn-linea" href={e.href} prefetch={false}>
+                  <Ico id="campana" />
+                  Ver preventa
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

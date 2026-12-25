@@ -1,125 +1,156 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { partesFecha } from '@/lib/inicio/fechas';
-import type { EventoVista, SemanaCerca } from '@/lib/tienda/grande';
-import { Carril, Insignia, Marco, Precio, Seccion, fechaCorta } from './comunes';
-import s from './grande.module.scss';
+import { dinero } from '@/lib/inicio/fechas';
+import { enFinDeSemana, type Portada } from '@/lib/tienda/portada';
+import { Foto } from './Foto';
+import { Ico } from './iconos';
 
-const MAXIMO = 8;
-
-/** «Esta semana»: filtro de ciudad y de día, un destacado grande y la lista a un lado. */
-export function Semana({ datos }: { datos: SemanaCerca }) {
-  const [ciudad, setCiudad] = useState('');
+/** «Esta semana cerca de ti»: ciudad y día arriba, un destacado de foto alta y la lista a un lado. */
+export function Semana({
+  datos,
+  ahora,
+}: {
+  datos: NonNullable<Portada['semana']>;
+  /** Momento del servidor: el fin de semana se calcula igual en los dos lados. */
+  ahora: string;
+}) {
+  const router = useRouter();
   const [dia, setDia] = useState('');
-  const lista = datos.eventos.filter(
-    (e) => (!ciudad || e.ciudad === ciudad) && (!dia || e.fecha.dia === dia)
+  const lista = datos.eventos.filter((e) =>
+    !dia ? true : dia === 'finde' ? enFinDeSemana(e.dia, new Date(ahora)) : e.dia === dia
   );
   const [primero, ...resto] = lista;
-  // Sin ubicación del aparato no se dice «cerca de ti»: la ciudad la nombra quien la elige.
-  const titulo = ciudad ? `Esta semana en ${ciudad}` : 'Esta semana';
+  const dias = [{ clave: '', etiqueta: 'Toda la semana' }, ...datos.dias];
+  const etiqueta = dias.find((d) => d.clave === dia)?.etiqueta ?? '';
 
   return (
-    <Seccion id="semana" titulo={titulo} ver={{ href: '/events', texto: 'Ver toda la cartelera' }}>
-      {datos.ciudades.length >= 1 ? (
-        <Carril etiqueta="Ciudad" className={s.chips}>
-          {[{ nombre: '', cuenta: datos.eventos.length }, ...datos.ciudades].map((c) => (
-            <li key={c.nombre || 'todas'}>
+    <section className="sec w" id="semana" aria-labelledby="semana-t">
+      <div className="sec-hd">
+        <div>
+          <h2 id="semana-t">Esta semana cerca de ti</h2>
+          <p aria-live="polite">
+            {etiqueta} en {datos.ciudad}: {lista.length}{' '}
+            {lista.length === 1 ? 'función' : 'funciones'}.
+          </p>
+        </div>
+        {datos.ciudades.length > 1 ? (
+          <div className="chips" role="group" aria-label="Ciudad">
+            {datos.ciudades.map((c) => (
               <button
+                key={c}
                 type="button"
-                className={s.chip}
-                aria-pressed={ciudad === c.nombre}
-                onClick={() => setCiudad(c.nombre)}
+                className="chip"
+                aria-pressed={c === datos.ciudad}
+                onClick={() => {
+                  setDia('');
+                  router.push(`/?city=${encodeURIComponent(c)}`, { scroll: false });
+                }}
               >
-                {c.nombre || 'Todas'}
+                {c === 'Ciudad de México' ? 'CDMX' : c}
               </button>
-            </li>
-          ))}
-        </Carril>
-      ) : null}
-      {datos.dias.length >= 2 ? (
-        <Carril etiqueta="Día" className={s.chips}>
-          {[{ clave: '', etiqueta: 'Toda la semana' }, ...datos.dias].map((d) => (
-            <li key={d.clave || 'todos'}>
-              <button
-                type="button"
-                className={s.chip}
-                aria-pressed={dia === d.clave}
-                onClick={() => setDia(d.clave)}
-              >
-                {d.etiqueta}
-              </button>
-            </li>
-          ))}
-        </Carril>
-      ) : null}
-      {primero ? (
-        <div className={s.semana}>
-          <Estelar v={primero} />
-          {resto.length ? (
-            <ul className={s.filas}>
-              {resto.slice(0, MAXIMO - 1).map((v) => (
-                <li key={v.id}>
-                  <FilaEvento v={v} />
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div className="pestanas" role="group" aria-label="Día">
+        {dias.map((d) => (
+          <button
+            key={d.clave || 'todos'}
+            type="button"
+            aria-pressed={d.clave === dia}
+            onClick={() => setDia(d.clave)}
+          >
+            {d.etiqueta}
+          </button>
+        ))}
+      </div>
+      <div className="semana">
+        {primero ? (
+          <>
+            <article className="estelar hov">
+              <Foto
+                foto={primero.foto}
+                titulo={primero.titulo}
+                hue={primero.hue}
+                sizes="(max-width: 1099px) 100vw, 40vw"
+                ancho={1100}
+              />
+              {primero.muestra ? (
+                <span
+                  className="ejemplo"
+                  style={{ alignSelf: 'flex-start', marginBottom: '.7rem' }}
+                >
+                  Ejemplo
+                </span>
+              ) : null}
+              <h3>{primero.titulo}</h3>
+              <div className="meta">
+                <span>
+                  <Ico id="cal" />
+                  {primero.diaSem} {primero.diaNum} {primero.mes} · {primero.hora} h
+                </span>
+                <span>
+                  <Ico id="pin" />
+                  {primero.recinto}
+                </span>
+              </div>
+              <div className="acciones">
+                <Link className="btn btn-oro btn-gr" href={primero.href} prefetch={false}>
+                  {primero.agotado
+                    ? 'Ver evento'
+                    : primero.precio !== null
+                      ? `Comprar desde ${dinero(primero.precio, primero.moneda)}`
+                      : 'Comprar boletos'}
+                </Link>
+              </div>
+            </article>
+            <ul className="lista">
+              {resto.slice(0, 12).map((e) => (
+                <li key={e.id}>
+                  <Link className="fila" href={e.href} prefetch={false}>
+                    <Foto
+                      foto={e.foto}
+                      titulo={e.titulo}
+                      hue={e.hue}
+                      sizes="100px"
+                      clase="mini"
+                      ancho={240}
+                    >
+                      <span className="fecha-b">
+                        <small>{e.diaSem}</small>
+                        <b>{e.diaNum}</b>
+                      </span>
+                    </Foto>
+                    <div>
+                      <h3>{e.titulo}</h3>
+                      <p>
+                        {e.recinto} · {e.hora} h
+                      </p>
+                    </div>
+                    <div className="precio">
+                      {e.agotado ? (
+                        <span>Agotado</span>
+                      ) : e.precio !== null ? (
+                        <span>
+                          desde <b>{dinero(e.precio, e.moneda)}</b>
+                        </span>
+                      ) : null}
+                      <Ico id="flecha" clase="ir" />
+                    </div>
+                  </Link>
                 </li>
               ))}
             </ul>
-          ) : null}
-        </div>
-      ) : (
-        <p className={s.vacio} role="status">
-          No hay eventos con ese filtro. Prueba con otro día o ciudad.
-        </p>
-      )}
-    </Seccion>
-  );
-}
-
-function Estelar({ v }: { v: EventoVista }) {
-  const p = partesFecha(v.fecha.iso, v.fecha.zona);
-  return (
-    <Link href={v.href} className={s.estelar}>
-      <Marco
-        foto={v.foto}
-        hue={v.tono.h}
-        variante="web"
-        sizes="(max-width: 760px) 100vw, 720px"
-        legado={{ ancho: 1280, alto: 800 }}
-        className={s.estelarPic}
-        sinFoto={<Insignia iso={v.fecha.iso} zona={v.fecha.zona} />}
-      />
-      <span className={s.estelarTx}>
-        <span className={s.kicker}>
-          {p.diaSem} {p.dia} {p.mes} · {p.hora} h
-        </span>
-        <b>{v.titulo}</b>
-        <span>{v.lugar}</span>
-        <Precio precio={v.precio} moneda={v.moneda} agotado={v.agotado} />
-      </span>
-    </Link>
-  );
-}
-
-function FilaEvento({ v }: { v: EventoVista }) {
-  return (
-    <Link href={v.href} className={s.fila}>
-      <Marco
-        foto={v.foto}
-        hue={v.tono.h}
-        variante="icon"
-        sizes="72px"
-        legado={{ ancho: 144, alto: 144 }}
-        className={s.mini}
-        sinFoto={<Insignia iso={v.fecha.iso} zona={v.fecha.zona} />}
-      />
-      <span className={s.filaTx}>
-        <b>{v.titulo}</b>
-        <span>
-          {v.fecha.esHoy ? 'Hoy' : fechaCorta(v)} · {v.fecha.hora} h · {v.recinto || v.ciudad}
-        </span>
-      </span>
-      <Precio precio={v.precio} moneda={v.moneda} agotado={v.agotado} />
-    </Link>
+          </>
+        ) : (
+          <p className="vacio">
+            Ese día no hay funciones en {datos.ciudad}. Prueba con toda la semana.
+          </p>
+        )}
+      </div>
+    </section>
   );
 }

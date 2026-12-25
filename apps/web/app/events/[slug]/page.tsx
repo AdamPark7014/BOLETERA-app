@@ -8,6 +8,7 @@ import { DateSwitcher } from './DateSwitcher';
 import { EventStage } from './EventStage';
 import type { ArtistaFicha } from './EventFicha';
 import { cargarFichaGrande } from '@/components/grande/ficha/cargar';
+import { CabezaGrande, PieGrande } from '@/components/grande/CabezaGrande';
 import { AbrirArriba } from './AbrirArriba';
 import { ScriptTema } from '@/components/tienda/ScriptTema';
 import { api } from '@/lib/api';
@@ -26,6 +27,8 @@ export const revalidate = 30;
 type EventDetail = {
   /** Precio final al comprador, cargos e IVA incluidos. */
   minPriceAllIn?: number;
+  /** Evento de muestra: no está a la venta. */
+  isSample?: boolean;
   id: string;
   slug: string;
   title: string;
@@ -202,7 +205,7 @@ export default async function EventPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <SiteHeader />
+      {grande ? <CabezaGrande ciudad={event.venue?.city} /> : <SiteHeader />}
       <AffiliateRefCapture refCode={ref} eventId={event.id} />
       <ScriptTema />
       <AbrirArriba />
@@ -250,6 +253,7 @@ export default async function EventPage({
           abrir3d={comprar === '1' && vista === '3d'}
         />
       </main>
+      {grande ? <PieGrande muestra={event.isSample} /> : null}
     </>
   );
 }
