@@ -94,6 +94,7 @@ function makePrisma() {
     },
     order: { count: jest.fn().mockResolvedValue(0) },
     ticket: { count: jest.fn().mockResolvedValue(0) },
+    eventSeatMap: { count: jest.fn().mockResolvedValue(0) },
     offer: { create: jest.fn().mockResolvedValue({}) },
     salePhase: { create: jest.fn().mockResolvedValue({}) },
     $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
@@ -146,6 +147,56 @@ describe('EventManagementService.updateEvent / duplicateEvent', () => {
     expect(tx.offer.create.mock.calls[0][0].data).toMatchObject({
       isAvailable: true,
       soldQuantity: 0,
+    });
+  });
+
+  // 25-12-2026: cambiar de recinto desde /edit dejaba la fecha a la venta con el plano y las butacas del recinto viejo.
+  describe('updateEvent no cambia el recinto de una fecha que ya tiene plano o lugares tomados', () => {
+    /** `lugares` es el estado de los boletos que ya no están libres. */
+    const intenta = async (lugares: string[], planos = 0, venueId = 'v2') => {
+      const { prisma } = makePrisma();
+      prisma.venue.findFirst.mockResolvedValue({ id: venueId });
+      prisma.eventSeatMap.count.mockResolvedValue(planos);
+      prisma.ticket.count.mockImplementation(
+        ({ where }: { where: { status: string | { notIn?: string[]; not?: string } } }) => {
+          const pide = where.status;
+          const cuenta = (status: string) =>
+            typeof pide === 'string'
+              ? status === pide
+              : !(pide.notIn ?? []).includes(status) && status !== pide.not;
+          return Promise.resolve(lugares.filter(cuenta).length);
+        }
+      );
+      const service = new EventManagementService(prisma as never, {} as never, {} as never);
+      const result = service.updateEvent('org1', 'ev1', { venueId });
+      return { prisma, result };
+    };
+
+    // El panel cambia por «Alguien más cambió esto» cualquier mensaje de más de 160 (admin/lib/errors.ts).
+    it.each([
+      ['con plano publicado', [], 1, /«Administrar fechas».*«Editar»/],
+      ['con un lugar bloqueado', ['BLOCKED'], 0, /«Administrar fechas».*«Editar»/],
+      ['con un lugar vendido', ['SOLD'], 0, /en las fechas/],
+      ['con un lugar apartado', ['HELD'], 0, /apartados, suéltalos o espera/],
+    ])('%s: 409 que se lee y dice qué hacer', async (_caso, lugares, planos, dice) => {
+      const { prisma, result } = await intenta(lugares as string[], planos as number);
+      const error = (await result.catch((e: unknown) => e)) as ConflictException;
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(error.message).toMatch(dice as RegExp);
+      expect(error.message.length).toBeLessThanOrEqual(160);
+      expect(prisma.event.update).not.toHaveBeenCalled();
+    });
+
+    it('sin plano y con todo libre sí se cambia', async () => {
+      const { prisma, result } = await intenta([], 0);
+      await result;
+      expect(prisma.event.update).toHaveBeenCalled();
+    });
+
+    it('guardar con el mismo recinto no se estorba', async () => {
+      const { prisma, result } = await intenta(['SOLD', 'BLOCKED'], 1, 'v1');
+      await result;
+      expect(prisma.event.update).toHaveBeenCalled();
     });
   });
 

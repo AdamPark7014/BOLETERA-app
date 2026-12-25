@@ -1207,10 +1207,24 @@ export class EventManagementService {
       if (orders > 0 || taken > 0) {
         throw new ConflictException(
           changesVenue
-            ? 'Ya hay compras para este evento: no se puede cambiar de recinto. Cancélalo y crea otra fecha.'
+            ? 'Hay boletos vendidos o apartados: el recinto no cambia. Si solo hay apartados, suéltalos o espera; si hay ventas, cancela y agrega otra en las fechas.'
             : changesZone && !moved
               ? 'Ya hay compras para este evento: no se cambia la zona de su hora, porque ya está impresa en los boletos.'
               : 'Ya hay compras para este evento. Usa «Reprogramar» para moverlo y avisar a los compradores.'
+        );
+      }
+    }
+
+    // El plano y las butacas son del recinto actual y aquí no se rehacen: con ellos, el cambio va por las fechas.
+    if (changesVenue) {
+      const [planos, apartados] = await Promise.all([
+        this.prisma.eventSeatMap.count({ where: { eventId } }),
+        this.prisma.ticket.count({ where: { eventId, status: { not: TicketStatus.AVAILABLE } } }),
+      ]);
+      if (planos > 0 || apartados > 0) {
+        throw new ConflictException(
+          'Esta fecha ya tiene plano o lugares bloqueados: el recinto no se cambia aquí. ' +
+            'Ve a las fechas («Administrar fechas» o «Agregar otra fecha») y pulsa «Editar».'
         );
       }
     }
