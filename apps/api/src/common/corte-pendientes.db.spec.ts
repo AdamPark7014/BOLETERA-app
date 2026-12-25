@@ -180,6 +180,157 @@ suite('Corte con ventas por revisar · contra Postgres', () => {
     await expect(s.caja.listPendingSales(s.org.id)).resolves.toEqual([]);
   });
 
+  /** Una orden de caja cobrada en efectivo, hecha en el turno que se diga. */
+  async function orden(
+    s: Awaited<ReturnType<typeof seed>>,
+    clientSaleId: string,
+    sessionId: string,
+    total = 250
+  ) {
+    await prisma.order.create({
+      data: {
+        organizationId: s.org.id,
+        eventId: s.event.id,
+        publicId: `ORD-${clientSaleId}`,
+        clientSaleId,
+        channel: 'TAQUILLA',
+        paymentMethod: 'CASH',
+        cashierId: s.turno.cashierId,
+        posOps: { sessionId },
+        buyerEmail: 'caja@example.com',
+        buyerName: 'Ana',
+        userId: s.user.id,
+        subtotal: total,
+        fees: 0,
+        taxAmount: 0,
+        commissionAmount: 0,
+        totalAmount: total,
+        status: 'COMPLETED',
+        expiresAt: new Date(Date.now() + 3_600_000),
+      },
+    });
+  }
+  const subir = (s: Awaited<ReturnType<typeof seed>>) =>
+    s.caja.syncOfflineTransactions(
+      s.terminal.id,
+      [
+        {
+          sessionId: s.turno.id,
+          clientSaleId: s.venta.clientSaleId,
+          checkoutData: { eventId: s.event.id, offerId: 'of', quantity: 1, paymentMethod: 'CASH' },
+        },
+      ] as never,
+      s.org.id
+    );
+  const YA_RESUELTA = {
+    synced: 0,
+    failed: 1,
+    failures: [expect.objectContaining({ code: 'SALE_ALREADY_RESOLVED' })],
+  };
+
+  it('lo que administración ya atendió no se registra aunque la caja lo vuelva a mandar', async () => {
+    const s = await seed();
+    await s.cerrar(PIN, 'No subió por falla de red');
+    await s.caja.attendPendingSale(s.org.id, s.venta.clientSaleId, 'admin-1', 'Se devolvió todo');
+    await expect(subir(s)).resolves.toMatchObject(YA_RESUELTA);
+    expect(await prisma.order.count({ where: { organizationId: s.org.id } })).toBe(0);
+  });
+
+  it('resolver en la caja pide PIN y motivo, queda anotado y la venta ya no se puede registrar', async () => {
+    const s = await seed();
+    const resolver = (managerPin?: string, motivo?: string) =>
+      s.caja.resolvePendingSale(
+        {
+          terminalId: s.terminal.id,
+          sessionId: s.turno.id,
+          clientSaleId: s.venta.clientSaleId,
+          total: s.venta.total,
+          forma: 'CASH',
+          managerPin,
+          motivo,
+        },
+        s.org.id,
+        s.turno.cashierId
+      );
+    await expect(resolver(undefined, 'Se devolvió el efectivo')).rejects.toMatchObject({
+      status: 403,
+    });
+    await expect(resolver(PIN, 'no')).rejects.toMatchObject({ status: 400 });
+    await expect(resolver(PIN, 'Se devolvió el efectivo')).resolves.toEqual({ ok: true });
+    await expect(resolver(PIN, 'Se devolvió el efectivo')).resolves.toEqual({ ok: true });
+    expect(
+      await prisma.auditEvent.findMany({
+        where: { organizationId: s.org.id, action: 'POS_PENDING_SALE_ATTENDED' },
+        select: { userId: true, entityId: true },
+      })
+    ).toEqual([{ userId: s.turno.cashierId, entityId: s.venta.clientSaleId }]);
+    await expect(subir(s)).resolves.toMatchObject(YA_RESUELTA);
+
+    await s.cerrar(undefined, undefined, []);
+    const [corte] = await s.caja.listZReports(s.org.id);
+    expect(corte).toMatchObject({ resueltas: { cuantas: 1, total: 250 } });
+  });
+
+  it('si el servidor sí tiene la venta no deja devolver el dinero', async () => {
+    const s = await seed();
+    await orden(s, s.venta.clientSaleId, s.turno.id);
+    await expect(
+      s.caja.resolvePendingSale(
+        {
+          terminalId: s.terminal.id,
+          clientSaleId: s.venta.clientSaleId,
+          managerPin: PIN,
+          motivo: 'Se devolvió el efectivo',
+        },
+        s.org.id,
+        s.turno.cashierId
+      )
+    ).rejects.toMatchObject({ status: 409, response: { code: 'SALE_REGISTERED' } });
+  });
+
+  it('la venta de un turno cerrado que sube después no infla el turno nuevo y queda en su corte', async () => {
+    const s = await seed();
+    await s.cerrar(PIN, 'No subió por falla de red');
+    const nuevo = await prisma.posCashierSession.create({
+      data: {
+        terminalId: s.terminal.id,
+        cashierId: s.turno.cashierId,
+        startedAt: new Date(Date.now() - 1000),
+      },
+    });
+    await orden(s, s.venta.clientSaleId, s.turno.id);
+    await orden(s, `${s.venta.clientSaleId}-hoy`, nuevo.id, 100);
+    await expect(s.caja.getSessionSummary(nuevo.id)).resolves.toMatchObject({
+      totalTransactions: 1,
+      cashSales: 100,
+    });
+    const [corte] = await s.caja.listZReports(s.org.id);
+    expect(corte).toMatchObject({
+      sessionId: s.turno.id,
+      registradasDespues: { cuantas: 1, efectivo: 250 },
+    });
+    // El corte archivado no lleva a quién se le vendió: lo lee cualquier cajero.
+    expect((corte!.report as { pendientes: object }).pendientes).not.toHaveProperty('ventas');
+  });
+
+  it('si la caja no pudo leer su lista, cerrar pide PIN y motivo y el corte lo dice', async () => {
+    const s = await seed();
+    const cerrar = (pin?: string) =>
+      s.caja.endCashierSession(
+        s.turno.id,
+        s.turno.cashierId,
+        0,
+        pin,
+        [],
+        'No abre la lista guardada',
+        true
+      );
+    await expect(cerrar()).rejects.toMatchObject({ status: 403 });
+    await expect(cerrar(PIN)).resolves.toMatchObject({
+      pendientes: { cuantas: 0, sinLeer: true },
+    });
+  });
+
   it('otra organización no la ve ni la puede atender', async () => {
     const s = await seed();
     const ajena = await seed();

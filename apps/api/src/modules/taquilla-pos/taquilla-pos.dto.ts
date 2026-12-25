@@ -99,6 +99,8 @@ export type EndSessionDto = {
   /** Ventas sin red que la caja aún no tiene registradas: piden PIN de gerente y `motivo`. */
   pendientes?: VentaPendiente[];
   motivo?: string;
+  /** La caja no pudo leer su lista: se cierra con PIN de gerente y motivo, y queda dicho. */
+  sinLeer?: boolean;
 };
 
 export type VoidOrderDto = {
@@ -175,4 +177,16 @@ export type HandoffDto = {
 export type AttendPendingDto = {
   organizationId?: string;
   nota?: string;
+};
+
+/** La caja devuelve el dinero o anula una venta sin red: `POST /taquilla/pendientes/resolver`. */
+export type ResolvePendingDto = {
+  terminalId: string;
+  clientSaleId: string;
+  managerPin?: string;
+  motivo?: string;
+  sessionId?: string;
+  total?: number;
+  forma?: string;
+  detalle?: string;
 };

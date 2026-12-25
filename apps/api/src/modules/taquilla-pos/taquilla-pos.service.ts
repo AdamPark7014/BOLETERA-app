@@ -32,6 +32,8 @@ import { devolucionDe } from '../../common/devolucion';
 import {
   CIERRE_CON_PENDIENTES,
   VENTA_ATENDIDA,
+  VENTA_PENDIENTE,
+  VENTA_YA_RESUELTA,
   ventasPendientes,
   type VentaPendiente,
 } from './pendientes';
@@ -54,6 +56,20 @@ export const POS_PENDING_STALE_MS = 10 * 60_000;
 /** Tope de fallos del PIN de gerente por organización y tiempo de bloqueo. */
 const PIN_MAX_FAILS = 5;
 const PIN_LOCK_MS = 15 * 60 * 1000;
+
+/** El turno de caja en que se hizo la venta, si la orden lo guarda. */
+function turnoDeLaOrden(order: { posOps?: unknown }): string | undefined {
+  const sessionId = (order.posOps as { sessionId?: unknown } | null | undefined)?.sessionId;
+  return typeof sessionId === 'string' && sessionId ? sessionId : undefined;
+}
+
+/** El corte archivado lo lee cualquier cajero: de las ventas sin registrar solo van cuántas y cuánto. */
+function sinDetalleDeVentas<T>(report: T): T {
+  const meta = report as { pendientes?: { ventas?: unknown } } | null;
+  if (!meta?.pendientes?.ventas) return report;
+  const { ventas: _detalle, ...pendientes } = meta.pendientes;
+  return { ...meta, pendientes } as T;
+}
 
 /** Una venta sin señal que NO se pudo sincronizar (respuesta aditiva de POST /taquilla/offline/sync/:terminalId). */
 export type OfflineSyncFailure = {
@@ -1255,7 +1271,9 @@ export class TaquillaPosService {
     terminal: { id: string; organizationId: string },
     sessionId: string,
     venta: { eventId: string; offerId: string; seatIds?: string[]; quantity?: number },
-    actorId?: string
+    actorId?: string,
+    /** Los apartados que tenía esa venta al guardarse: por cantidad, se sueltan esos y ningún otro. */
+    deLaVenta?: string[]
   ) {
     const turno = await this.prisma.posCashierSession.findUnique({
       where: { id: String(sessionId ?? '') },
@@ -1266,6 +1284,7 @@ export class TaquillaPosService {
     if (actorId && turno.cashierId !== actorId) return;
 
     const butacas = venta.seatIds ?? [];
+    const exactos = !butacas.length && Array.isArray(deLaVenta) && deLaVenta.length > 0;
     const mios = await this.prisma.seatHold.findMany({
       where: {
         status: 'ACTIVE',
@@ -1275,6 +1294,7 @@ export class TaquillaPosService {
         ...(butacas.length
           ? { seatId: { in: butacas } }
           : { offerId: venta.offerId, seatId: null }),
+        ...(exactos ? { id: { in: deLaVenta!.map(String) } } : {}),
       },
       orderBy: { createdAt: 'asc' },
       select: { id: true },
@@ -1289,8 +1309,9 @@ export class TaquillaPosService {
       ).map((h) => h.id)
     );
     const libres = mios.map((h) => h.id).filter((id) => !pagando.has(id));
-    // Por cantidad, solo tantos como lleva la venta, los más viejos: los de una venta nueva en curso se quedan.
-    const soltar = butacas.length ? libres : libres.slice(0, Number(venta.quantity) || 1);
+    // Por cantidad sin la lista (cola de una app o versión anterior): solo tantos como lleva la venta, los más viejos.
+    const soltar =
+      butacas.length || exactos ? libres : libres.slice(0, Number(venta.quantity) || 1);
     if (!soltar.length) return;
     await this.inventory.releaseHoldsAsStaff(
       soltar,
@@ -1376,11 +1397,20 @@ export class TaquillaPosService {
           }
           continue;
         }
+        const resuelta = await this.ventaResuelta(terminal.organizationId, clientSaleId);
+        if (resuelta !== null) {
+          const message = `Esta venta ya se resolvió y no se registra: ${resuelta}`;
+          failures.push({ clientSaleId, code: VENTA_YA_RESUELTA, message, status: 409 });
+          failed.push(message);
+          continue;
+        }
         // Las colas viejas traen apartados ya vencidos («Some holds expired» con el efectivo cobrado): se aparta de nuevo
         // por butacas o cantidad. Sin ninguna de las dos se deja como vino, para que el cobro la rechace.
-        const { holdIds: _viejos, ...sinApartados } = data as typeof data & { holdIds?: string[] };
+        const { holdIds: susApartados, ...sinApartados } = data as typeof data & {
+          holdIds?: string[];
+        };
         const venta = data.seatIds?.length || data.quantity != null ? sinApartados : data;
-        await this.soltarLoDeLaVenta(terminal, txn.sessionId, venta, actorId);
+        await this.soltarLoDeLaVenta(terminal, txn.sessionId, venta, actorId, susApartados);
         await this.quickCheckout(
           terminalId,
           txn.sessionId,
@@ -1492,7 +1522,7 @@ export class TaquillaPosService {
     }>;
     const dropsTotal = cashDrops.reduce((s, d) => s + Number(d.amount || 0), 0);
 
-    const orders = await this.prisma.order.findMany({
+    const delPeriodo = await this.prisma.order.findMany({
       where: {
         // Las cortesías se crean con canal COURTESY: filtrando sólo TAQUILLA el
         // corte decía «Cortesías 0» aunque el turno hubiera regalado boletos.
@@ -1512,6 +1542,11 @@ export class TaquillaPosService {
         },
       },
       orderBy: { createdAt: 'desc' },
+    });
+    // Una venta sin red de un turno anterior que sube ahora no es de este corte: su efectivo se apartó al cerrar aquel.
+    const orders = delPeriodo.filter((o) => {
+      const turno = turnoDeLaOrden(o);
+      return !turno || turno === session.id;
     });
 
     let cashSales = 0;
@@ -1600,7 +1635,9 @@ export class TaquillaPosService {
     closingCashCounted?: number,
     managerPin?: string,
     pendientes?: unknown,
-    motivo?: string
+    motivo?: string,
+    /** La caja no pudo leer su lista de ventas sin red: cerrar así pide lo mismo y queda dicho. */
+    sinLeer?: boolean
   ) {
     const session = await this.prisma.posCashierSession.findUnique({
       where: { id: sessionId },
@@ -1625,8 +1662,9 @@ export class TaquillaPosService {
 
     // Con ventas sin registrar, el corte lo autoriza un gerente y dice por qué.
     const sinRegistrar = ventasPendientes(pendientes);
-    const porQue = sinRegistrar.length ? motivoObligatorio(motivo) : '';
-    if (sinRegistrar.length) {
+    const conPendientes = sinRegistrar.length > 0 || sinLeer === true;
+    const porQue = conPendientes ? motivoObligatorio(motivo) : '';
+    if (conPendientes) {
       if (!managerPin) {
         throw new ForbiddenException({
           statusCode: 403,
@@ -1655,17 +1693,18 @@ export class TaquillaPosService {
           message: 'La diferencia pide PIN de gerente para cerrar.',
         });
       }
-      if (!sinRegistrar.length) {
+      if (!conPendientes) {
         await this.assertManagerPin(session.terminal.organizationId, managerPin);
       }
     }
 
-    const marca = sinRegistrar.length
+    const marca = conPendientes
       ? {
           cuantas: sinRegistrar.length,
           total: roundMoney2(sinRegistrar.reduce((suma, v) => suma + v.total, 0)),
           motivo: porQue,
           ventas: sinRegistrar,
+          ...(sinLeer ? { sinLeer: true } : {}),
         }
       : undefined;
     const report = {
@@ -2213,8 +2252,82 @@ export class TaquillaPosService {
     ]);
     for (const o of registradas) esperan.delete(o.clientSaleId ?? '');
     for (const a of atendidas) esperan.delete(a.entityId ?? '');
-    const nombres = await this.cashierNames([...esperan.values()].map((v) => v.cajeroId));
-    return [...esperan.values()].map((v) => ({ ...v, cajero: nombres.get(v.cajeroId) ?? null }));
+    const quien = (v: { vendedorId?: string; cajeroId: string }) => v.vendedorId ?? v.cajeroId;
+    const nombres = await this.cashierNames([...esperan.values()].map(quien));
+    return [...esperan.values()].map((v) => ({ ...v, cajero: nombres.get(quien(v)) ?? null }));
+  }
+
+  /** La nota con la que alguien ya resolvió esa venta sin red; `null` si nadie lo ha hecho. */
+  private async ventaResuelta(organizationId: string, clientSaleId: string) {
+    const hecha = await this.prisma.auditEvent.findFirst({
+      where: { organizationId, action: VENTA_ATENDIDA, entityId: clientSaleId },
+      select: { metadata: true },
+    });
+    if (!hecha) return null;
+    return String((hecha.metadata as { nota?: unknown } | null)?.nota ?? '');
+  }
+
+  /**
+   * La caja devuelve el dinero o anula una venta sin red que el servidor no aceptó: PIN de gerente y motivo, queda en la
+   * bitácora y esa venta ya no se puede registrar. Si el servidor sí la tiene, no se deja: el dinero no se devuelve.
+   */
+  async resolvePendingSale(
+    data: {
+      terminalId: string;
+      clientSaleId: string;
+      managerPin?: string;
+      motivo?: string;
+      sessionId?: string;
+      total?: number;
+      forma?: string;
+      detalle?: string;
+    },
+    organizationId: string | undefined,
+    actorId: string
+  ) {
+    const terminal = await this.assertTerminalInOrg(data.terminalId, organizationId);
+    const nota = motivoObligatorio(data.motivo);
+    await this.assertManagerPin(terminal.organizationId, data.managerPin);
+    const [venta] = ventasPendientes([data]);
+    if (!venta) throw new BadRequestException('Falta la clave de la venta');
+    const order = await this.prisma.order.findUnique({
+      where: {
+        organizationId_clientSaleId: {
+          organizationId: terminal.organizationId,
+          clientSaleId: venta.clientSaleId,
+        },
+      },
+      select: { status: true, publicId: true },
+    });
+    if (saleReviewDecision(order) !== 'RELEASE') {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'SALE_REGISTERED',
+        publicId: order?.publicId,
+        message: 'El servidor sí tiene esta venta: no devuelvas el dinero. Búscala en Buscar.',
+      });
+    }
+    if ((await this.ventaResuelta(terminal.organizationId, venta.clientSaleId)) === null) {
+      await this.prisma.auditEvent.create({
+        data: {
+          organizationId: terminal.organizationId,
+          userId: actorId,
+          action: VENTA_ATENDIDA,
+          entityType: VENTA_PENDIENTE,
+          entityId: venta.clientSaleId,
+          metadata: {
+            nota,
+            desde: 'caja',
+            terminalId: terminal.id,
+            sessionId: data.sessionId ?? null,
+            total: venta.total,
+            forma: venta.forma,
+            detalle: venta.detalle ?? null,
+          },
+        },
+      });
+    }
+    return { ok: true };
   }
 
   /** Administración ya decidió qué hacer con esa venta: deja nota y sale de la lista. */
@@ -2234,7 +2347,7 @@ export class TaquillaPosService {
         organizationId,
         userId,
         action: VENTA_ATENDIDA,
-        entityType: 'PosPendingSale',
+        entityType: VENTA_PENDIENTE,
         entityId: clientSaleId,
         metadata: { nota: texto },
       },
@@ -2254,6 +2367,7 @@ export class TaquillaPosService {
       take,
     });
     const nombres = await this.cashierNames(sessions.map((s) => s.cashierId));
+    const despues = await this.despuesDelCorte(organizationId, sessions);
     return sessions.map((s) => ({
       sessionId: s.id,
       terminalId: s.terminalId,
@@ -2263,8 +2377,88 @@ export class TaquillaPosService {
       cashierName: nombres.get(s.cashierId) ?? null,
       startedAt: s.startedAt,
       endedAt: s.endedAt,
-      report: s.metadata,
+      report: sinDetalleDeVentas(s.metadata),
+      ...despues.get(s.id),
     }));
+  }
+
+  /**
+   * Lo que un corte ya cerrado no trae y hace falta para cuadrar el efectivo que se apartó: ventas sin red de ese turno
+   * que subieron después (`registradasDespues`) y las que se resolvieron en la caja (`resueltas`).
+   */
+  private async despuesDelCorte(
+    organizationId: string,
+    sessions: Array<{ id: string; cashierId: string; startedAt: Date; endedAt: Date | null }>
+  ) {
+    const fin = new Map(sessions.flatMap((s) => (s.endedAt ? [[s.id, s.endedAt] as const] : [])));
+    const out = new Map<
+      string,
+      {
+        registradasDespues?: { cuantas: number; efectivo: number };
+        resueltas?: { cuantas: number; total: number };
+      }
+    >();
+    if (!fin.size) return out;
+    const desde = new Date(Math.min(...[...fin.values()].map((d) => d.getTime())));
+    const abiertos = new Date(Math.min(...sessions.map((s) => +(s.startedAt ?? desde))));
+    const [ordenes, resueltas] = await Promise.all([
+      this.prisma.order.findMany({
+        where: {
+          organizationId,
+          channel: SalesChannel.TAQUILLA,
+          status: 'COMPLETED',
+          cashierId: { in: sessions.map((s) => s.cashierId) },
+          createdAt: { gt: desde },
+        },
+        select: {
+          createdAt: true,
+          totalAmount: true,
+          paymentMethod: true,
+          posOps: true,
+        },
+      }),
+      this.prisma.auditEvent.findMany({
+        where: {
+          organizationId,
+          action: VENTA_ATENDIDA,
+          entityType: VENTA_PENDIENTE,
+          // Se resuelve durante el turno o después: desde que abrió el más viejo de la lista.
+          createdAt: { gte: abiertos },
+        },
+        select: { metadata: true },
+      }),
+    ]);
+    for (const o of ordenes) {
+      const turno = turnoDeLaOrden(o);
+      const cerrado = turno ? fin.get(turno) : undefined;
+      if (!turno || !cerrado || o.createdAt <= cerrado) continue;
+      const efectivo = paymentSplit(o)
+        .filter((p) => p.method === 'CASH')
+        .reduce((s, p) => s + p.amount, 0);
+      const fila = out.get(turno) ?? {};
+      const antes = fila.registradasDespues ?? { cuantas: 0, efectivo: 0 };
+      out.set(turno, {
+        ...fila,
+        registradasDespues: {
+          cuantas: antes.cuantas + 1,
+          efectivo: roundMoney2(antes.efectivo + efectivo),
+        },
+      });
+    }
+    for (const r of resueltas) {
+      const meta = (r.metadata ?? {}) as { desde?: string; sessionId?: string; total?: number };
+      if (meta.desde !== 'caja' || !meta.sessionId || !fin.has(meta.sessionId)) continue;
+      const fila = out.get(meta.sessionId) ?? {};
+      const antes = fila.resueltas ?? { cuantas: 0, total: 0 };
+      out.set(meta.sessionId, {
+        ...fila,
+        resueltas: {
+          cuantas: antes.cuantas + 1,
+          total: roundMoney2(antes.total + Number(meta.total ?? 0)),
+        },
+      });
+    }
+    return out;
   }
 
   /** Nombre visible de cada cajero («Ana López»), para listas del panel. */

@@ -5,6 +5,10 @@
  */
 export const CIERRE_CON_PENDIENTES = 'POS_SHIFT_CLOSED_WITH_PENDING';
 export const VENTA_ATENDIDA = 'POS_PENDING_SALE_ATTENDED';
+/** Entidad de la bitácora de una venta sin red ya resuelta (atendida en el panel o en la caja). */
+export const VENTA_PENDIENTE = 'PosPendingSale';
+/** La caja quiso subir una venta que ya se resolvió: no se registra y la caja la saca de su lista. */
+export const VENTA_YA_RESUELTA = 'SALE_ALREADY_RESOLVED';
 
 /** Tope de ventas por corte. */
 const MAXIMO = 200;
@@ -17,6 +21,8 @@ export type VentaPendiente = {
   cliente?: string;
   detalle?: string;
   razon?: string;
+  /** Quién la vendió (la caja la guarda aunque el turno que cierra sea de otra persona). */
+  vendedorId?: string;
 };
 
 const texto = (v: unknown, max: number) =>
@@ -34,6 +40,7 @@ export function ventasPendientes(crudo: unknown): VentaPendiente[] {
     const cliente = texto(v.cliente, 120);
     const detalle = texto(v.detalle, 300);
     const razon = texto(v.razon, 300);
+    const vendedorId = texto(v.vendedorId, 80);
     vistas.set(clientSaleId, {
       clientSaleId,
       total: Number.isFinite(total) && total > 0 ? Math.round(total * 100) / 100 : 0,
@@ -42,6 +49,7 @@ export function ventasPendientes(crudo: unknown): VentaPendiente[] {
       ...(cliente ? { cliente } : {}),
       ...(detalle ? { detalle } : {}),
       ...(razon ? { razon } : {}),
+      ...(vendedorId ? { vendedorId } : {}),
     });
   }
   return [...vistas.values()];

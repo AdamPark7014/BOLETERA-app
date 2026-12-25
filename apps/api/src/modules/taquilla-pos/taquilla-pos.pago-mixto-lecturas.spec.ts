@@ -158,6 +158,9 @@ describe('TaquillaPosService · lecturas de una venta mixta', () => {
 
       // `GET taquilla/z-reports` lee ese mismo corte: no vuelve a calcular nada por método.
       const prismaHist = {
+        // Lo que pasa con el corte ya cerrado (ventas sin red que suben o se resuelven después): aquí nada.
+        order: { findMany: jest.fn().mockResolvedValue([]) },
+        auditEvent: { findMany: jest.fn().mockResolvedValue([]) },
         posTerminal: { findMany: jest.fn().mockResolvedValue([{ id: 'term', name: 'Caja 1' }]) },
         user: {
           findMany: jest

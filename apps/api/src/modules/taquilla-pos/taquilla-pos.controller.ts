@@ -32,6 +32,7 @@ import type {
   ReleaseHoldsDto,
   StartSessionDto,
   SyncOfflineDto,
+  ResolvePendingDto,
   VerifyPinDto,
   SaleReviewDto,
   VoidOrderDto,
@@ -410,8 +411,19 @@ export class TaquillaPosController {
       data.closingCashCounted,
       data.managerPin,
       data.pendientes,
-      data.motivo
+      data.motivo,
+      data.sinLeer
     );
+  }
+
+  @Post('pendientes/resolver')
+  @Throttle({ default: { limit: 8, ttl: 60_000 } })
+  @ApiOperation({ summary: 'La caja devuelve o anula una venta sin red (PIN de gerente y motivo)' })
+  async resolvePendingSale(@Request() req: { user: JwtUser }, @Body() data: ResolvePendingDto) {
+    if (data.sessionId) {
+      await this.posService.assertSessionInOrg(data.sessionId, posOrgScope(req.user));
+    }
+    return await this.posService.resolvePendingSale(data, posOrgScope(req.user), req.user.sub);
   }
 
   @Get('pendientes')
