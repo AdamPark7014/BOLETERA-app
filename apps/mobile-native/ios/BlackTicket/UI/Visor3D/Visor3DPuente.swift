@@ -166,8 +166,10 @@ struct DatosVisor3D {
               let mapaJson = String(data: mapaDatos, encoding: .utf8) else { return nil }
         let zonas: [ZonaPrecio3D] = ((evento["offers"] as? [[String: Any]]) ?? []).compactMap { o in
             guard let id = o["id"] as? String, !id.isEmpty else { return nil }
+            // El precio que se enseña es el final (con cargos e impuestos) que manda el API; el base solo si no viene.
+            let crudo: Any? = o["allInPrice"] is NSNumber ? o["allInPrice"] : o["basePrice"]
             let precio: Double
-            if let n = o["basePrice"] as? NSNumber { precio = n.doubleValue } else if let t = o["basePrice"] as? String { precio = Double(t) ?? 0 } else { precio = 0 }
+            if let n = crudo as? NSNumber { precio = n.doubleValue } else if let t = crudo as? String { precio = Double(t) ?? 0 } else { precio = 0 }
             let nombre = (o["name"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             return ZonaPrecio3D(id: id, zona: (o["zone"] as? String) ?? "", nombre: nombre, precio: precio, disponibles: (o["remainingQuantity"] as? NSNumber)?.intValue)
         }
@@ -263,7 +265,7 @@ enum EventoVisor3D: Equatable {
     /// Tocaron el piso de una pista general (de pie).
     case zonaTocada(id: String, nombre: String)
     /// Con `ControlVisor3D.alTocar(.zona)`: la zona de la butaca más cercana al dedo. `id` es el de la oferta de la zona (o de la sección si no
-    /// hay oferta) y sirve tal cual para `enfocarZona` y `moverCamara(.zona, id:)`; `precio` es el base (`nil` si no hay); `libres` los lugares que quedan.
+    /// hay oferta) y sirve tal cual para `enfocarZona` y `moverCamara(.zona, id:)`; `precio` es el final con cargos e impuestos (`nil` si no hay); `libres` los lugares que quedan.
     case zonaElegida(id: String, nombre: String, precio: Double?, libres: Int)
     /// Empezó un vuelo de la cámara (`ms` = 0 si salta por movimiento reducido).
     case camaraInicio(destino: DestinoCamaraVisor3D, id: String?, ms: Int)

@@ -8,7 +8,14 @@ import {
   lienzos3d,
   registrarWebgl,
 } from './comprobaciones';
-import { detalleDeEvento, eventoConPlano, EXIGIR, SLUG_CON_RENDER, WEB_URL } from './entorno';
+import {
+  API_URL,
+  detalleDeEvento,
+  eventoConPlano,
+  EXIGIR,
+  SLUG_CON_RENDER,
+  WEB_URL,
+} from './entorno';
 import {
   abrirFicha,
   barraDeSeleccion,
@@ -159,4 +166,22 @@ test('recinto con vista 3D armada: «Elegir en el plano» abre el plano 2D', asy
   ).toHaveAttribute('aria-pressed', 'true', { timeout: 5000 });
   await expect(mapaDe(page)).toBeVisible();
   await comprobarPlano2d(page);
+});
+
+// La etiqueta del 3D y el plano 2D escriben `allInPrice`; el resumen y el cobro, lo que cotiza el servidor.
+test('el precio de cada zona es el que cotiza el resumen', async ({ request }) => {
+  const evento = await detalleDeEvento(request, await eventoConPlano(request));
+  for (const o of evento!.offers.filter((x) => x.isAvailable !== false)) {
+    const cantidad = Math.max(1, o.minPerOrder ?? 1);
+    const r = await request.post(`${API_URL}/pricing/calculate-cart`, {
+      data: {
+        eventId: evento!.id,
+        items: [{ offerId: o.id, quantity: cantidad }],
+        paymentMethod: 'CARD',
+      },
+    });
+    expect(r.ok()).toBe(true);
+    const { total } = (await r.json()) as { total: string };
+    expect(Number(total) / cantidad, `zona ${o.id}`).toBeCloseTo(o.allInPrice, 2);
+  }
 });

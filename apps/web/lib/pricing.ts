@@ -13,6 +13,9 @@ import { formatPrice, formatTicketAmount } from '@boletera/ui';
  * antes de cobrar en vez de cobrar otra cosa.
  */
 
+/** La forma de pago que el cobro trae marcada al entrar: con ella se cotiza el resumen de elegir lugar. */
+export const FORMA_DE_PAGO_POR_OMISION = 'CARD';
+
 /** Partida de una zona por tipo de comprador (`buyerTypeId` null = general). */
 export type CartPricingSlot = {
   buyerTypeId: string | null;

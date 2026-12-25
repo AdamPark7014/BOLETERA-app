@@ -7,6 +7,7 @@ export type BowlSeat = {
   row?: string;
   status?: 'available' | 'held' | 'sold' | 'blocked';
   color?: string;
+  /** El precio que se enseña: el final, con cargos e IVA. El visor no lo calcula. */
   price?: number;
   x?: number;
   y?: number;

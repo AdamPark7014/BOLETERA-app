@@ -39,7 +39,14 @@ export function sesionPanel(): Par[] {
 
 export type ArchivoDeArte = { focal?: { x: number; y: number }; width: number; height: number };
 export type Evento = {
+  id: string;
   slug: string;
+  offers: {
+    id: string;
+    allInPrice: number;
+    isAvailable?: boolean;
+    minPerOrder?: number | null;
+  }[];
   seatMap?: unknown;
   artwork?: {
     focal?: { x: number; y: number };

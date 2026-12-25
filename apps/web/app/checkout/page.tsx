@@ -61,6 +61,7 @@ import {
   sameTotal,
   type BuyerTypeLine,
   type CartPricing,
+  FORMA_DE_PAGO_POR_OMISION,
 } from '@/lib/pricing';
 import { BuyerTypePicker, type PickerLine, type PublicBuyerType } from './BuyerTypePicker';
 import { clearAffiliateRef, getAffiliateRefForEvent } from '@/lib/affiliate-ref';
@@ -274,7 +275,7 @@ function CheckoutForm() {
   const [promoMsg, setPromoMsg] = useState<string | null>(null);
   const [promoValid, setPromoValid] = useState(false);
   const [promoChecking, setPromoChecking] = useState(false);
-  const [method, setMethod] = useState<PaymentMethodId>('CARD');
+  const [method, setMethod] = useState<PaymentMethodId>(FORMA_DE_PAGO_POR_OMISION);
   /** Meses sin intereses (solo tarjeta y total ≥ umbral). Viaja al PaymentIntent. */
   const [installments, setInstallments] = useState<number>(1);
   /** Meses elegidos solo cuentan con tarjeta y más de 1; lo que se cotiza, se cobra y marca la llave del intento. */

@@ -29,7 +29,13 @@ import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/l
 import Link from 'next/link';
 import { formatTicketAmount } from '@boletera/ui';
 import { useCartStore, type CartOfferLine } from '@/lib/cart-store';
-import { fetchCartPricing, pricingTotal, type CartPricing } from '@/lib/pricing';
+import {
+  FORMA_DE_PAGO_POR_OMISION,
+  fetchCartPricing,
+  pricingTotal,
+  type CartPricing,
+} from '@/lib/pricing';
+import { precioFinal } from '@/lib/tienda/ficha';
 import { useWaitingRoom } from '@/components/waiting-room/useWaitingRoom';
 import { CHAMPANA_ZONA, relleno } from '@/lib/tienda/tonos';
 import { leyendaDePrecios, tonosDelPlano } from '@/lib/tienda/plano';
@@ -434,7 +440,7 @@ export function EventPurchaseClient({
         metadata: seat.metadata,
         section: seat.sectionName,
         color: (offer && tones.get(offer.id)) || seat.sectionColor || '#17171A',
-        price: offer ? Number(offer.basePrice) : undefined,
+        price: offer ? precioFinal(offer) : undefined,
         levelId: seat.levelId,
         status: seat.visibility?.blocked
           ? ('blocked' as const)
@@ -488,7 +494,12 @@ export function EventPurchaseClient({
     }
     const controller = new AbortController();
     setPricingLoading(true);
-    fetchCartPricing(API, { eventId, items }, controller.signal)
+    // Con la forma de pago que el cobro trae marcada: el total de aquí es el del resumen.
+    fetchCartPricing(
+      API,
+      { eventId, items, paymentMethod: FORMA_DE_PAGO_POR_OMISION },
+      controller.signal
+    )
       .then((data) => {
         if (controller.signal.aborted) return;
         if (!data) {
@@ -884,7 +895,7 @@ export function EventPurchaseClient({
   const canPayMap = selected.length > 0 && buyMode === 'map';
   const canPayQty = (buyMode === 'best' || buyMode === 'ga') && qty > 0 && Boolean(focusedOffer);
   const canApart = buyMode === 'map' ? canPayMap : canPayQty;
-  const offerPrice = (offer: Offer) => Number(offer.allInPrice ?? offer.basePrice);
+  const offerPrice = (offer: Offer) => precioFinal(offer);
   const cheapest = orderedOffers
     .filter((o) => o.isAvailable !== false && o.remainingQuantity !== 0)
     .reduce<Offer | null>((min, o) => (!min || offerPrice(o) < offerPrice(min) ? o : min), null);

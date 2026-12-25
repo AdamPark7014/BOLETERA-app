@@ -87,6 +87,7 @@ import type { SeatMapData } from '@boletera/shared';
 import { BT, toneHeatColor, toneZoneColor } from './btTokens';
 import styles from './Venue3DViewer.module.css';
 import { zonasVivas } from './capasRealistas';
+import { textoAccion, textoPrecio } from './precio';
 
 // Paradas de las escalas de calor de @boletera/venue-engine (priceHeatColor / sightlineHeatColor),
 // pasadas por el mismo tono que los asientos para que la leyenda diga lo mismo que la escena.
@@ -2732,9 +2733,9 @@ export function Venue3DViewer({
           )}
           {heatMode === 'price' && priceRange && (
             <div className={styles.viewHeatBar} aria-hidden>
-              <span>${priceRange.min.toLocaleString('es-MX', { maximumFractionDigits: 0 })}</span>
+              <span>{textoPrecio(priceRange.min)}</span>
               <div className={styles.heatScale} style={heatScale(PRICE_HEAT_STOPS)} />
-              <span>${priceRange.max.toLocaleString('es-MX', { maximumFractionDigits: 0 })}</span>
+              <span>{textoPrecio(priceRange.max)}</span>
             </div>
           )}
           {heatMode === 'occupancy' && occupancy.total > 0 && (
@@ -2896,7 +2897,7 @@ export function Venue3DViewer({
             <span>
               {hover.section || 'Zona'}
               {typeof hover.price === 'number' && hover.price > 0
-                ? ` · $${hover.price.toLocaleString('es-MX', { maximumFractionDigits: 0 })} ${currency}`
+                ? ` · ${textoPrecio(hover.price, currency)}`
                 : ''}
               {heatMode === 'view' && sightlineMeta?.gradeBySeat.has(hover.id)
                 ? ` · vista ${sightlineMeta.gradeBySeat.get(hover.id)}`
@@ -2909,7 +2910,14 @@ export function Venue3DViewer({
                   )} % vendido`
                 : ''}
             </span>
-            {onToggleSeat && <em>Clic para {selectedSet.has(hover.id) ? 'quitar' : 'elegir'}</em>}
+            {onToggleSeat && (
+              <em>
+                {textoAccion(
+                  window.matchMedia('(pointer: coarse)').matches,
+                  selectedSet.has(hover.id)
+                )}
+              </em>
+            )}
           </div>
         )}
       </div>

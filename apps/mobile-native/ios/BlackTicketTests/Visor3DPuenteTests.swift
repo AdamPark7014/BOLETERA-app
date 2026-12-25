@@ -94,6 +94,15 @@ final class Visor3DPuenteTests: XCTestCase {
         XCTAssertEqual((o["seleccion"] as? [String])?.first, "a1")
     }
 
+    func testElPrecioDelVisorEsElFinalDelApiYNoElBase() throws {
+        let conCargos = #"""
+        {"currency":"MXN","seatMap":{"snapshotData":{"sections":[]}},
+         "offers":[{"id":"o1","zone":"luneta","basePrice":"950.00","allInPrice":1060.2}]}
+        """#
+        let datos = try XCTUnwrap(DatosVisor3D.desdeEvento(conCargos))
+        XCTAssertEqual(datos.zonasPrecio[0].precio, 1060.2)
+    }
+
     // La categoría del evento viaja tal cual la manda la API (`EventCategory`) y solo si viene: sin ella no se manda el campo.
     func testLaCategoriaDelEventoViajaTalCualEnElJson() throws {
         var datos = DatosVisor3D(seatMapJson: seatMap)

@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { offerTones } from '@/lib/zone-tones';
 import { zoneFamily } from '@/lib/zone-family';
+import { precioFinal } from '@/lib/tienda/ficha';
 import { detallePendiente, estadoZona, ocupacionZona } from '@/lib/tienda/disponibilidad';
 import {
   flatSeats,
@@ -256,7 +257,7 @@ export function SeatMapViewer({
       const offer = resolveOfferForSection(offers, meta?.slug ?? '', meta?.name) as
         | Offer
         | undefined;
-      return offer ? Number(offer.allInPrice ?? offer.basePrice) : 0;
+      return offer ? precioFinal(offer) : 0;
     },
     [offers, sectionMeta]
   );
