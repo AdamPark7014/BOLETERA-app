@@ -964,11 +964,17 @@
     bottom: 10px;
   }
 
+  // Teléfono: la leyenda es una franja propia al pie del plano (opaca, a todo lo ancho), no una cápsula encima de las
+  // butacas; con la zona cerca, las butacas pasan por debajo y quedan cortadas por el borde, no tapadas a medias.
   .foot {
-    left: 10px;
-    bottom: 10px;
-    gap: 12px;
-    padding: 6px 10px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    gap: 16px;
+    padding: 12px 16px;
+    border-radius: 0;
+    border-top: 1px solid #26262c;
+    background: #0b0b0d;
     font-size: 16px;
 
     .liveOff {

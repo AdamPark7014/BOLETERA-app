@@ -480,18 +480,35 @@ export function PosSeatMap({
           const paso = pasos.length ? pasos[Math.floor(pasos.length / 2)]! : R * 2.4;
           const tocable = Math.min(MAX_SCALE, 34 / paso);
           if (tocable > next) {
-            // Con butacas elegidas, la vista se centra en ellas; si no, arriba al centro de la zona (fila A).
+            // Con butacas elegidas, la vista se centra en ellas; si no, en la butaca de en medio de la primera fila
+            // (la fila de menor «y» promedio). En un plano curvo, la butaca más alta de la zona es la punta de una
+            // fila, no su centro: encuadrar por el mínimo de «y» dejaba la vista en una esquina de la zona.
+            const primeraFila = (() => {
+              const porFila = new Map<string, typeof use>();
+              for (const st of use) {
+                const k = st.row ?? '';
+                const l = porFila.get(k);
+                if (l) l.push(st);
+                else porFila.set(k, [st]);
+              }
+              let mejor: typeof use = use;
+              let mejorY = Infinity;
+              for (const [k, l] of porFila) {
+                if (!k && porFila.size > 1) continue;
+                const y = l.reduce((n, st) => n + st.y, 0) / l.length;
+                if (y < mejorY) {
+                  mejorY = y;
+                  mejor = l;
+                }
+              }
+              const orden = [...mejor].sort((p, q) => p.x - q.x);
+              const media = orden[Math.floor(orden.length / 2)]!;
+              return { x: media.x, y: media.y };
+            })();
             const elegidas = use.filter((st) => selectedRef.current.has(st.id));
             const cx = elegidas.length
               ? elegidas.reduce((n, st) => n + st.x, 0) / elegidas.length
-              : (() => {
-                  // Centro de la primera fila (la del escenario), no el de la caja de la zona: en una cuña la caja
-                  // se corre hacia el lado ancho.
-                  const y0 = minY + R * 3;
-                  const primera = use.filter((st) => st.y <= y0);
-                  const xs = (primera.length ? primera : use).map((st) => st.x);
-                  return (Math.min(...xs) + Math.max(...xs)) / 2;
-                })();
+              : primeraFila.x;
             setAnimar(animate);
             setScale(tocable);
             setTx(vw / 2 - cx * tocable);
@@ -499,7 +516,8 @@ export function PosSeatMap({
               const cy = elegidas.reduce((n, st) => n + st.y, 0) / elegidas.length;
               setTy(arriba + (vh - arriba - abajo) / 2 - cy * tocable);
             } else {
-              setTy(arriba - minY * tocable);
+              // La fila A queda arriba, con aire para su letra y la miga de pan.
+              setTy(arriba + R * tocable * 1.6 - primeraFila.y * tocable);
             }
             return;
           }
@@ -550,6 +568,37 @@ export function PosSeatMap({
     ro.observe(el);
     return () => ro.disconnect();
   }, [fit, big, view3d]);
+
+  // Teléfono con la zona cerca: si una butaca de la venta queda fuera de la vista (la eligió «Mejor disponible» o
+  // llegó de otra pantalla), el plano se corre hasta ella sin cambiar el acercamiento. Lo que el cajero toca ya
+  // está a la vista, así que tocar no mueve el plano.
+  const ultimaElegida = selected.length ? selected[selected.length - 1]! : null;
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el || view3d || !ultimaElegida || !focusRef.current) return;
+    const vw = el.clientWidth;
+    const vh = el.clientHeight;
+    if (vw >= 600 || vw <= 0) return;
+    const elegidas = selected
+      .map((id) => seatById.get(id))
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+    if (!elegidas.length) return;
+    const arriba = 64;
+    const abajo = 52;
+    const fuera = elegidas.some((st) => {
+      const x = st.x * scale + tx;
+      const y = st.y * scale + ty;
+      return x < 24 || x > vw - 24 || y < arriba || y > vh - abajo;
+    });
+    if (!fuera) return;
+    const cx = elegidas.reduce((n, st) => n + st.x, 0) / elegidas.length;
+    const cy = elegidas.reduce((n, st) => n + st.y, 0) / elegidas.length;
+    setAnimar(true);
+    setTx(vw / 2 - cx * scale);
+    setTy(arriba + (vh - arriba - abajo) / 2 - cy * scale);
+    // Solo cuando cambia la venta: mover el plano a mano no debe regresarlo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ultimaElegida, selected.length, view3d]);
 
   // Al elegir (o soltar) una zona en los chips, el plano se acerca con calma a esa zona.
   useEffect(() => {
