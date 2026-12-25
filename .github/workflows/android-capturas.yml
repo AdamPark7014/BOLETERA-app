@@ -5,7 +5,7 @@ name: Android · capturas del emulador (capataz)
 #
 # Qué hace, en este orden:
 #   1. `apk`: compila el APK de depuración (`:app:assembleDebug`), que trae de fábrica http://10.0.2.2:4001/api/v1.
-#   2. Una máquina por perfil (comprador, compra, admin, promotor, taquilla, puerta), cada una con SU base y SU API:
+#   2. Una máquina por perfil (comprador, compra, admin, gerente, finanzas, promotor, taquilla, puerta), cada una con SU base y SU API:
 #        · Postgres y Redis locales, las migraciones de `packages/database`, la siembra de PRUEBA
 #          (`packages/database/scripts/seed-ci.ts`: solo el motor, datos obviamente falsos, sin contraseñas escritas)
 #          y `apps/api` compilado en 127.0.0.1:4001. Es lo mismo que hace iOS: `apps/mobile-native/ios/scripts/api-ci.sh`
@@ -34,7 +34,7 @@ on:
   workflow_dispatch:
     inputs:
       perfiles:
-        description: 'Perfiles separados por coma: comprador, compra, admin, promotor, taquilla, puerta (vacío = los seis)'
+        description: 'Perfiles separados por coma: comprador, compra, admin, gerente, finanzas, promotor, taquilla, puerta (vacío = los ocho)'
         required: false
         default: ''
         type: string
@@ -74,7 +74,7 @@ jobs:
       - id: armar
         run: |
           set -euo pipefail
-          TODOS="comprador compra admin promotor taquilla puerta"
+          TODOS="comprador compra admin gerente finanzas promotor taquilla puerta"
           ELEGIDOS=""
           if [ -z "${PERFILES_ENTRADA// /}" ]; then
             ELEGIDOS="$TODOS"
@@ -186,7 +186,7 @@ jobs:
       - name: Arrancar el API
         run: bash "$API_LINUX" arrancar
 
-      - name: Comprobar las cinco cuentas de prueba contra el API
+      - name: Comprobar las cuentas de prueba contra el API
         run: bash "$API_LINUX" verificar
 
       - name: Comprobar los pagos de demostración
@@ -300,7 +300,7 @@ jobs:
             echo ""
             echo "| Perfil | Capturas |"
             echo "|---|---|"
-            for p in comprador compra admin promotor taquilla puerta; do
+            for p in comprador compra admin gerente finanzas promotor taquilla puerta; do
               echo "| $p | $(ls reunidas/$p-*.png 2>/dev/null | wc -l | tr -d ' ') |"
             done
           } >> "$GITHUB_STEP_SUMMARY"

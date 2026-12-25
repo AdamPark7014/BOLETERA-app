@@ -615,6 +615,8 @@ async function main() {
   const promotor = await cuenta('promotor', 'Promotora', 'de Prueba', UserRole.PROMOTER);
   const cajero = await cuenta('taquilla', 'Cajero', 'de Prueba', UserRole.TAQUILLA);
   const scanner = await cuenta('scanner', 'Accesos', 'de Prueba', UserRole.SCANNER);
+  await cuenta('gerente', 'Gerente', 'de Prueba', UserRole.VENUE_MANAGER);
+  await cuenta('finanzas', 'Finanzas', 'de Prueba', UserRole.FINANCE);
 
   const arena = await prisma.venue.create({
     data: {

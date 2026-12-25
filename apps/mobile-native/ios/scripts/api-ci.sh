@@ -8,7 +8,7 @@
 #   api-ci.sh bd         instala y arranca Postgres 16 y Redis (sin contraseña: solo escuchan en 127.0.0.1)
 #   api-ci.sh preparar   genera Prisma, compila los paquetes y el API, aplica migraciones y siembra
 #   api-ci.sh arrancar   arranca el API en segundo plano y espera a que responda
-#   api-ci.sh verificar  inicia sesión con las cinco cuentas (comprador, admin, promotor, taquilla, scanner) y comprueba
+#   api-ci.sh verificar  inicia sesión con las cuentas de prueba (comprador, admin, promotor, taquilla, scanner, gerente, finanzas) y comprueba
 #                        que lo sembrado llega (mapa y asientos, búsqueda de la puerta, «Entregar»; y, como aviso, los
 #                        abonos, la liga de la lista de espera y las dos secciones del promotor)
 #   api-ci.sh rearmar-espera  renueva 55 min el plazo de la liga de la lista de espera de prueba (lo llama el vigía de
@@ -191,9 +191,9 @@ etapa_clave() {
 etapa_verificar() {
   : "${BT_CLAVE:?falta BT_CLAVE: corre antes la etapa clave}"
   local dominio="${CI_SEED_DOMINIO:-ci.example.com}"
-  aviso "Iniciar sesión con las cinco cuentas de prueba"
+  aviso "Iniciar sesión con las siete cuentas de prueba"
   local fallo=0
-  for rol in comprador admin promotor taquilla scanner; do
+  for rol in comprador admin promotor taquilla scanner gerente finanzas; do
     local salida="$TRABAJO/login-$rol.json"
     local cuerpo
     cuerpo="$(printf '{"email":"%s@%s","password":"%s"}' "$rol" "$dominio" "$BT_CLAVE")"

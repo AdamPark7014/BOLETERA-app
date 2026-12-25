@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Recorrido de capturas REALES de la app de Android (emulador de 1080x2400, tema Noche, API real del runner).
 
-Uso:  python3 capturas.py <perfil>        con perfil = comprador | compra | admin | promotor | taquilla | puerta
+Uso:  python3 capturas.py <perfil>        con perfil = comprador | compra | admin | gerente | finanzas | promotor | taquilla | puerta
 
 Lo lanza `capturas-android.sh` dentro del emulador de `.github/workflows/android-capturas.yml`. No cambia la app: la
 maneja por fuera (adb + uiautomator) igual que lo haría una persona. Las contraseñas de las cuentas de prueba se
@@ -31,6 +31,8 @@ BARRA = {"ymin": 0.85}
 CUENTAS = {
     "comprador": "comprador",
     "admin": "admin",
+    "gerente": "gerente",
+    "finanzas": "finanzas",
     "promotor": "promotor",
     "taquilla": "taquilla",
     "puerta": "scanner",
@@ -41,6 +43,8 @@ HOME = {
     # Si hay un boleto de un evento en menos de 48 h, la app abre en «Boletos» y no en «Inicio».
     "comprador": ["Buscar eventos", "Todas las ciudades", "Próximos eventos", "Más para ti", "Esta semana", "Mostrar QR", "Aún no tienes boletos", "Todavía no hay boletos aquí", "Próximos primero"],
     "admin": ["Por atender", "Vendido hoy", "Todo al corriente"],
+    "gerente": ["Por atender", "Vendido hoy", "Todo al corriente"],
+    "finanzas": ["Por atender", "Vendido hoy", "Todo al corriente"],
     "promotor": ["Ingreso de boletos", "Cobrado por órdenes", "Ventas por día", "Aún no tienes eventos"],
     "taquilla": ["Fondo de caja", "Abrir turno", "Abrir con $", "Retomaste", "Conectando con el servidor"],
     "puerta": ["¿Qué función escaneas?", "Apunta al QR del boleto", "Cargando funciones", "No hay funciones"],
@@ -1446,6 +1450,112 @@ def admin(p: Pantalla) -> None:
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# Gerente de recinto y Finanzas: la misma app de administración con menos módulos (packages/shared/src/modulos-por-perfil.ts)
+# ---------------------------------------------------------------------------------------------------------------------
+def modulos_exactos(p: Pantalla, si: list, no: list) -> None:
+    """«modulos» solo se guarda si la barra trae justo lo de este perfil; si sobra o falta algo, el perfil sale en rojo."""
+    p.volcar()
+    faltan = [x for x in si if not p.buscar(x, exacto=True, **BARRA)]
+    sobran = [x for x in no if p.buscar(x, exacto=True, **BARRA)]
+    if faltan or sobran:
+        p.omitir("modulos", f"en la barra faltan {faltan} y sobran {sobran}", p.pantallazo())
+    else:
+        p.guardar("modulos", p.pantallazo())
+
+
+def reportes_y_perfil(p: Pantalla, rec) -> None:
+    with Paso(p, "reportes", rec):
+        pestana(p, "Reportes", ["Por canal", "Ventas netas", "Ocupación por evento"], t=40)
+        time.sleep(1.5)
+        p.captura("reportes", ["Por canal", "Ventas netas", "Ocupación por evento"], t=20)
+        p.al_final()
+        p.captura("reportes-abajo", ["Ocupación por evento", "Por canal", "Ventas netas"], t=10)
+        p.al_inicio()
+    with Paso(p, "perfil", rec):
+        pestana(p, "Perfil", ["Cambiar de perfil", "Cerrar sesión", "Mi cuenta"], t=20)
+        if p.hay("Mis boletos"):
+            p.omitir("perfil", "«Mis boletos» sale en un perfil de trabajo", p.pantallazo())
+        else:
+            p.captura("perfil", ["Cambiar de perfil", "Mi cuenta", "Mi organización"], t=10)
+        p.al_final()
+        p.captura("perfil-abajo", ["Cerrar sesión", "Legal", "Ayuda"], t=10)
+        p.al_inicio()
+
+
+def gerente(p: Pantalla) -> None:
+    rec = lambda: volver_al_inicio(p, "gerente")  # noqa: E731
+    entrar(p, "gerente")
+    time.sleep(2)
+    p.captura("hoy", HOME["gerente"], t=40, extra_espera=2)
+    modulos_exactos(p, ["Hoy", "Eventos", "Reportes", "Perfil"], ["Órdenes", "Boletos", "Mis boletos"])
+    with Paso(p, "eventos", rec):
+        pestana(p, "Eventos", ["Próximos", "Todos", "Aún no hay eventos"], t=30)
+        p.captura("eventos-lista", ["Próximos", "Todos"], t=15, extra_espera=1.5)
+        n = p.buscar_bajando("Gala en el Foro", ymin=0.12, ymax=0.85)
+        if n is None:
+            raise RuntimeError("no vi «Gala en el Foro» en la lista de eventos")
+        p.tocar_nodo(n)
+        p.captura("evento-ficha", ["Boletos vendidos", "Resumen"], t=40, extra_espera=1.5)
+        p.volcar()
+        for ajeno in ("Gestionar", "Ver órdenes"):
+            if p.hay(ajeno):
+                p.omitir(f"evento-{nz(ajeno)}", f"«{ajeno}» sale para el gerente", p.pantallazo())
+        p.al_final()
+        p.captura("evento-ficha-abajo", ["Cobrado por órdenes", "Disponibles", "% vendido"], t=10)
+        if p.tocar("Zonas", t=8, exacto=True):
+            p.captura("evento-zonas", ["Zonas", "Las más vendidas"], t=15, extra_espera=1)
+        p.atras()
+        time.sleep(1)
+    reportes_y_perfil(p, rec)
+    with Paso(p, "recintos", rec):
+        pestana(p, "Perfil", ["Cambiar de perfil", "Cerrar sesión", "Mi cuenta"], t=20)
+        n = p.buscar_bajando("Recintos y mapas", ymin=0.1)
+        if n is None:
+            raise RuntimeError("no vi la fila «Recintos y mapas»")
+        p.tocar_nodo(n)
+        p.captura("recintos-lista", ["Nuevo recinto", "recinto", "Buscar"], t=40, extra_espera=1.5)
+        if p.tocar("Foro Central", t=10) is None:
+            raise RuntimeError("no vi «Foro Central»")
+        p.captura("recinto-ficha", ["Ver plano", "Ver en 3D", "Publicado"], t=40, extra_espera=2)
+        n = p.buscar_bajando("Ver en 3D", ymin=0.1)
+        if n is None:
+            raise RuntimeError("no vi «Ver en 3D» en la ficha del recinto")
+        p.tocar_nodo(n)
+        listo = p.esperar("Recentrar el recinto", t=150, campo="desc")
+        if listo:
+            p.esperar_que_no("Cargando el recinto en 3D", t=60, campo="desc")
+            time.sleep(4)
+        png = p.pantallazo()
+        negro = p.negro(png)
+        if not p.en_app():
+            p.omitir("recinto-3d", "abrir el 3D sacó de la app", png)
+        elif not listo or (negro is not None and negro > 0.93):
+            p.omitir("recinto-3d", "el 3D no abrió o salió negro", png)
+        else:
+            p.guardar("recinto-3d", png)
+        p.atras()
+
+
+def finanzas(p: Pantalla) -> None:
+    rec = lambda: volver_al_inicio(p, "finanzas")  # noqa: E731
+    entrar(p, "finanzas")
+    time.sleep(2)
+    p.captura("hoy", HOME["finanzas"], t=40, extra_espera=2)
+    modulos_exactos(p, ["Hoy", "Órdenes", "Reportes", "Perfil"], ["Eventos", "Boletos", "Mis boletos"])
+    with Paso(p, "ordenes", rec):
+        pestana(p, "Órdenes", ["Pagadas", "Todas", "Buscar"], t=30)
+        p.captura("ordenes-lista", ["Pagadas", "Todas", "Buscar"], t=20, extra_espera=1.5)
+        if p.tocar_si_hay("Reembolsos", ymax=0.4):
+            p.captura("reembolsos", ["Reembolsos", "Por hacer", "No hay"], t=20, extra_espera=1.5)
+    reportes_y_perfil(p, rec)
+    with Paso(p, "liquidaciones", rec):
+        pestana(p, "Reportes", ["Por canal", "Ventas netas"], t=30)
+        p.al_inicio()
+        p.tocar("Liquidaciones", t=8, exacto=True, ymax=0.4)
+        p.captura("liquidaciones", ["Neto a pagar", "Pagos por hacer"], t=20, extra_espera=1.5)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # Promotor
 # ---------------------------------------------------------------------------------------------------------------------
 def promotor(p: Pantalla) -> None:
@@ -2038,6 +2148,8 @@ PERFILES = {
     "comprador": comprador,
     "compra": compra,
     "admin": admin,
+    "gerente": gerente,
+    "finanzas": finanzas,
     "promotor": promotor,
     "taquilla": taquilla,
     "puerta": puerta,

@@ -35,6 +35,14 @@ ESPERADAS = {
             "reportes", "perfil", "recintos-lista", "recinto-editor", "recinto-3d",
         ],
     },
+    "gerente": {
+        "minimo": 9,
+        "imprescindibles": ["hoy", "modulos", "eventos-lista", "evento-ficha", "reportes", "perfil", "recinto-ficha", "recinto-3d"],
+    },
+    "finanzas": {
+        "minimo": 6,
+        "imprescindibles": ["hoy", "modulos", "ordenes-lista", "reportes", "liquidaciones", "perfil"],
+    },
     "promotor": {
         "minimo": 5,
         "imprescindibles": ["ventas-arriba", "entradas", "perfil"],

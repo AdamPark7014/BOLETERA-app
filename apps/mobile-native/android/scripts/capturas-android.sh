@@ -3,7 +3,7 @@
 # prepara el teléfono (1080x2400, densidad 420, tema Noche, teclado de pantalla, permisos), instala el APK de
 # depuración y lanza el recorrido de capturas de un perfil.
 #
-# Entradas por entorno: PERFIL (comprador|compra|admin|promotor|taquilla|puerta), APK, BT_CLAVE (contraseña inventada
+# Entradas por entorno: PERFIL (comprador|compra|admin|gerente|finanzas|promotor|taquilla|puerta), APK, BT_CLAVE (contraseña inventada
 # en el runner, enmascarada), OUT_DIR y DBG_DIR (dónde dejar PNG y depuración).
 set -uo pipefail
 
