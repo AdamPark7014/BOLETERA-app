@@ -11,7 +11,13 @@ on:
     paths:
       - 'apps/web/**'
       - 'apps/admin/**'
+      - 'apps/taquilla/**'
       - 'packages/venue-3d/**'
+      - 'packages/ui/**'
+      - 'apps/api/src/modules/hold-map/**'
+      - 'e2e/tactil/**'
+      - 'scripts/ci/tactil/**'
+      - '.github/workflows/tactil.yml'
 
 permissions:
   contents: read
@@ -55,6 +61,7 @@ jobs:
       API_URL: http://127.0.0.1:4000/api/v1
       WEB_URL: http://localhost:3040
       ADMIN_URL: http://localhost:3001
+      TAQUILLA_URL: http://localhost:3002
       # Next los fija al compilar.
       NEXT_PUBLIC_API_URL: http://127.0.0.1:4000/api/v1
       NEXT_PUBLIC_ADMIN_API_URL: http://127.0.0.1:4000/api/v1
@@ -121,23 +128,25 @@ jobs:
           cat "$RUNNER_TEMP/tactil/registros/api.log"
           exit 1
 
-      - name: Compilar tienda y panel
+      - name: Compilar tienda, panel y taquilla
         run: |
           pnpm --filter @boletera/web run build
           pnpm --filter @boletera/admin run build
+          pnpm --filter @boletera/taquilla run build
 
-      - name: Arrancar tienda y panel
+      - name: Arrancar tienda, panel y taquilla
         run: |
           nohup pnpm --filter @boletera/web run start > "$RUNNER_TEMP/tactil/registros/web.log" 2>&1 &
           nohup pnpm --filter @boletera/admin run start > "$RUNNER_TEMP/tactil/registros/admin.log" 2>&1 &
-          for url in "$WEB_URL/" "$ADMIN_URL/login"; do
+          nohup pnpm --filter @boletera/taquilla run start > "$RUNNER_TEMP/tactil/registros/taquilla.log" 2>&1 &
+          for url in "$WEB_URL/" "$ADMIN_URL/login" "$TAQUILLA_URL/login"; do
             listo=''
             for i in $(seq 1 60); do
               if curl -fsS -o /dev/null "$url"; then listo=1; break; fi
               sleep 2
             done
             if [ -z "$listo" ]; then
-              cat "$RUNNER_TEMP/tactil/registros/web.log" "$RUNNER_TEMP/tactil/registros/admin.log"
+              cat "$RUNNER_TEMP"/tactil/registros/*.log
               exit 1
             fi
           done

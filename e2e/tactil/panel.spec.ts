@@ -112,7 +112,9 @@ test('«Abrir plano» del inicio lleva directo al plano de apartados', async ({ 
   });
   await enlace.tap();
   await expect(page).toHaveURL(`${ADMIN_URL}${destino}`, { timeout: 120_000 });
-  await expect(page.getByRole('heading', { name: 'Apartados' })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole('heading', { name: 'Plano del evento' })).toBeVisible({
+    timeout: 90_000,
+  });
   // Un salto intermedio o una redirección posterior también cuentan como «pantalla de en medio».
   await page.waitForTimeout(2000);
   expect([...new Set(paradas)]).toEqual([destino]);

@@ -1,0 +1,14 @@
+.cambiar {
+  min-height: 44px;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 16px;
+  border: 1px solid var(--v4-line-2);
+  border-radius: 999px;
+  background: var(--v4-card);
+  color: var(--v4-tx);
+  font: 600 14px/1.2 var(--v4-f-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}

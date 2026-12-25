@@ -5,7 +5,7 @@
  * niega a trabajar si DATABASE_URL no apunta a esta máquina. Todo lleva «prueba táctil» en el nombre, salvo lo que la
  * tienda usa como llave para su ficha con vista 3D (nombre del recinto y principio del slug, ver `recintos.ts`).
  *
- * Crea: una organización, el usuario SUPER_ADMIN, dos recintos con el mismo plano (3 zonas, 200 butacas), dos eventos
+ * Crea: una organización, el usuario SUPER_ADMIN, una caja (`caja.` + TACTIL_EMAIL, rol TAQUILLA), dos recintos con el mismo plano (3 zonas, 200 butacas), dos eventos
  * con plano (el principal trae arte para la portada) y diez eventos sin plano para que las listas sean largas.
  *
  * Uso (desde packages/database, con las migraciones aplicadas):
@@ -233,6 +233,18 @@ async function main() {
         lastName: 'de prueba táctil',
         password: await bcrypt.hash(clave, 10),
         role: 'SUPER_ADMIN',
+        organizationId: org.id,
+        emailVerified: true,
+      },
+    });
+    // La caja de las pruebas del plano de apartados: suelta solo lo suyo.
+    await prisma.user.create({
+      data: {
+        email: `caja.${correo}`,
+        firstName: 'Caja',
+        lastName: 'de prueba táctil',
+        password: await bcrypt.hash(clave, 10),
+        role: 'TAQUILLA',
         organizationId: org.id,
         emailVerified: true,
       },

@@ -259,7 +259,13 @@ function EventBody() {
     }
     if (frame.section === 'apartados') {
       return (
-        <ApartadosSection eventId={id} event={hub.event} token={token} canOperate={canInventory} />
+        <ApartadosSection
+          eventId={id}
+          event={hub.event}
+          token={token}
+          role={session.role}
+          canOperate={canInventory}
+        />
       );
     }
     if (frame.section === 'operacion') {

@@ -23,7 +23,7 @@ export const RUTAS_V5_EXACTAS: readonly string[] = [
 export const RUTAS_V5_PREFIJOS: readonly string[] = [];
 
 /** Secciones del evento por dentro que ya están en v5 (`/events/[id]?seccion=…`). */
-export const SECCIONES_EVENTO_V5: readonly string[] = ['evento', 'fases'];
+export const SECCIONES_EVENTO_V5: readonly string[] = ['evento', 'fases', 'apartados'];
 
 function sinBarra(pathname: string): string {
   return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;

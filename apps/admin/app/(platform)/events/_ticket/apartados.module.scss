@@ -1,0 +1,48 @@
+// Cabecera compacta de «Plano del evento»: la portada grande del evento aquí estorbaría al plano.
+.pagina {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding-bottom: 32px;
+}
+
+.ruta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font: 500 14px/1.2 var(--v4-f-text);
+  color: var(--v4-tx-3);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  span {
+    color: var(--v4-tx);
+    font-weight: 650;
+  }
+}
+
+.cabeza {
+  h1 {
+    margin: 0;
+    font-family: var(--v4-f-display);
+    font-stretch: 112%;
+    font-weight: 700;
+    font-size: 28px;
+    line-height: 1.1;
+    color: var(--v4-tx);
+  }
+
+  p {
+    margin: 4px 0 0;
+    font: 500 14px/1.35 var(--v4-f-text);
+    color: var(--v4-tx-3);
+  }
+}

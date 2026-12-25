@@ -287,3 +287,9 @@ export type { FunnelChartProps, FunnelStage } from './components/FunnelChart';
 // ------------------------------------------------------------ sistema v4 (variantes nuevas, alcance propio)
 
 export * from './components/v4';
+
+// ------------------------------------------------------------ plano de apartados (panel y taquilla)
+
+export { PlanoApartados } from './plano/PlanoApartados';
+export { geometriaDesde } from './plano/geometria';
+export type { AccionesPlano, DatosPlano, GeometriaPlano, MotivoPlano } from './plano/tipos';

@@ -7,6 +7,7 @@ const sinBarra = (u: string) => u.replace(/\/+$/, '');
 export const WEB_URL = sinBarra(process.env.WEB_URL || 'http://localhost:3040');
 export const ADMIN_URL = sinBarra(process.env.ADMIN_URL || 'http://localhost:3001');
 export const API_URL = sinBarra(process.env.API_URL || 'http://127.0.0.1:4055/api/v1');
+export const TAQUILLA_URL = sinBarra(process.env.TAQUILLA_URL || 'http://localhost:3002');
 
 /** En CI los datos los pone `scripts/ci/tactil/fixture.ts`: ahí nada se salta. */
 export const EXIGIR = process.env.TACTIL_EXIGIR === '1';

@@ -4,6 +4,7 @@
  * No levanta servidores: usa los que ya estén arriba (en CI los arranca `.github/workflows/tactil.yml`).
  *
  *   WEB_URL, ADMIN_URL, API_URL   tienda, panel y API (por omisión :3040, :3001 y :4055/api/v1)
+ *   TAQUILLA_URL                  caja (por omisión :3002); la usa `apartados.spec.ts` con la cuenta `caja.TACTIL_EMAIL`
  *   TACTIL_SESION                 sesión del panel: JSON [{name,value}] o la ruta de un archivo con ese JSON
  *   TACTIL_EVENTO                 (opcional) slug de un evento con plano
  *   TACTIL_EVENTO_RENDER          (opcional) slug de un evento de un recinto con vista 3D ya renderizada
@@ -56,6 +57,11 @@ export default defineConfig({
       name: 'panel-390x664',
       testMatch: /panel\.spec\.ts/,
       use: { ...iphone, viewport: { width: 390, height: 664 } },
+    },
+    {
+      name: 'apartados-440x956',
+      testMatch: /apartados\.spec\.ts/,
+      use: { ...iphone, viewport: { width: 440, height: 956 } },
     },
     {
       name: 'portada-440x956',

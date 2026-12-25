@@ -3,7 +3,7 @@
 import '@boletera/ui/src/styles/v4.scss';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
-import { V4Avatar, V4Logo, V4Root, V4Segmented, type V4Theme } from '@boletera/ui';
+import { ModuleIcon, V4Avatar, V4Logo, V4Root, V4Segmented, type V4Theme } from '@boletera/ui';
 import { TOKEN_WARN_MINUTES } from '@/lib/auth';
 import { HotkeyBar } from '../HotkeyBar';
 import type { OpsStatus } from '../NetStatus';
@@ -326,6 +326,16 @@ export function ShellV5({
                           </Link>
                         </li>
                       ))}
+                      <li>
+                        <Link
+                          href="/plano"
+                          className={pathname === '/plano' ? s.itemOn : s.item}
+                          aria-current={pathname === '/plano' ? 'page' : undefined}
+                        >
+                          <ModuleIcon id="recintos" size={30} />
+                          <span className={s.itemTx}>Plano de apartados</span>
+                        </Link>
+                      </li>
                     </ul>
                     <button
                       type="button"
