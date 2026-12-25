@@ -74,6 +74,7 @@ import {
 } from '../../common/ticket-holder';
 import { hasUnprovenAccess } from '../auth/email-verification';
 import { devolucionDe } from '../../common/devolucion';
+import { methodPricesEnabled } from '../../common/method-price';
 import { liteArtworkOf, publicArtwork } from '../event-art/public-artwork';
 import { requireTicketQrSecret } from '../auth/jwt-secret';
 import { PricingService } from '../pricing/pricing.service';
@@ -560,7 +561,10 @@ export class OrdersService {
         promotionCode: appliedPromotionCode,
         skipLoyalty: compRequested,
         channel,
-        paymentMethod: dto.paymentMethod?.toUpperCase(),
+        // La mixta de caja se guarda como CASH para el corte. Con precio por forma de pago se cotiza como tarjeta: el
+        // de efectivo es solo para quien paga todo en efectivo. Apagado, se cotiza como siempre (hay cargos por método).
+        paymentMethod:
+          methodPricesEnabled() && dto.posOps?.mixed ? 'CARD' : dto.paymentMethod?.toUpperCase(),
         installments: dto.installments,
       });
       chargeLines.push(...(pricingResult.lines ?? []));
