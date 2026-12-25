@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026 04:40 México (10:40 UTC) · claude-code · Publicado el paquete chico 5df84b2c
+
+- **Qué decidió Adam:** tarjeta del 25-12 10:20 UTC, «Sí, publícalos» (arreglos chicos antes de la tienda grande).
+- **Qué se publicó:** imagen `blackticket:5df84b2c` (armada en Actions, 0.55 GB comprimida) en bt-api, bt-web, bt-admin, bt-taquilla, bt-worker y bt-portero. Trae la guardia de organizaciones (e3ac585b), el fraude por organización (ed3db535), el 3D sin aviso falso de memoria al volver al plano y nítido en reposo (862654a8), y la tienda grande detrás de `TIENDA_GRANDE`, apagado y ausente del `.env`. El soltado queda igual que en 189947df. Sin migraciones pendientes.
+- **Cómo:** `IMAGEN_TGZ=… SHA=5df84b2c desplegar.sh --solo-api` y luego `TIENDA=1 … --resto`, con una copia del script que sube el `docker-compose.yml` y la ruta de Traefik **de 5df84b2c** (el de main ya trae `TRUST_PROXY` nuevo, que va con el código más nuevo). No hubo respaldo nuevo (Adam pidió no hacer respaldos). No se borró ninguna imagen ni se tocaron la base, los pagos ni el correo.
+- **Verificado:** contenedores con 0 reinicios y 0 errores en los logs; la contraseña pide acceso en boletos, admin y taquilla (401). Portada y evento de Daniel iguales que antes en 8 tamaños (misma foto y la cara en la misma posición). El plano abre en 2D en el teléfono y el 3D funciona; de 3D al plano ya no sale el aviso falso, ni en escritorio ni en teléfono. El turno de taquilla queda intacto (huella md5 de `CashierShift` y `PosCashierSession` igual antes y después). Disco: 8.1 GB libres. Imágenes en el servidor: 5df84b2c y 189947df.
+- **Vuelta atrás:** `SHA=189947df` con la imagen 189947df (sigue en el servidor) y `--solo-api` y luego `TIENDA=1 --resto`.
+
 ## 25-12-2026 02:35 México (08:35 UTC) · claude-code · Publicación 189947df, paquete chico listo, tienda en grande en curso
 
 - **Publicado (con el sí de Adam, tarjeta 05:10 UTC):** 189947df en los bt-* a las ~06:32 UTC. Teléfono: plano 2D con «Elegir en el plano» (causa real: `EventFicha.tsx` abría el 3D sin mirar el teléfono), pellizco sobre el plano, 3D ligero con regreso al plano, lupa del panel que se quedaba pegada, cajón solo con efectivo y registro de errores del navegador (`/api/errores-cliente`). Arte de Daniel rehecho sin agrandar (set `6umv2tvbtm8jam-my2m7ogi`, foto CC BY 2.0); cara libre a 375–2560 medido en producción, solo mirando.
