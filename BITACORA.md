@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 17:40 (México) · claude-code (módulos por perfil) · Diseños de las seis pantallas que faltan en las apps (esperan el sí de Adam)
+
+- **Diseños:** recinto, varias fechas, cajas, comisiones e IVA, facturación y membresía, en teléfono y tableta, claro y oscuro: https://claude.ai/artifact/KUBQuWqXp3F5PErZ7ShY2y. Se redibujan con `C:\dev\datos\proyectos-claude\black-ticket\apps-paridad\hacer.cjs` (usa la letra, los íconos y los colores v4). Nada programado. Se preguntó a Adam si Finanzas ve Facturación y Comisiones e IVA.
+- **Android (`dc56669b`):** «Hoy» ya no manda a Órdenes a quien no las ve (gerente): las cifras van a Reportes y la lupa no sale. En iPhone ya estaba así (leído en código). Pruebas de Android en verde. El recorrido de compra esperaba un texto viejo; corregido.
+- **Visto en capturas de Android:** gerente, promotor, taquilla, puerta y compra completa. Faltan administrador, comprador y finanzas. iPhone compila en `131b3ea2`; con los legales dentro de la app, corrida 51864616840 en curso.
+- **Después de estas seis:** cerrar liquidaciones, corregir conciliación, pagos atorados, conversaciones y accesos en lote del promotor, códigos únicos de preventa.
+
 ## 25-12-2026, 17:36 (México) · claude-code (módulos por perfil) · Todo dentro de su app: legales, créditos y borrar cuenta (en main, sin publicar)
 
 - **Apps (`1af874cf`):** términos y privacidad se abren en una pantalla propia (`PaginaLegalActivity.kt`, `PaginaLegalView.swift`), limitada a esas dos páginas de la tienda y sin su menú ni pie. El crédito de la foto abre una ficha con la fuente como texto (`V4Credito.kt`, `CreditoDeFoto`).
