@@ -129,7 +129,7 @@ class RecordatorioReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(ctx, Recordatorios.CANAL)
-            .setSmallIcon(R.drawable.ph_bell_fill)
+            .setSmallIcon(R.drawable.ic_stat_boleto)
             .setContentTitle(t)
             .setContentText(cuerpo)
             .setStyle(NotificationCompat.BigTextStyle().bigText(cuerpo))
