@@ -12,19 +12,22 @@ describe('Ola 5: admin y promotor', () => {
   });
 
   describe('cancelar una orden', () => {
-    const build = (status: string) => {
+    const build = (status: string, open: Array<{ expiresAt: Date | null }> = []) => {
       const prisma = {
+        $queryRaw: jest.fn().mockResolvedValue([]),
+        $transaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
         order: {
           findFirst: jest.fn().mockResolvedValue({ id: 'o1', publicId: 'BT-1', status }),
+          findUnique: jest.fn().mockResolvedValue({ status }),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         paymentIntent: {
-          findMany: jest
-            .fn()
-            .mockResolvedValue([
-              { metadata: { holdIds: ['h1', 'h2'] } },
-              { metadata: { holdIds: ['h2'] } },
-            ]),
+          // Con `status` en el filtro se preguntan los intentos abiertos; sin él, los holdIds de la orden.
+          findMany: jest.fn(async ({ where }: { where: { status?: string } }) =>
+            where.status
+              ? open
+              : [{ metadata: { holdIds: ['h1', 'h2'] } }, { metadata: { holdIds: ['h2'] } }]
+          ),
         },
       };
       const inventory = {
@@ -55,10 +58,34 @@ describe('Ola 5: admin y promotor', () => {
     });
 
     it('no cancela una venta cobrada (eso es reembolso)', async () => {
-      const { svc, inventory } = build('COMPLETED');
-      await expect(svc.cancelOrderForOrg('org', 'o1', 'x')).rejects.toThrow('refund');
-      expect(inventory.releaseHold).not.toHaveBeenCalled();
+      for (const status of ['COMPLETED', 'PARTIALLY_REFUNDED', 'PENDING_REFUND']) {
+        const { svc, prisma, inventory } = build(status);
+        await expect(svc.cancelOrderForOrg('org', 'o1', 'x')).rejects.toThrow('refund');
+        expect(prisma.order.updateMany).not.toHaveBeenCalled();
+        expect(inventory.releaseHold).not.toHaveBeenCalled();
+      }
     });
+
+    it.each(['PENDING', 'FAILED'])(
+      'orden %s con un intento de pago abierto: 409 «Está pagando» sin tocar estado ni lugares',
+      async (status) => {
+        const { svc, prisma, inventory, audit } = build(status, [
+          { expiresAt: new Date('2027-01-01T10:00:00Z') },
+          { expiresAt: new Date('2027-01-01T11:00:00Z') },
+        ]);
+        await expect(svc.cancelOrderForOrg('org', 'o1', 'x')).rejects.toMatchObject({
+          status: 409,
+          response: {
+            code: 'ORDER_PAYING',
+            message: 'Está pagando',
+            venceEn: '2027-01-01T11:00:00.000Z',
+          },
+        });
+        expect(prisma.order.updateMany).not.toHaveBeenCalled();
+        expect(inventory.releaseHold).not.toHaveBeenCalled();
+        expect(audit.log).not.toHaveBeenCalled();
+      }
+    );
   });
 
   describe('invitación al equipo', () => {

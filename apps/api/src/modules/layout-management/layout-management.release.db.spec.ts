@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { AuditService } from '../../common/audit.service';
+import { AdminService } from '../admin/admin.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { claimHolds } from '../orders/hold-claim';
 import { LayoutManagementService } from './layout-management.service';
@@ -382,6 +383,43 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
     await reintento;
     await expect(soltar).resolves.toEqual({ released: false, reason: 'in_order' });
     expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
+  });
+
+  it('cancelar la orden desde administración: 409 mientras hay intento abierto; vencido, cancela y suelta', async () => {
+    const s = await seed();
+    const holdId = s.a.holds[s.s1.id]!;
+    const order = await s.reclamar(holdId, s.a.event.id, 'FAILED');
+    const intent = await s.intento(order.id);
+    await prisma.paymentIntent.update({
+      where: { id: intent.id },
+      data: { metadata: { holdIds: [holdId] } },
+    });
+    const admin = new AdminService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      new AuditService(prisma as never),
+      services().inventory
+    );
+
+    await expect(admin.cancelOrderForOrg(s.org.id, order.id, 'no quiso')).rejects.toMatchObject({
+      status: 409,
+      response: { message: 'Está pagando', venceEn: intent.expiresAt!.toISOString() },
+    });
+    expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(
+      'FAILED'
+    );
+    expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
+
+    await prisma.paymentIntent.update({
+      where: { id: intent.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    await expect(admin.cancelOrderForOrg(s.org.id, order.id, 'no quiso')).resolves.toMatchObject({
+      status: 'CANCELLED',
+      holdsReleased: 1,
+    });
+    expect(await estado(s.a.event.id, s.s1.id)).toEqual(LIBRE);
   });
 
   it('soltar por id como personal (DELETE staff/holds) tampoco suelta un lugar que está pagando', async () => {

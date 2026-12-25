@@ -1,6 +1,7 @@
 import { OrderStatus, Prisma, type RefundReason, type SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
+import { openPaymentWhere } from '../../common/open-payment';
 import {
   Injectable,
   Logger,
@@ -826,19 +827,7 @@ export class AdminService {
    */
   async cancelOrderForOrg(orgId: string, orderId: string, reason: string, actorId?: string) {
     const order = await this.getOrder(orgId, orderId);
-    if (order.status !== 'PENDING' && order.status !== 'FAILED') {
-      throw new BadRequestException(
-        order.status === 'COMPLETED' || order.status === 'PARTIALLY_REFUNDED'
-          ? 'Use refund for completed orders'
-          : `La orden ya está ${order.status}`
-      );
-    }
-    const claimed = await this.prisma.order.updateMany({
-      where: { id: order.id, status: { in: ['PENDING', 'FAILED'] } },
-      data: { status: 'CANCELLED' },
-    });
-    if (!claimed.count)
-      throw new BadRequestException('La orden cambió de estado; vuelve a cargarla.');
+    const previousStatus = await this.markCancelled(order.id);
 
     const intents = await this.prisma.paymentIntent.findMany({
       where: { orderId: order.id },
@@ -869,10 +858,51 @@ export class AdminService {
       entityId: order.id,
       organizationId: orgId,
       userId: actorId,
-      metadata: { reason, previousStatus: order.status, holdsReleased: released },
+      metadata: { reason, previousStatus, holdsReleased: released },
     });
     this.logger.log(`Cancel order ${order.id}: ${reason} (apartados liberados: ${released})`);
     return { id: order.id, publicId: order.publicId, status: 'CANCELLED', holdsReleased: released };
+  }
+
+  /**
+   * PENDING/FAILED -> CANCELLED con la orden bajo candado (el mismo de `retryCardPayment` y `completeOrder`): un reintento
+   * o un pago que llegan a la vez esperan, o ya se ven aquí. Con un intento de pago abierto no se toca nada (25-12-2026):
+   * 409 «Está pagando» con `venceEn`, la hora desde la que ya se puede cancelar.
+   */
+  private async markCancelled(orderId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+      const current = await tx.order.findUnique({
+        where: { id: orderId },
+        select: { status: true },
+      });
+      if (!current) throw new NotFoundException('Order not found');
+      const { status } = current;
+      if (status !== 'PENDING' && status !== 'FAILED') {
+        throw new BadRequestException(
+          status === 'COMPLETED' || status === 'PARTIALLY_REFUNDED' || status === 'PENDING_REFUND'
+            ? 'Use refund for completed orders'
+            : `La orden ya está ${status}`
+        );
+      }
+      const open = await tx.paymentIntent.findMany({
+        where: openPaymentWhere(orderId),
+        select: { expiresAt: true },
+      });
+      if (open.length) {
+        // Sin fecha de vencimiento no se promete una hora.
+        const ends = open.map((i) => i.expiresAt?.getTime() ?? Number.NaN);
+        const last = Math.max(...ends);
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'ORDER_PAYING',
+          message: 'Está pagando',
+          venceEn: Number.isFinite(last) ? new Date(last).toISOString() : null,
+        });
+      }
+      await tx.order.updateMany({ where: { id: orderId, status }, data: { status: 'CANCELLED' } });
+      return status;
+    });
   }
 
   /**
