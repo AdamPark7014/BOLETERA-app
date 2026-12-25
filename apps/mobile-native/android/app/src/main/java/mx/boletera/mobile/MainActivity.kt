@@ -96,6 +96,7 @@ import mx.boletera.mobile.ui.v4.V4PerfilScreen
 import mx.boletera.mobile.ui.v4.V4CartelDeReventa
 import mx.boletera.mobile.ui.v4.V4AbonoPagoScreen
 import mx.boletera.mobile.ui.v4.V4AbonosScreen
+import mx.boletera.mobile.ui.v4.V4ConfirmarCorreo
 import mx.boletera.mobile.ui.v4.V4EntradaComprador
 import mx.boletera.mobile.ui.v4.V4RielDelComprador
 import mx.boletera.mobile.ui.v4.V4Paleta
@@ -152,6 +153,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.escribirCorreo
@@ -336,6 +339,16 @@ private fun RaizApp(initialIntent: Intent?) {
             Perfil.PROMOTOR -> PromotorApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)
             Perfil.TAQUILLA -> TaquillaApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)
             Perfil.PUERTA -> PuertaApp(vm.api, vm.session, vm::cambiarPerfil, vm::logout)
+        }
+        // Confirmar el correo va encima de la app, sin perder dónde estaba la persona.
+        val confirmandoCorreo by vm.confirmandoCorreo.collectAsState()
+        if (confirmandoCorreo) {
+            Dialog(
+                onDismissRequest = vm::cerrarConfirmacionDeCorreo,
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                V4ConfirmarCorreo(codigo, authUi.error, vm::verificarCodigo, vm::reenviarCodigo, vm::cerrarConfirmacionDeCorreo)
+            }
         }
     }
 }
@@ -579,6 +592,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onReenviar = vm::reenviar,
                     onVerCartelera = { irATab(Tab.Inicio.route) },
                     onReventa = { nav.navigate("reventa") },
+                    onConfirmarCorreo = vm::confirmarCorreo,
                 )
             }
             composable(
@@ -1470,6 +1484,22 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     val avisoContrasenaQuitada: StateFlow<Boolean> = _avisoContrasenaQuitada
     fun cerrarAvisoContrasenaQuitada() { _avisoContrasenaQuitada.value = false }
 
+    private val _confirmandoCorreo = MutableStateFlow(false)
+    val confirmandoCorreo: StateFlow<Boolean> = _confirmandoCorreo
+
+    /** Mis boletos: manda el código al correo de la sesión, sin salir de la cuenta. */
+    fun confirmarCorreo() {
+        val correo = session.userEmail() ?: return
+        _authUi.value = AuthUi()
+        _confirmandoCorreo.value = true
+        pedirCodigo(correo)
+    }
+
+    fun cerrarConfirmacionDeCorreo() {
+        _confirmandoCorreo.value = false
+        volverDeCodigo()
+    }
+
     /* ── Interfaz del comprador: ciudad de Inicio y pantalla Buscar ── */
     private val prefsComprador = appContext.getSharedPreferences("boletera_comprador", android.content.Context.MODE_PRIVATE)
     private val _ciudad = MutableStateFlow(prefsComprador.getString("ciudad", null))
@@ -1894,6 +1924,10 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 session.verificarCodigo(api, p.correo, texto)
                 _codigo.value = CodigoUi()
                 _authUi.value = AuthUi()
+                if (_confirmandoCorreo.value) {
+                    _confirmandoCorreo.value = false
+                    cargarCartera()
+                }
                 publicarSesion()
                 bootstrap()
             } catch (e: CancellationException) {
@@ -2180,7 +2214,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 } else {
                     // Con copias guardadas se muestran con UN aviso (el de la causa), no con dos.
                     EstadoCartera(carteras = todas, cargando = false, sincronizada = sync, causa = if (sync) null else causa)
-                }
+                }.copy(faltaCorreo = session.accessToken() != null && walletRepo.faltaConfirmarCorreo)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

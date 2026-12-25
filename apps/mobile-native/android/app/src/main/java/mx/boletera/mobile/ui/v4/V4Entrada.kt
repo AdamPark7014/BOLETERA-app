@@ -692,6 +692,8 @@ private fun V4PantallaCodigo(
     onVerificar: (String) -> Unit,
     onReenviar: () -> Unit,
     onCambiarCorreo: () -> Unit,
+    /** Ya con sesión, confirmando su correo: no hay correo que cambiar. */
+    confirmando: Boolean = false,
 ) {
     val c = LocalV4.current
     val contexto = LocalContext.current
@@ -736,7 +738,7 @@ private fun V4PantallaCodigo(
             V4SelloDeEntrada(V4Gl.EnvelopeSimpleFill)
             Spacer(Modifier.height(24.dp))
             Text(
-                if (deAlta) "Confirma tu correo" else "Revisa tu correo",
+                if (deAlta || confirmando) "Confirma tu correo" else "Revisa tu correo",
                 color = c.tx,
                 style = V4Letra.Title,
                 textAlign = TextAlign.Center,
@@ -744,7 +746,10 @@ private fun V4PantallaCodigo(
             )
             Spacer(Modifier.height(12.dp))
             val frase = buildAnnotatedString {
-                append("Te mandamos un código de 6 dígitos a ")
+                append(
+                    if (confirmando) "Te mandamos un código para confirmar tu correo y ver tus compras y boletos recibidos. Llega a "
+                    else "Te mandamos un código de 6 dígitos a ",
+                )
                 withStyle(SpanStyle(color = c.tx, fontWeight = FontWeight.SemiBold)) { append(correo) }
                 append(". Escríbelo aquí.")
             }
@@ -774,7 +779,7 @@ private fun V4PantallaCodigo(
         }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            V4Enlace("Cambiar correo", onCambiarCorreo, Modifier.weight(1f, fill = false))
+            V4Enlace(if (confirmando) "Ahora no" else "Cambiar correo", onCambiarCorreo, Modifier.weight(1f, fill = false))
             val textoReenviar = when {
                 codigo.reenviando -> "Enviando…"
                 espera > 0 -> "Reenviar código en ${ReglasCodigo.cuenta(espera)}"
@@ -945,5 +950,30 @@ private fun V4PantallaSesionVencida(
         if (conGoogle) V4Boton("Enviar código a mi correo", onClick = onCodigo, estilo = V4EstiloBoton.Secundario, cargando = ui.busy)
         V4Boton("Entrar con contraseña", onClick = onClave, estilo = V4EstiloBoton.Texto, alto = V4Dim.Tap)
         V4Boton("Usar otra cuenta", onClick = onOtra, estilo = V4EstiloBoton.Texto, alto = V4Dim.Tap)
+    }
+}
+
+/**
+ * Confirmar el correo ya con sesión: la misma pantalla del código, encima de la app y sin salir de la cuenta. Sin código
+ * pendiente (se está pidiendo, o falló) dice qué pasa y deja cerrar.
+ */
+@Composable
+fun V4ConfirmarCorreo(
+    codigo: CodigoUi,
+    error: String?,
+    onVerificar: (codigo: String) -> Unit,
+    onReenviar: () -> Unit,
+    onCerrar: () -> Unit,
+) {
+    V4Tema(columna = false, barrasClaras = false) {
+        BackHandler { onCerrar() }
+        val pendiente = codigo.pendiente
+        if (pendiente != null) {
+            V4PantallaCodigo(codigo, pendiente.correo, pendiente.enviadoEnMs, false, onVerificar, onReenviar, onCerrar, confirmando = true)
+        } else {
+            V4MarcoSimple(atras = onCerrar, accion = { V4Boton("Cerrar", onClick = onCerrar) }) {
+                V4MensajeDeEntrada(error ?: "Mandando tu código…", esError = error != null)
+            }
+        }
     }
 }

@@ -15,6 +15,8 @@ import java.util.TimeZone
  *
  * QUÉ GARANTIZA LA VALIDACIÓN LOCAL (lo mismo que la taquilla web, apps/taquilla/lib/manifest.ts):
  *  - Pertenencia: el boleto estaba en la lista del evento al descargarla.
+ *  - Boleto regalado o vendido ANTES de la descarga: la lista trae sus claves que ya no abren (`rk`) y el QR del dueño
+ *    anterior se rechaza. Si cambió de dueño después de bajarla, el teléfono no lo sabe hasta volver a bajarla.
  *  - Estado al descargar (S sin usar, U ya usado) y duplicados en ESTE teléfono (entró, salió, volvió a entrar).
  *
  * QUÉ NO GARANTIZA (y la pantalla lo dice, no lo esconde):
@@ -40,6 +42,8 @@ data class EntradaManifiesto(
     val huella: String,
     /** Clave de firma del boleto (`k`), solo el día del evento y a la puerta de la organización. Es un secreto. */
     val claveFirma: String? = null,
+    /** Claves anteriores (`rk`) de un boleto que cambió de dueño: ya no abren, solo sirven para rechazar. */
+    val revocadas: List<String> = emptyList(),
 ) {
     /** La clave nunca sale en un `toString` (ni en un registro de errores). */
     override fun toString() = "EntradaManifiesto(id=$id, usado=$usado, clave=${if (claveFirma != null) "•••" else "no"})"
@@ -67,7 +71,7 @@ data class PaginaManifiesto(
 
 /**
  * `GET access/events/:id/manifest?keys=1` →
- * `{ v, eventId, issuedAt, entries:[{id,st,h,k?}], nextCursor, signature, keys:{included,expiresAt,reason?} }`.
+ * `{ v, eventId, issuedAt, entries:[{id,st,h,k?,rk?}], nextCursor, signature, keys:{included,expiresAt,reason?} }`.
  */
 internal fun parsePaginaManifiesto(raw: String): PaginaManifiesto {
     val o = JSONObject(raw)
@@ -80,6 +84,9 @@ internal fun parsePaginaManifiesto(raw: String): PaginaManifiesto {
             usado = e.optString("st").uppercase() == "U",
             huella = e.optString("h"),
             claveFirma = e.optStringOrNull("k"),
+            revocadas = e.optJSONArray("rk")?.let { rk ->
+                (0 until rk.length()).map { rk.optString(it) }.filter { it.isNotBlank() }
+            }.orEmpty(),
         )
     }
     return PaginaManifiesto(
@@ -190,9 +197,12 @@ data class EscaneoLocal(
     val ticketId: String,
     val modo: ModoPuerta,
     val zoneId: String? = null,
+    /** Firma del QR leído: con ella el servidor reconoce, al sincronizar, el QR de quien ya no es el dueño. */
+    val firma: String? = null,
 ) {
-    /** Una línea de texto: `ms|ticketId|E|zona`. Los ids de boleto no llevan `|`. */
-    fun enLinea(): String = "$ms|$ticketId|${if (modo == ModoPuerta.ENTRADA) "E" else "S"}|${zoneId.orEmpty()}"
+    /** Una línea de texto: `ms|ticketId|E|zona|firma`. Los ids de boleto no llevan `|`. */
+    fun enLinea(): String = "$ms|$ticketId|${if (modo == ModoPuerta.ENTRADA) "E" else "S"}|${zoneId.orEmpty()}" +
+        firma?.let { "|$it" }.orEmpty()
 
     companion object {
         fun deLinea(linea: String): EscaneoLocal? {
@@ -205,7 +215,11 @@ data class EscaneoLocal(
                 "S" -> ModoPuerta.SALIDA
                 else -> return null
             }
-            return EscaneoLocal(ms, p[1], modo, p.getOrNull(3)?.takeIf { it.isNotBlank() })
+            return EscaneoLocal(
+                ms, p[1], modo,
+                p.getOrNull(3)?.takeIf { it.isNotBlank() },
+                p.getOrNull(4)?.takeIf { it.isNotBlank() },
+            )
         }
     }
 }
@@ -225,6 +239,7 @@ internal fun cuerpoDeSincronizacion(lote: List<EscaneoLocal>): JSONObject {
             .put("scannedAt", isoDeMs(e.ms))
             .put("mode", e.modo.api)
         e.zoneId?.let { o.put("zoneId", it) }
+        e.firma?.let { o.put("signature", it) }
         arr.put(o)
     }
     return JSONObject().put("channel", "MOBILE").put("scans", arr)
@@ -338,6 +353,22 @@ class ValidadorLocal(
                 null,
             )
 
+        // El QR de quien regaló o vendió el boleto: se reconoce aunque la lista no traiga la clave vigente.
+        if (firmaRevocada(entrada.revocadas, qr, ahoraMs)) {
+            return ValidacionLocal(
+                ResultadoPuerta.Rechazo(
+                    titulo = "BOLETO TRANSFERIDO",
+                    detalle = "Este código es de antes de que el boleto cambiara de dueño.",
+                    consejo = "No se marcó como usado. Entra quien lo recibió, con el boleto abierto en su app.",
+                    codigo = qr.ticketId,
+                    sinRed = true,
+                ),
+                null,
+            )
+        }
+        // La firma que viaja al servidor con el escaneo (solo si tiene la forma de una firma).
+        val firma = qr.firma.takeIf { it.length <= 64 && '|' !in it && it.isNotBlank() }
+
         // Si la lista trae la clave de firma del boleto, la firma del QR sí se comprueba aquí.
         val firmaVerificada = entrada.claveFirma?.let { clave ->
             if (!firmaCorrecta(clave, qr, ahoraMs)) {
@@ -385,7 +416,7 @@ class ValidadorLocal(
                         null,
                     )
                 } else {
-                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.ENTRADA, puertaId)
+                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.ENTRADA, puertaId, firma)
                     ultimo[qr.ticketId] = e
                     ValidacionLocal(
                         ResultadoPuerta.Pase(
@@ -412,7 +443,7 @@ class ValidadorLocal(
                         null,
                     )
                 } else {
-                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.SALIDA, puertaId)
+                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.SALIDA, puertaId, firma)
                     ultimo[qr.ticketId] = e
                     ValidacionLocal(
                         ResultadoPuerta.Pase(
@@ -436,6 +467,18 @@ class ValidadorLocal(
         val ventana = RotatingTicketCode.windowAt(ahoraMs)
         return listOf(ventana, ventana - 1).any { w ->
             runCatching { RotatingTicketCode.sign(clave, qr.ticketId, qr.eventId, w) }.getOrNull() == dada
+        }
+    }
+
+    /** Una hora hacia atrás (capturas) y dos minutos adelante, como el servidor. */
+    private fun firmaRevocada(claves: List<String>, qr: QrLeido, ahoraMs: Long): Boolean {
+        val dada = qr.firma.removePrefix("v2.")
+        if (dada.length != 32) return false
+        val ventana = RotatingTicketCode.windowAt(ahoraMs)
+        return claves.any { clave ->
+            (ventana - 240..ventana + 8).any { w ->
+                runCatching { RotatingTicketCode.sign(clave, qr.ticketId, qr.eventId, w) }.getOrNull() == dada
+            }
         }
     }
 
@@ -510,7 +553,9 @@ class AlmacenSinRed(private val carpeta: File) {
             tmp.bufferedWriter().use { w ->
                 entradas.forEach { e ->
                     w.write("${e.id}|${if (e.usado) "U" else "S"}|${e.huella}")
-                    if (e.claveFirma != null && meta.conClaves) w.write("|${e.claveFirma}")
+                    val clave = e.claveFirma?.takeIf { meta.conClaves }
+                    if (clave != null || e.revocadas.isNotEmpty()) w.write("|${clave.orEmpty()}")
+                    if (e.revocadas.isNotEmpty()) w.write("|${e.revocadas.joinToString(",")}")
                     w.newLine()
                 }
             }
@@ -541,7 +586,10 @@ class AlmacenSinRed(private val carpeta: File) {
             lineas.forEach { l ->
                 val p = l.split('|')
                 if (p.size >= 2 && p[0].isNotBlank()) {
-                    mapa[p[0]] = EntradaManifiesto(p[0], p[1] == "U", p.getOrNull(2).orEmpty(), p.getOrNull(3)?.takeIf { it.isNotBlank() })
+                    mapa[p[0]] = EntradaManifiesto(
+                        p[0], p[1] == "U", p.getOrNull(2).orEmpty(), p.getOrNull(3)?.takeIf { it.isNotBlank() },
+                        p.getOrNull(4)?.split(',')?.filter { it.isNotBlank() }.orEmpty(),
+                    )
                 }
             }
         }

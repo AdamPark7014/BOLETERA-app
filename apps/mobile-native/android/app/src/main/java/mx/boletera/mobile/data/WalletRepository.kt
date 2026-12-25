@@ -122,6 +122,14 @@ class WalletRepository(context: Context) {
     suspend fun descargarMine(accessToken: String): List<Wallet> =
         conRenovacion(accessToken) { descargarMineCon(it ?: accessToken) }
 
+    /**
+     * El API pide confirmar el correo (`emailVerificationRequired` de la cartera): la cartera trae solo lo comprado con la
+     * cuenta y lo aceptado por transferencia. Se conserva el último valor leído.
+     */
+    @Volatile
+    var faltaConfirmarCorreo: Boolean = false
+        private set
+
     private suspend fun descargarMineCon(accessToken: String): List<Wallet> =
         withContext(Dispatchers.IO) {
             val url = "${BuildConfig.API_BASE_URL.trimEnd('/')}/orders/mine/wallet"
@@ -137,6 +145,7 @@ class WalletRepository(context: Context) {
                     throw WalletException(texto, res.code)
                 }
                 val o = JSONObject(cuerpo)
+                faltaConfirmarCorreo = o.optBoolean("emailVerificationRequired", false)
                 val rotation = o.optInt("rotationSeconds", 15)
                 val events = o.getJSONArray("events")
                 (0 until events.length()).map { i ->

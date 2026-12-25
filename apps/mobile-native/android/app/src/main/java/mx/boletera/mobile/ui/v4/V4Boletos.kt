@@ -104,6 +104,7 @@ fun V4BoletosScreen(
     onReenviar: (Wallet) -> Unit,
     onVerCartelera: () -> Unit,
     onReventa: () -> Unit,
+    onConfirmarCorreo: () -> Unit = {},
 ) {
     var agregando by remember { mutableStateOf(false) }
     var refrescando by remember { mutableStateOf(false) }
@@ -132,6 +133,18 @@ fun V4BoletosScreen(
                     contentPadding = PaddingValues(start = V4Dim.Pad, end = V4Dim.Pad, top = arriba + 12.dp, bottom = 32.dp),
                 ) {
                     item(key = "encabezado") { V4EncabezadoDeBoletos(sinBoletos = !hayBoletos, onReventa = onReventa) }
+                    if (estado.faltaCorreo) {
+                        item(key = "confirmar-correo") {
+                            Box(Modifier.padding(top = 16.dp)) {
+                                V4AvisoDeBoletos(
+                                    "Confirma tu correo para ver tus compras y boletos recibidos.",
+                                    V4Gl.EnvelopeSimpleFill,
+                                    accion = "Confirmar",
+                                    onAccion = onConfirmarCorreo,
+                                )
+                            }
+                        }
+                    }
 
                     if (!estado.sincronizada && hayBoletos) {
                         item(key = "copias") {

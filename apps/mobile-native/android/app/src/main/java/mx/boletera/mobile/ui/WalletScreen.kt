@@ -685,4 +685,6 @@ data class EstadoCartera(
     val sincronizada: Boolean = true,
     /** Por qué no se pudo actualizar (para decir «Sin señal» o «No pudimos actualizar», nunca lo uno por lo otro). */
     val causa: CausaDeFalla? = null,
+    /** Falta confirmar el correo para ver lo comprado antes con él y lo que le llegó. */
+    val faltaCorreo: Boolean = false,
 )
