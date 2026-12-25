@@ -1,6 +1,8 @@
 'use client';
 
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { V4Button } from '@boletera/ui';
 import { adminApi } from '@/lib/api';
 import s from './dia.module.scss';
 
@@ -43,6 +45,9 @@ function lugar(b: Boleto): string {
     .join(' · ');
 }
 
+/** Con muchos, la tarjeta no empuja fuera de la vista lo demás de la puerta. */
+const A_LA_VISTA = 4;
+
 /** Lo que entró sin comprobar o a mano, con cada entrada de ese boleto. No se pinta si no hay nada que revisar. */
 export function RevisionDePuerta({
   funciones,
@@ -51,6 +56,7 @@ export function RevisionDePuerta({
   funciones: { id: string; title: string }[];
   token: string | null;
 }) {
+  const [todos, setTodos] = useState(false);
   const q = useQuery({
     queryKey: ['puerta-revision', funciones.map((f) => f.id)],
     enabled: Boolean(token) && funciones.length > 0,
@@ -73,6 +79,8 @@ export function RevisionDePuerta({
     return <p className={s.nota}>No se pudo leer lo que está por revisar en puerta.</p>;
   }
   if (!q.data?.length) return null;
+  // El nombre de la función solo estorba cuando todo es de la misma.
+  const variasFunciones = new Set(q.data.map((x) => x.funcion)).size > 1;
 
   return (
     <section className={s.tarjeta} aria-labelledby="dia-revision">
@@ -85,11 +93,13 @@ export function RevisionDePuerta({
         </span>
       </div>
       <ul className={s.revision}>
-        {q.data.map(({ funcion, boleto }) => (
+        {q.data.slice(0, todos ? undefined : A_LA_VISTA).map(({ funcion, boleto }) => (
           <li key={boleto.ticketId} className={s.revisionBoleto}>
-            <p className={s.zonaNombre}>
+            <p className={s.revisionNombre}>
               <b>{[boleto.code, boleto.buyerName].filter(Boolean).join(' · ')}</b>
-              <small>{[funcion, lugar(boleto)].filter(Boolean).join(' · ')}</small>
+              <small>
+                {[variasFunciones && funcion, lugar(boleto)].filter(Boolean).join(' · ')}
+              </small>
             </p>
             <ul className={s.revisionEntradas}>
               {boleto.entries.map((e) => (
@@ -103,6 +113,11 @@ export function RevisionDePuerta({
           </li>
         ))}
       </ul>
+      {q.data.length > A_LA_VISTA ? (
+        <V4Button variant="secondary" className={s.revisionMas} onClick={() => setTodos((v) => !v)}>
+          {todos ? 'Ver menos' : `Ver los ${q.data.length} boletos`}
+        </V4Button>
+      ) : null}
     </section>
   );
 }
