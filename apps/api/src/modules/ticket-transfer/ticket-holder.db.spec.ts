@@ -768,6 +768,71 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
       expect(list.items[0].entries.map((e) => e.kind)).toEqual(['VERIFIED', 'MANUAL']);
     });
 
+    it('el QR bueno de otra función subido desde esta puerta no quema nada', async () => {
+      const { s, ticket, live } = await bought();
+      const otra = await seedEvent();
+      const synced = await access.syncOfflineScans({
+        ...gate(s),
+        scans: [
+          {
+            ticketId: ticket.id,
+            eventId: otra.event.id,
+            scannedAt: new Date().toISOString(),
+            signature: live(),
+          } as never,
+        ],
+      });
+      expect(synced.accepted).toEqual([]);
+      expect(synced.rejected).toEqual([{ ticketId: ticket.id, reason: 'WRONG_EVENT' }]);
+      expect((await ticketRow(ticket.id)).status).toBe('SOLD');
+    });
+
+    it('un código de otra función no queda «sin comprobar» ni frena después a su comprador', async () => {
+      const { s, ticket } = await bought();
+      const otraFuncion = await prisma.event.create({
+        data: {
+          slug: `otra-${RUN}-${s.event.id}`,
+          organizationId: s.org.id,
+          venueId: s.event.venueId,
+          title: 'Otra función',
+          startsAt: new Date(Date.now() + 60 * 60_000),
+          timezone: 'America/Mexico_City',
+          totalCapacity: 100,
+        },
+      });
+      const synced = await access.syncOfflineScans({
+        ...gate(s),
+        scans: [
+          {
+            ticketCode: ticket.code,
+            eventId: otraFuncion.id,
+            scannedAt: new Date().toISOString(),
+          } as never,
+        ],
+      });
+      expect(synced.unverified).toEqual([]);
+      expect(synced.rejected).toEqual([{ ticketId: ticket.id, reason: 'WRONG_EVENT' }]);
+      expect((await review(s)).items).toEqual([]);
+      await expect(
+        access.scanTicket({ ...gate(s), ticketCode: ticket.code, eventId: s.event.id })
+      ).resolves.toMatchObject({ success: true, action: 'ENTRY' });
+    });
+
+    it('el código de otra organización es «no encontrado»: ni id ni registro', async () => {
+      const { s } = await bought();
+      const ajeno = await bought();
+      await give(ajeno.ticket.id, ajeno.ana, await person('beto'));
+      const fila = await ticketRow(ajeno.ticket.id);
+      const antes = await prisma.ticketScan.count({ where: { ticketId: ajeno.ticket.id } });
+      const synced = await access.syncOfflineScans({
+        ...gate(s),
+        scans: [{ ticketCode: fila.code, scannedAt: new Date().toISOString() } as never],
+      });
+      expect(synced.rejected).toEqual([{ ticketId: '', reason: 'Ticket not found' }]);
+      expect(synced.unverified).toEqual([]);
+      expect(await prisma.ticketScan.count({ where: { ticketId: ajeno.ticket.id } })).toBe(antes);
+    });
+
     it('volver a mandar una entrada buena no la cuenta como repetida', async () => {
       const { s, ticket, live } = await bought();
       const at = Date.now() - 5_000;

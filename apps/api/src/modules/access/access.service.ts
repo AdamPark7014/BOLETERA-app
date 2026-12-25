@@ -753,6 +753,8 @@ export class AccessService {
       ticketId: string;
       /** Para lo leído sin `ticketId`: el código del PDF o impreso, leído o escrito. No trae firma. */
       ticketCode?: string;
+      /** La función de la puerta que leyó: un boleto de otra no se quema ni se anota como entrada. */
+      eventId?: string;
       scannedAt?: string | Date;
       zoneId?: string;
       mode?: string;
@@ -789,9 +791,14 @@ export class AccessService {
     for (const scan of scans) {
       let ticketId = typeof scan.ticketId === 'string' ? scan.ticketId.trim() : '';
       const code = !ticketId && typeof scan.ticketCode === 'string' ? scan.ticketCode.trim() : '';
+      const allOrgs = params.scannerRole === 'SUPER_ADMIN';
       if (code && code.length <= MAX_ID_LENGTH) {
+        // Un código de otra organización no existe para esta puerta: ni se anota ni se dice de qué boleto es.
         const byCode = await this.prisma.ticket.findFirst({
-          where: { code },
+          where: {
+            code,
+            ...(allOrgs ? {} : { event: { organizationId: params.scannerOrganizationId ?? '' } }),
+          },
           select: { id: true },
         });
         if (!byCode) {
@@ -834,6 +841,13 @@ export class AccessService {
         continue;
       }
 
+      const ownOrg = allOrgs || ticket.event.organizationId === params.scannerOrganizationId;
+      if (ownOrg && scan.eventId && ticket.eventId !== scan.eventId) {
+        await this.recordScan(ticketId, context, false, 'Wrong event', scannedAt);
+        rejected.push({ ticketId, reason: 'WRONG_EVENT' });
+        continue;
+      }
+
       // Sin red solo quema el boleto la firma de la clave que tenía su titular a esa hora. Sin firma, con una vieja o
       // inválida (QR inventado con el id público, captura de quien lo dio, escáner sin actualizar) la entrada queda
       // anotada como «sin comprobar» y el boleto sigue siendo de quien lo compró.
@@ -845,15 +859,14 @@ export class AccessService {
           (ticket.status === TicketStatus.SOLD ||
             (scan.manual === true && ticket.status === TicketStatus.USED)) &&
           !isSample(ticket.event) &&
-          (params.scannerRole === 'SUPER_ADMIN' ||
-            ticket.event.organizationId === params.scannerOrganizationId);
+          ownOrg;
         if (claimable) {
           await this.recordUnverified(ticketId, context, scan.manual === true, scannedAt);
           unverified.push({ ticketId, scannedAt: scannedAt.toISOString() });
           continue;
         }
         // La firma de quien ya no tiene el boleto tampoco lo saca ni lo hace reingresar.
-        if (holder.transferred && (mode === 'ENTRY' || scan.signature)) {
+        if (ownOrg && holder.transferred && (mode === 'ENTRY' || scan.signature)) {
           await this.recordScan(ticketId, context, false, 'Transferred ticket (old QR)', scannedAt);
           rejected.push({ ticketId, reason: 'TICKET_TRANSFERRED' });
           continue;

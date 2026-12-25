@@ -24,6 +24,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { V4Button, V4Icon, formatDateTime, formatDayMonth, formatTime } from '@boletera/ui';
 import { ApiError, adminApi, getStoredToken } from '@/lib/api';
+import { loteDeSincronizacion } from '@/lib/puerta-lote';
 import { claveDiaMx } from '../_listas/fechas';
 import { CampoSeleccion, CampoTexto } from '../_v5/campos';
 import { AdminFrame } from '../events/_ticket/AdminFrame';
@@ -113,16 +114,6 @@ function extractTicketId(raw: string): string | undefined {
   try {
     const parsed = JSON.parse(trimmed) as { t?: string };
     return typeof parsed.t === 'string' ? parsed.t : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** La firma del QR: con ella el servidor sabe, al sincronizar, que era el dueño de un boleto regalado o vendido. */
-function extractSignature(raw: string): string | undefined {
-  try {
-    const parsed = JSON.parse(raw.trim()) as { s?: unknown };
-    return typeof parsed.s === 'string' && parsed.s.length <= 64 ? parsed.s : undefined;
   } catch {
     return undefined;
   }
@@ -317,13 +308,7 @@ function ScannerBody() {
         }>('/access/scans/sync', token, {
           method: 'POST',
           body: JSON.stringify({
-            scans: batch.map((i) => ({
-              ticketId: i.ticketId,
-              ticketCode: i.ticketId ? undefined : i.raw.trim(),
-              scannedAt: i.at,
-              zoneId: i.zoneId || undefined,
-              signature: extractSignature(i.raw),
-            })),
+            scans: loteDeSincronizacion(batch),
           }),
         });
         applied += res.accepted?.length ?? 0;
