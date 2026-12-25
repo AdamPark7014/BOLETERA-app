@@ -151,7 +151,8 @@ describe('TaquillaPosService · zona en las ventas del corte', () => {
 describe('GET taquilla/session/summary · quién queda limitado a su caja', () => {
   async function call(role: string) {
     const getSessionSummary = jest.fn().mockResolvedValue({});
-    const controller = new TaquillaPosController({ getSessionSummary } as never);
+    const getPosSettings = jest.fn().mockResolvedValue({ blindCount: false });
+    const controller = new TaquillaPosController({ getSessionSummary, getPosSettings } as never);
     await controller.sessionSummary(
       { user: { sub: 'u1', role, organizationId: 'org-a' } } as never,
       'ses'
@@ -167,5 +168,35 @@ describe('GET taquilla/session/summary · quién queda limitado a su caja', () =
     for (const role of ['TAQUILLA_SUPERVISOR', 'TAQUILLA_ADMIN', 'VENUE_MANAGER', 'ADMIN']) {
       expect((await call(role))[3]).toBe(false);
     }
+  });
+});
+
+describe('GET taquilla/session/summary · corte ciego', () => {
+  const resumen = {
+    expectedCash: 1500,
+    cashSales: 1000,
+    totalRevenue: 2400,
+    byMethod: { CASH: 1000 },
+  };
+  async function leer(blindCount: boolean) {
+    const controller = new TaquillaPosController({
+      getSessionSummary: jest.fn().mockResolvedValue(resumen),
+      getPosSettings: jest.fn().mockResolvedValue({ blindCount }),
+    } as never);
+    return (await controller.sessionSummary(
+      { user: { sub: 'u1', role: 'TAQUILLA', organizationId: 'org-a' } } as never,
+      'ses'
+    )) as Record<string, unknown>;
+  }
+
+  it('apagado (como siempre): la caja ve el esperado', async () => {
+    expect((await leer(false)).expectedCash).toBe(1500);
+  });
+
+  it('prendido: el esperado no sale del servidor', async () => {
+    const r = await leer(true);
+    expect(r.expectedCash).toBeNull();
+    expect(r.cashSales).toBeNull();
+    expect(r.blindCount).toBe(true);
   });
 });

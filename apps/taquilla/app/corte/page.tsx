@@ -180,7 +180,10 @@ export default function CortePage() {
     closed && savedVariance != null ? savedVariance : round2(shownCounted - shownExpected);
   const hasCount = closed || countEntered;
   const variancePinThreshold = report?.cashVariancePinThreshold ?? 50;
-  const needsPin = hasCount && !closed && Math.abs(shownVariance) > variancePinThreshold;
+  // Corte ciego (ajuste de la organización, apagado por omisión): el esperado no llega del servidor; el esperado y la
+  // diferencia se ven al cerrar. Si la diferencia pide PIN, el servidor lo dice al intentar cerrar.
+  const ciego = Boolean(report?.blindCount) && !closed;
+  const needsPin = !ciego && hasCount && !closed && Math.abs(shownVariance) > variancePinThreshold;
 
   // -------------------------------------------------------------------------
 
@@ -227,6 +230,11 @@ export default function CortePage() {
         localStorage.removeItem('boletera_pos_session');
         printCorte({ ...(report ?? {}), ...data });
       } catch (err) {
+        const body = (err as { body?: { code?: string } } | null)?.body;
+        if (!pin && body?.code === 'PIN_REQUERIDO') {
+          setPrompt('CLOSE');
+          return;
+        }
         showToast(friendlyError(err, 'No se pudo cerrar el turno'));
       } finally {
         setLoading(false);
@@ -403,10 +411,14 @@ export default function CortePage() {
                   role="group"
                   aria-label="Esperado, contado y diferencia"
                 >
-                  <div className={styles.heroCell}>
+                  <div className={ciego ? styles.heroEmpty : styles.heroCell}>
                     <IconTile name="register" tone="gold" size="sm" />
                     <span>Esperado en caja</span>
-                    <strong>{formatTicketAmount(shownExpected)}</strong>
+                    {ciego ? (
+                      <strong className={styles.heroPending}>Al cerrar</strong>
+                    ) : (
+                      <strong>{formatTicketAmount(shownExpected)}</strong>
+                    )}
                   </div>
                   <div className={hasCount ? styles.heroCell : styles.heroEmpty}>
                     <IconTile name="cash" tone="green" size="sm" />
@@ -421,7 +433,7 @@ export default function CortePage() {
                   </div>
                   <div
                     className={
-                      !hasCount
+                      !hasCount || ciego
                         ? styles.heroEmpty
                         : shownVariance === 0
                           ? styles.heroOk
@@ -431,9 +443,9 @@ export default function CortePage() {
                     }
                   >
                     <IconTile
-                      name={!hasCount || shownVariance === 0 ? 'check' : 'chart'}
+                      name={!hasCount || ciego || shownVariance === 0 ? 'check' : 'chart'}
                       tone={
-                        !hasCount
+                        !hasCount || ciego
                           ? 'slate'
                           : shownVariance === 0
                             ? 'green'
@@ -444,7 +456,9 @@ export default function CortePage() {
                       size="sm"
                     />
                     <span>Diferencia</span>
-                    {hasCount ? (
+                    {ciego ? (
+                      <strong className={styles.heroPending}>Al cerrar</strong>
+                    ) : hasCount ? (
                       <strong>
                         {shownVariance > 0 ? '+' : ''}
                         {formatTicketAmount(shownVariance)}
@@ -454,7 +468,7 @@ export default function CortePage() {
                     )}
                     {/* El color del chip lo da la tarjeta: ámbar pendiente/sobrante, verde cuadrada, rojo faltante. */}
                     {/* Sin contar, «Sin contar» y el aviso de abajo ya lo dicen: el chip «Pendiente» sobraba. */}
-                    {hasCount ? (
+                    {hasCount && !ciego ? (
                       <small>
                         {shownVariance === 0
                           ? 'Caja cuadrada'
@@ -468,24 +482,31 @@ export default function CortePage() {
                   </div>
                 </section>
                 {/* Laptop: de dónde sale el esperado, en el hueco del panel (se calculaba de cabeza). */}
-                <dl className={styles.formula} aria-label="Cómo se calcula el esperado">
-                  <div>
-                    <dt>Fondo inicial</dt>
-                    <dd>{money(report.openingCash)}</dd>
-                  </div>
-                  <div>
-                    <dt>+ Efectivo vendido</dt>
-                    <dd>{money(report.cashSales)}</dd>
-                  </div>
-                  <div>
-                    <dt>− Retiros</dt>
-                    <dd>{money(report.dropsTotal ?? 0)}</dd>
-                  </div>
-                  <div>
-                    <dt>= Esperado en caja</dt>
-                    <dd>{money(shownExpected)}</dd>
-                  </div>
-                </dl>
+                {ciego ? (
+                  <p className={styles.ciegoNota}>
+                    Corte ciego: cuenta el efectivo sin ver cuánto debería haber. El esperado y la
+                    diferencia se ven al cerrar.
+                  </p>
+                ) : (
+                  <dl className={styles.formula} aria-label="Cómo se calcula el esperado">
+                    <div>
+                      <dt>Fondo inicial</dt>
+                      <dd>{money(report.openingCash)}</dd>
+                    </div>
+                    <div>
+                      <dt>+ Efectivo vendido</dt>
+                      <dd>{money(report.cashSales ?? 0)}</dd>
+                    </div>
+                    <div>
+                      <dt>− Retiros</dt>
+                      <dd>{money(report.dropsTotal ?? 0)}</dd>
+                    </div>
+                    <div>
+                      <dt>= Esperado en caja</dt>
+                      <dd>{money(shownExpected)}</dd>
+                    </div>
+                  </dl>
+                )}
                 {!closed && report && (
                   <>
                     <div className={styles.actions}>
@@ -509,10 +530,12 @@ export default function CortePage() {
                               : 'Sin contar'}
                           </b>
                           <span>
-                            Diferencia{' '}
-                            {hasCount
-                              ? `${shownVariance > 0 ? '+' : ''}${formatTicketAmount(shownVariance)}`
-                              : '—'}
+                            Diferencia{ciego ? ' al cerrar' : ' '}
+                            {ciego
+                              ? ''
+                              : hasCount
+                                ? `${shownVariance > 0 ? '+' : ''}${formatTicketAmount(shownVariance)}`
+                                : '—'}
                           </span>
                         </p>
                         <TicketButton
@@ -561,10 +584,12 @@ export default function CortePage() {
                     <dt>Fondo inicial</dt>
                     <dd>{money(report.openingCash)}</dd>
                   </div>
-                  <div>
-                    <dt>Efectivo</dt>
-                    <dd>{money(report.cashSales)}</dd>
-                  </div>
+                  {report.cashSales == null ? null : (
+                    <div>
+                      <dt>Efectivo</dt>
+                      <dd>{money(report.cashSales)}</dd>
+                    </div>
+                  )}
                   <div>
                     <dt>Retiros</dt>
                     <dd>
@@ -794,10 +819,18 @@ export default function CortePage() {
 
       <ManagerPinDialog
         open={prompt === 'CLOSE'}
-        title={`Cerrar turno con diferencia de ${money(shownVariance)}`}
-        detail={`Esperado ${money(shownExpected)} · contado ${money(shownCounted)}. Una diferencia mayor a ${money(
-          variancePinThreshold
-        )} requiere autorización de gerencia.`}
+        title={
+          ciego ? 'El conteo no cuadra' : `Cerrar turno con diferencia de ${money(shownVariance)}`
+        }
+        detail={
+          ciego
+            ? `Contaste ${money(shownCounted)} y la diferencia pasa de ${money(
+                variancePinThreshold
+              )}. Vuelve a contar o pide a gerencia que autorice el cierre.`
+            : `Esperado ${money(shownExpected)} · contado ${money(shownCounted)}. Una diferencia mayor a ${money(
+                variancePinThreshold
+              )} requiere autorización de gerencia.`
+        }
         confirmLabel="Cerrar turno"
         danger
         onCancel={() => setPrompt(null)}

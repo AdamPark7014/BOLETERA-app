@@ -259,11 +259,24 @@ export function FuncionesV5({
         </div>
         {summary ? (
           <>
-            <div className={s.big}>{formatTicketAmount(summary.totalRevenue)}</div>
-            <div className={s.tsub}>vendido en este turno</div>
+            {/* Corte ciego: sin sumas de dinero hasta cerrar el corte. */}
+            <div className={s.big}>
+              {summary.totalRevenue == null
+                ? MXN0.format(summary.totalTransactions)
+                : formatTicketAmount(summary.totalRevenue)}
+            </div>
+            <div className={s.tsub}>
+              {summary.totalRevenue == null
+                ? `${summary.totalTransactions === 1 ? 'venta' : 'ventas'} · corte ciego`
+                : 'vendido en este turno'}
+            </div>
             <div className={s.two}>
               <div>
-                <b>{formatTicketAmount(summary.expectedCash)}</b>
+                <b>
+                  {summary.expectedCash == null
+                    ? 'Al cerrar'
+                    : formatTicketAmount(summary.expectedCash)}
+                </b>
                 <span>efectivo en caja</span>
               </div>
               <div>

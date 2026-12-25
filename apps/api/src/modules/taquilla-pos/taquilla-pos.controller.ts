@@ -17,6 +17,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { OrgAccessGuard } from '../auth/org-access.guard';
 import { TaquillaPosService } from './taquilla-pos.service';
+import { BLIND_COUNT_ADMIN_ROLES, redactBlindSummary } from './pos-org-settings';
 import type {
   CashDropDto,
   CreateHoldDto,
@@ -389,12 +390,18 @@ export class TaquillaPosController {
   @Get('session/summary')
   @ApiOperation({ summary: 'Live shift summary for open session' })
   async sessionSummary(@Request() req: { user: JwtUser }, @Query('sessionId') sessionId: string) {
-    return await this.posService.getSessionSummary(
+    const organizationId = posOrgScope(req.user);
+    const summary = await this.posService.getSessionSummary(
       sessionId,
-      posOrgScope(req.user),
+      organizationId,
       req.user.sub,
       req.user.role === 'TAQUILLA'
     );
+    // Corte ciego: la caja no recibe el esperado ni las sumas de las que sale (ni en la red del navegador).
+    if (organizationId && (await this.posService.getPosSettings(organizationId)).blindCount) {
+      return redactBlindSummary(summary);
+    }
+    return summary;
   }
 
   @Get('settings')
@@ -423,11 +430,15 @@ export class TaquillaPosController {
     data: {
       posCashVariancePinThreshold?: number;
       posEventsLookbackHours?: number;
+      posBlindCount?: boolean;
     }
   ) {
     const organizationId = posOrgScope(req.user);
     if (!organizationId) {
       throw new ForbiddenException('Sin organización válida');
+    }
+    if (data.posBlindCount !== undefined && !BLIND_COUNT_ADMIN_ROLES.has(req.user.role)) {
+      throw new ForbiddenException('Solo un administrador cambia el corte ciego.');
     }
     return await this.posService.updatePosSettings(organizationId, data);
   }

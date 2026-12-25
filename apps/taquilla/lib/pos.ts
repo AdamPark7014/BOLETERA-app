@@ -85,15 +85,18 @@ export type OfflinePosPayload = {
 
 export type SessionSummary = {
   totalTransactions: number;
-  totalRevenue: number;
+  /** null con corte ciego: la caja no recibe las sumas de las que sale el esperado. */
+  totalRevenue: number | null;
   byMethod: Record<string, number>;
-  cashSales: number;
+  cashSales: number | null;
   cardSales: number;
   compCount?: number;
   openingCash: number;
   cashDrops?: Array<{ amount: number; note?: string; at?: string }>;
   dropsTotal?: number;
-  expectedCash: number;
+  expectedCash: number | null;
+  /** Corte ciego (ajuste de la organización): el esperado y la diferencia se ven al cerrar. */
+  blindCount?: boolean;
   /** Descuadre (MXN) a partir del cual el cierre pide PIN. Viene de settings. */
   cashVariancePinThreshold?: number;
   startTime: string;
@@ -944,7 +947,18 @@ export function resolveOrgId() {
 export type PosOrgSettingsDto = {
   cashVariancePinThreshold: number;
   eventsLookbackHours: number;
+  /** Corte ciego de la organización (apagado por omisión; el API anterior no lo manda). */
+  blindCount?: boolean;
 };
+
+/** Quién prende o apaga el corte ciego (el API lo vuelve a revisar). El supervisor de la caja no. */
+export const ROLES_CORTE_CIEGO = new Set([
+  'ADMIN',
+  'SUPER_ADMIN',
+  'PROMOTER',
+  'VENUE_MANAGER',
+  'TAQUILLA_ADMIN',
+]);
 
 export async function fetchPosSettings(): Promise<PosOrgSettingsDto> {
   return apiJson<PosOrgSettingsDto>('/taquilla/settings');
@@ -953,6 +967,7 @@ export async function fetchPosSettings(): Promise<PosOrgSettingsDto> {
 export async function updatePosSettings(patch: {
   posCashVariancePinThreshold?: number;
   posEventsLookbackHours?: number;
+  posBlindCount?: boolean;
 }): Promise<PosOrgSettingsDto> {
   return apiJson<PosOrgSettingsDto>('/taquilla/settings', {
     method: 'POST',

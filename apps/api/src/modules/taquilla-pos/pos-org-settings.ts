@@ -4,7 +4,24 @@ export const DEFAULT_POS_EVENTS_LOOKBACK_HOURS = 12;
 export type PosOrgSettings = {
   cashVariancePinThreshold: number;
   eventsLookbackHours: number;
+  /**
+   * Corte ciego (24-12-2026): la caja cuenta el efectivo sin ver cuánto debería haber; el esperado y la diferencia
+   * se revelan al cerrar. Apagado por omisión, como siempre fue.
+   */
+  blindCount: boolean;
 };
+
+/**
+ * Quién puede prender o apagar el corte ciego: la administración de la organización, no el supervisor de la caja
+ * (es a quien el corte ciego vigila).
+ */
+export const BLIND_COUNT_ADMIN_ROLES = new Set([
+  'ADMIN',
+  'SUPER_ADMIN',
+  'PROMOTER',
+  'VENUE_MANAGER',
+  'TAQUILLA_ADMIN',
+]);
 
 function settingsRecord(settings: unknown): Record<string, unknown> {
   if (typeof settings === 'object' && settings !== null && !Array.isArray(settings)) {
@@ -31,12 +48,17 @@ export function posOrgSettingsFrom(settings: unknown): PosOrgSettings {
       DEFAULT_POS_CASH_VARIANCE_PIN_THRESHOLD
     ),
     eventsLookbackHours: hours,
+    blindCount: s.posBlindCount === true,
   };
 }
 
 export function mergePosOrgSettings(
   settings: unknown,
-  patch: { posCashVariancePinThreshold?: number; posEventsLookbackHours?: number }
+  patch: {
+    posCashVariancePinThreshold?: number;
+    posEventsLookbackHours?: number;
+    posBlindCount?: boolean;
+  }
 ): Record<string, unknown> {
   const base = { ...settingsRecord(settings) };
   if (patch.posCashVariancePinThreshold !== undefined) {
@@ -49,7 +71,35 @@ export function mergePosOrgSettings(
     if (!Number.isFinite(n) || n < 1 || n > 168) throw new Error('posEventsLookbackHours inválido');
     base.posEventsLookbackHours = Math.round(n);
   }
+  if (patch.posBlindCount !== undefined) {
+    if (typeof patch.posBlindCount !== 'boolean') throw new Error('posBlindCount inválido');
+    base.posBlindCount = patch.posBlindCount;
+  }
   return base;
+}
+
+/**
+ * Resumen del turno para la caja con corte ciego: sin las sumas de las que sale el esperado (esperado, efectivo
+ * vendido, total y efectivo por método). Las ventas una por una siguen (Buscar las usa para reimprimir).
+ */
+export function redactBlindSummary<
+  T extends {
+    expectedCash?: number | null;
+    cashSales?: number | null;
+    totalRevenue?: number | null;
+    byMethod?: Record<string, number>;
+  },
+>(summary: T): T & { blindCount: true } {
+  const byMethod = { ...(summary.byMethod ?? {}) };
+  delete byMethod.CASH;
+  return {
+    ...summary,
+    expectedCash: null,
+    cashSales: null,
+    totalRevenue: null,
+    byMethod,
+    blindCount: true,
+  };
 }
 
 export function roundMoney2(n: number): number {

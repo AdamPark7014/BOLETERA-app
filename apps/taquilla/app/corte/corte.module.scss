@@ -1323,3 +1323,25 @@
     }
   }
 }
+
+// Corte ciego: una línea que explica por qué no se ve el esperado (en laptop ocupa el lugar de la cuenta).
+.ciegoNota {
+  margin: 0;
+  color: #a9a59d;
+  font-size: 17px;
+  line-height: 1.45;
+}
+
+@media (min-width: 1181px) {
+  .ladoV5 > .ciegoNota {
+    padding: 16px;
+    border-radius: 12px;
+    background: #0e0e10;
+  }
+}
+
+@media (max-width: 1180px) {
+  .ciegoNota {
+    margin-bottom: 16px;
+  }
+}

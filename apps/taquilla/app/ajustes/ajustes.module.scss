@@ -116,3 +116,64 @@
   border-radius: 999px;
   background: currentColor;
 }
+
+// Interruptor del corte ciego: 48 px de alto, pastilla con perilla; oro cuando está prendido.
+.switch,
+.switchOn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px 0 8px;
+  border: 1px solid #3a3a42;
+  border-radius: 12px;
+  background: #1a1a1f;
+  color: #f4f1ea;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+
+  > span {
+    position: relative;
+    width: 48px;
+    height: 28px;
+    border-radius: 14px;
+    background: #3a3a42;
+    transition: background 0.15s;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #f4f1ea;
+      transition: transform 0.15s;
+    }
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+}
+
+.switchOn > span {
+  background: #d8b46a;
+
+  &::after {
+    transform: translateX(20px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch > span,
+  .switchOn > span,
+  .switch > span::after,
+  .switchOn > span::after {
+    transition: none;
+  }
+}

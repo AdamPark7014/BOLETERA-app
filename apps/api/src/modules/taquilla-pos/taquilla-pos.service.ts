@@ -1489,6 +1489,14 @@ export class TaquillaPosService {
     });
     const varianceThreshold = posOrgSettingsFrom(orgForPin?.settings).cashVariancePinThreshold;
     if (Math.abs(variance) > varianceThreshold) {
+      // Sin PIN todavía (corte ciego: la caja no ve la diferencia): se pide sin contarlo como intento fallido.
+      if (!managerPin) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          code: 'PIN_REQUERIDO',
+          message: 'La diferencia pide PIN de gerente para cerrar.',
+        });
+      }
       await this.assertManagerPin(session.terminal.organizationId, managerPin);
     }
 
@@ -2113,7 +2121,11 @@ export class TaquillaPosService {
 
   async updatePosSettings(
     organizationId: string,
-    patch: { posCashVariancePinThreshold?: number; posEventsLookbackHours?: number }
+    patch: {
+      posCashVariancePinThreshold?: number;
+      posEventsLookbackHours?: number;
+      posBlindCount?: boolean;
+    }
   ) {
     const org = await this.prisma.organization.findUnique({ where: { id: organizationId } });
     if (!org) throw new BadRequestException('Organization not found');

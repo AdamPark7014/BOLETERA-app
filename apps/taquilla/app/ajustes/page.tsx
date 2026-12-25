@@ -10,7 +10,7 @@ import { PosShell } from '@/components/PosShell';
 import { PaginaV5 } from '@/components/v5/PaginaV5';
 import { connectSerialPrinter, getSerialPort, isSerialSupported } from '@/lib/thermal';
 import { listManifests, type ManifestMeta } from '@/lib/manifest';
-import { fetchPosSettings, getLocalQuotas, updatePosSettings } from '@/lib/pos';
+import { ROLES_CORTE_CIEGO, fetchPosSettings, getLocalQuotas, updatePosSettings } from '@/lib/pos';
 import styles from './ajustes.module.scss';
 
 export default function AjustesPage() {
@@ -29,6 +29,8 @@ export default function AjustesPage() {
   const [varianceThreshold, setVarianceThreshold] = useState('50');
   const [lookbackHours, setLookbackHours] = useState('12');
   const [savingSettings, setSavingSettings] = useState(false);
+  const [blindCount, setBlindCount] = useState(false);
+  const [savingBlind, setSavingBlind] = useState(false);
 
   useEffect(() => {
     if (!getTaquillaToken()) {
@@ -44,6 +46,7 @@ export default function AjustesPage() {
       .then((s) => {
         setVarianceThreshold(String(s.cashVariancePinThreshold));
         setLookbackHours(String(s.eventsLookbackHours));
+        setBlindCount(Boolean(s.blindCount));
       })
       .catch(() => {
         /* sin red: se quedan los valores por omisión */
@@ -76,6 +79,19 @@ export default function AjustesPage() {
       setMsg(err instanceof Error ? err.message : 'No se pudieron guardar los ajustes');
     } finally {
       setSavingSettings(false);
+    }
+  }
+
+  async function toggleBlind() {
+    setSavingBlind(true);
+    try {
+      const saved = await updatePosSettings({ posBlindCount: !blindCount });
+      setBlindCount(Boolean(saved.blindCount));
+      setMsg(saved.blindCount ? 'Corte ciego prendido' : 'Corte ciego apagado');
+    } catch (err) {
+      setMsg(err instanceof Error ? err.message : 'No se pudo cambiar el corte ciego');
+    } finally {
+      setSavingBlind(false);
     }
   }
 
@@ -204,6 +220,28 @@ export default function AjustesPage() {
                 Guardar ajustes de caja
               </Button>
             </div>
+          </section>
+        ) : null}
+
+        {/* Solo la administración lo ve y lo cambia (el API también lo exige). */}
+        {ROLES_CORTE_CIEGO.has(role) ? (
+          <section className={styles.section}>
+            <h2>Corte ciego</h2>
+            <p>
+              La caja cuenta el efectivo sin ver cuánto debería haber; el esperado y la diferencia
+              se ven al cerrar. Vale para todas las cajas de la organización.
+            </p>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={blindCount}
+              className={blindCount ? styles.switchOn : styles.switch}
+              disabled={savingBlind}
+              onClick={() => void toggleBlind()}
+            >
+              <span aria-hidden="true" />
+              {blindCount ? 'Prendido' : 'Apagado'}
+            </button>
           </section>
         ) : null}
 
