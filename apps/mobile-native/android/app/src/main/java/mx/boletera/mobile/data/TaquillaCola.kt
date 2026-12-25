@@ -681,6 +681,11 @@ object VentaSinSenal {
     const val SE_ENVIA_SOLA = "Se envía sola cuando vuelva la señal."
     const val TOTAL_ESTIMADO = "Total estimado: el servidor lo confirma al enviar la venta."
     const val SOLO_EFECTIVO = "Sin señal solo se vende en efectivo."
+    const val GUARDADA_TITULO = "Venta guardada"
+
+    /** Los boletos no se dan hasta que el servidor confirme la venta (mismo texto que iOS). */
+    const val GUARDADA_DETALLE =
+        "Sin señal: la venta quedó en este teléfono y se envía sola cuando vuelva. Los boletos se entregan después."
 
     /** Null si esta venta puede guardarse sin señal; si no, por qué no (en palabras de ventanilla). */
     fun razonQueNoPuede(venta: PosVenta): String? = when {

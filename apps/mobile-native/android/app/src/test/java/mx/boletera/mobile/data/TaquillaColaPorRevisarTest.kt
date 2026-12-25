@@ -241,6 +241,16 @@ class TaquillaColaPorRevisarTest {
     }
 
     @Test
+    fun laVentaGuardadaSinSenalNoPideEntregarBoletos() {
+        // Mismo texto que iOS (TaquillaSinSenal.guardadaTitulo y guardadaDetalle).
+        assertEquals("Venta guardada", VentaSinSenal.GUARDADA_TITULO)
+        assertEquals(
+            "Sin señal: la venta quedó en este teléfono y se envía sola cuando vuelva. Los boletos se entregan después.",
+            VentaSinSenal.GUARDADA_DETALLE,
+        )
+    }
+
+    @Test
     fun textosDeLaCuenta() {
         assertEquals("2 por revisar", VentaSinSenal.textoPorRevisar(2))
         assertEquals("Hay 1 venta por revisar. Resuélvela aquí antes de cerrar el turno.", VentaSinSenal.textoNoCerrarPorRevisar(1))

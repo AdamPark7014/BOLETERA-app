@@ -717,12 +717,8 @@ internal fun VentaCobradaScreen(
             Spacer(Modifier.height(6.dp))
             if (exito.sinEnviar) {
                 // Todavía no hay orden en el servidor: ni folio ni recibo. Se dice qué sigue, sin alarmar.
-                Texto("Venta guardada en este teléfono", peso = FontWeight.SemiBold)
-                Texto(
-                    "Entrega los boletos como siempre. " + VentaSinSenal.SE_ENVIA_SOLA +
-                        " El total final lo fija el servidor al recibirla.",
-                    color = piel.tintaSuave,
-                )
+                Texto(VentaSinSenal.GUARDADA_TITULO, peso = FontWeight.SemiBold)
+                Texto(VentaSinSenal.GUARDADA_DETALLE + " El total final lo fija el servidor al recibirla.", color = piel.tintaSuave)
             } else {
                 Texto("Folio", color = piel.tintaSuave)
                 // Monoespaciado y en una línea: la O y el 0 se distinguen y el folio nuevo (ORD-XXXX-XXXX-XXXX) no se parte.
