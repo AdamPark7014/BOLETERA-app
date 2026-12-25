@@ -31,6 +31,7 @@ import { CameraScanner } from './CameraScanner';
 import styles from './_v5/escaner.module.scss';
 
 const QUEUE_KEY = 'boletera_offline_scans';
+const SYNC_BATCH = 500;
 const ZONE_KEY = 'boletera_scanner_zone';
 const EVENT_KEY = 'boletera_scanner_event';
 
@@ -288,10 +289,8 @@ function ScannerBody() {
   }, []);
 
   /**
-   * Envía la cola. Los escaneos con `ticketId` van por `/access/scans/sync`,
-   * que conserva la hora REAL del escaneo y devuelve los conflictos en vez de
-   * abortar el lote. Los códigos tecleados a mano no tienen ticketId, así que
-   * se reintentan por `/access/scan` y pierden la marca de tiempo original.
+   * Envía la cola por `/access/scans/sync`, que conserva la hora real del escaneo y no quema nada que no venga
+   * firmado: lo leído sin `ticketId` (código del PDF o impreso) va como `ticketCode`.
    */
   const flushQueue = useCallback(async () => {
     const token = getStoredToken();
@@ -300,57 +299,39 @@ function ScannerBody() {
     if (!items.length) return;
 
     setSyncReport(null);
-    const withId = items.filter((i) => i.ticketId);
-    const withoutId = items.filter((i) => !i.ticketId);
     const remaining: QueuedScan[] = [];
     let applied = 0;
     let conflicts = 0;
     let rejected = 0;
     let unverified = 0;
 
-    if (withId.length) {
+    // El servidor rechaza entero un lote de más de 500.
+    for (let from = 0; from < items.length; from += SYNC_BATCH) {
+      const batch = items.slice(from, from + SYNC_BATCH);
       try {
         const res = await adminApi<{
-          applied?: unknown[];
+          accepted?: unknown[];
           conflicts?: unknown[];
           rejected?: unknown[];
           unverified?: unknown[];
         }>('/access/scans/sync', token, {
           method: 'POST',
           body: JSON.stringify({
-            scans: withId.map((i) => ({
+            scans: batch.map((i) => ({
               ticketId: i.ticketId,
+              ticketCode: i.ticketId ? undefined : i.raw.trim(),
               scannedAt: i.at,
               zoneId: i.zoneId || undefined,
               signature: extractSignature(i.raw),
             })),
           }),
         });
-        applied += res.applied?.length ?? 0;
+        applied += res.accepted?.length ?? 0;
         conflicts += res.conflicts?.length ?? 0;
         rejected += res.rejected?.length ?? 0;
         unverified += res.unverified?.length ?? 0;
       } catch {
-        remaining.push(...withId);
-      }
-    }
-
-    for (const item of withoutId) {
-      try {
-        await adminApi('/access/scan', token, {
-          method: 'POST',
-          body: JSON.stringify({
-            ...scanBody(item.raw),
-            channel: 'ADMIN',
-            zoneId: item.zoneId || undefined,
-            eventId: item.eventId || undefined,
-          }),
-        });
-        applied += 1;
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 409) conflicts += 1;
-        else if (e instanceof ApiError && e.status < 500) rejected += 1;
-        else remaining.push(item);
+        remaining.push(...batch);
       }
     }
 

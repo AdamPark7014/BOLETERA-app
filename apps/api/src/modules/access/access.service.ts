@@ -199,13 +199,16 @@ export class AccessService {
       if (!valid) {
         // Se registra con el id que venía en el QR: un mismo id apareciendo con
         // firmas inválidas en varias puertas es la señal de un intento de clonado.
-        await this.recordScan(
-          parsed.t,
-          context,
-          false,
-          'Invalid or expired QR signature',
-          scannedAt
-        );
+        // Un id que no existe no se puede anotar (llave foránea).
+        if (version) {
+          await this.recordScan(
+            parsed.t,
+            context,
+            false,
+            'Invalid or expired QR signature',
+            scannedAt
+          );
+        }
         throw new BadRequestException('Invalid or expired QR');
       }
       ticketId = parsed.t;
@@ -227,7 +230,6 @@ export class AccessService {
     });
 
     if (!ticket) {
-      await this.recordScan(ticketId ?? '', context, false, 'Ticket not found', scannedAt);
       throw new NotFoundException('Ticket not found');
     }
 
@@ -749,6 +751,8 @@ export class AccessService {
     scannerRole?: string;
     scans: {
       ticketId: string;
+      /** Para lo leído sin `ticketId`: el código del PDF o impreso, leído o escrito. No trae firma. */
+      ticketCode?: string;
       scannedAt?: string | Date;
       zoneId?: string;
       mode?: string;
@@ -783,7 +787,19 @@ export class AccessService {
     // Secuencial a propósito: 500 escrituras en paralelo agotarían el pool de
     // conexiones justo cuando las puertas que sí tienen red están en su pico.
     for (const scan of scans) {
-      const ticketId = typeof scan.ticketId === 'string' ? scan.ticketId.trim() : '';
+      let ticketId = typeof scan.ticketId === 'string' ? scan.ticketId.trim() : '';
+      const code = !ticketId && typeof scan.ticketCode === 'string' ? scan.ticketCode.trim() : '';
+      if (code && code.length <= MAX_ID_LENGTH) {
+        const byCode = await this.prisma.ticket.findFirst({
+          where: { code },
+          select: { id: true },
+        });
+        if (!byCode) {
+          rejected.push({ ticketId: '', reason: 'Ticket not found' });
+          continue;
+        }
+        ticketId = byCode.id;
+      }
       if (!ticketId || ticketId.length > MAX_ID_LENGTH) {
         rejected.push({ ticketId: '', reason: 'Missing or malformed ticketId' });
         continue;
@@ -812,8 +828,8 @@ export class AccessService {
           offer: { select: { name: true, zone: true } },
         },
       });
+      // Sin boleto no hay a qué colgar el registro: anotarlo violaba la llave foránea y tumbaba el lote entero.
       if (!ticket) {
-        await this.recordScan(ticketId, context, false, 'Ticket not found', scannedAt);
         rejected.push({ ticketId, reason: 'Ticket not found' });
         continue;
       }
@@ -823,9 +839,11 @@ export class AccessService {
       // anotada como «sin comprobar» y el boleto sigue siendo de quien lo compró.
       const holder = await this.holderProof(ticket, scan.signature, scannedAt);
       if (!holder.proven) {
+        // Un pase a mano se anota aunque el boleto ya haya entrado bien por otra puerta: el panel enseña los dos.
         const claimable =
           mode === 'ENTRY' &&
-          ticket.status === TicketStatus.SOLD &&
+          (ticket.status === TicketStatus.SOLD ||
+            (scan.manual === true && ticket.status === TicketStatus.USED)) &&
           !isSample(ticket.event) &&
           (params.scannerRole === 'SUPER_ADMIN' ||
             ticket.event.organizationId === params.scannerOrganizationId);
@@ -840,6 +858,21 @@ export class AccessService {
           rejected.push({ ticketId, reason: 'TICKET_TRANSFERRED' });
           continue;
         }
+      }
+
+      // La puerta vuelve a mandar lo que no supo si llegó: el mismo escaneo no es otra persona.
+      const repeated = await this.prisma.ticketScan.findFirst({
+        where: {
+          ticketId,
+          scannedAt,
+          scannedBy: params.scannedBy,
+          OR: [{ success: true }, { reason: SCAN_REASON_OFFLINE_DUPLICATE }],
+        },
+        select: { success: true },
+      });
+      if (repeated?.success) {
+        accepted.push({ ticketId, scannedAt: scannedAt.toISOString() });
+        continue;
       }
 
       try {

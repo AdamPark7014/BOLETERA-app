@@ -624,7 +624,11 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
     it('dos puertas sin red con el mismo boleto: el panel enseña las dos entradas, con puerta y personal', async () => {
       const { s, ticket } = await bought();
       const zone = await prisma.accessZone.create({
-        data: { venueId: s.event.venueId, name: 'Puerta Norte', slug: `norte-${RUN}-${s.event.id}` },
+        data: {
+          venueId: s.event.venueId,
+          name: 'Puerta Norte',
+          slug: `norte-${RUN}-${s.event.id}`,
+        },
       });
       const staff = await person('puertero');
       const at1 = Date.now() - 60_000;
@@ -718,6 +722,60 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
       });
       expect(stale.accepted).toEqual([]);
       expect(stale.rejected).toEqual([{ ticketId: ticket.id, reason: 'TICKET_TRANSFERRED' }]);
+    });
+
+    it('el código del PDF o impreso leído sin red se sube por código y no quema el boleto', async () => {
+      const { s, ticket } = await bought();
+      const synced = await access.syncOfflineScans({
+        ...gate(s),
+        scans: [{ ticketCode: ticket.code, scannedAt: new Date().toISOString() } as never],
+      });
+      expect(synced.unverified).toHaveLength(1);
+      expect(synced.accepted).toEqual([]);
+      expect((await ticketRow(ticket.id)).status).toBe('SOLD');
+      expect((await review(s)).items).toHaveLength(1);
+    });
+
+    it('un id o un código inventado no tumba el lote: lo demás sí se sube', async () => {
+      const { s, ticket, live } = await bought();
+      const synced = await access.syncOfflineScans({
+        ...gate(s),
+        scans: [
+          { ticketId: `no-existe-${RUN}`, scannedAt: new Date().toISOString() },
+          { ticketCode: `NO-EXISTE-${RUN}`, scannedAt: new Date().toISOString() },
+          { ticketId: ticket.id, scannedAt: new Date().toISOString(), signature: live() },
+        ] as never,
+      });
+      expect(synced.rejected).toHaveLength(2);
+      expect(synced.accepted).toHaveLength(1);
+      // Y en línea, un QR con un id inventado es un rechazo, no un error del servidor.
+      await expect(
+        access.scanTicket({
+          ...gate(s),
+          qrPayload: JSON.stringify({ v: 2, t: `no-existe-${RUN}`, e: s.event.id, s: 'v2.x' }),
+        })
+      ).rejects.toMatchObject({ status: 400 });
+    });
+
+    it('un pase a mano de un boleto que ya entró bien también se ve en el panel', async () => {
+      const { s, ana, ticket } = await bought();
+      const beto = await person('beto');
+      await give(ticket.id, ana, beto);
+      await sync(s, ticket.id, { signature: signedAt(ticket.id, s.event.id, 1, Date.now()) });
+      const manual = await sync(s, ticket.id, { manual: true }, 'otra-puerta');
+      expect(manual.unverified).toHaveLength(1);
+      const list = await review(s);
+      expect(list.items[0].entries.map((e) => e.kind)).toEqual(['VERIFIED', 'MANUAL']);
+    });
+
+    it('volver a mandar una entrada buena no la cuenta como repetida', async () => {
+      const { s, ticket, live } = await bought();
+      const at = Date.now() - 5_000;
+      await sync(s, ticket.id, { at, signature: live(at) });
+      const again = await sync(s, ticket.id, { at, signature: live(at) });
+      expect(again.accepted).toHaveLength(1);
+      expect(again.conflicts).toEqual([]);
+      expect((await review(s)).items).toEqual([]);
     });
   });
 
