@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026 03:00 UTC — Taquilla (tanda corta), panel (zonas, plano, órdenes, Taquilla) e inventario de apps · claude-code
+
+- **Taquilla** (462d015a): letra de fila fija a la izquierda en el teléfono con la zona abierta; corte en teléfono con el conteo primero y aviso de turno sin ventas; Buscar con estado vacío de «Ventas de este turno» (laptop baja). Zona en tableta revisada a ojo: bien.
+- **Panel, evento** (fc09a701): Zonas en tabla de cuatro columnas a media pantalla (como la maqueta); el plano resalta la zona más cara o la que señala el cursor (VIP), con leyenda; Últimas órdenes «Taquilla · 1 boleto · $2,450.00 / VIP · Fila D · 2 · 24 dic, 16:52». API: `seatSummary` en la lista de órdenes del admin (`resumenLugares`, con prueba).
+- **Panel, Taquilla** (76bcf87d): `GET taquilla/sessions/open` (supervisor, admin de taquilla, gerente de recinto, admin); z-reports con `cashierName` y `startedAt`; tarjeta «Cajas abiertas», encabezado único en cortes, «Cerró <nombre>», cada corte se abre con la cuenta del esperado y lo vendido por forma de pago. Esto también cierra el reformateo pendiente de `taquilla-pos.pago-mixto-lecturas.spec.ts` (igual al de prettier sobre main).
+- Íconos: se quedan los 3D (decisión del coordinador: Adam los pidió).
+- **Apps (sin tocar)**: hay trabajo sin guardar del 21-12 en `apps/mobile-native`. Android (cola ORDER_PENDING en `TaquillaCola.kt` y `TaquillaConflictos.kt`) **no compila** (`TaquillaViewModel.kt` 1157, 1563-1646) y, terminado a medias, «Reintentar ahora» podría sacar de la cola una venta en proceso. iOS: admin de iPad v4 (11 archivos) que parece completo pero sin visto bueno registrado de Adam a las láminas 139-146; «pasar a la zona del recinto» y el mapa de Bloquear, independientes. `Visor3D.kt` solo trae imports sin uso; un `.pyc` suelto.
+- Probado local con Node (API recompilada en la copia de prueba fuera del repo, `dist-2512`). Nada publicado. Producción sigue en web 970d9f16 / rest c4bb0c8d.
+- Pendiente: integrar las apps según el plan del reporte; ronda del revisor sobre evento y Taquilla.
+
+
 ## 25-12-2026 ~02:15 UTC · claude-code · Panel desde su maqueta (Inicio, evento, Taquilla) — nada publicado
 
 - Commits en main: 879022b3 y 57dbde54 (Inicio), e72e56d4 y 8cf07484 (página del evento), 3fb0f787 (módulo Taquilla en el menú), 24e90f28 (plano y columnas de cortes).
