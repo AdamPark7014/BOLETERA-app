@@ -32,8 +32,10 @@ export type QueuedScan = {
   zoneId?: string;
   /** ENTRY (omisión) o EXIT para conciliar salidas hechas sin red. */
   mode?: 'ENTRY' | 'EXIT';
-  /** Firma del QR leído: el servidor rechaza la de quien ya no tiene el boleto. */
+  /** Firma del QR leído: sin la vigente, el servidor no marca el boleto como usado. */
   signature?: string;
+  /** El personal lo dejó pasar a mano. */
+  manual?: boolean;
 };
 
 export type ScanConflict = {
@@ -44,8 +46,8 @@ export type ScanConflict = {
   firstScanAt: string | null;
   firstScanZoneId: string | null;
   firstScanBy: string | null;
-  /** 'conflict' = ya estaba usado · 'rejected' = el API lo descartó. */
-  kind: 'conflict' | 'rejected';
+  /** 'conflict' = ya estaba usado · 'rejected' = el API lo descartó · 'unverified' = entró sin comprobar. */
+  kind: 'conflict' | 'rejected' | 'unverified';
   reason?: string;
   seenAt: string;
 };
@@ -62,6 +64,7 @@ type SyncResponse = {
     firstScanBy: string | null;
   }>;
   rejected?: Array<{ ticketId: string; reason: string }>;
+  unverified?: Array<{ ticketId: string; scannedAt: string }>;
 };
 
 export type SyncOutcome = {
@@ -69,6 +72,7 @@ export type SyncOutcome = {
   applied: number;
   conflicts: number;
   rejected: number;
+  unverified: number;
 };
 
 export function enqueueScan(scan: Omit<QueuedScan, 'id'>): Promise<void> {
@@ -101,7 +105,7 @@ export function clearConflicts(): Promise<void> {
  * conflictos para revisión humana.
  */
 export async function syncScans(zoneFallback?: string): Promise<SyncOutcome> {
-  const outcome: SyncOutcome = { sent: 0, applied: 0, conflicts: 0, rejected: 0 };
+  const outcome: SyncOutcome = { sent: 0, applied: 0, conflicts: 0, rejected: 0, unverified: 0 };
   if (!idbAvailable()) return outcome;
 
   for (;;) {
@@ -118,6 +122,7 @@ export async function syncScans(zoneFallback?: string): Promise<SyncOutcome> {
           zoneId: s.zoneId ?? zoneFallback,
           mode: s.mode,
           signature: s.signature,
+          manual: s.manual,
         })),
       }),
     });
@@ -145,7 +150,17 @@ export async function syncScans(zoneFallback?: string): Promise<SyncOutcome> {
       reason: r.reason,
       seenAt,
     }));
-    await idbBulkPut<ScanConflict>(STORE_CONFLICTS, [...conflicts, ...rejected]);
+    const unverified: ScanConflict[] = (data.unverified ?? []).map((u) => ({
+      id: `unv:${u.ticketId}:${u.scannedAt}`,
+      ticketId: u.ticketId,
+      attemptedAt: u.scannedAt,
+      firstScanAt: null,
+      firstScanZoneId: null,
+      firstScanBy: null,
+      kind: 'unverified',
+      seenAt,
+    }));
+    await idbBulkPut<ScanConflict>(STORE_CONFLICTS, [...conflicts, ...rejected, ...unverified]);
     await idbBulkDelete(
       STORE_SCAN_QUEUE,
       batch.map((s) => s.id)
@@ -155,6 +170,7 @@ export async function syncScans(zoneFallback?: string): Promise<SyncOutcome> {
     outcome.applied += data.applied ?? data.accepted?.length ?? 0;
     outcome.conflicts += conflicts.length;
     outcome.rejected += rejected.length;
+    outcome.unverified += unverified.length;
 
     if (batch.length < SYNC_BATCH_SIZE) break;
   }

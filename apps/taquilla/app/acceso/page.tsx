@@ -6,7 +6,7 @@ import { eventTimeZone, eventWhen } from '@boletera/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@boletera/ui';
-import { ApiError, apiJson, getTaquillaToken } from '@/lib/auth';
+import { ApiError, apiJson, getTaquillaToken, getTaquillaUser } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
 import { ReasonNote } from '@/components/ReasonNote';
 import type { Hotkey } from '@/lib/hotkeys';
@@ -19,7 +19,7 @@ import {
   recordLocalScan,
   type ManifestMeta,
 } from '@/lib/manifest';
-import { qrDeDuenoAnterior } from '@/lib/qr-revocado';
+import { decidirSinRed } from '@/lib/puerta-sin-red';
 import {
   clearConflicts,
   enqueueScan,
@@ -39,7 +39,19 @@ type EventRow = {
   venue?: { name: string; timezone?: string | null };
 };
 
-type Verdict = 'OK' | 'DUPLICATE' | 'INVALID' | 'UNKNOWN' | 'OFFLINE_OK' | 'OFFLINE_UNVERIFIABLE';
+type Verdict =
+  | 'OK'
+  | 'DUPLICATE'
+  | 'INVALID'
+  | 'UNKNOWN'
+  | 'OFFLINE_OK'
+  | 'OFFLINE_UNVERIFIABLE'
+  | 'CHECK';
+
+/** Aviso que decide el personal: sin red se anota y se sube después; en línea se reenvía confirmado. */
+type StaffDecision =
+  | { via: 'offline'; ticketId: string; eventId: string; signature?: string }
+  | { via: 'online'; body: Record<string, unknown> };
 
 type ScanOutcomeView = {
   verdict: Verdict;
@@ -49,6 +61,7 @@ type ScanOutcomeView = {
   at: number;
   /** Error del operador (falta función, zona mal escrita): ámbar, no rojo. */
   tone?: 'warn';
+  decide?: StaffDecision;
   code?: string;
   eventTitle?: string;
   section?: string | null;
@@ -94,8 +107,15 @@ const MODE_KEY = 'taquilla_access_mode';
 
 function toneOf(o: ScanOutcomeView): 'ok' | 'bad' | 'warn' {
   if (o.verdict === 'OK' || o.verdict === 'OFFLINE_OK') return 'ok';
-  if (o.verdict === 'OFFLINE_UNVERIFIABLE' || o.tone === 'warn') return 'warn';
+  if (o.verdict === 'OFFLINE_UNVERIFIABLE' || o.verdict === 'CHECK' || o.tone === 'warn') {
+    return 'warn';
+  }
   return 'bad';
+}
+
+function staffName() {
+  const user = getTaquillaUser();
+  return [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.email || 'Personal';
 }
 
 function clock(ms: number, zone?: string) {
@@ -146,6 +166,8 @@ export default function AccesoPage() {
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [confirmName, setConfirmName] = useState('');
+  /** «Dejar pasar a mano» pide un segundo toque. */
+  const [askingLetIn, setAskingLetIn] = useState(false);
 
   useEffect(() => {
     const sync = () => {
@@ -206,6 +228,7 @@ export default function AccesoPage() {
   const pushOutcome = useCallback((next: ScanOutcomeView) => {
     setOutcome(next);
     setDetailsOpen(false);
+    setAskingLetIn(false);
     setHistory((prev) => [next, ...prev].slice(0, 8));
     // Contadores de esta sesión de puerta: el API no expone el total por puerta.
     setStamps((prev) => [...prev, { at: next.at, ok: toneOf(next) === 'ok' }].slice(-2000));
@@ -226,7 +249,8 @@ export default function AccesoPage() {
         return;
       }
       showToast(
-        `${result.applied} aplicados · ${result.conflicts} conflictos · ${result.rejected} rechazados`
+        `${result.applied} aplicados · ${result.conflicts} conflictos · ${result.rejected} rechazados` +
+          (result.unverified ? ` · ${result.unverified} sin comprobar` : '')
       );
     } catch (err) {
       showToast(friendlyError(err, 'No se pudo sincronizar'));
@@ -283,124 +307,185 @@ export default function AccesoPage() {
         return;
       }
 
-      const previous = await getLocalScan(qr.ticketId);
-      if (previous) {
-        pushOutcome({
-          verdict: 'DUPLICATE',
-          title: 'YA ENTRÓ',
-          detail: `Este boleto pasó por esta puerta ${agoLabel(previous.scannedAt, eventZone)}.`,
-          extra: 'Repetido detectado en este equipo. Llama a supervisión.',
-          at: Date.now(),
-        });
-        return;
-      }
-
       // Un boleto de OTRA función guardado en este equipo no vale, aunque el QR diga ser de esta.
-      const found = await lookupManifestEntry(qr.ticketId);
+      const [previa, found] = await Promise.all([
+        getLocalScan(qr.ticketId),
+        lookupManifestEntry(qr.ticketId),
+      ]);
       const entry = found?.eventId === (eventId || qr.eventId) ? found : undefined;
       const scannedAt = new Date().toISOString();
-
-      if (!entry) {
-        pushOutcome({
-          verdict: 'UNKNOWN',
-          title: 'NO VÁLIDO',
-          detail: 'El boleto no está en la lista descargada de esta función.',
-          extra: 'Puede ser falso o la lista estar incompleta.',
-          at: Date.now(),
-        });
+      const decision = await decidirSinRed({
+        qr,
+        entry,
+        previa,
+        modo: scanMode,
+        ahoraMs: Date.now(),
+      });
+      const decide: StaffDecision = {
+        via: 'offline',
+        ticketId: qr.ticketId,
+        eventId: qr.eventId,
+        signature: qr.signature,
+      };
+      const cuando = (iso: string) => agoLabel(iso, eventZone);
+      const register = async (outcome: 'ok' | 'duplicate') => {
         await recordLocalScan({
           ticketId: qr.ticketId,
           eventId: qr.eventId,
           scannedAt,
           zoneId: zoneId || undefined,
-          outcome: 'unknown',
-        });
-        return;
-      }
-
-      // El QR de quien regaló o vendió el boleto. No se anota como pasada: quien lo recibió todavía tiene que entrar.
-      if (await qrDeDuenoAnterior(qr.ticketId, qr.eventId, qr.signature, entry.rk, Date.now())) {
-        pushOutcome({
-          verdict: 'INVALID',
-          title: 'BOLETO TRANSFERIDO',
-          detail: 'Este código es de antes de que el boleto cambiara de dueño.',
-          extra: 'No se registró. Entra quien lo recibió, con el boleto abierto en su app.',
-          at: Date.now(),
-        });
-        return;
-      }
-
-      if (scanMode === 'EXIT') {
-        if (entry.st !== 'U') {
-          pushOutcome({
-            verdict: 'INVALID',
-            title: 'NO ESTÁ DENTRO',
-            detail: 'Sin red solo se puede registrar salida de boletos ya usados en la lista.',
-            at: Date.now(),
-          });
-          return;
-        }
-        pushOutcome({
-          verdict: 'OFFLINE_OK',
-          title: 'SALIDA',
-          detail: 'Salida registrada sin red; se subirá al volver la conexión.',
-          at: Date.now(),
-        });
-        await recordLocalScan({
-          ticketId: qr.ticketId,
-          eventId: qr.eventId,
-          scannedAt,
-          zoneId: zoneId || undefined,
-          outcome: 'ok',
+          outcome,
         });
         await enqueueScan({
           ticketId: qr.ticketId,
           eventId: qr.eventId,
           scannedAt,
           zoneId: zoneId || undefined,
-          mode: 'EXIT',
+          mode: scanMode,
           signature: qr.signature,
         });
         refreshLocal();
+      };
+      const show = (next: Omit<ScanOutcomeView, 'at'>) => pushOutcome({ ...next, at: Date.now() });
+
+      switch (decision.tipo) {
+        case 'no-en-lista':
+          show({
+            verdict: 'UNKNOWN',
+            title: 'NO VÁLIDO',
+            detail: 'El boleto no está en la lista descargada de esta función.',
+            extra: 'Puede ser falso o la lista estar incompleta.',
+          });
+          await recordLocalScan({
+            ticketId: qr.ticketId,
+            eventId: qr.eventId,
+            scannedAt,
+            zoneId: zoneId || undefined,
+            outcome: 'unknown',
+          });
+          return;
+        // El QR de quien regaló o vendió el boleto. No se anota: quien lo recibió todavía tiene que entrar.
+        case 'dueno-anterior':
+          show({
+            verdict: 'INVALID',
+            title: 'BOLETO TRANSFERIDO',
+            detail: 'Este código es de antes de que el boleto cambiara de dueño.',
+            extra: 'No se registró. Entra quien lo recibió, con el boleto abierto en su app.',
+          });
+          return;
+        case 'sin-comprobar':
+          show({
+            verdict: 'CHECK',
+            title: 'SIN COMPROBAR',
+            detail: 'Este boleto cambió de dueño. Revisa su app o espera la red.',
+            extra: 'No ha entrado. Solo si lo ves en su app, déjalo pasar a mano.',
+            decide,
+          });
+          return;
+        case 'ya-entro-sin-comprobar':
+          show({
+            verdict: 'CHECK',
+            title: 'REVISA',
+            detail: `Ya entró una vez sin comprobar, ${cuando(decision.previa.scannedAt)}. Revisa al cliente y decide.`,
+            decide,
+          });
+          return;
+        case 'ya-a-mano':
+          show({
+            verdict: 'CHECK',
+            title: 'YA SE DEJÓ PASAR A MANO',
+            detail: `${decision.previa.staff ?? 'El personal'} lo dejó pasar ${cuando(decision.previa.scannedAt)}.`,
+            extra: 'Llama a supervisión.',
+          });
+          return;
+        case 'ya-entro':
+          show({
+            verdict: 'DUPLICATE',
+            title: 'YA ENTRÓ',
+            detail: decision.previa
+              ? `Este boleto pasó por esta puerta ${cuando(decision.previa.scannedAt)}.`
+              : 'La lista descargada ya lo tenía como usado.',
+            extra: 'Habla con la persona o llama a supervisión.',
+          });
+          if (!decision.previa) await register('duplicate');
+          return;
+        case 'no-esta-dentro':
+          show({
+            verdict: 'INVALID',
+            title: 'NO ESTÁ DENTRO',
+            detail: 'Sin red solo se puede registrar salida de boletos ya usados en la lista.',
+          });
+          return;
+        case 'salida':
+          show({
+            verdict: 'OFFLINE_OK',
+            title: 'SALIDA',
+            detail: 'Salida registrada sin red; se subirá al volver la conexión.',
+          });
+          await register('ok');
+          return;
+        default:
+          show({
+            verdict: 'OFFLINE_OK',
+            title: 'ADELANTE',
+            detail: 'Validado sin red con la lista descargada.',
+            extra: 'No se verificó la firma del QR ni cancelaciones posteriores.',
+          });
+          await register('ok');
+      }
+    },
+    [pushOutcome, zoneId, eventId, refreshLocal, scanMode, eventZone]
+  );
+
+  /** «Dejar pasar a mano», ya confirmado: queda a nombre de quien está en la puerta, con hora y puerta. */
+  const letIn = useCallback(
+    async (decision: StaffDecision) => {
+      setAskingLetIn(false);
+      const staff = staffName();
+      const now = Date.now();
+      const scannedAt = new Date(now).toISOString();
+      const passed = {
+        verdict: 'OK' as const,
+        title: 'ADELANTE',
+        detail: `Dejado pasar a mano por ${staff}, ${clock(now, eventZone)}${
+          zoneId ? ` · puerta ${zoneId}` : ''
+        }`,
+        at: now,
+      };
+      if (decision.via === 'offline') {
+        const { ticketId, signature } = decision;
+        const base = {
+          ticketId,
+          eventId: decision.eventId,
+          scannedAt,
+          zoneId: zoneId || undefined,
+        };
+        await recordLocalScan({ ...base, outcome: 'manual', staff });
+        await enqueueScan({ ...base, mode: 'ENTRY', signature, manual: true });
+        refreshLocal();
+        pushOutcome(passed);
         return;
       }
-
-      if (entry.st === 'U') {
+      setBusy(true);
+      try {
+        await apiJson('/access/scan', {
+          method: 'POST',
+          body: JSON.stringify({ ...decision.body, confirmUnverified: true }),
+        });
+        pushOutcome(passed);
+      } catch (err) {
         pushOutcome({
-          verdict: 'DUPLICATE',
-          title: 'YA ENTRÓ',
-          detail: 'La lista descargada ya lo tenía como usado.',
-          extra: 'Se registra igual y saldrá en conflictos al sincronizar.',
+          verdict: 'INVALID',
+          title: 'NO SE PUDO',
+          detail: friendlyError(err, 'No se registró la entrada. Vuelve a escanear.'),
           at: Date.now(),
         });
-      } else {
-        pushOutcome({
-          verdict: 'OFFLINE_OK',
-          title: 'ADELANTE',
-          detail: 'Validado sin red con la lista descargada.',
-          extra: 'No se verificó la firma del QR ni cancelaciones posteriores.',
-          at: Date.now(),
-        });
+      } finally {
+        setBusy(false);
+        inputRef.current?.focus();
       }
-
-      await recordLocalScan({
-        ticketId: qr.ticketId,
-        eventId: qr.eventId,
-        scannedAt,
-        zoneId: zoneId || undefined,
-        outcome: entry.st === 'U' ? 'duplicate' : 'ok',
-      });
-      await enqueueScan({
-        ticketId: qr.ticketId,
-        eventId: qr.eventId,
-        scannedAt,
-        zoneId: zoneId || undefined,
-        mode: 'ENTRY',
-        signature: qr.signature,
-      });
-      refreshLocal();
     },
-    [pushOutcome, zoneId, eventId, refreshLocal, scanMode]
+    [eventZone, zoneId, refreshLocal, pushOutcome]
   );
 
   const scan = useCallback(
@@ -523,6 +608,24 @@ export default function AccesoPage() {
               extra: 'No se marcó como usado. Indica al portador su puerta o fecha.',
               code: payload.ticketCode,
               eventTitle: payload.ticketEventTitle,
+              at: Date.now(),
+            });
+            return;
+          }
+          if (payload.code === 'TICKET_ENTERED_UNVERIFIED') {
+            pushOutcome({
+              verdict: 'CHECK',
+              title: 'REVISA',
+              detail:
+                payload.message || 'Ya entró una vez sin comprobar. Revisa al cliente y decide',
+              extra: payload.firstScanAt
+                ? `Entró ${agoLabel(payload.firstScanAt, eventZone)}.`
+                : undefined,
+              code: payload.ticketCode,
+              decide: {
+                via: 'online',
+                body: { ...body, zoneId: zoneId || undefined, eventId, mode: scanMode },
+              },
               at: Date.now(),
             });
             return;
@@ -916,6 +1019,47 @@ export default function AccesoPage() {
                   <>
                     <p className={styles.reason}>{outcome.detail}</p>
                     {outcome.extra ? <p className={styles.reasonSub}>{outcome.extra}</p> : null}
+                    {outcome.decide ? (
+                      <div className={styles.resultActions}>
+                        {askingLetIn ? (
+                          <>
+                            <p className={styles.reasonSub}>
+                              ¿Lo dejas pasar? Queda anotado a nombre de {staffName()}.
+                            </p>
+                            <button
+                              type="button"
+                              className={styles.whiteBtn}
+                              disabled={busy}
+                              onClick={() => {
+                                // El lector escribe donde está el foco: que un QR no «apriete» el botón.
+                                inputRef.current?.focus();
+                                if (outcome.decide) void letIn(outcome.decide);
+                              }}
+                            >
+                              Sí, dejar pasar
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.ghostBtn}
+                              onClick={() => setAskingLetIn(false)}
+                            >
+                              No
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.whiteBtn}
+                            onClick={() => {
+                              setAskingLetIn(true);
+                              inputRef.current?.focus();
+                            }}
+                          >
+                            Dejar pasar a mano
+                          </button>
+                        )}
+                      </div>
+                    ) : null}
                     {tone === 'bad' && hasTicketData ? (
                       <div className={styles.resultActions}>
                         <button
@@ -1237,21 +1381,25 @@ export default function AccesoPage() {
                 {conflicts.length} {conflicts.length === 1 ? 'conflicto' : 'conflictos'} al subir
               </summary>
               <div className={styles.settingsBody}>
-                <p className={styles.quiet}>El resto del lote sí se aplicó. Estos no.</p>
+                <p className={styles.quiet}>
+                  El resto del lote sí se aplicó. Estos no, o quedan por revisar en el panel.
+                </p>
                 <ul className={styles.conflicts}>
                   {conflicts.slice(0, 25).map((conflict) => (
                     <li key={conflict.id}>
                       <code>{conflict.ticketId}</code>
                       <span>
-                        {conflict.kind === 'rejected'
-                          ? `Rechazado: ${conflict.reason ?? 'sin motivo'}`
-                          : `Ya usado · primer paso ${
-                              conflict.firstScanAt
-                                ? uiDateTime(new Date(conflict.firstScanAt), eventZone)
-                                : 'desconocido'
-                            }${conflict.firstScanZoneId ? ` · puerta ${conflict.firstScanZoneId}` : ''}${
-                              conflict.firstScanBy ? ` · operador ${conflict.firstScanBy}` : ''
-                            }`}
+                        {conflict.kind === 'unverified'
+                          ? 'Entró sin comprobar · revisar en el panel'
+                          : conflict.kind === 'rejected'
+                            ? `Rechazado: ${conflict.reason ?? 'sin motivo'}`
+                            : `Ya usado · primer paso ${
+                                conflict.firstScanAt
+                                  ? uiDateTime(new Date(conflict.firstScanAt), eventZone)
+                                  : 'desconocido'
+                              }${conflict.firstScanZoneId ? ` · puerta ${conflict.firstScanZoneId}` : ''}${
+                                conflict.firstScanBy ? ` · operador ${conflict.firstScanBy}` : ''
+                              }`}
                       </span>
                       <span className={styles.recentMeta}>
                         {uiTime(new Date(conflict.attemptedAt), eventZone)}

@@ -76,8 +76,10 @@ export type LocalScan = {
   eventId: string;
   scannedAt: string;
   zoneId?: string;
-  /** Resultado que se le mostró al operador en la puerta. */
-  outcome: 'ok' | 'duplicate' | 'unknown';
+  /** Resultado que se le mostró al operador en la puerta; `manual` = el personal lo dejó pasar a mano. */
+  outcome: 'ok' | 'duplicate' | 'unknown' | 'manual';
+  /** Quién lo dejó pasar a mano. */
+  staff?: string;
 };
 
 const MANIFEST_PAGE_LIMIT = 2000;

@@ -7,6 +7,7 @@ const ROTATION_SECONDS = 15;
 const WINDOWS_BACK = 5760;
 const WINDOWS_AHEAD = 8;
 const SIGNATURE_HEX_LENGTH = 32;
+const BATCH = 128;
 /** La forma de la firma que pone la app del comprador. */
 const FIRMA_V2 = /^v2\.[0-9a-f]{32}$/;
 
@@ -31,13 +32,23 @@ export async function qrDeDuenoAnterior(
     const key = await subtle.importKey('raw', bytes, { name: 'HMAC', hash: 'SHA-256' }, false, [
       'sign',
     ]);
-    // De la más nueva hacia atrás: las capturas suelen ser recientes.
-    for (let w = center + WINDOWS_AHEAD; w >= center - WINDOWS_BACK; w -= 1) {
-      const mac = await subtle.sign('HMAC', key, encoder.encode(`v2:${ticketId}:${eventId}:${w}`));
-      const expected = Array.from(new Uint8Array(mac, 0, SIGNATURE_HEX_LENGTH / 2), (b) =>
-        b.toString(16).padStart(2, '0')
-      ).join('');
-      if (expected === given) return true;
+    // De la más nueva hacia atrás (las capturas suelen ser recientes), por tandas: firmando de una en una, un boleto
+    // regalado tardaba casi un segundo por cada clave anterior.
+    for (let top = center + WINDOWS_AHEAD; top >= center - WINDOWS_BACK; top -= BATCH) {
+      const windows: number[] = [];
+      for (let w = top; w > top - BATCH && w >= center - WINDOWS_BACK; w -= 1) windows.push(w);
+      const macs = await Promise.all(
+        windows.map((w) =>
+          subtle.sign('HMAC', key, encoder.encode(`v2:${ticketId}:${eventId}:${w}`))
+        )
+      );
+      const found = macs.some(
+        (mac) =>
+          Array.from(new Uint8Array(mac, 0, SIGNATURE_HEX_LENGTH / 2), (b) =>
+            b.toString(16).padStart(2, '0')
+          ).join('') === given
+      );
+      if (found) return true;
     }
   }
   return false;

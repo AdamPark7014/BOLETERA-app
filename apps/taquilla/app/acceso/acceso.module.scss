@@ -350,6 +350,24 @@
   font-weight: 600;
 }
 
+/* Sobre ámbar el texto es negro. */
+.resultWarn {
+  .whiteBtn {
+    background: #000;
+    color: #fff;
+  }
+
+  .ghostBtn {
+    border-color: #000;
+    color: #000;
+  }
+
+  .whiteBtn:focus-visible,
+  .ghostBtn:focus-visible {
+    outline-color: #000;
+  }
+}
+
 .ticketData {
   display: grid;
   grid-template-columns: auto 1fr;
