@@ -466,3 +466,39 @@ enum TaquillaSinSenal {
         return "El servidor no aceptó la venta. Avisa a tu supervisor."
     }
 }
+
+// MARK: Cuando el envío falla: ¿consta que no llegó? (coordinador, 25-12-2026)
+
+/// Que la respuesta no venga de nuestro servidor NO prueba que la venta no llegó: un 502/504 de Cloudflare o del proxy, o un tiempo
+/// de respuesta agotado, pueden salir después de que la API ya la registró. Solo es «no llegó» si no hubo conexión o fue un portal
+/// de wifi. Lo demás queda «en proceso» sin confirmar (en «Por revisar»), con la MISMA `clientSaleId`: se reenvía sola y con
+/// «Reintentar ahora», no se resuelve a mano y el servidor no la cobra dos veces. Igual que Android (`destinoDeFallaDeEnvio`).
+enum TaquillaFallaDeEnvio: Equatable {
+    /// Consta que no llegó (sin conexión, portal, 429): se reintenta en silencio con la misma clave.
+    case noLlego
+    /// No se sabe si llegó: «en proceso» sin confirmar.
+    case sinConfirmar(motivo: String)
+    /// Un 4xx del servidor: un rechazo de verdad.
+    case rechazo
+
+    static func de(_ error: Error) -> TaquillaFallaDeEnvio {
+        guard let api = error as? ApiError else {
+            // Una respuesta que no se pudo leer (no era el JSON del API): no prueba nada.
+            return .sinConfirmar(motivo: "la respuesta no se pudo leer")
+        }
+        if api.codigo == 0 {
+            return api.razon == ApiError.razonSinConfirmar ? .sinConfirmar(motivo: "se cortó la conexión esperando la respuesta") : .noLlego
+        }
+        if api.codigo == 429 { return .noLlego }
+        if api.codigo >= 500 || api.codigo == 408 { return .sinConfirmar(motivo: "el servidor contestó \(api.codigo)") }
+        return .rechazo
+    }
+
+    /// El «en proceso» sin confirmar que queda en la cola.
+    static func conflictoSinConfirmar(_ motivo: String) -> TaquillaConflictoDeCobro {
+        return TaquillaConflictoDeCobro(
+            tipo: .enProceso,
+            mensaje: "No sabemos si la venta llegó al servidor (\(motivo)). Se vuelve a enviar sola con la misma clave: no se cobra dos veces."
+        )
+    }
+}

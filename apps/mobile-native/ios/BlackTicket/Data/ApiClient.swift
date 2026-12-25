@@ -319,10 +319,15 @@ final class ApiClient: @unchecked Sendable {
                 throw CancellationError()
             } catch is CancellationError {
                 throw CancellationError()
+            } catch let e as URLError where [.timedOut, .networkConnectionLost, .badServerResponse, .cannotParseResponse].contains(e.code) {
+                // La petición pudo haber salido y llegado: no se sabe. Para las pantallas sigue siendo «sin respuesta».
+                throw ApiError.sinRespuestaTrasEnviar
             } catch {
                 throw ApiError.sinConexion
             }
-            guard let http = resultado.1 as? HTTPURLResponse else { throw ApiError.sinConexion }
+            guard let http = resultado.1 as? HTTPURLResponse else { throw ApiError.sinRespuestaTrasEnviar }
+            // Un portal de red redirige a su propia página (otro dominio): la petición nunca llegó a Black Ticket.
+            if let pedido = url.host, let final = http.url?.host, pedido != final { throw ApiError.portalDeRed }
             let datos = resultado.0
             let espera = http.value(forHTTPHeaderField: "Retry-After").flatMap { Int($0) }
 

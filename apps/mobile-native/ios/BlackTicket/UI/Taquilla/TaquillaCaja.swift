@@ -381,7 +381,15 @@ final class TaquillaCaja {
                 notarSenal(sinSenal: false)
             } catch {
                 if esCancelacion(error) { break }
-                cola.marcarIntento(clientSaleId: venta.clientSaleId)
+                switch TaquillaFallaDeEnvio.de(error) {
+                case .sinConfirmar(let motivo):
+                    // 5xx, tiempo agotado, corte a medio envío: no se sabe si llegó → «en proceso», misma clave, en «Por revisar».
+                    cola.marcarConflicto(
+                        clientSaleId: venta.clientSaleId, conflicto: TaquillaFallaDeEnvio.conflictoSinConfirmar(motivo), ahora: reloj()
+                    )
+                case .noLlego, .rechazo:
+                    cola.marcarIntento(clientSaleId: venta.clientSaleId)
+                }
                 guardarCola()
                 if TaquillaErrores.esSinSenal(error) { notarSenal(sinSenal: true) }
                 // Sin señal o con el servidor caído no tiene caso seguir: se intenta de nuevo más tarde.

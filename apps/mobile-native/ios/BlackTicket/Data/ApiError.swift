@@ -40,6 +40,24 @@ struct ApiError: Error, LocalizedError, Equatable {
     /// Marca en `razon` de un error que no vino de la API.
     static let razonOtroServidor = "OTRO_SERVIDOR"
 
+    /// Marca en `razon` de una falla de red que pudo llegar DESPUÉS de mandar la petición (tiempo de respuesta agotado, conexión
+    /// cortada a medio envío): sigue siendo «sin respuesta» (código 0) para las pantallas, pero no prueba que no llegó.
+    static let razonSinConfirmar = "SIN_CONFIRMAR"
+    /// Marca en `razon` de un portal de red (wifi de hotel o de estadio que redirige a su página): la petición nunca llegó.
+    static let razonPortalDeRed = "PORTAL_DE_RED"
+
+    static let sinRespuestaTrasEnviar = ApiError(
+        codigo: 0,
+        mensaje: "Se cortó la conexión esperando la respuesta. Revisa tu señal.",
+        mensajeServidor: nil, razon: razonSinConfirmar, codigoError: nil, reintentarEnSegundos: nil, cuerpo: nil
+    )
+
+    static let portalDeRed = ApiError(
+        codigo: 0,
+        mensaje: "La red pide iniciar sesión (portal de wifi). Conéctate a otra red.",
+        mensajeServidor: nil, razon: razonPortalDeRed, codigoError: nil, reintentarEnSegundos: nil, cuerpo: nil
+    )
+
     static let saturado = ApiError(
         codigo: 503,
         mensaje: "El servidor está saturado. Intenta de nuevo en unos segundos.",
