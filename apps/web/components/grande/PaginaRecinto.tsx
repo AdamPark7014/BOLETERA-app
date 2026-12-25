@@ -108,6 +108,9 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
           <>
             <Ico id="cubo" />
             Recinto
+            {recinto.events.length && recinto.events.every((e) => e.isSample) ? (
+              <span className="ejemplo">Ejemplo</span>
+            ) : null}
           </>
         }
         titulo={recinto.name}

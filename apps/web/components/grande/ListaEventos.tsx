@@ -1,8 +1,14 @@
-// Las tarjetas, las migas y las páginas de las pantallas de lista (resultados, categoría y ciudad).
+// Las tarjetas, las filas, las migas y las páginas de las pantallas de lista (resultados, categoría, ciudad, artista y
+// recinto).
 
 import Link from 'next/link';
 import { dinero } from '@/lib/inicio/fechas';
-import { tarjetaDe, type EventoApi } from '@/lib/tienda/portada';
+import {
+  fotoDeArtista,
+  tarjetaDe,
+  type EventoApi,
+  type Tarjeta as Datos,
+} from '@/lib/tienda/portada';
 import { paginas } from '@/lib/tienda/busqueda';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
@@ -86,6 +92,67 @@ export function Rejilla({
   const tarjetas = eventos.map((e) => <Tarjeta key={e.id} e={e} ahora={ahora} />);
   if (suelta) return <>{tarjetas}</>;
   return <div className={cuatro ? 'l-rejilla cuatro' : 'l-rejilla'}>{tarjetas}</div>;
+}
+
+/** Las filas compactas: foto chica, nombre, fecha y precio. */
+export function Filas({ eventos, dos = false }: { eventos: Datos[]; dos?: boolean }) {
+  return (
+    <ul className={dos ? 'l-filas dos' : 'l-filas'}>
+      {eventos.map((e) => (
+        <li key={e.id}>
+          <Link className="l-fila" href={e.href} prefetch={false}>
+            <div className="l-mini">
+              <Foto foto={e.foto} titulo={e.titulo} hue={e.hue} sizes="140px" ancho={300} />
+            </div>
+            <div className="l-info">
+              <h3>{e.titulo}</h3>
+              <p>{[e.recinto, e.ciudad].filter(Boolean).join(', ')}</p>
+              <p>
+                {e.fechas > 1 ? e.cuando : `${e.cuando} · ${e.hora} h`}{' '}
+                {e.agotado ? <span className="etq etq-rojo">Agotado</span> : null}
+                {!e.agotado && e.preventa ? <span className="etq etq-oro">Preventa</span> : null}
+                {e.muestra ? <span className="ejemplo">Ejemplo</span> : null}
+              </p>
+            </div>
+            <div className="l-fin">
+              {e.precio !== null && !e.agotado ? (
+                <span className="l-precio">
+                  desde <b>{dinero(e.precio, e.moneda)}</b>
+                </span>
+              ) : null}
+              <Ico id="flecha" />
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export type ArtistaDeLista = {
+  slug: string;
+  name: string;
+  genre?: string | null;
+  image?: string | null;
+  artwork?: Parameters<typeof fotoDeArtista>[0]['artwork'];
+  upcomingCount?: number;
+};
+
+export function CarrilArtistas({ id, artistas }: { id: string; artistas: ArtistaDeLista[] }) {
+  return (
+    <div className="carril l-carril ars" id={id}>
+      {artistas.map((a) => (
+        <Link key={a.slug} className="l-ar hov" href={`/artistas/${a.slug}`} prefetch={false}>
+          <Foto foto={fotoDeArtista(a)} titulo={a.name} sizes="320px" ancho={500} />
+          <h3>{a.name}</h3>
+          <p>{a.genre}</p>
+          <p className="c">
+            {a.upcomingCount ?? 0} {a.upcomingCount === 1 ? 'fecha' : 'fechas'}
+          </p>
+        </Link>
+      ))}
+    </div>
+  );
 }
 
 export function Paginas({

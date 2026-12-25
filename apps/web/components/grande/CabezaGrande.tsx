@@ -7,6 +7,7 @@ import { partesFecha } from '@/lib/inicio/fechas';
 import { intentar } from '@/lib/tienda/grande-cargar';
 import { hrefCiudad, ordenarCategorias } from '@/lib/tienda/portada';
 import { ciudadPropia } from '@/lib/tienda/portada-armar';
+import { opcionesDeFecha } from './fechas-opciones';
 import { Barra } from './Barra';
 import { Pie } from './Pie';
 import { columnasDePie } from './pie-columnas';
@@ -31,6 +32,24 @@ async function leerFacetas() {
     }))
   );
   return { ciudades, categorias };
+}
+
+/** Las mismas columnas que en la portada, con los recintos con más eventos y «Este fin de semana». */
+async function columnasCompletas(
+  categorias: { clave: string }[],
+  ciudades: { nombre: string; href: string }[]
+) {
+  const recintos =
+    await intentar<{ slug: string; name: string; eventCount?: number }[]>('/discovery/venues');
+  return columnasDePie({
+    categorias,
+    ciudades,
+    recintos: [...(Array.isArray(recintos) ? recintos : [])]
+      .filter((r) => (r.eventCount ?? 0) > 0)
+      .sort((a, b) => (b.eventCount ?? 0) - (a.eventCount ?? 0))
+      .map((r) => ({ slug: r.slug, nombre: r.name })),
+    finde: opcionesDeFecha(new Date())[0],
+  });
 }
 
 export async function CabezaGrande({ ciudad = null }: { ciudad?: string | null }) {
@@ -62,6 +81,7 @@ export async function PaginaGrande({
   children: ReactNode;
 }) {
   const { ciudades, categorias } = await leerFacetas();
+  const columnas = await columnasCompletas(categorias, ciudades);
   return (
     <RaizGrande pagina="interior">
       <Barra
@@ -73,28 +93,22 @@ export async function PaginaGrande({
           ciudades.map((c) => c.nombre)
         )}
         secciones={[]}
+        tira
       />
       <main id="contenido" tabIndex={-1}>
         {children}
       </main>
-      <Pie
-        columnas={columnasDePie({ categorias, ciudades })}
-        anio={Number(partesFecha(new Date()).anio)}
-        muestra={muestra}
-      />
+      <Pie columnas={columnas} anio={Number(partesFecha(new Date()).anio)} muestra={muestra} />
     </RaizGrande>
   );
 }
 
 export async function PieGrande({ muestra = false }: { muestra?: boolean }) {
   const { ciudades, categorias } = await leerFacetas();
+  const columnas = await columnasCompletas(categorias, ciudades);
   return (
     <TrozoGrande>
-      <Pie
-        columnas={columnasDePie({ categorias, ciudades })}
-        anio={Number(partesFecha(new Date()).anio)}
-        muestra={muestra}
-      />
+      <Pie columnas={columnas} anio={Number(partesFecha(new Date()).anio)} muestra={muestra} />
     </TrozoGrande>
   );
 }

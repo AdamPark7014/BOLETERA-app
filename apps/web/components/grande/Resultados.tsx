@@ -1,6 +1,7 @@
 // Resultados de búsqueda (maqueta resultados.html): los filtros son los de `GET discovery/search` y viven en la
 // dirección. Si el API no contesta, sube a la pantalla de error, que reintenta.
 
+import { headers } from 'next/headers';
 import Link from 'next/link';
 import {
   CLAVES,
@@ -12,11 +13,12 @@ import {
 } from '@/lib/tienda/busqueda';
 import { claveDia, partesFecha } from '@/lib/inicio/fechas';
 import { leer } from '@/lib/tienda/grande-cargar';
-import { ordenarCategorias } from '@/lib/tienda/portada';
+import { ordenarCategorias, tarjetaDe } from '@/lib/tienda/portada';
 import { PaginaGrande } from './CabezaGrande';
 import { opcionesDeFecha } from './fechas-opciones';
 import { Ico } from './iconos';
-import { Migas, Paginas, Rejilla } from './ListaEventos';
+import { Filas, Migas, Paginas, Rejilla } from './ListaEventos';
+import { MapaMexico } from './MapaMexico';
 import { categoriaDe } from './nombres';
 import { Orden } from './Orden';
 import { PanelFiltros } from './PanelFiltros';
@@ -242,12 +244,62 @@ function activos(f: Filtros, r: RespuestaBusqueda): { texto: string; href: strin
   return l;
 }
 
+const FORMAS = [
+  { valor: 'rejilla', texto: 'Cuadrícula', icono: 'cuadros' },
+  { valor: 'lista', texto: 'Lista', icono: 'menu' },
+  { valor: 'mapa', texto: 'Mapa', icono: 'pin' },
+] as const;
+
+function Vistas({ f, puesta }: { f: Filtros; puesta: string }) {
+  return (
+    <div className="l-vistas" role="group" aria-label="Forma de ver">
+      {FORMAS.map((v) => (
+        <Link
+          key={v.valor}
+          className={`v-${v.valor}`}
+          href={hrefCon(f, { vista: v.valor })}
+          aria-current={puesta === v.valor ? 'true' : undefined}
+          aria-label={`Ver en ${v.texto.toLocaleLowerCase('es-MX')}`}
+          scroll={false}
+          replace
+        >
+          <Ico id={v.icono} />
+          <span>{v.texto}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** El mapa con cuántos eventos hay por ciudad; tocar una filtra. */
+function Mapa({ f, r }: { f: Filtros; r: RespuestaBusqueda }) {
+  const ciudades = (r.facets?.cities ?? []).filter((c) => c.count > 0);
+  if (!ciudades.length) return null;
+  return (
+    <div className="l-mapa-res">
+      <MapaMexico
+        titulo="Mapa esquemático de México con eventos por ciudad"
+        nota="Toca una ciudad para ver sus eventos. Mapa esquemático."
+        pines={ciudades.map((c) => ({
+          ciudad: c.name,
+          numero: c.count,
+          href: hrefCon(f, { city: c.name }),
+          activa: f.city === c.name,
+        }))}
+      />
+    </div>
+  );
+}
+
 export async function Resultados({ filtros: f }: { filtros: Filtros }) {
   const r = await leer<RespuestaBusqueda>(
-    `/discovery/search?${consulta(f, { limit: POR_PAGINA })}`
+    `/discovery/search?${consulta({ ...f, vista: undefined }, { limit: POR_PAGINA })}`
   );
   const ahora = new Date();
   const puestos = activos(f, r);
+  // Sin elegir: filas en el teléfono y cuadrícula en lo demás, como la maqueta.
+  const movil = /Mobi/.test((await headers()).get('user-agent') ?? '');
+  const vista = f.vista ?? (movil ? 'lista' : 'rejilla');
   return (
     <PaginaGrande ciudad={f.city ?? null} muestra={r.items.some((e) => e.isSample)}>
       <section className="l-busq w">
@@ -285,6 +337,7 @@ export async function Resultados({ filtros: f }: { filtros: Filtros }) {
               {r.pages > 1 ? ` · página ${r.page} de ${r.pages}` : ''}
             </p>
             {r.items.length ? <Orden filtros={f} actual={r.sort} opciones={r.sortOptions} /> : null}
+            <Vistas f={f} puesta={vista} />
           </>
         }
       >
@@ -302,8 +355,13 @@ export async function Resultados({ filtros: f }: { filtros: Filtros }) {
             </Link>
           ) : null}
         </div>
+        {f.vista === 'mapa' ? <Mapa f={f} r={r} /> : null}
         {r.items.length ? (
-          <Rejilla eventos={r.items} ahora={ahora} />
+          vista === 'rejilla' ? (
+            <Rejilla eventos={r.items} ahora={ahora} />
+          ) : (
+            <Filas eventos={r.items.map((e) => tarjetaDe(e, ahora))} />
+          )
         ) : (
           <div className="l-vacio">
             <Ico id="lupa" />

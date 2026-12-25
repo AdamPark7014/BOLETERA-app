@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { type ReactNode } from 'react';
-import { claveDia, numero } from '@/lib/inicio/fechas';
+import { claveDia, dinero, numero, partesFecha } from '@/lib/inicio/fechas';
 import { renderRecinto } from '@/components/tienda/recintos';
 import { consulta, hrefCon, type RespuestaBusqueda } from '@/lib/tienda/busqueda';
 import { intentar, leer } from '@/lib/tienda/grande-cargar';
@@ -14,16 +14,19 @@ import {
   imagenRecinto,
   ordenarCategorias,
   plegar,
+  tarjetaDe,
   type EventoApi,
 } from '@/lib/tienda/portada';
 import { PaginaGrande } from './CabezaGrande';
 import { Flechas } from './Flechas';
-import { Fija } from './Foto';
+import { opcionesDeFecha } from './fechas-opciones';
+import { Foto, Fija } from './Foto';
 import { claveCiudad, FOTO_CATEGORIA, FOTO_CIUDAD, type FotoFija } from './fotos';
 import { Ico } from './iconos';
 import { MapaMexico } from './MapaMexico';
-import { Migas, Rejilla } from './ListaEventos';
+import { CarrilArtistas, Filas, Migas, Rejilla, type ArtistaDeLista } from './ListaEventos';
 import { categoriaDe } from './nombres';
+import { Pestanas } from './Pestanas';
 
 const buscar = (f: Parameters<typeof consulta>[0], limite: number) =>
   `/discovery/search?${consulta(f, { limit: String(limite) })}`;
@@ -110,6 +113,53 @@ export const Ver = ({ href, texto }: { href: string; texto: string }) => (
   </Link>
 );
 
+/** Tres destacados de la categoría: los que el API puso en la portada. Con menos de tres no hay mosaico. */
+function Destacados({ eventos, ahora }: { eventos: EventoApi[]; ahora: Date }) {
+  return (
+    <div className="l-dest">
+      {eventos.map((e) => {
+        const t = tarjetaDe(e, ahora);
+        return (
+          <Link key={e.id} className="l-grande hov" href={t.href} prefetch={false}>
+            <Foto
+              foto={t.foto}
+              titulo={t.titulo}
+              hue={t.hue}
+              sizes="(max-width: 899px) 100vw, 50vw"
+              ancho={1100}
+            />
+            <div>
+              {t.muestra ? <span className="ejemplo">Ejemplo</span> : null}
+              <h3>{t.titulo}</h3>
+              <p>{[t.cuando, t.recinto, t.ciudad].filter(Boolean).join(' · ')}</p>
+              {!t.agotado && t.precio !== null ? (
+                <span className="btn btn-oro btn-ch">Desde {dinero(t.precio, t.moneda)}</span>
+              ) : null}
+            </div>
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Los seis meses que siguen, contando este: clave, nombre y sus días. */
+function seisMeses(ahora: Date) {
+  const hoy = claveDia(ahora);
+  const [a = 0, m = 1] = hoy.split('-').map(Number);
+  return [0, 1, 2, 3, 4, 5].map((k) => {
+    const primero = new Date(Date.UTC(a, m - 1 + k, 1, 18));
+    const clave = primero.toISOString().slice(0, 7);
+    const p = partesFecha(primero);
+    return {
+      clave,
+      texto: `${p.mesLargo} ${p.anio}`,
+      desde: k === 0 ? hoy : `${clave}-01`,
+      hasta: new Date(Date.UTC(a, m + k, 0)).toISOString().slice(0, 10),
+    };
+  });
+}
+
 export async function PaginaCategoria({ clave }: { clave: string }) {
   const d = categoriaDe(clave);
   const [todo, facetas] = await Promise.all([
@@ -124,6 +174,31 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
     (facetas?.cities ?? []).map((c) => c.name)
   );
   const enCiudad = ciudad && ciudades.some((c) => c.name === ciudad);
+  const [portada, meses, artistas, recintos] = await Promise.all([
+    intentar<{ hero?: EventoApi[] }>('/discovery/home'),
+    Promise.all(
+      seisMeses(ahora).map(async (mes) => ({
+        ...mes,
+        r: await intentar<RespuestaBusqueda>(
+          buscar({ category: clave, from: mes.desde, to: mes.hasta }, 8)
+        ),
+      }))
+    ),
+    intentar<ArtistaDeLista[]>('/discovery/artists'),
+    intentar<RecintoApi[]>('/discovery/venues'),
+  ]);
+  const destacados = (portada?.hero ?? []).filter((e) => e.category === clave).slice(0, 3);
+  const conFechas = meses.filter((m) => m.r?.items.length);
+  const deAqui = new Set(generos.map((g) => plegar(g.name)));
+  const delGenero = (Array.isArray(artistas) ? artistas : [])
+    .filter((a) => (a.upcomingCount ?? 0) > 0 && deAqui.has(plegar(a.genre ?? '')))
+    .sort((a, b) => (b.upcomingCount ?? 0) - (a.upcomingCount ?? 0))
+    .slice(0, 12);
+  // Los recintos con más eventos de la categoría que tienen imagen propia.
+  const orden = [...(todo.facets?.venues ?? [])].sort((a, b) => b.count - a.count);
+  const sedes = conImagenDeRecinto(
+    orden.flatMap((v) => (Array.isArray(recintos) ? recintos : []).filter((r) => r.slug === v.slug))
+  ).slice(0, 4);
   const [local, ...porGenero] = await Promise.all([
     enCiudad ? intentar<RespuestaBusqueda>(buscar({ category: clave, city: ciudad }, 8)) : null,
     ...generos
@@ -175,7 +250,17 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
           </div>
         ) : null}
       </Cabecera>
-      {todo.items.length ? (
+      {destacados.length === 3 ? (
+        <Bloque titulo="Lo destacado">
+          <Destacados eventos={destacados} ahora={ahora} />
+        </Bloque>
+      ) : null}
+      {/* Sin destacados, la página abre con las primeras fechas. */}
+      {!todo.items.length ? (
+        <Bloque titulo="Pronto habrá eventos">
+          <p>Todavía no hay funciones de esta categoría.</p>
+        </Bloque>
+      ) : destacados.length < 3 ? (
         <Bloque
           titulo="Lo que viene"
           sub="Por fecha."
@@ -183,11 +268,7 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
         >
           <Rejilla eventos={todo.items} ahora={ahora} cuatro />
         </Bloque>
-      ) : (
-        <Bloque titulo="Pronto habrá eventos">
-          <p>Todavía no hay funciones de esta categoría.</p>
-        </Bloque>
-      )}
+      ) : null}
       {local?.items.length && ciudad ? (
         <Bloque
           titulo={`En ${ciudad}`}
@@ -208,12 +289,54 @@ export async function PaginaCategoria({ clave }: { clave: string }) {
             key={genero.name}
             titulo={genero.name}
             sub={`${cuantos(genero.count)}.`}
-            extra={<Flechas carril={`genero-${i}`} />}
+            extra={
+              <div className="l-hd-der">
+                <Ver
+                  href={hrefCon({ category: clave }, { genre: genero.name })}
+                  texto="Ver todos"
+                />
+                <Flechas carril={`genero-${i}`} />
+              </div>
+            }
           >
             <Carril id={`genero-${i}`} eventos={r.items} ahora={ahora} />
           </Bloque>
         ) : null
       )}
+      {conFechas.length ? (
+        <Bloque titulo="Por mes" sub="Elige un mes para ver sus primeras fechas.">
+          <Pestanas
+            etiqueta="Mes"
+            pestanas={conFechas.map((m) => ({
+              clave: m.clave,
+              texto: m.texto,
+              contenido: (
+                <>
+                  <Filas eventos={m.r!.items.map((e) => tarjetaDe(e, ahora))} dos />
+                  {m.r!.total > m.r!.items.length ? (
+                    <p className="l-mas">
+                      <Ver
+                        href={hrefCon({ category: clave }, { from: m.desde, to: m.hasta })}
+                        texto={`Ver los ${numero(m.r!.total)} de ese mes`}
+                      />
+                    </p>
+                  ) : null}
+                </>
+              ),
+            }))}
+          />
+        </Bloque>
+      ) : null}
+      {delGenero.length ? (
+        <Bloque titulo="Artistas y espectáculos" extra={<Flechas carril="artistas-cat" />}>
+          <CarrilArtistas id="artistas-cat" artistas={delGenero} />
+        </Bloque>
+      ) : null}
+      {sedes.length ? (
+        <Bloque titulo="Recintos" sub="Mira el lugar antes de elegir.">
+          <TarjetasRecinto lista={sedes} />
+        </Bloque>
+      ) : null}
     </PaginaGrande>
   );
 }
@@ -269,14 +392,20 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
   if (!esta) notFound();
   const ciudad = esta.name;
   const ahora = new Date();
-  const hoy = claveDia(ahora);
-  const enSiete = claveDia(new Date(ahora.getTime() + 6 * 86_400_000));
-  const despues = claveDia(new Date(ahora.getTime() + 7 * 86_400_000));
-  const [todo, semana, adelante, recintos] = await Promise.all([
+  // «¿Cuándo vas?»: esta semana, el fin de semana y los dos meses que siguen, con las fechas del buscador.
+  const [finde, semana, mes1, mes2] = opcionesDeFecha(ahora);
+  const periodos = [
+    { ...semana!, texto: 'Esta semana' },
+    finde!,
+    { ...mes1!, texto: mes1!.texto.split(' ')[0]! },
+    { ...mes2!, texto: mes2!.texto.split(' ')[0]! },
+  ];
+  const [todo, recintos, ...porPeriodo] = await Promise.all([
     leer<RespuestaBusqueda>(buscar({ city: ciudad }, 8)),
-    intentar<RespuestaBusqueda>(buscar({ city: ciudad, from: hoy, to: enSiete }, 8)),
-    intentar<RespuestaBusqueda>(buscar({ city: ciudad, from: despues }, 8)),
     intentar<RecintoApi[]>(`/discovery/venues?city=${encodeURIComponent(ciudad)}`),
+    ...periodos.map((p) =>
+      intentar<RespuestaBusqueda>(buscar({ city: ciudad, from: p.desde, to: p.hasta }, 8))
+    ),
   ]);
   const categorias = ordenarCategorias(
     (todo.facets?.categories ?? []).map((c) => ({
@@ -301,6 +430,15 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
   const conImagen = conImagenDeRecinto(recintos ?? []);
   const otras = ciudades.filter((c) => c.name !== ciudad);
   const hrefTodo = hrefCon({ city: ciudad }, {});
+  const tramos = [
+    ...periodos.map((p, i) => ({
+      clave: p.valor,
+      texto: p.texto,
+      r: porPeriodo[i],
+      href: hrefCon({ city: ciudad }, { from: p.desde, to: p.hasta }),
+    })),
+    { clave: 'todo', texto: 'Todo', r: todo, href: hrefTodo },
+  ].filter((t) => t.r?.items.length);
 
   return (
     <PaginaGrande ciudad={ciudad} muestra={todo.items.some((e) => e.isSample)}>
@@ -317,61 +455,53 @@ export async function PaginaCiudad({ ciudad: pedida }: { ciudad: string }) {
         lado={fija(FOTO_CIUDAD[claveCiudad(ciudad)])}
       >
         <div className="l-chips">
-          {categorias.map((c) => (
+          {ciudades.map((c) => (
             <Link
-              key={c.clave}
+              key={c.name}
               className="l-chip"
-              href={hrefCon({ city: ciudad }, { category: c.clave })}
+              href={hrefCiudad(c.name)}
+              aria-current={c.name === ciudad ? 'page' : undefined}
+              prefetch={false}
             >
-              {categoriaDe(c.clave).nombre}
-              <small>{c.cuenta}</small>
+              {c.name === 'Ciudad de México' ? 'CDMX' : c.name}
             </Link>
           ))}
         </div>
-        <div className="l-acciones">
-          <Link className="btn btn-oro btn-gr" href={hrefTodo}>
-            Ver los {numero(todo.total)} eventos <Ico id="flecha" />
-          </Link>
-        </div>
       </Cabecera>
-      {semana?.items.length ? (
-        <Bloque
-          titulo="Esta semana"
-          sub={`Funciones en ${ciudad} en los próximos siete días.`}
-          extra={
-            <Ver href={hrefCon({ city: ciudad }, { from: hoy, to: enSiete })} texto="Ver todos" />
-          }
-        >
-          <Rejilla eventos={semana.items} ahora={ahora} cuatro />
+      {tramos.length ? (
+        <Bloque titulo="¿Cuándo vas?" sub={`Funciones en ${ciudad}.`}>
+          <Pestanas
+            etiqueta="Periodo"
+            pestanas={tramos.map((t) => ({
+              clave: t.clave,
+              texto: t.texto,
+              contenido: (
+                <>
+                  <Rejilla eventos={t.r!.items} ahora={ahora} cuatro />
+                  {/* En teléfono la rejilla enseña cuatro: el enlace sale también con cinco a ocho. */}
+                  {t.r!.total > 4 ? (
+                    <p className={t.r!.total > 8 ? 'l-mas' : 'l-mas solo-tel'}>
+                      <Ver href={t.href} texto={`Ver los ${numero(t.r!.total)}`} />
+                    </p>
+                  ) : null}
+                </>
+              ),
+            }))}
+          />
         </Bloque>
       ) : null}
-      {/* Con «Esta semana» arriba, lo de abajo empieza después: no se repite la misma lista. */}
-      {semana?.items.length ? (
-        adelante?.items.length ? (
-          <Bloque
-            titulo="Más adelante"
-            sub="Después de esta semana, por fecha."
-            extra={<Ver href={hrefCon({ city: ciudad }, { from: despues })} texto="Ver todos" />}
-          >
-            <Rejilla eventos={adelante.items} ahora={ahora} cuatro />
-          </Bloque>
-        ) : null
-      ) : (
-        <Bloque
-          titulo="Lo que viene"
-          sub="Por fecha."
-          extra={<Ver href={hrefTodo} texto="Ver todos" />}
-        >
-          <Rejilla eventos={todo.items} ahora={ahora} cuatro />
-        </Bloque>
-      )}
       {porCategoria.map(({ c, r }) =>
         r?.items.length ? (
           <Bloque
             key={c.clave}
             titulo={`${categoriaDe(c.clave).nombre} en ${ciudad}`}
             sub={`${cuantos(c.cuenta)}.`}
-            extra={<Flechas carril={`cat-${c.clave}`} />}
+            extra={
+              <div className="l-hd-der">
+                <Ver href={hrefCon({ city: ciudad }, { category: c.clave })} texto="Ver todos" />
+                <Flechas carril={`cat-${c.clave}`} />
+              </div>
+            }
           >
             <Carril id={`cat-${c.clave}`} eventos={r.items} ahora={ahora} />
           </Bloque>

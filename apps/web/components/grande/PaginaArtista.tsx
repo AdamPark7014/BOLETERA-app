@@ -11,6 +11,7 @@ import { PaginaGrande } from './CabezaGrande';
 import { Flechas } from './Flechas';
 import { Foto } from './Foto';
 import { Ico } from './iconos';
+import { CarrilArtistas, type ArtistaDeLista } from './ListaEventos';
 import { MapaMexico } from './MapaMexico';
 import { categoriaDe, hrefCategoria } from './nombres';
 import { Bloque, Cabecera } from './PaginaListas';
@@ -27,15 +28,6 @@ export type ArtistaApi = {
   instagram?: string | null;
   spotify?: string | null;
   events: EventoApi[];
-};
-
-type DeLista = {
-  slug: string;
-  name: string;
-  genre?: string | null;
-  image?: string | null;
-  artwork?: ArtistaApi['artwork'];
-  upcomingCount?: number;
 };
 
 const fechas = (n: number) => `${n} ${n === 1 ? 'fecha' : 'fechas'}`;
@@ -89,7 +81,10 @@ export async function PaginaArtista({ artista }: { artista: ArtistaApi }) {
   const larga = f ? `${f.diaSemLargo} ${f.dia} de ${f.mesLargo.toLocaleLowerCase('es-MX')}` : '';
   const ciudades = [...new Set(paradas.map((p) => p.primera.ciudad).filter(Boolean))];
   const total = paradas.reduce((n, p) => n + p.funciones, 0);
-  const similares = parecidos((await intentar<DeLista[]>('/discovery/artists')) ?? [], artista);
+  const similares = parecidos(
+    (await intentar<ArtistaDeLista[]>('/discovery/artists')) ?? [],
+    artista
+  );
   const conFoto = fotoDeArtista(artista);
   const enlaces = [
     { href: artista.website, texto: 'Sitio oficial' },
@@ -112,6 +107,9 @@ export async function PaginaArtista({ artista }: { artista: ArtistaApi }) {
           <>
             <Ico id={d.icono} />
             {artista.genre || d.uno}
+            {artista.events.length && artista.events.every((e) => e.isSample) ? (
+              <span className="ejemplo">Ejemplo</span>
+            ) : null}
           </>
         }
         titulo={artista.name}
@@ -223,16 +221,7 @@ export async function PaginaArtista({ artista }: { artista: ArtistaApi }) {
           titulo={d.clase === 'conciertos' ? 'Artistas parecidos' : 'También te puede gustar'}
           extra={<Flechas carril="parecidos" />}
         >
-          <div className="carril l-carril ars" id="parecidos">
-            {similares.map((a) => (
-              <Link key={a.slug} className="l-ar hov" href={`/artistas/${a.slug}`} prefetch={false}>
-                <Foto foto={fotoDeArtista(a)} titulo={a.name} sizes="320px" ancho={500} />
-                <h3>{a.name}</h3>
-                <p>{a.genre}</p>
-                <p className="c">{fechas(a.upcomingCount ?? 0)}</p>
-              </Link>
-            ))}
-          </div>
+          <CarrilArtistas id="parecidos" artistas={similares} />
         </Bloque>
       ) : null}
     </PaginaGrande>

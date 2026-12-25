@@ -380,51 +380,6 @@ html:has(.btg) body {
   color: #1a1205;
 }
 
-/* Teléfono: las rejillas en lista (foto a la izquierda), como en la maqueta. Los carriles se deslizan. */
-@media (max-width: 699px) {
-  .btg .l-rejilla {
-    gap: 10px;
-  }
-
-  .btg .l-rejilla .l-card {
-    display: grid;
-    grid-template-columns: 116px minmax(0, 1fr);
-    border-radius: var(--r);
-  }
-
-  .btg .l-rejilla .l-foto .foto {
-    aspect-ratio: auto;
-    height: 100%;
-    min-height: 100%;
-  }
-
-  .btg .l-rejilla .l-foto .etq {
-    right: auto;
-    left: 6px;
-    top: auto;
-    bottom: 6px;
-    font-size: 0.6rem;
-  }
-
-  .btg .l-rejilla .l-foto .l-dia {
-    left: 6px;
-    top: 6px;
-    min-width: 44px;
-  }
-
-  .btg .l-rejilla .l-cuerpo {
-    padding: 0.65rem 0.75rem;
-  }
-
-  .btg .l-rejilla .l-cuerpo h3 {
-    font-size: 1.02rem;
-  }
-
-  .btg .l-rejilla .l-pie {
-    padding-top: 0.4rem;
-  }
-}
-
 /* Nombres reales largos (zonas y títulos): envuelven o se cortan a unas líneas, sin desbordar la tarjeta. */
 .btg .ul .zonas {
   flex-wrap: wrap;
@@ -489,4 +444,82 @@ html:has(.btg) body {
 /* El envoltorio de «Seguir» no cuenta para el acomodo: el botón se estira como los de al lado. */
 .btg .l-acciones > div {
   display: contents;
+}
+
+/* Forma de ver los resultados: son enlaces, con el mismo dibujo que los botones de la maqueta. */
+.btg .l-vistas a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  min-width: 46px;
+  padding: 0 0.95rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.btg .l-vistas .ic {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+.btg .l-vistas a span {
+  display: none;
+}
+
+/* La que está puesta. */
+.btg .l-vistas a[aria-current] {
+  background: var(--gold);
+  color: #1a1205;
+}
+
+.btg .l-vistas a[aria-current] .ic {
+  filter: brightness(0.2) saturate(1.4);
+}
+
+@media (min-width: 700px) {
+  .btg .l-vistas a span {
+    display: inline;
+  }
+
+  .btg .l-barra .l-vistas {
+    margin-left: auto;
+  }
+}
+
+@media (min-width: 1100px) and (max-width: 1299px) {
+  .btg .l-vistas a span {
+    display: none;
+  }
+}
+
+.btg .l-mapa-res {
+  margin-bottom: var(--gap);
+}
+
+.btg .l-mas.solo-tel {
+  display: none;
+}
+
+@media (max-width: 559px) {
+  .btg .l-mas.solo-tel {
+    display: block;
+  }
+}
+
+/* Con la fila de categorías, las anclas quedan bajo el encabezado completo. */
+@media (max-width: 1099px) {
+  .btg[data-pagina='interior'] :is(.sec, .l-fechas li)[id] {
+    scroll-margin-top: calc(var(--hh, 61px) + 66px);
+  }
+}
+
+/* Un título de cartel muy largo no se come la foto del destacado. */
+.btg .l-grande h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }

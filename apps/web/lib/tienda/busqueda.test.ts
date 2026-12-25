@@ -39,3 +39,9 @@ test('las páginas se resumen con saltos', () => {
   assert.deepEqual(paginas(1, 3), [1, 2, 3]);
   assert.deepEqual(paginas(6, 14), [1, 0, 5, 6, 7, 0, 14]);
 });
+
+test('la forma de ver se conserva en la dirección sin volver a la primera página', () => {
+  assert.equal(leerFiltros({ vista: 'mapa' }).vista, 'mapa');
+  assert.equal(leerFiltros({ vista: 'otra' }).vista, undefined);
+  assert.equal(hrefCon({ page: '3' }, { vista: 'lista' }), '/buscar?page=3&vista=lista');
+});

@@ -39,6 +39,7 @@ export function Barra({
   ciudades,
   ciudad,
   secciones,
+  tira = pagina === 'portada',
 }: {
   pagina: 'portada' | 'interior';
   categorias: CategoriaBarra[];
@@ -46,6 +47,8 @@ export function Barra({
   ciudad: string | null;
   /** Anclas que existen en la portada: el menú no apunta a secciones escondidas. */
   secciones: string[];
+  /** La fila de categorías bajo el logo en teléfono y tableta (la ficha no la lleva). */
+  tira?: boolean;
 }) {
   const router = useRouter();
   const ruta = usePathname();
@@ -250,7 +253,7 @@ export function Barra({
             </button>
           </div>
         </div>
-        {pagina === 'portada' ? (
+        {tira ? (
           <nav className="tira" aria-label="Categorías">
             {categorias.map((c) => (
               <Link key={c.clave} href={hrefCategoria(c.clave)}>

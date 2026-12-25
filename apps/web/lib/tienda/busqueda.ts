@@ -15,6 +15,7 @@ export const CLAVES = [
   'sale',
   'sort',
   'page',
+  'vista',
 ] as const;
 
 export type Clave = (typeof CLAVES)[number];
@@ -56,6 +57,9 @@ export const ORDEN: Record<string, string> = {
   name: 'Nombre (A a Z)',
 };
 
+/** Formas de ver los resultados. No viaja al API: es solo de la pantalla. */
+export const VISTAS = ['rejilla', 'lista', 'mapa'] as const;
+
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Solo los parámetros conocidos y con forma válida: lo demás de la dirección no llega al API. */
@@ -72,6 +76,7 @@ export function leerFiltros(sp: Record<string, string | string[] | undefined>): 
   if (f.page && !/^[1-9]\d{0,3}$/.test(f.page)) delete f.page;
   if (f.sale && !(f.sale in VENTA)) delete f.sale;
   if (f.sort && !(f.sort in ORDEN)) delete f.sort;
+  if (f.vista && !VISTAS.some((v) => v === f.vista)) delete f.vista;
   if (f.category) f.category = f.category.toUpperCase();
   return f;
 }
@@ -89,7 +94,7 @@ export function consulta(f: Filtros, extra: Record<string, string> = {}): string
 /** La dirección con un cambio de filtros; todo cambio que no sea de página vuelve a la primera. */
 export function hrefCon(f: Filtros, cambio: Filtros): string {
   const nuevo: Filtros = { ...f, ...cambio };
-  if (!('page' in cambio)) delete nuevo.page;
+  if (!('page' in cambio) && !('vista' in cambio)) delete nuevo.page;
   if (nuevo.page === '1') delete nuevo.page;
   const q = consulta(nuevo);
   return q ? `/buscar?${q}` : '/buscar';
