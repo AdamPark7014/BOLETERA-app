@@ -75,15 +75,26 @@ function fakePrisma(orders: OrderRow[], intents: IntentRow[]) {
         Object.assign(row, data);
         return row;
       }),
+      findUnique: jest.fn(async ({ where }: any) => intents.find((i) => i.id === where.id) ?? null),
       updateMany: jest.fn(async ({ where, data }: any) => {
-        const row = intents.find((i) => i.id === where.id && i.status === where.status);
+        const estados: string[] = where.status.in ?? [where.status];
+        const row = intents.find((i) => i.id === where.id && estados.includes(i.status));
         if (!row) return { count: 0 };
         Object.assign(row, data);
         return { count: 1 };
       }),
     },
-    $transaction: jest.fn(async (ops: Array<Promise<unknown>>) => Promise.all(ops)),
+    $queryRaw: jest.fn(async () => []),
+    $transaction: jest.fn(async (work: (tx: any) => Promise<unknown>) => work(prisma)),
   };
+  Object.assign(prisma.paymentIntent, {
+    findFirst: jest.fn(
+      async ({ where }: any) =>
+        intents
+          .filter((i) => i.orderId === where.orderId)
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null
+    ),
+  });
   return { prisma, findManyArgs };
 }
 

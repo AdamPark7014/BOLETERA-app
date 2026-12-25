@@ -36,12 +36,14 @@ import { AuditService } from '../../common/audit.service';
 import { DB_RETRY_ATTEMPTS, isRetryableDbConflict, withDbRetry } from '../../common/db-retry';
 import { paymentDeadline } from '../../common/payment-window';
 import {
+  REAL_ORDERS,
   SAMPLE_PAYMENT_SOURCE,
   assertNotSample,
   isSample,
   sampleRefusal,
 } from '../../common/sample-event';
 import { esRechazoConfirmado } from '../../common/seat-paying';
+import { registrarRechazoBanorte } from './banorte-rechazo';
 import { makeOrderItemPicker } from '../../common/order-item-picker';
 import {
   deadlinesFromSettings,
@@ -2215,8 +2217,12 @@ export class PaymentService {
               source: 'banorte_ipn',
             }
           );
-        } else if (result.status === 'failed') {
+        } else if (result.status === 'declined' || result.status === 'failed') {
           await external.handler.markFailed(external.charge.id);
+        } else if (result.unrecognized) {
+          this.logger.warn(
+            `Banorte webhook ${reference}: estado desconocido («${result.rawCode || 'sin estado'}»); el cobro sigue pendiente.`
+          );
         }
         return { received: true, status: result.status };
       }
@@ -2233,15 +2239,40 @@ export class PaymentService {
         rawCode: result.rawCode,
         source: 'banorte_ipn',
       });
-    } else if (result.status === 'failed') {
-      // Condicionado: un rechazo que llega tarde nunca pisa una orden ya completada o devuelta.
-      await this.prisma.order.updateMany({
-        where: { id: order.id, status: OrderStatus.PENDING },
-        data: { status: OrderStatus.FAILED },
+    } else if (result.status === 'declined' || result.status === 'failed') {
+      const intentId = await this.intentoRechazado(order.id, [reference, result.intentId]);
+      await registrarRechazoBanorte(this.prisma, order.id, intentId, {
+        rejectedCode: result.rawCode ?? null,
+        rejectedBy: 'banorte_ipn',
+        rejectedAt: new Date().toISOString(),
       });
+    } else if (result.unrecognized) {
+      this.logger.warn(
+        `Banorte webhook ${order.publicId}: estado desconocido («${result.rawCode || 'sin estado'}»); la orden sigue pendiente.`
+      );
     }
 
     return { received: true, status: result.status };
+  }
+
+  /**
+   * A qué intento de Banorte se refiere un rechazo: el que el aviso nombra; si solo trae la orden, el único que tiene.
+   * Con varios no se adivina (podría ser el aviso repetido de uno viejo) y todo queda pendiente, con aviso.
+   */
+  private async intentoRechazado(orderId: string, refs: Array<string | undefined>) {
+    const intents = await this.prisma.paymentIntent.findMany({
+      where: { orderId, provider: PaymentGateway.BANORTE },
+      select: { id: true, externalId: true },
+    });
+    const nombrado = intents.find((i) => i.externalId && refs.includes(i.externalId));
+    if (nombrado) return nombrado.id;
+    if (intents.length === 1) return intents[0]!.id;
+    if (intents.length) {
+      this.logger.warn(
+        `Banorte webhook: rechazo sin intento identificable en la orden ${orderId}; sigue pendiente.`
+      );
+    }
+    return null;
   }
 
   /**
@@ -2431,6 +2462,8 @@ export class PaymentService {
       },
       ...(params.organizationId ? { organizationId: params.organizationId } : {}),
       ...(params.eventId ? { eventId: params.eventId } : {}),
+      // El pago de demostración de un evento de muestra no es dinero que cuadrar.
+      ...REAL_ORDERS,
     };
 
     type Bucket = {

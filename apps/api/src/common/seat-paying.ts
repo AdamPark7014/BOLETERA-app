@@ -52,6 +52,13 @@ export function marcaSinRespuesta(metadata: unknown, errorCode: string | null | 
   };
 }
 
+/** El proveedor dijo después que NO cobró: se quita la marca y el intento pasa a contar como rechazado. */
+export function sinMarcaSinRespuesta(metadata: unknown): Prisma.InputJsonObject {
+  const resto = { ...comoObjeto(metadata) };
+  delete resto[SIN_RESPUESTA];
+  return resto as Prisma.InputJsonObject;
+}
+
 const sinRespuesta = (intento: Intento) => Boolean(comoObjeto(intento.metadata)[SIN_RESPUESTA]);
 
 /** FAILED sin la marca: rechazo del proveedor, o la venta nunca llegó a crearse en la pasarela. */

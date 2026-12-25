@@ -405,6 +405,12 @@ suite('Evento de muestra · candados en el servidor · contra Postgres', () => {
       await new EventStatementService(db).build(sample.event.id, id)
     );
     expect(statement).not.toContain('999');
+
+    // Conciliación suma lo cobrado para cuadrar con el banco: la muestra no es dinero.
+    const payments = new PaymentService(db, {} as never, {} as never, {} as never);
+    const report = await payments.reconciliationReport({ organizationId: id });
+    expect(report.ordersScanned).toBe(1);
+    expect(JSON.stringify(report)).not.toMatch(/999|1099/);
   });
 
   it('factura: una compra de muestra no se timbra', async () => {

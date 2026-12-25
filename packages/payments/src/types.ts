@@ -122,6 +122,8 @@ export interface WebhookResult {
   currency?: string;
   /** Código de respuesta crudo, para auditar por qué se clasificó así. */
   rawCode?: string;
+  /** El proveedor contestó algo que no sabemos leer: el cobro queda `pending` y hay que avisar. Nunca es un rechazo. */
+  unrecognized?: boolean;
 }
 
 /** Resultado de consultar el estado de un cobro, con lo liquidado si se conoce. */
@@ -130,6 +132,8 @@ export interface PaymentStatusResult {
   amount?: number;
   currency?: string;
   rawCode?: string;
+  /** El proveedor contestó algo que no sabemos leer (o no contestó): queda `pending` y hay que avisar. */
+  unrecognized?: boolean;
 }
 
 export interface PaymentProvider {

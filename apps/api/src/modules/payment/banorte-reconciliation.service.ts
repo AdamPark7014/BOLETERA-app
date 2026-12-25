@@ -4,6 +4,7 @@ import type { PaymentIntent } from '@prisma/client';
 import { getBanorteConfig, getProvider, BanorteProvider } from '@boletera/payments';
 import { PrismaService } from '../prisma/prisma.service';
 import { PaymentService } from './payment.service';
+import { registrarRechazoBanorte } from './banorte-rechazo';
 
 /**
  * Tope de intentos por intent. El worker llama cada 30 s: sin tope, una orden
@@ -75,34 +76,30 @@ export class BanorteReconciliationService {
           continue;
         }
 
-        if (status?.status === 'failed') {
-          // Rechazo explícito de Banorte: se cierra el ciclo en vez de sondear sin fin.
-          await this.prisma.$transaction([
-            // Condicionado: si el IPN la completó mientras tanto, el rechazo viejo no la pisa.
-            this.prisma.order.updateMany({
-              where: { id: order.id, status: OrderStatus.PENDING },
-              data: { status: OrderStatus.FAILED },
-            }),
-            this.prisma.paymentIntent.update({
-              where: { id: intent.id },
-              data: {
-                status: PaymentStatus.FAILED,
-                metadata: {
-                  ...meta,
-                  reconcileAttempts: attempts + 1,
-                  lastReconcileAt: new Date().toISOString(),
-                  lastReconcileCode: status.rawCode ?? null,
-                },
-              },
-            }),
-          ]);
+        // Rechazo explícito de Banorte (él lo llama «declined»): se cierra el ciclo en vez de sondear sin fin.
+        if (status?.status === 'declined' || status?.status === 'failed') {
+          await registrarRechazoBanorte(this.prisma, order.id, intent.id, {
+            reconcileAttempts: attempts + 1,
+            lastReconcileAt: new Date().toISOString(),
+            lastReconcileCode: status.rawCode ?? null,
+          });
           failed++;
           continue;
         }
 
         // 'pending': la referencia sigue sin pagarse; no cuenta como intento fallido,
         // pero se anota la revisión para que la siguiente pasada le toque a otra orden.
-        await this.markChecked(intent.id, meta);
+        // Lo que no sabemos leer nunca es un rechazo: se avisa (una vez por respuesta distinta) y se sigue preguntando.
+        const desconocido = status?.unrecognized ? (status.rawCode ?? 'sin estado') : null;
+        if (desconocido && meta.lastReconcileUnknown !== desconocido) {
+          this.logger.warn(
+            `Reconcile ${order.publicId}: Banorte contestó un estado desconocido («${desconocido}»); la orden sigue pendiente.`
+          );
+        }
+        await this.markChecked(
+          intent.id,
+          desconocido ? { ...meta, lastReconcileUnknown: desconocido } : meta
+        );
       } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         this.logger.warn(

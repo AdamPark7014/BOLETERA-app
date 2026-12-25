@@ -15,7 +15,7 @@ import {
   buildPayworksRedirectUrl,
   buildSpeiReference,
   parseBanorteSettlement,
-  parseBanorteStatusText,
+  parseBanorteResponse,
   queryBanorteTransactionStatus,
   verifyBanorteWebhookSignature,
 } from '../banorte/payworks';
@@ -322,23 +322,18 @@ export class BanorteProvider implements PaymentProvider {
       statusRaw === '00' ||
       body.resultado === 'A';
 
-    if (approved) {
-      return { ...base, status: 'completed' };
+    const leido = parseBanorteResponse(body, { aviso: true });
+    // Cobra solo lo que ya se reconocía como aprobado y además se lee aprobado en todos sus campos.
+    if (approved && leido.status === 'completed') return { ...base, status: 'completed' };
+    const visto = { ...base, rawCode: base.rawCode || (leido.rawCode ?? '') };
+    // «Aprobado» con otra cosa al lado, o aprobado solo por donde el aviso no lo acepta: no emite, pendiente y aviso.
+    if (approved || leido.status === 'completed') {
+      return { ...visto, status: 'pending', unrecognized: true };
     }
-
-    const parsed = parseBanorteStatusText(statusRaw || JSON.stringify(body));
-    if (parsed === 'declined') {
-      return { ...base, status: 'declined' };
-    }
-    if (parsed === 'cancelled') {
-      return { ...base, status: 'cancelled' };
-    }
-    if (parsed === 'expired') {
-      return { ...base, status: 'expired' };
-    }
-    if (parsed === 'failed' || statusRaw.toLowerCase() === 'failed') {
-      return { ...base, status: 'failed' };
-    }
-    return { ...base, status: 'pending' };
+    return {
+      ...visto,
+      status: leido.status,
+      ...(leido.unrecognized ? { unrecognized: true } : {}),
+    };
   }
 }

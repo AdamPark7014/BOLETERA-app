@@ -10,7 +10,7 @@ import {
 } from '@boletera/shared';
 import type { PaymentStatusResult } from '../types';
 import type { BanorteConfig } from './config';
-import { parseBanorteSettlement, parseBanorteStatusText } from './webhook';
+import { parseBanorteResponse, parseBanorteSettlement } from './webhook';
 import type { WebhookStatus } from '../types';
 
 export type PayworksChargeParams = {
@@ -29,6 +29,7 @@ export {
   verifyBanorteWebhookSignature,
   parseBanorteStatusText,
   parseBanorteSettlement,
+  parseBanorteResponse,
   timingSafeEqualString,
 } from './webhook';
 
@@ -115,8 +116,9 @@ export async function queryBanorteTransactionStatus(
   cfg: BanorteConfig,
   reference: string
 ): Promise<PaymentStatusResult> {
-  if (cfg.isDemo || !cfg.user || !cfg.password) {
-    return { status: 'pending' };
+  if (cfg.isDemo) return { status: 'pending' };
+  if (!cfg.user || !cfg.password) {
+    return { status: 'pending', rawCode: 'SIN_CREDENCIALES', unrecognized: true };
   }
 
   const queryUrl =
@@ -135,7 +137,7 @@ export async function queryBanorteTransactionStatus(
     const res = await fetch(`${queryUrl}?${params.toString()}`, { method: 'GET' });
     const text = await res.text();
     // Un HTTP no-2xx no es un rechazo del cobro, es que no sabemos: `pending`.
-    if (!res.ok) return { status: 'pending' };
+    if (!res.ok) return { status: 'pending', rawCode: `HTTP ${res.status}`, unrecognized: true };
 
     // Se intenta leer el importe liquidado de la respuesta, sea JSON o
     // form-urlencoded; si no se puede, el veredicto vale igual y el importe
@@ -144,12 +146,12 @@ export async function queryBanorteTransactionStatus(
     try {
       parsedBody = JSON.parse(text) as Record<string, unknown>;
     } catch {
-      parsedBody = Object.fromEntries(new URLSearchParams(text));
+      // Una página (HTML o XML) no son campos: un enlace suyo con `&status=…` no es la respuesta del cobro.
+      if (!text.includes('<')) parsedBody = Object.fromEntries(new URLSearchParams(text));
     }
-    const settlement = parseBanorteSettlement(parsedBody);
-    return { status: parseBanorteStatusText(text), ...settlement };
+    return { ...parseBanorteResponse(parsedBody), ...parseBanorteSettlement(parsedBody) };
   } catch {
-    return { status: 'pending' };
+    return { status: 'pending', rawCode: 'SIN_RESPUESTA', unrecognized: true };
   }
 }
 
