@@ -20,17 +20,19 @@ export function tonosDelPlano(
 
 /**
  * Tienda en grande (va en negro y dorado): tonos apagados que se distinguen entre sí, del gris de «ocupado» y del
- * dorado de lo elegido. Del precio más alto al más bajo; mismo precio, mismo color.
+ * dorado de lo elegido. Del precio más alto al más bajo; mismo precio, mismo color. Es la única lista: la usan el plano,
+ * el 3D, las leyendas y los dibujos de la muestra. Tienen que distinguirse también en 3D, donde la luz es fría: una perla
+ * azulada se veía igual que el azul niebla.
  */
 export const SOBRIOS = [
-  '#D2DEF2', // perla azulada: ni se confunde con el gris de lo vendido ni, bajo luces cálidas, con el dorado elegido
+  '#A8DCCB', // menta
   '#B79CC9', // malva
   '#8FA9D6', // azul niebla
-  '#79B3A8', // jade
   '#C68C94', // rosa viejo
   '#9DAA7C', // oliva
   '#8A86BF', // índigo
   '#A98F86', // topo
+  '#6FAFC4', // petróleo
 ];
 
 export function tonosSobrios(ofertas: readonly OfertaDelPlano[]): Map<string, string> {

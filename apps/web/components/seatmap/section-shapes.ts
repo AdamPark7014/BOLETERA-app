@@ -130,8 +130,9 @@ export function bandasDeFilas(
     let tramo: [number, number][] = [];
     for (const s of orden) {
       const previa = tramo[tramo.length - 1];
-      // Un hueco mayor que un pasillo corta la línea: son bloques distintos.
-      if (previa && Math.hypot(s.x - previa[0], s.y - previa[1]) > seatPitch * 2.6) {
+      // Un hueco de pasillo corta la línea en todas las filas. Con el corte más alto, en un mismo pasillo unas filas
+      // quedaban unidas (hueco de 2 pasos) y otras no (3), y la banda salía con agujeros negros.
+      if (previa && Math.hypot(s.x - previa[0], s.y - previa[1]) > seatPitch * 1.6) {
         lineas.push(tramo);
         tramo = [];
       }
