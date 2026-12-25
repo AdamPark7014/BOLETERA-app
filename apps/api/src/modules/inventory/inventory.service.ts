@@ -34,6 +34,34 @@ import { reclaimExpiredHoldsForEvent } from './reclaim-expired-holds';
 const SOLO_LO_SUYO =
   'Ese apartado lo hizo otra persona: solo administración puede soltarlo. Espera a que venza.';
 
+/** Por qué no se suelta un lugar de un lote. */
+export type Impedimento = {
+  /** Vacío cuando lo que impide es una butaca ya vendida sin apartado vivo. */
+  holdId: string;
+  seatId: string | null;
+  lugar: string;
+  motivo: 'pagando' | 'fuera_de_su_venta' | 'de_otro' | 'vendido' | 'no_existe';
+  venceEn?: string;
+};
+const PORQUE_NO: Record<Impedimento['motivo'], string> = {
+  pagando: 'se está pagando',
+  fuera_de_su_venta: 'no es de tu venta en curso',
+  de_otro: 'lo apartó otra persona (solo administración puede soltarlo)',
+  vendido: 'ya se vendió',
+  no_existe: 'no se encontró',
+};
+
+/** Lo que hace falta de un apartado ya marcado RELEASED para devolver sus boletos. */
+type ApartadoSoltado = {
+  id: string;
+  eventId: string;
+  seatId: string | null;
+  offerId: string | null;
+  sessionId: string | null;
+  channel: SalesChannel;
+  quantity: number;
+};
+
 /** Personal que suelta desde panel o taquilla. `userId` es quien lo pide: decide qué apartados son suyos. */
 type StaffRequester = {
   staff?: boolean;
@@ -155,6 +183,14 @@ type StoredHoldIdempotency = {
   fingerprint: string;
   holdIds: string[];
   expiresAt: string;
+};
+
+/** Lo que la bitácora dice de un soltar, además de qué apartados fueron y quién lo hizo. */
+type BitacoraDeSoltar = {
+  action: string;
+  reason: string;
+  category?: string;
+  datos?: Record<string, string | number | string[]>;
 };
 
 @Injectable()
@@ -1327,6 +1363,11 @@ export class InventoryService {
       this.assertPuedeSoltar(requester, hold);
     } else if (requester) {
       this.assertHoldOwnership(hold, requester);
+      if (hold.cashierId) {
+        throw new ForbiddenException(
+          'Este apartado lo hizo el personal: suéltalo desde el panel o la caja, con su motivo.'
+        );
+      }
     }
     // Lugares que ya están en una compra EN CURSO (orden PENDING con pago abierto o referencia entregada) no los suelta
     // quien los apartó ni una llamada interna sin solicitante (cancelar una orden FAILED desde el panel, taquilla que
@@ -1365,39 +1406,202 @@ export class InventoryService {
   }
 
   /**
-   * Soltar varios desde panel o taquilla: todos o ninguno (409 «Está pagando» si alguno lo está). Quien no administra
-   * solo suelta los que apartó: los ajenos no se tocan y se cuentan en `ajenos`.
+   * Soltar varios desde panel o taquilla: todos o ninguno, en una sola transacción (apartados y boletos). Basta uno que
+   * se esté pagando, que ya se haya vendido, que no exista o que no sea de quien lo pide (quien no administra) para que
+   * no se toque nada; la respuesta dice cuáles lo impidieron. Lo ya soltado o vencido no estorba.
    */
-  async releaseHoldsAsStaff(holdIds: string[], requester: StaffRequester) {
-    const holds = await this.prisma.seatHold.findMany({ where: { id: { in: holdIds } } });
+  async releaseHoldsAsStaff(
+    holdIds: string[],
+    requester: StaffRequester,
+    extra: {
+      /** Los apartados de otra organización cuentan como inexistentes, aunque quien pida pueda verlos. */
+      organizationId?: string;
+      /** Queda en la bitácora dentro de la misma transacción, en la organización del evento. */
+      bitacora?: BitacoraDeSoltar;
+      /** Soltar sin motivo escrito: solo lo que este cajero apartó en alguno de sus turnos abiertos. */
+      soloDeLaVenta?: { cashierId: string; sessionIds: string[] };
+      /** La ruta por butacas: si una de estas ya se vendió, no se suelta ninguna. */
+      asientos?: { eventId: string; seatIds: string[] };
+    } = {}
+  ) {
+    const ids = [...new Set(holdIds)];
+    const holds = await this.prisma.seatHold.findMany({
+      where: {
+        id: { in: ids },
+        ...(extra.organizationId ? { event: { organizationId: extra.organizationId } } : {}),
+      },
+    });
+    const alcance = holds.map((h) => h.id);
     for (const eventId of new Set(holds.map((h) => h.eventId))) {
       await this.assertStaffOwnsEvent(eventId, requester);
     }
-    const propios = holds.filter((h) =>
-      puedeSoltarEste({ role: requester.staffRole, userId: requester.userId }, h)
+    // Las fichas de Redis se leen antes: con las filas bloqueadas no se espera a nadie de fuera.
+    const fichas = new Map(
+      await Promise.all(holds.map(async (h) => [h.id, await this.fichaDe(h.id)] as const))
     );
-    if (holds.length && !propios.length) throw new ForbiddenException(SOLO_LO_SUYO);
-    if (!propios.length) return { released: 0, ajenos: 0, holdIds: [] as string[] };
+    const quien = { role: requester.staffRole, userId: requester.userId };
 
-    const { pagando, soltados } = await this.releaseLocked(propios.map((h) => h.id));
-    if (pagando.length) throw asientoPagando(pagando);
-    // Uno por uno: en admisión general dos liberaciones a la vez elegirían los mismos boletos.
-    const devueltos: string[] = [];
-    for (const hold of propios.filter((h) => soltados.includes(h.id))) {
-      try {
-        await this.finishRelease(hold);
-        devueltos.push(hold.id);
-      } catch (error) {
-        this.logger.error(
-          `Apartado ${hold.id}: sus boletos no volvieron a la venta, lo hará el barrido: ${error instanceof Error ? error.message : error}`
+    const resultado = await this.prisma.$transaction(
+      async (tx) => {
+        await bloquearApartados(tx, alcance);
+        const actuales = await tx.seatHold.findMany({ where: { id: { in: alcance } } });
+        const vivos = actuales.filter((h) => h.status === HoldStatus.ACTIVE);
+        const pagando = await apartadosPagando(
+          tx,
+          vivos.map((h) => h.id)
         );
-      }
+        const conPago = new Map(pagando.map((h) => [h.id, h.expiresAt]));
+        const impiden: Array<Omit<Impedimento, 'lugar'>> = ids
+          .filter((id) => !actuales.some((h) => h.id === id))
+          .map((holdId) => ({ holdId, seatId: null, motivo: 'no_existe' as const }));
+        for (const h of actuales) {
+          const base = { holdId: h.id, seatId: h.seatId };
+          if (h.status === HoldStatus.CONVERTED) impiden.push({ ...base, motivo: 'vendido' });
+          if (h.status !== HoldStatus.ACTIVE) continue;
+          const venta = extra.soloDeLaVenta;
+          if (
+            venta &&
+            (h.cashierId !== venta.cashierId || !venta.sessionIds.includes(h.sessionId ?? ''))
+          ) {
+            impiden.push({ ...base, motivo: 'fuera_de_su_venta' });
+          } else if (!puedeSoltarEste(quien, h)) impiden.push({ ...base, motivo: 'de_otro' });
+          else if (conPago.has(h.id)) {
+            impiden.push({ ...base, motivo: 'pagando', venceEn: conPago.get(h.id)!.toISOString() });
+          }
+        }
+        if (extra.asientos?.seatIds.length) {
+          // Dentro de la transacción: con el apartado bloqueado, un cobro no puede venderlo a media operación.
+          const vendidas = await tx.ticket.findMany({
+            where: {
+              eventId: extra.asientos.eventId,
+              seatId: { in: extra.asientos.seatIds },
+              status: { in: ['SOLD', 'USED', 'TRANSFERRED', 'RESOLD'] },
+            },
+            select: { seatId: true },
+          });
+          for (const { seatId } of vendidas) {
+            if (!impiden.some((i) => i.seatId === seatId)) {
+              impiden.push({ holdId: '', seatId, motivo: 'vendido' });
+            }
+          }
+        }
+        if (impiden.length) return { impiden, soltados: [] as typeof vivos };
+
+        if (vivos.length) {
+          await tx.seatHold.updateMany({
+            where: { id: { in: vivos.map((h) => h.id) }, status: HoldStatus.ACTIVE },
+            data: { status: HoldStatus.RELEASED, releasedAt: new Date() },
+          });
+        }
+        // Uno por uno: en admisión general dos a la vez elegirían los mismos boletos.
+        for (const hold of vivos) {
+          await this.devolverBoletos(hold, fichas.get(hold.id) ?? null, tx);
+        }
+        if (extra.bitacora && vivos.length) {
+          await this.anotarSoltados(tx, vivos, requester, extra.bitacora);
+        }
+        return { impiden, soltados: vivos };
+      },
+      { timeout: 20_000 }
+    );
+    if (resultado.impiden.length) throw await this.noSeSuelta(resultado.impiden);
+
+    for (const hold of resultado.soltados) {
+      await this.limpiarApartado(hold, fichas.get(hold.id) ?? null);
     }
-    return {
-      released: devueltos.length,
-      ajenos: holds.length - propios.length,
-      holdIds: devueltos,
-    };
+    return { released: resultado.soltados.length, holdIds: resultado.soltados.map((h) => h.id) };
+  }
+
+  /** Quién soltó qué y por qué: se escribe o se suelta las dos cosas, nunca una sola. */
+  private async anotarSoltados(
+    tx: Prisma.TransactionClient,
+    soltados: Array<{ id: string; eventId: string }>,
+    requester: StaffRequester,
+    bitacora: BitacoraDeSoltar
+  ) {
+    const eventos = await tx.event.findMany({
+      where: { id: { in: soltados.map((h) => h.eventId) } },
+      select: { id: true, organizationId: true },
+    });
+    for (const organizationId of new Set(eventos.map((e) => e.organizationId))) {
+      const holdIds = soltados
+        .filter((h) =>
+          eventos.some((e) => e.id === h.eventId && e.organizationId === organizationId)
+        )
+        .map((h) => h.id);
+      await tx.auditEvent.create({
+        data: {
+          organizationId,
+          userId: requester.userId,
+          action: bitacora.action,
+          entityType: 'SeatHold',
+          entityId: holdIds[0],
+          metadata: {
+            holdIds,
+            role: requester.staffRole ?? null,
+            reason: bitacora.reason,
+            ...(bitacora.category ? { category: bitacora.category } : {}),
+            ...bitacora.datos,
+          },
+        },
+      });
+    }
+  }
+
+  /** El «no» de un lote, diciendo cada lugar que lo impidió. Con uno pagando, la forma de «Está pagando». */
+  private async noSeSuelta(impiden: Array<Omit<Impedimento, 'lugar'>>) {
+    const seatIds = impiden.map((i) => i.seatId).filter((id): id is string => !!id);
+    const butacas = seatIds.length
+      ? await this.prisma.seat.findMany({
+          where: { id: { in: seatIds } },
+          select: { id: true, label: true, section: { select: { name: true } } },
+        })
+      : [];
+    const nombres = new Map(butacas.map((s) => [s.id, `${s.section.name} ${s.label}`]));
+    const impedimentos: Impedimento[] = impiden.map((i) => ({
+      ...i,
+      lugar:
+        i.motivo === 'no_existe'
+          ? 'un apartado que ya no existe'
+          : i.seatId
+            ? (nombres.get(i.seatId) ?? 'un lugar')
+            : 'un apartado de admisión general',
+    }));
+    const frases = impedimentos.slice(0, 6).map((i) => `${i.lugar} ${PORQUE_NO[i.motivo]}`);
+    if (impedimentos.length > 6) frases.push(`y ${impedimentos.length - 6} más`);
+    const message = `No se soltó nada: ${frases.join('; ')}.`;
+
+    const pagando = impedimentos.filter((i) => i.motivo === 'pagando');
+    if (pagando.length) {
+      const error = asientoPagando(
+        pagando.map((i) => ({ id: i.holdId, expiresAt: new Date(i.venceEn!) }))
+      );
+      return new ConflictException({
+        ...(error.getResponse() as object),
+        message,
+        impedimentos,
+      });
+    }
+    if (impedimentos.some((i) => i.motivo === 'fuera_de_su_venta')) {
+      return new BadRequestException({
+        statusCode: 400,
+        code: 'RELEASE_REASON_REQUIRED',
+        message,
+        impedimentos,
+      });
+    }
+    if (impedimentos.some((i) => i.motivo === 'vendido')) {
+      return new ConflictException({
+        statusCode: 409,
+        code: 'SEAT_SOLD',
+        message,
+        impedimentos,
+      });
+    }
+    const Tipo = impedimentos.some((i) => i.motivo === 'de_otro')
+      ? ForbiddenException
+      : NotFoundException;
+    return new Tipo({ message, impedimentos });
   }
 
   private assertPuedeSoltar(requester: StaffRequester, hold: { cashierId: string | null }) {
@@ -1444,39 +1648,49 @@ export class InventoryService {
   }
 
   /** Lo que sigue a marcar RELEASED: candado y ficha en Redis, boletos de vuelta a la venta y lista de espera. */
-  private async afterRelease(hold: {
-    id: string;
-    eventId: string;
-    seatId: string | null;
-    offerId: string | null;
-    sessionId: string | null;
-    channel: SalesChannel;
-    quantity: number;
-  }) {
-    // Redis caído no puede dejar el boleto retenido: la ficha y el candado expiran solos.
-    const sinRedis = (error: unknown) => {
+  private async afterRelease(hold: ApartadoSoltado) {
+    const meta = await this.fichaDe(hold.id);
+    await this.devolverBoletos(hold, meta);
+    await this.limpiarApartado(hold, meta);
+  }
+
+  /** Redis caído no puede dejar el boleto retenido: la ficha y el candado expiran solos. */
+  private sinRedis(holdId: string) {
+    return (error: unknown) => {
       this.logger.warn(
-        `Soltar ${hold.id}: Redis no respondió: ${error instanceof Error ? error.message : error}`
+        `Soltar ${holdId}: Redis no respondió: ${error instanceof Error ? error.message : error}`
       );
       return null;
     };
-    const meta = await this.redis.getJson<HoldMeta>(holdMetaKey(hold.id)).catch(sinRedis);
+  }
 
+  private fichaDe(holdId: string) {
+    return this.redis.getJson<HoldMeta>(holdMetaKey(holdId)).catch(this.sinRedis(holdId));
+  }
+
+  /** Los boletos retenidos por el apartado vuelven a la venta. */
+  private async devolverBoletos(
+    hold: ApartadoSoltado,
+    meta: HoldMeta | null,
+    db: Prisma.TransactionClient = this.prisma
+  ) {
     if (hold.seatId) {
-      if (meta?.lockKey && meta.lockToken) {
-        await this.redis.releaseLock(meta.lockKey, meta.lockToken).catch(sinRedis);
-      }
-      // Sin ficha no borramos el candado a ciegas (F1-15): borraríamos el de
-      // otro. Vive en el mismo Redis que la ficha, así que si la ficha no está
-      // el candado tampoco; en el peor caso expira solo por TTL.
-      await this.prisma.ticket.updateMany({
+      await db.ticket.updateMany({
         where: { eventId: hold.eventId, seatId: hold.seatId, status: TicketStatus.HELD },
         data: { status: TicketStatus.AVAILABLE },
       });
     } else if (hold.offerId) {
-      await this.releaseGeneralAdmissionTickets(hold, meta);
+      await this.releaseGeneralAdmissionTickets(hold, meta, db);
     }
+  }
 
+  private async limpiarApartado(hold: ApartadoSoltado, meta: HoldMeta | null) {
+    const sinRedis = this.sinRedis(hold.id);
+    // Sin ficha no borramos el candado a ciegas (F1-15): borraríamos el de otro. Vive en el mismo Redis que la ficha,
+    // así que si la ficha no está el candado tampoco; en el peor caso expira solo por TTL.
+    if (hold.seatId && meta?.lockKey && meta.lockToken) {
+      await this.redis.releaseLock(meta.lockKey, meta.lockToken).catch(sinRedis);
+    }
     await this.redis.del(holdMetaKey(hold.id)).catch(sinRedis);
     if (hold.sessionId && isWebLikeChannel(hold.channel)) {
       await this.redis
@@ -1505,11 +1719,12 @@ export class InventoryService {
    */
   private async releaseGeneralAdmissionTickets(
     hold: { eventId: string; offerId: string | null; quantity: number },
-    meta: HoldMeta | null
+    meta: HoldMeta | null,
+    db: Prisma.TransactionClient = this.prisma
   ) {
     let remaining = hold.quantity;
     if (meta?.ticketIds?.length) {
-      const freed = await this.prisma.ticket.updateMany({
+      const freed = await db.ticket.updateMany({
         where: { id: { in: meta.ticketIds }, eventId: hold.eventId, status: TicketStatus.HELD },
         data: { status: TicketStatus.AVAILABLE },
       });
@@ -1520,7 +1735,7 @@ export class InventoryService {
       if (remaining === 0) return;
     }
 
-    await this.prisma.$executeRaw`
+    await db.$executeRaw`
       WITH elegidos AS MATERIALIZED (
         SELECT id FROM "Ticket"
          WHERE "eventId" = ${hold.eventId}

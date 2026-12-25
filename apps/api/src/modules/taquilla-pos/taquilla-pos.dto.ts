@@ -66,6 +66,8 @@ export type CreateHoldDto = {
 
 export type ReleaseHoldsDto = {
   holdIds: string[];
+  /** El que escribe la persona en el plano. Sin él solo se sueltan lugares de la venta en curso de esta caja. */
+  reason?: string;
 };
 
 export type ProcessPaymentDto = {

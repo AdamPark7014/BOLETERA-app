@@ -32,6 +32,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { BuyerRiskService } from './buyer-risk.service';
 import { HumanChallengeService } from './human-challenge.service';
 import { clientIp } from '../../common/client-ip';
+import { motivoObligatorio } from '../../common/motivo';
 import { InventoryService } from './inventory.service';
 import { WaitingRoomService } from './waiting-room.service';
 import type { Request } from 'express';
@@ -488,35 +489,66 @@ export class InventoryController {
     });
   }
 
-  /** Liberación administrativa: salta la comprobación de propiedad. */
+  /** Liberación del personal: sin la comprobación de propiedad del comprador y con motivo obligatorio. */
   @Delete('staff/holds/:id')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(...STAFF_ROLES)
   @ApiBearerAuth()
   async releaseAsStaff(
     @Param('id') id: string,
-    @CurrentUser() user: { sub: string; role?: string; organizationId?: string | null }
+    @CurrentUser() user: { sub: string; role?: string; organizationId?: string | null },
+    @Body() body?: { reason?: string }
   ) {
-    // El id del hold no dice de qué organización es, así que EventOrgAccessGuard
-    // no puede actuar aquí: la comprobación baja al servicio, que resuelve el
-    // evento del hold y contrasta su organización con la del token.
-    const result = await this.inventory.releaseHold(id, {
-      staff: true,
-      staffRole: user.role,
-      staffOrganizationId: user.organizationId ?? null,
-      userId: user.sub,
-    });
-    if (result.released) {
-      await this.audit.log({
-        action: 'INVENTORY_STAFF_RELEASE',
-        entityType: 'SeatHold',
-        entityId: id,
-        organizationId: user.organizationId ?? undefined,
-        userId: user.sub,
-        metadata: { role: user.role ?? null },
-      });
+    const { released } = await this.soltarDelPersonal([id], user, body?.reason);
+    return released ? { released: true } : { released: false, reason: 'not_active' as const };
+  }
+
+  /** Varios de una vez, todos o ninguno: si alguno lo impide, la respuesta dice cuál y no se suelta nada. */
+  @Post('staff/holds/release')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(...STAFF_ROLES)
+  @ApiBearerAuth()
+  async releaseManyAsStaff(
+    @CurrentUser() user: { sub: string; role?: string; organizationId?: string | null },
+    @Body() body?: { holdIds?: unknown; reason?: string; category?: string }
+  ) {
+    const holdIds = Array.isArray(body?.holdIds)
+      ? body.holdIds.filter((id): id is string => typeof id === 'string' && !!id)
+      : [];
+    if (!holdIds.length || holdIds.length > 1000) {
+      throw new BadRequestException('Manda de 1 a 1000 apartados');
     }
-    return result;
+    return this.soltarDelPersonal(holdIds, user, body?.reason, body?.category);
+  }
+
+  /**
+   * El id del hold no dice de qué organización es, así que EventOrgAccessGuard no puede actuar aquí: la comprobación
+   * baja al servicio, que resuelve el evento de cada hold y contrasta su organización con la del token. La bitácora se
+   * escribe en la misma transacción que suelta.
+   */
+  private soltarDelPersonal(
+    holdIds: string[],
+    user: { sub: string; role?: string; organizationId?: string | null },
+    motivo: unknown,
+    category?: string
+  ) {
+    const reason = motivoObligatorio(motivo);
+    return this.inventory.releaseHoldsAsStaff(
+      holdIds,
+      {
+        staff: true,
+        staffRole: user.role,
+        staffOrganizationId: user.organizationId ?? null,
+        userId: user.sub,
+      },
+      {
+        bitacora: {
+          action: 'INVENTORY_STAFF_RELEASE',
+          reason,
+          category: typeof category === 'string' ? category.slice(0, 40) : undefined,
+        },
+      }
+    );
   }
 
   // ---------------------------------------------------------------------------

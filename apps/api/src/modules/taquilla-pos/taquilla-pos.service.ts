@@ -14,6 +14,7 @@ import { EventStatus, Prisma, SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService, orderShareUrl } from '../orders/orders.service';
 import { orderFailedConflict, refundRequiredConflict } from '../orders/settlement-conflicts';
+import { MOTIVO_VENTA, motivoObligatorio } from '../../common/motivo';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { isDevRuntime } from '../../common/runtime';
 import { eventTimeZone } from '@boletera/shared';
@@ -791,37 +792,39 @@ export class TaquillaPosService {
   async releaseHolds(
     holdIds: string[],
     organizationId: string | undefined,
-    operator: { userId: string; role?: string }
+    operator: { userId: string; role?: string },
+    reason?: string
   ) {
+    // Con motivo escrito (el plano de apartados) valen los permisos del personal. Sin motivo es la caja quitando lugares
+    // de su venta en curso: solo lo que apartó ella en un turno abierto, y la bitácora lo anota así.
+    const escrito = typeof reason === 'string' ? reason.trim() : reason;
+    const motivo = escrito ? motivoObligatorio(escrito) : MOTIVO_VENTA;
     if (!Array.isArray(holdIds) || holdIds.length > 200) {
       throw new BadRequestException('Manda de 1 a 200 apartados');
     }
-    if (organizationId) {
-      const own = await this.prisma.seatHold.findMany({
-        where: { id: { in: holdIds }, event: { organizationId } },
-        select: { id: true },
-      });
-      holdIds = own.map((h) => h.id);
-    }
-    // Una caja solo suelta lo que apartó ella, y nada que se esté pagando (409). Sin organización solo pasa SUPER_ADMIN.
-    const { released, holdIds: soltados } = await this.inventory.releaseHoldsAsStaff(holdIds, {
-      staff: true,
-      staffRole: operator.role,
-      staffOrganizationId: organizationId,
-      userId: operator.userId,
-    });
-    if (released && organizationId) {
-      await this.prisma.auditEvent.create({
-        data: {
-          organizationId,
-          userId: operator.userId,
-          action: 'POS_HOLDS_RELEASE',
-          entityType: 'SeatHold',
-          entityId: soltados[0]!,
-          metadata: { holdIds: soltados, role: operator.role ?? null },
-        },
-      });
-    }
+    const soloDeLaVenta = escrito
+      ? undefined
+      : {
+          cashierId: operator.userId,
+          sessionIds: (
+            await this.prisma.posCashierSession.findMany({
+              where: { cashierId: operator.userId, status: 'ACTIVE' },
+              select: { id: true },
+            })
+          ).map((turno) => turno.id),
+        };
+    // Todo o nada (400/409/403/404 con los lugares que lo impiden). Una caja solo suelta lo que apartó ella; un apartado de
+    // otra organización cuenta como inexistente, y sin organización solo pasa SUPER_ADMIN.
+    const { released } = await this.inventory.releaseHoldsAsStaff(
+      holdIds,
+      {
+        staff: true,
+        staffRole: operator.role,
+        staffOrganizationId: organizationId,
+        userId: operator.userId,
+      },
+      { organizationId, soloDeLaVenta, bitacora: { action: 'POS_HOLDS_RELEASE', reason: motivo } }
+    );
     return { released };
   }
 

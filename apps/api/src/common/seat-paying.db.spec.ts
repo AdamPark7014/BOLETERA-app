@@ -2,6 +2,8 @@ import { PrismaClient, SalesChannel } from '@prisma/client';
 import { initDefaultProviders } from '@boletera/payments';
 import { AdminService } from '../modules/admin/admin.service';
 import { EventManagementService } from '../modules/event-management/event-management.service';
+import { TaquillaPosService } from '../modules/taquilla-pos/taquilla-pos.service';
+import { LayoutManagementService } from '../modules/layout-management/layout-management.service';
 import { InventoryService } from '../modules/inventory/inventory.service';
 import { OrdersService } from '../modules/orders/orders.service';
 import { SEAT_PAYING_CODE } from './seat-paying';
@@ -257,6 +259,8 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     userId: 'admin-1',
   });
   const caja = (s: Seed, userId: string) => ({ ...admin(s), staffRole: 'TAQUILLA', userId });
+  /** Soltar como lo hacen las rutas del personal (panel y caja): el lote, aunque sea de uno. */
+  const soltar = (s: Seed, quien = admin(s)) => inventory().releaseHoldsAsStaff([s.hold.id], quien);
 
   async function waitUntilBlocked(count: number, timeoutMs = 10_000) {
     const t0 = Date.now();
@@ -310,7 +314,7 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     const [compra, soltado] = await enFila(
       s.hold.id,
       () => buy(service, s, `paga-${seq}`),
-      () => inventory().releaseHold(s.hold.id, admin(s))
+      () => soltar(s)
     );
     expect(compra.error).toBeNull();
     expect(codigo(soltado.error)).toBe(SEAT_PAYING_CODE);
@@ -325,10 +329,10 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     const { service, createIntent } = orders();
     const [soltado, compra] = await enFila(
       s.hold.id,
-      () => inventory().releaseHold(s.hold.id, admin(s)),
+      () => soltar(s),
       () => buy(service, s, `suelta-${seq}`)
     );
-    expect(soltado.ok).toEqual({ released: true });
+    expect(soltado.ok).toMatchObject({ released: 1 });
     expect(compra.error).toBeTruthy();
     expect(createIntent).not.toHaveBeenCalled();
     expect(await prisma.order.count({ where: { eventId: s.event.id } })).toBe(0);
@@ -357,7 +361,7 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     const [reintento, soltado] = await enFila(
       s.hold.id,
       () => retry(service, order.id, order.publicId),
-      () => inventory().releaseHold(s.hold.id, admin(s))
+      () => soltar(s)
     );
     expect(reintento.error).toBeNull();
     expect(codigo(soltado.error)).toBe(SEAT_PAYING_CODE);
@@ -371,10 +375,10 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     createIntent.mockClear();
     const [soltado, reintento] = await enFila(
       s.hold.id,
-      () => inventory().releaseHold(s.hold.id, admin(s)),
+      () => soltar(s),
       () => retry(service, order.id, order.publicId)
     );
-    expect(soltado.ok).toEqual({ released: true });
+    expect(soltado.ok).toMatchObject({ released: 1 });
     expect(reintento.error).toBeTruthy();
     expect(createIntent).not.toHaveBeenCalled();
     expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(
@@ -388,14 +392,14 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     const order = await buy(service, s, `webhook-${seq}`);
     // Lo que deja el aviso «rechazado»: la orden FAILED y el intento todavía PENDING.
     await prisma.order.update({ where: { id: order.id }, data: { status: 'FAILED' } });
-    await expect(inventory().releaseHold(s.hold.id, admin(s))).rejects.toMatchObject({
+    await expect(soltar(s)).rejects.toMatchObject({
       status: 409,
     });
     await prisma.paymentIntent.updateMany({
       where: { orderId: order.id },
       data: { status: 'FAILED' },
     });
-    await expect(inventory().releaseHold(s.hold.id, admin(s))).resolves.toEqual({ released: true });
+    await expect(soltar(s)).resolves.toMatchObject({ released: 1 });
   });
 
   it('el reclamo que cambió de dueño no borra que la orden anterior pueda cobrar', async () => {
@@ -410,7 +414,7 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
       data: { status: 'FAILED' },
     });
     // La primera sigue con su venta abierta en la pasarela.
-    await expect(inventory().releaseHold(s.hold.id, admin(s))).rejects.toMatchObject({
+    await expect(soltar(s)).rejects.toMatchObject({
       status: 409,
     });
   });
@@ -418,7 +422,7 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
   it('dos cajas sobre el mismo asiento: la otra no lo suelta ni lo aparta; la dueña lo suelta una sola vez', async () => {
     const s = await seed();
     const inv = inventory();
-    await expect(inv.releaseHold(s.hold.id, caja(s, 'caja-2'))).rejects.toMatchObject({
+    await expect(inv.releaseHoldsAsStaff([s.hold.id], caja(s, 'caja-2'))).rejects.toMatchObject({
       status: 403,
     });
     await expect(
@@ -433,11 +437,11 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
 
     const [uno, dos] = await enFila(
       s.hold.id,
-      () => inventory().releaseHold(s.hold.id, caja(s, 'caja-1')),
-      () => inventory().releaseHold(s.hold.id, admin(s))
+      () => soltar(s, caja(s, 'caja-1')),
+      () => soltar(s)
     );
-    expect(uno.ok).toEqual({ released: true });
-    expect(dos.ok).toEqual({ released: false, reason: 'not_active' });
+    expect(uno.ok).toMatchObject({ released: 1 });
+    expect(dos.ok).toEqual({ released: 0, holdIds: [] });
     expect(await estado(s)).toEqual({ hold: 'RELEASED', boleto: 'AVAILABLE' });
   });
 
@@ -472,8 +476,256 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     const ids = [s.hold.id, otro.holds[0]!.id];
     await expect(inventory().releaseHoldsAsStaff(ids, admin(s))).rejects.toMatchObject({
       status: 409,
+      response: {
+        code: 'SEAT_PAYING',
+        message: 'No se soltó nada: VIP 1 se está pagando.',
+        impedimentos: [{ holdId: s.hold.id, seatId: s.seat.id, motivo: 'pagando' }],
+      },
     });
     expect(await prisma.seatHold.count({ where: { id: { in: ids }, status: 'ACTIVE' } })).toBe(2);
+  });
+
+  /** La butaca libre, apartada además por una caja (o por el personal que se diga). */
+  const apartarLibre = async (s: Seed, cashierId = 'caja-2') =>
+    (
+      await inventory().createHold({
+        eventId: s.event.id,
+        seatIds: [s.libre.id],
+        sessionId: cashierId,
+        userId: cashierId,
+        channel: SalesChannel.TAQUILLA,
+        cashierId,
+      })
+    ).holds[0]!;
+  const vivos = (ids: string[]) =>
+    prisma.seatHold.count({ where: { id: { in: ids }, status: 'ACTIVE' } });
+
+  it('lote de una caja con uno ajeno: no se suelta ni el suyo y dice cuál lo impidió', async () => {
+    const s = await seed();
+    const ajeno = await apartarLibre(s);
+    const ids = [s.hold.id, ajeno.id];
+    await expect(inventory().releaseHoldsAsStaff(ids, caja(s, 'caja-1'))).rejects.toMatchObject({
+      status: 403,
+      response: {
+        message:
+          'No se soltó nada: VIP 2 lo apartó otra persona (solo administración puede soltarlo).',
+        impedimentos: [{ holdId: ajeno.id, seatId: s.libre.id, lugar: 'VIP 2', motivo: 'de_otro' }],
+      },
+    });
+    expect(await vivos(ids)).toBe(2);
+    expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
+  });
+
+  it('lote con uno ya vendido o que no existe: tampoco se suelta ninguno', async () => {
+    const s = await seed();
+    const vendido = await apartarLibre(s);
+    await prisma.seatHold.update({ where: { id: vendido.id }, data: { status: 'CONVERTED' } });
+    await expect(
+      inventory().releaseHoldsAsStaff([s.hold.id, vendido.id], admin(s))
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'SEAT_SOLD', message: 'No se soltó nada: VIP 2 ya se vendió.' },
+    });
+    await expect(
+      inventory().releaseHoldsAsStaff([s.hold.id, 'no-existe'], admin(s))
+    ).rejects.toMatchObject({ status: 404 });
+    expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
+  });
+
+  it('lote sin estorbos: se sueltan juntos con sus boletos, y repetirlo no hace nada', async () => {
+    const s = await seed();
+    const otro = await apartarLibre(s);
+    const ids = [s.hold.id, otro.id];
+    await expect(inventory().releaseHoldsAsStaff(ids, admin(s))).resolves.toMatchObject({
+      released: 2,
+    });
+    expect(await vivos(ids)).toBe(0);
+    expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'AVAILABLE' } })).toBe(
+      2
+    );
+    await expect(inventory().releaseHoldsAsStaff(ids, admin(s))).resolves.toEqual({
+      released: 0,
+      holdIds: [],
+    });
+  });
+
+  it('si un boleto no puede volver a la venta, el lote entero queda como estaba', async () => {
+    const s = await seed();
+    const otro = await apartarLibre(s);
+    const ids = [s.hold.id, otro.id];
+    const service = inventory();
+    const interno = service as unknown as { devolverBoletos: (...a: unknown[]) => Promise<void> };
+    const real = interno.devolverBoletos.bind(service);
+    let van = 0;
+    interno.devolverBoletos = (...args) =>
+      ++van === 2 ? Promise.reject(new Error('sin base')) : real(...args);
+    await expect(service.releaseHoldsAsStaff(ids, admin(s))).rejects.toThrow('sin base');
+    expect(await vivos(ids)).toBe(2);
+    expect(await prisma.ticket.count({ where: { eventId: s.event.id, status: 'HELD' } })).toBe(2);
+  });
+
+  it('la bitácora se escribe con el soltado, en la organización del evento; si no se suelta, no hay nada', async () => {
+    const s = await seed();
+    const bitacora = { action: 'INVENTORY_STAFF_RELEASE', reason: 'El cliente no llegó' };
+    const anotado = () =>
+      prisma.auditEvent.findMany({
+        where: { organizationId: s.org.id, action: bitacora.action },
+        select: { userId: true, entityType: true, entityId: true, metadata: true },
+      });
+    await expect(
+      inventory().releaseHoldsAsStaff([s.hold.id], caja(s, 'caja-2'), { bitacora })
+    ).rejects.toMatchObject({ status: 403 });
+    expect(await anotado()).toEqual([]);
+    // Quien administra la plataforma no tiene organización propia: queda en la del evento.
+    await inventory().releaseHoldsAsStaff(
+      [s.hold.id],
+      { staff: true, staffRole: 'SUPER_ADMIN', staffOrganizationId: null, userId: 'plataforma' },
+      { bitacora }
+    );
+    expect(await anotado()).toEqual([
+      {
+        userId: 'plataforma',
+        entityType: 'SeatHold',
+        entityId: s.hold.id,
+        metadata: { holdIds: [s.hold.id], role: 'SUPER_ADMIN', reason: 'El cliente no llegó' },
+      },
+    ]);
+  });
+
+  it('por butacas, una ya vendida sin apartado vivo impide soltar las demás y dice cuál', async () => {
+    const s = await seed();
+    await prisma.ticket.updateMany({ where: { seatId: s.libre.id }, data: { status: 'SOLD' } });
+    const plano = new LayoutManagementService(prisma as never, {} as never, inventory(), {
+      log: jest.fn(),
+    } as never);
+    const quien = { userId: 'admin-1', organizationId: s.org.id, role: 'ADMIN' };
+    await expect(
+      plano.releaseSeats(s.event.id, [s.seat.id, s.libre.id], quien, {
+        reason: 'El cliente no llegó',
+      })
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'SEAT_SOLD', message: 'No se soltó nada: VIP 2 ya se vendió.' },
+    });
+    expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
+    await expect(
+      plano.releaseSeats(s.event.id, [s.seat.id], quien, { reason: 'El cliente no llegó' })
+    ).resolves.toMatchObject({ released: 1, notActive: 0 });
+    // La bitácora de esta ruta sale de la misma transacción, con las butacas que se pidieron.
+    const anotados = await prisma.auditEvent.findMany({
+      where: { organizationId: s.org.id, action: 'INVENTORY_ADMIN_RELEASE' },
+      select: { userId: true, metadata: true },
+    });
+    expect(anotados).toEqual([
+      {
+        userId: 'admin-1',
+        metadata: expect.objectContaining({
+          reason: 'El cliente no llegó',
+          holdIds: [s.hold.id],
+          eventId: s.event.id,
+          requested: 1,
+        }),
+      },
+    ]);
+  });
+
+  it('por la caja, un apartado de otra organización cuenta como inexistente aunque pida SUPER_ADMIN', async () => {
+    const s = await seed();
+    const otra = await seed();
+    await expect(
+      inventory().releaseHoldsAsStaff(
+        [s.hold.id, otra.hold.id],
+        { staff: true, staffRole: 'SUPER_ADMIN', staffOrganizationId: s.org.id, userId: 'sa' },
+        { organizationId: s.org.id }
+      )
+    ).rejects.toMatchObject({ status: 404 });
+    expect(await vivos([s.hold.id, otra.hold.id])).toBe(2);
+  });
+
+  /** Abre el turno de `caja-1` y le pone su apartado de la semilla, como lo deja la venta en caja. */
+  async function turnoDeCaja(s: Seed) {
+    const terminal = await prisma.posTerminal.create({
+      data: { organizationId: s.org.id, name: 'Caja 1', locationName: 'Puerta' },
+    });
+    const turno = await prisma.posCashierSession.create({
+      data: { terminalId: terminal.id, cashierId: `caja-1` },
+    });
+    await prisma.seatHold.update({ where: { id: s.hold.id }, data: { sessionId: turno.id } });
+    return new TaquillaPosService(prisma as never, inventory(), {} as never);
+  }
+  const cajero = { userId: 'caja-1', role: 'TAQUILLA' };
+
+  it('la caja quita lo de su venta sin escribir motivo: queda «Quitado de la venta», quién y cuándo', async () => {
+    const s = await seed();
+    const caja1 = await turnoDeCaja(s);
+    const antes = Date.now();
+    await expect(caja1.releaseHolds([s.hold.id], s.org.id, cajero)).resolves.toEqual({
+      released: 1,
+    });
+    expect(await estado(s)).toEqual({ hold: 'RELEASED', boleto: 'AVAILABLE' });
+    const [anotado] = await prisma.auditEvent.findMany({
+      where: { organizationId: s.org.id, action: 'POS_HOLDS_RELEASE' },
+    });
+    expect(anotado).toMatchObject({
+      userId: 'caja-1',
+      metadata: { holdIds: [s.hold.id], reason: 'Quitado de la venta' },
+    });
+    expect(anotado!.createdAt.getTime()).toBeGreaterThanOrEqual(antes - 5_000);
+  });
+
+  it('sin motivo y con uno que no es de su venta: 400 con el lugar y no se suelta ninguno', async () => {
+    const s = await seed();
+    const caja1 = await turnoDeCaja(s);
+    // Otra caja, y la misma cajera en un turno que ya no está abierto: ninguno es de la venta en curso.
+    for (const de of ['caja-2', 'caja-1']) {
+      const otro = await apartarLibre(s, de);
+      await expect(
+        caja1.releaseHolds([s.hold.id, otro.id], s.org.id, cajero)
+      ).rejects.toMatchObject({
+        status: 400,
+        response: {
+          code: 'RELEASE_REASON_REQUIRED',
+          message: 'No se soltó nada: VIP 2 no es de tu venta en curso.',
+        },
+      });
+      expect(await vivos([s.hold.id, otro.id])).toBe(2);
+      await inventory().releaseHoldsAsStaff([otro.id], admin(s));
+    }
+  });
+
+  it('con motivo mandan los permisos: la caja no le quita a otra, administración sí', async () => {
+    const s = await seed();
+    const caja1 = await turnoDeCaja(s);
+    const ajeno = await apartarLibre(s, 'caja-2');
+    const motivo = 'El cliente no llegó';
+    await expect(caja1.releaseHolds([ajeno.id], s.org.id, cajero, motivo)).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(await vivos([ajeno.id])).toBe(1);
+    await expect(
+      caja1.releaseHolds([ajeno.id], s.org.id, { userId: 'admin-1', role: 'ADMIN' }, motivo)
+    ).resolves.toEqual({ released: 1 });
+    expect(await vivos([ajeno.id])).toBe(0);
+  });
+
+  it('sin motivo tampoco se suelta lo que se está pagando', async () => {
+    const s = await seed();
+    const caja1 = await turnoDeCaja(s);
+    await buy(orders().service, s, `caja-paga-${seq}`);
+    await expect(caja1.releaseHolds([s.hold.id], s.org.id, cajero)).rejects.toMatchObject({
+      status: 409,
+      response: { code: SEAT_PAYING_CODE },
+    });
+    expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
+  });
+
+  it('la ruta pública no suelta lo que apartó el personal, ni a quien lo apartó', async () => {
+    const s = await seed();
+    const suyo = await apartarLibre(s, 'caja-1');
+    await expect(
+      inventory().releaseHold(suyo.id, { userId: 'caja-1', sessionId: 'caja-1', staff: false })
+    ).rejects.toMatchObject({ status: 403 });
+    expect(await vivos([suyo.id])).toBe(1);
   });
 
   const panel = () =>
@@ -542,14 +794,14 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     const vieja = await buy(service, s, `reemplazada-${seq}`);
     // Lo que deja el reemplazo por cambio de método: la vieja CANCELLED con su venta todavía abierta.
     await prisma.order.update({ where: { id: vieja.id }, data: { status: 'CANCELLED' } });
-    await expect(inventory().releaseHold(s.hold.id, admin(s))).rejects.toMatchObject({
+    await expect(soltar(s)).rejects.toMatchObject({
       status: 409,
     });
     await prisma.paymentIntent.updateMany({
       where: { orderId: vieja.id },
       data: { status: 'FAILED' },
     });
-    await expect(inventory().releaseHold(s.hold.id, admin(s))).resolves.toEqual({ released: true });
+    await expect(soltar(s)).resolves.toMatchObject({ released: 1 });
   });
 
   it('cambiar la duración del apartado deja en la bitácora el antes, el después y quién', async () => {

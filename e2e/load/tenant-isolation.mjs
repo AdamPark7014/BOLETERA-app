@@ -204,9 +204,12 @@ const holdInB = await prisma.seatHold.create({
     expiresAt: new Date(Date.now() + 900_000),
   },
 });
+// Con motivo válido: lo que se prueba es la puerta de la organización, no el formulario.
+const motivo = JSON.stringify({ reason: 'Prueba de aislamiento entre organizadores' });
 const release = await fetch(`${API}/inventory/staff/holds/${holdInB.id}`, {
   method: 'DELETE',
   headers: authA,
+  body: motivo,
 });
 check(
   'El cajero de A NO puede liberar un hold de B',
@@ -219,6 +222,7 @@ if (ownHoldId) {
   const releaseOwn = await fetch(`${API}/inventory/staff/holds/${ownHoldId}`, {
     method: 'DELETE',
     headers: authA,
+    body: motivo,
   });
   check('El cajero de A SÍ puede liberar su hold en A', releaseOwn.ok, `HTTP ${releaseOwn.status}`);
 }

@@ -25,6 +25,7 @@ import { ReconciliationService } from '../reconciliation/reconciliation.service'
 import { ResaleSellerPayoutService } from '../resale/resale-seller-payout.service';
 import { AdminService, type VenueWrite } from './admin.service';
 import { maskClabe } from '../orders/clabe';
+import { motivoObligatorio } from '../../common/motivo';
 
 /**
  * Organización de la petición (20-12-2026): la que resolvió OrgAccessGuard. SUPER_ADMIN puede
@@ -162,13 +163,9 @@ export class AdminController {
     @Param('id') id: string,
     @Body() body: { reason?: string }
   ) {
-    return this.admin.cancelOrderForOrg(
-      scopeOf(req),
-      id,
-      String(body?.reason || 'Admin cancel').slice(0, 300),
-      req.user.sub,
-      req.user.role
-    );
+    // Cancelar suelta los lugares apartados de la orden: como todo soltar del personal, deja dicho por qué.
+    const reason = motivoObligatorio(String(body?.reason ?? '').slice(0, 300));
+    return this.admin.cancelOrderForOrg(scopeOf(req), id, reason, req.user.sub, req.user.role);
   }
 
   @Get('payouts')

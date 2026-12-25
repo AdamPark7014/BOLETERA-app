@@ -127,10 +127,12 @@ export class TaquillaPosController {
   @Post('holds/release')
   @ApiOperation({ summary: 'Release active holds' })
   async releaseHolds(@Request() req: { user: JwtUser }, @Body() data: ReleaseHoldsDto) {
-    return await this.posService.releaseHolds(data.holdIds, posOrgScope(req.user), {
-      userId: req.user.sub,
-      role: req.user.role,
-    });
+    return await this.posService.releaseHolds(
+      data.holdIds,
+      posOrgScope(req.user),
+      { userId: req.user.sub, role: req.user.role },
+      data.reason
+    );
   }
 
   @Get('events')

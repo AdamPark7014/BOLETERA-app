@@ -233,4 +233,33 @@ suite('Plano de apartados · contra Postgres', () => {
       service().read(s.event.id, otra.org.id, { userId: 'x', role: 'ADMIN' })
     ).rejects.toMatchObject({ status: 404 });
   });
+
+  it('al artista no le llega ningún nombre ni dato de comprador, ni motivos', async () => {
+    const s = await seed();
+    // Aunque el apartado fuera suyo en la base, de solo lectura no sale quién.
+    const map = await service().read(s.event.id, s.org.id, { userId: 'artista', role: 'ARTIST' });
+    const texto = JSON.stringify(map);
+    for (const dato of [
+      'secreto@comprador.test',
+      '2221234567',
+      'Comprador Secreto',
+      s.order.id,
+      s.order.publicId,
+      s.cajera.id,
+      s.cajera.email,
+      'Rosa',
+      'Martínez',
+      'patrocinador',
+    ]) {
+      expect(texto).not.toContain(dato);
+    }
+    expect(map.access).toBe('read');
+    expect(map.holds).toHaveLength(2);
+    for (const h of map.holds) {
+      expect(h).toMatchObject({ who: null, mine: false, canRelease: false });
+    }
+    expect(map.blocks).toEqual([
+      expect.objectContaining({ category: 'CORTESIA', label: null, reason: null, by: null }),
+    ]);
+  });
 });

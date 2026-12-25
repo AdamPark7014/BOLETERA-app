@@ -571,7 +571,7 @@ export class LayoutManagementService {
     action: ReasonedAction
   ) {
     const reasoned = this.assertReason(action);
-    const event = await this.assertEventInOrg(eventId, operator);
+    await this.assertEventInOrg(eventId, operator);
 
     if (!Array.isArray(seatIds) || seatIds.length === 0) {
       throw new BadRequestException('seatIds es obligatorio');
@@ -591,39 +591,28 @@ export class LayoutManagementService {
       return true;
     });
 
-    // Todos o ninguno: si alguno está pagando sale 409 «Está pagando» y no se suelta nada.
-    const result = targets.length
-      ? await this.inventory.releaseHoldsAsStaff(
-          targets.map((h) => h.id),
-          {
-            staff: true,
-            staffRole: operator.role,
-            staffOrganizationId: operator.organizationId,
-            userId: operator.userId,
-          }
-        )
-      : { released: 0, holdIds: [] as string[] };
+    // Todos o ninguno: si alguno está pagando o una butaca ya se vendió, sale 409 con cuál y no se suelta nada.
+    const result = await this.inventory.releaseHoldsAsStaff(
+      targets.map((h) => h.id),
+      {
+        staff: true,
+        staffRole: operator.role,
+        staffOrganizationId: operator.organizationId,
+        userId: operator.userId,
+      },
+      {
+        asientos: { eventId, seatIds },
+        bitacora: {
+          action: 'INVENTORY_ADMIN_RELEASE',
+          reason: reasoned.reason,
+          category: reasoned.category,
+          datos: { eventId, requestedSeatIds: seatIds, requested: seatIds.length },
+        },
+      }
+    );
     const failed = targets
       .filter((h) => !result.holdIds.includes(h.id))
       .map((h) => h.seatId as string);
-
-    await this.audit.log({
-      action: 'INVENTORY_ADMIN_RELEASE',
-      entityType: 'SeatHold',
-      organizationId: event.organizationId ?? operator.organizationId ?? undefined,
-      userId: operator.userId,
-      metadata: {
-        eventId,
-        requestedSeatIds: seatIds,
-        requested: seatIds.length,
-        released: result.released,
-        notActive: seatIds.length - targets.length,
-        failed,
-        holdIds: result.holdIds,
-        reason: reasoned.reason,
-        category: reasoned.category,
-      },
-    });
 
     this.logger.log(
       `Admin release: ${result.released}/${seatIds.length} butacas por ${operator.userId} — ${reasoned.category}`

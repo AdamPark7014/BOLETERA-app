@@ -28,6 +28,9 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
         findMany: jest.fn(async () => intents.map((i) => ({ orderId: 'o1', ...i }))),
       },
       ticket: { updateMany: jest.fn(async () => ({ count: 1 })) },
+      seat: {
+        findMany: jest.fn(async () => [{ id: 's1', label: 'A-1', section: { name: 'VIP' } }]),
+      },
       $queryRaw: jest.fn(async () => []),
       $transaction: jest.fn(async (fn: (tx: unknown) => unknown): Promise<unknown> => fn(prisma)),
     };
@@ -58,6 +61,8 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
     sessionId: 'x',
     channel: 'WEB',
     quantity: 1,
+    status: 'ACTIVE',
+    cashierId: null as string | null,
   };
 
   it('el comprador NO suelta lugares de su orden PENDING: no se libera nada', async () => {
