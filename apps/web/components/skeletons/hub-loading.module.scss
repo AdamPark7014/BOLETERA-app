@@ -10,3 +10,8 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 16px;
 }
+
+// Tienda en grande: mientras carga no se asoma el encabezado anterior.
+:global(html[data-tienda='grande'] body):has(.grid) :global([data-site-header]) {
+  visibility: hidden;
+}

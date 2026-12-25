@@ -144,8 +144,8 @@ export default async function Page() {
       <section className="w creditos">
         <h1>Créditos de fotos</h1>
         <p>
-          Fotos de categorías y ciudades: de Wikimedia Commons, recortadas y reducidas. El crédito
-          de la foto de cada evento aparece en su ficha.
+          Fotos de categorías y ciudades: de Wikimedia Commons, recortadas y reducidas. Las fotos de
+          los eventos que piden crédito están en esta misma página.
         </p>
         <ul>
           {lista().map(({ foto, donde }) => (
@@ -181,7 +181,8 @@ export default async function Page() {
               De Wikimedia Commons. Todas se muestran recortadas y redimensionadas; las versiones
               recortadas o retocadas de obras CC BY-SA se ofrecen bajo la misma licencia que la
               original. Las personas y lugares que aparecen no son los artistas ni recintos de la
-              muestra, y sus autores no respaldan este sitio ni sus eventos.
+              muestra, y sus autores no respaldan este sitio ni sus eventos. Los retratos de varios
+              artistas ficticios son imágenes generadas para la muestra.
             </p>
             <Obras obras={obras.eventos} />
             {obras.recintos.length ? (

@@ -61,5 +61,7 @@ scp -i "$LLAVE" -P 2222 "$F/recintos/recintos.json" "root@5.78.215.109:$D/recint
 ssh -i "$LLAVE" -p 2222 root@5.78.215.109 "chmod 644 $D/fotos.json $D/recintos/recintos.json"
 ```
 
-Después se agregan las variables a la copia local del `.env` y se corre `bash infra/servidor/desplegar.sh`. No hace falta
-subir las imágenes de `fotos-muestra` (pesan 1.7 GB): las que usa la tienda ya van dentro de la imagen.
+Después se agregan las variables a la copia local del `.env` y se publica como siempre, sin Docker en la laptop
+(`AGENTS.md`): imagen de GitHub Actions, `--solo-api` (sube el compose y el `.env`) y `TIENDA=1 … --resto`, que pone la
+tienda en esa misma versión. No hace falta subir las imágenes de `fotos-muestra` (pesan 1.7 GB): las que usa la tienda
+ya van dentro de la imagen.

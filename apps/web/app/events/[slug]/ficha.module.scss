@@ -1743,3 +1743,8 @@
     }
   }
 }
+
+// Tienda en grande: mientras carga no se asoma el encabezado anterior.
+:global(html[data-tienda='grande'] body):has(.portadaEsq) :global([data-site-header]) {
+  visibility: hidden;
+}
