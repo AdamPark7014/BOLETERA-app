@@ -199,18 +199,20 @@ export async function cancelExpiredOrder(
         // Mismo criterio que el barrido de holds: se sueltan los retenidos hace más, y solo los que no tienen asiento (en
         // una zona mixta el HELD con asiento es de otro comprador).
         await tx.$executeRaw`
-          UPDATE "Ticket"
+          WITH elegidos AS MATERIALIZED (
+            SELECT id FROM "Ticket"
+             WHERE "eventId" = ${hold.eventId}
+               AND "offerId" = ${hold.offerId}
+               AND "seatId" IS NULL
+               AND status = 'HELD'::"TicketStatus"
+             ORDER BY "updatedAt" ASC
+               FOR UPDATE SKIP LOCKED
+             LIMIT ${hold.quantity || 1}::int
+          )
+          UPDATE "Ticket" AS t
              SET status = 'AVAILABLE'::"TicketStatus", "updatedAt" = (now() AT TIME ZONE 'UTC')
-           WHERE id IN (
-             SELECT id FROM "Ticket"
-              WHERE "eventId" = ${hold.eventId}
-                AND "offerId" = ${hold.offerId}
-                AND "seatId" IS NULL
-                AND status = 'HELD'::"TicketStatus"
-              ORDER BY "updatedAt" ASC
-                FOR UPDATE SKIP LOCKED
-              LIMIT ${hold.quantity || 1}::int
-           )`;
+            FROM elegidos
+           WHERE t.id = elegidos.id`;
       }
     }
   }

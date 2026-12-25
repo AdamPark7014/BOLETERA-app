@@ -73,18 +73,20 @@ export async function reclaimExpiredHoldsForEvent(db: ReclaimDb, eventId: string
       }
       for (const [offerId, quantity] of gaByOffer) {
         await tx.$executeRaw`
-          UPDATE "Ticket"
+          WITH elegidos AS MATERIALIZED (
+            SELECT id FROM "Ticket"
+             WHERE "eventId" = ${eventId}
+               AND "offerId" = ${offerId}
+               AND "seatId" IS NULL
+               AND status = 'HELD'::"TicketStatus"
+             ORDER BY "updatedAt" ASC
+               FOR UPDATE SKIP LOCKED
+             LIMIT ${quantity}::int
+          )
+          UPDATE "Ticket" AS t
              SET status = 'AVAILABLE'::"TicketStatus", "updatedAt" = (now() AT TIME ZONE 'UTC')
-           WHERE id IN (
-             SELECT id FROM "Ticket"
-              WHERE "eventId" = ${eventId}
-                AND "offerId" = ${offerId}
-                AND "seatId" IS NULL
-                AND status = 'HELD'::"TicketStatus"
-              ORDER BY "updatedAt" ASC
-                FOR UPDATE SKIP LOCKED
-              LIMIT ${quantity}::int
-           )`;
+            FROM elegidos
+           WHERE t.id = elegidos.id`;
       }
       return expired.length;
     },

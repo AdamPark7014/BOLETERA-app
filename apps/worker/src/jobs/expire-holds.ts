@@ -127,18 +127,20 @@ export async function sweepBatch(db: HoldsDb, batchSize: number): Promise<number
         // `updatedAt` se fija a mano: el SSE de disponibilidad lee por
         // `Ticket(eventId, updatedAt)` y sin esto el cambio sería invisible.
         await tx.$executeRaw`
-          UPDATE "Ticket"
+          WITH elegidos AS MATERIALIZED (
+            SELECT id FROM "Ticket"
+             WHERE "eventId" = ${eventId}
+               AND "offerId" = ${offerId}
+               AND "seatId" IS NULL
+               AND status = 'HELD'::"TicketStatus"
+             ORDER BY "updatedAt" ASC
+               FOR UPDATE SKIP LOCKED
+             LIMIT ${quantity}::int
+          )
+          UPDATE "Ticket" AS t
              SET status = 'AVAILABLE'::"TicketStatus", "updatedAt" = (now() AT TIME ZONE 'UTC')
-           WHERE id IN (
-             SELECT id FROM "Ticket"
-              WHERE "eventId" = ${eventId}
-                AND "offerId" = ${offerId}
-                AND "seatId" IS NULL
-                AND status = 'HELD'::"TicketStatus"
-              ORDER BY "updatedAt" ASC
-                FOR UPDATE SKIP LOCKED
-              LIMIT ${quantity}::int
-           )`;
+            FROM elegidos
+           WHERE t.id = elegidos.id`;
       }
 
       return expired.length;

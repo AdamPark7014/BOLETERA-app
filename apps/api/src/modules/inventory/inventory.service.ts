@@ -862,9 +862,13 @@ export class InventoryService {
    *
    * Antes: `findMany` de N disponibles + `update` uno a uno por id, sin
    * revalidar el estado → dos peticiones simultáneas leían el mismo conjunto y
-   * ambas "ganaban". Ahora un único UPDATE ... WHERE id IN (SELECT ... FOR
-   * UPDATE SKIP LOCKED LIMIT n): las transacciones concurrentes se reparten
+   * ambas "ganaban". Ahora un único UPDATE sobre los ids que elige un CTE con
+   * FOR UPDATE SKIP LOCKED LIMIT n: las transacciones concurrentes se reparten
    * filas distintas sin bloquearse entre sí.
+   *
+   * El CTE va MATERIALIZED, y así en toda toma o soltura por cantidad: con
+   * `WHERE id IN (SELECT … LIMIT n)` Postgres puede repetir la subconsulta por
+   * cada fila y tomar más de n (inventory.ga-limit.db.spec.ts).
    */
   /**
    * ¿Esta petición por cantidad debe repartirse en asientos? Solo cuando la oferta NO tiene boletos sin asiento libres
@@ -912,19 +916,21 @@ export class InventoryService {
     const { holds, ticketsByHold } = await this.prisma.$transaction(
       async (tx) => {
         const claimed = await tx.$queryRaw<Array<{ id: string }>>`
-          UPDATE "Ticket"
+          WITH elegidos AS MATERIALIZED (
+            SELECT id FROM "Ticket"
+             WHERE "eventId" = ${dto.eventId}
+               AND "offerId" = ${offerId}
+               AND "seatId" IS NULL
+               AND status = 'AVAILABLE'::"TicketStatus"
+             ORDER BY id
+               FOR UPDATE SKIP LOCKED
+             LIMIT ${quantity}::int
+          )
+          UPDATE "Ticket" AS t
              SET status = 'HELD'::"TicketStatus", "updatedAt" = now()
-           WHERE id IN (
-             SELECT id FROM "Ticket"
-              WHERE "eventId" = ${dto.eventId}
-                AND "offerId" = ${offerId}
-                AND "seatId" IS NULL
-                AND status = 'AVAILABLE'::"TicketStatus"
-              ORDER BY id
-                FOR UPDATE SKIP LOCKED
-              LIMIT ${quantity}::int
-           )
-          RETURNING id`;
+            FROM elegidos
+           WHERE t.id = elegidos.id
+          RETURNING t.id`;
 
         if (claimed.length < quantity) {
           // Lanzar aborta la transacción: los boletos reclamados vuelven solos a
@@ -1457,18 +1463,20 @@ export class InventoryService {
     }
 
     await this.prisma.$executeRaw`
-      UPDATE "Ticket"
+      WITH elegidos AS MATERIALIZED (
+        SELECT id FROM "Ticket"
+         WHERE "eventId" = ${hold.eventId}
+           AND "offerId" = ${hold.offerId}
+           AND "seatId" IS NULL
+           AND status = 'HELD'::"TicketStatus"
+         ORDER BY "updatedAt" ASC
+           FOR UPDATE SKIP LOCKED
+         LIMIT ${remaining}::int
+      )
+      UPDATE "Ticket" AS t
          SET status = 'AVAILABLE'::"TicketStatus", "updatedAt" = now()
-       WHERE id IN (
-         SELECT id FROM "Ticket"
-          WHERE "eventId" = ${hold.eventId}
-            AND "offerId" = ${hold.offerId}
-            AND "seatId" IS NULL
-            AND status = 'HELD'::"TicketStatus"
-          ORDER BY "updatedAt" ASC
-            FOR UPDATE SKIP LOCKED
-          LIMIT ${remaining}::int
-       )`;
+        FROM elegidos
+       WHERE t.id = elegidos.id`;
   }
 
   /**
