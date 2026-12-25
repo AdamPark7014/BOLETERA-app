@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 17:25 (México) · claude-code (módulos por perfil) · Panel web con los mismos módulos que las apps (en main, sin publicar)
+
+- **Panel:** Finanzas ve Órdenes, Reembolsos, Reportes y Liquidaciones (solo lectura, permiso nuevo `payouts.view`); el gerente de recinto ve Reportes con venta por canal y por día, sin «Ver órdenes» ni descarga. La descarga de ventas queda en ADMIN y SUPER_ADMIN: trae correos.
+- **Se quitó del menú lo que el servidor niega:** Calendario al gerente; Eventos, Analítica e Inventario al rol ARTIST, que se puede invitar pero no entra a ninguna ruta. Se agregó TAQUILLA_ADMIN al panel (caja y cortes, como el supervisor).
+- **Candado:** `apps/admin/lib/permissions.test.ts` compara, rol por rol, el panel con `modulosDe` de `@boletera/shared`.
+- **Servidor (`becbaa09`):** `POST taquilla/orders/:id/share-link` solo le sirve al gerente en ventas que él cobró; esa página enseña el nombre del comprador.
+- **Verificado:** pruebas del panel 229 de 229, tipos y lint sin errores; Reportes y Liquidaciones vistos en 1440 y 390 con sesiones simuladas de Finanzas y gerente (datos simulados, Liquidaciones solo vacía). Falta el capataz antes de publicar.
+- **Pendiente:** botón «Exportar» de la cabecera y `/reports/egress` para Finanzas; correo del comprador en `GET orders/:publicId` con solo el enlace.
+- **Paridad:** API, panel, Android e iPhone hechos; iPhone, compilación en curso en la CI.
+
 ## 25-12-2026, 17:15 (México) · claude-code (módulos por perfil) · Permisos del servidor para Finanzas y gerente de recinto (en main, sin publicar)
 
 - **Se abrió (solo su organización, solo lectura):** `admin/reports/sales` y `sales-daily` a Finanzas y gerente; `GET admin/payouts` a Finanzas. Procesar y completar liquidaciones sigue en ADMIN y SUPER_ADMIN.

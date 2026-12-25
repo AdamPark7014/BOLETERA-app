@@ -137,8 +137,10 @@ function ReportesBody() {
   const token = session.token;
   const orgId = session.status === 'ready' ? session.orgId : null;
   const puedeVer = hasCapability(session.role, 'reports.view');
-  const puedeVentas =
-    session.role === 'PROMOTER' || session.role === 'ADMIN' || session.role === 'SUPER_ADMIN';
+  // El archivo trae el correo de cada comprador: el API solo se lo da a quien administra.
+  const puedeExportar = session.role === 'ADMIN' || session.role === 'SUPER_ADMIN';
+  // La salida de público es del recinto: Finanzas no la ve (el API se la niega).
+  const puedeSalida = hasCapability(session.role, 'safety.view');
 
   useEffect(() => {
     if (!token || !puedeVer) {
@@ -153,28 +155,26 @@ function ReportesBody() {
       let nota: string | null = null;
       let serie: VentaPorDia | null = null;
       let notaSerie: string | null = null;
-      if (puedeVentas) {
-        const rango = buildDashboardRange(periodo);
-        const [canalesRes, diarioRes] = await Promise.allSettled([
-          adminApi<unknown>(
-            `/admin/reports/sales?from=${encodeURIComponent(rango.from)}&to=${encodeURIComponent(rango.to)}`,
-            bearer
-          ),
-          adminApi<unknown>(`/admin/reports/sales-daily?days=${DIAS[periodo]}`, bearer),
-        ]);
-        if (canalesRes.status === 'fulfilled') filas = leerCanales(canalesRes.value);
-        else nota = fallo(canalesRes.reason);
-        if (diarioRes.status === 'fulfilled') {
-          serie = leerVentaPorDia(diarioRes.value);
-          if (!serie)
-            notaSerie = 'La gráfica por día llegó incompleta. Vuelve a intentar en un momento.';
-        } else {
-          notaSerie = fallo(diarioRes.reason);
-        }
+      const rango = buildDashboardRange(periodo);
+      const [canalesRes, diarioRes] = await Promise.allSettled([
+        adminApi<unknown>(
+          `/admin/reports/sales?from=${encodeURIComponent(rango.from)}&to=${encodeURIComponent(rango.to)}`,
+          bearer
+        ),
+        adminApi<unknown>(`/admin/reports/sales-daily?days=${DIAS[periodo]}`, bearer),
+      ]);
+      if (canalesRes.status === 'fulfilled') filas = leerCanales(canalesRes.value);
+      else nota = fallo(canalesRes.reason);
+      if (diarioRes.status === 'fulfilled') {
+        serie = leerVentaPorDia(diarioRes.value);
+        if (!serie)
+          notaSerie = 'La gráfica por día llegó incompleta. Vuelve a intentar en un momento.';
       } else {
-        nota = 'El corte de venta lo ven promotores y administradores.';
+        notaSerie = fallo(diarioRes.reason);
       }
       if (!vivo) return;
+      if (!puedeSalida && canalesRes.status === 'rejected' && diarioRes.status === 'rejected')
+        throw canalesRes.reason;
       // La venta se pinta en cuanto llega; la salida de público (cálculo pesado) entra después, sin frenar la pantalla.
       setCanales(filas);
       setNotaVenta(nota);
@@ -183,12 +183,13 @@ function ReportesBody() {
       setRecintos(null);
       setNotaSalida(null);
       setCargando(false);
+      if (!puedeSalida) return;
       try {
         const salida = (await getEgressOverview(bearer)).venues;
         if (vivo) setRecintos(salida);
       } catch (cause) {
         if (!vivo) return;
-        if (nota && notaSerie && puedeVentas) throw cause;
+        if (nota && notaSerie) throw cause;
         setNotaSalida(fallo(cause));
       }
     }
@@ -202,7 +203,7 @@ function ReportesBody() {
     return () => {
       vivo = false;
     };
-  }, [token, puedeVer, puedeVentas, session.status, reintento, periodo]);
+  }, [token, puedeVer, puedeSalida, session.status, reintento, periodo]);
 
   async function exportar() {
     if (!token || !orgId || exportando) return;
@@ -278,9 +279,11 @@ function ReportesBody() {
     <div className={s.pagina}>
       <ListaCabecera
         titulo="Reportes"
-        subtitulo="Corte de venta por canal y salida de público"
+        subtitulo={
+          puedeSalida ? 'Corte de venta por canal y salida de público' : 'Corte de venta por canal'
+        }
         accion={
-          orgId && puedeVentas ? (
+          orgId && puedeExportar ? (
             <V4Button
               variant="secondary"
               className={s.csv}
@@ -296,19 +299,17 @@ function ReportesBody() {
           ) : null
         }
       >
-        {puedeVentas ? (
-          <V4Segmented
-            className={s.periodo}
-            label="Periodo"
-            value={periodo}
-            options={[
-              { value: '7d', label: '7 d', ariaLabel: '7 días' },
-              { value: '30d', label: '30 d', ariaLabel: '30 días' },
-              { value: '90d', label: '90 d', ariaLabel: '90 días' },
-            ]}
-            onChange={(next) => setPeriodo(next as Periodo)}
-          />
-        ) : null}
+        <V4Segmented
+          className={s.periodo}
+          label="Periodo"
+          value={periodo}
+          options={[
+            { value: '7d', label: '7 d', ariaLabel: '7 días' },
+            { value: '30d', label: '30 d', ariaLabel: '30 días' },
+            { value: '90d', label: '90 d', ariaLabel: '90 días' },
+          ]}
+          onChange={(next) => setPeriodo(next as Periodo)}
+        />
       </ListaCabecera>
       {errorCsv ? (
         <p className={s.errorLinea} role="alert">
@@ -316,89 +317,87 @@ function ReportesBody() {
         </p>
       ) : null}
 
-      {puedeVentas ? (
-        <div className={s.fila}>
-          <V4Card className={s.grande} aria-labelledby="rp-venta">
-            <div className={s.encabezado}>
-              <span className={s.etiqueta} id="rp-venta">
-                Venta · {PERIODO[periodo]}
-              </span>
-              <strong className={s.cifraGrande}>
-                {filas.length || diario ? pesosDeCentavos(venta) : '—'}
-              </strong>
-              {rango ? <span className={s.rango}>{rango} · cada barra es un día</span> : null}
-              {netoTexto ? <span className={s.neto}>{netoTexto}</span> : null}
+      <div className={s.fila}>
+        <V4Card className={s.grande} aria-labelledby="rp-venta">
+          <div className={s.encabezado}>
+            <span className={s.etiqueta} id="rp-venta">
+              Venta · {PERIODO[periodo]}
+            </span>
+            <strong className={s.cifraGrande}>
+              {filas.length || diario ? pesosDeCentavos(venta) : '—'}
+            </strong>
+            {rango ? <span className={s.rango}>{rango} · cada barra es un día</span> : null}
+            {netoTexto ? <span className={s.neto}>{netoTexto}</span> : null}
+          </div>
+          {barras && hayVenta ? (
+            <div className={s.grafica}>
+              <BarrasDia datos={barras} etiqueta={etiquetaGrafica} total={pesosDeCentavos(venta)} />
             </div>
-            {barras && hayVenta ? (
-              <div className={s.grafica}>
-                <BarrasDia
-                  datos={barras}
-                  etiqueta={etiquetaGrafica}
-                  total={pesosDeCentavos(venta)}
-                />
-              </div>
-            ) : null}
-            {barras && !hayVenta ? (
-              <div className={s.vacio}>
-                <V4State icon="receipt" title={`Sin órdenes cobradas en ${PERIODO[periodo]}`}>
-                  Cuando haya ventas, aquí verás cuánto se vendió cada día.
-                </V4State>
-              </div>
-            ) : null}
-            {!barras && notaGrafica ? (
-              <div className={s.vacio}>
-                <V4State
-                  kind="error"
-                  icon="warning"
-                  title="No pudimos dibujar la venta por día"
-                  action={
-                    <V4Button variant="secondary" onClick={() => setReintento((n) => n + 1)}>
-                      Reintentar
-                    </V4Button>
-                  }
-                >
-                  {notaGrafica} El corte por canal de abajo sigue siendo válido.
-                </V4State>
-              </div>
-            ) : null}
-          </V4Card>
+          ) : null}
+          {barras && !hayVenta ? (
+            <div className={s.vacio}>
+              <V4State icon="receipt" title={`Sin órdenes cobradas en ${PERIODO[periodo]}`}>
+                Cuando haya ventas, aquí verás cuánto se vendió cada día.
+              </V4State>
+            </div>
+          ) : null}
+          {!barras && notaGrafica ? (
+            <div className={s.vacio}>
+              <V4State
+                kind="error"
+                icon="warning"
+                title="No pudimos dibujar la venta por día"
+                action={
+                  <V4Button variant="secondary" onClick={() => setReintento((n) => n + 1)}>
+                    Reintentar
+                  </V4Button>
+                }
+              >
+                {notaGrafica} El corte por canal de abajo sigue siendo válido.
+              </V4State>
+            </div>
+          ) : null}
+        </V4Card>
 
-          <div className={s.pila}>
-            <V4Card className={s.cifra}>
-              <span className={s.etiqueta}>Órdenes</span>
-              <strong className={s.cifraMedia}>{cuenta(ordenes)}</strong>
-              <span className={s.pie}>
-                {ordenes > 0 ? `en ${PERIODO[periodo]}` : 'Sin órdenes todavía'}
-              </span>
+        <div className={s.pila}>
+          <V4Card className={s.cifra}>
+            <span className={s.etiqueta}>Órdenes</span>
+            <strong className={s.cifraMedia}>{cuenta(ordenes)}</strong>
+            <span className={s.pie}>
+              {ordenes > 0 ? `en ${PERIODO[periodo]}` : 'Sin órdenes todavía'}
+            </span>
+            {hasCapability(session.role, 'orders.view') ? (
               <V4Link as={Link} href="/orders" className={s.ir}>
                 Ver órdenes
               </V4Link>
-            </V4Card>
-            <V4Card className={s.cifra}>
-              <span className={s.etiqueta}>Canal principal</span>
-              <strong className={s.cifraMedia}>
-                {principal ? channelLabel(principal.channel) : '—'}
-              </strong>
-              <span className={s.pie}>
-                {principal && totalCanales > 0
-                  ? `${porcentaje(principal.total, totalCanales)} de la venta · ${pesosDeCentavos(principal.total)}`
-                  : 'Sin ventas todavía'}
-              </span>
-              {principal && totalCanales > 0 ? (
-                <V4Meter
-                  value={(principal.total / totalCanales) * 100}
-                  label={`${channelLabel(principal.channel)}: ${porcentaje(principal.total, totalCanales)} de la venta`}
-                />
-              ) : null}
+            ) : null}
+          </V4Card>
+          <V4Card className={s.cifra}>
+            <span className={s.etiqueta}>Canal principal</span>
+            <strong className={s.cifraMedia}>
+              {principal ? channelLabel(principal.channel) : '—'}
+            </strong>
+            <span className={s.pie}>
+              {principal && totalCanales > 0
+                ? `${porcentaje(principal.total, totalCanales)} de la venta · ${pesosDeCentavos(principal.total)}`
+                : 'Sin ventas todavía'}
+            </span>
+            {principal && totalCanales > 0 ? (
+              <V4Meter
+                value={(principal.total / totalCanales) * 100}
+                label={`${channelLabel(principal.channel)}: ${porcentaje(principal.total, totalCanales)} de la venta`}
+              />
+            ) : null}
+            {hasCapability(session.role, 'marketing.manage') ? (
               <V4Link as={Link} href="/channels" className={s.ir}>
                 Ver canales
               </V4Link>
-            </V4Card>
-          </div>
+            ) : null}
+          </V4Card>
         </div>
-      ) : null}
+      </div>
 
-      <div className={s.abajo}>
+      <div className={puedeSalida ? s.abajo : undefined}>
         <V4Card className={s.tarjeta} aria-labelledby="rp-canales">
           <header className={`${s.tarjetaCabeza} ${s.cabezaCompacta}`}>
             <h2 className={s.tarjetaTitulo} id="rp-canales">
@@ -461,31 +460,35 @@ function ReportesBody() {
           ) : null}
         </V4Card>
 
-        <V4Card className={s.tarjeta} aria-labelledby="rp-salida">
-          <header className={s.tarjetaCabeza}>
-            <h2 className={s.tarjetaTitulo} id="rp-salida">
-              Salida de público por recinto
-            </h2>
-            <V4Link as={Link} href="/reports/egress" className={s.verMas}>
-              Ver detalle
-            </V4Link>
-          </header>
-          {notaSalida ? <p className={s.nota}>{notaSalida}</p> : null}
-          {!recintos && !notaSalida ? (
-            <div
-              className={s.cargandoSalida}
-              role="status"
-              aria-label="Calculando salida de público"
-            >
-              <V4Skeleton height={64} radius={14} />
-              <V4Skeleton height={64} radius={14} />
-            </div>
-          ) : null}
-          {recintos && recintos.length === 0 ? (
-            <p className={s.vacioTexto}>Ningún recinto tiene plano con rutas de salida todavía.</p>
-          ) : null}
-          <SalidaDePublico recintos={recintos ?? []} />
-        </V4Card>
+        {puedeSalida ? (
+          <V4Card className={s.tarjeta} aria-labelledby="rp-salida">
+            <header className={s.tarjetaCabeza}>
+              <h2 className={s.tarjetaTitulo} id="rp-salida">
+                Salida de público por recinto
+              </h2>
+              <V4Link as={Link} href="/reports/egress" className={s.verMas}>
+                Ver detalle
+              </V4Link>
+            </header>
+            {notaSalida ? <p className={s.nota}>{notaSalida}</p> : null}
+            {!recintos && !notaSalida ? (
+              <div
+                className={s.cargandoSalida}
+                role="status"
+                aria-label="Calculando salida de público"
+              >
+                <V4Skeleton height={64} radius={14} />
+                <V4Skeleton height={64} radius={14} />
+              </div>
+            ) : null}
+            {recintos && recintos.length === 0 ? (
+              <p className={s.vacioTexto}>
+                Ningún recinto tiene plano con rutas de salida todavía.
+              </p>
+            ) : null}
+            <SalidaDePublico recintos={recintos ?? []} />
+          </V4Card>
+        ) : null}
       </div>
     </div>
   );

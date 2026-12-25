@@ -102,7 +102,10 @@ export function TaquillaV5() {
   const role = session.role;
   const orgId = session.orgId;
   // La cajera vende en su app; aquí no ve los cortes de las demás cajas.
-  const veCortes = hasCapability(role, 'reports.view') || role === 'TAQUILLA_SUPERVISOR';
+  const veCortes =
+    role === 'TAQUILLA_SUPERVISOR' ||
+    role === 'TAQUILLA_ADMIN' ||
+    hasCapability(role, 'reports.view');
   return (
     <div className={s.pila}>
       <header className={s.cabecera}>

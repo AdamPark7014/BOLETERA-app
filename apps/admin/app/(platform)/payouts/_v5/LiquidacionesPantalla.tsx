@@ -54,7 +54,7 @@ export function LiquidacionesPantalla() {
 
 function Cuerpo() {
   const sesion = useSession();
-  const permiso = hasCapability(sesion.role, 'finance.view');
+  const permiso = hasCapability(sesion.role, 'payouts.view');
   const puedeLiquidar = sesion.role === 'ADMIN' || sesion.role === 'SUPER_ADMIN';
   const { datos, error, cargando, reintentar } = useCarga<Liquidacion[]>(
     sesion,
@@ -259,7 +259,9 @@ function Contenido({
               </V4Button>
             }
           >
-            Cuando termine un mes con ventas, genera aquí su liquidación.
+            {puedeLiquidar
+              ? 'Cuando termine un mes con ventas, genera aquí su liquidación.'
+              : 'Aquí salen cuando el administrador genera la de un mes cerrado.'}
           </V4State>
         </Tarjeta>
       ) : (

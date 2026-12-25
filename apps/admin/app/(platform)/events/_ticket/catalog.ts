@@ -61,7 +61,7 @@ export const SECTIONS: IndexSection[] = [
         hidden: true,
         parent: 'tablero',
       },
-      { id: 'calendario', label: 'Calendario', href: '/calendar', caps: ['events.view'] },
+      { id: 'calendario', label: 'Calendario', href: '/calendar', caps: ['events.manage'] },
     ],
   },
   {
@@ -190,7 +190,7 @@ export const SECTIONS: IndexSection[] = [
         id: 'liquidaciones',
         label: 'Liquidaciones',
         href: '/payouts',
-        caps: ['finance.view'],
+        caps: ['payouts.view'],
       },
       { id: 'reportes', label: 'Reportes', href: '/reports', caps: ['reports.view'] },
       {
@@ -362,7 +362,7 @@ export function eventItems(eventId: string): { main: IndexItem[]; more: IndexIte
         id: 'liquidacion-evento',
         label: 'Liquidación',
         href: '/payouts',
-        caps: ['finance.view'],
+        caps: ['payouts.view'],
       },
     ],
     more: [

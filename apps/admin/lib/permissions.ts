@@ -15,6 +15,7 @@ export type Role =
   | 'SCANNER'
   | 'TAQUILLA'
   | 'TAQUILLA_SUPERVISOR'
+  | 'TAQUILLA_ADMIN'
   | 'FINANCE'
   | 'AFFILIATE'
   | 'ARTIST'
@@ -46,7 +47,9 @@ export type Capability =
   | 'analytics.view'
   /** Reportes de venta y manifiestos. */
   | 'reports.view'
-  /** Liquidaciones, payouts y CFDI. */
+  /** Leer las liquidaciones (generarlas y completarlas es del administrador). */
+  | 'payouts.view'
+  /** Conciliación, comisiones, cargos, IVA y CFDI. */
   | 'finance.view'
   /** Canales, campañas y lista de espera. */
   | 'marketing.manage'
@@ -100,19 +103,22 @@ const MATRIX: Record<Role, Capability[]> = {
    */
   TAQUILLA_SUPERVISOR: ['boxoffice.operate', 'access.scan'],
 
+  /** Administrador de taquilla: el API le abre la caja y los cortes, igual que al supervisor. */
+  TAQUILLA_ADMIN: ['boxoffice.operate', 'access.scan'],
+
   /**
-   * Finanzas: métricas, reembolsar y ver las órdenes de su organización (25-12-2026), sin códigos de boletos y sin
-   * editarlas ni cancelarlas. No le abre las liquidaciones ni la conciliación.
+   * Finanzas (Adam, 25-12-2026): órdenes, reembolsos, reportes y liquidaciones de su organización. Las órdenes, sin
+   * códigos de boletos y sin editarlas ni cancelarlas; las liquidaciones, de solo lectura. No le abre la conciliación.
    */
-  FINANCE: ['dashboard.view', 'orders.refund', 'orders.view'],
+  FINANCE: ['dashboard.view', 'orders.refund', 'orders.view', 'reports.view', 'payouts.view'],
 
   /** Afiliado: ningún endpoint del backoffice lo admite todavía. */
   AFFILIATE: [],
 
-  /** Artista / representación: solo lectura de su evento y aforo. */
-  ARTIST: ['events.view', 'analytics.view', 'inventory.monitor'],
+  /** Artista: ninguna ruta del API lo admite; con Eventos y Analítica en el menú caía en «sin acceso» (25-12-2026). */
+  ARTIST: [],
 
-  /** Gestor de recinto: mapas, aforo y seguridad; no ve dinero. */
+  /** Gerente de recinto (Adam, 25-12-2026): eventos, recintos, inventario y reportes; sin órdenes ni compradores. */
   VENUE_MANAGER: [
     'dashboard.view',
     'events.view',
@@ -145,6 +151,7 @@ const MATRIX: Record<Role, Capability[]> = {
     'inventory.monitor',
     'analytics.view',
     'reports.view',
+    'payouts.view',
     'finance.view',
     'marketing.manage',
     'access.scan',
@@ -217,7 +224,8 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   'inventory.monitor': 'Monitor de venta en vivo',
   'analytics.view': 'Analítica',
   'reports.view': 'Reportes',
-  'finance.view': 'Finanzas y liquidaciones',
+  'payouts.view': 'Liquidaciones',
+  'finance.view': 'Contabilidad y facturación',
   'marketing.manage': 'Marketing y canales',
   'access.scan': 'Escaneo de acceso',
   'boxoffice.operate': 'Taquilla',
@@ -249,6 +257,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   VENUE_MANAGER: 'Gestor de recinto',
   TAQUILLA: 'Taquilla',
   TAQUILLA_SUPERVISOR: 'Supervisor de taquilla',
+  TAQUILLA_ADMIN: 'Administrador de taquilla',
   FINANCE: 'Finanzas',
   AFFILIATE: 'Afiliado',
   SCANNER: 'Control de acceso',
@@ -281,6 +290,7 @@ const ROLE_RANK: Record<Role, number> = {
   AFFILIATE: 2,
   ARTIST: 2,
   TAQUILLA_SUPERVISOR: 3,
+  TAQUILLA_ADMIN: 3,
   FINANCE: 3,
   VENUE_MANAGER: 3,
   PROMOTER: 4,
