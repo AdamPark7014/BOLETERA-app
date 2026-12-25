@@ -80,6 +80,7 @@ function Plano() {
                 };
               }}
               acciones={acciones}
+              butacaMin={48}
             />
           </div>
         ) : (

@@ -137,7 +137,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
+  height: 44px;
   padding: 0 16px;
   border-radius: var(--v4-r-sm);
   font-weight: 650;
@@ -160,6 +160,23 @@
 .shiftBad {
   background: var(--v4-bad-bg);
   color: var(--v4-bad);
+}
+
+// «Sin turno» y el aviso de turno son ligas: responden al pasar y al tocar.
+a.shiftWarn:hover,
+a.shiftBad:hover {
+  background-image: linear-gradient(
+    color-mix(in srgb, currentColor 8%, transparent),
+    color-mix(in srgb, currentColor 8%, transparent)
+  );
+}
+
+a.shiftWarn:active,
+a.shiftBad:active {
+  background-image: linear-gradient(
+    color-mix(in srgb, currentColor 16%, transparent),
+    color-mix(in srgb, currentColor 16%, transparent)
+  );
 }
 
 .shiftDot {

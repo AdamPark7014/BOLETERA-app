@@ -1,4 +1,6 @@
 // Plano de apartados (maqueta black-ticket/apartados-plano). Usa los tokens v4 de la app que lo monta.
+// Mínimos (medidos en e2e/tactil/apartados.spec.ts): controles de 44 px, 8 px entre ellos y letra de 14 px.
+// La caja sube letra y controles con las variables --plano-* (apps/taquilla/app/plano).
 .raiz {
   --m-libre: #d5d7df;
   --m-libre-d: #fff;
@@ -116,7 +118,7 @@
   align-items: center;
   gap: 8px;
   font-weight: 700;
-  font-size: 13px;
+  font-size: var(--plano-letra-chica, 14px);
   color: var(--p-ok);
 
   &::before {
@@ -157,7 +159,7 @@
   gap: 10px;
   border-radius: 14px;
   padding: 8px 8px 8px 14px;
-  font-size: 14px;
+  font-size: var(--plano-letra, 14px);
   line-height: 1.4;
   background: var(--p-bad-bg);
 
@@ -219,7 +221,7 @@
   small {
     grid-area: nombre;
     display: flex;
-    font-size: 12px;
+    font-size: var(--plano-letra-chica, 14px);
     color: var(--p-tx-3);
     white-space: nowrap;
   }
@@ -267,7 +269,7 @@
 
 .zonas {
   display: flex;
-  gap: 2px;
+  gap: 8px;
   padding: 3px;
   border-radius: 12px;
   background: var(--p-sunk);
@@ -280,7 +282,7 @@
     align-items: center;
     justify-content: center;
     min-height: var(--plano-control, 44px);
-    min-width: 76px;
+    min-width: 72px;
     padding: 0 12px;
     border: 0;
     border-radius: 9px;
@@ -290,7 +292,7 @@
     line-height: 1.15;
 
     small {
-      font-size: var(--plano-letra-chica, 11px);
+      font-size: var(--plano-letra-chica, 14px);
       font-weight: 500;
       color: var(--p-tx-3);
     }
@@ -366,7 +368,7 @@
   p {
     grid-column: 1 / -1;
     margin: 0;
-    font-size: var(--plano-letra-chica, 12px);
+    font-size: var(--plano-letra-chica, 14px);
     line-height: 1.35;
     text-align: center;
     color: var(--p-tx-2);
@@ -391,13 +393,22 @@
   }
 
   small {
-    font-size: var(--plano-letra-chica, 12px);
+    font-size: var(--plano-letra-chica, 14px);
     color: var(--p-tx-2);
   }
 
   &:disabled {
     opacity: 0.45;
   }
+}
+
+.oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .butaca {
@@ -411,11 +422,29 @@
     vector-effect: non-scaling-stroke;
   }
 
+  circle,
+  rect {
+    transition: fill 150ms ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    circle,
+    rect {
+      transition: none;
+    }
+  }
+
   text {
     fill: var(--p-tx);
+    font-size: var(--plano-numero, 16px);
     font-weight: 700;
     text-anchor: middle;
     pointer-events: none;
+    transform: scale(var(--inv, 1));
+  }
+
+  text.numeroLargo {
+    font-size: var(--plano-letra-chica, 14px);
   }
 
   &.libre:not(:has(text)) circle:first-child {
@@ -488,9 +517,11 @@
 
   text {
     fill: var(--p-tx-2);
+    font-size: var(--plano-letra-chica, 14px);
     font-weight: 700;
-    letter-spacing: 0.2em;
+    letter-spacing: 0.16em;
     text-anchor: middle;
+    transform: scale(var(--inv, 1));
   }
 }
 
@@ -498,17 +529,18 @@
 .rotulo {
   fill: var(--p-tx);
   stroke: var(--m-bg);
-  stroke-width: calc(6px * var(--inv, 1));
+  stroke-width: 6px;
   stroke-linejoin: round;
   paint-order: stroke;
-  font-size: calc(var(--plano-letra-chica, 13px) * var(--inv, 1));
+  font-size: var(--plano-letra-chica, 14px);
   font-weight: 700;
   text-anchor: middle;
+  transform: scale(var(--inv, 1));
 }
 
 .fila text {
   fill: var(--p-tx-2);
-  font-size: var(--plano-letra-chica, 13px);
+  font-size: var(--plano-letra-chica, 14px);
   font-weight: 700;
   text-anchor: middle;
 }
@@ -528,18 +560,23 @@
   border: 1px solid var(--p-line-2);
   border-radius: 999px;
   background: var(--p-card);
-  font-size: 12px;
+  font-size: var(--plano-letra-chica, 14px);
   font-weight: 600;
   color: var(--p-tx-2);
   white-space: nowrap;
   pointer-events: none;
 }
 
+// Recinto entero: el dibujo empieza debajo de la indicación, no detrás de ella.
+.lienzoTodo {
+  top: 48px;
+}
+
 .flotante {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 48px;
+  min-height: 48px;
   min-width: 48px;
   padding: 0;
   border: 1px solid var(--p-line-2);
@@ -601,14 +638,14 @@
 
   h2 {
     font-family: var(--v4-f-display, inherit);
-    font-size: 19px;
+    font-size: 18px;
     font-weight: 750;
     line-height: 1.2;
   }
 
   p {
     margin-top: 2px;
-    font-size: 13px;
+    font-size: var(--plano-letra-chica, 14px);
     color: var(--p-tx-3);
   }
 }
@@ -641,7 +678,7 @@
   }
 
   small {
-    font-size: 12px;
+    font-size: var(--plano-letra-chica, 14px);
     color: var(--p-tx-2);
   }
 }
@@ -727,7 +764,7 @@
   }
 
   small {
-    font-size: 12px;
+    font-size: var(--plano-letra-chica, 14px);
     color: var(--p-tx-3);
   }
 }
@@ -737,7 +774,7 @@
   padding: 10px 12px;
   border-radius: 12px;
   background: var(--p-warn-bg);
-  font-size: 13px;
+  font-size: var(--plano-letra, 14px);
   line-height: 1.4;
 }
 
@@ -746,7 +783,7 @@
 }
 
 .ayuda {
-  font-size: 12px;
+  font-size: var(--plano-letra-chica, 14px);
   color: var(--p-tx-3);
   text-align: center;
   line-height: 1.4;
@@ -810,13 +847,13 @@
 .opciones {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .cuatro {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  gap: 8px;
 }
 
 .opcion {
@@ -826,7 +863,7 @@
   border-radius: 999px;
   background: transparent;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--plano-letra, 14px);
   color: var(--p-tx-2);
   white-space: nowrap;
 
@@ -842,9 +879,9 @@
 
   span {
     display: block;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
     font-weight: 600;
-    font-size: 13px;
+    font-size: var(--plano-letra, 14px);
   }
 
   textarea {
@@ -864,8 +901,8 @@
   small {
     display: flex;
     justify-content: space-between;
-    margin-top: 5px;
-    font-size: 12px;
+    margin-top: 4px;
+    font-size: var(--plano-letra-chica, 14px);
     color: var(--p-tx-3);
 
     b {
@@ -951,7 +988,7 @@
 
   small {
     overflow-wrap: anywhere;
-    font-size: 12px;
+    font-size: var(--plano-letra-chica, 14px);
     color: var(--p-tx-3);
   }
 }
@@ -971,7 +1008,7 @@
 
   p {
     color: var(--p-tx-3);
-    font-size: 13px;
+    font-size: var(--plano-letra, 14px);
   }
 }
 
@@ -1001,11 +1038,10 @@
   }
 
   .leyenda {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0 6px;
-    padding: 4px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    gap: 8px;
+    padding: 8px;
     border: 1px solid var(--p-line);
     border-radius: 16px;
     background: var(--p-card);
@@ -1015,12 +1051,11 @@
   // Aquí el color va junto a la cifra: así el nombre usa todo el ancho (la caja no baja de 16 px).
   .conteo {
     display: flex;
-    flex: 1 0 auto;
     flex-wrap: wrap;
     justify-content: center;
     align-content: center;
     column-gap: 4px;
-    padding: 6px 2px;
+    padding: 4px;
     border-color: transparent;
     background: transparent;
     box-shadow: none;
@@ -1033,7 +1068,6 @@
     small {
       flex-basis: 100%;
       justify-content: center;
-      font-size: 11px;
     }
   }
 
@@ -1149,6 +1183,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
+      padding-bottom: 8px;
       border-bottom: 1px solid var(--p-line);
 
       button {

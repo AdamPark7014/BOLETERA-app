@@ -265,7 +265,7 @@ export function ShellV5({
                 <Link
                   href="/corte"
                   className={turno.tone === 'warn' ? s.shiftWarn : s.shiftBad}
-                  role="status"
+                  aria-live="polite"
                 >
                   <span className={s.shiftDot} aria-hidden="true" />
                   {turno.corto ? (

@@ -1,8 +1,9 @@
-// Caja: se toca de pie y con prisa; controles de 48 px y letra de 16.
+// Caja: se toca de pie y con prisa; controles y butacas de 48 px y letra de 16 (18 el número de butaca).
 .quiosco {
   --plano-control: 48px;
   --plano-letra: 16px;
   --plano-letra-chica: 16px;
+  --plano-numero: 18px;
 }
 
 .cambiar {

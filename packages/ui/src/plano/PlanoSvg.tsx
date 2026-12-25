@@ -26,8 +26,7 @@ const NOMBRE_ESTADO: Record<EstadoLugar, string> = {
   fuera: 'fuera de la venta',
 };
 
-/** Con la zona abierta, el paso entre butacas en pantalla: la butaca (0.84 del paso) mide 44 px o más. */
-const PASO_MIN = 53;
+/** Tope del paso entre butacas en pantalla con la zona abierta; el mínimo sale de `butacaMin`. */
 const PASO_MAX = 64;
 /** Franja a cada lado para las letras de fila. */
 const CANAL = 28;
@@ -143,7 +142,7 @@ const Butacas = memo(function Butacas({
               <path className={s.marca} d={`M${-r * 0.5} 0H${r * 0.5}`} strokeWidth={r * 0.26} />
             ) : null}
             {conTexto ? (
-              <text dy="0.36em" fontSize={r * (l.numero.length > 2 ? 0.66 : 0.8)}>
+              <text dy="0.36em" className={l.numero.length > 3 ? s.numeroLargo : undefined}>
                 {l.numero}
               </text>
             ) : null}
@@ -157,7 +156,7 @@ const Butacas = memo(function Butacas({
 
 /**
  * El plano. Sin zona se ve el recinto entero para orientarse y elegir zona (ahí no se toca ninguna butaca). Con la
- * zona abierta las butacas miden 44 px o más: si no caben a lo ancho se recorren por columnas (arrastrando o con las
+ * zona abierta las butacas miden `butacaMin` px o más: si no caben a lo ancho se recorren por columnas (arrastrando o con las
  * flechas) y a lo alto se baja con la página.
  */
 export function PlanoSvg({
@@ -168,6 +167,7 @@ export function PlanoSvg({
   filtro,
   seleccion,
   varios,
+  butacaMin = 44,
   onTocar,
   onBarrer,
   onVarios,
@@ -181,6 +181,8 @@ export function PlanoSvg({
   filtro: EstadoLugar | null;
   seleccion: Set<string>;
   varios: boolean;
+  /** Lado mínimo de una butaca con la zona abierta, en px. */
+  butacaMin?: number;
   onTocar: (id: string) => void;
   onBarrer: (ids: string[]) => void;
   onVarios: () => void;
@@ -195,6 +197,8 @@ export function PlanoSvg({
     null
   );
   const gesto = useRef<{ x: number; y: number; col: number; movido: boolean } | null>(null);
+  /** Un toque sin arrastre, a la espera de su `click`. */
+  const toque = useRef<{ x: number; y: number } | null>(null);
   const elegidas = useRef(seleccion);
   elegidas.current = seleccion;
   const previas = useRef(seleccion);
@@ -228,9 +232,9 @@ export function PlanoSvg({
   const alto = limites.maxY - limites.minY;
   const listo = tam.w > 0;
 
-  // Zona abierta: butacas de 44 px o más.
+  // Zona abierta: butacas de `butacaMin` px o más (la butaca mide 0.84 del paso).
   const escalaZona = Math.max(
-    PASO_MIN / paso,
+    Math.ceil(butacaMin / 0.84) / paso,
     Math.min(PASO_MAX / paso, (tam.w - CANAL * 2) / (ancho + paso))
   );
   const p = paso * escalaZona;
@@ -243,7 +247,7 @@ export function PlanoSvg({
   const altoZona = Math.round(alto * escalaZona + p + 24);
 
   // Recinto entero: cabe completo en el recuadro.
-  const arribaTodo = 44;
+  const arribaTodo = 8;
   const util = Math.max(1, tam.h - arribaTodo - 8);
   const escalaTodo =
     tam.w && tam.h ? Math.min(tam.w / (ancho + paso * 3), util / (alto + paso * 3)) : 1;
@@ -373,6 +377,7 @@ export function PlanoSvg({
     if (!e.isPrimary) return;
     const pos = enCaja(e);
     puesto.current = Date.now();
+    toque.current = null;
     gesto.current = { ...pos, col: primera, movido: false };
   }
 
@@ -428,7 +433,17 @@ export function PlanoSvg({
       }
       return;
     }
-    const pos = enCaja(e);
+    toque.current = enCaja(e);
+  }
+
+  /**
+   * El toque se atiende en `click`, lo último que manda el navegador: atenderlo al levantar el dedo subía la hoja
+   * antes de ese clic, y el clic caía en un botón de la hoja (en el teléfono se abría «Bloquear» solo).
+   */
+  function pulsa() {
+    const pos = toque.current;
+    toque.current = null;
+    if (!pos) return;
     let mejor: Lugar | null = null;
     let distancia = enZona ? p * 0.55 : 44;
     for (const l of suyos) {
@@ -483,10 +498,10 @@ export function PlanoSvg({
     const e = geometria.escenario;
     const choca =
       e &&
-      arriba - 8 / escala < e.y + (e.depth ?? 40) &&
-      arriba + 8 / escala > e.y &&
-      t.x > e.x - 45 / escala &&
-      t.x < e.x + (e.width ?? 200) + 45 / escala;
+      arriba - 10 / escala < e.y + (e.depth ?? 40) &&
+      arriba + 10 / escala > e.y &&
+      t.x > e.x - 60 / escala &&
+      t.x < e.x + (e.width ?? 200) + 60 / escala;
     return choca ? t.maxY + paso * 0.42 + 10 / escala : arriba;
   };
 
@@ -524,10 +539,10 @@ export function PlanoSvg({
             <button
               type="button"
               className={s.pagina}
-              aria-label="Ver los asientos de la izquierda"
               disabled={!antes.length}
               onClick={() => pasar(-1)}
             >
+              <span className={s.oculto}>Ver los asientos de la izquierda </span>
               <b>‹ {rango(antes)}</b>
               <small>{antes.length ? libresDe(antes) : 'Inicio'}</small>
             </button>
@@ -546,10 +561,10 @@ export function PlanoSvg({
             <button
               type="button"
               className={s.pagina}
-              aria-label="Ver los asientos de la derecha"
               disabled={!despues.length}
               onClick={() => pasar(1)}
             >
+              <span className={s.oculto}>Ver los asientos de la derecha </span>
               <b>{rango(despues)} ›</b>
               <small>{despues.length ? libresDe(despues) : 'Final'}</small>
             </button>
@@ -567,13 +582,14 @@ export function PlanoSvg({
       )}
       <div
         ref={caja}
-        className={`${s.lienzo} ${enZona ? s.lienzoZona : ''}`}
+        className={`${s.lienzo} ${enZona ? s.lienzoZona : s.lienzoTodo}`}
         // Con el dedo, subir y bajar siempre mueve la página (la zona puede medir varias pantallas); de lado se recorren
         // las columnas o, eligiendo varios, se empieza el recuadro, que luego sigue hacia donde sea.
         style={enZona ? { height: altoZona, touchAction: 'pan-y' } : undefined}
         onPointerDown={abajo}
         onPointerMove={mueve}
         onPointerUp={suelta}
+        onClick={pulsa}
         onPointerCancel={() => {
           gesto.current = null;
           setMarco(null);
@@ -606,14 +622,11 @@ export function PlanoSvg({
                         height={geometria.escenario.depth ?? 40}
                         rx={(geometria.escenario.depth ?? 40) / 2}
                       />
-                      <text
-                        x={geometria.escenario.x + (geometria.escenario.width ?? 200) / 2}
-                        y={geometria.escenario.y + (geometria.escenario.depth ?? 40) / 2}
-                        dy="0.35em"
-                        fontSize={Math.max(paso * 0.7, 10 / escala)}
+                      <g
+                        transform={`translate(${geometria.escenario.x + (geometria.escenario.width ?? 200) / 2} ${geometria.escenario.y + (geometria.escenario.depth ?? 40) / 2})`}
                       >
-                        ESCENARIO
-                      </text>
+                        <text dy="0.35em">ESCENARIO</text>
+                      </g>
                     </g>
                   ) : null}
                   <Butacas
@@ -625,11 +638,13 @@ export function PlanoSvg({
                     parada={parada}
                   />
                   {rotulos.map((t) => (
-                    <text key={t.id} className={s.rotulo} x={t.x} y={altoDeRotulo(t)} dy="0.35em">
-                      {[t.nombre.toLocaleUpperCase('es-MX'), precios.get(t.nombre)]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </text>
+                    <g key={t.id} transform={`translate(${t.x} ${altoDeRotulo(t)})`}>
+                      <text className={s.rotulo} dy="0.35em">
+                        {[t.nombre.toLocaleUpperCase('es-MX'), precios.get(t.nombre)]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </text>
+                    </g>
                   ))}
                 </g>
               </g>

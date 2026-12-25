@@ -10,7 +10,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   font: 500 14px/1.2 var(--v4-f-text);
   color: var(--v4-tx-3);
@@ -18,7 +18,8 @@
   a {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
+    min-height: 44px;
+    min-width: 44px;
     color: inherit;
     text-decoration: none;
   }

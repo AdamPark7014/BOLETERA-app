@@ -75,6 +75,7 @@ export function PlanoApartados({
   acciones,
   hrefBitacora,
   enVivoAfuera,
+  butacaMin,
 }: {
   /** Cambia la función: vuelve a cargar todo. */
   clave: string;
@@ -84,6 +85,8 @@ export function PlanoApartados({
   hrefBitacora?: string;
   /** El marco de la app ya dice «En vivo»: aquí solo se avisa lo que no sea normal. */
   enVivoAfuera?: boolean;
+  /** Lado mínimo de una butaca con la zona abierta, en px (44 si no se dice). */
+  butacaMin?: number;
 }) {
   const plano = usePlano({ clave, cargarGeometria, cargarDatos });
   const { datos, geometria, desfase, sinConexion } = plano;
@@ -866,6 +869,7 @@ export function PlanoApartados({
               filtro={filtro}
               seleccion={seleccion}
               varios={varios}
+              butacaMin={butacaMin}
               onTocar={tocar}
               onBarrer={(ids) => {
                 setHoja(null);

@@ -101,6 +101,107 @@ async function motivo(page: Page) {
   await hoja(page).getByRole('textbox').fill(MOTIVO);
 }
 
+type Cajera = { accessToken: string; user: { id: string; organizationId: string } };
+
+/** La cuenta de caja de la fixture; sin ella o sin la taquilla arriba, en local se salta. */
+async function cuentaDeCaja(request: APIRequestContext): Promise<Cajera> {
+  const sigue = await request.get(`${TAQUILLA_URL}/login`).catch(() => null);
+  if (!sigue?.ok() && !EXIGIR) test.skip(true, 'La taquilla no está levantada.');
+  const login = await request.post(`${API_URL}/auth/login`, {
+    data: {
+      email: `caja.${process.env.TACTIL_EMAIL ?? ''}`.toLowerCase(),
+      password: process.env.TACTIL_PASSWORD ?? '',
+    },
+  });
+  if (!login.ok() && !EXIGIR) test.skip(true, 'Sin la cuenta de caja de la fixture.');
+  expect(login.ok(), 'entrar a la caja').toBeTruthy();
+  return (await login.json()) as Cajera;
+}
+
+/** La sesión de la caja en el navegador (sin turno abierto en este equipo). */
+async function entrarCaja(page: Page, accessToken: string, user: Cajera['user']) {
+  await page.addInitScript(
+    ({ token, usuario }) => {
+      localStorage.setItem('taquilla_token', token);
+      localStorage.setItem('taquilla_user', JSON.stringify(usuario));
+      localStorage.setItem('taquilla_cashier', usuario.id);
+      localStorage.setItem('taquilla_token_issued_at', String(Date.now()));
+      localStorage.setItem('boletera_org', usuario.organizationId);
+    },
+    { token: accessToken, usuario: user }
+  );
+}
+
+const PLANO = '[data-testid="plano-apartados"]';
+const HOJA = 'aside[aria-label="Detalle del plano"]';
+
+/**
+ * Lo que un dedo necesita, medido en pantalla dentro de `raiz`: controles de 44 px, 8 px entre ellos y letra de 14 px
+ * (en SVG, la letra que se ve: tamaño por la escala del grupo). Los renglones de una misma lista van pegados a propósito.
+ */
+const faltas = (page: Page, raiz: string) =>
+  page
+    .locator(raiz)
+    .first()
+    .evaluate((base) => {
+      const fallas: string[] = [];
+      const seVe = (el: Element) => {
+        const r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) return false;
+        for (let p: Element | null = el; p; p = p.parentElement) {
+          const cs = getComputedStyle(p);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0')
+            return false;
+          if (cs.clipPath === 'inset(50%)') return false;
+        }
+        const butaca = el.closest('[data-lugar]');
+        if (!butaca) return true;
+        // Las butacas fuera de la ventana de columnas están recortadas (la franja de los lados mide 28 px).
+        const marco = butaca.closest('svg')!.getBoundingClientRect();
+        const centro = r.left + r.width / 2;
+        return centro > marco.left + 28 && centro < marco.right - 28;
+      };
+      const nombre = (el: Element) =>
+        `${el.tagName.toLowerCase()} «${(el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30)}»`;
+      const marco = (el: Element) =>
+        (el.matches('[data-lugar]') ? el.firstElementChild! : el).getBoundingClientRect();
+
+      const controles = [
+        ...base.querySelectorAll('button, a[href], input, select, textarea, [role="button"]'),
+      ].filter(seVe);
+      controles.forEach((a, i) => {
+        const ra = marco(a);
+        if (Math.min(ra.width, ra.height) < 43.5) {
+          fallas.push(`mide ${Math.round(ra.width)}×${Math.round(ra.height)}: ${nombre(a)}`);
+        }
+        for (const b of controles.slice(i + 1)) {
+          if (a.contains(b) || b.contains(a)) continue;
+          const renglon = a.closest('li');
+          if (renglon && b.closest('li')?.parentElement === renglon.parentElement) continue;
+          const rb = marco(b);
+          const hueco = Math.max(
+            ra.left - rb.right,
+            rb.left - ra.right,
+            ra.top - rb.bottom,
+            rb.top - ra.bottom
+          );
+          if (hueco < 7.5) fallas.push(`a ${hueco.toFixed(1)} px: ${nombre(a)} y ${nombre(b)}`);
+        }
+      });
+
+      const textos = document.createTreeWalker(base, NodeFilter.SHOW_TEXT);
+      for (let n = textos.nextNode(); n; n = textos.nextNode()) {
+        const texto = n.textContent!.trim();
+        const el = n.parentElement!;
+        // El rotulado del logotipo (role="img") es un dibujo, no texto de lectura.
+        if (!texto || !seVe(el) || el.closest('[role="img"]')) continue;
+        const m = el instanceof SVGGraphicsElement ? el.getScreenCTM() : null;
+        const px = parseFloat(getComputedStyle(el).fontSize) * (m ? Math.hypot(m.a, m.b) : 1);
+        if (px < 13.9) fallas.push(`letra de ${px.toFixed(1)} px: «${texto.slice(0, 30)}»`);
+      }
+      return fallas;
+    });
+
 test.beforeAll(async ({ request }) => {
   const r = await request.get(`${API_URL}/discovery/events/${SLUG}`);
   if (!r.ok() && !EXIGIR) test.skip(true, 'Sin el evento de la fixture táctil.');
@@ -306,20 +407,7 @@ test('sin conexión: queda el último plano y no se puede cambiar nada', async (
 });
 
 test('en la caja se suelta lo propio y nada de administración', async ({ page, request }) => {
-  const sigue = await request.get(`${TAQUILLA_URL}/login`).catch(() => null);
-  if (!sigue?.ok() && !EXIGIR) test.skip(true, 'La taquilla no está levantada.');
-  const login = await request.post(`${API_URL}/auth/login`, {
-    data: {
-      email: `caja.${process.env.TACTIL_EMAIL ?? ''}`.toLowerCase(),
-      password: process.env.TACTIL_PASSWORD ?? '',
-    },
-  });
-  if (!login.ok() && !EXIGIR) test.skip(true, 'Sin la cuenta de caja de la fixture.');
-  expect(login.ok(), 'entrar a la caja').toBeTruthy();
-  const { accessToken, user } = (await login.json()) as {
-    accessToken: string;
-    user: { id: string; organizationId: string };
-  };
+  const { accessToken, user } = await cuentaDeCaja(request);
 
   const headers = con(accessToken);
   const terminal = await request.post(`${API_URL}/taquilla/terminal/init`, {
@@ -344,16 +432,7 @@ test('en la caja se suelta lo propio y nada de administración', async ({ page, 
   expect(apartado.ok()).toBeTruthy();
   await apartarPorApi(request, [deAdmin]);
 
-  await page.addInitScript(
-    ({ token, usuario }) => {
-      localStorage.setItem('taquilla_token', token);
-      localStorage.setItem('taquilla_user', JSON.stringify(usuario));
-      localStorage.setItem('taquilla_cashier', usuario.id);
-      localStorage.setItem('taquilla_token_issued_at', String(Date.now()));
-      localStorage.setItem('boletera_org', usuario.organizationId);
-    },
-    { token: accessToken, usuario: user }
-  );
+  await entrarCaja(page, accessToken, user);
   await page.goto(`${TAQUILLA_URL}/plano?eventId=${eventId}`);
   await expect(lugar(page, mia)).toHaveAttribute('data-estado', 'taquilla', { timeout: 60_000 });
 
@@ -376,4 +455,63 @@ test('en la caja se suelta lo propio y nada de administración', async ({ page, 
   await expect(page.getByText('Se soltó 1 lugar.')).toBeVisible();
   await expect(lugar(page, mia)).toHaveAttribute('data-estado', 'libre');
   await expect(lugar(page, deAdmin)).toHaveAttribute('data-estado', 'taquilla');
+});
+
+test('panel: controles de 44 px, 8 px entre ellos y letra de 14 px', async ({ page, request }) => {
+  await apartarPorApi(request, [butaca('platea', 'B', 3)]);
+  await page.addInitScript((pares) => {
+    for (const p of pares) localStorage.setItem(p.name, p.value);
+  }, sesionPanel());
+
+  for (const vista of [
+    { width: 440, height: 956 },
+    { width: 1536, height: 864 },
+  ]) {
+    await page.setViewportSize(vista);
+    await page.goto(`${ADMIN_URL}/events/${eventId}?seccion=apartados`);
+    await expect(lugar(page, butaca('vip', 'A', 1))).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('[data-conteo="taquilla"] b')).toHaveText('1');
+    expect(await faltas(page, 'nav[aria-label="Ruta"]'), `miga ${vista.width}`).toEqual([]);
+    expect(await faltas(page, PLANO), `recinto ${vista.width}`).toEqual([]);
+
+    await abrirZona(page, 'VIP');
+    expect(await faltas(page, PLANO), `zona ${vista.width}`).toEqual([]);
+    await tocar(page, butaca('vip', 'A', 5));
+    await expect(hoja(page)).toContainText('asiento 5');
+    expect(await faltas(page, HOJA), `hoja ${vista.width}`).toEqual([]);
+    await hoja(page).getByRole('button', { name: 'Apartar este lugar' }).tap();
+    await expect(hoja(page).getByRole('textbox')).toBeVisible();
+    expect(await faltas(page, HOJA), `apartar ${vista.width}`).toEqual([]);
+  }
+});
+
+test('caja: controles de 44 px, 8 px entre ellos y letra de 14 px, también «Sin turno»', async ({
+  page,
+  request,
+}) => {
+  const { accessToken, user } = await cuentaDeCaja(request);
+  await apartarPorApi(request, [butaca('platea', 'B', 3)]);
+  await entrarCaja(page, accessToken, user);
+
+  for (const vista of [
+    { width: 440, height: 956 },
+    { width: 1180, height: 820 },
+  ]) {
+    await page.setViewportSize(vista);
+    await page.goto(`${TAQUILLA_URL}/plano?eventId=${eventId}`);
+    await expect(lugar(page, butaca('vip', 'A', 1))).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator('header').getByRole('link', { name: /Sin turno/ })).toBeVisible();
+    expect(await faltas(page, 'header'), `cabecera ${vista.width}`).toEqual([]);
+    expect(await faltas(page, PLANO), `recinto ${vista.width}`).toEqual([]);
+
+    await abrirZona(page, 'Platea');
+    expect(await faltas(page, PLANO), `zona ${vista.width}`).toEqual([]);
+    const butacas = await page
+      .locator('[data-lugar][role="button"] > :first-child')
+      .evaluateAll((c) => Math.min(...c.map((e) => e.getBoundingClientRect().width)));
+    expect(butacas, 'butaca de caja').toBeGreaterThanOrEqual(48);
+    await tocar(page, butaca('platea', 'B', 3));
+    await expect(hoja(page)).toContainText('No es tuyo');
+    expect(await faltas(page, HOJA), `hoja ${vista.width}`).toEqual([]);
+  }
 });
