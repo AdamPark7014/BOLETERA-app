@@ -142,7 +142,8 @@ function Escenario({ d, varios }: { d: Destacado; varios: boolean }) {
             </>
           )}
         </div>
-        {d.credito ? <p className={styles.credito}>Foto: {d.credito}</p> : null}
+        {/* El crédito ya llega listo («Foto: … · licencia», docs/ARTE-DEL-EVENTO.md): no se antepone otro «Foto:». */}
+        {d.credito ? <p className={styles.credito}>{d.credito}</p> : null}
       </div>
     </section>
   );
