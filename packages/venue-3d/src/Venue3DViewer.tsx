@@ -287,6 +287,11 @@ export interface Venue3DViewerProps {
    * pantalla. Manda sobre `realista`. Lo elige la app móvil sola al detectar la GPU.
    */
   ligero?: boolean;
+  /**
+   * El navegador le quitó la GPU al visor (Safari de iPhone lo hace cuando se queda sin memoria y deja el lienzo en
+   * negro). Quien lo use vuelve al plano y avisa.
+   */
+  onSinMemoria?: () => void;
 }
 
 /** Fracción de las butacas libres que lleva público de ejemplo cuando toca sala llena. */
@@ -2150,9 +2155,13 @@ export function Venue3DViewer({
   rotuloEjemplo = true,
   onVistaEjemplo,
   etiquetasZona = true,
+  onSinMemoria,
 }: Venue3DViewerProps) {
   // El ligero manda: sin el dibujo realista (que cuesta más) ni sus efectos.
   const realista = realistaProp && !ligero;
+  // Aviso si el navegador le quita la GPU (al desmontar, react-three-fiber ya suelta el contexto).
+  const avisoMemoria = useRef(onSinMemoria);
+  avisoMemoria.current = onSinMemoria;
   const [hover, setHover] = useState<LaidOutSeat | null>(null);
   const [vistaEjemplo, setVistaEjemplo] = useState(false);
   const avisoEjemplo = useRef({ fn: onVistaEjemplo, antes: false });
@@ -2776,6 +2785,14 @@ export function Venue3DViewer({
           shadows={!realista && !ligero && quality !== 'low'}
           dpr={ligero ? 1 : realista ? [1, 3] : quality === 'high' ? [1, 2] : [1, 1.5]}
           camera={realista ? { fov: 40, near: 0.012, far: 160, position: [0, 6, 10] } : undefined}
+          onCreated={({ gl: renderer }) => {
+            const lienzo = renderer.domElement;
+            const perdido = (ev: Event) => {
+              ev.preventDefault();
+              avisoMemoria.current?.();
+            };
+            lienzo.addEventListener('webglcontextlost', perdido, { once: true });
+          }}
           gl={{
             antialias: realista,
             alpha: false,

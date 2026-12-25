@@ -21,6 +21,7 @@ import {
 import { availableByOffer, fetchAvailability } from './inventory';
 import { saveOfflineQuota } from './offline-catalog';
 import { buildEscPosReceipt, printEscPos, printViaSerial } from './thermal';
+import { abreCajon } from './cajon';
 import { seatTextOr } from './seat-label';
 
 const TERMINAL_KEY = 'boletera_terminal_id';
@@ -513,7 +514,8 @@ export function receiptWhen(receipt: Pick<PosReceipt, 'timestamp' | 'timezone'>)
   return note ? `${when} · ${note}` : when;
 }
 
-export async function printReceipt(receipt: PosReceipt) {
+/** Imprime el recibo; el cajón solo se abre si entró efectivo en esta venta (nunca al reimprimir). */
+export async function printReceipt(receipt: PosReceipt, opciones: { reimpresion?: boolean } = {}) {
   const lines = [
     receipt.receiptNumber,
     receiptWhen(receipt),
@@ -532,7 +534,7 @@ export async function printReceipt(receipt: PosReceipt) {
     'Gracias por su compra',
   ];
   const payload = buildEscPosReceipt(lines, getOrgName());
-  const serialOk = await printViaSerial(payload);
+  const serialOk = await printViaSerial(payload, abreCajon(receipt, opciones));
   if (!serialOk) printEscPos(payload);
 }
 

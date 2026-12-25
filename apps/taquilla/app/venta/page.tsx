@@ -1632,7 +1632,7 @@ function VentaFlow() {
         keys: 'P',
         label: 'Reimprimir',
         match: (e) => e.key.toLowerCase() === 'p',
-        run: () => receipt && void printReceipt(receipt),
+        run: () => receipt && void printReceipt(receipt, { reimpresion: true }),
       },
       {
         keys: 'Esc',

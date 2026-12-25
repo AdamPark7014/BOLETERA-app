@@ -186,7 +186,7 @@ export default function BuscarPage() {
     }
     try {
       const rec = await fetchReceipt(result.orderId, getTerminalId() || 'terminal');
-      await printReceipt(rec);
+      await printReceipt(rec, { reimpresion: true });
       showToast('Reimprimiendo…');
     } catch (err) {
       showToast(friendlyError(err, 'No se pudo reimprimir.'));

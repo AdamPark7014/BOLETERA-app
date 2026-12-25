@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { FotoEvento, focoCss } from '@/components/inicio/Arte';
+import { FotoEvento, encuadreDe, focoCss } from '@/components/inicio/Arte';
 import { dinero } from '@/lib/inicio/fechas';
 import type { BandaRecinto, Destacado, InicioDatos } from '@/lib/inicio/tipos';
 import { CarteleraTienda } from './CarteleraTienda';
@@ -81,13 +81,20 @@ function nombreDe(d: Destacado): string {
 /** El evento principal sobre el escenario: foto del artista a la derecha, nombre grande, fecha, lugar y compra. */
 function Escenario({ d, varios }: { d: Destacado; varios: boolean }) {
   const foco = focoCss(d.foto, 'web');
-  const vars: Vars = { '--ev-h': d.tono.h, '--fx': foco?.x ?? '50%', '--fy': foco?.y ?? '18%' };
+  // En el teléfono la foto va bajo el encabezado y el buscador: la cara se coloca con el foco de SU variante.
+  const tel = encuadreDe(d.foto, 'phone');
+  const vars: Vars = {
+    '--ev-h': d.tono.h,
+    '--fx': foco?.x ?? '50%',
+    '--fy': foco?.y ?? '18%',
+    ...(tel ? { '--tel-ar': tel.proporcion.toFixed(4), '--tel-fy': tel.fy.toFixed(4) } : {}),
+  };
   const fecha = `${d.fecha.diaSem} ${d.fecha.dia} ${d.fecha.mes} ${d.fecha.anio}`;
   return (
     <section className={styles.esc} style={vars} aria-labelledby="escenario-nombre">
       <LuzEscenario />
       {d.foto.tipo !== 'ninguna' ? (
-        <div className={styles.escFoto}>
+        <div className={styles.escFoto} data-encuadre={tel ? '' : undefined}>
           <FotoEvento
             foto={d.foto}
             prioridad

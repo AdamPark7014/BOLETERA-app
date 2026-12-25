@@ -124,6 +124,20 @@ export function focoCss(foto: Foto, variante: NombreVariante): { x: string; y: s
   return { x: `${Math.round(f.x * 100)}%`, y: `${Math.round(f.y * 100)}%` };
 }
 
+/**
+ * Encuadre de una variante para colocarla a mano (no con `object-position`): proporción alto/ancho del archivo y
+ * altura del punto focal (0 a 1) dentro de él. Con esto la pantalla pone la cara donde no la tapa nada.
+ */
+export function encuadreDe(
+  foto: Foto,
+  variante: NombreVariante
+): { proporcion: number; fy: number } | null {
+  if (foto.tipo !== 'arte') return null;
+  const a = elegir(foto.arte, variante);
+  if (!a || !a.width || !a.height) return null;
+  return { proporcion: a.height / a.width, fy: focoDe(a, foto.arte).y };
+}
+
 /** Ícono 1:1 para las miniaturas; sin arte cae a la imagen de siempre. */
 export function MiniaturaEvento({
   foto,

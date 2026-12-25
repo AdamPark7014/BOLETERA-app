@@ -404,8 +404,20 @@ export function useMapGestures(options: GestureOptions): GestureController {
     el.addEventListener('pointercancel', endPointer);
     el.addEventListener('pointerleave', onPointerLeave);
     if (!optsRef.current.soloToque) el.addEventListener('wheel', onWheel, { passive: false });
+    // Safari de iPhone no siempre respeta `touch-action: none` con dos dedos: hace zoom a la PÁGINA y cancela los
+    // punteros (pointercancel), así que el pellizco nunca llegaba al plano. Se cancela su gesto propio (`gesture*`,
+    // solo WebKit) y el movimiento de dos dedos; los punteros siguen llegando y el plano hace su zoom.
+    const sinZoomDePagina = (e: Event) => {
+      if (optsRef.current.soloToque) return;
+      if (e.type.startsWith('gesture') || ((e as TouchEvent).touches?.length ?? 0) > 1) {
+        if (e.cancelable) e.preventDefault();
+      }
+    };
+    const tactiles = ['touchstart', 'touchmove', 'gesturestart', 'gesturechange', 'gestureend'];
+    for (const t of tactiles) el.addEventListener(t, sinZoomDePagina, { passive: false });
 
     return () => {
+      for (const t of tactiles) el.removeEventListener(t, sinZoomDePagina);
       el.removeEventListener('pointerdown', onPointerDown);
       el.removeEventListener('pointermove', onPointerMove);
       el.removeEventListener('pointerup', endPointer);

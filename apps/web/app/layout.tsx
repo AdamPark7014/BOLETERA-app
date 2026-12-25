@@ -13,6 +13,7 @@ import '@boletera/ui/src/styles/theme.scss';
 import './globals.css';
 import { blackTicketFontVars } from './fonts';
 import { TrackingBootstrap } from '@/lib/tracking';
+import { RegistroErrores } from '@/components/RegistroErrores';
 
 // Next 16 pide el color de la barra del navegador en `viewport`, no en `metadata` (avisaba en cada página).
 export const viewport: Viewport = { themeColor: '#000000' };
@@ -84,6 +85,7 @@ export default async function RootLayout({
         <TenantBrandProvider value={brand}>
           <BlackTicketRoot density="compra" className="app-shell">
             <TrackingBootstrap />
+            <RegistroErrores />
             <div className="app-shell__content">{children}</div>
             <SiteFooter />
           </BlackTicketRoot>

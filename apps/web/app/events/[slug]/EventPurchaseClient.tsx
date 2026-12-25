@@ -25,7 +25,7 @@ import {
 import { HoldErrorNotice } from '@/components/seatmap/HoldErrorNotice';
 import { flatSeats, normalizeSeatMap, resolveOfferForSection } from '@boletera/venue-engine';
 import type { PantallaEscenario, Venue3DViewerProps } from '@boletera/venue-3d';
-import { detectarEntornoVisor, visorRealistaActivo } from '@/lib/tienda/visor';
+import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
 import Link from 'next/link';
 import { formatTicketAmount } from '@boletera/ui';
 import { useCartStore, type CartOfferLine } from '@/lib/cart-store';
@@ -250,7 +250,8 @@ export function EventPurchaseClient({
     const activo = visorRealistaActivo(detectarEntornoVisor());
     setRealista(activo);
     // Galería 24-12-2026: el recinto abre en 3D a pantalla completa donde el equipo puede; si no, el plano.
-    if (activo && hasSeatMap) setView3d(true);
+    // En el teléfono abre el plano (ligero y táctil); el 3D se pide con su botón.
+    if (activo && hasSeatMap && !esTelefonoTactil()) setView3d(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [loading, setLoading] = useState(false);
@@ -332,8 +333,21 @@ export function EventPurchaseClient({
     else setBuyMode((m) => (m === 'ga' ? 'map' : m));
   }, [hasSeatMap, isGaOffer]);
 
-  // La vista desde el asiento usa el mismo visor 3D: se carga al elegir butaca.
-  const want3d = view3d || (buyMode === 'map' && selected.length > 0);
+  // La vista desde el asiento usa el mismo visor 3D: se carga al elegir butaca. En el teléfono, solo si se pide:
+  // cargar el 3D completo con el primer toque dejaba a Safari de iPhone sin memoria a media compra.
+  const [telefono, setTelefono] = useState(false);
+  const [vistaPedida, setVistaPedida] = useState(false);
+  useEffect(() => setTelefono(esTelefonoTactil()), []);
+  const vistaAsiento = !telefono || vistaPedida;
+  /** Safari de iPhone le quitó la GPU al 3D (memoria): de vuelta al plano, con los asientos elegidos y un aviso. */
+  const sinMemoria3d = useCallback(() => {
+    setView3d(false);
+    setVistaPedida(false);
+    setViewer3dError(
+      'El 3D no cupo en la memoria de este teléfono. Seguimos en el plano y tus asientos siguen elegidos.'
+    );
+  }, []);
+  const want3d = view3d || (buyMode === 'map' && selected.length > 0 && vistaAsiento);
 
   useEffect(() => {
     if (!want3d || Venue3DViewer || viewer3dError) return;
@@ -1109,6 +1123,8 @@ export function EventPurchaseClient({
               mode="orbit"
               categoria={categoria}
               realista={realista}
+              ligero={telefono}
+              onSinMemoria={sinMemoria3d}
               pantalla={pantalla}
               height={inmAlto ?? (estrecho ? 400 : 560)}
               currency={currency}
@@ -1601,7 +1617,14 @@ export function EventPurchaseClient({
             <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>
               Plano
             </button>
-            <button type="button" aria-pressed={view3d} onClick={() => setView3d(true)}>
+            <button
+              type="button"
+              aria-pressed={view3d}
+              onClick={() => {
+                setViewer3dError(null);
+                setView3d(true);
+              }}
+            >
               3D
             </button>
           </div>
@@ -1752,7 +1775,14 @@ export function EventPurchaseClient({
                 <button type="button" aria-pressed={!view3d} onClick={() => setView3d(false)}>
                   Plano
                 </button>
-                <button type="button" aria-pressed={view3d} onClick={() => setView3d(true)}>
+                <button
+                  type="button"
+                  aria-pressed={view3d}
+                  onClick={() => {
+                    setViewer3dError(null);
+                    setView3d(true);
+                  }}
+                >
                   <Icono nombre="cubo3d" tam={18} />
                   3D
                 </button>
@@ -1804,13 +1834,21 @@ export function EventPurchaseClient({
 
         <aside className={l.lado} aria-label="Tu selección">
           {conMapa && buyMode === 'map' ? (
-            showSeatView ? (
+            showSeatView && !vistaAsiento ? (
+              <button type="button" className={l.vistaVacia} onClick={() => setVistaPedida(true)}>
+                <Icono nombre="ojo" tam={28} />
+                Ver el escenario desde{' '}
+                {selectedInfo[selectedInfo.length - 1]?.label ?? 'tu asiento'}
+              </button>
+            ) : showSeatView ? (
               <figure className={l.vista}>
                 {Venue3DViewer ? (
                   <Venue3DViewer
                     mode="seat"
                     categoria={categoria}
                     realista={realista}
+                    ligero={telefono}
+                    onSinMemoria={sinMemoria3d}
                     pantalla={pantalla}
                     chrome={false}
                     height={estrecho ? 220 : 260}

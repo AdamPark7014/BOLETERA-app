@@ -363,7 +363,7 @@ export function LugaresOcupados({
     <Tarjeta
       titulo="Lugares ocupados"
       className={`${s.crece} ${s.o4}`}
-      enlace={puedeAbrir ? { href: `/events/${evento.id}`, texto: 'Abrir plano' } : null}
+      enlace={puedeAbrir ? { href: `/events/${evento.id}?seccion=apartados`, texto: 'Abrir plano' } : null}
     >
       <p className={s.sub}>{sub}</p>
       <div className={s.mapa}>

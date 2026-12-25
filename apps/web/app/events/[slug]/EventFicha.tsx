@@ -31,6 +31,7 @@ import { Flecha, LuzEscenario } from '@/components/tienda/PortadaTienda';
 import { renderRecinto } from '@/components/tienda/recintos';
 import { partirTitulo as partirConGira } from '@/lib/inicio/datos';
 import f from './ficha.module.scss';
+import { esTelefonoTactil } from '@/lib/tienda/visor';
 
 export type OfertaFicha = {
   id: string;
@@ -609,7 +610,8 @@ export function EventFicha(p: EventFichaProps) {
                       <button
                         type="button"
                         className={`${s6.btn} ${s6.oro} ${s6.gr}`}
-                        onClick={() => onComprar(null, Boolean(render3d))}
+                        // En el teléfono «plano» es el plano 2D; el 3D (ligero) se pide con su botón.
+                        onClick={() => onComprar(null, Boolean(render3d) && !esTelefonoTactil())}
                       >
                         Elegir en el plano
                         <Flecha />

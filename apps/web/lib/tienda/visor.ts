@@ -16,6 +16,18 @@ export type EntornoVisor = {
   ahorroDeDatos?: boolean;
 };
 
+/**
+ * Teléfono táctil (dedo y pantalla angosta). Ahí el recinto abre en el PLANO y el 3D se pide con su botón: Safari de
+ * iPhone no dice cuánta memoria tiene y abrir el 3D completo de entrada dejaba la página en blanco o la recargaba.
+ */
+export function esTelefonoTactil(): boolean {
+  try {
+    return window.matchMedia('(pointer: coarse) and (max-width: 760px)').matches;
+  } catch {
+    return false;
+  }
+}
+
 export function visorRealistaActivo(e: EntornoVisor): boolean {
   if (e.interruptor === '0') return false;
   if (!e.tieneWebgl) return false;
@@ -30,7 +42,10 @@ export function detectarEntornoVisor(): EntornoVisor {
   let tieneWebgl = false;
   try {
     const canvas = document.createElement('canvas');
-    tieneWebgl = Boolean(canvas.getContext('webgl2') ?? canvas.getContext('webgl'));
+    const gl = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as WebGLRenderingContext | null;
+    tieneWebgl = Boolean(gl);
+    // La prueba no se queda con un contexto: Safari de iPhone admite pocos y el visor necesita el suyo.
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch {
     tieneWebgl = false;
   }

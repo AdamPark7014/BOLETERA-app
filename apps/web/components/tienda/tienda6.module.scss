@@ -993,6 +993,30 @@
     }
   }
 
+  // Con el foco de la variante del teléfono la foto se coloca a mano: la cara cae en el 34 % del cuadro, bajo el
+  // encabezado y el buscador (60 px) y sobre el nombre. Si a la foto le falta aire arriba, baja y el escenario negro
+  // llena el hueco; nunca se agranda (ancho = el del cuadro, alto por su proporción).
+  .escFoto[data-encuadre] {
+    container-type: inline-size;
+    --caja: 62svh;
+    --alto: calc(100cqw * var(--tel-ar));
+
+    img {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: var(--alto);
+      object-fit: cover;
+      top: clamp(
+        calc(var(--caja) - var(--alto)),
+        calc(var(--caja) * 0.34 - var(--tel-fy) * var(--alto)),
+        calc(var(--caja) * 0.3)
+      );
+      // El borde de arriba de la foto se funde con el escenario cuando baja.
+      mask-image: linear-gradient(180deg, transparent 0, #000 9%);
+    }
+  }
+
   .esc::before {
     background:
       linear-gradient(0deg, #040405 38%, rgba(4, 4, 5, 0) 62%),

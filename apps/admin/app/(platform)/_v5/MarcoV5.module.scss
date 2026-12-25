@@ -814,14 +814,20 @@
       transform: scale(0.95);
     }
   }
+  // En el teléfono el buscador vive arriba, fuera de la vista, para que el botón le pase el foco dentro del mismo toque
+  // (Safari no abre el teclado de otro modo); se ve solo abierto.
   .cmdk {
-    display: none;
+    position: fixed;
+    inset: 8px 12px auto 12px;
+    z-index: 90;
+    max-width: none;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-140%);
     &[data-abierto='true'] {
-      display: flex;
-      position: fixed;
-      inset: 8px 12px auto 12px;
-      z-index: 90;
-      max-width: none;
+      opacity: 1;
+      pointer-events: auto;
+      transform: none;
       box-shadow: var(--v4-sh-3);
     }
   }

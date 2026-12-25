@@ -208,7 +208,7 @@ export default function WillcallPage() {
 
   async function reprint(orderId: string) {
     const rec = await fetchReceipt(orderId, getTerminalId() || 'terminal');
-    await printReceipt(rec);
+    await printReceipt(rec, { reimpresion: true });
   }
 
   return (

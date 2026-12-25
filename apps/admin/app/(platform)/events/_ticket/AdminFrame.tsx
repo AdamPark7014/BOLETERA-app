@@ -34,6 +34,7 @@ import { NoAccess } from './NoAccess';
 import { NotificationBell } from './NotificationBell';
 import { useGlobalSearch, type SearchHit } from './useGlobalSearch';
 import styles from './frame.module.scss';
+import { bloquearScroll } from '@/lib/bloqueo-scroll';
 
 type FrameValue = {
   query: string;
@@ -179,11 +180,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
   // Con el menú abierto en el teléfono, la página de atrás no se desplaza; al cambiar de pantalla se cierra.
   useEffect(() => {
     if (!menuOpen) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prev;
-    };
+    return bloquearScroll();
   }, [menuOpen]);
   useEffect(() => {
     setMenuOpen(false);

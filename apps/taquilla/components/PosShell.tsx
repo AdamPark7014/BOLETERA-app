@@ -236,7 +236,7 @@ export function PosShell({
         keys: 'F7',
         run: () => {
           const receipt = getLastReceipt();
-          if (receipt) void printReceipt(receipt);
+          if (receipt) void printReceipt(receipt, { reimpresion: true });
         },
       },
       { label: 'Entregar', keys: 'F4', run: () => router.push('/willcall') },
@@ -303,7 +303,7 @@ export function PosShell({
         hidden: true,
         run: () => {
           const receipt = getLastReceipt();
-          if (receipt) void printReceipt(receipt);
+          if (receipt) void printReceipt(receipt, { reimpresion: true });
         },
       },
       {

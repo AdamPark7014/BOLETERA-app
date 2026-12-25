@@ -1,0 +1,166 @@
+name: Táctil (iPhone, WebKit)
+
+# Pruebas en WebKit con medidas y dedo de iPhone de lo que ya falló en un teléfono de verdad: el plano de asientos,
+# el desplazamiento y el menú del panel, y la cara de la foto de la portada. Ver e2e/tactil/.
+# Todo es desechable: base vacía, datos de prueba y una cuenta con correo y contraseña que se inventan en el job.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'apps/admin/**'
+      - 'packages/venue-3d/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tactil-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tactil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          # Base de un solo uso dentro del runner: sin contraseña que guardar en ningún lado.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: boletera
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres@localhost:5432/boletera?schema=public
+      REDIS_URL: redis://localhost:6379
+      API_URL: http://127.0.0.1:4000/api/v1
+      WEB_URL: http://localhost:3040
+      ADMIN_URL: http://localhost:3001
+      # Next los fija al compilar.
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:4000/api/v1
+      NEXT_PUBLIC_ADMIN_API_URL: http://127.0.0.1:4000/api/v1
+      API_INTERNAL_URL: http://127.0.0.1:4000/api/v1
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm db:generate
+
+      - name: Aplicar migraciones
+        run: pnpm --filter @boletera/database exec prisma migrate deploy
+
+      - name: Compilar paquetes y API
+        run: |
+          pnpm exec turbo run build --filter='./packages/*'
+          pnpm --filter @boletera/api run build
+
+      - name: Inventar la cuenta y los secretos de este job
+        run: |
+          poner() {
+            echo "::add-mask::$2"
+            echo "$1=$2" >> "$GITHUB_ENV"
+          }
+          poner JWT_SECRET "$(openssl rand -hex 32)"
+          poner TICKET_QR_SECRET "$(openssl rand -hex 32)"
+          poner INTERNAL_API_SECRET "$(openssl rand -hex 32)"
+          poner TACTIL_PASSWORD "$(openssl rand -hex 24)"
+          poner TACTIL_EMAIL "tactil-$(openssl rand -hex 6)@example.com"
+          mkdir -p "$RUNNER_TEMP/tactil/registros" "$RUNNER_TEMP/arte"
+          echo "ART_DIR=$RUNNER_TEMP/arte" >> "$GITHUB_ENV"
+
+      - name: Datos de prueba
+        working-directory: packages/database
+        run: node --import tsx ../../scripts/ci/tactil/fixture.ts
+
+      - name: Arrancar la API
+        working-directory: apps/api
+        env:
+          NODE_ENV: development
+          API_HOST: 127.0.0.1
+          API_PORT: '4000'
+          # Todas las pruebas salen de la misma dirección: el límite normal las frenaría.
+          THROTTLE_LIMIT: '100000'
+          THROTTLE_BURST_LIMIT: '10000'
+        run: |
+          nohup node dist/main.js > "$RUNNER_TEMP/tactil/registros/api.log" 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null "$API_URL/health" && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/tactil/registros/api.log"
+          exit 1
+
+      - name: Compilar tienda y panel
+        run: |
+          pnpm --filter @boletera/web run build
+          pnpm --filter @boletera/admin run build
+
+      - name: Arrancar tienda y panel
+        run: |
+          nohup pnpm --filter @boletera/web run start > "$RUNNER_TEMP/tactil/registros/web.log" 2>&1 &
+          nohup pnpm --filter @boletera/admin run start > "$RUNNER_TEMP/tactil/registros/admin.log" 2>&1 &
+          for url in "$WEB_URL/" "$ADMIN_URL/login"; do
+            listo=''
+            for i in $(seq 1 60); do
+              if curl -fsS -o /dev/null "$url"; then listo=1; break; fi
+              sleep 2
+            done
+            if [ -z "$listo" ]; then
+              cat "$RUNNER_TEMP/tactil/registros/web.log" "$RUNNER_TEMP/tactil/registros/admin.log"
+              exit 1
+            fi
+          done
+
+      - name: Sesión del panel
+        run: |
+          # Fuera de la carpeta que se sube como artefacto: lleva el token.
+          echo "TACTIL_SESION=$RUNNER_TEMP/sesion-tactil.json" >> "$GITHUB_ENV"
+          TACTIL_SESION="$RUNNER_TEMP/sesion-tactil.json" node scripts/ci/tactil/sesion.mjs
+
+      - name: Instalar WebKit
+        run: pnpm exec playwright install --with-deps webkit
+
+      - name: Pruebas táctiles
+        env:
+          TACTIL_EXIGIR: '1'
+          TACTIL_SALIDA: ${{ runner.temp }}/tactil/capturas
+        run: pnpm exec playwright test -c e2e/tactil/playwright.config.ts --trace off
+
+      - name: Subir capturas y registros
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tactil-fallas
+          path: ${{ runner.temp }}/tactil
+          if-no-files-found: ignore
+          retention-days: 7

@@ -461,6 +461,15 @@
   font: 600 14px / 1 var(--tv-f-u);
 }
 
+button.vistaVacia {
+  width: 100%;
+  min-height: 56px;
+  font: inherit;
+  text-align: left;
+  color: var(--tv-t1);
+  cursor: pointer;
+}
+
 .vistaVacia {
   display: flex;
   align-items: center;

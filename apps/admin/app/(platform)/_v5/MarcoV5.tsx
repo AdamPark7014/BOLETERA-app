@@ -21,6 +21,7 @@ import { ETIQUETA_BARRA, moduloDeSeccion } from './modulos';
 import { useNombreOrganizacion } from './useOrganizacion';
 import { useTemaV5, type TemaV5 } from './useTemaV5';
 import s from './MarcoV5.module.scss';
+import { bloquearScroll } from '@/lib/bloqueo-scroll';
 
 export type HitV5 = {
   key: string;
@@ -236,11 +237,7 @@ export function MarcoV5(p: MarcoV5Props) {
   // Con la hoja del menú abierta en el teléfono, la página de atrás no se desplaza.
   useEffect(() => {
     if (!p.menuOpen) return;
-    const antes = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = antes;
-    };
+    return bloquearScroll();
   }, [p.menuOpen]);
 
   const grupos = (['Pantallas', 'Eventos', 'Órdenes'] as const)
@@ -380,8 +377,11 @@ export function MarcoV5(p: MarcoV5Props) {
               aria-label="Buscar"
               aria-expanded={buscaMovil}
               onClick={() => {
+                // Safari de iPhone solo abre el teclado si el foco llega dentro del mismo toque: con un setTimeout el
+                // campo quedaba abierto encima de la barra, sin foco, y nunca se cerraba. El campo ya está en la
+                // página (oculto arriba), así que el foco entra de inmediato.
                 setBuscaMovil(true);
-                window.setTimeout(() => p.searchRef.current?.focus(), 0);
+                p.searchRef.current?.focus();
               }}
             >
               <V4Icon name="magnifying-glass" size={20} />
@@ -403,7 +403,10 @@ export function MarcoV5(p: MarcoV5Props) {
                 placeholder="Busca un evento, una orden o una pantalla"
                 value={p.query}
                 autoComplete="off"
-                onFocus={() => p.onSearchOpen(true)}
+                onFocus={() => {
+                  setBuscaMovil(true);
+                  p.onSearchOpen(true);
+                }}
                 onBlur={() =>
                   window.setTimeout(() => {
                     p.onSearchOpen(false);
@@ -418,6 +421,8 @@ export function MarcoV5(p: MarcoV5Props) {
                   if (e.key === 'Enter') {
                     e.preventDefault();
                     p.onEnter();
+                  } else if (e.key === 'Escape') {
+                    e.currentTarget.blur();
                   }
                 }}
               />

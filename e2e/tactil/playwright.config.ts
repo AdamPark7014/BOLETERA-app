@@ -1,0 +1,65 @@
+/**
+ * Pruebas táctiles en WebKit (iPhone): vuelven en rojo los bugs que el dueño encontró en su teléfono.
+ *
+ * No levanta servidores: usa los que ya estén arriba (en CI los arranca `.github/workflows/tactil.yml`).
+ *
+ *   WEB_URL, ADMIN_URL, API_URL   tienda, panel y API (por omisión :3040, :3001 y :4055/api/v1)
+ *   TACTIL_SESION                 sesión del panel: JSON [{name,value}] o la ruta de un archivo con ese JSON
+ *   TACTIL_EVENTO                 (opcional) slug de un evento con plano
+ *   TACTIL_EVENTO_RENDER          (opcional) slug de un evento de un recinto con vista 3D ya renderizada
+ *   TACTIL_EXIGIR=1               lo que en local se salta por falta de datos aquí falla (así corre CI)
+ *   TACTIL_WEBKIT                 (opcional) ejecutable de WebKit cuando el que pide Playwright no está instalado
+ *   TACTIL_SALIDA                 (opcional) carpeta de capturas de lo que falle (por omisión, la temporal)
+ *
+ * Uso: pnpm exec playwright test -c e2e/tactil/playwright.config.ts --trace off
+ */
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { defineConfig, devices } from '@playwright/test';
+
+// Motor WebKit, dedo (`hasTouch`), `isMobile` y la identidad de un iPhone; el tamaño lo pone cada proyecto.
+const iphone = devices['iPhone 14'];
+const ejecutable = process.env.TACTIL_WEBKIT;
+
+export default defineConfig({
+  testDir: '.',
+  outputDir: process.env.TACTIL_SALIDA || join(tmpdir(), 'tactil-resultados'),
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: Boolean(process.env.CI),
+  retries: process.env.CI ? 1 : 0,
+  timeout: 180_000,
+  expect: { timeout: 30_000 },
+  reporter: [['list']],
+  use: {
+    // Sin trazas: guardarían la sesión del panel.
+    trace: 'off',
+    screenshot: 'only-on-failure',
+    actionTimeout: 30_000,
+    // En `next dev` la primera visita compila la página.
+    navigationTimeout: 120_000,
+    launchOptions: ejecutable ? { executablePath: ejecutable } : {},
+  },
+  projects: [
+    {
+      name: 'tienda-440x956',
+      testMatch: /tienda-plano\.spec\.ts/,
+      use: { ...iphone, viewport: { width: 440, height: 956 } },
+    },
+    {
+      name: 'tienda-390x844',
+      testMatch: /tienda-plano\.spec\.ts/,
+      use: { ...iphone, viewport: { width: 390, height: 844 } },
+    },
+    {
+      name: 'panel-390x664',
+      testMatch: /panel\.spec\.ts/,
+      use: { ...iphone, viewport: { width: 390, height: 664 } },
+    },
+    {
+      name: 'portada-440x956',
+      testMatch: /portada\.spec\.ts/,
+      use: { ...iphone, viewport: { width: 440, height: 956 } },
+    },
+  ],
+});
