@@ -1,0 +1,23 @@
+# Black Ticket para Windows
+
+Dos programas con el mismo código: **Taquilla** y **Administración** (`src/perfiles.js`). Cada uno abre su sitio publicado,
+así que las mejoras de la web llegan sin reinstalar. El programa solo se actualiza cuando cambia lo que hay en esta carpeta.
+
+Vive fuera del workspace de pnpm, con su propio `package-lock.json`: no toca el lock ni las versiones de las webs.
+
+- `npm ci && npx install-electron`: instala y baja Electron.
+- `npm test`: reglas, recibo e impresora. `npm run test:ventana`: abre el programa contra un sitio de mentira local.
+- `npm run taquilla`: abre el sitio publicado. Con `BT_URL=http://localhost:3002/` abre la taquilla local.
+
+## Impresión
+
+La taquilla web escribe el recibo en `window.__boleteraPort` (`apps/taquilla/lib/thermal.ts`). `src/preload.js` pone ahí la
+impresora elegida; `src/recibo.js` pasa el texto a la página 858 y `src/impresora.js` manda los bytes a la cola de Windows.
+Si cambia ese nombre o `buildDrawerKick` en la web, hay que cambiarlo aquí también.
+
+El cajón: hoy la web manda el pulso en todas las ventas, también con tarjeta. El programa puede quitarlo siempre o nunca;
+para abrirlo solo con efectivo hay que cambiar `printReceipt` en la web.
+
+## Contraseñas
+
+La del sitio y la de la cuenta se escriben dentro de la ventana. No hay ninguna en el código ni en el instalador.

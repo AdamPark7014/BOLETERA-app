@@ -1,0 +1,21 @@
+{
+  "name": "black-ticket-escritorio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Black Ticket Taquilla y Black Ticket Administración para Windows",
+  "author": "Black Ticket",
+  "main": "src/main.js",
+  "scripts": {
+    "taquilla": "electron . --perfil=taquilla",
+    "administracion": "electron . --perfil=administracion",
+    "test": "node --test pruebas/*.test.js",
+    "test:ventana": "node --test pruebas/ventana.e2e.js"
+  },
+  "dependencies": {
+    "koffi": "3.5.1"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "playwright-core": "1.60.0"
+  }
+}
