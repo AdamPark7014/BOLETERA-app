@@ -992,4 +992,162 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     ).resolves.toMatchObject({ released: 1 });
     expect(await estado(s)).toEqual({ hold: 'RELEASED', boleto: 'AVAILABLE' });
   });
+
+  /** La caja completa: turno de `caja-1` con el apartado de la semilla y órdenes de verdad. */
+  async function cajaConOrdenes(s: Seed) {
+    const terminal = await prisma.posTerminal.create({
+      data: { organizationId: s.org.id, name: 'Caja 1', locationName: 'Puerta' },
+    });
+    const turno = await prisma.posCashierSession.create({
+      data: { terminalId: terminal.id, cashierId: 'caja-1' },
+    });
+    await prisma.seatHold.update({ where: { id: s.hold.id }, data: { sessionId: turno.id } });
+    const caja = new TaquillaPosService(prisma as never, inventory(), orders().service as never);
+    /** La venta como la deja la cola de la caja: butacas o cantidad. */
+    const sinRed = (pedido: Record<string, unknown>) =>
+      caja.syncOfflineTransactions(
+        terminal.id,
+        [
+          {
+            sessionId: turno.id,
+            clientSaleId: `sin-red-${s.event.id}`,
+            checkoutData: {
+              eventId: s.event.id,
+              offerId: s.offer.id,
+              paymentMethod: 'CASH',
+              ...pedido,
+            },
+          },
+        ] as never,
+        s.org.id,
+        'caja-1'
+      );
+    return { caja, terminal, turno, sinRed };
+  }
+  const boletoDe = async (s: Seed, seatId: string) =>
+    (await prisma.ticket.findFirstOrThrow({ where: { eventId: s.event.id, seatId } })).status;
+
+  it('venta sin red con sus lugares aún apartados por esta caja: al sincronizar queda registrada', async () => {
+    const s = await seed();
+    const { sinRed } = await cajaConOrdenes(s);
+    await expect(sinRed({ seatIds: [s.seat.id] })).resolves.toMatchObject({ synced: 1, failed: 0 });
+    expect(await vivos([s.hold.id])).toBe(0);
+    expect(await boletoDe(s, s.seat.id)).toBe('SOLD');
+    const [anotado] = await prisma.auditEvent.findMany({
+      where: { organizationId: s.org.id, action: 'POS_HOLDS_RELEASE' },
+    });
+    expect(anotado).toMatchObject({
+      userId: 'caja-1',
+      metadata: { holdIds: [s.hold.id], reason: 'Venta sin red: se vuelven a apartar' },
+    });
+  });
+
+  it('venta sin red por cantidad: suelta solo tantos apartados suyos como lleva, los más viejos', async () => {
+    const s = await seed();
+    const general = await prisma.offer.create({
+      data: {
+        eventId: s.event.id,
+        name: 'General',
+        zone: 'GENERAL',
+        basePrice: '100.00',
+        totalQuantity: 2,
+        remainingQuantity: 2,
+        startDate: s.offer.startDate,
+        endDate: s.offer.endDate,
+      },
+    });
+    const { sinRed, turno } = await cajaConOrdenes(s);
+    for (const n of [1, 2]) {
+      await prisma.ticket.create({
+        data: {
+          eventId: s.event.id,
+          offerId: general.id,
+          code: `${s.event.id}-g${n}`,
+          status: 'HELD',
+        },
+      });
+    }
+    const apartar = (hace: number) =>
+      prisma.seatHold.create({
+        data: {
+          eventId: s.event.id,
+          offerId: general.id,
+          channel: SalesChannel.TAQUILLA,
+          cashierId: 'caja-1',
+          sessionId: turno.id,
+          createdAt: new Date(Date.now() - hace),
+          expiresAt: s.hold.expiresAt,
+        },
+      });
+    const delaVenta = await apartar(60_000);
+    const enCurso = await apartar(1_000);
+    await expect(sinRed({ offerId: general.id, quantity: 1 })).resolves.toMatchObject({
+      synced: 1,
+      failed: 0,
+    });
+    expect(await vivos([delaVenta.id])).toBe(0);
+    expect(await vivos([enCurso.id, s.hold.id])).toBe(2);
+  });
+
+  it('venta sin red: nunca suelta lo de otra caja ni lo que se está pagando', async () => {
+    const s = await seed();
+    const ajeno = await apartarLibre(s, 'caja-2');
+    const { sinRed } = await cajaConOrdenes(s);
+    await expect(sinRed({ seatIds: [s.libre.id] })).resolves.toMatchObject({
+      synced: 0,
+      failed: 1,
+    });
+    expect(await vivos([ajeno.id])).toBe(1);
+
+    await buy(orders().service, s, `paga-sin-red-${seq}`);
+    await expect(sinRed({ seatIds: [s.seat.id] })).resolves.toMatchObject({ synced: 0, failed: 1 });
+    expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
+  });
+
+  it('venta sin red de una cola vieja con apartados vencidos: se ignoran y se aparta de nuevo', async () => {
+    const s = await seed();
+    const { sinRed } = await cajaConOrdenes(s);
+    await inventory().releaseHold(s.hold.id);
+    await expect(sinRed({ seatIds: [s.seat.id], holdIds: [s.hold.id] })).resolves.toMatchObject({
+      synced: 1,
+      failed: 0,
+    });
+    expect(await boletoDe(s, s.seat.id)).toBe('SOLD');
+  });
+
+  it('no se vende con apartados si la venta no dice cuántos lugares son, ni con uno repetido', async () => {
+    const s = await seed();
+    const { vender, createOrder } = await cobroDeCaja(s);
+    await expect(vender({ holdIds: [s.hold.id] })).rejects.toMatchObject({
+      ...NO_SON,
+      response: { code: 'HOLDS_MISMATCH', message: expect.stringContaining('cuántos lugares') },
+    });
+    await expect(vender({ holdIds: [s.hold.id, s.hold.id], quantity: 2 })).rejects.toMatchObject({
+      ...NO_SON,
+      response: { code: 'HOLDS_MISMATCH', message: expect.stringContaining('repite') },
+    });
+    expect(createOrder).not.toHaveBeenCalled();
+    expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
+  });
+
+  it('con los lugares apartados que sí son los de la venta, la butaca se vende', async () => {
+    const s = await seed();
+    const { caja, terminal, turno } = await cajaConOrdenes(s);
+    await expect(
+      caja.quickCheckout(
+        terminal.id,
+        turno.id,
+        {
+          eventId: s.event.id,
+          offerId: s.offer.id,
+          paymentMethod: 'CASH',
+          holdIds: [s.hold.id],
+          seatIds: [s.seat.id],
+        },
+        s.org.id,
+        { actorId: 'caja-1' }
+      )
+    ).resolves.toMatchObject({ quantity: 1 });
+    expect(await estado(s)).toEqual({ hold: 'CONVERTED', boleto: 'SOLD' });
+  });
 });

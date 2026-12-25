@@ -24,6 +24,7 @@ describe('TaquillaPosService.syncOfflineTransactions · ventas que no salieron',
         update: jest.fn().mockResolvedValue({}),
       },
       order: { findUnique: findOrder },
+      posCashierSession: { findUnique: jest.fn().mockResolvedValue(null) },
     };
     const service = new TaquillaPosService(prisma as never, {} as never, {} as never);
     return { service, prisma };

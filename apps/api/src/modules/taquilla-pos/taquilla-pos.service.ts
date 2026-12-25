@@ -27,7 +27,7 @@ import {
   saleReviewDecision,
 } from './checkout-replay';
 import { REAL_EVENT, assertNotSample } from '../../common/sample-event';
-import { puedeCobrarEste } from '../../common/seat-paying';
+import { apartadosPagando, puedeCobrarEste } from '../../common/seat-paying';
 import { devolucionDe } from '../../common/devolucion';
 
 /**
@@ -490,6 +490,14 @@ export class TaquillaPosService {
     let holds: { holds: { id: string }[]; expiresAt: Date };
     try {
       if (data.holdIds?.length) {
+        const noSeVende = (que: string) =>
+          new BadRequestException({
+            code: 'HOLDS_MISMATCH',
+            message: `${que}. No se hizo la venta: quita los lugares y vuelve a apartarlos.`,
+          });
+        if (new Set(data.holdIds).size !== data.holdIds.length) {
+          throw noSeVende('La venta repite un lugar apartado');
+        }
         const existing = await this.prisma.seatHold.findMany({
           where: { id: { in: data.holdIds }, status: 'ACTIVE' },
         });
@@ -510,18 +518,14 @@ export class TaquillaPosService {
         const butacas = new Set(existing.map((h) => h.seatId));
         const pedidas = [...new Set(data.seatIds ?? [])];
         const cantidad = pedidas.length || (data.quantity == null ? null : Number(data.quantity));
-        if (
-          deOtro ||
-          (cantidad != null && cantidad !== existing.length) ||
-          pedidas.some((id) => !butacas.has(id))
-        ) {
-          const que = deOtro
-            ? 'Los lugares apartados son de otra zona o de otra función'
-            : `Los lugares apartados (${existing.length}) no son los de la venta (${cantidad ?? existing.length})`;
-          throw new BadRequestException({
-            code: 'HOLDS_MISMATCH',
-            message: `${que}. No se hizo la venta: quita los lugares y vuelve a apartarlos.`,
-          });
+        if (deOtro || cantidad !== existing.length || pedidas.some((id) => !butacas.has(id))) {
+          throw noSeVende(
+            deOtro
+              ? 'Los lugares apartados son de otra zona o de otra función'
+              : cantidad == null
+                ? 'La venta no dice cuántos lugares son'
+                : `Los lugares apartados (${existing.length}) no son los de la venta (${cantidad})`
+          );
         }
         holds = { holds: existing, expiresAt: existing[0]?.expiresAt ?? new Date() };
       } else if (data.seatIds?.length) {
@@ -1236,6 +1240,68 @@ export class TaquillaPosService {
     return { mode: 'OFFLINE', status: 'QUEUED' };
   }
 
+  /**
+   * Una venta hecha sin red no alcanzó a soltar sus lugares: siguen apartados a nombre de la caja y el apartado nuevo
+   * respondía «lugar ocupado», con el efectivo ya cobrado. Antes de apartar se sueltan los VIVOS de ese mismo cajero y
+   * turno sobre lo que se vende; nunca los de otro ni los que se están pagando.
+   */
+  private async soltarLoDeLaVenta(
+    terminal: { id: string; organizationId: string },
+    sessionId: string,
+    venta: { eventId: string; offerId: string; seatIds?: string[]; quantity?: number },
+    actorId?: string
+  ) {
+    const turno = await this.prisma.posCashierSession.findUnique({
+      where: { id: String(sessionId ?? '') },
+      select: { terminalId: true, cashierId: true },
+    });
+    // Si el cobro la va a rechazar (turno de otra terminal o de otra persona), no se toca nada.
+    if (!turno || turno.terminalId !== terminal.id) return;
+    if (actorId && turno.cashierId !== actorId) return;
+
+    const butacas = venta.seatIds ?? [];
+    const mios = await this.prisma.seatHold.findMany({
+      where: {
+        status: 'ACTIVE',
+        cashierId: turno.cashierId,
+        sessionId,
+        eventId: venta.eventId,
+        ...(butacas.length
+          ? { seatId: { in: butacas } }
+          : { offerId: venta.offerId, seatId: null }),
+      },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+    });
+    if (!mios.length) return;
+    const pagando = new Set(
+      (
+        await apartadosPagando(
+          this.prisma,
+          mios.map((h) => h.id)
+        )
+      ).map((h) => h.id)
+    );
+    const libres = mios.map((h) => h.id).filter((id) => !pagando.has(id));
+    // Por cantidad, solo tantos como lleva la venta, los más viejos: los de una venta nueva en curso se quedan.
+    const soltar = butacas.length ? libres : libres.slice(0, Number(venta.quantity) || 1);
+    if (!soltar.length) return;
+    await this.inventory.releaseHoldsAsStaff(
+      soltar,
+      {
+        staff: true,
+        staffRole: 'TAQUILLA',
+        staffOrganizationId: terminal.organizationId,
+        userId: turno.cashierId,
+      },
+      {
+        organizationId: terminal.organizationId,
+        soloDeLaVenta: { cashierId: turno.cashierId, sessionIds: [sessionId] },
+        bitacora: { action: 'POS_HOLDS_RELEASE', reason: 'Venta sin red: se vuelven a apartar' },
+      }
+    );
+  }
+
   async syncOfflineTransactions(
     terminalId: string,
     transactions: Array<{ checkoutData: unknown; sessionId: string; clientSaleId?: string }>,
@@ -1304,11 +1370,16 @@ export class TaquillaPosService {
           }
           continue;
         }
+        // Las colas viejas traen apartados ya vencidos («Some holds expired» con el efectivo cobrado): se aparta de nuevo
+        // por butacas o cantidad. Sin ninguna de las dos se deja como vino, para que el cobro la rechace.
+        const { holdIds: _viejos, ...sinApartados } = data as typeof data & { holdIds?: string[] };
+        const venta = data.seatIds?.length || data.quantity != null ? sinApartados : data;
+        await this.soltarLoDeLaVenta(terminal, txn.sessionId, venta, actorId);
         await this.quickCheckout(
           terminalId,
           txn.sessionId,
           {
-            ...data,
+            ...venta,
             clientSaleId,
           },
           organizationId,

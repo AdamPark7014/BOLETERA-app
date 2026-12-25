@@ -19,17 +19,15 @@ describe('TaquillaPosService.quickCheckout · de quién es el apartado', () => {
       },
       event: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org' }) },
       seatHold: {
-        findMany: jest
-          .fn()
-          .mockResolvedValue([
-            {
-              id: 'h1',
-              eventId: 'ev',
-              offerId: 'of',
-              expiresAt: new Date(Date.now() + 60_000),
-              ...hold,
-            },
-          ]),
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'h1',
+            eventId: 'ev',
+            offerId: 'of',
+            expiresAt: new Date(Date.now() + 60_000),
+            ...hold,
+          },
+        ]),
       },
       order: { update: jest.fn().mockResolvedValue({}) },
     };
@@ -52,7 +50,7 @@ describe('TaquillaPosService.quickCheckout · de quién es el apartado', () => {
       service.quickCheckout(
         'term',
         'turno',
-        { eventId: 'ev', offerId: 'of', holdIds: ['h1'], paymentMethod: 'CASH' },
+        { eventId: 'ev', offerId: 'of', holdIds: ['h1'], quantity: 1, paymentMethod: 'CASH' },
         'org',
         { actorId: 'c1' }
       );
