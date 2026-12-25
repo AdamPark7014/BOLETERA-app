@@ -3,6 +3,27 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026 22:30 UTC · claude-code · Publicado fc7a2d6b (servidor y apps a prueba interna)
+
+- **Adam** eligió en tarjetas «Sí, copia y libera» (21:56 UTC) y «Sí, publica y sube» (22:05 UTC).
+- **Espacio del servidor:** de 95 % a 89 %. Se quitaron 4 imágenes viejas de ExperienceBT (7 etiquetas, sin -f) con copia
+  verificada en la laptop (`C:\dev\datos\respaldo-imagenes\ebt-*.tar.gz`, sha256 y capas comprobadas), más caché de apt y
+  journal a 50 MB. NEXARA `/api/health` volvió a 200.
+- **Apps a prueba interna (no al público):** iOS 1.1.0 (12) procesada en TestFlight; Android 1.1.0 (16) lanzada en la prueba
+  interna de Play (solo ese canal). Armadas desde main: el código de apps es igual al de c7b4578a. El AAB firmado instala
+  y abre en el emulador.
+- **Servidor:** imagen `fc7a2d6b` de GitHub Actions (sha256 OK). `--solo-api` a las 22:20 (2 migraciones aditivas:
+  `event_es_muestra` y `price_by_payment_method`), `TIENDA=1 --resto` a las 22:22. Seis procesos en fc7a2d6b, sin reinicios
+  ni errores. Interruptores apagados (precio por forma de pago, tienda grande, sistema único). Comprobado: salud, portada,
+  ficha y 3D en teléfono y escritorio, búsqueda, cuenta, páginas legales, panel y taquilla responden.
+- **Versión anterior:** `blackticket:5df84b2c` copiada a la laptop (`blackticket-5df84b2c.tar.gz`, sha256 y capas
+  comprobadas) y retirada del servidor: el disco volvió a 90 % con la imagen nueva y NEXARA dio 503 por su guardia.
+  Disco final 87 %. Para volver: `docker load` de esa copia y `desplegar.sh` con `SHA=5df84b2c`.
+- **En main:** `af4ceaff`, la caja aparta aunque el «+» llegue antes que las funciones (táctil en verde). No va en esta imagen.
+- **Sin comprobar:** compra de demostración, PDF del boleto, panel, taquilla y puerta con sesión (piden iniciar sesión);
+  instalación en un teléfono real.
+- **Pendiente:** la guardia de 503 de NEXARA al 90 % se roza en cada despliegue: falta más disco en el servidor.
+
 ## 25-12-2026, 15:35 (México) · claude-code (coordinación Black Ticket) · Paquete cortado en `fc7a2d6b` (en main, sin publicar)
 
 - **Qué:** el paquete que sigue a producción (`5df84b2c`) es `fc7a2d6b`, que es `c7b4578a` (puerta sin red, correo verificado, plano, panel) más la imagen ligera del servidor. Adam: «Si tienes mi si y despliega todo porfa» (21-12) y «continúa con todo el sistema porfa perfeccionándolo hasta llegar a diez» (25-12); **publicar sigue pidiendo su sí en la tarjeta**, con las apps.
