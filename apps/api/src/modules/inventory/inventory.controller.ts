@@ -418,6 +418,41 @@ export class InventoryController {
     });
   }
 
+  /**
+   * Alarga el apartado propio SIN soltarlo (un plazo del evento o del canal; tope de tres desde que se apartó). La prueba
+   * de dueño es la de pagar: la cuenta, o la sesión firmada de `x-session-id` (o `sessionId` en el cuerpo).
+   */
+  @Post('holds/renew')
+  @UseGuards(OptionalJwtAuthGuard)
+  @Throttle(HOLD_THROTTLE)
+  renew(
+    @Body() body: { holdIds?: unknown; sessionId?: string },
+    @CurrentUser() user: PublicUser,
+    @Headers('x-session-id') sessionHeader?: string
+  ) {
+    return this.inventory.renewHolds(
+      body?.holdIds,
+      this.comprador(user, body?.sessionId ?? sessionHeader)
+    );
+  }
+
+  /** El apartado propio como está en el servidor, sin alargarlo. */
+  @Get('holds/status')
+  @UseGuards(OptionalJwtAuthGuard)
+  status(
+    @Query('ids') ids: string,
+    @CurrentUser() user: PublicUser,
+    @Headers('x-session-id') sessionHeader?: string
+  ) {
+    return this.inventory.holdStatus(ids, this.comprador(user, sessionHeader));
+  }
+
+  private comprador(user: PublicUser | undefined, rawSession: string | undefined) {
+    return {
+      comprador: { sessionId: this.guestSession.holderId(rawSession), userId: user?.sub },
+    };
+  }
+
   // ---------------------------------------------------------------------------
   // Holds de taquilla — sólo con token y rol (F1-13)
   // ---------------------------------------------------------------------------
@@ -459,6 +494,34 @@ export class InventoryController {
       cashierId: user.sub,
       skipSessionLimit: true,
       idempotencyKey,
+    });
+  }
+
+  /** La misma cajera en el mismo turno alarga su apartado (ver `holds/renew`). */
+  @Post('staff/holds/renew')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(...STAFF_ROLES)
+  @ApiBearerAuth()
+  renewAsStaff(
+    @CurrentUser() user: { sub: string },
+    @Body() body: { holdIds?: unknown; sessionId?: string }
+  ) {
+    return this.inventory.renewHolds(body?.holdIds, {
+      caja: { cashierId: user.sub, sessionId: String(body?.sessionId ?? '') },
+    });
+  }
+
+  @Get('staff/holds/status')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(...STAFF_ROLES)
+  @ApiBearerAuth()
+  statusAsStaff(
+    @CurrentUser() user: { sub: string },
+    @Query('ids') ids: string,
+    @Query('sessionId') sessionId?: string
+  ) {
+    return this.inventory.holdStatus(ids, {
+      caja: { cashierId: user.sub, sessionId: String(sessionId ?? '') },
     });
   }
 

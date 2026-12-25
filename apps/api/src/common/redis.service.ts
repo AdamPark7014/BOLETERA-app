@@ -16,6 +16,14 @@ else
   return 0
 end`;
 
+/** Alarga el candado solo si el token es el nuestro. */
+const REFRESH_LOCK_LUA = `
+if redis.call("get", KEYS[1]) == ARGV[1] then
+  return redis.call("expire", KEYS[1], ARGV[2])
+else
+  return 0
+end`;
+
 /** INCRBY + EXPIRE atómicos: separados, una caída entre ambos deja la clave eterna. */
 const INCR_WITH_TTL_LUA = `
 local value = redis.call("incrby", KEYS[1], ARGV[1])
@@ -105,6 +113,31 @@ export class RedisService implements OnModuleDestroy {
     } catch (error) {
       this.logError(error as Error);
       return false;
+    }
+  }
+
+  /** Alarga el candado sólo si seguimos siendo su dueño (al renovar un apartado). */
+  async refreshLock(key: string, token: string, ttlSeconds: number): Promise<boolean> {
+    if (!this.client.isReady) return false;
+    try {
+      const result = await this.client.eval(REFRESH_LOCK_LUA, {
+        keys: [key],
+        arguments: [token, String(ttlSeconds)],
+      });
+      return Number(result) === 1;
+    } catch (error) {
+      this.logError(error as Error);
+      return false;
+    }
+  }
+
+  /** Nuevo TTL para una clave que ya existe (el cupo de la sesión al renovar). */
+  async expire(key: string, ttlSeconds: number): Promise<void> {
+    if (!this.client.isReady) return;
+    try {
+      await this.client.expire(key, ttlSeconds);
+    } catch (error) {
+      this.logError(error as Error);
     }
   }
 

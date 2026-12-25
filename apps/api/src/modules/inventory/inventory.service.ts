@@ -18,6 +18,15 @@ import {
   bloquearApartados,
   puedeSoltarEste,
 } from '../../common/seat-paying';
+import {
+  apartadoNoEsTuyo,
+  apartadoPropio,
+  HOLD_RENEW_LIMIT_CODE,
+  HOLD_RENEW_MAX_FACTOR,
+  idsDeApartados,
+  nuevoVencimiento,
+  type QuienPide,
+} from './renew-holds';
 import { randomUUID } from 'crypto';
 import { Observable, concatMap, filter, finalize, interval, map, shareReplay } from 'rxjs';
 import { RedisService } from '../../common/redis.service';
@@ -1346,6 +1355,116 @@ export class InventoryService {
    * @param requester cuando viene (llamadas desde HTTP) se exige propiedad.
    *   Las llamadas internas ya autorizadas (POS, cancelar orden) lo omiten.
    */
+  /** Consulta del apartado propio, sin alargarlo: la app lo pregunta al reabrir el cobro. */
+  async holdStatus(holdIds: unknown, quien: QuienPide) {
+    const ids = idsDeApartados(holdIds);
+    await this.assertTurnoAbierto(quien);
+    return this.prisma.$transaction(async (tx) => {
+      const holds = await apartadoPropio(tx, ids, quien);
+      const pagando = await apartadosPagando(tx, ids);
+      const { vence, tope } = await this.plazoDeApartados(tx, holds);
+      return { ...this.apartadoVivo(ids, vence, tope), paying: pagando.length > 0 };
+    });
+  }
+
+  /**
+   * Alarga el MISMO apartado sin soltarlo (ver `renew-holds.ts`). Con las filas bloqueadas, como soltar y pagar: no se
+   * cruzan. El CAS en el boleto (HELD) no cambia.
+   */
+  async renewHolds(holdIds: unknown, quien: QuienPide) {
+    const ids = idsDeApartados(holdIds);
+    await this.assertTurnoAbierto(quien);
+    const { holds, nuevo, tope } = await this.prisma.$transaction(
+      async (tx) => {
+        await bloquearApartados(tx, ids);
+        const holds = await apartadoPropio(tx, ids, quien);
+        const pagando = await apartadosPagando(tx, ids);
+        if (pagando.length) throw asientoPagando(pagando);
+        const { vence, tope, plazoMs, apartadoEn } = await this.plazoDeApartados(tx, holds);
+        const nuevo = nuevoVencimiento({ ahora: Date.now(), vence, apartadoEn, plazoMs });
+        if (nuevo === null) {
+          throw new ConflictException({
+            statusCode: 409,
+            code: HOLD_RENEW_LIMIT_CODE,
+            message: 'Este apartado ya no se puede alargar. Termina la compra antes de que venza.',
+            expiresAt: new Date(vence).toISOString(),
+          });
+        }
+        await tx.seatHold.updateMany({
+          where: { id: { in: ids }, status: HoldStatus.ACTIVE },
+          data: { expiresAt: new Date(nuevo) },
+        });
+        return { holds, nuevo, tope };
+      },
+      { timeout: TX_TIMEOUT_MS, maxWait: TX_MAX_WAIT_MS }
+    );
+    const vivo = this.apartadoVivo(ids, nuevo, tope);
+    await this.alargarEnRedis(holds, Math.max(1, vivo.ttlSeconds));
+    return vivo;
+  }
+
+  /** La caja solo pregunta por lo de un turno que sigue abierto. */
+  private async assertTurnoAbierto(quien: QuienPide) {
+    if (!('caja' in quien)) return;
+    const turno = quien.caja.sessionId
+      ? await this.prisma.posCashierSession.findFirst({
+          where: { id: quien.caja.sessionId, cashierId: quien.caja.cashierId, status: 'ACTIVE' },
+          select: { id: true },
+        })
+      : null;
+    if (!turno) throw apartadoNoEsTuyo('Tu turno de caja ya no está abierto.');
+  }
+
+  private async plazoDeApartados(
+    db: Prisma.TransactionClient,
+    holds: Array<{ eventId: string; channel: SalesChannel; expiresAt: Date; createdAt: Date }>
+  ) {
+    const event = await db.event.findUnique({
+      where: { id: holds[0]!.eventId },
+      select: { holdExpiration: true },
+    });
+    const plazoMs = this.resolveHoldTtl(event?.holdExpiration, holds[0]!.channel) * 1000;
+    const vence = Math.min(...holds.map((h) => h.expiresAt.getTime()));
+    const apartadoEn = Math.min(...holds.map((h) => h.createdAt.getTime()));
+    return { plazoMs, vence, apartadoEn, tope: apartadoEn + plazoMs * HOLD_RENEW_MAX_FACTOR };
+  }
+
+  private apartadoVivo(holdIds: string[], vence: number, tope: number) {
+    return {
+      holdIds,
+      expiresAt: new Date(vence),
+      ttlSeconds: Math.max(0, Math.floor((vence - Date.now()) / 1000)),
+      renewableUntil: new Date(Math.max(vence, tope)),
+    };
+  }
+
+  /** El candado, la ficha y el cupo de la sesión duran lo mismo que el apartado alargado. Sin Redis no pasa nada. */
+  private async alargarEnRedis(
+    holds: Array<{ id: string; eventId: string; sessionId: string | null; channel: SalesChannel }>,
+    segundos: number
+  ) {
+    await Promise.all(
+      holds.map(async (hold) => {
+        const meta = await this.fichaDe(hold.id);
+        if (!meta) return;
+        await this.redis
+          .setJson(holdMetaKey(hold.id), meta, segundos + HOLD_META_TTL_MARGIN_SECONDS)
+          .catch(this.sinRedis(hold.id));
+        if (meta.lockKey && meta.lockToken) {
+          await this.redis
+            .refreshLock(meta.lockKey, meta.lockToken, segundos)
+            .catch(this.sinRedis(hold.id));
+        }
+      })
+    );
+    const [primero] = holds;
+    if (primero?.sessionId && isWebLikeChannel(primero.channel)) {
+      await this.redis
+        .expire(sessionBudgetKey(primero.eventId, primero.sessionId), segundos)
+        .catch(this.sinRedis(primero.id));
+    }
+  }
+
   async releaseHold(
     holdId: string,
     requester?: {
@@ -1881,7 +2000,10 @@ export class InventoryService {
     });
     if (holds.length !== cached.holdIds.length) return null;
 
-    return { holds, expiresAt: new Date(cached.expiresAt) };
+    // El vencimiento es el de la base: renovar alarga el mismo apartado y la copia guardada se quedaría vieja.
+    const vence = holds.map((h) => h.expiresAt?.getTime()).filter((t): t is number => !!t);
+    const expiresAt = vence.length ? new Date(Math.min(...vence)) : new Date(cached.expiresAt);
+    return { holds, expiresAt };
   }
 
   private async persistIdempotentHold(
