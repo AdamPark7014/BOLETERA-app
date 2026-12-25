@@ -3,6 +3,23 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 15:35 (México) · claude-code (coordinación Black Ticket) · Paquete cortado en `fc7a2d6b` (en main, sin publicar)
+
+- **Qué:** el paquete que sigue a producción (`5df84b2c`) es `fc7a2d6b`, que es `c7b4578a` (puerta sin red, correo verificado, plano, panel) más la imagen ligera del servidor. Adam: «Si tienes mi si y despliega todo porfa» (21-12) y «continúa con todo el sistema porfa perfeccionándolo hasta llegar a diez» (25-12); **publicar sigue pidiendo su sí en la tarjeta**, con las apps.
+- **Imagen ligera:** `019e4f40`, `db8881f9`, `1edf617e`, `fc7a2d6b`; solo `infra/servidor/Dockerfile` (varias etapas), su `.dockerignore` y `.github/workflows/imagen-servidor-prueba.yml` (prueba a mano, sin secretos). Pesa 889 MB únicos contra 2,448 MB (comprimida 231 contra 527 MB). Se arma en GitHub Actions, nunca en la laptop ni en el servidor.
+- **Verificado:** CI verde en `fc7a2d6b` (51849602187). Prueba completa de la imagen verde en la cuarta corrida (51849601364), con Postgres 16: migra de 39 a 41 desde el esquema de `5df84b2c`, los 6 procesos sin reinicios, tienda, panel y taquilla con todos sus recursos en 200, compra de demostración hasta COMPLETED, PDF del boleto, `/_next/image`, `public/`, portero y órdenes de mantenimiento. Sin comprobar: 3D dibujado en navegador, cobro real, envío de correo y revisión visual. Imagen del servidor armada (51850442180, artefacto `blackticket-fc7a2d6b`, vence 28-12 21:31 UTC).
+- **Apps:** firmadas desde `c7b4578a`, **sin subir** (iOS 51843868731 y Android 51843879295, 1.1.0). Valen para `fc7a2d6b` (lo posterior es solo infra). Al publicar, las apps nuevas van antes del API: no hay modo de transición.
+- **Base:** dos migraciones aditivas, `20261225090000_event_es_muestra` y `20261225180000_price_by_payment_method`. Interruptores apagados: `PRICE_BY_METHOD_ENABLED`, tienda grande y `SISTEMA_UNICO`.
+- **Regresos:** la imagen `5df84b2c` se queda en el servidor. Segundo regreso: artefacto `blackticket-5df84b2c` en GitHub, vence **28-12-2026 08:20 UTC**; si la publicación pasa del 27-12, rearmarlo con `imagen-servidor.yml` (sha `5df84b2c`).
+- **Bloqueo para publicar:** el servidor quedó al 95 % (3.9 GB libres) tras despliegues ajenos de hoy (ExperienceBT y NEXARA). Con menos de 6 GB libres `desplegar.sh` se detiene y el tope acordado es 90 %. Liberar espacio pide el sí de Adam; no se toca nada de otros productos.
+- **Capataz (excepción a pedir en la tarjeta, notas reales r7, 11 anchos):** caja por zona 9.2, panel por zona 8.3, caja 9.0, panel 8.7. Van a 10 en la segunda vuelta del sistema único.
+- **Antes de vender en serio (condiciones):** un apartado puede vencer durante un cobro con tarjeta (arreglo «apartado en pago» listo como parche, primero del siguiente paquete); terminal de caja contra la orden («Cobrado sin boleto»); precio que sube después de apartar (v6/v7 de precios en revisión); el corte a ciegas no se enciende en ninguna organización hasta su arreglo (hoy apagado por omisión); si un evento pasa de IVA exento a gravado después de apartar, la orden se cobra con el IVA anterior; la web cotiza sin canal y con `?ref=` la orden entra como afiliado con los cargos de la web (puede cobrar menos, nunca más); la cotización pública incluye la línea de comisión del promotor.
+- **Siguiente paquete (en orden):** commits de la tienda grande (detrás de su interruptor); «apartado en pago»; v7 de precios y la ruta de ensayo de caja (entran juntas: el reenvío de `totalEnsayado` y la comparación al centavo); apartar al tocar cada butaca en la caja; corte a ciegas en dos pasos con Android e iOS; «Reenviar boletos» para quien pagó y no los recibió; sistema único (segunda vuelta y demás pantallas); capataz a 10.
+- **Pendientes de revisiones (siguiente paquete):** iOS de la puerta todavía trabaja en el hilo de la pantalla en algunos casos; taquilla web, Android e iOS no mandan `eventId` al sincronizar; prueba del duplicado en la puerta web; un QR con boleto de otra empresa todavía escribe un registro; carreras de «Deshacer» en Android e iOS; lista de la puerta cortada instalada como completa y cola que pierde lo encolado a media sincronización; correo del personal, duplicados en la base y ventana de ±24 h; la prueba táctil «el apartado se alarga solo» falló una vez en CI (10 de 10 en local, causa sin confirmar).
+- **Datos de prueba:** un script de redondeo movió precios base en la base local de pruebas (871 ofertas); se regresaron y ya no escribe sin `--escribir`. Totales redondos solo en la semilla de eventos de muestra. Seeders con datos viven fuera de GitHub (`C:\dev\secrets\seeders\boletera`).
+- **Propuesta pendiente:** un solo lugar al arrancar que lea todos los interruptores y lo diga en `/salud`, para no publicar con uno encendido por error.
+- **Paridad:** API, web (tienda, panel, caja) y Android/iOS hechos en lo que entra; nada publicado.
+
 ## 25-12-2026, 13:50 (México) · claude-code (apartados y caja) · Plano de apartados: ya no quedan butacas bajo la letra de fila (en main, sin publicar)
 
 - **Qué:** `f916f049`. Las butacas de columnas fuera de la vista ya no se pintan bajo las letras de fila (`packages/ui/src/plano/PlanoSvg.tsx`, `plano.module.scss`). Producción (`5df84b2c`) no trae este plano: el defecto era de este paquete.
@@ -111,7 +128,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Sin medir:** fluidez en un teléfono real (calor, memoria, FPS). El mecanismo de escape está probado (baja de calidad y cae a ligero solo), pero no se mide aquí.
 - **Pendiente:** la Ronda 11 (piso del partido con túneles y gradas bajas, el arreglo de `huecoDeCancha`) sigue sin commit hasta verla en navegador; no está en esta versión.
 - **Referencias: ninguna aplica** (hecho en casa). **Capataz: sin corrida formal** (revisión a ojo y pruebas del visor).
-
 
 ## 21-12-2026, 12:20 (México) · claude-code (iPhone comprador v4, armado de la versión de TestFlight) · iOS 1.1.0 (build 4) lista para que la coordinación la lance; hora del evento en su zona, un solo cobro con avisos claros y compra anterior en proceso
 
@@ -222,7 +238,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Apps:** los bundles de iOS y Android cambiaron (hay que correr `visor3d:movil:check`, ya en verde, y empaquetarlos con la app); Android y iPhone encienden `realista` por su lado; el puente no cambió.
 - **Referencias: ninguna aplica** (hecho en casa). **Capataz: sin corrida formal** (revisión visual a ojo).
 
-
 ## 21-12-2026, 11:40 (México) · claude-code (iPhone administración v4, tanda única de Crear evento y Recintos) · Zonas de pie con su aforo, cupo que falta dicho, rótulos fuera del plano, hora en la zona del evento y cartel sin nada encima del artista (código en main, sin publicar; revisado en capturas)
 
 - **Pedido de la coordinación (tanda única tras las capturas 50810680516):** corregir Crear evento y Recintos frente a las láminas 110-138 en iPhone y iPad con UN build y UNA corrida de capturas. Mismos permisos de siempre: solo presentación, sin tocar `UI/Comprador`, `UI/Comun` ni `FormatoComun.swift`.
@@ -276,7 +291,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Listón:** 5 avisos GRAVE de «error tragado», justificados: en `orders.service.ts` y `payment.service.ts` (3) son auditorías de mejor esfuerzo DESPUÉS de un fallo ya registrado y relanzado (si la auditoría también falla no debe tapar el error original); los 2 de `taquilla-pos.expected-total.spec.ts` son pruebas que esperan el rechazo y luego comprueban.
 - **Referencias: ninguna aplica** (reglas de dinero propias; lectura del código).
 
-
 ## 21-12-2026, 11:45 (México) · claude-code (panel web v5, a8bb47dde17acdae6) · Editor de planos al nivel de la lámina, zona del evento, vigencia de abonos y capturas del panel (todo en main, nada desplegado)
 
 - **Decisiones de Adam (21-12, tarjeta del coordinador):** «Sí, prográmalo todo» (crear evento con IA y arte, recintos y plano, día del evento y escáner, entrar al panel; sin publicar). Nadie desplegó: el coordinador pidió esperar.
@@ -305,7 +319,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Capturas** (`C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\visor-real\hito8` y `hito9`): hito9 `c-partido-general`, `f-concierto-general` (antes: `c-concierto-general`), `c-teatro-general`/`c-teatro-sentado`, `c-chico-general`, `e-chico-sentado` (antes: `c-chico-sentado`).
 - **Pendiente:** verlo en un teléfono real (FPS, calor y memoria con `realista`); 5,000 recortes de pista en teléfonos medios y bajos; Android sigue esperando la bandera `realista` (la activa quien toque `Visor3D.kt`).
 - **Referencias: ninguna aplica** (hecho en casa). **Capataz: sin corrida formal** (revisión visual a ojo).
-
 
 ## 21-12-2026, 10:30 (México) · claude-code (iPhone comprador v4, pedidos de la coordinación) · Dinero sin doble cobro, lugares juntos y accesibles, y la hora de cada evento en la zona de su recinto (código en main, sin publicar)
 
@@ -397,7 +410,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Verificación hasta ahora:** `tsc` limpio, `node --test` 72 (71 en verde, 1 omitida), `visor3d:movil:check` en verde. Sin calificación todavía.
 - **Referencias: ninguna aplica** (hecho en casa). **Capataz: sin corrida formal.**
 
-
 ## 21-12-2026, 08:28 (México) · claude-code (tienda web, Evento · Elegir lugares · Pago) · Pantallas nuevas en main (`b8439992`, `550f4c01`, `32c2b730`, `59753c23`, `42909082`, `738c4c46`), 3D realista con interruptor y notas de Adam del 21-12
 
 - **Qué (solo `apps/web`: `app/events/[slug]/**`, `app/checkout/**`, `components/SeatMapViewer*`, `components/seatmap/*`, `components/tienda/**`, `lib/tienda/**`; sin publicar, nada a producción ni a tiendas):** la ficha del evento, Elegir lugares y Pago con el diseño v5 y datos reales de la API (varias fechas, apartado con reloj, «mejor lugar», máx. 8, códigos, tipos de comprador, zonas generales, sin mapa, agotado, lista de espera, métodos y errores de pago). Plano con libres en el color de su zona, ocupados apagados y elegido en crema con aro oscuro; segmentado Plano|3D y Precio|Ocupación; teléfono con barra fija de compra.
@@ -428,7 +440,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Pendiente / para teléfono real (sin medir en teléfono real):** cuadros por segundo, calor y memoria con el dibujo realista; 5,000 recortes en el foso con calidad media en gama baja (baja a 2,200 y a 600 en ligero); precisión del toque con el desplazamiento de cabezas del sentado; que el vigilante cubra `contexto-perdido` si la pérdida llega antes de la primera medida; el marcador del dibujo de siempre sigue con cifras de muestra; `publicoAmbiente` solo debe mandarse en la portada; Android: `Visor3D.kt` aún no manda `realista`/`categoria` (no es mío). Disco C: ~40 GB libres (umbral 150).
 - **Paridad (Web / API / Android / iOS):** Web: hecho en el paquete, lo enciende el agente de web (`realista`, `categoria`, `publicoAmbiente`; `aria-pressed` en Niveles hecho); API no aplica (la categoría ya viene en el evento y los colores de zona en el mapa); Android: bundle regenerado e idéntico, puente 1.2.0, pendiente (`Visor3D.kt` sin tocar); iOS: bundle regenerado, lo enciende el agente de iPhone con `realista: true` y `categoria`.
 - **Referencias: ninguna aplica** (hecho en casa: sombreadores, geometría y cámara propios; sin repos de `C:\dev\referencias`). **Capataz: sin corrida formal** (revisión visual a ojo de las capturas de hito7, bandera apagada, no se despliega ni publica; Adam aprobó ponerlo en apps y web sin publicar).
-
 
 ## 21-12-2026, 07:58 (México) · claude-code (tienda web, ronda 8 del capataz) · Buscar, Entrar, Reventa, Membresías, Abonos y Lista de espera al canon de tienda
 
@@ -487,7 +498,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Diferencias frente al diseño (a propósito):** Crear: la tarjeta de arte del borrador muestra el cartel subido o «Se arma al crear» (sin inventar tamaños); «Publicar» y «Editar» abren el centro del evento; el estado del mapa dice Publicado, En borrador o Sin mapa sin versión. Recintos: «Usar este mapa» guarda solo cuando el recinto no tenía mapa; la tarjeta de pisos muestra zonas si el mapa trae menos de dos pisos; el bloqueo es por lugar con riel de filas; el ícono de tabla abre la lista de bloqueados; se agregó el paso de plantilla (no hay lámina). Primera mitad: «Vendido hoy» bruto en vez de «Neto», «Pasados» en vez de «Anteriores», Liquidaciones y Conciliación con su contenido anterior dentro del marco nuevo, iPad con riel y dos paneles solo en Eventos y Órdenes viejos.
 - **Pendiente:** revisar las capturas de Crear (110 a 121, 136) y Recintos (122 a 135, 137, 138; claro, oscuro, iPad y teléfono acostado) contra las láminas y corregir diferencias; el 3D de la ficha sigue siendo el visor v2 (`Recinto3DHoja`, del agente del visor); sin probar en un teléfono real ni con dictado, cámara y escáner reales (solo CI y simulador). **Paridad:** Web no aplica (otro agente), API no aplica (solo el campo `artwork` ya existente), Android lo hace otro agente (`b89a37ae` Recintos), iOS hecho en código, capturas pendientes. **Referencias: ninguna aplica** (rediseño sobre el sistema v4 propio). **Aviso:** el disco C: está en ~45 GB libres (umbral 150).
 
-
 ## 21-12-2026, 07:15 (México) · claude-code (Android operación) · API de ventas por hora y de zona en el Corte, y lo que las maquetas 54 y 55 pedían: Ritmo de venta con curva, zona en las ventas del Corte y tres detalles (código en main, nada a producción)
 
 - **Pedido del coordinador (main), tras revisar las capturas de la ronda 7:** «cerrar lo que las maquetas aprobadas piden y hoy no hay datos»: serie de ventas por hora del día para el Promotor (Ritmo de venta) y nombre de zona en las ventas del Corte, aditivo y sin migración, hora de México, mismos filtros de estado que Reportes, promotor solo a sus eventos y cajero solo a su caja, con pruebas incluida la de permisos; Android los usa con respaldo; pasar el contrato al iPhone. Más tres detalles de la ronda 7. **Nada a producción.** Con ad4ee25b56c40ea25 (también toca la API de reportes) se acordaron los archivos: él solo `admin/*`; yo solo `promoter-portal`, `taquilla-pos` y sus pruebas.
@@ -525,7 +535,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Pendiente / para teléfono real (sin medir en teléfono real):** cuadros por segundo, calor y memoria con el dibujo realista; si la gente de adorno de la pista (2,000 figuras) cabe en teléfonos de gama baja (el máximo baja a 900 con calidad baja y 600 en ligero; el nivel ligero apaga el dibujo realista y entonces no hay gente de adorno); rótulos de secciones sobre la fachada de la arena; la vista de escritorio (web, sin `phoneFraming`) de las arenas sigue siendo la de siempre; `publicoAmbiente` debe mandarse (> 0) para ver la pista con gente; Android: `Visor3D.kt` aún no manda `realista`/`categoria` (no es mío).
 - **Paridad (Web / API / Android / iOS):** Web: hecho en el paquete (`realista`, `categoria`, `publicoAmbiente`), lo enciende el agente de web; API no aplica (la categoría ya viene en el evento); Android: bundle regenerado e idéntico, puente 1.2.0, pendiente (espera la respuesta de Adam, `Visor3D.kt` sin tocar); iOS: bundle regenerado, lo enciende el agente de iPhone con `realista: true` y `categoria`.
 - **Referencias: ninguna aplica** (hecho en casa: sombreadores, geometría y cámara propios; sin repos de `C:\dev\referencias`). **Capataz: sin corrida formal** (revisión visual a ojo de seis capturas, bandera apagada, no se despliega ni publica; Adam aprobó ponerlo en apps y web sin publicar).
-
 
 ## 21-12-2026, 06:40 (México) · claude-code (tienda web, pantallas nuevas) · Buscar, Entrar, 404/error, Reventa, Membresías, Abonos y Lista de espera pasan a la tienda nueva (código en main, sin publicar)
 
@@ -597,7 +606,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Calificación honesta (a ojo, sin capataz formal, con la bandera apagada):** Metropolitano general 7.5/10 y sentado 7/10 (la pantalla ya sale recta y centrada, el público de colores; falta que el público tenga cara y la sala el brillo del render); teatro 7/10; recinto chico con comedia 6.5/10 (el elenco de cartulina y los rayos de luz de los lados se ven postizos); arena de partido 6/10; arena de concierto (pista) 6/10 (vista aérea correcta pero oscura).
 - **Pendiente / para teléfono real:** cuadros por segundo, calor y memoria (el atlas cercano creció de 1456×912 a 1820×1140); ángulo de los reflejos del piso; la corrección de lente con el pulgar en un teléfono real y la precisión del toque con la proyección corregida; las apps nativas y la web aún no mandan `categoria` (sin ella el escenario sale vacío): en `apps/web/components/SeatMapViewer.tsx` y en los puentes de Android (`Visor3D.kt`, no es mío) y iOS hay que pasarla antes de activar la bandera.
 - **Paridad (Web / API / Android / iOS):** Web hecho (mismo visor); API no aplica (la categoría ya viene en el evento); Android y iOS: bundles regenerados e idénticos, puente 1.2.0, pendiente que pasen el campo `categoria` (Android/iOS nativos, no se tocaron).
-
 
 ## 21-12-2026, 07:10 (México) · claude-code (Android admin v4, cinco detalles de la coordinación) · en `main`
 
@@ -678,7 +686,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Pendiente:** ver en un teléfono real; seat LOD más simple para la arena y gradas más livianas; `ContactShadows` también cuesta en el modo de siempre (decisión de Adam por el cambio visual).
 - **Paridad (Web / API / Android / iOS):** Web hecho (el visor es el mismo); API no aplica; Android y iOS hecho (mismos bundles, bandera apagada); cambio nativo no hace falta.
 
-
 ## 21-12-2026, 04:55 (México) · claude-code (web Inicio v5, ronda 3) · Inicio web: revisión de las capturas del coordinador (844×390, recinto, héroe, carteles) y matriz en claro y oscuro
 
 - **Pedido (coordinación, 21-12):** (1) a 844×390 la miniatura de «Lo que viene» se encimaba al género, nombre, fecha y «ENE» en los seis renglones; (2) «Elige tu lugar viendo el recinto» caía sobre la sala clara; (3) en el héroe a 844 el lugar y «Ver el recinto» caían sobre el brazo del artista; (4) `imagen-se-funde` no va como excepción; (5) volver a medir `compra-sin-boletos`; (6) la matriz solo corría en claro.
@@ -739,7 +746,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Limitaciones del guion de capturas (no de la app):** `turno-cerrado` (69) solo se captura en vertical, porque en tableta horizontal y teléfono acostado la hoja de dos columnas deja el teclado a medias; en teléfono acostado no salen `buscar-resultados`, `cobro-mixto` ni `entregar-resultados`; `lugar-asiento-elegido` sigue omitida (el CI no trae asiento libre).
 - **Por si alguien sigue:** los textos que usa `android/scripts/capturas.py` se conservaron; el riel y los botones «+/−» se encuentran por texto o descripción porque uiautomator no los marca como tocables. Quedan horas de 12 h en la capa de datos (`Hora12.formato` y la línea del veredicto de la Puerta), fuera de lo que muestra la maqueta.
 - **Web:** no aplica. **API:** no aplica (los campos los agregó main en a986ca40). **Android:** hecho (Taquilla, Puerta y Promotor), con lo anterior como pendiente. **iOS:** no aplica, lo lleva otro agente.
-
 
 ## 21-12-2026, 04:15 (México) · claude-code (web Inicio v5, ronda 2) · Inicio web: las 8 correcciones de la pasada de diseño, matriz completa vuelta a correr
 
