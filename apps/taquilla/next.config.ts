@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
     ];
   },
   devIndicators: false,
+  // Una segunda copia local (p. ej. contra otra API de prueba) necesita su propia carpeta de compilación.
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   // El modo estricto monta dos veces en desarrollo y el lienzo 3D pierde su contexto WebGL (igual que en la tienda).
   reactStrictMode: false,
   transpilePackages: [

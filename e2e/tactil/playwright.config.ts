@@ -5,6 +5,7 @@
  *
  *   WEB_URL, ADMIN_URL, API_URL   tienda, panel y API (por omisión :3040, :3001 y :4055/api/v1)
  *   TAQUILLA_URL                  caja (por omisión :3002); la usa `apartados.spec.ts` con la cuenta `caja.TACTIL_EMAIL`
+ *                                 y `caja-cobro.spec.ts` (en local: TACTIL_CAJA_CORREO, TACTIL_CAJA_CLAVE, TACTIL_EVENTO_CAJA)
  *   TACTIL_SESION                 sesión del panel: JSON [{name,value}] o la ruta de un archivo con ese JSON
  *   TACTIL_EVENTO                 (opcional) slug de un evento con plano
  *   TACTIL_EVENTO_RENDER          (opcional) slug de un evento de un recinto con vista 3D ya renderizada
@@ -63,6 +64,17 @@ export default defineConfig({
       testMatch: /apartados\.spec\.ts/,
       use: { ...iphone, viewport: { width: 440, height: 956 } },
     },
+    // La caja en teléfono, tablet parada y acostada, y laptop táctil: «Cobrar», cabecera, menú e «Imprimir».
+    ...[
+      { ancho: 440, alto: 956, isMobile: true },
+      { ancho: 820, alto: 1180, isMobile: false },
+      { ancho: 1180, alto: 820, isMobile: false },
+      { ancho: 1536, alto: 864, isMobile: false },
+    ].map(({ ancho, alto, isMobile }) => ({
+      name: `caja-${ancho}x${alto}`,
+      testMatch: /caja-cobro\.spec\.ts/,
+      use: { ...iphone, isMobile, viewport: { width: ancho, height: alto } },
+    })),
     {
       name: 'portada-440x956',
       testMatch: /portada\.spec\.ts/,
