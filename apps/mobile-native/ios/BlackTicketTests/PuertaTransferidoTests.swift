@@ -38,9 +38,19 @@ final class PuertaTransferidoTests: XCTestCase {
             XCTAssertEqual(titulo(r), "BOLETO TRANSFERIDO")
             XCTAssertNil(r.escaneo)
         }
-        // Una captura de hace media hora también se reconoce.
-        let captura = try validador(nil).validar(qr(vieja, ms: ahora - 30 * 60_000), modo: .entrada, ahoraMs: ahora)
-        XCTAssertEqual(titulo(captura), "BOLETO TRANSFERIDO")
+        // Una captura de horas antes también se reconoce.
+        for antes in [Int64(30 * 60_000), Int64(20 * 3_600_000)] {
+            let captura = try validador(nil).validar(qr(vieja, ms: ahora - antes), modo: .entrada, ahoraMs: ahora)
+            XCTAssertEqual(titulo(captura), "BOLETO TRANSFERIDO")
+        }
+    }
+
+    func testDeUnBoletoQueCambioDeDuenoNoPasaUnQrSinFirma() throws {
+        for firma in ["", "v2.", String(repeating: "x", count: 32)] {
+            let texto = "{\"v\":2,\"t\":\"tk1\",\"e\":\"ev1\",\"s\":\"\(firma)\"}"
+            let r = try validador(nil).validar(texto, modo: .entrada, ahoraMs: ahora)
+            XCTAssertEqual(titulo(r), "BOLETO TRANSFERIDO")
+        }
     }
 
     func testElQrDelDuenoNuevoEntraYViajaConSuFirma() throws {

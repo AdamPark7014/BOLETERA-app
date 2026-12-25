@@ -15,7 +15,8 @@ struct ConfirmarCorreoAviso: View {
     var body: some View {
         VStack(alignment: .leading, spacing: V4Espacio.s3) {
             V4PagoAviso(
-                texto: error ?? "Confirma tu correo con un código para ver tus compras y boletos recibidos.",
+                texto: error ?? "Confirma tu correo con un código para ver tus compras y boletos recibidos. "
+                    + "Si habías puesto contraseña, deja de funcionar.",
                 tono: error == nil ? .info : .error
             )
             V4Boton(titulo: "Mandarme el código", cargando: pidiendo) {

@@ -558,8 +558,10 @@ final class ValidadorLocal {
             )
         }
 
-        // El QR de quien regaló o vendió el boleto: se reconoce aunque la lista no traiga la clave vigente.
-        if firmaRevocada(claves: entrada.revocadas, qr: qr, ahoraMs: ahoraMs) {
+        // El QR de quien regaló o vendió el boleto: se reconoce aunque la lista no traiga la clave vigente. De un boleto
+        // que cambió de dueño tampoco pasa un QR sin firma.
+        if !entrada.revocadas.isEmpty
+            && (!esFirmaV2(qr.firma) || firmaRevocada(claves: entrada.revocadas, qr: qr, ahoraMs: ahoraMs)) {
             return rechazo(
                 titulo: "BOLETO TRANSFERIDO",
                 detalle: "Este código es de antes de que el boleto cambiara de dueño.",
@@ -661,13 +663,18 @@ final class ValidadorLocal {
         )
     }
 
-    /// Una hora hacia atrás (capturas) y dos minutos adelante, como el servidor.
+    /// La forma de la firma que pone la app del comprador: `v2.` y 32 hexadecimales.
+    private func esFirmaV2(_ firma: String) -> Bool {
+        firma.range(of: "^v2\\.[0-9a-f]{32}$", options: .regularExpression) != nil
+    }
+
+    /// Un día hacia atrás (capturas) y dos minutos adelante, como el servidor.
     private func firmaRevocada(claves: [String], qr: QrLeido, ahoraMs: Int64) -> Bool {
         let dada = qr.firma.hasPrefix("v2.") ? String(qr.firma.dropFirst(3)) : qr.firma
         if claves.isEmpty || dada.count != 32 { return false }
         let ventana = RotatingTicketCode.windowAt(ahoraMs)
         for clave in claves {
-            for w in (ventana - 240)...(ventana + 8) {
+            for w in stride(from: ventana + 8, through: ventana - 5760, by: -1) {
                 if let firma = try? RotatingTicketCode.sign(
                     signingKeyHex: clave, ticketId: qr.ticketId, eventId: qr.eventId, window: w
                 ), firma == dada {
