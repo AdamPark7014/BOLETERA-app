@@ -3,6 +3,23 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 24-12-2026, noche (UTC) — Taquilla cerrada antes del panel (claude-code)
+
+- **Apartados vencidos (e33195d0):** en local seguían «apartados» porque el worker no corre y porque el Postgres local está
+  en hora de México mientras las columnas guardan UTC (un `now()` crudo se corre 6 h). Ahora la disponibilidad que ven la
+  caja y la tienda ya no depende del worker: `reclaimExpiredHoldsForEvent` libera los vencidos del evento al leer (cada
+  2 s como máximo) y al apartar (siempre). El worker compara con `now() AT TIME ZONE 'UTC'`. Prueba con base real
+  `inventory.expired-holds.db.spec.ts` (3 casos). Demostrado con Node: el barrido del worker liberó 379 vencidos. Producción
+  (solo lectura): zona UTC, 0 apartados vencidos activos, worker arriba. Sin cambios en producción.
+- **Teléfono (655cc12e):** Entregar como hoja inferior; Corte con el conteo arriba y «Cerrar corte» fijo.
+- **Segunda revisión + dos vueltas (e4a83672, 9dcae2de):** rótulos del plano sobre su zona, números en lo elegido, barra de
+  cobro de la tablet vertical abajo, total en un renglón, plano a sangre y fecha en teléfono, forma de pago en la barra,
+  «Vender» y sección activa en el menú, foco de un solo borde, rótulos grises, hora de 24 h, corte con barra «Contado ·
+  Diferencia», «Cambiar de cajero», Entregar con «Pagado · N boletos» y botón de cerrar.
+- Pruebas: taquilla 60/60, API 1763, worker 133; tsc limpio. **Nada publicado.** Pendiente: vuelta 3 de revisores, tabla
+  final, propuesta y luego el panel desde su maqueta.
+
+
 ## 24-12-2026, 23:40–00:30 UTC — Taquilla: entregar, buscar y corte con el sistema de la venta (claude-code)
 
 - Commit 8c9e9384 en main (nada publicado; producción sigue en web 970d9f16 / resto c4bb0c8d).
