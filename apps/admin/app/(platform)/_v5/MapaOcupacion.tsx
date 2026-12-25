@@ -118,7 +118,7 @@ export function MapaOcupacion({
     if (!cv || !cj) return;
     const pintar = () => {
       const ancho = cj.clientWidth;
-      const { limites, puntos, porZona, separacion, escenario } = modelo;
+      const { limites, puntos, separacion, escenario } = modelo;
       let esc = ancho / limites.width;
       // Teléfono acostado: el plano nunca pasa del 75 % del alto de la pantalla (no queda un hueco de pantalla completa).
       const tope = Math.min(altoMax, Math.max(220, Math.round(window.innerHeight * 0.75)));
@@ -137,47 +137,39 @@ export function MapaOcupacion({
       const px = (x: number) => (x - limites.minX) * esc + margen;
       const py = (y: number) => (y - limites.minY) * esc;
 
+      // Maqueta (24-12): el escenario es una barra gris delgada; no compite con las butacas.
       if (escenario) {
         const w = escenario.width * esc;
-        const h = Math.max(14, (escenario.depth ?? 40) * esc);
+        const h = Math.max(8, Math.min(14, (escenario.depth ?? 40) * esc * 0.4));
         const x = px(escenario.x);
         const y = py(escenario.y);
-        const grad = g.createLinearGradient(0, y, 0, y + h);
-        grad.addColorStop(0, `hsl(${matiz} 60% 34%)`);
-        grad.addColorStop(1, `hsl(${matiz} 52% 16%)`);
-        g.fillStyle = grad;
+        g.fillStyle = 'rgba(255,255,255,.16)';
         g.beginPath();
-        g.roundRect(x, y, w, h, Math.min(h / 2, 14));
+        g.roundRect(x, y, w, h, h / 2);
         g.fill();
-        g.fillStyle = 'rgba(255,255,255,.78)';
-        g.font = `700 ${Math.max(8, Math.min(12, h * 0.34))}px var(--v4-f-text, system-ui)`;
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        g.fillText('ESCENARIO', x + w / 2, y + h / 2);
       }
 
-      const d = Math.max(1.6, separacion * esc * 0.78);
+      // Libres en champaña tenue (se lee la forma de cada zona) y ocupadas en blanco encima, un poco más grandes,
+      // para que se vean aunque sean pocas. Apartadas en champaña medio.
+      const d = Math.max(1.8, separacion * esc * 0.8);
       const r = d / 2;
-      g.lineWidth = Math.max(0.7, d * 0.12);
-      for (const p of puntos) {
-        const x = px(p.x);
-        const y = py(p.y);
+      const capas: Array<['libre' | 'otra' | 'apartada' | 'vendida', string, number]> = [
+        ['libre', 'rgba(214,190,150,.42)', r],
+        ['otra', 'rgba(255,255,255,.12)', r],
+        ['apartada', 'rgba(214,190,150,.8)', r],
+        ['vendida', '#ffffff', Math.max(r * 1.25, 1.6)],
+      ];
+      for (const [estado, color, radio] of capas) {
+        g.fillStyle = color;
         g.beginPath();
-        g.arc(x, y, r, 0, Math.PI * 2);
-        if (p.estado === 'vendida') {
-          const z = porZona[p.zona]!;
-          g.fillStyle = rampaOcupacion(matiz, z.total ? z.vendidas / z.total : 0);
-          g.fill();
-        } else if (p.estado === 'apartada') {
-          g.fillStyle = 'rgba(208,184,150,.45)';
-          g.fill();
-        } else if (p.estado === 'otra') {
-          g.fillStyle = 'rgba(255,255,255,.14)';
-          g.fill();
-        } else {
-          g.strokeStyle = 'rgba(255,255,255,.42)';
-          g.stroke();
+        for (const p of puntos) {
+          if (p.estado !== estado) continue;
+          const x = px(p.x);
+          const y = py(p.y);
+          g.moveTo(x + radio, y);
+          g.arc(x, y, radio, 0, Math.PI * 2);
         }
+        g.fill();
       }
     };
     pintar();

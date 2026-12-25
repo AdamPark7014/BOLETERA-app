@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { V4Icon } from '@boletera/ui';
 import { entero } from '../../_v5/numeros';
 import type { ZonaVivo } from '../../_v5/useEventoVivo';
 import { dinero, useMovil } from './util';
@@ -76,9 +75,8 @@ export function ZonasEvento({
     <section className={`${s.tarjeta} ${s.zonasCard}`} aria-labelledby="zonas-titulo">
       <header className={s.tarjetaCabeza}>
         <h2 id="zonas-titulo">Zonas</h2>
-        <Link href={`/events/${eventId}?seccion=zonas`} className={s.enlaceFlecha}>
-          Editar precios
-          <V4Icon name="arrow-right" size={15} />
+        <Link href={`/events/${eventId}?seccion=zonas`} className={s.enlaceOro}>
+          Editar precios <span aria-hidden="true">›</span>
         </Link>
       </header>
 
@@ -215,6 +213,7 @@ export function ZonasEvento({
             {conVenta ? <span role="cell" className={s.colRitmo} /> : null}
             {conVenta ? (
               <span role="cell" className={`${s.der} ${s.ingreso}`}>
+                <small className={s.etqTotal}>Boletos cobrados </small>
                 {dinero(venta.ingresos)}
               </span>
             ) : null}

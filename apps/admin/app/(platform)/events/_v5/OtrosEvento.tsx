@@ -75,16 +75,28 @@ export function PorCanal({ hub }: { hub: EventHub }) {
   );
 }
 
+const ESTADO_ORDEN: Record<string, [string, 'ok' | 'warn' | 'bad' | 'neutral']> = {
+  PAID: ['Completada', 'ok'],
+  COMPLETED: ['Completada', 'ok'],
+  CONFIRMED: ['Completada', 'ok'],
+  PENDING: ['Pendiente', 'warn'],
+  FAILED: ['Pago fallido', 'bad'],
+  CANCELLED: ['Cancelada', 'neutral'],
+  EXPIRED: ['Vencida', 'neutral'],
+  REFUNDED: ['Reembolsada', 'neutral'],
+  PARTIALLY_REFUNDED: ['Reembolso parcial', 'warn'],
+};
+
+/** Últimas órdenes (maqueta 24-12): quién o por dónde, cuándo, cuánto y en qué quedó; cinco renglones. */
 export function VentasRecientes({ eventId, zona }: { eventId: string; zona: string }) {
-  const ordenes = useOrders({ eventId, limit: 8 });
-  const movil = useMovil();
-  const lista = (ordenes.data ?? []).slice(0, movil ? 4 : 8);
+  const ordenes = useOrders({ eventId, limit: 5 });
+  const lista = (ordenes.data ?? []).slice(0, 5);
   return (
     <section className={s.tarjeta} aria-labelledby="recientes-titulo">
       <header className={s.tarjetaCabeza}>
-        <h2 id="recientes-titulo">Ventas recientes</h2>
-        <Link href={`/orders?evento=${encodeURIComponent(eventId)}`} className={s.enlaceFlecha}>
-          Ver órdenes
+        <h2 id="recientes-titulo">Últimas órdenes</h2>
+        <Link href={`/orders?evento=${encodeURIComponent(eventId)}`} className={s.enlaceOro}>
+          Ver todas <span aria-hidden="true">›</span>
         </Link>
       </header>
       {ordenes.isPending ? (
@@ -95,22 +107,28 @@ export function VentasRecientes({ eventId, zona }: { eventId: string; zona: stri
         <ul className={s.recientes}>
           {lista.map((o) => {
             const monto = Number(o.totalAmount ?? o.chargedAmount ?? o.expectedAmount ?? 0);
-            const nombre =
-              o.buyerName &&
-              o.buyerName.toLowerCase() !== nombreCanal(o.channel || '').toLowerCase()
-                ? o.buyerName
-                : o.publicId;
+            const canal = nombreCanal(o.channel || 'WEB');
+            const persona =
+              o.buyerName && o.buyerName.toLowerCase() !== canal.toLowerCase() ? o.buyerName : null;
+            const titulo =
+              persona ?? (o.channel === 'TAQUILLA' ? 'Venta en taquilla' : `Compra · ${canal}`);
+            const [estado, tono] = ESTADO_ORDEN[o.status] ?? [o.status, 'neutral'];
             return (
               <li key={o.id}>
-                <Link href={`/orders/${o.id}`} className={s.reciente}>
-                  <span className={s.recienteHora}>
-                    {formatInZone(new Date(o.createdAt), zona, 'time')}
-                  </span>
+                <Link href={`/orders/${o.id}`} className={s.ultima}>
                   <span className={s.recienteNombre}>
-                    <b title={nombre}>{nombre}</b>
-                    <small>{nombreCanal(o.channel || 'WEB')}</small>
+                    <b title={titulo}>
+                      {titulo} · {monto > 0 ? dinero(monto) : '—'}
+                    </b>
+                    <small>
+                      {persona ? `${canal} · ` : ''}
+                      {formatInZone(new Date(o.createdAt), zona, 'daymonth')},{' '}
+                      {formatInZone(new Date(o.createdAt), zona, 'time')} · {o.publicId}
+                    </small>
                   </span>
-                  <span className={s.recienteMonto}>{monto > 0 ? dinero(monto) : '—'}</span>
+                  <span className={s.estadoOrden} data-tono={tono}>
+                    {estado}
+                  </span>
                 </Link>
               </li>
             );

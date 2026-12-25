@@ -38,7 +38,17 @@ function Item({ hecho, titulo, detalle, accion, tono }: ItemProps) {
   );
 }
 
-function ItemsAlertas({ eventId }: { eventId: string }) {
+/** «Ritmo de venta bajo — Gran Gala» dentro de la página de Gran Gala: el nombre del evento sobra. */
+function sinEvento(titulo: string, evento: string | null): string {
+  if (!evento) return titulo;
+  const t = titulo.replace(
+    new RegExp(`\\s*[—–-]\\s*${evento.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`),
+    ''
+  );
+  return t || titulo;
+}
+
+function ItemsAlertas({ eventId, evento }: { eventId: string; evento: string | null }) {
   const alertas = useMetricsAlerts({ eventId });
   const lista: MetricsAlert[] = (alertas.data?.alerts ?? [])
     .filter((a) => !a.entityId || a.entityId === eventId)
@@ -50,7 +60,7 @@ function ItemsAlertas({ eventId }: { eventId: string }) {
           key={a.id}
           hecho={false}
           tono={a.severity === 'critical' ? 'urgente' : undefined}
-          titulo={a.title}
+          titulo={sinEvento(a.title, evento)}
           detalle={a.suggestedAction}
         />
       ))}
@@ -122,6 +132,8 @@ export function LoQueSigue({
         <h2 id="sigue-titulo">Lo que sigue</h2>
       </header>
       <ul className={s.sigueLista}>
+        {/* Lo urgente primero (revisor 25-12): las alertas van antes de la lista de pasos. */}
+        {puedeMetricas ? <ItemsAlertas eventId={eventId} evento={readString(event.title)} /> : null}
         <Item
           hecho={publicado}
           titulo={publicado ? 'Publicado en la tienda' : 'Publicar en la tienda'}
@@ -167,7 +179,6 @@ export function LoQueSigue({
           />
         ) : null}
         {puedePrecios ? <ItemPrecio eventId={eventId} puedeAplicar={puedeAplicar} /> : null}
-        {puedeMetricas ? <ItemsAlertas eventId={eventId} /> : null}
       </ul>
     </section>
   );
