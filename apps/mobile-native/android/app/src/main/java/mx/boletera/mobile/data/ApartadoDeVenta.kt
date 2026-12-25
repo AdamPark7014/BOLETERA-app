@@ -1,5 +1,6 @@
 package mx.boletera.mobile.data
 
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
@@ -9,6 +10,20 @@ import kotlinx.coroutines.withContext
 
 /** Qué hacer al tocar «Cobrar» según lo que hay apartado. */
 enum class AlCobrar { COBRAR, REAPARTAR, BLOQUEAR }
+
+/** Lo que contesta el servidor al preguntar por el apartado propio o al pedir renovarlo. */
+sealed interface EnServidor {
+    data class Vivo(val apartado: PosApartado) : EnServidor
+
+    /** Ya no es un apartado de esta caja (venció, se soltó o ya se vendió): se puede pedir otro. */
+    data object Muerto : EnServidor
+
+    /** No se alarga o no se sabe: NO se suelta; corre el reloj que había. */
+    data class Conservar(val volverAProbar: Boolean) : EnServidor
+}
+
+/** Lo que quedó de lo pendiente al reabrir: con cuál se sigue, cuáles se sueltan y de cuáles no hubo respuesta. */
+data class Retomado(val sigue: PosApartado?, val porSoltar: List<PosApartado>, val enDuda: List<PosApartado>)
 
 /** Apartar y soltar van en fila: nada se pide mientras lo anterior sigue en el aire (cerrar y reabrir el cobro muy rápido). */
 class FilaDeApartado {
@@ -38,6 +53,51 @@ object ApartadoDeVenta {
         ahoraMs: Long,
         soltar: suspend (List<String>) -> Unit,
     ): List<PosApartado> = pendientes.filter { !it.vencido(ahoraMs) && TaquillaApartados.devolver(it.holdIds, soltar) != null }
+
+    private val MUERTOS = setOf("HOLD_EXPIRED", "HOLD_NOT_YOURS", "HOLD_CONVERTED")
+
+    suspend fun preguntar(pedir: suspend () -> PosApartado): EnServidor = try {
+        EnServidor.Vivo(pedir())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        val api = e as? ApiException
+        when {
+            api?.errorCode in MUERTOS -> EnServidor.Muerto
+            // 404: API anterior sin la ruta. Tope o pagando: insistir no cambia nada.
+            api?.code == 404 || api?.errorCode == "HOLD_RENEW_LIMIT" || api?.errorCode == "SEAT_PAYING" ->
+                EnServidor.Conservar(volverAProbar = false)
+            else -> EnServidor.Conservar(volverAProbar = true)
+        }
+    }
+
+    /**
+     * Al reabrir: lo que quedó sin soltar de ESTA venta se consulta antes de tocarlo y, si vive (o el API todavía no sabe
+     * contestar), se sigue con él en vez de soltarlo y pedir otro. Lo de otra venta, lo vencido y lo que el servidor ya
+     * rechazó (sin `venta`) se sueltan como siempre.
+     */
+    suspend fun retomar(
+        pendientes: List<PosApartado>,
+        venta: String,
+        ahoraMs: Long,
+        consultar: suspend (List<String>) -> PosApartado,
+    ): Retomado {
+        var sigue: PosApartado? = null
+        val porSoltar = mutableListOf<PosApartado>()
+        val enDuda = mutableListOf<PosApartado>()
+        for (lote in pendientes) {
+            if (sigue != null || lote.venta != venta || lote.vencido(ahoraMs)) {
+                porSoltar += lote
+                continue
+            }
+            when (val r = preguntar { consultar(lote.holdIds) }) {
+                is EnServidor.Vivo -> sigue = r.apartado.copy(venta = venta)
+                EnServidor.Muerto -> Unit
+                is EnServidor.Conservar -> if (r.volverAProbar) enDuda += lote else sigue = lote
+            }
+        }
+        return Retomado(sigue, porSoltar, enDuda)
+    }
 
     fun clave(sessionId: String, eventId: String, offerId: String, cantidad: Int, asientos: List<String>): String =
         "$sessionId|$eventId|$offerId|$cantidad|${asientos.sorted()}"

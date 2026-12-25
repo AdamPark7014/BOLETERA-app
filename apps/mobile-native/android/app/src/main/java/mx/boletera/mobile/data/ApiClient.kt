@@ -62,8 +62,8 @@ class ApiClient(private val session: SessionStore) {
     private val base: String
         get() = BuildConfig.API_BASE_URL.trimEnd('/')
 
-    suspend fun get(path: String, auth: Boolean = true): String =
-        request("GET", path, body = null, auth = auth)
+    suspend fun get(path: String, auth: Boolean = true, sessionId: String? = null): String =
+        request("GET", path, body = null, auth = auth, sessionId = sessionId)
 
     /**
      * `reintentar503 = false` es para rutas donde un 503 NO es saturación sino «no está configurado»

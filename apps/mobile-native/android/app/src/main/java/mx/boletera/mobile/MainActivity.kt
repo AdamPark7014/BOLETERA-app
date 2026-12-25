@@ -48,6 +48,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -722,6 +723,10 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             }
             composable("checkout") {
                 val chk by vm.checkout.collectAsState()
+                val duenoDelPago = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                androidx.compose.runtime.LaunchedEffect(chk.holdIds, duenoDelPago) {
+                    duenoDelPago.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { vm.confirmarApartado() }
+                }
                 // Vertical: el Pago v4 (maqueta 05). Teléfono acostado y tableta horizontal conservan el Pago de antes hasta su diseño (90-93).
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val acostado = maxWidth > maxHeight
@@ -2418,6 +2423,21 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 }
             } finally {
                 candadoDeApartado.soltar()
+            }
+        }
+    }
+
+    /** El reloj del pago dice lo que diga el servidor (al abrir la pantalla y al volver a ella). No alarga el apartado. */
+    fun confirmarApartado() {
+        val c = _checkout.value
+        if (c.holdIds.isEmpty() || c.busy || c.lastOrder != null) return
+        viewModelScope.launch {
+            val nuevo = vencimientoDelServidor(c.expiresAt, System::currentTimeMillis) {
+                buyer.segundosDelApartado(c.holdIds, c.sesionDelApartado)
+            }
+            val hoy = _checkout.value
+            if (hoy.holdIds == c.holdIds && !hoy.busy && hoy.lastOrder == null && nuevo != c.expiresAt) {
+                _checkout.value = hoy.copy(expiresAt = nuevo)
             }
         }
     }

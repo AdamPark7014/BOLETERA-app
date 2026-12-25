@@ -125,4 +125,17 @@ class ApartadoDeCompraTest {
         assertEquals(emptyList<String>(), apartadosPorSoltar(listOf("h1", "h2"), conOrden = true))
         assertEquals(emptyList<String>(), apartadosPorSoltar(emptyList(), conOrden = false))
     }
+
+    @Test
+    fun elRelojDelPagoEsElDelServidor() = kotlinx.coroutines.runBlocking {
+        val ahora = java.time.Instant.parse("2026-12-25T18:00:00Z").toEpochMilli()
+        val viejo = "2026-12-25T18:10:00Z"
+        suspend fun reloj(ttl: suspend () -> Int) = vencimientoDelServidor(viejo, { ahora }, ttl)
+        assertEquals("2026-12-25T18:01:30Z", reloj { 90 })
+        // Solo vence si el servidor lo dice. API anterior (404), ya comprado o sin señal: se deja el que había.
+        assertEquals("2026-12-25T18:00:00Z", reloj { throw ApiException(409, "x", errorCode = "HOLD_EXPIRED") })
+        assertEquals(viejo, reloj { throw ApiException(404, "Cannot GET") })
+        assertEquals(viejo, reloj { throw ApiException(409, "x", errorCode = "HOLD_CONVERTED") })
+        assertEquals(viejo, reloj { throw java.io.IOException("sin señal") })
+    }
 }

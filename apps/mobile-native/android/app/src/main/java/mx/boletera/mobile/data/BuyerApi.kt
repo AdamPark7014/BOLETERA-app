@@ -732,6 +732,15 @@ class BuyerApi(
         }
     }
 
+    /** Segundos que le quedan al apartado propio, según el servidor (404 = API anterior). */
+    suspend fun segundosDelApartado(holdIds: List<String>, sesionDelApartado: String?): Int {
+        val ids = java.net.URLEncoder.encode(holdIds.joinToString(","), "UTF-8")
+        val raw = api.get("inventory/holds/status?ids=$ids", auth = session.isLoggedIn(), sessionId = sesionDelApartado)
+        val o = JSONObject(raw)
+        if (!o.has("ttlSeconds")) throw ApiException(0, "El servidor no dijo cuánto queda.")
+        return o.getInt("ttlSeconds")
+    }
+
     private fun parseHold(raw: String): HoldResult {
         val o = JSONObject(raw)
         val holds = o.optJSONArray("holds")

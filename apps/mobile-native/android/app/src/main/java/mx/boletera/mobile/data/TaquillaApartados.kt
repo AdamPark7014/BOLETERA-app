@@ -6,10 +6,11 @@ import org.json.JSONObject
 
 // T8: apartar los lugares al abrir el cobro. Mientras el cajero cobra, ningún otro aparato (ni la web) vende esos boletos.
 // El servidor guarda el apartado 5 minutos; aquí se cuenta el tiempo, se renueva antes de que venza y se libera al cancelar.
-// Mismo contrato que iOS (`TaquillaApartados`): `POST taquilla/holds`, `POST taquilla/holds/release` y `holdIds` en la orden.
+// Mismo contrato que iOS (`TaquillaApartados`): `POST taquilla/holds`, `POST taquilla/holds/release` y `holdIds` en la orden;
+// `POST inventory/staff/holds/renew` alarga el mismo apartado y `GET inventory/staff/holds/status` dice cuánto le queda.
 
-/** Lo que apartó el servidor y hasta cuándo (reloj del teléfono, en ms). */
-data class PosApartado(val holdIds: List<String>, val venceMs: Long) {
+/** Lo que apartó el servidor y hasta cuándo (reloj del teléfono, en ms). `venta`: la venta para la que se pidió. */
+data class PosApartado(val holdIds: List<String>, val venceMs: Long, val venta: String = "") {
     fun segundosRestantes(ahoraMs: Long): Int = ((venceMs - ahoraMs) / 1000L).toInt().coerceAtLeast(0)
     fun vencido(ahoraMs: Long): Boolean = venceMs <= ahoraMs
 }
@@ -32,8 +33,21 @@ sealed interface EstadoApartado {
 }
 
 object TaquillaApartados {
-    /** Con menos de 90 s de vida el apartado se renueva (el servidor no tiene «extender»: se libera y se aparta de nuevo). */
+    /** Con menos de 90 s de vida se le pide al servidor alargar el mismo apartado. */
     const val RENOVAR_FALTANDO_S = 90
+
+    /** Entre un intento de renovar y el siguiente (cerca del tope el servidor alarga poco: no se le insiste cada segundo). */
+    const val REINTENTO_RENOVAR_MS = 15_000L
+
+    const val RUTA_RENOVAR = "inventory/staff/holds/renew"
+
+    fun rutaEstado(sessionId: String, ids: List<String>): String {
+        fun en(v: String) = java.net.URLEncoder.encode(v, "UTF-8")
+        return "inventory/staff/holds/status?ids=${en(ids.joinToString(","))}&sessionId=${en(sessionId)}"
+    }
+
+    internal fun cuerpoRenovar(sessionId: String, ids: List<String>): JSONObject =
+        JSONObject().put("holdIds", JSONArray(ids)).put("sessionId", sessionId)
 
     /** Lo que dura un apartado si el servidor no lo dice (300 s en el API). */
     const val SEGUNDOS_POR_OMISION = 300

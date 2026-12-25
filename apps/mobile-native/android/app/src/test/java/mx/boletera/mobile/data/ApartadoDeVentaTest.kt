@@ -109,6 +109,69 @@ class ApartadoDeVentaTest {
         assertEquals(listOf("soltado", "apartado"), orden)
     }
 
+    private fun falla(code: Int, error: String? = null): suspend () -> PosApartado = {
+        throw ApiException(code, "x", errorCode = error)
+    }
+
+    @Test
+    fun renovarYPreguntarUsanLasRutasDeLaCaja() {
+        assertEquals("inventory/staff/holds/renew", TaquillaApartados.RUTA_RENOVAR)
+        assertEquals(
+            "inventory/staff/holds/status?ids=h1%2Ch2&sessionId=turno+1",
+            TaquillaApartados.rutaEstado("turno 1", listOf("h1", "h2")),
+        )
+    }
+
+    @Test
+    fun loQueDiceElServidorDecideSiElApartadoSigue() = runBlocking {
+        val vivo = PosApartado(listOf("h1"), 9_000L)
+        assertEquals(EnServidor.Vivo(vivo), ApartadoDeVenta.preguntar { vivo })
+        for (muerto in listOf("HOLD_EXPIRED", "HOLD_NOT_YOURS", "HOLD_CONVERTED")) {
+            assertEquals(EnServidor.Muerto, ApartadoDeVenta.preguntar(falla(409, muerto)))
+        }
+        // API anterior (sin la ruta), tope o pagando: no se suelta ni se insiste; corre el reloj.
+        for (quieto in listOf(falla(404), falla(409, "HOLD_RENEW_LIMIT"), falla(409, "SEAT_PAYING"))) {
+            assertEquals(EnServidor.Conservar(volverAProbar = false), ApartadoDeVenta.preguntar(quieto))
+        }
+        assertEquals(EnServidor.Conservar(volverAProbar = true), ApartadoDeVenta.preguntar(falla(503)))
+        assertEquals(EnServidor.Conservar(volverAProbar = true), ApartadoDeVenta.preguntar { throw java.io.IOException("sin señal") })
+    }
+
+    @Test
+    fun alReabrirSeConsultaYSiViveSeSigueConElSinSoltarlo() = runBlocking {
+        val mio = PosApartado(listOf("h1"), 100_000L, "venta")
+        val otro = PosApartado(listOf("h2"), 100_000L, "otra")
+        val r = ApartadoDeVenta.retomar(listOf(otro, mio), "venta", 0L) { mio.copy(venceMs = 300_000L, venta = "") }
+        assertEquals(PosApartado(listOf("h1"), 300_000L, "venta"), r.sigue)
+        assertEquals(listOf(otro), r.porSoltar)
+        assertTrue(r.enDuda.isEmpty())
+    }
+
+    @Test
+    fun alReabrirContraUnApiAnteriorNoSeSueltaYCorreElReloj() = runBlocking {
+        val mio = PosApartado(listOf("h1"), 100_000L, "venta")
+        val r = ApartadoDeVenta.retomar(listOf(mio), "venta", 0L) { throw ApiException(404, "Cannot GET") }
+        assertEquals(mio, r.sigue)
+        assertTrue(r.porSoltar.isEmpty())
+    }
+
+    @Test
+    fun siYaNoViveSePideOtroYSinRespuestaNiSeUsaNiSeSuelta() = runBlocking {
+        val mio = PosApartado(listOf("h1"), 100_000L, "venta")
+        val muerto = ApartadoDeVenta.retomar(listOf(mio), "venta", 0L) { throw ApiException(409, "x", errorCode = "HOLD_EXPIRED") }
+        assertEquals(null, muerto.sigue)
+        assertTrue(muerto.porSoltar.isEmpty() && muerto.enDuda.isEmpty())
+        val duda = ApartadoDeVenta.retomar(listOf(mio), "venta", 0L) { throw java.io.IOException("sin señal") }
+        assertEquals(null, duda.sigue)
+        assertEquals(listOf(mio), duda.enDuda)
+        assertTrue(duda.porSoltar.isEmpty())
+        // Uno que el servidor ya rechazó (sin venta) o vencido no se consulta.
+        val rechazado = listOf(mio.copy(venta = ""), mio.copy(holdIds = listOf("h3"), venceMs = 0L))
+        val r = ApartadoDeVenta.retomar(rechazado, "venta", 1L) { throw AssertionError("no") }
+        assertEquals(null, r.sigue)
+        assertEquals(rechazado, r.porSoltar)
+    }
+
     @Test
     fun elApartadoVigenteSeEntrega() = runBlocking {
         val devueltos = mutableListOf<PosApartado>()

@@ -1,10 +1,26 @@
 package mx.boletera.mobile.data
 
+import java.time.Instant
+import kotlin.coroutines.cancellation.CancellationException
+
 /*
  * De quién es el apartado. `POST orders` solo cobra lo que apartó quien compra: la misma sesión de invitado (`x-session-id`)
  * o la misma cuenta. La sesión con la que se apartó manda en TODA la compra, también si la persona entra a su cuenta a la mitad
  * o si el teléfono ya guardó otra. Sin pantalla ni red, para poder probarlo (ApartadoDeCompraTest).
  */
+
+/**
+ * El reloj del pago es el del servidor. `GET inventory/holds/status` dice cuánto le queda al apartado propio sin alargarlo y
+ * con eso se rehace `expiresAt` en el reloj de este teléfono. Con un API anterior (404) o sin señal se deja el que había.
+ */
+suspend fun vencimientoDelServidor(actual: String?, ahoraMs: () -> Long, ttlSegundos: suspend () -> Int): String? = try {
+    val segundos = ttlSegundos().coerceAtLeast(0)
+    Instant.ofEpochMilli(ahoraMs() + segundos * 1000L).toString()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Throwable) {
+    if ((e as? ApiException)?.errorCode == "HOLD_EXPIRED") Instant.ofEpochMilli(ahoraMs()).toString() else actual
+}
 
 /**
  * Lo que va alrededor de `POST orders`. Con cuenta primero se toca la cuenta (`GET auth/me`): si el token de acceso venció, el

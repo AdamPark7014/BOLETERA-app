@@ -1156,11 +1156,13 @@ class TaquillaViewModel(
                     // Los apartados mandados no son los lugares de la venta: no hubo orden; se apartan los suyos.
                     ApartadoDeVenta.noSonLosLugares(e) -> {
                         intento = null
+                        olvidarApartado()
                         reapartar()
                         ApartadoDeVenta.CAMBIO
                     }
                     // Los lugares apartados vencieron o ya no existen: se vuelven a apartar y se cobra otra vez (T8).
                     TaquillaApartados.esApartadoVencido(e) -> {
+                        olvidarApartado()
                         apartarLugares()
                         TaquillaApartados.VENCIDO
                     }
@@ -1369,8 +1371,8 @@ class TaquillaViewModel(
     // ── T8: lugares apartados ──
 
     /**
-     * Aparta los lugares de la venta al abrir la hoja de cobro y los renueva antes de que venzan (el servidor los guarda 5
-     * minutos y no tiene «extender»: se liberan y se vuelven a apartar). Sin señal no se aparta nada.
+     * Aparta los lugares de la venta al abrir la hoja de cobro y, antes de que venzan, le pide al servidor alargar ESE
+     * apartado (nunca lo suelta para volver a pedirlo). Sin señal no se aparta nada.
      */
     private fun apartarLugares() {
         val t = terminal
@@ -1394,21 +1396,29 @@ class TaquillaViewModel(
         apartarJob = viewModelScope.launch {
             if (!pedirApartado(t.id, s.sessionId, f, z, n, ids)) return@launch
             var sinIntentarHastaMs = 0L
+            var renovable = true
             while (hojaCobro) {
                 val ahora = System.currentTimeMillis()
                 relojApartadoMs = ahora
                 val a = apartado.activo ?: break
-                if (!cobrando && !cobroSinConfirmar() && ahora >= sinIntentarHastaMs && TaquillaApartados.debeRenovar(a, ahora)) {
-                    // Sin devolver no se piden otros (chocarían con los propios): se quedan los mismos y se intenta al rato.
-                    val pendiente = !a.vencido(ahora) && withContext(NonCancellable) {
-                        filaDeApartado.enFila { TaquillaApartados.devolver(a.holdIds, api::liberar) }
-                    } != null
-                    if (pendiente) {
-                        sinIntentarHastaMs = ahora + 15_000
-                    } else {
-                        // Ya se soltaron: hasta que llegue la respuesta no hay lugares apartados (no se cobra con esos).
-                        apartado = EstadoApartado.Apartando
-                        if (!pedirApartado(t.id, s.sessionId, f, z, n, ids)) break
+                if (renovable && !cobrando && !cobroSinConfirmar() && ahora >= sinIntentarHastaMs &&
+                    TaquillaApartados.debeRenovar(a, ahora)
+                ) {
+                    sinIntentarHastaMs = ahora + TaquillaApartados.REINTENTO_RENOVAR_MS
+                    val r = withContext(NonCancellable) {
+                        filaDeApartado.enFila { ApartadoDeVenta.preguntar { api.renovarApartado(s.sessionId, a.holdIds) } }
+                    }
+                    // La venta cambió o la hoja se cerró mientras contestaba: lo nuevo ya lleva lo suyo.
+                    if (apartado.activo != a) break
+                    when (r) {
+                        is EnServidor.Vivo -> apartado = EstadoApartado.Listo(r.apartado.copy(venta = a.venta))
+                        // Se perdió de verdad (venció o se soltó): se piden de nuevo; aquí no hay nada que devolver.
+                        EnServidor.Muerto -> {
+                            apartado = EstadoApartado.Apartando
+                            if (!pedirApartado(t.id, s.sessionId, f, z, n, ids)) break
+                        }
+                        // API anterior o tope: corre el reloj; si vence, «Cobrar» vuelve a apartar.
+                        is EnServidor.Conservar -> renovable = r.volverAProbar
                     }
                 }
                 delay(1000)
@@ -1436,17 +1446,23 @@ class TaquillaViewModel(
             // Sin cancelar a medias: si la hoja se cierra o la venta cambia con la petición en el aire, esos lugares se devuelven
             // y no llegan al cobro siguiente.
             val a = filaDeApartado.enFila {
-                // Primero se vuelve a soltar lo que quedó sin confirmar (respuesta perdida, hoja cerrada y reabierta).
+                // Primero se resuelve lo que quedó pendiente (respuesta perdida, hoja cerrada y reabierta): si es de esta venta
+                // y sigue vivo se sigue con él; lo demás se vuelve a soltar.
+                var sigue: PosApartado? = null
                 val pendientes = porSoltar
                 if (pendientes.isNotEmpty()) {
-                    val quedan = withContext(NonCancellable) {
-                        ApartadoDeVenta.soltarPendientes(pendientes, System.currentTimeMillis(), api::liberar)
+                    withContext(NonCancellable) {
+                        val r = ApartadoDeVenta.retomar(pendientes, venta, System.currentTimeMillis()) {
+                            api.estadoApartado(sessionId, it)
+                        }
+                        sigue = r.sigue
+                        val quedan = ApartadoDeVenta.soltarPendientes(r.porSoltar, System.currentTimeMillis(), api::liberar) + r.enDuda
+                        porSoltar = porSoltar - pendientes.toSet() + quedan
+                        if (quedan.isNotEmpty()) avisoSinSoltar = TaquillaApartados.SE_LIBERA_SOLO
                     }
-                    porSoltar = porSoltar - pendientes.toSet() + quedan
-                    if (quedan.isNotEmpty()) avisoSinSoltar = TaquillaApartados.SE_LIBERA_SOLO
                 }
                 ApartadoDeVenta.pedirVigente(
-                    { api.apartar(terminalId, sessionId, eventId, offerId, n, asientosIds) },
+                    { sigue ?: api.apartar(terminalId, sessionId, eventId, offerId, n, asientosIds).copy(venta = venta) },
                     ::devolverlo,
                 )
             } ?: return false
@@ -1506,6 +1522,12 @@ class TaquillaViewModel(
             }
             else -> reapartar()
         }
+    }
+
+    /** El servidor ya rechazó lo apartado: no se consulta ni se reutiliza; solo se intenta soltar. */
+    private fun olvidarApartado() {
+        apartado.activo?.let { porSoltar = porSoltar + it.copy(venta = "") }
+        apartado = EstadoApartado.Ninguno
     }
 
     /** Devuelve los lugares de la venta que sigue armada; si no se puede, se dice y se quedan en ella. */
