@@ -86,5 +86,12 @@ export default defineConfig({
       testMatch: /tienda-grande\.spec\.ts/,
       use: { ...iphone, viewport: { width: 440, height: 956 } },
     },
+    // La caja sin red (venta en cola, corte con gerente) y el apartado renovable, en tablet acostada: ahí la caja
+    // aparta antes de cobrar. Al final: cierra turnos.
+    {
+      name: 'sin-red-1180x820',
+      testMatch: /caja-sin-red\.spec\.ts/,
+      use: { ...iphone, isMobile: false, viewport: { width: 1180, height: 820 } },
+    },
   ],
 });

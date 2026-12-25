@@ -355,7 +355,8 @@ function PorAtender({
   role: string | null;
 }) {
   const { alerts: avisos } = useAvisos(token, role);
-  const reembolsos = avisos?.find((a) => a.key === 'reembolsos');
+  // Lo que pide una decisión de dinero va primero y le quita lugar a las alertas agrupadas.
+  const decisiones = (avisos ?? []).filter((a) => a.key === 'reembolsos' || a.key === 'sin_red');
   const [abierto, setAbierto] = useState<string | null>(null);
   const carga = data.alerts.data;
   const grupos = useMemo(
@@ -367,8 +368,8 @@ function PorAtender({
       ),
     [carga?.alerts]
   );
-  const total = grupos.length + (reembolsos ? 1 : 0);
-  const oculto = prohibido(data.alerts.error) && !reembolsos;
+  const total = grupos.length + decisiones.length;
+  const oculto = prohibido(data.alerts.error) && !decisiones.length;
 
   if (oculto) return null;
   return (
@@ -391,20 +392,20 @@ function PorAtender({
           </p>
         ) : (
           <ul className={s.atender}>
-            {reembolsos ? (
-              <li>
-                <Link href={reembolsos.href} className={s.filaAtender}>
-                  <IconoModulo id="a_reembolsos" size={34} />
+            {decisiones.map((d) => (
+              <li key={d.key}>
+                <Link href={d.href} className={s.filaAtender}>
+                  <IconoModulo id={d.key === 'sin_red' ? 'a_atorados' : 'a_reembolsos'} size={34} />
                   <span className={s.filaTexto}>
-                    <b>{reembolsos.label}</b>
+                    <b>{d.label}</b>
                     <span>Esperan tu decisión</span>
                   </span>
-                  <V4Count className={s.cuentaMala}>{reembolsos.count}</V4Count>
+                  <V4Count className={s.cuentaMala}>{d.count}</V4Count>
                   <V4Icon name="caret-right" size={16} />
                 </Link>
               </li>
-            ) : null}
-            {grupos.slice(0, reembolsos ? 2 : 3).map((g) => {
+            ))}
+            {grupos.slice(0, 3 - decisiones.length).map((g) => {
               const varias = g.items.length > 1;
               const interno = g.href?.startsWith('#') ?? false;
               const enlace = g.href && (interno || puede(role, g.href)) ? g.href : null;

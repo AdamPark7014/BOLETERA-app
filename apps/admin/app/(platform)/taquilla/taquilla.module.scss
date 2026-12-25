@@ -396,3 +396,87 @@
     transition: none;
   }
 }
+
+// «Esperan tu decisión»: ventas sin red sin registrar. Controles de 44 px y 8 px entre ellos (25-12-2026).
+.sinRed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    padding: 12px 0;
+    border-top: 1px solid var(--v4-line);
+    &:first-child {
+      border-top: 0;
+    }
+  }
+  .tx {
+    flex: 1 1 320px;
+    span {
+      font-size: 14px;
+    }
+  }
+}
+.atender {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 8px;
+  label {
+    font: 600 14px/1.3 var(--v4-f-text);
+    color: var(--v4-tx);
+  }
+  input {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--v4-line-2, #d6d3cc);
+    border-radius: 12px;
+    background: var(--v4-card);
+    color: var(--v4-tx);
+    font: 400 16px/1.3 var(--v4-f-text);
+    &:focus-visible {
+      outline: 2px solid var(--v4-gold);
+      outline-offset: 2px;
+    }
+  }
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  button[type='submit'] {
+    border: 0;
+    cursor: pointer;
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+}
+.btnSec {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--v4-line-2, #d6d3cc);
+  border-radius: 12px;
+  background: var(--v4-card);
+  color: var(--v4-tx);
+  font: 600 14px/1 var(--v4-f-text);
+  cursor: pointer;
+  &:hover {
+    background: var(--v4-sunk);
+  }
+  &:active {
+    transform: scale(0.98);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold);
+    outline-offset: 2px;
+  }
+}

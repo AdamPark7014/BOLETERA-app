@@ -402,3 +402,93 @@ export function payloadConTotalConfirmado<P>(payload: P, confirmado: TotalConfir
   }
   return { ...(payload as object), checkoutData } as P;
 }
+
+// ---------------------------------------------------------------------------
+// La lista «Por revisar» y lo que se reporta al cerrar el corte
+// ---------------------------------------------------------------------------
+
+/** Lo que la caja apunta de la venta para reconocerla después (no viaja en la venta al servidor). */
+export interface DetalleDeVenta {
+  evento?: string;
+  zona?: string;
+  lugares?: string[];
+}
+
+/** «2 boletos · VIP · Fila A 12, Fila A 13 · Noche de gala». */
+export function detalleDeVenta(payload: unknown): string {
+  const d = ((payload as { detalle?: DetalleDeVenta } | null)?.detalle ?? {}) as DetalleDeVenta;
+  const n = boletosDePayload(payload);
+  return [
+    n ? (n === 1 ? '1 boleto' : `${n} boletos`) : '',
+    str(d.zona),
+    Array.isArray(d.lugares) ? d.lugares.filter((l) => str(l)).join(', ') : '',
+    str(d.evento),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * La venta la hizo otra persona en esta caja: se queda guardada y la sube ella al entrar (el servidor no deja registrar
+ * en un turno ajeno, y mandarla con otra sesión la marcaba «por revisar» sin motivo real).
+ */
+export function esDeOtroCajero(payload: unknown, cajeroId: string | null | undefined): boolean {
+  const de = str(checkoutDeVenta(payload).cashierId);
+  return Boolean(de && cajeroId && de !== cajeroId);
+}
+
+/** Por qué no está registrada, en palabras de ventanilla (algunos textos del servidor vienen en inglés y con ids). */
+export function motivoEnPalabras(
+  v: Pick<VentaEnCola, 'revision' | 'pending' | 'sendError'>
+): string {
+  if (v.pending) return 'El servidor todavía la está procesando.';
+  const r = v.revision;
+  if (!r) {
+    return v.sendError ? 'Todavía no hay respuesta del servidor.' : 'Espera a que vuelva la red.';
+  }
+  if (r.code === 'SETTLEMENT_REFUND_REQUIRED') return 'No se pudieron emitir los boletos.';
+  if (r.code === 'ORDER_TOTAL_CHANGED') return 'El precio cambió desde que se cobró.';
+  if (r.code === 'ORDER_FAILED') return 'La venta falló en el servidor.';
+  if (/not available/i.test(r.message)) {
+    return 'El lugar ya no está disponible: otro lo apartó o lo compró.';
+  }
+  if (/only \d+ of \d+ tickets|not enough tickets/i.test(r.message)) {
+    return 'Ya no quedan boletos suficientes en esa zona.';
+  }
+  const enEspanol = /[áéíóúñ¿]|\b(el|la|los|las|del|turno|caja|venta)\b/i.test(r.message);
+  return enEspanol ? r.message : 'El servidor no aceptó la venta.';
+}
+
+/** Efectivo cobrado que el servidor aún no tiene: está en el cajón y no entra en «Esperado en caja». */
+export function efectivoSinRegistrar(ventas: VentaEnCola[]): number {
+  const suma = ventas
+    .filter((v) => !v.supervisorClosedAt)
+    .reduce((total, v) => {
+      const forma = tenderDePayload(v.payload);
+      if (forma === 'CASH') return total + (montoDeVenta(v) ?? 0);
+      if (forma !== 'MIXED') return total;
+      const partes = checkoutDeVenta(v.payload).paymentParts as Array<Record<string, unknown>>;
+      return (
+        total +
+        partes
+          .filter((p) => str(p.method)?.toUpperCase() === 'CASH')
+          .reduce((s, p) => s + (num(p.amount) ?? 0), 0)
+      );
+    }, 0);
+  return round2(suma);
+}
+
+/** Lo que el corte manda al API: las ventas sin registrar que hoy no dejan cerrar. */
+export function pendientesDeCierre(ventas: VentaEnCola[]) {
+  return ventas
+    .filter((v) => !v.supervisorClosedAt)
+    .map((v) => ({
+      clientSaleId: v.id,
+      total: montoDeVenta(v) ?? 0,
+      forma: tenderDePayload(v.payload),
+      creada: v.createdAt,
+      cliente: clienteDePayload(v.payload),
+      detalle: detalleDeVenta(v.payload),
+      razon: motivoEnPalabras(v),
+    }));
+}

@@ -1,0 +1,193 @@
+// «Por revisar»: las ventas sin red que aún no están registradas. Controles de 44 px o más, 8 px entre ellos y letra de
+// 14 px como mínimo (25-12-2026).
+.seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--v4-warn, #d9a441);
+  border-radius: var(--v4-r-lg, 16px);
+  background: var(--v4-card, #1c1c1f);
+  color: var(--v4-tx, #f3f0e8);
+  font-family: var(--v4-f-text, inherit);
+  // La liga del aviso de la barra cae aquí sin quedar debajo del encabezado.
+  scroll-margin-top: 88px;
+}
+
+.titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.cuenta {
+  min-width: 28px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--v4-warn-bg, #3a2f18);
+  color: var(--v4-warn, #d9a441);
+  font-size: 16px;
+  text-align: center;
+}
+
+.ayuda,
+.detalle,
+.nota {
+  margin: 0;
+  color: var(--v4-tx-2, #b9b3a7);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.aviso {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--v4-r-sm, 8px);
+  background: var(--v4-sunk, #141416);
+  font-size: 16px;
+}
+
+.lista {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.venta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--v4-line, #2c2c2f);
+  border-radius: var(--v4-r-md, 12px);
+  background: var(--v4-sunk, #141416);
+}
+
+.cabeza {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.cliente {
+  min-width: 0;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.monto {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.motivo {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.estado {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--v4-warn-bg, #3a2f18);
+  color: var(--v4-warn, #d9a441);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.consejo {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--v4-r-sm, 8px);
+  background: var(--v4-warn-bg, #3a2f18);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.pregunta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  p {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  button {
+    flex: 1 1 160px;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 1px solid var(--v4-line-2, #45454a);
+    border-radius: var(--v4-r-pill, 999px);
+    background: var(--v4-card, #1c1c1f);
+    color: var(--v4-tx, #f3f0e8);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 650;
+    cursor: pointer;
+    transition:
+      background-color 160ms ease,
+      transform 160ms ease;
+
+    &:hover:not(:disabled) {
+      background: var(--v4-sunk, #232326);
+    }
+
+    &:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--v4-gold, #c6a56d);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+
+  .principal {
+    border-color: transparent;
+    background: var(--v4-cta, #c6a56d);
+    color: var(--v4-on-cta, #0b0b0c);
+
+    &:hover:not(:disabled) {
+      background: var(--v4-cta-hover, var(--v4-cta, #c6a56d));
+    }
+  }
+
+  .peligro {
+    border-color: var(--v4-bad, #c9847a);
+    color: var(--v4-bad, #c9847a);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .botones button {
+    transition: none;
+  }
+}

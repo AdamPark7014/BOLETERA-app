@@ -27,6 +27,14 @@ import {
 import { PosShell } from '@/components/PosShell';
 import { ReasonNote } from '@/components/ReasonNote';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
+import { PorRevisar, useVentasEnCola } from '@/components/PorRevisar';
+import { listQueue, markSupervisorClosed } from '@/lib/offline-queue';
+import {
+  bloqueoDeCierre,
+  efectivoSinRegistrar,
+  pendientesDeCierre,
+  textosDeBloqueo,
+} from '@/lib/queue-review';
 import { leerIntentoDelAparato } from '@/lib/intento-store';
 import { intentoComprometido, montosPorDevolver } from '@/lib/sale-attempt';
 import type { Hotkey } from '@/lib/hotkeys';
@@ -69,7 +77,18 @@ const METHOD_LOOK: Record<string, { glyph: GlyphName; tone: Tone }> = {
 /** `billLabel` ya rotula la moneda de 50 centavos como «50¢». */
 const denomLabel = billLabel;
 
-type Prompt = null | 'DROP' | 'CLOSE' | 'HANDOFF';
+type Prompt = null | 'DROP' | 'CLOSE' | 'HANDOFF' | 'PENDIENTES';
+
+/** Letras mínimas del motivo (el API pide las mismas). */
+const LETRAS_MOTIVO = 8;
+const SIN_LEER = 'No se pudieron leer las ventas guardadas en esta caja. Recarga antes de cerrar.';
+
+/** Por qué no se puede cerrar ni entregar el turno ahora; null si se puede. */
+async function loQueImpideCerrar(): Promise<string | null> {
+  const filas = await listQueue().catch(() => null);
+  if (!filas) return SIN_LEER;
+  return textosDeBloqueo(bloqueoDeCierre(filas, Date.now()))[0] ?? null;
+}
 
 function readMoney(value: unknown): number | null {
   if (value == null || value === '') return null;
@@ -124,6 +143,20 @@ export default function CortePage() {
   const [closedReport, setClosedReport] = useState<Record<string, unknown> | null>(null);
   const [zReports, setZReports] = useState<ZReport[]>([]);
   const [toast, setToast] = useState<string | null>(null);
+  // Ventas sin red de esta caja: con alguna sin registrar el corte no cierra sin gerente y motivo (25-12-2026).
+  const { ventas: enCola, error: colaIlegible } = useVentasEnCola();
+  const [motivo, setMotivo] = useState('');
+  const [sinRed, setSinRed] = useState(false);
+  useEffect(() => {
+    const ver = () => setSinRed(!navigator.onLine);
+    ver();
+    window.addEventListener('online', ver);
+    window.addEventListener('offline', ver);
+    return () => {
+      window.removeEventListener('online', ver);
+      window.removeEventListener('offline', ver);
+    };
+  }, []);
 
   // Se lee de localStorage tras hidratar: en el servidor no existe y el texto
   // del encabezado no coincidiría con el del cliente.
@@ -210,7 +243,7 @@ export default function CortePage() {
   }
 
   const closeShift = useCallback(
-    async (pin?: string) => {
+    async (pin?: string, gerente?: { motivo: string }) => {
       const sessionId = getSessionId();
       if (!sessionId) {
         showToast('No hay turno abierto. Ábrelo desde el inicio de sesión.');
@@ -223,7 +256,24 @@ export default function CortePage() {
       }
       setLoading(true);
       try {
-        const data = await endSession(sessionId, counted, pin);
+        const filas = await listQueue().catch(() => null);
+        if (!gerente) {
+          const falta = await loQueImpideCerrar();
+          if (falta) {
+            setPrompt(null);
+            showToast(falta);
+            return;
+          }
+        }
+        const pendientes = gerente && filas ? pendientesDeCierre(filas) : [];
+        const data = await endSession(
+          sessionId,
+          counted,
+          pin,
+          pendientes.length ? { pendientes, motivo: gerente!.motivo } : undefined
+        );
+        // Ya reportadas: siguen en la lista, pero no vuelven a detener el siguiente corte.
+        if (pendientes.length) await markSupervisorClosed(pendientes.map((p) => p.clientSaleId));
         setClosedReport(data);
         setClosed(true);
         setPrompt(null);
@@ -235,6 +285,8 @@ export default function CortePage() {
           .catch(() => undefined);
         printCorte({ ...(report ?? {}), ...data });
       } catch (err) {
+        // Con gerente, el error se dice dentro de su diálogo (detrás de él, el aviso no se veía).
+        if (gerente) throw err;
         const body = (err as { body?: { code?: string } } | null)?.body;
         if (!pin && body?.code === 'PIN_REQUERIDO') {
           setPrompt('CLOSE');
@@ -258,6 +310,12 @@ export default function CortePage() {
     const next = handoffCashier.trim();
     if (!next) {
       showToast('Indica el correo del cajero entrante');
+      return;
+    }
+    const falta = await loQueImpideCerrar();
+    if (falta) {
+      setPrompt(null);
+      showToast(falta);
       return;
     }
     setLoading(true);
@@ -290,6 +348,7 @@ export default function CortePage() {
 
   async function printCorte(data: Record<string, unknown>) {
     const r = data as SessionSummary & {
+      pendientes?: { cuantas: number; total: number; motivo: string };
       closingCashCounted?: number;
       variance?: number;
     };
@@ -309,6 +368,12 @@ export default function CortePage() {
       `Esperado en caja: ${money(Number(r.expectedCash ?? expected))}`,
       `Contado: ${money(Number(r.closingCashCounted ?? counted))}`,
       `Diferencia: ${money(Number(r.variance ?? shownVariance))}`,
+      ...(r.pendientes
+        ? [
+            `Ventas sin registrar: ${r.pendientes.cuantas} · ${money(r.pendientes.total)}`,
+            `Motivo: ${r.pendientes.motivo}`,
+          ]
+        : []),
       '',
       ...(useDenominations
         ? MXN_DENOMINATIONS.filter((d) => Number(counts[String(d)]) > 0).map(
@@ -363,6 +428,13 @@ export default function CortePage() {
     [closed, countEntered, needsPin, closeShift, router, showToast]
   );
 
+  const bloqueo = useMemo(() => bloqueoDeCierre(enCola ?? [], Date.now()), [enCola]);
+  const porRegistrar = useMemo(() => pendientesDeCierre(enCola ?? []), [enCola]);
+  const efectivoAparte = useMemo(() => efectivoSinRegistrar(enCola ?? []), [enCola]);
+  const bloqueado = colaIlegible || bloqueo.kind !== 'LIBRE';
+  const montoSinRegistrar = round2(porRegistrar.reduce((s, v) => s + v.total, 0));
+  const cerradoCon = closedReport?.pendientes as { cuantas: number; total: number } | undefined;
+
   const totalMethods = report
     ? Object.values(report.byMethod ?? {}).reduce((s, a) => s + Number(a), 0)
     : 0;
@@ -388,6 +460,9 @@ export default function CortePage() {
               {toast}
             </p>
           )}
+
+          {/* Fuera del turno: tras cerrar o cambiar de cajero, las ventas de esta caja siguen a la vista. */}
+          {enCola ? <PorRevisar ventas={enCola} /> : null}
 
           {!cargado ? (
             <div className={styles.esqV5} role="status" aria-label="Cargando el turno">
@@ -487,7 +562,12 @@ export default function CortePage() {
                   </div>
                 </section>
                 {/* Turno sin ventas (revisor, 25-12): que se entienda por qué solo se cuenta el fondo. */}
-                {report.totalTransactions === 0 ? (
+                {efectivoAparte > 0 && !closed ? (
+                  <p className={styles.vacioTurno} role="note">
+                    Aparta {money(efectivoAparte)} de ventas por revisar: ese efectivo no entra en
+                    «Esperado en caja».
+                  </p>
+                ) : report.totalTransactions === 0 ? (
                   <p className={styles.vacioTurno} role="note">
                     Este turno no tiene ventas. Solo cuenta el fondo inicial y cierra.
                   </p>
@@ -523,7 +603,8 @@ export default function CortePage() {
                       <Button
                         variant="secondary"
                         size="lg"
-                        disabled={!countEntered || Boolean(cobroSinCerrar)}
+                        disabled={!countEntered || Boolean(cobroSinCerrar) || bloqueado}
+                        aria-describedby={bloqueado ? 'corte-pendientes' : undefined}
                         onClick={() => setPrompt('HANDOFF')}
                       >
                         Cambiar cajero
@@ -548,13 +629,17 @@ export default function CortePage() {
                         <TicketButton
                           className={botonOro}
                           fullWidth
-                          disabled={loading || !countEntered || Boolean(cobroSinCerrar)}
+                          disabled={
+                            loading || !countEntered || Boolean(cobroSinCerrar) || bloqueado
+                          }
                           aria-describedby={
                             cobroSinCerrar
                               ? 'corte-cobro'
-                              : countEntered
-                                ? undefined
-                                : 'corte-reason'
+                              : bloqueado
+                                ? 'corte-pendientes'
+                                : countEntered
+                                  ? undefined
+                                  : 'corte-reason'
                           }
                           onClick={() => (needsPin ? setPrompt('CLOSE') : void closeShift())}
                         >
@@ -562,6 +647,36 @@ export default function CortePage() {
                         </TicketButton>
                       </div>
                     </div>
+                    {bloqueado ? (
+                      <div id="corte-pendientes" className={styles.bloqueo} role="status">
+                        {colaIlegible ? (
+                          <p>{SIN_LEER}</p>
+                        ) : (
+                          textosDeBloqueo(bloqueo).map((t) => <p key={t}>{t}</p>)
+                        )}
+                        <p>
+                          {sinRed
+                            ? 'Sin red el corte no se puede registrar. Puedes salir: las ventas quedan guardadas en esta caja.'
+                            : 'Si no se puede resolver ahora, un gerente cierra el corte con su PIN y un motivo.'}
+                        </p>
+                        {!sinRed && !countEntered && !cobroSinCerrar ? (
+                          <p>Primero cuenta el efectivo.</p>
+                        ) : null}
+                        <div className={styles.bloqueoAcciones}>
+                          <a href="#por-revisar">Ver las ventas</a>
+                          <button
+                            type="button"
+                            disabled={sinRed || loading || !countEntered || Boolean(cobroSinCerrar)}
+                            onClick={() => {
+                              setMotivo('');
+                              setPrompt('PENDIENTES');
+                            }}
+                          >
+                            Cerrar con gerente
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                     <ReasonNote
                       id="corte-reason"
                       show={!countEntered && !loading}
@@ -743,6 +858,13 @@ export default function CortePage() {
                   ? 'Turno entregado al cajero entrante.'
                   : 'Corte guardado en el sistema.'}
               </p>
+              {cerradoCon ? (
+                <p className={styles.marcado}>
+                  Cerrado con {cerradoCon.cuantas}{' '}
+                  {cerradoCon.cuantas === 1 ? 'venta por revisar' : 'ventas por revisar'},{' '}
+                  {money(cerradoCon.total)}. Administración las ve en «esperan tu decisión».
+                </p>
+              ) : null}
               <div className={styles.doneActions}>
                 <TicketButton
                   fullWidth
@@ -765,11 +887,17 @@ export default function CortePage() {
                   const when = z.closedAt ? formatDateTime(z.closedAt) : z.id.slice(0, 8);
                   const who = terminalDisplay(z.terminalName, z.cashierId);
                   const diff = z.variance;
+                  const marca = z.pendientes ? (
+                    <span className={styles.marcado}>
+                      Con {z.pendientes.cuantas} por revisar, {money(z.pendientes.total)}
+                    </span>
+                  ) : null;
                   if (diff == null || !Number.isFinite(diff)) {
                     return (
                       <li key={z.id}>
                         <strong>{when}</strong>
                         <span>{who}</span>
+                        {marca}
                         <em>—</em>
                       </li>
                     );
@@ -778,6 +906,7 @@ export default function CortePage() {
                     <li key={z.id}>
                       <strong>{when}</strong>
                       <span>{who}</span>
+                      {marca}
                       <em className={styles.zDiff}>
                         <NamedStatus status={diff === 0 ? 'cuadrado' : 'descuadrado'} />
                         <span
@@ -844,6 +973,33 @@ export default function CortePage() {
         onCancel={() => setPrompt(null)}
         onConfirm={(pin) => closeShift(pin)}
       />
+
+      <ManagerPinDialog
+        open={prompt === 'PENDIENTES'}
+        title="Cerrar con ventas por revisar"
+        detail={`${porRegistrar.length === 1 ? '1 venta' : `${porRegistrar.length} ventas`} por ${money(
+          montoSinRegistrar
+        )} ${porRegistrar.length === 1 ? 'queda' : 'quedan'} en la lista de esta caja y administración ${
+          porRegistrar.length === 1 ? 'la' : 'las'
+        } verá en «esperan tu decisión».`}
+        confirmLabel="Cerrar corte"
+        onCancel={() => setPrompt(null)}
+        onConfirm={async (pin) => {
+          if (motivo.trim().length < LETRAS_MOTIVO) {
+            throw new Error(`Escribe el motivo: al menos ${LETRAS_MOTIVO} letras.`);
+          }
+          await closeShift(pin, { motivo: motivo.trim() });
+        }}
+      >
+        <Input
+          id="corte-motivo"
+          label="Motivo"
+          value={motivo}
+          onChange={(e) => setMotivo(e.target.value)}
+          placeholder="Por qué se cierra así"
+          inputSize="lg"
+        />
+      </ManagerPinDialog>
 
       <ManagerPinDialog
         open={prompt === 'HANDOFF'}

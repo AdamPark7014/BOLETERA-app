@@ -133,6 +133,15 @@ export function ShellV5({
     status.tokenMinutesLeft != null && status.tokenMinutesLeft <= TOKEN_WARN_MINUTES;
   const review = status.reviewSales;
   const offlineNote = !status.online || pending > 0 || review > 0 || status.conflicts > 0;
+  const estadoTxt = !status.online
+    ? `Sin red${pending > 0 ? ` · ${pending} por subir` : ''}${review > 0 ? ` · ${review} por revisar` : ''}`
+    : pending > 0
+      ? `${pending} por subir${review > 0 ? ` · ${review} por revisar` : ''}`
+      : review > 0
+        ? `${review} por revisar`
+        : status.conflicts > 0
+          ? `${status.conflicts} conflictos`
+          : `Sesión ${status.tokenMinutesLeft} min`;
 
   let turno: { tone: 'ok' | 'warn' | 'bad'; text: string; sub: string | null; corto?: string };
   if (!hasSession) turno = { tone: 'bad', text: 'Sin turno', sub: null };
@@ -233,15 +242,14 @@ export function ShellV5({
               role="status"
               title="Estado de la red y de lo pendiente por subir"
             >
-              {!status.online
-                ? `Sin red${pending > 0 ? ` · ${pending} por subir` : ''}${review > 0 ? ` · ${review} por revisar` : ''}`
-                : pending > 0
-                  ? `${pending} por subir${review > 0 ? ` · ${review} por revisar` : ''}`
-                  : review > 0
-                    ? `${review} por revisar`
-                    : status.conflicts > 0
-                      ? `${status.conflicts} conflictos`
-                      : `Sesión ${status.tokenMinutesLeft} min`}
+              {(status.pendingSales > 0 || review > 0) && !isDoorRole ? (
+                // Lleva a la lista de ventas sin registrar (Corte → Por revisar).
+                <Link href="/corte#por-revisar" className={s.chipLiga}>
+                  {estadoTxt}
+                </Link>
+              ) : (
+                estadoTxt
+              )}
             </span>
           ) : null}
           {isDoorRole ? null : (

@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { readOrderRows } from '../../orders/_bt/read';
+import { DECIDE_PENDIENTES } from '../../taquilla/PendientesSinRed';
 import styles from './frame.module.scss';
 
 type Alert = { key: string; label: string; count: number; href: string; tone: 'danger' | 'warn' };
@@ -73,12 +74,29 @@ async function criticalSalesAlerts(token: string): Promise<Alert[]> {
     : [];
 }
 
+/** Ventas sin red que una caja cobró y el servidor no tiene (cortes cerrados con gerente). */
+async function salesWithoutNetwork(token: string): Promise<Alert[]> {
+  const ventas = await adminApi<unknown[]>('/taquilla/pendientes', token);
+  return Array.isArray(ventas) && ventas.length
+    ? [
+        {
+          key: 'sin_red',
+          label: 'Ventas sin red por revisar',
+          count: ventas.length,
+          href: '/taquilla#sin-red',
+          tone: 'danger',
+        },
+      ]
+    : [];
+}
+
 export type AvisoCampana = Alert;
 
 async function cargarAvisos(
   token: string,
   canOrders: boolean,
-  canAutomations: boolean
+  canAutomations: boolean,
+  canPending: boolean
 ): Promise<Alert[]> {
   const next: Alert[] = [];
   const tasks: Promise<void>[] = [];
@@ -98,6 +116,7 @@ async function cargarAvisos(
   }
   if (canAutomations) tasks.push(automationAlerts(token).then((list) => void next.push(...list)));
   if (canOrders) tasks.push(criticalSalesAlerts(token).then((list) => void next.push(...list)));
+  if (canPending) tasks.push(salesWithoutNetwork(token).then((list) => void next.push(...list)));
   const results = await Promise.allSettled(tasks);
   // Todo falló (sin red): se lanza para que React Query conserve lo último que se supo.
   if (results.every((r) => r.status === 'rejected')) throw new Error('Avisos no disponibles');
@@ -114,10 +133,11 @@ async function cargarAvisos(
 export function useAvisos(token: string | null, role: string | null) {
   const canOrders = hasCapability(role, 'orders.view');
   const canAutomations = hasCapability(role, 'marketing.manage');
-  const enabled = Boolean(token) && (canOrders || canAutomations);
+  const canPending = DECIDE_PENDIENTES.has(role ?? '');
+  const enabled = Boolean(token) && (canOrders || canAutomations || canPending);
   const { data: alerts = null } = useQuery({
     queryKey: ['avisos-campana', role, canOrders, canAutomations, Boolean(token)],
-    queryFn: () => cargarAvisos(token as string, canOrders, canAutomations),
+    queryFn: () => cargarAvisos(token as string, canOrders, canAutomations, canPending),
     enabled,
     refetchInterval: REFRESH_MS,
     staleTime: REFRESH_MS / 2,

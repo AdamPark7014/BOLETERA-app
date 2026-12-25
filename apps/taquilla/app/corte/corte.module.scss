@@ -1397,3 +1397,75 @@
   color: var(--v4-tx-2, rgba(255, 255, 255, 0.78));
   font: 400 14px/1.45 var(--v4-f-text);
 }
+
+// Corte detenido por ventas sin red sin registrar (25-12-2026): por qué, la lista y el cierre con gerente.
+.bloqueo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 16px;
+  border: 1px solid var(--v4-warn, #d9a441);
+  border-radius: var(--v4-r-md, 12px);
+  background: var(--v4-warn-bg, #3a2f18);
+  color: var(--v4-tx, #f3f0e8);
+  font-family: var(--v4-f-text, inherit);
+
+  p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+}
+
+.bloqueoAcciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  a,
+  button {
+    display: inline-flex;
+    flex: 1 1 160px;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 1px solid var(--v4-line-2, #45454a);
+    border-radius: var(--v4-r-pill, 999px);
+    background: var(--v4-card, #1c1c1f);
+    color: var(--v4-tx, #f3f0e8);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--v4-sunk, #232326);
+    }
+
+    &:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    &:focus-visible {
+      outline: 3px solid var(--v4-gold, #c6a56d);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  }
+}
+
+.marcado {
+  font-weight: 600;
+  color: var(--v4-warn, #d9a441);
+}
+
+.zList li > .marcado {
+  grid-column: 1 / -1;
+}

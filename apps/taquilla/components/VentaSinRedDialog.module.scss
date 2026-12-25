@@ -1,0 +1,49 @@
+// «Venta guardada sin red»: lo que no se debe hacer, el total y el cambio a la vista (25-12-2026).
+.cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.alto {
+  padding: 12px;
+  border-radius: var(--v4-r-sm, 8px);
+  background: var(--v4-warn-bg, #3a2f18);
+  color: var(--v4-warn, #d9a441);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.total {
+  font-size: 36px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.detalle {
+  color: var(--v4-tx-2, #b9b3a7);
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.cambio {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--v4-r-sm, 8px);
+  background: var(--v4-sunk, #141416);
+  font-size: 16px;
+
+  b {
+    font-size: 28px;
+    font-variant-numeric: tabular-nums;
+  }
+}

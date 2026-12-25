@@ -10,6 +10,7 @@ import { AnonymousView, useSession } from '../events/_shared/api-state';
 import { IconoModulo } from '../_v5/IconoModulo';
 import { entero } from '../_v5/numeros';
 import { dinero } from '../events/_v5/util';
+import { DECIDE_PENDIENTES, PendientesSinRed } from './PendientesSinRed';
 import s from './taquilla.module.scss';
 
 type AjustesPos = {
@@ -99,6 +100,9 @@ export function TaquillaV5() {
           Abrir taquilla
         </a>
       </header>
+      {DECIDE_PENDIENTES.has(role ?? '') && session.token ? (
+        <PendientesSinRed orgId={orgId} />
+      ) : null}
       {veCortes ? <Abiertas orgId={orgId} /> : null}
       <div className={s.rej}>
         {veCortes ? <Cortes orgId={orgId} /> : null}

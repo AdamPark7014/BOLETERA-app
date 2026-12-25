@@ -23,6 +23,8 @@ import { saveOfflineQuota } from './offline-catalog';
 import { buildEscPosReceipt, printEscPos, printViaSerial } from './thermal';
 import { abreCajon } from './cajon';
 import { seatTextOr } from './seat-label';
+import type { DetalleDeVenta } from './queue-review';
+import { leerApartado, type EstadoApartado } from './apartado-caja';
 
 const TERMINAL_KEY = 'boletera_terminal_id';
 const SESSION_KEY = 'boletera_pos_session';
@@ -57,6 +59,8 @@ export type PosReceipt = {
 
 export type OfflinePosPayload = {
   type: 'pos';
+  /** Para reconocer la venta en «Por revisar»; no viaja en la venta al servidor. */
+  detalle?: DetalleDeVenta;
   terminalId: string;
   sessionId: string;
   clientSaleId: string;
@@ -126,6 +130,8 @@ export type ZReport = {
   cashierId?: string;
   totalRevenue?: number;
   variance?: number;
+  /** Cerrado con ventas sin red sin registrar. */
+  pendientes?: { cuantas: number; total: number };
   [key: string]: unknown;
 };
 
@@ -190,6 +196,11 @@ export type SaleDraft = {
   cashPart?: string;
   stage: string;
   savedAt: string;
+  /** Lo apartado al recargar: se consulta en el servidor y, si sigue vivo, la venta continúa con ello. */
+  holdIds?: string[];
+  holdExpiresAt?: number;
+  asignadas?: string[];
+  pickSeats?: boolean;
 };
 
 export function saveSaleDraft(draft: SaleDraft) {
@@ -380,6 +391,28 @@ export async function createBestAvailableHold(params: {
 export async function releasePosHolds(holdIds: string[]) {
   if (!holdIds.length) return;
   await apiJson('/taquilla/holds/release', { method: 'POST', body: JSON.stringify({ holdIds }) });
+}
+
+async function apartadoDelTurno(path: string, init?: RequestInit): Promise<EstadoApartado> {
+  try {
+    return leerApartado(200, await apiJson(path, init));
+  } catch (err) {
+    return err instanceof ApiError ? leerApartado(err.status, err.body) : leerApartado(0, null);
+  }
+}
+
+/** Alarga el MISMO apartado de este turno (nunca lo suelta). */
+export function renovarPosHold(holdIds: string[], sessionId: string) {
+  return apartadoDelTurno('/inventory/staff/holds/renew', {
+    method: 'POST',
+    body: JSON.stringify({ holdIds, sessionId }),
+  });
+}
+
+/** Cómo está el apartado en el servidor, sin alargarlo. */
+export function estadoPosHold(holdIds: string[], sessionId: string) {
+  const q = new URLSearchParams({ ids: holdIds.join(','), sessionId });
+  return apartadoDelTurno(`/inventory/staff/holds/status?${q}`);
 }
 
 const SIN_SOLTAR = 'bt-venta-sin-soltar';
@@ -629,7 +662,13 @@ export function reviewSale(data: {
   }>('/taquilla/sale-review', { method: 'POST', body: JSON.stringify(data) });
 }
 
-export function endSession(sessionId: string, closingCashCounted: number, managerPin?: string) {
+export function endSession(
+  sessionId: string,
+  closingCashCounted: number,
+  managerPin?: string,
+  /** Ventas sin red sin registrar: con ellas el API pide PIN de gerente y motivo. */
+  sinRegistrar?: { pendientes: unknown[]; motivo: string }
+) {
   return apiJson<Record<string, unknown>>('/taquilla/session/end', {
     method: 'POST',
     body: JSON.stringify({
@@ -637,6 +676,7 @@ export function endSession(sessionId: string, closingCashCounted: number, manage
       cashierId: getCashierId(),
       closingCashCounted,
       managerPin,
+      ...(sinRegistrar ?? {}),
     }),
   });
 }
@@ -679,6 +719,7 @@ function normalizeZReport(raw: unknown): ZReport {
           ? Number(report.variance)
           : undefined,
     terminalName: row.terminalName ? String(row.terminalName) : undefined,
+    pendientes: (report.pendientes ?? undefined) as ZReport['pendientes'],
   };
 }
 
@@ -846,7 +887,8 @@ export async function sendQueuedSale(payload: OfflinePosPayload): Promise<EnvioD
 export async function syncOfflineSales(
   transactions: OfflinePosPayload[]
 ): Promise<OfflineSyncResponse> {
-  const terminalId = getTerminalId();
+  // La venta sube a la terminal donde se hizo, aunque después se haya cerrado la sesión.
+  const terminalId = transactions[0]?.terminalId || getTerminalId();
   if (!terminalId || !transactions.length) return { synced: 0 };
   return apiJson<OfflineSyncResponse>(`/taquilla/offline/sync/${encodeURIComponent(terminalId)}`, {
     method: 'POST',

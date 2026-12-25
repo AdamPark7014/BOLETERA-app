@@ -16,6 +16,9 @@ import {
 import { ApiError, apiJson, getTaquillaToken } from '@/lib/auth';
 import { PosSeatMap, type PosMapData } from '@/components/PosSeatMap';
 import { PosShell } from '@/components/PosShell';
+import { VentaSinRedDialog, type VentaSinRed } from '@/components/VentaSinRedDialog';
+import { detalleDeVenta } from '@/lib/queue-review';
+import { avisoDeApartado, type EstadoApartado } from '@/lib/apartado-caja';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { TotalChangedDialog } from '@/components/TotalChangedDialog';
 import {
@@ -72,6 +75,9 @@ import {
   printBrowserReceipt,
   printReceipt,
   releasePosHolds,
+  renovarPosHold,
+  estadoPosHold,
+  type SaleDraft,
   soltarAlSalir,
   tomarSinSoltar,
   requirePosSession,
@@ -196,6 +202,14 @@ function VentaFlow() {
   const [holdIds, setHoldIds] = useState<string[]>([]);
   const [holdExpiresAt, setHoldExpiresAt] = useState<number | null>(null);
   const [ttlLeft, setTtlLeft] = useState(0);
+  // Hasta cuándo deja alargarse el apartado (lo dice el servidor), y si es un API que todavía no sabe renovar.
+  const [tope, setTope] = useState<{ de: string; hasta: number | null } | null>(null);
+  const [sinRenovar, setSinRenovar] = useState(false);
+  const [renovando, setRenovando] = useState(false);
+  const recuperarRef = useRef<SaleDraft | null>(null);
+  const recuperandoRef = useRef(false);
+  // Nada se guarda antes de leer el borrador anterior: al abrir con la función en la liga se pisaba.
+  const borradorLeidoRef = useRef(false);
   const [loading, setLoading] = useState(false);
   const [cardWaiting, setCardWaiting] = useState(false);
   const [receipt, setReceipt] = useState<PosReceipt | null>(null);
@@ -221,6 +235,8 @@ function VentaFlow() {
   const [releaseAsk, setReleaseAsk] = useState(false);
   /** Cambio del último cobro: se queda a la vista hasta la siguiente venta. */
   const [lastChange, setLastChange] = useState<number | null>(null);
+  // La venta que se guardó sin red: en pantalla hasta que el cajero la confirme.
+  const [sinRedGuardada, setSinRedGuardada] = useState<VentaSinRed | null>(null);
   /** «2 boletos · $2.00»: la última venta del turno, al pie del cobro (maqueta). */
   const [ultimaVenta, setUltimaVenta] = useState<string | null>(null);
   /** Familia de zonas elegida en los chips de la sala (vacío = todas): el plano se acerca a ella. */
@@ -444,7 +460,10 @@ function VentaFlow() {
 
   useEffect(
     () => () => {
-      if (holdRef.current.length) soltarAlSalir(holdRef.current);
+      if (!holdRef.current.length) return;
+      soltarAlSalir(holdRef.current);
+      const borrador = getSaleDraft();
+      if (borrador) saveSaleDraft({ ...borrador, holdIds: undefined, holdExpiresAt: undefined });
     },
     []
   );
@@ -658,6 +677,8 @@ function VentaFlow() {
     // este corte se guardaba un borrador vacío y cada recarga anunciaba «Venta
     // recuperada» sin venta alguna.
     if (stage === 'DONE' || stage === 'EVENT' || !eventId || !offerId) return;
+    // Mientras se pregunta por lo apartado antes de recargar, no se pisa lo que se tiene que recuperar.
+    if (!borradorLeidoRef.current || recuperandoRef.current) return;
     saveSaleDraft({
       eventId,
       eventTitle: event?.title,
@@ -669,14 +690,31 @@ function VentaFlow() {
       cashPart,
       stage,
       savedAt: new Date().toISOString(),
+      ...(holdIds.length && holdExpiresAt ? { holdIds, holdExpiresAt, asignadas, pickSeats } : {}),
     });
-  }, [stage, eventId, offerId, qty, selectedSeats, method, cashReceived, cashPart, event?.title]);
+  }, [
+    stage,
+    eventId,
+    offerId,
+    qty,
+    selectedSeats,
+    method,
+    cashReceived,
+    cashPart,
+    event?.title,
+    holdIds,
+    holdExpiresAt,
+    asignadas,
+    pickSeats,
+  ]);
 
   // Recupera una venta a medias tras un recargue accidental de la PWA.
   useEffect(() => {
-    if (urlEventId) return;
+    borradorLeidoRef.current = true;
     const draft = getSaleDraft();
     if (!draft) return;
+    // Con la función en la liga solo se retoma lo de esa función que tenía lugares apartados.
+    if (urlEventId && (draft.eventId !== urlEventId || !draft.holdIds?.length)) return;
     setEventId(draft.eventId);
     setOfferId(draft.offerId);
     setQty(draft.qty);
@@ -685,6 +723,14 @@ function VentaFlow() {
     setCashReceived(draft.cashReceived ?? '');
     setCashPart(draft.cashPart ?? '');
     setStage(draft.stage === 'DONE' ? 'TICKETS' : (draft.stage as Stage));
+    if (draft.holdIds?.length) {
+      // La zona y el modo son los que el cajero tenía: cambiarlos solos soltaría lo apartado.
+      recuperandoRef.current = true;
+      recuperarRef.current = draft;
+      pickedAutoFor.current = draft.eventId;
+      setPickSeats(Boolean(draft.pickSeats));
+      setZonaLibre(false);
+    }
     showToast('Venta recuperada del borrador local');
   }, [urlEventId, showToast]);
 
@@ -1306,6 +1352,13 @@ function VentaFlow() {
             terminalId,
             sessionId,
             clientSaleId: intent.clientSaleId,
+            detalle: {
+              evento: event?.title,
+              zona: offer.name || offer.zone || undefined,
+              lugares: seatMode
+                ? [resumirSeleccion(selectedSeats.map((id) => seatInfo.get(id) ?? { id })).filas]
+                : undefined,
+            },
             checkoutData: {
               eventId,
               offerId: offer.id,
@@ -1336,9 +1389,11 @@ function VentaFlow() {
           void releasePosHolds(holdRef.current).catch(() => undefined);
           fijarIntento(null);
           clearSaleDraft();
-          showToast(
-            'Sin red: la venta quedó guardada en esta caja y se sube sola al volver la red.'
-          );
+          setSinRedGuardada({
+            total: intent.sale.expectedTotal ?? 0,
+            cambio: offlineMethod === 'CASH' ? (intent.cash?.change ?? 0) : 0,
+            detalle: detalleDeVenta(payload),
+          });
           setBuyerName('');
           setBuyerEmail('');
           setBuyerPhone('');
@@ -1403,6 +1458,8 @@ function VentaFlow() {
     buyerTypeLines,
     typeError,
     fijarIntento,
+    event,
+    seatInfo,
   ]);
 
   /** «El total cambió» → confirmar: el mismo cobro con el total nuevo; la terminal ya aprobó, solo se registra. */
@@ -1973,6 +2030,126 @@ function VentaFlow() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasMap, pickSeats, stage, offer?.id, qty, loading, offline, mejorActivo]);
 
+  /** Lo que el servidor contestó sobre el apartado. Nunca se suelta aquí: lo que ya no es de esta venta se olvida. */
+  function aplicarApartado(ids: string[], r: EstadoApartado) {
+    const olvidar = (texto: string) => {
+      holdRef.current = [];
+      setHoldIds([]);
+      setHoldExpiresAt(null);
+      setConfirmando(false);
+      showToast(texto, 7000);
+    };
+    switch (r.tipo) {
+      case 'VIVO':
+        setHoldExpiresAt(r.vence);
+        setTope({ de: ids.join(), hasta: r.tope });
+        break;
+      case 'TOPE':
+        setTope({ de: ids.join(), hasta: holdExpiresAt });
+        break;
+      case 'VENCIDO':
+        vencioRef.current = true;
+        olvidar('La reserva expiró — vuelve a apartar los lugares');
+        break;
+      case 'VENDIDO':
+        olvidar('Esos lugares ya se vendieron. Revísalo en Buscar antes de cobrar.');
+        break;
+      case 'AJENO':
+        olvidar('Ese apartado ya no es de esta caja: elige los lugares de nuevo.');
+        break;
+      case 'PAGANDO':
+        showToast('Esos lugares se están cobrando: espera a que termine.');
+        break;
+      case 'SIN_API':
+        setSinRenovar(true);
+        break;
+      default:
+        break;
+    }
+  }
+
+  async function masTiempo() {
+    const ids = holdRef.current;
+    if (!ids.length || renovando) return;
+    setRenovando(true);
+    try {
+      const r = await renovarPosHold(ids, requirePosSession().sessionId);
+      if (holdRef.current !== ids) return;
+      aplicarApartado(ids, r);
+      if (r.tipo === 'VIVO') showToast('Apartado alargado.');
+      if (r.tipo === 'SIN_RESPUESTA') {
+        showToast('Sin respuesta: los lugares siguen apartados hasta que termine el reloj.');
+      }
+    } catch (err) {
+      showToast(friendlyError(err, 'No se pudo alargar el apartado.'));
+    } finally {
+      setRenovando(false);
+    }
+  }
+
+  // Tras recargar la página: se pregunta por lo apartado y, si sigue vivo, la venta continúa con ello.
+  useEffect(() => {
+    const d = recuperarRef.current;
+    if (!d?.holdIds?.length || d.eventId !== eventId) return;
+    recuperarRef.current = null;
+    void (async () => {
+      const ids = d.holdIds!;
+      let r: EstadoApartado = { tipo: 'SIN_RESPUESTA' };
+      try {
+        r = await estadoPosHold(ids, requirePosSession().sessionId);
+      } finally {
+        recuperandoRef.current = false;
+      }
+      if (holdRef.current.length) return;
+      if (r.tipo === 'VENCIDO' || r.tipo === 'AJENO' || r.tipo === 'VENDIDO') {
+        setSelectedSeats([]);
+        aplicarApartado(ids, r);
+        return;
+      }
+      // Sin noticias del servidor (sin red o API anterior) corre el reloj que ya se tenía.
+      const vence = r.tipo === 'VIVO' ? r.vence : (d.holdExpiresAt ?? 0);
+      if (vence <= Date.now()) return;
+      previaTurno.current++;
+      previaClave.current = `${d.offerId}:${d.qty}:a`;
+      qtyBase.current = d.qty;
+      holdRef.current = ids;
+      setHoldIds(ids);
+      setAsignadas(d.asignadas ?? []);
+      setSugeridas([]);
+      setMejorActivo(true);
+      setHoldExpiresAt(vence);
+      if (r.tipo === 'VIVO') setTope({ de: ids.join(), hasta: r.tope });
+      if (r.tipo === 'SIN_API') setSinRenovar(true);
+    })().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventId]);
+
+  const topeActual = tope && tope.de === holdIds.join() ? tope.hasta : null;
+  const avisoApartado =
+    holdIds.length && holdExpiresAt && ttlLeft > 0
+      ? avisoDeApartado({
+          ahora: holdExpiresAt - ttlLeft * 1000,
+          vence: holdExpiresAt,
+          tope: topeActual,
+          sinRenovar,
+        })
+      : null;
+
+  // Al faltar poco se pregunta hasta cuándo se puede alargar (una vez por apartado).
+  const preguntadoRef = useRef('');
+  useEffect(() => {
+    if (!avisoApartado || sinRenovar) return;
+    const ids = holdRef.current;
+    const clave = ids.join();
+    if (!clave || preguntadoRef.current === clave || tope?.de === clave) return;
+    preguntadoRef.current = clave;
+    void (async () => {
+      const r = await estadoPosHold(ids, requirePosSession().sessionId);
+      if (holdRef.current === ids) aplicarApartado(ids, r);
+    })().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(avisoApartado), sinRenovar]);
+
   /**
    * Aparta lo sugerido. Si alguien lo tomó primero (otra caja o la tienda), aparta los siguientes mejores, lo dice claro
    * y devuelve false: no se cobra hasta que el cajero vea los lugares nuevos.
@@ -2467,7 +2644,7 @@ function VentaFlow() {
       backHref="/venta"
       hotkeys={hotkeys}
       escapeGoesBack={false}
-      hotkeysEnabled={!pendingAuth && !totalAsk && !confirmando}
+      hotkeysEnabled={!pendingAuth && !totalAsk && !confirmando && !sinRedGuardada}
       variant="v5"
       eventHue={eventHue}
       evento={
@@ -2490,8 +2667,18 @@ function VentaFlow() {
         data-modo={hasMap && pickSeats ? 'plano' : 'mejor'}
         data-apartado={holdIds.length ? '' : undefined}
       >
-        {offline || noShift || retryNotice || (hayCobroSinCerrar && !loading) ? (
+        {offline || noShift || retryNotice || (hayCobroSinCerrar && !loading) || avisoApartado ? (
           <div className={styles.avisos}>
+            {avisoApartado ? (
+              <div className={styles.aviso} role="status" data-aviso-apartado="">
+                <span>{avisoApartado.texto}</span>
+                {avisoApartado.renovable ? (
+                  <button type="button" disabled={renovando} onClick={() => void masTiempo()}>
+                    Más tiempo
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             {offline ? (
               <p className={styles.aviso} role="status">
                 Sin red. La venta queda guardada en este equipo y el folio dirá «En cola».
@@ -2733,6 +2920,15 @@ function VentaFlow() {
         />
       ) : null}
       {escudo ? <div className={styles.escudo} data-escudo="" aria-hidden="true" /> : null}
+
+      <VentaSinRedDialog
+        venta={sinRedGuardada}
+        onClose={() => setSinRedGuardada(null)}
+        onVerPendientes={() => {
+          setSinRedGuardada(null);
+          router.push('/corte#por-revisar');
+        }}
+      />
 
       <TotalChangedDialog
         prompt={totalAsk?.prompt ?? null}

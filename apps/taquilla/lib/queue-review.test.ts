@@ -6,6 +6,11 @@ import {
   bloqueoDeCierre,
   boletosDePayload,
   clienteDePayload,
+  detalleDeVenta,
+  efectivoSinRegistrar,
+  esDeOtroCajero,
+  motivoEnPalabras,
+  pendientesDeCierre,
   enProcesoDeCuerpo,
   esperaTrasReintentos,
   estadoDeVenta,
@@ -360,4 +365,97 @@ test('confirmar el total nuevo en efectivo sin efectivo guardado no inventa lo r
   assert.equal('cashReceived' in nueva.checkoutData, false);
   assert.equal('changeGiven' in nueva.checkoutData, false);
   assert.equal('paymentParts' in nueva.checkoutData, false);
+});
+
+const sinRed = (
+  extra: Record<string, unknown> = {},
+  fuera: Partial<VentaEnCola> = {}
+): VentaEnCola => ({
+  id: 'cs-1',
+  createdAt: iso(0),
+  payload: {
+    type: 'pos',
+    detalle: { evento: 'Noche de gala', zona: 'VIP', lugares: ['Fila A 12', 'Fila A 13'] },
+    checkoutData: {
+      seatIds: ['s1', 's2'],
+      cashierId: 'caja-1',
+      buyerName: 'Ana Pérez',
+      expectedTotal: 250,
+      paymentMethod: 'CASH',
+    },
+    ...extra,
+  },
+  ...fuera,
+});
+
+test('el detalle de la venta dice cuántos boletos, zona, lugares y evento', () => {
+  assert.equal(
+    detalleDeVenta(sinRed().payload),
+    '2 boletos · VIP · Fila A 12, Fila A 13 · Noche de gala'
+  );
+  assert.equal(detalleDeVenta({ checkoutData: { quantity: 1 } }), '1 boleto');
+});
+
+test('una venta de otra persona en la misma caja se reconoce; sin cajero guardado, no', () => {
+  assert.equal(esDeOtroCajero(sinRed().payload, 'caja-2'), true);
+  assert.equal(esDeOtroCajero(sinRed().payload, 'caja-1'), false);
+  assert.equal(esDeOtroCajero({ checkoutData: {} }, 'caja-2'), false);
+  assert.equal(esDeOtroCajero(sinRed().payload, null), false);
+});
+
+test('el motivo se dice en palabras de ventanilla, sin ids ni inglés', () => {
+  const con = (message: string, code?: string) =>
+    motivoEnPalabras({ revision: { message, markedAt: iso(0), ...(code ? { code } : {}) } });
+  assert.equal(
+    con('Seat cmy36ltho000abfcokxf6fpqw not available'),
+    'El lugar ya no está disponible: otro lo apartó o lo compró.'
+  );
+  assert.equal(
+    con('Only 0 of 1 tickets available for this offer'),
+    'Ya no quedan boletos suficientes en esa zona.'
+  );
+  assert.equal(con('x', 'ORDER_TOTAL_CHANGED'), 'El precio cambió desde que se cobró.');
+  assert.equal(con('x', 'SETTLEMENT_REFUND_REQUIRED'), 'No se pudieron emitir los boletos.');
+  assert.equal(con('Ese turno es de otro cajero.'), 'Ese turno es de otro cajero.');
+  assert.equal(con('Internal server error'), 'El servidor no aceptó la venta.');
+  assert.equal(motivoEnPalabras({}), 'Espera a que vuelva la red.');
+});
+
+test('al cerrar con gerente se reporta cada venta que bloquea, con monto, detalle y motivo', () => {
+  const ventas = [
+    sinRed({}, { revision: { message: 'Seat x not available', markedAt: iso(1) } }),
+    sinRed({}, { id: 'cs-2', supervisorClosedAt: iso(2) }),
+  ];
+  assert.deepEqual(pendientesDeCierre(ventas), [
+    {
+      clientSaleId: 'cs-1',
+      total: 250,
+      forma: 'CASH',
+      creada: iso(0),
+      cliente: 'Ana Pérez',
+      detalle: '2 boletos · VIP · Fila A 12, Fila A 13 · Noche de gala',
+      razon: 'El lugar ya no está disponible: otro lo apartó o lo compró.',
+    },
+  ]);
+});
+
+test('el efectivo cobrado y sin registrar: efectivo completo, la parte en efectivo del mixto y nada de tarjeta', () => {
+  const filas = [
+    venta({ id: 'a' }),
+    venta({ id: 'b' }, { paymentMethod: 'CARD' }),
+    venta(
+      { id: 'c' },
+      {
+        expectedTotal: 900,
+        paymentParts: [
+          { method: 'CASH', amount: 300 },
+          { method: 'CARD', amount: 600 },
+        ],
+      }
+    ),
+    venta({ id: 'd', supervisorClosedAt: iso(1000) }),
+  ];
+  // La ya reportada en un corte se apartó entonces: no es dinero de este turno.
+  assert.equal(efectivoSinRegistrar(filas), 800);
+  assert.equal(efectivoSinRegistrar([]), 0);
 });

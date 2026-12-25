@@ -4,10 +4,17 @@ import {
   type TotalChangedConflict,
 } from '@boletera/shared';
 import type { OfflinePosPayload } from './pos';
-import { dropFailedSync, keepFailedSync, pushFailedSync, sendQueuedSale } from './pos';
+import {
+  dropFailedSync,
+  getCashierId,
+  keepFailedSync,
+  pushFailedSync,
+  sendQueuedSale,
+} from './pos';
 import { STORE_SALES, idbAvailable, idbCount, idbDelete, idbGet, idbGetAll, idbPut } from './idb';
 import {
   aplicarEnvio,
+  esDeOtroCajero,
   estadoDeVenta,
   payloadConTotalConfirmado,
   puedeReintentarAhora,
@@ -164,6 +171,8 @@ export async function flushQueue(opts: { force?: boolean } = {}): Promise<FlushS
         continue;
       }
       if (!tocaReenviar(row, Date.now(), Boolean(opts.force))) continue;
+      // La de otra persona espera a que entre ella; la caja no la pierde ni la manda a «Por revisar».
+      if (esDeOtroCajero(row.payload, getCashierId())) continue;
       const envio = await sendRow(row);
       if (!envio) continue;
       if (envio.kind === 'SUBIDA') {
