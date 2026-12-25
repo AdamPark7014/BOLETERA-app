@@ -84,7 +84,7 @@ fi
 "${SCP[@]}" infra/servidor/docker-compose.yml "root@5.78.215.109:$DESTINO/docker-compose.yml"
 "${SCP[@]}" infra/servidor/traefik-blackticket.yml "root@5.78.215.109:$DESTINO/traefik-blackticket.yml"
 # El .env del servidor manda: si tiene variables que la copia local no trae (p. ej. las de CentumPay), no se pisa.
-FALTAN=$(comm -23 <("${SSH[@]}" "[ -f $DESTINO/.env ] && cut -d= -f1 $DESTINO/.env | grep -E '^[A-Z_]+$' | sort -u" </dev/null) \
+FALTAN=$(comm -23 <("${SSH[@]}" "[ -f $DESTINO/.env ] && cut -d= -f1 $DESTINO/.env | grep -E '^[A-Z_]+$' | grep -vx BT_TAG_WEB | sort -u" </dev/null) \
   <(tr -d '\r' < "$SECRETOS/.env" | cut -d= -f1 | grep -E '^[A-Z_]+$' | sort -u))
 [[ -z "$FALTAN" ]] || { echo "la copia local del .env no trae: $FALTAN (cópiala del servidor primero)"; exit 1; }
 "${SSH[@]}" "[ -f $DESTINO/.env ] && cp -p $DESTINO/.env $DESTINO/.env.anterior || true"
@@ -99,6 +99,10 @@ chmod 600 .env usuarios.txt
 # Alias temporal de bt-prueba-api (imágenes anteriores a 13054a3); ya no hace falta.
 rm -f docker-compose.override.yml
 sed -i "s/^BT_TAG=.*/BT_TAG=$TAG/" .env
+# BT_TAG_WEB solo vive en el servidor (la copia local del .env no la trae): se conserva la de antes; TIENDA=1 la quita.
+sed -i "/^BT_TAG_WEB=/d" .env
+WEB_PREVIO=\$(grep '^BT_TAG_WEB=' .env.anterior 2>/dev/null || true)
+[ "$TIENDA" = 1 ] || [ -z "\$WEB_PREVIO" ] || echo "\$WEB_PREVIO" >> .env
 # Cuenta única de CentumPay: secreto del servidor, no vive en el .env local.
 # CENTUMPAY_LIVE es de cada sistema: se conserva el que ya tenía el .env del servidor.
 if [ -f /opt/secrets/centumpay.env ]; then
