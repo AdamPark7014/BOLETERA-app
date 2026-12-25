@@ -862,10 +862,13 @@ class TaquillaApi(private val api: ApiClient) {
         return parsePaginaAsientos(api.get(q, auth = false))
     }
 
-    /** Devuelve los lugares apartados. Un fallo no se enseña: el servidor los libera solo al vencer. */
+    /**
+     * Devuelve los lugares apartados (sin motivo: el servidor anota «Quitado de la venta»). Si no se puede, lanza: quien llama
+     * lo dice en pantalla (ver `TaquillaApartados.devolver`).
+     */
     suspend fun liberar(holdIds: List<String>) {
         if (holdIds.isEmpty()) return
-        runCatching { api.post("taquilla/holds/release", TaquillaApartados.cuerpoLiberar(holdIds)) }
+        api.post("taquilla/holds/release", TaquillaApartados.cuerpoLiberar(holdIds))
     }
 
     /** T5: marca la caja como «sin señal» antes de enviar lo guardado (el servidor la vuelve a poner en línea al sincronizar). */

@@ -305,6 +305,30 @@ private fun FilaDeMotivo(texto: String, elegido: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** El servidor no pudo devolver unos lugares apartados. Se queda hasta que la persona lo cierra. */
+@Composable
+internal fun AvisoSinSoltar(texto: String, onCerrar: () -> Unit) {
+    val piel = LocalPiel.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(piel.aviso.copy(alpha = 0.16f))
+            .heightIn(min = 56.dp)
+            .padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Ph.WarningCircle, contentDescription = null, tint = piel.aviso, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(10.dp))
+        Texto(texto, peso = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+        Box(
+            Modifier.size(56.dp).clickable(role = Role.Button, onClickLabel = "Cerrar aviso", onClick = onCerrar),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Ph.X, contentDescription = "Cerrar aviso", tint = piel.tintaSuave, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
 /** Avisa que la venta quedó anulada y qué hacer con el dinero. Se queda hasta que la persona lo cierra. */
 @Composable
 internal fun AvisoAnulado(texto: String, onCerrar: () -> Unit) {

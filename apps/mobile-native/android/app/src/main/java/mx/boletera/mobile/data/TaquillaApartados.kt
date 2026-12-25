@@ -1,5 +1,6 @@
 package mx.boletera.mobile.data
 
+import kotlin.coroutines.cancellation.CancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -11,6 +12,11 @@ import org.json.JSONObject
 data class PosApartado(val holdIds: List<String>, val venceMs: Long) {
     fun segundosRestantes(ahoraMs: Long): Int = ((venceMs - ahoraMs) / 1000L).toInt().coerceAtLeast(0)
     fun vencido(ahoraMs: Long): Boolean = venceMs <= ahoraMs
+}
+
+/** Lugares de una venta que el servidor no pudo devolver: siguen en ella y sirven mientras sea la misma y no venzan. */
+data class SinDevolver(val venta: String, val apartado: PosApartado) {
+    fun sirve(venta: String, ahoraMs: Long): Boolean = this.venta == venta && !apartado.vencido(ahoraMs)
 }
 
 /** En qué va el apartado de la venta que se está cobrando. */
@@ -43,6 +49,25 @@ object TaquillaApartados {
     const val APARTANDO = "Apartando tus lugares…"
     const val SIN_APARTAR = "No pudimos apartar los lugares. Puedes cobrar, pero otro aparato podría vender esos boletos."
     const val VENCIDO = "Los lugares apartados vencieron y se volvieron a apartar. Toca «Cobrar» otra vez."
+
+    const val SIGUE_APARTADO = "Sigue apartado en esta venta."
+    const val SE_LIBERA_SOLO = "No se devolvieron los lugares apartados; se liberan solos al vencer."
+
+    /**
+     * Devuelve lo apartado. Null si quedó devuelto (o no había nada); si el servidor no pudo, el aviso para el cajero: el lugar
+     * sigue apartado y no se quita en silencio.
+     */
+    suspend fun devolver(ids: List<String>, liberar: suspend (List<String>) -> Unit): String? {
+        if (ids.isEmpty()) return null
+        return try {
+            liberar(ids)
+            null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            "${errorParaPersonal(e, "No se pudo quitar el lugar.").mensaje} $SIGUE_APARTADO"
+        }
+    }
 
     fun textoOcupado(cantidad: Int, conAsientos: Boolean = false): String = when {
         conAsientos && cantidad == 1 -> "Otro aparato ya tomó ese asiento. Vuelve al plano y elige otro."

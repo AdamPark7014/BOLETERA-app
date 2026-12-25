@@ -188,7 +188,8 @@ private fun TaquillaContenido(
         // Teléfono acostado en Vender (diseño 94): sin cabecera, el alto es para las zonas y la venta. Si algo pide atención (sin señal,
         // ventas por enviar o rechazadas) la cabecera vuelve, porque ahí vive ese aviso.
         val sinCabecera = disp.apaisado && hayTurno && !verPerfil && pestana == PestanaTaquilla.VENDER &&
-            enLinea && vm.pendientes == 0 && vm.porRevisar == 0 && vm.avisoAnulado == null
+            enLinea && vm.pendientes == 0 && vm.porRevisar == 0 && vm.avisoAnulado == null &&
+            vm.avisoSinSoltar == null
         Row(
             Modifier
                 .fillMaxSize()
@@ -235,6 +236,7 @@ private fun TaquillaContenido(
                     )
                     // T3: «Venta anulada…» se queda hasta que la persona lo cierra (dice si hay que devolver dinero).
                     vm.avisoAnulado?.let { AvisoAnulado(it, vm::descartarAvisoAnulado) }
+                    vm.avisoSinSoltar?.let { AvisoSinSoltar(it, vm::descartarAvisoSinSoltar) }
                 }
             },
             bottomBar = {
