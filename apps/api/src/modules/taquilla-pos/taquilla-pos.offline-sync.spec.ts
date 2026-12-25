@@ -25,7 +25,16 @@ describe('TaquillaPosService.syncOfflineTransactions · ventas que no salieron',
       },
       order: { findUnique: findOrder },
       // Nadie ha resuelto estas ventas a mano.
-      auditEvent: { findFirst: jest.fn().mockResolvedValue(null) },
+      auditEvent: {
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn().mockResolvedValue({ id: 'marca' }),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      // La marca de «subiendo» se pone a solas, en una transacción con candado.
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      $transaction: jest.fn(function (this: unknown, fn: (tx: unknown) => unknown) {
+        return fn(prisma);
+      }),
       posCashierSession: { findUnique: jest.fn().mockResolvedValue(null) },
     };
     const service = new TaquillaPosService(prisma as never, {} as never, {} as never);

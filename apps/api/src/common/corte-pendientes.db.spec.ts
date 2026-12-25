@@ -331,6 +331,119 @@ suite('Corte con ventas por revisar · contra Postgres', () => {
     });
   });
 
+  describe('devolver mientras la caja sube (carrera)', () => {
+    const cuantos = (s: Awaited<ReturnType<typeof seed>>, action: string) =>
+      prisma.auditEvent.count({ where: { organizationId: s.org.id, action } });
+    const devueltas = (s: Awaited<ReturnType<typeof seed>>) =>
+      cuantos(s, 'POS_PENDING_SALE_ATTENDED');
+    const atender = (s: Awaited<ReturnType<typeof seed>>) =>
+      s.caja.attendPendingSale(
+        s.org.id,
+        s.venta.clientSaleId,
+        'admin-1',
+        'Se devolvió el efectivo'
+      );
+    const resolver = (s: Awaited<ReturnType<typeof seed>>) =>
+      s.caja.resolvePendingSale(
+        {
+          terminalId: s.terminal.id,
+          clientSaleId: s.venta.clientSaleId,
+          managerPin: PIN,
+          motivo: 'Se devolvió el efectivo',
+        },
+        s.org.id,
+        s.turno.cashierId
+      );
+
+    it.each([
+      ['administración', atender],
+      ['la caja', resolver],
+    ])('%s no la puede dar por devuelta mientras se está registrando', async (_, devolver) => {
+      const s = await seed();
+      await s.cerrar(PIN, 'No subió por falla de red');
+      let intento: unknown;
+      jest.spyOn(s.caja, 'quickCheckout').mockImplementation(async () => {
+        // La venta va en camino: alguien la quiere dar por devuelta justo ahora.
+        intento = await devolver(s).then(
+          () => 'devuelta',
+          (e: { response?: { code?: string } }) => e.response?.code
+        );
+        await orden(s, s.venta.clientSaleId, s.turno.id);
+        return {} as never;
+      });
+      await expect(subir(s)).resolves.toMatchObject({ synced: 1 });
+      expect(intento).toBe('SALE_SYNCING');
+      expect(await devueltas(s)).toBe(0);
+      // Terminada la subida no queda marca, y ahora se sabe que el servidor la tiene.
+      expect(await cuantos(s, 'POS_PENDING_SALE_SYNCING')).toBe(0);
+      await expect(resolver(s)).rejects.toMatchObject({ response: { code: 'SALE_REGISTERED' } });
+    });
+
+    it('si la venta aparece justo antes de anotarla como devuelta, no se anota', async () => {
+      const s = await seed();
+      await s.cerrar(PIN, 'No subió por falla de red');
+      const original = s.caja.listPendingSales.bind(s.caja);
+      jest.spyOn(s.caja, 'listPendingSales').mockImplementation(async (org: string) => {
+        const esperan = await original(org);
+        await orden(s, s.venta.clientSaleId, s.turno.id);
+        return esperan;
+      });
+      await expect(atender(s)).rejects.toMatchObject({ response: { code: 'SALE_REGISTERED' } });
+      expect(await devueltas(s)).toBe(0);
+    });
+
+    it('subir y dar por devuelta a la vez: nunca quedan las dos cosas, y alguna gana', async () => {
+      for (let vuelta = 0; vuelta < 6; vuelta += 1) {
+        const s = await seed();
+        await s.cerrar(PIN, 'No subió por falla de red');
+        jest.spyOn(s.caja, 'quickCheckout').mockImplementation(async () => {
+          await orden(s, s.venta.clientSaleId, s.turno.id);
+          return {} as never;
+        });
+        const devolver = vuelta % 2 ? resolver : atender;
+        await Promise.allSettled(vuelta < 3 ? [subir(s), devolver(s)] : [devolver(s), subir(s)]);
+        const registradas = await prisma.order.count({ where: { organizationId: s.org.id } });
+        expect(registradas + (await devueltas(s))).toBe(1);
+        expect(await cuantos(s, 'POS_PENDING_SALE_SYNCING')).toBe(0);
+      }
+    });
+
+    it('una venta en proceso no se da por devuelta; la que se atoró hace rato se cierra y sí', async () => {
+      const s = await seed();
+      await s.cerrar(PIN, 'No subió por falla de red');
+      await orden(s, s.venta.clientSaleId, s.turno.id);
+      const where = { clientSaleId: s.venta.clientSaleId };
+      await prisma.order.updateMany({ where, data: { status: 'PENDING' } });
+      await expect(atender(s)).rejects.toMatchObject({ response: { code: 'ORDER_PENDING' } });
+      expect(await devueltas(s)).toBe(0);
+      await prisma.order.updateMany({
+        where,
+        data: { createdAt: new Date(Date.now() - 60 * 60_000) },
+      });
+      await expect(atender(s)).resolves.toEqual({ ok: true });
+      const final = await prisma.order.findFirstOrThrow({ where, select: { status: true } });
+      expect(final.status).toBe('CANCELLED');
+    });
+
+    it('una subida que se quedó a medias hace rato ya no estorba, y la que falla no deja marca', async () => {
+      const s = await seed();
+      await s.cerrar(PIN, 'No subió por falla de red');
+      await prisma.auditEvent.create({
+        data: {
+          organizationId: s.org.id,
+          action: 'POS_PENDING_SALE_SYNCING',
+          entityType: 'PosPendingSale',
+          entityId: s.venta.clientSaleId,
+          createdAt: new Date(Date.now() - 10 * 60_000),
+        },
+      });
+      jest.spyOn(s.caja, 'quickCheckout').mockRejectedValue(new Error('sin cupo'));
+      await expect(subir(s)).resolves.toMatchObject({ synced: 0, failed: 1 });
+      expect(await cuantos(s, 'POS_PENDING_SALE_SYNCING')).toBe(1);
+      await expect(atender(s)).resolves.toEqual({ ok: true });
+    });
+  });
+
   it('otra organización no la ve ni la puede atender', async () => {
     const s = await seed();
     const ajena = await seed();

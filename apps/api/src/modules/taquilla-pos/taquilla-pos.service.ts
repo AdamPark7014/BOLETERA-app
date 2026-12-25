@@ -32,7 +32,9 @@ import { devolucionDe } from '../../common/devolucion';
 import {
   CIERRE_CON_PENDIENTES,
   VENTA_ATENDIDA,
+  SUBIDA_VIVE_MS,
   VENTA_PENDIENTE,
+  VENTA_SUBIENDO,
   VENTA_YA_RESUELTA,
   ventasPendientes,
   type VentaPendiente,
@@ -1346,6 +1348,7 @@ export class TaquillaPosService {
     // Un registro por venta que NO quedó sincronizada, con el código del 409 si lo hubo (aditivo: `errors` no cambia).
     const failures: OfflineSyncFailure[] = [];
     for (const txn of transactions) {
+      let marca: string | undefined;
       try {
         const data = txn.checkoutData as {
           eventId: string;
@@ -1397,7 +1400,26 @@ export class TaquillaPosService {
           }
           continue;
         }
-        const resuelta = await this.ventaResuelta(terminal.organizationId, clientSaleId);
+        // A solas con esta venta: o ya la resolvieron y no se sube, o queda marcada «subiendo» y nadie la da por devuelta.
+        const resuelta = await this.aSolasConLaVenta(
+          terminal.organizationId,
+          clientSaleId,
+          async (tx) => {
+            const nota = await this.ventaResuelta(terminal.organizationId, clientSaleId, tx);
+            if (nota !== null) return nota;
+            ({ id: marca } = await tx.auditEvent.create({
+              data: {
+                organizationId: terminal.organizationId,
+                userId: actorId,
+                action: VENTA_SUBIENDO,
+                entityType: VENTA_PENDIENTE,
+                entityId: clientSaleId,
+              },
+              select: { id: true },
+            }));
+            return null;
+          }
+        );
         if (resuelta !== null) {
           const message = `Esta venta ya se resolvió y no se registra: ${resuelta}`;
           failures.push({ clientSaleId, code: VENTA_YA_RESUELTA, message, status: 409 });
@@ -1462,6 +1484,12 @@ export class TaquillaPosService {
         failed.push(msg);
         failures.push(this.offlineFailure(clientSaleId, e));
         this.logger.error(`Offline sync failed: ${msg}`);
+      } finally {
+        if (marca) {
+          await this.prisma.auditEvent
+            .deleteMany({ where: { id: marca } })
+            .catch((e: Error) => this.logger.warn(`Marca de subida sin borrar: ${e.message}`));
+        }
       }
     }
     await this.prisma.posTerminal.update({
@@ -2258,8 +2286,103 @@ export class TaquillaPosService {
   }
 
   /** La nota con la que alguien ya resolvió esa venta sin red; `null` si nadie lo ha hecho. */
-  private async ventaResuelta(organizationId: string, clientSaleId: string) {
-    const hecha = await this.prisma.auditEvent.findFirst({
+  /** Subir una venta sin red y darla por devuelta no se cruzan: cada lado decide a solas, en una transacción corta. */
+  private aSolasConLaVenta<T>(
+    organizationId: string,
+    clientSaleId: string,
+    decidir: (tx: Prisma.TransactionClient) => Promise<T>
+  ): Promise<T> {
+    const llave = `venta-sin-red:${organizationId}:${clientSaleId}`;
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${llave}))`;
+      return decidir(tx);
+    });
+  }
+
+  /**
+   * Anota que la venta sin red ya se resolvió (el dinero se devolvió). No se anota si la caja la está subiendo ni si el
+   * servidor ya la tiene. Ver la marca `VENTA_SUBIENDO` en la sincronización.
+   */
+  private async darPorResuelta(
+    organizationId: string,
+    clientSaleId: string,
+    userId: string,
+    metadata: Prisma.InputJsonObject
+  ) {
+    const clave = { organizationId_clientSaleId: { organizationId, clientSaleId } };
+    // Una venta que se quedó a medias hace rato se cierra, igual que en la revisión de la caja.
+    const atorada = await this.prisma.order.findUnique({
+      where: clave,
+      select: { id: true, status: true, createdAt: true },
+    });
+    if (
+      atorada?.status === 'PENDING' &&
+      Date.now() - atorada.createdAt.getTime() >= POS_PENDING_STALE_MS
+    ) {
+      await this.closeStalePosOrder(atorada.id);
+    }
+    await this.aSolasConLaVenta(organizationId, clientSaleId, async (tx) => {
+      if ((await this.ventaResuelta(organizationId, clientSaleId, tx)) !== null) return;
+      const subiendo = await tx.auditEvent.findFirst({
+        where: {
+          organizationId,
+          action: VENTA_SUBIENDO,
+          entityId: clientSaleId,
+          createdAt: { gt: new Date(Date.now() - SUBIDA_VIVE_MS) },
+        },
+        select: { id: true },
+      });
+      if (subiendo) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'SALE_SYNCING',
+          message:
+            'Esa venta se está subiendo ahora. No devuelvas el dinero: espera un momento y vuelve a revisar.',
+        });
+      }
+      const order = await tx.order.findUnique({
+        where: clave,
+        select: { status: true, publicId: true },
+      });
+      const decision = saleReviewDecision(order);
+      if (decision !== 'RELEASE') {
+        throw new ConflictException(
+          decision === 'PENDING'
+            ? {
+                statusCode: 409,
+                code: 'ORDER_PENDING',
+                publicId: order?.publicId,
+                message:
+                  'La venta sigue en proceso en el servidor: todavía no devuelvas el dinero. Vuelve a revisar en unos minutos.',
+              }
+            : {
+                statusCode: 409,
+                code: 'SALE_REGISTERED',
+                publicId: order?.publicId,
+                message:
+                  'El servidor sí tiene esta venta: no devuelvas el dinero. Búscala en Buscar.',
+              }
+        );
+      }
+      await tx.auditEvent.create({
+        data: {
+          organizationId,
+          userId,
+          action: VENTA_ATENDIDA,
+          entityType: VENTA_PENDIENTE,
+          entityId: clientSaleId,
+          metadata,
+        },
+      });
+    });
+  }
+
+  private async ventaResuelta(
+    organizationId: string,
+    clientSaleId: string,
+    db: Prisma.TransactionClient = this.prisma
+  ) {
+    const hecha = await db.auditEvent.findFirst({
       where: { organizationId, action: VENTA_ATENDIDA, entityId: clientSaleId },
       select: { metadata: true },
     });
@@ -2308,23 +2431,14 @@ export class TaquillaPosService {
       });
     }
     if ((await this.ventaResuelta(terminal.organizationId, venta.clientSaleId)) === null) {
-      await this.prisma.auditEvent.create({
-        data: {
-          organizationId: terminal.organizationId,
-          userId: actorId,
-          action: VENTA_ATENDIDA,
-          entityType: VENTA_PENDIENTE,
-          entityId: venta.clientSaleId,
-          metadata: {
-            nota,
-            desde: 'caja',
-            terminalId: terminal.id,
-            sessionId: data.sessionId ?? null,
-            total: venta.total,
-            forma: venta.forma,
-            detalle: venta.detalle ?? null,
-          },
-        },
+      await this.darPorResuelta(terminal.organizationId, venta.clientSaleId, actorId, {
+        nota,
+        desde: 'caja',
+        terminalId: terminal.id,
+        sessionId: data.sessionId ?? null,
+        total: venta.total,
+        forma: venta.forma,
+        detalle: venta.detalle ?? null,
       });
     }
     return { ok: true };
@@ -2342,16 +2456,7 @@ export class TaquillaPosService {
     if (!esperan.some((v) => v.clientSaleId === clientSaleId)) {
       throw new NotFoundException('Esa venta ya no espera decisión.');
     }
-    await this.prisma.auditEvent.create({
-      data: {
-        organizationId,
-        userId,
-        action: VENTA_ATENDIDA,
-        entityType: VENTA_PENDIENTE,
-        entityId: clientSaleId,
-        metadata: { nota: texto },
-      },
-    });
+    await this.darPorResuelta(organizationId, clientSaleId, userId, { nota: texto });
     return { ok: true };
   }
 

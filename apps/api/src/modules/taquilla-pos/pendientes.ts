@@ -7,6 +7,10 @@ export const CIERRE_CON_PENDIENTES = 'POS_SHIFT_CLOSED_WITH_PENDING';
 export const VENTA_ATENDIDA = 'POS_PENDING_SALE_ATTENDED';
 /** Entidad de la bitácora de una venta sin red ya resuelta (atendida en el panel o en la caja). */
 export const VENTA_PENDIENTE = 'PosPendingSale';
+/** La caja está subiendo esa venta ahora mismo: mientras tanto no se da por devuelta. Se borra al terminar. */
+export const VENTA_SUBIENDO = 'POS_PENDING_SALE_SYNCING';
+/** Una subida que no terminó (el servidor se reinició a medias) deja de estorbar pasado esto. */
+export const SUBIDA_VIVE_MS = 5 * 60_000;
 /** La caja quiso subir una venta que ya se resolvió: no se registra y la caja la saca de su lista. */
 export const VENTA_YA_RESUELTA = 'SALE_ALREADY_RESOLVED';
 
