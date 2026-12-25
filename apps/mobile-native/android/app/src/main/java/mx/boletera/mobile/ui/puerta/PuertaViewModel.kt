@@ -947,6 +947,7 @@ class PuertaViewModel(
         // Lo escaneado sin señal debe haber llegado al servidor antes de reemplazar la lista.
         if (pendientes > 0) return
         lista = EstadoLista.Descargando(0)
+        val inicio = System.currentTimeMillis()
         try {
             val almacen = AlmacenSinRed(carpetaDe(evento))
             val todas = ArrayList<EntradaManifiesto>()
@@ -973,14 +974,9 @@ class PuertaViewModel(
             val claves = decidirClaves(clavesPorPagina, ahora)
             val entradas = if (claves.guardar) todas else todas.map { if (it.claveFirma != null) it.copy(claveFirma = null) else it }
             val meta = MetaManifiesto(evento, emitido, ahora, entradas.size, completa, claves.vencenMs, claves.motivo)
-            withContext(Dispatchers.IO) {
-                // Una descarga SIN claves no deja en pie la lista anterior (que pudo traerlas).
-                if (!claves.guardar) almacen.borrar(MotivoBorrado.DESCARGA_SIN_CLAVES)
-                almacen.guardarLista(entradas.asSequence(), meta)
-                almacen.reiniciarRegistro()
-            }
+            val previos = withContext(Dispatchers.IO) { almacen.instalarLista(entradas, meta, claves.guardar, inicio) }
             if (evento == eventoId) {
-                validador = ValidadorLocal(evento, entradas.associateBy { it.id }, listaMs = meta.descargadoMs)
+                validador = ValidadorLocal(evento, entradas.associateBy { it.id }, listaMs = meta.descargadoMs).apply { aplicar(previos) }
                 lista = EstadoLista.Lista(meta)
                 vigilarVencimiento(evento, meta)
             }

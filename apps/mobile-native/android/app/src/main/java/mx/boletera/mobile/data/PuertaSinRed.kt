@@ -604,6 +604,23 @@ fun archivosPorBorrar(motivo: MotivoBorrado, colaSincronizada: Boolean): Set<Str
 }
 
 /**
+ * Lo del registro que una lista nueva todavía no refleja y por eso no se olvida: las salidas (la lista solo dice
+ * usado o no), lo que entró sin comprobar o a mano (no queda usado en el servidor) y lo admitido mientras bajaba.
+ */
+fun registroQueSigueValiendo(
+    registro: List<EscaneoLocal>,
+    lista: Map<String, EntradaManifiesto>,
+    inicioDescargaMs: Long,
+): List<EscaneoLocal> {
+    val ultimo = registro.associateBy { it.ticketId }
+    val siguen = ultimo.values.filter { e ->
+        val boleto = lista[e.ticketId] ?: return@filter false
+        e.modo == ModoPuerta.SALIDA || (!boleto.usado && (!e.comprobado || e.ms >= inicioDescargaMs))
+    }.mapTo(HashSet()) { it.ticketId }
+    return registro.filter { it.ticketId in siguen }
+}
+
+/**
  * Lista y cola de una función, en archivos de texto del almacenamiento privado de la app
  * (`noBackupFilesDir`: no entra en copias de seguridad ni en la transferencia a otro teléfono).
  * Se escribe a un archivo temporal y se renombra: un corte de luz no deja una lista a medias.
@@ -754,10 +771,19 @@ class AlmacenSinRed(private val carpeta: File) {
         return enCola
     }
 
-    /** Tras una lista nueva y una cola vacía, lo escaneado antes ya está en la lista. */
+    /**
+     * Instala una lista recién bajada y devuelve el registro que sigue valiendo (ver `registroQueSigueValiendo`).
+     * Una descarga sin claves no deja en pie la lista anterior, que pudo traerlas.
+     */
     @Synchronized
-    fun reiniciarRegistro() {
-        existente("registro.log").delete()
+    fun instalarLista(entradas: List<EntradaManifiesto>, meta: MetaManifiesto, conClaves: Boolean, inicioDescargaMs: Long): List<EscaneoLocal> {
+        // Se lee antes de borrar: una descarga sin claves se lleva el archivo del registro si no hay cola.
+        val siguen = registroQueSigueValiendo(registro(), entradas.associateBy { it.id }, inicioDescargaMs)
+        if (!conClaves) borrar(MotivoBorrado.DESCARGA_SIN_CLAVES)
+        guardarLista(entradas.asSequence(), meta)
+        val f = archivo("registro.log")
+        if (siguen.isEmpty()) f.delete() else f.writeText(siguen.joinToString("\n", postfix = "\n") { it.enLinea() })
+        return siguen
     }
 
     fun anotarConflictos(conflictos: List<ConflictoSync>) {

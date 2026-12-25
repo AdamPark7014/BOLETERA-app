@@ -33,6 +33,39 @@ class PuertaTransferidoTest {
         ValidadorLocal("ev1", lista(claveVigente).associateBy { it.id })
 
     @Test
+    fun alBajarUnaListaNuevaNoSeOlvidaLoQueEllaNoRefleja() {
+        val almacen = AlmacenSinRed(carpeta.newFolder("puerta"))
+        listOf(
+            EscaneoLocal(ahora - 60_000, "sinComprobar", ModoPuerta.ENTRADA),
+            EscaneoLocal(ahora - 50_000, "aMano", ModoPuerta.ENTRADA, manual = true),
+            EscaneoLocal(ahora - 40_000, "yaEnLista", ModoPuerta.ENTRADA, comprobado = true),
+            EscaneoLocal(ahora - 35_000, "reactivado", ModoPuerta.ENTRADA, comprobado = true),
+            EscaneoLocal(ahora - 30_000, "salio", ModoPuerta.SALIDA, comprobado = true),
+            EscaneoLocal(ahora + 1_000, "mientrasBajaba", ModoPuerta.ENTRADA, comprobado = true),
+        ).forEach(almacen::anotarSoloRegistro)
+        val entradas = listOf(
+            EntradaManifiesto("sinComprobar", false, "a"),
+            EntradaManifiesto("aMano", false, "b"),
+            EntradaManifiesto("yaEnLista", true, "c"),
+            EntradaManifiesto("reactivado", false, "d"),
+            EntradaManifiesto("salio", true, "e"),
+            EntradaManifiesto("mientrasBajaba", false, "f"),
+        )
+        val meta = MetaManifiesto("ev1", null, ahora + 2_000, entradas.size, true, null, null)
+        val previos = almacen.instalarLista(entradas, meta, conClaves = false, inicioDescargaMs = ahora)
+
+        assertEquals(listOf("sinComprobar", "aMano", "salio", "mientrasBajaba"), previos.map { it.ticketId })
+        assertEquals(previos, almacen.registro())
+        val v = ValidadorLocal("ev1", entradas.associateBy { it.id }).apply { aplicar(previos) }
+        fun titulo(id: String) =
+            (v.validar("""{"v":2,"t":"$id","e":"ev1","s":"v2.x"}""", ModoPuerta.ENTRADA, ahora + 3_000).resultado as ResultadoPuerta.Rechazo).titulo
+        assertEquals("REVISA", titulo("sinComprobar"))
+        assertEquals("YA SE DEJÓ PASAR A MANO", titulo("aMano"))
+        assertEquals("YA ENTRÓ", titulo("yaEnLista"))
+        assertEquals("YA ENTRÓ", titulo("mientrasBajaba"))
+    }
+
+    @Test
     fun elQrDelDuenoAnteriorNoEntraConClaveNiSinElla() {
         for (clave in listOf(nueva, null)) {
             val r = validador(clave).validar(qr(vieja), ModoPuerta.ENTRADA, ahora)
