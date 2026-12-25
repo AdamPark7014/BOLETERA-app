@@ -124,12 +124,20 @@ export function SiguienteFuncion({
   const total = vivo.total || evento.capacidad;
   const vendidos = vivo.total ? vivo.vendidos : evento.vendidos;
   const pct = total > 0 ? (vendidos / total) * 100 : 0;
-  const zonas = vivo.zonas.slice(0, 4);
+  // Primero las zonas que ya venden (más vendidas arriba); si ninguna vende, las de mayor aforo. Las demás se cuentan.
+  const zonas = [...vivo.zonas]
+    .sort((a, b) => b.vendidos - a.vendidos || b.total - a.total)
+    .slice(0, 4);
+  const otras = Math.max(0, vivo.zonas.length - zonas.length);
   const tienda = evento.publicado && evento.slug ? `${WEB_URL}/events/${evento.slug}` : null;
   const abrir = `/events/${evento.id}`;
 
   return (
-    <Tarjeta titulo="Siguiente función" className={s.o1}>
+    <Tarjeta
+      titulo="Siguiente función"
+      className={s.o1}
+      enlace={puedeAbrir ? { href: abrir, texto: 'Abrir evento' } : null}
+    >
       <div className={s.fun}>
         <div className={s.poster}>
           <EventoArte
@@ -170,7 +178,10 @@ export function SiguienteFuncion({
           </div>
           {zonas.length > 1 ? (
             <>
-              <p className={s.zt}>Libres por zona</p>
+              <p className={s.zt}>
+                Libres por zona
+                {otras > 0 ? ` · ${otras} zona${otras === 1 ? '' : 's'} más en el evento` : ''}
+              </p>
               <ul className={s.zonas}>
                 {zonas.map((z) => (
                   <li key={z.id}>
@@ -370,6 +381,18 @@ export function LugaresOcupados({
           <V4Skeleton height="100%" radius={12} />
         )}
       </div>
+      {vivo.mapa ? (
+        <p className={s.leyenda}>
+          <span>
+            <i data-l="libre" aria-hidden="true" />
+            Libre
+          </span>
+          <span>
+            <i data-l="vendido" aria-hidden="true" />
+            Vendido
+          </span>
+        </p>
+      ) : null}
     </Tarjeta>
   );
 }
@@ -406,7 +429,7 @@ export function TaquillaResumen({
   return (
     <Tarjeta
       titulo="Taquilla"
-      className={s.o5}
+      className={`${s.o5} ${s.envuelve}`}
       enlace={{ href: TAQUILLA_URL, texto: 'Abrir taquilla', fuera: true }}
     >
       <ul className={s.lista}>

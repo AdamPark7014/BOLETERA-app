@@ -1126,3 +1126,10 @@ a.subFila:hover {
     height: 1143px;
   }
 }
+
+// Inicio en teléfono: «Crear evento» no es tarea diaria y era lo más fuerte de la pantalla; vive en Eventos.
+@media (max-width: 720px) {
+  .crearInicio {
+    display: none;
+  }
+}

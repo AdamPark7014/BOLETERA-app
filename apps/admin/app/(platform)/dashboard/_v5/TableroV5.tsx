@@ -190,7 +190,7 @@ function Datos({
         <div className={s.acciones}>
           <V4Segmented label="Periodo" value={clave} options={PERIODOS} onChange={elegir} />
           {hasCapability(role, 'events.manage') ? (
-            <V4Button as={Link} href="/events/new" variant="primary" rect>
+            <V4Button as={Link} href="/events/new" variant="primary" rect className={s.crearInicio}>
               <V4Icon name="plus" size={18} />
               Crear evento
             </V4Button>
