@@ -201,13 +201,19 @@ data class EscaneoLocal(
     val firma: String? = null,
     /** El personal de la puerta lo dejó pasar a mano. */
     val manual: Boolean = false,
+    /** La firma se comprobó (con la clave) o lo comprobó el servidor: su repetido es «YA ENTRÓ». */
+    val comprobado: Boolean = false,
 ) {
-    /** Una línea de texto: `ms|ticketId|E|zona|firma|M` (M = dejado pasar a mano). Los ids de boleto no llevan `|`. */
+    /** Una línea: `ms|ticketId|E|zona|firma|marca` (M = dejado pasar a mano, V = comprobado). Los ids no llevan `|`. */
     fun enLinea(): String = "$ms|$ticketId|${if (modo == ModoPuerta.ENTRADA) "E" else "S"}|${zoneId.orEmpty()}" +
-        (if (firma != null || manual) "|${firma.orEmpty()}" else "") +
-        (if (manual) "|M" else "")
+        (if (firma != null || manual || comprobado) "|${firma.orEmpty()}" else "") +
+        (if (manual) "|M" else if (comprobado) "|V" else "")
 
     companion object {
+        /** Lo que el servidor admitió con señal: va al registro (no a la cola) para que sin red se sepa que ya pasó. */
+        fun conSenal(ticketId: String, accion: AccionPuerta, ms: Long, zoneId: String?): EscaneoLocal =
+            EscaneoLocal(ms, ticketId, if (accion == AccionPuerta.SALIDA) ModoPuerta.SALIDA else ModoPuerta.ENTRADA, zoneId, comprobado = true)
+
         fun deLinea(linea: String): EscaneoLocal? {
             val p = linea.trim().split('|')
             if (p.size < 3) return null
@@ -223,6 +229,7 @@ data class EscaneoLocal(
                 p.getOrNull(3)?.takeIf { it.isNotBlank() },
                 p.getOrNull(4)?.takeIf { it.isNotBlank() },
                 manual = p.getOrNull(5) == "M",
+                comprobado = p.getOrNull(5) == "V",
             )
         }
     }
@@ -408,9 +415,9 @@ class ValidadorLocal(
 
         return when (modo) {
             ModoPuerta.ENTRADA -> {
-                // Sin la clave aquí no se comprueba nada: un repetido no se rechaza solo (lo primero pudo ser un QR falso)
-                // y un boleto que cambió de dueño no pasa solo. Decide una persona.
-                if (vigente == null && previo != null && previo.modo == ModoPuerta.ENTRADA) {
+                // Si la primera pasada fue sin comprobar (pudo ser un QR falso), el repetido no se rechaza solo; y sin la clave,
+                // un boleto que cambió de dueño no pasa solo. Decide una persona.
+                if (previo != null && previo.modo == ModoPuerta.ENTRADA && !previo.comprobado) {
                     ValidacionLocal(repetidoSinComprobar(qr.ticketId, previo, firma, ahoraMs), null)
                 } else if (vigente == null && previo == null && !entrada.usado && entrada.revocadas.isNotEmpty()) {
                     ValidacionLocal(
@@ -444,7 +451,7 @@ class ValidadorLocal(
                         null,
                     )
                 } else {
-                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.ENTRADA, puertaId, firma)
+                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.ENTRADA, puertaId, firma, comprobado = firmaVerificada)
                     ultimo[qr.ticketId] = e
                     ValidacionLocal(
                         ResultadoPuerta.Pase(
@@ -471,7 +478,7 @@ class ValidadorLocal(
                         null,
                     )
                 } else {
-                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.SALIDA, puertaId, firma)
+                    val e = EscaneoLocal(ahoraMs, qr.ticketId, ModoPuerta.SALIDA, puertaId, firma, comprobado = firmaVerificada)
                     ultimo[qr.ticketId] = e
                     ValidacionLocal(
                         ResultadoPuerta.Pase(
@@ -699,6 +706,23 @@ class AlmacenSinRed(private val carpeta: File) {
     }
 
     fun registro(): List<EscaneoLocal> = leerLineas("registro.log")
+
+    /** Lo admitido con señal: solo se recuerda, el servidor ya lo tiene. */
+    @Synchronized
+    fun anotarSoloRegistro(e: EscaneoLocal) {
+        archivo("registro.log").appendText(e.enLinea() + "\n")
+    }
+
+    /** Se deshizo en el servidor: ese boleto ya no cuenta como «dentro» en este teléfono. */
+    @Synchronized
+    fun olvidarEntrada(ticketId: String) {
+        val todas = registro()
+        val i = todas.indexOfLast { it.ticketId == ticketId && it.modo == ModoPuerta.ENTRADA }
+        if (i < 0) return
+        val resto = todas.filterIndexed { j, _ -> j != i }
+        val f = existente("registro.log")
+        if (resto.isEmpty()) f.delete() else f.writeText(resto.joinToString("\n", postfix = "\n") { it.enLinea() })
+    }
 
     fun cola(): List<EscaneoLocal> = leerLineas("cola.log")
 

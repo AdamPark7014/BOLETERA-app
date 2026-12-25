@@ -519,6 +519,7 @@ class PuertaViewModel(
                         r = validarEnElTelefono(limpio, zona)
                     }
                 }
+                anotarComprobado(evento, leerQr(limpio)?.ticketId, r, zona)
                 mostrar(conPuertaConocida(r), codigoLeido = limpio)
                 // Si falló la señal el boleto no se marcó: se puede volver a leer de inmediato.
                 if (r is ResultadoPuerta.Aviso) antirrebote.olvidar()
@@ -645,6 +646,7 @@ class PuertaViewModel(
                     }
                     DecisionPersonal.EnLinea ->
                         api.escanear(v.codigoLeido.orEmpty(), evento, modo, zona, confirmarSinComprobar = true)
+                            .also { anotarComprobado(evento, leerQr(v.codigoLeido.orEmpty())?.ticketId, it, zona) }
                 }
                 if (r is ResultadoPuerta.Aviso) antirrebote.olvidar()
                 mostrar(r, codigoLeido = v.codigoLeido)
@@ -766,7 +768,14 @@ class PuertaViewModel(
                     return@launch
                 }
                 when (val r = api.deshacerEntrada(evento, ticketId)) {
-                    is ResultadoDeshacer.Hecho -> alDeshacer(pd)
+                    is ResultadoDeshacer.Hecho -> {
+                        withContext(Dispatchers.IO) {
+                            val almacen = AlmacenSinRed(carpetaDe(evento))
+                            almacen.olvidarEntrada(ticketId)
+                            validador?.restaurar(ticketId, almacen.registro().lastOrNull { it.ticketId == ticketId })
+                        }
+                        alDeshacer(pd)
+                    }
                     is ResultadoDeshacer.NoSePuede -> errorDeshacer = r.mensaje
                     is ResultadoDeshacer.Aviso -> {
                         errorDeshacer = r.mensaje
@@ -1180,6 +1189,16 @@ class PuertaViewModel(
         return res.resultado
     }
 
+    /** Lo que el servidor comprobó con señal queda anotado: si se cae la red, su repetido es «YA ENTRÓ». */
+    private suspend fun anotarComprobado(evento: String, idDelQr: String?, r: ResultadoPuerta, zona: String?) {
+        val pase = r as? ResultadoPuerta.Pase ?: return
+        if (pase.sinRed || validador == null) return
+        val id = pase.ticketId ?: idDelQr ?: return
+        val e = EscaneoLocal.conSenal(id, pase.accion, System.currentTimeMillis(), zona)
+        withContext(Dispatchers.IO) { AlmacenSinRed(carpetaDe(evento)).anotarSoloRegistro(e) }
+        validador?.restaurar(id, e)
+    }
+
     private suspend fun guardarEscaneo(evento: String, res: ValidacionLocal) {
         val e = res.escaneo ?: return
         withContext(Dispatchers.IO) { AlmacenSinRed(carpetaDe(evento)).anotar(e) }
@@ -1243,6 +1262,7 @@ class PuertaViewModel(
                 while (pendientes.isNotEmpty()) {
                     val boleto = pendientes.first()
                     val r = api.admitirManual(evento, boleto.id, nombreConfirmado, modo, miPuertaId)
+                    anotarComprobado(evento, boleto.id, r, miPuertaId)
                     if (r is ResultadoPuerta.Aviso) {
                         marcarSesion(r)
                         errorAdmision = r.detalle

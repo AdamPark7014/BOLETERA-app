@@ -102,6 +102,34 @@ class PuertaTransferidoTest {
     }
 
     @Test
+    fun siLaPrimeraPasadaSeComprobo_elRepetidoEsYaEntro_aunqueYaNoEsteLaClave() {
+        val libre = EntradaManifiesto("tk1", usado = false, huella = "h")
+        val conClave = ValidadorLocal("ev1", mapOf("tk1" to libre.copy(claveFirma = nueva)))
+        val primero = conClave.validar(qr(nueva), ModoPuerta.ENTRADA, ahora).escaneo!!
+        assertTrue(primero.comprobado)
+        assertEquals(primero, EscaneoLocal.deLinea(primero.enLinea()))
+        // Lo que el servidor comprobó con señal cuenta igual.
+        for (previo in listOf(primero, EscaneoLocal.conSenal("tk1", AccionPuerta.ENTRADA, ahora, "z1"))) {
+            val sinClave = ValidadorLocal("ev1", mapOf("tk1" to libre))
+            sinClave.aplicar(listOf(previo))
+            val r = sinClave.validar(qr(nueva), ModoPuerta.ENTRADA, ahora + 1_000).resultado as ResultadoPuerta.Rechazo
+            assertEquals("YA ENTRÓ", r.titulo)
+            assertNull(r.decidir)
+        }
+    }
+
+    @Test
+    fun loComprobadoConSenalQuedaEnElRegistroSinIrALaCola_yDeshacerloLoQuita() {
+        val almacen = AlmacenSinRed(carpeta.newFolder())
+        val e = EscaneoLocal.conSenal("tk1", AccionPuerta.ENTRADA, ahora, null)
+        almacen.anotarSoloRegistro(e)
+        assertEquals(listOf(e), almacen.registro())
+        assertTrue(almacen.cola().isEmpty())
+        almacen.olvidarEntrada("tk1")
+        assertTrue(almacen.registro().isEmpty())
+    }
+
+    @Test
     fun elAvisoEnLineaOfreceDejarPasarConElTextoDelServidor() {
         val cuerpo = """{"statusCode":400,"code":"TICKET_ENTERED_UNVERIFIED","message":"Ya entró una vez sin comprobar. Revisa al cliente y decide","firstScanAt":"2027-01-15T08:00:00.000Z"}"""
         val r = interpretarErrorEscaneo(ApiException(400, "x", body = cuerpo), ahora) as ResultadoPuerta.Rechazo

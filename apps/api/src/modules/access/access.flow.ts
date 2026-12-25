@@ -83,6 +83,8 @@ export async function ticketIsInside(
 
 export function buildTicketPayload(ticket: TicketLike) {
   return {
+    // Con el id, la puerta anota lo admitido con señal y sin red sabe que ese boleto ya pasó.
+    id: ticket.id,
     code: ticket.code,
     section: ticket.section ?? null,
     row: ticket.row ?? null,
