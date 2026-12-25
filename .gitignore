@@ -33,3 +33,7 @@ key.properties
 *.mobileprovision
 apps/mobile-native/store/**/cuenta-revision*
 apps/mobile-native/store/**/contacto-revision*
+
+# Caché de Python de los scripts de capturas
+__pycache__/
+*.pyc
