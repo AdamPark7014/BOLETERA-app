@@ -687,6 +687,13 @@ object VentaSinSenal {
     const val GUARDADA_DETALLE =
         "Sin señal: la venta quedó en este teléfono y se envía sola cuando vuelva. Los boletos se entregan después."
 
+    /** El encabezado al terminar la venta: sin enviar todavía no es un cobro confirmado (como iOS). */
+    fun encabezado(sinEnviar: Boolean, cortesia: Boolean): String = when {
+        sinEnviar -> GUARDADA_TITULO
+        cortesia -> "CORTESÍA"
+        else -> "COBRADO"
+    }
+
     /** Null si esta venta puede guardarse sin señal; si no, por qué no (en palabras de ventanilla). */
     fun razonQueNoPuede(venta: PosVenta): String? = when {
         // Un asiento exacto lo puede vender otro aparato mientras no hay señal: sin ella solo se vende por zona.

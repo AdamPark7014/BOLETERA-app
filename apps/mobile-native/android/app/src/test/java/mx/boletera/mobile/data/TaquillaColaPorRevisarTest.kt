@@ -251,6 +251,13 @@ class TaquillaColaPorRevisarTest {
     }
 
     @Test
+    fun sinEnviarElEncabezadoNoDiceCobrado() {
+        assertEquals("Venta guardada", VentaSinSenal.encabezado(sinEnviar = true, cortesia = false))
+        assertEquals("COBRADO", VentaSinSenal.encabezado(sinEnviar = false, cortesia = false))
+        assertEquals("CORTESÍA", VentaSinSenal.encabezado(sinEnviar = false, cortesia = true))
+    }
+
+    @Test
     fun textosDeLaCuenta() {
         assertEquals("2 por revisar", VentaSinSenal.textoPorRevisar(2))
         assertEquals("Hay 1 venta por revisar. Resuélvela aquí antes de cerrar el turno.", VentaSinSenal.textoNoCerrarPorRevisar(1))

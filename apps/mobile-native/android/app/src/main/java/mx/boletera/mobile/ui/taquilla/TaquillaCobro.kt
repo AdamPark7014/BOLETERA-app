@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
@@ -673,9 +674,11 @@ internal fun VentaCobradaScreen(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = piel.exito, modifier = Modifier.size(if (disp.apaisado) 40.dp else 56.dp))
+            val tono = if (exito.sinEnviar) piel.aviso else piel.exito
+            val icono = if (exito.sinEnviar) Icons.Outlined.CloudUpload else Icons.Outlined.CheckCircle
+            Icon(icono, contentDescription = null, tint = tono, modifier = Modifier.size(if (disp.apaisado) 40.dp else 56.dp))
             Spacer(Modifier.width(12.dp))
-            Monto(if (exito.cortesia) "CORTESÍA" else "COBRADO", tamano = cifra(if (disp.apaisado) 32f else 40f), color = piel.exito)
+            Monto(VentaSinSenal.encabezado(exito.sinEnviar, exito.cortesia), tamano = cifra(if (disp.apaisado) 32f else 40f), color = tono)
         }
         Spacer(Modifier.height(if (disp.apaisado) 8.dp else 16.dp))
         Texto(hero.etiqueta, color = piel.tintaSuave, alineacion = TextAlign.Center, tamano = 20.sp, peso = FontWeight.SemiBold)
@@ -717,7 +720,6 @@ internal fun VentaCobradaScreen(
             Spacer(Modifier.height(6.dp))
             if (exito.sinEnviar) {
                 // Todavía no hay orden en el servidor: ni folio ni recibo. Se dice qué sigue, sin alarmar.
-                Texto(VentaSinSenal.GUARDADA_TITULO, peso = FontWeight.SemiBold)
                 Texto(VentaSinSenal.GUARDADA_DETALLE + " El total final lo fija el servidor al recibirla.", color = piel.tintaSuave)
             } else {
                 Texto("Folio", color = piel.tintaSuave)
