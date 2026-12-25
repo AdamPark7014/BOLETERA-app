@@ -79,7 +79,20 @@ describe('mejor lugar con punto focal', () => {
     expect(keys.size).toBe(1);
   });
 
+  /** Azar repetible (mulberry32): con `Math.random` la prueba de abajo fallaba 1 de cada 39 veces sin que nada estuviera mal. */
+  function azarFijo(semilla: number) {
+    let a = semilla;
+    jest.spyOn(Math, 'random').mockImplementation(() => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    });
+  }
+  afterEach(() => jest.restoreAllMocks());
+
   it('con ruido, muchos compradores que chocaron prueban bloques distintos (12 a la vez no se pisan)', () => {
+    azarFijo(1);
     const seats = [...row('M', 60, 20), ...row('N', 90, 20), ...row('O', 120, 20)];
     const keys = new Set(
       Array.from({ length: 12 }, () =>
@@ -93,5 +106,32 @@ describe('mejor lugar con punto focal', () => {
     const pick = pickBestSeats(seats, 2, focal, { jitter: 1.05 })!;
     expect(pick.contiguous).toBe(true);
     expect(new Set(pick.seats.map((s) => s.row)).size).toBe(1);
+  });
+
+  it('12 compradores que piden 2 a la vez: con los reintentos del servidor todos quedan con lugar y nadie repite', () => {
+    const seats = [...row('M', 60, 20), ...row('N', 90, 20), ...row('O', 120, 20)];
+    for (let semilla = 1; semilla <= 50; semilla++) {
+      azarFijo(semilla);
+      const ocupados = new Set<string>();
+      let pendientes = 12;
+      // Peor caso de `createBestAvailableHold`: en cada ronda todos miran lo mismo y gana quien aparta primero (10 intentos).
+      for (let intento = 0; intento < 10 && pendientes > 0; intento++) {
+        const vista = seats.map((s) => ({ ...s, available: !ocupados.has(s.seatId) }));
+        const picks = Array.from(
+          { length: pendientes },
+          () => pickBestSeats(vista, 2, focal, { jitter: Math.min(1.5, 0.35 * intento) })!
+        );
+        for (const { seats: elegidas } of picks) {
+          if (elegidas.some((s) => ocupados.has(s.seatId))) continue;
+          elegidas.forEach((s) => ocupados.add(s.seatId));
+          pendientes--;
+        }
+      }
+      expect({ semilla, pendientes, ocupados: ocupados.size }).toEqual({
+        semilla,
+        pendientes: 0,
+        ocupados: 24,
+      });
+    }
   });
 });
