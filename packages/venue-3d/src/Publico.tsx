@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { LaidOutSeat } from './bowlLayout';
-import { GENTE, atlasCercano, atlasGente } from './gentePintada';
+import { GENTE, atlasGente, soltarCercano, tomarCercano } from './gentePintada';
 import { hashId } from './materiales';
 
 /**
@@ -370,7 +370,7 @@ export function Publico({
         transparent: true,
         uniforms: {
           uAtlas: { value: atlasGente() },
-          uCerca: { value: borroso ? atlasCercano() : null },
+          uCerca: { value: null },
           uCercaLista: { value: 0 },
           uCeldas: { value: new THREE.Vector2(GENTE.columnas, GENTE.filas) },
           uTiempo: { value: 0 },
@@ -391,13 +391,20 @@ export function Publico({
     material.uniforms.uSala!.value = sala;
     material.uniforms.uBorroso!.value = borroso ? 1 : 0;
     material.uniforms.uAtlas!.value = atlasGente();
-    // El atlas de primer plano solo se arma si hay una vista desde un asiento.
-    if (borroso) material.uniforms.uCerca!.value = atlasCercano();
     material.uniforms.uMetro!.value = m;
     material.uniforms.uPie!.value = pie ? 1 : 0;
     material.uniforms.uEsc!.value.set(escenario?.x ?? 0, escenario?.z ?? 0, escenario?.r ?? 0);
     material.uniforms.uFoco!.value.set(luz?.x ?? 0, luz?.z ?? 0, luz?.r ?? 0);
   }, [material, contorno, sala, borroso, m, pie, escenario, luz]);
+  // El atlas de primer plano (~6 MB entre imagen y textura) solo vive mientras hay una vista desde un asiento: al salir se suelta.
+  useLayoutEffect(() => {
+    if (!borroso) return;
+    material.uniforms.uCerca!.value = tomarCercano();
+    return () => {
+      material.uniforms.uCerca!.value = null;
+      soltarCercano();
+    };
+  }, [material, borroso]);
   useEffect(
     () => () => {
       material.dispose();

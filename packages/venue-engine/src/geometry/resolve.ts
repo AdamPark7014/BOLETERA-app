@@ -58,8 +58,14 @@ function emptyVisibility(): SeatVisibility {
   return {};
 }
 
-function rowIndexForSeat(seats: SeatMapSeat[], seat: SeatMapSeat): number {
+/**
+ * Índice de fila de cada butaca de una sección, en una sola pasada (antes se ordenaba la sección entera por cada butaca:
+ * O(n² log n), segundos en un teléfono con un recinto grande). Misma regla: si la butaca trae `row` y esa fila aparece en la
+ * sección, su orden de aparición (de arriba abajo, de izquierda a derecha); si no, la banda horizontal (10 unidades) donde cae.
+ */
+function rowIndexesForSection(seats: SeatMapSeat[]): (seat: SeatMapSeat) => number {
   const labels = new Map<string, number>();
+  const bandOf = new Map<string, number>();
   const sorted = [...seats].sort((a, b) => {
     const dy = a.y - b.y;
     if (Math.abs(dy) > 0.5) return dy;
@@ -72,22 +78,13 @@ function rowIndexForSeat(seats: SeatMapSeat[], seat: SeatMapSeat): number {
       band += 1;
       lastY = s.y;
     }
-    if (s.row) {
-      if (!labels.has(s.row)) labels.set(s.row, labels.size);
-    }
+    if (s.row && !labels.has(s.row)) labels.set(s.row, labels.size);
+    if (!bandOf.has(s.id)) bandOf.set(s.id, Math.max(0, band));
   }
-  if (seat.row && labels.has(seat.row)) return labels.get(seat.row)!;
-
-  lastY = null;
-  band = -1;
-  for (const s of sorted) {
-    if (lastY == null || Math.abs(s.y - lastY) > 10) {
-      band += 1;
-      lastY = s.y;
-    }
-    if (s.id === seat.id) return Math.max(0, band);
-  }
-  return 0;
+  return (seat) => {
+    if (seat.row && labels.has(seat.row)) return labels.get(seat.row)!;
+    return bandOf.get(seat.id) ?? 0;
+  };
 }
 
 function resolveSeatPose(
@@ -181,8 +178,9 @@ export function resolveGeometry(raw: unknown): ResolvedVenueScene {
   mapSections.forEach((sec) => {
     const seatIds: string[] = [];
     const baseElev = levelElev.get(sec.levelId ?? '') ?? 0;
+    const rowIndexOf = rowIndexesForSection(sec.seats);
     sec.seats.forEach((seat) => {
-      const rowIndex = rowIndexForSeat(sec.seats, seat);
+      const rowIndex = rowIndexOf(seat);
       const seatLevelElev = levelElev.get(seat.levelId ?? '') ?? baseElev;
       const pose = resolveSeatPose(seat, sec, rowIndex, seatLevelElev);
       const resolved: ResolvedSeat = {

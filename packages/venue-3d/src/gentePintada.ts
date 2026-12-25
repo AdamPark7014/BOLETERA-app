@@ -976,22 +976,44 @@ function pintarAtlas(): Uint8Array<ArrayBuffer> {
 
 let _atlas: THREE.DataTexture | null = null;
 
+/** Corre `fn` cuando ya se dibujaron un par de cuadros y el navegador tiene un respiro (o a los 1.5 s, lo que llegue antes). */
+function despuesDelPrimerCuadro(fn: () => void) {
+  if (typeof requestAnimationFrame === 'undefined') return fn();
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const ric = (
+        globalThis as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
+      ).requestIdleCallback;
+      if (ric) ric(fn, { timeout: 1500 });
+      else setTimeout(fn, 60);
+    })
+  );
+}
+
 /** El atlas de máscaras (se pinta una sola vez). `null` sin documento (servidor). */
 export function atlasGente(): THREE.DataTexture | null {
   if (typeof document === 'undefined') return null;
   if (_atlas) return _atlas;
-  const t = new THREE.DataTexture(
-    pintarAtlas(),
-    GENTE.columnas * GENTE.celdaW,
-    GENTE.filas * GENTE.celdaH,
-    THREE.RGBAFormat
-  );
+  // Pintar el atlas cuesta: en un teléfono lento retrasaba el primer cuadro más de dos segundos. Se entrega primero una textura
+  // vacía (público invisible un instante) y el atlas se pinta DESPUÉS del primer cuadro; al llegar se sube a la misma textura.
+  const t = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat);
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;
   t.anisotropy = 4;
   t.needsUpdate = true;
   _atlas = t;
+  const pintar = () => {
+    if (_atlas !== t) return;
+    t.dispose();
+    t.image = {
+      data: pintarAtlas(),
+      width: GENTE.columnas * GENTE.celdaW,
+      height: GENTE.filas * GENTE.celdaH,
+    };
+    t.needsUpdate = true;
+  };
+  despuesDelPrimerCuadro(pintar);
   return t;
 }
 
@@ -1038,4 +1060,21 @@ export function atlasCercano(): THREE.DataTexture | null {
   });
   _cerca = t;
   return t;
+}
+
+let _usosCerca = 0;
+
+/** Pide el atlas de primer plano y cuenta quién lo usa (vista desde un asiento). Devolverlo con `soltarCercano`. */
+export function tomarCercano(): THREE.DataTexture | null {
+  const t = atlasCercano();
+  if (t) _usosCerca++;
+  return t;
+}
+
+/** Ya nadie ve desde un asiento: se libera la textura (GPU y memoria). Se vuelve a armar si se abre otra vez. */
+export function soltarCercano(): void {
+  if (_usosCerca > 0) _usosCerca--;
+  if (_usosCerca > 0 || !_cerca) return;
+  _cerca.dispose();
+  _cerca = null;
 }
