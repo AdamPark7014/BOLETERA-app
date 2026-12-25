@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mx.boletera.mobile.data.AlCobrar
 import mx.boletera.mobile.data.ApartadoDeVenta
+import mx.boletera.mobile.data.FilaDeApartado
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.mapa.AsientoElegido
 import java.util.UUID
@@ -257,7 +258,11 @@ class TaquillaViewModel(
     /** El servidor no pudo devolver unos lugares: se dice y se queda en pantalla hasta que la persona lo cierra. */
     var avisoSinSoltar by mutableStateOf<String?>(null)
         private set
-    private var sinDevolver: SinDevolver? = null
+    /** Lo que se intentó soltar y el servidor no confirmó: se vuelve a soltar antes de pedir lugares. Nunca se reutiliza. */
+    private var porSoltar = emptyList<PosApartado>()
+    private val filaDeApartado = FilaDeApartado()
+    /** Firma de la venta cuyo cobro salió y no tuvo respuesta: sus lugares pudieron quedar ya en la orden. */
+    private var enviadaSinConfirmar: String? = null
     private var ventaApartada = ""
     /** La venta cambió con lugares apartados y todavía no están apartados los suyos: no se cobra. */
     private var ventaCambio = false
@@ -1001,7 +1006,7 @@ class TaquillaViewModel(
                 errorCobro = TaquillaApartados.APARTANDO
                 return
             }
-            is EstadoApartado.Listo -> if (a.apartado.vencido(System.currentTimeMillis())) {
+            is EstadoApartado.Listo -> if (a.apartado.vencido(System.currentTimeMillis()) && !cobroSinConfirmar()) {
                 errorCobro = TaquillaApartados.VENCIDO
                 apartarLugares()
                 return
@@ -1009,8 +1014,12 @@ class TaquillaViewModel(
             else -> Unit
         }
         // Lo apartado tiene que ser ESTA venta; si cambió, se apartan sus lugares antes y, si no se puede, no se cobra.
+        // El reintento de un cobro sin respuesta va tal cual: el servidor contesta con la orden de ese `clientSaleId`.
         val claveVenta = claveDeLaVenta().orEmpty()
-        when (ApartadoDeVenta.alCobrar(apartado.activo != null, ventaApartada, claveVenta, ventaCambio)) {
+        val revision =
+            if (cobroSinConfirmar()) AlCobrar.COBRAR
+            else ApartadoDeVenta.alCobrar(apartado.activo != null, ventaApartada, claveVenta, ventaCambio)
+        when (revision) {
             AlCobrar.REAPARTAR -> {
                 reapartar()
                 errorCobro = ApartadoDeVenta.CAMBIO
@@ -1072,7 +1081,6 @@ class TaquillaViewModel(
                     apartarJob?.cancel()
                     apartado = EstadoApartado.Ninguno
                 }
-                sinDevolver = null
                 // Todo lo que se enseña sale de la ORDEN que creó el servidor: su total final, lo que pide en efectivo (`cashDue`)
                 // y un cambio que se calcula aquí (entregado − lo debido) y solo se contrasta con el del servidor.
                 val cierre = cierreDeVenta(
@@ -1115,12 +1123,14 @@ class TaquillaViewModel(
                 // 409 con uno de los tres códigos: no es una falla de red ni un rechazo cualquiera, y de él depende si hay dinero
                 // cobrado sin boletos. Se lee antes que todo lo demás.
                 val conflicto = (e as? ApiException)?.let { conflictoDeApi(it) }
+                enviadaSinConfirmar = null
                 if (conflicto != null) {
                     atenderConflictoDeCobro(conflicto, venta, esperado, cambio, clientSaleId, firma, referencia)
                     Retroalimentacion.fallo(contexto)
                     return@launch
                 }
                 val err = avisoDe(e, "No se pudo cobrar. Revisa la venta e inténtalo de nuevo.")
+                if (err.sinSenal || e !is ApiException || e.code >= 500 || e.code == 408) enviadaSinConfirmar = firma
                 // Una venta en efectivo que no pudo llegar se guarda con su `clientSaleId` y se envía sola: el servidor no la
                 // cobra dos veces aunque la primera sí haya llegado (T5).
                 if (err.sinSenal && VentaSinSenal.razonQueNoPuede(venta) == null) {
@@ -1219,6 +1229,7 @@ class TaquillaViewModel(
             // El servidor todavía la está terminando: el intento NO se suelta (el siguiente «Cobrar» lleva la MISMA `clientSaleId` y
             // el servidor no cobra dos veces), los lugares siguen apartados y la terminal, si ya cobró, queda marcada como cobrada.
             is PlanDeConflicto.SigueEnProceso -> {
+                enviadaSinConfirmar = firma
                 if (plan.terminalYaCobro) firmaCobradaEnTerminal = firma
                 errorCobro = plan.aviso
             }
@@ -1328,7 +1339,6 @@ class TaquillaViewModel(
     /** «Nueva venta»: vuelve a empezar conservando función y zona. */
     fun nuevaVenta() {
         exito = null
-        sinDevolver = null
         avisoSinSoltar = null
         envio = null
         cantidad = 1
@@ -1370,36 +1380,36 @@ class TaquillaViewModel(
         if (t == null || s == null || f == null || z == null) return
         if (!TaquillaApartados.aparta(t.id, s.sessionId, f, z)) return
         if ((cotizacion as? Cotizacion.Lista)?.estimado == true) return
+        // Un cobro de esta venta sin respuesta pudo haber usado ya sus lugares: ni se sueltan ni se piden otros.
+        if (cobroSinConfirmar()) return
         apartarJob?.cancel()
+        // Lo que aún se tenga queda pendiente de soltar: nada se da por apartado sin que lo diga el servidor.
+        apartado.activo?.let { porSoltar = porSoltar + it }
         apartado = EstadoApartado.Apartando
         val n = cantidad
         // Lugar exacto: se apartan ESOS asientos (y se vuelven a apartar los mismos al renovar), no «n» cualquiera de la zona.
         val ids = LugarExacto.ids(asientos)
         val venta = ApartadoDeVenta.clave(s.sessionId, f, z, n, ids)
         ventaApartada = venta
-        // Quedaron de antes porque no se pudieron devolver: con la misma venta se usan; con otra, se intenta de nuevo.
-        val quedaron = sinDevolver
-        sinDevolver = null
         apartarJob = viewModelScope.launch {
-            if (quedaron != null && quedaron.sirve(venta, System.currentTimeMillis())) {
-                apartado = EstadoApartado.Listo(quedaron.apartado)
-            } else {
-                if (quedaron != null && TaquillaApartados.devolver(quedaron.apartado.holdIds, api::liberar) != null) {
-                    avisoSinSoltar = TaquillaApartados.SE_LIBERA_SOLO
-                }
-                if (!pedirApartado(t.id, s.sessionId, f, z, n, ids)) return@launch
-            }
+            if (!pedirApartado(t.id, s.sessionId, f, z, n, ids)) return@launch
             var sinIntentarHastaMs = 0L
             while (hojaCobro) {
                 val ahora = System.currentTimeMillis()
                 relojApartadoMs = ahora
                 val a = apartado.activo ?: break
-                if (!cobrando && ahora >= sinIntentarHastaMs && TaquillaApartados.debeRenovar(a, ahora)) {
+                if (!cobrando && !cobroSinConfirmar() && ahora >= sinIntentarHastaMs && TaquillaApartados.debeRenovar(a, ahora)) {
                     // Sin devolver no se piden otros (chocarían con los propios): se quedan los mismos y se intenta al rato.
-                    val pendiente = !a.vencido(ahora) &&
-                        withContext(NonCancellable) { TaquillaApartados.devolver(a.holdIds, api::liberar) } != null
-                    if (pendiente) sinIntentarHastaMs = ahora + 15_000
-                    else if (!pedirApartado(t.id, s.sessionId, f, z, n, ids)) break
+                    val pendiente = !a.vencido(ahora) && withContext(NonCancellable) {
+                        filaDeApartado.enFila { TaquillaApartados.devolver(a.holdIds, api::liberar) }
+                    } != null
+                    if (pendiente) {
+                        sinIntentarHastaMs = ahora + 15_000
+                    } else {
+                        // Ya se soltaron: hasta que llegue la respuesta no hay lugares apartados (no se cobra con esos).
+                        apartado = EstadoApartado.Apartando
+                        if (!pedirApartado(t.id, s.sessionId, f, z, n, ids)) break
+                    }
                 }
                 delay(1000)
             }
@@ -1418,19 +1428,30 @@ class TaquillaViewModel(
         val venta = ventaApartada
         suspend fun devolverlo(viejo: PosApartado) {
             TaquillaApartados.devolver(viejo.holdIds, api::liberar)?.let {
-                sinDevolver = SinDevolver(venta, viejo)
+                porSoltar = porSoltar + viejo
                 avisoSinSoltar = it
             }
         }
         try {
             // Sin cancelar a medias: si la hoja se cierra o la venta cambia con la petición en el aire, esos lugares se devuelven
             // y no llegan al cobro siguiente.
-            val a = ApartadoDeVenta.pedirVigente(
-                { api.apartar(terminalId, sessionId, eventId, offerId, n, asientosIds) },
-                ::devolverlo,
-            ) ?: return false
+            val a = filaDeApartado.enFila {
+                // Primero se vuelve a soltar lo que quedó sin confirmar (respuesta perdida, hoja cerrada y reabierta).
+                val pendientes = porSoltar
+                if (pendientes.isNotEmpty()) {
+                    val quedan = withContext(NonCancellable) {
+                        ApartadoDeVenta.soltarPendientes(pendientes, System.currentTimeMillis(), api::liberar)
+                    }
+                    porSoltar = porSoltar - pendientes.toSet() + quedan
+                    if (quedan.isNotEmpty()) avisoSinSoltar = TaquillaApartados.SE_LIBERA_SOLO
+                }
+                ApartadoDeVenta.pedirVigente(
+                    { api.apartar(terminalId, sessionId, eventId, offerId, n, asientosIds) },
+                    ::devolverlo,
+                )
+            } ?: return false
             if (!hojaCobro) {
-                withContext(NonCancellable) { devolverlo(a) }
+                withContext(NonCancellable) { filaDeApartado.enFila { devolverlo(a) } }
                 apartado = EstadoApartado.Ninguno
                 return false
             }
@@ -1444,8 +1465,12 @@ class TaquillaViewModel(
             // La falla de una petición que ya nadie espera no pisa lo que lleva la nueva.
             if (!currentCoroutineContext().isActive) return false
             avisoDe(e, TaquillaApartados.SIN_APARTAR)
-            apartado = if (TaquillaApartados.esOcupado(e)) EstadoApartado.Ocupado(TaquillaApartados.textoOcupado(n, asientosIds.isNotEmpty()))
-            else EstadoApartado.SinApartar(TaquillaApartados.SIN_APARTAR)
+            apartado = when {
+                !TaquillaApartados.esOcupado(e) -> EstadoApartado.SinApartar(TaquillaApartados.SIN_APARTAR)
+                // Puede estar chocando con los lugares propios que el servidor no confirmó haber soltado.
+                porSoltar.isNotEmpty() -> EstadoApartado.Ocupado(ApartadoDeVenta.SIN_CONFIRMAR)
+                else -> EstadoApartado.Ocupado(TaquillaApartados.textoOcupado(n, asientosIds.isNotEmpty()))
+            }
             return false
         }
     }
@@ -1457,13 +1482,14 @@ class TaquillaViewModel(
         return ApartadoDeVenta.clave(s.sessionId, v.eventId, v.offerId, v.cantidad, v.asientos)
     }
 
+    private fun cobroSinConfirmar(): Boolean {
+        val firma = enviadaSinConfirmar ?: return false
+        return intento?.first == firma && ventaActual()?.firma() == firma
+    }
+
     /** Lo apartado es de otra venta: se suelta (avisando si no se puede) y se apartan los lugares de la venta como está. */
     private fun reapartar() {
         ventaCambio = true
-        apartarJob?.cancel()
-        // Clave vacía: no le sirve a ninguna venta, así que `apartarLugares` lo devuelve antes de pedir los nuevos.
-        apartado.activo?.let { sinDevolver = SinDevolver("", it) }
-        apartado = EstadoApartado.Ninguno
         apartarLugares()
     }
 
@@ -1488,11 +1514,14 @@ class TaquillaViewModel(
         val a = apartado.activo
         apartado = EstadoApartado.Ninguno
         if (a == null) return
-        val venta = ventaApartada
+        // Con un cobro sin respuesta la orden pudo haber usado ya esos lugares: no se sueltan; si no, vencen solos.
+        if (cobroSinConfirmar()) return
         viewModelScope.launch {
-            TaquillaApartados.devolver(a.holdIds, api::liberar)?.let {
-                sinDevolver = SinDevolver(venta, a)
-                avisoSinSoltar = it
+            filaDeApartado.enFila {
+                TaquillaApartados.devolver(a.holdIds, api::liberar)?.let {
+                    porSoltar = porSoltar + a
+                    avisoSinSoltar = it
+                }
             }
         }
     }
@@ -1500,12 +1529,15 @@ class TaquillaViewModel(
     /** La venta ya no sigue (se anuló, se guardó sin señal o se perdió el turno): se devuelve o se dice que vencen solos. */
     private fun descartarLugares() {
         apartarJob?.cancel()
-        val ids = apartado.activo?.holdIds.orEmpty() + sinDevolver?.apartado?.holdIds.orEmpty()
+        val lotes = listOfNotNull(apartado.activo) + porSoltar
         apartado = EstadoApartado.Ninguno
-        sinDevolver = null
-        if (ids.isEmpty()) return
+        porSoltar = emptyList()
+        if (lotes.isEmpty()) return
         viewModelScope.launch {
-            if (TaquillaApartados.devolver(ids, api::liberar) != null) avisoSinSoltar = TaquillaApartados.SE_LIBERA_SOLO
+            filaDeApartado.enFila {
+                val quedan = ApartadoDeVenta.soltarPendientes(lotes, System.currentTimeMillis(), api::liberar)
+                if (quedan.isNotEmpty()) avisoSinSoltar = TaquillaApartados.SE_LIBERA_SOLO
+            }
         }
     }
 
@@ -1587,9 +1619,9 @@ class TaquillaViewModel(
             // Primero se devuelven los apartados propios: si no, el plano vería «apartado» en los asientos que aún son nuestros
             // y los quitaría de la venta. Si no se pueden devolver, la venta se queda como está.
             if (a != null) {
-                val aviso = TaquillaApartados.devolver(a.holdIds, api::liberar)
+                val aviso = filaDeApartado.enFila { TaquillaApartados.devolver(a.holdIds, api::liberar) }
                 if (aviso != null) {
-                    sinDevolver = SinDevolver(ventaApartada, a)
+                    porSoltar = porSoltar + a
                     avisoSinSoltar = aviso
                     return@launch
                 }

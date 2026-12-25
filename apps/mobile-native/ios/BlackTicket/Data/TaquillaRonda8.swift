@@ -136,16 +136,6 @@ struct TaquillaRespuestaApartado: Decodable, Equatable {
     }
 }
 
-/// Lugares de una venta que el servidor no pudo devolver: siguen en ella y sirven mientras sea la misma y no venzan.
-struct TaquillaSinDevolver: Equatable {
-    let venta: String
-    let apartado: TaquillaApartado
-
-    func sirve(_ venta: String, ahora: Date = Date()) -> Bool {
-        return self.venta == venta && apartado.vigente(ahora: ahora)
-    }
-}
-
 enum TaquillaApartados {
     static let sigueApartado = "Sigue apartado en esta venta."
     static let seLiberaSolo = "No se devolvieron los lugares apartados; se liberan solos al vencer."

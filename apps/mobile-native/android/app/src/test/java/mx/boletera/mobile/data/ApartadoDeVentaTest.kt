@@ -77,6 +77,39 @@ class ApartadoDeVentaTest {
     }
 
     @Test
+    fun siSePierdeLaRespuestaAlSoltarSeVuelveAPreguntarAlServidorYNoSeReutiliza() = runBlocking {
+        val pedidos = mutableListOf<List<String>>()
+        // El servidor soltó, pero la respuesta no llegó: la caja no sabe y lo guarda como pendiente.
+        val sinSenal: suspend (List<String>) -> Unit = {
+            pedidos += it
+            throw java.io.IOException("se cortó")
+        }
+        val pendientes = ApartadoDeVenta.soltarPendientes(listOf(apartado), 0L, sinSenal)
+        assertEquals(listOf(apartado), pendientes)
+        // Al reabrir se vuelve a soltar (el API lo acepta dos veces) y ya no queda nada: los lugares se piden nuevos.
+        val despues = ApartadoDeVenta.soltarPendientes(pendientes, 0L) { pedidos += it }
+        assertTrue(despues.isEmpty())
+        assertEquals(listOf(apartado.holdIds, apartado.holdIds), pedidos)
+        // Lo vencido ya se soltó solo: ni se pregunta.
+        assertTrue(ApartadoDeVenta.soltarPendientes(listOf(apartado), 2_000_000L) { throw AssertionError("no") }.isEmpty())
+    }
+
+    @Test
+    fun alReabrirRapidoNoSePideNadaHastaQueTerminaElSoltado() = runBlocking {
+        val fila = FilaDeApartado()
+        val respuesta = CompletableDeferred<Unit>()
+        val orden = mutableListOf<String>()
+        val soltar = launch { fila.enFila { respuesta.await(); orden += "soltado" } }
+        val apartar = launch { fila.enFila { orden += "apartado" } }
+        yield()
+        assertTrue(orden.isEmpty())
+        respuesta.complete(Unit)
+        soltar.join()
+        apartar.join()
+        assertEquals(listOf("soltado", "apartado"), orden)
+    }
+
+    @Test
     fun elApartadoVigenteSeEntrega() = runBlocking {
         val devueltos = mutableListOf<PosApartado>()
         assertEquals(apartado, ApartadoDeVenta.pedirVigente({ apartado }, { devueltos += it }))

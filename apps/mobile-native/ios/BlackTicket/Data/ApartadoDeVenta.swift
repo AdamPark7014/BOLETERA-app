@@ -5,6 +5,25 @@ enum AlCobrar: Equatable {
     case cobrar, reapartar, bloquear
 }
 
+/// Apartar y soltar van en fila: nada se pide mientras lo anterior sigue en el aire (cerrar y reabrir el cobro muy rápido).
+@MainActor
+final class FilaDeApartado {
+    private var ultima: Task<Void, Never>?
+
+    nonisolated init() {}
+
+    @discardableResult
+    func agregar(_ paso: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let anterior: Task<Void, Never>? = ultima
+        let nueva = Task { @MainActor in
+            await anterior?.value
+            await paso()
+        }
+        ultima = nueva
+        return nueva
+    }
+}
+
 /// Lo apartado y lo que se cobra tienen que ser LA MISMA venta (función, zona, cantidad y asientos). El API contesta 400
 /// `HOLDS_MISMATCH` si no cuadran, así que la app nunca manda `holdIds` de otra venta: se sueltan y se apartan los suyos, y si no se
 /// puede, no se cobra. Mismo contrato que Android (`ApartadoDeVenta`).
@@ -12,6 +31,28 @@ enum ApartadoDeVenta {
     static let cambio = "La venta cambió: se están apartando sus lugares. Revisa y toca «Cobrar» otra vez."
     static let sinApartarTrasCambio =
         "La venta cambió y no se pudieron apartar sus lugares. No se puede cobrar: cierra el cobro y vuelve a abrirlo."
+    static let sinConfirmar =
+        "No pudimos confirmar con el servidor los lugares que quedaron apartados en esta caja. Revisa la señal, cierra el cobro y "
+        + "vuelve a abrirlo."
+
+    /// ¿Hay que pedir lugares? Al renovar sí, aunque los que se tienen sigan vigentes y sean de la misma venta (antes la renovación de
+    /// los 90 s volvía sin hacer nada).
+    static func hayQuePedir(renovar: Bool, vigente: Bool, mismaVenta: Bool) -> Bool {
+        return renovar || !(vigente && mismaVenta)
+    }
+
+    /// Lo que se intentó soltar y el servidor no confirmó. Antes de pedir lugares otra vez se vuelve a soltar (el API acepta soltar
+    /// dos veces) y NUNCA se reutiliza como apartado: la respuesta pudo perderse y el lugar ya no ser de esta caja. Devuelve lo que
+    /// sigue sin confirmar; lo vencido ya se soltó solo.
+    static func soltarPendientes(
+        _ pendientes: [TaquillaApartado], ahora: Date = Date(), soltar: ([String]) async throws -> Void
+    ) async -> [TaquillaApartado] {
+        var quedan: [TaquillaApartado] = []
+        for apartado in pendientes where apartado.vigente(ahora: ahora) {
+            if await TaquillaApartados.devolver(apartado.holdIds, liberar: soltar) != nil { quedan.append(apartado) }
+        }
+        return quedan
+    }
 
     static func clave(sessionId: String, venta: TaquillaVenta) -> String {
         let partes: [String] = [

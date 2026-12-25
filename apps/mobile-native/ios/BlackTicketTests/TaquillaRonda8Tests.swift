@@ -124,14 +124,6 @@ final class TaqR8ApartadosTests: XCTestCase {
         XCTAssertEqual(llamadas, 1)
     }
 
-    func testLoQueNoSeDevolvioSirveSoloParaLaMismaVentaYSinVencer() {
-        let apartado = TaquillaApartado(holdIds: ["h1"], vence: ahora.addingTimeInterval(60))
-        let guardado = TaquillaSinDevolver(venta: "turno|ev|zona|2|", apartado: apartado)
-        XCTAssertTrue(guardado.sirve("turno|ev|zona|2|", ahora: ahora))
-        XCTAssertFalse(guardado.sirve("turno|ev|zona|3|", ahora: ahora))
-        XCTAssertFalse(guardado.sirve("turno|ev|zona|2|", ahora: ahora.addingTimeInterval(60)))
-    }
-
     func testElCuerpoDeLiberarLlevaLosIds() {
         XCTAssertEqual(TaquillaApartados.cuerpoLiberar(["h1", "h2"])["holdIds"] as? [String], ["h1", "h2"])
     }

@@ -14,11 +14,6 @@ data class PosApartado(val holdIds: List<String>, val venceMs: Long) {
     fun vencido(ahoraMs: Long): Boolean = venceMs <= ahoraMs
 }
 
-/** Lugares de una venta que el servidor no pudo devolver: siguen en ella y sirven mientras sea la misma y no venzan. */
-data class SinDevolver(val venta: String, val apartado: PosApartado) {
-    fun sirve(venta: String, ahoraMs: Long): Boolean = this.venta == venta && !apartado.vencido(ahoraMs)
-}
-
 /** En qué va el apartado de la venta que se está cobrando. */
 sealed interface EstadoApartado {
     /** Todavía no se apartó (hoja cerrada o venta de cortesía/tarjeta sin asientos que cuidar). */

@@ -2,9 +2,7 @@ package mx.boletera.mobile.data
 
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Quitar un lugar apartado: si el servidor no puede, el cajero lo sabe y el lugar sigue en la venta. */
@@ -33,14 +31,6 @@ class SoltarApartadoTest {
     fun devueltoNoAvisaYSinLugaresNoSeLlama() = runBlocking {
         assertNull(TaquillaApartados.devolver(listOf("h1")) { })
         assertNull(TaquillaApartados.devolver(emptyList()) { throw AssertionError("no debe llamar") })
-    }
-
-    @Test
-    fun loQueNoSeDevolvioSirveSoloParaLaMismaVentaYMientrasNoVenza() {
-        val guardado = SinDevolver("turno|fecha|zona|2|[]", PosApartado(listOf("h1"), venceMs = 10_000))
-        assertTrue(guardado.sirve("turno|fecha|zona|2|[]", ahoraMs = 9_999))
-        assertFalse(guardado.sirve("turno|fecha|zona|3|[]", ahoraMs = 9_999))
-        assertFalse(guardado.sirve("turno|fecha|zona|2|[]", ahoraMs = 10_000))
     }
 
     @Test

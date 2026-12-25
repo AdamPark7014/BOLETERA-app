@@ -59,6 +59,57 @@ final class ApartadoDeVentaTests: XCTestCase {
             ApartadoDeVenta.eleccionAsegurada(cobroAbierto: true, hayApartado: true, claveApartada: nil, claveVenta: nil))
     }
 
+    func testLaRenovacionPideAunqueElApartadoSigaVigente() {
+        // Antes: a los 90 s volvía sin hacer nada porque el apartado seguía vigente y era de la misma venta.
+        XCTAssertTrue(ApartadoDeVenta.hayQuePedir(renovar: true, vigente: true, mismaVenta: true))
+        XCTAssertFalse(ApartadoDeVenta.hayQuePedir(renovar: false, vigente: true, mismaVenta: true))
+        XCTAssertTrue(ApartadoDeVenta.hayQuePedir(renovar: false, vigente: false, mismaVenta: true))
+        XCTAssertTrue(ApartadoDeVenta.hayQuePedir(renovar: false, vigente: true, mismaVenta: false))
+        XCTAssertTrue(TaquillaApartados.debeRenovar(apartado, ahora: apartado.vence.addingTimeInterval(-90)))
+    }
+
+    func testSiSePierdeLaRespuestaAlSoltarSeVuelveAPreguntarAlServidorYNoSeReutiliza() async {
+        var pedidos: [[String]] = []
+        let antes = apartado.vence.addingTimeInterval(-200)
+        // El servidor soltó, pero la respuesta no llegó: la caja no sabe y lo guarda como pendiente.
+        let pendientes = await ApartadoDeVenta.soltarPendientes([apartado], ahora: antes) { ids in
+            pedidos.append(ids)
+            throw ApiError.desde(codigo: 500, cuerpo: nil)
+        }
+        XCTAssertEqual(pendientes, [apartado])
+        // Al reabrir se vuelve a soltar (el API lo acepta dos veces) y ya no queda nada: los lugares se piden nuevos.
+        let despues = await ApartadoDeVenta.soltarPendientes(pendientes, ahora: antes) { ids in pedidos.append(ids) }
+        XCTAssertEqual(despues, [])
+        XCTAssertEqual(pedidos, [apartado.holdIds, apartado.holdIds])
+        // Lo vencido ya se soltó solo: ni se pregunta.
+        let vencidos = await ApartadoDeVenta.soltarPendientes([apartado], ahora: apartado.vence.addingTimeInterval(1)) { ids in
+            pedidos.append(ids)
+        }
+        XCTAssertEqual(vencidos, [])
+        XCTAssertEqual(pedidos.count, 2)
+    }
+
+    @MainActor
+    func testAlReabrirRapidoNoSePideNadaHastaQueTerminaElSoltado() async {
+        @MainActor final class Registro {
+            var orden: [String] = []
+            var seguir: CheckedContinuation<Void, Never>?
+        }
+        let registro = Registro()
+        let fila = FilaDeApartado()
+        let soltar = fila.agregar {
+            await withCheckedContinuation { registro.seguir = $0 }
+            registro.orden.append("soltado")
+        }
+        let apartar = fila.agregar { registro.orden.append("apartado") }
+        while registro.seguir == nil { await Task.yield() }
+        XCTAssertEqual(registro.orden, [])
+        registro.seguir?.resume()
+        await soltar.value
+        await apartar.value
+        XCTAssertEqual(registro.orden, ["soltado", "apartado"])
+    }
+
     func testReconoceElHoldsMismatchDelServidor() {
         let cuerpo = Data(#"{"code":"HOLDS_MISMATCH","message":"Los lugares apartados (3) no son los de la venta (2)."}"#.utf8)
         XCTAssertTrue(ApartadoDeVenta.noSonLosLugares(ApiError.desde(codigo: 400, cuerpo: cuerpo)))

@@ -3,10 +3,18 @@ package mx.boletera.mobile.data
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** Qué hacer al tocar «Cobrar» según lo que hay apartado. */
 enum class AlCobrar { COBRAR, REAPARTAR, BLOQUEAR }
+
+/** Apartar y soltar van en fila: nada se pide mientras lo anterior sigue en el aire (cerrar y reabrir el cobro muy rápido). */
+class FilaDeApartado {
+    private val candado = Mutex()
+    suspend fun <T> enFila(paso: suspend () -> T): T = candado.withLock { paso() }
+}
 
 /**
  * Lo apartado y lo que se cobra tienen que ser LA MISMA venta (función, zona, cantidad y asientos). El API contesta 400
@@ -17,6 +25,19 @@ object ApartadoDeVenta {
     const val CAMBIO = "La venta cambió: se están apartando sus lugares. Revisa y toca «Cobrar» otra vez."
     const val SIN_APARTAR_TRAS_CAMBIO =
         "La venta cambió y no se pudieron apartar sus lugares. No se puede cobrar: cierra el cobro y vuelve a abrirlo."
+    const val SIN_CONFIRMAR =
+        "No pudimos confirmar con el servidor los lugares que quedaron apartados en esta caja. Revisa la señal, cierra el cobro y vuelve a abrirlo."
+
+    /**
+     * Lo que se intentó soltar y el servidor no confirmó. Antes de pedir lugares otra vez se vuelve a soltar (el API acepta soltar
+     * dos veces) y NUNCA se reutiliza como apartado: la respuesta pudo perderse y el lugar ya no ser de esta caja. Devuelve lo que
+     * sigue sin confirmar; lo vencido ya se soltó solo.
+     */
+    suspend fun soltarPendientes(
+        pendientes: List<PosApartado>,
+        ahoraMs: Long,
+        soltar: suspend (List<String>) -> Unit,
+    ): List<PosApartado> = pendientes.filter { !it.vencido(ahoraMs) && TaquillaApartados.devolver(it.holdIds, soltar) != null }
 
     fun clave(sessionId: String, eventId: String, offerId: String, cantidad: Int, asientos: List<String>): String =
         "$sessionId|$eventId|$offerId|$cantidad|${asientos.sorted()}"
