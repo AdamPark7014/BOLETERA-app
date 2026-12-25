@@ -926,6 +926,22 @@ html:has(.btg) body {
   border: 1px solid #6e6a76;
 }
 
+/*
+ * La etiqueta y el valor van juntos al centro del campo, con aire igual arriba y abajo. El control conserva sus 44 px
+ * de toque montándose en ese aire, no en la orilla.
+ */
+.btg .busca .campo label {
+  justify-content: center;
+}
+
+.btg .busca .campo label small {
+  line-height: 14px;
+}
+
+.btg .busca .campo label :is(input, select) {
+  margin-block: -9px;
+}
+
 /* 8 px entre objetivos vecinos. */
 .btg .hdr-der,
 .btg .puntos {
