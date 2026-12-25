@@ -1137,3 +1137,65 @@
     }
   }
 }
+
+// Cierre: en laptop el botón va solo (las cifras ya están en la tarjeta de arriba); en teléfono es la barra fija.
+.cierre {
+  display: contents;
+}
+
+.cierreCifras {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .paginaV5 .actions > .cierre.cierre {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    left: 0;
+    right: 0;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    background: #0b0b0d;
+    border-top: 1px solid #26262c;
+    border-radius: 0;
+    box-shadow: none;
+
+    > button {
+      flex: 0 0 48%;
+      margin: 0;
+      width: auto;
+      border-radius: 12px;
+    }
+  }
+
+  .cierreCifras {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.2;
+    color: #a9a59d;
+
+    b {
+      font-size: 18px;
+      color: #f4f1ea;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    span {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .paginaV5:has(.actions)::after {
+    display: none;
+  }
+
+  .paginaV5.paginaV5 {
+    padding-bottom: 168px;
+  }
+}

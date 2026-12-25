@@ -5076,3 +5076,32 @@ $champana-2: #e3cfa9;
     border-radius: 12px;
   }
 }
+
+// Teléfono: los chips que no caben se anuncian con un desvanecido a la derecha (antes «Luneta» y «Balcón» quedaban
+// fuera sin pista); la barra de cobro dice su resumen en un solo renglón.
+@media (max-width: 720px) {
+  .venta .sala .zc {
+    mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+    padding-right: 32px;
+  }
+
+  .venta .bar small {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+// Pantalla baja (revisión 24-12): formas de pago centradas como en la maqueta y todo objetivo a 44 px.
+@media (min-width: 1024px) and (max-height: 680px) {
+  .venta .co[data-maqueta] .pm.pm > button {
+    justify-content: center;
+    min-height: 44px;
+    text-align: center;
+  }
+
+  .venta .co[data-maqueta] .pm.pm > button kbd {
+    display: none;
+  }
+}

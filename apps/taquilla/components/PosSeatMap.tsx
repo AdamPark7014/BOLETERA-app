@@ -1150,7 +1150,8 @@ export function PosSeatMap({
               className={animar ? `${styles.cam} ${styles.camAnim}` : styles.cam}
               style={{ transform: `translate(${tx}px, ${ty}px) scale(${scale})` }}
             >
-              {stage ? (
+              {/* Zona abierta: sin «Escenario» (quedaba rebanado bajo la píldora; la maqueta no lo dibuja ahí). */}
+              {focusSet ? null : stage ? (
                 <g pointerEvents="none">
                   {(() => {
                     // Maqueta: un rectángulo redondeado oscuro con «Escenario» en letra de 16, pegado a la primera fila.
@@ -1682,6 +1683,19 @@ export function PosSeatMap({
                           className={styles.sel}
                           strokeWidth={1.4 / scale}
                         />
+                        {/* En la zona abierta la elegida agrandada repite su número (la capa grande tapaba el de abajo). */}
+                        {focusSet ? (
+                          <text
+                            x={st.x}
+                            y={st.y}
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            fontSize={11 / scale}
+                            className={styles.numSel}
+                          >
+                            {/(\d+)\D*$/.exec(st.label)?.[1] ?? ''}
+                          </text>
+                        ) : null}
                       </g>
                     );
                   })

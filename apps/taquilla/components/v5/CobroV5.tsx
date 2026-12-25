@@ -234,7 +234,14 @@ function CobroAbierto(p: CobroProps) {
             <p className={s.mdAsig} aria-live="polite">
               {p.mejor.asignan ? (
                 <>
-                  {p.mejor.sugerido ? 'Se asignarían' : 'Se asignan'} <b>{p.mejor.asignan}</b>
+                  {p.mejor.cantidad === 1
+                    ? p.mejor.sugerido
+                      ? 'Se asignaría'
+                      : 'Se asigna'
+                    : p.mejor.sugerido
+                      ? 'Se asignarían'
+                      : 'Se asignan'}{' '}
+                  <b>{p.mejor.asignan}</b>
                 </>
               ) : p.mejor.buscando ? (
                 'Buscando los mejores lugares juntos…'

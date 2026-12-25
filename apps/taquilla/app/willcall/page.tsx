@@ -34,6 +34,10 @@ type Row = {
 export default function WillcallPage() {
   const router = useRouter();
   const searchRef = useRef<HTMLInputElement>(null);
+  // Foco al abrir solo con teclado y ratón: en teléfono el teclado tapaba la lista.
+  useEffect(() => {
+    if (window.matchMedia('(pointer: fine)').matches) searchRef.current?.focus();
+  }, []);
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
@@ -204,7 +208,6 @@ export default function WillcallPage() {
                 placeholder="Nombre, correo o folio"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                autoFocus
               />
             </form>
 
@@ -270,9 +273,17 @@ export default function WillcallPage() {
                   onClick={() => setHoja(false)}
                 />
                 <p className={styles.buyer}>{selected.buyerName || 'Sin nombre'}</p>
-                <p className={styles.meta}>
-                  {selected.publicId} · {selected.eventTitle}
-                </p>
+                <button
+                  type="button"
+                  className={styles.cerrarHoja}
+                  aria-label="Cerrar detalle"
+                  onClick={() => setHoja(false)}
+                >
+                  ×
+                </button>
+                {/* Evento y folio en renglones aparte (antes «Jazz / al Atardecer» se partía). */}
+                <p className={styles.meta}>{selected.eventTitle}</p>
+                <p className={styles.meta}>{selected.publicId}</p>
                 <p className={styles.meta}>
                   {/* El correo sintético de venta en mostrador no es del cliente y,
                     sin espacios, desbordaba el panel con scroll horizontal. */}
@@ -291,7 +302,11 @@ export default function WillcallPage() {
                   ))}
                 </ul>
                 <p className={styles.total}>
-                  <span>Total</span>
+                  {/* Las compras por entregar ya están pagadas: decirlo evita volver a cobrar. */}
+                  <span>
+                    Pagado · {selected.tickets.length}{' '}
+                    {selected.tickets.length === 1 ? 'boleto' : 'boletos'}
+                  </span>
                   {formatTicketAmount(selected.total)}
                 </p>
                 {!selected.pickedUpAt ? (

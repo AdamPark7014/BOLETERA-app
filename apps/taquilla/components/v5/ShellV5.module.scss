@@ -1347,3 +1347,24 @@
     }
   }
 }
+
+// Tablet vertical: la función también dice fecha y hora (sobran más de 150 px en la barra).
+@media (min-width: 721px) and (max-width: 1023px) and (orientation: portrait) {
+  .app.app.app .evt > span:not(.srOnly):not(.evtLugar) {
+    display: inline;
+    font-size: 16px;
+    color: var(--v4-tx-3);
+    white-space: nowrap;
+  }
+}
+
+// Laptop: la sección abierta va entera en oro, texto incluido (antes solo el ícono), como en la barra del teléfono.
+.app.app .find.findOn,
+.app.app .cut.findOn {
+  color: #f0d79c;
+
+  span,
+  b {
+    color: #f0d79c;
+  }
+}

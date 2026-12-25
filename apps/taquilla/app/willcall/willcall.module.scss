@@ -404,3 +404,31 @@
   text-transform: none;
   color: #a9a59d;
 }
+
+// Botón de cerrar la hoja del teléfono: 44 px, arriba a la derecha. En laptop no existe (el panel es fijo).
+.cerrarHoja {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .sideAbierta .cerrarHoja {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid #26262c;
+    border-radius: 12px;
+    background: #1a1a1f;
+    color: #f4f1ea;
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .sideAbierta .buyer {
+    padding-right: 56px;
+  }
+}

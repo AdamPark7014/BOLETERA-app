@@ -479,19 +479,35 @@ export default function CortePage() {
                         disabled={!countEntered || Boolean(cobroSinCerrar)}
                         onClick={() => setPrompt('HANDOFF')}
                       >
-                        Entregar turno
+                        Cambiar de cajero
                       </Button>
-                      <TicketButton
-                        className={botonOro}
-                        fullWidth
-                        disabled={loading || !countEntered || Boolean(cobroSinCerrar)}
-                        aria-describedby={
-                          cobroSinCerrar ? 'corte-cobro' : countEntered ? undefined : 'corte-reason'
-                        }
-                        onClick={() => (needsPin ? setPrompt('CLOSE') : void closeShift())}
-                      >
-                        {loading ? 'Cerrando corte' : 'Cerrar corte'}
-                      </TicketButton>
+                      {/* Teléfono: barra fija con lo contado y la diferencia junto al botón (se contaba a ciegas). */}
+                      <div className={styles.cierre}>
+                        <p className={styles.cierreCifras} aria-hidden="true">
+                          <b>Contado {hasCount ? formatTicketAmount(shownCounted) : '—'}</b>
+                          <span>
+                            Diferencia{' '}
+                            {hasCount
+                              ? `${shownVariance > 0 ? '+' : ''}${formatTicketAmount(shownVariance)}`
+                              : '—'}
+                          </span>
+                        </p>
+                        <TicketButton
+                          className={botonOro}
+                          fullWidth
+                          disabled={loading || !countEntered || Boolean(cobroSinCerrar)}
+                          aria-describedby={
+                            cobroSinCerrar
+                              ? 'corte-cobro'
+                              : countEntered
+                                ? undefined
+                                : 'corte-reason'
+                          }
+                          onClick={() => (needsPin ? setPrompt('CLOSE') : void closeShift())}
+                        >
+                          {loading ? 'Cerrando corte' : 'Cerrar corte'}
+                        </TicketButton>
+                      </div>
                     </div>
                     <ReasonNote
                       id="corte-reason"
@@ -767,7 +783,7 @@ export default function CortePage() {
 
       <ManagerPinDialog
         open={prompt === 'HANDOFF'}
-        title="Entregar turno"
+        title="Cambiar de cajero"
         detail="Se cierra el turno actual con el efectivo contado y se abre uno nuevo."
         confirmLabel="Entregar"
         onCancel={() => setPrompt(null)}

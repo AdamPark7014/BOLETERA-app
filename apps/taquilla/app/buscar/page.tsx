@@ -110,6 +110,10 @@ export default function BuscarPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [recent, setRecent] = useState<SessionSummary['recentSales']>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Foco al abrir solo con teclado y ratón: en teléfono el teclado tapaba la lista.
+  useEffect(() => {
+    if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
+  }, []);
   const buffer = useRef('');
   const lastKey = useRef(0);
 
@@ -310,7 +314,6 @@ export default function BuscarPage() {
             id="lookup-input"
             kind="search"
             label="Código u orden"
-            autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Escanea o teclea el código u orden"
