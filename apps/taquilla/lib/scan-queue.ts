@@ -32,6 +32,8 @@ export type QueuedScan = {
   zoneId?: string;
   /** ENTRY (omisión) o EXIT para conciliar salidas hechas sin red. */
   mode?: 'ENTRY' | 'EXIT';
+  /** Firma del QR leído: el servidor rechaza la de quien ya no tiene el boleto. */
+  signature?: string;
 };
 
 export type ScanConflict = {
@@ -115,6 +117,7 @@ export async function syncScans(zoneFallback?: string): Promise<SyncOutcome> {
           scannedAt: s.scannedAt,
           zoneId: s.zoneId ?? zoneFallback,
           mode: s.mode,
+          signature: s.signature,
         })),
       }),
     });

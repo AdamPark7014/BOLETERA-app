@@ -25,6 +25,8 @@ import {
  *    válido copiado de otro boleto.
  *  · NO conoce reembolsos, anulaciones ni transferencias posteriores a
  *    `issuedAt`. Un boleto cancelado después de la descarga se ve como válido.
+ *    Los boletos que cambiaron de dueño ANTES de la descarga traen `rk` (claves
+ *    que ya no abren) y el QR anterior sí se rechaza.
  *  · NO detecta duplicados de OTRA puerta también sin red: eso sólo aparece en
  *    `conflicts` al sincronizar.
  *  · NO valida la firma del manifiesto en el dispositivo (mismo motivo: no
@@ -42,6 +44,8 @@ export type ManifestEntry = {
   /** Huella del servidor; se conserva para conciliación, no se verifica aquí. */
   h: string;
   eventId: string;
+  /** Claves anteriores de un boleto regalado o vendido: solo sirven para rechazar. */
+  rk?: string[];
 };
 
 export type ManifestMeta = {
@@ -61,7 +65,7 @@ type ManifestPage = {
   issuedAt: string;
   count: number;
   nextCursor: string | null;
-  entries: Array<{ id: string; st: 'S' | 'U'; h: string }>;
+  entries: Array<{ id: string; st: 'S' | 'U'; h: string; rk?: string[] }>;
   signature: string;
 };
 
@@ -149,16 +153,20 @@ export function recordLocalScan(scan: LocalScan): Promise<void> {
 }
 
 /**
- * El QR es JSON compacto `{v,t,e,s}`. Se parsea en local sólo para sacar el id
- * del boleto: la firma `s` NO se comprueba aquí (no tenemos el secreto).
+ * El QR es JSON compacto `{v,t,e,s}`. La firma `s` no se puede comprobar aquí
+ * (no tenemos el secreto): sirve para reconocer un QR revocado y viaja al
+ * sincronizar para que el servidor la revise.
  */
-export function parseQrPayload(raw: string): { ticketId: string; eventId: string } | null {
+export function parseQrPayload(
+  raw: string
+): { ticketId: string; eventId: string; signature?: string } | null {
   const text = raw.trim();
   if (!text.startsWith('{')) return null;
   try {
-    const parsed = JSON.parse(text) as { t?: unknown; e?: unknown };
+    const parsed = JSON.parse(text) as { t?: unknown; e?: unknown; s?: unknown };
     if (typeof parsed.t !== 'string' || typeof parsed.e !== 'string') return null;
-    return { ticketId: parsed.t, eventId: parsed.e };
+    const signature = typeof parsed.s === 'string' && parsed.s.length <= 64 ? parsed.s : undefined;
+    return { ticketId: parsed.t, eventId: parsed.e, signature };
   } catch {
     return null;
   }
