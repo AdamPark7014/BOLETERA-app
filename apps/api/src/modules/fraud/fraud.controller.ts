@@ -44,6 +44,7 @@ export class FraudController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Analyze transaction for fraud (requires eventId)' })
   async analyzeFraud(
+    @Request() req: ScopedRequest,
     @Body()
     dto: {
       orderId?: string;
@@ -58,7 +59,7 @@ export class FraudController {
       paymentMethod?: string;
     }
   ) {
-    return await this.fraudService.analyzeFraud(dto);
+    return await this.fraudService.analyzeForOrg(req.scopedOrganizationId, dto);
   }
 
   // ==================== CREATE FLAG ====================

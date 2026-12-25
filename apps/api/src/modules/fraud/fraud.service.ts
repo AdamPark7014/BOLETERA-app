@@ -55,6 +55,42 @@ export class FraudService {
 
   // ==================== FRAUD SCORING ====================
 
+  /**
+   * Análisis pedido desde el panel (`POST fraud/analyze`): el guard solo fija el inquilino por el evento, así que el
+   * pedido y la persona del cuerpo tienen que ser también suyos. Sin esto, con un evento propio se consultaba el historial
+   * de compras y rechazos de compradores de otra organización. Un correo ajeno se ignora (responder 403 delataría que la
+   * cuenta existe). El checkout llama a `analyzeFraud` en proceso y no pasa por aquí.
+   */
+  async analyzeForOrg(organizationId: string | null | undefined, ctx: FraudCheckContext) {
+    if (!organizationId) throw new ForbiddenException('Organization access denied');
+    if (ctx.orderId) {
+      const order = await this.prisma.order.findUnique({
+        where: { id: ctx.orderId },
+        select: { organizationId: true },
+      });
+      if (order?.organizationId !== organizationId) {
+        throw new ForbiddenException('Organization access denied');
+      }
+    }
+    if (ctx.userId && !(await this.isKnownToOrg(organizationId, { id: ctx.userId }))) {
+      throw new ForbiddenException('Organization access denied');
+    }
+    const known =
+      ctx.buyerEmail && (await this.isKnownToOrg(organizationId, { email: ctx.buyerEmail }));
+    return this.analyzeFraud({ ...ctx, buyerEmail: known ? ctx.buyerEmail : undefined });
+  }
+
+  /** Persona del equipo de la organización o que le ha comprado. */
+  private async isKnownToOrg(organizationId: string, who: { id: string } | { email: string }) {
+    const user = await this.prisma.user.findFirst({
+      where: who,
+      select: { id: true, organizationId: true },
+    });
+    if (!user) return false;
+    if (user.organizationId === organizationId) return true;
+    return (await this.prisma.order.count({ where: { userId: user.id, organizationId } })) > 0;
+  }
+
   async analyzeFraud(ctx: FraudCheckContext): Promise<FraudScore> {
     const flags = [];
     let totalScore = 0;
