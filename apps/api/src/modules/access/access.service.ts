@@ -34,7 +34,15 @@ import {
   summarizeGateTraffic,
   ticketIsInside,
 } from './access.flow';
-import { SCAN_REASON_ENTRY_UNDONE, UNDO_ENTRY_WINDOW_MS, readAccessConfig } from './access.ops';
+import {
+  SCAN_REASON_ENTRY_UNDONE,
+  SCAN_REASON_OFFLINE_DUPLICATE,
+  SCAN_REASON_UNVERIFIED,
+  SCAN_REASON_UNVERIFIED_MANUAL,
+  UNDO_ENTRY_WINDOW_MS,
+  UNVERIFIED_REASONS,
+  readAccessConfig,
+} from './access.ops';
 import { assertNotSample, isSample, sampleRefusal } from '../../common/sample-event';
 import { escapeLike } from '../../common/email-match';
 
@@ -69,6 +77,15 @@ const MANIFEST_STATUSES = [TicketStatus.SOLD, TicketStatus.USED];
  * el QR y ese id es entrada no confiable.
  */
 const MAX_ID_LENGTH = 64;
+/** Tope de la lista de revisión de una función. */
+const REVIEW_MAX_SCANS = 2000;
+
+function reviewKind(reason: string | null) {
+  if (reason === SCAN_REASON_UNVERIFIED) return 'UNVERIFIED' as const;
+  if (reason === SCAN_REASON_UNVERIFIED_MANUAL) return 'MANUAL' as const;
+  if (reason === SCAN_REASON_OFFLINE_DUPLICATE) return 'DUPLICATE' as const;
+  return 'VERIFIED' as const;
+}
 
 type QrPayload = { t: string; e: string; s: string };
 
@@ -127,6 +144,10 @@ export class AccessService {
     scannerRole?: string;
     /** ENTRY (omisión) o EXIT para registrar una salida. */
     mode?: 'ENTRY' | 'EXIT';
+    /** El personal ya vio el aviso «Ya entró una vez sin comprobar» y decide dejarlo pasar. */
+    confirmUnverified?: boolean;
+    /** Conciliación de un escaneo hecho sin red: no avisa, solo anota. */
+    offline?: boolean;
   }) {
     // Auditoría 19-12-2026: `ticketCode` llegaba tal cual a Prisma; un objeto como
     // {"startsWith":"BLT-"} sacaba boletos ajenos. Solo texto corto.
@@ -295,11 +316,17 @@ export class AccessService {
       }
     }
 
+    if (ticket.status === TicketStatus.SOLD && !params.offline && !params.confirmUnverified) {
+      await this.warnIfEnteredUnverified(ticket.id, ticket.code, payload);
+    }
+
     const claimed = await this.claimTicket(ticket.id, scannedAt);
 
     if (!claimed) {
       const failure = await this.describeFailedClaim(ticket.id);
-      await this.recordScan(ticket.id, context, false, failure.reason, scannedAt);
+      const reason =
+        params.offline && failure.alreadyUsed ? SCAN_REASON_OFFLINE_DUPLICATE : failure.reason;
+      await this.recordScan(ticket.id, context, false, reason, scannedAt);
 
       if (failure.alreadyUsed) {
         // 409, no 400: para el operador de puerta "ya escaneado" es información
@@ -472,6 +499,7 @@ export class AccessService {
       scannerOrganizationId: params.scannerOrganizationId,
       scannerRole: params.scannerRole,
       mode: params.mode === 'EXIT' ? 'EXIT' : 'ENTRY',
+      confirmUnverified: true,
     });
   }
 
@@ -718,6 +746,8 @@ export class AccessService {
       mode?: string;
       /** Firma del QR leído sin red (`v2.…`). Los escáneres sin actualizar no la mandan. */
       signature?: string;
+      /** El personal de la puerta lo dejó pasar a mano («Sin comprobar»). */
+      manual?: boolean;
     }[];
   }) {
     const scans = params.scans;
@@ -740,6 +770,7 @@ export class AccessService {
       firstScanBy: string | null;
     }[] = [];
     const rejected: { ticketId: string; reason: string }[] = [];
+    const unverified: { ticketId: string; scannedAt: string }[] = [];
 
     // Secuencial a propósito: 500 escrituras en paralelo agotarían el pool de
     // conexiones justo cuando las puertas que sí tienen red están en su pico.
@@ -767,7 +798,9 @@ export class AccessService {
       const ticket = await this.prisma.ticket.findUnique({
         where: { id: ticketId },
         include: {
-          event: { select: { title: true, metadata: true } },
+          event: {
+            select: { title: true, metadata: true, organizationId: true, esMuestra: true },
+          },
           offer: { select: { name: true, zone: true } },
         },
       });
@@ -777,13 +810,28 @@ export class AccessService {
         continue;
       }
 
-      // De un boleto que ya cambió de manos, la entrada solo la gasta quien lo tenía a esa hora. Sin la firma de su QR
-      // (captura vieja de quien lo dio, escáner sin actualizar que no la manda) queda anotado y NO quema el boleto de
-      // quien lo recibió.
-      if (mode === 'ENTRY' && (await this.lacksHolderProof(ticket, scan.signature, scannedAt))) {
-        await this.recordScan(ticketId, context, false, 'Transferred ticket (old QR)', scannedAt);
-        rejected.push({ ticketId, reason: 'TICKET_TRANSFERRED' });
-        continue;
+      // Sin red solo quema el boleto la firma de la clave que tenía su titular a esa hora. Sin firma, con una vieja o
+      // inválida (QR inventado con el id público, captura de quien lo dio, escáner sin actualizar) la entrada queda
+      // anotada como «sin comprobar» y el boleto sigue siendo de quien lo compró.
+      const holder = await this.holderProof(ticket, scan.signature, scannedAt);
+      if (!holder.proven) {
+        const claimable =
+          mode === 'ENTRY' &&
+          ticket.status === TicketStatus.SOLD &&
+          !isSample(ticket.event) &&
+          (params.scannerRole === 'SUPER_ADMIN' ||
+            ticket.event.organizationId === params.scannerOrganizationId);
+        if (claimable) {
+          await this.recordUnverified(ticketId, context, scan.manual === true, scannedAt);
+          unverified.push({ ticketId, scannedAt: scannedAt.toISOString() });
+          continue;
+        }
+        // La firma de quien ya no tiene el boleto tampoco lo saca ni lo hace reingresar.
+        if (holder.transferred && (mode === 'ENTRY' || scan.signature)) {
+          await this.recordScan(ticketId, context, false, 'Transferred ticket (old QR)', scannedAt);
+          rejected.push({ ticketId, reason: 'TICKET_TRANSFERRED' });
+          continue;
+        }
       }
 
       try {
@@ -798,8 +846,18 @@ export class AccessService {
           mode,
           scannerOrganizationId: params.scannerOrganizationId ?? null,
           scannerRole: params.scannerRole,
+          offline: true,
         });
         accepted.push({ ticketId, scannedAt: scannedAt.toISOString() });
+        if (scan.manual === true) {
+          await this.audit.log({
+            action: 'ticket.manual_let_in',
+            entityType: 'Ticket',
+            entityId: ticketId,
+            userId: params.scannedBy,
+            metadata: { zoneId: scan.zoneId, scannedAt: scannedAt.toISOString() },
+          });
+        }
       } catch (err) {
         const code =
           err && typeof err === 'object' && 'getResponse' in err
@@ -839,6 +897,8 @@ export class AccessService {
         accepted: accepted.length,
         conflicts: conflicts.length,
         rejected: rejected.length,
+        unverified: unverified.length,
+        unverifiedTicketIds: unverified.map((u) => u.ticketId),
         conflictTicketIds: conflicts.map((c) => c.ticketId),
       },
     });
@@ -848,6 +908,7 @@ export class AccessService {
       accepted,
       conflicts,
       rejected,
+      unverified,
     };
   }
 
@@ -856,6 +917,135 @@ export class AccessService {
    * `UPDATE`, así que la base serializa a los competidores y solo una puerta
    * obtiene `count === 1`.
    */
+  /** Entradas sin red que hay que revisar: sin comprobar, a mano o repetidas, con todas las del mismo boleto. */
+  async listForReview(eventId: string, scope: { organizationId?: string | null; role?: string }) {
+    await this.assertGateEvent(eventId, scope.organizationId, scope.role);
+    const flagged = await this.prisma.ticketScan.findMany({
+      where: {
+        reason: { in: [...UNVERIFIED_REASONS, SCAN_REASON_OFFLINE_DUPLICATE] },
+        ticket: { eventId },
+      },
+      select: { ticketId: true },
+      orderBy: { scannedAt: 'desc' },
+      take: REVIEW_MAX_SCANS,
+    });
+    const ticketIds = [...new Set(flagged.map((f) => f.ticketId))];
+    if (!ticketIds.length) return { eventId, items: [] };
+
+    const [tickets, scans] = await Promise.all([
+      this.prisma.ticket.findMany({
+        where: { id: { in: ticketIds } },
+        select: {
+          id: true,
+          code: true,
+          status: true,
+          section: true,
+          row: true,
+          seatNumber: true,
+          buyerName: true,
+        },
+      }),
+      this.prisma.ticketScan.findMany({
+        where: {
+          ticketId: { in: ticketIds },
+          OR: [
+            { success: true, reason: SCAN_REASON_ENTRY },
+            { reason: { in: [...UNVERIFIED_REASONS, SCAN_REASON_OFFLINE_DUPLICATE] } },
+          ],
+        },
+        select: {
+          ticketId: true,
+          scannedAt: true,
+          scannedBy: true,
+          success: true,
+          reason: true,
+          zone: { select: { name: true } },
+        },
+        orderBy: { scannedAt: 'asc' },
+      }),
+    ]);
+    const staff = await this.prisma.user.findMany({
+      where: { id: { in: [...new Set(scans.map((s) => s.scannedBy))] } },
+      select: { id: true, firstName: true, lastName: true, email: true },
+    });
+    const staffName = new Map(
+      staff.map((u) => [u.id, [u.firstName, u.lastName].filter(Boolean).join(' ') || u.email])
+    );
+    const byId = new Map(tickets.map((t) => [t.id, t]));
+
+    return {
+      eventId,
+      items: ticketIds.map((ticketId) => {
+        const seen = new Set<string>();
+        const ticket = byId.get(ticketId);
+        return {
+          ticketId,
+          code: ticket?.code ?? null,
+          buyerName: ticket?.buyerName ?? null,
+          section: ticket?.section ?? null,
+          row: ticket?.row ?? null,
+          seatNumber: ticket?.seatNumber ?? null,
+          ticketStatus: ticket?.status ?? null,
+          entries: scans
+            .filter((s) => s.ticketId === ticketId)
+            // El mismo lote mandado dos veces no es otra persona.
+            .filter((s) => {
+              const key = `${s.scannedAt.getTime()}:${s.scannedBy}`;
+              if (seen.has(key)) return false;
+              seen.add(key);
+              return true;
+            })
+            .map((s) => ({
+              at: s.scannedAt.toISOString(),
+              gate: s.zone?.name ?? null,
+              staff: staffName.get(s.scannedBy) ?? null,
+              kind: reviewKind(s.reason),
+            })),
+        };
+      }),
+    };
+  }
+
+  private async recordUnverified(
+    ticketId: string,
+    context: ScanContext,
+    manual: boolean,
+    scannedAt: Date
+  ) {
+    const already = await this.prisma.ticketScan.findFirst({
+      where: {
+        ticketId,
+        scannedAt,
+        scannedBy: context.scannedBy,
+        reason: { in: UNVERIFIED_REASONS },
+      },
+      select: { id: true },
+    });
+    if (already) return;
+    const reason = manual ? SCAN_REASON_UNVERIFIED_MANUAL : SCAN_REASON_UNVERIFIED;
+    await this.recordScan(ticketId, context, false, reason, scannedAt);
+  }
+
+  /** Alguien ya pasó sin red con este boleto y no se pudo comprobar: se avisa y decide el personal. */
+  private async warnIfEnteredUnverified(ticketId: string, ticketCode: string, ticket: unknown) {
+    const first = await this.prisma.ticketScan.findFirst({
+      where: { ticketId, reason: { in: UNVERIFIED_REASONS } },
+      orderBy: { scannedAt: 'asc' },
+      select: { scannedAt: true, zoneId: true, scannedBy: true },
+    });
+    if (!first) return;
+    throw new ConflictException({
+      statusCode: 409,
+      code: 'TICKET_ENTERED_UNVERIFIED',
+      message: 'Ya entró una vez sin comprobar, revisa',
+      ticketCode,
+      firstScanAt: first.scannedAt.toISOString(),
+      firstScanZoneId: first.zoneId,
+      firstScanBy: first.scannedBy,
+      ticket,
+    });
+  }
+
   private async claimTicket(ticketId: string, scannedAt: Date): Promise<boolean> {
     const claimed = await this.prisma.ticket.updateMany({
       where: { id: ticketId, status: TicketStatus.SOLD },
@@ -1178,29 +1368,38 @@ export class AccessService {
   }
 
   /**
-   * ¿A esa hora el boleto ya había cambiado de manos y la firma que llega no es la de quien lo tenía? Lo que se pasó
-   * DESPUÉS del escaneo no cuenta: quien entró antes de regalarlo sí entró.
+   * ¿El QR leído sin red lo firmó la clave que tenía el titular del boleto a la hora del escaneo? Esa clave solo la
+   * tiene él (sube `keyEpoch` al regalar o vender). `transferred` = a esa hora ya había cambiado de dueño.
    */
-  private async lacksHolderProof(
+  private async holderProof(
     ticket: { id: string; eventId: string; keyEpoch?: number | null },
     signature: unknown,
     scannedAt: Date
-  ): Promise<boolean> {
-    const epoch = ticket.keyEpoch ?? 0;
-    if (!epoch) return false;
-    const [transfers, resales] = await Promise.all([
-      this.prisma.ticketTransfer.count({
-        where: { ticketId: ticket.id, status: 'ACCEPTED', acceptedAt: { gt: scannedAt } },
-      }),
-      this.prisma.resaleListing.count({
-        where: { ticketId: ticket.id, soldAt: { gt: scannedAt } },
-      }),
-    ]);
-    const then = Math.max(0, epoch - transfers - resales);
-    if (!then) return false;
-    if (typeof signature !== 'string' || signature.length > 64) return true;
-    const secret = requireTicketQrSecret();
-    return !signedByEpoch(ticket.id, ticket.eventId, signature, secret, then, scannedAt);
+  ): Promise<{ proven: boolean; transferred: boolean }> {
+    let epoch = ticket.keyEpoch ?? 0;
+    if (epoch) {
+      const [transfers, resales] = await Promise.all([
+        this.prisma.ticketTransfer.count({
+          where: { ticketId: ticket.id, status: 'ACCEPTED', acceptedAt: { gt: scannedAt } },
+        }),
+        this.prisma.resaleListing.count({
+          where: { ticketId: ticket.id, soldAt: { gt: scannedAt } },
+        }),
+      ]);
+      epoch = Math.max(0, epoch - transfers - resales);
+    }
+    const proven =
+      typeof signature === 'string' &&
+      signature.length <= 64 &&
+      signedByEpoch(
+        ticket.id,
+        ticket.eventId,
+        signature,
+        requireTicketQrSecret(),
+        epoch,
+        scannedAt
+      );
+    return { proven, transferred: epoch > 0 };
   }
 
   private async recordScan(

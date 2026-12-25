@@ -434,7 +434,7 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
       scans: [{ ticketId: ticket.id, scannedAt, mode: 'ENTRY', signature: oldSignature } as never],
     });
     expect(stale.accepted).toEqual([]);
-    expect(stale.rejected).toEqual([{ ticketId: ticket.id, reason: 'TICKET_TRANSFERRED' }]);
+    expect(stale.unverified).toEqual([{ ticketId: ticket.id, scannedAt }]);
     expect((await ticketRow(ticket.id)).status).toBe('SOLD');
 
     const fresh = await access.syncOfflineScans({
@@ -451,13 +451,15 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
     expect(fresh.accepted).toHaveLength(1);
     expect((await ticketRow(ticket.id)).status).toBe('USED');
 
-    // Un escáner sin actualizar no manda la firma: se concilia como siempre.
+    // Un escáner sin actualizar no manda la firma: queda anotado para revisión y no quema el boleto.
     const old = await purchase(s, ana);
     const legacy = await access.syncOfflineScans({
       ...gate(s),
       scans: [{ ticketId: old.ticket.id, scannedAt: new Date().toISOString(), mode: 'ENTRY' }],
     });
-    expect(legacy.accepted).toHaveLength(1);
+    expect(legacy.accepted).toEqual([]);
+    expect(legacy.unverified).toHaveLength(1);
+    expect((await ticketRow(old.ticket.id)).status).toBe('SOLD');
   });
 
   it('quien entró sin red antes de regalar su boleto queda como entrada: no entra otra persona con él', async () => {
@@ -509,7 +511,8 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
         } as never,
       ],
     });
-    expect(stale.rejected).toEqual([{ ticketId: ticket.id, reason: 'TICKET_TRANSFERRED' }]);
+    expect(stale.accepted).toEqual([]);
+    expect(stale.unverified).toHaveLength(1);
   });
 
   it('sin red, un boleto regalado solo lo quema la firma de su dueño de ese momento', async () => {
@@ -533,7 +536,7 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
         ],
       });
       expect(synced.accepted).toEqual([]);
-      expect(synced.rejected).toEqual([{ ticketId: ticket.id, reason: 'TICKET_TRANSFERRED' }]);
+      expect(synced.unverified).toHaveLength(1);
     }
     expect((await ticketRow(ticket.id)).status).toBe('SOLD');
 
@@ -550,6 +553,156 @@ suite('Regalar y vender: un solo titular y un solo código vigente · contra Pos
       ],
     });
     expect(own.accepted).toHaveLength(1);
+  });
+
+  describe('sin red solo quema la firma vigente; lo demás queda «Entró sin comprobar»', () => {
+    type Extra = {
+      signature?: string;
+      manual?: boolean;
+      at?: number;
+      zoneId?: string;
+      mode?: 'ENTRY' | 'EXIT';
+    };
+    const sync = (s: Seed, ticketId: string, extra: Extra = {}, by = 'puerta-prueba') =>
+      access.syncOfflineScans({
+        ...gate(s),
+        scannedBy: by,
+        scans: [
+          {
+            ticketId,
+            scannedAt: new Date(extra.at ?? Date.now()).toISOString(),
+            mode: extra.mode ?? 'ENTRY',
+            signature: extra.signature,
+            manual: extra.manual,
+            zoneId: extra.zoneId,
+          } as never,
+        ],
+      });
+    const review = (s: Seed) =>
+      access.listForReview(s.event.id, { organizationId: s.org.id, role: 'SCANNER' });
+    const bought = async () => {
+      const s = await seedEvent();
+      const ana = await person('ana');
+      const { ticket } = await purchase(s, ana);
+      const live = (ms = Date.now()) => signedAt(ticket.id, s.event.id, 0, ms);
+      return { s, ana, ticket, live };
+    };
+
+    it('un QR inventado sin firma o con una inválida no quema; el del comprador sí', async () => {
+      const { s, ticket, live } = await bought();
+      for (const signature of [undefined, `v2.${'0'.repeat(32)}`, 'cualquier cosa']) {
+        const forged = await sync(s, ticket.id, { signature });
+        expect(forged.accepted).toEqual([]);
+        expect(forged.unverified).toHaveLength(1);
+        expect((await ticketRow(ticket.id)).status).toBe('SOLD');
+      }
+      const own = await sync(s, ticket.id, { signature: live() });
+      expect(own.accepted).toHaveLength(1);
+      expect((await ticketRow(ticket.id)).status).toBe('USED');
+
+      // Dos escaneos válidos del mismo boleto: el segundo se rechaza como siempre.
+      const again = await sync(s, ticket.id, { signature: live(Date.now() + 15_000) });
+      expect(again.accepted).toEqual([]);
+      expect(again.conflicts).toHaveLength(1);
+    });
+
+    it('un boleto con firma vigente queda usado aunque se sincronice días tarde o el reloj vaya atrasado', async () => {
+      const late = await bought();
+      const then = Date.now() - 3 * 86_400_000;
+      const old = await sync(late.s, late.ticket.id, { at: then, signature: late.live(then) });
+      expect(old.accepted).toHaveLength(1);
+      expect((await ticketRow(late.ticket.id)).status).toBe('USED');
+
+      const slow = await bought();
+      const behind = await sync(slow.s, slow.ticket.id, {
+        at: Date.now() - 10 * 60_000,
+        signature: slow.live(),
+      });
+      expect(behind.accepted).toHaveLength(1);
+    });
+
+    it('dos puertas sin red con el mismo boleto: el panel enseña las dos entradas, con puerta y personal', async () => {
+      const { s, ticket } = await bought();
+      const zone = await prisma.accessZone.create({
+        data: { venueId: s.event.venueId, name: 'Puerta Norte', slug: `norte-${RUN}-${s.event.id}` },
+      });
+      const staff = await person('puertero');
+      const at1 = Date.now() - 60_000;
+      await sync(s, ticket.id, { at: at1, zoneId: zone.id }, staff.id);
+      await sync(s, ticket.id, { at: at1 }, staff.id); // el mismo aparato lo vuelve a mandar: no se repite
+      await sync(s, ticket.id, { at: at1 + 30_000, manual: true }, 'otra-puerta');
+      // Volver a mandar el mismo lote no duplica.
+      await sync(s, ticket.id, { at: at1 + 30_000, manual: true }, 'otra-puerta');
+
+      const list = await review(s);
+      expect(list.items).toHaveLength(1);
+      expect(list.items[0].ticketId).toBe(ticket.id);
+      expect(list.items[0].entries.map((e) => e.kind)).toEqual(['UNVERIFIED', 'MANUAL']);
+      expect(list.items[0].entries[0]).toMatchObject({
+        gate: 'Puerta Norte',
+        staff: 'puertero Prueba',
+      });
+    });
+
+    it('dos puertas con la firma buena: una quema, la otra sale repetida y el panel enseña las dos', async () => {
+      const { s, ticket, live } = await bought();
+      await sync(s, ticket.id, { at: Date.now() - 30_000, signature: live(Date.now() - 30_000) });
+      await sync(s, ticket.id, { signature: live() }, 'otra-puerta');
+      const list = await review(s);
+      expect(list.items[0].entries.map((e) => e.kind)).toEqual(['VERIFIED', 'DUPLICATE']);
+    });
+
+    it('después de «sin comprobar», en línea avisa y decide el personal; no queda libre para entrar muchas veces', async () => {
+      const { s, ticket } = await bought();
+      await sync(s, ticket.id);
+      const online = (confirmUnverified?: boolean) =>
+        access.scanTicket({
+          ...gate(s),
+          ticketCode: ticket.code,
+          eventId: s.event.id,
+          confirmUnverified,
+        });
+      await expect(online()).rejects.toMatchObject({
+        status: 409,
+        response: expect.objectContaining({ code: 'TICKET_ENTERED_UNVERIFIED' }),
+      });
+      expect((await ticketRow(ticket.id)).status).toBe('SOLD');
+      await expect(online(true)).resolves.toMatchObject({ success: true, action: 'ENTRY' });
+      await expect(online(true)).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'TICKET_ALREADY_SCANNED' }),
+      });
+    });
+
+    it('dejado pasar a mano con la firma vigente queda usado y anotado; la salida con firma vieja se rechaza', async () => {
+      const { s, ana, ticket } = await bought();
+      const beto = await person('beto');
+      await give(ticket.id, ana, beto);
+      const log = jest.fn(async () => undefined);
+      const door = new AccessService(prisma as never, { log } as never);
+      const own = await door.syncOfflineScans({
+        ...gate(s),
+        scans: [
+          {
+            ticketId: ticket.id,
+            scannedAt: new Date().toISOString(),
+            mode: 'ENTRY',
+            manual: true,
+            signature: signedAt(ticket.id, s.event.id, 1, Date.now()),
+          } as never,
+        ],
+      });
+      expect(own.accepted).toHaveLength(1);
+      expect(log).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'ticket.manual_let_in', userId: 'puerta-prueba' })
+      );
+
+      const stale = await sync(s, ticket.id, {
+        mode: 'EXIT',
+        signature: signedAt(ticket.id, s.event.id, 0, Date.now()),
+      });
+      expect(stale.accepted).toEqual([]);
+      expect(stale.rejected).toEqual([{ ticketId: ticket.id, reason: 'TICKET_TRANSFERRED' }]);
+    });
   });
 
   it('volver a mandar los boletos no le entrega a quien regaló uno su código nuevo', async () => {

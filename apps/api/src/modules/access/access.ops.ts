@@ -3,6 +3,13 @@
 export const SCAN_REASON_ENTRY = 'ENTRY';
 export const SCAN_REASON_EXIT = 'EXIT';
 export const SCAN_REASON_REENTRY = 'REENTRY';
+/** Entró en una puerta sin red y no se pudo comprobar su firma: no quema el boleto y queda para revisión. */
+export const SCAN_REASON_UNVERIFIED = 'ENTERED_UNVERIFIED';
+/** Lo mismo, pero el personal lo dejó pasar a mano. */
+export const SCAN_REASON_UNVERIFIED_MANUAL = 'ENTERED_UNVERIFIED_MANUAL';
+/** Escaneo sin red de un boleto que otra puerta ya había usado: la persona sí pasó. */
+export const SCAN_REASON_OFFLINE_DUPLICATE = 'OFFLINE_DUPLICATE';
+export const UNVERIFIED_REASONS = [SCAN_REASON_UNVERIFIED, SCAN_REASON_UNVERIFIED_MANUAL];
 /** Entrada marcada por error y deshecha en la puerta (no cuenta como éxito). */
 export const SCAN_REASON_ENTRY_UNDONE = 'ENTRY_UNDONE';
 /** Plazo para deshacer una entrada desde la puerta. */

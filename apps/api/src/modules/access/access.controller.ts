@@ -31,6 +31,8 @@ export class AccessController {
       eventId?: string;
       /** ENTRY (omisión) o EXIT para registrar salida. */
       mode?: string;
+      /** Tras el aviso «Ya entró una vez sin comprobar»: el personal lo deja pasar. */
+      confirmUnverified?: boolean;
     }
   ) {
     // Los campos se copian uno a uno a propósito. Antes se hacía `...body`, así
@@ -46,6 +48,7 @@ export class AccessController {
       scannerOrganizationId: req.user.organizationId ?? null,
       scannerRole: req.user.role,
       mode: body.mode?.toUpperCase() === 'EXIT' ? 'EXIT' : 'ENTRY',
+      confirmUnverified: body.confirmUnverified === true,
     });
   }
 
@@ -189,6 +192,18 @@ export class AccessController {
   }
 
   /** Conciliación de un lote de escaneos hechos durante un corte de red (F2-15). */
+  /** Entradas sin red por revisar (sin comprobar, a mano o repetidas), para el panel. */
+  @Get('events/:eventId/review')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(...GATE_ROLES)
+  @ApiBearerAuth()
+  review(@Request() req: { user: JwtUser }, @Param('eventId') eventId: string) {
+    return this.access.listForReview(eventId, {
+      organizationId: req.user.organizationId ?? null,
+      role: req.user.role,
+    });
+  }
+
   @Post('scans/sync')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(...GATE_ROLES)

@@ -11,10 +11,9 @@ import { createHmac, timingSafeEqual } from 'crypto';
 const REVOKED_KEYS_MAX = 200;
 /**
  * Ventanas de 15 s que valen como prueba del titular al sincronizar: un día hacia atrás (su captura es suya: esa clave
- * solo la tiene él) y dos minutos adelante por el reloj del escáner.
+ * solo la tiene él) y un día adelante, por el reloj atrasado de un escáner. Quien no tiene la clave no gana nada.
  */
-const HOLDER_WINDOWS_BACK = 5760;
-const HOLDER_WINDOWS_AHEAD = 8;
+const HOLDER_WINDOWS = 5760;
 
 export function revokedKeysFor(
   ticketId: string,
@@ -30,7 +29,7 @@ export function revokedKeysFor(
   return keys;
 }
 
-/** ¿La firma del QR (`v2.<hex>`) es de esa versión de la clave del boleto, de ese día? */
+/** ¿La firma del QR (`v2.<hex>`) es de esa versión de la clave del boleto, de alrededor de `at`? */
 export function signedByEpoch(
   ticketId: string,
   eventId: string,
@@ -43,13 +42,17 @@ export function signedByEpoch(
   if (given.length !== 32) return false;
   const key = Buffer.from(deriveTicketKeyHex(ticketId, eventId, secret, keyEpoch), 'hex');
   const center = Math.floor(at.getTime() / (QR_ROTATION_SECONDS * 1000));
-  // De la más nueva hacia atrás: casi siempre acierta en las primeras.
-  for (let w = center + HOLDER_WINDOWS_AHEAD; w >= center - HOLDER_WINDOWS_BACK; w -= 1) {
+  const matches = (w: number) => {
     const expected = createHmac('sha256', key)
       .update(`v2:${ticketId}:${eventId}:${w}`)
       .digest('hex')
       .slice(0, 32);
-    if (timingSafeEqual(given, Buffer.from(expected, 'utf8'))) return true;
+    return timingSafeEqual(given, Buffer.from(expected, 'utf8'));
+  };
+  // De la hora del escaneo hacia fuera: casi siempre acierta en las primeras.
+  if (matches(center)) return true;
+  for (let step = 1; step <= HOLDER_WINDOWS; step += 1) {
+    if (matches(center - step) || matches(center + step)) return true;
   }
   return false;
 }
