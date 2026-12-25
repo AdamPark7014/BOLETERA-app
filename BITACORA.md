@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 07:10 (México) · claude-code (sistema) · Lista de publicación: orden obligatorio por e5f39df4
+
+- **ORDEN OBLIGATORIO para la próxima publicación:** e5f39df4 (POST /orders solo cobra el apartado de quien compra) exige `x-session-id`. Las apps repartidas (382cad3e, TestFlight y Play interno) no lo mandan: contra ese API, quien compre sin cuenta o entre a media compra recibe 409. Orden: (1) apps Android e iOS nuevas desde main; (2) comprobar que ya se pueden instalar; (3) después el API. Sin modo de transición (decisión de la coordinación: no se confía en que la petición «viene de la app vieja»).
+- Subir las apps a TestFlight y Play necesita el sí de Adam, en la misma tarjeta que la publicación del API. Los paquetes se dejan compilados y firmados por la CI, sin subirlos.
+- En el mismo paquete van: db41e439 (boletos generales), b4ccdc49 y b8e168e4 (precios frescos), 72f92ae3 y c35bb8be (cobro en dos pasos), los arreglos de taquilla y panel, y apartados cuando tengan táctil en verde y revisor frío sin graves; la tienda grande si está lista.
+
 ## 25-12-2026, 06:40 (México) · claude-code (sistema) · Apartados seguros, caché de precios, cobro en dos pasos y tienda grande (sin publicar)
 
 - Adam: «Y de la mano continúa con todo el sistema porfa perfeccionándolo hasta llegar a diez»; tarjeta «Sí, con esos permisos» (apartados en el plano). Nada de este bloque está publicado; producción sigue en 5df84b2c.
