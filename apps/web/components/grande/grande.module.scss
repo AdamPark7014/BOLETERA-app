@@ -1,0 +1,1317 @@
+// Tienda «en grande»: secciones de la portada y de la ficha. Usan los colores de la tienda (`--t-*`, claro por omisión y
+// oscuro con `data-bt-tema`). La portada vive en `.raiz` (tienda6); la ficha los trae con `.enFicha`.
+
+.enFicha {
+  --t-bg: var(--tv-bg);
+  --t-bg2: var(--tv-card);
+  --t-line: var(--tv-line);
+  --t-ink: var(--tv-t1);
+  --t-tx: var(--tv-t3);
+  --t-gold: var(--tv-gold-ink);
+  --t-chip: var(--tv-sunk);
+  --t-display: var(--tv-f-d);
+  color: var(--t-ink);
+}
+
+// ------------------------------------------------------------------ estructura
+
+.sec {
+  padding-top: clamp(44px, 5vw, 84px);
+  scroll-margin-top: 80px;
+
+  &:last-child {
+    padding-bottom: clamp(44px, 5vw, 84px);
+  }
+}
+
+.cab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-bottom: 20px;
+}
+
+.titulo {
+  margin: 0;
+  font-size: clamp(26px, 3vw, 42px);
+  font-weight: 800;
+  line-height: 1.05;
+  text-wrap: balance;
+  color: var(--t-ink);
+}
+
+.sub {
+  margin: 6px 0 0;
+  color: var(--t-tx);
+  font-size: 15px;
+}
+
+.ver {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--t-gold);
+  font-weight: 620;
+  font-size: 15px;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+.vacio {
+  color: var(--t-tx);
+  padding: 20px 0;
+}
+
+// Carril: en el teléfono se desliza con el dedo; llega hasta el borde de la pantalla.
+.carril {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0 10px;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+
+  > li {
+    flex: none;
+    scroll-snap-align: start;
+  }
+}
+
+.marco {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+  // El cartel sin foto va oscuro en los dos temas: la fecha en blanco se lee igual.
+  background:
+    radial-gradient(80% 70% at 50% 30%, hsl(var(--ev-h, 38) 45% 34%), transparent 75%), #17151a;
+  color: #fff;
+
+  picture {
+    display: contents;
+  }
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: var(--fx, 50%) var(--fy, 30%);
+  }
+}
+
+.cartelSin {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
+.insignia {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+
+  b {
+    font: 800 clamp(22px, 3.4vw, 40px) / 1.05 var(--t-display);
+    font-stretch: 115%;
+  }
+
+  small {
+    font-size: 12px;
+    font-weight: 620;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #e9e4da;
+  }
+}
+
+.inicial {
+  font: 800 34px/1 var(--t-display);
+  font-stretch: 115%;
+  color: #f0d79c;
+}
+
+.precio {
+  color: var(--t-tx);
+  font-size: 13px;
+  white-space: nowrap;
+
+  b {
+    color: var(--t-ink);
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.agotado {
+  font-size: 13px;
+  font-weight: 700;
+  color: #b3343c;
+
+  :global(html[data-bt-tema='oscuro']) & {
+    color: #f3b3ac;
+  }
+}
+
+.kicker {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--t-gold);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--t-line);
+  background: var(--t-bg2);
+  color: var(--t-ink);
+  font: 560 14.5px/1.2 inherit;
+  font-family: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--t-gold);
+  }
+
+  &[aria-pressed='true'] {
+    background: var(--t-ink);
+    border-color: var(--t-ink);
+    color: var(--t-bg2);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--t-gold);
+    outline-offset: 2px;
+  }
+}
+
+.chips {
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+// ------------------------------------------------------------------ portada: lo que sigue
+
+.sigue {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0 0 4px;
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  > li {
+    flex: none;
+    width: 250px;
+  }
+}
+
+.sigueItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 78px;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(16, 16, 20, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f4f2ee;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+
+  &:hover {
+    border-color: rgba(240, 215, 156, 0.6);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #f0d79c;
+    outline-offset: 2px;
+  }
+
+  > span:last-child {
+    min-width: 0;
+
+    b,
+    span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    b {
+      font-size: 14px;
+      line-height: 1.2;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+
+    span {
+      font-size: 12.5px;
+      color: #b9b5ac;
+      white-space: nowrap;
+    }
+  }
+}
+
+.sigueFoto {
+  flex: none;
+  width: 76px;
+  height: 60px;
+  border-radius: 10px;
+
+  .insignia b {
+    font-size: 20px;
+  }
+}
+
+@media (min-width: 1300px) {
+  .sigue {
+    position: absolute;
+    z-index: 2;
+    right: calc(max(0px, (100% - 1400px) / 2) + clamp(16px, 3vw, 40px));
+    bottom: clamp(28px, 5vh, 56px);
+    width: 300px;
+    margin: 0;
+    flex-direction: column;
+    overflow: visible;
+
+    > li {
+      width: auto;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ buscador de la portada
+
+.buscadorZona {
+  padding-top: 22px;
+}
+
+.buscador {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 22px;
+  background: var(--t-bg2);
+  border: 1px solid var(--t-line);
+}
+
+.campo {
+  position: relative;
+  display: block;
+  min-width: 0;
+  height: 62px;
+  border-radius: 14px;
+  background: var(--t-chip);
+  cursor: pointer;
+
+  &:focus-within {
+    outline: 2px solid var(--t-gold);
+    outline-offset: -2px;
+  }
+
+  > span {
+    position: absolute;
+    top: 9px;
+    left: 14px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--t-tx);
+    pointer-events: none;
+  }
+
+  input,
+  select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    border: 0;
+    border-radius: 14px;
+    padding: 22px 14px 4px;
+    background: transparent;
+    color: var(--t-ink);
+    // 16 px: con menos, iPhone acerca la página al escribir.
+    font: 600 16px/1.4 inherit;
+    font-family: inherit;
+    text-overflow: ellipsis;
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  select {
+    padding-left: 10px;
+  }
+
+  option {
+    color: #111;
+    background: #fff;
+  }
+}
+
+.botonBuscar {
+  min-height: 60px;
+  padding: 0 30px;
+  border: 0;
+  border-radius: 14px;
+  font-size: 16px;
+}
+
+.atajos {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0 0 4px;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  > li {
+    flex: none;
+  }
+}
+
+// ------------------------------------------------------------------ categorías y ciudades
+
+.mosaico,
+.ciudades {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr));
+  gap: 12px;
+
+  > li {
+    position: relative;
+    height: 220px;
+  }
+}
+
+// Con número impar la primera tesela ocupa dos lugares y no queda un hueco al final.
+.mosaico[data-doble] > li:first-child,
+.ciudades[data-doble] > li:first-child {
+  grid-column: span 2;
+}
+
+.ciudades > li {
+  height: 180px;
+}
+
+.creditos {
+  margin: 10px 0 0;
+  color: var(--t-tx);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.tesela {
+  position: relative;
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+  background:
+    radial-gradient(80% 90% at 30% 0%, rgba(216, 180, 106, 0.35), transparent 70%), #141216;
+  color: #fff;
+
+  img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.4s;
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(0deg, rgba(4, 4, 5, 0.86) 0%, rgba(4, 4, 5, 0.1) 62%);
+  }
+
+  &:hover img {
+    transform: scale(1.04);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--t-gold);
+    outline-offset: 3px;
+  }
+}
+
+.teselaTx {
+  position: absolute;
+  z-index: 1;
+  left: 16px;
+  right: 16px;
+  bottom: 14px;
+
+  b {
+    display: block;
+    font: 800 24px/1.05 var(--t-display);
+    font-stretch: 112%;
+  }
+
+  span {
+    font-size: 13.5px;
+    color: #e2ded6;
+  }
+}
+
+// ------------------------------------------------------------------ semana
+
+.semana {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-top: 8px;
+}
+
+.estelar {
+  display: block;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--t-bg2);
+  border: 1px solid var(--t-line);
+
+  &:focus-visible {
+    outline: 3px solid var(--t-gold);
+    outline-offset: 3px;
+  }
+}
+
+.estelarPic {
+  aspect-ratio: 16 / 10;
+  border-radius: 0;
+}
+
+.estelarTx {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px 20px;
+
+  b {
+    font: 800 clamp(22px, 2.2vw, 30px) / 1.1 var(--t-display);
+    font-stretch: 112%;
+    text-wrap: balance;
+  }
+
+  > span {
+    color: var(--t-tx);
+    font-size: 14px;
+  }
+
+  .kicker {
+    color: var(--t-gold);
+  }
+
+  .precio {
+    margin-top: 6px;
+  }
+}
+
+.filas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.fila,
+.gira {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 90px;
+  padding: 9px 14px 9px 9px;
+  border-radius: 16px;
+  background: var(--t-bg2);
+  border: 1px solid var(--t-line);
+
+  &:hover {
+    border-color: var(--t-gold);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--t-gold);
+    outline-offset: 2px;
+  }
+}
+
+.mini {
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+
+  .insignia b {
+    font-size: 22px;
+  }
+
+  .inicial {
+    font-size: 26px;
+  }
+}
+
+.filaTx {
+  min-width: 0;
+
+  b {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 15.5px;
+    line-height: 1.25;
+  }
+
+  span {
+    display: block;
+    color: var(--t-tx);
+    font-size: 13px;
+    margin-top: 2px;
+  }
+}
+
+.flecha {
+  color: var(--t-gold);
+  font-size: 20px;
+}
+
+// ------------------------------------------------------------------ carteles
+
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 14px;
+
+  &:hover .marco img {
+    transform: scale(1.03);
+  }
+
+  .marco img {
+    transition: transform 0.4s;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--t-gold);
+    outline-offset: 4px;
+  }
+}
+
+.cartel {
+  aspect-ratio: 3 / 4;
+}
+
+.ancha {
+  aspect-ratio: 16 / 10;
+}
+
+.sello {
+  position: absolute;
+  z-index: 1;
+  top: 10px;
+  left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.tx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  > b {
+    font-size: 15.5px;
+    font-weight: 660;
+    line-height: 1.22;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  > span {
+    font-size: 13px;
+    color: var(--t-tx);
+  }
+
+  > .precio b {
+    color: var(--t-ink);
+  }
+
+  > .agotado {
+    color: #b3343c;
+  }
+}
+
+.carteles > li {
+  width: 200px;
+}
+
+.anchas > li {
+  width: 320px;
+}
+
+.recintos > li {
+  width: 300px;
+}
+
+.artistas > li {
+  width: 140px;
+}
+
+.artista {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  border-radius: 16px;
+
+  .redonda {
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    margin-bottom: 6px;
+  }
+
+  > b {
+    font-size: 14.5px;
+    line-height: 1.2;
+  }
+
+  > span:last-child {
+    font-size: 12.5px;
+    color: var(--t-tx);
+  }
+
+  .inicial {
+    font-size: 44px;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--t-gold);
+    outline-offset: 4px;
+  }
+}
+
+.giras {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
+  gap: 10px;
+}
+
+// ------------------------------------------------------------------ ranking
+
+.ranking > li {
+  width: 220px;
+}
+
+.puesto {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: 14px;
+
+  &:focus-visible {
+    outline: 3px solid var(--t-gold);
+    outline-offset: 4px;
+  }
+}
+
+.puestoPic {
+  aspect-ratio: 4 / 5;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(200deg, transparent 55%, rgba(0, 0, 0, 0.55));
+  }
+}
+
+.numero {
+  position: absolute;
+  z-index: 1;
+  left: 10px;
+  top: 4px;
+  font: 850 68px/1 var(--t-display);
+  font-stretch: 118%;
+  color: #f0d79c;
+  text-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.85),
+    0 0 2px rgba(0, 0, 0, 0.9);
+}
+
+.puestoTx {
+  b {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 15.5px;
+    line-height: 1.22;
+  }
+
+  span {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--t-tx);
+  }
+}
+
+// ------------------------------------------------------------------ calendario
+
+.meses {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+
+  p {
+    margin: 0;
+    min-width: 150px;
+    text-align: center;
+    font: 760 19px/1.2 var(--t-display);
+  }
+}
+
+.redondo {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--t-line);
+  background: var(--t-bg2);
+  color: var(--t-ink);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--t-gold);
+    outline-offset: 2px;
+  }
+}
+
+.calendario {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.diaSem {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--t-tx);
+  padding-bottom: 4px;
+}
+
+.dia,
+.diaVacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 58px;
+  border-radius: 12px;
+  font: 600 15px/1.1 inherit;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.diaVacio {
+  color: var(--t-tx);
+  border: 1px solid transparent;
+  opacity: 0.75;
+}
+
+.dia {
+  border: 1px solid var(--t-line);
+  background: var(--t-bg2);
+  color: var(--t-ink);
+  cursor: pointer;
+
+  small {
+    min-width: 20px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--t-chip);
+    color: var(--t-gold);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  &:hover {
+    border-color: var(--t-gold);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--t-gold);
+    box-shadow: inset 0 0 0 2px var(--t-gold);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--t-gold);
+    outline-offset: 2px;
+  }
+}
+
+.dia[data-hoy],
+.diaVacio[data-hoy] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.diaLista {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--t-bg2);
+  border: 1px solid var(--t-line);
+
+  h3 {
+    margin: 0 0 6px;
+    font: 780 20px/1.2 var(--t-display);
+
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  li + li {
+    border-top: 1px solid var(--t-line);
+  }
+}
+
+.diaFila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 0;
+
+  > span:first-child {
+    min-width: 0;
+
+    b {
+      display: block;
+      font-size: 15px;
+      line-height: 1.25;
+    }
+
+    span {
+      display: block;
+      font-size: 13px;
+      color: var(--t-tx);
+    }
+  }
+
+  &:hover b {
+    color: var(--t-gold);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--t-gold);
+    outline-offset: 2px;
+  }
+}
+
+// ------------------------------------------------------------------ compra con calma
+
+.promesas {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+
+  li {
+    padding: 22px;
+    border-radius: 18px;
+    background: var(--t-bg2);
+    border: 1px solid var(--t-line);
+  }
+
+  img {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+  }
+
+  h3 {
+    margin: 12px 0 4px;
+    font: 760 19px/1.2 var(--t-display);
+  }
+
+  p {
+    margin: 0;
+    color: var(--t-tx);
+    font-size: 14.5px;
+  }
+}
+
+.preguntas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 28px;
+
+  details {
+    border-bottom: 1px solid var(--t-line);
+    align-self: start;
+  }
+
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 56px;
+    font-weight: 620;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: '+';
+      color: var(--t-gold);
+      font-size: 22px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--t-gold);
+      outline-offset: 2px;
+    }
+  }
+
+  details[open] summary::after {
+    content: '−';
+  }
+
+  p {
+    margin: 0 0 14px;
+    color: var(--t-tx);
+  }
+}
+
+// ------------------------------------------------------------------ pie
+
+.pie {
+  border-top: 1px solid var(--t-line);
+  background: var(--t-bg2);
+  color: var(--t-tx);
+  font-size: 14px;
+
+  a {
+    color: inherit;
+
+    &:hover {
+      color: var(--t-ink);
+    }
+  }
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--t-ink);
+  }
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+.pieIn {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) repeat(4, minmax(0, 1fr));
+  gap: 26px;
+  padding-top: 44px;
+  padding-bottom: 20px;
+}
+
+.pieMarca {
+  p {
+    margin: 12px 0 0;
+    max-width: 30ch;
+  }
+
+  > span {
+    color: var(--t-ink);
+    align-items: flex-start;
+  }
+}
+
+.pieFin {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  align-items: center;
+  border-top: 1px solid var(--t-line);
+  padding-top: 8px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
+
+// ------------------------------------------------------------------ tableta y laptop angosta
+
+@media (max-width: 1100px) and (min-width: 761px) {
+  .mosaico,
+  .ciudades {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .mosaico[data-doble] > li:first-child,
+  .ciudades[data-doble] > li:first-child {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 1100px) {
+  .semana,
+  .calendario {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .preguntas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pieIn {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pieMarca {
+    grid-column: 1 / -1;
+  }
+}
+
+// En escritorio y tableta los carriles de carteles se ven completos en cuadrícula.
+@media (min-width: 761px) {
+  .carteles,
+  .anchas,
+  .recintos,
+  .artistas,
+  .ranking {
+    display: grid;
+    overflow: visible;
+    padding-bottom: 0;
+
+    > li {
+      width: auto;
+      min-width: 0;
+    }
+  }
+
+  .carteles {
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 18px 14px;
+  }
+
+  .anchas,
+  .recintos {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 18px 14px;
+  }
+
+  .artistas {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 18px;
+  }
+
+  .ranking {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 18px 14px;
+  }
+}
+
+// ------------------------------------------------------------------ teléfono
+
+@media (max-width: 760px) {
+  .carril {
+    margin-inline: -16px;
+    padding-inline: 16px;
+    scroll-padding-inline: 16px;
+  }
+
+  .sigue {
+    margin-inline: -16px;
+    padding-inline: 16px;
+
+    > li {
+      width: 232px;
+    }
+  }
+
+  .atajos {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+
+  .buscador {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  // El texto ya se busca arriba, en el encabezado: aquí van los filtros.
+  .campoQue {
+    display: none;
+  }
+
+  .mosaico,
+  .ciudades {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+
+    > li {
+      height: 160px;
+    }
+  }
+
+  .mosaico[data-doble] > li:first-child,
+  .ciudades[data-doble] > li:first-child {
+    grid-column: auto;
+  }
+
+  .mosaico[data-impar] > li:first-child,
+  .ciudades[data-impar] > li:first-child {
+    grid-column: 1 / -1;
+    height: 200px;
+  }
+
+  .teselaTx {
+    left: 12px;
+    right: 12px;
+    bottom: 10px;
+
+    b {
+      font-size: 19px;
+    }
+  }
+
+  .fila {
+    grid-template-columns: 64px minmax(0, 1fr);
+    row-gap: 2px;
+
+    .mini {
+      width: 64px;
+      height: 64px;
+      grid-row: span 2;
+    }
+
+    > .precio,
+    > .agotado {
+      grid-column: 2;
+    }
+  }
+
+  .gira {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+
+    .mini {
+      width: 64px;
+      height: 64px;
+    }
+  }
+
+  .rejilla {
+    gap: 3px;
+  }
+
+  .dia,
+  .diaVacio {
+    min-height: 52px;
+  }
+
+  .meses {
+    margin-left: 0;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .promesas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tesela img,
+  .tarjeta .marco img {
+    transition: none;
+  }
+}

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
-import { PortadaTienda } from '@/components/tienda/PortadaTienda';
+import { PortadaGrande } from '@/components/grande/PortadaGrande';
 import { RaizTienda6 } from '@/components/tienda/RaizTienda6';
-import { cargarInicio } from '@/lib/inicio/cargar';
+import { cargarGrande } from '@/lib/tienda/grande-cargar';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
 
@@ -20,13 +20,13 @@ type HomeSearch = { q?: string; city?: string; cuenta?: string };
 // Sin Suspense: la página llega completa desde el primer pintado (el evento, su foto y la cartelera), no un esqueleto.
 export default async function Home({ searchParams }: { searchParams: Promise<HomeSearch> }) {
   const { q, city, cuenta } = await searchParams;
-  const datos = await cargarInicio({
+  const datos = await cargarGrande({
     q: q?.trim() || undefined,
     city: city?.trim() || undefined,
   });
   return (
     <RaizTienda6>
-      <PortadaTienda datos={datos} cuentaEliminada={cuenta === 'eliminada'} />
+      <PortadaGrande datos={datos} cuentaEliminada={cuenta === 'eliminada'} />
     </RaizTienda6>
   );
 }

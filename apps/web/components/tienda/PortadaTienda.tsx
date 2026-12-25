@@ -1,9 +1,7 @@
 import Link from 'next/link';
 import { FotoEvento, encuadreDe, focoCss } from '@/components/inicio/Arte';
 import { dinero } from '@/lib/inicio/fechas';
-import type { BandaRecinto, Destacado, InicioDatos } from '@/lib/inicio/tipos';
-import { CarteleraTienda } from './CarteleraTienda';
-import { EncabezadoTienda, PieTienda } from './EncabezadoTienda';
+import type { BandaRecinto, Destacado } from '@/lib/inicio/tipos';
 import { renderRecinto } from './recintos';
 import styles from './tienda6.module.scss';
 
@@ -79,7 +77,16 @@ function nombreDe(d: Destacado): string {
 }
 
 /** El evento principal sobre el escenario: foto del artista a la derecha, nombre grande, fecha, lugar y compra. */
-function Escenario({ d, varios }: { d: Destacado; varios: boolean }) {
+export function Escenario({
+  d,
+  varios,
+  sigue,
+}: {
+  d: Destacado;
+  varios: boolean;
+  /** Lo que sigue en cartelera (portada «en grande»): al lado en pantallas anchas, debajo en las demás. */
+  sigue?: React.ReactNode;
+}) {
   const foco = focoCss(d.foto, 'web');
   // En el teléfono la foto va bajo el encabezado y el buscador: la cara se coloca con el foco de SU variante.
   const tel = encuadreDe(d.foto, 'phone');
@@ -91,7 +98,12 @@ function Escenario({ d, varios }: { d: Destacado; varios: boolean }) {
   };
   const fecha = `${d.fecha.diaSem} ${d.fecha.dia} ${d.fecha.mes} ${d.fecha.anio}`;
   return (
-    <section className={styles.esc} style={vars} aria-labelledby="escenario-nombre">
+    <section
+      className={styles.esc}
+      style={vars}
+      aria-labelledby="escenario-nombre"
+      data-sigue={sigue ? '' : undefined}
+    >
       <LuzEscenario />
       {d.foto.tipo !== 'ninguna' ? (
         <div className={styles.escFoto} data-encuadre={tel ? '' : undefined}>
@@ -151,13 +163,22 @@ function Escenario({ d, varios }: { d: Destacado; varios: boolean }) {
         </div>
         {/* El crédito ya llega listo («Foto: … · licencia», docs/ARTE-DEL-EVENTO.md): no se antepone otro «Foto:». */}
         {d.credito ? <p className={styles.credito}>{d.credito}</p> : null}
+        {sigue}
       </div>
     </section>
   );
 }
 
 /** Con un solo evento: el recinto en 3D, la cuenta regresiva y la vista de ejemplo desde un asiento. */
-function Recinto({ banda, d, ahoraIso }: { banda: BandaRecinto; d: Destacado; ahoraIso: string }) {
+export function Recinto({
+  banda,
+  d,
+  ahoraIso,
+}: {
+  banda: BandaRecinto;
+  d: Destacado;
+  ahoraIso: string;
+}) {
   const render = renderRecinto(banda.recinto, banda.evento.slug);
   const falta = Math.max(0, Date.parse(banda.evento.fecha.iso) - Date.parse(ahoraIso));
   const dias = Math.floor(falta / 864e5);
@@ -220,7 +241,7 @@ function Recinto({ banda, d, ahoraIso }: { banda: BandaRecinto; d: Destacado; ah
   );
 }
 
-function SinEventos({ error, titulo }: { error: boolean; titulo?: string }) {
+export function SinEventos({ error, titulo }: { error: boolean; titulo?: string }) {
   return (
     <section className={styles.esc} aria-labelledby="sin-eventos">
       <LuzEscenario />
@@ -246,55 +267,5 @@ function SinEventos({ error, titulo }: { error: boolean; titulo?: string }) {
         </div>
       </div>
     </section>
-  );
-}
-
-/** Inicio de la tienda (galería aprobada 24-12-2026). Uno o muchos eventos, búsqueda, vacío y error. */
-export function PortadaTienda({
-  datos,
-  cuentaEliminada,
-}: {
-  datos: InicioDatos;
-  cuentaEliminada: boolean;
-}) {
-  const principal = datos.estado === 'ok' && !datos.resultados ? datos.destacados[0] : undefined;
-  const resto = principal ? datos.cartelera.filter((c) => c.id !== principal.id) : [];
-  const varios = resto.length > 0;
-
-  return (
-    <>
-      <EncabezadoTienda variante={datos.resultados ? 'solido' : 'escenario'} />
-      <main id="contenido" tabIndex={-1} className={styles.main}>
-        {cuentaEliminada ? (
-          <p className={styles.w} role="status" style={{ padding: '96px 0 0' }}>
-            Tu cuenta se eliminó.
-          </p>
-        ) : null}
-        {datos.resultados ? (
-          <CarteleraTienda
-            titulo={datos.resultados.titulo}
-            eventos={datos.resultados.eventos}
-            vacio={
-              datos.estado === 'error'
-                ? 'No pudimos buscar ahora. Intenta de nuevo.'
-                : 'Sin resultados.'
-            }
-            h1
-          />
-        ) : principal ? (
-          <>
-            <Escenario d={principal} varios={varios} />
-            {varios ? (
-              <CarteleraTienda titulo="Cartelera" eventos={resto} vacio="" />
-            ) : datos.recinto ? (
-              <Recinto banda={datos.recinto} d={principal} ahoraIso={datos.ahoraIso} />
-            ) : null}
-          </>
-        ) : (
-          <SinEventos error={datos.estado === 'error'} />
-        )}
-      </main>
-      <PieTienda />
-    </>
   );
 }

@@ -254,7 +254,7 @@ export function destacadoDe(ev: EventoInicio, ahora: Date, t: Textos = textos())
 
 // ------------------------------------------------------------------ selección
 
-function vigentes(eventos: EventoInicio[], ahora: Date): EventoInicio[] {
+export function vigentes(eventos: EventoInicio[], ahora: Date): EventoInicio[] {
   const desde = ahora.getTime() - 3 * HORA;
   return eventos
     .filter((e) => {

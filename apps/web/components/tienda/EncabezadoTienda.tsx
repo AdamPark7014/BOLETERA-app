@@ -39,13 +39,15 @@ type Props = {
    * `solido`: fijo arriba con fondo oscuro (todo lo demás). `compacto`: sin buscador (pago, fila de espera).
    */
   variante?: 'escenario' | 'solido' | 'compacto';
+  /** Enlaces de categorías junto al logo (solo pantallas anchas; en el teléfono están en la portada). */
+  categorias?: { href: string; etiqueta: string }[];
 };
 
 /**
  * Encabezado único de la tienda: el mismo en todas las páginas (Inicio, evento, pago, boletos, cuenta, búsqueda y páginas
  * legales). Logo, buscador al centro, «Mis boletos» y «Entrar» (o las iniciales de la cuenta).
  */
-export function EncabezadoTienda({ variante = 'solido' }: Props) {
+export function EncabezadoTienda({ variante = 'solido', categorias }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [usuario, setUsuario] = useState<AuthUser | null>(null);
@@ -84,6 +86,15 @@ export function EncabezadoTienda({ variante = 'solido' }: Props) {
           <Link href="/" className={styles.hdLogo} aria-label="Black Ticket, inicio">
             <LogoTienda />
           </Link>
+          {categorias?.length ? (
+            <nav className={styles.hdCats} aria-label="Categorías">
+              {categorias.map((c) => (
+                <Link key={c.href} href={c.href}>
+                  {c.etiqueta}
+                </Link>
+              ))}
+            </nav>
+          ) : null}
           {conBuscador ? (
             <form className={styles.buscar} role="search" onSubmit={buscar}>
               <Lupa />
