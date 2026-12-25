@@ -71,6 +71,8 @@ internal fun SeccionPorRevisar(vm: TaquillaViewModel, modifier: Modifier = Modif
                     when (fila.accion) {
                         // El botón ya dice qué pasa («Confirmar $340.00 y enviar»): no hace falta otra pregunta.
                         AccionPorRevisar.CONFIRMAR_Y_ENVIAR -> vm.confirmarYEnviarPorRevisar(fila.clientSaleId)
+                        // «En proceso»: se reenvía la misma venta; nunca pasa por la pregunta que la quita de la lista.
+                        AccionPorRevisar.REINTENTAR_AHORA -> vm.reintentarAhora(fila.clientSaleId)
                         else -> preguntando = fila
                     }
                 },

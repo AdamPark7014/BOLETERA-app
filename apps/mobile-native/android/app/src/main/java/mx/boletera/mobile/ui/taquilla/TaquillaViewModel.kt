@@ -1167,6 +1167,12 @@ class TaquillaViewModel(
                 firmaCobradaEnTerminal = null
                 despejarVentaTrasConflicto()
             }
+            // El servidor todavía la está terminando: el intento NO se suelta (el siguiente «Cobrar» lleva la MISMA `clientSaleId` y
+            // el servidor no cobra dos veces), los lugares siguen apartados y la terminal, si ya cobró, queda marcada como cobrada.
+            is PlanDeConflicto.SigueEnProceso -> {
+                if (plan.terminalYaCobro) firmaCobradaEnTerminal = firma
+                errorCobro = plan.aviso
+            }
             // La venta falló sin cobro del servidor: sigue armada y el siguiente «Cobrar» es una venta NUEVA (otra `clientSaleId`).
             is PlanDeConflicto.RearmarVenta -> {
                 intento = null
@@ -1531,15 +1537,27 @@ class TaquillaViewModel(
      */
     fun enviarPendientes() {
         if (enviarJob?.isActive == true) return
-        if (cola.enCamino().isEmpty()) return
+        if (!cola.hayQueEnviar()) return
         enviarJob = viewModelScope.launch {
+            colaSinSesion = false
             var conSenal = enviarPasada()
-            while (!conSenal && cola.enCamino().isNotEmpty()) {
-                delay(15_000)
+            // Sigue mientras haya algo sin enviar que no pudo salir, o ventas «en proceso» esperando su turno (15 s, 30 s, 1, 2 y 5 min).
+            while (!colaSinSesion && ((!conSenal && cola.enCamino().isNotEmpty()) || cola.enProceso().isNotEmpty())) {
+                delay(esperaDeLaCola(System.currentTimeMillis()))
                 conSenal = enviarPasada()
             }
             refrescarCola()
         }
+    }
+
+    /** La sesión venció a media cola: se deja de reintentar hasta que el cajero vuelva a entrar (la venta sigue guardada). */
+    private var colaSinSesion = false
+
+    /** Cuánto esperar antes de la siguiente pasada: 15 s si hay algo sin enviar, o lo que falte para el turno de la venta «en proceso» más próxima. */
+    private fun esperaDeLaCola(ahoraMs: Long): Long {
+        val enProceso = cola.enProceso().mapNotNull { it.seguimiento?.proximoMs }.minOrNull()
+            ?.let { (it - ahoraMs).coerceIn(1_000L, SeguimientoDeVenta.ESPERAS_MS.last()) }
+        return if (cola.enCamino().isNotEmpty()) minOf(15_000L, enProceso ?: 15_000L) else enProceso ?: 15_000L
     }
 
     /**
@@ -1547,7 +1565,8 @@ class TaquillaViewModel(
      * con una venta (hay que reintentar). Una venta se quita SOLO si el servidor la subió de verdad; si la rechazó queda «por revisar».
      */
     private suspend fun enviarPasada(): Boolean {
-        val porEnviar = cola.enCamino()
+        // Lo que espera señal y las «en proceso» a las que ya les toca; las «por revisar» con acción nunca salen solas.
+        val porEnviar = cola.paraEnviar(System.currentTimeMillis())
         if (porEnviar.isEmpty()) return true
         var enviadas = 0
         var primera = true
@@ -1559,17 +1578,21 @@ class TaquillaViewModel(
                     api.habilitarSinSenal(v.terminalId)
                     primera = false
                 }
+                // Una «en proceso»: cuentan los 5 s entre envíos y su espera aunque la red falle (nunca dos envíos seguidos).
+                if (v.enProceso) cola.anotarEnvio(v.clientSaleId, System.currentTimeMillis())
                 val r = api.enviarVentaGuardada(v.terminalId, v)
                 when (val destino = destinoDeEnvio(r, v.clientSaleId, System.currentTimeMillis())) {
                     DestinoDeEnvio.Subida -> {
                         cola.quitar(v.clientSaleId)
                         enviadas++
                     }
-                    // El servidor sigue con ella (o la respuesta no se entendió): se queda y se reintenta con la misma clave.
-                    DestinoDeEnvio.SigueEnProceso -> {
+                    // No llegó al servidor: se queda sin marcar y se reintenta con la misma clave.
+                    DestinoDeEnvio.ErrorTecnico -> {
                         cola.marcarIntento(v.clientSaleId)
                         siguenEnProceso = true
                     }
+                    // El servidor todavía la está terminando: «en proceso», con la misma clave y su próximo turno.
+                    is DestinoDeEnvio.EnProceso -> cola.marcarEnProceso(v.clientSaleId, destino.revision, System.currentTimeMillis())
                     is DestinoDeEnvio.PorRevisar -> cola.marcarPorRevisar(v.clientSaleId, destino.revision)
                 }
             } catch (e: CancellationException) {
@@ -1586,12 +1609,13 @@ class TaquillaViewModel(
                     }
                     err.tipo == TipoErrorPersonal.SESION_VENCIDA -> {
                         // La venta sigue guardada: al volver a entrar se envía.
+                        colaSinSesion = true
                         enviandoPendientes = false
                         refrescarCola()
                         return true
                     }
-                    // Cualquier otro rechazo del servidor: queda «por revisar» con su motivo, sin perder la venta.
-                    else -> cola.marcarPorRevisar(v.clientSaleId, revisionDeRechazoHttp(api?.body, err.mensaje, System.currentTimeMillis()))
+                    // Cualquier otro rechazo del servidor: «por revisar» con su motivo (o «en proceso» si dice `ORDER_PENDING`).
+                    else -> anotarRechazoHttp(v.clientSaleId, api?.body, err.mensaje)
                 }
             } finally {
                 enviandoPendientes = false
@@ -1614,6 +1638,8 @@ class TaquillaViewModel(
      */
     fun resolverPorRevisar(clientSaleId: String) {
         val v = cola.porRevisar().firstOrNull { it.clientSaleId == clientSaleId } ?: return
+        // Una venta «en proceso» puede completarse en el servidor: no se da por resuelta a mano (sale sola cuando el servidor la sube).
+        if (v.enProceso) return
         cola.quitar(v.clientSaleId)
         if (errorPorRevisar?.first == clientSaleId) errorPorRevisar = null
         refrescarCola()
@@ -1643,9 +1669,12 @@ class TaquillaViewModel(
                             cargarResumen()
                         }
                     }
-                    DestinoDeEnvio.SigueEnProceso -> {
-                        errorPorRevisar = clientSaleId to "El servidor sigue con esta venta. Inténtalo otra vez en un momento."
+                    DestinoDeEnvio.ErrorTecnico -> {
+                        errorPorRevisar = clientSaleId to "No llegó al servidor. La venta sigue guardada: inténtalo otra vez."
                     }
+                    // Sigue «en proceso» con el total ya confirmado: los reintentos llevan el total nuevo y la misma clave.
+                    is DestinoDeEnvio.EnProceso ->
+                        cola.marcarEnProceso(clientSaleId, destino.revision, System.currentTimeMillis(), reemplazo = nueva)
                     is DestinoDeEnvio.PorRevisar -> cola.marcarPorRevisar(clientSaleId, destino.revision)
                 }
             } catch (e: CancellationException) {
@@ -1660,11 +1689,73 @@ class TaquillaViewModel(
                     api == null || api.code >= 500 || api.code == 429 || api.code == 408 || err.tipo == TipoErrorPersonal.SESION_VENCIDA -> {
                         errorPorRevisar = clientSaleId to err.mensaje
                     }
-                    else -> cola.marcarPorRevisar(clientSaleId, revisionDeRechazoHttp(api?.body, err.mensaje, System.currentTimeMillis()))
+                    else -> anotarRechazoHttp(clientSaleId, api?.body, err.mensaje, reemplazo = nueva)
                 }
             } finally {
                 reenviandoPorRevisar = null
                 refrescarCola()
+            }
+        }
+    }
+
+    /** Un 4xx definitivo del envío: «por revisar» con su motivo, o «en proceso» si el cuerpo dice `ORDER_PENDING`. */
+    private fun anotarRechazoHttp(clientSaleId: String, cuerpo: String?, mensaje: String, reemplazo: VentaEnCola? = null) {
+        val ahora = System.currentTimeMillis()
+        when (val d = destinoDeRechazoHttp(cuerpo, mensaje, ahora)) {
+            is DestinoDeEnvio.EnProceso -> cola.marcarEnProceso(clientSaleId, d.revision, ahora, reemplazo)
+            is DestinoDeEnvio.PorRevisar -> cola.marcarPorRevisar(clientSaleId, d.revision, ahora)
+            else -> cola.marcarIntento(clientSaleId)
+        }
+    }
+
+    /**
+     * «Reintentar ahora» de una venta «en proceso»: se reenvía la MISMA venta (misma `clientSaleId`, el servidor no cobra dos veces)
+     * sin esperar su turno, pero con 5 s entre envíos (un doble toque no manda dos). NUNCA la quita de la cola salvo que el servidor la
+     * suba: si sigue en proceso, se queda con su próximo turno; si no llegó, se queda igual.
+     */
+    fun reintentarAhora(clientSaleId: String) {
+        if (reenviandoPorRevisar != null) return
+        val ahora = System.currentTimeMillis()
+        val v = cola.todas().firstOrNull { it.clientSaleId == clientSaleId && it.enProceso } ?: return
+        if (!puedeEnviarse(v, ahora, manual = true)) {
+            errorPorRevisar = clientSaleId to "Se acaba de enviar. Espera unos segundos y vuelve a intentarlo."
+            return
+        }
+        reenviandoPorRevisar = clientSaleId
+        errorPorRevisar = null
+        cola.anotarEnvio(clientSaleId, ahora)
+        viewModelScope.launch {
+            try {
+                api.habilitarSinSenal(v.terminalId)
+                val r = api.enviarVentaGuardada(v.terminalId, v)
+                when (val destino = destinoDeEnvio(r, clientSaleId, System.currentTimeMillis())) {
+                    DestinoDeEnvio.Subida -> {
+                        cola.quitar(clientSaleId)
+                        if (turno != null) {
+                            cargarFunciones()
+                            cargarResumen()
+                        }
+                    }
+                    DestinoDeEnvio.ErrorTecnico -> {
+                        errorPorRevisar = clientSaleId to "No llegó al servidor. Sigue en proceso: se vuelve a enviar sola."
+                    }
+                    is DestinoDeEnvio.EnProceso -> cola.marcarEnProceso(clientSaleId, destino.revision, System.currentTimeMillis())
+                    is DestinoDeEnvio.PorRevisar -> cola.marcarPorRevisar(clientSaleId, destino.revision)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                val err = avisoDe(e, "No se pudo enviar la venta. Se vuelve a enviar sola.")
+                val api = e as? ApiException
+                when {
+                    err.sinSenal || api == null || api.code >= 500 || api.code == 429 || api.code == 408 ||
+                        err.tipo == TipoErrorPersonal.SESION_VENCIDA -> errorPorRevisar = clientSaleId to err.mensaje
+                    else -> anotarRechazoHttp(clientSaleId, api.body, err.mensaje)
+                }
+            } finally {
+                reenviandoPorRevisar = null
+                refrescarCola()
+                enviarPendientes()
             }
         }
     }

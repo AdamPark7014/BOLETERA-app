@@ -39,9 +39,23 @@ data class VentaEnCola(
      * una versión anterior no lo traen (su `error` basta).
      */
     val revision: RevisionDeVenta? = null,
+    /**
+     * Solo en una venta «en proceso» (`ORDER_PENDING`): cuándo empezó, cuántas veces volvió a contestar lo mismo y cuándo toca el
+     * siguiente reintento. Null en cualquier otra.
+     */
+    val seguimiento: SeguimientoDeVenta? = null,
 ) {
     /** ¿El servidor la rechazó y espera una acción del cajero? Cuenta también el `error` que dejaba la versión anterior. */
     val porRevisar: Boolean get() = revision != null || error != null
+
+    /**
+     * ¿El servidor todavía la está terminando (`ORDER_PENDING`)? No es un rechazo: se reenvía sola, espaciada y con la misma
+     * `clientSaleId`, y el cajero no la puede dar por resuelta (puede completarse en el servidor).
+     */
+    val enProceso: Boolean get() = revision?.codigo == CodigosDeCobro.EN_PROCESO
+
+    /** «Por revisar» que SÍ pide una acción del cajero (devolver, confirmar el total, resolver): las «en proceso» no. */
+    val porRevisarConAccion: Boolean get() = porRevisar && !enProceso
 
     /** La revisión de esta venta; una venta marcada por la versión anterior se lee como «otro» motivo con su `error`. */
     fun revisionEfectiva(): RevisionDeVenta? = revision ?: error?.let { RevisionDeVenta(codigo = null, mensaje = it) }
@@ -68,6 +82,7 @@ data class VentaEnCola(
             if (recibido != null) j.put("recibido", recibido)
             if (cambio != null) j.put("cambio", cambio)
             if (revision != null) j.put("revision", revision.aJson())
+            if (seguimiento != null) j.put("seguimiento", seguimiento.aJson())
         }
 
     companion object {
@@ -89,10 +104,105 @@ data class VentaEnCola(
                 recibido = if (j.has("recibido")) j.optDouble("recibido") else null,
                 cambio = if (j.has("cambio")) j.optDouble("cambio") else null,
                 revision = RevisionDeVenta.deJson(j.optJSONObject("revision")),
+                seguimiento = SeguimientoDeVenta.deJson(j.optJSONObject("seguimiento")),
             )
         }
     }
 }
+
+/**
+ * El rastro de una venta que el servidor todavía está terminando (`ORDER_PENDING`), igual que en el iPhone (`TaquillaSeguimiento`).
+ * Todo en milisegundos del reloj del teléfono.
+ */
+data class SeguimientoDeVenta(
+    /** Cuándo contestó «sigue en proceso» por primera vez. */
+    val desdeMs: Long,
+    /** Cuántas veces volvió a contestar lo mismo después de la primera. */
+    val reintentos: Int,
+    /** El último envío (o su respuesta): de aquí cuentan los 5 s entre envíos y la espera del siguiente. */
+    val ultimaMs: Long,
+    /** Antes de esto no se reenvía sola. */
+    val proximoMs: Long,
+) {
+    /** ¿Toca el reintento automático? También si el reloj se atrasó (el `proximo` quedó más lejos que cualquier espera). */
+    fun tocaReintentar(ahoraMs: Long): Boolean = ahoraMs >= proximoMs || proximoMs - ahoraMs > ESPERAS_MS.last()
+
+    /** «Reintentar ahora»: sin esperar al plazo, pero con 5 s entre envíos de la misma venta (y con el reloj atrasado, sí). */
+    fun puedeReintentarYa(ahoraMs: Long): Boolean = ahoraMs < ultimaMs || ahoraMs - ultimaMs >= ESPERA_MINIMA_MS
+
+    /**
+     * Se acaba de mandar la venta (sea cual sea la respuesta, incluso un fallo de red o un 5xx): cuentan los 5 s y vuelve a esperar
+     * su turno. Si la respuesta es otra vez «en proceso», [despuesDeOtraRespuesta] recalcula con un reintento más.
+     */
+    fun anotarEnvio(ahoraMs: Long): SeguimientoDeVenta = copy(ultimaMs = ahoraMs, proximoMs = ahoraMs + espera(reintentos))
+
+    /** ¿Ya pasaron los plazos para que un supervisor cierre la caja con esta venta todavía en proceso? */
+    fun plazoCumplido(ahoraMs: Long): Boolean = ahoraMs - desdeMs > PLAZO_PARA_CERRAR_MS && reintentos >= REINTENTOS_PARA_CERRAR
+
+    fun aJson(): JSONObject = JSONObject()
+        .put("desdeMs", desdeMs)
+        .put("reintentos", reintentos)
+        .put("ultimaMs", ultimaMs)
+        .put("proximoMs", proximoMs)
+
+    companion object {
+        /** Espera entre reintentos automáticos: 15 s, 30 s, 1 min, 2 min y luego cada 5 min. */
+        val ESPERAS_MS: List<Long> = listOf(15_000L, 30_000L, 60_000L, 120_000L, 300_000L)
+
+        /** Entre dos envíos de la misma venta (incluido «Reintentar ahora») pasan al menos 5 s. */
+        const val ESPERA_MINIMA_MS = 5_000L
+
+        /** Para que un supervisor cierre con la venta todavía en proceso: más de 15 minutos y al menos 3 reintentos. */
+        const val PLAZO_PARA_CERRAR_MS = 15 * 60_000L
+        const val REINTENTOS_PARA_CERRAR = 3
+
+        fun espera(reintentos: Int): Long = ESPERAS_MS[reintentos.coerceIn(0, ESPERAS_MS.lastIndex)]
+
+        /** El seguimiento después de una respuesta más de «sigue en proceso» (la primera arranca en 0 reintentos). */
+        fun despuesDeOtraRespuesta(anterior: SeguimientoDeVenta?, ahoraMs: Long): SeguimientoDeVenta {
+            val reintentos = anterior?.let { it.reintentos + 1 } ?: 0
+            return SeguimientoDeVenta(
+                desdeMs = anterior?.desdeMs ?: ahoraMs,
+                reintentos = reintentos,
+                ultimaMs = ahoraMs,
+                proximoMs = ahoraMs + espera(reintentos),
+            )
+        }
+
+        fun deJson(j: JSONObject?): SeguimientoDeVenta? {
+            if (j == null || !j.has("desdeMs")) return null
+            return SeguimientoDeVenta(
+                desdeMs = j.optLong("desdeMs", 0L),
+                reintentos = j.optInt("reintentos", 0),
+                ultimaMs = j.optLong("ultimaMs", 0L),
+                proximoMs = j.optLong("proximoMs", 0L),
+            )
+        }
+    }
+}
+
+/**
+ * ¿Esta venta debe salir en este envío?
+ *  - «Por revisar» con acción (total cambiado, por devolver, venta fallida, otro rechazo): nunca sola.
+ *  - «En proceso»: sola cuando toca su turno; con [manual] («Reintentar ahora») sin esperar al plazo, pero con 5 s entre envíos de
+ *    la misma venta (un doble toque no manda dos).
+ *  - Sin respuesta todavía (esperando señal o un error técnico): sí.
+ */
+fun puedeEnviarse(venta: VentaEnCola, ahoraMs: Long, manual: Boolean = false): Boolean = when {
+    venta.enProceso -> {
+        val s = venta.seguimiento
+        s == null || (if (manual) s.puedeReintentarYa(ahoraMs) else s.tocaReintentar(ahoraMs))
+    }
+    venta.porRevisar -> false
+    else -> true
+}
+
+/**
+ * Un supervisor puede cerrar la caja (con su PIN de gerente) solo si TODO lo que bloquea el cierre son ventas «en proceso» que ya
+ * pasaron los plazos. Una venta sin enviar, una «por revisar» con acción o una en proceso reciente siguen bloqueando.
+ */
+fun puedeCerrarConSupervisor(ventas: List<VentaEnCola>, ahoraMs: Long): Boolean =
+    ventas.isNotEmpty() && ventas.all { it.enProceso && it.seguimiento?.plazoCumplido(ahoraMs) == true }
 
 /**
  * Por qué una venta guardada sin señal quedó «por revisar»: lo que dijo el servidor, con las mismas llaves del API (`code`,
@@ -180,8 +290,21 @@ class ColaOffline(private val almacen: AlmacenDeCola) {
     /** Las que siguen en camino: esperan señal o al servidor y se reenvían solas. */
     fun enCamino(): List<VentaEnCola> = todas().filterNot { it.porRevisar }
 
-    /** Las que el servidor rechazó: solo el cajero las resuelve (nunca se reintentan solas ni se reenvían con otra clave). */
+    /** Las que el servidor rechazó o todavía está terminando: salen de aquí solo con la acción del cajero o cuando el servidor las acepta. */
     fun porRevisar(): List<VentaEnCola> = todas().filter { it.porRevisar }
+
+    /** Las que el servidor todavía está terminando (`ORDER_PENDING`): salen solas, espaciadas, con la misma clave. */
+    fun enProceso(): List<VentaEnCola> = todas().filter { it.enProceso }
+
+    /** Las «por revisar» que piden una acción del cajero: las «en proceso» no se resuelven a mano. */
+    fun porRevisarConAccion(): List<VentaEnCola> = todas().filter { it.porRevisarConAccion }
+
+    /** Lo que el envío automático tiene que atender: lo que espera señal y lo que está en proceso. */
+    fun hayQueEnviar(): Boolean = todas().any { !it.porRevisar || it.enProceso }
+
+    /** Las que salen en este envío (ver [puedeEnviarse]); con [soloId] solo esa venta. */
+    fun paraEnviar(ahoraMs: Long, soloId: String? = null, manual: Boolean = false): List<VentaEnCola> =
+        todas().filter { (soloId == null || it.clientSaleId == soloId) && puedeEnviarse(it, ahoraMs, manual) }
 
     /** Agrega la venta; si ya había una con el mismo `clientSaleId` se queda la primera (no se duplica). */
     fun agregar(venta: VentaEnCola): Boolean {
@@ -201,10 +324,53 @@ class ColaOffline(private val almacen: AlmacenDeCola) {
     }
 
     /** La marca «Por revisar» con el motivo estructurado del servidor. La venta sigue guardada, intacta, con su `clientSaleId`. */
-    fun marcarPorRevisar(clientSaleId: String, revision: RevisionDeVenta) {
+    fun marcarPorRevisar(clientSaleId: String, revision: RevisionDeVenta, ahoraMs: Long = System.currentTimeMillis()) {
+        // «En proceso» no es un rechazo: lleva su propio rastro (cuándo empezó y cuándo toca reintentar).
+        if (revision.codigo == CodigosDeCobro.EN_PROCESO) {
+            marcarEnProceso(clientSaleId, revision, ahoraMs)
+            return
+        }
         guardar(
             todas().map {
-                if (it.clientSaleId == clientSaleId) it.copy(intentos = it.intentos + 1, error = revision.mensaje, revision = revision) else it
+                // Otra causa de rechazo: ya no está «en proceso».
+                if (it.clientSaleId == clientSaleId) {
+                    it.copy(intentos = it.intentos + 1, error = revision.mensaje, revision = revision, seguimiento = null)
+                } else {
+                    it
+                }
+            },
+        )
+    }
+
+    /**
+     * `ORDER_PENDING`: el servidor todavía puede completar la venta. Se anota cuándo empezó a estar en proceso, cuántas veces volvió
+     * a contestar lo mismo y cuándo toca el siguiente envío; la venta sigue en la cola con su misma `clientSaleId`. [reemplazo] es la
+     * misma venta con el total ya confirmado (se guarda para que los reintentos lleven el total nuevo).
+     */
+    fun marcarEnProceso(clientSaleId: String, revision: RevisionDeVenta, ahoraMs: Long, reemplazo: VentaEnCola? = null) {
+        guardar(
+            todas().map {
+                if (it.clientSaleId != clientSaleId) {
+                    it
+                } else {
+                    val base = reemplazo?.takeIf { r -> r.clientSaleId == clientSaleId } ?: it
+                    base.copy(
+                        intentos = it.intentos + 1,
+                        error = null,
+                        revision = revision,
+                        seguimiento = SeguimientoDeVenta.despuesDeOtraRespuesta(if (it.enProceso) it.seguimiento else null, ahoraMs),
+                    )
+                }
+            },
+        )
+    }
+
+    /** Una venta «en proceso» se acaba de mandar: cuentan los 5 s y su espera (ver [SeguimientoDeVenta.anotarEnvio]). */
+    fun anotarEnvio(clientSaleId: String, ahoraMs: Long) {
+        guardar(
+            todas().map { v ->
+                val s = v.seguimiento
+                if (v.clientSaleId == clientSaleId && s != null) v.copy(seguimiento = s.anotarEnvio(ahoraMs)) else v
             },
         )
     }
@@ -281,33 +447,71 @@ sealed interface DestinoDeEnvio {
     /** Subió de verdad (la orden salió): se quita de la cola. */
     data object Subida : DestinoDeEnvio
 
-    /** El servidor sigue con ella (`ORDER_PENDING`) o no se supo qué pasó: se queda y se reintenta sola. */
-    data object SigueEnProceso : DestinoDeEnvio
+    /**
+     * Un error técnico que consta que no llegó al servidor (la respuesta no es suya: un portal de red, un proxy caído): la venta no se
+     * registró. Se queda en la cola SIN marcar y se reintenta sola con la misma `clientSaleId`; nunca se le ofrece «Ya la resolví».
+     */
+    data object ErrorTecnico : DestinoDeEnvio
 
-    /** El servidor la rechazó: se queda en la cola marcada «Por revisar» y espera al cajero. */
+    /** El servidor todavía la está terminando (`ORDER_PENDING`): «en proceso», se reenvía sola, espaciada, con la misma clave. */
+    data class EnProceso(val revision: RevisionDeVenta) : DestinoDeEnvio
+
+    /** El servidor la rechazó con un código de negocio: se queda en la cola marcada «Por revisar» y espera al cajero. */
     data class PorRevisar(val revision: RevisionDeVenta) : DestinoDeEnvio
 }
 
+private val FOLIO_EN_PROCESO = Regex("""venta\s+([A-Za-z0-9-]+)\s+sigue en proceso""", RegexOption.IGNORE_CASE)
+
+/** La revisión «en proceso» de una venta (`ORDER_PENDING`): el aviso lo pone [consejoPorRevisar]; aquí va el folio si el servidor lo dio. */
+private fun revisionEnProceso(falla: FallaDeEnvio?, ahoraMs: Long): RevisionDeVenta {
+    val folio = falla?.publicId ?: falla?.mensaje?.let { FOLIO_EN_PROCESO.find(it)?.groupValues?.get(1) }
+    return RevisionDeVenta(
+        codigo = CodigosDeCobro.EN_PROCESO,
+        mensaje = falla?.mensaje?.takeIf { it.isNotBlank() } ?: ORDER_PENDING_ADVICE,
+        publicId = folio,
+        marcadaMs = ahoraMs,
+    )
+}
+
+private fun FallaDeEnvio.diceQueSigueEnProceso(): Boolean =
+    codigo == CodigosDeCobro.EN_PROCESO || (codigo == null && FOLIO_EN_PROCESO.containsMatchIn(mensaje))
+
 /**
- * Una venta se quita de la cola SOLO si el servidor la contó como subida. Cualquier otro rechazo (por devolver, venta fallida, total
- * cambiado, un 4xx, un texto desconocido) la deja marcada con su motivo: ya está cobrada al cliente y no se descarta en silencio.
+ * Una venta se quita de la cola SOLO si el servidor la contó como subida. Regla de Adam (25-12-2026): si no se sabe qué pasó con la
+ * venta queda «por revisar»; «error técnico» (se reintenta sola, sin marcar) solo si consta que no llegó al servidor.
+ *  - Respuesta ilegible (no es del API: un portal de red, un proxy): no llegó → error técnico.
+ *  - `ORDER_PENDING`: el servidor todavía la puede completar → «en proceso» (se reenvía sola, espaciada, con la misma clave).
+ *  - Cualquier otra respuesta del API que no es una subida (un rechazo con `code`, una falla sin `code`, solo `errors` de texto o
+ *    nada que decir): no consta que no se registró → «por revisar» con su motivo. Ya está cobrada al cliente: nunca se descarta.
  */
 fun destinoDeEnvio(r: ResultadoEnvioCola, clientSaleId: String, ahoraMs: Long): DestinoDeEnvio {
-    if (!r.legible) return DestinoDeEnvio.SigueEnProceso
+    if (!r.legible) return DestinoDeEnvio.ErrorTecnico
     if (r.enviadas >= 1 && r.rechazadas == 0 && r.fallas.isEmpty()) return DestinoDeEnvio.Subida
     val falla = r.fallas.firstOrNull { it.clientSaleId == clientSaleId } ?: r.fallas.firstOrNull()
-    if (falla?.codigo == CodigosDeCobro.EN_PROCESO) return DestinoDeEnvio.SigueEnProceso
-    val texto = falla?.mensaje?.takeIf { it.isNotBlank() } ?: r.errores.firstOrNull().orEmpty()
+    if (falla == null) {
+        // Un API anterior solo trae `errors` (texto). «sigue en proceso» con folio es `ORDER_PENDING`; lo demás, «por revisar».
+        val folio = r.errores.firstOrNull()?.let { FOLIO_EN_PROCESO.find(it) }
+        return if (folio != null) {
+            DestinoDeEnvio.EnProceso(
+                RevisionDeVenta(CodigosDeCobro.EN_PROCESO, r.errores.first(), publicId = folio.groupValues[1], marcadaMs = ahoraMs),
+            )
+        } else {
+            DestinoDeEnvio.PorRevisar(RevisionDeVenta(codigo = null, mensaje = motivoDeRechazoSync(r.errores), marcadaMs = ahoraMs))
+        }
+    }
+    if (falla.diceQueSigueEnProceso()) return DestinoDeEnvio.EnProceso(revisionEnProceso(falla, ahoraMs))
+    // Con o sin `code`: no consta que no se registró. «Por revisar» con su motivo (sin `code` no hay conflicto que resolver).
+    val texto = falla.mensaje.takeIf { it.isNotBlank() } ?: r.errores.firstOrNull().orEmpty()
     return DestinoDeEnvio.PorRevisar(
         RevisionDeVenta(
-            codigo = falla?.codigo,
+            codigo = falla.codigo,
             mensaje = motivoDeRechazoSync(listOf(texto)),
-            publicId = falla?.publicId,
-            montoADevolver = falla?.montoADevolver,
-            totalEsperado = falla?.totalEsperado,
-            total = falla?.total,
-            moneda = falla?.moneda,
-            metodoDePago = falla?.metodoDePago,
+            publicId = falla.publicId,
+            montoADevolver = falla.montoADevolver,
+            totalEsperado = falla.totalEsperado,
+            total = falla.total,
+            moneda = falla.moneda,
+            metodoDePago = falla.metodoDePago,
             marcadaMs = ahoraMs,
         ),
     )
@@ -329,6 +533,19 @@ fun revisionDeRechazoHttp(cuerpo: String?, mensaje: String, ahoraMs: Long): Revi
     )
 }
 
+/**
+ * Un 4xx definitivo del `offline/sync` (no un 5xx, 408 ni 429, que son técnicos): «por revisar», salvo que el cuerpo diga
+ * `ORDER_PENDING` (entonces la venta sigue «en proceso»).
+ */
+fun destinoDeRechazoHttp(cuerpo: String?, mensaje: String, ahoraMs: Long): DestinoDeEnvio {
+    val revision = revisionDeRechazoHttp(cuerpo, mensaje, ahoraMs)
+    return if (revision.codigo == CodigosDeCobro.EN_PROCESO) {
+        DestinoDeEnvio.EnProceso(revision.copy(publicId = revision.publicId ?: FOLIO_EN_PROCESO.find(mensaje)?.groupValues?.get(1)))
+    } else {
+        DestinoDeEnvio.PorRevisar(revision)
+    }
+}
+
 // ───────────────────────── «Por revisar» en el Corte ─────────────────────────
 
 enum class AccionPorRevisar {
@@ -340,6 +557,9 @@ enum class AccionPorRevisar {
 
     /** Cualquier otro caso: el cajero lo resolvió con el cliente. */
     YA_LA_RESOLVI,
+
+    /** El servidor todavía la está terminando (`ORDER_PENDING`): solo se puede volver a enviar; nunca se da por resuelta. */
+    REINTENTAR_AHORA,
 }
 
 /** Lo que enseña la tarjeta de una venta por revisar. */
@@ -359,6 +579,10 @@ data class FilaPorRevisar(
     /** La pregunta de una línea antes de quitar la venta de la lista; null si la acción reenvía (el botón ya dice qué pasa). */
     val pregunta: String?,
     val conflicto: ConflictoDeCobro?,
+    /** El folio que dio el servidor (`BT-12`), si lo dio. */
+    val folio: String? = null,
+    /** ¿Sigue «en proceso» en el servidor? Tarjeta neutral «En proceso»: sin ícono de error ni «avisa a tu supervisor». */
+    val enProceso: Boolean = false,
 )
 
 fun filaPorRevisar(v: VentaEnCola, formato: (Double) -> String = ::dinero): FilaPorRevisar {
@@ -366,11 +590,14 @@ fun filaPorRevisar(v: VentaEnCola, formato: (Double) -> String = ::dinero): Fila
     val accion = when (conflicto) {
         is ConflictoDeCobro.PorDevolver -> AccionPorRevisar.YA_DEVOLVI
         is ConflictoDeCobro.TotalCambiado -> AccionPorRevisar.CONFIRMAR_Y_ENVIAR
+        is ConflictoDeCobro.EnProceso -> AccionPorRevisar.REINTENTAR_AHORA
         else -> AccionPorRevisar.YA_LA_RESOLVI
     }
     val pregunta = when (conflicto) {
         is ConflictoDeCobro.PorDevolver -> "¿Ya le devolviste ${formato(conflicto.monto)} al cliente?"
         is ConflictoDeCobro.TotalCambiado -> null
+        // Una venta en proceso no se da por resuelta: no hay pregunta ni «Ya la resolví».
+        is ConflictoDeCobro.EnProceso -> null
         else -> "¿Ya resolviste esta venta con el cliente?"
     }
     val datos = runCatching { JSONObject(v.checkoutData) }.getOrNull()
@@ -386,8 +613,19 @@ fun filaPorRevisar(v: VentaEnCola, formato: (Double) -> String = ::dinero): Fila
         accion = accion,
         pregunta = pregunta,
         conflicto = conflicto,
+        folio = v.revisionEfectiva()?.publicId,
+        enProceso = conflicto is ConflictoDeCobro.EnProceso,
     )
 }
+
+/** «Ana Pérez · $500.00 · 16:05 · BT-12»: quién, cuánto, a qué hora y el folio (si el servidor lo dio) de una venta por revisar. */
+fun lineaPorRevisar(fila: FilaPorRevisar, formato: (Double) -> String = ::dinero, hora: (Long) -> String = FormatoEquipo::horaMx24): String =
+    listOfNotNull(
+        fila.cliente.takeIf { it.isNotBlank() },
+        formato(fila.monto),
+        if (fila.horaMs > 0L) hora(fila.horaMs) else null,
+        fila.folio?.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
 
 /**
  * La misma venta con el total nuevo ya confirmado con el cliente: `expectedTotal` = el total que pide ahora el servidor, el efectivo
@@ -410,6 +648,7 @@ fun VentaEnCola.conTotalConfirmado(conflicto: ConflictoDeCobro.TotalCambiado): V
         cambio = nuevoCambio,
         error = null,
         revision = null,
+        seguimiento = null,
     )
 }
 
@@ -477,6 +716,46 @@ object VentaSinSenal {
     fun textoNoCerrarPorRevisar(n: Int): String =
         if (n == 1) "Hay 1 venta por revisar. Resuélvela aquí antes de cerrar el turno."
         else "Hay $n ventas por revisar. Resuélvelas aquí antes de cerrar el turno."
+
+    /** «2 en proceso»: las que el servidor todavía está terminando. */
+    fun textoEnProceso(n: Int): String = "$n en proceso"
+
+    /** Lo que se le explica a quien tiene SOLO ventas en proceso (si hay otras por revisar manda [AYUDA_POR_REVISAR] o [AYUDA_MEZCLADA]). */
+    const val AYUDA_EN_PROCESO =
+        "El servidor todavía está terminando estas ventas. Se envían solas; no devuelvas ni cobres otra vez. Mientras estén aquí no se puede cerrar la caja; si pasan 15 minutos, un supervisor puede cerrar con su PIN."
+
+    /** Con una mezcla (algunas en proceso y otras que piden al cajero) la ayuda lo dice: las primeras se envían solas. */
+    const val AYUDA_MEZCLADA =
+        "El cliente ya pagó y el servidor no registró estas ventas. No se borran: resuelve cada una (las que siguen en proceso se envían solas; no devuelvas ni cobres otra vez). Mientras estén aquí no se puede cerrar la caja."
+
+    const val AYUDA_POR_REVISAR =
+        "El cliente ya pagó y el servidor no registró estas ventas. No se borran ni se envían solas: resuélvelas una por una. Mientras estén aquí no se puede cerrar la caja."
+
+    fun ayudaDelCortePorRevisar(enProceso: Int, total: Int): String = when {
+        total > 0 && enProceso >= total -> AYUDA_EN_PROCESO
+        enProceso > 0 -> AYUDA_MEZCLADA
+        else -> AYUDA_POR_REVISAR
+    }
+
+    fun tituloDelCortePorRevisar(n: Int): String = if (n == 1) "1 venta por revisar" else "$n ventas por revisar"
+
+    // ── Cerrar la caja con ventas todavía en proceso (un supervisor, con su PIN de gerente) ──
+
+    /** El aviso de «Cerrar turno» cuando lo único que lo bloquea son ventas todavía en proceso y ya pasaron los plazos. */
+    fun avisoCierreConSupervisor(n: Int): String {
+        val cuantas = if (n == 1) "1 venta todavía en proceso" else "$n ventas todavía en proceso"
+        return "Hay $cuantas en el servidor. Un supervisor puede cerrar con su PIN: quedan «Por revisar»."
+    }
+
+    const val BOTON_CERRAR_CON_SUPERVISOR = "Cerrar con supervisor"
+
+    const val CAMPO_PIN_SUPERVISOR =
+        "Un supervisor autoriza este cierre con su PIN de gerente. Las ventas en proceso quedan «Por revisar»: no se borran ni se dan por vendidas o devueltas."
+
+    const val ERROR_PIN_SUPERVISOR_VACIO = "Un supervisor tiene que escribir su PIN de gerente para cerrar con ventas en proceso."
+    const val ERROR_PIN_SUPERVISOR_INCORRECTO = "PIN de gerente incorrecto. Pídeselo al supervisor e inténtalo otra vez."
+    const val ERROR_ENVIO_EN_CURSO = "Se está enviando una venta. Espera un momento e inténtalo otra vez."
+    const val ERROR_COLA_CAMBIO = "La cola de ventas cambió. Revisa el corte e inténtalo de nuevo."
 }
 
 data class EstimadoSinSenal(val total: Double, val aproximado: Boolean)

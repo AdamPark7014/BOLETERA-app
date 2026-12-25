@@ -19,6 +19,9 @@ import java.util.TimeZone
  *  - `SETTLEMENT_REFUND_REQUIRED` { publicId, refundAmount, currency, paymentMethod, reason }: el dinero entró y los boletos no se
  *    pudieron emitir. Pantalla «Devuelve $X al cliente»: nunca «vendido», boletos ni impresión.
  *  - `ORDER_FAILED` { publicId }: la venta falló sin cobro del servidor; repetir la misma `clientSaleId` ya no sirve.
+ *  - `ORDER_PENDING` { publicId, message } (22-12-2026, `checkout-conflict.ts` 7437b57e): la venta TODAVÍA puede completarse en el servidor.
+ *    No es rechazo ni devolución: con el cajero presente el intento sigue incierto (misma `clientSaleId`); en la cola sin señal es
+ *    un tipo propio de «Por revisar» que se reenvía solo, espaciado, con la misma clave.
  */
 
 /** Los `code` del API que decide este contrato (`ORDER_TOTAL_CHANGED` ya vive en `ConflictoOrden.kt`). */
@@ -46,6 +49,9 @@ sealed interface ConflictoDeCobro {
     ) : ConflictoDeCobro
 
     data class VentaFallida(val publicId: String?, val mensaje: String?) : ConflictoDeCobro
+
+    /** `ORDER_PENDING`: el servidor todavía está terminando la venta. Ni se devuelve ni se cobra otra vez: se reenvía con la misma clave. */
+    data class EnProceso(val publicId: String?, val mensaje: String?) : ConflictoDeCobro
 }
 
 internal fun JSONObject.textoDeCobro(clave: String): String? {
@@ -95,6 +101,7 @@ fun conflictoDeCobroDeCuerpo(o: JSONObject?): ConflictoDeCobro? {
             }
         }
         CodigosDeCobro.VENTA_FALLIDA -> ConflictoDeCobro.VentaFallida(o.textoDeCobro("publicId"), o.textoDeCobro("message"))
+        CodigosDeCobro.EN_PROCESO -> ConflictoDeCobro.EnProceso(o.textoDeCobro("publicId"), o.textoDeCobro("message"))
         else -> null
     }
 }
@@ -362,6 +369,13 @@ class DevolucionesPendientes(private val almacen: AlmacenDeDevoluciones) {
         return guardar(actual + devolucion)
     }
 
+    /**
+     * ¿Hay una devolución sin hacer? Se lee del teléfono EN CADA decisión de vender, no de una copia en memoria: otro cajero que entró
+     * en el mismo teléfono (el ViewModel de la sesión anterior sigue vivo en la actividad) pudo dejar una o resolverla, y una copia
+     * vieja haría vender con una devolución pendiente o pedir otra vez una ya hecha (dinero devuelto dos veces).
+     */
+    fun hayPendientes(): Boolean = leer().isNotEmpty()
+
     /** «Ya lo devolví»: quita solo esa devolución. */
     fun resolver(id: String): List<DevolucionPendiente> {
         val actual = leer()
@@ -392,27 +406,73 @@ fun avisoDeVentaFallida(forma: MetodoPago): String =
 
 // ───────────────────────── «Por revisar»: ventas sin señal que el servidor no aceptó ─────────────────────────
 
-/** Qué hacer con una venta guardada sin señal que el servidor no registró (el cliente ya pagó en efectivo). */
-fun consejoPorRevisar(conflicto: ConflictoDeCobro?, monto: Double, formato: (Double) -> String = ::dinero): String =
-    when (conflicto) {
-        is ConflictoDeCobro.PorDevolver ->
-            "Devuelve ${formato(conflicto.monto)} en efectivo al cliente: no se pudieron emitir los boletos y la venta quedó «por devolver»."
+/** La venta sigue en proceso en el servidor: no es un rechazo, no se devuelve nada y se reenvía sola con la misma clave. */
+const val ORDER_PENDING_ADVICE = "La venta sigue en proceso. No devuelvas el dinero ni cobres otra vez: se vuelve a enviar sola."
+
+/**
+ * Con el cajero presente el cobro en línea contestó «sigue en proceso» (`ORDER_PENDING` o una orden `PENDING` al repetir la clave): aquí
+ * NADA se reenvía solo, así que el aviso dice que el siguiente «Cobrar» lleva la misma clave (mismo texto que el iPhone).
+ */
+const val AVISO_EN_PROCESO_EN_LINEA =
+    "La venta sigue en proceso en el servidor. No devuelvas el dinero ni cobres otra vez: espera un momento y toca «Cobrar» de nuevo; no se cobra doble."
+
+/**
+ * Qué hacer con una venta guardada sin señal que el servidor no registró (el cliente ya pagó). [forma] es cómo pagó; la app solo
+ * guarda ventas en efectivo, así que el valor por omisión es el de siempre (mismos textos que `reviewAdvice` de `checkout-conflict.ts`).
+ */
+fun consejoPorRevisar(
+    conflicto: ConflictoDeCobro?,
+    monto: Double,
+    formato: (Double) -> String = ::dinero,
+    forma: MetodoPago = MetodoPago.EFECTIVO,
+): String {
+    val efectivo = forma == MetodoPago.EFECTIVO
+    return when (conflicto) {
+        is ConflictoDeCobro.EnProceso -> ORDER_PENDING_ADVICE
+        is ConflictoDeCobro.PorDevolver -> when {
+            efectivo ->
+                "Devuelve ${formato(conflicto.monto)} en efectivo al cliente: no se pudieron emitir los boletos y la venta quedó «por devolver»."
+            forma == MetodoPago.TARJETA ->
+                "Anula el cobro de ${formato(conflicto.monto)} en la terminal: no se pudieron emitir los boletos y la venta quedó «por devolver»."
+            else ->
+                "Devuelve ${formato(conflicto.monto)} al cliente: anula en la terminal la parte de tarjeta y regresa el resto en efectivo. No se pudieron emitir los boletos y la venta quedó «por devolver»."
+        }
         is ConflictoDeCobro.VentaFallida ->
-            "La venta de ${formato(monto)} no se completó y no se registró. Véndela otra vez con una venta nueva o devuelve el efectivo al cliente."
+            if (efectivo) {
+                "La venta de ${formato(monto)} no se completó y no se registró. Véndela otra vez con una venta nueva o devuelve el efectivo al cliente."
+            } else {
+                "La venta de ${formato(monto)} no se completó y no se registró. La terminal ya cobró: véndela otra vez sin cobrar de nuevo o anula el cobro y devuelve lo cobrado."
+            }
         is ConflictoDeCobro.TotalCambiado -> {
             val diferencia = redondear2(maxOf(0.0, conflicto.total - conflicto.esperado))
-            "El total cambió de ${formato(conflicto.esperado)} a ${formato(conflicto.total)}. Cobra ${formato(diferencia)} más al cliente y avisa a tu supervisor."
+            val cambio = "El total cambió de ${formato(conflicto.esperado)} a ${formato(conflicto.total)}."
+            when {
+                efectivo -> "$cambio Cobra ${formato(diferencia)} más al cliente y avisa a tu supervisor."
+                forma == MetodoPago.TARJETA ->
+                    "$cambio La terminal ya cobró ${formato(conflicto.esperado)}: cobra ${formato(diferencia)} más en la terminal y avisa a tu supervisor."
+                else -> "$cambio Cobra ${formato(diferencia)} más en efectivo y avisa a tu supervisor."
+            }
         }
-        null -> "No se registró la venta de ${formato(monto)}. El cliente ya pagó en efectivo: avisa a tu supervisor antes de devolverle el dinero."
+        null ->
+            if (efectivo) {
+                "No se registró la venta de ${formato(monto)}. El cliente ya pagó en efectivo: avisa a tu supervisor antes de devolverle el dinero."
+            } else {
+                "No se registró la venta de ${formato(monto)}. El cliente ya pagó: avisa a tu supervisor antes de devolverle el dinero o anular el cobro en la terminal."
+            }
     }
+}
 
 /** El botón de cada venta de «Por revisar»: lo que el cajero hizo con el cliente. */
 fun etiquetaPorRevisar(conflicto: ConflictoDeCobro?, formato: (Double) -> String = ::dinero): String =
     when (conflicto) {
+        is ConflictoDeCobro.EnProceso -> "Reintentar ahora"
         is ConflictoDeCobro.PorDevolver -> "Ya devolví"
         is ConflictoDeCobro.TotalCambiado -> "Confirmar ${formato(conflicto.total)} y enviar"
         else -> "Ya la resolví"
     }
+
+/** Una venta en proceso no se puede marcar como resuelta ni borrar: el servidor todavía puede completarla (`canResolveByHand`). */
+fun puedeResolverseAMano(conflicto: ConflictoDeCobro?): Boolean = conflicto !is ConflictoDeCobro.EnProceso
 
 // ───────────────────────── Qué hacer con cada conflicto del cobro directo ─────────────────────────
 
@@ -436,6 +496,12 @@ sealed interface PlanDeConflicto {
 
     /** La venta sigue armada; la siguiente vez va con una `clientSaleId` nueva. */
     data class RearmarVenta(val aviso: String, val terminalYaCobro: Boolean) : PlanDeConflicto
+
+    /**
+     * `ORDER_PENDING` (o una orden que sigue `PENDING` al repetir la clave): el servidor todavía puede completarla. El intento queda
+     * incierto: el siguiente «Cobrar» lleva la MISMA `clientSaleId` y la terminal, si ya cobró, sigue marcada como cobrada.
+     */
+    data class SigueEnProceso(val aviso: String, val terminalYaCobro: Boolean) : PlanDeConflicto
 }
 
 fun planDeConflicto(
@@ -453,6 +519,41 @@ fun planDeConflicto(
         aviso = avisoDeVentaFallida(venta.forma),
         terminalYaCobro = venta.forma != MetodoPago.EFECTIVO,
     )
+    is ConflictoDeCobro.EnProceso -> PlanDeConflicto.SigueEnProceso(
+        aviso = AVISO_EN_PROCESO_EN_LINEA,
+        terminalYaCobro = venta.forma != MetodoPago.EFECTIVO,
+    )
+}
+
+// ───────────────────────── Un 200 que NO es una venta hecha ─────────────────────────
+
+/**
+ * Qué trae el `status` de la orden que contesta `POST taquilla/checkout`. Una venta nueva sale `COMPLETED`; al repetir la clave el API
+ * contesta 200 con la orden de entonces (`replayResponse`): solo `FAILED` y `PENDING_REFUND` lanzan 409, así que una orden `PENDING`
+ * o `CANCELLED` también vuelve como 200 y NO es una venta hecha: ni «cobrado», ni boletos, ni recibo, ni impresión.
+ */
+enum class SalidaDeCobro {
+    /** `COMPLETED` (o un API que no dice el estado): la venta salió. */
+    COMPLETA,
+
+    /** `PENDING`: el servidor todavía puede completarla. */
+    EN_PROCESO,
+
+    /** `CANCELLED`, `FAILED`, `REFUNDED`… o un estado desconocido: la venta no existe como venta hecha. */
+    NO_SALIO,
+}
+
+fun salidaDeCobro(estado: String?): SalidaDeCobro = when (estado?.trim()?.uppercase()) {
+    null, "", "COMPLETED" -> SalidaDeCobro.COMPLETA
+    "PENDING" -> SalidaDeCobro.EN_PROCESO
+    else -> SalidaDeCobro.NO_SALIO
+}
+
+/** El plan de un 200 que no es una venta hecha; null si la venta sí salió. Mismos avisos que los 409 equivalentes. */
+fun planDeEstadoDeCobro(estado: String?, forma: MetodoPago): PlanDeConflicto? = when (salidaDeCobro(estado)) {
+    SalidaDeCobro.COMPLETA -> null
+    SalidaDeCobro.EN_PROCESO -> PlanDeConflicto.SigueEnProceso(AVISO_EN_PROCESO_EN_LINEA, forma != MetodoPago.EFECTIVO)
+    SalidaDeCobro.NO_SALIO -> PlanDeConflicto.RearmarVenta(avisoDeVentaFallida(forma), forma != MetodoPago.EFECTIVO)
 }
 
 /** Lo que se reenvía tras confirmar el total nuevo. La `clientSaleId` es la misma (la orden no se creó). */
@@ -477,4 +578,105 @@ fun reenvioTrasConfirmar(venta: InstantaneaDeVenta, conflicto: ConflictoDeCobro.
     val debido = redondear2(total - tarjeta)
     val recibido = redondear2(maxOf(venta.efectivoRecibido ?: 0.0, debido))
     return ReenvioConTotalNuevo(total, debido, recibido, if (venta.forma == MetodoPago.MIXTO) tarjeta else null)
+}
+
+// ───────────────────────── Lo ya confirmado de UNA venta: un reintento manda exactamente eso ─────────────────────────
+
+/**
+ * Lo que el cajero confirmó con el cliente cuando el total subió (la diferencia YA se cobró: en la terminal o en efectivo). Si luego se
+ * pierde la respuesta (sin señal) o la venta falla (`ORDER_FAILED`), el siguiente «Cobrar» NO puede volver a mandar el total viejo:
+ * el servidor volvería a pedir la diferencia y se cobraría dos veces, o al cancelar se devolvería de menos. Vale mientras la venta sea
+ * la misma ([firma]).
+ */
+data class ConfirmacionDeTotal(
+    val firma: String,
+    /** El total nuevo: es el `expectedTotal` del reenvío. */
+    val total: Double,
+    /** Lo que se debe en efectivo con el total nuevo (en mixto, `total − tarjeta`); null en tarjeta. */
+    val efectivoDebido: Double?,
+    /** El efectivo recibido, ya subido lo que hacía falta; null en tarjeta. */
+    val efectivoRecibido: Double?,
+    val mixto: Boolean,
+)
+
+/** Lo que se manda en este cobro: lo confirmado si lo hay, y si no lo que el cajero ve en pantalla. */
+data class CobroDelIntento(
+    val total: Double,
+    /** `expectedTotal` de la petición. */
+    val esperado: Double,
+    val efectivoDebido: Double?,
+    val efectivoRecibido: Double?,
+    val mixto: Boolean,
+    /** ¿Sale de un total ya confirmado con el cliente (y no de la cotización de pantalla)? */
+    val confirmado: Boolean,
+)
+
+/** El efectivo de un reenvío confirmado: lo debido ya está cubierto (`falta` = 0). Null en tarjeta. */
+fun CobroDelIntento.cambioConfirmado(): CambioEfectivo? {
+    if (!confirmado) return null
+    val recibido = efectivoRecibido ?: return null
+    val debido = efectivoDebido ?: total
+    return CambioEfectivo(total = debido, recibido = recibido, cambio = redondear2(maxOf(0.0, recibido - debido)), falta = 0.0)
+}
+
+/** La venta que se manda: en pago mixto con total confirmado el efectivo es lo que se debe ahora (la tarjeta queda igual). */
+fun CobroDelIntento.ventaParaEnviar(venta: PosVenta): PosVenta =
+    if (confirmado && mixto && efectivoDebido != null) venta.copy(efectivoMixto = efectivoDebido) else venta
+
+fun confirmacionDeTotal(firma: String, venta: InstantaneaDeVenta, conflicto: ConflictoDeCobro.TotalCambiado): ConfirmacionDeTotal {
+    val r = reenvioTrasConfirmar(venta, conflicto)
+    return ConfirmacionDeTotal(firma, r.totalEsperado, r.efectivoDebido, r.efectivoRecibido, mixto = venta.forma == MetodoPago.MIXTO)
+}
+
+/**
+ * El intento de cobro de la venta en curso: su `clientSaleId` (la misma mientras la venta no cambie, para no cobrar doble) y el total
+ * que el cajero ya confirmó. Lógica pura: el ViewModel solo lo consulta.
+ */
+class IntentoDeCobro {
+    private var firma: String? = null
+    private var clave: String? = null
+
+    var confirmacion: ConfirmacionDeTotal? = null
+        private set
+
+    /** La `clientSaleId` de esta venta; si la venta cambió (otra firma) se pide una nueva con [nueva]. */
+    fun clave(firma: String, nueva: () -> String): String {
+        val actual = clave
+        if (actual != null && this.firma == firma) return actual
+        return nueva().also {
+            this.firma = firma
+            clave = it
+        }
+    }
+
+    fun claveActual(): String? = clave
+
+    /** El cajero confirmó el total nuevo: de aquí en adelante un reintento de la misma venta manda esto. */
+    fun confirmar(c: ConfirmacionDeTotal) {
+        confirmacion = c
+    }
+
+    /** Lo que se manda ahora. Una confirmación de otra venta (otra firma) se olvida. */
+    fun cobro(firma: String, totalVisto: Double, esperadoVisto: Double): CobroDelIntento {
+        if (confirmacion?.firma != firma) confirmacion = null
+        val c = confirmacion
+            ?: return CobroDelIntento(totalVisto, esperadoVisto, null, null, mixto = false, confirmado = false)
+        return CobroDelIntento(c.total, c.total, c.efectivoDebido, c.efectivoRecibido, c.mixto, confirmado = true)
+    }
+
+    /**
+     * El servidor no dejó orden (`ORDER_FAILED`, un rechazo definitivo): el siguiente cobro es otra venta, con otra clave. Lo ya
+     * confirmado se conserva: la terminal cobró ese total y la venta sigue siendo la misma.
+     */
+    fun ventaNueva() {
+        firma = null
+        clave = null
+    }
+
+    /** La venta terminó, se canceló o se devolvió: no queda nada. */
+    fun terminar() {
+        firma = null
+        clave = null
+        confirmacion = null
+    }
 }

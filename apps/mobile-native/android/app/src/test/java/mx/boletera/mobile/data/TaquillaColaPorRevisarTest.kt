@@ -94,14 +94,16 @@ class TaquillaColaPorRevisarTest {
         val r = parseResultadoEnvioCola(
             """{"synced":0,"failed":1,"errors":["ORDER_PENDING"],"failures":[{"clientSaleId":"a","code":"ORDER_PENDING","message":"Sigue en proceso"}]}""",
         )
-        assertEquals(DestinoDeEnvio.SigueEnProceso, destinoDeEnvio(r, "a", 1L))
+        val d = destinoDeEnvio(r, "a", 1L) as DestinoDeEnvio.EnProceso
+        assertEquals(CodigosDeCobro.EN_PROCESO, d.revision.codigo)
     }
 
     @Test
     fun unaRespuestaIlegible_no_marca_nada_se_reintenta() {
         val r = parseResultadoEnvioCola("<html>portal de la red</html>")
         assertFalse(r.legible)
-        assertEquals(DestinoDeEnvio.SigueEnProceso, destinoDeEnvio(r, "a", 1L))
+        // No es una respuesta del API (un portal de la red): consta que no llegó → error técnico, se reintenta con la misma clave.
+        assertEquals(DestinoDeEnvio.ErrorTecnico, destinoDeEnvio(r, "a", 1L))
     }
 
     @Test
