@@ -5,6 +5,7 @@ import { isPublicCatalogEvent, publicCatalogEventWhere } from '../../common/even
 import { PrismaService } from '../prisma/prisma.service';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { CATALOG_TTL_SECONDS, ReadCacheService } from '../../common/read-cache.service';
+import { CatalogVersionService } from '../../common/catalog-version.service';
 import { createHash } from 'node:crypto';
 import { eventTimeZone } from '@boletera/shared';
 import { publicEventPolicies, publicVenue } from './public-event';
@@ -84,14 +85,21 @@ type ListParams = {
 export class DiscoveryService {
   private readonly catalogs = new StaleCache<Catalog>(
     CATALOG_TTL_SECONDS * 1000,
-    3 * CATALOG_TTL_SECONDS * 1000
+    2 * CATALOG_TTL_SECONDS * 1000
   );
 
   constructor(
     private prisma: PrismaService,
     private readCache: ReadCacheService,
-    @Optional() private chargeRules?: ChargeRulesService
+    @Optional() private chargeRules?: ChargeRulesService,
+    @Optional() private versions?: CatalogVersionService
   ) {}
+
+  /** Lectura en Redis con la versión de la tienda en la llave: al cambiar un precio, la venta o una fecha, deja de valer. */
+  private async cached<T>(orgId: string, key: string, loader: () => Promise<T>): Promise<T> {
+    const stamp = this.versions ? `:v${await this.versions.stamp(orgId)}` : '';
+    return this.readCache.getOrSet(`${key}${stamp}`, CATALOG_TTL_SECONDS, loader);
+  }
 
   private whenRange(when?: string): { gte?: Date; lte?: Date } | undefined {
     if (!when || when === 'ALL') return undefined;
@@ -124,7 +132,7 @@ export class DiscoveryService {
       .slice(0, 16);
     const orgId = params.orgId ?? 'none';
     const key = this.readCache.catalogListKey(orgId, fp);
-    return this.readCache.getOrSet(key, CATALOG_TTL_SECONDS, () => this.listEventsUncached(params));
+    return this.cached(orgId, key, () => this.listEventsUncached(params));
   }
 
   private async listEventsUncached(params: ListParams) {
@@ -298,8 +306,9 @@ export class DiscoveryService {
     return buildCalendar(entries, query, new Date());
   }
 
-  private catalogOf(orgId: string): Promise<Catalog> {
-    return this.catalogs.get(orgId, () => this.loadCatalog(orgId));
+  private async catalogOf(orgId: string): Promise<Catalog> {
+    const version = this.versions ? await this.versions.stamp(orgId) : '';
+    return this.catalogs.get(orgId, () => this.loadCatalog(orgId), version);
   }
 
   private async loadCatalog(orgId: string): Promise<Catalog> {
@@ -359,17 +368,16 @@ export class DiscoveryService {
   }
 
   /**
-   * Boletos pagados por función en la ventana de «Lo más comprado». La muestra no cuenta (su pago es de
-   * demostración) y las cortesías tampoco (total en cero).
+   * Boletos pagados por función en la ventana de «Lo más comprado». Las cortesías no cuentan (total en cero). La
+   * muestra sí: es solo el orden de la portada; dinero, cortes y reportes la dejan fuera con `common/sample-event`.
    */
   private async ticketsSold(
     orgId: string,
-    events: { id: string; esMuestra: boolean; offers: { id: string }[] }[],
+    events: { id: string; offers: { id: string }[] }[],
     now: Date
   ) {
     const eventOfOffer = new Map<string, string>();
-    const real = events.filter((e) => !isSample(e));
-    for (const e of real) for (const o of e.offers) eventOfOffer.set(o.id, e.id);
+    for (const e of events) for (const o of e.offers) eventOfOffer.set(o.id, e.id);
     const sold = new Map<string, number>();
     if (!eventOfOffer.size) return sold;
     const rows = await this.prisma.orderItem.groupBy({
@@ -380,7 +388,7 @@ export class DiscoveryService {
           status: 'COMPLETED',
           totalAmount: { gt: 0 },
           createdAt: { gte: new Date(now.getTime() - HOME.DEMAND_DAYS * 24 * 60 * 60 * 1000) },
-          eventId: { in: real.map((e) => e.id) },
+          eventId: { in: events.map((e) => e.id) },
         },
       },
       _sum: { quantity: true },
@@ -459,9 +467,7 @@ export class DiscoveryService {
 
   async getBySlug(slug: string, orgId: string) {
     const key = this.readCache.catalogSlugKey(orgId, slug);
-    return this.readCache.getOrSet(key, CATALOG_TTL_SECONDS, () =>
-      this.getBySlugUncached(slug, orgId)
-    );
+    return this.cached(orgId, key, () => this.getBySlugUncached(slug, orgId));
   }
 
   private async getBySlugUncached(slug: string, orgId: string) {
@@ -630,9 +636,7 @@ export class DiscoveryService {
   async listArtists(orgId: string, limit = 60) {
     const take = Math.min(Math.max(limit, 1), 200);
     const key = this.readCache.catalogListKey(orgId, `artists:${take}`);
-    return this.readCache.getOrSet(key, CATALOG_TTL_SECONDS, () =>
-      this.listArtistsUncached(orgId, take)
-    );
+    return this.cached(orgId, key, () => this.listArtistsUncached(orgId, take));
   }
 
   private async listArtistsUncached(orgId: string, take: number) {
@@ -726,9 +730,7 @@ export class DiscoveryService {
    */
   async listPointsOfSale(orgId: string) {
     const key = this.readCache.catalogListKey(orgId, 'points-of-sale');
-    return this.readCache.getOrSet(key, CATALOG_TTL_SECONDS, () =>
-      this.listPointsOfSaleUncached(orgId)
-    );
+    return this.cached(orgId, key, () => this.listPointsOfSaleUncached(orgId));
   }
 
   private async listPointsOfSaleUncached(orgId: string) {
@@ -842,7 +844,7 @@ export class DiscoveryService {
 
   async facets(orgId?: string) {
     const key = this.readCache.facetsKey(orgId ?? 'none');
-    return this.readCache.getOrSet(key, CATALOG_TTL_SECONDS, () => this.facetsUncached(orgId));
+    return this.cached(orgId ?? 'none', key, () => this.facetsUncached(orgId));
   }
 
   private async facetsUncached(orgId?: string) {
@@ -887,13 +889,12 @@ export class DiscoveryService {
 
   async listVenues(params: { orgId?: string; limit?: number; city?: string }) {
     const take = Math.min(Math.max(params.limit ?? 24, 1), 60);
+    const orgId = params.orgId ?? 'none';
     const key = this.readCache.catalogListKey(
-      params.orgId ?? 'none',
+      orgId,
       `venues:${take}:${params.city?.toLowerCase() ?? ''}`
     );
-    return this.readCache.getOrSet(key, CATALOG_TTL_SECONDS, () =>
-      this.listVenuesUncached(params, take)
-    );
+    return this.cached(orgId, key, () => this.listVenuesUncached(params, take));
   }
 
   private async listVenuesUncached(params: { orgId?: string; city?: string }, take: number) {

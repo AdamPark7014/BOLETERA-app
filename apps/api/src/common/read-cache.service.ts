@@ -2,8 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { RedisService } from './redis.service';
 
-/** Cartelera / ficha / facetas: TTL corto con stale vía Cache-Control en el controller. */
-export const CATALOG_TTL_SECONDS = 20;
+/**
+ * Cartelera / ficha / facetas: pocos segundos, porque traen lugares disponibles. Un cambio de precio, venta o fecha no
+ * espera a que venza: cambia la llave (`CatalogVersionService`).
+ */
+export const CATALOG_TTL_SECONDS = 5;
 /** Disponibilidad: se invalida al vender; TTL corto de respaldo. */
 export const AVAILABILITY_TTL_SECONDS = 5;
 

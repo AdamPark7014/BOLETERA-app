@@ -26,3 +26,12 @@ test('no crece sin tope', async () => {
   await cache('c', 1000, pedir, 0);
   assert.equal(await cache('a', 1000, pedir, 1), 4);
 });
+
+test('con máximo, lo guardado no dura más aunque se pida', async () => {
+  const cache = crearCacheCorta(200, 3000);
+  let veces = 0;
+  const pedir = async () => ++veces;
+  await cache('k', 30_000, pedir, 0);
+  assert.equal(await cache('k', 30_000, pedir, 2999), 1);
+  assert.equal(await cache('k', 30_000, pedir, 3001), 2);
+});

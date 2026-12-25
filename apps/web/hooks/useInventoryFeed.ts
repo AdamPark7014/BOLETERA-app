@@ -126,8 +126,10 @@ export function useInventoryFeed(eventId: string): InventoryFeed {
     let lastStreamAt = Date.now();
 
     async function loadAggregates(): Promise<InventoryAggregates | null> {
+      // Sin la caché del navegador: con `stale-while-revalidate` enseñaba lugares de hace medio minuto.
       const res = await fetch(`${API}/inventory/${eventId}/availability`, {
         signal: controller.signal,
+        cache: 'no-store',
       });
       if (!res.ok) throw new Error(`availability ${res.status}`);
       const data = (await res.json()) as InventoryAggregates;
@@ -149,12 +151,13 @@ export function useInventoryFeed(eventId: string): InventoryFeed {
         // Un recinto de 22,000 butacas son 11 páginas: el límite de ráfaga del API (10 por
         // segundo) respondía 429 a media carga y el mapa se quedaba sin disponibilidad.
         // Ante 429 se espera lo que pide `Retry-After` (o un respaldo creciente) y se reintenta.
-        let res = await fetch(url, { signal: controller.signal });
+        const pedir = () => fetch(url, { signal: controller.signal, cache: 'no-store' });
+        let res = await pedir();
         for (let attempt = 1; res.status === 429 && attempt <= 5 && !cancelled; attempt++) {
           const after = Number(res.headers.get('retry-after'));
           const waitMs = Number.isFinite(after) && after > 0 ? after * 1000 : 400 * attempt;
           await new Promise((r) => setTimeout(r, Math.min(waitMs, 5_000)));
-          res = await fetch(url, { signal: controller.signal });
+          res = await pedir();
         }
         if (!res.ok) throw new Error(`seats ${res.status}`);
         const page = (await res.json()) as {

@@ -3,7 +3,8 @@ import { EventStatus, Prisma } from '@prisma/client';
 import { publicCatalogEventWhere } from '../../common/event-visibility';
 import { RedisService } from '../../common/redis.service';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
-import { allInPrice, ratesFromSettings } from '../../common/pricing-rates';
+import { CatalogVersionService } from '../../common/catalog-version.service';
+import { allInPrice, priceBreakdown, ratesFromSettings } from '../../common/pricing-rates';
 import { PrismaService } from '../prisma/prisma.service';
 import { liteArtworkOf, type LiteArtwork } from '../event-art/public-artwork';
 import { ClaudeClient } from './claude-client';
@@ -29,12 +30,43 @@ export type SmartSearchHit = {
   minPrice: number;
   /** Precio final con cargos e IVA, el mismo que enseñan la cartelera y la ficha. */
   minPriceAllIn?: number;
+  minPriceBreakdown?: ReturnType<typeof priceBreakdown>;
   venue?: { name: string; city: string } | null;
   /** Evento con varias fechas: quien muestra los resultados las junta. */
   series?: { id: string } | null;
   score: number;
   available: boolean;
 };
+
+/** Lo único que se guarda de una búsqueda: cuáles eventos y en qué orden. El precio y los lugares se leen al responder. */
+type HitRef = { id: string; score: number };
+
+/** Lo entendido de la frase. */
+type Reading = {
+  understood: string;
+  chips: string[];
+  filters: SmartSearchFilters;
+  source: string;
+  usage: { inputTokens: number; outputTokens: number } | null;
+};
+
+type CachedSearch = Reading & {
+  /** Versión de la tienda con la que se armó la lista (`CatalogVersionService`). */
+  stamp: string;
+  results: HitRef[];
+  alternatives: HitRef[];
+};
+
+/** Lo necesario para calcular el precio que se anuncia, igual que la cartelera. */
+const PRICE_SELECT = {
+  organizationId: true,
+  ticketVatTreatment: true,
+  organization: { select: { settings: true } },
+  // El «desde» sale de las ofertas a la venta, igual que en la cartelera (la columna minPrice puede ir atrasada).
+  offers: { where: { isAvailable: true }, select: { basePrice: true, remainingQuantity: true } },
+} satisfies Prisma.EventSelect;
+
+type PriceRow = Prisma.EventGetPayload<{ select: typeof PRICE_SELECT & { id: true } }>;
 
 @Injectable()
 export class SmartSearchService {
@@ -44,42 +76,118 @@ export class SmartSearchService {
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
     private readonly claude: ClaudeClient,
-    @Optional() private readonly chargeRules?: ChargeRulesService
+    @Optional() private readonly chargeRules?: ChargeRulesService,
+    @Optional() private readonly versions?: CatalogVersionService
   ) {}
 
   /**
-   * Agrega el precio final (cargos e IVA) a cada resultado, con las mismas tarifas que la cartelera
-   * (`discovery.service`): el buscador enseñaba el precio sin cargos y el mismo evento salía con dos precios.
+   * Precio de hoy de un evento, con las mismas tarifas que la cartelera (`discovery.service`): el buscador enseñaba el
+   * precio sin cargos y el mismo evento salía con dos precios.
    */
-  private async withAllIn<T extends { id: string; minPrice: unknown }>(
-    list: T[]
-  ): Promise<(T & { minPriceAllIn: number })[]> {
+  private async priceOf(row: PriceRow, fallback: number) {
+    const prices = (row.offers ?? [])
+      .map((o) => Number(o.basePrice))
+      .filter((n) => Number.isFinite(n) && n > 0);
+    const minPrice = prices.length ? Math.min(...prices) : fallback;
+    let rates = ratesFromSettings(row.organization.settings);
+    if (this.chargeRules) rates = await this.chargeRules.enrich(rates, row);
+    return {
+      minPrice,
+      minPriceAllIn: minPrice > 0 ? allInPrice(minPrice, rates) : minPrice,
+      minPriceBreakdown: priceBreakdown(minPrice, rates),
+    };
+  }
+
+  /** Agrega el precio final (cargos e IVA) a cada resultado, leído en lote. */
+  private async withAllIn<T extends { id: string; minPrice: unknown }>(list: T[]) {
     if (list.length === 0) return [];
     const rows = await this.prisma.event.findMany({
       where: { id: { in: list.map((e) => e.id) } },
-      select: {
-        id: true,
-        organizationId: true,
-        ticketVatTreatment: true,
-        organization: { select: { settings: true } },
-        // El «desde» sale de las ofertas a la venta, igual que en la cartelera (la columna minPrice puede ir atrasada).
-        offers: { where: { isAvailable: true }, select: { basePrice: true } },
-      },
+      select: { id: true, ...PRICE_SELECT },
     });
+    await this.chargeRules?.prime(rows);
     const byId = new Map(rows.map((r) => [r.id, r]));
     return Promise.all(
       list.map(async (e) => {
-        const prices = (byId.get(e.id)?.offers ?? [])
-          .map((o) => Number(o.basePrice))
-          .filter((n) => Number.isFinite(n) && n > 0);
-        const base = prices.length ? Math.min(...prices) : Number(e.minPrice) || 0;
         const row = byId.get(e.id);
-        if (!row || base <= 0) return { ...e, minPriceAllIn: base };
-        let rates = ratesFromSettings(row.organization.settings);
-        if (this.chargeRules) rates = await this.chargeRules.enrich(rates, row);
-        return { ...e, minPriceAllIn: allInPrice(base, rates) };
+        const stored = Number(e.minPrice) || 0;
+        if (!row) return { ...e, minPriceAllIn: stored };
+        return { ...e, ...(await this.priceOf(row, stored)) };
       })
     );
+  }
+
+  /** Lo que se puede anunciar en esta tienda: público, a la venta y por venir. */
+  private upcomingWhere(orgId: string): Prisma.EventWhereInput[] {
+    return [
+      publicCatalogEventWhere(),
+      { status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] } },
+      { organizationId: orgId },
+      { startsAt: { gte: new Date() } },
+    ];
+  }
+
+  /** Tarjetas con precio y lugares leídos ahora, en una sola consulta. Lo que dejó de ser público ya no sale. */
+  private async freshHits(orgId: string, ids: string[]) {
+    if (ids.length === 0) return new Map<string, Omit<SmartSearchHit, 'score'>>();
+    const rows = await this.prisma.event.findMany({
+      where: { AND: [...this.upcomingWhere(orgId), { id: { in: ids } }] },
+      select: {
+        ...PRICE_SELECT,
+        id: true,
+        slug: true,
+        title: true,
+        startsAt: true,
+        timezone: true,
+        category: true,
+        genre: true,
+        image: true,
+        artwork: true,
+        minPrice: true,
+        venue: { select: { name: true, city: true } },
+        series: { select: { id: true } },
+      },
+    });
+    await this.chargeRules?.prime(rows);
+    const hits = await Promise.all(
+      rows.map(async (e) => ({
+        id: e.id,
+        slug: e.slug,
+        title: e.title,
+        startsAt: e.startsAt,
+        timezone: e.timezone,
+        category: e.category,
+        genre: e.genre,
+        image: e.image,
+        artwork: liteArtworkOf(e.artwork),
+        ...(await this.priceOf(e, Number(e.minPrice) || 0)),
+        venue: e.venue,
+        series: e.series,
+        available: e.offers.some((o) => o.remainingQuantity > 0),
+      }))
+    );
+    return new Map<string, Omit<SmartSearchHit, 'score'>>(hits.map((h) => [h.id, h]));
+  }
+
+  private async respond(orgId: string, entry: CachedSearch) {
+    const hits = await this.freshHits(
+      orgId,
+      [...entry.results, ...entry.alternatives].map((r) => r.id)
+    );
+    const fill = (refs: HitRef[]): SmartSearchHit[] =>
+      refs.flatMap((ref) => {
+        const hit = hits.get(ref.id);
+        return hit ? [{ ...hit, score: ref.score }] : [];
+      });
+    return {
+      understood: entry.understood,
+      chips: entry.chips,
+      filters: entry.filters,
+      source: entry.source,
+      results: fill(entry.results),
+      alternatives: fill(entry.alternatives),
+      usage: entry.usage,
+    };
   }
 
   assistantAvailable(): boolean {
@@ -120,24 +228,35 @@ export class SmartSearchService {
     await this.rateLimit('ip', params.ip || 'unknown', RATE_IP);
     if (params.sessionId) await this.rateLimit('session', params.sessionId, RATE_SESSION);
 
-    const cacheKey = `smart-search:q2:${params.orgId}:${normalizeQuery(q)}:${normalizeQuery(params.city || '')}`;
-    const cached = await this.redis.getJson<{
-      understood: string;
-      chips: string[];
-      filters: SmartSearchFilters;
-      source: string;
-      results: SmartSearchHit[];
-      alternatives: SmartSearchHit[];
-      usage: { inputTokens: number; outputTokens: number } | null;
-    }>(cacheKey);
-    if (cached) return cached;
+    const cacheKey = `smart-search:q3:${params.orgId}:${normalizeQuery(q)}:${normalizeQuery(params.city || '')}`;
+    const stamp = (await this.versions?.stamp(params.orgId)) ?? '';
+    const cached = await this.redis.getJson<CachedSearch>(cacheKey);
+    if (cached && cached.stamp === stamp) return this.respond(params.orgId, cached);
 
+    // Si solo cambió la tienda, lo entendido de la frase sigue valiendo (no se vuelve a llamar al modelo); la lista no,
+    // porque un precio o una fecha nueva mete o saca eventos.
+    const reading: Reading = cached ?? (await this.read(q, params.city));
+    const found = await this.queryEvents(params.orgId, reading.filters, q);
+    const entry: CachedSearch = {
+      understood: reading.understood,
+      chips: reading.chips,
+      filters: reading.filters,
+      source: reading.source,
+      usage: reading.usage,
+      stamp,
+      ...found,
+    };
+    await this.redis.setJson(cacheKey, entry, CACHE_TTL);
+    return this.respond(params.orgId, entry);
+  }
+
+  private async read(q: string, city?: string): Promise<Reading> {
     let interpreted: InterpretResult = interpretQuery(q);
     let usage: { inputTokens: number; outputTokens: number } | null = null;
 
-    if (params.city && !interpreted.filters.city) {
-      interpreted.filters.city = params.city;
-      if (!interpreted.chips.includes(params.city)) interpreted.chips.push(params.city);
+    if (city && !interpreted.filters.city) {
+      interpreted.filters.city = city;
+      if (!interpreted.chips.includes(city)) interpreted.chips.push(city);
     }
 
     const needsModel =
@@ -146,7 +265,7 @@ export class SmartSearchService {
         Object.keys(interpreted.filters).filter((k) => k !== 'text').length === 0);
 
     if (needsModel) {
-      const model = await this.claude.interpretFilters(q, params.city);
+      const model = await this.claude.interpretFilters(q, city);
       if (model) {
         usage = model.usage;
         this.logger.log(
@@ -161,33 +280,17 @@ export class SmartSearchService {
       }
     }
 
-    const found = await this.queryEvents(params.orgId, interpreted.filters, q);
-    const [results, alternatives] = await Promise.all([
-      this.withAllIn(found.results),
-      this.withAllIn(found.alternatives),
-    ]);
-    const body = {
+    return {
       understood: explainChips(interpreted.chips) || q,
       chips: interpreted.chips,
       filters: interpreted.filters,
       source: interpreted.source,
-      results,
-      alternatives,
       usage,
     };
-    await this.redis.setJson(cacheKey, body, CACHE_TTL);
-    return body;
   }
 
   private async queryEvents(orgId: string, filters: SmartSearchFilters, rawQ: string) {
-    const where: Prisma.EventWhereInput = {
-      AND: [
-        publicCatalogEventWhere(),
-        { status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] } },
-        { organizationId: orgId },
-        { startsAt: { gte: new Date() } },
-      ],
-    };
+    const where: Prisma.EventWhereInput = { AND: this.upcomingWhere(orgId) };
 
     if (filters.city) {
       const cityAliases =
@@ -213,7 +316,8 @@ export class SmartSearchService {
     }
     if (filters.maxPrice != null || filters.cheap) {
       const cap = filters.maxPrice ?? 500;
-      where.minPrice = { lte: cap };
+      // Contra el precio de las zonas a la venta, no la columna `minPrice`, que puede ir atrasada.
+      where.offers = { some: { isAvailable: true, basePrice: { lte: cap } } };
     }
     if (filters.text) {
       where.OR = [
@@ -230,25 +334,19 @@ export class SmartSearchService {
       orderBy: { startsAt: 'asc' },
       select: {
         id: true,
-        slug: true,
         title: true,
         startsAt: true,
-        timezone: true,
         category: true,
         genre: true,
-        image: true,
-        artwork: true,
-        minPrice: true,
         description: true,
         venue: { select: { name: true, city: true } },
-        series: { select: { id: true } },
         _count: { select: { orders: true, tickets: true } },
         offers: { where: { isAvailable: true }, select: { remainingQuantity: true }, take: 8 },
       },
     });
 
     const now = Date.now();
-    const scored: SmartSearchHit[] = events.map((e) => {
+    const scored: HitRef[] = events.map((e) => {
       const textBlob = [e.title, e.genre, e.venue?.name, e.venue?.city, e.description]
         .filter(Boolean)
         .join(' ');
@@ -261,42 +359,19 @@ export class SmartSearchService {
       score += Math.max(0, 20 - days);
       score += Math.min(15, e._count.orders);
       const remaining = e.offers.reduce((s, o) => s + (o.remainingQuantity ?? 0), 0);
-      const available = remaining > 0 || e._count.tickets > 0;
-      if (available) score += 8;
+      if (remaining > 0 || e._count.tickets > 0) score += 8;
       if (filters.nearStage) score += 2;
       if (filters.accessible) score += 2;
       if (filters.kids && (e.category === 'FAMILY' || /familia|niñ/i.test(e.title))) score += 8;
-      return {
-        id: e.id,
-        slug: e.slug,
-        title: e.title,
-        startsAt: e.startsAt,
-        timezone: e.timezone,
-        category: e.category,
-        genre: e.genre,
-        image: e.image,
-        artwork: liteArtworkOf(e.artwork),
-        minPrice: Number(e.minPrice),
-        venue: e.venue,
-        series: e.series,
-        score: Math.round(score * 10) / 10,
-        available,
-      };
+      return { id: e.id, score: Math.round(score * 10) / 10 };
     });
 
     scored.sort((a, b) => b.score - a.score);
     const results = scored.slice(0, 24);
 
-    let alternatives: SmartSearchHit[] = [];
+    let alternatives: HitRef[] = [];
     if (results.length === 0) {
-      const loose: Prisma.EventWhereInput = {
-        AND: [
-          publicCatalogEventWhere(),
-          { status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] } },
-          { organizationId: orgId },
-          { startsAt: { gte: new Date() } },
-        ],
-      };
+      const loose: Prisma.EventWhereInput = { AND: this.upcomingWhere(orgId) };
       if (filters.category) loose.category = filters.category as never;
       else if (filters.city) {
         loose.venue = { city: { equals: filters.city, mode: 'insensitive' } };
@@ -305,37 +380,9 @@ export class SmartSearchService {
         where: loose,
         take: 12,
         orderBy: { startsAt: 'asc' },
-        select: {
-          id: true,
-          slug: true,
-          title: true,
-          startsAt: true,
-          timezone: true,
-          category: true,
-          genre: true,
-          image: true,
-          artwork: true,
-          minPrice: true,
-          venue: { select: { name: true, city: true } },
-          series: { select: { id: true } },
-        },
+        select: { id: true },
       });
-      alternatives = alt.map((e) => ({
-        id: e.id,
-        slug: e.slug,
-        title: e.title,
-        startsAt: e.startsAt,
-        timezone: e.timezone,
-        category: e.category,
-        genre: e.genre,
-        image: e.image,
-        artwork: liteArtworkOf(e.artwork),
-        minPrice: Number(e.minPrice),
-        venue: e.venue,
-        series: e.series,
-        score: 0,
-        available: true,
-      }));
+      alternatives = alt.map((e) => ({ id: e.id, score: 0 }));
     }
 
     return { results, alternatives };

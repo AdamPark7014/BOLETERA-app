@@ -1,8 +1,8 @@
 import { ReadCacheService, CATALOG_TTL_SECONDS } from './read-cache.service';
 
 describe('ReadCacheService', () => {
-  it('exporta TTL de cartelera', () => {
-    expect(CATALOG_TTL_SECONDS).toBe(20);
+  it('la cartelera se guarda solo unos segundos: trae lugares disponibles', () => {
+    expect(CATALOG_TTL_SECONDS).toBeLessThanOrEqual(5);
   });
 
   it('etag estable para el mismo payload', () => {

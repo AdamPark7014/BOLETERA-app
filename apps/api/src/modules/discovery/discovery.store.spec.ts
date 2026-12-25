@@ -348,7 +348,7 @@ describe('DiscoveryService con el inventario y las ventas de la base', () => {
     expect(byId.poco).not.toHaveProperty('esMuestra');
   });
 
-  it('las ventas cuentan solo órdenes pagadas y nunca las de la muestra', async () => {
+  it('las ventas cuentan solo órdenes pagadas; la muestra también ordena la portada', async () => {
     const service = new DiscoveryService(prisma as never, cache);
     await service.search('org-1', {});
     const where = prisma.orderItem.groupBy.mock.calls[0][0].where.order;
@@ -356,7 +356,7 @@ describe('DiscoveryService con el inventario y las ventas de la base', () => {
       organizationId: 'org-1',
       status: 'COMPLETED',
       totalAmount: { gt: 0 },
-      eventId: { in: ['poco', 'mucho'] },
+      eventId: { in: ['poco', 'mucho', 'muestra'] },
     });
   });
 });
