@@ -240,13 +240,13 @@ enum AdminSeveridad: Int, Comparable, Equatable {
     }
 }
 
-/// Una alerta de `metrics/alerts`.
 /// La orden con un segundo cobro: su `id` y su folio.
 struct AdminCobroRepetido: Equatable {
     let ordenId: String
     let folio: String
 }
 
+/// Una alerta de `metrics/alerts`.
 struct AdminAlerta: Identifiable, Equatable {
     let id: String
     /// `events` o `inventory`.

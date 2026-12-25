@@ -277,7 +277,6 @@ enum CompraReloj {
     static func texto(_ segundos: Int) -> String { Formato.minutosSegundos(segundos) }
 }
 
-/// Lo que se apartó, para pasarlo de la ficha al pago.
 /// Se renueva solo si la persona sigue activa en el pago: un toque, una tecla o un campo cambiado en los últimos minutos.
 enum ActividadEnElPago {
     static let reciente: TimeInterval = 3 * 60
@@ -338,6 +337,7 @@ struct VigiaDeRenovacion {
     }
 }
 
+/// Lo que se apartó, para pasarlo de la ficha al pago.
 struct CompraApartado: Identifiable, Hashable {
     let evento: EventoCatalogo
     let oferta: Oferta
