@@ -876,3 +876,12 @@ html:has(.btg) body {
 .btg .l-plano-caja .l-modos button {
   white-space: nowrap;
 }
+
+/* En el teléfono, lo que queda bajo la portada y el buscador no se calcula hasta que se acerca: un aparato medio
+   pinta antes la foto principal. */
+@media (max-width: 699px) {
+  .btg main[data-grande] > section:nth-of-type(n + 3) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 600px;
+  }
+}

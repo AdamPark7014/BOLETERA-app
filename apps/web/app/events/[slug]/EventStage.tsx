@@ -131,6 +131,7 @@ export function EventStage({
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const goBuy = (zone: string | null = null, in3d = false) => {
+    if (grande) precargarPantalla();
     setPickedZone(zone);
     setOpen3d(in3d);
     cambiarPaso('zona');
@@ -142,9 +143,13 @@ export function EventStage({
   // La foto de la pantalla del escenario se pide con la página (no al final, detrás del 3D): el visor la encuentra en
   // caché. Mismo `crossOrigin` que el visor, o el navegador la bajaría dos veces. Mientras llega, el nombre sobre el tono.
   const fotoPantalla = pantallaDe(arte, bannerImage, image);
-  if (fotoPantalla?.url) {
-    preload(fotoPantalla.url, { as: 'image', crossOrigin: 'anonymous', fetchPriority: 'high' });
-  }
+  const precargarPantalla = () => {
+    if (fotoPantalla?.url) {
+      preload(fotoPantalla.url, { as: 'image', crossOrigin: 'anonymous', fetchPriority: 'high' });
+    }
+  };
+  // La ficha «en grande» no abre el 3D sola: ahí se pide al entrar a comprar y no le quita ancho de banda a la foto.
+  if (!grande || abrir3d) precargarPantalla();
   const pantalla = { ...pantallaEspera(arte, title), ...(fotoPantalla ?? {}) };
   // Igual que la API (6 h de gracia para la taquilla de la noche): una función que ya pasó no ofrece comprar.
   const isPast = Date.now() >= new Date(startsAt).getTime() + 6 * 3_600_000;
