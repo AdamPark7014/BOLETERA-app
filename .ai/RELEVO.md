@@ -1,4 +1,5 @@
 # RELEVO
+> 25-12 11:08 México · claude-code (precios) · `PRICE_BY_METHOD_ENABLED` apagado por omisión: main se puede publicar sin que cambie ningún cobro por forma de pago. Falta la línea de venta mixta en orders.service. Detalle en BITACORA.md.
 > 25-12 11:01 México · claude-code (precios) · Precio por forma de pago en la API (migración aditiva 20261225180000, rutas `events/manage/:id/prices`). Falta: mixto en caja como tarjeta, panel, tienda, taquilla, Android e iOS. No usar reglas antes de cerrar el mixto. Detalle en BITACORA.md.
 > 25-12 05:30 México · claude-code (precios) · Diseño de taquilla en dos pasos (Cobrar, Confirmar) y `price-change.db` en verde en la CI. Espera el sí de Adam al diseño.
 > 25-12 05:24 México · claude-code (precios) · `price-change.db` agregada al paso con Postgres de la CI (95 de 95 en local). El precio por forma de pago sigue esperando el sí de Adam al diseño.

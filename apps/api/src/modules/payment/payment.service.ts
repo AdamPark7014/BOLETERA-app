@@ -39,7 +39,7 @@ import { isRealBuyerEmail } from '../../common/buyer-email';
 import { fueCambioDeBoletos, isMixedPayment, paymentSplit } from '../../common/payment-parts';
 import { claveDeCobro, cobrosDuplicadosPendientes } from '../../common/cobros-duplicados';
 import { DB_RETRY_ATTEMPTS, isRetryableDbConflict, withDbRetry } from '../../common/db-retry';
-import { priceMethodGroup } from '../../common/method-price';
+import { methodPricesEnabled, priceMethodGroup } from '../../common/method-price';
 import { paymentDeadline } from '../../common/payment-window';
 import {
   REAL_ORDERS,
@@ -508,7 +508,10 @@ export class PaymentService {
 
     const method = (data.paymentMethod ?? order.paymentMethod ?? 'CARD').toUpperCase();
     // El total de la orden se calculó con su forma de pago: con otra el precio puede ser distinto.
-    if (priceMethodGroup(method) !== priceMethodGroup(order.paymentMethod)) {
+    if (
+      methodPricesEnabled() &&
+      priceMethodGroup(method) !== priceMethodGroup(order.paymentMethod)
+    ) {
       throw new ConflictException(
         'El precio depende de la forma de pago. Vuelve a tu compra y elige cómo pagar.'
       );

@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 11:08 (México) · claude-code (precios) · Interruptor del precio por forma de pago, apagado (en main, sin publicar)
+
+- **Interruptor:** `PRICE_BY_METHOD_ENABLED=true` en el `.env` del API; sin él está apagado. Apagado: `PUT events/manage/:eventId/prices` responde 409 «El precio por forma de pago todavía no está activado…» si se manda un precio o % por forma de pago, el cálculo ignora las cuatro columnas y todo cobra el precio normal, que sí se puede cambiar. `GET …/prices` lo dice en `byMethod` para que el panel esconda las columnas.
+- **Encenderlo solo cuando:** `orders.service` cotice la venta mixta (`posOps.mixed`) como tarjeta y tienda, taquilla y apps enseñen cada precio. Requiere el sí de Adam para publicar.
+- **También:** la vista previa solo trae las formas de pago que la tienda ofrece; el promotor puede ver los precios de su evento, no cambiarlos.
+- **Verificado:** jest de precios, pagos y eventos 265 de 265 (`price-change.db` con el interruptor encendido y apagado); tsc 0, eslint 0 errores.
+- **Paridad:** API hecho; panel en curso; tienda, taquilla, Android e iOS pendientes.
+
 ## 25-12-2026, 11:01 (México) · claude-code (precios) · Precio por forma de pago en el servidor (en main, sin publicar)
 
 - **Adam (10:54):** «Si está bien continúa con todo a full porfa que te falta». Es el sí al diseño del precio por forma de pago; no habla de publicar.

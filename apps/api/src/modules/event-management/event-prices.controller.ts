@@ -20,14 +20,14 @@ export class EventPricesController {
   constructor(private prices: EventPricesService) {}
 
   @Get()
-  @Roles('ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER', 'PROMOTER')
   @ApiOperation({ summary: 'Precios por zona y forma de pago' })
   read(@Param('eventId') eventId: string) {
     return this.prices.read(eventId);
   }
 
   @Get('preview')
-  @Roles('ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER', 'PROMOTER')
   @ApiOperation({ summary: 'Lo que paga el comprador con estos precios, sin guardar' })
   preview(@Param('eventId') eventId: string, @Query() query: PreviewQuery) {
     return this.prices.preview(eventId, query);

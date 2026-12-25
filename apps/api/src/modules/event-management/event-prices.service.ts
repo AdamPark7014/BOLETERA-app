@@ -1,9 +1,16 @@
-import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { syncEventPriceRange } from '../../common/event-price-range';
-import { priceMethodGroup } from '../../common/method-price';
+import { methodPricesEnabled, priceMethodGroup } from '../../common/method-price';
 import { chargesFor, ratesFromSettings } from '../../common/pricing-rates';
+import { checkoutMethodOffered } from '../payment/payment-methods';
 import { PrismaService } from '../prisma/prisma.service';
 
 const MAX_PRICE = 1_000_000;
@@ -85,11 +92,14 @@ export class EventPricesService {
       TRANSFER: readPrice(Number(query.transfer), offer.name),
       CASH: readPrice(Number(query.cash), offer.name),
     };
-    let rates = ratesFromSettings(event.organization.settings);
+    const { settings } = event.organization;
+    let rates = ratesFromSettings(settings);
     if (this.chargeRules) rates = await this.chargeRules.enrich(rates, event);
     return {
       offerId: offer.id,
-      quotes: QUOTES.map(({ channel, method }) => {
+      quotes: QUOTES.filter(
+        ({ channel, method }) => channel !== 'WEB' || checkoutMethodOffered(settings, method)
+      ).map(({ channel, method }) => {
         const price = prices[priceMethodGroup(method)];
         const scope = { offerId: offer.id, channel, paymentMethod: method };
         return { channel, method, price, total: chargesFor(price, rates, scope).total };
@@ -98,6 +108,11 @@ export class EventPricesService {
   }
 
   async save(eventId: string, input: EventPricesInput, userId?: string) {
+    if (!methodPricesEnabled() && setsMethodPrice(input)) {
+      throw new ConflictException(
+        'El precio por forma de pago todavía no está activado. Por ahora solo se puede cambiar el precio normal.'
+      );
+    }
     return this.prisma.$transaction(async (tx) => {
       // La fila bloqueada: dos cambios a la vez dejan cada uno su «antes» verdadero.
       await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId} FOR UPDATE`;
@@ -190,6 +205,13 @@ function view(event: PricesRow) {
   return {
     transferPercentOff: prices.transferPercentOff,
     cashPercentOff: prices.cashPercentOff,
+    /** `false`: solo hay un precio por zona, igual con cualquier forma de pago. */
+    byMethod: methodPricesEnabled(),
+    /** Lo que hoy se puede usar para pagar en la tienda. */
+    online: {
+      SPEI: checkoutMethodOffered(event.organization.settings, 'SPEI'),
+      OXXO: checkoutMethodOffered(event.organization.settings, 'OXXO'),
+    },
     zones: event.offers.map((o, i) => ({
       ...prices.offers[i]!,
       zone: o.zone,
@@ -198,6 +220,15 @@ function view(event: PricesRow) {
       isAvailable: o.isAvailable,
     })),
   };
+}
+
+/** ¿El cambio pone un precio distinto por forma de pago? Quitarlo (`null` o 0 %) siempre se puede. */
+function setsMethodPrice(input: EventPricesInput | undefined): boolean {
+  if (input?.transferPercentOff || input?.cashPercentOff) return true;
+  return (
+    Array.isArray(input?.zones) &&
+    input.zones.some((z) => z?.transferPrice != null || z?.cashPrice != null)
+  );
 }
 
 const sameZone = (a: ZonePrices, b: ZonePrices) =>

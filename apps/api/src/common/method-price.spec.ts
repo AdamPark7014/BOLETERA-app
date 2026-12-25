@@ -40,7 +40,24 @@ describe('precio por forma de pago', () => {
     expect(methodUnitPrice(1500, 'CASH', { CASH: { percentOff: 10, zonePrice: 1400 } })).toBe(1400);
   });
 
+  const flag = process.env.PRICE_BY_METHOD_ENABLED;
+  afterEach(() => {
+    if (flag === undefined) delete process.env.PRICE_BY_METHOD_ENABLED;
+    else process.env.PRICE_BY_METHOD_ENABLED = flag;
+  });
+
+  it('con el interruptor apagado (por omisión) ignora lo guardado', () => {
+    for (const value of [undefined, '', 'false', '1']) {
+      if (value === undefined) delete process.env.PRICE_BY_METHOD_ENABLED;
+      else process.env.PRICE_BY_METHOD_ENABLED = value;
+      const saved = methodPriceRules({ cashPercentOff: '10.00' }, { transferPrice: '470.00' });
+      expect(methodUnitPrice(500, 'CASH', saved)).toBe(500);
+      expect(methodUnitPrice(500, 'SPEI', saved)).toBe(500);
+    }
+  });
+
   it('lee las reglas guardadas; sin nada guardado no cambia el precio', () => {
+    process.env.PRICE_BY_METHOD_ENABLED = 'true';
     const saved = methodPriceRules({ cashPercentOff: '10.00' }, { transferPrice: '470.00' });
     expect(methodUnitPrice(500, 'CASH', saved)).toBe(450);
     expect(methodUnitPrice(500, 'SPEI', saved)).toBe(470);

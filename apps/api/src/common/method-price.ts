@@ -33,11 +33,20 @@ export function priceMethodGroup(method?: string | null): PriceMethodGroup {
 type Money = { toString(): string } | number | null | undefined;
 const num = (value: Money) => (value == null ? null : Number(value));
 
-/** Reglas guardadas del evento y de la zona. */
+/**
+ * Interruptor `PRICE_BY_METHOD_ENABLED=true`, apagado por omisión: sin él nadie puede guardar estos precios y, si ya
+ * hubiera alguno en la base, el cálculo no lo mira. Todas las formas de pago cobran el precio normal.
+ */
+export function methodPricesEnabled(): boolean {
+  return process.env.PRICE_BY_METHOD_ENABLED === 'true';
+}
+
+/** Reglas guardadas del evento y de la zona. Vacías con el interruptor apagado. */
 export function methodPriceRules(
   event: { transferPercentOff?: Money; cashPercentOff?: Money },
   offer: { transferPrice?: Money; cashPrice?: Money }
 ): MethodPriceRules {
+  if (!methodPricesEnabled()) return {};
   return {
     TRANSFER: { percentOff: num(event.transferPercentOff), zonePrice: num(offer.transferPrice) },
     CASH: { percentOff: num(event.cashPercentOff), zonePrice: num(offer.cashPrice) },
