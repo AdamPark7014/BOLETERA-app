@@ -82,6 +82,8 @@ enum TaquillaSelloTotal {
 struct TaquillaApartado: Equatable {
     let holdIds: [String]
     let vence: Date
+    /// La venta para la que se pidió (`ApartadoDeVenta.clave`); vacía si el servidor ya lo rechazó.
+    var venta: String = ""
 
     func segundosRestantes(ahora: Date = Date()) -> Int {
         return max(0, Int(vence.timeIntervalSince(ahora).rounded(.down)))
@@ -152,8 +154,23 @@ enum TaquillaApartados {
         }
     }
 
-    /// Con menos de 90 s de vida, el apartado se renueva (el servidor no tiene «extender»: se libera y se aparta de nuevo).
+    /// Con menos de 90 s de vida se le pide al servidor alargar el mismo apartado.
     static let renovarFaltando = 90
+
+    static let rutaRenovar = "inventory/staff/holds/renew"
+    static let rutaEstado = "inventory/staff/holds/status"
+
+    static func cuerpoRenovar(sessionId: String, ids: [String]) -> [String: Any] {
+        return ["holdIds": ids, "sessionId": sessionId]
+    }
+
+    /// La respuesta de renovar o consultar: los segundos del servidor mandan, también el 0 (último segundo); la fecha no,
+    /// porque el reloj del iPhone puede andar adelantado. `nil` sin ids o sin segundos.
+    static func apartadoConTiempo(_ respuesta: TaquillaRespuestaApartado, ahora: Date = Date()) -> TaquillaApartado? {
+        let ids: [String] = respuesta.holdIds.filter { (id: String) in !id.isEmpty }
+        guard !ids.isEmpty, let segundos = respuesta.segundos else { return nil }
+        return TaquillaApartado(holdIds: ids, vence: ahora.addingTimeInterval(Double(max(0, segundos))))
+    }
     /// Lo que dura un apartado si el servidor no lo dice (300 s en el API).
     static let segundosPorOmision = 300
 
@@ -258,6 +275,26 @@ extension TaquillaServicio {
             asientos: asientos
         )
         return try await api.post("taquilla/holds", json: cuerpo, como: TaquillaRespuestaApartado.self)
+    }
+
+    /// `POST inventory/staff/holds/renew`: alarga el MISMO apartado (sin soltarlo). 404 = API anterior; 409 con su código.
+    func renovarApartado(sessionId: String, holdIds: [String]) async throws -> TaquillaApartado {
+        let respuesta = try await api.post(
+            TaquillaApartados.rutaRenovar, json: TaquillaApartados.cuerpoRenovar(sessionId: sessionId, ids: holdIds),
+            como: TaquillaRespuestaApartado.self
+        )
+        guard let apartado = TaquillaApartados.apartadoConTiempo(respuesta) else { throw ApiError.sinConexion }
+        return apartado
+    }
+
+    /// `GET inventory/staff/holds/status`: cuánto le queda al apartado de esta caja, sin alargarlo.
+    func estadoApartado(sessionId: String, holdIds: [String]) async throws -> TaquillaApartado {
+        let respuesta = try await api.get(
+            TaquillaApartados.rutaEstado, consulta: ["ids": holdIds.joined(separator: ","), "sessionId": sessionId],
+            como: TaquillaRespuestaApartado.self
+        )
+        guard let apartado = TaquillaApartados.apartadoConTiempo(respuesta) else { throw ApiError.sinConexion }
+        return apartado
     }
 
     /// `POST taquilla/holds/release`: devuelve los lugares apartados (sin motivo: el servidor anota «Quitado de la venta»).

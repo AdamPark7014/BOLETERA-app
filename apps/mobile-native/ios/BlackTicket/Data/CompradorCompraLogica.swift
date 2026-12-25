@@ -259,6 +259,20 @@ enum CompraReloj {
         return segundos <= 0
     }
 
+    /// El vencimiento según el servidor (`GET inventory/holds/status`), en el reloj de este teléfono. Solo «vencido» si el
+    /// servidor lo dice; con un API anterior (404) o sin señal se deja el que había.
+    static func vencimientoDelServidor(
+        actual: String?, ahora: () -> Date = { Date() }, segundos: () async throws -> Int
+    ) async -> String? {
+        do {
+            let quedan: Int = try await segundos()
+            return Formato.iso(ahora().addingTimeInterval(Double(max(0, quedan))))
+        } catch {
+            if (error as? ApiError)?.codigoError == "HOLD_EXPIRED" { return Formato.iso(ahora()) }
+            return actual
+        }
+    }
+
     /// «mm:ss» de la cuenta atrás.
     static func texto(_ segundos: Int) -> String { Formato.minutosSegundos(segundos) }
 }

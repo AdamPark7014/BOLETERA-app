@@ -111,8 +111,13 @@ final class ApiClient: @unchecked Sendable {
     // MARK: Llamadas con cuerpo crudo
 
     /// `bearer`: un token distinto al de la sesión (el `accessToken` de una orden hecha sin cuenta).
-    func get(_ ruta: String, consulta: [String: String?] = [:], auth: Bool = true, bearer: String? = nil) async throws -> Data {
-        try await pedir("GET", ruta, consulta: consulta, cuerpo: nil, auth: auth, idempotencia: nil, bearer: bearer)
+    func get(
+        _ ruta: String, consulta: [String: String?] = [:], auth: Bool = true, bearer: String? = nil,
+        cabeceras: [String: String] = [:]
+    ) async throws -> Data {
+        try await pedir(
+            "GET", ruta, consulta: consulta, cuerpo: nil, auth: auth, idempotencia: nil, bearer: bearer, cabeceras: cabeceras
+        )
     }
 
     func post(

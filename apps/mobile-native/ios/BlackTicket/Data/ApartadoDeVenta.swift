@@ -5,6 +5,22 @@ enum AlCobrar: Equatable {
     case cobrar, reapartar, bloquear
 }
 
+/// Lo que contesta el servidor al preguntar por el apartado propio o al pedir renovarlo.
+enum EnServidor: Equatable {
+    case vivo(TaquillaApartado)
+    /// Ya no es un apartado de esta caja (venció, se soltó o ya se vendió): se puede pedir otro.
+    case muerto
+    /// No se alarga o no se sabe: NO se suelta; corre el reloj que había.
+    case conservar(volverAProbar: Bool)
+}
+
+/// Lo que quedó de lo pendiente al reabrir: con cuál se sigue, cuáles se sueltan y de cuáles no hubo respuesta.
+struct ApartadoRetomado: Equatable {
+    var sigue: TaquillaApartado?
+    var porSoltar: [TaquillaApartado] = []
+    var enDuda: [TaquillaApartado] = []
+}
+
 /// Apartar y soltar van en fila: nada se pide mientras lo anterior sigue en el aire (cerrar y reabrir el cobro muy rápido).
 @MainActor
 final class FilaDeApartado {
@@ -35,15 +51,59 @@ enum ApartadoDeVenta {
         "No pudimos confirmar con el servidor los lugares que quedaron apartados en esta caja. Revisa la señal, cierra el cobro y "
         + "vuelve a abrirlo."
 
-    /// ¿Hay que pedir lugares? Al renovar sí, aunque los que se tienen sigan vigentes y sean de la misma venta (antes la renovación de
-    /// los 90 s volvía sin hacer nada).
-    static func hayQuePedir(renovar: Bool, vigente: Bool, mismaVenta: Bool) -> Bool {
-        return renovar || !(vigente && mismaVenta)
+    /// ¿Hay que pedir lugares? No, si los que se tienen siguen vigentes y son de esta venta (renovar no pide otros).
+    static func hayQuePedir(vigente: Bool, mismaVenta: Bool) -> Bool {
+        return !(vigente && mismaVenta)
+    }
+
+    private static let muertos: Set<String> = ["HOLD_EXPIRED", "HOLD_NOT_YOURS", "HOLD_CONVERTED"]
+
+    static func preguntar(_ pedir: () async throws -> TaquillaApartado) async -> EnServidor {
+        do {
+            return .vivo(try await pedir())
+        } catch {
+            guard let api = error as? ApiError else { return .conservar(volverAProbar: true) }
+            if let codigo = api.codigoError, muertos.contains(codigo) { return .muerto }
+            // 404: API anterior sin la ruta. Tope o pagando: insistir no cambia nada.
+            let quieto: Bool = api.codigo == 404 || api.codigoError == "HOLD_RENEW_LIMIT" || api.codigoError == "SEAT_PAYING"
+            return .conservar(volverAProbar: !quieto)
+        }
+    }
+
+    /// Al reabrir: lo que quedó sin soltar de ESTA venta se consulta antes de tocarlo y, si vive (o el API todavía no sabe
+    /// contestar), se sigue con él en vez de soltarlo y pedir otro. Lo de otra venta, lo vencido y lo que el servidor ya
+    /// rechazó (sin `venta`) se sueltan como siempre.
+    static func retomar(
+        _ pendientes: [TaquillaApartado], venta: String, ahora: Date = Date(),
+        consultar: ([String]) async throws -> TaquillaApartado
+    ) async -> ApartadoRetomado {
+        var resultado = ApartadoRetomado()
+        for lote in pendientes {
+            if resultado.sigue != nil || lote.venta != venta || !lote.vigente(ahora: ahora) {
+                resultado.porSoltar.append(lote)
+                continue
+            }
+            let respuesta: EnServidor = await preguntar { try await consultar(lote.holdIds) }
+            switch respuesta {
+            case .vivo(var nuevo):
+                nuevo.venta = venta
+                resultado.sigue = nuevo
+            case .muerto:
+                break
+            case .conservar(let volverAProbar):
+                if volverAProbar {
+                    resultado.enDuda.append(lote)
+                } else {
+                    resultado.sigue = lote
+                }
+            }
+        }
+        return resultado
     }
 
     /// Lo que se intentó soltar y el servidor no confirmó. Antes de pedir lugares otra vez se vuelve a soltar (el API acepta soltar
-    /// dos veces) y NUNCA se reutiliza como apartado: la respuesta pudo perderse y el lugar ya no ser de esta caja. Devuelve lo que
-    /// sigue sin confirmar; lo vencido ya se soltó solo.
+    /// dos veces); solo se reutiliza lo que `retomar` confirmó antes con el servidor. Devuelve lo que sigue sin confirmar; lo
+    /// vencido ya se soltó solo.
     static func soltarPendientes(
         _ pendientes: [TaquillaApartado], ahora: Date = Date(), soltar: ([String]) async throws -> Void
     ) async -> [TaquillaApartado] {

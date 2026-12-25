@@ -14,6 +14,7 @@ struct CheckoutView: View {
     @Environment(CompradorNavegacion.self) private var nav: CompradorNavegacion?
     @Environment(\.cerrarHojaCompra) private var cerrarHoja
     @State private var modelo: CheckoutModelo
+    @Environment(\.scenePhase) private var escena
 
     /// Se creó la orden: la ficha olvida los lugares apartados (ya están en la orden).
     let alCrearOrden: () -> Void
@@ -53,8 +54,10 @@ struct CheckoutView: View {
     var body: some View {
         marco
             .onAppear { modelo.prellenar(usuario: sesion.usuario) }
-            // Con `id`, el reloj arranca otra vez si la orden se descarta (pago fallido) y se vuelve a editar.
-            .task(id: modelo.orden?.publicId) { await modelo.correrReloj() }
+            // Con `id`, el reloj arranca otra vez si la orden se descarta (pago fallido) o si el servidor dice otro vencimiento.
+            .task(id: modelo.idDeReloj) { await modelo.correrReloj() }
+            // El reloj del apartado es el del servidor: se le pregunta al abrir y al volver a la app.
+            .task(id: escena) { if escena == .active { await modelo.confirmarApartado(api: sesion.comprador) } }
             // Tipos, cupón, forma de pago y meses: cualquiera que cambie vuelve a pedir el total al servidor.
             .task(id: modelo.idDeCotizacion) { await modelo.cotizar(api: sesion.comprador) }
             .onChange(of: modelo.orden?.publicId) { (_: String?, nuevo: String?) in

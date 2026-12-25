@@ -51,6 +51,8 @@ final class CheckoutModelo {
     // Reloj del apartado
     private(set) var segundos: Int?
     private(set) var vencidoPorServidor = false
+    /// El vencimiento vigente del apartado: el que dice el servidor si ya contestó; si no, el de cuando se apartó.
+    private(set) var venceEn: String?
 
     // Cotización
     private(set) var cotizacion: CotizacionCarrito?
@@ -94,6 +96,7 @@ final class CheckoutModelo {
         self.apartado = apartado
         self.metodos = CompraMetodos.disponibles(apartado.config.methods)
         self.metodo = CompraMetodos.inicial(apartado.config.methods)
+        self.venceEn = apartado.expiresAt
         self.segundos = CompraReloj.segundosRestantes(expiraEn: apartado.expiresAt)
     }
 
@@ -179,10 +182,26 @@ final class CheckoutModelo {
 
     // MARK: Reloj
 
+    /// Cambia cuando el reloj tiene que arrancar otra vez: se descartó la orden o el servidor dijo otro vencimiento.
+    var idDeReloj: String { (orden?.publicId ?? "") + "#" + (venceEn ?? "") }
+
+    /// Pregunta al servidor cuánto le queda al apartado (al abrir el pago y al volver a la app). No lo alarga.
+    func confirmarApartado(api: ApiComprador) async {
+        guard orden == nil, !procesando, !vencidoPorServidor, !apartado.holdIds.isEmpty else { return }
+        let holds: [String] = apartado.holdIds
+        let sesion: String? = apartado.sesionInvitado
+        let nuevo: String? = await CompraReloj.vencimientoDelServidor(actual: venceEn) {
+            try await api.segundosDelApartado(holds, sesion: sesion)
+        }
+        guard orden == nil, !procesando, !vencidoPorServidor, nuevo != venceEn else { return }
+        venceEn = nuevo
+        segundos = CompraReloj.segundosRestantes(expiraEn: nuevo)
+    }
+
     /// Actualiza los segundos que quedan cada segundo, hasta que venza o se cree la orden.
     func correrReloj() async {
         while !Task.isCancelled {
-            segundos = CompraReloj.segundosRestantes(expiraEn: apartado.expiresAt)
+            segundos = CompraReloj.segundosRestantes(expiraEn: venceEn)
             if orden != nil { return }
             if CompraReloj.haVencido(segundos) {
                 Haptica.aviso()

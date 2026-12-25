@@ -59,13 +59,81 @@ final class ApartadoDeVentaTests: XCTestCase {
             ApartadoDeVenta.eleccionAsegurada(cobroAbierto: true, hayApartado: true, claveApartada: nil, claveVenta: nil))
     }
 
-    func testLaRenovacionPideAunqueElApartadoSigaVigente() {
-        // Antes: a los 90 s volvía sin hacer nada porque el apartado seguía vigente y era de la misma venta.
-        XCTAssertTrue(ApartadoDeVenta.hayQuePedir(renovar: true, vigente: true, mismaVenta: true))
-        XCTAssertFalse(ApartadoDeVenta.hayQuePedir(renovar: false, vigente: true, mismaVenta: true))
-        XCTAssertTrue(ApartadoDeVenta.hayQuePedir(renovar: false, vigente: false, mismaVenta: true))
-        XCTAssertTrue(ApartadoDeVenta.hayQuePedir(renovar: false, vigente: true, mismaVenta: false))
+    func testSoloSePidenLugaresSiNoHayLosDeEstaVenta() {
+        XCTAssertFalse(ApartadoDeVenta.hayQuePedir(vigente: true, mismaVenta: true))
+        XCTAssertTrue(ApartadoDeVenta.hayQuePedir(vigente: false, mismaVenta: true))
+        XCTAssertTrue(ApartadoDeVenta.hayQuePedir(vigente: true, mismaVenta: false))
         XCTAssertTrue(TaquillaApartados.debeRenovar(apartado, ahora: apartado.vence.addingTimeInterval(-90)))
+    }
+
+    private func falla(_ codigo: Int, _ error: String? = nil) -> () async throws -> TaquillaApartado {
+        let json: String = error == nil ? #"{"message":"x"}"# : "{\"code\":\"\(error ?? "")\",\"message\":\"x\"}"
+        return { throw ApiError.desde(codigo: codigo, cuerpo: Data(json.utf8)) }
+    }
+
+    func testRenovarYConsultarUsanLasRutasDeLaCajaYLosSegundosDelServidor() {
+        XCTAssertEqual(TaquillaApartados.rutaRenovar, "inventory/staff/holds/renew")
+        XCTAssertEqual(TaquillaApartados.rutaEstado, "inventory/staff/holds/status")
+        let ahora = Date(timeIntervalSince1970: 1_798_000_000)
+        let conDos = TaquillaRespuestaApartado(holdIds: ["h1"], expiraEn: Formato.iso(ahora.addingTimeInterval(900)), segundos: 90)
+        XCTAssertEqual(TaquillaApartados.apartadoConTiempo(conDos, ahora: ahora)?.segundosRestantes(ahora: ahora), 90)
+        let enCero = TaquillaRespuestaApartado(holdIds: ["h1"], expiraEn: nil, segundos: 0)
+        XCTAssertEqual(TaquillaApartados.apartadoConTiempo(enCero, ahora: ahora)?.segundosRestantes(ahora: ahora), 0)
+        XCTAssertNil(TaquillaApartados.apartadoConTiempo(
+            TaquillaRespuestaApartado(holdIds: ["h1"], expiraEn: nil, segundos: nil), ahora: ahora))
+    }
+
+    func testLoQueDiceElServidorDecideSiElApartadoSigue() async {
+        let vivo = apartado
+        let conVida = await ApartadoDeVenta.preguntar { vivo }
+        XCTAssertEqual(conVida, .vivo(vivo))
+        for codigo in ["HOLD_EXPIRED", "HOLD_NOT_YOURS", "HOLD_CONVERTED"] {
+            let r = await ApartadoDeVenta.preguntar(falla(409, codigo))
+            XCTAssertEqual(r, .muerto, codigo)
+        }
+        // API anterior (sin la ruta), tope o pagando: no se suelta ni se insiste; corre el reloj.
+        for quieto in [falla(404), falla(409, "HOLD_RENEW_LIMIT"), falla(409, "SEAT_PAYING")] {
+            let r = await ApartadoDeVenta.preguntar(quieto)
+            XCTAssertEqual(r, .conservar(volverAProbar: false))
+        }
+        let caido = await ApartadoDeVenta.preguntar(falla(503))
+        XCTAssertEqual(caido, .conservar(volverAProbar: true))
+    }
+
+    func testAlReabrirSeConsultaYSiViveSeSigueConElSinSoltarlo() async {
+        let antes = apartado.vence.addingTimeInterval(-200)
+        var mio = apartado
+        mio.venta = "venta"
+        let otro = TaquillaApartado(holdIds: ["x"], vence: apartado.vence, venta: "otra")
+        let nuevoVence = apartado.vence.addingTimeInterval(100)
+        let r = await ApartadoDeVenta.retomar([otro, mio], venta: "venta", ahora: antes) { ids in
+            TaquillaApartado(holdIds: ids, vence: nuevoVence)
+        }
+        XCTAssertEqual(r.sigue, TaquillaApartado(holdIds: mio.holdIds, vence: nuevoVence, venta: "venta"))
+        XCTAssertEqual(r.porSoltar, [otro])
+        XCTAssertEqual(r.enDuda, [])
+        // API anterior: no sabe contestar, así que no se suelta y corre el reloj que había.
+        let sinRuta = falla(404)
+        let viejo = await ApartadoDeVenta.retomar([mio], venta: "venta", ahora: antes) { _ in try await sinRuta() }
+        XCTAssertEqual(viejo.sigue, mio)
+        XCTAssertEqual(viejo.porSoltar, [])
+        // Sin respuesta: ni se usa ni se suelta. Ya no vive: se pide otro.
+        let caido = falla(503)
+        let duda = await ApartadoDeVenta.retomar([mio], venta: "venta", ahora: antes) { _ in try await caido() }
+        XCTAssertNil(duda.sigue)
+        XCTAssertEqual(duda.enDuda, [mio])
+        let vencido = falla(409, "HOLD_EXPIRED")
+        let muerto = await ApartadoDeVenta.retomar([mio], venta: "venta", ahora: antes) { _ in try await vencido() }
+        XCTAssertEqual(muerto, ApartadoRetomado())
+        // Lo que el servidor ya rechazó (sin venta) no se consulta.
+        var preguntas = 0
+        let rechazado = await ApartadoDeVenta.retomar([apartado], venta: "venta", ahora: antes) { ids in
+            preguntas += 1
+            return TaquillaApartado(holdIds: ids, vence: nuevoVence)
+        }
+        XCTAssertNil(rechazado.sigue)
+        XCTAssertEqual(rechazado.porSoltar, [apartado])
+        XCTAssertEqual(preguntas, 0)
     }
 
     func testSiSePierdeLaRespuestaAlSoltarSeVuelveAPreguntarAlServidorYNoSeReutiliza() async {

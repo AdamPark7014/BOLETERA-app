@@ -74,6 +74,42 @@ final class ApartadoDeCompraTests: XCTestCase {
         AlmacenCompra(almacen: almacen).guardarSesionInvitado(id: "v2.otra", venceEn: "2099-01-01T00:00:00.000Z")
     }
 
+    // MARK: El reloj es el del servidor
+
+    func testElRelojDelPagoEsElDelServidor() async {
+        let ahora = Date(timeIntervalSince1970: 1_798_000_000)
+        let viejo = Formato.iso(ahora.addingTimeInterval(600))
+        func reloj(_ segundos: @escaping () async throws -> Int) async -> String? {
+            await CompraReloj.vencimientoDelServidor(actual: viejo, ahora: { ahora }, segundos: segundos)
+        }
+        func falla(_ codigo: Int, _ json: String) -> () async throws -> Int {
+            { throw ApiError.desde(codigo: codigo, cuerpo: Data(json.utf8)) }
+        }
+        let vivo = await reloj { 90 }
+        XCTAssertEqual(vivo, Formato.iso(ahora.addingTimeInterval(90)))
+        // Solo vence si el servidor lo dice. API anterior (404), ya comprado o sin señal: se deja el que había.
+        let vencido = await reloj(falla(409, #"{"code":"HOLD_EXPIRED","message":"x"}"#))
+        XCTAssertEqual(vencido, Formato.iso(ahora))
+        let sinRuta = await reloj(falla(404, #"{"message":"Cannot GET","error":"Not Found"}"#))
+        XCTAssertEqual(sinRuta, viejo)
+        let comprado = await reloj(falla(409, #"{"code":"HOLD_CONVERTED","message":"x"}"#))
+        XCTAssertEqual(comprado, viejo)
+        let sinSenal = await reloj { throw ApiError.sinConexion }
+        XCTAssertEqual(sinSenal, viejo)
+    }
+
+    func testPreguntarPorElApartadoLlevaLaSesionConLaQueSeAparto() async throws {
+        let api = crearApi()
+        ProtocoloFalso.respuesta = { (peticion: URLRequest) -> (codigo: Int, cuerpo: String) in
+            (200, #"{"holdIds":["h1"],"ttlSeconds":90}"#)
+        }
+        let quedan = try await api.segundosDelApartado(["h1", "h2"], sesion: "v2.apartado")
+        XCTAssertEqual(quedan, 90)
+        let hechas = peticiones("GET", "/inventory/holds/status")
+        XCTAssertEqual(sesiones(hechas), ["v2.apartado"])
+        XCTAssertEqual(hechas.first?.url?.query?.removingPercentEncoding, "ids=h1,h2")
+    }
+
     // MARK: La misma sesión en toda la compra
 
     func testSinCuentaApartarSoltarYPagarLlevanLaSesionDelApartado() async throws {
