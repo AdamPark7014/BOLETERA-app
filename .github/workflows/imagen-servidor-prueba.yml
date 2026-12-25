@@ -1,0 +1,305 @@
+name: Servidor · Probar imagen
+
+# Arma la imagen del servidor desde este commit y la levanta con el MISMO docker-compose del servidor
+# (infra/servidor/docker-compose.yml) contra una base que primero queda en el esquema de 5df84b2c.
+# No usa ningún secreto ni toca el servidor: todos los valores son de prueba y la base se tira al terminar.
+# Se lanza a mano: gh workflow run imagen-servidor-prueba.yml
+
+on:
+  workflow_dispatch:
+    inputs:
+      esquema_viejo:
+        description: Commit cuyo esquema tiene hoy la base
+        default: 5df84b2c
+      imagen_antes:
+        description: Commit contra el que se compara el peso
+        default: c7b4578a
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    name: Probar imagen
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Armar la imagen (git archive, igual que imagen-servidor.yml)
+        run: |
+          set -euo pipefail
+          TAG=$(git rev-parse --short=8 HEAD)
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          git archive --format=tar HEAD | docker build -f infra/servidor/Dockerfile -t "blackticket:$TAG" -
+
+      - name: Peso
+        run: |
+          set -euo pipefail
+          docker pull -q node:22-alpine
+          TOTAL=$(docker run --rm "blackticket:$TAG" sh -c 'du -sxk / 2>/dev/null | cut -f1')
+          BASE=$(docker run --rm node:22-alpine sh -c 'du -sxk / 2>/dev/null | cut -f1')
+          echo "UNICO_MB=$(( (TOTAL - BASE) / 1024 ))" >> "$GITHUB_ENV"
+          {
+            echo "PESO nominal (archivos): $(( TOTAL / 1024 )) MB"
+            echo "PESO único (sin node:22-alpine): $(( (TOTAL - BASE) / 1024 )) MB"
+            echo "docker image inspect .Size: $(docker image inspect "blackticket:$TAG" --format '{{.Size}}')"
+            docker system df -v | sed -n '/Images space usage/,/Containers space usage/p' | grep -E 'REPOSITORY|blackticket|node '
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          docker history "blackticket:$TAG" --format '{{.Size}}\t{{.CreatedBy}}' | cut -c1-140
+          docker run --rm "blackticket:$TAG" sh -c \
+            'du -sm /app/node_modules /app/apps/* /app/packages /usr/local/lib/node_modules /usr/share/fonts 2>/dev/null; du -sm /app/node_modules/.pnpm/* | sort -rn | head -25'
+          echo "docker save | gzip -1: $(( $(docker save "blackticket:$TAG" | gzip -1 | wc -c) / 1048576 )) MB" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Preparar el compose del servidor con valores de prueba
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/bt"
+          mkdir -p "$D/tienda-datos"
+          echo "BT=$D" >> "$GITHUB_ENV"
+          cp infra/servidor/docker-compose.yml "$D/docker-compose.yml"
+          cat > "$D/.env" <<EOF
+          BT_TAG=$TAG
+          POSTGRES_PASSWORD=solo-de-prueba-no-es-secreto
+          INTERNAL_API_SECRET=valor-de-prueba-interno-no-es-secreto-0000000000
+          PORTERO_SECRETO=valor-de-prueba-portero-no-es-secreto-0000000000
+          JWT_SECRET=valor-de-prueba-jwt-no-es-secreto-000000000000000000
+          TICKET_QR_SECRET=valor-de-prueba-qr-no-es-secreto-111111111111111111
+          SSR_FORWARD_SECRET=valor-de-prueba-ssr-no-es-secreto-0000000000
+          PAYMENTS_DEMO=1
+          EOF
+          sed -i 's/^ *//' "$D/.env"
+          cat > "$D/docker-compose.override.yml" <<'EOF'
+          services:
+            postgres:
+              image: postgres:17-alpine
+              ports: ['5432:5432']
+            api:
+              ports: ['4000:4000']
+            web:
+              ports: ['3000:3000']
+            admin:
+              ports: ['3001:3000']
+            taquilla:
+              ports: ['3002:3000']
+            portero:
+              ports: ['3003:8080']
+          EOF
+          CLAVE="prueba-$(openssl rand -hex 12)"
+          echo "::add-mask::$CLAVE"
+          echo "CLAVE=$CLAVE" >> "$GITHUB_ENV"
+          docker run --rm -w /portero "blackticket:$TAG" node crear-usuario.mjs prueba "$CLAVE" > "$D/usuarios.txt"
+          docker network create proxy
+
+      - name: Base en el esquema anterior
+        run: |
+          set -euo pipefail
+          cd "$BT"
+          docker compose up -d --wait postgres redis
+          mkdir -p viejo
+          git -C "$GITHUB_WORKSPACE" archive "${{ inputs.esquema_viejo }}" packages/database/prisma | tar -x -C viejo
+          DATABASE_URL='postgresql://blackticket:solo-de-prueba-no-es-secreto@127.0.0.1:5432/blackticket?schema=public' \
+            npx -y prisma@6.19.3 migrate deploy --schema viejo/packages/database/prisma/schema.prisma
+
+      - name: Migrar con la imagen nueva (la misma orden que desplegar.sh)
+        run: |
+          set -euo pipefail
+          cd "$BT"
+          docker run --rm --network none -w /app/packages/database "blackticket:$TAG" pnpm exec prisma --version
+          docker compose run --rm -T --no-deps -w /app/packages/database api pnpm exec prisma migrate deploy </dev/null
+          docker compose run --rm -T --no-deps -w /app/packages/database api pnpm exec prisma migrate status </dev/null
+
+      - name: Arrancar todo como en el servidor
+        run: |
+          set -euo pipefail
+          cd "$BT"
+          docker compose up -d
+          for i in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' bt-api)" = healthy ] && break
+            sleep 3
+          done
+          [ "$(docker inspect -f '{{.State.Health.Status}}' bt-api)" = healthy ]
+          for u in http://127.0.0.1:3000/ http://127.0.0.1:3001/login http://127.0.0.1:3002/login http://127.0.0.1:3003/salud; do
+            for i in $(seq 1 40); do curl -fs -o /dev/null "$u" && break; sleep 3; done
+            curl -fsS -o /dev/null -w "%{http_code} $u\n" "$u"
+          done
+
+      - name: Datos de prueba (con tsx, prisma, bcrypt y sharp de la imagen)
+        run: |
+          set -euo pipefail
+          CUENTA="prueba-$(openssl rand -hex 4)@example.com"
+          SECRETA="prueba-$(openssl rand -hex 16)"
+          echo "::add-mask::$SECRETA"
+          echo "CUENTA=$CUENTA" >> "$GITHUB_ENV"
+          echo "SECRETA=$SECRETA" >> "$GITHUB_ENV"
+          docker run --rm --network host -v "$PWD/scripts:/app/scripts:ro" -v blackticket_art:/data/art \
+            -e DATABASE_URL='postgresql://blackticket:solo-de-prueba-no-es-secreto@127.0.0.1:5432/blackticket?schema=public' \
+            -e TACTIL_EMAIL="$CUENTA" -e TACTIL_PASSWORD="$SECRETA" -e ART_DIR=/data/art \
+            -w /app/packages/database "blackticket:$TAG" node --import tsx ../../scripts/ci/tactil/fixture.ts
+
+      - name: Tienda, ficha, 3D, recursos, panel, taquilla y fotos
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ver.sh" <<'EOF'
+          set -euo pipefail
+          # pagina <url> [texto que debe traer]: 200 y todos sus recursos /_next/static en 200.
+          pagina() {
+            local url="$1" base cuerpo n=0
+            base=$(echo "$url" | grep -oE '^https?://[^/]+')
+            cuerpo=$(mktemp)
+            curl -fsS -o "$cuerpo" "$url"
+            if [ -n "${2:-}" ]; then grep -qF "$2" "$cuerpo" || { echo "::error::$url no trae «$2»"; return 1; }; fi
+            for r in $(grep -oE '/_next/static/[^"\\ )<>]+' "$cuerpo" | sort -u); do
+              curl -fsS -o /dev/null "$base$r" || { echo "::error::falta $r ($url)"; return 1; }
+              n=$((n+1))
+            done
+            [ "$n" -gt 0 ] || { echo "::error::$url sin recursos"; return 1; }
+            echo "200 $url ($n recursos)"
+          }
+          # archivo <url> <tipo>: 200, con ese tipo de contenido y con algo dentro.
+          archivo() {
+            local r
+            r=$(curl -fsS -o /dev/null -H 'Accept: image/avif,image/webp,*/*' -w '%{content_type} %{size_download}' "$1")
+            echo "$r" | grep -qE "^$2[^ ]* [1-9][0-9]+" || { echo "::error::$1 -> $r"; return 1; }
+            echo "$r $1"
+          }
+          EOF
+          . "$RUNNER_TEMP/ver.sh"
+          T='Evento de prueba t'
+          pagina http://127.0.0.1:3000/ "$T"
+          pagina http://127.0.0.1:3000/events "$T"
+          pagina http://127.0.0.1:3000/events/evento-de-prueba-tactil "$T"
+          pagina http://127.0.0.1:3000/events/daniel-boaventura-funcion-de-prueba "$T"
+          pagina http://127.0.0.1:3000/venues/recinto-3d-de-prueba-tactil
+          pagina http://127.0.0.1:3000/venues/recinto-3d-de-prueba-tactil/3d
+          pagina http://127.0.0.1:3000/creditos
+          pagina http://127.0.0.1:3001/login
+          pagina http://127.0.0.1:3002/login
+          # Todo lo de public/ de las tres pantallas se sirve.
+          for par in web:3000 admin:3001 taquilla:3002; do
+            app=${par%:*}; n=0
+            while read -r f; do
+              curl -fsS -o /dev/null "http://127.0.0.1:${par#*:}/$f" || { echo "::error::falta public/$f de $app"; exit 1; }
+              n=$((n+1))
+            done < <(git ls-files "apps/$app/public" | sed "s#^apps/$app/public/##" | grep -v ' ')
+            echo "public de $app: $n archivos en 200"
+          done
+          archivo 'http://127.0.0.1:3000/_next/image?url=%2Fhero%2F01-festival.jpg&w=640&q=75' image/
+          archivo 'http://127.0.0.1:3000/_next/image?url=%2Fmedia%2Fart%2Ftactilprueba-arte1%2Fweb-clean.jpg&w=640&q=75' image/
+          archivo http://127.0.0.1:3000/media/art/tactilprueba-arte1/web-clean.avif image/
+          curl -fsS -X POST http://127.0.0.1:4000/api/v1/auth/login -H 'content-type: application/json' \
+            -d "{\"email\":\"$CUENTA\",\"password\":\"$SECRETA\"}" -o /dev/null -w 'login de panel por API: %{http_code}\n'
+
+      - name: Compra de demostración y PDF del boleto
+        run: |
+          set -euo pipefail
+          API=http://127.0.0.1:4000/api/v1
+          IFS='|' read -r EVENTO OFERTA < <(docker exec bt-postgres psql -U blackticket -d blackticket -tAc \
+            "select e.id, o.id from \"Event\" e join \"Offer\" o on o.\"eventId\"=e.id where e.slug='evento-de-prueba-tactil-2' limit 1")
+          SESION=$(curl -fsS -X POST "$API/inventory/session" | jq -r .sessionId)
+          enviar() { # <url> <json> [cabecera]
+            local r; r=$(mktemp)
+            local c; c=$(curl -sS -o "$r" -w '%{http_code}' -X POST "$1" -H 'content-type: application/json' -H "${3:-x-prueba: 1}" -d "$2")
+            [[ "$c" == 2* ]] || { echo "::error::$1 -> $c $(head -c 600 "$r")" >&2; return 1; }
+            cat "$r"
+          }
+          APARTADO=$(enviar "$API/inventory/holds" "{\"eventId\":\"$EVENTO\",\"offerId\":\"$OFERTA\",\"quantity\":2,\"sessionId\":\"$SESION\"}")
+          IDS=$(echo "$APARTADO" | jq -c '[.holds[].id]')
+          ORDEN=$(enviar "$API/orders" "{\"eventId\":\"$EVENTO\",\"offerId\":\"$OFERTA\",\"holdIds\":$IDS,\"buyerName\":\"Comprador de prueba\",\"buyerEmail\":\"comprador@example.com\",\"paymentMethod\":\"CARD\"}" "x-session-id: $SESION")
+          ID=$(echo "$ORDEN" | jq -r .publicId)
+          LLAVE=$(echo "$ORDEN" | jq -r .accessToken)
+          echo "::add-mask::$LLAVE"
+          enviar "$API/orders/$ID/demo-confirm?accessToken=$LLAVE" '{}' > /dev/null
+          echo "orden $ID: $(curl -fsS "$API/orders/$ID/status" | jq -c '{status}')"
+          curl -fsS -o "$RUNNER_TEMP/boleto.pdf" "$API/orders/$ID/tickets.pdf?accessToken=$LLAVE"
+          head -c 5 "$RUNNER_TEMP/boleto.pdf" | grep -q '%PDF-'
+          [ "$(stat -c %s "$RUNNER_TEMP/boleto.pdf")" -gt 3000 ]
+          echo "PDF del boleto: $(stat -c %s "$RUNNER_TEMP/boleto.pdf") bytes"
+
+      - name: Póster dibujado por la API, órdenes de mantenimiento y portero
+        run: |
+          set -euo pipefail
+          cd "$BT"
+          . "$RUNNER_TEMP/ver.sh"
+          RUTA=$(docker compose exec -T api node -e "
+            const d = require('./dist/modules/event-art/art-text').fontsDir();
+            require('./dist/modules/event-ai/event-poster')
+              .renderEventArt('pruebaimagen1', { title: 'Evento de prueba', startsAt: new Date(), timeZone: 'America/Mexico_City', venueName: 'Foro de prueba', category: 'MUSIC' })
+              .then((r) => console.log(r.image))
+              .catch((e) => { console.error(e); process.exit(1); });
+          " | tail -n 1)
+          archivo "http://127.0.0.1:3000$RUTA" image/
+          docker compose exec -T api pnpm holds:backfill-claims
+          docker compose exec -T api pnpm art:backfill > "$RUNNER_TEMP/arte.log" 2>&1 || echo "art:backfill salió con error (ver abajo)"
+          tail -n 15 "$RUNNER_TEMP/arte.log"
+          ! grep -E 'Cannot find (module|package)|MODULE_NOT_FOUND|TSError' "$RUNNER_TEMP/arte.log"
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3003/_acceso)" = 200 ]
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'x-forwarded-uri: /api/v1/x' http://127.0.0.1:3003/verificar)" = 401 ]
+          COOKIE=$(curl -s -o /dev/null -D - http://127.0.0.1:3003/_acceso --data-urlencode usuario=prueba --data-urlencode "contrasena=$CLAVE" \
+            | grep -i '^set-cookie:' | sed 's/^[^:]*: *//; s/;.*//')
+          [ -n "$COOKIE" ]
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: $COOKIE" http://127.0.0.1:3003/verificar)" = 200 ]
+          echo "portero: pide acceso, deja entrar con la clave de prueba y niega sin ella"
+
+      - name: Tienda «en grande»
+        run: |
+          set -euo pipefail
+          cd "$BT"
+          . "$RUNNER_TEMP/ver.sh"
+          TIENDA_GRANDE=1 docker compose up -d --no-deps web
+          for i in $(seq 1 40); do curl -fs -o /dev/null http://127.0.0.1:3000/ && break; sleep 3; done
+          pagina http://127.0.0.1:3000/ 'Evento de prueba t'
+          pagina http://127.0.0.1:3000/events/daniel-boaventura-funcion-de-prueba 'Evento de prueba t'
+          pagina http://127.0.0.1:3000/events/gira-de-prueba-tactil-1
+          archivo http://127.0.0.1:3000/tienda-grande/maqueta.css text/css
+
+      - name: Registros, reinicios y módulos faltantes
+        if: always()
+        run: |
+          cd "$BT" 2>/dev/null || exit 0
+          docker compose ps
+          docker compose logs --no-color api worker web admin taquilla portero > "$RUNNER_TEMP/registros.log" 2>&1
+          for s in api worker web admin taquilla portero; do
+            echo "== $s"; docker compose logs --no-color --tail 25 "$s"
+          done
+          mal=0
+          for c in bt-api bt-worker bt-web bt-admin bt-taquilla bt-portero; do
+            e=$(docker inspect -f '{{.State.Status}} reinicios={{.RestartCount}}' "$c")
+            echo "$c $e"
+            [ "$e" = 'running reinicios=0' ] || mal=1
+          done
+          if grep -nE "Cannot find (module|package)|MODULE_NOT_FOUND|ERR_MODULE_NOT_FOUND|Could not load the \"sharp\"|Failed to load SWC|Downloading swc|Query [Ee]ngine" "$RUNNER_TEMP/registros.log"; then
+            echo "::error::hay módulos o motores que faltan en la imagen"; mal=1
+          fi
+          exit $mal
+
+      - name: Peso dentro del límite (1 GB único)
+        run: |
+          echo "único: $UNICO_MB MB"
+          [ "$UNICO_MB" -le 1000 ] || { echo "::error::la imagen pasa de 1 GB"; exit 1; }
+
+  antes:
+    name: Peso de la imagen anterior
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Armar y pesar el commit de comparación
+        run: |
+          set -euo pipefail
+          git archive --format=tar "${{ inputs.imagen_antes }}" | docker build -f infra/servidor/Dockerfile -t blackticket:antes -
+          docker pull -q node:22-alpine
+          TOTAL=$(docker run --rm blackticket:antes sh -c 'du -sxk / 2>/dev/null | cut -f1')
+          BASE=$(docker run --rm node:22-alpine sh -c 'du -sxk / 2>/dev/null | cut -f1')
+          {
+            echo "ANTES (${{ inputs.imagen_antes }}) nominal: $(( TOTAL / 1024 )) MB"
+            echo "ANTES único (sin node:22-alpine): $(( (TOTAL - BASE) / 1024 )) MB"
+            echo "ANTES docker image inspect .Size: $(docker image inspect blackticket:antes --format '{{.Size}}')"
+            docker system df -v | sed -n '/Images space usage/,/Containers space usage/p' | grep -E 'REPOSITORY|blackticket|node '
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "docker save | gzip -1: $(( $(docker save blackticket:antes | gzip -1 | wc -c) / 1048576 )) MB" | tee -a "$GITHUB_STEP_SUMMARY"
