@@ -201,19 +201,37 @@ struct EscaneoLocal: Equatable {
     let zoneId: String?
     /// Firma del QR leído: con ella el servidor reconoce, al sincronizar, el QR de quien ya no es el dueño.
     let firma: String?
+    /// El personal de la puerta lo dejó pasar a mano.
+    let manual: Bool
+    /// La firma se comprobó (con la clave) o lo comprobó el servidor: su repetido es «YA ENTRÓ».
+    let comprobado: Bool
 
-    init(ms: Int64, ticketId: String, modo: ModoPuerta, zoneId: String? = nil, firma: String? = nil) {
+    init(
+        ms: Int64, ticketId: String, modo: ModoPuerta, zoneId: String? = nil, firma: String? = nil,
+        manual: Bool = false, comprobado: Bool = false
+    ) {
         self.ms = ms
         self.ticketId = ticketId
         self.modo = modo
         self.zoneId = zoneId
         self.firma = firma
+        self.manual = manual
+        self.comprobado = comprobado
     }
 
-    /// Una línea de texto: `ms|ticketId|E|zona|firma`. Los ids de boleto no llevan `|`.
+    /// Lo que el servidor admitió con señal: va al registro (no a la cola) para que sin red se sepa que ya pasó.
+    static func conSenal(ticketId: String, accion: AccionPuerta, ms: Int64, zoneId: String? = nil) -> EscaneoLocal {
+        EscaneoLocal(
+            ms: ms, ticketId: ticketId, modo: accion == .salida ? .salida : .entrada, zoneId: zoneId, comprobado: true
+        )
+    }
+
+    /// Una línea: `ms|ticketId|E|zona|firma|marca` (M = dejado pasar a mano, V = comprobado). Los ids no llevan `|`.
     func enLinea() -> String {
         let letra = modo == .entrada ? "E" : "S"
         let base = "\(ms)|\(ticketId)|\(letra)|\(zoneId ?? "")"
+        if manual { return "\(base)|\(firma ?? "")|M" }
+        if comprobado { return "\(base)|\(firma ?? "")|V" }
         guard let f = firma else { return base }
         return "\(base)|\(f)"
     }
@@ -240,7 +258,10 @@ struct EscaneoLocal: Equatable {
             let f = p[4].trimmingCharacters(in: .whitespaces)
             firma = f.isEmpty ? nil : f
         }
-        return EscaneoLocal(ms: ms, ticketId: p[1], modo: modo, zoneId: zona, firma: firma)
+        let marca = p.count > 5 ? p[5].trimmingCharacters(in: .whitespaces) : ""
+        return EscaneoLocal(
+            ms: ms, ticketId: p[1], modo: modo, zoneId: zona, firma: firma, manual: marca == "M", comprobado: marca == "V"
+        )
     }
 }
 
@@ -455,6 +476,7 @@ enum PuertaSinRed {
             ]
             if let zona = e.zoneId { o["zoneId"] = zona }
             if let firma = e.firma { o["signature"] = firma }
+            if e.manual { o["manual"] = true }
             escaneos.append(o)
         }
         return ["channel": CuerpoPuerta.canal, "scans": escaneos]
@@ -558,9 +580,14 @@ final class ValidadorLocal {
             )
         }
 
+        // ¿Lo firmó la clave vigente? `nil` = la lista no la trae y aquí no se puede saber.
+        let vigente: Bool? = entrada.claveFirma.map { (clave: String) -> Bool in
+            firmaCorrecta(clave: clave, qr: qr, ahoraMs: ahoraMs)
+        }
+
         // El QR de quien regaló o vendió el boleto: se reconoce aunque la lista no traiga la clave vigente. De un boleto
-        // que cambió de dueño tampoco pasa un QR sin firma.
-        if !entrada.revocadas.isEmpty
+        // que cambió de dueño tampoco pasa un QR sin firma. Con la firma vigente correcta no hace falta buscar.
+        if !entrada.revocadas.isEmpty && vigente != true
             && (!esFirmaV2(qr.firma) || firmaRevocada(claves: entrada.revocadas, qr: qr, ahoraMs: ahoraMs)) {
             return rechazo(
                 titulo: "BOLETO TRANSFERIDO",
@@ -575,18 +602,15 @@ final class ValidadorLocal {
             ? qr.firma : nil
 
         // Si la lista trae la clave de firma del boleto, la firma del QR sí se comprueba aquí.
-        var firmaVerificada = false
-        if let clave = entrada.claveFirma {
-            if !firmaCorrecta(clave: clave, qr: qr, ahoraMs: ahoraMs) {
-                return rechazo(
-                    titulo: "QR VENCIDO O FALSO",
-                    detalle: "El código venció o fue alterado.",
-                    consejo: "Pide que abra su boleto de nuevo en su app.",
-                    codigo: qr.ticketId
-                )
-            }
-            firmaVerificada = true
+        if vigente == false {
+            return rechazo(
+                titulo: "QR VENCIDO O FALSO",
+                detalle: "El código venció o fue alterado.",
+                consejo: "Pide que abra su boleto de nuevo en su app.",
+                codigo: qr.ticketId
+            )
         }
+        let firmaVerificada = vigente == true
 
         let previo = ultimo[qr.ticketId]
         // ¿Está dentro? Lo escaneado aquí manda; si no hay nada, lo que decía la lista.
@@ -600,6 +624,20 @@ final class ValidadorLocal {
 
         switch modo {
         case .entrada:
+            // Si la primera pasada fue sin comprobar (pudo ser un QR falso), el repetido no se rechaza solo; y sin la clave,
+            // un boleto que cambió de dueño no pasa solo. Decide una persona.
+            if let anterior = previo, anterior.modo == .entrada, !anterior.comprobado {
+                return repetidoSinComprobar(qr.ticketId, previo: anterior, firma: firmaDelQr, ahoraMs: ahoraMs)
+            }
+            if vigente == nil && previo == nil && !entrada.usado && !entrada.revocadas.isEmpty {
+                return rechazo(
+                    titulo: "SIN COMPROBAR",
+                    detalle: "Este boleto cambió de dueño. Revisa su app o espera la red.",
+                    consejo: "No ha entrado. Solo si lo ves en su app, déjalo pasar a mano.",
+                    codigo: qr.ticketId,
+                    decidir: .sinRed(ticketId: qr.ticketId, firma: firmaDelQr)
+                )
+            }
             if estaDentro {
                 let detalle: String
                 if let previo = previo {
@@ -619,7 +657,10 @@ final class ValidadorLocal {
                     yaEntro: true
                 )
             }
-            let escaneo = EscaneoLocal(ms: ahoraMs, ticketId: qr.ticketId, modo: .entrada, zoneId: zoneId, firma: firmaDelQr)
+            let escaneo = EscaneoLocal(
+                ms: ahoraMs, ticketId: qr.ticketId, modo: .entrada, zoneId: zoneId, firma: firmaDelQr,
+                comprobado: firmaVerificada
+            )
             ultimo[qr.ticketId] = escaneo
             return ValidacionLocal(
                 resultado: .pase(yaSalioAqui ? .reingreso : .entrada, boletoSinDatos(qr.ticketId)),
@@ -635,7 +676,10 @@ final class ValidadorLocal {
                     codigo: qr.ticketId
                 )
             }
-            let escaneo = EscaneoLocal(ms: ahoraMs, ticketId: qr.ticketId, modo: .salida, zoneId: zoneId, firma: firmaDelQr)
+            let escaneo = EscaneoLocal(
+                ms: ahoraMs, ticketId: qr.ticketId, modo: .salida, zoneId: zoneId, firma: firmaDelQr,
+                comprobado: firmaVerificada
+            )
             ultimo[qr.ticketId] = escaneo
             return ValidacionLocal(
                 resultado: .pase(.salida, boletoSinDatos(qr.ticketId)),
@@ -645,8 +689,51 @@ final class ValidadorLocal {
         }
     }
 
+    private func repetidoSinComprobar(
+        _ ticketId: String, previo: EscaneoLocal, firma: String?, ahoraMs: Int64
+    ) -> ValidacionLocal {
+        let cuando = InterpretePuerta.haceCuanto(
+            desde: Date(timeIntervalSince1970: Double(previo.ms) / 1000),
+            hasta: Date(timeIntervalSince1970: Double(ahoraMs) / 1000)
+        )
+        if previo.manual {
+            return rechazo(
+                titulo: "YA SE DEJÓ PASAR A MANO",
+                detalle: "Se dejó pasar a mano \(cuando), en este teléfono.",
+                consejo: "Llama a supervisión.",
+                codigo: ticketId,
+                yaEntro: true
+            )
+        }
+        return rechazo(
+            titulo: "REVISA",
+            detalle: "Este boleto ya entró \(cuando), en este teléfono.",
+            consejo: "Ya entró una vez sin comprobar. Revisa al cliente y decide.",
+            codigo: ticketId,
+            yaEntro: true,
+            decidir: .sinRed(ticketId: ticketId, firma: firma)
+        )
+    }
+
+    /// Se deshizo una entrada: ese boleto vuelve a lo que decía antes.
+    func olvidar(_ ticketId: String, restante: EscaneoLocal?) {
+        ultimo[ticketId] = restante
+    }
+
+    /// «Dejar pasar a mano», ya confirmado: queda anotado con hora y puerta; el nombre lo pone la sesión al sincronizar.
+    func dejarPasar(ticketId: String, firma: String?, ahoraMs: Int64) -> ValidacionLocal {
+        let escaneo = EscaneoLocal(ms: ahoraMs, ticketId: ticketId, modo: .entrada, zoneId: zoneId, firma: firma, manual: true)
+        ultimo[ticketId] = escaneo
+        return ValidacionLocal(
+            resultado: .pase(.entrada, boletoSinDatos(ticketId)),
+            escaneo: escaneo,
+            firmaVerificada: false
+        )
+    }
+
     private func rechazo(
-        titulo: String, detalle: String, consejo: String?, codigo: String, yaEntro: Bool = false
+        titulo: String, detalle: String, consejo: String?, codigo: String, yaEntro: Bool = false,
+        decidir: DecisionPersonal? = nil
     ) -> ValidacionLocal {
         ValidacionLocal(
             resultado: .rechazo(RechazoPuerta(
@@ -656,7 +743,8 @@ final class ValidadorLocal {
                 codigoBoleto: codigo,
                 yaEntro: yaEntro,
                 reintentable: false,
-                sinRed: true
+                sinRed: true,
+                decidir: decidir
             )),
             escaneo: nil,
             firmaVerificada: false
@@ -910,6 +998,26 @@ final class AlmacenSinRed: @unchecked Sendable {
         defer { AlmacenSinRed.candado.unlock() }
         agregar(linea, a: "registro.log")
         agregar(linea, a: "cola.log")
+    }
+
+    /// Lo admitido con señal: solo se recuerda, el servidor ya lo tiene.
+    func anotarSoloRegistro(_ e: EscaneoLocal) {
+        let linea = e.enLinea() + "\n"
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        agregar(linea, a: "registro.log")
+    }
+
+    /// Se deshizo en el servidor: ese boleto ya no cuenta como «dentro» en este teléfono.
+    func olvidarEntrada(_ ticketId: String) {
+        var todas = registro()
+        guard let i = todas.lastIndex(where: { (e: EscaneoLocal) -> Bool in e.ticketId == ticketId && e.modo == .entrada })
+        else { return }
+        todas.remove(at: i)
+        AlmacenSinRed.candado.lock()
+        defer { AlmacenSinRed.candado.unlock() }
+        quitarSiExiste("registro.log")
+        for e in todas { agregar(e.enLinea() + "\n", a: "registro.log") }
     }
 
     func registro() -> [EscaneoLocal] {
@@ -1241,6 +1349,28 @@ final class MotorSinRedPuerta {
     func validar(_ texto: String, modo: ModoPuerta, ahoraMs: Int64) -> ValidacionLocal? {
         guard let v = validador else { return nil }
         let resultado = v.validar(texto, modo: modo, ahoraMs: ahoraMs)
+        if let escaneo = resultado.escaneo { almacen.anotar(escaneo) }
+        return resultado
+    }
+
+    /// Lo que el servidor comprobó con señal queda anotado: si se cae la red, su repetido es «YA ENTRÓ».
+    func anotarEnLinea(ticketId: String, accion: AccionPuerta, ahoraMs: Int64) {
+        guard let v = validador else { return }
+        let escaneo = EscaneoLocal.conSenal(ticketId: ticketId, accion: accion, ms: ahoraMs)
+        almacen.anotarSoloRegistro(escaneo)
+        v.aplicar([escaneo])
+    }
+
+    func olvidarEntrada(ticketId: String) {
+        almacen.olvidarEntrada(ticketId)
+        let restante = almacen.registro().last(where: { (e: EscaneoLocal) -> Bool in e.ticketId == ticketId })
+        validador?.olvidar(ticketId, restante: restante)
+    }
+
+    /// Lo que el personal dejó pasar a mano queda en la cola como cualquier otro pase. `nil` si ya no hay lista.
+    func dejarPasar(ticketId: String, firma: String?, ahoraMs: Int64) -> ValidacionLocal? {
+        guard let v = validador else { return nil }
+        let resultado = v.dejarPasar(ticketId: ticketId, firma: firma, ahoraMs: ahoraMs)
         if let escaneo = resultado.escaneo { almacen.anotar(escaneo) }
         return resultado
     }

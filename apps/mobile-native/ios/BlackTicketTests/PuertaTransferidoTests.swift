@@ -54,7 +54,7 @@ final class PuertaTransferidoTests: XCTestCase {
     }
 
     func testElQrDelDuenoNuevoEntraYViajaConSuFirma() throws {
-        for vigente in [nueva, nil] as [String?] {
+        for vigente in [nueva] as [String?] {
             let r = try validador(vigente).validar(qr(nueva), modo: .entrada, ahoraMs: ahora)
             let escaneo = try XCTUnwrap(r.escaneo)
             let hex = try RotatingTicketCode.sign(
@@ -67,6 +67,106 @@ final class PuertaTransferidoTests: XCTestCase {
             let envio = try XCTUnwrap((cuerpo["scans"] as? [[String: Any]])?.first)
             XCTAssertEqual(envio["signature"] as? String, firma)
         }
+    }
+
+    private func rechazo(_ validacion: ValidacionLocal) throws -> RechazoPuerta {
+        guard case .rechazo(let r) = validacion.resultado else {
+            XCTFail("Debía ser un rechazo")
+            throw CancellationError()
+        }
+        return r
+    }
+
+    private let libre = EntradaManifiesto(id: "tk1", usado: false, huella: "h")
+
+    private func conEntrada(_ entrada: EntradaManifiesto) -> ValidadorLocal {
+        ValidadorLocal(eventId: "ev1", lista: ["tk1": entrada])
+    }
+
+    func testSinLaClaveUnBoletoQueCambioDeDuenoNoPasaSoloYElPersonalDecide() throws {
+        let v = try validador(nil)
+        let r = try rechazo(v.validar(qr(nueva), modo: .entrada, ahoraMs: ahora))
+        XCTAssertEqual(r.titulo, "SIN COMPROBAR")
+        guard case .sinRed(let ticketId, let firma)? = r.decidir else { return XCTFail("Debía ofrecer dejar pasar") }
+
+        let pasado = v.dejarPasar(ticketId: ticketId, firma: firma, ahoraMs: ahora + 5_000)
+        let escaneo = try XCTUnwrap(pasado.escaneo)
+        XCTAssertTrue(escaneo.manual)
+        XCTAssertEqual(EscaneoLocal.deLinea(escaneo.enLinea()), escaneo)
+        let cuerpo = PuertaSinRed.cuerpoDeSincronizacion([escaneo])
+        let envio = try XCTUnwrap((cuerpo["scans"] as? [[String: Any]])?.first)
+        XCTAssertEqual(envio["manual"] as? Bool, true)
+        XCTAssertEqual(envio["signature"] as? String, firma)
+
+        let otra = try rechazo(v.validar(qr(nueva), modo: .entrada, ahoraMs: ahora + 60_000))
+        XCTAssertEqual(otra.titulo, "YA SE DEJÓ PASAR A MANO")
+        XCTAssertNil(otra.decidir)
+    }
+
+    func testSinLaClaveUnRepetidoAvisaYDecideElPersonal_conLaClaveEsYaEntro() throws {
+        let sinClave = conEntrada(libre)
+        _ = try sinClave.validar(qr(nueva), modo: .entrada, ahoraMs: ahora)
+        let repetido = try rechazo(sinClave.validar(qr(nueva), modo: .entrada, ahoraMs: ahora + 1_000))
+        XCTAssertEqual(repetido.titulo, "REVISA")
+        XCTAssertTrue(try XCTUnwrap(repetido.consejo).hasPrefix("Ya entró una vez sin comprobar"))
+        XCTAssertNotNil(repetido.decidir)
+
+        let conClave = conEntrada(EntradaManifiesto(id: "tk1", usado: false, huella: "h", claveFirma: nueva))
+        _ = try conClave.validar(qr(nueva), modo: .entrada, ahoraMs: ahora)
+        let doble = try rechazo(conClave.validar(qr(nueva), modo: .entrada, ahoraMs: ahora + 1_000))
+        XCTAssertEqual(doble.titulo, "YA ENTRÓ")
+        XCTAssertNil(doble.decidir)
+    }
+
+    func testSiLaPrimeraPasadaSeComproboElRepetidoEsYaEntroAunqueYaNoEsteLaClave() throws {
+        let conClave = conEntrada(EntradaManifiesto(id: "tk1", usado: false, huella: "h", claveFirma: nueva))
+        let primero = try XCTUnwrap(conClave.validar(qr(nueva), modo: .entrada, ahoraMs: ahora).escaneo)
+        XCTAssertTrue(primero.comprobado)
+        XCTAssertEqual(EscaneoLocal.deLinea(primero.enLinea()), primero)
+        // Lo que el servidor comprobó con señal cuenta igual.
+        for previo in [primero, EscaneoLocal.conSenal(ticketId: "tk1", accion: .entrada, ms: ahora, zoneId: "z1")] {
+            let sinClave = conEntrada(libre)
+            sinClave.aplicar([previo])
+            let r = try rechazo(sinClave.validar(qr(nueva), modo: .entrada, ahoraMs: ahora + 1_000))
+            XCTAssertEqual(r.titulo, "YA ENTRÓ")
+            XCTAssertNil(r.decidir)
+        }
+    }
+
+    func testLoComprobadoConSenalQuedaEnElRegistroSinIrALaColaYDeshacerloLoQuita() throws {
+        let carpeta = FileManager.default.temporaryDirectory
+            .appendingPathComponent("puerta-con-senal-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: carpeta) }
+        let almacen = AlmacenSinRed(carpeta: carpeta)
+        let escaneo = EscaneoLocal.conSenal(ticketId: "tk1", accion: .entrada, ms: ahora)
+        almacen.anotarSoloRegistro(escaneo)
+        XCTAssertEqual(almacen.registro(), [escaneo])
+        XCTAssertTrue(almacen.cola().isEmpty)
+        almacen.olvidarEntrada("tk1")
+        XCTAssertTrue(almacen.registro().isEmpty)
+    }
+
+    func testElAvisoEnLineaOfreceDejarPasarConElTextoDelServidor() throws {
+        let cuerpo = #"{"statusCode":400,"code":"TICKET_ENTERED_UNVERIFIED","message":"Ya entró una vez sin comprobar. Revisa al cliente y decide"}"#
+        let resultado = InterpretePuerta.resultado(
+            deError: ApiError.desde(codigo: 400, cuerpo: Data(cuerpo.utf8)), ahora: Date(), usuarioId: nil
+        )
+        guard case .rechazo(let r) = resultado else { return XCTFail("Debía ser un rechazo") }
+        XCTAssertEqual(r.titulo, "REVISA")
+        XCTAssertEqual(r.detalle, "Ya entró una vez sin comprobar. Revisa al cliente y decide")
+        XCTAssertEqual(r.decidir, .enLinea)
+        let confirmado = CuerpoPuerta.escaneoPorCodigo(
+            codigo: "BT-1", eventId: "ev1", modo: .entrada, confirmarSinComprobar: true
+        )
+        XCTAssertEqual(confirmado["confirmUnverified"] as? Bool, true)
+    }
+
+    /// El boleto en PDF o impreso trae solo el código: no puede viajar como `qrPayload` (el servidor lo rechaza).
+    func testElQrImpresoSoloTraeElCodigo() {
+        XCTAssertTrue(CodigoManual.esCodigoImpreso(" BT-4F8K2Q\n"))
+        XCTAssertFalse(CodigoManual.esCodigoImpreso("{\"t\":\"a\"}"))
+        XCTAssertFalse(CodigoManual.esCodigoImpreso("https://example.com/x"))
     }
 
     func testQuitarLaClaveVigenteNoQuitaLasRevocadas() throws {

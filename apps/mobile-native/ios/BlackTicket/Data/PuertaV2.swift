@@ -160,6 +160,11 @@ enum CodigoManual {
         return nil
     }
 
+    /// ¿La cámara leyó el QR de un boleto en PDF o impreso? Trae solo el código, sin firma: viaja como `ticketCode`.
+    static func esCodigoImpreso(_ texto: String) -> Bool {
+        !esQr(texto) && esValido(normalizar(texto))
+    }
+
     /// ¿La lectura de un lector externo es el texto de un QR (JSON firmado) o un código corto?
     static func esQr(_ texto: String) -> Bool {
         texto.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("{")
@@ -419,6 +424,8 @@ struct AspectoVeredicto: Equatable {
     let haptico: HapticoVeredicto
     /// El sonido: «aviso» también para un pase sin comprobar.
     let sonido: HapticoVeredicto
+    /// «Dejar pasar a mano»: la puerta no decide sola.
+    var puedeDejarPasar = false
 
     var cierraSolo: Bool { segundosParaCerrar != nil }
 }
@@ -429,6 +436,7 @@ enum ConstructorDeAspecto {
     static let textoYaRevise = "Ya revisé · siguiente"
     static let textoEntendido = "Entendido · siguiente"
     static let textoEscanearDeNuevo = "Escanear de nuevo"
+    static let textoNoPasa = "No pasa · siguiente"
 
     static func de(_ veredicto: VeredictoPuerta, puertas: [PuertaDeAcceso] = [], ahoraMs: Int64 = 0) -> AspectoVeredicto {
         switch veredicto.resultado {
@@ -544,10 +552,11 @@ enum ConstructorDeAspecto {
             cuando: cuando,
             puertaDeLaPrimera: puerta,
             segundosParaCerrar: nil,
-            boton: textoEntendido,
+            boton: rechazo.decidir != nil ? textoNoPasa : textoEntendido,
             bordeRayado: false,
             haptico: .rechazo,
-            sonido: .rechazo
+            sonido: .rechazo,
+            puedeDejarPasar: rechazo.decidir != nil
         )
     }
 

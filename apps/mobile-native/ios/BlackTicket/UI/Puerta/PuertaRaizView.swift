@@ -104,6 +104,16 @@ struct PuertaContenedorView: View {
         .overlay { DestelloPuertaView(veredicto: modelo.veredicto) }
         // El veredicto cubre TODA la pantalla (también la barra de pestañas): se lee de lejos y no se confunde con nada.
         .overlay { capaVeredicto }
+        .alert(
+            "¿Dejar pasar a mano?",
+            isPresented: confirmacionDejarPasar,
+            presenting: modelo.porDejarPasar
+        ) { veredicto in
+            Button("Sí, dejar pasar") { modelo.confirmarDejarPasar(veredicto) }
+            Button("No, volver", role: .cancel) { modelo.cancelarDejarPasar() }
+        } message: { _ in
+            Text("Queda registrado tu nombre, la hora y la puerta. Hazlo solo si revisaste el boleto en su app.")
+        }
         .animation(.easeOut(duration: 0.18), value: modelo.veredicto?.id)
         .sheet(isPresented: hojaCambiarFuncion) {
             HojaCambiarFuncionPuertaView(modelo: modelo)
@@ -264,6 +274,13 @@ struct PuertaContenedorView: View {
         ]
     }
 
+    private var confirmacionDejarPasar: Binding<Bool> {
+        Binding(
+            get: { modelo.porDejarPasar != nil },
+            set: { presentada in if !presentada { modelo.cancelarDejarPasar() } }
+        )
+    }
+
     /// El veredicto va encima de todo (también de la barra) para que se vea desde cualquier pestaña.
     @ViewBuilder private var capaVeredicto: some View {
         if let actual = modelo.veredicto {
@@ -272,7 +289,8 @@ struct PuertaContenedorView: View {
                 puertas: modelo.puertas,
                 eventoTitulo: modelo.funcionActual?.titulo,
                 contexto: ContextoDeVeredicto.linea(modo: actual.modoMostrado, puerta: modelo.puertaElegida?.nombre),
-                alCerrar: { modelo.descartar(actual.id) }
+                alCerrar: { modelo.descartar(actual.id) },
+                alDejarPasar: { modelo.pedirDejarPasar(actual.id) }
             )
                 .transition(.opacity)
         }

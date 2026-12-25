@@ -218,7 +218,8 @@ final class PuertaRonda2ValidacionTests: XCTestCase {
             PuertaRonda2Ayuda.qr("tkt_sin_usar_01"), modo: .entrada, ahoraMs: ahora + 4 * 60_000
         )
         let r = try PuertaRonda2Ayuda.rechazo(segundo)
-        XCTAssertEqual(r.titulo, "YA ENTRÓ")
+        XCTAssertEqual(r.titulo, "REVISA")
+        XCTAssertNotNil(r.decidir, "Sin la clave decide el personal")
         XCTAssertTrue(r.yaEntro)
         XCTAssertTrue(r.sinRed, "Lo decidió el teléfono")
         XCTAssertFalse(r.reintentable)
@@ -291,7 +292,8 @@ final class PuertaRonda2ValidacionTests: XCTestCase {
         let validador = lista()
         validador.aplicar([EscaneoLocal(ms: ahora - 60_000, ticketId: "tkt_sin_usar_03", modo: .entrada)])
         let v = validador.validar(PuertaRonda2Ayuda.qr("tkt_sin_usar_03"), modo: .entrada, ahoraMs: ahora)
-        XCTAssertEqual(try PuertaRonda2Ayuda.rechazo(v).titulo, "YA ENTRÓ")
+        XCTAssertEqual(try PuertaRonda2Ayuda.rechazo(v).titulo, "REVISA")
+        XCTAssertNotNil(try PuertaRonda2Ayuda.rechazo(v).decidir)
     }
 
     func testAplicarElRegistroEnDesordenUsaElMasNuevo() throws {
@@ -499,7 +501,8 @@ final class PuertaRonda2MotorTests: XCTestCase {
         try await m.instalarLista(entradas(), meta: PuertaRonda2Ayuda.meta())
         _ = m.validar(PuertaRonda2Ayuda.qr("t1"), modo: .entrada, ahoraMs: ahora)
         let segundo = try XCTUnwrap(m.validar(PuertaRonda2Ayuda.qr("t1"), modo: .entrada, ahoraMs: ahora + 5_000))
-        XCTAssertEqual(try PuertaRonda2Ayuda.rechazo(segundo).titulo, "YA ENTRÓ")
+        XCTAssertEqual(try PuertaRonda2Ayuda.rechazo(segundo).titulo, "REVISA")
+        XCTAssertNotNil(try PuertaRonda2Ayuda.rechazo(segundo).decidir)
         XCTAssertEqual(m.pendientes(), 1, "El duplicado se rechaza y no se manda")
     }
 
@@ -533,7 +536,8 @@ final class PuertaRonda2MotorTests: XCTestCase {
 
         // Lo escaneado antes del cierre se recuerda: t1 ya entró.
         let repetido = try XCTUnwrap(reabierto.validar(PuertaRonda2Ayuda.qr("t1"), modo: .entrada, ahoraMs: ahora + 9_000))
-        XCTAssertEqual(try PuertaRonda2Ayuda.rechazo(repetido).titulo, "YA ENTRÓ")
+        XCTAssertEqual(try PuertaRonda2Ayuda.rechazo(repetido).titulo, "REVISA")
+        XCTAssertNotNil(try PuertaRonda2Ayuda.rechazo(repetido).decidir)
         XCTAssertEqual(reabierto.pendientes(), 2)
     }
 

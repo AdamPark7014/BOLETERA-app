@@ -26,6 +26,7 @@ struct VeredictoPuertaView: View {
     /// «Entrada · Puerta Norte»: una línea chica arriba, para no confundir la puerta ni el modo.
     var contexto: String? = nil
     let alCerrar: () -> Void
+    var alDejarPasar: (() -> Void)? = nil
     @Environment(\.accessibilityVoiceOverEnabled) var voiceOverActivo
     @Environment(\.accessibilityReduceMotion) var reducirMovimiento
     @Environment(\.verticalSizeClass) var altoClase
@@ -96,6 +97,20 @@ struct VeredictoPuertaView: View {
                 if let boton = textoDelBoton(a) {
                     BotonDeVeredicto(texto: boton, familia: a.familia, colores: col)
                 }
+                if a.puedeDejarPasar, let alDejarPasar = alDejarPasar {
+                    Button(action: alDejarPasar) {
+                        Text("Dejar pasar a mano")
+                            .font(Font.custom(V4Fuente.semibold, size: 17, relativeTo: .body))
+                            .foregroundStyle(col.letra)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(Capsule(style: .continuous).strokeBorder(col.letra.opacity(0.55), lineWidth: 1.5))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, Esp.l)
+                    .padding(.bottom, Esp.m)
+                    .accessibilityIdentifier("puerta.veredicto.dejarPasar")
+                }
             }
             // El pase que no se pudo comprobar lleva un borde de rayas: además del color, la forma lo distingue.
             if a.bordeRayado {
@@ -120,6 +135,11 @@ struct VeredictoPuertaView: View {
         .accessibilityIdentifier("puerta.veredicto")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { alCerrar() }
+        .accessibilityActions {
+            if a.puedeDejarPasar, let alDejarPasar = alDejarPasar {
+                Button("Dejar pasar a mano", action: alDejarPasar)
+            }
+        }
     }
 
     /// El color de la familia con un halo de luz arriba y un poco de sombra abajo (el degradado de las maquetas 21 a 23).

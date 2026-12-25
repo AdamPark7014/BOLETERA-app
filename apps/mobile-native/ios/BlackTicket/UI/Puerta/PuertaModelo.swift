@@ -31,6 +31,8 @@ final class PuertaModelo {
     /// Hay una lectura en el servidor. Mientras tanto el lector se pausa.
     var validando = false
     private(set) var veredicto: VeredictoPuerta?
+    /// «Dejar pasar a mano», esperando la confirmación: mientras tanto no se lee otro boleto.
+    private(set) var porDejarPasar: VeredictoPuerta?
     /// Los últimos 20 escaneos, el más nuevo primero.
     private(set) var historial = HistorialPuerta()
     /// Cifras de esta sesión para el Perfil.
@@ -117,6 +119,8 @@ final class PuertaModelo {
     /// El id del boleto (del QR) y el código escrito de la lectura que está en el servidor: sirven para deshacer su entrada.
     @ObservationIgnored private var idDeLecturaEnCurso: String?
     @ObservationIgnored private var codigoDeLecturaEnCurso: String?
+    /// El código escrito o impreso del veredicto que se ve: para volver a mandarlo ya confirmado.
+    @ObservationIgnored private var codigoDelVeredicto: String?
     @ObservationIgnored private var puertaApi: PuertaApi?
     @ObservationIgnored private var local: PuertaLocal?
     @ObservationIgnored private var usuarioId = ""
@@ -407,7 +411,9 @@ final class PuertaModelo {
         guard configurado, let evento = eventoId, let puertaApi = puertaApi else { return false }
         let limpio = texto.trimmingCharacters(in: .whitespacesAndNewlines)
         if limpio.isEmpty { return true }
-        if validando { return false }
+        // El QR del boleto en PDF o impreso trae solo el código (sin firma): viaja como `ticketCode`, igual que en Android.
+        if CodigoManual.esCodigoImpreso(limpio) { return leidoPorCodigo(limpio) }
+        if validando || porDejarPasar != nil { return false }
         let reloj = ProcessInfo.processInfo.systemUptime
         if !antirrebote.permite(limpio, ahora: reloj) { return true }
 
@@ -447,7 +453,7 @@ final class PuertaModelo {
         if codigo.isEmpty { return true }
         if CodigoManual.esQr(codigo) { return leido(codigo) }
         guard CodigoManual.esValido(codigo) else { return true }
-        if validando { return false }
+        if validando || porDejarPasar != nil { return false }
         let reloj = ProcessInfo.processInfo.systemUptime
         if !antirrebote.permite("codigo:" + codigo, ahora: reloj) { return true }
 
@@ -559,7 +565,8 @@ final class PuertaModelo {
         validadoEnTelefono: Bool = false,
         firmaVerificada: Bool = false,
         listaMs: Int64? = nil,
-        origen: OrigenDePase = .servidor
+        origen: OrigenDePase = .servidor,
+        aMano: Bool = false
     ) {
         if ajustaAforo, case .pase(let accion, _) = resultado { registrarPase(accion, origen: origen) }
         // Un veredicto que llega de una función que ya se cerró no suma a las cifras de la función nueva.
@@ -567,6 +574,7 @@ final class PuertaModelo {
         contadorVeredictos += 1
         let idDelBoleto = idDeLecturaEnCurso
         idDeLecturaEnCurso = nil
+        codigoDelVeredicto = codigoDeLecturaEnCurso
         codigoDeLecturaEnCurso = nil
         let nuevo = VeredictoPuerta(
             id: contadorVeredictos,
@@ -574,7 +582,8 @@ final class PuertaModelo {
             validadoEnTelefono: validadoEnTelefono,
             firmaVerificada: firmaVerificada,
             listaMs: listaMs,
-            modo: modo
+            modo: modo,
+            aMano: aMano
         )
         veredicto = nuevo
         historial.agregar(RegistroEscaneoPuerta(
@@ -589,6 +598,10 @@ final class PuertaModelo {
             esDemo: origen == .demo
         ))
         if ajustaAforo { registrarEntradaDeshacible(nuevo, idDelQr: idDelBoleto, origen: origen) }
+        if ajustaAforo, origen == .servidor, case .pase(let accion, _) = resultado,
+           let id = boletoDelPase(resultado, idDelQr: idDelBoleto) {
+            motor?.anotarEnLinea(ticketId: id, accion: accion, ahoraMs: PuertaSinRed.ahoraMs())
+        }
         if ajustaAforo { guardarCifras() }
         retroalimentar(nuevo)
         UIAccessibility.post(notification: .announcement, argument: nuevo.textoParaVoz)
@@ -596,6 +609,47 @@ final class PuertaModelo {
 
     func descartar(_ id: Int) {
         if veredicto?.id == id { veredicto = nil }
+    }
+
+    // MARK: Dejar pasar a mano
+
+    func pedirDejarPasar(_ id: Int) {
+        guard let actual = veredicto, actual.id == id,
+              case .rechazo(let rechazo) = actual.resultado, rechazo.decidir != nil else { return }
+        porDejarPasar = actual
+    }
+
+    func cancelarDejarPasar() { porDejarPasar = nil }
+
+    /// Recibe el veredicto que se confirmó (el de la alerta), no el que esté en pantalla en ese momento.
+    func confirmarDejarPasar(_ confirmado: VeredictoPuerta) {
+        porDejarPasar = nil
+        guard case .rechazo(let rechazo) = confirmado.resultado, let decision = rechazo.decidir,
+              let evento = eventoId, !validando else { return }
+        switch decision {
+        case .sinRed(let ticketId, let firma):
+            guard let motor = motor, motor.eventId == evento,
+                  let local = motor.dejarPasar(ticketId: ticketId, firma: firma, ahoraMs: PuertaSinRed.ahoraMs()) else { return }
+            if let escaneo = local.escaneo { encolado(escaneo) }
+            idDeLecturaEnCurso = ticketId
+            mostrar(
+                local.resultado, validadoEnTelefono: true, listaMs: motor.meta?.descargadoMs, origen: .telefono, aMano: true
+            )
+        case .enLinea:
+            guard let codigo = codigoDelVeredicto, let puertaApi = puertaApi else { return }
+            validando = true
+            codigoDeLecturaEnCurso = codigo
+            let modoActual = modo
+            let usuario = usuarioId
+            let zona = puertaElegidaId
+            Task {
+                let resultado = await puertaApi.escanearCodigo(
+                    codigo: codigo, eventId: evento, modo: modoActual, usuarioId: usuario, zonaId: zona,
+                    confirmarSinComprobar: true
+                )
+                self.terminarEscaneo(resultado, evento: evento, enElTelefono: nil)
+            }
+        }
     }
 
     // MARK: Deshacer una entrada (P4)
@@ -682,6 +736,7 @@ final class PuertaModelo {
             }
             _ = try await puertaApi.deshacerEntrada(eventId: evento, ticketId: listo)
             guard evento == eventoId else { return }
+            motor?.olvidarEntrada(ticketId: listo)
             aplicarDeshecho(entrada)
             await refrescarEnVivo()
         } catch {

@@ -55,11 +55,18 @@ enum ReglasPuerta {
         sinRed: Bool,
         firmaVerificada: Bool,
         listaMs: Int64? = nil,
-        zona: TimeZone = .current
+        zona: TimeZone = .current,
+        aMano: Bool = false
     ) -> PresentacionPase {
         let titulo = accion.titulo
         if !sinRed {
             return PresentacionPase(palabra: titulo, subpalabra: nil, completa: titulo, tono: .verde, explicacion: nil)
+        }
+        if aMano {
+            return PresentacionPase(
+                palabra: titulo, subpalabra: "A MANO", completa: "\(titulo) · A MANO", tono: .verde,
+                explicacion: "Dejado pasar a mano: queda registrado a tu nombre."
+            )
         }
         let lista: String
         if let ms = listaMs {

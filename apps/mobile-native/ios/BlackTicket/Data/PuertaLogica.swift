@@ -30,6 +30,16 @@ struct RechazoPuerta: Equatable {
     /// De quién es el boleto y dónde se sienta (`ticket` del cuerpo del rechazo: «YA ENTRÓ» y «PUERTA INCORRECTA»). Opcional: si el
     /// servidor no lo manda, el rechazo se ve como siempre.
     var boleto: PuertaBoleto? = nil
+    /// «Dejar pasar a mano» se ofrece cuando no es `nil`.
+    var decidir: DecisionPersonal? = nil
+}
+
+/// Un «revisa» que resuelve una persona: la puerta no deja pasar sola, pero quien está ahí puede hacerlo.
+enum DecisionPersonal: Equatable {
+    /// Sin señal: se anota en el teléfono como «dejado pasar a mano» y sube al volver la señal.
+    case sinRed(ticketId: String, firma: String?)
+    /// En línea: se vuelve a mandar el mismo código, ya confirmado.
+    case enLinea
 }
 
 /// La falla no es del boleto (sin señal, sin permiso, servidor ocupado): no se marcó nada.
@@ -85,6 +95,8 @@ struct VeredictoPuerta: Identifiable, Equatable {
     var listaMs: Int64? = nil
     /// El modo (Entrada/Salida) con el que se escaneó; `nil` si no se sabe. Un pase manda su propia acción.
     var modo: ModoPuerta? = nil
+    /// El personal lo dejó pasar a mano.
+    var aMano = false
 
     /// El modo que se enseña en el veredicto (PU-01): el de la acción del servidor si pasó; si no, el que había al escanear.
     var modoMostrado: ModoPuerta? {
@@ -103,7 +115,7 @@ struct VeredictoPuerta: Identifiable, Equatable {
     var presentacionDePase: PresentacionPase? {
         guard case .pase(let accion, _) = resultado else { return nil }
         return ReglasPuerta.presentacionDePase(
-            accion: accion, sinRed: sinRed, firmaVerificada: firmaVerificada, listaMs: listaMs
+            accion: accion, sinRed: sinRed, firmaVerificada: firmaVerificada, listaMs: listaMs, aMano: aMano
         )
     }
 
@@ -247,6 +259,19 @@ enum InterpretePuerta {
     ) -> ResultadoPuerta? {
         let codigo = cuerpo.codigo ?? ""
         let boleto = cuerpo.texto("ticketCode")
+
+        if codigo == "TICKET_ENTERED_UNVERIFIED" {
+            var rechazo = RechazoPuerta(
+                titulo: "REVISA",
+                detalle: cuerpo.texto("message") ?? "Ya entró una vez sin comprobar. Revisa al cliente y decide",
+                consejo: "No se ha marcado como usado.",
+                codigoBoleto: boleto
+            )
+            rechazo.primeraPuertaId = cuerpo.texto("firstScanZoneId")
+            rechazo.boleto = cuerpo.boleto()
+            rechazo.decidir = .enLinea
+            return .rechazo(rechazo)
+        }
 
         if codigo == "TICKET_ALREADY_SCANNED" || api.codigo == 409 {
             let primera = Formato.fecha(cuerpo.texto("firstScanAt"))
@@ -460,7 +485,9 @@ enum CuerpoPuerta {
     }
 
     /// `POST access/scan` con el código escrito a mano o leído por un lector externo (`ticketCode`, sin firma).
-    static func escaneoPorCodigo(codigo: String, eventId: String, modo: ModoPuerta, zonaId: String? = nil) -> [String: Any] {
+    static func escaneoPorCodigo(
+        codigo: String, eventId: String, modo: ModoPuerta, zonaId: String? = nil, confirmarSinComprobar: Bool = false
+    ) -> [String: Any] {
         var cuerpo: [String: Any] = [
             "ticketCode": codigo.trimmingCharacters(in: .whitespacesAndNewlines),
             "eventId": eventId,
@@ -468,6 +495,7 @@ enum CuerpoPuerta {
             "channel": canal,
         ]
         if let zona = zonaId, !zona.isEmpty { cuerpo["zoneId"] = zona }
+        if confirmarSinComprobar { cuerpo["confirmUnverified"] = true }
         return cuerpo
     }
 

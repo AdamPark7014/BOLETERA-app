@@ -32,10 +32,13 @@ struct PuertaApi {
 
     /// `POST access/scan` con un código escrito a mano o leído por un lector externo (`ticketCode`).
     func escanearCodigo(
-        codigo: String, eventId: String, modo: ModoPuerta, usuarioId: String?, zonaId: String? = nil
+        codigo: String, eventId: String, modo: ModoPuerta, usuarioId: String?, zonaId: String? = nil,
+        confirmarSinComprobar: Bool = false
     ) async -> ResultadoPuerta {
         do {
-            let cuerpo = CuerpoPuerta.escaneoPorCodigo(codigo: codigo, eventId: eventId, modo: modo, zonaId: zonaId)
+            let cuerpo = CuerpoPuerta.escaneoPorCodigo(
+                codigo: codigo, eventId: eventId, modo: modo, zonaId: zonaId, confirmarSinComprobar: confirmarSinComprobar
+            )
             let datos = try await api.post(CuerpoPuerta.rutaEscaneo, json: cuerpo)
             return InterpretePuerta.resultado(deRespuesta: datos)
         } catch {
