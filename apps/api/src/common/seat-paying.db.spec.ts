@@ -496,6 +496,20 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
   });
 
+  it('cancelar la orden nueva también responde 409 si la anterior dejó su venta abierta', async () => {
+    const s = await seed();
+    const { service } = orders();
+    const vieja = await buy(service, s, `abierta-${seq}`);
+    // Cambio de método: la vieja CANCELLED con su venta abierta; la nueva, rechazada en firme.
+    await prisma.order.update({ where: { id: vieja.id }, data: { status: 'CANCELLED' } });
+    const nueva = await rechazada(s, service, `rechazada-${seq}`);
+    await expect(
+      panel().cancelOrderForOrg(s.org.id, nueva.id, 'orden repetida', 'admin-1', 'ADMIN')
+    ).rejects.toMatchObject({ status: 409 });
+    expect(await estadoOrden(nueva.id)).toBe('FAILED');
+    expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
+  });
+
   it('un supervisor de taquilla no cancela una orden con lugares de un comprador en línea', async () => {
     const s = await seed();
     const { service } = orders();

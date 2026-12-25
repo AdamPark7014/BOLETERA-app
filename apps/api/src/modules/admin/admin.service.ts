@@ -2,10 +2,10 @@ import { OrderStatus, Prisma, type RefundReason, type SalesChannel } from '@pris
 import { InventoryService } from '../inventory/inventory.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import {
+  apartadosPagando,
   asientoPagando,
   bloquearApartados,
   puedeSoltarEste,
-  puedeSoltarse,
 } from '../../common/seat-paying';
 import {
   Injectable,
@@ -860,7 +860,7 @@ export class AdminService {
       });
       const intents = await tx.paymentIntent.findMany({
         where: { orderId: order.id },
-        select: { status: true, metadata: true },
+        select: { metadata: true },
       });
       const ids = [
         ...new Set(
@@ -879,7 +879,7 @@ export class AdminService {
           status: 'ACTIVE',
           OR: [{ orderId: order.id }, { id: { in: ids }, orderId: null }],
         },
-        select: { id: true, expiresAt: true, cashierId: true },
+        select: { id: true, cashierId: true },
       });
       const quien = { role: actorRole, userId: actorId };
       if (vivos.some((h) => !puedeSoltarEste(quien, h))) {
@@ -887,7 +887,12 @@ export class AdminService {
           'La orden tiene lugares que no apartaste tú: la cancela administración, o espera a que el apartado venza.'
         );
       }
-      if (current && vivos.length && !puedeSoltarse(current, intents)) throw asientoPagando(vivos);
+      // El mismo criterio que soltar: cuenta esta orden y cualquier otra que aún pueda cobrar esos lugares.
+      const pagando = await apartadosPagando(
+        tx,
+        vivos.map((h) => h.id)
+      );
+      if (pagando.length) throw asientoPagando(pagando);
       const claimed = await tx.order.updateMany({
         where: { id: order.id, status: { in: ['PENDING', 'FAILED'] } },
         data: { status: 'CANCELLED' },

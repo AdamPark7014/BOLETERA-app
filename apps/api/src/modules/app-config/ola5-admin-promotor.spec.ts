@@ -17,18 +17,19 @@ describe('Ola 5: admin y promotor', () => {
         order: {
           findFirst: jest.fn().mockResolvedValue({ id: 'o1', publicId: 'BT-1', status }),
           findUnique: jest.fn().mockResolvedValue({ status }),
+          findMany: jest.fn().mockResolvedValue([{ id: 'o1', status }]),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         paymentIntent: {
           findMany: jest.fn().mockResolvedValue([
-            { status: intentStatus, metadata: { holdIds: ['h1', 'h2'] } },
-            { status: intentStatus, metadata: { holdIds: ['h2'] } },
+            { orderId: 'o1', status: intentStatus, metadata: { holdIds: ['h1', 'h2'] } },
+            { orderId: 'o1', status: intentStatus, metadata: { holdIds: ['h2'] } },
           ]),
         },
         seatHold: {
           findMany: jest.fn().mockResolvedValue([
-            { id: 'h1', expiresAt: new Date(), cashierId: null },
-            { id: 'h2', expiresAt: new Date(), cashierId: null },
+            { id: 'h1', orderId: 'o1', expiresAt: new Date(), cashierId: null },
+            { id: 'h2', orderId: 'o1', expiresAt: new Date(), cashierId: null },
           ]),
         },
         $queryRaw: jest.fn().mockResolvedValue([]),
