@@ -331,7 +331,7 @@ test('resolver en la caja pide PIN y motivo, y lo ya resuelto no se puede volver
   expect(await enCola(page)).toHaveLength(0);
 });
 
-test('el apartado de la caja se alarga sin soltarse y sigue tras recargar', async ({
+test('el apartado se alarga solo sin soltarse, sigue tras recargar y avisa si se perdió', async ({
   page,
   request,
 }) => {
@@ -341,26 +341,31 @@ test('el apartado de la caja se alarga sin soltarse y sigue tras recargar', asyn
       headers: con(tokenPanel()),
       data: { minutes },
     });
-  // Dos minutos: el aviso de «falta poco» sale de una vez.
+  const renovacion = () =>
+    page.waitForResponse((r) => r.url().endsWith('/inventory/staff/holds/renew'));
+  // La caja no suelta para volver a apartar: ni al subir la cantidad, ni al alargar, ni al recargar.
+  let sueltos = 0;
+  page.on('request', (r) => {
+    if (r.url().endsWith('/taquilla/holds/release')) sueltos += 1;
+  });
+  // Dos minutos: al apartar ya queda poco.
   expect((await durar(2)).ok()).toBeTruthy();
   try {
     await entrar(page, cuenta('caja'));
     await page.goto(`${TAQUILLA_URL}/venta?eventId=${eventId}`);
-    // «Mejor disponible»: subir la cantidad aparta los dos mejores lugares juntos.
+    // «Mejor disponible»: subir la cantidad aparta los dos mejores lugares juntos, y con la cajera ahí se alarga solo.
+    const sola = renovacion();
     await page.getByRole('button', { name: 'Un boleto más' }).tap();
+    expect((await sola).status()).toBe(201);
     const aviso = page.locator('[data-aviso-apartado]');
     await expect(aviso).toContainText('vencen en', { timeout: 30_000 });
     const propios = (await plano(request)).holds.map((h) => h.id).sort();
     expect(propios).toHaveLength(2);
 
-    await page.waitForTimeout(4000);
     const boton = aviso.getByRole('button', { name: 'Más tiempo' });
     expect((await boton.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    const [renovar] = await Promise.all([
-      page.waitForResponse((r) => r.url().endsWith('/inventory/staff/holds/renew')),
-      boton.tap(),
-    ]);
-    expect(renovar.status()).toBe(201);
+    const [aMano] = await Promise.all([renovacion(), boton.tap()]);
+    expect(aMano.status()).toBe(201);
     await expect(page.getByText('Apartado alargado.')).toBeVisible();
     expect((await plano(request)).holds.map((h) => h.id).sort()).toEqual(propios);
 
@@ -371,7 +376,40 @@ test('el apartado de la caja se alarga sin soltarse y sigue tras recargar', asyn
     await page.waitForTimeout(1500);
     // Ni se soltaron ni se apartaron otros.
     expect((await plano(request)).holds.map((h) => h.id).sort()).toEqual(propios);
+    expect(sueltos).toBe(0);
+
+    // Administración los suelta: al siguiente intento la caja lo dice y no aparta otros por su cuenta.
+    await soltarTodo(request);
+    await page.locator('[data-aviso-apartado]').getByRole('button', { name: 'Más tiempo' }).tap();
+    await expect(page.locator('[data-aviso-perdido]')).toContainText('Se perdió el lugar', {
+      timeout: 30_000,
+    });
+    expect((await plano(request)).holds).toHaveLength(0);
   } finally {
     await durar(antes ? Math.max(1, Math.round(antes / 60)) : 5);
   }
+});
+
+test('un «+» y un «−» seguidos mientras se aparta no dejan la venta sin lugares', async ({
+  page,
+  request,
+}) => {
+  await entrar(page, cuenta('caja'));
+  await page.goto(`${TAQUILLA_URL}/venta?eventId=${eventId}`);
+  // La respuesta del apartado se detiene mientras la cajera sube y baja la cantidad.
+  let seguir!: () => void;
+  const detenida = new Promise<void>((listo) => (seguir = listo));
+  await page.route('**/inventory/staff/holds/best-available', async (route) => {
+    await detenida;
+    await route.continue();
+  });
+  const pedido = page.waitForRequest('**/inventory/staff/holds/best-available');
+  await page.getByRole('button', { name: 'Un boleto más' }).tap();
+  await pedido;
+  await page.getByRole('button', { name: 'Un boleto más' }).tap();
+  await page.getByRole('button', { name: 'Un boleto menos' }).tap();
+  seguir();
+  await expect.poll(async () => (await plano(request)).holds.length).toBe(2);
+  await page.waitForTimeout(1500);
+  expect((await plano(request)).holds).toHaveLength(2);
 });

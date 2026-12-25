@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { avisoDeApartado, leerApartado, reloj } from './apartado-caja.ts';
+import { avisoDeApartado, leerApartado, reloj, tocaRenovar } from './apartado-caja.ts';
 
 const AHORA = 1_800_000_000_000;
 const min = (n: number) => AHORA + n * 60_000;
@@ -64,4 +64,13 @@ test('el aviso sale solo cuando falta poco, y dice si todavía se puede alargar'
   });
   assert.equal(avisoDeApartado({ ...base, vence: AHORA, tope: null }), null);
   assert.equal(reloj(65_000), '1:05');
+});
+
+test('se alarga solo con 2 minutos o menos y la cajera en la venta hace menos de 3', () => {
+  const base = { ahora: AHORA, quedaMs: 90_000, ultimaActividad: AHORA - 10_000, ultimoIntento: 0 };
+  assert.equal(tocaRenovar(base), true);
+  assert.equal(tocaRenovar({ ...base, quedaMs: 121_000 }), false);
+  assert.equal(tocaRenovar({ ...base, quedaMs: 0 }), false);
+  assert.equal(tocaRenovar({ ...base, ultimaActividad: AHORA - 181_000 }), false);
+  assert.equal(tocaRenovar({ ...base, ultimoIntento: AHORA - 5_000 }), false);
 });

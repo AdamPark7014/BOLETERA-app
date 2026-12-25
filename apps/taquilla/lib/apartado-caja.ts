@@ -1,8 +1,12 @@
 // «Renovar el apartado» en la caja (25-12-2026): alargar el MISMO apartado, nunca soltarlo y volver a apartar. Aquí va
 // solo lo que se puede probar sin navegador; las llamadas están en `pos.ts`.
 
-/** Con menos de esto se avisa en pantalla. */
+/** Con menos de esto se avisa en pantalla, y se alarga solo si la cajera sigue en la venta. */
 export const AVISAR_DESDE_MS = 120_000;
+/** «Sigue en la venta»: tocó, tecleó o cambió un campo hace menos de esto. */
+export const ACTIVA_DURANTE_MS = 180_000;
+/** Entre un intento de alargar y el siguiente, para no repetirlo cada segundo si no hay respuesta. */
+export const ENTRE_INTENTOS_MS = 15_000;
 /** Con el tope a menos de esto, el aviso lo dice. */
 const DECIR_TOPE_MS = 300_000;
 
@@ -46,6 +50,21 @@ export function leerApartado(
     if (b.code === 'HOLD_RENEW_LIMIT') return { tipo: 'TOPE', vence: fecha(b.expiresAt) };
   }
   return { tipo: 'SIN_RESPUESTA' };
+}
+
+/** ¿Toca alargar el apartado sin que la cajera lo pida? Quedan 2 minutos o menos y siguió en la venta hace poco. */
+export function tocaRenovar(p: {
+  ahora: number;
+  quedaMs: number;
+  ultimaActividad: number;
+  ultimoIntento: number;
+}): boolean {
+  return (
+    p.quedaMs > 0 &&
+    p.quedaMs <= AVISAR_DESDE_MS &&
+    p.ahora - p.ultimaActividad <= ACTIVA_DURANTE_MS &&
+    p.ahora - p.ultimoIntento >= ENTRE_INTENTOS_MS
+  );
 }
 
 export function reloj(ms: number): string {
