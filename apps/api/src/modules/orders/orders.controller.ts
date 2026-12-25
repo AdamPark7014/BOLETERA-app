@@ -19,6 +19,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { SalesChannel } from '@prisma/client';
 import type { Response } from 'express';
+import { clientIp } from '../../common/client-ip';
 import { parseSalesChannel } from '../../common/sales-channel';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
@@ -34,6 +35,7 @@ type OptionalAuthRequest = {
   user?: { sub: string; email?: string; role?: string };
   headers?: Record<string, string | string[] | undefined>;
   query?: Record<string, unknown>;
+  ip?: string;
 };
 
 @ApiTags('Orders')
@@ -69,7 +71,6 @@ export class OrdersController {
     @Request() req: OptionalAuthRequest,
     @Headers('x-channel') channelHeader?: string,
     @Headers('idempotency-key') idempotencyKey?: string,
-    @Headers('x-forwarded-for') forwardedFor?: string,
     @Headers('x-session-id') sessionHeader?: string
   ) {
     // `x-channel` es telemetría, no autorización: el servicio degrada a WEB si
@@ -85,7 +86,8 @@ export class OrdersController {
       untrustedRequest: true,
       guestSessionId: this.signedGuestSession(sessionHeader),
       idempotencyKey,
-      ipAddress: forwardedFor?.split(',')[0]?.trim(),
+      // IP según el proxy de confianza: el cliente no puede escribir la suya.
+      ipAddress: clientIp(req) || undefined,
     });
   }
 

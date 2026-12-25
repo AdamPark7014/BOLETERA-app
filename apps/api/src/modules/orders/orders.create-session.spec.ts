@@ -29,7 +29,6 @@ describe('OrdersController.create · sesión de invitado firmada', () => {
         { user: undefined },
         undefined,
         'k-1',
-        undefined,
         sessionHeader
       );
     return { createOrder, call };
@@ -62,5 +61,21 @@ describe('OrdersController.create · sesión de invitado firmada', () => {
     const { createOrder, call } = setup();
     await call(undefined, { guestSessionId: 'robada' });
     expect(sentDto(createOrder).guestSessionId).toBeUndefined();
+  });
+
+  it('la IP es la del proxy de confianza, no el x-forwarded-for que escriba el cliente', async () => {
+    const { createOrder } = setup();
+    const controller = new OrdersController(
+      { createOrder } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      guests
+    );
+    await controller.create({ eventId: 'e1' } as unknown as CreateOrderDto, {
+      ip: '200.1.1.1',
+      headers: { 'x-forwarded-for': '9.9.9.9' },
+    });
+    expect(sentDto(createOrder).ipAddress).toBe('200.1.1.1');
   });
 });
