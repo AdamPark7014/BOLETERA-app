@@ -3,6 +3,13 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 04:40 UTC · claude-code · cola iOS, láminas para el sí, 3D nuevo en las apps
+
+- **iOS, regla de la cola** (e2559033 + 40686a36): un 5xx o un tiempo agotado ya no prueban que la venta no llegó; queda «en proceso» con la misma clave, igual que Android. Si una venta ya «en proceso» recibe un 5xx al reintentar, no cuenta como otra respuesta (lo detectó el CI). CI 51724233012 en curso.
+- **Láminas 147–152 y capturas del iPad 139–146** en la propuesta, sección «Apps, para tu sí». Adam contestó en la tarjeta (04:33 UTC): «Sí, progámalas todas». En curso: Guardados, Mis compras con recibo y Datos y seguridad en Android e iPhone; iPad de administración encendido (`AdminTabletaV4.activo = true`, sin commit todavía).
+- **3D nuevo en las apps** (022b6a8f): índice de fila en una pasada (misma salida, 17× más rápido), atlas de la gente después del primer cuadro, atlas cercano liberado al salir del asiento; paquetes Android/iOS regenerados; Visor3D.kt sin tocar. Teléfono lento simulado, calidad baja, 6 corridas: primer cuadro 6.2 → 5.4 s. Capturas antes/después en la propuesta (#apps-3d).
+- Nada publicado: ni servidor, ni TestFlight, ni Play.
+
 ## 25-12-2026 04:30 UTC — Claude Code: regla de «no llegó», panel y taquilla (en main, sin publicar)
 
 - Indicaciones del coordinador después de publicar: arreglar en main y **no publicar** (el permiso fue de una vez); no borrar c4bb0c8d.
