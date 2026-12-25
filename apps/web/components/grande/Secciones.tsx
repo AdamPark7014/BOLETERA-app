@@ -2,7 +2,7 @@
 // viene aplicado en `portada`.
 
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { numero } from '@/lib/inicio/fechas';
 import { precioCorto } from '@/lib/tienda/precio';
 import { aptoAlFrente, fotoDeAnuncio } from '@/lib/tienda/portada-curar';
@@ -116,6 +116,16 @@ export function Categorias({ lista, ciudad }: { lista: Categoria[]; ciudad: stri
 }
 
 export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendario: boolean }) {
+  const puestos = lista.slice(0, 10);
+  // En pantallas anchas, junto al número uno van renglones completos (de tres, cuatro o dos); en teléfono, la lista entera.
+  let resto = puestos.length - 1;
+  while (resto > 2 && resto % 3 !== 0 && resto % 4 !== 0) resto -= 1;
+  const cols = resto % 3 === 0 ? 3 : resto % 4 === 0 ? 4 : 2;
+  const rejilla = {
+    '--cols': cols,
+    '--medio': cols === 4 ? 2 : cols,
+    '--filas': Math.max(1, resto / cols),
+  } as CSSProperties;
   return (
     <Seccion
       id="comprados"
@@ -129,9 +139,9 @@ export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendar
         ) : null
       }
     >
-      <ol className="rank">
-        {lista.slice(0, 10).map((e, i) => (
-          <li key={e.id}>
+      <ol className="rank" style={rejilla}>
+        {puestos.map((e, i) => (
+          <li key={e.id} data-sobra={i > resto ? '' : undefined}>
             <Link className="pos hov" href={e.href} prefetch={false}>
               {i > 0 ? (
                 <span className="num" aria-hidden="true">
@@ -571,7 +581,7 @@ export function App({ eventos }: { eventos: Destacada[] }) {
               <Foto foto={e.foto} titulo={e.tituloCompleto} sizes="260px" ancho={520} />
               <h4>{e.tituloCompleto}</h4>
               <p>
-                {e.fecha.diaSem} {e.fecha.dia} {e.fecha.mes} · {e.fecha.hora} h
+                {e.fecha.diaSem} {e.fecha.dia} {e.fecha.mes} · {e.fecha.hora}&nbsp;h
                 <br />
                 {e.lugar}
               </p>

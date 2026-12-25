@@ -36,6 +36,9 @@ type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
 const PAUSA_MS = 7000;
 const pct = (n: number) => `${Math.round(n * 100)}%`;
+/** Cuánto achicar el título para que su palabra más larga quepa sin partirse (1 hasta nueve letras). */
+const ajusteDe = (titulo: string) =>
+  Math.round(Math.min(1, 9 / Math.max(...titulo.split(/\s+/).map((p) => p.length))) * 100) / 100;
 
 export function Heroe({ diapositivas }: { diapositivas: Diapositiva[] }) {
   const n = diapositivas.length;
@@ -143,6 +146,7 @@ export function Heroe({ diapositivas }: { diapositivas: Diapositiva[] }) {
                 <H
                   id={i === 0 ? 'escenario-nombre' : undefined}
                   className={d.titulo.length > 28 ? 'largo' : undefined}
+                  style={{ '--ajuste': ajusteDe(d.titulo) } as Vars}
                 >
                   {d.titulo}
                 </H>

@@ -141,15 +141,15 @@ test('la imagen de un recinto es la suya: render, captura de su visor o foto; si
     tresD: false,
   });
   assert.equal(imagenRecinto({ slug: 'sin-plano', name: 'Arena sin plano' }), null);
-  // Los de muestra usan la imagen del plano que comparten, sin repetirla dentro de una lista.
+  // Cada recinto de muestra enseña la imagen de su propio plano.
   const lista = [
     { slug: 'muestra-volcanes' },
     { slug: 'muestra-agave' },
     { slug: 'muestra-carpa' },
   ];
-  assert.deepEqual(turnosDeRecintos(lista), [0, 1, 0]);
+  assert.deepEqual(turnosDeRecintos(lista), [0, 0, 0]);
   assert.deepEqual(imagenRecinto({ ...lista[1]!, name: 'Arena Agave' }, 1), {
-    imagen: '/tienda/grande/3d/muestra-cantera-plano.webp',
+    imagen: '/tienda/grande/3d/muestra-agave-plano.webp',
     tresD: true,
   });
 });

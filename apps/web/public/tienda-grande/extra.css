@@ -151,6 +151,86 @@ html:has(.btg) body {
   }
 }
 
+/* Sugerencias: cuatro grupos con foto y fecha, bajo el campo del encabezado o el de la portada. */
+.btg .sugerencias {
+  max-height: min(68dvh, 640px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  text-align: left;
+  white-space: normal;
+}
+
+.btg .sugerencias[data-lado='arriba'] {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.btg .sugerencias h5 {
+  margin: 0;
+  padding: 10px 10px 2px;
+  color: var(--gold);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.btg .sugerencias a > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.btg .sugerencias span.foto {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #101014;
+}
+
+.btg .sugerencias span.foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.btg .sugerencias a.todo {
+  justify-content: center;
+  min-height: 48px;
+  color: var(--gold);
+  font-weight: 600;
+}
+
+@media (max-width: 1499px) {
+  .btg .hdr-busca > .sugerencias.en-barra {
+    left: var(--pad);
+    right: var(--pad);
+    top: calc(var(--hh, 76px) + 54px);
+  }
+
+  .btg .hdr-busca:not(.abierta) > .sugerencias.en-barra {
+    display: none;
+  }
+}
+
+@media (min-width: 1100px) {
+  /* En escritorio cabe la lista entera: cortada en 68 % del alto, «Ciudades» quedaba con el puro título. */
+  .btg .hdr-busca > .sugerencias.en-barra {
+    max-height: calc(100dvh - var(--hh, 76px) - 24px);
+  }
+}
+
+@media (min-width: 1500px) {
+  .btg .hdr-busca {
+    position: relative;
+  }
+
+  .btg .hdr-busca > .sugerencias.en-barra {
+    left: auto;
+    width: min(520px, 92vw);
+    top: calc(100% + 10px);
+  }
+}
+
 .btg .hdr-busca + .hdr-der {
   margin-left: 0;
 }
@@ -626,6 +706,25 @@ html:has(.btg) body {
   overflow-wrap: anywhere;
 }
 
+/* Mientras llega la ficha: la foto y el título que ya traía la tarjeta. */
+.btg .ev-anticipo .ev-cargando {
+  margin-top: 1rem;
+  color: var(--tx2);
+  animation: bt-anticipo 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes bt-anticipo {
+  from {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btg .ev-anticipo .ev-cargando {
+    animation: none;
+  }
+}
+
 /* ---- Encabezado de la ficha (maqueta evento.html) ---- */
 .btg .ev-hero {
   position: relative;
@@ -820,13 +919,21 @@ html:has(.btg) body {
     padding-block: 72px 44px;
   }
 
+  /* La cara va al centro de la foto: la columna del texto termina antes, también con nombres largos. */
+  .btg .ev-txt {
+    --col: calc(46vw - var(--pad) - max(0px, (100vw - var(--wrap)) / 2));
+    max-width: var(--col);
+  }
+
   .btg .ev-hero h1 {
-    font-size: clamp(4.4rem, 6.8vw, 10rem);
-    max-width: 11ch;
+    /* Una palabra de once letras («OCURRENCIAS», unas 8.8 em) cabe entera en la columna: con más letra se partía.
+       El tope va contra la columna porque en monitores anchos el «rem» crece. */
+    font-size: min(clamp(3.3rem, 4.8vw, 7rem), calc(var(--col) / 8.9));
+    max-width: 8.9em;
   }
 
   .btg .ev-hero h1[data-largo] {
-    font-size: clamp(3.2rem, 4.8vw, 7rem);
+    font-size: min(clamp(3rem, 4.2vw, 6rem), calc(var(--col) / 8.9));
     max-width: 16ch;
   }
 
@@ -1084,5 +1191,75 @@ html:has(.btg) body {
 @media (max-height: 500px) {
   .btg[data-pagina='interior'] .hdr {
     position: static;
+  }
+}
+
+/* Una palabra larga («OCURRENCIAS») achica la letra del héroe en vez de partirse a media palabra. */
+.btg .slide h1,
+.btg .slide h2 {
+  font-size: calc(clamp(3rem, 12.6vw, 4.6rem) * var(--ajuste, 1));
+}
+
+@media (min-width: 700px) {
+  .btg .slide h1,
+  .btg .slide h2 {
+    font-size: calc(clamp(4rem, 10vw, 6.4rem) * var(--ajuste, 1));
+  }
+}
+
+@media (min-width: 1100px) {
+  .btg .slide h1,
+  .btg .slide h2 {
+    /* A la izquierda de la cara: el nombre nunca pasa de la mitad de la pantalla (las fotos la llevan del 45 % en
+       adelante). */
+    font-size: calc(clamp(4rem, 5.5vw, 7.4rem) * var(--ajuste, 1));
+    max-width: calc(11ch / var(--ajuste, 1));
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .btg .slide h1,
+  .btg .slide h2 {
+    font-size: 2.4rem;
+  }
+}
+
+/* Crédito de fotos: discreto al pie, visible también en teléfono con las columnas plegadas. */
+.btg .pie-legal .pie-creditos {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Sin huecos a la derecha: las preventas reparten la fila entre las que haya y el ranking cierra renglones completos. */
+@media (min-width: 1100px) {
+  .btg .pre {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+
+  .btg .rank {
+    grid-template-columns: minmax(0, 1.2fr) repeat(var(--cols, 3), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--filas, 3), auto);
+  }
+
+  .btg .rank li:first-child {
+    grid-row: 1 / span var(--filas, 3);
+  }
+}
+
+@media (min-width: 700px) {
+  .btg .rank li[data-sobra] {
+    display: none;
+  }
+}
+
+@media (min-width: 700px) and (max-width: 1099px) {
+  .btg .rank {
+    grid-template-columns: repeat(var(--medio, 3), minmax(0, 1fr));
   }
 }

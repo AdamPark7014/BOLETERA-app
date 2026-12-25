@@ -61,7 +61,9 @@ function Fila({ p }: { p: Parada }) {
         <h3>{t.ciudad || t.recinto}</h3>
         <p>{t.recinto}</p>
         <p>
-          {p.funciones > 1 ? `${p.cuando} · ${p.funciones} funciones` : `${p.cuando} · ${t.hora} h`}{' '}
+          {p.funciones > 1
+            ? `${p.cuando} · ${p.funciones} funciones`
+            : `${p.cuando} · ${t.hora}\u00a0h`}{' '}
           {p.estado === 'agotado' ? <span className="etq etq-rojo">Agotado</span> : null}
           {p.estado === 'preventa' ? <span className="etq etq-oro">Preventa</span> : null}
         </p>

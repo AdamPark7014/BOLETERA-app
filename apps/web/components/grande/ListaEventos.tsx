@@ -64,7 +64,9 @@ function Tarjeta({ e, ahora }: { e: EventoApi; ahora: Date }) {
         <h3>
           <Nombre titulo={t.titulo} />
         </h3>
-        <p>{t.fechas > 1 ? `${t.cuando} · ${t.fechas} funciones` : `${t.cuando} · ${t.hora} h`}</p>
+        <p>
+          {t.fechas > 1 ? `${t.cuando} · ${t.fechas} funciones` : `${t.cuando} · ${t.hora}\u00a0h`}
+        </p>
         <p>{[t.recinto, ciudadCorta(t.ciudad)].filter(Boolean).join(', ')}</p>
         <div className="l-pie">
           <span className="l-precio">
@@ -115,7 +117,7 @@ export function Filas({ eventos, dos = false }: { eventos: Datos[]; dos?: boolea
               </h3>
               <p>{[e.recinto, ciudadCorta(e.ciudad)].filter(Boolean).join(', ')}</p>
               <p>
-                {e.fechas > 1 ? e.cuando : `${e.cuando} · ${e.hora} h`}{' '}
+                {e.fechas > 1 ? e.cuando : `${e.cuando} · ${e.hora}\u00a0h`}{' '}
                 {e.agotado ? <span className="etq etq-rojo">Agotado</span> : null}
                 {!e.agotado && e.cerrado ? (
                   <span className="etq etq-amb">Venta cerrada</span>

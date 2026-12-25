@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Foto as FotoDeEvento } from '@/lib/inicio/tipos';
 import { Foto } from './Foto';
 import { Ico, type NombreIcono } from './iconos';
+import { ListaSugerencias, useSugerencias } from './Sugerencias';
 import { categoriaDe, enOrdenDeMenu, hrefBuscar, hrefCategoria } from './nombres';
 
 export type CategoriaBarra = {
@@ -58,6 +59,9 @@ export function Barra({
   const [mega, setMega] = useState<string | null>(null);
   const [ciudadAbierta, setCiudadAbierta] = useState(false);
   const [busca, setBusca] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [verSugerencias, setVerSugerencias] = useState(false);
+  const sugeridos = useSugerencias(texto);
   const [cajon, setCajon] = useState(false);
   const reloj = useRef<number>(0);
   const cabeza = useRef<HTMLElement>(null);
@@ -82,12 +86,14 @@ export function Barra({
       setMega(null);
       setCiudadAbierta(false);
       setBusca(false);
+      setVerSugerencias(false);
     };
     const escape = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape') return;
       setMega(null);
       setCiudadAbierta(false);
       setBusca(false);
+      setVerSugerencias(false);
       setCajon(false);
     };
     document.addEventListener('click', fuera);
@@ -126,6 +132,7 @@ export function Barra({
     e.preventDefault();
     const q = campo.current?.value.trim() ?? '';
     setBusca(false);
+    setVerSugerencias(false);
     campo.current?.blur();
     router.push(hrefBuscar({ q }));
   };
@@ -188,6 +195,12 @@ export function Barra({
                 autoComplete="off"
                 placeholder="Busca artista, evento o recinto"
                 aria-label="Busca artista, evento o recinto"
+                aria-controls="sug-barra"
+                onChange={(e) => {
+                  setTexto(e.target.value);
+                  setVerSugerencias(true);
+                }}
+                onFocus={() => setVerSugerencias(true)}
               />
             </label>
             <button
@@ -199,6 +212,25 @@ export function Barra({
             >
               <Ico id="lupa" />
             </button>
+            <div
+              id="sug-barra"
+              className={
+                verSugerencias && sugeridos
+                  ? 'sugerencias en-barra abierto'
+                  : 'sugerencias en-barra'
+              }
+            >
+              {verSugerencias && sugeridos ? (
+                <ListaSugerencias
+                  datos={sugeridos}
+                  alElegir={() => {
+                    setVerSugerencias(false);
+                    setBusca(false);
+                    campo.current?.blur();
+                  }}
+                />
+              ) : null}
+            </div>
           </form>
           <div className="hdr-der">
             <div className="hdr-ciudad">

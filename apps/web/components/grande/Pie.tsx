@@ -66,6 +66,9 @@ export function Pie({
             © {anio} Black Ticket
             {muestra ? ' · Hay eventos de muestra, que no están a la venta.' : ''}
           </span>
+          <Link className="pie-creditos" href="/creditos" prefetch={false}>
+            Créditos de fotos
+          </Link>
         </div>
       </div>
     </footer>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AbrirArriba } from '@/app/events/[slug]/AbrirArriba';
 import { fuentesInicio } from '@/components/inicio/fuentes';
+import { RecordarEvento } from './Anticipo';
 import { Hojas } from './Hojas';
 import { Sprite } from './iconos';
 
@@ -17,6 +18,7 @@ export function RaizGrande({
       <Hojas />
       {/* Sin esto, al tocar un enlace a media página, artista y recinto abrían a media página. */}
       <AbrirArriba />
+      <RecordarEvento />
       <Sprite />
       {children}
     </div>
@@ -35,6 +37,7 @@ export function TrozoGrande({
   return (
     <div className={`btg btg-trozo ${fuentesInicio}`} data-pagina="interior">
       <Hojas />
+      <RecordarEvento />
       {iconos ? <Sprite /> : null}
       {children}
     </div>

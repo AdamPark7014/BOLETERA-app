@@ -33,7 +33,7 @@ export function Fechas({ dates, currentId }: { dates: EventDateOption[]; current
                 <b>{p.dia}</b>
                 <span className={g.fechaMes}>{p.mesLargo}</span>
                 <span className={g.fechaHora}>
-                  {p.hora} h{hora ? ` · ${hora}` : ''}
+                  {p.hora}&nbsp;h{hora ? ` · ${hora}` : ''}
                 </span>
                 {mismoLugar ? null : (
                   <span className={g.fechaLugar}>

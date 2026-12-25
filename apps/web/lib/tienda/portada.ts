@@ -538,25 +538,21 @@ const CAPTURAS_3D = new Set([
   'teatro-degollado',
 ]);
 
-/** Recintos de muestra agrupados por el plano que comparten (mismas butacas, mismo dibujo en el visor). */
-const PLANO_DE_MUESTRA = new Map(
-  Object.entries({
-    cantera: 'cantera obsidiana ceiba agave bajio cordillera frontera volcanes acueducto',
-    jacaranda: 'jacaranda talavera norte arcos henequen aurora coral verde',
-    explanada: 'explanada marea cerro copal',
-    pacifico: 'pacifico lumbre fuertes',
-    cumbre: 'cumbre estadiobajio',
-    carpa: 'carpa',
-  }).flatMap(([plano, recintos]) =>
-    recintos.split(' ').map((r): [string, string] => [`muestra-${r}`, `muestra-${plano}`])
+/** Recintos de muestra: cada uno tiene la captura 3D de su plano y su dibujo en 2D. */
+const CAPTURAS_DE_MUESTRA = new Set(
+  (
+    'volcanes cantera talavera fuertes obsidiana cumbre jacaranda lumbre agave aurora explanada ' +
+    'cordillera cerro norte acueducto arcos ceiba henequen bajio estadiobajio frontera pacifico marea ' +
+    'coral copal verde carpa'
   )
+    .split(' ')
+    .map((r) => `muestra-${r}`)
 );
 
-/** Las imágenes del plano de un recinto: la primera es la vista 3D de frente; los de muestra traen además su plano. */
+/** Las imágenes del plano de un recinto: la primera es la vista 3D; los de muestra traen además su plano. */
 function capturasDe(slug: string): string[] {
   if (CAPTURAS_3D.has(slug)) return [slug];
-  const plano = PLANO_DE_MUESTRA.get(slug);
-  return plano ? [plano, `${plano}-plano`] : [];
+  return CAPTURAS_DE_MUESTRA.has(slug) ? [slug, `${slug}-plano`] : [];
 }
 
 /** Dentro de una misma lista no se repite imagen: cada plano lleva su propio turno (maqueta). */

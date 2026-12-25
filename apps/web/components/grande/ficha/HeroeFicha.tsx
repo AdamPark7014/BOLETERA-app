@@ -23,7 +23,6 @@ const FILAS = 6;
 export function HeroeFicha({
   ficha,
   foto,
-  credito,
   category,
   genre,
   estado,
@@ -45,7 +44,6 @@ export function HeroeFicha({
 }: {
   ficha: FichaGrande;
   foto: ReactNode;
-  credito: ReactNode;
   category?: string | null;
   genre?: string | null;
   /** «Agotado», «Últimos lugares», «Próximamente»…; en venta normal no se dice. */
@@ -77,7 +75,6 @@ export function HeroeFicha({
     <div className={`btg btg-trozo ${fuentesInicio}`}>
       <section className="ev-hero" aria-labelledby="evento-title" data-bt-portada="">
         <div className="foto">{foto}</div>
-        {credito ? <p className="ev-cr">{credito}</p> : null}
         <div className="ev-in w">
           <div className="ev-txt">
             <Ruta category={category} genre={genre} />

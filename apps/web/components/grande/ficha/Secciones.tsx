@@ -31,7 +31,7 @@ export type DatosFicha = {
 
 function hechosDe(d: DatosFicha, g_: FichaGrande): Hecho[] {
   const duracion = duracionTexto(g_.durationMinutes);
-  const hora = `${fechaConAnio(d.startsAt, d.zona)}, ${horaCorta(d.startsAt, d.zona)} h`;
+  const hora = `${fechaConAnio(d.startsAt, d.zona)}, ${horaCorta(d.startsAt, d.zona)}\u00a0h`;
   return [
     { etiqueta: 'Inicio', valor: d.nota ? `${hora}\u00A0· ${d.nota}` : hora },
     ...(d.puertas ? [{ etiqueta: 'Puertas', valor: d.puertas }] : []),

@@ -15,17 +15,16 @@ import { categoryLabel, longWhen, priceLabel, sizedImage } from '@/lib/event-dis
 import { venuePlace } from '@/lib/venue-place';
 import { groupByFamily, withoutNote, zoneFamily } from '@/lib/zone-family';
 import { creditoDe, tonoDe, type ArteEvento as ArteDelEvento } from '@/lib/tienda/arte';
-import { creditoLibre } from '@/lib/tienda/credito';
 import { resolveOfferForSection } from '@boletera/venue-engine';
-import { CreditoLibre } from '@/components/grande/CreditoLibre';
 import { resumirGrupo, totalesRecinto } from '@/lib/tienda/ficha';
 import { relleno } from '@/lib/tienda/tonos';
-import { leyendaDePrecios, tonosDelPlano } from '@/lib/tienda/plano';
+import { leyendaDePrecios, tonosDelPlano, tonosSobrios } from '@/lib/tienda/plano';
 import { MARGEN_BOTON, barraDeCompraVisible, botonQuedoArriba } from '@/lib/tienda/barra-compra';
 import { puntoPegado, unirConPunto } from '@/lib/tienda/separadores';
 import { precioCorto } from '@/lib/tienda/precio';
 import { fechaConAnio, horaCorta } from '@/lib/tienda/fechas';
 import { zonaValida } from '@/lib/tienda/zona';
+import { imagenRecinto } from '@/lib/tienda/portada';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { ShareEventButton } from './ShareEventButton';
 import t from '@/components/tienda/tienda.module.scss';
@@ -208,7 +207,7 @@ export function EventFicha(p: EventFichaProps) {
   } = p;
 
   const tono = tonoDe(arte);
-  const tonos = tonosDelPlano(offers, tono.h, tono.k);
+  const tonos = p.grande ? tonosSobrios(offers) : tonosDelPlano(offers, tono.h, tono.k);
   const lugar = venuePlace(venueName, venueCity, ', ');
   const anunciado = minPriceAllIn && minPriceAllIn > 0 ? minPriceAllIn : minPrice;
   const zona = zonaValida(p.timezone);
@@ -224,8 +223,6 @@ export function EventFicha(p: EventFichaProps) {
   const poster = p.image || p.bannerImage;
   const respaldo = sizedImage(p.bannerImage || p.image, 2400);
   const credito = creditoDe(arte);
-  // En la tienda nueva, una foto libre se cita completa; con el interruptor apagado queda como siempre.
-  const libre = p.grande ? creditoLibre(arte?.source) : null;
   const tieneArte = Boolean(arte?.variants?.web || arte?.variants?.poster || respaldo);
   const totales = totalesRecinto(offers);
   // Galería 24-12-2026: debajo de la portada va el recinto en 3D (la vista ya renderizada del visor), no el plano plano.
@@ -293,6 +290,8 @@ export function EventFicha(p: EventFichaProps) {
   }, []);
   // El botón del dock («Elegir lugares» junto al plano) es el segundo sitio donde ya se ve la acción.
   const ctaRef = useRef<HTMLDivElement>(null);
+  // Tienda en grande: «Plano y precios» abre con el recinto en 3D (la captura del visor); el plano 2D va al lado.
+  const [vistaRecinto, setVistaRecinto] = useState<'3d' | 'plano'>('3d');
   const [ctaVisible, setCtaVisible] = useState(false);
   useEffect(() => {
     const el = ctaRef.current;
@@ -347,6 +346,11 @@ export function EventFicha(p: EventFichaProps) {
   };
   const categoria = unirConPunto([categoryLabel(category), genre]);
   const grande = p.grande ?? null;
+  const captura3d =
+    grande && !render3d && venueSlug
+      ? imagenRecinto({ slug: venueSlug, name: venueName ?? '' })
+      : null;
+  const en3d = Boolean(captura3d?.tresD) && vistaRecinto === '3d';
   // La tienda nueva no promete avisos sin correo encendido; con el interruptor apagado, como siempre.
   const correoActivo = !grande || process.env.NEXT_PUBLIC_AVISOS_DE_VENTA === 'true';
   // En la tienda nueva un precio redondo se anuncia sin «.00»; con el interruptor apagado, como siempre.
@@ -373,9 +377,7 @@ export function EventFicha(p: EventFichaProps) {
   const creditoNodo = credito.texto ? (
     <>
       Foto:{' '}
-      {libre ? (
-        <CreditoLibre c={libre} />
-      ) : credito.url ? (
+      {credito.url ? (
         <a href={credito.url} target="_blank" rel="noreferrer noopener">
           {credito.texto}
         </a>
@@ -445,7 +447,6 @@ export function EventFicha(p: EventFichaProps) {
                 />
               ) : null
             }
-            credito={creditoNodo}
             category={category}
             genre={genre}
             estado={etiquetaEstado ?? (salesSoon ? 'Próximamente' : null)}
@@ -467,7 +468,7 @@ export function EventFicha(p: EventFichaProps) {
             startsAt={startsAt}
             zona={zona}
             hora={unirConPunto([
-              `${horaCorta(startsAt, zona)} h`,
+              `${horaCorta(startsAt, zona)}\u00a0h`,
               nota,
               doors && `Puertas ${doors}`,
             ])}
@@ -666,7 +667,43 @@ export function EventFicha(p: EventFichaProps) {
             >
               {conMapa ? (
                 <div className={f.vista} data-tipo={render3d ? 'render' : 'plano'} ref={mapaRef}>
-                  {render3d ? (
+                  {captura3d?.tresD ? (
+                    <div className={g.vistaModos} role="group" aria-label="Cómo ver el recinto">
+                      <button
+                        type="button"
+                        aria-pressed={vistaRecinto === '3d'}
+                        onClick={() => setVistaRecinto('3d')}
+                      >
+                        <Icono nombre="cubo3d" tam={16} />
+                        3D
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={vistaRecinto === 'plano'}
+                        onClick={() => setVistaRecinto('plano')}
+                      >
+                        Plano
+                      </button>
+                    </div>
+                  ) : null}
+                  {en3d ? (
+                    <button
+                      type="button"
+                      className={g.vista3d}
+                      onClick={() => onComprar(null, true)}
+                      aria-label="Abrir el recinto en 3D"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element -- captura en webp ya a su medida */}
+                      <img
+                        src={captura3d!.imagen}
+                        alt={`${venueName ?? 'Recinto'} en 3D, visto desde el público`}
+                        width={960}
+                        height={600}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </button>
+                  ) : render3d ? (
                     <picture>
                       <source media="(max-width: 760px)" srcSet={render3d.tel} />
                       <img
@@ -691,6 +728,7 @@ export function EventFicha(p: EventFichaProps) {
                           tones={tonos}
                           compact
                           vistaPrevia
+                          grande={Boolean(grande)}
                         />
                       ) : (
                         <div className={f.mapaCarga} role="status">
@@ -707,7 +745,7 @@ export function EventFicha(p: EventFichaProps) {
                     </div>
                   )}
                   <div className={f.vistaPie} ref={ctaRef}>
-                    {render3d ? (
+                    {render3d || en3d ? (
                       <p className={f.vistaEtq}>
                         {venueName} en 3D
                         {totales

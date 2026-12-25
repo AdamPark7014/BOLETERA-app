@@ -1,14 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { api } from '@/lib/api';
-import { tarjetaDe, type EventoApi, type Tarjeta } from '@/lib/tienda/portada';
-import { Foto } from './Foto';
 import { Ico, type NombreIcono } from './iconos';
 import { categoriaDe, hrefBuscar } from './nombres';
-import { Nombre } from './comunes';
+import { ListaSugerencias, useSugerencias } from './Sugerencias';
 
 /** Cada opción de fecha ya trae sus días (los calcula el servidor, con la hora de México). */
 export type OpcionFecha = { valor: string; texto: string; desde: string; hasta: string };
@@ -28,38 +24,16 @@ export function Buscador({
 }) {
   const router = useRouter();
   const [q, setQ] = useState('');
-  const [sugerencias, setSugerencias] = useState<{ total: number; lista: Tarjeta[] } | null>(null);
+  const [verSugerencias, setVerSugerencias] = useState(false);
+  const sugeridos = useSugerencias(q);
   const forma = useRef<HTMLFormElement>(null);
-
-  // Sugerencias mientras escribe; si el API no contesta, el botón «Buscar» sigue sirviendo.
-  useEffect(() => {
-    const texto = q.trim();
-    if (texto.length < 2) return;
-    let vigente = true;
-    const t = window.setTimeout(async () => {
-      try {
-        const r = await api<{ items: EventoApi[]; total: number }>(
-          `/discovery/search?${new URLSearchParams({ q: texto, limit: '5' })}`
-        );
-        const ahora = new Date();
-        if (vigente) {
-          setSugerencias({ total: r.total, lista: r.items.map((e) => tarjetaDe(e, ahora)) });
-        }
-      } catch {
-        if (vigente) setSugerencias(null);
-      }
-    }, 280);
-    return () => {
-      vigente = false;
-      window.clearTimeout(t);
-    };
-  }, [q]);
+  const lista = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const fuera = (ev: MouseEvent) => {
-      if (!forma.current?.contains(ev.target as Node)) setSugerencias(null);
+      if (!forma.current?.contains(ev.target as Node)) setVerSugerencias(false);
     };
-    const escape = (ev: KeyboardEvent) => ev.key === 'Escape' && setSugerencias(null);
+    const escape = (ev: KeyboardEvent) => ev.key === 'Escape' && setVerSugerencias(false);
     document.addEventListener('click', fuera);
     document.addEventListener('keydown', escape);
     return () => {
@@ -83,7 +57,25 @@ export function Buscador({
     );
   };
 
-  const abierto = sugerencias !== null && q.trim().length >= 2;
+  const abierto = verSugerencias && sugeridos !== null;
+
+  // El campo de la portada vive al pie de la foto: si abajo no caben las sugerencias, se abren hacia arriba.
+  useEffect(() => {
+    const caja = lista.current;
+    const campo = caja?.parentElement;
+    if (!abierto || !caja || !campo) return;
+    const acomoda = () => {
+      const r = campo.getBoundingClientRect();
+      const abajo = (window.visualViewport?.height ?? window.innerHeight) - r.bottom;
+      const arriba = r.top - (document.querySelector('.hdr')?.getBoundingClientRect().bottom ?? 0);
+      const sube = abajo < 420 && arriba > abajo;
+      caja.dataset.lado = sube ? 'arriba' : 'abajo';
+      caja.style.maxHeight = `${Math.max(220, Math.min(640, (sube ? arriba : abajo) - 16))}px`;
+    };
+    acomoda();
+    window.visualViewport?.addEventListener('resize', acomoda);
+    return () => window.visualViewport?.removeEventListener('resize', acomoda);
+  }, [abierto]);
 
   return (
     <section className="busca w" id="buscador" aria-label="Buscar eventos">
@@ -98,35 +90,16 @@ export function Buscador({
               enterKeyHint="search"
               placeholder="Artista, evento o recinto"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setVerSugerencias(true);
+              }}
+              onFocus={() => setVerSugerencias(true)}
               aria-controls="sug"
             />
           </label>
-          <div className={abierto ? 'sugerencias abierto' : 'sugerencias'} id="sug">
-            {abierto && sugerencias.lista.length ? (
-              <>
-                {sugerencias.lista.map((t) => (
-                  <Link key={t.id} href={t.href} prefetch={false}>
-                    <Foto foto={t.foto} titulo={t.titulo} hue={t.hue} sizes="50px" ancho={120} />
-                    <span>
-                      <b>
-                        <Nombre titulo={t.titulo} />
-                      </b>
-                      <small>
-                        {t.cuando} · {[t.recinto, t.ciudad].filter(Boolean).join(', ')}
-                      </small>
-                    </span>
-                  </Link>
-                ))}
-                <p style={{ padding: '8px 10px', color: 'var(--tx2)', fontSize: '.86rem' }}>
-                  {sugerencias.total} {sugerencias.total === 1 ? 'resultado' : 'resultados'}
-                </p>
-              </>
-            ) : abierto ? (
-              <p style={{ padding: 14 }}>
-                No encontramos «{q.trim()}». Prueba con otra ciudad o fecha.
-              </p>
-            ) : null}
+          <div ref={lista} className={abierto ? 'sugerencias abierto' : 'sugerencias'} id="sug">
+            {abierto ? <ListaSugerencias datos={sugeridos} /> : null}
           </div>
         </div>
         <div className="campo">

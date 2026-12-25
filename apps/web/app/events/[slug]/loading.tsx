@@ -1,4 +1,5 @@
 import { TicketSkeleton } from '@boletera/ui';
+import { Anticipo } from '@/components/grande/Anticipo';
 import { SiteHeader } from '@/components/SiteHeader';
 import { ScriptTema } from '@/components/tienda/ScriptTema';
 import { TiendaRaiz } from '@/components/tienda/TiendaRaiz';
@@ -7,7 +8,7 @@ import f from './ficha.module.scss';
 
 /** Esqueleto del evento con las alturas finales: portada y «dock». */
 export default function EventLoading() {
-  return (
+  const esqueleto = (
     <>
       <SiteHeader />
       <ScriptTema />
@@ -28,4 +29,6 @@ export default function EventLoading() {
       </main>
     </>
   );
+  // Tienda en grande: si se llegó tocando una tarjeta, su foto y su título se ven al momento. Si no, el esqueleto.
+  return <Anticipo respaldo={esqueleto} />;
 }

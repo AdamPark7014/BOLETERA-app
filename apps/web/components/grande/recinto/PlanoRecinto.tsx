@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from 're
 import type { Seat3D, Venue3DViewerProps } from '@boletera/venue-3d';
 import type { SeatMapData } from '@boletera/shared';
 import { API_BASE } from '@/lib/api';
+import { SOBRIOS } from '@/lib/tienda/plano';
 import { dibujoPlano } from '@/lib/tienda/plano-dibujo';
 import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
 import { Ico } from '../iconos';
@@ -52,17 +53,23 @@ export function PlanoRecinto({
       const motor = await import('@boletera/venue-engine');
       const { asientosVisor } = await import('../ficha/asientos-visor');
       const normal = motor.normalizeSeatMap(mapa as Parameters<typeof motor.normalizeSeatMap>[0]);
-      const svg = dibujoPlano(normal.sections, normal.venue?.stage);
+      // Los colores de la tienda en grande (negro y dorado), no los que traiga el mapa.
       const zonas = new Map<string, ZonaVista>();
       for (const s of normal.sections) {
         if (!zonas.has(s.name)) {
-          zonas.set(s.name, { clave: s.name, nombre: s.name, color: s.color || '#d9b45a' });
+          const color = SOBRIOS[zonas.size % SOBRIOS.length]!;
+          zonas.set(s.name, { clave: s.name, nombre: s.name, color });
         }
       }
-      const colores = new Map(normal.sections.map((s) => [s.id, s.color]));
+      const pintado = {
+        ...normal,
+        sections: normal.sections.map((s) => ({ ...s, color: zonas.get(s.name)!.color })),
+      };
+      const svg = dibujoPlano(pintado.sections, pintado.venue?.stage);
+      const colores = new Map(pintado.sections.map((s) => [s.id, s.color]));
       setPlano({
-        mapa: normal,
-        asientos: asientosVisor(normal, (id) => colores.get(id)),
+        mapa: pintado,
+        asientos: asientosVisor(pintado, (id) => colores.get(id)),
         dibujo: URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' })),
         zonas: [...zonas.values()],
       });
