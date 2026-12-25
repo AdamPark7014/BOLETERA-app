@@ -16,6 +16,8 @@ import type {
 } from './reconciliation.types';
 
 const SAMPLE_LIMIT = 5;
+// Las muestras se entregan al personal: nunca llevan el id de sesión del comprador, que identifica sus apartados
+// (`x-session-id`).
 
 type OrgScope = { organizationId?: string };
 
@@ -241,7 +243,6 @@ export class ReconciliationService {
           eventId: true,
           seatId: true,
           expiresAt: true,
-          sessionId: true,
         },
         orderBy: { expiresAt: 'asc' },
         take: SAMPLE_LIMIT,
@@ -258,7 +259,6 @@ export class ReconciliationService {
         eventId: r.eventId,
         seatId: r.seatId,
         expiresAt: r.expiresAt.toISOString(),
-        sessionId: r.sessionId,
       })),
       'warn'
     );
@@ -352,7 +352,7 @@ export class ReconciliationService {
         expiresAt: { gt: now },
         seatId: { not: null },
       },
-      select: { id: true, eventId: true, seatId: true, sessionId: true },
+      select: { id: true, eventId: true, seatId: true },
       take: 200,
     });
 
@@ -389,7 +389,6 @@ export class ReconciliationService {
         holdId: r.id,
         eventId: r.eventId,
         seatId: r.seatId,
-        sessionId: r.sessionId,
       })),
       'error'
     );
