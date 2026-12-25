@@ -82,6 +82,7 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
     var recibidoTexto by rememberSaveable { mutableStateOf("") }
     var otroMonto by rememberSaveable { mutableStateOf(false) }
     var otroMixto by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(recibidoTexto) { vm.huboActividadDeCobro() }
     val cambio = calcularCambio(total, recibidoTexto)
     val faltaMixto = vm.faltaParaCobrar()
     val confirmado = vm.totalConfirmado

@@ -42,6 +42,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.drop
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -154,6 +156,8 @@ fun V4PagoScreen(
     zona: String = "",
     /** Arte del evento (recorte del cartel y matiz del tinte). */
     eventoArte: ArteEvento? = null,
+    /** La persona escribió o cambió algo: sigue en el pago (renovar el apartado). */
+    onActividad: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(defaultName) }
@@ -164,6 +168,8 @@ fun V4PagoScreen(
     // Un doble toque a «Pagar» no manda dos pedidos: el segundo se ignora aunque el estado de «procesando» aún no llegue.
     var ultimoToque by rememberSaveable { mutableStateOf<Long?>(null) }
     var editando by remember { mutableStateOf(false) }
+    // Lo escrito con el teclado del sistema no llega como toque: cuenta el campo que cambia.
+    LaunchedEffect(Unit) { snapshotFlow { name + email + phone }.drop(1).collect { onActividad() } }
 
     val metodos = config?.methods?.ifEmpty { listOf("CARD", "SPEI", "OXXO") } ?: listOf("CARD", "SPEI", "OXXO")
     val msiMin = config?.msiMinTotal ?: 1500.0

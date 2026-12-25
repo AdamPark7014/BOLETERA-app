@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.flow.drop
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -127,6 +128,8 @@ fun CheckoutScreen(
     defaultPhone: String = "",
     /** «Seguir explorando» de la confirmación: de vuelta a Inicio. Sin esto el botón no se muestra. */
     onSeguirExplorando: (() -> Unit)? = null,
+    /** La persona escribió o cambió algo: sigue en el pago (renovar el apartado). */
+    onActividad: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(defaultName) }
@@ -136,6 +139,8 @@ fun CheckoutScreen(
     var installments by remember { mutableIntStateOf(1) }
     // Un doble toque a «Pagar» no manda dos pedidos: el segundo se ignora aunque el estado de «procesando» aún no llegue.
     var ultimoToque by remember { mutableStateOf<Long?>(null) }
+    // Lo escrito con el teclado del sistema no llega como toque: cuenta el campo que cambia.
+    LaunchedEffect(Unit) { snapshotFlow { name + email + phone }.drop(1).collect { onActividad() } }
 
     val methods = config?.methods?.ifEmpty { listOf("CARD", "SPEI", "OXXO") }
         ?: listOf("CARD", "SPEI", "OXXO")

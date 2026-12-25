@@ -37,6 +37,7 @@ import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.PerfilEquipoScreen
+import mx.boletera.mobile.ui.anotaToques
 import mx.boletera.mobile.ui.colorDePerfil
 import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
@@ -310,7 +311,9 @@ private fun TaquillaContenido(
         }
         }
         // Cobrar es una página completa encima de Vender (con la cabecera y la barra cubiertas).
-        if (vm.hojaCobro && hayTurno) PantallaDeCobro(vm)
+        if (vm.hojaCobro && hayTurno) {
+            Box(Modifier.fillMaxSize().anotaToques(vm::huboActividadDeCobro)) { PantallaDeCobro(vm) }
+        }
         // El plano de Elegir lugar exacto toma la piel de la pantalla (Marfil o Noche) y el color del evento, como el del comprador.
         val colorV4 = LocalV4.current
         val tinteV4 = mx.boletera.mobile.ui.v4.LocalV4Tinte.current

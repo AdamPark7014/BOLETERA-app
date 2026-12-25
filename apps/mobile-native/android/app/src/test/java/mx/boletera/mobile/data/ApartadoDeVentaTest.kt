@@ -130,6 +130,15 @@ class ApartadoDeVentaTest {
     }
 
     @Test
+    fun laCajaSoloRenuevaSiLaCajeraSigueEnElCobro() {
+        val a = PosApartado(listOf("h1"), 300_000L)
+        // Sin tocar nada desde que abrió el cobro (segundo 1): al faltar 90 s ya pasaron más de 3 minutos.
+        assertFalse((1_000L..300_000L step 1_000L).any { TaquillaApartados.tocaRenovar(a, it, 1_000L) })
+        assertTrue(TaquillaApartados.tocaRenovar(a, 215_000L, 100_000L))
+        assertFalse(TaquillaApartados.tocaRenovar(a, 100_000L, 100_000L))
+    }
+
+    @Test
     fun loQueDiceElServidorDecideSiElApartadoSigue() = runBlocking {
         val vivo = PosApartado(listOf("h1"), 9_000L)
         assertEquals(EnServidor.Vivo(vivo), ApartadoDeVenta.preguntar { vivo })

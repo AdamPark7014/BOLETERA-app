@@ -126,6 +126,52 @@ class ApartadoDeCompraTest {
         assertEquals(emptyList<String>(), apartadosPorSoltar(emptyList(), conOrden = false))
     }
 
+    /** Corre el reloj segundo a segundo hasta que vence, con la persona tocando solo en [toques] (ms desde el inicio). */
+    private fun renovacionesPedidas(toques: Set<Long>, dura: Long = 15 * 60_000L): List<Long> {
+        val vigia = VigiaDeRenovacion()
+        val inicio = 1_000_000L
+        val pedidas = mutableListOf<Long>()
+        for (t in 0L..dura step 1000L) {
+            if (t in toques) vigia.huboActividad(inicio + t)
+            if (vigia.tocaPedir(listOf("h1"), inicio + dura, inicio + t)) pedidas += t
+        }
+        return pedidas
+    }
+
+    @Test
+    fun conLaPantallaAbiertaSinUsoNoSeRenuevaYElRelojCorre() {
+        assertEquals(emptyList<Long>(), renovacionesPedidas(emptySet()))
+        // Llenó sus datos al entrar y se fue: a los 13 minutos ya no cuenta como activa.
+        assertEquals(emptyList<Long>(), renovacionesPedidas(setOf(0L, 30_000L, 60_000L)))
+    }
+
+    @Test
+    fun quienSigueEnElPagoSeRenuevaAlFaltarDosMinutos() {
+        assertEquals(13 * 60_000L, renovacionesPedidas(setOf(12 * 60_000L)).first())
+        assertEquals(14 * 60_000L, renovacionesPedidas(setOf(14 * 60_000L)).first())
+    }
+
+    @Test
+    fun conElTopeOUnApiAnteriorNoSeInsisteConEseApartado() {
+        val vigia = VigiaDeRenovacion()
+        vigia.huboActividad(1_000_000L)
+        assertEquals(true, vigia.tocaPedir(listOf("h1"), 1_060_000L, 1_000_000L))
+        vigia.anotar(listOf("h1"), Renovacion.NoMas)
+        assertEquals(false, vigia.tocaPedir(listOf("h1"), 1_060_000L, 1_030_000L))
+        assertEquals(true, vigia.tocaPedir(listOf("h2"), 1_060_000L, 1_030_000L))
+    }
+
+    @Test
+    fun loQueContestaRenovar() = kotlinx.coroutines.runBlocking {
+        assertEquals(Renovacion.Renovado(900), renovacion { 900 })
+        assertEquals(Renovacion.Vencido, renovacion { throw ApiException(409, "x", errorCode = "HOLD_EXPIRED") })
+        assertEquals(Renovacion.NoMas, renovacion { throw ApiException(404, "Cannot POST") })
+        for (codigo in listOf("HOLD_RENEW_LIMIT", "SEAT_PAYING", "HOLD_NOT_YOURS", "HOLD_CONVERTED")) {
+            assertEquals(Renovacion.NoMas, renovacion { throw ApiException(409, "x", errorCode = codigo) })
+        }
+        assertEquals(Renovacion.SinRespuesta, renovacion { throw java.io.IOException("sin señal") })
+    }
+
     @Test
     fun elRelojDelPagoEsElDelServidor() = kotlinx.coroutines.runBlocking {
         val ahora = java.time.Instant.parse("2026-12-25T18:00:00Z").toEpochMilli()

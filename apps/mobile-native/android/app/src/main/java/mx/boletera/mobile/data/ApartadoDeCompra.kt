@@ -9,6 +9,71 @@ import kotlin.coroutines.cancellation.CancellationException
  * o si el teléfono ya guardó otra. Sin pantalla ni red, para poder probarlo (ApartadoDeCompraTest).
  */
 
+/* ── Renovar: solo si la persona sigue activa en el pago ── */
+
+/** Cuánto hace, como máximo, del último toque, tecla o cambio de campo para contar que la persona sigue en el pago. */
+const val ACTIVIDAD_RECIENTE_MS = 3 * 60_000L
+
+fun sigueEnElPago(ultimaActividadMs: Long, ahoraMs: Long): Boolean =
+    ultimaActividadMs > 0 && ahoraMs - ultimaActividadMs <= ACTIVIDAD_RECIENTE_MS
+
+/** Lo que dio pedir renovar (`POST inventory/holds/renew`). */
+sealed interface Renovacion {
+    data class Renovado(val segundos: Int) : Renovacion
+    data object Vencido : Renovacion
+
+    /** Tope, API anterior (404) o ya no es renovable: no se insiste. */
+    data object NoMas : Renovacion
+    data object SinRespuesta : Renovacion
+}
+
+private val YA_NO_SE_RENUEVA = setOf("HOLD_RENEW_LIMIT", "SEAT_PAYING", "HOLD_NOT_YOURS", "HOLD_CONVERTED")
+
+suspend fun renovacion(pedirSegundos: suspend () -> Int): Renovacion = try {
+    Renovacion.Renovado(pedirSegundos())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Throwable) {
+    val api = e as? ApiException
+    when {
+        api?.errorCode == "HOLD_EXPIRED" -> Renovacion.Vencido
+        api?.code == 404 || api?.errorCode in YA_NO_SE_RENUEVA -> Renovacion.NoMas
+        else -> Renovacion.SinRespuesta
+    }
+}
+
+/**
+ * Con la pantalla de pago abierta y sin uso no se renueva: el reloj corre y los lugares vuelven a la venta. Se pregunta cada
+ * segundo con [tocaPedir]; el servidor pone además un tope total.
+ */
+class VigiaDeRenovacion {
+    private var actividadMs = 0L
+    private var proximoMs = 0L
+    private var parado = emptyList<String>()
+
+    fun huboActividad(ahoraMs: Long) {
+        actividadMs = ahoraMs
+    }
+
+    fun tocaPedir(holdIds: List<String>, venceMs: Long, ahoraMs: Long): Boolean {
+        val faltan = venceMs - ahoraMs
+        if (holdIds == parado || ahoraMs < proximoMs || faltan <= 0 || faltan > RENOVAR_FALTANDO_MS) return false
+        if (!sigueEnElPago(actividadMs, ahoraMs)) return false
+        proximoMs = ahoraMs + REINTENTO_MS
+        return true
+    }
+
+    fun anotar(holdIds: List<String>, resultado: Renovacion) {
+        if (resultado == Renovacion.NoMas || resultado == Renovacion.Vencido) parado = holdIds
+    }
+
+    private companion object {
+        /** Con este tiempo o menos en el reloj se pide renovar. */
+        const val RENOVAR_FALTANDO_MS = 2 * 60_000L
+        const val REINTENTO_MS = 15_000L
+    }
+}
+
 /**
  * El reloj del pago es el del servidor. `GET inventory/holds/status` dice cuánto le queda al apartado propio sin alargarlo y
  * con eso se rehace `expiresAt` en el reloj de este teléfono. Con un API anterior (404) o sin señal se deja el que había.

@@ -732,6 +732,19 @@ class BuyerApi(
         }
     }
 
+    /** Alarga el MISMO apartado propio y devuelve los segundos que le quedan (404 = API anterior). */
+    suspend fun renovarApartado(holdIds: List<String>, sesionDelApartado: String?): Int {
+        val raw = api.post(
+            "inventory/holds/renew",
+            JSONObject().put("holdIds", JSONArray(holdIds)),
+            auth = session.isLoggedIn(),
+            sessionId = sesionDelApartado,
+        )
+        val o = JSONObject(raw)
+        if (!o.has("ttlSeconds")) throw ApiException(0, "El servidor no dijo cuánto queda.")
+        return o.getInt("ttlSeconds")
+    }
+
     /** Segundos que le quedan al apartado propio, según el servidor (404 = API anterior). */
     suspend fun segundosDelApartado(holdIds: List<String>, sesionDelApartado: String?): Int {
         val ids = java.net.URLEncoder.encode(holdIds.joinToString(","), "UTF-8")

@@ -725,14 +725,21 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val chk by vm.checkout.collectAsState()
                 val duenoDelPago = androidx.lifecycle.compose.LocalLifecycleOwner.current
                 androidx.compose.runtime.LaunchedEffect(chk.holdIds, duenoDelPago) {
-                    duenoDelPago.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { vm.confirmarApartado() }
+                    duenoDelPago.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                        vm.confirmarApartado()
+                        while (true) {
+                            kotlinx.coroutines.delay(1000)
+                            vm.renovarSiSigueEnElPago()
+                        }
+                    }
                 }
                 // Vertical: el Pago v4 (maqueta 05). Teléfono acostado y tableta horizontal conservan el Pago de antes hasta su diseño (90-93).
-                BoxWithConstraints(Modifier.fillMaxSize()) {
+                BoxWithConstraints(Modifier.fillMaxSize().anotaToques(vm::huboActividadEnElPago)) {
                     val acostado = maxWidth > maxHeight
                     if (acostado) {
                         Box(Modifier.fillMaxSize().systemBarsPadding()) {
                             CheckoutScreen(
+                                onActividad = vm::huboActividadEnElPago,
                                 eventTitle = chk.eventTitle,
                                 eventDetail = chk.eventDetail,
                                 eventoInicio = chk.eventoInicio,
@@ -787,6 +794,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         }
                     } else {
                         V4PagoScreen(
+                            onActividad = vm::huboActividadEnElPago,
                             eventTitle = chk.eventTitle,
                             eventDetail = chk.eventDetail,
                             eventoInicio = chk.eventoInicio,
@@ -2424,6 +2432,31 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
             } finally {
                 candadoDeApartado.soltar()
             }
+        }
+    }
+
+    private val vigiaDelPago = VigiaDeRenovacion()
+
+    fun huboActividadEnElPago() = vigiaDelPago.huboActividad(System.currentTimeMillis())
+
+    /** Cada segundo con el pago a la vista: renueva el apartado solo si la persona sigue usándolo. */
+    fun renovarSiSigueEnElPago() {
+        val c = _checkout.value
+        if (c.holdIds.isEmpty() || c.busy || c.lastOrder != null) return
+        val vence = runCatching { java.time.Instant.parse(c.expiresAt.orEmpty()).toEpochMilli() }.getOrNull() ?: return
+        if (!vigiaDelPago.tocaPedir(c.holdIds, vence, System.currentTimeMillis())) return
+        viewModelScope.launch {
+            val r = renovacion { buyer.renovarApartado(c.holdIds, c.sesionDelApartado) }
+            vigiaDelPago.anotar(c.holdIds, r)
+            val segundos = when (r) {
+                is Renovacion.Renovado -> r.segundos.coerceAtLeast(0)
+                Renovacion.Vencido -> 0
+                else -> return@launch
+            }
+            val hoy = _checkout.value
+            if (hoy.holdIds != c.holdIds || hoy.lastOrder != null) return@launch
+            val nuevo = java.time.Instant.ofEpochMilli(System.currentTimeMillis() + segundos * 1000L).toString()
+            _checkout.value = hoy.copy(expiresAt = nuevo)
         }
     }
 

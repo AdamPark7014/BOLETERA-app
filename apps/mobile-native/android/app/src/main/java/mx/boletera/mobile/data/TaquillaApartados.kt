@@ -127,6 +127,10 @@ object TaquillaApartados {
     /** ¿Toca renovar? Faltan menos de [RENOVAR_FALTANDO_S] s (o ya venció). */
     fun debeRenovar(apartado: PosApartado, ahoraMs: Long): Boolean = apartado.segundosRestantes(ahoraMs) <= RENOVAR_FALTANDO_S
 
+    /** La caja renueva solo si la cajera sigue en el cobro: con la hoja abierta sin uso, el reloj corre. */
+    fun tocaRenovar(apartado: PosApartado, ahoraMs: Long, ultimaActividadMs: Long): Boolean =
+        debeRenovar(apartado, ahoraMs) && sigueEnElPago(ultimaActividadMs, ahoraMs)
+
     /** «Lugares apartados · 4:32». Los segundos van siempre con dos dígitos para que el reloj no baile. */
     fun etiqueta(segundos: Int): String {
         val s = segundos.coerceAtLeast(0)

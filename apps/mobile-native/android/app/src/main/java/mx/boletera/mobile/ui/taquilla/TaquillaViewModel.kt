@@ -255,6 +255,13 @@ class TaquillaViewModel(
         private set
     private var apartarJob: Job? = null
 
+    /** Último toque o campo cambiado en el cobro: sin uso no se renueva el apartado. */
+    private var actividadDeCobroMs = 0L
+
+    fun huboActividadDeCobro() {
+        actividadDeCobroMs = System.currentTimeMillis()
+    }
+
     /** El servidor no pudo devolver unos lugares: se dice y se queda en pantalla hasta que la persona lo cierra. */
     var avisoSinSoltar by mutableStateOf<String?>(null)
         private set
@@ -830,6 +837,7 @@ class TaquillaViewModel(
         // Cada vez que se abre la hoja se pide una cotización fresca: la de hace minutos ya no vale para la terminal.
         claveVerificada = null
         hojaCobro = true
+        huboActividadDeCobro()
         ventaCambio = false
         // Tarjeta y mixto: la cifra que se teclea en la terminal del banco se confirma con el servidor antes de enseñarla
         // y, con la hoja abierta, se vuelve a confirmar sola cada 45 s (una confirmación vieja no vale).
@@ -1404,7 +1412,7 @@ class TaquillaViewModel(
                 relojApartadoMs = ahora
                 val a = apartado.activo ?: break
                 if (renovable && !cobrando && !cobroSinConfirmar() && ahora >= sinIntentarHastaMs &&
-                    TaquillaApartados.debeRenovar(a, ahora)
+                    TaquillaApartados.tocaRenovar(a, ahora, actividadDeCobroMs)
                 ) {
                     sinIntentarHastaMs = ahora + TaquillaApartados.REINTENTO_RENOVAR_MS
                     val r = withContext(NonCancellable) {
