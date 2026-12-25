@@ -41,6 +41,7 @@ RUN NEXT_PUBLIC_API_URL=https://${WEB_HOST}/api/v1 \
 RUN NEXT_PUBLIC_API_URL=https://${ADMIN_HOST}/api/v1 \
     NEXT_PUBLIC_ADMIN_API_URL=https://${ADMIN_HOST}/api/v1 \
     NEXT_PUBLIC_WEB_URL=https://${WEB_HOST} \
+    NEXT_PUBLIC_TAQUILLA_URL=https://${TAQUILLA_HOST} \
     pnpm --filter @boletera/admin run build
 
 RUN NEXT_PUBLIC_API_URL=https://${TAQUILLA_HOST}/api/v1 \
