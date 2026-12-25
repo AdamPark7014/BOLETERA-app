@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026 23:10 UTC · claude-code · Aviso: PRICE_BY_METHOD_ENABLED sigue apagado
+
+- **No encender `PRICE_BY_METHOD_ENABLED`** hasta que todas las cajas (taquilla web actual y nueva, Android e iPhone) usen
+  la versión corregida del ensayo. Las apps de main cotizan el pago **mixto como efectivo**, y el servidor lo cobra como
+  tarjeta: con el interruptor encendido, la terminal cobraría y el servidor rechazaría la venta.
+- Los arreglos están en camino: la marca explícita de mixto en el ensayo, la regla compartida para ensayar y cobrar, la clave distinta
+  para efectivo y mixto, y en iPhone que no quede un total viejo en pantalla. Van en los parches 1 y 3 de apartados, sin subir; precios los relee.
+
 ## 25-12-2026, 16:55 (México) · claude-code (módulos por perfil) · Una sola lista de módulos por perfil y gerente de recinto sin órdenes (en main, sin publicar)
 
 - **Adam (16:20):** «Hazlo así, porfa.» a: gerente de recinto con eventos, recintos, inventario y reportes, sin órdenes ni datos de compradores; Finanzas con órdenes, reembolsos, reportes y liquidaciones, igual en web y app.
