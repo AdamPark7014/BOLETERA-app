@@ -1,0 +1,66 @@
+name: Escritorio · Probar Windows
+
+# Prueba en una computadora limpia lo que la laptop no puede: los bytes que llegan a una impresora (con una impresora cuyo
+# puerto es un archivo) y los instaladores de Taquilla y Administración, de instalar a desinstalar.
+# No sube los instaladores: el repo es público y Adam todavía no decide firma ni dónde se publican.
+# Se lanza SOLO a mano: gh workflow run escritorio-windows.yml
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probar:
+    name: Impresora e instaladores
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: escritorio
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: escritorio
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: escritorio/package-lock.json
+
+      - run: npm ci
+
+      - run: npx install-electron
+
+      - name: Crear la impresora de archivo
+        run: |
+          $archivo = "$env:RUNNER_TEMP\recibo.bin"
+          Start-Service Spooler
+          Add-PrinterDriver -Name 'Generic / Text Only'
+          Add-PrinterPort -Name $archivo
+          Add-Printer -Name 'BT Prueba' -DriverName 'Generic / Text Only' -PortName $archivo
+          "BT_IMPRESORA_PRUEBA=BT Prueba" >> $env:GITHUB_ENV
+          "BT_IMPRESORA_ARCHIVO=$archivo" >> $env:GITHUB_ENV
+
+      - run: npm test
+
+      - run: npm run test:ventana
+
+      - name: Armar, instalar y desinstalar
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($p in @(@('taquilla', 'Taquilla'), @('administracion', 'Administracion'))) {
+            node empaque/armar.cjs $p[0]
+            if ($LASTEXITCODE) { throw "No se armó $($p[0])" }
+            $instalador = Get-ChildItem "salida/$($p[0])/Black-Ticket-*.exe" | Select-Object -First 1
+            $carpeta = "$env:LOCALAPPDATA\Programs\Black Ticket $($p[1])"
+            Start-Process $instalador.FullName '/S' -Wait
+            if (!(Test-Path "$carpeta\Black Ticket $($p[1]).exe")) { throw "No se instaló $($p[0])" }
+            Start-Process "$carpeta\Uninstall Black Ticket $($p[1]).exe" '/currentuser /S' -Wait
+            for ($i = 0; $i -lt 30 -and (Test-Path $carpeta); $i++) { Start-Sleep 1 }
+            if (Test-Path $carpeta) { throw "Quedaron restos de $($p[0])" }
+            "$($p[0]): instala y desinstala sin restos"
+          }
