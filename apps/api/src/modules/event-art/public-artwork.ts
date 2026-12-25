@@ -28,7 +28,10 @@ export type PublicArtworkSource = {
   credit: string;
 };
 
-export type PublicArtwork = {
+/** Marcas de la tienda sobre la foto. Sin dato no van: la web distingue «sin marcar» de `false`. */
+export type ArtMarks = Pick<Artwork, 'aptaPortada' | 'personaReconocible'>;
+
+export type PublicArtwork = ArtMarks & {
   version: 1;
   id: string;
   updatedAt: string;
@@ -45,7 +48,7 @@ export type PublicArtwork = {
   urlTemplate: string;
 };
 
-export type LiteArtwork = {
+export type LiteArtwork = ArtMarks & {
   version: 1;
   id: string;
   updatedAt: string;
@@ -82,6 +85,14 @@ export function eventHueOf(artwork: Artwork): number {
   return artwork.palette.accent && artwork.palette.accent !== '#A68A6B'
     ? hueOfHex(artwork.palette.accent)
     : BRAND_HUE;
+}
+
+/** Solo los booleanos guardados: nada se deduce del análisis ni de la fuente. */
+function marksOf(a: Artwork): ArtMarks {
+  const marks: ArtMarks = {};
+  if (typeof a.aptaPortada === 'boolean') marks.aptaPortada = a.aptaPortada;
+  if (typeof a.personaReconocible === 'boolean') marks.personaReconocible = a.personaReconocible;
+  return marks;
 }
 
 /** Contrato completo para el detalle del evento, la orden y el boleto. `null` si no hay arte (usar el respaldo). */
@@ -122,6 +133,7 @@ export function publicArtwork(raw: unknown): PublicArtwork | null {
     },
     variants: a.variants,
     urlTemplate: a.urlTemplate,
+    ...marksOf(a),
   };
 }
 
@@ -147,5 +159,6 @@ export function liteArtworkOf(raw: unknown): LiteArtwork | null {
     hasText: a.analysis.hasText,
     variants: a.variants,
     urlTemplate: a.urlTemplate,
+    ...marksOf(a),
   };
 }

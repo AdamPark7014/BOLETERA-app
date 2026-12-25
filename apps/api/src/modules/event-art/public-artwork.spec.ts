@@ -127,6 +127,28 @@ describe('contrato público del arte', () => {
     expect(JSON.stringify(out)).not.toContain('offered');
   });
 
+  it('las marcas de portada salen tal como están guardadas, en el detalle y en las listas', () => {
+    for (const [aptaPortada, personaReconocible] of [
+      [true, false],
+      [false, true],
+    ]) {
+      const marked = artwork({ aptaPortada, personaReconocible });
+      expect(publicArtwork(marked)).toMatchObject({ aptaPortada, personaReconocible });
+      expect(liteArtworkOf(marked)).toMatchObject({ aptaPortada, personaReconocible });
+    }
+  });
+
+  it('sin marca (o con algo que no es booleano) las llaves no van: la web no la toma por «no apta»', () => {
+    const texto = { aptaPortada: 'true', personaReconocible: 1 } as unknown as Partial<Artwork>;
+    // Con una persona en el análisis tampoco se deduce nada.
+    for (const sin of [artwork(), artwork(texto)]) {
+      for (const out of [publicArtwork(sin)!, liteArtworkOf(sin)!]) {
+        expect(out).not.toHaveProperty('aptaPortada');
+        expect(out).not.toHaveProperty('personaReconocible');
+      }
+    }
+  });
+
   it('sin arte o con un JSON roto devuelve null para que cada pantalla use su respaldo', () => {
     expect(publicArtwork(null)).toBeNull();
     expect(publicArtwork({})).toBeNull();

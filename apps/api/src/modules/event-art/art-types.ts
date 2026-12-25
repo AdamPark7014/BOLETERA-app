@@ -208,6 +208,10 @@ export type Artwork = {
   palette: ArtPalette;
   analysis: ArtAnalysis;
   variants: Record<ArtVariantName, ArtVariant>;
+  /** La foto sirve para la portada principal de la tienda y sus anuncios. Sin dato = sin marcar. */
+  aptaPortada?: boolean;
+  /** Se le reconoce la cara a alguien: la tienda no la pone en portada ni en anuncios. Sin dato = sin marcar. */
+  personaReconocible?: boolean;
   /** Si el rostro estaba muy oscuro y se subió la exposición (máx. ×1.2): mediana de luminosidad del rostro antes y después, y el factor. Solo del panel. */
   enhance?: { before: number; after: number; gain: number };
   /** Resumen de lo que se buscó (artista, título, categoría): si no cambia, no se vuelve a buscar ni a interpretar. */

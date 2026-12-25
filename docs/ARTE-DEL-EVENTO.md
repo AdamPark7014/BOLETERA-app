@@ -65,6 +65,8 @@ type PublicArtwork = {
   analysis: { subject: string; people: number; hasText: boolean; freeZone: 'top'|'bottom'|'left'|'right'|'none'; icon: ArtIcon; eventKind: string };
   variants: Record<'icon'|'card'|'poster'|'phone'|'tablet'|'web'|'banner', ArtVariant>;
   urlTemplate: string;     // '/media/art/{id}/{name}.{ext}?w={w}'
+  aptaPortada?: boolean;        // sirve para la portada principal y los anuncios; sin la llave = sin marcar
+  personaReconocible?: boolean; // se le reconoce la cara a alguien: no va en portada ni anuncios
 };
 type LiteArtwork = {       // lo mismo, sin source completa ni analysis
   version: 1; id: string; updatedAt: string; eventHue: number;
@@ -74,6 +76,7 @@ type LiteArtwork = {       // lo mismo, sin source completa ni analysis
   icon: ArtIcon; hasText: boolean;
   variants: PublicArtwork['variants'];   // los mismos siete tamaños
   urlTemplate: string;
+  aptaPortada?: boolean; personaReconocible?: boolean;   // igual que en la completa
 };
 // Box = { x, y, w, h } normalizado 0 a 1 sobre la FOTO ORIGINAL (no sobre los recortes).
 // ArtIcon = 'mic'|'music'|'guitar'|'theater'|'laugh'|'ball'|'trophy'|'star'|'family'|'talk'|'ticket'
