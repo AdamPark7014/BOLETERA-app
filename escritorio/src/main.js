@@ -1,4 +1,5 @@
 'use strict';
+const fs = require('node:fs');
 const path = require('node:path');
 const { app, BrowserWindow, dialog, ipcMain, session, shell } = require('electron');
 const { elegirPerfil } = require('./perfiles');
@@ -6,6 +7,8 @@ const { destinoDe, mismoOrigen, permisoConcedido } = require('./navegacion');
 const { crearPreferencias } = require('./preferencias');
 const { prepararRecibo } = require('./recibo');
 const { imprimirDirecto } = require('./impresora');
+const { cuidarConexion } = require('./conexion');
+const { cuidarActualizaciones } = require('./actualizaciones');
 
 const perfil = elegirPerfil(process.argv, require('../package.json').perfil);
 // Otra dirección solo en desarrollo; el programa instalado siempre abre la de su perfil.
@@ -135,7 +138,15 @@ function abrirVentana(preferencias) {
   ventana.webContents.on('did-finish-load', () =>
     ventana.webContents.send('bt:impresora-lista', impresoraLista(preferencias))
   );
+  cuidarConexion(ventana.webContents, url);
   ventana.loadURL(url).catch((error) => console.error('carga:', error.message));
+}
+
+// El empaquetado escribe este archivo solo cuando se le da la dirección de las versiones. Sin él no se busca nada.
+function buscarActualizaciones() {
+  if (!app.isPackaged) return;
+  if (!fs.existsSync(path.join(process.resourcesPath, 'app-update.yml'))) return;
+  cuidarActualizaciones(require('electron-updater').autoUpdater);
 }
 
 // Una sola ventana por programa: dos taquillas abiertas en la misma caja compartirían turno.
@@ -153,5 +164,6 @@ if (!app.requestSingleInstanceLock()) {
     protegerSesion();
     atenderImpresion(preferencias);
     abrirVentana(preferencias);
+    buscarActualizaciones();
   });
 }

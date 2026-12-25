@@ -19,8 +19,15 @@ async function esperar(condicion, que) {
   assert.fail(`No pasó a tiempo: ${que}`);
 }
 
-async function abrir(t, caja) {
+async function abrir(t, caja, fallas = 0) {
+  let porFallar = fallas;
   const sitio = http.createServer((req, res) => {
+    if (porFallar > 0) {
+      porFallar -= 1;
+      // Primero sin respuesta, como sin internet; después 502, como un servidor reiniciándose.
+      if (porFallar % 2) return req.socket.destroy();
+      return res.writeHead(502).end('<h1>Bad Gateway</h1>');
+    }
     if (req.url === '/ajena')
       return res.writeHead(302, { location: 'https://ejemplo.invalid/' }).end();
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
@@ -51,7 +58,7 @@ async function abrir(t, caja) {
     shell.openExternal = async (destino) => void globalThis.abiertas.push(destino);
   });
   const pagina = await programa.firstWindow();
-  await pagina.waitForSelector('h1');
+  await pagina.waitForSelector('h1:text("Taquilla de prueba")', { state: 'attached' });
   return { programa, pagina, url };
 }
 
@@ -95,4 +102,9 @@ test('con térmica elegida, el recibo llega al programa y una falla se avisa cad
     async () => (await programa.evaluate(() => globalThis.avisos.length)) === 2,
     'dos avisos'
   );
+});
+
+test('si el sitio no abre, se vuelve a intentar solo hasta que abre', async (t) => {
+  const { pagina, url } = await abrir(t, null, 2);
+  assert.equal(pagina.url(), url);
 });

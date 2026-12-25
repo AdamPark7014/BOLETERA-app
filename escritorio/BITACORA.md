@@ -2,6 +2,16 @@
 
 Hora de México (UTC−6). Lo más nuevo arriba.
 
+## 25-12-2026, 00:05 · Conexión y actualizaciones, sin pantallas
+
+- **Hecho:** si el sitio no abre (sin internet o servidor reiniciándose) el programa reintenta solo cada 2, 5, 10 y 30 s.
+  Con la taquilla ya abierta no recarga nada. La versión nueva se baja en segundo plano y se instala al cerrar; nunca cierra
+  el programa. Está apagada mientras el instalador no lleve la dirección de las versiones (`app-update.yml`).
+- **Ojo:** sin firma, lo único que cuida las actualizaciones es el servidor que las publique. No encenderlas sin decidirlo.
+- **Verificado en la laptop:** 11 pruebas bien y 1 omitida; 4 de 4 con la ventana real. Las actualizaciones solo se probaron
+  con un actualizador simulado: falta de verdad, con dos versiones instaladas.
+- **Falta:** el sí de Adam a las láminas v2 (enviadas en su hilo), y con él pantallas, instalador y su prueba completa.
+
 ## 24-12-2026, 23:45 · Diseño, segunda versión, y núcleo sin pantallas
 
 - **Adam:** quiere «el instalador para taquilla y para admin… sistemas empresariales muy profesionales». Sobre la primera
