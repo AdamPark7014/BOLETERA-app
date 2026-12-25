@@ -422,6 +422,23 @@
   white-space: nowrap;
 }
 
+.metodoPrecio {
+  display: grid;
+  gap: 4px;
+  text-align: right;
+  white-space: nowrap;
+
+  strong {
+    font: 700 18px / 1.2 var(--tv-f-u);
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    color: var(--tv-ok);
+    font: 600 14px / 1.2 var(--tv-f-u);
+  }
+}
+
 .radio {
   width: 24px;
   height: 24px;
@@ -986,6 +1003,11 @@
     display: none;
   }
 
+  // Con el precio en el botón no cabe el círculo: la elegida se ve por el borde y el fondo.
+  .metodoPrecio + .radio {
+    display: none;
+  }
+
   .total strong {
     font-size: 32px;
   }
@@ -1057,6 +1079,41 @@
   // Tienda en grande: la barra fija no tapa los enlaces del pie al llegar al final.
   :global(html[data-tienda='grande'] body):has(.barra) footer {
     padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+}
+
+// La barra fija tampoco tapa los enlaces del pie en la tienda de siempre.
+@media (max-width: 720px) {
+  :global(body):has(.barra) footer {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+}
+
+// Tableta y teléfono horizontal: a todo lo ancho, la imagen 5/4 llenaba la pantalla entera.
+@media (min-width: 721px) and (max-width: 1100px) {
+  .boletoImg {
+    aspect-ratio: 7 / 2;
+  }
+}
+
+// Teléfono: el precio baja a su propio renglón; al lado del nombre se encimaban («Transferencia SPEI» a 360 px).
+@media (max-width: 430px) {
+  .metodo:has(.metodoPrecio) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+
+  .metodo:has(.metodoPrecio) .metodoIco {
+    grid-row: span 2;
+  }
+
+  .metodoPrecio {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    align-items: baseline;
+    grid-column: 2;
+    text-align: left;
   }
 }
 

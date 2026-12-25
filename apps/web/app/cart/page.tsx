@@ -87,7 +87,12 @@ function itemSubtotal(item: CartItem) {
 
 function pricingItemsFor(item: CartItem) {
   return (item.lines ?? [])
-    .map((l) => ({ offerId: l.offerId, quantity: l.quantity || l.holdIds.length }))
+    .map((l) => ({
+      offerId: l.offerId,
+      quantity: l.quantity || l.holdIds.length,
+      // Con sus apartados la API cotiza lo que va a cobrar, aunque el precio haya subido después.
+      holdIds: l.holdIds,
+    }))
     .filter((l) => l.offerId && l.quantity > 0);
 }
 
@@ -163,7 +168,7 @@ export default function CartPage() {
     .map(
       (i) =>
         `${i.eventId}:${pricingItemsFor(i)
-          .map((l) => `${l.offerId}x${l.quantity}`)
+          .map((l) => `${l.offerId}x${l.quantity}:${l.holdIds?.join('+') ?? ''}`)
           .join(',')}`
     )
     .join('|');

@@ -57,6 +57,7 @@ import { tonoDe, type ArteEvento } from '@/lib/tienda/arte';
 import { inicialesDe, lineasDeCotizacion } from '@/lib/tienda/cotizacion';
 import {
   fetchCartPricingResult,
+  methodPrice,
   pricingTotal,
   sameTotal,
   type BuyerTypeLine,
@@ -457,12 +458,14 @@ function CheckoutForm() {
 
   const visibleMethods = METHODS.filter((item) => offered?.includes(item.id));
 
-  const linesKey = orderLines.map((l) => `${l.offerId}:${l.holdIds.length}`).join('|');
+  const linesKey = orderLines.map((l) => `${l.offerId}:${l.holdIds.join(',')}`).join('|');
   const pricingItems = useMemo(
     () =>
       orderLines.map((l) => ({
         offerId: l.offerId,
         quantity: l.holdIds.length || l.quantity || 1,
+        // Con sus apartados, la API cotiza lo mismo que va a cobrar: si el precio subió después, vale el que apartó.
+        holdIds: l.holdIds,
       })),
     // `linesKey` resume la forma del pedido; recalcular por identidad de array
     // dispararía una petición de precio en cada render.
@@ -1270,6 +1273,7 @@ function CheckoutForm() {
                   <div className={p.metodos} role="radiogroup" aria-labelledby="pago-title">
                     {visibleMethods.map((item, index) => {
                       const active = method === item.id;
+                      const precio = methodPrice(pricing, item.id);
                       return (
                         <button
                           key={item.id}
@@ -1293,9 +1297,18 @@ function CheckoutForm() {
                           />
                           <span className={p.metodoTxt}>
                             <strong>{item.label}</strong>
-                            <small>{item.detail}</small>
+                            <small>{precio ? item.when : item.detail}</small>
                           </span>
-                          <span className={p.metodoCuando}>{item.when}</span>
+                          {precio ? (
+                            <span className={p.metodoPrecio}>
+                              <strong>{formatTicketAmount(precio.total)}</strong>
+                              {precio.saves > 0 ? (
+                                <small>Ahorras {formatTicketAmount(precio.saves)}</small>
+                              ) : null}
+                            </span>
+                          ) : (
+                            <span className={p.metodoCuando}>{item.when}</span>
+                          )}
                           <span className={p.radio} aria-hidden="true" />
                         </button>
                       );

@@ -1,4 +1,9 @@
 import { formatPrice, formatTicketAmount } from '@boletera/ui';
+import { authHeaders } from '@/lib/auth';
+import { peekGuestSessionId } from '@/lib/guest-session';
+
+export { methodPrice } from '@/lib/tienda/forma-de-pago';
+
 /**
  * Precio total al comprador, desde la primera pantalla.
  *
@@ -32,6 +37,10 @@ export type CartPricing = {
   taxes: string;
   total: string;
   discount: string;
+  /** Total con cada forma de pago (CARD, SPEI, OXXO). Solo viene si el evento cobra distinto según cómo se paga. */
+  methodTotals?: Record<string, string>;
+  /** Lo que se ahorra con cada forma contra la tarjeta de contado. Solo vienen las que cuestan menos. */
+  methodSavings?: Record<string, string>;
   lines?: {
     offerId: string;
     quantity: number;
@@ -45,7 +54,8 @@ export type BuyerTypeLine = { buyerTypeId: string; offerId: string; quantity: nu
 
 export type CartPricingRequest = {
   eventId: string;
-  items: { offerId: string; quantity: number }[];
+  /** `holdIds`: los apartados de esa zona. La API no cotiza más que el precio con que se apartaron. */
+  items: { offerId: string; quantity: number; holdIds?: string[] }[];
   promotionCode?: string;
   buyerTypes?: BuyerTypeLine[];
   /**
@@ -74,7 +84,7 @@ export async function fetchCartPricingResult(
   try {
     const res = await fetch(`${apiBase}/pricing/calculate-cart`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: quoteHeaders(body),
       body: JSON.stringify(body),
       signal,
       cache: 'no-store',
@@ -115,6 +125,18 @@ export function pricingExtras(pricing: CartPricing | null | undefined): number {
   return (Number(pricing?.fees) || 0) + (Number(pricing?.taxes) || 0);
 }
 
+/**
+ * Con `holdIds` va la prueba de que son de quien pregunta: la sesión de invitado y, con cuenta, su token. Sin ella el
+ * servidor no los reconoce y cotiza el precio de hoy.
+ */
+function quoteHeaders(body: CartPricingRequest): Record<string, string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (!body.items.some((item) => item.holdIds?.length)) return headers;
+  const session = peekGuestSessionId();
+  if (session) headers['x-session-id'] = session;
+  return { ...headers, ...(authHeaders() as Record<string, string>) };
+}
+
 /** Dos totales son «el mismo» si difieren menos de un centavo. */
 export function sameTotal(a: number, b: number): boolean {
   return Math.abs(a - b) < 0.01;
@@ -129,7 +151,7 @@ export async function fetchCartPricing(
   try {
     const res = await fetch(`${apiBase}/pricing/calculate-cart`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: quoteHeaders(body),
       body: JSON.stringify(body),
       signal,
       cache: 'no-store',
