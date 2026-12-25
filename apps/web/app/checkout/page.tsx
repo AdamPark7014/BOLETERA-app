@@ -42,7 +42,11 @@ import {
   type PaymentMethodId,
 } from '@/lib/payment-window';
 import { releaseHolds } from '@/lib/release-holds';
-import { consultarApartado } from '@/lib/tienda/apartado-servidor';
+import {
+  consultarApartado,
+  renovarApartado,
+  vigiaDeRenovacion,
+} from '@/lib/tienda/apartado-servidor';
 import p from './pago.module.scss';
 import t from '@/components/tienda/tienda.module.scss';
 import { Icono } from '@/components/tienda/Icono';
@@ -198,6 +202,15 @@ const Campo = forwardRef<
   );
 });
 
+/** La prueba de que el apartado es de quien pregunta: la sesión de invitado y, con cuenta, su token. */
+function cabecerasDelApartado(): Record<string, string> {
+  const sesion = peekGuestSessionId();
+  return {
+    ...(sesion ? { 'x-session-id': sesion } : {}),
+    ...(authHeaders() as Record<string, string>),
+  };
+}
+
 function CheckoutForm() {
   const params = useSearchParams();
   const router = useRouter();
@@ -209,6 +222,7 @@ function CheckoutForm() {
   );
   const rawCart = useCartStore((s) => s.items.find((i) => i.eventId === eventId));
   const removeFromCart = useCartStore((s) => s.removeAt);
+  const guardarVencimiento = useCartStore((s) => s.setExpiry);
   const cartIndex = useCartStore((s) => s.items.findIndex((i) => i.eventId === eventId));
 
   const cartItem = rawCart
@@ -505,15 +519,14 @@ function CheckoutForm() {
     if (!idsApartados || loading) return;
     let vigente = true;
     const preguntar = async () => {
-      const sesion = peekGuestSessionId();
-      const cabeceras = { ...(sesion ? { 'x-session-id': sesion } : {}), ...authHeaders() };
       const estado = await consultarApartado(
         `${API}/inventory/holds/status?ids=${encodeURIComponent(idsApartados)}`,
-        cabeceras as HeadersInit
+        cabecerasDelApartado()
       );
       if (!vigente || apartadoRechazado.current) return;
       if (estado.tipo === 'vivo') {
         setRelojServidor(estado.expiresAt);
+        guardarVencimiento(eventId, estado.expiresAt);
         setHoldExpired(false);
       }
       if (estado.tipo === 'vencido') setHoldExpired(true);
@@ -527,7 +540,48 @@ function CheckoutForm() {
       vigente = false;
       document.removeEventListener('visibilitychange', alVolver);
     };
-  }, [idsApartados, loading]);
+  }, [idsApartados, loading, eventId, guardarVencimiento]);
+
+  // Lo que mira el vigía cada segundo, sin volver a poner sus escuchas.
+  const relojRef = useRef({ vence: Number.NaN, cobrando: false });
+  useEffect(() => {
+    relojRef.current = {
+      vence: expiresAt ? Date.parse(expiresAt) : Number.NaN,
+      cobrando: loading,
+    };
+  }, [expiresAt, loading]);
+
+  // Se renueva solo si la persona sigue activa en el pago: toques, teclado o cambio de campo.
+  useEffect(() => {
+    if (!idsApartados) return;
+    const vigia = vigiaDeRenovacion({
+      ahora: () => Date.now(),
+      vence: () => relojRef.current.vence,
+      enPantalla: () =>
+        document.visibilityState === 'visible' &&
+        !relojRef.current.cobrando &&
+        !apartadoRechazado.current,
+      renovar: () =>
+        renovarApartado(
+          `${API}/inventory/holds/renew`,
+          idsApartados.split(','),
+          cabecerasDelApartado()
+        ),
+      alRenovar: (nuevo) => {
+        setRelojServidor(nuevo);
+        guardarVencimiento(eventId, nuevo);
+      },
+      alVencer: () => setHoldExpired(true),
+    });
+    const toco = () => vigia.huboActividad();
+    const gestos = ['pointerdown', 'keydown', 'input', 'change'];
+    for (const gesto of gestos) document.addEventListener(gesto, toco, true);
+    const cada = window.setInterval(() => void vigia.latido(), 1000);
+    return () => {
+      window.clearInterval(cada);
+      for (const gesto of gestos) document.removeEventListener(gesto, toco, true);
+    };
+  }, [idsApartados, eventId, guardarVencimiento]);
 
   // Regresar con «atrás» desde la pasarela puede devolver esta página tal como quedó (cobrando, con el candado puesto):
   // al volver, el comprador puede intentar de nuevo.

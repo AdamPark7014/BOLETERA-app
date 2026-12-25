@@ -43,6 +43,8 @@ type CartState = {
   removeAt: (index: number) => void;
   /** Quita un asiento (su apartado) de un evento; si era el último, quita el evento. */
   removeSeat: (eventId: string, holdId: string) => void;
+  /** El vencimiento que dice el servidor (se consultó o se renovó el apartado). */
+  setExpiry: (eventId: string, expiresAt: string) => void;
   clear: () => void;
 };
 
@@ -104,6 +106,10 @@ export const useCartStore = create<CartState>()(
               ? [normalizeCartItem({ ...item, lines, holdIds: undefined, seatLabels: undefined })]
               : [];
           }),
+        })),
+      setExpiry: (eventId, expiresAt) =>
+        set((s) => ({
+          items: s.items.map((i) => (i.eventId === eventId ? { ...i, expiresAt } : i)),
         })),
       clear: () => set({ items: [] }),
     }),
