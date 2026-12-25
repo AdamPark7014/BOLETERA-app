@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 17:15 (México) · claude-code (módulos por perfil) · Permisos del servidor para Finanzas y gerente de recinto (en main, sin publicar)
+
+- **Se abrió (solo su organización, solo lectura):** `admin/reports/sales` y `sales-daily` a Finanzas y gerente; `GET admin/payouts` a Finanzas. Procesar y completar liquidaciones sigue en ADMIN y SUPER_ADMIN.
+- **Se cerró al gerente:** `reports/export/sales/:org` (el CSV trae el correo de cada comprador), `waitlist/event/:id` y `waitlist/organization/:id`; conserva `stats`. `PATCH taquilla/orders/:id/buyer` solo le sirve en ventas que él cobró; en otra contesta «Order not found».
+- **Verificado:** jest de admin, auth, app-config, taquilla-pos, reporting y waitlist 594 de 594; tipos en verde; lint del API sin errores. La CI de `38108778` falló en `centumpay.test` (`gatewayWebhookUrl`, paquete que no se tocó); la de `d48a9092`, que lo incluye, pasó.
+- **Pendiente:** que el panel enseñe esas pantallas a Finanzas y al gerente.
+- **Paridad:** API hecho; panel en curso; apps ya usaban `metrics/*`, no cambian.
+
 ## 25-12-2026 23:10 UTC · claude-code · Aviso: PRICE_BY_METHOD_ENABLED sigue apagado
 
 - **No encender `PRICE_BY_METHOD_ENABLED`** hasta que todas las cajas (taquilla web actual y nueva, Android e iPhone) usen

@@ -1,4 +1,5 @@
 import { Reflector } from '@nestjs/core';
+import { OrgAccessGuard } from '../auth/org-access.guard';
 import { ROLES_KEY } from '../auth/roles.decorator';
 import { AdminController } from './admin.controller';
 import { AdminService } from './admin.service';
@@ -121,11 +122,36 @@ describe('AdminController.salesDaily · permisos y organización', () => {
   const rolesOf = (method: string) => reflector.get<string[]>(ROLES_KEY, proto[method]!) ?? [];
 
   it('lo ven los mismos roles que el corte de venta por canal, y ningún otro', () => {
-    expect([...rolesOf('salesDaily')].sort()).toEqual(['ADMIN', 'PROMOTER', 'SUPER_ADMIN']);
+    expect([...rolesOf('salesDaily')].sort()).toEqual([
+      'ADMIN',
+      'FINANCE',
+      'PROMOTER',
+      'SUPER_ADMIN',
+      'VENUE_MANAGER',
+    ]);
     expect([...rolesOf('salesDaily')].sort()).toEqual([...rolesOf('sales')].sort());
-    for (const role of ['FINANCE', 'VENUE_MANAGER', 'TAQUILLA', 'TAQUILLA_SUPERVISOR', 'SCANNER']) {
+    for (const role of ['TAQUILLA', 'TAQUILLA_SUPERVISOR', 'SCANNER']) {
       expect(rolesOf('salesDaily')).not.toContain(role);
     }
+  });
+
+  it('Finanzas lee liquidaciones, pero no las procesa ni las completa', () => {
+    expect(rolesOf('payouts')).toContain('FINANCE');
+    expect(rolesOf('payouts')).not.toContain('VENUE_MANAGER');
+    for (const m of ['processPayout', 'completePayout'])
+      expect([...rolesOf(m)].sort()).toEqual(['ADMIN', 'SUPER_ADMIN']);
+  });
+
+  it.each(['FINANCE', 'VENUE_MANAGER'])('%s no lee otra organización, ni sin tener una', (role) => {
+    const entra = (organizationId: string | null, query: Record<string, string>) => {
+      const req = { user: { role, organizationId }, query, params: {}, body: {} };
+      const context = { switchToHttp: () => ({ getRequest: () => req }) } as never;
+      return { ok: new OrgAccessGuard().canActivate(context), req };
+    };
+    expect(Reflect.getMetadata('__guards__', AdminController)).toContain(OrgAccessGuard);
+    expect(() => entra('orgA', { organizationId: 'orgB' })).toThrow('Organization access denied');
+    expect(() => entra(null, {})).toThrow('Organization access denied');
+    expect(entra('orgA', {}).req).toMatchObject({ scopedOrganizationId: 'orgA' });
   });
 
   it('usa la organización que resolvió el guard, no la del token ni una de la consulta', async () => {

@@ -219,7 +219,9 @@ export class TaquillaPosController {
       orderId,
       body ?? {},
       posOrgScope(req.user),
-      actorOf(req.user)
+      actorOf(req.user),
+      // El gerente de recinto no ve compradores: solo corrige las ventas que él cobró (Adam, 25-12-2026).
+      req.user.role === 'VENUE_MANAGER' ? req.user.sub : undefined
     );
   }
 

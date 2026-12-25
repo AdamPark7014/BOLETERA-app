@@ -125,6 +125,17 @@ describe('Correo del comprador en una venta de taquilla', () => {
     expect(audit.metadata.before.email).toBe('taquilla+t1@pos.boletera.local');
   });
 
+  it('el gerente de recinto solo corrige la venta que él cobró', async () => {
+    const ajena = build({ ...paid, cashierId: 'u2' });
+    await expect(
+      ajena.svc.updateBuyer('o1', { email: 'a@b.mx' }, 'org', 'u1', 'u1')
+    ).rejects.toThrow('Order not found');
+    expect(ajena.prisma.order.update).not.toHaveBeenCalled();
+    const propia = build({ ...paid, cashierId: 'u1' });
+    await propia.svc.updateBuyer('o1', { email: 'a@b.mx' }, 'org', 'u1', 'u1');
+    expect(propia.prisma.order.update).toHaveBeenCalled();
+  });
+
   it('rechaza otra organización, correos inválidos y ventas no cobradas', async () => {
     await expect(build(paid).svc.updateBuyer('o1', { email: 'a@b.mx' }, 'otra')).rejects.toThrow(
       'Order not found'

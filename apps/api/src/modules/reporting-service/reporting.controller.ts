@@ -123,7 +123,9 @@ export class ReportingController {
     return await this.reportingService.getCustomerAnalytics(req.scopedOrganizationId ?? orgId);
   }
 
+  /** El archivo trae el correo de cada comprador: el gerente de recinto no lo descarga (Adam, 25-12-2026). */
   @Get('export/sales/:organizationId')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
   @UseGuards(OrgAccessGuard)
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @ApiOperation({

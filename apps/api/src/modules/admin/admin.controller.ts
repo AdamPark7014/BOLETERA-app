@@ -195,8 +195,9 @@ export class AdminController {
     return this.admin.cancelOrderForOrg(scopeOf(req), id, reason, req.user.sub, req.user.role);
   }
 
+  /** Finanzas las lee; pasarlas a proceso y completarlas sigue siendo del administrador (Adam, 25-12-2026). */
   @Get('payouts')
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE')
   payouts(@Request() req: { user: { organizationId?: string } }) {
     return this.admin.listPayouts(scopeOf(req));
   }
@@ -282,8 +283,9 @@ export class AdminController {
     return this.admin.updateSiteContent(scopeOf(req), body.siteContent);
   }
 
+  /** Totales por canal, sin compradores: también para Finanzas y el gerente de recinto (Adam, 25-12-2026). */
   @Get('reports/sales')
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE', 'VENUE_MANAGER')
   sales(
     @Request() req: { user: { organizationId?: string } },
     @Query('from') from?: string,
@@ -297,7 +299,7 @@ export class AdminController {
    * los días es ese total. `?days=7|30|90` (30 por omisión) o `?from=&to=` como en `reports/sales` (máximo 92 días).
    */
   @Get('reports/sales-daily')
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE', 'VENUE_MANAGER')
   @ApiOperation({ summary: 'Venta por día (hora de México): neto y órdenes, con días en cero' })
   salesDaily(
     @Request() req: { user: { organizationId?: string } },

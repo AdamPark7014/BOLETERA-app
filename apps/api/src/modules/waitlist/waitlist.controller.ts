@@ -32,14 +32,15 @@ export class WaitlistController {
   // Auditoría 19-12-2026: sin esto se leían colas (correo, teléfono, enlace de
   // reclamo) y se mandaban correos en eventos de otra organización.
   @UseGuards(JwtAuthGuard, RolesGuard, EventOrgAccessGuard)
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
+  // El gerente de recinto no ve compradores (Adam, 25-12-2026); los totales los tiene en `stats`.
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
   listEvent(@Param('eventId') eventId: string, @Query('status') status?: string) {
     return this.waitlist.listByEvent(eventId, status);
   }
 
   @Get('organization/:orgId')
   @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
   listOrg(@Param('orgId') orgId: string) {
     return this.waitlist.listByOrganization(orgId);
   }

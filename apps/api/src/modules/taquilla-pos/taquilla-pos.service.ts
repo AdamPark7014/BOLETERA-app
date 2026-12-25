@@ -945,7 +945,9 @@ export class TaquillaPosService {
     orderId: string,
     data: { email?: string; name?: string; phone?: string },
     organizationId?: string,
-    actorId?: string
+    actorId?: string,
+    /** Con valor, solo se toca la venta que cobró esa persona; otra contesta igual que una que no existe. */
+    soloDeCajero?: string
   ) {
     const email = String(data?.email ?? '')
       .trim()
@@ -969,12 +971,16 @@ export class TaquillaPosService {
         organizationId: true,
         status: true,
         channel: true,
+        cashierId: true,
         buyerEmail: true,
         buyerName: true,
         buyerPhone: true,
       },
     });
     if (!order || (organizationId && order.organizationId !== organizationId)) {
+      throw new BadRequestException('Order not found');
+    }
+    if (soloDeCajero && order.cashierId !== soloDeCajero) {
       throw new BadRequestException('Order not found');
     }
     if (order.channel !== SalesChannel.TAQUILLA && order.channel !== SalesChannel.COURTESY) {
