@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 17:36 (México) · claude-code (módulos por perfil) · Todo dentro de su app: legales, créditos y borrar cuenta (en main, sin publicar)
+
+- **Apps (`1af874cf`):** términos y privacidad se abren en una pantalla propia (`PaginaLegalActivity.kt`, `PaginaLegalView.swift`), limitada a esas dos páginas de la tienda y sin su menú ni pie. El crédito de la foto abre una ficha con la fuente como texto (`V4Credito.kt`, `CreditoDeFoto`).
+- **Web (`f370cd6c`):** quien entra con Google, Apple o código borra su cuenta con un código al correo; antes se le mandaba a la app. Si tiene boletos futuros, el segundo paso pide otro código. Botón rojo con contraste corregido.
+- **Servidor (`119d242e`):** la orden abierta solo con el enlace ya no entrega correo ni teléfono del comprador; el nombre sigue.
+- **Panel (`f27b9db6`):** «Exportar» solo ADMIN y SUPER_ADMIN; Egresos solo con `safety.view`.
+- **Recorrido (`42e76be4`):** la corrida de capturas de Android incluye gerente y finanzas, con cuentas de prueba de la CI.
+- **Verificado:** Android compila y pasa sus pruebas; tienda 279 de 279, tipos y lint sin errores; borrar cuenta visto en 1440 y 390 con un servidor simulado (no contra el API); las páginas legales sin menú, en 390 y 820 en navegador. Promotor recorrido en Android: 15 capturas bien. Finanzas se cortó porque el emulador de GitHub dejó de contestar; se repite en la corrida 51864674145.
+- **Pendiente:** compilación de iPhone 51864616840; ver las pantallas legales en un teléfono; los textos legales dicen «Documento en preparación» y faltan datos de Adam (razón social, domicilio, contacto, plazos de reembolso); diseños de las pantallas que faltan en las apps; capataz antes de publicar.
+- **Paridad:** Web hecho, API hecho, Android hecho, iPhone escrito y en compilación.
+
 ## 2026-12-25 23:35 UTC — Pruebas estables y nota de la próxima publicación (claude-code)
 
 - `9de49633`: `centumpay.test` fallaba a ratos porque dos `tsc` escribían `packages/payments/dist` a la vez (el build que pide la API y el de la propia prueba). Las pruebas de `payments` y `shared` ya no compilan; en `turbo.json` cada una espera su build. Correr esas pruebas sueltas ahora pide `build` antes (o `pnpm exec turbo run test`).
