@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { AbrirArriba } from '@/app/events/[slug]/AbrirArriba';
 import { fuentesInicio } from '@/components/inicio/fuentes';
 import { Hojas } from './Hojas';
 import { Sprite } from './iconos';
@@ -14,6 +15,8 @@ export function RaizGrande({
   return (
     <div className={`btg con-tabbar ${fuentesInicio}`} data-pagina={pagina}>
       <Hojas />
+      {/* Sin esto, al tocar un enlace a media página, artista y recinto abrían a media página. */}
+      <AbrirArriba />
       <Sprite />
       {children}
     </div>
