@@ -199,6 +199,7 @@ export function EventStage({
             categoria={category ?? undefined}
             onVolver={() => cambiarPaso('ficha')}
             pantalla={pantalla}
+            grande={Boolean(grande)}
             vistaEjemplo={
               ejemplo?.asiento ? { src: ejemplo.asiento, alt: ejemplo.asientoAlt } : null
             }

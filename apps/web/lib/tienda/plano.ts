@@ -18,6 +18,28 @@ export function tonosDelPlano(
   return new Map(ofertas.map((o) => [o.id, unico]));
 }
 
+/**
+ * Tienda en grande (va en negro y dorado): tonos apagados que se distinguen entre sí, del gris de «ocupado» y del
+ * dorado de lo elegido. Del precio más alto al más bajo; mismo precio, mismo color.
+ */
+export const SOBRIOS = [
+  '#D2DEF2', // perla azulada: ni se confunde con el gris de lo vendido ni, bajo luces cálidas, con el dorado elegido
+  '#B79CC9', // malva
+  '#8FA9D6', // azul niebla
+  '#79B3A8', // jade
+  '#C68C94', // rosa viejo
+  '#9DAA7C', // oliva
+  '#8A86BF', // índigo
+  '#A98F86', // topo
+];
+
+export function tonosSobrios(ofertas: readonly OfertaDelPlano[]): Map<string, string> {
+  const escalones = [...new Set(ofertas.map(precioDe))].sort((a, b) => b - a);
+  return new Map(
+    ofertas.map((o) => [o.id, SOBRIOS[escalones.indexOf(precioDe(o)) % SOBRIOS.length]!])
+  );
+}
+
 export type PrecioDeColor = { precio: number; color: string };
 
 /** La leyenda: un renglón por precio, del más caro al más barato, con el color que lleva en el plano. */

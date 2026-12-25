@@ -294,6 +294,24 @@ export interface Venue3DViewerProps {
    * negro). Quien lo use vuelve al plano y avisa.
    */
   onSinMemoria?: () => void;
+  /** Los rótulos de zona se posan sobre una butaca de su zona (en graderíos curvos el promedio cae en la de enfrente). */
+  etiquetasSobreButacas?: boolean;
+  /** Avisa una vez, cuando la escena ya pintó sus primeros cuadros: quien lo use puede tapar la espera y quitarla. */
+  onListo?: () => void;
+}
+
+/** Va después de la escena, dentro del lienzo: si algo de la escena suspende, también espera. */
+function AvisaListo({ onListo }: { onListo: () => void }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const cuadros = useRef(0);
+  useEffect(() => invalidate(), [invalidate]);
+  useFrame(() => {
+    if (cuadros.current > 2) return;
+    cuadros.current += 1;
+    if (cuadros.current > 2) onListo();
+    else invalidate();
+  });
+  return null;
 }
 
 /** Fracción de las butacas libres que lleva público de ejemplo cuando toca sala llena. */
@@ -1252,8 +1270,10 @@ function Scene({
   publicoModo = 'vendidos',
   onEjemplo,
   etiquetasZona = true,
+  etiquetasSobreButacas = false,
   capaDirecta = false,
 }: {
+  etiquetasSobreButacas?: boolean;
   /** El mapa de colores de la capa ya viene hecho para la sala a oscuras (Precio por zona, Ocupación): no se vuelve a «aclarar». */
   capaDirecta?: boolean;
   realista?: boolean;
@@ -1952,7 +1972,13 @@ function Scene({
             protegido={zonaEscenario}
           />
         ) : (
-          <SectionNameLabels seats={seats} seatSize={seatSize} />
+          <SectionNameLabels
+            seats={seats}
+            seatSize={seatSize}
+            sobreButacas={etiquetasSobreButacas}
+            focoX={stagePose?.x}
+            focoZ={stagePose?.z}
+          />
         )
       ) : null}
       {hacesPista ? <HacesPista {...hacesPista} metro={metro} /> : null}
@@ -2162,6 +2188,8 @@ export function Venue3DViewer({
   onVistaEjemplo,
   etiquetasZona = true,
   onSinMemoria,
+  onListo,
+  etiquetasSobreButacas,
 }: Venue3DViewerProps) {
   // El ligero manda: sin el dibujo realista (que cuesta más) ni sus efectos.
   const realista = realistaProp && !ligero;
@@ -2877,7 +2905,9 @@ export function Venue3DViewer({
             publicoModo={publicoModo}
             onEjemplo={setVistaEjemplo}
             etiquetasZona={etiquetasZona}
+            etiquetasSobreButacas={etiquetasSobreButacas}
           />
+          {onListo ? <AvisaListo onListo={onListo} /> : null}
         </Canvas>
 
         {/* Es un <div>: la página de las apps esconde los <span> del visor sin «chrome». */}

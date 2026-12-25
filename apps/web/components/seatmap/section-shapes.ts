@@ -25,6 +25,8 @@ export type SectionShape = {
   seatCount: number;
   /** Índices dentro del array plano de butacas (para contar sin buscar por id). */
   seatIndexes: number[];
+  /** Tienda en grande: la mancha sigue las filas (una línea por tramo, de este ancho) y no se encima con la vecina. */
+  bandas?: { lineas: [number, number][][]; ancho: number };
 };
 
 type SectionInput = {
@@ -83,10 +85,68 @@ function inflate(
   });
 }
 
+/**
+ * Las filas de una zona como líneas. El casco convexo de un graderío curvo tapa las butacas de la zona de enfrente;
+ * trazar cada fila con grosor deja cada butaca dentro de la banda de su zona y el pasillo entre zonas a la vista.
+ */
+export function bandasDeFilas(
+  seats: readonly RenderSeat[],
+  seatPitch: number
+): { lineas: [number, number][][]; ancho: number } {
+  const filas = new Map<string, RenderSeat[]>();
+  for (const s of seats) {
+    const fila = filas.get(s.row ?? '');
+    if (fila) fila.push(s);
+    else filas.set(s.row ?? '', [s]);
+  }
+
+  // Separación real entre filas: de una muestra de butacas, la más cercana de otra fila.
+  const distancias: number[] = [];
+  const paso = Math.max(1, Math.floor(seats.length / 60));
+  for (let i = 0; i < seats.length; i += paso) {
+    const a = seats[i]!;
+    let cerca = Infinity;
+    for (const b of seats) {
+      if (b.row === a.row) continue;
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < cerca) cerca = d;
+    }
+    if (cerca <= seatPitch * 1.8) distancias.push(cerca);
+  }
+  distancias.sort((a, b) => a - b);
+  const entreFilas = distancias[Math.floor(distancias.length / 2)] ?? 0;
+  const ancho = Math.max(seatPitch * 1.25, entreFilas * 1.12);
+
+  const lineas: [number, number][][] = [];
+  for (const fila of filas.values()) {
+    // Orden a lo largo de la fila: proyectada sobre la recta entre sus dos butacas más separadas.
+    const lejos = (de: RenderSeat) =>
+      fila.reduce((m, s) =>
+        Math.hypot(s.x - de.x, s.y - de.y) > Math.hypot(m.x - de.x, m.y - de.y) ? s : m
+      );
+    const a = lejos(fila[0]!);
+    const b = lejos(a);
+    const orden = [...fila].sort((p, q) => (p.x - q.x) * (b.x - a.x) + (p.y - q.y) * (b.y - a.y));
+    let tramo: [number, number][] = [];
+    for (const s of orden) {
+      const previa = tramo[tramo.length - 1];
+      // Un hueco mayor que un pasillo corta la línea: son bloques distintos.
+      if (previa && Math.hypot(s.x - previa[0], s.y - previa[1]) > seatPitch * 2.6) {
+        lineas.push(tramo);
+        tramo = [];
+      }
+      tramo.push([s.x, s.y]);
+    }
+    if (tramo.length) lineas.push(tramo);
+  }
+  return { lineas, ancho };
+}
+
 export function buildSectionShapes(
   sections: readonly SectionInput[],
   seats: readonly RenderSeat[],
-  seatPitch: number
+  seatPitch: number,
+  porFilas = false
 ): SectionShape[] {
   const indexesBySection = new Map<string, number[]>();
   for (let i = 0; i < seats.length; i++) {
@@ -127,9 +187,28 @@ export function buildSectionShapes(
     }
     if (!Number.isFinite(minX)) continue;
 
-    const centroid: [number, number] = indexes.length
+    let centroid: [number, number] = indexes.length
       ? [sumX / indexes.length, sumY / indexes.length]
       : [(minX + maxX) / 2, (minY + maxY) / 2];
+
+    const bandas =
+      porFilas && indexes.length && authored.length < 3
+        ? bandasDeFilas(
+            indexes.map((i) => seats[i]!),
+            seatPitch
+          )
+        : undefined;
+    if (bandas) {
+      // El rótulo va sobre una butaca de la zona: el promedio de un graderío curvo cae en la zona de enfrente.
+      const [cx, cy] = centroid;
+      const medio = indexes.reduce((m, i) =>
+        Math.hypot(seats[i]!.x - cx, seats[i]!.y - cy) <
+        Math.hypot(seats[m]!.x - cx, seats[m]!.y - cy)
+          ? i
+          : m
+      );
+      centroid = [seats[medio]!.x, seats[medio]!.y];
+    }
 
     const polygon =
       authored.length >= 3 ? authored : inflate(convexHull(pts), centroid, seatPitch * 0.7);
@@ -152,6 +231,7 @@ export function buildSectionShapes(
       },
       seatCount: indexes.length,
       seatIndexes: indexes,
+      bandas,
     });
   }
   return shapes;

@@ -167,6 +167,40 @@ export function drawSectionLayer(
   for (const paint of paints) {
     const pts = paint.shape.points;
     if (pts.length < 3) continue;
+    const bandas = paint.shape.bandas;
+    if (bandas) {
+      const trazo = new Path2D();
+      for (const linea of bandas.lineas) {
+        const [x0, y0] = linea[0]!;
+        trazo.moveTo(x0 * scale + tx, y0 * scale + ty);
+        if (linea.length === 1) trazo.lineTo(x0 * scale + tx + 0.01, y0 * scale + ty);
+        for (let i = 1; i < linea.length; i++) {
+          trazo.lineTo(linea[i]![0] * scale + tx, linea[i]![1] * scale + ty);
+        }
+      }
+      const grueso = bandas.ancho * scale;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Zona elegida: un filo claro alrededor de la banda.
+      if (paint.outline !== '#000000' && !opts.faded) {
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = paint.outline;
+        ctx.lineWidth = grueso + 3;
+        ctx.stroke(trazo);
+      }
+      ctx.globalAlpha = paint.dimmed ? baseAlpha * dimFactor : baseAlpha;
+      ctx.strokeStyle = paint.fill;
+      ctx.lineWidth = grueso;
+      ctx.stroke(trazo);
+      const trama = paint.hatched && !opts.faded ? getHatch(ctx) : null;
+      if (trama) {
+        ctx.strokeStyle = trama;
+        ctx.stroke(trazo);
+      }
+      ctx.restore();
+      continue;
+    }
     ctx.beginPath();
     ctx.moveTo(pts[0][0] * scale + tx, pts[0][1] * scale + ty);
     for (let i = 1; i < pts.length; i++) {
@@ -318,6 +352,8 @@ export type SeatLayerInput = {
   showLabels: boolean;
   /** Letra de cada fila, en sus dos extremos (nunca un número sobre cada butaca). */
   rowEnds?: readonly RowEnd[];
+  /** Color del aro de la butaca elegida; con él lleva además una palomita. Sin él, aro blanco. */
+  aro?: string;
 };
 
 /** Punto, fuera de la fila, donde va su letra. */
@@ -429,6 +465,7 @@ export function drawSeatLayer(
   const soldMarks = new Path2D();
   const restrictedMarks = new Path2D();
   const selectedRings = new Path2D();
+  const palomitas = new Path2D();
   const accessibleRings = new Path2D();
 
   // Las marcas de forma (aspa, diagonal, anillo) sólo son legibles a partir de
@@ -472,6 +509,11 @@ export function drawSeatLayer(
     } else if (status === 'selected') {
       selectedRings.moveTo(sx + hw + 2.5, sy);
       selectedRings.arc(sx, sy, hw + 2.5, 0, Math.PI * 2);
+      if (input.aro && seatPx >= 14) {
+        palomitas.moveTo(sx - hw * 0.42, sy + hh * 0.02);
+        palomitas.lineTo(sx - hw * 0.1, sy + hh * 0.34);
+        palomitas.lineTo(sx + hw * 0.46, sy - hh * 0.3);
+      }
     }
     if (seat.restricted && status !== 'sold') {
       restrictedMarks.moveTo(sx - hw * 0.5, sy + hh * 0.75);
@@ -498,9 +540,12 @@ export function drawSeatLayer(
     ctx.strokeStyle = 'rgba(9,9,11,0.88)';
     ctx.lineWidth = 5;
     ctx.stroke(selectedRings);
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = input.aro ?? '#FFFFFF';
+    ctx.lineWidth = input.aro ? 3 : 2;
     ctx.stroke(selectedRings);
+    ctx.strokeStyle = '#1A1205';
+    ctx.lineWidth = Math.max(2, seatPx * 0.1);
+    ctx.stroke(palomitas);
     ctx.strokeStyle = 'rgba(255,255,255,0.9)';
     ctx.lineWidth = 1.2;
     ctx.stroke(accessibleRings);

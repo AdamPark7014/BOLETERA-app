@@ -251,6 +251,85 @@
   color: rgb(255 255 255 / 78%);
 }
 
+// El 3D tarda unos segundos en pintar: mientras, detrás queda el plano atenuado y arriba el avance.
+.escena[data-cargando-3d] {
+  min-height: 400px;
+
+  > :first-child {
+    opacity: 0.38;
+    filter: saturate(0.55);
+    pointer-events: none;
+  }
+}
+
+.visorEspera {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.visor > * {
+  height: 100%;
+}
+
+.avance3d {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: rgb(12 12 14 / 86%);
+  color: #f4f2ee;
+  font-size: 15px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+// Va dentro de `.escena`, que en la sala estira a sus hijos: el aviso mide lo suyo.
+.escena > .avance3d[role='status'] {
+  height: auto;
+}
+
+.barra3d {
+  width: 180px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(220 184 108 / 24%);
+  overflow: hidden;
+
+  &::after {
+    content: '';
+    display: block;
+    height: 100%;
+    background: #dcb86c;
+    transform-origin: left;
+    animation: avance-3d 3s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  }
+}
+
+@keyframes avance-3d {
+  from {
+    transform: scaleX(0.05);
+  }
+
+  to {
+    transform: scaleX(0.92);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barra3d::after {
+    animation: none;
+    transform: scaleX(0.6);
+  }
+}
+
 .zonaHero {
   display: grid;
   gap: 12px;
@@ -1313,6 +1392,75 @@ button.vistaVacia {
     }
   }
 
+  // Tienda en grande.
+  > .escena[data-vista='plano'][data-grande] {
+    // Los filtros de nivel respiran desde la orilla y el activo va en el dorado de la tienda.
+    :global([class*='__sections']) {
+      padding-inline: 12px;
+      scroll-padding-inline: 12px;
+    }
+
+    :global([class*='__secActive']) {
+      background: #dcb86c;
+      border-color: #dcb86c;
+      color: #1a1205;
+
+      :global(em) {
+        color: #4a3a12;
+      }
+    }
+
+    // Barra de controles con fondo propio, encima del lienzo y sin tapar butacas: «Elegir por lista» a la
+    // izquierda (abajo la tapaba la barra de compra) y acercar, alejar y más herramientas a la derecha.
+    :global([class*='__viewport']) {
+      order: 1;
+    }
+
+    :global([class*='__floatStack']) {
+      flex-direction: row;
+      // El hueco de la columna (8 px), el margen y el relleno de la barra: a la altura de «Elegir por lista».
+      top: 19px;
+      right: 10px;
+    }
+
+    :global([class*='__listPicker']) {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      align-self: stretch;
+      min-height: 58px;
+      margin: 4px 0 0;
+      padding: 6px 12px;
+      border-block: 1px solid rgb(255 255 255 / 10%);
+      background: #0e0e12;
+
+      > :not(summary) {
+        align-self: stretch;
+      }
+
+      // Botón también en escritorio: como texto suelto parecía un rótulo.
+      > summary {
+        padding: 0 16px;
+        border: 1px solid rgb(255 255 255 / 16%);
+        border-radius: 999px;
+        color: #f2efe8;
+        font-weight: 600;
+      }
+
+      &[open] {
+        max-height: 60%;
+        overflow: auto;
+
+        // La lista abierta empieza debajo de los botones de la derecha.
+        > summary {
+          margin-bottom: 8px;
+        }
+      }
+    }
+  }
+
   > .escena {
     height: 100%;
     min-height: 0;
@@ -1878,4 +2026,15 @@ button.inmCtl,
 
 .inmMejor {
   white-space: nowrap;
+}
+
+// Tienda en grande: el mismo dorado en la vista 3D y en el botón principal del selector.
+.escena[data-vista='3d'][data-grande] {
+  --gold: #dcb86c;
+  --focus: #dcb86c;
+}
+
+:global(html[data-tienda='grande']) .selCta:not(:disabled) {
+  background: linear-gradient(180deg, #f8e3aa 0%, #dcb86c 46%, #b88b3b 100%);
+  color: #1a1205;
 }

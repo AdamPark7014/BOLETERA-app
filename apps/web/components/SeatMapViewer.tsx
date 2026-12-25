@@ -95,6 +95,13 @@ const SECTION_FIT_SEAT_PX = 20;
 /** Radio de toque en px CSS: 12 de radio = objetivo de 24×24. */
 const TOUCH_RADIUS_PX = 12;
 /**
+ * Tienda en grande, con dedo: cada butaca acercada ofrece 44 px sin encimarse (paso ≈ 46 px). Se elige desde un paso de
+ * ~40 px; más lejos, tocar acerca.
+ */
+const DEDO = { maxima: 40, elegir: 34.4, acercar: 39.6, radio: 22 };
+/** Dorado de la butaca elegida en la tienda en grande: se distingue del champaña de las libres por el aro y la palomita. */
+const ELEGIDA_GRANDE = '#E9B949';
+/**
  * El heat de vista raycastea butaca a butaca: por encima de esto bloquea el
  * hilo principal durante segundos. Se deshabilita en recintos grandes.
  */
@@ -165,6 +172,7 @@ export function SeatMapViewer({
   conflictSeatIds,
   resyncToken = 0,
   compact = false,
+  grande = false,
   vistaPrevia = false,
   onAbrir,
   tones: tonesProp,
@@ -203,6 +211,8 @@ export function SeatMapViewer({
    * la zona se elige en la lista de opciones de al lado.
    */
   compact?: boolean;
+  /** Tienda «en grande»: 44 px de dedo al acercar y la butaca elegida en dorado. */
+  grande?: boolean;
   /** Mini plano de la ficha: sin la lista de respaldo; tocarlo lleva a elegir lugares. */
   vistaPrevia?: boolean;
   /** Solo en vista previa: el plano es un acceso, cualquier toque (o Enter) lleva a elegir lugares. */
@@ -326,8 +336,8 @@ export function SeatMapViewer({
   );
   const grid: SeatGrid = useMemo(() => buildSeatGrid(seats, bounds), [seats, bounds]);
   const sectionShapes = useMemo(
-    () => buildSectionShapes(map.sections, seats, seatPitch),
-    [map.sections, seats, seatPitch]
+    () => buildSectionShapes(map.sections, seats, seatPitch, grande),
+    [map.sections, seats, seatPitch, grande]
   );
 
   const stage = useMemo(() => {
@@ -375,8 +385,19 @@ export function SeatMapViewer({
     // Vista previa (ficha del evento): sin controles encima, el plano llena todo el recuadro.
     if (vistaPrevia) return { x: 8, top: 8, bottom: 8 };
     const w = gestures.containerRef.current?.clientWidth ?? 800;
+    // Tienda en grande: los controles van en su propia barra, fuera del lienzo.
+    if (grande) return w < 520 ? { x: 4, top: 8, bottom: 8 } : { x: 20, top: 20, bottom: 20 };
     // En el teléfono los controles van en fila arriba: el plano se encuadra debajo de ellos.
     return w < 520 ? { x: 10, top: 60, bottom: 24 } : { x: 20, top: 20, bottom: 20 };
+  };
+  /** Tienda en grande, teléfono: a lo ancho y, si aun así queda chico, hasta 1.25 veces (las puntas se arrastran). */
+  const encuadre = () => {
+    const el = gestures.containerRef.current;
+    if (!grande || vistaPrevia || !el || el.clientWidth >= 520) return fitBounds;
+    const alto = (fitBounds.height * el.clientWidth) / fitBounds.width;
+    const veces = Math.min(1.25, Math.max(1, (el.clientHeight * 0.55) / alto));
+    const width = fitBounds.width / veces;
+    return { ...fitBounds, minX: fitBounds.minX + (fitBounds.width - width) / 2, width };
   };
   /** Mientras el usuario no mueva el mapa, se reencuadra al cambiar el tamaño. */
   const autoFitRef = useRef(true);
@@ -558,7 +579,7 @@ export function SeatMapViewer({
       const seat = seats[index];
       // Regla de Adam (14-12-2026, «era al revés, grises ocupados, color libres»): libre con el color de su zona,
       // ocupado en gris. Blanco solo en «Tu selección».
-      if (status === 'selected') return '#FFFFFF';
+      if (status === 'selected') return grande ? ELEGIDA_GRANDE : '#FFFFFF';
       if (dimmed) return dimTone.get(seat.sectionId) ?? '#141416';
       if (status === 'unknown') return (pendiente && dimTone.get(seat.sectionId)) || '#1C1C1F';
       if (status === 'blocked') return '#2A2A2E';
@@ -572,7 +593,7 @@ export function SeatMapViewer({
       }
       return zoneTone(seat.sectionId);
     },
-    [seats, zoneTone, heatMode, sightlineBySeat, colorMode, dimTone, pendiente]
+    [seats, zoneTone, heatMode, sightlineBySeat, colorMode, dimTone, pendiente, grande]
   );
 
   /**
@@ -739,6 +760,7 @@ export function SeatMapViewer({
     vistaPrevia,
     compact,
     paintKey,
+    aro: grande ? '#F6DFA4' : undefined,
   });
   drawRef.current = {
     rowEnds,
@@ -755,6 +777,7 @@ export function SeatMapViewer({
     vistaPrevia,
     compact,
     paintKey,
+    aro: grande ? '#F6DFA4' : undefined,
   };
 
   const gesturesRef = useRef<{ requestFrame: () => void } | null>(null);
@@ -822,6 +845,7 @@ export function SeatMapViewer({
       accessibleOnly: st.accessibleOnly,
       showLabels: seatPx >= ROW_LABEL_SEAT_PX,
       rowEnds: st.rowEnds,
+      aro: st.aro,
     });
     // El latido del conflicto necesita frames continuos mientras dura.
     if (conflictActive) gesturesRef.current?.requestFrame();
@@ -833,17 +857,27 @@ export function SeatMapViewer({
     return Math.max(fit * 0.5, 0.02);
   }, [fitBounds.width, fitBounds.height]);
 
+  const conDedoGrande = useMemo(
+    () =>
+      grande && typeof window !== 'undefined' && !window.matchMedia?.('(pointer: fine)').matches,
+    [grande]
+  );
+
   const maxScale = useMemo(() => {
     // Tope por tamaño de butaca en pantalla, no por una escala fija: así el
     // acercamiento máximo se ve igual en un teatro o en un estadio.
-    return Math.max(minScale * 1.5, MAX_SEAT_PX / (seatPitch * 0.86));
-  }, [seatPitch, minScale]);
+    const tope = conDedoGrande ? DEDO.maxima : MAX_SEAT_PX;
+    return Math.max(minScale * 1.5, tope / (seatPitch * 0.86));
+  }, [seatPitch, minScale, conDedoGrande]);
 
   /** Umbral de selección según el puntero: ratón preciso o dedo. */
   const selectSeatPx = useMemo(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return SELECT_SEAT_PX;
-    return window.matchMedia('(pointer: fine)').matches ? SELECT_SEAT_PX_FINE : SELECT_SEAT_PX;
-  }, []);
+    if (window.matchMedia('(pointer: fine)').matches) return SELECT_SEAT_PX_FINE;
+    return grande ? DEDO.elegir : SELECT_SEAT_PX;
+  }, [grande]);
+  /** Tamaño de butaca al que acerca el toque sobre una zona. */
+  const acercarSeatPx = conDedoGrande ? DEDO.acercar : selectSeatPx + 4;
 
   /**
    * Los handlers necesitan `gestures` y `gestures` necesita los handlers.
@@ -891,7 +925,7 @@ export function SeatMapViewer({
       setSectionFilter(id);
       if (id === 'ALL') {
         autoFitRef.current = true;
-        gestures.fitRect(fitBounds, fitPadding(), true);
+        gestures.fitRect(encuadre(), fitPadding(), true);
         return;
       }
       autoFitRef.current = false;
@@ -976,7 +1010,8 @@ export function SeatMapViewer({
       if (seatPx >= selectSeatPx) {
         // Radio de toque mayor que el radio dibujado: el objetivo real son
         // 24×24 px aunque la butaca se pinte más pequeña.
-        const radius = Math.max(seatPx / 2, TOUCH_RADIUS_PX) / view.scale;
+        const radius =
+          Math.max(seatPx / 2, conDedoGrande ? DEDO.radio : TOUCH_RADIUS_PX) / view.scale;
         const idx = findNearestSeat(grid, seats, world.x, world.y, radius, (i) => !dimmedAt(i));
         if (idx >= 0) {
           setFocusedIndex(idx);
@@ -991,18 +1026,24 @@ export function SeatMapViewer({
 
       // Demasiado alejado para un objetivo táctil honesto (24×24 px): el toque
       // NAVEGA en vez de seleccionar. Para elegir sin acercarse está la lista.
-      const hit = sectionShapes.find((s) => pointInPolygon(world.x, world.y, s.points));
+      // Con bandas por fila, la zona tocada es la de la butaca que quede bajo el dedo.
+      const banda = sectionShapes.find((s) => s.bandas)?.bandas?.ancho;
+      const bajo = banda ? findNearestSeat(grid, seats, world.x, world.y, banda / 2) : -1;
+      const hit =
+        bajo >= 0
+          ? sectionShapes.find((s) => s.id === seats[bajo]!.sectionId)
+          : sectionShapes.find((s) => pointInPolygon(world.x, world.y, s.points));
       if (hit && sectionFilter === hit.id) {
         // La zona ya está encuadrada y sus butacas aún son chicas para tocarlas: el segundo toque acerca
         // justo ahí. Antes volvía a encuadrar la zona y nunca se llegaba a poder elegir.
-        gestures.centerOn(world.x, world.y, (selectSeatPx + 4) / (seatPitch * 0.86), true);
+        gestures.centerOn(world.x, world.y, acercarSeatPx / (seatPitch * 0.86), true);
         setStatusMessage(`Zona ${hit.name}. Toca una butaca para elegirla.`);
       } else if (hit && window.matchMedia('(pointer: coarse)').matches) {
         // En el teléfono, el primer toque en una zona ya acerca justo donde se tocó, al tamaño en que las butacas
         // se pueden elegir: elegir asiento pasa de tres toques a dos (auditoría de procesos, 20-12-2026).
         autoFitRef.current = false;
         setSectionFilter(hit.id);
-        gestures.centerOn(world.x, world.y, (selectSeatPx + 4) / (seatPitch * 0.86), true);
+        gestures.centerOn(world.x, world.y, acercarSeatPx / (seatPitch * 0.86), true);
         setStatusMessage(`Zona ${hit.name}. Toca una butaca para elegirla.`);
       } else if (hit) {
         selectSection(hit.id);
@@ -1022,6 +1063,8 @@ export function SeatMapViewer({
       gestures,
       onPickGaZone,
       selectSeatPx,
+      acercarSeatPx,
+      conDedoGrande,
       sectionFilter,
       vistaPrevia,
       onAbrir,
@@ -1048,7 +1091,7 @@ export function SeatMapViewer({
       }
       sectionSigRef.current = '';
       if (!ready || autoFitRef.current) {
-        gestures.fitRect(fitBounds, fitPadding(), false);
+        gestures.fitRect(encuadre(), fitPadding(), false);
         if (!ready) setReady(true);
       }
       gestures.requestFrame();
@@ -1140,7 +1183,7 @@ export function SeatMapViewer({
           return;
         case '0':
           autoFitRef.current = true;
-          gestures.fitRect(fitBounds, fitPadding(), true);
+          gestures.fitRect(encuadre(), fitPadding(), true);
           return;
         default:
           return;
@@ -1160,13 +1203,13 @@ export function SeatMapViewer({
       if (!seat) return;
       const targetScale = Math.max(
         gestures.viewRef.current.scale,
-        (selectSeatPx + 4) / (seatPitch * 0.86)
+        acercarSeatPx / (seatPitch * 0.86)
       );
       gestures.centerOn(seat.x, seat.y, Math.min(targetScale, maxScale), true);
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [seats, seatPitch, maxScale, selectSeatPx]
+    [seats, seatPitch, maxScale, selectSeatPx, acercarSeatPx]
   );
 
   // ---------------------------------------------------------------------------
@@ -1341,7 +1384,7 @@ export function SeatMapViewer({
               type="button"
               onClick={() => {
                 autoFitRef.current = true;
-                gestures.fitRect(fitBounds, fitPadding(), true);
+                gestures.fitRect(encuadre(), fitPadding(), true);
               }}
               aria-label="Ajustar al recinto"
             >
@@ -1548,7 +1591,7 @@ export function SeatMapViewer({
                     role="menuitem"
                     onClick={() => {
                       autoFitRef.current = true;
-                      gestures.fitRect(fitBounds, fitPadding(), true);
+                      gestures.fitRect(encuadre(), fitPadding(), true);
                       setToolsOpen(false);
                     }}
                   >

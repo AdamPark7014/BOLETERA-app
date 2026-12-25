@@ -26,6 +26,46 @@ const _p = new THREE.Vector3();
 
 const centre = (name: string) => (/\s[·|–-]\s(Centro|Central)$/i.test(name) ? 1 : 0);
 
+type Punto = readonly [number, number, number];
+
+/**
+ * Sitios para el rótulo sobre butacas de SU zona, en la fila de en medio: el centro primero y, si ahí choca con
+ * otro, hacia los lados. Nunca se corre en pantalla: en una franja angosta caería sobre la zona vecina.
+ */
+function sitiosDeZona(
+  suyas: LaidOutSeat[],
+  cx: number,
+  cz: number,
+  focoX: number | undefined,
+  focoZ: number | undefined
+): LaidOutSeat[] {
+  const cercana = (x: number, z: number) => {
+    let mejor = suyas[0]!;
+    let corta = Infinity;
+    for (const s of suyas) {
+      const d = Math.hypot(s.px - x, s.pz - z);
+      if (d < corta) [mejor, corta] = [s, d];
+    }
+    return mejor;
+  };
+  if (focoX == null || focoZ == null) return [cercana(cx, cz)];
+  // En un graderío curvo la fila de en medio es la distancia media al escenario, no el promedio de las butacas.
+  const radio =
+    suyas.reduce((m, s) => m + Math.hypot(s.px - focoX, s.pz - focoZ), 0) / suyas.length;
+  const rumbo = Math.atan2(cx - focoX, cz - focoZ);
+  const abre = suyas.reduce((m, s) => {
+    const d = Math.atan2(s.px - focoX, s.pz - focoZ) - rumbo;
+    return Math.max(m, Math.abs(Math.atan2(Math.sin(d), Math.cos(d))));
+  }, 0);
+  const sitios = [0, -0.45, 0.45, -0.8, 0.8].map((parte) =>
+    cercana(
+      focoX + Math.sin(rumbo + parte * abre) * radio,
+      focoZ + Math.cos(rumbo + parte * abre) * radio
+    )
+  );
+  return [...new Set(sitios)];
+}
+
 /** Rótulo pintado una vez en un lienzo: letra clara con contorno oscuro, nítida a 2x. */
 function labelTexture(text: string): { tex: THREE.CanvasTexture; aspect: number } {
   const H = 56;
@@ -63,10 +103,18 @@ export function SectionNameLabels({
   seats,
   seatSize = 0.3,
   max = 64,
+  sobreButacas = false,
+  focoX,
+  focoZ,
 }: {
   seats: LaidOutSeat[];
   seatSize?: number;
   max?: number;
+  /** El rótulo se posa sobre una butaca de su zona: el promedio de un graderío curvo cae sobre la de enfrente. */
+  sobreButacas?: boolean;
+  /** Hacia dónde mira la gradería (el escenario o la cancha): con él, el rótulo cae en la fila de en medio. */
+  focoX?: number;
+  focoZ?: number;
 }) {
   const labels = useMemo(() => {
     const acc = new Map<string, { x: number; z: number; y: number; n: number }>();
@@ -92,15 +140,21 @@ export function SectionNameLabels({
         .map(([name, a]) => [name, a, shortSectionName(name)] as const)
         .filter(([, , text]) => (seen.has(text) ? false : (seen.add(text), true)))
         .slice(0, max)
-        .map(([name, a, text]) => ({
-          key: name,
-          ...labelTexture(text),
-          x: a.x / a.n,
-          y: a.y + Math.max(0.25, seatSize * 3),
-          z: a.z / a.n,
-        }))
+        .map(([name, a, text]) => {
+          const alto = sobreButacas ? seatSize : Math.max(0.25, seatSize * 3);
+          let puntos: Punto[] = [[a.x / a.n, a.y + alto, a.z / a.n]];
+          if (sobreButacas) {
+            const suyas = seats.filter((s) => s.section === name && !s.decorative);
+            if (suyas.length) {
+              puntos = sitiosDeZona(suyas, a.x / a.n, a.z / a.n, focoX, focoZ).map(
+                (s) => [s.px, s.py + alto, s.pz] as const
+              );
+            }
+          }
+          return { key: name, ...labelTexture(text), puntos };
+        })
     );
-  }, [seats, max, seatSize]);
+  }, [seats, max, seatSize, sobreButacas, focoX, focoZ]);
 
   useEffect(() => () => labels.forEach((l) => l.tex.dispose()), [labels]);
 
@@ -130,26 +184,26 @@ export function SectionNameLabels({
     g.children.forEach((child, i) => {
       const l = labels[i];
       if (!l) return;
-      _p.set(l.x, l.y, l.z).project(camera);
-      if (_p.z > 1 || Math.abs(_p.x) > 1.05 || Math.abs(_p.y) > 1.05) {
-        child.visible = false;
-        return;
-      }
-      const cx = (_p.x * 0.5 + 0.5) * size.width;
-      const cy = (-_p.y * 0.5 + 0.5) * size.height;
       const hw = (px * l.aspect) / 2 + 4;
       const hh = px / 2 + 3;
-      for (let k = 0; k < placed.length; k += 4) {
-        if (
-          Math.abs(cx - placed[k]!) < hw + placed[k + 2]! &&
-          Math.abs(cy - placed[k + 1]!) < hh + placed[k + 3]!
-        ) {
-          child.visible = false;
-          return;
+      for (const punto of l.puntos) {
+        _p.set(...punto).project(camera);
+        if (_p.z > 1 || Math.abs(_p.x) > 1.05 || Math.abs(_p.y) > 1.05) continue;
+        const cx = (_p.x * 0.5 + 0.5) * size.width;
+        const cy = (-_p.y * 0.5 + 0.5) * size.height;
+        let choca = false;
+        for (let k = 0; k < placed.length && !choca; k += 4) {
+          choca =
+            Math.abs(cx - placed[k]!) < hw + placed[k + 2]! &&
+            Math.abs(cy - placed[k + 1]!) < hh + placed[k + 3]!;
         }
+        if (choca) continue;
+        child.position.set(...punto);
+        child.visible = true;
+        placed.push(cx, cy, hw, hh);
+        return;
       }
-      child.visible = true;
-      placed.push(cx, cy, hw, hh);
+      child.visible = false;
     });
   });
 
@@ -157,7 +211,7 @@ export function SectionNameLabels({
   return (
     <group ref={root}>
       {labels.map((l) => (
-        <sprite key={l.key} position={[l.x, l.y, l.z]} renderOrder={5}>
+        <sprite key={l.key} position={[...l.puntos[0]!]} renderOrder={5}>
           <spriteMaterial
             map={l.tex}
             sizeAttenuation={false}

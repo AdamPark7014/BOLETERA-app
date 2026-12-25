@@ -38,7 +38,7 @@ import {
 import { precioFinal } from '@/lib/tienda/ficha';
 import { useWaitingRoom } from '@/components/waiting-room/useWaitingRoom';
 import { CHAMPANA_ZONA, relleno } from '@/lib/tienda/tonos';
-import { leyendaDePrecios, tonosDelPlano } from '@/lib/tienda/plano';
+import { leyendaDePrecios, tonosDelPlano, tonosSobrios } from '@/lib/tienda/plano';
 import { unirConPunto } from '@/lib/tienda/separadores';
 import { horaCorta } from '@/lib/tienda/fechas';
 import {
@@ -152,6 +152,7 @@ export function EventPurchaseClient({
   onVolver,
   vistaEjemplo = null,
   pantalla,
+  grande = false,
 }: {
   eventId: string;
   eventTitle?: string;
@@ -183,6 +184,8 @@ export function EventPurchaseClient({
   vistaEjemplo?: { src: string; alt: string } | null;
   /** La pantalla grande del escenario 3D (arte del evento); sin ella queda apagada. */
   pantalla?: PantallaEscenario;
+  /** Tienda «en grande» (con `TIENDA_GRANDE`): el plano pulido. Sin esto, el de siempre. */
+  grande?: boolean;
 }) {
   const router = useRouter();
   const addToCart = useCartStore((s) => s.addItem);
@@ -200,8 +203,8 @@ export function EventPurchaseClient({
   }, [cartItems, eventId]);
   const orderedOffers = useMemo(() => sortOffersForDisplay(offers), [offers]);
   const tones = useMemo(
-    () => tonosDelPlano(orderedOffers, tono.h, tono.k),
-    [orderedOffers, tono.h, tono.k]
+    () => (grande ? tonosSobrios(orderedOffers) : tonosDelPlano(orderedOffers, tono.h, tono.k)),
+    [orderedOffers, tono.h, tono.k, grande]
   );
   // Recintos grandes: decenas de secciones del mismo nivel y precio se listan juntas.
   const offerGroups = useMemo(
@@ -355,6 +358,16 @@ export function EventPurchaseClient({
   }, []);
   const want3d = view3d || (buyMode === 'map' && selected.length > 0 && vistaAsiento);
 
+  // El visor avisa al pintar sus primeros cuadros. Si nunca avisa (GPU rara), a los 8 s se muestra igual.
+  const [visorListo, setVisorListo] = useState(false);
+  useEffect(() => {
+    if (!grande) return;
+    if (!view3d) setVisorListo(false);
+    if (!view3d || !Venue3DViewer) return;
+    const t = window.setTimeout(() => setVisorListo(true), 8000);
+    return () => window.clearTimeout(t);
+  }, [grande, view3d, Venue3DViewer]);
+
   useEffect(() => {
     if (!want3d || Venue3DViewer || viewer3dError) return;
     let cancelled = false;
@@ -412,11 +425,11 @@ export function EventPurchaseClient({
             points: sec.shape!.points,
             capacity,
             sold: Math.max(0, capacity - left),
-            color: sec.color,
+            color: (grande && offer && tones.get(offer.id)) || sec.color,
             levelId: sec.levelId,
           };
         }),
-    [normalized.sections, offers]
+    [normalized.sections, offers, grande, tones]
   );
 
   const seatsFor3d = useMemo(() => {
@@ -1125,66 +1138,99 @@ export function EventPurchaseClient({
     );
   };
 
+  // Mientras el 3D arma la escena se ve el plano, atenuado y con el avance: nunca un recuadro negro.
+  const esperando3d = grande && view3d && !visorListo;
+
+  // El plano y el visor se arman una vez: con la tienda en grande apagada se pintan como siempre.
+  const planoEl = conMapa ? (
+    <SeatMapViewer
+      grande={grande}
+      eventId={eventId}
+      mapData={normalized}
+      selected={selected}
+      offers={offers}
+      currency={currency}
+      focusZone={zonePick}
+      onToggle={pickSeat}
+      onClear={() => setSelected([])}
+      conflictSeatIds={conflictSeatIds}
+      resyncToken={resyncToken}
+      compact
+      tones={tones}
+      colorMode={colorMode}
+      abrirAccesibles={pedirAccesible}
+      onAbrirAccesiblesListo={accesibleListo}
+      onPickGaZone={(zone) => {
+        const offer = resolveOfferForSection(offers, zone.slug, zone.name);
+        if (offer) elegirZona(offer.zone);
+      }}
+    />
+  ) : null;
+  const visor3dEl =
+    conMapa && Venue3DViewer ? (
+      <Venue3DViewer
+        mode="orbit"
+        categoria={categoria}
+        realista={realista}
+        ligero={telefono}
+        onSinMemoria={sinMemoria3d}
+        onListo={grande ? () => setVisorListo(true) : undefined}
+        etiquetasSobreButacas={grande}
+        pantalla={pantalla}
+        height={inmAlto ?? (estrecho ? 400 : 560)}
+        currency={currency}
+        seats={seatsFor3d}
+        selectedIds={selected}
+        onToggleSeat={pickSeat}
+        onPickGaZone={(zone) => {
+          const sec = normalized.sections.find((x) => x.id === zone.id);
+          const offer = resolveOfferForSection(offers, sec?.slug ?? '', zone.name);
+          if (offer) elegirZona(offer.zone);
+        }}
+        stage={normalized.venue?.stage}
+        aisles={normalized.venue?.aisles}
+        obstacles={normalized.venue?.obstacles}
+        stairs={normalized.venue?.stairs}
+        exits={normalized.venue?.exits}
+        furniture={normalized.venue?.furniture}
+        focusPoints={normalized.venue?.focusPoints}
+        levels={normalized.venue?.levels}
+        mapData={normalized}
+        gaZones={gaZones3d}
+      />
+    ) : null;
+
   const escenaEl = (
-    <div className={l.escena} data-vista={conMapa ? (view3d ? '3d' : 'plano') : 'zona'}>
+    <div
+      className={l.escena}
+      data-vista={conMapa ? (view3d && !esperando3d ? '3d' : 'plano') : 'zona'}
+      data-cargando-3d={(conMapa && esperando3d) || undefined}
+      data-grande={grande || undefined}
+    >
       {conMapa ? (
-        view3d ? (
-          Venue3DViewer ? (
-            <Venue3DViewer
-              mode="orbit"
-              categoria={categoria}
-              realista={realista}
-              ligero={telefono}
-              onSinMemoria={sinMemoria3d}
-              pantalla={pantalla}
-              height={inmAlto ?? (estrecho ? 400 : 560)}
-              currency={currency}
-              seats={seatsFor3d}
-              selectedIds={selected}
-              onToggleSeat={pickSeat}
-              onPickGaZone={(zone) => {
-                const sec = normalized.sections.find((x) => x.id === zone.id);
-                const offer = resolveOfferForSection(offers, sec?.slug ?? '', zone.name);
-                if (offer) elegirZona(offer.zone);
-              }}
-              stage={normalized.venue?.stage}
-              aisles={normalized.venue?.aisles}
-              obstacles={normalized.venue?.obstacles}
-              stairs={normalized.venue?.stairs}
-              exits={normalized.venue?.exits}
-              furniture={normalized.venue?.furniture}
-              focusPoints={normalized.venue?.focusPoints}
-              levels={normalized.venue?.levels}
-              mapData={normalized}
-              gaZones={gaZones3d}
-            />
+        !grande ? (
+          view3d ? (
+            (visor3dEl ?? (
+              <p className={l.cargando} role="status">
+                Cargando la vista 3D…
+              </p>
+            ))
           ) : (
-            <p className={l.cargando} role="status">
-              Cargando la vista 3D…
-            </p>
+            planoEl
           )
         ) : (
-          <SeatMapViewer
-            eventId={eventId}
-            mapData={normalized}
-            selected={selected}
-            offers={offers}
-            currency={currency}
-            focusZone={zonePick}
-            onToggle={pickSeat}
-            onClear={() => setSelected([])}
-            conflictSeatIds={conflictSeatIds}
-            resyncToken={resyncToken}
-            compact
-            tones={tones}
-            colorMode={colorMode}
-            abrirAccesibles={pedirAccesible}
-            onAbrirAccesiblesListo={accesibleListo}
-            onPickGaZone={(zone) => {
-              const offer = resolveOfferForSection(offers, zone.slug, zone.name);
-              if (offer) elegirZona(offer.zone);
-            }}
-          />
+          <>
+            {!view3d || esperando3d ? planoEl : null}
+            {view3d ? (
+              <div className={esperando3d ? l.visorEspera : l.visor}>{visor3dEl}</div>
+            ) : null}
+            {esperando3d ? (
+              <div className={l.avance3d} role="status">
+                <span>Preparando la vista 3D…</span>
+                <span className={l.barra3d} aria-hidden="true" />
+              </div>
+            ) : null}
+          </>
         )
       ) : (
         <div className={l.zonaHero}>
