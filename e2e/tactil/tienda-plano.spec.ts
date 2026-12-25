@@ -92,6 +92,10 @@ test.describe('plano de asientos', () => {
     await page.waitForTimeout(3000);
     await expect(boton).toHaveAttribute('aria-pressed', 'true');
     expect(await lienzos3d(page)).toBeGreaterThan(0);
+    // Volver al plano a propósito suelta la GPU: no debe salir el aviso de «sin memoria».
+    await vista(page).getByRole('button', { name: 'Plano' }).tap();
+    await page.waitForTimeout(2500);
+    await expect(page.getByText(/no cupo en la memoria/)).toHaveCount(0);
   });
 
   test('la página del evento se desplaza hasta el final', async ({ page }) => {

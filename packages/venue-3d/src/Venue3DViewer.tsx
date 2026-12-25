@@ -34,6 +34,7 @@ import { elencoDeCategoria, tipoDeRecinto } from './elencoCategoria';
 import { SportsCourt } from './SportsCourt';
 import { SceneEffects } from './SceneEffects';
 import { ApagarFuera, Demanda } from './Demanda';
+import { DensidadAdaptativa } from './DensidadAdaptativa';
 import { Publico } from './Publico';
 import { CorreccionVertical } from './CorreccionVertical';
 import { huecoDeCancha, ocupacionDeCancha } from './huecoCancha';
@@ -1243,6 +1244,7 @@ function Scene({
   onPickSeat,
   realista = false,
   ligero = false,
+  alCambiarDensidad,
   pantalla,
   categoria,
   publicoAmbiente = DENSIDAD_SALA_LLENA,
@@ -1263,6 +1265,8 @@ function Scene({
   etiquetasZona?: boolean;
   /** Nivel ligero (GPU débil): sin sombras de contacto, efectos ni entorno; dibujo bajo demanda. */
   ligero?: boolean;
+  /** Densidad de píxeles que pide el nivel ligero (nítido en reposo, 1 al mover). */
+  alCambiarDensidad?: (dpr: number) => void;
   cameraCommand?: Venue3DCameraCommand | null;
   onCameraArrive?: Venue3DViewerProps['onCameraArrive'];
   focusIds?: ReadonlySet<string> | null;
@@ -2003,6 +2007,7 @@ function Scene({
         senal={`${mode}|${cameraCommand?.token ?? ''}|${cameraShot?.key ?? ''}|${turnToken}|${focusIds?.size ?? 0}|${selectedIds.size}`}
       />
       <ApagarFuera activo={ligero} />
+      {alCambiarDensidad && <DensidadAdaptativa activo={ligero} alCambiar={alCambiarDensidad} />}
 
       {/* Reflejos sin descargar nada: antes el preset «city» bajaba un HDR de GitHub en cada visita
           (y si no llegaba, la escena se quedaba en blanco). Luces de estudio hechas aquí. */}
@@ -2162,6 +2167,15 @@ export function Venue3DViewer({
   // Aviso si el navegador le quita la GPU (al desmontar, react-three-fiber ya suelta el contexto).
   const avisoMemoria = useRef(onSinMemoria);
   avisoMemoria.current = onSinMemoria;
+  // Al cambiar a «Plano» el visor se desmonta y suelta el contexto a propósito: eso no es falta de memoria.
+  const [dprLigero, setDprLigero] = useState(1);
+  const montado = useRef(true);
+  useEffect(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
+    };
+  }, []);
   const [hover, setHover] = useState<LaidOutSeat | null>(null);
   const [vistaEjemplo, setVistaEjemplo] = useState(false);
   const avisoEjemplo = useRef({ fn: onVistaEjemplo, antes: false });
@@ -2783,13 +2797,16 @@ export function Venue3DViewer({
         <Canvas
           frameloop={ligero ? 'demand' : 'always'}
           shadows={!realista && !ligero && quality !== 'low'}
-          dpr={ligero ? 1 : realista ? [1, 3] : quality === 'high' ? [1, 2] : [1, 1.5]}
+          dpr={ligero ? dprLigero : realista ? [1, 3] : quality === 'high' ? [1, 2] : [1, 1.5]}
           camera={realista ? { fov: 40, near: 0.012, far: 160, position: [0, 6, 10] } : undefined}
           onCreated={({ gl: renderer }) => {
             const lienzo = renderer.domElement;
             const perdido = (ev: Event) => {
               ev.preventDefault();
-              avisoMemoria.current?.();
+              // Se decide después del desmontaje: si el lienzo ya salió de la página, lo soltamos nosotros.
+              setTimeout(() => {
+                if (montado.current && lienzo.isConnected) avisoMemoria.current?.();
+              }, 0);
             };
             lienzo.addEventListener('webglcontextlost', perdido, { once: true });
           }}
@@ -2830,6 +2847,7 @@ export function Venue3DViewer({
             quality={quality}
             animate={animate && !ligero}
             ligero={ligero}
+            alCambiarDensidad={setDprLigero}
             venueSeats={laidOutAll}
             gaZones={gaZonesShown}
             toWorld={toWorld}
