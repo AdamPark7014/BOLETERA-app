@@ -26,8 +26,11 @@ export type ReasonedAction = {
   /** Texto libre obligatorio: queda en la bitácora de auditoría. */
   reason: string;
   /** Categoría opcional para poder agrupar en reportes. */
-  category?: 'CORTESIA' | 'PRODUCCION' | 'INCIDENCIA' | 'FRAUDE' | 'TECNICO' | 'OTRO';
+  category?: 'CORTESIA' | 'PRENSA' | 'PRODUCCION' | 'INCIDENCIA' | 'FRAUDE' | 'TECNICO' | 'OTRO';
 };
+
+/** Van siempre como bloqueo (`blockSeats`), que no vence; un apartado temporal las soltaría solo. */
+const SIN_VENCIMIENTO = ['CORTESIA', 'PRENSA', 'PRODUCCION'];
 
 const MIN_REASON_LENGTH = 8;
 
@@ -81,6 +84,7 @@ export class LayoutManagementService {
 
   /** Comprueba que el evento pertenece a la organización del operador. */
   private async assertEventInOrg(eventId: string, operator: OperatorContext) {
+    if (!eventId) throw new BadRequestException('eventId es obligatorio');
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
       select: { id: true, title: true, organizationId: true },
@@ -246,6 +250,11 @@ export class LayoutManagementService {
     durationMinutes?: number
   ) {
     const reasoned = this.assertReason(action);
+    if (SIN_VENCIMIENTO.includes(reasoned.category ?? '')) {
+      throw new BadRequestException(
+        'Cortesías, prensa y producción van como bloqueo (no vencen): usa «Bloquear».'
+      );
+    }
     const event = await this.assertEventInOrg(eventId, operator);
 
     if (!Array.isArray(seatIds) || seatIds.length === 0) {
@@ -549,25 +558,24 @@ export class LayoutManagementService {
    * durante un onsale. Ahora exige operador de la organización dueña del evento
    * de cada butaca, motivo obligatorio y registro de auditoría por lote.
    */
-  async releaseSeats(seatIds: string[], operator: OperatorContext, action: ReasonedAction) {
+  async releaseSeats(
+    eventId: string,
+    seatIds: string[],
+    operator: OperatorContext,
+    action: ReasonedAction
+  ) {
     const reasoned = this.assertReason(action);
+    const event = await this.assertEventInOrg(eventId, operator);
 
     if (!Array.isArray(seatIds) || seatIds.length === 0) {
       throw new BadRequestException('seatIds es obligatorio');
     }
 
     const holds = await this.prisma.seatHold.findMany({
-      where: { seatId: { in: seatIds }, status: 'ACTIVE' },
+      where: { eventId, seatId: { in: seatIds }, status: 'ACTIVE' },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, seatId: true, eventId: true },
+      select: { id: true, seatId: true },
     });
-
-    // Un solo lote puede tocar varios eventos: se valida el tenant de todos antes
-    // de liberar nada, para que la operación sea todo-o-nada respecto a permisos.
-    const eventIds = [...new Set(holds.map((h) => h.eventId).filter(Boolean))] as string[];
-    for (const eventId of eventIds) {
-      await this.assertEventInOrg(eventId, operator);
-    }
 
     // Solo el hold más reciente por butaca (findMany devuelve todos los activos).
     const seen = new Set<string>();
@@ -577,38 +585,47 @@ export class LayoutManagementService {
       return true;
     });
 
-    let released = 0;
-    const failed: string[] = [];
-    for (const hold of targets) {
-      const result = await this.inventory.releaseHold(hold.id, { staff: true });
-      if (result?.released) released += 1;
-      else failed.push(hold.seatId as string);
-    }
+    // Todos o ninguno: si alguno está pagando sale 409 «Está pagando» y no se suelta nada.
+    const result = targets.length
+      ? await this.inventory.releaseHoldsAsStaff(
+          targets.map((h) => h.id),
+          {
+            staff: true,
+            staffRole: operator.role,
+            staffOrganizationId: operator.organizationId,
+            userId: operator.userId,
+          }
+        )
+      : { released: 0, holdIds: [] as string[] };
+    const failed = targets
+      .filter((h) => !result.holdIds.includes(h.id))
+      .map((h) => h.seatId as string);
 
     await this.audit.log({
       action: 'INVENTORY_ADMIN_RELEASE',
       entityType: 'SeatHold',
-      organizationId: operator.organizationId ?? undefined,
+      organizationId: event.organizationId ?? operator.organizationId ?? undefined,
       userId: operator.userId,
       metadata: {
+        eventId,
         requestedSeatIds: seatIds,
         requested: seatIds.length,
-        released,
+        released: result.released,
         notActive: seatIds.length - targets.length,
         failed,
-        eventIds,
+        holdIds: result.holdIds,
         reason: reasoned.reason,
         category: reasoned.category,
       },
     });
 
     this.logger.log(
-      `Admin release: ${released}/${seatIds.length} butacas por ${operator.userId} — ${reasoned.category}`
+      `Admin release: ${result.released}/${seatIds.length} butacas por ${operator.userId} — ${reasoned.category}`
     );
 
     return {
       requested: seatIds.length,
-      released,
+      released: result.released,
       /** Butacas pedidas que no tenían hold activo (no es un error). */
       notActive: seatIds.length - targets.length,
       failed,

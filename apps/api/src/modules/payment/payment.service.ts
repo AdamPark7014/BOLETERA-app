@@ -41,6 +41,7 @@ import {
   isSample,
   sampleRefusal,
 } from '../../common/sample-event';
+import { esRechazoConfirmado } from '../../common/seat-paying';
 import { makeOrderItemPicker } from '../../common/order-item-picker';
 import {
   deadlinesFromSettings,
@@ -287,7 +288,7 @@ export class PaymentService {
         });
         return 'completed';
       }
-      if (result.errorCode === 'DECLINED') {
+      if (esRechazoConfirmado(result.errorCode)) {
         await this.prisma.paymentIntent.update({
           where: { id: intent.id },
           data: { status: PaymentStatus.FAILED },

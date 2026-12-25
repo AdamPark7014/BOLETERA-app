@@ -22,6 +22,7 @@ export type CreateLayoutDto = {
 /** Categorías de motivo para bloqueos/liberaciones administrativas. */
 export type HoldReasonCategory =
   | 'CORTESIA'
+  | 'PRENSA'
   | 'PRODUCCION'
   | 'INCIDENCIA'
   | 'FRAUDE'
@@ -64,6 +65,8 @@ export type UnblockSeatsDto = {
 };
 
 export type ReleaseSeatsDto = {
+  /** La función se exige siempre: la misma butaca existe en todas las fechas del recinto. */
+  eventId: string;
   seatIds: string[];
   /** Motivo obligatorio (mín. 8 caracteres). Queda en la bitácora. */
   reason: string;
@@ -198,6 +201,7 @@ export class LayoutManagementController {
     @Body() data: ReleaseSeatsDto
   ) {
     return await this.layoutService.releaseSeats(
+      data.eventId,
       data.seatIds,
       { userId: user.sub, organizationId: user.organizationId, role: user.role },
       { reason: data.reason, category: data.category }

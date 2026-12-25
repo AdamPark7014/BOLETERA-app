@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { HoldStatus, OrderStatus, Prisma } from '@prisma/client';
+import { bloquearApartados, puedeReclamarse } from '../../common/seat-paying';
 
 /**
  * Reclamo de apartados por orden (21-12-2026).
@@ -11,8 +12,10 @@ import { HoldStatus, OrderStatus, Prisma } from '@prisma/client';
  * Ahora la orden reclama sus holds (`SeatHold.orderId`) DENTRO de la transacción que la crea, antes de tocar ninguna
  * pasarela. La segunda orden recibe 409 con código estable.
  *
- * El reclamo vale solo mientras la orden que lo hizo siga PENDING:
- *  - pago rechazado (FAILED), orden cancelada o vencida: otra orden puede tomarlos (otra tarjeta, otra compra);
+ * El reclamo vale mientras la orden que lo hizo siga PENDING:
+ *  - pago rechazado (FAILED): solo el MISMO comprador los retoma con otra tarjeta u otro método, y nunca si la captura
+ *    quedó sin respuesta (`puedeReclamarse`, common/seat-paying.ts);
+ *  - orden cancelada o vencida: otra orden puede tomarlos;
  *  - hold vencido, liberado o convertido: ya no es ACTIVE, nada que reclamar;
  *  - la misma orden puede volver a reclamarlos (reintento de tarjeta, mismo hold);
  *  - el comprador que cambia método, meses o cupón con los mismos lugares no se queda atrapado hasta el vencimiento:
@@ -47,6 +50,34 @@ export function holdsInAnotherOrder(resume?: Record<string, unknown>) {
   });
 }
 
+/** Las órdenes FAILED que tenían los lugares solo los ceden a su mismo comprador (`puedeReclamarse`). */
+async function assertFallidasCeden(
+  tx: Prisma.TransactionClient,
+  rivals: string[],
+  rows: Array<{ sessionId: string | null }>,
+  p: { orderId: string; guestSessionId?: string }
+) {
+  const fallidas = await tx.order.findMany({
+    where: { id: { in: rivals }, status: OrderStatus.FAILED },
+    select: { id: true, status: true, userId: true, buyerEmail: true, cashierId: true },
+  });
+  if (!fallidas.length) return;
+  const nueva = await tx.order.findUniqueOrThrow({
+    where: { id: p.orderId },
+    select: { userId: true, buyerEmail: true, cashierId: true },
+  });
+  const intentos = await tx.paymentIntent.findMany({
+    where: { orderId: { in: fallidas.map((o) => o.id) } },
+    select: { orderId: true, status: true, metadata: true },
+  });
+  const tieneLaSesion = !!p.guestSessionId && rows.every((r) => r.sessionId === p.guestSessionId);
+  const ajena = fallidas.find((o) => {
+    const suyos = intentos.filter((i) => i.orderId === o.id);
+    return !puedeReclamarse(o, suyos, { ...nueva, tieneLaSesion });
+  });
+  if (ajena) throw new HoldsClaimedError(ajena.id);
+}
+
 /**
  * Reclama `holdIds` para `orderId`. Va en la misma transacción que crea la orden.
  *
@@ -59,6 +90,8 @@ export async function claimHolds(
     orderId: string;
     eventId: string;
     holdIds: string[];
+    /** Sesión de invitado FIRMADA de quien compra: si apartó todos los lugares, es el mismo comprador. */
+    guestSessionId?: string;
     /**
      * Órdenes PENDING que ocupan estos lugares: devuelve `true` si las canceló todas dentro de esta transacción.
      * Sin esto (o con `false`) el reclamo falla con 409.
@@ -68,7 +101,7 @@ export async function claimHolds(
 ): Promise<void> {
   const ids = [...new Set(p.holdIds)].sort();
   if (!ids.length) return;
-  await tx.$queryRaw`SELECT id FROM "SeatHold" WHERE id IN (${Prisma.join(ids)}) ORDER BY id FOR UPDATE`;
+  await bloquearApartados(tx, ids);
   const rows = await tx.seatHold.findMany({
     where: {
       id: { in: ids },
@@ -76,7 +109,7 @@ export async function claimHolds(
       status: HoldStatus.ACTIVE,
       expiresAt: { gt: new Date() },
     },
-    select: { id: true, orderId: true },
+    select: { id: true, orderId: true, sessionId: true },
   });
   // Pudieron vencer entre que se leyeron al armar la orden y este bloqueo.
   if (rows.length !== ids.length) throw new BadRequestException('Invalid or expired holds');
@@ -98,6 +131,7 @@ export async function claimHolds(
         : false;
       if (!replaced) throw new HoldsClaimedError(live[0]!.id);
     }
+    await assertFallidasCeden(tx, rivals, rows, p);
   }
   await tx.seatHold.updateMany({ where: { id: { in: ids } }, data: { orderId: p.orderId } });
 }

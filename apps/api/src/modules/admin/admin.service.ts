@@ -1,6 +1,7 @@
 import { OrderStatus, Prisma, type RefundReason, type SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
+import { asientoPagando, bloquearApartados, puedeSoltarse } from '../../common/seat-paying';
 import {
   Injectable,
   Logger,
@@ -821,9 +822,11 @@ export class AdminService {
   /**
    * Cancela una orden sin cobrar (PENDING o FAILED) y devuelve a la venta lo que tenía
    * apartado (Adam, 20-12-2026: antes solo cambiaba el estado y las butacas quedaban
-   * retenidas hasta que venciera el apartado; con OXXO o SPEI, días). Las reservas están en
-   * la metadata del intento de pago; `releaseHold` es CAS y no toca un apartado ya convertido.
-   * Si después el banco avisa que sí cobró, el pago queda como «pagado sin emitir».
+   * retenidas hasta que venciera el apartado). Las reservas están en la metadata del intento
+   * de pago; `releaseHold` es CAS y no toca un apartado ya convertido.
+   *
+   * Desde el 25-12-2026, con lugares apartados y un pago que aún puede entrar responde 409
+   * «Está pagando» y no cancela nada (common/seat-paying.ts).
    */
   async cancelOrderForOrg(orgId: string, orderId: string, reason: string, actorId?: string) {
     const order = await this.getOrder(orgId, orderId);
@@ -834,25 +837,45 @@ export class AdminService {
           : `La orden ya está ${order.status}`
       );
     }
-    const claimed = await this.prisma.order.updateMany({
-      where: { id: order.id, status: { in: ['PENDING', 'FAILED'] } },
-      data: { status: 'CANCELLED' },
+    // La orden y sus apartados van bloqueados, en el mismo orden que `completeOrder`, para no cruzarse con el cobro.
+    const { holdIds, previousStatus } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
+      const current = await tx.order.findUnique({
+        where: { id: order.id },
+        select: { status: true },
+      });
+      const intents = await tx.paymentIntent.findMany({
+        where: { orderId: order.id },
+        select: { status: true, metadata: true },
+      });
+      const ids = [
+        ...new Set(
+          intents.flatMap((i) => {
+            const list = (i.metadata as { holdIds?: unknown } | null)?.holdIds;
+            return Array.isArray(list)
+              ? list.filter((x): x is string => typeof x === 'string')
+              : [];
+          })
+        ),
+      ];
+      await bloquearApartados(tx, ids);
+      // Los que esta orden retiene hoy (si otra los reclamó, ya no son suyos y no se sueltan).
+      const vivos = await tx.seatHold.findMany({
+        where: {
+          status: 'ACTIVE',
+          OR: [{ orderId: order.id }, { id: { in: ids }, orderId: null }],
+        },
+        select: { id: true, expiresAt: true },
+      });
+      if (current && vivos.length && !puedeSoltarse(current, intents)) throw asientoPagando(vivos);
+      const claimed = await tx.order.updateMany({
+        where: { id: order.id, status: { in: ['PENDING', 'FAILED'] } },
+        data: { status: 'CANCELLED' },
+      });
+      if (!claimed.count)
+        throw new BadRequestException('La orden cambió de estado; vuelve a cargarla.');
+      return { holdIds: ids, previousStatus: current?.status ?? order.status };
     });
-    if (!claimed.count)
-      throw new BadRequestException('La orden cambió de estado; vuelve a cargarla.');
-
-    const intents = await this.prisma.paymentIntent.findMany({
-      where: { orderId: order.id },
-      select: { metadata: true },
-    });
-    const holdIds = [
-      ...new Set(
-        intents.flatMap((i) => {
-          const ids = (i.metadata as { holdIds?: unknown } | null)?.holdIds;
-          return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [];
-        })
-      ),
-    ];
     let released = 0;
     for (const holdId of holdIds) {
       try {
@@ -870,7 +893,7 @@ export class AdminService {
       entityId: order.id,
       organizationId: orgId,
       userId: actorId,
-      metadata: { reason, previousStatus: order.status, holdsReleased: released },
+      metadata: { reason, previousStatus, holdsReleased: released },
     });
     this.logger.log(`Cancel order ${order.id}: ${reason} (apartados liberados: ${released})`);
     return { id: order.id, publicId: order.publicId, status: 'CANCELLED', holdsReleased: released };

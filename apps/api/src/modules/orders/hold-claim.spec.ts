@@ -103,7 +103,51 @@ describe('claimHolds', () => {
     await expect(call(tx, ['a', 'b'])).rejects.toBeInstanceOf(HoldsClaimedError);
   });
 
-  it.each(['FAILED', 'CANCELLED', 'COMPLETED', 'REFUNDED', 'PENDING_REFUND'])(
+  /** Base falsa con lo que se lee cuando la orden anterior quedó FAILED: quién la hizo y cómo quedó su cobro. */
+  function fallida(opts: { correoNuevo: string; intento?: Record<string, unknown> }) {
+    const base = fakeTx({
+      holds: [hold('a', { orderId: 'o1' })],
+      orders: [{ id: 'o1', status: 'FAILED' }],
+    });
+    const comprador = { userId: null, cashierId: null };
+    base.tx.order.findMany.mockImplementation(async ({ where }) =>
+      where.status === 'FAILED'
+        ? [{ id: 'o1', status: 'FAILED', buyerEmail: 'ana@x.mx', ...comprador }]
+        : []
+    );
+    Object.assign(base.tx.order, {
+      findUniqueOrThrow: jest.fn(async () => ({ buyerEmail: opts.correoNuevo, ...comprador })),
+    });
+    Object.assign(base.tx, {
+      paymentIntent: {
+        findMany: jest.fn(async () => [{ orderId: 'o1', status: 'PENDING', ...opts.intento }]),
+      },
+    });
+    return base;
+  }
+
+  it('orden FAILED por rechazo: su mismo comprador retoma los lugares', async () => {
+    const { tx, holds } = fallida({ correoNuevo: 'ana@x.mx' });
+    await call(tx, ['a']);
+    expect(holds[0]!.orderId).toBe('o2');
+  });
+
+  it('orden FAILED: otro comprador no se queda con ellos', async () => {
+    const { tx, holds } = fallida({ correoNuevo: 'beto@x.mx' });
+    await expect(call(tx, ['a'])).rejects.toBeInstanceOf(HoldsClaimedError);
+    expect(holds[0]!.orderId).toBe('o1');
+  });
+
+  it('orden FAILED con la captura sin respuesta: no se ceden ni a su comprador', async () => {
+    const { tx, holds } = fallida({
+      correoNuevo: 'ana@x.mx',
+      intento: { status: 'FAILED', metadata: { captureUnconfirmed: 'AWAITING_CONFIRMATION' } },
+    });
+    await expect(call(tx, ['a'])).rejects.toBeInstanceOf(HoldsClaimedError);
+    expect(holds[0]!.orderId).toBe('o1');
+  });
+
+  it.each(['CANCELLED', 'COMPLETED', 'REFUNDED', 'PENDING_REFUND'])(
     'si la orden que los tenía quedó %s, el reclamo se suelta solo',
     async (status) => {
       const { tx, holds } = fakeTx({

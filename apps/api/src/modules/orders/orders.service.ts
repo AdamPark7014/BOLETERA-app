@@ -74,6 +74,7 @@ import type { OrderRequester } from './orders.dto';
 import { DEVICE_REQUIRED_CODE, issueDeviceToken, verifyDeviceToken } from './order-device';
 import { maskClabe } from './clabe';
 import { HoldsClaimedError, claimHolds, holdsInAnotherOrder } from './hold-claim';
+import { marcaSinRespuesta } from '../../common/seat-paying';
 import { orderTotalChanged, totalExceedsExpected } from './order-total';
 import { orderFailedConflict, refundRequiredConflict } from './settlement-conflicts';
 import {
@@ -875,6 +876,7 @@ export class OrdersService {
             orderId: created.id,
             eventId: event.id,
             holdIds,
+            guestSessionId: dto.guestSessionId,
             replace: replaceable.size
               ? (t, liveIds) => this.replacePendingOrders(t, liveIds, replaceable, created)
               : undefined,
@@ -1238,7 +1240,12 @@ export class OrdersService {
         }),
         this.prisma.paymentIntent.update({
           where: { id: intentRow.id },
-          data: { status: PaymentStatus.FAILED, externalId: intent.externalId ?? intent.intentId },
+          data: {
+            status: PaymentStatus.FAILED,
+            externalId: intent.externalId ?? intent.intentId,
+            // Sin un rechazo en firme los lugares no se sueltan ni se ceden (common/seat-paying.ts).
+            ...marcaSinRespuesta(intentRow.metadata, capture.errorCode),
+          },
         }),
       ]);
       throw new BadRequestException(capture.error ?? 'Payment capture failed');

@@ -12,6 +12,12 @@ import type { MessageEvent } from '@nestjs/common';
 import { SaleWindowService } from '../event-management/sale-window.service';
 import { HoldStatus, OrderStatus, Prisma, SalesChannel, TicketStatus } from '@prisma/client';
 import { isWebLikeChannel } from '../../common/sales-channel';
+import {
+  apartadosPagando,
+  asientoPagando,
+  bloquearApartados,
+  puedeSoltarEste,
+} from '../../common/seat-paying';
 import { randomUUID } from 'crypto';
 import { Observable, concatMap, filter, finalize, interval, map, shareReplay } from 'rxjs';
 import { RedisService } from '../../common/redis.service';
@@ -23,6 +29,17 @@ import { priceBreakdown, ratesFromSettings } from '../../common/pricing-rates';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { pickBestSeats, stageFocalPoint, type StageFocus } from './best-seats';
 import { reclaimExpiredHoldsForEvent } from './reclaim-expired-holds';
+
+const SOLO_LO_SUYO =
+  'Ese apartado lo hizo otra persona: solo administración puede soltarlo. Espera a que venza.';
+
+/** Personal que suelta desde panel o taquilla. `userId` es quien lo pide: decide qué apartados son suyos. */
+type StaffRequester = {
+  staff?: boolean;
+  staffRole?: string;
+  staffOrganizationId?: string | null;
+  userId?: string;
+};
 
 const HOLD_TTL_WEB_SECONDS = 900;
 const HOLD_TTL_TAQUILLA_SECONDS = 300;
@@ -1258,7 +1275,7 @@ export class InventoryService {
 
   /**
    * @param requester cuando viene (llamadas desde HTTP) se exige propiedad.
-   *   Las llamadas internas ya autorizadas (POS, layout) lo omiten.
+   *   Las llamadas internas ya autorizadas (POS, cancelar orden) lo omiten.
    */
   async releaseHold(
     holdId: string,
@@ -1274,13 +1291,13 @@ export class InventoryService {
     if (!hold) throw new NotFoundException('Hold not found');
     if (requester?.staff) {
       await this.assertStaffOwnsEvent(hold.eventId, requester);
+      this.assertPuedeSoltar(requester, hold);
     } else if (requester) {
       this.assertHoldOwnership(hold, requester);
     }
     // Lugares que ya están en una compra EN CURSO (orden PENDING con pago abierto o referencia entregada) no los suelta
     // quien los apartó ni una llamada interna sin solicitante (cancelar una orden FAILED desde el panel, taquilla que
     // pierde señal): se revenderían mientras esa orden sigue pagable. La orden los libera sola al vencer o al fallar.
-    // Solo el personal del evento puede soltarlos (cancelaciones, correcciones).
     if (!requester?.staff && hold.orderId) {
       const inOrder = await this.prisma.order.findFirst({
         where: { id: hold.orderId, status: OrderStatus.PENDING },
@@ -1292,18 +1309,96 @@ export class InventoryService {
     // CAS primero: si el hold ya fue CONVERTED (pagado) o RELEASED, no debemos
     // tocar sus boletos. El `update` incondicional anterior podía degradar un
     // hold ya convertido y devolver a la venta boletos de una orden viva.
-    // `orderId` en el CAS: si entre la lectura de arriba y esta línea otra orden reclamó el lugar, no se suelta.
-    const claimed = await this.prisma.seatHold.updateMany({
-      where: {
-        id: holdId,
-        status: HoldStatus.ACTIVE,
-        ...(requester?.staff ? {} : { orderId: hold.orderId ?? null }),
-      },
-      data: { status: HoldStatus.RELEASED, releasedAt: new Date() },
-    });
-    if (claimed.count === 0) return { released: false, reason: 'not_active' as const };
+    if (requester?.staff || hold.orderId) {
+      // «Está pagando» (common/seat-paying.ts): el personal nunca se lo salta, y un apartado reclamado por una orden
+      // se decide con la fila bloqueada para que soltar y pagar no se crucen.
+      const { pagando, soltados } = await this.releaseLocked([holdId]);
+      if (pagando.length) {
+        if (requester?.staff) throw asientoPagando(pagando);
+        return { released: false, reason: 'in_order' as const };
+      }
+      if (!soltados.includes(holdId)) return { released: false, reason: 'not_active' as const };
+    } else {
+      // `orderId: null` en el CAS: si entre la lectura de arriba y esta línea una orden reclamó el lugar, no se suelta.
+      const claimed = await this.prisma.seatHold.updateMany({
+        where: { id: holdId, status: HoldStatus.ACTIVE, orderId: null },
+        data: { status: HoldStatus.RELEASED, releasedAt: new Date() },
+      });
+      if (claimed.count === 0) return { released: false, reason: 'not_active' as const };
+    }
 
-    const meta = await this.redis.getJson<HoldMeta>(holdMetaKey(holdId));
+    await this.afterRelease(hold);
+    return { released: true };
+  }
+
+  /**
+   * Soltar varios desde panel o taquilla: todos o ninguno (409 «Está pagando» si alguno lo está). Quien no administra
+   * solo suelta los que apartó: los ajenos no se tocan y se cuentan en `ajenos`.
+   */
+  async releaseHoldsAsStaff(holdIds: string[], requester: StaffRequester) {
+    const holds = await this.prisma.seatHold.findMany({ where: { id: { in: holdIds } } });
+    for (const eventId of new Set(holds.map((h) => h.eventId))) {
+      await this.assertStaffOwnsEvent(eventId, requester);
+    }
+    const propios = holds.filter((h) =>
+      puedeSoltarEste({ role: requester.staffRole, userId: requester.userId }, h)
+    );
+    if (holds.length && !propios.length) throw new ForbiddenException(SOLO_LO_SUYO);
+    if (!propios.length) return { released: 0, ajenos: 0, holdIds: [] as string[] };
+
+    const { pagando, soltados } = await this.releaseLocked(propios.map((h) => h.id));
+    if (pagando.length) throw asientoPagando(pagando);
+    // Uno por uno: en admisión general dos liberaciones a la vez elegirían los mismos boletos.
+    for (const hold of propios.filter((h) => soltados.includes(h.id))) {
+      try {
+        await this.afterRelease(hold);
+      } catch (error) {
+        this.logger.error(
+          `Apartado ${hold.id} soltado, pero sus boletos no volvieron a la venta: ${error instanceof Error ? error.message : error}`
+        );
+      }
+    }
+    return { released: soltados.length, ajenos: holds.length - propios.length, holdIds: soltados };
+  }
+
+  private assertPuedeSoltar(requester: StaffRequester, hold: { cashierId: string | null }) {
+    if (!puedeSoltarEste({ role: requester.staffRole, userId: requester.userId }, hold)) {
+      throw new ForbiddenException(SOLO_LO_SUYO);
+    }
+  }
+
+  /** Marca RELEASED todos o ninguno, con las filas bloqueadas: si alguno está pagando no se toca nada. */
+  private releaseLocked(holdIds: string[]) {
+    return this.prisma.$transaction(async (tx) => {
+      await bloquearApartados(tx, holdIds);
+      const pagando = await apartadosPagando(tx, holdIds);
+      if (pagando.length) return { pagando, soltados: [] as string[] };
+      const vivos = await tx.seatHold.findMany({
+        where: { id: { in: holdIds }, status: HoldStatus.ACTIVE },
+        select: { id: true },
+      });
+      const soltados = vivos.map((h) => h.id);
+      if (soltados.length) {
+        await tx.seatHold.updateMany({
+          where: { id: { in: soltados }, status: HoldStatus.ACTIVE },
+          data: { status: HoldStatus.RELEASED, releasedAt: new Date() },
+        });
+      }
+      return { pagando, soltados };
+    });
+  }
+
+  /** Lo que sigue a marcar RELEASED: candado y ficha en Redis, boletos de vuelta a la venta y lista de espera. */
+  private async afterRelease(hold: {
+    id: string;
+    eventId: string;
+    seatId: string | null;
+    offerId: string | null;
+    sessionId: string | null;
+    channel: SalesChannel;
+    quantity: number;
+  }) {
+    const meta = await this.redis.getJson<HoldMeta>(holdMetaKey(hold.id));
 
     if (hold.seatId) {
       if (meta?.lockKey && meta.lockToken) {
@@ -1320,14 +1415,12 @@ export class InventoryService {
       await this.releaseGeneralAdmissionTickets(hold, meta);
     }
 
-    await this.redis.del(holdMetaKey(holdId));
+    await this.redis.del(holdMetaKey(hold.id));
     if (hold.sessionId && isWebLikeChannel(hold.channel)) {
       await this.redis.decrement(sessionBudgetKey(hold.eventId, hold.sessionId), hold.quantity);
     }
 
     void this.waitlist.notifyBatch(hold.eventId, 5).catch(() => undefined);
-
-    return { released: true };
   }
 
   /**

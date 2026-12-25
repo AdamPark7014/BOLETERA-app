@@ -503,6 +503,7 @@ export class InventoryController {
       staff: true,
       staffRole: user.role,
       staffOrganizationId: user.organizationId ?? null,
+      userId: user.sub,
     });
   }
 

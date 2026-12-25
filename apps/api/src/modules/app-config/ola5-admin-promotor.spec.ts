@@ -12,20 +12,24 @@ describe('Ola 5: admin y promotor', () => {
   });
 
   describe('cancelar una orden', () => {
-    const build = (status: string) => {
+    const build = (status: string, intentStatus = 'FAILED') => {
       const prisma = {
         order: {
           findFirst: jest.fn().mockResolvedValue({ id: 'o1', publicId: 'BT-1', status }),
+          findUnique: jest.fn().mockResolvedValue({ status }),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
         paymentIntent: {
-          findMany: jest
-            .fn()
-            .mockResolvedValue([
-              { metadata: { holdIds: ['h1', 'h2'] } },
-              { metadata: { holdIds: ['h2'] } },
-            ]),
+          findMany: jest.fn().mockResolvedValue([
+            { status: intentStatus, metadata: { holdIds: ['h1', 'h2'] } },
+            { status: intentStatus, metadata: { holdIds: ['h2'] } },
+          ]),
         },
+        seatHold: {
+          findMany: jest.fn().mockResolvedValue([{ id: 'h1', expiresAt: new Date() }]),
+        },
+        $queryRaw: jest.fn().mockResolvedValue([]),
+        $transaction: jest.fn(async (fn: (tx: unknown) => unknown): Promise<unknown> => fn(prisma)),
       };
       const inventory = {
         releaseHold: jest
@@ -45,13 +49,37 @@ describe('Ola 5: admin y promotor', () => {
     };
 
     it('libera cada apartado una vez y lo audita', async () => {
-      const { svc, inventory, audit } = build('PENDING');
+      const { svc, inventory, audit } = build('FAILED');
       const r = await svc.cancelOrderForOrg('org', 'o1', 'cliente se arrepintió', 'u1');
       expect(inventory.releaseHold.mock.calls.map((c) => c[0])).toEqual(['h1', 'h2']);
       expect(r).toEqual({ id: 'o1', publicId: 'BT-1', status: 'CANCELLED', holdsReleased: 1 });
       expect(audit.log).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'order.cancelled' })
       );
+    });
+
+    it.each([
+      ['PENDING', 'PENDING'],
+      ['FAILED', 'PENDING'],
+    ])(
+      'con lugares apartados y un pago que aún puede entrar (%s) no cancela: 409 «Está pagando»',
+      async (status, intent) => {
+        const { svc, prisma, inventory, audit } = build(status, intent);
+        await expect(svc.cancelOrderForOrg('org', 'o1', 'x')).rejects.toMatchObject({
+          status: 409,
+        });
+        expect(prisma.order.updateMany).not.toHaveBeenCalled();
+        expect(inventory.releaseHold).not.toHaveBeenCalled();
+        expect(audit.log).not.toHaveBeenCalled();
+      }
+    );
+
+    it('sin lugares apartados se cancela aunque el pago siga pendiente (no hay asiento que soltar)', async () => {
+      const { svc, prisma } = build('PENDING', 'PENDING');
+      prisma.seatHold.findMany.mockResolvedValue([]);
+      await expect(svc.cancelOrderForOrg('org', 'o1', 'x')).resolves.toMatchObject({
+        status: 'CANCELLED',
+      });
     });
 
     it('no cancela una venta cobrada (eso es reembolso)', async () => {

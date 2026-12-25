@@ -781,7 +781,11 @@ export class TaquillaPosService {
     };
   }
 
-  async releaseHolds(holdIds: string[], organizationId?: string) {
+  async releaseHolds(
+    holdIds: string[],
+    organizationId: string | undefined,
+    operator: { userId: string; role?: string }
+  ) {
     if (!Array.isArray(holdIds) || holdIds.length > 200) {
       throw new BadRequestException('Manda de 1 a 200 apartados');
     }
@@ -792,14 +796,14 @@ export class TaquillaPosService {
       });
       holdIds = own.map((h) => h.id);
     }
-    for (const id of holdIds) {
-      try {
-        await this.inventory.releaseHold(id);
-      } catch {
-        /* already released */
-      }
-    }
-    return { released: holdIds.length };
+    // Una caja solo suelta lo que apartó ella, y nada que se esté pagando (409). Sin organización solo pasa SUPER_ADMIN.
+    const { released } = await this.inventory.releaseHoldsAsStaff(holdIds, {
+      staff: true,
+      staffRole: operator.role,
+      staffOrganizationId: organizationId,
+      userId: operator.userId,
+    });
+    return { released };
   }
 
   /** @deprecated Prefer checkout which completes CASH/CARD in one step */
