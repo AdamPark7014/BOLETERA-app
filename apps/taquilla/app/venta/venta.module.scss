@@ -5105,3 +5105,23 @@ $champana-2: #e3cfa9;
     display: none;
   }
 }
+
+// Teléfono: el total en un renglón (etiqueta a la izquierda, cifra a la derecha), como en tablet y maqueta.
+@media (max-width: 720px) {
+  .venta .co[data-maqueta] .tt.tt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+
+    span {
+      white-space: nowrap;
+    }
+
+    b {
+      font-size: 28px;
+      white-space: nowrap;
+    }
+  }
+}

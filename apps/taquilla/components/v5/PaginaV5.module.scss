@@ -158,3 +158,8 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+// Campo enfocado: el borde gris del control quedaba por fuera del oro (doble contorno). Gana el oro.
+.pagina.pagina.pagina :has(> :is(input, select, textarea):focus-visible) {
+  border-color: #d8b46a;
+}

@@ -1392,7 +1392,8 @@ export function PosSeatMap({
 
               {/* Número en cada butaca cuando ya se ve grande (como en la maqueta): 16 px en pantalla, solo lo visible. */}
               {/* Butacas chicas (tablet): al menos lo elegido lleva su número, para confirmar «H 13 y 14» en el plano. */}
-              {(focusSet ? scale * R * 2 >= 13 : scale >= 2) || (focusSet && selectedSet.size > 0)
+              {(focusSet ? scale * R * 2 >= 13 : scale >= 2) ||
+              (focusSet && selectedSet.size > 0 && scale * R * 2 >= 12)
                 ? (() => {
                     const todos = focusSet ? scale * R * 2 >= 13 : scale >= 2;
                     const el = viewportRef.current;
@@ -1662,7 +1663,8 @@ export function PosSeatMap({
                 );
               })}
 
-              {scale * R < 9
+              {/* Teléfono con la zona abierta: sin la versión agrandada (dos vecinas se encimaban en un solo blob). */}
+              {scale * R < 9 && !(focusSet && (viewportRef.current?.clientWidth ?? 999) < 600)
                 ? selected.map((id) => {
                     const st = seatById.get(id);
                     if (!st) return null;
@@ -1684,7 +1686,8 @@ export function PosSeatMap({
                           strokeWidth={1.4 / scale}
                         />
                         {/* En la zona abierta la elegida agrandada repite su número (la capa grande tapaba el de abajo). */}
-                        {focusSet ? (
+                        {/* Solo si caben (tablet en adelante): en teléfono los dos aros se enciman y se leía «143». */}
+                        {focusSet && (viewportRef.current?.clientWidth ?? 0) >= 600 ? (
                           <text
                             x={st.x}
                             y={st.y}

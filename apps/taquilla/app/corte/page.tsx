@@ -484,7 +484,11 @@ export default function CortePage() {
                       {/* Teléfono: barra fija con lo contado y la diferencia junto al botón (se contaba a ciegas). */}
                       <div className={styles.cierre}>
                         <p className={styles.cierreCifras} aria-hidden="true">
-                          <b>Contado {hasCount ? formatTicketAmount(shownCounted) : '—'}</b>
+                          <b>
+                            {hasCount
+                              ? `Contado ${formatTicketAmount(shownCounted)}`
+                              : 'Sin contar'}
+                          </b>
                           <span>
                             Diferencia{' '}
                             {hasCount

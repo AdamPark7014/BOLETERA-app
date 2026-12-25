@@ -326,6 +326,8 @@ export default function WillcallPage() {
                 <button
                   type="button"
                   className={styles.secondary}
+                  /* Sin entregar, imprimir espera a la identificación: era el botón que más llamaba antes del paso 1. */
+                  disabled={!selected.pickedUpAt && !verified[selected.orderId]}
                   onClick={() => void reprint(selected.orderId)}
                 >
                   Imprimir
