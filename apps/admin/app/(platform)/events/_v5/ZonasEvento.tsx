@@ -37,11 +37,14 @@ export function ZonasEvento({
   venta,
   colores,
   eventId,
+  onSenalar,
 }: {
   zonas: ZonaVivo[];
   venta: VentaPorZona;
   colores: Record<string, string>;
   eventId: string;
+  /** El cursor señala una zona (o ninguna): el plano la resalta. */
+  onSenalar?: (id: string | null) => void;
 }) {
   const [todas, setTodas] = useState(false);
   const movil = useMovil();
@@ -88,11 +91,12 @@ export function ZonasEvento({
           aria-label="Zonas del evento"
           className={s.tabla}
           data-con-venta={conVenta ? '' : undefined}
+          onMouseLeave={() => onSenalar?.(null)}
         >
           <div role="row" className={`${s.fila} ${s.filaCabeza}`}>
             <span role="columnheader">Zona</span>
             <span role="columnheader">Precio</span>
-            <span role="columnheader">Vendidos</span>
+            <span role="columnheader">Ocupados</span>
             <span role="columnheader" className={s.der}>
               Libres
             </span>
@@ -111,7 +115,7 @@ export function ZonasEvento({
             const v = venta.porZona[z.id];
             const agotada = z.total > 0 && z.libres === 0;
             return (
-              <div key={z.id} role="row" className={s.fila}>
+              <div key={z.id} role="row" className={s.fila} onMouseEnter={() => onSenalar?.(z.id)}>
                 <span role="cell" className={s.zonaNombre}>
                   <i style={{ background: colores[z.id] ?? 'var(--v4-line-2)' }} />
                   <span title={z.nombre}>{z.nombre}</span>

@@ -64,6 +64,13 @@ export function ResumenV5({ event, hub, eventId, token, role }: Props) {
   const puedeGestionar = hasCapability(role, 'events.manage');
 
   const vivo = useEventoVivo(token, eventId);
+  // Zona resaltada en el plano: la que el cursor señala en la tabla; si no, la más cara (maqueta: VIP).
+  const [zonaSobre, setZonaSobre] = useState<string | null>(null);
+  const zonaCara = useMemo(
+    () => [...vivo.zonas].sort((a, b) => b.precio - a.precio)[0] ?? null,
+    [vivo.zonas]
+  );
+  const zonaResaltada = vivo.zonas.find((z) => z.id === zonaSobre) ?? zonaCara;
   const venta = useVentaPorZona(token, eventId, puedeMetricas);
 
   // Cifras: las de la ficha del evento al instante; las de disponibilidad en cuanto llegan.
@@ -133,7 +140,13 @@ export function ResumenV5({ event, hub, eventId, token, role }: Props) {
             <V4Skeleton height={320} radius={14} />
           </section>
         ) : (
-          <ZonasEvento zonas={vivo.zonas} venta={venta} colores={colores} eventId={eventId} />
+          <ZonasEvento
+            zonas={vivo.zonas}
+            venta={venta}
+            colores={colores}
+            eventId={eventId}
+            onSenalar={setZonaSobre}
+          />
         )}
         <LoQueSigue
           event={row}
@@ -171,6 +184,8 @@ export function ResumenV5({ event, hub, eventId, token, role }: Props) {
               <MapaOcupacion
                 mapa={vivo.mapa}
                 estados={vivo.estados}
+                ofertaDe={vivo.ofertaDe}
+                resaltar={zonaResaltada?.id ?? null}
                 matiz={matiz}
                 altoMax={movil ? 260 : 420}
                 descripcion={`Plano de ${titulo}: ${entero(vendidos)} de ${entero(total)} lugares ocupados.`}
@@ -193,6 +208,12 @@ export function ResumenV5({ event, hub, eventId, token, role }: Props) {
                 <i data-l="vendido" aria-hidden="true" />
                 Ocupado
               </span>
+              {zonaResaltada && vivo.ofertaDe ? (
+                <span>
+                  <i data-l="resalte" aria-hidden="true" />
+                  {zonaResaltada.nombre}
+                </span>
+              ) : null}
             </p>
           ) : null}
         </section>

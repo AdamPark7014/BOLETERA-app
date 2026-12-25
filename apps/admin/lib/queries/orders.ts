@@ -18,6 +18,10 @@ export type OrderRow = {
   buyerName: string;
   buyerEmail: string;
   createdAt: string;
+  /** Boletos de la orden (el listado lo trae). */
+  ticketCount?: number;
+  /** «VIP · Fila H · 13 y 14» (el listado lo trae; null sin lugares). */
+  seatSummary?: string | null;
   event: { title: string };
   payment: { gateway: string; status: string } | null;
 };

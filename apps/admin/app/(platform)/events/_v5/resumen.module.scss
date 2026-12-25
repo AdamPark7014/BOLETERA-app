@@ -1285,7 +1285,25 @@
     grid-template-columns: minmax(0, 1.2fr) 104px minmax(120px, 1.4fr) 56px 104px;
   }
 }
-@container zonas (max-width: 620px) {
+// Tarjeta media (laptop, media pantalla): una tabla de cuatro columnas, un renglón por zona, como la maqueta.
+// Los ingresos por zona se van a la pestaña Ventas; el total cobrado queda en el renglón de Total.
+@container zonas (min-width: 461px) and (max-width: 620px) {
+  .fila,
+  .tabla:not([data-con-venta]) .fila {
+    grid-template-columns: minmax(0, 1fr) 88px minmax(104px, 1.2fr) 60px;
+    gap: 10px;
+  }
+  .fila > :nth-child(5),
+  .fila:not(.filaTotal) > :nth-child(6) {
+    display: none;
+  }
+  .filaTotal > :nth-child(6) {
+    grid-column: 1 / -1;
+    justify-self: end;
+    margin-top: -4px;
+  }
+}
+@container zonas (max-width: 460px) {
   .fila,
   .tabla:not([data-con-venta]) .fila {
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1621,6 +1639,10 @@
     background: #fff;
     box-shadow: 0 0 0 1px #b9b4aa;
   }
+  i[data-l='resalte'] {
+    background: #e6c98f;
+    box-shadow: 0 0 0 2px rgba(230, 201, 143, 0.35);
+  }
 }
 
 @media (max-width: 1280px) {
@@ -1778,4 +1800,42 @@ ul:has(> .sigue) {
 
 .ingreso {
   white-space: nowrap;
+}
+
+// Últimas órdenes (maqueta): «Taquilla · 1 boleto · $2,450.00» en un renglón y debajo «VIP · Fila D · 2 · 24 dic,
+// 16:52»; el lugar se recorta con puntos suspensivos y la fecha nunca se parte.
+.recienteNombre small {
+  display: flex;
+  min-width: 0;
+  gap: 0;
+  white-space: nowrap;
+}
+.lugarOrden {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cuandoOrden {
+  flex: none;
+}
+.lugarOrden + .cuandoOrden::before {
+  content: ' · ';
+  white-space: pre;
+}
+
+// Tabla media: «10 de 679» y la barra en el mismo renglón, como la maqueta.
+@container zonas (min-width: 461px) and (max-width: 620px) {
+  .vendidos {
+    grid-template-columns: auto minmax(40px, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .vendidos > .vendidosTxt {
+    order: -1;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    em {
+      display: none;
+    }
+  }
 }

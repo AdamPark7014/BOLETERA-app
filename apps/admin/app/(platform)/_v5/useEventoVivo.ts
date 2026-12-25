@@ -35,6 +35,8 @@ export type EventoVivo = {
   mapaListo: boolean;
   /** Estado de cada butaca por `seatId` en MAYÚSCULAS (`SOLD`, `AVAILABLE`…); `null` mientras se lee. */
   estados: Record<string, string> | null;
+  /** Zona (oferta) de cada butaca: para resaltar una zona en el plano. */
+  ofertaDe: Record<string, string> | null;
 };
 
 const VACIO: EventoVivo = {
@@ -49,10 +51,11 @@ const VACIO: EventoVivo = {
   mapa: null,
   mapaListo: false,
   estados: null,
+  ofertaDe: null,
 };
 
 type PaginaButacas = {
-  items?: { seatId?: string | null; status?: string }[];
+  items?: { seatId?: string | null; status?: string; offerId?: string | null }[];
   nextCursor?: string | null;
 };
 
@@ -110,6 +113,7 @@ export function useEventoVivo(token: string | null, eventId: string | null): Eve
         mapa: null,
         mapaListo: false,
         estados: null,
+        ofertaDe: null,
       });
 
       // Entrada general (sin plano en el evento): no se pide el plano ni el estado de butacas, así no hay 404 de ruido.
@@ -118,6 +122,7 @@ export function useEventoVivo(token: string | null, eventId: string | null): Eve
         return;
       }
 
+      const ofertaDe: Record<string, string> = {};
       const cargarEstados = async (): Promise<Record<string, string>> => {
         const estados: Record<string, string> = {};
         let cursor: string | null = null;
@@ -131,6 +136,7 @@ export function useEventoVivo(token: string | null, eventId: string | null): Eve
           );
           for (const it of res.items ?? []) {
             if (it.seatId && it.status) estados[it.seatId] = it.status.toUpperCase();
+            if (it.seatId && it.offerId) ofertaDe[it.seatId] = it.offerId;
           }
           cursor = res.nextCursor ?? null;
           if (!cursor) break;
@@ -150,7 +156,7 @@ export function useEventoVivo(token: string | null, eventId: string | null): Eve
       }
       setDatos((d) => ({ ...d, mapa, mapaListo: true }));
       const estados = await pEstados;
-      if (vivo && estados) setDatos((d) => ({ ...d, estados }));
+      if (vivo && estados) setDatos((d) => ({ ...d, estados, ofertaDe }));
     })().catch(() => {
       if (vivo) setDatos({ ...VACIO, estado: 'error' });
     });

@@ -15,6 +15,10 @@ type Props = {
   /** Alto máximo del dibujo en px; el plano se encoge para caber y queda centrado. */
   altoMax?: number;
   className?: string;
+  /** Zona (oferta) que se resalta: sus butacas en champaña pleno y las demás atenuadas. */
+  resaltar?: string | null;
+  /** Oferta de cada butaca (id de butaca → id de oferta). */
+  ofertaDe?: Record<string, string> | null;
 };
 
 type Punto = {
@@ -22,6 +26,7 @@ type Punto = {
   y: number;
   zona: number;
   estado: 'vendida' | 'libre' | 'apartada' | 'otra';
+  oferta: string | null;
 };
 
 const CONSUMIDOS = new Set<string>(CONSUMED_STATUSES);
@@ -55,6 +60,8 @@ export function MapaOcupacion({
   descripcion,
   altoMax = 440,
   className,
+  resaltar = null,
+  ofertaDe = null,
 }: Props) {
   const lienzo = useRef<HTMLCanvasElement>(null);
   const caja = useRef<HTMLDivElement>(null);
@@ -76,7 +83,7 @@ export function MapaOcupacion({
               : 'otra';
         acum.total += 1;
         if (estado === 'vendida') acum.vendidas += 1;
-        puntos.push({ x: s.x, y: s.y, zona, estado });
+        puntos.push({ x: s.x, y: s.y, zona, estado, oferta: ofertaDe?.[s.id] ?? null });
       }
       porZona.push(acum);
     });
@@ -110,7 +117,7 @@ export function MapaOcupacion({
     dist.sort((a, b) => a - b);
     const separacion = dist[Math.floor(dist.length / 2)] ?? celda;
     return { limites, puntos, porZona, separacion, escenario: mapa.venue?.stage ?? null };
-  }, [mapa, estados]);
+  }, [mapa, estados, ofertaDe]);
 
   useEffect(() => {
     const cv = lienzo.current;
@@ -159,24 +166,30 @@ export function MapaOcupacion({
         ['apartada', 'rgba(214,190,150,.8)', r],
         ['vendida', '#ffffff', Math.max(r * 1.4, 2)],
       ];
+      // Zona resaltada (maqueta: VIP en champaña pleno): sus libres van enteras y las de las demás zonas, atenuadas.
+      const hayResalte = Boolean(resaltar && puntos.some((p) => p.oferta === resaltar));
       for (const [estado, color, radio] of capas) {
-        g.fillStyle = color;
-        g.beginPath();
-        for (const p of puntos) {
-          if (p.estado !== estado) continue;
-          const x = px(p.x);
-          const y = py(p.y);
-          g.moveTo(x + radio, y);
-          g.arc(x, y, radio, 0, Math.PI * 2);
+        for (const enZona of hayResalte && estado === 'libre' ? [false, true] : [null]) {
+          g.fillStyle =
+            enZona === true ? '#e6c98f' : enZona === false ? 'rgba(214,190,150,.38)' : color;
+          g.beginPath();
+          for (const p of puntos) {
+            if (p.estado !== estado) continue;
+            if (enZona !== null && (p.oferta === resaltar) !== enZona) continue;
+            const x = px(p.x);
+            const y = py(p.y);
+            g.moveTo(x + radio, y);
+            g.arc(x, y, radio, 0, Math.PI * 2);
+          }
+          g.fill();
         }
-        g.fill();
       }
     };
     pintar();
     const ro = new ResizeObserver(pintar);
     ro.observe(cj);
     return () => ro.disconnect();
-  }, [modelo, matiz, altoMax]);
+  }, [modelo, matiz, altoMax, resaltar]);
 
   return (
     <div ref={caja} className={className} role="img" aria-label={descripcion}>

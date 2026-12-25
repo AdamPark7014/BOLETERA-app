@@ -667,7 +667,19 @@ export class AdminService {
               processedAt: true,
             },
           },
-          items: { select: { id: true, quantity: true } },
+          // Zona y lugares (pocos: basta para la fila «VIP · Fila H · 13 y 14» del panel).
+          items: {
+            select: {
+              id: true,
+              quantity: true,
+              offer: { select: { name: true } },
+              tickets: {
+                select: { section: true, row: true, seatNumber: true },
+                orderBy: { createdAt: 'asc' },
+                take: 8,
+              },
+            },
+          },
           _count: { select: { refunds: true } },
         },
       }),
@@ -693,6 +705,8 @@ export class AdminService {
           refundedAt: o.refundedAt,
           event: o.event,
           ticketCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
+          /** «VIP · Fila H · 13 y 14», «General · 2 boletos» o null. */
+          seatSummary: resumenLugares(o.items),
           refundCount: o._count.refunds,
           /** Lo facturado. */
           expectedAmount: o.totalAmount.toString(),
@@ -1241,4 +1255,38 @@ function readBlackouts(value: unknown): {
     }
     return { id, reason, startsAt, endsAt, blocking };
   });
+}
+
+type ItemConLugares = {
+  quantity: number;
+  offer?: { name: string | null } | null;
+  tickets?: { section: string | null; row: string | null; seatNumber: string | null }[];
+};
+
+/**
+ * Lugares de una orden en una línea corta para las listas del panel: «VIP · Fila H · 13 y 14» cuando todo cae en
+ * una fila, «VIP · H-13, J-2 +1» cuando no, y solo la zona cuando no hay butacas numeradas.
+ */
+export function resumenLugares(items: ItemConLugares[]): string | null {
+  if (!items.length) return null;
+  const zonas = [...new Set(items.map((i) => i.offer?.name?.trim()).filter(Boolean))] as string[];
+  const zona = zonas.length === 1 ? zonas[0]! : zonas.length > 1 ? `${zonas.length} zonas` : null;
+  const lugares = items.flatMap((i) => i.tickets ?? []).filter((t) => t.seatNumber);
+  const total = items.reduce((a, i) => a + i.quantity, 0);
+  if (!lugares.length) return zona;
+  const filas = new Set(lugares.map((t) => t.row ?? ''));
+  let texto: string;
+  if (filas.size === 1 && [...filas][0] && lugares.length <= 4) {
+    const nums = lugares.map((t) => t.seatNumber!);
+    const lista =
+      nums.length === 1 ? nums[0]! : `${nums.slice(0, -1).join(', ')} y ${nums[nums.length - 1]}`;
+    texto = `Fila ${[...filas][0]} · ${lista}`;
+  } else {
+    const muestra = lugares
+      .slice(0, 3)
+      .map((t) => (t.row ? `${t.row}-${t.seatNumber}` : t.seatNumber!));
+    const resto = total - muestra.length;
+    texto = `${muestra.join(', ')}${resto > 0 ? ` +${resto}` : ''}`;
+  }
+  return zona ? `${zona} · ${texto}` : texto;
 }

@@ -110,20 +110,28 @@ export function VentasRecientes({ eventId, zona }: { eventId: string; zona: stri
             const canal = nombreCanal(o.channel || 'WEB');
             const persona =
               o.buyerName && o.buyerName.toLowerCase() !== canal.toLowerCase() ? o.buyerName : null;
-            const titulo =
-              persona ?? (o.channel === 'TAQUILLA' ? 'Venta en taquilla' : `Compra · ${canal}`);
+            const titulo = persona ?? canal;
             const [estado, tono] = ESTADO_ORDEN[o.status] ?? [o.status, 'neutral'];
             return (
               <li key={o.id}>
                 <Link href={`/orders/${o.id}`} className={s.ultima}>
                   <span className={s.recienteNombre}>
                     <b title={titulo}>
-                      {titulo} · {monto > 0 ? dinero(monto) : '—'}
+                      {titulo}
+                      {o.ticketCount
+                        ? ` · ${o.ticketCount} ${o.ticketCount === 1 ? 'boleto' : 'boletos'}`
+                        : ''}{' '}
+                      · {monto > 0 ? dinero(monto) : '—'}
                     </b>
-                    <small>
-                      {persona ? `${canal} · ` : ''}
-                      {formatInZone(new Date(o.createdAt), zona, 'daymonth')},{' '}
-                      {formatInZone(new Date(o.createdAt), zona, 'time')} · {o.publicId}
+                    {/* Maqueta: zona y lugares primero, luego cuándo; el folio queda en el detalle. */}
+                    <small title={o.publicId}>
+                      {o.seatSummary || persona ? (
+                        <span className={s.lugarOrden}>{o.seatSummary ?? canal}</span>
+                      ) : null}
+                      <span className={s.cuandoOrden}>
+                        {formatInZone(new Date(o.createdAt), zona, 'daymonth')},{' '}
+                        {formatInZone(new Date(o.createdAt), zona, 'time')}
+                      </span>
                     </small>
                   </span>
                   <span className={s.estadoOrden} data-tono={tono}>
