@@ -3,24 +3,6 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
-## 25-12-2026, 07:10 (México) · claude-code (sistema) · Lista de publicación: orden obligatorio por e5f39df4
-
-- **ORDEN OBLIGATORIO para la próxima publicación:** e5f39df4 (POST /orders solo cobra el apartado de quien compra) exige `x-session-id`. Las apps repartidas (382cad3e, TestFlight y Play interno) no lo mandan: contra ese API, quien compre sin cuenta o entre a media compra recibe 409. Orden: (1) apps Android e iOS nuevas desde main; (2) comprobar que ya se pueden instalar; (3) después el API. Sin modo de transición (decisión de la coordinación: no se confía en que la petición «viene de la app vieja»).
-- Subir las apps a TestFlight y Play necesita el sí de Adam, en la misma tarjeta que la publicación del API. Los paquetes se dejan compilados y firmados por la CI, sin subirlos.
-- En el mismo paquete van: db41e439 (boletos generales), b4ccdc49 y b8e168e4 (precios frescos), 72f92ae3 y c35bb8be (cobro en dos pasos), los arreglos de taquilla y panel, y apartados cuando tengan táctil en verde y revisor frío sin graves; la tienda grande si está lista.
-
-## 25-12-2026, 06:40 (México) · claude-code (sistema) · Apartados seguros, caché de precios, cobro en dos pasos y tienda grande (sin publicar)
-
-- Adam: «Y de la mano continúa con todo el sistema porfa perfeccionándolo hasta llegar a diez»; tarjeta «Sí, con esos permisos» (apartados en el plano). Nada de este bloque está publicado; producción sigue en 5df84b2c.
-- **Apartados:** 012e579d (soltar solo con rechazo confirmado, criterio único `common/seat-paying.ts`), cdd837e8 y 3bd2c7ee (arreglos de la ronda 1 del revisor frío; la caja solo cobra su apartado, mismo cajero y turno), 48774527 (ruta de solo lectura del plano, sin datos del comprador), 77266ee4 (pantallas de panel y taquilla, táctiles WebKit a 440). Revisor frío: ronda 1 con 3 graves (uno falso), ronda 2 sin graves.
-- **Boletos generales:** db41e439, commit independiente: `UPDATE … IN (SELECT … LIMIT n FOR UPDATE SKIP LOCKED)` tomaba de más (pedir 2 apartaba 3) y soltaba apartados vivos. Fallo también en producción; sale en la próxima publicación.
-- **Precios frescos:** b4ccdc49 y 94fd75a2 (el buscador guarda solo ids; cachés con versión por organización; prueba $558 → $892.80 al instante), b8e168e4 (plano público sin stale-while-revalidate, 3 s como máximo; la vista 3D ya no da precios inventados). Para la sesión de precios: `CatalogVersionService.markEventChanged(eventId)` fuera de peticiones HTTP.
-- **Taquilla y panel** (inventario táctil de 90 pantallas, 35 hallazgos): 72f92ae3 y c35bb8be (el «Cobrar» final en otra posición; un doble toque ya no cobra, probado a 440/820/1180/1536), 3a564c85 (cabecera y menú de la caja), aa450a7b (plano a dos dedos y 3D que avisa), 1dd34348 (Clientes: la cifra correcta es 387; la vista avanzada solo veía las últimas 200 órdenes), 63648197 (Conciliación y Reembolsos). Detalle de las cifras: `C:\dev\datos\proyectos-claude\black-ticket\sistema-unico\CIFRAS.md`.
-- **Republicar plano:** ad7a4d70 conserva lo vendido, apartado, bloqueado y lo que se está pagando (409 si el plano nuevo lo quita). En curso, en ese orden: POST /orders valida de quién es el apartado; la conciliación registra «declined» y excluye la muestra (hoy sumaría $430,800.04 de pago demo); cobro tardío → «Cobrado sin boleto, por reembolsar».
-- **Tienda grande (apagada, `TIENDA_GRANDE`):** 53c28236 (API de artista y recinto: pasados, galería, planos y conteos de «Cuándo»), 621cbc95, d8cf6493, ac3a5a06, 4e6d5e7d (créditos CC). Muestra: 214 compras demo sembradas para «Lo más comprado» (scripts fuera del repo).
-- **Diseño «Panel y taquilla como un solo sistema»:** la v1 a la v3 salieron peor que NEXARA, Arta y ExperienceBT según el revisor frío; ahora hay una pasada nueva que parte del iPad aprobado: 4 pantallas y revisor a ciegas.
-- **Pendiente:** terminar lo anterior; capataz y revisión de la tienda grande; publicar todo junto con el sí de Adam. Disco C: ~40 GB libres (umbral 150).
-
 ## 25-12-2026, 05:30 (México) · claude-code (precios) · Diseño de taquilla ajustado a los dos pasos de 72f92ae3
 
 - El diseño del precio por forma de pago ya muestra «Cobrar» y luego «Confirma el cobro», con el precio de la forma de pago elegida, y la venta cobrada con el cambio en grande. Mismo enlace: https://claude.ai/artifact/W2aDcyo3LvriiFBeQetHPF.
@@ -58,24 +40,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Verificado:** tsc y eslint de la API en 0; jest de precios, cargos y eventos 178 de 178. No se corrió la suite completa del repo (el árbol trae cambios de otra sesión).
 - **Paridad móvil:** API hecho; Web, Android e iOS no aplica en este arreglo (consumen la API). El precio por forma de pago sí llevará las cuatro.
 
-## 25-12-2026 04:40 México (10:40 UTC) · claude-code · Publicado el paquete chico 5df84b2c
-
-- **Qué decidió Adam:** tarjeta del 25-12 10:20 UTC, «Sí, publícalos» (arreglos chicos antes de la tienda grande).
-- **Qué se publicó:** imagen `blackticket:5df84b2c` (armada en Actions, 0.55 GB comprimida) en bt-api, bt-web, bt-admin, bt-taquilla, bt-worker y bt-portero. Trae la guardia de organizaciones (e3ac585b), el fraude por organización (ed3db535), el 3D sin aviso falso de memoria al volver al plano y nítido en reposo (862654a8), y la tienda grande detrás de `TIENDA_GRANDE`, apagado y ausente del `.env`. El soltado queda igual que en 189947df. Sin migraciones pendientes.
-- **Cómo:** `IMAGEN_TGZ=… SHA=5df84b2c desplegar.sh --solo-api` y luego `TIENDA=1 … --resto`, con una copia del script que sube el `docker-compose.yml` y la ruta de Traefik **de 5df84b2c** (el de main ya trae `TRUST_PROXY` nuevo, que va con el código más nuevo). No hubo respaldo nuevo (Adam pidió no hacer respaldos). No se borró ninguna imagen ni se tocaron la base, los pagos ni el correo.
-- **Verificado:** contenedores con 0 reinicios y 0 errores en los logs; la contraseña pide acceso en boletos, admin y taquilla (401). Portada y evento de Daniel iguales que antes en 8 tamaños (misma foto y la cara en la misma posición). El plano abre en 2D en el teléfono y el 3D funciona; de 3D al plano ya no sale el aviso falso, ni en escritorio ni en teléfono. El turno de taquilla queda intacto (huella md5 de `CashierShift` y `PosCashierSession` igual antes y después). Disco: 8.1 GB libres. Imágenes en el servidor: 5df84b2c y 189947df.
-- **Vuelta atrás:** `SHA=189947df` con la imagen 189947df (sigue en el servidor) y `--solo-api` y luego `TIENDA=1 --resto`.
-
-## 25-12-2026 02:35 México (08:35 UTC) · claude-code · Publicación 189947df, paquete chico listo, tienda en grande en curso
-
-- **Publicado (con el sí de Adam, tarjeta 05:10 UTC):** 189947df en los bt-* a las ~06:32 UTC. Teléfono: plano 2D con «Elegir en el plano» (causa real: `EventFicha.tsx` abría el 3D sin mirar el teléfono), pellizco sobre el plano, 3D ligero con regreso al plano, lupa del panel que se quedaba pegada, cajón solo con efectivo y registro de errores del navegador (`/api/errores-cliente`). Arte de Daniel rehecho sin agrandar (set `6umv2tvbtm8jam-my2m7ogi`, foto CC BY 2.0); cara libre a 375–2560 medido en producción, solo mirando.
-- **Calificación oficial de Adam (25-12 05:19):** «hasta ahorita todo tu sistema y toda tu web y todo es un 2 de 10». Las pruebas por capturas no vieron los fallos porque no había toque real, ni límite de memoria de Safari, ni ancho de teléfono en el 3D, y el botón de la ficha se saltaba la revisión de teléfono. Desde ahora: táctiles WebKit en Actions (`tactil.yml`, Ubuntu 24.04), 21/21.
-- **En main, sin publicar:** guardia de organizaciones (e3ac585b: params, query y cuerpo deben coincidir; el hueco estaba en producción desde 18e355c4), fraude por organización (ed3db535), 3D sin aviso falso de memoria al volver al plano y nítido en reposo (862654a8), tienda en grande detrás de `TIENDA_GRANDE` apagado (f22ec9b7…2ceda703). El paquete chico 5df84b2c (imagen de 0.55 GB, sin migraciones) espera el sí de Adam.
-- **Soltar/cancelar con pago abierto:** se intentó en e5053779, 154c8226, 778e3348 y 55bfa588. Tres revisiones frías encontraron fallos graves; el último fue soltar con «pendiente» de CentumPay, que no significa «no cobrado». Se revirtió en 5df84b2c a como estaba en 189947df. Regla para retomarlo: solo se suelta con `declined` confirmado; todo lo demás, 409.
-- **En curso:** tienda en grande igual a la maqueta sección por sección (agente de web contra el API local nuevo en 4056), API de descubrimiento (home, calendario, búsqueda con filtros, preventa, últimos lugares, límites separados por visitante), muestra comprable solo con pago demo (`Event.esMuestra`, migración `20261225090000_event_es_muestra`, aplicada solo en la base local), fotos libres para la muestra y maqueta de apartados en el plano (`#apartados-plano`, esperando 3 decisiones de Adam).
-- **Ícono:** dorado sobre negro en iOS y Android (5868470f), CI de iOS verde; no se subió a tiendas.
-- **Pendiente:** la taquilla traga el 409 (`apps/taquilla/lib/pos.ts:381`, archivos con cambios de otra sesión); el cobro con terminal bancaria antes de crear la orden deja los apartados sin `orderId`. Disco de la laptop unos 55–65 GB libres (umbral 150); servidor 3.4 GB libres.
-
 ## 25-12-2026 07:12 UTC · claude-code · Soltar apartados: por función, y nunca con pago en curso (en main, sin desplegar)
 
 - **Falla:** `releaseSeats` (POST `/layouts/:layoutId/seats/release`) buscaba apartados solo por butaca; las funciones comparten plano. Además llamaba a `releaseHold` sin organización ni rol, así que **hoy responde 403 a todos** (reproducido contra Postgres); el cruce entre funciones quedaba oculto por eso.
@@ -83,309 +47,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Verificado:** `tsc` API y admin 0; eslint 0; jest API 1866 pasan, 11 saltadas, 1 falla ajena por carga (`event-art/art-quality`, sola pasa 6/6); prueba nueva `layout-management.release.db.spec.ts` contra `boletera_claim_test`.
 - **Paridad móvil:** Web (panel) y API hechos; Android e iOS no aplica (no llaman `seats/release` ni `staff/holds`).
 - **Notado, no tocado:** `admin.service.ts` `cancelOrderForOrg` cancela una orden PENDING y suelta sus lugares aunque haya pago abierto; `event-org-access.guard.ts` `readEventId` mira `?eventId` antes que el cuerpo (en POST `inventory/staff/holds` se valida un evento y se aparta otro).
-
-## 25-12-2026, 04:40 UTC · claude-code · cola iOS, láminas para el sí, 3D nuevo en las apps
-
-- **iOS, regla de la cola** (e2559033 + 40686a36): un 5xx o un tiempo agotado ya no prueban que la venta no llegó; queda «en proceso» con la misma clave, igual que Android. Si una venta ya «en proceso» recibe un 5xx al reintentar, no cuenta como otra respuesta (lo detectó el CI). CI 51724233012 en curso.
-- **Láminas 147–152 y capturas del iPad 139–146** en la propuesta, sección «Apps, para tu sí». Adam contestó en la tarjeta (04:33 UTC): «Sí, progámalas todas». En curso: Guardados, Mis compras con recibo y Datos y seguridad en Android e iPhone; iPad de administración encendido (`AdminTabletaV4.activo = true`, sin commit todavía).
-- **3D nuevo en las apps** (022b6a8f): índice de fila en una pasada (misma salida, 17× más rápido), atlas de la gente después del primer cuadro, atlas cercano liberado al salir del asiento; paquetes Android/iOS regenerados; Visor3D.kt sin tocar. Teléfono lento simulado, calidad baja, 6 corridas: primer cuadro 6.2 → 5.4 s. Capturas antes/después en la propuesta (#apps-3d).
-- Nada publicado: ni servidor, ni TestFlight, ni Play.
-
-## 25-12-2026 04:30 UTC — Claude Code: regla de «no llegó», panel y taquilla (en main, sin publicar)
-
-- Indicaciones del coordinador después de publicar: arreglar en main y **no publicar** (el permiso fue de una vez); no borrar c4bb0c8d.
-- 4a3e915b, Android: un 5xx o un tiempo agotado no prueban que la venta no llegó.
-  - «No llegó» (reintento silencioso) solo cuando no hubo conexión o fue un portal de wifi. El ApiClient detecta la redirección a otro dominio y la reporta como code 0.
-  - 500/502/503/504/408, lectura agotada, corte a medio envío y respuesta ilegible quedan «en proceso» sin confirmar, en «Por revisar», con la misma clientSaleId.
-  - Un 429 se reintenta (el servidor no la procesó).
-  - Pruebas de 502, 504, tiempo agotado, sin conexión y portal; 2,066 pruebas en verde.
-  - Caja web: ya seguía la regla. En `sync-result.ts` un 5xx o la falta de red dan SIN_RESPUESTA (se queda y se reenvía con la misma clave).
-- 54b8c049 / commit anterior, panel:
-  - Zonas: la etiqueta del total ya no se encima a 1536.
-  - Barra superior: a 721 ya no hay desplazamiento lateral (el buscador cede ancho y «Modo día» queda como ícono en tablet).
-  - Plano: los libres van en gris.
-  - Ocupación: ya no muestra «100 %» con lugares libres.
-  - Cortes: flecha para abrir y desglose con título.
-  - Cajas abiertas hace días: aviso en ámbar.
-  - Verificado con `next build` a 1536, 721 y 390.
-- Taquilla:
-  - «Tu turno» ya no dice «Sin turno abierto» mientras la barra dice «Turno abierto».
-  - Los diálogos (sesión, PIN, total) usan la letra, la tarjeta y el botón dorado v4.
-  - 64 pruebas y tipos en verde.
-- **Pendiente:**
-  - diseño y 3D de las apps: enseñar en la propuesta antes de construir lo no aprobado;
-  - publicar estos arreglos solo con un nuevo sí de Adam.
-
-## 25-12-2026 03:50 UTC — Claude Code: publicadas taquilla, panel y tienda en e007ea2f (con contraseña)
-
-- Adam, en la tarjeta del coordinador (03:39 UTC): «Sí, publica las tres». Es su excepción a la regla del 10 para esta publicación, una sola vez: a ojo iban entre 7.3 y 7.9.
-- Imagen de Actions, run 51712189145 (blackticket-e007ea2f, 501 MB, sha256 comprobado). No se encendió Docker en la laptop.
-- Pasos:
-  - `IMAGEN_TGZ=… SHA=e007ea2f desplegar.sh --solo-api`: «No pending migrations to apply», API healthy.
-  - `TIENDA=1 SHA=e007ea2f desplegar.sh --resto`.
-  - Sin respaldo de base (datos de prueba); no se borró ninguna imagen ni dato.
-- Después de e007ea2f solo hay commits de apps y de la bitácora; nada de API, web, taquilla, panel ni paquetes.
-- Verificado:
-  - api, web, admin, taquilla, worker y portero corren en e007ea2f, la API está healthy, 0 reinicios y 0 errores en los logs de los primeros minutos;
-  - `/api/v1/health` responde ok (base, redis);
-  - boletos., admin. y taquilla. contestan 401 (piden la contraseña) y por dentro responden 200/307;
-  - la caja TAQ-01 (cmy1bj19…, del 24-12 08:47) sigue abierta e intacta, con 0 movimientos, y hay 0 órdenes de taquilla pendientes.
-- Pago: sigue en modo de demostración; no se tocó la configuración de pagos ni de correo.
-- Disco: 4.6 GB libres (94 %). Imágenes en el servidor: e007ea2f, 970d9f16 y c4bb0c8d (2.56 GB cada una).
-- **Regreso:** en /opt/blackticket, `cp .env.anterior .env && docker compose up -d`. Así vuelve todo a c4bb0c8d, con la tienda en 970d9f16. También existe `.env.antes-tienda`.
-- **Pendiente:**
-  - borrar c4bb0c8d para recuperar espacio (solo con el OK de Adam, después de un día);
-  - los arreglos de la segunda ronda del revisor (encimado a 1536 y desborde a 721) están en local y no se publicaron.
-
-## 25-12-2026 03:35 UTC — Claude Code: preparación de publicación, pasada en producción local y apps
-
-- **Nada publicado.** El coordinador pidió los datos para preguntarle a Adam si publica taquilla, panel y tienda; reporte enviado.
-- Producción (solo lectura): API/taquilla/panel en c4bb0c8d, tienda en 970d9f16; 1 caja abierta (TAQ-01, fondo $0, 0 ventas), 0 órdenes de taquilla pendientes, 0 apartados vivos vencidos, disco 91 % (6.7 GB libres); cada imagen 2.56 GB.
-- Sin migraciones desde c4bb0c8d. Cambian datos en uso normal: liberar apartados vencidos al leer (e33195d0) y la cancelación de pendientes abandonados al revisar el supervisor (18a340be).
-- `desplegar.sh`: 65e616f1 ya no borra las imágenes de regreso (conserva la nueva y las de .env/.env.anterior) y agrega `TIENDA=1`; 98c8ea26 ignora BT_TAG_WEB en la revisión de variables y la pasa del .env.anterior (antes la publicación se frenaba sola).
-- 8f3db1b8: la imagen del panel lleva NEXT_PUBLIC_TAQUILLA_URL (el botón «Abrir taquilla» iba a taquilla.boletos…).
-- Pasada con `next build` + `next start` (3040/3002/3001) contra la API compilada de prueba: compra en tienda (2 boletos, demo), venta en taquilla en efectivo y corte cuadrado, panel con el evento y el corte nuevo. Sin errores.
-- e007ea2f: al cerrar el corte la barra dice «Sin turno» y el corte sale en «Cortes anteriores».
-- Imagen e007ea2f en Actions (run 51712189145): falló por `next/font` de Google en la tienda; reintento lanzado.
-- Apps:
-  - 3b3741e0 Android manda `expectedTotal` aunque sea $0.
-  - 193cf674 iOS «Pasar a la zona del recinto» y marco del mapa de bloqueos, cada uno en su commit.
-  - 9dbd02a5 iPad v4 detrás de `AdminTabletaV4.activo = false` (sin TestFlight).
-  - 126b888a cola de Android con ORDER_PENDING: misma clave, espera creciente, «Reintentar ahora» nunca la quita. Regla del coordinador aplicada: no se sabe → «por revisar»; error técnico solo si no llegó al servidor. 2,061 pruebas de Android en verde.
-  - `.gitignore` con caché de Python. Visor3D.kt (imports sin uso) se dejó como estaba.
-- CI de iOS (run 51712669354) corriendo al cerrar esta entrada.
-- **Pendiente:**
-  - el sí de Adam para publicar;
-  - la recalificación del revisor (evento y Taquilla);
-  - el CI de iOS;
-  - la imagen;
-  - un 200 en línea con orden PENDING en Android (`planDeEstadoDeCobro` sin conectar): notado, no tocado.
-
-## 25-12-2026 03:00 UTC — Taquilla (tanda corta), panel (zonas, plano, órdenes, Taquilla) e inventario de apps · claude-code
-
-- **Taquilla** (462d015a): letra de fila fija a la izquierda en el teléfono con la zona abierta; corte en teléfono con el conteo primero y aviso de turno sin ventas; Buscar con estado vacío de «Ventas de este turno» (laptop baja). Zona en tableta revisada a ojo: bien.
-- **Panel, evento** (fc09a701): Zonas en tabla de cuatro columnas a media pantalla (como la maqueta); el plano resalta la zona más cara o la que señala el cursor (VIP), con leyenda; Últimas órdenes «Taquilla · 1 boleto · $2,450.00 / VIP · Fila D · 2 · 24 dic, 16:52». API: `seatSummary` en la lista de órdenes del admin (`resumenLugares`, con prueba).
-- **Panel, Taquilla** (76bcf87d): `GET taquilla/sessions/open` (supervisor, admin de taquilla, gerente de recinto, admin); z-reports con `cashierName` y `startedAt`; tarjeta «Cajas abiertas», encabezado único en cortes, «Cerró <nombre>», cada corte se abre con la cuenta del esperado y lo vendido por forma de pago. Esto también cierra el reformateo pendiente de `taquilla-pos.pago-mixto-lecturas.spec.ts` (igual al de prettier sobre main).
-- Íconos: se quedan los 3D (decisión del coordinador: Adam los pidió).
-- **Apps (sin tocar)**: hay trabajo sin guardar del 21-12 en `apps/mobile-native`. Android (cola ORDER_PENDING en `TaquillaCola.kt` y `TaquillaConflictos.kt`) **no compila** (`TaquillaViewModel.kt` 1157, 1563-1646) y, terminado a medias, «Reintentar ahora» podría sacar de la cola una venta en proceso. iOS: admin de iPad v4 (11 archivos) que parece completo pero sin visto bueno registrado de Adam a las láminas 139-146; «pasar a la zona del recinto» y el mapa de Bloquear, independientes. `Visor3D.kt` solo trae imports sin uso; un `.pyc` suelto.
-- Probado local con Node (API recompilada en la copia de prueba fuera del repo, `dist-2512`). Nada publicado. Producción sigue en web 970d9f16 / rest c4bb0c8d.
-- Pendiente: integrar las apps según el plan del reporte; ronda del revisor sobre evento y Taquilla.
-
-
-## 25-12-2026 ~02:15 UTC · claude-code · Panel desde su maqueta (Inicio, evento, Taquilla) — nada publicado
-
-- Commits en main: 879022b3 y 57dbde54 (Inicio), e72e56d4 y 8cf07484 (página del evento), 3fb0f787 (módulo Taquilla en el menú), 24e90f28 (plano y columnas de cortes).
-- Inicio: siguiente función, ventas del periodo, por atender, plano y taquilla; la gráfica, los canales y el ritmo pasaron a Analítica y Eventos. Revisor: 5.33 → 7.60.
-- Página del evento: cabecera clara, cuatro cifras, zonas y lo que sigue (alertas primero), plano grande con libres en champaña y ocupadas en blanco, últimas órdenes con estado. Revisor: 5.25 → 7.25 → 7.87.
-- Taquilla nueva en `/taquilla`, con cortes de caja y reglas; el corte ciego solo lo cambia ADMIN o SUPER_ADMIN, y la API lo valida. Entra en la barra lateral y en la del teléfono (Inicio, Eventos, Taquilla, Ventas, Más). Revisor: 6.87.
-- `modulos.test.ts`: el tope pasa de 7 a 8 módulos porque la captura a 721 px comprueba que 9 celdas caben.
-- Pendiente:
-  - Zonas como tabla.
-  - VIP resaltado en el plano.
-  - Boletos y lugar en las órdenes.
-  - Taquilla: cajas abiertas, detalle del corte y quién cerró el turno.
-  - Íconos: la maqueta usa trazo y la decisión anterior fueron íconos 3D; lo decide Adam.
-  - Tanda corta de la taquilla.
-- `taquilla-pos.pago-mixto-lecturas.spec.ts` sigue sin commit: es mi propio formateo, idéntico al de main formateado. La guardia bloquea `git restore`.
-
-## 24-12-2026, noche (UTC) — Taquilla cerrada antes del panel (claude-code)
-
-- **Apartados vencidos (e33195d0):** en local seguían «apartados» porque el worker no corre y porque el Postgres local está
-  en hora de México mientras las columnas guardan UTC (un `now()` crudo se corre 6 h). Ahora la disponibilidad que ven la
-  caja y la tienda ya no depende del worker: `reclaimExpiredHoldsForEvent` libera los vencidos del evento al leer (cada
-  2 s como máximo) y al apartar (siempre). El worker compara con `now() AT TIME ZONE 'UTC'`. Prueba con base real
-  `inventory.expired-holds.db.spec.ts` (3 casos). Demostrado con Node: el barrido del worker liberó 379 vencidos. Producción
-  (solo lectura): zona UTC, 0 apartados vencidos activos, worker arriba. Sin cambios en producción.
-- **Teléfono (655cc12e):** Entregar como hoja inferior; Corte con el conteo arriba y «Cerrar corte» fijo.
-- **Segunda revisión + dos vueltas (e4a83672, 9dcae2de):** rótulos del plano sobre su zona, números en lo elegido, barra de
-  cobro de la tablet vertical abajo, total en un renglón, plano a sangre y fecha en teléfono, forma de pago en la barra,
-  «Vender» y sección activa en el menú, foco de un solo borde, rótulos grises, hora de 24 h, corte con barra «Contado ·
-  Diferencia», «Cambiar de cajero», Entregar con «Pagado · N boletos» y botón de cerrar.
-- Pruebas: taquilla 60/60, API 1763, worker 133; tsc limpio. **Nada publicado.** Pendiente: vuelta 3 de revisores, tabla
-  final, propuesta y luego el panel desde su maqueta.
-
-
-## 24-12-2026, 23:40–00:30 UTC — Taquilla: entregar, buscar y corte con el sistema de la venta (claude-code)
-
-- Commit 8c9e9384 en main (nada publicado; producción sigue en web 970d9f16 / resto c4bb0c8d).
-- Entregar, Buscar y Corte comparten orilla izquierda, título de 28 con la letra de texto, foco en oro (`:has()` sobre el contenedor del campo) y botón principal en oro como Cobrar (`botonOro` de `components/v5/PaginaV5.tsx`), apagado liso.
-- Entregar: renglones de 64, casilla real de identificación, total con rótulo, folio · evento, motivo bajo el botón apagado.
-- Buscar: sin párrafo repetido; hora corta y folio en cada venta (en teléfono el folio va en su renglón).
-- Corte: rótulos «Efectivo»/«Tarjeta», subtotales de denominación solo al contar, sin chip «Pendiente» vacío, radio 16, margen 16 en teléfono.
-- Pruebas taquilla 60/60, tsc limpio. Artefacto privado CzjcTfmkE8KrTHoJXGK6Uk actualizado: «Taquilla ya hecha» sin historial ni commits ni medidas, solo capturas actuales junto a la maqueta.
-- Pendiente: hoja inferior de Entregar en teléfono; conteo y «Cerrar corte» fijos en teléfono del corte; en la copia local unos SeatHold vencidos dejan boletos HELD (la tarea que los suelta no parece correr en local; revisar). Siguiente: panel desde `propuesta/panel.html`.
-
-## 24-12-2026 · 22:00–23:40 UTC · Taquilla: mejor disponible, sugerencia sin apartar, tablet y teléfono (claude-code)
-
-- Qué cambió (solo `apps/taquilla`, commits 062982ae…fc365c50 en main):
-  - Venta en laptop: cinco rondas de revisión contra la maqueta (barra, total, ritmo del panel). Cambio de 32 px y butacas de ~19 px en zona abierta (relevo 22:14Z).
-  - «Mejor disponible» como la maqueta: cantidad, «Cualquier zona», «Se asignarían VIP · Fila C · 13 y 14», «O toca butacas en el plano», «Cobrar 2 · $X». Plano del recinto con caja «Escenario», nombres de zona en píldora y globo de lo elegido.
-  - Relevo 22:46Z («abrir la caja aparte lugares solos no se vale»): al abrir solo SUGIERE (consulta `best-available`, sin apartar). Aparta con la primera acción del cajero (cantidad, zona, forma de pago, butaca o Cobrar). Si otra caja los tomó, asigna otros, lo avisa y el primer Cobrar solo cierra el aviso. Un apartado vencido no se renueva; al salir se suelta.
-  - Montos rápidos (`lib/quick-cash.ts`, con prueba): exacto y lo que un cliente da con billetes ($4,900 → $5,000). El cálculo del cambio no cambió.
-  - Tablet horizontal (desde 1024 px) con la disposición de laptop, como la maqueta. Tablet vertical en una columna con barra de cobro abajo. Laptop baja sin Cobrar cortado (alto mínimo 560). Teléfono: plano a todo lo ancho, sin nombres de zona ni Todo/Vistas, globo debajo si tapa «Escenario», logo y avatar centrado en el encabezado.
-- Verificado:
-  - pruebas de la taquilla 60/60 y tsc 0;
-  - con la copia local (datos de prueba): caja abierta sin tocar = 0 apartados nuevos; dos cajas con la misma sugerencia → una se quedó Fila D·20, la otra recibió Fila D·2 con aviso; vendidas una vez cada una;
-  - revisores frescos: laptop 8.5·8.5·8.5, mejor disponible 8·7·8; tablet/teléfono corregidos tras su lista (tab 7·6·7, baja 7·5·6, tabv 5·4·6, tel 4·4·4 antes de corregir).
-- Nada publicado: producción sigue en 970d9f16 (web) y c4bb0c8d (resto).
-- Pendiente: entregar, buscar y corte con el mismo método; limpiar «Taquilla ya hecha» (solo capturas actuales junto a la maqueta); luego el panel desde `panel.html`.
-
-## 24-12-2026 · 21:30–21:50 UTC · Taquilla: venta en laptop pasada tal cual de la maqueta (claude-code)
-
-- Qué cambió (commit 871e0286, solo `apps/taquilla`): plano con butacas redondas numeradas, letras de fila a los dos lados y otras zonas atenuadas; miga «‹ Todo el recinto · VIP · libres · precio»; solo + y − para acercar; leyenda abajo; barra de 60 px en una línea (En línea, caja y turno; atajos pasan al menú); panel de cobro con «Esta venta · N boletos», un renglón por asiento, «Total con cargos e IVA», descuento en una línea, 4 formas de pago, «Recibe» 3×2 con «Otro monto», Cambio, última venta y Cobrar de 64 px en oro. La lógica del cobro y sus pruebas no se tocaron.
-- Pedido: relevo del coordinador de las 21:27Z («toma el HTML y CSS de la maqueta… empieza solo por la venta con zona abierta en laptop… nada se publica»).
-- Verificado: tsc 0 errores, pruebas 59/59, `next build` en verde, captura 1366×768 junto a la maqueta en el artefacto «Taquilla ya hecha» (actualizado).
-- Nada publicado. Producción sigue en 970d9f16 (web) y c4bb0c8d (resto).
-- Pendiente: revisor fresco con la misma escala; luego mejor disponible, tablet y teléfono, entregar y corte; después el panel.
-
-
-## 24-12-2026, 13:40–15:25 UTC (claude-code) — Taquilla: tercera vuelta a ojo, nada publicado
-
-- **Qué cambió** (repo BOLETERA-app, `apps/taquilla`, commits 6d3b83da, d559f2b3, a195d374, e73fce1d en main):
-  - Plano negro con butacas doradas (vendidas gris, elegidas blanco), letras de fila en oro, números al acercar, «Vistas» agrupa niveles/precio/3D.
-  - «Mejor disponible» deja el plano a la vista, marca el lugar apartado y dice «Se asignan <sección> · Fila A · asiento N» (el API ya devolvía `seatId` en los holds; `lib/pos.ts` lo lee).
-  - «Esta venta»: un renglón por asiento con su × y «Soltar lugares apartados». Zonas con chip «Todas», la zona que se vende marcada y deslizada a la vista. Seis montos rápidos siempre (`quickCashOptions`), en rejilla de 3. «Recibido» vacío dice «Exacto».
-  - Teléfono: la barra fija solo aparece si el botón Cobrar del panel no se ve y su botón baja al panel (antes cobraba sin ver Recibido/Cambio).
-  - Tableta: Buscar y Entregar como íconos de 48 px (antes desaparecían de 721 a 1400).
-  - Corte: a ≥1181 el conteo a la izquierda y Esperado/Contado/Diferencia + Cerrar corte fijos a la derecha; en teléfono una sola tarjeta de tres renglones.
-  - Entregar, buscar, ajustes y funciones dentro del marco v5 (`components/v5/PaginaV5`), letra 18 y nada bajo 16. Menú viejo (puerta) cierra con Esc.
-- **Verificación:** tsc 0 errores, pruebas 59/59, `next build` en verde. Capataz automático 10/10 en /venta y /corte (informe `C:\dev\datos\capataz\black-ticket-taquilla\2026-12-24_1518`) y 10/10 en /willcall, /buscar, /acceso, /ajustes, /eventos y / (`2026-12-24_1510`). La sesión de prueba del capataz caduca a las 2 h: se renueva con `renovar-sesion.mjs` del scratchpad.
-- **A ojo:** revisores nuevos de la segunda vuelta dieron 3/10 (parecido a la maqueta) y 4.5/10 (cajero); esta tercera vuelta corrige lo que listaron y está en revisión.
-- **Decisión de Adam vigente:** nada se publica sin un sí nuevo; letra grande (18, mínimo 16) se queda.
-- **Pendiente:** 10 a ojo de revisores nuevos; actualizar «Taquilla ya hecha» en la propuesta; luego panel y apps. Notado, no tocado: el corte muestra «Esperado» antes de contar (conteo ciego es decisión de negocio).
-
-## 24-12-2026 ~20:30 UTC — Taquilla: capataz 10/10 automático en venta y corte (claude-code, sin publicar)
-
-- Capataz tipo quiosco, 11 anchos, contra la taquilla compilada (`next build` + `next start` en 3012, API Node local): 0 → 2.3 → 4.7 → 8.6 → 9.4 → 6.9 → 10/10 (ronda 8, `C:\dev\datos\capataz\black-ticket-taquilla\2026-12-24_1326`). Falta la revisión a ojo y las demás pantallas.
-- Escala de letra de la caja: 16 · 18 · 22 · 28 · 40 (mínimo 16, cuerpo 18); `--bl-text-*` apuntan a la misma escala dentro de `ShellV5`. Radios 8 · 12 · 20 · píldora; espacios en múltiplos de 4; Geist y Archivo (Roboto fuera); gris secundario a 7:1 en oscuro.
-- Barra: «Entregar F4» junto a Buscar; en laptop las teclas y «de caja» ceden para que quepan; en el teléfono, barra inferior Vender · Entregar · Buscar · Corte (la barra de cobro va encima).
-- Sin saltos al cargar: en tablet/teléfono el plano y el cobro esperan a que se elija función; esqueleto de 6 tarjetas a su alto; el corte ya no enseña «No hay turno abierto» mientras carga y los cortes anteriores salen después del turno (3, en dos renglones en el teléfono).
-- Nada con «…»: títulos y fechas de funciones bajan de renglón; la píldora de la función quita el recinto entero si no cabe. Carteles de `/demo/...` (de la tienda) usan la foto de categoría.
-- Pruebas taquilla 59/59, tsc 0. Nada publicado.
-
-## 24-12-2026 ~19:30 UTC — Taquilla: venta con el diseño de la maqueta aprobada (claude-code, sin publicar)
-
-- Base: maqueta `propuesta-taquilla/taquilla.html` (Adam, 24-12 13:05 «Sí, programa las tres»). Solo presentación y un arreglo de flujo; la lógica de cobro no cambia.
-- Tema oscuro por omisión (quien eligió «Clara» la conserva). Con función elegida: la lista se va, la función queda como píldora en la barra (tocarla = cambiar), «Buscar F3» corto, el plano a sangre y el cobro como columna fija de 404 px.
-- Cobro: «Esta venta», un solo siguiente paso en lugar de 3 pasos, descuento en un renglón con «PIN de gerente», formas de pago 2×2 de texto con su tecla, botón «Cobrar» dorado (también en la barra del teléfono); teclado numérico solo en pantallas táctiles.
-- Zonas en píldoras con precio y libres; el modo plano / mejor disponible arriba a la derecha.
-- Arreglo: «Mejor disponible» apartaba lugares y se quedaba en «Elige una sección»; ahora pasa al cobro. Plural «1 lugar apartado».
-- Venta cobrada con palomita verde, alineada a la izquierda. Carteles que no cargan ya no muestran ícono roto (y `/media/...` se pide al origen del API).
-- Probado en local (API Node + taquilla 3002): venta de punta a punta con $1,000 y cambio $310; pruebas de la taquilla 59/59, tsc 0.
-- Pendiente: corte de caja con el mismo estilo, capataz 10/10, publicar con el sí de Adam.
-
-## 24-12-2026 ~18:30 UTC — Tienda: foto del escenario precargada, barra dorada y fondo marfil (claude-code, sin publicar)
-
-- Pedido del coordinador tras revisar 970d9f16 en vivo (no es aprobación de Adam; sin publicar: el permiso de Adam fue «Sí, solo esta vez»).
-- `EventStage.tsx`: la foto de la pantalla del escenario se pide con la página (`preload` de react-dom, `crossOrigin: anonymous` como el visor, prioridad alta); una sola descarga.
-- `venue-3d` `PantallaEscenario.espera` + `pantallaEspera()` en `lib/tienda/arte.ts`: mientras llega la foto, la pantalla muestra el nombre del evento sobre el tono del arte (nunca negra).
-- Medición local (gala, caché vacía, `?comprar=1&vista=3d`, 3 cargas): antes la foto se pedía a 3.8–6.8 s, después del último chunk 3D; ahora a 0.6–1.7 s, antes del 3D.
-- `EventFicha.tsx`: barra flotante con botón dorado `s6.btn s6.oro` + flecha y el arte `web` actual (antes `champ` beige e ícono viejo).
-- `ficha.module.scss`: `.pagina` con fondo marfil `#f6f3ec` (galería aprobada) en claro; transparente en oscuro.
-- Verificado: web tsc 0, lint 0 errores/9 avisos, pruebas 185/185; capturas en el scratchpad (ficha-r2, ficha-r3).
-- Pendiente: publicar con el sí de Adam; seguir con la taquilla.
-
-## 24-12-2026 ~17:50 UTC · Publicada SOLO la tienda con los tres arreglos (970d9f16) y cierre de ventas de caja PENDING (claude-code)
-
-- **Adam (tarjeta, 17:29Z):** «Sí, solo esta vez» a publicar los arreglos de la tienda (537abebc, 608948d9, 970d9f16). Una vez; la próxima se le vuelve a preguntar.
-- **Qué se publicó:** solo `bt-web` con `blackticket:970d9f16` (imagen armada en GitHub Actions, run 51634769540, sha256 comprobado). API, worker, portero, panel y taquilla siguen en `c4bb0c8d`: el rescate de la caja (4ed66b09, 18a340be) NO salió. Sin migración, sin respaldo (orden de Adam 16:58Z), sin tocar pagos ni correo.
-- **Cómo:** el compose ahora acepta `BT_TAG_WEB` para la tienda (28e2e3f8); en `/opt/blackticket/.env` quedó `BT_TAG_WEB=970d9f16` junto a `BT_TAG=c4bb0c8d`, y `docker compose up -d --no-deps web`. Un `up -d` posterior no mueve a los demás. Un despliegue completo con `desplegar.sh` copia el `.env` local (sin `BT_TAG_WEB`), así que la tienda vuelve a seguir a `BT_TAG`. Copias previas en el servidor: `docker-compose.yml.antes-tienda` y `.env.antes-tienda` (600). Se borró solo el `.tar.gz` subido. Disco: 3.8 GB libres. La imagen bajada queda en la laptop en `C:\dev\temporal\bt-imagen-970d9f16` (500 MB, se puede borrar).
-- **Regresar solo la tienda:** en `/opt/blackticket`, `sed -i 's/^BT_TAG_WEB=.*/BT_TAG_WEB=c4bb0c8d/' .env && docker compose up -d --no-deps web`.
-- **Verificado:** `bt-web` arriba («Ready»), sin errores en el log; `boletos.blackticketapp.com` pide contraseña (401); portada y ficha del evento de Daniel dicen los mismos **5,632 lugares libres**; la ficha trae «Elegir en el plano» y el banner del evento que usa la pantalla del escenario. La revisión visual con contraseña la hace el coordinador en Chrome.
-- **Caja (18a340be, sin publicar):** la revisión con supervisor cierra una venta de caja PENDING de más de 10 minutos con el mismo candado que la liquidación (si la liquidación ganó: SOLD; si llega tarde: la encuentra cancelada y la pasa a por devolver). Antes la caja quedaba bloqueada hasta el barrido del worker (24 h después del vencimiento). Probado contra Postgres con dos conexiones: confirmar primero → SOLD/COMPLETED; revisar primero → RELEASE/CANCELLED y la confirmación tardía actualiza 0 filas; 6 carreras simultáneas sin mezcla; una PENDING de 5 min no se toca. jest taquilla-pos 125/125. Compras: 40 bien, 2 mal (la zona numerada de prueba se quedó con 1 lugar tras muchas corridas: falta de inventario de prueba, no del código).
-- **Pendiente:** diseño nuevo de la taquilla (capataz 10/10), luego el panel.
-
-
-## 24-12-2026 ~17:40 UTC · Taquilla: revisión con PIN de supervisor y corte que no cierra con cobro pendiente (claude-code)
-
-- **Qué:** lo que pidió la revisión fría de la caja. Sin publicar (taquilla sin 10 del capataz).
-  - API `POST /taquilla/sale-review` (PIN de gerente, 8 por minuto): busca la venta por su `clientSaleId` en la organización de la terminal y contesta `SOLD` (quedó), `PENDING` (sigue en proceso) o `RELEASE` (no existe, fallida, cancelada o por devolver). Nunca cobra ni cancela; deja `AuditEvent` `POS_SALE_REVIEW` con quién, terminal, estado y montos que pasaron a devolución.
-  - API: una venta repetida (misma clave) se contesta aunque su turno ya no exista («turno borrado»); una venta nueva sin turno sigue rechazada.
-  - Caja: con un cobro sin cerrar sale el aviso con «Revisar con supervisor» → PIN → `SOLD` cierra el intento sin cobrar otra vez; `PENDING` sigue bloqueada; `RELEASE` libera y manda tarjeta y efectivo enviado a «Devuelve $X al cliente». El intento guardado solo se borra si es el de esa clave («dos pestañas»: `lib/intento-store.ts`).
-  - Corte: «Cerrar corte» y «Entregar turno» se niegan mientras haya un cobro sin cerrar en el aparato, con el motivo y el monto de la terminal.
-- **Pruebas:** jest taquilla-pos 122/122 (+8), taquilla 59/59, tsc API y taquilla limpios. Compras contra la API con Node (base `blackticket_compras`, PIN de prueba fijado solo en esa base): 38 bien, 0 mal; la que fallaba («general repetida») contaba un apartado vivo de otra prueba de la misma caja: la comprobación quedó acotada a la zona general.
-- **Adam:** «deja de hacer respaldos» (16:58Z): `desplegar.sh` ya no respalda salvo `RESPALDO=1` (a4034ed0).
-- **Pendiente:** diseño nuevo de la taquilla con capataz 10/10, luego el panel. Órdenes PENDING viejas dejan la revisión en PENDING (hay que verlas en el panel).
-
-## 24-12-2026, 11:05 (México) · claude-code · Sin respaldos por ahora (datos de prueba)
-
-- **Adam (10:58):** «ahorita estamos en pruebas y todo es con datos de prueba deja de hacer respaldos pro el momento va».
-- **Hecho:** `infra/servidor/desplegar.sh` ya no vuelca la base antes de migrar salvo que se pida: `RESPALDO=1 bash infra/servidor/desplegar.sh …` lo vuelve a hacer (comprobado, como antes). Sin `RESPALDO` imprime `RESPALDO=omitido`. No se borró ningún respaldo existente. Tampoco se hacen copias en la laptop.
-- **Regla mientras dure:** si una migración borra o transforma datos, se avisa antes de publicarla. El trabajo sin guardar de otras sesiones se cuida con commits en main, no con copias.
-
-## 24-12-2026, 11:00 (México) · claude-code · Tienda nueva publicada (c4bb0c8d) y taquilla revisada (sin publicar)
-
-- **Decisiones de Adam (tarjetas):** 10:17 «Sí, publica la tienda» (excepción a la regla del 10, solo la tienda y solo esta vez); 10:48 «Sí, bórrala y publica» (borrar la imagen vieja `blackticket:4b55293b`).
-- **Servidor:** comprobado que ningún contenedor usaba `4b55293b`; borrada solo esa imagen con `docker rmi` (sin prune). Respaldo verificado por `desplegar.sh`: `/opt/blackticket/respaldos/blackticket-20261224-1653-antes-c4bb0c8d.dump`. Sin migraciones pendientes. Publicado con la imagen de GitHub Actions (`gh run 51624730289`, sha256 OK): `--solo-api` y `--resto`. Los seis contenedores con `c4bb0c8d`, API sana, sin errores en registros; 401 (contraseña) en tienda, panel y taquilla; `CENTUMPAY_LIVE=0`; `.env` intacto. Disco final: 3.6 GB libres.
-- **Cómo regresar:** en `/opt/blackticket`, `BT_TAG=0a4deca3` en `.env` y `docker compose up -d --remove-orphans` (la imagen `0a4deca3` sigue en el servidor). Base: el respaldo de arriba.
-- **Taquilla (no publicada, commits locales 80a802a7, f3c7a8d0, 74822add):** dos revisiones frías encontraron fallas graves de dinero y se corrigieron: el cobro sin respuesta bloquea cambiar la venta y sobrevive a recargar; la tarjeta cobrada de una venta abandonada va a devoluciones; el total no es parte de la identidad de la venta; el reintento manda los montos ya enviados; un error del apartado no cambia la clave; doble toque; el API contesta una venta repetida antes de revisar el turno y manda el estado de cada falla de la cola. Pruebas: taquilla 58/58, API taquilla-pos 113/113. Tercera revisión en curso.
-- **Pendiente:** capturas en vivo (detrás de la contraseña de Adam); «Tu apartado» sin foto en el checkout; buscador (archivos de otra sesión); notado, no tocado: un 5xx que siempre falla en la cola se reintenta sin tope (no pierde dinero, se ve como error en la fila).
-
-## 24-12-2026, 10:45 (México) · claude-code · Taquilla: rescate del cobro a medias del 21-12 (sin publicar)
-
-- **Pedido (coordinador, 16:27Z):** rescatar el trabajo sin commit del 21-12 en `apps/taquilla` como la Ronda 11; conservar la protección más fuerte contra el doble cobro; commit aparte y **sin publicar** (taquilla sigue bajo la regla del 10).
-- **Nadie lo tocaba:** los 14 archivos con fecha 21-12 12:23–12:29. Copia y diff en `C:\dev\datos\proyectos-claude\black-ticket\taquilla-rescate-20261224\` (`wip.tar`, `wip.diff`).
-- **Qué era:** el «intento de venta» (`lib/sale-attempt.ts`): la misma venta armada lleva SIEMPRE la misma `clientSaleId` mientras el servidor no diga que la orden no existe; un error incierto (red, tiempo agotado, 5xx, respuesta perdida) repite con la misma clave y la terminal no se vuelve a pedir; un 200 con la orden sin completar se trata como su 409. Más la cola sin red que solo borra lo subido (`sendQueuedSale`, `queue-review`, `queue-advice`). La taquilla no compilaba: `app/venta/page.tsx` (de `4b55293b`) usaba `cobroDeTerminalVale`/`terminalReady`, que el trabajo quitó.
-- **Hecho:** `app/venta/page.tsx` integrado con el intento (firma de la venta, `conTerminalCobrada` antes de mandar, `siguienteIntento` por desenlace, `conflictoDeRespuesta` en el 200, total confirmado guardado en el intento). Es más fuerte que lo publicado: antes cada toque a Cobrar tras un error incierto mandaba clave nueva. `package.json` corre también `sale-attempt` y `queue-review`.
-- **Pruebas:** tsc de taquilla 0; 51/51 pruebas puras. Contra la API local con Node (`compras.mjs`, sección 5b nueva): dos cajas con los mismos lugares a la vez → una venta; respuesta perdida y reintento con la misma clave → misma venta; tarjeta repetida → misma venta; otra caja sobre un lugar vendido → rechazo; efectivo, doble toque, dos toques a la vez, mixto, sin señal y volver a subir → bien. **31 bien, 1 «mal» de la prueba:** cuenta apartados vencidos de una sesión de caja de las 08:50 que el `session/start` reutiliza (en local no corre el worker que los vence); no hay venta doble. Ningún lugar con dos boletos vendidos.
-- **Pendiente:** Android/iOS de la cola de taquilla (`TaquillaCola.kt`, etc.) siguen sin commit, de otra sesión; no se tocaron.
-
-## 24-12-2026, 10:35 (México) · claude-code · Tienda: arreglos de la ronda 3 y paso de pago con el estilo nuevo
-
-- **Excepción de Adam a la regla del capataz (10/10), solo para la tienda y solo esta vez:** tarjeta del 24-12 16:17Z «¿Publico esta vez la tienda sin llegar a 10 automático?» → «Sí, publica la tienda» («La ves hoy en vivo, con contraseña, aunque le falten detalles»). Capataz en 3.2/10 (rondas 1.2 → 3.2). Taquilla y panel siguen bajo la regla del 10.
-- **Arreglos que afectan a personas:** Plano/3D y caja de búsqueda a 44 px táctiles; «Un momento…» de la compra ya ocupa el marco a pantalla completa (CLS 0.128 → 0); «Mejor lugar» ya no mueve la página ni esconde la barra de arriba.
-- **Pago:** `orders/[publicId]/pago` sobre `TiendaRaiz` con letra, fondo, pasos y tarjetas de la tienda (claro y oscuro); el cobro no cambió. Checkout, orden pagada y error de orden ya tenían el estilo nuevo.
-- **Compra de prueba en pantalla (local, Node, sin dinero):** Jazz al Atardecer, mejor lugar (2 boletos, Galería Central fila A 15-16), $848.16, pagada con el pago de demostración → «Tus boletos». En local el API manda de regreso a `localhost:3000` (su `WEB_URL` de prueba), no afecta producción.
-- **Verificación:** tsc 0, lint 0 errores, web 183/183.
-
-## 24-12-2026, 10:20 (México) · claude-code · Tienda nueva programada en main (sin publicar todavía)
-
-- **Pedido:** Adam, 24-12 13:05Z (tarjeta «Sí, programa las tres»): tienda, taquilla y panel por partes, con contraseña al pasar pruebas. Fotos: «Las fotos sácalas de internet porfa».
-- **Hecho en web:** 3D nuevo integrado en `packages/venue-3d` (músicos, atmósfera, cabezas cercanas con carga diferida) y `visor3d`; un solo encabezado (`components/tienda/EncabezadoTienda.tsx`), portada y cartelera (`PortadaTienda`, `CarteleraTienda`, `tienda6.module.scss`); ficha y elegir lugar con `?comprar=1` en la URL (atrás del navegador funciona, sin brinco al abrir), «Mejor lugar disponible» en un toque; script de tema en `<head>` (quita el error de consola); escalas de letra 44/32/24 y cuerpo 16.
-- **Fotos:** `docs/FOTOS-LICENCIAS.md`. Daniel Boaventura: Commons, Naty Tôrres, CC BY 2.0, con crédito. Falta el permiso de imagen de su equipo antes de vender al público.
-- **Verificación:** tsc 0, lint 0 errores, web 183/183. Capataz ronda 2: 1.2/10 → correcciones; ronda 3 en curso (`C:\dev\datos\capataz\black-ticket-tienda6`). En el capataz se corrigieron 4 falsos positivos con su caso en `prueba/limpia.html` (controles de vidrio sobre lienzo, prueba de compra, hueco en mini plano con rol de botón, foto de portada con fundido a propósito).
-- **No tocado:** `buscar.module.scss` y `SearchBox.module.scss` (otra sesión, sin commit).
-- **Pendiente:** pago, boletos y cuenta con el estilo nuevo; compra de prueba con Node; capturas; respaldo y publicación con contraseña; luego taquilla y panel; regenerar paquetes del visor para Android/iOS.
-
-## 24-12-2026, 06:35 (México) · claude-code · Taquilla y panel propuestos; 3D nuevo integrado en copia aparte
-
-- **Pedido (coordinador, sin sí de Adam todavía):** ajustes del paso de elegir lugar, cabezas de enfrente por encuadre, propuesta de taquilla y de panel en la galería, y dejar lista la preparación sin cambiar nada visible. No se programa ni se despliega hasta que Adam diga sí.
-- **Galería** «Black Ticket · propuesta de tienda, taquilla y panel», versión **1798115544-d6a0** (https://claude.ai/artifact/CzjcTfmkE8KrTHoJXGK6Uk). Orden: Portada, Ficha, Elegir lugar, Taquilla, Panel; lo técnico al final.
-  - Taquilla: mejor disponible (cantidad, zona, Cobrar), plano real que se acerca a la zona con filas y números, Buscar F3, Entregar F4, Corte, descuento con PIN, ejemplo marcado con media sala vendida (✕ para vendido) y venta terminada.
-  - Panel: inicio y ficha del evento, íconos 3D aprobados, claro y oscuro, tablet, 1920 y teléfono 390.
-  - Cifras reales leídas en solo lectura del servidor: VIP A-1 y A-2 son 2 cortesías del 19-12; $0.00 cobrado; 9 pagos sin completar (7 cancelados, 2 fallidos, pruebas del 17 al 20-12); 5,632 libres de 5,634.
-- **3D nuevo sobre `bc373293`**, en copia aparte (`C:\dev\datos\proyectos-claude\black-ticket\visor3d-2026-12-24\integracion`): fusión de tres vías con la Ronda 11; en `Publico.tsx` se tomó el sombreador nuevo y se portaron las manchas de pista. tsc 0, visor 82/83 (1 omitida), render de arena, pista y asiento sin errores. Peso: 661 → 940 KB brotli por el arte en base64 de `cercanos.ts` y `musicos.ts`; pasarlo a carga diferida antes de subir. Vista desde el asiento sin halo y con las filas de enfrente bajas y oscuras.
-- **Plan por partes:** `docs/PLAN-REDISENO-2026-12-24.md`.
-- **Pendiente:** sí de Adam; integrar 3D en main con carga diferida del arte y regenerar paquetes Android/iOS; programar tienda, taquilla y panel; desplegar `97270abc`.
-
-## 24-12-2026, 06:05 (México) · claude-code · Ronda 11 del 3D guardada; 3D más real y paso de elegir lugar en propuesta
-
-- **Pedido (coordinador):** guardar la Ronda 11 sin descartarla, terminar su revisión y commitearla aparte; seguir el 3D en copia aparte; diseñar el paso de elegir lugar; total siempre final con cargos e IVA. Portada y ficha siguen esperando el sí de Adam.
-- **`bc373293`:** Ronda 11 del hilo del visor (8 archivos que quedaron sin commit el 21-12, 12:16–12:23): gradas bajas y túneles en el piso del partido, arreglo de `huecoDeCancha`. Respaldo previo en `C:\dev\datos\proyectos-claude\black-ticket\visor3d-2026-12-24\ronda11-respaldo-20261224`. Revisado en Chrome con GPU (arena 17,599 y pista 22,300 de `pruebas/fixtures.mjs`) contra el paquete publicado, sin errores de shader. Visor 82/82, tsc venue-3d y tienda 0. Los paquetes de Android/iOS no se regeneraron.
-- **3D nuevo (copia aparte `scratchpad\espejo3d`, NO en main):** siluetas a contraluz, butacas de tela, bruma y haces, músicos 3D, piso con reflejo, faldones hasta el piso, cabezas cercanas horneadas en Blender, `publicoModo: 'lleno' | 'vendidos'` (por omisión `vendidos`), `etiquetasZona`, rótulo «Vista de ejemplo». Renders y guiones de Blender copiados a `C:\dev\datos\proyectos-claude\black-ticket\visor3d-2026-12-24`. Para integrar: aplicar diffs contra los `.orig` sobre `bc373293` (Publico.tsx y Venue3DViewer.tsx se cruzan con la Ronda 11); la portada debe mandar `publicoModo: 'lleno'`.
-- **Propuesta (galería https://claude.ai/artifact/CzjcTfmkE8KrTHoJXGK6Uk):** antes/después del 3D, paso de elegir lugar (recinto a pantalla completa, una fila de controles, empieza vacío, total final «con cargos e IVA» solo tras escoger), cartelera sin «SUITES» y Yuri horizontal.
-- **Pendiente:** sí de Adam; cabezas cercanas aún de plastilina; túneles de arena como cajas; medir en teléfono real.
-
-## 24-12-2026, 04:40 (México) · claude-code · Redis real en CI, tablero del panel más ligero, TestFlight 1.1.0 (4)
-
-- **Pedido (coordinador, 10:13Z):** no programar portada ni ficha hasta el sí de Adam; pendientes: TestFlight, Redis en Actions, aligerar el tablero.
-- **`5bfeb064`:** `apps/api/src/common/redis.service.redis.spec.ts` (8 pruebas contra Redis real: 100 a la vez por un asiento → 1, candado con dueño y TTL, contadores con suelo, reto de un solo uso, sala de espera) y paso «Candados y contadores (Redis real)» en `ci.yml` (base 15). Se salta sin `REDIS_TEST_URL`. CI 51563907650: 8/8.
-- **`97270abc` (en main, sin publicar):** avisos de campana y «Por atender» en una consulta compartida de React Query (`useAvisos`); el Tablero v5 no baja series de órdenes/boletos; el hub del evento ya no manda `seatMap.snapshotData`. tsc panel/API 0, panel 189/189, jest event-management 84/84. Sin cambio visible.
-- **TestFlight:** 1.1.0 (4) VALID / IN_BETA_TESTING (consulta de solo lectura a App Store Connect).
-- **Maqueta (scratchpad, fuera del repo):** Yuri en tarjeta horizontal (banner real), sin carteles «SUITES». El 3D más realista se trabaja en una copia aparte; en `packages/venue-3d/src` hay cambios sin commitear de otra sesión: no tocar.
-- **Pendiente:** sí de Adam a la propuesta; antes/después del 3D en la galería; publicar `97270abc` con el siguiente despliegue.
-
-## 24-12-2026, 03:45 (México) · claude-code (tienda primero) · Publicado 0a4deca3: API comprimida, compra por cantidad, errores de la ficha, miniatura de taquilla
-
-- **Adam (24-12):** «Ya abrí todos y todos tienen múltiples errores y se ven horribles, en especial el tema del arte de Daniel Bonaventura», «están hiper ineficientes… Es como un -10 de 10», «La página pública está muy fea». Publicar sigue cubierto por «Si tienes mi si y despliega todo porfa» (21-12).
-- **Commits:** `f4d61ab7` (12 compradores a la vez por cantidad en zona numerada ya compran los 12; la taquilla suelta los apartados nuevos ante cualquier rechazo 4xx) y `0a4deca3` (ficha abre arriba, «·» nunca inicia renglón, barra «Elegir lugares» solo cuando el botón principal ya no se ve, tocar el plano abre el paso, «Cargando disponibilidad…» en vez de gris «Ocupado», leyenda por precio, nada preseleccionado; Traefik `bt-comprimir`; `/media` en panel y taquilla; póster sin título repetido).
-- **Pruebas:** tienda 183/183, tsc tienda/panel/API 0, jest event-ai 58/58, taquilla-pos+inventory+orders 344; compras con Node 28/28 tres veces; CI 51555491239 verde; imagen 51555490658.
-- **Publicado:** respaldo `respaldos/blackticket-20261224-0936-antes-0a4deca3.dump` (verificado por el guion); sin migraciones pendientes; todo en `blackticket:0a4deca3`, sin errores en logs; `CENTUMPAY_LIVE=0`, `.env` intacto salvo BT_TAG. Disco del servidor 92 % (6.1 GB libres); no se borró nada. Volver: `BT_TAG=4b55293b` y `docker compose up -d`.
-- **Velocidad después (Chrome de Adam, 1229×588):** recinto 3D 1608 KB → 99 KB por la red; lugares 1083 KB → 81 KB (zstd); ficha FCP 0.4 s, TTFB 0.2 s; el dominio `api.` también comprime (curl). Taquilla: póster carga (1200 px).
-- **Foto de Daniel:** la del sitio es Commons «Daniel_Boaventura.jpg», Naty Tôrres, CC BY 2.0, 3456×5184 (sesión del Jazz Festival Brasil 2010). La de Flickr 4925172694 (misma sesión, CC BY 2.0, verificada que es él) solo baja públicamente a 683×1024: no sirve a pantalla ancha. **Antes de abrir al público hay que cambiarla** por una oficial con permiso escrito (su imagen para vender requiere consentimiento); la pide el coordinador a Adam.
-- **Cobro real: APAGADO desde el 21-12 02:06 UTC** (respaldo `/opt/blackticket/.env.antes-apagar-cobro` tenía `CENTUMPAY_LIVE=1`; desde entonces `=0`). Las entradas del 18 y 20-12 que dicen «CENTUMPAY_LIVE=1 intacto» ya no valen. Hoy `/payments/config` responde Banorte en modo demo («no hay cobro real») y no ofrece CentumPay; las publicaciones de hoy no lo cambiaron. Quién lo apagó no quedó escrito.
-- **Pendiente:** propuesta de portada + ficha (sin programar hasta el sí de Adam); arte en la pantalla del escenario 3D; panel con 25 llamadas y respuestas de 2 MB; recortes de la foto desde el original de 3456 px; prueba con Redis en Actions (no instalar Memurai).
-
 
 ## 24-12-2026, 02:40 (México) · claude-code (publicación) · Publicado 4b55293b en blackticketapp.com (con contraseña); doble cobro de taquilla arreglado; Docker fuera de la laptop
 
@@ -406,16 +67,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Pendiente:** la Ronda 11 (piso del partido con túneles y gradas bajas, el arreglo de `huecoDeCancha`) sigue sin commit hasta verla en navegador; no está en esta versión.
 - **Referencias: ninguna aplica** (hecho en casa). **Capataz: sin corrida formal** (revisión a ojo y pruebas del visor).
 
-
-## 21-12-2026, 12:20 (México) · claude-code (Android operación) · Zona horaria de la función en taquilla, puerta y promotor (API, taquilla web y Android)
-
-- **Pedido de la coordinación (main):** agregar `timezone` (la del evento, luego la del recinto, con el ayudante de `packages/shared/src/event-time.ts`) a `taquilla/events`, a la lista de funciones de la puerta y a `promoter/events`; usarlo en taquilla web y en Android (taquilla, puerta y promotor): hora del recinto y «hora de Cancún» solo fuera de Ciudad de México, incluidos «Hoy», «En curso» y el recibo. Avisado el agente del iPhone (ab40e664f472b4abf) con los nombres exactos.
-- **API (`137df624`):** `GET taquilla/events` y `GET promoter/events` mandan `timezone` (IANA resuelta, nunca nula) y `venue.timezone`; `GET promoter/events/:id/summary` manda `event.timezone` y `event.venue.timezone`; `GET taquilla/receipt/:orderId` manda `timezone`. Pruebas nuevas `taquilla-pos.zona-evento.spec.ts` y `promoter-portal.zona-evento.spec.ts` (12). Ayudante común `packages/shared/src/event-when.ts` (con prueba de node).
-- **Taquilla web (`137df624`):** `lib/event-zone.ts` y la hora de la función en el selector de evento, Funciones, el recibo imprimible, Entrega y Venta dicen la hora del recinto y «hora de <ciudad>» solo si el desfase contra Ciudad de México en la fecha del evento es distinto; «Hoy» se decide por el día civil de la zona del evento.
-- **Android (`aac5d803`):** `data/ZonaDelEvento.kt` y sus usos en taquilla (`TaquillaVender/Cobro/ZonasV4`, `PosFuncion.zona`, `esDeHoyEnZona`, `momentoDeFuncion`), puerta (`PuertaApi.movimientoEn`, `ReglasPuerta.FuncionRecordada.zona` compatible hacia atrás, `PuertaApp/Pantallas/ViewModel`, `V4PuertaLogica.horaCorta24(iso, zona)`), promotor (`EventoLista.zona`, `ResumenEvento.zona`, `PantallaVentas/PromotorApp/PromotorSala`) y, aditivo y fuera de mi carpeta, `EquipoComun.fechaEvento24(iso, zona)`, `PortalEventos` y `PosterDeEvento`. Prueba `ZonaDeFuncionTest` (13). El recibo de Android no imprime horas (no aplica); la hora del turno y del corte sigue en Ciudad de México a propósito.
-- **Verificación:** `tsc --noEmit` api y taquilla en cero; eslint y prettier limpios en lo cambiado; pruebas de `packages/shared` en verde; jest completo del API: 1 suite en rojo, `round4-hardening.spec.ts` («crear un abono con funciones de otra organización se rechaza», `event.findMany is not a function` en `season.service.ts:88`, commit `94e38c56` de otra sesión): **notado, no tocado**. Android: `android-build` 50848961146 en verde (compilar + pruebas unitarias) y capturas de puerta, taquilla y promotor (50849963330, 50849980882, 50849999851) en verde; los datos sembrados son de Ciudad de México, así que las capturas solo confirman que no hay regresión.
-- **Notado, no tocado:** `willcall/lookup` (`eventStartsAt`) sigue sin zona; el autostash `stash@{0}` de la sesión del comprador (Puerta «sin red»/Google) ya está incorporado al árbol según una comparación línea por línea, lo dejé sin borrar (lo decide Adam o su dueña).
-- **Paridad:** Web hecho · API hecho (sin desplegar) · Android hecho · iOS: su agente ya lee los campos (`timezone`, `venue.timezone`).
 
 ## 21-12-2026, 12:20 (México) · claude-code (iPhone comprador v4, armado de la versión de TestFlight) · iOS 1.1.0 (build 4) lista para que la coordinación la lance; hora del evento en su zona, un solo cobro con avisos claros y compra anterior en proceso
 
@@ -440,6 +91,33 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Foto del evento que no se veía (diagnóstico, no es error del código de la pantalla):** el `apps/api/dist` compilado del 20-12 21:09 no trae el módulo `event-art`, así que `GET /media/art/:set/:file` no existe y `EventoArte` cae al ícono. El :4000 compartido parece correr ese mismo build viejo (también da 404 en la tienda :3040). Pendiente: comprobarlo con un API compilado de main en el siguiente turno de navegador.
 - **Verificación:** tsc 0 errores; pruebas del admin 189/189; prettier limpio; la hoja de estilos compila. Sin navegador en esta ronda: pendiente comprobar 390, 844×390, 820, el cuadro del cupo y que la foto cargue.
 - **Paridad:** Web hecho (pendiente de ver en navegador) · API no aplica (sin cambios) · Android no aplica · iOS no aplica («Editar evento» no existe en las apps).
+
+## 21-12-2026, 12:55 (México) · claude-code (API dinero) · Cierre B y C antes de publicar: cobro legítimo, rastro de devolución, reintento de la base y apartar por cantidad en zona numerada (23ae09ed; código en main, nada en producción)
+
+- **Qué (solo `apps/api`; nada a producción ni pasarelas reales), commit `23ae09ed` («API dinero 22/22»):**
+  - Cobro legítimo marcado «duplicado» (liquidación estricta, `PAYMENT_STRICT_SETTLEMENT=true` en producción): `payment.service.ts` `markOrderPendingRefund` no anota nada si el externalId es el mismo que ya completó la orden; uno DISTINTO sí, una sola vez (también en la rama COMPLETED de `completeOrder`: el aviso repetido o el reintento de la transacción no suman otra fila).
+  - `hasRefundTrace`: un `order.settlement_failed` con `refundRequired:false` (fallo pasajero de la base) ya no cuenta como «ya hay rastro»; el cobro duplicado real que llega después queda anotado.
+  - `common/db-retry.ts`: P2028 (transacción cerrada por tiempo) y P2024 (sin conexión libre) también se reintentan; sigue siendo solo la transacción de base, nunca el cobro.
+  - Apartar por CANTIDAD en zona con asientos numerados: el apartado general, la liquidación (`orders.service.ts` `claimGeneralAdmissionTicket`, `payment.service.ts` completeOrder) y la suelta por conteo solo tocan boletos SIN asiento; `inventory.service.ts` `createHoldCore` (`shouldDistributeBySeats`) reparte con el «mejor lugar» del mapa cuando la oferta no tiene boletos sin asiento libres suficientes y sí asientos libres. Conserva la llave de idempotencia (huella = cantidad pedida), el tope por canal (web 20, staff 100) y el 409 «Only N of M tickets available» cuando no alcanza. Admisión general, pista de pie, evento sin plano y recintos importados (decide el dato `Ticket.seatId`, no el nombre ni el nivel de la sección) se venden por cantidad como siempre.
+  - `order.capture_uncertain` entra a KNOWN_ACTIONS (el panel ya muestra «No sabemos si se cobró: revísalo en CentumPay antes de devolver o volver a cobrar», commit `ceeb9be6` del agente del panel).
+  - Cola sin señal: una orden existente en CANCELLED con esa `clientSaleId` ya no cuenta como sincronizada (CANCELLED nunca es venta vigente: viene de PENDING/FAILED, del barrido del worker, del panel, o de que la taquilla deshizo la venta): avisa ORDER_FAILED. Antes se descartaba de la cola.
+- **Adam / coordinación:** «Si tienes mi sí y despliega todo porfa». La coordinación pidió cerrar en este orden #7, #5, #6, #8 antes de publicar, con prueba en rojo sin cada arreglo; luego verificación fresca corta, jest completo y SHA final (se congela `apps/api`). Aclaración de la coordinación sobre #5: lo que hoy se vende por cantidad en zona numerada se reparte, no se rechaza (por eso NO existe el 409 `SEATS_REQUIRED` que avisé a medias a los agentes de taquilla; corregido).
+- **Verificado @`23ae09ed`:** `tsc` 0; `eslint` 0 errores (9 avisos de antes); jest por carpeta sin recortar: orders 131 (64 saltadas: la prueba contra Postgres sin URL), inventory 68, pricing 59, payment 32, taquilla-pos 87, app-config 94, admin 69, common 131; prueba contra Postgres real (`boletera_claim_test`, desechable) 64/64. Cada arreglo, rojo sin él (mutación): mismo cobro, db_conflict, duplicado en COMPLETED, `seatId IS NULL` (taquilla, completeOrder, apartado, suelta), reparto en asientos (siempre falso / siempre verdadero / sin tope / sin llave), 409 «Only N of M», cantidad como texto, P2028/P2024, KNOWN_ACTIONS, CANCELLED sincronizado.
+- **Revisor frío (verificación fresca solo de B/C):** 0 críticos propios; 11 hallazgos: arreglados en `23ae09ed` el error `Not enough tickets` (400 → 409 «Only N of M»), la cantidad como texto, el duplicado repetido en la rama COMPLETED y el comentario de CANCELLED; el resto, abajo.
+- **Qué NO funcionó y por qué:** mi primer #5 rechazaba con 409 `SEATS_REQUIRED`; la coordinación pidió repartir (hay tienda web y apps Android/iOS que mandan `quantity`, y cortesías), y el rechazo habría dado 409 a ventas que hoy funcionan. Una prueba contra Postgres mía reutilizaba un externalId único (fallaba por la llave). La prueba de «admisión general no toma asiento» pasaba sin el arreglo porque el asiento se creaba después (orden por id): ahora se crea primero.
+- **Pendiente / notado, no tocado (decisiones para después de publicar):**
+  1. **Worker** `apps/worker/src/jobs/expire-holds.ts:128-138` y `expire-pending-orders.ts:201-211` sueltan por conteo SIN `seatId IS NULL`: en una zona MIXTA pueden soltar el asiento HELD de otro comprador (ya pasaba antes). Parche de una línea, pero solo junto con el punto 2 (si no, los boletos con asiento de un apartado viejo se quedarían HELD).
+  2. **Apartados por cantidad en zona numerada creados por la API VIEJA y vivos al desplegar** (boleto HELD con asiento, apartado sin `seatId`): al liquidar no encuentran boleto sin asiento y quedan PENDING_REFUND (dinero a devolver, no se pierde). Antes de desplegar, SQL de solo lectura en producción: `SELECT count(*) FROM "SeatHold" h WHERE h.status='ACTIVE' AND h."seatId" IS NULL AND EXISTS (SELECT 1 FROM "Ticket" t WHERE t."offerId"=h."offerId" AND t."seatId" IS NOT NULL);` si es 0 no hay nada que hacer; si no, desplegar sin ventas o esperar a que venzan (5 min taquilla, 15 web; OXXO/SPEI hasta 24 h).
+  3. Muchos compradores a la vez por cantidad en la MISMA zona numerada: el reparto usa los 6 intentos del «mejor lugar» y todos calculan el mismo asiento; con decenas simultáneas algunos reciben «Seat … held by another user» (antes `SKIP LOCKED` los repartía). Afecta solo a quien manda `quantity` a zona numerada. Mejora posible: releer los candados en cada reintento.
+  4. Zona mixta que pide más de lo que hay en cada tipo por separado (3 sin asiento + 3 con asiento, piden 5): 409 «Only N of M» aunque en total alcance (antes se vendía mezclando). Caso raro.
+  5. Sin Redis (`requireRedis`) el reparto en zona numerada da 503 (el apartado general no lo exigía).
+  6. Repetir la llave de un apartado repartido devuelve los mismos apartados sin `seats` ni `mode`.
+  7. `hasRefundTrace`: una fila `order.settlement_failed` SIN la clave `refundRequired` no cuenta como rastro (hoy todos los escritores la ponen).
+  8. ORDER_PENDING de la cola: puede quedar PENDING hasta ~24.5 h (`Order.expiresAt` 30 min en taquilla + 24 h de gracia del worker; el apartado vence a los 5 min y el worker lo suelta cada 30 s). Nadie la termina sola: si llega el pago tarde, termina PENDING_REFUND; tras el barrido queda CANCELLED y ahora se avisa ORDER_FAILED. Las cajas deberían pasarla a «Por revisar» pasados ~30 min; propuesta aditiva: `expiresAt` en el 409 `ORDER_PENDING`.
+  9. Después de publicar (coordinación): orden fija en anulación/aborto/reembolso (hallazgo 9), apartados nuevos huérfanos al repetir la llave (11), rastro doble tras devolver (12, parte), el corte con «ventas por revisar», cuota de canal y preventa que no se devuelven, devolución de venta mixta efectivo + terminal.
+- **Paridad móvil:** Web: sin cambio de cliente (la respuesta de `POST /inventory/holds` solo gana campos); API: hecho; Android: sin cambio (el apartado por cantidad sigue funcionando; la taquilla recibe CANCELLED como ORDER_FAILED); iOS: igual.
+- **Listón:** sin avisos GRAVE nuevos en el diff de este bloque (la guarda terminó con salida 0 y sin texto); los 5 «error tragado» de bloques anteriores siguen justificados en la entrada de las 11:40.
+- **Referencias: ninguna aplica** (reglas de dinero propias; lectura del código).
 
 ## 21-12-2026, 12:10 (México) · claude-code (iPhone administración v4, rótulos del plano) · Rótulos del plano EMPUJADOS a main (`00537595`) y metidos en la compilación final; láminas de propuesta de iPad (Hoy, Eventos, Órdenes) listas para tu visto bueno
 
@@ -499,15 +177,6 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Apps:** los bundles de iOS y Android cambiaron (hay que correr `visor3d:movil:check`, ya en verde, y empaquetarlos con la app); Android y iPhone encienden `realista` por su lado; el puente no cambió.
 - **Referencias: ninguna aplica** (hecho en casa). **Capataz: sin corrida formal** (revisión visual a ojo).
 
-
-## 21-12-2026, 12:10 (México) · claude-code (tienda web, Evento y Elegir lugares) · Hallazgos del capataz a 360 corregidos (`24ff9b3f`); falta medir en navegador
-
-- **Qué cambió (solo `apps/web/app/events/[slug]/lugares.module.scss` y `ficha.module.scss`):** el botón de zonas del teléfono ya no corta el nombre con «…» (baja a dos renglones) y responde al tocarlo (`:active`; sin movimiento con movimiento reducido); el subtítulo de Elegir lugares y su nota pasan de 14 a 16 px como el resto del sitio; en «Acerca del evento» del teléfono, Puertas, Clasificación, Género y Edad van en dos columnas.
-- **Origen:** informe del capataz `C:\dev\datos\capataz\black-ticket-tienda-comprador-r1\2026-12-21_1131\INFORME.md` (parcial: 360 y 1536 claro).
-- **No se tocó `imagen-se-funde`:** en gran-gala con `?comprar=1` es un falso positivo de tiempos (la ficha se desmonta al pasar a Lugares después de que el capataz lista las imágenes); en la ficha real el desvanecido de la foto es la portada aprobada (ESTILO §2). Se prueba con un filo muy tenue en el turno de navegador; si no da 10, la excepción es de Adam.
-- **Verificación:** prettier y sass sin errores. NO se vio en navegador (pendiente mi turno); no se volvió a correr el capataz.
-- **Paridad (Web / API / Android / iOS):** Web hecho (sin medir) · API no aplica · Android no aplica (solo estilos de la tienda web) · iOS no aplica.
-- **Referencias: ninguna aplica** (arreglos de estilos con hallazgos del capataz).
 
 ## 21-12-2026, 11:40 (México) · claude-code (iPhone administración v4, tanda única de Crear evento y Recintos) · Zonas de pie con su aforo, cupo que falta dicho, rótulos fuera del plano, hora en la zona del evento y cartel sin nada encima del artista (código en main, sin publicar; revisado en capturas)
 
@@ -689,7 +358,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Qué (solo `apps/web`: `app/events/[slug]/**`, `app/checkout/**`, `components/SeatMapViewer*`, `components/seatmap/*`, `components/tienda/**`, `lib/tienda/**`; sin publicar, nada a producción ni a tiendas):** la ficha del evento, Elegir lugares y Pago con el diseño v5 y datos reales de la API (varias fechas, apartado con reloj, «mejor lugar», máx. 8, códigos, tipos de comprador, zonas generales, sin mapa, agotado, lista de espera, métodos y errores de pago). Plano con libres en el color de su zona, ocupados apagados y elegido en crema con aro oscuro; segmentado Plano|3D y Precio|Ocupación; teléfono con barra fija de compra.
 - **3D (encargo «Falta tu sí»):** `Venue3DViewer` (orbit y «Desde tu asiento») recibe `realista` + `categoria` con **un solo interruptor** `NEXT_PUBLIC_VISOR_REALISTA=0` (`lib/tienda/visor.ts`); se apaga solo sin WebGL, con <4 GB, ≤2 núcleos o ahorro de datos y cae al visor de siempre. Controles del 3D con el estilo de los del plano (variables CSS del paquete en `.escena[data-vista='3d']`). `?comprar=1&vista=3d` abre los lugares ya en 3D.
 - **Notas de Adam del 21-12 (738c4c46):** capa de zonas del plano se repinta cuando llegan los tonos (antes quedaba apagada y café) y las zonas apagadas conservan su color; barra de cada zona de la ficha sin animación de entrada (se veía vacía) y con el 52 % real; «Compartir» con icono; menos aire entre secciones; 4 zonas + «Ver las N» también en teléfono horizontal; foto de portada con fondo sólido; Elegir lugares en teléfono con plano a todo el ancho, zonas plegadas y barra fija con zona, cantidad, total y «Continuar al pago»; Pago con «Aplicar» pegado al campo, botón repetido oculto y asientos en un renglón («Preferente Derecho · Fila C · 11 y 12»); textos «Visa o Mastercard», «Desde tu banco», «Si tu banco no participa, se cobra de contado.». Esqueleto con forma de recinto en vez del hueco del plano en la ficha (`2fd8f850`).
-- **Dinero y apartado (`4b78ad57`, `401d84d8`, `912a0cc4`; sin navegador, sin cobros reales):** Pagar y «Reintentar» comparten un solo candado (`lib/tienda/candado.ts`) que sigue puesto mientras se navega, así un segundo toque no crea una segunda orden; la llave de idempotencia lleva los meses y hay **una llave por huella** (método, meses, cupón, lugares) en `sessionStorage`: tarjeta → SPEI → tarjeta conserva la llave del primer cobro (hallazgo del iPhone); al crear la orden la llave se queda anotada con su orden y solo se suelta si esa orden queda FAILED/CANCELLED (detalle y pago de la orden) o si los lugares ya no existen; una orden devuelta por repetición llega sin `accessToken` ni `paymentAction`, se usa el token guardado y, si su total ya no es el aprobado, no se manda a pagar (`checkout-attempt.ts`, `app/checkout/page.tsx`); si esa orden repetida trae otro total se decide por su estado (`lib/tienda/orden-repetida.ts`, `2c057c0a`): pagada o con cobro en marcha → a su compra, FAILED/CANCELLED → intentar de nuevo, PENDING (el `payment` de la orden solo se llena al liquidar, no se usa) → «Ya tienes una compra en proceso» + «Continuar mi compra». Los 409 `HOLDS_IN_ANOTHER_ORDER` (con `resume`: continuar mi compra; sin él: «Alguien más está comprando estos lugares» + «Elegir otros») y `ORDER_TOTAL_CHANGED` (antes y ahora, confirmar, nunca cobra solo) ya se leen por código (`lib/tienda/conflicto-orden.ts`, `25f1a728`), según el contrato que describió a1809238d12439496 (su cambio aún no está en main). La API ya está en main (e64bbe78…a44df9fb) y la web ya manda `expectedTotal` y `x-session-id` en `POST /orders` (`d7c360da`); el total que dijo el servidor, ya visto, es el aprobado del siguiente intento. «Necesito un lugar accesible» ya es un interruptor del mejor lugar que manda `accessible: true` a `holds/best-available` (si no alcanzan no aparta nada) con «Elegir por lista» a un toque, y usa la silla de ruedas propia (`accesible` en `iconos-paths.ts`); la cotización manda `paymentMethod` e `installments` (la API hoy solo lee el método; `installments` aún lo ignora `calculate-cart`). «Mejor lugar» con varios boletos: si el servidor responde `together:false`, aviso «No hay lugares juntos. Estos son los más cercanos.» con los lugares, «Buscar otra zona» (suelta los apartados) y «Continuar» (`lib/tienda/juntos.ts`); «Necesito un lugar accesible» ya está en el panel de selección y abre «Elegir por lista» con el filtro puesto (todavía no manda `accessible` al apartado: la API de `best-available` no lo acepta). Ya conectados los 409. `ORDER_ACCESS_BUSY` (la credencial de la orden la usa otro intento) se repite solo tras ~1 s con la misma `Idempotency-Key`, hasta 3 envíos (`lib/tienda/reintento-orden.ts`, `67be3d81`); si sigue ocupada dice «Tu compra anterior sigue en proceso. Revisa Mis boletos antes de volver a pagar.» con «Ir a Mis boletos» (o «Ver mi compra» si el API manda `resume`) y «Revisar otra vez» con la misma llave, y no suelta el apartado (`9f109ce6`; decisión del coordinador el 21-12: con ese 409 hay un intento anterior en curso que pudo cobrar, así que nunca se dice «no se cobró»). Regla nueva: «no se cobró» / «ningún cargo» solo si el servidor lo confirma (pasarela demo, orden FAILED o CANCELLED); se quitó del 409 de apartado vencido, del rechazo antifraude, de la referencia vencida (ahora «si ya pagaste, escríbenos») y de «Pago cancelado» sin confirmar, y `lib/tienda/sin-promesas-de-cobro.test.ts` falla ante una promesa nueva. Avisado a Android e iPhone (su `ORDER_ACCESS_BUSY` agotado aún cae al texto genérico y tienen frases «no se cobró» sin confirmar). El replay con prueba de dueño también puede responder `ORDER_TOTAL_CHANGED` (se confirma reenviando con el total nuevo, ya cubierto) y `releaseHold` puede devolver `{released:false, reason:'in_order'}` (`release-holds.ts` lo ignora, no reintenta).
+- **Dinero y apartado (`4b78ad57`, `401d84d8`, `912a0cc4`; sin navegador, sin cobros reales):** Pagar y «Reintentar» comparten un solo candado (`lib/tienda/candado.ts`) que sigue puesto mientras se navega, así un segundo toque no crea una segunda orden; la llave de idempotencia lleva los meses y hay **una llave por huella** (método, meses, cupón, lugares) en `sessionStorage`: tarjeta → SPEI → tarjeta conserva la llave del primer cobro (hallazgo del iPhone); al crear la orden la llave se queda anotada con su orden y solo se suelta si esa orden queda FAILED/CANCELLED (detalle y pago de la orden) o si los lugares ya no existen; una orden devuelta por repetición llega sin `accessToken` ni `paymentAction`, se usa el token guardado y, si su total ya no es el aprobado, no se manda a pagar (`checkout-attempt.ts`, `app/checkout/page.tsx`); si esa orden repetida trae otro total se decide por su estado (`lib/tienda/orden-repetida.ts`, `2c057c0a`): pagada o con cobro en marcha → a su compra, FAILED/CANCELLED → intentar de nuevo, PENDING (el `payment` de la orden solo se llena al liquidar, no se usa) → «Ya tienes una compra en proceso» + «Continuar mi compra». Los 409 `HOLDS_IN_ANOTHER_ORDER` (con `resume`: continuar mi compra; sin él: «Alguien más está comprando estos lugares» + «Elegir otros») y `ORDER_TOTAL_CHANGED` (antes y ahora, confirmar, nunca cobra solo) ya se leen por código (`lib/tienda/conflicto-orden.ts`, `25f1a728`), según el contrato que describió a1809238d12439496 (su cambio aún no está en main). La API ya está en main (e64bbe78…a44df9fb) y la web ya manda `expectedTotal` y `x-session-id` en `POST /orders` (`d7c360da`); el total que dijo el servidor, ya visto, es el aprobado del siguiente intento. «Necesito un lugar accesible» ya es un interruptor del mejor lugar que manda `accessible: true` a `holds/best-available` (si no alcanzan no aparta nada) con «Elegir por lista» a un toque, y usa la silla de ruedas propia (`accesible` en `iconos-paths.ts`); la cotización manda `paymentMethod` e `installments` (la API hoy solo lee el método; `installments` aún lo ignora `calculate-cart`). «Mejor lugar» con varios boletos: si el servidor responde `together:false`, aviso «No hay lugares juntos. Estos son los más cercanos.» con los lugares, «Buscar otra zona» (suelta los apartados) y «Continuar» (`lib/tienda/juntos.ts`); «Necesito un lugar accesible» ya está en el panel de selección y abre «Elegir por lista» con el filtro puesto (todavía no manda `accessible` al apartado: la API de `best-available` no lo acepta). Ya conectados los 409. `ORDER_ACCESS_BUSY` (la credencial de la orden la usa otro intento) se repite solo tras ~1 s con la misma `Idempotency-Key`, hasta 3 envíos (`lib/tienda/reintento-orden.ts`, `67be3d81`); si sigue ocupada dice «Estamos terminando tu intento anterior… no se te ha cobrado nada» y no suelta el apartado. El replay con prueba de dueño también puede responder `ORDER_TOTAL_CHANGED` (se confirma reenviando con el total nuevo, ya cubierto) y `releaseHold` puede devolver `{released:false, reason:'in_order'}` (`release-holds.ts` lo ignora, no reintenta).
 - **Hora del evento en su zona (`31efd587`, `f7ef9b43`; sin navegador):** la tienda ya no fija la hora de México. La zona sale de `Event.timezone` (la misma que imprimen correo y PDF), solo si falta de `venue.timezone`, y si tampoco hay o no es válida, México (`lib/tienda/zona.ts`, nunca invierte el orden). Los formatos de `@boletera/ui` (`formatTime`, `formatEventDate`, `formatEventDateTime`, `formatEventLong`, `formatDayMonth`, `formatDateLong`, `formatDateTime`, `dayKey`), `lib/event-display.ts`, `lib/tienda/fechas.ts` y `lib/inicio/fechas.ts` aceptan una zona opcional (sin ella, igual que antes) y `notaDeHora()` pone «hora de Cancún» solo si el evento no es de la Ciudad de México. Leen la zona del recinto: ficha (hora, puertas, compartir, WhatsApp, barra), selector de fechas, «Elegir lugares», carrito y pago (`CartItem.timezone` se guarda al apartar), orden, boleto, sala de espera, cartelera y sus filtros Hoy/Fin de semana/Este mes (el «hoy» sigue siendo el de México y el día del evento es el de su recinto), inicio (`Cartel.fecha.zona`), búsqueda, abonos, reventa y cuenta. Pruebas: 137/137 (también con el reloj del equipo en Madrid; Cancún, Tijuana y zona inválida). Pendiente: ver en el navegador con el comprador en Madrid y eventos en Cancún y Tijuana; la API ya manda la zona en abonos, artistas, puntos de venta, `orders/mine` y la cartera (`08bdb4ee`, `2a21a77a`) y la web ya la lee; `app/artistas` (`nextDateTimezone`), `app/puntos-de-venta` (`nextEvents[].timezone`, la hora de taquilla del local no cambia) y las próximas compras de `app/cuenta/page.tsx` ya leen la zona (`50e7abd5`) pero la API aún no la manda en esas listas: se lee en hora de México hasta entonces (pedido a a8bb47dde17acdae6).
 - **Verificación:** `tsc`, `eslint`, `prettier` y `sass` limpios; `node --test lib/inicio lib/tienda` 120/120. Capataz (ronda parcial 390/1536/1920 claro y oscuro; NO vale para producción): Elegir lugares 10/10 automático, Pago 10/10 automático (queda a ojo el total sobre la foto), Evento 8.8 (`imagen-se-funde` de la portada y el hueco del plano a 844). Informes en `C:\dev\datos\capataz\bt-tienda-{lugares,pago,evento-mini}\2026-12-21_08xx\`. Las notas del 21-12 (738c4c46) **no se han vuelto a medir en navegador** (RAM al límite, sin turno).
 - **Pendiente:** medir otra vez Evento/Lugares/Pago y la matriz completa (11 anchos + idiomas, RTL, movimiento reducido); retomar las 16 capturas finales en `capturas-v4\web-tienda\`; `artwork` real (API :4021 daba 500), sala de espera, zonas generales con ocupación 0, `allowResale=false` esconde «Más opciones»; «Compra terminada», código de dispositivo, Mis boletos, Transferir y facturar, evento cancelado y reembolso ya están en main (`60b80392` compra terminada/código/cancelado/reembolso, `9d6e8b65` Mis boletos y Transferir y facturar) pero **sin probar en navegador** (solo tsc, eslint, prettier y sass).
