@@ -52,15 +52,15 @@ export function ApartadosSection({
   const acciones = useMemo<AccionesPlano>(() => {
     const base = `/layouts/${layout}/seats`;
     return {
-      soltar: async ({ seatIds }, motivo) => {
-        const r = await enviar<{ released: number }>(`${base}/release`, token, {
-          eventId,
-          seatIds,
+      // Por apartado y no por butaca: si el que se veía venció y otra persona tomó el lugar, a esa no se le quita.
+      soltar: async ({ holdIds }, motivo) => {
+        const r = await enviar<{ released: number }>('/inventory/staff/holds/release', token, {
+          holdIds,
           ...motivo,
         });
-        return r.released === seatIds.length
+        return r.released === holdIds.length
           ? `${se('soltó', 'soltaron', r.released)}.`
-          : `Se soltaron ${r.released} de ${seatIds.length}; los demás ya no estaban apartados.`;
+          : `Se soltaron ${r.released} de ${holdIds.length}; los demás ya no estaban apartados.`;
       },
       apartar: async (seatIds, durationMinutes, motivo) => {
         await enviar(`${base}/hold`, token, { eventId, seatIds, durationMinutes, ...motivo });
@@ -127,7 +127,6 @@ export function ApartadosSection({
           };
         }}
         acciones={acciones}
-        pideMotivoAlSoltar
         enVivoAfuera
         hrefBitacora={hasCapability(role, 'audit.view') ? '/audit' : undefined}
       />

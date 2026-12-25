@@ -74,16 +74,15 @@ export function useReservationEvents() {
   return useEvents();
 }
 
-/** DELETE /inventory/holds/:id — explicit release of an active hold. */
+/** DELETE /inventory/staff/holds/:id — el personal suelta un apartado, con motivo. */
 export function useReleaseReservationHold() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ holdId, sessionId }: { holdId: string; sessionId?: string }) => {
-      const qs = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : '';
-      return http<ReleaseHoldResult>(`/inventory/holds/${holdId}${qs}`, {
+    mutationFn: ({ holdId, reason }: { holdId: string; reason: string }) =>
+      http<ReleaseHoldResult>(`/inventory/staff/holds/${encodeURIComponent(holdId)}`, {
         method: 'DELETE',
-      });
-    },
+        body: JSON.stringify({ reason }),
+      }),
     onSettled: () => {
       void client.invalidateQueries({ queryKey: queryKeys.reservations.all });
       void client.invalidateQueries({ queryKey: queryKeys.inventory.all });

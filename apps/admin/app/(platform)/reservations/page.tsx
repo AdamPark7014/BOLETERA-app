@@ -119,6 +119,7 @@ function ReservasView({ orgId }: { orgId: string }) {
   const events = useReservationEvents();
   const release = useReleaseReservationHold();
   const [holdInput, setHoldInput] = useState('');
+  const [motivo, setMotivo] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -201,11 +202,16 @@ function ReservasView({ orgId }: { orgId: string }) {
       setActionError('Elige el apartado que quieres liberar.');
       return;
     }
+    if (motivo.trim().length < 8) {
+      setActionError('Escribe el motivo: al menos 8 letras. Queda en la bitácora.');
+      return;
+    }
     try {
-      const result = await release.mutateAsync({ holdId });
+      const result = await release.mutateAsync({ holdId, reason: motivo.trim() });
       if (result.released) {
         setNotice('Apartado liberado. Los lugares vuelven a estar disponibles.');
         setHoldInput('');
+        setMotivo('');
         url.setSelectedId(null);
       } else {
         setNotice(`El apartado ya no estaba activo (${result.status ?? 'estado desconocido'}).`);
@@ -400,6 +406,7 @@ function ReservasView({ orgId }: { orgId: string }) {
                     onClick={() => {
                       url.setSelectedId(open ? null : row.id);
                       setHoldInput('');
+                      setMotivo('');
                     }}
                   >
                     <span>
@@ -461,6 +468,14 @@ function ReservasView({ orgId }: { orgId: string }) {
                               onChange={(event) => setHoldInput(event.target.value)}
                             />
                           ) : null}
+                          <Field
+                            label="Motivo (obligatorio)"
+                            placeholder="Por qué se libera"
+                            autoComplete="off"
+                            maxLength={300}
+                            value={motivo}
+                            onChange={(event) => setMotivo(event.target.value)}
+                          />
                           <div className={bt.actions}>
                             <TicketButton
                               variant="danger"

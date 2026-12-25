@@ -55,9 +55,10 @@ export type MotivoPlano = { reason: string; category: string };
 
 /** Lo que la app sabe hacer. Lo que no viene, no se ofrece. Cada acción responde con la frase de éxito. */
 export type AccionesPlano = {
+  /** Todo o nada, y siempre con motivo. */
   soltar: (
     apartados: { holdIds: string[]; seatIds: string[] },
-    motivo: MotivoPlano | null
+    motivo: MotivoPlano
   ) => Promise<string>;
   apartar?: (seatIds: string[], minutos: number, motivo: MotivoPlano) => Promise<string>;
   bloquear?: (seatIds: string[], motivo: MotivoPlano) => Promise<string>;

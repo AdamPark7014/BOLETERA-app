@@ -12,10 +12,10 @@ import s from './plano.module.scss';
 
 /** La caja suelta solo lo suyo y no aparta ni bloquea desde aquí (permisos aprobados el 25-12). */
 const acciones: AccionesPlano = {
-  soltar: async ({ holdIds }) => {
+  soltar: async ({ holdIds }, { reason }) => {
     const r = await apiJson<{ released: number }>('/taquilla/holds/release', {
       method: 'POST',
-      body: JSON.stringify({ holdIds }),
+      body: JSON.stringify({ holdIds, reason }),
     });
     return r.released === 1 ? 'Se soltó 1 lugar.' : `Se soltaron ${r.released} lugares.`;
   },
@@ -80,7 +80,6 @@ function Plano() {
                 };
               }}
               acciones={acciones}
-              pideMotivoAlSoltar={false}
             />
           </div>
         ) : (

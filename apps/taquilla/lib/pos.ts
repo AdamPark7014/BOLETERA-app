@@ -373,16 +373,29 @@ export async function createBestAvailableHold(params: {
   return normalizeHold(res);
 }
 
-/** Liberación administrativa, uno por uno: `DELETE /inventory/staff/holds/:id`. */
+/**
+ * Devuelve lugares de la venta en curso, en una sola petición (todos o ninguno). No manda motivo: el servidor anota
+ * «Quitado de la venta». Si falla, lanza: el lugar sigue apartado y quien llama lo dice en pantalla.
+ */
 export async function releasePosHolds(holdIds: string[]) {
   if (!holdIds.length) return;
-  await Promise.all(
-    holdIds.map((id) =>
-      apiFetch(`/inventory/staff/holds/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch(
-        () => undefined
-      )
-    )
+  await apiJson('/taquilla/holds/release', { method: 'POST', body: JSON.stringify({ holdIds }) });
+}
+
+const SIN_SOLTAR = 'bt-venta-sin-soltar';
+
+/** Al salir de la venta ya no hay dónde avisar: lo que no se pudo devolver se guarda para avisar al volver. */
+export function soltarAlSalir(holdIds: string[]) {
+  void releasePosHolds(holdIds).catch(() =>
+    sessionStorage.setItem(SIN_SOLTAR, JSON.stringify(holdIds))
   );
+}
+
+/** Lo que quedó sin devolver al salir (una sola vez). */
+export function tomarSinSoltar(): string[] {
+  const guardado = sessionStorage.getItem(SIN_SOLTAR);
+  sessionStorage.removeItem(SIN_SOLTAR);
+  return guardado ? (JSON.parse(guardado) as string[]) : [];
 }
 
 // ---------------------------------------------------------------------------

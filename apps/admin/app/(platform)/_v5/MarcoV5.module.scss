@@ -186,12 +186,11 @@
   display: grid;
   min-width: 0;
   line-height: 1.2;
+  // El nombre se lee completo: baja de renglón, nunca «…».
   b {
     font-weight: 650;
     font-size: 14px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   span {
     color: var(--v4-tx-3);
@@ -332,9 +331,7 @@
   b {
     font-size: 14px;
     font-weight: 650;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
   span {
     font-size: 12px;

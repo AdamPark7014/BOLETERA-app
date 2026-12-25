@@ -2,11 +2,14 @@
 
 import {
   memo,
-  useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
+  type FocusEvent as ReactFocusEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import type { EstadoLugar, Lugar } from './estado';
@@ -23,47 +26,89 @@ const NOMBRE_ESTADO: Record<EstadoLugar, string> = {
   fuera: 'fuera de la venta',
 };
 
-/** Paso típico entre butacas vecinas, en unidades del plano. */
+/** Con la zona abierta, el paso entre butacas en pantalla: la butaca (0.84 del paso) mide 44 px o más. */
+const PASO_MIN = 53;
+const PASO_MAX = 64;
+/** Franja a cada lado para las letras de fila. */
+const CANAL = 28;
+
+/** Separación típica entre butacas vecinas de la misma sección, en unidades del plano. */
 function pasoDe(lugares: Lugar[]): number {
-  const orden = [...lugares].sort(
-    (a, b) => a.seccionId.localeCompare(b.seccionId) || a.fila.localeCompare(b.fila) || a.x - b.x
-  );
+  const porSeccion = new Map<string, Lugar[]>();
+  for (const l of lugares) {
+    const suyas = porSeccion.get(l.seccionId);
+    if (suyas) suyas.push(l);
+    else porSeccion.set(l.seccionId, [l]);
+  }
+  const salto = Math.max(1, Math.floor(lugares.length / 160));
   const pasos: number[] = [];
-  for (let i = 1; i < orden.length && pasos.length < 400; i++) {
-    const a = orden[i - 1]!;
-    const b = orden[i]!;
-    if (a.seccionId !== b.seccionId || a.fila !== b.fila) continue;
-    const d = Math.hypot(b.x - a.x, b.y - a.y);
-    if (d > 0) pasos.push(d);
+  for (let i = 0; i < lugares.length; i += salto) {
+    const a = lugares[i]!;
+    let cerca = Infinity;
+    for (const b of porSeccion.get(a.seccionId)!) {
+      const d = Math.hypot(b.x - a.x, b.y - a.y);
+      if (d > 0 && d < cerca) cerca = d;
+    }
+    if (Number.isFinite(cerca)) pasos.push(cerca);
   }
   pasos.sort((a, b) => a - b);
   return pasos[Math.floor(pasos.length / 2)] || 22;
 }
 
-/** Las butacas. Va en `memo`: acercar o arrastrar solo cambia el `transform` del grupo. */
+function limitesDe(lugares: Lugar[]) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const l of lugares) {
+    minX = Math.min(minX, l.x);
+    maxX = Math.max(maxX, l.x);
+    minY = Math.min(minY, l.y);
+    maxY = Math.max(maxY, l.y);
+  }
+  return Number.isFinite(minX)
+    ? { minX, minY, maxX, maxY }
+    : { minX: 0, minY: 0, maxX: 1, maxY: 1 };
+}
+
+const numerosDe = (lugares: Lugar[]) =>
+  lugares.map((l) => Number.parseInt(l.numero, 10)).filter((n) => Number.isFinite(n));
+const rango = (lugares: Lugar[]) => {
+  const n = numerosDe(lugares);
+  return n.length ? `${Math.min(...n)}–${Math.max(...n)}` : '';
+};
+const libresDe = (lugares: Lugar[]) => {
+  const n = lugares.filter((l) => l.estado === 'libre').length;
+  return `${n} ${n === 1 ? 'libre' : 'libres'}`;
+};
+
+/** Las butacas. Va en `memo`: moverse solo cambia el `transform` del grupo. */
 const Butacas = memo(function Butacas({
   lugares,
   paso,
   seleccion,
-  conNumeros,
-  zona,
+  tocables,
   filtro,
+  parada,
 }: {
   lugares: Lugar[];
   paso: number;
   seleccion: Set<string>;
-  conNumeros: boolean;
-  zona: string | null;
+  /** Zona abierta: con número, forma y botón. Vista completa: solo color, para orientarse. */
+  tocables: boolean;
   filtro: EstadoLugar | null;
+  /** La única butaca que toma el tabulador; entre ellas se anda con las flechas. */
+  parada: string | undefined;
 }) {
   const r = paso * 0.42;
   return (
     <>
       {lugares.map((l) => {
-        const apagado = (zona && l.zona !== zona) || (filtro && l.estado !== filtro);
+        const apagado = filtro && l.estado !== filtro;
         const elegido = seleccion.has(l.id);
+        const boton = tocables && l.estado !== 'fuera';
         const conTexto =
-          conNumeros && (l.estado === 'libre' || l.estado === 'linea' || l.estado === 'taquilla');
+          tocables && (l.estado === 'libre' || l.estado === 'linea' || l.estado === 'taquilla');
         return (
           <g
             key={l.id}
@@ -73,36 +118,36 @@ const Butacas = memo(function Butacas({
             data-estado={l.estado}
             data-elegido={elegido || undefined}
             data-pagando={l.apartado?.paying || undefined}
-            role={conNumeros ? 'button' : undefined}
+            role={boton ? 'button' : undefined}
             aria-label={
-              conNumeros
+              boton
                 ? `${l.zona} fila ${l.fila} asiento ${l.numero}, ${NOMBRE_ESTADO[l.estado]}`
                 : undefined
             }
-            aria-pressed={conNumeros ? elegido : undefined}
-            tabIndex={conNumeros ? 0 : undefined}
+            aria-pressed={boton ? elegido : undefined}
+            tabIndex={boton ? (l.id === parada ? 0 : -1) : undefined}
           >
             {l.estado === 'taquilla' ? (
               <rect x={-r} y={-r} width={r * 2} height={r * 2} rx={r * 0.42} />
             ) : (
               <circle r={r} />
             )}
-            {conNumeros && (l.estado === 'vendido' || l.estado === 'proceso') ? (
+            {tocables && (l.estado === 'vendido' || l.estado === 'proceso') ? (
               <path
                 className={s.marca}
                 d={`M${-r * 0.38} ${-r * 0.38}L${r * 0.38} ${r * 0.38}M${r * 0.38} ${-r * 0.38}L${-r * 0.38} ${r * 0.38}`}
                 strokeWidth={r * 0.22}
               />
             ) : null}
-            {conNumeros && l.estado === 'bloqueo' ? (
+            {tocables && l.estado === 'bloqueo' ? (
               <path className={s.marca} d={`M${-r * 0.5} 0H${r * 0.5}`} strokeWidth={r * 0.26} />
             ) : null}
             {conTexto ? (
-              <text dy="0.36em" fontSize={r * (l.numero.length > 2 ? 0.82 : 0.98)}>
+              <text dy="0.36em" fontSize={r * (l.numero.length > 2 ? 0.66 : 0.8)}>
                 {l.numero}
               </text>
             ) : null}
-            {elegido ? <circle className={s.aro} r={r * 1.22} strokeWidth={r * 0.2} /> : null}
+            {elegido ? <circle className={s.aro} r={r * 1.14} strokeWidth={r * 0.16} /> : null}
           </g>
         );
       })}
@@ -110,9 +155,11 @@ const Butacas = memo(function Butacas({
   );
 });
 
-type Vista = { k: number; dx: number; dy: number };
-const INICIAL: Vista = { k: 1, dx: 0, dy: 0 };
-
+/**
+ * El plano. Sin zona se ve el recinto entero para orientarse y elegir zona (ahí no se toca ninguna butaca). Con la
+ * zona abierta las butacas miden 44 px o más: si no caben a lo ancho se recorren por columnas (arrastrando o con las
+ * flechas) y a lo alto se baja con la página.
+ */
 export function PlanoSvg({
   lugares,
   geometria,
@@ -139,14 +186,21 @@ export function PlanoSvg({
   onVarios: () => void;
   onZona: (zona: string) => void;
 }) {
+  const recorte = useId();
   const caja = useRef<HTMLDivElement>(null);
   const [tam, setTam] = useState({ w: 0, h: 0 });
-  const [vista, setVista] = useState<Vista>(INICIAL);
+  /** Primera columna a la vista, en pasos desde el extremo izquierdo de la zona. */
+  const [col, setCol] = useState(0);
   const [marco, setMarco] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(
     null
   );
-  const dedos = useRef(new Map<number, { x: number; y: number }>());
-  const gesto = useRef({ inicio: { x: 0, y: 0 }, movido: false, pinza: 0 });
+  const gesto = useRef<{ x: number; y: number; col: number; movido: boolean } | null>(null);
+  const elegidas = useRef(seleccion);
+  elegidas.current = seleccion;
+  const previas = useRef(seleccion);
+  /** Cuándo se puso el dedo o el ratón: el foco que viene de ahí no mueve el plano. */
+  const puesto = useRef(0);
+  const [enfocada, setEnfocada] = useState<string | null>(null);
 
   useEffect(() => {
     const el = caja.current;
@@ -158,278 +212,455 @@ export function PlanoSvg({
     return () => obs.disconnect();
   }, []);
 
-  useEffect(() => setVista(INICIAL), [zona]);
-
-  const paso = useMemo(() => pasoDe(lugares), [lugares]);
-
+  const enZona = zona !== null;
+  const suyos = useMemo(
+    () => (zona === null ? lugares : lugares.filter((l) => l.zona === zona)),
+    [lugares, zona]
+  );
+  const paso = useMemo(() => pasoDe(suyos), [suyos]);
   const limites = useMemo(() => {
-    const dentro = zona ? lugares.filter((l) => l.zona === zona) : lugares;
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const l of dentro) {
-      minX = Math.min(minX, l.x);
-      maxX = Math.max(maxX, l.x);
-      minY = Math.min(minY, l.y);
-      maxY = Math.max(maxY, l.y);
-    }
-    if (!Number.isFinite(minX)) return { x: 0, y: 0, w: 1, h: 1 };
-    const e = zona ? null : geometria.escenario;
-    if (e) minY = Math.min(minY, e.y);
-    // Margen para las letras de fila y los nombres de zona.
-    const m = paso * 1.6;
-    return { x: minX - m, y: minY - m * 1.4, w: maxX - minX + m * 2, h: maxY - minY + m * 2.4 };
-  }, [lugares, zona, geometria.escenario, paso]);
+    const l = limitesDe(suyos);
+    const e = zona === null ? geometria.escenario : null;
+    return e ? { ...l, minY: Math.min(l.minY, e.y) } : l;
+  }, [suyos, zona, geometria.escenario]);
 
-  // Franjas propias para la píldora de arriba y los botones de abajo: ninguno se encima con butacas.
-  const orilla = { arriba: zona ? 44 : 4, abajo: 68 };
-  const util = Math.max(1, tam.h - orilla.arriba - orilla.abajo);
-  const base = tam.w && tam.h ? Math.min(tam.w / limites.w, util / limites.h, 46 / paso) : 1;
-  const escala = base * vista.k;
-  const tx = tam.w / 2 - (limites.x + limites.w / 2) * escala + vista.dx;
-  const ty = orilla.arriba + util / 2 - (limites.y + limites.h / 2) * escala + vista.dy;
-  const conNumeros = paso * escala >= 19;
+  const ancho = limites.maxX - limites.minX;
+  const alto = limites.maxY - limites.minY;
+  const listo = tam.w > 0;
 
-  const acercar = useCallback((factor: number) => {
-    setVista((v) => {
-      const k = Math.min(8, Math.max(1, v.k * factor));
-      const f = k / v.k;
-      return k === 1 ? INICIAL : { k, dx: v.dx * f, dy: v.dy * f };
-    });
-  }, []);
+  // Zona abierta: butacas de 44 px o más.
+  const escalaZona = Math.max(
+    PASO_MIN / paso,
+    Math.min(PASO_MAX / paso, (tam.w - CANAL * 2) / (ancho + paso))
+  );
+  const p = paso * escalaZona;
+  const n = Math.max(1, Math.floor((tam.w - CANAL * 2) / p));
+  const columnas = ancho / paso + 1;
+  const cabe = columnas <= n + 0.01;
+  const maxCol = cabe ? 0 : columnas - n;
+  const primera = Math.min(maxCol, Math.max(0, col));
+  const canal = cabe ? CANAL : (tam.w - n * p) / 2;
+  const altoZona = Math.round(alto * escalaZona + p + 24);
 
-  /** Letras de fila a los lados de cada sección, cuando ya se leen. */
+  // Recinto entero: cabe completo en el recuadro.
+  const arribaTodo = 44;
+  const util = Math.max(1, tam.h - arribaTodo - 8);
+  const escalaTodo =
+    tam.w && tam.h ? Math.min(tam.w / (ancho + paso * 3), util / (alto + paso * 3)) : 1;
+
+  const escala = enZona ? escalaZona : escalaTodo;
+  const tx = !enZona
+    ? tam.w / 2 - (limites.minX + ancho / 2) * escala
+    : cabe
+      ? tam.w / 2 - (limites.minX + ancho / 2) * escala
+      : canal + p / 2 - limites.minX * escala - primera * p;
+  const ty = enZona
+    ? 12 + p / 2 - limites.minY * escala
+    : arribaTodo + util / 2 - (limites.minY + alto / 2) * escala;
+
+  const xDe = (l: Lugar) => l.x * escala + tx;
+  const yDe = (l: Lugar) => l.y * escala + ty;
+  const aLaVista = (l: Lugar) =>
+    !enZona || cabe || (xDe(l) - p * 0.42 >= canal - 2 && xDe(l) + p * 0.42 <= tam.w - canal + 2);
+
+  /** Columna que deja en medio a estas butacas. */
+  const centrarEn = (lista: Lugar[]) => {
+    const x = lista.reduce((suma, l) => suma + l.x, 0) / lista.length;
+    setCol(Math.min(maxCol, Math.max(0, Math.round((x - limites.minX) / paso - (n - 1) / 2))));
+  };
+
+  // Al abrir la zona: lo elegido en medio; si no hay nada elegido, el centro.
+  useEffect(() => {
+    if (!enZona || !listo) return;
+    const marcadas = suyos.filter((l) => elegidas.current.has(l.id));
+    if (marcadas.length) centrarEn(marcadas);
+    else setCol(Math.round(maxCol / 2));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de zona o de tamaño.
+  }, [zona, listo, n, columnas]);
+
+  // Si algo recién elegido queda fuera de la vista (se tocó en la lista de apartados), el plano va hasta ahí.
+  // Quitar una butaca no lo mueve.
+  useEffect(() => {
+    const nuevas = suyos.filter((l) => seleccion.has(l.id) && !previas.current.has(l.id));
+    previas.current = seleccion;
+    if (!enZona || !listo || !nuevas.length || nuevas.some(aLaVista)) return;
+    centrarEn(nuevas);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar lo elegido.
+  }, [seleccion]);
+
+  /** Letras de fila de la zona abierta, en las franjas de los lados. */
   const filas = useMemo(() => {
-    const mapa = new Map<string, { fila: string; zona: string; min: Lugar; max: Lugar }>();
-    for (const l of lugares) {
+    if (zona === null) return [];
+    const mapa = new Map<
+      string,
+      { fila: string; y: number; min: number; max: number; n: number }
+    >();
+    for (const l of suyos) {
       const clave = `${l.seccionId}|${l.fila}`;
       const f = mapa.get(clave);
-      if (!f) mapa.set(clave, { fila: l.fila, zona: l.zona, min: l, max: l });
+      if (!f) mapa.set(clave, { fila: l.fila, y: l.y, min: l.x, max: l.x, n: 1 });
       else {
-        if (l.x < f.min.x) f.min = l;
-        if (l.x > f.max.x) f.max = l;
+        f.y += (l.y - f.y) / ++f.n;
+        f.min = Math.min(f.min, l.x);
+        f.max = Math.max(f.max, l.x);
       }
     }
     return [...mapa.entries()];
-  }, [lugares]);
+  }, [suyos, zona]);
+  /**
+   * Orden de lectura de la zona: fila por fila y, dentro de la fila, de izquierda a derecha (de arriba abajo si la fila
+   * es vertical). Con él las flechas de los lados llegan a todas las butacas, sea cual sea la forma del recinto.
+   */
+  const orden = useMemo(() => {
+    const porFila = new Map<string, Lugar[]>();
+    for (const l of suyos) {
+      if (l.estado === 'fuera') continue;
+      const clave = `${l.seccionId}|${l.fila}`;
+      const f = porFila.get(clave);
+      if (f) f.push(l);
+      else porFila.set(clave, [l]);
+    }
+    const medio = (f: Lugar[], eje: 'x' | 'y') => f.reduce((n, l) => n + l[eje], 0) / f.length;
+    return [...porFila.values()]
+      .map((f) => {
+        const b = limitesDe(f);
+        const eje = b.maxY - b.minY > b.maxX - b.minX ? ('y' as const) : ('x' as const);
+        return {
+          butacas: f.sort((a, c) => a[eje] - c[eje]),
+          x: medio(f, 'x'),
+          y: Math.round(medio(f, 'y') / paso),
+        };
+      })
+      .sort((a, b) => a.y - b.y || a.x - b.x)
+      .flatMap((f) => f.butacas);
+  }, [suyos, paso]);
+
   const rotulos = useMemo(
     () =>
-      geometria.secciones.flatMap((sec) => {
-        const suyas = lugares.filter((l) => l.seccionId === sec.id);
-        if (!suyas.length) return [];
-        const x = (Math.min(...suyas.map((l) => l.x)) + Math.max(...suyas.map((l) => l.x))) / 2;
-        const y = Math.min(...suyas.map((l) => l.y));
-        return [{ id: sec.id, nombre: sec.nombre, x, y }];
-      }),
-    [lugares, geometria.secciones]
+      zona !== null
+        ? []
+        : geometria.secciones.flatMap((sec) => {
+            const dentro = lugares.filter((l) => l.seccionId === sec.id);
+            if (!dentro.length) return [];
+            const l = limitesDe(dentro);
+            return [
+              {
+                id: sec.id,
+                nombre: sec.nombre,
+                x: (l.minX + l.maxX) / 2,
+                minY: l.minY,
+                maxY: l.maxY,
+              },
+            ];
+          }),
+    [lugares, geometria.secciones, zona]
   );
+
+  const antes = enZona && !cabe ? suyos.filter((l) => !aLaVista(l) && xDe(l) < tam.w / 2) : [];
+  const despues = enZona && !cabe ? suyos.filter((l) => !aLaVista(l) && xDe(l) >= tam.w / 2) : [];
+  const vistos = enZona && !cabe ? numerosDe(suyos.filter(aLaVista)) : [];
+  const totalNumeros = Math.max(0, ...numerosDe(suyos));
+
+  const pasar = (sentido: -1 | 1) =>
+    setCol(Math.min(maxCol, Math.max(0, Math.round(primera + sentido * Math.max(1, n - 1)))));
 
   const enCaja = (e: ReactPointerEvent) => {
     const r = caja.current!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
-  const enPantalla = (l: Lugar) => ({ x: l.x * escala + tx, y: l.y * escala + ty });
 
   function abajo(e: ReactPointerEvent) {
-    if ((e.target as Element).closest('button')) return;
-    const p = enCaja(e);
-    dedos.current.set(e.pointerId, p);
-    if (dedos.current.size === 1) gesto.current = { inicio: p, movido: false, pinza: 0 };
-    else gesto.current.movido = true;
+    if (!e.isPrimary) return;
+    const pos = enCaja(e);
+    puesto.current = Date.now();
+    gesto.current = { ...pos, col: primera, movido: false };
   }
 
   function mueve(e: ReactPointerEvent) {
-    const antes = dedos.current.get(e.pointerId);
-    if (!antes) return;
-    const p = enCaja(e);
-    dedos.current.set(e.pointerId, p);
-    if (dedos.current.size === 2) {
-      const [a, b] = [...dedos.current.values()];
-      const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
-      if (gesto.current.pinza) acercar(d / gesto.current.pinza);
-      gesto.current.pinza = d;
+    const g = gesto.current;
+    if (!g || !e.isPrimary) return;
+    // El botón se soltó fuera del plano: el gesto ya terminó.
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) {
+      gesto.current = null;
+      setMarco(null);
       return;
     }
-    const lejos = Math.hypot(p.x - gesto.current.inicio.x, p.y - gesto.current.inicio.y) > 8;
-    if (!gesto.current.movido && !lejos) return;
-    if (!gesto.current.movido) caja.current?.setPointerCapture(e.pointerId);
-    gesto.current.movido = true;
-    if (varios) {
-      setMarco({ x0: gesto.current.inicio.x, y0: gesto.current.inicio.y, x1: p.x, y1: p.y });
-    } else {
-      setVista((v) => ({ ...v, dx: v.dx + p.x - antes.x, dy: v.dy + p.y - antes.y }));
+    const pos = enCaja(e);
+    if (!g.movido) {
+      if (Math.hypot(pos.x - g.x, pos.y - g.y) <= 8) return;
+      g.movido = true;
+      if (enZona) caja.current?.setPointerCapture(e.pointerId);
     }
+    if (!enZona) return;
+    if (varios) setMarco({ x0: g.x, y0: g.y, x1: pos.x, y1: pos.y });
+    else if (!cabe) setCol(Math.min(maxCol, Math.max(0, g.col - (pos.x - g.x) / p)));
   }
 
-  function arriba(e: ReactPointerEvent) {
-    if (!dedos.current.delete(e.pointerId) || dedos.current.size) return;
-    if (marco) {
-      const [x0, x1] = [Math.min(marco.x0, marco.x1), Math.max(marco.x0, marco.x1)];
-      const [y0, y1] = [Math.min(marco.y0, marco.y1), Math.max(marco.y0, marco.y1)];
+  function suelta(e: ReactPointerEvent) {
+    const g = gesto.current;
+    if (!g || !e.isPrimary) return;
+    gesto.current = null;
+    if (g.movido && varios && enZona) {
+      // El recuadro sale de donde empezó y donde se soltó: el pintado puede ir un cuadro atrás.
+      const fin = enCaja(e);
+      const [x0, x1] = [Math.min(g.x, fin.x), Math.max(g.x, fin.x)];
+      const [y0, y1] = [Math.min(g.y, fin.y), Math.max(g.y, fin.y)];
       onBarrer(
-        lugares
-          .filter((l) => {
-            const q = enPantalla(l);
-            return l.estado !== 'fuera' && q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1;
-          })
+        suyos
+          .filter(
+            (l) =>
+              l.estado !== 'fuera' &&
+              aLaVista(l) &&
+              xDe(l) >= x0 &&
+              xDe(l) <= x1 &&
+              yDe(l) >= y0 &&
+              yDe(l) <= y1
+          )
           .map((l) => l.id)
       );
       setMarco(null);
       return;
     }
-    if (gesto.current.movido) return;
-    // Un toque: la butaca más cercana, con margen de dedo.
-    const p = enCaja(e);
+    if (g.movido) {
+      // Al soltar, las columnas quedan enteras.
+      if (enZona && !cabe) {
+        setCol((c) => (maxCol - c < 0.5 ? maxCol : Math.max(0, Math.round(c))));
+      }
+      return;
+    }
+    const pos = enCaja(e);
     let mejor: Lugar | null = null;
-    let distancia = Math.max(14, paso * escala * 0.75);
-    for (const l of lugares) {
-      if (l.estado === 'fuera') continue;
-      const q = enPantalla(l);
-      const d = Math.hypot(q.x - p.x, q.y - p.y);
+    let distancia = enZona ? p * 0.55 : 44;
+    for (const l of suyos) {
+      if (enZona && l.estado === 'fuera') continue;
+      const d = Math.hypot(xDe(l) - pos.x, yDe(l) - pos.y);
       if (d < distancia) {
         distancia = d;
         mejor = l;
       }
     }
     if (!mejor) return;
-    // Con butacas diminutas el dedo no atina: primero abre la zona.
-    if (e.pointerType === 'touch' && paso * escala < 13 && !zona && !varios) onZona(mejor.zona);
+    if (!enZona) onZona(mejor.zona);
+    // Cortada en la orilla: primero se trae a la vista.
+    else if (!aLaVista(mejor)) centrarEn([mejor]);
     else onTocar(mejor.id);
   }
 
+  /** Con teclado, la butaca enfocada se trae a la vista. */
+  function alEnfocar(e: ReactFocusEvent) {
+    const id = (e.target as Element).getAttribute('data-lugar');
+    const l = id ? suyos.find((x) => x.id === id) : undefined;
+    if (!l) return;
+    setEnfocada(l.id);
+    if (Date.now() - puesto.current > 800 && !aLaVista(l)) centrarEn([l]);
+  }
+
+  /** Izquierda y derecha siguen el orden de lectura; arriba y abajo van a la butaca más cercana en esa dirección. */
+  function vecina(id: string, tecla: string): Lugar | undefined {
+    const i = orden.findIndex((l) => l.id === id);
+    if (tecla === 'ArrowLeft') return orden[i - 1];
+    if (tecla === 'ArrowRight') return orden[i + 1];
+    const desde = orden[i];
+    if (!desde) return undefined;
+    const sentido = tecla === 'ArrowUp' ? -1 : 1;
+    let mejor: Lugar | undefined;
+    let menor = Infinity;
+    for (const l of orden) {
+      const avance = (l.y - desde.y) * sentido;
+      if (avance < paso * 0.5) continue;
+      const costo = avance * 2 + Math.abs(l.x - desde.x) * 3;
+      if (costo < menor) {
+        menor = costo;
+        mejor = l;
+      }
+    }
+    return mejor;
+  }
+
+  /** El nombre de la zona va arriba de ella (encima de las butacas taparía cómo está), salvo que caiga en el escenario. */
+  const altoDeRotulo = (t: { x: number; minY: number; maxY: number }) => {
+    const arriba = t.minY - paso * 0.42 - 10 / escala;
+    const e = geometria.escenario;
+    const choca =
+      e &&
+      arriba - 8 / escala < e.y + (e.depth ?? 40) &&
+      arriba + 8 / escala > e.y &&
+      t.x > e.x - 45 / escala &&
+      t.x < e.x + (e.width ?? 200) + 45 / escala;
+    return choca ? t.maxY + paso * 0.42 + 10 / escala : arriba;
+  };
+
+  function alTeclear(e: ReactKeyboardEvent) {
+    const id = (e.target as Element).getAttribute('data-lugar');
+    if (!id || !enZona) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onTocar(id);
+      return;
+    }
+    if (!e.key.startsWith('Arrow')) return;
+    e.preventDefault();
+    const destino = vecina(id, e.key);
+    if (destino) {
+      puesto.current = 0;
+      caja.current?.querySelector<SVGGElement>(`[data-lugar="${destino.id}"]`)?.focus();
+    }
+  }
+
+  const parada = !enZona
+    ? undefined
+    : (
+        suyos.find((l) => l.id === enfocada && l.estado !== 'fuera') ??
+        suyos.find((l) => l.estado !== 'fuera' && aLaVista(l))
+      )?.id;
+
   return (
-    <div
-      ref={caja}
-      className={s.lienzo}
-      style={{ touchAction: varios || vista.k > 1 ? 'none' : 'pan-y' }}
-      onPointerDown={abajo}
-      onPointerMove={mueve}
-      onPointerUp={arriba}
-      onPointerCancel={(e) => {
-        dedos.current.delete(e.pointerId);
-        setMarco(null);
-      }}
-      onWheel={(e) => {
-        if (e.ctrlKey) acercar(e.deltaY < 0 ? 1.15 : 1 / 1.15);
-      }}
-      onKeyDown={(e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        const id = (e.target as Element).getAttribute('data-lugar');
-        if (!id) return;
-        e.preventDefault();
-        onTocar(id);
-      }}
-    >
-      <svg className={s.svg} role="group" aria-label="Plano de butacas">
-        {tam.w ? (
-          <g transform={`translate(${tx} ${ty}) scale(${escala})`}>
-            {!zona && geometria.escenario ? (
-              <g className={s.escenario}>
-                <rect
-                  x={geometria.escenario.x}
-                  y={geometria.escenario.y}
-                  width={geometria.escenario.width ?? 200}
-                  height={geometria.escenario.depth ?? 40}
-                  rx={(geometria.escenario.depth ?? 40) / 2}
-                />
-                <text
-                  x={geometria.escenario.x + (geometria.escenario.width ?? 200) / 2}
-                  y={geometria.escenario.y + (geometria.escenario.depth ?? 40) / 2}
-                  dy="0.35em"
-                  fontSize={Math.max(paso * 0.7, 10 / escala)}
-                >
-                  ESCENARIO
-                </text>
-              </g>
-            ) : null}
-            {conNumeros
-              ? filas
-                  .filter(([, f]) => !zona || f.zona === zona)
-                  .map(([clave, f]) => (
-                    <g key={clave} className={s.fila}>
-                      <text x={f.min.x - paso} y={f.min.y} dy="0.35em" fontSize={paso * 0.5}>
-                        {f.fila}
-                      </text>
-                      <text x={f.max.x + paso} y={f.max.y} dy="0.35em" fontSize={paso * 0.5}>
-                        {f.fila}
-                      </text>
-                    </g>
-                  ))
-              : null}
-            {!zona
-              ? rotulos.map((t) => (
-                  <text
-                    key={t.id}
-                    className={s.rotulo}
-                    x={t.x}
-                    y={t.y - paso * 0.8}
-                    fontSize={Math.min(paso, 11 / escala)}
-                  >
-                    {[t.nombre.toLocaleUpperCase('es-MX'), precios.get(t.nombre)]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </text>
-                ))
-              : null}
-            <Butacas
-              lugares={lugares}
-              paso={paso}
-              seleccion={seleccion}
-              conNumeros={conNumeros}
-              zona={zona}
-              filtro={filtro}
-            />
-          </g>
-        ) : null}
-        {marco ? (
-          <rect
-            className={s.marco}
-            x={Math.min(marco.x0, marco.x1)}
-            y={Math.min(marco.y0, marco.y1)}
-            width={Math.abs(marco.x1 - marco.x0)}
-            height={Math.abs(marco.y1 - marco.y0)}
-          />
-        ) : null}
-      </svg>
-      {zona ? <span className={s.pildoraEscena}>Escenario arriba · {zona}</span> : null}
-      <button
-        type="button"
-        className={`${s.flotante} ${s.modo} ${varios ? s.activo : ''}`}
-        aria-pressed={varios}
-        onClick={onVarios}
-      >
-        {varios ? 'Eligiendo varios' : 'Elegir varios'}
-      </button>
-      <div className={s.zoom}>
-        {vista.k > 1 ? (
+    <>
+      {enZona ? (
+        <div className={s.barraZona}>
+          {cabe ? (
+            <span />
+          ) : (
+            <button
+              type="button"
+              className={s.pagina}
+              aria-label="Ver los asientos de la izquierda"
+              disabled={!antes.length}
+              onClick={() => pasar(-1)}
+            >
+              <b>‹ {rango(antes)}</b>
+              <small>{antes.length ? libresDe(antes) : 'Inicio'}</small>
+            </button>
+          )}
           <button
             type="button"
-            className={s.flotante}
-            aria-label="Ver todo"
-            onClick={() => setVista(INICIAL)}
+            className={`${s.flotante} ${s.modo} ${varios ? s.activo : ''}`}
+            aria-pressed={varios}
+            onClick={onVarios}
           >
-            ⤢
+            {varios ? 'Eligiendo varios' : 'Elegir varios'}
           </button>
-        ) : null}
-        <button
-          type="button"
-          className={s.flotante}
-          aria-label="Acercar"
-          onClick={() => acercar(1.6)}
-        >
-          +
-        </button>
-        <button
-          type="button"
-          className={s.flotante}
-          aria-label="Alejar"
-          disabled={vista.k <= 1}
-          onClick={() => acercar(1 / 1.6)}
-        >
-          −
-        </button>
+          {cabe ? (
+            <span />
+          ) : (
+            <button
+              type="button"
+              className={s.pagina}
+              aria-label="Ver los asientos de la derecha"
+              disabled={!despues.length}
+              onClick={() => pasar(1)}
+            >
+              <b>{rango(despues)} ›</b>
+              <small>{despues.length ? libresDe(despues) : 'Final'}</small>
+            </button>
+          )}
+          <p>
+            Escenario arriba · {zona}
+            {vistos.length
+              ? ` · viendo asientos ${Math.min(...vistos)} a ${Math.max(...vistos)} de ${totalNumeros}`
+              : ''}
+            {varios ? ' · para marcar varios, arrastra empezando de lado' : ''}
+          </p>
+        </div>
+      ) : (
+        <span className={s.pildoraEscena}>Toca una zona para ver sus lugares</span>
+      )}
+      <div
+        ref={caja}
+        className={`${s.lienzo} ${enZona ? s.lienzoZona : ''}`}
+        // Con el dedo, subir y bajar siempre mueve la página (la zona puede medir varias pantallas); de lado se recorren
+        // las columnas o, eligiendo varios, se empieza el recuadro, que luego sigue hacia donde sea.
+        style={enZona ? { height: altoZona, touchAction: 'pan-y' } : undefined}
+        onPointerDown={abajo}
+        onPointerMove={mueve}
+        onPointerUp={suelta}
+        onPointerCancel={() => {
+          gesto.current = null;
+          setMarco(null);
+        }}
+        onFocus={alEnfocar}
+        onKeyDown={alTeclear}
+      >
+        <svg className={s.svg} role="group" aria-label="Plano de butacas">
+          {listo ? (
+            <>
+              <clipPath id={recorte}>
+                <rect
+                  x={enZona && !cabe ? canal - 2 : 0}
+                  y={0}
+                  width={Math.max(0, enZona && !cabe ? tam.w - canal * 2 + 4 : tam.w)}
+                  height={enZona ? altoZona : tam.h}
+                />
+              </clipPath>
+              <g clipPath={`url(#${recorte})`}>
+                <g
+                  transform={`translate(${tx} ${ty}) scale(${escala})`}
+                  style={{ '--inv': 1 / escala } as CSSProperties}
+                >
+                  {!enZona && geometria.escenario ? (
+                    <g className={s.escenario}>
+                      <rect
+                        x={geometria.escenario.x}
+                        y={geometria.escenario.y}
+                        width={geometria.escenario.width ?? 200}
+                        height={geometria.escenario.depth ?? 40}
+                        rx={(geometria.escenario.depth ?? 40) / 2}
+                      />
+                      <text
+                        x={geometria.escenario.x + (geometria.escenario.width ?? 200) / 2}
+                        y={geometria.escenario.y + (geometria.escenario.depth ?? 40) / 2}
+                        dy="0.35em"
+                        fontSize={Math.max(paso * 0.7, 10 / escala)}
+                      >
+                        ESCENARIO
+                      </text>
+                    </g>
+                  ) : null}
+                  <Butacas
+                    lugares={suyos}
+                    paso={paso}
+                    seleccion={seleccion}
+                    tocables={enZona}
+                    filtro={filtro}
+                    parada={parada}
+                  />
+                  {rotulos.map((t) => (
+                    <text key={t.id} className={s.rotulo} x={t.x} y={altoDeRotulo(t)} dy="0.35em">
+                      {[t.nombre.toLocaleUpperCase('es-MX'), precios.get(t.nombre)]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </text>
+                  ))}
+                </g>
+              </g>
+              {filas.map(([clave, f]) => {
+                const y = f.y * escala + ty;
+                const izq = cabe ? f.min * escala + tx - p * 0.78 : canal / 2;
+                const der = cabe ? f.max * escala + tx + p * 0.78 : tam.w - canal / 2;
+                return (
+                  <g key={clave} className={s.fila} aria-hidden="true">
+                    <text x={izq} y={y} dy="0.35em">
+                      {f.fila}
+                    </text>
+                    <text x={der} y={y} dy="0.35em">
+                      {f.fila}
+                    </text>
+                  </g>
+                );
+              })}
+            </>
+          ) : null}
+          {marco ? (
+            <rect
+              className={s.marco}
+              x={Math.min(marco.x0, marco.x1)}
+              y={Math.min(marco.y0, marco.y1)}
+              width={Math.abs(marco.x1 - marco.x0)}
+              height={Math.abs(marco.y1 - marco.y0)}
+            />
+          ) : null}
+        </svg>
       </div>
-    </div>
+    </>
   );
 }

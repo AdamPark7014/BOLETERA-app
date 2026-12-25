@@ -62,6 +62,29 @@ async function apartarPorApi(request: APIRequestContext, seatIds: string[]) {
 const lugar = (page: Page, id: string) => page.locator(`[data-lugar="${id}"]`);
 const hoja = (page: Page) => page.getByRole('complementary', { name: 'Detalle del plano' });
 
+const abrirZona = (page: Page, zona: string) =>
+  page
+    .getByRole('group', { name: 'Zona' })
+    .getByRole('button', { name: new RegExp(`^${zona}`, 'i') })
+    .tap();
+
+/** Toca una butaca de la zona abierta; si no está a la vista, antes recorre las columnas con las flechas. */
+async function tocar(page: Page, id: string) {
+  const plano = page.getByRole('group', { name: 'Plano de butacas' });
+  for (let i = 0; i < 8; i++) {
+    const marco = (await plano.boundingBox())!;
+    const caja = (await lugar(page, id).boundingBox())!;
+    const centro = caja.x + caja.width / 2;
+    if (centro > marco.x + 30 && centro < marco.x + marco.width - 30) {
+      await lugar(page, id).tap();
+      return;
+    }
+    const lado = centro < marco.x + marco.width / 2 ? 'izquierda' : 'derecha';
+    await page.getByRole('button', { name: `Ver los asientos de la ${lado}` }).tap();
+  }
+  throw new Error(`No se llegó a la butaca ${id}`);
+}
+
 async function abrirPanel(page: Page) {
   await page.addInitScript((pares) => {
     for (const p of pares) localStorage.setItem(p.name, p.value);
@@ -71,6 +94,7 @@ async function abrirPanel(page: Page) {
     timeout: 60_000,
   });
   await expect(lugar(page, butaca('vip', 'A', 1))).toBeVisible();
+  await abrirZona(page, 'VIP');
 }
 
 async function motivo(page: Page) {
@@ -92,6 +116,63 @@ test.afterAll(async ({ request }) => {
   if (eventId) await limpiar(request);
 });
 
+test('primero la zona: butacas de 44 px o más, la fila completa y el arrastre', async ({
+  page,
+}) => {
+  await page.addInitScript((pares) => {
+    for (const p of pares) localStorage.setItem(p.name, p.value);
+  }, sesionPanel());
+  await page.goto(`${ADMIN_URL}/events/${eventId}?seccion=apartados`);
+  const id = butaca('vip', 'A', 6);
+  await expect(lugar(page, id)).toBeVisible({ timeout: 60_000 });
+
+  // Recinto entero: solo orienta. Tocar encima de una butaca abre su zona, no la elige.
+  await expect(page.locator('[data-lugar][role="button"]')).toHaveCount(0);
+  await lugar(page, id).tap();
+  await expect(page.locator('[data-lugar][role="button"]')).toHaveCount(36);
+  await expect(hoja(page)).toBeHidden();
+
+  const medidas = await page.locator('[data-lugar]').evaluateAll((grupos) =>
+    grupos.map((g) => {
+      const r = g.firstElementChild!.getBoundingClientRect();
+      return Math.min(r.width, r.height);
+    })
+  );
+  expect(Math.min(...medidas)).toBeGreaterThanOrEqual(44);
+
+  // Arrastre: tres butacas seguidas de un trazo. Eligiendo varios, el dedo no mueve la página desde el plano.
+  const superficie = page.getByRole('group', { name: 'Plano de butacas' }).locator('..');
+  await expect(superficie).toHaveCSS('touch-action', 'pan-y');
+  await page.getByRole('button', { name: 'Elegir varios' }).tap();
+  await expect(superficie).toHaveCSS('touch-action', 'pan-y');
+  const desde = (await lugar(page, butaca('vip', 'A', 5)).boundingBox())!;
+  const hasta = (await lugar(page, butaca('vip', 'A', 7)).boundingBox())!;
+  await page.mouse.move(desde.x + 6, desde.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(hasta.x + hasta.width - 6, hasta.y + hasta.height - 6, { steps: 8 });
+  await page.mouse.up();
+  await expect(hoja(page)).toContainText('3 lugares');
+
+  // La fila completa, también la parte que no se ve.
+  await page.getByRole('button', { name: 'Eligiendo varios' }).tap();
+  await hoja(page).getByRole('button', { name: 'Cerrar' }).tap();
+  await tocar(page, id);
+  await hoja(page).getByRole('button', { name: 'Elegir los 12 de la fila' }).tap();
+  await expect(hoja(page)).toContainText('12 lugares');
+
+  // Otra zona empieza limpia: lo elegido que ya no se ve no se arrastra.
+  await abrirZona(page, 'Platea');
+  await expect(hoja(page)).toBeHidden();
+
+  // Con teclado: una sola parada de tabulador y las flechas andan por la fila y entre filas.
+  await expect(page.locator('[data-lugar][tabindex="0"]')).toHaveCount(1);
+  await lugar(page, butaca('platea', 'B', 5)).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator(':focus')).toHaveAttribute('data-lugar', butaca('platea', 'B', 6));
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator(':focus')).toHaveAttribute('data-lugar', butaca('platea', 'C', 6));
+});
+
 test('tocar un asiento: apartarlo, ver quién y cuánto queda, y soltarlo', async ({
   page,
   request,
@@ -99,7 +180,7 @@ test('tocar un asiento: apartarlo, ver quién y cuánto queda, y soltarlo', asyn
   await abrirPanel(page);
   const id = butaca('vip', 'A', 5);
 
-  await lugar(page, id).tap();
+  await tocar(page, id);
   await expect(hoja(page)).toContainText('VIP · Fila A, asiento 5');
   await hoja(page).getByRole('button', { name: 'Apartar este lugar' }).tap();
   await hoja(page).getByRole('button', { name: '1 h' }).tap();
@@ -110,7 +191,7 @@ test('tocar un asiento: apartarlo, ver quién y cuánto queda, y soltarlo', asyn
   await expect(page.getByText('Se apartó 1 lugar.')).toBeVisible();
   await expect(lugar(page, id)).toHaveAttribute('data-estado', 'taquilla');
 
-  await lugar(page, id).tap();
+  await tocar(page, id);
   await expect(hoja(page)).toContainText('Apartado por el personal');
   await expect(hoja(page)).toContainText('Administración');
   // Falta cerca de una hora.
@@ -129,8 +210,9 @@ test('elegir varios: apartar, bloquear con motivo y desbloquear', async ({ page,
   const apartados = [1, 2, 3].map((n) => butaca('platea', 'A', n));
   const bloqueados = [8, 9].map((n) => butaca('platea', 'A', n));
 
+  await abrirZona(page, 'Platea');
   await page.getByRole('button', { name: 'Elegir varios' }).tap();
-  for (const id of apartados) await lugar(page, id).tap();
+  for (const id of apartados) await tocar(page, id);
   await expect(hoja(page)).toContainText('3 lugares');
   await hoja(page).getByRole('button', { name: 'Apartar los 3 libres' }).tap();
   await motivo(page);
@@ -141,7 +223,7 @@ test('elegir varios: apartar, bloquear con motivo y desbloquear', async ({ page,
   }
 
   await page.getByRole('button', { name: 'Elegir varios' }).tap();
-  for (const id of bloqueados) await lugar(page, id).tap();
+  for (const id of bloqueados) await tocar(page, id);
   await hoja(page).getByRole('button', { name: 'Bloquear 2' }).tap();
   await hoja(page).getByRole('button', { name: 'Cortesía' }).tap();
   await motivo(page);
@@ -152,7 +234,7 @@ test('elegir varios: apartar, bloquear con motivo y desbloquear', async ({ page,
   }
   await expect(page.locator('[data-conteo="bloqueo"] b')).toHaveText('2');
 
-  await lugar(page, bloqueados[0]!).tap();
+  await tocar(page, bloqueados[0]!);
   await expect(hoja(page)).toContainText('Bloqueado · Cortesía');
   await expect(hoja(page)).toContainText('No vence');
   await hoja(page).getByRole('button', { name: 'Desbloquear este lugar' }).tap();
@@ -183,7 +265,7 @@ test('un apartado que se está pagando no se puede soltar', async ({ page, reque
   await cambiarRespuesta(page, 'pagando');
   await abrirPanel(page);
 
-  await lugar(page, id).tap();
+  await tocar(page, id);
   await expect(hoja(page)).toContainText('Está pagando');
   await expect(hoja(page).getByTestId('esta-pagando')).toBeDisabled();
   await expect(hoja(page).getByTestId('esta-pagando')).toContainText(/vence \d\d:\d\d/);
@@ -197,10 +279,10 @@ test('solo lectura: se ve el plano, no se aparta ni se suelta', async ({ page, r
   await abrirPanel(page);
 
   await expect(page.getByRole('status').filter({ hasText: 'Solo lectura' })).toBeVisible();
-  await lugar(page, id).tap();
+  await tocar(page, id);
   await expect(hoja(page)).toContainText('solo lectura');
   await expect(hoja(page).getByRole('button', { name: /^Soltar/ })).toBeDisabled();
-  await lugar(page, butaca('vip', 'C', 2)).tap();
+  await tocar(page, butaca('vip', 'C', 2));
   await expect(hoja(page).getByRole('button', { name: 'Apartar este lugar' })).toBeDisabled();
 });
 
@@ -216,7 +298,7 @@ test('sin conexión: queda el último plano y no se puede cambiar nada', async (
   await context.setOffline(true);
   await expect(page.getByRole('alert').filter({ hasText: 'Sin conexión.' })).toBeVisible();
   await expect(lugar(page, id)).toHaveAttribute('data-estado', 'taquilla');
-  await lugar(page, id).tap();
+  await tocar(page, id);
   await expect(hoja(page).getByRole('button', { name: /^Soltar/ })).toBeDisabled();
   await context.setOffline(false);
   await expect(page.getByRole('alert').filter({ hasText: 'Sin conexión.' })).toHaveCount(0);
@@ -275,17 +357,21 @@ test('en la caja se suelta lo propio y nada de administración', async ({ page, 
   await page.goto(`${TAQUILLA_URL}/plano?eventId=${eventId}`);
   await expect(lugar(page, mia)).toHaveAttribute('data-estado', 'taquilla', { timeout: 60_000 });
 
-  await lugar(page, deAdmin).tap();
+  await abrirZona(page, 'Platea');
+  await tocar(page, deAdmin);
   await expect(hoja(page)).toContainText('No es tuyo');
   await expect(hoja(page).getByRole('button', { name: /^Soltar/ })).toBeDisabled();
 
-  await lugar(page, butaca('vip', 'A', 2)).tap();
+  await abrirZona(page, 'VIP');
+  await tocar(page, butaca('vip', 'A', 2));
   await expect(hoja(page).getByRole('button', { name: /Apartar|Bloquear/ })).toHaveCount(0);
 
-  await lugar(page, mia).tap();
+  await abrirZona(page, 'Platea');
+  await tocar(page, mia);
   await hoja(page).getByRole('button', { name: 'Soltar este lugar' }).tap();
-  // La caja no escribe motivo.
-  await expect(hoja(page).getByRole('textbox')).toHaveCount(0);
+  // La caja también deja su motivo: sin él no se confirma.
+  await expect(hoja(page).getByRole('button', { name: 'Soltar 1' })).toBeDisabled();
+  await motivo(page);
   await hoja(page).getByRole('button', { name: 'Soltar 1' }).tap();
   await expect(page.getByText('Se soltó 1 lugar.')).toBeVisible();
   await expect(lugar(page, mia)).toHaveAttribute('data-estado', 'libre');

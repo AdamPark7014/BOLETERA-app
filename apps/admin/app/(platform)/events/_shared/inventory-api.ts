@@ -231,11 +231,11 @@ export function createBestAvailableHold(
   });
 }
 
-export function releaseStaffHold(token: string, holdId: string) {
+export function releaseStaffHold(token: string, holdId: string, reason: string) {
   return adminApi<{ released: boolean; reason?: string }>(
     `/inventory/staff/holds/${encodeURIComponent(holdId)}`,
     token,
-    { method: 'DELETE' }
+    { method: 'DELETE', body: JSON.stringify({ reason }) }
   );
 }
 

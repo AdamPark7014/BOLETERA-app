@@ -219,3 +219,59 @@ test('cabecera sin encimes con «Turno de otro día» y menú de la caja en orde
   });
   expect(fuera, 'el menú se sale de la pantalla').toBe(false);
 });
+
+// El service worker de la caja se queda con las peticiones y la falla simulada no llegaría a la página.
+test.describe(() => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('si no se puede quitar un lugar apartado, se avisa y el lugar sigue en la venta', async ({
+    page,
+  }) => {
+    await entrar(page);
+    await page.goto(`${TAQUILLA_URL}/venta?eventId=${eventId}`);
+    // «Mejor disponible»: el primer toque del cajero aparta.
+    const mas = page.getByRole('button', { name: 'Un boleto más' });
+    await expect(mas).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(1500);
+    await mas.tap();
+    const cantidad = page.getByRole('group', { name: 'Cuántos boletos' }).locator('output');
+    const apartada = page.locator('[data-apartado]');
+    await expect(apartada).toHaveCount(1, { timeout: 30_000 });
+    await expect(cantidad).toHaveText('2');
+
+    const cuerpos: unknown[] = [];
+    await page.route('**/taquilla/holds/release', (ruta) => {
+      cuerpos.push(ruta.request().postDataJSON());
+      return ruta.fulfill({ status: 500, json: { message: 'sin base' } });
+    });
+    const aviso = page.getByRole('status').filter({ hasText: 'Sigue apartado en esta venta.' });
+    // Bajar la cantidad devuelve lo apartado y vuelve a apartar: si no se puede devolver, todo queda como estaba.
+    const menos = page.getByRole('button', { name: 'Un boleto menos' });
+    await menos.tap();
+    await expect(aviso).toBeVisible();
+    await expect(cantidad).toHaveText('2');
+    await expect(apartada).toHaveCount(1);
+    // La caja no pregunta nada ni manda motivo: el servidor anota «Quitado de la venta».
+    expect(cuerpos).toHaveLength(1);
+    expect(Object.keys(cuerpos[0] as object)).toEqual(['holdIds']);
+
+    await page.unroute('**/taquilla/holds/release');
+    const soltado = page.waitForResponse('**/taquilla/holds/release');
+    await menos.tap();
+    expect((await soltado).ok()).toBe(true);
+    await expect(cantidad).toHaveText('1');
+    await expect(apartada).toHaveCount(1);
+
+    // Salir de la venta con un lugar apartado que no se puede devolver: se dice al volver.
+    await page.route('**/taquilla/holds/release', (ruta) =>
+      ruta.fulfill({ status: 500, json: { message: 'sin base' } })
+    );
+    const fallo = page.waitForResponse('**/taquilla/holds/release');
+    await page.getByRole('link', { name: 'Buscar' }).filter({ visible: true }).tap();
+    await fallo;
+    await page.getByRole('link', { name: 'Vender' }).filter({ visible: true }).tap();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'siguen apartados hasta que venzan' })
+    ).toBeVisible();
+  });
+});

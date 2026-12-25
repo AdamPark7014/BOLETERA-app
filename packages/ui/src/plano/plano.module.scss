@@ -5,9 +5,10 @@
   --m-libre-b: #8e90a0;
   --m-vend: #4b4b57;
   --m-vend-x: #fff;
+  // Número sobre butaca: 7:1 o más en los dos temas (la caja se mide como quiosco).
   --m-linea: #e27b00;
-  --m-linea-tx: #1d0f00;
-  --m-taq: #2457c5;
+  --m-linea-tx: #000;
+  --m-taq: #1d4aae;
   --m-taq-tx: #fff;
   --m-bloq: #0d7f72;
   --m-bg: #fbfbfc;
@@ -93,7 +94,8 @@
   --m-vend: #a2a3b0;
   --m-vend-x: #141418;
   --m-linea: #f5a524;
-  --m-taq: #5f8fee;
+  --m-taq: #8ab0f5;
+  --m-taq-tx: #04091a;
   --m-bloq: #2fbfa9;
   --m-bg: #0e0e12;
 }
@@ -331,12 +333,71 @@
   -webkit-touch-callout: none;
 }
 
-// La franja de abajo es de los botones: el dibujo (también acercado) termina antes.
 .svg {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0;
   width: 100%;
-  height: calc(100% - 68px);
+  height: 100%;
+}
+
+// Zona abierta: el lienzo mide lo que ocupan sus filas y se baja con la página (o dentro del recuadro en escritorio).
+.enZona {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lienzoZona {
+  position: relative;
+  inset: auto;
+}
+
+.barraZona {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 10px 6px;
+  background: var(--m-bg);
+  border-bottom: 1px solid var(--p-line);
+
+  p {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: var(--plano-letra-chica, 12px);
+    line-height: 1.35;
+    text-align: center;
+    color: var(--p-tx-2);
+  }
+}
+
+.pagina {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 2px 4px;
+  border: 1px solid var(--p-line-2);
+  border-radius: 12px;
+  background: var(--p-card);
+  color: var(--p-tx);
+  line-height: 1.2;
+
+  b {
+    font-size: var(--plano-letra, 14px);
+  }
+
+  small {
+    font-size: var(--plano-letra-chica, 12px);
+    color: var(--p-tx-2);
+  }
+
+  &:disabled {
+    opacity: 0.45;
+  }
 }
 
 .butaca {
@@ -433,9 +494,21 @@
   }
 }
 
-.rotulo,
+// Nombres de zona sobre el recinto entero: con halo, se leen encima de las butacas.
+.rotulo {
+  fill: var(--p-tx);
+  stroke: var(--m-bg);
+  stroke-width: calc(6px * var(--inv, 1));
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: calc(var(--plano-letra-chica, 13px) * var(--inv, 1));
+  font-weight: 700;
+  text-anchor: middle;
+}
+
 .fila text {
-  fill: var(--p-tx-3);
+  fill: var(--p-tx-2);
+  font-size: var(--plano-letra-chica, 13px);
   font-weight: 700;
   text-anchor: middle;
 }
@@ -477,9 +550,6 @@
   font-weight: 600;
 
   &.modo {
-    position: absolute;
-    left: 12px;
-    bottom: 12px;
     padding: 0 16px;
     font-size: var(--plano-letra, 14px);
     white-space: nowrap;
@@ -494,14 +564,6 @@
   &:disabled {
     opacity: 0.45;
   }
-}
-
-.zoom {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  gap: 6px;
 }
 
 .panel {
@@ -1000,6 +1062,15 @@
 
   .plano {
     height: clamp(360px, 56vh, 720px);
+  }
+
+  .enZona {
+    height: auto;
+    overflow: hidden;
+  }
+
+  .barraZona {
+    position: static;
   }
 
   .panel {

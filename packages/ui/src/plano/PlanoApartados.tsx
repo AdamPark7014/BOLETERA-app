@@ -73,7 +73,6 @@ export function PlanoApartados({
   cargarGeometria,
   cargarDatos,
   acciones,
-  pideMotivoAlSoltar,
   hrefBitacora,
   enVivoAfuera,
 }: {
@@ -82,8 +81,6 @@ export function PlanoApartados({
   cargarGeometria: () => Promise<GeometriaPlano>;
   cargarDatos: () => Promise<DatosPlano>;
   acciones: AccionesPlano;
-  /** Administración deja motivo al soltar; la caja suelta lo suyo sin formulario. */
-  pideMotivoAlSoltar: boolean;
   hrefBitacora?: string;
   /** El marco de la app ya dice «En vivo»: aquí solo se avisa lo que no sea normal. */
   enVivoAfuera?: boolean;
@@ -148,6 +145,8 @@ export function PlanoApartados({
       .filter((z, i, todas) => todas.findIndex((o) => o.nombre === z.nombre) === i);
   }, [geometria, datos, lugares]);
   const precioDe = useMemo(() => new Map(zonas.map((z) => [z.nombre, z.precio])), [zonas]);
+  // Con una sola zona no hay nada que elegir: se abre de una vez.
+  const zonaAbierta = zona ?? (zonas.length === 1 ? zonas[0]!.nombre : null);
 
   const acceso = datos?.access ?? 'read';
   const bloqueado = sinConexion || acceso === 'read' || ocupado;
@@ -156,6 +155,12 @@ export function PlanoApartados({
   function cerrar() {
     setSeleccion(new Set());
     setHoja(null);
+  }
+
+  /** Otra zona empieza limpia: no se arrastran elegidos que ya no se ven (se bloquearían sin saber cuáles). */
+  function abrirZona(nueva: string | null) {
+    if (nueva !== zonaAbierta) cerrar();
+    setZona(nueva);
   }
 
   function tocar(id: string) {
@@ -206,7 +211,7 @@ export function PlanoApartados({
     }
   }
 
-  const soltarYa = (motivo: MotivoPlano | null) =>
+  const soltarYa = (motivo: MotivoPlano) =>
     ejecutar(() =>
       acciones.soltar(
         {
@@ -677,7 +682,6 @@ export function PlanoApartados({
         categorias={['INCIDENCIA', 'TECNICO', 'FRAUDE', 'OTRO']}
         confirmar={`Soltar ${resumen.soltables.length}`}
         peligro
-        sinMotivo={!pideMotivoAlSoltar}
         ocupado={ocupado || sinConexion}
         antes={
           <>
@@ -698,7 +702,7 @@ export function PlanoApartados({
           </>
         }
         onVolver={() => setHoja(null)}
-        onConfirmar={(motivo) => void soltarYa(pideMotivoAlSoltar ? motivo : null)}
+        onConfirmar={(motivo) => void soltarYa(motivo)}
       />
     );
   } else if (hoja === 'lista') {
@@ -724,7 +728,11 @@ export function PlanoApartados({
           false
         )}
         {lista()}
-        <p className={s.ayuda}>Toca un lugar para ver quién lo tiene, o usa «Elegir varios».</p>
+        <p className={s.ayuda}>
+          {zonaAbierta === null
+            ? 'Elige una zona en el plano para ver y tocar sus lugares.'
+            : 'Toca un lugar para ver quién lo tiene, o usa «Elegir varios».'}
+        </p>
       </>
     );
   }
@@ -815,7 +823,7 @@ export function PlanoApartados({
         </div>
         {zonas.length > 1 ? (
           <div className={s.zonas} role="group" aria-label="Zona">
-            <button type="button" aria-pressed={!zona} onClick={() => setZona(null)}>
+            <button type="button" aria-pressed={!zona} onClick={() => abrirZona(null)}>
               Todo
               <small>
                 {lugares.filter((l) => l.estado !== 'fuera').length.toLocaleString('es-MX')}
@@ -826,7 +834,7 @@ export function PlanoApartados({
                 key={z.nombre}
                 type="button"
                 aria-pressed={zona === z.nombre}
-                onClick={() => setZona(z.nombre)}
+                onClick={() => abrirZona(z.nombre)}
               >
                 {z.nombre}
                 <small>{z.precio}</small>
@@ -837,7 +845,13 @@ export function PlanoApartados({
       </div>
 
       <div className={s.cuerpo}>
-        <div className={juntar(s.plano, sinConexion && s.apagado)}>
+        <div
+          className={juntar(
+            s.plano,
+            sinConexion && s.apagado,
+            !sinPlano && zonaAbierta !== null && s.enZona
+          )}
+        >
           {sinPlano ? (
             <div className={s.nota}>
               <h3>Este evento no tiene butacas numeradas</h3>
@@ -848,7 +862,7 @@ export function PlanoApartados({
               lugares={lugares}
               geometria={geometria}
               precios={precioDe}
-              zona={zona}
+              zona={zonaAbierta}
               filtro={filtro}
               seleccion={seleccion}
               varios={varios}
@@ -858,7 +872,7 @@ export function PlanoApartados({
                 setSeleccion((actual) => new Set([...actual, ...ids]));
               }}
               onVarios={() => setVarios((v) => !v)}
-              onZona={setZona}
+              onZona={abrirZona}
             />
           )}
         </div>
@@ -963,7 +977,6 @@ function HojaMotivo({
   confirmar,
   ocupado,
   peligro,
-  sinMotivo,
   antes,
   conDuracion,
   ahora,
@@ -977,8 +990,6 @@ function HojaMotivo({
   confirmar: string;
   ocupado: boolean;
   peligro?: boolean;
-  /** La caja confirma sin escribir motivo: suelta lo que apartó ella. */
-  sinMotivo?: boolean;
   antes?: ReactNode;
   conDuracion?: boolean;
   ahora?: number;
@@ -989,7 +1000,7 @@ function HojaMotivo({
   const [categoria, setCategoria] = useState(categorias[0]!);
   const [motivo, setMotivo] = useState('');
   const letras = motivo.trim().length;
-  const falta = !sinMotivo && letras < LETRAS_MOTIVO;
+  const falta = letras < LETRAS_MOTIVO;
   return (
     <form
       className={s.formulario}
@@ -1022,36 +1033,32 @@ function HojaMotivo({
         </>
       ) : null}
       {antes}
-      {sinMotivo ? null : (
-        <>
-          <div className={s.opciones} role="group" aria-label="Tipo de motivo">
-            {categorias.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className={s.opcion}
-                aria-pressed={categoria === c}
-                onClick={() => setCategoria(c)}
-              >
-                {nombreCategoria(c)}
-              </button>
-            ))}
-          </div>
-          <label className={s.campo}>
-            <span>Motivo (obligatorio)</span>
-            <textarea
-              value={motivo}
-              rows={2}
-              maxLength={300}
-              onChange={(e) => setMotivo(e.target.value)}
-            />
-            <small>
-              Mínimo {LETRAS_MOTIVO} letras
-              <b>{letras >= LETRAS_MOTIVO ? `${letras} letras` : ''}</b>
-            </small>
-          </label>
-        </>
-      )}
+      <div className={s.opciones} role="group" aria-label="Tipo de motivo">
+        {categorias.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={s.opcion}
+            aria-pressed={categoria === c}
+            onClick={() => setCategoria(c)}
+          >
+            {nombreCategoria(c)}
+          </button>
+        ))}
+      </div>
+      <label className={s.campo}>
+        <span>Motivo (obligatorio)</span>
+        <textarea
+          value={motivo}
+          rows={2}
+          maxLength={300}
+          onChange={(e) => setMotivo(e.target.value)}
+        />
+        <small>
+          Mínimo {LETRAS_MOTIVO} letras
+          <b>{letras >= LETRAS_MOTIVO ? `${letras} letras` : ''}</b>
+        </small>
+      </label>
       <div className={s.dos}>
         <button type="button" className={s.btn} onClick={onVolver}>
           Volver

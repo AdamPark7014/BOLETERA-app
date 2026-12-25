@@ -122,7 +122,11 @@ function useOrderAction(action: (orderId: string) => Promise<unknown>, optimisti
 
 export function useCancelOrder() {
   return useOrderAction(
-    (orderId) => http(`/admin/orders/${orderId}/cancel`, { method: 'POST' }),
+    (orderId) =>
+      http(`/admin/orders/${orderId}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Cancelada desde el panel de administración' }),
+      }),
     'CANCELLED'
   );
 }
