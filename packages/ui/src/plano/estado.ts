@@ -98,7 +98,17 @@ export function quienEs(apartado: Pick<ApartadoPlano, 'kind' | 'who'>): string {
   return apartado.who ? `${de} · ${apartado.who}` : de;
 }
 
-export function nombreCanal(channel: string): string {
+/** De dónde salió: lo que aparta administración se hace en el panel, aunque el canal diga taquilla. */
+export function canalDe(a: Pick<ApartadoPlano, 'kind' | 'channel'>): string {
+  return a.kind === 'admin' ? 'Administración' : nombreCanal(a.channel);
+}
+
+/** «Web · Comprador en línea», «Taquilla · Rosa M.»: sin decir dos veces lo mismo. */
+export function origenDe(a: Pick<ApartadoPlano, 'kind' | 'channel' | 'who'>): string {
+  return a.kind === 'online' ? `${canalDe(a)} · ${quienEs(a)}` : quienEs(a);
+}
+
+function nombreCanal(channel: string): string {
   const nombres: Record<string, string> = {
     WEB: 'Web',
     MOBILE: 'App',

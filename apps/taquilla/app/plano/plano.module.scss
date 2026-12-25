@@ -1,5 +1,12 @@
+// Caja: se toca de pie y con prisa; controles de 48 px y letra de 16.
+.quiosco {
+  --plano-control: 48px;
+  --plano-letra: 16px;
+  --plano-letra-chica: 16px;
+}
+
 .cambiar {
-  min-height: 44px;
+  min-height: 48px;
   max-width: 100%;
   overflow: hidden;
   padding: 0 16px;
@@ -7,7 +14,7 @@
   border-radius: 999px;
   background: var(--v4-card);
   color: var(--v4-tx);
-  font: 600 14px/1.2 var(--v4-f-text);
+  font: 600 16px/1.2 var(--v4-f-text);
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;

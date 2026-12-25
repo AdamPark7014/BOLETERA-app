@@ -56,31 +56,33 @@ function Plano() {
         }
       >
         {eventId ? (
-          <PlanoApartados
-            key={eventId}
-            clave={eventId}
-            cargarGeometria={async () => {
-              const crudo = await apiJson<unknown>(`/inventory/${id}/map`).catch(
-                (error: unknown) => {
-                  if (error instanceof ApiError && error.status === 404) return { sections: [] };
-                  throw error;
-                }
-              );
-              const mapa = normalizeSeatMap(crudo);
-              return geometriaDesde(mapa, projectTo2D(resolveGeometry(mapa)));
-            }}
-            cargarDatos={async () => {
-              const datos = await apiJson<DatosPlano>(`/hold-map/events/${id}`);
-              // En la caja manda la regla de caja aunque entre un administrador: aquí se suelta solo lo propio.
-              return {
-                ...datos,
-                access: datos.access === 'read' ? 'read' : 'box',
-                holds: datos.holds.map((h) => ({ ...h, canRelease: h.canRelease && h.mine })),
-              };
-            }}
-            acciones={acciones}
-            pideMotivoAlSoltar={false}
-          />
+          <div className={s.quiosco}>
+            <PlanoApartados
+              key={eventId}
+              clave={eventId}
+              cargarGeometria={async () => {
+                const crudo = await apiJson<unknown>(`/inventory/${id}/map`).catch(
+                  (error: unknown) => {
+                    if (error instanceof ApiError && error.status === 404) return { sections: [] };
+                    throw error;
+                  }
+                );
+                const mapa = normalizeSeatMap(crudo);
+                return geometriaDesde(mapa, projectTo2D(resolveGeometry(mapa)));
+              }}
+              cargarDatos={async () => {
+                const datos = await apiJson<DatosPlano>(`/hold-map/events/${id}`);
+                // En la caja manda la regla de caja aunque entre un administrador: aquí se suelta solo lo propio.
+                return {
+                  ...datos,
+                  access: datos.access === 'read' ? 'read' : 'box',
+                  holds: datos.holds.map((h) => ({ ...h, canRelease: h.canRelease && h.mine })),
+                };
+              }}
+              acciones={acciones}
+              pideMotivoAlSoltar={false}
+            />
+          </div>
         ) : (
           <EventPicker
             bare

@@ -2,15 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  canalDe,
   conteos,
   grupos,
   LETRAS_MOTIVO,
   lugaresDe,
   MOTIVOS_APARTAR,
   MOTIVOS_BLOQUEAR,
-  nombreCanal,
   nombreCategoria,
   numeros,
+  origenDe,
   quienEs,
   reloj,
   resumir,
@@ -276,7 +277,13 @@ export function PlanoApartados({
         disabled={bloqueado || !n}
         onClick={() => setHoja('soltar')}
       >
-        {n > 1 ? `Soltar ${lugares_(n)}` : n === 1 ? 'Soltar este lugar' : 'Soltar'}
+        {n > 1
+          ? `Soltar ${lugares_(n)}`
+          : n === 1
+            ? r.total > 1
+              ? 'Soltar 1'
+              : 'Soltar este lugar'
+            : 'Soltar'}
       </button>
     );
   };
@@ -337,11 +344,17 @@ export function PlanoApartados({
           <dl className={s.datos}>
             <div>
               <dt>Canal</dt>
-              <dd>{nombreCanal(a.channel)}</dd>
+              <dd>{canalDe(a)}</dd>
             </div>
             <div>
               <dt>Quién</dt>
-              <dd>{acceso === 'read' ? 'Visible para quien opera' : quienEs(a)}</dd>
+              <dd>
+                {acceso === 'read'
+                  ? 'Visible para quien opera'
+                  : a.kind === 'online'
+                    ? quienEs(a)
+                    : (a.who ?? quienEs(a))}
+              </dd>
             </div>
             {otros.length ? (
               <div>
@@ -927,8 +940,7 @@ function ListaApartados({
                   {ubicacion(g.lugares)}
                 </b>
                 <small>
-                  {nombreCanal(g.apartado.channel)}
-                  {acceso === 'read' ? '' : ` · ${quienEs(g.apartado)}`}
+                  {acceso === 'read' ? canalDe(g.apartado) : origenDe(g.apartado)}
                   {g.apartado.paying ? ' · está pagando' : ''}
                 </small>
               </span>
