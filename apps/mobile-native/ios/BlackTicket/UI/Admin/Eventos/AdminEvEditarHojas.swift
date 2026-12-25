@@ -132,9 +132,11 @@ struct AdminEvHorariosHoja: View {
     let alGuardar: () -> Void
 
     @Environment(\.dismiss) private var cerrar
+    @Environment(\.piel) private var piel
     @State private var h: AdminEvHorariosParaGuardar
     @State private var intento: Bool = false
     @State private var accion: AdminEvEditarAccion = AdminEvEditarAccion()
+    @State private var confirmandoZona: Bool = false
 
     init(evento: AdminEvEditable, servicio: AdminEventosServicio, alGuardar: @escaping () -> Void) {
         self.evento = evento
@@ -156,6 +158,15 @@ struct AdminEvHorariosHoja: View {
         ) {
             if let aviso = evento.avisoDeZona {
                 AdminV2Aviso(texto: aviso, tipo: .aviso)
+                if let titulo = AdminEvEdicion.tituloDePasarDeZona(evento) {
+                    BotonBT(titulo: titulo, estilo: .secundario, cargando: accion.trabajando) {
+                        confirmandoZona = true
+                    }
+                    Text("Las horas se leen y se guardan en la zona del evento. Cámbiala solo si la zona está mal; cada fecha conserva su hora de reloj.")
+                        .font(Tipografia.texto(13))
+                        .foregroundStyle(piel.tintaSuave)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             avisoDelEvento
             AdminEvCampoFecha(
@@ -172,6 +183,15 @@ struct AdminEvHorariosHoja: View {
                 titulo: "Cierra la venta", texto: $h.cierraVenta, zonaId: evento.zonaHoraria, opcional: true,
                 error: faltaDe("cierraVenta"), ayuda: "Vacío = se vende hasta que empieza.")
         }
+        .confirmationDialog(
+            AdminEvEdicion.tituloDePasarDeZona(evento) ?? "Pasar a la zona del recinto", isPresented: $confirmandoZona,
+            titleVisibility: .visible
+        ) {
+            Button(AdminEvEdicion.tituloDePasarDeZona(evento) ?? "Pasar de zona") { pasarDeZona() }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Cada fecha conserva su hora de reloj: lo que decía 20:00 sigue diciendo 20:00, pero ahora en la zona del recinto. Si el evento ya tiene compras, el servidor no lo permite.")
+        }
     }
 
     /// Con compras se puede mover la hora pero no el día; ya publicado, lo que cambies lo ve la gente.
@@ -182,6 +202,20 @@ struct AdminEvHorariosHoja: View {
                 tipo: .aviso)
         } else if !evento.esBorrador {
             AdminV2Aviso(texto: "Este evento ya está publicado: los horarios que cambies los ve la gente al momento.", tipo: .info)
+        }
+    }
+
+    /// «Pasar a la zona del recinto»: un solo PATCH con la zona y todas las fechas movidas. Si el API lo rechaza (hay compras), su mensaje
+    /// sale tal cual en el pie de la hoja.
+    private func pasarDeZona() {
+        guard let cuerpo = AdminEvEdicion.cuerpoDePasarDeZona(actual: evento) else { return }
+        accion.limpiar()
+        Task {
+            let bien: Bool = await accion.correr { try await servicio.guardar(evento.id, cuerpo) }
+            if bien {
+                alGuardar()
+                cerrar()
+            }
         }
     }
 

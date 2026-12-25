@@ -288,6 +288,45 @@ extension AdminEvEdicion {
         return faltas
     }
 
+    /// La zona a la que «Pasar a la zona del recinto» mueve el evento: la de su recinto, solo si hay desajuste que revisar
+    /// (`avisoDeZona`). `nil` si no hay nada que pasar o el API no trajo la zona del recinto.
+    static func zonaParaPasar(_ actual: AdminEvEditable) -> String? {
+        guard actual.avisoDeZona != nil else { return nil }
+        let destino: String = actual.zonaDelRecinto.trimmingCharacters(in: .whitespacesAndNewlines)
+        return destino.isEmpty ? nil : destino
+    }
+
+    /// «Pasar a la zona de Cancún»: el texto del botón.
+    static func tituloDePasarDeZona(_ actual: AdminEvEditable) -> String? {
+        guard let destino = zonaParaPasar(actual) else { return nil }
+        return "Pasar a la zona de \(AdminEvFecha.ciudadDeLaZona(destino))"
+    }
+
+    /// El PATCH de «Pasar a la zona del recinto» (igual que el panel web): el evento queda en la zona de su recinto y cada fecha conserva
+    /// la hora de reloj que se leía («20:00» sigue diciendo 20:00); lo que cambia es el instante. Si ya hay compras el API contesta 409
+    /// (la hora está impresa en los boletos) y la pantalla enseña su mensaje tal cual. `nil` si no hay zona a la cual pasar.
+    static func cuerpoDePasarDeZona(actual: AdminEvEditable) -> [String: Any]? {
+        guard let destino = zonaParaPasar(actual) else { return nil }
+        func mover(_ iso: String) -> String? {
+            let limpio: String = iso.trimmingCharacters(in: .whitespacesAndNewlines)
+            if limpio.isEmpty { return nil }
+            guard let local = AdminEvFecha.deIsoUtc(limpio, zonaId: actual.zonaHoraria) else { return nil }
+            return AdminEvFecha.aIsoUtc(local, zonaId: destino)
+        }
+        var o: [String: Any] = ["timezone": destino]
+        if let v = mover(actual.inicioIso) { o["startDate"] = v }
+        if let v = mover(actual.finIso) { o["endDate"] = v }
+        if let v = mover(actual.puertasIso) { o["doorsAt"] = v }
+        if let v = mover(actual.abreVentaIso) { o["salesStartAt"] = v }
+        if let v = mover(actual.cierraVentaIso) { o["salesEndAt"] = v }
+        var plazos: [String: Any] = [:]
+        if let v = mover(actual.politicas.limiteDeReventa) { plazos["resaleDeadline"] = v }
+        if let v = mover(actual.politicas.limiteDeReembolso) { plazos["refundDeadline"] = v }
+        if let v = mover(actual.politicas.limiteDeTransferencia) { plazos["transferDeadline"] = v }
+        if !plazos.isEmpty { o["policies"] = plazos }
+        return o
+    }
+
     /// El PATCH de «Horarios»: solo lo que cambió, convertido a UTC con la zona del recinto.
     static func cuerpoDeHorarios(actual: AdminEvEditable, _ h: AdminEvHorariosParaGuardar) -> [String: Any] {
         let z: String = actual.zonaHoraria
