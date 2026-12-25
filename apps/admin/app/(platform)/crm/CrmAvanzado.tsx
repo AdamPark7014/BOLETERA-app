@@ -1,10 +1,12 @@
 'use client';
 
 import { formatDateTime as uiDateTime } from '@boletera/ui';
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Suspense, useDeferredValue, useMemo, useState } from 'react';
 import { Field, TicketButton } from '@boletera/ui';
 import { ApiError } from '@/lib/api';
+import { http } from '@/lib/http';
 import { useCrmWorkspace } from '@/lib/queries/crm';
 import { useSession as useLegacySession } from '@/lib/use-session';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../events/_shared/api-state';
@@ -17,14 +19,6 @@ import { formatCount } from '../events/_ticket/read';
 import { channelLabel } from '../dashboard/format';
 import { buildCrmActivity } from './_lib/activity';
 import {
-  buildCustomerRows,
-  buildSegmentCards,
-  churnRiskCustomers,
-  crmKpis,
-  frequentBuyers,
-  indexAiByEmail,
-} from './_lib/derive';
-import {
   daysAgoIso,
   formatChurnPct,
   formatMoney,
@@ -35,8 +29,19 @@ import {
 } from './_lib/format';
 import { aiSegmentLabel, CHURN_LABEL, priorityLabel, SEGMENT_LABEL } from './_lib/labels';
 import { buildCrmRecommendations } from './_lib/recommendations';
-import type { CrmCustomerRow, CrmRangeKey } from './_lib/types';
+import type { CrmCustomerRow, CrmKpis, CrmRangeKey } from './_lib/types';
 import { useCrmUrlState } from './_lib/use-crm-url-state';
+import {
+  POR_PAGINA,
+  cargarCartera,
+  churnRiskCustomers,
+  filasDeCartera,
+  frequentBuyers,
+  indexAiByEmail,
+  kpisDeResumen,
+  segmentosDeResumen,
+} from './_v5/avanzada';
+import { leerFicha, leerResumen } from './_v5/clientes';
 import own from './crm.module.scss';
 
 const RANGE_OPTIONS: { value: CrmRangeKey; label: string }[] = [
@@ -47,6 +52,16 @@ const RANGE_OPTIONS: { value: CrmRangeKey; label: string }[] = [
 
 /** Cuántos clientes se pintan por tanda; la lista completa sigue filtrable. */
 const PAGE = 50;
+
+const SIN_CIFRAS: CrmKpis = {
+  customers: 0,
+  active: 0,
+  avgLtv: 0,
+  retention: 0,
+  spend: 0,
+  frequent: 0,
+  churnHigh: 0,
+};
 
 function failText(error: unknown): string {
   if (error instanceof ApiError) return error.userMessage;
@@ -113,16 +128,41 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
     enabled: true,
   });
 
+  // Cifras, segmentos y cartera: los mismos endpoints que /crm, para que las dos pantallas digan lo mismo.
+  const resumen = useQuery({
+    queryKey: ['crm', 'resumen', organizationId, url.range],
+    queryFn: async ({ signal }) => {
+      const leido = leerResumen(
+        await http<unknown>(`/admin/customers/overview?days=${url.range}`, { signal })
+      );
+      if (!leido) throw new Error('El resumen de clientes llegó incompleto.');
+      return leido;
+    },
+  });
+  const cartera = useQuery({
+    queryKey: ['crm', 'cartera', organizationId],
+    queryFn: ({ signal }) =>
+      cargarCartera((pagina) =>
+        http<unknown>(`/admin/customers?limit=${POR_PAGINA}&page=${pagina}`, { signal })
+      ),
+  });
+
   const aiByEmail = useMemo(
     () => indexAiByEmail(workspace.aiSegmentation.data?.customers),
     [workspace.aiSegmentation.data?.customers]
   );
   const customers = useMemo(
-    () => buildCustomerRows(workspace.orders.data ?? [], aiByEmail),
-    [aiByEmail, workspace.orders.data]
+    () => filasDeCartera(cartera.data?.filas ?? [], aiByEmail),
+    [aiByEmail, cartera.data]
   );
-  const segments = useMemo(() => buildSegmentCards(customers), [customers]);
-  const kpis = useMemo(() => crmKpis(customers), [customers]);
+  const segments = useMemo(
+    () => (resumen.data ? segmentosDeResumen(resumen.data) : []),
+    [resumen.data]
+  );
+  const kpis = useMemo(
+    () => (resumen.data ? kpisDeResumen(resumen.data) : SIN_CIFRAS),
+    [resumen.data]
+  );
   const frequent = useMemo(() => frequentBuyers(customers), [customers]);
   const churnList = useMemo(() => churnRiskCustomers(customers), [customers]);
   const recommendations = useMemo(
@@ -166,6 +206,16 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
     [customers]
   );
 
+  // Para seguir encontrando por evento: los títulos de las órdenes recientes de cada correo.
+  const eventosPorCorreo = useMemo(() => {
+    const mapa = new Map<string, string>();
+    for (const order of workspace.orders.data ?? []) {
+      const correo = order.buyerEmail?.trim().toLowerCase();
+      if (correo) mapa.set(correo, `${mapa.get(correo) ?? ''} ${order.event?.title ?? ''}`);
+    }
+    return mapa;
+  }, [workspace.orders.data]);
+
   const filtered = useMemo(() => {
     const needle = deferredQuery.trim().toLocaleLowerCase('es-MX');
     return customers
@@ -177,27 +227,35 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
         )
           return false;
         if (!needle) return true;
-        return `${row.name} ${row.email} ${row.topEvent} ${SEGMENT_LABEL[row.segment]} ${formatRfm(row.rfm)}`
+        return `${row.name} ${row.email} ${eventosPorCorreo.get(row.id) ?? ''} ${SEGMENT_LABEL[row.segment]} ${formatRfm(row.rfm)}`
           .toLocaleLowerCase('es-MX')
           .includes(needle);
       })
       .sort((a, b) => b.totalSpend - a.totalSpend);
-  }, [customers, deferredQuery, url.channels, url.segments]);
+  }, [customers, deferredQuery, eventosPorCorreo, url.channels, url.segments]);
 
   const visible = filtered.slice(0, shown);
   const selected = url.selectedId
     ? (customers.find((row) => row.id === url.selectedId) ?? null)
     : null;
-  const loading = workspace.orders.isPending;
+  const loading = resumen.isPending || cartera.isPending;
+  const fallo = resumen.error ?? cartera.error;
+  const actualizando = resumen.isFetching || cartera.isFetching;
+  const totalClientes = cartera.data?.total ?? 0;
+  const deMostrador = resumen.data?.ordenesDeMostrador ?? 0;
+  const actualizar = () => {
+    void resumen.refetch();
+    void cartera.refetch();
+    void workspace.refetchAll();
+  };
   const hasActiveFilters = Boolean(url.q) || url.segments.length > 0 || url.channels.length > 0;
   const waitlistMetricTotal = workspace.waitlistMetrics.data?.summary.pending ?? null;
-  const completed = workspace.ordersMetrics.data?.kpis.completedOrders;
 
   // Fuentes auxiliares: si fallan se dice cuál y por qué, sin tapar el resto.
   const auxFailures: { source: string; error: unknown }[] = [
     { source: 'Segmentación con IA', error: workspace.aiSegmentation.error },
     { source: 'Recomendaciones con IA', error: workspace.aiRecommendations.error },
-    { source: 'Métricas de órdenes', error: workspace.ordersMetrics.error },
+    { source: 'Órdenes recientes', error: workspace.orders.error },
     { source: 'Serie de órdenes', error: workspace.timeseries.error },
     {
       source: 'Lista de espera',
@@ -234,12 +292,8 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
             options={RANGE_OPTIONS}
             onChange={url.setRange}
           />
-          <TicketButton
-            variant="ghost"
-            disabled={workspace.orders.isFetching}
-            onClick={() => void workspace.refetchAll()}
-          >
-            {workspace.orders.isFetching ? 'Actualizando' : 'Actualizar'}
+          <TicketButton variant="ghost" disabled={actualizando} onClick={actualizar}>
+            {actualizando ? 'Actualizando' : 'Actualizar'}
           </TicketButton>
         </div>
       </header>
@@ -254,13 +308,9 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
         </div>
       ) : null}
 
-      {workspace.orders.error ? (
-        <ApiErrorView
-          error={workspace.orders.error}
-          context="cargar los clientes"
-          onRetry={() => void workspace.orders.refetch()}
-        />
-      ) : loading && customers.length === 0 ? (
+      {fallo ? (
+        <ApiErrorView error={fallo} context="cargar los clientes" onRetry={actualizar} />
+      ) : loading ? (
         <div className={styles.stack} aria-busy="true" aria-label="Cargando clientes">
           <div className={styles.skeleton} style={{ height: 120 }} />
           <div className={styles.skeleton} style={{ height: 360 }} />
@@ -298,20 +348,24 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
             </div>
             <div className={styles.kpiSmall}>
               <p className={styles.kpiLabel}>Órdenes completadas</p>
-              <p className={styles.kpiSmallValue}>
-                {workspace.ordersMetrics.isPending ? '—' : formatCount(completed?.value ?? 0)}
-              </p>
+              <p className={styles.kpiSmallValue}>{formatCount(resumen.data?.ordenes ?? 0)}</p>
             </div>
             <div className={styles.kpiSmall}>
               <p className={styles.kpiLabel}>Gasto total</p>
               <p className={styles.kpiSmallValue}>{formatMoney(kpis.spend)}</p>
             </div>
           </div>
+          {deMostrador > 0 ? (
+            <p className={styles.tertiary}>
+              {formatCount(deMostrador)} de las órdenes del periodo son ventas de mostrador sin
+              correo: cuentan en las ventas, no como clientes.
+            </p>
+          ) : null}
 
           {customers.length === 0 ? (
             <div className={styles.empty}>
-              <p className={styles.emptyTitle}>Aún no hay clientes en este periodo</p>
-              <p className={styles.quiet}>Prueba con un rango más amplio.</p>
+              <p className={styles.emptyTitle}>Aún no hay clientes</p>
+              <p className={styles.quiet}>Aparecen con la primera venta.</p>
               <Link href="/orders" className={styles.ghostLink}>
                 Ver órdenes
               </Link>
@@ -430,7 +484,10 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
             <div className={styles.panelHead}>
               <h2 className={styles.panelTitle}>Cartera</h2>
               <p className={styles.tertiary} role="status">
-                {formatCount(filtered.length)} de {formatCount(customers.length)}
+                {formatCount(filtered.length)} de {formatCount(totalClientes)}
+                {cartera.data?.hayMas
+                  ? ` · se listan los ${formatCount(customers.length)} con compra más reciente`
+                  : ''}
               </p>
             </div>
             <div className={own.filters}>
@@ -474,7 +531,7 @@ function CrmDatos({ organizationId }: { organizationId: string }) {
             {filtered.length === 0 ? (
               <p className={styles.quiet}>
                 {customers.length === 0
-                  ? 'Aún no hay cartera en este periodo.'
+                  ? 'Aún no hay cartera.'
                   : 'Ningún cliente coincide. Quita algún filtro.'}
               </p>
             ) : (
@@ -660,6 +717,17 @@ function Cliente({
   open: boolean;
   onToggle: () => void;
 }) {
+  // La ficha (órdenes sin cobrar y evento favorito) no viene en el renglón: se pide al abrirlo.
+  const ficha = useQuery({
+    queryKey: ['crm', 'ficha', row.id],
+    enabled: open,
+    queryFn: async ({ signal }) =>
+      leerFicha(
+        await http<unknown>(`/admin/customers/detail?email=${encodeURIComponent(row.email)}`, {
+          signal,
+        })
+      ),
+  });
   return (
     <>
       <tr>
@@ -694,14 +762,14 @@ function Cliente({
               />
               <Dato
                 name="Órdenes completadas"
-                value={`${formatCount(row.completedOrders)} de ${formatCount(row.ordersCount)}`}
+                value={`${formatCount(row.completedOrders)} de ${formatCount(ficha.data?.ordenesTotales ?? row.ordersCount)}`}
               />
               <Dato
                 name="Riesgo de no volver"
                 value={
                   row.aiChurnProbability != null
                     ? `${formatChurnPct(row.aiChurnProbability)} según el asistente`
-                    : `${CHURN_LABEL[row.churnBand]} · ${formatChurnPct(row.churnRisk)}`
+                    : CHURN_LABEL[row.churnBand]
                 }
               />
               {row.aiSegment ? (
@@ -709,7 +777,7 @@ function Cliente({
               ) : null}
               <Dato name="Primera compra" value={formatRelativeDay(row.firstOrderAt)} />
               <Dato name="Canales" value={row.channels || '—'} />
-              <Dato name="Evento favorito" value={row.topEvent || '—'} />
+              <Dato name="Evento favorito" value={ficha.data?.eventoFavorito ?? '—'} />
             </dl>
           </td>
         </tr>

@@ -42,8 +42,8 @@ export function useCrmUrlState() {
   const searchParams = useSearchParams();
 
   const state = useMemo<CrmUrlState>(() => {
-    const rangeRaw = searchParams.get('range') ?? '90';
-    const range: CrmRangeKey = isRange(rangeRaw) ? rangeRaw : '90';
+    const rangeRaw = searchParams.get('range') ?? '30';
+    const range: CrmRangeKey = isRange(rangeRaw) ? rangeRaw : '30';
     const segments = parseList(searchParams.get('segment')).filter(isSegment);
     const channels = parseList(searchParams.get('channel'));
     const filterSelection: FilterSelection = {
@@ -75,7 +75,7 @@ export function useCrmUrlState() {
   );
 
   const setRange = useCallback(
-    (range: CrmRangeKey) => replaceParams({ range: range === '90' ? null : range }),
+    (range: CrmRangeKey) => replaceParams({ range: range === '30' ? null : range }),
     [replaceParams]
   );
 

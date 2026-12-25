@@ -28,7 +28,7 @@ export type CrmWorkspaceParams = {
  *
  * Límites documentados en la UI:
  * - useOrders ya envía filtros y paginación al backend (antes no lo hacía).
- * - RFM/LTV/churn locales son heurísticos sobre la muestra recibida.
+ * - Clientes, segmentos y cifras NO salen de aquí: vienen de `admin/customers` (ver CrmAvanzado).
  * - AI segmentation/recommendations pueden ser insuficientes o fallar.
  */
 export function useCrmWorkspace(params: CrmWorkspaceParams) {

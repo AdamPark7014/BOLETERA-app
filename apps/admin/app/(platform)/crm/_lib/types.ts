@@ -35,7 +35,7 @@ export type CrmCustomerRow = {
   rfm: RfmScores;
   /** RFM compuesto (promedio 1–5). */
   rfmScore: number;
-  /** Probabilidad aproximada de churn 0–1 (solo por recencia observada). */
+  /** Riesgo que marca el API, para ordenar: 1 alto, 0.5 medio, 0 sin riesgo. No es una probabilidad. */
   churnRisk: number;
   churnBand: ChurnBand;
   /** Segmento AI cuando el correo coincide con GET /ai/segmentation. */
