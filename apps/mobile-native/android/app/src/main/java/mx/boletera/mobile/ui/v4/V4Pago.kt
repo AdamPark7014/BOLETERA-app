@@ -95,6 +95,7 @@ import mx.boletera.mobile.data.puedePagar
 import mx.boletera.mobile.data.textoDeFalla
 import mx.boletera.mobile.data.toqueRepetido
 import mx.boletera.mobile.data.validarTipos
+import mx.boletera.mobile.ui.ContactoDelPago
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comprador.recintoCorto
@@ -161,16 +162,18 @@ fun V4PagoScreen(
     /** Forma de pago y meses que ya se habían elegido: al girar el teléfono se pasa a la otra pantalla de Pago sin perderlos. */
     metodoInicial: String = "CARD",
     mesesInicial: Int? = null,
+    /** Lo escrito en «Tus datos»; quien llama lo comparte entre el Pago vertical y el acostado. */
+    contacto: ContactoDelPago = remember { ContactoDelPago(defaultName, defaultEmail, defaultPhone) },
 ) {
     val ctx = LocalContext.current
-    var name by remember { mutableStateOf(defaultName) }
-    var email by remember { mutableStateOf(defaultEmail) }
-    var phone by remember { mutableStateOf(defaultPhone) }
+    var name by contacto::nombre
+    var email by contacto::correo
+    var phone by contacto::celular
     var method by remember { mutableStateOf(metodoInicial) }
     var installments by remember { mutableIntStateOf(mesesInicial ?: 1) }
     // Un doble toque a «Pagar» no manda dos pedidos: el segundo se ignora aunque el estado de «procesando» aún no llegue.
     var ultimoToque by rememberSaveable { mutableStateOf<Long?>(null) }
-    var editando by remember { mutableStateOf(false) }
+    var editando by contacto::editando
     // Lo escrito con el teclado del sistema no llega como toque: cuenta el campo que cambia.
     LaunchedEffect(Unit) { snapshotFlow { name + email + phone }.drop(1).collect { onActividad() } }
 

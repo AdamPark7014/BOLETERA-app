@@ -738,6 +738,9 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             composable("checkout") {
                 val chk by vm.checkout.collectAsState()
                 val duenoDelPago = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                val contacto = remember {
+                    ContactoDelPago(vm.session.userName().orEmpty(), vm.session.userEmail().orEmpty(), vm.session.userPhone().orEmpty())
+                }
                 androidx.compose.runtime.LaunchedEffect(chk.holdIds, duenoDelPago) {
                     duenoDelPago.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
                         vm.confirmarApartado()
@@ -806,6 +809,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                                 onPago = vm::elegirPago,
                                 metodoInicial = chk.metodo,
                                 mesesInicial = chk.meses,
+                                contacto = contacto,
                             )
                         }
                     } else {
@@ -864,6 +868,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             onPago = vm::elegirPago,
                             metodoInicial = chk.metodo,
                             mesesInicial = chk.meses,
+                            contacto = contacto,
                             zona = chk.zona,
                             eventoArte = chk.eventoArte,
                         )

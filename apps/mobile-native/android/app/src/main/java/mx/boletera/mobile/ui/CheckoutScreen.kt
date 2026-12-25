@@ -74,6 +74,20 @@ import mx.boletera.mobile.data.validarTipos
 import java.time.Instant
 import mx.boletera.mobile.ui.comun.Ph
 
+/**
+ * Nombre, correo y teléfono que la persona escribe en el Pago. El vertical y el acostado son dos pantallas distintas: comparten este
+ * objeto para que girar el teléfono no borre lo escrito. Vive solo en memoria mientras el Pago está abierto; no lleva datos de tarjeta.
+ */
+@Stable
+class ContactoDelPago(nombre: String, correo: String, celular: String) {
+    var nombre by mutableStateOf(nombre)
+    var correo by mutableStateOf(correo)
+    var celular by mutableStateOf(celular)
+
+    /** Tocó «Cambiar»: los campos están abiertos. */
+    var editando by mutableStateOf(false)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CheckoutScreen(
@@ -133,11 +147,13 @@ fun CheckoutScreen(
     /** Forma de pago y meses que ya se habían elegido: al girar el teléfono se pasa a la otra pantalla de Pago sin perderlos. */
     metodoInicial: String = "CARD",
     mesesInicial: Int? = null,
+    /** Lo escrito en «Tus datos»; quien llama lo comparte entre el Pago vertical y el acostado. */
+    contacto: ContactoDelPago = remember { ContactoDelPago(defaultName, defaultEmail, defaultPhone) },
 ) {
     val ctx = LocalContext.current
-    var name by remember { mutableStateOf(defaultName) }
-    var email by remember { mutableStateOf(defaultEmail) }
-    var phone by remember { mutableStateOf(defaultPhone) }
+    var name by contacto::nombre
+    var email by contacto::correo
+    var phone by contacto::celular
     var method by remember { mutableStateOf(metodoInicial) }
     var installments by remember { mutableIntStateOf(mesesInicial ?: 1) }
     // Un doble toque a «Pagar» no manda dos pedidos: el segundo se ignora aunque el estado de «procesando» aún no llegue.
@@ -182,7 +198,7 @@ fun CheckoutScreen(
     // Con sesión no se vuelve a pedir nombre ni correo: «Los boletos llegan a … · Cambiar». Los campos salen solo si falta un
     // dato o si la persona toca «Cambiar».
     val faltaContacto = defaultName.isBlank() || !correoPlausible(defaultEmail)
-    var cambiarContacto by remember { mutableStateOf(false) }
+    var cambiarContacto by contacto::editando
     val pedirContacto = cambiarContacto || faltaContacto
     var verDesglose by remember { mutableStateOf(false) }
     var verCodigo by remember { mutableStateOf(!codigoPromo.isNullOrBlank()) }
