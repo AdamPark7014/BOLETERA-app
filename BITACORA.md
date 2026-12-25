@@ -3,6 +3,31 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026 04:30 UTC — Claude Code: regla de «no llegó», panel y taquilla (en main, sin publicar)
+
+- Indicaciones del coordinador después de publicar: arreglar en main y **no publicar** (el permiso fue de una vez); no borrar c4bb0c8d.
+- 4a3e915b, Android: un 5xx o un tiempo agotado no prueban que la venta no llegó.
+  - «No llegó» (reintento silencioso) solo cuando no hubo conexión o fue un portal de wifi. El ApiClient detecta la redirección a otro dominio y la reporta como code 0.
+  - 500/502/503/504/408, lectura agotada, corte a medio envío y respuesta ilegible quedan «en proceso» sin confirmar, en «Por revisar», con la misma clientSaleId.
+  - Un 429 se reintenta (el servidor no la procesó).
+  - Pruebas de 502, 504, tiempo agotado, sin conexión y portal; 2,066 pruebas en verde.
+  - Caja web: ya seguía la regla. En `sync-result.ts` un 5xx o la falta de red dan SIN_RESPUESTA (se queda y se reenvía con la misma clave).
+- 54b8c049 / commit anterior, panel:
+  - Zonas: la etiqueta del total ya no se encima a 1536.
+  - Barra superior: a 721 ya no hay desplazamiento lateral (el buscador cede ancho y «Modo día» queda como ícono en tablet).
+  - Plano: los libres van en gris.
+  - Ocupación: ya no muestra «100 %» con lugares libres.
+  - Cortes: flecha para abrir y desglose con título.
+  - Cajas abiertas hace días: aviso en ámbar.
+  - Verificado con `next build` a 1536, 721 y 390.
+- Taquilla:
+  - «Tu turno» ya no dice «Sin turno abierto» mientras la barra dice «Turno abierto».
+  - Los diálogos (sesión, PIN, total) usan la letra, la tarjeta y el botón dorado v4.
+  - 64 pruebas y tipos en verde.
+- **Pendiente:**
+  - diseño y 3D de las apps: enseñar en la propuesta antes de construir lo no aprobado;
+  - publicar estos arreglos solo con un nuevo sí de Adam.
+
 ## 25-12-2026 03:50 UTC — Claude Code: publicadas taquilla, panel y tienda en e007ea2f (con contraseña)
 
 - Adam, en la tarjeta del coordinador (03:39 UTC): «Sí, publica las tres». Es su excepción a la regla del 10 para esta publicación, una sola vez: a ojo iban entre 7.3 y 7.9.
