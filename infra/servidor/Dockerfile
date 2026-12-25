@@ -66,6 +66,8 @@ const EXTRA = {
   'apps/api': ['ts-node', 'typescript'],
   'apps/worker': ['tsx'],
   'packages/database': ['prisma', 'tsx', 'bcrypt'],
+  // `pnpm seed:recintos` (en packages/database) compila venue-engine con tsc antes de sembrar.
+  'packages/venue-engine': ['typescript'],
 };
 
 const leer = (d) => JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8'));
@@ -255,6 +257,8 @@ RUN set -eu; \
     # En node_modules el TypeScript no se ejecuta nunca (declaraciones y fuentes).
     find node_modules -type f \( -name '*.map' -o -name '*.ts' -o -name '*.tsx' -o -name '*.mts' -o -name '*.cts' \) \
       ! -path '*/node_modules/typescript/*' -delete; \
+    # Sin sus declaraciones, el enlace a @types de la raíz hace fallar a tsc (TS2688, `seed:recintos`): fuera.
+    rm -rf node_modules/@types; \
     # El motor de Prisma para Windows venía versionado. El cliente de Node usa su motor nativo (los wasm son para
     # «edge») y del CLI solo hacen falta las piezas de PostgreSQL.
     find . -type f -name '*.dll.node' -delete; \
