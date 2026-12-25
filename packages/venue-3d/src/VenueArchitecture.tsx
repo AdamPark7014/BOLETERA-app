@@ -2,12 +2,13 @@
 
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { MeshReflectorMaterial, Text } from '@react-three/drei';
+import { MeshReflectorMaterial } from '@react-three/drei';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LaidOutSeat } from './bowlLayout';
 import type { RenderQuality } from './quality';
 import { conResplandor, maderaListones } from './materiales';
+import { Rotulo } from './Rotulo';
 
 export type VenueBounds = {
   cx: number;
@@ -617,7 +618,7 @@ export function VenueArchitecture({
                 toneMapped={false}
               />
             </mesh>
-            <Text
+            <Rotulo
               position={[0, 0, 0.025]}
               fontSize={0.1}
               color="#eafff0"
@@ -625,7 +626,7 @@ export function VenueArchitecture({
               anchorY="middle"
             >
               SALIDA
-            </Text>
+            </Rotulo>
           </group>
         ))}
       </InsideOnly>

@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
         source: '/tienda-grande/:hoja*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
+      {
+        // La letra del visor 3D: se precarga y troika la vuelve a pedir; que la segunda vez salga de la caché.
+        source: '/fuentes-3d/:archivo*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000' }],
+      },
     ];
   },
   // Una compilación aparte (p. ej. para el capataz) sin pisar la de `next dev` (mismo arreglo que el panel).

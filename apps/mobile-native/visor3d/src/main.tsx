@@ -20,6 +20,7 @@ import {
   findAvailableNeighbor,
   type Venue3DCameraCommand,
   type Venue3DSceneTheme,
+  configurarFuenteRotulos,
 } from '@boletera/venue-3d';
 import { configureTextBuilder } from 'troika-three-text';
 import fuenteRotulos from '../fuentes/Archivo-SemiBold-latin.ttf';
@@ -46,6 +47,8 @@ import {
 // código minificado el worker falla («Worker module function was called but `init` did not return a callable function», visto en
 // la corrida de capturas de iPhone) y ningún rótulo se dibuja. En el hilo principal no hay serialización y son pocos textos.
 configureTextBuilder({ defaultFontURL: fuenteRotulos, sdfGlyphSize: 32, useWorker: false });
+// Los rótulos del visor piden su letra por nombre: aquí es la incrustada, que no necesita red.
+configurarFuenteRotulos(fuenteRotulos);
 
 type NivelWeb = 'low' | 'medium' | 'high';
 const NIVEL: Record<Calidad, NivelWeb> = { baja: 'low', media: 'medium', alta: 'high' };

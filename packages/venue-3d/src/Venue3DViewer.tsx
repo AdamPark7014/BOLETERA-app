@@ -17,7 +17,6 @@ import {
   Environment,
   Lightformer,
   Billboard,
-  Text,
   Line,
 } from '@react-three/drei';
 import * as THREE from 'three';
@@ -88,6 +87,7 @@ import { BT, toneHeatColor, toneZoneColor } from './btTokens';
 import styles from './Venue3DViewer.module.css';
 import { zonasVivas } from './capasRealistas';
 import { textoAccion, textoPrecio } from './precio';
+import { Rotulo } from './Rotulo';
 
 // Paradas de las escalas de calor de @boletera/venue-engine (priceHeatColor / sightlineHeatColor),
 // pasadas por el mismo tono que los asientos para que la leyenda diga lo mismo que la escena.
@@ -464,7 +464,7 @@ function GeometryOverlays({
               <meshStandardMaterial color={BT.text} roughness={0.4} />
             </mesh>
             <Billboard position={[0, 2.6, 0]}>
-              <Text
+              <Rotulo
                 fontSize={0.28}
                 color={BT.text}
                 anchorX="center"
@@ -473,7 +473,7 @@ function GeometryOverlays({
                 outlineColor={BT.ink}
               >
                 {exit.label ?? 'Salida'}
-              </Text>
+              </Rotulo>
             </Billboard>
           </group>
         );
@@ -495,7 +495,7 @@ function GeometryOverlays({
                 />
               </mesh>
               <Billboard position={[0, 0.85, 0]}>
-                <Text
+                <Rotulo
                   fontSize={0.22}
                   color={BT.textSecondary}
                   anchorX="center"
@@ -504,7 +504,7 @@ function GeometryOverlays({
                   outlineColor={BT.ink}
                 >
                   LED
-                </Text>
+                </Rotulo>
               </Billboard>
             </group>
           );
@@ -521,7 +521,7 @@ function GeometryOverlays({
                 <meshStandardMaterial color={BT.lineStrong} roughness={0.5} />
               </mesh>
               <Billboard position={[0, 0.7, 0]}>
-                <Text
+                <Rotulo
                   fontSize={0.2}
                   color={BT.textSecondary}
                   anchorX="center"
@@ -530,7 +530,7 @@ function GeometryOverlays({
                   outlineColor={BT.ink}
                 >
                   Altavoz
-                </Text>
+                </Rotulo>
               </Billboard>
             </group>
           );
@@ -543,7 +543,7 @@ function GeometryOverlays({
               <meshStandardMaterial color={BT.goldDeep} roughness={0.6} />
             </mesh>
             <Billboard position={[0, 2.25, 0]}>
-              <Text
+              <Rotulo
                 fontSize={0.22}
                 color={BT.textSecondary}
                 anchorX="center"
@@ -552,7 +552,7 @@ function GeometryOverlays({
                 outlineColor={BT.ink}
               >
                 {item.label ?? 'Puerta'}
-              </Text>
+              </Rotulo>
             </Billboard>
           </group>
         );
@@ -576,7 +576,7 @@ function GeometryOverlays({
               <meshBasicMaterial color={BT.text} />
             </mesh>
             <Billboard position={[0, 0.55, 0]}>
-              <Text
+              <Rotulo
                 fontSize={0.24}
                 color={BT.text}
                 anchorX="center"
@@ -585,7 +585,7 @@ function GeometryOverlays({
                 outlineColor={BT.ink}
               >
                 {fp.label ?? 'Foco'}
-              </Text>
+              </Rotulo>
             </Billboard>
           </group>
         );

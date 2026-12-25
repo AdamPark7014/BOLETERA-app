@@ -2,10 +2,11 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Billboard, Text } from '@react-three/drei';
+import { Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { BT } from './btTokens';
 import type { RenderQuality } from './quality';
+import { Rotulo } from './Rotulo';
 
 export type StagePose = {
   x: number;
@@ -465,7 +466,7 @@ export function ConcertStage({
 
       {showLabel && (
         <Billboard position={[0, trussY + 0.3 * u, 0]} follow>
-          <Text
+          <Rotulo
             fontSize={Math.max(0.2, 0.34 * u)}
             color={BT.text}
             anchorX="center"
@@ -474,7 +475,7 @@ export function ConcertStage({
             outlineColor={BT.ink}
           >
             Escenario
-          </Text>
+          </Rotulo>
         </Billboard>
       )}
     </group>

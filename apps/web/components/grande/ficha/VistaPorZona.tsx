@@ -7,6 +7,7 @@ import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/l
 import { asientoTipico } from '@/lib/tienda/asiento-tipico';
 import { asientosVisor } from './asientos-visor';
 import { clasesFicha as g } from '@/lib/tienda/hojas-grande';
+import { AL_ACERCARSE } from '@/lib/tienda/precarga-3d';
 
 type Mapa = Parameters<typeof normalizeSeatMap>[0];
 
@@ -65,7 +66,7 @@ export function VistaPorZona({
   return (
     <div className={g.porZona}>
       <p>Mira el escenario desde cada zona</p>
-      <div className={g.porZonaChips} role="group" aria-label="Zonas">
+      <div className={g.porZonaChips} role="group" aria-label="Zonas" {...AL_ACERCARSE}>
         {conVista.map((z) => (
           <button
             key={z.clave}

@@ -36,3 +36,4 @@ export type {
   Venue3DSceneThemeInput,
 } from './sceneControl';
 export type { PantallaEscenario } from './EscenarioSala';
+export { configurarFuenteRotulos, precargarFuenteRotulos } from './Rotulo';

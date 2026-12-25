@@ -39,6 +39,7 @@ import { precioFinal } from '@/lib/tienda/ficha';
 import { useWaitingRoom } from '@/components/waiting-room/useWaitingRoom';
 import { CHAMPANA_ZONA, relleno } from '@/lib/tienda/tonos';
 import { leyendaDePrecios, tonosDelPlano, tonosSobrios } from '@/lib/tienda/plano';
+import { AL_ACERCARSE } from '@/lib/tienda/precarga-3d';
 import { unirConPunto } from '@/lib/tienda/separadores';
 import { horaCorta } from '@/lib/tienda/fechas';
 import {
@@ -1681,6 +1682,7 @@ export function EventPurchaseClient({
                 setViewer3dError(null);
                 setView3d(true);
               }}
+              {...AL_ACERCARSE}
             >
               3D
             </button>
@@ -1839,6 +1841,7 @@ export function EventPurchaseClient({
                     setViewer3dError(null);
                     setView3d(true);
                   }}
+                  {...AL_ACERCARSE}
                 >
                   <Icono nombre="cubo3d" tam={18} />
                   3D

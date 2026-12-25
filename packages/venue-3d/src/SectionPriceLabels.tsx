@@ -1,9 +1,10 @@
 'use client';
 
 import { useMemo } from 'react';
-import { Billboard, Text } from '@react-three/drei';
+import { Billboard } from '@react-three/drei';
 import { BT } from './btTokens';
 import type { LaidOutSeat, SectionPlate } from './bowlLayout';
+import { Rotulo } from './Rotulo';
 
 export type SectionPriceLabelsProps = {
   seats: LaidOutSeat[];
@@ -55,7 +56,7 @@ export function SectionPriceLabels({
     <group>
       {labels.map((l) => (
         <Billboard key={l.key} position={[l.x, l.y, l.z]} follow>
-          <Text
+          <Rotulo
             fontSize={0.28}
             color={BT.text}
             anchorX="center"
@@ -64,7 +65,7 @@ export function SectionPriceLabels({
             outlineColor={BT.ink}
           >
             {l.text}
-          </Text>
+          </Rotulo>
         </Billboard>
       ))}
     </group>

@@ -19,6 +19,7 @@ import { resolveOfferForSection } from '@boletera/venue-engine';
 import { resumirGrupo, totalesRecinto } from '@/lib/tienda/ficha';
 import { relleno } from '@/lib/tienda/tonos';
 import { leyendaDePrecios, tonosDelPlano, tonosSobrios } from '@/lib/tienda/plano';
+import { AL_ACERCARSE, precargarAlVer } from '@/lib/tienda/precarga-3d';
 import { MARGEN_BOTON, barraDeCompraVisible, botonQuedoArriba } from '@/lib/tienda/barra-compra';
 import { puntoPegado, unirConPunto } from '@/lib/tienda/separadores';
 import { precioCorto } from '@/lib/tienda/precio';
@@ -315,6 +316,8 @@ export function EventFicha(p: EventFichaProps) {
   const [verTodas, setVerTodas] = useState(false);
 
   const [mapaRef, mapaCerca] = useCercaDePantalla<HTMLDivElement>();
+  // El visor 3D se va bajando cuando la sección del recinto entra en vista.
+  useEffect(() => precargarAlVer(mapaRef.current), [mapaRef]);
 
   const etiquetaEstado = isPast
     ? 'Ya pasó'
@@ -775,6 +778,7 @@ export function EventFicha(p: EventFichaProps) {
                           type="button"
                           className={grande ? `${f.ver3d} ${g.unaLinea}` : f.ver3d}
                           onClick={() => onComprar(null, true)}
+                          {...AL_ACERCARSE}
                         >
                           <Icono nombre="cubo3d" tam={18} />
                           Ver en 3D
@@ -785,6 +789,7 @@ export function EventFicha(p: EventFichaProps) {
                         className={`${s6.btn} ${s6.oro} ${s6.gr}`}
                         // En el teléfono «plano» es el plano 2D; el 3D (ligero) se pide con su botón.
                         onClick={() => onComprar(null, Boolean(render3d) && !esTelefonoTactil())}
+                        {...(render3d ? AL_ACERCARSE : {})}
                       >
                         Elegir en el plano
                         <Flecha />
@@ -949,6 +954,7 @@ export function EventFicha(p: EventFichaProps) {
                       type="button"
                       className={`${t.btn} ${t.champ}`}
                       onClick={() => onComprar(null, true)}
+                      {...AL_ACERCARSE}
                     >
                       <Icono nombre="cubo3d" tam={20} />
                       Explorar en 3D

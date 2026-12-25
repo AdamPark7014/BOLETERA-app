@@ -10,6 +10,7 @@ import type { Seat3D, Venue3DViewerProps } from '@boletera/venue-3d';
 import type { SeatMapData } from '@boletera/shared';
 import { API_BASE } from '@/lib/api';
 import { SOBRIOS } from '@/lib/tienda/plano';
+import { AL_ACERCARSE, precargarAlVer } from '@/lib/tienda/precarga-3d';
 import { dibujoPlano } from '@/lib/tienda/plano-dibujo';
 import { detectarEntornoVisor, esTelefonoTactil, visorRealistaActivo } from '@/lib/tienda/visor';
 import { Ico } from '../iconos';
@@ -104,6 +105,9 @@ export function PlanoRecinto({
     return () => URL.revokeObjectURL(dibujo);
   }, [dibujo]);
 
+  // El visor 3D se va bajando cuando el plano entra en vista.
+  useEffect(() => precargarAlVer(caja.current), []);
+
   const ver = (m: Modo) => {
     setModo(m);
     setFallo(false);
@@ -130,7 +134,12 @@ export function PlanoRecinto({
             <Ico id="cuadros" />
             Plano 2D
           </button>
-          <button type="button" aria-pressed={modo === 'girar'} onClick={() => ver('girar')}>
+          <button
+            type="button"
+            aria-pressed={modo === 'girar'}
+            onClick={() => ver('girar')}
+            {...AL_ACERCARSE}
+          >
             <Ico id="cubo" />
             Girar 3D
           </button>
