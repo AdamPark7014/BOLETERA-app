@@ -22,6 +22,7 @@ import {
   artistaTarjeta,
   portadaDeCartelera,
   portadaDeHome,
+  recintosDe,
   type RespuestaHome,
 } from './portada-armar';
 import { artistasEnGira, elegidos, sinFotosRepetidas } from './portada-curar';
@@ -117,9 +118,15 @@ async function curar(p: Portada, ciudad: string | null, ahora: Date): Promise<Po
   }
   // Los artistas no se filtran por ciudad en el API: con ciudad elegida no se enseñan.
   const artistas = ciudad ? null : await intentar<ArtistaPortada[]>('/discovery/artists?limit=200');
+  // La portada del API trae solo los 12 recintos con más eventos; con todos hay un plano distinto por tarjeta.
+  const todos = await intentar<RecintoPortada[]>(
+    `/discovery/venues?${new URLSearchParams({ limit: '100', ...(ciudad ? { city: ciudad } : {}) })}`
+  );
+  const recintos = Array.isArray(todos) ? recintosDe(todos) : [];
   return {
     ...p,
     hero,
+    recintos: recintos.length ? recintos : p.recintos,
     artistas: Array.isArray(artistas)
       ? artistasEnGira(artistas, p.categorias)
           .map(artistaTarjeta)

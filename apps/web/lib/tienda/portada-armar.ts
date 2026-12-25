@@ -23,6 +23,7 @@ import {
   fotoDeArtista,
   hrefCiudad,
   imagenRecinto,
+  turnosDeRecintos,
   mesesEntre,
   ordenarCategorias,
   plegar,
@@ -87,18 +88,17 @@ export const artistaTarjeta = (a: ArtistaPortada) => ({
   foto: fotoDeArtista(a),
 });
 
-function recintoDe(r: {
+type RecintoCrudo = {
   slug: string;
   name: string;
   city?: string | null;
   image?: string | null;
   totalCapacity?: number | null;
   eventCount?: number;
-}): Recinto | null {
-  const img = imagenRecinto({
-    ...r,
-    render: renderRecinto(r.name, '')?.ancha ?? null,
-  });
+};
+
+function recintoDe(r: RecintoCrudo, turno = 0): Recinto | null {
+  const img = imagenRecinto({ ...r, render: renderRecinto(r.name, '')?.ancha ?? null }, turno);
   if (!img) return null;
   return {
     slug: r.slug,
@@ -121,12 +121,24 @@ function porEspectaculo<T extends { titulo: string }>(lista: T[]): T[] {
 }
 
 /** Una fila de 3 a 8 recintos con imagen; los de vista 3D primero. */
-function recintosDe(lista: Parameters<typeof recintoDe>[0][]): Recinto[] {
-  const listos = lista.flatMap((r) => recintoDe(r) ?? []);
-  const orden = [...listos].sort(
-    (a, b) => Number(b.tresD) - Number(a.tresD) || b.eventos - a.eventos
+export function recintosDe(lista: RecintoCrudo[]): Recinto[] {
+  const tresD = (r: RecintoCrudo) => Number(Boolean(recintoDe(r)?.tresD));
+  const orden = [...lista].sort(
+    (a, b) => tresD(b) - tresD(a) || (b.eventCount ?? 0) - (a.eventCount ?? 0)
   );
-  return orden.length >= 3 ? orden.slice(0, 8) : [];
+  // En la portada ninguna imagen se repite: primero un recinto de cada plano y después su segunda imagen.
+  const turnos = turnosDeRecintos(orden);
+  const usadas = new Set<string>();
+  const listos = orden
+    .map((r, i) => ({ r, turno: turnos[i]! }))
+    .sort((a, b) => a.turno - b.turno)
+    .flatMap(({ r, turno }) => {
+      const rec = recintoDe(r, turno);
+      if (!rec?.imagen || usadas.has(rec.imagen)) return [];
+      usadas.add(rec.imagen);
+      return [rec];
+    });
+  return listos.length >= 3 ? listos.slice(0, 8) : [];
 }
 
 export function portadaDeHome(

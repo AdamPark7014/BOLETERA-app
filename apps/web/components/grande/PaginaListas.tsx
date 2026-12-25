@@ -14,6 +14,7 @@ import { ciudadPropia } from '@/lib/tienda/portada-armar';
 import {
   hrefCiudad,
   imagenRecinto,
+  turnosDeRecintos,
   ordenarCategorias,
   plegar,
   tarjetaDe,
@@ -378,11 +379,16 @@ export type RecintoApi = {
 };
 
 /** Los recintos con imagen propia (render, captura de su visor 3D o foto); los demás no llevan tarjeta. */
-export const conImagenDeRecinto = (lista: RecintoApi[]) =>
-  lista.flatMap((r) => {
-    const img = imagenRecinto({ ...r, render: renderRecinto(r.name, '')?.ancha ?? null });
+export const conImagenDeRecinto = (lista: RecintoApi[]) => {
+  const turnos = turnosDeRecintos(lista);
+  return lista.flatMap((r, i) => {
+    const img = imagenRecinto(
+      { ...r, render: renderRecinto(r.name, '')?.ancha ?? null },
+      turnos[i]
+    );
     return img ? [{ ...r, ...img }] : [];
   });
+};
 
 export function TarjetasRecinto({ lista }: { lista: ReturnType<typeof conImagenDeRecinto> }) {
   const columnas = lista.length === 5 ? 5 : lista.length === 3 || lista.length === 6 ? 3 : 4;

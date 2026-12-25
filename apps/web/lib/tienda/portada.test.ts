@@ -6,6 +6,7 @@ import {
   diasDeSemana,
   fechasDeGira,
   imagenRecinto,
+  turnosDeRecintos,
   mesesEntre,
   preventaDe,
   rango,
@@ -138,7 +139,18 @@ test('la imagen de un recinto es la suya: render, captura de su visor o foto; si
     imagen: '/x.jpg',
     tresD: false,
   });
-  assert.equal(imagenRecinto({ slug: 'muestra-volcanes', name: 'Arena Volcanes' }), null);
+  assert.equal(imagenRecinto({ slug: 'sin-plano', name: 'Arena sin plano' }), null);
+  // Los de muestra usan la imagen del plano que comparten, sin repetirla dentro de una lista.
+  const lista = [
+    { slug: 'muestra-volcanes' },
+    { slug: 'muestra-agave' },
+    { slug: 'muestra-carpa' },
+  ];
+  assert.deepEqual(turnosDeRecintos(lista), [0, 1, 0]);
+  assert.deepEqual(imagenRecinto({ ...lista[1]!, name: 'Arena Agave' }, 1), {
+    imagen: '/tienda/grande/3d/muestra-cantera-plano.webp',
+    tresD: true,
+  });
 });
 
 test('tu ciudad: la pedida, o Puebla si tiene eventos', () => {

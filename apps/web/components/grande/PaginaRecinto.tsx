@@ -57,9 +57,13 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
     intentar<RecintoApi[]>(`/discovery/venues?city=${encodeURIComponent(recinto.city)}`),
     facetasDeBusqueda(),
   ]);
-  const otros = conImagenDeRecinto(
-    recintosContados(deLaCiudad ?? [], facetas).filter((r) => r.slug !== recinto.slug)
-  ).slice(0, 4);
+  // Con este recinto al frente de la lista, los que comparten su plano no repiten su imagen.
+  const vecinos = recintosContados(deLaCiudad ?? [], facetas).filter(
+    (r) => r.slug !== recinto.slug
+  );
+  const otros = conImagenDeRecinto([recinto, ...vecinos])
+    .filter((r) => r.slug !== recinto.slug)
+    .slice(0, 4) as ReturnType<typeof conImagenDeRecinto>;
   const mapa =
     recinto.latitude != null && recinto.longitude != null
       ? `${recinto.latitude},${recinto.longitude}`
