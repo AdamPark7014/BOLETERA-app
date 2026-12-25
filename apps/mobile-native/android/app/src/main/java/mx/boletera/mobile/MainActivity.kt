@@ -971,6 +971,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 // Al abrir se pone al día con la cuenta (lo pendiente sale y llega lo guardado en otro teléfono).
                 LaunchedEffect(Unit) { vm.sincronizarGuardados() }
                 V4GuardadosScreen(
+                    api = vm.api,
                     estado = lista,
                     ahora = ahora,
                     onVolver = { nav.popBackStack() },
@@ -983,6 +984,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
             composable("compras") {
                 DisposableEffect(Unit) { onDispose { folioDeCompraAbierta = null } }
                 V4MisComprasScreen(
+                    api = vm.api,
                     cuenta = cuentaApi,
                     onVolver = { nav.popBackStack() },
                     onVerBoletos = { irATab(Tab.Boletos.route) },

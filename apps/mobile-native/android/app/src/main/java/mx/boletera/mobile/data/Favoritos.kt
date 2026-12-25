@@ -23,7 +23,15 @@ data class Guardado(
     val guardadoEn: String?,
     /** `event.timezone` (IANA); null = Ciudad de México. */
     val timezone: String? = null,
+    /** Lo que sirve para decidir, ya calculado por el API (servidores desde el 25-12-2026; antes, null y se pide la ficha). */
+    val ventaAbre: String? = null,
+    /** Precio final más bajo, cargos e IVA incluidos (`event.minPriceAllIn`); null sin zonas a la venta. */
+    val precioDesde: Double? = null,
+    /** `event.soldOut`; null si el servidor no lo manda. */
+    val agotado: Boolean? = null,
 ) {
+    /** ¿El API ya mandó lo necesario para el chip? Entonces no hace falta pedir la ficha (que trae el mapa del recinto). */
+    val conDecision: Boolean get() = agotado != null
     val cancelado: Boolean get() = estado.equals("CANCELLED", ignoreCase = true)
 }
 
@@ -46,6 +54,9 @@ fun parseGuardados(raw: String): List<Guardado> {
             ciudad = e.optStringOrNull("city"),
             guardadoEn = it.optStringOrNull("savedAt"),
             timezone = e.optStringOrNull("timezone"),
+            ventaAbre = e.optStringOrNull("salesStartAt"),
+            precioDesde = e.optDoubleOrNull("minPriceAllIn"),
+            agotado = if (e.has("soldOut") && !e.isNull("soldOut")) e.optBoolean("soldOut") else null,
         )
     }
 }

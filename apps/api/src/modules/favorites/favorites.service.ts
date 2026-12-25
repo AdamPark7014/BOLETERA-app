@@ -1,8 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { EventStatus } from '@prisma/client';
 import { isPublicCatalogEvent } from '../../common/event-visibility';
 import { PrismaService } from '../prisma/prisma.service';
 import { liteArtworkOf } from '../event-art/public-artwork';
+import { allInPrice, ratesFromSettings } from '../../common/pricing-rates';
+import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 
 /** Tope de guardados por cuenta: suficiente para cualquiera, acota el abuso. */
 export const FAVORITES_LIMIT = 200;
@@ -17,7 +19,12 @@ const EVENT_CARD = {
   timezone: true,
   status: true,
   metadata: true,
+  salesStartAt: true,
+  organizationId: true,
+  ticketVatTreatment: true,
   venue: { select: { name: true, city: true } },
+  organization: { select: { settings: true } },
+  offers: { where: { isAvailable: true }, select: { basePrice: true, remainingQuantity: true } },
 } as const;
 
 /**
@@ -29,7 +36,36 @@ const EVENT_CARD = {
  */
 @Injectable()
 export class FavoritesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly chargeRules?: ChargeRulesService
+  ) {}
+
+  /**
+   * Lo que sirve para decidir en «Guardados» sin pedir la ficha (que trae el mapa del recinto): cuándo abre la venta, el
+   * precio final más bajo (cargos e IVA incluidos, la misma cuenta que la cartelera) y si ya no queda nada.
+   */
+  private async decision(e: {
+    id: string;
+    organizationId: string;
+    ticketVatTreatment: string | null;
+    salesStartAt: Date | null;
+    organization: { settings: unknown } | null;
+    offers: { basePrice: unknown; remainingQuantity: number }[];
+  }) {
+    const prices = e.offers.map((o) => Number(o.basePrice)).filter((n) => !Number.isNaN(n));
+    let minPriceAllIn: number | null = null;
+    if (prices.length) {
+      let rates = ratesFromSettings(e.organization?.settings as never);
+      if (this.chargeRules) rates = await this.chargeRules.enrich(rates, e);
+      minPriceAllIn = allInPrice(Math.min(...prices), rates);
+    }
+    return {
+      salesStartAt: e.salesStartAt,
+      minPriceAllIn,
+      soldOut: e.offers.length > 0 && e.offers.every((o) => o.remainingQuantity <= 0),
+    };
+  }
 
   async list(userId: string) {
     const rows = await this.prisma.wishlist.findMany({
@@ -44,11 +80,12 @@ export class FavoritesService {
       select: EVENT_CARD,
     });
     const byId = new Map(events.map((e) => [e.id, e]));
+    const visibles = rows
+      .map((r) => ({ row: r, e: byId.get(r.eventId) }))
+      .filter(({ e }) => e && e.status !== EventStatus.DRAFT && isPublicCatalogEvent(e.metadata));
     return {
-      items: rows
-        .map((r) => ({ row: r, e: byId.get(r.eventId) }))
-        .filter(({ e }) => e && e.status !== EventStatus.DRAFT && isPublicCatalogEvent(e.metadata))
-        .map(({ row, e }) => ({
+      items: await Promise.all(
+        visibles.map(async ({ row, e }) => ({
           eventId: e!.id,
           savedAt: row.createdAt,
           event: {
@@ -62,8 +99,10 @@ export class FavoritesService {
             status: e!.status,
             venue: e!.venue?.name ?? null,
             city: e!.venue?.city ?? null,
+            ...(await this.decision(e!)),
           },
-        })),
+        }))
+      ),
     };
   }
 
