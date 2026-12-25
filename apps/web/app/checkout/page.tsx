@@ -42,6 +42,7 @@ import {
   type PaymentMethodId,
 } from '@/lib/payment-window';
 import { releaseHolds } from '@/lib/release-holds';
+import { consultarApartado } from '@/lib/tienda/apartado-servidor';
 import p from './pago.module.scss';
 import t from '@/components/tienda/tienda.module.scss';
 import { Icono } from '@/components/tienda/Icono';
@@ -243,7 +244,11 @@ function CheckoutForm() {
       : [];
   const holdIds = orderLines.flatMap((l) => l.holdIds);
   const cartExpires = cartItem?.expiresAt;
-  const expiresAt = params.get('expiresAt') || cartExpires || null;
+  // El reloj es el del servidor (lib/tienda/apartado-servidor.ts): la URL o el carrito pueden traer uno viejo.
+  const [relojServidor, setRelojServidor] = useState<string | null>(null);
+  /** El servidor ya rechazó estos lugares al pagar: ninguna consulta los revive en pantalla. */
+  const apartadoRechazado = useRef(false);
+  const expiresAt = relojServidor || params.get('expiresAt') || cartExpires || null;
 
   const [holdExpired, setHoldExpired] = useState(false);
   const [name, setName] = useState('');
@@ -494,6 +499,36 @@ function CheckoutForm() {
     return () => controller.abort();
   }, [eventId, pricingItems, promo, promoValid, buyerTypeLines, method, msiElegido]);
 
+  // Se pregunta al entrar y al volver a la pestaña. Con el cobro en curso no: los lugares ya van en la orden.
+  const idsApartados = holdIds.join(',');
+  useEffect(() => {
+    if (!idsApartados || loading) return;
+    let vigente = true;
+    const preguntar = async () => {
+      const sesion = peekGuestSessionId();
+      const cabeceras = { ...(sesion ? { 'x-session-id': sesion } : {}), ...authHeaders() };
+      const estado = await consultarApartado(
+        `${API}/inventory/holds/status?ids=${encodeURIComponent(idsApartados)}`,
+        cabeceras as HeadersInit
+      );
+      if (!vigente || apartadoRechazado.current) return;
+      if (estado.tipo === 'vivo') {
+        setRelojServidor(estado.expiresAt);
+        setHoldExpired(false);
+      }
+      if (estado.tipo === 'vencido') setHoldExpired(true);
+    };
+    const alVolver = () => {
+      if (document.visibilityState === 'visible') void preguntar();
+    };
+    void preguntar();
+    document.addEventListener('visibilitychange', alVolver);
+    return () => {
+      vigente = false;
+      document.removeEventListener('visibilitychange', alVolver);
+    };
+  }, [idsApartados, loading]);
+
   // Regresar con «atrás» desde la pasarela puede devolver esta página tal como quedó (cobrando, con el candado puesto):
   // al volver, el comprador puede intentar de nuevo.
   useEffect(() => {
@@ -576,6 +611,7 @@ function CheckoutForm() {
   }
 
   function handleHoldExpired() {
+    apartadoRechazado.current = true;
     setHoldExpired(true);
     // Sin lugares apartados ninguna llave de este pago puede volver a servir.
     clearCheckoutAttempt();
