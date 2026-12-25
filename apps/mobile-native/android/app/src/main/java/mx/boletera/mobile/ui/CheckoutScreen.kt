@@ -130,13 +130,16 @@ fun CheckoutScreen(
     onSeguirExplorando: (() -> Unit)? = null,
     /** La persona escribió o cambió algo: sigue en el pago (renovar el apartado). */
     onActividad: () -> Unit = {},
+    /** Forma de pago y meses que ya se habían elegido: al girar el teléfono se pasa a la otra pantalla de Pago sin perderlos. */
+    metodoInicial: String = "CARD",
+    mesesInicial: Int? = null,
 ) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(defaultName) }
     var email by remember { mutableStateOf(defaultEmail) }
     var phone by remember { mutableStateOf(defaultPhone) }
-    var method by remember { mutableStateOf("CARD") }
-    var installments by remember { mutableIntStateOf(1) }
+    var method by remember { mutableStateOf(metodoInicial) }
+    var installments by remember { mutableIntStateOf(mesesInicial ?: 1) }
     // Un doble toque a «Pagar» no manda dos pedidos: el segundo se ignora aunque el estado de «procesando» aún no llegue.
     var ultimoToque by remember { mutableStateOf<Long?>(null) }
     // Lo escrito con el teclado del sistema no llega como toque: cuenta el campo que cambia.

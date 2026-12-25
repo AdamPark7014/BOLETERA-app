@@ -804,6 +804,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                                 onElegirTipo = vm::elegirTipo,
                                 onRecotizar = vm::recotizar,
                                 onPago = vm::elegirPago,
+                                metodoInicial = chk.metodo,
+                                mesesInicial = chk.meses,
                             )
                         }
                     } else {
@@ -860,6 +862,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             onElegirTipo = vm::elegirTipo,
                             onRecotizar = vm::recotizar,
                             onPago = vm::elegirPago,
+                            metodoInicial = chk.metodo,
+                            mesesInicial = chk.meses,
                             zona = chk.zona,
                             eventoArte = chk.eventoArte,
                         )
