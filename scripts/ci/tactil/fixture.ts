@@ -5,8 +5,9 @@
  * niega a trabajar si DATABASE_URL no apunta a esta máquina. Todo lleva «prueba táctil» en el nombre, salvo lo que la
  * tienda usa como llave para su ficha con vista 3D (nombre del recinto y principio del slug, ver `recintos.ts`).
  *
- * Crea: una organización, el usuario SUPER_ADMIN, una caja (`caja.` + TACTIL_EMAIL, rol TAQUILLA), dos recintos con el mismo plano (3 zonas, 200 butacas), dos eventos
- * con plano (el principal trae arte para la portada) y diez eventos sin plano para que las listas sean largas.
+ * Crea: una organización, el usuario SUPER_ADMIN, una caja (`caja.` + TACTIL_EMAIL, rol TAQUILLA), otra con un turno que
+ * quedó abierto hace tres días (`turno-viejo.` + TACTIL_EMAIL), dos recintos con el mismo plano (3 zonas, 200 butacas),
+ * dos eventos con plano (el principal trae arte para la portada) y diez eventos sin plano para que las listas sean largas.
  *
  * Uso (desde packages/database, con las migraciones aplicadas):
  *   DATABASE_URL=… TACTIL_EMAIL=… TACTIL_PASSWORD=… ART_DIR=… node --import tsx ../../scripts/ci/tactil/fixture.ts
@@ -247,6 +248,48 @@ async function main() {
         role: 'TAQUILLA',
         organizationId: org.id,
         emailVerified: true,
+      },
+    });
+
+    // Caja aparte con un turno que quedó abierto hace tres días: la cabecera debe avisarlo sin encimarse. Se siembra
+    // porque el API abre todo turno con la fecha de hoy, y en cuenta propia para que ninguna otra prueba la cambie.
+    const cajaAtrasada = await prisma.user.create({
+      data: {
+        email: `turno-viejo.${correo}`,
+        firstName: 'Caja',
+        lastName: 'con turno atrasado',
+        password: await bcrypt.hash(clave, 10),
+        role: 'TAQUILLA',
+        organizationId: org.id,
+        emailVerified: true,
+      },
+    });
+    // El mostrador que la taquilla elige al entrar (`ensurePosSession`): el turno sembrado tiene que colgar de él.
+    const mostrador = await prisma.posTerminal.create({
+      data: {
+        organizationId: org.id,
+        name: 'Caja 1',
+        locationName: 'Mostrador principal',
+        status: 'READY',
+      },
+    });
+    const hace3dias = new Date(Date.now() - 3 * 86_400_000);
+    const turno = await prisma.posCashierSession.create({
+      data: {
+        terminalId: mostrador.id,
+        cashierId: cajaAtrasada.id,
+        status: 'ACTIVE',
+        startedAt: hace3dias,
+        metadata: { openingCash: 500, transactionCount: 0 },
+      },
+    });
+    await prisma.cashierShift.create({
+      data: {
+        userId: cajaAtrasada.id,
+        organizationId: org.id,
+        openedAt: hace3dias,
+        openingCash: 500,
+        metadata: { posSessionId: turno.id, terminalId: mostrador.id },
       },
     });
 

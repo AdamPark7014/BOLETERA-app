@@ -3,15 +3,18 @@
  * doble toque no cobra), se cobra una sola vez, «Imprimir» queda a la vista, la cabecera no se encima con «Turno de
  * otro día» y el menú de la caja está en orden. Fallas vistas en iPad y teléfono el 25-12-2026.
  *
- * Cuenta: la caja de la fixture (`caja.` + TACTIL_EMAIL). En local se puede usar otra con TACTIL_CAJA_CORREO,
+ * Cuentas de la fixture: cobra `caja.` + TACTIL_EMAIL; la cabecera se mira con `turno-viejo.` + TACTIL_EMAIL, que trae
+ * sembrado un turno de hace tres días. En local: TACTIL_CAJA_CORREO (con un turno abierto de otro día),
  * TACTIL_CAJA_CLAVE y TACTIL_EVENTO_CAJA (slug).
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { esperarHidratado } from './comprobaciones';
 import { API_URL, EXIGIR, TAQUILLA_URL } from './entorno';
 
-const CORREO =
-  process.env.TACTIL_CAJA_CORREO || `caja.${process.env.TACTIL_EMAIL ?? ''}`.toLowerCase();
+const cuentaDe = (prefijo: string) =>
+  process.env.TACTIL_CAJA_CORREO || `${prefijo}.${process.env.TACTIL_EMAIL ?? ''}`.toLowerCase();
+const CORREO = cuentaDe('caja');
+const CORREO_TURNO_VIEJO = cuentaDe('turno-viejo');
 const CLAVE = process.env.TACTIL_CAJA_CLAVE || process.env.TACTIL_PASSWORD || '';
 const SLUG = process.env.TACTIL_EVENTO_CAJA || 'evento-de-prueba-tactil';
 
@@ -25,11 +28,11 @@ test.beforeAll(async ({ request }) => {
   eventId = ((await evento!.json()) as { id: string }).id;
 });
 
-async function entrar(page: Page) {
+async function entrar(page: Page, correo = CORREO) {
   await page.goto(`${TAQUILLA_URL}/login`);
   // Lo escrito antes de que React tome el formulario se pierde.
   await esperarHidratado(page.locator('button[type="submit"]').first());
-  await page.locator('input[type="email"]').fill(CORREO);
+  await page.locator('input[type="email"]').fill(correo);
   await page.locator('input[type="password"]').fill(CLAVE);
   const fondo = page.locator('input[inputmode="decimal"], input[type="number"]').first();
   if (await fondo.count()) await fondo.fill('500');
@@ -147,13 +150,7 @@ test('doble toque en «Cobrar» no cobra; se confirma en otro lugar, una sola ve
 test('cabecera sin encimes con «Turno de otro día» y menú de la caja en orden', async ({
   page,
 }) => {
-  await page.route('**/taquilla/session/summary**', async (route) => {
-    const respuesta = await route.fetch();
-    const datos = await respuesta.json();
-    datos.startTime = new Date(Date.now() - 3 * 86_400_000).toISOString();
-    await route.fulfill({ response: respuesta, json: datos });
-  });
-  await entrar(page);
+  await entrar(page, CORREO_TURNO_VIEJO);
   await page.goto(`${TAQUILLA_URL}/venta?eventId=${eventId}`);
   await expect(
     page
