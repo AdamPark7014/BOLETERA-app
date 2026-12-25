@@ -126,6 +126,8 @@ final class TaquillaVenderModelo {
     @ObservationIgnored private var porSoltar: [TaquillaApartado] = []
     /// Falso cuando el servidor ya no va a alargar el apartado (tope o API anterior).
     @ObservationIgnored private var renovable = true
+    /// Último toque o campo cambiado en el cobro: sin uso no se renueva el apartado.
+    @ObservationIgnored private var ultimaActividad: Date?
 
     /// T7: el plano de asientos de esta venta (el estado que dibuja el mapa del comprador).
     let plano = TaquillaAsientosModelo()
@@ -1294,12 +1296,17 @@ final class TaquillaVenderModelo {
     func mantenerApartado() async {
         cobroAbierto = true
         ventaCambio = false
+        notarActividad()
         await apartar()
         while !Task.isCancelled && cobrado == nil && cobroAbierto {
             try? await Task.sleep(nanoseconds: 10_000_000_000)
             if Task.isCancelled || cobrado != nil || !cobroAbierto { break }
             await renovarApartadoSiHaceFalta()
         }
+    }
+
+    func notarActividad() {
+        ultimaActividad = Date()
     }
 
     func apartar() async {
@@ -1393,7 +1400,8 @@ final class TaquillaVenderModelo {
     }
 
     private func renovarApartadoSiHaceFalta() async {
-        guard renovable, let actual = apartadoEstado.apartado, TaquillaApartados.debeRenovar(actual) else { return }
+        guard renovable, let actual = apartadoEstado.apartado,
+              TaquillaApartados.tocaRenovar(actual, ultimaActividad: ultimaActividad) else { return }
         // Un cobro en vuelo (o sin confirmar) usa los apartados que ya mandó: no se tocan.
         if cobrando || hayCobroSinConfirmar { return }
         await filaDeApartado.agregar { [weak self] in await self?.renovarEnSuTurno(actual) }.value

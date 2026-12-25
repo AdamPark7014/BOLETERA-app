@@ -278,6 +278,66 @@ enum CompraReloj {
 }
 
 /// Lo que se apartó, para pasarlo de la ficha al pago.
+/// Se renueva solo si la persona sigue activa en el pago: un toque, una tecla o un campo cambiado en los últimos minutos.
+enum ActividadEnElPago {
+    static let reciente: TimeInterval = 3 * 60
+
+    static func sigue(_ ultima: Date?, ahora: Date = Date()) -> Bool {
+        guard let ultima else { return false }
+        return ahora.timeIntervalSince(ultima) <= reciente
+    }
+}
+
+/// Lo que dio pedir renovar (`POST inventory/holds/renew`).
+enum Renovacion: Equatable {
+    case renovado(segundos: Int)
+    case vencido
+    /// Tope, API anterior (404) o ya no es renovable: no se insiste.
+    case noMas
+    case sinRespuesta
+
+    private static let yaNoSeRenueva: Set<String> = ["HOLD_RENEW_LIMIT", "SEAT_PAYING", "HOLD_NOT_YOURS", "HOLD_CONVERTED"]
+
+    static func pedir(_ segundos: () async throws -> Int) async -> Renovacion {
+        do {
+            return .renovado(segundos: try await segundos())
+        } catch {
+            guard let api = error as? ApiError else { return .sinRespuesta }
+            if api.codigoError == "HOLD_EXPIRED" { return .vencido }
+            if api.codigo == 404 || yaNoSeRenueva.contains(api.codigoError ?? "") { return .noMas }
+            return .sinRespuesta
+        }
+    }
+}
+
+/// Con la pantalla de pago abierta y sin uso no se renueva: el reloj corre y los lugares vuelven a la venta. Se pregunta cada
+/// segundo con `tocaPedir`; el servidor pone además un tope total.
+struct VigiaDeRenovacion {
+    /// Con este tiempo o menos en el reloj se pide renovar.
+    static let renovarFaltando: TimeInterval = 2 * 60
+    static let reintento: TimeInterval = 15
+
+    private var actividad: Date?
+    private var proximo: Date = .distantPast
+    private var parado: [String] = []
+
+    mutating func huboActividad(_ ahora: Date = Date()) {
+        actividad = ahora
+    }
+
+    mutating func tocaPedir(_ holdIds: [String], vence: Date, ahora: Date = Date()) -> Bool {
+        let faltan: TimeInterval = vence.timeIntervalSince(ahora)
+        if holdIds == parado || ahora < proximo || faltan <= 0 || faltan > Self.renovarFaltando { return false }
+        if !ActividadEnElPago.sigue(actividad, ahora: ahora) { return false }
+        proximo = ahora.addingTimeInterval(Self.reintento)
+        return true
+    }
+
+    mutating func anotar(_ holdIds: [String], _ resultado: Renovacion) {
+        if resultado == .noMas || resultado == .vencido { parado = holdIds }
+    }
+}
+
 struct CompraApartado: Identifiable, Hashable {
     let evento: EventoCatalogo
     let oferta: Oferta

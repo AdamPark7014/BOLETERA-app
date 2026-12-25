@@ -110,6 +110,66 @@ final class ApartadoDeCompraTests: XCTestCase {
         XCTAssertEqual(hechas.first?.url?.query?.removingPercentEncoding, "ids=h1,h2")
     }
 
+    // MARK: Renovar solo con la persona en el pago
+
+    /// Corre el reloj segundo a segundo hasta que vence, con la persona tocando solo en `toques` (segundos desde el inicio).
+    private func renovacionesPedidas(_ toques: Set<Int>, dura: Int = 15 * 60) -> [Int] {
+        var vigia = VigiaDeRenovacion()
+        let inicio = Date(timeIntervalSince1970: 1_798_000_000)
+        let vence = inicio.addingTimeInterval(Double(dura))
+        var pedidas: [Int] = []
+        for t in 0...dura {
+            let ahora = inicio.addingTimeInterval(Double(t))
+            if toques.contains(t) { vigia.huboActividad(ahora) }
+            if vigia.tocaPedir(["h1"], vence: vence, ahora: ahora) { pedidas.append(t) }
+        }
+        return pedidas
+    }
+
+    func testConLaPantallaAbiertaSinUsoNoSeRenuevaYElRelojCorre() {
+        XCTAssertEqual(renovacionesPedidas([]), [])
+        // Llenó sus datos al entrar y se fue: a los 13 minutos ya no cuenta como activa.
+        XCTAssertEqual(renovacionesPedidas([0, 30, 60]), [])
+    }
+
+    func testQuienSigueEnElPagoSeRenuevaAlFaltarDosMinutos() {
+        XCTAssertEqual(renovacionesPedidas([12 * 60]).first, 13 * 60)
+        XCTAssertEqual(renovacionesPedidas([14 * 60]).first, 14 * 60)
+    }
+
+    func testLoQueContestaRenovarYConElTopeNoSeInsiste() async {
+        func falla(_ codigo: Int, _ json: String) -> () async throws -> Int {
+            { throw ApiError.desde(codigo: codigo, cuerpo: Data(json.utf8)) }
+        }
+        let bien = await Renovacion.pedir { 900 }
+        XCTAssertEqual(bien, .renovado(segundos: 900))
+        let vencido = await Renovacion.pedir(falla(409, #"{"code":"HOLD_EXPIRED","message":"x"}"#))
+        XCTAssertEqual(vencido, .vencido)
+        let sinRuta = await Renovacion.pedir(falla(404, #"{"message":"Cannot POST","error":"Not Found"}"#))
+        XCTAssertEqual(sinRuta, .noMas)
+        let tope = await Renovacion.pedir(falla(409, #"{"code":"HOLD_RENEW_LIMIT","message":"x"}"#))
+        XCTAssertEqual(tope, .noMas)
+        let sinSenal = await Renovacion.pedir { throw ApiError.sinConexion }
+        XCTAssertEqual(sinSenal, .sinRespuesta)
+
+        var vigia = VigiaDeRenovacion()
+        let ahora = Date(timeIntervalSince1970: 1_798_000_000)
+        vigia.huboActividad(ahora)
+        XCTAssertTrue(vigia.tocaPedir(["h1"], vence: ahora.addingTimeInterval(60), ahora: ahora))
+        vigia.anotar(["h1"], .noMas)
+        XCTAssertFalse(vigia.tocaPedir(["h1"], vence: ahora.addingTimeInterval(60), ahora: ahora.addingTimeInterval(30)))
+    }
+
+    func testRenovarLlevaLaSesionConLaQueSeAparto() async throws {
+        let api = crearApi()
+        ProtocoloFalso.respuesta = { (peticion: URLRequest) -> (codigo: Int, cuerpo: String) in
+            (201, #"{"holdIds":["h1"],"ttlSeconds":900}"#)
+        }
+        let quedan = try await api.renovarApartado(["h1"], sesion: "v2.apartado")
+        XCTAssertEqual(quedan, 900)
+        XCTAssertEqual(sesiones(peticiones("POST", "/inventory/holds/renew")), ["v2.apartado"])
+    }
+
     // MARK: La misma sesión en toda la compra
 
     func testSinCuentaApartarSoltarYPagarLlevanLaSesionDelApartado() async throws {

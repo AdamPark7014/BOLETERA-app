@@ -83,6 +83,18 @@ final class ApartadoDeVentaTests: XCTestCase {
             TaquillaRespuestaApartado(holdIds: ["h1"], expiraEn: nil, segundos: nil), ahora: ahora))
     }
 
+    func testLaCajaSoloRenuevaSiLaCajeraSigueEnElCobro() {
+        let abierto = apartado.vence.addingTimeInterval(-300)
+        // Sin tocar nada desde que abrió el cobro: al faltar 90 s ya pasaron más de 3 minutos.
+        let alguna: Bool = (0...300).contains { (t: Int) in
+            TaquillaApartados.tocaRenovar(apartado, ahora: abierto.addingTimeInterval(Double(t)), ultimaActividad: abierto)
+        }
+        XCTAssertFalse(alguna)
+        let alFinal = apartado.vence.addingTimeInterval(-80)
+        XCTAssertTrue(TaquillaApartados.tocaRenovar(apartado, ahora: alFinal, ultimaActividad: alFinal.addingTimeInterval(-60)))
+        XCTAssertFalse(TaquillaApartados.tocaRenovar(apartado, ahora: alFinal, ultimaActividad: nil))
+    }
+
     func testLoQueDiceElServidorDecideSiElApartadoSigue() async {
         let vivo = apartado
         let conVida = await ApartadoDeVenta.preguntar { vivo }

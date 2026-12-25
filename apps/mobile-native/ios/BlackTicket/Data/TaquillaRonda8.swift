@@ -221,6 +221,11 @@ enum TaquillaApartados {
         return apartado.segundosRestantes(ahora: ahora) <= renovarFaltando
     }
 
+    /// La caja renueva solo si la cajera sigue en el cobro: con la hoja abierta sin uso, el reloj corre.
+    static func tocaRenovar(_ apartado: TaquillaApartado, ahora: Date = Date(), ultimaActividad: Date?) -> Bool {
+        return debeRenovar(apartado, ahora: ahora) && ActividadEnElPago.sigue(ultimaActividad, ahora: ahora)
+    }
+
     /// «Asientos apartados · 5 min». Los minutos se redondean hacia arriba: «menos de 1 min» cuando falta menos de uno.
     static func etiqueta(segundos: Int) -> String {
         if segundos <= 60 { return "Asientos apartados · menos de 1 min" }

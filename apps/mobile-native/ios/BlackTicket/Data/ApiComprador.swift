@@ -178,6 +178,17 @@ struct ApiComprador {
         }
     }
 
+    /// Alarga el MISMO apartado propio y devuelve los segundos que le quedan. 404 = API anterior sin la ruta.
+    func renovarApartado(_ holdIds: [String], sesion: String?) async throws -> Int {
+        var cabeceras: [String: String] = [:]
+        if let sesion { cabeceras["x-session-id"] = sesion }
+        let datos = try await api.post(
+            "inventory/holds/renew", json: ["holdIds": holdIds], auth: api.tieneSesion, cabeceras: cabeceras
+        )
+        struct Estado: Decodable { let ttlSeconds: Int }
+        return try api.decodificar(Estado.self, de: datos).ttlSeconds
+    }
+
     /// Segundos que le quedan al apartado propio según el servidor, sin alargarlo. 404 = API anterior sin la ruta.
     func segundosDelApartado(_ holdIds: [String], sesion: String?) async throws -> Int {
         var cabeceras: [String: String] = [:]

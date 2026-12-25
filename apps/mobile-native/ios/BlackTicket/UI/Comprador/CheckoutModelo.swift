@@ -53,6 +53,9 @@ final class CheckoutModelo {
     private(set) var vencidoPorServidor = false
     /// El vencimiento vigente del apartado: el que dice el servidor si ya contestó; si no, el de cuando se apartó.
     private(set) var venceEn: String?
+    @ObservationIgnored private var vigia = VigiaDeRenovacion()
+    /// Lo que se rellenó solo con la cuenta no cuenta como actividad de la persona.
+    @ObservationIgnored private var camposSinTocar = ""
 
     // Cotización
     private(set) var cotizacion: CotizacionCarrito?
@@ -173,6 +176,7 @@ final class CheckoutModelo {
         if correo.isEmpty { correo = usuario.email }
         if celular.isEmpty { celular = usuario.phone ?? "" }
         datosDeCuenta = CompraFormulario.completo(nombre: nombre, correo: correo, celular: celular)
+        camposSinTocar = nombre + correo + celular
     }
 
     /// Con qué paga, en una frase: va junto al botón «Pagar».
@@ -184,6 +188,37 @@ final class CheckoutModelo {
 
     /// Cambia cuando el reloj tiene que arrancar otra vez: se descartó la orden o el servidor dijo otro vencimiento.
     var idDeReloj: String { (orden?.publicId ?? "") + "#" + (venceEn ?? "") }
+
+    func notarActividad() {
+        vigia.huboActividad()
+    }
+
+    /// Lo escrito en los datos: al cambiar, la persona sigue en el pago.
+    var campos: String { nombre + correo + celular }
+
+    func camposCambiaron() {
+        if campos != camposSinTocar { notarActividad() }
+    }
+
+    /// Cada segundo con el pago a la vista: renueva el apartado solo si la persona sigue usándolo.
+    func renovarSiSigueEnElPago(api: ApiComprador) async {
+        guard orden == nil, !procesando, !vencidoPorServidor, !apartado.holdIds.isEmpty,
+              let vence = Formato.fecha(venceEn) else { return }
+        let holds: [String] = apartado.holdIds
+        guard vigia.tocaPedir(holds, vence: vence) else { return }
+        let sesion: String? = apartado.sesionInvitado
+        let resultado: Renovacion = await Renovacion.pedir { try await api.renovarApartado(holds, sesion: sesion) }
+        vigia.anotar(holds, resultado)
+        let quedan: Int
+        switch resultado {
+        case .renovado(let segundos): quedan = max(0, segundos)
+        case .vencido: quedan = 0
+        case .noMas, .sinRespuesta: return
+        }
+        guard orden == nil else { return }
+        venceEn = Formato.iso(Date().addingTimeInterval(Double(quedan)))
+        segundos = CompraReloj.segundosRestantes(expiraEn: venceEn)
+    }
 
     /// Pregunta al servidor cuánto le queda al apartado (al abrir el pago y al volver a la app). No lo alarga.
     func confirmarApartado(api: ApiComprador) async {

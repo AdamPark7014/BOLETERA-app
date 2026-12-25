@@ -95,6 +95,9 @@ struct TaquillaCobroHoja: View {
         .task { await modelo.mantenerTotalVerificado() }
         // TQ6-02: se apartan los asientos al abrir el cobro y se renuevan mientras la hoja siga abierta.
         .task { await modelo.mantenerApartado() }
+        // Sin toques ni captura el apartado no se renueva.
+        .background(AnotaToques { modelo.notarActividad() })
+        .onChange(of: recibidoTexto) { modelo.notarActividad() }
         .confirmationDialog(
             "¿Salir con el cobro sin confirmar?",
             isPresented: $confirmarSalida,

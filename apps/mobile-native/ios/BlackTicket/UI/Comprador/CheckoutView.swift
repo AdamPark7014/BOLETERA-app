@@ -56,8 +56,18 @@ struct CheckoutView: View {
             .onAppear { modelo.prellenar(usuario: sesion.usuario) }
             // Con `id`, el reloj arranca otra vez si la orden se descarta (pago fallido) o si el servidor dice otro vencimiento.
             .task(id: modelo.idDeReloj) { await modelo.correrReloj() }
-            // El reloj del apartado es el del servidor: se le pregunta al abrir y al volver a la app.
-            .task(id: escena) { if escena == .active { await modelo.confirmarApartado(api: sesion.comprador) } }
+            // El reloj del apartado es el del servidor: se le pregunta al abrir y al volver a la app, y se renueva solo si la
+            // persona sigue usando el pago.
+            .task(id: escena) {
+                guard escena == .active else { return }
+                await modelo.confirmarApartado(api: sesion.comprador)
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 1_000_000_000)
+                    await modelo.renovarSiSigueEnElPago(api: sesion.comprador)
+                }
+            }
+            .background(AnotaToques { modelo.notarActividad() })
+            .onChange(of: modelo.campos) { modelo.camposCambiaron() }
             // Tipos, cupón, forma de pago y meses: cualquiera que cambie vuelve a pedir el total al servidor.
             .task(id: modelo.idDeCotizacion) { await modelo.cotizar(api: sesion.comprador) }
             .onChange(of: modelo.orden?.publicId) { (_: String?, nuevo: String?) in
