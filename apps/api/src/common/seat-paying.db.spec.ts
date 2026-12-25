@@ -1,6 +1,8 @@
 import { PrismaClient, SalesChannel } from '@prisma/client';
 import { initDefaultProviders } from '@boletera/payments';
 import { AdminService } from '../modules/admin/admin.service';
+import { GuestSessionService } from '../modules/inventory/guest-session.service';
+import { InventoryController } from '../modules/inventory/inventory.controller';
 import { EventManagementService } from '../modules/event-management/event-management.service';
 import { TaquillaPosService } from '../modules/taquilla-pos/taquilla-pos.service';
 import { LayoutManagementService } from '../modules/layout-management/layout-management.service';
@@ -726,6 +728,69 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
       inventory().releaseHold(suyo.id, { userId: 'caja-1', sessionId: 'caja-1', staff: false })
     ).rejects.toMatchObject({ status: 403 });
     expect(await vivos([suyo.id])).toBe(1);
+  });
+
+  it('el personal que ve la sesión de un comprador en línea no le suelta el apartado', async () => {
+    const s = await seed();
+    const invitados = new GuestSessionService();
+    const tienda = new InventoryController(
+      inventory() as never,
+      {} as never,
+      invitados,
+      {} as never,
+      {} as never,
+      {} as never
+    );
+    const comprador = invitados.issue();
+    const suyo = (
+      await inventory().createHold({
+        eventId: s.event.id,
+        seatIds: [s.libre.id],
+        sessionId: comprador.id,
+        channel: SalesChannel.WEB,
+        skipSessionLimit: true,
+      })
+    ).holds[0]!;
+    const promotor = { sub: 'promotor-1', email: 'promotor@prueba.test' };
+
+    // Lo que el personal puede ver es el id pelado, nunca el token firmado que guarda el navegador del comprador.
+    for (const quien of [promotor, undefined]) {
+      await expect(
+        (async () => tienda.release(suyo.id, quien as never, { sessionId: comprador.id }))()
+      ).rejects.toMatchObject({ status: 403 });
+    }
+    // Y por las rutas del personal, ni con motivo escrito.
+    await expect(
+      inventory().releaseHoldsAsStaff([suyo.id], {
+        ...admin(s),
+        staffRole: 'PROMOTER',
+        userId: 'promotor-1',
+      })
+    ).rejects.toMatchObject({ status: 403 });
+    expect(await vivos([suyo.id])).toBe(1);
+
+    await expect(
+      tienda.release(suyo.id, undefined as never, { sessionId: comprador.token })
+    ).resolves.toEqual({ released: true });
+    expect(await vivos([suyo.id])).toBe(0);
+  });
+
+  it('la lista de apartados del personal no trae la sesión de nadie', async () => {
+    const s = await seed();
+    await prisma.seatHold.update({
+      where: { id: s.hold.id },
+      data: { sessionId: 'sesion-de-quien-compra' },
+    });
+    const plano = new LayoutManagementService(prisma as never, {} as never, inventory(), {
+      log: jest.fn(),
+    } as never);
+    const lista = await plano.listHolds(s.event.id, {
+      userId: 'promotor-1',
+      organizationId: s.org.id,
+      role: 'PROMOTER',
+    });
+    expect(lista.holds.map((h) => h.id)).toEqual([s.hold.id]);
+    expect(JSON.stringify(lista)).not.toContain('sesion-de-quien-compra');
   });
 
   const panel = () =>

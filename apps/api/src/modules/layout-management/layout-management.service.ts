@@ -527,7 +527,6 @@ export class LayoutManagementService {
         quantity: true,
         expiresAt: true,
         cashierId: true,
-        sessionId: true,
         seat: { select: { label: true } },
       },
     });

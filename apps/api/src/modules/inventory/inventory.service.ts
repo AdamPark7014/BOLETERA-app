@@ -1785,7 +1785,9 @@ export class InventoryService {
     if (requester.userId && hold.userId && hold.userId === requester.userId) return;
     if (requester.sessionId && hold.sessionId && hold.sessionId === requester.sessionId) return;
     // F1-13b: sin esto `DELETE /inventory/holds/:id` liberaba el hold de cualquiera.
-    throw new ForbiddenException('Hold belongs to another session');
+    throw new ForbiddenException(
+      'Este apartado es de otra persona: solo lo suelta quien lo apartó o administración, con su motivo.'
+    );
   }
 
   // ---------------------------------------------------------------------------

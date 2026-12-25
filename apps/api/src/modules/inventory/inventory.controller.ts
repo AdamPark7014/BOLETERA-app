@@ -406,9 +406,13 @@ export class InventoryController {
     // no la cadena firmada completa: comparar contra la cadena cruda respondía
     // 403 «Hold belongs to another session» a su propio dueño, el comprador no
     // podía soltar asientos y chocaba con el tope de 10 apartados.
+    // `verify` rechaza una firma falsa o vencida; de quién es el apartado lo decide `holderId`, la misma prueba que pide
+    // pagarlo: un id pelado de los que emite el servidor (el que el personal puede llegar a ver) no cuenta.
     const rawSession = body?.sessionId ?? sessionHeader;
     return this.inventory.releaseHold(id, {
-      sessionId: this.guestSession.verify(rawSession)?.id,
+      sessionId: this.guestSession.verify(rawSession)
+        ? this.guestSession.holderId(rawSession)
+        : undefined,
       userId: user?.sub,
       staff: false,
     });
