@@ -388,7 +388,8 @@ export class ResaleService {
         `Resale offer accepted: ${offerId}, ticket transferred to ${offer.buyerEmail}`
       );
 
-      return { resaleOrder, transferTicket };
+      // Responde a quien vende: el código nuevo es solo del comprador.
+      return { resaleOrder, transferTicket: { ...transferTicket, code: null, transferred: true } };
     });
   }
 

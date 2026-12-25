@@ -586,6 +586,8 @@ export class AuthService {
       data: {
         passwordResetToken: hash,
         passwordResetAt: new Date(Date.now() + 60 * 60 * 1000),
+        // Pedir el enlace no es cambiar la cuenta: sin esto, cualquiera que sepa un correo le cerraba la sesión.
+        updatedAt: user.updatedAt,
       },
     });
 

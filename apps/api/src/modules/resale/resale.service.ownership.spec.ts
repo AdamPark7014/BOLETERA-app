@@ -160,6 +160,19 @@ describe('ResaleService · dueño del boleto y del anuncio', () => {
     });
   });
 
+  it('con las ofertas abiertas, quien vende no recibe el código nuevo del boleto', async () => {
+    process.env.RESALE_OFFERS_ENABLED = '1';
+    try {
+      const { service, ticketUpdate } = build();
+      ticketUpdate.mockResolvedValue({ id: 't1', code: 'BLT-NUEVO', offerId: 'o', keyEpoch: 1 });
+      const result = await service.acceptOffer('of1', 'u-duena');
+      expect(JSON.stringify(result)).not.toContain('BLT-NUEVO');
+      expect(result.transferTicket).toMatchObject({ id: 't1', code: null, transferred: true });
+    } finally {
+      delete process.env.RESALE_OFFERS_ENABLED;
+    }
+  });
+
   it('solo el vendedor acepta; aceptar sin cobro está cerrado', async () => {
     const { service, ticketUpdate } = build();
     await expect(service.acceptOffer('of1', 'u-otro')).rejects.toBeInstanceOf(ForbiddenException);

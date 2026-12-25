@@ -101,6 +101,22 @@ describe('Entrar con código al correo', () => {
     expect(mail.send).not.toHaveBeenCalled();
   });
 
+  it('verificar responde igual con un correo sin cuenta que con uno que sí la tiene', async () => {
+    const answers: string[][] = [];
+    for (const exists of [true, false]) {
+      const { service, sentCode } = setup({ exists });
+      await service.requestCode('ana@mail.com');
+      const bad = sentCode() === '000000' ? '111111' : '000000';
+      const seen: string[] = [];
+      for (let i = 0; i < 6; i += 1) {
+        seen.push(await service.verifyCode('ana@mail.com', bad).then(String, (e) => e.message));
+      }
+      answers.push(seen);
+    }
+    expect(answers[0][0]).toMatch(/no coincide/);
+    expect(answers[1]).toEqual(answers[0]);
+  });
+
   it('5 intentos fallidos queman el código', async () => {
     const { service, sentCode } = setup();
     await service.requestCode('ana@mail.com');

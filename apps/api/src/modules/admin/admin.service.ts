@@ -1,6 +1,7 @@
 import { OrderStatus, Prisma, type RefundReason, type SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
+import { escapeLike } from '../../common/email-match';
 import {
   apartadosPagando,
   asientoPagando,
@@ -611,8 +612,8 @@ export class AdminService {
         // prefijo si el operador escribió solo el principio.
         const looksComplete = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(term);
         where.buyerEmail = looksComplete
-          ? { equals: term.toLowerCase(), mode: 'insensitive' }
-          : { startsWith: term.toLowerCase(), mode: 'insensitive' };
+          ? { equals: escapeLike(term.toLowerCase()), mode: 'insensitive' }
+          : { startsWith: escapeLike(term.toLowerCase()), mode: 'insensitive' };
       } else {
         // Texto sin «@»: el operador no dice si es folio, nombre o el principio
         // de un correo, así que se prueban TODAS las lecturas a la vez (OR).
@@ -630,7 +631,9 @@ export class AdminService {
         }
         if (!/\s/.test(term)) {
           // Principio de un correo ("demo", "juan.perez"): indexado.
-          ors.push({ buyerEmail: { startsWith: term.toLowerCase(), mode: 'insensitive' } });
+          ors.push({
+            buyerEmail: { startsWith: escapeLike(term.toLowerCase()), mode: 'insensitive' },
+          });
         }
         // El nombre no tiene índice: sin `?from=` se acota a 90 días, y la
         // ventana vive DENTRO de esta rama para que no recorte la búsqueda por folio.

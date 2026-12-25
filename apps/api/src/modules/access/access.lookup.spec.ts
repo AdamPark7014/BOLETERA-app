@@ -39,4 +39,18 @@ describe('AccessService · buscador de la puerta', () => {
       lastScan: { action: 'EXIT', at: at2, gate: 'Puerta 1' },
     });
   });
+
+  it('en el correo, «%» y «_» son letras y no comodines', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const prisma = {
+      event: { findUnique: jest.fn().mockResolvedValue({ organizationId: 'org-a' }) },
+      ticket: { findMany },
+      ticketScan: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new AccessService(prisma as never, {} as never);
+    await service.searchTickets('ev', 'a_%@', { organizationId: 'org-a', role: 'SCANNER' });
+    expect(findMany.mock.calls[0][0].where.OR).toContainEqual({
+      buyerEmail: { contains: 'a\\_\\%@', mode: 'insensitive' },
+    });
+  });
 });

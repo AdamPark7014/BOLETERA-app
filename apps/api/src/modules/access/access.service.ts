@@ -36,6 +36,7 @@ import {
 } from './access.flow';
 import { SCAN_REASON_ENTRY_UNDONE, UNDO_ENTRY_WINDOW_MS, readAccessConfig } from './access.ops';
 import { assertNotSample, isSample, sampleRefusal } from '../../common/sample-event';
+import { escapeLike } from '../../common/email-match';
 
 /** Identidad del solicitante. Siempre sale del JWT, nunca del cuerpo (F2-14). */
 export type Requester = {
@@ -357,7 +358,7 @@ export class AccessService {
           { code: { equals: needle, mode: 'insensitive' } },
           { code: { contains: needle, mode: 'insensitive' } },
           { buyerName: { contains: needle, mode: 'insensitive' } },
-          { buyerEmail: { contains: needle, mode: 'insensitive' } },
+          { buyerEmail: { contains: escapeLike(needle), mode: 'insensitive' } },
         ],
       },
       take: 20,

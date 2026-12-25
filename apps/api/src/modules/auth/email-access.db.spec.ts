@@ -480,6 +480,20 @@ suite('Correo sin verificar: nada se entrega por coincidencia · contra Postgres
     await expect(auth.login(email, `${PASS}-nueva`)).resolves.toBeDefined();
   });
 
+  it('pedir el enlace de la contraseña no le cierra las sesiones a nadie', async () => {
+    const email = at('pide-enlace');
+    const user = await makeUser(email, { updatedAt: new Date(Date.now() - 2 * 3_600_000) });
+    const open = jwt.sign({
+      sub: user.id,
+      email,
+      role: 'CUSTOMER',
+      iat: Math.floor(Date.now() / 1000) - 3600,
+    });
+    expect(await tokenAlive(open)).toBe(true);
+    await auth.forgotPassword(email);
+    expect(await tokenAlive(open)).toBe(true);
+  });
+
   it('a quien se le quitó la contraseña al verificar puede poner otra con «Olvidé la contraseña»', async () => {
     const email = at('sin-clave');
     const session = await register(email);

@@ -153,6 +153,16 @@ describe('AdminService.listOrders: filtros de la app', () => {
       });
     });
 
+    it('en el correo, «%» y «_» son letras y no comodines', async () => {
+      await servicio.listOrders('org1', { search: 'a%@' });
+      expect(whereUsado().buyerEmail).toEqual({ startsWith: 'a\\%@', mode: 'insensitive' });
+      findMany.mockClear();
+      await servicio.listOrders('org1', { search: 'ana_lopez' });
+      expect(ors()).toContainEqual({
+        buyerEmail: { startsWith: 'ana\\_lopez', mode: 'insensitive' },
+      });
+    });
+
     it('la ventana de 90 días vive solo en la rama del nombre (no recorta el folio)', async () => {
       const r = await servicio.listOrders('org1', { search: 'demo' });
       const ventana = sqlNombre()[1] as Date;

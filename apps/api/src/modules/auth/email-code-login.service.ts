@@ -90,20 +90,23 @@ export class EmailCodeLoginService {
     if ((sent ?? 0) > LOGIN_CODE_HOURLY_LIMIT) return LOGIN_CODE_SENT;
 
     // Las cuentas que apartan compras de invitado no son de nadie: no reciben códigos.
-    if (isGuestHoldingEmail(email)) return LOGIN_CODE_SENT;
-    const user = await this.prisma.user.findFirst({
-      where: { email: emailEquals(email) },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true, email: true, firstName: true, active: true },
-    });
-    if (!user?.active) return LOGIN_CODE_SENT;
+    const user = isGuestHoldingEmail(email)
+      ? null
+      : await this.prisma.user.findFirst({
+          where: { email: emailEquals(email) },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, email: true, firstName: true, active: true },
+        });
 
     const code = newLoginCode();
-    const stored: StoredCode = { h: hashLoginCode(email, code), u: user.id };
+    // Sin cuenta se guarda un código que no abre nada (`u` vacío): si no, al verificar, «venció» contra «no coincide»
+    // diría qué correos tienen cuenta.
+    const stored: StoredCode = { h: hashLoginCode(email, code), u: user?.active ? user.id : '' };
     if (!(await this.redis.setJson(this.codeKey(email), stored, LOGIN_CODE_TTL_S))) {
       this.requireRedis(true);
     }
     await this.redis.del(this.triesKey(email));
+    if (!user?.active) return LOGIN_CODE_SENT;
 
     const rendered = renderEmailDocument(
       loginCodeEmail({ firstName: user.firstName, code, minutes: LOGIN_CODE_TTL_S / 60 })
@@ -161,7 +164,7 @@ export class EmailCodeLoginService {
       await this.redis.del(this.codeKey(email));
       throw new BadRequestException('Demasiados intentos. Pide un código nuevo.');
     }
-    if (!loginCodeMatches(email, code, stored.h)) {
+    if (!loginCodeMatches(email, code, stored.h) || !stored.u) {
       const left = LOGIN_CODE_MAX_ATTEMPTS - (attempts ?? 0);
       if (left <= 0) {
         await this.redis.del(this.codeKey(email));
