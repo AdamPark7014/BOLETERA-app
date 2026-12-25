@@ -586,6 +586,18 @@ export function imagenRecinto(
   return r.image?.trim() ? { imagen: r.image.trim(), tresD: false } : null;
 }
 
+/**
+ * La descripción sin la frase o el renglón que empieza con «Foto:». La tienda «en grande» enseña la captura del plano y
+ * no esa foto, y su crédito completo está en /creditos. Solo se filtra al pintar: los datos no se tocan.
+ */
+export function sinCreditoDeFoto(texto: string | null | undefined): string {
+  return (texto ?? '')
+    .split(/\r?\n/)
+    .map((renglon) => renglon.replace(/(^|[.!?]\s+)Foto:.*$/, '$1').trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
 export function fotoDeArtista(a: { image?: string | null; artwork?: ArteLite | null }): Foto {
   if (tieneArte(a.artwork) && a.artwork.kind !== 'tipografia') {
     return { tipo: 'arte', arte: a.artwork };

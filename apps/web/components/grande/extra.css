@@ -41,6 +41,20 @@ html:has(.btg) body {
   }
 }
 
+/* Una cara muy arriba quedaría bajo el encabezado: la foto se baja lo justo y su borde se funde. Con la cara más abajo
+   `--baja` es 0 y no cambia nada. */
+.btg .hero .slide > .foto {
+  --baja: max(0px, calc(170px - var(--fy-web, 0.5) * 600px));
+  top: var(--baja);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 min(56px, var(--baja)));
+}
+
+@media (max-width: 699px) {
+  .btg .hero .slide > .foto {
+    --baja: max(0px, calc(170px - var(--fy-tel, 0.5) * clamp(640px, 91svh, 1200px)));
+  }
+}
+
 /* Cartel tipográfico: un evento sin foto enseña su nombre, con el matiz del evento. */
 .btg .cartel-t {
   position: absolute;

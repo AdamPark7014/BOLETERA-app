@@ -99,6 +99,8 @@ export function Heroe({ diapositivas }: { diapositivas: Diapositiva[] }) {
                     ? ({
                         '--fp': `${pct(d.focoWeb.x)} ${pct(d.focoWeb.y)}`,
                         '--fp-tel': `${pct(d.focoTel.x)} ${pct(d.focoTel.y)}`,
+                        '--fy-web': d.focoWeb.y,
+                        '--fy-tel': d.focoTel.y,
                       } as Vars)
                     : undefined
                 }

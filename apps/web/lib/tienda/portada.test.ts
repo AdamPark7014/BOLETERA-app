@@ -6,6 +6,7 @@ import {
   diasDeSemana,
   fechasDeGira,
   imagenRecinto,
+  sinCreditoDeFoto,
   turnosDeRecintos,
   mesesEntre,
   preventaDe,
@@ -224,4 +225,16 @@ test('teatro y familia: un espectáculo sale una vez aunque tenga varias sedes',
       ['muestra-e1', 'muestra-e3'],
     ]
   );
+});
+
+test('la descripción del recinto no arrastra el crédito de una foto que no se ve', () => {
+  assert.equal(
+    sinCreditoDeFoto('Recinto ficticio de muestra. Foto: Antiqueight · CC BY-SA 4.0 (ajustada).'),
+    'Recinto ficticio de muestra.'
+  );
+  assert.equal(sinCreditoDeFoto('Sala al aire libre.\r\nFoto: Ana · CC0.'), 'Sala al aire libre.');
+  assert.equal(sinCreditoDeFoto('Foto: Ana · CC0.'), '');
+  const sinCredito = 'Hay un muro para la Foto: llega temprano.';
+  assert.equal(sinCreditoDeFoto(sinCredito), sinCredito);
+  assert.equal(sinCreditoDeFoto(null), '');
 });

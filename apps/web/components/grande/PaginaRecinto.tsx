@@ -8,7 +8,14 @@ import { numero } from '@/lib/inicio/fechas';
 import { recintosContados } from '@/lib/tienda/conteos';
 import { pasadosDe, type PasadoApi } from '@/lib/tienda/paginas';
 import { facetasDeBusqueda, intentar } from '@/lib/tienda/grande-cargar';
-import { hrefCiudad, imagenRecinto, plegar, tarjetaDe, type EventoApi } from '@/lib/tienda/portada';
+import {
+  hrefCiudad,
+  imagenRecinto,
+  plegar,
+  sinCreditoDeFoto,
+  tarjetaDe,
+  type EventoApi,
+} from '@/lib/tienda/portada';
 import { PaginaGrande } from './CabezaGrande';
 import { Ico, type NombreIcono } from './iconos';
 import {
@@ -46,6 +53,7 @@ export type RecintoDetalle = {
 
 export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
   const ahora = new Date();
+  const descripcion = sinCreditoDeFoto(recinto.description);
   const imagen = imagenRecinto({
     ...recinto,
     render: renderRecinto(recinto.name, '')?.ancha ?? null,
@@ -236,10 +244,10 @@ export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
         </Bloque>
       ) : null}
 
-      {recinto.description ? (
+      {descripcion ? (
         <Bloque titulo="Sobre el recinto">
           <div className="l-sobre">
-            <p className="l-entrada">{recinto.description}</p>
+            <p className="l-entrada">{descripcion}</p>
           </div>
         </Bloque>
       ) : null}

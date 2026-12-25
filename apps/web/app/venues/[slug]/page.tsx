@@ -10,6 +10,7 @@ import type { EventHit } from '@/components/EventDiscoveryPanel';
 import { buildHubMetadata } from '@/lib/seo';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import { tiendaGrande } from '@/lib/tienda/interruptor';
+import { sinCreditoDeFoto } from '@/lib/tienda/portada';
 import styles from '../../hub.module.scss';
 import { onePerEvent } from '@/lib/event-dates';
 import { EventCard, type CardEvent } from '@/components/home/EventCard';
@@ -49,10 +50,13 @@ export async function generateMetadata({
     if (!venue?.name) {
       return { title: `Recinto | ${tenant.name}` };
     }
+    const descripcion = (await tiendaGrande())
+      ? sinCreditoDeFoto(venue.description)
+      : venue.description;
     return buildHubMetadata({
       title: venue.name,
       description:
-        venue.description?.slice(0, 155) ||
+        descripcion?.slice(0, 155) ||
         `${venue.name} en ${venue.city}: cartelera y boletos oficiales en ${tenant.name}.`,
       path: `/venues/${slug}`,
       image: venue.image,

@@ -3,6 +3,7 @@
 
 import { headers } from 'next/headers';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import {
   CLAVES,
   consulta,
@@ -303,6 +304,8 @@ export async function Resultados({ filtros: f }: { filtros: Filtros }) {
   const r = await leer<RespuestaBusqueda>(
     `/discovery/search?${consulta({ ...f, vista: undefined }, { limit: POR_PAGINA })}`
   );
+  // Una dirección vieja o escrita a mano puede pedir una página que ya no existe: se va a la última.
+  if (r.pages && Number(f.page) > r.pages) redirect(hrefCon(f, { page: String(r.pages) }));
   const ahora = new Date();
   const puestos = activos(f, r);
   // Sin elegir: filas en el teléfono y cuadrícula en lo demás, como la maqueta.

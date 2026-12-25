@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  aptosParaPortada,
+  aptaParaAnuncio,
   artistasEnGira,
   elegidos,
-  sinCara,
+  fotoDeAnuncio,
   sinRepetir,
 } from './portada-curar.ts';
 
@@ -76,28 +76,22 @@ test('sinRepetir: quita la foto ya usada y completa solo hasta el mínimo', () =
   );
 });
 
-test('la foto grande: solo lo apto y nunca una cara que se reconoce', () => {
-  const con = (slug: string, apta?: boolean, cara?: boolean) => ({
-    slug,
-    artwork: apta === undefined ? {} : { aptaPortada: apta, personaReconocible: cara },
+test('la foto grande y los anuncios: solo «no apta» o una cara reconocible sacan un arte', () => {
+  const arte = (marcas: { aptaPortada?: boolean; personaReconocible?: boolean }) => ({
+    version: 1 as const,
+    id: 'x',
+    eventHue: 38,
+    variants: {},
+    ...marcas,
   });
-  // Sin marcas (el API todavía no las manda) no se filtra nada.
-  assert.equal(aptosParaPortada([con('muestra-a'), con('muestra-b')]), null);
-  const r = aptosParaPortada([
-    con('muestra-a', true),
-    con('muestra-b', false),
-    con('muestra-c', true, true),
-    con('muestra-d'),
-    con('de-un-promotor'),
-  ]);
-  assert.deepEqual(
-    r!.map((e) => e.slug),
-    ['muestra-a', 'de-un-promotor']
-  );
-  const arte = (personaReconocible: boolean) => ({
-    tipo: 'arte' as const,
-    arte: { version: 1 as const, id: 'x', eventHue: 38, variants: {}, personaReconocible },
-  });
-  assert.equal(sinCara(arte(true)).tipo, 'ninguna');
-  assert.equal(sinCara(arte(false)).tipo, 'arte');
+  // Un arte sin llaves (el de un promotor real) no se excluye.
+  assert.equal(aptaParaAnuncio(arte({})), true);
+  assert.equal(aptaParaAnuncio(undefined), true);
+  assert.equal(aptaParaAnuncio(arte({ aptaPortada: true, personaReconocible: false })), true);
+  assert.equal(aptaParaAnuncio(arte({ aptaPortada: false })), false);
+  assert.equal(aptaParaAnuncio(arte({ personaReconocible: true })), false);
+  assert.equal(aptaParaAnuncio(arte({ aptaPortada: true, personaReconocible: true })), false);
+  const sinLlaves = { tipo: 'arte' as const, arte: arte({}) };
+  assert.equal(fotoDeAnuncio(sinLlaves), sinLlaves);
+  assert.equal(fotoDeAnuncio({ tipo: 'arte', arte: arte({ aptaPortada: false }) }).tipo, 'ninguna');
 });

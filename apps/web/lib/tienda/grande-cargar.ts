@@ -26,10 +26,10 @@ import {
   type RespuestaHome,
 } from './portada-armar';
 import {
-  aptosParaPortada,
+  aptaParaAnuncio,
   artistasEnGira,
   elegidos,
-  sinCara,
+  fotoDeAnuncio,
   sinFotosRepetidas,
 } from './portada-curar';
 
@@ -123,20 +123,19 @@ async function fotoGrande(
   ciudad: string | null,
   ahora: Date
 ): Promise<Portada['hero']> {
-  const funciones = async (c: string | null) =>
-    vigentes((await cartelera(c)).eventos, ahora) as EventoApi[];
-  const aqui = await funciones(ciudad);
-  let aptos = aptosParaPortada(aqui);
-  if (aptos === null) {
-    const escogidos = elegidos(aqui, PORTADA_ELEGIDA);
-    return escogidos.length >= 2 ? escogidos.map((e) => destacadaDe(e, ahora)) : p.hero;
-  }
-  // En una ciudad sin foto apta van las aptas de todo el país.
-  if (!aptos.length && ciudad) aptos = aptosParaPortada(await funciones(null)) ?? [];
-  const escogidos = elegidos(aptos, [...PORTADA_ELEGIDA, ...aptos.map((e) => e.slug)]);
-  return escogidos.length
+  const sirven = async (c: string | null) =>
+    (vigentes((await cartelera(c)).eventos, ahora) as EventoApi[]).filter((e) =>
+      aptaParaAnuncio(e.artwork)
+    );
+  let lista = await sirven(ciudad);
+  // En una ciudad sin ninguna que sirva van las de todo el país.
+  if (!lista.length && ciudad) lista = await sirven(null);
+  // Primero las de TIENDA_PORTADA y luego las marcadas como aptas.
+  const marcadas = lista.filter((e) => e.artwork?.aptaPortada === true).map((e) => e.slug);
+  const escogidos = elegidos(lista, [...PORTADA_ELEGIDA, ...marcadas]);
+  return escogidos.length >= (marcadas.length ? 1 : 2)
     ? escogidos.map((e) => destacadaDe(e, ahora))
-    : p.hero.map((h) => ({ ...h, foto: sinCara(h.foto) }));
+    : p.hero.map((h) => ({ ...h, foto: fotoDeAnuncio(h.foto) }));
 }
 
 /** La foto grande elegida y los artistas de verdad (no compañías, circo ni equipos). */
@@ -146,10 +145,8 @@ async function curar(
   ahora: Date,
   facetas: Facetas | null
 ): Promise<Portada> {
-  const marcadas = p.hero.some(
-    (h) => h.foto.tipo === 'arte' && h.foto.arte.aptaPortada !== undefined
-  );
-  const hero = PORTADA_ELEGIDA.length || marcadas ? await fotoGrande(p, ciudad, ahora) : p.hero;
+  const revisar = PORTADA_ELEGIDA.length || p.hero.some((h) => fotoDeAnuncio(h.foto) !== h.foto);
+  const hero = revisar ? await fotoGrande(p, ciudad, ahora) : p.hero;
   // Los artistas no se filtran por ciudad en el API: con ciudad elegida no se enseñan.
   const artistas = ciudad ? null : await intentar<ArtistaPortada[]>('/discovery/artists?limit=200');
   // La portada del API trae solo los 12 recintos con más eventos; con todos hay un plano distinto por tarjeta.
@@ -171,8 +168,8 @@ async function curar(
 
 /** Las fechas de la gira grande: la primera gira que tenga dos o más, preferentemente de un artista. */
 async function conGiraGrande(p: Portada, ahora: Date): Promise<Portada> {
-  // La gira grande es un anuncio: sin caras que se reconozcan.
-  const sirven = p.giras.filter((g) => sinCara(g.foto) === g.foto);
+  // La gira grande es un anuncio.
+  const sirven = p.giras.filter((g) => fotoDeAnuncio(g.foto) === g.foto);
   const candidata = sirven.find((g) => g.artista) ?? sirven[0];
   if (!candidata) return p;
   let funciones: FuncionDeGira[] = [];
