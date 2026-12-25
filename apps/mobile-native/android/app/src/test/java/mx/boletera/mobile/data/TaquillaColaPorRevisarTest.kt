@@ -102,8 +102,8 @@ class TaquillaColaPorRevisarTest {
     fun unaRespuestaIlegible_no_marca_nada_se_reintenta() {
         val r = parseResultadoEnvioCola("<html>portal de la red</html>")
         assertFalse(r.legible)
-        // No es una respuesta del API (un portal de la red): consta que no llegó → error técnico, se reintenta con la misma clave.
-        assertEquals(DestinoDeEnvio.ErrorTecnico, destinoDeEnvio(r, "a", 1L))
+        // Ilegible no prueba que no llegó (un proxy pudo contestar después del cobro): «en proceso» sin confirmar, misma clave.
+        assertTrue(destinoDeEnvio(r, "a", 1L) is DestinoDeEnvio.EnProceso)
     }
 
     @Test

@@ -1600,9 +1600,18 @@ class TaquillaViewModel(
             } catch (e: Throwable) {
                 val err = avisoDe(e, "El servidor no aceptó la venta.")
                 val api = e as? ApiException
+                val fallo = destinoDeFallaDeEnvio(e, System.currentTimeMillis())
                 when {
-                    err.sinSenal || (api != null && (api.code >= 500 || api.code == 429 || api.code == 408)) -> {
+                    // Consta que no llegó (sin conexión, portal): se reintenta con la misma clave cuando haya señal.
+                    fallo == DestinoDeEnvio.ErrorTecnico -> {
                         cola.marcarIntento(v.clientSaleId)
+                        enviandoPendientes = false
+                        refrescarCola()
+                        return false
+                    }
+                    // 5xx, tiempo agotado, corte a medio envío: no se sabe si llegó → «en proceso» sin confirmar, misma clave.
+                    fallo is DestinoDeEnvio.EnProceso -> {
+                        cola.marcarEnProceso(v.clientSaleId, fallo.revision, System.currentTimeMillis())
                         enviandoPendientes = false
                         refrescarCola()
                         return false
@@ -1682,11 +1691,15 @@ class TaquillaViewModel(
             } catch (e: Throwable) {
                 val err = avisoDe(e, "No se pudo enviar la venta. Inténtalo de nuevo.")
                 val api = e as? ApiException
+                val fallo = destinoDeFallaDeEnvio(e, System.currentTimeMillis())
                 when {
-                    err.sinSenal -> {
+                    fallo == DestinoDeEnvio.ErrorTecnico -> {
                         errorPorRevisar = clientSaleId to "Sin señal. La venta sigue guardada: inténtalo otra vez cuando haya señal."
                     }
-                    api == null || api.code >= 500 || api.code == 429 || api.code == 408 || err.tipo == TipoErrorPersonal.SESION_VENCIDA -> {
+                    // Ya con el total confirmado, no se sabe si llegó: «en proceso» con el total nuevo y la misma clave.
+                    fallo is DestinoDeEnvio.EnProceso ->
+                        cola.marcarEnProceso(clientSaleId, fallo.revision, System.currentTimeMillis(), reemplazo = nueva)
+                    err.tipo == TipoErrorPersonal.SESION_VENCIDA -> {
                         errorPorRevisar = clientSaleId to err.mensaje
                     }
                     else -> anotarRechazoHttp(clientSaleId, api?.body, err.mensaje, reemplazo = nueva)
@@ -1737,7 +1750,7 @@ class TaquillaViewModel(
                         }
                     }
                     DestinoDeEnvio.ErrorTecnico -> {
-                        errorPorRevisar = clientSaleId to "No llegó al servidor. Sigue en proceso: se vuelve a enviar sola."
+                        errorPorRevisar = clientSaleId to "No llegó al servidor. Sigue en espera: se vuelve a enviar sola."
                     }
                     is DestinoDeEnvio.EnProceso -> cola.marcarEnProceso(clientSaleId, destino.revision, System.currentTimeMillis())
                     is DestinoDeEnvio.PorRevisar -> cola.marcarPorRevisar(clientSaleId, destino.revision)
@@ -1747,9 +1760,14 @@ class TaquillaViewModel(
             } catch (e: Throwable) {
                 val err = avisoDe(e, "No se pudo enviar la venta. Se vuelve a enviar sola.")
                 val api = e as? ApiException
+                val fallo = destinoDeFallaDeEnvio(e, System.currentTimeMillis())
                 when {
-                    err.sinSenal || api == null || api.code >= 500 || api.code == 429 || api.code == 408 ||
-                        err.tipo == TipoErrorPersonal.SESION_VENCIDA -> errorPorRevisar = clientSaleId to err.mensaje
+                    fallo is DestinoDeEnvio.EnProceso -> {
+                        cola.marcarEnProceso(clientSaleId, fallo.revision, System.currentTimeMillis())
+                        errorPorRevisar = clientSaleId to err.mensaje
+                    }
+                    fallo == DestinoDeEnvio.ErrorTecnico || api == null || err.tipo == TipoErrorPersonal.SESION_VENCIDA ->
+                        errorPorRevisar = clientSaleId to err.mensaje
                     else -> anotarRechazoHttp(clientSaleId, api.body, err.mensaje)
                 }
             } finally {

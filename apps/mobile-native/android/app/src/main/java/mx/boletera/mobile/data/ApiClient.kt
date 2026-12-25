@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import mx.boletera.mobile.BuildConfig
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
@@ -185,6 +186,12 @@ class ApiClient(private val session: SessionStore) {
             }
             sessionId?.takeIf { it.isNotBlank() }?.let { builder.header("x-session-id", it) }
             cliente.newCall(builder.build()).execute().use { res ->
+                // Un portal de red (wifi de hotel o de estadio) redirige a su propia página: la petición nunca llegó a nuestro
+                // servidor. Se avisa como falla sin conexión (code 0) para que nada lo tome por una respuesta del API.
+                val hostPedido = url.toHttpUrlOrNull()?.host
+                if (hostPedido != null && res.request.url.host != hostPedido) {
+                    throw ApiException(0, "La red pide iniciar sesión (portal de wifi): la petición no llegó al servidor.", errorCode = "PORTAL_DE_RED")
+                }
                 val raw = res.body?.string().orEmpty()
                 if (res.code == 503 && reintentar503) {
                     val wait = res.header("Retry-After")?.toIntOrNull()?.coerceAtLeast(1) ?: 2

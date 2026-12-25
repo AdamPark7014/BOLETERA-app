@@ -61,8 +61,60 @@ class TaquillaColaEnProcesoTest {
     }
 
     @Test
-    fun unaRespuestaQueNoEsDelApi_esErrorTecnico() {
-        assertEquals(DestinoDeEnvio.ErrorTecnico, destinoDeEnvio(parseResultadoEnvioCola("<html>portal</html>"), "a", 1L))
+    fun unaRespuestaIlegible_noPruebaQueNoLlego_quedaSinConfirmar() {
+        val d = destinoDeEnvio(parseResultadoEnvioCola("<html>Bad gateway</html>"), "a", 1L) as DestinoDeEnvio.EnProceso
+        assertEquals(CodigosDeCobro.EN_PROCESO, d.revision.codigo)
+        assertTrue(d.revision.mensaje.contains("No sabemos si la venta llegó"))
+    }
+
+    // ───────────── Fallas del envío: solo «no llegó» si consta (coordinador, 25-12) ─────────────
+
+    @Test
+    fun un502oUn504DelProxy_quedanSinConfirmar_conLaMismaClave() {
+        for (codigo in listOf(500, 502, 503, 504, 408)) {
+            val d = destinoDeFallaDeEnvio(ApiException(codigo, "Bad gateway"), 1L)
+            assertTrue("$codigo", d is DestinoDeEnvio.EnProceso)
+        }
+    }
+
+    @Test
+    fun unTiempoDeLecturaAgotado_quedaSinConfirmar() {
+        assertTrue(destinoDeFallaDeEnvio(java.net.SocketTimeoutException("timeout"), 1L) is DestinoDeEnvio.EnProceso)
+        assertTrue(destinoDeFallaDeEnvio(java.net.SocketTimeoutException("Read timed out"), 1L) is DestinoDeEnvio.EnProceso)
+        // Un corte a medio envío (la conexión se cerró después de mandar) tampoco prueba nada.
+        assertTrue(destinoDeFallaDeEnvio(java.io.IOException("unexpected end of stream"), 1L) is DestinoDeEnvio.EnProceso)
+    }
+
+    @Test
+    fun sinConexionOPortal_constaQueNoLlego_esErrorTecnico() {
+        assertEquals(DestinoDeEnvio.ErrorTecnico, destinoDeFallaDeEnvio(java.net.UnknownHostException("api.blackticketapp.com"), 1L))
+        assertEquals(DestinoDeEnvio.ErrorTecnico, destinoDeFallaDeEnvio(java.net.ConnectException("Failed to connect"), 1L))
+        assertEquals(DestinoDeEnvio.ErrorTecnico, destinoDeFallaDeEnvio(java.net.SocketTimeoutException("failed to connect to /1.2.3.4 (port 443) after 8000ms"), 1L))
+        assertEquals(DestinoDeEnvio.ErrorTecnico, destinoDeFallaDeEnvio(javax.net.ssl.SSLHandshakeException("cert"), 1L))
+        // El ApiClient convierte la redirección a otro dominio (portal de wifi) en code 0.
+        assertEquals(DestinoDeEnvio.ErrorTecnico, destinoDeFallaDeEnvio(ApiException(0, "portal", errorCode = "PORTAL_DE_RED"), 1L))
+    }
+
+    @Test
+    fun un429NoSeProceso_yUn4xxEsRechazoDelServidor() {
+        assertEquals(DestinoDeEnvio.ErrorTecnico, destinoDeFallaDeEnvio(ApiException(429, "Muy rápido"), 1L))
+        assertNull(destinoDeFallaDeEnvio(ApiException(400, "Datos inválidos"), 1L))
+        assertNull(destinoDeFallaDeEnvio(ApiException(409, "Conflicto"), 1L))
+    }
+
+    @Test
+    fun sinConfirmar_seQuedaEnLaCola_yNoSeResuelveAMano() {
+        val cola = ColaOffline(AlmacenEnMemoria())
+        cola.agregar(venta("a"))
+        val d = destinoDeFallaDeEnvio(ApiException(504, "Gateway timeout"), 1_000L) as DestinoDeEnvio.EnProceso
+        cola.marcarEnProceso("a", d.revision, 1_000L)
+        val v = cola.todas().single()
+        assertEquals("a", v.clientSaleId)
+        assertTrue(v.enProceso)
+        val fila = filaPorRevisar(v)
+        assertEquals(AccionPorRevisar.REINTENTAR_AHORA, fila.accion)
+        assertFalse(puedeResolverseAMano(fila.conflicto))
+        assertEquals("a", cola.paraEnviar(20_000L).single().clientSaleId)
     }
 
     @Test

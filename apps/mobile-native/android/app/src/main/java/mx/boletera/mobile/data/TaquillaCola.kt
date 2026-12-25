@@ -1,6 +1,11 @@
 package mx.boletera.mobile.data
 
 import android.content.Context
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLHandshakeException
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -479,13 +484,14 @@ private fun FallaDeEnvio.diceQueSigueEnProceso(): Boolean =
 /**
  * Una venta se quita de la cola SOLO si el servidor la contó como subida. Regla de Adam (25-12-2026): si no se sabe qué pasó con la
  * venta queda «por revisar»; «error técnico» (se reintenta sola, sin marcar) solo si consta que no llegó al servidor.
- *  - Respuesta ilegible (no es del API: un portal de red, un proxy): no llegó → error técnico.
+ *  - Respuesta ilegible: no se sabe si llegó (un proxy pudo contestar después de que el API cobró) → «en proceso» sin confirmar,
+ *    con la misma clave. El portal de wifi que redirige a otro dominio ya llega como falla sin conexión (ApiClient).
  *  - `ORDER_PENDING`: el servidor todavía la puede completar → «en proceso» (se reenvía sola, espaciada, con la misma clave).
  *  - Cualquier otra respuesta del API que no es una subida (un rechazo con `code`, una falla sin `code`, solo `errors` de texto o
  *    nada que decir): no consta que no se registró → «por revisar» con su motivo. Ya está cobrada al cliente: nunca se descarta.
  */
 fun destinoDeEnvio(r: ResultadoEnvioCola, clientSaleId: String, ahoraMs: Long): DestinoDeEnvio {
-    if (!r.legible) return DestinoDeEnvio.ErrorTecnico
+    if (!r.legible) return destinoSinConfirmar("la respuesta no se pudo leer", ahoraMs)
     if (r.enviadas >= 1 && r.rechazadas == 0 && r.fallas.isEmpty()) return DestinoDeEnvio.Subida
     val falla = r.fallas.firstOrNull { it.clientSaleId == clientSaleId } ?: r.fallas.firstOrNull()
     if (falla == null) {
@@ -759,3 +765,42 @@ object VentaSinSenal {
 }
 
 data class EstimadoSinSenal(val total: Double, val aproximado: Boolean)
+
+// ───────────── Cuando el envío falla: ¿consta que no llegó? (coordinador, 25-12-2026) ─────────────
+//
+// Que la respuesta no venga de nuestro servidor NO prueba que la venta no llegó: un 502/504 de Cloudflare o del proxy, o un tiempo
+// de lectura agotado, pueden salir después de que la API ya la registró. Solo cuenta como «no llegó» (error técnico, reintento
+// silencioso) si no hubo conexión o fue un portal de wifi. Todo lo demás queda «en proceso» sin confirmar, en «Por revisar», con la
+// misma `clientSaleId`: se reenvía sola y con «Reintentar ahora», nunca se da por resuelta a mano y el servidor no la cobra dos veces.
+
+/** Consta que la venta no llegó al servidor: no hubo conexión (nombre, conexión, plazo de CONECTAR, TLS interceptado) o un portal. */
+fun noLlegoAlServidor(e: Throwable): Boolean = when (e) {
+    // `code == 0`: el ApiClient vio un portal de red (redirección a otro dominio) o una falla antes de mandar nada.
+    is ApiException -> e.code == 0
+    is UnknownHostException, is ConnectException, is NoRouteToHostException, is SSLHandshakeException -> true
+    // OkHttp: «failed to connect to …» / «connect timed out» = nunca se conectó; «timeout» / «Read timed out» = ya se mandó.
+    is SocketTimeoutException -> e.message.orEmpty().contains("connect", ignoreCase = true)
+    else -> false
+}
+
+/** «En proceso» sin confirmar: no se sabe si llegó; se reenvía con la misma clave hasta que el servidor conteste algo claro. */
+fun destinoSinConfirmar(motivo: String, ahoraMs: Long): DestinoDeEnvio.EnProceso = DestinoDeEnvio.EnProceso(
+    RevisionDeVenta(
+        codigo = CodigosDeCobro.EN_PROCESO,
+        mensaje = "No sabemos si la venta llegó al servidor ($motivo). Se vuelve a enviar sola con la misma clave: no se cobra dos veces.",
+        marcadaMs = ahoraMs,
+    ),
+)
+
+/**
+ * El destino de una venta cuyo envío lanzó una excepción. `null` = un rechazo del servidor (4xx con cuerpo) que se trata con
+ * [destinoDeRechazoHttp]. Un 429 es el límite de ritmo: el servidor no la procesó, así que se reintenta como error técnico.
+ */
+fun destinoDeFallaDeEnvio(e: Throwable, ahoraMs: Long): DestinoDeEnvio? = when {
+    noLlegoAlServidor(e) -> DestinoDeEnvio.ErrorTecnico
+    e is ApiException && e.code == 429 -> DestinoDeEnvio.ErrorTecnico
+    e is ApiException && (e.code >= 500 || e.code == 408) -> destinoSinConfirmar("el servidor contestó ${e.code}", ahoraMs)
+    e is ApiException -> null
+    e is SocketTimeoutException -> destinoSinConfirmar("se agotó el tiempo de respuesta", ahoraMs)
+    else -> destinoSinConfirmar("se cortó la conexión a medio envío", ahoraMs)
+}
