@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { eventTimeZone, zoneNote } from '@boletera/shared';
 import { V4Icon } from '@boletera/ui';
-import { WEB_URL } from '@/lib/web-url';
+import { TAQUILLA_URL, WEB_URL } from '@/lib/web-url';
 import { EventoArte, matizDeEvento } from '../../_listas/EventoArte';
 import { entero } from '../../_v5/numeros';
 import { asRecord, formatInZone, formatWhen, readString, statusLabel } from '../_ticket/read';
@@ -75,84 +75,82 @@ export function PortadaEvento({
                 unidad: dias === -1 ? 'día atrás' : 'días atrás',
               };
 
+  // Maqueta «Ficha del evento» (propuesta, 24-12): cabecera clara con la foto, el estado, el título y las tres
+  // acciones; debajo, cuatro cifras en su propia franja.
   return (
-    <section
-      className={s.portada}
-      aria-labelledby="evento-titulo"
-      data-evento=""
-      style={{ ['--v4-ev-h' as string]: matiz }}
-    >
-      <div className={s.portadaFondo} aria-hidden="true">
-        <EventoArte
-          artwork={row.artwork}
-          imagen={readString(row.bannerImage) ?? readString(row.image)}
-          variante="icon"
-          sizes="400px"
-          ancho={256}
-        />
-      </div>
-      <div className={s.portadaVelo} aria-hidden="true" />
-      <div className={s.portadaFoto} aria-hidden="true">
-        <EventoArte
-          artwork={row.artwork}
-          imagen={readString(row.bannerImage) ?? readString(row.image)}
-          variante="web"
-          sizes="(max-width: 720px) 92vw, 440px"
-          ancho={440}
-        />
-      </div>
-
-      <div className={s.portadaTexto}>
-        <div className={s.tituloFila}>
-          <h1
-            id="evento-titulo"
-            className={titulo.length > 40 ? `${s.titulo} ${s.tituloLargo}` : s.titulo}
-          >
-            {titulo}
-          </h1>
+    <>
+      <section
+        className={s.cabClara}
+        aria-labelledby="evento-titulo"
+        data-evento=""
+        style={{ ['--v4-ev-h' as string]: matiz }}
+      >
+        <div className={s.cabFoto} aria-hidden="true">
+          <EventoArte
+            artwork={row.artwork}
+            imagen={readString(row.bannerImage) ?? readString(row.image)}
+            variante="web"
+            sizes="(max-width: 720px) 92vw, 180px"
+            ancho={360}
+          />
+        </div>
+        <div className={s.cabTexto}>
           <span className={s.estado} data-tono={tonoDeEstado(estado)}>
             {statusLabel(row.status)}
           </span>
+          <h1
+            id="evento-titulo"
+            className={titulo.length > 40 ? `${s.cabTitulo} ${s.cabTituloLargo}` : s.cabTitulo}
+          >
+            {titulo}
+          </h1>
+          <ul className={s.cabMeta}>
+            {cuando && cuando !== '—' ? (
+              <li>
+                <V4Icon name="calendar-blank" size={15} />
+                <span>{cuando}</span>
+              </li>
+            ) : null}
+            {lugar ? (
+              <li>
+                <V4Icon name="map-pin" size={15} />
+                <span>{lugar}</span>
+              </li>
+            ) : null}
+            {total > 0 ? (
+              <li>
+                <V4Icon name="users" size={15} />
+                <span>{entero(total)} lugares</span>
+              </li>
+            ) : null}
+          </ul>
+          <FechasPildoras token={token} eventId={eventId} seriesId={seriesId} zona={zona} />
         </div>
-        <ul className={s.meta}>
-          {cuando && cuando !== '—' ? (
-            <li>
-              <V4Icon name="calendar-blank" size={16} />
-              <span>{cuando}</span>
-            </li>
-          ) : null}
-          {lugar ? (
-            <li>
-              <V4Icon name="map-pin" size={16} />
-              <span>{lugar}</span>
-            </li>
-          ) : null}
-          {total > 0 ? (
-            <li>
-              <V4Icon name="users" size={16} />
-              <span>Aforo {entero(total)}</span>
-            </li>
-          ) : null}
-        </ul>
-        <FechasPildoras token={token} eventId={eventId} seriesId={seriesId} zona={zona} />
-        <div className={s.acciones}>
+        <div className={s.cabAcc}>
           {borrador && puedeGestionar ? (
-            <Link href={`/events/${eventId}/edit?seccion=publicar`} className={s.botonOro}>
+            <Link href={`/events/${eventId}/edit?seccion=publicar`} className={s.cabBtnPrim}>
               Publicar
-              <V4Icon name="arrow-right" size={16} />
             </Link>
-          ) : null}
-          {tienda ? (
-            <a href={tienda} target="_blank" rel="noreferrer" className={s.botonCristal}>
-              <V4Icon name="arrow-up-right" size={16} />
-              Ver en la tienda
-            </a>
           ) : null}
           {puedeGestionar ? (
-            <Link href={`/events/${eventId}/edit`} className={s.botonCristal}>
-              <V4Icon name="pencil-simple" size={16} />
+            <Link href={`/events/${eventId}/edit`} className={borrador ? s.cabBtn : s.cabBtnPrim}>
               Editar
             </Link>
+          ) : null}
+          {!borrador ? (
+            <a
+              href={`${TAQUILLA_URL}/venta?eventId=${encodeURIComponent(eventId)}`}
+              target="_blank"
+              rel="noreferrer"
+              className={s.cabBtn}
+            >
+              Vender en taquilla
+            </a>
+          ) : null}
+          {tienda ? (
+            <a href={tienda} target="_blank" rel="noreferrer" className={s.cabBtn}>
+              Ver en la tienda
+            </a>
           ) : null}
           <MenuEvento
             eventId={eventId}
@@ -162,28 +160,28 @@ export function PortadaEvento({
             puedeInventario={puedeInventario}
           />
         </div>
-      </div>
+      </section>
 
-      <dl className={s.cifras} aria-label="Cifras del evento">
-        <div className={s.cifraVendidos}>
-          <dt>Vendidos</dt>
+      <dl className={s.cabCifras} aria-label="Cifras del evento">
+        <div>
+          <dt>Ocupados</dt>
           <dd>
             <b>{entero(vendidos)}</b>
             {total > 0 ? <small> de {entero(total)}</small> : null}
-            <span
-              className={s.pista}
-              role="progressbar"
-              aria-label="Boletos vendidos"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(pct)}
-            >
-              <i style={{ width: `${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%` }} />
-            </span>
           </dd>
+          <span
+            className={s.cabPista}
+            role="progressbar"
+            aria-label="Lugares ocupados"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(pct)}
+          >
+            <i style={{ width: `${Math.max(pct > 0 ? 2 : 0, Math.min(100, pct))}%` }} />
+          </span>
         </div>
         <div>
-          <dt>Ingresos</dt>
+          <dt>Cobrado</dt>
           <dd>
             <b>{ingresos == null ? 'Sin dato' : dinero(ingresos)}</b>
           </dd>
@@ -202,6 +200,6 @@ export function PortadaEvento({
           </dd>
         </div>
       </dl>
-    </section>
+    </>
   );
 }

@@ -6,18 +6,18 @@ import { eventTimeZone, zoneMismatch } from '@boletera/shared';
 import { V4Icon, V4Skeleton } from '@boletera/ui';
 import type { EventHub } from '@/lib/platform-api';
 import { hasCapability } from '@/lib/permissions';
-import { useMetricsTimeseries } from '@/lib/queries/metrics';
 import { matizDeEvento } from '../../_listas/EventoArte';
+import { MapaOcupacion } from '../../_v5/MapaOcupacion';
 import { PanelOcupacion } from '../../_v5/PanelOcupacion';
 import { entero } from '../../_v5/numeros';
 import { useEventoVivo } from '../../_v5/useEventoVivo';
 import { asRecord, readNumber, readString } from '../_ticket/read';
-import { colorCapa, GraficaAcumulada } from './GraficaAcumulada';
+import { colorCapa } from './GraficaAcumulada';
 import { LoQueSigue } from './LoQueSigue';
-import { FichaEvento, PorCanal, VentasRecientes } from './OtrosEvento';
+import { VentasRecientes } from './OtrosEvento';
 import { PestanasEvento } from './PestanasEvento';
 import { PortadaEvento } from './PortadaEvento';
-import { useVentaPorZona, type CapaVenta } from './useVentaPorZona';
+import { useVentaPorZona } from './useVentaPorZona';
 import { useMovil } from './util';
 import { ZonasEvento } from './ZonasEvento';
 import s from './resumen.module.scss';
@@ -38,59 +38,6 @@ function useAhora(): number | null {
     return () => window.clearInterval(id);
   }, []);
   return ahora;
-}
-
-const MES = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-
-/** Si la matriz de ventas no se pudo leer, la curva sale de la serie diaria de boletos (una sola capa). */
-function SerieTotal({
-  eventId,
-  capacidad,
-  matiz,
-  desde,
-}: {
-  eventId: string;
-  capacidad: number;
-  matiz: number;
-  desde: string | null;
-}) {
-  const rango = useMemo(() => {
-    const hasta = new Date();
-    const piso = new Date(hasta.getTime() - 90 * 86_400_000);
-    const creado = desde ? new Date(desde) : null;
-    const ini = creado && !Number.isNaN(creado.getTime()) && creado > piso ? creado : piso;
-    return { from: ini.toISOString(), to: hasta.toISOString() };
-  }, [desde]);
-  const q = useMetricsTimeseries({
-    eventId,
-    metric: 'tickets',
-    granularity: 'day',
-    from: rango.from,
-    to: rango.to,
-  });
-  const puntos = q.data?.series[0]?.points ?? [];
-  const serie = useMemo(() => {
-    let acc = 0;
-    const dias = puntos.map((p) => String(p.bucket).slice(0, 10));
-    const acumulado = puntos.map((p) => (acc += p.value));
-    const capa: CapaVenta = { id: 'total', nombre: 'Boletos', acumulado, total: acc };
-    return { dias, capas: [capa] };
-  }, [puntos]);
-  if (q.isPending) return <V4Skeleton height={300} radius={14} />;
-  if (q.error)
-    return (
-      <p className={s.vacio}>No se pudo leer la venta por día. Intenta de nuevo en un momento.</p>
-    );
-  if (serie.dias.length < 2) return <p className={s.vacio}>Aún no hay venta acumulada por día.</p>;
-  return (
-    <GraficaAcumulada
-      dias={serie.dias}
-      capas={serie.capas}
-      capacidad={capacidad}
-      matiz={matiz}
-      descripcion={`Boletos vendidos acumulados: ${entero(serie.capas[0]!.total)}`}
-    />
-  );
 }
 
 /** Resumen del evento en el lenguaje v5: portada con cifras, venta acumulada, plano de ocupación, zonas y lo que sigue. */
@@ -143,12 +90,6 @@ export function ResumenV5({ event, hub, eventId, token, role }: Props) {
     return m;
   }, [venta.capas, matiz]);
 
-  const primerDia = venta.dias[1] ?? venta.dias[0] ?? null;
-  const subtitulo =
-    venta.estado === 'listo' && venta.capas.length > 0 && primerDia
-      ? `${entero(venta.total)} boletos desde el ${MES.format(new Date(`${primerDia}T00:00:00Z`))} · cada capa es una zona`
-      : 'Boletos vendidos por día, acumulado';
-
   return (
     <div className={s.pagina}>
       <nav className={s.ruta} aria-label="Ruta">
@@ -186,75 +127,6 @@ export function ResumenV5({ event, hub, eventId, token, role }: Props) {
 
       <PestanasEvento eventId={eventId} role={role} />
 
-      <div className={s.dosCol}>
-        <section className={`${s.tarjeta} ${s.tarjetaFlex}`} aria-labelledby="venta-titulo">
-          <header className={s.tarjetaCabeza}>
-            <div>
-              <h2 id="venta-titulo">Venta acumulada</h2>
-              <p className={s.sub}>{subtitulo}</p>
-            </div>
-            {total > 0 ? (
-              <span className={s.chipOk}>
-                {pct > 0 && pct < 1 ? '<1' : Math.round(pct)} % del aforo
-              </span>
-            ) : null}
-          </header>
-          {!puedeMetricas ? (
-            <p className={s.vacio}>Sin acceso para tu rol.</p>
-          ) : venta.estado === 'cargando' ? (
-            <V4Skeleton height={300} radius={14} />
-          ) : venta.estado === 'error' ? (
-            <SerieTotal
-              eventId={eventId}
-              capacidad={total}
-              matiz={matiz}
-              desde={readString(row.createdAt)}
-            />
-          ) : venta.capas.length === 0 ? (
-            <p className={s.vacio}>
-              Aún no hay ventas de este evento. La curva aparece con la primera.
-            </p>
-          ) : (
-            <GraficaAcumulada
-              dias={venta.dias}
-              capas={venta.capas}
-              capacidad={total}
-              matiz={matiz}
-              descripcion={`Boletos vendidos acumulados por zona: ${entero(venta.total)}${total ? ` de un aforo de ${entero(total)}` : ''}.`}
-            />
-          )}
-        </section>
-
-        <section
-          className={s.mapa}
-          aria-labelledby="mapa-titulo"
-          data-evento=""
-          style={{ ['--v4-ev-h' as string]: matiz }}
-        >
-          <header className={s.mapaCabeza}>
-            <div>
-              <h2 id="mapa-titulo">Mapa de ocupación</h2>
-              <p>
-                {entero(vendidos)} de {entero(total)} {vivo.mapa ? 'asientos' : 'boletos'}
-              </p>
-            </div>
-            {puedeInventario ? (
-              <Link href={`/events/${eventId}?seccion=apartados`} className={s.enlaceClaro}>
-                {vivo.mapa ? 'Plano' : 'Inventario'}
-                <V4Icon name="arrow-right" size={15} />
-              </Link>
-            ) : null}
-          </header>
-          {vivo.estado === 'error' ? (
-            <p className={s.mapaError} role="alert">
-              No se pudo leer el inventario. Vuelve a intentarlo en un momento.
-            </p>
-          ) : (
-            <PanelOcupacion vivo={vivo} matiz={matiz} sinEncabezado maxZonas={movil ? 2 : 4} />
-          )}
-        </section>
-      </div>
-
       <div className={s.dosColInv}>
         {vivo.estado === 'cargando' ? (
           <section className={s.tarjeta} aria-busy="true" aria-label="Cargando zonas">
@@ -274,19 +146,66 @@ export function ResumenV5({ event, hub, eventId, token, role }: Props) {
         />
       </div>
 
-      <div className={s.tresCol}>
-        <PorCanal hub={hub} />
+      <div className={`${s.dosColInv} ${s.filaPlano}`}>
+        <section className={`${s.tarjeta} ${s.tarjetaFlex}`} aria-labelledby="plano-titulo">
+          <header className={s.tarjetaCabeza}>
+            <div>
+              <h2 id="plano-titulo">{vivo.mapa ? 'Plano' : 'Ocupación'}</h2>
+              <p className={s.sub}>
+                {entero(vendidos)} de {entero(total)} {vivo.mapa ? 'lugares ocupados' : 'boletos'}
+                {pct > 0 ? ` · ${pct < 1 ? '<1' : Math.round(pct)} %` : ''}
+              </p>
+            </div>
+            {puedeInventario ? (
+              <Link href={`/events/${eventId}?seccion=apartados`} className={s.enlaceOro}>
+                {vivo.mapa ? 'Abrir plano' : 'Inventario'} <span aria-hidden="true">›</span>
+              </Link>
+            ) : null}
+          </header>
+          {vivo.estado === 'error' ? (
+            <p className={s.mapaError} role="alert">
+              No se pudo leer el inventario. Vuelve a intentarlo en un momento.
+            </p>
+          ) : vivo.mapa ? (
+            <div className={s.planoCaja}>
+              <MapaOcupacion
+                mapa={vivo.mapa}
+                estados={vivo.estados}
+                matiz={matiz}
+                altoMax={movil ? 260 : 420}
+                descripcion={`Plano de ${titulo}: ${entero(vendidos)} de ${entero(total)} lugares ocupados.`}
+              />
+            </div>
+          ) : vivo.estado === 'cargando' ? (
+            <V4Skeleton height={300} radius={14} />
+          ) : (
+            <div className={s.planoCaja} data-evento="" style={{ ['--v4-ev-h' as string]: matiz }}>
+              <PanelOcupacion vivo={vivo} matiz={matiz} sinEncabezado maxZonas={4} />
+            </div>
+          )}
+          {vivo.mapa ? (
+            <p className={s.planoLeyenda}>
+              <span>
+                <i data-l="libre" aria-hidden="true" />
+                Libre
+              </span>
+              <span>
+                <i data-l="vendido" aria-hidden="true" />
+                Ocupado
+              </span>
+            </p>
+          ) : null}
+        </section>
         {puedeOrdenes ? (
           <VentasRecientes eventId={eventId} zona={zona} />
         ) : (
           <section className={s.tarjeta}>
             <header className={s.tarjetaCabeza}>
-              <h2>Ventas recientes</h2>
+              <h2>Últimas órdenes</h2>
             </header>
             <p className={s.vacio}>Sin acceso para tu rol.</p>
           </section>
         )}
-        <FichaEvento row={row} zona={zona} />
       </div>
     </div>
   );

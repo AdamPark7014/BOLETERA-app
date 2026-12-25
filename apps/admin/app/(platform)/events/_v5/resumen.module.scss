@@ -1376,3 +1376,331 @@
     width: 100%;
   }
 }
+
+// ---------- Cabecera clara (maqueta «Ficha del evento», 24-12) ----------
+.cabClara {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr) auto;
+  gap: 22px;
+  align-items: start;
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line);
+
+  .estado {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    font-size: 12px;
+    color: var(--v4-tx-3);
+    background: var(--v4-sunk);
+    border-color: transparent;
+    &[data-tono='ok'] {
+      color: var(--v4-ok);
+      background: var(--v4-ok-bg);
+      border-color: transparent;
+    }
+    &[data-tono='warn'] {
+      color: var(--v4-warn, #9a5b12);
+      background: var(--v4-warn-bg);
+      border-color: transparent;
+    }
+    &[data-tono='bad'] {
+      color: var(--v4-bad);
+      background: var(--v4-bad-bg);
+      border-color: transparent;
+    }
+  }
+
+  // Fechas hermanas y menú «…» en claro.
+  .fecha,
+  .fechaOn {
+    color: var(--v4-tx);
+    border-color: var(--v4-line);
+    background: var(--v4-card);
+    &:hover {
+      background: var(--v4-sunk);
+    }
+  }
+  .fechaOn {
+    color: var(--v4-card);
+    background: var(--v4-tx);
+    border-color: var(--v4-tx);
+  }
+  .fechas {
+    margin-top: 10px;
+  }
+  .botonIcono {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    color: var(--v4-tx);
+    background: var(--v4-card);
+    border: 1px solid var(--v4-line);
+    backdrop-filter: none;
+    &:hover {
+      background: var(--v4-sunk);
+    }
+  }
+  .menu {
+    left: auto;
+    right: 0;
+  }
+}
+.cabFoto {
+  width: 180px;
+  height: 120px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--v4-sunk);
+  > *,
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+}
+.cabTexto {
+  min-width: 0;
+}
+.cabTitulo {
+  margin: 8px 0 0;
+  font: 760 26px/1.12 var(--v4-f-display);
+  letter-spacing: -0.015em;
+  color: var(--v4-tx);
+  overflow-wrap: anywhere;
+}
+.cabTituloLargo {
+  font-size: 22px;
+}
+.cabMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--v4-tx-3);
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+.cabAcc {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  max-width: 460px;
+}
+.cabBtn,
+.cabBtnPrim {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 16px;
+  border-radius: 10px;
+  font: 600 14px/1 var(--v4-f-text);
+  text-decoration: none;
+  white-space: nowrap;
+  border: 1px solid var(--v4-line);
+  background: var(--v4-card);
+  color: var(--v4-tx);
+  transition:
+    background 0.15s,
+    transform 0.1s;
+  &:hover {
+    background: var(--v4-sunk);
+  }
+  &:active {
+    transform: scale(0.98);
+  }
+}
+.cabBtnPrim {
+  background: var(--v4-tx);
+  border-color: var(--v4-tx);
+  color: var(--v4-card);
+  &:hover {
+    background: var(--v4-tx);
+    opacity: 0.9;
+  }
+}
+.cabCifras {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-radius: 14px;
+  background: var(--v4-card);
+  border: 1px solid var(--v4-line);
+  > div {
+    padding: 14px 16px;
+    min-width: 0;
+  }
+  > div + div {
+    border-left: 1px solid var(--v4-line);
+  }
+  dt {
+    font-size: 12.5px;
+    color: var(--v4-tx-3);
+  }
+  dd {
+    margin: 2px 0 0;
+    color: var(--v4-tx);
+    font-variant-numeric: tabular-nums;
+    b {
+      font: 740 24px/1.2 var(--v4-f-text);
+    }
+    small {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--v4-tx-3);
+    }
+  }
+}
+.cabPista {
+  display: block;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--v4-sunk);
+  overflow: hidden;
+  i {
+    display: block;
+    height: 100%;
+    background: var(--v4-gold);
+  }
+}
+.enlaceOro {
+  font: 550 13px/1 var(--v4-f-text);
+  color: var(--v4-gold-text);
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 6px 0;
+  &:hover {
+    text-decoration: underline;
+  }
+}
+.planoCaja {
+  flex: 1;
+  min-height: 240px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0b0b0d;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  > * {
+    width: 100%;
+  }
+}
+.planoLeyenda {
+  display: flex;
+  gap: 16px;
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--v4-tx-3);
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+  i[data-l='libre'] {
+    border: 1.5px solid #8a8780;
+  }
+  i[data-l='vendido'] {
+    background: var(--v4-gold);
+  }
+}
+
+@media (max-width: 1280px) {
+  .cabClara {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+  .cabFoto {
+    width: 150px;
+    height: 110px;
+  }
+  .cabAcc {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    max-width: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .cabClara {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px;
+  }
+  .cabFoto {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 1;
+  }
+  .cabTitulo {
+    font-size: 22px;
+  }
+  .cabAcc > a {
+    flex: 1 1 auto;
+    justify-content: center;
+    height: 44px;
+  }
+  .cabCifras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    > div:nth-child(3) {
+      border-left: 0;
+    }
+    > div:nth-child(n + 3) {
+      border-top: 1px solid var(--v4-line);
+    }
+    dd b {
+      font-size: 20px;
+    }
+  }
+}
+
+@media (pointer: coarse) {
+  .enlaceOro {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+  }
+}
+
+// La recomendación pone sus botones debajo cuando la tarjeta es angosta (tablet), sin partir el título.
+.sigueLista,
+ul:has(> .sigue) {
+  container-type: inline-size;
+}
+@container (max-width: 420px) {
+  .sigue {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+  .sigueAcciones {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+}
+.planoCaja {
+  max-height: 460px;
+}
+@media (max-width: 1280px) {
+  .filaPlano {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
