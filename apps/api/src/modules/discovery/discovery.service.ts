@@ -11,8 +11,52 @@ import { publicEventPolicies, publicVenue } from './public-event';
 import { EVENT_DATE_MARKS, eventDateMark } from '../../common/event-dates';
 import { buyerTypeAllInPrice, buyerTypeAppliesTo } from '../../common/buyer-types';
 import { liteArtworkOf, publicArtwork } from '../event-art/public-artwork';
+import { isSample } from '../../common/sample-event';
+import { Catalog, CatalogEntry, dayKeyOf, fold } from './catalog';
+import { buildCalendar, CalendarQuery } from './calendar';
+import { buildHome, HOME } from './home';
+import { lowStockOf, freeRatio, presaleOf, saleStateOf, ZoneStock } from './sale-state';
+import { searchCatalog, SearchQuery } from './search';
+import { StaleCache } from './stale-cache';
 
 const CATEGORIES = new Set(Object.values(EventCategory));
+/** Tope de funciones próximas de una tienda en la cartelera en memoria. */
+const CATALOG_MAX_EVENTS = 3000;
+
+const OFFER_CARD_SELECT = {
+  id: true,
+  name: true,
+  zone: true,
+  basePrice: true,
+  remainingQuantity: true,
+  isAvailable: true,
+} satisfies Prisma.OfferSelect;
+
+/** Fases de preventa abiertas o por venir. Ni nombre ni código: solo cuándo. */
+function presaleWindows(now: Date) {
+  return {
+    where: {
+      kind: 'PRESALE' as const,
+      status: { notIn: ['CANCELLED' as const, 'ENDED' as const] },
+      endsAt: { gt: now },
+    },
+    orderBy: { startsAt: 'asc' as const },
+    select: { startsAt: true, endsAt: true },
+  };
+}
+
+/** Lo que necesita una tarjeta de la cartelera. */
+function cardInclude(now: Date) {
+  return {
+    venue: { select: { name: true, city: true, slug: true, latitude: true, longitude: true } },
+    series: { select: { id: true, name: true } },
+    organization: { select: { name: true, slug: true, settings: true } },
+    offers: { where: { isAvailable: true }, select: OFFER_CARD_SELECT },
+    salePhases: presaleWindows(now),
+  } satisfies Prisma.EventInclude;
+}
+
+type CardRow = Prisma.EventGetPayload<{ include: ReturnType<typeof cardInclude> }>;
 
 function markLabel(metadata: unknown): string | null {
   const mark = eventDateMark(metadata);
@@ -38,6 +82,11 @@ type ListParams = {
 
 @Injectable()
 export class DiscoveryService {
+  private readonly catalogs = new StaleCache<Catalog>(
+    CATALOG_TTL_SECONDS * 1000,
+    3 * CATALOG_TTL_SECONDS * 1000
+  );
+
   constructor(
     private prisma: PrismaService,
     private readCache: ReadCacheService,
@@ -115,6 +164,11 @@ export class DiscoveryService {
               { venue: { name: { contains: params.q, mode: 'insensitive' } } },
               { venue: { city: { contains: params.q, mode: 'insensitive' } } },
               { genre: { contains: params.q, mode: 'insensitive' } },
+              {
+                artists: {
+                  some: { artist: { name: { contains: params.q, mode: 'insensitive' } } },
+                },
+              },
             ],
           }
         : {}),
@@ -126,22 +180,7 @@ export class DiscoveryService {
       take: params.when === 'WEEKEND' ? Math.min(take * 3, 120) : take,
       ...(params.cursor ? { skip: 1, cursor: { id: params.cursor } } : {}),
       orderBy: { startsAt: 'asc' },
-      include: {
-        venue: { select: { name: true, city: true, slug: true } },
-        series: { select: { id: true, name: true } },
-        organization: { select: { name: true, slug: true, settings: true } },
-        offers: {
-          where: { isAvailable: true },
-          select: {
-            id: true,
-            name: true,
-            zone: true,
-            basePrice: true,
-            remainingQuantity: true,
-            isAvailable: true,
-          },
-        },
-      },
+      include: cardInclude(new Date()),
     });
 
     if (params.when === 'WEEKEND') {
@@ -153,14 +192,44 @@ export class DiscoveryService {
         .slice(0, take);
     }
 
+    const stock = await this.ticketStock(events.map((e) => e.id));
+    return this.toListItems(events, stock, new Date());
+  }
+
+  /** Boletos de cada función por zona, de un solo conteo para toda la página. */
+  private async ticketStock(eventIds: string[]) {
+    const byEvent = new Map<string, ZoneStock>();
+    if (!eventIds.length) return byEvent;
+    const rows = await this.prisma.ticket.groupBy({
+      by: ['eventId', 'offerId', 'status'],
+      where: { eventId: { in: eventIds } },
+      _count: { _all: true },
+    });
+    for (const row of rows) {
+      const zones: ZoneStock = byEvent.get(row.eventId) ?? new Map();
+      const zone = zones.get(row.offerId) ?? { available: 0, held: 0, total: 0 };
+      zone.total += row._count._all;
+      if (row.status === 'AVAILABLE') zone.available += row._count._all;
+      if (row.status === 'HELD') zone.held += row._count._all;
+      zones.set(row.offerId, zone);
+      byEvent.set(row.eventId, zones);
+    }
+    return byEvent;
+  }
+
+  private async toListItems(events: CardRow[], stock: Map<string, ZoneStock>, now: Date) {
     const datesBySeries = await this.upcomingDates(events.map((e) => e.seriesId));
+    await this.chargeRules?.prime(events);
 
     return Promise.all(
       events.map(async (e) => {
-        const prices = e.offers.map((o) => Number(o.basePrice)).filter((n) => !Number.isNaN(n));
+        const offers = e.offers.filter((o) => o.isAvailable !== false);
+        const prices = offers.map((o) => Number(o.basePrice)).filter((n) => !Number.isNaN(n));
         const minPrice = prices.length ? Math.min(...prices) : 0;
         let rates = ratesFromSettings(e.organization.settings);
         if (this.chargeRules) rates = await this.chargeRules.enrich(rates, e);
+        const zones = stock.get(e.id);
+        const saleState = saleStateOf({ ...e, offers }, zones, now);
         return {
           id: e.id,
           slug: e.slug,
@@ -190,8 +259,8 @@ export class DiscoveryService {
           /** Evento con varias fechas: la cartelera lo muestra una sola vez. */
           series: e.series ? { ...e.series, dateCount: datesBySeries.get(e.series.id) ?? 1 } : null,
           dateMark: markLabel(e.metadata),
-          offerCount: e.offers.length,
-          offers: e.offers.map((o) => ({
+          offerCount: offers.length,
+          offers: offers.map((o) => ({
             id: o.id,
             name: o.name,
             zone: o.zone,
@@ -202,9 +271,143 @@ export class DiscoveryService {
             remainingQuantity: o.remainingQuantity,
             isAvailable: o.isAvailable,
           })),
+          salesStartAt: e.salesStartAt ?? null,
+          saleState,
+          /** Preventa abierta o la siguiente; `null` si no hay. */
+          presale: presaleOf(e.salePhases, now),
+          /** «Últimos lugares» con el conteo real de boletos; `null` si no aplica. */
+          lowStock: lowStockOf(offers, zones, saleState),
+          isSample: isSample(e),
         };
       })
     );
+  }
+
+  /** Portada: cada sección ya con su umbral aplicado. */
+  async home(orgId: string, city?: string) {
+    return buildHome(await this.catalogOf(orgId), { city, now: new Date() });
+  }
+
+  async search(orgId: string, query: SearchQuery) {
+    const { entries } = await this.catalogOf(orgId);
+    return searchCatalog(entries, query, new Date());
+  }
+
+  async calendar(orgId: string, query: CalendarQuery) {
+    const { entries } = await this.catalogOf(orgId);
+    return buildCalendar(entries, query, new Date());
+  }
+
+  private catalogOf(orgId: string): Promise<Catalog> {
+    return this.catalogs.get(orgId, () => this.loadCatalog(orgId));
+  }
+
+  private async loadCatalog(orgId: string): Promise<Catalog> {
+    const now = new Date();
+    const events = await this.prisma.event.findMany({
+      where: { organizationId: orgId, ...this.upcomingPublic() },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: CATALOG_MAX_EVENTS,
+      include: {
+        ...cardInclude(now),
+        // Todas las zonas: lo vendido en una que ya se cerró también cuenta.
+        offers: { select: OFFER_CARD_SELECT },
+        artists: {
+          orderBy: { sortOrder: 'asc' },
+          select: {
+            artist: {
+              select: { slug: true, name: true, image: true, genre: true, artwork: true },
+            },
+          },
+        },
+      },
+    });
+    const ids = events.map((e) => e.id);
+    const [stock, sold, venues3d] = await Promise.all([
+      this.ticketStock(ids),
+      this.ticketsSold(orgId, events, now),
+      this.venuesWithPlan(events.map((e) => e.venueId)),
+    ]);
+    const items = await this.toListItems(events, stock, now);
+
+    const entries: CatalogEntry[] = events.map((e, i) => {
+      const item = items[i];
+      const artists = e.artists.map(({ artist }) => ({
+        ...artist,
+        artwork: liteArtworkOf(artist.artwork),
+      }));
+      return {
+        item,
+        showKey: e.seriesId ?? e.id,
+        dayKey: dayKeyOf(e.startsAt, item.timezone),
+        searchText: fold(
+          [e.title, e.slug, item.venue.name, item.venue.city, e.genre]
+            .concat(artists.map((a) => a.name))
+            .filter(Boolean)
+            .join(' ')
+        ),
+        artists,
+        venueId: e.venueId,
+        sold: sold.get(e.id) ?? 0,
+        freeRatio: freeRatio(
+          e.offers.filter((o) => o.isAvailable !== false),
+          stock.get(e.id)
+        ),
+      };
+    });
+    return { entries, venues3d };
+  }
+
+  /**
+   * Boletos pagados por función en la ventana de «Lo más comprado». La muestra no cuenta (su pago es de
+   * demostración) y las cortesías tampoco (total en cero).
+   */
+  private async ticketsSold(
+    orgId: string,
+    events: { id: string; esMuestra: boolean; offers: { id: string }[] }[],
+    now: Date
+  ) {
+    const eventOfOffer = new Map<string, string>();
+    const real = events.filter((e) => !isSample(e));
+    for (const e of real) for (const o of e.offers) eventOfOffer.set(o.id, e.id);
+    const sold = new Map<string, number>();
+    if (!eventOfOffer.size) return sold;
+    const rows = await this.prisma.orderItem.groupBy({
+      by: ['offerId'],
+      where: {
+        order: {
+          organizationId: orgId,
+          status: 'COMPLETED',
+          totalAmount: { gt: 0 },
+          createdAt: { gte: new Date(now.getTime() - HOME.DEMAND_DAYS * 24 * 60 * 60 * 1000) },
+          eventId: { in: real.map((e) => e.id) },
+        },
+      },
+      _sum: { quantity: true },
+    });
+    for (const row of rows) {
+      const eventId = eventOfOffer.get(row.offerId);
+      if (eventId) sold.set(eventId, (sold.get(eventId) ?? 0) + (row._sum.quantity ?? 0));
+    }
+    return sold;
+  }
+
+  /** Recintos con un plano cargado (el mismo criterio que la vista 3D). */
+  private async venuesWithPlan(venueIds: string[]) {
+    if (!venueIds.length) return [];
+    return this.prisma.venue.findMany({
+      where: { id: { in: [...new Set(venueIds)] }, layouts: { some: { isActive: true } } },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        city: true,
+        image: true,
+        totalCapacity: true,
+        latitude: true,
+        longitude: true,
+      },
+    });
   }
 
   /** Cuántas fechas públicas próximas tiene cada evento con fechas. */
@@ -276,6 +479,7 @@ export class DiscoveryService {
           },
         },
         offers: { where: { isAvailable: true } },
+        salePhases: presaleWindows(new Date()),
         seatMap: { select: { id: true, snapshotData: true } },
         buyerTypes: {
           where: { isActive: true },
@@ -319,6 +523,9 @@ export class DiscoveryService {
       | undefined;
 
     const dates = await this.siblingDates(event.seriesId, orgId);
+    const now = new Date();
+    const zones = (await this.ticketStock([event.id])).get(event.id);
+    const saleState = saleStateOf(event, zones, now);
 
     // Campo por campo: ver `public-event.ts` sobre lo que se filtraba antes.
     return {
@@ -363,6 +570,10 @@ export class DiscoveryService {
       minPriceAllIn: allInPrice(cheapest, rates),
       minPriceBreakdown: priceBreakdown(cheapest, rates),
       dateMark: markLabel(event.metadata),
+      saleState,
+      presale: presaleOf(event.salePhases, now),
+      lowStock: lowStockOf(event.offers, zones, saleState),
+      isSample: isSample(event),
       /** Todas las fechas próximas de este evento, incluida esta; vacío si es fecha única. */
       dates: dates.length > 1 || dates.some((d) => d.id !== event.id) ? dates : [],
       /** Quién se presenta, en el orden del cartel. */
@@ -418,6 +629,13 @@ export class DiscoveryService {
   /** Artistas con fechas públicas próximas, para la lista `/artistas`. */
   async listArtists(orgId: string, limit = 60) {
     const take = Math.min(Math.max(limit, 1), 200);
+    const key = this.readCache.catalogListKey(orgId, `artists:${take}`);
+    return this.readCache.getOrSet(key, CATALOG_TTL_SECONDS, () =>
+      this.listArtistsUncached(orgId, take)
+    );
+  }
+
+  private async listArtistsUncached(orgId: string, take: number) {
     const upcoming: Prisma.EventWhereInput = {
       AND: [
         publicCatalogEventWhere(),
@@ -629,27 +847,29 @@ export class DiscoveryService {
 
   private async facetsUncached(orgId?: string) {
     const events = await this.prisma.event.findMany({
-      where: {
-        AND: [
-          publicCatalogEventWhere(),
-          {
-            status: { in: [EventStatus.SCHEDULED, EventStatus.LIVE] },
-          },
-        ],
-        ...(orgId ? { organizationId: orgId } : {}),
-      },
+      // Solo funciones por venir: nadie pasa las pasadas a `COMPLETED` y se seguían contando.
+      where: { ...this.upcomingPublic(), ...(orgId ? { organizationId: orgId } : {}) },
       select: {
         category: true,
+        genre: true,
         venue: { select: { city: true } },
       },
     });
 
     const cityMap = new Map<string, number>();
     const categoryMap = new Map<string, number>();
+    const genreMap = new Map<string, { category: string; name: string; count: number }>();
     for (const e of events) {
       const city = e.venue?.city?.trim();
       if (city) cityMap.set(city, (cityMap.get(city) ?? 0) + 1);
       if (e.category) categoryMap.set(e.category, (categoryMap.get(e.category) ?? 0) + 1);
+      const name = e.genre?.trim();
+      if (name && e.category) {
+        const key = `${e.category}|${name}`;
+        const genre = genreMap.get(key) ?? { category: e.category, name, count: 0 };
+        genre.count += 1;
+        genreMap.set(key, genre);
+      }
     }
 
     return {
@@ -659,11 +879,24 @@ export class DiscoveryService {
       categories: Array.from(categoryMap.entries())
         .map(([key, count]) => ({ key, count }))
         .sort((a, b) => b.count - a.count),
+      genres: Array.from(genreMap.values()).sort(
+        (a, b) => b.count - a.count || a.name.localeCompare(b.name)
+      ),
     };
   }
 
   async listVenues(params: { orgId?: string; limit?: number; city?: string }) {
     const take = Math.min(Math.max(params.limit ?? 24, 1), 60);
+    const key = this.readCache.catalogListKey(
+      params.orgId ?? 'none',
+      `venues:${take}:${params.city?.toLowerCase() ?? ''}`
+    );
+    return this.readCache.getOrSet(key, CATALOG_TTL_SECONDS, () =>
+      this.listVenuesUncached(params, take)
+    );
+  }
+
+  private async listVenuesUncached(params: { orgId?: string; city?: string }, take: number) {
     const now = new Date();
     const venues = await this.prisma.venue.findMany({
       where: {
@@ -691,6 +924,8 @@ export class DiscoveryService {
         state: true,
         address: true,
         image: true,
+        totalCapacity: true,
+        layouts: { where: { isActive: true }, take: 1, select: { id: true } },
         _count: {
           select: {
             events: {
@@ -718,6 +953,8 @@ export class DiscoveryService {
       address: v.address,
       image: v.image,
       eventCount: v._count.events,
+      totalCapacity: v.totalCapacity,
+      has3d: v.layouts.length > 0,
     }));
   }
 

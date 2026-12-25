@@ -106,6 +106,48 @@ export class ChargeRulesService {
     return rules;
   }
 
+  /**
+   * Deja en caché, con una sola consulta, las reglas de muchos eventos (la cartelera completa); sin esto era
+   * una consulta por evento. Mismo criterio y misma llave que `rulesFor`.
+   */
+  async prime(events: { id: string; organizationId: string }[]): Promise<void> {
+    const now = Date.now();
+    const keyOf = (e: { id: string; organizationId: string }) =>
+      `${e.organizationId ?? '-'}|${e.id}`;
+    const pending = events.filter((e) => {
+      const hit = this.cache.get(keyOf(e));
+      return !hit || now - hit.at >= TTL_MS;
+    });
+    if (pending.length < 2) return;
+    let rows: RuleRow[];
+    try {
+      rows = (await this.prisma.chargeRule.findMany({
+        where: {
+          enabled: true,
+          OR: [
+            { scope: 'PLATFORM' },
+            {
+              scope: 'ORGANIZATION',
+              organizationId: { in: [...new Set(pending.map((e) => e.organizationId))] },
+            },
+            { eventId: { in: pending.map((e) => e.id) } },
+          ],
+        },
+      })) as unknown as RuleRow[];
+    } catch {
+      return; // `rulesFor` lo resuelve evento por evento, como siempre.
+    }
+    for (const event of pending) {
+      const rules = rows.filter(
+        (r) =>
+          r.scope === 'PLATFORM' ||
+          (r.scope === 'ORGANIZATION' && r.organizationId === event.organizationId) ||
+          r.eventId === event.id
+      );
+      this.cache.set(keyOf(event), { at: now, rules: rules.map(ruleFromRow) });
+    }
+  }
+
   async envFor(event: {
     id: string;
     organizationId: string;

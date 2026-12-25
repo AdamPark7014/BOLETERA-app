@@ -153,7 +153,9 @@ function eventRow() {
 
 describe('DiscoveryService.getBySlug · ficha pública', () => {
   const findUnique = jest.fn();
-  const service = new DiscoveryService({ event: { findUnique } } as never, cache);
+  // La ficha cuenta los boletos de la función para el estado de venta.
+  const ticket = { groupBy: jest.fn().mockResolvedValue([]) };
+  const service = new DiscoveryService({ event: { findUnique }, ticket } as never, cache);
 
   beforeEach(() => findUnique.mockReset().mockResolvedValue(eventRow()));
 

@@ -18,6 +18,13 @@ import { pickTenantHost } from '../tenant/tenant-host';
 /** Cartelera y ficha: CDN/edge 30 s frescos, 120 s stale. */
 const PUBLIC_READ_CACHE = 'public, s-maxage=30, stale-while-revalidate=120';
 
+/** Solo parámetros de texto: `?q=a&q=b` llega como arreglo y se ignora. */
+function textParams(query: Record<string, unknown>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(query).filter((e): e is [string, string] => typeof e[1] === 'string')
+  );
+}
+
 @ApiTags('Discovery')
 @Controller('discovery')
 export class DiscoveryController {
@@ -36,6 +43,52 @@ export class DiscoveryController {
       return;
     }
     return body;
+  }
+
+  /** Portada: cada sección ya con su umbral; la que no llega va vacía o `null`. */
+  @Get('home')
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
+  async home(
+    @Headers() headers: Record<string, string>,
+    @Headers('if-none-match') inm: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+    @Query() query: Record<string, unknown>
+  ) {
+    const org = await this.tenant.resolveByHost(pickTenantHost(headers));
+    if (!org) throw new NotFoundException('Tenant not found');
+    const { city } = textParams(query);
+    const body = await this.discovery.home(org.id, city && city !== 'ALL' ? city : undefined);
+    return this.withEtag(res, inm, body);
+  }
+
+  /** Funciones por día: `month=AAAA-MM` o `from`/`to`, con `city` y `category`. */
+  @Get('calendar')
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
+  async calendar(
+    @Headers() headers: Record<string, string>,
+    @Headers('if-none-match') inm: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+    @Query() query: Record<string, unknown>
+  ) {
+    const org = await this.tenant.resolveByHost(pickTenantHost(headers));
+    if (!org) return [];
+    const body = await this.discovery.calendar(org.id, textParams(query));
+    return this.withEtag(res, inm, body);
+  }
+
+  /** Búsqueda con filtros, orden, páginas y conteo por opción. */
+  @Get('search')
+  @Header('Cache-Control', PUBLIC_READ_CACHE)
+  async search(
+    @Headers() headers: Record<string, string>,
+    @Headers('if-none-match') inm: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+    @Query() query: Record<string, unknown>
+  ) {
+    const org = await this.tenant.resolveByHost(pickTenantHost(headers));
+    if (!org) throw new NotFoundException('Tenant not found');
+    const body = await this.discovery.search(org.id, textParams(query));
+    return this.withEtag(res, inm, body);
   }
 
   @Get('suggest')
@@ -61,7 +114,7 @@ export class DiscoveryController {
     @Res({ passthrough: true }) res: Response
   ) {
     const org = await this.tenant.resolveByHost(pickTenantHost(headers));
-    if (!org) return { cities: [], categories: [] };
+    if (!org) return { cities: [], categories: [], genres: [] };
     const body = await this.discovery.facets(org.id);
     return this.withEtag(res, inm, body);
   }
