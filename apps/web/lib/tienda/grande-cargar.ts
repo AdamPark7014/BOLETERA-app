@@ -28,7 +28,7 @@ import {
 import {
   aptaParaAnuncio,
   artistasEnGira,
-  elegidos,
+  fotoGrandeEscogida,
   fotoDeAnuncio,
   sinFotosRepetidas,
 } from './portada-curar';
@@ -130,11 +130,15 @@ async function fotoGrande(
   let lista = await sirven(ciudad);
   // En una ciudad sin ninguna que sirva van las de todo el país.
   if (!lista.length && ciudad) lista = await sirven(null);
-  // Primero las de TIENDA_PORTADA y luego las marcadas como aptas.
-  const marcadas = lista.filter((e) => e.artwork?.aptaPortada === true).map((e) => e.slug);
-  const escogidos = elegidos(lista, [...PORTADA_ELEGIDA, ...marcadas]);
-  return escogidos.length >= (marcadas.length ? 1 : 2)
-    ? escogidos.map((e) => destacadaDe(e, ahora))
+  const escogidos = fotoGrandeEscogida(
+    lista,
+    PORTADA_ELEGIDA,
+    p.hero.map((h) => h.slug)
+  );
+  // Las que ya venían conservan lo que se armó para ellas (su gira y sus fechas).
+  const previas = new Map(p.hero.map((h) => [h.slug, h]));
+  return escogidos.length
+    ? escogidos.map((e) => previas.get(e.slug) ?? destacadaDe(e, ahora))
     : p.hero.map((h) => ({ ...h, foto: fotoDeAnuncio(h.foto) }));
 }
 

@@ -53,11 +53,15 @@ export type RecintoDetalle = {
 
 export async function PaginaRecinto({ recinto }: { recinto: RecintoDetalle }) {
   const ahora = new Date();
-  const descripcion = sinCreditoDeFoto(recinto.description);
   const imagen = imagenRecinto({
     ...recinto,
     render: renderRecinto(recinto.name, '')?.ancha ?? null,
   });
+  // Con la captura del plano no se cita una foto que no sale; si sale la foto del recinto, su crédito se queda.
+  const descripcion =
+    imagen && !imagen.tresD
+      ? (recinto.description?.trim() ?? '')
+      : sinCreditoDeFoto(recinto.description);
   const eventos = onePerEvent(recinto.events).map((e) =>
     tarjetaDe({ ...e, venue: { ...e.venue, name: recinto.name, city: recinto.city } }, ahora)
   );

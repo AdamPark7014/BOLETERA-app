@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { precioCorto } from '@/lib/tienda/precio';
+import { aptoAlFrente } from '@/lib/tienda/portada-curar';
 import { enFinDeSemana, type Portada } from '@/lib/tienda/portada';
 import { unirConPunto } from '@/lib/tienda/separadores';
 import { Foto } from './Foto';
@@ -27,9 +28,9 @@ export function Semana({
   );
   // En «Toda la semana» cada espectáculo sale una vez; sus demás funciones están en el día que toca.
   const vistos = new Set<string>();
-  const [primero, ...resto] = dia
-    ? lista
-    : lista.filter((e) => !vistos.has(e.titulo) && Boolean(vistos.add(e.titulo)));
+  const [primero, ...resto] = aptoAlFrente(
+    dia ? lista : lista.filter((e) => !vistos.has(e.titulo) && Boolean(vistos.add(e.titulo)))
+  );
   const dias = [{ clave: '', etiqueta: 'Toda la semana' }, ...datos.dias];
   const etiqueta = dias.find((d) => d.clave === dia)?.etiqueta ?? '';
 
@@ -110,7 +111,7 @@ export function Semana({
               </div>
               <div className="acciones">
                 <Link className="btn btn-oro btn-gr" href={primero.href} prefetch={false}>
-                  {primero.agotado
+                  {primero.agotado || primero.cerrado
                     ? 'Ver evento'
                     : primero.precio !== null
                       ? `Comprar desde ${precioCorto(primero.precio, primero.moneda)}`

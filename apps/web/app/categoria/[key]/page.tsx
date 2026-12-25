@@ -13,6 +13,7 @@ import { buildItemListJsonLd } from '@/lib/seo/item-list-jsonld';
 import { getSiteOrigin } from '@/lib/site-url';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import { tiendaGrande } from '@/lib/tienda/interruptor';
+import { jsonLdSeguro } from '@/lib/tienda/json-ld';
 
 const CATEGORY_LABEL: Record<string, string> = {
   MUSIC: 'Conciertos',
@@ -84,7 +85,7 @@ export default async function CategoriaPage({ params }: { params: Promise<{ key:
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(jsonLd) }}
       />
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={`${homeStyles.wrap} ${hub.listMain}`}>

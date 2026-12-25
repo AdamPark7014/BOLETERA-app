@@ -2,9 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   aptaParaAnuncio,
+  aptoAlFrente,
   artistasEnGira,
   elegidos,
   fotoDeAnuncio,
+  fotoGrandeEscogida,
   sinRepetir,
 } from './portada-curar.ts';
 
@@ -94,4 +96,38 @@ test('la foto grande y los anuncios: solo «no apta» o una cara reconocible sac
   const sinLlaves = { tipo: 'arte' as const, arte: arte({}) };
   assert.equal(fotoDeAnuncio(sinLlaves), sinLlaves);
   assert.equal(fotoDeAnuncio({ tipo: 'arte', arte: arte({ aptaPortada: false }) }).tipo, 'ninguna');
+});
+
+test('fotoGrandeEscogida: la marcada va primero, las que no traen marcas se quedan y la no apta sale', () => {
+  const con = (slug: string, marcas: object) => ({
+    ...ev(slug, slug, '2027-01-01'),
+    artwork: marcas,
+  });
+  const eventos = [
+    con('uno', {}),
+    con('dos', {}),
+    con('mala', { aptaPortada: false }),
+    con('tres', {}),
+    con('muestra', { aptaPortada: true }),
+  ];
+  const r = fotoGrandeEscogida(eventos, [], ['uno', 'dos', 'mala', 'tres']);
+  assert.deepEqual(
+    r.map((e) => e.slug),
+    ['muestra', 'uno', 'dos', 'tres']
+  );
+});
+
+test('aptoAlFrente: pasa adelante la primera foto que puede ir; si ninguna, cartel de nombre', () => {
+  const foto = (aptaPortada: boolean) => ({
+    tipo: 'arte' as const,
+    arte: { version: 1 as const, id: 'x', eventHue: 38, variants: {}, aptaPortada },
+  });
+  const a = { n: 'a', foto: foto(false) };
+  const b = { n: 'b', foto: foto(true) };
+  assert.deepEqual(
+    aptoAlFrente([a, b]).map((x) => x.n),
+    ['b', 'a']
+  );
+  assert.equal(aptoAlFrente([a])[0]!.foto.tipo, 'ninguna');
+  assert.deepEqual(aptoAlFrente([]), []);
 });

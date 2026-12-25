@@ -42,6 +42,26 @@ type Marcas = { aptaPortada?: boolean; personaReconocible?: boolean };
 export const aptaParaAnuncio = (a: Marcas | null | undefined): boolean =>
   a?.aptaPortada !== false && a?.personaReconocible !== true;
 
+/**
+ * La foto grande cuando hay que rehacerla: primero las de `preferidos`, luego las marcadas como aptas y luego las que ya
+ * venían (`actuales`). Lo que no puede ir sale; un arte sin marcas se queda.
+ */
+export function fotoGrandeEscogida<
+  T extends { slug: string; title: string; startsAt: string; artwork?: Marcas | null },
+>(eventos: T[], preferidos: string[], actuales: string[]): T[] {
+  const aptos = eventos.filter((e) => aptaParaAnuncio(e.artwork));
+  const marcados = aptos.filter((e) => e.artwork?.aptaPortada === true).map((e) => e.slug);
+  return elegidos(aptos, [...preferidos, ...marcados, ...actuales]);
+}
+
+/** Al frente la primera que puede ir en grande; si ninguna puede, la primera va con su cartel de nombre. */
+export function aptoAlFrente<T extends { foto: Foto }>(lista: T[]): T[] {
+  const i = lista.findIndex((x) => fotoDeAnuncio(x.foto) === x.foto);
+  if (i === 0 || !lista.length) return lista;
+  if (i < 0) return [{ ...lista[0]!, foto: fotoDeAnuncio(lista[0]!.foto) }, ...lista.slice(1)];
+  return [lista[i]!, ...lista.slice(0, i), ...lista.slice(i + 1)];
+}
+
 /** La foto para un anuncio: la que no puede ir se cambia por el cartel con el nombre. */
 export const fotoDeAnuncio = (f: Foto): Foto =>
   f.tipo === 'arte' && !aptaParaAnuncio(f.arte) ? { tipo: 'ninguna' } : f;

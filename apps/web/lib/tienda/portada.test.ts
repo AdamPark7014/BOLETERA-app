@@ -234,6 +234,8 @@ test('la descripción del recinto no arrastra el crédito de una foto que no se 
   );
   assert.equal(sinCreditoDeFoto('Sala al aire libre.\r\nFoto: Ana · CC0.'), 'Sala al aire libre.');
   assert.equal(sinCreditoDeFoto('Foto: Ana · CC0.'), '');
+  assert.equal(sinCreditoDeFoto('  Foto: Ana · CC0.'), '');
+  assert.equal(sinCreditoDeFoto('FOTO: Ana · CC0.'), '');
   const sinCredito = 'Hay un muro para la Foto: llega temprano.';
   assert.equal(sinCreditoDeFoto(sinCredito), sinCredito);
   assert.equal(sinCreditoDeFoto(null), '');

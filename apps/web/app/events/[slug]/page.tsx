@@ -20,6 +20,7 @@ import { fetchTenantCurrent } from '@/lib/tenant';
 import type { ArteEvento } from '@/lib/tienda/arte';
 import { tiendaGrande } from '@/lib/tienda/interruptor';
 import { zonaDelEvento } from '@/lib/tienda/zona';
+import { jsonLdSeguro } from '@/lib/tienda/json-ld';
 
 /** Alineado con Cache-Control de discovery (s-maxage=30). */
 export const revalidate = 30;
@@ -203,7 +204,7 @@ export default async function EventPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(jsonLd) }}
       />
       {grande ? <CabezaGrande ciudad={event.venue?.city} /> : <SiteHeader />}
       <AffiliateRefCapture refCode={ref} eventId={event.id} />

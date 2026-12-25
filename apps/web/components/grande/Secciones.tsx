@@ -5,6 +5,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { numero } from '@/lib/inicio/fechas';
 import { precioCorto } from '@/lib/tienda/precio';
+import { aptoAlFrente, fotoDeAnuncio } from '@/lib/tienda/portada-curar';
 import {
   plegar,
   type Artista,
@@ -138,7 +139,8 @@ export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendar
                 </span>
               ) : null}
               <Foto
-                foto={e.foto}
+                // El número uno va en grande, como un anuncio; el orden del ranking no se mueve.
+                foto={i === 0 ? fotoDeAnuncio(e.foto) : e.foto}
                 titulo={e.titulo}
                 hue={e.hue}
                 sizes={
@@ -420,7 +422,7 @@ export function Teatro({ lista }: { lista: Tarjeta[] }) {
 }
 
 export function Familia({ lista }: { lista: Tarjeta[] }) {
-  const [primero, ...resto] = lista;
+  const [primero, ...resto] = aptoAlFrente(lista);
   if (!primero) return null;
   return (
     <section className="sec w" id="familia" aria-labelledby="familia-t">

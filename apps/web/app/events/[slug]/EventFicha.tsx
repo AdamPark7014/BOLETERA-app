@@ -347,8 +347,8 @@ export function EventFicha(p: EventFichaProps) {
   };
   const categoria = unirConPunto([categoryLabel(category), genre]);
   const grande = p.grande ?? null;
-  // Sin correo encendido no se promete ningún aviso.
-  const correoActivo = process.env.NEXT_PUBLIC_AVISOS_DE_VENTA === 'true';
+  // La tienda nueva no promete avisos sin correo encendido; con el interruptor apagado, como siempre.
+  const correoActivo = !grande || process.env.NEXT_PUBLIC_AVISOS_DE_VENTA === 'true';
   // En la tienda nueva un precio redondo se anuncia sin «.00»; con el interruptor apagado, como siempre.
   const precio = grande ? (n: number) => precioCorto(n, p.currency) : priceLabel;
   const datos: DatosFicha = {
@@ -655,7 +655,7 @@ export function EventFicha(p: EventFichaProps) {
                     ? 'La venta de esta función todavía no abre. Puedes dejar tu correo en la lista de espera.'
                     : 'La venta de esta función todavía no abre.'}
               </p>
-              <WaitlistSignup eventId={p.eventId} eventTitle={title} />
+              {correoActivo ? <WaitlistSignup eventId={p.eventId} eventTitle={title} /> : null}
             </section>
           ) : (
             <section

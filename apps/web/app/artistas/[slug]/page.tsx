@@ -18,6 +18,7 @@ import homeStyles from '@/components/home/home.module.scss';
 import { StageArt, TicketState } from '@boletera/ui';
 import hub from '../../hub.module.scss';
 import styles from '../artistas.module.scss';
+import { jsonLdSeguro } from '@/lib/tienda/json-ld';
 
 /** Alineado con Cache-Control de discovery (s-maxage=30). */
 export const revalidate = 30;
@@ -96,7 +97,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
       <>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdSeguro(jsonLd) }}
         />
         <PaginaArtista artista={artist as unknown as ArtistaApi} />
       </>
@@ -107,7 +108,7 @@ export default async function ArtistPage({ params }: { params: Promise<{ slug: s
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(jsonLd) }}
       />
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={hub.page}>

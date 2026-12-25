@@ -13,6 +13,7 @@ import { buildItemListJsonLd } from '@/lib/seo/item-list-jsonld';
 import { getSiteOrigin } from '@/lib/site-url';
 import { fetchTenantCurrent } from '@/lib/tenant';
 import { tiendaGrande } from '@/lib/tienda/interruptor';
+import { jsonLdSeguro } from '@/lib/tienda/json-ld';
 
 export const revalidate = 30;
 
@@ -71,7 +72,7 @@ export default async function CiudadPage({ params }: { params: Promise<{ city: s
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdSeguro(jsonLd) }}
       />
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={`${homeStyles.wrap} ${hub.listMain}`}>

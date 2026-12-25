@@ -47,6 +47,14 @@ type Encontrados = {
 };
 
 /** Las fotos de los eventos a la venta, para citarlas juntas; si la API no responde, quedan en cada ficha. */
+const esMuestra = (slug: string) => slug.startsWith('muestra-');
+
+/** El título de una foto de Wikimedia Commons es el nombre de su archivo. */
+const tituloDe = (url: string) =>
+  decodeURIComponent(url.split('/File:')[1] ?? '')
+    .replace(/_/g, ' ')
+    .replace(/\.[a-z]+$/i, '');
+
 async function fotosDeEventos() {
   const primera = await intentar<Encontrados>('/discovery/search?limit=100&page=1');
   if (!primera) return [];
@@ -55,7 +63,11 @@ async function fotosDeEventos() {
       intentar<Encontrados>(`/discovery/search?limit=100&page=${i + 2}`)
     )
   );
-  return creditosDeEventos([primera, ...resto].flatMap((p) => p?.items ?? []));
+  // Primero los eventos que no son de muestra: si comparten crédito, el renglón queda a su nombre.
+  const eventos = [primera, ...resto].flatMap((p) => p?.items ?? []);
+  return creditosDeEventos(
+    eventos.sort((a, b) => Number(esMuestra(a.slug)) - Number(esMuestra(b.slug)))
+  );
 }
 
 async function fotosDeArtistas() {
@@ -122,10 +134,10 @@ export default async function Page() {
     fotosDeArtistas(),
     leerCreditos(process.env.TIENDA_CREDITOS),
   ]);
-  // Lo que ya va completo en el manifiesto no se repite en las listas cortas del API.
+  // Las fotos de muestra que ya van completas en el manifiesto no se repiten en las listas cortas del API.
   const citados = new Set(obras ? [...obras.eventos, ...obras.recintos].map((o) => o.autor) : []);
   const faltan = (l: CreditoDeEvento[]) =>
-    l.filter((c) => !citados.has(c.credito.split('·')[0]!.trim()));
+    l.filter((c) => !(esMuestra(c.slug) && citados.has(c.credito.split('·')[0]!.trim())));
   const [otrosEventos, otrosArtistas] = [faltan(deEventos), faltan(deArtistas)];
   return (
     <PaginaGrande>
@@ -148,6 +160,7 @@ export default async function Page() {
                 decoding="async"
               />
               <b>{donde}</b>
+              <span>«{tituloDe(foto.url)}»</span>
               <span>
                 <CreditoLibre
                   c={{

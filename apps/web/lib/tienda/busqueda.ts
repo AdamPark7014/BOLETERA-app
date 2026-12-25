@@ -79,8 +79,8 @@ export function leerFiltros(sp: Record<string, string | string[] | undefined>): 
   if (f.to && !existe(f.to)) delete f.to;
   if (f.priceMax && !/^\d{1,7}$/.test(f.priceMax)) delete f.priceMax;
   if (f.page && !/^[1-9]\d{0,3}$/.test(f.page)) delete f.page;
-  if (f.sale && !(f.sale in VENTA)) delete f.sale;
-  if (f.sort && !(f.sort in ORDEN)) delete f.sort;
+  if (f.sale && !Object.hasOwn(VENTA, f.sale)) delete f.sale;
+  if (f.sort && !Object.hasOwn(ORDEN, f.sort)) delete f.sort;
   if (f.vista && !VISTAS.some((v) => v === f.vista)) delete f.vista;
   if (f.category) f.category = f.category.toUpperCase();
   return f;

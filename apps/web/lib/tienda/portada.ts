@@ -593,7 +593,12 @@ export function imagenRecinto(
 export function sinCreditoDeFoto(texto: string | null | undefined): string {
   return (texto ?? '')
     .split(/\r?\n/)
-    .map((renglon) => renglon.replace(/(^|[.!?]\s+)Foto:.*$/, '$1').trim())
+    .map((renglon) =>
+      renglon
+        .replace(/^\s*foto:.*$/i, '')
+        .replace(/([.!?]\s+)Foto:.*$/, '$1')
+        .trim()
+    )
     .filter(Boolean)
     .join('\n');
 }

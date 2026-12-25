@@ -44,9 +44,6 @@ export function WaitlistSignup({
     }
   }
 
-  // La lista de espera avisa por correo: con el correo apagado no se ofrece (la misma llave que «Avísame» de preventa).
-  if (process.env.NEXT_PUBLIC_AVISOS_DE_VENTA !== 'true') return null;
-
   if (done) {
     return (
       <div className={styles.done} role="status">
