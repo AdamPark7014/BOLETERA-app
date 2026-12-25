@@ -1,0 +1,142 @@
+'use client';
+
+import type { ComponentType, CSSProperties, ReactNode } from 'react';
+import { Glifo, type NombreGlifo } from './Glifo';
+import { PLACA_BT } from './marca';
+import type { Tema } from './tema';
+import './sistema.scss';
+
+export type ItemNav = {
+  href: string;
+  texto: string;
+  glifo: NombreGlifo;
+  activo?: boolean;
+};
+
+export type Persona = {
+  iniciales: string;
+  nombre: string;
+  puesto: string;
+  /** A dónde lleva tocar la persona (perfil o Más). */
+  href?: string;
+};
+
+/** La app pasa su `Link` (next/link) para que la navegación no recargue; sin él, un `<a>`. */
+export type Enlace = ComponentType<{
+  href: string;
+  className?: string;
+  'aria-current'?: 'page';
+  children: ReactNode;
+}>;
+
+const Ancla: Enlace = ({ href, children, ...resto }) => (
+  <a href={href} {...resto}>
+    {children}
+  </a>
+);
+
+function enlaces(items: readonly ItemNav[], Link: Enlace, clase?: string) {
+  return items.map((item) => (
+    <Link
+      key={item.href}
+      href={item.href}
+      className={clase}
+      aria-current={item.activo ? 'page' : undefined}
+    >
+      <Glifo nombre={item.glifo} peso={item.activo ? 'fill' : 'regular'} />
+      <span>{item.texto}</span>
+    </Link>
+  ));
+}
+
+/**
+ * Armazón del sistema único: barra inferior en teléfono, riel en tableta, barra lateral desde 1200.
+ * `sinBarra` quita la barra inferior (venta y cobro, que tienen su propio pie).
+ */
+export function Marco({
+  tema,
+  items,
+  persona,
+  Link = Ancla,
+  sinBarra = false,
+  clase,
+  matiz,
+  extraNav,
+  pie,
+  children,
+}: {
+  tema: Tema;
+  items: readonly ItemNav[];
+  persona: Persona;
+  Link?: Enlace;
+  sinBarra?: boolean;
+  clase?: string;
+  /** Matiz (0–359) del arte del evento para la rampa de zonas. */
+  matiz?: number | null;
+  /** Botones extra al pie del riel y la barra lateral (tema, salir…). */
+  extraNav?: ReactNode;
+  /** Lo que va fijo fuera del contenido (barra de cobro, diálogos). */
+  pie?: ReactNode;
+  children: ReactNode;
+}) {
+  const estilo = matiz == null ? undefined : ({ '--ev-h': String(matiz) } as CSSProperties);
+  const yo = (
+    <>
+      <span className="av" aria-hidden="true">
+        {persona.iniciales}
+      </span>
+      <span>
+        <b>{persona.nombre}</b>
+        <span>{persona.puesto}</span>
+      </span>
+    </>
+  );
+  return (
+    <div
+      className={['bts', clase, sinBarra ? 'sin-barra' : ''].filter(Boolean).join(' ')}
+      data-tema={tema}
+      style={estilo}
+    >
+      <nav className="riel marco-nav" aria-label="Navegación">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={PLACA_BT} alt="Black Ticket" width={56} height={40} />
+        {enlaces(items, Link, 'it')}
+        <div className="pie-nav">
+          {extraNav}
+          <span className="av" role="img" aria-label={persona.nombre}>
+            {persona.iniciales}
+          </span>
+        </div>
+      </nav>
+      <nav className="lateral marco-nav" aria-label="Navegación">
+        <div className="marca">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={PLACA_BT} alt="" width={48} height={32} />
+          <b>Black Ticket</b>
+        </div>
+        {enlaces(items, Link, 'it')}
+        <div className="pie-nav">
+          {extraNav}
+          {persona.href ? (
+            <Link href={persona.href} className="yo">
+              {yo}
+            </Link>
+          ) : (
+            <div className="yo">{yo}</div>
+          )}
+        </div>
+      </nav>
+      <main id="contenido-principal" tabIndex={-1}>
+        {children}
+      </main>
+      {pie}
+      {sinBarra ? null : (
+        <div className="tabz">
+          <nav className="tabbar" aria-label="Navegación">
+            {enlaces(items, Link)}
+          </nav>
+        </div>
+      )}
+    </div>
+  );
+}
