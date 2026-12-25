@@ -33,6 +33,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EventManagementService } from './event-management.service';
 import { EventSeriesService, annotateConflicts } from './event-series.service';
 import { inheritPromoterAccess } from './promoter-access-inherit';
+import { SOBRA_POR_CUPO } from '../venue-layout/lugares-en-uso';
 
 const LOCAL_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const MAX_DATES_PER_CALL = 60;
@@ -448,7 +449,7 @@ export class EventDatesService {
       if (changesVenue) {
         // Cambiar de recinto borra el plano de la fecha: lo que alguien bloqueó no se va con él.
         const blocked = await this.prisma.ticket.count({
-          where: { eventId: event.id, status: TicketStatus.BLOCKED },
+          where: { eventId: event.id, status: TicketStatus.BLOCKED, NOT: SOBRA_POR_CUPO },
         });
         if (blocked) {
           throw new ConflictException(
@@ -556,9 +557,16 @@ export class EventDatesService {
         });
         if (orders || taken)
           throw new ConflictException('Alguien acaba de apartar boletos de esta fecha.');
-        // Solo se van los libres. Si en medio alguien bloqueó o apartó uno, sigue aquí y todo el cambio se deshace.
+        // Solo se van los libres (y lo que sobraba por cupo). Si en medio alguien bloqueó o apartó uno, sigue aquí y
+        // todo el cambio se deshace.
         await tx.ticket.deleteMany({
-          where: { eventId: event.id, status: TicketStatus.AVAILABLE },
+          where: {
+            eventId: event.id,
+            OR: [
+              { status: TicketStatus.AVAILABLE },
+              { status: TicketStatus.BLOCKED, ...SOBRA_POR_CUPO },
+            ],
+          },
         });
         if (await tx.ticket.count({ where: { eventId: event.id } })) {
           throw new ConflictException(

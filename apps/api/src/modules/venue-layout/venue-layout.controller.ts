@@ -1,6 +1,7 @@
 import { Throttle } from '@nestjs/throttler';
 import { readLayoutView, shapeLayout } from './layout-view';
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -147,13 +148,17 @@ export class VenueLayoutController {
   async saveLayout(
     @Param('venueId') venueId: string,
     @CurrentUser('organizationId') orgId: string,
-    @Body() body: SeatMapData & { mapData?: SeatMapData },
-    @Query('view') view?: string
+    @Body() body: SeatMapData & { mapData?: SeatMapData; confirmaRetiro?: boolean },
+    @Query('view') view?: string,
+    @CurrentUser('sub') userId?: string
   ) {
     const mapData = body.mapData ?? body;
     // `?view=summary` responde corto (sin el mapa de vuelta); sin `view`, como siempre.
     return shapeLayout(
-      await this.layoutService.saveMap(venueId, orgId, mapData),
+      await this.layoutService.saveMap(venueId, orgId, mapData, {
+        userId,
+        confirmaRetiro: body.confirmaRetiro === true,
+      }),
       readLayoutView(view)
     );
   }
@@ -291,13 +296,15 @@ export class VenueLayoutController {
   rollbackSnapshot(
     @Param('venueId') venueId: string,
     @Param('snapshotId') snapshotId: string,
-    @CurrentUser() user: { sub: string; organizationId: string }
+    @CurrentUser() user: { sub: string; organizationId: string },
+    @Body() body?: { confirmaRetiro?: boolean }
   ) {
     return this.layoutService.rollbackToSnapshot(
       venueId,
       user.organizationId,
       snapshotId,
-      user.sub
+      user.sub,
+      body?.confirmaRetiro === true
     );
   }
 }
@@ -316,8 +323,40 @@ export class EventPublishController {
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
   @RequirePermissions(PermissionKey.EVENTS_PUBLISH)
   @ApiOperation({ summary: 'Publish event: map snapshot + offers + tickets + channels' })
-  async publish(@Param('eventId') eventId: string, @CurrentUser('organizationId') orgId: string) {
+  async publish(
+    @Param('eventId') eventId: string,
+    @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('sub') userId?: string,
+    @Body() body?: { confirmaRetiro?: boolean }
+  ) {
     await this.publishValidation.assertReadyForPublish(eventId, orgId);
-    return this.layoutService.publishToEvent(eventId, orgId);
+    return this.layoutService.publishToEvent(eventId, orgId, {
+      userId,
+      confirmaRetiro: body?.confirmaRetiro === true,
+    });
+  }
+
+  @Get(':eventId/sobrantes-cupo')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
+  @RequirePermissions(PermissionKey.EVENTS_PUBLISH)
+  @ApiOperation({ summary: 'Lugares generales fuera de venta porque sobran por el cupo' })
+  sobrantes(@Param('eventId') eventId: string, @CurrentUser('organizationId') orgId: string) {
+    return this.layoutService.sobrantesDeCupo(eventId, orgId);
+  }
+
+  @Post(':eventId/sobrantes-cupo/quitar')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
+  @RequirePermissions(PermissionKey.EVENTS_PUBLISH)
+  @ApiOperation({ summary: 'Borra para siempre los lugares generales que sobran por el cupo' })
+  quitarSobrantes(
+    @Param('eventId') eventId: string,
+    @CurrentUser('organizationId') orgId: string,
+    @Body() body: { esperados?: number },
+    @CurrentUser('sub') userId?: string
+  ) {
+    if (!Number.isInteger(body?.esperados)) {
+      throw new BadRequestException('Falta cuántos lugares se confirmaron.');
+    }
+    return this.layoutService.quitarSobrantes(eventId, orgId, body.esperados as number, userId);
   }
 }

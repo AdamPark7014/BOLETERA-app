@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { http } from '../http';
+import { conConfirmacionDeCupo } from '../confirma-cupo';
 import { queryKeys } from '../query-keys';
 import type { EventHub, EventRow } from '../platform-api';
 
@@ -126,9 +127,12 @@ export function usePublishEvent(eventId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      http<{ totalSeats: number; sections: number }>(`/events/${eventId}/publish`, {
-        method: 'POST',
-      }),
+      conConfirmacionDeCupo((confirmaRetiro) =>
+        http<{ totalSeats: number; sections: number }>(`/events/${eventId}/publish`, {
+          method: 'POST',
+          ...(confirmaRetiro ? { body: { confirmaRetiro } } : {}),
+        })
+      ),
     onMutate: async () => {
       await client.cancelQueries({ queryKey: queryKeys.events.lists() });
       const snapshots = client.getQueriesData<EventRow[]>({

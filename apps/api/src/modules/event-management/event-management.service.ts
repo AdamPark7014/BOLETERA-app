@@ -30,6 +30,7 @@ import { eventTimeZone, isValidTimezone, resolveVenueZone } from '@boletera/shar
 import { residencyStarts } from './residency-dates';
 import { REAL_EVENT } from '../../common/sample-event';
 import { syncEventPriceRange } from '../../common/event-price-range';
+import { SOBRA_POR_CUPO } from '../venue-layout/lugares-en-uso';
 
 type EventMetadata = Record<string, unknown>;
 
@@ -1034,7 +1035,8 @@ export class EventManagementService {
       where: { eventId, status: 'HELD' },
     });
     const blocked = await this.prisma.ticket.count({
-      where: { eventId, status: 'BLOCKED' },
+      // Lo que sobra por cupo no está en el aforo de butacas: restarlo aquí dejaría menos disponibles de las que hay.
+      where: { eventId, status: 'BLOCKED', NOT: SOBRA_POR_CUPO },
     });
 
     const channelOrders = await this.prisma.order.groupBy({

@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SeatMapData, SeatMapSection } from '@boletera/shared';
 import { http } from '../http';
+import { conConfirmacionDeCupo } from '../confirma-cupo';
 import { queryKeys } from '../query-keys';
 import type { EgressOverviewResponse, EgressReportApiJson } from '../platform-api';
 
@@ -79,7 +80,12 @@ export function useSaveVenueLayout(venueId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (mapData: SeatMapData) =>
-      http(`/venues/${venueId}/layout`, { method: 'PUT', body: { mapData } }),
+      conConfirmacionDeCupo((confirmaRetiro) =>
+        http(`/venues/${venueId}/layout`, {
+          method: 'PUT',
+          body: { mapData, ...(confirmaRetiro ? { confirmaRetiro } : {}) },
+        })
+      ),
     onMutate: async (mapData) => {
       const key = queryKeys.venues.layout(venueId);
       await client.cancelQueries({ queryKey: key });

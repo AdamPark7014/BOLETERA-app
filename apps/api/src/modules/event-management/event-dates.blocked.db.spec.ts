@@ -183,6 +183,22 @@ suite('Cambiar una fecha con lugares bloqueados · contra Postgres', () => {
     expect(await estado(s)).toEqual({ venueId: s.alla.id, boletos: [], bloqueos: 0 });
   });
 
+  it('lo que sobra por cupo no traba el cambio de recinto: no es un bloqueo de nadie', async () => {
+    const s = await seed();
+    await prisma.ticket.update({ where: { id: s.ticket.id }, data: { status: 'BLOCKED' } });
+    await prisma.inventoryBlock.create({
+      data: {
+        eventId: s.event.id,
+        ticketId: s.ticket.id,
+        category: 'SOBRA_CUPO',
+        reason: 'Sobra por cupo del plano',
+        blockedBy: 'prueba',
+      },
+    });
+    await cambia(s, { venueId: s.alla.id });
+    expect(await estado(s)).toEqual({ venueId: s.alla.id, boletos: [], bloqueos: 0 });
+  });
+
   it('bloqueado mientras se guardaba: no se borra ni se cambia', async () => {
     const s = await seed();
     const conBloqueoEnMedio = new Proxy(prisma, {

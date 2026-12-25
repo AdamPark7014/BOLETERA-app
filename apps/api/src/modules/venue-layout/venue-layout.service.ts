@@ -8,7 +8,7 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { EventStatus, LayoutPublishStatus, TicketStatus } from '@prisma/client';
+import { EventStatus, LayoutPublishStatus, Prisma, TicketStatus } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import type { SeatMapData, SeatMapSection } from '@boletera/shared';
 import { summarizeMap } from './layout-view';
@@ -33,6 +33,11 @@ import { AuditService } from '../../common/audit.service';
 import { buildEgressPdfBuffer, egressPdfFilename } from './egress-pdf';
 import { egressOverviewCsv, egressReportCsv } from './egress-csv';
 import {
+  SOBRA_CUPO,
+  SOBRA_POR_CUPO,
+  ajustarCupoDePie,
+  cupoSacaDeLaVenta,
+  type ZonaSobrante,
   generalesEnUso,
   eventoSinTerminar,
   assertPlanoConservaLoEnUso,
@@ -69,6 +74,32 @@ const SIN_VENDER: TicketStatus[] = [
   TicketStatus.HELD,
   TicketStatus.BLOCKED,
 ];
+
+/** Lo que un ajuste de cupo sacó o devolvió a la venta en una zona de pie de un evento. */
+type CupoMovido = {
+  eventId: string;
+  evento: string;
+  zona: string;
+  nombre: string;
+  cupo: number;
+  sacados: number;
+  devueltos: number;
+};
+
+/** Cupo escrito de cada zona de pie: el de su fila o, en planos viejos, el del mapa guardado. */
+function cuposGuardados(
+  sections: Array<{ id: string; slug: string; metadata: unknown }>,
+  mapa: SeatMapData | null
+) {
+  const cupos = new Map<string, number>();
+  for (const s of sections) {
+    const fila = (s.metadata as { capacity?: unknown } | null)?.capacity;
+    const guardada = mapa?.sections?.find((x) => x.id === s.id || (!!x.slug && x.slug === s.slug));
+    const cupo = standingCapacity(fila) ?? standingCapacity(guardada?.capacity);
+    if (cupo != null) cupos.set(s.slug, cupo);
+  }
+  return cupos;
+}
 
 /** Fila y número como quedan impresos en el boleto. */
 function lugarImpreso(seat: { label: string; row?: { label: string } | null }) {
@@ -423,7 +454,8 @@ export class VenueLayoutService {
     venueId: string,
     organizationId: string,
     snapshotId: string,
-    userId: string
+    userId: string,
+    confirmaRetiro?: boolean
   ) {
     const { layout, venue } = await this.getActiveLayout(venueId, organizationId);
     const sales = await this.getLayoutSalesLock(layout.id);
@@ -453,6 +485,7 @@ export class VenueLayoutService {
       skipDestructiveCheck: true,
       forceDraft: true,
       allowArchived: true,
+      confirmaRetiro,
     });
 
     await this.audit.log({
@@ -641,6 +674,8 @@ export class VenueLayoutService {
       skipDestructiveCheck?: boolean;
       forceDraft?: boolean;
       allowArchived?: boolean;
+      /** Quien guarda ya aceptó que haya lugares generales que salen de la venta por el cupo nuevo. */
+      confirmaRetiro?: boolean;
     }
   ) {
     const { layout, venue } = await this.getActiveLayout(venueId, organizationId);
@@ -660,7 +695,10 @@ export class VenueLayoutService {
       layout.publishStatus = LayoutPublishStatus.DRAFT;
     }
 
-    await this.prisma.$transaction(async (tx) => {
+    const movidos = await this.prisma.$transaction(async (tx) => {
+      // Guardar y publicar el mismo plano se forman: el cupo que aplica cada uno es el vigente.
+      const vigente = await this.bloqueaPlano(tx, layout.id);
+
       // Ensure a single active layout per venue (legacy seeds left orphans).
       await tx.venueLayout.updateMany({
         where: { venueId, id: { not: layout.id }, isActive: true },
@@ -926,7 +964,11 @@ export class VenueLayoutService {
           ...publishPatch,
         },
       });
+
+      const cuposAntes = cuposGuardados(existingSections, vigente);
+      return this.ajustarCuposDelPlano(tx, layout.id, cuposAntes, mapData, opts);
     });
+    await this.anotaCupos(movidos, organizationId, opts?.userId);
 
     if (destructive.length && opts?.userId) {
       await this.audit.log({
@@ -946,6 +988,185 @@ export class VenueLayoutService {
 
     this.logger.log(`Map saved for venue ${venueId}`);
     return this.getActiveLayout(venueId, organizationId);
+  }
+
+  /**
+   * Guardar el plano aplica el cupo nuevo de sus zonas de pie a los eventos que lo usan y no han terminado, igual que
+   * las butacas que se quitan. Solo las zonas cuyo cupo cambió; sin cupo escrito no se mueve nada.
+   */
+  private async ajustarCuposDelPlano(
+    tx: Prisma.TransactionClient,
+    layoutId: string,
+    antes: Map<string, number>,
+    mapData: SeatMapData,
+    opts?: { userId?: string; confirmaRetiro?: boolean }
+  ): Promise<CupoMovido[]> {
+    const cambiados = new Map<string, number>();
+    mapData.sections.forEach((sec, i) => {
+      if (sec.seats?.length) return;
+      const cupo = standingCapacity(sec.capacity);
+      const slug = sec.slug || `section-${i}`;
+      if (cupo != null && cupo !== antes.get(slug)) cambiados.set(slug, cupo);
+    });
+    if (!cambiados.size) return [];
+
+    const ofertas = await tx.offer.findMany({
+      where: {
+        zone: { in: [...cambiados.keys()] },
+        event: { ...eventoSinTerminar(), seatMap: { layoutId } },
+      },
+      select: {
+        id: true,
+        eventId: true,
+        name: true,
+        zone: true,
+        event: { select: { title: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    const movidos: CupoMovido[] = [];
+    for (const oferta of ofertas) {
+      const cupo = cambiados.get(oferta.zone) as number;
+      const movido = await ajustarCupoDePie(tx, oferta, cupo, opts?.userId ?? 'plano');
+      const diferencia = movido.devueltos - movido.sacados;
+      if (!diferencia) continue;
+      await tx.offer.update({
+        where: { id: oferta.id },
+        data: {
+          totalQuantity: { increment: diferencia },
+          remainingQuantity: { increment: diferencia },
+        },
+      });
+      movidos.push({
+        eventId: oferta.eventId,
+        evento: oferta.event.title,
+        zona: oferta.zone,
+        nombre: oferta.name,
+        cupo,
+        ...movido,
+      });
+    }
+    this.exigeConfirmacion(movidos, opts?.confirmaRetiro);
+    return movidos;
+  }
+
+  /** Dentro de la transacción: sin confirmación, el 409 la deshace entera. */
+  private exigeConfirmacion(movidos: CupoMovido[], confirmado?: boolean) {
+    const salen: ZonaSobrante[] = movidos
+      .filter((m) => m.sacados > 0)
+      .map((m) => ({
+        eventId: m.eventId,
+        evento: m.evento,
+        zona: m.nombre,
+        cupo: m.cupo,
+        sobran: m.sacados,
+      }));
+    if (salen.length && !confirmado) throw cupoSacaDeLaVenta(salen);
+  }
+
+  private async anotaCupos(movidos: CupoMovido[], organizationId: string, userId?: string) {
+    for (const m of movidos) {
+      if (!m.sacados && !m.devueltos) continue;
+      await this.audit.log({
+        action: m.sacados ? 'EVENT_STANDING_STOCK_BLOCKED' : 'EVENT_STANDING_STOCK_RELEASED',
+        entityType: 'Event',
+        entityId: m.eventId,
+        organizationId,
+        userId,
+        metadata: { zona: m.zona, cupo: m.cupo, lugares: m.sacados || m.devueltos },
+      });
+    }
+  }
+
+  /**
+   * Toma el plano y devuelve su mapa vigente. Publicar lo toma compartido (varias fechas a la vez); guardar y «Quitar»,
+   * en exclusiva: así ninguno aplica un cupo viejo ni se cruzan sus candados de ofertas.
+   */
+  private async bloqueaPlano(
+    tx: Prisma.TransactionClient,
+    layoutId: string,
+    para: 'publicar' | 'cambiar' = 'cambiar'
+  ) {
+    const candado = Prisma.raw(para === 'publicar' ? 'FOR SHARE' : 'FOR NO KEY UPDATE');
+    const filas = await tx.$queryRaw<Array<{ mapData: unknown }>>`
+      SELECT "mapData" FROM "VenueLayout" WHERE id = ${layoutId} ${candado}`;
+    return (filas[0]?.mapData ?? null) as SeatMapData | null;
+  }
+
+  private async assertEventoPropio(eventId: string, organizationId: string) {
+    const event = await this.prisma.event.findFirst({
+      where: { id: eventId, organizationId },
+      select: { id: true },
+    });
+    if (!event) throw new NotFoundException('Event not found');
+  }
+
+  /** Zonas de pie con generales fuera de venta porque sobran por cupo: el aviso del panel hasta que se resuelva. */
+  async sobrantesDeCupo(eventId: string, organizationId: string) {
+    await this.assertEventoPropio(eventId, organizationId);
+    const fuera = { status: TicketStatus.BLOCKED, ...SOBRA_POR_CUPO };
+    const ofertas = await this.prisma.offer.findMany({
+      where: { eventId, tickets: { some: fuera } },
+      select: { id: true, name: true, totalQuantity: true },
+      orderBy: { name: 'asc' },
+    });
+    return Promise.all(
+      ofertas.map(async (o) => ({
+        offerId: o.id,
+        zona: o.name,
+        cupo: o.totalQuantity,
+        sobran: await this.prisma.ticket.count({ where: { offerId: o.id, ...fuera } }),
+      }))
+    );
+  }
+
+  /**
+   * «Quitar»: borra para siempre los generales que sobran por cupo. Nunca lo vendido, apartado o bloqueado a mano, ni un
+   * boleto con historia (lecturas en puerta, traspasos o reventa), que se queda fuera de venta.
+   */
+  async quitarSobrantes(eventId: string, organizationId: string, vistos: number, userId?: string) {
+    await this.assertEventoPropio(eventId, organizationId);
+    const quitados = await this.prisma.$transaction(async (tx) => {
+      // El plano y las ofertas primero, como al ajustar el cupo: lo que se cuenta es lo que se borra.
+      const plano = await tx.eventSeatMap.findUnique({
+        where: { eventId },
+        select: { layoutId: true },
+      });
+      if (plano) await this.bloqueaPlano(tx, plano.layoutId);
+      await tx.$queryRaw`SELECT id FROM "Offer" WHERE "eventId" = ${eventId} ORDER BY id FOR NO KEY UPDATE`;
+      const hay = await tx.ticket.count({
+        where: { eventId, status: TicketStatus.BLOCKED, ...SOBRA_POR_CUPO },
+      });
+      if (hay > vistos) {
+        throw new ConflictException({
+          statusCode: 409,
+          code: 'SOBRANTES_CAMBIARON',
+          message: `Ahora sobran ${hay} lugares, no ${vistos}. Revisa el aviso y vuelve a confirmar.`,
+        });
+      }
+      return tx.$executeRaw`
+      DELETE FROM "Ticket" AS t
+       WHERE t."eventId" = ${eventId}
+         AND t."seatId" IS NULL
+         AND t."orderItemId" IS NULL
+         AND t.status = 'BLOCKED'::"TicketStatus"
+         AND EXISTS (SELECT 1 FROM "InventoryBlock" b
+                      WHERE b."ticketId" = t.id AND b.category = ${SOBRA_CUPO} AND b."releasedAt" IS NULL)
+         AND NOT EXISTS (SELECT 1 FROM "TicketScan" h WHERE h."ticketId" = t.id)
+         AND NOT EXISTS (SELECT 1 FROM "TicketTransfer" h WHERE h."ticketId" = t.id)
+         AND NOT EXISTS (SELECT 1 FROM "ResaleListing" h WHERE h."ticketId" = t.id)`;
+    });
+    if (quitados) {
+      await this.audit.log({
+        action: 'EVENT_STANDING_STOCK_REMOVED',
+        entityType: 'Event',
+        entityId: eventId,
+        organizationId,
+        userId,
+        metadata: { lugares: quitados },
+      });
+    }
+    return { quitados };
   }
 
   async applyTemplate(
@@ -1327,7 +1548,11 @@ export class VenueLayoutService {
     };
   }
 
-  async publishToEvent(eventId: string, organizationId: string) {
+  async publishToEvent(
+    eventId: string,
+    organizationId: string,
+    opts?: { confirmaRetiro?: boolean; userId?: string }
+  ) {
     const event = await this.prisma.event.findFirst({
       where: { id: eventId, organizationId },
       include: {
@@ -1379,6 +1604,7 @@ export class VenueLayoutService {
     };
 
     const result = await this.prisma.$transaction(async (tx) => {
+      const vigente = await this.bloqueaPlano(tx, layout.id, 'publicar');
       if (event.seatMap) {
         await tx.eventSeatMap.update({
           where: { id: event.seatMap.id },
@@ -1414,6 +1640,24 @@ export class VenueLayoutService {
       // Solo lo libre se vuelve a generar; de lo libre, los generales de una zona de pie que sigue se quedan (publicar no
       // los vuelve a crear). Primero se borra y DESPUÉS se mira qué quedó: un apartado que entra a la vez espera aquí o
       // sobrevive al borrado.
+      // Lo que sobraba por cupo en una zona que deja de ser de pie vuelve a ser libre, y se va con ella.
+      const sobrantesIdos = {
+        eventId,
+        status: TicketStatus.BLOCKED,
+        offer: { zone: { notIn: conservar } },
+        ...SOBRA_POR_CUPO,
+      };
+      await tx.ticket.updateMany({
+        where: sobrantesIdos,
+        data: { status: TicketStatus.AVAILABLE },
+      });
+      await tx.inventoryBlock.deleteMany({
+        where: {
+          eventId,
+          category: SOBRA_CUPO,
+          ticket: { status: TicketStatus.AVAILABLE, offer: { zone: { notIn: conservar } } },
+        },
+      });
       await tx.ticket.deleteMany({
         where: {
           eventId,
@@ -1497,7 +1741,16 @@ export class VenueLayoutService {
 
       const offersBySection: Record<string, string> = {};
       const keepZones: string[] = [];
-      const porContar: { offerId: string; butacas: number }[] = [];
+      // El cupo se lee ya con el plano tomado: alguien pudo bajarlo mientras se preparaba la publicación.
+      const cupoDelPlano = cuposGuardados(
+        await tx.section.findMany({
+          where: { layoutId: layout.id },
+          select: { id: true, slug: true, metadata: true },
+        }),
+        vigente
+      );
+      const movidos: CupoMovido[] = [];
+      const porContar: { offerId: string; butacas: number; slug: string }[] = [];
 
       for (const section of layout.sections) {
         const slug = section.slug;
@@ -1531,7 +1784,7 @@ export class VenueLayoutService {
           },
         });
         offersBySection[section.id] = offer.id;
-        porContar.push({ offerId: offer.id, butacas: qty });
+        porContar.push({ offerId: offer.id, butacas: qty, slug });
 
         // Lo bloqueado no se ha vendido: toma la oferta y el lugar impreso de donde hoy está su butaca (con la de antes
         // no se podría vender al desbloquearlo). Lo apartado y lo vendido conservan lo suyo, que es lo que se aceptó.
@@ -1585,17 +1838,37 @@ export class VenueLayoutService {
       // `totalQuantity` es el aforo físico de la zona (en una de pie, los generales que ya tiene: publicar no los
       // genera). Disponible, como en el resto del sistema: apartar y bloquear no descuentan; cobrar sí. Se cuenta al
       // final, cuando lo bloqueado ya está en su zona.
-      for (const { offerId, butacas } of porContar) {
+      for (const { offerId, butacas, slug } of porContar) {
+        // Zona de pie: lo que no cabe en su cupo no está a la venta.
+        const cupo = cupoDelPlano.get(slug);
+        if (!butacas && cupo != null) {
+          const oferta = await tx.offer.findUniqueOrThrow({
+            where: { id: offerId },
+            select: { id: true, eventId: true, name: true },
+          });
+          const movido = await ajustarCupoDePie(tx, oferta, cupo, opts?.userId ?? 'plano');
+          movidos.push({
+            eventId,
+            evento: event.title,
+            zona: slug,
+            nombre: oferta.name,
+            cupo,
+            ...movido,
+          });
+        }
+        const fuera = await tx.inventoryBlock.count({
+          where: { category: SOBRA_CUPO, releasedAt: null, ticket: { offerId } },
+        });
         await tx.offer.update({
           where: { id: offerId },
           data: {
-            totalQuantity: butacas || (await tx.ticket.count({ where: { offerId } })),
-            remainingQuantity: await tx.ticket.count({
-              where: { offerId, status: { in: SIN_VENDER } },
-            }),
+            totalQuantity: butacas || (await tx.ticket.count({ where: { offerId } })) - fuera,
+            remainingQuantity:
+              (await tx.ticket.count({ where: { offerId, status: { in: SIN_VENDER } } })) - fuera,
           },
         });
       }
+      this.exigeConfirmacion(movidos, opts?.confirmaRetiro);
       if (repetidos.length) {
         throw planoQuitaLugaresEnUso(
           repetidos,
@@ -1647,8 +1920,9 @@ export class VenueLayoutService {
         },
       });
 
-      return { event: updatedEvent, totalSeats, sections: layout.sections.length };
+      return { event: updatedEvent, totalSeats, sections: layout.sections.length, movidos };
     });
+    await this.anotaCupos(result.movidos, organizationId, opts?.userId);
 
     const meta = (event.metadata as Record<string, unknown>) ?? {};
     const channelAlloc = meta.channelAllocation ?? meta.channels;

@@ -242,7 +242,7 @@ export async function generalesEnUso(
   donde: Prisma.TicketWhereInput
 ): Promise<LugarEnUso[]> {
   const boletos = await tx.ticket.findMany({
-    where: { ...donde, seatId: null, status: { notIn: BOLETO_SIN_DUENO } },
+    where: { ...donde, seatId: null, status: { notIn: BOLETO_SIN_DUENO }, NOT: SOBRA_POR_CUPO },
     select: { eventId: true, status: true, offer: { select: { name: true } } },
   });
   const porZona = new Map<
@@ -268,4 +268,118 @@ export async function generalesEnUso(
     estado: z.estado,
     eventId: z.eventId,
   }));
+}
+
+/**
+ * Categoría de los bloqueos que sacan de la venta los generales que exceden el cupo de su zona de pie (25-12-2026). No
+ * son un bloqueo de nadie: no se liberan a mano, no traban el plano ni el cambio de recinto y vuelven al subir el cupo.
+ */
+export const SOBRA_CUPO = 'SOBRA_CUPO';
+
+export const SOBRA_POR_CUPO: Prisma.TicketWhereInput = {
+  inventoryBlocks: { some: { category: SOBRA_CUPO, releasedAt: null } },
+};
+
+export const CUPO_SACA_CODE = 'CUPO_SACA_DE_LA_VENTA';
+
+export type ZonaSobrante = {
+  eventId: string;
+  evento: string;
+  zona: string;
+  cupo: number;
+  sobran: number;
+};
+
+/** Nada sale de la venta sin que alguien lo confirme: 409 con cuántos, y no se guarda ni se publica nada. */
+export function cupoSacaDeLaVenta(zonas: ZonaSobrante[]) {
+  const total = zonas.reduce((n, z) => n + z.sobran, 0);
+  return new ConflictException({
+    statusCode: 409,
+    code: CUPO_SACA_CODE,
+    // El panel cambia por otro cualquier mensaje de más de 160 caracteres.
+    message:
+      total === 1
+        ? '1 lugar general saldría de la venta por el cupo nuevo (no se borra). Confírmalo en el panel web.'
+        : `${total} lugares generales saldrían de la venta por el cupo nuevo (no se borran). Confírmalo en el panel web.`,
+    zonas,
+  });
+}
+
+export type OfertaDePie = { id: string; eventId: string; name: string };
+
+/**
+ * Hace que una zona de pie no pueda vender más que su cupo: los generales libres que sobran quedan BLOQUEADOS, no
+ * borrados, y subir el cupo los devuelve. Como lo que queda sin bloquear cabe en el cupo, ni la web, ni la caja, ni las
+ * apps pueden vender de más: solo apartan boletos libres. Si lo vendido, apartado y bloqueado (o lo que una venta está
+ * tomando en este instante) no cabe, responde 409 y no cambia nada.
+ */
+export async function ajustarCupoDePie(
+  tx: Prisma.TransactionClient,
+  offer: OfertaDePie,
+  cupo: number,
+  userId: string
+): Promise<{ sacados: number; devueltos: number }> {
+  // La oferta primero: dos ajustes a la vez se forman. `NO KEY`: un apartado o una orden que la referencian no esperan.
+  await tx.$queryRaw`SELECT id FROM "Offer" WHERE id = ${offer.id} FOR NO KEY UPDATE`;
+  const generales = { offerId: offer.id, seatId: null };
+  const vivos = await tx.ticket.count({
+    where: { ...generales, status: { notIn: [TicketStatus.REFUNDED, TicketStatus.EXPIRED] } },
+  });
+  const bloqueos = await tx.inventoryBlock.findMany({
+    where: { category: SOBRA_CUPO, releasedAt: null, ticket: generales },
+    select: { id: true, ticketId: true },
+    orderBy: { ticketId: 'asc' },
+  });
+  const sobran = Math.max(0, vivos - cupo);
+
+  if (sobran < bloqueos.length) {
+    const vuelven = bloqueos.slice(0, bloqueos.length - sobran);
+    for (const parte of enPartes(vuelven)) {
+      await tx.ticket.updateMany({
+        where: { id: { in: parte.map((b) => b.ticketId) }, status: TicketStatus.BLOCKED },
+        data: { status: TicketStatus.AVAILABLE },
+      });
+      await tx.inventoryBlock.updateMany({
+        where: { id: { in: parte.map((b) => b.id) } },
+        data: { releasedAt: new Date(), releasedBy: userId, releaseReason: 'El cupo subió' },
+      });
+    }
+    return { sacados: 0, devueltos: vuelven.length };
+  }
+
+  const faltan = sobran - bloqueos.length;
+  if (!faltan) return { sacados: 0, devueltos: 0 };
+  const tomados = await tx.$queryRaw<Array<{ id: string }>>`
+    WITH elegidos AS MATERIALIZED (
+      SELECT id FROM "Ticket"
+       WHERE "offerId" = ${offer.id} AND "seatId" IS NULL AND status = 'AVAILABLE'::"TicketStatus"
+       ORDER BY id DESC
+         FOR UPDATE SKIP LOCKED
+       LIMIT ${faltan}::int
+    )
+    UPDATE "Ticket" AS t
+       SET status = 'BLOCKED'::"TicketStatus", "updatedAt" = (now() AT TIME ZONE 'UTC')
+      FROM elegidos
+     WHERE t.id = elegidos.id
+    RETURNING t.id`;
+  if (tomados.length < faltan) {
+    const enUso = vivos - bloqueos.length - tomados.length;
+    throw new ConflictException({
+      statusCode: 409,
+      code: 'CUPO_BAJO_LO_EN_USO',
+      message: `${offer.name}: hay ${enUso} lugares vendidos, apartados o bloqueados; el cupo no puede ser menor.`,
+    });
+  }
+  for (const parte of enPartes(tomados)) {
+    await tx.inventoryBlock.createMany({
+      data: parte.map((boleto) => ({
+        eventId: offer.eventId,
+        ticketId: boleto.id,
+        category: SOBRA_CUPO,
+        reason: 'Sobra por cupo del plano',
+        blockedBy: userId,
+      })),
+    });
+  }
+  return { sacados: faltan, devueltos: 0 };
 }

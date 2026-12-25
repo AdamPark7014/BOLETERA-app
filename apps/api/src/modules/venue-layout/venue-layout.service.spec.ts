@@ -45,6 +45,7 @@ function prismaEnMemoria(inicial: { mapData?: unknown; secciones?: Fila[] } = {}
     seatHold: nadie,
     ticket: { ...nadie, groupBy: jest.fn(async () => []) },
     inventoryBlock: nadie,
+    offer: nadie,
     venueLayout: {
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       findUnique: jest.fn(async () => conSecciones()),

@@ -1,6 +1,7 @@
 import type { SeatMapData, SeatMapSection } from '@boletera/shared';
 import type { MapEditOp, MapZoneSummary } from '@boletera/venue-engine';
 import { adminApi } from './api';
+import { conConfirmacionDeCupo } from './confirma-cupo';
 
 export type EventRow = {
   id: string;
@@ -403,16 +404,21 @@ export function archiveVenueLayout(token: string, venueId: string) {
 }
 
 export function rollbackVenueLayout(token: string, venueId: string, snapshotId: string) {
-  return adminApi<VenueLayoutWorkflow>(`/venues/${venueId}/layout/rollback/${snapshotId}`, token, {
-    method: 'POST',
-  });
+  return conConfirmacionDeCupo((confirmaRetiro) =>
+    adminApi<VenueLayoutWorkflow>(`/venues/${venueId}/layout/rollback/${snapshotId}`, token, {
+      method: 'POST',
+      ...(confirmaRetiro ? { body: JSON.stringify({ confirmaRetiro }) } : {}),
+    })
+  );
 }
 
 export function saveVenueLayout(token: string, venueId: string, mapData: SeatMapData) {
-  return adminApi(`/venues/${venueId}/layout`, token, {
-    method: 'PUT',
-    body: JSON.stringify({ mapData }),
-  });
+  return conConfirmacionDeCupo((confirmaRetiro) =>
+    adminApi(`/venues/${venueId}/layout`, token, {
+      method: 'PUT',
+      body: JSON.stringify({ mapData, ...(confirmaRetiro ? { confirmaRetiro } : {}) }),
+    })
+  );
 }
 
 export type EgressReportApiJson = {
@@ -595,9 +601,12 @@ export async function downloadVenueEgressPdfDraft(
 }
 
 export function publishEvent(token: string, eventId: string) {
-  return adminApi<{ totalSeats: number; sections: number }>(`/events/${eventId}/publish`, token, {
-    method: 'POST',
-  });
+  return conConfirmacionDeCupo((confirmaRetiro) =>
+    adminApi<{ totalSeats: number; sections: number }>(`/events/${eventId}/publish`, token, {
+      method: 'POST',
+      ...(confirmaRetiro ? { body: JSON.stringify({ confirmaRetiro }) } : {}),
+    })
+  );
 }
 
 export function importAiLayout(token: string, venueId: string, sections: SeatMapSection[]) {

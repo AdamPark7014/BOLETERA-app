@@ -24,6 +24,7 @@ import {
 import { EventStatementService, statementCsv } from '../../common/charges/event-statement.service';
 import { assembleHourly, hourlyWindow, type HourlyDbRow } from './hourly-sales';
 import { REAL_EVENT, REAL_ORDER_SQL } from '../../common/sample-event';
+import { SOBRA_POR_CUPO } from '../venue-layout/lugares-en-uso';
 
 /** Quien pide: lo que deja JwtStrategy en `req.user`. */
 export type PortalActor = { sub: string; role: string; organizationId?: string | null };
@@ -185,7 +186,8 @@ export class PromoterPortalService {
       }),
       this.prisma.ticket.groupBy({
         by: ['offerId', 'status'],
-        where: { eventId },
+        // Lo que sobra por cupo no es aforo de la zona.
+        where: { eventId, NOT: SOBRA_POR_CUPO },
         _count: { _all: true },
       }),
       this.prisma.orderItem.groupBy({

@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { VenueLayoutService } from '../venue-layout/venue-layout.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { AuditService } from '../../common/audit.service';
+import { SOBRA_CUPO } from '../venue-layout/lugares-en-uso';
 
 /** Contexto del operador que ejecuta una acción administrativa sobre inventario. */
 export type OperatorContext = {
@@ -450,8 +451,14 @@ export class LayoutManagementService {
         ...(hasBlocks ? { id: { in: selector.blockIds } } : {}),
         ...(hasSeats ? { seatId: { in: selector.seatIds } } : {}),
       },
-      select: { id: true, ticketId: true, seatId: true },
+      select: { id: true, ticketId: true, seatId: true, category: true },
     });
+    // Liberarlos a mano pondría a la venta más lugares que el cupo de la zona.
+    if (targets.some((block) => block.category === SOBRA_CUPO)) {
+      throw new ConflictException(
+        'Estos lugares sobran por el cupo del plano: sube el cupo o quítalos desde el evento.'
+      );
+    }
 
     const releasedAt = new Date();
     /** Bloqueos cuyo boleto ya no estaba en BLOCKED: se cierran, pero se avisa. */
@@ -544,7 +551,12 @@ export class LayoutManagementService {
   async listBlocks(eventId: string, operator: OperatorContext, includeReleased = false) {
     await this.assertEventInOrg(eventId, operator);
     const blocks = await this.prisma.inventoryBlock.findMany({
-      where: { eventId, ...(includeReleased ? {} : { releasedAt: null }) },
+      // Lo que sobra por cupo no es un bloqueo de nadie: tiene su aviso en el evento y no se libera desde aquí.
+      where: {
+        eventId,
+        category: { not: SOBRA_CUPO },
+        ...(includeReleased ? {} : { releasedAt: null }),
+      },
       orderBy: { createdAt: 'desc' },
       include: { seat: { select: { id: true, label: true, sectionId: true } } },
     });

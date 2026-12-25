@@ -1,5 +1,6 @@
 import { PrismaClient, SalesChannel, TicketStatus } from '@prisma/client';
 import type { SeatMapData } from '@boletera/shared';
+import { InventoryService } from '../inventory/inventory.service';
 import { LayoutManagementService } from '../layout-management/layout-management.service';
 import { lugaresEnUso, quitarButacas } from './lugares-en-uso';
 import { VenueLayoutService } from './venue-layout.service';
@@ -300,7 +301,7 @@ suite('Republicar un plano · contra Postgres', () => {
     return { tickets, holds, butacas };
   }
 
-  const rechazo = async (p: Promise<unknown>) => {
+  const rechazo = async (p: Promise<unknown>, codigo: string = EN_USO) => {
     const error = await p.then(
       () => null,
       (e: { getStatus?: () => number; getResponse?: () => unknown }) => e
@@ -312,7 +313,7 @@ suite('Republicar un plano · contra Postgres', () => {
       message: string;
       asientos: Array<{ label: string; estado: string }>;
     };
-    expect(body.code).toBe(EN_USO);
+    expect(body.code).toBe(codigo);
     return body;
   };
 
@@ -355,6 +356,414 @@ suite('Republicar un plano · contra Postgres', () => {
       where: { eventId: s.event.id, zone: 'vip' },
     });
     expect(vip).toMatchObject({ remainingQuantity: 5, totalQuantity: 6 });
+  });
+
+  /** La caja, la web y las apps apartan por aquí; solo cambia el canal. */
+  function inventario() {
+    const redis = {
+      getJson: async () => null,
+      setJson: async () => undefined,
+      acquireLock: async () => 'ACQUIRED',
+      releaseLock: async () => true,
+      existingKeys: async () => new Set<string>(),
+      incrementWithTtl: async () => 0,
+      decrement: async () => 0,
+      del: async () => 0,
+    };
+    return new InventoryService(
+      prisma as never,
+      redis as never,
+      {
+        getOrSet: async (_k: string, _t: number, load: () => unknown) => load(),
+        invalidate: async () => undefined,
+        availabilityKey: (id: string) => id,
+      } as never,
+      { assertAvailable: async () => undefined } as never,
+      { notifyBatch: async () => undefined } as never,
+      {
+        assertSaleWindowOpenAndReserve: async () => ({ quota: null }),
+        releasePhaseQuota: async () => undefined,
+      } as never
+    );
+  }
+
+  const auditoria = { log: jest.fn() };
+  const conBitacora = () =>
+    new VenueLayoutService(
+      prisma as never,
+      { allocateInventoryToChannels: jest.fn() } as never,
+      auditoria as never,
+      {} as never
+    );
+
+  /**
+   * La pista publicada con cupo 100 y sus 100 generales: 79 en uso (78 vendidos y el apartado de la semilla) y 21
+   * libres.
+   */
+  async function pistaDe100() {
+    const s = await seed();
+    const offerId = s.tickets.gaLibre.offerId;
+    await prisma.ticket.createMany({
+      data: Array.from({ length: 98 }, (_, i) => ({
+        eventId: s.event.id,
+        offerId,
+        code: `${s.event.slug}-c${i}`,
+        status: i < 78 ? TicketStatus.SOLD : TicketStatus.AVAILABLE,
+      })),
+    });
+    const zona = await prisma.section.findUniqueOrThrow({ where: { id: s.pista.id } });
+    await prisma.section.update({
+      where: { id: s.pista.id },
+      data: {
+        metadata: { ...(zona.metadata as Record<string, unknown>), capacity: 100 } as object,
+      },
+    });
+    await layouts().publishToEvent(s.event.id, s.org.id);
+    return { ...s, offerId };
+  }
+  type Pista = Awaited<ReturnType<typeof pistaDe100>>;
+
+  /** Guarda el plano con ese cupo en la pista, como el editor. */
+  async function guardaCupo(s: Pista, capacity: number, confirmaRetiro = true) {
+    const map = await mapa(s);
+    return conBitacora().saveMap(
+      s.venue.id,
+      s.org.id,
+      {
+        ...map,
+        sections: map.sections.map((sec) => (sec.slug === 'pista' ? { ...sec, capacity } : sec)),
+      },
+      { confirmaRetiro, userId: 'quien-guarda' }
+    );
+  }
+
+  async function pista(s: Pista) {
+    const porEstado = await prisma.ticket.groupBy({
+      by: ['status'],
+      where: { offerId: s.offerId },
+      _count: { _all: true },
+    });
+    const oferta = await prisma.offer.findUniqueOrThrow({
+      where: { id: s.offerId },
+      select: { totalQuantity: true, remainingQuantity: true },
+    });
+    return {
+      ...Object.fromEntries(porEstado.map((g) => [g.status, g._count._all])),
+      ...oferta,
+    } as Record<string, number>;
+  }
+
+  const vende = (s: Pista, channel: SalesChannel, quien: string) =>
+    inventario().createHold({
+      eventId: s.event.id,
+      offerId: s.offerId,
+      quantity: 1,
+      channel,
+      ...(channel === SalesChannel.TAQUILLA
+        ? { cashierId: quien, skipSessionLimit: true }
+        : { sessionId: quien }),
+    });
+
+  it('cupo de 100 a 80: los 20 que sobran salen de la venta y el lugar 81 no se vende por web, caja ni app', async () => {
+    const s = await pistaDe100();
+    expect(await pista(s)).toMatchObject({ AVAILABLE: 21, totalQuantity: 100 });
+    auditoria.log.mockClear();
+
+    await guardaCupo(s, 80);
+
+    expect(await pista(s)).toEqual({
+      AVAILABLE: 1,
+      BLOCKED: 20,
+      HELD: 1,
+      SOLD: 78,
+      totalQuantity: 80,
+      remainingQuantity: 2,
+    });
+    // El 80 sí se vende; el 81 no, se pida por donde se pida.
+    await vende(s, SalesChannel.WEB, 'web-80');
+    for (const canal of [SalesChannel.WEB, SalesChannel.TAQUILLA, SalesChannel.MOBILE]) {
+      await expect(vende(s, canal, `${canal}-81`)).rejects.toMatchObject({ status: 409 });
+    }
+    // Lo que la caja guarda para vender sin red: cero libres en la pista.
+    const disponible = await inventario().getAvailability(s.event.id);
+    expect(disponible.byOffer.find((o) => o.offerId === s.offerId)?.counts.AVAILABLE ?? 0).toBe(0);
+    expect(auditoria.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'EVENT_STANDING_STOCK_BLOCKED',
+        userId: 'quien-guarda',
+        entityId: s.event.id,
+        metadata: { zona: 'pista', cupo: 80, lugares: 20 },
+      })
+    );
+  });
+
+  it('sin confirmación no sale nada de la venta: responde 409 con cuántos sobran', async () => {
+    const s = await pistaDe100();
+
+    const body = await rechazo(guardaCupo(s, 80, false), 'CUPO_SACA_DE_LA_VENTA');
+
+    expect(body).toMatchObject({
+      code: 'CUPO_SACA_DE_LA_VENTA',
+      zonas: [{ eventId: s.event.id, zona: 'Pista', cupo: 80, sobran: 20 }],
+    });
+    expect(await pista(s)).toMatchObject({ AVAILABLE: 21, totalQuantity: 100 });
+    const zona = await prisma.section.findUniqueOrThrow({ where: { id: s.pista.id } });
+    expect(zona.metadata).toMatchObject({ capacity: 100 });
+  });
+
+  it('el cupo no puede quedar por debajo de lo vendido, apartado y bloqueado', async () => {
+    const s = await pistaDe100();
+
+    const body = await rechazo(guardaCupo(s, 78), 'CUPO_BAJO_LO_EN_USO');
+
+    expect(body.message).toContain('79');
+    expect(await pista(s)).toMatchObject({ AVAILABLE: 21, totalQuantity: 100 });
+    // Justo lo que está en uso sí: se cierran los libres.
+    await guardaCupo(s, 79);
+    expect(await pista(s)).toMatchObject({ BLOCKED: 21, totalQuantity: 79 });
+  });
+
+  it('subir el cupo devuelve a la venta los que sobraban', async () => {
+    const s = await pistaDe100();
+    await guardaCupo(s, 80);
+
+    await guardaCupo(s, 90, false);
+    expect(await pista(s)).toMatchObject({ AVAILABLE: 11, BLOCKED: 10, totalQuantity: 90 });
+
+    await guardaCupo(s, 100, false);
+    expect(await pista(s)).toMatchObject({
+      AVAILABLE: 21,
+      totalQuantity: 100,
+      remainingQuantity: 22,
+    });
+    expect(
+      await prisma.inventoryBlock.count({
+        where: { eventId: s.event.id, category: 'SOBRA_CUPO', releasedAt: null },
+      })
+    ).toBe(0);
+  });
+
+  it('publicar un plano con menos cupo también pide confirmación', async () => {
+    const s = await pistaDe100();
+    const zona = await prisma.section.findUniqueOrThrow({ where: { id: s.pista.id } });
+    await prisma.section.update({
+      where: { id: s.pista.id },
+      data: { metadata: { ...(zona.metadata as Record<string, unknown>), capacity: 80 } as object },
+    });
+
+    await rechazo(layouts().publishToEvent(s.event.id, s.org.id), 'CUPO_SACA_DE_LA_VENTA');
+
+    await layouts().publishToEvent(s.event.id, s.org.id, { confirmaRetiro: true });
+    expect(await pista(s)).toMatchObject({ AVAILABLE: 1, BLOCKED: 20, totalQuantity: 80 });
+    // Volver a publicar lo mismo ya no pregunta ni cambia nada.
+    await layouts().publishToEvent(s.event.id, s.org.id);
+    expect(await pista(s)).toMatchObject({ AVAILABLE: 1, BLOCKED: 20, totalQuantity: 80 });
+  });
+
+  it('lo que sobra por cupo no se libera a mano desde Inventario', async () => {
+    const s = await pistaDe100();
+    await guardaCupo(s, 80);
+    const bloqueo = await prisma.inventoryBlock.findFirstOrThrow({
+      where: { eventId: s.event.id, category: 'SOBRA_CUPO' },
+    });
+    const usuario = await prisma.user.findFirstOrThrow({ where: { organizationId: s.org.id } });
+
+    await expect(
+      new LayoutManagementService(
+        prisma as never,
+        {} as never,
+        {} as never,
+        { log: jest.fn() } as never
+      ).unblockSeats(
+        s.event.id,
+        { blockIds: [bloqueo.id] },
+        { userId: usuario.id, role: 'ADMIN', organizationId: s.org.id },
+        { reason: 'Quiero venderlos de todos modos', category: 'OTRO' }
+      )
+    ).rejects.toMatchObject({ status: 409 });
+    expect(await pista(s)).toMatchObject({ BLOCKED: 20 });
+  });
+
+  it('publicar a la vez que alguien baja el cupo no devuelve a la venta lo que salió', async () => {
+    const s = await pistaDe100();
+    // La publicación ya leyó el plano con cupo 100; el guardado con 80 entra antes de que escriba.
+    let entro = false;
+    const conGuardadoEnMedio = new Proxy(prisma, {
+      get(target, key) {
+        if (key !== '$transaction') return Reflect.get(target, key) as unknown;
+        return async (fn: never, opciones: never) => {
+          if (!entro) {
+            entro = true;
+            await guardaCupo(s, 80);
+          }
+          return target.$transaction(fn, opciones);
+        };
+      },
+    });
+
+    await new VenueLayoutService(
+      conGuardadoEnMedio as never,
+      { allocateInventoryToChannels: jest.fn() } as never,
+      { log: jest.fn() } as never,
+      {} as never
+    ).publishToEvent(s.event.id, s.org.id);
+
+    expect(await pista(s)).toMatchObject({ BLOCKED: 20, AVAILABLE: 1, totalQuantity: 80 });
+  });
+
+  it('un plano viejo con el cupo solo en el mapa no pide confirmación si el cupo no cambia', async () => {
+    const s = await pistaDe100();
+    const map = await mapa(s);
+    const zona = await prisma.section.findUniqueOrThrow({ where: { id: s.pista.id } });
+    const { capacity: _, ...sinCupo } = zona.metadata as Record<string, unknown>;
+    await prisma.section.update({
+      where: { id: s.pista.id },
+      data: { metadata: sinCupo as object },
+    });
+    const conCupo80 = {
+      ...map,
+      sections: map.sections.map((sec) => (sec.slug === 'pista' ? { ...sec, capacity: 80 } : sec)),
+    };
+    await prisma.venueLayout.update({
+      where: { id: s.layout.id },
+      data: { mapData: conCupo80 as object },
+    });
+
+    await layouts().saveMap(s.venue.id, s.org.id, conCupo80);
+
+    expect(await pista(s)).toMatchObject({ AVAILABLE: 21, totalQuantity: 100 });
+  });
+
+  it('restaurar una versión con menos cupo pide confirmación y con ella se restaura', async () => {
+    const s = await pistaDe100();
+    // Con ventas pagadas no se restaura ninguna versión: aquí solo hay apartados.
+    await prisma.ticket.updateMany({
+      where: { eventId: s.event.id, status: TicketStatus.SOLD },
+      data: { status: TicketStatus.HELD },
+    });
+    const map = await mapa(s);
+    const version = await prisma.venueLayoutSnapshot.create({
+      data: {
+        layoutId: s.layout.id,
+        version: 1,
+        publishStatus: 'DRAFT',
+        mapData: {
+          ...map,
+          sections: map.sections.map((sec) =>
+            sec.slug === 'pista' ? { ...sec, capacity: 80 } : sec
+          ),
+        } as object,
+      },
+    });
+    const restaura = (confirmaRetiro?: boolean) =>
+      conBitacora().rollbackToSnapshot(
+        s.venue.id,
+        s.org.id,
+        version.id,
+        'quien-restaura',
+        confirmaRetiro
+      );
+
+    await rechazo(restaura(), 'CUPO_SACA_DE_LA_VENTA');
+    await restaura(true);
+
+    expect(await pista(s)).toMatchObject({ BLOCKED: 20, totalQuantity: 80 });
+  });
+
+  it('Inventario no lista lo que sobra por cupo: liberar «todos» sigue liberando los bloqueos de la gente', async () => {
+    const s = await pistaDe100();
+    await guardaCupo(s, 80);
+    const usuario = await prisma.user.findFirstOrThrow({ where: { organizationId: s.org.id } });
+
+    const lista = await new LayoutManagementService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      { log: jest.fn() } as never
+    ).listBlocks(s.event.id, { userId: usuario.id, role: 'ADMIN', organizationId: s.org.id });
+
+    expect(lista.blocks.map((b) => b.ticketId)).toEqual([s.tickets.tBloqueado.id]);
+    expect(lista.active).toBe(1);
+  });
+
+  it('«Quitar» borra solo lo que sobra por cupo: nunca vendidos, apartados ni libres con historia', async () => {
+    const s = await pistaDe100();
+    await guardaCupo(s, 80);
+    const sobrante = await prisma.ticket.findFirstOrThrow({
+      where: { offerId: s.offerId, status: TicketStatus.BLOCKED },
+    });
+    await prisma.ticketScan.create({
+      data: {
+        ticketId: sobrante.id,
+        scannedBy: 'puerta',
+        channel: SalesChannel.WEB,
+        success: true,
+      },
+    });
+    expect(await conBitacora().sobrantesDeCupo(s.event.id, s.org.id)).toEqual([
+      { offerId: s.offerId, zona: 'Pista', cupo: 80, sobran: 20 },
+    ]);
+    auditoria.log.mockClear();
+
+    // Quien vio menos de los que hoy sobran no los borra: se le enseña la cifra nueva.
+    const cambio = await rechazo(
+      conBitacora().quitarSobrantes(s.event.id, s.org.id, 5, 'quien-quita'),
+      'SOBRANTES_CAMBIARON'
+    );
+    expect(cambio.message).toContain('20');
+    expect(await pista(s)).toMatchObject({ BLOCKED: 20 });
+
+    expect(await conBitacora().quitarSobrantes(s.event.id, s.org.id, 20, 'quien-quita')).toEqual({
+      quitados: 19,
+    });
+
+    // El escaneado se queda bloqueado: borrarlo se llevaría sus lecturas.
+    expect(await pista(s)).toEqual({
+      AVAILABLE: 1,
+      BLOCKED: 1,
+      HELD: 1,
+      SOLD: 78,
+      totalQuantity: 80,
+      remainingQuantity: 2,
+    });
+    expect(auditoria.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'EVENT_STANDING_STOCK_REMOVED',
+        userId: 'quien-quita',
+        metadata: { lugares: 19 },
+      })
+    );
+    expect(await conBitacora().quitarSobrantes(s.event.id, s.org.id, 1, 'quien-quita')).toEqual({
+      quitados: 0,
+    });
+    await expect(
+      conBitacora().quitarSobrantes(s.event.id, 'otra-organizacion', 1, 'ajeno')
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('una zona de pie con sobrantes se puede quitar del plano: no cuentan como lugares de alguien', async () => {
+    const s = await seed();
+    await layouts().publishToEvent(s.event.id, s.org.id);
+    // Sin nadie en la pista: el apartado general de la semilla queda libre.
+    await prisma.ticket.update({
+      where: { id: s.tickets.gaApartado.id },
+      data: { status: 'AVAILABLE' },
+    });
+    const zona = await prisma.section.findUniqueOrThrow({ where: { id: s.pista.id } });
+    await prisma.section.update({
+      where: { id: s.pista.id },
+      data: { metadata: { ...(zona.metadata as Record<string, unknown>), capacity: 1 } as object },
+    });
+    await layouts().publishToEvent(s.event.id, s.org.id, { confirmaRetiro: true });
+    const map = await mapa(s);
+
+    await layouts().saveMap(s.venue.id, s.org.id, {
+      ...map,
+      sections: map.sections.filter((sec) => sec.slug !== 'pista'),
+    });
+    await layouts().publishToEvent(s.event.id, s.org.id);
+
+    expect(await prisma.ticket.count({ where: { eventId: s.event.id, seatId: null } })).toBe(0);
   });
 
   it('republicar un plano que ya no trae lugares en uso responde 409, dice cuáles y no cambia nada', async () => {

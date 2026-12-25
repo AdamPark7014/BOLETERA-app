@@ -1,0 +1,38 @@
+.aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--bl-space-3);
+  margin-bottom: var(--bl-space-3);
+  padding: var(--bl-space-3);
+  border: 1px solid var(--bl-warning-border);
+  border-radius: var(--bl-radius-md);
+  background: var(--bl-warning-subtle);
+  color: var(--bl-warning-text);
+  font-size: var(--bl-text-sm);
+}
+
+.texto {
+  display: flex;
+  flex: 1 1 18rem;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.boton {
+  min-height: 44px;
+  padding: 0 var(--bl-space-3);
+  border: 1px solid var(--bl-warning-border);
+  border-radius: var(--bl-radius-md);
+  background: var(--bl-surface);
+  color: var(--bl-text-primary);
+  font: 600 var(--bl-text-sm) / 1.2 inherit;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
