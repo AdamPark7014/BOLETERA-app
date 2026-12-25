@@ -1,6 +1,8 @@
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { ROLES_KEY } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { EventManagementController } from '../event-management/event-management.controller';
 import { PricingController } from './pricing.controller';
 
 /**
@@ -48,6 +50,17 @@ describe('PricingController · roles de escritura de precios', () => {
   it.each(WRITE_HANDLERS)('%s: ADMIN y SUPER_ADMIN pasan', (handler) => {
     expect(guard.canActivate(contextFor(handler, 'ADMIN'))).toBe(true);
     expect(guard.canActivate(contextFor(handler, 'SUPER_ADMIN'))).toBe(true);
+  });
+
+  // El precio de la zona, las reglas del evento y las tasas también son solo de administración, y la ruta lo dice por
+  // sí misma: si algún día se abre al portal del promotor, sigue cerrada.
+  it.each([
+    ['updateOffer', EventManagementController],
+    ['setPricingRules', EventManagementController],
+    ['saveRates', PricingController],
+  ] as const)('%s: solo ADMIN y SUPER_ADMIN', (handler, controller) => {
+    const method = (controller.prototype as unknown as Record<string, () => unknown>)[handler]!;
+    expect(new Reflector().get<string[]>(ROLES_KEY, method)).toEqual(['ADMIN', 'SUPER_ADMIN']);
   });
 
   it.each(READ_HANDLERS)('%s: VENUE_MANAGER sigue consultando', (handler) => {

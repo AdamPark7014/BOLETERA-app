@@ -128,7 +128,7 @@ export class PricingController {
 
   @Patch('rates')
   @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
+  @Roles(...WRITE_ROLES)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Guardar tasa de cargo e IVA' })
   saveRates(

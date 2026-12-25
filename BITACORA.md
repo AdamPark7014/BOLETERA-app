@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 05:00 (México) · claude-code (precios) · Diseño del precio por forma de pago, versión pulida; rutas de precio declaradas solo para administración (en main, sin publicar)
+
+- **Adam (04:44, al ver el primer diseño):** «Perocperfeccuonalo» (se leyó como «Pero perfecciónalo»). No es todavía el sí para programarlo.
+- **Diseño nuevo:** https://claude.ai/artifact/W2aDcyo3LvriiFBeQetHPF, con el marco Marfil del panel y la taquilla (`sistema-unico`) y la tienda oscura. Una regla para todas las zonas (transferencia y efectivo, % menos que tarjeta) con precio propio por zona; vista de lo que paga el cliente y lo que recibe el promotor; resumen antes de guardar; pago en tienda; cobro en taquilla. Los porcentajes y precios son de ejemplo.
+- **Revisado:** imágenes a 360, 390, 430, 820, 1180, 1366 y 1920 sin desborde ni botones de menos de 44 px. No se pudo abrir el lienzo publicado (pide sesión de claude.ai) ni se corrió el capataz: es maqueta.
+- **Corrección a la entrada de las 04:40:** el promotor NO podía cambiar precios. `RolesGuard` lo deja solo en su portal desde `d6cc6bdd` (12-12), aunque las rutas lo nombraran. Se quitó su nombre de `PUT events/manage/:id/offers/:offerId`, `PUT events/manage/:id/pricing` y `PATCH pricing/rates`, con prueba.
+- **Verificado:** tsc 0, eslint 0 errores, jest de precios, cargos y eventos 181 de 181.
+- **Pendiente:** el sí de Adam al diseño; luego migración, API, web, taquilla, Android e iOS. `orders.service` y `taquilla-pos.service` los tiene otra sesión.
+
 ## 25-12-2026, 04:40 (México) · claude-code (precios) · Cambio de precio de zona probado hasta el cobro; «desde/hasta» y precios inválidos corregidos (en main, sin publicar)
 
 - **Adam:** «asegúrate que cambias precios en el admin, se vean reflejados y que de verdad se cobre con el nuevo precio en todos lados… Y que puedas tener precio dependiendo si es tarjeta o efectivo».

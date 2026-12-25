@@ -123,7 +123,7 @@ export class EventManagementController {
   // ==================== PRICING CONFIGURATION ====================
 
   @Put(':eventId/offers/:offerId')
-  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @Roles('ADMIN', 'SUPER_ADMIN')
   @UseGuards(EventOrgAccessGuard)
   @ApiOperation({ summary: 'Update offer price or name' })
   async updateOffer(
@@ -135,7 +135,7 @@ export class EventManagementController {
   }
 
   @Put(':eventId/pricing')
-  @Roles('PROMOTER', 'ADMIN')
+  @Roles('ADMIN', 'SUPER_ADMIN')
   @UseGuards(EventOrgAccessGuard)
   @ApiOperation({ summary: 'Configure pricing rules' })
   async setPricingRules(
