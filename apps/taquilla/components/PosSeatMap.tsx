@@ -485,6 +485,29 @@ export function PosSeatMap({
           pasos.sort((a, b) => a - b);
           const paso = pasos.length ? pasos[Math.floor(pasos.length / 2)]! : R * 2.4;
           const tocable = Math.min(MAX_SCALE, 34 / paso);
+          // Tableta: la zona entera de alto (todas las filas, de la A a la última, con su letra), tan cerca como
+          // quepa sin pasar del paso tocable. Solo el teléfono abre en la fila A y se recorre arrastrando.
+          if (vw >= 600) {
+            const deAlto = (vh - arriba - abajo) / Math.max(maxY - minY, 40);
+            const t = Math.max(next, Math.min(tocable, deAlto));
+            if (t > next) {
+              const elegidasT = use.filter((st) => selectedRef.current.has(st.id));
+              const cxT = elegidasT.length
+                ? elegidasT.reduce((n, st) => n + st.x, 0) / elegidasT.length
+                : (minX + maxX) / 2;
+              const anchoT = (maxX - minX) * t;
+              // Si la zona cabe de ancho se centra; si no, la vista va a la selección sin dejar hueco a los lados.
+              const txT =
+                anchoT <= vw - izq * 2
+                  ? (vw - anchoT) / 2 - minX * t
+                  : Math.min(izq - minX * t, Math.max(vw - izq - maxX * t, vw / 2 - cxT * t));
+              setAnimar(animate);
+              setScale(t);
+              setTx(txT);
+              setTy(arriba + Math.max(0, vh - arriba - abajo - (maxY - minY) * t) / 2 - minY * t);
+              return;
+            }
+          }
           if (tocable > next) {
             // Con butacas elegidas, la vista se centra en ellas; si no, en la butaca de en medio de la primera fila
             // (la fila de menor «y» promedio). En un plano curvo, la butaca más alta de la zona es la punta de una

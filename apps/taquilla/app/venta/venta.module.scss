@@ -3168,7 +3168,8 @@ $champana-2: #e3cfa9;
 
 // Pantallas bajas (tablet horizontal, laptop de 768): el teclado numérico no cabe bajo los billetes; el importe se
 // escribe con el teclado físico o con los billetes. Antes quedaba cortado bajo Cobrar.
-@media (max-height: 900px) and (min-width: 721px) and (pointer: fine) {
+// En tableta táctil tampoco: «Otro» abre el teclado del sistema y el de la pantalla quedaba partido bajo «Cambio».
+@media (max-height: 900px) and (min-width: 721px) {
   .kp {
     display: none;
   }
@@ -5256,9 +5257,10 @@ $champana-2: #e3cfa9;
 }
 
 // Táctil sin ratón: las letras de atajo de las formas de pago (E, T, X, C) son ruido, igual que los <kbd> de globals.
+// Con !important porque la regla de la columna de cobro (más específica) las pone en grid.
 @media (hover: none) and (pointer: coarse) {
   .pm .k {
-    display: none;
+    display: none !important;
   }
 }
 
