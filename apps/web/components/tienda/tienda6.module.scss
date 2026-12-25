@@ -856,7 +856,7 @@
 }
 
 // Sin foto el cartel va oscuro en los dos temas: el nombre en blanco se lee (en claro quedaba blanco sobre crema).
-.pic:has(> .picVacia) {
+:global([data-grande]) .pic:has(> .picVacia) {
   background:
     radial-gradient(70% 60% at 50% 35%, hsl(var(--ev-h, 38) 40% 34% / 0.8), transparent 70%),
     #17151a;

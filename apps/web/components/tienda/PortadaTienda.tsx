@@ -1,7 +1,9 @@
 import Link from 'next/link';
 import { FotoEvento, encuadreDe, focoCss } from '@/components/inicio/Arte';
 import { dinero } from '@/lib/inicio/fechas';
-import type { BandaRecinto, Destacado } from '@/lib/inicio/tipos';
+import type { BandaRecinto, Destacado, InicioDatos } from '@/lib/inicio/tipos';
+import { CarteleraTienda } from './CarteleraTienda';
+import { EncabezadoTienda, PieTienda } from './EncabezadoTienda';
 import { renderRecinto } from './recintos';
 import styles from './tienda6.module.scss';
 
@@ -267,5 +269,55 @@ export function SinEventos({ error, titulo }: { error: boolean; titulo?: string 
         </div>
       </div>
     </section>
+  );
+}
+
+/** Inicio de la tienda (galería aprobada 24-12-2026). Uno o muchos eventos, búsqueda, vacío y error. */
+export function PortadaTienda({
+  datos,
+  cuentaEliminada,
+}: {
+  datos: InicioDatos;
+  cuentaEliminada: boolean;
+}) {
+  const principal = datos.estado === 'ok' && !datos.resultados ? datos.destacados[0] : undefined;
+  const resto = principal ? datos.cartelera.filter((c) => c.id !== principal.id) : [];
+  const varios = resto.length > 0;
+
+  return (
+    <>
+      <EncabezadoTienda variante={datos.resultados ? 'solido' : 'escenario'} />
+      <main id="contenido" tabIndex={-1} className={styles.main}>
+        {cuentaEliminada ? (
+          <p className={styles.w} role="status" style={{ padding: '96px 0 0' }}>
+            Tu cuenta se eliminó.
+          </p>
+        ) : null}
+        {datos.resultados ? (
+          <CarteleraTienda
+            titulo={datos.resultados.titulo}
+            eventos={datos.resultados.eventos}
+            vacio={
+              datos.estado === 'error'
+                ? 'No pudimos buscar ahora. Intenta de nuevo.'
+                : 'Sin resultados.'
+            }
+            h1
+          />
+        ) : principal ? (
+          <>
+            <Escenario d={principal} varios={varios} />
+            {varios ? (
+              <CarteleraTienda titulo="Cartelera" eventos={resto} vacio="" />
+            ) : datos.recinto ? (
+              <Recinto banda={datos.recinto} d={principal} ahoraIso={datos.ahoraIso} />
+            ) : null}
+          </>
+        ) : (
+          <SinEventos error={datos.estado === 'error'} />
+        )}
+      </main>
+      <PieTienda />
+    </>
   );
 }

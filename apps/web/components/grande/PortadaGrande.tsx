@@ -66,7 +66,7 @@ export function PortadaGrande({
     return (
       <>
         <EncabezadoTienda variante={base.resultados ? 'solido' : 'escenario'} />
-        <main id="contenido" tabIndex={-1} className={tienda.main}>
+        <main data-grande id="contenido" tabIndex={-1} className={tienda.main}>
           {aviso}
           {base.resultados ? (
             <CarteleraTienda
@@ -103,7 +103,7 @@ export function PortadaGrande({
     return (
       <>
         <EncabezadoTienda variante="escenario" categorias={categorias} />
-        <main id="contenido" tabIndex={-1} className={tienda.main}>
+        <main data-grande id="contenido" tabIndex={-1} className={tienda.main}>
           {aviso}
           <Escenario d={principal} varios={resto.length > 0} />
           {resto.length > 0 ? (
@@ -186,7 +186,7 @@ export function PortadaGrande({
   return (
     <>
       <EncabezadoTienda variante="escenario" categorias={categorias} />
-      <main id="contenido" tabIndex={-1} className={tienda.main}>
+      <main data-grande id="contenido" tabIndex={-1} className={tienda.main}>
         {aviso}
         <Escenario d={principal} varios sigue={<HeroSigue lista={sigue} />} />
         <BuscadorPortada

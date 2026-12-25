@@ -122,6 +122,8 @@ services:
       API_INTERNAL_URL: http://bt-api:4000/api/v1
       # IP real del comprador hacia el limitador del API (el API la lee de su .env).
       SSR_FORWARD_SECRET: ${SSR_FORWARD_SECRET:-}
+      # Tienda «en grande»: apagada salvo TIENDA_GRANDE=1 en el .env (se lee al pedir la página, no al compilar).
+      TIENDA_GRANDE: ${TIENDA_GRANDE:-}
     depends_on: [api]
     networks: [interna, proxy]
 
