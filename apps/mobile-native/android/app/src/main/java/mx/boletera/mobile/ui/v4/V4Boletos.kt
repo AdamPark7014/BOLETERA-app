@@ -137,7 +137,7 @@ fun V4BoletosScreen(
                         item(key = "confirmar-correo") {
                             Box(Modifier.padding(top = 16.dp)) {
                                 V4AvisoDeBoletos(
-                                    "Confirma tu correo para ver tus compras y boletos recibidos.",
+                                    "Confirma tu correo para ver tus compras y boletos recibidos. Si habías puesto contraseña, deja de funcionar.",
                                     V4Gl.EnvelopeSimpleFill,
                                     accion = "Confirmar",
                                     onAccion = onConfirmarCorreo,

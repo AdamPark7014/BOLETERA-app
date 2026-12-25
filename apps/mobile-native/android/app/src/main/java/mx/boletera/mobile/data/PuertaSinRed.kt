@@ -224,6 +224,9 @@ data class EscaneoLocal(
     }
 }
 
+/** La forma de la firma que pone la app del comprador. */
+private val FIRMA_V2 = Regex("v2\\.[0-9a-f]{32}")
+
 private val ISO_UTC = ThreadLocal.withInitial {
     SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
 }
@@ -353,8 +356,11 @@ class ValidadorLocal(
                 null,
             )
 
-        // El QR de quien regaló o vendió el boleto: se reconoce aunque la lista no traiga la clave vigente.
-        if (firmaRevocada(entrada.revocadas, qr, ahoraMs)) {
+        // El QR de quien regaló o vendió el boleto: se reconoce aunque la lista no traiga la clave vigente. De un boleto
+        // que cambió de dueño tampoco pasa un QR sin firma.
+        if (entrada.revocadas.isNotEmpty() &&
+            (!FIRMA_V2.matches(qr.firma) || firmaRevocada(entrada.revocadas, qr, ahoraMs))
+        ) {
             return ValidacionLocal(
                 ResultadoPuerta.Rechazo(
                     titulo = "BOLETO TRANSFERIDO",
@@ -476,7 +482,8 @@ class ValidadorLocal(
         if (dada.length != 32) return false
         val ventana = RotatingTicketCode.windowAt(ahoraMs)
         return claves.any { clave ->
-            (ventana - 240..ventana + 8).any { w ->
+            // Un día hacia atrás (capturas) y dos minutos adelante, como el servidor.
+            (ventana + 8 downTo ventana - 5760).any { w ->
                 runCatching { RotatingTicketCode.sign(clave, qr.ticketId, qr.eventId, w) }.getOrNull() == dada
             }
         }

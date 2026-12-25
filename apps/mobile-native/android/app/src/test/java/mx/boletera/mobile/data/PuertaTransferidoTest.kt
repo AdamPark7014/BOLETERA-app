@@ -40,9 +40,20 @@ class PuertaTransferidoTest {
             assertEquals("BOLETO TRANSFERIDO", rechazo.titulo)
             assertNull(r.escaneo)
         }
-        // Una captura de hace media hora también se reconoce.
-        val captura = validador(null).validar(qr(vieja, ahora - 30 * 60_000L), ModoPuerta.ENTRADA, ahora)
-        assertEquals("BOLETO TRANSFERIDO", (captura.resultado as ResultadoPuerta.Rechazo).titulo)
+        // Una captura de horas antes también se reconoce.
+        for (antes in listOf(30 * 60_000L, 20 * 3_600_000L)) {
+            val captura = validador(null).validar(qr(vieja, ahora - antes), ModoPuerta.ENTRADA, ahora)
+            assertEquals("BOLETO TRANSFERIDO", (captura.resultado as ResultadoPuerta.Rechazo).titulo)
+        }
+    }
+
+    @Test
+    fun deUnBoletoQueCambioDeDuenoNoPasaUnQrSinFirma() {
+        for (firma in listOf("", "v2.", "x".repeat(32))) {
+            val texto = """{"v":2,"t":"tk1","e":"ev1","s":"$firma"}"""
+            val r = validador(null).validar(texto, ModoPuerta.ENTRADA, ahora)
+            assertEquals("BOLETO TRANSFERIDO", (r.resultado as ResultadoPuerta.Rechazo).titulo)
+        }
     }
 
     @Test

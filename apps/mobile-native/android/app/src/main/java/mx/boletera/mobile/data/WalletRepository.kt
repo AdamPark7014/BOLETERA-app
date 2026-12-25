@@ -225,16 +225,6 @@ class WalletRepository(context: Context) {
         )
     }
 
-    private fun mensajeDeError(codigo: Int, cuerpo: String): String = when (codigo) {
-        401, 403 -> "Este boleto no es de esta cuenta. Revisa el código de la orden."
-        404 -> "No encontramos esa orden. Comprueba el código."
-        400 -> runCatching { JSONObject(cuerpo).optString("message") }
-            .getOrNull()?.takeIf { it.isNotBlank() }
-            ?: "La orden todavía no está pagada."
-        in 500..599 -> "El servidor no responde. Tu copia guardada sigue sirviendo."
-        else -> "No se pudo obtener el boleto (error $codigo)."
-    }
-
     private fun claveCartera(publicId: String) = "cartera:$publicId"
 
     private companion object {
@@ -244,6 +234,21 @@ class WalletRepository(context: Context) {
 }
 
 class WalletException(message: String, val codigo: Int = 0) : Exception(message)
+
+/** La frase de una respuesta que no trajo boletos. */
+internal fun mensajeDeError(codigo: Int, cuerpo: String): String = when (codigo) {
+    401, 403 -> runCatching { JSONObject(cuerpo) }.getOrNull()
+        // Sin correo confirmado el API lo dice; no es «de otra cuenta».
+        ?.takeIf { it.optString("code") == "EMAIL_NOT_VERIFIED" }
+        ?.optString("message")?.takeIf { it.isNotBlank() }
+        ?: "Este boleto no es de esta cuenta. Revisa el código de la orden."
+    404 -> "No encontramos esa orden. Comprueba el código."
+    400 -> runCatching { JSONObject(cuerpo).optString("message") }
+        .getOrNull()?.takeIf { it.isNotBlank() }
+        ?: "La orden todavía no está pagada."
+    in 500..599 -> "El servidor no responde. Tu copia guardada sigue sirviendo."
+    else -> "No se pudo obtener el boleto (error $codigo)."
+}
 
 /** Una sola frase para cuando se muestran las copias guardadas, según por qué no se pudo actualizar. */
 fun avisoDeCopias(causa: CausaDeFalla): String = when (causa) {
