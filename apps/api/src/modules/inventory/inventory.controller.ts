@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -492,18 +493,27 @@ export class InventoryController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(...STAFF_ROLES)
   @ApiBearerAuth()
-  releaseAsStaff(
+  async releaseAsStaff(
     @Param('id') id: string,
     @CurrentUser() user: { sub: string; role?: string; organizationId?: string | null }
   ) {
     // El id del hold no dice de qué organización es, así que EventOrgAccessGuard
     // no puede actuar aquí: la comprobación baja al servicio, que resuelve el
     // evento del hold y contrasta su organización con la del token.
-    return this.inventory.releaseHold(id, {
+    const result = await this.inventory.releaseHold(id, {
       staff: true,
       staffRole: user.role,
       staffOrganizationId: user.organizationId ?? null,
     });
+    // Un lugar con pago en curso no se suelta ni por administración.
+    if (!result.released && result.reason === 'in_order') {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'SEAT_PAYING',
+        message: 'Está pagando',
+      });
+    }
+    return result;
   }
 
   // ---------------------------------------------------------------------------

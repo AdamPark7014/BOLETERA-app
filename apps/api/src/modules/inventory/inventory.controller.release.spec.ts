@@ -50,6 +50,17 @@ describe('InventoryController · soltar apartado de invitado', () => {
     });
   });
 
+  it('el personal recibe 409 «Está pagando» si el lugar tiene un pago en curso', async () => {
+    const { controller, releaseHold } = build();
+    releaseHold.mockResolvedValueOnce({ released: false, reason: 'in_order' });
+    await expect(
+      controller.releaseAsStaff('h1', { sub: 'u1', role: 'ADMIN', organizationId: 'org' })
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'SEAT_PAYING', message: 'Está pagando' },
+    });
+  });
+
   it('una identidad falsificada se rechaza y no llega al servicio', async () => {
     const { controller, releaseHold } = build();
     expect(() =>

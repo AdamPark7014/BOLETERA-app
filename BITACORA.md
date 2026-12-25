@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026 07:12 UTC · claude-code · Soltar apartados: por función, y nunca con pago en curso (en main, sin desplegar)
+
+- **Falla:** `releaseSeats` (POST `/layouts/:layoutId/seats/release`) buscaba apartados solo por butaca; las funciones comparten plano. Además llamaba a `releaseHold` sin organización ni rol, así que **hoy responde 403 a todos** (reproducido contra Postgres); el cruce entre funciones quedaba oculto por eso.
+- **Arreglo:** `eventId` obligatorio (400), filtro por función y organización. Regla de Adam: un lugar con pago en curso (apartado reclamado, `SeatHold.orderId`, por una orden PENDING) no lo suelta ni administración: `paying: [...]`, y si todos están pagando, 409 `SEAT_PAYING` «Está pagando». Igual en DELETE `/inventory/staff/holds/:id`. El panel manda `eventId` y muestra el motivo (`InventoryBlocksPanel` hoy no está montado en ninguna pantalla).
+- **Verificado:** `tsc` API y admin 0; eslint 0; jest API 1866 pasan, 11 saltadas, 1 falla ajena por carga (`event-art/art-quality`, sola pasa 6/6); prueba nueva `layout-management.release.db.spec.ts` contra `boletera_claim_test`.
+- **Paridad móvil:** Web (panel) y API hechos; Android e iOS no aplica (no llaman `seats/release` ni `staff/holds`).
+- **Notado, no tocado:** `admin.service.ts` `cancelOrderForOrg` cancela una orden PENDING y suelta sus lugares aunque haya pago abierto; `event-org-access.guard.ts` `readEventId` mira `?eventId` antes que el cuerpo (en POST `inventory/staff/holds` se valida un evento y se aparta otro).
+
 ## 25-12-2026, 04:40 UTC · claude-code · cola iOS, láminas para el sí, 3D nuevo en las apps
 
 - **iOS, regla de la cola** (e2559033 + 40686a36): un 5xx o un tiempo agotado ya no prueban que la venta no llegó; queda «en proceso» con la misma clave, igual que Android. Si una venta ya «en proceso» recibe un 5xx al reintentar, no cuenta como otra respuesta (lo detectó el CI). CI 51724233012 en curso.

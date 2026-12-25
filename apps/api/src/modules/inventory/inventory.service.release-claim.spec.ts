@@ -62,12 +62,24 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
     expect(updateMany).toHaveBeenCalled();
   });
 
-  it('el personal del evento sí puede soltarlos', async () => {
+  const personal = { staff: true, staffRole: 'ADMIN', staffOrganizationId: 'org' };
+
+  it('ni administración suelta un lugar con pago en curso (25-12-2026)', async () => {
     const { service, updateMany } = build(hold, 'PENDING');
-    await expect(
-      service.releaseHold('h1', { staff: true, staffRole: 'ADMIN', staffOrganizationId: 'org' })
-    ).resolves.toEqual({ released: true });
-    expect(updateMany).toHaveBeenCalled();
+    await expect(service.releaseHold('h1', personal)).resolves.toEqual({
+      released: false,
+      reason: 'in_order',
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it('el personal sí suelta apartados ajenos sin pago en curso, con el mismo CAS por orderId', async () => {
+    const { service, updateMany } = build(hold, 'FAILED');
+    await expect(service.releaseHold('h1', personal)).resolves.toEqual({ released: true });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'h1', status: 'ACTIVE', orderId: 'o1' },
+      data: expect.objectContaining({ status: 'RELEASED' }),
+    });
   });
 
   it('una llamada interna sin solicitante (cancelar una orden FAILED desde el panel, taquilla) tampoco suelta lugares de otra orden viva', async () => {

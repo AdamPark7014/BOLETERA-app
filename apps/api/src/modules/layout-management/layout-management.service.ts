@@ -543,45 +543,50 @@ export class LayoutManagementService {
   }
 
   /**
-   * Liberación administrativa (kill) de holds activos.
+   * Liberación administrativa (kill) de holds activos de UNA función.
    *
    * Ruta antes anónima: cualquiera podía liberar los holds de otros compradores
-   * durante un onsale. Ahora exige operador de la organización dueña del evento
-   * de cada butaca, motivo obligatorio y registro de auditoría por lote.
+   * durante un onsale. Ahora exige operador de la organización dueña del evento,
+   * motivo obligatorio y registro de auditoría por lote.
+   *
+   * Las funciones de un evento comparten plano, y por tanto butacas: sin `eventId`
+   * soltar en una función soltaba el apartado de otra. Un lugar con pago en curso
+   * no se suelta: va en `paying`, y si todos están pagando se responde 409.
    */
-  async releaseSeats(seatIds: string[], operator: OperatorContext, action: ReasonedAction) {
+  async releaseSeats(
+    eventId: string,
+    seatIds: string[],
+    operator: OperatorContext,
+    action: ReasonedAction
+  ) {
     const reasoned = this.assertReason(action);
+
+    if (typeof eventId !== 'string' || !eventId.trim()) {
+      throw new BadRequestException('Falta la función (eventId) de la que se sueltan las butacas.');
+    }
+    await this.assertEventInOrg(eventId, operator);
 
     if (!Array.isArray(seatIds) || seatIds.length === 0) {
       throw new BadRequestException('seatIds es obligatorio');
     }
 
-    const holds = await this.prisma.seatHold.findMany({
-      where: { seatId: { in: seatIds }, status: 'ACTIVE' },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true, seatId: true, eventId: true },
-    });
-
-    // Un solo lote puede tocar varios eventos: se valida el tenant de todos antes
-    // de liberar nada, para que la operación sea todo-o-nada respecto a permisos.
-    const eventIds = [...new Set(holds.map((h) => h.eventId).filter(Boolean))] as string[];
-    for (const eventId of eventIds) {
-      await this.assertEventInOrg(eventId, operator);
-    }
-
-    // Solo el hold más reciente por butaca (findMany devuelve todos los activos).
-    const seen = new Set<string>();
-    const targets = holds.filter((h) => {
-      if (!h.seatId || seen.has(h.seatId)) return false;
-      seen.add(h.seatId);
-      return true;
+    // Un apartado ACTIVE por (evento, butaca): lo garantiza `SeatHold_active_seat_unique`.
+    const targets = await this.prisma.seatHold.findMany({
+      where: { eventId, seatId: { in: seatIds }, status: 'ACTIVE' },
+      select: { id: true, seatId: true },
     });
 
     let released = 0;
     const failed: string[] = [];
+    const paying: string[] = [];
     for (const hold of targets) {
-      const result = await this.inventory.releaseHold(hold.id, { staff: true });
-      if (result?.released) released += 1;
+      const result = await this.inventory.releaseHold(hold.id, {
+        staff: true,
+        staffRole: operator.role,
+        staffOrganizationId: operator.organizationId,
+      });
+      if (result.released) released += 1;
+      else if (result.reason === 'in_order') paying.push(hold.seatId as string);
       else failed.push(hold.seatId as string);
     }
 
@@ -596,15 +601,25 @@ export class LayoutManagementService {
         released,
         notActive: seatIds.length - targets.length,
         failed,
-        eventIds,
+        paying,
+        eventIds: [eventId],
         reason: reasoned.reason,
         category: reasoned.category,
       },
     });
 
     this.logger.log(
-      `Admin release: ${released}/${seatIds.length} butacas por ${operator.userId} — ${reasoned.category}`
+      `Admin release: ${released}/${seatIds.length} butacas de ${eventId} por ${operator.userId} — ${reasoned.category}`
     );
+
+    if (paying.length && paying.length === targets.length) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: 'SEAT_PAYING',
+        message: 'Está pagando',
+        paying,
+      });
+    }
 
     return {
       requested: seatIds.length,
@@ -612,6 +627,8 @@ export class LayoutManagementService {
       /** Butacas pedidas que no tenían hold activo (no es un error). */
       notActive: seatIds.length - targets.length,
       failed,
+      /** Butacas con pago en curso: siguen apartadas. */
+      paying,
       reason: reasoned.reason,
       category: reasoned.category,
     };

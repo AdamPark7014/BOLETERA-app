@@ -83,13 +83,17 @@ export function InventoryBlocksPanel({
         );
       } else {
         const res: AdminReleaseResult = await releaseSeats(token, layoutId, {
+          eventId,
           seatIds,
           reason: reason.trim(),
           category,
         });
         const failed = res.failed?.length ? ` · ${res.failed.length} fallaron` : '';
+        const paying = res.paying?.length
+          ? ` · Está pagando (no se soltó): ${res.paying.join(', ')}`
+          : '';
         setResult(
-          `Liberadas ${res.released} de ${res.requested} butacas · ${res.notActive} ya no estaban bloqueadas${failed}.`
+          `Liberadas ${res.released} de ${res.requested} butacas · ${res.notActive} ya no estaban bloqueadas${failed}${paying}.`
         );
       }
     } catch (err) {

@@ -1258,7 +1258,7 @@ export class InventoryService {
 
   /**
    * @param requester cuando viene (llamadas desde HTTP) se exige propiedad.
-   *   Las llamadas internas ya autorizadas (POS, layout) lo omiten.
+   *   Las llamadas internas ya autorizadas (POS, cancelar orden) lo omiten.
    */
   async releaseHold(
     holdId: string,
@@ -1278,10 +1278,10 @@ export class InventoryService {
       this.assertHoldOwnership(hold, requester);
     }
     // Lugares que ya están en una compra EN CURSO (orden PENDING con pago abierto o referencia entregada) no los suelta
-    // quien los apartó ni una llamada interna sin solicitante (cancelar una orden FAILED desde el panel, taquilla que
-    // pierde señal): se revenderían mientras esa orden sigue pagable. La orden los libera sola al vencer o al fallar.
-    // Solo el personal del evento puede soltarlos (cancelaciones, correcciones).
-    if (!requester?.staff && hold.orderId) {
+    // NADIE: ni quien los apartó, ni una llamada interna sin solicitante (cancelar una orden FAILED desde el panel,
+    // taquilla que pierde señal), ni administración (Adam, 25-12-2026: «está pagando»). Se revenderían mientras esa
+    // orden sigue pagable. La orden los libera sola al vencer o al fallar.
+    if (hold.orderId) {
       const inOrder = await this.prisma.order.findFirst({
         where: { id: hold.orderId, status: OrderStatus.PENDING },
         select: { id: true },
@@ -1297,7 +1297,7 @@ export class InventoryService {
       where: {
         id: holdId,
         status: HoldStatus.ACTIVE,
-        ...(requester?.staff ? {} : { orderId: hold.orderId ?? null }),
+        orderId: hold.orderId ?? null,
       },
       data: { status: HoldStatus.RELEASED, releasedAt: new Date() },
     });
