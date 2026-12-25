@@ -2,7 +2,8 @@ import { PrismaClient } from '@prisma/client';
 import { AuditService } from '../../common/audit.service';
 import { AdminService } from '../admin/admin.service';
 import { InventoryService } from '../inventory/inventory.service';
-import { claimHolds } from '../orders/hold-claim';
+import { HoldsClaimedError, claimHolds } from '../orders/hold-claim';
+import { PaymentService } from '../payment/payment.service';
 import { LayoutManagementService } from './layout-management.service';
 
 /**
@@ -63,8 +64,26 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
     await prisma.$disconnect();
   }, 120_000);
 
-  /** Servicios reales sobre la base; solo Redis y la lista de espera son de mentira. */
+  /** Servicios reales sobre la base; Redis, la lista de espera y el banco (CentumPay) son de mentira. */
   function services() {
+    // Lo que el banco contesta al preguntar por una venta: por omisión «aún no está pagada».
+    const capture = jest.fn(
+      async (): Promise<{ success: boolean; errorCode?: string }> => ({
+        success: false,
+        errorCode: 'AWAITING_CONFIRMATION',
+      })
+    );
+    const payments = new PaymentService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      new AuditService(prisma as never),
+      undefined,
+      {
+        accountForWebhook: async () => ({ account: {}, organizationId: null }),
+        provider: { capture },
+      } as never
+    );
     const redis = {
       getJson: jest.fn().mockResolvedValue(null),
       releaseLock: jest.fn().mockResolvedValue(true),
@@ -77,7 +96,9 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
       {} as never,
       {} as never,
       { notifyBatch: async () => undefined } as never,
-      {} as never
+      {} as never,
+      undefined,
+      payments
     );
     const layouts = new LayoutManagementService(
       prisma as never,
@@ -85,7 +106,14 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
       inventory,
       new AuditService(prisma as never)
     );
-    return { inventory, layouts };
+    const admin = new AdminService(
+      prisma as never,
+      payments,
+      {} as never,
+      new AuditService(prisma as never),
+      inventory
+    );
+    return { inventory, layouts, payments, capture, admin };
   }
 
   /** Dos funciones (A y B) sobre el mismo plano de dos butacas; las cuatro butacas-función apartadas. */
@@ -216,8 +244,23 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
         },
       });
 
+    /** Venta real en CentumPay (con su token): la que la conciliación consulta. */
+    const venta = (orderId: string, holdId: string, minutes: number) =>
+      prisma.paymentIntent.create({
+        data: {
+          orderId,
+          provider: 'CENTUMPAY',
+          externalId: `${slug}-venta-${holdId}`,
+          amount: '100.00',
+          currency: 'MXN',
+          status: 'PENDING',
+          expiresAt: new Date(Date.now() + minutes * 60_000),
+          metadata: { gatewayAccountId: 'acc-prueba', holdIds: [holdId] },
+        },
+      });
+
     const operator = { userId: user.id, organizationId: org.id, role: 'ADMIN' };
-    return { org, layout, s1, s2, a, b, operator, reclamar, intento };
+    return { org, layout, s1, s2, a, b, operator, reclamar, intento, venta };
   }
 
   const estado = async (eventId: string, seatId: string) => ({
@@ -309,6 +352,22 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
     expect(await estado(s.a.event.id, s.s2.id)).toEqual(LIBRE);
   });
 
+  it('plazo vigente: el 409 dice hasta cuándo (`venceEn`) y no se pregunta al banco', async () => {
+    const s = await seed();
+    const holdId = s.a.holds[s.s1.id]!;
+    const order = await s.reclamar(holdId, s.a.event.id, 'PENDING');
+    const intent = await s.venta(order.id, holdId, 10);
+    const { layouts, capture } = services();
+    await expect(
+      layouts.releaseSeats(s.layout.id, s.a.event.id, [s.s1.id], s.operator, MOTIVO)
+    ).rejects.toMatchObject({
+      status: 409,
+      response: { code: 'SEAT_PAYING', venceEn: intent.expiresAt!.toISOString() },
+    });
+    expect(capture).not.toHaveBeenCalled();
+    expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
+  });
+
   it('si todos están pagando responde 409 «Está pagando»', async () => {
     const s = await seed();
     await s.reclamar(s.a.holds[s.s1.id]!, s.a.event.id, 'PENDING');
@@ -330,17 +389,15 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
     await expect(
       services().inventory.releaseHold(holdId, { sessionId: `${s.org.slug}-a-otro` })
     ).rejects.toMatchObject({ status: 403 });
+    const pagando = { released: false, reason: 'in_order' };
     await expect(
       services().inventory.releaseHold(holdId, { staff: true, staffRole: 'SUPER_ADMIN' })
-    ).resolves.toEqual({ released: false, reason: 'in_order' });
-    await expect(services().inventory.releaseHold(holdId)).resolves.toEqual({
-      released: false,
-      reason: 'in_order',
-    });
+    ).resolves.toEqual(pagando);
+    await expect(services().inventory.releaseHold(holdId)).resolves.toEqual(pagando);
     expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
   });
 
-  it('si el pago falló y no queda intento abierto (rechazado o vencido), administración sí lo suelta', async () => {
+  it('si el pago falló y no queda venta abierta (rechazada, o vencida sin venta en el banco), sí lo suelta', async () => {
     const s = await seed();
     const holdId = s.a.holds[s.s1.id]!;
     const order = await s.reclamar(holdId, s.a.event.id, 'FAILED');
@@ -385,41 +442,152 @@ suite('Soltar apartados desde administración · contra Postgres', () => {
     expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
   });
 
-  it('cancelar la orden desde administración: 409 mientras hay intento abierto; vencido, cancela y suelta', async () => {
+  it('cancelar la orden desde administración: 409 «Está pagando» mientras el plazo del comprador siga vigente', async () => {
     const s = await seed();
     const holdId = s.a.holds[s.s1.id]!;
     const order = await s.reclamar(holdId, s.a.event.id, 'FAILED');
-    const intent = await s.intento(order.id);
-    await prisma.paymentIntent.update({
-      where: { id: intent.id },
-      data: { metadata: { holdIds: [holdId] } },
-    });
-    const admin = new AdminService(
-      prisma as never,
-      {} as never,
-      {} as never,
-      new AuditService(prisma as never),
-      services().inventory
-    );
+    const intent = await s.venta(order.id, holdId, 10);
+    const { admin, capture } = services();
 
     await expect(admin.cancelOrderForOrg(s.org.id, order.id, 'no quiso')).rejects.toMatchObject({
       status: 409,
-      response: { message: 'Está pagando', venceEn: intent.expiresAt!.toISOString() },
+      response: {
+        code: 'ORDER_PAYING',
+        message: 'Está pagando',
+        venceEn: intent.expiresAt!.toISOString(),
+      },
     });
+    expect(capture).not.toHaveBeenCalled();
     expect((await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe(
       'FAILED'
     );
     expect(await estado(s.a.event.id, s.s1.id)).toEqual(APARTADO);
+  });
 
-    await prisma.paymentIntent.update({
-      where: { id: intent.id },
-      data: { expiresAt: new Date(Date.now() - 1000) },
+  describe('plazo del comprador vencido: se pregunta al banco antes de soltar o cancelar', () => {
+    /** Una butaca en una orden cuya venta de CentumPay venció hace un minuto para el comprador. */
+    async function vencida(status: 'PENDING' | 'FAILED' = 'PENDING') {
+      const s = await seed();
+      const holdId = s.a.holds[s.s1.id]!;
+      const order = await s.reclamar(holdId, s.a.event.id, status);
+      const intent = await s.venta(order.id, holdId, -1);
+      const svc = services();
+      return {
+        ...svc,
+        s,
+        holdId,
+        order,
+        soltar: () =>
+          svc.layouts.releaseSeats(s.layout.id, s.a.event.id, [s.s1.id], s.operator, MOTIVO),
+        cancelar: () => svc.admin.cancelOrderForOrg(s.org.id, order.id, 'no quiso'),
+        butaca: () => estado(s.a.event.id, s.s1.id),
+        orden: async () =>
+          (await prisma.order.findUniqueOrThrow({ where: { id: order.id } })).status,
+        intent: () => prisma.paymentIntent.findUniqueOrThrow({ where: { id: intent.id } }),
+      };
+    }
+
+    it('no se cobró (sigue pendiente): se suelta; la venta queda marcada y se sigue conciliando', async () => {
+      const v = await vencida();
+      await expect(v.soltar()).resolves.toMatchObject({ released: 1, paying: [], unconfirmed: [] });
+      expect(v.capture).toHaveBeenCalledTimes(1);
+      expect(await v.butaca()).toEqual(LIBRE);
+      const intent = await v.intent();
+      expect(intent.status).toBe('PENDING');
+      expect(intent.metadata).toMatchObject({ unpaidConfirmedAt: expect.any(String) });
     });
-    await expect(admin.cancelOrderForOrg(s.org.id, order.id, 'no quiso')).resolves.toMatchObject({
-      status: 'CANCELLED',
-      holdsReleased: 1,
+
+    it('no se cobró: cancelar desde administración cancela y suelta', async () => {
+      const v = await vencida('FAILED');
+      await expect(v.cancelar()).resolves.toMatchObject({ status: 'CANCELLED', holdsReleased: 1 });
+      expect(v.capture).toHaveBeenCalledTimes(1);
+      expect(await v.butaca()).toEqual(LIBRE);
     });
-    expect(await estado(s.a.event.id, s.s1.id)).toEqual(LIBRE);
+
+    it('rechazado: el intento y la orden quedan FAILED y se suelta', async () => {
+      const v = await vencida();
+      v.capture.mockResolvedValue({ success: false, errorCode: 'DECLINED' });
+      await expect(v.soltar()).resolves.toMatchObject({ released: 1 });
+      expect((await v.intent()).status).toBe('FAILED');
+      expect(await v.orden()).toBe('FAILED');
+      expect(await v.butaca()).toEqual(LIBRE);
+    });
+
+    it('se cobró: sigue el flujo del pago (boleto emitido) y no se suelta ni se cancela', async () => {
+      const v = await vencida();
+      v.capture.mockResolvedValue({ success: true });
+      await expect(v.inventory.releaseHold(v.holdId)).resolves.toEqual({
+        released: false,
+        reason: 'paid',
+      });
+      await expect(v.cancelar()).rejects.toThrow('refund');
+      expect(await v.orden()).toBe('COMPLETED');
+      expect(await v.butaca()).toEqual({ hold: 'CONVERTED', boleto: 'SOLD' });
+    });
+
+    it('se cobró pero la orden no se puede completar: tampoco se suelta', async () => {
+      const v = await vencida();
+      v.capture.mockResolvedValue({ success: true });
+      jest.spyOn(v.payments, 'completeOrder').mockRejectedValue(new Error('descuadre'));
+      await expect(v.inventory.releaseHold(v.holdId)).resolves.toEqual({
+        released: false,
+        reason: 'paid',
+      });
+      expect(await v.butaca()).toEqual(APARTADO);
+    });
+
+    it('el banco no contesta: 409 «No pudimos confirmar» con reintento y nada cambia', async () => {
+      const v = await vencida();
+      v.capture.mockRejectedValue(new Error('tiempo agotado'));
+      const sinConfirmar = {
+        status: 409,
+        response: {
+          code: 'PAYMENT_UNCONFIRMED',
+          message: 'No pudimos confirmar con el banco; vuelve a revisar en unos minutos',
+          retryAfter: 180,
+        },
+      };
+      await expect(v.soltar()).rejects.toMatchObject(sinConfirmar);
+      await expect(v.cancelar()).rejects.toMatchObject(sinConfirmar);
+      expect(await v.orden()).toBe('PENDING');
+      expect((await v.intent()).status).toBe('PENDING');
+      expect(await v.butaca()).toEqual(APARTADO);
+    });
+
+    it('reclamo de lugares: una FAILED cuya venta el banco aún puede aprobar es rival; confirmada sin cobro, no', async () => {
+      const v = await vencida('FAILED');
+      const otra = await v.s.reclamar(v.s.a.holds[v.s.s2.id]!, v.s.a.event.id, 'PENDING');
+      const reclamo = () =>
+        prisma.$transaction((tx) =>
+          claimHolds(tx, { orderId: otra.id, eventId: v.s.a.event.id, holdIds: [v.holdId] })
+        );
+      await expect(reclamo()).rejects.toBeInstanceOf(HoldsClaimedError);
+      await expect(v.payments.settleExpiredIntents(v.order.id)).resolves.toBe('clear');
+      await reclamo();
+      const hold = await prisma.seatHold.findUniqueOrThrow({ where: { id: v.holdId } });
+      expect(hold.orderId).toBe(otra.id);
+    });
+
+    it('venta sin plazo: cuenta la ventana de la conciliación desde que se creó, no para siempre', async () => {
+      const s = await seed();
+      const holdId = s.a.holds[s.s1.id]!;
+      const order = await s.reclamar(holdId, s.a.event.id, 'FAILED');
+      const intent = await s.intento(order.id);
+      const hace = (horas: number) => new Date(Date.now() - horas * 3_600_000);
+      await prisma.paymentIntent.update({
+        where: { id: intent.id },
+        data: { expiresAt: null, createdAt: hace(1) },
+      });
+      const { inventory } = services();
+      await expect(inventory.releaseHold(holdId)).resolves.toEqual({
+        released: false,
+        reason: 'in_order',
+      });
+      const venceEn = new Date((await inventory.payingUntil(holdId))!).getTime();
+      expect(Math.abs(venceEn - (Date.now() + 5 * 3_600_000))).toBeLessThan(60_000);
+      await prisma.paymentIntent.update({ where: { id: intent.id }, data: { createdAt: hace(7) } });
+      await expect(inventory.releaseHold(holdId)).resolves.toEqual({ released: true });
+    });
   });
 
   it('soltar por id como personal (DELETE staff/holds) tampoco suelta un lugar que está pagando', async () => {

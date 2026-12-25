@@ -35,6 +35,7 @@ import { clientIp } from '../../common/client-ip';
 import { InventoryService } from './inventory.service';
 import { WaitingRoomService } from './waiting-room.service';
 import type { Request } from 'express';
+import { UNCONFIRMED_PAYMENT } from '../../common/open-payment';
 
 /** Roles con derecho a operar holds de canal staff (taquilla, cortesía, etc.). */
 const STAFF_ROLES = [
@@ -506,13 +507,15 @@ export class InventoryController {
       staffOrganizationId: user.organizationId ?? null,
     });
     // Un lugar con pago en curso no se suelta ni por administración.
-    if (!result.released && result.reason === 'in_order') {
+    if (result.reason === 'in_order') {
       throw new ConflictException({
         statusCode: 409,
         code: 'SEAT_PAYING',
         message: 'Está pagando',
+        venceEn: await this.inventory.payingUntil(id),
       });
     }
+    if (result.reason === 'unconfirmed') throw new ConflictException(UNCONFIRMED_PAYMENT);
     return result;
   }
 

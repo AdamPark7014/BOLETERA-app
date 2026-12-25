@@ -12,7 +12,8 @@ import type { MessageEvent } from '@nestjs/common';
 import { SaleWindowService } from '../event-management/sale-window.service';
 import { HoldStatus, OrderStatus, Prisma, SalesChannel, TicketStatus } from '@prisma/client';
 import { isWebLikeChannel } from '../../common/sales-channel';
-import { openPaymentWhere } from '../../common/open-payment';
+import { confirmedUnpaid, findOpenIntents, latestDeadline } from '../../common/open-payment';
+import { PaymentService } from '../payment/payment.service';
 import { randomUUID } from 'crypto';
 import { Observable, concatMap, filter, finalize, interval, map, shareReplay } from 'rxjs';
 import { RedisService } from '../../common/redis.service';
@@ -188,7 +189,8 @@ export class InventoryService {
     private quotas: ChannelQuotaService,
     private waitlist: WaitlistService,
     private saleWindow: SaleWindowService,
-    @Optional() private chargeRules?: ChargeRulesService
+    @Optional() private chargeRules?: ChargeRulesService,
+    @Optional() private payments?: PaymentService
   ) {}
 
   /** Plazo del canal cuando `holdExpiration` está vacío. */
@@ -1270,13 +1272,19 @@ export class InventoryService {
       staffRole?: string;
       staffOrganizationId?: string | null;
     }
-  ) {
+  ): Promise<{ released: boolean; reason?: 'not_active' | 'in_order' | 'paid' | 'unconfirmed' }> {
     const hold = await this.prisma.seatHold.findUnique({ where: { id: holdId } });
     if (!hold) throw new NotFoundException('Hold not found');
     if (requester?.staff) {
       await this.assertStaffOwnsEvent(hold.eventId, requester);
     } else if (requester) {
       this.assertHoldOwnership(hold, requester);
+    }
+    // Plazo del comprador vencido y el banco todavía puede aprobar: se le pregunta antes de decidir (fuera del candado,
+    // que es una llamada de red).
+    if (hold.status === HoldStatus.ACTIVE && hold.orderId) {
+      const bank = await this.payments?.settleExpiredIntents(hold.orderId);
+      if (bank === 'paid' || bank === 'unconfirmed') return { released: false, reason: bank };
     }
     // Lugares que ya están en una compra EN CURSO no los suelta NADIE: ni quien los apartó, ni una llamada interna sin
     // solicitante (cancelar una orden FAILED desde el panel, taquilla que pierde señal), ni administración (Adam,
@@ -1330,18 +1338,32 @@ export class InventoryService {
     return { released: true };
   }
 
-  /** La orden sigue en compra: PENDING, o con un intento de pago abierto (una FAILED también puede tenerlo). */
-  private async isPaying(tx: Prisma.TransactionClient, orderId: string) {
+  /** Para el 409 «Está pagando»: hasta cuándo puede pagar el comprador de ese lugar. */
+  async payingUntil(holdId: string): Promise<string | undefined> {
+    const hold = await this.prisma.seatHold.findUnique({
+      where: { id: holdId },
+      select: { orderId: true },
+    });
+    const open = hold?.orderId ? await findOpenIntents(this.prisma, hold.orderId) : [];
+    return open.length ? latestDeadline(open) : undefined;
+  }
+
+  /**
+   * La orden sigue en compra: con un intento de pago abierto (una FAILED también puede tenerlo), o PENDING salvo que el
+   * banco ya haya contestado que su venta no se cobró.
+   */
+  private async isPaying(tx: Prisma.TransactionClient, orderId: string): Promise<boolean> {
+    if ((await findOpenIntents(tx, orderId)).length) return true;
     const pending = await tx.order.findFirst({
       where: { id: orderId, status: OrderStatus.PENDING },
       select: { id: true },
     });
-    if (pending) return true;
-    const open = await tx.paymentIntent.findFirst({
-      where: openPaymentWhere(orderId),
-      select: { id: true },
+    if (!pending) return false;
+    const sales = await tx.paymentIntent.findMany({
+      where: { orderId },
+      select: { metadata: true },
     });
-    return Boolean(open);
+    return !sales.some((s) => confirmedUnpaid(s.metadata));
   }
 
   /**

@@ -37,9 +37,10 @@ describe('Ola 5: admin y promotor', () => {
           .mockResolvedValueOnce({ released: false }),
       };
       const audit = { log: jest.fn() };
+      const payments = { settleExpiredIntents: jest.fn().mockResolvedValue('clear') };
       const svc = new AdminService(
         prisma as never,
-        {} as never,
+        payments as never,
         {} as never,
         audit as never,
         inventory as never

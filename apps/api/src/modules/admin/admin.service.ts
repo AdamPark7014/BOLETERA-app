@@ -1,7 +1,7 @@
 import { OrderStatus, Prisma, type RefundReason, type SalesChannel } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
-import { openPaymentWhere } from '../../common/open-payment';
+import { UNCONFIRMED_PAYMENT, findOpenIntents, latestDeadline } from '../../common/open-payment';
 import {
   Injectable,
   Logger,
@@ -827,6 +827,12 @@ export class AdminService {
    */
   async cancelOrderForOrg(orgId: string, orderId: string, reason: string, actorId?: string) {
     const order = await this.getOrder(orgId, orderId);
+    // Con el plazo del comprador vencido se pregunta antes al banco (fuera del candado: es una llamada de red). Si ya se
+    // cobró, la orden deja de ser cancelable y la comprobación de estado de abajo la manda a reembolso.
+    if (order.status === 'PENDING' || order.status === 'FAILED') {
+      const bank = await this.payments.settleExpiredIntents(order.id);
+      if (bank === 'unconfirmed') throw new ConflictException(UNCONFIRMED_PAYMENT);
+    }
     const previousStatus = await this.markCancelled(order.id);
 
     const intents = await this.prisma.paymentIntent.findMany({
@@ -885,19 +891,13 @@ export class AdminService {
             : `La orden ya está ${status}`
         );
       }
-      const open = await tx.paymentIntent.findMany({
-        where: openPaymentWhere(orderId),
-        select: { expiresAt: true },
-      });
+      const open = await findOpenIntents(tx, orderId);
       if (open.length) {
-        // Sin fecha de vencimiento no se promete una hora.
-        const ends = open.map((i) => i.expiresAt?.getTime() ?? Number.NaN);
-        const last = Math.max(...ends);
         throw new ConflictException({
           statusCode: 409,
           code: 'ORDER_PAYING',
           message: 'Está pagando',
-          venceEn: Number.isFinite(last) ? new Date(last).toISOString() : null,
+          venceEn: latestDeadline(open),
         });
       }
       await tx.order.updateMany({ where: { id: orderId, status }, data: { status: 'CANCELLED' } });

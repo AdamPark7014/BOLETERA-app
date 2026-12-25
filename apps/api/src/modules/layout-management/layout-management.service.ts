@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { VenueLayoutService } from '../venue-layout/venue-layout.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { AuditService } from '../../common/audit.service';
+import { UNCONFIRMED_PAYMENT } from '../../common/open-payment';
 
 /** Contexto del operador que ejecuta una acción administrativa sobre inventario. */
 export type OperatorContext = {
@@ -596,6 +597,7 @@ export class LayoutManagementService {
     let released = 0;
     const failed: string[] = [];
     const paying: string[] = [];
+    const unconfirmed: string[] = [];
     for (const hold of targets) {
       const result = await this.inventory.releaseHold(hold.id, {
         staff: true,
@@ -604,6 +606,7 @@ export class LayoutManagementService {
       });
       if (result.released) released += 1;
       else if (result.reason === 'in_order') paying.push(hold.seatId as string);
+      else if (result.reason === 'unconfirmed') unconfirmed.push(hold.seatId as string);
       else failed.push(hold.seatId as string);
     }
 
@@ -619,6 +622,7 @@ export class LayoutManagementService {
         notActive: unique.length - targets.length,
         failed,
         paying,
+        unconfirmed,
         eventIds: [eventId],
         reason: reasoned.reason,
         category: reasoned.category,
@@ -629,11 +633,19 @@ export class LayoutManagementService {
       `Admin release: ${released}/${unique.length} butacas de ${eventId} por ${operator.userId} — ${reasoned.category}`
     );
 
-    if (paying.length && paying.length === targets.length) {
+    if (targets.length && paying.length + unconfirmed.length === targets.length) {
+      if (unconfirmed.length) {
+        throw new ConflictException({ ...UNCONFIRMED_PAYMENT, paying, unconfirmed });
+      }
+      const ends = await Promise.all(targets.map((h) => this.inventory.payingUntil(h.id)));
       throw new ConflictException({
         statusCode: 409,
         code: 'SEAT_PAYING',
         message: 'Está pagando',
+        venceEn: ends
+          .filter((e): e is string => !!e)
+          .sort()
+          .at(-1),
         paying,
       });
     }
@@ -646,6 +658,8 @@ export class LayoutManagementService {
       failed,
       /** Butacas con pago en curso: siguen apartadas. */
       paying,
+      /** El banco no contestó: siguen apartadas; volver a intentar en unos minutos. */
+      unconfirmed,
       reason: reasoned.reason,
       category: reasoned.category,
     };

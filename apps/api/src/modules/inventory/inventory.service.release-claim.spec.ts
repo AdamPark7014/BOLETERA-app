@@ -11,7 +11,10 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
     openIntent: { id: string } | null = null
   ) {
     const updateMany = jest.fn(async () => ({ count: 1 }));
-    const findOpenIntent = jest.fn(async () => openIntent);
+    // Con `status` en el filtro se preguntan las ventas abiertas; sin él, todas las de la orden.
+    const findIntents = jest.fn(async ({ where }: { where: { status?: string } }) =>
+      where.status && openIntent ? [openIntent] : []
+    );
     const prisma = {
       $queryRaw: jest.fn(async () => []),
       $transaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
@@ -24,7 +27,7 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
           orderStatus === where.status ? { id: 'o1' } : null
         ),
       },
-      paymentIntent: { findFirst: findOpenIntent },
+      paymentIntent: { findMany: findIntents },
       ticket: { updateMany: jest.fn(async () => ({ count: 1 })) },
     };
     const redis = {
@@ -42,7 +45,7 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
       assertStaffOwnsEvent: jest.fn(async () => undefined),
       releaseGeneralAdmissionTickets: jest.fn(async () => undefined),
     });
-    return { service, updateMany, findOpenIntent, prisma };
+    return { service, updateMany, findIntents, prisma };
   }
 
   const hold = {
@@ -94,7 +97,7 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
   });
 
   it('una orden FAILED con un intento de pago abierto sigue pagando: nadie lo suelta', async () => {
-    const { service, updateMany, findOpenIntent } = build(hold, 'FAILED', { id: 'pi1' });
+    const { service, updateMany, findIntents } = build(hold, 'FAILED', { id: 'pi1' });
     for (const requester of [personal, { sessionId: 'x' }, undefined]) {
       await expect(service.releaseHold('h1', requester)).resolves.toEqual({
         released: false,
@@ -102,7 +105,7 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
       });
     }
     expect(updateMany).not.toHaveBeenCalled();
-    expect(findOpenIntent).toHaveBeenCalledWith(
+    expect(findIntents).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ orderId: 'o1', status: 'PENDING' }),
       })
