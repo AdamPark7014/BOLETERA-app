@@ -13,7 +13,6 @@ import { PrismaService } from '../prisma/prisma.service';
 import { VenueLayoutService } from '../venue-layout/venue-layout.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { AuditService } from '../../common/audit.service';
-import { UNCONFIRMED_PAYMENT } from '../../common/open-payment';
 
 /** Contexto del operador que ejecuta una acción administrativa sobre inventario. */
 export type OperatorContext = {
@@ -37,9 +36,6 @@ const MIN_REASON_LENGTH = 8;
  * bloqueo de inventario y tiene su propia vía (`blockSeats`), que no caduca.
  */
 const MAX_HOLD_MINUTES = 24 * 60;
-
-/** Butacas que administración puede soltar de una vez (cada una va en su propia transacción). */
-const MAX_RELEASE_SEATS = 500;
 
 @Injectable()
 export class LayoutManagementService {
@@ -547,66 +543,45 @@ export class LayoutManagementService {
   }
 
   /**
-   * Liberación administrativa (kill) de holds activos de UNA función.
+   * Liberación administrativa (kill) de holds activos.
    *
    * Ruta antes anónima: cualquiera podía liberar los holds de otros compradores
-   * durante un onsale. Ahora exige operador de la organización dueña del evento,
-   * motivo obligatorio y registro de auditoría por lote.
-   *
-   * Las funciones de un evento comparten plano, y por tanto butacas: sin `eventId`
-   * soltar en una función soltaba el apartado de otra. Un lugar con pago en curso
-   * no se suelta: va en `paying`, y si todos están pagando se responde 409.
+   * durante un onsale. Ahora exige operador de la organización dueña del evento
+   * de cada butaca, motivo obligatorio y registro de auditoría por lote.
    */
-  async releaseSeats(
-    layoutId: string,
-    eventId: string,
-    seatIds: string[],
-    operator: OperatorContext,
-    action: ReasonedAction
-  ) {
+  async releaseSeats(seatIds: string[], operator: OperatorContext, action: ReasonedAction) {
     const reasoned = this.assertReason(action);
-
-    if (typeof eventId !== 'string' || !eventId.trim()) {
-      throw new BadRequestException('Falta la función (eventId) de la que se sueltan las butacas.');
-    }
-    await this.assertEventInOrg(eventId, operator);
 
     if (!Array.isArray(seatIds) || seatIds.length === 0) {
       throw new BadRequestException('seatIds es obligatorio');
     }
-    // Repetidas cuentan una vez: si no, `requested` y `notActive` mienten.
-    const unique = [...new Set(seatIds)];
-    if (unique.length > MAX_RELEASE_SEATS) {
-      throw new BadRequestException(
-        `No se pueden soltar más de ${MAX_RELEASE_SEATS} butacas a la vez.`
-      );
-    }
-    const inLayout = await this.prisma.seat.count({
-      where: { id: { in: unique }, section: { layoutId } },
+
+    const holds = await this.prisma.seatHold.findMany({
+      where: { seatId: { in: seatIds }, status: 'ACTIVE' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, seatId: true, eventId: true },
     });
-    if (inLayout !== unique.length) {
-      throw new BadRequestException('Hay butacas que no son de este plano.');
+
+    // Un solo lote puede tocar varios eventos: se valida el tenant de todos antes
+    // de liberar nada, para que la operación sea todo-o-nada respecto a permisos.
+    const eventIds = [...new Set(holds.map((h) => h.eventId).filter(Boolean))] as string[];
+    for (const eventId of eventIds) {
+      await this.assertEventInOrg(eventId, operator);
     }
 
-    // Un apartado ACTIVE por (evento, butaca): lo garantiza `SeatHold_active_seat_unique`.
-    const targets = await this.prisma.seatHold.findMany({
-      where: { eventId, seatId: { in: unique }, status: 'ACTIVE' },
-      select: { id: true, seatId: true },
+    // Solo el hold más reciente por butaca (findMany devuelve todos los activos).
+    const seen = new Set<string>();
+    const targets = holds.filter((h) => {
+      if (!h.seatId || seen.has(h.seatId)) return false;
+      seen.add(h.seatId);
+      return true;
     });
 
     let released = 0;
     const failed: string[] = [];
-    const paying: string[] = [];
-    const unconfirmed: string[] = [];
     for (const hold of targets) {
-      const result = await this.inventory.releaseHold(hold.id, {
-        staff: true,
-        staffRole: operator.role,
-        staffOrganizationId: operator.organizationId,
-      });
-      if (result.released) released += 1;
-      else if (result.reason === 'in_order') paying.push(hold.seatId as string);
-      else if (result.reason === 'unconfirmed') unconfirmed.push(hold.seatId as string);
+      const result = await this.inventory.releaseHold(hold.id, { staff: true });
+      if (result?.released) released += 1;
       else failed.push(hold.seatId as string);
     }
 
@@ -616,50 +591,27 @@ export class LayoutManagementService {
       organizationId: operator.organizationId ?? undefined,
       userId: operator.userId,
       metadata: {
-        requestedSeatIds: unique,
-        requested: unique.length,
+        requestedSeatIds: seatIds,
+        requested: seatIds.length,
         released,
-        notActive: unique.length - targets.length,
+        notActive: seatIds.length - targets.length,
         failed,
-        paying,
-        unconfirmed,
-        eventIds: [eventId],
+        eventIds,
         reason: reasoned.reason,
         category: reasoned.category,
       },
     });
 
     this.logger.log(
-      `Admin release: ${released}/${unique.length} butacas de ${eventId} por ${operator.userId} — ${reasoned.category}`
+      `Admin release: ${released}/${seatIds.length} butacas por ${operator.userId} — ${reasoned.category}`
     );
 
-    if (targets.length && paying.length + unconfirmed.length === targets.length) {
-      if (unconfirmed.length) {
-        throw new ConflictException({ ...UNCONFIRMED_PAYMENT, paying, unconfirmed });
-      }
-      const ends = await Promise.all(targets.map((h) => this.inventory.payingUntil(h.id)));
-      throw new ConflictException({
-        statusCode: 409,
-        code: 'SEAT_PAYING',
-        message: 'Está pagando',
-        venceEn: ends
-          .filter((e): e is string => !!e)
-          .sort()
-          .at(-1),
-        paying,
-      });
-    }
-
     return {
-      requested: unique.length,
+      requested: seatIds.length,
       released,
       /** Butacas pedidas que no tenían hold activo (no es un error). */
-      notActive: unique.length - targets.length,
+      notActive: seatIds.length - targets.length,
       failed,
-      /** Butacas con pago en curso: siguen apartadas. */
-      paying,
-      /** El banco no contestó: siguen apartadas; volver a intentar en unos minutos. */
-      unconfirmed,
       reason: reasoned.reason,
       category: reasoned.category,
     };

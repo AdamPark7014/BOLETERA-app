@@ -35,15 +35,6 @@ import { generateTicketCode } from '@boletera/crypto';
 import { AuditService } from '../../common/audit.service';
 import { DB_RETRY_ATTEMPTS, isRetryableDbConflict, withDbRetry } from '../../common/db-retry';
 import { paymentDeadline } from '../../common/payment-window';
-import {
-  RECONCILE_WINDOW_MS,
-  REPLACED_INTENT,
-  REPLACED_RECONCILE_WINDOW_MS,
-  UNPAID_CONFIRMED,
-  buyerDeadline,
-  centumReconcilableWhere,
-  findOpenIntents,
-} from '../../common/open-payment';
 import { makeOrderItemPicker } from '../../common/order-item-picker';
 import {
   deadlinesFromSettings,
@@ -210,11 +201,18 @@ export class PaymentService {
    */
   async reconcileCentumPay(limit = 50) {
     if (!this.gateways) return { checked: 0, completed: 0, failed: 0 };
-    // Ventanas y condición en common/open-payment.ts: lo mismo que aquí se consulta es lo que cuenta como «está pagando».
-    const since = new Date(Date.now() - RECONCILE_WINDOW_MS);
-    const sinceReplaced = new Date(Date.now() - REPLACED_RECONCILE_WINDOW_MS);
+    const since = new Date(Date.now() - 6 * 60 * 60 * 1000);
+    // Las ventas de órdenes REEMPLAZADAS por el comprador (metadata.replacedByOrderId) se buscan hasta que vence su token
+    // (24 h por omisión) y un margen: un pago ahí es dinero a devolver y no puede quedar sin verse.
+    const sinceReplaced = new Date(Date.now() - 36 * 60 * 60 * 1000);
     const intents = await this.prisma.paymentIntent.findMany({
-      where: centumReconcilableWhere({ gte: since }),
+      where: {
+        provider: PaymentGateway.CENTUMPAY,
+        status: PaymentStatus.PENDING,
+        createdAt: { gte: since },
+        orderId: { not: null },
+        NOT: { externalId: { startsWith: 'pending_' } },
+      },
       // Rotan por `updatedAt` (la que se acaba de mirar pasa al final): una venta que nadie paga nunca sale de PENDING,
       // y con `createdAt asc` las 50 más viejas sin pagar se consultaban siempre y dejaban sin conciliar un pago nuevo.
       orderBy: { updatedAt: 'asc' },
@@ -226,8 +224,12 @@ export class PaymentService {
     // ven aunque sean muchas, a costa de a lo más REPLACED_BATCH consultas extra por corrida.
     const replacedIntents = await this.prisma.paymentIntent.findMany({
       where: {
-        ...centumReconcilableWhere({ gte: sinceReplaced, lt: since }),
-        ...REPLACED_INTENT,
+        provider: PaymentGateway.CENTUMPAY,
+        status: PaymentStatus.PENDING,
+        createdAt: { gte: sinceReplaced, lt: since },
+        orderId: { not: null },
+        NOT: { externalId: { startsWith: 'pending_' } },
+        metadata: { path: ['replacedByOrderId'], string_contains: '' },
       },
       orderBy: { updatedAt: 'asc' },
       take: Math.min(REPLACED_BATCH, limit),
@@ -252,63 +254,27 @@ export class PaymentService {
     return { checked: intents.length + replacedIntents.length, completed, failed };
   }
 
-  /**
-   * Antes de soltar o cancelar: un intento abandonado no retiene el lugar las horas que dura la conciliación. Con el plazo
-   * del comprador ya vencido se pregunta al banco con la MISMA consulta de `reconcileCentumPay`:
-   *  - `paid`: se cobró; `completeOrder` ya siguió su curso (boletos o devolución) y no se suelta nada;
-   *  - `unconfirmed`: el banco no contestó; no se suelta;
-   *  - `clear`: no se cobró. El rechazo queda FAILED; la venta que sigue sin pagar queda marcada (`UNPAID_CONFIRMED`).
-   */
-  async settleExpiredIntents(orderId: string): Promise<'clear' | 'paid' | 'unconfirmed'> {
-    const now = new Date();
-    const expired = (await findOpenIntents(this.prisma, orderId, now)).filter(
-      (i) => buyerDeadline(i) <= now
-    );
-    for (const intent of expired) {
-      const outcome = await this.settleCentumPayIntent(intent);
-      if (outcome === 'completed' || outcome === 'charged') return 'paid';
-      if (outcome === 'unknown') return 'unconfirmed';
-      if (outcome === 'pending') {
-        await this.prisma.paymentIntent.updateMany({
-          where: { id: intent.id, status: PaymentStatus.PENDING },
-          data: {
-            metadata: {
-              ...((intent.metadata as Prisma.JsonObject | null) ?? {}),
-              [UNPAID_CONFIRMED]: now.toISOString(),
-            },
-          },
-        });
-      }
-    }
-    return 'clear';
-  }
-
-  /**
-   * Consulta una venta en CentumPay y completa o falla su orden. `pending` = el banco contestó que aún no está pagada;
-   * `charged` = está pagada pero no se pudo completar la orden (queda para devolver o reintentar); `unknown` = no se sabe.
-   */
+  /** Consulta una venta en CentumPay y completa o falla su orden. */
   private async settleCentumPayIntent(intent: {
     id: string;
     externalId: string | null;
     orderId: string | null;
     metadata: Prisma.JsonValue | null;
-  }): Promise<'completed' | 'failed' | 'pending' | 'charged' | 'unknown'> {
+  }): Promise<'completed' | 'failed' | 'pending'> {
     const meta = (intent.metadata as Record<string, unknown> | null) ?? {};
     const accountId = typeof meta.gatewayAccountId === 'string' ? meta.gatewayAccountId : '';
-    if (!this.gateways || !intent.externalId || !intent.orderId || !accountId) return 'unknown';
-    let charged = false;
+    if (!this.gateways || !intent.externalId || !intent.orderId || !accountId) return 'pending';
     try {
       const found = await this.gateways.accountForWebhook(accountId);
-      if (!found) return 'unknown';
+      if (!found) return 'pending';
       const order = await this.prisma.order.findUnique({ where: { id: intent.orderId } });
-      if (!order) return 'unknown';
+      if (!order) return 'pending';
       const result = await this.gateways.provider.capture(
         intent.externalId,
         undefined,
         found.account
       );
       if (result.success) {
-        charged = true;
         await this.completeOrder(order.id, intent.externalId, {
           source: 'centumpay_reconcile',
           gateway: PaymentGateway.CENTUMPAY,
@@ -325,13 +291,12 @@ export class PaymentService {
         await this.failOrderIfLatestCentum(order.id, { id: intent.id });
         return 'failed';
       }
-      if (result.errorCode === 'AWAITING_CONFIRMATION') return 'pending';
     } catch (error) {
       this.logger.warn(
         `Conciliación CentumPay ${intent.id}: ${error instanceof Error ? error.message : error}`
       );
     }
-    return charged ? 'charged' : 'unknown';
+    return 'pending';
   }
 
   /**

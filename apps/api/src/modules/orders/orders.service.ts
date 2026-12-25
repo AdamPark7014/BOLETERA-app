@@ -72,12 +72,7 @@ import { BillingService } from '../billing/billing.service';
 import type { OrderRequester } from './orders.dto';
 import { DEVICE_REQUIRED_CODE, issueDeviceToken, verifyDeviceToken } from './order-device';
 import { maskClabe } from './clabe';
-import {
-  HoldsClaimedError,
-  claimHolds,
-  holdsInAnotherOrder,
-  unchargedFailedOrders,
-} from './hold-claim';
+import { HoldsClaimedError, claimHolds, holdsInAnotherOrder } from './hold-claim';
 import { orderTotalChanged, totalExceedsExpected } from './order-total';
 import { orderFailedConflict, refundRequiredConflict } from './settlement-conflicts';
 import {
@@ -790,8 +785,6 @@ export class OrdersService {
 
     // Órdenes propias, PENDING y sin cobro iniciado que ocupan estos lugares: se reemplazan en la misma transacción.
     const replaceable = await this.replaceableRivals(dto, holdIds);
-    // Y órdenes FAILED con una venta aún abierta que la pasarela confirma sin pagar: no retienen los lugares.
-    const uncharged = await this.unchargedRivals(holdIds);
 
     const openOrder = () =>
       this.prisma.$transaction(
@@ -862,7 +855,6 @@ export class OrdersService {
             replace: replaceable.size
               ? (t, liveIds) => this.replacePendingOrders(t, liveIds, replaceable, created)
               : undefined,
-            uncharged,
           });
 
           // El intent se persiste también en la rama síncrona: antes solo
@@ -1823,15 +1815,6 @@ export class OrdersService {
     return verified;
   }
 
-  private unchargedRivals(holdIds: string[], self?: string) {
-    return unchargedFailedOrders(
-      this.prisma as never,
-      holdIds,
-      (intents) => this.centumNotPaid(intents as Parameters<OrdersService['centumNotPaid']>[0]),
-      self
-    );
-  }
-
   /** CentumPay: ninguna de sus ventas abiertas está pagada. Sin respuesta de la pasarela = no comprobado = false. */
   private async centumNotPaid(
     intents: Array<{
@@ -2263,7 +2246,6 @@ export class OrdersService {
       throw new ConflictException('El pago con tarjeta no está disponible en este momento.');
     }
 
-    const uncharged = await this.unchargedRivals(holdIds, order.id);
     const attempt = intents.length + 1;
     const opened = await this.prisma
       .$transaction(async (tx) => {
@@ -2277,7 +2259,7 @@ export class OrdersService {
         });
         if (moved.count === 0) throw new ConflictException('La orden acaba de cambiar.');
         // Mientras la orden estuvo FAILED otra pudo reclamar estos lugares: se vuelve a reclamar aquí.
-        await claimHolds(tx, { orderId: order.id, eventId: order.eventId, holdIds, uncharged });
+        await claimHolds(tx, { orderId: order.id, eventId: order.eventId, holdIds });
         return tx.paymentIntent.create({
           data: {
             orderId: order.id,

@@ -5,7 +5,6 @@ import {
   HoldsClaimedError,
   claimHolds,
   holdsInAnotherOrder,
-  unchargedFailedOrders,
 } from './hold-claim';
 
 /**
@@ -14,12 +13,7 @@ import {
  */
 type Hold = { id: string; orderId: string | null; status: string; expiresAt: Date };
 
-function fakeTx(opts: {
-  holds: Hold[];
-  orders?: Array<{ id: string; status: string }>;
-  /** Órdenes con un intento de pago abierto. */
-  open?: string[];
-}) {
+function fakeTx(opts: { holds: Hold[]; orders?: Array<{ id: string; status: string }> }) {
   const holds = opts.holds;
   const orders = opts.orders ?? [];
   const tx = {
@@ -53,28 +47,12 @@ function fakeTx(opts: {
         }
       ),
     },
-    paymentIntent: {
-      findMany: jest.fn(async ({ where }: { where: { orderId: { in: string[] } } }) =>
-        (opts.open ?? [])
-          .filter((id) => where.orderId.in.includes(id))
-          .map((orderId) => ({ orderId, metadata: null }))
-      ),
-    },
     order: {
-      findMany: jest.fn(
-        async ({
-          where,
-        }: {
-          where: { id: { in: string[] }; OR: Array<{ status: string; id?: { in: string[] } }> };
-        }) =>
-          orders
-            .filter(
-              (o) =>
-                where.id.in.includes(o.id) &&
-                where.OR.some((c) => o.status === c.status && (!c.id || c.id.in.includes(o.id)))
-            )
-            .sort((a, b) => a.id.localeCompare(b.id))
-            .map((o) => ({ id: o.id }))
+      findMany: jest.fn(async ({ where }: { where: { id: { in: string[] }; status: string } }) =>
+        orders
+          .filter((o) => where.id.in.includes(o.id) && o.status === where.status)
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .map((o) => ({ id: o.id }))
       ),
     },
   };
@@ -123,45 +101,6 @@ describe('claimHolds', () => {
       orders: [{ id: 'o1', status: 'PENDING' }],
     });
     await expect(call(tx, ['a', 'b'])).rejects.toBeInstanceOf(HoldsClaimedError);
-  });
-
-  it('una FAILED con un intento de pago abierto sigue siendo rival', async () => {
-    const { tx } = fakeTx({
-      holds: [hold('a', { orderId: 'o1' })],
-      orders: [{ id: 'o1', status: 'FAILED' }],
-      open: ['o1'],
-    });
-    await expect(call(tx, ['a'])).rejects.toBeInstanceOf(HoldsClaimedError);
-  });
-
-  it('una FAILED con venta abierta que el banco confirmó sin cobro no retiene los lugares', async () => {
-    const { tx, holds } = fakeTx({
-      holds: [hold('a', { orderId: 'o1' })],
-      orders: [{ id: 'o1', status: 'FAILED' }],
-      open: ['o1'],
-    });
-    await claimHolds(tx as never, {
-      orderId: 'o2',
-      eventId: 'e1',
-      holdIds: ['a'],
-      uncharged: new Set(['o1']),
-    });
-    expect(holds[0].orderId).toBe('o2');
-  });
-
-  it.each([
-    ['sin cobro: no retiene', true, ['o1']],
-    ['pagada o sin respuesta: sigue siendo rival', false, [] as string[]],
-  ])('antes de reclamar se pregunta por las FAILED rivales (%s)', async (_c, answer, expected) => {
-    const notCharged = jest.fn(async () => answer);
-    const db = {
-      seatHold: { findMany: async () => [{ orderId: 'o1' }, { orderId: 'o2' }, { orderId: null }] },
-      order: { findMany: async () => [{ id: 'o1' }] },
-      paymentIntent: { findMany: async () => [] },
-    };
-    const uncharged = await unchargedFailedOrders(db, ['a', 'b'], notCharged, 'o2');
-    expect([...uncharged]).toEqual(expected);
-    expect(notCharged).toHaveBeenCalledTimes(1);
   });
 
   it.each(['FAILED', 'CANCELLED', 'COMPLETED', 'REFUNDED', 'PENDING_REFUND'])(

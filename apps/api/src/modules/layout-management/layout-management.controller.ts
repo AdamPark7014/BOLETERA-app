@@ -64,8 +64,6 @@ export type UnblockSeatsDto = {
 };
 
 export type ReleaseSeatsDto = {
-  /** Función de la que se sueltan: las funciones comparten plano y butacas. */
-  eventId: string;
   seatIds: string[];
   /** Motivo obligatorio (mín. 8 caracteres). Queda en la bitácora. */
   reason: string;
@@ -195,13 +193,11 @@ export class LayoutManagementController {
   @Roles(...INVENTORY_STAFF_ROLES)
   @ApiOperation({ summary: 'Liberación administrativa de holds (motivo obligatorio)' })
   async releaseSeats(
-    @Param('layoutId') layoutId: string,
+    @Param('layoutId') _layoutId: string,
     @CurrentUser() user: { sub: string; organizationId: string | null; role: string },
     @Body() data: ReleaseSeatsDto
   ) {
     return await this.layoutService.releaseSeats(
-      layoutId,
-      data.eventId,
       data.seatIds,
       { userId: user.sub, organizationId: user.organizationId, role: user.role },
       { reason: data.reason, category: data.category }

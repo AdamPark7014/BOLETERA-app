@@ -48,8 +48,6 @@ function build(opts: {
       findMany: jest.fn(async () => (opts.rivalOrder ? [{ id: opts.rivalOrder.id }] : [])),
     },
     paymentIntent: {
-      // Ventas abiertas de otras órdenes (claimHolds): la rival de estas pruebas está PENDING, no hace falta ninguna.
-      findMany: jest.fn(async () => []),
       updateMany: jest.fn(),
       create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => ({
         id: 'pi_new',

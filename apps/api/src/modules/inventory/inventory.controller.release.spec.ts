@@ -20,9 +20,8 @@ describe('InventoryController · soltar apartado de invitado', () => {
 
   function build() {
     const releaseHold = jest.fn().mockResolvedValue({ released: true });
-    const payingUntil = jest.fn().mockResolvedValue('2027-01-01T10:00:00.000Z');
     const controller = new InventoryController(
-      { releaseHold, payingUntil } as never,
+      { releaseHold } as never,
       {} as never,
       guestSession,
       {
@@ -48,32 +47,6 @@ describe('InventoryController · soltar apartado de invitado', () => {
       sessionId: verified!.id,
       userId: undefined,
       staff: false,
-    });
-  });
-
-  it('el personal recibe 409 «Está pagando» si el lugar tiene un pago en curso', async () => {
-    const { controller, releaseHold } = build();
-    releaseHold.mockResolvedValueOnce({ released: false, reason: 'in_order' });
-    await expect(
-      controller.releaseAsStaff('h1', { sub: 'u1', role: 'ADMIN', organizationId: 'org' })
-    ).rejects.toMatchObject({
-      status: 409,
-      response: {
-        code: 'SEAT_PAYING',
-        message: 'Está pagando',
-        venceEn: '2027-01-01T10:00:00.000Z',
-      },
-    });
-  });
-
-  it('si el banco no confirma, el personal recibe 409 con texto claro y cuándo reintentar', async () => {
-    const { controller, releaseHold } = build();
-    releaseHold.mockResolvedValueOnce({ released: false, reason: 'unconfirmed' });
-    await expect(
-      controller.releaseAsStaff('h1', { sub: 'u1', role: 'ADMIN', organizationId: 'org' })
-    ).rejects.toMatchObject({
-      status: 409,
-      response: { code: 'PAYMENT_UNCONFIRMED', retryAfter: 180 },
     });
   });
 

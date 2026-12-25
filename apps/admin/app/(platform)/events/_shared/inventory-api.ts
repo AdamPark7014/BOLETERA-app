@@ -300,8 +300,6 @@ export type AdminReleaseResult = {
   released: number;
   notActive: number;
   failed: string[];
-  /** Butacas con pago en curso: no se sueltan. */
-  paying: string[];
   reason: string;
   category: string;
 };
@@ -309,7 +307,7 @@ export type AdminReleaseResult = {
 export function releaseSeats(
   token: string,
   layoutId: string,
-  body: { eventId: string; seatIds: string[]; reason: string; category?: BlockCategory }
+  body: { seatIds: string[]; reason: string; category?: BlockCategory }
 ) {
   return adminApi<AdminReleaseResult>(
     `/layouts/${encodeURIComponent(layoutId)}/seats/release`,

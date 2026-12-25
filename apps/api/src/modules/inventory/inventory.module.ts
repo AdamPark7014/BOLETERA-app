@@ -3,7 +3,6 @@ import { EventManagementModule } from '../event-management/event-management.modu
 import { AuthModule } from '../auth/auth.module';
 import { ChannelManagementModule } from '../channel-management/channel-management.module';
 import { WaitlistModule } from '../waitlist/waitlist.module';
-import { PaymentModule } from '../payment/payment.module';
 import { InventoryController } from './inventory.controller';
 import { WaitingRoomController } from './waiting-room.controller';
 import { GuestSessionService } from './guest-session.service';
@@ -18,14 +17,7 @@ import { OnsaleOpsController } from './onsale-ops.controller';
 @Module({
   // AuthModule aporta JwtAuthGuard / RolesGuard / OptionalJwtAuthGuard: el canal
   // TAQUILLA y la propiedad de un hold se resuelven con el token, no con headers.
-  // PaymentModule: al soltar un apartado con el plazo de pago vencido se pregunta antes al banco.
-  imports: [
-    AuthModule,
-    ChannelManagementModule,
-    WaitlistModule,
-    EventManagementModule,
-    PaymentModule,
-  ],
+  imports: [AuthModule, ChannelManagementModule, WaitlistModule, EventManagementModule],
   controllers: [WaitingRoomController, InventoryController, OnsaleOpsController],
   providers: [
     GuestSessionService,

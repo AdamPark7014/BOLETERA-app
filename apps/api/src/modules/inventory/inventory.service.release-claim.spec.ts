@@ -5,29 +5,15 @@ import { InventoryService } from './inventory.service';
  * mientras la orden sigue pagable (referencia SPEI/OXXO entregada, ventana de CentumPay abierta).
  */
 describe('InventoryService.releaseHold · lugares ya reclamados por una orden', () => {
-  function build(
-    hold: Record<string, unknown>,
-    orderStatus: string | null,
-    openIntent: { id: string } | null = null
-  ) {
+  function build(hold: Record<string, unknown>, orderStatus: string | null) {
     const updateMany = jest.fn(async () => ({ count: 1 }));
-    // Con `status` en el filtro se preguntan las ventas abiertas; sin él, todas las de la orden.
-    const findIntents = jest.fn(async ({ where }: { where: { status?: string } }) =>
-      where.status && openIntent ? [openIntent] : []
-    );
     const prisma = {
-      $queryRaw: jest.fn(async () => []),
-      $transaction: jest.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
-      seatHold: {
-        findUnique: jest.fn(async () => ({ status: 'ACTIVE', ...hold })),
-        updateMany,
-      },
+      seatHold: { findUnique: jest.fn(async () => hold), updateMany },
       order: {
         findFirst: jest.fn(async ({ where }: { where: { status: string } }) =>
           orderStatus === where.status ? { id: 'o1' } : null
         ),
       },
-      paymentIntent: { findMany: findIntents },
       ticket: { updateMany: jest.fn(async () => ({ count: 1 })) },
     };
     const redis = {
@@ -45,7 +31,7 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
       assertStaffOwnsEvent: jest.fn(async () => undefined),
       releaseGeneralAdmissionTickets: jest.fn(async () => undefined),
     });
-    return { service, updateMany, findIntents, prisma };
+    return { service, updateMany };
   }
 
   const hold = {
@@ -76,47 +62,12 @@ describe('InventoryService.releaseHold · lugares ya reclamados por una orden', 
     expect(updateMany).toHaveBeenCalled();
   });
 
-  const personal = { staff: true, staffRole: 'ADMIN', staffOrganizationId: 'org' };
-
-  it('ni administración suelta un lugar con pago en curso (25-12-2026)', async () => {
+  it('el personal del evento sí puede soltarlos', async () => {
     const { service, updateMany } = build(hold, 'PENDING');
-    await expect(service.releaseHold('h1', personal)).resolves.toEqual({
-      released: false,
-      reason: 'in_order',
-    });
-    expect(updateMany).not.toHaveBeenCalled();
-  });
-
-  it('el personal sí suelta apartados ajenos sin pago en curso, con el mismo CAS por orderId', async () => {
-    const { service, updateMany } = build(hold, 'FAILED');
-    await expect(service.releaseHold('h1', personal)).resolves.toEqual({ released: true });
-    expect(updateMany).toHaveBeenCalledWith({
-      where: { id: 'h1', status: 'ACTIVE', orderId: 'o1' },
-      data: expect.objectContaining({ status: 'RELEASED' }),
-    });
-  });
-
-  it('una orden FAILED con un intento de pago abierto sigue pagando: nadie lo suelta', async () => {
-    const { service, updateMany, findIntents } = build(hold, 'FAILED', { id: 'pi1' });
-    for (const requester of [personal, { sessionId: 'x' }, undefined]) {
-      await expect(service.releaseHold('h1', requester)).resolves.toEqual({
-        released: false,
-        reason: 'in_order',
-      });
-    }
-    expect(updateMany).not.toHaveBeenCalled();
-    expect(findIntents).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ orderId: 'o1', status: 'PENDING' }),
-      })
-    );
-  });
-
-  it('la comprobación y el soltado van en una transacción con el apartado bloqueado', async () => {
-    const { service, prisma } = build(hold, null);
-    await service.releaseHold('h1', { sessionId: 'x' });
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(String((prisma.$queryRaw.mock.calls[0] as unknown[])[0])).toContain('FOR UPDATE');
+    await expect(
+      service.releaseHold('h1', { staff: true, staffRole: 'ADMIN', staffOrganizationId: 'org' })
+    ).resolves.toEqual({ released: true });
+    expect(updateMany).toHaveBeenCalled();
   });
 
   it('una llamada interna sin solicitante (cancelar una orden FAILED desde el panel, taquilla) tampoco suelta lugares de otra orden viva', async () => {
