@@ -440,7 +440,7 @@ export class TaquillaPosController {
     if (data.posBlindCount !== undefined && !BLIND_COUNT_ADMIN_ROLES.has(req.user.role)) {
       throw new ForbiddenException('Solo un administrador cambia el corte ciego.');
     }
-    return await this.posService.updatePosSettings(organizationId, data);
+    return await this.posService.updatePosSettings(organizationId, data, req.user.sub);
   }
 
   @Get('analytics/:terminalId/:period')

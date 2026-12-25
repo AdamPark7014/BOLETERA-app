@@ -572,9 +572,38 @@
     margin: 6px 0 0;
     border: 0;
     font-weight: 500;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    // El folio en un renglón (ORD-XXXX-XXXX-XXXX cabe a 16 px); el título largo es el que se parte, no el folio.
+    white-space: nowrap;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
     color: #a9a59d;
+  }
+
+  // El total es la cifra que se busca: grande, como en el cobro.
+  .details .figure {
+    font-size: 28px;
+    font-weight: 750;
+    line-height: 1.1;
+  }
+
+  .notePie {
+    margin: 0 0 -4px;
+    color: #a9a59d;
+    font-size: 15px;
+  }
+
+  // Entregar al comprador: las tres vías en un renglón, para que el panel quepa a 768 sin quedar debajo del pie.
+  > section > div[role='group'] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+
+    > button {
+      min-width: 0;
+      padding: 0 4px;
+      font-size: 14px;
+      white-space: nowrap;
+    }
   }
 
   .ticketList li {

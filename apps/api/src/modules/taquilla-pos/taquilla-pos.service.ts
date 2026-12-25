@@ -2125,7 +2125,8 @@ export class TaquillaPosService {
       posCashVariancePinThreshold?: number;
       posEventsLookbackHours?: number;
       posBlindCount?: boolean;
-    }
+    },
+    actorId?: string
   ) {
     const org = await this.prisma.organization.findUnique({ where: { id: organizationId } });
     if (!org) throw new BadRequestException('Organization not found');
@@ -2135,11 +2136,26 @@ export class TaquillaPosService {
     } catch (e) {
       throw new BadRequestException((e as Error).message || 'Ajustes de taquilla inválidos');
     }
+    const antes = posOrgSettingsFrom((org as { settings?: unknown }).settings).blindCount;
     await this.prisma.organization.update({
       where: { id: organizationId },
       data: { settings: next } as never,
     });
-    return posOrgSettingsFrom(next);
+    const despues = posOrgSettingsFrom(next);
+    // Quién prende o apaga el corte ciego queda en la bitácora de auditoría (solo cuando cambia).
+    if (patch.posBlindCount !== undefined && despues.blindCount !== antes) {
+      await this.prisma.auditEvent.create({
+        data: {
+          action: despues.blindCount ? 'POS_BLIND_COUNT_ON' : 'POS_BLIND_COUNT_OFF',
+          entityType: 'Organization',
+          entityId: organizationId,
+          organizationId,
+          userId: actorId ?? null,
+          metadata: { antes, despues: despues.blindCount },
+        },
+      });
+    }
+    return despues;
   }
 
   /**

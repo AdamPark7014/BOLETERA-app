@@ -951,14 +951,11 @@ export type PosOrgSettingsDto = {
   blindCount?: boolean;
 };
 
-/** Quién prende o apaga el corte ciego (el API lo vuelve a revisar). El supervisor de la caja no. */
-export const ROLES_CORTE_CIEGO = new Set([
-  'ADMIN',
-  'SUPER_ADMIN',
-  'PROMOTER',
-  'VENUE_MANAGER',
-  'TAQUILLA_ADMIN',
-]);
+/**
+ * Quién prende o apaga el corte ciego (el API lo vuelve a revisar): solo el administrador de la organización y el
+ * superadministrador. Quien administra la taquilla o el recinto no apaga el control que lo vigila.
+ */
+export const ROLES_CORTE_CIEGO = new Set(['ADMIN', 'SUPER_ADMIN']);
 
 export async function fetchPosSettings(): Promise<PosOrgSettingsDto> {
   return apiJson<PosOrgSettingsDto>('/taquilla/settings');

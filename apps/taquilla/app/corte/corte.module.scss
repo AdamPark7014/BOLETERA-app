@@ -788,7 +788,14 @@
 // La caja conserva su ancho; si no cabe, el estado y el monto bajan de renglón a la derecha.
 @media (max-width: 480px) {
   .paginaV5 .zList li {
-    grid-template-columns: max-content minmax(0, 1fr);
+    // La caja cede ancho antes que el estado: un nombre largo se corta con «…» y no pasa por debajo de «Cuadrado».
+    grid-template-columns: minmax(0, max-content) minmax(max-content, 1fr);
+
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
 
     > em {
       justify-self: end;
@@ -1283,12 +1290,37 @@
   }
 }
 
-.formula {
-  display: none;
+// De dónde sale el esperado (fondo + efectivo − retiros), justo debajo de Esperado / Contado / Diferencia, en todas
+// las pantallas. El total no se repite: ya es la primera cifra de arriba.
+.enFormula {
+  display: none !important;
 }
 
-@media (min-width: 1181px) {
-  .ladoV5 > .formula {
+.formula {
+  display: flex;
+}
+
+// Tableta: la cuenta va junto a Esperado / Contado / Diferencia (el lado se deshace en la columna).
+@media (max-width: 1180px) {
+  .paginaV5 .ladoV5 > .formula.formula {
+    order: 5;
+  }
+}
+
+// Teléfono: el esperado y su cuenta arriba, antes de las piezas (la barra fija ya lleva contado y diferencia).
+@media (max-width: 720px) {
+  .paginaV5 .ladoV5 > .hero.hero {
+    order: 2;
+  }
+
+  .paginaV5 .ladoV5 > .formula.formula {
+    order: 3;
+    margin-bottom: 12px;
+  }
+}
+
+.ladoV5 > .formula {
+  @at-root & {
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1310,16 +1342,6 @@
     dd {
       margin: 0;
       font-variant-numeric: tabular-nums;
-    }
-
-    > div:last-child {
-      padding-top: 8px;
-      border-top: 1px solid #26262c;
-      font-weight: 600;
-
-      dt {
-        color: #f4f1ea;
-      }
     }
   }
 }

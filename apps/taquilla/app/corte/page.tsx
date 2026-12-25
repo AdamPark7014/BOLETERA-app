@@ -501,10 +501,6 @@ export default function CortePage() {
                       <dt>− Retiros</dt>
                       <dd>{money(report.dropsTotal ?? 0)}</dd>
                     </div>
-                    <div>
-                      <dt>= Esperado en caja</dt>
-                      <dd>{money(shownExpected)}</dd>
-                    </div>
                   </dl>
                 )}
                 {!closed && report && (
@@ -579,18 +575,19 @@ export default function CortePage() {
 
               <Card padding="md" className={`${styles.section} ${styles.arqueo}`}>
                 <CardHeader as="h2" title="Arqueo de efectivo" />
+                {/* Fondo, efectivo y retiros ya salen en la cuenta del esperado (junto a Esperado): aquí solo sin ella. */}
                 <dl className={styles.details}>
-                  <div>
+                  <div className={ciego ? undefined : styles.enFormula}>
                     <dt>Fondo inicial</dt>
                     <dd>{money(report.openingCash)}</dd>
                   </div>
                   {report.cashSales == null ? null : (
-                    <div>
+                    <div className={styles.enFormula}>
                       <dt>Efectivo</dt>
                       <dd>{money(report.cashSales)}</dd>
                     </div>
                   )}
-                  <div>
+                  <div className={ciego ? undefined : styles.enFormula}>
                     <dt>Retiros</dt>
                     <dd>
                       {(report.dropsTotal ?? 0) > 0 ? '−' : ''}

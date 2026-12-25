@@ -99,7 +99,8 @@ export function SalaV5({
         >
           <span className={s.migaV}>
             <Glifo nombre="atras" size={16} />
-            Todo el recinto
+            <span className={s.migaLargo}>Todo el recinto</span>
+            <span className={s.migaCorto}>Regresar al recinto</span>
           </span>
           <b>{miga.detalle}</b>
         </button>

@@ -4964,10 +4964,16 @@ $champana-2: #e3cfa9;
       letter-spacing: -0.01em;
     }
 
+    // 44 px también en laptop baja: los montos se tocan con el dedo en una pantalla táctil (revisión 24-12).
     .bl button,
     .bl .otro {
-      height: 36px;
-      min-height: 36px;
+      height: 44px;
+      min-height: 44px;
+    }
+
+    // A 588 px de alto «O toca butacas en el plano» sobra (el plano está al lado): su renglón lo usa «Cambio».
+    .mdPlano {
+      display: none;
     }
 
     .pm .k {
@@ -4980,13 +4986,13 @@ $champana-2: #e3cfa9;
     }
 
     .dscBtn {
-      height: 36px;
-      min-height: 36px;
+      height: 44px;
+      min-height: 44px;
     }
 
     .pm button {
-      height: 42px;
-      min-height: 42px;
+      height: 44px;
+      min-height: 44px;
     }
 
     .go {
@@ -5126,13 +5132,24 @@ $champana-2: #e3cfa9;
   }
 }
 
-// Teléfono: el cobro como hoja inferior (se abre con «Cobrar» de la barra). Fuera del teléfono no existe.
+// Teléfono y tableta vertical: el cobro como hoja inferior (se abre con «Cobrar» de la barra). La tarjeta solo
+// muestra lo elegido; total, forma de pago, Recibe y Cambio viven en la hoja (una sola vía, sin el total dos veces
+// ni la barra tapando Recibe). En laptop y tableta horizontal no existe.
 .coVelo,
 .coAsa {
   display: none;
 }
 
-@media (max-width: 720px) {
+.pagoGrupo {
+  display: contents;
+}
+
+@media (max-width: 720px), (max-width: 1023px) and (orientation: portrait) {
+  .venta .co:not([data-hoja]) [data-pago],
+  .venta .co:not([data-hoja]) .go {
+    display: none !important;
+  }
+
   .coVelo {
     display: block;
     position: fixed;
@@ -5214,8 +5231,8 @@ $champana-2: #e3cfa9;
   }
 }
 
-// La hoja del teléfono termina siempre con «Cobrar» a la vista (pie fijo dentro de la hoja).
-@media (max-width: 720px) {
+// La hoja termina siempre con «Cobrar» a la vista (pie fijo dentro de la hoja).
+@media (max-width: 720px), (max-width: 1023px) and (orientation: portrait) {
   .venta .co[data-hoja] .go.go {
     display: block;
     margin-top: auto;
@@ -5225,5 +5242,44 @@ $champana-2: #e3cfa9;
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
     background: #131316;
     border-top: 1px solid #26262c;
+  }
+}
+
+// Tableta vertical: la hoja no se estira a 820 px; queda centrada a 720 como en el teléfono grande.
+@media (min-width: 721px) and (max-width: 1023px) and (orientation: portrait) {
+  .venta .co.co[data-hoja] {
+    max-width: 720px;
+    margin: 0 auto;
+    border-left: 1px solid #26262c;
+    border-right: 1px solid #26262c;
+  }
+}
+
+// Táctil sin ratón: las letras de atajo de las formas de pago (E, T, X, C) son ruido, igual que los <kbd> de globals.
+@media (hover: none) and (pointer: coarse) {
+  .pm .k {
+    display: none;
+  }
+}
+
+// Pastilla de volver: en teléfono solo «‹» + «VIP · 239 libres · $2,450.00», para que quepa completa junto al zoom.
+// «Regresar al recinto» se sigue leyendo en voz (texto oculto a la vista, no a los lectores).
+.migaCorto {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .migaLargo {
+    display: none;
+  }
+
+  .migaCorto {
+    display: inline;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

@@ -67,7 +67,10 @@ describe('corte ciego', () => {
     expect(BLIND_COUNT_ADMIN_ROLES.has('TAQUILLA_SUPERVISOR')).toBe(false);
     expect(BLIND_COUNT_ADMIN_ROLES.has('TAQUILLA')).toBe(false);
     expect(BLIND_COUNT_ADMIN_ROLES.has('ADMIN')).toBe(true);
-    expect(BLIND_COUNT_ADMIN_ROLES.has('PROMOTER')).toBe(true);
+    expect(BLIND_COUNT_ADMIN_ROLES.has('SUPER_ADMIN')).toBe(true);
+    for (const rol of ['PROMOTER', 'VENUE_MANAGER', 'TAQUILLA_ADMIN']) {
+      expect(BLIND_COUNT_ADMIN_ROLES.has(rol)).toBe(false);
+    }
   });
 
   it('la caja no recibe el esperado ni las sumas de las que sale', () => {

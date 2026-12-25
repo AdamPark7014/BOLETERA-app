@@ -378,12 +378,14 @@ export default function BuscarPage() {
                     />
                   ) : null}
 
-                  {canOperate ? (
-                    <p className={styles.note}>Anular y cambiar piden PIN de gerente.</p>
-                  ) : isDead ? (
+                  {!canOperate && isDead ? (
                     <p className={styles.note}>Esta orden ya está anulada: sus boletos no valen.</p>
                   ) : null}
+                  {/* El aviso del PIN va junto a Anular y Cambio (en el pie fijo), no detrás de él. */}
                   <div className={styles.pie}>
+                    {canOperate ? (
+                      <p className={styles.notePie}>Anular y cambiar piden PIN de gerente.</p>
+                    ) : null}
                     {canOperate ? (
                       <div className={styles.pieFila}>
                         <TicketButton variant="danger" onClick={() => setPrompt('VOID')}>
@@ -439,7 +441,7 @@ export default function BuscarPage() {
             label="Código u orden"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Escanea o teclea el código u orden"
+            placeholder="Folio o código"
             className={styles.lookupField}
           />
           <EscanerCamara onCodigo={buscarEscaneado} onEscribir={() => inputRef.current?.focus()} />
@@ -447,7 +449,8 @@ export default function BuscarPage() {
             type="submit"
             variant={result ? 'secondary' : 'primary'}
             disabled={loading}
-            className={`${styles.searchButton} ${botonOro}`}
+            // Con un resultado abierto, el único botón oro es «Reimprimir»: «Buscar» pasa a secundario.
+            className={result ? styles.searchButton : `${styles.searchButton} ${botonOro}`}
           >
             {loading ? 'Buscando' : 'Buscar'}
           </TicketButton>

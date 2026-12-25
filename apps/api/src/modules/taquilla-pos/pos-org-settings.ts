@@ -12,16 +12,10 @@ export type PosOrgSettings = {
 };
 
 /**
- * Quién puede prender o apagar el corte ciego: la administración de la organización, no el supervisor de la caja
- * (es a quien el corte ciego vigila).
+ * Quién puede prender o apagar el corte ciego: solo el administrador de la organización y el superadministrador.
+ * Quien administra la taquilla o el recinto no apaga el control que lo vigila.
  */
-export const BLIND_COUNT_ADMIN_ROLES = new Set([
-  'ADMIN',
-  'SUPER_ADMIN',
-  'PROMOTER',
-  'VENUE_MANAGER',
-  'TAQUILLA_ADMIN',
-]);
+export const BLIND_COUNT_ADMIN_ROLES = new Set(['ADMIN', 'SUPER_ADMIN']);
 
 function settingsRecord(settings: unknown): Record<string, unknown> {
   if (typeof settings === 'object' && settings !== null && !Array.isArray(settings)) {

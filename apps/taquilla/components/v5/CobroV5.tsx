@@ -136,6 +136,13 @@ export function CobroV5(p: CobroProps) {
   return <CobroAbierto {...p} />;
 }
 
+/**
+ * Dónde el cobro es hoja inferior (teléfono y tableta vertical): la tarjeta muestra solo lo elegido, la barra fija
+ * lleva el total y «Cobrar», y la forma de pago con Recibe y Cambio se abren en la hoja. Una sola vía, sin el total
+ * dos veces ni la barra tapando Recibe. Mismo punto de quiebre que la barra en `venta.module.scss`.
+ */
+const HOJA_MEDIA = '(max-width: 720px), (max-width: 1023px) and (orientation: portrait)';
+
 /** ¿El elemento se ve en pantalla? Para quitar la barra fija del teléfono cuando su botón ya está a la vista. */
 function useSeVe(ref: RefObject<HTMLElement | null>): boolean {
   const [ve, setVe] = useState(false);
@@ -160,7 +167,7 @@ function CobroAbierto(p: CobroProps) {
   // Recibe, Cambio y el botón final; antes bajaba la página y se perdía el plano. En pantallas mayores no hay barra.
   const [hoja, setHoja] = useState(false);
   const irAlPanel = () => {
-    if (window.matchMedia('(max-width: 720px)').matches) {
+    if (window.matchMedia(HOJA_MEDIA).matches) {
       setHoja(true);
       return;
     }
@@ -391,31 +398,35 @@ function CobroAbierto(p: CobroProps) {
             </div>
           ) : null}
 
-          <div className={p.due > 0 ? s.tt : `${s.tt} ${s.ttMudo}`}>
-            <span>Total con cargos e IVA</span>
-            <b data-cifra={ajusteCifra(formatTicketAmount(p.due), 8)}>
-              {formatTicketAmount(p.due)}
-            </b>
+          {/* Total y descuento: en teléfono y tableta vertical viven en la hoja del cobro, no en la tarjeta */}
+          <div className={s.pagoGrupo} data-pago="">
+            <div className={p.due > 0 ? s.tt : `${s.tt} ${s.ttMudo}`}>
+              <span>Total con cargos e IVA</span>
+              <b data-cifra={ajusteCifra(formatTicketAmount(p.due), 8)}>
+                {formatTicketAmount(p.due)}
+              </b>
+            </div>
+
+            {p.descuentoAbierto ? (
+              <label className={`${s.campo} ${s.bloque}`}>
+                <small>Código de descuento</small>
+                <input
+                  value={p.codigo}
+                  autoComplete="off"
+                  onChange={(e) => p.onCodigo(e.target.value.toUpperCase())}
+                />
+              </label>
+            ) : (
+              <div className={s.dsc}>
+                <button type="button" className={s.dscBtn} onClick={p.onDescuento}>
+                  <Glifo nombre="candado" size={16} />
+                  <span>Descuento o código</span>
+                  <small>PIN de gerente</small>
+                </button>
+              </div>
+            )}
           </div>
 
-          {p.descuentoAbierto ? (
-            <label className={`${s.campo} ${s.bloque}`}>
-              <small>Código de descuento</small>
-              <input
-                value={p.codigo}
-                autoComplete="off"
-                onChange={(e) => p.onCodigo(e.target.value.toUpperCase())}
-              />
-            </label>
-          ) : (
-            <div className={s.dsc}>
-              <button type="button" className={s.dscBtn} onClick={p.onDescuento}>
-                <Glifo nombre="candado" size={16} />
-                <span>Descuento o código</span>
-                <small>PIN de gerente</small>
-              </button>
-            </div>
-          )}
           {p.enVenta && p.compradorAbierto ? (
             <div className={s.comprador}>
               <label className={s.campo}>
@@ -447,136 +458,141 @@ function CobroAbierto(p: CobroProps) {
             </div>
           ) : null}
 
-          <div className={s.pm} role="radiogroup" aria-label="Forma de pago">
-            {METODOS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="radio"
-                aria-checked={p.metodo === m.id}
-                onClick={() => p.onMetodo(m.id)}
-              >
-                <span className={s.pmTx}>
-                  {m.label}
-                  {m.id === 'COMP' && !p.autorizada ? (
-                    <span className={s.lk} title="Pide el PIN de un gerente">
-                      <Glifo nombre="candado" size={13} />
-                    </span>
-                  ) : null}
-                </span>
-                <span className={s.k} aria-hidden="true">
-                  {m.tecla}
-                </span>
-              </button>
-            ))}
-          </div>
+          {/* Forma de pago, Recibe y Cambio: igual, solo en la hoja */}
+          <div className={s.pagoGrupo} data-pago="">
+            <div className={s.pm} role="radiogroup" aria-label="Forma de pago">
+              {METODOS.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={p.metodo === m.id}
+                  onClick={() => p.onMetodo(m.id)}
+                >
+                  <span className={s.pmTx}>
+                    {m.label}
+                    {m.id === 'COMP' && !p.autorizada ? (
+                      <span className={s.lk} title="Pide el PIN de un gerente">
+                        <Glifo nombre="candado" size={13} />
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className={s.k} aria-hidden="true">
+                    {m.tecla}
+                  </span>
+                </button>
+              ))}
+            </div>
 
-          {p.metodo === 'MIXED' && p.enVenta ? (
-            <MixedTenderPanel
-              due={p.due}
-              cashPart={p.parteEfectivo}
-              onCashPartChange={p.onParteEfectivo}
-              cashReceived={p.recibido}
-              onCashReceivedChange={p.onRecibido}
-            />
-          ) : null}
+            {p.metodo === 'MIXED' && p.enVenta ? (
+              <MixedTenderPanel
+                due={p.due}
+                cashPart={p.parteEfectivo}
+                onCashPartChange={p.onParteEfectivo}
+                cashReceived={p.recibido}
+                onCashReceivedChange={p.onRecibido}
+              />
+            ) : null}
 
-          {efectivo ? (
-            <>
-              <h3 className={s.rcT} id="recibe-t">
-                Recibe
-              </h3>
-              <div className={s.bl} role="group" aria-labelledby="recibe-t">
-                {p.billetes.slice(0, 5).map((monto, i) => {
-                  const on = p.recibido
-                    ? Number(p.recibido) === monto
-                    : monto === p.due && p.due > 0;
-                  return (
-                    <button
-                      key={`${monto}-${i}`}
-                      type="button"
-                      aria-pressed={on}
-                      title={`F${i + 1}`}
-                      onClick={() => p.onBillete(monto)}
-                    >
-                      {monto === p.due ? 'Exacto' : billLabel(monto)}
-                    </button>
-                  );
-                })}
-                <input
-                  className={s.otro}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  placeholder="Otro"
-                  aria-label="Efectivo recibido, otro monto"
-                  value={
-                    p.recibido && !p.billetes.slice(0, 5).includes(Number(p.recibido))
-                      ? verRecibido(p.recibido)
-                      : ''
-                  }
-                  onChange={(e) => p.onRecibido(e.target.value.replace(/[^\d.]/g, ''))}
-                />
-              </div>
-              <div
-                className={p.cash.sufficient ? s.cambioL : `${s.cambioL} ${s.cambioFalta}`}
-                data-hay={p.cash.sufficient ? (p.cash.change > 0 ? '' : undefined) : ''}
-                title={
-                  p.cash.sufficient && p.cash.change > 0
-                    ? changeBreakdownLabel(p.cash.change)
-                    : undefined
-                }
-                aria-live="polite"
-              >
-                <span>{p.cash.sufficient ? 'Cambio' : 'Faltan'}</span>
-                <b>{formatTicketAmount(p.cash.sufficient ? p.cash.change : p.cash.missing)}</b>
-              </div>
-              <div className={s.kp} role="group" aria-label="Teclado de importe recibido">
-                {TECLAS.map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    className={k === '⌫' || k === 'C' ? s.w : undefined}
-                    aria-label={
-                      k === '⌫' ? 'Borrar un dígito' : k === 'C' ? 'Borrar todo' : undefined
+            {efectivo ? (
+              <>
+                <h3 className={s.rcT} id="recibe-t">
+                  Recibe
+                </h3>
+                <div className={s.bl} role="group" aria-labelledby="recibe-t">
+                  {p.billetes.slice(0, 5).map((monto, i) => {
+                    const on = p.recibido
+                      ? Number(p.recibido) === monto
+                      : monto === p.due && p.due > 0;
+                    return (
+                      <button
+                        key={`${monto}-${i}`}
+                        type="button"
+                        aria-pressed={on}
+                        title={`F${i + 1}`}
+                        onClick={() => p.onBillete(monto)}
+                      >
+                        {monto === p.due ? 'Exacto' : billLabel(monto)}
+                      </button>
+                    );
+                  })}
+                  <input
+                    className={s.otro}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Otro"
+                    aria-label="Efectivo recibido, otro monto"
+                    value={
+                      p.recibido && !p.billetes.slice(0, 5).includes(Number(p.recibido))
+                        ? verRecibido(p.recibido)
+                        : ''
                     }
-                    onClick={() => p.onTecla(k)}
-                  >
-                    {k === '⌫' ? <Glifo nombre="borrar" size={22} /> : k}
-                  </button>
-                ))}
+                    onChange={(e) => p.onRecibido(e.target.value.replace(/[^\d.]/g, ''))}
+                  />
+                </div>
+                <div
+                  className={p.cash.sufficient ? s.cambioL : `${s.cambioL} ${s.cambioFalta}`}
+                  data-hay={p.cash.sufficient ? (p.cash.change > 0 ? '' : undefined) : ''}
+                  title={
+                    p.cash.sufficient && p.cash.change > 0
+                      ? changeBreakdownLabel(p.cash.change)
+                      : undefined
+                  }
+                  aria-live="polite"
+                >
+                  <span>{p.cash.sufficient ? 'Cambio' : 'Faltan'}</span>
+                  <b>{formatTicketAmount(p.cash.sufficient ? p.cash.change : p.cash.missing)}</b>
+                </div>
+                <div className={s.kp} role="group" aria-label="Teclado de importe recibido">
+                  {TECLAS.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={k === '⌫' || k === 'C' ? s.w : undefined}
+                      aria-label={
+                        k === '⌫' ? 'Borrar un dígito' : k === 'C' ? 'Borrar todo' : undefined
+                      }
+                      onClick={() => p.onTecla(k)}
+                    >
+                      {k === '⌫' ? <Glifo nombre="borrar" size={22} /> : k}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+
+            {p.metodo === 'CARD' && p.enVenta ? (
+              <div
+                className={p.esperandoTarjeta ? `${s.estado} ${s.estadoEspera}` : s.estado}
+                role="status"
+              >
+                <strong>
+                  {p.esperandoTarjeta ? 'Esperando la terminal' : 'Cobro con terminal bancaria'}
+                </strong>
+                <span>
+                  {p.esperandoTarjeta
+                    ? 'Esc cancela el cobro con tarjeta mientras no se haya enviado.'
+                    : 'Pasa la tarjeta en la terminal y confirma con Enter.'}
+                </span>
               </div>
-            </>
-          ) : null}
+            ) : null}
 
-          {p.metodo === 'CARD' && p.enVenta ? (
-            <div
-              className={p.esperandoTarjeta ? `${s.estado} ${s.estadoEspera}` : s.estado}
-              role="status"
-            >
-              <strong>
-                {p.esperandoTarjeta ? 'Esperando la terminal' : 'Cobro con terminal bancaria'}
-              </strong>
-              <span>
-                {p.esperandoTarjeta
-                  ? 'Esc cancela el cobro con tarjeta mientras no se haya enviado.'
-                  : 'Pasa la tarjeta en la terminal y confirma con Enter.'}
-              </span>
-            </div>
-          ) : null}
-
-          {p.metodo === 'COMP' && p.enVenta ? (
-            <div className={`${s.estado} ${p.autorizada ? '' : s.estadoMal}`}>
-              <strong>{p.autorizada ? 'Autorizada por gerente' : 'Requiere PIN de gerente'}</strong>
-              <label className={s.campo}>
-                <small>Motivo</small>
-                <input
-                  value={p.motivo}
-                  onChange={(e) => p.onMotivo(e.target.value)}
-                  autoComplete="off"
-                />
-              </label>
-            </div>
-          ) : null}
+            {p.metodo === 'COMP' && p.enVenta ? (
+              <div className={`${s.estado} ${p.autorizada ? '' : s.estadoMal}`}>
+                <strong>
+                  {p.autorizada ? 'Autorizada por gerente' : 'Requiere PIN de gerente'}
+                </strong>
+                <label className={s.campo}>
+                  <small>Motivo</small>
+                  <input
+                    value={p.motivo}
+                    onChange={(e) => p.onMotivo(e.target.value)}
+                    autoComplete="off"
+                  />
+                </label>
+              </div>
+            ) : null}
+          </div>
 
           {!p.enVenta && p.ultimoCambio != null && p.ultimoCambio > 0 ? (
             <div className={s.cambioPrev} role="status">

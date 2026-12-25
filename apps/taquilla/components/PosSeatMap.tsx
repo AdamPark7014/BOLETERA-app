@@ -32,6 +32,11 @@ type HeatMode = 'off' | 'price' | 'view';
 
 const MIN_SCALE = 0.1;
 const MAX_SCALE = 9;
+/** Pantalla táctil (dedo, no mouse): la zona abre lo bastante cerca para tocar cada butaca. */
+function esTactil(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+}
+
 /** Radio de la butaca: 0.48 del paso entre butacas (22 unidades en los recintos sembrados), como la maqueta. */
 const R = 10.5;
 /** Las de otras zonas, con una zona abierta: chicas y tenues. */
@@ -463,7 +468,8 @@ export function PosSeatMap({
         // Teléfono: la zona abre lo bastante cerca para tocar una butaca con el dedo (paso de 34 px o más entre
         // butacas vecinas, sin encimarse). Si la zona no cabe, se recorre arrastrando o con dos dedos; «‹» vuelve
         // al recinto. El paso se mide en la propia zona (mediana entre vecinas de la misma fila).
-        if (vw < 600) {
+        // Lo mismo en tableta táctil (a 1180 × 820 la zona entera dejaba butacas de 17 px).
+        if (vw < 600 || esTactil()) {
           // Vecina más cercana de cada butaca (muestra de hasta 160): la mediana es el paso real de la zona.
           const muestra = use.filter((_, i) => i % Math.max(1, Math.floor(use.length / 160)) === 0);
           const pasos: number[] = [];
@@ -578,12 +584,12 @@ export function PosSeatMap({
     if (!el || view3d || !ultimaElegida || !focusRef.current) return;
     const vw = el.clientWidth;
     const vh = el.clientHeight;
-    if (vw >= 600 || vw <= 0) return;
+    if (vw <= 0 || (vw >= 600 && !esTactil())) return;
     const elegidas = selected
       .map((id) => seatById.get(id))
       .filter((x): x is NonNullable<typeof x> => Boolean(x));
     if (!elegidas.length) return;
-    const arriba = 64;
+    const arriba = vw < 600 ? 64 : 72;
     const abajo = 52;
     const fuera = elegidas.some((st) => {
       const x = st.x * scale + tx;
