@@ -22,7 +22,8 @@ concurrency:
 
 jobs:
   tactil:
-    runs-on: ubuntu-latest
+    # Playwright 1.60 aún no trae WebKit para Ubuntu 26.04 (ubuntu-latest): se fija la 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     services:
       postgres:
