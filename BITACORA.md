@@ -3,6 +3,12 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 05:10 (México) · claude-code (precios) · Cálculo del precio por forma de pago, sin conectar al cobro (en main, sin publicar)
+
+- **Qué hay:** `common/method-price.ts` (función pura): tarjeta = precio normal; transferencia (SPEI) y efectivo (caja y OXXO) con % por evento o precio propio por zona, nunca arriba del normal. Regla inválida, forma desconocida o mixto = precio normal. 21 pruebas; tsc y eslint en 0. Ningún cobro lo usa todavía.
+- **Al conectarlo, tras el sí de Adam al diseño:** (1) columnas aditivas para las reglas; (2) aplicarlo en `PricingService.calculatePrice`, por donde pasan carrito y orden (la orden ya manda `paymentMethod`); un total menor pasa bajo el tope del apartado.
+- **Dos huecos que hay que cerrar en ese paso:** (a) `taquilla-pos.service` crea la venta mixta como CASH, así que cobraría precio de efectivo: debe cotizar como tarjeta. (b) `payment.service` deja pagar una orden pendiente con otra forma de pago sin recalcular: una orden con precio de OXXO se podría pagar con tarjeta al precio menor.
+
 ## 25-12-2026, 05:00 (México) · claude-code (precios) · Diseño del precio por forma de pago, versión pulida; rutas de precio declaradas solo para administración (en main, sin publicar)
 
 - **Adam (04:44, al ver el primer diseño):** «Perocperfeccuonalo» (se leyó como «Pero perfecciónalo»). No es todavía el sí para programarlo.

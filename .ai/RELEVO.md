@@ -1,4 +1,5 @@
 # RELEVO
+> 25-12 05:10 México · claude-code (precios) · Cálculo del precio por forma de pago en `common/method-price.ts` con 21 pruebas, sin conectar al cobro; espera el sí de Adam al diseño. Dos huecos por cerrar al conectarlo (mixto y cambio de forma de pago) en BITACORA.md.
 > 25-12 05:00 México · claude-code (precios) · Diseño pulido del precio por forma de pago enseñado, espera el sí de Adam; rutas de precio solo ADMIN y SUPER_ADMIN (el promotor ya estaba bloqueado por `RolesGuard`). En main, sin publicar. Detalle en BITACORA.md.
 > 25-12 07:12 UTC · claude-code (API inventario) · Soltar apartados desde administración: exige `eventId` (400), solo esa función, y nada con pago en curso (409 «Está pagando»); la ruta daba 403 a todos. En main, sin desplegar. Detalle en BITACORA.md.
 > 21-12 12:18 · claude-code (visor 3D) · Robustez y presupuesto del paquete a0f38669: robustez 15/15 (con y sin realista), contexto-perdido --realista 4/4, triángulos por debajo del peor caso previo a la Ronda 9; fluidez en teléfono real sin medir. Detalle en BITACORA.md.

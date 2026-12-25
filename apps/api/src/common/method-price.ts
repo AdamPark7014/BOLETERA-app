@@ -1,0 +1,49 @@
+import { roundMoney } from './buyer-types';
+
+/**
+ * Precio del boleto según la forma de pago (pedido de Adam, 25-12-2026).
+ *
+ * El precio normal de la zona (`Offer.basePrice`) es el de tarjeta y el que se anuncia. Transferencia y efectivo pueden
+ * costar menos, nunca más: así el total no sube al pagar y sigue valiendo el tope de lo cotizado al apartar.
+ *
+ * Es solo el cálculo. Todavía no lo usa ningún cobro: falta guardar las reglas y el visto bueno a las pantallas.
+ */
+export type PriceMethodGroup = 'CARD' | 'TRANSFER' | 'CASH';
+
+export interface MethodPriceRule {
+  /** Porcentaje menos que tarjeta para todas las zonas del evento (10 = 10 % menos). */
+  percentOff?: number | null;
+  /** Precio propio de la zona. Le gana al porcentaje. */
+  zonePrice?: number | null;
+}
+
+export type MethodPriceRules = Partial<Record<'TRANSFER' | 'CASH', MethodPriceRule>>;
+
+const GROUP_BY_METHOD: Record<string, PriceMethodGroup> = {
+  SPEI: 'TRANSFER',
+  BANK_TRANSFER: 'TRANSFER',
+  CASH: 'CASH',
+  OXXO: 'CASH',
+};
+
+/** Sin forma de pago, con una desconocida o con pago mixto se cobra el precio normal. */
+export function priceMethodGroup(method?: string | null): PriceMethodGroup {
+  return GROUP_BY_METHOD[(method ?? '').trim().toUpperCase()] ?? 'CARD';
+}
+
+/** Precio unitario de la zona, sin cargos. Una regla inválida no cambia el precio normal. */
+export function methodUnitPrice(
+  basePrice: number,
+  method?: string | null,
+  rules?: MethodPriceRules | null
+): number {
+  const group = priceMethodGroup(method);
+  const rule = group === 'CARD' ? undefined : rules?.[group];
+  if (!rule) return basePrice;
+  const { zonePrice, percentOff } = rule;
+  if (zonePrice != null) {
+    return Number.isFinite(zonePrice) && zonePrice > 0 ? Math.min(zonePrice, basePrice) : basePrice;
+  }
+  if (percentOff == null || !(percentOff > 0 && percentOff < 100)) return basePrice;
+  return roundMoney(basePrice * (1 - percentOff / 100));
+}
