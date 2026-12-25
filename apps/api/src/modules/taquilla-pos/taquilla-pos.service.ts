@@ -268,9 +268,10 @@ export class TaquillaPosService {
       where: { id: String(terminalId ?? '') },
       select: { id: true, organizationId: true },
     });
-    if (!terminal) throw new BadRequestException('Terminal no encontrada');
+    // 404 también si es de otra organización: no se distingue «no existe» de «no es tuya».
+    if (!terminal) throw new NotFoundException('Terminal no encontrada');
     if (organizationId && terminal.organizationId !== organizationId) {
-      throw new BadRequestException('Terminal no encontrada');
+      throw new NotFoundException('Terminal no encontrada');
     }
     return terminal;
   }
@@ -280,9 +281,9 @@ export class TaquillaPosService {
       where: { id: String(sessionId ?? '') },
       include: { terminal: { select: { organizationId: true } } },
     });
-    if (!session) throw new BadRequestException('Turno no encontrado');
+    if (!session) throw new NotFoundException('Turno no encontrado');
     if (organizationId && session.terminal?.organizationId !== organizationId) {
-      throw new BadRequestException('Turno no encontrado');
+      throw new NotFoundException('Turno no encontrado');
     }
     return session;
   }
@@ -293,7 +294,7 @@ export class TaquillaPosService {
       select: { id: true, organizationId: true },
     });
     if (!order || (organizationId && order.organizationId !== organizationId)) {
-      throw new BadRequestException('Order not found');
+      throw new NotFoundException('Order not found');
     }
     return order;
   }
@@ -2931,14 +2932,20 @@ export class TaquillaPosService {
     });
     const cashierIds = [...new Set(sessions.map((s) => s.cashierId))];
 
-    const orders = await this.prisma.order.findMany({
-      where: {
-        channel: SalesChannel.TAQUILLA,
-        createdAt: { gte: since },
-        status: 'COMPLETED',
-        ...(cashierIds.length ? { cashierId: { in: cashierIds } } : {}),
-      },
-    });
+    // Siempre acotado a la organización de la terminal. Antes, una terminal sin turnos quitaba el filtro de cajero y
+    // sumaba las ventas de taquilla de TODAS las organizaciones.
+    const orders = cashierIds.length
+      ? await this.prisma.order.findMany({
+          where: {
+            organizationId: terminal.organizationId,
+            channel: SalesChannel.TAQUILLA,
+            createdAt: { gte: since },
+            status: 'COMPLETED',
+            cashierId: { in: cashierIds },
+          },
+          select: { totalAmount: true },
+        })
+      : [];
 
     const totalRevenue = orders.reduce((s, o) => s + Number(o.totalAmount), 0);
     return {

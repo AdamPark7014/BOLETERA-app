@@ -1,4 +1,4 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { TaquillaPosService } from './taquilla-pos.service';
 import { saleReviewDecision } from './checkout-replay';
 
@@ -162,7 +162,7 @@ describe('TaquillaPosService · revisión con supervisor', () => {
   it('una terminal de otra organización no se revisa', async () => {
     const { service, prisma } = build(null, 'org-otra');
     await expect(service.reviewSale(datos, 'org-demo', 'sup-1')).rejects.toBeInstanceOf(
-      BadRequestException
+      NotFoundException
     );
     expect(prisma.order.findUnique).not.toHaveBeenCalled();
   });
