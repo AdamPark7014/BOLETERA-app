@@ -65,7 +65,8 @@ internal class SalidasDeHoy(
     val onVerEventos: () -> Unit,
     val onVerAtrasados: () -> Unit,
     val onAbrirOrdenes: (FiltroOrdenes) -> Unit,
-    val onBuscar: () -> Unit,
+    /** La lupa de órdenes; null si el rol no las ve. */
+    val onBuscar: (() -> Unit)?,
     /** Abre Órdenes › Reembolsos; null si el rol no ve esa sección (la fila no promete lo que no puede abrir). */
     val onAbrirReembolsos: (() -> Unit)? = null,
     /** Abre una orden (id y folio); null si el rol no ve las órdenes. */

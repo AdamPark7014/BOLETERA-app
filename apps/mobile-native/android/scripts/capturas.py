@@ -865,7 +865,7 @@ def compra(p: Pantalla) -> None:
         if not fila:
             raise RuntimeError("no vi la zona «General»")
         p.tocar_nodo(fila[0])
-        p.captura("compra-zona-elegida", ["Tus boletos", "Agregar un boleto"], t=15)
+        p.captura("compra-zona-elegida", ["Comprar ·"], t=15)
         if not p.tocar(re.compile(r"Comprar . \d+ boleto"), t=10):
             raise RuntimeError("no vi el botón «Comprar · 1 boleto»")
         p.captura("compra-pago", ["Tu apartado vence en", "Tu lugar está apartado", "Método de pago", "Pagar $"], t=60, extra_espera=1.5)

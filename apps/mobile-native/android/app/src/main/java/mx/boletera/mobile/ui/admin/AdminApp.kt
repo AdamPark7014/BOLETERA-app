@@ -265,6 +265,11 @@ private fun AdminRaiz(
     BackHandler(enabled = editando != null) { editando = null }
 
     fun abrirOrdenes(filtro: FiltroOrdenes, zona: String? = null) {
+        // Quien no ve Órdenes (el gerente de recinto) se queda en Reportes, donde sí ve esas ventas; igual que el iPhone.
+        if (SeccionDeOrdenes.ORDENES !in seccionesOrdenes) {
+            if (PESTANA_REPORTES in pestanas) pestana = PESTANA_REPORTES
+            return
+        }
         ordenes.abrirCon(filtro, zona)
         seccionDeOrdenes = SeccionDeOrdenes.ORDENES
         eventoDeOrigen = detalle
@@ -479,7 +484,7 @@ private fun AdminRaiz(
                                             pestana = PESTANA_EVENTOS
                                         },
                                         onAbrirOrdenes = { filtro -> abrirOrdenes(filtro) },
-                                        onBuscar = ::buscar,
+                                        onBuscar = if (SeccionDeOrdenes.ORDENES in seccionesOrdenes) ::buscar else null,
                                         onAbrirReembolsos = if (SeccionDeOrdenes.REEMBOLSOS in seccionesOrdenes) ({ abrirReembolsos() }) else null,
                                         onAbrirOrden = if (SeccionDeOrdenes.ORDENES in seccionesOrdenes) {
                                             { id, folio -> ordenDeAviso = id to folio }

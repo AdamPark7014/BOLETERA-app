@@ -257,7 +257,7 @@ private fun HoyContenido(
 
 /** Logo y lupa arriba; debajo el saludo y «organización · fecha». La campana de la maqueta no existe en Android (no hay avisos en el admin). */
 @Composable
-private fun CabeceraDeHoy(titulo: String, subtitulo: String, onBuscar: () -> Unit) {
+private fun CabeceraDeHoy(titulo: String, subtitulo: String, onBuscar: (() -> Unit)?) {
     val c = LocalV4.current
     if (LocalConfiguration.current.screenHeightDp < 480) {
         // Teléfono acostado: el logo, el saludo y la lupa en un solo renglón; apilados se comían media pantalla.
@@ -268,7 +268,7 @@ private fun CabeceraDeHoy(titulo: String, subtitulo: String, onBuscar: () -> Uni
                 Text(titulo, color = c.tx, style = V4Letra.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitulo.isNotBlank()) Text(subtitulo, color = c.tx2, style = V4Letra.Body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            V4BotonIcono(V4Gl.LupaRegular, "Buscar una orden, boleto o persona", onBuscar, tam = 48.dp)
+            if (onBuscar != null) V4BotonIcono(V4Gl.LupaRegular, "Buscar una orden, boleto o persona", onBuscar, tam = 48.dp)
         }
         return
     }
@@ -276,7 +276,7 @@ private fun CabeceraDeHoy(titulo: String, subtitulo: String, onBuscar: () -> Uni
         Row(Modifier.fillMaxWidth().heightIn(min = V4Dim.Tap), verticalAlignment = Alignment.CenterVertically) {
             PlacaMarca(ancho = 48.dp)
             Spacer(Modifier.weight(1f))
-            V4BotonIcono(V4Gl.LupaRegular, "Buscar una orden, boleto o persona", onBuscar, tam = 48.dp)
+            if (onBuscar != null) V4BotonIcono(V4Gl.LupaRegular, "Buscar una orden, boleto o persona", onBuscar, tam = 48.dp)
         }
         Column {
             Text(titulo, color = c.tx, style = V4Letra.Title, maxLines = 2, overflow = TextOverflow.Ellipsis)
