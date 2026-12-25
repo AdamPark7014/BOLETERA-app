@@ -695,6 +695,43 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     }
   });
 
+  it('no se vende si lo apartado no son los lugares de la venta: ni uno de menos ni otra butaca', async () => {
+    const s = await seed();
+    const createOrder = jest.fn();
+    const terminal = await prisma.posTerminal.create({
+      data: { organizationId: s.org.id, name: 'Caja 1', locationName: 'Puerta' },
+    });
+    const turno = await prisma.posCashierSession.create({
+      data: { terminalId: terminal.id, cashierId: 'caja-1' },
+    });
+    await prisma.seatHold.update({ where: { id: s.hold.id }, data: { sessionId: turno.id } });
+    const caja = new TaquillaPosService(prisma as never, inventory(), { createOrder } as never);
+    // La pantalla dice 2 boletos u otra butaca y solo hay un lugar apartado: antes se cobraba 2 y se vendía 1.
+    for (const pedido of [
+      { quantity: 2 },
+      { seatIds: [s.seat.id, s.libre.id] },
+      { seatIds: [s.libre.id] },
+    ]) {
+      await expect(
+        caja.quickCheckout(
+          terminal.id,
+          turno.id,
+          {
+            eventId: s.event.id,
+            offerId: s.offer.id,
+            holdIds: [s.hold.id],
+            paymentMethod: 'CASH',
+            ...pedido,
+          },
+          s.org.id,
+          { actorId: 'caja-1' }
+        )
+      ).rejects.toMatchObject({ status: 400, response: { code: 'HOLDS_MISMATCH' } });
+    }
+    expect(createOrder).not.toHaveBeenCalled();
+    expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
+  });
+
   it('con motivo mandan los permisos: la caja no le quita a otra, administración sí', async () => {
     const s = await seed();
     const caja1 = await turnoDeCaja(s);

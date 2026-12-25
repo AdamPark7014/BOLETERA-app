@@ -502,6 +502,19 @@ export class TaquillaPosService {
             'Ese apartado es de otra caja o de otro turno: que lo suelte quien lo apartó y vuelve a apartarlo.'
           );
         }
+        // Se vende lo apartado: si la pantalla dice otra cantidad u otras butacas, se cobraría una cosa y saldría otra.
+        const butacas = new Set(existing.map((h) => h.seatId));
+        const pedidas = [...new Set(data.seatIds ?? [])];
+        const cantidad = pedidas.length || (data.quantity == null ? null : Number(data.quantity));
+        if (
+          (cantidad != null && cantidad !== existing.length) ||
+          pedidas.some((id) => !butacas.has(id))
+        ) {
+          throw new BadRequestException({
+            code: 'HOLDS_MISMATCH',
+            message: `Los lugares apartados (${existing.length}) no son los de la venta (${cantidad ?? existing.length}). No se hizo la venta: quita los lugares y vuelve a apartarlos.`,
+          });
+        }
         holds = { holds: existing, expiresAt: existing[0]?.expiresAt ?? new Date() };
       } else if (data.seatIds?.length) {
         holds = await this.inventory.createHold({
