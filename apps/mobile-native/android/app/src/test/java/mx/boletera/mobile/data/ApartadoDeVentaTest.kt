@@ -123,6 +123,13 @@ class ApartadoDeVentaTest {
     }
 
     @Test
+    fun alRenovarOConsultarMandanLosSegundosDelServidorTambienElCero() {
+        assertEquals(PosApartado(listOf("h1"), 91_000L), TaquillaApartados.apartadoConTiempo("""{"holdIds":["h1"],"ttlSeconds":90}""", 1_000L))
+        assertEquals(PosApartado(listOf("h1"), 1_000L), TaquillaApartados.apartadoConTiempo("""{"holdIds":["h1"],"ttlSeconds":0}""", 1_000L))
+        assertNull(TaquillaApartados.apartadoConTiempo("""{"holdIds":["h1"]}""", 1_000L))
+    }
+
+    @Test
     fun loQueDiceElServidorDecideSiElApartadoSigue() = runBlocking {
         val vivo = PosApartado(listOf("h1"), 9_000L)
         assertEquals(EnServidor.Vivo(vivo), ApartadoDeVenta.preguntar { vivo })

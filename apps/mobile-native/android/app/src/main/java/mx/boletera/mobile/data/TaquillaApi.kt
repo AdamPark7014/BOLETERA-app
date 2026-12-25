@@ -873,14 +873,14 @@ class TaquillaApi(private val api: ApiClient) {
 
     /** Alarga el MISMO apartado (sin soltarlo). 404 = API anterior; 409 con su código (vencido, de otra caja, tope). */
     suspend fun renovarApartado(sessionId: String, holdIds: List<String>): PosApartado =
-        apartadoConTiempo(api.post(TaquillaApartados.RUTA_RENOVAR, TaquillaApartados.cuerpoRenovar(sessionId, holdIds)))
+        apartadoConSegundos(api.post(TaquillaApartados.RUTA_RENOVAR, TaquillaApartados.cuerpoRenovar(sessionId, holdIds)))
 
     /** Cuánto le queda al apartado de esta caja, sin alargarlo. */
     suspend fun estadoApartado(sessionId: String, holdIds: List<String>): PosApartado =
-        apartadoConTiempo(api.get(TaquillaApartados.rutaEstado(sessionId, holdIds)))
+        apartadoConSegundos(api.get(TaquillaApartados.rutaEstado(sessionId, holdIds)))
 
-    private fun apartadoConTiempo(raw: String): PosApartado =
-        TaquillaApartados.apartadoDe(raw, System.currentTimeMillis()) ?: throw ApiException(0, "El servidor no dijo cuánto queda.")
+    private fun apartadoConSegundos(raw: String): PosApartado =
+        TaquillaApartados.apartadoConTiempo(raw, System.currentTimeMillis()) ?: throw ApiException(0, "El servidor no dijo cuánto queda.")
 
     /** T5: marca la caja como «sin señal» antes de enviar lo guardado (el servidor la vuelve a poner en línea al sincronizar). */
     suspend fun habilitarSinSenal(terminalId: String) {

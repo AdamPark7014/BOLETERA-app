@@ -1240,6 +1240,8 @@ class TaquillaViewModel(
                 intento = null
                 if (plan.terminalYaCobro) firmaCobradaEnTerminal = firma
                 errorCobro = plan.aviso
+                // Si no se pueden soltar ahora, no se retoman: eran de la venta que falló.
+                apartado.activo?.let { apartado = EstadoApartado.Listo(it.copy(venta = "")) }
                 liberarLugares()
             }
         }

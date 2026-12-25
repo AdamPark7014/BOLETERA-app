@@ -45,8 +45,8 @@ object ApartadoDeVenta {
 
     /**
      * Lo que se intentó soltar y el servidor no confirmó. Antes de pedir lugares otra vez se vuelve a soltar (el API acepta soltar
-     * dos veces) y NUNCA se reutiliza como apartado: la respuesta pudo perderse y el lugar ya no ser de esta caja. Devuelve lo que
-     * sigue sin confirmar; lo vencido ya se soltó solo.
+     * dos veces); solo se reutiliza lo que [retomar] confirmó antes con el servidor. Devuelve lo que sigue sin confirmar; lo
+     * vencido ya se soltó solo.
      */
     suspend fun soltarPendientes(
         pendientes: List<PosApartado>,

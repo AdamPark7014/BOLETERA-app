@@ -118,6 +118,12 @@ object TaquillaApartados {
         return PosApartado(ids, ahoraMs + ttl * 1000L)
     }
 
+    /** La respuesta de renovar o consultar: los segundos del servidor mandan, también el 0 (último segundo). */
+    internal fun apartadoConTiempo(raw: String, ahoraMs: Long): PosApartado? {
+        val segundos = runCatching { JSONObject(raw) }.getOrNull()?.takeIf { it.has("ttlSeconds") }?.optInt("ttlSeconds") ?: return null
+        return apartadoDe(raw, ahoraMs)?.copy(venceMs = ahoraMs + segundos.coerceAtLeast(0) * 1000L)
+    }
+
     /** ¿Toca renovar? Faltan menos de [RENOVAR_FALTANDO_S] s (o ya venció). */
     fun debeRenovar(apartado: PosApartado, ahoraMs: Long): Boolean = apartado.segundosRestantes(ahoraMs) <= RENOVAR_FALTANDO_S
 
