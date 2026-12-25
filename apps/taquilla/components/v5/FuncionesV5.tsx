@@ -140,7 +140,7 @@ export function FuncionesV5({
   /** Butacas del plano de la función elegida (para «N libres de M»). */
   totalButacas: number | null;
 }) {
-  const { summary, openedLabel } = useShift();
+  const { summary, openedLabel, abierto } = useShift();
   const elegida = events.find((e) => e.id === selectedId) ?? null;
   const ventas = summary?.recentSales?.slice(0, 2) ?? [];
   const otras = Math.max(0, events.length - (elegida ? 1 : 0));
@@ -287,7 +287,12 @@ export function FuncionesV5({
             <Link href="/corte">Corte de caja</Link>
           </>
         ) : (
-          <p className={s.tnSin}>Sin turno abierto: abre uno para ver lo vendido.</p>
+          // Con turno abierto y sin resumen (cargando, sesión vencida, sin red) no se contradice a la barra.
+          <p className={s.tnSin}>
+            {abierto
+              ? 'No se pudo leer lo vendido de este turno. Se vuelve a intentar sola.'
+              : 'Sin turno abierto: abre uno para ver lo vendido.'}
+          </p>
         )}
       </div>
     </aside>

@@ -13,12 +13,15 @@ export type ShiftInfo = {
   openedLabel: string | null;
   /** El turno abrió otro día: el corte mezcla días y se avisa. */
   stale: boolean;
+  /** Hay turno abierto en esta caja (lo mismo que dice la barra), aunque su resumen no se haya podido leer todavía. */
+  abierto: boolean;
 };
 
 export const ShiftContext = createContext<ShiftInfo>({
   summary: null,
   openedLabel: null,
   stale: false,
+  abierto: false,
 });
 
 export function useShift(): ShiftInfo {

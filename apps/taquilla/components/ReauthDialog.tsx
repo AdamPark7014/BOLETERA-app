@@ -9,7 +9,19 @@ import {
   reauthenticateSameCashier,
   type ReauthRequest,
 } from '@/lib/auth';
+import '@boletera/ui/src/styles/v4.scss';
+import { V4Root, type V4Theme } from '@boletera/ui';
+import { TEMA_KEY } from './v5/tema-key';
 import styles from './Dialog.module.scss';
+
+/** El diálogo vive fuera del marco de la caja: toma el mismo tema (claro u oscuro) que eligió el cajero. */
+function temaGuardado(): V4Theme {
+  try {
+    return window.localStorage.getItem(TEMA_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
 
 /**
  * Diálogo de reautenticación.
@@ -77,50 +89,52 @@ export function ReauthDialog() {
   }
 
   return (
-    <div
-      className={styles.overlay}
-      role="alertdialog"
-      aria-modal="true"
-      aria-labelledby="reauth-title"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          abortSession();
-        }
-      }}
-    >
-      <form className={styles.dialog} onSubmit={(e) => void submit(e)}>
-        <h2 id="reauth-title" className={styles.title}>
-          Tu sesión terminó
-        </h2>
-        <p className={styles.lead}>
-          Escribe tu contraseña para seguir; la venta no se pierde.
-          {request.email ? <span className={styles.who}>{request.email}</span> : null}
-        </p>
+    <V4Root theme={temaGuardado()}>
+      <div
+        className={styles.overlay}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="reauth-title"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            abortSession();
+          }
+        }}
+      >
+        <form className={styles.dialog} onSubmit={(e) => void submit(e)}>
+          <h2 id="reauth-title" className={styles.title}>
+            Tu sesión terminó
+          </h2>
+          <p className={styles.lead}>
+            Escribe tu contraseña para seguir; la venta no se pierde.
+            {request.email ? <span className={styles.who}>{request.email}</span> : null}
+          </p>
 
-        <label className={styles.field}>
-          <small>Contraseña</small>
-          <input
-            ref={inputRef}
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            disabled={busy}
-          />
-        </label>
+          <label className={styles.field}>
+            <small>Contraseña</small>
+            <input
+              ref={inputRef}
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={busy}
+            />
+          </label>
 
-        {error && <p className={styles.error}>{error}</p>}
+          {error && <p className={styles.error}>{error}</p>}
 
-        <div className={styles.actions}>
-          <button type="button" onClick={abortSession} disabled={busy}>
-            Salir
-          </button>
-          <button type="submit" className={styles.primary} disabled={busy || !password.trim()}>
-            {busy ? 'Reanudando…' : 'Continuar'}
-          </button>
-        </div>
-      </form>
-    </div>
+          <div className={styles.actions}>
+            <button type="button" onClick={abortSession} disabled={busy}>
+              Salir
+            </button>
+            <button type="submit" className={styles.primary} disabled={busy || !password.trim()}>
+              {busy ? 'Reanudando…' : 'Continuar'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </V4Root>
   );
 }

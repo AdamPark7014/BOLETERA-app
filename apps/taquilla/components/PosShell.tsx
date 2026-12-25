@@ -421,7 +421,12 @@ export function PosShell({
   ) : null;
 
   if (variant === 'v5') {
-    const shiftInfo: ShiftInfo = { summary: shift, openedLabel: openedAt, stale: shiftStale };
+    const shiftInfo: ShiftInfo = {
+      summary: shift,
+      openedLabel: openedAt,
+      stale: shiftStale,
+      abierto: hasSession,
+    };
     return (
       <ShiftContext.Provider value={shiftInfo}>
         <ShellV5

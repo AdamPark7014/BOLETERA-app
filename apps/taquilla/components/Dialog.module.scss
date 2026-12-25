@@ -185,3 +185,59 @@
   min-height: 48px;
   border-radius: 999px;
 }
+
+// ---------- Sistema v4 (coordinador, 25-12): los diálogos usan la letra, la tarjeta y el botón dorado de la caja ----------
+// Antes traían la tipografía y el botón blanco de la versión anterior («Tu sesión terminó», PIN de gerente, total cambiado).
+.dialog {
+  font-family: var(--v4-f-text, inherit);
+  background: var(--v4-card, var(--ink-overlay, #1c1c1f));
+  border-color: var(--v4-line, var(--line, #2c2c2f));
+  color: var(--v4-tx, var(--text, #f3f0e8));
+  border-radius: var(--v4-r-lg, 16px);
+  padding: 24px;
+  gap: 14px;
+  box-shadow: var(--v4-sh-3, 0 12px 32px rgba(0, 0, 0, 0.45));
+}
+.title {
+  font: 700 24px/1.15 var(--v4-f-display, var(--v4-f-text, inherit));
+  letter-spacing: -0.02em;
+}
+.lead,
+.field small {
+  font-family: var(--v4-f-text, inherit);
+  color: var(--v4-tx-2, var(--muted));
+}
+.field input {
+  font-family: var(--v4-f-text, inherit);
+  background: var(--v4-sunk, var(--bg-deep));
+  color: var(--v4-tx, var(--text));
+  border-color: var(--v4-line-2, var(--border-strong));
+  &:focus-visible {
+    outline: 2px solid var(--v4-gold, #c6a56d);
+    outline-offset: 1px;
+  }
+}
+.actions button {
+  font-family: var(--v4-f-text, inherit);
+  border-radius: var(--v4-r-pill, 999px);
+  background: var(--v4-card, var(--surface-2));
+  border-color: var(--v4-line-2, var(--border-strong));
+  color: var(--v4-tx, var(--text));
+  &:hover:not(:disabled) {
+    background: var(--v4-sunk, var(--surface-2));
+  }
+  &:focus-visible {
+    outline: 3px solid var(--v4-gold, #c6a56d);
+    outline-offset: 2px;
+  }
+}
+.actions .primary {
+  background: var(--v4-cta, #c6a56d) !important;
+  color: var(--v4-on-cta, #0b0b0c) !important;
+  &:hover:not(:disabled) {
+    background: var(--v4-cta-hover, var(--v4-cta, #c6a56d)) !important;
+  }
+  &:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
