@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 13:05 (México) · claude-code (apartados y caja) · Apartados y venta sin red: arreglos de la revisión final (en main, sin publicar)
+
+- **Adam:** el sí de las 04:18 a «Apartados en el plano» (entrada de las 09:40). Estos arreglos salieron de la revisión fría y los pidió la coordinación para el paquete; nada se publicó ni se migró en servidores.
+- **Commits:** `d201b52f` (no se puede dar por devuelta una venta que se está subiendo), `89d1b42a` (la caja web renueva el apartado mientras la cajera sigue), `dbf0ec22` (la ya devuelta contesta resuelta), `bc7ce0c7` (una venta sin red de un turno cerrado no se anula desde otro), `edd3074f` y `44f4fa9c` (al subir suelta solo lo de esa venta y registra las butacas que se mostraron), `f2700c96` (anular o cambiar en caja invalida el QR; la oferta recupera solo lo soltado), `94d1b6f8` (Android e iOS mandan `holdIds` siempre, también `[]` y en la venta guardada sin señal).
+- **Contrato:** al sincronizar, `holdIds: []` significa no soltar nada (`taquilla-pos.service.ts`, `soltarLoDeLaVenta`); sin la lista, por cantidad se sueltan apartados del cajero que pueden ser de otra venta.
+- **Verificado:** jest de caja y apartados 219/219; táctil local 13/13 y táctil de CI verde en `d4aea3fb`; CI, Android e iOS verdes en `94d1b6f8`; revisor frío sin graves ni medias. La CI de `f2700c96` salió roja solo por `liberar-boleto.db.spec` (desde `488aa1ab`, puerta); desde `d4aea3fb` está verde.
+- **Capataz (11 anchos), sin llegar a 10:** panel 8.7, caja 9.0, panel por zona 4.0, caja por zona 4.7. En las vistas por zona los «botón tapado» son butacas fuera de la ventana, recortadas bajo la letra de la fila.
+- **Pendiente (ya existía; siguiente paquete):** cortesía o descuento sin red deja la caja atorada (va primero); «+» y «−» mientras suelta dejan lugares de más; cobrar con «mejor disponible» en vuelo deja apartados huérfanos; la compra en línea no revisa si la venta se dio por devuelta; con asientos elegidos se ignora `holdIds`; anular sin `sessionId` no revisa turno; anular devuelve el total aunque un boleto ya se haya revendido; «cobrado sin boleto» (web y apps); aviso de cobro duplicado; panel «Cajas abiertas» inflado.
+- **Paridad:** API, web de caja, Android e iOS hechos; panel no aplica.
+
 ## 25-12-2026, 11:08 (México) · claude-code (precios) · Interruptor del precio por forma de pago, apagado (en main, sin publicar)
 
 - **Interruptor:** `PRICE_BY_METHOD_ENABLED=true` en el `.env` del API; sin él está apagado. Apagado: `PUT events/manage/:eventId/prices` responde 409 «El precio por forma de pago todavía no está activado…» si se manda un precio o % por forma de pago, el cálculo ignora las cuatro columnas y todo cobra el precio normal, que sí se puede cambiar. `GET …/prices` lo dice en `byMethod` para que el panel esconda las columnas.
