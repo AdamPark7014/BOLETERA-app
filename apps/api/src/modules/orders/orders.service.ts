@@ -2323,7 +2323,15 @@ export class OrdersService {
     const policies = await this.deadlineDaysByOrg([order.organizationId]);
     return {
       ...safe,
-      items,
+      // El enlace se reenvía por WhatsApp: abre la compra, pero no dice el correo ni el teléfono de quien compró.
+      ...(via === 'link' ? { buyerEmail: null, buyerPhone: null } : {}),
+      items:
+        via === 'link'
+          ? items.map((item) => ({
+              ...item,
+              tickets: item.tickets.map((t) => ({ ...t, buyerEmail: null })),
+            }))
+          : items,
       deviceVerified,
       ...this.buyerDeadlineDays(order.organizationId, policies),
     };
