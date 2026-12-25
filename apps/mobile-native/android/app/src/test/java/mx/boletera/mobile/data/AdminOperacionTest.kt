@@ -164,6 +164,22 @@ class AdminOperacionTest {
         assertEquals(DestinoAtencion.Eventos, items[0].destino)
     }
 
+    @Test
+    fun elCobroRepetidoSeVeComoPorDevolverYAbreSuOrden() {
+        val doble = AlertaOperativa(
+            "cobro-duplicado:o1:ch_2", "orders", "critical", "Posible cobro doble",
+            "La orden BT-ABC123 recibió un segundo aviso de cobro de ${'$'}450.00 MXN.", "", "order", "o1", "BT-ABC123",
+        )
+        val otra = AlertaOperativa("x", "orders", "warning", "Otra de órdenes", "", "", "order", "o2", "BT-XYZ999")
+        val items = itemsPorAtender(PorAtender(reembolsos = 1, pagadasSinEmitir = 0, disputas = 0, pagosTrabados = 0, total = 1), listOf(doble, otra), emptyList())
+        // Es dinero de más en la tarjeta de alguien: va antes que los avisos, y las demás de órdenes siguen fuera.
+        assertEquals(listOf(doble.id, "reembolsos"), items.map { it.clave })
+        assertEquals("Cobro repetido por devolver", items[0].titulo)
+        assertEquals(doble.explicacion, items[0].detalle)
+        assertEquals(Gravedad.CRITICA, items[0].gravedad)
+        assertEquals(DestinoAtencion.Orden("o1", "BT-ABC123"), items[0].destino)
+    }
+
     // ── Operación de venta (M1) ──
 
     @Test

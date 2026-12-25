@@ -1,6 +1,7 @@
 package mx.boletera.mobile.ui.v4
 
 import java.util.Locale
+import mx.boletera.mobile.data.PREFIJO_COBRO_DUPLICADO
 import mx.boletera.mobile.data.ArregloDePublicacion
 import mx.boletera.mobile.data.FechaLocal
 import mx.boletera.mobile.data.FormatoEquipo
@@ -165,7 +166,7 @@ internal fun v4ModuloDeAtencion(clave: String): String = when (clave) {
     "disputas" -> "a_contracargos"
     "reembolsos" -> "a_reembolsos"
     "trabados" -> "a_atorados"
-    else -> "eventos"
+    else -> if (clave.startsWith(PREFIJO_COBRO_DUPLICADO)) "a_reembolsos" else "eventos"
 }
 
 /**
@@ -178,7 +179,11 @@ internal fun v4TileDeAtencion(clave: String, critica: Boolean): Pair<Int, androi
     "reembolsos" -> V4AdminGl.ReembolsoNegrita to V4Modulos.Ambar
     "trabados" -> V4AdminGl.EsperaRelleno to V4Modulos.Violeta
     "atrasados" -> V4AdminGl.TendenciaBaja to V4Modulos.Azul
-    else -> V4Gl.TicketFill to if (critica) V4Modulos.Coral else V4Modulos.Ambar
+    else -> if (clave.startsWith(PREFIJO_COBRO_DUPLICADO)) {
+        V4AdminGl.ReembolsoNegrita to V4Modulos.Coral
+    } else {
+        V4Gl.TicketFill to if (critica) V4Modulos.Coral else V4Modulos.Ambar
+    }
 }
 
 /** El canal de la orden que corresponde a cada grupo de Hoy; «otros» junta varios y no abre una lista sola. */

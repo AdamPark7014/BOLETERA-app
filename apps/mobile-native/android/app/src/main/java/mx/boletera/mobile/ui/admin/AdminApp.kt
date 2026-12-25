@@ -247,6 +247,8 @@ private fun AdminRaiz(
     // «Ver los N atrasados» desde Hoy abre Eventos con ese filtro ya puesto.
     var soloAtrasados by remember { mutableStateOf(false) }
     var verEquipo by remember { mutableStateOf(false) }
+    // La orden que se abrió desde un aviso de Hoy (id a folio).
+    var ordenDeAviso by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pestanaDeOrigen by rememberSaveable { mutableIntStateOf(PESTANA_HOY) }
 
     // Atrás, de lo más general a lo más concreto (el último que se registra manda): fuera de Hoy vuelve a Hoy;
@@ -477,6 +479,9 @@ private fun AdminRaiz(
                                         onAbrirOrdenes = { filtro -> abrirOrdenes(filtro) },
                                         onBuscar = ::buscar,
                                         onAbrirReembolsos = if (SeccionDeOrdenes.REEMBOLSOS in seccionesOrdenes) ({ abrirReembolsos() }) else null,
+                                        onAbrirOrden = if (SeccionDeOrdenes.ORDENES in seccionesOrdenes) {
+                                            { id, folio -> ordenDeAviso = id to folio }
+                                        } else null,
                                     ),
                                     negocio = admin.negocio,
                                     alSinSesion = alSinSesion,
@@ -597,6 +602,20 @@ private fun AdminRaiz(
                     }
                 }
             }
+        }
+        ordenDeAviso?.let { (id, folio) ->
+            OrdenDeAviso(
+                id = id,
+                folio = folio,
+                admin = admin,
+                rol = rol,
+                alSinSesion = alSinSesion,
+                onCerrar = { ordenDeAviso = null },
+                onBuscarEnLista = {
+                    ordenDeAviso = null
+                    abrirOrdenes(FiltroOrdenes(texto = folio))
+                },
+            )
         }
         if (verRecintos) {
             RecintosEnAdmin(

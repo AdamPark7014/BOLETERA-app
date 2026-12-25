@@ -33,6 +33,7 @@ import mx.boletera.mobile.data.AdminApi
 import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.esCorreoInterno
+import mx.boletera.mobile.data.FiltroOrdenes
 import mx.boletera.mobile.data.OrdenAdmin
 import mx.boletera.mobile.data.OrdenDetalle
 import mx.boletera.mobile.data.clasificarError
@@ -70,6 +71,34 @@ private sealed interface EstadoDetalleOrden {
     data object Cargando : EstadoDetalleOrden
     data class Listo(val orden: OrdenDetalle) : EstadoDetalleOrden
     data class Fallo(val error: ErrorEquipo) : EstadoDetalleOrden
+}
+
+/**
+ * Abre una orden desde un aviso de Hoy: busca su fila por el folio y enseña el detalle. Si no la puede leer, manda a Órdenes
+ * con el folio ya escrito (allí se ve el error y se puede reintentar).
+ */
+@Composable
+internal fun OrdenDeAviso(
+    id: String,
+    folio: String,
+    admin: AdminApi,
+    rol: String?,
+    alSinSesion: () -> Unit,
+    onCerrar: () -> Unit,
+    onBuscarEnLista: () -> Unit,
+) {
+    var fila by remember(id) { mutableStateOf<OrdenAdmin?>(null) }
+    LaunchedEffect(id) {
+        val encontrada = try {
+            admin.ordenes(FiltroOrdenes(texto = folio)).ordenes.firstOrNull { it.id == id }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            null
+        }
+        if (encontrada != null) fila = encontrada else onBuscarEnLista()
+    }
+    fila?.let { DetalleOrden(orden = it, admin = admin, rol = rol, alSinSesion = alSinSesion, alCambiar = {}, onCerrar = onCerrar) }
 }
 
 /**

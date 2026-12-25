@@ -235,6 +235,9 @@ sealed interface DestinoAtencion {
     /** Un evento en particular. */
     data class Evento(val id: String) : DestinoAtencion
 
+    /** Una orden en particular (cobro repetido): se abre su detalle. */
+    data class Orden(val id: String, val folio: String) : DestinoAtencion
+
     /** Eventos, sin filtro (una zona se agota: se abre la lista de eventos). */
     data object Eventos : DestinoAtencion
 
@@ -253,6 +256,9 @@ data class ItemPorAtender(
     val gravedad: Gravedad,
     val destino: DestinoAtencion,
 )
+
+/** El id con el que el servidor marca un segundo cobro de la misma orden (`cobro-duplicado:<orden>:<cobro>`). */
+internal const val PREFIJO_COBRO_DUPLICADO = "cobro-duplicado:"
 
 /**
  * Lo que alguien del equipo tiene que mover, de lo más urgente a lo menos: dinero en el aire, eventos atrasados y
@@ -307,6 +313,15 @@ fun itemsPorAtender(
                 atrasados.size,
                 if (peor.riesgo == Riesgo.CRITICO) Gravedad.CRITICA else Gravedad.AVISO,
                 DestinoAtencion.EventosAtrasados,
+            ),
+        )
+    }
+    // Dinero de más en la tarjeta de alguien: una fila por aviso del servidor, y abre esa orden.
+    alertas.filter { it.id.startsWith(PREFIJO_COBRO_DUPLICADO) }.forEach { a ->
+        add(
+            ItemPorAtender(
+                a.id, "Cobro repetido por devolver", a.explicacion.ifBlank { a.etiqueta }, 1,
+                Gravedad.CRITICA, DestinoAtencion.Orden(a.entidadId, a.etiqueta),
             ),
         )
     }

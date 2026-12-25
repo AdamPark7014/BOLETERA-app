@@ -511,6 +511,7 @@ private fun PorAtenderHoy(
                         DestinoAtencion.EventosAtrasados -> salidas.onVerAtrasados
                         DestinoAtencion.Eventos -> salidas.onVerEventos
                         is DestinoAtencion.Evento -> ({ salidas.onAbrirEvento(d.id) })
+                        is DestinoAtencion.Orden -> salidas.onAbrirOrden?.let { abrir -> ({ abrir(d.id, d.folio) }) }
                         DestinoAtencion.Ninguno -> null
                     }
                     val (titulo, cuenta) = v4TituloSinCuenta(item.titulo, item.cantidad)

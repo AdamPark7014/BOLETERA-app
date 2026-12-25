@@ -68,6 +68,8 @@ internal class SalidasDeHoy(
     val onBuscar: () -> Unit,
     /** Abre Órdenes › Reembolsos; null si el rol no ve esa sección (la fila no promete lo que no puede abrir). */
     val onAbrirReembolsos: (() -> Unit)? = null,
+    /** Abre una orden (id y folio); null si el rol no ve las órdenes. */
+    val onAbrirOrden: ((id: String, folio: String) -> Unit)? = null,
 )
 
 /**
