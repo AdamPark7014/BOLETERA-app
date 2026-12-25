@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 2026-12-25 23:35 UTC — Pruebas estables y nota de la próxima publicación (claude-code)
+
+- `9de49633`: `centumpay.test` fallaba a ratos porque dos `tsc` escribían `packages/payments/dist` a la vez (el build que pide la API y el de la propia prueba). Las pruebas de `payments` y `shared` ya no compilan; en `turbo.json` cada una espera su build. Correr esas pruebas sueltas ahora pide `build` antes (o `pnpm exec turbo run test`).
+- `092062ca`: `apps/api` declara `express` 5.2.1 (la versión que ya resolvía el lockfile); `trust-proxy.spec` fallaba sin eso desde `0494ae50`.
+- `c987db8c`: la CI falla si el script `test` de un paquete compila (`scripts/ci/pruebas-sin-compilar.mjs`).
+- **Cambio visible de la próxima publicación (decidido por el coordinador, regla de Adam de módulos por perfil, 22:14 UTC):** en la caja web el menú, la paleta y los atajos F3/F4/F6 se filtran por los módulos de `auth/me` **aunque el interruptor del sistema único esté apagado**: el gerente de recinto deja de ver Entregar y Buscar, y el supervisor Acceso (el servidor ya se los negaba). Llega con el commit de la caja nueva, aún sin subir.
+- Pendiente: la caja nueva sube en su turno con revisión fría, táctiles con el interruptor apagado y encendido, y el peso apagado.
+
 ## 25-12-2026, 17:25 (México) · claude-code (módulos por perfil) · Panel web con los mismos módulos que las apps (en main, sin publicar)
 
 - **Panel:** Finanzas ve Órdenes, Reembolsos, Reportes y Liquidaciones (solo lectura, permiso nuevo `payouts.view`); el gerente de recinto ve Reportes con venta por canal y por día, sin «Ver órdenes» ni descarga. La descarga de ventas queda en ADMIN y SUPER_ADMIN: trae correos.
