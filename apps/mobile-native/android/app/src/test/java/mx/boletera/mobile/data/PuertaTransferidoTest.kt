@@ -32,17 +32,14 @@ class PuertaTransferidoTest {
     private fun validador(claveVigente: String?) =
         ValidadorLocal("ev1", lista(claveVigente).associateBy { it.id })
 
-    /** La pantalla y la descarga usan cada una su `AlmacenSinRed`: lo escaneado mientras se instala no se pisa. */
-    @Test
-    fun loEscaneadoMientrasSeInstalaLaListaNoSePierde() {
-        val dir = carpeta.newFolder("carrera")
-        val instalando = java.util.concurrent.CountDownLatch(1)
-        val boletos = listOf(EntradaManifiesto("antes", false, "a"), EntradaManifiesto("durante", false, "b"))
-        var recorridos = 0
-        // El segundo recorrido es el que escribe la lista: el registro ya se leyó y todavía no se reescribe.
-        val lentos = object : AbstractList<EntradaManifiesto>() {
+    /** Boletos cuya instalación se detiene 300 ms a media reescritura, con el candado tomado. */
+    private fun listaLenta(boletos: List<EntradaManifiesto>, instalando: java.util.concurrent.CountDownLatch) =
+        object : AbstractList<EntradaManifiesto>() {
+            var recorridos = 0
             override val size get() = boletos.size
             override fun get(index: Int) = boletos[index]
+
+            // El segundo recorrido es el que escribe la lista: el registro ya se leyó y todavía no se reescribe.
             override fun iterator(): Iterator<EntradaManifiesto> {
                 if (++recorridos == 2) {
                     instalando.countDown()
@@ -51,14 +48,60 @@ class PuertaTransferidoTest {
                 return boletos.iterator()
             }
         }
+
+    /** La pantalla y la descarga usan cada una su `AlmacenSinRed`: lo escaneado mientras se instala no se pisa. */
+    @Test
+    fun loEscaneadoMientrasSeInstalaLaListaNoSePierde() {
+        val dir = carpeta.newFolder("carrera")
+        val instalando = java.util.concurrent.CountDownLatch(1)
+        val lentos = listaLenta(
+            listOf(EntradaManifiesto("antes", false, "a"), EntradaManifiesto("durante", false, "b")),
+            instalando,
+        )
         AlmacenSinRed(dir).anotarSoloRegistro(EscaneoLocal(ahora - 1_000, "antes", ModoPuerta.ENTRADA))
-        val meta = MetaManifiesto("ev1", null, ahora, boletos.size, true, null, null)
+        val meta = MetaManifiesto("ev1", null, ahora, 2, true, null, null)
         val descarga = kotlin.concurrent.thread { AlmacenSinRed(dir).instalarLista(lentos, meta, true, ahora) }
         assertTrue(instalando.await(5, java.util.concurrent.TimeUnit.SECONDS))
         AlmacenSinRed(dir).anotar(EscaneoLocal(ahora + 1, "durante", ModoPuerta.ENTRADA))
         descarga.join()
 
         assertEquals(listOf("antes", "durante"), AlmacenSinRed(dir).registro().map { it.ticketId })
+    }
+
+    @Test
+    fun leerElRegistroEsperaAQueNadieLoEsteReescribiendo() {
+        val dir = carpeta.newFolder("lectura")
+        // «viejo» ya viene usado y comprobado: la instalación lo quita del registro.
+        AlmacenSinRed(dir).anotarSoloRegistro(EscaneoLocal(ahora - 60_000, "viejo", ModoPuerta.ENTRADA, comprobado = true))
+        AlmacenSinRed(dir).anotarSoloRegistro(EscaneoLocal(ahora - 50_000, "queda", ModoPuerta.ENTRADA))
+        val instalando = java.util.concurrent.CountDownLatch(1)
+        val lentos = listaLenta(
+            listOf(EntradaManifiesto("viejo", true, "a"), EntradaManifiesto("queda", false, "b")),
+            instalando,
+        )
+        val meta = MetaManifiesto("ev1", null, ahora, 2, true, null, null)
+        val descarga = kotlin.concurrent.thread { AlmacenSinRed(dir).instalarLista(lentos, meta, true, ahora) }
+        assertTrue(instalando.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        val leido = AlmacenSinRed(dir).registro()
+        descarga.join()
+
+        assertEquals(listOf("queda"), leido.map { it.ticketId })
+    }
+
+    /** Como en la web: si la lista ya lo trae usado, es «ya entró» aunque aquí se anotara sin comprobar o a mano. */
+    @Test
+    fun laListaQueYaLoTraeUsadoMandaSobreUnaPasadaSinComprobar() {
+        val texto = """{"v":2,"t":"tk","e":"ev1","s":"v2.x"}"""
+        fun conPrevia(e: EscaneoLocal) =
+            ValidadorLocal("ev1", mapOf("tk" to EntradaManifiesto("tk", true, "a"))).apply { aplicar(listOf(e)) }
+        for (manual in listOf(false, true)) {
+            val v = conPrevia(EscaneoLocal(ahora - 60_000, "tk", ModoPuerta.ENTRADA, manual = manual))
+            val r = v.validar(texto, ModoPuerta.ENTRADA, ahora).resultado as ResultadoPuerta.Rechazo
+            assertEquals("YA ENTRÓ", r.titulo)
+        }
+        // Quien salió por aquí sigue pudiendo volver a entrar.
+        val salio = conPrevia(EscaneoLocal(ahora - 60_000, "tk", ModoPuerta.SALIDA))
+        assertTrue(salio.validar(texto, ModoPuerta.ENTRADA, ahora).resultado is ResultadoPuerta.Pase)
     }
 
     @Test

@@ -211,6 +211,9 @@ class PuertaViewModel(
         private set
     private var apagadoDelAviso: Job? = null
     private var validador: ValidadorLocal? = null
+
+    /** Escaneos ya anotados en disco (se cuenta en el hilo de la pantalla): al estrenar una lista dice si releer. */
+    private var anotaciones = 0
     private var trabajoDeLista: Job? = null
 
     /** Espera la hora `expiresAt` de las claves y las borra aunque nadie toque la pantalla. */
@@ -975,9 +978,14 @@ class PuertaViewModel(
             val entradas = if (claves.guardar) todas else todas.map { if (it.claveFirma != null) it.copy(claveFirma = null) else it }
             val meta = MetaManifiesto(evento, emitido, ahora, entradas.size, completa, claves.vencenMs, claves.motivo)
             withContext(Dispatchers.IO) { almacen.instalarLista(entradas, meta, claves.guardar, inicio) }
+            // Lo escaneado mientras se instalaba ya está en el registro; si algo más se anota al leerlo, se lee otra vez.
+            var registro: List<EscaneoLocal>
+            do {
+                val marca = anotaciones
+                registro = withContext(Dispatchers.IO) { almacen.registro() }
+            } while (marca != anotaciones)
             if (evento == eventoId) {
-                // Se vuelve a leer aquí: lo escaneado entre la instalación y este punto ya está en el registro.
-                validador = ValidadorLocal(evento, entradas.associateBy { it.id }, listaMs = meta.descargadoMs).apply { aplicar(almacen.registro()) }
+                validador = ValidadorLocal(evento, entradas.associateBy { it.id }, listaMs = meta.descargadoMs).apply { aplicar(registro) }
                 lista = EstadoLista.Lista(meta)
                 vigilarVencimiento(evento, meta)
             }
@@ -1193,6 +1201,7 @@ class PuertaViewModel(
         val id = pase.ticketId ?: idDelQr ?: return
         val e = EscaneoLocal.conSenal(id, pase.accion, System.currentTimeMillis(), zona)
         withContext(Dispatchers.IO) { AlmacenSinRed(carpetaDe(evento)).anotarSoloRegistro(e) }
+        anotaciones++
         validador?.restaurar(id, e)
     }
 
@@ -1200,6 +1209,7 @@ class PuertaViewModel(
         val e = res.escaneo ?: return
         val antes = validador
         withContext(Dispatchers.IO) { AlmacenSinRed(carpetaDe(evento)).anotar(e) }
+        anotaciones++
         // Si llegó una lista nueva mientras se escribía, el validador nuevo también tiene que saberlo.
         if (validador !== antes && evento == eventoId) validador?.restaurar(e.ticketId, e)
         pendientes += 1

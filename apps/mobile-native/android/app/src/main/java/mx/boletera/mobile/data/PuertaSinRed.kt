@@ -417,7 +417,8 @@ class ValidadorLocal(
             ModoPuerta.ENTRADA -> {
                 // Si la primera pasada fue sin comprobar (pudo ser un QR falso), el repetido no se rechaza solo; y sin la clave,
                 // un boleto que cambió de dueño no pasa solo. Decide una persona.
-                if (previo != null && previo.modo == ModoPuerta.ENTRADA && !previo.comprobado) {
+                // Una lista que ya lo trae usado manda sobre lo anotado aquí sin comprobar (igual que en la web).
+                if (previo != null && previo.modo == ModoPuerta.ENTRADA && !previo.comprobado && !entrada.usado) {
                     ValidacionLocal(repetidoSinComprobar(qr.ticketId, previo, firma, ahoraMs), null)
                 } else if (vigente == null && previo == null && !entrada.usado && entrada.revocadas.isNotEmpty()) {
                     ValidacionLocal(
@@ -730,7 +731,8 @@ class AlmacenSinRed(private val carpeta: File) {
         }
     }
 
-    fun registro(): List<EscaneoLocal> = leerLineas("registro.log")
+    /** Con el candado: nunca se lee a media reescritura (deshacer e instalar lista vacían el archivo antes de escribirlo). */
+    fun registro(): List<EscaneoLocal> = synchronized(CANDADO) { leerLineas("registro.log") }
 
     /** Lo admitido con señal: solo se recuerda, el servidor ya lo tiene. */
     fun anotarSoloRegistro(e: EscaneoLocal) {
