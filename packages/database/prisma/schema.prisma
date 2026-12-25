@@ -557,6 +557,11 @@ model Event {
   surgeThreshold       Float   @default(0.8) // Surge at 80% sold
   surgePriceMultiplier Float   @default(1.25) // 25% markup
 
+  // Precio por forma de pago (common/method-price.ts): % menos que con tarjeta en todas las zonas. NULL = igual.
+  transferPercentOff Decimal? @db.Decimal(5, 2)
+  /// Efectivo en taquilla y OXXO.
+  cashPercentOff     Decimal? @db.Decimal(5, 2)
+
   // Extended config (channels, campaigns, pricing rules, event kind)
   metadata Json?
 
@@ -702,9 +707,13 @@ model Offer {
   description String?
 
   // Pricing
-  basePrice Decimal  @db.Decimal(12, 2)
-  fees      Decimal  @default(0) @db.Decimal(12, 2)
-  currency  Currency @default(MXN)
+  /// Precio normal: el de tarjeta y el que se anuncia.
+  basePrice     Decimal  @db.Decimal(12, 2)
+  /// Precio propio de la zona por transferencia o en efectivo. NULL = manda el % del evento. Nunca cobra más que basePrice.
+  transferPrice Decimal? @db.Decimal(12, 2)
+  cashPrice     Decimal? @db.Decimal(12, 2)
+  fees          Decimal  @default(0) @db.Decimal(12, 2)
+  currency      Currency @default(MXN)
 
   // Inventory
   totalQuantity     Int

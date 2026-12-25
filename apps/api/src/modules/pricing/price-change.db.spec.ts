@@ -4,8 +4,10 @@ import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { ReadCacheService } from '../../common/read-cache.service';
 import { DiscoveryService } from '../discovery/discovery.service';
 import { EventManagementService } from '../event-management/event-management.service';
+import { EventPricesService } from '../event-management/event-prices.service';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
+import { PaymentService } from '../payment/payment.service';
 import { PricingController } from './pricing.controller';
 import { PricingService } from './pricing.service';
 
@@ -191,7 +193,19 @@ suite('Cambio de precio en el panel · llega a todos lados · contra Postgres', 
       } as never
     );
     const quotes = new PricingController(pricing, {} as never);
-    return { pricing, quotes, discovery, events, inventory, orders, rules, audit, createIntent };
+    const prices = new EventPricesService(prisma as never, rules);
+    return {
+      prices,
+      pricing,
+      quotes,
+      discovery,
+      events,
+      inventory,
+      orders,
+      rules,
+      audit,
+      createIntent,
+    };
   }
 
   type Api = ReturnType<typeof makeApi>;
@@ -325,6 +339,138 @@ suite('Cambio de precio en el panel · llega a todos lados · contra Postgres', 
     }
     const offer = await prisma.offer.findUniqueOrThrow({ where: { id: s.offer.id } });
     expect(Number(offer.basePrice)).toBe(500);
+  });
+
+  // $500 con tarjeta, 4 % menos por transferencia ($480) y 10 % menos en efectivo ($450).
+  // En línea: 558.00, 535.68 y 502.20. En taquilla, sin cargo: 500 y 450.
+  it('precio por forma de pago: lo que se cotiza es lo que cobran la tienda, la pasarela y la taquilla', async () => {
+    const s = await seed();
+    const api = makeApi();
+    const heldBefore = await hold(api, s);
+    await api.prices.save(s.event.id, { transferPercentOff: 4, cashPercentOff: 10 });
+
+    // Se anuncia el precio con tarjeta.
+    expect(await published(api, s)).toEqual({ cartelera: 558, ficha: 558, zona: 558 });
+
+    for (const [paymentMethod, total, unit] of [
+      ['CARD', 558, 500],
+      ['SPEI', 535.68, 480],
+      ['OXXO', 502.2, 450],
+    ] as const) {
+      expect(await quote(api, s, { paymentMethod })).toBe(total);
+      const web = await order(api, s, await hold(api, s), { paymentMethod });
+      expect(Number(web.totalAmount)).toBe(total);
+      expect(web.items.map((i) => Number(i.unitPrice))).toEqual([unit]);
+      expect(web.intents.map((i) => Number(i.amount))).toEqual([total]);
+    }
+    // Un lugar apartado antes del cambio también paga menos en efectivo.
+    expect(Number((await order(api, s, heldBefore, { paymentMethod: 'OXXO' })).totalAmount)).toBe(
+      502.2
+    );
+
+    expect(await quote(api, s, { paymentMethod: 'CASH', channel: 'TAQUILLA' })).toBe(450);
+    expect(await quote(api, s, { paymentMethod: 'CARD', channel: 'TAQUILLA' })).toBe(500);
+    const box = await order(api, s, await hold(api, s, 'TAQUILLA'), cash);
+    expect(Number(box.totalAmount)).toBe(450);
+    expect(box.status).toBe('COMPLETED');
+    // Sin decir cómo se paga, el precio normal.
+    expect(await quote(api, s)).toBe(558);
+  });
+
+  it('el precio propio de la zona le gana al % del evento y la vista previa dice lo que se cobra', async () => {
+    const s = await seed('1500.00');
+    const api = makeApi();
+    await api.prices.save(s.event.id, {
+      cashPercentOff: 10,
+      zones: [{ offerId: s.offer.id, cashPrice: 1400 }],
+    });
+    expect(await quote(api, s, { paymentMethod: 'CASH', channel: 'TAQUILLA' })).toBe(1400);
+    const { quotes } = await api.prices.preview(s.event.id, {
+      offerId: s.offer.id,
+      card: '1500',
+      transfer: '1500',
+      cash: '1400',
+    });
+    for (const q of quotes) {
+      expect(await quote(api, s, { paymentMethod: q.method, channel: q.channel })).toBe(q.total);
+    }
+    // Al quitarlo vuelve a mandar el %.
+    await api.prices.save(s.event.id, { zones: [{ offerId: s.offer.id, cashPrice: null }] });
+    expect(await quote(api, s, { paymentMethod: 'CASH', channel: 'TAQUILLA' })).toBe(1350);
+  });
+
+  it('una orden con precio de efectivo no se paga con tarjeta', async () => {
+    const s = await seed();
+    const api = makeApi();
+    await api.prices.save(s.event.id, { cashPercentOff: 10 });
+    const oxxo = await order(api, s, await hold(api, s), { paymentMethod: 'OXXO' });
+    expect(Number(oxxo.totalAmount)).toBe(502.2);
+
+    const createIntent = jest.fn(async () => ({
+      intentId: `otro-${oxxo.id}`,
+      status: 'pending',
+      metadata: {},
+    }));
+    const payments = new PaymentService(
+      prisma as never,
+      {} as never,
+      {} as never,
+      api.audit as never,
+      undefined,
+      undefined
+    );
+    (payments as unknown as { banorte: unknown }).banorte = { createIntent };
+    const pay = (paymentMethod?: string) =>
+      payments.createPaymentIntent({
+        orderId: oxxo.id,
+        buyerEmail: `ana@${TAG}.test`,
+        buyerName: 'Ana Pérez',
+        paymentMethod,
+        idempotencyKey: `cambio-${paymentMethod}`,
+      });
+    for (const other of ['CARD', 'SPEI', 'APPLE_PAY']) {
+      await expect(pay(other)).rejects.toMatchObject({ status: 409 });
+    }
+    expect(createIntent).not.toHaveBeenCalled();
+    await pay('OXXO');
+    expect(createIntent).toHaveBeenCalledWith(expect.objectContaining({ amount: 502.2 }));
+  });
+
+  it('guardar precios deja quién, antes y después; un precio inválido no guarda nada', async () => {
+    const s = await seed();
+    const api = makeApi();
+    const zone = (change: Record<string, unknown>) => ({
+      zones: [{ offerId: s.offer.id, ...change }],
+    });
+    for (const bad of [
+      { cashPercentOff: 60 },
+      { transferPercentOff: -1 },
+      { cashPercentOff: '10' as never },
+      zone({ cashPrice: 501 }),
+      zone({ basePrice: 0 }),
+      zone({ basePrice: 400, transferPrice: 450 }),
+      { cashPercentOff: 10, zones: [{ offerId: 'otra', basePrice: 100 }] },
+    ]) {
+      await expect(api.prices.save(s.event.id, bad)).rejects.toMatchObject({ status: 400 });
+    }
+    expect(await api.prices.read(s.event.id)).toMatchObject({
+      transferPercentOff: null,
+      cashPercentOff: null,
+      zones: [{ basePrice: 500, transferPrice: null, cashPrice: null }],
+    });
+
+    await api.prices.save(s.event.id, { cashPercentOff: 10, ...zone({ basePrice: 600 }) });
+    await api.prices.save(s.event.id, { cashPercentOff: 10, ...zone({ basePrice: 600 }) });
+    const trail = await prisma.auditEvent.findMany({
+      where: { entityId: s.event.id, action: 'EVENT_PRICES_CHANGE' },
+    });
+    expect(trail).toHaveLength(1);
+    expect(trail[0]!.metadata).toMatchObject({
+      before: { cashPercentOff: null, zones: [{ basePrice: 500 }] },
+      after: { cashPercentOff: 10, zones: [{ basePrice: 600 }] },
+    });
+    const event = await prisma.event.findUniqueOrThrow({ where: { id: s.event.id } });
+    expect([Number(event.minPrice), Number(event.maxPrice)]).toEqual([600, 600]);
   });
 
   it('cargo por forma de pago del panel: lo que se cotiza es lo que se cobra', async () => {

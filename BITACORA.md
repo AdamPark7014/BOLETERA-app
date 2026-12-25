@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 11:01 (México) · claude-code (precios) · Precio por forma de pago en el servidor (en main, sin publicar)
+
+- **Adam (10:54):** «Si está bien continúa con todo a full porfa que te falta». Es el sí al diseño del precio por forma de pago; no habla de publicar.
+- **Qué hay:** migración aditiva `20261225180000_price_by_payment_method` (`Event.transferPercentOff`, `Event.cashPercentOff`, `Offer.transferPrice`, `Offer.cashPrice`; NULL = precio normal). `PricingService.calculatePrice` cobra según `paymentMethod`: carrito, orden, pasarela y caja. Duplicar un evento o agregar fechas copia las reglas.
+- **Rutas nuevas:** `GET` y `PUT events/manage/:eventId/prices` (guarda evento y zonas juntos, con bitácora `EVENT_PRICES_CHANGE`; solo ADMIN y SUPER_ADMIN) y `GET …/prices/preview` (lo que paga el comprador, sin guardar).
+- **Cerrado:** una orden no se puede pagar con otra forma de pago si cambia el precio (409 en `createPaymentIntent`).
+- **Verificado:** `price-change.db` 10 de 10 contra Postgres de prueba; jest de pagos, órdenes, precios, eventos, inventario y caja: 984 pasan y 5 fallan en caja, más `trust-proxy` que no arranca (le falta `express`). Las de caja son del cambio ajeno sin guardar en `taquilla-pos` y `corte-pendientes`; no las toqué. tsc 0, eslint 0 errores.
+- **Antes de activar precios distintos:** la venta mixta de caja se crea como CASH y cobraría el precio de efectivo; falta cambiarla cuando se libere `taquilla-pos.service`.
+- **Paridad:** API hecho; panel, tienda, taquilla, Android e iOS pendientes.
+
 ## 25-12-2026, 09:40 (México) · claude-code (apartados) · Apartados en el plano: API, web, Android e iOS (en main, sin publicar)
 
 - **Adam (tarjeta, 04:18):** «Sí, con esos permisos»: administración aparta, suelta y bloquea con motivo; taquilla ve todo y solo suelta lo suyo; nadie suelta lo que se está pagando.

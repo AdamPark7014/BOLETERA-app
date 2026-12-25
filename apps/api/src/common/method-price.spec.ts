@@ -1,4 +1,9 @@
-import { methodUnitPrice, priceMethodGroup, type MethodPriceRules } from './method-price';
+import {
+  methodPriceRules,
+  methodUnitPrice,
+  priceMethodGroup,
+  type MethodPriceRules,
+} from './method-price';
 import { allInPrice } from './pricing-rates';
 
 const rules: MethodPriceRules = { TRANSFER: { percentOff: 4 }, CASH: { percentOff: 10 } };
@@ -33,6 +38,13 @@ describe('precio por forma de pago', () => {
 
   it('el precio propio de la zona le gana al porcentaje', () => {
     expect(methodUnitPrice(1500, 'CASH', { CASH: { percentOff: 10, zonePrice: 1400 } })).toBe(1400);
+  });
+
+  it('lee las reglas guardadas; sin nada guardado no cambia el precio', () => {
+    const saved = methodPriceRules({ cashPercentOff: '10.00' }, { transferPrice: '470.00' });
+    expect(methodUnitPrice(500, 'CASH', saved)).toBe(450);
+    expect(methodUnitPrice(500, 'SPEI', saved)).toBe(470);
+    expect(methodUnitPrice(500, 'CASH', methodPriceRules({}, {}))).toBe(500);
   });
 
   it('nunca cuesta más que con tarjeta, aunque el precio normal baje después', () => {

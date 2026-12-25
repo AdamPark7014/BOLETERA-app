@@ -5,8 +5,7 @@ import { roundMoney } from './buyer-types';
  *
  * El precio normal de la zona (`Offer.basePrice`) es el de tarjeta y el que se anuncia. Transferencia y efectivo pueden
  * costar menos, nunca más: así el total no sube al pagar y sigue valiendo el tope de lo cotizado al apartar.
- *
- * Es solo el cálculo. Todavía no lo usa ningún cobro: falta guardar las reglas y el visto bueno a las pantallas.
+ * La regla del evento es un porcentaje para todas las zonas; una zona puede llevar su propio precio.
  */
 export type PriceMethodGroup = 'CARD' | 'TRANSFER' | 'CASH';
 
@@ -29,6 +28,20 @@ const GROUP_BY_METHOD: Record<string, PriceMethodGroup> = {
 /** Sin forma de pago, con una desconocida o con pago mixto se cobra el precio normal. */
 export function priceMethodGroup(method?: string | null): PriceMethodGroup {
   return GROUP_BY_METHOD[(method ?? '').trim().toUpperCase()] ?? 'CARD';
+}
+
+type Money = { toString(): string } | number | null | undefined;
+const num = (value: Money) => (value == null ? null : Number(value));
+
+/** Reglas guardadas del evento y de la zona. */
+export function methodPriceRules(
+  event: { transferPercentOff?: Money; cashPercentOff?: Money },
+  offer: { transferPrice?: Money; cashPrice?: Money }
+): MethodPriceRules {
+  return {
+    TRANSFER: { percentOff: num(event.transferPercentOff), zonePrice: num(offer.transferPrice) },
+    CASH: { percentOff: num(event.cashPercentOff), zonePrice: num(offer.cashPrice) },
+  };
 }
 
 /** Precio unitario de la zona, sin cargos. Una regla inválida no cambia el precio normal. */

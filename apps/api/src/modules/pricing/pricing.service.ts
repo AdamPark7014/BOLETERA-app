@@ -10,6 +10,7 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { AuditService } from '../../common/audit.service';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import type { ChargeLine } from '../../common/charges/charge-types';
+import { methodPriceRules, methodUnitPrice } from '../../common/method-price';
 import {
   chargesFor,
   mergeRateSettings,
@@ -148,7 +149,12 @@ export class PricingService {
 
     const appliedRules: string[] = [];
     let dynamicMultiplier = 1.0;
-    const basePrice = Number(offer.basePrice);
+    // Tarjeta paga el precio normal; transferencia y efectivo pueden pagar menos (common/method-price.ts).
+    const basePrice = methodUnitPrice(
+      Number(offer.basePrice),
+      ctx.paymentMethod,
+      methodPriceRules(event, offer)
+    );
 
     // 1. Calculate occupancy rate
     const soldCount = await this.prisma.ticket.count({

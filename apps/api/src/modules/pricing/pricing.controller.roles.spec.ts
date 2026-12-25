@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { EventManagementController } from '../event-management/event-management.controller';
+import { EventPricesController } from '../event-management/event-prices.controller';
 import { PricingController } from './pricing.controller';
 
 /**
@@ -58,6 +59,7 @@ describe('PricingController · roles de escritura de precios', () => {
     ['updateOffer', EventManagementController],
     ['setPricingRules', EventManagementController],
     ['saveRates', PricingController],
+    ['save', EventPricesController],
   ] as const)('%s: solo ADMIN y SUPER_ADMIN', (handler, controller) => {
     const method = (controller.prototype as unknown as Record<string, () => unknown>)[handler]!;
     expect(new Reflector().get<string[]>(ROLES_KEY, method)).toEqual(['ADMIN', 'SUPER_ADMIN']);

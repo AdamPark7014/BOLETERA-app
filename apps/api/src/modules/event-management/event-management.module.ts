@@ -17,6 +17,8 @@ import {
 import { BuyerTypesService } from './buyer-types.service';
 import { ArtistsService } from './artists.service';
 import { ArtistsController } from './artists.controller';
+import { EventPricesController } from './event-prices.controller';
+import { EventPricesService } from './event-prices.service';
 
 @Module({
   // `RedisService` llega por `CommonModule`, que es @Global.
@@ -29,6 +31,7 @@ import { ArtistsController } from './artists.controller';
     ProfecoDisclosurePublicController,
     ProfecoDisclosureAdminController,
     ArtistsController,
+    EventPricesController,
   ],
   providers: [
     EventManagementService,
@@ -39,6 +42,7 @@ import { ArtistsController } from './artists.controller';
     ProfecoDisclosureService,
     BuyerTypesService,
     ArtistsService,
+    EventPricesService,
   ],
   // `SaleWindowService` se exporta a propósito: inventory y orders deben
   // importar este módulo y preguntar antes de vender. El cupo de fase se aparta
