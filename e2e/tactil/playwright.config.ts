@@ -8,6 +8,7 @@
  *   TACTIL_EVENTO                 (opcional) slug de un evento con plano
  *   TACTIL_EVENTO_RENDER          (opcional) slug de un evento de un recinto con vista 3D ya renderizada
  *   TACTIL_EXIGIR=1               lo que en local se salta por falta de datos aquí falla (así corre CI)
+ *   TACTIL_TIENDA_GRANDE=1        exige la tienda «en grande»; sin esto, sus pruebas se saltan si está apagada
  *   TACTIL_WEBKIT                 (opcional) ejecutable de WebKit cuando el que pide Playwright no está instalado
  *   TACTIL_SALIDA                 (opcional) carpeta de capturas de lo que falle (por omisión, la temporal)
  *
@@ -59,6 +60,11 @@ export default defineConfig({
     {
       name: 'portada-440x956',
       testMatch: /portada\.spec\.ts/,
+      use: { ...iphone, viewport: { width: 440, height: 956 } },
+    },
+    {
+      name: 'tienda-grande-440x956',
+      testMatch: /tienda-grande\.spec\.ts/,
       use: { ...iphone, viewport: { width: 440, height: 956 } },
     },
   ],
