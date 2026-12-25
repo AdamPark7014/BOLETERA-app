@@ -78,6 +78,9 @@ struct ApiError: Error, LocalizedError, Equatable {
         return marcasDeCandado.contains { (marca: String) -> Bool in texto.contains(marca) }
     }
 
+    /// `code` del API cuando falta confirmar el correo para ver lo que llegó a él.
+    static let correoSinConfirmar = "EMAIL_NOT_VERIFIED"
+
     /// Arma el error a partir de la respuesta HTTP.
     static func desde(codigo: Int, cuerpo: Data?, reintentarEn: Int? = nil) -> ApiError {
         if esRespuestaAjena(codigo: codigo, cuerpo: cuerpo) {
@@ -105,7 +108,10 @@ struct ApiError: Error, LocalizedError, Equatable {
         }
         return ApiError(
             codigo: codigo,
-            mensaje: mensajePara(codigo: codigo, servidor: servidor),
+            // Un 403 nunca enseña el texto del servidor; este sí dice qué hacer.
+            mensaje: codigoError == correoSinConfirmar
+                ? "Confirma tu correo con un código para ver tus compras y boletos recibidos. Se hace en Boletos."
+                : mensajePara(codigo: codigo, servidor: servidor),
             mensajeServidor: servidor,
             razon: razon,
             codigoError: codigoError,

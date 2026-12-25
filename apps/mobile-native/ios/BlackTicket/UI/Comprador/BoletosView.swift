@@ -210,6 +210,9 @@ struct BoletosView: View {
 
     @ViewBuilder
     private var avisos: some View {
+        if modelo.faltaCorreo && sesion.usuario != nil {
+            ConfirmarCorreoAviso { Task { await cargar(abrirOrden: false) } }
+        }
         if let aviso = modelo.avisoCopia {
             BannerAviso(texto: aviso, tipo: .aviso)
         }
@@ -497,6 +500,9 @@ extension BoletosView {
     /// Los avisos de v4: el de las copias guardadas va debajo del título; aquí el error de actualizar y el de la orden.
     @ViewBuilder
     fileprivate var avisosV4: some View {
+        if modelo.faltaCorreo && sesion.usuario != nil {
+            ConfirmarCorreoAviso { Task { await cargar(abrirOrden: false) } }
+        }
         if let problema = modelo.errorRefresco {
             V4PagoAviso(texto: "No pudimos actualizar tus boletos. \(problema)", tono: .error)
         }

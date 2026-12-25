@@ -6,6 +6,8 @@ import Foundation
 //
 // QUÉ GARANTIZA LA VALIDACIÓN LOCAL (lo mismo que la taquilla web, `apps/taquilla/lib/manifest.ts`):
 //  - Pertenencia: el boleto estaba en la lista de la función al descargarla.
+//  - Boleto regalado o vendido ANTES de la descarga: la lista trae sus claves que ya no abren (`rk`) y el QR del dueño
+//    anterior se rechaza. Si cambió de dueño después de bajarla, el teléfono no lo sabe hasta volver a bajarla.
 //  - Estado al descargar (S sin usar, U ya usado) y duplicados en ESTE teléfono (entró, salió, volvió a entrar).
 //
 // QUÉ NO GARANTIZA (y la pantalla lo dice, no lo esconde):
@@ -31,17 +33,21 @@ struct EntradaManifiesto: Equatable, CustomStringConvertible, CustomDebugStringC
     /// Clave de firma del boleto (`k`), solo el día del evento y a la puerta de la organización. ES UN SECRETO: nunca
     /// sale en `description`, `debugDescription` ni en un volcado (`dump`).
     let claveFirma: String?
+    /// Claves anteriores (`rk`) de un boleto que cambió de dueño: ya no abren, solo sirven para rechazar. Tampoco salen
+    /// en ningún texto.
+    let revocadas: [String]
 
-    init(id: String, usado: Bool, huella: String, claveFirma: String? = nil) {
+    init(id: String, usado: Bool, huella: String, claveFirma: String? = nil, revocadas: [String] = []) {
         self.id = id
         self.usado = usado
         self.huella = huella
         self.claveFirma = claveFirma
+        self.revocadas = revocadas
     }
 
     /// La misma entrada sin la clave (cuando la descarga no trae derecho a guardarlas).
     func sinClave() -> EntradaManifiesto {
-        EntradaManifiesto(id: id, usado: usado, huella: huella)
+        EntradaManifiesto(id: id, usado: usado, huella: huella, revocadas: revocadas)
     }
 
     private var marcaDeClave: String { claveFirma == nil ? "no" : "•••" }
@@ -54,7 +60,9 @@ struct EntradaManifiesto: Equatable, CustomStringConvertible, CustomDebugStringC
     var debugDescription: String { description }
 
     var customMirror: Mirror {
-        Mirror(self, children: ["id": id, "usado": usado, "huella": huella, "clave": marcaDeClave])
+        Mirror(self, children: [
+            "id": id, "usado": usado, "huella": huella, "clave": marcaDeClave, "revocadas": revocadas.count,
+        ])
     }
 }
 
@@ -191,18 +199,23 @@ struct EscaneoLocal: Equatable {
     let ticketId: String
     let modo: ModoPuerta
     let zoneId: String?
+    /// Firma del QR leído: con ella el servidor reconoce, al sincronizar, el QR de quien ya no es el dueño.
+    let firma: String?
 
-    init(ms: Int64, ticketId: String, modo: ModoPuerta, zoneId: String? = nil) {
+    init(ms: Int64, ticketId: String, modo: ModoPuerta, zoneId: String? = nil, firma: String? = nil) {
         self.ms = ms
         self.ticketId = ticketId
         self.modo = modo
         self.zoneId = zoneId
+        self.firma = firma
     }
 
-    /// Una línea de texto: `ms|ticketId|E|zona`. Los ids de boleto no llevan `|`.
+    /// Una línea de texto: `ms|ticketId|E|zona|firma`. Los ids de boleto no llevan `|`.
     func enLinea() -> String {
         let letra = modo == .entrada ? "E" : "S"
-        return "\(ms)|\(ticketId)|\(letra)|\(zoneId ?? "")"
+        let base = "\(ms)|\(ticketId)|\(letra)|\(zoneId ?? "")"
+        guard let f = firma else { return base }
+        return "\(base)|\(f)"
     }
 
     static func deLinea(_ linea: String) -> EscaneoLocal? {
@@ -222,7 +235,12 @@ struct EscaneoLocal: Equatable {
             let z = p[3].trimmingCharacters(in: .whitespaces)
             zona = z.isEmpty ? nil : z
         }
-        return EscaneoLocal(ms: ms, ticketId: p[1], modo: modo, zoneId: zona)
+        var firma: String?
+        if p.count > 4 {
+            let f = p[4].trimmingCharacters(in: .whitespaces)
+            firma = f.isEmpty ? nil : f
+        }
+        return EscaneoLocal(ms: ms, ticketId: p[1], modo: modo, zoneId: zona, firma: firma)
     }
 }
 
@@ -298,7 +316,7 @@ enum PuertaSinRed {
     }
 
     /// `GET access/events/:id/manifest?keys=1` →
-    /// `{ v, eventId, issuedAt, entries:[{id,st,h,k?}], nextCursor, signature, keys:{included,expiresAt,reason?} }`.
+    /// `{ v, eventId, issuedAt, entries:[{id,st,h,k?,rk?}], nextCursor, signature, keys:{included,expiresAt,reason?} }`.
     /// Las entradas sin id se saltan. Si el JSON no sirve lanza `Fallo.respuestaInvalida` SIN el texto de la respuesta
     /// (podría traer claves).
     static func pagina(deJson datos: Data) throws -> PaginaManifiesto {
@@ -315,7 +333,8 @@ enum PuertaSinRed {
                 id: id,
                 usado: estado == "U",
                 huella: (e["h"] as? String) ?? "",
-                claveFirma: textoJsonPuerta(e, "k")
+                claveFirma: textoJsonPuerta(e, "k"),
+                revocadas: ((e["rk"] as? [Any]) ?? []).compactMap { $0 as? String }.filter { !$0.isEmpty }
             ))
         }
         var claves: ClavesManifiesto?
@@ -435,6 +454,7 @@ enum PuertaSinRed {
                 "mode": e.modo.api,
             ]
             if let zona = e.zoneId { o["zoneId"] = zona }
+            if let firma = e.firma { o["signature"] = firma }
             escaneos.append(o)
         }
         return ["channel": CuerpoPuerta.canal, "scans": escaneos]
@@ -538,6 +558,20 @@ final class ValidadorLocal {
             )
         }
 
+        // El QR de quien regaló o vendió el boleto: se reconoce aunque la lista no traiga la clave vigente.
+        if firmaRevocada(claves: entrada.revocadas, qr: qr, ahoraMs: ahoraMs) {
+            return rechazo(
+                titulo: "BOLETO TRANSFERIDO",
+                detalle: "Este código es de antes de que el boleto cambiara de dueño.",
+                consejo: "No se marcó como usado. Entra quien lo recibió, con el boleto abierto en su app.",
+                codigo: qr.ticketId
+            )
+        }
+        // La firma que viaja al servidor con el escaneo (solo si tiene la forma de una firma).
+        let firmaDelQr: String? =
+            !qr.firma.isEmpty && qr.firma.count <= 64 && !qr.firma.contains("|") && !qr.firma.contains("\n")
+            ? qr.firma : nil
+
         // Si la lista trae la clave de firma del boleto, la firma del QR sí se comprueba aquí.
         var firmaVerificada = false
         if let clave = entrada.claveFirma {
@@ -583,7 +617,7 @@ final class ValidadorLocal {
                     yaEntro: true
                 )
             }
-            let escaneo = EscaneoLocal(ms: ahoraMs, ticketId: qr.ticketId, modo: .entrada, zoneId: zoneId)
+            let escaneo = EscaneoLocal(ms: ahoraMs, ticketId: qr.ticketId, modo: .entrada, zoneId: zoneId, firma: firmaDelQr)
             ultimo[qr.ticketId] = escaneo
             return ValidacionLocal(
                 resultado: .pase(yaSalioAqui ? .reingreso : .entrada, boletoSinDatos(qr.ticketId)),
@@ -599,7 +633,7 @@ final class ValidadorLocal {
                     codigo: qr.ticketId
                 )
             }
-            let escaneo = EscaneoLocal(ms: ahoraMs, ticketId: qr.ticketId, modo: .salida, zoneId: zoneId)
+            let escaneo = EscaneoLocal(ms: ahoraMs, ticketId: qr.ticketId, modo: .salida, zoneId: zoneId, firma: firmaDelQr)
             ultimo[qr.ticketId] = escaneo
             return ValidacionLocal(
                 resultado: .pase(.salida, boletoSinDatos(qr.ticketId)),
@@ -625,6 +659,23 @@ final class ValidadorLocal {
             escaneo: nil,
             firmaVerificada: false
         )
+    }
+
+    /// Una hora hacia atrás (capturas) y dos minutos adelante, como el servidor.
+    private func firmaRevocada(claves: [String], qr: QrLeido, ahoraMs: Int64) -> Bool {
+        let dada = qr.firma.hasPrefix("v2.") ? String(qr.firma.dropFirst(3)) : qr.firma
+        if claves.isEmpty || dada.count != 32 { return false }
+        let ventana = RotatingTicketCode.windowAt(ahoraMs)
+        for clave in claves {
+            for w in (ventana - 240)...(ventana + 8) {
+                if let firma = try? RotatingTicketCode.sign(
+                    signingKeyHex: clave, ticketId: qr.ticketId, eventId: qr.eventId, window: w
+                ), firma == dada {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     /// La firma del QR vale en la ventana de 15 s actual y en la anterior (igual que el servidor).
@@ -754,9 +805,17 @@ final class AlmacenSinRed: @unchecked Sendable {
             texto += e.usado ? "U" : "S"
             texto += "|"
             texto += e.huella
-            if meta.conClaves, let clave = e.claveFirma, AlmacenSinRed.claveEscribible(clave) {
+            var clave = ""
+            if meta.conClaves, let k = e.claveFirma, AlmacenSinRed.claveEscribible(k) { clave = k }
+            // Las revocadas no abren: se guardan también cuando no hay clave vigente (cuarto campo vacío).
+            let revocadas = e.revocadas.filter { AlmacenSinRed.claveEscribible($0) && !$0.contains(",") }
+            if !clave.isEmpty || !revocadas.isEmpty {
                 texto += "|"
                 texto += clave
+            }
+            if !revocadas.isEmpty {
+                texto += "|"
+                texto += revocadas.joined(separator: ",")
             }
             texto += "\n"
         }
@@ -791,7 +850,11 @@ final class AlmacenSinRed: @unchecked Sendable {
                 let huella = p.count > 2 ? p[2] : ""
                 var clave: String?
                 if conservarClaves && p.count > 3 && !p[3].trimmingCharacters(in: .whitespaces).isEmpty { clave = p[3] }
-                mapa[p[0]] = EntradaManifiesto(id: p[0], usado: p[1] == "U", huella: huella, claveFirma: clave)
+                var revocadas: [String] = []
+                if p.count > 4 { revocadas = p[4].components(separatedBy: ",").filter { !$0.isEmpty } }
+                mapa[p[0]] = EntradaManifiesto(
+                    id: p[0], usado: p[1] == "U", huella: huella, claveFirma: clave, revocadas: revocadas
+                )
             }
         }
         return mapa

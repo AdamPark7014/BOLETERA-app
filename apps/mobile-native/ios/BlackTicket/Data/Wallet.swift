@@ -187,13 +187,15 @@ enum WalletParser {
     private struct MiasDTO: Decodable {
         let rotationSeconds: Int
         let events: [GrupoDTO]
+        let faltaCorreo: Bool
 
-        enum CodingKeys: String, CodingKey { case rotationSeconds, events }
+        enum CodingKeys: String, CodingKey { case rotationSeconds, events, emailVerificationRequired }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             self.rotationSeconds = c.entero(.rotationSeconds) ?? RotatingTicketCode.rotationSeconds
             self.events = c.lista(.events, de: GrupoDTO.self)
+            self.faltaCorreo = (try? c.decodeIfPresent(Bool.self, forKey: .emailVerificationRequired)) ?? false
         }
     }
 
@@ -204,6 +206,11 @@ enum WalletParser {
         for i in boletos.indices { boletos[i].orderPublicId = dto.publicId }
         boletos = AvisoDeEventoLogica.sinBoletosDeEventoCancelado(boletos, evento: dto.event)
         return Wallet(publicId: dto.publicId, event: dto.event, rotationSeconds: dto.rotationSeconds, tickets: boletos)
+    }
+
+    /// `emailVerificationRequired` de la cartera: falta confirmar el correo para ver lo que llegó a él.
+    static func faltaCorreo(_ datos: Data) -> Bool {
+        (try? JSONDecoder().decode(MiasDTO.self, from: datos))?.faltaCorreo ?? false
     }
 
     /// `GET /orders/mine/wallet`: agrupado por evento, con folio sintético `mine:<eventId>`.

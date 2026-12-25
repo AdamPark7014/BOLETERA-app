@@ -425,7 +425,9 @@ struct ApiComprador {
             let datos = try await api.get("orders/mine/wallet")
             let frescas = try WalletParser.mias(datos)
             cartera.guardarMias(datos)
-            return ResultadoCartera(carteras: frescas, sincronizada: true, aviso: nil)
+            return ResultadoCartera(
+                carteras: frescas, sincronizada: true, aviso: nil, faltaCorreo: WalletParser.faltaCorreo(datos)
+            )
         } catch {
             if esCancelacion(error) { throw error }
             // Un 401 ya cerró la sesión: no se sirven copias a quien ya no está dentro.
@@ -433,7 +435,8 @@ struct ApiComprador {
             if !local.isEmpty {
                 return ResultadoCartera(
                     carteras: local, sincronizada: false,
-                    aviso: EstadosRonda8.avisoDeCopia(error: error)
+                    aviso: EstadosRonda8.avisoDeCopia(error: error),
+                    faltaCorreo: cartera.leerMias().map(WalletParser.faltaCorreo) ?? false
                 )
             }
             if error is ApiError { throw error }
@@ -479,6 +482,8 @@ struct ResultadoCartera {
     let carteras: [Wallet]
     let sincronizada: Bool
     let aviso: String?
+    /// Falta confirmar el correo para ver lo comprado antes con él y lo que le llegó.
+    var faltaCorreo = false
 }
 
 struct ResultadoOrden {

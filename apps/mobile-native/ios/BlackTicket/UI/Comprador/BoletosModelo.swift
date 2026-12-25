@@ -11,6 +11,8 @@ final class BoletosModelo {
     private(set) var estado: EstadoCarga<[Wallet]> = .inicial
     /// `false` cuando lo que se ve es la copia guardada en el teléfono.
     private(set) var sincronizada = true
+    /// El API pide confirmar el correo: se ven los boletos propios y un aviso para confirmarlo.
+    private(set) var faltaCorreo = false
     /// Texto de la copia («Sin conexión · se muestran tus copias guardadas»).
     private(set) var avisoCopia: String?
     /// Falló una actualización, pero ya había boletos en pantalla: se dejan y se avisa.
@@ -102,6 +104,7 @@ final class BoletosModelo {
 
             propiedad = nueva
             sincronizada = resultado.sincronizada
+            faltaCorreo = resultado.faltaCorreo
             avisoCopia = resultado.aviso
             estado = .listo(CompradorBoletosLogica.ordenar(carteras))
             return abrir

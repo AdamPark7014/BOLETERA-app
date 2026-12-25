@@ -10,6 +10,10 @@ final class CodigoModelo: Hashable {
     let correo: String
     /// Viene de «Crear cuenta»: el título dice «Confirma tu correo» y no «Revisa tu correo».
     let deAlta: Bool
+    /// Ya con sesión, confirmando su correo (Mis boletos): otro texto, sin cambiar de correo ni de cuenta.
+    @ObservationIgnored var confirmando = false
+    /// Lo que se hace al entrar el código cuando no es la pantalla de Entrar (ahí basta con que haya sesión).
+    @ObservationIgnored var alEntrar: (@MainActor () -> Void)?
 
     var codigo = ""
     var verificando = false
@@ -55,8 +59,13 @@ final class CodigoModelo: Hashable {
         aviso = nil
         defer { verificando = false }
         do {
-            try await sesion.verificarCodigo(correo: correo, codigo: codigo)
+            if confirmando {
+                try await sesion.confirmarCorreo(correo: correo, codigo: codigo)
+            } else {
+                try await sesion.verificarCodigo(correo: correo, codigo: codigo)
+            }
             Haptica.exito()
+            alEntrar?()
         } catch {
             if esCancelacion(error) { return }
             let motivo: ErrorCodigo = ErrorCodigo.desde(error)
@@ -138,7 +147,7 @@ struct CodigoView: View {
     private func encabezado(_ cabecera: CabeceraAuth) -> some View {
         VStack(alignment: .center, spacing: Esp.s) {
             EncabezadoAcceso(
-                titulo: modelo.deAlta ? "Confirma tu correo" : "Revisa tu correo",
+                titulo: modelo.deAlta || modelo.confirmando ? "Confirma tu correo" : "Revisa tu correo",
                 cabecera: cabecera,
                 alAtras: { cerrar() },
                 icono: "ph_envelope_simple",
@@ -146,7 +155,9 @@ struct CodigoView: View {
             )
             MensajeAcceso(
                 cabecera: cabecera,
-                intro: "Te mandamos un código de 6 dígitos a \(modelo.correo). Escríbelo aquí.",
+                intro: modelo.confirmando
+                    ? "Te mandamos un código para confirmar tu correo y ver tus compras y boletos recibidos. Llega a \(modelo.correo)."
+                    : "Te mandamos un código de 6 dígitos a \(modelo.correo). Escríbelo aquí.",
                 error: nil, aviso: modelo.aviso, altoMin: Esp.xxl, esencial: true, centrado: true
             )
         }
@@ -177,7 +188,7 @@ struct CodigoView: View {
 
     private func cambiarCorreo(enFila: Bool) -> some View {
         Button { cerrar() } label: {
-            Text("Cambiar correo")
+            Text(modelo.confirmando ? "Ahora no" : "Cambiar correo")
                 .font(AuthLetra.enlace)
                 .foregroundStyle(piel.v4.goldText)
                 .frame(maxWidth: enFila ? nil : CGFloat.infinity, minHeight: Alto.toque, alignment: .leading)
@@ -226,7 +237,7 @@ struct CodigoView: View {
     @ViewBuilder
     private func pie(_ parte: ParteAcciones) -> some View {
         if parte != .enlace {
-            V4Boton(titulo: modelo.deAlta ? "Confirmar" : "Entrar", cargando: modelo.verificando) {
+            V4Boton(titulo: modelo.deAlta || modelo.confirmando ? "Confirmar" : "Entrar", cargando: modelo.verificando) {
                 Task { await modelo.verificar(sesion: sesion) }
             }
             .accessibilityIdentifier("auth-codigo-boton")

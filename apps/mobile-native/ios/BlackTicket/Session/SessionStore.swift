@@ -246,6 +246,23 @@ final class SessionStore {
         try guardarAcceso(datos, metodo: "codigo")
     }
 
+    /// Confirmar el correo ya con sesión (Mis boletos): el mismo `POST /auth/code/verify`, pero la cuenta, el perfil elegido
+    /// y los boletos del teléfono se quedan como están; solo cambian los tokens (el servidor cierra las sesiones anteriores
+    /// y quita la contraseña puesta antes de confirmar, así que la cuenta queda entrando con código).
+    func confirmarCorreo(correo: String, codigo: String) async throws {
+        let datos = try await api.post(
+            "auth/code/verify",
+            json: [
+                "email": correo.trimmingCharacters(in: .whitespacesAndNewlines),
+                "code": ReglasCodigo.soloDigitos(codigo),
+            ],
+            auth: false,
+            reintentar503: false
+        )
+        guardarSesionNueva(datos)
+        defaults.set("codigo", forKey: Clave.metodo)
+    }
+
     /// Alta sin contraseña (Adam, 20-12-2026): nombre completo y correo. El API crea la cuenta si falta y manda el código; la
     /// sesión sale de `verificarCodigo`. Devuelve cuántos segundos vive el código.
     @discardableResult
