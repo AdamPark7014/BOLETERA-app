@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { V4Skeleton } from '@boletera/ui';
+import { V4Icon, V4Skeleton } from '@boletera/ui';
 import { http } from '@/lib/http';
 import { hasCapability } from '@/lib/permissions';
 import { useCajasAbiertas, useZReports, type ZReport } from '@/lib/queries/reports';
@@ -170,16 +170,20 @@ function Cortes({ orgId }: { orgId: string | null }) {
                           {dinero(c.esperado)} · {dinero(c.contado)}
                         </b>
                       </div>
-                      <span className={s.chip} data-tono={tono}>
-                        {c.diferencia == null
-                          ? 'Sin conteo'
-                          : tono === 'ok'
-                            ? 'Cuadró'
-                            : `${dif > 0 ? 'Sobran' : 'Faltan'} ${dinero(Math.abs(dif))}`}
+                      <span className={s.fin}>
+                        <span className={s.chip} data-tono={tono}>
+                          {c.diferencia == null
+                            ? 'Sin conteo'
+                            : tono === 'ok'
+                              ? 'Cuadró'
+                              : `${dif > 0 ? 'Sobran' : 'Faltan'} ${dinero(Math.abs(dif))}`}
+                        </span>
+                        <V4Icon name="caret-down" size={16} className={s.flecha} />
                       </span>
                     </summary>
                     <div className={s.detalle}>
                       <dl className={s.cuenta} aria-label="Cómo se calculó el esperado">
+                        <p className={s.subt}>Cuenta del efectivo</p>
                         <div>
                           <dt>Turno</dt>
                           <dd>
@@ -208,6 +212,7 @@ function Cortes({ orgId }: { orgId: string | null }) {
                         </div>
                       </dl>
                       <dl className={s.cuenta} aria-label="Vendido por forma de pago">
+                        <p className={s.subt}>Vendido por forma de pago</p>
                         {c.porMetodo.length === 0 ? (
                           <div>
                             <dt>Sin ventas cobradas</dt>
@@ -264,24 +269,37 @@ function Abiertas({ orgId }: { orgId: string | null }) {
         <p className={s.vacio}>Ninguna caja abierta ahora.</p>
       ) : (
         <ul className={s.cajas}>
-          {cajas.map((c) => (
-            <li key={c.sessionId} className={s.caja}>
-              <span className={s.punto} aria-hidden="true" />
-              <div className={s.tx}>
-                <b>{c.terminalName ?? 'Caja'}</b>
-                <span>
-                  {c.cashierName ?? 'Sin nombre'} · desde {cuando(c.startedAt)}
-                </span>
-              </div>
-              <div className={`${s.cifra} ${s.der}`}>
-                <b>{dinero(c.salesTotal)}</b>
-                <span>
-                  {entero(c.salesCount)} {c.salesCount === 1 ? 'venta' : 'ventas'} · fondo{' '}
-                  {dinero(c.openingCash)}
-                </span>
-              </div>
-            </li>
-          ))}
+          {cajas.map((c) => {
+            // Un turno de más de 16 h casi siempre es una caja que no se cerró: se marca y se dice.
+            const horas = c.startedAt
+              ? (Date.now() - new Date(c.startedAt).getTime()) / 3_600_000
+              : 0;
+            const vieja = horas > 16;
+            return (
+              <li key={c.sessionId} className={s.caja} data-vieja={vieja || undefined}>
+                <span className={s.punto} aria-hidden="true" />
+                <div className={s.tx}>
+                  <b>{c.terminalName ?? 'Caja'}</b>
+                  <span>
+                    {c.cashierName ?? 'Sin nombre'} · desde {cuando(c.startedAt)}
+                  </span>
+                  {vieja ? (
+                    <span className={s.aviso}>
+                      Abierta hace{' '}
+                      {horas >= 48 ? `${Math.floor(horas / 24)} días` : `${Math.floor(horas)} h`}
+                    </span>
+                  ) : null}
+                </div>
+                <div className={`${s.cifra} ${s.der}`}>
+                  <b>{dinero(c.salesTotal)}</b>
+                  <span>
+                    {entero(c.salesCount)} {c.salesCount === 1 ? 'venta' : 'ventas'} · fondo{' '}
+                    {dinero(c.openingCash)}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

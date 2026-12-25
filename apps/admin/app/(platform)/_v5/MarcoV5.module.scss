@@ -426,6 +426,8 @@
 .cmdk {
   position: relative;
   flex: 1;
+  // Cede ancho a los botones de la derecha en vez de empujar la página de lado (721 px, 25-12).
+  min-width: 0;
   max-width: 560px;
   height: 46px;
   display: flex;
@@ -450,8 +452,10 @@
   background: transparent;
   color: var(--v4-tx);
   font: 400 16px/1 var(--v4-f-text);
+  text-overflow: ellipsis;
   &::placeholder {
     color: var(--v4-tx-3);
+    text-overflow: ellipsis;
   }
   &::-webkit-search-cancel-button {
     display: none;
@@ -510,6 +514,7 @@
 
 .derecha {
   margin-left: auto;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -920,5 +925,18 @@
   .cmdk,
   .cmdkInput {
     min-height: 44px;
+  }
+}
+
+// Tablet: «Modo día del evento» queda como botón de ícono (con su nombre para lectores) y el atajo de teclado se va,
+// para que el buscador no se corte ni la barra desborde la página.
+@media (max-width: 1100px) {
+  .diaTexto,
+  .cmdkAtajo {
+    display: none;
+  }
+  .dia {
+    min-width: 46px;
+    padding-inline: 12px;
   }
 }

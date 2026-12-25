@@ -10,7 +10,9 @@ import s from './resumen.module.scss';
 
 const TOPE = 8;
 
-const pctTxt = (p: number) => (p > 0 && p < 1 ? '<1' : String(Math.round(p)));
+// Nunca «100 %» con lugares libres ni «0 %» con ventas (revisor, 25-12).
+const pctTxt = (p: number) =>
+  p > 0 && p < 1 ? '<1' : p > 99 && p < 100 ? '>99' : String(Math.round(p));
 const TOPE_MOVIL = 3;
 
 function Chispa({ valores }: { valores: number[] }) {
@@ -217,7 +219,7 @@ export function ZonasEvento({
             {conVenta ? <span role="cell" className={s.colRitmo} /> : null}
             {conVenta ? (
               <span role="cell" className={`${s.der} ${s.ingreso}`}>
-                <small className={s.etqTotal}>Boletos cobrados </small>
+                <small className={s.etqTotal}>Ingresos sin cargos </small>
                 {dinero(venta.ingresos)}
               </span>
             ) : null}

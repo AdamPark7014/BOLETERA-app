@@ -156,12 +156,12 @@ export function MapaOcupacion({
         g.fill();
       }
 
-      // Libres en champaña tenue (se lee la forma de cada zona) y ocupadas en blanco encima, un poco más grandes,
-      // para que se vean aunque sean pocas. Apartadas en champaña medio.
+      // Libres en gris (se lee la forma de cada zona) y ocupadas en blanco encima, un poco más grandes, para que se
+      // vean aunque sean pocas. El champaña es solo de la zona resaltada (revisor 25-12: «Libre» y «VIP» se confundían).
       const d = Math.max(1.8, separacion * esc * 0.8);
       const r = d / 2;
       const capas: Array<['libre' | 'otra' | 'apartada' | 'vendida', string, number]> = [
-        ['libre', 'rgba(214,190,150,.72)', r],
+        ['libre', 'rgba(255,255,255,.34)', r],
         ['otra', 'rgba(255,255,255,.12)', r],
         ['apartada', 'rgba(214,190,150,.8)', r],
         ['vendida', '#ffffff', Math.max(r * 1.4, 2)],
@@ -171,7 +171,7 @@ export function MapaOcupacion({
       for (const [estado, color, radio] of capas) {
         for (const enZona of hayResalte && estado === 'libre' ? [false, true] : [null]) {
           g.fillStyle =
-            enZona === true ? '#e6c98f' : enZona === false ? 'rgba(214,190,150,.38)' : color;
+            enZona === true ? '#e6c98f' : enZona === false ? 'rgba(255,255,255,.26)' : color;
           g.beginPath();
           for (const p of puntos) {
             if (p.estado !== estado) continue;

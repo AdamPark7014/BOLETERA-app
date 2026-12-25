@@ -354,3 +354,45 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+// ---------- Ronda del revisor (25-12, segunda) ----------
+// Cada corte dice que se abre: flecha junto al resultado, que gira al abrir.
+.fin {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  .chip {
+    justify-self: auto;
+  }
+}
+.flecha {
+  flex: none;
+  color: var(--v4-tx-3);
+  transition: transform var(--v4-t-2, 0.18s) ease;
+}
+.corte[open] .flecha {
+  transform: rotate(180deg);
+}
+.subt {
+  margin: 0 0 2px;
+  font: 600 12px/1.3 var(--v4-f-text);
+  letter-spacing: 0.02em;
+  color: var(--v4-tx-3);
+}
+.cuenta > .subt {
+  display: block;
+}
+.caja[data-vieja] .punto {
+  background: var(--v4-warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--v4-warn) 22%, transparent);
+}
+.aviso {
+  color: var(--v4-warn-text, var(--v4-warn)) !important;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flecha {
+    transition: none;
+  }
+}

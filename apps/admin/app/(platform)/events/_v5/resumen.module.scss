@@ -1633,7 +1633,7 @@
     border-radius: 50%;
   }
   i[data-l='libre'] {
-    background: #d6be96;
+    background: #8d8a84;
   }
   i[data-l='vendido'] {
     background: #fff;
@@ -1730,6 +1730,8 @@ ul:has(> .sigue) {
 
 // ---------- Ronda del revisor (25-12) ----------
 .etqTotal {
+  // Solo cuando el ingreso del total baja a su propio renglón (sin la cabecera «Ingresos sin cargos» encima).
+  display: none;
   white-space: nowrap;
   font: 500 12px/1 var(--v4-f-text);
   color: var(--v4-tx-3);
@@ -1837,5 +1839,11 @@ ul:has(> .sigue) {
     em {
       display: none;
     }
+  }
+}
+
+@container zonas (max-width: 620px) {
+  .etqTotal {
+    display: inline;
   }
 }
