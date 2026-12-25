@@ -1,0 +1,48 @@
+/**
+ * Ventas sin red que la caja todavía no tiene registradas en el servidor, al cerrar el corte (25-12-2026). La caja no queda
+ * atrapada: cierra con PIN de gerente y motivo; el corte queda marcado y administración las ve hasta que se registren o
+ * alguien las atienda. Llegan del navegador de la caja: aquí se recortan y se descarta lo que no sirva.
+ */
+export const CIERRE_CON_PENDIENTES = 'POS_SHIFT_CLOSED_WITH_PENDING';
+export const VENTA_ATENDIDA = 'POS_PENDING_SALE_ATTENDED';
+
+/** Tope de ventas por corte. */
+const MAXIMO = 200;
+
+export type VentaPendiente = {
+  clientSaleId: string;
+  total: number;
+  forma: 'CASH' | 'CARD' | 'MIXED';
+  creada: string;
+  cliente?: string;
+  detalle?: string;
+  razon?: string;
+};
+
+const texto = (v: unknown, max: number) =>
+  typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined;
+
+export function ventasPendientes(crudo: unknown): VentaPendiente[] {
+  if (!Array.isArray(crudo)) return [];
+  const vistas = new Map<string, VentaPendiente>();
+  for (const fila of crudo.slice(0, MAXIMO)) {
+    const v = (fila && typeof fila === 'object' ? fila : {}) as Record<string, unknown>;
+    const clientSaleId = texto(v.clientSaleId, 80);
+    if (!clientSaleId) continue;
+    const total = Number(v.total);
+    const forma = v.forma === 'CARD' || v.forma === 'MIXED' ? v.forma : 'CASH';
+    const cliente = texto(v.cliente, 120);
+    const detalle = texto(v.detalle, 300);
+    const razon = texto(v.razon, 300);
+    vistas.set(clientSaleId, {
+      clientSaleId,
+      total: Number.isFinite(total) && total > 0 ? Math.round(total * 100) / 100 : 0,
+      forma,
+      creada: texto(v.creada, 40) ?? '',
+      ...(cliente ? { cliente } : {}),
+      ...(detalle ? { detalle } : {}),
+      ...(razon ? { razon } : {}),
+    });
+  }
+  return [...vistas.values()];
+}

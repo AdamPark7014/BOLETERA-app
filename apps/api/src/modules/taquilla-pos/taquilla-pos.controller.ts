@@ -19,6 +19,7 @@ import { OrgAccessGuard } from '../auth/org-access.guard';
 import { TaquillaPosService } from './taquilla-pos.service';
 import { BLIND_COUNT_ADMIN_ROLES, redactBlindSummary } from './pos-org-settings';
 import type {
+  AttendPendingDto,
   CashDropDto,
   CreateHoldDto,
   EndSessionDto,
@@ -407,8 +408,39 @@ export class TaquillaPosController {
       data.sessionId,
       cashierId,
       data.closingCashCounted,
-      data.managerPin
+      data.managerPin,
+      data.pendientes,
+      data.motivo
     );
+  }
+
+  @Get('pendientes')
+  @Roles('TAQUILLA_SUPERVISOR', 'TAQUILLA_ADMIN', 'VENUE_MANAGER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({ summary: 'Ventas sin red sin registrar que dejó algún corte' })
+  async pendingSales(
+    @Request() req: { user: JwtUser },
+    @Query('organizationId') organizationId?: string
+  ) {
+    const orgId = posOrgScope(req.user, organizationId);
+    if (!orgId) {
+      throw new ForbiddenException('Sin organización válida');
+    }
+    return await this.posService.listPendingSales(orgId);
+  }
+
+  @Post('pendientes/:clientSaleId/atendida')
+  @Roles('TAQUILLA_SUPERVISOR', 'TAQUILLA_ADMIN', 'VENUE_MANAGER', 'ADMIN', 'SUPER_ADMIN')
+  @ApiOperation({ summary: 'Administración ya decidió sobre una venta sin registrar' })
+  async attendPendingSale(
+    @Request() req: { user: JwtUser },
+    @Param('clientSaleId') clientSaleId: string,
+    @Body() data: AttendPendingDto
+  ) {
+    const orgId = posOrgScope(req.user, data.organizationId);
+    if (!orgId) {
+      throw new ForbiddenException('Sin organización válida');
+    }
+    return await this.posService.attendPendingSale(orgId, clientSaleId, req.user.sub, data.nota);
   }
 
   @Get('session/summary')

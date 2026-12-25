@@ -29,6 +29,12 @@ import {
 import { REAL_EVENT, assertNotSample } from '../../common/sample-event';
 import { apartadosPagando, puedeCobrarEste } from '../../common/seat-paying';
 import { devolucionDe } from '../../common/devolucion';
+import {
+  CIERRE_CON_PENDIENTES,
+  VENTA_ATENDIDA,
+  ventasPendientes,
+  type VentaPendiente,
+} from './pendientes';
 
 /**
  * Dos peticiones de cobro con la misma `clientSaleId` a la vez: cuánto espera la perdedora a que la ganadora cree su orden
@@ -1592,7 +1598,9 @@ export class TaquillaPosService {
     sessionId: string,
     cashierId: string,
     closingCashCounted?: number,
-    managerPin?: string
+    managerPin?: string,
+    pendientes?: unknown,
+    motivo?: string
   ) {
     const session = await this.prisma.posCashierSession.findUnique({
       where: { id: sessionId },
@@ -1615,6 +1623,20 @@ export class TaquillaPosService {
     // El turno es de quien lo abrió, aunque lo cierre un supervisor.
     cashierId = session.cashierId;
 
+    // Con ventas sin registrar, el corte lo autoriza un gerente y dice por qué.
+    const sinRegistrar = ventasPendientes(pendientes);
+    const porQue = sinRegistrar.length ? motivoObligatorio(motivo) : '';
+    if (sinRegistrar.length) {
+      if (!managerPin) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          code: 'PIN_REQUERIDO',
+          message: 'Cerrar con ventas por revisar pide el PIN de gerente.',
+        });
+      }
+      await this.assertManagerPin(session.terminal.organizationId, managerPin);
+    }
+
     const summary = await this.getSessionSummary(sessionId);
     const counted = Number(closingCashCounted);
     const variance = counted - summary.expectedCash;
@@ -1633,9 +1655,19 @@ export class TaquillaPosService {
           message: 'La diferencia pide PIN de gerente para cerrar.',
         });
       }
-      await this.assertManagerPin(session.terminal.organizationId, managerPin);
+      if (!sinRegistrar.length) {
+        await this.assertManagerPin(session.terminal.organizationId, managerPin);
+      }
     }
 
+    const marca = sinRegistrar.length
+      ? {
+          cuantas: sinRegistrar.length,
+          total: roundMoney2(sinRegistrar.reduce((suma, v) => suma + v.total, 0)),
+          motivo: porQue,
+          ventas: sinRegistrar,
+        }
+      : undefined;
     const report = {
       sessionId,
       cashierId,
@@ -1654,12 +1686,31 @@ export class TaquillaPosService {
       variance,
       zReport: true,
       status: 'CLOSED',
+      ...(marca ? { pendientes: marca } : {}),
     };
 
-    await this.prisma.posCashierSession.update({
-      where: { id: sessionId },
-      data: { status: 'CLOSED', endedAt: new Date(), metadata: report },
-    });
+    const cerrar = () =>
+      this.prisma.posCashierSession.update({
+        where: { id: sessionId },
+        data: { status: 'CLOSED', endedAt: new Date(), metadata: report },
+      });
+    if (!marca) await cerrar();
+    else {
+      // Juntos: no puede quedar cerrado sin que administración se entere.
+      await this.prisma.$transaction([
+        this.prisma.auditEvent.create({
+          data: {
+            organizationId: session.terminal.organizationId,
+            userId: cashierId,
+            action: CIERRE_CON_PENDIENTES,
+            entityType: 'PosCashierSession',
+            entityId: sessionId,
+            metadata: { caja: session.terminal.name, ...marca },
+          },
+        }),
+        cerrar(),
+      ]);
+    }
 
     const shift = await this.prisma.cashierShift.findFirst({
       where: { userId: cashierId, closedAt: null },
@@ -2103,6 +2154,92 @@ export class TaquillaPosService {
     );
 
     return { closed, next };
+  }
+
+  /**
+   * «Esperan tu decisión»: las ventas sin red que algún corte dejó sin registrar. Salen de la lista cuando la venta sube
+   * (orden cobrada o ya devuelta) o cuando alguien la atiende con una nota.
+   */
+  async listPendingSales(organizationId: string) {
+    const cierres = await this.prisma.auditEvent.findMany({
+      where: { organizationId, action: CIERRE_CON_PENDIENTES },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    const esperan = new Map<
+      string,
+      VentaPendiente & {
+        sessionId: string | null;
+        caja: string | null;
+        cajeroId: string;
+        cerradoEn: Date;
+        motivoCierre: string;
+      }
+    >();
+    for (const cierre of cierres) {
+      const meta = (cierre.metadata ?? {}) as {
+        caja?: string;
+        motivo?: string;
+        ventas?: unknown;
+      };
+      for (const venta of ventasPendientes(meta.ventas)) {
+        // El corte más reciente manda (la venta puede venir en dos).
+        if (esperan.has(venta.clientSaleId)) continue;
+        esperan.set(venta.clientSaleId, {
+          ...venta,
+          sessionId: cierre.entityId,
+          caja: meta.caja ?? null,
+          cajeroId: cierre.userId ?? '',
+          cerradoEn: cierre.createdAt,
+          motivoCierre: meta.motivo ?? '',
+        });
+      }
+    }
+    const ids = [...esperan.keys()];
+    if (!ids.length) return [];
+    const [registradas, atendidas] = await Promise.all([
+      this.prisma.order.findMany({
+        where: {
+          organizationId,
+          clientSaleId: { in: ids },
+          status: { in: ['COMPLETED', 'REFUNDED', 'PARTIALLY_REFUNDED'] },
+        },
+        select: { clientSaleId: true },
+      }),
+      this.prisma.auditEvent.findMany({
+        where: { organizationId, action: VENTA_ATENDIDA, entityId: { in: ids } },
+        select: { entityId: true },
+      }),
+    ]);
+    for (const o of registradas) esperan.delete(o.clientSaleId ?? '');
+    for (const a of atendidas) esperan.delete(a.entityId ?? '');
+    const nombres = await this.cashierNames([...esperan.values()].map((v) => v.cajeroId));
+    return [...esperan.values()].map((v) => ({ ...v, cajero: nombres.get(v.cajeroId) ?? null }));
+  }
+
+  /** Administración ya decidió qué hacer con esa venta: deja nota y sale de la lista. */
+  async attendPendingSale(
+    organizationId: string,
+    clientSaleId: string,
+    userId: string,
+    nota?: string
+  ) {
+    const texto = motivoObligatorio(nota);
+    const esperan = await this.listPendingSales(organizationId);
+    if (!esperan.some((v) => v.clientSaleId === clientSaleId)) {
+      throw new NotFoundException('Esa venta ya no espera decisión.');
+    }
+    await this.prisma.auditEvent.create({
+      data: {
+        organizationId,
+        userId,
+        action: VENTA_ATENDIDA,
+        entityType: 'PosPendingSale',
+        entityId: clientSaleId,
+        metadata: { nota: texto },
+      },
+    });
+    return { ok: true };
   }
 
   async listZReports(organizationId: string, take = 30) {

@@ -1,3 +1,5 @@
+import type { VentaPendiente } from './pendientes';
+
 export type InitTerminalDto = {
   organizationId: string;
   locationName: string;
@@ -94,6 +96,9 @@ export type EndSessionDto = {
   cashierId: string;
   closingCashCounted?: number;
   managerPin?: string;
+  /** Ventas sin red que la caja aún no tiene registradas: piden PIN de gerente y `motivo`. */
+  pendientes?: VentaPendiente[];
+  motivo?: string;
 };
 
 export type VoidOrderDto = {
@@ -164,4 +169,10 @@ export type HandoffDto = {
   openingCash?: number;
   closingCashCounted?: number;
   managerPin?: string;
+};
+
+/** «Ya la atendí» de una venta sin registrar (panel). */
+export type AttendPendingDto = {
+  organizationId?: string;
+  nota?: string;
 };
