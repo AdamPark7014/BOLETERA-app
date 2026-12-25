@@ -181,3 +181,35 @@ test('discovery/home: cada sección vacía se queda vacía', () => {
   assert.equal(p.calendario, null);
   assert.equal(p.hero[0]!.slug, 'muestra-e2');
 });
+
+test('teatro y familia: un espectáculo sale una vez aunque tenga varias sedes', () => {
+  const lista = [
+    evento(1, { title: 'El Reino' }),
+    evento(2, { title: 'El reino', venue: { name: 'Otro', city: 'Mérida' } }),
+    evento(3, { title: 'Circo' }),
+  ];
+  const vacio = {
+    hero: [],
+    categories: [],
+    thisWeek: null,
+    topSelling: [],
+    presales: [],
+    calendar: null,
+    cities: [],
+    venues3d: [],
+    artists: [],
+    tours: [],
+    lowStock: [],
+  };
+  const p = portadaDeHome(
+    { ...vacio, theater: lista, family: lista },
+    { ahora: AHORA, ciudad: null }
+  );
+  assert.deepEqual(
+    [p.teatro, p.familia].map((l) => l.map((t) => t.slug)),
+    [
+      ['muestra-e1', 'muestra-e3'],
+      ['muestra-e1', 'muestra-e3'],
+    ]
+  );
+});

@@ -23,7 +23,7 @@ export function Buscador({
   ciudad: string | null;
   fechas: OpcionFecha[];
   categorias: string[];
-  atajos: { id: string; texto: string; icono: NombreIcono }[];
+  atajos: { id: string; texto: string; icono: NombreIcono; href: string }[];
 }) {
   const router = useRouter();
   const [q, setQ] = useState('');
@@ -179,7 +179,7 @@ export function Buscador({
       {atajos.length ? (
         <div className="rapidas">
           {atajos.map((a) => (
-            <a key={a.id} href={`#${a.id}`}>
+            <a key={a.id} href={a.href}>
               <Ico id={a.icono} />
               {a.texto}
             </a>

@@ -111,6 +111,15 @@ function recintoDe(r: {
   };
 }
 
+/** Una tarjeta por espectáculo en teatro y familia, como en la maqueta: sus demás sedes salen en giras y resultados. */
+function porEspectaculo<T extends { titulo: string }>(lista: T[]): T[] {
+  const vistos = new Set<string>();
+  return lista.filter((t) => {
+    const clave = plegar(t.titulo);
+    return !vistos.has(clave) && Boolean(vistos.add(clave));
+  });
+}
+
 /** Una fila de 3 a 8 recintos con imagen; los de vista 3D primero. */
 function recintosDe(lista: Parameters<typeof recintoDe>[0][]): Recinto[] {
   const listos = lista.flatMap((r) => recintoDe(r) ?? []);
@@ -175,8 +184,8 @@ export function portadaDeHome(
     artistas: home.artists.map(artistaTarjeta),
     destacada: null,
     giras,
-    teatro: tarjetas(home.theater),
-    familia: tarjetas(home.family),
+    teatro: porEspectaculo(tarjetas(home.theater)),
+    familia: porEspectaculo(tarjetas(home.family)),
     ultimos: home.lowStock.flatMap((e) => ultimoDe(e, ahora) ?? []),
     ciudadPropia: ciudadPropia(
       ciudad,
@@ -302,8 +311,8 @@ export function portadaDeCartelera(
     artistas: enCartelera.length >= 6 ? enCartelera.slice(0, 12).map(artistaTarjeta) : [],
     destacada: null,
     giras,
-    teatro: categoria(['THEATER'], 4),
-    familia: categoria(['FAMILY'], 3),
+    teatro: porEspectaculo(categoria(['THEATER'], 4)),
+    familia: porEspectaculo(categoria(['FAMILY'], 3)),
     ultimos: [],
     ciudadPropia: propia,
     muestrario: unoPorCategoria(tarjetas(d.unicos)),

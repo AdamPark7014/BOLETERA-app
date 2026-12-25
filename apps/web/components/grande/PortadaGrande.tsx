@@ -7,7 +7,7 @@ import { Calendario } from './Calendario';
 import { opcionesDeFecha } from './fechas-opciones';
 import { Heroe, type Diapositiva } from './Heroe';
 import type { NombreIcono } from './iconos';
-import { categoriaDe } from './nombres';
+import { categoriaDe, hrefBuscar } from './nombres';
 import { Pie } from './Pie';
 import { columnasDePie } from './pie-columnas';
 import { Preventas } from './Preventas';
@@ -105,7 +105,15 @@ export function PortadaGrande({
     ] as [string, string, NombreIcono][]
   )
     .filter(([id]) => hay(id))
-    .map(([id, texto, icono]) => ({ id, texto, icono }));
+    .map(([id, texto, icono]) => ({ id, texto, icono, href: `#${id}` }));
+  // «Este fin de semana», como en la maqueta, pero con los resultados ya filtrados por esos dos días.
+  const finde = fechas[0];
+  if (finde && atajos[0]?.id === 'semana')
+    atajos[0] = {
+      ...atajos[0],
+      texto: 'Este fin de semana',
+      href: hrefBuscar({ from: finde.desde, to: finde.hasta }),
+    };
   const muestra = p.muestrario.some((t) => t.muestra) || p.hero.some((h) => h.muestra);
 
   return (
@@ -146,7 +154,9 @@ export function PortadaGrande({
         {p.semana ? (
           <Semana key={p.semana.ciudad} datos={p.semana} ahora={ahora.toISOString()} />
         ) : null}
-        {p.masComprados.length ? <MasComprados lista={p.masComprados} /> : null}
+        {p.masComprados.length ? (
+          <MasComprados lista={p.masComprados} calendario={Boolean(p.calendario)} />
+        ) : null}
         {p.preventas.length ? <Preventas lista={p.preventas} ahora={ahora.toISOString()} /> : null}
         {p.calendario ? (
           <Calendario

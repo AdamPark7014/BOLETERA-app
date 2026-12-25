@@ -434,3 +434,20 @@ html:has(.btg) body {
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   }
 }
+
+/* Nombres reales largos (zonas y títulos): envuelven o se cortan a unas líneas, sin desbordar la tarjeta. */
+.btg .ul .zonas {
+  flex-wrap: wrap;
+}
+
+.btg .pos h3,
+.btg .sigue b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.btg .sigue b {
+  -webkit-line-clamp: 2;
+}

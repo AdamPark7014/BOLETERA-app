@@ -94,9 +94,20 @@ export function Categorias({ lista }: { lista: Categoria[] }) {
   );
 }
 
-export function MasComprados({ lista }: { lista: Tarjeta[] }) {
+export function MasComprados({ lista, calendario }: { lista: Tarjeta[]; calendario: boolean }) {
   return (
-    <Seccion id="comprados" titulo="Lo más comprado" sub="Por boletos vendidos en la tienda.">
+    <Seccion
+      id="comprados"
+      titulo="Lo más comprado"
+      sub="Por boletos vendidos en la tienda."
+      lado={
+        calendario ? (
+          <a className="ver" href="#calendario">
+            Ver calendario
+          </a>
+        ) : null
+      }
+    >
       <ol className="rank">
         {lista.slice(0, 10).map((e, i) => (
           <li key={e.id}>

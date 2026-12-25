@@ -27,6 +27,15 @@ const OTRA: DeCategoria = { clase: 'otras', nombre: 'Más eventos', uno: 'Evento
 
 export const categoriaDe = (clave: string): DeCategoria => CATEGORIAS[clave] ?? OTRA;
 
+/** El orden de la maqueta en el menú y en el pie (la tienda de hoy conserva el suyo). */
+const ORDEN_MENU = ['MUSIC', 'THEATER', 'SPORTS', 'COMEDY', 'FAMILY', 'FESTIVAL'];
+const puesto = (clave: string) => {
+  const i = ORDEN_MENU.indexOf(clave);
+  return i < 0 ? ORDEN_MENU.length : i;
+};
+export const enOrdenDeMenu = <T extends { clave: string }>(lista: T[]): T[] =>
+  [...lista].sort((a, b) => puesto(a.clave) - puesto(b.clave));
+
 export const hrefCategoria = (clave: string) => `/categoria/${encodeURIComponent(clave)}`;
 
 export const hrefBuscar = (filtros: Record<string, string | undefined>) => {

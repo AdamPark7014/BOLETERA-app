@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Foto as FotoDeEvento } from '@/lib/inicio/tipos';
 import { Foto } from './Foto';
 import { Ico, type NombreIcono } from './iconos';
-import { categoriaDe, hrefBuscar, hrefCategoria } from './nombres';
+import { categoriaDe, enOrdenDeMenu, hrefBuscar, hrefCategoria } from './nombres';
 
 export type CategoriaBarra = {
   clave: string;
@@ -35,7 +35,7 @@ const CORTO: Record<string, string> = { 'Ciudad de México': 'CDMX' };
 
 export function Barra({
   pagina,
-  categorias,
+  categorias: sinOrden,
   ciudades,
   ciudad,
   secciones,
@@ -49,6 +49,7 @@ export function Barra({
 }) {
   const router = useRouter();
   const ruta = usePathname();
+  const categorias = enOrdenDeMenu(sinOrden);
   const [solido, setSolido] = useState(pagina === 'interior');
   const [pasado, setPasado] = useState(false);
   const [mega, setMega] = useState<string | null>(null);

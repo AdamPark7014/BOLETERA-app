@@ -1,6 +1,6 @@
 // Las columnas del pie, iguales en la portada y en las demás pantallas de la tienda en grande.
 
-import { categoriaDe, hrefBuscar, hrefCategoria } from './nombres';
+import { categoriaDe, enOrdenDeMenu, hrefBuscar, hrefCategoria } from './nombres';
 import type { ColumnaPie } from './Pie';
 
 export function columnasDePie({
@@ -34,7 +34,7 @@ export function columnasDePie({
     },
     {
       titulo: 'Categorías',
-      enlaces: categorias.map((c) => ({
+      enlaces: enOrdenDeMenu(categorias).map((c) => ({
         texto: categoriaDe(c.clave).nombre,
         href: hrefCategoria(c.clave),
       })),
