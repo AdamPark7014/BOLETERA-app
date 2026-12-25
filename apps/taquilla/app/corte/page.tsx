@@ -467,6 +467,25 @@ export default function CortePage() {
                     ) : null}
                   </div>
                 </section>
+                {/* Laptop: de dónde sale el esperado, en el hueco del panel (se calculaba de cabeza). */}
+                <dl className={styles.formula} aria-label="Cómo se calcula el esperado">
+                  <div>
+                    <dt>Fondo inicial</dt>
+                    <dd>{money(report.openingCash)}</dd>
+                  </div>
+                  <div>
+                    <dt>+ Efectivo vendido</dt>
+                    <dd>{money(report.cashSales)}</dd>
+                  </div>
+                  <div>
+                    <dt>− Retiros</dt>
+                    <dd>{money(report.dropsTotal ?? 0)}</dd>
+                  </div>
+                  <div>
+                    <dt>= Esperado en caja</dt>
+                    <dd>{money(shownExpected)}</dd>
+                  </div>
+                </dl>
                 {!closed && report && (
                   <>
                     <div className={styles.actions}>
@@ -479,7 +498,7 @@ export default function CortePage() {
                         disabled={!countEntered || Boolean(cobroSinCerrar)}
                         onClick={() => setPrompt('HANDOFF')}
                       >
-                        Cambiar de cajero
+                        Cambiar cajero
                       </Button>
                       {/* Teléfono: barra fija con lo contado y la diferencia junto al botón (se contaba a ciegas). */}
                       <div className={styles.cierre}>

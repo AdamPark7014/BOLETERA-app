@@ -10,6 +10,7 @@ import { PosShell } from '@/components/PosShell';
 import { PaginaV5, botonOro } from '@/components/v5/PaginaV5';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { SendTickets } from '@/components/SendTickets';
+import { Glyph, IconTile } from '@/components/Glyph';
 import { seatText } from '@/lib/seat-label';
 import type { Hotkey } from '@/lib/hotkeys';
 import { money } from '@/lib/cash';
@@ -109,6 +110,8 @@ export default function BuscarPage() {
   const [prompt, setPrompt] = useState<Prompt>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [recent, setRecent] = useState<SessionSummary['recentSales']>([]);
+  // Teléfono y tableta vertical: el detalle se abre como hoja inferior al llegar un resultado.
+  const [hoja, setHoja] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   // Foco al abrir solo con teclado y ratón: en teléfono el teclado tapaba la lista.
   useEffect(() => {
@@ -145,6 +148,7 @@ export default function BuscarPage() {
     try {
       const data = await scanTicket(code);
       setResult(data as ScanResult);
+      setHoja(true);
     } catch (err) {
       setError(friendlyError(err, 'No se pudo buscar.', 'No encontramos ese boleto u orden.'));
     } finally {
@@ -301,7 +305,135 @@ export default function BuscarPage() {
       hotkeysEnabled={!prompt}
       variant="v5"
     >
-      <PaginaV5 titulo="Buscar boleto u orden">
+      <PaginaV5
+        titulo="Buscar boleto u orden"
+        lado={
+          <>
+            {hoja && result ? (
+              <button
+                type="button"
+                className={styles.velo}
+                aria-label="Cerrar detalle"
+                onClick={() => setHoja(false)}
+              />
+            ) : null}
+            <aside
+              className={`${styles.side} ${result ? styles.sideCon : ''} ${
+                hoja && result ? styles.sideAbierta : ''
+              }`}
+              aria-label="Detalle del boleto u orden"
+            >
+              {result ? (
+                <>
+                  <button
+                    type="button"
+                    className={styles.cerrarHoja}
+                    aria-label="Cerrar detalle"
+                    onClick={() => setHoja(false)}
+                  >
+                    ×
+                  </button>
+                  <div className={styles.resultHead}>
+                    <div>
+                      <h2 className={styles.resultTitle}>{result.eventTitle ?? 'Orden'}</h2>
+                      {result.publicId ? (
+                        <p className={styles.resultMeta}>Folio {result.publicId}</p>
+                      ) : null}
+                    </div>
+                    <StatusMark status={result.status} />
+                  </div>
+
+                  <dl className={styles.details}>
+                    {result.seatInfo && seatLabel(result.seatInfo) && (
+                      <div>
+                        <dt>Lugar</dt>
+                        <dd>{seatLabel(result.seatInfo)}</dd>
+                      </div>
+                    )}
+                    {result.total != null && (
+                      <div>
+                        <dt>Total</dt>
+                        <dd className={styles.figure}>{formatTicketAmount(result.total)}</dd>
+                      </div>
+                    )}
+                    {result.paymentMethod && (
+                      <div>
+                        <dt>Forma de pago</dt>
+                        <dd>{methodLabel(result.paymentMethod, result.paymentParts)}</dd>
+                      </div>
+                    )}
+                  </dl>
+
+                  {result.tickets && result.tickets.length > 0 && (
+                    <div className={styles.ticketBlock}>
+                      <h3 className={styles.ticketHeading}>Boletos en la orden</h3>
+                      <ul className={styles.ticketList}>
+                        {result.tickets.map((t) => (
+                          <li key={t.code}>
+                            <code>{t.code}</code>
+                            <span>{seatLabel(t.seatInfo) || '—'}</span>
+                            <span className={styles.rawStatus}>{statusLabel(t.status)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {canOperate && result?.orderId ? (
+                    <SendTickets
+                      orderId={result.orderId}
+                      eventTitle={result.eventTitle ?? 'tu evento'}
+                      heading="Entregar al comprador"
+                    />
+                  ) : null}
+
+                  {canOperate ? (
+                    <p className={styles.note}>Anular y cambiar piden PIN de gerente.</p>
+                  ) : isDead ? (
+                    <p className={styles.note}>Esta orden ya está anulada: sus boletos no valen.</p>
+                  ) : null}
+                  <div className={styles.pie}>
+                    {canOperate ? (
+                      <div className={styles.pieFila}>
+                        <TicketButton variant="danger" onClick={() => setPrompt('VOID')}>
+                          Anular
+                        </TicketButton>
+                        <TicketButton variant="secondary" onClick={() => setPrompt('EXCHANGE')}>
+                          Cambio de boletos
+                        </TicketButton>
+                      </div>
+                    ) : null}
+                    {result.orderId && !isDead ? (
+                      <TicketButton className={botonOro} fullWidth onClick={() => void reprint()}>
+                        Reimprimir
+                      </TicketButton>
+                    ) : null}
+                  </div>
+                </>
+              ) : (
+                /* Sin resultado: qué se hace aquí, en vez de un panel vacío. */
+                <div className={styles.guide}>
+                  <IconTile name="search" tone="gold" size="lg" />
+                  <p className={styles.guideTitle}>Busca una venta</p>
+                  <ol className={styles.guideSteps}>
+                    <li>
+                      <Glyph name="scan" size={20} />
+                      Escanea el boleto o teclea el folio
+                    </li>
+                    <li>
+                      <Glyph name="ticket" size={20} />O toca una venta de este turno
+                    </li>
+                    <li>
+                      <Glyph name="printer" size={20} />
+                      Reimprime, anula o cambia desde aquí
+                    </li>
+                  </ol>
+                </div>
+              )}
+            </aside>
+          </>
+        }
+      >
         {toast && (
           <p className={styles.toast} role="status">
             {toast}
@@ -335,94 +467,6 @@ export default function BuscarPage() {
           </p>
         )}
 
-        {result && (
-          <section className={styles.result} aria-label="Resultado">
-            <div className={styles.resultHead}>
-              <div>
-                <h2 className={styles.resultTitle}>{result.eventTitle ?? 'Orden'}</h2>
-                {result.publicId ? (
-                  <p className={styles.resultMeta}>Folio {result.publicId}</p>
-                ) : null}
-              </div>
-              <StatusMark status={result.status} />
-            </div>
-
-            <dl className={styles.details}>
-              {result.seatInfo && seatLabel(result.seatInfo) && (
-                <div>
-                  <dt>Lugar</dt>
-                  <dd>{seatLabel(result.seatInfo)}</dd>
-                </div>
-              )}
-              {result.total != null && (
-                <div>
-                  <dt>Total</dt>
-                  <dd className={styles.figure}>{formatTicketAmount(result.total)}</dd>
-                </div>
-              )}
-              {result.paymentMethod && (
-                <div>
-                  <dt>Forma de pago</dt>
-                  <dd>{methodLabel(result.paymentMethod, result.paymentParts)}</dd>
-                </div>
-              )}
-            </dl>
-
-            {result.tickets && result.tickets.length > 0 && (
-              <div className={styles.ticketBlock}>
-                <h3 className={styles.ticketHeading}>Boletos en la orden</h3>
-                <ul className={styles.ticketList}>
-                  {result.tickets.map((t) => (
-                    <li key={t.code}>
-                      <code>{t.code}</code>
-                      <span>{seatLabel(t.seatInfo) || '—'}</span>
-                      <span className={styles.rawStatus}>{statusLabel(t.status)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <div className={styles.actions}>
-              {result.orderId && !isDead && (
-                <TicketButton onClick={() => void reprint()}>Reimprimir</TicketButton>
-              )}
-              {canOperate && (
-                <>
-                  <TicketButton variant="danger" onClick={() => setPrompt('VOID')}>
-                    Anular
-                  </TicketButton>
-                  <TicketButton variant="secondary" onClick={() => setPrompt('EXCHANGE')}>
-                    Cambio de boletos
-                  </TicketButton>
-                </>
-              )}
-            </div>
-
-            {canOperate && result?.orderId ? (
-              <SendTickets
-                orderId={result.orderId}
-                eventTitle={result.eventTitle ?? 'tu evento'}
-                heading="Entregar al comprador"
-              />
-            ) : null}
-
-            {canOperate ? (
-              <p className={styles.note}>Anular y cambiar piden PIN de gerente.</p>
-            ) : isDead ? (
-              <p className={styles.note}>Esta orden ya está anulada: sus boletos no valen.</p>
-            ) : null}
-          </section>
-        )}
-
-        {/* Sin resultado: una línea de qué se puede hacer, y solo si todavía no hay ventas del turno (revisión 24-12:
-            la instrucción se repetía en título, campo y párrafo). */}
-        {!result && !loading && !error && recent.length === 0 && (
-          <p className={styles.note}>
-            Desde el resultado se reimprime, anula, cambia o se manda por correo.
-          </p>
-        )}
-
         {recent.length > 0 && (
           <section className={styles.recent} aria-label="Ventas de este turno">
             <h2 className={styles.recentTitle}>Ventas de este turno</h2>
@@ -431,10 +475,10 @@ export default function BuscarPage() {
                 <li key={sale.orderId}>
                   <button
                     type="button"
+                    aria-current={result?.publicId === sale.publicId ? 'true' : undefined}
                     onClick={() => {
                       setQuery(sale.publicId);
                       void runLookup(sale.publicId);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   >
                     <span className={styles.recentWhen}>

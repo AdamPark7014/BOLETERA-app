@@ -190,7 +190,131 @@ export default function WillcallPage() {
       escapeGoesBack={false}
       variant="v5"
     >
-      <PaginaV5 titulo="Entregar boletos" ancha>
+      <PaginaV5
+        titulo="Entregar boletos"
+        ancha
+        lado={
+          <>
+            {hoja && selected ? (
+              <button
+                type="button"
+                className={styles.velo}
+                aria-label="Cerrar detalle"
+                onClick={() => setHoja(false)}
+              />
+            ) : null}
+            <aside
+              className={`${styles.side} ${hoja && selected ? styles.sideAbierta : ''}`}
+              aria-label="Detalle de la compra"
+            >
+              {selected ? (
+                <>
+                  <button
+                    type="button"
+                    className={styles.asa}
+                    aria-label="Cerrar detalle"
+                    onClick={() => setHoja(false)}
+                  />
+                  <p className={styles.buyer}>{selected.buyerName || 'Sin nombre'}</p>
+                  <button
+                    type="button"
+                    className={styles.cerrarHoja}
+                    aria-label="Cerrar detalle"
+                    onClick={() => setHoja(false)}
+                  >
+                    ×
+                  </button>
+                  {/* Evento y folio en renglones aparte (antes «Jazz / al Atardecer» se partía). */}
+                  <p className={styles.meta}>{selected.eventTitle}</p>
+                  <p className={styles.meta}>{selected.publicId}</p>
+                  <p className={styles.meta}>
+                    {/* El correo sintético de venta en mostrador no es del cliente y,
+                    sin espacios, desbordaba el panel con scroll horizontal. */}
+                    {selected.buyerEmail && !selected.buyerEmail.endsWith('@pos.boletera.local')
+                      ? selected.buyerEmail
+                      : 'Sin correo'}
+                  </p>
+                  <ul className={styles.tickets}>
+                    {selected.tickets.map((t) => (
+                      <li key={t.code}>
+                        <span>{seatText(t.seatInfo) || t.code}</span>
+                        {t.status === 'SOLD' ? null : (
+                          <span className={styles.statusPill}>{ticketStatus(t.status)}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className={styles.total}>
+                    {/* Las compras por entregar ya están pagadas: decirlo evita volver a cobrar. */}
+                    <span>
+                      Pagado · {selected.tickets.length}{' '}
+                      {selected.tickets.length === 1 ? 'boleto' : 'boletos'}
+                    </span>
+                    {formatTicketAmount(selected.total)}
+                  </p>
+                  {!selected.pickedUpAt ? (
+                    <button
+                      type="button"
+                      className={verified[selected.orderId] ? styles.checkOn : styles.check}
+                      aria-pressed={Boolean(verified[selected.orderId])}
+                      onClick={() =>
+                        setVerified((v) => ({ ...v, [selected.orderId]: !v[selected.orderId] }))
+                      }
+                    >
+                      Identificación revisada
+                    </button>
+                  ) : (
+                    <p className={styles.meta}>{uiTime(new Date(selected.pickedUpAt))}</p>
+                  )}
+                  <button
+                    type="button"
+                    className={styles.secondary}
+                    /* Sin entregar, imprimir espera a la identificación: era el botón que más llamaba antes del paso 1. */
+                    disabled={!selected.pickedUpAt && !verified[selected.orderId]}
+                    onClick={() => void reprint(selected.orderId)}
+                  >
+                    Imprimir
+                  </button>
+                </>
+              ) : (
+                /* Sin compra elegida: cómo se entrega, en vez de un panel vacío con el botón apagado. */
+                <div className={styles.guide}>
+                  <IconTile name="handoff" tone="violet" size="lg" />
+                  <p className={styles.guideTitle}>Entrega en tres pasos</p>
+                  <ol className={styles.guideSteps}>
+                    <li>
+                      <Glyph name="search" size={20} />
+                      Busca por nombre, correo o folio
+                    </li>
+                    <li>
+                      <Glyph name="user" size={20} />
+                      Revisa la identificación del titular
+                    </li>
+                    <li>
+                      <Glyph name="printer" size={20} />
+                      Entrega e imprime los boletos
+                    </li>
+                  </ol>
+                </div>
+              )}
+              {selected ? (
+                <TicketButton
+                  className={botonOro}
+                  id="entregar"
+                  fullWidth
+                  disabled={Boolean(selected.pickedUpAt) || !verified[selected.orderId]}
+                  onClick={() => void fulfill(selected.orderId)}
+                >
+                  Entregar
+                </TicketButton>
+              ) : null}
+              {selected && !selected.pickedUpAt && !verified[selected.orderId] ? (
+                <p className={styles.motivo}>Marca «Identificación revisada» para entregar</p>
+              ) : null}
+            </aside>
+          </>
+        }
+      >
         {toast ? (
           <p className={styles.note} role="status">
             {toast}
@@ -251,124 +375,6 @@ export default function WillcallPage() {
               ))}
             </ul>
           </div>
-
-          {hoja && selected ? (
-            <button
-              type="button"
-              className={styles.velo}
-              aria-label="Cerrar detalle"
-              onClick={() => setHoja(false)}
-            />
-          ) : null}
-          <aside
-            className={`${styles.side} ${hoja && selected ? styles.sideAbierta : ''}`}
-            aria-label="Detalle de la compra"
-          >
-            {selected ? (
-              <>
-                <button
-                  type="button"
-                  className={styles.asa}
-                  aria-label="Cerrar detalle"
-                  onClick={() => setHoja(false)}
-                />
-                <p className={styles.buyer}>{selected.buyerName || 'Sin nombre'}</p>
-                <button
-                  type="button"
-                  className={styles.cerrarHoja}
-                  aria-label="Cerrar detalle"
-                  onClick={() => setHoja(false)}
-                >
-                  ×
-                </button>
-                {/* Evento y folio en renglones aparte (antes «Jazz / al Atardecer» se partía). */}
-                <p className={styles.meta}>{selected.eventTitle}</p>
-                <p className={styles.meta}>{selected.publicId}</p>
-                <p className={styles.meta}>
-                  {/* El correo sintético de venta en mostrador no es del cliente y,
-                    sin espacios, desbordaba el panel con scroll horizontal. */}
-                  {selected.buyerEmail && !selected.buyerEmail.endsWith('@pos.boletera.local')
-                    ? selected.buyerEmail
-                    : 'Sin correo'}
-                </p>
-                <ul className={styles.tickets}>
-                  {selected.tickets.map((t) => (
-                    <li key={t.code}>
-                      <span>{seatText(t.seatInfo) || t.code}</span>
-                      {t.status === 'SOLD' ? null : (
-                        <span className={styles.statusPill}>{ticketStatus(t.status)}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <p className={styles.total}>
-                  {/* Las compras por entregar ya están pagadas: decirlo evita volver a cobrar. */}
-                  <span>
-                    Pagado · {selected.tickets.length}{' '}
-                    {selected.tickets.length === 1 ? 'boleto' : 'boletos'}
-                  </span>
-                  {formatTicketAmount(selected.total)}
-                </p>
-                {!selected.pickedUpAt ? (
-                  <button
-                    type="button"
-                    className={verified[selected.orderId] ? styles.checkOn : styles.check}
-                    aria-pressed={Boolean(verified[selected.orderId])}
-                    onClick={() =>
-                      setVerified((v) => ({ ...v, [selected.orderId]: !v[selected.orderId] }))
-                    }
-                  >
-                    Identificación revisada
-                  </button>
-                ) : (
-                  <p className={styles.meta}>{uiTime(new Date(selected.pickedUpAt))}</p>
-                )}
-                <button
-                  type="button"
-                  className={styles.secondary}
-                  /* Sin entregar, imprimir espera a la identificación: era el botón que más llamaba antes del paso 1. */
-                  disabled={!selected.pickedUpAt && !verified[selected.orderId]}
-                  onClick={() => void reprint(selected.orderId)}
-                >
-                  Imprimir
-                </button>
-              </>
-            ) : (
-              /* Sin compra elegida: cómo se entrega, en vez de un panel vacío con el botón apagado. */
-              <div className={styles.guide}>
-                <IconTile name="handoff" tone="violet" size="lg" />
-                <p className={styles.guideTitle}>Entrega en tres pasos</p>
-                <ol className={styles.guideSteps}>
-                  <li>
-                    <Glyph name="search" size={20} />
-                    Busca por nombre, correo o folio
-                  </li>
-                  <li>
-                    <Glyph name="user" size={20} />
-                    Revisa la identificación del titular
-                  </li>
-                  <li>
-                    <Glyph name="printer" size={20} />
-                    Entrega e imprime los boletos
-                  </li>
-                </ol>
-              </div>
-            )}
-            {selected ? (
-              <TicketButton
-                className={botonOro}
-                id="entregar"
-                fullWidth
-                disabled={Boolean(selected.pickedUpAt) || !verified[selected.orderId]}
-                onClick={() => void fulfill(selected.orderId)}
-              >
-                Entregar
-              </TicketButton>
-            ) : null}
-            {selected && !selected.pickedUpAt && !verified[selected.orderId] ? (
-              <p className={styles.motivo}>Marca «Identificación revisada» para entregar</p>
-            ) : null}
-          </aside>
         </div>
       </PaginaV5>
     </PosShell>

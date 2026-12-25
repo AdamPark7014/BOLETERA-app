@@ -1203,3 +1203,123 @@
     padding-bottom: 168px;
   }
 }
+
+// Laptop y escritorio (24-12): esperado, contado, diferencia y el cierre en un panel derecho fijo de alto completo,
+// como el cobro de la venta (392 px); solo la columna del conteo se desplaza. «Cerrar corte» queda abajo del panel.
+@media (min-width: 1181px) {
+  .paginaV5.paginaV5 {
+    padding: 16px 24px;
+  }
+
+  .paginaV5 .columnaV5.columnaV5 {
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr) 392px;
+    column-gap: 16px;
+
+    > .tituloV5,
+    > .toast {
+      grid-column: 1;
+    }
+
+    > .tituloV5 {
+      margin-top: 12px;
+    }
+
+    > .ladoV5,
+    > .doneCard {
+      grid-column: 2;
+      grid-row: 1 / span 20;
+    }
+  }
+
+  .ladoV5.ladoV5 {
+    top: 0;
+    height: calc(100dvh - 60px - 32px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    gap: 16px;
+    padding: 20px;
+    background: #131316;
+    border: 1px solid #26262c;
+    border-radius: 20px;
+
+    > .hero {
+      margin: 0;
+      border: 0;
+      background: transparent;
+    }
+
+    > .actions {
+      margin: auto 0 0;
+    }
+
+    > .reason {
+      margin: 0;
+    }
+  }
+}
+
+@media (min-width: 1181px) {
+  .ladoV5.ladoV5 > .hero > * {
+    padding-inline: 0;
+  }
+
+  .ladoV5.ladoV5 > .actions {
+    grid-template-columns: 1fr 1fr;
+
+    > button {
+      grid-row: 1;
+      min-width: 0;
+      padding-inline: 12px;
+      white-space: nowrap;
+    }
+
+    .cierre > button {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      width: 100%;
+      min-height: 56px;
+    }
+  }
+}
+
+.formula {
+  display: none;
+}
+
+@media (min-width: 1181px) {
+  .ladoV5 > .formula {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 16px;
+    border-radius: 12px;
+    background: #0e0e10;
+
+    > div {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    dt {
+      color: #a9a59d;
+    }
+
+    dd {
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    > div:last-child {
+      padding-top: 8px;
+      border-top: 1px solid #26262c;
+      font-weight: 600;
+
+      dt {
+        color: #f4f1ea;
+      }
+    }
+  }
+}

@@ -432,3 +432,20 @@
     padding-right: 56px;
   }
 }
+
+// El detalle ya no vive en la rejilla de la lista: va al panel derecho del marco (fijo en laptop).
+.counter.counter {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 961px) {
+  .side.side {
+    height: 100%;
+    border-radius: 20px;
+  }
+
+  // Total y acciones abajo, como «Cobrar» en la venta.
+  .side .total {
+    margin-top: auto;
+  }
+}
