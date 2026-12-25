@@ -502,17 +502,25 @@ export class TaquillaPosService {
             'Ese apartado es de otra caja o de otro turno: que lo suelte quien lo apartó y vuelve a apartarlo.'
           );
         }
-        // Se vende lo apartado: si la pantalla dice otra cantidad u otras butacas, se cobraría una cosa y saldría otra.
+        // Se vende lo apartado: si la pantalla dice otra función, otra zona, otra cantidad u otras butacas, se cobraría una
+        // cosa y saldría otra (la orden toma la zona y el precio del apartado, no los de la pantalla).
+        const deOtro = existing.some(
+          (h) => h.eventId !== data.eventId || h.offerId !== data.offerId
+        );
         const butacas = new Set(existing.map((h) => h.seatId));
         const pedidas = [...new Set(data.seatIds ?? [])];
         const cantidad = pedidas.length || (data.quantity == null ? null : Number(data.quantity));
         if (
+          deOtro ||
           (cantidad != null && cantidad !== existing.length) ||
           pedidas.some((id) => !butacas.has(id))
         ) {
+          const que = deOtro
+            ? 'Los lugares apartados son de otra zona o de otra función'
+            : `Los lugares apartados (${existing.length}) no son los de la venta (${cantidad ?? existing.length})`;
           throw new BadRequestException({
             code: 'HOLDS_MISMATCH',
-            message: `Los lugares apartados (${existing.length}) no son los de la venta (${cantidad ?? existing.length}). No se hizo la venta: quita los lugares y vuelve a apartarlos.`,
+            message: `${que}. No se hizo la venta: quita los lugares y vuelve a apartarlos.`,
           });
         }
         holds = { holds: existing, expiresAt: existing[0]?.expiresAt ?? new Date() };

@@ -695,8 +695,8 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     }
   });
 
-  it('no se vende si lo apartado no son los lugares de la venta: ni uno de menos ni otra butaca', async () => {
-    const s = await seed();
+  /** El cobro de `caja-1` con el apartado de la semilla en su turno; la orden no se crea de verdad. */
+  async function cobroDeCaja(s: Seed) {
     const createOrder = jest.fn();
     const terminal = await prisma.posTerminal.create({
       data: { organizationId: s.org.id, name: 'Caja 1', locationName: 'Puerta' },
@@ -706,30 +706,74 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     });
     await prisma.seatHold.update({ where: { id: s.hold.id }, data: { sessionId: turno.id } });
     const caja = new TaquillaPosService(prisma as never, inventory(), { createOrder } as never);
+    const vender = (pedido: { holdIds: string[]; quantity?: number; seatIds?: string[] }) =>
+      caja.quickCheckout(
+        terminal.id,
+        turno.id,
+        { eventId: s.event.id, offerId: s.offer.id, paymentMethod: 'CASH', ...pedido },
+        s.org.id,
+        { actorId: 'caja-1' }
+      );
+    return { vender, createOrder, turno };
+  }
+  const NO_SON = { status: 400, response: { code: 'HOLDS_MISMATCH' } };
+
+  it('no se vende si lo apartado no son los lugares de la venta: ni uno de menos ni otra butaca', async () => {
+    const s = await seed();
+    const { vender, createOrder } = await cobroDeCaja(s);
     // La pantalla dice 2 boletos u otra butaca y solo hay un lugar apartado: antes se cobraba 2 y se vendía 1.
     for (const pedido of [
       { quantity: 2 },
       { seatIds: [s.seat.id, s.libre.id] },
       { seatIds: [s.libre.id] },
     ]) {
-      await expect(
-        caja.quickCheckout(
-          terminal.id,
-          turno.id,
-          {
-            eventId: s.event.id,
-            offerId: s.offer.id,
-            holdIds: [s.hold.id],
-            paymentMethod: 'CASH',
-            ...pedido,
-          },
-          s.org.id,
-          { actorId: 'caja-1' }
-        )
-      ).rejects.toMatchObject({ status: 400, response: { code: 'HOLDS_MISMATCH' } });
+      await expect(vender({ holdIds: [s.hold.id], ...pedido })).rejects.toMatchObject(NO_SON);
     }
     expect(createOrder).not.toHaveBeenCalled();
     expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
+  });
+
+  it('no se vende un apartado de otra zona aunque la cantidad coincida', async () => {
+    const s = await seed();
+    const { vender, createOrder, turno } = await cobroDeCaja(s);
+    // La orden sale de la zona del apartado: se cobraría Platea con la pantalla diciendo VIP.
+    const platea = await prisma.offer.create({
+      data: {
+        eventId: s.event.id,
+        name: 'Platea',
+        zone: 'PLATEA',
+        basePrice: '50.00',
+        totalQuantity: 5,
+        remainingQuantity: 5,
+        startDate: s.offer.startDate,
+        endDate: s.offer.endDate,
+      },
+    });
+    const dePlatea = await prisma.seatHold.create({
+      data: {
+        eventId: s.event.id,
+        offerId: platea.id,
+        channel: SalesChannel.TAQUILLA,
+        cashierId: 'caja-1',
+        sessionId: turno.id,
+        expiresAt: s.hold.expiresAt,
+      },
+    });
+    for (const holdIds of [[dePlatea.id], [s.hold.id, dePlatea.id]]) {
+      await expect(vender({ holdIds, quantity: holdIds.length })).rejects.toMatchObject(NO_SON);
+    }
+    expect(createOrder).not.toHaveBeenCalled();
+    expect(await vivos([s.hold.id, dePlatea.id])).toBe(2);
+  });
+
+  it('no se vende un apartado de otra función aunque la cantidad coincida', async () => {
+    const s = await seed();
+    const otra = await seed();
+    const { vender, createOrder, turno } = await cobroDeCaja(s);
+    await prisma.seatHold.update({ where: { id: otra.hold.id }, data: { sessionId: turno.id } });
+    await expect(vender({ holdIds: [otra.hold.id], quantity: 1 })).rejects.toMatchObject(NO_SON);
+    expect(createOrder).not.toHaveBeenCalled();
+    expect(await vivos([otra.hold.id])).toBe(1);
   });
 
   it('con motivo mandan los permisos: la caja no le quita a otra, administración sí', async () => {

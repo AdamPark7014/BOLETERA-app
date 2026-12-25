@@ -21,7 +21,15 @@ describe('TaquillaPosService.quickCheckout · de quién es el apartado', () => {
       seatHold: {
         findMany: jest
           .fn()
-          .mockResolvedValue([{ id: 'h1', expiresAt: new Date(Date.now() + 60_000), ...hold }]),
+          .mockResolvedValue([
+            {
+              id: 'h1',
+              eventId: 'ev',
+              offerId: 'of',
+              expiresAt: new Date(Date.now() + 60_000),
+              ...hold,
+            },
+          ]),
       },
       order: { update: jest.fn().mockResolvedValue({}) },
     };
