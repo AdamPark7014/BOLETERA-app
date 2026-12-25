@@ -1,3 +1,4 @@
+import { APPLIED_REASON_PREFIX } from '../../common/dynamic-price';
 import {
   BadRequestException,
   ConflictException,
@@ -21,7 +22,7 @@ import {
 export const PENDING_TTL_MS = 24 * 60 * 60 * 1000;
 
 /** Prefijo de `DynamicPrice.reason` que el panel reconoce como «Aplicada». */
-export const APPLIED_REASON_PREFIX = 'applied_recommendation|';
+export { APPLIED_REASON_PREFIX };
 
 /** Quién actúa y sobre qué organización (null solo para SUPER_ADMIN sin tenant). */
 export type Actor = { userId?: string; role?: string; scopedOrganizationId: string | null };

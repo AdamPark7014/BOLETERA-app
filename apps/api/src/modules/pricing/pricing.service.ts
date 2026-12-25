@@ -10,6 +10,13 @@ import { Decimal } from '@prisma/client/runtime/library';
 import { AuditService } from '../../common/audit.service';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import type { ChargeLine } from '../../common/charges/charge-types';
+import {
+  heldCeiling,
+  heldQuotes,
+  type HeldCeiling,
+  type HeldQuote,
+} from '../../common/charges/held-quote';
+import { dynamicPrice } from '../../common/dynamic-price';
 import { methodPriceRules, methodUnitPrice } from '../../common/method-price';
 import {
   chargesFor,
@@ -21,8 +28,8 @@ import {
 } from '../../common/pricing-rates';
 import { CampaignExecutionService } from '../campaign-execution/campaign-execution.service';
 import { promotionDiscount } from '../campaign-execution/loyalty';
+import { apartadoEsDelComprador, type Comprador } from '../orders/hold-claim';
 import { PrismaService } from '../prisma/prisma.service';
-import { APPLIED_REASON_PREFIX } from './pricing-recommendations.service';
 
 interface PricingContext {
   eventId: string;
@@ -37,9 +44,13 @@ interface PricingContext {
   channel?: string;
   paymentMethod?: string;
   installments?: number;
+  /** Fotos del precio guardadas en los apartados de esta zona: piden el tope con la forma de pago elegida. */
+  held?: HeldQuote[];
 }
 
 export interface PricingResult {
+  /** Tope por lo cotizado al apartar. Solo viene si se pasó `held`. */
+  ceiling?: HeldCeiling;
   basePrice: Decimal;
   dynamicMultiplier: number;
   adjustedPrice: Decimal;
@@ -64,9 +75,6 @@ export class PricingService {
     EARLY_BIRD: 0.85, // 15% discount
     REGULAR: 1.0,
     VVIP: 1.25, // 25% markup
-    SURGE_MODERATE: 1.15, // 70-80% sold
-    SURGE_HIGH: 1.3, // 80-90% sold
-    SURGE_EXTREME: 1.5, // 90%+ sold
   };
 
   constructor(
@@ -132,6 +140,67 @@ export class PricingService {
     });
   }
 
+  /** ¿Alguna de estas zonas puede cobrar distinto por transferencia o efectivo? */
+  async hasMethodPrices(eventId: string, offerIds: string[], methods: string[]): Promise<boolean> {
+    const [event, offers] = await Promise.all([
+      this.prisma.event.findUnique({
+        where: { id: eventId },
+        select: { transferPercentOff: true, cashPercentOff: true },
+      }),
+      this.prisma.offer.findMany({
+        where: { eventId, id: { in: offerIds } },
+        select: { basePrice: true, transferPrice: true, cashPrice: true },
+      }),
+    ]);
+    if (!event) return false;
+    return offers.some((offer) => {
+      const base = Number(offer.basePrice);
+      const rules = methodPriceRules(event, offer);
+      return methods.some((method) => methodUnitPrice(base, method, rules) !== base);
+    });
+  }
+
+  /**
+   * Lo guardado al apartar, por partida. Solo apartados vivos de este evento y esa zona, de quien pregunta y tantos como boletos se
+   * cotizan. Uno ajeno, vencido o inexistente da lo mismo: se cotiza el precio de hoy, sin decir que ese apartado existe.
+   */
+  async heldForQuote<T extends { offerId: string; quantity: number; holdIds?: string[] }>(
+    eventId: string,
+    items: T[],
+    buyer: Comprador
+  ): Promise<Map<T, HeldQuote[] | undefined>> {
+    const idsOf = (item: T) =>
+      Array.isArray(item.holdIds)
+        ? [...new Set(item.holdIds.filter((id) => typeof id === 'string'))].slice(0, 100)
+        : [];
+    const ids = items.flatMap(idsOf);
+    if (!ids.length || !(buyer.userId || buyer.sessionId)) return new Map();
+    const rows = await this.prisma.seatHold.findMany({
+      where: { id: { in: ids }, eventId, status: 'ACTIVE', expiresAt: { gt: new Date() } },
+      select: {
+        id: true,
+        offerId: true,
+        createdAt: true,
+        quote: true,
+        sessionId: true,
+        userId: true,
+        cashierId: true,
+      },
+    });
+    const own = rows.filter(
+      (row) => !!(row.sessionId || row.userId) && apartadoEsDelComprador(row, buyer)
+    );
+    const byId = new Map(own.map((row) => [row.id, row]));
+    return new Map(
+      items.map((item) => {
+        const holds = idsOf(item)
+          .flatMap((id) => byId.get(id) ?? [])
+          .filter((row) => row.offerId === item.offerId);
+        return [item, holds.length === item.quantity ? heldQuotes(holds) : undefined];
+      })
+    );
+  }
+
   // ==================== CALCULATE PRICING ====================
 
   async calculatePrice(ctx: PricingContext): Promise<PricingResult> {
@@ -156,52 +225,11 @@ export class PricingService {
       methodPriceRules(event, offer)
     );
 
-    // 1. Calculate occupancy rate
-    const soldCount = await this.prisma.ticket.count({
-      where: {
-        eventId: ctx.eventId,
-        offerId: ctx.offerId,
-        status: { in: ['SOLD', 'USED'] },
-      },
-    });
-
-    const occupancyRate = soldCount / offer.totalQuantity;
-    appliedRules.push(`Occupancy: ${(occupancyRate * 100).toFixed(1)}%`);
-
-    // Precio dinámico del checkout: solo si el evento lo tiene activo y la
-    // oferta no trae ya una recomendación aplicada vigente (ver abajo).
+    // Precio dinámico por demanda y por fecha (common/dynamic-price.ts): solo si el evento lo tiene activo.
     const now = ctx.timestamp ?? new Date();
-    const dynamicOn =
-      event.enableDynamic && !(await this.hasActiveAppliedRecommendation(offer, now));
-    if (event.enableDynamic && !dynamicOn) {
-      appliedRules.push('Applied recommendation in force: base price charged as is');
-    }
-
-    // 2. Apply dynamic pricing based on occupancy (if enabled)
-    if (dynamicOn) {
-      const surge = this.calculateSurgePricing(occupancyRate);
-      if (surge.multiplier !== 1.0) {
-        dynamicMultiplier *= surge.multiplier;
-        appliedRules.push(`Surge pricing: ${surge.reason}`);
-      }
-    }
-
-    // 3. Precio por cercanía de la fecha.
-    //
-    // Va DENTRO de `enableDynamic`, igual que el surge. Antes se aplicaba
-    // siempre: un evento con el precio dinámico explícitamente desactivado veía
-    // su precio moverse con el calendario, en silencio y sin que el promotor lo
-    // hubiera pedido. Peor: rompía la promesa del catálogo, porque el «desde»
-    // anunciado dejaba de ser el que se cobraba en el checkout — que es
-    // exactamente la práctica que la ley obliga a evitar.
-    if (dynamicOn) {
-      const daysUntilEvent = (event.startsAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
-      const timeMultiplier = this.calculateTimeMultiplier(daysUntilEvent);
-      if (timeMultiplier !== 1.0) {
-        dynamicMultiplier *= timeMultiplier;
-        appliedRules.push(`Time-based pricing: ${daysUntilEvent.toFixed(0)} days until event`);
-      }
-    }
+    const dynamic = await dynamicPrice(this.prisma, event, offer, now);
+    dynamicMultiplier *= dynamic.multiplier;
+    appliedRules.push(...dynamic.notes);
 
     // 4. Apply customer segment pricing
     const segmentKey =
@@ -218,7 +246,7 @@ export class PricingService {
     if (!promotionCode && !ctx.skipLoyalty) {
       promotionCode = (await this.campaigns.loyaltyChargeCode(ctx.eventId)) ?? '';
     }
-    let discountAmount = 0;
+    let discountFor = (_gross: number) => 0;
     const gross = basePrice * dynamicMultiplier * ctx.quantity;
     if (promotionCode) {
       const promotion = await this.prisma.promotion.findUnique({
@@ -227,14 +255,12 @@ export class PricingService {
       // La campaña manda (20-12-2026): pausada, terminada, sin publicar o de otro evento no descuenta.
       const gate = await this.campaigns.gatePromotionCode(ctx.eventId, promotionCode);
       if (!gate.blocked && gate.presale && !promotion) {
-        discountAmount = this.calculateDiscount(
-          {
-            type: gate.presale.discountType === 'percentage' ? 'PERCENTAGE' : 'FIXED_AMOUNT',
-            value: gate.presale.discountValue,
-          },
-          gross
-        );
-        appliedRules.push(`Presale ${promotionCode}: -${discountAmount.toFixed(2)}`);
+        const presale = {
+          type: gate.presale.discountType === 'percentage' ? 'PERCENTAGE' : 'FIXED_AMOUNT',
+          value: gate.presale.discountValue,
+        };
+        discountFor = (amount) => this.calculateDiscount(presale, amount);
+        appliedRules.push(`Presale ${promotionCode}: -${discountFor(gross).toFixed(2)}`);
       }
 
       // Un código solo vale en eventos de la organización que lo creó y desde su monto
@@ -243,13 +269,17 @@ export class PricingService {
         promotion &&
         !gate.blocked &&
         promotion.organizationId === event.organizationId &&
-        gross >= Number(promotion.minOrderAmount ?? 0) &&
         this.isPromotionValid(promotion)
       ) {
-        discountAmount = this.calculateDiscount(promotion, gross);
-        appliedRules.push(`Promotion ${promotionCode}: -${discountAmount.toFixed(2)}`);
+        const minimum = Number(promotion.minOrderAmount ?? 0);
+        discountFor = (amount) =>
+          amount >= minimum ? this.calculateDiscount(promotion, amount) : 0;
+        if (gross >= minimum) {
+          appliedRules.push(`Promotion ${promotionCode}: -${discountFor(gross).toFixed(2)}`);
+        }
       }
     }
+    const discountAmount = discountFor(gross);
 
     // 6. Precio final con la calculadora única de cobros (common/charges): la misma del catálogo y la ficha.
     // Descuento solo sobre el boleto; cargo por servicio con mínimo y máximo; IVA sobre el cargo y, si el evento
@@ -279,7 +309,21 @@ export class PricingService {
       `Price calculated for event ${ctx.eventId}: ${total.toFixed(2)} (multiplier: ${dynamicMultiplier.toFixed(2)})`
     );
 
+    const ceiling = ctx.held?.length
+      ? heldCeiling(
+          ctx.held,
+          {
+            offerId: offer.id,
+            channel: ctx.channel ?? 'WEB',
+            paymentMethod: ctx.paymentMethod,
+            installments: ctx.installments,
+          },
+          discountFor
+        )
+      : undefined;
+
     return {
+      ...(ceiling ? { ceiling } : {}),
       basePrice: new Decimal(basePrice),
       dynamicMultiplier,
       adjustedPrice,
@@ -294,77 +338,6 @@ export class PricingService {
         appliedRules,
       },
     };
-  }
-
-  // ==================== RECOMENDACIÓN APLICADA VIGENTE ====================
-
-  /**
-   * Evita el doble ajuste de precio.
-   *
-   * Cuando una recomendación se aplica (`pricing-recommendations.service.ts`),
-   * el ajuste por demanda y por tiempo YA quedó escrito en `Offer.basePrice` y
-   * se deja una fila `DynamicPrice` con `reason` que empieza con
-   * `applied_recommendation|`. Si el checkout volviera a multiplicar ese precio
-   * por el surge y por la cercanía de la fecha, el comprador pagaría el mismo
-   * ajuste dos veces.
-   *
-   * Regla conservadora: la recomendación está «vigente» cuando
-   *   1. es la última fila `applied_recommendation|` de la oferta (por `createdAt`),
-   *   2. su `adjustedPrice` sigue siendo igual a `Offer.basePrice` — si el
-   *      promotor cambió el precio a mano después (`updateOffer` no deja fila
-   *      de historial), el precio ya no es el de la recomendación y deja de
-   *      contar —, y
-   *   3. el momento del checkout cae dentro de `[activeFrom, activeTo]`.
-   * Con una vigente, el checkout cobra `basePrice` tal cual (sin surge ni
-   * multiplicador por tiempo); segmento y promociones siguen igual. Sin ella,
-   * todo sigue como antes.
-   *
-   * Límite conocido: un cambio manual que deje exactamente el mismo precio que
-   * puso la recomendación no se distingue de ella (`Offer.updatedAt` no sirve:
-   * también cambia con cada venta por el inventario).
-   */
-  private async hasActiveAppliedRecommendation(
-    offer: { id: string; basePrice: Prisma.Decimal | Decimal },
-    now: Date
-  ): Promise<boolean> {
-    const last = await this.prisma.dynamicPrice.findFirst({
-      where: { offerId: offer.id, reason: { startsWith: APPLIED_REASON_PREFIX } },
-      orderBy: { createdAt: 'desc' },
-      select: { adjustedPrice: true, activeFrom: true, activeTo: true },
-    });
-    if (!last) return false;
-    if (!new Decimal(last.adjustedPrice).equals(new Decimal(offer.basePrice))) return false;
-    return last.activeFrom <= now && now <= last.activeTo;
-  }
-
-  // ==================== SURGE PRICING CALCULATION ====================
-
-  private calculateSurgePricing(occupancyRate: number) {
-    if (occupancyRate >= 0.9) {
-      return { multiplier: this.PRICE_RULES.SURGE_EXTREME, reason: 'Extreme demand (90%+ sold)' };
-    }
-    if (occupancyRate >= 0.8) {
-      return { multiplier: this.PRICE_RULES.SURGE_HIGH, reason: 'High demand (80-90% sold)' };
-    }
-    if (occupancyRate >= 0.7) {
-      return {
-        multiplier: this.PRICE_RULES.SURGE_MODERATE,
-        reason: 'Moderate demand (70-80% sold)',
-      };
-    }
-    return { multiplier: 1.0, reason: 'No surge' };
-  }
-
-  // ==================== TIME-BASED PRICING ====================
-
-  private calculateTimeMultiplier(daysUntilEvent: number) {
-    if (daysUntilEvent < 0) return 1.0; // Event passed
-    if (daysUntilEvent <= 1) return 1.4; // Last minute
-    if (daysUntilEvent <= 3) return 1.25; // Last few days
-    if (daysUntilEvent <= 7) return 1.1; // Week before
-    if (daysUntilEvent <= 30) return 1.05; // Month before
-    if (daysUntilEvent <= 90) return 0.95; // 90 days: small discount
-    return 0.9; // Early bird: 10% discount
   }
 
   // ==================== DISCOUNT CALCULATION ====================

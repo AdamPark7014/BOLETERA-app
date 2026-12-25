@@ -1,8 +1,11 @@
+import { methodPricesEnabled } from '../../common/method-price';
 import {
   BadRequestException,
   Body,
   Controller,
   Get,
+  Headers,
+  Optional,
   Param,
   Patch,
   Post,
@@ -13,10 +16,14 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
+import { GuestSessionService } from '../inventory/guest-session.service';
+import type { Comprador } from '../orders/hold-claim';
 import { EventOrgAccessGuard } from '../auth/event-org-access.guard';
 import { OrgAccessGuard, type OrgScopedRequest } from '../auth/org-access.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import type { ChargeLine } from '../../common/charges/charge-types';
 import { type RatePatch } from '../../common/pricing-rates';
 import {
   allocateBuyerTypes,
@@ -108,12 +115,55 @@ function requireScope(req: ScopedRequest): string | null {
   throw new BadRequestException('organizationId requerido');
 }
 
+interface CartQuoteRequest {
+  eventId: string;
+  /** Con `holdIds` (los apartados de esa zona) se cotiza como la orden: nunca más que el precio con que se apartó. */
+  items: { offerId: string; quantity: number; holdIds?: string[] }[];
+  /** Boletos con descuento por tipo de comprador; el resto de cada zona es general. */
+  buyerTypes?: BuyerTypeRequest[];
+  promotionCode?: string;
+  customerSegment?: 'EARLY_BUYER' | 'REGULAR' | 'VVIP';
+  /** Canal de la venta (la taquilla manda TAQUILLA): decide los cargos al comprador. */
+  channel?: string;
+  paymentMethod?: string;
+  /** Meses sin intereses elegidos (1 a 12), igual que en la orden. */
+  installments?: number;
+}
+
+/** El cuerpo llega sin validar: algo con otro tipo es un 400, no un error del servidor. */
+function cartRequest(raw: unknown): CartQuoteRequest {
+  const dto = (raw ?? {}) as CartQuoteRequest;
+  const text = (value: unknown) => value == null || typeof value === 'string';
+  const list = (value: unknown) => value == null || Array.isArray(value);
+  if (!text(dto.eventId) || !text(dto.promotionCode) || !list(dto.items) || !list(dto.buyerTypes)) {
+    throw new BadRequestException('Revisa los datos de la compra.');
+  }
+  const items = (dto.items ?? [])
+    // Una partida sin zona o sin boletos no cuenta.
+    .filter((item) => item?.offerId && item.quantity)
+    .map((item) => ({ ...item, quantity: Number(item.quantity) }));
+  if (
+    items.some((i) => !text(i.offerId) || !Number.isInteger(i.quantity) || i.quantity < 1) ||
+    (items.length && !dto.eventId)
+  ) {
+    throw new BadRequestException('Revisa las zonas y la cantidad de boletos.');
+  }
+  return { ...dto, items };
+}
+
+/** Lo que la plataforma le cobra al promotor no se enseña en una cotización pública. */
+function publicLines<T extends { lines?: ChargeLine[] }>(quote: T): T {
+  if (!quote.lines) return quote;
+  return { ...quote, lines: quote.lines.filter((l) => l.concept !== 'PROMOTER_COMMISSION') };
+}
+
 @ApiTags('Pricing')
 @Controller('pricing')
 export class PricingController {
   constructor(
     private pricingService: PricingService,
-    private recommendationsService: PricingRecommendationsService
+    private recommendationsService: PricingRecommendationsService,
+    @Optional() private guests?: GuestSessionService
   ) {}
 
   /** Tasas de la organización. Vacío, las del entorno. No cambia la fórmula. */
@@ -159,7 +209,7 @@ export class PricingController {
       installments?: number;
     }
   ) {
-    return await this.pricingService.calculatePrice({
+    const quote = await this.pricingService.calculatePrice({
       eventId: dto.eventId,
       offerId: dto.offerId,
       quantity: dto.quantity,
@@ -168,35 +218,70 @@ export class PricingController {
       ...quoteScope(dto),
       timestamp: new Date(),
     });
+    return publicLines(quote);
   }
 
   @Post('calculate-cart')
+  @UseGuards(OptionalJwtAuthGuard)
   @ApiOperation({ summary: 'Calculate cart total across multiple offers' })
   async calculateCart(
     @Body()
-    dto: {
-      eventId: string;
-      items: { offerId: string; quantity: number }[];
-      /** Boletos con descuento por tipo de comprador; el resto de cada zona es general. */
-      buyerTypes?: BuyerTypeRequest[];
-      promotionCode?: string;
-      customerSegment?: 'EARLY_BUYER' | 'REGULAR' | 'VVIP';
-      /** Canal de la venta (la taquilla manda TAQUILLA): decide los cargos al comprador. */
-      channel?: string;
-      paymentMethod?: string;
-      /** Meses sin intereses elegidos (1 a 12), igual que en la orden. */
-      installments?: number;
-    }
+    body: CartQuoteRequest,
+    @CurrentUser() user?: { sub?: string },
+    @Headers('x-session-id') sessionHeader?: string
   ) {
-    if (!dto.items?.length) {
+    const dto = cartRequest(body);
+    // De quién son los `holdIds`: la misma prueba que pide pagar (la sesión firmada o la cuenta).
+    const buyer: Comprador = {
+      userId: user?.sub,
+      sessionId: this.guests?.holderId(sessionHeader),
+    };
+    if (!dto.items.length) {
       return { subtotal: '0', fees: '0', taxes: '0', total: '0', discount: '0', lines: [] };
     }
+    const quote = await this.quoteCart(dto, buyer);
+    // Con precios por forma de pago, la misma respuesta trae el total de cada una: la pantalla los enseña sin pedir de
+    // nuevo. Sin ellos (o con el interruptor apagado) no viene y todo sigue igual.
+    if (!methodPricesEnabled()) return quote;
+    const offerIds = dto.items.map((i) => i.offerId);
+    const scope = quoteScope(dto);
+    const methods = scope.channel === 'TAQUILLA' ? ['CARD', 'CASH'] : ['CARD', 'SPEI', 'OXXO'];
+    if (!(await this.pricingService.hasMethodPrices(dto.eventId, offerIds, methods))) return quote;
+    // La forma ya cotizada arriba no se calcula otra vez.
+    const totalWith = async (paymentMethod: string, installments?: number) =>
+      scope.paymentMethod === paymentMethod && scope.installments === installments
+        ? quote.total
+        : (await this.quoteCart({ ...dto, paymentMethod, installments }, buyer)).total;
+    // Los meses solo existen con tarjeta.
+    const totals = await Promise.all(
+      methods.map(
+        async (m) => [m, await totalWith(m, m === 'CARD' ? scope.installments : undefined)] as const
+      )
+    );
+    const methodTotals = Object.fromEntries(totals) as Record<string, string>;
+    // El ahorro es contra la tarjeta de contado: contra una tarjeta a meses saldría inflado con el costo de los meses.
+    const card = (scope.installments ?? 1) > 1 ? await totalWith('CARD', 1) : methodTotals.CARD;
+    const methodSavings = Object.fromEntries(
+      totals
+        .map(([m, total]) => [m, roundMoney(Number(card) - Number(total))] as const)
+        .filter(([m, saved]) => m !== 'CARD' && saved >= 0.01)
+        .map(([m, saved]) => [m, saved.toFixed(2)])
+    ) as Record<string, string>;
+    return { ...quote, methodTotals, methodSavings };
+  }
+
+  private async quoteCart(dto: CartQuoteRequest, buyer: Comprador) {
     const requestedTypes = (dto.buyerTypes ?? []).filter((r) => r && r.quantity > 0);
     const rules = requestedTypes.length
       ? await this.pricingService.buyerTypeRules(dto.eventId)
       : [];
-    const valid = dto.items.filter((item) => item.offerId && item.quantity);
+    const valid = dto.items;
     const scope = quoteScope(dto);
+    // La caja aplica el tope solo con el total ensayado, y ese lo calcula el ensayo, no esta cotización.
+    const held =
+      scope.channel !== 'TAQUILLA' && valid.some((item) => item.holdIds?.length)
+        ? await this.pricingService.heldForQuote(dto.eventId, valid, buyer)
+        : undefined;
     // Mismas reglas que la orden (common/buyer-types.ts): un 400 aquí es el que verá al pagar.
     const slotsByOffer = allocateBuyerTypes(
       valid.map((i) => ({ offerId: i.offerId, quantity: i.quantity })),
@@ -210,15 +295,19 @@ export class PricingController {
     let total = 0;
     let discount = 0;
     for (const item of valid) {
-      const line = await this.pricingService.calculatePrice({
+      const { ceiling, ...live } = await this.pricingService.calculatePrice({
         eventId: dto.eventId,
         offerId: item.offerId,
         quantity: item.quantity,
         promotionCode: dto.promotionCode,
         customerSegment: dto.customerSegment,
         ...scope,
+        held: held?.get(item),
         timestamp: new Date(),
       });
+      const line = publicLines(
+        ceiling && ceiling.total < Number(live.total) - 0.009 ? { ...live, ...ceiling } : live
+      );
       const slots = splitLineByBuyerType(
         {
           quantity: item.quantity,

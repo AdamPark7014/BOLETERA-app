@@ -277,6 +277,8 @@ model SeatHold {
   quotedFees     Decimal?     @db.Decimal(12, 2)
   quotedTaxes    Decimal?     @db.Decimal(12, 2)
   quotedTotal    Decimal?     @db.Decimal(12, 2)
+  /// Foto del precio al apartar: precio por forma de pago y reglas de cobro vigentes (common/charges/held-quote.ts).
+  quote          Json?
   /// Orden que reclamó este apartado al abrirse (atómico, en la misma transacción que crea la orden). NULL = libre.
   /// Mientras esa orden siga PENDING, otra orden no puede tomar el mismo hold (409). Sin FK a propósito: es un
   /// reclamo, no una relación, y la orden nunca se borra antes que el hold.

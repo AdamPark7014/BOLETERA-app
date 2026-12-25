@@ -49,6 +49,7 @@ import { SAMPLE_LABEL, assertNotSample, isSample, sampleRefusal } from '../../co
 import { resolveInstallments } from '../../common/msi';
 import { freezeChargeLines, promoterCharges } from '../../common/charges/freeze-lines';
 import type { ChargeLine } from '../../common/charges/charge-types';
+import { heldQuotes } from '../../common/charges/held-quote';
 
 import {
   allocateBuyerTypes,
@@ -324,6 +325,11 @@ export class OrdersService {
      * nuevo en vez de cobrar más (order-total.ts). Opcional: sin él, todo igual que antes.
      */
     expectedTotal?: number;
+    /**
+     * Total que la caja enseñó después de cotizar con la ruta de ensayo. Solo lo manda quien cotizó ahí y activa el tope con
+     * la foto del apartado. `expectedTotal` no sirve para esto: las cajas de hoy ya lo mandan con el precio de lista.
+     */
+    totalEnsayado?: number;
     promotionCode?: string;
     affiliateRef?: string;
     channel?: SalesChannel;
@@ -546,6 +552,7 @@ export class OrdersService {
       appliedPromotionCode = (await this.campaigns.loyaltyChargeCode(dto.eventId)) ?? undefined;
     }
 
+    let promoDiscount = 0;
     for (const group of lineGroups) {
       const offer =
         event.offers.find((o) => o.id === group.offerId) ??
@@ -566,8 +573,8 @@ export class OrdersService {
         paymentMethod:
           methodPricesEnabled() && dto.posOps?.mixed ? 'CARD' : dto.paymentMethod?.toUpperCase(),
         installments: dto.installments,
+        held: heldQuotes(group.holds),
       });
-      chargeLines.push(...(pricingResult.lines ?? []));
       // ENCARGO08_QUOTED_CAP: PROFECO — el total no sube tras apartar.
       // Si el hold trae cotización, es tope; si el dinámico bajó, se cobra lo menor.
       const quotedParts = group.holds.reduce(
@@ -592,12 +599,28 @@ export class OrdersService {
       let lineFees = Number(pricingResult.fees);
       let lineTaxes = Number(pricingResult.taxes);
       let lineTotal = Number(pricingResult.total);
-      const lineDiscount = Number(pricingResult.discount);
+      let lineDiscount = Number(pricingResult.discount);
+      let lines = pricingResult.lines ?? [];
       // 19-12-2026: el tope se aplicaba concepto por concepto (mínimo de cada uno). Con una
       // cotización vieja sin IVA desglosado, la orden guardaba IVA 0 pero el total sí lo traía
       // (corporativa: $1,920,000 + $192,000 = $2,419,200, sin la línea de $307,200). Ahora se
       // toma la cotización completa o el cálculo completo, y el IVA cierra la cuenta del total.
-      if (allQuoted && quotedParts.ok && roundMoney(quotedParts.total) < lineTotal - 0.009) {
+      // 25-12-2026: el tope sale de la foto del precio al apartar, con la forma de pago elegida y el descuento. La
+      // caja que no cotizó con el ensayo cobra como siempre: subirle el tope le cobraría más de lo que dijo.
+      const ceiling =
+        channel !== SalesChannel.TAQUILLA || dto.totalEnsayado != null
+          ? pricingResult.ceiling
+          : undefined;
+      if (ceiling) {
+        if (ceiling.total < lineTotal - 0.009) {
+          lineTotal = ceiling.total;
+          lineSubtotal = ceiling.subtotal;
+          lineFees = ceiling.fees;
+          lineTaxes = ceiling.taxes;
+          lineDiscount = ceiling.discount;
+          lines = ceiling.lines;
+        }
+      } else if (allQuoted && quotedParts.ok && roundMoney(quotedParts.total) < lineTotal - 0.009) {
         lineTotal = roundMoney(quotedParts.total);
         lineSubtotal = roundMoney(quotedParts.subtotal);
         lineFees = roundMoney(quotedParts.fees);
@@ -606,6 +629,7 @@ export class OrdersService {
         const gap = roundMoney(lineTotal - (lineSubtotal + lineFees + lineTaxes));
         if (lineDiscount === 0 && gap > 0.009) lineTaxes = roundMoney(lineTaxes + gap);
       }
+      chargeLines.push(...lines);
       const qty = group.holds.length;
       // La línea ya respeta el tope cotizado; el tipo solo descuenta sobre ella.
       const slots = splitLineByBuyerType(
@@ -644,6 +668,7 @@ export class OrdersService {
       fees += lineFees;
       taxAmount += lineTaxes;
       totalAmount += lineTotal;
+      promoDiscount += lineDiscount;
       discountAmount += lineDiscount + typeDiscount;
       appliedRules.push(...(pricingResult.breakdown.appliedRules ?? []));
       for (const s of slots) {
@@ -660,7 +685,9 @@ export class OrdersService {
       const promo = await this.prisma.promotion.findUnique({
         where: { code: appliedPromotionCode },
       });
-      if (promo) promotionId = promo.id;
+      // En línea, un código que no descontó nada (no llegó al mínimo) no queda en la orden ni gasta un uso.
+      if (promo && (promoDiscount > 0 || channel === SalesChannel.TAQUILLA)) promotionId = promo.id;
+      else if (promo) appliedPromotionCode = undefined;
     }
 
     const isComp = compRequested;
@@ -2119,6 +2146,7 @@ export class OrdersService {
       for (const item of dto.items) {
         if (!item.offerId || !item.holdIds?.length) continue;
         const holds = await this.prisma.seatHold.findMany({
+          omit: { quote: false },
           where: {
             id: { in: item.holdIds },
             eventId: dto.eventId,
@@ -2143,6 +2171,7 @@ export class OrdersService {
     const flatIds = dto.holdIds ?? [];
     if (!flatIds.length) throw new BadRequestException('holdIds or items required');
     const holds = await this.prisma.seatHold.findMany({
+      omit: { quote: false },
       where: {
         id: { in: flatIds },
         eventId: dto.eventId,

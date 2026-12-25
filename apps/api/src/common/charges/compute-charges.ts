@@ -42,7 +42,8 @@ function toTime(value: Date | string | null | undefined): number | null {
   return Number.isFinite(t) ? t : null;
 }
 
-function matchesScope(rule: ChargeRuleLike, ctx: ChargeScopeContext): boolean {
+/** ¿La regla es de esta plataforma, promotor, evento o zona? Sin mirar vigencia, canal ni forma de pago. */
+export function matchesScope(rule: ChargeRuleLike, ctx: ChargeScopeContext): boolean {
   switch (rule.scope) {
     case 'PLATFORM':
       return true;

@@ -36,6 +36,9 @@ import { ChannelQuotaService } from '../channel-management/channel-quota.service
 import { PrismaService } from '../prisma/prisma.service';
 import { WaitlistService } from '../waitlist/waitlist.service';
 import { priceBreakdown, ratesFromSettings } from '../../common/pricing-rates';
+import { holdQuote, ratesForOffer } from '../../common/charges/held-quote';
+import { dynamicPrice } from '../../common/dynamic-price';
+import { methodPriceRules } from '../../common/method-price';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { pickBestSeats, stageFocalPoint, type StageFocus } from './best-seats';
 import { reclaimExpiredHoldsForEvent } from './reclaim-expired-holds';
@@ -745,6 +748,8 @@ export class InventoryService {
     }
 
     const expiresAt = new Date(Date.now() + ttl * 1000);
+    const enCaja = channel === SalesChannel.TAQUILLA;
+    let created = false;
 
     try {
       await this.quotas.assertAvailable(dto.eventId, channel, quantity);
@@ -758,17 +763,21 @@ export class InventoryService {
             ttl,
             expiresAt
           );
+      created = true;
+      // ENCARGO08_ATTACH_QUOTES: congela el total anunciado al apartar (PROFECO). En línea, sin precio guardado no hay
+      // apartado. La caja lo conserva, con su idempotencia ya guardada: el reintento devuelve el mismo lugar.
+      if (!enCaja) await this.attachQuotesOrRelease(result.holds);
       if (idempotencyKey) {
         await this.persistIdempotentHold(dto, idempotencyKey, result, ttl);
       }
-      // ENCARGO08_ATTACH_QUOTES: congela el total anunciado al apartar (PROFECO).
-      await this.attachHoldQuotes(result.holds);
+      if (enCaja) await this.attachHoldQuotes(result.holds);
       return result;
     } catch (error) {
       // Cupo apartado que nunca llegó a ser hold: la reconciliación no lo vería
       // en la base, así que aquí sí hay que compensar a mano.
       await this.saleWindow.releasePhaseQuota(window.quota);
-      await this.refundSessionBudget(dto, channel, quantity);
+      // Si ya había apartado, soltarlo devolvió ese cupo de la sesión: no se devuelve dos veces.
+      if (!created || enCaja) await this.refundSessionBudget(dto, channel, quantity);
       throw error;
     }
   }
@@ -780,7 +789,21 @@ export class InventoryService {
    * con `SeatHold` huérfanos hasta expirar.
    */
 
-  /** Precio final por hold al apartar: tope PROFECO si el dinámico sube después. */
+  /** Un apartado sin su precio guardado no sirve: si falla, se suelta y el boleto vuelve a la venta. */
+  private async attachQuotesOrRelease(holds: ApartadoSoltado[]) {
+    try {
+      await this.attachHoldQuotes(holds);
+    } catch (error) {
+      const { soltados } = await this.releaseLocked(holds.map((h) => h.id));
+      for (const hold of holds) if (soltados.includes(hold.id)) await this.finishRelease(hold);
+      throw error;
+    }
+  }
+
+  /**
+   * Precio final por hold al apartar: tope PROFECO si el dinámico sube después. `quote` es la foto completa con la que
+   * `heldCeiling` calcula el tope; `quoted*` se queda como estaba para las cajas que no cotizan con el ensayo.
+   */
   private async attachHoldQuotes(
     holds: Array<{ id: string; eventId: string; offerId: string | null }>
   ) {
@@ -788,7 +811,7 @@ export class InventoryService {
     const eventId = holds[0].eventId;
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
-      include: { organization: { select: { settings: true } } },
+      include: { organization: { select: { settings: true, commissionRate: true } } },
     });
     if (!event) return;
     let rates = ratesFromSettings(event.organization?.settings);
@@ -796,9 +819,35 @@ export class InventoryService {
     const offerIds = [...new Set(holds.map((h) => h.offerId).filter(Boolean))] as string[];
     const offers = await this.prisma.offer.findMany({
       where: { id: { in: offerIds } },
-      select: { id: true, basePrice: true },
+      select: {
+        id: true,
+        basePrice: true,
+        totalQuantity: true,
+        transferPrice: true,
+        cashPrice: true,
+      },
     });
     const byOffer = new Map(offers.map((o) => [o.id, Number(o.basePrice)]));
+    const now = new Date();
+    // Con la comisión del promotor: no cambia lo que paga el comprador, pero sí el desglose que congela la orden.
+    const quoteRates = {
+      ...rates,
+      promoterCommissionRate: Number(event.organization?.commissionRate ?? 0),
+    };
+    const quotes = new Map(
+      await Promise.all(
+        offers.map(async (offer) => {
+          const { multiplier } = event.enableDynamic
+            ? await dynamicPrice(this.prisma, event, offer, now)
+            : { multiplier: 1 };
+          const rules = methodPriceRules(event, offer);
+          return [
+            offer.id,
+            holdQuote(Number(offer.basePrice), multiplier, rules, ratesForOffer(quoteRates, offer.id)),
+          ] as const;
+        })
+      )
+    );
     await Promise.all(
       holds.map(async (hold) => {
         if (!hold.offerId) return;
@@ -812,6 +861,7 @@ export class InventoryService {
             quotedFees: b.fees,
             quotedTaxes: b.taxes,
             quotedTotal: b.total,
+            quote: quotes.get(hold.offerId) as unknown as Prisma.InputJsonValue,
           },
         });
       })

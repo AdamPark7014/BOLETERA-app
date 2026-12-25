@@ -74,6 +74,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     super({
       datasourceUrl: buildDatasourceUrl(),
       log: buildLogOptions(),
+      // La foto del precio al apartar lleva las reglas de cobro y la comisión del promotor. No sale en ninguna lectura
+      // (ni en una respuesta que devuelva el apartado); quien la necesita la pide con `omit: { quote: false }`.
+      omit: { seatHold: { quote: true } },
       transactionOptions: {
         // Espera máxima por una conexión antes de empezar la transacción.
         maxWait: envInt('PRISMA_TRANSACTION_MAX_WAIT', 5_000),
