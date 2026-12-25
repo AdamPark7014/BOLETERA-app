@@ -48,6 +48,9 @@ jobs:
             echo "docker image inspect .Size: $(docker image inspect "blackticket:$TAG" --format '{{.Size}}')"
             docker system df -v | sed -n '/Images space usage/,/Containers space usage/p' | grep -E 'REPOSITORY|blackticket|node '
           } | tee -a "$GITHUB_STEP_SUMMARY"
+          # La misma columna «UNIQUE SIZE» con la que se mide el disco del servidor.
+          DF=$(docker system df -v | awk -v t="$TAG" '$1=="blackticket" && $2==t { print $(NF-1) }')
+          echo "DF_MB=$(echo "$DF" | awk '/GB$/ { printf "%d", $0*1000; next } /MB$/ { printf "%d", $0 }')" >> "$GITHUB_ENV"
           docker history "blackticket:$TAG" --format '{{.Size}}\t{{.CreatedBy}}' | cut -c1-140
           docker run --rm "blackticket:$TAG" sh -c \
             'du -sm /app/node_modules /app/apps/* /app/packages /usr/local/lib/node_modules /usr/share/fonts 2>/dev/null; du -sm /app/node_modules/.pnpm/* | sort -rn | head -25'
@@ -166,7 +169,7 @@ jobs:
           archivo() {
             local r
             r=$(curl -fsS -o /dev/null -H 'Accept: image/avif,image/webp,*/*' -w '%{content_type} %{size_download}' "$1")
-            echo "$r" | grep -qE "^$2[^ ]* [1-9][0-9]+" || { echo "::error::$1 -> $r"; return 1; }
+            echo "$r" | grep -qE "^$2.* [1-9][0-9]+$" || { echo "::error::$1 -> $r"; return 1; }
             echo "$r $1"
           }
           EOF
@@ -178,7 +181,6 @@ jobs:
           pagina http://127.0.0.1:3000/events/daniel-boaventura-funcion-de-prueba "$T"
           pagina http://127.0.0.1:3000/venues/recinto-3d-de-prueba-tactil
           pagina http://127.0.0.1:3000/venues/recinto-3d-de-prueba-tactil/3d
-          pagina http://127.0.0.1:3000/creditos
           pagina http://127.0.0.1:3001/login
           pagina http://127.0.0.1:3002/login
           # Todo lo de public/ de las tres pantallas se sirve.
@@ -202,7 +204,7 @@ jobs:
         run: |
           set -euo pipefail
           API=http://127.0.0.1:4000/api/v1
-          IFS='|' read -r EVENTO OFERTA < <(docker exec bt-postgres psql -U blackticket -d blackticket -tAc \
+          IFS='|' read -r EVENTO OFERTA < <(docker exec -e PGPASSWORD=solo-de-prueba-no-es-secreto bt-postgres psql -h 127.0.0.1 -U blackticket -d blackticket -tAc \
             "select e.id, o.id from \"Event\" e join \"Offer\" o on o.\"eventId\"=e.id where e.slug='evento-de-prueba-tactil-2' limit 1")
           SESION=$(curl -fsS -X POST "$API/inventory/session" | jq -r .sessionId)
           enviar() { # <url> <json> [cabecera]
@@ -261,6 +263,8 @@ jobs:
           pagina http://127.0.0.1:3000/ 'Evento de prueba t'
           pagina http://127.0.0.1:3000/events/daniel-boaventura-funcion-de-prueba 'Evento de prueba t'
           pagina http://127.0.0.1:3000/events/gira-de-prueba-tactil-1
+          # Los créditos de las fotos solo existen con la tienda «en grande».
+          pagina http://127.0.0.1:3000/creditos
           archivo http://127.0.0.1:3000/tienda-grande/maqueta.css text/css
 
       - name: Registros, reinicios y módulos faltantes
@@ -284,9 +288,10 @@ jobs:
           exit $mal
 
       - name: Peso dentro del límite (1 GB único)
+        if: ${{ !cancelled() }}
         run: |
-          echo "único: $UNICO_MB MB"
-          [ "$UNICO_MB" -le 1000 ] || { echo "::error::la imagen pasa de 1 GB"; exit 1; }
+          echo "único según docker system df: $DF_MB MB (archivos: $UNICO_MB MB)"
+          [ -n "$DF_MB" ] && [ "$DF_MB" -le 1000 ] || { echo "::error::la imagen pasa de 1 GB únicos"; exit 1; }
 
   antes:
     name: Peso de la imagen anterior

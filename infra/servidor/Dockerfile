@@ -252,17 +252,23 @@ RUN set -eu; \
     rm -rf apps/*/.next/cache apps/*/.next/diagnostics apps/*/.next/trace apps/*/.next/trace-build \
       apps/*/.next/types node_modules/.cache /root/.cache node_modules/.pnpm/next@*/node_modules/next/dist/docs; \
     find apps/*/.next -type f \( -name '*.map' -o -name '*.nft.json' \) -delete; \
-    find node_modules -type f \( -name '*.map' -o -name '*.d.ts' -o -name '*.d.mts' -o -name '*.d.cts' \) \
+    # En node_modules el TypeScript no se ejecuta nunca (declaraciones y fuentes).
+    find node_modules -type f \( -name '*.map' -o -name '*.ts' -o -name '*.tsx' -o -name '*.mts' -o -name '*.cts' \) \
       ! -path '*/node_modules/typescript/*' -delete; \
-    # El motor de Prisma para Windows venía versionado; y del cliente solo se usa el de PostgreSQL.
+    # El motor de Prisma para Windows venía versionado. El cliente de Node usa su motor nativo (los wasm son para
+    # «edge») y del CLI solo hacen falta las piezas de PostgreSQL.
     find . -type f -name '*.dll.node' -delete; \
     find node_modules/.pnpm -path '*@prisma/client/runtime/*' -type f \
+      \( -name 'query_engine_bg.*' -o -name 'query_compiler_bg.*' \) -delete; \
+    find node_modules/.pnpm -path '*/node_modules/prisma/build/*' -type f \
       \( -name '*.mysql.*' -o -name '*.sqlite.*' -o -name '*.sqlserver.*' -o -name '*.cockroachdb.*' \) -delete; \
     # Código fuente de las pantallas (ya está compilado en .next), pruebas y lo que no es del servidor.
     for a in web admin taquilla; do \
       rm -rf apps/$a/app apps/$a/components apps/$a/lib apps/$a/hooks apps/$a/styles apps/$a/types; \
     done; \
-    rm -rf apps/api/test apps/api/eval scripts escritorio; \
+    # Con el contexto por tubería (git archive | docker build -) el .dockerignore no se aplica: se borra aquí.
+    rm -rf apps/api/test apps/api/eval scripts escritorio apps/mobile-native docs e2e prototypes tools test-results \
+      .ai .claude .cursor .github BITACORA.md; \
     find apps packages -path '*/node_modules' -prune -o -type f \
       \( -name '*.spec.ts' -o -name '*.test.ts' -o -name '*.tsbuildinfo' \) -exec rm -f {} +
 
@@ -273,6 +279,13 @@ RUN set -eu; \
     for d in node_modules/.prisma/client apps/api/node_modules/.prisma/client packages/database/generated/client; do \
       if [ -d "$d" ] && [ ! -L "$d" ]; then rm -rf "$d"; ln -s "$uno" "$d"; fi; \
     done
+
+# Archivos idénticos en node_modules (motores de Prisma, sobre todo): un solo contenido con varios nombres, como ya
+# hace pnpm. No se toca .next ni public, que se pueden reescribir al atender.
+RUN set -eu; \
+    find node_modules -type f -size +100k -exec sha256sum {} + | sort \
+      | awk '{ r = substr($0, length($1) + 3); if ($1 == h) print k "\t" r; else { h = $1; k = r } }' \
+      | while IFS="$(printf '\t')" read -r uno otro; do ln -f "$uno" "$otro"; echo "igual: $otro"; done
 
 # Imagen final: una sola capa con el resultado, sin las capas intermedias del build.
 FROM node:22-alpine
