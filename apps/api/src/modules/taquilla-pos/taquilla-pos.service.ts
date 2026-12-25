@@ -438,7 +438,13 @@ export class TaquillaPosService {
       buyerTypes?: Array<{ buyerTypeId: string; quantity: number }>;
     },
     organizationId?: string,
-    opts: { actorId?: string; allowClosedSession?: boolean; exchangeOf?: string } = {}
+    opts: {
+      actorId?: string;
+      allowClosedSession?: boolean;
+      exchangeOf?: string;
+      /** Venta sin red por cantidad: las butacas que se le mostraron al cajero, si todavía se pueden apartar. */
+      butacas?: string[];
+    } = {}
   ) {
     const startTime = Date.now();
     const isComp = data.isComp || data.paymentMethod === 'COMP';
@@ -552,6 +558,18 @@ export class TaquillaPosService {
           );
         }
         holds = { holds: existing, expiresAt: existing[0]?.expiresAt ?? new Date() };
+      } else if (opts.butacas?.length) {
+        const pedido = {
+          eventId: data.eventId,
+          offerId: data.offerId,
+          sessionId,
+          channel: SalesChannel.TAQUILLA,
+          cashierId: data.cashierId,
+        };
+        // Se apartan todas o ninguna: si otro las tiene, la venta toma la cantidad donde haya lugar.
+        holds = await this.inventory
+          .createHold({ ...pedido, seatIds: opts.butacas })
+          .catch(() => this.inventory.createHold({ ...pedido, quantity: data.quantity ?? 1 }));
       } else if (data.seatIds?.length) {
         holds = await this.inventory.createHold({
           eventId: data.eventId,
@@ -1291,7 +1309,7 @@ export class TaquillaPosService {
     actorId?: string,
     /** Los apartados que tenía esa venta al guardarse: por cantidad, se sueltan esos y ningún otro. */
     deLaVenta?: string[]
-  ) {
+  ): Promise<string[] | undefined> {
     const turno = await this.prisma.posCashierSession.findUnique({
       where: { id: String(sessionId ?? '') },
       select: { terminalId: true, cashierId: true },
@@ -1305,48 +1323,67 @@ export class TaquillaPosService {
     // Sin lista es la cola de una app o de una versión anterior.
     const exactos = !butacas.length && Array.isArray(deLaVenta);
     if (exactos && !deLaVenta!.length) return;
+    const suyos = exactos ? deLaVenta!.map(String) : [];
     const mios = await this.prisma.seatHold.findMany({
       where: {
         status: 'ACTIVE',
         cashierId: turno.cashierId,
         sessionId,
         eventId: venta.eventId,
+        // Con su lista manda la lista: en un plano, «mejor disponible» aparta butacas aunque la venta vaya por cantidad.
         ...(butacas.length
           ? { seatId: { in: butacas } }
-          : { offerId: venta.offerId, seatId: null }),
-        ...(exactos ? { id: { in: deLaVenta!.map(String) } } : {}),
+          : exactos
+            ? { id: { in: suyos } }
+            : { offerId: venta.offerId, seatId: null }),
       },
       orderBy: { createdAt: 'asc' },
       select: { id: true },
     });
-    if (!mios.length) return;
     const pagando = new Set(
-      (
-        await apartadosPagando(
-          this.prisma,
-          mios.map((h) => h.id)
-        )
-      ).map((h) => h.id)
+      mios.length
+        ? (
+            await apartadosPagando(
+              this.prisma,
+              mios.map((h) => h.id)
+            )
+          ).map((h) => h.id)
+        : []
     );
     const libres = mios.map((h) => h.id).filter((id) => !pagando.has(id));
     // Por cantidad sin la lista (cola de una app o versión anterior): solo tantos como lleva la venta, los más viejos.
     const soltar =
       butacas.length || exactos ? libres : libres.slice(0, Number(venta.quantity) || 1);
-    if (!soltar.length) return;
-    await this.inventory.releaseHoldsAsStaff(
-      soltar,
-      {
-        staff: true,
-        staffRole: 'TAQUILLA',
-        staffOrganizationId: terminal.organizationId,
-        userId: turno.cashierId,
+    if (soltar.length) {
+      await this.inventory.releaseHoldsAsStaff(
+        soltar,
+        {
+          staff: true,
+          staffRole: 'TAQUILLA',
+          staffOrganizationId: terminal.organizationId,
+          userId: turno.cashierId,
+        },
+        {
+          organizationId: terminal.organizationId,
+          soloDeLaVenta: { cashierId: turno.cashierId, sessionIds: [sessionId] },
+          bitacora: { action: 'POS_HOLDS_RELEASE', reason: 'Venta sin red: se vuelven a apartar' },
+        }
+      );
+    }
+    if (!exactos) return;
+    // La venta se guardó por cantidad, pero al cajero se le mostraron estas butacas: se intentan primero.
+    const apartadas = await this.prisma.seatHold.findMany({
+      where: {
+        id: { in: suyos },
+        cashierId: turno.cashierId,
+        sessionId,
+        eventId: venta.eventId,
+        offerId: venta.offerId,
       },
-      {
-        organizationId: terminal.organizationId,
-        soloDeLaVenta: { cashierId: turno.cashierId, sessionIds: [sessionId] },
-        bitacora: { action: 'POS_HOLDS_RELEASE', reason: 'Venta sin red: se vuelven a apartar' },
-      }
-    );
+      select: { seatId: true },
+    });
+    const asientos = [...new Set(apartadas.flatMap((h) => (h.seatId ? [h.seatId] : [])))];
+    return asientos.length && asientos.length === Number(venta.quantity) ? asientos : undefined;
   }
 
   async syncOfflineTransactions(
@@ -1462,7 +1499,13 @@ export class TaquillaPosService {
           holdIds?: string[];
         };
         const venta = data.seatIds?.length || data.quantity != null ? sinApartados : data;
-        await this.soltarLoDeLaVenta(terminal, txn.sessionId, venta, actorId, susApartados);
+        const susButacas = await this.soltarLoDeLaVenta(
+          terminal,
+          txn.sessionId,
+          venta,
+          actorId,
+          susApartados
+        );
         await this.quickCheckout(
           terminalId,
           txn.sessionId,
@@ -1471,7 +1514,7 @@ export class TaquillaPosService {
             clientSaleId,
           },
           organizationId,
-          { actorId, allowClosedSession: true }
+          { actorId, allowClosedSession: true, butacas: susButacas }
         );
         synced++;
       } catch (e) {

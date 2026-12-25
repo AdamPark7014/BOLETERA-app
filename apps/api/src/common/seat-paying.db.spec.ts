@@ -163,6 +163,7 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
   function inventory(fallas: Record<string, unknown> = {}) {
     const redis = {
       acquireLock: jest.fn().mockResolvedValue('ACQUIRED'),
+      existingKeys: jest.fn().mockResolvedValue(new Set()),
       releaseLock: jest.fn().mockResolvedValue(true),
       setJson: jest.fn().mockResolvedValue(true),
       getJson: jest.fn().mockResolvedValue(null),
@@ -1127,6 +1128,90 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
       failed: 0,
     });
     expect(await vivos([enCurso.id, s.hold.id])).toBe(2);
+  });
+
+  /** El apartado de «mejor disponible» de la venta: una butaca del plano (la segunda), con la cantidad aparte. */
+  async function apartarLaSegunda(s: Seed, turnoId: string, status: 'ACTIVE' | 'EXPIRED') {
+    if (status === 'ACTIVE') {
+      await prisma.ticket.updateMany({
+        where: { eventId: s.event.id, seatId: s.libre.id },
+        data: { status: 'HELD' },
+      });
+    }
+    return prisma.seatHold.create({
+      data: {
+        eventId: s.event.id,
+        offerId: s.offer.id,
+        seatId: s.libre.id,
+        channel: SalesChannel.TAQUILLA,
+        cashierId: 'caja-1',
+        sessionId: turnoId,
+        status,
+        expiresAt: s.hold.expiresAt,
+      },
+    });
+  }
+
+  it('venta sin red por cantidad en un plano: suelta su butaca y registra esa, no falla por su propio apartado', async () => {
+    const s = await seed();
+    const { sinRed, turno } = await cajaConOrdenes(s);
+    // La primera butaca la tiene la venta que está en curso: la única libre es la de esta venta.
+    const suyo = await apartarLaSegunda(s, turno.id, 'ACTIVE');
+    await expect(sinRed({ quantity: 1, holdIds: [suyo.id] })).resolves.toMatchObject({
+      synced: 1,
+      failed: 0,
+    });
+    expect(await boletoDe(s, s.libre.id)).toBe('SOLD');
+    expect(await vivos([s.hold.id])).toBe(1);
+  });
+
+  it('venta sin red por cantidad cuyo apartado ya venció: si su butaca sigue libre, es esa y no otra', async () => {
+    const s = await seed();
+    const { sinRed, turno } = await cajaConOrdenes(s);
+    // Las dos butacas libres: «mejor disponible» daría la primera.
+    await prisma.seatHold.update({ where: { id: s.hold.id }, data: { status: 'RELEASED' } });
+    await prisma.ticket.updateMany({
+      where: { eventId: s.event.id },
+      data: { status: 'AVAILABLE' },
+    });
+    const vencido = await apartarLaSegunda(s, turno.id, 'EXPIRED');
+    await expect(sinRed({ quantity: 1, holdIds: [vencido.id] })).resolves.toMatchObject({
+      synced: 1,
+      failed: 0,
+    });
+    expect(await boletoDe(s, s.libre.id)).toBe('SOLD');
+    expect(await boletoDe(s, s.seat.id)).toBe('AVAILABLE');
+  });
+
+  it('venta sin red por cantidad cuya butaca ya tiene otro: se registra en la que quede libre', async () => {
+    const s = await seed();
+    const { sinRed, turno } = await cajaConOrdenes(s);
+    const vencido = await apartarLaSegunda(s, turno.id, 'EXPIRED');
+    // La butaca de esta venta la apartó otra caja; la primera quedó libre.
+    await prisma.seatHold.update({ where: { id: s.hold.id }, data: { status: 'RELEASED' } });
+    await prisma.ticket.updateMany({
+      where: { eventId: s.event.id, seatId: s.seat.id },
+      data: { status: 'AVAILABLE' },
+    });
+    await prisma.seatHold.create({
+      data: {
+        eventId: s.event.id,
+        offerId: s.offer.id,
+        seatId: s.libre.id,
+        channel: SalesChannel.TAQUILLA,
+        cashierId: 'caja-2',
+        expiresAt: new Date(Date.now() + 10 * 60_000),
+      },
+    });
+    await prisma.ticket.updateMany({
+      where: { eventId: s.event.id, seatId: s.libre.id },
+      data: { status: 'HELD' },
+    });
+    await expect(sinRed({ quantity: 1, holdIds: [vencido.id] })).resolves.toMatchObject({
+      synced: 1,
+      failed: 0,
+    });
+    expect(await boletoDe(s, s.seat.id)).toBe('SOLD');
   });
 
   it('venta sin red que manda sus apartados: suelta esos y no los de otra venta, aunque sean más viejos', async () => {
