@@ -3,6 +3,22 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026 ~02:15 UTC · claude-code · Panel desde su maqueta (Inicio, evento, Taquilla) — nada publicado
+
+- Commits en main: 879022b3 y 57dbde54 (Inicio), e72e56d4 y 8cf07484 (página del evento), 3fb0f787 (módulo Taquilla en el menú), 24e90f28 (plano y columnas de cortes).
+- Inicio: siguiente función, ventas del periodo, por atender, plano y taquilla; la gráfica, los canales y el ritmo pasaron a Analítica y Eventos. Revisor: 5.33 → 7.60.
+- Página del evento: cabecera clara, cuatro cifras, zonas y lo que sigue (alertas primero), plano grande con libres en champaña y ocupadas en blanco, últimas órdenes con estado. Revisor: 5.25 → 7.25 → 7.87.
+- Taquilla nueva en `/taquilla`, con cortes de caja y reglas; el corte ciego solo lo cambia ADMIN o SUPER_ADMIN, y la API lo valida. Entra en la barra lateral y en la del teléfono (Inicio, Eventos, Taquilla, Ventas, Más). Revisor: 6.87.
+- `modulos.test.ts`: el tope pasa de 7 a 8 módulos porque la captura a 721 px comprueba que 9 celdas caben.
+- Pendiente:
+  - Zonas como tabla.
+  - VIP resaltado en el plano.
+  - Boletos y lugar en las órdenes.
+  - Taquilla: cajas abiertas, detalle del corte y quién cerró el turno.
+  - Íconos: la maqueta usa trazo y la decisión anterior fueron íconos 3D; lo decide Adam.
+  - Tanda corta de la taquilla.
+- `taquilla-pos.pago-mixto-lecturas.spec.ts` sigue sin commit: es mi propio formateo, idéntico al de main formateado. La guardia bloquea `git restore`.
+
 ## 24-12-2026, noche (UTC) — Taquilla cerrada antes del panel (claude-code)
 
 - **Apartados vencidos (e33195d0):** en local seguían «apartados» porque el worker no corre y porque el Postgres local está
