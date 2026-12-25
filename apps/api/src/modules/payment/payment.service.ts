@@ -467,14 +467,19 @@ export class PaymentService {
     }
 
     const idempotencyKey = data.idempotencyKey?.trim() || `order:${data.orderId}`;
-    const existing = await this.prisma.paymentIntent.findUnique({
-      where: { idempotencyKey },
-    });
-    if (existing) {
-      // La llave la escribe quien llama: solo vale para su propia orden.
-      if (existing.orderId !== data.orderId) {
-        throw new ConflictException('Esa clave de idempotencia ya se usó en otra orden');
+    // La ruta es pública y la llave la escribe quien llama: se guarda con la orden delante, así no choca con la de otra
+    // orden, con la de una caja (`org:llave`) ni con la de un abono o una membresía (`tipo:id`).
+    const llave = `intent:${data.orderId}:${idempotencyKey}`;
+    // El cobro de esta orden con esa llave: el de aquí, el que abrió `createOrder` o uno anterior al 25-12-2026.
+    let existing = null;
+    for (const k of [llave, `${order.event.organizationId}:${idempotencyKey}`, idempotencyKey]) {
+      const row = await this.prisma.paymentIntent.findUnique({ where: { idempotencyKey: k } });
+      if (row?.orderId === data.orderId) {
+        existing = row;
+        break;
       }
+    }
+    if (existing) {
       const meta = (existing.metadata ?? {}) as Record<string, unknown>;
       return {
         intentId: String(meta.intentId ?? existing.externalId),
@@ -513,8 +518,8 @@ export class PaymentService {
       buyerEmail: data.buyerEmail,
       buyerName: data.buyerName,
       paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO',
-      // La pasarela recuerda intents por llave: con la orden delante no devuelve el de otra.
-      idempotencyKey: `${data.orderId}:${idempotencyKey}`,
+      // La pasarela recuerda intents por llave: la misma que se guarda.
+      idempotencyKey: llave,
       metadata: { publicId: data.publicId ?? order.publicId },
     });
 
@@ -531,7 +536,7 @@ export class PaymentService {
           status: PaymentStatus.PENDING,
           channel: order.channel,
           expiresAt,
-          idempotencyKey,
+          idempotencyKey: llave,
           metadata: {
             intentId: intent.intentId,
             redirectUrl: intent.redirectUrl,
@@ -544,9 +549,9 @@ export class PaymentService {
       // Race: another request wrote the same key — replay that row.
       if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') {
         const raced = await this.prisma.paymentIntent.findUnique({
-          where: { idempotencyKey },
+          where: { idempotencyKey: llave },
         });
-        if (raced && raced.orderId === data.orderId) {
+        if (raced) {
           const meta = (raced.metadata ?? {}) as Record<string, unknown>;
           return {
             intentId: String(meta.intentId ?? raced.externalId),

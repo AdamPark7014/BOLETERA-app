@@ -187,35 +187,83 @@ suite('Llave de idempotencia: cada organización la suya · contra Postgres', ()
     }
   );
 
-  it('la llave del pago en línea solo vale para su propia orden', async () => {
-    const a = await seed();
-    const b = await seed();
-    const ajena = await vender(a, `pago-a-${RUN}`, 'CASH');
-    const propia = await vender(b, `pago-b-${RUN}`, 'CASH');
-    await prisma.order.update({ where: { id: propia.id }, data: { status: 'PENDING' } });
-    const { idempotencyKey } = await prisma.paymentIntent.findFirstOrThrow({
-      where: { orderId: ajena.id },
-    });
+  /** `POST /payments/intents` es pública: la llave la escribe quien llama. */
+  function pagos() {
+    let n = 0;
     const banorte = {
-      createIntent: jest.fn(async () => ({ intentId: `int-${RUN}`, status: 'pending' })),
+      createIntent: jest.fn(async () => ({
+        intentId: `int-${RUN}-${++n}-${Math.random()}`,
+        status: 'pending',
+      })),
     };
-    const payments = new PaymentService(
+    const service = new PaymentService(
       prisma as never,
       {} as never,
-      banorte as never,
+      {} as never,
       new AuditService(prisma as never),
       undefined,
       undefined
     );
+    // La pasarela no llega por el constructor: sin esto corría el proveedor de demostración.
+    (service as unknown as { banorte: unknown }).banorte = banorte;
+    const pagar = (orderId: string, idempotencyKey: string) =>
+      service.createPaymentIntent({
+        orderId,
+        buyerEmail: 'en-linea@ik.test',
+        buyerName: 'En línea',
+        idempotencyKey,
+      });
+    return Object.assign(pagar, { cobrosAbiertos: () => banorte.createIntent.mock.calls.length });
+  }
 
-    await expect(
-      payments.createPaymentIntent({
-        orderId: propia.id,
-        buyerEmail: 'otra@ik.test',
-        buyerName: 'Otra',
-        idempotencyKey: idempotencyKey!,
-      })
-    ).rejects.toMatchObject({ status: 409 });
+  const pendiente = (id: string) =>
+    prisma.order.update({ where: { id }, data: { status: 'PENDING' } });
+
+  it('en el pago en línea, la llave de otra organización abre su propio cobro y no el ajeno', async () => {
+    const a = await seed();
+    const b = await seed();
+    const ajena = await vender(a, `pago-a-${RUN}`, 'CASH');
+    const propia = await vender(b, `pago-b-${RUN}`, 'CASH');
+    await pendiente(propia.id);
+    const cobroAjeno = await prisma.paymentIntent.findFirstOrThrow({
+      where: { orderId: ajena.id },
+    });
+    const pagar = pagos();
+
+    for (const llave of [cobroAjeno.idempotencyKey!, `pago-a-${RUN}`]) {
+      const mio = await pagar(propia.id, llave);
+      expect(mio).not.toHaveProperty('replayed');
+      const fila = await prisma.paymentIntent.findFirstOrThrow({
+        where: { externalId: mio.intentId },
+      });
+      expect(fila.orderId).toBe(propia.id);
+      // Repetirla devuelve el mismo cobro, no abre otro.
+      expect((await pagar(propia.id, llave)).intentId).toBe(mio.intentId);
+    }
+    expect(pagar.cobrosAbiertos()).toBe(2);
+  });
+
+  it('una llave puesta desde el pago en línea no bloquea la caja de otra organización', async () => {
+    const a = await seed();
+    const c = await seed();
+    const deA = await vender(a, `linea-a-${RUN}`, 'CASH');
+    await pendiente(deA.id);
+    const pagar = pagos();
+    await pagar(deA.id, `${c.org.id}:caja-c-${RUN}`);
+    expect(pagar.cobrosAbiertos()).toBe(1);
+
+    expect((await vender(c, `caja-c-${RUN}`, 'CASH')).status).toBe('COMPLETED');
+  });
+
+  it('pagar en línea con la misma llave con que se abrió la orden no abre un segundo cobro', async () => {
+    const a = await seed();
+    const orden = await vender(a, `misma-${RUN}`, 'CASH');
+    await pendiente(orden.id);
+
+    const pagar = pagos();
+    expect(await pagar(orden.id, `misma-${RUN}`)).toMatchObject({ replayed: true });
+    expect(pagar.cobrosAbiertos()).toBe(0);
+    expect(await prisma.paymentIntent.count({ where: { orderId: orden.id } })).toBe(1);
   });
 
   it('una venta guardada con la llave sin prefijo (anterior al cambio) se sigue reconociendo en la suya', async () => {
