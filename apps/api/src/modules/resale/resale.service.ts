@@ -18,7 +18,8 @@ import {
   maxPercentFromSettings,
 } from '../../common/resale-limits';
 import { WaitlistService } from '../waitlist/waitlist.service';
-import { currentHolderId } from '../ticket-transfer/ticket-transfer.service';
+import { sameEmail } from '../../common/email-match';
+import { accountEmail, currentHolderId, HOLDER_ORDER_SELECT } from '../../common/ticket-holder';
 import { ChargeRulesService } from '../../common/charges/charge-rules.service';
 import { resolveChargeRules } from '../../common/charges/compute-charges';
 import { resaleSellerFee } from '../../common/charges/resale-cap';
@@ -90,7 +91,7 @@ export class ResaleService {
     }
     const ticketInclude = {
       offer: true,
-      orderItem: { select: { order: { select: { userId: true } } } },
+      orderItem: { select: { order: { select: HOLDER_ORDER_SELECT } } },
       event: {
         include: {
           organization: { select: { resaleCommission: true, settings: true } },
@@ -110,13 +111,17 @@ export class ResaleService {
     if (!ticket) throw new NotFoundException('Boleto no encontrado');
     // Solo el titular actual publica: antes bastaba conocer el código de un boleto ajeno,
     // y quien ya lo había regalado lo seguía revendiendo (el dueño salía de la orden).
-    const ownerId = await currentHolderId(this.prisma, ticket.id, ticket.orderItem?.order?.userId);
-    const sameEmail =
+    const ownerId = await currentHolderId(
+      this.prisma,
+      ticket.id,
+      ticket.orderItem?.order,
+      ticket.buyerEmail
+    );
+    // Sin titular por cuenta (compra sin cuenta), vale el correo del portador solo si la cuenta lo tiene verificado.
+    const byEmail =
       !ownerId &&
-      !!data.sellerEmail &&
-      !!ticket.buyerEmail &&
-      ticket.buyerEmail.trim().toLowerCase() === data.sellerEmail.trim().toLowerCase();
-    if (ownerId !== data.sellerId && !sameEmail) {
+      sameEmail((await accountEmail(this.prisma, data.sellerId))?.verified, ticket.buyerEmail);
+    if (ownerId !== data.sellerId && !byEmail) {
       throw new ForbiddenException('Solo el dueño del boleto puede publicarlo en reventa');
     }
     if (ticket.event.nonTransferable) {
@@ -342,7 +347,7 @@ export class ResaleService {
         },
       });
 
-      // Create resale order for settlement tracking
+      // Orden propia del comprador: sin mover el boleto a ella, el titular seguía siendo quien vendió.
       const resaleOrder = await tx.order.create({
         data: {
           publicId: `RESALE-${Date.now().toString(36).toUpperCase()}`,
@@ -362,7 +367,21 @@ export class ResaleService {
           currency: offer.listing.currency,
           completedAt: new Date(),
           expiresAt: new Date(),
+          items: {
+            create: {
+              offerId: transferTicket.offerId,
+              quantity: 1,
+              unitPrice: offer.offerPrice,
+              unitFees: offer.listing.fee,
+              subtotal: offer.offerPrice.plus(offer.listing.fee),
+            },
+          },
         },
+        include: { items: true },
+      });
+      await tx.ticket.update({
+        where: { id: transferTicket.id },
+        data: { orderItemId: resaleOrder.items?.[0]?.id },
       });
 
       this.logger.log(

@@ -3,6 +3,7 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from './auth.service';
 import { EmailCodeLoginService } from './email-code-login.service';
+import { markEmailVerified } from './email-verification';
 import { invalidateUserAuthCache } from './jwt.strategy';
 
 /** Nombre, apellido y celular como los valida el alta (México, +52 y 10 dígitos). */
@@ -106,6 +107,8 @@ export class AccountProfileService {
       }
       const owner = await this.codeLogin.consumeCode(user.email, body.code);
       if (owner !== user.id) throw new BadRequestException('El código no es de esta cuenta.');
+      // El código llegó a su correo: queda probado antes de poner la contraseña.
+      await markEmailVerified(this.prisma, user.id);
     }
     const updated = await this.prisma.user.update({
       where: { id: user.id },

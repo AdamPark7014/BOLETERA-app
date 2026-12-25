@@ -619,8 +619,9 @@ export class PromoterPortalService {
               organizationId: event.organizationId,
               password: await bcrypt.hash(pass, 10),
               provider: 'email',
-              emailVerified: true,
-              emailVerifiedAt: new Date(),
+              // La contraseña se la queda quien lo da de alta: nadie probó el correo. Sin verificar no recibe nada
+              // por coincidencia (entra igual: es personal).
+              emailVerified: false,
             },
             select: { id: true },
           });

@@ -17,6 +17,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
 import { ticketTypeLabel } from '../../common/buyer-types';
 import { requireTicketQrSecret } from '../auth/jwt-secret';
+import { accountEmail, HOLDER_ORDER_SELECT, holderOf, isMine } from '../../common/ticket-holder';
+import { revokedKeysFor, signedWithRevokedKey } from './access.revoked-keys';
 import { doorNamesMatch } from './access.names';
 import { MANIFEST_KEY_ROLES, isEventDay, keysExpireAt } from './access.manifest-keys';
 import {
@@ -492,7 +494,7 @@ export class AccessService {
       where: { id: ticketId },
       include: {
         orderItem: {
-          select: { order: { select: { userId: true, buyerEmail: true } } },
+          select: { order: { select: HOLDER_ORDER_SELECT } },
         },
         event: { select: { organizationId: true } },
       },
@@ -500,16 +502,18 @@ export class AccessService {
     if (!ticket) throw new NotFoundException('Ticket not found');
 
     const order = ticket.orderItem?.order;
-    // El titular es quien tiene el boleto HOY (`ticket.buyerEmail`), no quien pagó la orden: al transferir o
-    // revender cambia el portador y la orden sigue siendo del comprador original. Con la regla vieja, quien ya lo
-    // había regalado seguía sacando un QR válido y quien lo recibió no podía. Misma regla que `ticketsHeldByRequester`.
-    const lower = (value?: string | null) => value?.trim().toLowerCase() || null;
-    const requesterEmail = lower(requester.email);
-    const holderEmail = lower(ticket.buyerEmail) ?? lower(order?.buyerEmail);
-    const stillWithBuyer = holderEmail === lower(order?.buyerEmail);
-    const isOwner =
-      (!!requesterEmail && holderEmail === requesterEmail) ||
-      (!!order?.userId && order.userId === requester.sub && stillWithBuyer);
+    // El titular es quien tiene el boleto HOY, no quien pagó la orden: al transferir o revender cambia. Misma regla
+    // que la cartera (`common/ticket-holder`); el correo solo vale verificado.
+    const [holder, account] = await Promise.all([
+      holderOf(this.prisma, ticket.id, order),
+      accountEmail(this.prisma, requester.sub),
+    ]);
+    const isOwner = isMine(
+      { userId: requester.sub, verified: account?.verified ?? null },
+      holder,
+      ticket.buyerEmail,
+      order?.buyerEmail
+    );
 
     if (!isOwner) {
       if (!QR_REISSUE_ROLES.has(requester.role ?? '')) {
@@ -649,6 +653,12 @@ export class AccessService {
       st: t.status === TicketStatus.USED ? 'U' : 'S',
       h: ticketManifestDigest(t.id, eventId, t.status, secret),
     }));
+    // Claves que ya no abren (boletos regalados o vendidos): la puerta sin red rechaza el QR de quien lo dio. No van
+    // en `signature`, como `k`.
+    const listed = entries.map((e, i) => {
+      const revoked = revokedKeysFor(e.id, eventId, secret, page[i].keyEpoch);
+      return revoked.length ? { ...e, rk: revoked } : e;
+    });
 
     if (keys.included) {
       await this.audit.log({
@@ -675,11 +685,11 @@ export class AccessService {
       // La época de la clave sale de la base (cambia al transferir el boleto): con otra
       // época el teléfono validaría un código que la puerta online rechaza.
       entries: keys.included
-        ? entries.map((e, i) => ({
+        ? listed.map((e, i) => ({
             ...e,
             k: deriveTicketKeyHex(e.id, eventId, secret, page[i].keyEpoch ?? 0),
           }))
-        : entries,
+        : listed,
       signature: signEventManifest(eventId, issuedAt, entries, secret),
       // Solo se anuncia cuando se pidieron las claves, para no cambiar la forma de siempre.
       ...(opts.withKeys ? { keys } : {}),
@@ -700,7 +710,14 @@ export class AccessService {
     channel: string;
     scannerOrganizationId?: string | null;
     scannerRole?: string;
-    scans: { ticketId: string; scannedAt?: string | Date; zoneId?: string; mode?: string }[];
+    scans: {
+      ticketId: string;
+      scannedAt?: string | Date;
+      zoneId?: string;
+      mode?: string;
+      /** Firma del QR leído sin red (`v2.…`). Los escáneres sin actualizar no la mandan. */
+      signature?: string;
+    }[];
   }) {
     const scans = params.scans;
     if (!Array.isArray(scans) || scans.length === 0) {
@@ -756,6 +773,14 @@ export class AccessService {
       if (!ticket) {
         await this.recordScan(ticketId, context, false, 'Ticket not found', scannedAt);
         rejected.push({ ticketId, reason: 'Ticket not found' });
+        continue;
+      }
+
+      // Un escáner con la lista vieja dejó pasar el QR de quien ya no tiene el boleto: queda anotado y NO quema el
+      // boleto de quien lo recibió.
+      if (await this.signedByFormerHolder(ticket, scan.signature, scannedAt)) {
+        await this.recordScan(ticketId, context, false, 'Transferred ticket (old QR)', scannedAt);
+        rejected.push({ ticketId, reason: 'TICKET_TRANSFERRED' });
         continue;
       }
 
@@ -1148,6 +1173,37 @@ export class AccessService {
     if (!value) return undefined;
     const date = value instanceof Date ? value : new Date(value);
     return Number.isNaN(date.getTime()) ? undefined : date;
+  }
+
+  /**
+   * ¿El QR leído sin red ya no era del titular a la hora del escaneo? Se descuentan los regalos y ventas POSTERIORES:
+   * quien entró antes de regalar el boleto sí entró, y esa entrada se anota.
+   */
+  private async signedByFormerHolder(
+    ticket: { id: string; eventId: string; keyEpoch?: number | null },
+    signature: unknown,
+    scannedAt: Date
+  ): Promise<boolean> {
+    const epoch = ticket.keyEpoch ?? 0;
+    if (!epoch || typeof signature !== 'string' || signature.length > 64) return false;
+    const signedBefore = (current: number) =>
+      signedWithRevokedKey(
+        ticket.id,
+        ticket.eventId,
+        signature,
+        revokedKeysFor(ticket.id, ticket.eventId, requireTicketQrSecret(), current),
+        scannedAt
+      );
+    if (!signedBefore(epoch)) return false;
+    const [transfers, resales] = await Promise.all([
+      this.prisma.ticketTransfer.count({
+        where: { ticketId: ticket.id, status: 'ACCEPTED', acceptedAt: { gt: scannedAt } },
+      }),
+      this.prisma.resaleListing.count({
+        where: { ticketId: ticket.id, soldAt: { gt: scannedAt } },
+      }),
+    ]);
+    return signedBefore(Math.max(0, epoch - transfers - resales));
   }
 
   private async recordScan(

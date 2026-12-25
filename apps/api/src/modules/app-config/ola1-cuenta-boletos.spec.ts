@@ -42,6 +42,13 @@ describe('Cambiar contraseña', () => {
         findUnique: jest.fn().mockResolvedValue(user),
         update: jest.fn().mockImplementation(({ data }) => ({ ...user, ...data })),
       },
+      // Crear la contraseña con el código prueba el correo (`markEmailVerified`).
+      session: { deleteMany: jest.fn() },
+      pushDevice: { deleteMany: jest.fn() },
+      order: { findMany: jest.fn().mockResolvedValue([]) },
+      userIdentity: { deleteMany: jest.fn() },
+      seasonPassPurchase: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+      $transaction: jest.fn(async (ops: unknown[]) => Promise.all(ops)),
     };
     const auth = { issueSession: jest.fn().mockResolvedValue({ accessToken: 'nuevo' }) };
     const code = { consumeCode: jest.fn().mockResolvedValue(consumed) };

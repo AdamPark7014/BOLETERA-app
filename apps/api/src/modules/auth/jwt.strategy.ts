@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit, Optional, UnauthorizedException } from '@nest
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { RedisService } from '../../common/redis.service';
+import { isExemptFromCode } from '../../common/review-accounts';
 import { PrismaService } from '../prisma/prisma.service';
 import { requireJwtSecret } from './jwt-secret';
 
@@ -43,6 +44,8 @@ export interface JwtPayload {
   purpose?: string;
   /** Emisión del token, en segundos epoch (lo pone jsonwebtoken). */
   iat?: number;
+  /** Emisión en milisegundos (los tokens de antes del 25-12-2026 no la traen). */
+  iatms?: number;
   exp?: number;
 }
 
@@ -62,6 +65,24 @@ interface AuthSnapshot {
   role: string;
   organizationId: string | null;
   updatedAt: Date;
+  email?: string;
+  emailVerifiedAt?: Date | null;
+}
+
+/**
+ * ¿La sesión es de antes de que la dueña probara el correo de esta cuenta de cliente? Entonces puede ser de quien lo
+ * registró sin serlo. Se mira al milisegundo: la holgura de un minuto de `updatedAt` le dejaba la suya.
+ * El personal y las cuentas de revisión de tienda nunca se cierran por esto.
+ */
+export function predatesVerification(
+  payload: { iat?: number; iatms?: number },
+  user: { role: string; email?: string | null; emailVerifiedAt?: Date | null }
+): boolean {
+  if (!user.emailVerifiedAt || isExemptFromCode(user)) return false;
+  const since = user.emailVerifiedAt.getTime();
+  if (payload.iatms) return payload.iatms < since;
+  // Token sin milisegundos: solo se descarta si todo su segundo es anterior.
+  return !!payload.iat && (payload.iat + 1) * 1000 <= since;
 }
 
 const DEFAULT_TTL_MS = 30_000;
@@ -183,6 +204,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) implements OnModuleI
       throw new UnauthorizedException('Session superseded by an account change — sign in again');
     }
 
+    if (predatesVerification(payload, snapshot)) {
+      throw new UnauthorizedException('Session superseded by an account change — sign in again');
+    }
+
     // CONTRATO: {sub, email, role, organizationId} se mantiene intacto para los
     // ~29 controllers que ya lo consumen; el resto son campos AÑADIDOS.
     // `role` y `organizationId` ya NO vienen del token: son los de la base.
@@ -205,7 +230,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) implements OnModuleI
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      select: { role: true, organizationId: true, active: true, updatedAt: true },
+      select: {
+        role: true,
+        organizationId: true,
+        active: true,
+        updatedAt: true,
+        email: true,
+        emailVerifiedAt: true,
+      },
     });
 
     // Cacheamos también el negativo: si la cuenta no existe o está desactivada
@@ -216,6 +248,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) implements OnModuleI
             role: user.role,
             organizationId: user.organizationId,
             updatedAt: user.updatedAt,
+            email: user.email,
+            emailVerifiedAt: user.emailVerifiedAt,
           }
         : null;
 

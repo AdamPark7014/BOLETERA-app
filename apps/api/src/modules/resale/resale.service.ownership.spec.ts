@@ -32,6 +32,13 @@ describe('ResaleService · dueño del boleto y del anuncio', () => {
       order: { create: jest.fn().mockResolvedValue({ id: 'o1' }) },
     };
     const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          email: 'duena@ejemplo.mx',
+          emailVerified: true,
+          role: 'CUSTOMER',
+        }),
+      },
       ticket: {
         findUnique: jest.fn().mockResolvedValue(ticket),
         findFirst: jest.fn().mockResolvedValue(ticket),
@@ -94,7 +101,20 @@ describe('ResaleService · dueño del boleto y del anuncio', () => {
         sellerEmail: 'duena@ejemplo.mx',
       })
     ).rejects.toBeInstanceOf(ForbiddenException);
-    // Compra de invitada (sin cuenta en la orden): publica quien tenga ese correo.
+    // Compra de invitada (sin cuenta en la orden): con el correo sin verificar no basta.
+    prisma.ticket.findUnique.mockResolvedValueOnce({
+      ...ticket,
+      orderItem: { order: { userId: null } },
+    });
+    prisma.user.findUnique.mockResolvedValueOnce({
+      email: 'duena@ejemplo.mx',
+      emailVerified: false,
+      role: 'CUSTOMER',
+    });
+    await expect(
+      service.createListing({ ticketId: 't1', askingPrice: 500, sellerId: 'u-invitada' })
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    // Verificado, publica quien tenga ese correo.
     prisma.ticket.findUnique.mockResolvedValueOnce({
       ...ticket,
       orderItem: { order: { userId: null } },

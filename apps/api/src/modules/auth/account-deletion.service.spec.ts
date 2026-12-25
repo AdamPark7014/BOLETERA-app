@@ -22,6 +22,7 @@ type UserRow = {
   provider: string | null;
   providerId: string | null;
   active: boolean;
+  emailVerified: boolean;
   identities: { provider: string; subject: string }[];
 };
 
@@ -77,6 +78,7 @@ describe('AccountDeletionService', () => {
       provider: 'email',
       providerId: null,
       active: true,
+      emailVerified: true,
       identities: [],
       ...user,
     };
@@ -638,6 +640,27 @@ describe('AccountDeletionService', () => {
   describe('anonimización completa', () => {
     const original = { equals: 'Ana.Perez@example.com', mode: 'insensitive' };
     const anon = deletedEmailFor('user-1');
+
+    it('sin el correo verificado solo toca lo que es de la cuenta, nunca por coincidencia', async () => {
+      const { service, tx } = build({ emailVerified: false });
+      await service.deleteAccount('user-1', { password: 'clave-segura-1' }, NOW);
+
+      const byEmail = JSON.stringify([
+        tx.order.updateMany.mock.calls,
+        tx.resaleOffer.updateMany.mock.calls,
+        tx.seasonPassPurchase.updateMany.mock.calls,
+        tx.membershipCheckout.updateMany.mock.calls,
+        tx.ticketTransfer.updateMany.mock.calls[0]?.[0]?.where,
+        tx.orgInvitation.deleteMany.mock.calls,
+      ]);
+      expect(byEmail).not.toContain('Ana.Perez@example.com');
+      expect(tx.ticket.findMany.mock.calls[0][0].where.OR).toEqual([
+        { buyerEmail: original, orderItem: { order: { userId: 'user-1' } } },
+        { buyerEmail: original, transfers: { some: { toUserId: 'user-1', status: 'ACCEPTED' } } },
+        { buyerEmail: null, orderItem: { order: { userId: 'user-1' } } },
+      ]);
+      expect(tx.waitlistEntry.deleteMany).not.toHaveBeenCalled();
+    });
 
     it('reventa: compras (correo y nombre), ofertas, y la CLABE ya cobrada del vendedor', async () => {
       const { service, tx } = build();

@@ -11,7 +11,14 @@ it('un boleto transferido va marcado, sin código y sin decir de quién es', asy
   const service = Object.create(OrdersService.prototype) as OrdersService;
   Object.assign(service, {
     prisma: {
-      user: { findUnique: jest.fn(async () => ({ email: 'a@x.test' })) },
+      user: {
+        findUnique: jest.fn(async () => ({
+          email: 'a@x.test',
+          emailVerified: true,
+          role: 'CUSTOMER',
+        })),
+      },
+      ticketTransfer: { findMany: jest.fn(async () => []) },
       order: {
         findMany: jest.fn(async () => [
           {
@@ -33,6 +40,7 @@ it('un boleto transferido va marcado, sin código y sin decir de quién es', asy
     },
   });
   const [order] = (await service.listForUser('u1')) as any[];
+  // La orden de prueba no tiene cuenta: es suya por el correo, ya verificado.
   const [uno, dos, tres] = order.items[0].tickets;
   expect([uno.code, dos.code]).toEqual(['C-1', 'C-2']);
   expect(tres).toMatchObject({ code: null, transferred: true });

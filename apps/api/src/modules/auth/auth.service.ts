@@ -3,6 +3,7 @@ import {
   Injectable,
   UnauthorizedException,
   BadRequestException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import { UserRole } from '@prisma/client';
@@ -13,6 +14,10 @@ import { NotificationService } from '../notification/notification.service';
 import { InvitationsService } from './invitations.service';
 import { invalidateUserAuthCache } from './jwt.strategy';
 import { PermissionsService } from './permissions.service';
+import { claimHeldPurchases, markEmailVerified } from './email-verification';
+import { emailEquals, isGuestHoldingEmail } from '../../common/email-match';
+import { isExemptFromCode } from '../../common/review-accounts';
+import { emailNotVerifiedBody } from '../../common/ticket-holder';
 import { isDevRuntime } from '../../common/runtime';
 
 /**
@@ -44,7 +49,11 @@ export function validateRegistration(data: {
   const firstName = String(data.firstName ?? '').trim();
   const lastName = String(data.lastName ?? '').trim();
   const password = String(data.password ?? '');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 255) {
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ||
+    email.length > 255 ||
+    isGuestHoldingEmail(email)
+  ) {
     throw new BadRequestException('Escribe un correo válido.');
   }
   if (!firstName || !lastName || firstName.length > 80 || lastName.length > 80) {
@@ -85,7 +94,11 @@ export function validatePasswordlessRegistration(data: {
   const email = String(data.email ?? '')
     .trim()
     .toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 255) {
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ||
+    email.length > 255 ||
+    isGuestHoldingEmail(email)
+  ) {
     throw new BadRequestException('Escribe un correo válido.');
   }
   const full = String(data.fullName ?? [data.firstName, data.lastName].filter(Boolean).join(' '))
@@ -129,9 +142,22 @@ export class AuthService {
     private permissions: PermissionsService
   ) {}
 
+  /** Sella el último acceso sin mover `updatedAt`, y sin regresarlo si la cuenta cambió mientras se entraba. */
+  private async stampLogin(user: { id: string; updatedAt: Date }) {
+    try {
+      await this.prisma.user.update({
+        where: { id: user.id, updatedAt: user.updatedAt },
+        data: { lastLogin: new Date(), updatedAt: user.updatedAt },
+      });
+    } catch (error) {
+      // P2025: la cuenta cambió entretanto; no se sella.
+      if ((error as { code?: string })?.code !== 'P2025') throw error;
+    }
+  }
+
   async validateUser(email: string, password: string) {
     const user = await this.prisma.user.findFirst({
-      where: { email: { equals: String(email ?? '').trim(), mode: 'insensitive' } },
+      where: { email: emailEquals(email) },
       orderBy: { createdAt: 'asc' },
     });
     if (!user?.password || !user.active) throw new UnauthorizedException('Invalid credentials');
@@ -141,6 +167,9 @@ export class AuthService {
   }
 
   async login(email: string, password: string) {
+    // La sesión queda fechada desde que se leyó la cuenta: si el correo se verifica mientras se compara la
+    // contraseña, esa sesión ya no vale (`predatesVerification`).
+    const issuedAt = Date.now();
     const user = await this.validateUser(email, password);
     // JwtStrategy invalida los tokens emitidos antes del último `updatedAt` de
     // User (F2-07: cambio de rol, baja, reset). Sellar `lastLogin` NO es un
@@ -148,11 +177,8 @@ export class AuthService {
     // un valor dado en @updatedAt). Sin esto, entrar en otro dispositivo o
     // pestaña revocaba todas las demás sesiones del mismo usuario.
     // El sello sigue antes de firmar por si algún día deja de preservarse.
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { lastLogin: new Date(), updatedAt: user.updatedAt },
-    });
-    return this.issueSession(user);
+    await this.stampLogin(user);
+    return this.issueSession(user, { issuedAt });
   }
 
   /**
@@ -160,32 +186,39 @@ export class AuthService {
    * exacta que devuelve `login`. Lo comparten el inicio de sesión normal y los de
    * Google y Apple (`SocialAuthService`) para que las apps lean una sola respuesta.
    */
-  async issueSession(user: {
-    id: string;
-    email: string;
-    firstName: string;
-    lastName: string;
-    role: UserRole;
-    organizationId: string | null;
-  }) {
+  async issueSession(
+    user: {
+      id: string;
+      email: string;
+      firstName: string;
+      lastName: string;
+      role: UserRole;
+      organizationId: string | null;
+      emailVerified?: boolean;
+    },
+    options: { issuedAt?: number } = {}
+  ) {
     const org = user.organizationId
       ? await this.prisma.organization.findUnique({
           where: { id: user.organizationId },
           select: { name: true },
         })
       : null;
+    // `iatms`: emisión con milisegundos, para cerrar las sesiones anteriores a que la dueña del correo lo probara.
+    const iatms = options.issuedAt ?? Date.now();
     const payload = {
       sub: user.id,
       email: user.email,
       role: user.role,
       organizationId: user.organizationId,
+      iatms,
     };
     const accessToken = this.jwt.sign(payload);
     // Renovar sin volver a entrar (Adam, 20-12-2026: un turno largo caía en «entra de
     // nuevo» a las 2 h). Token aparte, de propósito único: JwtStrategy lo rechaza como
     // acceso y `auth/refresh` lo cambia una sola vez por un par nuevo.
     const refreshToken = this.jwt.sign(
-      { sub: user.id, purpose: REFRESH_TOKEN_PURPOSE, jti: randomBytes(16).toString('hex') },
+      { sub: user.id, purpose: REFRESH_TOKEN_PURPOSE, jti: randomBytes(16).toString('hex'), iatms },
       { expiresIn: refreshTokenTtl() }
     );
     return {
@@ -199,6 +232,7 @@ export class AuthService {
         role: user.role,
         organizationId: user.organizationId,
         organizationName: org?.name ?? null,
+        emailVerified: !!user.emailVerified,
       },
     };
   }
@@ -215,7 +249,7 @@ export class AuthService {
   }) {
     const input = validateRegistration(data);
     const exists = await this.prisma.user.findFirst({
-      where: { email: { equals: input.email, mode: 'insensitive' } },
+      where: { email: emailEquals(input.email) },
       select: { id: true },
     });
     if (exists) throw new ConflictException('Ese correo ya tiene cuenta. Entra con tu contraseña.');
@@ -243,7 +277,7 @@ export class AuthService {
   async registerPasswordless(data: Parameters<typeof validatePasswordlessRegistration>[0]) {
     const input = validatePasswordlessRegistration(data);
     const exists = await this.prisma.user.findFirst({
-      where: { email: { equals: input.email, mode: 'insensitive' } },
+      where: { email: emailEquals(input.email) },
       select: { id: true },
     });
     if (!exists) {
@@ -301,6 +335,8 @@ export class AuthService {
     const { organization, ...rest } = user;
     return {
       ...rest,
+      // La tienda avisa «confirma tu correo»; el personal y las cuentas de revisión no lo necesitan.
+      emailVerificationRequired: !rest.emailVerified && !isExemptFromCode(rest),
       organizationName: organization?.name ?? null,
       permissions: Array.from(permissionKeys).sort(),
     };
@@ -366,8 +402,15 @@ export class AuthService {
         ? await this.exchangeGoogle(code, redirectUri)
         : await this.exchangeMicrosoft(code, redirectUri);
 
+    // Google solo cuenta como prueba del correo si él mismo lo afirma.
+    if (provider === 'google' && !profile.emailVerified) {
+      throw new ForbiddenException(
+        emailNotVerifiedBody('Google no confirma ese correo. Entra con un código al correo.')
+      );
+    }
+
     let user = await this.prisma.user.findFirst({
-      where: { email: { equals: profile.email.trim(), mode: 'insensitive' } },
+      where: { email: emailEquals(profile.email) },
       orderBy: { createdAt: 'asc' },
     });
     if (!user) {
@@ -381,21 +424,34 @@ export class AuthService {
           organizationId: null,
           provider,
           providerId: profile.sub,
-          emailVerified: true,
-          emailVerifiedAt: new Date(),
+          // Microsoft no prueba el correo: el atributo `mail` lo escribe quien administra el directorio.
+          emailVerified: profile.emailVerified,
+          emailVerifiedAt: profile.emailVerified ? new Date() : null,
           active: true,
         },
       });
+      if (profile.emailVerified) await claimHeldPurchases(this.prisma, user.id, user.email);
     } else {
       // Una cuenta dada de baja no vuelve por la puerta del SSO.
       if (!user.active) throw new UnauthorizedException('Account is no longer active');
+      if (profile.emailVerified) {
+        await markEmailVerified(this.prisma, user.id);
+        user = await this.prisma.user.findUnique({ where: { id: user.id } });
+      } else if (
+        // Microsoft escribe el correo en su directorio: a una compradora solo la abre si ya estaba ligada a ese
+        // mismo usuario de Microsoft. El personal es del directorio de la organización.
+        user.role === UserRole.CUSTOMER &&
+        !(user.provider === provider && user.providerId === profile.sub)
+      ) {
+        throw new ForbiddenException(
+          emailNotVerifiedBody('Para proteger tus compras, entra con un código al correo.')
+        );
+      }
       user = await this.prisma.user.update({
         where: { id: user.id },
         data: {
           provider,
           providerId: profile.sub,
-          emailVerified: true,
-          emailVerifiedAt: user.emailVerifiedAt ?? new Date(),
           lastLogin: new Date(),
           // Vincular el proveedor y sellar el acceso no revoca las otras
           // sesiones (ver `login`); una elevación por invitación sí lo hace.
@@ -406,13 +462,16 @@ export class AuthService {
 
     // Única elevación de rol admitida. Sin invitación viva, el usuario se queda
     // exactamente con el rol que ya tuviera en la base.
-    user = await this.invitations.applyPendingInvitation(user);
+    user = await this.invitations.applyPendingInvitation(user, {
+      emailProven: provider === 'microsoft' && user.email.toLowerCase() === profile.email,
+    });
 
     const payload = {
       sub: user.id,
       email: user.email,
       role: user.role,
       organizationId: user.organizationId,
+      iatms: Date.now(),
     };
     return {
       accessToken: this.jwt.sign(payload),
@@ -450,12 +509,14 @@ export class AuthService {
     const p = (await profileRes.json()) as {
       sub: string;
       email: string;
+      email_verified?: boolean | string;
       given_name?: string;
       family_name?: string;
     };
     return {
       sub: p.sub,
       email: p.email.toLowerCase(),
+      emailVerified: p.email_verified === true || p.email_verified === 'true',
       firstName: p.given_name ?? 'Google',
       lastName: p.family_name ?? 'User',
     };
@@ -496,6 +557,7 @@ export class AuthService {
     return {
       sub: p.id,
       email,
+      emailVerified: false,
       firstName: p.givenName ?? 'Microsoft',
       lastName: p.surname ?? 'User',
     };
@@ -503,11 +565,17 @@ export class AuthService {
 
   async forgotPassword(email: string) {
     const user = await this.prisma.user.findFirst({
-      where: { email: { equals: String(email ?? '').trim(), mode: 'insensitive' } },
+      where: { email: emailEquals(email) },
       orderBy: { createdAt: 'asc' },
     });
-    // Always return ok to avoid email enumeration
-    if (!user?.password) {
+    // Always return ok to avoid email enumeration. Un comprador sin contraseña también recibe el enlace: es como la
+    // recupera quien la perdió al confirmar su correo, y el enlace prueba lo mismo que el código.
+    if (
+      !user ||
+      user.active === false ||
+      isGuestHoldingEmail(user.email) ||
+      (!user.password && user.role !== UserRole.CUSTOMER)
+    ) {
       return { ok: true, message: 'Si el correo existe, enviamos instrucciones.' };
     }
 
@@ -547,7 +615,7 @@ export class AuthService {
     const hash = createHash('sha256').update(token).digest('hex');
     const user = await this.prisma.user.findFirst({
       where: {
-        email: { equals: String(email ?? '').trim(), mode: 'insensitive' },
+        email: emailEquals(email),
         passwordResetToken: hash,
         passwordResetAt: { gt: new Date() },
       },
@@ -563,6 +631,8 @@ export class AuthService {
         passwordResetAt: null,
       },
     });
+    // El enlace llegó a ese correo: queda probado, con la contraseña que acaba de poner.
+    await markEmailVerified(this.prisma, user.id, { keepPassword: true });
 
     return { ok: true, message: 'Contraseña actualizada. Ya puedes iniciar sesión.' };
   }

@@ -4,9 +4,18 @@ process.env.TICKET_QR_SECRET ??= 'solo-para-pruebas-secreto-de-qr-0123456789';
 
 /** El QR es de quien tiene el boleto hoy, no de quien pagó la orden. */
 describe('AccessService · QR de un boleto que cambió de manos', () => {
-  const build = (buyerEmail: string | null) =>
+  const emails: Record<string, string> = { compra: 'compra@x.test', recibe: 'recibe@x.test' };
+  const build = (buyerEmail: string | null, emailVerified = true) =>
     new AccessService(
       {
+        user: {
+          findUnique: jest.fn(async ({ where }: { where: { id: string } }) => ({
+            email: emails[where.id],
+            emailVerified,
+            role: 'CUSTOMER',
+          })),
+        },
+        ticketTransfer: { findFirst: jest.fn(async () => null) },
         ticket: {
           findUnique: jest.fn(async () => ({
             id: 't1',
@@ -34,6 +43,11 @@ describe('AccessService · QR de un boleto que cambió de manos', () => {
   it.each([null, 'compra@x.test'])('sin transferir (portador %s): solo el comprador', async (p) => {
     const service = build(p);
     await expect(service.getQrForTicket('t1', compra)).resolves.toBeTruthy();
+    await expect(service.getQrForTicket('t1', recibe)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('el correo del portador sin verificar no abre el QR', async () => {
+    const service = build('recibe@x.test', false);
     await expect(service.getQrForTicket('t1', recibe)).rejects.toMatchObject({ status: 403 });
   });
 

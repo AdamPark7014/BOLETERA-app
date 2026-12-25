@@ -10,8 +10,11 @@ import {
 import { Prisma, UserRole, type User } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { AuditService } from '../../common/audit.service';
+import { emailEquals } from '../../common/email-match';
+import { isReviewAccount } from '../../common/review-accounts';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from './auth.service';
+import { claimHeldPurchases } from './email-verification';
 import { InvitationsService } from './invitations.service';
 import { invalidateUserAuthCache } from './jwt.strategy';
 import { SocialProofService } from './social-proof.service';
@@ -266,7 +269,7 @@ export class SocialAuthService {
     // 2. Una cuenta con ese correo. `User.email` es único solo con esas mayúsculas: se
     // piden dos para detectar duplicados que solo difieren en mayúsculas y no ligar a ciegas.
     const matches = await this.prisma.user.findMany({
-      where: { email: { equals: claims.email, mode: 'insensitive' } },
+      where: { email: emailEquals(claims.email) },
       include: { identities: { where: { provider }, select: { id: true } } },
       take: 2,
     });
@@ -299,6 +302,8 @@ export class SocialAuthService {
         identities: { create: { provider, subject, email: claims.email } },
       },
     });
+    // Lo que compró como invitada o le vendieron en caja antes de tener cuenta.
+    await claimHeldPurchases(this.prisma, created.id, created.email);
     return { user: created, created: true, linked: false, reset: false };
   }
 
@@ -322,9 +327,12 @@ export class SocialAuthService {
       });
     }
 
+    // Sin el correo verificado, lo que haya ligado la cuenta no prueba nada (ver b).
+    const unproven = !existing.emailVerified && !isReviewAccount(existing.email);
+
     // Si esa cuenta ya tiene OTRO Google/Apple ligado, un `sub` distinto con el mismo
     // correo puede ser una cuenta reasignada: no se liga a ciegas.
-    if (existing.identities.length > 0) {
+    if (!unproven && existing.identities.length > 0) {
       throw new ConflictException({
         statusCode: 409,
         code: 'IDENTITY_CONFLICT',
@@ -339,9 +347,11 @@ export class SocialAuthService {
     // b. Correo sin verificar = alguien pudo registrarlo con su propia contraseña antes que
     // la dueña real. Esa persona NO conserva ningún acceso: sin contraseña, sin 2FA ni CLABE
     // que ella haya puesto, sin sesiones; `updatedAt` se mueve y con eso caducan sus tokens.
-    if (!existing.emailVerified) {
-      const [, linked] = await this.prisma.$transaction([
+    if (unproven) {
+      const [, , , linked] = await this.prisma.$transaction([
         this.prisma.session.deleteMany({ where: { userId: existing.id } }),
+        this.prisma.pushDevice.deleteMany({ where: { userId: existing.id } }),
+        this.prisma.userIdentity.deleteMany({ where: { userId: existing.id } }),
         this.prisma.user.update({
           where: { id: existing.id },
           data: {
@@ -359,12 +369,14 @@ export class SocialAuthService {
           },
         }),
       ]);
+      await claimHeldPurchases(this.prisma, existing.id, existing.email);
       return { user: { ...base, ...linked }, created: false, linked: true, reset: true };
     }
 
     const linked = await this.prisma.user.update({
       where: { id: existing.id },
       data: {
+        emailVerified: true,
         emailVerifiedAt: existing.emailVerifiedAt ?? now,
         lastLogin: now,
         // Ligar una identidad no revoca las demás sesiones (ver AuthService.login).

@@ -3,9 +3,16 @@ import { JwtService } from '@nestjs/jwt';
 import { RedisService } from '../../common/redis.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService, REFRESH_TOKEN_PURPOSE } from './auth.service';
-import { TOKEN_ISSUANCE_SKEW_SECONDS } from './jwt.strategy';
+import { predatesVerification, TOKEN_ISSUANCE_SKEW_SECONDS } from './jwt.strategy';
 
-type RefreshPayload = { sub?: string; purpose?: string; jti?: string; iat?: number; exp?: number };
+type RefreshPayload = {
+  sub?: string;
+  purpose?: string;
+  jti?: string;
+  iat?: number;
+  iatms?: number;
+  exp?: number;
+};
 
 const EXPIRED = 'Tu sesión venció. Vuelve a entrar.';
 
@@ -41,6 +48,7 @@ export class SessionRefreshService {
       throw new UnauthorizedException(EXPIRED);
     }
 
+    const issuedAt = Date.now();
     const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
     if (!user?.active) throw new UnauthorizedException(EXPIRED);
     if (
@@ -50,10 +58,12 @@ export class SessionRefreshService {
       throw new UnauthorizedException(EXPIRED);
     }
 
+    if (predatesVerification(payload, user)) throw new UnauthorizedException(EXPIRED);
+
     const ttl = Math.max(60, (payload.exp ?? 0) - Math.floor(Date.now() / 1000));
     const burned = await this.redis.acquireLock(`auth:refresh:used:${payload.jti}`, '1', ttl);
     if (burned === 'TAKEN') throw new UnauthorizedException(EXPIRED);
 
-    return this.auth.issueSession(user);
+    return this.auth.issueSession(user, { issuedAt });
   }
 }

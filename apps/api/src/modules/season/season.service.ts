@@ -9,6 +9,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
 import { isSample, sampleRefusal } from '../../common/sample-event';
 
+import { hasUnprovenAccess } from '../auth/email-verification';
+
 @Injectable()
 export class SeasonService {
   constructor(
@@ -250,14 +252,15 @@ export class SeasonService {
         data: { soldQuantity: { increment: sale.quantity } },
       });
       if (taken.count !== 1) throw new ConflictException('Ya no quedan abonos suficientes');
+      // A una cuenta que registró el correo sin probarlo no se le cuelga: lo recoge su dueña al confirmarlo.
       const buyer = await tx.user.findUnique({
         where: { email: sale.buyerEmail },
-        select: { id: true },
+        select: { id: true, emailVerified: true, password: true, provider: true, providerId: true },
       });
       return tx.seasonPassPurchase.create({
         data: {
           seasonPassId,
-          userId: buyer?.id ?? null,
+          userId: buyer && !hasUnprovenAccess(buyer) ? buyer.id : null,
           buyerEmail: sale.buyerEmail,
           buyerName: sale.buyerName,
           quantity: sale.quantity,

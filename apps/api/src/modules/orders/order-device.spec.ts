@@ -138,7 +138,7 @@ describe('OrdersService.assertTicketAccess', () => {
   }
 
   it('con cuenta basta la sesión', async () => {
-    await expect(svc('account').assertTicketAccess(order, {})).resolves.toBeUndefined();
+    await expect(svc('account').assertTicketAccess(order, {})).resolves.toBe('account');
   });
 
   it('con solo el enlace pide el teléfono confirmado', async () => {
@@ -153,6 +153,6 @@ describe('OrdersService.assertTicketAccess', () => {
     const { deviceToken } = issueDeviceToken('ord-1');
     await expect(
       svc('link').assertTicketAccess(order, { accessToken: 't', deviceToken })
-    ).resolves.toBeUndefined();
+    ).resolves.toBe('link');
   });
 });

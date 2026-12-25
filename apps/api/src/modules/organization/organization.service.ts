@@ -9,6 +9,7 @@ import { UserRole } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
+import { emailEquals } from '../../common/email-match';
 import {
   assertCanGrant,
   assertCanModifyMember,
@@ -146,7 +147,7 @@ export class OrganizationService {
       .trim()
       .toLowerCase();
     const exists = await this.prisma.user.findFirst({
-      where: { email: { equals: email, mode: 'insensitive' } },
+      where: { email: emailEquals(email) },
       select: { id: true },
     });
     if (exists) throw new ConflictException('Email already registered');

@@ -6,11 +6,13 @@ import {
 } from '@nestjs/common';
 import { createHash, randomInt, timingSafeEqual } from 'crypto';
 import { RedisService } from '../../common/redis.service';
+import { emailEquals, isGuestHoldingEmail } from '../../common/email-match';
 import { renderEmailDocument } from '../notification/email-layout';
 import { loginCodeEmail } from '../notification/email-templates';
 import { MailService } from '../notification/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthService } from './auth.service';
+import { markEmailVerified } from './email-verification';
 
 /** Vence en 10 minutos, 5 intentos por código. */
 export const LOGIN_CODE_TTL_S = 10 * 60;
@@ -87,8 +89,10 @@ export class EmailCodeLoginService {
     if (sent === null) this.requireRedis(true);
     if ((sent ?? 0) > LOGIN_CODE_HOURLY_LIMIT) return LOGIN_CODE_SENT;
 
+    // Las cuentas que apartan compras de invitado no son de nadie: no reciben códigos.
+    if (isGuestHoldingEmail(email)) return LOGIN_CODE_SENT;
     const user = await this.prisma.user.findFirst({
-      where: { email: { equals: email, mode: 'insensitive' } },
+      where: { email: emailEquals(email) },
       orderBy: { createdAt: 'asc' },
       select: { id: true, email: true, firstName: true, active: true },
     });
@@ -123,18 +127,16 @@ export class EmailCodeLoginService {
 
   async verifyCode(rawEmail: unknown, rawCode: unknown) {
     const userId = await this.consumeCode(rawEmail, rawCode);
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user?.active)
+    const found = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!found?.active)
       throw new BadRequestException('El código venció o ya se usó. Pide uno nuevo.');
-    // El código prueba que el correo es suyo. `updatedAt` se conserva: entrar no es
-    // un cambio de cuenta y no debe cerrar las otras sesiones (ver AuthService.login).
+    // El código prueba que el correo es suyo. La primera vez se cierra lo que hubiera puesto otra persona
+    // (ver `markEmailVerified`); ya verificada, entrar no cierra las otras sesiones.
+    await markEmailVerified(this.prisma, userId);
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
     await this.prisma.user.update({
       where: { id: user.id },
-      data: {
-        lastLogin: new Date(),
-        ...(user.emailVerified ? {} : { emailVerified: true, emailVerifiedAt: new Date() }),
-        updatedAt: user.updatedAt,
-      },
+      data: { lastLogin: new Date(), updatedAt: user.updatedAt },
     });
     return this.auth.issueSession(user);
   }

@@ -7,6 +7,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { hasUnprovenAccess } from '../auth/email-verification';
 import {
   activeCount,
   addMonths,
@@ -388,8 +389,17 @@ export class MembershipsService {
     });
     if (!plan) throw new NotFoundException('Plan no encontrado');
     if (!plan.active) throw new ConflictException('El plan está inactivo');
-    const user = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+      select: { id: true, emailVerified: true, password: true, provider: true, providerId: true },
+    });
     if (!user) throw new NotFoundException('No hay una cuenta con ese correo');
+    // La membresía es de la persona: a quien registró un correo sin probarlo no se le da.
+    if (hasUnprovenAccess(user)) {
+      throw new ConflictException(
+        'Esa cuenta todavía no confirma su correo. Que entre una vez con un código al correo y vuelve a intentarlo.'
+      );
+    }
     if (plan.maxMembers != null) {
       const own = (
         await this.prisma.membership.findMany({ where: { planId }, include: { periods: true } })

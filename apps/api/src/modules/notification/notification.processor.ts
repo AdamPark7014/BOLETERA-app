@@ -42,6 +42,7 @@ import {
   refundPolicy,
   refundStatusCopy,
 } from './refund-policy';
+import { givenAway, holdersOf } from '../../common/ticket-holder';
 import { TicketPdfService } from './ticket-pdf.service';
 
 // `COMPENSATION_NOTE_PREFIX` se importa de `./refund-policy`: el correo y la
@@ -264,13 +265,23 @@ export class NotificationProcessor {
   }
 
   private async loadOrder(orderId: string) {
-    return this.prisma.order.findUnique({
+    const order = await this.prisma.order.findUnique({
       where: { id: orderId },
       include: {
         items: { include: { tickets: true, offer: true } },
         event: { include: { venue: true } },
       },
     });
+    if (!order) return null;
+    // Un boleto regalado ya no es de quien compró: su código nuevo no sale en sus correos ni en su PDF.
+    const holders = await holdersOf(
+      this.prisma,
+      (order.items ?? []).flatMap((item) => (item.tickets ?? []).map((t) => ({ id: t.id, order })))
+    );
+    const gone = new Set(
+      [...holders].filter(([, holder]) => givenAway(holder, order)).map(([id]) => id)
+    );
+    return { ...order, gone };
   }
 
   private eventContext(
@@ -297,14 +308,16 @@ export class NotificationProcessor {
     accessToken?: string | null
   ): OrderEmailContext {
     const tickets = (order?.items ?? []).flatMap((item) =>
-      (item.tickets ?? []).map((t) => ({
-        code: t.code,
-        section: t.section,
-        row: t.row,
-        seatNumber: t.seatNumber,
-        // «Platea · Niño»: el tipo de comprador va impreso para que la puerta lo vea.
-        offerName: ticketTypeLabel(item.offer?.name, item.buyerTypeName),
-      }))
+      (item.tickets ?? [])
+        .filter((t) => !order.gone.has(t.id))
+        .map((t) => ({
+          code: t.code,
+          section: t.section,
+          row: t.row,
+          seatNumber: t.seatNumber,
+          // «Platea · Niño»: el tipo de comprador va impreso para que la puerta lo vea.
+          offerName: ticketTypeLabel(item.offer?.name, item.buyerTypeName),
+        }))
     );
     return {
       publicId: order.publicId,
@@ -385,16 +398,21 @@ export class NotificationProcessor {
 
     const ctx = this.orderContext(order, payload.accessToken);
     const tickets = (order.items ?? []).flatMap((item) =>
-      (item.tickets ?? []).map((t) => ({
-        id: t.id,
-        code: t.code,
-        section: t.section,
-        row: t.row,
-        seatNumber: t.seatNumber,
-        // «Platea · Niño»: el tipo de comprador va impreso para que la puerta lo vea.
-        offerName: ticketTypeLabel(item.offer?.name, item.buyerTypeName),
-      }))
+      (item.tickets ?? [])
+        .filter((t) => !order.gone.has(t.id))
+        .map((t) => ({
+          id: t.id,
+          code: t.code,
+          section: t.section,
+          row: t.row,
+          seatNumber: t.seatNumber,
+          // «Platea · Niño»: el tipo de comprador va impreso para que la puerta lo vea.
+          offerName: ticketTypeLabel(item.offer?.name, item.buyerTypeName),
+        }))
     );
+
+    // Los regaló todos: no hay nada que imprimir.
+    if (!tickets.length && order.gone.size) return;
 
     await this.sendOnce(`ticket.pdf:${order.id}:${payload.email}`, async () => {
       const pdf = await this.ticketPdf.buildPdfBuffer({

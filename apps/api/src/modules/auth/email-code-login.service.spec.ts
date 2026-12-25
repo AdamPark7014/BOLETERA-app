@@ -52,6 +52,9 @@ function setup(opts: { exists?: boolean; ready?: boolean } = {}) {
       findUnique: jest.fn().mockResolvedValue(user),
       update: jest.fn().mockResolvedValue(user),
     },
+    // Probar el correo recupera las compras de invitado apartadas y los abonos de caja.
+    order: { findMany: jest.fn().mockResolvedValue([]) },
+    seasonPassPurchase: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
   };
   const mail = { send: jest.fn().mockResolvedValue(undefined) };
   const auth = { issueSession: jest.fn().mockResolvedValue({ accessToken: 'jwt', user: {} }) };

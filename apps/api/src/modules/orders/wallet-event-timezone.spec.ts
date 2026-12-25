@@ -57,7 +57,7 @@ describe('event.timezone en «Mis boletos» y la cartera', () => {
         eventId: 'e1',
         event: { ...row, timezone: 'America/Tijuana' },
         offer: { zone: 'General' },
-        orderItem: { buyerTypeName: null },
+        orderItem: { buyerTypeName: null, order: { userId: 'u1' } },
       },
     ]);
     const svc = Object.create(OrdersService.prototype) as OrdersService;
@@ -65,6 +65,7 @@ describe('event.timezone en «Mis boletos» y la cartera', () => {
       prisma: {
         user: { findUnique: jest.fn(async () => ({ email: 'a@b.test' })) },
         ticket: { findMany },
+        ticketTransfer: { findMany: jest.fn(async () => []) },
         accessZone: { findMany: jest.fn(async () => []) },
       },
     });

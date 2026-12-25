@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -13,32 +14,15 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../../common/audit.service';
 import { NotificationService } from '../notification/notification.service';
 import { assertNotSample } from '../../common/sample-event';
-
-/**
- * Titular actual del boleto: quien recibió la última transferencia aceptada o, si
- * nunca se transfirió, el dueño de la orden. `null` si no hay ninguno.
- */
-export async function currentHolderId(
-  prisma: {
-    ticketTransfer: {
-      findFirst: (args: {
-        where: { ticketId: string; status: 'ACCEPTED' };
-        orderBy: { acceptedAt: 'desc' };
-        select: { toUserId: true };
-      }) => Promise<{ toUserId: string | null } | null>;
-    };
-  },
-  ticketId: string,
-  orderUserId: string | null | undefined
-): Promise<string | null> {
-  const last = await prisma.ticketTransfer.findFirst({
-    where: { ticketId, status: 'ACCEPTED' },
-    orderBy: { acceptedAt: 'desc' },
-    select: { toUserId: true },
-  });
-  if (last) return last.toUserId ?? null;
-  return orderUserId ?? null;
-}
+import { normalizeEmail } from '../../common/email-match';
+import {
+  accountEmail,
+  currentHolderId,
+  emailNotVerifiedBody,
+  HOLDER_ORDER_SELECT,
+  holdersOf,
+  isMine,
+} from '../../common/ticket-holder';
 
 /** Boletos por reparto en un solo paso. */
 export const TRANSFER_BULK_MAX = 20;
@@ -76,7 +60,7 @@ export class TicketTransferService {
             esMuestra: true,
           },
         },
-        orderItem: { include: { order: { select: { userId: true } } } },
+        orderItem: { include: { order: { select: HOLDER_ORDER_SELECT } } },
       },
     });
 
@@ -99,7 +83,12 @@ export class TicketTransferService {
     // Auditoría 19-12-2026: el dueño se leía de la orden original, así que quien ya
     // había regalado el boleto lo podía volver a regalar o revender. El titular es
     // quien recibió la última transferencia aceptada; sin dueño conocido, no se transfiere.
-    const ownerId = await currentHolderId(this.prisma, ticket.id, ticket.orderItem?.order?.userId);
+    const ownerId = await currentHolderId(
+      this.prisma,
+      ticket.id,
+      ticket.orderItem?.order,
+      ticket.buyerEmail
+    );
     if (!ownerId || ownerId !== data.fromUserId) {
       throw new UnauthorizedException('No eres el dueño de este boleto');
     }
@@ -251,6 +240,7 @@ export class TicketTransferService {
         id: true,
         status: true,
         buyerName: true,
+        buyerEmail: true,
         event: {
           select: {
             startsAt: true,
@@ -259,11 +249,16 @@ export class TicketTransferService {
             organizationId: true,
           },
         },
-        orderItem: { select: { order: { select: { userId: true } } } },
+        orderItem: { select: { order: { select: HOLDER_ORDER_SELECT } } },
       },
     });
     if (!ticket) throw new NotFoundException('Boleto no encontrado');
-    const ownerId = await currentHolderId(this.prisma, ticket.id, ticket.orderItem?.order?.userId);
+    const ownerId = await currentHolderId(
+      this.prisma,
+      ticket.id,
+      ticket.orderItem?.order,
+      ticket.buyerEmail
+    );
     if (!ownerId || ownerId !== userId) {
       throw new UnauthorizedException('No eres el dueño de este boleto');
     }
@@ -312,20 +307,31 @@ export class TicketTransferService {
     if (!user || user.email.toLowerCase() !== transfer.toEmail) {
       throw new UnauthorizedException('El email de tu cuenta no coincide con la transferencia');
     }
+    // Coincidir no basta: cualquiera podía registrar el correo de la destinataria y aceptar el boleto.
+    if (!user.emailVerified) {
+      throw new ForbiddenException(
+        emailNotVerifiedBody(
+          'Confirma tu correo para aceptar el boleto: entra con un código al correo.'
+        )
+      );
+    }
 
     // Auditoría 19-12-2026: aceptar ponía el boleto en SOLD sin mirar su estado, así que
     // revivía boletos ya usados, reembolsados o revendidos (entrada doble, boleto gratis).
     // Ahora solo pasa si el boleto sigue SOLD, sigue siendo de quien lo ofreció y la
     // transferencia sigue pendiente; todo o nada.
+    const current = await this.prisma.ticket.findUnique({
+      where: { id: transfer.ticketId },
+      select: {
+        buyerEmail: true,
+        orderItem: { select: { order: { select: HOLDER_ORDER_SELECT } } },
+      },
+    });
     const fromHolder = await currentHolderId(
       this.prisma,
       transfer.ticketId,
-      (
-        await this.prisma.ticket.findUnique({
-          where: { id: transfer.ticketId },
-          select: { orderItem: { select: { order: { select: { userId: true } } } } },
-        })
-      )?.orderItem?.order?.userId
+      current?.orderItem?.order,
+      current?.buyerEmail
     );
     if (!fromHolder || fromHolder !== transfer.fromUserId) {
       await this.prisma.ticketTransfer.updateMany({
@@ -376,7 +382,8 @@ export class TicketTransferService {
       userId: toUserId,
     });
 
-    return { ok: true, ticket: transfer.ticket };
+    // Sin la fila del boleto: traía el código y la versión de antes de aceptar.
+    return { ok: true, ticket: { id: transfer.ticketId } };
   }
 
   /** Cola de la organización. No incluye el código de aceptación. */
@@ -402,34 +409,71 @@ export class TicketTransferService {
     return { data: rows };
   }
 
+  /**
+   * Lo que mandé y lo que me mandaron. El código del boleto solo lo ve quien lo porta hoy: quien lo regaló veía aquí
+   * el código NUEVO. A lo que llegó por correo solo se accede con el correo verificado.
+   */
   async listByUser(userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new NotFoundException('User not found');
+    const account = await accountEmail(this.prisma, userId);
+    if (!account) throw new NotFoundException('User not found');
+    const include = {
+      ticket: {
+        select: {
+          id: true,
+          code: true,
+          section: true,
+          row: true,
+          seatNumber: true,
+          status: true,
+          buyerEmail: true,
+          event: { select: { title: true, startsAt: true, timezone: true } },
+          orderItem: { select: { order: { select: HOLDER_ORDER_SELECT } } },
+        },
+      },
+    };
 
     const [sent, received] = await Promise.all([
       this.prisma.ticketTransfer.findMany({
         where: { fromUserId: userId },
-        include: {
-          ticket: {
-            include: { event: { select: { title: true, startsAt: true, timezone: true } } },
-          },
-        },
+        include,
         orderBy: { createdAt: 'desc' },
         take: 50,
       }),
       this.prisma.ticketTransfer.findMany({
-        where: { toEmail: user.email.toLowerCase() },
-        include: {
-          ticket: {
-            include: { event: { select: { title: true, startsAt: true, timezone: true } } },
-          },
-        },
+        where: account.verified
+          ? { OR: [{ toEmail: normalizeEmail(account.verified) }, { toUserId: userId }] }
+          : { toUserId: userId },
+        include,
         orderBy: { createdAt: 'desc' },
         take: 50,
       }),
     ]);
 
-    return { sent, received };
+    const holders = await holdersOf(
+      this.prisma,
+      [...sent, ...received]
+        .filter((row) => row.ticket)
+        .map((row) => ({ id: row.ticket.id, order: row.ticket.orderItem?.order }))
+    );
+    const visible = <T extends (typeof sent)[number]>(row: T) => {
+      if (!row.ticket) return row;
+      const { orderItem, buyerEmail, code, ...ticket } = row.ticket;
+      const mine = isMine(
+        { userId, verified: account.verified },
+        holders.get(row.ticket.id),
+        buyerEmail,
+        orderItem?.order?.buyerEmail
+      );
+      return {
+        ...row,
+        ticket: mine
+          ? { ...ticket, code }
+          : // Pendiente de aceptar no es «transferido»; aceptada y en otras manos, sí.
+            { ...ticket, code: null, transferred: row.status === 'ACCEPTED' },
+      };
+    };
+
+    return { sent: sent.map(visible), received: received.map(visible) };
   }
 
   async cancel(transferId: string, userId: string) {

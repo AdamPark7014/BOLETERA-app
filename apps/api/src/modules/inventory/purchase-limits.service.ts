@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { OrderStatus, PaymentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { emailEquals } from '../../common/email-match';
 
 export type PurchaseLimits = {
   maxPerAccount: number;
@@ -75,7 +76,7 @@ export class PurchaseLimitsService {
         where: {
           order: {
             eventId: args.eventId,
-            buyerEmail: { equals: email, mode: 'insensitive' },
+            buyerEmail: emailEquals(email),
             status: OrderStatus.COMPLETED,
           },
         },

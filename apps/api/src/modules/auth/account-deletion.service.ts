@@ -13,6 +13,7 @@ import * as bcrypt from 'bcrypt';
 import { AuditService } from '../../common/audit.service';
 import { EmailCodeLoginService } from './email-code-login.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { emailEquals } from '../../common/email-match';
 import { invalidateUserAuthCache } from './jwt.strategy';
 import { SocialProofService } from './social-proof.service';
 import { type SocialProvider } from './social-token.verifier';
@@ -72,6 +73,7 @@ type LiveUser = {
   role: UserRole;
   organizationId: string | null;
   active: boolean;
+  emailVerified?: boolean;
 };
 
 /** Correo único e inválido (TLD `.invalid`, RFC 2606): no se puede escribir ni entregar. */
@@ -120,7 +122,7 @@ export class AccountDeletionService {
     if (user.role === UserRole.SUPER_ADMIN) throw this.superAdminProtected();
 
     // Contraseña (bcrypt) o ID token (red): fuera de la transacción, que debe ser corta.
-    await this.reauthenticate(user, input);
+    const { provedEmail } = await this.reauthenticate(user, input);
 
     // Todas las comprobaciones de negocio se REPITEN dentro de la transacción: lo que se
     // leyó antes puede haber cambiado (otro admin se dio de baja, se publicó una reventa).
@@ -128,7 +130,7 @@ export class AccountDeletionService {
     for (let attempt = 1; !result; attempt += 1) {
       try {
         result = await this.prisma.$transaction(
-          (tx) => this.deleteInside(tx, user.id, input, now),
+          (tx) => this.deleteInside(tx, user.id, input, now, provedEmail),
           {
             isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
             maxWait: 5_000,
@@ -167,7 +169,13 @@ export class AccountDeletionService {
   }
 
   /** Validaciones + anonimización en UNA transacción: o todo, o nada. */
-  private async deleteInside(tx: Tx, userId: string, input: DeleteAccountInput, now: Date) {
+  private async deleteInside(
+    tx: Tx,
+    userId: string,
+    input: DeleteAccountInput,
+    now: Date,
+    provedEmail: boolean
+  ) {
     // Candados de fila. Un ADMIN bloquea de un golpe a TODOS los administradores de su
     // organización (incluida su propia fila) en orden de id; el resto, solo su fila. Con un
     // único orden de bloqueo dos bajas simultáneas no se interbloquean: la segunda espera,
@@ -186,7 +194,14 @@ export class AccountDeletionService {
 
     const user = (await tx.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, role: true, organizationId: true, active: true },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        organizationId: true,
+        active: true,
+        emailVerified: true,
+      },
     })) as LiveUser | null;
     if (!user || !user.active) throw new NotFoundException('Cuenta no encontrada');
     if (user.role === UserRole.SUPER_ADMIN) throw this.superAdminProtected();
@@ -265,7 +280,9 @@ export class AccountDeletionService {
       });
     }
 
-    const future = await this.futureTickets(tx, user, now);
+    // Lo que está a nombre del correo solo es de esta cuenta si probó que el correo es suyo.
+    const ownsEmail = !!user.emailVerified || provedEmail;
+    const future = await this.futureTickets(tx, user, now, ownsEmail);
     if (future.length > 0 && input.confirmar !== true) {
       throw new ConflictException({
         statusCode: 409,
@@ -286,7 +303,7 @@ export class AccountDeletionService {
       });
     }
 
-    const counts = await this.anonymize(tx, user, now);
+    const counts = await this.anonymize(tx, user, now, ownsEmail);
     return { future: future.length, counts };
   }
 
@@ -312,7 +329,7 @@ export class AccountDeletionService {
       identities: { provider: string; subject: string }[];
     },
     input: DeleteAccountInput
-  ) {
+  ): Promise<{ provedEmail: boolean }> {
     if (user.password) {
       if (typeof input.password !== 'string' || input.password.length === 0) {
         throw new BadRequestException({
@@ -325,14 +342,14 @@ export class AccountDeletionService {
       const ok = await bcrypt.compare(input.password, user.password);
       // 403 y no 401: las apps leen 401 como «sesión vencida» y cerrarían la sesión.
       if (!ok) throw this.reauthFailed('La contraseña no es correcta.');
-      return;
+      return { provedEmail: false };
     }
 
     // Sin contraseña: el código que llega al correo de la cuenta basta (es como entró).
     if (input.code !== undefined && input.code !== null && input.code !== '') {
       if (!this.codeLogin || !user.email) throw this.reauthFailed('No pudimos validar el código.');
       await this.codeLogin.consumeCode(user.email, input.code);
-      return;
+      return { provedEmail: true };
     }
 
     const known = new Map<string, string>();
@@ -407,6 +424,7 @@ export class AccountDeletionService {
         `Esa cuenta de ${provider === 'apple' ? 'Apple' : 'Google'} no es la de tu perfil.`
       );
     }
+    return { provedEmail: false };
   }
 
   private reauthFailed(message: string) {
@@ -417,7 +435,12 @@ export class AccountDeletionService {
    * Boletos vigentes que la persona tiene hoy en eventos que aún no terminan.
    * «Hoy» = comprados por ella (orden suya) o recibidos por correo (transferencia).
    */
-  private async futureTickets(db: Tx, user: { id: string; email: string }, now: Date) {
+  private async futureTickets(
+    db: Tx,
+    user: { id: string; email: string },
+    now: Date,
+    ownsEmail: boolean
+  ) {
     // Un evento sin hora de fin sigue «de hoy» hasta 12 h después de su inicio.
     const startedAfter = new Date(now.getTime() - 12 * 3_600_000);
     return db.ticket.findMany({
@@ -427,10 +450,7 @@ export class AccountDeletionService {
           status: { notIn: ['CANCELLED', 'COMPLETED'] },
           OR: [{ endsAt: { gt: now } }, { endsAt: null, startsAt: { gt: startedAfter } }],
         },
-        OR: [
-          { buyerEmail: { equals: user.email, mode: 'insensitive' } },
-          { buyerEmail: null, orderItem: { order: { userId: user.id } } },
-        ],
+        OR: this.ticketsOfAccount(user, ownsEmail),
       },
       select: {
         id: true,
@@ -447,6 +467,30 @@ export class AccountDeletionService {
   }
 
   /**
+   * Boletos a nombre del correo de la cuenta. Sin el correo probado, solo los que además son suyos por cuenta (su
+   * compra o una transferencia que aceptó): registrar un correo ajeno no alcanza los boletos de nadie.
+   */
+  private ticketsOfAccount(
+    user: { id: string; email: string },
+    ownsEmail: boolean
+  ): Prisma.TicketWhereInput[] {
+    const buyerEmail = emailEquals(user.email);
+    const bought = { orderItem: { order: { userId: user.id } } };
+    const received = {
+      transfers: { some: { toUserId: user.id, status: 'ACCEPTED' as const } },
+    };
+    return [
+      ...(ownsEmail
+        ? [{ buyerEmail }]
+        : [
+            { buyerEmail, ...bought },
+            { buyerEmail, ...received },
+          ]),
+      { buyerEmail: null, ...bought },
+    ];
+  }
+
+  /**
    * Quita a la persona de todo lo que se conserva por contabilidad o por trazabilidad.
    * Va dentro de la misma transacción que las validaciones.
    *
@@ -457,15 +501,19 @@ export class AccountDeletionService {
    */
   private async anonymize(
     tx: Tx,
-    user: { id: string; email: string; organizationId: string | null },
-    now: Date
+    user: { id: string; email: string; organizationId: string | null; role?: UserRole },
+    now: Date,
+    ownsEmail: boolean
   ): Promise<{ orders: number; tickets: number }> {
     const email = deletedEmailFor(user.id);
-    const original = { equals: user.email, mode: 'insensitive' as const };
+    const original = emailEquals(user.email);
+    const byEmail = <T>(clause: T): T[] => (ownsEmail ? [clause] : []);
+    // El personal firma reembolsos e invitaciones con su correo: eso es suyo aunque no lo haya verificado.
+    const ownRecords = ownsEmail || (!!user.role && user.role !== UserRole.CUSTOMER);
 
-    // Órdenes: las de la cuenta y las que, de cualquier cuenta, se hicieron con ese correo.
+    // Órdenes: las de la cuenta y, con el correo probado, las que de cualquier cuenta se hicieron con él.
     const orders = await tx.order.updateMany({
-      where: { OR: [{ userId: user.id }, { buyerEmail: original }] },
+      where: { OR: [{ userId: user.id }, ...byEmail({ buyerEmail: original })] },
       data: {
         buyerEmail: email,
         buyerName: DELETED_NAME,
@@ -479,16 +527,11 @@ export class AccountDeletionService {
     });
     // Boletos: se quedan, sin nombre ni correo del titular.
     const tickets = await tx.ticket.updateMany({
-      where: {
-        OR: [
-          { buyerEmail: original },
-          { buyerEmail: null, orderItem: { order: { userId: user.id } } },
-        ],
-      },
+      where: { OR: this.ticketsOfAccount(user, ownsEmail) },
       data: { buyerName: null, buyerEmail: null },
     });
     await tx.ticketTransfer.updateMany({
-      where: { toEmail: original },
+      where: ownsEmail ? { toEmail: original } : { toUserId: user.id },
       data: { toEmail: email, message: null },
     });
     await tx.ticketTransfer.updateMany({
@@ -506,21 +549,21 @@ export class AccountDeletionService {
       data: { sellerClabe: null },
     });
     await tx.resaleCheckout.updateMany({
-      where: { OR: [{ buyerId: user.id }, { buyerEmail: original }] },
+      where: { OR: [{ buyerId: user.id }, ...byEmail({ buyerEmail: original })] },
       data: { buyerEmail: email, buyerName: DELETED_NAME },
     });
     await tx.resaleOffer.updateMany({
-      where: { OR: [{ buyerId: user.id }, { buyerEmail: original }] },
+      where: { OR: [{ buyerId: user.id }, ...byEmail({ buyerEmail: original })] },
       data: { buyerEmail: email },
     });
 
     // Pases de temporada y membresías compradas.
     await tx.seasonPassPurchase.updateMany({
-      where: { OR: [{ userId: user.id }, { buyerEmail: original }] },
+      where: { OR: [{ userId: user.id }, ...byEmail({ buyerEmail: original })] },
       data: { buyerEmail: email, buyerName: DELETED_NAME },
     });
     await tx.membershipCheckout.updateMany({
-      where: { OR: [{ userId: user.id }, { buyerEmail: original }] },
+      where: { OR: [{ userId: user.id }, ...byEmail({ buyerEmail: original })] },
       data: { buyerEmail: email, buyerName: DELETED_NAME },
     });
     await tx.membership.updateMany({
@@ -531,16 +574,18 @@ export class AccountDeletionService {
     // Invitaciones a una organización: las pendientes se borran; las aceptadas se conservan
     // (historial de la organización) con un correo inválido distinto por fila, porque
     // (organización, correo) es único.
-    await tx.orgInvitation.deleteMany({ where: { email: original, acceptedAt: null } });
-    const accepted = await tx.orgInvitation.findMany({
-      where: { email: original },
-      select: { id: true },
-    });
-    for (const invitation of accepted) {
-      await tx.orgInvitation.update({
-        where: { id: invitation.id },
-        data: { email: `deleted-invitation-${invitation.id}@deleted.invalid` },
+    if (ownRecords) {
+      await tx.orgInvitation.deleteMany({ where: { email: original, acceptedAt: null } });
+      const accepted = await tx.orgInvitation.findMany({
+        where: { email: original },
+        select: { id: true },
       });
+      for (const invitation of accepted) {
+        await tx.orgInvitation.update({
+          where: { id: invitation.id },
+          data: { email: `deleted-invitation-${invitation.id}@deleted.invalid` },
+        });
+      }
     }
 
     // Reembolsos: la cuenta de depósito del comprador y quién los pidió o procesó.
@@ -550,7 +595,7 @@ export class AccountDeletionService {
     });
     for (const column of ['requestedBy', 'processedBy'] as const) {
       await tx.refund.updateMany({
-        where: { OR: [{ [column]: original }, { [column]: user.id }] },
+        where: { OR: [...(ownRecords ? [{ [column]: original }] : []), { [column]: user.id }] },
         data: { [column]: email },
       });
     }
@@ -570,7 +615,7 @@ export class AccountDeletionService {
     });
     await tx.$executeRaw`UPDATE "AuditEvent" SET "metadata" = regexp_replace("metadata"::text, ${EMAIL_REGEX_SQL}, ${SCRUBBED_EMAIL}, 'g')::jsonb WHERE ("userId" = ${user.id} OR ("entityType" = 'User' AND "entityId" = ${user.id})) AND "metadata" IS NOT NULL AND "metadata"::text LIKE '%@%'`;
 
-    await tx.waitlistEntry.deleteMany({ where: { email: original } });
+    if (ownsEmail) await tx.waitlistEntry.deleteMany({ where: { email: original } });
     await tx.review.updateMany({ where: { userId: user.id }, data: { comment: null } });
     await tx.wishlist.deleteMany({ where: { userId: user.id } });
     // Sus teléfonos dejan de recibir avisos (20-12-2026).

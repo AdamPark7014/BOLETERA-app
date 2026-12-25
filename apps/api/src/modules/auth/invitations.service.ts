@@ -69,7 +69,19 @@ export class InvitationsService {
    *
    * Devuelve el usuario resultante (elevado o intacto).
    */
-  async applyPendingInvitation<T extends { id: string; email: string }>(user: T): Promise<T> {
+  async applyPendingInvitation<T extends { id: string; email: string }>(
+    user: T,
+    options: { emailProven?: boolean } = {}
+  ): Promise<T> {
+    // La invitación va a un correo: solo la recibe quien probó que es suyo. `emailProven` lo usa el SSO que ya lo
+    // acredita por su cuenta (el directorio Microsoft de la organización).
+    if (!options.emailProven) {
+      const row = await this.prisma.user.findUnique({
+        where: { id: user.id },
+        select: { emailVerified: true },
+      });
+      if (!row?.emailVerified) return user;
+    }
     const invitation = await this.prisma.orgInvitation.findFirst({
       where: {
         email: user.email.toLowerCase(),

@@ -62,6 +62,17 @@ import {
 import { makeOrderItemPicker } from '../../common/order-item-picker';
 import { checkoutMethodOffered } from '../payment/payment-methods';
 import { PrismaService } from '../prisma/prisma.service';
+import { emailEquals, GUEST_HOLDING_DOMAIN, sameEmail } from '../../common/email-match';
+import {
+  accountEmail,
+  emailNotVerifiedBody,
+  HOLDER_ORDER_SELECT,
+  givenAway,
+  holdersOf,
+  isMine,
+  type HolderOrder,
+} from '../../common/ticket-holder';
+import { hasUnprovenAccess } from '../auth/email-verification';
 import { devolucionDe } from '../../common/devolucion';
 import { liteArtworkOf, publicArtwork } from '../event-art/public-artwork';
 import { requireTicketQrSecret } from '../auth/jwt-secret';
@@ -463,7 +474,7 @@ export class OrdersService {
         .toLowerCase();
       const findGuest = () =>
         this.prisma.user.findFirst({
-          where: { email: { equals: guestEmail, mode: 'insensitive' } },
+          where: { email: emailEquals(guestEmail) },
           orderBy: { createdAt: 'asc' },
         });
       let user = await findGuest();
@@ -484,7 +495,9 @@ export class OrdersService {
           if (!user) throw e;
         }
       }
-      userId = user.id;
+      // Quien haya registrado este correo sin probarlo no recibe la compra: se aparta hasta que su dueña lo
+      // confirme con el código (`claimHeldPurchases`).
+      userId = hasUnprovenAccess(user) ? await this.holdingAccount(guestEmail, buyerName) : user.id;
     }
 
     // Tipos de comprador: solo se consultan si la compra los pide. Las reglas (zona, máximo, «con un
@@ -2260,7 +2273,9 @@ export class OrdersService {
     void _prev;
     // Auditoría 19-12-2026: `ticket.code` se teclea en la puerta; el comprador original
     // no debe verlo en boletos que ya transfirió o revendió.
-    const held = new Set((await this.ticketsHeldByRequester(order, requester)).map((t) => t.id));
+    const held = new Set(
+      (await this.ticketsHeldByRequester(order, requester, via)).map((t) => t.id)
+    );
     const items = safe.items.map((item) => ({
       ...item,
       tickets: item.tickets.map((t) =>
@@ -2497,7 +2512,7 @@ export class OrdersService {
   }
 
   /**
-   * Concede acceso al dueño de la orden, al correo del comprador o a quien
+   * Concede acceso al dueño de la orden, al correo del comprador **ya verificado** o a quien
    * presente el token de acceso vigente que se envió por correo.
    */
   async assertOrderAccess(
@@ -2512,15 +2527,9 @@ export class OrdersService {
   ): Promise<'account' | 'link'> {
     if (requester.userId && order.userId === requester.userId) return 'account';
 
-    let email = requester.email;
-    if (!email && requester.userId) {
-      const user = await this.prisma.user.findUnique({
-        where: { id: requester.userId },
-        select: { email: true },
-      });
-      email = user?.email;
-    }
-    if (email && email.toLowerCase() === order.buyerEmail.toLowerCase()) return 'account';
+    // El correo de la sesión no basta: se pregunta a la base si la cuenta probó que es suyo.
+    const account = requester.userId ? await accountEmail(this.prisma, requester.userId) : null;
+    if (account?.verified && sameEmail(account.verified, order.buyerEmail)) return 'account';
 
     if (requester.accessToken && order.accessTokenHash && order.accessTokenAt) {
       const fresh = Date.now() - order.accessTokenAt.getTime() < ACCESS_TOKEN_TTL_MS;
@@ -2536,6 +2545,9 @@ export class OrdersService {
       }
     }
 
+    if (account && !account.verified && sameEmail(account.email, order.buyerEmail)) {
+      throw new ForbiddenException(emailNotVerifiedBody());
+    }
     throw new ForbiddenException('No tienes acceso a esta orden');
   }
 
@@ -2582,15 +2594,38 @@ export class OrdersService {
   async assertTicketAccess(
     order: Parameters<OrdersService['assertOrderAccess']>[0] & { id: string },
     requester: OrderRequester
-  ) {
+  ): Promise<'account' | 'link'> {
     const via = await this.assertOrderAccess(order, requester);
-    if (via === 'account' || verifyDeviceToken(requester.deviceToken, order.id)) return;
+    if (via === 'account' || verifyDeviceToken(requester.deviceToken, order.id)) return via;
     throw new ForbiddenException({
       statusCode: 403,
       code: DEVICE_REQUIRED_CODE,
       message:
         'Confirma este teléfono con el código que te mandamos al correo para ver tus boletos.',
     });
+  }
+
+  /**
+   * Cuenta sin dueño donde esperan las compras de invitado de un correo que alguien registró sin probarlo. Sin
+   * contraseña, sin correo real y con nombre al azar: nadie puede entrar ni reservarla de antemano.
+   */
+  private async holdingAccount(email: string, buyerName: string): Promise<string> {
+    const previous = await this.prisma.order.findFirst({
+      where: {
+        buyerEmail: emailEquals(email),
+        user: { email: { endsWith: GUEST_HOLDING_DOMAIN } },
+      },
+      select: { userId: true },
+    });
+    if (previous) return previous.userId;
+    const created = await this.prisma.user.create({
+      data: {
+        email: `guest-${randomBytes(12).toString('hex')}${GUEST_HOLDING_DOMAIN}`,
+        firstName: buyerName.split(' ')[0] || 'Guest',
+        lastName: buyerName.split(' ').slice(1).join(' ') || 'Buyer',
+      },
+    });
+    return created.id;
   }
 
   private tokenMatches(token: string, expectedHash: string) {
@@ -2600,9 +2635,11 @@ export class OrdersService {
   }
 
   async listForUser(userId: string) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const account = await accountEmail(this.prisma, userId);
+    const verified = account?.verified ?? null;
     const orders = await this.prisma.order.findMany({
-      where: user ? { OR: [{ userId }, { buyerEmail: user.email }] } : { userId },
+      // Por correo solo si está verificado; lo comprado con la cuenta es suyo siempre.
+      where: verified ? { OR: [{ userId }, { buyerEmail: emailEquals(verified) }] } : { userId },
       orderBy: { createdAt: 'desc' },
       // Antes 50: un comprador frecuente perdía sus órdenes viejas sin aviso.
       take: 200,
@@ -2669,7 +2706,13 @@ export class OrdersService {
       },
     });
     const policies = await this.deadlineDaysByOrg(orders.map((order) => order.organizationId));
-    const lower = (value?: string | null) => value?.trim().toLowerCase() || null;
+    const holders = await holdersOf(
+      this.prisma,
+      orders.flatMap((order) =>
+        order.items.flatMap((item) => item.tickets.map((t) => ({ id: t.id, order })))
+      )
+    );
+    const me = { userId, verified };
     // `payment` solo se lee para la moneda de lo devuelto: no viaja en la lista del comprador.
     return orders.map(({ payment, ...order }) => ({
       ...order,
@@ -2679,7 +2722,7 @@ export class OrdersService {
       items: order.items.map((item) => ({
         ...item,
         tickets: item.tickets.map(({ buyerEmail, ...ticket }) =>
-          (lower(buyerEmail) ?? lower(order.buyerEmail)) === lower(order.buyerEmail)
+          isMine(me, holders.get(ticket.id), buyerEmail, order.buyerEmail)
             ? ticket
             : { ...ticket, code: null, transferred: true }
         ),
@@ -2730,45 +2773,43 @@ export class OrdersService {
    * un boleto podia refrescar su cartera y llevarse LA CLAVE NUEVA — con lo que
    * la subida de `keyEpoch` al transferir no habria servido de nada.
    *
-   * Regla: el portador es `ticket.buyerEmail` si existe; si no, el comprador de
-   * la orden. Solo se entregan credenciales de boletos cuyo portador coincide
-   * con el solicitante.
+   * Con cuenta: es suyo si es el titular (`common/ticket-holder`) o si el portador es su correo ya verificado.
+   * Con el enlace del correo de compra: los que siguen a nombre del correo de la orden.
    */
   private async ticketsHeldByRequester(
     order: Awaited<ReturnType<OrdersService['getByPublicId']>>,
-    requester: OrderRequester
+    requester: OrderRequester,
+    via: 'account' | 'link'
   ) {
-    let email = requester.email?.toLowerCase();
-    if (!email && requester.userId) {
-      const user = await this.prisma.user.findUnique({
-        where: { id: requester.userId },
-        select: { email: true },
-      });
-      email = user?.email?.toLowerCase();
+    const tickets = order.items.flatMap((i) => i.tickets);
+    const portador = (t: (typeof tickets)[number]) => t.buyerEmail ?? order.buyerEmail;
+    const holders = await holdersOf(
+      this.prisma,
+      tickets.map((t) => ({ id: t.id, order: order as HolderOrder }))
+    );
+    if (via === 'link' || !requester.userId) {
+      return tickets.filter(
+        (t) =>
+          sameEmail(portador(t), order.buyerEmail) &&
+          !givenAway(holders.get(t.id), order as HolderOrder)
+      );
     }
-    // Acceso por token de orden (compra de invitado): el token lo recibe el
-    // correo del comprador, asi que el portador por omision es ese correo.
-    if (!email) email = order.buyerEmail?.toLowerCase();
-
-    return order.items
-      .flatMap((i) => i.tickets)
-      .filter((t) => {
-        const portador = (t.buyerEmail ?? order.buyerEmail ?? '').toLowerCase();
-        return portador === email;
-      });
+    const account = await accountEmail(this.prisma, requester.userId);
+    const me = { userId: requester.userId, verified: account?.verified ?? null };
+    return tickets.filter((t) => isMine(me, holders.get(t.id), t.buyerEmail, order.buyerEmail));
   }
 
   async getQrCodesForOrder(publicId: string, requester: OrderRequester) {
     const order = await this.getByPublicId(publicId);
     // Los QR son la credencial de entrada: mismo control que la orden.
-    await this.assertTicketAccess(order, requester);
+    const via = await this.assertTicketAccess(order, requester);
     if (order.status !== OrderStatus.COMPLETED) {
       throw new BadRequestException('Order not completed');
     }
     // Única fuente de la clave de firma; en producción exige TICKET_QR_SECRET
     // propio, igual que el escáner que va a verificar estos QR.
     const secret = requireTicketQrSecret();
-    const tickets = await this.ticketsHeldByRequester(order, requester);
+    const tickets = await this.ticketsHeldByRequester(order, requester, via);
     const mapped = await Promise.all(
       tickets.map(async (t) => {
         // Con la epoca vigente: sin ella, el QR web de un boleto transferido
@@ -2799,13 +2840,13 @@ export class OrdersService {
    */
   async getWalletForOrder(publicId: string, requester: OrderRequester) {
     const order = await this.getByPublicId(publicId);
-    await this.assertTicketAccess(order, requester);
+    const via = await this.assertTicketAccess(order, requester);
     if (order.status !== OrderStatus.COMPLETED) {
       throw new BadRequestException('Order not completed');
     }
 
     const secret = requireTicketQrSecret();
-    const tickets = await this.ticketsHeldByRequester(order, requester);
+    const tickets = await this.ticketsHeldByRequester(order, requester, via);
 
     const venueId =
       (order.event as { venueId?: string }).venueId ??
@@ -2873,26 +2914,49 @@ export class OrdersService {
    * nuevo dueño sin forma de descargar su clave de firma.
    */
   async getWalletForUser(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { email: true },
-    });
-    if (!user) throw new NotFoundException('Usuario no encontrado');
+    const account = await accountEmail(this.prisma, userId);
+    if (!account) throw new NotFoundException('Usuario no encontrado');
+    const me = { userId, verified: account.verified };
 
     const secret = requireTicketQrSecret();
-    const tickets = await this.prisma.ticket.findMany({
+    // Candidatos: lo comprado con la cuenta, lo recibido por transferencia y, solo con el correo verificado, lo que
+    // está a nombre de ese correo. Quién es hoy el titular se decide abajo.
+    const byEmail = account.verified ? emailEquals(account.verified) : null;
+    const candidates = await this.prisma.ticket.findMany({
       where: {
-        buyerEmail: { equals: user.email, mode: 'insensitive' },
         status: { in: [TicketStatus.SOLD, TicketStatus.USED] },
+        OR: [
+          { orderItem: { order: { userId } } },
+          { transfers: { some: { status: 'ACCEPTED', toUserId: userId } } },
+          ...(byEmail
+            ? [
+                { buyerEmail: byEmail },
+                { buyerEmail: null, orderItem: { order: { buyerEmail: byEmail } } },
+              ]
+            : []),
+        ],
       },
       include: {
         event: { select: WALLET_EVENT_SELECT },
         offer: { select: { zone: true } },
-        orderItem: { select: { buyerTypeName: true } },
+        orderItem: {
+          select: {
+            buyerTypeName: true,
+            order: { select: HOLDER_ORDER_SELECT },
+          },
+        },
       },
       orderBy: { event: { startsAt: 'asc' } },
-      take: 200,
+      // Con holgura: parte de los candidatos pueden haberse regalado ya.
+      take: 600,
     });
+    const holders = await holdersOf(
+      this.prisma,
+      candidates.map((t) => ({ id: t.id, order: t.orderItem?.order }))
+    );
+    const tickets = candidates
+      .filter((t) => isMine(me, holders.get(t.id), t.buyerEmail, t.orderItem?.order?.buyerEmail))
+      .slice(0, 200);
 
     // Agrupados por evento, que es como los pinta la app.
     const porEvento = new Map<
@@ -2923,6 +2987,8 @@ export class OrdersService {
 
     return {
       rotationSeconds: QR_ROTATION_SECONDS,
+      // Las apps muestran «confirma tu correo» sin dejar de enseñar lo comprado con la cuenta.
+      emailVerificationRequired: account.verificationPending,
       events: [...porEvento.values()].map(({ event, tickets: ts }) => ({
         event: walletEventView(event),
         tickets: ts.map((t) => {
@@ -2951,13 +3017,15 @@ export class OrdersService {
 
   async buildTicketsPdf(publicId: string, requester: OrderRequester): Promise<Buffer> {
     const order = await this.getByPublicId(publicId);
-    await this.assertTicketAccess(order, requester);
+    const via = await this.assertTicketAccess(order, requester);
     if (order.status !== OrderStatus.COMPLETED) {
       throw new BadRequestException('Order not completed');
     }
     // Auditoría 19-12-2026: el PDF traía TODOS los boletos de la orden con su código,
     // también los que ya se transfirieron; el ex-dueño seguía teniendo la credencial.
-    const held = new Set((await this.ticketsHeldByRequester(order, requester)).map((t) => t.id));
+    const held = new Set(
+      (await this.ticketsHeldByRequester(order, requester, via)).map((t) => t.id)
+    );
     if (held.size === 0) throw new ForbiddenException('Ya no tienes boletos en esta orden');
     const tickets = order.items.flatMap((i) =>
       i.tickets
@@ -2989,15 +3057,18 @@ export class OrdersService {
     userId: string,
     data: { receptorRfc: string; receptorNombre: string; receptorUsoCfdi?: string }
   ) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
-    if (!user) throw new BadRequestException('User required');
+    const account = await accountEmail(this.prisma, userId);
+    if (!account) throw new BadRequestException('User required');
     const order = await this.getByPublicId(publicId);
     if (order.status !== OrderStatus.COMPLETED) {
       throw new BadRequestException('Order not completed');
     }
-    const owns =
-      order.userId === userId || order.buyerEmail.toLowerCase() === user.email.toLowerCase();
-    if (!owns) throw new BadRequestException('Not your order');
+    if (order.userId !== userId && !sameEmail(account.verified, order.buyerEmail)) {
+      if (sameEmail(account.email, order.buyerEmail)) {
+        throw new ForbiddenException(emailNotVerifiedBody());
+      }
+      throw new BadRequestException('Not your order');
+    }
 
     return this.billing.stampOrderInvoice(order.organizationId, {
       orderId: order.id,

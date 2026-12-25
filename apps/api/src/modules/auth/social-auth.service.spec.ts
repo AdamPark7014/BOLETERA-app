@@ -87,6 +87,11 @@ function fakeDb(seed: { users?: Partial<FakeUser>[]; identities?: FakeIdentity[]
 
   const prisma = {
     userIdentity: {
+      deleteMany: jest.fn(async ({ where }: any) => {
+        for (let i = identities.length - 1; i >= 0; i -= 1)
+          if (identities[i].userId === where.userId) identities.splice(i, 1);
+        return { count: 0 };
+      }),
       findUnique: jest.fn(async ({ where }: any) => {
         const { provider, subject } = where.provider_subject;
         const row = identities.find((i) => i.provider === provider && i.subject === subject);
@@ -148,6 +153,9 @@ function fakeDb(seed: { users?: Partial<FakeUser>[]; identities?: FakeIdentity[]
     },
     socialAuthProof: proofs.store,
     organization: { findUnique: jest.fn().mockResolvedValue(null) },
+    pushDevice: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    order: { findMany: jest.fn().mockResolvedValue([]) },
+    seasonPassPurchase: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
     $transaction: jest.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
   };
   return { prisma, users, identities, sessionsDeleted, proofs };
@@ -257,6 +265,7 @@ describe('SocialAuthService', () => {
       email: 'ana@example.com',
       role: 'CUSTOMER',
       organizationId: null,
+      iatms: expect.any(Number),
     });
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'auth.social.signup', metadata: { provider: 'google' } })
