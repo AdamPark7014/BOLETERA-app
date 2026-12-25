@@ -346,10 +346,6 @@ export class OrdersService {
     const idempotencyKey = dto.idempotencyKey?.trim() || undefined;
     const clientSaleId = this.resolveClientSaleId(dto.posOps);
     const buyerName = dto.buyerName?.trim() || 'Cliente';
-    if (idempotencyKey) {
-      const replay = await this.findByIdempotencyKey(idempotencyKey);
-      if (replay) return this.replayResponse(replay, dto);
-    }
 
     const event = await this.prisma.event.findUnique({
       where: { id: dto.eventId },
@@ -360,6 +356,13 @@ export class OrdersService {
       },
     });
     if (!event) throw new NotFoundException('Event not found');
+    // La llave es de cada organización: buscada en toda la base, la caja de otra recibía la orden ajena (y con tarjeta,
+    // además, el cobro guardado de la otra). Se guarda con la organización delante.
+    const llave = idempotencyKey ? `${event.organizationId}:${idempotencyKey}` : undefined;
+    if (idempotencyKey) {
+      const replay = await this.findByIdempotencyKey(event.organizationId, idempotencyKey);
+      if (replay) return this.replayResponse(replay, dto);
+    }
 
     // Evento de muestra (common/sample-event.ts): solo la tienda en línea, con tarjeta de demostración. Se decide aquí,
     // con la marca de la base, no con nada de lo que mande quien compra.
@@ -910,7 +913,7 @@ export class OrdersService {
               currency: event.currency,
               status: PaymentStatus.PENDING,
               channel,
-              idempotencyKey,
+              idempotencyKey: llave,
               expiresAt: payBy,
               ...(installments != null ? { installments } : {}),
               // Con esto el webhook/reconciliador puede rehacer la venta.
@@ -953,7 +956,9 @@ export class OrdersService {
       // la petición que pierde la carrera devuelve la orden original (F1-07).
       if (this.isIdempotencyConflict(e) && (idempotencyKey || clientSaleId)) {
         const replay =
-          (idempotencyKey ? await this.findByIdempotencyKey(idempotencyKey) : null) ||
+          (idempotencyKey
+            ? await this.findByIdempotencyKey(event.organizationId, idempotencyKey)
+            : null) ||
           (clientSaleId ? await this.findByClientSaleId(event.organizationId, clientSaleId) : null);
         if (replay) return this.replayResponse(replay, dto);
         throw new ConflictException('Ya existe una orden en curso con esa clave de idempotencia');
@@ -1013,7 +1018,7 @@ export class OrdersService {
             eventName: event.title,
             quantity: String(holds.length),
           },
-          idempotencyKey,
+          idempotencyKey: llave,
           account: centumAccount,
         });
       } catch (e) {
@@ -1083,7 +1088,7 @@ export class OrdersService {
                   ? { installments: String(intentRow.installments) }
                   : {}),
               },
-              idempotencyKey,
+              idempotencyKey: llave,
               installments: intentRow.installments ?? undefined, // ENCARGO08_MSI
             });
       } catch (e) {
@@ -1184,7 +1189,7 @@ export class OrdersService {
             ? { installments: String(intentRow.installments) }
             : {}),
         },
-        idempotencyKey,
+        idempotencyKey: llave,
         installments: intentRow.installments ?? undefined,
       });
     } catch (e) {
@@ -1684,16 +1689,19 @@ export class OrdersService {
     return user?.active ? user : null;
   }
 
-  /** Reintento con la misma clave: devuelve la orden ya creada. */
-  private async findByIdempotencyKey(key: string) {
-    const existing = await this.prisma.paymentIntent.findUnique({
-      where: { idempotencyKey: key },
-    });
-    if (!existing?.orderId) return null;
-    return this.prisma.order.findUnique({
-      where: { id: existing.orderId },
-      include: { items: { include: { tickets: true } }, payment: true },
-    });
+  /** Reintento con la misma clave: devuelve la orden ya creada, solo si es de esta organización. */
+  private async findByIdempotencyKey(organizationId: string, key: string) {
+    // Las guardadas antes del 25-12-2026 no llevan la organización delante.
+    for (const idempotencyKey of [`${organizationId}:${key}`, key]) {
+      const existing = await this.prisma.paymentIntent.findUnique({ where: { idempotencyKey } });
+      if (!existing?.orderId) continue;
+      const order = await this.prisma.order.findUnique({
+        where: { id: existing.orderId, organizationId },
+        include: { items: { include: { tickets: true } }, payment: true },
+      });
+      if (order) return order;
+    }
+    return null;
   }
 
   /**

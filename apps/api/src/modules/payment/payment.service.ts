@@ -471,6 +471,10 @@ export class PaymentService {
       where: { idempotencyKey },
     });
     if (existing) {
+      // La llave la escribe quien llama: solo vale para su propia orden.
+      if (existing.orderId !== data.orderId) {
+        throw new ConflictException('Esa clave de idempotencia ya se usó en otra orden');
+      }
       const meta = (existing.metadata ?? {}) as Record<string, unknown>;
       return {
         intentId: String(meta.intentId ?? existing.externalId),
@@ -509,7 +513,8 @@ export class PaymentService {
       buyerEmail: data.buyerEmail,
       buyerName: data.buyerName,
       paymentMethod: method as 'CARD' | 'SPEI' | 'OXXO',
-      idempotencyKey,
+      // La pasarela recuerda intents por llave: con la orden delante no devuelve el de otra.
+      idempotencyKey: `${data.orderId}:${idempotencyKey}`,
       metadata: { publicId: data.publicId ?? order.publicId },
     });
 
@@ -541,7 +546,7 @@ export class PaymentService {
         const raced = await this.prisma.paymentIntent.findUnique({
           where: { idempotencyKey },
         });
-        if (raced) {
+        if (raced && raced.orderId === data.orderId) {
           const meta = (raced.metadata ?? {}) as Record<string, unknown>;
           return {
             intentId: String(meta.intentId ?? raced.externalId),
