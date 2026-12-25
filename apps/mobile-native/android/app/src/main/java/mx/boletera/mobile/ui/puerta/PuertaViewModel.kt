@@ -974,9 +974,10 @@ class PuertaViewModel(
             val claves = decidirClaves(clavesPorPagina, ahora)
             val entradas = if (claves.guardar) todas else todas.map { if (it.claveFirma != null) it.copy(claveFirma = null) else it }
             val meta = MetaManifiesto(evento, emitido, ahora, entradas.size, completa, claves.vencenMs, claves.motivo)
-            val previos = withContext(Dispatchers.IO) { almacen.instalarLista(entradas, meta, claves.guardar, inicio) }
+            withContext(Dispatchers.IO) { almacen.instalarLista(entradas, meta, claves.guardar, inicio) }
             if (evento == eventoId) {
-                validador = ValidadorLocal(evento, entradas.associateBy { it.id }, listaMs = meta.descargadoMs).apply { aplicar(previos) }
+                // Se vuelve a leer aquí: lo escaneado entre la instalación y este punto ya está en el registro.
+                validador = ValidadorLocal(evento, entradas.associateBy { it.id }, listaMs = meta.descargadoMs).apply { aplicar(almacen.registro()) }
                 lista = EstadoLista.Lista(meta)
                 vigilarVencimiento(evento, meta)
             }
@@ -1197,7 +1198,10 @@ class PuertaViewModel(
 
     private suspend fun guardarEscaneo(evento: String, res: ValidacionLocal) {
         val e = res.escaneo ?: return
+        val antes = validador
         withContext(Dispatchers.IO) { AlmacenSinRed(carpetaDe(evento)).anotar(e) }
+        // Si llegó una lista nueva mientras se escribía, el validador nuevo también tiene que saberlo.
+        if (validador !== antes && evento == eventoId) validador?.restaurar(e.ticketId, e)
         pendientes += 1
         sinConfirmar = sinConfirmar.con(e.modo)
     }

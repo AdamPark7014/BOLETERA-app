@@ -628,6 +628,14 @@ fun registroQueSigueValiendo(
  */
 class AlmacenSinRed(private val carpeta: File) {
 
+    private companion object {
+        /**
+         * Un solo candado para todas las instancias: la pantalla y la descarga de la lista crean cada una la suya, y
+         * `@Synchronized` (candado por instancia) dejaba que reescribir el registro pisara lo anotado mientras tanto.
+         */
+        val CANDADO = Any()
+    }
+
     private fun archivo(nombre: String) = File(carpeta, nombre).also { carpeta.mkdirs() }
 
     private fun existente(nombre: String) = File(carpeta, nombre)
@@ -692,14 +700,13 @@ class AlmacenSinRed(private val carpeta: File) {
      * Borra la lista y las claves por `motivo`, y devuelve qué archivos quitó. `cola.log` y `registro.log` se
      * quitan solo si la cola ya está vacía (ver `archivosPorBorrar`).
      */
-    @Synchronized
-    fun borrar(motivo: MotivoBorrado): Set<String> {
+    fun borrar(motivo: MotivoBorrado): Set<String> = synchronized(CANDADO) {
         val quitar = archivosPorBorrar(motivo, colaSincronizada = cola().isEmpty())
         val quitados = quitar.filter { File(carpeta, it).delete() }.toSet()
         // Una carpeta que quedó vacía no se deja (ni la de la función ni sus archivos temporales sueltos).
         File(carpeta, "meta.tmp").delete()
         if (carpeta.isDirectory && carpeta.list().isNullOrEmpty()) carpeta.delete()
-        return quitados
+        quitados
     }
 
     /**
@@ -716,47 +723,48 @@ class AlmacenSinRed(private val carpeta: File) {
     }
 
     /** Guarda un escaneo en el registro (para recordar quién está dentro) y en la cola (para mandarlo al servidor). */
-    @Synchronized
     fun anotar(e: EscaneoLocal) {
-        archivo("registro.log").appendText(e.enLinea() + "\n")
-        archivo("cola.log").appendText(e.enLinea() + "\n")
+        synchronized(CANDADO) {
+            archivo("registro.log").appendText(e.enLinea() + "\n")
+            archivo("cola.log").appendText(e.enLinea() + "\n")
+        }
     }
 
     fun registro(): List<EscaneoLocal> = leerLineas("registro.log")
 
     /** Lo admitido con señal: solo se recuerda, el servidor ya lo tiene. */
-    @Synchronized
     fun anotarSoloRegistro(e: EscaneoLocal) {
-        archivo("registro.log").appendText(e.enLinea() + "\n")
+        synchronized(CANDADO) { archivo("registro.log").appendText(e.enLinea() + "\n") }
     }
 
     /** Se deshizo en el servidor: ese boleto ya no cuenta como «dentro» en este teléfono. */
-    @Synchronized
     fun olvidarEntrada(ticketId: String) {
-        val todas = registro()
-        val i = todas.indexOfLast { it.ticketId == ticketId && it.modo == ModoPuerta.ENTRADA }
-        if (i < 0) return
-        val resto = todas.filterIndexed { j, _ -> j != i }
-        val f = existente("registro.log")
-        if (resto.isEmpty()) f.delete() else f.writeText(resto.joinToString("\n", postfix = "\n") { it.enLinea() })
+        synchronized(CANDADO) {
+            val todas = registro()
+            val i = todas.indexOfLast { it.ticketId == ticketId && it.modo == ModoPuerta.ENTRADA }
+            if (i < 0) return
+            val resto = todas.filterIndexed { j, _ -> j != i }
+            val f = existente("registro.log")
+            if (resto.isEmpty()) f.delete() else f.writeText(resto.joinToString("\n", postfix = "\n") { it.enLinea() })
+        }
     }
 
     fun cola(): List<EscaneoLocal> = leerLineas("cola.log")
 
     /** Quita de la cola los primeros `n` escaneos (los que el servidor ya recibió). */
-    @Synchronized
     fun quitarDeCola(n: Int) {
-        val resto = cola().drop(n)
-        val f = existente("cola.log")
-        if (resto.isEmpty()) f.delete() else f.writeText(resto.joinToString("\n", postfix = "\n") { it.enLinea() })
+        synchronized(CANDADO) {
+            val resto = cola().drop(n)
+            val f = existente("cola.log")
+            if (resto.isEmpty()) f.delete() else f.writeText(resto.joinToString("\n", postfix = "\n") { it.enLinea() })
+        }
     }
 
     /**
      * Deshacer una entrada hecha sin señal que todavía no se envió: se quita de la cola y del registro la ÚLTIMA entrada de ese
      * boleto. Devuelve true si estaba en la cola; si ya se envió (o no hay), hay que deshacerla en el servidor.
      */
-    @Synchronized
-    fun quitarUltimaEntrada(ticketId: String): Boolean {
+    fun quitarUltimaEntrada(ticketId: String): Boolean = synchronized(CANDADO) {
         fun sinLaUltima(nombre: String): Boolean {
             val todas = leerLineas(nombre)
             val i = todas.indexOfLast { it.ticketId == ticketId && it.modo == ModoPuerta.ENTRADA }
@@ -768,22 +776,21 @@ class AlmacenSinRed(private val carpeta: File) {
         }
         val enCola = sinLaUltima("cola.log")
         if (enCola) sinLaUltima("registro.log")
-        return enCola
+        enCola
     }
 
     /**
      * Instala una lista recién bajada y devuelve el registro que sigue valiendo (ver `registroQueSigueValiendo`).
      * Una descarga sin claves no deja en pie la lista anterior, que pudo traerlas.
      */
-    @Synchronized
-    fun instalarLista(entradas: List<EntradaManifiesto>, meta: MetaManifiesto, conClaves: Boolean, inicioDescargaMs: Long): List<EscaneoLocal> {
+    fun instalarLista(entradas: List<EntradaManifiesto>, meta: MetaManifiesto, conClaves: Boolean, inicioDescargaMs: Long): List<EscaneoLocal> = synchronized(CANDADO) {
         // Se lee antes de borrar: una descarga sin claves se lleva el archivo del registro si no hay cola.
         val siguen = registroQueSigueValiendo(registro(), entradas.associateBy { it.id }, inicioDescargaMs)
         if (!conClaves) borrar(MotivoBorrado.DESCARGA_SIN_CLAVES)
         guardarLista(entradas.asSequence(), meta)
         val f = archivo("registro.log")
         if (siguen.isEmpty()) f.delete() else f.writeText(siguen.joinToString("\n", postfix = "\n") { it.enLinea() })
-        return siguen
+        siguen
     }
 
     fun anotarConflictos(conflictos: List<ConflictoSync>) {

@@ -32,6 +32,35 @@ class PuertaTransferidoTest {
     private fun validador(claveVigente: String?) =
         ValidadorLocal("ev1", lista(claveVigente).associateBy { it.id })
 
+    /** La pantalla y la descarga usan cada una su `AlmacenSinRed`: lo escaneado mientras se instala no se pisa. */
+    @Test
+    fun loEscaneadoMientrasSeInstalaLaListaNoSePierde() {
+        val dir = carpeta.newFolder("carrera")
+        val instalando = java.util.concurrent.CountDownLatch(1)
+        val boletos = listOf(EntradaManifiesto("antes", false, "a"), EntradaManifiesto("durante", false, "b"))
+        var recorridos = 0
+        // El segundo recorrido es el que escribe la lista: el registro ya se leyó y todavía no se reescribe.
+        val lentos = object : AbstractList<EntradaManifiesto>() {
+            override val size get() = boletos.size
+            override fun get(index: Int) = boletos[index]
+            override fun iterator(): Iterator<EntradaManifiesto> {
+                if (++recorridos == 2) {
+                    instalando.countDown()
+                    Thread.sleep(300)
+                }
+                return boletos.iterator()
+            }
+        }
+        AlmacenSinRed(dir).anotarSoloRegistro(EscaneoLocal(ahora - 1_000, "antes", ModoPuerta.ENTRADA))
+        val meta = MetaManifiesto("ev1", null, ahora, boletos.size, true, null, null)
+        val descarga = kotlin.concurrent.thread { AlmacenSinRed(dir).instalarLista(lentos, meta, true, ahora) }
+        assertTrue(instalando.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        AlmacenSinRed(dir).anotar(EscaneoLocal(ahora + 1, "durante", ModoPuerta.ENTRADA))
+        descarga.join()
+
+        assertEquals(listOf("antes", "durante"), AlmacenSinRed(dir).registro().map { it.ticketId })
+    }
+
     @Test
     fun alBajarUnaListaNuevaNoSeOlvidaLoQueEllaNoRefleja() {
         val almacen = AlmacenSinRed(carpeta.newFolder("puerta"))
