@@ -693,6 +693,11 @@ final class AdminPromotorRonda2PerfilTests: XCTestCase {
             ["–", "–", "–"])
     }
 
+    func testPerfilSinEventosNoLlevaSuCifra() {
+        let cifras = AdminCifrasPerfil.cifras(ventasHoy: 1500, ordenesHoy: 12, eventosProximos: 3, veEventos: false)
+        XCTAssertEqual(cifras.map { $0.etiqueta }, ["Vendido hoy", "Órdenes hoy"])
+    }
+
     func testCuentaLosEventosQueTodaviaNoTerminan() {
         let ahora = instanteRonda2("2026-12-13T18:00:00Z")
         func evento(_ id: String, _ estado: String, _ inicia: String) -> AdminEvento {

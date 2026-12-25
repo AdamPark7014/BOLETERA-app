@@ -132,7 +132,8 @@ struct AdminRaizView: View {
             AdminCifrasPerfil.proximos(lista)
         }
         return AdminCifrasPerfil.cifras(
-            ventasHoy: hoy.ventasHoy, ordenesHoy: hoy.ordenesHoy, eventosProximos: proximos)
+            ventasHoy: hoy.ventasHoy, ordenesHoy: hoy.ordenesHoy, eventosProximos: proximos,
+            veEventos: tiene(.eventos))
     }
 
     /// «Administración» del Perfil: «Recintos y mapas» (quien administra o gerencia un recinto) y el equipo (quien lo maneja).

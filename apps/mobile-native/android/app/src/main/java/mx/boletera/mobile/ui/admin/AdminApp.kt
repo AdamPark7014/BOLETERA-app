@@ -557,8 +557,8 @@ private fun AdminRaiz(
                                         onCambiar = onCambiarPerfil,
                                         onSalir = onSalir,
                                         // Lo que le sirve a quien administra, no lo mismo que Hoy: cuántos eventos vienen,
-                                        // cuántos van atrasados y cuántos ya se agotaron.
-                                        cifras = listOf(
+                                        // cuántos van atrasados y cuántos ya se agotaron. Quien no ve Eventos (Finanzas) no las lleva.
+                                        cifras = if (PESTANA_EVENTOS !in pestanas) emptyList() else listOf(
                                             CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(proximos.size), "Eventos próximos"),
                                             CifraPerfil(if (listaRitmo.isEmpty() && ritmo.estado !is EstadoCarga.Listo) "–" else FormatoEquipo.entero(atrasados), "Atrasados"),
                                             CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(agotados), "Agotados"),

@@ -604,16 +604,17 @@ struct AdminResumenEvento: Decodable {
 // MARK: Perfil
 
 enum AdminCifrasPerfil {
-    /// Las tres cifras del encabezado del Perfil del admin; «–» mientras no hay dato.
-    static func cifras(ventasHoy: Double?, ordenesHoy: Int?, eventosProximos: Int?) -> [CifraPerfil] {
+    /// Las cifras del encabezado del Perfil del admin; «–» mientras no hay dato. Quien no ve Eventos (Finanzas) no lleva la de eventos.
+    static func cifras(ventasHoy: Double?, ordenesHoy: Int?, eventosProximos: Int?, veEventos: Bool = true) -> [CifraPerfil] {
         let ventas: String = ventasHoy.map { (v: Double) -> String in Formato.pesos(v) } ?? "–"
         let ordenes: String = ordenesHoy.map { (n: Int) -> String in Formato.entero(n) } ?? "–"
         let proximos: String = eventosProximos.map { (n: Int) -> String in Formato.entero(n) } ?? "–"
-        return [
+        var lista: [CifraPerfil] = [
             CifraPerfil(valor: ventas, etiqueta: "Vendido hoy"),
             CifraPerfil(valor: ordenes, etiqueta: "Órdenes hoy"),
-            CifraPerfil(valor: proximos, etiqueta: "Eventos próximos"),
         ]
+        if veEventos { lista.append(CifraPerfil(valor: proximos, etiqueta: "Eventos próximos")) }
+        return lista
     }
 
     /// Cuántos eventos de la lista todavía no terminan.

@@ -1543,8 +1543,8 @@ def finanzas(p: Pantalla) -> None:
     p.captura("hoy", HOME["finanzas"], t=40, extra_espera=2)
     modulos_exactos(p, ["Hoy", "Órdenes", "Reportes", "Perfil"], ["Eventos", "Boletos", "Mis boletos"])
     with Paso(p, "ordenes", rec):
-        pestana(p, "Órdenes", ["Pagadas", "Todas", "Buscar"], t=30)
-        p.captura("ordenes-lista", ["Pagadas", "Todas", "Buscar"], t=20, extra_espera=1.5)
+        pestana(p, "Órdenes", ["Últimas órdenes", "Folio, nombre o correo"], t=30)
+        p.captura("ordenes-lista", ["Últimas órdenes", "Folio, nombre o correo"], t=20, extra_espera=1.5)
         if p.tocar_si_hay("Reembolsos", ymax=0.4):
             p.captura("reembolsos", ["Reembolsos", "Por hacer", "No hay"], t=20, extra_espera=1.5)
     reportes_y_perfil(p, rec)
