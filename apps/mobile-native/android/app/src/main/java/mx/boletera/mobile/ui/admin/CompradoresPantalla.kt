@@ -277,8 +277,13 @@ private fun HojaDeComprador(
                     }
                     Texto(FormatoEquipo.pesos(o.total), peso = FontWeight.Bold, maxLineas = 1, tabular = true)
                 }
+                // La frase larga («Cobrado sin boleto…») va sola en su renglón: al lado dejaría la fecha sin lugar.
+                val estadoAparte = o.estado == "PENDING_REFUND"
+                if (estadoAparte) {
+                    Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado), Modifier.padding(top = Esp.S), lineas = 2)
+                }
                 Row(Modifier.fillMaxWidth().padding(top = Esp.S), horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalAlignment = Alignment.CenterVertically) {
-                    Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado))
+                    if (!estadoAparte) Etiquetita(etiquetaEstadoOrden(o.estado), colorDeEstadoOrden(o.estado))
                     Texto(
                         listOfNotNull(FormatoEquipo.fechaHora24(o.creada).ifBlank { null }, etiquetaCanal(o.canal).ifBlank { null }, o.boletos.takeIf { it > 0 }?.let { FormatoEquipo.boletos(it) }).joinToString(" · "),
                         tam = 12.sp,

@@ -298,8 +298,8 @@ internal fun colorDeEstadoOrden(estado: String): Color {
     val piel = LocalPiel.current
     return when (estado) {
         "COMPLETED" -> piel.exito
-        "PENDING", "PENDING_REFUND", "PARTIALLY_REFUNDED" -> piel.aviso
-        "FAILED", "CANCELLED" -> piel.peligro
+        "PENDING", "PARTIALLY_REFUNDED" -> piel.aviso
+        "PENDING_REFUND", "FAILED", "CANCELLED" -> piel.peligro
         else -> piel.tintaSuave
     }
 }

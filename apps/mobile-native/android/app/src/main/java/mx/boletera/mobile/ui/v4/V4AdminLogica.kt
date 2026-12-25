@@ -234,7 +234,7 @@ internal fun v4FiltrarEventos(todos: List<EventoVista>, texto: String, vista: V4
 
 // ───────────────────────── Órdenes ─────────────────────────
 
-/** El color de la píldora de una orden: Completada en verde, Pendiente de pago o reembolso parcial en ámbar, Por reembolsar o fallida en rojo. */
+/** El color de la píldora de una orden: Completada en verde, Pendiente de pago o reembolso parcial en ámbar, cobrado sin boleto o fallida en rojo. */
 internal fun v4TonoDeOrden(estado: String): V4Tono = when (estado) {
     "COMPLETED" -> V4Tono.Ok
     "PENDING", "PARTIALLY_REFUNDED" -> V4Tono.Atencion

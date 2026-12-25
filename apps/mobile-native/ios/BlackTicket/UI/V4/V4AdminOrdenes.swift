@@ -592,10 +592,11 @@ struct V4AdminOrdenTarjeta: View {
 
     /// El folio en letra de código y el estado, uno al lado del otro (uno debajo del otro con letra muy grande).
     @ViewBuilder private func pie(_ c: V4Colores) -> some View {
-        if tamanoLetra.isAccessibilitySize {
+        // La frase larga («Cobrado sin boleto…») va en su renglón: al lado dejaría el folio sin lugar.
+        if tamanoLetra.isAccessibilitySize || fila.estado == "PENDING_REFUND" {
             VStack(alignment: .leading, spacing: V4Espacio.s2) {
                 folio(c)
-                V4Chip(texto: estado.texto, tono: estado.tono)
+                V4Chip(texto: estado.texto, tono: estado.tono, lineas: 2)
             }
         } else {
             HStack(alignment: .center, spacing: V4Espacio.s2) {
@@ -725,7 +726,8 @@ struct V4AdminOrdenFilaTabla: View {
                             .foregroundStyle(c.tx)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
-                        V4Chip(texto: estado.texto, tono: estado.tono)
+                        V4Chip(texto: estado.texto, tono: estado.tono, lineas: fila.estado == "PENDING_REFUND" ? 2 : 1)
+                            .frame(maxWidth: fila.estado == "PENDING_REFUND" ? 180 : nil, alignment: .trailing)
                     }
                 }
                 .padding(.horizontal, V4Espacio.s4)

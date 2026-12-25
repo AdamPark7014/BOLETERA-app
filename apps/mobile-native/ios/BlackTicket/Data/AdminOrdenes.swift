@@ -33,7 +33,8 @@ enum AdminFiltroEstado: String, CaseIterable, Identifiable, Equatable {
         case .canceladas: return "Canceladas"
         case .reembolsadas: return "Reembolsadas"
         case .reembolsoParcial: return "Reembolso parcial"
-        case .porReembolsar: return "Por reembolsar"
+        // La forma corta en el filtro (como la web); la fila y el detalle dicen la frase completa.
+        case .porReembolsar: return "Sin boleto"
         }
     }
 

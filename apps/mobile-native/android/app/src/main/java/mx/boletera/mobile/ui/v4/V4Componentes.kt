@@ -298,7 +298,7 @@ enum class V4Tono { Ok, Atencion, Error, Info, Neutro }
 
 /** Estado corto con punto: Pagado, Por vencer, Vencido, En vivo. */
 @Composable
-fun V4Insignia(texto: String, tono: V4Tono, modifier: Modifier = Modifier) {
+fun V4Insignia(texto: String, tono: V4Tono, modifier: Modifier = Modifier, lineas: Int = 1) {
     val c = LocalV4.current
     val (fondo, letra) = when (tono) {
         V4Tono.Ok -> c.okBg to c.ok
@@ -313,7 +313,7 @@ fun V4Insignia(texto: String, tono: V4Tono, modifier: Modifier = Modifier) {
     ) {
         Box(Modifier.size(6.dp).clip(CircleShape).background(letra))
         Spacer(Modifier.width(6.dp))
-        Text(texto, color = letra, style = V4Letra.MetaStrong, maxLines = 1)
+        Text(texto, color = letra, style = V4Letra.MetaStrong, maxLines = lineas)
     }
 }
 

@@ -175,6 +175,8 @@ struct V4Chip: View {
     let texto: String
     var glifo: String? = nil
     var tono: V4TonoChip = .neutro
+    /// Con más de uno, un estado largo se parte en renglones en vez de empujar a los demás.
+    var lineas = 1
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -185,13 +187,15 @@ struct V4Chip: View {
             }
             Text(texto)
                 .font(V4Rol.etiqueta.font)
-                .lineLimit(1)
+                .lineLimit(lineas)
+                .multilineTextAlignment(.leading)
         }
         .foregroundStyle(par.letra)
         .padding(.horizontal, V4Espacio.s3)
+        .padding(.vertical, lineas > 1 ? 4 : 0)
         .frame(minHeight: 28)
         .background(Capsule(style: .continuous).fill(par.fondo))
-        .fixedSize(horizontal: true, vertical: false)
+        .fixedSize(horizontal: lineas == 1, vertical: lineas > 1)
     }
 
     private func colores(_ c: V4Colores) -> (fondo: Color, letra: Color) {

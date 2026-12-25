@@ -192,7 +192,7 @@ internal fun DetalleOrden(
                     Carta {
                         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Texto("Estado", color = piel.tintaSuave)
-                            Etiquetita(etiquetaEstadoOrden(d.estado), colorDeEstadoOrden(d.estado))
+                            Etiquetita(etiquetaEstadoOrden(d.estado), colorDeEstadoOrden(d.estado), Modifier.padding(start = Esp.S), lineas = 2)
                         }
                         FilaDato("Fecha", FormatoEquipo.fechaHora24(d.creada).ifBlank { "Sin dato" })
                         FilaDato("Método de pago", etiquetaMetodoPago(d.metodo))

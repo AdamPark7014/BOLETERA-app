@@ -713,7 +713,10 @@ final class AdminTests: XCTestCase {
         XCTAssertEqual(AdminEtiquetas.estadoOrden("COMPLETED"), "Completada")
         XCTAssertEqual(AdminEtiquetas.estadoOrden("PENDING"), "Pendiente de pago")
         XCTAssertEqual(AdminEtiquetas.estadoOrden("FAILED"), "Pago fallido")
-        XCTAssertEqual(AdminEtiquetas.estadoOrden("PENDING_REFUND"), "Por reembolsar")
+        // El mismo texto y color que la web; la forma corta es solo la del filtro.
+        XCTAssertEqual(AdminEtiquetas.estadoOrden("PENDING_REFUND"), "Cobrado sin boleto, por reembolsar")
+        XCTAssertEqual(AdminFiltroEstado.porReembolsar.titulo, "Sin boleto")
+        XCTAssertEqual(AdminEtiquetas.tonoOrden("PENDING_REFUND"), .peligro)
         XCTAssertEqual(AdminEtiquetas.estadoOrden("PARTIALLY_REFUNDED"), "Reembolso parcial")
         XCTAssertEqual(AdminEtiquetas.estadoOrden("completed"), "Completada")
         XCTAssertEqual(AdminEtiquetas.estadoOrden(nil), "Sin estado")

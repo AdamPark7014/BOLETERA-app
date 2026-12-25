@@ -110,10 +110,15 @@ fun etiquetaEstadoOrden(estado: String): String = when (estado) {
     "FAILED" -> "Pago fallido"
     "REFUNDED" -> "Reembolsada"
     "PARTIALLY_REFUNDED" -> "Reembolso parcial"
-    "PENDING_REFUND" -> "Por reembolsar"
+    // Como la web (`orderModel.ts`): el cobro entró y no salieron boletos; hay que devolver el dinero.
+    "PENDING_REFUND" -> "Cobrado sin boleto, por reembolsar"
     "CANCELLED" -> "Cancelada"
     else -> "Sin estado"
 }
+
+/** La forma corta, para el botón y la lista del filtro; la fila y el detalle dicen la frase completa (como la web). */
+fun etiquetaCortaEstadoOrden(estado: String): String =
+    if (estado == "PENDING_REFUND") "Sin boleto" else etiquetaEstadoOrden(estado)
 
 /** Los estados que sirven de filtro, en el orden en que se enseñan. */
 val ESTADOS_DE_ORDEN: List<String> =

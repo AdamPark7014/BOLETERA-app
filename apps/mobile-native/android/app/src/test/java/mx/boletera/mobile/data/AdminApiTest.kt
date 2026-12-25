@@ -285,10 +285,18 @@ class AdminApiTest {
     fun lasEtiquetasDeEstadoYMetodoEstanEnEspanolSencillo() {
         assertEquals("Completada", etiquetaEstadoOrden("COMPLETED"))
         assertEquals("Pendiente de pago", etiquetaEstadoOrden("PENDING"))
-        assertEquals("Por reembolsar", etiquetaEstadoOrden("PENDING_REFUND"))
+        assertEquals("Cobrado sin boleto, por reembolsar", etiquetaEstadoOrden("PENDING_REFUND"))
         assertEquals("Transferencia", etiquetaMetodoPago("BANK_TRANSFER"))
         assertEquals("Sin dato", etiquetaMetodoPago(null))
         assertTrue(ESTADOS_DE_ORDEN.all { etiquetaEstadoOrden(it) != "Sin estado" })
         assertTrue(CANALES_DE_ORDEN.all { etiquetaCanal(it).isNotBlank() })
+    }
+
+    /** El mismo texto y color que la web: en rojo, con la forma corta solo en el filtro. */
+    @Test
+    fun elCobroSinBoletoSeDiceEnteroYEnRojo() {
+        assertEquals("Sin boleto", etiquetaCortaEstadoOrden("PENDING_REFUND"))
+        assertEquals("Reembolsada", etiquetaCortaEstadoOrden("REFUNDED"))
+        assertEquals(mx.boletera.mobile.ui.v4.V4Tono.Error, mx.boletera.mobile.ui.v4.v4TonoDeOrden("PENDING_REFUND"))
     }
 }

@@ -707,7 +707,7 @@ struct AdminOrdenRenglon: View {
     }
 
     private var etiquetaEstado: some View {
-        AdminEtiquetita(texto: AdminEtiquetas.estadoOrden(fila.estado), color: tono.color(piel))
+        AdminEtiquetita(texto: AdminEtiquetas.estadoOrden(fila.estado), color: tono.color(piel), lineas: 2)
     }
 
     @ViewBuilder private var textoBoletos: some View {
@@ -1081,7 +1081,8 @@ struct AdminOrdenCabecera: View {
     private var etiquetaEstado: some View {
         AdminEtiquetita(
             texto: AdminEtiquetas.estadoOrden(fila.estado),
-            color: AdminEtiquetas.tonoOrden(fila.estado).color(piel))
+            color: AdminEtiquetas.tonoOrden(fila.estado).color(piel),
+            lineas: 2)
     }
 
     /// El folio crece con la letra del sistema (antes era de tamaño fijo y se quedaba chico entre letras grandes).

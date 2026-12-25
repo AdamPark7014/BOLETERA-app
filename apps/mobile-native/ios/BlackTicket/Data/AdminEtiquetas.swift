@@ -45,7 +45,8 @@ enum AdminEtiquetas {
         case "REFUNDED": return "Reembolsada"
         case "PARTIALLY_REFUNDED": return "Reembolso parcial"
         case "CANCELLED": return "Cancelada"
-        case "PENDING_REFUND": return "Por reembolsar"
+        // Como la web (`orderModel.ts`): el cobro entró y no salieron boletos; hay que devolver el dinero.
+        case "PENDING_REFUND": return "Cobrado sin boleto, por reembolsar"
         case "": return "Sin estado"
         default: return humanizar(estado)
         }

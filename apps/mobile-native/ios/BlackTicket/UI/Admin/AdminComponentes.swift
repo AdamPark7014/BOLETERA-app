@@ -93,12 +93,16 @@ struct AdminEtiquetita: View {
     let color: Color
     /// Va dentro de una tarjeta negra (aunque la piel sea clara): tinte más fuerte y texto claro.
     var sobreOscuro = false
+    /// Renglones que puede ocupar un estado largo («Cobrado sin boleto, por reembolsar»).
+    var lineas = 1
 
     var body: some View {
         Text(texto)
             .font(Tipografia.texto(12, .bold))
             .foregroundStyle(AdminColores.textoSobreTinte(color, piel: piel, sobreOscuro: sobreOscuro))
-            .lineLimit(1)
+            .lineLimit(lineas)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: lineas > 1)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(color.opacity(sobreOscuro ? 0.30 : 0.14), in: Capsule())

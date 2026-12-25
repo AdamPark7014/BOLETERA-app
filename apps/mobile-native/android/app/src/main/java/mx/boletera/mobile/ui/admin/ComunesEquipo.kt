@@ -268,7 +268,7 @@ internal fun colorDeTextoSobreTinte(color: Color, pielOscura: Boolean): Color =
 
 /** Píldora pequeña con el estado de algo («En venta», «Completada»). Texto de 12 sp con contraste de 4.5:1. */
 @Composable
-internal fun Etiquetita(texto: String, color: Color, modifier: Modifier = Modifier, sobreOscuro: Boolean = false) {
+internal fun Etiquetita(texto: String, color: Color, modifier: Modifier = Modifier, sobreOscuro: Boolean = false, lineas: Int = 1) {
     val piel = LocalPiel.current
     // `sobreOscuro`: la píldora va dentro de una tarjeta negra (aunque la piel sea clara): tinte más fuerte y texto claro.
     Text(
@@ -281,7 +281,7 @@ internal fun Etiquetita(texto: String, color: Color, modifier: Modifier = Modifi
         lineHeight = 16.sp,
         fontWeight = FontWeight.SemiBold,
         fontFamily = V4Fuentes.Texto,
-        maxLines = 1,
+        maxLines = lineas,
     )
 }
 

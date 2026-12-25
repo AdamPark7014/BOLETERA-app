@@ -54,6 +54,7 @@ import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.OrdenAdmin
 import mx.boletera.mobile.data.SeccionDeOrdenes
 import mx.boletera.mobile.data.etiquetaCanal
+import mx.boletera.mobile.data.etiquetaCortaEstadoOrden
 import mx.boletera.mobile.data.etiquetaEstadoOrden
 import mx.boletera.mobile.ui.admin.BuscadorFijo
 import mx.boletera.mobile.ui.admin.DetalleOrden
@@ -193,7 +194,7 @@ internal fun OrdenesV4(
                                 V4FilaDeFiltros {
                                     item {
                                         V4ChipFiltro(
-                                            f.estado?.let { etiquetaEstadoOrden(it) } ?: "Estado",
+                                            f.estado?.let { etiquetaCortaEstadoOrden(it) } ?: "Estado",
                                             activo = f.estado != null, onClick = { hoja = HojaDeFiltro.ESTADO }, desplegable = true,
                                         )
                                     }
@@ -340,7 +341,7 @@ internal fun OrdenesV4(
             HojaDeFiltro.ESTADO -> V4HojaDeOpciones(
                 titulo = "Estado de la orden",
                 opciones = listOf(Triple("Todas", f.estado == null, "")) +
-                    ESTADOS_DE_ORDEN.map { Triple(etiquetaEstadoOrden(it), f.estado == it, it) },
+                    ESTADOS_DE_ORDEN.map { Triple(etiquetaCortaEstadoOrden(it), f.estado == it, it) },
                 onElegir = { lista.aplicar(f.copy(estado = it.ifEmpty { null })) },
                 onCerrar = { hoja = null },
             )
@@ -436,14 +437,19 @@ private fun V4TarjetaDeOrden(
                     }
                 }
                 Spacer(Modifier.height(4.dp))
+                // Todas las órdenes dicen su estado; con el filtro de estado puesto, el chip ya lo dice.
+                val conEstado = !BuscadorFijo.estadoRepetido(estadoYaFiltrado, o.estado)
+                // La frase larga («Cobrado sin boleto…») lleva su propio renglón: al lado dejaría el folio sin lugar.
+                val estadoAparte = conEstado && o.estado == "PENDING_REFUND"
+                if (estadoAparte) {
+                    V4Insignia(etiquetaEstadoOrden(o.estado), v4TonoDeOrden(o.estado), lineas = 2)
+                    Spacer(Modifier.height(4.dp))
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(o.folio, color = c.tx3, style = V4Letra.Mono, maxLines = 2, modifier = Modifier.weight(1f))
                     // Un correo de relleno de taquilla no es de nadie: se marca para que no se intente escribirle.
                     if (o.sinCorreoReal) V4Insignia("Sin correo", V4Tono.Neutro)
-                    // Todas las órdenes dicen su estado; con el filtro de estado puesto, el chip ya lo dice.
-                    if (!BuscadorFijo.estadoRepetido(estadoYaFiltrado, o.estado)) {
-                        V4Insignia(etiquetaEstadoOrden(o.estado), v4TonoDeOrden(o.estado))
-                    }
+                    if (conEstado && !estadoAparte) V4Insignia(etiquetaEstadoOrden(o.estado), v4TonoDeOrden(o.estado))
                 }
             }
         }
