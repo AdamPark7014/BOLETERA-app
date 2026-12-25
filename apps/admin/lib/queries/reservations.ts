@@ -62,8 +62,9 @@ export function useReservationOrdersMetrics(params: ReservationRangeParams = {})
 }
 
 /** Pending / completed orders used as checkout holds and conversions. */
-export function useReservationOrders(filters: Record<string, unknown> = {}) {
+export function useReservationOrders(filters: Record<string, unknown> = {}, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: queryKeys.reservations.orders(filters),
     // El endpoint manda el sobre paginado; versiones viejas mandaban el arreglo.
     queryFn: ({ signal }) => http<OrdersEnvelope | OrderRow[]>('/admin/orders', { signal }),

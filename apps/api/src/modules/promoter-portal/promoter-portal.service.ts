@@ -74,6 +74,11 @@ export class PromoterPortalService {
     return actor.role === 'PROMOTER';
   }
 
+  /** El margen de la boletera (`internal`) es solo de su equipo: ni el promotor ni el gerente de recinto lo reciben. */
+  private seesMargin(actor: PortalActor) {
+    return !this.isPromoter(actor) && actor.role !== 'VENUE_MANAGER';
+  }
+
   /** El evento, si quien pide puede verlo. 404 para no revelar si existe. */
   async eventFor(actor: PortalActor, eventId: string) {
     const event = await this.prisma.event.findUnique({
@@ -235,7 +240,7 @@ export class PromoterPortalService {
       }),
       // Reembolsos ya procesados de ESAS mismas órdenes (solo el equipo de la boletera ve el neto). Con la orden:
       // de cada uno el promotor solo devuelve la parte de boleto, no el cargo por servicio ni el IVA del comprador.
-      this.isPromoter(actor)
+      !this.seesMargin(actor)
         ? Promise.resolve(null)
         : this.prisma.refund.findMany({
             where: { status: RefundStatus.COMPLETED, order: { ...PAID, eventId } },
@@ -340,7 +345,7 @@ export class PromoterPortalService {
           exits: Number(d.exits ?? 0),
         })),
     };
-    if (this.isPromoter(actor)) return result;
+    if (!this.seesMargin(actor)) return result;
     const refunds = money((refundRows ?? []).reduce((n, r) => n + Number(r.amount), 0));
     const refundedTickets = money(
       (refundRows ?? []).reduce((n, r) => n + refundTicketPart(r.order, r.amount), 0)

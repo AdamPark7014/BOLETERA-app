@@ -120,6 +120,9 @@ struct V4AdminEventoDetalleView: View {
 
     private var tinte: V4Tinte { V4Tinte(matiz: ficha.artwork?.matiz, oscuro: piel.v4.oscuro) }
 
+    /// El gerente de recinto no ve órdenes: sin «Ver N órdenes» y con las zonas de solo lectura.
+    private var veOrdenes: Bool { NegSeccionOrdenes.deRol(sesion.usuario?.role).contains(.ordenes) }
+
     private var puedeAdministrar: Bool { AdminEvPermisos.puedeAdministrarEventos(rol: sesion.usuario?.role) }
 
     // MARK: Cuerpo
@@ -263,7 +266,7 @@ struct V4AdminEventoDetalleView: View {
         VStack(alignment: .leading, spacing: V4Espacio.s4) {
             if ficha.tieneVentas {
                 V4AdminTarjetaVendidos(
-                    ficha: ficha, ordenes: totales?.ordenes ?? ficha.ordenesRegistradas, sinOrdenes: sinOrdenes
+                    ficha: ficha, ordenes: totales?.ordenes ?? ficha.ordenesRegistradas, sinOrdenes: sinOrdenes || !veOrdenes
                 ) {
                     verOrdenes(AdminOrdenesConsulta(filtro: .completadas, evento: filtroEvento))
                 }
@@ -404,6 +407,11 @@ struct V4AdminEventoDetalleView: View {
         }
     }
 
+    private func alTocarZona(_ zona: PromotorZona) -> (() -> Void)? {
+        guard veOrdenes else { return nil }
+        return { verOrdenes(ordenesDe(zona)) }
+    }
+
     private func bloqueDeZonas(titulo: String, lista: [PromotorZona]) -> some View {
         VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
             V4AdminTituloSeccion(titulo: titulo)
@@ -412,10 +420,8 @@ struct V4AdminEventoDetalleView: View {
                     ForEach(Array(lista.enumerated()), id: \.element.id) { (item: (offset: Int, element: PromotorZona)) in
                         if item.offset > 0 { V4AdminFilete(sangria: V4Espacio.s4) }
                         V4AdminFilaZona(
-                            zona: item.element, mostrarIngreso: !sinOrdenes, color: colorDeZona(item.element)
-                        ) {
-                            verOrdenes(ordenesDe(item.element))
-                        }
+                            zona: item.element, mostrarIngreso: !sinOrdenes, color: colorDeZona(item.element),
+                            alTocar: alTocarZona(item.element))
                     }
                 }
             }
@@ -425,9 +431,8 @@ struct V4AdminEventoDetalleView: View {
     /// Un grupo con una sola zona se pinta directo; con varias, se pliega y enseña su suma.
     @ViewBuilder private func filaDeGrupo(_ grupo: AdminGrupoZonas) -> some View {
         if grupo.zonas.count == 1, let zona = grupo.zonas.first {
-            V4AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes, color: colorDeZona(zona)) {
-                verOrdenes(ordenesDe(zona))
-            }
+            V4AdminFilaZona(
+                zona: zona, mostrarIngreso: !sinOrdenes, color: colorDeZona(zona), alTocar: alTocarZona(zona))
         } else {
             let abierto: Bool = gruposAbiertos.contains(grupo.nombre)
             VStack(alignment: .leading, spacing: 0) {
@@ -449,9 +454,8 @@ struct V4AdminEventoDetalleView: View {
                     VStack(spacing: 0) {
                         ForEach(grupo.zonas, id: \.id) { (zona: PromotorZona) in
                             V4AdminFilete(sangria: V4Espacio.s4)
-                            V4AdminFilaZona(zona: zona, mostrarIngreso: !sinOrdenes, color: colorDeZona(zona)) {
-                                verOrdenes(ordenesDe(zona))
-                            }
+                            V4AdminFilaZona(
+                                zona: zona, mostrarIngreso: !sinOrdenes, color: colorDeZona(zona), alTocar: alTocarZona(zona))
                             .padding(.leading, V4Espacio.s3)
                         }
                     }
@@ -562,14 +566,17 @@ struct V4AdminEventoDetalleView: View {
             VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
                 V4AdminTituloSeccion(titulo: "En el evento")
                 V4AdminGrupo {
-                    V4AdminFila(
-                        glifo: "sliders-horizontal", color: V4Modulos.azul, titulo: "Operación del evento",
-                        detalle: "Venta en vivo, avísame, lista de espera, meta, cupones y exportar",
-                        identificador: "admin.evento.operacion"
-                    ) {
-                        operacionAbierta = true
+                    // Trae la lista de espera (correos y teléfonos) y el estado de cuenta: es de quien administra.
+                    if puedeAdministrar {
+                        V4AdminFila(
+                            glifo: "sliders-horizontal", color: V4Modulos.azul, titulo: "Operación del evento",
+                            detalle: "Venta en vivo, avísame, lista de espera, meta, cupones y exportar",
+                            identificador: "admin.evento.operacion"
+                        ) {
+                            operacionAbierta = true
+                        }
+                        V4AdminFilete()
                     }
-                    V4AdminFilete()
                     V4AdminFila(
                         glifo: "cube", color: V4Modulos.violeta, titulo: "Ver el recinto en 3D",
                         detalle: "El mapa del evento, con los asientos vendidos marcados",
@@ -971,42 +978,52 @@ struct V4AdminFilaZona: View {
     let zona: PromotorZona
     var mostrarIngreso = true
     let color: Color
-    let alTocar: () -> Void
+    /// Nil para quien no ve órdenes: la fila solo informa.
+    let alTocar: (() -> Void)?
 
     var body: some View {
-        let c: V4Colores = piel.v4
-        Button {
-            Haptica.toque(.light)
-            alTocar()
-        } label: {
-            VStack(alignment: .leading, spacing: V4Espacio.s2) {
-                HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
-                    Text(zona.nombre)
-                        .font(V4Rol.fuerte.font)
-                        .foregroundStyle(c.tx)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    if AdminZonaAgotada.esAgotada(zona) {
-                        V4Chip(texto: AdminZonaAgotada.etiqueta, tono: .ok)
-                    }
-                    Spacer(minLength: V4Espacio.s2)
-                    Text(Formato.pctTexto(zona.porcentajeVendido))
-                        .v4(.cifraS)
-                        .foregroundStyle(c.tx)
-                }
-                V4AdminBarraAvance(avance: zona.fraccionVendida, color: color)
-                V4AdminBoletosEIngreso(
-                    boletos: "\(Formato.entero(zona.vendidos)) de \(Formato.entero(zona.capacidad)) boletos",
-                    ingreso: AdminZonas.textoIngreso(vendidos: zona.vendidos, ingreso: zona.ingreso, mostrarIngreso: mostrarIngreso))
+        if let alTocar {
+            Button {
+                Haptica.toque(.light)
+                alTocar()
+            } label: {
+                contenido
             }
-            .padding(.horizontal, V4Espacio.s4)
-            .padding(.vertical, V4Espacio.s3)
-            .frame(maxWidth: .infinity, minHeight: V4Espacio.toque, alignment: .leading)
-            .contentShape(Rectangle())
+            .buttonStyle(V4EstiloPulsado(hundimiento: 0.99))
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Abre las órdenes de esta zona")
+        } else {
+            contenido
+                .accessibilityElement(children: .combine)
         }
-        .buttonStyle(V4EstiloPulsado(hundimiento: 0.99))
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Abre las órdenes de esta zona")
+    }
+
+    private var contenido: some View {
+        let c: V4Colores = piel.v4
+        return VStack(alignment: .leading, spacing: V4Espacio.s2) {
+            HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
+                Text(zona.nombre)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                if AdminZonaAgotada.esAgotada(zona) {
+                    V4Chip(texto: AdminZonaAgotada.etiqueta, tono: .ok)
+                }
+                Spacer(minLength: V4Espacio.s2)
+                Text(Formato.pctTexto(zona.porcentajeVendido))
+                    .v4(.cifraS)
+                    .foregroundStyle(c.tx)
+            }
+            V4AdminBarraAvance(avance: zona.fraccionVendida, color: color)
+            V4AdminBoletosEIngreso(
+                boletos: "\(Formato.entero(zona.vendidos)) de \(Formato.entero(zona.capacidad)) boletos",
+                ingreso: AdminZonas.textoIngreso(vendidos: zona.vendidos, ingreso: zona.ingreso, mostrarIngreso: mostrarIngreso))
+        }
+        .padding(.horizontal, V4Espacio.s4)
+        .padding(.vertical, V4Espacio.s3)
+        .frame(maxWidth: .infinity, minHeight: V4Espacio.toque, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 

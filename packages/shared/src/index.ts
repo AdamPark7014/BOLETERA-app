@@ -15,3 +15,4 @@ export * from './payment-label';
 export * from './event-when';
 export * from './checkout-conflict';
 export * from './pending-refund-store';
+export * from './modulos-por-perfil';

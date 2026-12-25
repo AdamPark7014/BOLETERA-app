@@ -69,8 +69,9 @@ export class AdminController {
    * Lista de órdenes con filtros (la app móvil y el buscador de soporte). Sin parámetros responde
    * lo mismo que antes: las 50 más recientes. `status` y `channel` deben ser valores del enum.
    */
+  // El gerente de recinto no ve órdenes ni datos de compradores (Adam, 25-12-2026): tampoco en las dos rutas de abajo.
   @Get('orders')
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER', 'FINANCE')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE')
   orders(
     @Request() req: { user: { organizationId?: string } },
     @Query('search') search?: string,
@@ -104,7 +105,7 @@ export class AdminController {
   }
 
   @Get('orders/:id')
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER', 'FINANCE')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE')
   async orderDetail(
     @Request()
     req: { user: { organizationId?: string; role?: string; email?: string; sub?: string } },
@@ -177,7 +178,7 @@ export class AdminController {
   }
 
   @Post('orders/:id/resend-email')
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
   resendEmail(@Request() req: { user: { organizationId?: string } }, @Param('id') id: string) {
     return this.admin.resendOrderEmail(scopeOf(req), id);
   }

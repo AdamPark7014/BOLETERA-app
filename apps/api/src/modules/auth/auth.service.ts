@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { JwtService, type JwtSignOptions } from '@nestjs/jwt';
 import { UserRole } from '@prisma/client';
+import { modulosDe } from '@boletera/shared';
 import * as bcrypt from 'bcrypt';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
@@ -339,6 +340,8 @@ export class AuthService {
       emailVerificationRequired: !rest.emailVerified && !isExemptFromCode(rest),
       organizationName: organization?.name ?? null,
       permissions: Array.from(permissionKeys).sort(),
+      // Qué módulos enseñan la web y las apps a esta cuenta (una sola lista para todas).
+      modules: modulosDe(user.role),
     };
   }
 

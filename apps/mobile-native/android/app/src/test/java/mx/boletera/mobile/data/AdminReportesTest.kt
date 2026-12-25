@@ -32,11 +32,12 @@ class AdminReportesTest {
         assertTrue(puedeVerReembolsos("FINANCE"))
         assertFalse(puedeVerReembolsos("VENUE_MANAGER"))
 
-        assertTrue(puedeVerOrdenes("VENUE_MANAGER"))
+        // Adam, 25-12: el gerente de recinto no ve órdenes ni datos de compradores.
+        assertFalse(puedeVerOrdenes("VENUE_MANAGER"))
         // Desde el 20-12 el API abre la lista y el detalle de órdenes a Finanzas (para reembolsar); el directorio de compradores no.
         assertTrue(puedeVerOrdenes("FINANCE"))
         assertFalse(puedeVerCompradores("FINANCE"))
-        assertTrue(puedeVerCompradores("VENUE_MANAGER"))
+        assertFalse(puedeVerCompradores("VENUE_MANAGER"))
         listOf("MARKETING", "AUDITOR", "SUPPORT", "PROMOTER", null).forEach { assertFalse(it.toString(), puedeVerOrdenes(it)) }
 
         assertTrue(puedeVerCalendario("ADMIN"))
@@ -52,7 +53,7 @@ class AdminReportesTest {
         val todas = listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.ORDENES, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL)
         assertEquals(todas, pestanasDeAdmin("ADMIN"))
         assertEquals(todas, pestanasDeAdmin("SUPER_ADMIN"))
-        assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.ORDENES, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("VENUE_MANAGER"))
+        assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("VENUE_MANAGER"))
         // Finanzas: la lista de órdenes y la cola de reembolsos dentro de la pestaña Órdenes.
         assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.ORDENES, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("FINANCE"))
         assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("MARKETING"))
@@ -69,7 +70,7 @@ class AdminReportesTest {
             listOf(SeccionDeOrdenes.ORDENES, SeccionDeOrdenes.REEMBOLSOS, SeccionDeOrdenes.COMPRADORES),
             seccionesDeOrdenes("ADMIN"),
         )
-        assertEquals(listOf(SeccionDeOrdenes.ORDENES, SeccionDeOrdenes.COMPRADORES), seccionesDeOrdenes("VENUE_MANAGER"))
+        assertTrue(seccionesDeOrdenes("VENUE_MANAGER").isEmpty())
         assertEquals(listOf(SeccionDeOrdenes.ORDENES, SeccionDeOrdenes.REEMBOLSOS), seccionesDeOrdenes("FINANCE"))
         assertTrue(seccionesDeOrdenes("MARKETING").isEmpty())
         assertEquals(listOf(SeccionDeOrdenes.ORDENES), seccionesDeOrdenes(null))

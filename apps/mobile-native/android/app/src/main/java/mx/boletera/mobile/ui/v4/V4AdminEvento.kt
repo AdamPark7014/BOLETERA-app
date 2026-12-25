@@ -498,7 +498,7 @@ internal fun V4BarraPlegadaDeEvento(
  * (Disponibles, Apartados si hay, Ya entraron) y lo cobrado por órdenes si hay órdenes. Las reglas de cada cifra son las de siempre.
  */
 @Composable
-internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: () -> Unit) {
+internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrdenes: (() -> Unit)?) {
     val c = LocalV4.current
     val tx = r.totales
     val letraEnorme = LocalDensity.current.fontScale > 1.3f
@@ -565,7 +565,7 @@ private fun TarjetaDeBoletos(
     etiqueta: EtiquetaEvento?,
     tinte: V4Tinte,
     letraEnorme: Boolean,
-    onVerOrdenes: () -> Unit,
+    onVerOrdenes: (() -> Unit)?,
 ) {
     val t = r.totales
     val forma = RoundedCornerShape(V4Dim.RXl)
@@ -658,7 +658,7 @@ private fun TarjetaDeBoletos(
             )
         }
         // El camino a las órdenes de este evento va junto al avance: no hay que bajar hasta el final.
-        if (t.ordenes > 0) {
+        if (t.ordenes > 0 && onVerOrdenes != null) {
             Spacer(Modifier.height(18.dp))
             V4Boton("Ver ${cuantos(t.ordenes, "orden", "órdenes")}", onVerOrdenes, estilo = V4EstiloBoton.Champana)
         }

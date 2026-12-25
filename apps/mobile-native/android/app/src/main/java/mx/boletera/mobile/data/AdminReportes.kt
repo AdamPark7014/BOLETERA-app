@@ -15,31 +15,31 @@ private fun rolEs(rol: String?, vararg roles: String): Boolean = rol?.trim()?.up
 
 /** Las rutas de `metrics`: ventas, analítica, ocupación, cupones, liquidaciones. Soporte no entra a esas rutas. */
 fun puedeVerReportes(rol: String?): Boolean =
-    rolEs(rol, "ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "FINANCE", "MARKETING", "AUDITOR")
+    "admin.reportes" in modulosDe(rol)
 
 /** `metrics/settlements`: lo que se liquida. Mercadotecnia y gerente de recinto no ven dinero de liquidaciones. */
-fun puedeVerLiquidaciones(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN", "FINANCE", "AUDITOR")
+fun puedeVerLiquidaciones(rol: String?): Boolean = "admin.liquidaciones" in modulosDe(rol)
 
 /** `payments/reconciliation`: cuadre de lo cobrado contra lo esperado (solo quien administra). */
-fun puedeVerConciliacion(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN")
+fun puedeVerConciliacion(rol: String?): Boolean = "admin.conciliacion" in modulosDe(rol)
 
 /** `payments/refunds`: la cola de reembolsos. */
-fun puedeVerReembolsos(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN", "FINANCE")
+fun puedeVerReembolsos(rol: String?): Boolean = "admin.reembolsos" in modulosDe(rol)
 
 /**
  * `admin/orders` y `admin/orders/:id`: la lista de órdenes y su detalle. Finanzas entra desde el 20-12 para reembolsar; su
- * detalle llega sin el código de cada boleto ni la respuesta cruda de la pasarela.
+ * detalle llega sin el código de cada boleto ni la respuesta cruda de la pasarela. El gerente de recinto no las ve (Adam, 25-12).
  */
-fun puedeVerOrdenes(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "FINANCE")
+fun puedeVerOrdenes(rol: String?): Boolean = "admin.ordenes" in modulosDe(rol)
 
 /** El directorio de compradores se arma con las órdenes (nombres, correos y teléfonos): Finanzas ve las órdenes, no el directorio. */
-fun puedeVerCompradores(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN", "VENUE_MANAGER")
+fun puedeVerCompradores(rol: String?): Boolean = "admin.compradores" in modulosDe(rol)
 
 /** `events/manage/calendar`: el calendario de la organización. */
-fun puedeVerCalendario(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN")
+fun puedeVerCalendario(rol: String?): Boolean = "admin.calendario" in modulosDe(rol)
 
-/** `promoter/events`: la lista de eventos que usa la pestaña Eventos (rutas de promotor y administrador). */
-fun puedeVerEventosAdmin(rol: String?): Boolean = rolEs(rol, "ADMIN", "SUPER_ADMIN")
+/** `promoter/events`: la lista de eventos que usa la pestaña Eventos. El gerente de recinto los mira, no los cambia (Adam, 25-12). */
+fun puedeVerEventosAdmin(rol: String?): Boolean = "admin.eventos" in modulosDe(rol)
 
 /** Solo la plataforma ve otras organizaciones: los demás roles el API los deja en la suya. */
 fun puedeElegirOrganizacion(rol: String?): Boolean = rolEs(rol, "SUPER_ADMIN")
@@ -77,7 +77,7 @@ object PestanaAdmin {
 fun pestanasDeAdmin(rol: String?): List<Int> {
     if (rol.isNullOrBlank()) return listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.ORDENES, PestanaAdmin.PERFIL)
     return buildList {
-        if (puedeVerReportes(rol)) add(PestanaAdmin.HOY)
+        if ("admin.hoy" in modulosDe(rol)) add(PestanaAdmin.HOY)
         if (puedeVerEventosAdmin(rol)) add(PestanaAdmin.EVENTOS)
         if (seccionesDeOrdenes(rol).isNotEmpty()) add(PestanaAdmin.ORDENES)
         if (puedeVerReportes(rol)) add(PestanaAdmin.REPORTES)

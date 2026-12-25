@@ -12,6 +12,53 @@ enum class Perfil(val etiqueta: String) {
     PUERTA("Puerta"),
 }
 
+/**
+ * Qué módulos ve cada rol cuando el servidor todavía no los dijo (sin señal, o un servidor anterior). La lista que manda es
+ * `packages/shared/src/modulos-por-perfil.ts`, que llega en `auth/me` (`modules`); una prueba del API revisa que esta copia
+ * sea idéntica. Un módulo por línea.
+ */
+private val MODULOS_POR_PERFIL: Map<String, Set<String>> = mapOf(
+    // MODULOS-INICIO
+    "admin.hoy" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "FINANCE", "MARKETING", "AUDITOR"),
+    "admin.eventos" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"),
+    "admin.calendario" to setOf("ADMIN", "SUPER_ADMIN"),
+    "admin.recintos" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"),
+    "admin.inventario" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"),
+    "admin.ordenes" to setOf("ADMIN", "SUPER_ADMIN", "FINANCE"),
+    "admin.reembolsos" to setOf("ADMIN", "SUPER_ADMIN", "FINANCE"),
+    "admin.compradores" to setOf("ADMIN", "SUPER_ADMIN"),
+    "admin.reportes" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "FINANCE", "MARKETING", "AUDITOR"),
+    "admin.liquidaciones" to setOf("ADMIN", "SUPER_ADMIN", "FINANCE", "AUDITOR"),
+    "admin.conciliacion" to setOf("ADMIN", "SUPER_ADMIN"),
+    "admin.salas" to setOf("ADMIN", "SUPER_ADMIN", "SUPPORT", "FINANCE", "VENUE_MANAGER"),
+    "promotor.eventos" to setOf("PROMOTER"),
+    "promotor.salas" to setOf("PROMOTER"),
+    "taquilla.vender" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "TAQUILLA", "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN"),
+    "taquilla.entregar" to setOf("ADMIN", "SUPER_ADMIN", "TAQUILLA", "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN"),
+    "puerta.escanear" to setOf("ADMIN", "SUPER_ADMIN", "TAQUILLA", "SCANNER"),
+    // MODULOS-FIN
+)
+
+/** Los módulos que mandó el servidor para el rol de la sesión. Los guarda y los relee [SessionStore]. */
+object ModulosDelServidor {
+    @Volatile
+    private var actual: Pair<String, Set<String>>? = null
+
+    fun poner(rol: String?, modulos: Collection<String>?) {
+        val r = rol?.trim()?.uppercase().orEmpty()
+        actual = if (r.isEmpty() || modulos.isNullOrEmpty()) null else r to modulos.toSet()
+    }
+
+    /** Null si no hay lista para ESE rol: entonces vale la copia de la app. */
+    fun de(rol: String): Set<String>? = actual?.takeIf { it.first == rol }?.second
+}
+
+/** Los módulos de este rol: los del servidor o, si no los ha dicho, los de la copia. */
+fun modulosDe(rol: String?): Set<String> {
+    val r = rol?.trim()?.uppercase().orEmpty()
+    return ModulosDelServidor.de(r) ?: MODULOS_POR_PERFIL.filterValues { r in it }.keys
+}
+
 private val ROLES_ADMIN = setOf(
     "SUPER_ADMIN", "ADMIN", "FINANCE", "MARKETING", "SUPPORT", "AUDITOR", "VENUE_MANAGER",
 )
@@ -36,16 +83,9 @@ fun perfilDe(role: String?): Perfil = when (role?.uppercase()) {
  * `resale/mine`, `discovery/events` y `me/favorites` responden 200 a todas), y va siempre al final.
  */
 fun perfilesDisponibles(role: String?): List<Perfil> {
-    val deTrabajo = when (role?.uppercase()) {
-        "SUPER_ADMIN", "ADMIN" -> listOf(Perfil.ADMIN, Perfil.TAQUILLA, Perfil.PUERTA)
-        "VENUE_MANAGER" -> listOf(Perfil.ADMIN, Perfil.TAQUILLA)
-        "FINANCE", "MARKETING", "SUPPORT", "AUDITOR" -> listOf(Perfil.ADMIN)
-        "PROMOTER" -> listOf(Perfil.PROMOTOR)
-        "TAQUILLA" -> listOf(Perfil.TAQUILLA, Perfil.PUERTA)
-        "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN" -> listOf(Perfil.TAQUILLA)
-        "SCANNER" -> listOf(Perfil.PUERTA)
-        else -> emptyList()
-    }
+    val modulos = modulosDe(role)
+    val deTrabajo = listOf(Perfil.ADMIN, Perfil.PROMOTOR, Perfil.TAQUILLA, Perfil.PUERTA)
+        .filter { modo -> modulos.any { it.startsWith("${modo.name.lowercase()}.") } }
     return deTrabajo + Perfil.COMPRADOR
 }
 

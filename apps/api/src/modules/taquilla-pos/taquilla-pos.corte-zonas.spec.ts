@@ -150,7 +150,7 @@ describe('TaquillaPosService · zona en las ventas del corte', () => {
 
 describe('GET taquilla/session/summary · quién queda limitado a su caja', () => {
   async function call(role: string) {
-    const getSessionSummary = jest.fn().mockResolvedValue({});
+    const getSessionSummary = jest.fn().mockResolvedValue({ recentSales: [] });
     const getPosSettings = jest.fn().mockResolvedValue({ blindCount: false });
     const controller = new TaquillaPosController({ getSessionSummary, getPosSettings } as never);
     await controller.sessionSummary(

@@ -74,6 +74,10 @@ private val PestanasDeTaquilla: List<V4Pestana> = listOf(
     V4Pestana(PestanaTaquilla.PERFIL.name, "Perfil", V4Gl.UserCircle, V4Gl.UserCircleFill),
 )
 
+/** Sin «Entregar» para quien no ve compradores (gerente de recinto): el servidor también le cierra esa búsqueda. */
+private fun pestanasDeTaquilla(puedeEntregar: Boolean): List<V4Pestana> =
+    if (puedeEntregar) PestanasDeTaquilla else PestanasDeTaquilla.filter { it.ruta != PestanaTaquilla.ENTREGAR.name }
+
 /**
  * Cómo se acomoda la pantalla según el aparato. Se calcula una vez aquí y baja a las pantallas.
  *  - teléfono vertical: una columna y barra de cobro anclada abajo;
@@ -142,7 +146,8 @@ private fun TaquillaContenido(
     // Con turno, Perfil es una pestaña más. Sin turno no hay barra (solo se puede abrir el turno): el avatar de la cabecera lleva a Perfil.
     var perfilSinTurno by rememberSaveable { mutableStateOf(false) }
     var pestanaNombre by rememberSaveable { mutableStateOf(PestanaTaquilla.VENDER.name) }
-    val pestana = PestanaTaquilla.valueOf(pestanaNombre)
+    val puedeEntregar = "taquilla.entregar" in modulosDe(session.userRole())
+    val pestana = PestanaTaquilla.valueOf(pestanaNombre).takeIf { it != PestanaTaquilla.ENTREGAR || puedeEntregar } ?: PestanaTaquilla.VENDER
     val enLinea = rememberEnLinea()
     val hayTurno = vm.turno != null
     val verPerfil = if (hayTurno) pestana == PestanaTaquilla.PERFIL else perfilSinTurno
@@ -197,7 +202,7 @@ private fun TaquillaContenido(
                 .background(piel.fondo)
                 .then(if (conRiel) Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Start)) else Modifier),
         ) {
-        if (conRiel) RielPestanas(pestana) { pestanaNombre = it.name }
+        if (conRiel) RielPestanas(pestana, puedeEntregar) { pestanaNombre = it.name }
         Scaffold(
             modifier = Modifier.weight(1f).fillMaxHeight(),
             containerColor = piel.fondo,
@@ -242,7 +247,7 @@ private fun TaquillaContenido(
             },
             bottomBar = {
                 if (mostrarNavegacion && !disp.usarRiel) {
-                    BarraPestanas(pestana) { pestanaNombre = it.name }
+                    BarraPestanas(pestana, puedeEntregar) { pestanaNombre = it.name }
                 }
             },
         ) { pad ->
@@ -274,7 +279,7 @@ private fun TaquillaContenido(
                                     vm.cargarResumen()
                                 },
                                 // «Entregar boletos» desde el éxito: va a Entregar con el folio ya buscado (TQ-A4-21).
-                                onEntregarOrden = { folio ->
+                                onEntregarOrden = if (!puedeEntregar) null else { folio ->
                                     vm.nuevaVenta()
                                     vm.consulta = folio
                                     pestanaNombre = PestanaTaquilla.ENTREGAR.name
@@ -516,10 +521,10 @@ private fun IndicadorSinSenal() {
 }
 
 @Composable
-private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -> Unit) {
+private fun BarraPestanas(actual: PestanaTaquilla, puedeEntregar: Boolean, onElegir: (PestanaTaquilla) -> Unit) {
     // Barra flotante del diseño v4 (la misma del comprador): la pestaña activa es la cápsula negra con letra champaña.
     V4BarraInferior(
-        pestanas = PestanasDeTaquilla,
+        pestanas = pestanasDeTaquilla(puedeEntregar),
         actual = actual.name,
         onIr = { ruta -> PestanaTaquilla.entries.firstOrNull { it.name == ruta }?.let(onElegir) },
     )
@@ -527,9 +532,9 @@ private fun BarraPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -
 
 /** Riel lateral flotante (diseño 94) para el teléfono acostado y las tablets: el logo arriba y las cuatro pestañas. */
 @Composable
-private fun RielPestanas(actual: PestanaTaquilla, onElegir: (PestanaTaquilla) -> Unit) {
+private fun RielPestanas(actual: PestanaTaquilla, puedeEntregar: Boolean, onElegir: (PestanaTaquilla) -> Unit) {
     V4RielFlotante(
-        pestanas = PestanasDeTaquilla,
+        pestanas = pestanasDeTaquilla(puedeEntregar),
         actual = actual.name,
         onIr = { ruta -> PestanaTaquilla.entries.firstOrNull { it.name == ruta }?.let(onElegir) },
     )

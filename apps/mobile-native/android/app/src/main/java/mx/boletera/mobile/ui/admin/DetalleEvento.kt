@@ -99,8 +99,9 @@ internal fun EventoDetalle(
     volverA: String,
     puedeVerDinero: Boolean,
     onVolver: () -> Unit,
-    onVerOrdenes: (ResumenEvento) -> Unit,
-    onVerOrdenesDeZona: (ResumenEvento, ZonaResumen) -> Unit,
+    /** Null para quien no ve órdenes (gerente de recinto): no sale «Ver N órdenes» y las zonas no se tocan. */
+    onVerOrdenes: ((ResumenEvento) -> Unit)?,
+    onVerOrdenesDeZona: ((ResumenEvento, ZonaResumen) -> Unit)?,
     mostrarVolver: Boolean = true,
     /** Operación de venta, meta, cupones, lista de espera, estado de cuenta y exportar; sin esto la pestaña «Gestionar» no sale. */
     gestion: GestionDeEvento? = null,
@@ -227,9 +228,9 @@ internal fun EventoDetalle(
                                 when (sec) {
                                     Seccion.RESUMEN -> {
                                         e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
-                                        V4ResumenDeEvento(r, ritmo, onVerOrdenes = { onVerOrdenes(r) })
+                                        V4ResumenDeEvento(r, ritmo, onVerOrdenes = onVerOrdenes?.let { ver -> { ver(r) } })
                                     }
-                                    Seccion.ZONAS -> SeccionZonas(r, onZona = { z -> onVerOrdenesDeZona(r, z) })
+                                    Seccion.ZONAS -> SeccionZonas(r, onZona = onVerOrdenesDeZona?.let { ver -> { z -> ver(r, z) } })
                                     Seccion.DIAS -> SeccionDias(r)
                                     Seccion.DINERO -> r.interno?.let { SeccionDinero(it, sinOrdenes) }
                                     Seccion.GESTIONAR -> if (gestion != null) {
@@ -334,7 +335,7 @@ internal fun rankingDeZonas(zonas: List<ZonaResumen>): RankingDeZonas {
 }
 
 @Composable
-private fun SeccionZonas(r: ResumenEvento, onZona: (ZonaResumen) -> Unit) {
+private fun SeccionZonas(r: ResumenEvento, onZona: ((ZonaResumen) -> Unit)?) {
     val piel = LocalPiel.current
     val conIngreso = r.totales.ordenes > 0
     var abiertas by rememberSaveable(r.id) { mutableStateOf("") }
@@ -355,13 +356,13 @@ private fun SeccionZonas(r: ResumenEvento, onZona: (ZonaResumen) -> Unit) {
         if (ranking.masVendidas.isNotEmpty()) {
             Carta {
                 Texto("Las más vendidas", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
-                ranking.masVendidas.forEach { z -> FilaResumenZona(z) { onZona(z) } }
+                ranking.masVendidas.forEach { z -> FilaResumenZona(z, onZona) }
                 if (ranking.menosVendidas.isNotEmpty()) {
                     Spacer(Modifier.height(Esp.S))
                     Divisor()
                     Spacer(Modifier.height(Esp.S))
                     Texto("Las menos vendidas", tam = 14.sp, color = piel.tintaSuave, peso = FontWeight.SemiBold)
-                    ranking.menosVendidas.forEach { z -> FilaResumenZona(z) { onZona(z) } }
+                    ranking.menosVendidas.forEach { z -> FilaResumenZona(z, onZona) }
                 }
             }
         }
@@ -373,13 +374,13 @@ private fun SeccionZonas(r: ResumenEvento, onZona: (ZonaResumen) -> Unit) {
             grupos.forEachIndexed { i, (nombre, zs) ->
                 if (i > 0) Divisor(Modifier.padding(horizontal = Esp.M))
                 if (zs.size == 1) {
-                    FilaZona(zs.first(), conIngreso, Modifier.clickable(role = Role.Button) { onZona(zs.first()) })
+                    FilaZona(zs.first(), conIngreso, Modifier.tocarZona(zs.first(), onZona))
                 } else {
                     val abierto = nombre in abiertasSet
                     FilaGrupo(nombre, zs, abierto, conIngreso) { alternar(nombre) }
                     if (abierto) {
                         zs.forEach { z ->
-                            FilaZona(z, conIngreso, Modifier.clickable(role = Role.Button) { onZona(z) }, sangria = true)
+                            FilaZona(z, conIngreso, Modifier.tocarZona(z, onZona), sangria = true)
                         }
                     }
                 }
@@ -388,11 +389,14 @@ private fun SeccionZonas(r: ResumenEvento, onZona: (ZonaResumen) -> Unit) {
     }
 }
 
+private fun Modifier.tocarZona(z: ZonaResumen, onZona: ((ZonaResumen) -> Unit)?): Modifier =
+    if (onZona == null) this else clickable(role = Role.Button) { onZona(z) }
+
 @Composable
-private fun FilaResumenZona(z: ZonaResumen, onClick: () -> Unit) {
+private fun FilaResumenZona(z: ZonaResumen, onZona: ((ZonaResumen) -> Unit)?) {
     val piel = LocalPiel.current
     Row(
-        Modifier.fillMaxWidth().heightIn(min = Alto.Toque).clickable(role = Role.Button, onClick = onClick),
+        Modifier.fillMaxWidth().heightIn(min = Alto.Toque).tocarZona(z, onZona),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Dos renglones para el nombre: a letra grande «Nivel 300 · 301» y «Nivel 300 · 302» no se confunden (ADM-A4-05).

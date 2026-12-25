@@ -14,22 +14,22 @@ enum NegPermisos {
 
     /// Las rutas de `metrics`: ventas, analítica, ocupación, cupones, liquidaciones. Soporte no entra a esas rutas.
     static func puedeVerReportes(_ rol: String?) -> Bool {
-        es(rol, ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "FINANCE", "MARKETING", "AUDITOR"])
+        modulosDe(rol).contains("admin.reportes")
     }
 
     /// `metrics/settlements`: lo que se liquida. Mercadotecnia y gerente de recinto no ven dinero de liquidaciones.
     static func puedeVerLiquidaciones(_ rol: String?) -> Bool {
-        es(rol, ["ADMIN", "SUPER_ADMIN", "FINANCE", "AUDITOR"])
+        modulosDe(rol).contains("admin.liquidaciones")
     }
 
     /// `payments/reconciliation`: cuadre de lo cobrado contra lo esperado (solo quien administra).
     static func puedeVerConciliacion(_ rol: String?) -> Bool {
-        es(rol, ["ADMIN", "SUPER_ADMIN"])
+        modulosDe(rol).contains("admin.conciliacion")
     }
 
     /// `payments/refunds`: la cola de reembolsos.
     static func puedeVerReembolsos(_ rol: String?) -> Bool {
-        es(rol, ["ADMIN", "SUPER_ADMIN", "FINANCE"])
+        modulosDe(rol).contains("admin.reembolsos")
     }
 
     /// Quién puede pedir un reembolso desde una orden (el API pide además el permiso `orders.refund`).
@@ -37,24 +37,26 @@ enum NegPermisos {
         es(rol, ["ADMIN", "SUPER_ADMIN", "FINANCE"])
     }
 
-    /// `admin/orders`: la lista de órdenes. Desde el 20-12 también la lee Finanzas (para abrir la orden de un reembolso).
+    /// `admin/orders`: la lista de órdenes. Desde el 20-12 también la lee Finanzas (para abrir la orden de un reembolso);
+    /// el gerente de recinto no las ve (Adam, 25-12).
     static func puedeVerOrdenes(_ rol: String?) -> Bool {
-        es(rol, ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "FINANCE"])
+        modulosDe(rol).contains("admin.ordenes")
     }
 
-    /// Compradores se arma con las órdenes y enseña datos de personas: solo quien administra o gerencia un recinto.
+    /// Compradores se arma con las órdenes y enseña datos de personas: solo quien administra.
     static func puedeVerCompradores(_ rol: String?) -> Bool {
-        es(rol, ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"])
+        modulosDe(rol).contains("admin.compradores")
     }
 
     /// `events/manage/calendar`: el calendario de la organización.
     static func puedeVerCalendario(_ rol: String?) -> Bool {
-        es(rol, ["ADMIN", "SUPER_ADMIN"])
+        modulosDe(rol).contains("admin.calendario")
     }
 
-    /// `admin/events`: la lista de eventos que usa la pestaña Eventos.
+    /// `admin/events`: la lista de eventos que usa la pestaña Eventos. El gerente de recinto los mira, no los
+    /// cambia (Adam, 25-12).
     static func puedeVerEventosAdmin(_ rol: String?) -> Bool {
-        es(rol, ["ADMIN", "SUPER_ADMIN"])
+        modulosDe(rol).contains("admin.eventos")
     }
 
     /// Reenviar los boletos de una orden (`admin/orders/:id/resend-email`).
@@ -112,7 +114,7 @@ enum NegPestana: String, CaseIterable, Identifiable {
             return [.hoy, .eventos, .ordenes, .perfil]
         }
         var lista: [NegPestana] = []
-        if NegPermisos.puedeVerReportes(rol) { lista.append(.hoy) }
+        if modulosDe(rol).contains("admin.hoy") { lista.append(.hoy) }
         if NegPermisos.puedeVerEventosAdmin(rol) { lista.append(.eventos) }
         if !NegSeccionOrdenes.deRol(rol).isEmpty { lista.append(.ordenes) }
         if NegPermisos.puedeVerReportes(rol) { lista.append(.reportes) }

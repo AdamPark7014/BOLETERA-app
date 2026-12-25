@@ -1,11 +1,33 @@
 package mx.boletera.mobile.data
 
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PerfilTest {
+    @After
+    fun sinListaDelServidor() = ModulosDelServidor.poner(null, null)
+
+    @Test
+    fun laListaDelServidorMandaSobreLaCopiaDeLaApp() {
+        ModulosDelServidor.poner("finance", listOf("admin.reportes", "puerta.escanear", "modulo.que.esta.app.no.conoce"))
+        assertEquals(listOf(Perfil.ADMIN, Perfil.PUERTA, Perfil.COMPRADOR), perfilesDisponibles("FINANCE"))
+        assertTrue(puedeVerReportes("FINANCE"))
+        assertFalse(puedeVerOrdenes("FINANCE"))
+        // La lista es de ese rol: a otro no se le aplica.
+        assertTrue(puedeVerOrdenes("ADMIN"))
+    }
+
+    @Test
+    fun sinListaDelServidorValeLaCopia() {
+        ModulosDelServidor.poner("FINANCE", emptyList())
+        assertTrue(puedeVerOrdenes("FINANCE"))
+        assertTrue(modulosDe("ROL_NUEVO").isEmpty())
+        assertFalse(modulosDe("ADMIN").any { it.endsWith(".boletos") })
+    }
+
     @Test
     fun cadaRolAbreSuInterfaz() {
         assertEquals(Perfil.COMPRADOR, perfilDe("CUSTOMER"))

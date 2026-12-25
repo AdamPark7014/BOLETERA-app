@@ -67,7 +67,8 @@ internal fun VenderScreen(
     enLinea: Boolean,
     disp: Disposicion,
     onIrACorte: () -> Unit = {},
-    onEntregarOrden: (folio: String) -> Unit = {},
+    /** Null para quien no entrega (gerente de recinto): el éxito no ofrece «Marcar entregada». */
+    onEntregarOrden: ((folio: String) -> Unit)? = null,
 ) {
     val exito = vm.exito
     if (exito != null) {
@@ -75,7 +76,8 @@ internal fun VenderScreen(
         VentaCobradaScreen(
             exito,
             onNueva = vm::nuevaVenta,
-            onEntregar = exito.cobro.folio.takeIf { it.isNotBlank() && !exito.sinEnviar }?.let { folio -> { onEntregarOrden(folio) } },
+            onEntregar = exito.cobro.folio.takeIf { it.isNotBlank() && !exito.sinEnviar }
+                ?.let { folio -> onEntregarOrden?.let { ir -> { ir(folio) } } },
             // T1: los boletos al cliente, con los datos que se capturaron en el cobro.
             onEnviar = orden?.let { id -> { vm.pedirEnvio(id, exito.cobro.folio, exito.comprador, exito.cobro.enlace) } },
             // T3: anular con el PIN del gerente, sin salir de la pantalla.

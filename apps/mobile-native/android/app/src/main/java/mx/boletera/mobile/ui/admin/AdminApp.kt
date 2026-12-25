@@ -309,6 +309,7 @@ private fun AdminRaiz(
     val detalleDe: @Composable (String, Boolean) -> Unit = { abierto, mostrarVolver ->
         val resumen = rememberCarga(abierto, REFRESCO_MS, alSinSesion) { admin.resumen(abierto) }
         val base = listaEventos.firstOrNull { it.id == abierto }
+        val veOrdenes = SeccionDeOrdenes.ORDENES in seccionesOrdenes
         EventoDetalle(
             resumen = resumen,
             base = base,
@@ -316,20 +317,21 @@ private fun AdminRaiz(
             volverA = if (pestana == PESTANA_HOY) "Hoy" else "Eventos",
             puedeVerDinero = true,
             onVolver = { detalle = null },
-            onVerOrdenes = { r ->
+            onVerOrdenes = if (veOrdenes) { r ->
                 abrirOrdenes(FiltroOrdenes(eventoId = r.id), zona = null)
-            },
-            onVerOrdenesDeZona = { r, zona ->
+            } else null,
+            onVerOrdenesDeZona = if (veOrdenes) { r, zona ->
                 abrirOrdenes(FiltroOrdenes(eventoId = r.id, zonaId = zona.id), zona = zona.nombre)
-            },
+            } else null,
             mostrarVolver = mostrarVolver,
             sangrado = mostrarVolver && !conRiel,
-            gestion = GestionDeEvento(
+            // «Gestionar» (venta en vivo, lista de espera, estado de cuenta…) es de quien administra; el gerente de recinto solo mira.
+            gestion = if (!puedeEventos) null else GestionDeEvento(
                 admin.operaciones, session.userRole(), session.organizationId(), alSinSesion,
-                alEditar = if (puedeEventos) { id, seccion ->
+                alEditar = { id, seccion ->
                     seccionDeEdicion = seccion
                     editando = id
-                } else null,
+                },
                 promotores = admin.organizacion,
             ),
         )

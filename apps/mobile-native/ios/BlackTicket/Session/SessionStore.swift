@@ -12,14 +12,17 @@ struct Usuario: Codable, Equatable {
     let organizationId: String?
     let organizationName: String?
     let phone: String?
+    /// Los módulos que el servidor le da a esta cuenta. Solo vienen en `GET auth/me`; nil = vale la copia de la app.
+    var modules: [String]?
 
     enum CodingKeys: String, CodingKey {
-        case id, email, firstName, lastName, role, organizationId, organizationName, phone
+        case id, email, firstName, lastName, role, organizationId, organizationName, phone, modules
     }
 
     init(
         id: String, email: String, firstName: String? = nil, lastName: String? = nil, role: String = "CUSTOMER",
-        organizationId: String? = nil, organizationName: String? = nil, phone: String? = nil
+        organizationId: String? = nil, organizationName: String? = nil, phone: String? = nil,
+        modules: [String]? = nil
     ) {
         self.id = id
         self.email = email
@@ -29,6 +32,7 @@ struct Usuario: Codable, Equatable {
         self.organizationId = organizationId
         self.organizationName = organizationName
         self.phone = phone
+        self.modules = modules
     }
 
     init(from decoder: Decoder) throws {
@@ -44,6 +48,7 @@ struct Usuario: Codable, Equatable {
         self.organizationId = c.texto(.organizationId)
         self.organizationName = c.texto(.organizationName)
         self.phone = c.texto(.phone)
+        self.modules = try? c.decodeIfPresent([String].self, forKey: .modules)
     }
 
     var nombreCompleto: String? {
@@ -145,6 +150,7 @@ final class SessionStore {
            let u = try? JSONDecoder().decode(Usuario.self, from: datos) {
             caja.valor = token
             caja.renovacion = almacen.leerTexto(Clave.renovacion)
+            ModulosDelServidor.poner(rol: u.role, modulos: u.modules)
             self.usuario = u
             self.perfilElegido = defaults.string(forKey: Clave.perfil).flatMap { Perfil(rawValue: $0) }
             AlmacenSesionVencida(defaults: defaults).limpiar()
@@ -401,6 +407,7 @@ final class SessionStore {
         defaults.removeObject(forKey: Clave.metodo)
         caja.valor = nil
         caja.renovacion = nil
+        ModulosDelServidor.poner(rol: nil, modulos: nil)
         usuario = nil
         perfilElegido = nil
         almacen.borrar(Clave.token)
@@ -458,7 +465,12 @@ final class SessionStore {
         }
     }
 
-    private func asignar(_ u: Usuario) {
+    private func asignar(_ nueva: Usuario) {
+        var u = nueva
+        // Solo `auth/me` trae los módulos: una respuesta sin ellos (editar el nombre) conserva los que ya se sabían.
+        if u.modules == nil, let antes = usuario, antes.id == u.id, antes.role == u.role { u.modules = antes.modules }
+        // Antes de avisar a las pantallas: al redibujarse ya leen la lista nueva.
+        ModulosDelServidor.poner(rol: u.role, modulos: u.modules)
         usuario = u
         if let datos = try? JSONEncoder().encode(u) {
             almacen.guardar(datos, clave: Clave.usuario)

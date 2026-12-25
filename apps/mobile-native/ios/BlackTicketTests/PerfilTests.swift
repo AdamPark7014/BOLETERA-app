@@ -4,6 +4,34 @@ import SwiftUI
 
 /// Tabla de perfiles: la misma que Android (`PerfilTest.kt`) y que `APP-PERFILES.md`.
 final class PerfilTests: XCTestCase {
+    override func tearDown() {
+        ModulosDelServidor.poner(rol: nil, modulos: nil)
+        super.tearDown()
+    }
+
+    func testLaListaDelServidorMandaSobreLaCopiaDeLaApp() {
+        ModulosDelServidor.poner(rol: "finance", modulos: ["admin.reportes", "puerta.escanear", "modulo.que.esta.app.no.conoce"])
+        XCTAssertEqual(perfilesDisponibles("FINANCE"), [.admin, .puerta, .comprador])
+        XCTAssertTrue(NegPermisos.puedeVerReportes("FINANCE"))
+        XCTAssertFalse(NegPermisos.puedeVerOrdenes("FINANCE"))
+        // La lista es de ese rol: a otro no se le aplica.
+        XCTAssertTrue(NegPermisos.puedeVerOrdenes("ADMIN"))
+    }
+
+    func testSinListaDelServidorValeLaCopia() {
+        ModulosDelServidor.poner(rol: "FINANCE", modulos: [])
+        XCTAssertTrue(NegPermisos.puedeVerOrdenes("FINANCE"))
+        XCTAssertTrue(modulosDe("ROL_NUEVO").isEmpty)
+        XCTAssertFalse(modulosDe("ADMIN").contains { $0.hasSuffix(".boletos") })
+    }
+
+    func testLosModulosLleganDeAuthMeYSeGuardanConLaCuenta() throws {
+        let json = #"{"id":"u1","email":"prueba@example.com","role":"FINANCE","modules":["admin.ordenes"]}"#
+        let u = try JSONDecoder().decode(Usuario.self, from: Data(json.utf8))
+        XCTAssertEqual(u.modules, ["admin.ordenes"])
+        XCTAssertEqual(try JSONDecoder().decode(Usuario.self, from: JSONEncoder().encode(u)).modules, ["admin.ordenes"])
+    }
+
 
     func testCadaRolAbreSuInterfaz() {
         XCTAssertEqual(perfilDe("CUSTOMER"), .comprador)

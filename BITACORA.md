@@ -3,6 +3,17 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 16:55 (México) · claude-code (módulos por perfil) · Una sola lista de módulos por perfil y gerente de recinto sin órdenes (en main, sin publicar)
+
+- **Adam (16:20):** «Hazlo así, porfa.» a: gerente de recinto con eventos, recintos, inventario y reportes, sin órdenes ni datos de compradores; Finanzas con órdenes, reembolsos, reportes y liquidaciones, igual en web y app.
+- **Lista única:** `packages/shared/src/modulos-por-perfil.ts`. `GET auth/me` la manda en `modules` (`["admin.hoy", "admin.eventos", …, "comprador.boletos"]`); Android (`Perfil.kt`) y iPhone (`Perfil.swift`) llevan copia sin señal y `modulos-por-perfil.spec.ts` revisa que sea igual y que el servidor deje entrar a cada rol.
+- **Se le abrió al gerente:** `GET promoter/events` y su `summary`, solo su organización y sin `internal` (comisión, reembolsos).
+- **Se le cerró:** `admin/orders`, `admin/orders/:id`, `resend-email`, `taquilla/willcall/lookup` y `fulfill`. `taquilla/session/summary` le llega sin el correo del comprador y `taquilla/pendientes` sin el nombre. `void`, `exchange`, `receipt`, `share-link` y `orders/:id/buyer` siguen abiertas para su venta. `metrics/orders` sigue abierta: solo totales.
+- **Pantallas:** apps con Eventos de solo lectura para el gerente y Taquilla sin «Entregar»; panel, «Apartados y bloqueos» sin órdenes para él.
+- **Verificado:** lint y tipos en verde; pruebas unitarias de Android en verde; suite completa con 2 fallos por límite de 5 s en `event-art` (la máquina estaba cargada), que pasan solas con más tiempo. `format:check` marca 4007 archivos (sobre todo salidas `.next-*` y copias en CRLF); los míos de TypeScript pasan. iPhone sin compilar aquí: lo dice la CI. Nada visto en pantalla todavía.
+- **Pendiente:** menú del panel con la misma lista, saltos entre web y app, recorrido por perfil y diseños de lo que falta.
+- **Paridad:** API, Android e iPhone hechos; panel a medias; tienda no aplica.
+
 ## 25-12-2026 22:30 UTC · claude-code · Publicado fc7a2d6b (servidor y apps a prueba interna)
 
 - **Adam** eligió en tarjetas «Sí, copia y libera» (21:56 UTC) y «Sí, publica y sube» (22:05 UTC).

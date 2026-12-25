@@ -68,6 +68,16 @@ export const GATE_ROLES = [
   'SCANNER',
 ] as const;
 
+/** Buscar y entregar órdenes enseña nombre y correo del comprador: el gerente de recinto no los ve (Adam, 25-12-2026). */
+export const PICKUP_ROLES = [
+  'TAQUILLA',
+  'TAQUILLA_SUPERVISOR',
+  'TAQUILLA_ADMIN',
+  'PROMOTER',
+  'ADMIN',
+  'SUPER_ADMIN',
+] as const;
+
 /** Quien vende: el turno usado debe ser suyo. SUPER_ADMIN puede operar cualquiera. */
 function actorOf(user: JwtUser): string | undefined {
   return user?.role === 'SUPER_ADMIN' ? undefined : user?.sub;
@@ -262,12 +272,14 @@ export class TaquillaPosController {
   }
 
   @Post('willcall/lookup')
+  @Roles(...PICKUP_ROLES)
   @ApiOperation({ summary: 'Lookup orders for will-call pickup' })
   async willcallLookup(@Request() req: { user: JwtUser }, @Body() data: WillcallLookupDto) {
     return await this.posService.willcallLookup(data.q, posOrgScope(req.user, data.organizationId));
   }
 
   @Post('willcall/fulfill')
+  @Roles(...PICKUP_ROLES)
   @ApiOperation({ summary: 'Mark will-call order as picked up' })
   async willcallFulfill(@Request() req: { user: JwtUser }, @Body() data: WillcallFulfillDto) {
     return await this.posService.willcallFulfill(
@@ -437,7 +449,9 @@ export class TaquillaPosController {
     if (!orgId) {
       throw new ForbiddenException('Sin organización válida');
     }
-    return await this.posService.listPendingSales(orgId);
+    const ventas = await this.posService.listPendingSales(orgId);
+    if (req.user.role !== 'VENUE_MANAGER') return ventas;
+    return ventas.map(({ cliente: _cliente, ...venta }) => venta);
   }
 
   @Post('pendientes/:clientSaleId/atendida')
@@ -459,12 +473,21 @@ export class TaquillaPosController {
   @ApiOperation({ summary: 'Live shift summary for open session' })
   async sessionSummary(@Request() req: { user: JwtUser }, @Query('sessionId') sessionId: string) {
     const organizationId = posOrgScope(req.user);
-    const summary = await this.posService.getSessionSummary(
+    const completo = await this.posService.getSessionSummary(
       sessionId,
       organizationId,
       req.user.sub,
       req.user.role === 'TAQUILLA'
     );
+    // El gerente recibe sus ventas y montos sin el correo del comprador (Adam, 25-12-2026). Va sin la llave: en `null`
+    // las apps dirían que se vendió sin correo.
+    const summary =
+      req.user.role === 'VENUE_MANAGER'
+        ? {
+            ...completo,
+            recentSales: completo.recentSales.map(({ buyerEmail: _correo, ...venta }) => venta),
+          }
+        : completo;
     // Corte ciego: la caja no recibe el esperado ni las sumas de las que sale (ni en la red del navegador).
     if (organizationId && (await this.posService.getPosSettings(organizationId)).blindCount) {
       return redactBlindSummary(summary);

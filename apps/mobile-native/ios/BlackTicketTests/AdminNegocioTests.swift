@@ -17,7 +17,7 @@ final class AdminNegocioPermisosTests: XCTestCase {
     func testPestanasPorRol() {
         XCTAssertEqual(NegPestana.deRol("ADMIN"), [.hoy, .eventos, .ordenes, .reportes, .perfil])
         XCTAssertEqual(NegPestana.deRol("SUPER_ADMIN"), [.hoy, .eventos, .ordenes, .reportes, .perfil])
-        XCTAssertEqual(NegPestana.deRol("VENUE_MANAGER"), [.hoy, .ordenes, .reportes, .perfil])
+        XCTAssertEqual(NegPestana.deRol("VENUE_MANAGER"), [.hoy, .eventos, .reportes, .perfil])
         XCTAssertEqual(NegPestana.deRol("FINANCE"), [.hoy, .ordenes, .reportes, .perfil])
         XCTAssertEqual(NegPestana.deRol("MARKETING"), [.hoy, .reportes, .perfil])
         XCTAssertEqual(NegPestana.deRol("AUDITOR"), [.hoy, .reportes, .perfil])
@@ -31,7 +31,7 @@ final class AdminNegocioPermisosTests: XCTestCase {
     func testSeccionesDeOrdenesPorRol() {
         XCTAssertEqual(NegSeccionOrdenes.deRol("ADMIN"), [.ordenes, .reembolsos, .compradores])
         XCTAssertEqual(NegSeccionOrdenes.deRol("SUPER_ADMIN"), [.ordenes, .reembolsos, .compradores])
-        XCTAssertEqual(NegSeccionOrdenes.deRol("VENUE_MANAGER"), [.ordenes, .compradores])
+        XCTAssertEqual(NegSeccionOrdenes.deRol("VENUE_MANAGER"), [])
         XCTAssertEqual(NegSeccionOrdenes.deRol("FINANCE"), [.ordenes, .reembolsos])
         XCTAssertEqual(NegSeccionOrdenes.deRol(nil), [.ordenes])
         XCTAssertEqual(NegSeccionOrdenes.deRol("MARKETING"), [])

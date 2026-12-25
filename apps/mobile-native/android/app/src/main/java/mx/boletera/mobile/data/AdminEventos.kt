@@ -482,7 +482,7 @@ fun revisarBorrador(b: BorradorDeEvento, recintos: List<RecintoOpcion>, ahoraLoc
 fun puedeAdministrarEventos(rol: String?): Boolean = rol?.uppercase() in setOf("ADMIN", "SUPER_ADMIN")
 
 /** Quién ve la fila «Recintos y mapas» del Perfil: quien administra y el gerente de recinto. El promotor no (usa solo las rutas de promotor). */
-fun puedeVerRecintos(rol: String?): Boolean = rol?.uppercase() in setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER")
+fun puedeVerRecintos(rol: String?): Boolean = "admin.recintos" in modulosDe(rol)
 
 /**
  * Reparte el aforo del recinto entre las zonas que no traen cupo, a partes iguales (la última se lleva el resto).

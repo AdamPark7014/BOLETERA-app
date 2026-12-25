@@ -42,7 +42,7 @@ class SessionStore(context: Context) {
             master,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        )
+        ).also { ModulosDelServidor.poner(it.getString(KEY_ROLE, null), it.getString(KEY_MODULOS, null)?.split(',')) }
     }
 
     fun accessToken(): String? = prefs.getString(KEY_ACCESS, null)?.takeIf { it.isNotBlank() }
@@ -137,6 +137,7 @@ class SessionStore(context: Context) {
         runCatching { BorradoPuerta.cerrarSesion(BorradoPuerta.raiz(app.noBackupFilesDir), userId()) }
         prefs.edit()
             .remove(KEY_ROLE)
+            .remove(KEY_MODULOS)
             .remove(KEY_ORG_ID)
             .remove(KEY_ORG_NAME)
             .remove(KEY_PHONE)
@@ -351,6 +352,10 @@ class SessionStore(context: Context) {
     }
 
     private fun guardarUsuario(user: JSONObject) {
+        // `modules` solo viene en `auth/me`: Entrar no lo trae y hasta esa primera lectura vale la copia de la app.
+        val rol = user.optString("role").ifBlank { "CUSTOMER" }
+        val modulos = user.optJSONArray("modules")?.let { a -> (0 until a.length()).map { a.getString(it) } }
+        if (modulos != null || rol != userRole()) ModulosDelServidor.poner(rol, modulos)
         val first = user.optString("firstName").orEmpty()
         val last = user.optString("lastName").orEmpty()
         val name = listOf(first, last).filter { it.isNotBlank() }.joinToString(" ").ifBlank { null }
@@ -358,7 +363,11 @@ class SessionStore(context: Context) {
             .putString(KEY_USER_ID, user.getString("id"))
             .putString(KEY_EMAIL, user.getString("email"))
             .putString(KEY_NAME, name)
-            .putString(KEY_ROLE, user.optString("role").ifBlank { "CUSTOMER" })
+            .also { ed ->
+                if (!modulos.isNullOrEmpty()) ed.putString(KEY_MODULOS, modulos.joinToString(","))
+                else if (rol != userRole()) ed.remove(KEY_MODULOS)
+            }
+            .putString(KEY_ROLE, rol)
             .putString(KEY_ORG_ID, user.optString("organizationId").takeUnless { user.isNull("organizationId") })
             .putString(KEY_ORG_NAME, user.optString("organizationName").takeUnless { user.isNull("organizationName") })
             .putString(KEY_PHONE, user.optString("phone").takeUnless { user.isNull("phone") })
@@ -377,6 +386,7 @@ class SessionStore(context: Context) {
         const val KEY_GUEST = "guestSessionId"
         const val KEY_GUEST_EXP = "guestExpiresAt"
         const val KEY_ROLE = "userRole"
+        const val KEY_MODULOS = "userModules"
         const val KEY_ORG_ID = "organizationId"
         const val KEY_ORG_NAME = "organizationName"
         const val KEY_PHONE = "userPhone"

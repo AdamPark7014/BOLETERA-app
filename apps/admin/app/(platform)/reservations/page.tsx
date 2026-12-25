@@ -97,10 +97,13 @@ function ReservasBody() {
       </section>
     );
   }
-  return <ReservasView orgId={session.orgId} />;
+  return (
+    <ReservasView orgId={session.orgId} veOrdenes={hasCapability(session.role, 'orders.view')} />
+  );
 }
 
-function ReservasView({ orgId }: { orgId: string }) {
+/** Sin `veOrdenes` (gerente de recinto) solo se lee el inventario: ni órdenes, ni compradores, ni lo que se calcula con ellas. */
+function ReservasView({ orgId, veOrdenes }: { orgId: string; veOrdenes: boolean }) {
   const url = useReservationsUrlState();
   const deferredQuery = useDeferredValue(url.q);
 
@@ -113,7 +116,7 @@ function ReservasView({ orgId }: { orgId: string }) {
     [orgId, url.range]
   );
 
-  const ordersQuery = useReservationOrders({ scope: 'reservations' });
+  const ordersQuery = useReservationOrders({ scope: 'reservations' }, veOrdenes);
   const inventory = useReservationInventory(params);
   const ordersMetrics = useReservationOrdersMetrics(params);
   const events = useReservationEvents();
@@ -183,12 +186,12 @@ function ReservasView({ orgId }: { orgId: string }) {
     })),
   ];
 
-  const loading = ordersQuery.isPending || inventory.isPending;
+  const loading = (veOrdenes && ordersQuery.isPending) || inventory.isPending;
   const listError = ordersQuery.error ?? inventory.error;
   const filtering = Boolean(url.q || url.kinds.length || url.statuses.length);
 
   function refresh() {
-    void ordersQuery.refetch();
+    if (veOrdenes) void ordersQuery.refetch();
     void inventory.refetch();
     void ordersMetrics.refetch();
     void events.refetch();
@@ -253,17 +256,19 @@ function ReservasView({ orgId }: { orgId: string }) {
       ) : (
         <>
           <div className={styles.rows}>
-            <div className={styles.row}>
-              <div className={styles.rowMain}>
-                <p className={styles.rowTitle}>Reservas activas</p>
-                <p className={styles.rowMeta}>
-                  {formatCount(kpis.pending)} en compra · {formatCount(kpis.expiringSoon)} por
-                  expirar · {rangeLabel(url.range)}
-                </p>
+            {veOrdenes ? (
+              <div className={styles.row}>
+                <div className={styles.rowMain}>
+                  <p className={styles.rowTitle}>Reservas activas</p>
+                  <p className={styles.rowMeta}>
+                    {formatCount(kpis.pending)} en compra · {formatCount(kpis.expiringSoon)} por
+                    expirar · {rangeLabel(url.range)}
+                  </p>
+                </div>
+                <span />
+                <p className={styles.figure}>{formatCount(kpis.activeReservations)}</p>
               </div>
-              <span />
-              <p className={styles.figure}>{formatCount(kpis.activeReservations)}</p>
-            </div>
+            ) : null}
             <div className={styles.row}>
               <div className={styles.rowMain}>
                 <p className={styles.rowTitle}>Lugares apartados</p>
@@ -275,27 +280,31 @@ function ReservasView({ orgId }: { orgId: string }) {
               <span />
               <p className={styles.figure}>{formatCount(kpis.zoneHolds)}</p>
             </div>
-            <div className={styles.row}>
-              <div className={styles.rowMain}>
-                <p className={styles.rowTitle}>Liberaciones y expiraciones</p>
-                <p className={styles.rowMeta}>
-                  {formatCount(kpis.released)} liberadas · {formatCount(kpis.expired)} expiradas
-                </p>
+            {veOrdenes ? (
+              <div className={styles.row}>
+                <div className={styles.rowMain}>
+                  <p className={styles.rowTitle}>Liberaciones y expiraciones</p>
+                  <p className={styles.rowMeta}>
+                    {formatCount(kpis.released)} liberadas · {formatCount(kpis.expired)} expiradas
+                  </p>
+                </div>
+                <span />
+                <p className={styles.figure}>{formatCount(kpis.released + kpis.expired)}</p>
               </div>
-              <span />
-              <p className={styles.figure}>{formatCount(kpis.released + kpis.expired)}</p>
-            </div>
-            <div className={styles.row}>
-              <div className={styles.rowMain}>
-                <p className={styles.rowTitle}>Apartados que terminan en compra</p>
-                <p className={styles.rowMeta}>
-                  {formatCount(kpis.completed)} convertidos de{' '}
-                  {formatCount(kpis.pending + kpis.completed)}
-                </p>
+            ) : null}
+            {veOrdenes ? (
+              <div className={styles.row}>
+                <div className={styles.rowMain}>
+                  <p className={styles.rowTitle}>Apartados que terminan en compra</p>
+                  <p className={styles.rowMeta}>
+                    {formatCount(kpis.completed)} convertidos de{' '}
+                    {formatCount(kpis.pending + kpis.completed)}
+                  </p>
+                </div>
+                <span />
+                <p className={styles.figure}>{formatShare(kpis.conversion)}</p>
               </div>
-              <span />
-              <p className={styles.figure}>{formatShare(kpis.conversion)}</p>
-            </div>
+            ) : null}
             <div className={styles.row}>
               <div className={styles.rowMain}>
                 <p className={styles.rowTitle}>Tasa de aprobación de pagos</p>
@@ -327,7 +336,9 @@ function ReservasView({ orgId }: { orgId: string }) {
                 label="Buscar"
                 kind="search"
                 value={url.q}
-                placeholder="Apartado, evento, comprador o canal"
+                placeholder={
+                  veOrdenes ? 'Apartado, evento, comprador o canal' : 'Apartado o evento'
+                }
                 onChange={(event) => url.setSearch(event.target.value)}
               />
               <div>
@@ -382,9 +393,11 @@ function ReservasView({ orgId }: { orgId: string }) {
                     : 'Aún no hay apartados. Aparecen cuando abres la venta.'}
                 </p>
                 <div className={bt.actions}>
-                  <Link href="/orders" className={bt.link}>
-                    Ver órdenes
-                  </Link>
+                  {veOrdenes ? (
+                    <Link href="/orders" className={bt.link}>
+                      Ver órdenes
+                    </Link>
+                  ) : null}
                   <Link href="/inventory" className={bt.link}>
                     Ver inventario
                   </Link>
@@ -505,24 +518,26 @@ function ReservasView({ orgId }: { orgId: string }) {
             </p>
           ) : null}
 
-          <div className={bt.block}>
-            <p className={styles.rowTitle}>De apartado a compra</p>
-            {funnel.every((stage) => stage.value === 0) ? (
-              <p className={styles.quiet}>
-                Sin embudo todavía. Aparece con órdenes pendientes o completadas.
-              </p>
-            ) : (
-              <div className={styles.rows}>
-                {funnel.map((stage) => (
-                  <div key={stage.id} className={styles.row}>
-                    <p className={styles.rowTitle}>{stage.label}</p>
-                    <span />
-                    <p className={styles.figure}>{formatCount(stage.value)}</p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          {veOrdenes ? (
+            <div className={bt.block}>
+              <p className={styles.rowTitle}>De apartado a compra</p>
+              {funnel.every((stage) => stage.value === 0) ? (
+                <p className={styles.quiet}>
+                  Sin embudo todavía. Aparece con órdenes pendientes o completadas.
+                </p>
+              ) : (
+                <div className={styles.rows}>
+                  {funnel.map((stage) => (
+                    <div key={stage.id} className={styles.row}>
+                      <p className={styles.rowTitle}>{stage.label}</p>
+                      <span />
+                      <p className={styles.figure}>{formatCount(stage.value)}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : null}
 
           <div className={bt.block}>
             <p className={styles.rowTitle}>Línea operativa</p>
@@ -534,22 +549,26 @@ function ReservasView({ orgId }: { orgId: string }) {
                 <span />
                 <p className={styles.figure}>{formatCount(kpis.activeHolds)}</p>
               </div>
-              <div className={styles.row}>
-                <div className={styles.rowMain}>
-                  <p className={styles.rowTitle}>Por expirar en 5 min o menos</p>
-                  <p className={styles.rowMeta}>Vencen a los 15 min en la web</p>
+              {veOrdenes ? (
+                <div className={styles.row}>
+                  <div className={styles.rowMain}>
+                    <p className={styles.rowTitle}>Por expirar en 5 min o menos</p>
+                    <p className={styles.rowMeta}>Vencen a los 15 min en la web</p>
+                  </div>
+                  <span />
+                  <p className={styles.figure}>{formatCount(kpis.expiringSoon)}</p>
                 </div>
-                <span />
-                <p className={styles.figure}>{formatCount(kpis.expiringSoon)}</p>
-              </div>
-              <div className={styles.row}>
-                <div className={styles.rowMain}>
-                  <p className={styles.rowTitle}>En conversión</p>
-                  <p className={styles.rowMeta}>Valor de órdenes pendientes de pago</p>
+              ) : null}
+              {veOrdenes ? (
+                <div className={styles.row}>
+                  <div className={styles.rowMain}>
+                    <p className={styles.rowTitle}>En conversión</p>
+                    <p className={styles.rowMeta}>Valor de órdenes pendientes de pago</p>
+                  </div>
+                  <span />
+                  <p className={styles.figure}>{formatMoney(kpis.convertingAmount)}</p>
                 </div>
-                <span />
-                <p className={styles.figure}>{formatMoney(kpis.convertingAmount)}</p>
-              </div>
+              ) : null}
               <div className={styles.row}>
                 <div className={styles.rowMain}>
                   <p className={styles.rowTitle}>Bloqueos operativos</p>

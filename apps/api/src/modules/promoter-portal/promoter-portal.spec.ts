@@ -34,6 +34,14 @@ describe('Promotor por evento · guardia', () => {
     expect(guard.canActivate(ctx(AdminController, 'dashboard', 'PROMOTER'))).toBe(false);
   });
 
+  it('el gerente de recinto lee la lista y el resumen, y nada más del portal (Adam, 25-12-2026)', () => {
+    const entra = (h: string) =>
+      guard.canActivate(ctx(PromoterPortalController, h, 'VENUE_MANAGER'));
+    expect(['events', 'summary'].map(entra)).toEqual([true, true]);
+    for (const h of ['buyerTypes', 'salesMatrix', 'salesCsv', 'statement', 'statementCsv'])
+      expect(entra(h)).toBe(false);
+  });
+
   it('solo el equipo de la boletera da de alta promotores', () => {
     expect(guard.canActivate(ctx(EventPromotersController, 'create', 'PROMOTER'))).toBe(false);
     expect(guard.canActivate(ctx(EventPromotersController, 'create', 'ADMIN'))).toBe(true);
@@ -380,6 +388,29 @@ describe('Promotor por evento · servicio', () => {
         promoterNet: 3200,
       },
     });
+  });
+
+  it('el gerente de recinto ve ventas y aforo de su organización, sin margen ni compradores', async () => {
+    const m = prismaMock(null);
+    const svc = new PromoterPortalService(m as never, audit as never);
+    const r = await svc.summary(
+      { sub: 'g1', role: 'VENUE_MANAGER', organizationId: 'org1' },
+      'ev1'
+    );
+    expect(r).toMatchObject({ totals: { orders: 2, ticketRevenue: 4000 } });
+    expect(m.refund.findMany).not.toHaveBeenCalled();
+    expect(JSON.stringify(r)).not.toMatch(/internal|commission|serviceFees|buyer/i);
+    await expect(
+      svc.summary({ sub: 'g1', role: 'VENUE_MANAGER', organizationId: 'otra' }, 'ev1')
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('el gerente de recinto solo lista los eventos de su organización', async () => {
+    const m = prismaMock(null);
+    m.event.findMany.mockResolvedValue([]);
+    const svc = new PromoterPortalService(m as never, audit as never);
+    await svc.listEvents({ sub: 'g1', role: 'VENUE_MANAGER', organizationId: 'org1' });
+    expect(m.event.findMany.mock.calls[0][0].where).toEqual({ organizationId: 'org1' });
   });
 
   it('el promotor no recibe reembolsos ni comisión: ni siquiera se consultan', async () => {

@@ -3,7 +3,7 @@ import Foundation
 /// Una sola app, un solo login: el rol de la cuenta decide qué interfaz se abre.
 /// El servidor sigue siendo quien autoriza cada llamada; esto solo elige pantallas.
 ///
-/// Es la MISMA tabla que Android (`data/Perfil.kt`). Si cambia una, cambia la otra.
+/// Los módulos de cada rol los manda el servidor (`modules` de `auth/me`); abajo va la copia para cuando no hay señal.
 enum Perfil: String, CaseIterable, Identifiable, Hashable {
     case comprador = "COMPRADOR"
     case admin = "ADMIN"
@@ -35,6 +35,62 @@ enum Perfil: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
+/// Qué módulos ve cada rol cuando el servidor todavía no los dijo (sin señal, o un servidor anterior). La lista que manda es
+/// `packages/shared/src/modulos-por-perfil.ts`; una prueba del API revisa que esta copia sea idéntica. Un módulo por línea.
+private let modulosPorPerfil: [String: Set<String>] = [
+    // MODULOS-INICIO
+    "admin.hoy": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "FINANCE", "MARKETING", "AUDITOR"],
+    "admin.eventos": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"],
+    "admin.calendario": ["ADMIN", "SUPER_ADMIN"],
+    "admin.recintos": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"],
+    "admin.inventario": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER"],
+    "admin.ordenes": ["ADMIN", "SUPER_ADMIN", "FINANCE"],
+    "admin.reembolsos": ["ADMIN", "SUPER_ADMIN", "FINANCE"],
+    "admin.compradores": ["ADMIN", "SUPER_ADMIN"],
+    "admin.reportes": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "FINANCE", "MARKETING", "AUDITOR"],
+    "admin.liquidaciones": ["ADMIN", "SUPER_ADMIN", "FINANCE", "AUDITOR"],
+    "admin.conciliacion": ["ADMIN", "SUPER_ADMIN"],
+    "admin.salas": ["ADMIN", "SUPER_ADMIN", "SUPPORT", "FINANCE", "VENUE_MANAGER"],
+    "promotor.eventos": ["PROMOTER"],
+    "promotor.salas": ["PROMOTER"],
+    "taquilla.vender": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "TAQUILLA", "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN"],
+    "taquilla.entregar": ["ADMIN", "SUPER_ADMIN", "TAQUILLA", "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN"],
+    "puerta.escanear": ["ADMIN", "SUPER_ADMIN", "TAQUILLA", "SCANNER"],
+    // MODULOS-FIN
+]
+
+/// Los módulos que mandó el servidor para el rol de la sesión. Los pone `SessionStore`.
+enum ModulosDelServidor {
+    private static let candado = NSLock()
+    private static var actual: (rol: String, modulos: Set<String>)?
+
+    static func poner(rol: String?, modulos: [String]?) {
+        let r = rol?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
+        candado.lock()
+        defer { candado.unlock() }
+        if let modulos, !modulos.isEmpty, !r.isEmpty {
+            actual = (r, Set(modulos))
+        } else {
+            actual = nil
+        }
+    }
+
+    /// Nil si no hay lista para ESE rol: entonces vale la copia de la app.
+    static func de(_ rol: String) -> Set<String>? {
+        candado.lock()
+        defer { candado.unlock() }
+        guard let actual, actual.rol == rol else { return nil }
+        return actual.modulos
+    }
+}
+
+/// Los módulos de este rol: los del servidor o, si no los ha dicho, los de la copia.
+func modulosDe(_ rol: String?) -> Set<String> {
+    let r = rol?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
+    if let suyos = ModulosDelServidor.de(r) { return suyos }
+    return Set(modulosPorPerfil.filter { $0.value.contains(r) }.keys)
+}
+
 private let rolesAdmin: Set<String> = [
     "SUPER_ADMIN", "ADMIN", "FINANCE", "MARKETING", "SUPPORT", "AUDITOR", "VENUE_MANAGER",
 ]
@@ -59,24 +115,9 @@ func perfilDe(_ rol: String?) -> Perfil {
 /// solo el cajero de taquilla también escanea (`GATE_ROLES` de `access`: SCANNER, TAQUILLA, ADMIN, SUPER_ADMIN). La
 /// cartelera y los boletos propios no piden rol, así que Comprador lo tiene cualquier cuenta y va siempre al final.
 func perfilesDisponibles(_ rol: String?) -> [Perfil] {
-    let deTrabajo: [Perfil]
-    switch rol?.uppercased() ?? "" {
-    case "SUPER_ADMIN", "ADMIN":
-        deTrabajo = [.admin, .taquilla, .puerta]
-    case "VENUE_MANAGER":
-        deTrabajo = [.admin, .taquilla]
-    case "FINANCE", "MARKETING", "SUPPORT", "AUDITOR":
-        deTrabajo = [.admin]
-    case "PROMOTER":
-        deTrabajo = [.promotor]
-    case "TAQUILLA":
-        deTrabajo = [.taquilla, .puerta]
-    case "TAQUILLA_SUPERVISOR", "TAQUILLA_ADMIN":
-        deTrabajo = [.taquilla]
-    case "SCANNER":
-        deTrabajo = [.puerta]
-    default:
-        deTrabajo = []
+    let modulos = modulosDe(rol)
+    let deTrabajo = [Perfil.admin, .promotor, .taquilla, .puerta].filter { (modo: Perfil) -> Bool in
+        modulos.contains { $0.hasPrefix("\(modo.rawValue.lowercased()).") }
     }
     return deTrabajo + [.comprador]
 }

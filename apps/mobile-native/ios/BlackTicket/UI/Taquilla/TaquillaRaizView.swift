@@ -47,8 +47,15 @@ struct TaquillaContenedorView: View {
         V4DestinoEquipo(id: "perfil", titulo: "Perfil", glifo: "user-circle", simbolo: "person.crop.circle.fill", colorRiel: V4Modulos.pizarra),
     ]
 
+    /// El gerente de recinto vende, pero no busca ni entrega órdenes (ahí salen los compradores; el servidor también se lo cierra).
+    private var puedeEntregar: Bool { modulosDe(sesion.usuario?.role).contains("taquilla.entregar") }
+
+    private var destinosDelPerfil: [V4DestinoEquipo] {
+        Self.destinos.filter { (d: V4DestinoEquipo) -> Bool in d.id != "entregar" || puedeEntregar }
+    }
+
     var body: some View {
-        V4MarcoEquipo(destinos: Self.destinos, seleccion: $seleccion) {
+        V4MarcoEquipo(destinos: destinosDelPerfil, seleccion: $seleccion) {
             contenido
         }
         // TQ5-11: en iPad la letra de toda la taquilla nunca baja de «xxLarge»; en teléfono, de «large».
@@ -132,14 +139,14 @@ struct TaquillaContenedorView: View {
             TaquillaCargando(texto: "Preparando la taquilla…")
         } else {
             switch seleccion {
-            case "entregar":
+            case "entregar" where puedeEntregar:
                 TaquillaEntregarView(caja: caja, modelo: entregar, tituloFuncion: vender.funcion?.titulo)
             case "corte":
                 TaquillaCorteView(caja: caja, modelo: corte)
             case "perfil":
                 perfil
             default:
-                TaquillaVenderView(caja: caja, modelo: vender, entregar: entregar, corte: corte)
+                TaquillaVenderView(caja: caja, modelo: vender, entregar: puedeEntregar ? entregar : nil, corte: corte)
             }
         }
     }

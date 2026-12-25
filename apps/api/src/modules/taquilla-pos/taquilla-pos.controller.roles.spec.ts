@@ -29,3 +29,50 @@ describe('TaquillaPosController · rol SCANNER', () => {
     for (const m of otros) expect(rolesOf(m)).not.toContain('SCANNER');
   });
 });
+
+describe('TaquillaPosController · gerente de recinto (Adam, 25-12-2026)', () => {
+  const reflector = new Reflector();
+  const proto = TaquillaPosController.prototype as unknown as Record<string, () => unknown>;
+  const rolesOf = (method: string): string[] =>
+    reflector.getAllAndOverride<string[]>(ROLES_KEY, [proto[method], TaquillaPosController]) ?? [];
+
+  it('no busca ni entrega órdenes; vende y hace su corte', () => {
+    for (const m of ['willcallLookup', 'willcallFulfill']) {
+      expect(rolesOf(m)).not.toContain('VENUE_MANAGER');
+      for (const rol of ['TAQUILLA', 'TAQUILLA_SUPERVISOR', 'TAQUILLA_ADMIN', 'ADMIN'])
+        expect(rolesOf(m)).toContain(rol);
+    }
+    for (const m of ['startSession', 'createHold', 'quickCheckout', 'sessionSummary', 'endSession'])
+      expect(rolesOf(m)).toContain('VENUE_MANAGER');
+  });
+
+  it('las ventas pendientes le llegan sin el nombre del cliente', async () => {
+    const venta = { clientSaleId: 'v1', total: 100, cliente: 'Persona de prueba' };
+    const c = new TaquillaPosController({
+      listPendingSales: jest.fn().mockResolvedValue([venta]),
+    } as never);
+    const pide = (role: string) =>
+      c.pendingSales({ user: { sub: 'u1', role, organizationId: 'org1' } } as never);
+    expect(await pide('VENUE_MANAGER')).toEqual([{ clientSaleId: 'v1', total: 100 }]);
+    expect(await pide('ADMIN')).toEqual([venta]);
+  });
+
+  it('su corte trae sus ventas y montos, sin el correo del comprador', async () => {
+    const c = new TaquillaPosController({
+      getSessionSummary: jest.fn(async () => ({
+        totalSales: 500,
+        recentSales: [{ orderId: 'o1', total: 500, buyerEmail: 'comprador@example.com' }],
+      })),
+      getPosSettings: jest.fn().mockResolvedValue({ blindCount: false }),
+    } as never);
+    const pide = (role: string) =>
+      c.sessionSummary({ user: { sub: 'u1', role, organizationId: 'org1' } } as never, 's1');
+    expect(await pide('VENUE_MANAGER')).toEqual({
+      totalSales: 500,
+      recentSales: [{ orderId: 'o1', total: 500 }],
+    });
+    expect((await pide('TAQUILLA')).recentSales[0]).toMatchObject({
+      buyerEmail: 'comprador@example.com',
+    });
+  });
+});

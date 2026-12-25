@@ -28,15 +28,16 @@ type Req = { user: PortalActor };
 export class PromoterPortalController {
   constructor(private portal: PromoterPortalService) {}
 
+  // El gerente de recinto lee la lista y el resumen de los eventos de su organización (Adam, 25-12-2026), sin margen.
   @Get('events')
-  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
   @ApiOperation({ summary: 'Eventos que puede ver quien pide' })
   events(@Request() req: Req) {
     return this.portal.listEvents(req.user);
   }
 
   @Get('events/:eventId/summary')
-  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN', 'VENUE_MANAGER')
   @ApiOperation({ summary: 'Ventas, zonas, aforo, entradas y ventas por día de un evento' })
   summary(@Request() req: Req, @Param('eventId') eventId: string) {
     return this.portal.summary(req.user, eventId);

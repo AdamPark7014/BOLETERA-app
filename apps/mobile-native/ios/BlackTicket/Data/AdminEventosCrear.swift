@@ -823,8 +823,7 @@ enum AdminEvPermisos {
     /// Quién ve la fila «Recintos y mapas» del Perfil: quien administra y el gerente de recinto. El promotor no: usa solo las rutas
     /// de promotor (`promoter/*`).
     static func puedeVerRecintos(rol: String?) -> Bool {
-        let r: String = (rol ?? "").uppercased()
-        return r == "ADMIN" || r == "SUPER_ADMIN" || r == "VENUE_MANAGER"
+        modulosDe(rol).contains("admin.recintos")
     }
 }
 

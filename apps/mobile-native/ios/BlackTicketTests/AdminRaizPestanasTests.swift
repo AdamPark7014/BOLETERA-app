@@ -43,7 +43,7 @@ final class AdminRaizPestanasTests: XCTestCase {
     func testCadaRolVeSoloLoQueElApiLeAbre() {
         XCTAssertEqual(ids("ADMIN"), ["hoy", "eventos", "ordenes", "reportes", "perfil"])
         XCTAssertEqual(ids("SUPER_ADMIN"), ["hoy", "eventos", "ordenes", "reportes", "perfil"])
-        XCTAssertEqual(ids("VENUE_MANAGER"), ["hoy", "ordenes", "reportes", "perfil"])
+        XCTAssertEqual(ids("VENUE_MANAGER"), ["hoy", "eventos", "reportes", "perfil"])
         XCTAssertEqual(ids("FINANCE"), ["hoy", "ordenes", "reportes", "perfil"])
         XCTAssertEqual(ids("MARKETING"), ["hoy", "reportes", "perfil"])
         XCTAssertEqual(ids("AUDITOR"), ["hoy", "reportes", "perfil"])
