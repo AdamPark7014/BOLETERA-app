@@ -108,6 +108,8 @@ data class HoldResult(
     val seatLabels: List<String>,
     /** «Mejor lugar»: false = el servidor no halló lugares juntos y dio los más cercanos; null = no lo dijo (zona general, asientos elegidos). */
     val together: Boolean? = null,
+    /** La sesión de invitado con la que se apartó: la misma va al soltar y al crear la orden. */
+    val sesion: String? = null,
 )
 
 data class PaymentAction(
@@ -290,8 +292,9 @@ class BuyerApi(
             body,
             auth = session.isLoggedIn(),
             idempotencyKey = llaveDeApartado,
+            sessionId = guest,
         )
-        return parseHold(raw)
+        return parseHold(raw).copy(sesion = guest)
     }
 
     /** Página del artista con sus fechas públicas próximas. */
@@ -368,8 +371,9 @@ class BuyerApi(
             body,
             auth = session.isLoggedIn(),
             idempotencyKey = llaveDeApartado,
+            sessionId = guest,
         )
-        return parseHold(raw)
+        return parseHold(raw).copy(sesion = guest)
     }
 
     suspend fun createGaHold(
@@ -396,8 +400,9 @@ class BuyerApi(
             body,
             auth = session.isLoggedIn(),
             idempotencyKey = llaveDeApartado,
+            sessionId = guest,
         )
-        return parseHold(raw)
+        return parseHold(raw).copy(sesion = guest)
     }
 
     suspend fun msiConfig(eventId: String?): MsiConfig {
@@ -481,6 +486,8 @@ class BuyerApi(
         promotionCode: String? = null,
         /** El total que la persona está viendo y aprobó: si el real es mayor, el servidor responde 409 `ORDER_TOTAL_CHANGED` y no cobra. */
         expectedTotal: Double? = null,
+        /** La sesión de invitado con la que se apartaron estos lugares ([HoldResult.sesion]). */
+        sesionDelApartado: String? = null,
     ): CreatedOrder {
         val body = JSONObject()
             .put("eventId", eventId)
@@ -502,15 +509,15 @@ class BuyerApi(
         val llave = llaveDePedido(
             huellaDePedido(eventId, holdIds, paymentMethod, installments, promotionCode, buyerTypes, buyerEmail),
         )
-        // La sesión de invitado con la que se apartaron los lugares prueba que esta orden es suya (retomar una compra en curso).
-        val sesion = runCatching { session.ensureGuestSession(api) }.getOrNull()
-        val raw = api.post(
-            "orders",
-            body,
-            auth = session.isLoggedIn(),
-            idempotencyKey = llave,
-            sessionId = sesion,
-        )
+        // La sesión de invitado con la que se apartaron los lugares prueba que son de quien compra (y retoma su compra en curso).
+        val raw = pedirConSuApartado(
+            conCuenta = session.isLoggedIn(),
+            sesionDelApartado = sesionDelApartado,
+            tocarCuenta = { api.get("auth/me") },
+            sesionVigente = { runCatching { session.ensureGuestSession(api) }.getOrNull() },
+        ) { sesion ->
+            api.post("orders", body, auth = session.isLoggedIn(), idempotencyKey = llave, sessionId = sesion)
+        }
         val o = JSONObject(raw)
         val action = o.optJSONObject("paymentAction")
         val meta = action?.optJSONObject("metadata")
@@ -706,12 +713,12 @@ class BuyerApi(
     }
 
     /**
-     * Devuelve los lugares apartados a la venta (best-effort, como la web: si falla, el apartado caduca solo). El `sessionId` va en
-     * el cuerpo: es la prueba de que el apartado es de esta persona.
+     * Devuelve los lugares apartados a la venta (best-effort, como la web: si falla, el apartado caduca solo). La sesión con la que
+     * se apartaron va en el cuerpo y en `x-session-id`: es la prueba de que el apartado es de esta persona.
      */
-    suspend fun soltarApartados(holdIds: List<String>) {
+    suspend fun soltarApartados(holdIds: List<String>, sesionDelApartado: String? = null) {
         if (holdIds.isEmpty()) return
-        val guest = runCatching { session.ensureGuestSession(api) }.getOrNull()
+        val guest = sesionDelApartado ?: runCatching { session.ensureGuestSession(api) }.getOrNull()
         for (id in holdIds) {
             runCatching {
                 api.delete(
@@ -719,6 +726,7 @@ class BuyerApi(
                     JSONObject().apply { if (guest != null) put("sessionId", guest) },
                     auth = session.isLoggedIn(),
                     reintentar503 = false,
+                    sessionId = guest,
                 )
             }
         }

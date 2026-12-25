@@ -279,6 +279,19 @@ final class LugaresJuntosAccesiblesModeloTests: XCTestCase {
         XCTAssertNotNil(modelo.irAPago)
     }
 
+    func testElegirOtraVezDevuelveLosLugaresALaVenta() async {
+        let junto = #"{"holds":[{"id":"h1"},{"id":"h2"}],"expiresAt":"2099-01-01T00:10:00.000Z","together":true}"#
+        let api = crearApi(apartado: { (_: URLRequest) -> (codigo: Int, cuerpo: String) in (200, junto) })
+        let modelo = await modeloListo(api)
+        await modelo.apartar(api: api)
+        XCTAssertEqual(modelo.apartado?.sesionInvitado, "inv-1")
+        XCTAssertEqual(peticionesDeApartado().first?.value(forHTTPHeaderField: "x-session-id"), "inv-1")
+        modelo.olvidarApartado()
+        XCTAssertNil(modelo.apartado)
+        await esperar("los lugares devueltos a la venta") { liberaciones().count == 2 }
+        XCTAssertEqual(Set(liberaciones()), ["h1", "h2"])
+    }
+
     // MARK: Un solo apartado por intento
 
     func testDosToquesAlMismoTiempoApartanUnaSolaVez() async {

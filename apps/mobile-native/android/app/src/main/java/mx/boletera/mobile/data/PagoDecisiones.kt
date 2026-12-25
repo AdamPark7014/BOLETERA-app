@@ -114,7 +114,7 @@ fun toqueRepetido(ahoraMs: Long, ultimoToqueMs: Long?, ventanaMs: Long = 2_000L)
 
 /* ── Cuando el pago falla ── */
 
-enum class CausaDePago { APARTADO_VENCIDO, TARJETA_RECHAZADA, SIN_SENAL, SESION, LUGARES_EN_OTRA_ORDEN, COMPRA_EN_CURSO, COMPRA_EN_PROCESO, TOTAL_CAMBIO, OTRA }
+enum class CausaDePago { APARTADO_VENCIDO, TARJETA_RECHAZADA, SIN_SENAL, SESION, LUGARES_EN_OTRA_ORDEN, COMPRA_EN_CURSO, COMPRA_EN_PROCESO, TOTAL_CAMBIO, APARTADO_NO_VALIDO, APARTADO_NO_VALIDO_REPETIDO, OTRA }
 
 /**
  * Lo que se le dice a la persona y qué sigue. `elegirDeNuevo` = el camino es volver a elegir lugares, no reintentar;
@@ -122,7 +122,9 @@ enum class CausaDePago { APARTADO_VENCIDO, TARJETA_RECHAZADA, SIN_SENAL, SESION,
  * amarillo y el mismo botón de pagar confirma.
  */
 data class AvisoDePago(val causa: CausaDePago, val titulo: String, val detalle: String, val publicIdDeCompra: String? = null) {
-    val elegirDeNuevo: Boolean get() = causa == CausaDePago.APARTADO_VENCIDO || causa == CausaDePago.LUGARES_EN_OTRA_ORDEN
+    val elegirDeNuevo: Boolean
+        get() = causa == CausaDePago.APARTADO_VENCIDO || causa == CausaDePago.LUGARES_EN_OTRA_ORDEN ||
+            causa == CausaDePago.APARTADO_NO_VALIDO || causa == CausaDePago.APARTADO_NO_VALIDO_REPETIDO
     val continuarCompra: Boolean get() = causa == CausaDePago.COMPRA_EN_CURSO
     val soloAviso: Boolean get() = causa == CausaDePago.TOTAL_CAMBIO
 
@@ -136,7 +138,13 @@ data class AvisoDePago(val causa: CausaDePago, val titulo: String, val detalle: 
     val etiquetaOtraVez: String get() = "Revisar otra vez"
 
     /** El texto del botón que lleva a elegir lugares. */
-    val etiquetaElegir: String get() = if (causa == CausaDePago.LUGARES_EN_OTRA_ORDEN) "Elegir otros lugares" else "Elegir lugares de nuevo"
+    val etiquetaElegir: String
+        get() = when (causa) {
+            CausaDePago.LUGARES_EN_OTRA_ORDEN -> "Elegir otros lugares"
+            CausaDePago.APARTADO_NO_VALIDO -> "Elegir otra vez"
+            CausaDePago.APARTADO_NO_VALIDO_REPETIDO -> "Volver al evento"
+            else -> "Elegir lugares de nuevo"
+        }
 }
 
 /**
@@ -158,6 +166,20 @@ fun avisoDeConflicto(c: ConflictoDeOrden, dinero: (Double) -> String): AvisoDePa
             "El total cambió",
             "De ${dinero(c.esperado)} a ${dinero(c.total)}. Toca Pagar otra vez para confirmar.",
         )
+    is ConflictoDeOrden.ApartadoNoValido ->
+        if (c.repetido) {
+            AvisoDePago(
+                CausaDePago.APARTADO_NO_VALIDO_REPETIDO,
+                "Sigue sin poder cobrarse",
+                "Soltamos los lugares apartados y no se hizo ningún cargo. Vuelve al evento e inténtalo en unos minutos.",
+            )
+        } else {
+            AvisoDePago(
+                CausaDePago.APARTADO_NO_VALIDO,
+                "Hay que elegir tus lugares otra vez",
+                "Ese apartado no vale para esta compra. No se hizo ningún cargo.",
+            )
+        }
 }
 
 /**

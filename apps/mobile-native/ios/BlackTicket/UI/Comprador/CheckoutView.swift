@@ -21,14 +21,23 @@ struct CheckoutView: View {
     let alTerminar: () -> Void
     /// El apartado venció y la persona vuelve al evento.
     let alVencer: () -> Void
+    /// «Elegir otra vez» / «Volver al evento» tras `HOLD_NOT_YOURS`: la ficha suelta los lugares y cierra el pago.
+    let alElegirDeNuevo: () -> Void
+    /// Los lugares ya se soltaron aquí (segundo rechazo): la ficha deja de ofrecer «Continuar al pago».
+    let alSoltarse: () -> Void
 
     init(
         apartado: CompraApartado,
+        rechazos: RechazosDeApartado = RechazosDeApartado(),
         alCrearOrden: @escaping () -> Void = {},
         alTerminar: @escaping () -> Void,
-        alVencer: @escaping () -> Void
+        alVencer: @escaping () -> Void,
+        alElegirDeNuevo: (() -> Void)? = nil,
+        alSoltarse: @escaping () -> Void = {}
     ) {
-        _modelo = State(initialValue: CheckoutModelo(apartado: apartado))
+        _modelo = State(initialValue: CheckoutModelo(apartado: apartado, rechazos: rechazos))
+        self.alElegirDeNuevo = alElegirDeNuevo ?? alVencer
+        self.alSoltarse = alSoltarse
         self.alCrearOrden = alCrearOrden
         self.alTerminar = alTerminar
         self.alVencer = alVencer
@@ -50,6 +59,9 @@ struct CheckoutView: View {
             .task(id: modelo.idDeCotizacion) { await modelo.cotizar(api: sesion.comprador) }
             .onChange(of: modelo.orden?.publicId) { (_: String?, nuevo: String?) in
                 if nuevo != nil { alCrearOrden() }
+            }
+            .onChange(of: modelo.apartadoNoValido) { (_: ApartadoNoValido?, nuevo: ApartadoNoValido?) in
+                if nuevo?.repetido == true { alSoltarse() }
             }
             .sheet(
                 isPresented: $modelo.mostrarBanco,
@@ -127,6 +139,7 @@ struct CheckoutView: View {
             V4PagoBarraInferior(
                 modelo: modelo,
                 alVencer: alVencer,
+                alElegirDeNuevo: alElegirDeNuevo,
                 alPagar: { Task { await modelo.pagar(api: sesion.comprador) } },
                 alVerCompra: { (enProceso: CompraEnProceso) in verCompraEnProceso(enProceso) }
             )
@@ -183,6 +196,13 @@ struct CheckoutView: View {
                     }
                     .disabled(!modelo.puedePagar || modelo.procesando)
                     .accessibilityIdentifier("checkout.revisar-otra-vez")
+                } else if let rechazo = modelo.apartadoNoValido {
+                    BannerAviso(texto: rechazo.mensaje, tipo: .error)
+                        .accessibilityIdentifier("checkout.apartado-no-valido")
+                    BotonPrincipal(titulo: rechazo.boton, icono: "arrow.uturn.backward") {
+                        alElegirDeNuevo()
+                    }
+                    .accessibilityIdentifier("checkout.elegir-de-nuevo")
                 } else if modelo.vencido {
                     BotonPrincipal(titulo: "Volver al evento", icono: "arrow.uturn.backward") {
                         alVencer()

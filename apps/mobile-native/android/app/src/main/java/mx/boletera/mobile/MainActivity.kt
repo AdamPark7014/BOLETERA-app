@@ -761,7 +761,10 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                                 },
                                 lastOrder = chk.lastOrder,
                                 onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
-                                onVolver = { nav.popBackStack() },
+                                onVolver = {
+                                    vm.alVolverDelPago()
+                                    nav.popBackStack()
+                                },
                                 onIrBoletos = {
                                     vm.cargarCartera()
                                     irATab(Tab.Boletos.route)
@@ -813,7 +816,10 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             },
                             lastOrder = chk.lastOrder,
                             onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
-                            onVolver = { nav.popBackStack() },
+                            onVolver = {
+                                vm.alVolverDelPago()
+                                nav.popBackStack()
+                            },
                             onIrBoletos = {
                                 vm.cargarCartera()
                                 irATab(Tab.Boletos.route)
@@ -1280,6 +1286,8 @@ data class CheckoutState(
     val zona: String = "",
     val offerId: String? = null,
     val holdIds: List<String> = emptyList(),
+    /** La sesión de invitado con la que se apartaron [holdIds]: la misma al soltarlos y al pagar. */
+    val sesionDelApartado: String? = null,
     val seatSummary: String = "",
     val estimatedTotal: Double = 0.0,
     val expiresAt: String? = null,
@@ -2325,6 +2333,14 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 pendingSeatIds = seatIds,
             )
             try {
+                // Lo apartado antes y no pagado se devuelve a la venta antes de apartar otra vez (tope de 10 por sesión).
+                val anterior = _checkout.value
+                // Con un cobro en curso no se toca: soltarlos tumbaría ese pago.
+                val sobrantes = apartadosPorSoltar(anterior.holdIds, anterior.lastOrder != null || anterior.busy)
+                if (sobrantes.isNotEmpty()) {
+                    _checkout.value = anterior.copy(holdIds = emptyList())
+                    buyer.soltarApartados(sobrantes, anterior.sesionDelApartado)
+                }
                 val pass = session.queuePass(event.id)
                 val token = _detalle.value.challengeToken
                 val hold = if (seatIds.isNotEmpty()) {
@@ -2360,6 +2376,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                     zona = offer.name,
                     offerId = offer.id,
                     holdIds = hold.holdIds,
+                    sesionDelApartado = hold.sesion,
                     seatSummary = hold.resumen(),
                     estimatedTotal = offer.allInPrice * hold.holdIds.size.coerceAtLeast(qty),
                     expiresAt = hold.expiresAt,
@@ -2425,9 +2442,35 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     }
 
     private fun soltarApartadosSinJuntos(s: SinJuntos) {
+        val sesion = _checkout.value.takeIf { it.holdIds == s.holdIds }?.sesionDelApartado
         if (_checkout.value.holdIds == s.holdIds) _checkout.value = CheckoutState()
-        viewModelScope.launch { runCatching { buyer.soltarApartados(s.holdIds) } }
+        viewModelScope.launch { runCatching { buyer.soltarApartados(s.holdIds, sesion) } }
     }
+
+    /**
+     * Sale de la pantalla de pago. Si el aviso dice que hay que elegir otra vez, los lugares apartados vuelven a la venta. Volver
+     * sin aviso los conserva: se sueltan al apartar de nuevo.
+     */
+    fun alVolverDelPago() {
+        val c = _checkout.value
+        val aviso = c.conflicto?.let { avisoDeConflicto(it) { "" } } ?: avisoDeFalloDePago(c.error)
+        if (aviso?.elegirDeNuevo == true) soltarApartadoDelCobro()
+    }
+
+    private fun soltarApartadoDelCobro() {
+        val c = _checkout.value
+        val ids = apartadosPorSoltar(c.holdIds, c.lastOrder != null)
+        if (ids.isEmpty()) return
+        _checkout.value = c.copy(holdIds = emptyList())
+        viewModelScope.launch {
+            runCatching { buyer.soltarApartados(ids, c.sesionDelApartado) }
+            // La ficha vuelve a leer los estados: esos asientos ya están libres.
+            if (_mapa.value.eventId == c.eventId) cargarAsientos(forzar = true)
+        }
+    }
+
+    /** El «no es tuyo» repetido del mismo evento ya no ofrece elegir otra vez en bucle (ver [RechazosDeApartado]). */
+    private val rechazosDeApartado = RechazosDeApartado()
 
     /**
      * Lee el mapa que viene en la ficha y lo deja listo para dibujar. Se hace fuera del hilo principal (un recinto
@@ -2609,9 +2652,11 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                         promotionCode = c.codigoPromo,
                         // El total que la persona está viendo: si el real es mayor, el servidor avisa (409) y no cobra.
                         expectedTotal = c.estimatedTotal,
+                        sesionDelApartado = c.sesionDelApartado,
                     )
                 }
                 ordenCreada = true
+                rechazosDeApartado.olvidar()
                 order.accessToken?.let { /* guest access token kept client-side if needed */ }
                 // Si pagó de contado sin redirect, refrescar cartera.
                 if (order.paymentAction?.redirectUrl.isNullOrBlank() &&
@@ -2626,7 +2671,12 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 }
                 _checkout.value = _checkout.value.copy(busy = false, lastOrder = order)
             } catch (e: Exception) {
-                val conflicto = (e as? ApiException)?.let { interpretarConflictoDeOrden(it.code, it.body) }
+                val leido = (e as? ApiException)?.let { interpretarConflictoDeOrden(it.code, it.body) }
+                val conflicto = if (leido is ConflictoDeOrden.ApartadoNoValido) {
+                    leido.copy(repetido = rechazosDeApartado.anotar(c.eventId))
+                } else {
+                    leido
+                }
                 _checkout.value = if (conflicto != null) {
                     // 409 con código: no es un apartado vencido ni una falla de señal. Los lugares siguen siendo de esta persona.
                     val total = (conflicto as? ConflictoDeOrden.TotalCambio)?.total
@@ -2636,6 +2686,10 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
                 }
                 // El total cambió: se vuelve a cotizar para que el desglose diga lo mismo que el total nuevo. No se cobra solo.
                 if (conflicto is ConflictoDeOrden.TotalCambio) cotizar()
+                // Segundo «no es tuyo»: los lugares se sueltan ya y solo queda volver al evento.
+                if (conflicto is ConflictoDeOrden.ApartadoNoValido && conflicto.repetido) soltarApartadoDelCobro()
+                // La sesión de la cuenta venció y no se pudo renovar: no se creó la orden. Se dice y se vuelve a Entrar.
+                if ((e as? ApiException)?.esSesionVencida == true) sesionVencidaDelComprador()
             } finally {
                 if (!ordenCreada) candadoDePago.soltar()
             }

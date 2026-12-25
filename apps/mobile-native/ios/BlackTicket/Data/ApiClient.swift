@@ -143,11 +143,12 @@ final class ApiClient: @unchecked Sendable {
         json: [String: Any]? = nil,
         consulta: [String: String?] = [:],
         auth: Bool = true,
-        reintentar503: Bool = true
+        reintentar503: Bool = true,
+        cabeceras: [String: String] = [:]
     ) async throws -> Data {
         try await pedir(
             "DELETE", ruta, consulta: consulta, cuerpo: try codificar(json), auth: auth, idempotencia: nil,
-            reintentar503: reintentar503
+            reintentar503: reintentar503, cabeceras: cabeceras
         )
     }
 

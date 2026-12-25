@@ -69,9 +69,12 @@ struct EventoDetalleView: View {
             .navigationDestination(item: $modelo.irAPago) { (apartado: CompraApartado) in
                 CheckoutView(
                     apartado: apartado,
+                    rechazos: modelo.rechazos,
                     alCrearOrden: { modelo.apartadoConsumido() },
                     alTerminar: { modelo.pagoTerminado() },
-                    alVencer: { modelo.apartadoVencido() }
+                    alVencer: { modelo.apartadoVencido() },
+                    alElegirDeNuevo: { modelo.olvidarApartado() },
+                    alSoltarse: { modelo.apartadoConsumido() }
                 )
             }
             // «Mejor lugar» sin lugares juntos: se avisa antes de pagar. Al cerrarse la hoja se atiende lo que se eligió.

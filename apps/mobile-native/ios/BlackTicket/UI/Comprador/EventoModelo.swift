@@ -92,6 +92,8 @@ final class EventoModelo {
     @ObservationIgnored private var ofertasDelMapa: [Oferta] = []
     /// El API de la última carga: sirve para volver a leer los asientos sin que la pantalla lo pida.
     @ObservationIgnored private var apiVigente: ApiComprador?
+    /// Los «ese apartado no es tuyo» de esta ficha: al segundo se vuelve aquí con los lugares ya sueltos.
+    let rechazos = RechazosDeApartado()
 
     init(slug: String, ofertaSugerida: String? = nil, cantidadSugerida: Int? = nil) {
         self.slug = slug
@@ -534,7 +536,8 @@ final class EventoModelo {
                 holdIds: resultado.holdIds,
                 expiresAt: resultado.expiresAt,
                 etiquetasLugares: resultado.seatLabels,
-                config: config
+                config: config,
+                sesionInvitado: resultado.sesionInvitado
             )
             apartado = nuevo
             if CompraJuntos.pedirAviso(together: resultado.together, cantidad: nuevo.cantidad, mejorLugar: mejorLugar && !conAsientos) {
@@ -610,13 +613,20 @@ final class EventoModelo {
         irAPago = nil
         if let api = apiVigente {
             let ids: [String] = pendiente.apartado.holdIds
-            Task { await api.soltarApartados(ids) }
+            let sesion: String? = pendiente.apartado.sesionInvitado
+            Task { await api.soltarApartados(ids, sesion: sesion) }
         }
         releerAsientosSiYaSeVeian()
     }
 
-    /// Suelta el apartado de la pantalla; los lugares se liberan solos cuando vence el tiempo.
+    /// «Elegir otra vez»: los lugares apartados vuelven a la venta (si no, se acumulan hasta el tope de 10 por sesión).
     func olvidarApartado() {
+        if let actual = apartado, let api = apiVigente {
+            Task {
+                await api.soltarApartados(actual.holdIds, sesion: actual.sesionInvitado)
+                releerAsientosSiYaSeVeian()
+            }
+        }
         sinJuntos = nil
         apartado = nil
         irAPago = nil

@@ -68,6 +68,8 @@ final class CheckoutModelo {
     /// `ORDER_ACCESS_BUSY` que no cedió tras los reintentos: un intento anterior sigue en curso y pudo haber cobrado. Mientras esté, la
     /// barra de abajo no ofrece «Pagar» sino ir a la compra o revisar otra vez (misma llave); no se afirma que no se cobró.
     private(set) var compraEnProceso: CompraEnProceso?
+    /// `HOLD_NOT_YOURS`: ese apartado no se puede cobrar. Mientras esté, la barra de abajo no ofrece «Pagar» sino elegir otra vez.
+    private(set) var apartadoNoValido: ApartadoNoValido?
     private(set) var avisoPago: String?
     private(set) var urlBanco: URL?
     var mostrarBanco = false
@@ -84,8 +86,11 @@ final class CheckoutModelo {
     @ObservationIgnored private var generacionCotizacion = 0
     @ObservationIgnored private var yaCotizo = false
     @ObservationIgnored private var verificandoAhora = false
+    /// Lo comparte la ficha: cuenta los «no es tuyo» aunque se elija otra vez y se abra otro pago.
+    @ObservationIgnored private let rechazos: RechazosDeApartado
 
-    init(apartado: CompraApartado) {
+    init(apartado: CompraApartado, rechazos: RechazosDeApartado = RechazosDeApartado()) {
+        self.rechazos = rechazos
         self.apartado = apartado
         self.metodos = CompraMetodos.disponibles(apartado.config.methods)
         self.metodo = CompraMetodos.inicial(apartado.config.methods)
@@ -148,7 +153,7 @@ final class CheckoutModelo {
         )
     }
 
-    var puedePagar: Bool { fase == .editando && bloqueo == .ninguno }
+    var puedePagar: Bool { fase == .editando && bloqueo == .ninguno && apartadoNoValido == nil }
 
     var muestraMsi: Bool {
         CompraMetodos.muestraMsi(metodo: metodo, total: total, minimo: apartado.config.msiMinTotal)
@@ -376,8 +381,10 @@ final class CheckoutModelo {
                 tipos: tipos,
                 promocion: codigoPromo,
                 llaveIdempotencia: claveOrden,
-                totalEsperado: totalEsperado
+                totalEsperado: totalEsperado,
+                sesionDelApartado: apartado.sesionInvitado
             ) }
+            rechazos.olvidar()
             orden = creada
             ordenCreada = true
             huellaDeLaOrden = huella
@@ -385,6 +392,17 @@ final class CheckoutModelo {
             return true
         } catch {
             if esCancelacion(error) { return false }
+            if CompraOrden409.esApartadoNoValido(error) {
+                // No se creó ni se cobró nada. La primera vez se ofrece elegir otra vez; la segunda se sueltan los lugares ya.
+                llave.olvidar(huella: huella)
+                let rechazo = ApartadoNoValido(repetido: rechazos.anotar())
+                if rechazo.repetido {
+                    await api.soltarApartados(apartado.holdIds, sesion: apartado.sesionInvitado)
+                }
+                apartadoNoValido = rechazo
+                Haptica.error()
+                return false
+            }
             if let enProceso = CompraOrden409.compraEnProceso(error) {
                 // Los lugares se quedan apartados, el apartado NO se da por vencido y no se afirma que no se cobró: el intento anterior
                 // sigue en curso. Texto y botones fijos (iguales a la web); el siguiente «Revisar otra vez» usa la misma llave.

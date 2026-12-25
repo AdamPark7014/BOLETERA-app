@@ -946,6 +946,8 @@ struct V4PagoBarraInferior: View {
     @Environment(\.piel) private var piel
     let modelo: CheckoutModelo
     let alVencer: () -> Void
+    /// Tras `HOLD_NOT_YOURS`: «Elegir otra vez» o «Volver al evento».
+    var alElegirDeNuevo: () -> Void = {}
     let alPagar: () -> Void
     /// «Ir a Mis boletos» / «Ver mi compra» cuando un intento anterior sigue en proceso (`ORDER_ACCESS_BUSY`).
     var alVerCompra: (CompraEnProceso) -> Void = { _ in }
@@ -976,6 +978,11 @@ struct V4PagoBarraInferior: View {
                 }
                 .disabled(!modelo.puedePagar)
                 .accessibilityIdentifier("checkout.revisar-otra-vez")
+            } else if let rechazo = modelo.apartadoNoValido {
+                V4PagoAviso(texto: rechazo.mensaje, tono: .error)
+                    .accessibilityIdentifier("checkout.apartado-no-valido")
+                V4Boton(titulo: rechazo.boton, glifo: "arrow-u-up-left") { alElegirDeNuevo() }
+                    .accessibilityIdentifier("checkout.elegir-de-nuevo")
             } else if modelo.vencido {
                 V4Boton(titulo: "Volver al evento", glifo: "arrow-u-up-left") { alVencer() }
             } else {

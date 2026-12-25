@@ -11,6 +11,8 @@ struct ApartadoResultado: Hashable {
     /// «Mejor lugar»: `false` cuando el servidor no encontró lugares juntos y entregó los más cercanos; `nil` si no lo dijo
     /// (admisión general, asientos elegidos a mano o un servidor viejo). Solo el `false` explícito pide avisar antes de pagar.
     var together: Bool? = nil
+    /// La sesión de invitado con la que se apartó: la misma va al soltar y al crear la orden. No viene del servidor.
+    var sesionInvitado: String? = nil
 }
 
 extension ApartadoResultado: Decodable {

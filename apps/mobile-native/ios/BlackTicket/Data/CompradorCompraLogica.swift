@@ -272,6 +272,8 @@ struct CompraApartado: Identifiable, Hashable {
     let expiresAt: String?
     let etiquetasLugares: [String]
     let config: ConfigPago
+    /// La sesión de invitado con la que se apartó: la misma al soltar los lugares y al pagar.
+    var sesionInvitado: String? = nil
 
     var id: String { holdIds.joined(separator: ",") }
 
@@ -695,6 +697,35 @@ enum CompraCotizacionCobro {
     }
 }
 
+// MARK: Apartado que no es de quien compra
+
+/// 409 `HOLD_NOT_YOURS`: `POST orders` solo cobra lo que apartó quien compra (su sesión o su cuenta). No se creó ni se cobró nada.
+/// La primera vez se ofrece elegir otra vez; si se repite en el mismo evento los lugares se sueltan y se vuelve al evento.
+struct ApartadoNoValido: Equatable {
+    let repetido: Bool
+
+    var mensaje: String {
+        repetido
+            ? "Sigue sin poder cobrarse. Soltamos los lugares apartados y no se hizo ningún cargo. Vuelve al evento e inténtalo en unos minutos."
+            : "Ese apartado no vale para esta compra. No se hizo ningún cargo. Elige tus lugares otra vez."
+    }
+
+    var boton: String { repetido ? "Volver al evento" : "Elegir otra vez" }
+}
+
+/// Cuántas veces el servidor dijo «no es tuyo» en la compra de una ficha (cada ficha tiene el suyo). Una orden creada lo borra.
+final class RechazosDeApartado {
+    private(set) var veces = 0
+
+    /// Anota uno y dice si ya es repetido (segundo o más).
+    func anotar() -> Bool {
+        veces += 1
+        return veces >= 2
+    }
+
+    func olvidar() { veces = 0 }
+}
+
 // MARK: Los 409 de crear la orden
 
 /// «Tu compra anterior sigue en proceso»: lo que se enseña cuando `ORDER_ACCESS_BUSY` no cede tras los reintentos. Texto y botones fijos,
@@ -737,6 +768,7 @@ struct CompraEnProceso: Equatable {
 enum CompraOrden409 {
     static let codigoLugaresEnOtraOrden = "HOLDS_IN_ANOTHER_ORDER"
     static let codigoTotalCambio = "ORDER_TOTAL_CHANGED"
+    static let codigoApartadoNoValido = "HOLD_NOT_YOURS"
     /// El API no pudo renovar la credencial de la orden justo ahora (otra petición la estaba cambiando): no se perdió nada, se pide
     /// de nuevo con la MISMA llave de idempotencia (así devuelve la orden que ya existe y no crea otra).
     static let codigoAccesoOcupado = "ORDER_ACCESS_BUSY"
@@ -764,6 +796,11 @@ enum CompraOrden409 {
               JSONSerialization.isValidJSONObject(resume),
               let datos = try? JSONSerialization.data(withJSONObject: resume) else { return nil }
         return try? JSONDecoder().decode(OrdenCreada.self, from: datos)
+    }
+
+    static func esApartadoNoValido(_ error: Error) -> Bool {
+        guard let api = error as? ApiError else { return false }
+        return api.codigo == 409 && api.codigoError == codigoApartadoNoValido
     }
 
     static func esAccesoOcupado(_ error: Error) -> Bool {

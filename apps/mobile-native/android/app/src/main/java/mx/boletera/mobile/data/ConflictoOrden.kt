@@ -3,7 +3,7 @@ package mx.boletera.mobile.data
 import org.json.JSONObject
 
 /**
- * Los dos 409 de «crear orden» que se deciden por `code`, nunca por el texto (paridad con `lib/tienda/conflicto-orden.ts` de la web):
+ * Los 409 de «crear orden» que se deciden por `code`, nunca por el texto (paridad con `lib/tienda/conflicto-orden.ts` de la web):
  *
  *  · [HOLDS_IN_ANOTHER_ORDER]: los lugares ya están en otra compra en curso. Solo si el API comprobó que quien pide es el mismo
  *    comprador agrega `resume` (su orden, con un accessToken nuevo); sin prueba no trae nada de la orden ajena y se dice «Alguien
@@ -13,6 +13,9 @@ import org.json.JSONObject
  */
 const val HOLDS_IN_ANOTHER_ORDER = "HOLDS_IN_ANOTHER_ORDER"
 const val ORDER_TOTAL_CHANGED = "ORDER_TOTAL_CHANGED"
+
+/** 409 `HOLD_NOT_YOURS`: el apartado no es de quien compra (otra sesión y otra cuenta). No se creó ni se cobró nada. */
+const val HOLD_NOT_YOURS = "HOLD_NOT_YOURS"
 
 /** 409 `ORDER_ACCESS_BUSY`: el API está atendiendo esa misma orden en otra petición; se reintenta en ~1 s con la MISMA llave. */
 const val ORDER_ACCESS_BUSY = "ORDER_ACCESS_BUSY"
@@ -40,6 +43,9 @@ sealed interface ConflictoDeOrden {
      * `publicId` = la orden (`resume.publicId`) si el API la manda; sin ella se va a Mis boletos.
      */
     data class CompraEnProceso(val publicId: String?) : ConflictoDeOrden
+
+    /** `HOLD_NOT_YOURS`. `repetido` = ya es la segunda vez en este evento (lo anota quien paga, ver [RechazosDeApartado]). */
+    data class ApartadoNoValido(val repetido: Boolean = false) : ConflictoDeOrden
 }
 
 private fun JSONObject.textoDeConflicto(clave: String): String? = optStringOrNull(clave)?.trim()?.takeIf { it.isNotEmpty() }
@@ -93,6 +99,7 @@ fun interpretarConflictoDeOrden(codigoHttp: Int, cuerpo: String?): ConflictoDeOr
             // Sin los dos importes no se puede enseñar «antes y ahora»: queda el error genérico, que tampoco cobra.
             if (esperado == null || total == null) null else ConflictoDeOrden.TotalCambio(esperado, total, o.textoDeConflicto("currency"))
         }
+        HOLD_NOT_YOURS -> ConflictoDeOrden.ApartadoNoValido()
         // Con los reintentos ya agotados (ver `reintentandoSiOcupada`): lo anterior sigue en curso y puede haber cobrado.
         ORDER_ACCESS_BUSY -> ConflictoDeOrden.CompraEnProceso(o.optJSONObject("resume")?.textoDeConflicto("publicId"))
         else -> null

@@ -142,8 +142,13 @@ struct ApiComprador {
         if let pase = compra.pase(eventId: eventId) { cuerpo["queuePass"] = pase }
         if let despeje, !despeje.isEmpty { cuerpo["clearanceToken"] = despeje }
         let ruta = (mejorLugar && asientos.isEmpty) ? "inventory/holds/best-available" : "inventory/holds"
-        let datos = try await api.post(ruta, json: cuerpo, auth: api.tieneSesion, idempotencia: llaveIdempotencia ?? UUID().uuidString)
-        return try api.decodificar(ApartadoResultado.self, de: datos)
+        let datos = try await api.post(
+            ruta, json: cuerpo, auth: api.tieneSesion, idempotencia: llaveIdempotencia ?? UUID().uuidString,
+            cabeceras: ["x-session-id": invitado]
+        )
+        var resultado = try api.decodificar(ApartadoResultado.self, de: datos)
+        resultado.sesionInvitado = invitado
+        return resultado
     }
 
     /// Aparta y, si el servidor pide el reto antibots (428), lo resuelve solo y reintenta una vez.
@@ -174,15 +179,22 @@ struct ApiComprador {
     }
 
     /// Devuelve los lugares apartados a la venta (`DELETE inventory/holds/{id}`). Es lo mejor que se puede hacer: si falla, el apartado
-    /// vence solo. El `sessionId` va en el cuerpo: es la prueba de que el apartado es de esta persona. No lanza.
-    func soltarApartados(_ holdIds: [String]) async {
+    /// vence solo. La sesión con la que se apartaron (`sesion`) va en el cuerpo y en `x-session-id`: es la prueba de que el
+    /// apartado es de esta persona. No lanza.
+    func soltarApartados(_ holdIds: [String], sesion: String? = nil) async {
         if holdIds.isEmpty { return }
-        let invitado: String? = try? await asegurarSesionInvitado()
+        var invitado: String? = sesion
+        if invitado == nil { invitado = try? await asegurarSesionInvitado() }
         for id in holdIds {
             var cuerpo: [String: Any] = [:]
-            if let invitado { cuerpo["sessionId"] = invitado }
+            var cabeceras: [String: String] = [:]
+            if let invitado {
+                cuerpo["sessionId"] = invitado
+                cabeceras["x-session-id"] = invitado
+            }
             _ = try? await api.delete(
-                "inventory/holds/\(Self.segmento(id))", json: cuerpo, auth: api.tieneSesion, reintentar503: false
+                "inventory/holds/\(Self.segmento(id))", json: cuerpo, auth: api.tieneSesion, reintentar503: false,
+                cabeceras: cabeceras
             )
         }
     }
@@ -228,7 +240,9 @@ struct ApiComprador {
         promocion: String? = nil,
         llaveIdempotencia: String,
         /// El total que la persona vio: si el real es MAYOR el servidor contesta 409 `ORDER_TOTAL_CHANGED` y no cobra nada.
-        totalEsperado: Double? = nil
+        totalEsperado: Double? = nil,
+        /// La sesión de invitado con la que se apartaron estos lugares (`ApartadoResultado.sesionInvitado`).
+        sesionDelApartado: String? = nil
     ) async throws -> OrdenCreada {
         var cuerpo: [String: Any] = [
             "eventId": eventId,
@@ -246,10 +260,15 @@ struct ApiComprador {
         if let codigo = CuponLogica.limpio(promocion) { cuerpo["promotionCode"] = codigo }
         if metodo == "CARD", let n = mensualidades, n > 1 { cuerpo["installments"] = n }
         if let totalEsperado, totalEsperado >= 0 { cuerpo["expectedTotal"] = totalEsperado }
-        // La prueba de que los lugares son de quien compra (la sesión con la que se apartaron): con ella, repetir la llave o chocar con
-        // una orden propia en curso devuelve la orden con sus datos de pago en vez de un aviso sin más.
+        // Con cuenta primero se toca la cuenta: un token de acceso vencido se renueva ante el 401. `POST orders` no contesta 401
+        // (con un token vencido crearía la orden como invitado). Si la sesión ya no se puede renovar, aquí falla y no se crea nada.
+        if api.tieneSesion { _ = try await api.get("auth/me") }
+        // La prueba de que los lugares son de quien compra (la sesión con la que se apartaron): sin ella el servidor no los cobra, y
+        // con ella repetir la llave o chocar con una orden propia en curso devuelve esa orden con sus datos de pago.
         var cabeceras: [String: String] = [:]
-        if let sesionDeApartado = compra.sesionInvitadoVigente() { cabeceras["x-session-id"] = sesionDeApartado }
+        if let sesionDeApartado = sesionDelApartado ?? compra.sesionInvitadoVigente() {
+            cabeceras["x-session-id"] = sesionDeApartado
+        }
         let datos = try await api.post(
             "orders", json: cuerpo, auth: api.tieneSesion, idempotencia: llaveIdempotencia, cabeceras: cabeceras
         )

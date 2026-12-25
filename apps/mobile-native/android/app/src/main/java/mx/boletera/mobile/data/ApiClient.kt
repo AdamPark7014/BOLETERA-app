@@ -42,8 +42,8 @@ val ApiException.esSinPermiso: Boolean get() = code == 403 || (code == 401 && se
 
 /**
  * Cliente HTTP del comprador. Sin Retrofit: pocas rutas, org.json basta.
- * El JWT va en Authorization; la identidad de invitado viaja en el cuerpo
- * (`sessionId`) en holds, no en un header inventado.
+ * El JWT va en Authorization. La sesión de invitado firmada viaja en `x-session-id` (apartar, soltar y crear la orden) y además
+ * en el cuerpo (`sessionId`) al apartar y soltar.
  *
  * Ante 503 con saturación espera `Retry-After` (por omisión 2 s) y reintenta.
  */
@@ -79,7 +79,7 @@ class ApiClient(private val session: SessionStore) {
         tiempoLargo: Boolean = false,
         /** Dinero: que OkHttp no reenvíe el POST solo tras una falla de conexión (el servidor puede haberlo recibido). */
         sinReintentoDeRed: Boolean = false,
-        /** Sesión de invitado FIRMADA con la que se apartaron los lugares (`x-session-id`): con ella el servidor reconoce SU orden en curso. */
+        /** Sesión de invitado FIRMADA con la que se apartaron los lugares (`x-session-id`): el servidor solo cobra un apartado de quien compra. */
         sessionId: String? = null,
     ): String = request("POST", path, json?.toString(), auth, idempotencyKey, reintentar503, tiempoLargo, sinReintentoDeRed, sessionId)
 
@@ -100,7 +100,8 @@ class ApiClient(private val session: SessionStore) {
         json: JSONObject? = null,
         auth: Boolean = true,
         reintentar503: Boolean = true,
-    ): String = request("DELETE", path, json?.toString(), auth, reintentar503 = reintentar503)
+        sessionId: String? = null,
+    ): String = request("DELETE", path, json?.toString(), auth, reintentar503 = reintentar503, sessionId = sessionId)
 
     /** Descarga binaria (PDF de boletos). También reintenta 503. */
     suspend fun getBytes(path: String, auth: Boolean = true): ByteArray =
