@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+### 26-12-2026 01:10 UTC · claude-code · Condición de la app 1.1.0 y orden de publicación
+
+- Revisión de solo lectura de lo ya publicado (apps 1.1.0 en c7b4578a y caja web en fc7a2d6b): en Android 1.1.0, después de un error del servidor o de red, cambiar el efectivo o la forma de pago puede volver a pedir el cobro en la terminal con otra clave de venta; en iPhone, corregir el efectivo del mixto tras un error puede registrar una venta doble; en las tres, «Ya lo devolví» se borra solo en el aparato.
+- **Condición (coordinador):** la 1.1.0 queda solo en prueba interna; no sale al público ni se usa para cobrar de verdad. La reemplaza la versión con los parches 3 (cobro con terminal en dos pasos, venta congelada y guardada en disco, bloqueo del efectivo y la forma tras un error, incluido el teclado del mixto en iPhone) y 6 (cobrado sin boleto y «Ya lo devolví» en el servidor, con quién y cuándo, en el corte).
+- Orden de subida: parche 1 (hecho, 62f02874) → 2 → 3 → caja nueva → 6 → 5. El API con la ruta de ensayo se publica antes que las cajas que la usan.
+- Tarjeta y mixto sin conexión quedan bloqueados en la caja nueva y en las apps, en una sola constante; no se publica sin la respuesta de Adam porque cambia la operación de la caja.
+- El paso nuevo del cobro con terminal («Confirmar total» → «Cobra $X en la terminal» con «Ya cobré», «No pasó» y, solo sin red o tras un registro fallido, «Anotar para el gerente y seguir») se enseña en maqueta a Adam antes de programarlo.
+
 ## 26-12-2026 00:40 UTC — claude-code (coordinación): 429 en español, compilación que reintenta y condición del precio por forma de pago
 
 - **429 (f4234e20, f20e7a3e):** el API responde el límite de intentos como 429 con `code: TOO_MANY_REQUESTS` y «Demasiados
