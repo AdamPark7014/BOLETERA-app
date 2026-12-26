@@ -40,14 +40,14 @@ function fakePrisma(orders: OrderRow[], intents: IntentRow[]) {
         const rows = orders
           .filter(
             (o) =>
-              o.status === w.status &&
+              w.status.in.includes(o.status) &&
               o.channel === w.channel &&
               w.paymentMethod.in.includes(o.paymentMethod) &&
               o.expiresAt > w.expiresAt.gt
           )
           .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
           .slice(0, args.take);
-        return rows.map((o) => ({ id: o.id, publicId: o.publicId }));
+        return rows.map((o) => ({ id: o.id, publicId: o.publicId, status: o.status }));
       }),
       update: jest.fn(async ({ where, data }: any) => {
         const row = orders.find((o) => o.id === where.id)!;
@@ -262,11 +262,12 @@ describe('BanorteReconciliationService.reconcilePendingSpei', () => {
     expect(orders[0].status).toBe('COMPLETED');
   });
 
-  it('un error de Banorte suma un intento y al llegar al tope la orden se salta', async () => {
+  it('un pago que no se puede asentar suma un intento y al llegar al tope la orden se salta', async () => {
     process.env.BANORTE_RECONCILE_MAX_ATTEMPTS = '2';
     const { orders, intents } = seed(1);
-    mockGetPaymentStatus.mockRejectedValue(new Error('timeout'));
-    const { service } = build(orders, intents);
+    mockGetPaymentStatus.mockResolvedValue({ status: 'completed', amount: 1, currency: 'MXN' });
+    const { service, payments } = build(orders, intents);
+    payments.completeOrder.mockRejectedValue(new Error('descuadre'));
 
     await service.reconcilePendingSpei();
     await service.reconcilePendingSpei();
@@ -274,6 +275,35 @@ describe('BanorteReconciliationService.reconcilePendingSpei', () => {
 
     expect(mockGetPaymentStatus).toHaveBeenCalledTimes(2);
     expect(third).toMatchObject({ checked: 0, skipped: 1, maxAttempts: 2 });
+  });
+
+  it('un corte del banco no gasta intentos: al volver, el pago se asienta', async () => {
+    process.env.BANORTE_RECONCILE_MAX_ATTEMPTS = '2';
+    const { orders, intents } = seed(1);
+    const { service, payments } = build(orders, intents);
+    mockGetPaymentStatus.mockRejectedValue(new Error('timeout'));
+    for (let i = 0; i < 6; i++) await service.reconcilePendingSpei();
+    expect(intents[0].metadata?.reconcileAttempts).toBeUndefined();
+    expect(intents[0].metadata?.lastReconcileError).toBe('timeout');
+
+    mockGetPaymentStatus.mockResolvedValue({ status: 'completed', amount: 500, currency: 'MXN' });
+    await expect(service.reconcilePendingSpei()).resolves.toMatchObject({ completed: 1 });
+    expect(payments.completeOrder).toHaveBeenCalledTimes(1);
+  });
+
+  it('una orden cancelada o fallida con referencia entregada se sigue preguntando; sin referencia no', async () => {
+    const { orders, intents } = seed(4);
+    orders[0].status = 'CANCELLED';
+    orders[1].status = 'FAILED';
+    orders[2].status = 'FAILED';
+    intents[2].externalId = 'pending_x';
+    orders[3].status = 'PENDING_REFUND';
+    const { service } = build(orders, intents);
+
+    await service.reconcilePendingSpei();
+
+    const asked = mockGetPaymentStatus.mock.calls.map((c) => c[0]);
+    expect(asked.sort()).toEqual(['ref-0', 'ref-1']);
   });
 
   it('una orden sin referencia (sin intent) no rompe la pasada', async () => {

@@ -7,7 +7,8 @@ import { PaymentService } from './payment.service';
 import { registrarRechazoBanorte } from './banorte-rechazo';
 
 /**
- * Tope de intentos por intent. El worker llama cada 30 s: sin tope, una orden
+ * Tope de intentos de asentar un pago, por intent; que el banco no conteste no
+ * gasta intentos. El worker llama cada 30 s: sin tope, una orden
  * que no se puede completar (reserva perdida, descuadre de importe) se
  * reprocesaría para siempre, llenando la auditoría y golpeando la API de
  * Banorte con la misma consulta cada media hora eternamente.
@@ -56,9 +57,18 @@ export class BanorteReconciliationService {
     const skipped = pending.skipped;
 
     for (const { order, intent, externalId, meta, attempts } of pending.due) {
+      let status: Awaited<ReturnType<NonNullable<BanorteProvider['getPaymentStatus']>>> | undefined;
       try {
-        const status = await this.banorte.getPaymentStatus?.(externalId);
-
+        status = await this.banorte.getPaymentStatus?.(externalId);
+      } catch (e) {
+        // No hubo respuesta (red caída, banco fuera): no dice nada de la orden y no gasta intentos. Pasa al final de la
+        // fila y se vuelve a preguntar mientras siga en plazo.
+        const message = e instanceof Error ? e.message : String(e);
+        this.logger.warn(`Reconcile ${order.publicId}: Banorte no contestó — ${message}`);
+        await this.markChecked(intent.id, { ...meta, lastReconcileError: message.slice(0, 500) });
+        continue;
+      }
+      try {
         if (status?.status === 'completed') {
           /*
            * El importe liquidado viaja hasta completeOrder: es el único punto
@@ -137,12 +147,13 @@ export class BanorteReconciliationService {
   private async selectDue(limit: number, maxAttempts: number, now: Date = new Date()) {
     const orders = await this.prisma.order.findMany({
       where: {
-        status: OrderStatus.PENDING,
+        // Cancelada o fallida también: la referencia entregada se puede pagar igual, y ese dinero se devuelve.
+        status: { in: [OrderStatus.PENDING, OrderStatus.CANCELLED, OrderStatus.FAILED] },
         channel: 'WEB',
         paymentMethod: { in: ['SPEI', 'OXXO'] },
         expiresAt: { gt: new Date(now.getTime() - RECONCILE_GRACE_MS) },
       },
-      select: { id: true, publicId: true },
+      select: { id: true, publicId: true, status: true },
       orderBy: { createdAt: 'asc' },
       take: CANDIDATE_CAP,
     });
@@ -165,6 +176,9 @@ export class BanorteReconciliationService {
       const intent = latestByOrder.get(order.id);
       const externalId = intent?.externalId ?? intent?.id;
       if (!intent || !externalId) continue;
+      // Ya cerrada, solo si el banco alcanzó a dar referencia: sin ella no hay nada que alguien pueda pagar.
+      const conReferencia = !!intent.externalId && !intent.externalId.startsWith('pending_');
+      if (order.status !== OrderStatus.PENDING && !conReferencia) continue;
 
       const meta = (intent.metadata as Record<string, unknown> | null) ?? {};
       const attempts = Number(meta.reconcileAttempts ?? 0);
