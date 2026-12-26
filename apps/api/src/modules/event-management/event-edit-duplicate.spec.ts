@@ -98,9 +98,14 @@ function makePrisma() {
     eventSeatMap: { count: jest.fn().mockResolvedValue(0) },
     offer: { create: jest.fn().mockResolvedValue({}) },
     salePhase: { create: jest.fn().mockResolvedValue({}) },
+    auditEvent: { create: jest.fn().mockResolvedValue({}) },
     $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
       const tx = {
+        $queryRaw: jest.fn().mockResolvedValue([]),
+        auditEvent: prisma.auditEvent,
         event: {
+          findUniqueOrThrow: prisma.event.findFirst,
+          update: prisma.event.update,
           create: jest.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) =>
             Promise.resolve({
               id: 'ev2',
@@ -255,6 +260,46 @@ describe('EventManagementService.updateEvent / duplicateEvent', () => {
     const etiquetas = '<b>Sin reembolso</b>,\nsalvo cancelación.';
     await service.updateEvent('org1', 'ev1', { policies: { refundTerms: `${etiquetas}\u0000` } });
     expect(guardado(2).cancellationPolicy).toBe(etiquetas);
+  });
+
+  it('cambiar las condiciones de reembolso deja quién, el antes y el después', async () => {
+    const { prisma, event } = makePrisma();
+    const service = new EventManagementService(prisma as never, {} as never, {} as never);
+    const refundTerms = 'Se devuelve el boleto hasta 48 horas antes de la función.';
+    await service.updateEvent(
+      'org1',
+      'ev1',
+      { refundable: false, policies: { refundTerms } },
+      'u1'
+    );
+    expect(prisma.auditEvent.create).toHaveBeenCalledTimes(1);
+    expect(prisma.auditEvent.create.mock.calls[0][0].data).toEqual({
+      organizationId: 'org1',
+      userId: 'u1',
+      action: 'EVENT_REFUND_TERMS_CHANGE',
+      entityType: 'Event',
+      entityId: 'ev1',
+      metadata: {
+        before: { refundable: true, refundDeadline: null, refundTerms: null },
+        after: { refundable: false, refundDeadline: null, refundTerms },
+      },
+    });
+
+    // Guardar lo mismo, o cambiar otra cosa, no ensucia la bitácora.
+    prisma.event.findFirst.mockResolvedValue({
+      ...event,
+      metadata: { ...event.metadata, cancellationPolicy: refundTerms },
+    });
+    await service.updateEvent('org1', 'ev1', { policies: { refundTerms } }, 'u1');
+    await service.updateEvent('org1', 'ev1', { title: 'Otro nombre' }, 'u1');
+    expect(prisma.auditEvent.create).toHaveBeenCalledTimes(1);
+
+    // Quitarlas también queda, con el texto que había.
+    await service.updateEvent('org1', 'ev1', { policies: { refundTerms: null } }, 'u1');
+    expect(prisma.auditEvent.create.mock.calls[1][0].data.metadata).toMatchObject({
+      before: { refundTerms },
+      after: { refundTerms: null },
+    });
   });
 
   it('updateEvent guarda las edades validadas y permite quitarlas', async () => {

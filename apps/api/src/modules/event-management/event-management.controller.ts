@@ -396,6 +396,7 @@ export class EventManagementController {
   @ApiOperation({ summary: 'Editar evento por sección (datos, horarios, políticas)' })
   async updateEvent(
     @CurrentUser('organizationId') orgId: string,
+    @CurrentUser('sub') userId: string,
     @Param('eventId') eventId: string,
     @Body()
     data: {
@@ -432,7 +433,7 @@ export class EventManagementController {
       capacityExplanation?: string | null;
     }
   ) {
-    return await this.eventService.updateEvent(orgId, eventId, data);
+    return await this.eventService.updateEvent(orgId, eventId, data, userId);
   }
 
   @Post(':eventId/duplicate')

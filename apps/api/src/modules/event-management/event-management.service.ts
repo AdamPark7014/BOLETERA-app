@@ -65,6 +65,17 @@ export function localDateKey(instant: Date, timeZone: string): string {
   }).format(instant);
 }
 
+/** Lo que el comprador lee sobre reembolsos: es lo que se compara para la bitácora. */
+function condicionesDeReembolso(e: { refundable: boolean; metadata: unknown }) {
+  const meta = (e.metadata ?? {}) as EventMetadata;
+  const politicas = (meta.eventPolicies ?? {}) as Record<string, unknown>;
+  return {
+    refundable: e.refundable,
+    refundDeadline: politicas.refundDeadline || null,
+    refundTerms: meta.cancellationPolicy || null,
+  };
+}
+
 @Injectable()
 export class EventManagementService {
   private logger = new Logger(EventManagementService.name);
@@ -1114,7 +1125,8 @@ export class EventManagementService {
         refundTerms?: string | null;
       };
       capacityExplanation?: string | null;
-    }
+    },
+    userId?: string
   ) {
     if (!orgId) throw new BadRequestException('Tu usuario no tiene organización');
     const current = await this.prisma.event.findFirst({
@@ -1320,10 +1332,33 @@ export class EventManagementService {
     if (patch.transferAllowed !== undefined) data.transferAllowed = patch.transferAllowed;
     if (patch.refundable !== undefined) data.refundable = patch.refundable;
 
-    const updated = await this.prisma.event.update({
-      where: { id: eventId },
-      data,
-      include: { venue: true, offers: true, salePhases: true },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      // La fila bloqueada: dos cambios a la vez dejan cada uno su «antes» verdadero.
+      await tx.$queryRaw`SELECT id FROM "Event" WHERE id = ${eventId} FOR UPDATE`;
+      const previo = await tx.event.findUniqueOrThrow({
+        where: { id: eventId },
+        select: { refundable: true, metadata: true },
+      });
+      const guardado = await tx.event.update({
+        where: { id: eventId },
+        data,
+        include: { venue: true, offers: true, salePhases: true },
+      });
+      const before = condicionesDeReembolso(previo);
+      const after = condicionesDeReembolso(guardado);
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        await tx.auditEvent.create({
+          data: {
+            organizationId: orgId,
+            userId,
+            action: 'EVENT_REFUND_TERMS_CHANGE',
+            entityType: 'Event',
+            entityId: eventId,
+            metadata: { before, after } as Prisma.InputJsonValue,
+          },
+        });
+      }
+      return guardado;
     });
     // El cartel lleva título, fecha y recinto: si cambiaron, se rehace en segundo plano.
     if (
