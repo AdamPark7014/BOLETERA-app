@@ -31,12 +31,12 @@ class V4GustosLogicaTest {
         val s = V4SenalesDeGusto(
             compras = listOf(V4Antecedente("c0", "Noche de Risa", "Comedia")),
             guardados = listOf(V4Antecedente("g0", "Trueno Rojo", "Rock")),
-            deSeguidos = mapOf("s" to "Porque sigues a Teatro Central"),
+            deSeguidos = mapOf("s" to "Sigues a Teatro Central"),
         )
         val r = V4GustosLogica.paraTi(lista, V4Gustos(mas = listOf("jazz")), s, ahora)
         assertEquals(listOf("s", "m", "c", "g"), r.map { it.evento.id })
         assertEquals(
-            listOf("Porque sigues a Teatro Central", "Te gusta: Jazz", "Compraste Noche de Risa", "Guardaste Trueno Rojo"),
+            listOf("Sigues a Teatro Central", "Te gusta: Jazz", "Compraste Noche de Risa", "Guardaste Trueno Rojo"),
             r.map { it.porque },
         )
     }
@@ -48,7 +48,7 @@ class V4GustosLogicaTest {
             evento("mio", "Jazz"), evento("lucha", "Lucha libre"),
         )
         val g = V4Gustos(mas = listOf("Jazz"), menos = listOf("lucha LIBRE"))
-        val s = V4SenalesDeGusto(guardados = listOf(V4Antecedente("mio", "Mío", "Jazz")), deSeguidos = mapOf("lucha" to "Porque sigues a X"))
+        val s = V4SenalesDeGusto(guardados = listOf(V4Antecedente("mio", "Mío", "Jazz")), deSeguidos = mapOf("lucha" to "Sigues a X"))
         assertEquals(listOf("a", "b"), V4GustosLogica.paraTi(lista, g, s, ahora).map { it.evento.id })
     }
 

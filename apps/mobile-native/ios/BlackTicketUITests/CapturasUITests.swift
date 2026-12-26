@@ -176,6 +176,8 @@ final class CapturasUITests: XCTestCase {
     var perfil = "perfil"
     /// Argumentos de arranque que una prueba suma a los de siempre (`lanzar`): se limpian al terminar de usarlos.
     var argumentosExtra: [String] = []
+    /// El recorrido del comprador deja salir «¿Qué te gusta ver?» para capturarla.
+    var conPrimeraVez = false
     var monitorDeAlertas: NSObjectProtocol?
     var capturadas: [String] = []
     var omitidas: [String] = []
@@ -453,7 +455,9 @@ final class CapturasUITests: XCTestCase {
     }
 
     func testComprador() throws {
+        conPrimeraVez = true
         guard iniciar(rol: "comprador") else { return }
+        primeraVezYParaTi()
         // Tras entrar, el Inicio carga la cartelera: sin esta pausa la captura a veces sale con los esqueletos (Noche, AX 402).
         pausa(2.5)
         capturar("inicio")
@@ -2392,6 +2396,8 @@ final class CapturasUITests: XCTestCase {
             // Si el API no trae al menos dos puertas, la versión de pruebas pone tres de demostración (Puerta v2: elegir mi puerta).
             argumentos += ["-BT_DEMO_PUERTAS", "1"]
         }
+        // «¿Qué te gusta ver?» sale una vez por cuenta y tapa Inicio: solo la ve el recorrido que la captura.
+        if !conPrimeraVez { argumentos += ["-BT_SIN_PRIMERA_VEZ", "1"] }
         argumentos += argumentosExtra
         app.launchArguments = argumentos
         app.launchEnvironment["TZ"] = "America/Mexico_City"

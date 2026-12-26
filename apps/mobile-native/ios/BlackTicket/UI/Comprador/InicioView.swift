@@ -71,6 +71,8 @@ struct InicioView: View {
     @State private var fotoBajoElReloj = false
     /// Inicio es lo que se está viendo (no otra pestaña ni un evento abierto encima).
     @State private var aLaVista = false
+    /// «¿Qué te gusta ver?»: sale sola una vez por cuenta.
+    @State private var primeraVez = false
 
     init() {}
 
@@ -97,6 +99,27 @@ struct InicioView: View {
         }
         .preferredColorScheme((aLaVista && horaSobreLaFoto && !piel.oscura) ? ColorScheme.dark : nil)
         .task { await modelo.cargarSiHaceFalta(api: sesion.comprador) }
+        .task(id: sesion.usuario?.id) {
+            GustosModelo.compartido.abrir(usuarioId: sesion.usuario?.id)
+            await GustosModelo.compartido.cargarSeguidos(api: sesion.comprador)
+        }
+        .onChange(of: cartelera, initial: true) { (_: [EventoCatalogo], nueva: [EventoCatalogo]) in
+            if !nueva.isEmpty { GustosModelo.compartido.cartelera = nueva }
+        }
+        .onChange(of: tocaPreguntar, initial: true) { (_: Bool, toca: Bool) in
+            if toca { primeraVez = true }
+        }
+        .fullScreenCover(isPresented: $primeraVez) {
+            V4PrimeraVezView(gustos: GustosModelo.compartido.ofrecidos, yaElegidos: [])
+        }
+    }
+
+    private var cartelera: [EventoCatalogo] { modelo.estado.valor ?? [] }
+
+    /// Solo con Inicio a la vista: nunca encima de un evento abierto desde una liga ni de la pantalla de actualizar.
+    private var tocaPreguntar: Bool {
+        if case .obligatoria = nav.versionDeApp { return false }
+        return usaV4 && aLaVista && GustosModelo.compartido.tocaPreguntar
     }
 
     /// Teléfono vertical con el sistema v2: Inicio se ve en el sistema v4 (maqueta 01).

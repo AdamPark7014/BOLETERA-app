@@ -645,6 +645,7 @@ struct V4InicioContenido: View {
                     .padding(.horizontal, V4Espacio.margen)
             } else {
                 let s: V4SeccionesInicio = V4InicioLogica.secciones(base, ahora: ahora)
+                V4SeccionParaTi(eventos: base, ahora: ahora)
                 franja(s, ahora: ahora, ancho: columna, visibles: 3)
                 categorias(c)
                 if !s.resto.isEmpty {
@@ -806,6 +807,7 @@ struct V4InicioContenido: View {
                     .padding(.horizontal, V4Espacio.margen)
             } else {
                 let s: V4SeccionesInicio = V4InicioLogica.secciones(base, ahora: ahora)
+                V4SeccionParaTi(eventos: base, ahora: ahora)
                 franjaDeCarteles(s)
                 categorias(c)
                 if !s.resto.isEmpty {

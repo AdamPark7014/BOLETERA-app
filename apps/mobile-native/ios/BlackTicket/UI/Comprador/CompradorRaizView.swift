@@ -169,6 +169,7 @@ struct PerfilCompradorView: View {
     @State private var verGuardados = false
     @State private var verSiguiendo = false
     @State private var verRecordatorios = false
+    @State private var verGustos = false
 
     private var ventasActivas: Int {
         CompradorLogica.ventasActivas(nav.ventas ?? [])
@@ -300,7 +301,11 @@ struct PerfilCompradorView: View {
     private var cuentaV4: [V4PerfilFila] {
         let datos: () -> Void = { verDatos = true }
         let recordatorios: () -> Void = { verRecordatorios = true }
+        let gustos: () -> Void = { verGustos = true }
         return [
+            V4PerfilFila(
+                titulo: "Mis gustos",
+                icono: V4PerfilIcono.modulo(clave: "musica", glifo: "music-notes", color: V4Modulos.violeta), accion: gustos),
             V4PerfilFila(
                 titulo: "Datos y seguridad", subtitulo: "Nombre, celular y contraseña",
                 icono: V4PerfilIcono.modulo(clave: "seguridad", glifo: "shield-check", color: V4Modulos.azul), accion: datos),
@@ -359,6 +364,9 @@ struct PerfilCompradorView: View {
                 }
                 .navigationDestination(isPresented: $verRecordatorios) {
                     AjustesDeRecordatoriosView()
+                }
+                .navigationDestination(isPresented: $verGustos) {
+                    V4MisGustosView()
                 }
         }
     }

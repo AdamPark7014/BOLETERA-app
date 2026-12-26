@@ -544,6 +544,10 @@ struct V4TarjetaDeCartel: View {
     /// El ancho al que se pide la foto (la tarjeta toma el que le den).
     var ancho: CGFloat = 200
     var alto: CGFloat = 212
+    /// Por qué sale en «Para ti»; `nil` en el resto de la cartelera.
+    var motivo: String? = nil
+    /// Abre «Lo ves porque».
+    var alOpciones: (() -> Void)? = nil
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -577,6 +581,32 @@ struct V4TarjetaDeCartel: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                 }
+            }
+            if let motivo {
+                Text(motivo)
+                    .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
+                    .foregroundStyle(c.goldText)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let alOpciones {
+                Button(action: alOpciones) {
+                    V4Glifo("dots-three", .negrita, tam: 22)
+                        .foregroundStyle(Color.white)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Color.black.opacity(0.42)))
+                        .frame(width: V4Espacio.toque, height: V4Espacio.toque)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(V4EstiloPulsado(hundimiento: 0.92))
+                .accessibilityLabel("Por qué lo ves")
+                .accessibilityValue(evento.title)
+                .accessibilityIdentifier("gustos.por-que")
+                // Abajo de la foto, para no encimarse con el corazón de arriba.
+                .padding(.top, alto - V4Espacio.toque - V4Espacio.s1)
+                .padding(.trailing, V4Espacio.s1)
             }
         }
         .environment(\.v4Tinte, V4Tinte(evento: evento, oscuro: c.oscuro))

@@ -1680,14 +1680,14 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
     val gustos = V4GustosTienda(prefsComprador)
 
     private val _deSeguidos = MutableStateFlow<Map<String, String>>(emptyMap())
-    /** Evento → «Porque sigues a …» (`GET me/follows/events`), para «Para ti». Sin red se queda con lo último. */
+    /** Evento → «Sigues a …» (`GET me/follows/events`), para «Para ti». Sin red se queda con lo último. */
     val deSeguidos: StateFlow<Map<String, String>> = _deSeguidos
 
     fun cargarDeSeguidos() {
         if (!session.isLoggedIn()) return
         viewModelScope.launch {
             try {
-                _deSeguidos.value = parseFechasDeSeguidos(api.get("me/follows/events")).associate { it.id to (it.porque ?: "Sigues a quien se presenta") }
+                _deSeguidos.value = parseFechasDeSeguidos(api.get("me/follows/events")).associate { it.id to (it.porque?.let { n -> "Sigues a $n" } ?: "Sigues a quien lo organiza") }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

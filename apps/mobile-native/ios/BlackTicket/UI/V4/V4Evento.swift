@@ -357,6 +357,8 @@ struct V4EventoInfo: View {
             }
         }
         .accessibilityElement(children: .contain)
+        // Lo que se abre cuenta para «Para ti» (se queda en el teléfono y se apaga en «Mis gustos»).
+        .task(id: evento.id) { GustosModelo.compartido.visto(evento) }
     }
 
     private func textos(_ titulo: String, _ detalle: String, _ c: V4Colores) -> some View {
