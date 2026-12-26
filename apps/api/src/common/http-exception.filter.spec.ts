@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { ThrottlerException } from '@nestjs/throttler';
 import { AllExceptionsFilter } from './http-exception.filter';
 
 function host() {
@@ -27,6 +28,17 @@ function host() {
 
 describe('AllExceptionsFilter', () => {
   const filter = new AllExceptionsFilter();
+
+  it('límite de peticiones → 429 en español con código, sin el texto del paquete', () => {
+    const { res, host: h } = host();
+    filter.catch(new ThrottlerException(), h);
+    expect(res.statusCode).toBe(429);
+    expect(res.body).toEqual({
+      statusCode: 429,
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.',
+    });
+  });
 
   it.each(['P2024', 'P2028', 'P2034'])(
     'saturación de la base (%s) → 503 con Retry-After',

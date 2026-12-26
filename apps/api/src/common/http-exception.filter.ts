@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
+import { ThrottlerException } from '@nestjs/throttler';
 import type { Response } from 'express';
 
 /**
@@ -51,6 +52,17 @@ export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
+
+    // El límite de peticiones sale en español y con código: el texto del paquete («ThrottlerException: Too Many
+    // Requests») se veía crudo en las apps y la caja lo confundía con una contraseña mala.
+    if (exception instanceof ThrottlerException) {
+      response.status(HttpStatus.TOO_MANY_REQUESTS).json({
+        statusCode: HttpStatus.TOO_MANY_REQUESTS,
+        code: 'TOO_MANY_REQUESTS',
+        message: 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.',
+      });
+      return;
+    }
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();

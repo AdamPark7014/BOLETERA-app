@@ -104,7 +104,11 @@ export function CodeLogin({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.accessToken) {
-        throw new Error(spanishOr(data.message, 'No pudimos entrar. Pide un código nuevo.'));
+        throw new Error(
+          res.status === 429
+            ? 'Demasiados intentos. Espera un minuto y vuelve a escribir el código.'
+            : spanishOr(data.message, 'No pudimos entrar. Pide un código nuevo.')
+        );
       }
       saveSession(data.accessToken, data.user);
       onDone();
