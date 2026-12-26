@@ -112,7 +112,8 @@ object V4Gl {
     val HouseFill: Int get() = R.drawable.v4_gl_house_fill
     val House: Int get() = R.drawable.v4_gl_house_regular
     val Lupa: Int get() = R.drawable.v4_gl_magnifying_glass_bold
-    val LupaFill: Int get() = R.drawable.v4_gl_magnifying_glass_fill
+    /** La lupa activa va en trazo grueso: rellena, el cristal queda sólido y parece un ojo. */
+    val LupaFill: Int get() = R.drawable.v4_gl_magnifying_glass_bold
     val LupaRegular: Int get() = R.drawable.v4_gl_magnifying_glass_regular
     val MapPinFill: Int get() = R.drawable.v4_gl_map_pin_fill
     val MapTrifold: Int get() = R.drawable.v4_gl_map_trifold_bold

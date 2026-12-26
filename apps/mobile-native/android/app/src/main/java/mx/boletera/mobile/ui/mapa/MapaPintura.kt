@@ -750,6 +750,7 @@ internal class PinturaMapa(
     /** Una flecha en el borde del marco que apunta al escenario cuando no se ve («Escenario»). */
     private fun DrawScope.flechaAlEscenario(cam: Camara, w: Float, h: Float, e: EscenarioMapa, alfa: Float = 1f) {
         val capa = etiquetaFlecha ?: return
+        val dorado = Color(0xFFC4A882)
         val ex = sx(cam, e.cx, w)
         val ey = sy(cam, e.cy, h)
         val cx = w / 2f
@@ -765,19 +766,38 @@ internal class PinturaMapa(
         val k = min(if (abs(dx) < 1e-4f) Float.MAX_VALUE else mx / abs(dx), if (abs(dy) < 1e-4f) Float.MAX_VALUE else my / abs(dy))
         val px = cx + dx * k
         val py = cy + dy * k
+        // Encima de una zona el letrero tapaba sus asientos: ahí queda solo la flecha, chica y pegada al borde.
+        val sobreZona = zonas.zonas.any { z ->
+            val l = z.seccion.limites
+            sx(cam, l.minX, w) < px + ancho / 2f && sx(cam, l.maxX, w) > px - ancho / 2f &&
+                sy(cam, l.minY, h) < py + alto / 2f && sy(cam, l.maxY, h) > py - alto / 2f
+        }
+        if (sobreZona) {
+            val radio = 11f * d
+            val c = Offset(
+                (cx + dx * w).coerceIn(radio + 4f * d, max(radio + 4f * d, w - radio - 4f * d)).let { if (abs(dx) < abs(dy)) px else it },
+                (cy + dy * h).coerceIn(radio + 4f * d, max(radio + 4f * d, h - radio - 4f * d)).let { if (abs(dx) < abs(dy)) it else py },
+            )
+            drawCircle(Color.Black.copy(alpha = 0.78f), radio, c)
+            drawCircle(dorado.copy(alpha = 0.8f), radio, c, style = Stroke(1f * d))
+            drawPath(puntaDeFlecha(c.x, c.y, dx, dy), dorado)
+            return
+        }
         drawRoundRect(Color.Black.copy(alpha = 0.78f * alfa), Offset(px - ancho / 2f, py - alto / 2f), Size(ancho, alto), CornerRadius(alto / 2f))
-        drawRoundRect(Color(0xFFC4A882).copy(alpha = 0.8f * alfa), Offset(px - ancho / 2f, py - alto / 2f), Size(ancho, alto), CornerRadius(alto / 2f), style = Stroke(1f * d))
+        drawRoundRect(dorado.copy(alpha = 0.8f * alfa), Offset(px - ancho / 2f, py - alto / 2f), Size(ancho, alto), CornerRadius(alto / 2f), style = Stroke(1f * d))
         drawText(capa, Color(0xFFF1E2C6).copy(alpha = alfa), Offset(px - ancho / 2f + 20f * d, py - capa.size.height / 2f))
         // Triángulo que apunta hacia el escenario.
         val tx = px - ancho / 2f + 11f * d
-        val punta = Path().apply {
-            val r = 5f * d
-            moveTo(tx + dx * r, py + dy * r)
-            lineTo(tx - dy * r * 0.8f - dx * r * 0.5f, py + dx * r * 0.8f - dy * r * 0.5f)
-            lineTo(tx + dy * r * 0.8f - dx * r * 0.5f, py - dx * r * 0.8f - dy * r * 0.5f)
-            close()
-        }
-        drawPath(punta, Color(0xFFC4A882).copy(alpha = alfa))
+        drawPath(puntaDeFlecha(tx, py, dx, dy), dorado.copy(alpha = alfa))
+    }
+
+    /** Triángulo centrado en ([x], [y]) que apunta hacia ([dx], [dy]). */
+    private fun puntaDeFlecha(x: Float, y: Float, dx: Float, dy: Float): Path = Path().apply {
+        val r = 5f * d
+        moveTo(x + dx * r, y + dy * r)
+        lineTo(x - dy * r * 0.8f - dx * r * 0.5f, y + dx * r * 0.8f - dy * r * 0.5f)
+        lineTo(x + dy * r * 0.8f - dx * r * 0.5f, y - dx * r * 0.8f - dy * r * 0.5f)
+        close()
     }
 
     /** Punto de la pantalla donde se ancla la pastilla de una zona: su centro, o el centro de lo que se ve de ella. */

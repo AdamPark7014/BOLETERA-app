@@ -32,7 +32,9 @@ struct V4Glifo: View {
 
     /// El nombre del recurso en el catálogo: `music-notes` + relleno → `v4_music_notes_fill`.
     static func recurso(_ nombre: String, _ peso: V4Peso) -> String {
-        "v4_" + nombre.replacingOccurrences(of: "-", with: "_") + peso.sufijo
+        // La lupa rellena tiene el cristal sólido y parece un ojo: activa o no, va en trazo.
+        let sufijo: String = nombre == "magnifying-glass" ? "" : peso.sufijo
+        return "v4_" + nombre.replacingOccurrences(of: "-", with: "_") + sufijo
     }
 
     var body: some View {

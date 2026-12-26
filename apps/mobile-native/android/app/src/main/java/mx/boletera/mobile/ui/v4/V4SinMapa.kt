@@ -155,7 +155,8 @@ private fun V4FilaDeZona(titulo: String, z: ZonaVista, edadEvento: Int, elegida:
                     }
                 }
                 if (apilada) Text(precio(o.allInPrice), color = c.tx, style = V4Letra.FigM, maxLines = 1, softWrap = false)
-                textoDisponibles(o)?.let { Text(it, color = c.tx2, style = V4Letra.Body) }
+                // Con «Últimos 17» a la vista, «17 disponibles» debajo era el mismo dato dos veces.
+                if (disponibilidad == null) textoDisponibles(o)?.let { Text(it, color = c.tx2, style = V4Letra.Body) }
                 if (extras.isNotEmpty()) Text(extras.joinToString(" · "), color = c.warn, style = V4Letra.LabelStrong)
                 if (!agotada && o.buyerTypePrices.isNotEmpty()) {
                     Text(

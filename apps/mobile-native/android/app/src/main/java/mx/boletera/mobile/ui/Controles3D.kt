@@ -190,8 +190,10 @@ internal fun BarraInferior3D(
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                     if (mirable != null) {
-                        PildoraBarra("Desde tu asiento", V4Gl.EyeFill, modifier = Modifier.weight(1f, fill = false)) { control.verDesdeAsiento(mirable.id) }
-                        Box(Modifier.weight(1f))
+                        // Todo el ancho que deja «Reiniciar» es suyo: repartido a medias, el letrero salía cortado («Desde tu»).
+                        Box(Modifier.weight(1f)) {
+                            PildoraBarra("Desde tu asiento", V4Gl.EyeFill) { control.verDesdeAsiento(mirable.id) }
+                        }
                     } else {
                         Text(
                             "Toca un asiento para ver desde ahí",

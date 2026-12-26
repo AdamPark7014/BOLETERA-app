@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.CausaDeFalla
 import mx.boletera.mobile.data.detalleDeError
 import mx.boletera.mobile.ui.comprador.BuscarState
@@ -756,11 +757,11 @@ private fun V4HojaDeFiltros(
     val c = LocalV4.current
     var f by remember { mutableStateOf(inicial) }
     V4HojaModal(onCerrar = onCerrar) {
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp).heightIn(min = V4Dim.Tap), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "Filtros",
                 color = c.tx,
-                style = V4Letra.Section,
+                style = V4Letra.Title.copy(fontSize = 26.sp, lineHeight = 30.sp),
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             if (f.activos > 0) {

@@ -305,7 +305,7 @@ def ida_y_vuelta_a_la_ficha(p: Pantalla, prefijo: str = "") -> None:
     if not p.tocar_si_hay("Ver lugares", exacto=True, ymin=0.1, ymax=0.9):
         p.omitir(prefijo + "inicio-ficha", "no vi «Ver lugares» en la portada", p.pantallazo())
         return
-    p.captura(prefijo + "inicio-ficha", ["Elegir lugares", "Elige tu lugar", "Elegir boletos"], t=40, extra_espera=1.5)
+    p.captura(prefijo + "inicio-ficha", ["Elegir lugares", "Elige tu lugar", "Elegir boletos", "Añadir al calendario"], t=40, extra_espera=1.5)
     p.atras()
     p.captura(prefijo + "inicio-regreso-de-la-ficha", ["Todas las ciudades"], t=15, extra_espera=1)
 
@@ -806,7 +806,7 @@ def comprador(p: Pantalla) -> None:
         sub("perfil-mis-compras", "Mis compras", ["Mis compras"])
         sub("perfil-reventa", "Reventa", ["Reventa oficial", "Reventa"], campo="ambos", ymin=0.1)
         sub("perfil-abonos", "Abonos", ["Abonos de temporada", "Abonos"], ymin=0.1)
-        sub("perfil-mis-gustos", "Mis gustos", ["Se basan en", "Recomendaciones para mí"])
+        sub("perfil-mis-gustos", "Mis gustos", ["Mis gustos"])
         sub("perfil-guardados", "Guardados", ["Guardados"])
         sub("perfil-transferencias", "Transferencias", ["Transferencias"])
         sub("perfil-datos-seguridad", "Datos y seguridad", ["Datos y seguridad"])
@@ -907,7 +907,11 @@ def cruces_sistema_app(p: Pantalla) -> None:
                     pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
                     time.sleep(2)
                     p.captura(f"cruce-tel-{sistema}-app-{app}-inicio", ["Buscar eventos", "Todas las ciudades"], t=20)
-                    pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado"], t=15)
+                    pestana(p, "Buscar", ["Búsquedas populares", "rock este sábado", "Borrar lo escrito"], t=15)
+                    # Buscar conserva lo último que se escribió: se borra para volver a su portada.
+                    p.volcar()
+                    if p.tocar_si_hay("Borrar lo escrito"):
+                        p.ocultar_teclado()
                     time.sleep(1.5)
                     p.captura(f"cruce-tel-{sistema}-app-{app}-buscar", ["Búsquedas populares", "rock este sábado"], t=15)
     finally:
