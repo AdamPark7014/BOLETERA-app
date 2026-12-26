@@ -35,7 +35,11 @@ export class OrganizationController {
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER', 'FINANCE')
   get(@Request() req: { user: RoleActor }, @Param('orgId') orgId: string) {
     if (req.user.role === 'FINANCE') return this.orgService.getOrganizationMoney(orgId);
-    return this.orgService.getOrganization(orgId);
+    // La ficha completa trae ajustes internos y la cuenta del banco: solo administración.
+    const administra = req.user.role === 'ADMIN' || req.user.role === 'SUPER_ADMIN';
+    return administra
+      ? this.orgService.getOrganization(orgId)
+      : this.orgService.getOrganizationCard(orgId);
   }
 
   @Patch(':orgId')
