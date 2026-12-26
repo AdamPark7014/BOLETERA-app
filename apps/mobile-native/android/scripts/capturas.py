@@ -868,6 +868,7 @@ def girar(p: Pantalla, acostado: bool) -> None:
     sh(f"settings put system user_rotation {1 if acostado else 0}")
     p.W, p.H = (largo, corto) if acostado else (corto, largo)
     p.x_scroll = 0.75 if acostado else None  # acostado, el formulario de Pago va en la columna derecha
+    p.y_sube = 0.5 if acostado else 0.26  # y arriba queda fijo el aviso del apartado: empezando ahí, la columna no se mueve
     for _ in range(12):
         time.sleep(1)
         p.volcar()
@@ -961,7 +962,7 @@ def giro_en_pago(p: Pantalla) -> None:
         p.captura("giro-2-acostado-datos", datos[0], t=10)
         if p.buscar_bajando(re.compile(r"6 pagos de")) is not None:
             p.captura("giro-3-acostado-6-meses", re.compile(r"6 pagos de"), t=10)
-        spei = p.buscar_bajando("SPEI", exacto=True, xmin=0.5)
+        spei = p.buscar_bajando("SPEI", exacto=True, xmin=0.5, ymin=0.47, ymax=0.9)
         if spei is None:
             raise RuntimeError("acostado no vi «SPEI»")
         p.tocar_nodo(spei)
