@@ -56,7 +56,7 @@ struct CompradorBarraPestanas: View {
                         }
                     }
                 Text(pestana.titulo)
-                    .font(activa ? BtFuente.captionSemibold : BtLetra.caption.font)
+                    .font(activa ? BtFuente.captionSemibold : BtLetra.caption.v4Font)
                     .foregroundStyle(activa ? colores.goldText : colores.text2)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)

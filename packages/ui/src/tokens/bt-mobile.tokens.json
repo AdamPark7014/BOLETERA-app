@@ -57,12 +57,12 @@
       "heroEdge": { "hex": "#D6B27A", "alfa": 0.32 }
     },
     "marfil": {
-      "canvas": "#F7F6F3",
+      "canvas": "#F3F3F5",
       "surface1": { "hex": "#FFFFFF", "alfa": 0.92 },
       "surface2": "#FFFFFF",
-      "surface3": "#EFEDE8",
-      "surface4": "#E6E3DC",
-      "line": "#E3E0DA",
+      "surface3": "#E9E9EE",
+      "surface4": "#DEDEE5",
+      "line": "#E0E0E3",
       "hairline": { "hex": "#0A0A0C", "alfa": 0.08 },
       "controlLine": "#8A8A92",
       "text1": "#0A0A0C",

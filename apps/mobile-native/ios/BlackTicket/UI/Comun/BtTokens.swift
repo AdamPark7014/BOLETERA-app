@@ -1,6 +1,6 @@
 // =============================================================================
 //  GENERADO · NO EDITAR A MANO
-//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 edddc55d421f)
+//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 51d11fed4196)
 //  Generador : scripts/tokens/gen-mobile-tokens.mjs
 //  Cambiar   : edita la fuente y corre `pnpm tokens:movil`.
 //  Candado   : `pnpm tokens:movil:check` falla si este archivo no coincide con la fuente.
@@ -90,12 +90,12 @@ enum BtTemas {
 
     static let marfil: BtColores = BtColores(
         oscuro: false,
-        canvas: Color(hex: 0xF7F6F3),
+        canvas: Color(hex: 0xF3F3F5),
         surface1: Color(hex: 0xFFFFFF, opacidad: 0.92),
         surface2: Color(hex: 0xFFFFFF),
-        surface3: Color(hex: 0xEFEDE8),
-        surface4: Color(hex: 0xE6E3DC),
-        line: Color(hex: 0xE3E0DA),
+        surface3: Color(hex: 0xE9E9EE),
+        surface4: Color(hex: 0xDEDEE5),
+        line: Color(hex: 0xE0E0E3),
         hairline: Color(hex: 0x0A0A0C, opacidad: 0.08),
         controlLine: Color(hex: 0x8A8A92),
         text1: Color(hex: 0x0A0A0C),
@@ -191,11 +191,11 @@ enum BtHex {
     )
 
     static let marfil = BtHexTema(
-        canvas: 0xF7F6F3,
+        canvas: 0xF3F3F5,
         surface2: 0xFFFFFF,
-        surface3: 0xEFEDE8,
-        surface4: 0xE6E3DC,
-        line: 0xE3E0DA,
+        surface3: 0xE9E9EE,
+        surface4: 0xDEDEE5,
+        line: 0xE0E0E3,
         controlLine: 0x8A8A92,
         text1: 0x0A0A0C,
         text2: 0x4A4A52,

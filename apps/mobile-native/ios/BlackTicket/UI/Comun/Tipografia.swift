@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// Letra de la marca: Archivo, igual que la web y Android. Los títulos van en Archivo condensado y el resto en
-/// Archivo a ancho normal. Los .ttf están en `Resources/Fonts` (salen de los de Android, con nombres PostScript
-/// únicos) y se registran en `Info.plist` (`UIAppFonts`). Todo crece con Dynamic Type.
+/// Letra de la marca en el diseño v4: títulos en Archivo ancho y texto en Geist, igual que Android. Los .ttf están en
+/// `Resources/Fonts` y se registran en `Info.plist` (`UIAppFonts`). Todo crece con Dynamic Type.
 ///
 /// Para pantallas nuevas usa `Tipo` (`Escala.swift`). Las funciones de tamaño libre (`titulo(_:)`, `texto(_:_:)`)
 /// siguen existiendo para el código anterior: ajustan el tamaño pedido al de la escala más cercano.
@@ -11,13 +10,14 @@ enum Tipografia {
     // MARK: Nombres de las fuentes (PostScript)
 
     enum Familia {
-        static let regular = "Archivo-Regular"
-        static let medium = "Archivo-Medium"
-        static let semibold = "Archivo-SemiBold"
-        static let bold = "Archivo-Bold"
-        static let condSemibold = "ArchivoCondensed-SemiBold"
-        static let condBold = "ArchivoCondensed-Bold"
-        static let condExtrabold = "ArchivoCondensed-ExtraBold"
+        static let regular = "Geist-Regular"
+        static let medium = "Geist-Medium"
+        static let semibold = "Geist-SemiBold"
+        /// Geist no trae negrita: de seminegrita para arriba se queda en seminegrita.
+        static let bold = "Geist-SemiBold"
+        static let condSemibold = "ArchivoAncho-SemiBold"
+        static let condBold = "ArchivoAncho-Bold"
+        static let condExtrabold = "ArchivoAncho-Bold"
     }
 
     /// Nombre de la fuente de texto para un peso.
@@ -41,19 +41,22 @@ enum Tipografia {
 
     // MARK: Escala
 
-    /// Título en condensada, en un tamaño de la escala.
+    /// Archivo ancho ocupa más que la condensada para la que se midió la escala: el título baja en la misma proporción.
+    static let proporcionTitulo: CGFloat = 0.84
+
+    /// Título en Archivo ancho, en un tamaño de la escala.
     static func titulo(_ t: TamanoTipo, _ peso: Font.Weight = .heavy) -> Font {
-        .custom(nombreTitulo(peso), size: t.rawValue, relativeTo: t.estilo)
+        .custom(nombreTitulo(peso), size: (t.rawValue * proporcionTitulo).rounded(), relativeTo: t.estilo)
     }
 
-    /// Texto en Archivo, en un tamaño de la escala.
+    /// Texto en Geist, en un tamaño de la escala.
     static func texto(_ t: TamanoTipo, _ peso: Font.Weight = .regular) -> Font {
         .custom(nombreTexto(peso), size: t.rawValue, relativeTo: t.estilo)
     }
 
     // MARK: Tamaño libre (código anterior)
 
-    /// Títulos de pantalla («HOY», «BOLETOS»): condensada y pesada.
+    /// Títulos de pantalla («HOY», «BOLETOS»): Archivo ancho y pesada.
     static func titulo(_ tamano: CGFloat) -> Font {
         titulo(TamanoTipo.masCercano(a: tamano))
     }
@@ -63,9 +66,11 @@ enum Tipografia {
         texto(TamanoTipo.masCercano(a: tamano), peso)
     }
 
-    /// Cifras grandes (ventas, totales): Archivo con dígitos del mismo ancho para que no «bailen».
+    /// Cifras (ventas, totales): las grandes en Archivo ancho y las chicas en Geist, con dígitos del mismo ancho para que no «bailen».
     static func cifra(_ tamano: CGFloat, _ peso: Font.Weight = .bold) -> Font {
-        texto(TamanoTipo.masCercano(a: tamano), peso).monospacedDigit()
+        let grande: Bool = tamano >= 20 && peso != .regular
+        let t: TamanoTipo = TamanoTipo.masCercano(a: tamano)
+        return (grande ? titulo(t, peso) : texto(t, peso)).monospacedDigit()
     }
 
     /// Códigos de boleto y folios.

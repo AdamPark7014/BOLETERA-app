@@ -95,7 +95,7 @@ final class PielesTests: XCTestCase {
 
     func testCompradorMarfilEsSuGemeloClaro() {
         let h = Pieles.compradorMarfil.hex
-        XCTAssertEqual(h.fondo, 0xF7F6F3)
+        XCTAssertEqual(h.fondo, 0xF3F3F5)
         XCTAssertEqual(h.superficie, 0xFFFFFF)
         XCTAssertEqual(h.acento, 0x7D5F33)
         XCTAssertEqual(h.tinta, 0x0A0A0C)
@@ -119,7 +119,7 @@ final class PielesTests: XCTestCase {
         XCTAssertEqual(Pieles.comprador.bt.oscuro, true)
         XCTAssertEqual(Pieles.compradorMarfil.bt.oscuro, false)
         XCTAssertEqual(UIColor(Pieles.comprador.bt.canvas).hexRgb, 0x050506)
-        XCTAssertEqual(UIColor(Pieles.compradorMarfil.bt.canvas).hexRgb, 0xF7F6F3)
+        XCTAssertEqual(UIColor(Pieles.compradorMarfil.bt.canvas).hexRgb, 0xF3F3F5)
         XCTAssertEqual(UIColor(Pieles.comprador.bt.gold).hexRgb, Pieles.comprador.hex.acento)
         XCTAssertEqual(UIColor(Pieles.compradorMarfil.bt.goldText).hexRgb, Pieles.compradorMarfil.hex.acento)
     }

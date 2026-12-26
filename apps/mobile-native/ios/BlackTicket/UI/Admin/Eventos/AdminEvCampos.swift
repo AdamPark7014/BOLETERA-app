@@ -359,7 +359,7 @@ struct AdminEvTextoLargo: View {
                 .foregroundStyle(error == nil ? colores.text2 : colores.danger)
             TextField("", text: $texto, axis: .vertical)
                 .lineLimit(lineasMinimas...max(lineasMinimas, lineasMaximas))
-                .font(Font.custom("Archivo-Regular", size: 16, relativeTo: .body))
+                .font(BtLetra.body.v4Font)
                 .foregroundStyle(colores.text1)
                 .tint(colores.gold)
                 .padding(Esp.m)

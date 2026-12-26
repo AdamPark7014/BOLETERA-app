@@ -36,7 +36,7 @@ struct NegCompradoresView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBarBT(titulo: "Clientes", subtitulo: subtitulo)
+            TopBarBT(titulo: "Clientes")
             VStack(spacing: Esp.s) {
                 buscador.padding(.horizontal, Esp.margen)
                 NegChips(opciones: NegOrdenDeCompradores.allCases, elegido: orden, titulo: { (o: NegOrdenDeCompradores) -> String in o.titulo }) {
@@ -68,18 +68,11 @@ struct NegCompradoresView: View {
         .hojaMensaje($mensaje)
     }
 
-    private var subtitulo: String? {
-        guard let pagina = estado.valor else { return nil }
-        let n: Int = NegCompradoresLogica.agrupar(pagina.filas, orden: orden).compradores.count
-        if n == 0 { return nil }
-        return n == 1 ? "1 comprador" : "\(n) compradores"
-    }
-
     private var buscador: some View {
         HStack(spacing: Esp.s) {
             IconoBT("ph_magnifying_glass", tam: 20).foregroundStyle(piel.bt.text2)
             TextField("Nombre, correo o folio", text: $texto)
-                .font(BtLetra.body.font)
+                .font(BtLetra.body.v4Font)
                 .foregroundStyle(piel.bt.text1)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()

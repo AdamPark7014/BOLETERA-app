@@ -155,7 +155,7 @@ struct NegBarrasPorDia: View {
                     Spacer(minLength: 0)
                     Text(NegPeriodoLogica.etiquetaDeDia(ultimo.dia))
                 }
-                .font(BtLetra.caption.font)
+                .font(BtLetra.caption.v4Font)
                 .foregroundStyle(piel.bt.text2)
             }
         }

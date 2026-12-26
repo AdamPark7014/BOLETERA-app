@@ -206,7 +206,7 @@ struct RecintoCrearMapaHoja: View {
             ZStack(alignment: .bottomTrailing) {
                 TextEditor(text: $descripcion)
                     .scrollContentBackground(.hidden)
-                    .font(BtLetra.body.font)
+                    .font(BtLetra.body.v4Font)
                     .foregroundStyle(piel.bt.text1)
                     .padding(Esp.s)
                     .frame(minHeight: 160)
@@ -309,7 +309,7 @@ struct RecintoCrearMapaHoja: View {
                             .lineLimit(1)
                         Spacer(minLength: 0)
                         Button("Cambiar") { self.plano = nil }
-                            .font(BtLetra.bodyStrong.font)
+                            .font(BtLetra.bodyStrong.v4Font)
                             .foregroundStyle(piel.bt.goldText)
                             .frame(minHeight: BtTamano.tactilMinimo)
                     }

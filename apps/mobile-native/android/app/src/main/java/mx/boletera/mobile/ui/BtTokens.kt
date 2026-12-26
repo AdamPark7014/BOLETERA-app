@@ -1,6 +1,6 @@
 // =============================================================================
 //  GENERADO · NO EDITAR A MANO
-//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 edddc55d421f)
+//  Fuente    : packages/ui/src/tokens/bt-mobile.tokens.json (v1.0.0, sha256 51d11fed4196)
 //  Generador : scripts/tokens/gen-mobile-tokens.mjs
 //  Cambiar   : edita la fuente y corre `pnpm tokens:movil`.
 //  Candado   : `pnpm tokens:movil:check` falla si este archivo no coincide con la fuente.
@@ -106,12 +106,12 @@ object BtTemas {
 
     val Marfil = BtColores(
         oscuro = false,
-        canvas = Color(0xFFF7F6F3),
+        canvas = Color(0xFFF3F3F5),
         surface1 = Color(0xEBFFFFFF),
         surface2 = Color(0xFFFFFFFF),
-        surface3 = Color(0xFFEFEDE8),
-        surface4 = Color(0xFFE6E3DC),
-        line = Color(0xFFE3E0DA),
+        surface3 = Color(0xFFE9E9EE),
+        surface4 = Color(0xFFDEDEE5),
+        line = Color(0xFFE0E0E3),
         hairline = Color(0x140A0A0C),
         controlLine = Color(0xFF8A8A92),
         text1 = Color(0xFF0A0A0C),

@@ -47,16 +47,16 @@ enum BtAccion {
 
 /// Variantes de peso que los roles de `BtLetra` no traen (chips y etiquetas en Medium, cifras de talón en SemiBold).
 enum BtFuente {
-    static let calloutMedium: Font = Font.custom("Archivo-Medium", size: 14, relativeTo: .subheadline)
-    static let captionSemibold: Font = Font.custom("Archivo-SemiBold", size: 12, relativeTo: .caption)
-    static let calloutSemibold: Font = Font.custom("Archivo-SemiBold", size: 14, relativeTo: .subheadline)
+    static let calloutMedium: Font = Font.custom(V4Fuente.medium, size: 14, relativeTo: .subheadline)
+    static let captionSemibold: Font = Font.custom(V4Fuente.semibold, size: 12, relativeTo: .caption)
+    static let calloutSemibold: Font = Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline)
 }
 
 extension Text {
-    /// Aplica un rol de `BtLetra`: fuente (Archivo), espaciado, interlínea y mayúsculas solo donde el rol las pide.
+    /// Aplica un rol de `BtLetra`: fuente (la letra v4), espaciado, interlínea y mayúsculas solo donde el rol las pide.
     func btRol(_ rol: BtRolLetra) -> some View {
         self
-            .font(rol.font)
+            .font(rol.v4Font)
             .tracking(rol.tracking)
             .lineSpacing(max(0, rol.interlinea - rol.tamano))
             .textCase(rol.mayusculas ? Text.Case.uppercase : nil)
@@ -350,16 +350,17 @@ struct BtEstiloBoton: ButtonStyle {
 
 // MARK: Chip
 
-/// Chip de 40 pt: elegido = lavado dorado + filo dorado + letra gold-soft; sin elegir = superficie 2 con filete.
+/// Chip de 40 pt del diseño v4: elegido = relleno de tinta con letra champaña; sin elegir = tarjeta con filete.
 struct BtChipFondo: ViewModifier {
     let colores: BtColores
     let elegido: Bool
 
     func body(content: Content) -> some View {
+        let c: V4Colores = V4Paleta.de(oscuro: colores.oscuro)
         content
-            .foregroundStyle(elegido ? colores.goldText : colores.text1)
-            .background(elegido ? colores.goldWash : colores.surface2, in: Capsule())
-            .overlay(Capsule().stroke(elegido ? colores.gold : colores.hairline, lineWidth: elegido ? 1.25 : 1))
+            .foregroundStyle(elegido ? c.onInk : c.tx)
+            .background(elegido ? c.ink : c.card, in: Capsule())
+            .overlay(Capsule().stroke(elegido ? Color.clear : c.line2, lineWidth: 1))
     }
 }
 
