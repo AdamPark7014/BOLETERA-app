@@ -75,6 +75,7 @@ struct V4AdminEventoDetalleView: View {
     @State private var gruposAbiertos: Set<String> = []
     @State private var edicion: AdminEvEdicionPedida?
     @State private var operacionAbierta = false
+    @State private var promotoresAbiertos = false
     @State private var mapa3DAbierto = false
 
     // MARK: Datos
@@ -205,6 +206,9 @@ struct V4AdminEventoDetalleView: View {
         .task { await resumen.cargar(api: api, id: ficha.id) }
         .sheet(isPresented: $operacionAbierta) {
             AdminOperacionEventoHoja(eventoId: ficha.id, titulo: ficha.titulo)
+        }
+        .sheet(isPresented: $promotoresAbiertos) {
+            V4AdminPromotoresHoja(eventoId: ficha.id, eventoTitulo: ficha.titulo, servicio: MiOrganizacionServicio.de(api))
         }
         .fullScreenCover(isPresented: $mapa3DAbierto) {
             EventoMapa3DHoja(eventId: ficha.id, titulo: ficha.titulo)
@@ -602,6 +606,15 @@ struct V4AdminEventoDetalleView: View {
                             identificador: "admin.evento.operacion"
                         ) {
                             operacionAbierta = true
+                        }
+                        V4AdminFilete()
+                    }
+                    if MiOrganizacion.vePromotores(sesion.usuario?.role, org: sesion.usuario?.organizationId) {
+                        V4AdminFila(
+                            glifo: "megaphone", color: V4Modulos.ambar, titulo: "Promotores",
+                            detalle: "Quién vende este evento", identificador: "admin.evento.promotores"
+                        ) {
+                            promotoresAbiertos = true
                         }
                         V4AdminFilete()
                     }

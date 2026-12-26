@@ -72,6 +72,8 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.V4Estado
+import mx.boletera.mobile.ui.v4.V4Gl
 
 /**
  * Promotores: elige un evento y ve quién lo vende. Cada evento tiene su lista de accesos; dar de alta a alguien crea su cuenta de
@@ -84,13 +86,11 @@ internal fun PromotoresPantalla(
     alSinSesion: () -> Unit,
     onCerrar: () -> Unit,
 ) {
-    val piel = LocalPiel.current
     val alcance = rememberCoroutineScope()
     val carga = rememberCarga("eventos-de-promotores", 0L, alSinSesion) { admin.eventos() }
     var abierto by remember { mutableStateOf<EventoLista?>(null) }
 
     PantallaDeOrganizacion("Promotores", orgNombre, onCerrar) {
-        Texto("Elige un evento para ver quién lo vende, darle acceso a alguien o quitárselo.", tam = 14.sp, color = piel.tintaSuave)
         when (val e = carga.estado) {
             EstadoCarga.Cargando -> Esqueleto(Modifier.fillMaxWidth().height(240.dp), RoundedCornerShape(Radio.Tarjeta))
             is EstadoCarga.Fallo -> EstadoError(e.error, alReintentar = { alcance.launch { carga.cargar() } })
@@ -98,7 +98,7 @@ internal fun PromotoresPantalla(
                 val (proximos, pasados) = separarProximos(e.dato, System.currentTimeMillis())
                 val vigentes = proximos.filter { !it.terminado }
                 if (vigentes.isEmpty() && pasados.isEmpty()) {
-                    Texto("Todavía no hay eventos.", color = piel.tintaSuave)
+                    V4Estado(glifo = V4Gl.Ticket, titulo = "Todavía no hay eventos", detalle = "Cada promotor se agrega a un evento.", modulo = "promotor")
                 }
                 if (vigentes.isNotEmpty()) FilasDeEventos("Próximos", vigentes) { abierto = it }
                 if (pasados.isNotEmpty()) FilasDeEventos("Pasados", pasados.take(10)) { abierto = it }
@@ -114,7 +114,7 @@ internal fun PromotoresPantalla(
 @Composable
 private fun FilasDeEventos(titulo: String, eventos: List<EventoLista>, onAbrir: (EventoLista) -> Unit) {
     val piel = LocalPiel.current
-    Texto(titulo, tam = 14.sp, color = piel.tintaSuave)
+    Texto(titulo, tam = 20.sp, peso = FontWeight.SemiBold, modifier = Modifier.padding(top = Esp.S))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Radio.Tarjeta)).background(piel.superficie)) {
         eventos.forEachIndexed { i, ev ->
             Row(
@@ -255,7 +255,7 @@ internal fun HojaPromotoresDeEvento(
 private fun ListaDePromotores(lista: List<PromotorDeEvento>, onAbrir: (String) -> Unit, onAlta: () -> Unit) {
     val piel = LocalPiel.current
     if (lista.isEmpty()) {
-        Texto("Nadie vende este evento todavía. Da de alta a un promotor y le llega su acceso para ver sus ventas y su estado de cuenta.", color = piel.tintaSuave)
+        Texto("Nadie vende este evento todavía.", color = piel.tintaSuave)
     } else {
         lista.forEach { p ->
             Carta(Modifier.clickable(role = Role.Button, onClickLabel = "Abrir a ${p.nombre}") { onAbrir(p.userId) }) {
@@ -272,7 +272,7 @@ private fun ListaDePromotores(lista: List<PromotorDeEvento>, onAbrir: (String) -
             }
         }
     }
-    BotonBT("Dar de alta a un promotor", onAlta, icono = Ph.Plus)
+    BotonBT("Agregar promotor", onAlta, icono = Ph.Plus)
 }
 
 @Composable
@@ -299,12 +299,7 @@ private fun AltaDePromotor(
     var intentado by remember(relleno?.userId) { mutableStateOf(false) }
     val errores = validarPromotor(f)
 
-    Cifra(if (relleno == null) "Promotor nuevo" else "Volver a darle acceso", 24.sp, piel.tinta, peso = FontWeight.SemiBold)
-    Texto(
-        "Si ya vende otro evento tuyo, solo se le suma este. La contraseña se muestra una sola vez.",
-        tam = 14.sp,
-        color = piel.tintaSuave,
-    )
+    Cifra(if (relleno == null) "Nuevo promotor" else "Volver a dar acceso", 24.sp, piel.tinta, peso = FontWeight.SemiBold)
     CampoBT(
         f.correo, { f = f.copy(correo = it) }, "Correo",
         error = errores["correo"].takeIf { intentado },
@@ -316,7 +311,7 @@ private fun AltaDePromotor(
     CampoBT(
         f.clave, { f = f.copy(clave = it) }, "Contraseña (opcional)",
         error = errores["clave"].takeIf { intentado || f.clave.isNotEmpty() },
-        ayuda = "Vacía: se genera una segura. Si ya tenía cuenta no se cambia.",
+        ayuda = "Vacía, se genera una.",
         secreto = true,
         relleno = false,
     )
@@ -363,7 +358,7 @@ private fun DetalleDePromotor(
     }
     MensajesDeAccion(accion)
     if (p.quitado) {
-        BotonBT("Volver a darle acceso", onVolverADar, icono = Ph.Plus, habilitado = !accion.trabajando)
+        BotonBT("Volver a dar acceso", onVolverADar, icono = Ph.Plus, habilitado = !accion.trabajando)
     } else {
         BotonBT("Contraseña nueva", { confirmaContrasena = true }, estilo = EstiloBoton.Secundario, icono = Ph.Key, habilitado = !accion.trabajando, cargando = accion.trabajando)
         BotonBT("Quitarle este evento", { confirmaQuitar = true }, estilo = EstiloBoton.Texto, peligro = true, habilitado = !accion.trabajando)

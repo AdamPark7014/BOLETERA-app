@@ -28,6 +28,8 @@ data class CatalogEvent(
     /** Frase de edad que arma el API, igual que en la web. */
     val ageSummary: String? = null,
     val eventMinAge: Int? = null,
+    /** Condiciones de reembolso que escribió el organizador; null = no escribió (o el servidor aún no las manda). */
+    val condicionesDeReembolso: String? = null,
     /** Dígitos para wa.me; null = sin botón de WhatsApp. */
     val supportWhatsapp: String? = null,
     /** Horario de taquilla del recinto; null = solo venta en línea. */

@@ -262,7 +262,9 @@ struct AdminEvPoliticasHoja: View {
         self._p = State(initialValue: AdminEvEdicion.politicasParaEditar(evento))
     }
 
-    private var faltas: [String: String] { AdminEvEdicion.faltasDePoliticas(p) }
+    private var faltas: [String: String] {
+        AdminEvEdicion.faltasDePoliticas(p, condicionesGuardadas: evento.politicas.condicionesDeReembolso)
+    }
 
     private func faltaDe(_ llave: String) -> String? {
         intento ? faltas[llave] : nil
@@ -297,6 +299,9 @@ struct AdminEvPoliticasHoja: View {
                     titulo: "Reembolso hasta", texto: $p.limiteDeReembolso, zonaId: evento.zonaHoraria, opcional: true,
                     error: faltaDe("limiteDeReembolso"))
             }
+            AdminEvTextoLargo(
+                titulo: "Condiciones de reembolso", texto: $p.condicionesDeReembolso, error: faltaDe("condicionesDeReembolso"),
+                lineasMinimas: 3, maximoDeLetras: AdminEvEdicion.letrasDeCondiciones.upperBound)
             edades
         }
     }

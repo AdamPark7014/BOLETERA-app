@@ -352,3 +352,21 @@ extension View {
         modifier(V4SombraModifier(nivel: nivel, radio: radio, colores: colores))
     }
 }
+
+/// El color que elige cada organización para su tienda («#RRGGBB»), solo para su vista previa y sus muestras.
+enum V4ColorDeTienda {
+    private static func numero(_ hex: String) -> UInt32 { UInt32(hex.replacingOccurrences(of: "#", with: ""), radix: 16) ?? 0x171717 }
+
+    static func color(_ hex: String) -> Color { Color(hex: numero(hex)) }
+
+    /// Negro o blanco: el que más contraste dé encima.
+    static func letra(sobre hex: String) -> Color {
+        let n: UInt32 = numero(hex)
+        func lineal(_ canal: UInt32) -> Double {
+            let v: Double = Double(canal & 0xFF) / 255
+            return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        let luz: Double = 0.2126 * lineal(n >> 16) + 0.7152 * lineal(n >> 8) + 0.0722 * lineal(n)
+        return 1.05 / (luz + 0.05) >= (luz + 0.05) / 0.05 ? .white : .black
+    }
+}

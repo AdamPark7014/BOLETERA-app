@@ -59,6 +59,8 @@ data class PoliticasDeEvento(
     val limiteDeTransferencia: String = "",
     val edadMinima: Int? = null,
     val boletoDesdeEdad: Int? = null,
+    /** Condiciones de reembolso tal como las lee el comprador; vacío = la frase general. */
+    val condicionesDeReembolso: String = "",
 )
 
 data class EventoEditable(
@@ -166,6 +168,7 @@ fun parseEventoEditable(raw: String): EventoEditable {
             limiteDeTransferencia = pol?.txt("transferDeadline").orEmpty(),
             edadMinima = pol?.entOrNull("minAge"),
             boletoDesdeEdad = pol?.entOrNull("ticketFromAge"),
+            condicionesDeReembolso = meta?.txt("cancellationPolicy").orEmpty(),
         ),
         explicacionDelAforo = meta?.txt("capacityExplanation").orEmpty(),
         zonas = e.optJSONArray("offers").lista().map { z ->
@@ -284,7 +287,11 @@ data class PoliticasParaGuardar(
     val limiteDeTransferencia: String,
     val edadMinima: String,
     val boletoDesdeEdad: String,
+    val condicionesDeReembolso: String = "",
 )
+
+/** Los mismos límites del API (`policies.refundTerms`). */
+val LETRAS_DE_CONDICIONES = 20..1500
 
 /** El tope de reventa se guarda como múltiplo (1.2) y se le enseña a la persona como porcentaje (120 %). */
 fun reventaComoPorcentaje(multiplo: Double?): String = multiplo?.let { FormatoNumero.sinCerosDeMas(it * 100) } ?: ""
@@ -298,8 +305,13 @@ object FormatoNumero {
     fun leer(texto: String): Double? = texto.trim().replace(',', '.').toDoubleOrNull()?.takeIf { !it.isNaN() && !it.isInfinite() }
 }
 
-fun faltasDePoliticas(p: PoliticasParaGuardar): Map<String, String> {
+/** [condicionesGuardadas]: unas condiciones que no se tocaron no se revisan ni se mandan, aunque sean de antes del límite. */
+fun faltasDePoliticas(p: PoliticasParaGuardar, condicionesGuardadas: String = ""): Map<String, String> {
     val faltas = linkedMapOf<String, String>()
+    val condiciones = p.condicionesDeReembolso.trim()
+    if (condiciones.isNotEmpty() && condiciones != condicionesGuardadas.trim() && condiciones.length !in LETRAS_DE_CONDICIONES) {
+        faltas["condicionesDeReembolso"] = "Van de 20 a 1,500 letras. Vacío = se quitan."
+    }
     if (p.reventaMaximaPct.isNotBlank()) {
         val pct = FormatoNumero.leer(p.reventaMaximaPct)
         // El servidor acepta un múltiplo de 0.01 a 5: de 1 % a 500 %.
@@ -328,6 +340,10 @@ fun cuerpoDePoliticas(actual: EventoEditable, p: PoliticasParaGuardar): JSONObje
         .put("transferDeadline", fecha(p.limiteDeTransferencia))
         .put("minAge", edad(p.edadMinima))
         .put("ticketFromAge", edad(p.boletoDesdeEdad))
+    val condiciones = p.condicionesDeReembolso.trim()
+    if (condiciones != actual.politicas.condicionesDeReembolso.trim()) {
+        politicas.put("refundTerms", condiciones.ifEmpty { JSONObject.NULL })
+    }
     return JSONObject()
         .put("allowResale", p.permiteReventa)
         .put("transferAllowed", p.permiteTransferir)
@@ -348,6 +364,7 @@ fun politicasParaEditar(e: EventoEditable): PoliticasParaGuardar {
         limiteDeTransferencia = FechaLocal.deIsoUtc(e.politicas.limiteDeTransferencia, z).orEmpty(),
         edadMinima = e.politicas.edadMinima?.toString().orEmpty(),
         boletoDesdeEdad = e.politicas.boletoDesdeEdad?.toString().orEmpty(),
+        condicionesDeReembolso = e.politicas.condicionesDeReembolso,
     )
 }
 

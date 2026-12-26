@@ -28,6 +28,7 @@ internal fun parseCatalogEvent(o: JSONObject): CatalogEvent {
         venueId = venue?.optStringOrNull("id"),
         ageSummary = policies?.optStringOrNull("ageSummary"),
         eventMinAge = policies?.optIntOrNull("minAge"),
+        condicionesDeReembolso = policies?.optStringOrNull("refundTerms")?.trim()?.ifEmpty { null },
         supportWhatsapp = o.optStringOrNull("supportWhatsapp"),
         boxOfficeHours = venue?.optStringOrNull("boxOfficeHours"),
         artists = parseArtistRefs(o.optJSONArray("artists")),

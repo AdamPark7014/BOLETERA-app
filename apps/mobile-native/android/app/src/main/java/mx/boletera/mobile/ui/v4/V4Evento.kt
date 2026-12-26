@@ -741,7 +741,7 @@ private fun V4MasDelEvento(
 ) {
     val c = LocalV4.current
     val edadLarga = event.ageSummary?.takeIf { it.isNotBlank() && it.length > 26 }
-    if (event.artists.isEmpty() && edadLarga == null && event.boxOfficeHours == null && event.supportWhatsapp == null) return
+    if (event.artists.isEmpty() && edadLarga == null && event.boxOfficeHours == null && event.supportWhatsapp == null && event.condicionesDeReembolso == null) return
     V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
         var hayAnterior = false
         if (event.artists.isNotEmpty()) {
@@ -779,10 +779,38 @@ private fun V4MasDelEvento(
             }
             hayAnterior = true
         }
+        event.condicionesDeReembolso?.let { condiciones ->
+            if (hayAnterior) Spacer(Modifier.height(16.dp))
+            V4CondicionesDeReembolso(condiciones)
+            hayAnterior = true
+        }
         if (event.supportWhatsapp != null) {
             if (hayAnterior) Spacer(Modifier.height(12.dp))
             V4Boton("Dudas por WhatsApp", onWhatsapp, estilo = V4EstiloBoton.Secundario, alto = 48.dp)
         }
+    }
+}
+
+/** Las condiciones que escribió el organizador. Las largas salen en cuatro renglones, con «Leer todo». */
+@Composable
+private fun V4CondicionesDeReembolso(texto: String) {
+    val c = LocalV4.current
+    var completo by remember(texto) { mutableStateOf(false) }
+    val largo = texto.length > 180 || texto.count { it == '\n' } > 3
+    Text("Reembolsos", color = c.tx3, style = V4Letra.MetaStrong)
+    Text(
+        texto,
+        color = c.tx2,
+        style = V4Letra.Label.copy(fontWeight = FontWeight.Normal),
+        maxLines = if (largo && !completo) 4 else Int.MAX_VALUE,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    if (largo) {
+        Box(
+            Modifier.heightIn(min = V4Dim.Tap).clip(RoundedCornerShape(50)).clickable(role = Role.Button) { completo = !completo },
+            contentAlignment = Alignment.CenterStart,
+        ) { Text(if (completo) "Leer menos" else "Leer todo", color = c.goldText, style = V4Letra.LabelStrong) }
     }
 }
 

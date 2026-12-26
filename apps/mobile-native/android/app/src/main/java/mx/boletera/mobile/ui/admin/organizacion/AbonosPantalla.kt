@@ -77,6 +77,8 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.V4Estado
+import mx.boletera.mobile.ui.v4.V4Gl
 
 private sealed interface HojaDeAbonos {
     data object AbonoNuevo : HojaDeAbonos
@@ -101,7 +103,6 @@ internal fun AbonosPantalla(
     alSinSesion: () -> Unit,
     onCerrar: () -> Unit,
 ) {
-    val piel = LocalPiel.current
     val api = admin.organizacion
     val alcance = rememberCoroutineScope()
     val puedeEditar = puedeEditarAbonos(rol)
@@ -120,9 +121,9 @@ internal fun AbonosPantalla(
         onAtras = onCerrar,
         pie = if (puedeEditar) ({
             if (seccion == 0) {
-                BotonBT("Crear un abono", { hoja = HojaDeAbonos.AbonoNuevo }, icono = Ph.Plus)
+                BotonBT("Crear abono", { hoja = HojaDeAbonos.AbonoNuevo }, icono = Ph.Plus)
             } else {
-                BotonBT("Crear un plan", { hoja = HojaDeAbonos.PlanNuevo }, icono = Ph.Plus)
+                BotonBT("Crear plan", { hoja = HojaDeAbonos.PlanNuevo }, icono = Ph.Plus)
                 BotonBT("Dar de alta a un socio", { hoja = HojaDeAbonos.SocioNuevo }, estilo = EstiloBoton.Secundario, icono = Ph.UserCheck)
             }
         }) else null,
@@ -133,13 +134,12 @@ internal fun AbonosPantalla(
             when (val e = abonos.estado) {
                 EstadoCarga.Cargando -> Esqueleto(Modifier.fillMaxWidth().height(200.dp), RoundedCornerShape(Radio.Tarjeta))
                 is EstadoCarga.Fallo -> EstadoError(e.error, alReintentar = { alcance.launch { abonos.cargar() } })
-                is EstadoCarga.Listo -> ListaDeAbonos(e.dato, puedeEditar, onAbrir = { hoja = HojaDeAbonos.AbonoUno(it) })
+                is EstadoCarga.Listo -> ListaDeAbonos(e.dato, onAbrir = { hoja = HojaDeAbonos.AbonoUno(it) })
             }
         } else {
-            SeccionDeMembresias(metricas.estado, planes.estado, puedeEditar, onReintentar = { alcance.launch { planes.cargar(); metricas.cargar() } })
+            SeccionDeMembresias(metricas.estado, planes.estado, onReintentar = { alcance.launch { planes.cargar(); metricas.cargar() } })
         }
         Spacer(Modifier.height(Esp.S))
-        if (!puedeEditar) Texto("Tu cuenta puede ver los abonos y las membresías, no cambiarlos.", tam = 14.sp, color = piel.tintaSuave)
     }
 
     val lista = (abonos.estado as? EstadoCarga.Listo)?.dato.orEmpty()
@@ -165,13 +165,10 @@ internal fun AbonosPantalla(
 // ───────────────────────── Abonos ─────────────────────────
 
 @Composable
-private fun ListaDeAbonos(lista: List<AbonoAdmin>, puedeEditar: Boolean, onAbrir: (String) -> Unit) {
+private fun ListaDeAbonos(lista: List<AbonoAdmin>, onAbrir: (String) -> Unit) {
     val piel = LocalPiel.current
     if (lista.isEmpty()) {
-        Texto(
-            if (puedeEditar) "Todavía no hay abonos. Crea uno para vender un pase de toda la temporada." else "Todavía no hay abonos.",
-            color = piel.tintaSuave,
-        )
+        V4Estado(glifo = V4Gl.Ticket, titulo = "Todavía no hay abonos", detalle = "Un abono vende la temporada completa en un solo pase.", modulo = "abonos")
         return
     }
     lista.forEach { a ->
@@ -232,7 +229,7 @@ private fun HojaDeAbono(
     }
 
     HojaDeGestion(
-        titulo = abono?.nombre ?: "Abono nuevo",
+        titulo = abono?.nombre ?: "Nuevo abono",
         subtitulo = abono?.let { "${it.temporada} · ${it.estado}" },
         onCerrar = onCerrar,
         conCambios = editando && f != fInicial,
@@ -258,7 +255,7 @@ private fun HojaDeAbono(
     ) {
         if (editando) {
             CampoBT(f.nombre, { f = f.copy(nombre = it) }, "Nombre", error = errores["nombre"].takeIf { intentado }, relleno = false)
-            CampoBT(f.temporada, { f = f.copy(temporada = it) }, "Temporada", error = errores["temporada"].takeIf { intentado }, ayuda = "Por ejemplo «2027» o «Apertura 2027».", relleno = false)
+            CampoBT(f.temporada, { f = f.copy(temporada = it) }, "Temporada", error = errores["temporada"].takeIf { intentado }, relleno = false)
             CampoDeTextoLargo(f.descripcion, { f = f.copy(descripcion = it) }, "Descripción (opcional)", error = errores["descripcion"], lineasMinimas = 3, lineasMaximas = 6, maximoDeLetras = 1000)
             CampoBT(
                 f.precio, { f = f.copy(precio = it) }, "Precio (pesos)",
@@ -309,11 +306,6 @@ private fun HojaDeAbono(
                 estilo = EstiloBoton.Texto,
                 habilitado = !accion.trabajando,
             )
-            Texto(
-                "La venta de un abono se registra en la taquilla. Aquí se arma, se cambia y se pausa; quién lo compró no se lista todavía.",
-                tam = 14.sp,
-                color = piel.tintaSuave,
-            )
         }
     }
 
@@ -360,7 +352,6 @@ private fun SelectorDeFunciones(f: FormaDeAbono, abono: AbonoAdmin?, opciones: L
 private fun SeccionDeMembresias(
     metricas: EstadoCarga<MetricasDeMembresias>,
     planes: EstadoCarga<List<PlanDeMembresia>>,
-    puedeEditar: Boolean,
     onReintentar: () -> Unit,
 ) {
     val piel = LocalPiel.current
@@ -382,10 +373,7 @@ private fun SeccionDeMembresias(
                 }
             }
             if (planes.dato.isEmpty()) {
-                Texto(
-                    if (puedeEditar) "Todavía no hay planes. Crea el primero y luego da de alta a tus socios." else "Todavía no hay planes.",
-                    color = piel.tintaSuave,
-                )
+                V4Estado(glifo = V4Gl.Ticket, titulo = "Todavía no hay planes", detalle = "Un plan junta a tus socios y sus beneficios.", modulo = "abonos")
             }
             planes.dato.forEach { p ->
                 Carta {
@@ -408,7 +396,6 @@ private fun SeccionDeMembresias(
                     )
                 }
             }
-            Texto("Los planes no se pausan ni se editan desde la app todavía.", tam = 14.sp, color = piel.tintaSuave)
         }
     }
 }
@@ -429,8 +416,8 @@ private fun HojaDePlan(
     val errores = validarPlan(f, existentes)
 
     HojaDeGestion(
-        titulo = "Plan nuevo",
-        subtitulo = "Un plan de socios con su precio y su periodo",
+        titulo = "Nuevo plan",
+        subtitulo = null,
         onCerrar = onCerrar,
         fija = {
             MensajesDeAccion(accion)
@@ -453,7 +440,7 @@ private fun HojaDePlan(
         },
     ) {
         CampoBT(f.nombre, { f = f.copy(nombre = it) }, "Nombre del plan", error = errores["nombre"].takeIf { intentado }, relleno = false)
-        CampoBT(f.nivel, { f = f.copy(nivel = it) }, "Nivel (opcional)", error = errores["nivel"], ayuda = "Por ejemplo «Oro» o «Estándar».", relleno = false)
+        CampoBT(f.nivel, { f = f.copy(nivel = it) }, "Nivel (opcional)", error = errores["nivel"], relleno = false)
         CampoBT(
             f.precio, { f = f.copy(precio = it) }, "Precio (pesos)",
             error = errores["precio"].takeIf { intentado },

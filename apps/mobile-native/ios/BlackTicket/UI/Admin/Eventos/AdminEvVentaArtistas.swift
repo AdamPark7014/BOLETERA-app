@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Artistas de un evento: quién se presenta y en qué orden aparece en el cartel (el primero es el estelar). Se agregan desde el
-// catálogo; los artistas nuevos se dan de alta en el panel web. Es la gemela de `HojaArtistasDelEvento` de Android
+// catálogo; los artistas nuevos se dan de alta en Más, en Artistas. Es la gemela de `HojaArtistasDelEvento` de Android
 // (`HojasDeVenta.kt`): mismos textos, mismo tope (30) y mismo gesto (tocar el nombre cambia entre estelar y abridor).
 
 /// La hoja de los artistas del evento. Guarda la lista completa y en orden con `servicio.fijarArtistas`, llama a `alGuardar` y
@@ -133,7 +133,7 @@ struct AdminEvArtistasHoja: View {
             if !disponibles.isEmpty {
                 GrupoBT(filas: disponibles.map { (c: AdminEvArtistaDeCatalogo) -> DatosFila in filaDelCatalogo(c) })
             } else if catalogoCargado && !busqueda.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                AdminV2Texto(texto: "Ese artista no está en el catálogo. Los artistas nuevos se dan de alta en el panel web.")
+                AdminV2Texto(texto: "Ese artista no está en el catálogo. Dalo de alta en Más, en Artistas.")
             }
         }
     }

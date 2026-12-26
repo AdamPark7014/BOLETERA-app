@@ -43,6 +43,7 @@ struct AdminRaizView: View {
     @State private var cobrosAbiertos = false
     @State private var facturacionAbierta = false
     @State private var cajasAbiertas = false
+    @State private var organizacionAbierta: MiOrganizacionModulo? = nil
     /// «Tu cuenta y ajustes», dentro de Más.
     @State private var cuentaAbierta = false
     @State private var decisiones = AdminDecisionesModelo()
@@ -147,6 +148,9 @@ struct AdminRaizView: View {
                 alAtras: { facturacionAbierta = false })
                 .pielV2()
         }
+        .fullScreenCover(item: $organizacionAbierta) { (m: MiOrganizacionModulo) in
+            moduloDeOrganizacion(m).pielV2()
+        }
         .fullScreenCover(isPresented: $cobrosAbiertos) {
             V4AdminCobrosView(
                 servicio: CobrosServicio.de(sesion.api), rol: rol, organizacionId: sesion.usuario?.organizationId,
@@ -249,6 +253,19 @@ struct AdminRaizView: View {
         if Facturacion.puedeVer(rol) {
             lista.append(ModuloDeMas(icono: "ordenes", nombre: "Facturación") { facturacionAbierta = true })
         }
+        let org: String? = sesion.usuario?.organizationId
+        if MiOrganizacion.veArtistas(rol, org: org) {
+            lista.append(ModuloDeMas(icono: "musica", nombre: "Artistas") { organizacionAbierta = .artistas })
+        }
+        if MiOrganizacion.vePromotores(rol, org: org) {
+            lista.append(ModuloDeMas(icono: "promotor", nombre: "Promotores") { organizacionAbierta = .promotores })
+        }
+        if MiOrganizacion.veAbonos(rol, org: org) {
+            lista.append(ModuloDeMas(icono: "abonos", nombre: "Abonos") { organizacionAbierta = .abonos })
+        }
+        if MiOrganizacion.veMarca(rol, org: org) {
+            lista.append(ModuloDeMas(icono: "arte", nombre: "Marca y tienda") { organizacionAbierta = .marca })
+        }
         if NegPermisos.puedeVerCalendario(rol) {
             lista.append(ModuloDeMas(icono: "calendario", nombre: "Calendario") { calendarioAbierto = true })
         }
@@ -256,6 +273,19 @@ struct AdminRaizView: View {
             lista.append(ModuloDeMas(icono: "puerta", nombre: "Puerta") { sesion.elegirPerfil(.puerta) })
         }
         return lista
+    }
+
+    @ViewBuilder
+    private func moduloDeOrganizacion(_ m: MiOrganizacionModulo) -> some View {
+        let servicio: MiOrganizacionServicio = MiOrganizacionServicio.de(sesion.api)
+        let org: String? = sesion.usuario?.organizationId
+        let salir: () -> Void = { organizacionAbierta = nil }
+        switch m {
+        case .marca: V4AdminMarcaView(servicio: servicio, rol: rol, organizacionId: org, alAtras: salir)
+        case .artistas: V4AdminArtistasView(servicio: servicio, rol: rol, organizacionId: org, alAtras: salir)
+        case .promotores: V4AdminPromotoresView(servicio: servicio, organizacionId: org, alAtras: salir)
+        case .abonos: V4AdminAbonosView(servicio: servicio, rol: rol, organizacionId: org, alAtras: salir)
+        }
     }
 
     @ViewBuilder

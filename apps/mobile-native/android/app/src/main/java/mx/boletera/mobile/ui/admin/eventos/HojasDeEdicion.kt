@@ -23,6 +23,7 @@ import mx.boletera.mobile.data.EventoEditable
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.FormatoNumero
 import mx.boletera.mobile.data.HorariosParaGuardar
+import mx.boletera.mobile.data.LETRAS_DE_CONDICIONES
 import mx.boletera.mobile.data.PoliticasParaGuardar
 import mx.boletera.mobile.data.RecintoOpcion
 import mx.boletera.mobile.data.ZonaEditable
@@ -207,7 +208,7 @@ internal fun HojaPoliticasDelEvento(
     val pInicial = remember { politicasParaEditar(ev) }
     var p by remember { mutableStateOf(pInicial) }
     var intento by remember { mutableStateOf(false) }
-    val faltas = faltasDePoliticas(p)
+    val faltas = faltasDePoliticas(p, ev.politicas.condicionesDeReembolso)
     fun error(k: String) = if (intento) faltas[k] else null
     HojaDeEdicion(
         titulo = "Políticas",
@@ -242,6 +243,12 @@ internal fun HojaPoliticasDelEvento(
         if (p.reembolsable) {
             CampoDeFecha("Reembolso hasta", p.limiteDeReembolso, { p = p.copy(limiteDeReembolso = it) }, error = error("limiteDeReembolso"), opcional = true, zonaHoraria = ev.zonaHoraria)
         }
+        CampoDeTextoLargo(
+            p.condicionesDeReembolso, { p = p.copy(condicionesDeReembolso = it) }, "Condiciones de reembolso",
+            error = error("condicionesDeReembolso"),
+            lineasMinimas = 3,
+            maximoDeLetras = LETRAS_DE_CONDICIONES.last,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
             CampoBT(
                 p.edadMinima, { p = p.copy(edadMinima = it.filter { c -> c.isDigit() }.take(2)) }, "Edad mínima",

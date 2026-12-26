@@ -65,6 +65,8 @@ import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.V4Estado
+import mx.boletera.mobile.ui.v4.V4Gl
 
 /**
  * El catálogo de artistas de la organización: buscar, dar de alta, cambiar y borrar a quien no está en ningún evento. Es lo que se elige
@@ -91,7 +93,7 @@ internal fun ArtistasPantalla(
         titulo = "Artistas",
         subtitulo = orgNombre,
         onAtras = onCerrar,
-        pie = if (puedeEditar) ({ BotonBT("Dar de alta un artista", { hoja = NUEVO }, icono = Ph.Plus) }) else null,
+        pie = if (puedeEditar) ({ BotonBT("Nuevo artista", { hoja = NUEVO }, icono = Ph.Plus) }) else null,
     ) {
         when (val e = carga.estado) {
             EstadoCarga.Cargando -> {
@@ -102,10 +104,7 @@ internal fun ArtistasPantalla(
             is EstadoCarga.Listo -> {
                 val todos = e.dato
                 if (todos.isEmpty()) {
-                    Texto(
-                        if (puedeEditar) "Todavía no hay artistas. Da de alta al primero y luego agrégalo al cartel de un evento." else "Todavía no hay artistas.",
-                        color = piel.tintaSuave,
-                    )
+                    V4Estado(glifo = V4Gl.Ticket, titulo = "Todavía no hay artistas", detalle = "Los que agregues salen en el cartel de tus eventos.", modulo = "musica")
                 } else {
                     CampoBT(busqueda, { busqueda = it }, "Buscar por nombre o género", relleno = false, iconoInicial = Ph.MagnifyingGlass)
                     val vistos = filtrarArtistas(todos, busqueda)
@@ -116,7 +115,6 @@ internal fun ArtistasPantalla(
                             if (i < vistos.lastIndex) Box(Modifier.fillMaxWidth().padding(start = 76.dp).height(1.dp).background(piel.borde))
                         }
                     }
-                    Texto("${todos.size} ${if (todos.size == 1) "artista" else "artistas"}", tam = 14.sp, color = piel.tintaSuave)
                 }
             }
         }
@@ -203,7 +201,7 @@ private fun HojaDeArtista(
     val editable = puedeEditar
 
     HojaDeGestion(
-        titulo = artista?.nombre ?: "Artista nuevo",
+        titulo = artista?.nombre ?: "Nuevo artista",
         subtitulo = artista?.resumen,
         onCerrar = onCerrar,
         textoCerrar = if (editable) "Cerrar" else "Listo",
@@ -237,14 +235,13 @@ private fun HojaDeArtista(
         CampoBT(f.genero, { f = f.copy(genero = it) }, "Género", error = errores["genero"], habilitado = editable, relleno = false)
         CampoDeTextoLargo(f.bio, { f = f.copy(bio = it) }, "Biografía", error = errores["bio"], lineasMinimas = 3, lineasMaximas = 6, maximoDeLetras = 2000)
         CampoBT(
-            f.imagen, { f = f.copy(imagen = it) }, "Foto (enlace)",
+            f.imagen, { f = f.copy(imagen = it) }, "Enlace de la foto",
             error = errores["imagen"],
-            ayuda = "El enlace https:// de la foto. Subir una desde el teléfono llegará cuando el servidor lo permita.",
             teclado = KeyboardOptions(keyboardType = KeyboardType.Uri),
             habilitado = editable,
             relleno = false,
         )
-        CampoBT(f.instagram, { f = f.copy(instagram = it) }, "Instagram", error = errores["instagram"], ayuda = "@usuario o el enlace de su perfil.", habilitado = editable, relleno = false)
+        CampoBT(f.instagram, { f = f.copy(instagram = it) }, "Instagram", error = errores["instagram"], habilitado = editable, relleno = false)
         CampoBT(
             f.sitio, { f = f.copy(sitio = it) }, "Sitio web",
             error = errores["sitio"],
@@ -253,7 +250,7 @@ private fun HojaDeArtista(
             relleno = false,
         )
         CampoBT(
-            f.spotify, { f = f.copy(spotify = it) }, "Spotify (enlace)",
+            f.spotify, { f = f.copy(spotify = it) }, "Spotify",
             error = errores["spotify"],
             teclado = KeyboardOptions(keyboardType = KeyboardType.Uri),
             habilitado = editable,

@@ -1,4 +1,6 @@
 # RELEVO
+> **26-12 (app móvil):** Marca, Artistas, Promotores y Abonos en iPhone, y condiciones de reembolso en Android y iPhone. Las seis pantallas nuevas ya compilan en las dos (Android 52018303402, iPhone 52017907955). Falta: compilar este envío, capturas y calificar. Sin subir a pruebas internas. Detalle en BITACORA.md.
+
 > **26-12 (servidor):** ficha de la organización por perfil y bitácora de las condiciones de reembolso, en main sin publicar (`7e51f56d`). Panel antes o junto con el servidor.
 
 > 26-12-2026 22:18 UTC · claude-code (API) · Conciliación de pagos, cobros por devolver, permisos por perfil y avisos al publicar (`6b19368b`, `fbb3d871`, `871decc6`, `fc08c173`, `2ce2d16b`). En main, sin publicar. Detalle en BITACORA.md.

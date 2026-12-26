@@ -163,6 +163,30 @@ class AdminEventosEdicionTest {
         assertEquals("2027-01-14T02:00:00.000Z", pol.getString("resaleDeadline"))
     }
 
+    @Test fun `las condiciones de reembolso viajan solo si cambiaron y vacias se quitan`() {
+        val con = ev.copy(politicas = ev.politicas.copy(condicionesDeReembolso = "Sin cambios."))
+        val p = politicasParaEditar(con)
+        assertEquals("Sin cambios.", p.condicionesDeReembolso)
+        assertFalse(cuerpoDePoliticas(con, p).getJSONObject("policies").has("refundTerms"))
+        assertTrue("lo guardado antes del límite no estorba", faltasDePoliticas(p, "Sin cambios.").isEmpty())
+        val quitadas = cuerpoDePoliticas(con, p.copy(condicionesDeReembolso = "  ")).getJSONObject("policies")
+        assertTrue(quitadas.has("refundTerms") && quitadas.isNull("refundTerms"))
+        val nuevas = "Devolvemos tu boleto hasta 48 horas antes."
+        assertEquals(nuevas, cuerpoDePoliticas(con, p.copy(condicionesDeReembolso = " $nuevas ")).getJSONObject("policies").getString("refundTerms"))
+        assertEquals(setOf("condicionesDeReembolso"), faltasDePoliticas(p.copy(condicionesDeReembolso = "Muy corto")).keys)
+        assertEquals(setOf("condicionesDeReembolso"), faltasDePoliticas(p.copy(condicionesDeReembolso = "x".repeat(1501))).keys)
+        assertTrue(faltasDePoliticas(p.copy(condicionesDeReembolso = "x".repeat(20))).isEmpty())
+    }
+
+    @Test fun `las condiciones se leen de donde las guarda el servidor`() {
+        val e = parseEventoEditable("""{"event":{"id":"e1","metadata":{"cancellationPolicy":"No hay reembolsos."}}}""")
+        assertEquals("No hay reembolsos.", e.politicas.condicionesDeReembolso)
+        val o = org.json.JSONObject("""{"id":"e1","title":"Noche","policies":{"refundTerms":" Hasta 48 horas antes. "}}""")
+        assertEquals("Hasta 48 horas antes.", parseCatalogEvent(o).condicionesDeReembolso)
+        o.getJSONObject("policies").put("refundTerms", org.json.JSONObject.NULL)
+        assertEquals(null, parseCatalogEvent(o).condicionesDeReembolso)
+    }
+
     @Test fun `las faltas de politicas`() {
         val p = politicasParaEditar(ev)
         assertTrue(faltasDePoliticas(p).isEmpty())

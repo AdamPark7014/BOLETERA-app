@@ -476,6 +476,34 @@ final class AdminEvEdicionTests: XCTestCase {
         XCTAssertTrue(pol?["ticketFromAge"] is NSNull)
     }
 
+    func testLasCondicionesDeReembolsoViajanSoloSiCambiaron() throws {
+        let sin = evento()
+        var p = AdminEvEdicion.politicasParaEditar(sin)
+        XCTAssertEqual(p.condicionesDeReembolso, "")
+        let igual = try XCTUnwrap(AdminEvEdicion.cuerpoDePoliticas(actual: sin, p)["policies"] as? [String: Any])
+        XCTAssertNil(igual["refundTerms"])
+        p.condicionesDeReembolso = " Devolvemos tu boleto hasta 48 horas antes. "
+        let nuevas = try XCTUnwrap(AdminEvEdicion.cuerpoDePoliticas(actual: sin, p)["policies"] as? [String: Any])
+        XCTAssertEqual(nuevas["refundTerms"] as? String, "Devolvemos tu boleto hasta 48 horas antes.")
+        p.condicionesDeReembolso = "Muy corto"
+        XCTAssertEqual(Set(AdminEvEdicion.faltasDePoliticas(p).keys), ["condicionesDeReembolso"])
+        XCTAssertTrue(AdminEvEdicion.faltasDePoliticas(p, condicionesGuardadas: "Muy corto").isEmpty)
+        p.condicionesDeReembolso = String(repeating: "x", count: 1501)
+        XCTAssertEqual(Set(AdminEvEdicion.faltasDePoliticas(p).keys), ["condicionesDeReembolso"])
+        p.condicionesDeReembolso = String(repeating: "x", count: 20)
+        XCTAssertTrue(AdminEvEdicion.faltasDePoliticas(p).isEmpty)
+    }
+
+    func testElCompradorLeeLasCondicionesDelOrganizador() throws {
+        func condiciones(_ politicas: String) throws -> String? {
+            let datos = Data(#"{"id":"e1","title":"Noche","policies":\#(politicas)}"#.utf8)
+            return try JSONDecoder().decode(EventoCatalogo.self, from: datos).condicionesDeReembolso
+        }
+        XCTAssertEqual(try condiciones(#"{"refundTerms":" Hasta 48 horas antes. "}"#), "Hasta 48 horas antes.")
+        XCTAssertNil(try condiciones(#"{"refundTerms":null}"#))
+        XCTAssertNil(try condiciones("{}"))
+    }
+
     func testLasFaltasDePoliticas() {
         var p = AdminEvEdicion.politicasParaEditar(evento())
         XCTAssertTrue(AdminEvEdicion.faltasDePoliticas(p).isEmpty)

@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 22:46 UTC · claude-code (hilo de la app móvil) · Las seis pantallas nuevas y condiciones de reembolso en Android y iPhone
+
+- **Adam (26-12):** «Sí, continúa perfeccionando y mejorando todo, por favor.» Se tomó como el sí para programar los seis diseños.
+- **En Android y iPhone:** Recinto (`4113032d`), Fechas (`5a55719f`), Comisiones e IVA (`69128678`), Facturación (`b10e41de`), Membresía sin cobro real (`efad3fb1`), Cajas y Finanzas solo de consulta (`c9c3bc23`, `cb83ff77`).
+- **En este envío:** Marca y tienda, Artistas, Promotores y Abonos en iPhone, con sus pruebas, y Promotores también desde el evento; las cuatro de Android sin textos de relleno; condiciones de reembolso al editar Políticas y en la ficha del comprador (se mandan solo si cambiaron, de 20 a 1,500 letras).
+- **Datos de prueba de la batería:** dos artistas inventados y unas condiciones de reembolso, para que salgan en las capturas.
+- **Pruebas:** Android 52018303402 en verde sobre `cb83ff77`; iPhone 52017907955 en verde sobre `c9c3bc23` (hasta Cajas y Finanzas). Lo de este envío se compila en GitHub: todavía sin resultado.
+- **Pendiente:** capturas de todos los perfiles, corregir lo que salga y calificar. Nada subido a pruebas internas: espera el sí de Adam.
+- **Paridad:** API ya estaba; web hecho; Android e iOS programados, por compilar y ver en capturas.
+
 ## 26-12-2026 · Organización y condiciones de reembolso (sin publicar)
 
 - Cada perfil recibe de la ficha de la organización solo lo que enseña su pantalla (`1f4691a7`, `bd937e42`).

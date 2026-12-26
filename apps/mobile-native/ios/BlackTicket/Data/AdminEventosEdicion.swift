@@ -60,6 +60,8 @@ struct AdminEvPoliticas: Equatable {
     var limiteDeTransferencia: String = ""
     var edadMinima: Int? = nil
     var boletoDesdeEdad: Int? = nil
+    /// Condiciones de reembolso tal como las lee el comprador; vacío = la frase general.
+    var condicionesDeReembolso: String = ""
 }
 
 struct AdminEvEditable: Equatable {
@@ -166,7 +168,8 @@ struct AdminEvEditable: Equatable {
                 limiteDeReembolso: AdminEvJSON.texto(pol, "refundDeadline"),
                 limiteDeTransferencia: AdminEvJSON.texto(pol, "transferDeadline"),
                 edadMinima: AdminEvJSON.entero(pol, "minAge"),
-                boletoDesdeEdad: AdminEvJSON.entero(pol, "ticketFromAge")),
+                boletoDesdeEdad: AdminEvJSON.entero(pol, "ticketFromAge"),
+                condicionesDeReembolso: AdminEvJSON.texto(meta, "cancellationPolicy")),
             explicacionDelAforo: AdminEvJSON.texto(meta, "capacityExplanation"),
             zonas: zonas,
             boletos: AdminEvJSON.entero(inv, "total") ?? 0,
@@ -365,6 +368,7 @@ struct AdminEvPoliticasParaGuardar: Equatable {
     var limiteDeTransferencia: String
     var edadMinima: String
     var boletoDesdeEdad: String
+    var condicionesDeReembolso: String = ""
 }
 
 extension AdminEvEdicion {
@@ -373,6 +377,9 @@ extension AdminEvEdicion {
         guard let multiplo else { return "" }
         return AdminEvNumero.sinCerosDeMas(multiplo * 100)
     }
+
+    /// Los mismos límites del API (`policies.refundTerms`).
+    static let letrasDeCondiciones: ClosedRange<Int> = 20...1500
 
     /// Las políticas con las que se abre la sección, con sus fechas ya en la hora local del recinto.
     static func politicasParaEditar(_ e: AdminEvEditable) -> AdminEvPoliticasParaGuardar {
@@ -384,13 +391,20 @@ extension AdminEvEdicion {
             limiteDeReembolso: AdminEvFecha.deIsoUtc(e.politicas.limiteDeReembolso, zonaId: z) ?? "",
             limiteDeTransferencia: AdminEvFecha.deIsoUtc(e.politicas.limiteDeTransferencia, zonaId: z) ?? "",
             edadMinima: e.politicas.edadMinima.map { (n: Int) -> String in String(n) } ?? "",
-            boletoDesdeEdad: e.politicas.boletoDesdeEdad.map { (n: Int) -> String in String(n) } ?? "")
+            boletoDesdeEdad: e.politicas.boletoDesdeEdad.map { (n: Int) -> String in String(n) } ?? "",
+            condicionesDeReembolso: e.politicas.condicionesDeReembolso)
     }
 
     /// Qué le falta a «Políticas». Las llaves son `reventa`, `edadMinima`, `boletoDesdeEdad`, `limiteDeReventa`, `limiteDeReembolso`,
-    /// `limiteDeTransferencia`.
-    static func faltasDePoliticas(_ p: AdminEvPoliticasParaGuardar) -> [String: String] {
+    /// `limiteDeTransferencia` y `condicionesDeReembolso`. Unas condiciones que no se tocaron (`condicionesGuardadas`) no se revisan.
+    static func faltasDePoliticas(_ p: AdminEvPoliticasParaGuardar, condicionesGuardadas: String = "") -> [String: String] {
         var faltas: [String: String] = [:]
+        let condiciones: String = MiOrganizacion.limpio(p.condicionesDeReembolso)
+        let tocadas: Bool = condiciones != MiOrganizacion.limpio(condicionesGuardadas)
+        // El servidor cuenta en UTF-16, como aquí.
+        if !condiciones.isEmpty && tocadas && !letrasDeCondiciones.contains(condiciones.utf16.count) {
+            faltas["condicionesDeReembolso"] = "Van de 20 a 1,500 letras. Vacío = se quitan."
+        }
         if !p.reventaMaximaPct.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let pct: Double? = AdminEvNumero.leer(p.reventaMaximaPct)
             // El servidor acepta un múltiplo de 0.01 a 5: de 1 % a 500 %.
@@ -424,7 +438,7 @@ extension AdminEvEdicion {
         func edad(_ texto: String) -> Any { AdminEvJSON.valor(AdminEvNumero.entero(texto)) }
         var reventa: Any = NSNull()
         if let pct = AdminEvNumero.leer(p.reventaMaximaPct) { reventa = pct / 100.0 }
-        let politicas: [String: Any] = [
+        var politicas: [String: Any] = [
             "resaleMaxPercent": reventa,
             "resaleDeadline": fecha(p.limiteDeReventa),
             "refundDeadline": fecha(p.limiteDeReembolso),
@@ -432,6 +446,10 @@ extension AdminEvEdicion {
             "minAge": edad(p.edadMinima),
             "ticketFromAge": edad(p.boletoDesdeEdad),
         ]
+        let condiciones: String = MiOrganizacion.limpio(p.condicionesDeReembolso)
+        if condiciones != MiOrganizacion.limpio(actual.politicas.condicionesDeReembolso) {
+            politicas["refundTerms"] = AdminEvJSON.valorONulo(condiciones)
+        }
         return [
             "allowResale": p.permiteReventa,
             "transferAllowed": p.permiteTransferir,

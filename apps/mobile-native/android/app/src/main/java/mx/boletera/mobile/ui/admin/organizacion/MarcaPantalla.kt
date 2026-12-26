@@ -51,7 +51,6 @@ import mx.boletera.mobile.data.MAXIMO_SUBTITULO
 import mx.boletera.mobile.data.MAXIMO_TITULAR
 import mx.boletera.mobile.data.MarcaLeida
 import mx.boletera.mobile.data.SUBTITULO_POR_OMISION
-import mx.boletera.mobile.data.TITULAR_POR_OMISION
 import mx.boletera.mobile.data.VistaPreviaDeTienda
 import mx.boletera.mobile.data.cambiosDeMarca
 import mx.boletera.mobile.data.formaDeMarca
@@ -136,7 +135,6 @@ private fun MarcaEditor(
     onCerrar: () -> Unit,
     guardar: (MarcaLeida, FormaDeMarca) -> Unit,
 ) {
-    val piel = LocalPiel.current
     var f by remember(m) { mutableStateOf(formaDeMarca(m)) }
     var intentado by remember(m) { mutableStateOf(false) }
     var confirmaDireccion by remember(m) { mutableStateOf(false) }
@@ -170,52 +168,48 @@ private fun MarcaEditor(
         VistaPreviaDeTiendaUi(vistaPrevia(f, m.contenido.primeraFoto))
 
         SeccionDeMarca("Identidad")
-        Texto("Color principal", tam = 14.sp, color = piel.tintaSuave)
         PaletaDeColores(actual = normalizarColor(f.color), onElegir = { f = f.copy(color = it) })
         CampoBT(
-            f.color, { f = f.copy(color = it) }, "Otro color (#RRGGBB)",
+            f.color, { f = f.copy(color = it) }, "Color",
             error = errores["color"].takeIf { intentado || f.color.length >= 7 },
             alPerderEnfoque = { normalizarColor(f.color)?.let { f = f.copy(color = it) } },
             relleno = false,
         )
         CampoBT(
-            f.logo, { f = f.copy(logo = it) }, "Logo (enlace de la imagen)",
+            f.logo, { f = f.copy(logo = it) }, "Enlace del logo",
             error = errores["logo"].takeIf { intentado || f.logo.isNotBlank() },
-            ayuda = "Pega el enlace https:// de tu logo. Subir un archivo desde el teléfono llegará cuando el servidor lo permita.",
             teclado = KeyboardOptions(keyboardType = KeyboardType.Uri),
             relleno = false,
         )
         CampoBT(
             f.subdominio, { f = f.copy(subdominio = it.lowercase()) }, "Dirección de tu tienda",
             error = errores["subdominio"].takeIf { intentado || f.subdominio.isNotBlank() },
-            ayuda = "El nombre de tu tienda en la dirección web: de 3 a 40 letras minúsculas, números o guiones.",
             teclado = KeyboardOptions(keyboardType = KeyboardType.Uri),
             relleno = false,
         )
 
-        SeccionDeMarca("Textos de la portada")
+        SeccionDeMarca("Portada")
         CampoBT(
             f.titular, { f = f.copy(titular = it) }, "Titular",
             error = errores["titular"],
-            ayuda = "${f.titular.trim().length}/$MAXIMO_TITULAR. Vacío: la tienda dice «$TITULAR_POR_OMISION».",
+            ayuda = "${f.titular.trim().length}/$MAXIMO_TITULAR",
             relleno = false,
         )
         CampoDeTextoLargo(
             f.subtitulo, { f = f.copy(subtitulo = it) }, "Subtítulo",
             error = errores["subtitulo"],
-            ayuda = "${f.subtitulo.trim().length}/$MAXIMO_SUBTITULO. Vacío: la tienda usa su texto de siempre.",
+            ayuda = "${f.subtitulo.trim().length}/$MAXIMO_SUBTITULO",
             lineasMinimas = 3,
             lineasMaximas = 5,
         )
         CampoBT(
             f.whatsapp, { f = f.copy(whatsapp = it) }, "WhatsApp de atención",
             error = errores["whatsapp"],
-            ayuda = "Tu comprador te escribe desde la tienda y la app. Vacío: no sale el botón.",
             teclado = KeyboardOptions(keyboardType = KeyboardType.Phone),
             relleno = false,
         )
 
-        SeccionDeMarca("Datos de la organización")
+        SeccionDeMarca("Organización")
         CampoBT(f.nombre, { f = f.copy(nombre = it) }, "Nombre", error = errores["nombre"].takeIf { intentado || f.nombre.isBlank() }, relleno = false)
         CampoDeTextoLargo(
             f.descripcion, { f = f.copy(descripcion = it) }, "Descripción",
@@ -242,7 +236,6 @@ private fun MarcaEditor(
             teclado = KeyboardOptions(keyboardType = KeyboardType.Phone),
             relleno = false,
         )
-        Texto("Las comisiones y los cobros los fija Black Ticket: no se cambian desde aquí.", tam = 14.sp, color = piel.tintaSuave)
         Spacer(Modifier.height(Esp.S))
     }
 
@@ -315,7 +308,6 @@ internal fun VistaPreviaDeTiendaUi(v: VistaPreviaDeTienda) {
     val urlFoto = remember(v.foto) { urlImagen(v.foto, BuildConfig.WEB_BASE_URL, 720) }
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-        Texto("Así se ve tu tienda", tam = 14.sp, color = piel.tintaSuave)
         Column(
             Modifier
                 .fillMaxWidth()
@@ -377,10 +369,5 @@ internal fun VistaPreviaDeTiendaUi(v: VistaPreviaDeTienda) {
                 }
             }
         }
-        Texto(
-            "Vista aproximada. Hoy el comprador ve el color, el titular, el subtítulo y el WhatsApp; el correo y el PDF de boletos llevan la marca de Black Ticket.",
-            tam = 14.sp,
-            color = piel.tintaSuave,
-        )
     }
 }

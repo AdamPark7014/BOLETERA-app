@@ -215,6 +215,8 @@ struct EventoCatalogo: Identifiable, Hashable {
     var timezone: String? = nil
     /// Todas las fechas próximas del mismo evento, incluida esta (solo en la ficha); vacío si es una sola.
     var fechas: [FechaEvento] = []
+    /// Condiciones de reembolso que escribió el organizador; `nil` = no escribió (o el servidor aún no las manda).
+    var condicionesDeReembolso: String? = nil
 
     /// El evento se canceló: ya no se vende y el aviso lo dice.
     var cancelado: Bool { status?.uppercased() == "CANCELLED" }
@@ -279,13 +281,15 @@ extension EventoCatalogo: Decodable {
     private struct Politicas: Decodable {
         let ageSummary: String?
         let minAge: Int?
+        let refundTerms: String?
 
-        enum CodingKeys: String, CodingKey { case ageSummary, minAge }
+        enum CodingKeys: String, CodingKey { case ageSummary, minAge, refundTerms }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
             ageSummary = c.texto(.ageSummary)
             minAge = c.entero(.minAge)
+            refundTerms = c.texto(.refundTerms)
         }
     }
 
@@ -332,6 +336,8 @@ extension EventoCatalogo: Decodable {
         artwork = c.objeto(.artwork, de: EventoArte.self)
         timezone = c.texto(.timezone) ?? recinto?.timezone
         fechas = c.lista(.dates, de: FechaEvento.self)
+        let condiciones: String = MiOrganizacion.limpio(politicas?.refundTerms ?? "")
+        condicionesDeReembolso = condiciones.isEmpty ? nil : condiciones
     }
 }
 

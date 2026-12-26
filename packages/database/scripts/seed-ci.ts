@@ -80,6 +80,11 @@ const CANALES = {
   promoter: { enabled: true, allocation: 5, commissionRate: 0.08 },
 };
 
+/** Lo que lee el comprador en «Reembolsos». */
+const CONDICIONES =
+  'Devolvemos tu boleto completo hasta 48 horas antes de la función, sin el cargo por servicio. ' +
+  'Si el evento se cancela o cambia de fecha, te devolvemos todo lo que pagaste, con cargos incluidos, a la misma tarjeta.';
+
 async function crearEvento(o: {
   organizationId: string;
   venueId: string;
@@ -91,6 +96,7 @@ async function crearEvento(o: {
   imagen: string;
   zonas: Zona[];
   agotado?: boolean;
+  artista?: { name: string; slug: string; genre: string };
 }) {
   const clave = o.slug
     .replace(/[^a-zA-Z0-9]/g, '')
@@ -119,7 +125,22 @@ async function crearEvento(o: {
         posterAspect: '3/4',
         channels: CANALES,
         channelConfiguredAt: new Date().toISOString(),
+        cancellationPolicy: CONDICIONES,
       },
+      ...(o.artista
+        ? {
+            artists: {
+              create: {
+                artist: {
+                  connectOrCreate: {
+                    where: { slug: o.artista.slug },
+                    create: { organizationId: o.organizationId, ...o.artista },
+                  },
+                },
+              },
+            },
+          }
+        : {}),
     },
   });
 
@@ -674,6 +695,7 @@ async function main() {
     venueId: arena.id,
     slug: 'concierto-de-prueba',
     titulo: 'Concierto de Prueba 2026',
+    artista: { name: 'Banda de Prueba', slug: 'banda-de-prueba', genre: 'Rock' },
     descripcion:
       'Una noche de escenario grande: luces, banda en vivo y sonido de primer nivel. Abren puertas una hora antes.',
     categoria: 'MUSIC',
@@ -686,6 +708,7 @@ async function main() {
     venueId: arena.id,
     slug: 'noche-indie-de-prueba',
     titulo: 'Noche Indie',
+    artista: { name: 'Los Ejemplos', slug: 'los-ejemplos', genre: 'Indie' },
     descripcion: 'Tres bandas emergentes en una noche íntima. Puertas 19:00, show 20:00.',
     categoria: 'MUSIC',
     inicia: dias(3),

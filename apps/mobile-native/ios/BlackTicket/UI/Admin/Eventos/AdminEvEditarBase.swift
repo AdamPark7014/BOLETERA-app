@@ -14,6 +14,13 @@ final class AdminEvEditarAccion {
     var trabajando: Bool = false
     var error: String? = nil
 
+    /// Cómo se dice un error. Las pantallas que no son de un evento pasan la suya.
+    @ObservationIgnored private let decir: (Error) -> String
+
+    init(decir: @escaping (Error) -> String = { (e: Error) -> String in AdminEvErrores.mensaje(e) }) {
+        self.decir = decir
+    }
+
     /// Corre `trabajo`; devuelve `true` si salió bien. Con otra escritura en curso no hace nada (protege el doble toque).
     func correr(_ trabajo: () async throws -> Void) async -> Bool {
         if trabajando { return false }
@@ -25,7 +32,7 @@ final class AdminEvEditarAccion {
             return true
         } catch {
             if esCancelacion(error) { return false }
-            self.error = AdminEvErrores.mensaje(error)
+            self.error = decir(error)
             return false
         }
     }

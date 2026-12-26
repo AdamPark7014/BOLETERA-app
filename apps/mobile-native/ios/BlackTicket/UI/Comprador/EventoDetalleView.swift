@@ -1138,6 +1138,38 @@ struct EventoInfoFila: View {
     }
 }
 
+/// Las condiciones que escribió el organizador. Las largas salen en cuatro renglones, con «Leer todo».
+struct EventoReembolsos: View {
+    @Environment(\.piel) private var piel
+    let texto: String
+    @State private var completo = false
+
+    private var largo: Bool { texto.count > 180 || texto.filter { (c: Character) -> Bool in c == "\n" }.count > 3 }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            IconoCuadro(sistema: "arrow.uturn.backward", color: BtAccion.marca, lado: 38)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Reembolsos")
+                    .font(Tipografia.texto(16, .semibold))
+                    .foregroundStyle(piel.tinta)
+                Text(texto)
+                    .font(Tipografia.texto(14))
+                    .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(largo && !completo ? 4 : nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                if largo {
+                    Button(completo ? "Leer menos" : "Leer todo") { completo.toggle() }
+                        .font(Tipografia.texto(14, .semibold))
+                        .foregroundStyle(piel.acento)
+                        .frame(minHeight: 44)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 struct EventoDatos: View {
     /// Qué parte de la tarjeta de datos se dibuja: todo (lo de siempre), solo cuándo y dónde (v2: va ANTES del mapa) o el resto
     /// (taquilla, edad, WhatsApp: va al final).
@@ -1151,7 +1183,7 @@ struct EventoDatos: View {
         let horario: Bool = !(evento.boxOfficeHours ?? "").isEmpty
         let edad: Bool = !(evento.ageSummary ?? "").isEmpty
         let wa: Bool = CompraEnlaces.urlWhatsapp(numero: evento.supportWhatsapp, titulo: evento.title, inicio: evento.startsAt, zonaId: evento.timezone) != nil
-        return horario || edad || wa
+        return horario || edad || wa || evento.condicionesDeReembolso != nil
     }
 
     private var fecha: String {
@@ -1186,6 +1218,9 @@ struct EventoDatos: View {
                     }
                     if let edad = evento.ageSummary, !edad.isEmpty {
                         EventoInfoFila(icono: "person.fill.checkmark", color: BtAccion.marca, titulo: edad)
+                    }
+                    if let condiciones = evento.condicionesDeReembolso {
+                        EventoReembolsos(texto: condiciones)
                     }
                     whatsapp
                 }

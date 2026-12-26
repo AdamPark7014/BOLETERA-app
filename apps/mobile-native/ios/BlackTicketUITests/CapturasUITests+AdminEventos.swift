@@ -564,6 +564,60 @@ extension CapturasUITests {
         pausa(1)
     }
 
+    /// Marca y tienda, Artistas, Promotores y Abonos desde Más. Solo se mira: no se guarda, no se borra ni se da acceso a nadie.
+    func capturarMiOrganizacion() {
+        capturarModuloDeMas(
+            "Marca y tienda", nombre: "marca", espera: ["Identidad", "Guardar cambios"], hojas: [], alFinal: true)
+        capturarModuloDeMas(
+            "Artistas", nombre: "artistas", espera: ["Nuevo artista", "Todavía no hay artistas"],
+            hojas: [("artistas.fila", "artistas-ficha"), ("artistas.nuevo", "artistas-nuevo")])
+        capturarModuloDeMas(
+            "Promotores", nombre: "promotores", espera: ["Próximos", "Todavía no hay eventos"],
+            hojas: [("promotores.evento", "promotores-evento")])
+        capturarModuloDeMas(
+            "Abonos", nombre: "abonos", espera: ["Crear abono", "Todavía no hay abonos"],
+            hojas: [("abonos.fila", "abonos-ficha"), ("abonos.nuevo", "abonos-nuevo")], segunda: ("Membresías", "membresias"))
+    }
+
+    private func capturarModuloDeMas(
+        _ modulo: String, nombre: String, espera: [String], hojas: [(String, String)], alFinal: Bool = false,
+        segunda: (String, String)? = nil
+    ) {
+        guard abrirModuloDeMas(modulo) else {
+            omitir("\(nombre): Más no trae «\(modulo)»")
+            return
+        }
+        guard buscar(espera.map { (t: String) -> XCUIElement in porEtiqueta(t) }, timeout: 30) != nil else {
+            omitir("\(nombre): no abrió la pantalla")
+            volcar("sin-\(nombre)")
+            volverDePantallaCompleta()
+            return
+        }
+        pausa(2)
+        capturar(nombre)
+        if alFinal {
+            capturarAlFinal("\(nombre)-abajo", maximo: 5, avisar: false)
+            subirAlInicio(5)
+        }
+        for (boton, captura) in hojas {
+            let elemento = app.buttons[boton].firstMatch
+            guard elemento.exists else { continue }
+            tocarVisible(elemento)
+            if hojaDeEventosAbierta() {
+                pausa(2)
+                capturar(captura)
+            }
+            cerrarHojaDeEventos()
+            pausa(1)
+        }
+        if let segunda, tocarTexto(segunda.0, espera: 5) {
+            pausa(2.5)
+            capturar(segunda.1)
+        }
+        volverDePantallaCompleta()
+        pausa(1)
+    }
+
     /// «Cajas» desde Más: las abiertas, un corte, las ventas sin red y las reglas. Solo se mira: no se atiende ni se guarda nada.
     func capturarCajas() {
         guard abrirModuloDeMas("Cajas") else {

@@ -1589,6 +1589,40 @@ def admin(p: Pantalla) -> None:
         p.atras()
         time.sleep(1)
 
+    # Marca y tienda, Artistas, Promotores y Abonos. Solo se mira: no se guarda, no se borra ni se da acceso a nadie.
+    with Paso(p, "marca", rec):
+        abrir_modulo(p, "Marca y tienda")
+        p.captura("marca", ["Guardar cambios", "Identidad"], t=30, extra_espera=1.5)
+        p.bajar(0.6)
+        p.captura("marca-abajo", ["WhatsApp", "Teléfono", "Correo"], t=8)
+        p.atras()
+        time.sleep(1)
+    with Paso(p, "artistas", rec):
+        abrir_modulo(p, "Artistas")
+        p.captura("artistas", ["Buscar por nombre o género", "Todavía no hay artistas"], t=30, extra_espera=1.5)
+        if p.tocar_si_hay("Banda de Prueba", exacto=True):
+            p.captura("artistas-ficha", ["Biografía"], t=10, extra_espera=1.5)
+            p.atras()
+            time.sleep(1)
+        p.atras()
+        time.sleep(1)
+    with Paso(p, "promotores", rec):
+        abrir_modulo(p, "Promotores")
+        p.captura("promotores", ["Concierto de Prueba 2026", "Noche Indie"], t=30, extra_espera=1.5)
+        if p.tocar_si_hay("Concierto de Prueba 2026", exacto=True):
+            p.captura("promotores-evento", ["promotor"], t=15, extra_espera=1.5)
+            p.atras()
+            time.sleep(1)
+        p.atras()
+        time.sleep(1)
+    with Paso(p, "abonos", rec):
+        abrir_modulo(p, "Abonos")
+        p.captura("abonos", ["Crear abono"], t=30, extra_espera=1.5)
+        if p.tocar_si_hay("Membresías", exacto=True):
+            p.captura("membresias", ["Crear plan", "Dar de alta a un socio"], t=15, extra_espera=1.5)
+        p.atras()
+        time.sleep(1)
+
     # Facturación: la lista, los datos fiscales y elegir la orden. Solo se mira: nunca se timbra.
     with Paso(p, "facturacion", rec):
         abrir_modulo(p, "Facturación")
