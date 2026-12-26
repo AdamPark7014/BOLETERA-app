@@ -92,7 +92,13 @@ import mx.boletera.mobile.ui.v4.V4InicioScreen
 import mx.boletera.mobile.ui.v4.V4PagoScreen
 import mx.boletera.mobile.ui.v4.V4PerfilCartel
 import mx.boletera.mobile.ui.v4.V4PerfilLogica
+import mx.boletera.mobile.ui.v4.V4CuantosPorFuente
+import mx.boletera.mobile.ui.v4.V4GustosLogica
+import mx.boletera.mobile.ui.v4.V4GustosTienda
+import mx.boletera.mobile.ui.v4.V4MisGustosScreen
 import mx.boletera.mobile.ui.v4.V4PerfilScreen
+import mx.boletera.mobile.ui.v4.V4PrimeraVezScreen
+import mx.boletera.mobile.ui.v4.V4SenalesDeGusto
 import mx.boletera.mobile.ui.v4.V4CartelDeReventa
 import mx.boletera.mobile.ui.v4.V4AbonoPagoScreen
 import mx.boletera.mobile.ui.v4.V4AbonosScreen
@@ -214,14 +220,14 @@ private sealed class Tab(val route: String) {
 private val PESTANAS_V4 = setOf(Tab.Inicio.route, Tab.Buscar.route, Tab.Boletos.route, Tab.Perfil.route)
 
 /** Las subpantallas de Perfil: en tableta y teléfono acostado conservan el riel con «Perfil» marcado. */
-private val SUBPANTALLAS_DE_PERFIL = setOf("guardados", "compras", "datos", "ajustes", "acerca", "licencias", "transferencias")
+private val SUBPANTALLAS_DE_PERFIL = setOf("gustos", "guardados", "compras", "datos", "ajustes", "acerca", "licencias", "transferencias")
 
 /**
  * Las pantallas que ya se dibujan con su propio fondo v4 (Marfil o Noche) pero que no son «a sangre»: el margen de la barra de
  * estado lo pone el Scaffold y debe ser del mismo color que la pantalla (no el crema de siempre).
  */
 private fun esPantallaV4ConMargen(ruta: String): Boolean =
-    ruta in SUBPANTALLAS_DE_PERFIL || ruta.startsWith("espera/") || ruta.startsWith("abonos") || ruta.startsWith("abono-pago/") ||
+    ruta in SUBPANTALLAS_DE_PERFIL || ruta == "primera-vez" || ruta.startsWith("espera/") || ruta.startsWith("abonos") || ruta.startsWith("abono-pago/") ||
         ruta.startsWith("reventa")
 
 /** Ficha del evento; `oferta` y `cantidad` solo llegan desde el aviso de la lista de espera. */
@@ -425,6 +431,18 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
         }
     }
 
+    // «¿Qué te gusta ver?» y «Para ti»: todo se calcula en el teléfono con lo que la app ya bajó (`V4GustosLogica`).
+    val misGustos by vm.gustos.gustos.collectAsState()
+    val usuarioDeGustos = vm.session.userId()
+    LaunchedEffect(usuarioDeGustos) { vm.gustos.abrir(usuarioDeGustos) }
+    val cartelera = remember(catalogo.events) { catalogo.events.map { it.aCard() } }
+    LaunchedEffect(misGustos, cartelera, cartera.cargando, route) {
+        val g = misGustos ?: return@LaunchedEffect
+        // Una sola vez, en Inicio y con la cartelera puesta; nunca encima de un enlace ni de los boletos de un evento cercano.
+        if (route != Tab.Inicio.route || cartera.cargando || initialIntent?.data != null) return@LaunchedEffect
+        if (V4GustosLogica.tocaPreguntar(g, cartelera)) nav.navigate("primera-vez") { launchSingleTop = true }
+    }
+
     // Inicio, la ficha del evento y el boleto son «a sangre»: el cartel llega hasta arriba, bajo la barra de estado; cada una
     // pone sus controles con `statusBarsPadding`. El resto de las pantallas deja el margen de la barra de estado al Scaffold.
     val estadoDeVersion by vm.version.collectAsState()
@@ -491,6 +509,20 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val proximosConBoleto = remember(cartera.carteras, ahora) { V4InicioLogica.proximosEventos(cartera.carteras, ahora) }
                 val proximo = proximosConBoleto.firstOrNull()
                 // Transferir desde Inicio: la misma hoja que en el boleto, con el mismo servidor y los mismos avisos.
+                val listaGuardados by vm.listaGuardados.collectAsState()
+                val deSeguidos by vm.deSeguidos.collectAsState()
+                LaunchedEffect(Unit) { vm.cargarDeSeguidos() }
+                val paraTi = remember(tarjetas, misGustos, cartera.carteras, guardados, listaGuardados, deSeguidos) {
+                    misGustos?.let { g ->
+                        val nombres = listaGuardados.items.associate { it.eventId to it.titulo } + tarjetas.associate { it.id to it.titulo }
+                        val senales = V4SenalesDeGusto(
+                            compras = V4GustosLogica.antecedentes(cartera.carteras.map { it.event.id to it.event.title }, tarjetas, g),
+                            guardados = V4GustosLogica.antecedentes(guardados.mapNotNull { id -> nombres[id]?.let { id to it } }, tarjetas, g),
+                            deSeguidos = deSeguidos,
+                        )
+                        V4GustosLogica.paraTi(tarjetas, g, senales, System.currentTimeMillis())
+                    }.orEmpty()
+                }
                 var transferirDesdeInicio by remember { mutableStateOf<WalletTicket?>(null) }
                 // La dirección para «Cómo llegar» y el calendario: la del catálogo si bajó; si no, la que guardó la cartera.
                 val lugarDe: (String) -> String? = { eventoId ->
@@ -522,6 +554,10 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     guardados = guardados,
                     onGuardar = { vm.alternarGuardado(it.id) },
                     proximos = proximosConBoleto,
+                    paraTi = paraTi,
+                    onMisGustos = { nav.navigate("gustos") },
+                    onMasComo = { gusto -> vm.gustos.cambiar { V4GustosLogica.conMas(it, gusto) } },
+                    onMenosComo = { gusto -> vm.gustos.cambiar { V4GustosLogica.conMenos(it, gusto) } },
                     onAbrirQr = { p -> nav.navigate("boleto/${Uri.encode(p.ticketId)}") { launchSingleTop = true } },
                     onAcceso = { acceso, p ->
                         when (acceso) {
@@ -642,6 +678,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                 val apuntadosEnEspera = remember { mutableStateListOf<String>() }
                 LaunchedEffect(slug) { vm.cargarEvento(slug) }
                 val ev = det.event
+                LaunchedEffect(ev?.id) { ev?.let { vm.gustos.visto(it.aCard(), System.currentTimeMillis()) } }
                 if (ev == null && det.cargando) {
                     // Esqueleto con la silueta de la ficha y del mapa, no un círculo sobre negro (capataz r3, M-06).
                     mx.boletera.mobile.ui.mapa.EsqueletoFicha(onVolver = { nav.popBackStack() })
@@ -1006,6 +1043,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     onCambiarPerfil = vm::cambiarPerfil,
                     // «Siguiendo»: tocar un evento abre su ficha (recibe el slug).
                     onAbrirEvento = { nav.navigate("evento/${Uri.encode(it)}") },
+                    onMisGustos = { nav.navigate("gustos") },
                 )
                 when (pasoEliminar) {
                     1 -> EliminarCuentaAviso(onConservar = { pasoEliminar = 0 }, onContinuar = { pasoEliminar = 2 })
@@ -1014,6 +1052,40 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         // Ya se eliminó en el servidor y se borró lo del teléfono: se sale de la sesión.
                         onEliminada = { pasoEliminar = 0; vm.logout() },
                         onSoporte = { pedirBajaPorCorreo(ctx, vm.session.userName(), vm.session.userEmail()) },
+                    )
+                }
+            }
+            composable("primera-vez") {
+                val ofrecidos = remember(cartelera) { V4GustosLogica.gustosDeLaCartelera(cartelera) }
+                val contestar: (Set<String>?) -> Unit = { elegidos ->
+                    vm.gustos.cambiar { g ->
+                        if (elegidos == null) g.copy(preguntado = true) else V4GustosLogica.conElegidos(g, ofrecidos.map { it.first }, elegidos)
+                    }
+                    nav.popBackStack()
+                }
+                BackHandler { contestar(null) }
+                V4PrimeraVezScreen(
+                    gustos = ofrecidos,
+                    yaElegidos = misGustos?.mas.orEmpty(),
+                    onAhoraNo = { contestar(null) },
+                    onListo = { contestar(it) },
+                )
+            }
+            composable("gustos") {
+                val guardadosIds by vm.guardados.collectAsState()
+                val deSeguidos by vm.deSeguidos.collectAsState()
+                LaunchedEffect(Unit) { vm.cargarDeSeguidos() }
+                misGustos?.let { g ->
+                    V4MisGustosScreen(
+                        gustos = g,
+                        cuantos = V4CuantosPorFuente(cartera.carteras.map { it.event.id }.distinct().size, guardadosIds.size, deSeguidos.size),
+                        hayDeDondeElegir = remember(cartelera) { V4GustosLogica.gustosDeLaCartelera(cartelera).isNotEmpty() },
+                        onVolver = { nav.popBackStack() },
+                        onEncender = { si -> vm.gustos.cambiar { it.copy(encendidas = si) } },
+                        onFuente = { fuente, si -> vm.gustos.cambiar { it.copy(apagadas = if (si) it.apagadas - fuente else it.apagadas + fuente) } },
+                        onAgregar = { nav.navigate("primera-vez") },
+                        onQuitar = { gusto -> vm.gustos.cambiar { V4GustosLogica.sin(it, gusto) } },
+                        onBorrar = { vm.gustos.borrar() },
                     )
                 }
             }
@@ -1602,6 +1674,26 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         val clave = version ?: "?"
         _avisoVersionCerrado.value = clave
         prefsComprador.edit().putString("aviso_version_cerrado", clave).apply()
+    }
+
+    /** «Mis gustos»: solo en este teléfono, uno por cuenta. */
+    val gustos = V4GustosTienda(prefsComprador)
+
+    private val _deSeguidos = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Evento → «Porque sigues a …» (`GET me/follows/events`), para «Para ti». Sin red se queda con lo último. */
+    val deSeguidos: StateFlow<Map<String, String>> = _deSeguidos
+
+    fun cargarDeSeguidos() {
+        if (!session.isLoggedIn()) return
+        viewModelScope.launch {
+            try {
+                _deSeguidos.value = parseFechasDeSeguidos(api.get("me/follows/events")).associate { it.id to (it.porque ?: "Sigues a quien se presenta") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // «Para ti» sale con lo demás; no es un error que la persona deba resolver.
+            }
+        }
     }
 
     private val _guardados = MutableStateFlow(prefsComprador.getStringSet("guardados", emptySet()).orEmpty().toSet())
@@ -3047,6 +3139,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         // Los guardados son de la cuenta: otra persona que entre en este teléfono no debe ver los de la anterior.
         prefsComprador.edit().remove("guardados").remove("guardados_pend").apply()
         _guardados.value = emptySet()
+        _deSeguidos.value = emptyMap()
         _listaGuardados.value = EstadoGuardados()
         _cuenta.value = AccountState()
         _codigo.value = CodigoUi()

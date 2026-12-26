@@ -52,6 +52,8 @@ data class EventoCard(
     val arte: ArteEvento? = null,
     /** Zona horaria del recinto, si el API la manda; null = Ciudad de México. */
     val zonaHoraria: String? = null,
+    /** Género que puso el organizador («Rock», «Ballet»); null si no lo puso. Con él se arman «Mis gustos» y «Para ti». */
+    val genero: String? = null,
 )
 
 fun CatalogEvent.aCard(): EventoCard = EventoCard(
@@ -69,6 +71,7 @@ fun CatalogEvent.aCard(): EventoCard = EventoCard(
     fechas = fechasTotal,
     arte = arte,
     zonaHoraria = timezone,
+    genero = genre,
 )
 
 /* ── Categorías ── */

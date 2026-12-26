@@ -123,6 +123,11 @@ fun V4InicioScreen(
     onAbrirQr: ((V4ProximoEvento) -> Unit)? = null,
     /** Mis boletos, Cómo llegar, Agregar al calendario o Transferir, del evento principal. */
     onAcceso: (V4Acceso, V4ProximoEvento) -> Unit = { _, _ -> },
+    /** «Para ti»: lo que se recomienda con su motivo; vacío = la sección no sale. */
+    paraTi: List<V4ParaTi> = emptyList(),
+    onMisGustos: () -> Unit = {},
+    onMasComo: (String) -> Unit = {},
+    onMenosComo: (String) -> Unit = {},
 ) {
     // null = sin filtro; «semana»; «guardados»; o el id de un módulo de categoría (musica, deportes…).
     var seleccion by rememberSaveable { mutableStateOf<String?>(null) }
@@ -194,7 +199,12 @@ fun V4InicioScreen(
         derivedStateOf { conPortada && desplazamiento.firstVisibleItemIndex == 0 && desplazamiento.firstVisibleItemScrollOffset < limiteDeFoto }
     }
     var enPortada by remember { mutableStateOf<EventoCard?>(null) }
+    var opcionesDe by remember { mutableStateOf<V4ParaTi?>(null) }
+    val paraTiAqui = remember(paraTi, ciudad) { paraTi.filter { ciudad == null || mismaCiudad(it.evento.ciudad, ciudad) } }
     V4Tema(matiz = matiz, columna = forma == V4Forma.TELEFONO, barrasClaras = sobreLaFoto) {
+        opcionesDe?.let { r ->
+            V4HojaPorQue(r, onMas = { onMasComo(r.gusto) }, onMenos = { onMenosComo(r.gusto) }, onCerrar = { opcionesDe = null })
+        }
         val arriba = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         // Con la cartelera de la última vez en pantalla: decir que no es de ahora (maqueta 42), con su «Reintentar».
         val avisoViejo: @Composable (Modifier) -> Unit = { m ->
@@ -390,6 +400,9 @@ fun V4InicioScreen(
                     if (filtrados != null) categoriasItem()
 
                     if (filtrados == null) {
+                        if (paraTiAqui.size >= V4GustosLogica.MINIMO) item(key = "para-ti") {
+                            V4SeccionParaTi(paraTiAqui, guardados, onAbrirEvento, onGuardar, onMisGustos, onOpciones = { opcionesDe = it })
+                        }
                         if (secciones.franja.isNotEmpty()) item(key = "franja") {
                             Column {
                                 V4Seccion(

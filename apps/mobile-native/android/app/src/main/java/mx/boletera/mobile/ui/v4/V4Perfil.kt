@@ -123,6 +123,7 @@ fun V4PerfilScreen(
     onEliminar: () -> Unit,
     onCambiarPerfil: (Perfil) -> Unit,
     onAbrirEvento: ((slug: String) -> Unit)? = null,
+    onMisGustos: () -> Unit = {},
 ) {
     val contexto = LocalContext.current
     var verSalir by rememberSaveable { mutableStateOf(false) }
@@ -141,6 +142,7 @@ fun V4PerfilScreen(
             V4PerfilAcceso("Recordatorios", "recordatorios", if (Recordatorios.activos(contexto)) "Encendidos" else "Apagados", onAjustes),
         )
         val cuenta = buildList {
+            add(V4PerfilFila("Mis gustos", modulo = "musica", onClick = onMisGustos))
             add(V4PerfilFila("Datos y seguridad", V4PerfilLogica.celular(celular), modulo = "seguridad", onClick = onDatos))
             add(V4PerfilFila("Apariencia", valor = "Automática", modulo = "apariencia", onClick = onAjustes))
         }

@@ -42,7 +42,7 @@ CUENTAS = {
 # Lo primero que se ve ya dentro de cada app (sirve para saber que el inicio de sesión funcionó).
 HOME = {
     # Si hay un boleto de un evento en menos de 48 h, la app abre en «Boletos» y no en «Inicio».
-    "comprador": ["Buscar eventos", "Todas las ciudades", "Próximos eventos", "Más para ti", "Esta semana", "Mostrar QR", "Aún no tienes boletos", "Todavía no hay boletos aquí", "Reventa de boletos"],
+    "comprador": ["¿Qué te gusta ver?", "Buscar eventos", "Todas las ciudades", "Próximos eventos", "Más para ti", "Esta semana", "Mostrar QR", "Aún no tienes boletos", "Todavía no hay boletos aquí", "Reventa de boletos"],
     "admin": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
     "gerente": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
     "finanzas": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
@@ -92,6 +92,8 @@ def entrar(p: Pantalla, perfil: str, entrada_capturas: bool = False) -> None:
             p.tecla(66)
         if p.esperar(HOME[perfil], t=120):
             log(f"sesión iniciada como {correo}")
+            if perfil == "comprador":
+                primera_vez(p, entrada_capturas)
             return
         p.volcar()
         if p.hay("incorrectos"):
@@ -101,6 +103,29 @@ def entrar(p: Pantalla, perfil: str, entrada_capturas: bool = False) -> None:
         p.ocultar_teclado()
     p.omitir("auth-entrada", "no se pudo entrar con la cuenta de prueba", p.pantallazo())
     raise RuntimeError("no se pudo iniciar sesión")
+
+
+def primera_vez(p: Pantalla, elegir: bool) -> None:
+    """«¿Qué te gusta ver?» sale una sola vez, en Inicio, cuando ya hay cartelera. Con `elegir` se escogen gustos y se captura."""
+    if not p.esperar(["¿Qué te gusta ver?"], t=8):
+        # Con un boleto en menos de 48 h la app abre en Boletos: la pregunta espera a que se entre a Inicio.
+        pestana(p, "Inicio")
+        if not p.esperar(["¿Qué te gusta ver?"], t=25):
+            p.omitir("primera-vez", "no salió «¿Qué te gusta ver?» (hacen falta 3 gustos con foto en la cartelera)", p.pantallazo())
+            return
+    if not elegir:
+        p.tocar("Ahora no", t=10)
+        time.sleep(1)
+        return
+    p.captura("primera-vez", ["¿Qué te gusta ver?"], t=10, extra_espera=3)
+    puestos = 0
+    for gusto in ["Conciertos", "Teatro", "Festivales", "Comedia", "Stand up", "Deportes", "Familiar"]:
+        p.volcar()
+        if puestos < 3 and p.tocar_si_hay(gusto, exacto=True, campo="ambos"):
+            puestos += 1
+    p.captura("primera-vez-elegidos", ["Ver mis eventos"], t=8)
+    p.tocar(["Ver mis eventos", "Ver eventos"], t=10)
+    time.sleep(1)
 
 
 def capturar_boleto(p, prefijo):
@@ -393,6 +418,16 @@ def comprador(p: Pantalla) -> None:
         p.volcar()
         if p.hay(["Abrir QR"]):
             p.captura("inicio-con-boleto", ["Tu próximo evento", "Abrir QR"], t=10)
+        n = p.buscar_bajando("Mis gustos", ymin=0.12)
+        if n is None:
+            p.omitir("inicio-para-ti", "no vi «Para ti» en Inicio", p.pantallazo())
+        else:
+            p.captura("inicio-para-ti", ["Para ti"], t=8, extra_espera=2)
+            p.bajar(0.35)
+            p.volcar()
+            if p.tocar_si_hay(re.compile(r"^Opciones de "), campo="desc"):
+                p.captura("inicio-para-ti-porque", ["Lo ves porque"], t=8, extra_espera=1)
+                p.atras()
         p.bajar(0.5)
         p.captura("inicio-medio", ["Ver todo", "desde $", "Esta semana"], t=15)
         p.al_final()
@@ -756,6 +791,7 @@ def comprador(p: Pantalla) -> None:
         sub("perfil-mis-compras", "Mis compras", ["Mis compras"])
         sub("perfil-reventa", "Reventa", ["Reventa oficial", "Reventa"], campo="ambos", ymin=0.1)
         sub("perfil-abonos", "Abonos", ["Abonos de temporada", "Abonos"], ymin=0.1)
+        sub("perfil-mis-gustos", "Mis gustos", ["Se basan en", "Recomendaciones para mí"])
         sub("perfil-guardados", "Guardados", ["Guardados"])
         sub("perfil-transferencias", "Transferencias", ["Transferencias"])
         sub("perfil-datos-seguridad", "Datos y seguridad", ["Datos y seguridad"])

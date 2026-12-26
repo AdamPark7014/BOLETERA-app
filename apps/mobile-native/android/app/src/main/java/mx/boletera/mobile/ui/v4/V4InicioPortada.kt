@@ -341,6 +341,9 @@ internal fun V4TarjetaDeCartel(
     onGuardar: () -> Unit,
     modifier: Modifier = Modifier,
     alto: Dp = 296.dp,
+    /** «Para ti»: el motivo, arriba del nombre, y el botón de opciones de la tarjeta. */
+    motivo: String? = null,
+    onOpciones: (() -> Unit)? = null,
 ) {
     val c = LocalV4.current
     V4CartelConPie(
@@ -354,6 +357,8 @@ internal fun V4TarjetaDeCartel(
         onGuardar = onGuardar,
         modifier = modifier,
         alto = alto,
+        motivo = motivo,
+        onOpciones = onOpciones,
     ) {
         lugarDeTarjeta(e)?.let { Text(it, color = c.tx2, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         if (e.agotado) {
@@ -380,6 +385,8 @@ internal fun V4CartelConPie(
     onGuardar: () -> Unit,
     modifier: Modifier = Modifier,
     alto: Dp = 212.dp,
+    motivo: String? = null,
+    onOpciones: (() -> Unit)? = null,
     pie: @Composable () -> Unit,
 ) {
     val c = LocalV4.current
@@ -405,7 +412,22 @@ internal fun V4CartelConPie(
             )
         }
         Column(Modifier.padding(start = 4.dp, end = 4.dp, top = 11.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(titulo, color = c.tx, style = V4Letra.FigS, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (onOpciones == null) {
+                if (motivo != null) Text(motivo, color = c.goldText, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(titulo, color = c.tx, style = V4Letra.FigS, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            } else {
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (motivo != null) Text(motivo, color = c.goldText, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(titulo, color = c.tx, style = V4Letra.FigS, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Box(
+                        Modifier.size(V4Dim.Tap).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Opciones de $titulo", onClick = onOpciones)
+                            .semantics { contentDescription = "Opciones de $titulo" },
+                        contentAlignment = Alignment.Center,
+                    ) { V4Icono(V4Gl.DotsThree, c.tx2) }
+                }
+            }
             pie()
         }
     }
