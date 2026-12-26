@@ -1958,8 +1958,8 @@ final class CapturasUITests: XCTestCase {
         }
     }
 
-    /// Resultados de «Entregar»: se quita el filtro por función si hace falta, se captura la lista, se abre la hoja de
-    /// confirmación («Entregar boletos») y se CANCELA.
+    /// Resultados de «Entregar»: se quita el filtro por función si hace falta, se captura la lista y la tarjeta
+    /// con la identificación revisada, sin entregar.
     func entregarMostrarResultados() {
         let hayResultados = buscar([
             app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+ órdenes?$")).firstMatch,
@@ -1977,9 +1977,9 @@ final class CapturasUITests: XCTestCase {
             verTodas.tap()
             pausa(1.2)
         }
-        let primeraEntrega = botonPorEtiqueta("Entregar boletos")
-        guard primeraEntrega.waitForExistence(timeout: 6) else {
-            omitir("entregar-resultados: no hay ninguna orden con el botón «Entregar boletos»")
+        let casilla = porId("taquilla.entregar.identificacion")
+        guard casilla.waitForExistence(timeout: 6) else {
+            omitir("entregar-resultados: no hay ninguna orden por entregar")
             volcar("sin-ordenes-entregar")
             return
         }
@@ -1987,11 +1987,14 @@ final class CapturasUITests: XCTestCase {
         capturar("entregar-resultados")
         capturarAlFinal("entregar-resultados-abajo", maximo: 6)
         subirAlInicio(4)
-        if abrirHojaProtegida(boton: "Entregar boletos", tituloId: "taquilla.entregar.confirmar-titulo") {
-            capturar("entregar-confirmar-hoja")
-            cancelarHoja("Cancelar")
+        // Con la casilla marcada se enciende «Entregar N boletos». Se captura y se desmarca: aquí no se entrega nada.
+        if casilla.tocable {
+            casilla.tap()
+            pausa(0.6)
+            capturar("entregar-identificacion")
+            casilla.tap()
         } else {
-            omitir("entregar-confirmar-hoja: no se abrió la hoja de confirmación")
+            omitir("entregar-identificacion: la casilla no se puede tocar")
         }
     }
 

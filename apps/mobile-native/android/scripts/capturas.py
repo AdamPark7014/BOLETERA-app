@@ -1976,15 +1976,15 @@ def taquilla(p: Pantalla) -> None:
         orden = p.buscar("ORD-", ymin=0.25, ymax=0.9)
         if orden:
             p.tocar_nodo(orden[0])
-            p.captura("entregar-detalle", ["Entregar boletos", "Reenviar boletos", "Boletos de la orden"], t=25, extra_espera=1)
-            # Diseño 67: «¿Entregar estos boletos?». Solo se abre y se cancela: no se entrega nada.
+            p.captura("entregar-detalle", ["Revisé su identificación", "Reenviar boletos"], t=25, extra_espera=1)
+            # Con la casilla marcada se enciende «Entregar N boletos». Se captura y se desmarca: no se entrega nada.
             p.volcar()
-            if p.tocar_si_hay("Entregar boletos", clic=True) or p.tocar_si_hay("Entregar boletos", ymin=0.3):
-                time.sleep(1.2)
-                p.captura("entregar-confirmar", ["¿Entregar estos boletos?", "Sí, entregar"], t=12)
+            if p.tocar_si_hay("Revisé su identificación"):
+                time.sleep(1.0)
+                p.captura("entregar-identificacion", ["Revisé su identificación"], t=12)
                 p.volcar()
-                p.tocar_si_hay("Cancelar")
-                time.sleep(1)
+                p.tocar_si_hay("Revisé su identificación")
+                time.sleep(0.6)
             p.atras()
             time.sleep(1)
 

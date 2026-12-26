@@ -310,3 +310,23 @@ final class TaquillaEscanerReglasTests: XCTestCase {
         XCTAssertFalse(TaquillaEscanerReglas.simbologias.isEmpty)
     }
 }
+
+final class TaquillaEntregarAsientosTests: XCTestCase {
+    private func juntos(_ lugares: [String]) -> (lugar: String, asientos: [String])? {
+        TaquillaEntregarAsientos.juntos(lugares.map { (l: String) -> TaquillaBoleto in boletoV2(l) })
+    }
+
+    func testLosDeLaMismaFilaVanJuntos() {
+        let r = juntos(["Luneta-E-27", "Luneta-E-28"])
+        XCTAssertEqual(r?.lugar, "Luneta, fila E")
+        XCTAssertEqual(r?.asientos, ["27", "28"])
+    }
+
+    func testFilasDistintasOAdmisionGeneralVanEnRenglones() {
+        XCTAssertNil(juntos(["Luneta-E-27", "Luneta-F-1"]))
+        XCTAssertNil(juntos(["General-GENERAL-6"]))
+        XCTAssertNil(juntos(["GA"]))
+        XCTAssertNil(juntos([]))
+        XCTAssertNil(juntos((1...9).map { (n: Int) -> String in "Luneta-E-\(n)" }))
+    }
+}

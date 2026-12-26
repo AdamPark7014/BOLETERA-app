@@ -5,7 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -20,12 +21,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
@@ -34,10 +40,14 @@ import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4Avatar
 import mx.boletera.mobile.ui.v4.lugaresDeEntrega
-import mx.boletera.mobile.ui.v4.resumenDeEntrega
+import mx.boletera.mobile.ui.v4.esFilaGeneral
+import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4IconoModulo
+import mx.boletera.mobile.ui.v4.V4Negro
+import mx.boletera.mobile.ui.v4.V4Oro
 import mx.boletera.mobile.ui.v4.V4Insignia
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Linea
@@ -59,6 +69,12 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
     val foco = LocalFocusManager.current
     val puedeBuscar = vm.consulta.trim().length >= 2
     var escaneando by rememberSaveable { mutableStateOf(false) }
+    // La orden que se subió a la tarjeta grande (sin elegir, la primera por entregar) y la orden a la que ya se le revisó la
+    // identificación: es de UNA orden, al cambiar se vuelve a pedir.
+    var elegida by rememberSaveable { mutableStateOf<String?>(null) }
+    var revisada by rememberSaveable { mutableStateOf<String?>(null) }
+    val lista = rememberLazyListState()
+    val alcance = rememberCoroutineScope()
     // Al abrir Entregar, sin nada escrito, sale lo que falta por entregar (si el servidor es anterior, queda el buscador de siempre).
     LaunchedEffect(Unit) { vm.alAbrirEntregar() }
 
@@ -193,9 +209,19 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                         Spacer(Modifier.height(16.dp))
                     }
                 } else {
-                    // Las que faltan por entregar van arriba; las ya entregadas quedan al final.
+                    // La primera por entregar va completa; las demás esperan en «Siguen» y las entregadas quedan al final.
+                    val grande = visibles.firstOrNull { it.orderId == elegida } ?: visibles.first()
+                    val otras = visibles.filter { it.orderId != grande.orderId }
+                    val subir: (PosOrden) -> Unit = { orden ->
+                        foco.clearFocus()
+                        vm.cancelarEntrega()
+                        revisada = null
+                        elegida = orden.orderId
+                        alcance.launch { lista.animateScrollToItem(0) }
+                    }
                     LazyColumn(
                         Modifier.fillMaxSize(),
+                        state = lista,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -225,14 +251,28 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                                 }
                             }
                         }
-                        items(visibles, key = { it.orderId }) { orden ->
+                        item(key = "grande") {
                             TarjetaDeOrden(
-                                orden,
-                                onEntregar = { vm.pedirEntrega(orden) },
+                                orden = grande,
+                                revisada = revisada == grande.orderId,
+                                onRevisada = { revisada = if (it) grande.orderId else null },
+                                entregando = vm.entregando,
+                                error = vm.errorEntrega?.takeIf { vm.ordenPorEntregar?.orderId == grande.orderId },
+                                onEntregar = {
+                                    if (!vm.entregando && revisada == grande.orderId) {
+                                        foco.clearFocus()
+                                        // Se queda en la tarjeta grande para que se vea «Entregada» antes de seguir con la próxima.
+                                        elegida = grande.orderId
+                                        vm.pedirEntrega(grande)
+                                        vm.confirmarEntrega()
+                                    }
+                                },
                                 // T4: reenviar los boletos por WhatsApp o correo (no imprime: la impresora no está en este alcance).
-                                onEnviar = { vm.pedirEnvio(orden.orderId, orden.folio, compradorDeOrden(orden)) },
+                                onEnviar = { vm.pedirEnvio(grande.orderId, grande.folio, compradorDeOrden(grande)) },
                             )
                         }
+                        item(key = "siguen") { FilasDeOrdenes("Siguen", otras.filter { !it.entregada }, !vm.entregando, subir) }
+                        item(key = "entregadas") { FilasDeOrdenes("Entregadas", otras.filter { it.entregada }, !vm.entregando, subir) }
                         item { Spacer(Modifier.height(12.dp)) }
                     }
                 }
@@ -241,7 +281,6 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
     }
     }
 
-    vm.ordenPorEntregar?.let { orden -> HojaDeEntrega(vm, orden) }
     if (escaneando) {
         HojaEscanearOrden(
             onLectura = { texto ->
@@ -253,138 +292,172 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
     }
 }
 
+/** La orden de quien está en la ventanilla: quién es, qué se lleva, la casilla de identificación y el botón, que depende de ella. */
 @Composable
-private fun TarjetaDeOrden(orden: PosOrden, onEntregar: () -> Unit, onEnviar: () -> Unit) {
+private fun TarjetaDeOrden(
+    orden: PosOrden,
+    revisada: Boolean,
+    onRevisada: (Boolean) -> Unit,
+    entregando: Boolean,
+    error: String?,
+    onEntregar: () -> Unit,
+    onEnviar: () -> Unit,
+) {
     val c = LocalV4.current
-    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            V4Avatar(iniciales(orden.comprador), tam = 44.dp)
+    val porEntregar = !orden.entregada && puedeEntregarse(orden)
+    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier.size(56.dp).clip(CircleShape).background(V4Negro).border(1.5.dp, V4Oro.C300, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(iniciales(orden.comprador), color = V4Oro.C200, style = V4Letra.FigS.copy(fontSize = 20.sp), maxLines = 1, softWrap = false)
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(orden.comprador, color = c.tx, style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Folio(orden.folio, Modifier.fillMaxWidth(), color = c.tx3, peso = FontWeight.Normal)
+                Text(orden.comprador, color = c.tx, style = V4Letra.Section.copy(fontSize = 21.sp, lineHeight = 27.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (orden.total > 0) Text("Pagó ${dinero(orden.total)}", color = c.tx2, style = V4Letra.Body.copy(fontSize = 16.sp), maxLines = 1)
+                Folio(orden.folio, Modifier.fillMaxWidth(), color = c.tx2, peso = FontWeight.Normal)
             }
-            Spacer(Modifier.width(8.dp))
-            Monto(dinero(orden.total), tamano = 20.sp, color = c.tx)
-        }
-        Spacer(Modifier.height(12.dp))
-        // La fila gris del diseño: la función y lo que se le va a entregar («2 × Pista General»), sin abrir la orden.
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(c.bg2)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            Text(orden.funcion, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.Top) {
-                V4Icono(V4Gl.Ticket, c.tx2, tam = 18.dp, modifier = Modifier.padding(top = 3.dp))
+            if (porEntregar) {
                 Spacer(Modifier.width(8.dp))
-                Text(resumenDeEntrega(orden.boletos), color = c.tx, style = V4Letra.Strong.copy(fontSize = 15.sp, lineHeight = 21.sp), maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape).background(c.bg2).tocable("Reenviar boletos", onClick = onEnviar),
+                    contentAlignment = Alignment.Center,
+                ) { V4Icono(V4Gl.Export, c.tx, tam = 24.dp, descripcion = "Reenviar boletos") }
             }
         }
+        V4Linea(Modifier.padding(vertical = 14.dp))
+        LoQueSeEntrega(orden)
         Spacer(Modifier.height(12.dp))
         when {
             orden.entregada -> V4Insignia("Entregada · ${horaCorta(orden.entregadaEn)}".trimEnd(' ', '·'), V4Tono.Ok)
             // Entregar nada es un error silencioso (TQ-G5): sin boletos no hay botón, solo la razón y la salida.
-            !puedeEntregarse(orden) -> {
+            !porEntregar -> {
                 V4Insignia("Sin boletos asignados", V4Tono.Atencion)
                 Spacer(Modifier.height(8.dp))
                 Text("No hay nada que entregar. Avisa a tu supervisor o a soporte.", color = c.tx2, style = V4Letra.Body.copy(fontSize = 16.sp))
             }
-            else -> BotonGrande("Entregar boletos", onEntregar)
+            else -> {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .toggleable(value = revisada, enabled = !entregando, role = Role.Checkbox, onValueChange = onRevisada),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val forma = RoundedCornerShape(8.dp)
+                    Box(
+                        Modifier
+                            .size(30.dp)
+                            .clip(forma)
+                            .then(if (revisada) Modifier.background(c.ink) else Modifier.border(2.dp, c.tx2, forma)),
+                        contentAlignment = Alignment.Center,
+                    ) { if (revisada) V4Icono(V4Gl.Check, c.onInk, tam = 18.dp) }
+                    Spacer(Modifier.width(12.dp))
+                    Text("Revisé su identificación", color = c.tx, style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp))
+                }
+                error?.let { Text(it, color = c.bad, style = V4Letra.Strong, modifier = Modifier.padding(vertical = 6.dp)) }
+                Spacer(Modifier.height(8.dp))
+                val n = orden.boletos.size
+                BotonGrande(
+                    if (n == 1) "Entregar 1 boleto" else "Entregar $n boletos",
+                    onEntregar,
+                    habilitado = revisada,
+                    cargando = entregando && revisada,
+                    alto = AlturaBotonPrincipal,
+                )
+            }
         }
         // T4: reenviar sus boletos (cliente que perdió el correo, o los quiere en su WhatsApp). También las ya entregadas.
-        if (orden.boletos.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
+        if (!porEntregar && orden.boletos.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
             BotonContorno("Reenviar boletos", onEnviar, icono = Ph.Export, alto = 56.dp, relleno = true)
         }
     }
 }
 
-/**
- * «¿Entregar estos boletos?» (diseño v4, pantalla 67): una tarjeta con quién y qué boletos, el aviso ámbar de pedir identificación y,
- * en el pie fijo, «Sí, entregar» y «Cancelar» como texto. El doble toque lo frena el ViewModel (`entregando`): el botón queda
- * en «cargando» y «Cancelar» apagado mientras se registra.
- */
+/** La función y sus lugares. Si todos son de la misma fila, los asientos van en cuadros para cotejarlos de un vistazo. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HojaDeEntrega(vm: TaquillaViewModel, orden: PosOrden) {
-    val piel = LocalPiel.current
+private fun LoQueSeEntrega(orden: PosOrden) {
     val c = LocalV4.current
-    HojaInferior(
-        onCerrar = vm::cancelarEntrega,
-        pie = {
-            vm.errorEntrega?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(bottom = 8.dp)) }
-            BotonGrande(
-                "Sí, entregar",
-                onClick = vm::confirmarEntrega,
-                habilitado = puedeEntregarse(orden),
-                cargando = vm.entregando,
-                alto = AlturaBotonPrincipal,
-            )
-            Spacer(Modifier.height(4.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .tocable("Cancelar", habilitado = !vm.entregando, onClick = vm::cancelarEntrega),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("Cancelar", color = if (vm.entregando) c.tx3 else c.tx2, style = V4Letra.Strong.copy(fontSize = 17.sp))
-            }
-        },
-    ) {
-        Text("¿Entregar estos boletos?", color = c.tx, style = V4Letra.Section, modifier = Modifier.padding(vertical = 8.dp))
-        V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                V4Avatar(iniciales(orden.comprador), tam = 48.dp, anillo = c.info)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(orden.comprador, color = c.tx, style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Folio(orden.folio, Modifier.fillMaxWidth(), color = c.tx3, peso = FontWeight.Normal)
-                }
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(orden.funcion, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 15.sp))
-            Spacer(Modifier.height(8.dp))
-            V4Linea()
-            // Los boletos de una zona sin butacas van juntos («General · 2 boletos»); los de butaca, uno por línea con sus últimos cuatro.
-            lugaresDeEntrega(orden.boletos).forEach { lugar ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(c.info))
-                    Spacer(Modifier.width(10.dp))
-                    Text(lugar.texto, color = c.tx, style = V4Letra.Strong.copy(fontSize = 16.sp), modifier = Modifier.weight(1f))
-                    // El código técnico completo no le sirve a nadie en la ventanilla: los últimos cuatro bastan para distinguir.
-                    if (lugar.codigos.size == 1) {
-                        Text(codigoCorto(lugar.codigos[0]), color = c.tx3, style = V4Letra.Meta.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
-                    }
-                }
-            }
-            if (orden.boletos.isEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                Text("Esta orden no trae boletos.", color = c.warn, style = V4Letra.Body.copy(fontSize = 16.sp))
+    val juntos = asientosJuntos(orden.boletos.map { it.lugar })
+    Row(verticalAlignment = Alignment.Top) {
+        if (LocalDensity.current.fontScale < 1.3f) {
+            V4IconoModulo("boletos", tam = 48.dp)
+            Spacer(Modifier.width(12.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(orden.funcion, color = c.tx, style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            if (juntos != null) {
+                Text(juntos.first, color = c.tx2, style = V4Letra.Body.copy(fontSize = 16.sp))
+            } else {
+                lugaresDeEntrega(orden.boletos).forEach { Text(it.texto, color = c.tx2, style = V4Letra.Body.copy(fontSize = 16.sp)) }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(V4DimRadio))
-                .background(c.warnBg)
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    }
+    if (juntos != null) {
+        val forma = RoundedCornerShape(14.dp)
+        FlowRow(
+            Modifier.fillMaxWidth().padding(top = 12.dp).clearAndSetSemantics { contentDescription = "Asientos ${juntos.second.joinToString(", ")}" },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            V4Icono(V4GlEquipo.IdentificationCardBold, c.warn, tam = 28.dp)
-            Spacer(Modifier.width(12.dp))
-            Text(
-                "Pide una identificación o el correo con el que compró antes de entregar.",
-                color = c.tx,
-                style = V4Letra.Body.copy(fontSize = 16.sp),
-                modifier = Modifier.weight(1f),
-            )
+            juntos.second.forEach { asiento ->
+                Box(
+                    Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).clip(forma).background(V4Negro).border(1.dp, V4Oro.C300.copy(alpha = 0.5f), forma).padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(asiento, color = V4Oro.C200, style = V4Letra.FigS.copy(fontSize = 18.sp), maxLines = 1) }
+            }
         }
     }
 }
 
-private val V4DimRadio = 16.dp
+/** Las que esperan (o las ya entregadas), una por renglón; tocar una la sube a la tarjeta grande. */
+@Composable
+private fun FilasDeOrdenes(titulo: String, ordenes: List<PosOrden>, activas: Boolean, onElegir: (PosOrden) -> Unit) {
+    if (ordenes.isEmpty()) return
+    val c = LocalV4.current
+    Column(Modifier.padding(top = 8.dp)) {
+        Text(titulo, color = c.tx, style = V4Letra.Section, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp))
+        V4Tarjeta(Modifier.fillMaxWidth()) {
+            ordenes.forEachIndexed { i, orden ->
+                if (i > 0) V4Linea(Modifier.padding(start = 76.dp))
+                val n = orden.boletos.size
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 72.dp)
+                        .clickable(enabled = activas, role = Role.Button) { onElegir(orden) }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    V4Avatar(iniciales(orden.comprador), tam = 46.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(orden.comprador, color = c.tx, style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text("${if (n == 1) "1 boleto" else "$n boletos"}, ${orden.funcion}", color = c.tx2, style = V4Letra.Body.copy(fontSize = 16.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    V4Icono(V4Gl.CaretRight, c.tx2, tam = 18.dp)
+                }
+            }
+        }
+    }
+}
+
+private val LUGAR_CON_ASIENTO = Regex("^(.+)-([^-\\s]+)-([^-\\s]+)$")
+
+/**
+ * Los asientos cuando todos son de la misma fila: «Luneta, fila E» y 27, 28. Null si hay entrada general, filas mezcladas, un lugar
+ * que no trae sus tres partes o más de 8 boletos: entonces van en renglones.
+ */
+internal fun asientosJuntos(lugares: List<String>): Pair<String, List<String>>? {
+    if (lugares.isEmpty() || lugares.size > 8) return null
+    val partes = lugares.map { LUGAR_CON_ASIENTO.matchEntire(it.trim())?.destructured?.toList() ?: return null }
+    if (partes.any { (zona, fila, _) -> esFilaGeneral(zona, fila) }) return null
+    val (zona, fila) = partes.first()
+    if (partes.any { it[0] != zona || it[1] != fila }) return null
+    return "${zona.trim()}, fila $fila" to partes.map { it[2] }
+}
