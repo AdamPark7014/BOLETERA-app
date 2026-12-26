@@ -74,9 +74,10 @@ struct AdminHojaMarco<Contenido: View>: View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: Esp.m) {
                 VStack(alignment: .leading, spacing: 2) {
+                    // El mismo título grande de «Publicación»: todas las hojas del evento abren igual.
                     Text(titulo)
-                        .btRol(BtLetra.headline)
-                        .foregroundStyle(colores.text1)
+                        .v4(.titulo)
+                        .foregroundStyle(piel.v4.tx)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if let subtitulo, !subtitulo.isEmpty {
@@ -87,20 +88,12 @@ struct AdminHojaMarco<Contenido: View>: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Button {
+                V4BotonRedondo(glifo: "x", etiqueta: "Cerrar", peso: .negrita, lado: 48) {
                     if let alCerrar { alCerrar() } else { cerrar() }
-                } label: {
-                    IconoBT("ph_x", tam: 20)
-                        .foregroundStyle(colores.text2)
-                        .frame(width: BtTamano.tactilMinimo, height: BtTamano.tactilMinimo)
-                        .background(colores.surface3, in: Circle())
-                        .contentShape(Circle())
                 }
-                .buttonStyle(EstiloPresionado())
-                .accessibilityLabel("Cerrar")
             }
             .padding(.horizontal, Esp.margen)
-            .padding(.top, Esp.m)
+            .padding(.top, V4Espacio.s6)
             .padding(.bottom, Esp.s)
             ScrollView {
                 VStack(alignment: .leading, spacing: BtEspacio.grupo) {

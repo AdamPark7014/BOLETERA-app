@@ -72,7 +72,7 @@ enum AdminEvCrearReglas {
     /// Lo que se dice al pie cuando ya se intentó seguir o crear con faltas.
     static func avisoAlPie(_ cantidad: Int, paraCrear: Bool = true) -> String {
         let para: String = paraCrear ? " para crearlo." : " para seguir."
-        return titularDeFaltas(cantidad) + para + " Están marcadas en rojo."
+        return titularDeFaltas(cantidad) + para + (cantidad == 1 ? " Está marcada en rojo." : " Están marcadas en rojo.")
     }
 
     /// El mensaje de la falta de este campo (y de esta zona o función), solo cuando ya se intentó seguir.

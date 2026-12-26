@@ -170,7 +170,6 @@ object SalaLogica {
     const val SIN_RESUELTOS = "Todavía no hay conversaciones resueltas"
     const val SIN_CUENTAS = "Sin accesos todavía"
     const val SIN_CUENTAS_TEXTO = "Black Ticket crea las sucursales y los accesos de tu organización. Si falta alguno, escríbele desde Sala."
-    const val NO_PORTADO = "Gestionar una conversación, el resumen con IA, ver contraseñas y crear accesos en lote se hacen desde la web."
 
     fun etiquetaDeTema(t: String): String = when (t.uppercase()) {
         "AVANCE" -> "Avance"

@@ -126,11 +126,17 @@ enum PromotorRitmoLogica {
         return max(1, Int((Double(faltan) / promedio).rounded(.up)))
     }
 
-    /// «Si sigue este ritmo, lo que falta se vende en 12 días (el evento es mañana).»
+    /// La misma regla que `fraseDeRitmo` de Android: la proyección no pasa de la fecha del evento. Hoy: cuánto falta. Si no alcanza
+    /// antes del evento: cuántos quedarían sin vender. Si alcanza: en cuántos días se vende lo que falta.
     static func frase(faltan: Int, promedio: Double, empieza: String?, ahora: Date) -> String? {
         let dias = Formato.diasDeCalendarioHasta(empieza, ahora: ahora)
         if let dias, dias < 0 { return nil }
         guard let necesarios = diasParaVender(faltan: faltan, promedio: promedio) else { return nil }
+        if let dias, dias == 0 { return "El evento es hoy y todavía faltan \(Formato.boletos(faltan)) por vender." }
+        if let dias, necesarios > dias {
+            let sinVender = max(1, Int((Double(faltan) - promedio * Double(dias)).rounded()))
+            return "Si sigue este ritmo, para el evento (\(Formato.cuandoEmpieza(dias))) quedarán sin vender unos \(Formato.boletos(sinVender))."
+        }
         let tiempo = necesarios == 1 ? "1 día" : "\(Formato.entero(necesarios)) días"
         var texto = "Si sigue este ritmo, lo que falta se vende en \(tiempo)"
         if let dias { texto += " (el evento es \(Formato.cuandoEmpieza(dias)))" }

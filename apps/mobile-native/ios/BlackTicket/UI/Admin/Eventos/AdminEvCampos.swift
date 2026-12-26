@@ -34,7 +34,7 @@ struct AdminEvCajaDeCampo<Contenido: View>: View {
                 .background(colores.surface2, in: RoundedRectangle(cornerRadius: BtRadio.sm, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: BtRadio.sm, style: .continuous)
-                        .stroke(error == nil ? colores.controlLine : colores.danger, lineWidth: 1)
+                        .stroke(error == nil ? colores.line : colores.danger, lineWidth: 1)
                 )
                 .contentShape(RoundedRectangle(cornerRadius: BtRadio.sm, style: .continuous))
             }
@@ -367,7 +367,7 @@ struct AdminEvTextoLargo: View {
                 .background(colores.surface2, in: RoundedRectangle(cornerRadius: BtRadio.sm, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: BtRadio.sm, style: .continuous)
-                        .stroke(error == nil ? colores.controlLine : colores.danger, lineWidth: 1)
+                        .stroke(error == nil ? colores.line : colores.danger, lineWidth: 1)
                 )
                 .onChange(of: texto) { (_: String, nuevo: String) in
                     if let tope = maximoDeLetras, nuevo.count > tope { texto = String(nuevo.prefix(tope)) }

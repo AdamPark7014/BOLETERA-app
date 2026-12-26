@@ -279,14 +279,15 @@ extension BtColores {
         oscuro ? AnyShapeStyle(V4Paleta.noche.ink) : AnyShapeStyle(primaryFill)
     }
 
-    /// La letra sobre `rellenoPrincipal`: en Noche, el `onInk` de `V4Boton` (11,5:1 sobre el dorado plano); en Marfil, el oro claro de siempre.
+    /// La letra sobre `rellenoPrincipal`: en Noche, el `onInk` de `V4Boton` (11,5:1 sobre el dorado plano); en Marfil, el
+    /// champaña de `V4Boton` (el oro amarillo de antes no era el de los demás botones).
     var letraPrincipal: Color {
-        oscuro ? V4Paleta.noche.onInk : onPrimary
+        oscuro ? V4Paleta.noche.onInk : V4Paleta.marfil.onInk
     }
 }
 
 /// Estilo de pastilla de 52 pt: principal = dorado plano en Noche y negro de marca en Marfil (sin degradado ni brillo), secundario =
-/// contorno, tonal = superficie 4, destructivo = lavado rojo. Desactivado = contorno apagado con letra apagada (nunca un relleno gris
+/// tarjeta con una línea fina, tonal = superficie 4, destructivo = lavado rojo. Desactivado = contorno apagado con letra apagada (nunca un relleno gris
 /// que parezca roto).
 struct BtEstiloBoton: ButtonStyle {
     let tipo: BtBotonTipo
@@ -324,7 +325,7 @@ struct BtEstiloBoton: ButtonStyle {
         case .principal:
             return colores.rellenoPrincipal
         case .secundario:
-            return AnyShapeStyle(presionado ? colores.surface3 : Color.clear)
+            return AnyShapeStyle(presionado ? colores.surface3 : colores.surface2)
         case .tonal:
             return AnyShapeStyle(presionado ? colores.surface3 : colores.surface4)
         case .destructivo:
@@ -336,12 +337,12 @@ struct BtEstiloBoton: ButtonStyle {
         guard habilitado else { return colores.line }
         switch tipo {
         case .principal, .tonal, .destructivo: return Color.clear
-        case .secundario: return colores.controlLine
+        case .secundario: return colores.line
         }
     }
 
     private var contornoAncho: CGFloat {
-        (!habilitado || tipo == .secundario) ? 1.5 : 0
+        (!habilitado || tipo == .secundario) ? 1 : 0
     }
 
     /// Sin brillo dorado: los botones son planos (la sombra de los principales en Noche se quitó el 21-12-2026).

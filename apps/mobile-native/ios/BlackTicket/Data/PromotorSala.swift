@@ -234,7 +234,6 @@ enum SalaLogica {
     static let sinResueltosTexto = "Las que se cierren aparecen aquí."
     static let sinCuentas = "Sin accesos todavía"
     static let sinCuentasTexto = "Black Ticket crea las sucursales y los accesos de tu organización. Si falta alguno, escríbele desde Sala."
-    static let noPortado = "Gestionar una conversación, el resumen con IA, ver contraseñas y crear accesos en lote se hacen desde la web."
     static let sinRespuestas = "Esta conversación ya no admite respuestas."
 
     static func etiquetaDeTema(_ t: String) -> String {

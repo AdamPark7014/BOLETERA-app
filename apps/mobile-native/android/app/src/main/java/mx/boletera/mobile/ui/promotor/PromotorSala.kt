@@ -390,7 +390,6 @@ internal fun HojaAccesos(
                     )
                 }
             }
-            Texto(SalaLogica.NO_PORTADO, tam = 13.sp, color = piel.tintaSuave)
         }
     }
 

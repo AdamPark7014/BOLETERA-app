@@ -628,7 +628,9 @@ final class AdminPromotorRonda2VentasTests: XCTestCase {
     func testLaFraseDiceEnCuantosDiasSeVendeLoQueFalta() {
         let falta = PromotorRitmoLogica.frase(
             faltan: 10, promedio: 1.0, empieza: "2026-12-20T18:00:00.000Z", ahora: ahora)
-        XCTAssertEqual(falta, "Si sigue este ritmo, lo que falta se vende en 10 días (el evento es en 7 días).")
+        XCTAssertEqual(falta, "Si sigue este ritmo, para el evento (en 7 días) quedarán sin vender unos 3 boletos.")
+        let hoy = PromotorRitmoLogica.frase(faltan: 48, promedio: 1.7, empieza: "2026-12-13T23:00:00.000Z", ahora: ahora)
+        XCTAssertEqual(hoy, "El evento es hoy y todavía faltan 48 boletos por vender.")
         let unDia = PromotorRitmoLogica.frase(faltan: 1, promedio: 2, empieza: "2026-12-14T18:00:00.000Z", ahora: ahora)
         XCTAssertEqual(unDia, "Si sigue este ritmo, lo que falta se vende en 1 día (el evento es mañana).")
         let sinFecha = PromotorRitmoLogica.frase(faltan: 10, promedio: 1.0, empieza: nil, ahora: ahora)

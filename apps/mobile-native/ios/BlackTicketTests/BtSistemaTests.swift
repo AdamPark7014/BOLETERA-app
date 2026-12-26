@@ -107,7 +107,7 @@ final class BtSistemaTests: XCTestCase {
         XCTAssertEqual(relleno, 0xD8C3A3)
         XCTAssertEqual(letra, resuelto(V4Paleta.noche.onInk, oscuro: true))
         XCTAssertGreaterThanOrEqual(contrasteWcag(letra, relleno), 7.0)
-        // En Marfil la letra sigue siendo la de siempre.
-        XCTAssertEqual(resuelto(BtTemas.marfil.letraPrincipal, oscuro: false), resuelto(BtTemas.marfil.onPrimary, oscuro: false))
+        // En Marfil, el champaña de `V4Boton`.
+        XCTAssertEqual(resuelto(BtTemas.marfil.letraPrincipal, oscuro: false), resuelto(V4Paleta.marfil.onInk, oscuro: false))
     }
 }

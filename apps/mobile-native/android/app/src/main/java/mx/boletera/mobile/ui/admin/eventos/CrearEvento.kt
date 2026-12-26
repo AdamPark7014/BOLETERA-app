@@ -350,7 +350,7 @@ internal fun CrearEventoPantalla(
                             MensajeDeAccion(accionCrear)
                             if (mostrarFaltas && faltas.isNotEmpty()) {
                                 Text(
-                                    (if (faltas.size == 1) "Falta 1 cosa" else "Faltan ${faltas.size} cosas") + " para crearlo. Están marcadas en rojo.",
+                                    if (faltas.size == 1) "Falta 1 cosa para crearlo. Está marcada en rojo." else "Faltan ${faltas.size} cosas para crearlo. Están marcadas en rojo.",
                                     color = LocalV4.current.bad,
                                     style = V4Letra.LabelStrong,
                                 )

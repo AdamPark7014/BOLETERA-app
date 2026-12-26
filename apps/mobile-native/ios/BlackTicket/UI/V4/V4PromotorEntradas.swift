@@ -78,15 +78,12 @@ struct V4PromotorEntradasContenido: View {
         }
     }
 
-    private var notaAlPie: some View {
-        V4PromotorNota(texto: nota, tableta: tableta)
-    }
-
-    private var nota: String {
+    /// Solo mientras no entra nadie: con gente adentro las cifras se explican solas.
+    @ViewBuilder private var notaAlPie: some View {
         if totales.adentro == 0 {
-            return "Todavía no entra nadie. Verás aquí el conteo conforme escaneen los boletos en la puerta."
+            V4PromotorNota(
+                texto: "Todavía no entra nadie. Verás aquí el conteo conforme escaneen los boletos en la puerta.", tableta: tableta)
         }
-        return "Cuenta los boletos ya escaneados en la puerta. Se actualiza solo cada \(PromotorAjustes.segundosRefresco) segundos."
     }
 }
 

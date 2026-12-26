@@ -36,7 +36,7 @@ final class AdminEvCrearTextosTests: XCTestCase {
         XCTAssertEqual(AdminEvCrearReglas.titularDeFaltas(3), "Faltan 3 cosas")
         XCTAssertEqual(AdminEvCrearReglas.avisoAlPie(2), "Faltan 2 cosas para crearlo. Están marcadas en rojo.")
         XCTAssertEqual(
-            AdminEvCrearReglas.avisoAlPie(1, paraCrear: false), "Falta 1 cosa para seguir. Están marcadas en rojo.")
+            AdminEvCrearReglas.avisoAlPie(1, paraCrear: false), "Falta 1 cosa para seguir. Está marcada en rojo.")
     }
 
     func testLaNotaDelArteDependeDelCartel() {

@@ -130,10 +130,6 @@ struct PromotorSalaHoja: View {
         } else {
             GrupoBT(filas: visibles.map { (h: SalaHilo) -> DatosFila in fila(h) })
         }
-        Text(SalaLogica.noPortado)
-            .btRol(BtLetra.caption)
-            .foregroundStyle(piel.bt.text3)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func fila(_ h: SalaHilo) -> DatosFila {
@@ -337,10 +333,6 @@ struct PromotorAccesosHoja: View {
                 }
             }
         }
-        Text(SalaLogica.noPortado)
-            .btRol(BtLetra.caption)
-            .foregroundStyle(piel.bt.text3)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func fila(_ c: SalaCuenta) -> DatosFila {
