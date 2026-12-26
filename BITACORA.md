@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 25-12-2026, 18:20 (México) · claude-code (módulos por perfil) · Finanzas sin cifras de eventos; Android recorrido por perfil
+
+- **`a2c28d94`:** el Perfil de quien no ve Eventos (Finanzas) ya no enseña cifras de eventos, en Android y iPhone. El recorrido de Finanzas buscaba textos viejos; corregido.
+- **Verificado:** pruebas de Android en verde; iPhone compila y pasa sus pruebas (corrida 51867510300), sin verlo en pantalla; recorrido de Finanzas en Android en verde (51867507741) y capturas vistas: Hoy, Órdenes con Reembolsos, Reportes con Liquidaciones, Perfil. Con esto quedan vistos en Android administrador, gerente, Finanzas, promotor, taquilla, puerta y comprador. Las pantallas legales y la ficha del crédito de la foto no se han visto en teléfono.
+- **Comparación web/apps puesta al día:** https://claude.ai/artifact/STDUVcEQMcfyBBADr4SYzj.
+- **Adam (25-12, 18:04):** calificó la app con 4 de 10 y pidió pulirla a nivel premium. Lo visual lo lleva el hilo «Pulir la app a nivel premium», también las seis pantallas; no se programan hasta su sí.
+- **Pendiente de Adam:** las seis pantallas; si Finanzas ve Facturación y Comisiones e IVA; datos para los textos legales (razón social, domicilio, contacto, plazos de reembolso, registro PROFECO). Nada publicado.
+
 ## 25-12-2026, 17:40 (México) · claude-code (módulos por perfil) · Diseños de las seis pantallas que faltan en las apps (esperan el sí de Adam)
 
 - **Diseños:** recinto, varias fechas, cajas, comisiones e IVA, facturación y membresía, en teléfono y tableta, claro y oscuro: https://claude.ai/artifact/KUBQuWqXp3F5PErZ7ShY2y. Se redibujan con `C:\dev\datos\proyectos-claude\black-ticket\apps-paridad\hacer.cjs` (usa la letra, los íconos y los colores v4). Nada programado. Se preguntó a Adam si Finanzas ve Facturación y Comisiones e IVA.

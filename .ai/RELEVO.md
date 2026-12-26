@@ -1,4 +1,5 @@
 # RELEVO
+> 25-12 18:20 México · claude-code (módulos por perfil) · Perfil de Finanzas sin cifras de eventos (`a2c28d94`); Android visto con cada perfil, iPhone solo compilado. Las seis pantallas esperan el sí de Adam. Detalle en BITACORA.md.
 > 25-12 17:40 México · claude-code (módulos por perfil) · Diseños de las seis pantallas que faltan en las apps, esperan el sí de Adam: https://claude.ai/artifact/KUBQuWqXp3F5PErZ7ShY2y. «Hoy» de Android corregido (`dc56669b`). Detalle en BITACORA.md.
 > 25-12 17:36 México · claude-code (módulos por perfil) · Legales y créditos dentro de las apps (`1af874cf`), borrar cuenta con código en la web (`f370cd6c`), enlace de compra sin correo ni teléfono (`119d242e`). En main, sin publicar. Faltan iPhone 51864616840, capturas por perfil y diseños de lo que falta en las apps. Detalle en BITACORA.md.
 > 25-12 11:08 México · claude-code (precios) · `PRICE_BY_METHOD_ENABLED` apagado por omisión: main se puede publicar sin que cambie ningún cobro por forma de pago. Falta la línea de venta mixta en orders.service. Detalle en BITACORA.md.
