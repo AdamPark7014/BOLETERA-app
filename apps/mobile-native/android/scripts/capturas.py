@@ -2293,11 +2293,11 @@ def puerta(p: Pantalla) -> None:
         p.ocultar_teclado()
 
     with Paso(p, "en-vivo", rec):
-        pestana(p, "En vivo", ["Dentro ahora", "Han entrado", "Cargando el conteo"], t=30)
+        pestana(p, "En vivo", ["Han entrado", "Salieron", "Cargando el conteo"], t=30)
         time.sleep(2)
-        p.captura("en-vivo", ["Dentro ahora", "Han entrado", "Faltan por entrar"], t=20)
+        p.captura("en-vivo", ["Han entrado", "Faltan", "Salieron"], t=20)
         p.bajar(0.5)
-        p.captura("en-vivo-abajo", ["Por puerta", "Entradas por minuto", "Han salido"], t=10)
+        p.captura("en-vivo-abajo", ["Por puerta", "Entradas por minuto"], t=10)
 
     with Paso(p, "buscar", rec):
         pestana(p, "Buscar", ["Nombre, correo o código", "¿No trae el teléfono?"], t=25)

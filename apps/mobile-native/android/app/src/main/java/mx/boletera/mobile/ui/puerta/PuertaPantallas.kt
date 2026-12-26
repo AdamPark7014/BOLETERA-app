@@ -41,6 +41,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,9 +69,12 @@ import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4IconoModulo
 import mx.boletera.mobile.ui.v4.V4Insignia
 import mx.boletera.mobile.ui.v4.V4Letra
 import mx.boletera.mobile.ui.v4.V4Linea
+import mx.boletera.mobile.ui.v4.V4Negro
+import mx.boletera.mobile.ui.v4.V4Oro
 import mx.boletera.mobile.ui.v4.V4Tarjeta
 import mx.boletera.mobile.ui.v4.V4CampoDeBusqueda
 import mx.boletera.mobile.ui.v4.V4EstadoVacioCentrado
@@ -208,9 +213,8 @@ internal fun EnVivoScreen(vm: PuertaViewModel, enLinea: Boolean) {
 }
 
 /**
- * Conteo en vivo (diseño v4). Colores con significado y siempre los mismos: verde = dentro y entradas, azul = lo que falta por
- * entrar, ámbar = salidas. Las cifras llevan coma de millar (12,345) y van en la letra de título del sistema (Archivo ancha).
- * «Dentro ahora» es el protagonista: un anillo ancho con el aforo al centro y, debajo, cuántos han entrado de los esperados.
+ * Conteo en vivo. Las cifras llevan coma de millar (12,345) y van en la letra de título del sistema (Archivo ancha). El anillo
+ * champaña es el protagonista: cuántos han entrado de los esperados y, debajo, dentro, faltan y salieron.
  */
 @Composable
 private fun ConteoEnVivo(v: PuertaEnVivo, cifras: CifrasEnVivo, estadoDeEnvio: String, chip: ChipSenal?) {
@@ -241,14 +245,7 @@ private fun ConteoEnVivo(v: PuertaEnVivo, cifras: CifrasEnVivo, estadoDeEnvio: S
         }
         // «Tu puerta»: lo de la puerta que eligió esta persona, primero y sola (P1).
         cifras.miPuerta?.let { mia -> TarjetaMiPuerta(mia) }
-        TarjetaDentroAhora(cifras)
-        // Con letra grande las cifras se acotan: «12,345» no cabe en media pantalla a 200 %.
-        ConLetraAcotada {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DatoEnVivo("Faltan por entrar", miles(cifras.faltan), c.info, Modifier.weight(1f))
-                DatoEnVivo("Han salido", miles(cifras.salieron), c.warn, Modifier.weight(1f))
-            }
-        }
+        TarjetaDelAforo(cifras)
         TarjetaPorMinuto(v)
         if (cifras.filas.isNotEmpty()) TarjetaPorPuerta(cifras)
         // Aire al final: la barra flotante no debe tapar el último renglón al desplazar hasta abajo.
@@ -290,38 +287,58 @@ private fun TarjetaMiPuerta(mia: FilaDePuertaEnVivo) {
     }
 }
 
-/** El aforo ahora, grande, dentro de un anillo que se llena con lo que ya entró de lo esperado. */
+/** La tarjeta negra: el anillo champaña con cuántos han entrado de los esperados y las otras tres cifras debajo. */
 @Composable
-private fun TarjetaDentroAhora(cifras: CifrasEnVivo) {
-    val c = LocalV4.current
+private fun TarjetaDelAforo(cifras: CifrasEnVivo) {
     val letraGrande = LocalDensity.current.fontScale >= 1.3f
-    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(horizontal = 20.dp, vertical = 22.dp)) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Anillo(
-                cifras.avance,
-                c.ok,
-                c.bg2,
-                Modifier.size(if (letraGrande) 220.dp else 208.dp),
-                grosor = 18.dp,
+    val forma = RoundedCornerShape(V4Dim.RXl)
+    val suave = Color.White.copy(alpha = 0.74f)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(V4Negro, forma)
+            .border(1.dp, Color.White.copy(alpha = 0.10f), forma)
+            .padding(horizontal = 12.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Anillo(
+            cifras.avance,
+            V4Oro.C200,
+            Color.White.copy(alpha = 0.14f),
+            Modifier.size(if (letraGrande) 220.dp else 208.dp),
+            grosor = 18.dp,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(horizontal = 30.dp).clearAndSetSemantics {
+                    contentDescription = "Han entrado ${miles(cifras.entraron)} de ${miles(cifras.esperados)}"
+                },
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 30.dp)) {
-                    Text("Dentro ahora", color = c.tx2, style = V4Letra.Label.copy(fontSize = 16.sp), maxLines = 1)
-                    // La cifra grande se acota como las de abajo: «12,345» no debe cortarse con letra al 200 %.
-                    ConLetraAcotada {
-                        TextoQueSeEncoge(miles(cifras.dentro), V4Letra.FigXl.copy(fontSize = 64.sp, lineHeight = 68.sp), c.tx)
-                    }
+                // La cifra grande se acota como las de abajo: «12,345» no debe cortarse con letra al 200 %.
+                ConLetraAcotada {
+                    TextoQueSeEncoge(miles(cifras.entraron), V4Letra.FigXl.copy(fontSize = 58.sp, lineHeight = 62.sp), Color.White)
                 }
+                Text("de ${miles(cifras.esperados)}", color = suave, style = V4Letra.Body.copy(fontSize = 18.sp), maxLines = 1)
             }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                "Han entrado ${miles(cifras.entraron)} de ${miles(cifras.esperados)}",
-                color = c.tx,
-                style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp),
-                textAlign = TextAlign.Center,
-            )
-            // Lo de este teléfono que el servidor aún no cuenta ya va sumado arriba, y se dice (PU6-02 de iOS).
-            cifras.rotulo?.let { Text(it, color = c.tx2, style = V4Letra.Meta, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 2.dp)) }
         }
+        Spacer(Modifier.height(20.dp))
+        ConLetraAcotada {
+            Row(Modifier.fillMaxWidth()) {
+                CifraDelAforo("Dentro", cifras.dentro, suave, Modifier.weight(1f))
+                CifraDelAforo("Faltan", cifras.faltan, suave, Modifier.weight(1f))
+                CifraDelAforo("Salieron", cifras.salieron, suave, Modifier.weight(1f))
+            }
+        }
+        // Lo de este teléfono que el servidor aún no cuenta ya va sumado arriba, y se dice (PU6-02 de iOS).
+        cifras.rotulo?.let { Text(it, color = suave, style = V4Letra.Body, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp)) }
+    }
+}
+
+@Composable
+private fun CifraDelAforo(etiqueta: String, valor: Int, suave: Color, modifier: Modifier) {
+    Column(modifier.padding(horizontal = 4.dp).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+        TextoQueSeEncoge(miles(valor), V4Letra.FigL.copy(fontSize = 28.sp, lineHeight = 34.sp), Color.White)
+        Text(etiqueta, color = suave, style = V4Letra.Body.copy(fontSize = 16.sp), textAlign = TextAlign.Center, maxLines = 1)
     }
 }
 
@@ -351,7 +368,7 @@ private fun TarjetaPorMinuto(v: PuertaEnVivo) {
             if (hayActividad) {
                 Spacer(Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(miles(v.ultimosDiezMin), color = c.ok, style = V4Letra.FigM.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+                    Text(miles(v.ultimosDiezMin), color = c.tx, style = V4Letra.FigM.copy(fontFeatureSettings = "tnum"), maxLines = 1)
                     Text(if (v.ultimosDiezMin == 1) "entrada" else "entradas", color = c.tx2, style = V4Letra.Meta)
                 }
             }
@@ -367,7 +384,7 @@ private fun TarjetaPorMinuto(v: PuertaEnVivo) {
             )
         } else {
             Spacer(Modifier.height(12.dp))
-            BarrasPorMinuto(v.porMinuto, c.ok, c.line2, c.bg2)
+            BarrasPorMinuto(v.porMinuto, V4Oro.C400, c.line2, c.bg2)
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth()) {
                 Text("hace 10 min", color = c.tx3, style = V4Letra.Meta, modifier = Modifier.weight(1f))
@@ -380,30 +397,41 @@ private fun TarjetaPorMinuto(v: PuertaEnVivo) {
 @Composable
 private fun TarjetaPorPuerta(cifras: CifrasEnVivo) {
     val c = LocalV4.current
-    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
-        Text("Por puerta", color = c.tx, style = V4Letra.Section)
-        if (cifras.rebotesTotal > 0) {
-            Text(
-                "Puerta equivocada en toda la función: ${miles(cifras.rebotesTotal)}",
-                color = c.warn,
-                style = V4Letra.Strong,
-                modifier = Modifier.padding(top = 4.dp),
-            )
-        }
-        // Cada fila dice TODO con rótulo («Entraron 5 · Salieron 1 · Dentro 4»): antes un «4 dentro» suelto.
+    val letraGrande = LocalDensity.current.fontScale >= 1.3f
+    Text("Por puerta", color = c.tx, style = V4Letra.Section, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+    V4Tarjeta(Modifier.fillMaxWidth()) {
         cifras.filas.forEachIndexed { i, f ->
-            if (i > 0) V4Linea(Modifier.padding(top = 12.dp))
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(f.nombre, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (f.esMia) {
-                        Spacer(Modifier.width(8.dp))
-                        V4Insignia("Tu puerta", V4Tono.Ok)
-                    }
+            if (i > 0) V4Linea(Modifier.padding(start = 76.dp))
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!letraGrande) {
+                    V4IconoModulo("puerta", tam = 44.dp)
+                    Spacer(Modifier.width(16.dp))
                 }
-                Text(renglonDePuerta(f), color = c.tx2, style = V4Letra.Meta, maxLines = 3, modifier = Modifier.padding(top = 2.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(f.nombre, color = c.tx, style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (f.esMia) V4Insignia("Tu puerta", V4Tono.Ok)
+                    // «Dentro 4 · Salieron 1»: el renglón de siempre sin lo que ya dice la cifra grande.
+                    val partes = renglonDePuerta(f).split(" · ")
+                    Text((listOf(partes[2], partes[1]) + partes.drop(3)).joinToString(" · "), color = c.tx2, style = V4Letra.Body.copy(fontSize = 16.sp), maxLines = 3)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(miles(f.entraron), color = c.tx, style = V4Letra.FigM.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+                    Text(if (f.entraron == 1) "entró" else "entraron", color = c.tx2, style = V4Letra.Body.copy(fontSize = 16.sp), maxLines = 1)
+                }
             }
         }
+    }
+    if (cifras.rebotesTotal > 0) {
+        Text(
+            "Puerta equivocada en toda la función: ${miles(cifras.rebotesTotal)}",
+            color = c.warn,
+            style = V4Letra.Strong,
+            modifier = Modifier.padding(start = 4.dp),
+        )
     }
 }
 
@@ -619,9 +647,14 @@ private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, zona: String? =
     val c = LocalV4.current
     val pasan = g.quePasan(modo)
     V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
-        Text(g.titular ?: "Sin nombre", color = c.tx, style = V4Letra.Section.copy(fontSize = 20.sp, lineHeight = 26.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        g.correo?.let { Text(it, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) }
-        Text(g.resumen, color = c.tx, style = V4Letra.Strong, modifier = Modifier.padding(top = 4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            InicialesDePuerta(g.titular)
+            Column(Modifier.weight(1f)) {
+                Text(g.titular ?: "Sin nombre", color = c.tx, style = V4Letra.Section.copy(fontSize = 20.sp, lineHeight = 26.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                g.correo?.let { Text(it, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                Text(g.resumen, color = c.tx, style = V4Letra.Strong, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
         Spacer(Modifier.height(8.dp))
         g.boletos.forEach { b ->
             val colorEstado = colorDeBoletoBuscado(b.estado)
@@ -654,6 +687,18 @@ private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, zona: String? =
     }
 }
 
+/** Las iniciales de quien trae el boleto; con letra grande no van, para darle el ancho al nombre. */
+@Composable
+private fun InicialesDePuerta(nombre: String?) {
+    if (LocalDensity.current.fontScale >= 1.3f) return
+    val c = LocalV4.current
+    val letras = nombre.orEmpty().split(' ').mapNotNull { p -> p.firstOrNull { it.isLetterOrDigit() }?.uppercase() }.take(2).joinToString("")
+    Box(Modifier.size(46.dp).background(c.bg2, androidx.compose.foundation.shape.CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+        Text(letras.ifEmpty { "?" }, color = c.tx, style = V4Letra.LabelStrong.copy(fontSize = 16.sp), maxLines = 1)
+    }
+    Spacer(Modifier.width(14.dp))
+}
+
 @Composable
 private fun TarjetaDeBoleto(
     b: PuertaBoletoBuscado,
@@ -668,6 +713,7 @@ private fun TarjetaDeBoleto(
     val puede = b.puedePasar(modo)
     V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            InicialesDePuerta(b.titular)
             Column(Modifier.weight(1f)) {
                 Text(b.titular ?: "Sin nombre", color = c.tx, style = V4Letra.Section.copy(fontSize = 20.sp, lineHeight = 26.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 b.correo?.let { Text(it, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis) }

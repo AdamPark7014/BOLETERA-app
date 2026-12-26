@@ -208,7 +208,7 @@ struct CampoBusquedaPuerta: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(ColoresPuerta.buscar)
+                .foregroundStyle(piel.v4.tx2)
                 .accessibilityHidden(true)
             TextField("", text: texto, prompt: Text(marcador).foregroundStyle(colorDelMarcador))
                 .focused($enfocado)
@@ -240,7 +240,7 @@ struct CampoBusquedaPuerta: View {
         .background(piel.superficie, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(enfocado ? ColoresPuerta.buscar : piel.borde, lineWidth: enfocado ? 2 : 1)
+                .stroke(enfocado ? piel.v4.goldText : piel.borde, lineWidth: enfocado ? 2 : 1)
         )
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
@@ -271,10 +271,11 @@ struct FilaBoletoPuerta: View {
     var body: some View {
         let c: V4Colores = piel.v4
         return Button(action: alTocar) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 14) {
+                if !letraGrande { V4PuertaIniciales(nombre: boleto.titular ?? "") }
+                VStack(alignment: .leading, spacing: 3) {
                     // Primero quién es y cómo está (el estado queda al lado del nombre; con letra grande, debajo), luego dónde se sienta
-                    // en UN renglón, lo que ya hizo en la puerta, el correo y, al final y chico, el código.
+                    // en UN renglón, lo que ya hizo en la puerta y el correo. El código va en la hoja.
                     HStack(alignment: .top, spacing: 10) {
                         Text(boleto.titular ?? "Sin nombre en el boleto")
                             .font(V4Taq.nombre(20))
@@ -306,18 +307,8 @@ struct FilaBoletoPuerta: View {
                     if let correo = boleto.correo {
                         CorreoSinCortarPuerta(correo: correo)
                     }
-                    Text(boleto.codigo)
-                        .font(Tipografia.codigo(CodigoDeBoletoPuerta.puntos(escalaDeLetra: Adaptable.escalaDeLetra(tamanoDeLetra)) * 0.8))
-                        .foregroundStyle(c.tx3)
-                        .lineLimit(letraGrande ? 3 : 1)
-                        .minimumScaleFactor(letraGrande ? 1 : 0.6)
-                        .multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(c.tx3)
-                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
@@ -333,6 +324,22 @@ struct FilaBoletoPuerta: View {
         .accessibilityLabel(etiquetaDeVoz)
         .accessibilityHint("Toca para ver los datos y dejar pasar")
         .accessibilityIdentifier("puerta.buscar.resultado.\(boleto.codigo)")
+    }
+}
+
+/// Las iniciales de quien trae el boleto, en su círculo. No crecen con la letra del sistema: son un dibujo.
+struct V4PuertaIniciales: View {
+    @Environment(\.piel) private var piel
+    let nombre: String
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        Text(V4TaqIniciales.de(nombre))
+            .font(Font.custom(V4Fuente.anchoBold, fixedSize: 16))
+            .foregroundStyle(c.tx)
+            .frame(width: 46, height: 46)
+            .background(Circle().fill(c.bg2))
+            .accessibilityHidden(true)
     }
 }
 
