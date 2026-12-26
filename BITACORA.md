@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 21:56 UTC · claude-code (diseño) · Tienda y panel en teléfono, y devoluciones de reventa, abonos y membresías
+
+- **Adam (26-12):** «Sí, continúa perfeccionando y mejorando todo, por favor.»
+- **`a4f1aaa7`, `defea0a2`, `38f79eb5`:** tienda con un solo encabezado y títulos iguales; panel con un solo marco en todas las pantallas; plano con ESCENARIO dentro de su figura. Tienda y panel nuevos siguen apagados.
+- **`5b0720a7`:** «Por reembolsar» enseña lo cobrado sin entregar de reventa, abonos y membresías, con «Ya lo devolví» y la referencia del banco (no mueve dinero); la campana lleva ahí. El plano 3D escribe «$558» en vez de «$558.00» y «En venta» sale en verde.
+- **Pruebas:** tipos y 233 pruebas del panel en verde.
+- **Pendiente:** ver la lista en pantalla, permisos del panel para Finanzas (van después del servidor), capturas nuevas y calificación. Nada desplegado.
+- **Paridad:** API ya estaba; web hecho; en Android e iOS la lista de devoluciones de reventa, abonos y membresías queda por revisar.
+
 ## 26-12-2026 21:55 UTC · claude-code (respaldo) · Black Ticket entra a la copia nocturna, con una sola copia
 
 - **Adam (26-12):** «Haces la copia de seguridad y la anterior se elimina».
