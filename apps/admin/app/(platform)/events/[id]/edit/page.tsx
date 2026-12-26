@@ -141,6 +141,10 @@ function hubToForm(hub: EventHub): FormState {
       : '',
     minAge: typeof policies.minAge === 'number' ? String(policies.minAge) : '',
     ticketFromAge: typeof policies.ticketFromAge === 'number' ? String(policies.ticketFromAge) : '',
+    refundTerms:
+      meta && typeof (meta as Record<string, unknown>).cancellationPolicy === 'string'
+        ? String((meta as Record<string, unknown>).cancellationPolicy)
+        : '',
     capacityExplanation: explanation,
   };
 }
@@ -437,6 +441,7 @@ function EditBody() {
               : null,
             minAge: form.minAge.trim() === '' ? null : Number(form.minAge),
             ticketFromAge: form.ticketFromAge.trim() === '' ? null : Number(form.ticketFromAge),
+            refundTerms: form.refundTerms.trim() || null,
           },
         };
       }
@@ -979,6 +984,20 @@ function EditBody() {
                 zona={zonaForm}
                 value={form.refundDeadline}
                 onChange={(e) => setField('refundDeadline', e.target.value)}
+              />
+              <CampoArea
+                id="edit-refundTerms"
+                etiqueta="Condiciones de reembolso"
+                rows={4}
+                maxLength={1500}
+                placeholder={
+                  form.refundable
+                    ? 'Ej. Devolvemos el boleto hasta 48 horas antes de la función, sin el cargo por servicio.'
+                    : 'Ej. No hay reembolsos, salvo que el evento se cancele o cambie de fecha.'
+                }
+                value={form.refundTerms}
+                onChange={(e) => setField('refundTerms', e.target.value)}
+                error={fieldErrors.refundTerms}
               />
             </Tarjeta>
             <Tarjeta

@@ -308,8 +308,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         input.refund.refundable
           ? 'Permites reembolsos, pero faltan sus condiciones por escrito.'
           : 'Falta escribir que el evento no da reembolsos y en qué casos sí.',
-        // El panel todavía no tiene dónde escribirlas: decir otra cosa mandaría a buscar un campo que no existe.
-        'Revisa en Editar evento, pestaña Políticas, si hay reembolso y hasta cuándo. El texto lo agrega Black Ticket: pídeselo a tu contacto.'
+        'Escríbelas en Editar evento, pestaña Políticas, en «Condiciones de reembolso».'
       )
     );
   } else {

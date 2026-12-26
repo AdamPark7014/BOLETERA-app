@@ -1111,6 +1111,7 @@ export class EventManagementService {
         transferDeadline?: string | null;
         minAge?: number | string | null;
         ticketFromAge?: number | string | null;
+        refundTerms?: string | null;
       };
       capacityExplanation?: string | null;
     }
@@ -1247,7 +1248,7 @@ export class EventManagementService {
         meta.eventPolicies && typeof meta.eventPolicies === 'object'
           ? (meta.eventPolicies as Record<string, unknown>)
           : {};
-      const { minAge: rawMinAge, ticketFromAge: rawFromAge, ...rest } = patch.policies;
+      const { minAge: rawMinAge, ticketFromAge: rawFromAge, refundTerms, ...rest } = patch.policies;
       const next: Record<string, unknown> = { ...prev, ...rest };
       // Las edades se muestran tal cual al comprador: solo enteros de 0 a 99.
       const minAge = readAgeInput(rawMinAge, 'La edad mínima');
@@ -1255,6 +1256,19 @@ export class EventManagementService {
       if (minAge !== undefined) next.minAge = minAge;
       if (ticketFromAge !== undefined) next.ticketFromAge = ticketFromAge;
       meta.eventPolicies = next;
+      // Se guarda donde ya lo busca el aviso de publicar (`hasDocumentedRefundTerms`).
+      if (refundTerms !== undefined) {
+        const text = typeof refundTerms === 'string' ? refundTerms.trim() : '';
+        if (text === '') {
+          delete meta.cancellationPolicy;
+        } else if (text.length < 20 || text.length > 1500) {
+          throw new BadRequestException(
+            'Las condiciones de reembolso van de 20 a 1,500 caracteres.'
+          );
+        } else {
+          meta.cancellationPolicy = text;
+        }
+      }
     }
     if (patch.capacityExplanation !== undefined) {
       const text =

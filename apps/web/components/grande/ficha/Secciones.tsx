@@ -23,6 +23,7 @@ export type DatosFicha = {
   edad?: string | null;
   edadMinima?: number | null;
   reembolsable: boolean;
+  condicionesReembolso?: string | null;
   transferible: boolean;
   reventa: boolean;
   taquilla?: string | null;
@@ -107,6 +108,7 @@ export function DespuesDelRecinto({ datos, ficha }: { datos: DatosFicha; ficha: 
         edadMinima={datos.edadMinima}
         resumenEdad={datos.edad}
         reembolsable={datos.reembolsable}
+        condicionesReembolso={datos.condicionesReembolso}
         transferible={datos.transferible}
         reventa={datos.reventa}
       />

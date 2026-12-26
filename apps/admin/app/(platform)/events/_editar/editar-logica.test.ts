@@ -31,6 +31,7 @@ const BASE: FormState = {
   transferDeadline: '',
   minAge: '',
   ticketFromAge: '',
+  refundTerms: '',
   capacityExplanation: '',
 };
 
@@ -141,10 +142,15 @@ test('horarios: inicio obligatorio y la venta cierra entre su apertura y el inic
 test('políticas: tope de reventa y edades', () => {
   const errores = validarSeccion(
     'policies',
-    { ...BASE, resaleMaxPercent: '9', minAge: '120', ticketFromAge: '-1' },
+    { ...BASE, resaleMaxPercent: '9', minAge: '120', ticketFromAge: '-1', refundTerms: 'no' },
     aInstante
   );
-  assert.deepEqual(Object.keys(errores).sort(), ['minAge', 'resaleMaxPercent', 'ticketFromAge']);
+  assert.deepEqual(Object.keys(errores).sort(), [
+    'minAge',
+    'refundTerms',
+    'resaleMaxPercent',
+    'ticketFromAge',
+  ]);
   assert.deepEqual(
     validarSeccion(
       'policies',

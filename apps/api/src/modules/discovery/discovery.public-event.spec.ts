@@ -334,6 +334,10 @@ describe('políticas y edades', () => {
       publicEventPolicies({ eventPolicies: { minAge: 150, ticketFromAge: -1 } })
     ).toMatchObject({ minAge: null, ticketFromAge: null });
     expect(publicEventPolicies(null).minAge).toBeNull();
+    expect(publicEventPolicies(null).refundTerms).toBeNull();
+    expect(publicEventPolicies({ cancellationPolicy: ' Hasta 48 h antes. ' }).refundTerms).toBe(
+      'Hasta 48 h antes.'
+    );
   });
 
   it('valida la edad que llega del admin', () => {

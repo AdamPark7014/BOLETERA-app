@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { EventCategory, EventStatus, SalePhaseStatus } from '@prisma/client';
+import { hasDocumentedRefundTerms } from './event-publish-validation';
 import { EventManagementService } from './event-management.service';
 
 function makePrisma() {
@@ -226,6 +227,24 @@ describe('EventManagementService.updateEvent / duplicateEvent', () => {
     expect(data.title).toBe('Concierto remix');
     expect(data.allowResale).toBe(false);
     expect(data.metadata.eventPolicies.resaleMaxPercent).toBe(1.2);
+  });
+
+  it('updateEvent guarda, valida y quita las condiciones de reembolso', async () => {
+    const { prisma } = makePrisma();
+    const service = new EventManagementService(prisma as never, {} as never, {} as never);
+    const guardado = (i: number) =>
+      prisma.event.update.mock.calls[i][0].data.metadata as Record<string, unknown>;
+    const texto = 'Se devuelve el boleto hasta 48 horas antes de la función.';
+    await service.updateEvent('org1', 'ev1', { policies: { refundTerms: `  ${texto} ` } });
+    expect(guardado(0).cancellationPolicy).toBe(texto);
+    expect(guardado(0).eventPolicies).not.toHaveProperty('refundTerms');
+    expect(hasDocumentedRefundTerms(guardado(0))).toBe(true);
+
+    await service.updateEvent('org1', 'ev1', { policies: { refundTerms: '' } });
+    expect(guardado(1)).not.toHaveProperty('cancellationPolicy');
+    await expect(
+      service.updateEvent('org1', 'ev1', { policies: { refundTerms: 'corto' } })
+    ).rejects.toThrow('20 a 1,500');
   });
 
   it('updateEvent guarda las edades validadas y permite quitarlas', async () => {

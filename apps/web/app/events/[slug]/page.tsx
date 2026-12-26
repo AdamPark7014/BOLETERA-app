@@ -55,7 +55,11 @@ type EventDetail = {
   nonTransferable?: boolean;
   holdExpiration?: number;
   /** Políticas públicas; `ageSummary` llega redactado por el API. */
-  policies?: { minAge?: number | null; ageSummary?: string | null } | null;
+  policies?: {
+    minAge?: number | null;
+    ageSummary?: string | null;
+    refundTerms?: string | null;
+  } | null;
   /** Dígitos para wa.me; `null` = sin botón de WhatsApp. */
   supportWhatsapp?: string | null;
   /** Arte del evento (siete recortes y su punto focal); `null` o ausente en eventos sin arte generado. */
@@ -243,6 +247,7 @@ export default async function EventPage({
           mapData={event.seatMap?.snapshotData}
           ageSummary={event.policies?.ageSummary ?? null}
           eventMinAge={event.policies?.minAge ?? null}
+          refundTerms={event.policies?.refundTerms ?? null}
           supportWhatsapp={event.supportWhatsapp ?? null}
           boxOfficeHours={event.venue?.boxOfficeHours ?? null}
           artists={event.artists ?? []}

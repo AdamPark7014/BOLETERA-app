@@ -20,6 +20,8 @@ export type PublicEventPolicies = {
   refundDeadline: string | null;
   transferDeadline: string | null;
   resaleDeadline: string | null;
+  /** Condiciones de reembolso escritas por el organizador. */
+  refundTerms: string | null;
 };
 
 const MAX_AGE = 99;
@@ -53,6 +55,7 @@ export function publicEventPolicies(metadata: unknown): PublicEventPolicies {
     refundDeadline: textOrNull(raw.refundDeadline),
     transferDeadline: textOrNull(raw.transferDeadline),
     resaleDeadline: textOrNull(raw.resaleDeadline),
+    refundTerms: textOrNull(meta.cancellationPolicy),
   };
 }
 

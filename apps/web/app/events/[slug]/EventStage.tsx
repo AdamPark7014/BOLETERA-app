@@ -47,6 +47,7 @@ export function EventStage({
   focusZone,
   mapData,
   ageSummary,
+  refundTerms,
   eventMinAge,
   supportWhatsapp,
   boxOfficeHours,
@@ -90,6 +91,8 @@ export function EventStage({
   /** Frase de edad que arma el API («Solo mayores de 18 años.»). */
   ageSummary?: string | null;
   eventMinAge?: number | null;
+  /** Condiciones de reembolso del organizador, si las escribió. */
+  refundTerms?: string | null;
   /** Dígitos para wa.me; sin número no hay botón. */
   supportWhatsapp?: string | null;
   boxOfficeHours?: string | null;
@@ -239,6 +242,7 @@ export function EventStage({
       currency={currency}
       mapData={mapData}
       ageSummary={ageSummary}
+      refundTerms={refundTerms}
       eventMinAge={eventMinAge}
       supportWhatsapp={supportWhatsapp}
       boxOfficeHours={boxOfficeHours}

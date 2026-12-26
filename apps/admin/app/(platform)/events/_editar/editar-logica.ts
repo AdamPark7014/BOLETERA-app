@@ -24,6 +24,8 @@ export type FormState = {
   minAge: string;
   /** Edad desde la que se paga boleto; vacío = no se publica. */
   ticketFromAge: string;
+  /** Condiciones de reembolso que lee el comprador. */
+  refundTerms: string;
   capacityExplanation: string;
 };
 
@@ -53,6 +55,7 @@ export const CAMPOS_POR_SECCION: Record<SeccionGuardable, readonly (keyof FormSt
     'transferDeadline',
     'minAge',
     'ticketFromAge',
+    'refundTerms',
   ],
 };
 
@@ -138,6 +141,10 @@ export function validarSeccion(
     }
   }
   if (seccion === 'policies') {
+    const condiciones = form.refundTerms.trim().length;
+    if (condiciones && condiciones < 20) {
+      errors.refundTerms = 'Escribe al menos 20 caracteres o deja el campo vacío.';
+    }
     if (form.resaleMaxPercent !== '') {
       const pct = Number(form.resaleMaxPercent);
       if (!Number.isFinite(pct) || pct <= 0 || pct > 5) {

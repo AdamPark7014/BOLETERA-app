@@ -161,6 +161,7 @@ export type EventFichaProps = {
   mapData: unknown;
   ageSummary?: string | null;
   eventMinAge?: number | null;
+  refundTerms?: string | null;
   supportWhatsapp?: string | null;
   boxOfficeHours?: string | null;
   artists?: ArtistaFicha[];
@@ -370,6 +371,7 @@ export function EventFicha(p: EventFichaProps) {
     edad: ageSummary,
     edadMinima: eventMinAge,
     reembolsable: p.refundable !== false,
+    condicionesReembolso: p.refundTerms ?? null,
     transferible: !(p.nonTransferable || p.transferAllowed === false),
     reventa: p.allowResale !== false,
     taquilla: boxOfficeHours,
@@ -1060,9 +1062,10 @@ export function EventFicha(p: EventFichaProps) {
                   <li>
                     <IconoModulo id="compras" tam={52} />
                     <span>
-                      {p.refundable === false
-                        ? 'No reembolsable salvo cancelación del organizador.'
-                        : 'Reembolsable según la política publicada.'}{' '}
+                      {p.refundTerms ||
+                        (p.refundable === false
+                          ? 'No reembolsable salvo cancelación del organizador.'
+                          : 'Reembolsable según la política publicada.')}{' '}
                       <Link href="/terminos#reembolsos">Ver detalle</Link>
                     </span>
                   </li>

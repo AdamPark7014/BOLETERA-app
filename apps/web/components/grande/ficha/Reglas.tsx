@@ -8,12 +8,15 @@ export function Reglas({
   edadMinima,
   resumenEdad,
   reembolsable,
+  condicionesReembolso,
   transferible,
   reventa,
 }: {
   edadMinima?: number | null;
   resumenEdad?: string | null;
   reembolsable: boolean;
+  /** Lo que escribió el organizador; sin texto, la frase general. */
+  condicionesReembolso?: string | null;
   transferible: boolean;
   reventa: boolean;
 }) {
@@ -31,9 +34,10 @@ export function Reglas({
           <li>
             <IconoModulo id="compras" tam={48} />
             <span>
-              {reembolsable
-                ? 'Reembolsable según la política publicada.'
-                : 'No reembolsable salvo cancelación del organizador.'}{' '}
+              {condicionesReembolso ||
+                (reembolsable
+                  ? 'Reembolsable según la política publicada.'
+                  : 'No reembolsable salvo cancelación del organizador.')}{' '}
               <Link href="/terminos#reembolsos">Ver detalle</Link>
             </span>
           </li>

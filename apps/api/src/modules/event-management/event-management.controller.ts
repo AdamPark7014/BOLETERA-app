@@ -426,6 +426,8 @@ export class EventManagementController {
         minAge?: number | string | null;
         /** Edad desde la que se paga boleto (0–99); vacío = no publicar. */
         ticketFromAge?: number | string | null;
+        /** Condiciones de reembolso que lee el comprador; vacío las quita. */
+        refundTerms?: string | null;
       };
       capacityExplanation?: string | null;
     }
