@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -6,6 +6,8 @@ import { TenantService } from '../tenant/tenant.service';
 import { pickTenantHost } from '../tenant/tenant-host';
 import { SmartSearchService } from './smart-search.service';
 import { clientIp } from '../../common/client-ip';
+import { CurrentUser } from '../auth/current-user.decorator';
+import { OptionalJwtAuthGuard } from '../auth/optional-jwt-auth.guard';
 
 @ApiTags('SmartSearch')
 @Controller('smart-search')
@@ -53,17 +55,20 @@ export class SmartSearchController {
     });
   }
 
+  /** La persona sale solo de la sesión: un `userId` en el cuerpo se ignora (dejaría ver gustos ajenos). */
   @Post('recommend')
+  @UseGuards(OptionalJwtAuthGuard)
   async recommend(
     @Headers() headers: Record<string, string>,
     @Body()
-    body: { viewedEventIds?: string[]; limit?: number; userId?: string }
+    body: { viewedEventIds?: string[]; limit?: number },
+    @CurrentUser() user?: { sub?: string }
   ) {
     const org = await this.tenant.resolveByHost(pickTenantHost(headers));
     if (!org) return { items: [], reason: 'cartelera' };
     return this.smart.recommend({
       orgId: org.id,
-      userId: body?.userId,
+      userId: user?.sub,
       viewedEventIds: body?.viewedEventIds,
       limit: body?.limit,
     });
