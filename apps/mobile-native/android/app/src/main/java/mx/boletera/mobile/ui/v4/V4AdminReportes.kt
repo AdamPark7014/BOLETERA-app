@@ -361,8 +361,8 @@ private fun ResumenDeVentasV4(r: ReporteDeVentas, periodo: PeriodoReporte, dias:
             val ordenes = r.kpi("ordersCompleted")
             val celdas = listOf(
                 Triple("Boletos", FormatoEquipo.entero((boletos?.valor ?: 0.0).toInt()), boletos?.let { v4NotaDeCambio(it) }),
-                Triple("Órdenes", FormatoEquipo.entero((ordenes?.valor ?: 0.0).toInt()), ordenes?.let { v4NotaDeCambio(it) }),
-                Triple("Promedio por orden", v4Pesos(r.kpi("averageTicketPrice")?.valor ?: 0.0), null),
+                Triple("Ventas", FormatoEquipo.entero((ordenes?.valor ?: 0.0).toInt()), ordenes?.let { v4NotaDeCambio(it) }),
+                Triple("Promedio por venta", v4Pesos(r.kpi("averageTicketPrice")?.valor ?: 0.0), null),
                 Triple("Ventas netas", v4Pesos(r.kpi("netRevenue")?.valor ?: 0.0), null),
             )
             V4Linea()
@@ -438,7 +438,7 @@ private fun PorCanalV4(r: ReporteDeVentas) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(FormatoEquipo.entero(ordenes), color = c.tx, style = V4Letra.FigM, maxLines = 1)
-                Text("órdenes", color = c.tx3, style = V4Letra.Meta, maxLines = 1)
+                Text("ventas", color = c.tx3, style = V4Letra.Meta, maxLines = 1)
             }
         }
     }
@@ -616,8 +616,8 @@ private fun MetaYEmbudoV4(
                         visitas = emb.visitas,
                         etapas = listOf(
                             Triple("Con boletos apartados", emb.apartados, v4PorcentajeDe(emb.apartados, emb.visitas)?.let { "$it de las visitas" }),
-                            Triple("Órdenes iniciadas", emb.ordenes, v4PorcentajeDe(emb.ordenes, emb.apartados)?.let { "$it de los apartados" }),
-                            Triple("Órdenes pagadas", emb.pagadas, v4PorcentajeDe(emb.pagadas, emb.ordenes)?.let { "$it de las órdenes" }),
+                            Triple("Ventas iniciadas", emb.ordenes, v4PorcentajeDe(emb.ordenes, emb.apartados)?.let { "$it de los apartados" }),
+                            Triple("Ventas pagadas", emb.pagadas, v4PorcentajeDe(emb.pagadas, emb.ordenes)?.let { "$it de las iniciadas" }),
                         ),
                     )
                 }
@@ -754,7 +754,7 @@ private fun CuponesV4(fallo: Boolean, cupones: List<CuponDeReporte>) {
                 Text(v4Pesos(cu.ingresos), color = c.tx, style = V4Letra.CifraTexto, maxLines = 1)
             }
             val partes = buildList {
-                add(cuantos(cu.ordenes, "orden", "órdenes"))
+                add(cuantos(cu.ordenes, "venta", "ventas"))
                 if (cu.descuento > 0.0) add("descuento ${v4Pesos(cu.descuento)}")
                 add(if (cu.limite != null) "${cu.usos} de ${cu.limite} usos" else cuantos(cu.usos, "uso", "usos"))
             }

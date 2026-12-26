@@ -484,11 +484,11 @@ struct V4AdminVentasContenido: View {
             HStack(alignment: .top, spacing: 0) {
                 celda("Boletos", Formato.entero(Int(r.boletos.valor)), nota: notaDeCambio(r.boletos.deltaPorcentaje))
                 Rectangle().fill(c.line).frame(width: 1)
-                celda("Órdenes", Formato.entero(Int(r.ordenes.valor)), nota: notaDeCambio(r.ordenes.deltaPorcentaje), margen: true)
+                celda("Ventas", Formato.entero(Int(r.ordenes.valor)), nota: notaDeCambio(r.ordenes.deltaPorcentaje), margen: true)
             }
             Rectangle().fill(c.line).frame(height: 1)
             HStack(alignment: .top, spacing: 0) {
-                celda("Promedio por orden", promedio)
+                celda("Promedio por venta", promedio)
                 Rectangle().fill(c.line).frame(width: 1)
                 celda("Ventas netas", netas, margen: true)
             }
@@ -811,7 +811,7 @@ struct V4AdminVentasContenido: View {
 
     private func detalleDeCupon(_ cupon: NegCupon) -> String {
         var partes: [String] = []
-        partes.append("\(cupon.ordenes) \(cupon.ordenes == 1 ? "orden" : "órdenes")")
+        partes.append("\(cupon.ordenes) \(cupon.ordenes == 1 ? "venta" : "ventas")")
         if cupon.descuento > 0 { partes.append("descuento \(Formato.pesos(cupon.descuento))") }
         if let limite = cupon.limite {
             partes.append("\(cupon.usos) de \(limite) usos")
@@ -1008,7 +1008,7 @@ struct V4AdminDonaDeCanales: View {
                     .foregroundStyle(c.tx)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                Text(ordenes == 1 ? "orden" : "órdenes")
+                Text(ordenes == 1 ? "venta" : "ventas")
                     .font(V4Rol.meta.font)
                     .foregroundStyle(c.tx2)
             }
@@ -1130,11 +1130,11 @@ struct V4AdminEmbudo: View {
                 id: "apartados", titulo: "Apartados", valor: embudo.apartados,
                 texto: V4AdminReportesLogica.textoDeConversion(embudo.apartados, de: embudo.visitas, "de las visitas"), tono: 1),
             Escalon(
-                id: "ordenes", titulo: "Órdenes", valor: embudo.ordenes,
+                id: "ordenes", titulo: "Ventas iniciadas", valor: embudo.ordenes,
                 texto: V4AdminReportesLogica.textoDeConversion(embudo.ordenes, de: embudo.apartados, "de los apartados"), tono: 0.82),
             Escalon(
                 id: "pagadas", titulo: "Pagadas", valor: embudo.pagadas,
-                texto: V4AdminReportesLogica.textoDeConversion(embudo.pagadas, de: embudo.ordenes, "de las órdenes"), tono: 0.66),
+                texto: V4AdminReportesLogica.textoDeConversion(embudo.pagadas, de: embudo.ordenes, "de las iniciadas"), tono: 0.66),
         ]
     }
 

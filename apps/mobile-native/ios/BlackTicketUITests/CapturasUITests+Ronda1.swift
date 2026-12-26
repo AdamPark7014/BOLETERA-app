@@ -250,7 +250,7 @@ extension CapturasUITests {
             return
         }
         let marcas: [XCUIElement] = [
-            porEtiqueta("Ventas brutas"), porEtiqueta("Boleto promedio"), porEtiqueta("Promedio por orden"), porEtiqueta("Todavía no hay ventas"), botonPorEtiqueta("7 días")
+            porEtiqueta("Ventas brutas"), porEtiqueta("Boleto promedio"), porEtiqueta("Promedio por venta"), porEtiqueta("Todavía no hay ventas"), botonPorEtiqueta("7 días")
         ]
         guard buscar(marcas, timeout: 30) != nil else {
             omitir("reportes: la pantalla no mostró ni cifras ni el aviso de vacío")

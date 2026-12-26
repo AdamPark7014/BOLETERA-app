@@ -395,8 +395,6 @@ struct V4AdminEventoTarjeta: View {
     var ancha = false
     let accion: () -> Void
 
-    private var tinte: V4Tinte { V4Tinte(matiz: evento.artwork?.matiz, oscuro: piel.v4.oscuro) }
-
     /// Las cifras de la franja de abajo en la tarjeta ancha; las que el API no trae no salen.
     private var datosDeVenta: [(titulo: String, valor: String)] {
         guard ancha, let ficha, ficha.tieneVentas else { return [] }
@@ -470,11 +468,8 @@ struct V4AdminEventoTarjeta: View {
             .background {
                 ZStack {
                     forma.fill(c.card)
-                    RadialGradient(
-                        colors: [tinte.evGlow, Color.clear], center: .topTrailing, startRadius: 0, endRadius: 150)
-                        .clipShape(forma)
                     if resaltado {
-                        forma.strokeBorder(tinte.ev, lineWidth: 2)
+                        forma.strokeBorder(c.goldText, lineWidth: 2)
                     }
                 }
                 .v4Sombra(1, radio: V4Radio.lg, c)
@@ -573,7 +568,7 @@ struct V4AdminEventoTarjeta: View {
             VStack(spacing: V4Espacio.s1) {
                 V4AdminAnillo(
                     avance: ficha.fraccionReal ?? 0, esperado: ficha.riesgo == nil ? nil : ficha.ritmoEsperado,
-                    lado: 70, grosor: 8, color: tinte.ev)
+                    lado: 70, grosor: 8, color: piel.v4.goldText)
                 Text("\(Formato.entero(vendidos))/\(Formato.entero(capacidad))")
                     .font(V4Rol.meta.font)
                     .monospacedDigit()

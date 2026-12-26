@@ -330,9 +330,8 @@ internal fun V4CabeceraDeEvento(
      */
     sangrado: Boolean = false,
 ) {
-    val t = LocalV4Tinte.current
     val forma = if (sangrado) RoundedCornerShape(bottomStart = V4Dim.R2xl, bottomEnd = V4Dim.R2xl) else RoundedCornerShape(30.dp)
-    val fondo = lerp(V4Negro, t.evDeep, 0.30f)
+    val fondo = V4Negro
     // Teléfono acostado (menos de 480 dp de alto): la cabecera de 250 dp se comía toda la pantalla y no dejaba ver el contenido; ahí
     // se vuelve una franja baja con volver a la izquierda y el texto a su lado.
     val bajo = LocalConfiguration.current.screenHeightDp < 480
@@ -494,7 +493,7 @@ internal fun V4BarraPlegadaDeEvento(
 }
 
 /**
- * La pestaña Resumen: la tarjeta oscura de boletos vendidos (cifra, anillo, ritmo esperado y «Ver N órdenes»), tres cifras
+ * La pestaña Resumen: la tarjeta oscura de boletos vendidos (cifra, anillo, ritmo esperado y «Ver N ventas»), tres cifras
  * (Disponibles, Apartados si hay, Ya entraron) y lo cobrado por órdenes si hay órdenes. Las reglas de cada cifra son las de siempre.
  */
 @Composable
@@ -505,12 +504,9 @@ internal fun V4ResumenDeEvento(r: ResumenEvento, ritmo: RitmoEvento?, onVerOrden
     val ev = remember(r, ritmo) {
         EventoVista(r.id, r.titulo, r.imagen, r.empieza, r.estado, r.lugar, tx.vendidos, tx.capacidad, ritmo, r.zona)
     }
-    // La tarjeta es oscura en Marfil y en Noche; su acento es el color del evento en su versión brillante.
-    val matiz = LocalV4Tinte.current.matiz
-    val tinte = remember(matiz) { V4Tinte.de(matiz, oscuro = true) }
     val etiqueta = etiquetaDeEvento(ev)?.takeIf { it.texto != etiquetaEstadoEvento(r.estado) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TarjetaDeBoletos(r, ev, etiqueta, tinte, letraEnorme, onVerOrdenes)
+        TarjetaDeBoletos(r, ev, etiqueta, letraEnorme, onVerOrdenes)
         val tiles = buildList {
             add(Triple("Disponibles", FormatoEquipo.entero(tx.disponibles), Triple(V4Gl.TicketFill, V4Modulos.Esmeralda, "")))
             if (tx.retenidos > 0) add(Triple("Apartados", FormatoEquipo.entero(tx.retenidos), Triple(V4Gl.Clock, V4Modulos.Ambar, "En compra, todavía sin pagar")))
@@ -563,7 +559,6 @@ private fun TarjetaDeBoletos(
     r: ResumenEvento,
     ev: EventoVista,
     etiqueta: EtiquetaEvento?,
-    tinte: V4Tinte,
     letraEnorme: Boolean,
     onVerOrdenes: (() -> Unit)?,
 ) {
@@ -582,7 +577,7 @@ private fun TarjetaDeBoletos(
             .drawBehind {
                 drawRect(
                     Brush.radialGradient(
-                        listOf(tinte.evDeep.copy(alpha = 0.85f), Color.Transparent),
+                        listOf(V4Oro.C600.copy(alpha = 0.32f), Color.Transparent),
                         center = Offset(size.width, 0f),
                         radius = size.width * 0.95f,
                     ),
@@ -602,7 +597,7 @@ private fun TarjetaDeBoletos(
         val anillo: @Composable () -> Unit = {
             V4AnilloMeta(
                 progreso = ev.avance,
-                arco = tinte.ev,
+                arco = champana,
                 pista = Color.White.copy(alpha = 0.12f),
                 marca = Color.White,
                 descripcion = v4DescripcionDeAnillo(porcentaje, "vendido", ev.esperadoPct),
@@ -660,7 +655,7 @@ private fun TarjetaDeBoletos(
         // El camino a las órdenes de este evento va junto al avance: no hay que bajar hasta el final.
         if (t.ordenes > 0 && onVerOrdenes != null) {
             Spacer(Modifier.height(18.dp))
-            V4Boton("Ver ${cuantos(t.ordenes, "orden", "órdenes")}", onVerOrdenes, estilo = V4EstiloBoton.Champana)
+            V4Boton("Ver ${cuantos(t.ordenes, "venta", "ventas")}", onVerOrdenes, estilo = V4EstiloBoton.Champana)
         }
     }
 }

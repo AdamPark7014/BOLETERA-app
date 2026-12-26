@@ -559,24 +559,15 @@ internal fun V4TarjetaEventoAdmin(
     val letraEnorme = LocalDensity.current.fontScale > 1.3f
     val cuando = AdminFechaZona.fechaConNota(e.empieza, e.zona)
     val lugar = textoLugar(e.lugar)
-    V4ConTinteDeEvento(e.imagen) { t ->
+    V4ConTinteDeEvento(e.imagen) { _ ->
         V4Tarjeta(
-            modifier = modifier.then(if (resaltada) Modifier.border(2.dp, t.ev, RoundedCornerShape(V4Dim.RLg)) else Modifier),
+            modifier = modifier.then(if (resaltada) Modifier.border(2.dp, c.goldText, RoundedCornerShape(V4Dim.RLg)) else Modifier),
             onClick = onClick,
             etiquetaDeToque = "Abrir ${e.titulo}",
         ) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .drawBehind {
-                        drawRect(
-                            Brush.radialGradient(
-                                listOf(t.evGlow.copy(alpha = if (c.oscuro) 0.30f else 0.20f), Color.Transparent),
-                                center = Offset(size.width, 0f),
-                                radius = size.width * 0.75f,
-                            ),
-                        )
-                    }
                     .padding(14.dp),
                 verticalAlignment = Alignment.Top,
             ) {
@@ -592,12 +583,12 @@ internal fun V4TarjetaEventoAdmin(
                     }
                     if (letraEnorme && e.capacidad > 0) {
                         Spacer(Modifier.height(6.dp))
-                        AnilloDeEvento(e, t)
+                        AnilloDeEvento(e)
                     }
                 }
                 if (!letraEnorme && e.capacidad > 0) {
                     Spacer(Modifier.width(10.dp))
-                    AnilloDeEvento(e, t)
+                    AnilloDeEvento(e)
                 }
             }
         }
@@ -605,12 +596,12 @@ internal fun V4TarjetaEventoAdmin(
 }
 
 @Composable
-private fun AnilloDeEvento(e: EventoVista, t: V4Tinte) {
+private fun AnilloDeEvento(e: EventoVista) {
     val c = LocalV4.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         V4AnilloMeta(
             progreso = e.avance,
-            arco = t.ev,
+            arco = c.goldText,
             pista = if (c.oscuro) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.07f),
             marca = c.tx,
             descripcion = v4DescripcionDeAnillo(e.porcentaje, "vendido", e.esperadoPct),
@@ -749,7 +740,10 @@ internal fun V4BarraAdmin(
             modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = margen),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (onAtras != null) V4BotonIcono(glifoAtras, textoAtras, onAtras, tam = 48.dp)
+            if (onAtras != null) {
+                V4BotonIcono(glifoAtras, textoAtras, onAtras, tam = 48.dp)
+                Spacer(Modifier.width(12.dp))
+            }
             titular(Modifier.weight(1f))
             acciones()
         }

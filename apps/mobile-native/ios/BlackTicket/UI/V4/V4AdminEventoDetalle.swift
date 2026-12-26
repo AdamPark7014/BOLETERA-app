@@ -136,7 +136,7 @@ struct V4AdminEventoDetalleView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: incrustado ? V4Espacio.s4 : 0) {
                     V4AdminHeroEvento(
-                        ficha: ficha, tinte: tinte, areaSuperior: arriba, anchoTotal: anchoTotal, tarjeta: incrustado)
+                        ficha: ficha, areaSuperior: arriba, anchoTotal: anchoTotal, tarjeta: incrustado)
                     VStack(alignment: .leading, spacing: V4Espacio.seccion) {
                         pestanas
                         contenidoDeLaPestana
@@ -641,13 +641,12 @@ struct V4AdminEventoDetalleView: View {
 // MARK: Arte a sangre
 
 /// El arte del evento con el título a la izquierda y la cara a la derecha. El arte ocupa solo la parte derecha del marco y se funde con
-/// el tinte hacia la izquierda: el texto nunca cae sobre la cara. Esquinas de abajo a 30 pt.
+/// el negro hacia la izquierda: el texto nunca cae sobre la cara. Esquinas de abajo a 30 pt.
 struct V4AdminHeroEvento: View {
     @Environment(\.piel) private var piel
     @Environment(\.displayScale) private var escala
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let ficha: AdminEventoFicha
-    let tinte: V4Tinte
     /// Lo que mide la barra de estado: el arte llega hasta arriba del todo y el texto baja lo suyo.
     let areaSuperior: CGFloat
     /// Lo que mide el contenedor (para decidir dónde termina el texto antes de la cara del arte); 0 = no se sabe.
@@ -713,17 +712,17 @@ struct V4AdminHeroEvento: View {
                 .frame(width: anchoArte)
                 .frame(maxHeight: .infinity)
                 .overlay {
-                    // Se funde con el tinte hacia el texto, y se oscurece un poco abajo para el borde redondeado.
+                    // Se funde con el negro hacia el texto, y se oscurece un poco abajo para el borde redondeado.
                     LinearGradient(
                         stops: [
-                            .init(color: tinte.evDeep, location: 0),
-                            .init(color: tinte.evDeep.opacity(0.55), location: 0.35),
-                            .init(color: tinte.evDeep.opacity(0), location: 0.8),
+                            .init(color: V4Negro.boleto, location: 0),
+                            .init(color: V4Negro.boleto.opacity(0.55), location: 0.35),
+                            .init(color: V4Negro.boleto.opacity(0), location: 0.8),
                         ],
                         startPoint: .leading, endPoint: .trailing)
                 }
             }
-            .background(tinte.evDeep)
+            .background(V4Negro.boleto)
             .clipShape(forma)
             .accessibilityElement(children: .contain)
     }
@@ -773,7 +772,6 @@ struct V4AdminHeroEvento: View {
 
 struct V4AdminTarjetaVendidos: View {
     @Environment(\.piel) private var piel
-    @Environment(\.v4Tinte) private var tinte
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let ficha: AdminEventoFicha
     /// Las órdenes del evento (para «Ver 248 órdenes»); `nil` si no se sabe.
@@ -793,7 +791,7 @@ struct V4AdminTarjetaVendidos: View {
     }
 
     private var botonOrdenes: String {
-        if let ordenes, ordenes > 0 { return "Ver \(PromotorTexto.ordenes(ordenes))" }
+        if let ordenes, ordenes > 0 { return ordenes == 1 ? "Ver 1 venta" : "Ver \(Formato.entero(ordenes)) ventas" }
         return "Ver ventas"
     }
 
@@ -845,9 +843,9 @@ struct V4AdminTarjetaVendidos: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             ZStack {
-                forma.fill(tinte.evDeep)
+                forma.fill(V4Negro.boleto)
                 RadialGradient(
-                    colors: [tinte.evGlow, Color.clear], center: .topTrailing, startRadius: 0, endRadius: 260)
+                    colors: [V4Oro.c600.opacity(0.32), Color.clear], center: .topTrailing, startRadius: 0, endRadius: 260)
                     .clipShape(forma)
                 forma.strokeBorder(V4Oro.c300.opacity(0.28), lineWidth: 1)
             }
