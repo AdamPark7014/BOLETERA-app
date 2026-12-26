@@ -127,11 +127,8 @@ export function formatMoney(amount: unknown, currency = 'MXN'): string {
 }
 
 /**
- * Fecha y hora en la zona horaria del recinto, con el nombre de la zona.
- *
- * El asistente necesita la hora local del evento, no la del servidor ni la de
- * su teléfono: una función que llega tarde por una diferencia horaria es una
- * queja garantizada. Por eso la zona se imprime siempre.
+ * Fecha y hora del recinto, en reloj de 24 h como la tienda y las apps: «Sábado, 3 de mayo de 2025, 20:00».
+ * Es la hora local del evento, no la del servidor ni la del teléfono; por eso no lleva «GMT-6».
  */
 export function formatEventDateTime(
   date: Date | string | null | undefined,
@@ -150,9 +147,8 @@ export function formatEventDateTime(
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
-      timeZoneName: 'short',
+      hourCycle: 'h23',
     }).format(value);
-    // "sábado, 3 de mayo de 2025, 08:00 p.m. GMT-6" → mayúscula inicial.
     return formatted.charAt(0).toUpperCase() + formatted.slice(1);
   } catch {
     // Zona horaria inválida en la BD: mejor una fecha en UTC que un 500.
@@ -160,7 +156,7 @@ export function formatEventDateTime(
   }
 }
 
-/** Fecha corta (sin hora) para vencimientos y plazos administrativos. */
+/** Fecha y hora sin día de la semana, para vencimientos y plazos. */
 export function formatDate(
   date: Date | string | null | undefined,
   timezone?: string | null
@@ -176,6 +172,7 @@ export function formatDate(
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+      hourCycle: 'h23',
     }).format(value);
   } catch {
     return value.toISOString().slice(0, 16).replace('T', ' ');
