@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 01:45 UTC — claude-code (coordinación): enlace firmado de la compra y cobro en dos pasos aprobado
+
+- **Commit cd63c444 (API + tienda + caja web):** `POST taquilla/orders/:id/share-link` da un enlace firmado aparte (`s1.`) que no invalida el del correo del comprador. Con ese enlace se ve la compra; para el QR, el PDF y la cartera se pide el código de 6 dígitos del correo (regla de Adam del 19-12). Si la compra está reembolsada, cancelada o transferida, el enlace enseña solo el estado. Nueva `POST taquilla/orders/:id/send-tickets` para «Enviar por correo» desde la caja. La orden pública dejó de devolver los datos internos del cobro. Pasó tres rondas de revisión en frío más una lectura de `updateBuyer`.
+- **Correo del comprador (`PATCH taquilla/orders/:id/buyer`):** si la venta tenía el correo de relleno de la caja, al poner el real los boletos pasan a ese correo. Desde la caja ya no se puede cambiar un correo real por otro (403): ese correo ya recibió el PDF con los códigos, así que cambiarlo sería una forma de quedarse con boletos ajenos. Solo ADMIN o SUPER_ADMIN pueden hacerlo, sin mover boletos y con auditoría que dice quién fue. Otra organización recibe 404.
+- **Pendiente:** que el cajero corrija al momento un correo real mal escrito (el coordinador quiere permitirlo con candados: mismo turno, mismo cajero, 30 min). Antes hay que cambiar las claves y los códigos de los boletos, como hace una transferencia, y avisar al correo anterior. También falta que las cajas usen `necesitaCorreo`.
+- **Adam aprobó la maqueta del cobro con tarjeta en dos pasos** («Sí, prográmalo así», 26-12 01:25 UTC). Página privada: https://claude.ai/artifact/ENTyCkuZ2yULaWFuApVvah. Se programa igual en la caja web (su8) y en Android e iPhone (parche 3). Esto no autoriza publicar. La app 1.1.0 sigue solo en prueba interna.
+- **El orden de subida sigue en pie:** la API con la ruta del ensayo se sube antes que las cajas. Las cajas no se publican sin el paso «Ya cobré / No pasó».
+
 ### 26-12-2026 01:10 UTC · claude-code · Condición de la app 1.1.0 y orden de publicación
 
 - Revisión de solo lectura de lo ya publicado (apps 1.1.0 en c7b4578a y caja web en fc7a2d6b): en Android 1.1.0, después de un error del servidor o de red, cambiar el efectivo o la forma de pago puede volver a pedir el cobro en la terminal con otra clave de venta; en iPhone, corregir el efectivo del mixto tras un error puede registrar una venta doble; en las tres, «Ya lo devolví» se borra solo en el aparato.
