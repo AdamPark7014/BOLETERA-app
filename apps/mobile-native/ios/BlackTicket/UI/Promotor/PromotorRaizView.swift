@@ -28,6 +28,7 @@ struct PromotorRaizView: View {
     @State private var resumen = PromotorResumenModelo()
     @State private var salaAbierta = false
     @State private var accesosAbiertos = false
+    @State private var facturacionAbierta = false
     @State private var eligiendoApariencia = false
 
     init() {}
@@ -81,6 +82,12 @@ struct PromotorRaizView: View {
         .sheet(isPresented: $accesosAbiertos) {
             PromotorAccesosHoja()
         }
+        .fullScreenCover(isPresented: $facturacionAbierta) {
+            V4AdminFacturacionView(
+                servicio: FacturacionServicio.de(sesion.api), organizacionId: sesion.usuario?.organizationId,
+                alAtras: { facturacionAbierta = false })
+                .conPielDePromotor()
+        }
         .hojaEleccion(
             $eligiendoApariencia,
             titulo: "Apariencia",
@@ -111,6 +118,12 @@ struct PromotorRaizView: View {
         accesos.subtituloCompleto = true
         accesos.accion = { accesosAbiertos = true }
         filas.append(accesos)
+        var facturacion = DatosFila(titulo: "Facturación")
+        facturacion.icono = "ph_receipt"
+        facturacion.subtitulo = "Datos fiscales y facturas de tus boletos"
+        facturacion.subtituloCompleto = true
+        facturacion.accion = { facturacionAbierta = true }
+        filas.append(facturacion)
         let apariencia: Apariencia = Apariencia.compartida
         var tema = DatosFila(titulo: "Apariencia")
         tema.icono = "circle.lefthalf.filled"

@@ -327,6 +327,9 @@ class AdminApi(
     /** Conceptos de cobro, simulador y tasas (Comisiones e IVA). */
     val cobros: CobrosApi by lazy { CobrosApi(api) }
 
+    /** Datos fiscales, comprobantes y timbrado. */
+    val facturacion: FacturacionApi by lazy { FacturacionApi(api) }
+
     private var comparativosGuardados: Triple<Long, Corte?, Corte?>? = null
 
     /** Si se pidió simular un estado, lo provoca como lo haría la red real; si no, no hace nada. */

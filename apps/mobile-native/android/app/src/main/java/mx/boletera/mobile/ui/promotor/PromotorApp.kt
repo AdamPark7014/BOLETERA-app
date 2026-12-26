@@ -47,6 +47,7 @@ import mx.boletera.mobile.data.AdminOperacionApi
 import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.EventoLista
+import mx.boletera.mobile.data.FacturacionApi
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.data.PromotorApi
@@ -92,6 +93,7 @@ import mx.boletera.mobile.ui.v4.V4BarraInferior
 import mx.boletera.mobile.ui.v4.V4DesvanecidoAbajo
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4EquipoTema
+import mx.boletera.mobile.ui.v4.V4FacturacionPantalla
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4GlEquipo
 import mx.boletera.mobile.ui.v4.V4Icono
@@ -169,6 +171,8 @@ private fun PromotorRaiz(
     val salaApi = remember(api) { PromotorSalaApi(api) }
     var verSala by rememberSaveable { mutableStateOf(false) }
     var verAccesos by rememberSaveable { mutableStateOf(false) }
+    val facturacion = remember(api) { FacturacionApi(api) }
+    var verFacturacion by rememberSaveable { mutableStateOf(false) }
     var contenidoDesplazado by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     // Se vuelve a preguntar cada minuto: si el equipo le da acceso o cambia un evento, se entera solo.
@@ -194,6 +198,12 @@ private fun PromotorRaiz(
 
     val primerNombre = session.userName()?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() }
     val saludo = if (primerNombre != null) "Hola, $primerNombre" else null
+
+    // Pantalla completa, como en el Admin: tapa también la barra de abajo.
+    if (verFacturacion) {
+        V4FacturacionPantalla(facturacion, session.organizationId(), alSinSesion, onCerrar = { verFacturacion = false })
+        return
+    }
 
     Scaffold(
         containerColor = piel.fondo,
@@ -240,6 +250,7 @@ private fun PromotorRaiz(
                             listOf(
                                 DatosFila("Sala", Ph.ChatCircle, "Escribe al equipo y sigue tus conversaciones", onClick = { verSala = true }),
                                 DatosFila("Accesos", Ph.Key, "Sucursales y contraseñas de tu organización", onClick = { verAccesos = true }),
+                                DatosFila("Facturación", Ph.Receipt, "Datos fiscales y facturas de tus boletos", onClick = { verFacturacion = true }),
                             ),
                         ),
                     ),

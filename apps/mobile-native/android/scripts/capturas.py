@@ -1571,6 +1571,22 @@ def admin(p: Pantalla) -> None:
         p.atras()
         time.sleep(1)
 
+    # Facturación: la lista, los datos fiscales y elegir la orden. Solo se mira: nunca se timbra.
+    with Paso(p, "facturacion", rec):
+        abrir_modulo(p, "Facturación")
+        p.captura("facturacion", ["Comprobantes", "Faltan tus datos fiscales"], t=30, extra_espera=1.5)
+        for boton, nombre, espera in (
+            ("Editar datos fiscales", "facturacion-datos", "Razón social"),
+            ("Agregar datos fiscales", "facturacion-datos", "Razón social"),
+            ("Facturar una orden", "facturacion-elegir-orden", "Buscar orden"),
+        ):
+            if p.tocar_si_hay(boton, exacto=True):
+                p.captura(nombre, [espera], t=10, extra_espera=2)
+                p.atras()
+                time.sleep(1)
+        p.atras()
+        time.sleep(1)
+
     with Paso(p, "recintos", rec):
         abrir_modulo(p, "Recintos")
         # La lista (maquetas 122 y 137): en tableta horizontal y teléfono acostado trae ya la ficha del primer recinto a la derecha;

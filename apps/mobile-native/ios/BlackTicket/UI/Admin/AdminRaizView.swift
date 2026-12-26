@@ -41,6 +41,7 @@ struct AdminRaizView: View {
     @State private var pagosAbiertos = false
     @State private var calendarioAbierto = false
     @State private var cobrosAbiertos = false
+    @State private var facturacionAbierta = false
     /// «Tu cuenta y ajustes», dentro de Más.
     @State private var cuentaAbierta = false
     @State private var decisiones = AdminDecisionesModelo()
@@ -131,6 +132,12 @@ struct AdminRaizView: View {
         }
         .fullScreenCover(isPresented: $calendarioAbierto) {
             AdminNegocioRaiz(destino: .calendario, alAtras: { calendarioAbierto = false })
+        }
+        .fullScreenCover(isPresented: $facturacionAbierta) {
+            V4AdminFacturacionView(
+                servicio: FacturacionServicio.de(sesion.api), organizacionId: sesion.usuario?.organizationId,
+                alAtras: { facturacionAbierta = false })
+                .pielV2()
         }
         .fullScreenCover(isPresented: $cobrosAbiertos) {
             V4AdminCobrosView(
@@ -226,6 +233,9 @@ struct AdminRaizView: View {
         }
         if Cobros.puedeVer(rol) {
             lista.append(ModuloDeMas(icono: "cupones", nombre: "Comisiones e IVA") { cobrosAbiertos = true })
+        }
+        if Facturacion.puedeVer(rol) {
+            lista.append(ModuloDeMas(icono: "ordenes", nombre: "Facturación") { facturacionAbierta = true })
         }
         if NegPermisos.puedeVerCalendario(rol) {
             lista.append(ModuloDeMas(icono: "calendario", nombre: "Calendario") { calendarioAbierto = true })

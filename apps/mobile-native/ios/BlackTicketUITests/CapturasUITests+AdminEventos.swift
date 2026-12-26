@@ -532,6 +532,38 @@ extension CapturasUITests {
 
     // MARK: - Recintos y mapas (Perfil › Administración)
 
+    /// «Facturación» desde Más: la lista, los datos fiscales, un comprobante y elegir la orden. Solo se mira: nunca se timbra.
+    func capturarFacturacion() {
+        guard abrirModuloDeMas("Facturación") else {
+            omitir("facturacion: Más no trae «Facturación»")
+            return
+        }
+        guard buscar([porEtiqueta("Comprobantes"), porEtiqueta("Faltan tus datos fiscales")], timeout: 30) != nil else {
+            omitir("facturacion: no abrió la lista")
+            volcar("sin-facturacion")
+            app.buttons["Atrás"].firstMatch.tap()
+            return
+        }
+        pausa(2)
+        capturar("facturacion")
+        for (boton, nombre) in [
+            ("facturacion.datos", "facturacion-datos"), ("facturacion.comprobante", "facturacion-comprobante"),
+            ("facturacion.facturar", "facturacion-elegir-orden"),
+        ] {
+            let elemento = app.buttons[boton].firstMatch
+            guard elemento.exists else { continue }
+            tocarVisible(elemento)
+            if hojaDeEventosAbierta() {
+                pausa(2.5)
+                capturar(nombre)
+            }
+            cerrarHojaDeEventos()
+            pausa(1)
+        }
+        app.buttons["Atrás"].firstMatch.tap()
+        pausa(1)
+    }
+
     /// Más › «Comisiones e IVA»: simulador, un concepto y las tasas. Solo se mira. Termina en Más.
     func capturarCobros() {
         guard abrirModuloDeMas("Comisiones e IVA") else {
