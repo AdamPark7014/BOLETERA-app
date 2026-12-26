@@ -3,6 +3,25 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 03:10 UTC — claude-code (coordinación de la caja): parche 2, butacas del apartado, entrega y replanteo de la caja
+
+- **Subido a main (CI verde):**
+  - `e43e9fb9`, parche 2: el apartado sigue vivo mientras se paga y la orden pasa a «por devolver» si el cobro no da boletos; `GET admin/orders/por-devolver`.
+  - `f6c9bd99`: `POST taquilla/holds` devuelve `seatIds`, también en venta por cantidad, para congelar las butacas exactas.
+  - `f4f40aff`: «Entregar boletos» (`GET`/`POST admin/orders/:id/entrega`, 3 rondas de revisión fría sin graves). La venta de caja da 409 hasta que su devolución viva en el servidor; la regla de compra doble cuenta las entregas.
+- **Caja web en dos pasos (su8): NO subida.** Tres rondas de revisión fría y cada arreglo en el cliente abría otra carrera. La última grave: el reintento de fondo registraba una venta que el gerente ya había anulado y que ya se había devuelto.
+  - Decisión del coordinador: «la verdad pasa al servidor… una sola tabla (aditiva) por clientSaleId y organización».
+  - Contrato en `C:\dev\.ai\conversaciones\black-ticket\parches\6-base-venta-de-caja-CONTRATO-2026-12-26.md`: tabla PosVenta con 5 estados, un solo candado, anotar/devolver/ventas y spec delta aprobado.
+  - su8 hace la API; después la caja web se simplifica sobre ella. Apartados hace Android e iPhone (parche 3) sobre el mismo contrato y no sube antes que la API.
+  - La migración sale con el siguiente despliegue, que es de Adam.
+- **Otras decisiones:**
+  - Una caja nunca queda sin poder cerrarse: si hay ventas sin registrar, se cierra con PIN de gerente y quedan anotadas en el corte.
+  - En pantalla, la acción de /entrega se llama «Entregar boletos». Las apps aún dicen «Reenviar boletos» en Hoy (hilo de pulir).
+  - Android no compila en la laptop (RAM): el parche 3 se compila en Actions después de la revisión fría.
+  - Temporales: no se borra nada sin el sí de Adam (se le pedirá una sola vez); solo se mide.
+- **Pendiente:** API PosVenta y su revisión; caja web simplificada; parche 3; menores de la entrega; corte ciego v2 (rebasar sobre esto); diagnóstico de la barra sobre «Cobrar» en iPhone (próxima corrida imprime los marcos).
+
+
 ## 26-12-2026 01:55 UTC — claude-code (coordinación): CI en verde de cd63c444/c08add40 y la corrección de correo para después
 
 - **CI de c08add40 en verde.** Ese commit incluye el enlace firmado y updateBuyer de cd63c444.
