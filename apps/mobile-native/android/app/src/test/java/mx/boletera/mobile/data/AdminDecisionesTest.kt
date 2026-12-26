@@ -101,12 +101,12 @@ class AdminDecisionesTest {
 
     @Test
     fun haceCuantoYCuandoYaEsViejo() {
-        assertEquals("ahora", haceCuanto("2026-12-25T18:00:00Z", ahora))
-        assertEquals("hace 45 min", haceCuanto("2026-12-25T17:15:00Z", ahora))
-        assertEquals("hace 2 h", haceCuanto("2026-12-25T16:00:00Z", ahora))
-        assertEquals("hace 1 día", haceCuanto("2026-12-24T18:00:00Z", ahora))
-        assertEquals("hace 3 días", haceCuanto("2026-12-22T18:00:00Z", ahora))
-        assertEquals("", haceCuanto(null, ahora))
+        assertEquals("ahora", haceCuantoEspera("2026-12-25T18:00:00Z", ahora))
+        assertEquals("hace 45 min", haceCuantoEspera("2026-12-25T17:15:00Z", ahora))
+        assertEquals("hace 2 h", haceCuantoEspera("2026-12-25T16:00:00Z", ahora))
+        assertEquals("hace 1 día", haceCuantoEspera("2026-12-24T18:00:00Z", ahora))
+        assertEquals("hace 3 días", haceCuantoEspera("2026-12-22T18:00:00Z", ahora))
+        assertEquals("", haceCuantoEspera(null, ahora))
         assertTrue(yaEsViejo("2026-12-23T18:00:00Z", ahora))
         assertFalse(yaEsViejo("2026-12-24T18:00:00Z", ahora))
     }

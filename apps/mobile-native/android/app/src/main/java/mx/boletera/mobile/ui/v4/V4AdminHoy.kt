@@ -74,7 +74,7 @@ import mx.boletera.mobile.data.TipoDeDecision
 import mx.boletera.mobile.data.armarDecisiones
 import mx.boletera.mobile.data.deltaDeHoy
 import mx.boletera.mobile.data.eventosEnAlerta
-import mx.boletera.mobile.data.haceCuanto
+import mx.boletera.mobile.data.haceCuantoEspera
 import mx.boletera.mobile.data.rangoDelPeriodo
 import mx.boletera.mobile.data.tituloDeDecisiones
 import mx.boletera.mobile.data.yaEsViejo
@@ -313,7 +313,7 @@ private fun DecisionesDeHoy(
 @Composable
 private fun Siguiente(d: Decision, ahora: Long, salidas: SalidasDeHoy, alEntregar: () -> Unit) {
     val c = LocalV4.current
-    val hace = haceCuanto(d.desde, ahora)
+    val hace = haceCuantoEspera(d.desde, ahora)
     V4Tarjeta(radio = V4Dim.RLg) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
             Box(Modifier.width(4.dp).fillMaxHeight().background(c.bad))
@@ -410,7 +410,7 @@ private fun BotonesDeSiguiente(d: Decision, salidas: SalidasDeHoy, alEntregar: (
 @Composable
 private fun FilaDeDecision(d: Decision, ahora: Long, conLinea: Boolean, onClick: (() -> Unit)?) {
     val c = LocalV4.current
-    val hace = haceCuanto(d.desde, ahora)
+    val hace = haceCuantoEspera(d.desde, ahora)
     if (conLinea) V4Linea(Modifier.padding(horizontal = 16.dp))
     Row(
         Modifier

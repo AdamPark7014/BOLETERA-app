@@ -179,7 +179,7 @@ fun tituloDeDecisiones(total: Int): String = when (total) {
 }
 
 /** «ahora», «hace 45 min», «hace 2 h», «hace 3 días»; vacío sin fecha. */
-fun haceCuanto(iso: String?, ahora: Long): String {
+fun haceCuantoEspera(iso: String?, ahora: Long): String {
     val t = FormatoEquipo.parseInstante(iso) ?: return ""
     val min = ((ahora - t) / 60_000L).coerceAtLeast(0L)
     val dias = min / 1440L
