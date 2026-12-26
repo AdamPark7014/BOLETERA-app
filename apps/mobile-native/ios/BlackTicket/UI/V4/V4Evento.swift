@@ -108,70 +108,130 @@ struct V4EventoBarraSuperior: View {
     }
 }
 
-// MARK: Cabecera: arte, chips y título
+// MARK: Cabecera: la foto, el nombre y la cuenta
 
-/// El arte a sangre (variante `phone`, anclada por su punto focal), fundido con el fondo de la pantalla; encima, al pie: la categoría y la
-/// edad en chips, el título grande, el subtítulo y el crédito de la foto si la licencia lo pide.
+/// La foto entera del evento a sangre (variante `phone`, anclada por su punto focal) con su nombre, la gira, de qué es, cuánto falta y el
+/// crédito si la licencia lo pide. Crece si el nombre es largo o la letra grande.
 struct V4EventoCabecera: View {
     @Environment(\.piel) private var piel
     @Environment(\.displayScale) private var escala
     let evento: EventoCatalogo
-    /// Alto TOTAL del arte, contando lo que mide la barra de estado (el arte sube hasta el borde de la pantalla).
+    /// Alto TOTAL de la foto, contando lo que mide la barra de estado (sube hasta el borde de la pantalla).
     let alto: CGFloat
-    /// Lo que mide la barra de estado: el arte sube esto para quedar a sangre.
+    /// Lo que mide la barra de estado: la foto sube esto para quedar a sangre.
     let superior: CGFloat
     /// Ancho de la pantalla (pt), para pedir la imagen al tamaño justo.
     let ancho: CGFloat
 
+    /// Lo que la tarjeta de fecha y recinto se monta sobre la foto.
+    static let solape: CGFloat = 38
+
+    private var deQue: String {
+        let categoria: String = CategoriaEvento.nombre(evento.category)
+        let edad: String = (evento.ageSummary ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return [categoria, edad.count <= 26 ? edad : ""].filter { (t: String) -> Bool in !t.isEmpty }.joined(separator: " · ")
+    }
+
     var body: some View {
-        let c: V4Colores = piel.v4
-        let tinte: V4Tinte = V4Tinte(evento: evento, oscuro: c.oscuro)
+        let tinte: V4Tinte = V4Tinte(evento: evento, oscuro: piel.v4.oscuro)
         let partes: (principal: String, secundario: String?) = V4EventoLogica.partirTitulo(evento.title)
-        ZStack(alignment: .bottomLeading) {
-            arte(c, tinte)
-                .frame(height: alto)
-                .frame(maxWidth: .infinity)
+        let corto: Bool = partes.principal.count <= 24
+        VStack(alignment: .leading, spacing: V4Espacio.s2) {
+            if !deQue.isEmpty {
+                Text(deQue)
+                    .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
+                    .foregroundStyle(V4Oro.c300)
+                    .lineLimit(2)
+            }
+            Text(partes.principal)
+                .font(Font.custom(V4Fuente.anchoBold, size: corto ? 46 : 40, relativeTo: .largeTitle))
+                .tracking(corto ? -1.4 : -1.2)
+                .foregroundStyle(Color.white)
+                .lineLimit(5)
+                .minimumScaleFactor(0.7)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(evento.title)
+                .accessibilityAddTraits(.isHeader)
+            if let secundario = partes.secundario {
+                Text(secundario)
+                    .font(Font.custom(V4Fuente.medium, size: 18, relativeTo: .body))
+                    .foregroundStyle(Color.white.opacity(0.87))
+                    .lineLimit(3)
+                    .accessibilityHidden(true)
+            }
+            V4CuentaDelEvento(inicio: Formato.fecha(evento.startsAt))
+                .padding(.top, 6)
+            V4EventoCredito(evento: evento, sobreFoto: true)
+        }
+        .padding(.horizontal, 22)
+        // Arriba, lo que ocupan los botones de vidrio; abajo, lo que tapa la tarjeta.
+        .padding(.top, 76)
+        .padding(.bottom, V4EventoCabecera.solape + 22)
+        .frame(maxWidth: .infinity, minHeight: max(0, alto - superior), alignment: .bottomLeading)
+        .background {
+            foto
                 .clipped()
                 .padding(.top, -superior)
-            VStack(alignment: .leading, spacing: V4Espacio.s2) {
-                V4EventoChips(evento: evento, tinte: tinte)
-                Text(partes.principal)
-                    .v4(.display)
-                    .foregroundStyle(c.tx)
-                    .lineLimit(3)
-                    .minimumScaleFactor(0.7)
-                    .multilineTextAlignment(.leading)
-                    .accessibilityLabel(evento.title)
-                    .accessibilityAddTraits(.isHeader)
-                if let secundario = partes.secundario {
-                    Text(secundario)
-                        .font(Font.custom(V4Fuente.medium, size: 17, relativeTo: .body))
-                        .foregroundStyle(c.tx2)
-                        .lineLimit(2)
-                        .accessibilityHidden(true)
-                }
-                V4EventoCredito(evento: evento)
-            }
-            .padding(.horizontal, V4Espacio.margen)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .environment(\.v4Tinte, tinte)
     }
 
-    private func arte(_ c: V4Colores, _ tinte: V4Tinte) -> some View {
+    /// Los botones y la hora se leen arriba y el nombre abajo, sobre cualquier foto; en medio la foto queda limpia.
+    private var foto: some View {
         ZStack {
+            V4Negro.marca
             V4Arte(V4Imagen.fuente(evento, variante: "phone", ancho: ancho, escala: escala), glifo: V4Imagen.glifo(evento))
-                .environment(\.v4Tinte, tinte)
-            // El reloj y la hora se leen sobre cualquier arte.
-            LinearGradient(colors: [Color.black.opacity(0.38), Color.black.opacity(0)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.26))
-            // El arte se funde con la pantalla: el título queda sobre el fondo de siempre, legible en Marfil y en Noche.
             LinearGradient(
                 stops: [
-                    .init(color: c.bg.opacity(0), location: 0.46),
-                    .init(color: c.bg.opacity(0.72), location: 0.78),
-                    .init(color: c.bg, location: 1),
+                    .init(color: V4Negro.marca.opacity(0.60), location: 0),
+                    .init(color: V4Negro.marca.opacity(0), location: 0.22),
+                    .init(color: V4Negro.marca.opacity(0), location: 0.42),
+                    .init(color: V4Negro.marca.opacity(0.85), location: 0.76),
+                    .init(color: V4Negro.marca, location: 1),
                 ],
                 startPoint: .top, endPoint: .bottom)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Cuánto falta, en celdas de vidrio («20 días», «6 horas», «14 min»). Corre sola; cuando el evento empieza, se quita.
+struct V4CuentaDelEvento: View {
+    let inicio: Date?
+
+    var body: some View {
+        if let inicio {
+            TimelineView(.everyMinute) { contexto in
+                celdas(V4CuentaRegresiva.calcular(inicio: inicio, ahora: contexto.date))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func celdas(_ cuenta: V4CuentaRegresiva) -> some View {
+        if !cuenta.celdas.isEmpty {
+            let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous)
+            HStack(spacing: V4Espacio.s2) {
+                ForEach(Array(cuenta.celdas.enumerated()), id: \.offset) { (item: (offset: Int, element: (valor: String, rotulo: String))) in
+                    VStack(spacing: 0) {
+                        Text(item.element.valor)
+                            .v4(.cifraM)
+                            .foregroundStyle(Color.white)
+                        Text(item.element.rotulo)
+                            .font(V4Rol.meta.font)
+                            .foregroundStyle(Color.white.opacity(0.78))
+                    }
+                    .lineLimit(1)
+                    .frame(minWidth: 72)
+                    .padding(.vertical, V4Espacio.s2)
+                    .background(forma.fill(Color.white.opacity(0.12)))
+                    .overlay(forma.strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(cuenta.frase)
         }
     }
 }
@@ -244,6 +304,8 @@ struct V4EventoChips: View {
 struct V4EventoCredito: View {
     @Environment(\.piel) private var piel
     let evento: EventoCatalogo
+    /// Sobre la foto oscura de la ficha: en blanco.
+    var sobreFoto = false
 
     var body: some View {
         if let texto = evento.artwork?.creditoVisible {
@@ -258,14 +320,14 @@ struct V4EventoCredito: View {
                 Text(texto)
                     .font(V4Rol.meta.font)
                     .underline()
-                    .foregroundStyle(c.tx3)
+                    .foregroundStyle(sobreFoto ? Color.white.opacity(0.78) : c.tx3)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
             }
         } else {
             Text(texto)
                 .font(V4Rol.meta.font)
-                .foregroundStyle(c.tx3)
+                .foregroundStyle(sobreFoto ? Color.white.opacity(0.78) : c.tx3)
                 .lineLimit(2)
         }
     }
@@ -276,7 +338,6 @@ struct V4EventoCredito: View {
 /// La tarjeta de cuándo y dónde: fecha larga con la hora y los días que faltan, y el recinto con el botón de «Cómo llegar».
 struct V4EventoInfo: View {
     @Environment(\.piel) private var piel
-    @Environment(\.v4Tinte) private var tinte
     let evento: EventoCatalogo
 
     var body: some View {
@@ -346,9 +407,9 @@ struct V4EventoInfo: View {
         ) {
             Link(destination: url) {
                 V4Glifo("navigation-arrow", .relleno, tam: 20)
-                    .foregroundStyle(tinte.ev)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(tinte.evSoft))
+                    .foregroundStyle(piel.v4.goldText)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(piel.v4.bg2))
                     .frame(width: V4Espacio.toque, height: V4Espacio.toque)
                     .contentShape(Circle())
             }
@@ -448,13 +509,14 @@ struct V4LeyendaZonas: View {
 struct V4EventoRecinto: View {
     @Environment(SessionStore.self) private var sesion
     @Environment(\.piel) private var piel
-    @Environment(\.v4Tinte) private var tinte
     let modelo: EventoModelo
     let evento: EventoCatalogo
     let alAbrirMapa: () -> Void
 
     /// Alto de la escena: 168 pt en el teléfono; en tableta crece para que el recinto llene su tarjeta.
     var altoEscena: CGFloat = 168
+    /// La leyenda de niveles al pie. En el teléfono la lista de zonas va justo debajo y diría lo mismo dos veces.
+    var conLeyenda = true
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -475,7 +537,7 @@ struct V4EventoRecinto: View {
                             .font(V4Rol.etiqueta.font)
                             .lineLimit(1)
                     }
-                    .foregroundStyle(tinte.evInk)
+                    .foregroundStyle(c.goldText)
                     .frame(minHeight: V4Espacio.toqueMinimo)
                     .contentShape(Rectangle())
                 }
@@ -514,7 +576,7 @@ struct V4EventoRecinto: View {
                                 .font(V4Rol.etiqueta.font)
                                 .lineLimit(2)
                         }
-                        .foregroundStyle(tinte.evInk)
+                        .foregroundStyle(c.goldText)
                         .frame(minHeight: V4Espacio.toqueMinimo)
                         .contentShape(Rectangle())
                     }
@@ -527,7 +589,7 @@ struct V4EventoRecinto: View {
                 .padding(.horizontal, V4Espacio.s4)
                 .padding(.top, V4Espacio.s3)
             }
-            if !niveles.isEmpty {
+            if conLeyenda, !niveles.isEmpty {
                 V4LeyendaZonas(niveles: niveles)
             }
         }

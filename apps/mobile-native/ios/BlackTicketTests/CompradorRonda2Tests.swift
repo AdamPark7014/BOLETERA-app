@@ -250,6 +250,16 @@ final class CompradorRonda2ZonasTests: XCTestCase {
         }
     }
 
+    func testLaZonaDiceCuantosQuedanYSoloResaltaSiSonPocos() {
+        XCTAssertEqual(V4EventoLogica.lugaresQueQuedan(r2Oferta(quedan: 1))?.texto, "Queda 1")
+        XCTAssertEqual(V4EventoLogica.lugaresQueQuedan(r2Oferta(quedan: 54))?.texto, "Quedan 54")
+        XCTAssertEqual(V4EventoLogica.lugaresQueQuedan(r2Oferta(quedan: 99))?.pocos, true)
+        XCTAssertEqual(V4EventoLogica.lugaresQueQuedan(r2Oferta(quedan: 100))?.pocos, false)
+        XCTAssertEqual(V4EventoLogica.lugaresQueQuedan(r2Oferta(quedan: 1_240))?.texto, "1,240 disponibles")
+        XCTAssertEqual(V4EventoLogica.lugaresQueQuedan(r2Oferta(quedan: 0))?.texto, "Agotada")
+        XCTAssertNil(V4EventoLogica.lugaresQueQuedan(r2Oferta(quedan: nil)), "Sin el dato no se inventa una cifra")
+    }
+
     func testDisponibilidadSoloCuandoQuedanPocos() {
         XCTAssertEqual(CompradorLogica.etiquetaDisponibilidad(r2Oferta(disponible: false)), "Agotada")
         XCTAssertEqual(CompradorLogica.etiquetaDisponibilidad(r2Oferta(quedan: 0)), "Agotada")

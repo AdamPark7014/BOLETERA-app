@@ -424,9 +424,9 @@ struct EventoContenido: View {
         AvisoDeEventoLogica.de(ficha: evento) != nil || modelo.avisoRefresco != nil || !puedeElegir || modelo.conFila
     }
 
-    /// Alto del arte de la ficha v4: más de la mitad de la pantalla, contando la barra de estado.
+    /// Alto del arte de la ficha v4: casi dos tercios de la pantalla, contando la barra de estado; la tarjeta de fecha asoma.
     private var altoHeroeV4: CGFloat {
-        min(max(medida.height * 0.54, 420), 520)
+        min(max((medida.height + superiorDelHeroe) * 0.60, 460), 600)
     }
 
     /// Lo de debajo del arte en la ficha v4. Cada pieza de siempre sigue aquí: avisos, fila virtual, zonas (cantidad, modo, código de
@@ -434,6 +434,8 @@ struct EventoContenido: View {
     private var cuerpoV4: some View {
         VStack(alignment: .leading, spacing: V4Espacio.seccion) {
             V4EventoInfo(evento: evento)
+                // Montada sobre el borde de la foto.
+                .padding(.horizontal, V4Espacio.s4 - V4Espacio.margen)
             if FechasDelEvento.hayVarias(evento) { V4EventoFechas(evento: evento, alElegir: alElegirFecha) }
             // Sin avisos, el bloque ni existe: antes dejaba un hueco de ~70 pt (dos separaciones de sección y una interna) entre la
             // tarjeta de cuándo y dónde y «Elige tu lugar».
@@ -447,7 +449,8 @@ struct EventoContenido: View {
                 }
             }
             if mapaALaVista {
-                V4EventoRecinto(modelo: modelo, evento: evento, alAbrirMapa: { if puedeAbrirMapaCompleto { mapaCompleto = true } })
+                V4EventoRecinto(
+                    modelo: modelo, evento: evento, alAbrirMapa: { if puedeAbrirMapaCompleto { mapaCompleto = true } }, conLeyenda: false)
                 EventoZonasView(
                     modelo: modelo,
                     evento: evento,
@@ -471,9 +474,9 @@ struct EventoContenido: View {
             EventoReventa(evento: evento)
         }
         .padding(.horizontal, V4Espacio.margen)
-        .padding(.top, V4Espacio.s2)
+        .padding(.top, -V4EventoCabecera.solape)
         .padding(.bottom, V4Espacio.s8)
-        // El color de enlace («Mapa completo», «Ver todo») y de los chips es el del evento, no el café de la marca.
+        // Las barras de color de las zonas son las del evento.
         .environment(\.v4Tinte, V4Tinte(evento: evento, oscuro: piel.v4.oscuro))
     }
 
@@ -482,7 +485,7 @@ struct EventoContenido: View {
     private var vigiaDelCartel: some View {
         GeometryReader { (g: GeometryProxy) in
             Color.clear
-                .onChange(of: g.frame(in: .global).maxY, initial: true) { _, bajo in
+                .onChange(of: g.frame(in: .global).maxY - V4EventoCabecera.solape, initial: true) { _, bajo in
                     // El título del cartel mide ~130 pt y vive al pie: la franja tiene que estar ANTES de que llegue a los botones de vidrio.
                     let fuera: Bool = usaHeroe && bajo < superiorDelHeroe + 140
                     if fuera != heroeFuera { heroeFuera = fuera }

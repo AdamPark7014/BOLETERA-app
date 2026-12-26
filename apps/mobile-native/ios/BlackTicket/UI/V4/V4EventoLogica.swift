@@ -79,6 +79,17 @@ enum V4EventoLogica {
         return CompradorLogica.direccionSinRepetir(evento.venueAddress, evento.city)
     }
 
+    /// Con menos de estos lugares la zona lo dice en dorado.
+    static let pocosLugares: Int = 100
+
+    /// «Quedan 54», «Queda 1», «1,240 disponibles» o «Agotada»; `nil` si el API no dijo cuántos quedan (no se inventa una cifra).
+    static func lugaresQueQuedan(_ oferta: Oferta) -> (texto: String, pocos: Bool)? {
+        if oferta.agotada { return ("Agotada", false) }
+        guard let quedan = oferta.remainingQuantity, quedan > 0 else { return nil }
+        if quedan >= pocosLugares { return (miles(quedan) + " disponibles", false) }
+        return (quedan == 1 ? "Queda 1" : "Quedan \(quedan)", true)
+    }
+
     /// «17,599», con comas de miles en cualquier teléfono.
     static func miles(_ n: Int) -> String {
         let formato = NumberFormatter()

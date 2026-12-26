@@ -559,7 +559,7 @@ struct EventoZonaFila: View {
     private var base: Color { piel.v2 ? (dentroDeNivel ? piel.v4.bg : piel.v4.card) : (dentroDeNivel ? piel.fondo : piel.superficie) }
     /// El color de la barra de la izquierda (maqueta 83): el de la zona en el mapa o, sin mapa, el del evento.
     private var colorDeLaBarra: Color { colorDeZona ?? tinte.ev }
-    private var acentoDeSeleccion: Color { piel.v2 ? tinte.ev : piel.acento }
+    private var acentoDeSeleccion: Color { piel.v2 ? piel.v4.goldText : piel.acento }
 
     var body: some View {
         if oferta.agotada {
@@ -590,7 +590,7 @@ struct EventoZonaFila: View {
                             RoundedRectangle(cornerRadius: radio, style: .continuous).fill(base)
                             if seleccionada {
                                 RoundedRectangle(cornerRadius: radio, style: .continuous)
-                                    .fill(piel.v2 ? tinte.evSoft : piel.acento.opacity(0.12))
+                                    .fill(piel.v2 ? piel.v4.goldText.opacity(0.10) : piel.acento.opacity(0.12))
                             }
                         }
                     }
@@ -614,8 +614,8 @@ struct EventoZonaFila: View {
         if piel.v2 {
             RoundedRectangle(cornerRadius: 2, style: .continuous)
                 .fill(oferta.agotada ? piel.v4.tx3 : colorDeLaBarra)
-                .frame(width: 4)
-                .padding(.vertical, 14)
+                .frame(width: 5)
+                .padding(.vertical, 12)
                 .accessibilityHidden(true)
         }
     }
@@ -624,7 +624,9 @@ struct EventoZonaFila: View {
         var partes: [String] = [titulo]
         if zona.visibilidadLimitada { partes.append("visibilidad limitada") }
         partes.append(PrecioFicha.texto(oferta.allInPrice) + " por boleto")
-        if let disponibilidad = CompradorLogica.etiquetaDisponibilidad(oferta) { partes.append(disponibilidad) }
+        if let disponibilidad = piel.v2 ? V4EventoLogica.lugaresQueQuedan(oferta)?.texto : CompradorLogica.etiquetaDisponibilidad(oferta) {
+            partes.append(disponibilidad)
+        }
         return partes.joined(separator: ", ")
     }
 
@@ -659,7 +661,7 @@ struct EventoZonaFila: View {
                                 .accessibilityHidden(true)
                         }
                         Text(titulo)
-                            .font(Tipo.cuerpoNegrita)
+                            .font(piel.v2 ? V4Rol.cifraS.font : Tipo.cuerpoNegrita)
                             .foregroundStyle(piel.tinta)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
@@ -691,7 +693,15 @@ struct EventoZonaFila: View {
     /// menos lo dice la insignia («Últimos 18»); aquí va solo cuando hay de sobra.
     @ViewBuilder
     private var disponibles: some View {
-        if CompradorLogica.etiquetaDisponibilidad(oferta) == nil, let texto = ZonasMapa.disponiblesDeOferta(oferta) {
+        if piel.v2 {
+            // «Quedan 54» en dorado si son pocos; con de sobra, la cifra en gris.
+            if let quedan = V4EventoLogica.lugaresQueQuedan(oferta) {
+                Text(quedan.texto)
+                    .font(Font.custom(quedan.pocos ? V4Fuente.semibold : V4Fuente.regular, size: 14, relativeTo: .subheadline))
+                    .foregroundStyle(oferta.agotada ? piel.v4.bad : (quedan.pocos ? piel.v4.goldText : piel.v4.tx3))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else if CompradorLogica.etiquetaDisponibilidad(oferta) == nil, let texto = ZonasMapa.disponiblesDeOferta(oferta) {
             Text(texto)
                 .font(Tipo.etiqueta)
                 .foregroundStyle(piel.tintaSuave)
@@ -701,7 +711,7 @@ struct EventoZonaFila: View {
 
     @ViewBuilder
     private var insignias: some View {
-        let disponibilidad: String? = CompradorLogica.etiquetaDisponibilidad(oferta)
+        let disponibilidad: String? = piel.v2 ? nil : CompradorLogica.etiquetaDisponibilidad(oferta)
         let edad: String? = CompraZonas.avisoEdad(oferta: oferta, evento: evento)
         if disponibilidad != nil || edad != nil {
             CompradorFlujo {
@@ -727,11 +737,13 @@ struct EventoZonaFila: View {
                 .foregroundStyle(piel.v2 ? piel.v4.tx : piel.acento)
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-            Text(PrecioEnTarjetaDeZona.etiqueta)
-                .font(Tipo.etiqueta)
-                .foregroundStyle(piel.tintaSuave)
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
+            if !piel.v2 {
+                Text(PrecioEnTarjetaDeZona.etiqueta)
+                    .font(Tipo.etiqueta)
+                    .foregroundStyle(piel.tintaSuave)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
         }
         .layoutPriority(1)
     }
