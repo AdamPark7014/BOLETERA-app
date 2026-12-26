@@ -538,6 +538,7 @@ private fun AdminRaiz(
                                         } else null,
                                         onVerReportes = if (puedeVerReportes(rol)) ({ abrirReportes() }) else null,
                                         onVerCuentas = if (puedeVerLiquidaciones(rol)) ({ abrirReportes(enCuentas = true) }) else null,
+                                        onVerCajas = if (puedeVerCajas(rol)) ({ verCajas = true }) else null,
                                         puedeEntregar = admin::puedeEntregarBoletos,
                                         entregar = admin::entregarBoletos,
                                     ),

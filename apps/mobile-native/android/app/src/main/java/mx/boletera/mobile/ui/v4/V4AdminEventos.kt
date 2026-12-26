@@ -97,7 +97,9 @@ internal fun EventosV4(
                                     V4Estado(
                                         glifo = V4AdminGl.EventosLinea,
                                         titulo = "Aún no hay eventos",
-                                        detalle = "Crea tu primer evento desde el panel web y aquí verás su venta en vivo.",
+                                        detalle = if (onCrear != null) "Crea el primero y aquí verás su venta en vivo." else "Cuando se cree el primero, aquí verás su venta en vivo.",
+                                        boton = if (onCrear != null) "Crear evento" else null,
+                                        onBoton = onCrear,
                                     )
                                 }
                             }

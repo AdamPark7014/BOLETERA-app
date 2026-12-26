@@ -210,7 +210,8 @@ struct AdminRaizView: View {
             verEventos: tiene(.eventos) ? { irA(.eventos) } : nil,
             verReembolsos: secciones.contains(.reembolsos) ? { verSeccion(.reembolsos) } : nil,
             verReportes: NegPermisos.puedeVerReportes(rol) ? { verReportes() } : nil,
-            verCuentas: NegPermisos.puedeVerLiquidaciones(rol) ? { verReportes(enCuentas: true) } : nil)
+            verCuentas: NegPermisos.puedeVerLiquidaciones(rol) ? { verReportes(enCuentas: true) } : nil,
+            verCajas: Cajas.puedeVer(rol) ? { cajasAbiertas = true } : nil)
     }
 
     /// Las tarjetas de «Más»: solo lo que este rol puede abrir.

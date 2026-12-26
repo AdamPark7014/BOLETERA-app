@@ -111,6 +111,11 @@ class TaquillaViewModel(
     var sesionVencida by mutableStateOf(false)
         private set
 
+    /** Una pantalla que lleva sus propias llamadas (Cajas) recibió el 401 definitivo. */
+    fun alSinSesion() {
+        sesionVencida = true
+    }
+
     /** La raíz ya cerró la sesión: al volver a entrar con este mismo ViewModel no se sale otra vez. */
     fun sesionAtendida() {
         sesionVencida = false

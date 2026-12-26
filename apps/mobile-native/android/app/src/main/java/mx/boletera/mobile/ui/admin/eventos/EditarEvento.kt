@@ -123,7 +123,7 @@ internal fun EditarEventoPantalla(
     if (sinPantallaDeMapas) {
         AvisoBT(
             titulo = "El mapa del recinto",
-            mensaje = "El mapa se crea y se publica desde Recintos, en el panel web. En la app todavía no se edita.",
+            mensaje = "El mapa se crea y se publica en Recintos. Tu cuenta no tiene ese permiso: pídeselo a un administrador.",
             onEntendido = { sinPantallaDeMapas = false },
         )
     }

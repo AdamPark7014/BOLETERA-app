@@ -159,7 +159,7 @@ fun armarDecisiones(p: PendientesDeDecidir, contracargos: Int, alertas: List<Ale
             Decision(
                 "sin-red", TipoDeDecision.SIN_RED, "a_atorados",
                 "${p.sinRed} ${if (p.sinRed == 1) "venta sin red" else "ventas sin red"} por revisar",
-                "Se revisan en el panel web", null, null, p.sinRed, DestinoAtencion.Ninguno,
+                "Se cobraron sin internet", null, null, p.sinRed, DestinoAtencion.Cajas,
             ),
         )
         if (p.totalSinConfirmar > 0) {

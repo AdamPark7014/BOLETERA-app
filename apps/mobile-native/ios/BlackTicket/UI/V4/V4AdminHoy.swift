@@ -72,6 +72,8 @@ struct AdminSalidasDeHoy {
     var verReembolsos: (() -> Void)? = nil
     var verReportes: (() -> Void)? = nil
     var verCuentas: (() -> Void)? = nil
+    /// «Cajas»; `nil` si el rol no las supervisa.
+    var verCajas: (() -> Void)? = nil
 }
 
 private struct AdminCicloDeDecisiones: Equatable {
@@ -375,6 +377,8 @@ struct V4AdminHoyView: View {
             return nil
         case .reembolsos:
             return salidas.verReembolsos
+        case .cajas:
+            return salidas.verCajas
         case .eventos:
             return salidas.verEventos
         case .evento(let id):

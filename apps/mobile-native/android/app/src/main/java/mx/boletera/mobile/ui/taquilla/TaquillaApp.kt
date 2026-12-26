@@ -332,7 +332,7 @@ private fun TaquillaContenido(
         }
         }
         if (verCajas && verPerfil && puedeVerCajas(session.userRole())) {
-            V4CajasPantalla(remember(api) { CajasApi(api) }, session.userRole(), session.organizationId(), { vm.sesionVencida = true }, onCerrar = { verCajas = false })
+            V4CajasPantalla(remember(api) { CajasApi(api) }, session.userRole(), session.organizationId(), vm::alSinSesion, onCerrar = { verCajas = false })
         }
         // Cobrar es una página completa encima de Vender (con la cabecera y la barra cubiertas).
         if (vm.hojaCobro && hayTurno) {

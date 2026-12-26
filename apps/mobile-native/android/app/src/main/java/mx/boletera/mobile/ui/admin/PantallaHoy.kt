@@ -77,6 +77,8 @@ internal class SalidasDeHoy(
     val onVerReportes: (() -> Unit)? = null,
     /** Abre lo que se paga a promotores; null si el rol no ve ese dinero. */
     val onVerCuentas: (() -> Unit)? = null,
+    /** Abre «Cajas»; null si el rol no las supervisa. */
+    val onVerCajas: (() -> Unit)? = null,
     /** ¿El servidor todavía puede dar los boletos de esta venta cobrada? */
     val puedeEntregar: suspend (id: String) -> Boolean = { false },
     val entregar: suspend (id: String, confirmado: Boolean) -> Unit = { _, _ -> },

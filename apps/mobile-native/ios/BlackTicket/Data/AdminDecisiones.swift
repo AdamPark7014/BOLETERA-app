@@ -15,6 +15,7 @@ enum AdminDestinoDeDecision: Equatable {
     case reembolsos
     case evento(id: String)
     case eventos
+    case cajas
     case ninguno
 }
 
@@ -149,7 +150,7 @@ enum AdminDecisiones {
             filas.append(AdminDecision(
                 clave: "sin-red", tipo: .sinRed, icono: "a_atorados",
                 titulo: "\(p.sinRed) \(p.sinRed == 1 ? "venta sin red" : "ventas sin red") por revisar",
-                detalle: "Se revisan en el panel web", cuenta: p.sinRed, destino: .ninguno))
+                detalle: "Se cobraron sin internet", cuenta: p.sinRed, destino: .cajas))
         }
         if let pagos = dePagos(p) { filas.append(pagos) }
         if contracargos > 0 {

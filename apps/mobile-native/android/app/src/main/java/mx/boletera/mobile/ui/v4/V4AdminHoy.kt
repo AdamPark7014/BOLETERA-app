@@ -270,6 +270,7 @@ private fun SalidasDeHoy.abrir(d: DestinoAtencion): (() -> Unit)? = when (d) {
     DestinoAtencion.Eventos -> onVerEventos
     is DestinoAtencion.Evento -> onAbrirEvento?.let { abrir -> ({ abrir(d.id) }) }
     is DestinoAtencion.Orden -> onAbrirOrden?.let { abrir -> ({ abrir(d.id, d.folio) }) }
+    DestinoAtencion.Cajas -> onVerCajas
     DestinoAtencion.Ninguno -> null
 }
 

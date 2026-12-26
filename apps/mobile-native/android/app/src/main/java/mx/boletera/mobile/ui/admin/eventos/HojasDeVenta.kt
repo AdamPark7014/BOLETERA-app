@@ -287,7 +287,7 @@ internal fun HojaArtistasDelEvento(
                             },
                         )
                     } else if (busqueda.isNotBlank() && catalogo.estado is EstadoCarga.Listo) {
-                        Texto("Ese artista no está en el catálogo. Los artistas nuevos se dan de alta en el panel web.", tam = 14.sp, color = piel.tintaSuave)
+                        Texto("Ese artista no está en el catálogo. Dalo de alta en Más, en Artistas.", tam = 14.sp, color = piel.tintaSuave)
                     }
                 }
             }

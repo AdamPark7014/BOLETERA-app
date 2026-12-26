@@ -241,6 +241,9 @@ sealed interface DestinoAtencion {
     /** Eventos, sin filtro (una zona se agota: se abre la lista de eventos). */
     data object Eventos : DestinoAtencion
 
+    /** «Cajas»: las ventas sin red esperan ahí. */
+    data object Cajas : DestinoAtencion
+
     /** Algo que no se resuelve desde el teléfono. */
     data object Ninguno : DestinoAtencion
 }

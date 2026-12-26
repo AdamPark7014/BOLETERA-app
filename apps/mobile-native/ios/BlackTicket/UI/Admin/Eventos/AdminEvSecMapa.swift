@@ -84,7 +84,7 @@ struct AdminEvSecMapaHoja: View {
             }
         } else {
             AdminV2Aviso(
-                texto: "El mapa se crea y se publica desde Recintos, en el panel web. En la app todavía no se edita.",
+                texto: "El mapa se crea y se publica en Recintos. Tu cuenta no tiene ese permiso: pídeselo a un administrador.",
                 tipo: .info)
         }
     }
