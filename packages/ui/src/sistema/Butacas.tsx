@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { acotarInicio, armarRejilla, columnasDe, type ButacaRejilla } from './butacas-rejilla';
 import { Glifo } from './Glifo';
 import type { EstadoButaca } from './Plano';
@@ -15,9 +15,9 @@ const NOMBRE: Record<EstadoButaca, string> = {
   bloqueada: 'bloqueado',
 };
 
-export function Leyenda({ tono, apartado = false }: { tono: number; apartado?: boolean }) {
+export function Leyenda({ apartado = false }: { apartado?: boolean }) {
   return (
-    <div className="ley" style={{ '--z': `var(--z-${tono})` } as CSSProperties}>
+    <div className="ley">
       <span>
         <i />
         Libre
@@ -56,12 +56,9 @@ function ladoButaca(): number {
  */
 export function Butacas({
   butacas,
-  tono,
   onElegir,
 }: {
   butacas: readonly ButacaSistema[];
-  /** Escalón de color de la zona (0–7). */
-  tono: number;
   /** Solo se llama para butacas libres o elegidas. */
   onElegir?: (id: string) => void;
 }) {
@@ -75,7 +72,8 @@ export function Butacas({
     const el = caja.current;
     if (!el) return undefined;
     const medir = () => {
-      const lado = ladoButaca();
+      // La butaca ya pintada manda (la caja las agranda a 48); sin ninguna, la medida de la base.
+      const lado = el.querySelector<HTMLElement>('.bt')?.offsetWidth || ladoButaca();
       // La letra de la fila (24) y sus dos huecos de 8.
       setCaben(Math.max(1, Math.floor((el.clientWidth - 32 + 8) / (lado + 8))));
     };
@@ -86,14 +84,21 @@ export function Butacas({
   }, []);
 
   const ventana = Math.min(caben, total);
-  // Sin mover, se ve el centro de la zona.
-  const desde = acotarInicio(inicio ?? Math.floor((total - ventana) / 2), total, ventana);
+  // Sin mover, se ven las elegidas (una venta de 2 no puede dejar una fuera); sin ninguna, el centro de la zona.
+  const elegidasEn = filas.flatMap((f) =>
+    f.lugares.flatMap((l, i) => (l?.estado === 'elegida' ? [i] : []))
+  );
+  const medioElegidas = elegidasEn.length
+    ? (Math.min(...elegidasEn) + Math.max(...elegidasEn) + 1) / 2
+    : total / 2;
+  const desde = acotarInicio(inicio ?? Math.floor(medioElegidas - ventana / 2), total, ventana);
   const hasta = desde + ventana;
   const libresEn = (a: number, b: number) =>
     filas.reduce(
       (n, f) => n + f.lugares.slice(a, b).filter((l) => l && l.estado === 'libre').length,
       0
     );
+  const cuantos = (n: number) => `${n} ${n === 1 ? 'libre' : 'libres'}`;
   const visibles = filas.flatMap((f) => f.lugares.slice(desde, hasta)).filter((l) => l != null);
   const numeros = visibles
     .map((l) => Number.parseInt(l.numero, 10))
@@ -104,17 +109,17 @@ export function Butacas({
   const medio = Math.max(1, ventana / 2);
 
   return (
-    <div className="butacas-z" style={{ '--z': `var(--z-${tono})` } as CSSProperties}>
+    <div className="butacas-z">
       {total > ventana ? (
         <div className="nav-as">
           <button
             type="button"
             disabled={desde === 0}
-            aria-label={`${libresEn(0, desde)} libres, ver asientos anteriores`}
+            aria-label={`${cuantos(libresEn(0, desde))}, ver asientos anteriores`}
             onClick={() => mover(-1)}
           >
             <Glifo nombre="caret-left" peso="bold" tam={16} />
-            <span>{libresEn(0, desde)} libres</span>
+            <span>{cuantos(libresEn(0, desde))}</span>
           </button>
           <b className="tt">
             {filas.length > 1
@@ -125,10 +130,10 @@ export function Butacas({
           <button
             type="button"
             disabled={hasta >= total}
-            aria-label={`${libresEn(hasta, total)} libres, ver asientos siguientes`}
+            aria-label={`${cuantos(libresEn(hasta, total))}, ver asientos siguientes`}
             onClick={() => mover(1)}
           >
-            <span>{libresEn(hasta, total)} libres</span>
+            <span>{cuantos(libresEn(hasta, total))}</span>
             <Glifo nombre="caret-right" peso="bold" tam={16} />
           </button>
         </div>
@@ -153,13 +158,7 @@ export function Butacas({
                 );
               }
               const clase =
-                b.estado === 'elegida'
-                  ? 'bt sel'
-                  : b.estado === 'apartada'
-                    ? 'bt apa'
-                    : tono >= 4
-                      ? 'bt libre clara'
-                      : 'bt libre';
+                b.estado === 'elegida' ? 'bt sel' : b.estado === 'apartada' ? 'bt apa' : 'bt libre';
               return (
                 <button
                   key={b.id}

@@ -64,7 +64,7 @@ export function Estado({
       </span>
       <h2>{titulo}</h2>
       {children ? <p>{children}</p> : null}
-      {acciones ? <div className="bts">{acciones}</div> : null}
+      {acciones ? <div className="botones">{acciones}</div> : null}
     </section>
   );
 }

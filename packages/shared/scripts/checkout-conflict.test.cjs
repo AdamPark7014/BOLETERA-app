@@ -52,6 +52,19 @@ describe('checkout-conflict: lectura del 409', () => {
     assert.equal(c.reason, 'seat_lost');
   });
 
+  it('VENTA_POR_DEVOLVER con lo que se debe abre «Devuelve»; sin cifra, no', () => {
+    const c = checkoutConflictFrom(409, {
+      code: 'VENTA_POR_DEVOLVER',
+      refundAmount: 700,
+      paymentMethod: 'MIXED',
+      publicId: 'P-9',
+    });
+    assert.equal(c.kind, 'REFUND_REQUIRED');
+    assert.equal(c.refundAmount, 700);
+    assert.equal(c.paymentMethod, 'MIXED');
+    assert.equal(checkoutConflictFrom(409, { code: 'VENTA_POR_DEVOLVER' }), null);
+  });
+
   it('ORDER_FAILED trae el folio', () => {
     assert.deepEqual(
       checkoutConflictFrom(409, { code: 'ORDER_FAILED', publicId: 'BT-9', message: 'x' }),
@@ -129,6 +142,57 @@ describe('checkout-conflict: total cambiado', () => {
   });
 });
 
+describe('checkout-conflict: el total bajó (la caja cotizó con el ensayo)', () => {
+  const base = { expectedTotal: 540, total: 500 };
+
+  it('tarjeta: devuelve la diferencia en la terminal', () => {
+    const p = totalChangedPrompt({ tender: 'CARD', ...base });
+    assert.deepEqual(p.lines, [
+      'La terminal ya cobró $540.00. El total bajó a $500.00: devuelve $40.00 en la terminal.',
+    ]);
+    assert.equal(p.confirmLabel, 'Ya devolví $40.00');
+    assert.equal(p.cancelLabel, 'Cancelar y devolver $540.00');
+    assert.equal(p.refundOnCancel, 540);
+    assert.equal(p.difference, 40);
+  });
+
+  it('mixto: si la tarjeta no pasa del total nuevo, solo cambia el efectivo', () => {
+    const p = totalChangedPrompt({ tender: 'MIXED', ...base, cardAmount: 300 });
+    assert.deepEqual(p.lines, [
+      'La tarjeta ya cobró $300.00. El total bajó a $500.00: en efectivo son $200.00.',
+    ]);
+    assert.equal(p.confirmLabel, 'Cobrar $200.00 en efectivo');
+  });
+
+  it('mixto: si la tarjeta cobró de más, devuélvelo en la terminal', () => {
+    const p = totalChangedPrompt({ tender: 'MIXED', ...base, cardAmount: 520 });
+    assert.deepEqual(p.lines, [
+      'La tarjeta ya cobró $520.00. El total bajó a $500.00: devuelve $20.00 en la terminal y no cobres efectivo.',
+    ]);
+    assert.equal(p.confirmLabel, 'Ya devolví $20.00');
+  });
+
+  it('efectivo: antes y ahora, sin nada que devolver en la terminal', () => {
+    const p = totalChangedPrompt({ tender: 'CASH', ...base });
+    assert.deepEqual(p.lines, [
+      'Antes $540.00',
+      'Ahora $500.00',
+      'El total bajó: cobra el nuevo y devuelve lo que sobre.',
+    ]);
+    assert.equal(p.confirmLabel, 'Cobrar $500.00');
+    assert.equal(p.refundOnCancel, null);
+  });
+
+  it('en «Por revisar» tampoco pide cobrar de más', () => {
+    const c = checkoutConflictFromBody({ code: 'ORDER_TOTAL_CHANGED', ...base });
+    assert.equal(
+      reviewAdvice(c, 540, defaultMoney, 'CARD'),
+      'El total bajó de $540.00 a $500.00. La terminal ya cobró $540.00: devuelve $40.00 en la terminal y avisa a tu supervisor.'
+    );
+    assert.doesNotMatch(reviewAdvice(c, 540), /Cobra/);
+  });
+});
+
 describe('checkout-conflict: devolver', () => {
   it('reparte la devolución por efectivo y tarjeta', () => {
     assert.deepEqual(splitRefund(500, 'CASH'), { cash: 500, card: 0 });
@@ -180,6 +244,29 @@ describe('checkout-conflict: devolver', () => {
     assert.equal(r.card, 500);
     assert.equal(refundScreenTexts(r).lead, 'Cancelaste la venta porque el total cambió.');
     assert.equal(refundScreenTexts(r).folio, null);
+  });
+
+  it('total cambiado con la terminal ya cobrada: cobrado sin boleto, con su referencia', () => {
+    const t = refundScreenTexts({
+      amount: 540,
+      cash: 240,
+      card: 300,
+      publicId: null,
+      origin: 'CHARGED_NO_TICKET',
+      reference: 'clave-1',
+    });
+    assert.equal(t.title, 'Cobrado sin boleto: devuelve en la terminal');
+    assert.equal(
+      t.lead,
+      'El total cambió después de cobrar en la terminal: no se emitieron boletos.'
+    );
+    assert.equal(t.folio, 'Referencia clave-1');
+    assert.deepEqual(t.lines, [
+      'Efectivo $240.00',
+      'Tarjeta $300.00: anula el cobro en la terminal',
+    ]);
+    assert.equal(t.warning, 'No entregues boletos ni imprimas nada.');
+    assert.equal(t.button, 'Ya lo devolví');
   });
 });
 

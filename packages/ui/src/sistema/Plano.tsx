@@ -33,33 +33,56 @@ export type ModoPlano = 'zonas' | 'sel' | 'mini';
 
 const MAX_ROTULOS = 6;
 
-/** Rótulos de precio sin encimarse: el que choca baja. Calculado para un plano de ~360 px de ancho. */
+/**
+ * Rótulos de precio sin encimarse, sin tapar butacas de otra zona (palcos) ni el escenario, y sin salirse del
+ * plano (calculado para un plano de ~360 px de ancho). Cada zona prueba sus secciones, de la más centrada a la
+ * menos, y unos pasos arriba y abajo; si no cabe en ninguna, se queda sin rótulo (el precio ya está en la lista).
+ */
 function colocarRotulos(
   geo: GeometriaPlanoSistema,
   secciones: readonly SeccionPlanoSistema[],
   zonas: readonly ZonaPlanoSistema[]
 ) {
   if (zonas.length > MAX_ROTULOS) return [];
-  const centro = geo.vista.x + geo.vista.ancho / 2;
-  const unidad = geo.vista.ancho / 360;
+  const { vista } = geo;
+  const centro = vista.x + vista.ancho / 2;
+  const unidad = vista.ancho / 360;
+  const alto = 30 * unidad;
+  const zonaDe = new Map(secciones.map((s) => [s.id, s.zonaId]));
   const puestos: { id: string; texto: string; x: number; y: number; medio: number }[] = [];
-  const candidatos = zonas.flatMap((z) => {
-    const suyas = geo.secciones.filter(
-      (s) => secciones.find((x) => x.id === s.id)?.zonaId === z.id
+  const escenario = geo.escenario
+    ? { x: geo.escenario.rotuloX, y: geo.escenario.rotuloY, medio: 50 * unidad }
+    : null;
+  // Butacas con su zona, para no poner un rótulo encima de las de otra.
+  const butacas = secciones.flatMap((s) => s.butacas.map((b) => ({ x: b.x, y: b.y, z: s.zonaId })));
+  const tapa = (zona: string, x: number, y: number, medio: number) =>
+    butacas.some(
+      (b) => b.z !== zona && Math.abs(b.x - x) < medio && Math.abs(b.y - y) < alto * 0.45
     );
-    if (!suyas.length) return [];
-    const s = suyas.reduce((a, b) => (Math.abs(b.cx - centro) < Math.abs(a.cx - centro) ? b : a));
-    const texto = `${z.nombre} · ${dineroCorto(z.precio)}`;
-    return [{ id: z.id, texto, x: s.cx, y: s.cy, medio: (texto.length * 4.2 + 12) * unidad }];
-  });
-  for (const c of candidatos.sort((a, b) => a.y - b.y)) {
-    let y = c.y;
-    for (const p of puestos) {
-      if (Math.abs(p.x - c.x) < p.medio + c.medio && Math.abs(p.y - y) < 30 * unidad) {
-        y = p.y + 30 * unidad;
+  const candidatos = zonas
+    .flatMap((z) => {
+      const suyas = geo.secciones
+        .filter((s) => zonaDe.get(s.id) === z.id)
+        .sort((a, b) => Math.abs(a.cx - centro) - Math.abs(b.cx - centro));
+      if (!suyas.length) return [];
+      const texto = `${z.nombre} · ${dineroCorto(z.precio)}`;
+      return [{ id: z.id, texto, suyas, medio: (texto.length * 4.2 + 12) * unidad }];
+    })
+    .sort((a, b) => a.suyas[0]!.cy - b.suyas[0]!.cy);
+  const dentro = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
+  for (const c of candidatos) {
+    buscar: for (const paso of [0, 1, -1, 2, -2]) {
+      for (const s of c.suyas) {
+        const x = dentro(s.cx, vista.x + c.medio, vista.x + vista.ancho - c.medio);
+        const y = dentro(s.cy + paso * alto, vista.y + alto / 2, vista.y + vista.alto - alto / 2);
+        const choca = [...puestos, ...(escenario ? [escenario] : [])].some(
+          (p) => Math.abs(p.x - x) < p.medio + c.medio && Math.abs(p.y - y) < alto
+        );
+        if (choca || tapa(c.id, x, y, c.medio)) continue;
+        puestos.push({ id: c.id, texto: c.texto, x, y, medio: c.medio });
+        break buscar;
       }
     }
-    puestos.push({ ...c, y });
   }
   return puestos;
 }
@@ -97,6 +120,25 @@ export function Plano({
     top: `${(((y - vista.y) / vista.alto) * 100).toFixed(2)}%`,
   });
   const elegida = modo !== 'zonas' ? zonaElegida : null;
+  const esElegida = (id: string) => Boolean(elegida) && porSeccion.get(id)?.zonaId === elegida;
+  const zonaDibujada = (s: (typeof geo.secciones)[number]) => {
+    const zonaId = porSeccion.get(s.id)?.zonaId ?? null;
+    const zona = zonaId ? porZona.get(zonaId) : undefined;
+    return (
+      <path
+        key={s.id}
+        d={s.trazo}
+        fill="none"
+        stroke={zona ? `var(--z-${zona.tono})` : 'var(--seat-off)'}
+        strokeWidth={s.grosor}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity={!elegida || zonaId === elegida ? 1 : mini ? 0.3 : 0.35}
+        style={onZona && zonaId ? { cursor: 'pointer' } : undefined}
+        onClick={onZona && zonaId ? () => onZona(zonaId) : undefined}
+      />
+    );
+  };
 
   return (
     <div
@@ -117,40 +159,22 @@ export function Plano({
             />
           </>
         ) : null}
-        {/* El aro dorado va detrás de las zonas: solo asoma su orilla. */}
-        {elegida
-          ? geo.secciones
-              .filter((s) => porSeccion.get(s.id)?.zonaId === elegida)
-              .map((s) => (
-                <path
-                  key={s.id}
-                  d={s.trazo}
-                  fill="none"
-                  stroke="var(--gold-500)"
-                  strokeWidth={s.grosor + vista.ancho / (mini ? 24 : 56)}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              ))
-          : null}
-        {geo.secciones.map((s) => {
-          const zonaId = porSeccion.get(s.id)?.zonaId ?? null;
-          const zona = zonaId ? porZona.get(zonaId) : undefined;
-          return (
+        {/* Primero lo atenuado, luego el aro dorado y encima la zona elegida: así se separa de otra del mismo precio. */}
+        {geo.secciones.filter((s) => !esElegida(s.id)).map(zonaDibujada)}
+        {geo.secciones
+          .filter((s) => esElegida(s.id))
+          .map((s) => (
             <path
-              key={s.id}
+              key={`aro-${s.id}`}
               d={s.trazo}
               fill="none"
-              stroke={zona ? `var(--z-${zona.tono})` : 'var(--seat-off)'}
-              strokeWidth={s.grosor}
+              stroke="var(--gold-500)"
+              strokeWidth={s.grosor + vista.ancho / (mini ? 20 : 40)}
               strokeLinecap="round"
               strokeLinejoin="round"
-              opacity={!elegida || zonaId === elegida ? 1 : mini ? 0.45 : 0.6}
-              style={onZona && zonaId ? { cursor: 'pointer' } : undefined}
-              onClick={onZona && zonaId ? () => onZona(zonaId) : undefined}
             />
-          );
-        })}
+          ))}
+        {geo.secciones.filter((s) => esElegida(s.id)).map(zonaDibujada)}
         {mini ? null : (
           <g pointerEvents="none">
             {geo.secciones.map((s) =>

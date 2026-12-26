@@ -98,7 +98,8 @@ export function checkoutConflictFromBody(body: unknown): CheckoutConflict | null
       currency: text(b.currency) ?? 'MXN',
     };
   }
-  if (code === CHECKOUT_CODES.refundRequired) {
+  // Una venta que quedó por devolver llega con su propio código y lo que se debe: la misma pantalla «Devuelve».
+  if (code === CHECKOUT_CODES.refundRequired || code === 'VENTA_POR_DEVOLVER') {
     const refundAmount = num(b.refundAmount);
     if (refundAmount == null || refundAmount <= 0) return null;
     return {
@@ -141,12 +142,67 @@ export interface TotalChangedPrompt {
   cancelLabel: string;
   /** Lo que ya cobró la terminal: si se cancela hay que devolverlo. Null = no se cobró nada que devolver. */
   refundOnCancel: number | null;
-  /** Lo que sube el cobro con el total nuevo (siempre mayor a 0). */
+  /** Lo que sube (o, si bajó, lo que baja) el total nuevo; siempre mayor a 0. */
   difference: number;
 }
 
 /**
- * `expectedTotal` es lo que el cajero tenía en pantalla y `total` lo que ahora pide el servidor (mayor).
+ * El total BAJÓ (solo pasa cuando la caja cotizó con el ensayo y mandó `totalEnsayado`): si la terminal cobró de más,
+ * se devuelve en la terminal.
+ */
+function totalDroppedPrompt(
+  p: { tender: SaleTender; before: number; now: number; cardAmount?: number },
+  money: Money
+): TotalChangedPrompt {
+  const { before, now } = p;
+  const difference = round2(before - now);
+  const title = 'El total cambió';
+  const cancel = `Cancelar y devolver ${money(before)}`;
+  if (p.tender === 'CARD') {
+    return {
+      title,
+      lines: [
+        `La terminal ya cobró ${money(before)}. El total bajó a ${money(now)}: devuelve ${money(difference)} en la terminal.`,
+      ],
+      confirmLabel: `Ya devolví ${money(difference)}`,
+      cancelLabel: cancel,
+      refundOnCancel: before,
+      difference,
+    };
+  }
+  if (p.tender === 'MIXED') {
+    const card = round2(p.cardAmount ?? 0);
+    const extra = round2(Math.max(0, card - now));
+    const cash = round2(Math.max(0, now - card));
+    return {
+      title,
+      lines: [
+        extra > 0
+          ? `La tarjeta ya cobró ${money(card)}. El total bajó a ${money(now)}: devuelve ${money(extra)} en la terminal y no cobres efectivo.`
+          : `La tarjeta ya cobró ${money(card)}. El total bajó a ${money(now)}: en efectivo son ${money(cash)}.`,
+      ],
+      confirmLabel: extra > 0 ? `Ya devolví ${money(extra)}` : `Cobrar ${money(cash)} en efectivo`,
+      cancelLabel: cancel,
+      refundOnCancel: before,
+      difference,
+    };
+  }
+  return {
+    title,
+    lines: [
+      `Antes ${money(before)}`,
+      `Ahora ${money(now)}`,
+      'El total bajó: cobra el nuevo y devuelve lo que sobre.',
+    ],
+    confirmLabel: `Cobrar ${money(now)}`,
+    cancelLabel: 'Cancelar',
+    refundOnCancel: null,
+    difference,
+  };
+}
+
+/**
+ * `expectedTotal` es lo que el cajero tenía en pantalla y `total` lo que ahora pide el servidor.
  * `cardAmount`: en tarjeta, el total que la terminal ya aprobó; en mixto, solo la parte de tarjeta.
  */
 export function totalChangedPrompt(
@@ -155,6 +211,9 @@ export function totalChangedPrompt(
 ): TotalChangedPrompt {
   const before = round2(p.expectedTotal);
   const now = round2(p.total);
+  if (now < before) {
+    return totalDroppedPrompt({ tender: p.tender, before, now, cardAmount: p.cardAmount }, money);
+  }
   const difference = round2(Math.max(0, now - before));
   if (p.tender === 'CARD') {
     return {
@@ -214,7 +273,8 @@ export function splitRefund(
   return { cash: total, card: 0 };
 }
 
-export type RefundOrigin = 'SERVER' | 'TOTAL_CANCELLED';
+/** `CHARGED_NO_TICKET`: el total cambió con la terminal ya cobrada; no hay orden y la venta no se reintenta. */
+export type RefundOrigin = 'SERVER' | 'TOTAL_CANCELLED' | 'CHARGED_NO_TICKET';
 
 /** Una devolución que el cajero todavía debe hacer. Se guarda en el aparato hasta «Ya lo devolví». */
 export interface PendingRefund {
@@ -226,6 +286,8 @@ export interface PendingRefund {
   card: number;
   currency: string;
   origin: RefundOrigin;
+  /** Con qué buscar el cobro cuando no hay folio: la referencia de la terminal o la clave de la venta. */
+  reference?: string;
   /** ISO 8601, cuándo se detectó. */
   createdAt: string;
 }
@@ -242,19 +304,27 @@ export interface RefundScreenTexts {
 }
 
 export function refundScreenTexts(
-  r: Pick<PendingRefund, 'amount' | 'cash' | 'card' | 'publicId' | 'origin'>,
+  r: Pick<PendingRefund, 'amount' | 'cash' | 'card' | 'publicId' | 'origin' | 'reference'>,
   money: Money = defaultMoney
 ): RefundScreenTexts {
   const lines: string[] = [];
   if (r.cash > 0) lines.push(`Efectivo ${money(r.cash)}`);
   if (r.card > 0) lines.push(`Tarjeta ${money(r.card)}: anula el cobro en la terminal`);
+  const sinBoleto = r.origin === 'CHARGED_NO_TICKET';
   return {
-    title: `Devuelve ${money(r.amount)} al cliente`,
-    lead:
-      r.origin === 'TOTAL_CANCELLED'
+    title: sinBoleto
+      ? 'Cobrado sin boleto: devuelve en la terminal'
+      : `Devuelve ${money(r.amount)} al cliente`,
+    lead: sinBoleto
+      ? 'El total cambió después de cobrar en la terminal: no se emitieron boletos.'
+      : r.origin === 'TOTAL_CANCELLED'
         ? 'Cancelaste la venta porque el total cambió.'
         : 'La venta no se completó: no se emitieron boletos.',
-    folio: r.publicId ? `Venta ${r.publicId}` : null,
+    folio: r.publicId
+      ? `Venta ${r.publicId}`
+      : sinBoleto && r.reference
+        ? `Referencia ${r.reference}`
+        : null,
     lines,
     warning: 'No entregues boletos ni imprimas nada.',
     button: 'Ya lo devolví',
@@ -349,6 +419,14 @@ export function reviewAdvice(
       : `La venta de ${money(amount)} no se completó y no se registró. La terminal ya cobró: véndela otra vez sin cobrar de nuevo o anula el cobro y devuelve lo cobrado.`;
   }
   if (conflict?.kind === 'TOTAL_CHANGED') {
+    if (conflict.total < conflict.expectedTotal) {
+      const back = money(round2(conflict.expectedTotal - conflict.total));
+      const moved = `El total bajó de ${money(conflict.expectedTotal)} a ${money(conflict.total)}.`;
+      if (cash) return `${moved} Devuelve ${back} al cliente y avisa a tu supervisor.`;
+      return tender === 'CARD'
+        ? `${moved} La terminal ya cobró ${money(conflict.expectedTotal)}: devuelve ${back} en la terminal y avisa a tu supervisor.`
+        : `${moved} Devuelve ${back} al cliente (en la terminal si la tarjeta cobró de más) y avisa a tu supervisor.`;
+    }
     const difference = round2(Math.max(0, conflict.total - conflict.expectedTotal));
     if (cash) {
       return `El total cambió de ${money(conflict.expectedTotal)} a ${money(conflict.total)}. Cobra ${money(difference)} más al cliente y avisa a tu supervisor.`;

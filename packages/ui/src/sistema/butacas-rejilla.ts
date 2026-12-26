@@ -1,5 +1,6 @@
 /** Acomodo de las butacas de una zona en filas y columnas, para verlas por ventanas en cualquier ancho. */
-export type ButacaRejilla = { id: string; fila: string; numero: string };
+/** `orden`: posición física en la fila (p. ej. la x del mapa). Sin ella se ordena por número. */
+export type ButacaRejilla = { id: string; fila: string; numero: string; orden?: number };
 
 export type FilaRejilla<B extends ButacaRejilla> = { fila: string; lugares: (B | null)[] };
 
@@ -18,7 +19,9 @@ export function armarRejilla<B extends ButacaRejilla>(butacas: readonly B[]): Fi
   );
   const largo = Math.max(0, ...filas.map(([, l]) => l.length));
   return filas.map(([fila, lista]) => {
-    lista.sort((a, b) => porNumero.compare(a.numero, b.numero));
+    lista.sort((a, b) =>
+      a.orden != null && b.orden != null ? a.orden - b.orden : porNumero.compare(a.numero, b.numero)
+    );
     const antes = Math.floor((largo - lista.length) / 2);
     return {
       fila,

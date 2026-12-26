@@ -19,6 +19,8 @@ export type Persona = {
   puesto: string;
   /** A dónde lleva tocar la persona (perfil o Más). */
   href?: string;
+  /** O abre algo sin salir de la pantalla (el «Más» de la caja). */
+  alTocar?: () => void;
 };
 
 /** La app pasa su `Link` (next/link) para que la navegación no recargue; sin él, un `<a>`. */
@@ -103,9 +105,20 @@ export function Marco({
         {enlaces(items, Link, 'it')}
         <div className="pie-nav">
           {extraNav}
-          <span className="av" role="img" aria-label={persona.nombre}>
-            {persona.iniciales}
-          </span>
+          {persona.alTocar ? (
+            <button
+              type="button"
+              className="av"
+              aria-label={`${persona.iniciales}, ${persona.nombre}: más opciones`}
+              onClick={persona.alTocar}
+            >
+              {persona.iniciales}
+            </button>
+          ) : (
+            <span className="av" role="img" aria-label={persona.nombre}>
+              {persona.iniciales}
+            </span>
+          )}
         </div>
       </nav>
       <nav className="lateral marco-nav" aria-label="Navegación">
@@ -121,6 +134,10 @@ export function Marco({
             <Link href={persona.href} className="yo">
               {yo}
             </Link>
+          ) : persona.alTocar ? (
+            <button type="button" className="yo" onClick={persona.alTocar}>
+              {yo}
+            </button>
           ) : (
             <div className="yo">{yo}</div>
           )}
