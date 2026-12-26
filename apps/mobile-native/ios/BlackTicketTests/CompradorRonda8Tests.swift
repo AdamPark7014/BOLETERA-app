@@ -220,16 +220,16 @@ final class CompradorR8SugerenciasTests: XCTestCase {
 final class CompradorR8EsperaTests: XCTestCase {
 
     func testElAvisoDiceElPrecioPorBoletoYElTotalAPagar() {
-        XCTAssertEqual(EsperaRonda8.precioPorBoleto(1600), "Precio por boleto $1,600.00")
-        XCTAssertEqual(EsperaRonda8.totalAPagar(precio: 1600, cantidad: 2), "Total a pagar $3,200.00")
-        XCTAssertEqual(EsperaRonda8.detalleDelTotal(precio: 1600, cantidad: 2), "2 boletos × $1,600.00")
+        XCTAssertEqual(EsperaRonda8.precioPorBoleto(1600), "Precio por boleto $1,600")
+        XCTAssertEqual(EsperaRonda8.totalAPagar(precio: 1600, cantidad: 2), "Total a pagar $3,200")
+        XCTAssertEqual(EsperaRonda8.detalleDelTotal(precio: 1600, cantidad: 2), "2 boletos × $1,600")
     }
 
     func testConUnSoloBoletoNoHayCuentaQueExplicar() {
-        XCTAssertEqual(EsperaRonda8.totalAPagar(precio: 800, cantidad: 1), "Total a pagar $800.00")
+        XCTAssertEqual(EsperaRonda8.totalAPagar(precio: 800, cantidad: 1), "Total a pagar $800")
         XCTAssertNil(EsperaRonda8.detalleDelTotal(precio: 800, cantidad: 1))
         // Una cantidad que no tiene sentido se trata como un boleto.
-        XCTAssertEqual(EsperaRonda8.totalAPagar(precio: 800, cantidad: 0), "Total a pagar $800.00")
+        XCTAssertEqual(EsperaRonda8.totalAPagar(precio: 800, cantidad: 0), "Total a pagar $800")
     }
 
     func testSinPrecioNoSeInventaUnTotal() {

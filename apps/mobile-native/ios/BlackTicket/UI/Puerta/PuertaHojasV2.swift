@@ -34,17 +34,32 @@ private struct PielSobreCamaraModificador: ViewModifier {
 
 struct PielDePuertaModificador: ViewModifier {
     @Environment(\.colorScheme) private var esquemaDelSistema
+    /// Lo que pide el veredicto mientras cubre la pantalla (letra negra del reloj sobre verde y ámbar, blanca sobre rojo).
+    @State private var esquemaDelVeredicto: ColorScheme?
 
     func body(content: Content) -> some View {
         let apariencia: Apariencia = Apariencia.compartida
         let modo: ModoApariencia = apariencia.eligio ? apariencia.modo : ModoApariencia.oscuro
         let oscuro: Bool = modo.resolverOscuro(sistemaOscuro: esquemaDelSistema == .dark)
         let piel: Piel = Pieles.de(.comprador, oscuro: oscuro)
-        let esquema: ColorScheme = oscuro ? ColorScheme.dark : ColorScheme.light
+        let propio: ColorScheme = oscuro ? ColorScheme.dark : ColorScheme.light
+        // Con «Automática» el tema se lee del sistema: cambiarlo aquí movería también la piel, así que se queda como está.
+        let esquema: ColorScheme = modo == .automatico ? propio : (esquemaDelVeredicto ?? propio)
         return content
             .environment(\.piel, piel)
             .tint(piel.acento)
+            .onPreferenceChange(EsquemaDeVeredicto.self) { (nuevo: ColorScheme?) in
+                Task { @MainActor in esquemaDelVeredicto = nuevo }
+            }
             .preferredColorScheme(esquema)
+    }
+}
+
+/// El esquema que pide el veredicto a pantalla completa para que el reloj y la señal se lean sobre su color.
+struct EsquemaDeVeredicto: PreferenceKey {
+    static let defaultValue: ColorScheme? = nil
+    static func reduce(value: inout ColorScheme?, nextValue: () -> ColorScheme?) {
+        value = value ?? nextValue()
     }
 }
 

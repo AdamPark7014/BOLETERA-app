@@ -246,7 +246,7 @@ struct ReventaComprarHoja: View {
     @ViewBuilder
     private var confirmacion: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("PRECIO DEL BOLETO")
+            Text("Precio del boleto")
                 .font(Tipografia.texto(11, .bold))
                 .foregroundStyle(piel.tintaSuave)
             Text(Formato.precio(anuncio.precio))

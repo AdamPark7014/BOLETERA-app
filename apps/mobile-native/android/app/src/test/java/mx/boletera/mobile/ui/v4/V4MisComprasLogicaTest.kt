@@ -66,7 +66,7 @@ class V4MisComprasLogicaTest {
         val aviso = V4MisComprasLogica.pendientes(listOf(c), ahora).single()
         assertEquals(V4TipoDePendiente.DAR_CUENTA, aviso.tipo)
         assertEquals("Falta tu cuenta para devolverte el dinero", aviso.titulo)
-        assertEquals("«Noche de Stand Up» se canceló. Danos una CLABE a tu nombre y te devolvemos $1,160.00.", aviso.detalle)
+        assertEquals("«Noche de Stand Up» se canceló. Danos una CLABE a tu nombre y te devolvemos $1,160.", aviso.detalle)
         assertEquals("Dar mi cuenta", aviso.boton)
     }
 
@@ -74,7 +74,7 @@ class V4MisComprasLogicaTest {
     fun sinEventoCanceladoElAvisoNoDiceQueSeCancelo() {
         val c = compra(orden(status = "PENDING_REFUND", metodo = "OXXO", reembolsos = reembolsoPendiente))
         val aviso = V4MisComprasLogica.pendientes(listOf(c), ahora).single()
-        assertEquals("«Noche de Stand Up»: danos una CLABE a tu nombre y te devolvemos $1,160.00.", aviso.detalle)
+        assertEquals("«Noche de Stand Up»: danos una CLABE a tu nombre y te devolvemos $1,160.", aviso.detalle)
     }
 
     /* ── Avisos de pago ── */
@@ -150,9 +150,9 @@ class V4MisComprasLogicaTest {
         val lineas = V4MisComprasLogica.lineasDelRecibo(parseCompras(raw).single(), extra)
         assertEquals(
             listOf(
-                V4LineaDeRecibo("2 × Platea baja · Fila F · 11 y 12", "$600.00"),
-                V4LineaDeRecibo("Cargo por servicio", "$100.00"),
-                V4LineaDeRecibo("IVA", "$112.00"),
+                V4LineaDeRecibo("2 × Platea baja · Fila F · 11 y 12", "$600"),
+                V4LineaDeRecibo("Cargo por servicio", "$100"),
+                V4LineaDeRecibo("IVA", "$112"),
             ),
             lineas,
         )

@@ -49,6 +49,16 @@ enum ColoresPuerta {
         }
     }
 
+    /// El mismo tono como LETRA sobre el fondo de la piel: en Marfil los claros de arriba (verde menta, naranja) no se leen sobre blanco.
+    static func letra(_ tono: TonoVeredicto, _ piel: Piel) -> Color {
+        if piel.oscura { return color(tono) }
+        switch tono {
+        case .verde: return piel.v4.ok
+        case .ambar: return piel.v4.warn
+        case .rojo: return piel.v4.bad
+        }
+    }
+
     /// Los mismos tres tonos, claros: el destello de pantalla completa.
     static let destelloPase = Color(hex: 0x4ADE80)
     static let destelloRechazo = Color(hex: 0xFF4D4D)
@@ -703,7 +713,7 @@ private struct FilaHistorialPuertaView: View {
     @Environment(\.dynamicTypeSize) var tamanoDeLetra
 
     private var renglon: RenglonHistorial { registro.renglon }
-    private var color: Color { ColoresPuerta.color(renglon.tono) }
+    private var color: Color { ColoresPuerta.letra(renglon.tono, piel) }
 
     /// La hora del teléfono; con fecha si fue otro día.
     private var hora: String { V4Hora.a24(ReglasPuerta.horaDeHistorial(registro.ms, ahoraMs: ahoraMs)) }

@@ -59,7 +59,7 @@ final class CuentaMaquetaTests: XCTestCase {
         let enVenta = VentaDeGuardado(desde: 812)
         XCTAssertEqual(
             CuentaMaqueta.insigniaDeGuardado(guardado(), venta: enVenta, ahora: ahora),
-            InsigniaDeCuenta(texto: "Desde $812.00", tono: .info)
+            InsigniaDeCuenta(texto: "Desde $812", tono: .info)
         )
         XCTAssertNil(CuentaMaqueta.insigniaDeGuardado(guardado(), venta: VentaDeGuardado(), ahora: ahora), "sin precio no se inventa")
         XCTAssertNil(CuentaMaqueta.insigniaDeGuardado(guardado(), venta: nil, ahora: ahora), "sin ficha no hay etiqueta")
@@ -108,7 +108,7 @@ final class CuentaMaquetaTests: XCTestCase {
         XCTAssertEqual(pendientes[0].accion, .darCuenta(reembolsoId: "r1"))
         XCTAssertEqual(
             pendientes[0].detalle,
-            "«Noche de Stand Up» se canceló. Danos una CLABE a tu nombre y te devolvemos $1,160.00."
+            "«Noche de Stand Up» se canceló. Danos una CLABE a tu nombre y te devolvemos $1,160."
         )
     }
 
@@ -131,7 +131,7 @@ final class CuentaMaquetaTests: XCTestCase {
         XCTAssertTrue(CuentaMaqueta.enCurso(enCamino, ahora: ahora), "con tarjeta el dinero va en camino")
         let parcial = compra(evento: evento(), reembolsos: [reembolso()])
         XCTAssertEqual(CuentaMaqueta.insignia(parcial, ahora: ahora), InsigniaDeCuenta(texto: "Pagada", tono: .ok))
-        XCTAssertEqual(CuentaMaqueta.subtituloDeFila(parcial, ahora: ahora), "2 boletos · Reembolso de $1,160.00 en camino")
+        XCTAssertEqual(CuentaMaqueta.subtituloDeFila(parcial, ahora: ahora), "2 boletos · Reembolso de $1,160 en camino")
         let sinCuenta = compra(crudo: "PENDING_REFUND", estado: .reembolsoEnCurso, metodo: "OXXO", reembolsos: [reembolso()])
         XCTAssertFalse(CuentaMaqueta.enCurso(sinCuenta, ahora: ahora), "lo que falta de cuenta se ve arriba y en el historial")
         XCTAssertEqual(CuentaMaqueta.insignia(sinCuenta, ahora: ahora), InsigniaDeCuenta(texto: "Falta tu cuenta", tono: .aviso))

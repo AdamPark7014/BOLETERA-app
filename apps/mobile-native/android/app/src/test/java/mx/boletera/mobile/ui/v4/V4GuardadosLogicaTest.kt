@@ -34,7 +34,7 @@ class V4GuardadosLogicaTest {
 
     @Test
     fun conPrecioDiceDesde() {
-        assertEquals(V4ChipDeGuardado("Desde $812.00", V4TonoDeChip.PRECIO), chip())
+        assertEquals(V4ChipDeGuardado("Desde $812", V4TonoDeChip.PRECIO), chip())
     }
 
     @Test
@@ -64,16 +64,16 @@ class V4GuardadosLogicaTest {
 
     @Test
     fun ventaYaAbiertaVuelveAlPrecio() {
-        assertEquals("Desde $812.00", chip(f = ficha(abre = "2026-12-01T16:00:00Z"))?.texto)
+        assertEquals("Desde $812", chip(f = ficha(abre = "2026-12-01T16:00:00Z"))?.texto)
     }
 
     @Test
     fun agotadoSoloSiTodasLasZonasLoEstan() {
         assertEquals(V4ChipDeGuardado("Agotado", V4TonoDeChip.GRIS), chip(f = ficha(agotadas = listOf(true, true))))
         assertEquals("Agotado · en lista", chip(f = ficha(agotadas = listOf(true)), enLista = true)?.texto)
-        assertEquals("Desde $812.00", chip(f = ficha(agotadas = listOf(true, false)), enLista = true)?.texto)
+        assertEquals("Desde $812", chip(f = ficha(agotadas = listOf(true, false)), enLista = true)?.texto)
         // Sin ofertas no se puede afirmar que esté agotado.
-        assertEquals("Desde $812.00", chip(f = ficha(agotadas = emptyList()))?.texto)
+        assertEquals("Desde $812", chip(f = ficha(agotadas = emptyList()))?.texto)
     }
 
     @Test
@@ -96,7 +96,7 @@ class V4GuardadosLogicaTest {
         val g = mx.boletera.mobile.data.parseGuardados(
             """{"items":[{"eventId":"e1","event":{"id":"e1","slug":"s","title":"Sinfónica","startsAt":"2027-02-28T03:00:00Z","status":"SCHEDULED","minPriceAllIn":812,"soldOut":false,"salesStartAt":null}}]}""",
         ).single()
-        assertEquals(V4ChipDeGuardado("Desde $812.00", V4TonoDeChip.PRECIO), V4GuardadosLogica.chip(g, null, ahora))
+        assertEquals(V4ChipDeGuardado("Desde $812", V4TonoDeChip.PRECIO), V4GuardadosLogica.chip(g, null, ahora))
         assertEquals(emptyList<Guardado>(), V4GuardadosLogica.fichasPorPedir(listOf(g), ahora))
         val agotado = g.copy(agotado = true)
         assertEquals(V4ChipDeGuardado("Agotado", V4TonoDeChip.GRIS), V4GuardadosLogica.chip(agotado, null, ahora))

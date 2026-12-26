@@ -119,7 +119,7 @@ def primera_vez(p: Pantalla, elegir: bool) -> None:
         return
     p.captura("primera-vez", ["¿Qué te gusta ver?"], t=10, extra_espera=3)
     puestos = 0
-    for gusto in ["Conciertos", "Teatro", "Festivales", "Comedia", "Stand up", "Deportes", "Familiar"]:
+    for gusto in ["Música", "Teatro", "Festivales", "Comedia", "Stand up", "Deportes", "Familiar"]:
         p.volcar()
         if puestos < 3 and p.tocar_si_hay(gusto, exacto=True, campo="ambos"):
             puestos += 1
@@ -1804,9 +1804,9 @@ def promotor(p: Pantalla) -> None:
             p.atras()
 
     with Paso(p, "entradas", rec):
-        pestana(p, "Entradas", ["personas dentro", "Última hora", "Por entrar", "Todavía no hay boletos vendidos"], t=30)
+        pestana(p, "Entradas", ["Han entrado", "Última hora", "Por entrar", "Todavía no hay boletos vendidos"], t=30)
         time.sleep(1.5)
-        p.captura("entradas", ["personas dentro", "Última hora", "Por entrar", "Todavía no hay boletos vendidos"], t=15)
+        p.captura("entradas", ["Han entrado", "Última hora", "Por entrar", "Todavía no hay boletos vendidos"], t=15)
         p.bajar(0.5)
         p.captura("entradas-abajo", ["Puerta por día", "Entraron", "Por entrar", "Última hora"], t=10)
 

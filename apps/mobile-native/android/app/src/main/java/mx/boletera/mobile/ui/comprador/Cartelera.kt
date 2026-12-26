@@ -79,7 +79,7 @@ fun CatalogEvent.aCard(): EventoCard = EventoCard(
 object Categorias {
     /** Nombre en español de las categorías del API, como las dice la gente. */
     fun etiqueta(clave: String?): String = when (clave?.uppercase()) {
-        "MUSIC" -> "Conciertos"
+        "MUSIC" -> "Música"
         "SPORTS" -> "Deportes"
         "THEATER" -> "Teatro"
         "COMEDY" -> "Comedia"

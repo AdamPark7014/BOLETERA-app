@@ -387,7 +387,7 @@ struct V4RecFila: View {
         .frame(maxWidth: .infinity, minHeight: 116, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
-                .fill(elegida ? V4Oro.c50 : c.card)
+                .fill(elegida ? (c.oscuro ? V4Oro.c300.opacity(0.16) : V4Oro.c50) : c.card)
                 .v4Sombra(1, radio: V4Radio.xl, c)
         }
         .overlay {

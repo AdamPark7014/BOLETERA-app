@@ -69,7 +69,7 @@ class CarteleraTest {
 
     @Test
     fun categoriasEnEspanolYOrdenadasPorLasQueMasHay() {
-        assertEquals("Conciertos", Categorias.etiqueta("MUSIC"))
+        assertEquals("Música", Categorias.etiqueta("MUSIC"))
         assertEquals("Teatro", Categorias.etiqueta("theater"))
         assertEquals("Deportes", Categorias.etiqueta("SPORTS"))
         assertEquals("Otros", Categorias.etiqueta(null))

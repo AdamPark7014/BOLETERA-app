@@ -144,6 +144,9 @@ final class Vista3DDeFicha {
         avisoDeFallo = aviso
     }
 
+    /// El aviso ya se leyó.
+    func olvidarAvisoDeFallo() { avisoDeFallo = nil }
+
     /// Vuelve al plano 2D.
     func cerrar() {
         tarea?.cancel()
@@ -528,6 +531,16 @@ struct Mapa3DDeFicha: View {
     /// Segundos a la vista que se le dan al 3D para dibujar algo antes de volver al plano.
     static let segundosParaElPrimerCuadro = 6
 
+    /// El simulador de las capturas dibuja el 3D por software y tarda más que un teléfono: solo en DEBUG, `-BT_SEGUNDOS_3D 60` le da más
+    /// tiempo para poder fotografiarlo. La app de la gente usa siempre los 6 s.
+    private static var topeDeSegundos: Int {
+        #if DEBUG
+        let deLaPrueba: Int = UserDefaults.standard.integer(forKey: "BT_SEGUNDOS_3D")
+        if deLaPrueba > 0 { return deLaPrueba }
+        #endif
+        return segundosParaElPrimerCuadro
+    }
+
     @MainActor
     private func vigilarElPrimerCuadro(_ vista: Vista3DDeFicha) async {
         var activos = 0
@@ -548,7 +561,7 @@ struct Mapa3DDeFicha: View {
             let cedido: Bool = vista.enPantallaCompleta && !esPantallaCompleta
             guard vista.activa, vista.datos != nil, visible, !cedido else { continue }
             activos += 1
-            if activos >= Self.segundosParaElPrimerCuadro {
+            if activos >= Self.topeDeSegundos {
                 vista.caerAlPlano(codigo: "sin-primer-cuadro")
                 return
             }

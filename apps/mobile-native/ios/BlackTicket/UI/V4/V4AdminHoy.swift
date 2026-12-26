@@ -589,7 +589,7 @@ private struct V4AdminSiguiente: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(hace.isEmpty ? "Lo siguiente" : "Lo siguiente · \(hace)")
                             .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
-                            .foregroundStyle(c.bad)
+                            .foregroundStyle(c.goldText)
                         Text(decision.titulo)
                             .v4(.seccion)
                             .foregroundStyle(c.tx)

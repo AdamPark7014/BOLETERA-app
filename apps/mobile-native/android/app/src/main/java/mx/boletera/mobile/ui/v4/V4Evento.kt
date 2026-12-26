@@ -363,6 +363,8 @@ private fun V4EncabezadoDeLaFicha(
                     size = size.copy(height = alto),
                     alpha = velo() * (1f - progreso()),
                 )
+                // Mientras cambia de negro a claro el fondo sigue tapando: la cuenta regresiva se leía a través del encabezado.
+                if (progreso() > 0f) drawRect(V4Negro, alpha = velo())
                 drawRect(c.bg, alpha = progreso())
             }
             .statusBarsPadding(),

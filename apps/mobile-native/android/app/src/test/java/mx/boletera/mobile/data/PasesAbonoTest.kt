@@ -58,7 +58,7 @@ class PasesAbonoTest {
     @Test
     fun sinNadaQueLosDistinga_seUsaElPrecio() {
         val r = nombresDistinguidos(listOf(abono("1", "Abono", precio = 4800.0), abono("2", "Abono", precio = 6200.0)))
-        assertTrue(r["1"]!!.endsWith("$4,800.00"))
-        assertTrue(r["2"]!!.endsWith("$6,200.00"))
+        assertTrue(r["1"]!!.endsWith("$4,800"))
+        assertTrue(r["2"]!!.endsWith("$6,200"))
     }
 }

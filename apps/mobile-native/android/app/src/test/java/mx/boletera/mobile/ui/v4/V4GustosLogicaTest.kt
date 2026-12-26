@@ -15,7 +15,7 @@ class V4GustosLogicaTest {
     @Test
     fun elGustoEsElGeneroYSiNoHayLaCategoria() {
         assertEquals("Jazz", V4GustosLogica.gustoDe(evento("a", " jazz ")))
-        assertEquals("Conciertos", V4GustosLogica.gustoDe(evento("a")))
+        assertEquals("Música", V4GustosLogica.gustoDe(evento("a")))
         assertEquals(null, V4GustosLogica.gustoDe(evento("a", categoria = "OTHER")))
         assertEquals(V4GustosLogica.clave("Electrónica"), V4GustosLogica.clave("ELECTRONICA "))
     }

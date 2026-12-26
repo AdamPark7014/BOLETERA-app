@@ -52,6 +52,12 @@ struct MapaDeFicha: View {
             if let aviso = modelo.vista3D.avisoDeFallo {
                 BannerAviso(texto: aviso, tipo: .aviso)
                     .padding(.bottom, Esp.s)
+                    // Se lee y se va: dejado fijo le quitaba alto al plano durante toda la compra.
+                    .task(id: aviso) {
+                        try? await Task.sleep(nanoseconds: 7_000_000_000)
+                        guard !Task.isCancelled else { return }
+                        withAnimation(V4Mov.suave) { modelo.vista3D.olvidarAvisoDeFallo() }
+                    }
             }
             if conVista3D && !ocultarFilaDeVista {
                 filaDeVista(en3D: en3D)

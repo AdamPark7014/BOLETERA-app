@@ -113,6 +113,8 @@ struct V4AdminEventoDetalleView: View {
     /// Desde este ancho el Resumen lleva «Gestionar» al lado (solo en el panel del iPad acostado).
     static let anchoParaDosColumnas: CGFloat = 640
     @State private var anchoDelPanel: CGFloat = 0
+    /// La cabecera ya subió: hace falta la barra con el nombre detrás del botón de regreso.
+    @State private var desplazada = false
 
     private var pestanaActiva: V4AdminPestanaEvento {
         V4AdminPestanaEvento.activa(elegida: elegida, visibles: secciones)
@@ -137,6 +139,11 @@ struct V4AdminEventoDetalleView: View {
                 VStack(alignment: .leading, spacing: incrustado ? V4Espacio.s4 : 0) {
                     V4AdminHeroEvento(
                         ficha: ficha, areaSuperior: arriba, anchoTotal: anchoTotal, tarjeta: incrustado)
+                        .background {
+                            GeometryReader { (g: GeometryProxy) in
+                                Color.clear.preference(key: V4AdminFichaDesplazada.self, value: g.frame(in: .global).minY < -12)
+                            }
+                        }
                     VStack(alignment: .leading, spacing: V4Espacio.seccion) {
                         pestanas
                         contenidoDeLaPestana
@@ -153,6 +160,28 @@ struct V4AdminEventoDetalleView: View {
             }
             // Cada pestaña arranca arriba: no hereda el desplazamiento de la anterior.
             .id(pestanaActiva.rawValue)
+            .onPreferenceChange(V4AdminFichaDesplazada.self) { (nuevo: Bool) in
+                Task { @MainActor in desplazada = nuevo }
+            }
+            // Al desplazarse, lo que sube pasa detrás de una barra con el nombre del evento, no por debajo del botón de regreso.
+            .overlay(alignment: .top) {
+                if !incrustado {
+                    Text(ficha.titulo)
+                        .font(V4Rol.fuerte.font)
+                        .foregroundStyle(c.tx)
+                        .lineLimit(1)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                        .padding(.horizontal, V4Espacio.s4 + V4Espacio.toque + V4Espacio.s2)
+                        .frame(maxWidth: .infinity, minHeight: V4Espacio.toque + V4Espacio.s2)
+                        .padding(.top, arriba)
+                        .background(c.bg)
+                        .overlay(alignment: .bottom) { Rectangle().fill(c.line).frame(height: 1) }
+                        .opacity(desplazada ? 1 : 0)
+                        .animation(V4Mov.suave, value: desplazada)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
             .overlay(alignment: .topLeading) {
                 if !incrustado {
                     V4BotonRedondo(glifo: "caret-left", etiqueta: "Cerrar", peso: .negrita, lado: V4Espacio.toque, sobreArte: true) {
@@ -211,7 +240,9 @@ struct V4AdminEventoDetalleView: View {
                 }
                 .padding(.horizontal, -V4Espacio.margen)
                 .contentMargins(.horizontal, V4Espacio.margen, for: .scrollContent)
-                // La pestaña elegida se ve completa: «Gestionar» quedaba cortada en el borde aun estando activa.
+                // La pestaña elegida se ve completa: «Gestionar» quedaba cortada en el borde aun estando activa. El lector se rehace con
+                // cada pestaña (`.id` de arriba), así que también se acomoda al aparecer: ahí el cambio ya pasó.
+                .task { proxy.scrollTo(pestanaActiva, anchor: .center) }
                 .onChange(of: pestanaActiva) { (_: V4AdminPestanaEvento, nueva: V4AdminPestanaEvento) in
                     withAnimation(V4Mov.suave) { proxy.scrollTo(nueva, anchor: .center) }
                 }
@@ -635,6 +666,14 @@ struct V4AdminEventoDetalleView: View {
 }
 
 // MARK: Arte a sangre
+
+/// ¿La cabecera de la ficha ya se desplazó hacia arriba?
+private struct V4AdminFichaDesplazada: PreferenceKey {
+    static let defaultValue: Bool = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
 
 /// El arte del evento con el título a la izquierda y la cara a la derecha. El arte ocupa solo la parte derecha del marco y se funde con
 /// el negro hacia la izquierda: el texto nunca cae sobre la cara. Esquinas de abajo a 30 pt.

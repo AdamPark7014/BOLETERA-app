@@ -554,13 +554,13 @@ struct HojaAdmisionPuertaView: View {
             if let motivo = motivoApagado {
                 Text(motivo)
                     .font(Tipografia.texto(16, .semibold))
-                    .foregroundStyle(ColoresPuerta.marcoAviso)
+                    .foregroundStyle(ColoresPuerta.letra(.ambar, piel))
                     .multilineTextAlignment(.leading)
                     .accessibilityIdentifier("puerta.admision.motivo")
             } else if puedeEnviar {
                 Text(PuertaAdmisionReglas.listoParaPasar)
                     .font(Tipografia.texto(16, .semibold))
-                    .foregroundStyle(ColoresPuerta.escanear)
+                    .foregroundStyle(ColoresPuerta.letra(.verde, piel))
                     .multilineTextAlignment(.leading)
                     .accessibilityIdentifier("puerta.admision.listo")
             }
@@ -917,7 +917,7 @@ private struct FilaIdentificacionPuerta: View {
             HStack(spacing: Esp.m) {
                 Image(systemName: marcada ? "checkmark.square.fill" : "square")
                     .font(.system(size: 28))
-                    .foregroundStyle(marcada ? ColoresPuerta.escanear : piel.tintaSuave)
+                    .foregroundStyle(marcada ? ColoresPuerta.letra(.verde, piel) : piel.tintaSuave)
                     .accessibilityHidden(true)
                 // PU7-03: en las líneas que hagan falta, sin «…» (con letra grande se partía en «Vi su identi…»).
                 Text("Vi su identificación")

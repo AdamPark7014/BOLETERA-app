@@ -81,12 +81,10 @@ struct EventoZonasView: View {
         .onChange(of: modelo.ofertaId) { _, _ in abrirNivelElegido() }
     }
 
-    /// «Elige tu zona» sin mapa (maqueta 83); con el mapa de la ficha encima, «Zonas» como siempre. El texto «Zonas» sigue siendo el
+    /// «Elige tu zona» mientras haya algo que elegir (igual que Android); agotado, «Zonas». El texto «Zonas» sigue siendo el
     /// identificador de la sección.
-    @ViewBuilder
     private var encabezado: some View {
-        let sinMapa: Bool = altoMapa == nil && !mapaAparte
-        Text(piel.v2 && sinMapa && hayDisponibles ? "Elige tu zona" : "Zonas")
+        Text(hayDisponibles ? "Elige tu zona" : "Zonas")
             .font(Tipo.subtitulo)
             .foregroundStyle(piel.tinta)
             .accessibilityAddTraits(.isHeader)

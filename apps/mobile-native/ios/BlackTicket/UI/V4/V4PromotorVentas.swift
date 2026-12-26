@@ -725,9 +725,9 @@ struct V4PromotorAcciones: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text("Compartir")
                     .font(V4Rol.etiqueta.font)
-                    .foregroundStyle(c.info)
+                    .foregroundStyle(c.goldText)
                 V4Glifo("export", .regular, tam: 18)
-                    .foregroundStyle(c.info)
+                    .foregroundStyle(c.goldText)
             }
             .padding(.horizontal, V4Espacio.s4)
             .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)

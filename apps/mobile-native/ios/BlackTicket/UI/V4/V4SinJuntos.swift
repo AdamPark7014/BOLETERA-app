@@ -24,7 +24,7 @@ struct V4SinJuntosHoja: View {
                         .foregroundStyle(c.tx)
                         .accessibilityAddTraits(.isHeader)
                 }
-                .padding(.top, V4Espacio.s2)
+                .padding(.top, V4Espacio.s6)
 
                 if !pendiente.lineas.isEmpty {
                     V4Tarjeta(relleno: V4Espacio.s3) {

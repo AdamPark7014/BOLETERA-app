@@ -57,11 +57,10 @@ enum Formato {
         return f.string(from: NSNumber(value: valor)) ?? "$\(valor)"
     }
 
-    /// EL formateador de precios del comprador: «$983.00», «$982.80», «$1,965.60». SIEMPRE con centavos (MAPA-R4-03): con
-    /// cargos e IVA incluidos los precios casi nunca son redondos, y «$558» junto a «$1,227.60» en la misma pantalla eran dos
-    /// formatos para lo mismo (ficha, mapa, barra de compra, desglose y pago comparten esta regla).
+    /// EL formateador de precios del comprador, con la regla de montos del sistema v4: «$983», «$982.80», «$1,965.60». Los centavos
+    /// se escriben solo si los hay. Se redondea al centavo antes de decidir (982.9999999 son «$983»).
     static func precio(_ valor: Double) -> String {
-        return pesos(valor, decimales: 2)
+        return pesos((valor * 100).rounded() / 100)
     }
 
     /// «1,234» (miles con coma).

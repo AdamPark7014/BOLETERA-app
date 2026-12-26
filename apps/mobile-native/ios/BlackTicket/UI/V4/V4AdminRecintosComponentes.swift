@@ -431,7 +431,7 @@ struct V4RecChipZona: View {
             }
             .padding(.horizontal, V4Espacio.s4)
             .frame(minHeight: 56)
-            .background(Capsule().fill(elegido ? V4Oro.c50 : c.bg2))
+            .background(Capsule().fill(elegido ? (c.oscuro ? V4Oro.c300.opacity(0.16) : V4Oro.c50) : c.bg2))
             .overlay(Capsule().stroke(elegido ? V4Oro.c500 : Color.clear, lineWidth: 2))
             .contentShape(Capsule())
         }

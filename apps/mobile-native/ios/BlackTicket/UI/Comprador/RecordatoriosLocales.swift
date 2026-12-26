@@ -133,7 +133,7 @@ struct AjustesDeRecordatoriosView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Esp.m) {
-                EncabezadoPantalla(titulo: "Recordatorios", subtitulo: "Avisos en este teléfono, sin internet")
+                EncabezadoPantalla(titulo: "Recordatorios")
                 HStack(spacing: Esp.s + Esp.mini) {
                     IconoBT("ph_bell_ringing", tam: 24, relleno: false)
                         .foregroundStyle(piel.acento)
@@ -145,7 +145,7 @@ struct AjustesDeRecordatoriosView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    .tint(piel.acento)
+                    .tint(piel.v4.ok)
                     .accessibilityIdentifier("recordatorios.interruptor")
                 }
                 .padding(Esp.m)

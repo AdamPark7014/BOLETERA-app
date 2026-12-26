@@ -2401,6 +2401,8 @@ final class CapturasUITests: XCTestCase {
         }
         // «¿Qué te gusta ver?» sale una vez por cuenta y tapa Inicio: solo la ve el recorrido que la captura.
         if !conPrimeraVez { argumentos += ["-BT_SIN_PRIMERA_VEZ", "1"] }
+        // El simulador dibuja el 3D por software: con los 6 s de la app nunca se alcanzaba a fotografiar.
+        argumentos += ["-BT_SEGUNDOS_3D", "60"]
         argumentos += argumentosExtra
         app.launchArguments = argumentos
         app.launchEnvironment["TZ"] = "America/Mexico_City"

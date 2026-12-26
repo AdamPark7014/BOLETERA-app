@@ -701,7 +701,7 @@ final class MapaR8TarjetaTests: XCTestCase {
         let t: ContenidoDeTarjeta = TarjetaDeZona.contenido(
             zona: agotada, indiceAsiento: nil, estadoAsiento: nil, elegido: false, mensaje: nil
         )
-        XCTAssertEqual(t.precio, "$3,200.00")
+        XCTAssertEqual(t.precio, "$3,200")
         XCTAssertEqual(t.estado, "Agotada")
         XCTAssertEqual(t.nota, MapaTarjetaReglas.notaAgotada)
     }

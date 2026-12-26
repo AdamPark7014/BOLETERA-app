@@ -324,6 +324,8 @@ internal fun V4CabeceraDeEvento(
     volverA: String,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Quien la usa pinta el botón de volver fijo encima: aquí solo se le guarda el lugar. */
+    volverFijo: Boolean = false,
     /**
      * A sangre: la foto sube hasta el borde de arriba, por debajo de la barra de estado, y solo las esquinas de abajo van redondas
      * (maqueta 31). Falso en el panel de una tableta, donde la cabecera es una tarjeta con aire alrededor.
@@ -364,7 +366,8 @@ internal fun V4CabeceraDeEvento(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (mostrarVolver) V4BotonIcono(V4Gl.CaretLeft, "Volver a $volverA", onVolver, sobreArte = true, tam = 48.dp)
+                if (mostrarVolver && volverFijo) Spacer(Modifier.width(48.dp))
+                else if (mostrarVolver) V4BotonIcono(V4Gl.CaretLeft, "Volver a $volverA", onVolver, sobreArte = true, tam = 48.dp)
                 Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (estado != null) V4PildoraSobreOscuro(etiquetaEstadoEvento(estado), tonoDeEstadoEvento(estado), solida = true)
                     Text(
@@ -387,7 +390,9 @@ internal fun V4CabeceraDeEvento(
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            if (mostrarVolver) {
+            if (mostrarVolver && volverFijo) {
+                Spacer(Modifier.height(48.dp))
+            } else if (mostrarVolver) {
                 V4BotonIcono(V4Gl.CaretLeft, "Volver a $volverA", onVolver, sobreArte = true, tam = 48.dp)
             } else {
                 Spacer(Modifier.height(1.dp))
@@ -465,8 +470,6 @@ internal fun V4BarraPlegadaDeEvento(
     titulo: String,
     fraccion: Float,
     mostrarVolver: Boolean,
-    volverA: String,
-    onVolver: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (fraccion <= 0.02f) return
@@ -478,7 +481,8 @@ internal fun V4BarraPlegadaDeEvento(
             .statusBarsPadding(),
     ) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (mostrarVolver) V4BotonIcono(V4Gl.CaretLeft, "Volver a $volverA", onVolver, tam = 48.dp)
+            // El botón de volver va fijo encima (DetalleEvento): aquí solo su lugar.
+            if (mostrarVolver) Spacer(Modifier.width(52.dp))
             Text(
                 titulo,
                 color = c.tx.copy(alpha = fraccion),

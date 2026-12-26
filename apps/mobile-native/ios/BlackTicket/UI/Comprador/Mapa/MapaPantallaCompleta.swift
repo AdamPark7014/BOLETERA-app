@@ -110,17 +110,24 @@ struct MapaPantallaCompleta: View {
             if enAsiento {
                 V4AsientoPanel(modelo: modelo, control: control)
             } else {
-                V4MapaCapas(
-                    control: control, en3D: en3D, conAsiento: modelo.puedeVer3D && !modelo.asientosElegidos.isEmpty,
-                    alDesdeAsiento: { desdeTuAsiento() }
-                )
-                if en3D && control.capa == CapaVisor3D.ocupacion {
-                    V4MapaLeyendaOcupacion(resumen: V4MapaLogica.ocupacion(V4EventoLogica.niveles(ofertas: ofertas, zonas: modelo.zonasMapa)))
-                } else if !chips.isEmpty {
-                    V4MapaZonasChips(chips: chips, colorDe: { (chip: V4ChipDeZona) -> Color in colorDeLaZona(chip, c) }) { (chip: V4ChipDeZona) in
-                        if let id = chip.ofertaAElegir { modelo.elegirOferta(id) }
+                // Con la hoja arriba del reposo, las capas y los chips quedaban asomando a sus lados: se esconden sin mover el mapa.
+                let tapados: Bool = ancha == nil && detente != AlturaDeHojaDelMapa.reposo
+                Group {
+                    V4MapaCapas(
+                        control: control, en3D: en3D, conAsiento: modelo.puedeVer3D && !modelo.asientosElegidos.isEmpty,
+                        alDesdeAsiento: { desdeTuAsiento() }
+                    )
+                    if en3D && control.capa == CapaVisor3D.ocupacion {
+                        V4MapaLeyendaOcupacion(resumen: V4MapaLogica.ocupacion(V4EventoLogica.niveles(ofertas: ofertas, zonas: modelo.zonasMapa)))
+                    } else if !chips.isEmpty {
+                        V4MapaZonasChips(chips: chips, colorDe: { (chip: V4ChipDeZona) -> Color in colorDeLaZona(chip, c) }) { (chip: V4ChipDeZona) in
+                            if let id = chip.ofertaAElegir { modelo.elegirOferta(id) }
+                        }
                     }
                 }
+                .opacity(tapados ? 0 : 1)
+                .accessibilityHidden(tapados)
+                .allowsHitTesting(!tapados)
                 // Lo que ocupa la hoja en reposo se reserva debajo (con el panel fijo no hay hoja que reservar).
                 if ancha == nil {
                     Color.clear.frame(height: BtHojaAltura.reposo)
@@ -245,8 +252,9 @@ struct MapaPantallaCompleta: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: V4Espacio.s4) {
                 V4MapaResumen(modelo: modelo)
+                // Sin leyenda: los chips de zona de arriba ya dicen color y precio, y en reposo su renglón salía cortado bajo la barra.
                 PieDelMapaDeFicha(
-                    modelo: modelo, conTarjeta: true, conLeyenda: true, tarjetaPrimero: true, pedirEspera: pedirEspera
+                    modelo: modelo, conTarjeta: true, conLeyenda: false, tarjetaPrimero: true, pedirEspera: pedirEspera
                 )
                 EventoZonasView(
                     modelo: modelo, evento: evento, altoMapa: nil, mapaAparte: true, conTarjetaDelMapa: true,

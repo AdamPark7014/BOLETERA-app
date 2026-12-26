@@ -322,7 +322,7 @@ struct V4AdminRecintoPlano: View {
                     }
                     .padding(.horizontal, V4Espacio.s4)
                     .frame(minHeight: 52)
-                    .background(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(elegida ? V4Oro.c50 : c.card))
+                    .background(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(elegida ? (c.oscuro ? V4Oro.c300.opacity(0.16) : V4Oro.c50) : c.card))
                     .overlay(
                         RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous)
                             .stroke(elegida ? V4Oro.c500 : c.line, lineWidth: elegida ? 2 : 1))

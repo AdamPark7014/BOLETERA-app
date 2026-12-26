@@ -404,7 +404,7 @@ struct V4PromotorActualizado: View {
         } label: {
             Text("Actualizar")
                 .font(V4Rol.etiqueta.font)
-                .foregroundStyle(piel.v4.info)
+                .foregroundStyle(piel.v4.goldText)
                 .frame(minWidth: V4Espacio.toqueMinimo, minHeight: V4Espacio.toqueMinimo)
                 .contentShape(Rectangle())
         }

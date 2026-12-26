@@ -12,9 +12,9 @@ import CoreGraphics
 /// El número es el de la oferta con cargos e impuestos (`allInPrice`); aquí solo se escribe, no se calcula nada.
 enum PrecioFicha {
 
-    /// «$558.00», «$1,227.60», «$2,455.00».
+    /// «$558», «$1,227.60», «$2,455»: la misma regla que el resto de la compra.
     static func texto(_ valor: Double) -> String {
-        Formato.pesos(valor, decimales: 2)
+        Formato.precio(valor)
     }
 
     /// «$725.40 – $1,227.60»; si los dos son iguales, uno solo.

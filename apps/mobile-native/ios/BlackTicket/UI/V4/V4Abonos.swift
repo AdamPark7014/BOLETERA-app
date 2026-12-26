@@ -227,10 +227,9 @@ struct V4EtiquetaDeSeccion: View {
     let texto: String
 
     var body: some View {
-        Text(texto.uppercased())
-            .font(V4Rol.etiqueta.font)
-            .tracking(0.8)
-            .foregroundStyle(piel.v4.tx2)
+        Text(texto)
+            .font(V4Rol.fuerte.font)
+            .foregroundStyle(piel.v4.tx)
             .accessibilityAddTraits(.isHeader)
     }
 }

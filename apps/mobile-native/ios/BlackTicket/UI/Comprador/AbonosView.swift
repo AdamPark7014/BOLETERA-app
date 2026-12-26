@@ -38,6 +38,7 @@ struct AbonosView: View {
     var body: some View {
         contenidoPrincipal
             .background((usaV4 ? piel.v4.bg : piel.fondo).ignoresSafeArea())
+            .scrimBarraEstado(visible: usaV4)
             .ocultaBarraInferior()
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
@@ -555,7 +556,7 @@ struct EtiquetaDeSeccionAbono: View {
     let texto: String
 
     var body: some View {
-        Text(texto.uppercased())
+        Text(texto)
             .font(Tipo.etiquetaNegrita)
             .foregroundStyle(piel.tintaSuave)
             .accessibilityAddTraits(.isHeader)

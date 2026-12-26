@@ -10,15 +10,15 @@ import XCTest
 final class MapaR7PrecioTests: XCTestCase {
 
     func testElPrecioSiempreLlevaCentavos() {
-        XCTAssertEqual(PrecioFicha.texto(558), "$558.00")
+        XCTAssertEqual(PrecioFicha.texto(558), "$558")
         XCTAssertEqual(PrecioFicha.texto(1227.6), "$1,227.60")
-        XCTAssertEqual(PrecioFicha.texto(2455), "$2,455.00")
+        XCTAssertEqual(PrecioFicha.texto(2455), "$2,455")
         XCTAssertEqual(PrecioFicha.texto(982.8), "$982.80")
     }
 
     func testUnRangoUsaElMismoFormatoEnLosDosExtremos() {
         XCTAssertEqual(PrecioFicha.rango(desde: 725.4, hasta: 1227.6), "$725.40 – $1,227.60")
-        XCTAssertEqual(PrecioFicha.rango(desde: 558, hasta: 558), "$558.00")
+        XCTAssertEqual(PrecioFicha.rango(desde: 558, hasta: 558), "$558")
     }
 
     func testLaPastillaYLaLeyendaDicenElPrecioComoLaLista() throws {
@@ -31,13 +31,13 @@ final class MapaR7PrecioTests: XCTestCase {
         let pista = try XCTUnwrap(zonas.zonas.first { (z: ZonaMapa) -> Bool in z.seccion.slug == "pista" })
         XCTAssertTrue(ZonasMapa.resumenDePastilla(platea).hasPrefix("$1,227.60"))
         // Antes salía «$558» junto a «$1,227.60» (MAPA-R4-03).
-        XCTAssertTrue(ZonasMapa.resumenDePastilla(pista).hasPrefix("$558.00"))
+        XCTAssertTrue(ZonasMapa.resumenDePastilla(pista).hasPrefix("$558"))
         let etiquetas: [String] = zonas.tramos.map { (t: TramoPrecio) -> String in t.etiqueta }
         XCTAssertEqual(etiquetas.count, 2)
         for etiqueta in etiquetas {
             XCTAssertTrue(etiqueta.hasSuffix(".00") || etiqueta.contains(".60"), "centavos en \(etiqueta)")
         }
-        XCTAssertTrue(etiquetas.contains("$558.00"))
+        XCTAssertTrue(etiquetas.contains("$558"))
         XCTAssertTrue(etiquetas.contains("$1,227.60"))
     }
 

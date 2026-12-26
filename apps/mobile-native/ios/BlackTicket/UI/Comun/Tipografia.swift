@@ -94,7 +94,7 @@ struct EncabezadoPantalla: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(titulo.uppercased())
+            Text(titulo)
                 .font(Tipografia.titulo(tamano))
                 .foregroundStyle(piel.tinta)
                 .accessibilityAddTraits(.isHeader)

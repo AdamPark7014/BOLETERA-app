@@ -78,6 +78,8 @@ object V4GustosLogica {
     /** Para comparar sin mayúsculas ni acentos. */
     fun clave(gusto: String): String =
         Normalizer.normalize(gusto.trim().lowercase(LOCALE_MX), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
+            // La categoría se llamaba «Conciertos»: lo que ya se eligió en el teléfono sigue contando.
+            .let { if (it == "conciertos") "musica" else it }
 
     /** Los gustos que de verdad hay en la cartelera, del que más eventos tiene al que menos, cada uno con el evento que presta su foto. */
     fun gustosDeLaCartelera(eventos: List<EventoCard>): List<Pair<String, EventoCard>> {

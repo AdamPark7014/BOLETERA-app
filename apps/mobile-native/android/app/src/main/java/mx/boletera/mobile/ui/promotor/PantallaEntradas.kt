@@ -83,7 +83,7 @@ internal fun ladoDelAnillo(fontScale: Float): Float = 176f * fontScale.coerceIn(
 
 /**
  * El lado del anillo que de verdad se dibuja: el de [ladoDelAnillo] con tope en dp (200 vertical, 152 acostado). A 2.0 el anillo de
- * 264 dp empujaba «personas dentro» debajo del pliegue y la primera pantalla era un número sin rótulo (A6-PROMOTOR-07).
+ * 264 dp empujaba «Han entrado» debajo del pliegue y la primera pantalla era un número sin rótulo (A6-PROMOTOR-07).
  */
 internal fun ladoDelAnilloAcotado(fontScale: Float, apaisado: Boolean): Float =
     minOf(ladoDelAnillo(fontScale), if (apaisado) 152f else 200f)
@@ -136,7 +136,7 @@ private fun ContenidoEntradas(r: ResumenEvento) {
         val alineacion = if (apaisado) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center
         val rotulos: @Composable () -> Unit = {
             Texto(
-                "personas dentro",
+                "Han entrado",
                 color = piel.sobreDestacado,
                 tam = 14.sp,
                 alineacion = alineacion,

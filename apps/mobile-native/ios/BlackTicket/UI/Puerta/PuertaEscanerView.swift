@@ -958,10 +958,10 @@ struct PanelLateralPuertaView<Controles: View>: View {
                     .foregroundStyle(piel.tintaSuave)
             }
             HStack(spacing: Esp.s) {
-                cifra(modelo.resumen.escaneos, "Escaneos", ColoresPuerta.enVivo)
-                cifra(modelo.resumen.entradas, "Entradas", ColoresPuerta.escanear)
-                cifra(modelo.resumen.salidas, "Salidas", ColoresPuerta.buscar)
-                cifra(modelo.resumen.rechazos, "Rechazos", ColoresPuerta.marcoRechazo)
+                cifra(modelo.resumen.escaneos, "Escaneos", piel.oscura ? ColoresPuerta.enVivo : piel.v4.info)
+                cifra(modelo.resumen.entradas, "Entradas", ColoresPuerta.letra(.verde, piel))
+                cifra(modelo.resumen.salidas, "Salidas", ColoresPuerta.letra(.ambar, piel))
+                cifra(modelo.resumen.rechazos, "Rechazos", ColoresPuerta.letra(.rojo, piel))
             }
             Text("Últimos escaneos")
                 .font(Tipo.subtitulo)

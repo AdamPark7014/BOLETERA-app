@@ -456,7 +456,7 @@ struct V4ReventaTotales: View {
         let total: Double? = V4ReventaLogica.totalAPagar(precio: anuncio.precio, cargo: anuncio.cargo)
         V4Tarjeta(relleno: V4Espacio.s4, radio: V4Radio.xl) {
             VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                Text(total == nil ? "PRECIO DEL BOLETO" : "TOTAL A PAGAR")
+                Text(total == nil ? "Precio del boleto" : "Total a pagar")
                     .font(V4Rol.etiqueta.font)
                     .tracking(0.8)
                     .foregroundStyle(c.tx2)

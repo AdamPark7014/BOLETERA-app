@@ -121,6 +121,10 @@ struct VeredictoPuertaView: View {
                     .accessibilityHidden(true)
             }
         }
+        .preference(
+            key: EsquemaDeVeredicto.self,
+            value: (a.franja == nil && (a.familia == .pase || a.familia == .pideId)) ? ColorScheme.light : ColorScheme.dark
+        )
         .contentShape(Rectangle())
         .onTapGesture { alCerrar() }
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)

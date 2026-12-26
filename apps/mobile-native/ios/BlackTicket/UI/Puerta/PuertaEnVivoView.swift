@@ -247,7 +247,7 @@ private struct EnvioEnVivoPuerta: View {
     @Environment(\.piel) var piel
 
     private var color: Color {
-        modelo.envio.hayPendiente ? ColoresPuerta.marcoAviso : ColoresPuerta.escanear
+        ColoresPuerta.letra(modelo.envio.hayPendiente ? .ambar : .verde, piel)
     }
 
     var body: some View {

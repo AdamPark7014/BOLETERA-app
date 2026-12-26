@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -67,6 +68,21 @@ fun v4PestanasComprador(boletosProximos: Int): List<V4Pestana> = listOf(
     V4Pestana("boletos", "Boletos", V4Gl.Ticket, V4Gl.TicketFill, boletosProximos),
     V4Pestana("perfil", "Perfil", V4Gl.UserCircle, V4Gl.UserCircleFill),
 )
+
+/**
+ * El borde de abajo de lo que se desplaza se apaga hacia el fondo en vez de cortarse en seco contra la barra flotante. Va dentro de
+ * la misma caja que el contenido; no recibe toques.
+ */
+@Composable
+internal fun BoxScope.V4DesvanecidoAbajo(fondo: Color) {
+    Box(
+        Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .height(28.dp)
+            .background(Brush.verticalGradient(listOf(fondo.copy(alpha = 0f), fondo))),
+    )
+}
 
 /**
  * Barra inferior flotante: 16 dp de margen, 68 de alto, esquinas de 34, vidrio y filo de 1 px. La cápsula activa es negra con
@@ -229,7 +245,7 @@ fun V4HojaModal(
         scrimColor = c.scrim,
         shape = RoundedCornerShape(topStart = V4Dim.R2xl, topEnd = V4Dim.R2xl),
         dragHandle = {
-            Box(Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 56.dp, height = 4.dp).clip(CircleShape).background(c.line2))
+            Box(Modifier.padding(top = 10.dp, bottom = 18.dp).size(width = 56.dp, height = 4.dp).clip(CircleShape).background(c.line2))
         },
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
     ) {

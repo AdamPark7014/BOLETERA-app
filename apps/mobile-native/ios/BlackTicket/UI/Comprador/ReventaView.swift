@@ -256,10 +256,9 @@ struct ReventaView: View {
     private var pestanaVender: some View {
         ReventaClabeTarjeta(modelo: modelo, v4: usaV4)
             .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
-        Text("TUS BOLETOS")
-            .font(usaV4 ? V4Rol.etiqueta.font : Tipografia.texto(12, .bold))
-            .tracking(usaV4 ? 0.8 : 0)
-            .foregroundStyle(usaV4 ? piel.v4.tx2 : piel.tintaSuave)
+        Text("Tus boletos")
+            .font(usaV4 ? V4Rol.seccion.font : Tipografia.texto(17, .bold))
+            .foregroundStyle(usaV4 ? piel.v4.tx : piel.tinta)
             .padding(.top, usaV4 ? V4Espacio.s2 : 6)
             .accessibilityAddTraits(.isHeader)
         if let aviso = modelo.avisoVendibles {

@@ -102,12 +102,12 @@ class V4PagoLogicaTest {
     fun elDesgloseOmiteLasLineasEnCero() {
         val completo = V4PagoLogica.desglose("2 boletos · Platea baja", 3000.0, 300.0, 48.0, 0.0, pesos)
         assertEquals(listOf("2 boletos · Platea baja", "Cargo por servicio", "IVA"), completo.map { it.titulo })
-        assertEquals(listOf("$3,000.00", "$300.00", "$48.00"), completo.map { it.valor })
+        assertEquals(listOf("$3,000", "$300", "$48"), completo.map { it.valor })
         assertTrue(completo.none { it.descuento })
 
         val conDescuento = V4PagoLogica.desglose("1 boleto", 1500.0, 0.0, 0.0, 150.0, pesos)
         assertEquals(listOf("1 boleto", "Descuento aplicado"), conDescuento.map { it.titulo })
-        assertEquals("−$150.00", conDescuento.last().valor)
+        assertEquals("−$150", conDescuento.last().valor)
         assertTrue(conDescuento.last().descuento)
     }
 

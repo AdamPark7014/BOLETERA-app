@@ -330,7 +330,7 @@ private fun Siguiente(d: Decision, ahora: Long, salidas: SalidasDeHoy, alEntrega
                     V4IconoModulo(d.icono, tam = 48.dp)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Lo siguiente" + if (hace.isEmpty()) "" else " · $hace", color = c.bad, style = V4Letra.LabelStrong)
+                        Text("Lo siguiente" + if (hace.isEmpty()) "" else " · $hace", color = c.goldText, style = V4Letra.LabelStrong)
                         Text(d.titulo, color = c.tx, style = V4Letra.Section, maxLines = 4, overflow = TextOverflow.Ellipsis)
                     }
                 }

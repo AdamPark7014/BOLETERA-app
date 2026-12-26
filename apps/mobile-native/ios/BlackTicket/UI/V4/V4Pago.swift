@@ -28,7 +28,9 @@ enum V4PagoLogica {
     /// Las iniciales del círculo del comprador: «Ana López Pérez» → «AL». Sin nombre, la inicial del correo; sin nada, vacío.
     static func iniciales(nombre: String, correo: String) -> String {
         let palabras: [Substring] = nombre.split(whereSeparator: { (c: Character) -> Bool in c.isWhitespace })
-        let letras: [Character] = palabras.prefix(2).compactMap { (p: Substring) -> Character? in p.first }
+        // Los conectores no cuentan, igual que en el Perfil: «Comprador de Prueba» es CP en las dos pantallas.
+        let utiles: [Substring] = palabras.filter { (p: Substring) -> Bool in !conectoresDeNombre.contains(p.lowercased()) }
+        let letras: [Character] = (utiles.isEmpty ? palabras : utiles).prefix(2).compactMap { (p: Substring) -> Character? in p.first }
         if !letras.isEmpty { return String(letras).uppercased() }
         if let primera = correo.trimmingCharacters(in: .whitespacesAndNewlines).first { return String(primera).uppercased() }
         return ""

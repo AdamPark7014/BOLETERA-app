@@ -180,7 +180,7 @@ struct V4EsperaEncabezado: View {
 @MainActor
 struct V4EsperaReloj: View {
     @Environment(\.piel) private var piel
-    @ScaledMetric(relativeTo: .largeTitle) private var lado: CGFloat = 176
+    @ScaledMetric(relativeTo: .largeTitle) private var lado: CGFloat = 140
     let segundos: Int
     /// Cuánto dura el turno según el API (`claimWindowSeconds`); `nil` si el API no lo dice.
     let ventana: Int?

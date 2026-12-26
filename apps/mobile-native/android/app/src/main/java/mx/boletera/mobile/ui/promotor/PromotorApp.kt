@@ -89,6 +89,7 @@ import mx.boletera.mobile.ui.comun.TopBarBT
 import mx.boletera.mobile.ui.comun.escribirCorreo
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4BarraInferior
+import mx.boletera.mobile.ui.v4.V4DesvanecidoAbajo
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4EquipoTema
 import mx.boletera.mobile.ui.v4.V4Gl
@@ -109,11 +110,11 @@ private const val REFRESCO_EVENTOS_MS = 60_000L
 internal const val CORREO_DE_SOPORTE = "soporte@boletera.com"
 
 /**
- * El color de los datos del perfil (barras, anillos, fichas): el azul de información del sistema v4, que cambia solo entre Marfil y
- * Noche. Conserva el nombre de antes («VerdePromotor») para no tocar cada pantalla; ya no es verde.
+ * El color de los datos del perfil (barras, anillos, fichas): el champaña de la marca, como en el iPhone; más hondo en Marfil para que
+ * también se lea en cifras. Conserva el nombre de antes («VerdePromotor») para no tocar cada pantalla; ya no es verde.
  */
 internal val VerdePromotor: Color
-    @Composable get() = LocalV4.current.info
+    @Composable get() = if (LocalV4.current.oscuro) V4Oro.C300 else V4Oro.C600
 
 /** El champaña que se lee sobre la tarjeta oscura (anillo y cifras): el de la marca, en lugar del verde menta de antes. */
 internal val MentaPromotor: Color = V4Oro.C300
@@ -509,6 +510,7 @@ private fun ConEvento(
             } else {
                 EntradasPantalla(resumen, encabezado = tarjetaDelEvento, scroll = scrollEntradas)
             }
+            V4DesvanecidoAbajo(piel.fondo)
         }
     }
 
@@ -563,19 +565,11 @@ private fun ConEvento(
     }
 }
 
-/** Filete de 1 dp y una sombra de 6 dp bajo la banda fija; solo cuando el contenido ya se desplazó (A6-PROMOTOR-02). */
+/** Filete de 1 dp bajo la banda fija; solo cuando el contenido ya se desplazó (A6-PROMOTOR-02). */
 @Composable
 private fun SeparadorDeBanda(visible: Boolean) {
     val piel = LocalPiel.current
     Box(Modifier.fillMaxWidth().height(1.dp).background(if (visible) piel.borde else Color.Transparent))
-    if (visible) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.10f), Color.Transparent))),
-        )
-    }
 }
 
 /** ¿Ya salió la tarjeta del evento de la vista? Entonces (y solo entonces) aparece la barra fija con su nombre. */
@@ -589,7 +583,7 @@ private fun BarraDeEvento(evento: EventoLista, puedeCambiar: Boolean, onClick: (
     Row(
         Modifier
             .fillMaxWidth()
-            .background(piel.superficie)
+            .background(piel.fondo)
             .then(if (puedeCambiar) Modifier.clickable(role = Role.Button, onClickLabel = "Cambiar de evento", onClick = onClick) else Modifier)
             .heightIn(min = 48.dp)
             .padding(horizontal = Esp.Margen),
@@ -628,7 +622,7 @@ private fun SelectorEvento(evento: EventoLista, indice: Int, total: Int, margen:
                 Text(evento.titulo, color = c.tx, style = V4Letra.Strong.copy(fontSize = 17.sp, lineHeight = 23.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (cuando.isNotBlank()) Text(cuando, color = c.tx2, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (puedeCambiar) {
-                    Text("$indice de $total eventos", color = c.info, style = V4Letra.LabelStrong.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+                    Text("$indice de $total eventos", color = c.goldText, style = V4Letra.LabelStrong.copy(fontFeatureSettings = "tnum"), maxLines = 1)
                 }
             }
             if (puedeCambiar) {

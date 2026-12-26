@@ -48,6 +48,8 @@ import mx.boletera.mobile.ui.v4.V4Negro
 import mx.boletera.mobile.ui.v4.V4Oro
 import mx.boletera.mobile.ui.v4.V4AvisoDeActualizacion
 import mx.boletera.mobile.ui.v4.V4BarraPlegadaDeEvento
+import mx.boletera.mobile.ui.v4.V4BotonIcono
+import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4CabeceraDeEvento
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4ErrorAdmin
@@ -174,6 +176,7 @@ internal fun EventoDetalle(
                     imagen = imagen,
                     estado = estadoDelEvento,
                     mostrarVolver = mostrarVolver,
+                    volverFijo = sangrado,
                     volverA = volverA,
                     onVolver = onVolver,
                     modifier = (if (sangrado) Modifier else Modifier.padding(horizontal = 12.dp))
@@ -250,14 +253,22 @@ internal fun EventoDetalle(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(with(densidad) { barraPx.toDp() } - 36.dp)
+                    .height(with(densidad) { barraPx.toDp() } + 16.dp)
                     .graphicsLayer {
                         val bajado = if (lista.firstVisibleItemIndex == 0) lista.firstVisibleItemScrollOffset / 48.dp.toPx() else 0f
                         alpha = bajado.coerceIn(0f, 1f) * (1f - fraccionDeBarra)
                     }
                     .background(Brush.verticalGradient(0f to V4Negro, 0.7f to V4Negro.copy(alpha = 0.94f), 1f to Color.Transparent)),
             )
-            V4BarraPlegadaDeEvento(titulo, fraccionDeBarra, mostrarVolver, volverA, onVolver, Modifier.align(Alignment.TopCenter))
+            V4BarraPlegadaDeEvento(titulo, fraccionDeBarra, mostrarVolver, Modifier.align(Alignment.TopCenter))
+            // Volver no se va con la foto: a medio desplazar la ficha se quedaba sin salida a la vista.
+            if (mostrarVolver) {
+                V4BotonIcono(
+                    V4Gl.CaretLeft, "Volver a $volverA", onVolver,
+                    modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 4.dp),
+                    sobreArte = fraccionDeBarra < 0.5f, tam = 48.dp,
+                )
+            }
         }
         }
     }

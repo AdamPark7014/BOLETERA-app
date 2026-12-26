@@ -10,9 +10,9 @@ final class BaseComunRonda2Tests: XCTestCase {
 
     /// MAPA-R4-03: un precio de boleto siempre lleva centavos, redondo o no (una sola regla en toda la interfaz).
     func testPrecioSiempreConCentavos() {
-        XCTAssertEqual(Formato.precio(983), "$983.00")
-        XCTAssertEqual(Formato.precio(1600), "$1,600.00")
-        XCTAssertEqual(Formato.precio(0), "$0.00")
+        XCTAssertEqual(Formato.precio(983), "$983")
+        XCTAssertEqual(Formato.precio(1600), "$1,600")
+        XCTAssertEqual(Formato.precio(0), "$0")
     }
 
     func testPrecioConCentavosCuandoLosTiene() {
@@ -22,7 +22,7 @@ final class BaseComunRonda2Tests: XCTestCase {
 
     func testPrecioRedondeaElRuidoDeFlotantes() {
         // 982.9999999 son 983 pesos: no debe salir «$982.99» ni «$983.0000001».
-        XCTAssertEqual(Formato.precio(982.9999999), "$983.00")
+        XCTAssertEqual(Formato.precio(982.9999999), "$983")
         XCTAssertEqual(Formato.precio(0.1 + 0.2), "$0.30")
     }
 
