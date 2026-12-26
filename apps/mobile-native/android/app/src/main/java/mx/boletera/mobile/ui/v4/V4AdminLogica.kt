@@ -229,7 +229,7 @@ internal fun v4FiltrarEventos(todos: List<EventoVista>, texto: String, vista: V4
     return V4ListaDeEventos(
         proximos = when (vista) {
             V4VistaDeEventos.TODOS, V4VistaDeEventos.PROXIMOS -> proximos
-            V4VistaDeEventos.ATRASADOS -> proximos.filter { it.riesgo == Riesgo.EN_RIESGO || it.riesgo == Riesgo.CRITICO }
+            V4VistaDeEventos.ATRASADOS -> proximos.filter { it.riesgo == Riesgo.EN_RIESGO }
             V4VistaDeEventos.PASADOS -> emptyList()
         },
         borradores = if (vista == V4VistaDeEventos.TODOS || vista == V4VistaDeEventos.PROXIMOS) borradores else emptyList(),
@@ -252,13 +252,6 @@ internal fun v4LineaDeOrden(canal: String, cuando: String, boletos: String?): Li
     listOf(canal, cuando, boletos.orEmpty()).map { it.trim() }.filter { it.isNotEmpty() }
 
 // ───────────────────────── Reportes ─────────────────────────
-
-/** El color de la píldora de ritmo de un evento: Al corriente en azul, Vigilar en ámbar, Atrasado y Muy atrasado en rojo. */
-internal fun v4TonoDeRiesgo(riesgo: Riesgo): V4Tono = when (riesgo) {
-    Riesgo.AL_CORRIENTE -> V4Tono.Info
-    Riesgo.VIGILAR -> V4Tono.Atencion
-    Riesgo.EN_RIESGO, Riesgo.CRITICO -> V4Tono.Error
-}
 
 /** «46 %» de una parte del reparto; «<1 %» cuando hubo ventas pero no llegan a 1 %, para no decir «0 %» de algo que existe. */
 internal fun v4TextoDePorcentaje(porcentaje: Double, valor: Double): String {

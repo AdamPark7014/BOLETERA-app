@@ -8,6 +8,7 @@ import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FiltroOrdenes
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.HoyAdmin
+import mx.boletera.mobile.data.PendientesDeDecidir
 import mx.boletera.mobile.data.RitmoEvento
 import mx.boletera.mobile.data.TableroHoy
 import mx.boletera.mobile.ui.v4.HoyV4
@@ -61,25 +62,35 @@ internal fun textoDeAlerta(real: Int, esperado: Int, otras: Int): String =
 
 /** A dónde mandan los números de Hoy: cada uno abre su lista ya filtrada. */
 internal class SalidasDeHoy(
-    val onAbrirEvento: (String) -> Unit,
-    val onVerEventos: () -> Unit,
-    val onVerAtrasados: () -> Unit,
-    val onAbrirOrdenes: (FiltroOrdenes) -> Unit,
+    /** Abre la ficha del evento; null si el rol no ve los eventos. */
+    val onAbrirEvento: ((String) -> Unit)?,
+    val onVerEventos: (() -> Unit)?,
+    val onVerAtrasados: (() -> Unit)?,
+    /** Abre las ventas filtradas; null si el rol no las ve (entonces las cifras llevan a Reportes). */
+    val onAbrirOrdenes: ((FiltroOrdenes) -> Unit)?,
     /** La lupa de órdenes; null si el rol no las ve. */
     val onBuscar: (() -> Unit)?,
     /** Abre Órdenes › Reembolsos; null si el rol no ve esa sección (la fila no promete lo que no puede abrir). */
     val onAbrirReembolsos: (() -> Unit)? = null,
     /** Abre una orden (id y folio); null si el rol no ve las órdenes. */
     val onAbrirOrden: ((id: String, folio: String) -> Unit)? = null,
-)
+    val onVerReportes: (() -> Unit)? = null,
+    /** Abre lo que se paga a promotores; null si el rol no ve ese dinero. */
+    val onVerCuentas: (() -> Unit)? = null,
+    /** ¿El servidor todavía puede dar los boletos de esta venta cobrada? */
+    val puedeEntregar: suspend (id: String) -> Boolean = { false },
+    val entregar: suspend (id: String, confirmado: Boolean) -> Unit = { _, _ -> },
+) {
+    /** A dónde lleva una cifra de ventas: a esas ventas o, si el rol no las ve, a Reportes. */
+    fun alTocarVentas(filtro: FiltroOrdenes): (() -> Unit)? = onAbrirOrdenes?.let { abrir -> ({ abrir(filtro) }) } ?: onVerReportes
+}
 
 /**
  * Hoy: lo primero que ve el admin, en el orden en que se decide (diseño v4, `ui/v4/V4AdminHoy.kt`).
- *  1. Lo vendido hoy en grande, contra ayer a la misma hora (toca para ver esas órdenes); también 7 y 30 días.
- *  2. «Por atender»: lo que alguien tiene que mover, cada fila a su lista filtrada; sin pendientes dice «Todo al corriente».
- *  3. Cómo se reparte por canal.
- *  4. Los eventos que van atrasados (o los próximos, si ninguno lo está).
- * Se refresca solo cada 30 s. La lógica (deltas, pendientes, destinos) sigue aquí y en `data`; la pantalla solo la presenta.
+ *  1. Lo que espera tu decisión: lo más urgente con su botón y lo demás en lista (`armarDecisiones`, la misma regla del panel).
+ *  2. Las ventas de hoy contra ayer a la misma hora.
+ *  3. Los próximos eventos con su ritmo.
+ * Se refresca solo cada 30 s. La lógica (deltas, pendientes, destinos) vive en `data`; la pantalla solo la presenta.
  */
 @Composable
 internal fun HoyPantalla(
@@ -87,6 +98,7 @@ internal fun HoyPantalla(
     alertas: List<AlertaOperativa>,
     ritmo: Carga<List<RitmoEvento>>,
     eventos: List<EventoLista>,
+    decisiones: Carga<PendientesDeDecidir>?,
     scroll: ScrollState,
     nombre: String?,
     organizacion: String?,
@@ -94,5 +106,5 @@ internal fun HoyPantalla(
     negocio: AdminNegocioApi,
     alSinSesion: () -> Unit,
 ) {
-    HoyV4(tablero, alertas, ritmo, eventos, scroll, nombre, organizacion, salidas, negocio, alSinSesion)
+    HoyV4(tablero, alertas, ritmo, eventos, decisiones, scroll, nombre, organizacion, salidas, negocio, alSinSesion)
 }

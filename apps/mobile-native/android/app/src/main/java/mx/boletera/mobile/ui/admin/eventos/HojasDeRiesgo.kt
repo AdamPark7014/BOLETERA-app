@@ -223,7 +223,7 @@ internal fun HojaCancelarEvento(
                         if (r.bonificacion > 0) FilaDato("Bonificación", FormatoEquipo.pesos(r.bonificacion, 2))
                     }
                     if (r.fallidas.isNotEmpty()) {
-                        AvisoAmbar("${r.fallidas.size} órdenes no se pudieron devolver. Revísalas en Órdenes y vuelve a intentarlo:")
+                        AvisoAmbar("${r.fallidas.size} ventas no se pudieron devolver. Revísalas en Ventas y vuelve a intentarlo:")
                         r.fallidas.forEach { Texto("• $it", tam = 14.sp, color = piel.tintaSuave) }
                     }
                 }

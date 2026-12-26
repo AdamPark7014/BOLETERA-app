@@ -50,10 +50,12 @@ class AdminReportesTest {
 
     @Test
     fun `las pestanas del Admin son las que el rol puede abrir`() {
-        val todas = listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.ORDENES, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL)
+        val todas = listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.VENDER, PestanaAdmin.ORDENES, PestanaAdmin.PERFIL)
         assertEquals(todas, pestanasDeAdmin("ADMIN"))
         assertEquals(todas, pestanasDeAdmin("SUPER_ADMIN"))
-        assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("VENUE_MANAGER"))
+        assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.VENDER, PestanaAdmin.PERFIL), pestanasDeAdmin("VENUE_MANAGER"))
+        // Con «Vender» en la barra, Reportes no se pierde: se abre desde Más.
+        assertTrue(puedeVerReportes("ADMIN") && puedeVerReportes("VENUE_MANAGER"))
         // Finanzas: la lista de órdenes y la cola de reembolsos dentro de la pestaña Órdenes.
         assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.ORDENES, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("FINANCE"))
         assertEquals(listOf(PestanaAdmin.HOY, PestanaAdmin.REPORTES, PestanaAdmin.PERFIL), pestanasDeAdmin("MARKETING"))

@@ -68,13 +68,13 @@ internal data class EventoVista(
     val esperado: Float? get() = ritmo?.takeIf { ritmoDice }?.ritmoEsperado?.toFloat()
     val esperadoPct: Int? get() = ritmo?.takeIf { ritmoDice }?.let { FormatoEquipo.porcentaje(it.ritmoEsperado * 100.0) }
 
-    /** Va al corriente y además 10 puntos o más por delante de lo que pide la fecha. */
+    /** Va al corriente y además 5 puntos o más por delante de lo que pide la fecha. */
     val adelantado: Boolean
-        get() = riesgo == Riesgo.AL_CORRIENTE && esperado?.let { avance - it >= ADELANTO_MINIMO } == true
+        get() = riesgo == Riesgo.AL_CORRIENTE && esperado?.let { Math.round((avance - it) * 100f) >= ADELANTO_MINIMO } == true
 }
 
-/** Cuánto por delante del ritmo esperado (en fracción del aforo) hace falta para decir «Adelantado». */
-internal const val ADELANTO_MINIMO = 0.10f
+/** Cuántos puntos del aforo por delante del ritmo esperado hacen falta para decir «Adelantado». */
+internal const val ADELANTO_MINIMO = 5
 
 /** Une los eventos con su ritmo, en el orden de `base`: la lista de eventos o la del ritmo. */
 internal fun eventosDeLista(eventos: List<EventoLista>, ritmo: List<RitmoEvento>): List<EventoVista> {
@@ -114,7 +114,7 @@ internal data class EtiquetaEvento(val texto: String, val tono: TonoEtiqueta)
 private fun tonoDeRiesgo(r: Riesgo): TonoEtiqueta = when (r) {
     Riesgo.AL_CORRIENTE -> TonoEtiqueta.EXITO
     Riesgo.VIGILAR -> TonoEtiqueta.AVISO
-    Riesgo.EN_RIESGO, Riesgo.CRITICO -> TonoEtiqueta.PELIGRO
+    Riesgo.EN_RIESGO -> TonoEtiqueta.PELIGRO
 }
 
 private fun tonoDeEstado(estado: String): TonoEtiqueta = when (estado) {
@@ -126,13 +126,21 @@ private fun tonoDeEstado(estado: String): TonoEtiqueta = when (estado) {
 
 /**
  * La palabra que acompaña a cada evento. Manda el estado cuando el evento no está a la venta («Borrador»,
- * «Terminado»: un borrador no va «al corriente»), luego «Agotado», luego «Adelantado» o el semáforo del ritmo.
+ * «Terminado»: un borrador no va «al corriente»), luego «Agotado», luego «Adelantado» o el semáforo del ritmo. Sin una sola venta
+ * no hay verde ni azul: a un día o menos de la función ya va atrasado. Mismas palabras y cortes que el panel (`ritmoDe`).
  * null = no hay nada que decir (a la venta y sin ritmo que comparar).
  */
-internal fun etiquetaDeEvento(e: EventoVista): EtiquetaEvento? = when {
+internal fun etiquetaDeEvento(e: EventoVista, ahora: Long = System.currentTimeMillis()): EtiquetaEvento? = when {
     e.estado == "DRAFT" || e.terminado || e.estado == "RESCHEDULED" ->
         EtiquetaEvento(etiquetaEstadoEvento(e.estado), tonoDeEstado(e.estado))
     e.agotado -> EtiquetaEvento("Agotado", TonoEtiqueta.EXITO)
+    e.ritmo != null && e.capacidad > 0 && e.vendidos <= 0 ->
+        if ((FormatoEquipo.diasDeCalendarioHasta(e.empieza, ahora) ?: Int.MAX_VALUE) <= 1) {
+            EtiquetaEvento(Riesgo.EN_RIESGO.etiqueta, TonoEtiqueta.PELIGRO)
+        } else {
+            EtiquetaEvento("Sin ventas aún", TonoEtiqueta.SUAVE)
+        }
+    e.ritmo != null && e.capacidad > 0 && !e.ritmoDice -> EtiquetaEvento("En venta", TonoEtiqueta.SUAVE)
     e.adelantado -> EtiquetaEvento("Adelantado", TonoEtiqueta.EXITO)
     e.riesgo != null && e.ritmoDice -> EtiquetaEvento(e.riesgo!!.etiqueta, tonoDeRiesgo(e.riesgo!!))
     e.estado != "SCHEDULED" -> EtiquetaEvento(etiquetaEstadoEvento(e.estado), tonoDeEstado(e.estado))

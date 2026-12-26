@@ -100,16 +100,23 @@ class V4Tinte(
     val evDeep: Color,
     /** Sombra teñida de la tarjeta de arte. */
     val evGlow: Color,
-    /** Rampa de zonas del plano: de lo más caro (oscuro en Marfil) a lo más barato. */
-    val zLuneta: Color,
-    val zBaja: Color,
-    val zAlta: Color,
-    val zBalcon: Color,
+    /** Rampa de zonas del plano, en ocho pasos: de lo más caro (oscuro en Marfil) a lo más barato. */
+    val rampa: List<Color>,
 ) {
-    /** Las cuatro (o más) zonas por precio, de la más cara a la más barata. */
-    val rampa: List<Color> get() = listOf(zLuneta, zBaja, zAlta, zBalcon)
+    /** Tres pasos separados de la rampa, para gráficas de pocas barras (el embudo de venta). */
+    val zLuneta: Color get() = rampa[0]
+    val zBaja: Color get() = rampa[2]
+    val zAlta: Color get() = rampa[5]
 
     companion object {
+        /** Saturación y luz de `--z-0` a `--z-7` de `packages/ui/src/sistema/sistema.scss` (mismos pasos en iPhone y web). */
+        private val PASOS_CLAROS = listOf(
+            0.64f to 0.22f, 0.62f to 0.30f, 0.61f to 0.38f, 0.59f to 0.46f, 0.55f to 0.58f, 0.53f to 0.64f, 0.49f to 0.72f, 0.46f to 0.80f,
+        )
+        private val PASOS_OSCUROS = listOf(
+            0.86f to 0.74f, 0.80f to 0.68f, 0.72f to 0.60f, 0.66f to 0.54f, 0.58f to 0.44f, 0.52f to 0.39f, 0.46f to 0.33f, 0.40f to 0.28f,
+        )
+
         /** Matiz de respaldo cuando el evento no trae uno ni se pudo leer de su arte: el champaña de la marca. */
         const val MATIZ_RESPALDO = 38f
 
@@ -124,10 +131,7 @@ class V4Tinte(
                     evSoft = Color.hsl(h, 0.38f, 0.15f),
                     evDeep = Color.hsl(h, 0.55f, 0.11f),
                     evGlow = Color.hsl(h, 0.80f, 0.50f, 0.30f),
-                    zLuneta = Color.hsl(h, 0.86f, 0.74f),
-                    zBaja = Color.hsl(h, 0.70f, 0.58f),
-                    zAlta = Color.hsl(h, 0.56f, 0.42f),
-                    zBalcon = Color.hsl(h, 0.40f, 0.28f),
+                    rampa = PASOS_OSCUROS.map { (s, l) -> Color.hsl(h, s, l) },
                 )
             } else {
                 V4Tinte(
@@ -138,10 +142,7 @@ class V4Tinte(
                     evSoft = Color.hsl(h, 0.42f, 0.89f),
                     evDeep = Color.hsl(h, 0.52f, 0.14f),
                     evGlow = Color.hsl(h, 0.70f, 0.46f, 0.38f),
-                    zLuneta = Color.hsl(h, 0.64f, 0.22f),
-                    zBaja = Color.hsl(h, 0.60f, 0.42f),
-                    zAlta = Color.hsl(h, 0.54f, 0.62f),
-                    zBalcon = Color.hsl(h, 0.46f, 0.80f),
+                    rampa = PASOS_CLAROS.map { (s, l) -> Color.hsl(h, s, l) },
                 )
             }
         }

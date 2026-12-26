@@ -57,7 +57,6 @@ enum class Riesgo(val etiqueta: String) {
     AL_CORRIENTE("Al corriente"),
     VIGILAR("Vigilar"),
     EN_RIESGO("Atrasado"),
-    CRITICO("Muy atrasado"),
 }
 
 /** Una fila de `events/sales-pace`: qué tan avanzada va la venta de un evento. */
@@ -80,7 +79,7 @@ data class RitmoEvento(
     val riesgo: Riesgo,
 ) {
     val enAlerta: Boolean
-        get() = riesgo == Riesgo.EN_RIESGO || riesgo == Riesgo.CRITICO
+        get() = riesgo == Riesgo.EN_RIESGO
 
     val avance: Float
         get() = (ocupacionPct / 100.0).toFloat().coerceIn(0f, 1f)
@@ -194,6 +193,8 @@ data class OrdenAdmin(
     val correoDeRelleno: Boolean = false,
     /** Cancelada con el dinero ya devuelto; null en todas las demás. */
     val devolucion: Devolucion? = null,
+    /** Lo que el banco cobró (`chargedAmount`); null si no hay pago. */
+    val cobrado: Double? = null,
 ) {
     /** ¿El correo no es de una persona? Lo dice el API; con un servidor viejo se deduce del dominio. */
     val sinCorreoReal: Boolean
@@ -229,6 +230,8 @@ data class PaginaOrdenes(
     val siguiente: String?,
     val hayMas: Boolean,
     val aplicados: Set<String>,
+    /** Cuántas cumplen el filtro en total, no solo las de esta página; null si el servidor no lo dice. */
+    val totalDeFilas: Int? = null,
 )
 
 /** Un reembolso dentro del detalle de una orden. */
@@ -380,6 +383,12 @@ class AdminApi(
         null
     }
 
+    /** Lo que espera una decisión en Hoy, según lo que el rol puede ver (ver [armarDecisiones]). */
+    suspend fun pendientesDeDecidir(rol: String?, ahora: Long = System.currentTimeMillis()): PendientesDeDecidir {
+        simular()
+        return leerPendientesDeDecidir(api, rol, ahora)
+    }
+
     /** Avance y riesgo de los eventos que aún no empiezan (`metrics/events/sales-pace`). */
     suspend fun ritmo(ahora: Long = System.currentTimeMillis()): List<RitmoEvento> {
         simular()
@@ -410,6 +419,23 @@ class AdminApi(
     suspend fun orden(id: String): OrdenDetalle {
         simular()
         return parseOrdenDetalle(api.get("admin/orders/${enc(id)}"))
+    }
+
+    /**
+     * ¿Una venta cobrada sin boletos todavía puede recibirlos? Si la ruta no existe, el rol no pasa o no hay red, la respuesta es no:
+     * el botón no se ofrece y queda «Ver venta».
+     */
+    suspend fun puedeEntregarBoletos(id: String): Boolean = try {
+        JSONObject(api.get("admin/orders/${enc(id)}/entrega")).optBoolean("puedeEntregar", false)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        false
+    }
+
+    /** Da los boletos de una venta ya cobrada (no cobra). El API contesta `CONFIRMAR` si hay algo que la persona debe aceptar antes. */
+    suspend fun entregarBoletos(id: String, confirmado: Boolean) {
+        api.post("admin/orders/${enc(id)}/entrega", JSONObject().put("confirmado", confirmado))
     }
 
     /** Manda otra vez el correo con los boletos al comprador. */
@@ -502,11 +528,22 @@ internal fun parseHoyAdmin(raw: String, ahora: Long = System.currentTimeMillis()
     )
 }
 
-private fun riesgoDe(s: String): Riesgo = when (s) {
-    "watch" -> Riesgo.VIGILAR
-    "at_risk" -> Riesgo.EN_RIESGO
-    "critical" -> Riesgo.CRITICO
-    else -> Riesgo.AL_CORRIENTE
+/**
+ * Manda la diferencia contra lo esperado, en puntos enteros y con los mismos cortes que el panel (`ritmoDe` de `sistema-hoy.ts`):
+ * 30 o más abajo va atrasado; de 10 a 29, hay que vigilarlo. Sin ella, la palabra del servidor.
+ */
+internal fun riesgoDe(diferencia: Double, palabra: String): Riesgo {
+    if (diferencia.isNaN()) return when (palabra) {
+        "watch", "at_risk" -> Riesgo.VIGILAR
+        "critical" -> Riesgo.EN_RIESGO
+        else -> Riesgo.AL_CORRIENTE
+    }
+    val puntos = Math.round(diferencia * 100.0)
+    return when {
+        puntos <= -30 -> Riesgo.EN_RIESGO
+        puntos <= -10 -> Riesgo.VIGILAR
+        else -> Riesgo.AL_CORRIENTE
+    }
 }
 
 /** `metrics/events/sales-pace` → `events[]` (hasta 50, por fecha). */
@@ -526,21 +563,18 @@ internal fun parseRitmo(raw: String): List<RitmoEvento> {
             ingreso = e.optDouble("grossRevenue", 0.0),
             ritmoReal = e.optDouble("actualPace", 0.0),
             ritmoEsperado = e.optDouble("expectedPace", 0.0),
-            riesgo = riesgoDe(e.optString("riskLevel")),
+            riesgo = riesgoDe(e.optDouble("paceDelta", Double.NaN), e.optString("riskLevel")),
         )
     }
 }
 
 /**
  * Los eventos que hay que avisar en la alerta de «Hoy»: los que van abajo de su meta,
- * el más grave primero (crítico antes que en riesgo, y luego el que más se atrasó).
+ * primero el que más se atrasó.
  */
 internal fun eventosEnAlerta(lista: List<RitmoEvento>): List<RitmoEvento> =
     lista.filter { it.enAlerta && !it.terminado }
-        .sortedWith(
-            compareByDescending<RitmoEvento> { it.riesgo == Riesgo.CRITICO }
-                .thenBy { it.ritmoReal - it.ritmoEsperado },
-        )
+        .sortedBy { it.ritmoReal - it.ritmoEsperado }
 
 // ───────────────────────── Órdenes ─────────────────────────
 
@@ -564,6 +598,7 @@ internal fun parsePaginaOrdenes(raw: String): PaginaOrdenes {
     val arr: JSONArray
     var siguiente: String? = null
     var hayMas = false
+    var total: Int? = null
     val aplicados = mutableSetOf<String>()
     if (tope.startsWith("[")) {
         arr = JSONArray(raw)
@@ -572,6 +607,7 @@ internal fun parsePaginaOrdenes(raw: String): PaginaOrdenes {
         arr = o.optJSONArray("data") ?: JSONArray()
         siguiente = o.optStringOrNull("nextCursor")
         hayMas = o.optBoolean("hasMore", false) && siguiente != null
+        total = if (o.has("total") && !o.isNull("total")) o.optInt("total") else null
         val eco = o.optJSONObject("filters")
         if (eco != null) {
             fun hay(k: String) = eco.has(k) && !eco.isNull(k)
@@ -602,9 +638,10 @@ internal fun parsePaginaOrdenes(raw: String): PaginaOrdenes {
             reembolsos = o.optInt("refundCount"),
             correoDeRelleno = o.optBoolean("syntheticEmail", false),
             devolucion = parseDevolucion(o.optJSONObject("devolucion")),
+            cobrado = o.optStringOrNull("chargedAmount")?.toDoubleOrNull(),
         )
     }
-    return PaginaOrdenes(filas, siguiente, hayMas, aplicados)
+    return PaginaOrdenes(filas, siguiente, hayMas, aplicados, total)
 }
 
 private fun sinAcentosEquipo(s: String): String =

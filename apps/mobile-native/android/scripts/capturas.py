@@ -42,9 +42,9 @@ CUENTAS = {
 HOME = {
     # Si hay un boleto de un evento en menos de 48 h, la app abre en «Boletos» y no en «Inicio».
     "comprador": ["Buscar eventos", "Todas las ciudades", "Próximos eventos", "Más para ti", "Esta semana", "Mostrar QR", "Aún no tienes boletos", "Todavía no hay boletos aquí", "Próximos primero"],
-    "admin": ["Por atender", "Vendido hoy", "Todo al corriente"],
-    "gerente": ["Por atender", "Vendido hoy", "Todo al corriente"],
-    "finanzas": ["Por atender", "Vendido hoy", "Todo al corriente"],
+    "admin": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
+    "gerente": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
+    "finanzas": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
     "promotor": ["Ingreso de boletos", "Cobrado por órdenes", "Ventas por día", "Aún no tienes eventos"],
     "taquilla": ["Fondo de caja", "Abrir turno", "Abrir con $", "Retomaste", "Conectando con el servidor"],
     "puerta": ["¿Qué función escaneas?", "Apunta al QR del boleto", "Cargando funciones", "No hay funciones"],
@@ -208,6 +208,22 @@ def _cerrar_turno(p: Pantalla) -> list:
     """Los «Cerrar turno» a la vista, de arriba abajo: en la hoja de cierre el título va primero y el botón al final. El botón es un
     contenedor tocable con un texto hijo que NO sale como tocable en uiautomator, así que se toca el texto (cae dentro del botón)."""
     return sorted(p.buscar("Cerrar turno", exacto=True), key=lambda n: n.cy)
+
+
+def abrir_mas(p: Pantalla) -> None:
+    """La pestaña «Más»: quién eres, tus módulos y «Tu cuenta y ajustes»."""
+    if not pestana(p, "Más", ["Tu cuenta y ajustes", "Comprar boletos"], t=20):
+        raise RuntimeError("no abrió «Más»")
+    p.al_inicio()
+
+
+def abrir_modulo(p: Pantalla, nombre: str) -> None:
+    """Más → la tarjeta de un módulo («Recintos», «Equipo»…) o la fila de la cuenta."""
+    abrir_mas(p)
+    n = p.buscar_bajando(nombre, ymin=0.1, exacto=True)
+    if n is None:
+        raise RuntimeError(f"no vi «{nombre}» en Más")
+    p.tocar_nodo(n)
 
 
 def pestana(p: Pantalla, nombre: str, marcadores=None, t: float = 25) -> bool:
@@ -1251,12 +1267,12 @@ def admin(p: Pantalla) -> None:
     al_centro = lambda: setattr(p, "x_scroll", None)  # noqa: E731
 
     with Paso(p, "hoy", rec):
-        p.captura("hoy-arriba", ["Por atender", "Vendido hoy", "Todo al corriente"], t=40, extra_espera=2)
+        p.captura("hoy-arriba", HOME["admin"], t=40, extra_espera=2)
         for _ in range(3 if ph else 1):
             p.bajar(0.5)
-        p.captura("hoy-medio", ["Por canal", "Próximos eventos", "Eventos en riesgo", "Ticket promedio", "Por atender"], t=10)
+        p.captura("hoy-medio", ["Ventas de hoy", "Próximos eventos", "por venta"], t=10)
         p.al_final()
-        p.captura("hoy-abajo", ["Por canal", "Próximos eventos", "Eventos en riesgo", "Ticket promedio", "Por atender"], t=10)
+        p.captura("hoy-abajo", ["Ventas de hoy", "Próximos eventos", "por venta"], t=10)
         p.al_inicio()
 
     with Paso(p, "eventos", rec):
@@ -1340,11 +1356,11 @@ def admin(p: Pantalla) -> None:
 
     with Paso(p, "ordenes", rec):
         volver_al_inicio(p, "admin")
-        pestana(p, "Órdenes", ["Últimas órdenes", "Folio, nombre o correo", "Todavía no hay órdenes"], t=30)
+        pestana(p, "Ventas", ["Últimas ventas", "Folio, nombre o correo", "Todavía no hay ventas"], t=30)
         time.sleep(1.5)
-        p.captura("ordenes-lista", ["Últimas órdenes", "Folio, nombre o correo", "Todavía no hay órdenes"], t=15)
+        p.captura("ordenes-lista", ["Últimas ventas", "Folio, nombre o correo", "Todavía no hay ventas"], t=15)
         p.bajar(0.5)
-        p.captura("ordenes-lista-abajo", ["Ver más órdenes", "Últimas órdenes", "ORD"], t=10)
+        p.captura("ordenes-lista-abajo", ["Ver más ventas", "Últimas ventas", "ORD"], t=10)
         p.al_inicio()
         p.volcar()
         # Filtros en dos renglones (nuevo): se abre el de estado para verlo.
@@ -1362,16 +1378,16 @@ def admin(p: Pantalla) -> None:
             time.sleep(1)
         else:
             p.omitir("orden-detalle", "no vi una fila de orden (folio ORD-)", p.pantallazo())
-        for seccion, marcas in (("Reembolsos", ["Por cerrar", "Nada por cerrar"]), ("Compradores", ["Nombre, correo o folio", "Más recientes"])):
+        for seccion, marcas in (("Reembolsos", ["Por cerrar", "Nada por cerrar"]), ("Clientes", ["Nombre, correo o folio", "Más recientes"])):
             p.volcar()
             if p.tocar_si_hay(seccion, exacto=True, ymax=0.3):
                 time.sleep(1.2)
                 p.captura(f"ordenes-{nz(seccion)}", marcas, t=20)
         p.volcar()
-        p.tocar_si_hay("Órdenes", exacto=True, ymax=0.3)
+        p.tocar_si_hay("Todas", exacto=True, ymax=0.3)
 
     with Paso(p, "reportes", rec):
-        pestana(p, "Reportes", ["Ventas brutas", "Por canal", "Todavía no hay ventas", "30 días"], t=30)
+        abrir_modulo(p, "Reportes")
         time.sleep(2)
         p.captura("reportes", ["Ventas brutas", "Por canal", "Todavía no hay ventas", "30 días"], t=15)
         p.bajar(0.5)
@@ -1379,38 +1395,41 @@ def admin(p: Pantalla) -> None:
         p.al_final()
         p.captura("reportes-abajo", ["Ocupación por evento", "Exportar CSV", "Cupones", "Por canal"], t=10)
         p.al_inicio()
-        for seccion, marcas in (("Liquidaciones", ["Neto a pagar", "Pagos por hacer"]), ("Conciliación", ["Todo cuadra", "Hay diferencias"])):
+        for seccion, marcas in (("Cuentas", ["Neto a pagar", "Pagos por hacer"]), ("Conciliación", ["Todo cuadra", "Hay diferencias"])):
             p.volcar()
             if p.tocar_si_hay(seccion, exacto=True, ymax=0.3):
                 time.sleep(1.5)
                 p.captura(f"reportes-{nz(seccion)}", marcas, t=20)
 
-    with Paso(p, "perfil", rec):
-        pestana(p, "Perfil", ["Cambiar de perfil", "Mi organización", "Cerrar sesión"], t=20)
+    with Paso(p, "mas", rec):
+        rec()
+        abrir_mas(p)
         en_perfil()
-        p.captura("perfil", ["Cambiar de perfil", "Eventos próximos", "Mi organización"], t=10)
-        p.bajar(0.55)
-        p.captura("perfil-medio", ["Mi organización", "Recintos y mapas", "Mi cuenta"], t=10)
+        p.captura("mas", ["Clientes", "Tu cuenta y ajustes"], t=10)
+        p.al_final()
+        p.captura("mas-abajo", ["Tu cuenta y ajustes", "Comprar boletos"], t=10)
+        p.al_inicio()
+
+    with Paso(p, "perfil", rec):
+        abrir_modulo(p, "Tu cuenta y ajustes")
+        en_perfil()
+        p.captura("perfil", ["Cambiar de perfil", "Mi cuenta"], t=20)
         p.al_final()
         p.captura("perfil-abajo", ["Cerrar sesión", "Legal", "Ayuda"], t=10)
+        p.atras()
+        time.sleep(1)
 
     with Paso(p, "equipo", rec):
+        abrir_modulo(p, "Equipo")
+        p.captura("equipo", ["Activos ·", "Invitar a una persona"], t=25)
+        p.tocar_si_hay("Listo")
+        time.sleep(1)
         p.volcar()
-        n = p.buscar_bajando("Equipo", ymin=0.1, exacto=True)
-        if n:
-            p.tocar_nodo(n)
-            p.captura("equipo", ["Activos ·", "Invitar a una persona"], t=25)
-            p.tocar_si_hay("Listo")
-            time.sleep(1)
-            p.volcar()
-            if not p.buscar("Mi organización"):
-                p.atras()
+        if not p.buscar("Tu cuenta y ajustes"):
+            p.atras()
 
     with Paso(p, "recintos", rec):
-        n = p.buscar_bajando("Recintos y mapas", ymin=0.1)
-        if n is None:
-            raise RuntimeError("no vi la fila «Recintos y mapas»")
-        p.tocar_nodo(n)
+        abrir_modulo(p, "Recintos")
         # La lista (maquetas 122 y 137): en tableta horizontal y teléfono acostado trae ya la ficha del primer recinto a la derecha;
         # se desliza sobre ese panel (el de la ficha), no sobre la lista.
         p.x_scroll = 0.72 if (dos or ph) else None
@@ -1518,10 +1537,10 @@ def admin(p: Pantalla) -> None:
             p.omitir("recinto-editor", "no vi ningún recinto en la lista", p.pantallazo())
         al_centro()
 
-    # Lo mismo en Noche (Perfil → Apariencia → «Oscura»): Crear evento, la lista y la ficha de recintos y el plano.
+    # Lo mismo en Noche (Más → Tu cuenta y ajustes → Apariencia → «Oscura»): Crear evento, la lista y la ficha de recintos y el plano.
     with Paso(p, "noche-admin", rec):
         rec()
-        pestana(p, "Perfil", ["Cambiar de perfil", "Mi organización", "Cerrar sesión"], t=20)
+        abrir_modulo(p, "Tu cuenta y ajustes")
         en_perfil()
         n = p.buscar_bajando("Apariencia", ymin=0.1)
         if n is None:
@@ -1543,12 +1562,7 @@ def admin(p: Pantalla) -> None:
             p.captura("noche-crear-evento", ["¿Cómo lo quieres armar?", "Paso a paso", "Con IA"], t=20)
             p.atras()
             time.sleep(1)
-        pestana(p, "Perfil", ["Cambiar de perfil", "Mi organización", "Cerrar sesión"], t=20)
-        en_perfil()
-        n = p.buscar_bajando("Recintos y mapas", ymin=0.1)
-        if n is None:
-            raise RuntimeError("no vi la fila «Recintos y mapas»")
-        p.tocar_nodo(n)
+        abrir_modulo(p, "Recintos")
         p.x_scroll = 0.72 if (dos or ph) else None
         p.captura("noche-recintos-lista", ["Nuevo recinto", "recinto", "Buscar"], t=40, extra_espera=1.5)
         p.volcar()
@@ -1583,20 +1597,28 @@ def modulos_exactos(p: Pantalla, si: list, no: list) -> None:
         p.guardar("modulos", p.pantallazo())
 
 
-def reportes_y_perfil(p: Pantalla, rec) -> None:
+def reportes_y_perfil(p: Pantalla, rec, en_barra: bool) -> None:
     with Paso(p, "reportes", rec):
-        pestana(p, "Reportes", ["Por canal", "Ventas netas", "Ocupación por evento"], t=40)
+        if en_barra:
+            pestana(p, "Reportes", ["Por canal", "Ventas netas", "Ocupación por evento"], t=40)
+        else:
+            abrir_modulo(p, "Reportes")
         time.sleep(1.5)
         p.captura("reportes", ["Por canal", "Ventas netas", "Ocupación por evento"], t=20)
         p.al_final()
         p.captura("reportes-abajo", ["Ocupación por evento", "Por canal", "Ventas netas"], t=10)
         p.al_inicio()
+    with Paso(p, "mas", rec):
+        rec()
+        abrir_mas(p)
+        p.captura("mas", ["Tu cuenta y ajustes"], t=10)
     with Paso(p, "perfil", rec):
-        pestana(p, "Perfil", ["Cambiar de perfil", "Cerrar sesión", "Mi cuenta"], t=20)
+        abrir_modulo(p, "Tu cuenta y ajustes")
+        p.esperar(["Cambiar de perfil", "Mi cuenta"], t=20)
         if p.hay("Mis boletos"):
             p.omitir("perfil", "«Mis boletos» sale en un perfil de trabajo", p.pantallazo())
         else:
-            p.captura("perfil", ["Cambiar de perfil", "Mi cuenta", "Mi organización"], t=10)
+            p.captura("perfil", ["Cambiar de perfil", "Mi cuenta"], t=10)
         p.al_final()
         p.captura("perfil-abajo", ["Cerrar sesión", "Legal", "Ayuda"], t=10)
         p.al_inicio()
@@ -1607,7 +1629,7 @@ def gerente(p: Pantalla) -> None:
     entrar(p, "gerente")
     time.sleep(2)
     p.captura("hoy", HOME["gerente"], t=40, extra_espera=2)
-    modulos_exactos(p, ["Hoy", "Eventos", "Reportes", "Perfil"], ["Órdenes", "Boletos", "Mis boletos"])
+    modulos_exactos(p, ["Hoy", "Eventos", "Vender", "Más"], ["Ventas", "Reportes", "Boletos", "Mis boletos"])
     with Paso(p, "eventos", rec):
         pestana(p, "Eventos", ["Próximos", "Todos", "Aún no hay eventos"], t=30)
         p.captura("eventos-lista", ["Próximos", "Todos"], t=15, extra_espera=1.5)
@@ -1626,13 +1648,9 @@ def gerente(p: Pantalla) -> None:
             p.captura("evento-zonas", ["Zonas", "Las más vendidas"], t=15, extra_espera=1)
         p.atras()
         time.sleep(1)
-    reportes_y_perfil(p, rec)
+    reportes_y_perfil(p, rec, en_barra=False)
     with Paso(p, "recintos", rec):
-        pestana(p, "Perfil", ["Cambiar de perfil", "Cerrar sesión", "Mi cuenta"], t=20)
-        n = p.buscar_bajando("Recintos y mapas", ymin=0.1)
-        if n is None:
-            raise RuntimeError("no vi la fila «Recintos y mapas»")
-        p.tocar_nodo(n)
+        abrir_modulo(p, "Recintos")
         p.captura("recintos-lista", ["Nuevo recinto", "recinto", "Buscar"], t=40, extra_espera=1.5)
         if p.tocar("Foro Central", t=10) is None:
             raise RuntimeError("no vi «Foro Central»")
@@ -1661,17 +1679,17 @@ def finanzas(p: Pantalla) -> None:
     entrar(p, "finanzas")
     time.sleep(2)
     p.captura("hoy", HOME["finanzas"], t=40, extra_espera=2)
-    modulos_exactos(p, ["Hoy", "Órdenes", "Reportes", "Perfil"], ["Eventos", "Boletos", "Mis boletos"])
+    modulos_exactos(p, ["Hoy", "Ventas", "Reportes", "Más"], ["Eventos", "Vender", "Boletos", "Mis boletos"])
     with Paso(p, "ordenes", rec):
-        pestana(p, "Órdenes", ["Últimas órdenes", "Folio, nombre o correo"], t=30)
-        p.captura("ordenes-lista", ["Últimas órdenes", "Folio, nombre o correo"], t=20, extra_espera=1.5)
+        pestana(p, "Ventas", ["Últimas ventas", "Folio, nombre o correo"], t=30)
+        p.captura("ordenes-lista", ["Últimas ventas", "Folio, nombre o correo"], t=20, extra_espera=1.5)
         if p.tocar_si_hay("Reembolsos", ymax=0.4):
             p.captura("reembolsos", ["Reembolsos", "Por hacer", "No hay"], t=20, extra_espera=1.5)
-    reportes_y_perfil(p, rec)
+    reportes_y_perfil(p, rec, en_barra=True)
     with Paso(p, "liquidaciones", rec):
         pestana(p, "Reportes", ["Por canal", "Ventas netas"], t=30)
         p.al_inicio()
-        p.tocar("Liquidaciones", t=8, exacto=True, ymax=0.4)
+        p.tocar("Cuentas", t=8, exacto=True, ymax=0.4)
         p.captura("liquidaciones", ["Neto a pagar", "Pagos por hacer"], t=20, extra_espera=1.5)
 
 

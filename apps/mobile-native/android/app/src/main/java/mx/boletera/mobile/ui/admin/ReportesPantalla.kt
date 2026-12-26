@@ -51,9 +51,13 @@ internal fun ReportesPantalla(
     organizacionPropiaNombre: String?,
     alSinSesion: () -> Unit,
     activa: Boolean,
+    /** Abierta desde Más: la flecha para volver. null = es una pestaña de la barra. */
+    onAtras: (() -> Unit)? = null,
+    /** Abrir en «Cuentas» (lo que se paga a promotores) en vez de en el resumen de ventas. */
+    enCuentas: Boolean = false,
 ) {
     // Diseño v4 en `ui/v4/V4AdminReportes.kt`: los datos, los permisos y las exportaciones son los de siempre.
-    ReportesV4(negocio, rol, organizacionPropiaId, organizacionPropiaNombre, alSinSesion, activa)
+    ReportesV4(negocio, rol, organizacionPropiaId, organizacionPropiaNombre, alSinSesion, activa, onAtras, enCuentas)
 }
 
 // ───────────────────────── Analítica de un evento ─────────────────────────

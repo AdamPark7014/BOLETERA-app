@@ -125,9 +125,9 @@ class AdminApiTest {
         val r = parseRitmo(salesPace)
         assertEquals(4, r.size)
         assertEquals("Rock en el Zócalo", r[0].titulo)
-        assertEquals(Riesgo.EN_RIESGO, r[0].riesgo)
+        assertEquals(Riesgo.VIGILAR, r[0].riesgo)
         assertEquals(Riesgo.AL_CORRIENTE, r[1].riesgo)
-        assertEquals(Riesgo.CRITICO, r[2].riesgo)
+        assertEquals(Riesgo.EN_RIESGO, r[2].riesgo)
         assertEquals(Riesgo.VIGILAR, r[3].riesgo)
         assertEquals(0.32f, r[0].avance, 0.001f)
         assertEquals(8, r[0].diasParaEvento)
@@ -136,9 +136,9 @@ class AdminApiTest {
     }
 
     @Test
-    fun laAlertaPoneAlCriticoPrimeroYIgnoraLosQueVanBien() {
+    fun laAlertaSoloTraeLosQueVanAtrasados() {
         val alertas = eventosEnAlerta(parseRitmo(salesPace))
-        assertEquals(listOf("e3", "e1"), alertas.map { it.id })
+        assertEquals(listOf("e3"), alertas.map { it.id })
     }
 
     @Test
@@ -152,7 +152,17 @@ class AdminApiTest {
         assertEquals("Al corriente", Riesgo.AL_CORRIENTE.etiqueta)
         assertEquals("Vigilar", Riesgo.VIGILAR.etiqueta)
         assertEquals("Atrasado", Riesgo.EN_RIESGO.etiqueta)
-        assertEquals("Muy atrasado", Riesgo.CRITICO.etiqueta)
+    }
+
+    @Test
+    fun elRitmoUsaLosCortesDelPanel() {
+        assertEquals(Riesgo.EN_RIESGO, riesgoDe(-0.30, "on_track"))
+        assertEquals(Riesgo.VIGILAR, riesgoDe(-0.29, "critical"))
+        assertEquals(Riesgo.VIGILAR, riesgoDe(-0.10, ""))
+        assertEquals(Riesgo.AL_CORRIENTE, riesgoDe(-0.09, ""))
+        // Sin la diferencia queda la palabra del servidor.
+        assertEquals(Riesgo.EN_RIESGO, riesgoDe(Double.NaN, "critical"))
+        assertEquals(Riesgo.VIGILAR, riesgoDe(Double.NaN, "at_risk"))
     }
 
     @Test

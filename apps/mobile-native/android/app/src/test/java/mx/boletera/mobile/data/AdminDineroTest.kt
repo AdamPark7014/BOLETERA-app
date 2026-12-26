@@ -178,7 +178,7 @@ class AdminDineroTest {
     @Test
     fun `un 2xx sin cuerpo legible no inventa importes`() {
         val desconocido = ResultadoDeReembolso(id = null, estado = "", importe = 250.0, errorDePasarela = null)
-        assertEquals("Reembolso de $250.00 enviado. Mira su estado en Órdenes › Reembolsos.", avisoDeReembolsoPedido(desconocido))
+        assertEquals("Reembolso de $250.00 enviado. Mira su estado en Ventas › Reembolsos.", avisoDeReembolsoPedido(desconocido))
         // Un cuerpo sin `refund` se lee como importe 0 y sin estado: la capa de red lo completa con lo pedido.
         val vacio = parseResultadoDeReembolso("{}")
         assertEquals("", vacio.estado)

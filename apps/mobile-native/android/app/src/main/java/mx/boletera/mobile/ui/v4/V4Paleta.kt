@@ -1,6 +1,6 @@
 // =============================================================================
 //  GENERADO · NO EDITAR A MANO
-//  Fuente    : apps/mobile-native/android/scripts/tokens-v4.json (v4.0.0)
+//  Fuente    : apps/mobile-native/android/scripts/tokens-v4.json (v4.1.0)
 //  Generador : apps/mobile-native/android/scripts/gen-tokens-v4.mjs
 //  Cambiar   : edita la fuente y corre `node apps/mobile-native/android/scripts/gen-tokens-v4.mjs`.
 // =============================================================================
@@ -9,7 +9,7 @@ package mx.boletera.mobile.ui.v4
 import androidx.compose.ui.graphics.Color
 
 /** Versión de la fuente de la que salió este archivo. */
-const val V4_TOKENS_VERSION = "4.0.0"
+const val V4_TOKENS_VERSION = "4.1.0"
 
 /** Marfil (claro, por omisión) y Noche (oscuro), con las mismas llaves. Black Ticket · sistema v4 (21-12-2026): sistema-v4/tokens.css de la maqueta. Marfil (claro, por omisión) y Noche (oscuro). */
 object V4Paleta {
@@ -24,15 +24,15 @@ object V4Paleta {
         scrim = Color(0x6B0B0B0F),
         tx = Color(0xFF0B0B0F),
         tx2 = Color(0xFF464650),
-        tx3 = Color(0xFF6A6A76),
+        tx3 = Color(0xFF686874),
         txInv = Color(0xFFFFFFFF),
         ink = Color(0xFF0B0B0D),
         ink2 = Color(0xFF1B1B21),
         onInk = Color(0xFFE0CFB8),
         goldText = Color(0xFF6E563C),
-        ok = Color(0xFF138A58),
+        ok = Color(0xFF0E6B44),
         okBg = Color(0xFFE3F4EC),
-        warn = Color(0xFFA85C00),
+        warn = Color(0xFF8A4B00),
         warnBg = Color(0xFFFBEEDA),
         bad = Color(0xFFC42B2B),
         badBg = Color(0xFFFBE6E4),

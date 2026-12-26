@@ -263,7 +263,7 @@ internal fun textoParaQuitarFiltros(f: FiltroOrdenes): String =
     if (f.texto.isNotBlank() && f.copy(texto = "").hayFiltros.not()) "Borrar búsqueda" else "Quitar filtros"
 
 internal fun mensajeDeOrdenesVacias(f: FiltroOrdenes): Pair<String, String> {
-    if (!f.hayFiltros) return "Todavía no hay órdenes" to "Cuando alguien compre, su orden aparecerá aquí."
+    if (!f.hayFiltros) return "Todavía no hay ventas" to "Cuando alguien compre, su venta aparecerá aquí."
     val texto = f.texto.trim()
     if (texto.isNotEmpty()) {
         val otros = f.estado != null || f.canal != null || f.eventoId != null || f.zonaId != null
@@ -275,7 +275,7 @@ internal fun mensajeDeOrdenesVacias(f: FiltroOrdenes): Pair<String, String> {
         }
         return "Nada con «$texto»" to frase
     }
-    return "No hay órdenes así" to "Con esos filtros no apareció nada. Prueba quitando alguno."
+    return "No hay ventas así" to "Con esos filtros no apareció nada. Prueba quitando alguno."
 }
 
 /** «2 boletos»; null cuando la orden no trae partidas (órdenes sembradas o importadas): no se dice «0 boletos» de una orden cobrada. */

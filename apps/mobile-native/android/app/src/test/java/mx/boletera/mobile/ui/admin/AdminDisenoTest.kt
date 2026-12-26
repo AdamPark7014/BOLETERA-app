@@ -79,8 +79,8 @@ class AdminDisenoTest {
     }
 
     @Test
-    fun diezPuntosPorDelanteDelRitmoDiceAdelantado() {
-        val e = etiquetaDeEvento(vista(80, 100, ritmo = ritmo(80, 100, 0.5, Riesgo.AL_CORRIENTE)))!!
+    fun cincoPuntosPorDelanteDelRitmoDiceAdelantado() {
+        val e = etiquetaDeEvento(vista(55, 100, ritmo = ritmo(55, 100, 0.5, Riesgo.AL_CORRIENTE)))!!
         assertEquals("Adelantado", e.texto)
     }
 
@@ -95,6 +95,24 @@ class AdminDisenoTest {
         val e = etiquetaDeEvento(vista(30, 100, ritmo = ritmo(30, 100, 0.6, Riesgo.EN_RIESGO)))!!
         assertEquals("Atrasado", e.texto)
         assertEquals(TonoEtiqueta.PELIGRO, e.tono)
+    }
+
+    @Test
+    fun sinVentasSoloVaAtrasadoSiLaFuncionEsHoyOManana() {
+        val sin = vista(0, 100, ritmo = ritmo(0, 100, 0.5, Riesgo.EN_RIESGO))
+        // La función es el 19 de diciembre a las 20:00 en México.
+        val dos = FormatoEquipo.parseInstante("2026-12-17T18:00:00.000Z")!!
+        val uno = FormatoEquipo.parseInstante("2026-12-18T18:00:00.000Z")!!
+        assertEquals("Sin ventas aún", etiquetaDeEvento(sin, dos)!!.texto)
+        assertEquals("Atrasado", etiquetaDeEvento(sin, uno)!!.texto)
+        assertEquals(TonoEtiqueta.PELIGRO, etiquetaDeEvento(sin, uno)!!.tono)
+    }
+
+    @Test
+    fun conVentasYSinConQueCompararDiceEnVenta() {
+        val e = etiquetaDeEvento(vista(10, 100, ritmo = ritmo(10, 100, 0.0, Riesgo.AL_CORRIENTE)))!!
+        assertEquals("En venta", e.texto)
+        assertEquals(TonoEtiqueta.SUAVE, e.tono)
     }
 
     @Test
@@ -329,8 +347,8 @@ class AdminDisenoTest {
 
     @Test
     fun sinFiltrosNiTextoDiceQueTodaviaNoHayOrdenes() {
-        assertEquals("Todavía no hay órdenes", mensajeDeOrdenesVacias(FiltroOrdenes()).first)
-        assertEquals("No hay órdenes así", mensajeDeOrdenesVacias(FiltroOrdenes(estado = "PENDING")).first)
+        assertEquals("Todavía no hay ventas", mensajeDeOrdenesVacias(FiltroOrdenes()).first)
+        assertEquals("No hay ventas así", mensajeDeOrdenesVacias(FiltroOrdenes(estado = "PENDING")).first)
     }
 
     // ───── Hoy sin ventas ─────

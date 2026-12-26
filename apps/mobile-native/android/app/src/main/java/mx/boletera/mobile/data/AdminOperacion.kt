@@ -311,7 +311,7 @@ fun itemsPorAtender(
                 cuantosTexto(atrasados.size, "evento atrasado", "eventos atrasados"),
                 "El peor: ${peor.titulo}",
                 atrasados.size,
-                if (peor.riesgo == Riesgo.CRITICO) Gravedad.CRITICA else Gravedad.AVISO,
+                Gravedad.AVISO,
                 DestinoAtencion.EventosAtrasados,
             ),
         )

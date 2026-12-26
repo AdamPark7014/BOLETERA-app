@@ -77,6 +77,8 @@ import mx.boletera.mobile.ui.admin.LiquidacionesPantalla
 import mx.boletera.mobile.ui.admin.PullTodo
 import mx.boletera.mobile.ui.admin.bytesDeCsv
 import mx.boletera.mobile.ui.admin.cuantos
+import mx.boletera.mobile.ui.admin.etiquetaDeEvento
+import mx.boletera.mobile.ui.admin.eventosDeRitmo
 import mx.boletera.mobile.ui.admin.guardarYCompartirCsv
 import mx.boletera.mobile.ui.admin.rememberAccionEnHoja
 import mx.boletera.mobile.ui.admin.rememberCarga
@@ -96,16 +98,18 @@ internal fun ReportesV4(
     organizacionPropiaNombre: String?,
     alSinSesion: () -> Unit,
     activa: Boolean,
+    onAtras: (() -> Unit)? = null,
+    enCuentas: Boolean = false,
 ) {
-    var periodo by rememberSaveable { mutableStateOf(PeriodoReporte.SIETE) }
-    var seccion by rememberSaveable { mutableIntStateOf(0) }
+    var periodo by rememberSaveable { mutableStateOf(if (enCuentas) PeriodoReporte.TREINTA else PeriodoReporte.SIETE) }
+    var seccion by rememberSaveable { mutableIntStateOf(if (enCuentas && puedeVerLiquidaciones(rol)) 1 else 0) }
     var orgElegida by rememberSaveable { mutableStateOf<String?>(null) }
     var hojaOrg by remember { mutableStateOf(false) }
 
     val secciones = remember(rol) {
         buildList {
-            add("Ventas")
-            if (puedeVerLiquidaciones(rol)) add("Liquidaciones")
+            add("Resumen")
+            if (puedeVerLiquidaciones(rol)) add("Cuentas")
             if (puedeVerConciliacion(rol)) add("Conciliación")
         }
     }
@@ -124,6 +128,7 @@ internal fun ReportesV4(
                 Modifier.padding(horizontal = V4Dim.Pad).padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                if (onAtras != null) V4BotonIcono(V4Gl.CaretLeft, "Volver", onAtras, tam = 48.dp)
                 // Teléfono acostado (menos de 480 dp de alto): título y organización en un renglón, periodo y pestañas en otro; apilados
                 // se comían la pantalla y la cifra principal quedaba bajo el pliegue.
                 if (LocalConfiguration.current.screenHeightDp < 480) {
@@ -187,8 +192,8 @@ internal fun ReportesV4(
             }
             Spacer(Modifier.height(8.dp))
             when (secciones[actual]) {
-                "Ventas" -> VentasV4(negocio, periodo, orgApi, orgNombre, alSinSesion, activa)
-                "Liquidaciones" -> LiquidacionesPantalla(negocio, periodo, orgApi, orgNombre, alSinSesion, activa)
+                "Resumen" -> VentasV4(negocio, periodo, orgApi, orgNombre, alSinSesion, activa)
+                "Cuentas" -> LiquidacionesPantalla(negocio, periodo, orgApi, orgNombre, alSinSesion, activa)
                 else -> ConciliacionPantalla(negocio, periodo, orgApi, orgNombre, alSinSesion, activa)
             }
         }
@@ -209,7 +214,7 @@ internal fun ReportesV4(
     }
 }
 
-/** Pestañas de texto con una raya champaña bajo la elegida: Ventas · Liquidaciones · Conciliación. Corren de lado si no caben. */
+/** Pestañas de texto con una raya champaña bajo la elegida: Resumen · Cuentas · Conciliación. Corren de lado si no caben. */
 @Composable
 private fun V4PestanasSubrayadas(etiquetas: List<String>, activa: Int, onElegir: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = LocalV4.current
@@ -520,13 +525,10 @@ private fun FilaDeOcupacion(ev: RitmoEvento, onClick: () -> Unit) {
                 maxLines = 2,
                 modifier = Modifier.weight(1f),
             )
-            // «Al corriente» solo cuando compara algo (ver ritmoSeDice): agotado dice «Agotado» y sin meta de fecha, nada.
-            if (dice) {
+            // La misma palabra que la lista de Eventos y que Hoy.
+            etiquetaDeEvento(eventosDeRitmo(listOf(ev), emptyList()).first())?.let { etiqueta ->
                 Spacer(Modifier.width(8.dp))
-                V4Insignia(ev.riesgo.etiqueta, v4TonoDeRiesgo(ev.riesgo))
-            } else if (!ev.terminado && ev.vendidos >= ev.capacidad) {
-                Spacer(Modifier.width(8.dp))
-                V4Insignia("Agotado", V4Tono.Ok)
+                V4Insignia(etiqueta.texto, v4TonoDeEtiqueta(etiqueta))
             }
         }
     }

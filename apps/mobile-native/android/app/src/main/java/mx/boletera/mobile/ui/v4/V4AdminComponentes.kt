@@ -77,6 +77,8 @@ import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 
 /** Glifos de línea que el admin necesita y la base v4 todavía no trae (Phosphor 2.1.1, MIT; `res/drawable/v4a_gl_*`). */
 internal object V4AdminGl {
+    val MasLinea: Int get() = R.drawable.v4a_gl_squares_four_regular
+    val MasRelleno: Int get() = R.drawable.v4a_gl_squares_four_fill
     val EventosLinea: Int get() = R.drawable.v4a_gl_calendar_star_regular
     val EventosRelleno: Int get() = R.drawable.v4a_gl_calendar_star_fill
     val OrdenesLinea: Int get() = R.drawable.v4a_gl_receipt_regular
@@ -152,7 +154,8 @@ internal fun v4RutaDePestana(pestana: Int): String = when (pestana) {
     PestanaAdmin.EVENTOS -> "eventos"
     PestanaAdmin.ORDENES -> "ordenes"
     PestanaAdmin.REPORTES -> "reportes"
-    else -> "perfil"
+    PestanaAdmin.VENDER -> "vender"
+    else -> "mas"
 }
 
 internal fun v4PestanaDeRuta(ruta: String): Int = when (ruta) {
@@ -160,17 +163,19 @@ internal fun v4PestanaDeRuta(ruta: String): Int = when (ruta) {
     "eventos" -> PestanaAdmin.EVENTOS
     "ordenes" -> PestanaAdmin.ORDENES
     "reportes" -> PestanaAdmin.REPORTES
+    "vender" -> PestanaAdmin.VENDER
     else -> PestanaAdmin.PERFIL
 }
 
-/** Las pestañas del admin con sus glifos v4, en el orden que el rol puede abrir: Hoy · Eventos · Órdenes · Reportes · Perfil. */
+/** Las pestañas del admin con sus glifos v4, en el orden que el rol puede abrir: Hoy · Eventos · Vender · Ventas · Reportes · Más. */
 internal fun v4PestanasDeAdmin(pestanas: List<Int>): List<V4Pestana> = pestanas.map { p ->
     when (p) {
         PestanaAdmin.HOY -> V4Pestana("hoy", "Hoy", V4Gl.House, V4Gl.HouseFill)
         PestanaAdmin.EVENTOS -> V4Pestana("eventos", "Eventos", V4AdminGl.EventosLinea, V4AdminGl.EventosRelleno)
-        PestanaAdmin.ORDENES -> V4Pestana("ordenes", "Órdenes", V4AdminGl.OrdenesLinea, V4AdminGl.OrdenesRelleno)
+        PestanaAdmin.ORDENES -> V4Pestana("ordenes", "Ventas", V4AdminGl.OrdenesLinea, V4AdminGl.OrdenesRelleno)
         PestanaAdmin.REPORTES -> V4Pestana("reportes", "Reportes", V4AdminGl.ReportesLinea, V4AdminGl.ReportesRelleno)
-        else -> V4Pestana("perfil", "Perfil", V4Gl.UserCircle, V4Gl.UserCircleFill)
+        PestanaAdmin.VENDER -> V4Pestana("vender", "Vender", V4Gl.Ticket, V4Gl.TicketFill)
+        else -> V4Pestana("mas", "Más", V4AdminGl.MasLinea, V4AdminGl.MasRelleno)
     }
 }
 

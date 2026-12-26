@@ -104,9 +104,9 @@ class V4AdminLogicaTest {
 
     @Test
     fun elSegmentadoDeOrdenesSoloTraeLasSeccionesDelRol() {
-        assertEquals(listOf("Órdenes"), v4EtiquetasDeSecciones(listOf(SeccionDeOrdenes.ORDENES)))
+        assertEquals(listOf("Todas"), v4EtiquetasDeSecciones(listOf(SeccionDeOrdenes.ORDENES)))
         assertEquals(
-            listOf("Órdenes", "Reembolsos", "Compradores"),
+            listOf("Todas", "Reembolsos", "Clientes"),
             v4EtiquetasDeSecciones(listOf(SeccionDeOrdenes.ORDENES, SeccionDeOrdenes.REEMBOLSOS, SeccionDeOrdenes.COMPRADORES)),
         )
     }
@@ -218,14 +218,6 @@ class V4AdminLogicaTest {
         assertEquals(listOf("App", "ayer 8:00 p. m."), v4LineaDeOrden("App", "ayer 8:00 p. m.", null))
         assertEquals(listOf("Taquilla"), v4LineaDeOrden("Taquilla", " ", ""))
         assertTrue(v4LineaDeOrden("", "", null).isEmpty())
-    }
-
-    @Test
-    fun elRitmoDeUnEventoTieneSuTono() {
-        assertEquals(V4Tono.Info, v4TonoDeRiesgo(Riesgo.AL_CORRIENTE))
-        assertEquals(V4Tono.Atencion, v4TonoDeRiesgo(Riesgo.VIGILAR))
-        assertEquals(V4Tono.Error, v4TonoDeRiesgo(Riesgo.EN_RIESGO))
-        assertEquals(V4Tono.Error, v4TonoDeRiesgo(Riesgo.CRITICO))
     }
 
     @Test

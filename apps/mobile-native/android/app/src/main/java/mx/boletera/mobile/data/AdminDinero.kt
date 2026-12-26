@@ -254,7 +254,7 @@ fun avisoDeReembolsoPedido(r: ResultadoDeReembolso): String {
     val importe = FormatoEquipo.pesos(r.importe, 2)
     val yaLlego = if (r.repetido) " Una petición anterior ya había llegado: no se devolvió dos veces." else ""
     return when {
-        r.estado.isBlank() -> "Reembolso de $importe enviado. Mira su estado en Órdenes › Reembolsos.$yaLlego"
+        r.estado.isBlank() -> "Reembolso de $importe enviado. Mira su estado en Ventas › Reembolsos.$yaLlego"
         r.cerrado -> "Reembolso de $importe registrado y cerrado.$yaLlego"
         else -> "Reembolso de $importe registrado.$yaLlego Falta devolver el dinero en el portal de pagos y marcarlo como completado en Reembolsos."
     }

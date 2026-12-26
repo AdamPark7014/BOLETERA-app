@@ -292,7 +292,7 @@ internal fun colorDeRiesgo(riesgo: Riesgo): Color {
     return when (riesgo) {
         Riesgo.AL_CORRIENTE -> piel.exito
         Riesgo.VIGILAR -> piel.aviso
-        Riesgo.EN_RIESGO, Riesgo.CRITICO -> piel.peligro
+        Riesgo.EN_RIESGO -> piel.peligro
     }
 }
 

@@ -269,7 +269,7 @@ private fun HojaDeComprador(
             )
         }
         MensajesDeAccion(accion)
-        TituloSeccion("Órdenes")
+        TituloSeccion("Compras")
         c.ordenesRecientes.forEach { o ->
             Carta(Modifier.clickable(role = Role.Button, onClick = { onAbrirOrden(o) })) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {

@@ -113,7 +113,7 @@ internal fun CabeceraDeOrdenes(
     onElegir: (mx.boletera.mobile.data.SeccionDeOrdenes) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-        V4BarraAdmin(if (secciones.size == 1) actual.etiqueta else "Órdenes", margen = 0.dp)
+        V4BarraAdmin("Ventas", margen = 0.dp)
         if (secciones.size > 1) {
             SelectorDeSecciones(secciones.map { it.etiqueta }, secciones.indexOf(actual).coerceAtLeast(0), onElegir = { onElegir(secciones[it]) })
         }

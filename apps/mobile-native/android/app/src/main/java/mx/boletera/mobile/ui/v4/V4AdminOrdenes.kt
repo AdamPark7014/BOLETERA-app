@@ -97,7 +97,7 @@ internal fun V4CabeceraDeOrdenes(
 ) {
     V4Piel {
         Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            V4AdminCabecera(if (secciones.size == 1) actual.etiqueta else "Órdenes")
+            V4AdminCabecera("Ventas")
             if (secciones.size > 1) {
                 V4Segmentado(
                     opciones = v4EtiquetasDeSecciones(secciones),
@@ -181,7 +181,7 @@ internal fun OrdenesV4(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         item(key = "barra") {
-                            Box(margen) { if (cabecera != null) cabecera() else V4AdminCabecera("Órdenes") }
+                            Box(margen) { if (cabecera != null) cabecera() else V4AdminCabecera("Ventas") }
                         }
                         val buscador: @Composable () -> Unit = {
                             Column(Modifier.fillMaxWidth().background(c.bg)) {
@@ -249,7 +249,7 @@ internal fun OrdenesV4(
                                         e.aviso?.let { V4AvisoDeActualizacion(it, e.actualizadoMs) }
                                         if (lista.zonaSinFiltrar) {
                                             Text(
-                                                "Todavía no se puede filtrar por zona: se ven las órdenes de todo el evento.",
+                                                "Todavía no se puede filtrar por zona: se ven las ventas de todo el evento.",
                                                 color = c.tx2,
                                                 style = V4Letra.Label,
                                             )
@@ -257,7 +257,7 @@ internal fun OrdenesV4(
                                         // Sin filas el «0 órdenes» repetía el mensaje de vacío de abajo.
                                         if (lista.ordenes.isNotEmpty()) {
                                             V4SeccionConCuenta(
-                                                if (f.hayFiltros) cuantos(lista.ordenes.size, "orden", "órdenes") + if (lista.hayMas) " o más" else "" else "Últimas órdenes",
+                                                if (f.hayFiltros) cuantos(lista.ordenes.size, "venta", "ventas") + if (lista.hayMas) " o más" else "" else "Últimas ventas",
                                                 null,
                                             )
                                         }
@@ -294,7 +294,7 @@ internal fun OrdenesV4(
                                     } else if (lista.hayMas) {
                                         item(key = "ver-mas") {
                                             V4Boton(
-                                                "Ver más órdenes",
+                                                "Ver más ventas",
                                                 { scope.launch { lista.masResultados() } },
                                                 modifier = margen,
                                                 estilo = V4EstiloBoton.Secundario,
@@ -330,8 +330,8 @@ internal fun OrdenesV4(
                             if (lista.estado != EstadoOrdenes.Cargando) {
                                 V4Estado(
                                     glifo = V4AdminGl.OrdenesLinea,
-                                    titulo = "Sin órdenes que mostrar",
-                                    detalle = "Cuando haya una orden en la lista, la primera se abre aquí con sus boletos y lo que puedes hacer con ella.",
+                                    titulo = "Sin ventas que mostrar",
+                                    detalle = "Cuando haya una venta en la lista, la primera se abre aquí con sus boletos y lo que puedes hacer con ella.",
                                 )
                             }
                         }

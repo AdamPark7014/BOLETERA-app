@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -32,7 +33,6 @@ import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.EstadoSimulado
 import mx.boletera.mobile.data.EventoLista
 import mx.boletera.mobile.data.FiltroOrdenes
-import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.Perfil
 import mx.boletera.mobile.data.PestanaAdmin
 import mx.boletera.mobile.data.SeccionDeOrdenes
@@ -42,28 +42,28 @@ import mx.boletera.mobile.data.nombreDeRol
 import mx.boletera.mobile.data.puedeAdministrarEventos
 import mx.boletera.mobile.data.pestanasDeAdmin
 import mx.boletera.mobile.data.puedeElegirOrganizacion
-import mx.boletera.mobile.data.puedeGestionarEquipo
 import mx.boletera.mobile.data.puedeVerCalendario
 import mx.boletera.mobile.data.puedeVerEquipo
 import mx.boletera.mobile.data.puedeVerEventosAdmin
 import mx.boletera.mobile.data.destinosDeOrganizacion
+import mx.boletera.mobile.data.puedeVerLiquidaciones
 import mx.boletera.mobile.data.puedeVerRecintos
+import mx.boletera.mobile.data.puedeVerReportes
+import mx.boletera.mobile.data.tieneDecisiones
 import mx.boletera.mobile.data.seccionesDeOrdenes
 import mx.boletera.mobile.data.perfilesDisponibles
 import mx.boletera.mobile.data.separarProximos
-import mx.boletera.mobile.ui.CifraPerfil
-import mx.boletera.mobile.ui.GrupoPerfil
 import mx.boletera.mobile.ui.admin.organizacion.OrganizacionEnAdmin
-import mx.boletera.mobile.ui.admin.organizacion.iconoDeDestino
 import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.TemaDePerfil
 import mx.boletera.mobile.ui.admin.eventos.CrearEventoPantalla
 import mx.boletera.mobile.ui.admin.eventos.EditarEventoPantalla
 import mx.boletera.mobile.ui.admin.eventos.SeccionDeEdicion
-import mx.boletera.mobile.ui.comun.DatosFila
-import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.v4.V4
+import mx.boletera.mobile.ui.v4.MasV4
+import mx.boletera.mobile.ui.v4.ModuloDeMas
+import mx.boletera.mobile.ui.v4.V4BarraAdmin
 import mx.boletera.mobile.ui.v4.V4BarraDeAdmin
 import mx.boletera.mobile.ui.v4.V4AdminGl
 import mx.boletera.mobile.ui.v4.V4CabeceraDeOrdenes
@@ -147,7 +147,7 @@ private fun simuladorDeDepuracion(contexto: Context): () -> EstadoSimulado? {
 }
 
 /**
- * Interfaz del administrador: Hoy · Eventos · Órdenes · Perfil.
+ * Interfaz del administrador: Hoy · Eventos · Vender · Ventas · Más (según el rol; ver `pestanasDeAdmin`).
  * Es pantalla completa y maneja sus propios márgenes del sistema (barra de estado y de
  * navegación): no la metas dentro de otro Scaffold con padding.
  * El API autoriza cada llamada; un 403 se explica en pantalla y un 401 cierra la sesión.
@@ -217,6 +217,13 @@ private fun AdminRaiz(
     // Marca y tienda, artistas, promotores y abonos: también encima de todo, abiertos desde Perfil › Mi organización.
     // Se guarda el nombre del destino (no el objeto) para que sobreviva a girar la pantalla.
     var destinoDeOrganizacion by rememberSaveable { mutableStateOf<String?>(null) }
+    // Dentro de Más: la cuenta y sus ajustes.
+    var verCuenta by rememberSaveable { mutableStateOf(false) }
+    // Reportes abierto en «Cuentas» y, cuando no está en la barra, a qué pestaña regresa.
+    var reportesEnCuentas by rememberSaveable { mutableStateOf(false) }
+    var origenDeReportes by rememberSaveable { mutableIntStateOf(PESTANA_HOY) }
+    // Clientes, Reembolsos y Calendario abiertos desde Más: «atrás» regresa a Más.
+    var vieneDeMas by rememberSaveable { mutableStateOf(false) }
 
     /** El evento que se está viendo por encima de la pestaña. Cerrarlo vuelve a la pestaña de donde se abrió. */
     var detalle by rememberSaveable { mutableStateOf<String?>(null) }
@@ -233,6 +240,9 @@ private fun AdminRaiz(
         admin.operaciones.tablero(respaldo = { admin.hoy() })
     }
     val alertas = rememberCarga("alertas", REFRESCO_MS * 2, alSinSesion, activa = verHoy) { admin.operaciones.alertas() }
+    // Lo que espera tu decisión en Hoy: solo para quien la puede tomar.
+    val decide = remember(rol) { tieneDecisiones(rol) }
+    val decisiones = rememberCarga("decisiones", REFRESCO_MS * 2, alSinSesion, activa = verHoy && decide) { admin.pendientesDeDecidir(rol) }
     // El ritmo (semáforo) lo usan Hoy y Eventos; solo se refresca cada 30 s mientras se mira una de las dos.
     val ritmo = rememberCarga("ritmo", REFRESCO_MS, alSinSesion, activa = pestana == PESTANA_HOY || pestana == PESTANA_EVENTOS) { admin.ritmo() }
     val eventos = rememberCarga("eventos", 0L, alSinSesion, activa = rol.isNullOrBlank() || puedeVerEventosAdmin(rol)) { admin.eventos() }
@@ -254,20 +264,34 @@ private fun AdminRaiz(
     // Atrás, de lo más general a lo más concreto (el último que se registra manda): fuera de Hoy vuelve a Hoy;
     // en Órdenes abiertas desde un evento vuelve a ese evento; con un evento abierto lo cierra.
     BackHandler(enabled = pestana != pestanas.first() && detalle == null) { pestana = pestanas.first() }
+    BackHandler(enabled = pestana == PESTANA_REPORTES && PESTANA_REPORTES !in pestanas && detalle == null) { pestana = origenDeReportes }
+    BackHandler(enabled = pestana == PestanaAdmin.PERFIL && verCuenta) { verCuenta = false }
     BackHandler(enabled = pestana == PESTANA_ORDENES && detalle == null && eventoDeOrigen != null) {
         detalle = eventoDeOrigen
         pestana = pestanaDeOrigen
         eventoDeOrigen = null
     }
     BackHandler(enabled = verCalendario && pestana == PESTANA_EVENTOS && detalle == null) { verCalendario = false }
+    BackHandler(enabled = vieneDeMas && pestana != PestanaAdmin.PERFIL && detalle == null) {
+        vieneDeMas = false
+        verCalendario = false
+        pestana = PestanaAdmin.PERFIL
+    }
     BackHandler(enabled = detalle != null) { detalle = null }
     // El flujo de editar va al final: es el más concreto y el que manda. (Crear lleva su propio «atrás» dentro de sus pasos.)
     BackHandler(enabled = editando != null) { editando = null }
 
+    fun abrirReportes(enCuentas: Boolean = false) {
+        if (pestana != PESTANA_REPORTES) origenDeReportes = pestana
+        reportesEnCuentas = enCuentas
+        detalle = null
+        pestana = PESTANA_REPORTES
+    }
+
     fun abrirOrdenes(filtro: FiltroOrdenes, zona: String? = null) {
         // Quien no ve Órdenes (el gerente de recinto) se queda en Reportes, donde sí ve esas ventas; igual que el iPhone.
         if (SeccionDeOrdenes.ORDENES !in seccionesOrdenes) {
-            if (PESTANA_REPORTES in pestanas) pestana = PESTANA_REPORTES
+            if (puedeVerReportes(rol)) abrirReportes()
             return
         }
         ordenes.abrirCon(filtro, zona)
@@ -295,13 +319,23 @@ private fun AdminRaiz(
         ordenes.pedirEnfoque()
     }
 
-    val alElegir = { elegida: Int ->
-        // Tocar cualquier pestaña cierra el detalle; tocar la que ya está abierta también.
-        eventoDeOrigen = null
-        detalle = null
-        verCalendario = false
-        pestana = pestanas.getOrElse(elegida) { pestanas.first() }
+    val alElegir: (String) -> Unit = { ruta ->
+        val elegida = v4PestanaDeRuta(ruta)
+        if (elegida == PestanaAdmin.VENDER) {
+            onCambiarPerfil(Perfil.TAQUILLA)
+        } else {
+            // Tocar cualquier pestaña cierra el detalle; tocar la que ya está abierta también.
+            eventoDeOrigen = null
+            detalle = null
+            verCalendario = false
+            verCuenta = false
+            vieneDeMas = false
+            reportesEnCuentas = false
+            pestana = if (elegida in pestanas) elegida else pestanas.first()
+        }
     }
+    // Reportes abierto desde Más no está en la barra: se queda marcada la pestaña de donde salió.
+    val pestanaMarcada = if (pestana in pestanas) pestana else origenDeReportes
     val conRiel = clase != ClaseDeAncho.COMPACTA
     val dosPaneles = usaDosPaneles(clase, pestana, configuracion.screenHeightDp)
 
@@ -354,9 +388,9 @@ private fun AdminRaiz(
                 if (!conRiel && !enFlujo) {
                     V4BarraDeAdmin(
                         pestanas = v4PestanasDeAdmin(pestanas),
-                        actual = v4RutaDePestana(pestana),
+                        actual = v4RutaDePestana(pestanaMarcada),
                         fondo = fondoDeLaPestana,
-                        onIr = { ruta -> alElegir(pestanas.indexOf(v4PestanaDeRuta(ruta)).coerceAtLeast(0)) },
+                        onIr = alElegir,
                     )
                 }
             },
@@ -370,8 +404,8 @@ private fun AdminRaiz(
                     V4Piel {
                         V4RielDeAdmin(
                             pestanas = v4PestanasDeAdmin(pestanas),
-                            actual = v4RutaDePestana(pestana),
-                            onIr = { ruta -> alElegir(pestanas.indexOf(v4PestanaDeRuta(ruta)).coerceAtLeast(0)) },
+                            actual = v4RutaDePestana(pestanaMarcada),
+                            onIr = alElegir,
                         )
                     }
                 }
@@ -473,22 +507,29 @@ private fun AdminRaiz(
                                     alertas = (alertas.estado as? EstadoCarga.Listo)?.dato.orEmpty(),
                                     ritmo = ritmo,
                                     eventos = listaEventos,
+                                    decisiones = if (decide) decisiones else null,
                                     scroll = scrollHoy,
                                     nombre = session.userName(),
                                     organizacion = session.organizationName(),
                                     salidas = SalidasDeHoy(
-                                        onAbrirEvento = { detalle = it },
-                                        onVerEventos = { pestana = PESTANA_EVENTOS },
-                                        onVerAtrasados = {
-                                            soloAtrasados = true
-                                            pestana = PESTANA_EVENTOS
-                                        },
-                                        onAbrirOrdenes = { filtro -> abrirOrdenes(filtro) },
+                                        onAbrirEvento = if (PESTANA_EVENTOS in pestanas) ({ detalle = it }) else null,
+                                        onVerEventos = if (PESTANA_EVENTOS in pestanas) ({ pestana = PESTANA_EVENTOS }) else null,
+                                        onVerAtrasados = if (PESTANA_EVENTOS in pestanas) {
+                                            {
+                                                soloAtrasados = true
+                                                pestana = PESTANA_EVENTOS
+                                            }
+                                        } else null,
+                                        onAbrirOrdenes = if (SeccionDeOrdenes.ORDENES in seccionesOrdenes) ({ filtro -> abrirOrdenes(filtro) }) else null,
                                         onBuscar = if (SeccionDeOrdenes.ORDENES in seccionesOrdenes) ::buscar else null,
                                         onAbrirReembolsos = if (SeccionDeOrdenes.REEMBOLSOS in seccionesOrdenes) ({ abrirReembolsos() }) else null,
                                         onAbrirOrden = if (SeccionDeOrdenes.ORDENES in seccionesOrdenes) {
                                             { id, folio -> ordenDeAviso = id to folio }
                                         } else null,
+                                        onVerReportes = if (puedeVerReportes(rol)) ({ abrirReportes() }) else null,
+                                        onVerCuentas = if (puedeVerLiquidaciones(rol)) ({ abrirReportes(enCuentas = true) }) else null,
+                                        puedeEntregar = admin::puedeEntregarBoletos,
+                                        entregar = admin::entregarBoletos,
                                     ),
                                     negocio = admin.negocio,
                                     alSinSesion = alSinSesion,
@@ -541,57 +582,72 @@ private fun AdminRaiz(
                                     organizacionPropiaNombre = session.organizationName(),
                                     alSinSesion = alSinSesion,
                                     activa = true,
+                                    onAtras = if (PESTANA_REPORTES in pestanas) null else ({ pestana = origenDeReportes }),
+                                    enCuentas = reportesEnCuentas,
                                 )
-                                else -> {
-                                    val ahora = System.currentTimeMillis()
-                                    val proximos = separarProximos(listaEventos, ahora).first
-                                    val atrasados = listaRitmo.count { it.enAlerta && !it.terminado }
-                                    val agotados = eventosDeLista(listaEventos, listaRitmo).count { it.agotado && !it.terminado }
-                                    PerfilEquipoScreen(
+                                else -> if (!verCuenta) {
+                                    val porRevisar = (decisiones.estado as? EstadoCarga.Listo)?.dato
+                                        ?.let { if (it.hayMasReembolsos || it.incompleto) null else it.reembolsos.size }
+                                    MasV4(
                                         nombre = session.userName(),
                                         correo = session.userEmail(),
-                                        rol = nombreDeRol(session.userRole()),
+                                        cargo = nombreDeRol(rol),
                                         organizacion = session.organizationName(),
-                                        perfilActual = Perfil.ADMIN,
-                                        disponibles = perfilesDisponibles(session.userRole()),
-                                        onCambiar = onCambiarPerfil,
-                                        onSalir = onSalir,
-                                        // Lo que le sirve a quien administra, no lo mismo que Hoy: cuántos eventos vienen,
-                                        // cuántos van atrasados y cuántos ya se agotaron. Quien no ve Eventos (Finanzas) no las lleva.
-                                        cifras = if (PESTANA_EVENTOS !in pestanas) emptyList() else listOf(
-                                            CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(proximos.size), "Eventos próximos"),
-                                            CifraPerfil(if (listaRitmo.isEmpty() && ritmo.estado !is EstadoCarga.Listo) "–" else FormatoEquipo.entero(atrasados), "Atrasados"),
-                                            CifraPerfil(if (listaEventos.isEmpty()) "–" else FormatoEquipo.entero(agotados), "Agotados"),
-                                        ),
-                                        gruposExtra = listOf(
-                                            GrupoPerfil(
-                                                "Mi organización",
-                                                listOfNotNull(
-                                                    if (puedeVerEquipo(rol)) {
-                                                        DatosFila(
-                                                            "Equipo", Ph.UsersThree,
-                                                            if (puedeGestionarEquipo(rol)) "Personas, invitaciones y bajas" else "Quién está en tu equipo",
-                                                            onClick = { verEquipo = true },
-                                                        )
-                                                    } else null,
-                                                    if (puedeVerRecintos(rol)) {
-                                                        DatosFila("Recintos y mapas", Ph.MapTrifold, "Crea y edita los mapas con IA, voz o la foto de un plano", onClick = { verRecintos = true })
-                                                    } else null,
-                                                ) + destinosDeOrganizacion(rol, session.organizationId()).map { d ->
-                                                    DatosFila(d.titulo, iconoDeDestino(d), d.resumen, onClick = { destinoDeOrganizacion = d.name })
+                                        modulos = buildList {
+                                            if (SeccionDeOrdenes.COMPRADORES in seccionesOrdenes) add(
+                                                ModuloDeMas("compradores", "Clientes") {
+                                                    vieneDeMas = true
+                                                    seccionDeOrdenes = SeccionDeOrdenes.COMPRADORES
+                                                    pestana = PESTANA_ORDENES
                                                 },
-                                            ),
-                                        ),
+                                            )
+                                            if (puedeVerReportes(rol) && PESTANA_REPORTES !in pestanas) add(ModuloDeMas("reportes", "Reportes") { abrirReportes() })
+                                            if (puedeVerRecintos(rol)) add(ModuloDeMas("recintos", "Recintos") { verRecintos = true })
+                                            if (puedeVerEquipo(rol)) add(ModuloDeMas("equipo", "Equipo") { verEquipo = true })
+                                            if (puedeVerLiquidaciones(rol)) add(ModuloDeMas("liquidaciones", "Cuentas") { abrirReportes(enCuentas = true) })
+                                            if (SeccionDeOrdenes.REEMBOLSOS in seccionesOrdenes) add(
+                                                ModuloDeMas("reembolsos", "Reembolsos", porRevisar?.takeIf { it > 0 }?.let { "$it por revisar" }) {
+                                                    abrirReembolsos()
+                                                    vieneDeMas = true
+                                                },
+                                            )
+                                            if (puedeCalendario) add(
+                                                ModuloDeMas("calendario", "Calendario") {
+                                                    vieneDeMas = true
+                                                    verCalendario = true
+                                                    pestana = PESTANA_EVENTOS
+                                                },
+                                            )
+                                            destinosDeOrganizacion(rol, session.organizationId()).forEach { d ->
+                                                val (icono, nombreCorto) = when (d) {
+                                                    DestinoDeOrganizacion.MARCA -> "arte" to "Marca y tienda"
+                                                    DestinoDeOrganizacion.ARTISTAS -> "musica" to "Artistas"
+                                                    DestinoDeOrganizacion.PROMOTORES -> "promotor" to "Promotores"
+                                                    DestinoDeOrganizacion.ABONOS -> "abonos" to "Abonos"
+                                                }
+                                                add(ModuloDeMas(icono, nombreCorto) { destinoDeOrganizacion = d.name })
+                                            }
+                                            if (Perfil.PUERTA in perfilesDisponibles(rol)) add(ModuloDeMas("puerta", "Puerta") { onCambiarPerfil(Perfil.PUERTA) })
+                                        },
+                                        onComprar = { onCambiarPerfil(Perfil.COMPRADOR) },
+                                        onCuenta = { verCuenta = true },
                                     )
-                                    if (verEquipo) {
-                                        HojaEquipo(
-                                            ops = admin.operaciones,
-                                            organizacion = session.organizationId(),
-                                            rolActor = session.userRole(),
-                                            idActor = session.userId(),
-                                            alSinSesion = alSinSesion,
-                                            onCerrar = { verEquipo = false },
-                                        )
+                                } else {
+                                    Column(Modifier.fillMaxSize()) {
+                                        V4BarraAdmin("Tu cuenta", onAtras = { verCuenta = false })
+                                        Box(Modifier.weight(1f)) {
+                                            PerfilEquipoScreen(
+                                                nombre = session.userName(),
+                                                correo = session.userEmail(),
+                                                rol = nombreDeRol(rol),
+                                                organizacion = session.organizationName(),
+                                                perfilActual = Perfil.ADMIN,
+                                                disponibles = perfilesDisponibles(rol),
+                                                onCambiar = onCambiarPerfil,
+                                                onSalir = onSalir,
+                                                conTitulo = false,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -609,6 +665,16 @@ private fun AdminRaiz(
                     }
                 }
             }
+        }
+        if (verEquipo) {
+            HojaEquipo(
+                ops = admin.operaciones,
+                organizacion = session.organizationId(),
+                rolActor = session.userRole(),
+                idActor = session.userId(),
+                alSinSesion = alSinSesion,
+                onCerrar = { verEquipo = false },
+            )
         }
         ordenDeAviso?.let { (id, folio) ->
             OrdenDeAviso(

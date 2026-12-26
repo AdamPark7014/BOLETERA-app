@@ -44,11 +44,11 @@ fun puedeVerEventosAdmin(rol: String?): Boolean = "admin.eventos" in modulosDe(r
 /** Solo la plataforma ve otras organizaciones: los demás roles el API los deja en la suya. */
 fun puedeElegirOrganizacion(rol: String?): Boolean = rolEs(rol, "SUPER_ADMIN")
 
-/** Las secciones de la pestaña Órdenes: cada una se enseña solo si el API deja a este rol entrar a su ruta. */
+/** Las secciones de la pestaña Ventas: cada una se enseña solo si el API deja a este rol entrar a su ruta. */
 enum class SeccionDeOrdenes(val etiqueta: String) {
-    ORDENES("Órdenes"),
+    ORDENES("Todas"),
     REEMBOLSOS("Reembolsos"),
-    COMPRADORES("Compradores"),
+    COMPRADORES("Clientes"),
 }
 
 /** Sin rol conocido (una sesión vieja) queda lo de antes: solo la lista de órdenes, y el API decide. */
@@ -61,26 +61,36 @@ fun seccionesDeOrdenes(rol: String?): List<SeccionDeOrdenes> {
     }
 }
 
-/** La pestaña de arriba del Admin. El número es el que se guarda; la posición en la barra depende del rol. */
+/**
+ * Una pantalla de la barra del Admin. El número es el que se guarda; la posición en la barra depende del rol. ORDENES se llama
+ * «Ventas» y PERFIL se llama «Más» (la cuenta, los ajustes y los módulos que no caben abajo).
+ */
 object PestanaAdmin {
     const val HOY = 0
     const val EVENTOS = 1
     const val ORDENES = 2
     const val REPORTES = 3
     const val PERFIL = 4
+
+    /** No es una pantalla del Admin: tocarla abre el modo Taquilla. */
+    const val VENDER = 5
 }
 
+/** ¿El Admin de este rol lleva «Vender» en la barra? El mismo permiso que abre el modo Taquilla. */
+fun puedeVenderDesdeAdmin(rol: String?): Boolean = "taquilla.vender" in modulosDe(rol)
+
 /**
- * Las pestañas que se enseñan a este rol, en orden. Perfil siempre. Sin rol conocido (una sesión vieja) queda lo de antes
- * —Hoy, Eventos, Órdenes y Perfil— y es el API quien decide.
+ * Las pestañas que se enseñan a este rol, en orden, cinco como mucho. «Más» siempre. Con «Vender» en la barra, Reportes se abre
+ * desde Más. Sin rol conocido (una sesión vieja) queda lo de antes —Hoy, Eventos, Ventas y Más— y es el API quien decide.
  */
 fun pestanasDeAdmin(rol: String?): List<Int> {
     if (rol.isNullOrBlank()) return listOf(PestanaAdmin.HOY, PestanaAdmin.EVENTOS, PestanaAdmin.ORDENES, PestanaAdmin.PERFIL)
     return buildList {
         if ("admin.hoy" in modulosDe(rol)) add(PestanaAdmin.HOY)
         if (puedeVerEventosAdmin(rol)) add(PestanaAdmin.EVENTOS)
+        if (puedeVenderDesdeAdmin(rol)) add(PestanaAdmin.VENDER)
         if (seccionesDeOrdenes(rol).isNotEmpty()) add(PestanaAdmin.ORDENES)
-        if (puedeVerReportes(rol)) add(PestanaAdmin.REPORTES)
+        if (puedeVerReportes(rol) && !puedeVenderDesdeAdmin(rol)) add(PestanaAdmin.REPORTES)
         add(PestanaAdmin.PERFIL)
     }
 }
