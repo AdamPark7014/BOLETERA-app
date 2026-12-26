@@ -87,8 +87,8 @@ class LogicaCompradorTest {
     @Test
     fun laUrgenciaDiceCuandoEsOCuandoAbreLaVenta() {
         // Hoy 20:00 en México = 02:00 UTC del 13.
-        assertEquals("Hoy 8:00 p. m.", etiquetaUrgencia(card("a", inicio = "2026-12-13T02:00:00Z"), ahora))
-        assertEquals("Mañana 8:00 p. m.", etiquetaUrgencia(card("a", inicio = "2026-12-14T02:00:00Z"), ahora))
+        assertEquals("Hoy 20:00", etiquetaUrgencia(card("a", inicio = "2026-12-13T02:00:00Z"), ahora))
+        assertEquals("Mañana 20:00", etiquetaUrgencia(card("a", inicio = "2026-12-14T02:00:00Z"), ahora))
         assertEquals("Esta semana", etiquetaUrgencia(card("a", inicio = "2026-12-17T02:00:00Z"), ahora))
         assertNull(etiquetaUrgencia(card("a", inicio = "2027-02-01T02:00:00Z"), ahora))
         assertEquals("Agotado", etiquetaUrgencia(card("a", agotado = true, inicio = "2027-02-01T02:00:00Z"), ahora))

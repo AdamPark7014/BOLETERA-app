@@ -71,11 +71,10 @@ internal fun V4HojaLugaresAccesibles(
     onCerrar: () -> Unit,
 ) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     var marcados by remember { mutableStateOf(elegidos.map { it.id }.toSet()) }
     V4HojaModal(onCerrar = onCerrar) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            V4Icono(V4Gl.Wheelchair, tinte.ev, tam = 26.dp)
+            V4Icono(V4Gl.Wheelchair, c.goldText, tam = 26.dp)
             Text(
                 "Lugares accesibles",
                 color = c.tx,
@@ -121,7 +120,7 @@ internal fun V4HojaLugaresAccesibles(
                             Modifier
                                 .heightIn(min = 48.dp)
                                 .clip(forma)
-                                .background(if (activo) tinte.ev else c.bg2)
+                                .background(if (activo) c.ink else c.bg2)
                                 .then(if (activo) Modifier else Modifier.border(1.dp, c.line2, forma))
                                 .clickable(role = Role.Checkbox, onClickLabel = if (activo) "Quitar ${l.descripcion}" else "Elegir ${l.descripcion}") {
                                     marcados = when {
@@ -135,7 +134,7 @@ internal fun V4HojaLugaresAccesibles(
                         ) {
                             Text(
                                 l.descripcion,
-                                color = if (activo) c.card else c.tx,
+                                color = if (activo) c.onInk else c.tx,
                                 style = V4Letra.LabelStrong,
                             )
                         }

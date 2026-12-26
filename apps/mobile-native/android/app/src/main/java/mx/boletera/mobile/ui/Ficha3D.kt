@@ -1,5 +1,9 @@
 package mx.boletera.mobile.ui
 
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Piel
+import mx.boletera.mobile.ui.v4.V4Segmentado
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -19,6 +23,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -36,8 +41,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -55,8 +58,6 @@ import mx.boletera.mobile.data.SEGUNDOS_MAXIMOS_DE_CARGA_3D
 import mx.boletera.mobile.data.avisoDeCaida3D
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.mapa.AccionesMapa
 import mx.boletera.mobile.ui.mapa.AsientoElegido
 import mx.boletera.mobile.ui.mapa.EnfoqueMapa
@@ -145,6 +146,8 @@ internal fun MapaConVista3D(
     vistaPrevia: Boolean = false,
     /** Franja de controles propia, encima del plano y fuera de su dibujo (Elegir lugares v4): ver `MapaSeccion`. */
     franja: (@Composable (AccionesMapa) -> Unit)? = null,
+    /** Avisa cuando se entra o se sale de «Desde tu asiento», que trae su propia cabecera (quien llama esconde la suya). */
+    alMirarDesdeAsiento: (Boolean) -> Unit = {},
 ) {
     if (!hayVista3D(ui, zonas)) {
         MapaSeccion(
@@ -181,7 +184,7 @@ internal fun MapaConVista3D(
                 onEstados3D = onEstados3D, gestos = gestos, pausado = pausado,
                 lateral = acostado && alto == null, botonVolver = botonVolver,
                 verAsientoAlAbrir = verAsientoAlAbrir, alVerAsientoAbierto = alVerAsientoAbierto,
-                planoDePaso = planoDePaso,
+                planoDePaso = planoDePaso, alMirarDesdeAsiento = alMirarDesdeAsiento,
                 modifier = if (alto != null) Modifier.fillMaxWidth().height(alto) else Modifier.fillMaxSize(),
             )
         } else {
@@ -197,22 +200,22 @@ internal fun MapaConVista3D(
                 controlesArriba = if (acostado) controlesArriba + ALTO_SEGMENTADO_VISTA else controlesArriba,
                 estilo = estilo, vistaPrevia = vistaPrevia, franja = franja,
             )
-            if (conSegmentado) SegmentadoVista(
+            if (conSegmentado) V4Piel { SegmentadoVista(
                 en3D = false,
                 alPlano = {},
                 // Un teléfono que ya dijo «no puedo dibujar el 3D» no lo vuelve a intentar a cada toque: se le repite por qué.
                 al3D = { if (sin3D) caida = avisoDeCaida3D("sin-webgl") else onEn3D(true) },
-                modifier = Modifier.align(Alignment.TopStart).padding(Esp.S + Esp.Mini),
-            )
+                modifier = Modifier.align(Alignment.TopStart).padding(Esp.S + Esp.Mini).width(168.dp),
+            ) }
             caida?.let { aviso ->
-                AvisoDeCaida3DTarjeta(
+                V4Piel { AvisoDeCaida3DTarjeta(
                     aviso = aviso,
                     onCerrar = { caida = null },
                     onReintentar = if (aviso.puedeReintentar) ({ caida = null; onEn3D(true) }) else null,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = if (conSegmentado) Esp.S + Esp.Mini + ALTO_SEGMENTADO_VISTA + Esp.S else Esp.S, start = Esp.M, end = Esp.M),
-                )
+                ) }
             }
         }
     }
@@ -226,33 +229,33 @@ private fun AvisoDeCaida3DTarjeta(
     onReintentar: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val forma = RoundedCornerShape(BtRadio.Md)
     Column(
         modifier
             .widthIn(max = 420.dp)
             .clip(forma)
-            .background(bt.surface2)
-            .border(BorderStroke(1.dp, bt.line), forma)
+            .background(c.card)
+            .border(BorderStroke(1.dp, c.line2), forma)
             .padding(Esp.M)
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(Esp.Mini),
     ) {
-        Text(aviso.titulo, style = BtLetra.BodyStrong.estilo, color = bt.text1)
-        Text(aviso.detalle, style = BtLetra.Callout.estilo, color = bt.text2)
+        Text(aviso.titulo, style = V4Letra.Strong, color = c.tx)
+        Text(aviso.detalle, style = V4Letra.Body, color = c.tx2)
         Row(horizontalArrangement = Arrangement.spacedBy(Esp.S), verticalAlignment = Alignment.CenterVertically) {
             if (onReintentar != null) {
                 Box(
                     Modifier.heightIn(min = Alto.Toque).clip(RoundedCornerShape(BtRadio.Pill))
                         .clickable(role = Role.Button, onClick = onReintentar).padding(horizontal = Esp.S),
                     contentAlignment = Alignment.Center,
-                ) { Text("Probar el 3D", style = BtLetra.BodyStrong.estilo, color = bt.goldText) }
+                ) { Text("Probar el 3D", style = V4Letra.Strong, color = c.goldText) }
             }
             Box(
                 Modifier.heightIn(min = Alto.Toque).clip(RoundedCornerShape(BtRadio.Pill))
                     .clickable(role = Role.Button, onClick = onCerrar).padding(horizontal = Esp.S),
                 contentAlignment = Alignment.Center,
-            ) { Text("Entendido", style = BtLetra.BodyStrong.estilo, color = bt.text2) }
+            ) { Text("Entendido", style = V4Letra.Strong, color = c.tx2) }
         }
     }
 }
@@ -279,6 +282,7 @@ private fun Mapa3D(
     alVerAsientoAbierto: () -> Unit,
     /** El plano que se ve mientras el visor no ha pintado su primer cuadro (null = solo la tarjeta de carga). */
     planoDePaso: (@Composable () -> Unit)? = null,
+    alMirarDesdeAsiento: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val bt = LocalBt.current
@@ -292,6 +296,11 @@ private fun Mapa3D(
             alVerAsiento.value()
         }
     }
+    val conCabeceraDeAsiento = !lateral && gestos == GestosVisor3D.SIEMPRE &&
+        control.modo == ModoVisor3D.SEAT && control.fase is FaseVisor3D.Listo
+    val alMirar = rememberUpdatedState(alMirarDesdeAsiento)
+    LaunchedEffect(conCabeceraDeAsiento) { alMirar.value(conCabeceraDeAsiento) }
+    DisposableEffect(Unit) { onDispose { alMirar.value(false) } }
     val haptico = LocalHapticFeedback.current
     // «Atrás» desde «Desde tu asiento» vuelve a la vista general del recinto; solo de ahí sale del mapa.
     BackHandler(enabled = control.modo == ModoVisor3D.SEAT) { control.verRecinto() }
@@ -449,30 +458,30 @@ private fun Mapa3D(
             aviso?.let { texto ->
                 Text(
                     texto,
-                    style = Tipo.Secundario.seminegrita(),
-                    color = bt.text1,
+                    style = V4Letra.LabelStrong,
+                    color = LocalV4.current.tx,
                     textAlign = TextAlign.Center,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = Esp.M, start = Esp.M, end = Esp.M)
                         .widthIn(max = 360.dp)
                         .clip(RoundedCornerShape(BtRadio.Pill))
-                        .background(bt.surface2)
-                        .border(BorderStroke(1.dp, bt.line), RoundedCornerShape(BtRadio.Pill))
+                        .background(LocalV4.current.card)
+                        .border(BorderStroke(1.dp, LocalV4.current.line2), RoundedCornerShape(BtRadio.Pill))
                         .padding(horizontal = Esp.M, vertical = Esp.S)
                         .semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
     }
-    when {
+    V4Piel { when {
         !barrasPropias -> escena(modifier)
         lateral -> Row(modifier) {
             RielLateral3D(control = control, asientos = asientosElegidos, alPlano = onVerPlano, botonVolver = botonVolver)
             escena(Modifier.weight(1f).fillMaxHeight())
         }
         else -> Column(modifier.background(BtTemas.Noche.canvas)) {
-            if (control.modo == ModoVisor3D.SEAT && control.fase is FaseVisor3D.Listo) {
+            if (conCabeceraDeAsiento) {
                 CabeceraDeAsiento3D(evento = evento, alVolver = { control.verRecinto() })
             } else {
                 BarraSuperior3D(control = control, alPlano = onVerPlano)
@@ -485,47 +494,16 @@ private fun Mapa3D(
                 )
             }
         }
-    }
+    } }
 }
 
-/** «Plano · 3D», el mismo segmentado de cristal que el visor pone sobre la escena (para que no salte al cambiar). */
+/** «Plano | 3D», el mismo segmentado que Elegir lugares. */
 @Composable
 internal fun SegmentadoVista(en3D: Boolean, alPlano: () -> Unit, al3D: () -> Unit, modifier: Modifier = Modifier) {
-    val bt = LocalBt.current
-    val forma = RoundedCornerShape(BtRadio.Pill)
-    Row(
-        modifier
-            .clip(forma)
-            .background(bt.glass)
-            .border(BorderStroke(1.dp, bt.line), forma)
-            .padding(3.dp)
-            .semantics { contentDescription = "Vista del recinto" },
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp),
-    ) {
-        SegmentoVista("Plano", activo = !en3D, alTocar = alPlano)
-        SegmentoVista("3D", activo = en3D, alTocar = al3D)
-    }
-}
-
-@Composable
-private fun SegmentoVista(texto: String, activo: Boolean, alTocar: () -> Unit) {
-    val bt = LocalBt.current
-    val forma = RoundedCornerShape(BtRadio.Pill)
-    Box(
-        Modifier
-            .heightIn(min = BtTamano.Chip)
-            .widthIn(min = 56.dp)
-            .clip(forma)
-            .background(if (activo) bt.goldWash else Color.Transparent)
-            .then(if (activo) Modifier.border(BorderStroke(1.dp, bt.goldDeep), forma) else Modifier)
-            .semantics {
-                role = Role.Tab
-                selected = activo
-            }
-            .clickable(enabled = !activo, onClick = alTocar)
-            .padding(horizontal = Esp.M),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(texto, style = Tipo.Secundario.seminegrita(), color = if (activo) bt.goldText else bt.text2)
-    }
+    V4Segmentado(
+        opciones = listOf("Plano", "3D"),
+        indice = if (en3D) 1 else 0,
+        onElegir = { i -> if (i == 0 && en3D) alPlano() else if (i == 1 && !en3D) al3D() },
+        modifier = modifier.semantics { contentDescription = "Vista del recinto" },
+    )
 }

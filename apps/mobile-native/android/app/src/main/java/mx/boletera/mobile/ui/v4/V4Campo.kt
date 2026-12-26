@@ -56,7 +56,6 @@ fun V4Campo(
     ayuda: String? = null,
 ) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     var enfocado by remember { mutableStateOf(false) }
     val forma = RoundedCornerShape(V4Dim.RMd)
     Column(modifier) {
@@ -67,7 +66,7 @@ fun V4Campo(
             enabled = habilitado,
             singleLine = unaLinea,
             textStyle = V4Letra.Body.copy(color = if (habilitado) c.tx else c.tx3),
-            cursorBrush = SolidColor(tinte.ev),
+            cursorBrush = SolidColor(c.goldText),
             keyboardOptions = teclado,
             keyboardActions = acciones,
             visualTransformation = transformacion,
@@ -81,7 +80,7 @@ fun V4Campo(
             decorationBox = { interno ->
                 val borde = when {
                     error != null -> c.bad
-                    enfocado -> tinte.ev
+                    enfocado -> c.goldText
                     else -> c.line2
                 }
                 Row(

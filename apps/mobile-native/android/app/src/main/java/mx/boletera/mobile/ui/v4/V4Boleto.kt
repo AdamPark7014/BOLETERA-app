@@ -1191,7 +1191,6 @@ private fun V4BoletoAcostado(
 @Composable
 private fun V4BoletosDeLaCompra(boletos: List<WalletTicket>, indice: Int, titularFallback: String?, onElegir: (Int) -> Unit) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(16.dp)) {
         Text(
             "BOLETOS DE ESTA COMPRA",
@@ -1207,8 +1206,8 @@ private fun V4BoletosDeLaCompra(boletos: List<WalletTicket>, indice: Int, titula
                     Modifier
                         .fillMaxWidth()
                         .clip(forma)
-                        .background(if (activo) tinte.evSoft else Color.Transparent)
-                        .border(if (activo) 2.dp else 1.dp, if (activo) tinte.ev else c.line, forma)
+                        .background(if (activo) V4Oro.C500.copy(alpha = 0.16f) else Color.Transparent)
+                        .border(if (activo) 2.dp else 1.dp, if (activo) V4Oro.C500 else c.line, forma)
                         .selectable(selected = activo, role = Role.RadioButton, onClick = { onElegir(i) })
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,

@@ -79,7 +79,6 @@ internal fun V4ZonasSinMapa(
 @Composable
 private fun V4FilaDeZona(titulo: String, z: ZonaVista, edadEvento: Int, elegida: Boolean, franja: Color, onClick: () -> Unit) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     val o = z.oferta
     val agotada = o.agotada
     val forma = RoundedCornerShape(V4Dim.RXl)
@@ -102,8 +101,8 @@ private fun V4FilaDeZona(titulo: String, z: ZonaVista, edadEvento: Int, elegida:
             .heightIn(min = 84.dp)
             .alpha(if (agotada) 0.6f else 1f)
             .clip(forma)
-            .background(if (elegida) tinte.evSoft else c.card)
-            .border(if (elegida) 2.dp else 1.dp, if (elegida) tinte.ev else if (c.oscuro) c.line2 else c.line, forma)
+            .background(if (elegida) V4Oro.C500.copy(alpha = 0.16f) else c.card)
+            .border(if (elegida) 2.dp else 1.dp, if (elegida) V4Oro.C500 else if (c.oscuro) c.line2 else c.line, forma)
             .selectable(selected = elegida, enabled = !agotada, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = voz },
     ) {
@@ -126,10 +125,10 @@ private fun V4FilaDeZona(titulo: String, z: ZonaVista, edadEvento: Int, elegida:
                 Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .then(if (elegida) Modifier.background(tinte.ev) else Modifier.border(2.dp, c.line2, CircleShape)),
+                    .then(if (elegida) Modifier.background(c.ink) else Modifier.border(2.dp, c.line2, CircleShape)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (elegida) V4Icono(V4Gl.Check, Color.White, tam = 16.dp)
+                if (elegida) V4Icono(V4Gl.Check, c.onInk, tam = 16.dp)
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -160,7 +159,7 @@ private fun V4FilaDeZona(titulo: String, z: ZonaVista, edadEvento: Int, elegida:
                 if (!agotada && o.buyerTypePrices.isNotEmpty()) {
                     Text(
                         resumenPreciosPorTipo(o.buyerTypePrices) { precio(it) },
-                        color = tinte.ev,
+                        color = c.goldText,
                         style = V4Letra.Label,
                         maxLines = 4,
                         overflow = TextOverflow.Ellipsis,
@@ -193,7 +192,6 @@ internal fun V4TusBoletos(
     pideCodigo: Boolean,
 ) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     var verCodigo by remember { mutableStateOf(false) }
     Column {
         V4Seccion("Tus boletos")
@@ -241,7 +239,7 @@ internal fun V4TusBoletos(
                 Box(Modifier.fillMaxWidth().height(1.dp).background(if (c.oscuro) c.line2 else c.line))
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-                    V4Icono(V4Gl.InfoFill, tinte.ev, modifier = Modifier.padding(top = 2.dp), tam = 22.dp)
+                    V4Icono(V4Gl.InfoFill, c.goldText, modifier = Modifier.padding(top = 2.dp), tam = 22.dp)
                     Text(
                         "Hay precio con descuento para algunos boletos. Eliges cuántos al pagar.",
                         color = c.tx2,
@@ -284,9 +282,9 @@ internal fun V4TusBoletos(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                V4Icono(V4Gl.Tag, tinte.ev, tam = 22.dp)
-                Text("¿Tienes un código de preventa?", color = tinte.ev, style = V4Letra.Strong, modifier = Modifier.weight(1f))
-                V4Icono(V4Gl.CaretDown, tinte.ev, tam = 18.dp)
+                V4Icono(V4Gl.Tag, c.goldText, tam = 22.dp)
+                Text("¿Tienes un código de preventa?", color = c.goldText, style = V4Letra.Strong, modifier = Modifier.weight(1f))
+                V4Icono(V4Gl.CaretDown, c.goldText, tam = 18.dp)
             }
         }
     }

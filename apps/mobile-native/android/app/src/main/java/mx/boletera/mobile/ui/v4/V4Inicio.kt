@@ -476,7 +476,7 @@ fun V4InicioScreen(
         if (!forma.acostada) {
             // Teléfono vertical: la columna de siempre. Tableta vertical: una sola columna centrada a 704 dp.
             LazyColumn(
-                Modifier.widthIn(max = if (forma == V4Forma.TABLET_V) V4Forma.ANCHO_TABLET_V + V4Dim.Pad * 2 else Dp.Unspecified).fillMaxSize().then(if (sobreLaFoto) Modifier else Modifier.v4VeloDeBarraDeEstado(desplazamiento)),
+                Modifier.widthIn(max = if (forma == V4Forma.TABLET_V) V4Forma.ANCHO_TABLET_V + V4Dim.Pad * 2 else Dp.Unspecified).fillMaxSize().v4VeloDeBarraDeEstado(desplazamiento, oscuro = sobreLaFoto),
                 state = desplazamiento,
                 contentPadding = if (conPortada) PaddingValues(bottom = 28.dp) else relleno,
                 verticalArrangement = separacion,

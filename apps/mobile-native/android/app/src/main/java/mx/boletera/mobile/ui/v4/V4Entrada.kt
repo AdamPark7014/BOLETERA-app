@@ -816,7 +816,6 @@ private fun V4PantallaCodigo(
 @Composable
 private fun V4CajasDeCodigo(valor: String, onCambio: (String) -> Unit, enfoque: FocusRequester, error: Boolean, habilitado: Boolean) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     val escalaLetra = LocalDensity.current.fontScale
     // Autollenado de Android (SMS o código copiado): el campo escondido se anuncia como «código de un solo uso».
     val autollenar = LocalAutofill.current
@@ -851,7 +850,7 @@ private fun V4CajasDeCodigo(valor: String, onCambio: (String) -> Unit, enfoque: 
                         val activa = i == minOf(valor.length, ReglasCodigo.LONGITUD - 1) && habilitado
                         val borde = when {
                             error -> c.bad
-                            activa -> tinte.ev
+                            activa -> c.goldText
                             else -> c.line2
                         }
                         Box(

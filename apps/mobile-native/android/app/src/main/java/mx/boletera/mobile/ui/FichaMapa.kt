@@ -1,5 +1,18 @@
 package mx.boletera.mobile.ui
 
+import androidx.annotation.DrawableRes
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Boton
+import mx.boletera.mobile.ui.v4.V4BotonIcono
+import mx.boletera.mobile.ui.v4.V4Campo
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4EventoLogica
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Tema
+import mx.boletera.mobile.ui.v4.v4Sombra
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -27,11 +40,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,18 +66,13 @@ import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.OfferCard
 import mx.boletera.mobile.ui.comprador.Adaptable
 import mx.boletera.mobile.ui.comprador.diaLargo
-import mx.boletera.mobile.ui.comprador.horaConZona
 import mx.boletera.mobile.ui.comprador.horaDe
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comprador.textoComprar
 import mx.boletera.mobile.ui.comprador.textoDisponibles
 import mx.boletera.mobile.ui.comun.Alto
-import mx.boletera.mobile.ui.comun.BotonBT
-import mx.boletera.mobile.ui.comun.CampoBT
-import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.mapa.AsientoElegido
 import mx.boletera.mobile.ui.mapa.EnfoqueMapa
 import mx.boletera.mobile.ui.mapa.MapaUi
@@ -129,8 +137,8 @@ internal fun PantallaMapa(
     /** Al abrir el 3D, entrar directo a «Desde tu asiento» con este asiento (el atajo de Elegir lugares v4). */
     verAsientoAlAbrir: String? = null,
     alVerAsientoAbierto: () -> Unit = {},
-) {
-    val bt = LocalBt.current
+) = V4Tema(columna = false) {
+    val c = LocalV4.current
     var altura by rememberSaveable { mutableStateOf(AlturaHoja.Reposo) }
     // Elegir una zona sube la hoja a media; quitarla la baja a reposo. «Alta» solo la abre la persona.
     val destino = when {
@@ -146,7 +154,7 @@ internal fun PantallaMapa(
     val acostado = pantalla.screenWidthDp > pantalla.screenHeightDp && pantalla.screenHeightDp < 480
     val con3D = hayVista3D(mapaUi, zonas)
     if (acostado) {
-        Row(Modifier.fillMaxSize().background(bt.canvas)) {
+        Row(Modifier.fillMaxSize().background(c.bg)) {
             // El mapa empieza bajo la barra de estado: la hora y los íconos quedan sobre el fondo de la pantalla (legibles en Noche
             // y en Marfil) y no sobre el lienzo oscuro del mapa.
             Box(Modifier.weight(1f).fillMaxHeight().statusBarsPadding()) {
@@ -187,26 +195,18 @@ internal fun PantallaMapa(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Esp.S),
                 ) {
-                    Box(
-                        Modifier
-                            .size(Alto.Toque)
-                            .clip(CircleShape)
-                            .background(bt.glass)
-                            .border(1.dp, bt.hairline, CircleShape)
-                            .clickable(role = Role.Button, onClickLabel = "Volver al evento", onClick = onVolver),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = bt.text1, modifier = Modifier.size(22.dp)) }
+                    BotonVolverMapa(onVolver)
                     Text(
                         event.title,
-                        color = bt.text1,
-                        style = BtLetra.BodyStrong.estilo,
+                        color = c.tx,
+                        style = V4Letra.Strong,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .widthIn(max = 280.dp)
                             .clip(RoundedCornerShape(BtRadio.Pill))
-                            .background(bt.glass)
-                            .border(1.dp, bt.hairline, RoundedCornerShape(BtRadio.Pill))
+                            .background(c.card)
+                            .border(1.dp, c.line, RoundedCornerShape(BtRadio.Pill))
                             .padding(horizontal = Esp.M, vertical = Esp.S)
                             .semantics { heading() },
                     )
@@ -233,40 +233,37 @@ internal fun PantallaMapa(
                 lateral = true,
             )
         }
-        return
+        return@V4Tema
     }
 
-    Column(Modifier.fillMaxSize().background(bt.canvas)) {
-        Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Esp.S, vertical = Esp.S),
+    // «Desde tu asiento» trae su propia cabecera: la de «Elegir lugares» se quita para no ver dos encabezados seguidos.
+    var mirandoDesdeAsiento by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().background(c.bg)) {
+        if (mirandoDesdeAsiento) {
+            Spacer(Modifier.statusBarsPadding())
+        } else Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = Esp.S),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                Modifier
-                    .size(Alto.Toque)
-                    .clip(CircleShape)
-                    .background(bt.glass)
-                    .border(1.dp, bt.hairline, CircleShape)
-                    .clickable(role = Role.Button, onClickLabel = "Volver al evento", onClick = onVolver),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = bt.text1, modifier = Modifier.size(22.dp)) }
-            // Título a la izquierda, junto al botón de volver (maqueta 03): «Elegir lugares» y debajo cuándo y dónde.
-            Column(Modifier.weight(1f).padding(horizontal = Esp.S), horizontalAlignment = Alignment.Start) {
+            V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver)
+            Column(Modifier.weight(1f)) {
                 Text(
                     "Elegir lugares",
-                    color = bt.text1,
-                    style = BtLetra.BodyStrong.estilo,
+                    color = c.tx,
+                    style = V4Letra.Section,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.semantics { heading() },
                 )
                 val sub = listOfNotNull(
                     diaLargo(event.startsAt, event.timezone).takeIf { it.isNotEmpty() },
-                    horaConZona(event.startsAt, event.timezone).takeIf { it.isNotEmpty() && !letraGrande() },
+                    V4EventoLogica.hora24(event.startsAt, event.timezone).takeIf { it.isNotEmpty() && !letraGrande() },
                     // Con letra grande solo el día: lo demás ya está en la ficha y así no se corta. Sin recinto, va el nombre del evento.
                     (event.venueName?.takeIf { it.isNotBlank() } ?: event.title).takeUnless { letraGrande() },
                 ).joinToString(" · ")
-                if (sub.isNotEmpty()) Text(sub, color = bt.text2, style = BtLetra.Caption.estilo, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (sub.isNotEmpty()) Text(sub, color = c.tx3, style = V4Letra.Meta, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
 
@@ -291,11 +288,12 @@ internal fun PantallaMapa(
                 pausado = destino == AlturaHoja.Alta,
                 verAsientoAlAbrir = verAsientoAlAbrir,
                 alVerAsientoAbierto = alVerAsientoAbierto,
+                alMirarDesdeAsiento = { mirandoDesdeAsiento = it },
             )
             if (destino == AlturaHoja.Alta) {
                 // La hoja alta cubre el mapa: un velo para que se note que está detrás y un toque lo baja.
                 Box(
-                    Modifier.fillMaxSize().background(bt.scrim)
+                    Modifier.fillMaxSize().background(c.bg.copy(alpha = 0.72f))
                         .clickable(role = Role.Button, onClickLabel = "Cerrar la lista de zonas") { altura = AlturaHoja.Reposo },
                 )
             }
@@ -321,19 +319,10 @@ internal fun PantallaMapa(
     }
 }
 
-/** El botón de volver en cristal, de 48 dp. */
+/** El botón de volver, de 48 dp de zona táctil. */
 @Composable
 private fun BotonVolverMapa(onVolver: () -> Unit) {
-    val bt = LocalBt.current
-    Box(
-        Modifier
-            .size(Alto.Toque)
-            .clip(CircleShape)
-            .background(bt.glass)
-            .border(1.dp, bt.hairline, CircleShape)
-            .clickable(role = Role.Button, onClickLabel = "Volver al evento", onClick = onVolver),
-        contentAlignment = Alignment.Center,
-    ) { Icon(Ph.ArrowLeft, contentDescription = "Volver", tint = bt.text1, modifier = Modifier.size(22.dp)) }
+    V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver)
 }
 
 /** La hoja inferior: radio 28, asa de 36×4 (se arrastra o se toca para cambiar de altura), zona de gestos de 48 dp. */
@@ -357,8 +346,8 @@ private fun HojaMapa(
     /** Teléfono acostado: panel a la derecha, a todo el alto y sin asa (la lista de zonas se abre dentro del mismo panel). */
     lateral: Boolean = false,
 ) {
-    val bt = LocalBt.current
-    val forma = if (lateral) RoundedCornerShape(topStart = BtRadio.Xl, bottomStart = BtRadio.Xl) else RoundedCornerShape(topStart = BtRadio.Xl, topEnd = BtRadio.Xl)
+    val c = LocalV4.current
+    val forma = if (lateral) RoundedCornerShape(topStart = V4Dim.R2xl, bottomStart = V4Dim.R2xl) else RoundedCornerShape(topStart = V4Dim.R2xl, topEnd = V4Dim.R2xl)
     val altoPantalla = LocalConfiguration.current.screenHeightDp.dp
     val grande = letraGrande()
     val subir = { onAltura(if (altura == AlturaHoja.Reposo || altura == AlturaHoja.Media) AlturaHoja.Alta else altura) }
@@ -375,9 +364,10 @@ private fun HojaMapa(
                     else -> Modifier
                 },
             )
+            .v4Sombra(3, forma)
             .clip(forma)
-            .background(bt.surface2)
-            .border(1.dp, bt.hairline, forma)
+            .background(c.card)
+            .then(if (c.oscuro) Modifier.border(1.dp, c.line2, forma) else Modifier)
             .then(if (lateral) Modifier.statusBarsPadding().padding(top = Esp.S) else Modifier.animateContentSize()),
     ) {
         // El asa: 36×4 visible, 48 dp de zona táctil. Arrastrar arriba abre la lista; abajo, la cierra. Un toque alterna.
@@ -400,7 +390,7 @@ private fun HojaMapa(
                 ) { if (altura == AlturaHoja.Alta) bajar() else subir() },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(BtTamano.AsaHojaAncho, BtTamano.AsaHojaAlto).clip(CircleShape).background(bt.controlLine))
+            Box(Modifier.size(width = 56.dp, height = 4.dp).clip(CircleShape).background(c.line2))
         }
 
         when {
@@ -409,7 +399,7 @@ private fun HojaMapa(
                     .padding(horizontal = Adaptable.Margen).padding(bottom = Esp.L).navigationBarsPadding(),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Zonas", color = bt.text1, style = BtLetra.Headline.estilo, modifier = Modifier.weight(1f).semantics { heading() })
+                    Text("Zonas", color = c.tx, style = V4Letra.Section, modifier = Modifier.weight(1f).semantics { heading() })
                     IconoCerrar("Cerrar la lista de zonas") { bajar() }
                 }
                 listaDeZonas { bajar() }
@@ -436,23 +426,23 @@ private fun HojaMapa(
 
 @Composable
 private fun IconoCerrar(descripcion: String, onClick: () -> Unit) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     Box(
         Modifier.size(Alto.Toque).clip(CircleShape).clickable(role = Role.Button, onClickLabel = descripcion, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(Ph.X, contentDescription = descripcion, tint = bt.text2, modifier = Modifier.size(22.dp)) }
+    ) { V4Icono(V4Gl.X, c.tx2, tam = 18.dp, descripcion = descripcion) }
 }
 
 /** Sin zona elegida: dice qué hacer y cuánto cuestan las zonas (≈ 132 dp). */
 @Composable
 private fun HojaReposo(resumenZonas: String, onVerZonas: () -> Unit, modifier: Modifier = Modifier, lateral: Boolean = false) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     Column(
         modifier.fillMaxWidth().padding(horizontal = Adaptable.Margen).padding(bottom = Esp.M).navigationBarsPadding(),
         verticalArrangement = if (lateral) Arrangement.spacedBy(Esp.Mini, Alignment.CenterVertically) else Arrangement.spacedBy(Esp.Mini),
     ) {
-        Text("Elige tu lugar en el mapa", color = bt.text1, style = BtLetra.Subhead.estilo, modifier = Modifier.semantics { heading() })
-        if (resumenZonas.isNotEmpty()) Text(resumenZonas, color = bt.text2, style = BtLetra.Callout.estilo)
+        Text("Elige tu lugar en el mapa", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
+        if (resumenZonas.isNotEmpty()) Text(resumenZonas, color = c.tx2, style = V4Letra.Body)
         Row(
             Modifier
                 .heightIn(min = Alto.Toque)
@@ -461,8 +451,8 @@ private fun HojaReposo(resumenZonas: String, onVerZonas: () -> Unit, modifier: M
                 .padding(end = Esp.S),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Ver todas las zonas", color = bt.goldText, style = BtLetra.BodyStrong.estilo)
-            Icon(Ph.CaretUp, contentDescription = null, tint = bt.goldText, modifier = Modifier.size(18.dp))
+            Text("Ver todas las zonas", color = c.goldText, style = V4Letra.Strong)
+            V4Icono(V4Gl.CaretUp, c.goldText, tam = 18.dp)
         }
     }
 }
@@ -484,7 +474,7 @@ private fun HojaMedia(
     onCodigo: (String) -> Unit,
     pideCodigo: Boolean,
 ) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val porAsiento = z.asientos.isNotEmpty()
     val cantidad = if (porAsiento) z.asientos.size else z.cantidad
     val eligeAsientos = z.tieneAsientos && !porAsiento
@@ -502,13 +492,13 @@ private fun HojaMedia(
       Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (z.color != null) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(z.color))
+                Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(z.color))
                 Spacer(Modifier.width(Esp.S))
             }
             Text(
                 z.nombre,
-                color = bt.text1,
-                style = BtLetra.Subhead.estilo,
+                color = c.tx,
+                style = V4Letra.Section,
                 maxLines = if (grande) 3 else 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { heading() },
@@ -517,19 +507,19 @@ private fun HojaMedia(
         }
         Text(
             precio(z.total / cantidad.coerceAtLeast(1)) + " c/u",
-            color = bt.text1,
-            style = BtLetra.Figure.estilo,
+            color = c.tx,
+            style = V4Letra.FigL,
         )
         val resto = listOfNotNull(textoDisponibles(z.oferta), "incluye cargos e impuestos".takeUnless { grande }).joinToString(" · ")
-        Text(resto, color = bt.text2, style = BtLetra.Caption.estilo, modifier = Modifier.padding(top = 2.dp))
+        Text(resto, color = c.tx2, style = V4Letra.Meta, modifier = Modifier.padding(top = 2.dp))
 
         Spacer(Modifier.height(Esp.S + Esp.Mini))
         if (porAsiento) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     resumenDeAsientos(z.asientos),
-                    color = bt.text1,
-                    style = BtLetra.Callout.estilo,
+                    color = c.tx,
+                    style = V4Letra.Body,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -541,13 +531,13 @@ private fun HojaMedia(
                         .clickable(role = Role.Button, onClickLabel = "Quitar los asientos elegidos", onClick = onQuitarAsientos)
                         .padding(horizontal = Esp.S),
                     verticalAlignment = Alignment.CenterVertically,
-                ) { Text("Quitar", color = bt.goldText, style = BtLetra.BodyStrong.estilo) }
+                ) { Text("Quitar", color = c.goldText, style = V4Letra.Strong) }
             }
         } else if (compacto) {
             Text(
                 if (cantidad >= z.tope) "Máximo ${z.tope} por compra" else "Hasta ${z.tope} por compra",
-                color = bt.text2,
-                style = BtLetra.Caption.estilo,
+                color = c.tx2,
+                style = V4Letra.Meta,
             )
         } else {
             Stepper(cantidad = z.cantidad, tope = z.tope, onCantidad = onCantidad)
@@ -555,9 +545,9 @@ private fun HojaMedia(
 
         if (pideCodigo || codigo.isNotBlank()) {
             Spacer(Modifier.height(Esp.S))
-            CampoBT(valor = codigo, onCambio = onCodigo, etiqueta = "Código de preventa")
+            V4Campo(codigo, onCodigo, "Código de preventa")
         }
-        fraseSegura(error, "apartar tus lugares")?.let { Text(it, color = bt.danger, style = BtLetra.Callout.estilo, modifier = Modifier.padding(top = Esp.S)) }
+        fraseSegura(error, "apartar tus lugares")?.let { Text(it, color = c.bad, style = V4Letra.Body, modifier = Modifier.padding(top = Esp.S)) }
       }
 
         Spacer(Modifier.height(Esp.M))
@@ -570,7 +560,7 @@ private fun HojaMedia(
         if (compacto) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                 PastillaStepper(cantidad = z.cantidad, tope = z.tope, onCantidad = onCantidad)
-                BotonBT(
+                V4Boton(
                     if (cargando) "Apartando…" else "Comprar · " + precio(z.total),
                     onClick = { onComprar(true) },
                     modifier = Modifier.weight(1f),
@@ -578,7 +568,7 @@ private fun HojaMedia(
                     cargando = false,
                 )
             }
-        } else BotonBT(
+        } else V4Boton(
             textoOro,
             onClick = { if (eligeAsientos) onVerAsientos() else onComprar(true) },
             habilitado = !cargando,
@@ -586,10 +576,10 @@ private fun HojaMedia(
         )
         if (eligeAsientos) {
             // La compra sin elegir asiento: el sistema da los mejores que queden en la zona. Texto, no otro botón dorado.
-            BotonBT(
+            V4Boton(
                 if (z.cantidad == 1) "Mejor lugar disponible" else "Mejor lugar disponible · ${z.cantidad} juntos",
                 onClick = { onComprar(true) },
-                estilo = EstiloBoton.Texto,
+                estilo = V4EstiloBoton.Texto,
                 habilitado = !cargando,
             )
         }
@@ -599,14 +589,14 @@ private fun HojaMedia(
 /** − 2 + en una pastilla: dos botones de 48 dp y el número entre ellos. */
 @Composable
 private fun Stepper(cantidad: Int, tope: Int, onCantidad: (Int) -> Unit) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text("Boletos", color = bt.text1, style = BtLetra.Body.estilo)
+            Text("Boletos", color = c.tx, style = V4Letra.Strong)
             Text(
                 if (cantidad >= tope) "Máximo $tope por compra" else "Hasta $tope por compra",
-                color = bt.text2,
-                style = BtLetra.Caption.estilo,
+                color = c.tx2,
+                style = V4Letra.Meta,
             )
         }
         PastillaStepper(cantidad, tope, onCantidad)
@@ -616,27 +606,27 @@ private fun Stepper(cantidad: Int, tope: Int, onCantidad: (Int) -> Unit) {
 /** − 2 +: la pastilla sola, para ir al lado del botón dorado. */
 @Composable
 private fun PastillaStepper(cantidad: Int, tope: Int, onCantidad: (Int) -> Unit) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val forma = RoundedCornerShape(BtRadio.Pill)
     Row(
-        Modifier.clip(forma).background(bt.surface4).border(1.dp, bt.line, forma),
+        Modifier.clip(forma).background(c.bg2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PasoStepper(Ph.Minus, "Quitar un boleto", cantidad > 1) { onCantidad(cantidad - 1) }
+        PasoStepper(V4Gl.Minus, "Quitar un boleto", cantidad > 1) { onCantidad(cantidad - 1) }
         Text(
             "$cantidad",
             modifier = Modifier.widthIn(min = 36.dp).semantics { contentDescription = FormatoEquipo.boletos(cantidad) },
-            color = bt.text1,
-            style = BtLetra.Figure.estilo,
+            color = c.tx,
+            style = V4Letra.FigS,
             textAlign = TextAlign.Center,
         )
-        PasoStepper(Ph.Plus, "Agregar un boleto", cantidad < tope) { onCantidad(cantidad + 1) }
+        PasoStepper(V4Gl.Plus, "Agregar un boleto", cantidad < tope) { onCantidad(cantidad + 1) }
     }
 }
 
 @Composable
-private fun PasoStepper(icono: androidx.compose.ui.graphics.vector.ImageVector, descripcion: String, habilitado: Boolean, onClick: () -> Unit) {
-    val bt = LocalBt.current
+private fun PasoStepper(@DrawableRes icono: Int, descripcion: String, habilitado: Boolean, onClick: () -> Unit) {
+    val c = LocalV4.current
     Box(
         Modifier
             .size(Alto.Toque)
@@ -644,6 +634,6 @@ private fun PasoStepper(icono: androidx.compose.ui.graphics.vector.ImageVector, 
             .clickable(enabled = habilitado, role = Role.Button, onClickLabel = descripcion, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icono, contentDescription = descripcion, tint = if (habilitado) bt.text1 else bt.textOff, modifier = Modifier.size(22.dp))
+        V4Icono(icono, if (habilitado) c.tx else c.tx3.copy(alpha = 0.5f), tam = 20.dp, descripcion = descripcion)
     }
 }

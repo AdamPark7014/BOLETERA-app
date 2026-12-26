@@ -34,12 +34,12 @@ object V4EventoLogica {
     private val LOCALE_MX: Locale = Locale.forLanguageTag("es-MX")
 
     /**
-     * «sábado 27 de febrero 2027» (el día del recinto; `zona` = su `timezone`, null = Ciudad de México); vacío si el evento no trae
+     * «Sábado 27 de febrero 2027» (el día del recinto; `zona` = su `timezone`, null = Ciudad de México); vacío si el evento no trae
      * fecha.
      */
     fun fechaLarga(inicio: String?, zona: String? = null): String {
         val ms = FormatoEquipo.parseInstante(inicio) ?: return ""
-        return SimpleDateFormat("EEEE d 'de' MMMM yyyy", LOCALE_MX).also { it.timeZone = ZonaDelEvento.zona(zona) }.format(ms)
+        return SimpleDateFormat("EEEE d 'de' MMMM yyyy", LOCALE_MX).also { it.timeZone = ZonaDelEvento.zona(zona) }.format(ms).replaceFirstChar { it.uppercase() }
     }
 
     /** «21:00»: la hora en 24 h del recinto (la hora de toda la app, decisión del 21-12-2026); vacío si no hay fecha. */

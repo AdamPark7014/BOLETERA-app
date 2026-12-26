@@ -425,9 +425,9 @@ internal fun V4ElegirLugares(
                     },
                 )
                 if (destino == AlturaHoja.Alta) {
-                    // La lista cubre el plano: un velo para que se note que está detrás y un toque la baja.
+                    // La lista cubre el plano: un velo del color del fondo (se apaga sin partir la pantalla en dos) y un toque la baja.
                     Box(
-                        Modifier.fillMaxSize().background(c.scrim)
+                        Modifier.fillMaxSize().background(c.bg.copy(alpha = 0.72f))
                             .clickable(role = Role.Button, onClickLabel = "Cerrar la lista de zonas") { altura = AlturaHoja.Reposo },
                     )
                 }
@@ -605,7 +605,6 @@ private fun V4PildoraDesdeTuAsiento(onClick: () -> Unit) {
 @Composable
 private fun V4ChipDeNivel(n: V4NivelMapa, seleccionado: Boolean, onClick: () -> Unit) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     val color = if (n.agotado) c.seatOff else (n.color ?: c.seatOff)
     val forma = RoundedCornerShape(50)
     Row(
@@ -613,7 +612,7 @@ private fun V4ChipDeNivel(n: V4NivelMapa, seleccionado: Boolean, onClick: () -> 
             .heightIn(min = 48.dp)
             .v4Sombra(1, forma)
             .clip(forma)
-            .background(if (seleccionado) tinte.evSoft else c.card)
+            .background(if (seleccionado) c.bg2 else c.card)
             .border(if (seleccionado) 2.dp else 1.dp, if (seleccionado) color else c.line2, forma)
             .selectable(selected = seleccionado, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
@@ -725,7 +724,6 @@ private fun V4HojaDelPlano(
 @Composable
 private fun V4HojaEnReposo(resumenZonas: String, onVerZonas: () -> Unit) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Elige tu lugar en el mapa", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
         if (resumenZonas.isNotEmpty()) Text(resumenZonas, color = c.tx3, style = V4Letra.Body)
@@ -738,8 +736,8 @@ private fun V4HojaEnReposo(resumenZonas: String, onVerZonas: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("Ver todas las zonas", color = tinte.ev, style = V4Letra.Strong)
-            V4Icono(V4Gl.CaretUp, tinte.ev, tam = 18.dp)
+            Text("Ver todas las zonas", color = c.goldText, style = V4Letra.Strong)
+            V4Icono(V4Gl.CaretUp, c.goldText, tam = 18.dp)
         }
     }
 }
@@ -768,7 +766,6 @@ private fun ColumnScope.V4HojaConZona(
     onAccesible: () -> Unit = {},
 ) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     val porAsiento = z.asientos.isNotEmpty()
     val cantidad = (if (porAsiento) z.asientos.size else z.cantidad).coerceAtLeast(1)
     val eligeAsientos = z.tieneAsientos && !porAsiento
@@ -790,8 +787,8 @@ private fun ColumnScope.V4HojaConZona(
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    V4Icono(V4Gl.Wheelchair, tinte.ev, tam = 20.dp)
-                    Text("Necesito un lugar accesible", color = tinte.ev, style = V4Letra.Strong, textAlign = TextAlign.Center)
+                    V4Icono(V4Gl.Wheelchair, c.goldText, tam = 20.dp)
+                    Text("Necesito un lugar accesible", color = c.goldText, style = V4Letra.Strong, textAlign = TextAlign.Center)
                 }
             }
             Box(
@@ -801,10 +798,10 @@ private fun ColumnScope.V4HojaConZona(
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    V4Icono(V4Gl.SparkleFill, tinte.ev, tam = 18.dp)
+                    V4Icono(V4Gl.SparkleFill, c.goldText, tam = 18.dp)
                     Text(
                         if (z.cantidad == 1) "Mejor lugar disponible" else "Mejor lugar · ${z.cantidad} juntos",
-                        color = tinte.ev,
+                        color = c.goldText,
                         style = V4Letra.Strong,
                         textAlign = TextAlign.Center,
                     )
@@ -888,7 +885,7 @@ private fun ColumnScope.V4HojaConZona(
                             .clickable(role = Role.Button, onClickLabel = "Quitar todos los asientos", onClick = onQuitarAsientos)
                             .padding(horizontal = 10.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Quitar todos", color = tinte.ev, style = V4Letra.LabelStrong) }
+                    ) { Text("Quitar todos", color = c.goldText, style = V4Letra.LabelStrong) }
                 }
             }
             // Con asientos por elegir también se pide cuántos boletos: lo usa «Mejor lugar · N juntos» (antes de v4 la hoja ya traía el contador).
@@ -1021,7 +1018,6 @@ private fun V4ListaDeZonas(
     conTitulo: Boolean = true,
 ) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     if (conTitulo) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text("Zonas", color = c.tx, style = V4Letra.Section, modifier = Modifier.weight(1f).semantics { heading() })
         V4BotonIcono(V4Gl.X, "Cerrar la lista de zonas", onCerrar, tam = 40.dp)
@@ -1053,7 +1049,7 @@ private fun V4ListaDeZonas(
                         .fillMaxWidth()
                         .heightIn(min = 56.dp)
                         .clip(RoundedCornerShape(V4Dim.RSm))
-                        .background(if (elegida) tinte.evSoft else Color.Transparent)
+                        .background(if (elegida) c.bg2 else Color.Transparent)
                         .then(
                             if (z.elegible) Modifier.selectable(selected = elegida, role = Role.Button, onClick = { onElegir(o) })
                             else Modifier,
@@ -1069,7 +1065,7 @@ private fun V4ListaDeZonas(
                         if (linea.isNotEmpty()) Text(linea, color = c.tx3, style = V4Letra.Meta, maxLines = 2)
                     }
                     if (!z.agotada) Text(precio(o.allInPrice), color = c.tx, style = V4Letra.LabelStrong.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
-                    if (elegida) V4Icono(V4Gl.Check, tinte.ev, tam = 20.dp)
+                    if (elegida) V4Icono(V4Gl.Check, c.goldText, tam = 20.dp)
                 }
             }
         }

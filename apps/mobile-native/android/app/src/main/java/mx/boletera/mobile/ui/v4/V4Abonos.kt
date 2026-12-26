@@ -258,10 +258,9 @@ private fun V4ListaDeAbonos(abonos: List<Abono>, elegido: Abono?, onElegir: (Abo
 @Composable
 private fun V4TarjetaDeAbono(a: Abono, nombre: String, elegido: Boolean, onClick: () -> Unit) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     val forma = RoundedCornerShape(V4Dim.RXl)
     V4Tarjeta(
-        Modifier.then(if (elegido) Modifier.border(2.dp, tinte.ev, forma) else Modifier),
+        Modifier.then(if (elegido) Modifier.border(2.dp, V4Oro.C500, forma) else Modifier),
         radio = V4Dim.RXl,
     ) {
         Column(
@@ -288,8 +287,8 @@ private fun V4TarjetaDeAbono(a: Abono, nombre: String, elegido: Boolean, onClick
                 }
                 when {
                     a.agotado -> V4Insignia("Agotado", V4Tono.Error)
-                    elegido -> Box(Modifier.size(28.dp).clip(CircleShape).background(tinte.ev), contentAlignment = Alignment.Center) {
-                        V4Icono(V4Gl.Check, c.bg, tam = 16.dp, descripcion = "Elegido")
+                    elegido -> Box(Modifier.size(28.dp).clip(CircleShape).background(c.ink), contentAlignment = Alignment.Center) {
+                        V4Icono(V4Gl.Check, c.onInk, tam = 16.dp, descripcion = "Elegido")
                     }
                 }
             }
@@ -318,7 +317,6 @@ private fun V4TarjetaDeAbono(a: Abono, nombre: String, elegido: Boolean, onClick
 @Composable
 private fun V4TiraDeCarteles(a: Abono, apagado: Boolean) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     val carteles = remember(a.eventos) { a.eventos.filter { !it.imagen.isNullOrBlank() }.take(V4AbonosLogica.CARTELES_MAX) }
     val forma = RoundedCornerShape(14.dp)
     val opacidad = if (apagado) 0.5f else 1f
@@ -342,7 +340,7 @@ private fun V4TiraDeCarteles(a: Abono, apagado: Boolean) {
             tituloDeRespaldo = false,
         )
         else -> Box(Modifier.fillMaxWidth().height(88.dp).clip(forma).background(c.bg2), contentAlignment = Alignment.Center) {
-            V4Icono(V4Gl.TicketFill, tinte.ev, tam = 32.dp)
+            V4Icono(V4Gl.TicketFill, c.goldText, tam = 32.dp)
         }
     }
 }
@@ -458,7 +456,6 @@ private fun V4PasoDeCantidad(glifo: Int, descripcion: String, activo: Boolean, o
 @Composable
 private fun V4MetodoDeAbono(clave: String, activo: Boolean, onElegir: () -> Unit) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     val forma = RoundedCornerShape(V4Dim.RLg)
     Row(
         Modifier
@@ -466,7 +463,7 @@ private fun V4MetodoDeAbono(clave: String, activo: Boolean, onElegir: () -> Unit
             .heightIn(min = 72.dp)
             .clip(forma)
             .background(c.bg)
-            .border(if (activo) 2.dp else 1.dp, if (activo) tinte.ev else c.line, forma)
+            .border(if (activo) 2.dp else 1.dp, if (activo) V4Oro.C500 else c.line, forma)
             .selectable(selected = activo, role = Role.RadioButton, onClick = onElegir)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -481,7 +478,7 @@ private fun V4MetodoDeAbono(clave: String, activo: Boolean, onElegir: () -> Unit
             Modifier
                 .size(28.dp)
                 .clip(CircleShape)
-                .then(if (activo) Modifier.background(tinte.ev) else Modifier.border(2.dp, c.line2, CircleShape)),
+                .then(if (activo) Modifier.background(c.ink) else Modifier.border(2.dp, c.line2, CircleShape)),
             contentAlignment = Alignment.Center,
         ) {
             if (activo) V4Icono(V4Gl.Check, c.bg, tam = 16.dp)
@@ -580,7 +577,6 @@ private fun V4MisAbonos(ui: AbonosUi, dosColumnas: Boolean, onReintentar: () -> 
 @Composable
 private fun V4TarjetaDeAbonoComprado(compra: AbonoComprado, modifier: Modifier, onVerBoletos: () -> Unit) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     val ahora = remember { System.currentTimeMillis() }
     val progreso = remember(compra.empieza, compra.termina) { progresoDePase(compra.empieza, compra.termina, ahora) }
     V4Tarjeta(modifier.fillMaxWidth(), radio = V4Dim.RXl, relleno = PaddingValues(20.dp)) {
@@ -603,7 +599,7 @@ private fun V4TarjetaDeAbonoComprado(compra: AbonoComprado, modifier: Modifier, 
         if (progreso.fase != FaseDePase.SIN_FECHAS) {
             Spacer(Modifier.height(16.dp))
             Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(c.line)) {
-                Box(Modifier.fillMaxWidth(progreso.fraccion).fillMaxHeight().background(tinte.ev))
+                Box(Modifier.fillMaxWidth(progreso.fraccion).fillMaxHeight().background(V4Oro.C500))
             }
             Text(progreso.texto, color = c.tx2, style = V4Letra.Meta, modifier = Modifier.padding(top = 8.dp))
         }

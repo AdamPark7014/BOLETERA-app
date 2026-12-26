@@ -24,7 +24,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -81,7 +81,8 @@ fun V4PrimeraVezScreen(
         val letra = LocalDensity.current.fontScale
         val columnas = when {
             letra >= 1.5f -> 2
-            v4Forma() == V4Forma.TELEFONO -> 3
+            // Pocos gustos: dos columnas con foto grande, sin hueco a la derecha ni media pantalla vacía.
+            v4Forma() == V4Forma.TELEFONO -> if (gustos.size <= 6) 2 else 3
             else -> 4
         }
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -100,7 +101,12 @@ fun V4PrimeraVezScreen(
                         modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 10.dp).semantics { heading() },
                     )
                 }
-                items(gustos, key = { it.first }) { (nombre, evento) ->
+                val solaAlFinal = columnas == 2 && gustos.size % 2 == 1
+                itemsIndexed(
+                    gustos,
+                    key = { _, g -> g.first },
+                    span = { i, _ -> GridItemSpan(if (solaAlFinal && i == gustos.lastIndex) 2 else 1) },
+                ) { _, (nombre, evento) ->
                     V4TarjetaDeGusto(nombre, evento, nombre in elegidos) {
                         elegidos = if (nombre in elegidos) elegidos - nombre else elegidos + nombre
                     }

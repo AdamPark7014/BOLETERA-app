@@ -234,6 +234,7 @@ fun V4FichaEvento(
                 titulo = event.title,
                 guardado = guardado,
                 progreso = progreso,
+                velo = { (desplazamiento.value / densidad.density - 40f).div(120f).coerceIn(0f, 1f) },
                 sobreArte = sobreArte,
                 onVolver = onVolver,
                 onGuardar = onGuardar,
@@ -343,6 +344,7 @@ private fun V4EncabezadoDeLaFicha(
     titulo: String,
     guardado: Boolean,
     progreso: () -> Float,
+    velo: () -> Float,
     sobreArte: Boolean,
     onVolver: () -> Unit,
     onGuardar: () -> Unit,
@@ -353,7 +355,16 @@ private fun V4EncabezadoDeLaFicha(
     Column(
         modifier
             .fillMaxWidth()
-            .drawBehind { drawRect(c.bg, alpha = progreso()) }
+            .drawBehind {
+                // Al subir la foto, su título pasa por debajo de la hora y los botones: un velo negro lo apaga hasta que el encabezado es sólido.
+                val alto = size.height * 1.2f
+                drawRect(
+                    Brush.verticalGradient(0f to V4Negro, 0.75f to V4Negro.copy(alpha = 0.92f), 1f to Color.Transparent, endY = alto),
+                    size = size.copy(height = alto),
+                    alpha = velo() * (1f - progreso()),
+                )
+                drawRect(c.bg, alpha = progreso())
+            }
             .statusBarsPadding(),
     ) {
         Row(
@@ -390,7 +401,6 @@ private fun V4EncabezadoDeLaFicha(
 @Composable
 private fun V4EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (String) -> Unit) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     // Entrando por la tercera fecha, esa queda a la vista: la fila se recorre hasta la tarjeta actual cuando ya tiene medida.
     val desplazamiento = rememberScrollState()
     var xActual by remember(actualId) { mutableStateOf<Int?>(null) }
@@ -416,8 +426,8 @@ private fun V4EligeFecha(fechas: List<FechaEvento>, actualId: String, onFecha: (
                         .heightIn(min = V4Dim.Tap)
                         .then(if (actual) Modifier.onGloballyPositioned { xActual = it.positionInParent().x.toInt() } else Modifier)
                         .clip(forma)
-                        .background(if (actual) tinte.evSoft else c.card)
-                        .border(if (actual) 2.dp else 1.dp, if (actual) tinte.ev else c.line2, forma)
+                        .background(if (actual) V4Oro.C500.copy(alpha = 0.16f) else c.card)
+                        .border(if (actual) 2.dp else 1.dp, if (actual) V4Oro.C500 else c.line2, forma)
                         .selectable(selected = actual, role = Role.Tab, onClick = { if (!actual) onFecha(f.slug) })
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -758,7 +768,7 @@ private fun V4MasDelEvento(
                     Box(
                         Modifier.heightIn(min = V4Dim.Tap).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onPuntosVenta).padding(horizontal = 8.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Text("Puntos de venta", color = LocalV4Tinte.current.ev, style = V4Letra.LabelStrong) }
+                    ) { Text("Puntos de venta", color = LocalV4.current.goldText, style = V4Letra.LabelStrong) }
                 }
             }
             hayAnterior = true
@@ -828,15 +838,14 @@ private fun V4ContenidoDeElegir(desde: Double?, onElegirLugares: () -> Unit) {
 @Composable
 private fun V4ContenidoDeCompra(compra: V4Compra) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     var verDesglose by remember { mutableStateOf(false) }
     val aToqueDeDesglose = Modifier
         .fillMaxWidth()
         .heightIn(min = V4Dim.Tap)
         .clickable(role = Role.Button, onClickLabel = if (verDesglose) "Ocultar el desglose" else "Ver el desglose") { verDesglose = !verDesglose }
     val accionDeDesglose: @Composable () -> Unit = {
-        Text(if (verDesglose) "Ocultar desglose" else "Ver desglose", color = tinte.ev, style = V4Letra.LabelStrong)
-        V4Icono(if (verDesglose) V4Gl.CaretDown else V4Gl.CaretUp, tinte.ev, modifier = Modifier.padding(start = 4.dp), tam = 16.dp)
+        Text(if (verDesglose) "Ocultar desglose" else "Ver desglose", color = c.goldText, style = V4Letra.LabelStrong)
+        V4Icono(if (verDesglose) V4Gl.CaretDown else V4Gl.CaretUp, c.goldText, modifier = Modifier.padding(start = 4.dp), tam = 16.dp)
     }
     // Sin zona elegida (maqueta 83) no hay resumen ni desglose: solo el botón apagado «Elige una zona».
     val conResumen = compra.resumen.isNotBlank()
@@ -1155,7 +1164,6 @@ private fun V4PlanoGrande(
     altoDelPlano: Dp? = null,
 ) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     V4Tarjeta(modifier = modifier, radio = V4Dim.RXl) {
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
@@ -1186,9 +1194,9 @@ private fun V4PlanoGrande(
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                V4Icono(V4Gl.ArrowsOut, tinte.ev, tam = 16.dp)
+                V4Icono(V4Gl.ArrowsOut, c.goldText, tam = 16.dp)
                 Spacer(Modifier.width(6.dp))
-                Text("Mapa completo", color = tinte.ev, style = V4Letra.LabelStrong, maxLines = 1)
+                Text("Mapa completo", color = c.goldText, style = V4Letra.LabelStrong, maxLines = 1)
             }
         }
         BoxWithConstraints(if (altoDelPlano != null) Modifier.fillMaxWidth().height(altoDelPlano) else Modifier.weight(1f).fillMaxWidth()) {

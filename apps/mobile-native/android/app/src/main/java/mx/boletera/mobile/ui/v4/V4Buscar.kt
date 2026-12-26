@@ -197,7 +197,7 @@ fun V4BuscarScreen(
                 if (estado.cargando) {
                     LinearProgressIndicator(
                         modifier = Modifier.padding(horizontal = V4Dim.Pad).fillMaxWidth().height(3.dp).clip(CircleShape),
-                        color = LocalV4Tinte.current.ev,
+                        color = LocalV4.current.goldText,
                         trackColor = c.line,
                     )
                 }

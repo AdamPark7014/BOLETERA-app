@@ -1,5 +1,14 @@
 package mx.boletera.mobile.ui
 
+import androidx.annotation.DrawableRes
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Boton
+import mx.boletera.mobile.ui.v4.V4BotonIcono
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Oro
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -24,7 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +46,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -59,14 +66,9 @@ import mx.boletera.mobile.ui.mapa.ubicarAsiento
 import mx.boletera.mobile.ui.mapa.nombreDeNegocio
 import mx.boletera.mobile.ui.mapa.MapaZonas
 import mx.boletera.mobile.ui.comprador.precio
-import mx.boletera.mobile.ui.comun.EstiloBoton
-import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.descripcionDeAsiento
-import mx.boletera.mobile.ui.comun.Ph
-import mx.boletera.mobile.ui.comun.Tipo
-import mx.boletera.mobile.ui.comun.seminegrita
 import mx.boletera.mobile.ui.mapa.AsientoElegido
 import mx.boletera.mobile.ui.visor3d.CapaVisor3D
 import mx.boletera.mobile.ui.visor3d.ControlVisor3D
@@ -104,27 +106,28 @@ internal fun BarraSuperior3D(
     alPlano: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val listo = control.fase is FaseVisor3D.Listo
-    Column(modifier.fillMaxWidth().background(bt.surface1)) {
+    Column(modifier.fillMaxWidth().background(c.bg)) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = ALTO_BARRA_3D).padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.S),
+            Modifier.fillMaxWidth().heightIn(min = ALTO_BARRA_3D).padding(horizontal = 16.dp, vertical = Esp.S),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Esp.S),
         ) {
-            SegmentadoVista(en3D = true, alPlano = alPlano, al3D = {})
-            if (listo && control.modo == ModoVisor3D.ORBIT) {
-                Row(
-                    Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(Esp.S),
-                ) {
-                    ChipCapa("Precio", control.capa == CapaVisor3D.PRECIO) { alternarCapa(control, CapaVisor3D.PRECIO) }
-                    ChipCapa("Ocupación", control.capa == CapaVisor3D.OCUPACION) { alternarCapa(control, CapaVisor3D.OCUPACION) }
-                    ChipCapa("Mejor vista", control.capa == CapaVisor3D.VISTA) { alternarCapa(control, CapaVisor3D.VISTA) }
-                }
+            SegmentadoVista(en3D = true, alPlano = alPlano, al3D = {}, modifier = Modifier.weight(1f))
+        }
+        // En su propio renglón: al lado del segmentado «Mejor vista» se cortaba. Con letra grande se desplaza.
+        if (listo && control.modo == ModoVisor3D.ORBIT) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = Esp.S),
+                horizontalArrangement = Arrangement.spacedBy(Esp.S),
+            ) {
+                ChipCapa("Precio", control.capa == CapaVisor3D.PRECIO) { alternarCapa(control, CapaVisor3D.PRECIO) }
+                ChipCapa("Ocupación", control.capa == CapaVisor3D.OCUPACION) { alternarCapa(control, CapaVisor3D.OCUPACION) }
+                ChipCapa("Mejor vista", control.capa == CapaVisor3D.VISTA) { alternarCapa(control, CapaVisor3D.VISTA) }
             }
         }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(bt.hairline))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
     }
 }
 
@@ -134,14 +137,14 @@ private fun alternarCapa(control: ControlVisor3D, capa: CapaVisor3D) {
 
 @Composable
 private fun ChipCapa(texto: String, activo: Boolean, alTocar: () -> Unit) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val forma = RoundedCornerShape(BtRadio.Pill)
     Box(
         Modifier
-            .heightIn(min = BtTamano.Chip)
+            .heightIn(min = 44.dp)
             .clip(forma)
-            .background(if (activo) bt.goldWash else bt.surface3)
-            .border(BorderStroke(1.dp, if (activo) bt.goldDeep else bt.line), forma)
+            .background(if (activo) c.ink else c.card)
+            .border(BorderStroke(1.dp, if (activo) c.ink else c.line2), forma)
             .semantics {
                 role = Role.Switch
                 selected = activo
@@ -150,7 +153,7 @@ private fun ChipCapa(texto: String, activo: Boolean, alTocar: () -> Unit) {
             .padding(horizontal = Esp.M),
         contentAlignment = Alignment.Center,
     ) {
-        Text(texto, style = Tipo.Secundario.seminegrita(), color = if (activo) bt.goldText else bt.text1, maxLines = 1)
+        Text(texto, style = V4Letra.LabelStrong, color = if (activo) c.onInk else c.tx, maxLines = 1)
     }
 }
 
@@ -173,13 +176,13 @@ internal fun BarraInferior3D(
     /** «Elegir este lugar»: el id del asiento que se mira pasa a ser el elegido (o, si ya lo era, se vuelve a la vista general). */
     alElegirEsteLugar: (String) -> Unit = {},
 ) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val enAsiento = control.modo == ModoVisor3D.SEAT
     val mirable = asientoParaMirar(control, asientos)
-    Column(modifier.fillMaxWidth().background(bt.surface1)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(bt.hairline))
+    Column(modifier.fillMaxWidth().background(c.bg)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.S),
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = Esp.S),
             verticalArrangement = Arrangement.spacedBy(Esp.Mini),
         ) {
             if (enAsiento) {
@@ -187,19 +190,19 @@ internal fun BarraInferior3D(
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
                     if (mirable != null) {
-                        PildoraBarra("Desde tu asiento", Ph.Eye, modifier = Modifier.weight(1f, fill = false)) { control.verDesdeAsiento(mirable.id) }
+                        PildoraBarra("Desde tu asiento", V4Gl.EyeFill, modifier = Modifier.weight(1f, fill = false)) { control.verDesdeAsiento(mirable.id) }
                         Box(Modifier.weight(1f))
                     } else {
                         Text(
-                            "Toca un asiento para elegirlo y ver desde ahí. Arrastra para girar.",
-                            style = Tipo.Secundario,
-                            color = bt.text2,
+                            "Toca un asiento para ver desde ahí",
+                            style = V4Letra.Label,
+                            color = c.tx2,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    PildoraBarra("Reiniciar", Ph.ArrowsClockwise) { control.recentrar() }
+                    PildoraBarra("Reiniciar", V4Gl.ArrowClockwise) { control.recentrar() }
                 }
             }
         }
@@ -209,16 +212,16 @@ internal fun BarraInferior3D(
 /** La cabecera de «Desde tu asiento» (maqueta 04): volver a la vista general, el título y de qué evento y recinto es. */
 @Composable
 internal fun CabeceraDeAsiento3D(evento: CatalogEvent, alVolver: () -> Unit, modifier: Modifier = Modifier) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     Row(
-        modifier.fillMaxWidth().background(bt.surface1).heightIn(min = ALTO_BARRA_3D).padding(horizontal = Esp.S + Esp.Mini, vertical = Esp.S),
+        modifier.fillMaxWidth().background(c.bg).heightIn(min = ALTO_BARRA_3D).padding(horizontal = 16.dp, vertical = Esp.S),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BotonRedondoBarra(Ph.ArrowLeft, "Volver a la vista general", alVolver)
+        V4BotonIcono(V4Gl.CaretLeft, "Volver a la vista general", alVolver)
         Column(Modifier.weight(1f).padding(start = Esp.S + Esp.Mini)) {
-            Text("Desde tu asiento", style = Tipo.Cuerpo.seminegrita(), color = bt.text1, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            Text("Desde tu asiento", style = V4Letra.Strong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
             val sub = listOfNotNull(evento.title.takeIf { it.isNotBlank() }, evento.venueName?.takeIf { it.isNotBlank() }).joinToString(" · ")
-            if (sub.isNotEmpty()) Text(sub, style = Tipo.Etiqueta, color = bt.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (sub.isNotEmpty()) Text(sub, style = V4Letra.Meta, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -265,15 +268,15 @@ private fun PanelDesdeTuAsiento(
     zonas: MapaZonas?,
     alElegirEsteLugar: (String) -> Unit,
 ) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val visto = asientoVisto(control, asientos, zonas)
     val idVisto = control.asientoId
     if (vecinos != null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Esp.S)) {
-            BotonDeVecino(etiquetaDeVecino(zonas, vecinos.anterior, anterior = true), Ph.CaretLeft, enIzquierda = true, activo = vecinos.anterior != null, modifier = Modifier.weight(1f)) {
+            BotonDeVecino(etiquetaDeVecino(zonas, vecinos.anterior, anterior = true), V4Gl.CaretLeft, enIzquierda = true, activo = vecinos.anterior != null, modifier = Modifier.weight(1f)) {
                 control.irAlVecino(-1)
             }
-            BotonDeVecino(etiquetaDeVecino(zonas, vecinos.siguiente, anterior = false), Ph.CaretRight, enIzquierda = false, activo = vecinos.siguiente != null, modifier = Modifier.weight(1f)) {
+            BotonDeVecino(etiquetaDeVecino(zonas, vecinos.siguiente, anterior = false), V4Gl.CaretRight, enIzquierda = false, activo = vecinos.siguiente != null, modifier = Modifier.weight(1f)) {
                 control.irAlVecino(1)
             }
         }
@@ -285,119 +288,102 @@ private fun PanelDesdeTuAsiento(
         Column(Modifier.weight(1f)) {
             Text(
                 listOfNotNull(visto.zona, visto.descripcion).joinToString(" · ").ifEmpty { "Vista desde tu asiento" },
-                style = Tipo.Secundario.seminegrita(),
-                color = bt.text1,
+                style = V4Letra.LabelStrong,
+                color = c.tx,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            visto.disponibles?.let { Text(if (it == 1) "1 disponible en la zona" else "$it disponibles en la zona", style = Tipo.Etiqueta, color = bt.text2) }
+            visto.disponibles?.let { Text(if (it == 1) "1 disponible en la zona" else "$it disponibles en la zona", style = V4Letra.Meta, color = c.tx2) }
         }
         visto.precio?.let { precioFinal ->
             Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = Esp.S)) {
-                Text(precio(precioFinal), style = BtLetra.Figure.estilo, color = bt.text1, maxLines = 1)
-                Text("con cargos e IVA", style = Tipo.Etiqueta, color = bt.text2, maxLines = 1)
+                Text(precio(precioFinal), style = V4Letra.FigM, color = c.tx, maxLines = 1)
+                Text("con cargos e IVA", style = V4Letra.Meta, color = c.tx2, maxLines = 1)
             }
         }
     }
-    BotonBT(
+    V4Boton(
         "Elegir este lugar",
         onClick = { idVisto?.let(alElegirEsteLugar) },
         habilitado = idVisto != null,
         modifier = Modifier.padding(top = Esp.Mini),
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        BotonBT("Mirar atrás", onClick = { control.mirarAtras() }, estilo = EstiloBoton.Texto, anchoCompleto = false)
-        BotonBT("Reiniciar la vista", onClick = { control.recentrar() }, estilo = EstiloBoton.Texto, anchoCompleto = false)
+        V4Boton("Mirar atrás", onClick = { control.mirarAtras() }, estilo = V4EstiloBoton.Texto, anchoCompleto = false)
+        V4Boton("Reiniciar la vista", onClick = { control.recentrar() }, estilo = V4EstiloBoton.Texto, anchoCompleto = false)
     }
 }
 
 @Composable
-private fun BotonDeVecino(texto: String, icono: ImageVector, enIzquierda: Boolean, activo: Boolean, modifier: Modifier, alTocar: () -> Unit) {
-    val bt = LocalBt.current
+private fun BotonDeVecino(texto: String, @DrawableRes icono: Int, enIzquierda: Boolean, activo: Boolean, modifier: Modifier, alTocar: () -> Unit) {
+    val c = LocalV4.current
     val forma = RoundedCornerShape(BtRadio.Pill)
-    val color = if (activo) bt.text1 else bt.textOff
+    val color = if (activo) c.tx else c.tx3.copy(alpha = 0.5f)
     Row(
         modifier
             .heightIn(min = Alto.Boton)
             .clip(forma)
-            .background(bt.surface2)
-            .border(BorderStroke(1.dp, bt.line), forma)
+            .background(c.bg2)
             .clickable(enabled = activo, role = Role.Button, onClick = alTocar)
             .padding(horizontal = Esp.M),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
-        if (enIzquierda) Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
-        Text(texto, style = Tipo.Cuerpo.seminegrita(), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(horizontal = Esp.S))
-        if (!enIzquierda) Icon(icono, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+        if (enIzquierda) V4Icono(icono, color, tam = 18.dp)
+        Text(texto, style = V4Letra.Strong, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(horizontal = Esp.S))
+        if (!enIzquierda) V4Icono(icono, color, tam = 18.dp)
     }
 }
 
 /** «Asiento 2 de 3 · Fila C · Asiento 28» con las flechas para pasar al anterior y al siguiente. */
 @Composable
 private fun FilaDeAsiento(control: ControlVisor3D, asientos: List<AsientoElegido>) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val actual = asientos.firstOrNull { it.id == control.asientoId }
     val indice = asientos.indexOfFirst { it.id == control.asientoId }
     val varios = asientos.size > 1
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (varios) BotonRedondoBarra(Ph.CaretLeft, "Asiento anterior") { irAlAsiento(control, asientos, -1) }
+        if (varios) V4BotonIcono(V4Gl.CaretLeft, "Asiento anterior", { irAlAsiento(control, asientos, -1) })
         Column(Modifier.weight(1f).padding(horizontal = Esp.S), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 actual?.descripcion ?: "Vista desde tu asiento",
-                style = Tipo.Secundario.seminegrita(),
-                color = bt.text1,
+                style = V4Letra.LabelStrong,
+                color = c.tx,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (varios && indice >= 0) {
-                Text("Asiento ${indice + 1} de ${asientos.size}", style = Tipo.Etiqueta, color = bt.text2, textAlign = TextAlign.Center)
+                Text("Asiento ${indice + 1} de ${asientos.size}", style = V4Letra.Meta, color = c.tx2, textAlign = TextAlign.Center)
             }
         }
-        if (varios) BotonRedondoBarra(Ph.CaretRight, "Asiento siguiente") { irAlAsiento(control, asientos, +1) }
+        if (varios) V4BotonIcono(V4Gl.CaretRight, "Asiento siguiente", { irAlAsiento(control, asientos, +1) })
     }
 }
 
 @Composable
 private fun PildoraBarra(
     texto: String,
-    icono: ImageVector,
+    @DrawableRes icono: Int,
     modifier: Modifier = Modifier,
-    activa: Boolean = false,
     alTocar: () -> Unit,
 ) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val forma = RoundedCornerShape(BtRadio.Pill)
     Row(
         modifier
             .heightIn(min = BtTamano.TactilMinimo)
             .clip(forma)
-            .background(if (activa) bt.goldWash else bt.surface3)
-            .border(BorderStroke(1.dp, if (activa) bt.goldDeep else bt.line), forma)
+            .background(c.card)
+            .border(BorderStroke(1.dp, c.line2), forma)
             .clickable(role = Role.Button, onClick = alTocar)
             .padding(horizontal = Esp.M),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Esp.S),
     ) {
-        Icon(icono, contentDescription = null, tint = if (activa) bt.goldText else bt.text1, modifier = Modifier.size(BtTamano.IconoFila))
-        Text(texto, style = Tipo.Secundario.seminegrita(), color = if (activa) bt.goldText else bt.text1, maxLines = 1)
+        V4Icono(icono, c.goldText, tam = 18.dp)
+        Text(texto, style = V4Letra.LabelStrong, color = c.tx, maxLines = 1)
     }
-}
-
-@Composable
-private fun BotonRedondoBarra(icono: ImageVector, descripcion: String, alTocar: () -> Unit) {
-    val bt = LocalBt.current
-    Box(
-        Modifier
-            .size(BtTamano.TactilMinimo)
-            .clip(CircleShape)
-            .background(bt.surface3)
-            .border(BorderStroke(1.dp, bt.line), CircleShape)
-            .semantics { contentDescription = descripcion }
-            .clickable(role = Role.Button, onClick = alTocar),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icono, contentDescription = null, tint = bt.text1, modifier = Modifier.size(BtTamano.IconoAccion)) }
 }
 
 // ───────────────────────── riel (teléfono acostado) ─────────────────────────
@@ -411,7 +397,7 @@ internal fun RielLateral3D(
     modifier: Modifier = Modifier,
     botonVolver: (@Composable () -> Unit)? = null,
 ) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val listo = control.fase is FaseVisor3D.Listo
     val enAsiento = control.modo == ModoVisor3D.SEAT
     val mirable = asientoParaMirar(control, asientos)
@@ -420,51 +406,51 @@ internal fun RielLateral3D(
             Modifier
                 .width(64.dp)
                 .fillMaxHeight()
-                .background(bt.surface1)
+                .background(c.bg)
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = Esp.S),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Esp.S),
         ) {
             botonVolver?.invoke()
-            ItemRiel(Ph.MapTrifold, "Ver el plano", false, alPlano)
+            ItemRiel(V4Gl.MapTrifold, "Ver el plano", false, alPlano)
             if (listo) {
                 if (!enAsiento) {
-                    ItemRiel(Ph.Tag, "Ver por precio", control.capa == CapaVisor3D.PRECIO) { alternarCapa(control, CapaVisor3D.PRECIO) }
-                    ItemRiel(Ph.UsersThree, "Ver ocupación", control.capa == CapaVisor3D.OCUPACION) { alternarCapa(control, CapaVisor3D.OCUPACION) }
-                    ItemRiel(Ph.Sparkle, "Ver la mejor vista", control.capa == CapaVisor3D.VISTA) { alternarCapa(control, CapaVisor3D.VISTA) }
-                    if (mirable != null) ItemRiel(Ph.Eye, "Desde tu asiento", false) { control.verDesdeAsiento(mirable.id) }
+                    ItemRiel(V4Gl.Tag, "Ver por precio", control.capa == CapaVisor3D.PRECIO) { alternarCapa(control, CapaVisor3D.PRECIO) }
+                    ItemRiel(V4Gl.ArmchairFill, "Ver ocupación", control.capa == CapaVisor3D.OCUPACION) { alternarCapa(control, CapaVisor3D.OCUPACION) }
+                    ItemRiel(V4Gl.SparkleFill, "Ver la mejor vista", control.capa == CapaVisor3D.VISTA) { alternarCapa(control, CapaVisor3D.VISTA) }
+                    if (mirable != null) ItemRiel(V4Gl.EyeFill, "Desde tu asiento", false) { control.verDesdeAsiento(mirable.id) }
                 } else {
-                    ItemRiel(Ph.MapTrifold, "Vista general", true) { control.verRecinto() }
+                    ItemRiel(V4Gl.MapTrifold, "Vista general", true) { control.verRecinto() }
                     if (asientos.size > 1) {
-                        ItemRiel(Ph.CaretLeft, "Asiento anterior", false) { irAlAsiento(control, asientos, -1) }
-                        ItemRiel(Ph.CaretRight, "Asiento siguiente", false) { irAlAsiento(control, asientos, +1) }
+                        ItemRiel(V4Gl.CaretLeft, "Asiento anterior", false) { irAlAsiento(control, asientos, -1) }
+                        ItemRiel(V4Gl.CaretRight, "Asiento siguiente", false) { irAlAsiento(control, asientos, +1) }
                     }
-                    ItemRiel(Ph.ArrowUUpLeft, "Mirar atrás", false) { control.mirarAtras() }
+                    ItemRiel(V4Gl.ArrowUUpLeft, "Mirar atrás", false) { control.mirarAtras() }
                 }
-                ItemRiel(Ph.ArrowsClockwise, "Reiniciar la vista", false) { control.recentrar() }
+                ItemRiel(V4Gl.ArrowClockwise, "Reiniciar la vista", false) { control.recentrar() }
             }
         }
-        Box(Modifier.width(1.dp).fillMaxHeight().background(bt.hairline))
+        Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
     }
 }
 
 @Composable
-private fun ItemRiel(icono: ImageVector, descripcion: String, activo: Boolean, alTocar: () -> Unit) {
-    val bt = LocalBt.current
+private fun ItemRiel(@DrawableRes icono: Int, descripcion: String, activo: Boolean, alTocar: () -> Unit) {
+    val c = LocalV4.current
     Box(
         Modifier
             .size(BtTamano.TactilMinimo)
             .clip(CircleShape)
-            .background(if (activo) bt.goldWash else bt.surface3)
-            .border(BorderStroke(1.dp, if (activo) bt.goldDeep else bt.line), CircleShape)
+            .background(if (activo) c.ink else c.card)
+            .border(BorderStroke(1.dp, if (activo) c.ink else c.line2), CircleShape)
             .semantics {
                 contentDescription = descripcion
                 selected = activo
             }
             .clickable(role = Role.Button, onClick = alTocar),
         contentAlignment = Alignment.Center,
-    ) { Icon(icono, contentDescription = null, tint = if (activo) bt.goldText else bt.text1, modifier = Modifier.size(BtTamano.IconoAccion)) }
+    ) { V4Icono(icono, if (activo) c.onInk else c.tx, tam = 22.dp) }
 }
 
 // ───────────────────────── carga con avance ─────────────────────────
@@ -479,7 +465,7 @@ internal fun AvanceDeCarga3D(
     alVerPlano: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val bt = LocalBt.current
+    val c = LocalV4.current
     val segundos by produceState(0) {
         while (true) {
             delay(1_000)
@@ -495,8 +481,8 @@ internal fun AvanceDeCarga3D(
         modifier
             .widthIn(max = 320.dp)
             .clip(RoundedCornerShape(BtRadio.Lg))
-            .background(bt.surface2)
-            .border(BorderStroke(1.dp, bt.line), RoundedCornerShape(BtRadio.Lg))
+            .background(c.card)
+            .border(BorderStroke(1.dp, c.line2), RoundedCornerShape(BtRadio.Lg))
             .padding(Esp.M)
             .semantics {
                 contentDescription = "Preparando el recinto en 3D. $texto"
@@ -505,18 +491,18 @@ internal fun AvanceDeCarga3D(
         verticalArrangement = Arrangement.spacedBy(Esp.S),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Paso $paso de 2", style = Tipo.Etiqueta, color = bt.text2)
-        Text(texto, style = Tipo.Secundario.seminegrita(), color = bt.text1, textAlign = TextAlign.Center)
+        Text("Paso $paso de 2", style = V4Letra.Meta, color = c.tx2)
+        Text(texto, style = V4Letra.LabelStrong, color = c.tx, textAlign = TextAlign.Center)
         LinearProgressIndicator(
             modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-            color = bt.gold,
-            trackColor = bt.surface4,
+            color = V4Oro.C500,
+            trackColor = c.bg2,
         )
         if (lento) {
             Text(
                 "En este teléfono tarda un poco más. Puedes esperar o elegir tu lugar en el plano.",
-                style = Tipo.Etiqueta,
-                color = bt.text2,
+                style = V4Letra.Meta,
+                color = c.tx2,
                 textAlign = TextAlign.Center,
             )
             if (alVerPlano != null) {
@@ -527,7 +513,7 @@ internal fun AvanceDeCarga3D(
                         .clickable(role = Role.Button, onClick = alVerPlano)
                         .padding(horizontal = Esp.M),
                     contentAlignment = Alignment.Center,
-                ) { Text("Ver el plano", style = Tipo.Secundario.seminegrita(), color = bt.goldText) }
+                ) { Text("Ver el plano", style = V4Letra.LabelStrong, color = c.goldText) }
             }
         }
     }

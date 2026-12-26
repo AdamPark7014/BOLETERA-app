@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,18 +14,18 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -49,8 +48,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -66,18 +67,25 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import mx.boletera.mobile.BuildConfig
-import mx.boletera.mobile.ui.BtRadio
-import mx.boletera.mobile.ui.BtTamano
 import mx.boletera.mobile.ui.BtTemas
 import mx.boletera.mobile.ui.LocalBt
-import mx.boletera.mobile.ui.comun.EstiloBoton
-import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.Esp
-import mx.boletera.mobile.ui.comun.Ph
-import mx.boletera.mobile.ui.comun.Tipo
 import mx.boletera.mobile.ui.comun.animacionesActivas
-import mx.boletera.mobile.ui.comun.seminegrita
+import mx.boletera.mobile.ui.v4.LocalV4
+import mx.boletera.mobile.ui.v4.V4Boton
+import mx.boletera.mobile.ui.v4.V4BotonIcono
+import mx.boletera.mobile.ui.v4.V4Dim
+import mx.boletera.mobile.ui.v4.V4EstiloBoton
+import mx.boletera.mobile.ui.v4.V4Gl
+import mx.boletera.mobile.ui.v4.V4Icono
+import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Negro
+import mx.boletera.mobile.ui.v4.V4Oro
+import mx.boletera.mobile.ui.v4.V4Paleta
+import mx.boletera.mobile.ui.v4.V4Piel
+import mx.boletera.mobile.ui.v4.V4Segmentado
 import android.webkit.WebView
+import androidx.annotation.DrawableRes
 
 /*
  * Visor 3D del recinto y «vista desde tu asiento» (la misma escena que la web, empaquetada dentro de la app).
@@ -87,8 +95,8 @@ import android.webkit.WebView
  *     val control = rememberControlVisor3D()
  *     Visor3D(datos = datos, control = control, alVerPlano = { verPlano() }, alEvento = { … })
  *
- * La escena es nocturna en los dos temas (luces de sala sobre negro); los controles de encima son de la app y siguen
- * el tema (Noche o Marfil) con los tokens de SISTEMA-V2.
+ * La escena es nocturna en los dos temas (luces de sala sobre negro); los controles de encima son de la app:
+ * son vidrio oscuro con el acabado v4; la carga y el respaldo siguen el tema.
  */
 
 sealed interface FaseVisor3D {
@@ -344,6 +352,7 @@ fun Visor3D(
             )
         }
 
+        V4Piel {
         when (val fase = control.fase) {
             FaseVisor3D.Cargando -> EsqueletoVisor3D(Modifier.fillMaxSize())
             FaseVisor3D.Listo -> Unit
@@ -364,7 +373,7 @@ fun Visor3D(
                 ) {
                     PildoraVidrio(
                         texto = "Explorar en 3D",
-                        icono = Ph.ArrowsOut,
+                        icono = V4Gl.ArrowsOut,
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Esp.M),
                     )
                 }
@@ -381,6 +390,7 @@ fun Visor3D(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+        }
         }
     }
 }
@@ -417,7 +427,7 @@ private fun ControlesVisor3D(
         if (alSoltar != null) {
             PildoraVidrio(
                 texto = "Listo",
-                icono = Ph.Check,
+                icono = V4Gl.Check,
                 modifier = Modifier.align(Alignment.TopEnd),
                 alTocar = alSoltar,
             )
@@ -427,121 +437,75 @@ private fun ControlesVisor3D(
             horizontalArrangement = Arrangement.spacedBy(Esp.S),
         ) {
             if (enAsiento) {
-                PildoraVidrio("Vista general", Ph.MapTrifold, alTocar = { control.verRecinto() }, activa = true)
+                PildoraVidrio("Vista general", V4Gl.MapTrifoldFill, alTocar = { control.verRecinto() })
             } else if (puedeVerDesdeAsiento) {
-                PildoraVidrio("Desde tu asiento", Ph.Eye, alTocar = alVerDesdeAsiento)
+                PildoraVidrio("Desde tu asiento", V4Gl.EyeFill, alTocar = alVerDesdeAsiento)
             }
         }
         Column(Modifier.align(Alignment.BottomEnd), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-            if (enAsiento) BotonRedondoVidrio(Ph.ArrowUUpLeft, "Mirar atrás") { control.mirarAtras() }
-            BotonRedondoVidrio(Ph.ArrowsClockwise, "Recentrar el recinto") { control.recentrar() }
+            if (enAsiento) V4BotonIcono(V4Gl.ArrowUUpLeft, "Mirar atrás", { control.mirarAtras() }, sobreArte = true)
+            V4BotonIcono(V4Gl.ArrowClockwise, "Recentrar el recinto", { control.recentrar() }, sobreArte = true)
         }
     }
 }
 
 @Composable
 private fun SegmentadoPlano3D(alVerPlano: () -> Unit) {
-    val bt = LocalBt.current
-    val forma = RoundedCornerShape(BtRadio.Pill)
-    Row(
-        Modifier
-            .clip(forma)
-            .background(bt.glass)
-            .border(BorderStroke(1.dp, bt.line), forma)
-            .padding(3.dp)
-            .semantics { contentDescription = "Vista del recinto" },
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        SegmentoVidrio("Plano", activo = false, alTocar = alVerPlano)
-        SegmentoVidrio("3D", activo = true, alTocar = {})
-    }
+    V4Segmentado(
+        opciones = listOf("Plano", "3D"),
+        indice = 1,
+        onElegir = { if (it == 0) alVerPlano() },
+        modifier = Modifier.width(168.dp).semantics { contentDescription = "Vista del recinto" },
+        sobreArte = true,
+    )
 }
 
-@Composable
-private fun SegmentoVidrio(texto: String, activo: Boolean, alTocar: () -> Unit) {
-    val bt = LocalBt.current
-    val forma = RoundedCornerShape(BtRadio.Pill)
-    Box(
-        Modifier
-            .heightIn(min = BtTamano.Chip)
-            .widthIn(min = 56.dp)
-            .clip(forma)
-            .background(if (activo) bt.goldWash else Color.Transparent)
-            .then(if (activo) Modifier.border(BorderStroke(1.dp, bt.goldDeep), forma) else Modifier)
-            .semantics {
-                role = Role.Tab
-                selected = activo
-            }
-            .clickable(enabled = !activo, onClick = alTocar)
-            .padding(horizontal = Esp.M),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(texto, style = Tipo.Secundario.seminegrita(), color = if (activo) bt.goldText else bt.text2)
-    }
-}
+/** El vidrio de lo que va sobre la escena: negro translúcido con filo claro en los dos temas (la escena siempre es nocturna). */
+private val VIDRIO = Color.Black.copy(alpha = 0.55f)
+private val FILO_DEL_VIDRIO = Color.White.copy(alpha = 0.16f)
 
 @Composable
 private fun ChipCapa(texto: String, activo: Boolean, alTocar: () -> Unit) {
-    val bt = LocalBt.current
-    val forma = RoundedCornerShape(BtRadio.Pill)
+    val forma = RoundedCornerShape(50)
     Box(
         Modifier
-            .heightIn(min = BtTamano.Chip)
+            .heightIn(min = V4Dim.Tap)
             .clip(forma)
-            .background(if (activo) bt.goldWash else bt.glass)
-            .border(BorderStroke(1.dp, if (activo) bt.goldDeep else bt.line), forma)
+            .background(if (activo) V4Oro.C300 else VIDRIO)
+            .border(1.dp, if (activo) Color.Transparent else FILO_DEL_VIDRIO, forma)
             .semantics {
                 role = Role.Switch
                 selected = activo
             }
             .clickable(onClick = alTocar)
-            .padding(horizontal = Esp.M),
+            .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(texto, style = Tipo.Secundario.seminegrita(), color = if (activo) bt.goldText else bt.text1)
+        Text(texto, style = V4Letra.LabelStrong, color = if (activo) V4Negro else Color.White, maxLines = 1)
     }
 }
 
 @Composable
 private fun PildoraVidrio(
     texto: String,
-    icono: ImageVector,
+    @DrawableRes icono: Int,
     modifier: Modifier = Modifier,
-    activa: Boolean = false,
     alTocar: (() -> Unit)? = null,
 ) {
-    val bt = LocalBt.current
-    val forma = RoundedCornerShape(BtRadio.Pill)
+    val forma = RoundedCornerShape(50)
     Row(
         modifier
-            .heightIn(min = BtTamano.TactilMinimo)
+            .heightIn(min = V4Dim.Tap)
             .clip(forma)
-            .background(if (activa) bt.goldWash else bt.glass)
-            .border(BorderStroke(1.dp, if (activa) bt.goldDeep else bt.line), forma)
+            .background(VIDRIO)
+            .border(1.dp, FILO_DEL_VIDRIO, forma)
             .then(if (alTocar != null) Modifier.clickable(role = Role.Button, onClick = alTocar) else Modifier)
-            .padding(horizontal = Esp.M),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Esp.S),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(icono, contentDescription = null, tint = if (activa) bt.goldText else bt.text1, modifier = Modifier.size(BtTamano.IconoFila))
-        Text(texto, style = Tipo.Secundario.seminegrita(), color = if (activa) bt.goldText else bt.text1)
-    }
-}
-
-@Composable
-private fun BotonRedondoVidrio(icono: ImageVector, descripcion: String, alTocar: () -> Unit) {
-    val bt = LocalBt.current
-    Box(
-        Modifier
-            .size(BtTamano.TactilMinimo)
-            .clip(CircleShape)
-            .background(bt.glass)
-            .border(BorderStroke(1.dp, bt.line), CircleShape)
-            .semantics { contentDescription = descripcion }
-            .clickable(role = Role.Button, onClick = alTocar),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icono, contentDescription = null, tint = bt.text1, modifier = Modifier.size(BtTamano.IconoAccion))
+        V4Icono(icono, V4Oro.C300, tam = 18.dp)
+        Text(texto, style = V4Letra.LabelStrong, color = Color.White, maxLines = 1)
     }
 }
 
@@ -550,7 +514,6 @@ private fun BotonRedondoVidrio(icono: ImageVector, descripcion: String, alTocar:
 /** Mientras abre la escena: un teatro hecho de formas (escenario, tres filas de gradas) que respira. */
 @Composable
 private fun EsqueletoVisor3D(modifier: Modifier = Modifier) {
-    val bt = LocalBt.current
     val alfa = if (animacionesActivas()) {
         val t = rememberInfiniteTransition(label = "esqueleto3d")
         t.animateFloat(
@@ -562,7 +525,7 @@ private fun EsqueletoVisor3D(modifier: Modifier = Modifier) {
     } else {
         0.55f
     }
-    val tono = bt.surface3.copy(alpha = alfa)
+    val tono = V4Paleta.Noche.bg2.copy(alpha = alfa)
     Canvas(
         modifier
             .background(FONDO_ESCENA)
@@ -594,27 +557,27 @@ private fun RespaldoVisor3D(
     alReintentar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val bt = LocalBt.current
-    Box(modifier.background(bt.surface2).padding(Esp.L), contentAlignment = Alignment.Center) {
+    val c = LocalV4.current
+    Box(modifier.background(c.bg).padding(Esp.L), contentAlignment = Alignment.Center) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Esp.M),
             modifier = Modifier.semantics { contentDescription = "El recinto en 3D no está disponible" },
         ) {
-            Icon(Ph.WarningCircle, contentDescription = null, tint = bt.warn, modifier = Modifier.size(BtTamano.IconoVacio))
-            Text("No pudimos abrir el 3D", style = Tipo.Subtitulo, color = bt.text1, textAlign = TextAlign.Center)
+            V4Icono(V4Gl.WarningCircleFill, c.warn, tam = 40.dp)
+            Text("No pudimos abrir el 3D", style = V4Letra.Section, color = c.tx, textAlign = TextAlign.Center)
             Text(
                 if (fase.codigo == "sin-webgl") "Este teléfono no puede dibujar el recinto en 3D. El plano funciona igual." else "Algo falló al abrir el recinto en 3D. El plano sigue disponible.",
-                style = Tipo.Secundario,
-                color = bt.text2,
+                style = V4Letra.Body,
+                color = c.tx2,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(Esp.S))
             if (alVerPlano != null) {
-                BotonBT("Ver el plano", alVerPlano, estilo = EstiloBoton.Primario)
-                if (fase.codigo != "sin-webgl") BotonBT("Reintentar", alReintentar, estilo = EstiloBoton.Secundario)
+                V4Boton("Ver el plano", alVerPlano)
+                if (fase.codigo != "sin-webgl") V4Boton("Reintentar", alReintentar, estilo = V4EstiloBoton.Secundario)
             } else if (fase.codigo != "sin-webgl") {
-                BotonBT("Reintentar", alReintentar, estilo = EstiloBoton.Primario)
+                V4Boton("Reintentar", alReintentar)
             }
         }
     }

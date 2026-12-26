@@ -790,7 +790,6 @@ private fun V4HojaDeCompra(
     onVerBoletos: () -> Unit,
 ) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     val contexto = LocalContext.current
     val publicId = compra.checkout?.publicId
     var esperaSegundos by remember(publicId) { mutableIntStateOf(0) }
@@ -859,7 +858,7 @@ private fun V4HojaDeCompra(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        CircularProgressIndicator(color = tinte.ev, strokeWidth = 4.dp, modifier = Modifier.size(48.dp))
+                        CircularProgressIndicator(color = c.goldText, strokeWidth = 4.dp, modifier = Modifier.size(48.dp))
                         Text("Esperando tu pago", color = c.tx, style = V4Letra.FigM, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
                         val aPagar = compra.checkout?.amount ?: total
                         if (aPagar != null) Text("Total a pagar: ${precio(aPagar)}", color = c.tx, style = V4Letra.Strong, textAlign = TextAlign.Center)

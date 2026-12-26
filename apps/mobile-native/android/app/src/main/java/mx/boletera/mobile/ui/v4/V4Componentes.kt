@@ -416,7 +416,6 @@ fun V4Seccion(
     colorAccion: Color? = null,
 ) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
             titulo,
@@ -435,7 +434,7 @@ fun V4Seccion(
                     .padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val colorDeLaAccion = colorAccion ?: tinte.ev
+                val colorDeLaAccion = colorAccion ?: LocalV4.current.goldText
                 if (glifoAccion != null) {
                     V4Icono(glifoAccion, colorDeLaAccion, tam = 16.dp)
                     Spacer(Modifier.width(6.dp))

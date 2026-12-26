@@ -132,7 +132,6 @@ private fun V4FallaDeEspera(falla: FallaEspera, onReintentar: () -> Unit, onVerC
 @Composable
 private fun V4TarjetaDelAviso(claim: WaitlistClaim, apagada: Boolean) {
     val c = LocalV4.current
-    val tinte = LocalV4Tinte.current
     val boletos = cantidadDeEspera(claim.quantity)
     val cuando = remember(claim.eventStartsAt) { V4InicioBoletoLogica.fechaYHora(claim.eventStartsAt) }
     val titulo = claim.eventTitle ?: "Tu lugar liberado"
@@ -146,7 +145,7 @@ private fun V4TarjetaDelAviso(claim: WaitlistClaim, apagada: Boolean) {
                 tituloDeRespaldo = false,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("LISTA DE ESPERA", color = tinte.ev, style = V4Letra.LabelStrong.copy(fontSize = 12.sp, letterSpacing = 0.8.sp))
+                Text("LISTA DE ESPERA", color = c.goldText, style = V4Letra.LabelStrong.copy(fontSize = 12.sp, letterSpacing = 0.8.sp))
                 Text(titulo, color = c.tx, style = V4Letra.FigM, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (cuando.isNotEmpty()) Text(cuando, color = c.tx2, style = V4Letra.Body)
                 Text(V4EsperaLogica.lineaDeBoletos(boletos, claim.facePrice?.let { precio(it) }), color = c.tx2, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal))
@@ -178,8 +177,8 @@ private fun V4AvisoListo(claim: WaitlistClaim, onComprar: (String) -> Unit, onVe
     // Cuenta atrás: si el API no manda la hora no se inventa un reloj.
     if (actuales != null) {
         val rojo = V4EsperaLogica.enRojo(actuales)
-        val color = if (rojo) c.bad else LocalV4Tinte.current.ev
-        val pista = if (rojo) c.badBg else LocalV4Tinte.current.ev.copy(alpha = 0.16f)
+        val color = if (rojo) c.bad else V4Oro.C500
+        val pista = if (rojo) c.badBg else V4Oro.C500.copy(alpha = 0.16f)
         V4Tarjeta(radio = V4Dim.RXl, relleno = PaddingValues(horizontal = 20.dp, vertical = 24.dp)) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Tiempo para comprar", color = c.tx, style = V4Letra.Strong)
@@ -210,7 +209,7 @@ private fun V4AvisoListo(claim: WaitlistClaim, onComprar: (String) -> Unit, onVe
 
     V4Tarjeta(radio = V4Dim.RLg, relleno = PaddingValues(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            V4Icono(V4Gl.UsersThreeFill, LocalV4Tinte.current.ev, tam = 24.dp)
+            V4Icono(V4Gl.UsersThreeFill, c.goldText, tam = 24.dp)
             Text(
                 "Al pagar eliges quiénes van: adultos, niños u otros tipos de boleto, y ves el precio de cada uno antes de pagar.",
                 color = c.tx2,

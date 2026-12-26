@@ -20,7 +20,7 @@ class V4EventoLogicaTest {
     @Test
     fun laFechaSaleEnLetraLargaYElDiaDeMexico() {
         // 28 de febrero 03:00 UTC = sábado 27 a las 21:00 en México.
-        assertEquals("sábado 27 de febrero 2027", V4EventoLogica.fechaLarga("2027-02-28T03:00:00Z"))
+        assertEquals("Sábado 27 de febrero 2027", V4EventoLogica.fechaLarga("2027-02-28T03:00:00Z"))
         assertEquals("", V4EventoLogica.fechaLarga(null))
         assertEquals("", V4EventoLogica.fechaLarga("no es fecha"))
     }

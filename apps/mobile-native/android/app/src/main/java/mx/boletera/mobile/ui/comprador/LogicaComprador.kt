@@ -11,6 +11,7 @@ import mx.boletera.mobile.data.ZonaDelEvento
 import mx.boletera.mobile.data.conPunto
 import mx.boletera.mobile.data.VentaReventa
 import mx.boletera.mobile.ui.CifraPerfil
+import mx.boletera.mobile.ui.v4.V4EventoLogica
 import java.text.Normalizer
 import java.util.Calendar
 import java.util.TimeZone
@@ -85,8 +86,8 @@ fun etiquetaUrgencia(e: EventoCard, ahora: Long): String? {
     val hoy = ZonaDelEvento.diaIso(ahora, e.zonaHoraria)
     val dia = ZonaDelEvento.diaIso(ms, e.zonaHoraria)
     return when {
-        dia == hoy -> "Hoy ${horaDe(e.inicio, e.zonaHoraria)}"
-        dia == ZonaDelEvento.diaIso(ahora + DIA_MS, e.zonaHoraria) -> "Mañana ${horaDe(e.inicio, e.zonaHoraria)}"
+        dia == hoy -> "Hoy ${V4EventoLogica.hora24(e.inicio, e.zonaHoraria)}"
+        dia == ZonaDelEvento.diaIso(ahora + DIA_MS, e.zonaHoraria) -> "Mañana ${V4EventoLogica.hora24(e.inicio, e.zonaHoraria)}"
         esDeEstaSemana(e.inicio, ahora) -> "Esta semana"
         else -> null
     }
