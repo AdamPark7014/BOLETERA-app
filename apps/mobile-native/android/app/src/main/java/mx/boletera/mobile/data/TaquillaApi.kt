@@ -217,13 +217,13 @@ fun fechaCorta(iso: String?): String {
     return "$dia ${Hora12.formato(ms, ZONA_MX)}"
 }
 
-/** «6:42 p. m.» en hora de México. */
+/** «18:42» en hora de México. */
 fun horaCorta(iso: String?): String {
     val ms = milisDeIso(iso) ?: return ""
     return Hora12.formato(ms, ZONA_MX)
 }
 
-/** «6:42 p. m.» en hora de México a partir de milisegundos. */
+/** «18:42» en hora de México a partir de milisegundos. */
 fun horaDeMs(ms: Long): String = Hora12.formato(ms, ZONA_MX)
 
 /** «hace 5 min», «hace 2 h», «hace unos segundos». */
@@ -1023,7 +1023,7 @@ fun esDeHoyEnZona(iso: String?, zona: String?, ahoraMs: Long = System.currentTim
     return ZonaDelEvento.diaIso(ms, zona) == ZonaDelEvento.diaIso(ahoraMs, zona)
 }
 
-/** «Turno desde las 11:22» (24 h, como el diseño v4) si es de hoy; «Turno desde vie 11 dic 11:22 a. m.» si no. */
+/** «Turno desde las 11:22» (24 h, como el diseño v4) si es de hoy; «Turno desde vie 11 dic 11:22» si no. */
 fun etiquetaDeTurno(iso: String?, ahoraMs: Long = System.currentTimeMillis()): String {
     val ms = milisDeIso(iso) ?: return "Turno abierto"
     return if (esDeHoyEnMexico(iso, ahoraMs)) "Turno desde las ${FormatoEquipo.horaMx24(ms)}" else "Turno desde ${fechaHoraTurno(iso)}"

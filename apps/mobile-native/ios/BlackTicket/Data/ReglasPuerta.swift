@@ -74,8 +74,7 @@ enum ReglasPuerta {
         } else {
             lista = "la lista del teléfono"
         }
-        // «…de las 9:18 p. m.» ya termina en punto (el de la abreviatura): no se le pone otro («p. m..»).
-        let punto = lista.hasSuffix(".") ? "" : "."
+        let punto = "."
         if firmaVerificada {
             return PresentacionPase(
                 palabra: titulo, subpalabra: "SIN SEÑAL", completa: "\(titulo) · SIN SEÑAL", tono: .verde,
@@ -168,12 +167,11 @@ enum ReglasPuerta {
         return c
     }
 
-    /// «6:42 p. m.» en la hora del dispositivo (no en UTC ni en otra zona). Va en 12 horas como el resto de la app
-    /// (PU-17/18/22) y con espacios que no se parten: «9:41 / p. m.» jamás queda en dos renglones.
+    /// «18:42» en la hora del dispositivo (no en UTC ni en otra zona), en 24 horas como el resto de la app.
     static func horaDelDia(_ ms: Int64, zona: TimeZone = .current) -> String {
         let fecha = Date(timeIntervalSince1970: Double(ms) / 1000)
         let partes = calendario(zona).dateComponents([.hour, .minute], from: fecha)
-        return hora12(hora: partes.hour ?? 0, minuto: partes.minute ?? 0)
+        return hora24(hora: partes.hour ?? 0, minuto: partes.minute ?? 0)
     }
 
     /// Espacio que no deja partir el renglón.
@@ -201,15 +199,13 @@ enum ReglasPuerta {
         return partes.isEmpty ? [lugar] : partes
     }
 
-    /// La hora en 12 h con «a. m.» / «p. m.» unidos por espacios fijos. 0:05 → «12:05 a. m.»; 12:00 → «12:00 p. m.».
-    static func hora12(hora: Int, minuto: Int) -> String {
+    /// La hora en 24 h con dos cifras: «00:05», «12:00», «21:41».
+    static func hora24(hora: Int, minuto: Int) -> String {
         let h = ((hora % 24) + 24) % 24
-        let h12 = h % 12 == 0 ? 12 : h % 12
-        let sufijo = h < 12 ? "a.\u{00A0}m." : "p.\u{00A0}m."
-        return String(format: "%d:%02d", h12, max(0, min(59, minuto))) + espacioFijo + sufijo
+        return String(format: "%02d:%02d", h, max(0, min(59, minuto)))
     }
 
-    /// Hora del historial: «6:42 p. m.» si fue hoy; «12 dic · 6:42 p. m.» si fue otro día (a medianoche el supervisor no
+    /// Hora del historial: «18:42» si fue hoy; «12 dic · 18:42» si fue otro día (a medianoche el supervisor no
     /// se confunde). Siempre en la hora del dispositivo.
     static func horaDeHistorial(_ ms: Int64, ahoraMs: Int64, zona: TimeZone = .current) -> String {
         let cal = calendario(zona)

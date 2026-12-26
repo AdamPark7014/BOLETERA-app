@@ -182,15 +182,15 @@ object FormatoEquipo {
         return c.get(Calendar.HOUR_OF_DAY)
     }
 
-    /** «2:32 p. m.» en hora de México. */
+    /** «14:32» en hora de México. */
     fun horaMx(ms: Long): String = Hora12.formato(ms, zona())
 
     /** La zona de todas las horas del equipo (eventos, órdenes, puerta, «actualizado»): México, no la del teléfono. */
     fun zonaMx(): TimeZone = zona()
 
     /**
-     * «2:32 p. m.» para «actualizado a las…». Va en hora de México, igual que las horas de las órdenes y de los eventos de la misma
-     * pantalla (antes iba en la del teléfono y no coincidían). Si el teléfono está en otra zona, lo dice: «2:32 p. m. (hora de CDMX)».
+     * «14:32» para «actualizado a las…». Va en hora de México, igual que las horas de las órdenes y de los eventos de la misma
+     * pantalla (antes iba en la del teléfono y no coincidían). Si el teléfono está en otra zona, lo dice: «14:32 (hora de CDMX)».
      */
     fun horaLocal(ms: Long): String {
         val mx = zona()
@@ -198,7 +198,7 @@ object FormatoEquipo {
         return if (TimeZone.getDefault().getOffset(ms) == mx.getOffset(ms)) hora else "$hora (hora de CDMX)"
     }
 
-    // ───────── La hora en 24 h del diseño v4 del admin («21:41», «sáb 14 dic · 20:00»); las demás pantallas siguen con `Hora12`. ─────────
+    // ───────── La hora en 24 h («21:41», «sáb 14 dic · 20:00»), la misma de `Hora12`. ─────────
 
     /** «14:32» en hora de México (24 h, con cero a la izquierda). */
     fun horaMx24(ms: Long): String = hora24(ms, zona())
@@ -235,7 +235,7 @@ object FormatoEquipo {
 
     private fun sinPuntos(s: String) = s.replace(".", "")
 
-    /** «sáb 14 dic · 8:00 p. m.» en hora de México; vacío si no hay fecha. */
+    /** «sáb 14 dic · 20:00» en hora de México; vacío si no hay fecha. */
     fun fechaEvento(iso: String?): String {
         val ms = parseInstante(iso) ?: return ""
         return sinPuntos(formato("EEE d MMM '·'", zona()).format(ms)) + " " + Hora12.formato(ms, zona())

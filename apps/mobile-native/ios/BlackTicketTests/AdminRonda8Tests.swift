@@ -498,22 +498,20 @@ final class AdminR8ColorZonaTests: XCTestCase {
     }
 }
 
-// MARK: Hora de 12 horas y selector de eventos (ADM-R7-03, ADM-R7-04)
+// MARK: Hora de 24 horas y selector de eventos (ADM-R7-03, ADM-R7-04)
 
 final class AdminR8HoraYSelectorTests: XCTestCase {
 
-    func testLaFechaDeUnEventoLleva12HorasYNoVeinticuatro() {
+    func testLaFechaDeUnEventoVaEn24Horas() {
         // 02:00 UTC del 20 de diciembre es el sábado 19 a las 8:00 p. m. en la Ciudad de México.
         let texto: String = AdminHoraR8.fechaEvento("2026-12-20T02:00:00.000Z")
-        XCTAssertTrue(texto.hasPrefix("sáb 19 dic · 8:00"), texto)
-        XCTAssertFalse(texto.contains("20:00"), texto)
+        XCTAssertTrue(texto.hasPrefix("sáb 19 dic · 20:00"), texto)
     }
 
-    func testUnaHoraDeLaTardeNoSeEscribeEnVeinticuatro() {
+    func testUnaHoraDeLaTardeVaEn24Horas() {
         // 19:44 UTC es la 1:44 p. m. en México.
         let texto: String = AdminHoraR8.fechaEvento("2026-12-19T19:44:00.000Z")
-        XCTAssertTrue(texto.hasPrefix("sáb 19 dic · 1:44"), texto)
-        XCTAssertFalse(texto.contains("13:44"), texto)
+        XCTAssertTrue(texto.hasPrefix("sáb 19 dic · 13:44"), texto)
     }
 
     func testSinFechaNoSeEscribeNada() {
@@ -524,8 +522,7 @@ final class AdminR8HoraYSelectorTests: XCTestCase {
     func testLaListaDeEventosUsaLaMismaHoraQueElDetalle() {
         let ahora: Date = Formato.fecha("2026-12-19T18:00:00.000Z") ?? Date()
         let lista: String = AdminFormato.fechaYCuando("2026-12-20T02:00:00.000Z", ahora: ahora)
-        XCTAssertTrue(lista.contains("8:00"), lista)
-        XCTAssertFalse(lista.contains("20:00"), lista)
+        XCTAssertTrue(lista.contains(" 20:00"), lista)
         XCTAssertTrue(lista.hasSuffix(" · hoy"), lista)
     }
 

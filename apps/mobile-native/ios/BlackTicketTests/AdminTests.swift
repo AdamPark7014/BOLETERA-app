@@ -405,11 +405,11 @@ final class AdminTests: XCTestCase {
     }
 
     func testEtiquetaDeHora() {
-        XCTAssertEqual(AdminSerieLogica.etiquetaHora(0), "12 a. m.")
-        XCTAssertEqual(AdminSerieLogica.etiquetaHora(9), "9 a. m.")
-        XCTAssertEqual(AdminSerieLogica.etiquetaHora(12), "12 p. m.")
-        XCTAssertEqual(AdminSerieLogica.etiquetaHora(13), "1 p. m.")
-        XCTAssertEqual(AdminSerieLogica.etiquetaHora(23), "11 p. m.")
+        XCTAssertEqual(AdminSerieLogica.etiquetaHora(0), "00:00")
+        XCTAssertEqual(AdminSerieLogica.etiquetaHora(9), "09:00")
+        XCTAssertEqual(AdminSerieLogica.etiquetaHora(12), "12:00")
+        XCTAssertEqual(AdminSerieLogica.etiquetaHora(13), "13:00")
+        XCTAssertEqual(AdminSerieLogica.etiquetaHora(23), "23:00")
     }
 
     func testSerieHorariaSeRellenaHastaLaHoraActual() throws {
@@ -420,7 +420,7 @@ final class AdminTests: XCTestCase {
         XCTAssertEqual(puntos[10].valor, 3000, accuracy: 0.001)
         XCTAssertEqual(puntos[14].valor, 12200.5, accuracy: 0.001)
         XCTAssertEqual(puntos[11].valor, 0, accuracy: 0.001)
-        XCTAssertEqual(puntos.first?.etiqueta, "12 a. m.")
+        XCTAssertEqual(puntos.first?.etiqueta, "00:00")
         XCTAssertEqual(puntos.last?.esUltimo, true)
         XCTAssertEqual(puntos.filter { $0.esUltimo }.count, 1)
     }

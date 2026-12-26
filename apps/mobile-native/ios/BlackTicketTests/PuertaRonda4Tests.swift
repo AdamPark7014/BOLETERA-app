@@ -103,20 +103,20 @@ final class PuertaRonda4Tests: XCTestCase {
         XCTAssertNil(ReglasPuerta.segundosVisible(de: aviso, sinRed: true, firmaVerificada: true))
     }
 
-    // MARK: PU-17/18/22 · horas en 12 h que no se parten
+    // MARK: PU-17/18/22 · horas en 24 h
 
-    func testLaHoraVaEnDoceHorasConEspaciosFijos() {
-        XCTAssertEqual(ReglasPuerta.hora12(hora: 0, minuto: 5), "12:05\u{00A0}a.\u{00A0}m.")
-        XCTAssertEqual(ReglasPuerta.hora12(hora: 9, minuto: 41), "9:41\u{00A0}a.\u{00A0}m.")
-        XCTAssertEqual(ReglasPuerta.hora12(hora: 12, minuto: 0), "12:00\u{00A0}p.\u{00A0}m.")
-        XCTAssertEqual(ReglasPuerta.hora12(hora: 21, minuto: 41), "9:41\u{00A0}p.\u{00A0}m.")
-        XCTAssertEqual(ReglasPuerta.hora12(hora: 23, minuto: 59), "11:59\u{00A0}p.\u{00A0}m.")
+    func testLaHoraVaEnVeinticuatroHorasConDosCifras() {
+        XCTAssertEqual(ReglasPuerta.hora24(hora: 0, minuto: 5), "00:05")
+        XCTAssertEqual(ReglasPuerta.hora24(hora: 9, minuto: 41), "09:41")
+        XCTAssertEqual(ReglasPuerta.hora24(hora: 12, minuto: 0), "12:00")
+        XCTAssertEqual(ReglasPuerta.hora24(hora: 21, minuto: 41), "21:41")
+        XCTAssertEqual(ReglasPuerta.hora24(hora: 23, minuto: 59), "23:59")
     }
 
     func testLaHoraNoTieneEspaciosQueDejenPartirElRenglon() {
         let ms = marcaMs(2026, 12, 13, 21, 41)
         let hora = ReglasPuerta.horaDelDia(ms, zona: zonaMexico)
-        XCTAssertEqual(hora, "9:41\u{00A0}p.\u{00A0}m.")
+        XCTAssertEqual(hora, "21:41")
         XCTAssertFalse(hora.contains(" "), "Ni un espacio normal: «9:41 / p. m.» no se parte en dos renglones")
     }
 
@@ -182,7 +182,7 @@ final class PuertaRonda4Tests: XCTestCase {
         )
         let texto = sinComprobar.explicacion ?? ""
         XCTAssertFalse(texto.lowercased().contains("sin señal"), "«SIN SEÑAL» ya sale como palabra del veredicto: \(texto)")
-        XCTAssertTrue(texto.contains("6:42\u{00A0}p.\u{00A0}m."), texto)
+        XCTAssertTrue(texto.contains("18:42"), texto)
         XCTAssertTrue(texto.contains("si dudas, pide su identificación"), texto)
 
         let comprobado = ReglasPuerta.presentacionDePase(
@@ -200,8 +200,8 @@ final class PuertaRonda4Tests: XCTestCase {
                 accion: .entrada, sinRed: true, firmaVerificada: verificada, listaMs: lista, zona: zonaMexico
             )
             let texto = p.explicacion ?? ""
-            XCTAssertFalse(texto.contains(".."), "Un solo punto tras «p. m.»: \(texto)")
-            XCTAssertTrue(texto.contains("9:18\u{00A0}p.\u{00A0}m."), texto)
+            XCTAssertFalse(texto.contains(".."), "Un solo punto al final: \(texto)")
+            XCTAssertTrue(texto.contains("21:18"), texto)
             XCTAssertTrue(texto.hasSuffix("."), texto)
         }
         // Sin hora de lista la frase sí lleva su punto.

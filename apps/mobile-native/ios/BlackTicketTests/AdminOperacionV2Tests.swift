@@ -65,10 +65,10 @@ final class AdminHoyV2Tests: XCTestCase {
     }
 
     func testLasHorasSeDicenALaMexicana() {
-        XCTAssertEqual(AdminHoyCalculo.horaTexto(0), "12 a. m.")
-        XCTAssertEqual(AdminHoyCalculo.horaTexto(9), "9 a. m.")
-        XCTAssertEqual(AdminHoyCalculo.horaTexto(12), "12 p. m.")
-        XCTAssertEqual(AdminHoyCalculo.horaTexto(20), "8 p. m.")
+        XCTAssertEqual(AdminHoyCalculo.horaTexto(0), "00:00")
+        XCTAssertEqual(AdminHoyCalculo.horaTexto(9), "09:00")
+        XCTAssertEqual(AdminHoyCalculo.horaTexto(12), "12:00")
+        XCTAssertEqual(AdminHoyCalculo.horaTexto(20), "20:00")
     }
 
     func testElDineroDeUnAgregadoNoLlevaCentavos() {
@@ -706,9 +706,9 @@ final class AdminHoyV2VistaTests: XCTestCase {
         let hoy = AdminHoyCalculo.puntosHoy(datos)
         let ayer = AdminHoyCalculo.puntosAyer(datos)
         // Hoy: 0, 0, 100, 450.5 acumulado; ayer: 0, 0, 200, 500 acumulado.
-        XCTAssertEqual(AdminHoyV2Vista.lecturaDeLaHora(3, hoy: hoy, ayer: ayer), "3 a. m. · hoy $451 · ayer $500")
+        XCTAssertEqual(AdminHoyV2Vista.lecturaDeLaHora(3, hoy: hoy, ayer: ayer), "03:00 · hoy $451 · ayer $500")
         // Pasada la hora actual, hoy todavía no existe.
-        XCTAssertEqual(AdminHoyV2Vista.lecturaDeLaHora(5, hoy: hoy, ayer: ayer), "5 a. m. · hoy — · ayer $500")
+        XCTAssertEqual(AdminHoyV2Vista.lecturaDeLaHora(5, hoy: hoy, ayer: ayer), "05:00 · hoy — · ayer $500")
     }
 
     func testElTituloDeUnaOrdenDeTaquillaNoEsUnCorreoInventado() throws {

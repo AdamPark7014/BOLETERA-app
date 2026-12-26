@@ -108,10 +108,6 @@ enum Formato {
         let f = DateFormatter()
         f.locale = idioma
         f.timeZone = z ?? zona
-        // PU3-07: la hora siempre dice «a. m.» / «p. m.» (con espacio), igual en todas las pantallas. Según la versión de iOS el
-        // idioma daba «p.m.» o «p. m.» y el promotor y la puerta mostraban formatos distintos para la misma hora.
-        f.amSymbol = "a. m."
-        f.pmSymbol = "p. m."
         f.setLocalizedDateFormatFromTemplate(plantilla)
         cacheFechas[clave] = f
         return f
@@ -123,12 +119,11 @@ enum Formato {
         return formateador("d MMM", zona: z).string(from: d).replacingOccurrences(of: ".", with: "")
     }
 
-    /// «sáb 12 dic · 9:00 p. m.» (en hora de México, o en la `zona` que se pida: la del recinto de un evento).
+    /// «sáb 12 dic · 21:00» (en hora de México, o en la `zona` que se pida: la del recinto de un evento).
     static func fechaHora(_ iso: String?, zona z: TimeZone? = nil) -> String {
         guard let d = fecha(iso) else { return "Fecha por confirmar" }
         let dia = formateador("EEE d MMM", zona: z).string(from: d).replacingOccurrences(of: ".", with: "")
-        let hora = formateador("h:mm a", zona: z).string(from: d)
-        return "\(dia) · \(hora)"
+        return "\(dia) · \(hora(d, zona: z))"
     }
 
     /// «sábado 12 de diciembre de 2026» (en hora de México, o en la `zona` del recinto de un evento).
@@ -137,12 +132,16 @@ enum Formato {
         return formateador("EEEE d MMMM yyyy", zona: z).string(from: d)
     }
 
-    /// «9:41 p. m.» (en hora de México, o en la `zona` que se pida).
+    /// LA hora de la app: «21:41», en 24 horas con dos cifras y sin segundos (en hora de México, o en la `zona` que se pida). No
+    /// depende del idioma ni del reloj de 12 horas del teléfono.
     static func hora(_ d: Date, zona z: TimeZone? = nil) -> String {
-        formateador("h:mm a", zona: z).string(from: d)
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = z ?? zona
+        let partes: DateComponents = calendario.dateComponents([.hour, .minute], from: d)
+        return String(format: "%02d:%02d", partes.hour ?? 0, partes.minute ?? 0)
     }
 
-    /// «9:41 p. m.» a partir de un texto ISO.
+    /// «21:41» a partir de un texto ISO.
     static func hora(iso: String?, zona z: TimeZone? = nil) -> String {
         guard let d = fecha(iso) else { return "" }
         return hora(d, zona: z)

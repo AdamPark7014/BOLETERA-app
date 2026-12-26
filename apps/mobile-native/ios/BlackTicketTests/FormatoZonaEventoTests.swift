@@ -78,8 +78,7 @@ final class FormatoZonaEventoTests: XCTestCase {
     func testUnEventoDeCancunSeLeeEnCancunConElTelefonoEnMadrid() {
         let texto: String = plano(Formato.fechaHoraDelEvento(funcion, zonaId: "America/Cancun"))
         XCTAssertTrue(texto.contains("12 de dic"), texto)
-        XCTAssertTrue(texto.contains("8:00"), texto)
-        XCTAssertTrue(texto.contains("p. m."), texto)
+        XCTAssertTrue(texto.contains("20:00"), texto)
         XCTAssertTrue(texto.hasSuffix("hora de Cancún"), texto)
         XCTAssertEqual(
             Formato.horaDelEvento(funcion, zonaId: "America/Cancun"),
@@ -90,15 +89,15 @@ final class FormatoZonaEventoTests: XCTestCase {
 
     func testUnEventoDeTijuanaSeLeeEnTijuanaTambienEnHorarioDeVerano() {
         let invierno: String = plano(Formato.fechaHoraDelEvento(funcion, zonaId: "America/Tijuana"))
-        XCTAssertTrue(invierno.contains("12 de dic") && invierno.contains("5:00") && invierno.hasSuffix("hora de Tijuana"), invierno)
+        XCTAssertTrue(invierno.contains("12 de dic") && invierno.contains("17:00") && invierno.hasSuffix("hora de Tijuana"), invierno)
         // Tijuana sigue el horario de verano de California: el 14 de julio son UTC-7 y las 20:00 del 14.
         let verano: String = plano(Formato.fechaHoraDelEvento("2027-07-15T03:00:00.000Z", zonaId: "America/Tijuana"))
-        XCTAssertTrue(verano.contains("14 de jul") && verano.contains("8:00"), verano)
+        XCTAssertTrue(verano.contains("14 de jul") && verano.contains("20:00"), verano)
     }
 
     func testUnEventoDeMexicoNoLlevaNotaYNoDependeDelTelefono() {
         let texto: String = plano(Formato.fechaHoraDelEvento(funcion, zonaId: nil))
-        XCTAssertTrue(texto.contains("12 de dic") && texto.contains("7:00") && texto.contains("p. m."), texto)
+        XCTAssertTrue(texto.contains("12 de dic") && texto.contains("19:00"), texto)
         XCTAssertFalse(texto.contains("hora de"), texto)
         XCTAssertEqual(plano(Formato.fechaHoraDelEvento(funcion, zonaId: "America/Mexico_City")), texto)
         XCTAssertEqual(Formato.fechaHoraDelEvento(nil, zonaId: "America/Cancun"), "Fecha por confirmar", "sin fecha no hay nota")

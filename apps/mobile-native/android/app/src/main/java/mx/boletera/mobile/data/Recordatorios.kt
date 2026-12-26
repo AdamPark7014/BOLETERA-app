@@ -27,7 +27,7 @@ data class EventoRecordable(
 )
 
 /**
- * La hora que dice el aviso: «8:00 p. m.» en la hora del recinto y, si esa hora no es la de Ciudad de México, «8:00 p. m. (hora de
+ * La hora que dice el aviso: «20:00» en la hora del recinto y, si esa hora no es la de Ciudad de México, «20:00 (hora de
  * Cancún)». Con el teléfono en otra ciudad, la hora del recinto es la que aparece en el boleto y en la puerta.
  */
 fun horaDelAviso(inicioMs: Long, zona: String?): String {
@@ -49,7 +49,7 @@ fun planDeRecordatorios(eventos: List<EventoRecordable>, ahora: Long): List<Reco
         .filter { it.cuandoMs > ahora }
         .sortedBy { it.cuandoMs }
 
-/** (título, texto) de la notificación. `hora` llega escrita («8:00 p. m.») porque el formato es de la pantalla. */
+/** (título, texto) de la notificación. `hora` llega escrita («20:00») porque el formato es de la pantalla. */
 fun textoDeRecordatorio(r: Recordatorio, hora: String): Pair<String, String> {
     val lugar = r.evento.recinto?.takeIf { it.isNotBlank() }?.let { " en $it" }.orEmpty()
     return when (r.tipo) {

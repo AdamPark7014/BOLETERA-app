@@ -171,7 +171,7 @@ fun diaCorto(iso: String?, zona: String? = null): String =
 fun diaLargo(iso: String?, zona: String? = null): String =
     FormatoEquipo.parseInstante(iso)?.let { mayuscula(fmt("EEE d MMM", it, ZonaDelEvento.zona(zona))) }.orEmpty()
 
-/** «8:30 p. m.», en la hora del recinto. */
+/** «20:30», en la hora del recinto. */
 fun horaDe(iso: String?, zona: String? = null): String =
     FormatoEquipo.parseInstante(iso)?.let { Hora12.formato(it, ZonaDelEvento.zona(zona)) }.orEmpty()
 
@@ -179,13 +179,13 @@ fun horaDe(iso: String?, zona: String? = null): String =
 fun etiquetaDeZona(iso: String?, zona: String? = null): String? =
     FormatoEquipo.parseInstante(iso)?.let { ZonaDelEvento.etiqueta(zona, it) }
 
-/** «8:30 p. m. · hora de Cancún»; igual que [horaDe] cuando el recinto está en la hora de Ciudad de México. */
+/** «20:30 · hora de Cancún»; igual que [horaDe] cuando el recinto está en la hora de Ciudad de México. */
 fun horaConZona(iso: String?, zona: String? = null): String {
     val hora = horaDe(iso, zona)
     return if (hora.isEmpty()) hora else listOfNotNull(hora, etiquetaDeZona(iso, zona)).joinToString(" · ")
 }
 
-/** «Sáb 20 dic · 8:30 p. m.» y, si el recinto no está en la hora de Ciudad de México, « · hora de Cancún». */
+/** «Sáb 20 dic · 20:30» y, si el recinto no está en la hora de Ciudad de México, « · hora de Cancún». */
 fun diaYHora(iso: String?, zona: String? = null): String {
     val d = diaLargo(iso, zona)
     return if (d.isEmpty()) "" else "$d · ${horaConZona(iso, zona)}"

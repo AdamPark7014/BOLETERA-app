@@ -313,13 +313,11 @@ enum AdminHistogramaR8 {
     }
 }
 
-// MARK: Hora en 12 horas (ADM-R7-03)
+// MARK: La hora de un evento (ADM-R7-03)
 
 enum AdminHoraR8 {
 
-    /// «sáb 19 dic · 8:00 p. m.»: la fecha del evento con la hora de 12 horas, como la dicen el detalle y «En vivo». La lista
-    /// de Eventos y el ritmo de Hoy decían «13:44» y «14:00» (24 horas) junto a «1:44 p. m.». Vacío si no hay fecha.
-    /// (`Formato.fechaEvento` sigue en 24 horas porque la usa también el comprador.)
+    /// «sáb 19 dic · 20:00»: la fecha del evento con la misma hora que el detalle y «En vivo». Vacío si no hay fecha.
     static func fechaEvento(_ iso: String?) -> String {
         guard let fecha: Date = Formato.fecha(iso) else { return "" }
         let dia: String = Formato.fechaEvento(iso).components(separatedBy: " · ").first ?? ""

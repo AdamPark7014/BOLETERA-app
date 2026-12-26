@@ -410,11 +410,10 @@ final class TaqR8VistaVenderTests: XCTestCase {
 
 final class TaqR8HoraTests: XCTestCase {
 
-    func testLaHoraDelTurnoSaleDelMismoFormateadorDe12Horas() {
+    func testLaHoraDelTurnoSaleDelMismoFormateadorDe24Horas() {
         let iso = "2026-12-11T17:22:00.000Z"
         XCTAssertEqual(TaquillaTurno.hora(iso), Formato.hora(iso: iso))
-        XCTAssertTrue(TaquillaTurno.hora(iso).contains("a. m."), TaquillaTurno.hora(iso))
-        XCTAssertFalse(TaquillaTurno.hora(iso).contains("17"), "nada de reloj de 24 horas")
+        XCTAssertEqual(TaquillaTurno.hora(iso), "11:22", "hora de México, no la de UTC")
     }
 
     func testElAvisoDeTurnoLargoNoDuplicaElPunto() {

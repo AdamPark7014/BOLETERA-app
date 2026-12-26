@@ -58,11 +58,11 @@ class DiaDelShowTest {
     }
 
     @Test fun `la linea de acceso dice lo que importa en cada momento`() {
-        assertEquals("Puertas a las 7:00 p. m. · empieza a las 8:00 p. m.", lineaDeAcceso(FaseDelShow.Pronto, "7:00 p. m.", "8:00 p. m."))
-        assertEquals("Empieza a las 8:00 p. m.", lineaDeAcceso(FaseDelShow.Pronto, null, "8:00 p. m."))
-        assertEquals("Las puertas ya abrieron · empieza a las 8:00 p. m.", lineaDeAcceso(FaseDelShow.PuertasAbiertas, "7:00 p. m.", "8:00 p. m."))
+        assertEquals("Puertas a las 19:00 · empieza a las 20:00", lineaDeAcceso(FaseDelShow.Pronto, "19:00", "20:00"))
+        assertEquals("Empieza a las 20:00", lineaDeAcceso(FaseDelShow.Pronto, null, "20:00"))
+        assertEquals("Las puertas ya abrieron · empieza a las 20:00", lineaDeAcceso(FaseDelShow.PuertasAbiertas, "19:00", "20:00"))
         assertEquals("El evento ya empezó", lineaDeAcceso(FaseDelShow.EnCurso, null, null))
-        assertNull(lineaDeAcceso(FaseDelShow.Lejos, "7:00 p. m.", "8:00 p. m."))
+        assertNull(lineaDeAcceso(FaseDelShow.Lejos, "19:00", "20:00"))
         assertNull(lineaDeAcceso(FaseDelShow.Terminado, null, null))
     }
 
@@ -103,10 +103,10 @@ class DiaDelShowTest {
 
     @Test fun `los textos de los recordatorios dicen cuando y donde`() {
         val e = evento("a", 5 * d)
-        val (t1, c1) = textoDeRecordatorio(Recordatorio(e, TipoDeRecordatorio.UnDiaAntes, 4 * d), "8:00 p. m.")
+        val (t1, c1) = textoDeRecordatorio(Recordatorio(e, TipoDeRecordatorio.UnDiaAntes, 4 * d), "20:00")
         assertEquals("Mañana: Clásico Regio", t1)
-        assertTrue(c1.contains("8:00 p. m.") && c1.contains("Arena Monterrey"))
-        val (t2, c2) = textoDeRecordatorio(Recordatorio(e.copy(recinto = null), TipoDeRecordatorio.DosHorasAntes, 4 * d), "8:00 p. m.")
+        assertTrue(c1.contains("20:00") && c1.contains("Arena Monterrey"))
+        val (t2, c2) = textoDeRecordatorio(Recordatorio(e.copy(recinto = null), TipoDeRecordatorio.DosHorasAntes, 4 * d), "20:00")
         assertEquals("En 2 horas: Clásico Regio", t2)
         assertFalse(c2.contains("null"))
     }

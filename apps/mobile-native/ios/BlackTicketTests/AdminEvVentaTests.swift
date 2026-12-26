@@ -18,7 +18,7 @@ final class AdminEvVentaFasesTests: XCTestCase {
         XCTAssertEqual(AdminEvVentaReglas.tituloDeFase(f), "Preventa Banamex")
         XCTAssertEqual(
             AdminEvVentaReglas.subtituloDeFase(f, zonaId: "America/Mexico_City"),
-            "Preventa · Activa\nlun 1 feb 10:00 a. m. → mar 9 feb 11:59 p. m.")
+            "Preventa · Activa\nlun 1 feb 10:00 → mar 9 feb 23:59")
     }
 
     func testUnaFaseSinEstadoNiFechasSoloDiceSuTipo() {

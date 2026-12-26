@@ -60,7 +60,7 @@ class TaquillaRonda5UiTest {
     @Test
     fun horaDeMilisecondosEsHoraDeMexico() {
         val s = horaDeMs(1_800_000_000_000L)
-        assertTrue("h:mm a. m./p. m.", Regex("^\\d{1,2}:\\d{2} [ap]\\. m\\.$").matches(s))
+        assertTrue("HH:mm", Regex("^\\d{2}:\\d{2}$").matches(s))
     }
 
     @Test

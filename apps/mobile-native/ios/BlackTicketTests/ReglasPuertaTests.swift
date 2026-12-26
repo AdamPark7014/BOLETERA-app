@@ -49,7 +49,7 @@ final class ReglasPuertaTests: XCTestCase {
         XCTAssertEqual(p.subpalabra, "SIN SEÑAL")
         XCTAssertEqual(p.completa, "PASE · SIN SEÑAL")
         let texto = p.explicacion ?? ""
-        XCTAssertTrue(texto.contains("6:42\u{00A0}p.\u{00A0}m."), "Dice la hora de la lista en 12 h: \(texto)")
+        XCTAssertTrue(texto.contains("18:42"), "Dice la hora de la lista en 24 h: \(texto)")
         XCTAssertTrue(texto.contains("si dudas, pide su identificación"), texto)
     }
 
@@ -132,22 +132,22 @@ final class ReglasPuertaTests: XCTestCase {
 
     func testLaHoraEsLaDelDispositivo() {
         let ms = ReglasPuertaAyuda.ms(2026, 12, 13, 18, 42)
-        // Ronda 2 (PU-17/18/22): 12 horas con «a. m.» / «p. m.» unidos por espacios fijos, como el resto de la app.
-        XCTAssertEqual(ReglasPuerta.horaDelDia(ms, zona: zona), "6:42\u{00A0}p.\u{00A0}m.")
+        // En 24 horas con dos cifras, como el resto de la app.
+        XCTAssertEqual(ReglasPuerta.horaDelDia(ms, zona: zona), "18:42")
         let tarde = ReglasPuertaAyuda.ms(2026, 12, 13, 7, 5)
-        XCTAssertEqual(ReglasPuerta.horaDelDia(tarde, zona: zona), "7:05\u{00A0}a.\u{00A0}m.", "Minutos con dos dígitos")
+        XCTAssertEqual(ReglasPuerta.horaDelDia(tarde, zona: zona), "07:05", "Minutos con dos dígitos")
         // La misma marca vista desde UTC es otra hora: la regla usa la zona que se le pasa.
-        XCTAssertEqual(ReglasPuerta.horaDelDia(ms, zona: TimeZone(secondsFromGMT: 0) ?? .current), "12:42\u{00A0}a.\u{00A0}m.")
+        XCTAssertEqual(ReglasPuerta.horaDelDia(ms, zona: TimeZone(secondsFromGMT: 0) ?? .current), "00:42")
     }
 
     func testLaHoraDelHistorialLlevaLaFechaSiFueOtroDia() {
         let ahora = ReglasPuertaAyuda.ms(2026, 12, 13, 20, 0)
         let hoy = ReglasPuertaAyuda.ms(2026, 12, 13, 18, 42)
         let ayer = ReglasPuertaAyuda.ms(2026, 12, 12, 23, 59)
-        XCTAssertEqual(ReglasPuerta.horaDeHistorial(hoy, ahoraMs: ahora, zona: zona), "6:42\u{00A0}p.\u{00A0}m.")
-        XCTAssertEqual(ReglasPuerta.horaDeHistorial(ayer, ahoraMs: ahora, zona: zona), "12 dic · 11:59\u{00A0}p.\u{00A0}m.")
+        XCTAssertEqual(ReglasPuerta.horaDeHistorial(hoy, ahoraMs: ahora, zona: zona), "18:42")
+        XCTAssertEqual(ReglasPuerta.horaDeHistorial(ayer, ahoraMs: ahora, zona: zona), "12 dic · 23:59")
         let enero = ReglasPuertaAyuda.ms(2027, 1, 5, 8, 0)
-        XCTAssertEqual(ReglasPuerta.horaDeHistorial(enero, ahoraMs: ahora, zona: zona), "5 ene · 8:00\u{00A0}a.\u{00A0}m.")
+        XCTAssertEqual(ReglasPuerta.horaDeHistorial(enero, ahoraMs: ahora, zona: zona), "5 ene · 08:00")
     }
 
     // MARK: Renglón del historial

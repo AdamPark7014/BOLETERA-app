@@ -493,11 +493,11 @@ enum HistorialPuertaR8 {
 /// se vuelven frases de la puerta: «Entró a las 8:42 p. m. por Puerta 2», «Salió a las 9:10 p. m. por Puerta 1». Todo es
 /// opcional (un API anterior no lo manda): lo que falta se calla, nunca se inventa una hora ni una puerta.
 enum MovimientosDeBoletoPuerta {
-    /// «a las 8:42 p. m.» (la 1 va en singular: «a la 1:05 p. m.»). La hora sale del formateador común de la app, en la hora de
-    /// la Ciudad de México y en 12 horas con «a. m.» / «p. m.» que no se parten.
+    /// «a las 20:42» (la 1 va en singular: «a la 01:05»). La hora sale del formateador común de la app, en la hora de la Ciudad de
+    /// México y en 24 horas.
     static func aLaHora(_ instante: Date) -> String {
-        let hora: String = PuertaFormatos.unificarHoras(Formato.hora(instante))
-        let articulo: String = hora.hasPrefix("1:") ? "a la" : "a las"
+        let hora: String = Formato.hora(instante)
+        let articulo: String = hora.hasPrefix("01:") ? "a la" : "a las"
         return articulo + " " + hora
     }
 

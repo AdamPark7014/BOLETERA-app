@@ -494,7 +494,7 @@ final class TaquillaRonda2TurnoTests: XCTestCase {
         XCTAssertNil(TaquillaTurno.avisoDeTurnoLargo("2026-12-11T17:22:00.000Z", ahora: ahoraDePrueba), "De hoy y corto: sin aviso")
         // 06:30 UTC = 00:30 de hoy en México, ya con 13 h y media abierto.
         let deHoyYLargo = TaquillaTurno.avisoDeTurnoLargo("2026-12-11T06:30:00.000Z", ahora: ahoraDePrueba)
-        XCTAssertEqual(deHoyYLargo, "Turno desde las " + Formato.hora(iso: "2026-12-11T06:30:00.000Z") + " Lleva más de 12 h abierto: ciérralo en Corte.")
+        XCTAssertEqual(deHoyYLargo, "Turno desde las " + Formato.hora(iso: "2026-12-11T06:30:00.000Z") + ". Lleva más de 12 h abierto: ciérralo en Corte.")
         // De otro día: lleva la fecha completa.
         let deAyer = TaquillaTurno.avisoDeTurnoLargo("2026-12-10T17:22:00.000Z", ahora: ahoraDePrueba) ?? ""
         XCTAssertTrue(deAyer.contains("10 de dic"), deAyer)

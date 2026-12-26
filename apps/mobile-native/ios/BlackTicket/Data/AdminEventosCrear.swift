@@ -179,17 +179,15 @@ enum AdminEvFecha {
         return calendarioUTC.component(.weekday, from: f) - 1
     }
 
-    /// «8:00 p. m.».
-    static func hora12(hora: Int, minuto: Int) -> String {
-        let h12: Int = hora % 12 == 0 ? 12 : hora % 12
-        let sufijo: String = hora < 12 ? "a. m." : "p. m."
-        return String(format: "%d:%02d %@", h12, minuto, sufijo)
+    /// «20:00».
+    static func hora24(hora: Int, minuto: Int) -> String {
+        String(format: "%02d:%02d", hora, minuto)
     }
 
-    /// «sáb 14 mar 2027 · 8:00 p. m.»; vacío si el texto no es una fecha.
+    /// «sáb 14 mar 2027 · 20:00»; vacío si el texto no es una fecha.
     static func etiqueta(_ texto: String?) -> String {
         guard let m = partes(texto) else { return "" }
-        return "\(dias[diaDeLaSemana(m)]) \(m.dia) \(meses[m.mes - 1]) \(m.anio) · \(hora12(hora: m.hora, minuto: m.minuto))"
+        return "\(dias[diaDeLaSemana(m)]) \(m.dia) \(meses[m.mes - 1]) \(m.anio) · \(hora24(hora: m.hora, minuto: m.minuto))"
     }
 
     /// «sáb 14 mar»: el día sin año ni hora.
@@ -198,10 +196,10 @@ enum AdminEvFecha {
         return "\(dias[diaDeLaSemana(m)]) \(m.dia) \(meses[m.mes - 1])"
     }
 
-    /// «8:00 p. m.».
+    /// «20:00».
     static func etiquetaDeLaHora(_ texto: String?) -> String {
         guard let m = partes(texto) else { return "" }
-        return hora12(hora: m.hora, minuto: m.minuto)
+        return hora24(hora: m.hora, minuto: m.minuto)
     }
 
     /// Mueve el momento `minutos` (negativos hacia atrás); `nil` si el texto no es una fecha.

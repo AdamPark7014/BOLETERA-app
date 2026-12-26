@@ -360,11 +360,9 @@ enum AdminSerieLogica {
         return h
     }
 
-    /// «12 a. m.», «1 a. m.», «12 p. m.»…
+    /// «00:00», «01:00», «13:00»…
     static func etiquetaHora(_ hora: Int) -> String {
-        let h12 = hora % 12 == 0 ? 12 : hora % 12
-        let sufijo = hora < 12 ? "a. m." : "p. m."
-        return "\(h12) \(sufijo)"
+        String(format: "%02d:00", hora)
     }
 
     private static func calendarioMexico() -> Calendar {

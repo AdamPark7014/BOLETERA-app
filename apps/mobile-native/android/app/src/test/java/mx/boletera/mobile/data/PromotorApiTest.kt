@@ -165,7 +165,7 @@ class PromotorApiTest {
     @Test
     fun fechasEnHoraDeMexico() {
         // 20-dic-2026 02:00 UTC = 19-dic 20:00 en México (sábado).
-        assertEquals("sáb 19 dic · 8:00 p. m.", FormatoEquipo.fechaEvento("2026-12-20T02:00:00.000Z"))
+        assertEquals("sáb 19 dic · 20:00", FormatoEquipo.fechaEvento("2026-12-20T02:00:00.000Z"))
         assertEquals("", FormatoEquipo.fechaEvento(null))
         assertEquals("", FormatoEquipo.fechaEvento("no es fecha"))
         assertEquals("19" to "DIC", FormatoEquipo.diaYMes("2026-12-20T02:00:00.000Z"))
@@ -270,7 +270,7 @@ class PromotorApiTest {
         assertEquals("2026-12-12T06:00:00.000Z", FormatoEquipo.inicioDelDiaMx(tarde))
         assertEquals(21, FormatoEquipo.horaDelDiaMx(tarde))
         assertFalse(FormatoEquipo.horaMx(ahora).isBlank())
-        assertEquals("2:32 p. m.", FormatoEquipo.horaMx(ahora))
+        assertEquals("14:32", FormatoEquipo.horaMx(ahora))
     }
 }
 

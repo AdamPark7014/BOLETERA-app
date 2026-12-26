@@ -57,14 +57,13 @@ final class PromR7CifrasDelPerfilTests: XCTestCase {
 
 final class PromR7HoraDelEventoTests: XCTestCase {
 
-    /// El selector del promotor decía «5:52 p.m.» y la puerta «5:52 p. m.» (PU3-07): ahora los dos escriben «p. m.».
+    /// El selector del promotor y la puerta escriben la misma hora: «17:52».
     func testLaHoraDelEventoSeEscribeComoEnLaPuerta() {
         let ahora: Date = Date(timeIntervalSince1970: 1_797_000_000)
         let evento = PromotorEvento(id: "e1", titulo: "Concierto", estado: "SCHEDULED", empieza: "2026-12-30T23:52:00.000Z")
         let texto: String = PromotorSelectorTexto.cuando(evento, ahora: ahora)
-        XCTAssertFalse(texto.contains("p.m."), texto)
-        XCTAssertFalse(texto.contains("PM"), texto)
-        XCTAssertTrue(texto.contains("p.\u{00A0}m."), texto)
+        XCTAssertTrue(texto.contains("17:52"), texto)
+        XCTAssertFalse(texto.contains("m."), texto)
     }
 }
 

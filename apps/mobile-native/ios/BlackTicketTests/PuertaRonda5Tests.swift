@@ -224,20 +224,20 @@ final class PuertaRonda5Tests: XCTestCase {
         }
     }
 
-    func testUnificarHorasEscribeSiempreP_M_Igual() {
-        let esperado = "9:41\u{00A0}p.\u{00A0}m."
+    func testUnificarHorasEscribeSiempreEn24Horas() {
+        let esperado = "21:41"
         XCTAssertEqual(PuertaFormatos.unificarHoras("9:41 p.m."), esperado)
         XCTAssertEqual(PuertaFormatos.unificarHoras("9:41 p. m."), esperado)
         XCTAssertEqual(PuertaFormatos.unificarHoras("9:41 pm"), esperado)
         XCTAssertEqual(PuertaFormatos.unificarHoras("9:41 PM"), esperado)
         XCTAssertEqual(PuertaFormatos.unificarHoras("9:41PM"), esperado)
-        XCTAssertEqual(PuertaFormatos.unificarHoras("10:05 a.m."), "10:05\u{00A0}a.\u{00A0}m.")
+        XCTAssertEqual(PuertaFormatos.unificarHoras("10:05 a.m."), "10:05")
     }
 
     func testUnificarHorasDejaElRestoDelTextoIgual() {
         XCTAssertEqual(
             PuertaFormatos.unificarHoras("Entró a las 11:20 p.m. por la Puerta 2"),
-            "Entró a las 11:20\u{00A0}p.\u{00A0}m. por la Puerta 2"
+            "Entró a las 23:20 por la Puerta 2"
         )
         XCTAssertEqual(PuertaFormatos.unificarHoras("Sin hora aquí"), "Sin hora aquí")
         XCTAssertEqual(PuertaFormatos.unificarHoras(""), "")
@@ -247,7 +247,7 @@ final class PuertaRonda5Tests: XCTestCase {
 
     func testUnificarHorasEscribeVariasHorasYEsIdempotente() {
         let una = PuertaFormatos.unificarHoras("De 8:00 a.m. a 11:30 p.m.")
-        XCTAssertEqual(una, "De 8:00\u{00A0}a.\u{00A0}m. a 11:30\u{00A0}p.\u{00A0}m.")
+        XCTAssertEqual(una, "De 08:00 a 23:30")
         XCTAssertEqual(PuertaFormatos.unificarHoras(una), una)
     }
 

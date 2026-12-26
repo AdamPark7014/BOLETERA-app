@@ -1,26 +1,18 @@
 import XCTest
 @testable import BlackTicket
 
-// PU3-07 (ronda 6 del capataz): la misma hora se escribe igual en todas las pantallas.
+// La misma hora se escribe igual en todas las pantallas: 24 horas con dos cifras, sin segundos.
 final class FormatoR7HoraTests: XCTestCase {
 
-    func testLaHoraDeLaTardeDiceP_M_ConEspacio() {
-        // 21:41 UTC = 3:41 de la tarde en la Ciudad de México.
-        let texto = Formato.hora(iso: "2026-12-13T21:41:00.000Z")
-        XCTAssertTrue(texto.contains("p. m."), texto)
-        XCTAssertFalse(texto.contains("p.m."), texto)
-    }
-
-    func testLaHoraDeLaMananaDiceA_M_ConEspacio() {
-        // 15:30 UTC = 9:30 de la mañana en la Ciudad de México.
-        let texto = Formato.hora(iso: "2026-12-13T15:30:00.000Z")
-        XCTAssertTrue(texto.contains("a. m."), texto)
-        XCTAssertFalse(texto.contains("a.m."), texto)
+    func testLaTardeYLaMananaVanEn24Horas() {
+        // 21:41 UTC = 15:41 en la Ciudad de México; 15:30 UTC = 9:30; 06:05 UTC = 0:05.
+        XCTAssertEqual(Formato.hora(iso: "2026-12-13T21:41:00.000Z"), "15:41")
+        XCTAssertEqual(Formato.hora(iso: "2026-12-13T15:30:00.000Z"), "09:30")
+        XCTAssertEqual(Formato.hora(iso: "2026-12-13T06:05:00.000Z"), "00:05")
     }
 
     func testLaFechaConHoraUsaElMismoFormato() {
         let texto = Formato.fechaHora("2026-12-13T21:41:00.000Z")
-        XCTAssertTrue(texto.contains("p. m."), texto)
-        XCTAssertFalse(texto.contains("p.m."), texto)
+        XCTAssertTrue(texto.hasSuffix(" · 15:41"), texto)
     }
 }

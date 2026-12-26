@@ -166,6 +166,7 @@ final class V4HoraTests: XCTestCase {
     func testSoloSeReescribeLaHoraYElRestoQuedaIgual() {
         XCTAssertEqual(V4Hora.a24("sáb 27 feb · 9:00 p. m. · Arena Ciudad"), "sáb 27 feb · 21:00 · Arena Ciudad")
         XCTAssertEqual(V4Hora.a24("a las 9:41 p. m. (hace 2 h)."), "a las 21:41 (hace 2 h).")
+        XCTAssertEqual(V4Hora.a24("de las 4:45 p. m. No se pudo."), "de las 16:45. No se pudo.")
         XCTAssertEqual(V4Hora.a24("Entró a las 9:41 p. m. y a las 10:02 p. m."), "Entró a las 21:41 y a las 22:02")
     }
 

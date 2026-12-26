@@ -37,7 +37,7 @@ class ZonaDelEventoTest {
     fun cancunDiceLaHoraDeCancunYEtiqueta() {
         // 20:30 en Cancún (UTC-5) = 02:30 del día siguiente en Madrid.
         val inicio = ms("2026-12-21T01:30:00Z")
-        assertEquals("8:30 p. m.", Hora12.formato(inicio, ZonaDelEvento.zona("America/Cancun")))
+        assertEquals("20:30", Hora12.formato(inicio, ZonaDelEvento.zona("America/Cancun")))
         assertEquals("hora de Cancún", ZonaDelEvento.etiqueta("America/Cancun", inicio))
         assertFalse(ZonaDelEvento.esComoCdmx("America/Cancun", inicio))
     }
@@ -45,24 +45,24 @@ class ZonaDelEventoTest {
     @Test
     fun tijuanaDiceLaHoraDeTijuanaYEtiqueta() {
         val inicio = ms("2026-12-21T04:30:00Z")
-        assertEquals("8:30 p. m.", Hora12.formato(inicio, ZonaDelEvento.zona("America/Tijuana")))
+        assertEquals("20:30", Hora12.formato(inicio, ZonaDelEvento.zona("America/Tijuana")))
         assertEquals("hora de Tijuana", ZonaDelEvento.etiqueta("America/Tijuana", inicio))
         // En verano Tijuana adelanta una hora y sigue sin ser Ciudad de México.
         val verano = ms("2026-07-19T03:30:00Z")
-        assertEquals("8:30 p. m.", Hora12.formato(verano, ZonaDelEvento.zona("America/Tijuana")))
+        assertEquals("20:30", Hora12.formato(verano, ZonaDelEvento.zona("America/Tijuana")))
         assertEquals("hora de Tijuana", ZonaDelEvento.etiqueta("America/Tijuana", verano))
     }
 
     @Test
     fun ciudadDeMexicoNoLlevaEtiquetaAunqueElTelefonoEsteEnMadrid() {
         val inicio = ms("2026-12-21T02:30:00Z")
-        assertEquals("8:30 p. m.", Hora12.formato(inicio, ZonaDelEvento.zona("America/Mexico_City")))
+        assertEquals("20:30", Hora12.formato(inicio, ZonaDelEvento.zona("America/Mexico_City")))
         assertNull(ZonaDelEvento.etiqueta("America/Mexico_City", inicio))
         // Sin zona (evento viejo) o con una que no existe: Ciudad de México, sin etiqueta.
         assertNull(ZonaDelEvento.etiqueta(null, inicio))
         assertNull(ZonaDelEvento.etiqueta("", inicio))
         assertNull(ZonaDelEvento.etiqueta("Marte/Olympus", inicio))
-        assertEquals("8:30 p. m.", Hora12.formato(inicio, ZonaDelEvento.zona("Marte/Olympus")))
+        assertEquals("20:30", Hora12.formato(inicio, ZonaDelEvento.zona("Marte/Olympus")))
     }
 
     @Test
@@ -87,10 +87,10 @@ class ZonaDelEventoTest {
     @Test
     fun laCarteleraDiceElDiaYLaHoraDelRecintoYLaZonaSoloSiDifiere() {
         val cancun = "2026-12-21T01:30:00Z" // 20:30 del domingo 20 en Cancún
-        assertEquals("Dom 20 dic · 8:30 p. m. · hora de Cancún", diaYHora(cancun, "America/Cancun"))
+        assertEquals("Dom 20 dic · 20:30 · hora de Cancún", diaYHora(cancun, "America/Cancun"))
         // Ciudad de México (o sin zona): 19:30 y sin etiqueta.
-        assertEquals("Dom 20 dic · 7:30 p. m.", diaYHora(cancun, "America/Mexico_City"))
-        assertEquals("Dom 20 dic · 7:30 p. m.", diaYHora(cancun))
+        assertEquals("Dom 20 dic · 19:30", diaYHora(cancun, "America/Mexico_City"))
+        assertEquals("Dom 20 dic · 19:30", diaYHora(cancun))
         assertEquals("", diaYHora(null, "America/Cancun"))
     }
 
@@ -120,10 +120,10 @@ class ZonaDelEventoTest {
 
     @Test
     fun elRecordatorioDiceLaHoraDelRecintoYNoLaDelTelefono() {
-        assertEquals("8:30 p. m. (hora de Cancún)", horaDelAviso(ms("2026-12-21T01:30:00Z"), "America/Cancun"))
-        assertEquals("11:30 p. m. (hora de Tijuana)", horaDelAviso(ms("2026-12-21T07:30:00Z"), "America/Tijuana"))
-        assertEquals("8:30 p. m.", horaDelAviso(ms("2026-12-21T02:30:00Z"), "America/Mexico_City"))
-        assertEquals("8:30 p. m.", horaDelAviso(ms("2026-12-21T02:30:00Z"), null))
+        assertEquals("20:30 (hora de Cancún)", horaDelAviso(ms("2026-12-21T01:30:00Z"), "America/Cancun"))
+        assertEquals("23:30 (hora de Tijuana)", horaDelAviso(ms("2026-12-21T07:30:00Z"), "America/Tijuana"))
+        assertEquals("20:30", horaDelAviso(ms("2026-12-21T02:30:00Z"), "America/Mexico_City"))
+        assertEquals("20:30", horaDelAviso(ms("2026-12-21T02:30:00Z"), null))
         // La zona viaja con el evento guardado en el teléfono (reprogramar al reiniciar sin abrir la app).
         val guardados = eventosDeJson(eventosAJson(listOf(EventoRecordable("e1", "Concierto", 5L, "Foro", "America/Cancun"), EventoRecordable("e2", "Gala", 6L, null))))
         assertEquals("America/Cancun", guardados[0].zona)

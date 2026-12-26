@@ -25,10 +25,10 @@ final class AdminEvFechaTests: XCTestCase {
     }
 
     func testLasEtiquetasDicenDiaMesYHora() {
-        XCTAssertEqual(AdminEvFecha.etiqueta("2027-03-14T20:00"), "dom 14 mar 2027 · 8:00 p. m.")
+        XCTAssertEqual(AdminEvFecha.etiqueta("2027-03-14T20:00"), "dom 14 mar 2027 · 20:00")
         XCTAssertEqual(AdminEvFecha.etiquetaDelDia("2027-03-14T20:00"), "dom 14 mar")
-        XCTAssertEqual(AdminEvFecha.etiquetaDeLaHora("2027-03-14T00:05"), "12:05 a. m.")
-        XCTAssertEqual(AdminEvFecha.etiquetaDeLaHora("2027-03-14T12:00"), "12:00 p. m.")
+        XCTAssertEqual(AdminEvFecha.etiquetaDeLaHora("2027-03-14T00:05"), "00:05")
+        XCTAssertEqual(AdminEvFecha.etiquetaDeLaHora("2027-03-14T12:00"), "12:00")
         XCTAssertEqual(AdminEvFecha.etiqueta("basura"), "")
     }
 

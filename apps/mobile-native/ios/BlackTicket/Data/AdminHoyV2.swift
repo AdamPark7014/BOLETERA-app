@@ -422,11 +422,10 @@ enum AdminHoyCalculo {
         puntos.first { (p: AdminPuntoAcumulado) -> Bool in p.hora == hora }?.valor
     }
 
-    /// Hora de una casilla, a la mexicana: «12 a. m.», «8 p. m.».
+    /// Hora de una casilla, en 24 horas: «00:00», «20:00».
     static func horaTexto(_ hora: Int) -> String {
         let h: Int = min(max(hora, 0), 23)
-        let doce: Int = h % 12 == 0 ? 12 : h % 12
-        return "\(doce) " + (h < 12 ? "a. m." : "p. m.")
+        return String(format: "%02d:00", h)
     }
 
     /// Dinero de un agregado: sin centavos («$12,400»). Los centavos van solo en el detalle de una orden.

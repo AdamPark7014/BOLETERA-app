@@ -40,26 +40,9 @@ enum PuertaFormatos {
 
     // MARK: Hora
 
-    private static let patronDeHora = "(\\d{1,2}:\\d{2})\\s*([AaPp])\\.?\\s*[Mm]\\.?(?![A-Za-zÁÉÍÓÚáéíóúÑñ])"
-
-    /// Escribe toda hora de 12 h como «9:41 p. m.» (con espacios que no se parten): el servidor manda «p.m.», «pm» o
-    /// «PM» y la app «p. m.»; en el mismo veredicto no pueden verse dos formatos.
+    /// Toda hora de 12 h que mande el servidor («9:41 p.m.», «9:41 PM») se escribe como la de la app: «21:41».
     static func unificarHoras(_ texto: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: patronDeHora, options: []) else { return texto }
-        let origen = texto as NSString
-        var resultado = ""
-        var cursor = 0
-        let coincidencias = regex.matches(in: texto, options: [], range: NSRange(location: 0, length: origen.length))
-        for coincidencia in coincidencias {
-            let antes = NSRange(location: cursor, length: coincidencia.range.location - cursor)
-            resultado += origen.substring(with: antes)
-            let hora = origen.substring(with: coincidencia.range(at: 1))
-            let letra = origen.substring(with: coincidencia.range(at: 2)).lowercased()
-            resultado += hora + ReglasPuerta.espacioFijo + letra + ".\u{00A0}m."
-            cursor = coincidencia.range.location + coincidencia.range.length
-        }
-        resultado += origen.substring(from: cursor)
-        return resultado
+        V4Hora.a24(texto)
     }
 
     // MARK: Correo (PU3-10)

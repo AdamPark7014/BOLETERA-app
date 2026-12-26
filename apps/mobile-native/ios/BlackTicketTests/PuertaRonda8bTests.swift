@@ -11,7 +11,7 @@ private enum PuertaR8bAyuda {
         try JSONDecoder().decode(PuertaBoletoBuscado.self, from: Data(json.utf8))
     }
 
-    /// Una hora de 12 h escrita como la escribe la app (con «p. m.» que no se parte).
+    /// Una hora de 12 h escrita como la escribe la app (en 24 h).
     static func hora(_ texto: String) -> String { PuertaFormatos.unificarHoras(texto) }
 
     /// Lo que manda el API nuevo para un boleto que entró por la Puerta 2 a las 8:42 p. m. (02:42 UTC) y salió por la Puerta 1
@@ -166,11 +166,11 @@ final class PuertaR8bMovimientosTests: XCTestCase {
         )
     }
 
-    func testLaUnaVaEnSingular() {
-        // 19:05 UTC = 1:05 de la tarde en la Ciudad de México.
-        let instante: Date = Formato.fecha("2026-12-19T19:05:00.000Z") ?? Date(timeIntervalSince1970: 0)
+    func testLaUnaDeLaMadrugadaVaEnSingular() {
+        // 07:05 UTC = 1:05 de la madrugada en la Ciudad de México.
+        let instante: Date = Formato.fecha("2026-12-19T07:05:00.000Z") ?? Date(timeIntervalSince1970: 0)
         let texto: String = MovimientosDeBoletoPuerta.frase(verbo: "Entró", cuando: instante, puerta: "Puerta 3")
-        XCTAssertEqual(texto, "Entró a la " + PuertaR8bAyuda.hora("1:05 p. m.") + " por Puerta 3")
+        XCTAssertEqual(texto, "Entró a la " + PuertaR8bAyuda.hora("1:05 a. m.") + " por Puerta 3")
     }
 
     func testLasOnceYLasDoceVanEnPlural() {
@@ -184,8 +184,7 @@ final class PuertaR8bMovimientosTests: XCTestCase {
     func testLaHoraNuncaSeParteEnDosRenglones() throws {
         let b: PuertaBoletoBuscado = try PuertaR8bAyuda.boleto(PuertaR8bAyuda.entroYSalio)
         for renglon in MovimientosDeBoletoPuerta.renglones(de: b) {
-            XCTAssertTrue(renglon.contains("\u{00A0}p.\u{00A0}m."), "«p. m.» con espacios que no se parten: \(renglon)")
-            XCTAssertFalse(renglon.contains("p.m."), renglon)
+            XCTAssertFalse(renglon.contains("m."), "La hora va en 24 h, sin «p. m.»: \(renglon)")
         }
     }
 
@@ -393,7 +392,7 @@ final class PuertaR8bHistorialApiladoTests: XCTestCase {
         let lineas: [HistorialPuertaR8.LineaApilada] = HistorialPuertaR8.lineasApiladas(
             titulo: "PASE", principal: "Ana", apoyo: nil, modo: nil, hora: "9:17 p.m."
         )
-        XCTAssertEqual(lineas.last?.texto, "9:17\u{00A0}p.\u{00A0}m.")
+        XCTAssertEqual(lineas.last?.texto, "21:17")
     }
 }
 

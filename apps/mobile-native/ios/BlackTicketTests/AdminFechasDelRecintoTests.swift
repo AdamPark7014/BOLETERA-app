@@ -75,10 +75,10 @@ final class AdminFechasDelRecintoTests: XCTestCase {
         // 03:00 UTC del 2 de julio: 8:00 p. m. del 1 en Tijuana (UTC−7) y 9:00 p. m. en la Ciudad de México.
         let iso = "2027-07-02T03:00:00.000Z"
         let enTijuana = limpio(Formato.fechaHora(iso, zona: zona(tijuana)))
-        XCTAssertTrue(enTijuana.contains("8:00 p. m."), enTijuana)
+        XCTAssertTrue(enTijuana.contains("20:00"), enTijuana)
         XCTAssertTrue(enTijuana.contains("1 de jul"), enTijuana)
         let enMexico = limpio(Formato.fechaHora(iso))
-        XCTAssertTrue(enMexico.contains("9:00 p. m."), enMexico)
+        XCTAssertTrue(enMexico.contains("21:00"), enMexico)
         XCTAssertEqual(limpio(Formato.fechaHora(iso, zona: zona(mexico))), enMexico)
     }
 
@@ -86,20 +86,20 @@ final class AdminFechasDelRecintoTests: XCTestCase {
         // 01:00 UTC del 2 de julio: 8:00 p. m. del 1 en Cancún (UTC−5) y 7:00 p. m. en la Ciudad de México.
         let iso = "2027-07-02T01:00:00.000Z"
         let enCancun = limpio(Formato.fechaHora(iso, zona: zona(cancun)))
-        XCTAssertTrue(enCancun.contains("8:00 p. m."), enCancun)
+        XCTAssertTrue(enCancun.contains("20:00"), enCancun)
         XCTAssertTrue(enCancun.contains("1 de jul"), enCancun)
-        XCTAssertTrue(limpio(Formato.fechaHora(iso)).contains("7:00 p. m."))
+        XCTAssertTrue(limpio(Formato.fechaHora(iso)).contains("19:00"))
     }
 
     func testLasPiezasLlevanLaNotaDeZonaSoloFueraDeMexico() {
         let iso = "2027-07-02T03:00:00.000Z"
         let tj: [String] = AdminLineaDeDatosLogica.piezasDeFechaYHora(iso, zonaId: tijuana)
         XCTAssertEqual(tj.count, 3)
-        XCTAssertTrue(limpio(tj[1]).contains("8:00 p. m."), tj[1])
+        XCTAssertTrue(limpio(tj[1]).contains("20:00"), tj[1])
         XCTAssertEqual(tj.last, "Hora de Tijuana")
         let mx: [String] = AdminLineaDeDatosLogica.piezasDeFechaYHora(iso, zonaId: mexico)
         XCTAssertEqual(mx.count, 2)
-        XCTAssertTrue(limpio(mx[1]).contains("9:00 p. m."), mx[1])
+        XCTAssertTrue(limpio(mx[1]).contains("21:00"), mx[1])
         // Sin fecha no hay piezas inventadas con la nota sola.
         XCTAssertEqual(AdminEvFecha.piezasDeFechaYHora(nil, zonaId: cancun), [])
     }
