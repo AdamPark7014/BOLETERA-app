@@ -405,6 +405,21 @@ test('un «+» antes de que lleguen las funciones aparta los dos lugares', async
   await expect.poll(async () => (await plano(request)).holds.length, { timeout: 20_000 }).toBe(2);
 });
 
+test('el primer «+» cuenta aunque llegue en el primer medio segundo de la página', async ({
+  page,
+  request,
+}) => {
+  await entrar(page, cuenta('caja'));
+  // Reloj de la página detenido en 100 ms: el antirrebote de la hoja de cobro no debe tragarse un toque si la hoja
+  // nunca se abrió (antes se perdía todo toque durante los primeros 450 ms y fallaba a ratos en la CI).
+  await page.addInitScript(() => {
+    performance.now = () => 100;
+  });
+  await page.goto(`${TAQUILLA_URL}/venta?eventId=${eventId}`);
+  await page.getByRole('button', { name: 'Un boleto más' }).tap();
+  await expect.poll(async () => (await plano(request)).holds.length, { timeout: 20_000 }).toBe(2);
+});
+
 test('un «+» y un «−» seguidos mientras se aparta no dejan la venta sin lugares', async ({
   page,
   request,

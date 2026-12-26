@@ -170,7 +170,9 @@ function CobroAbierto(p: CobroProps) {
   // Teléfono (24-12): «Cobrar» de la barra abre el cobro como hoja inferior sobre el plano, con forma de pago,
   // Recibe, Cambio y el botón final; antes bajaba la página y se perdía el plano. En pantallas mayores no hay barra.
   const [hoja, setHoja] = useState(false);
-  const hojaDesdeRef = useRef(0);
+  // Sin hoja abierta no hay rebote que frenar. Con 0, `performance.now()` (cuenta desde que carga la página) dejaba
+  // caer en silencio todo toque del panel durante los primeros 450 ms: el primer «+» no hacía nada (táctil sin-red).
+  const hojaDesdeRef = useRef(Number.NEGATIVE_INFINITY);
   const irAlPanel = () => {
     if (window.matchMedia(HOJA_MEDIA).matches) {
       hojaDesdeRef.current = performance.now();
