@@ -48,7 +48,7 @@ export class OrganizationService {
 
   /**
    * La ficha para quien solo la consulta (gerente de recinto): lo que enseña la pantalla Organización. Sin ajustes
-   * internos ni cuentas de pasarelas; de la cuenta de depósito, solo los últimos cuatro.
+   * internos, cuenta del banco ni cuentas de pasarelas.
    */
   async getOrganizationCard(orgId: string) {
     const org = await this.prisma.organization.findUnique({
@@ -75,19 +75,12 @@ export class OrganizationService {
         verified: true,
         kycStatus: true,
         amlStatus: true,
-        bankAccountName: true,
-        bankCode: true,
-        bankAccountNumber: true,
         tenantTheme: true,
         _count: { select: { events: true, venues: true, users: true, orders: true } },
       },
     });
     if (!org) throw new NotFoundException('Organization not found');
-    const cuenta = org.bankAccountNumber?.trim();
-    return {
-      ...org,
-      bankAccountNumber: cuenta ? `····${cuenta.length > 4 ? cuenta.slice(-4) : ''}` : null,
-    };
+    return org;
   }
 
   /** Lo que Finanzas consulta en Comisiones: sin cuenta bancaria, ajustes ni datos de contacto. */

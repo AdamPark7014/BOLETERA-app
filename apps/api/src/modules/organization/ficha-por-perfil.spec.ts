@@ -1,7 +1,7 @@
 import { OrganizationController } from './organization.controller';
 import { OrganizationService } from './organization.service';
 
-/** Quién recibe qué de `GET organization/:orgId`: los ajustes internos y la cuenta completa, solo administración. */
+/** Quién recibe qué de `GET organization/:orgId`: los ajustes internos y la cuenta del banco, solo administración. */
 describe('GET organization/:orgId · la ficha según el perfil', () => {
   const fila: Record<string, unknown> = {
     id: 'org-1',
@@ -27,29 +27,24 @@ describe('GET organization/:orgId · la ficha según el perfil', () => {
     new OrganizationController(
       new OrganizationService({ organization: { findUnique } } as never, {} as never)
     ).get({ user: { role } }, 'org-1') as Promise<Record<string, unknown>>;
-  const INTERNOS = ['settings', 'bankRoutingNumber', 'paypalEmail', 'stripeAccountId'];
+  const INTERNOS = [
+    'settings',
+    'bankAccountName',
+    'bankCode',
+    'bankRoutingNumber',
+    'bankAccountNumber',
+    'paypalEmail',
+    'stripeAccountId',
+  ];
 
-  it('el gerente ve la ficha, sin ajustes internos, y de la cuenta solo los últimos cuatro', async () => {
+  it('el gerente ve la ficha, sin ajustes internos ni la cuenta del banco', async () => {
     const ficha = await pide('VENUE_MANAGER');
-    expect(ficha).toMatchObject({ name: 'Arena', taxId: 'XAXX010101000', bankCode: 'BANORTE' });
-    expect(ficha.bankAccountNumber).toBe('····1234');
+    expect(ficha).toMatchObject({ name: 'Arena', taxId: 'XAXX010101000' });
     for (const campo of [...INTERNOS, 'commissionRate', 'resaleCommission'])
       expect(ficha).not.toHaveProperty(campo);
   });
 
-  it('sin cuenta guardada no inventa una', async () => {
-    findUnique.mockResolvedValueOnce({ ...fila, bankAccountNumber: null });
-    expect((await pide('VENUE_MANAGER')).bankAccountNumber).toBeNull();
-  });
-
-  it('una cuenta muy corta no se enseña entera', async () => {
-    findUnique.mockResolvedValueOnce({ ...fila, bankAccountNumber: '1234' });
-    expect((await pide('VENUE_MANAGER')).bankAccountNumber).toBe('····');
-  });
-
-  it('Finanzas no recibe datos del banco ni ajustes; cualquier otro perfil, la ficha recortada', async () => {
-    const finanzas = await pide('FINANCE');
-    expect(Object.keys(finanzas).filter((k) => k.startsWith('bank'))).toEqual([]);
+  it('Finanzas y cualquier otro perfil tampoco los reciben', async () => {
     for (const rol of ['FINANCE', 'PROMOTER', 'ROL_NUEVO'])
       for (const campo of INTERNOS) expect(await pide(rol)).not.toHaveProperty(campo);
   });
