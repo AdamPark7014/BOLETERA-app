@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Request, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
@@ -14,10 +14,14 @@ import { BillingService } from './billing.service';
 export class BillingController {
   constructor(private billing: BillingService) {}
 
+  /** Finanzas consulta, no configura ni timbra: sabe si hay llave del PAC, pero no la recibe. */
   @Get(':orgId/fiscal-profile')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN', 'FINANCE')
   @ApiOperation({ summary: 'Get organization fiscal profile (CFDI)' })
-  getProfile(@Param('orgId') orgId: string) {
-    return this.billing.getFiscalProfile(orgId);
+  async getProfile(@Param('orgId') orgId: string, @Request() req: { user: { role?: string } }) {
+    const profile = await this.billing.getFiscalProfile(orgId);
+    if (!profile || req.user.role !== 'FINANCE') return profile;
+    return { ...profile, pacApiKey: profile.pacApiKey ? '••••' : null };
   }
 
   @Post(':orgId/fiscal-profile')
@@ -55,6 +59,7 @@ export class BillingController {
   }
 
   @Get(':orgId/cfdi')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN', 'FINANCE')
   @ApiOperation({ summary: 'List CFDI invoices for organization' })
   list(@Param('orgId') orgId: string) {
     return this.billing.listInvoices(orgId);

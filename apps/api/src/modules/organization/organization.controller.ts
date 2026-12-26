@@ -32,8 +32,9 @@ export class OrganizationController {
   }
 
   @Get(':orgId')
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER')
-  get(@Param('orgId') orgId: string) {
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'VENUE_MANAGER', 'FINANCE')
+  get(@Request() req: { user: RoleActor }, @Param('orgId') orgId: string) {
+    if (req.user.role === 'FINANCE') return this.orgService.getOrganizationMoney(orgId);
     return this.orgService.getOrganization(orgId);
   }
 

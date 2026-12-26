@@ -23,6 +23,8 @@ const TEAM_ROLES: UserRole[] = [
   UserRole.ADMIN,
   UserRole.TAQUILLA,
   UserRole.SCANNER,
+  // Solo la da de alta un administrador (`team-role`).
+  UserRole.FINANCE,
 ];
 
 @Injectable()
@@ -38,6 +40,23 @@ export class OrganizationService {
       include: {
         tenantTheme: true,
         _count: { select: { events: true, venues: true, users: true, orders: true } },
+      },
+    });
+    if (!org) throw new NotFoundException('Organization not found');
+    return org;
+  }
+
+  /** Lo que Finanzas consulta en Comisiones: sin cuenta bancaria, ajustes ni datos de contacto. */
+  async getOrganizationMoney(orgId: string) {
+    const org = await this.prisma.organization.findUnique({
+      where: { id: orgId },
+      select: {
+        id: true,
+        name: true,
+        commissionRate: true,
+        resaleCommission: true,
+        allowResale: true,
+        feesInclusive: true,
       },
     });
     if (!org) throw new NotFoundException('Organization not found');

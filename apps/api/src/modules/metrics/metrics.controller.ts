@@ -212,7 +212,9 @@ export class MetricsController {
     });
   }
 
+  /** Mercadotecnia y gerente de recinto no ven liquidaciones; Auditoría y Finanzas, solo lectura. */
   @Get('settlements')
+  @Roles('PROMOTER', 'ADMIN', 'SUPER_ADMIN', 'FINANCE', 'AUDITOR')
   @ApiOperation({ summary: 'Settlement and payout metrics' })
   settlements(@Request() req: ScopedRequest, @Query() query: MetricsQuery) {
     return this.metrics.settlements({

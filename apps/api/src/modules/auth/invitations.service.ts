@@ -30,11 +30,13 @@ export const DEFAULT_INVITATION_TTL_DAYS = 7;
  * SUPER_ADMIN es transversal a toda la plataforma: no es un rol de
  * organización y no se concede por invitación, se aprovisiona fuera de banda.
  * CUSTOMER no tiene sentido como invitación (es el estado por defecto).
+ * ARTIST no se invita porque todavía no tiene nada que abrir; las cuentas y el rol siguen. FINANCE solo la concede un
+ * administrador (`organization/team-role`).
  */
-const INVITABLE_ROLES: UserRole[] = [
+export const INVITABLE_ROLES: UserRole[] = [
   UserRole.SCANNER,
   UserRole.TAQUILLA,
-  UserRole.ARTIST,
+  UserRole.FINANCE,
   UserRole.VENUE_MANAGER,
   UserRole.PROMOTER,
   UserRole.ADMIN,

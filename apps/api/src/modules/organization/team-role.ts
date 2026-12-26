@@ -53,10 +53,11 @@ export type RoleActor = {
   organizationId?: string | null;
 };
 
-/** ¿Puede `actorRole` conceder `role`? Solo SUPER_ADMIN concede SUPER_ADMIN. */
+/** ¿Puede `actorRole` conceder `role`? Solo SUPER_ADMIN concede SUPER_ADMIN; Finanzas mueve dinero: solo administración. */
 export function canGrantRole(actorRole: string | null | undefined, role: UserRole): boolean {
   if (actorRole === UserRole.SUPER_ADMIN) return true;
   if (role === UserRole.SUPER_ADMIN) return false;
+  if (role === UserRole.FINANCE) return actorRole === UserRole.ADMIN;
   return roleRank(role) <= roleRank(actorRole);
 }
 

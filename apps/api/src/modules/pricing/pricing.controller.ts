@@ -169,7 +169,7 @@ export class PricingController {
   /** Tasas de la organización. Vacío, las del entorno. No cambia la fórmula. */
   @Get('rates')
   @UseGuards(JwtAuthGuard, RolesGuard, OrgAccessGuard)
-  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE')
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Tasas efectivas de cargo e IVA' })
   readRates(@Request() req: ScopedRequest) {

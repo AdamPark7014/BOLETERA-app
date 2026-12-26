@@ -36,7 +36,7 @@ function actorOf(req: ScopedRequest) {
 
 /**
  * Conceptos de cobro (docs/CONCEPTOS-DE-COBRO.md). Escriben ADMIN y SUPER_ADMIN (regla de Adam para precios,
- * 13-11-2026); promotor y gerente de recinto consultan.
+ * 13-11-2026); promotor, gerente de recinto y Finanzas consultan.
  */
 @ApiTags('Pricing')
 @Controller('pricing')
@@ -49,7 +49,7 @@ export class ChargeRulesController {
   ) {}
 
   @Get('charge-rules')
-  @Roles('PROMOTER', 'VENUE_MANAGER', 'ADMIN', 'SUPER_ADMIN')
+  @Roles('PROMOTER', 'VENUE_MANAGER', 'ADMIN', 'SUPER_ADMIN', 'FINANCE')
   @ApiOperation({ summary: 'Conceptos de cobro: valor efectivo, de dónde sale y reglas guardadas' })
   list(@Request() req: ScopedRequest, @Query('eventId') eventId?: string) {
     return this.admin.list(actorOf(req), eventId || undefined);
@@ -63,7 +63,7 @@ export class ChargeRulesController {
   }
 
   @Post('charge-rules/preview')
-  @Roles('PROMOTER', 'VENUE_MANAGER', 'ADMIN', 'SUPER_ADMIN')
+  @Roles('PROMOTER', 'VENUE_MANAGER', 'ADMIN', 'SUPER_ADMIN', 'FINANCE')
   @ApiOperation({ summary: 'Simula un boleto con el mismo cálculo del checkout' })
   preview(@Request() req: ScopedRequest, @Body() body: PreviewInput) {
     return this.admin.preview(body ?? {}, actorOf(req));
@@ -84,7 +84,7 @@ export class ChargeRulesController {
   }
 
   @Get('events/:eventId/fiscal')
-  @Roles('PROMOTER', 'VENUE_MANAGER', 'ADMIN', 'SUPER_ADMIN')
+  @Roles('PROMOTER', 'VENUE_MANAGER', 'ADMIN', 'SUPER_ADMIN', 'FINANCE')
   @ApiOperation({ summary: 'IVA del boleto e impuesto municipal del evento' })
   fiscal(@Request() req: ScopedRequest, @Param('eventId') eventId: string) {
     return this.admin.eventFiscal(eventId, actorOf(req));
