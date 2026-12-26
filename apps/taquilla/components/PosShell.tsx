@@ -459,6 +459,7 @@ export function PosShell({
     return (
       <ShiftContext.Provider value={shiftInfo}>
         <ShellV5
+          abre={abre}
           eventHue={eventHue}
           title={title}
           terminalLabel={whoMain ?? terminalLabel}

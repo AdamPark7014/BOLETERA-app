@@ -1771,7 +1771,8 @@ export class TaquillaPosService {
     if (order.channel !== SalesChannel.TAQUILLA && order.channel !== SalesChannel.COURTESY) {
       throw new ForbiddenException('Only taquilla orders can be voided here');
     }
-    if (data.cashierId && order.cashierId && order.cashierId !== data.cashierId) {
+    // Sin cajero anotado tampoco es suya.
+    if (data.cashierId && order.cashierId !== data.cashierId) {
       throw new ForbiddenException('Order belongs to another cashier');
     }
     if (order.status !== 'COMPLETED' && order.status !== 'PENDING') {

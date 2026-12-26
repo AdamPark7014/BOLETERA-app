@@ -26,6 +26,8 @@ import {
 } from '@/lib/auth';
 import { PosShell } from '@/components/PosShell';
 import { ReasonNote } from '@/components/ReasonNote';
+import { VentasDelTurno } from '@/components/VentasDelTurno';
+import { useModulos } from '@/lib/modulos';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { PorRevisar, useVentasEnCola } from '@/components/PorRevisar';
 import { listQueue, markSupervisorClosed } from '@/lib/offline-queue';
@@ -185,9 +187,16 @@ export default function CortePage() {
   // del encabezado no coincidiría con el del cliente.
   const [cashierName, setCashierName] = useState('');
   const [cajeroId, setCajeroId] = useState('');
+  // Quien vende pero no busca órdenes (el gerente) anula y cambia desde aquí las ventas de su turno.
+  const [rol, setRol] = useState<string | null>(null);
+  const modulos = useModulos(rol);
+  const anulaAqui = Boolean(
+    modulos?.includes('taquilla.vender') && !modulos.includes('taquilla.entregar')
+  );
   useEffect(() => {
     setCajeroId(getCashierId());
     const user = getTaquillaUser();
+    setRol(user?.role ?? null);
     setCashierName(
       user
         ? [user.firstName, user.lastName].filter(Boolean).join(' ') || user.email
@@ -956,6 +965,15 @@ export default function CortePage() {
                   </ul>
                 </Card>
               )}
+
+              {anulaAqui && !closed ? (
+                <VentasDelTurno
+                  className={styles.section}
+                  ventas={report.recentSales ?? []}
+                  sinRed={sinRed}
+                  onCambio={refresh}
+                />
+              ) : null}
 
               {totalMethods > 0 && (
                 <Card padding="md" className={styles.section}>

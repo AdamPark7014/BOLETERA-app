@@ -75,6 +75,8 @@ export type ShellV5Props = {
   hasSession: boolean;
   status: OpsStatus;
   isDoorRole: boolean;
+  /** Si esta cuenta puede abrir esa pantalla: lo que no es suyo no sale en la barra ni en las pestañas. */
+  abre: (href: string) => boolean;
   pathname: string;
   menu: MenuItemV5[];
   menuOpen: boolean;
@@ -111,6 +113,7 @@ export function ShellV5({
   orgName,
   cashierName,
   roleLabel,
+  abre,
   shift,
   hasSession,
   status,
@@ -210,7 +213,7 @@ export function ShellV5({
             <span>Vender</span>
           </Link>
         )}
-        {isDoorRole ? null : (
+        {isDoorRole || !abre('/buscar') ? null : (
           <Link
             href="/buscar"
             className={`${s.find} ${s.findCorto} ${pathname === '/buscar' ? s.findOn : ''}`}
@@ -222,7 +225,7 @@ export function ShellV5({
             <kbd aria-hidden="true">F3</kbd>
           </Link>
         )}
-        {isDoorRole ? null : (
+        {isDoorRole || !abre('/willcall') ? null : (
           // Tareas diarias a un clic (maqueta 24-12): buscar, entregar y corte en la barra.
           <Link
             href="/willcall"
@@ -417,7 +420,7 @@ export function ShellV5({
       {isDoorRole ? null : (
         // Teléfono: las cuatro tareas de la caja abajo, al alcance del pulgar (en pantallas grandes van arriba).
         <nav className={s.tabs} aria-label="Secciones de la caja">
-          {TABS.map((t) => (
+          {TABS.filter((t) => abre(t.href)).map((t) => (
             <Link
               key={t.href}
               href={t.href}

@@ -1469,3 +1469,13 @@
 .zList li > .marcado {
   grid-column: 1 / -1;
 }
+
+// En el teléfono el aviso va en su propio renglón, no encima de la caja.
+@media (max-width: 480px) {
+  .paginaV5 .zList li > .marcado {
+    grid-area: 3 / 1 / auto / -1;
+    width: 0;
+    min-width: 100%;
+    white-space: normal;
+  }
+}

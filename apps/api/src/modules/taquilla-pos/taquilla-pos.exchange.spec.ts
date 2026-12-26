@@ -68,6 +68,19 @@ describe('TaquillaPosService · cambio de boletos', () => {
     expect(tx.refund.create).not.toHaveBeenCalled();
   });
 
+  it('lo que cobró otro, o quedó sin cajero, no se cambia ni se anula', async () => {
+    for (const cashierId of ['c2', null]) {
+      const { prisma, service, sell, tx, run } = build();
+      prisma.order.findUnique.mockResolvedValue({ ...OLD, cashierId } as never);
+      await expect(run()).rejects.toMatchObject({ status: 403 });
+      await expect(
+        service.voidOrder({ orderId: 'old', sessionId: 'ses', cashierId: 'c1' })
+      ).rejects.toMatchObject({ status: 403 });
+      expect(sell).not.toHaveBeenCalled();
+      expect(tx.order.updateMany).not.toHaveBeenCalled();
+    }
+  });
+
   it('vende lo nuevo, anula lo viejo y regresa la diferencia', async () => {
     const { sell, tx, run, abort } = build();
     sell.mockResolvedValue({ orderId: 'new', total: 800 } as never);

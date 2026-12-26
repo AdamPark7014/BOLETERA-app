@@ -294,8 +294,10 @@ export class TaquillaPosController {
     await this.posService.assertOrderInOrg(data.orderId, posOrgScope(req.user));
     if (data.sessionId)
       await this.posService.assertSessionInOrg(data.sessionId, posOrgScope(req.user));
-    // Un cajero solo anula lo suyo; supervisores y gerentes, cualquier venta de su org.
-    const cashierId = req.user.role === 'TAQUILLA' ? req.user.sub : undefined;
+    // El cajero y el gerente de recinto solo anulan lo que ellos cobraron; supervisores y administración, lo de su org.
+    const cashierId = ['TAQUILLA', 'VENUE_MANAGER'].includes(req.user.role)
+      ? req.user.sub
+      : undefined;
     return await this.posService.voidOrder({ ...data, cashierId });
   }
 

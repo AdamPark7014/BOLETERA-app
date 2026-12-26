@@ -57,6 +57,22 @@ describe('TaquillaPosController · gerente de recinto (Adam, 25-12-2026)', () =>
     expect(await pide('ADMIN')).toEqual([venta]);
   });
 
+  it('anula solo ventas suyas; el supervisor, las de su organización', async () => {
+    const voidOrder = jest.fn();
+    const c = new TaquillaPosController({ voidOrder, assertOrderInOrg: jest.fn() } as never);
+    for (const role of ['TAQUILLA', 'VENUE_MANAGER', 'TAQUILLA_SUPERVISOR', 'ADMIN'])
+      await c.voidOrder(
+        { user: { sub: 'u1', role, organizationId: 'org1' } } as never,
+        { orderId: 'o1', cashierId: 'otro' } as never
+      );
+    expect(voidOrder.mock.calls.map((a) => a[0].cashierId)).toEqual([
+      'u1',
+      'u1',
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('comparte y corrige solo ventas suyas; los demás, las de su organización', async () => {
     const updateBuyer = jest.fn();
     const shareLink = jest.fn();

@@ -5,6 +5,7 @@ import type { CSSProperties, Ref } from 'react';
 import { salePaymentLabel } from '@boletera/shared';
 import { V4Icon, formatTicketAmount } from '@boletera/ui';
 import { cartelDe } from '@/lib/arte-evento';
+import { puedeAbrir, useModulos } from '@/lib/modulos';
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
 import { IconoV5 } from './IconoV5';
 import { ICONO_ENTREGAR } from './iconos';
@@ -131,6 +132,8 @@ export function FuncionesV5({
   const { summary, openedLabel, abierto } = useShift();
   const elegida = events.find((e) => e.id === selectedId) ?? null;
   const ventas = summary?.recentSales?.slice(0, 2) ?? [];
+  const modulos = useModulos(null);
+  const entrega = !modulos || puedeAbrir('/willcall', modulos);
   const otras = Math.max(0, events.length - (elegida ? 1 : 0));
 
   return (
@@ -233,14 +236,16 @@ export function FuncionesV5({
         </div>
       )}
 
-      <Link href="/willcall" className={s.wc}>
-        <IconoV5 id={ICONO_ENTREGAR} size={40} />
-        <div>
-          <b>Entregar boletos</b>
-          <small>Nombre, correo o folio</small>
-        </div>
-        <kbd>F4</kbd>
-      </Link>
+      {entrega ? (
+        <Link href="/willcall" className={s.wc}>
+          <IconoV5 id={ICONO_ENTREGAR} size={40} />
+          <div>
+            <b>Entregar boletos</b>
+            <small>Nombre, correo o folio</small>
+          </div>
+          <kbd>F4</kbd>
+        </Link>
+      ) : null}
 
       <div className={s.tn}>
         <div className={s.t}>

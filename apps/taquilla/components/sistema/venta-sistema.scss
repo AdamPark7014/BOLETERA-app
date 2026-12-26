@@ -1970,4 +1970,73 @@
       max-width: 248px;
     }
   }
+  // Laptop baja (1366×768): el alto se lo llevaban el encabezado y el plano, y solo se veían dos filas. Zonas en dos
+  // columnas, plano más chico y secciones con el contador en un renglón; las butacas siguen midiendo 48.
+  @media (min-width: 1200px) and (max-width: 1899px) and (min-height: 700px) and (max-height: 900px) {
+    &.p-vender > main {
+      gap: 8px;
+      padding-top: 12px;
+      padding-bottom: 12px;
+    }
+
+    &.p-vender .cab.venta {
+      min-height: 48px;
+    }
+
+    &.p-vender .franja.fn {
+      padding-top: 4px;
+      padding-bottom: 4px;
+
+      img {
+        width: 40px;
+        height: 40px;
+      }
+    }
+
+    &.p-vender .vd {
+      gap: 8px 16px;
+    }
+
+    &.p-vender .mapa-v:not(.sin-plano) {
+      grid-template-columns: minmax(0, 1fr) 208px;
+      gap: 8px 20px;
+      padding: 12px 16px;
+
+      .zonas {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .zonas li {
+        display: flex;
+      }
+
+      .plano {
+        max-width: 208px;
+      }
+    }
+
+    &.p-vender .asientos {
+      gap: 8px 16px;
+      padding: 12px 16px;
+    }
+
+    // Con secciones, el contador va a su lado; lo que se sugiere ya se lee en la cuenta.
+    &.p-vender .asientos-ops .secciones {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+
+    &.p-vender .asientos-ops .secciones ~ .mejor {
+      flex: 0 0 auto;
+    }
+
+    &.p-vender .asientos-ops .secciones ~ .mejor .tx {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
 }
