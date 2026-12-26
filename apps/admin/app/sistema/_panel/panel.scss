@@ -1,0 +1,1410 @@
+// Lo común de las pantallas del panel en el sistema único (dibujos su7 y su8). Todo cuelga de `.bts.panel`.
+.bts.panel {
+  .esqueleto {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .hueso {
+    min-height: 160px;
+    animation: sis-hueso 1.4s ease-in-out infinite alternate;
+  }
+
+  // ------------------------------------------------------- avisos, hojas y buscador
+  .avisos {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .avisos li + li,
+  .buscador li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .velo {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 16px;
+    background: var(--scrim);
+  }
+
+  // La tienda se ve dentro del panel, no en otra pestaña.
+  .vista-tienda {
+    width: 100%;
+    max-width: 960px;
+    height: calc(100dvh - 32px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .vista-tienda .enc {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .vista-tienda iframe {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  .buscador {
+    width: 100%;
+    max-width: 560px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .buscador .campo {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: 999px;
+    box-shadow: inset 0 0 0 1px var(--borde-campo);
+  }
+
+  .buscador .campo input,
+  .busca input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    font-size: 16px;
+  }
+
+  .buscador .campo:focus-within,
+  .busca:focus-within {
+    box-shadow: inset 0 0 0 2px var(--tx);
+  }
+
+  .busca {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--borde-campo);
+  }
+
+  // ------------------------------------------------------- filtros en píldora
+  .fil {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--ctl);
+    padding: 0 16px;
+    border-radius: 999px;
+    background: var(--card);
+    box-shadow: 0 0 0 1px var(--line-2);
+    font-weight: 600;
+  }
+
+  .chip select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 16px;
+  }
+
+  .chip:focus-within {
+    outline: 2px solid var(--tx);
+    outline-offset: 2px;
+  }
+
+  .paginas {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  // ------------------------------------------------------- cifra tocable
+  .fig {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 56px;
+    min-width: 0;
+    border-radius: 12px;
+  }
+
+  .fig > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--tx-3);
+  }
+
+  .fig > b {
+    font: 700 20px/24px var(--f-display);
+    font-stretch: 108%;
+    white-space: nowrap;
+  }
+
+  // ------------------------------------------------------- persona
+  .perfil {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .perfil .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: break-word;
+  }
+
+  // En teléfono «Salir» queda con su ícono: el nombre y el puesto no se parten.
+  @media (max-width: 439px) {
+    .perfil .salir {
+      width: 44px;
+      min-width: 44px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .perfil .salir span {
+      display: none;
+    }
+  }
+
+  .secciones {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .secciones h2 {
+    padding: 0 4px 8px;
+  }
+
+  .secciones .fila {
+    min-height: var(--ctl);
+  }
+
+  // Los íconos del dibujo: a color en los dos temas y un 16 % más grandes que su caja (traen margen).
+  .i3d {
+    width: calc(var(--s) * 1.16);
+    height: calc(var(--s) * 1.16);
+    margin: calc(var(--s) * -0.08);
+  }
+
+  &[data-tema='oscuro'] .i3d .c {
+    display: block;
+  }
+
+  &[data-tema='oscuro'] .i3d .o {
+    display: none;
+  }
+}
+
+@keyframes sis-hueso {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bts.panel .hueso {
+    animation: none;
+  }
+}
+
+// Fondo de la página detrás del armazón en oscuro (rebote del desplazamiento).
+html:has(.bts.panel[data-tema='oscuro']) body {
+  background: #08080a;
+}
+
+// ------------------------------------------------------------------ Eventos
+.bts.p-eventos {
+  .sig {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+    padding-left: 20px;
+  }
+
+  .sig::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--m-coral);
+  }
+
+  .evs {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ev {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .ev .abre {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    min-height: 72px;
+    min-width: 0;
+    padding-right: 40px;
+  }
+
+  .ev .arte {
+    position: relative;
+    width: 56px;
+    height: 72px;
+    border-radius: 12px;
+    overflow: hidden;
+    flex: none;
+    background: var(--bg-2);
+  }
+
+  .ev .abre .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+    overflow-wrap: anywhere;
+  }
+
+  .ev .abre .tx > span:not(.pill) {
+    color: var(--tx-3);
+  }
+
+  .ev .av2 {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .ev .av2 p {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--tx-3);
+  }
+
+  .ev .fig {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 44px;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+    padding-top: 4px;
+  }
+
+  .mas-ev {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    color: var(--tx-2);
+  }
+}
+
+@media (min-width: 600px) and (max-width: 999px) and (min-height: 501px) {
+  .bts.p-eventos .evs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (min-width: 1000px) and (min-height: 501px) {
+  .bts.p-eventos {
+    .sig {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .sig .btn {
+      min-width: 200px;
+    }
+
+    .ev {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 280px) 160px 44px;
+      align-items: center;
+      gap: 24px;
+      padding: 12px 20px;
+    }
+
+    .ev .abre {
+      padding-right: 0;
+    }
+
+    .ev .fig {
+      flex-direction: column;
+      align-items: flex-end;
+      border: 0;
+      padding: 0;
+    }
+
+    .mas-ev {
+      position: static;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ Más
+.bts.p-mas {
+  .dos-mas {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .av.g64 {
+    width: 64px;
+    height: 64px;
+    font-size: 20px;
+  }
+
+  .caja-hoy {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+  }
+
+  .caja-hoy .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .caja-hoy .tx > span,
+  .caja-hoy .q > span {
+    color: var(--tx-3);
+  }
+
+  .caja-hoy .q {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    white-space: nowrap;
+  }
+
+  .caja-hoy .q b {
+    font: 700 20px/24px var(--f-display);
+    font-stretch: 108%;
+  }
+
+  .mods {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .mod {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 100%;
+    padding: 12px 16px;
+  }
+
+  .mod .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mod .dato {
+    color: var(--tx-2);
+  }
+
+  .mod .dato b {
+    font-weight: 700;
+    color: var(--tx);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mod .extra {
+    color: var(--tx-3);
+  }
+}
+
+@media (min-width: 600px) and (min-height: 501px) {
+  .bts.p-mas {
+    .mods {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .mod {
+      padding: 20px;
+      min-height: 120px;
+    }
+
+    .mod .i3d {
+      --s: 72px !important;
+    }
+
+    .secciones {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+    }
+  }
+}
+
+// Con dos columnas, la última tarjeta sola ocupa su renglón.
+@media (min-width: 600px) and (max-width: 999px) and (min-height: 501px) {
+  .bts.p-mas .mods > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1000px) and (min-height: 501px) {
+  .bts.p-mas {
+    .dos-mas {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .mods {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .mod {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 16px;
+      min-height: 248px;
+    }
+
+    .mod .i3d {
+      --s: 88px !important;
+    }
+
+    .mod .tx {
+      flex: none;
+      gap: 4px;
+    }
+
+    .mod .dato b {
+      display: block;
+      font: 700 var(--t1) / 40px var(--f-display);
+      font-stretch: 108%;
+      letter-spacing: -0.02em;
+    }
+
+    .mod > .ch {
+      display: none;
+    }
+  }
+}
+
+@media (min-width: 1500px) and (min-height: 501px) {
+  .bts.p-mas .secciones {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+// ------------------------------------------------------------------ Ventas
+.bts.p-ventas,
+.bts .p-ventas {
+  .vg {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  p.fig {
+    margin: 0;
+  }
+
+  .fig.grande {
+    justify-content: flex-start;
+  }
+
+  .fig.grande > b {
+    font-size: var(--t1);
+    line-height: 40px;
+    letter-spacing: -0.02em;
+  }
+
+  .tot .tres {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .can {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .can .figs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+  }
+
+  .tabla > ul > li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .cols {
+    display: none;
+  }
+
+  .fila .lug {
+    display: none;
+    min-width: 0;
+    flex-direction: column;
+    color: var(--tx-2);
+  }
+
+  .fila .lug small {
+    color: var(--tx-3);
+    font-size: inherit;
+  }
+
+  .can button.fig {
+    text-align: left;
+  }
+
+  .can button.fig[aria-pressed='true'] {
+    background: var(--bg-2);
+    padding: 0 8px;
+  }
+
+  .fila .tx {
+    overflow-wrap: anywhere;
+  }
+
+  .mas-ventas {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (min-width: 1000px) and (min-height: 501px) {
+  .bts.p-ventas,
+  .bts .p-ventas {
+    .vg {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .cols {
+      display: grid;
+      grid-template-columns: 40px minmax(0, 1.6fr) minmax(0, 1fr) 128px 128px;
+      gap: 16px;
+      padding: 12px 0 8px;
+      color: var(--tx-3);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .cols span:first-child {
+      grid-column: 1 / 3;
+    }
+
+    .cols span:last-child {
+      text-align: right;
+    }
+
+    .tabla .fila {
+      display: grid;
+      grid-template-columns: 40px minmax(0, 1.6fr) minmax(0, 1fr) 128px 128px;
+      gap: 16px;
+    }
+
+    .tabla .fila .q {
+      display: contents;
+    }
+
+    .tabla .fila .q .pill {
+      justify-self: start;
+      grid-column: 4;
+      grid-row: 1;
+    }
+
+    .tabla .fila .q b {
+      grid-column: 5;
+      grid-row: 1;
+      justify-self: end;
+    }
+
+    .tabla .fila .lug {
+      display: flex;
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .tabla .fila .lugm {
+      display: none;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ ficha del evento
+.bts.p-ficha {
+  .ficha {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    --ev: hsl(var(--ev-h) 59% 46%);
+    --ev-t: color-mix(in srgb, var(--ev) 52%, #fff);
+  }
+
+  .hero {
+    position: relative;
+    overflow: hidden;
+    min-height: 272px;
+    margin: -16px -16px 0;
+    border-radius: 0 0 32px 32px;
+    background: #0b0b0d;
+    color: #fff;
+    display: flex;
+    align-items: flex-end;
+  }
+
+  .hero .foto {
+    position: absolute;
+    top: 0;
+    right: -32px;
+    bottom: 0;
+    width: min(300px, 80%);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 45%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 45%);
+  }
+
+  .hero .foto > span,
+  .hero .foto img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 0;
+  }
+
+  .hero .circ {
+    position: absolute;
+    top: max(16px, env(safe-area-inset-top));
+    z-index: 2;
+    background: rgba(11, 11, 13, 0.56);
+    color: #fff;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+  }
+
+  .hero .atras {
+    left: 16px;
+  }
+
+  .hero .opciones {
+    right: 16px;
+  }
+
+  .hero .tx {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    max-width: 75%;
+    padding: 72px 20px 16px;
+    text-shadow: 0 1px 8px rgba(11, 11, 13, 0.9);
+  }
+
+  .hero .pill {
+    text-shadow: none;
+  }
+
+  .hero h1 {
+    color: #fff;
+    font: 800 34px/36px var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+  }
+
+  .hero p {
+    color: rgba(255, 255, 255, 0.88);
+  }
+
+  .hero p > span {
+    display: block;
+  }
+
+  .pestanas > .ancha {
+    display: none;
+  }
+
+  .oscura {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 14px 12px 18px;
+    border-radius: 28px;
+    color: #fff;
+    background: radial-gradient(
+      120% 90% at 100% 0%,
+      color-mix(in srgb, var(--ev) 40%, #0b0b0d) 0%,
+      #0b0b0d 64%
+    );
+    box-shadow: 0 0 0 1px rgba(208, 184, 150, 0.28);
+  }
+
+  .oscura .kk {
+    display: block;
+    color: var(--gold-300);
+  }
+
+  .oscura .din {
+    display: block;
+    color: #fff;
+    font: 800 28px/36px var(--f-display);
+    font-stretch: 108%;
+    letter-spacing: -0.035em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .oscura dl {
+    display: flex;
+    gap: 18px;
+    margin: 12px 0 0;
+  }
+
+  .oscura dt {
+    color: rgba(255, 255, 255, 0.72);
+  }
+
+  .oscura dd {
+    margin: 0;
+    font: 700 20px/24px var(--f-display);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ritmo-pie {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.84);
+  }
+
+  .ritmo-pie i {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #f6f0e8;
+    flex: none;
+  }
+
+  .ritmo-pie b {
+    color: #fff;
+  }
+
+  .ritmo-pie em {
+    margin-left: auto;
+    font-style: normal;
+    font-weight: 700;
+    color: #6ee7a0;
+    white-space: nowrap;
+  }
+
+  .ritmo-pie em.abajo {
+    color: #ffc078;
+  }
+
+  .anr {
+    position: relative;
+    width: 156px;
+    aspect-ratio: 1;
+    justify-self: end;
+  }
+
+  .anr svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .anr .tx {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .anr .tx b {
+    font: 800 36px/40px var(--f-display);
+    font-stretch: 112%;
+    letter-spacing: -0.035em;
+  }
+
+  .anr .tx small {
+    font-size: 18px;
+  }
+
+  .anr .tx span {
+    color: rgba(255, 255, 255, 0.76);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rejilla {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .rejilla > * {
+    min-width: 0;
+  }
+
+  .pend {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sig {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding-left: 20px;
+  }
+
+  .sig::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--m-coral);
+  }
+
+  .sig .top {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+
+  .sig .top .tx {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sig .kick {
+    color: var(--bad);
+    font-weight: 700;
+  }
+
+  .sig .top b {
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  .sig .monto {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--tx-3);
+  }
+
+  .sig .monto strong {
+    color: var(--tx);
+    font: 700 20px/24px var(--f-display);
+    white-space: nowrap;
+  }
+
+  .al-dia {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    text-align: center;
+  }
+
+  .al-dia span {
+    color: var(--tx-3);
+  }
+
+  .mas-pend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 64px;
+    text-align: left;
+  }
+
+  .mas-pend .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mas-pend .tx > span {
+    color: var(--tx-3);
+    overflow-wrap: anywhere;
+  }
+
+  .decs {
+    display: none;
+  }
+
+  .decs.abiertos {
+    display: block;
+  }
+
+  .decs li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .decs .q {
+    white-space: nowrap;
+  }
+
+  .ritmo-c,
+  .zonas-f {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .r1 {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .r1 h2 {
+    font: 650 16px/20px var(--f-text);
+  }
+
+  .r1 > span {
+    color: var(--tx-3);
+  }
+
+  .leg {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .leg i {
+    width: 16px;
+    height: 3px;
+    border-radius: 2px;
+    margin-left: 8px;
+  }
+
+  .leg i.v {
+    background: var(--ev);
+  }
+
+  .leg i.e {
+    background: repeating-linear-gradient(90deg, var(--tx-3) 0 4px, transparent 4px 7px);
+  }
+
+  .ritmo-c svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .eje {
+    font: 400 14px var(--f-text);
+    fill: var(--tx-3);
+  }
+
+  .eje.marca {
+    font-weight: 700;
+    fill: var(--tx);
+  }
+
+  .zonas-f ul {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  // En teléfono cada zona es un renglón de lista, no una línea apretada.
+  .zonas-f li {
+    min-height: 56px;
+    align-content: center;
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr) auto 48px;
+    align-items: center;
+    gap: 6px 9px;
+  }
+
+  .zonas-f li > i {
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+  }
+
+  .zonas-f li > span {
+    color: var(--tx-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .zonas-f em {
+    font: 700 14px/18px var(--f-display);
+    font-style: normal;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .zonas-f u {
+    grid-column: 2 / -1;
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--bg-2);
+    overflow: hidden;
+    text-decoration: none;
+  }
+
+  .zonas-f s {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+  }
+
+  .rejilla[hidden] {
+    display: none;
+  }
+
+  // Ventas y la puerta dentro de la ficha: la cabecera del evento ocupa menos.
+  .ficha.compacta .hero {
+    min-height: 168px;
+  }
+
+  .ventas-f,
+  .acceso-f {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ventas-f .herramientas {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .acceso-f .oscura .pct {
+    align-self: end;
+  }
+
+  .buscador .enc {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .buscador button.fila {
+    width: 100%;
+    text-align: left;
+  }
+
+  .archivo {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 24px;
+    border-radius: 22px;
+    background: #0b0b0d;
+  }
+}
+
+@media (min-width: 600px) and (min-height: 501px) {
+  .bts.p-ficha {
+    .hero {
+      min-height: 244px;
+      margin: 0;
+      border-radius: 28px;
+    }
+
+    .hero .foto {
+      right: 0;
+      width: 330px;
+    }
+
+    .hero .opciones {
+      display: none;
+    }
+
+    .hero .tx {
+      max-width: calc(100% - 290px);
+      padding: 72px 24px 22px;
+    }
+
+    .hero h1 {
+      font-size: 38px;
+      line-height: 42px;
+    }
+
+    .hero p > span {
+      display: inline;
+    }
+
+    .hero p > span + span::before {
+      content: ' · ';
+    }
+
+    .pestanas > .ancha {
+      display: inline-flex;
+    }
+
+    .oscura {
+      display: flex;
+      flex-direction: column;
+      padding: 18px 20px 14px;
+      text-align: center;
+    }
+
+    .oscura .cobrado {
+      display: contents;
+    }
+
+    .oscura .din {
+      font-size: 36px;
+      line-height: 44px;
+    }
+
+    .oscura .anr {
+      order: 1;
+      width: min(236px, 100%);
+      align-self: center;
+      margin: auto 0;
+    }
+
+    .oscura .anr .tx b {
+      font-size: 52px;
+      line-height: 56px;
+    }
+
+    .oscura dl {
+      order: 2;
+      align-self: stretch;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      margin: 0;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .oscura dl > div + div {
+      border-left: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .ritmo-pie {
+      order: 3;
+      align-self: stretch;
+    }
+
+    .acceso-f {
+      display: grid;
+      grid-template-columns: 318px minmax(0, 1fr);
+      align-items: start;
+      gap: 14px;
+    }
+
+    // Las reglas de la rejilla nombran áreas que aquí no existen.
+    .acceso-f .oscura {
+      grid-area: auto;
+      min-height: 0;
+    }
+
+    .acceso-f .zonas-f {
+      grid-area: auto;
+    }
+
+    .acceso-f .oscura .pct {
+      align-self: center;
+    }
+
+    .acceso-f > .btn {
+      grid-column: 1;
+    }
+
+    .rejilla {
+      display: grid;
+      grid-template-columns: 318px minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr;
+      grid-template-areas:
+        'oscura ritmo'
+        'oscura pend'
+        'zonas pend';
+      gap: 14px;
+      align-items: start;
+    }
+
+    .oscura {
+      grid-area: oscura;
+      align-self: start;
+      min-height: 500px;
+    }
+
+    .ritmo-c {
+      grid-area: ritmo;
+    }
+
+    .pend {
+      grid-area: pend;
+    }
+
+    .zonas-f {
+      grid-area: zonas;
+    }
+
+    // En pantalla ancha la lista va abierta, sin el botón que la resume.
+    .mas-pend {
+      display: none;
+    }
+
+    .decs {
+      display: block;
+    }
+  }
+}
+
+@media (min-width: 1000px) and (min-height: 501px) {
+  .bts.p-ficha {
+    .hero h1 {
+      font-size: 44px;
+      line-height: 48px;
+    }
+
+    .rejilla {
+      grid-template-columns: 300px minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
+      grid-template-areas:
+        'oscura ritmo pend'
+        'oscura zonas pend';
+    }
+  }
+}
+
+@media (min-width: 1500px) and (min-height: 501px) {
+  .bts.p-ficha .rejilla {
+    grid-template-columns: 340px minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+}
+
+// Teléfono acostado: el título mide lo que en las demás pantallas.
+@media (min-width: 600px) and (max-height: 500px) {
+  .bts.p-ficha .hero h1 {
+    font-size: var(--t1);
+    line-height: 30px;
+  }
+}
+
+// Con ratón, los controles miden lo del escritorio y no lo del dedo.
+@media (min-width: 1200px) and (pointer: fine) {
+  .bts.p-eventos {
+    .ev .fig {
+      min-height: 36px;
+    }
+
+    .mas-ev {
+      width: 36px;
+      height: 36px;
+    }
+  }
+}
+
+// Filtros en un renglón que se desliza: en teléfono no se apilan.
+@media (max-width: 599px) {
+  .bts.p-eventos .fil,
+  .bts.p-ventas .fil,
+  .bts .p-ventas .fil {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -16px;
+    padding: 2px 16px;
+
+    > * {
+      flex: none;
+    }
+  }
+}

@@ -1,0 +1,576 @@
+'use client';
+
+/**
+ * «Ventas» del sistema único (dibujo su8-4-ventas y su8-13-ventas-error). Mismos datos que Órdenes: búsqueda,
+ * canal, estado y evento se resuelven en el servidor y la venta elegida vive en la dirección (`?orden=`). El
+ * detalle es el de siempre (reenviar, reembolsar, cancelar), con sus mismos permisos.
+ */
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Cabecera, Estado, Glifo } from '@boletera/ui/src/sistema';
+import { adminApi } from '@/lib/api';
+import { orderActions } from '@/lib/permissions';
+import { puedeExportarVentas } from '@/lib/sistema-exporta';
+import { useSession } from '@/lib/use-session';
+import { channelRows } from '../../(platform)/dashboard/_lib/derive';
+import { useDashboardData } from '../../(platform)/dashboard/_lib/use-dashboard-data';
+import { buildDashboardRange, type DashboardRangeKey } from '../../(platform)/dashboard/range';
+import { ListaRoot } from '../../(platform)/_listas/ListaRoot';
+import { channelWord } from '../../(platform)/orders/_bt/read';
+import { orderStatusMeta } from '../../(platform)/orders/_ui/orderModel';
+import { OrdenDetalle } from '../../(platform)/orders/_v4/OrdenDetalle';
+import {
+  DEVUELTA,
+  leerPagina,
+  leerPendientes,
+  tonoV4,
+  type Fila,
+} from '../../(platform)/orders/_v4/ordenes';
+import type { ContextoPanel } from './Armazon';
+import { dinero, fechaLarga, horaCorta } from './formatos';
+
+const PERIODOS: readonly { clave: DashboardRangeKey; texto: string }[] = [
+  { clave: 'today', texto: 'Hoy' },
+  { clave: '7d', texto: '7 días' },
+  { clave: '30d', texto: '30 días' },
+];
+const CANALES = [
+  'WEB',
+  'MOBILE',
+  'TAQUILLA',
+  'PROMOTER',
+  'COURTESY',
+  'CORPORATE',
+  'RESALE',
+  'AFFILIATE',
+  'INVITATION',
+  'VIP',
+  'PHONE',
+  'ADMIN',
+  'API',
+] as const;
+const ESTADOS = [
+  'COMPLETED',
+  'PENDING',
+  'PENDING_REFUND',
+  'PARTIALLY_REFUNDED',
+  'REFUNDED',
+  'CANCELLED',
+  'FAILED',
+] as const;
+const PILL = { ok: 'ok', warn: 'warn', bad: 'bad', muted: '' } as const;
+const ENTERO = new Intl.NumberFormat('es-MX');
+const nombreDe = (f: Fila) => f.buyerName || f.buyerEmail || 'Sin nombre';
+const inicialesDe = (nombre: string) =>
+  nombre
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('');
+const nombreEstado = (e: string) => {
+  const m = orderStatusMeta(e);
+  return m.corta ?? m.label;
+};
+
+function cuandoOrden(iso: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const hoy = fechaLarga(new Date());
+  if (fechaLarga(d) === hoy) return horaCorta(iso);
+  return `${d.toLocaleDateString('es-MX', { timeZone: 'America/Mexico_City', day: 'numeric', month: 'short' }).replace('.', '')} ${horaCorta(iso)}`;
+}
+
+/** `evento`: las ventas de una función dentro de su ficha (sin cabecera propia y sin salir de ella). */
+export function Ventas({ panel, evento }: { panel: ContextoPanel; evento?: string }) {
+  const { role, token } = panel;
+  const { organizationId } = useSession();
+  const router = useRouter();
+  const params = useSearchParams();
+  const { reembolsar: puedeReembolsar, cancelar } = orderActions(role);
+  const eventId = evento ?? params.get('evento');
+  const ruta = evento ? `/events/${evento}` : '/orders';
+  const seleccion = params.get('orden');
+  const estado = ESTADOS.find((e) => e === params.get('estado')) ?? '';
+  const periodo: DashboardRangeKey =
+    PERIODOS.find((p) => p.clave === params.get('periodo'))?.clave ?? 'today';
+  const [canal, setCanal] = useState('');
+  const [texto, setTexto] = useState('');
+  const [consulta, setConsulta] = useState('');
+  const [buscando, setBuscando] = useState(false);
+  const caja = useRef<HTMLInputElement>(null);
+
+  // Una petición por intención, no por tecla.
+  useEffect(() => {
+    const id = window.setTimeout(() => setConsulta(texto.trim()), 300);
+    return () => window.clearTimeout(id);
+  }, [texto]);
+  useEffect(() => {
+    if (buscando) caja.current?.focus();
+  }, [buscando]);
+
+  const cambiarUrl = useCallback(
+    (cambio: Record<string, string | null>) => {
+      const q = new URLSearchParams(window.location.search);
+      for (const [k, v] of Object.entries(cambio)) {
+        if (v) q.set(k, v);
+        else q.delete(k);
+      }
+      const s = q.toString();
+      router.replace(s ? `${ruta}?${s}` : ruta, { scroll: false });
+    },
+    [router, ruta]
+  );
+  const elegir = (id: string | null) => cambiarUrl({ orden: id });
+
+  const ventas = useInfiniteQuery({
+    queryKey: ['sistema-ventas', organizationId, eventId, consulta, estado, canal],
+    queryFn: async ({ pageParam }) => {
+      const p = new URLSearchParams({ limit: '50' });
+      if (eventId) p.set('eventId', eventId);
+      if (consulta.length >= 2) p.set('search', consulta);
+      if (estado) p.set('status', estado);
+      if (canal) p.set('channel', canal);
+      if (pageParam) p.set('cursor', pageParam);
+      const cruda = await adminApi<unknown>(`/admin/orders?${p}`, token as string);
+      return { ...leerPagina(cruda), lugares: leerLugares(cruda) };
+    },
+    initialPageParam: '',
+    getNextPageParam: (ultima) => (ultima.hayMas ? (ultima.siguiente ?? undefined) : undefined),
+    enabled: Boolean(token && organizationId),
+    retry: false,
+  });
+  const filas = useMemo(() => ventas.data?.pages.flatMap((p) => p.filas) ?? [], [ventas.data]);
+  const total = ventas.data?.pages[0]?.total ?? null;
+  const lugares = useMemo(
+    () => new Map(ventas.data?.pages.flatMap((p) => p.lugares) ?? []),
+    [ventas.data]
+  );
+
+  const pendientes = useQuery({
+    queryKey: ['sistema-ventas', 'pendientes', organizationId],
+    queryFn: async () => {
+      const hoy = await adminApi<{ pending?: unknown }>('/metrics/today', token as string, {
+        silent: true,
+      });
+      return (
+        leerPendientes(hoy?.pending) ??
+        leerPendientes(await adminApi<unknown>('/metrics/pending', token as string))
+      );
+    },
+    enabled: Boolean(token && organizationId),
+    retry: false,
+  });
+
+  // El folio completo se puede abrir directo aunque la búsqueda no lo traiga.
+  const [folio, setFolio] = useState('');
+  const abrirFolio = async () => {
+    try {
+      const o = await adminApi<{ id: string }>(
+        `/admin/orders/${encodeURIComponent(texto.trim())}`,
+        token as string
+      );
+      setFolio('');
+      elegir(o.id);
+    } catch {
+      setFolio(`No existe ninguna orden con folio ${texto.trim()} en tu organización.`);
+    }
+  };
+
+  const alCambiar = () => {
+    void ventas.refetch();
+    void pendientes.refetch();
+  };
+
+  const filtrando = Boolean(consulta || estado || canal);
+  const limpiar = () => {
+    setTexto('');
+    setCanal('');
+    setFolio('');
+    cambiarUrl({ estado: null });
+  };
+  const sinBoletos = pendientes.data?.paidNotIssued ?? 0;
+
+  const acciones = (
+    <>
+      <button
+        type="button"
+        className="circ"
+        aria-label="Buscar venta"
+        aria-expanded={buscando}
+        onClick={() => {
+          setBuscando((v) => !v);
+          setTexto('');
+          setFolio('');
+        }}
+      >
+        <Glifo nombre={buscando ? 'x' : 'magnifying-glass'} tam={20} />
+      </button>
+      {puedeExportarVentas(role) ? (
+        <Link href="/reports" className="circ" aria-label="Exportar ventas">
+          <Glifo nombre="download-simple" tam={20} />
+        </Link>
+      ) : null}
+    </>
+  );
+
+  return (
+    <>
+      {evento ? (
+        <div className="herramientas">{acciones}</div>
+      ) : (
+        <Cabecera
+          titulo={eventId ? 'Ventas del evento' : 'Ventas'}
+          sub={`Hoy, ${fechaLarga(new Date()).replace(',', '')}`}
+          atras={
+            eventId ? (
+              <Link href={`/events/${eventId}`} className="circ" aria-label="Volver al evento">
+                <Glifo nombre="caret-left" peso="bold" />
+              </Link>
+            ) : undefined
+          }
+          acciones={acciones}
+        />
+      )}
+      {panel.sinRed}
+      {buscando ? (
+        <label className="busca">
+          <Glifo nombre="magnifying-glass" tam={20} />
+          <span className="vh">Buscar por folio, correo, comprador o evento</span>
+          <input
+            ref={caja}
+            type="search"
+            value={texto}
+            placeholder="Folio, correo o nombre"
+            autoComplete="off"
+            onChange={(e) => {
+              setTexto(e.target.value);
+              setFolio('');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && /^[A-Za-z0-9-]{4,}$/.test(texto.trim()) && !filas.length) {
+                void abrirFolio();
+              }
+              if (e.key === 'Escape') {
+                setBuscando(false);
+                setTexto('');
+              }
+            }}
+          />
+        </label>
+      ) : null}
+
+      {!eventId ? (
+        <>
+          <nav className="seg" aria-label="Periodo">
+            {PERIODOS.map((p) => (
+              <button
+                key={p.clave}
+                type="button"
+                className={p.clave === periodo ? 'on' : undefined}
+                aria-pressed={p.clave === periodo}
+                onClick={() => cambiarUrl({ periodo: p.clave === 'today' ? null : p.clave })}
+              >
+                {p.texto}
+              </button>
+            ))}
+          </nav>
+          {sinBoletos > 0 && estado !== 'PENDING_REFUND' ? (
+            <div className="aviso mal" role="status">
+              <Glifo nombre="warning-circle" peso="bold" tam={20} />
+              <span>
+                <b>
+                  {sinBoletos === 1
+                    ? '1 compra cobrada sin boletos'
+                    : `${sinBoletos} compras cobradas sin boletos`}
+                </b>
+                <span>Alguien pagó y no recibió nada.</span>
+              </span>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => cambiarUrl({ estado: 'PENDING_REFUND' })}
+              >
+                Ver
+              </button>
+            </div>
+          ) : null}
+          <Cifras
+            periodo={periodo}
+            porReembolsar={pendientes.data?.refundRequests ?? null}
+            canal={canal}
+            onCanal={setCanal}
+          />
+        </>
+      ) : null}
+
+      <div className="fil" data-scroll-x>
+        <label className="chip">
+          <span>Canal: {canal ? channelWord(canal) : 'todos'}</span>
+          <Glifo nombre="caret-down" peso="bold" tam={16} />
+          <select aria-label="Canal" value={canal} onChange={(e) => setCanal(e.target.value)}>
+            <option value="">Todos los canales</option>
+            {CANALES.map((c) => (
+              <option key={c} value={c}>
+                {channelWord(c)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="chip">
+          <span>Estado: {estado ? nombreEstado(estado) : 'todos'}</span>
+          <Glifo nombre="caret-down" peso="bold" tam={16} />
+          <select
+            aria-label="Estado"
+            value={estado}
+            onChange={(e) => cambiarUrl({ estado: e.target.value || null })}
+          >
+            <option value="">Todos los estados</option>
+            {ESTADOS.map((e) => (
+              <option key={e} value={e}>
+                {nombreEstado(e)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {filtrando ? (
+          <button type="button" className="btn" onClick={limpiar}>
+            Quitar filtros
+          </button>
+        ) : null}
+      </div>
+
+      {ventas.isError ? (
+        <Estado
+          error
+          glifo="warning-circle"
+          titulo="No pudimos cargar las ventas"
+          acciones={
+            <>
+              <button type="button" className="btn pri" onClick={() => void ventas.refetch()}>
+                <Glifo nombre="arrow-clockwise" peso="bold" tam={20} />
+                Reintentar
+              </button>
+              <Link href={evento ? `/events/${evento}` : '/dashboard'} className="btn lin">
+                {evento ? 'Volver al resumen' : 'Ir a Hoy'}
+              </Link>
+            </>
+          }
+        >
+          Tus ventas están guardadas. Revisa la conexión y vuelve a intentar.
+        </Estado>
+      ) : !ventas.data ? (
+        <div className="esqueleto" aria-busy="true" aria-label="Cargando ventas">
+          <div className="card hueso" />
+          <div className="card hueso" />
+        </div>
+      ) : filas.length === 0 ? (
+        <Estado
+          glifo={filtrando ? 'magnifying-glass' : 'receipt'}
+          titulo={filtrando ? 'Ninguna venta con ese criterio' : 'Todavía no hay ventas'}
+          acciones={
+            filtrando ? (
+              <>
+                {/^[A-Za-z0-9-]{4,}$/.test(texto.trim()) ? (
+                  <button type="button" className="btn pri" onClick={() => void abrirFolio()}>
+                    Abrir el folio {texto.trim()}
+                  </button>
+                ) : null}
+                <button type="button" className="btn lin" onClick={limpiar}>
+                  Quitar filtros
+                </button>
+              </>
+            ) : undefined
+          }
+        >
+          {folio || (filtrando ? 'Prueba con el folio completo o quita algún filtro.' : null)}
+        </Estado>
+      ) : (
+        <section className="lista tabla" aria-label="Ventas">
+          <div className="cols" aria-hidden="true">
+            <span>Comprador</span>
+            <span>Lugares</span>
+            <span>Estado</span>
+            <span>Total</span>
+          </div>
+          <ul>
+            {filas.map((f) => (
+              <Renglon key={f.id} f={f} lugares={lugares.get(f.id)} onAbrir={() => elegir(f.id)} />
+            ))}
+          </ul>
+          <div className="mas-ventas">
+            <span className="sub" role="status">
+              {ENTERO.format(filas.length)}
+              {total != null ? ` de ${ENTERO.format(total)}` : ''} ventas
+            </span>
+            {ventas.hasNextPage ? (
+              <button
+                type="button"
+                className="btn lin"
+                disabled={ventas.isFetchingNextPage}
+                onClick={() => void ventas.fetchNextPage()}
+              >
+                {ventas.isFetchingNextPage ? 'Cargando…' : 'Ver más ventas'}
+              </button>
+            ) : null}
+          </div>
+        </section>
+      )}
+
+      {seleccion && token ? (
+        <div data-v4-theme={panel.tema === 'oscuro' ? 'dark' : 'light'}>
+          <ListaRoot label="Venta">
+            <OrdenDetalle
+              key={seleccion}
+              token={token}
+              id={seleccion}
+              puedeReembolsar={puedeReembolsar}
+              soloLectura={!cancelar}
+              hoja
+              onCerrar={() => elegir(null)}
+              onCambio={alCambiar}
+            />
+          </ListaRoot>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** Cuántos boletos y dónde: el listado ya lo manda y el lector de Órdenes no lo usa. */
+function leerLugares(cruda: unknown): [string, string][] {
+  const data = (cruda as { data?: unknown } | null)?.data;
+  if (!Array.isArray(data)) return [];
+  return data.flatMap((o) => {
+    const r = (o ?? {}) as { id?: unknown; ticketCount?: unknown; seatSummary?: unknown };
+    if (typeof r.id !== 'string' || typeof r.ticketCount !== 'number') return [];
+    const n = r.ticketCount;
+    const donde = typeof r.seatSummary === 'string' ? r.seatSummary : '';
+    const cuantos = `${n} ${n === 1 ? 'boleto' : 'boletos'}`;
+    return [
+      [r.id, donde.includes('boleto') ? donde : [cuantos, donde].filter(Boolean).join(' · ')],
+    ];
+  });
+}
+
+function Renglon({
+  f,
+  lugares,
+  onAbrir,
+}: {
+  f: Fila;
+  lugares: string | undefined;
+  onAbrir: () => void;
+}) {
+  const meta = f.devolucion ? DEVUELTA : orderStatusMeta(f.status);
+  const tono = PILL[tonoV4(meta.tone)];
+  const palabra = 'corta' in meta && meta.corta ? meta.corta : meta.label;
+  const nombre = nombreDe(f);
+  const total = f.currency === 'MXN' ? dinero(f.total) : `${dinero(f.total)} ${f.currency}`;
+  return (
+    <li>
+      <button type="button" className="fila" onClick={onAbrir}>
+        <span className="av" aria-hidden="true">
+          {inicialesDe(nombre) || '—'}
+        </span>
+        <span className="tx">
+          <b className="tt">{nombre}</b>
+          <span>
+            {f.publicId} · {channelWord(f.channel)} · {cuandoOrden(f.createdAt)}
+          </span>
+          <span className="lugm">{[lugares, f.eventTitle].filter(Boolean).join(' · ')}</span>
+        </span>
+        <span className="lug">
+          {lugares ? <span>{lugares}</span> : null}
+          <small>{f.eventTitle}</small>
+        </span>
+        <span className="q">
+          <b>{total}</b>
+          <span className={tono ? `pill ${tono}` : 'pill'}>{palabra}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** Lo cobrado en el periodo y por dónde entró: las mismas cifras del Tablero. */
+function Cifras({
+  periodo,
+  porReembolsar,
+  canal,
+  onCanal,
+}: {
+  periodo: DashboardRangeKey;
+  porReembolsar: number | null;
+  canal: string;
+  onCanal: (c: string) => void;
+}) {
+  const rango = useMemo(() => buildDashboardRange(periodo), [periodo]);
+  const datos = useDashboardData(rango, 'revenue', { tendencias: false });
+  const k = datos.executive.data?.kpis;
+  const canales = channelRows(datos.executive.data?.revenueByChannel).filter((c) => c.revenue > 0);
+  const titulo =
+    periodo === 'today'
+      ? 'Cobrado hoy'
+      : `Cobrado · ${PERIODOS.find((p) => p.clave === periodo)!.texto}`;
+  if (datos.executive.isPending && !k) {
+    return <div className="card hueso" aria-busy="true" aria-label="Cargando las cifras" />;
+  }
+  return (
+    <div className="vg">
+      <section className="card tot" aria-label={titulo}>
+        <p className="fig grande">
+          <span>{titulo}</span>
+          <b>{k ? dinero(k.grossRevenue.value) : '—'}</b>
+        </p>
+        <div className="tres">
+          <p className="fig">
+            <span>Ventas</span>
+            <b>{k ? ENTERO.format(k.ordersCompleted.value) : '—'}</b>
+          </p>
+          <p className="fig">
+            <span>Boletos</span>
+            <b>{k ? ENTERO.format(k.ticketsSold.value) : '—'}</b>
+          </p>
+          <Link href="/orders/refunds" className="fig">
+            <span>
+              Por reembolsar
+              <Glifo nombre="caret-right" peso="bold" tam={16} />
+            </span>
+            <b>{porReembolsar != null ? ENTERO.format(porReembolsar) : '—'}</b>
+          </Link>
+        </div>
+      </section>
+      <section className="card can" aria-label="Por canal">
+        <h2>Por canal</h2>
+        {canales.length === 0 ? (
+          <p className="sub">Sin ventas en el periodo.</p>
+        ) : (
+          <div className="figs">
+            {canales.map((c) => {
+              const clave = c.key.toUpperCase();
+              const puesto = canal === clave;
+              return (
+                <button
+                  type="button"
+                  className="fig"
+                  key={c.key}
+                  aria-pressed={puesto}
+                  onClick={() => onCanal(puesto ? '' : clave)}
+                >
+                  <span>
+                    {c.label}
+                    <Glifo nombre={puesto ? 'x' : 'caret-right'} peso="bold" tam={16} />
+                  </span>
+                  <b>{dinero(c.revenue)}</b>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

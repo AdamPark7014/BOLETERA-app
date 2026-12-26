@@ -6,11 +6,11 @@
   gap: $space-2;
   box-sizing: border-box;
   padding: $space-2;
-  background: $bt-ink-raised;
-  border: 1px solid $bt-line;
+  background: var(--c-ink-raised, #{$bt-ink-raised});
+  border: 1px solid var(--c-line, #{$bt-line});
   border-radius: $bt-radius-m;
   font-family: $bt-font-ui;
-  color: $bt-text;
+  color: var(--c-text, #{$bt-text});
 }
 
 .head {
@@ -31,7 +31,7 @@
   font-size: var(--param-name-size, #{$bt-body-sm-size});
   line-height: $bt-body-sm-line;
   font-weight: $bt-weight-medium;
-  color: $bt-text;
+  color: var(--c-text, #{$bt-text});
 }
 
 .value {
@@ -39,7 +39,7 @@
   line-height: $bt-body-sm-line;
   font-weight: $bt-weight-medium;
   text-align: right;
-  color: $bt-text;
+  color: var(--c-text, #{$bt-text});
 }
 
 .tabular {
@@ -59,14 +59,14 @@
   font-size: $bt-body-sm-size;
   line-height: $bt-body-sm-line;
   font-weight: $bt-weight-regular;
-  color: $bt-text-secondary;
+  color: var(--c-text-secondary, #{$bt-text-secondary});
 }
 
 .closedNote {
   font-size: $bt-caption-size;
   line-height: $bt-caption-line;
   font-weight: $bt-weight-regular;
-  color: $bt-text-tertiary;
+  color: var(--c-text-tertiary, #{$bt-text-tertiary});
 }
 
 .advancedButton {
@@ -76,7 +76,7 @@
   padding: $space-0;
   border: 0;
   background: transparent;
-  color: $bt-text;
+  color: var(--c-text, #{$bt-text});
   font-family: inherit;
   font-size: $bt-body-sm-size;
   line-height: $bt-body-sm-line;
@@ -88,7 +88,7 @@
   }
 
   &:focus-visible {
-    outline: $bt-focus-width solid $bt-focus;
+    outline: $bt-focus-width solid var(--c-focus, #{$bt-focus});
     outline-offset: $bt-focus-offset;
   }
 }

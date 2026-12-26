@@ -7,7 +7,7 @@
   gap: $space-2;
   min-width: 0;
   font-family: $bt-font-ui;
-  color: $bt-text;
+  color: var(--c-text, #{$bt-text});
   background: transparent;
 }
 
@@ -48,7 +48,7 @@
   line-height: $bt-caption-line;
   font-weight: $bt-weight-regular;
   letter-spacing: $bt-caption-tracking;
-  color: $bt-text-secondary;
+  color: var(--c-text-secondary, #{$bt-text-secondary});
 }
 
 .figure {
@@ -58,7 +58,7 @@
   font-weight: $bt-weight-medium;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  color: $bt-text;
+  color: var(--c-text, #{$bt-text});
 }
 
 .toggle {
@@ -67,7 +67,7 @@
   padding: $space-0;
   border: 0;
   background: transparent;
-  color: $bt-text-secondary;
+  color: var(--c-text-secondary, #{$bt-text-secondary});
   font-family: inherit;
   font-size: $bt-caption-size;
   line-height: $bt-caption-line;
@@ -80,7 +80,7 @@
   }
 
   &:focus-visible {
-    outline: $bt-focus-width solid $bt-focus;
+    outline: $bt-focus-width solid var(--c-focus, #{$bt-focus});
     outline-offset: $bt-focus-offset;
   }
 }
@@ -117,7 +117,7 @@
   font-size: $bt-body-sm-size;
   line-height: $bt-body-sm-line;
   font-weight: $bt-weight-regular;
-  color: $bt-text-secondary;
+  color: var(--c-text-secondary, #{$bt-text-secondary});
 }
 
 .amount {
@@ -126,5 +126,5 @@
   font-weight: $bt-weight-medium;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  color: $bt-text;
+  color: var(--c-text, #{$bt-text});
 }

@@ -1,0 +1,725 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { formatTicketAmount } from '@boletera/ui';
+import { Estado, Glifo, Icono3D } from '@boletera/ui/src/sistema';
+import { adminApi } from '@/lib/api';
+import type { Modulo } from '@boletera/shared';
+import { hasCapability } from '@/lib/permissions';
+import { BotonesEntrega } from '../_panel/BotonesEntrega';
+import { useEvents } from '@/lib/queries/events';
+import { useMetricsTimeseries } from '@/lib/queries';
+import {
+  acumular,
+  armarDecisiones,
+  haceCuanto,
+  leerOrdenes,
+  leerReembolsos,
+  ritmoDe,
+  trazo,
+  yaEsViejo,
+  type AlertaZona,
+  type Decision,
+} from '@/lib/sistema-hoy';
+import { eventosPorVenir, type EventoProximo } from '../../(platform)/dashboard/_v5/eventos';
+import { channelRows, fillBuckets } from '../../(platform)/dashboard/_lib/derive';
+import { useDashboardData } from '../../(platform)/dashboard/_lib/use-dashboard-data';
+import { alertHref } from '../../(platform)/dashboard/format';
+import { buildDashboardRange, type DashboardRangeKey } from '../../(platform)/dashboard/range';
+import { useAvisos } from '../../(platform)/events/_ticket/NotificationBell';
+import { EventoArte } from '../../(platform)/_listas/EventoArte';
+
+const DIA = 86_400_000;
+const PERIODOS: readonly { clave: DashboardRangeKey; texto: string }[] = [
+  { clave: 'today', texto: 'Hoy' },
+  { clave: '7d', texto: '7 días' },
+  { clave: '30d', texto: '30 días' },
+  { clave: '90d', texto: '90 días' },
+];
+const CONTRA: Record<DashboardRangeKey, string> = {
+  today: 'vs ayer',
+  '7d': 'vs 7 días antes',
+  '30d': 'vs 30 días antes',
+  '90d': 'vs 90 días antes',
+};
+const COLOR_CANAL: Record<string, string> = {
+  WEB: '#2f6bff',
+  MOBILE: '#7c4dff',
+  APP: '#7c4dff',
+  TAQUILLA: '#12a36a',
+};
+
+const CUANDO = new Intl.DateTimeFormat('es-MX', {
+  timeZone: 'America/Mexico_City',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+const ENTERO = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
+
+const dinero = (v: number) => formatTicketAmount(v);
+const cuando = (iso: string) =>
+  CUANDO.format(new Date(iso)).replace(/\./g, '').replace(',', '').replace(',', ' ·');
+
+export function Hoy({
+  token,
+  role,
+  modulos,
+}: {
+  token: string | null;
+  role: string | null;
+  modulos: ReadonlySet<Modulo>;
+}) {
+  const router = useRouter();
+  const delUrl = useSearchParams().get('periodo');
+  const clave: DashboardRangeKey = PERIODOS.some((p) => p.clave === delUrl)
+    ? (delUrl as DashboardRangeKey)
+    : 'today';
+  const elegir = (siguiente: DashboardRangeKey) =>
+    router.replace(siguiente === 'today' ? '/dashboard' : `/dashboard?periodo=${siguiente}`, {
+      scroll: false,
+    });
+
+  const rango = useMemo(() => {
+    const base = buildDashboardRange(clave);
+    if (clave !== 'today') return base;
+    // «Hoy» se dibuja contra todo el día de ayer; el porcentaje se compara a la misma hora (abajo).
+    return {
+      ...base,
+      previousFrom: new Date(Date.parse(base.from) - DIA).toISOString(),
+      previousTo: new Date(Date.parse(base.from) - 1).toISOString(),
+    };
+  }, [clave]);
+  const datos = useDashboardData(rango, 'revenue', { tendencias: false });
+
+  return (
+    <div className="hoy">
+      <div className="col col-a">
+        <Decisiones
+          token={token}
+          role={role}
+          modulos={modulos}
+          avisos={datos.alerts.data?.alerts ?? []}
+        />
+        <Canales datos={datos} clave={clave} />
+      </div>
+      <div className="col col-b">
+        <Ventas datos={datos} clave={clave} rango={rango} onPeriodo={elegir} />
+        <Proximos datos={datos} role={role} modulos={modulos} />
+      </div>
+      {datos.failures.length > 0 ? (
+        <div className="aviso mal falla" role="alert">
+          <span>
+            <b>No se pudo leer todo</b>
+            <span>{datos.failures.map((f) => f.source).join(', ')}</span>
+          </span>
+          <button type="button" className="btn" onClick={datos.refetchAll}>
+            <Glifo nombre="arrow-clockwise" peso="bold" tam={16} />
+            Reintentar
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+type Datos = ReturnType<typeof useDashboardData>;
+
+// ------------------------------------------------------------------ lo que espera una decisión
+
+function Decisiones({
+  token,
+  role,
+  modulos,
+  avisos,
+}: {
+  token: string | null;
+  role: string | null;
+  modulos: ReadonlySet<Modulo>;
+  avisos: NonNullable<Datos['alerts']['data']>['alerts'];
+}) {
+  const [todas, setTodas] = useState(false);
+  const ordenes = modulos.has('admin.ordenes');
+  // Desde cuándo se cuentan los pagos sin confirmar (48 h) y hasta cuándo (hace 15 min: antes aún están pagando).
+  const ventana = useMemo(() => {
+    const ahora = Math.floor(Date.now() / 60_000) * 60_000;
+    return {
+      desde: new Date(ahora - 2 * DIA).toISOString(),
+      hasta: new Date(ahora - 15 * 60_000).toISOString(),
+    };
+  }, []);
+  const opciones = {
+    enabled: Boolean(token) && ordenes,
+    refetchInterval: 60_000,
+    retry: false,
+  } as const;
+  const porReembolsar = useQuery({
+    queryKey: ['sistema-hoy', 'por-reembolsar'],
+    queryFn: async () =>
+      leerOrdenes(
+        await adminApi<unknown>('/admin/orders?status=PENDING_REFUND&limit=20', token as string)
+      ),
+    ...opciones,
+  });
+  const reembolsos = useQuery({
+    queryKey: ['sistema-hoy', 'reembolsos'],
+    queryFn: async () =>
+      leerReembolsos(
+        await adminApi<unknown>(
+          '/payments/refunds?status=PENDING&limit=20&sort=oldest',
+          token as string
+        )
+      ),
+    ...opciones,
+  });
+  const sinConfirmar = useQuery({
+    queryKey: ['sistema-hoy', 'sin-confirmar', ventana],
+    queryFn: async () =>
+      leerOrdenes(
+        await adminApi<unknown>(
+          `/admin/orders?status=PENDING&limit=100&from=${ventana.desde}&to=${ventana.hasta}`,
+          token as string
+        )
+      ),
+    ...opciones,
+  });
+  const campana = useAvisos(token, role);
+  const sinRed = campana.alerts?.find((a) => a.key === 'sin_red')?.count ?? 0;
+
+  const zonas = useMemo<AlertaZona[]>(
+    () =>
+      avisos
+        .filter((a) => a.domain !== 'events' && a.severity !== 'info')
+        .map((a) => ({
+          id: a.id,
+          titulo: (a.title.split(' — ')[0] ?? a.title).trim(),
+          nombre: a.entityLabel || (a.title.split(' — ')[1] ?? a.title).trim(),
+          href: alertHref(a.entityType, a.entityId) ?? '/analytics',
+          icono: a.domain === 'fraud' ? 'a_contracargos' : 'recintos',
+        })),
+    [avisos]
+  );
+  const { filas, total } = useMemo(
+    () =>
+      armarDecisiones({
+        porReembolsar: porReembolsar.data ?? { filas: [], total: 0 },
+        reembolsos: reembolsos.data ?? { filas: [], hayMas: false },
+        sinRed,
+        sinConfirmar: sinConfirmar.data ?? { filas: [], total: 0 },
+        zonas,
+      }),
+    [porReembolsar.data, reembolsos.data, sinRed, sinConfirmar.data, zonas]
+  );
+  const cargando =
+    opciones.enabled && (porReembolsar.isPending || reembolsos.isPending || sinConfirmar.isPending);
+  const fallo = porReembolsar.isError || reembolsos.isError || sinConfirmar.isError;
+
+  if (cargando) return <div className="card hueso" aria-busy="true" aria-label="Cargando" />;
+
+  const [primera, ...resto] = filas;
+  return (
+    <>
+      <div className="tit2">
+        <h2>
+          {total === 0
+            ? 'Nada espera tu decisión'
+            : total === 1
+              ? '1 cosa espera tu decisión'
+              : `${total} cosas esperan tu decisión`}
+        </h2>
+        {filas.length > 4 ? (
+          <button type="button" className="liga" onClick={() => setTodas((v) => !v)}>
+            {todas ? 'Ver menos' : `Ver las ${total}`}
+          </button>
+        ) : null}
+      </div>
+      {fallo ? (
+        <div className="aviso mal" role="alert">
+          <span>
+            <b>No pudimos revisar todos tus pendientes</b>
+          </span>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              void porReembolsar.refetch();
+              void reembolsos.refetch();
+              void sinConfirmar.refetch();
+            }}
+          >
+            Reintentar
+          </button>
+        </div>
+      ) : null}
+      {!primera ? (
+        fallo ? null : (
+          <section className="card todo-bien">
+            <Glifo nombre="check-circle" peso="fill" tam={24} />
+            <p>Todo en orden.</p>
+          </section>
+        )
+      ) : (
+        <>
+          <Siguiente
+            token={token}
+            decision={primera}
+            puedeReembolsar={hasCapability(role, 'orders.refund')}
+          />
+          {resto.length ? (
+            <ul className={todas ? 'card decs todas' : 'card decs'}>
+              {resto.map((d) => (
+                <li key={d.clave}>
+                  <Link href={d.href} className="dec">
+                    <Icono3D id={d.icono} tam={40} />
+                    <span className="tx">
+                      <b>{d.titulo}</b>
+                      {d.detalle ? <span>{d.detalle}</span> : null}
+                    </span>
+                    {d.monto != null || d.desde ? (
+                      <span className="q">
+                        {d.monto != null ? <strong>{dinero(d.monto)}</strong> : null}
+                        <span className={yaEsViejo(d.desde) ? 'viejo' : undefined}>
+                          {haceCuanto(d.desde)}
+                        </span>
+                      </span>
+                    ) : null}
+                    <span className="ch">
+                      <Glifo nombre="caret-right" peso="bold" tam={16} />
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      )}
+    </>
+  );
+}
+
+const ACCION: Record<Decision['tipo'], string> = {
+  sin_boletos: 'Ver venta',
+  reembolso: 'Revisar reembolso',
+  sin_red: 'Revisar ventas',
+  pagos: 'Ver pagos',
+  aviso: 'Revisar',
+};
+
+function Siguiente({
+  token,
+  decision: d,
+  puedeReembolsar,
+}: {
+  token: string | null;
+  decision: Decision;
+  puedeReembolsar: boolean;
+}) {
+  const accion = d.tipo === 'reembolso' && !puedeReembolsar ? 'Abrir' : ACCION[d.tipo];
+  // Una sola compra cobrada sin boletos (no el renglón de «N más»): puede que sus boletos todavía se le puedan dar.
+  const sinBoletos =
+    d.tipo === 'sin_boletos' && d.href.startsWith('/orders/') ? d.href.slice(8) : null;
+  const botones = (
+    <div className="botones">
+      <Link href={d.href} className="btn pri">
+        {accion}
+      </Link>
+      {/* Devolver va en segundo lugar y se confirma en la venta. */}
+      {d.tipo === 'sin_boletos' && puedeReembolsar ? (
+        <Link href={`${d.href}#reembolsos`} className="btn">
+          Reembolsar
+        </Link>
+      ) : d.tipo === 'reembolso' ? (
+        <Link href="/orders/refunds" className="btn">
+          Ver la cola
+        </Link>
+      ) : null}
+    </div>
+  );
+  return (
+    <article className="card sig">
+      <div className="top">
+        <Icono3D id={d.icono} tam={48} />
+        <div className="tx">
+          <span className="kick">Lo siguiente{d.desde ? ` · ${haceCuanto(d.desde)}` : ''}</span>
+          <b className="tt">{d.titulo}</b>
+        </div>
+      </div>
+      <div className="monto">
+        <span>{d.detalle}</span>
+        {d.monto != null ? <strong>{dinero(d.monto)}</strong> : null}
+      </div>
+      {sinBoletos ? (
+        <BotonesEntrega token={token} ordenId={sinBoletos} ver={d.href}>
+          {botones}
+        </BotonesEntrega>
+      ) : (
+        botones
+      )}
+    </article>
+  );
+}
+
+// ------------------------------------------------------------------ ventas
+
+function Ventas({
+  datos,
+  clave,
+  rango,
+  onPeriodo,
+}: {
+  datos: Datos;
+  clave: DashboardRangeKey;
+  rango: ReturnType<typeof buildDashboardRange>;
+  onPeriodo: (p: DashboardRangeKey) => void;
+}) {
+  const hoy = clave === 'today';
+  const k = datos.executive.data?.kpis;
+  const actual = useMemo(() => acumular(datos.chartData), [datos.chartData]);
+  const previa = useMemo(() => {
+    if (!hoy) return acumular(datos.comparisonData);
+    const puntos = datos.comparisonSeries.data?.series[0]?.points ?? [];
+    return acumular(
+      fillBuckets(puntos, 'hour', { from: rango.previousFrom, to: rango.previousTo })
+    );
+  }, [hoy, datos.comparisonData, datos.comparisonSeries.data, rango]);
+
+  // Contra ayer a la MISMA hora y minuto (la curva por hora contaba la hora de ayer completa): se pide aparte
+  // lo de ayer hasta esta hora. En los demás periodos, el cambio que calcula el servidor.
+  const ayerAEstaHora = useMetricsTimeseries(
+    {
+      from: rango.previousFrom,
+      to: new Date(Date.parse(rango.to) - DIA).toISOString(),
+      granularity: 'hour',
+      metric: 'revenue',
+    },
+    { enabled: hoy }
+  );
+  const delta = useMemo(() => {
+    if (!hoy) return k?.grossRevenue.deltaPercent ?? null;
+    const total = actual.at(-1) ?? 0;
+    const antes = (ayerAEstaHora.data?.series[0]?.points ?? []).reduce((s, p) => s + p.value, 0);
+    return antes > 0 ? ((total - antes) / antes) * 100 : null;
+  }, [hoy, k, actual, ayerAEstaHora.data]);
+
+  const n = hoy ? 24 : Math.max(actual.length, previa.length);
+  const tope = Math.max(actual.at(-1) ?? 0, previa.at(-1) ?? 0, 1);
+  const vendido = k ? dinero(k.grossRevenue.value) : '—';
+  const titulo = hoy
+    ? 'Ventas de hoy'
+    : `Ventas · ${PERIODOS.find((p) => p.clave === clave)!.texto}`;
+  const pildora =
+    delta == null ? null : (
+      <span className={delta < 0 ? 'pill bad' : 'pill ok'}>
+        <Glifo nombre={delta < 0 ? 'trend-down' : 'trend-up'} peso="bold" tam={16} />
+        {ENTERO.format(Math.abs(delta))} % {CONTRA[clave]}
+      </span>
+    );
+  const segmento = (
+    <div className="seg" role="group" aria-label="Periodo">
+      {PERIODOS.map((p) => (
+        <button
+          key={p.clave}
+          type="button"
+          className={p.clave === clave ? 'on' : undefined}
+          aria-pressed={p.clave === clave}
+          onClick={() => onPeriodo(p.clave)}
+        >
+          {p.texto}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (datos.executive.isPending && !k) {
+    return <div className="card hueso" aria-busy="true" aria-label="Cargando las ventas" />;
+  }
+
+  const chica = trazo(actual, n, tope, 120, 36, 4);
+  const grande = trazo(actual, n, tope, 540, 140, 8);
+  const fondo = grande.fin ? `${grande.d}L${grande.fin.x.toFixed(1)} 136L8 136Z` : '';
+
+  return (
+    <>
+      {/* Teléfono */}
+      <section className="card ventas" aria-label={titulo}>
+        <div className="enc">
+          {/* El dibujo no trae selector en el teléfono: el título lo abre, para no perder los periodos. */}
+          <div className="periodo">
+            <h2>{titulo}</h2>
+            <Glifo nombre="caret-down" peso="bold" tam={14} />
+            <select
+              aria-label="Periodo de las ventas"
+              value={clave}
+              onChange={(e) => onPeriodo(e.target.value as DashboardRangeKey)}
+            >
+              {PERIODOS.map((p) => (
+                <option key={p.clave} value={p.clave}>
+                  {p.texto}
+                </option>
+              ))}
+            </select>
+          </div>
+          {pildora}
+        </div>
+        <div className="r2">
+          <b className="cif">{vendido}</b>
+          {chica.fin ? (
+            <svg viewBox="0 0 120 36" width="120" height="36" aria-hidden="true">
+              <path d={chica.d} fill="none" stroke="var(--tx)" strokeWidth="2.5" />
+              <circle cx={chica.fin.x} cy={chica.fin.y} r="4" fill="var(--gold-500)" />
+            </svg>
+          ) : null}
+        </div>
+        <div className="r3">
+          <span>
+            <b>{k ? ENTERO.format(k.ticketsSold.value) : '—'}</b> boletos
+          </span>
+          <span>
+            <b>{k ? ENTERO.format(k.ordersCompleted.value) : '—'}</b> ventas
+          </span>
+          <span>
+            Neto <b>{k ? dinero(k.netRevenue.value) : '—'}</b>
+          </span>
+        </div>
+      </section>
+
+      {/* Tableta y computadora */}
+      <div className="tit2 solo-ancho">
+        <h2>Ventas</h2>
+        {segmento}
+      </div>
+      <section className="card kpi" aria-label={titulo}>
+        <div className="cifra">
+          <b className="cif">{vendido}</b>
+          <div className="leyg">
+            <span>
+              <i className="h" />
+              {hoy ? 'Hoy' : 'Este periodo'}
+            </span>
+            <span>
+              <i className="a" />
+              {hoy ? 'Ayer' : 'Antes'}
+            </span>
+            {pildora}
+          </div>
+        </div>
+        <div className="graf">
+          <svg
+            viewBox="0 0 540 140"
+            role="img"
+            aria-label={`Ventas acumuladas: ${vendido}. ${hoy ? 'Ayer' : 'Periodo anterior'} en línea punteada.`}
+          >
+            <defs>
+              <linearGradient id="sis-hoy-fondo" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#a68a6b" stopOpacity="0.28" />
+                <stop offset="1" stopColor="#a68a6b" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            {[8, 70, 132].map((y) => (
+              <line key={y} x1="4" x2="536" y1={y} y2={y} stroke="var(--line)" />
+            ))}
+            {fondo ? <path d={fondo} fill="url(#sis-hoy-fondo)" /> : null}
+            <path
+              d={trazo(previa, n, tope, 540, 140, 8).d}
+              fill="none"
+              stroke="var(--tx-3)"
+              strokeWidth="2"
+              strokeDasharray="5 5"
+            />
+            <path
+              d={grande.d}
+              fill="none"
+              stroke="var(--tx)"
+              strokeWidth="3"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            {grande.fin ? (
+              <circle
+                cx={grande.fin.x}
+                cy={grande.fin.y}
+                r="6"
+                fill="var(--gold-500)"
+                stroke="var(--card)"
+                strokeWidth="2.5"
+              />
+            ) : null}
+          </svg>
+          <div className="horas">
+            {hoy ? (
+              ['0 h', '6 h', '12 h', '18 h', '24 h'].map((h) => <span key={h}>{h}</span>)
+            ) : (
+              <>
+                <span>{datos.chartData[0]?.label}</span>
+                <span>{datos.chartData.at(-1)?.label}</span>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="tres">
+          <div>
+            <span>Boletos</span>
+            <b>{k ? ENTERO.format(k.ticketsSold.value) : '—'}</b>
+          </div>
+          <div>
+            <span>Ventas</span>
+            <b>{k ? ENTERO.format(k.ordersCompleted.value) : '—'}</b>
+          </div>
+          <div>
+            <span>Neto</span>
+            <b>{k ? dinero(k.netRevenue.value) : '—'}</b>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Canales({ datos, clave }: { datos: Datos; clave: DashboardRangeKey }) {
+  const filas = channelRows(datos.executive.data?.revenueByChannel).filter((f) => f.revenue > 0);
+  const ventas = datos.executive.data?.kpis.ordersCompleted.value ?? 0;
+  if (!filas.length) return null;
+  const color = (c: string) => COLOR_CANAL[c.toUpperCase()] ?? '#f08c00';
+  return (
+    <section className="card canales">
+      <div className="enc">
+        <h2>{clave === 'today' ? 'Por dónde se vendió hoy' : 'Por dónde se vendió'}</h2>
+        <span className="sub">
+          {ENTERO.format(ventas)} {ventas === 1 ? 'venta' : 'ventas'}
+        </span>
+      </div>
+      <div className="tira" aria-hidden="true">
+        {filas.map((f) => (
+          <i key={f.key} style={{ flexGrow: f.revenue, background: color(f.key) }} />
+        ))}
+      </div>
+      <div className="leg">
+        {filas.map((f) => (
+          <span key={f.key}>
+            <i style={{ background: color(f.key) }} />
+            {f.label} <b>{dinero(f.revenue)}</b>
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ próximos eventos
+
+function Proximos({
+  datos,
+  role,
+  modulos,
+}: {
+  datos: Datos;
+  role: string | null;
+  modulos: ReadonlySet<Modulo>;
+}) {
+  const eventos = useEvents();
+  const lista = useMemo(() => eventosPorVenir(eventos.data).slice(0, 4), [eventos.data]);
+  const ritmos = useMemo(
+    () => new Map((datos.salesPace.data?.events ?? []).map((e) => [e.eventId, e])),
+    [datos.salesPace.data]
+  );
+  const puedeVer = modulos.has('admin.eventos');
+  if (!puedeVer) return null;
+  if (eventos.isPending)
+    return <div className="card hueso" aria-busy="true" aria-label="Cargando" />;
+  if (eventos.isError) {
+    return (
+      <Estado
+        glifo="calendar-star"
+        titulo="No pudimos cargar tus eventos"
+        error
+        acciones={
+          <button type="button" className="btn pri" onClick={() => void eventos.refetch()}>
+            Reintentar
+          </button>
+        }
+      />
+    );
+  }
+  return (
+    <>
+      <div className="tit2">
+        <h2>Próximos eventos</h2>
+        <span className="marca-l">
+          <i />
+          Esperado
+        </span>
+        <Link href="/events" className="liga">
+          Ver todos
+        </Link>
+      </div>
+      {lista.length === 0 ? (
+        <Estado
+          glifo="calendar-star"
+          titulo="No hay eventos por venir"
+          acciones={
+            hasCapability(role, 'events.manage') ? (
+              <Link href="/events/new" className="btn pri">
+                Crear evento
+              </Link>
+            ) : null
+          }
+        />
+      ) : (
+        <ul className="card fevs">
+          {lista.map((e) => (
+            <Fila key={e.id} evento={e} ritmo={ritmos.get(e.id)} />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function Fila({
+  evento: e,
+  ritmo,
+}: {
+  evento: EventoProximo;
+  ritmo: { paceDelta: number; expectedPace: number } | undefined;
+}) {
+  const pct = e.capacidad > 0 ? Math.round((e.vendidos / e.capacidad) * 100) : 0;
+  const r = ritmoDe(ritmo, e.publicado, { vendidos: e.vendidos, empieza: e.startsAt });
+  return (
+    <li>
+      <Link href={`/events/${e.id}`} className="fev">
+        <span className="arte">
+          <EventoArte
+            artwork={e.artwork}
+            imagen={e.imagen}
+            variante="poster"
+            sizes="40px"
+            ancho={40}
+          />
+        </span>
+        <span className="tx">
+          <b>{e.title}</b>
+          <span>
+            <span className="nw">{cuando(e.startsAt)}</span> ·{' '}
+            <span className="nw">
+              {ENTERO.format(e.vendidos)} de {ENTERO.format(e.capacidad)}
+            </span>
+          </span>
+        </span>
+        <span className="avance">
+          <i className={`st ${r.tono}`}>{r.texto}</i>
+          <span className="pista">
+            <u className={r.tono} style={{ width: `${Math.min(100, pct)}%` }} />
+            {r.esperado != null ? <s style={{ left: `${r.esperado}%` }} /> : null}
+          </span>
+        </span>
+        <strong>{pct} %</strong>
+      </Link>
+    </li>
+  );
+}

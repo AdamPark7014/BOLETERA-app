@@ -232,7 +232,7 @@
     }
 
     &:active {
-      background: rgba(255, 255, 255, 0.04);
+      background: rgba(var(--tinte, 255, 255, 255), 0.04);
     }
 
     > :first-child {
@@ -247,9 +247,7 @@
   }
 
   .name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .bio,
@@ -260,10 +258,9 @@
   }
 
   .main > .meta {
-    overflow: hidden;
-    font-size: 13px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 14px;
+    line-height: 20px;
+    text-wrap: pretty;
   }
 
   // «Editar» cubre el renglón entero: un toque abre la ficha.

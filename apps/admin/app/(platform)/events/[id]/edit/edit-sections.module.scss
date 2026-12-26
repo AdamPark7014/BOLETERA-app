@@ -1102,7 +1102,7 @@
   }
   // Desde aquí el marco pone la barra de módulos abajo (tablet y teléfono): la acción va justo encima.
   .barra {
-    bottom: 80px;
+    bottom: var(--bajo-barra, 80px);
   }
   .pagina :is(input, select, textarea, button, a) {
     scroll-margin-bottom: 210px;
@@ -1112,7 +1112,7 @@
 // cabecera se reduce a un renglón (y se va con el desplazamiento) y la barra de guardar queda en un botón.
 @media (max-width: 1100px) and (max-height: 500px) {
   .barra {
-    bottom: 62px;
+    bottom: var(--bajo-barra, 62px);
     padding: 6px 8px 6px 14px;
     gap: 8px 16px;
   }

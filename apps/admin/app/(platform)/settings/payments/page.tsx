@@ -2,7 +2,7 @@
 
 import { NoAccess } from '@/app/(platform)/events/_ticket/NoAccess';
 import { Suspense, useEffect, useState } from 'react';
-import { TicketButton } from '@boletera/ui';
+import { Field, TicketButton } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
@@ -10,6 +10,7 @@ import { AdminFrame } from '../../events/_ticket/AdminFrame';
 import { Switch } from '../../events/_ticket/controls';
 import styles from '../../events/_ticket/frame.module.scss';
 import { asRecord, readString, yesNo } from '../../events/_ticket/read';
+import msi from './msi.module.scss';
 
 type Config = {
   mode: string;
@@ -248,27 +249,28 @@ function PagosBody() {
         <h1 className={styles.sectionTitle}>Pasarela de pago</h1>
       </header>
 
-      <div className={styles.card} style={{ marginBottom: 24 }}>
-        <h2 className={styles.sectionTitle}>Meses sin intereses</h2>
+      <div className={msi.msi}>
+        <h2 className={msi.titulo}>Meses sin intereses</h2>
         <p className={styles.kpiNote}>
-          Monto mínimo y plazos que ve el comprador. Banorte recibe el plan con BANORTE_MSI_FIELD_*
-          (por omisión NUMERO_MENSUALIDADES / PROMOCION=MSI).
+          Desde qué monto y a cuántos meses puede pagar el comprador con tarjeta.
         </p>
-        <label>
-          Monto mínimo
-          <input
+        <div className={msi.campos}>
+          <Field
+            label="Monto mínimo"
             type="number"
             min={1}
             value={msiMin}
             onChange={(e) => setMsiMin(Number(e.target.value))}
           />
-        </label>
-        <label>
-          Plazos (ej. 1,3,6,9,12)
-          <input value={msiPlans} onChange={(e) => setMsiPlans(e.target.value)} />
-        </label>
+          <Field
+            label="Meses, separados por comas"
+            inputMode="numeric"
+            value={msiPlans}
+            onChange={(e) => setMsiPlans(e.target.value)}
+          />
+        </div>
         <TicketButton type="button" onClick={() => void saveMsi()} disabled={saving}>
-          Guardar MSI
+          Guardar meses
         </TicketButton>
         {msiSaved ? (
           <p className={styles.kpiNote}>

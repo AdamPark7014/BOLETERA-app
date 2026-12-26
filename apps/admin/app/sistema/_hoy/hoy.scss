@@ -1,0 +1,611 @@
+// «Hoy» del sistema único (dibujo su6-1-hoy). Todo cuelga de `.bts.p-hoy`.
+.bts.p-hoy {
+  .cab h1 {
+    overflow-wrap: anywhere;
+  }
+
+  .hoy,
+  .hoy .col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .tit2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 32px;
+    padding: 4px 4px 0;
+  }
+
+  .tit2 h2 {
+    margin-right: auto;
+  }
+
+  .liga {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin: -12px 0;
+    font-weight: 600;
+    color: var(--gold-text);
+    white-space: nowrap;
+  }
+
+  // ------------------------------------------------------- lo siguiente y las demás decisiones
+  .sig {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow: hidden;
+    padding-left: 20px;
+  }
+
+  .sig::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--m-coral);
+  }
+
+  .sig .top {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .sig .top .tx {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .sig .monto {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    color: var(--tx-3);
+  }
+
+  .sig .monto strong {
+    font: 700 20px/24px var(--f-display);
+    color: var(--tx);
+    white-space: nowrap;
+  }
+
+  .sig .botones {
+    display: flex;
+    gap: 8px;
+  }
+
+  .sig .botones .btn.pri {
+    flex: 1;
+  }
+
+  .decs {
+    padding: 0 16px;
+  }
+
+  .decs li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  // En teléfono caben tres; «Ver las N» abre el resto.
+  .decs:not(.todas) li:nth-child(n + 4) {
+    display: none;
+  }
+
+  .dec {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 8px 0;
+  }
+
+  .dec .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .dec .tx > span {
+    color: var(--tx-3);
+  }
+
+  .dec .q {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    white-space: nowrap;
+  }
+
+  .dec .q strong {
+    font: 700 16px/20px var(--f-display);
+  }
+
+  .dec .q span {
+    color: var(--tx-3);
+  }
+
+  .dec .q span.viejo {
+    color: var(--warn);
+    font-weight: 600;
+  }
+
+  .todo-bien {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--ok);
+    font-weight: 600;
+  }
+
+  // ------------------------------------------------------- ventas
+  .ventas {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ventas h2 {
+    font: 600 16px/20px var(--f-text);
+    color: var(--tx-2);
+  }
+
+  // Título que abre los periodos (el select va encima, invisible; el área tocable mide 44 px).
+  .ventas .periodo {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 44px;
+    margin-block: -10px;
+    color: var(--tx-2);
+  }
+
+  .ventas .periodo select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  .ventas .periodo:focus-within {
+    outline: 2px solid var(--tx);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+
+  .ventas .r2 {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+  }
+
+  .ventas .r2 .cif {
+    min-width: 0;
+  }
+
+  .ventas .r2 svg {
+    min-width: 0;
+    flex: 0 1 120px;
+  }
+
+  .ventas .r3 {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    color: var(--tx-3);
+  }
+
+  .ventas .r3 b {
+    color: var(--tx);
+  }
+
+  .solo-ancho,
+  .kpi,
+  .canales {
+    display: none;
+  }
+
+  .kpi .leyg {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-top: 4px;
+    color: var(--tx-3);
+  }
+
+  .kpi .leyg i {
+    display: inline-block;
+    vertical-align: middle;
+    width: 16px;
+    margin-right: 8px;
+  }
+
+  .kpi .leyg i.h {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--tx);
+  }
+
+  .kpi .leyg i.a {
+    height: 2px;
+    background: repeating-linear-gradient(90deg, var(--tx-3) 0 4px, transparent 4px 8px);
+  }
+
+  .kpi .leyg .pill {
+    margin-left: auto;
+  }
+
+  .kpi .graf svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .kpi .horas {
+    display: flex;
+    justify-content: space-between;
+    color: var(--tx-3);
+  }
+
+  .kpi .tres {
+    display: grid;
+    grid-template-columns: 0.8fr 0.8fr 1.4fr;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+
+  .kpi .tres > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .kpi .tres > div + div {
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
+  }
+
+  .kpi .tres span {
+    color: var(--tx-3);
+  }
+
+  .kpi .tres b {
+    font: 700 20px/32px var(--f-display);
+  }
+
+  .canales {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .canales h2 {
+    font: 600 16px/20px var(--f-text);
+  }
+
+  .canales .tira {
+    display: flex;
+    gap: 4px;
+    height: 12px;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .canales .tira i {
+    flex-basis: 0;
+    min-width: 8px;
+  }
+
+  .canales .leg {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 12px;
+    color: var(--tx-2);
+  }
+
+  .canales .leg i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    margin-right: 8px;
+  }
+
+  // ------------------------------------------------------- próximos eventos
+  .marca-l {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--tx-3);
+    white-space: nowrap;
+  }
+
+  .marca-l i {
+    width: 4px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--tx);
+  }
+
+  .fevs {
+    margin-top: 8px;
+    padding: 0 12px;
+  }
+
+  .fevs li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .fev {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 64px;
+    padding: 8px 0;
+  }
+
+  .fev .arte {
+    width: 36px;
+    height: 48px;
+    flex: none;
+    border-radius: 12px;
+    overflow: hidden;
+    --v4-ev-soft: var(--bg-2);
+    --v4-gold-hi: var(--gold-300);
+  }
+
+  .fev .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  // El nombre y «0 de 120» se leen completos: en dos renglones, no cortados con «…».
+  .fev .tx b,
+  .fev .tx > span {
+    overflow-wrap: anywhere;
+  }
+
+  .fev .tx > span {
+    color: var(--tx-3);
+  }
+
+  // La fecha y «0 de 120» bajan enteros de renglón, sin partirse a la mitad.
+  .fev .tx .nw {
+    white-space: nowrap;
+  }
+
+  .fev .avance {
+    width: 80px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .fev .st {
+    font-style: normal;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .st.gris {
+    color: var(--tx-2);
+  }
+  .st.ok {
+    color: var(--ok);
+  }
+  .st.info {
+    color: var(--info);
+  }
+  .st.warn {
+    color: var(--warn);
+  }
+  .st.bad {
+    color: var(--bad);
+  }
+
+  .fev .pista {
+    display: block;
+    position: relative;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--bg-2);
+  }
+
+  .fev .pista u {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    text-decoration: none;
+  }
+
+  .fev .pista u.gris {
+    background: var(--tx-3);
+  }
+  .fev .pista u.ok {
+    background: var(--ok);
+  }
+  .fev .pista u.info {
+    background: var(--info);
+  }
+  .fev .pista u.warn {
+    background: var(--warn);
+  }
+  .fev .pista u.bad {
+    background: var(--bad);
+  }
+
+  .fev .pista s {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 4px;
+    margin-left: -2px;
+    border-radius: 999px;
+    background: var(--tx);
+    box-shadow: 0 0 0 2px var(--card);
+    text-decoration: none;
+  }
+
+  .fev strong {
+    width: 48px;
+    text-align: right;
+    font: 700 16px/20px var(--f-display);
+    white-space: nowrap;
+  }
+
+  .falla {
+    order: -1;
+  }
+}
+
+// ------------------------------------------------------------------ tableta: la cifra con su gráfica
+// Teléfono angosto: la fecha cabe entera y el avance baja a su renglón.
+@media (max-width: 439px) {
+  .bts.p-hoy .fev {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 6px;
+
+    .arte {
+      grid-row: span 2;
+    }
+
+    .avance {
+      grid-row: 2;
+      grid-column: 2 / -1;
+      width: auto;
+      flex-direction: row;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .pista {
+      flex: 1;
+    }
+
+    strong {
+      grid-row: 1;
+      grid-column: 3;
+    }
+  }
+}
+
+@media (min-width: 600px) and (min-height: 501px) {
+  .bts.p-hoy {
+    .ventas {
+      display: none;
+    }
+
+    .solo-ancho {
+      display: flex;
+    }
+
+    .solo-ancho .seg {
+      width: 320px;
+    }
+
+    .liga.todas {
+      display: none;
+    }
+
+    .decs:not(.todas) li:nth-child(n + 5) {
+      display: none;
+    }
+
+    .decs:not(.todas) li:nth-child(n + 4) {
+      display: block;
+    }
+
+    .kpi {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px 24px;
+    }
+
+    .kpi .graf {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+    }
+
+    .kpi .tres {
+      grid-column: 1;
+      align-self: end;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ dos columnas
+@media (min-width: 1000px) and (min-height: 501px) {
+  .bts.p-hoy {
+    .hoy {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 16px 24px;
+    }
+
+    .falla {
+      grid-column: 1 / -1;
+    }
+
+    .canales {
+      display: flex;
+    }
+
+    .kpi {
+      display: flex;
+      flex-direction: column;
+    }
+
+    // En columna, el «abajo» de la rejilla de tableta las mandaba a la derecha.
+    .kpi .tres {
+      align-self: stretch;
+    }
+
+    .solo-ancho .seg {
+      width: 288px;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ teléfono acostado
+@media (min-width: 600px) and (max-height: 500px) {
+  .bts.p-hoy {
+    .hoy {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 8px 12px;
+    }
+
+    .falla {
+      grid-column: 1 / -1;
+    }
+
+    .fev .avance {
+      display: none;
+    }
+  }
+}

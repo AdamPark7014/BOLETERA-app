@@ -683,7 +683,7 @@
   }
   .barra {
     position: sticky;
-    bottom: 76px;
+    bottom: var(--bajo-barra, 76px);
     padding: 12px 16px;
   }
   .arteLienzo {

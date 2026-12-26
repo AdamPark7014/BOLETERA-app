@@ -1,6 +1,7 @@
 // Cabecera compacta de «Plano del evento»: la portada grande del evento aquí estorbaría al plano.
 .pagina {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   min-width: 0;
   padding-bottom: 32px;

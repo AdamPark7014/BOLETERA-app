@@ -1,0 +1,327 @@
+/**
+ * Cuentas de la pantalla «Hoy» del sistema único: qué espera una decisión, cómo va cada evento y la curva de
+ * ventas. Sin dependencias ni red, para probarlo solo.
+ */
+
+export type OrdenPendiente = {
+  id: string;
+  quien: string;
+  evento: string;
+  canal: string;
+  boletos: number;
+  monto: number | null;
+  desde: string;
+};
+
+export type Reembolso = {
+  id: string;
+  ordenId: string | null;
+  quien: string;
+  evento: string;
+  monto: number;
+  desde: string;
+};
+
+/** Aviso de las métricas (inventario, fraude…); el ritmo de venta no entra: se ve en cada evento. */
+export type AlertaZona = {
+  id: string;
+  titulo: string;
+  nombre: string;
+  href: string;
+  icono?: Decision['icono'];
+};
+
+export type Decision = {
+  clave: string;
+  tipo: 'sin_boletos' | 'reembolso' | 'sin_red' | 'pagos' | 'aviso';
+  icono: 'a_sinboletos' | 'reembolsos' | 'a_atorados' | 'a_contracargos' | 'recintos';
+  titulo: string;
+  detalle: string;
+  monto: number | null;
+  desde: string | null;
+  href: string;
+  /** Cuántas cosas representa la fila (suma del «N cosas esperan tu decisión»). */
+  cuenta: number;
+};
+
+const num = (v: unknown): number | null => {
+  const n = typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+const txt = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const obj = (v: unknown): Record<string, unknown> =>
+  v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+
+/** `GET /admin/orders?…` → filas y total. */
+export function leerOrdenes(respuesta: unknown): { filas: OrdenPendiente[]; total: number } {
+  const r = obj(respuesta);
+  const filas = (Array.isArray(r.data) ? r.data : []).flatMap((cruda) => {
+    const o = obj(cruda);
+    const id = txt(o.id);
+    if (!id) return [];
+    return [
+      {
+        id,
+        quien: txt(o.buyerName) || 'Comprador sin nombre',
+        evento: txt(obj(o.event).title),
+        canal: txt(o.channel),
+        boletos: num(o.ticketCount) ?? 0,
+        monto: num(o.chargedAmount) ?? num(o.expectedAmount),
+        desde: txt(o.createdAt),
+      },
+    ];
+  });
+  return { filas, total: num(r.total) ?? filas.length };
+}
+
+/** `GET /payments/refunds?status=PENDING` → filas. */
+export function leerReembolsos(respuesta: unknown): { filas: Reembolso[]; hayMas: boolean } {
+  const r = obj(respuesta);
+  const filas = (Array.isArray(r.data) ? r.data : []).flatMap((cruda) => {
+    const f = obj(cruda);
+    const id = txt(f.id);
+    if (!id) return [];
+    const orden = obj(f.order);
+    return [
+      {
+        id,
+        ordenId: txt(orden.id) || null,
+        quien: txt(orden.buyerName) || 'Comprador sin nombre',
+        evento: txt(obj(orden.event).title),
+        monto: num(f.amount) ?? 0,
+        desde: txt(f.requestedAt),
+      },
+    ];
+  });
+  return { filas, hayMas: r.hasMore === true };
+}
+
+const CANAL: Record<string, string> = {
+  WEB: 'en la web',
+  MOBILE: 'en la app',
+  APP: 'en la app',
+  TAQUILLA: 'en taquilla',
+  PHONE: 'por teléfono',
+};
+
+const boletos = (n: number) => `${n} ${n === 1 ? 'boleto' : 'boletos'}`;
+
+const juntar = (partes: (string | null | undefined)[]) => partes.filter(Boolean).join(' · ');
+
+function nombres(lista: readonly string[], total: number): string {
+  const dos = lista.slice(0, 2);
+  const resto = total - dos.length;
+  if (resto > 0) return `${dos.join(', ')} y ${resto} más`;
+  return dos.join(' y ');
+}
+
+/**
+ * La lista de decisiones, en orden: primero el dinero cobrado sin boleto, luego los reembolsos pedidos (el más
+ * viejo arriba), las ventas sin red, los pagos sin confirmar y las zonas que se agotan.
+ */
+export function armarDecisiones(entrada: {
+  porReembolsar: { filas: OrdenPendiente[]; total: number };
+  reembolsos: { filas: Reembolso[]; hayMas: boolean };
+  sinRed: number;
+  sinConfirmar: { filas: OrdenPendiente[]; total: number };
+  zonas: readonly AlertaZona[];
+}): { filas: Decision[]; total: number } {
+  const { porReembolsar, reembolsos, sinRed, sinConfirmar, zonas } = entrada;
+  const filas: Decision[] = porReembolsar.filas.map((o) => ({
+    clave: `sb-${o.id}`,
+    tipo: 'sin_boletos',
+    icono: 'a_sinboletos',
+    titulo: `${o.quien} pagó y no recibió boletos`,
+    detalle: juntar([
+      o.boletos ? `${boletos(o.boletos)} de ${o.evento}` : o.evento,
+      CANAL[o.canal] ? `comprados ${CANAL[o.canal]}` : null,
+    ]),
+    monto: o.monto,
+    desde: o.desde || null,
+    href: `/orders/${o.id}`,
+    cuenta: 1,
+  }));
+  const demas = porReembolsar.total - porReembolsar.filas.length;
+  if (demas > 0) {
+    filas.push({
+      clave: 'sb-mas',
+      tipo: 'sin_boletos',
+      icono: 'a_sinboletos',
+      titulo: `${demas} más cobradas sin boleto`,
+      detalle: 'Ver la lista completa',
+      monto: null,
+      desde: null,
+      href: '/orders?estado=PENDING_REFUND',
+      cuenta: demas,
+    });
+  }
+  for (const r of [...reembolsos.filas].sort((a, b) => a.desde.localeCompare(b.desde))) {
+    filas.push({
+      clave: `re-${r.id}`,
+      tipo: 'reembolso',
+      icono: 'reembolsos',
+      titulo: `Reembolso · ${r.quien}`,
+      detalle: r.evento,
+      monto: r.monto,
+      desde: r.desde || null,
+      href: r.ordenId ? `/orders/${r.ordenId}` : '/orders/refunds',
+      cuenta: 1,
+    });
+  }
+  if (reembolsos.hayMas) {
+    filas.push({
+      clave: 're-mas',
+      tipo: 'reembolso',
+      icono: 'reembolsos',
+      titulo: 'Hay más reembolsos pedidos',
+      detalle: 'Ver la cola completa',
+      monto: null,
+      desde: null,
+      href: '/orders/refunds',
+      cuenta: 0,
+    });
+  }
+  if (sinRed > 0) {
+    filas.push({
+      clave: 'sin-red',
+      tipo: 'sin_red',
+      icono: 'a_atorados',
+      titulo: `${sinRed} ${sinRed === 1 ? 'venta sin red' : 'ventas sin red'} por revisar`,
+      detalle: 'Cobradas en taquilla sin conexión',
+      monto: null,
+      desde: null,
+      href: '/taquilla#sin-red',
+      cuenta: sinRed,
+    });
+  }
+  if (sinConfirmar.total > 0) {
+    const completas = sinConfirmar.filas.length >= sinConfirmar.total;
+    const masViejo = sinConfirmar.filas.map((o) => o.desde).sort()[0] ?? null;
+    filas.push({
+      clave: 'pagos',
+      tipo: 'pagos',
+      icono: 'a_atorados',
+      titulo:
+        sinConfirmar.total === 1
+          ? `Pago de ${sinConfirmar.filas[0]?.quien ?? 'un comprador'} sin confirmar`
+          : `${sinConfirmar.total} pagos sin confirmar`,
+      detalle:
+        sinConfirmar.total === 1
+          ? (sinConfirmar.filas[0]?.evento ?? '')
+          : nombres([...new Set(sinConfirmar.filas.map((o) => o.quien))], sinConfirmar.total),
+      monto: completas ? sinConfirmar.filas.reduce((s, o) => s + (o.monto ?? 0), 0) : null,
+      desde: masViejo,
+      href: '/orders?estado=PENDING',
+      cuenta: sinConfirmar.total,
+    });
+  }
+  // Los avisos se juntan por tipo: «3 zonas agotadas» en vez de tres filas casi iguales.
+  const porTitulo = new Map<string, AlertaZona[]>();
+  for (const z of zonas) {
+    const lista = porTitulo.get(z.titulo);
+    if (lista) lista.push(z);
+    else porTitulo.set(z.titulo, [z]);
+  }
+  for (const [titulo, lista] of porTitulo) {
+    const una = lista.length === 1 ? lista[0]! : null;
+    filas.push({
+      clave: `aviso-${titulo}`,
+      tipo: 'aviso',
+      icono: lista[0]!.icono ?? 'recintos',
+      titulo: una ? `${titulo}: ${una.nombre}` : `${titulo} · ${lista.length}`,
+      detalle: una
+        ? 'Revisar el evento'
+        : nombres(
+            lista.map((z) => z.nombre),
+            lista.length
+          ),
+      monto: null,
+      desde: null,
+      href: una ? una.href : '/analytics',
+      cuenta: 1,
+    });
+  }
+  return { filas, total: filas.reduce((s, f) => s + f.cuenta, 0) };
+}
+
+/** «hace 45 min», «hace 2 h», «hace 3 días». */
+export function haceCuanto(iso: string | null, ahora = Date.now()): string {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(t)) return '';
+  const min = Math.max(0, Math.floor((ahora - t) / 60_000));
+  if (min < 1) return 'ahora';
+  if (min < 60) return `hace ${min} min`;
+  const horas = Math.floor(min / 60);
+  if (horas < 24) return `hace ${horas} h`;
+  const dias = Math.floor(horas / 24);
+  return `hace ${dias} ${dias === 1 ? 'día' : 'días'}`;
+}
+
+/** Dos días o más esperando: se marca en ámbar. */
+export function yaEsViejo(iso: string | null, ahora = Date.now()): boolean {
+  const t = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(t) && ahora - t >= 48 * 3_600_000;
+}
+
+export type Ritmo = {
+  texto: string;
+  tono: 'ok' | 'info' | 'warn' | 'bad' | 'gris';
+  esperado: number | null;
+};
+
+const DIA_MX = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' });
+/** Días de calendario (hora de México) que faltan para la función; 0 = hoy. */
+function diasPara(iso: string, ahora: number): number {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return Number.POSITIVE_INFINITY;
+  return Math.round((Date.parse(DIA_MX.format(t)) - Date.parse(DIA_MX.format(ahora))) / 86_400_000);
+}
+
+/**
+ * La palabra y el color del avance de un evento, con los mismos cortes que las alertas del API. Sin ventas o sin
+ * con qué comparar no hay verde ni azul: a un día sin vender nada ya va atrasado.
+ */
+export function ritmoDe(
+  fila: { paceDelta: number; expectedPace: number } | undefined,
+  publicado: boolean,
+  evento: { vendidos: number; empieza: string },
+  ahora = Date.now()
+): Ritmo {
+  if (!publicado) return { texto: 'Sin publicar', tono: 'gris', esperado: null };
+  const esperado =
+    fila && fila.expectedPace > 0 ? Math.round(Math.min(1, fila.expectedPace) * 100) : null;
+  if (evento.vendidos <= 0) {
+    return diasPara(evento.empieza, ahora) <= 1
+      ? { texto: 'Atrasado', tono: 'bad', esperado }
+      : { texto: 'Sin ventas aún', tono: 'gris', esperado };
+  }
+  if (!fila || esperado == null) return { texto: 'En venta', tono: 'gris', esperado: null };
+  const desvio = Math.round(fila.paceDelta * 100);
+  if (desvio <= -30) return { texto: 'Atrasado', tono: 'bad', esperado };
+  if (desvio <= -10) return { texto: 'Vigilar', tono: 'warn', esperado };
+  if (desvio >= 5) return { texto: 'Adelantado', tono: 'ok', esperado };
+  return { texto: 'Al corriente', tono: 'info', esperado };
+}
+
+/** Suma corrida de la serie. */
+export function acumular(puntos: readonly { value: number }[]): number[] {
+  let suma = 0;
+  return puntos.map((p) => (suma += p.value));
+}
+
+/** Trazo SVG de una serie que ocupa `n` lugares del ancho (la de hoy se corta en la hora actual). */
+export function trazo(
+  valores: readonly number[],
+  n: number,
+  tope: number,
+  ancho: number,
+  alto: number,
+  margen = 6
+): { d: string; fin: { x: number; y: number } | null } {
+  if (!valores.length || n < 1) return { d: '', fin: null };
+  const x = (i: number) => margen + (i / Math.max(1, n - 1)) * (ancho - 2 * margen);
+  const y = (v: number) => alto - margen - (v / (tope || 1)) * (alto - 2 * margen);
+  const puntos = valores.map((v, i) => ({ x: x(i), y: y(v) }));
+  const d = puntos.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
+  return { d, fin: puntos.at(-1) ?? null };
+}

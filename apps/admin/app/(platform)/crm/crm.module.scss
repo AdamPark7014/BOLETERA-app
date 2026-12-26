@@ -81,9 +81,9 @@
 }
 
 .chipOn {
-  border-color: #fff;
-  background: #fff;
-  color: #000;
+  border-color: var(--sel, #fff);
+  background: var(--sel, #fff);
+  color: var(--sobre-sel, #000);
   font-weight: 600;
 }
 

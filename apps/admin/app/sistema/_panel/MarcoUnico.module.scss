@@ -1,0 +1,231 @@
+// El marco del sistema único alrededor de las pantallas que ya existían. La barra la pinta <Marco>; aquí solo el hueco
+// que le corresponde al contenido (los mismos cortes: teléfono, riel desde 600, barra lateral desde 1200).
+
+.soloNav {
+  &:global(.bts) {
+    min-height: 0;
+    padding: 0;
+    background: none;
+  }
+
+  > main {
+    display: none !important;
+  }
+}
+
+.cuerpo.cuerpo {
+  display: block;
+  padding: 0 16px 128px;
+}
+
+.barra {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -16px;
+  padding: max(12px, env(safe-area-inset-top)) 16px 8px;
+  background: var(--v4-bg);
+}
+
+.circulo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--v4-card);
+  color: var(--v4-tx);
+  box-shadow: 0 0 0 1px var(--v4-line-2);
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--v4-sunk);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--v4-tx);
+    outline-offset: 2px;
+  }
+}
+
+// El título chico solo aparece cuando el grande de la pantalla ya se fue: nunca se lee dos veces.
+.titulo {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--v4-tx);
+  font:
+    600 16px/20px var(--font-geist, 'Geist'),
+    system-ui,
+    sans-serif;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.tituloOn {
+  opacity: 1;
+  transform: none;
+}
+
+.hermanas {
+  display: none;
+}
+
+.pagina {
+  // Dónde se pega una barra de guardar: justo encima de la barra de pestañas del teléfono; con riel, al borde.
+  --bajo-barra: calc(100px + env(safe-area-inset-bottom));
+
+  min-width: 0;
+  padding-top: 8px;
+  outline: 0;
+
+  @media (min-width: 600px) {
+    --bajo-barra: 16px;
+  }
+
+  // La lista desplegable del navegador, con la flecha del panel y no la del sistema operativo.
+  select:not([multiple]) {
+    padding-right: 40px;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f5f6b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 20px;
+    text-overflow: clip;
+  }
+}
+
+.pagina {
+  // Un solo tamaño de título en todo el panel, el mismo de Hoy y Ventas (`--t1` del sistema).
+  h1:not(:global([data-evento] h1)) {
+    font:
+      700 32px/40px var(--font-archivo, 'Archivo'),
+      'Arial Narrow',
+      system-ui,
+      sans-serif;
+    font-stretch: 112%;
+    letter-spacing: -0.02em;
+    text-transform: none;
+    text-wrap: balance;
+  }
+
+  // Título y contenido, un solo ritmo: 24 px (las pantallas viejas dejaban 56).
+  header:has(> h1) {
+    margin-bottom: 0;
+  }
+
+  section:has(> header > h1) {
+    gap: 24px;
+  }
+
+  section:not([class*='page']) > header:has(> h1) {
+    margin-bottom: 24px;
+  }
+}
+
+.lienzo.lienzo {
+  max-width: none;
+  padding: 0;
+}
+
+@media (min-width: 600px) {
+  .cuerpo.cuerpo {
+    padding: 0 24px 32px 120px;
+  }
+
+  .barra {
+    margin: 0 -24px 0 -8px;
+    padding: 16px 24px 8px 8px;
+  }
+
+  .titulo {
+    text-align: left;
+  }
+
+  .hermanas {
+    display: flex;
+    gap: 8px;
+    margin: 0 -8px 8px;
+    padding: 4px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    a {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 999px;
+      color: var(--v4-tx-2);
+      font-weight: 600;
+    }
+
+    a:hover {
+      background: var(--v4-sunk);
+    }
+
+    a[aria-current='page'] {
+      background: var(--v4-card);
+      color: var(--v4-tx);
+      box-shadow: 0 0 0 1px var(--v4-line-2);
+    }
+  }
+}
+
+@media (min-width: 600px) and (max-height: 500px) {
+  .cuerpo.cuerpo {
+    padding-left: 104px;
+  }
+
+  .barra {
+    position: static;
+  }
+}
+
+@media (min-width: 1200px) {
+  .cuerpo.cuerpo {
+    padding: 0 32px 40px 272px;
+  }
+
+  .barra,
+  .hermanas,
+  .pagina {
+    width: 100%;
+    max-width: 1320px;
+    margin-inline: auto;
+  }
+
+  .barra {
+    padding-inline: 0;
+  }
+}
+
+@media (min-width: 1200px) and (pointer: fine) {
+  .circulo {
+    width: 36px;
+    height: 36px;
+  }
+
+  .hermanas a {
+    min-height: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .titulo {
+    transition: none;
+  }
+}

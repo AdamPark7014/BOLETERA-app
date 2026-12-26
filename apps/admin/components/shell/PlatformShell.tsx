@@ -6,6 +6,7 @@ import { Skeleton } from '@boletera/ui';
 import { usePrefetchNavigation } from '@/lib/prefetch';
 import { canAccessBackoffice } from '@/lib/permissions';
 import { useSession } from '@/lib/use-session';
+import { PRECIOS_NUEVOS } from '@/app/(platform)/_v5/rutas';
 import { NoPanelAccess } from './NoPanelAccess';
 import { ShellCommandPalette, type CommandPaletteMode } from './ShellCommandPalette';
 import { ShellSidebar } from './ShellSidebar';
@@ -165,7 +166,13 @@ function PlatformShellInner({ children }: PlatformShellProps) {
     // Las pantallas Black Ticket son oscuras: mientras se lee la sesión, fondo oscuro liso
     // (el esqueleto claro del shell viejo destellaba en blanco antes de cada pantalla).
     if (isTicketSurface(pathname)) {
-      return <div className={styles.bare} aria-busy="true" aria-label="Cargando" />;
+      return (
+        <div
+          className={PRECIOS_NUEVOS ? undefined : styles.bare}
+          aria-busy="true"
+          aria-label="Cargando"
+        />
+      );
     }
     return <ShellLoading />;
   }

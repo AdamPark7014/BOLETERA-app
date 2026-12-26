@@ -24,7 +24,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text);
+  color: #f5f5f7; /* siempre sobre el arte oscuro */
   font-size: calc(var(--thumb-size, 64px) * 0.32);
   font-weight: 700;
   letter-spacing: 0.04em;

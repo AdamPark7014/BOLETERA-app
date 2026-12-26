@@ -6,7 +6,7 @@
   gap: $space-1;
   min-width: 0;
   font-family: $bt-font-ui;
-  color: $bt-text;
+  color: var(--c-text, #{$bt-text});
 }
 
 .label {
@@ -14,7 +14,7 @@
   line-height: $bt-caption-line;
   font-weight: $bt-weight-regular;
   letter-spacing: $bt-caption-tracking;
-  color: $bt-text;
+  color: var(--c-text, #{$bt-text});
 }
 
 .control {
@@ -23,8 +23,8 @@
   gap: $space-2;
   box-sizing: border-box;
   padding-inline: $space-3;
-  background: $bt-ink-sunken;
-  border: 1px solid $bt-control-border;
+  background: var(--c-ink-sunken, #{$bt-ink-sunken});
+  border: 1px solid var(--c-control-border, #{$bt-control-border});
   border-radius: $bt-radius-m;
   transition:
     border-color var(--move-state, #{$bt-move-state}) $bt-ease,
@@ -32,7 +32,7 @@
 
   &:focus-within {
     border-color: transparent;
-    outline: $bt-focus-width solid $bt-focus;
+    outline: $bt-focus-width solid var(--c-focus, #{$bt-focus});
     outline-offset: $bt-focus-offset;
   }
 }
@@ -67,19 +67,19 @@
 }
 
 .invalid {
-  border-color: $bt-danger;
+  border-color: var(--c-danger, #{$bt-danger});
 
   &:focus-within {
-    border-color: $bt-danger;
-    outline: $bt-focus-width solid $bt-focus;
+    border-color: var(--c-danger, #{$bt-danger});
+    outline: $bt-focus-width solid var(--c-focus, #{$bt-focus});
     outline-offset: $bt-focus-offset;
   }
 }
 
 .disabled {
-  background: $bt-control-disabled;
+  background: var(--c-control-disabled, #{$bt-control-disabled});
   border-color: transparent;
-  color: $bt-text-disabled;
+  color: var(--c-text-disabled, #{$bt-text-disabled});
 
   &:focus-within {
     outline: none;
@@ -89,7 +89,7 @@
 .prefix,
 .trailing {
   flex: none;
-  color: $bt-text-secondary;
+  color: var(--c-text-secondary, #{$bt-text-secondary});
   font-variant-numeric: tabular-nums;
 }
 
@@ -106,7 +106,7 @@
   outline: none;
 
   &::placeholder {
-    color: $bt-text-tertiary;
+    color: var(--c-text-tertiary, #{$bt-text-tertiary});
   }
 
   // En teléfono, 16 px: con menos, iPhone acerca la pantalla al tocar el campo.
@@ -115,7 +115,7 @@
   }
 
   &:disabled {
-    color: $bt-text-disabled;
+    color: var(--c-text-disabled, #{$bt-text-disabled});
     cursor: not-allowed;
   }
 }
@@ -130,11 +130,11 @@
 
 .hint {
   letter-spacing: $bt-caption-tracking;
-  color: $bt-text-tertiary;
+  color: var(--c-text-tertiary, #{$bt-text-tertiary});
 }
 
 .error {
-  color: $bt-danger;
+  color: var(--c-danger, #{$bt-danger});
 }
 
 // Taquilla: las etiquetas se leen de pie y de lejos (16 px como mínimo).
@@ -149,5 +149,5 @@
 .admin.control {
   border-color: var(--bt-pro-control-line);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--tinte, 255, 255, 255), 0.03);
 }

@@ -33,6 +33,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
   color: var(--p-tx);
   font-variant-numeric: tabular-nums;
   text-align: left;
@@ -1027,6 +1029,8 @@
 @media (max-width: 1099px) {
   .herramientas {
     flex-direction: column;
+    // Sin el ancho puesto, las cuentas y las zonas se quedaban con el ancho de toda su fila y ensanchaban la página.
+    flex-wrap: nowrap;
     align-items: stretch;
     // En teléfono las zonas van debajo del plano, al alcance del pulgar.
     order: 0;

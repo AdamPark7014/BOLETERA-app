@@ -69,7 +69,8 @@
 
 .pair {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  /* El rótulo pide su ancho y el valor parte renglón: con la columna del valor en automático se encimaban. */
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
   gap: 12px;
   align-items: baseline;
   padding: 8px 0;

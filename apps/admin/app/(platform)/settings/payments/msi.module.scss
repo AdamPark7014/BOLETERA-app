@@ -1,0 +1,28 @@
+.msi {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--surface-fill, var(--card));
+  box-shadow: var(--surface-shadow, none);
+
+  @media (max-width: 640px) {
+    padding: 16px;
+  }
+}
+
+.titulo {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+  width: 100%;
+  max-width: 640px;
+}

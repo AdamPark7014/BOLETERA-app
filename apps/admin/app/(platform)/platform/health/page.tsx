@@ -115,8 +115,8 @@ function SaludBody() {
           </p>
         ) : null}
       </header>
-      <div className={styles.stack}>
-        {canPlatformWide ? (
+      {canPlatformWide ? (
+        <div className={styles.stack} style={{ marginBottom: 16 }}>
           <Param name="Alcance">
             <ParameterCard
               name="Alcance"
@@ -126,7 +126,9 @@ function SaludBody() {
               <Switch on={platformWide} label="Toda la plataforma" onChange={setPlatformWide} />
             </ParameterCard>
           </Param>
-        ) : null}
+        </div>
+      ) : null}
+      <div className={styles.stack}>
         {summary ? (
           <div className={styles.rows}>
             <div className={styles.row}>

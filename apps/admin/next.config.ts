@@ -1,6 +1,9 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Sistema único: compilar con `SISTEMA_UNICO=1` enciende también la pestaña Precios (que se decide al construir).
+  // Apagado no se agrega nada: la configuración es la de siempre.
+  ...(process.env.SISTEMA_UNICO === '1' ? { env: { NEXT_PUBLIC_SISTEMA_UNICO: '1' } } : {}),
   // El arte de los eventos (póster y `artwork`) vive en la API; se pide por el mismo origen, igual que en la tienda.
   // Sin esto la miniatura del evento salía rota (/media/... daba 404 en este dominio).
   async rewrites() {

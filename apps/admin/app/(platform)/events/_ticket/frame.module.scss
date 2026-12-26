@@ -27,8 +27,8 @@
   --panel: var(--bt-pro-panel);
   --card: var(--bt-pro-card);
   --elevated: var(--bt-pro-elevated);
-  --line: rgba(255, 255, 255, 0.075);
-  --line-strong: rgba(255, 255, 255, 0.16);
+  --line: rgba(var(--tinte, 255, 255, 255), 0.075);
+  --line-strong: rgba(var(--tinte, 255, 255, 255), 0.16);
   --text: var(--bt-pro-text);
   --text-secondary: var(--bt-pro-text-2);
   --text-tertiary: var(--bt-pro-text-3);
@@ -38,13 +38,85 @@
   --gold-wash: rgba(214, 178, 122, 0.12);
   --gold-fill: var(--bt-pro-gold-fill);
   --surface-fill:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.035) 0%, rgba(255, 255, 255, 0) 64px),
+    linear-gradient(
+      180deg,
+      rgba(var(--tinte, 255, 255, 255), 0.035) 0%,
+      rgba(var(--tinte, 255, 255, 255), 0) 64px
+    ),
     var(--bt-pro-card);
-  --surface-edge: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --surface-edge: inset 0 1px 0 rgba(var(--tinte, 255, 255, 255), 0.05);
   --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 12px 32px -16px rgba(0, 0, 0, 0.8);
   --r-card: 16px;
   font-feature-settings: 'cv11', 'ss01', 'tnum';
   letter-spacing: -0.006em;
+}
+
+/* ---------- Claro, dentro del marco del sistema único ----------
+   Las pantallas que aún no tienen dibujo nuevo conservan su contenido; solo cambian los colores, a los mismos del
+   sistema (`packages/ui/src/sistema`). La acción principal es negra con letra champaña, como en Hoy y Ventas. */
+.root.root.claro {
+  color-scheme: light;
+  min-height: 0;
+  --tinte: 11, 11, 15;
+  --gris: #5f5f6b;
+  --mezcla: #000;
+  --fondo-switch: transparent;
+  --c-pie: #f3f3f5;
+  --sel: #0b0b0d;
+  --sobre-sel: #ffffff;
+  --sobre-oro: #ffffff;
+  --flotante: #ffffff;
+  /* Botones y campos compartidos (`packages/ui/.../ticket`). */
+  --c-text: #0b0b0f;
+  --c-text-secondary: #464650;
+  --c-text-tertiary: #5f5f6b;
+  --c-text-disabled: #85858f;
+  --c-ink-sunken: #ffffff;
+  --c-ink-raised: #f7f7f9;
+  --c-ink-overlay: #f1f1f4;
+  --c-control-disabled: #e9e9ee;
+  --c-control-border: #85858f;
+  --c-line-strong: rgba(11, 11, 15, 0.16);
+  --c-line: rgba(11, 11, 15, 0.08);
+  --c-danger: #c42b2b;
+  --c-focus: #0b0b0f;
+  --bt-pro-ink: #f3f3f5;
+  --bt-pro-panel: #ffffff;
+  --bt-pro-card: #ffffff;
+  --bt-pro-elevated: #e9e9ee;
+  --bt-pro-text: #0b0b0f;
+  --bt-pro-text-2: #464650;
+  --bt-pro-text-3: #5f5f6b;
+  --bt-pro-on-light: #ffffff;
+  --bt-pro-on-gold: #e0cfb8;
+  --bt-pro-gold: #6e563c;
+  --bt-pro-gold-soft: #6e563c;
+  --bt-pro-gold-deep: #6e563c;
+  --bt-pro-gold-press: #2a2a31;
+  --bt-pro-gold-fill: #0b0b0d;
+  --bt-pro-gold-fill-hover: #232329;
+  --bt-pro-control-line: #85858f;
+  --bt-pro-bar-fill: #0b0b0d;
+  --ink-sunken: #e9e9ee;
+  --ink-raised: #ffffff;
+  --ink-overlay: #ffffff;
+  --line: rgba(11, 11, 15, 0.08);
+  --line-strong: rgba(11, 11, 15, 0.16);
+  --text-disabled: #85858f;
+  --gold-wash: rgba(166, 138, 107, 0.16);
+  --money-in: #0e6b44;
+  --money-out: #c42b2b;
+  --ok: #0e6b44;
+  --ok-wash: #e3f4ec;
+  --warn: #8a4b00;
+  --warn-wash: #fbeeda;
+  --danger: #c42b2b;
+  --danger-wash: #fbe6e4;
+  --focus: #0b0b0f;
+  --selected: #0b0b0f;
+  --surface-fill: #ffffff;
+  --surface-edge: none;
+  --surface-shadow: 0 1px 2px rgba(11, 11, 15, 0.06);
 }
 
 .frame {
@@ -134,7 +206,7 @@
 .groupLabel {
   margin: 0;
   padding: 8px 12px 4px;
-  color: #9c9ca3;
+  color: var(--gris, #9c9ca3);
   font-size: 12px;
   letter-spacing: 0.12em;
 }
@@ -297,7 +369,7 @@
   flex: none;
   border-radius: 999px;
   background: var(--gold);
-  color: #000;
+  color: var(--sobre-oro, #000);
   font-size: 14px;
   font-weight: 700;
 }
@@ -497,13 +569,13 @@
 /* Secundario: relleno de vidrio sutil, sin el contorno duro que hacía ver todo como botón de formulario. */
 .ghostButton {
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--tinte, 255, 255, 255), 0.05);
   color: var(--text);
 }
 
 .ghostButton:hover {
   border-color: var(--line-strong);
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(var(--tinte, 255, 255, 255), 0.09);
 }
 
 /* Principal: dorado champaña con luz arriba. Es lo único dorado de la pantalla. */
@@ -626,7 +698,7 @@
 }
 
 .tertiary {
-  color: #9c9ca3;
+  color: var(--gris, #9c9ca3);
   font-size: 14px;
 }
 
@@ -636,13 +708,13 @@
 
 .out {
   /* El rojo del sistema da 4.45:1 sobre la tarjeta en letra de 14 px; aclarado pasa de 4.5:1 (igual que chipDanger). */
-  color: color-mix(in srgb, var(--money-out) 80%, #fff);
+  color: color-mix(in srgb, var(--money-out) 80%, var(--mezcla, #fff));
   font-variant-numeric: tabular-nums;
 }
 
 /* Cifra que pide atención dentro de una tarjeta de resumen («Requieren acción: 1»): rojo aclarado, AA sobre la tarjeta. */
 .kpiDanger {
-  color: color-mix(in srgb, var(--danger) 80%, #fff);
+  color: color-mix(in srgb, var(--danger) 80%, var(--mezcla, #fff));
 }
 
 /* «Detalle» plegable dentro de una celda: al tacto mide 44 px; con ratón se queda compacto. */
@@ -965,7 +1037,7 @@ button.row:hover {
 
 .chipDanger {
   // El rojo del sistema da 4.45:1 sobre la tarjeta en letra de 12 px; aclarado pasa de 4.5:1.
-  color: color-mix(in srgb, var(--danger) 80%, #fff);
+  color: color-mix(in srgb, var(--danger) 80%, var(--mezcla, #fff));
 }
 
 .chipGold {
@@ -994,7 +1066,7 @@ button.row:hover {
   padding: 12px 16px;
   background: var(--card);
   border-bottom: 1px solid var(--line);
-  color: #9c9ca3;
+  color: var(--gris, #9c9ca3);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -1082,7 +1154,7 @@ button.row:hover {
 
 .goldLink {
   background: var(--gold);
-  color: #000;
+  color: var(--sobre-oro, #000);
   font-weight: 700;
 }
 
@@ -1206,6 +1278,11 @@ button.row:hover {
 
   .row {
     grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  /* La columna vacía de en medio mandaba la cifra a otro renglón. */
+  .row > span:empty {
+    display: none;
   }
 
   .rows {
@@ -1426,8 +1503,8 @@ button.row:hover {
 }
 
 .tabOn {
-  background: #fff;
-  color: #000;
+  background: var(--sel, #fff);
+  color: var(--sobre-sel, #000);
   font-weight: 600;
 }
 
@@ -1517,7 +1594,7 @@ button.row:hover {
 }
 
 .kpiNote {
-  color: #9c9ca3;
+  color: var(--gris, #9c9ca3);
 }
 
 /* Cifras secundarias: más pequeñas, sin tarjeta. */
@@ -1561,12 +1638,12 @@ button.row:hover {
 
 .table td {
   padding: 16px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-top: 1px solid rgba(var(--tinte, 255, 255, 255), 0.05);
   transition: background-color 150ms ease;
 }
 
 .table tbody tr:hover td {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--tinte, 255, 255, 255), 0.03);
 }
 
 .rows {
@@ -1575,7 +1652,7 @@ button.row:hover {
 }
 
 .row {
-  border-top-color: rgba(255, 255, 255, 0.05);
+  border-top-color: rgba(var(--tinte, 255, 255, 255), 0.05);
 }
 
 .empty {
@@ -1708,7 +1785,7 @@ button.row:hover {
     gap: 12px;
     align-items: center;
     min-height: 44px;
-    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    border-top: 1px solid rgba(var(--tinte, 255, 255, 255), 0.05);
     font-size: 14px;
   }
 
@@ -1883,7 +1960,7 @@ button.tabOn {
 .tab:focus-visible,
 .tabOn:focus-visible,
 .searchInput:focus-visible {
-  outline: 2px solid #ffffff;
+  outline: 2px solid var(--sel, #ffffff);
   outline-offset: 2px;
 }
 
@@ -2010,7 +2087,7 @@ button.tabOn {
     grid-auto-flow: column;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
-    background: rgba(8, 8, 9, 0.96);
+    background: var(--flotante, rgba(8, 8, 9, 0.96));
     backdrop-filter: blur(12px);
   }
 
@@ -2899,7 +2976,7 @@ button.kpi:focus-visible {
 /* Barra superior de vidrio, como la de macOS: deja ver el contenido al pasar por debajo. */
 .topbar {
   border-bottom-color: var(--line);
-  background: rgba(5, 5, 6, 0.72);
+  background: var(--flotante, rgba(5, 5, 6, 0.72));
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
 }
@@ -2908,18 +2985,18 @@ button.kpi:focus-visible {
   height: 40px;
   border-color: var(--line);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--tinte, 255, 255, 255), 0.05);
 }
 
 .search:focus-within {
   border-color: rgba(214, 178, 122, 0.6);
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(var(--tinte, 255, 255, 255), 0.07);
   box-shadow: 0 0 0 4px rgba(214, 178, 122, 0.14);
 }
 
 .kbd {
   border-color: var(--line-strong);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--tinte, 255, 255, 255), 0.04);
   font-size: 11px;
 }
 
@@ -2949,11 +3026,11 @@ button.kpi:focus-visible {
 
 .navLink:hover,
 .subLink:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--tinte, 255, 255, 255), 0.05);
 }
 
 .subList {
-  border-left-color: rgba(255, 255, 255, 0.07);
+  border-left-color: rgba(var(--tinte, 255, 255, 255), 0.07);
 }
 
 .subLink,
@@ -2963,8 +3040,8 @@ button.kpi:focus-visible {
 }
 
 .subCurrent {
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: rgba(var(--tinte, 255, 255, 255), 0.08);
+  box-shadow: inset 0 1px 0 rgba(var(--tinte, 255, 255, 255), 0.05);
   font-weight: 600;
 }
 
@@ -2986,7 +3063,7 @@ button.kpi:focus-visible {
 
 .userCard {
   border-color: var(--line);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--tinte, 255, 255, 255), 0.03);
 }
 
 .avatar {
@@ -2997,7 +3074,7 @@ button.kpi:focus-visible {
 
 .logout {
   border-color: var(--line);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--tinte, 255, 255, 255), 0.04);
 }
 
 /* Tablas: encabezado en tipo oración y gris quieto, renglón con hover de vidrio. */
@@ -3011,7 +3088,7 @@ button.kpi:focus-visible {
 }
 
 .table tbody tr:hover td {
-  background: rgba(255, 255, 255, 0.035);
+  background: rgba(var(--tinte, 255, 255, 255), 0.035);
 }
 
 /* Pestañas: control segmentado; la elegida en vidrio claro, no un bloque blanco que grita. */
@@ -3025,7 +3102,7 @@ button.kpi:focus-visible {
 
 .tab {
   border-color: var(--line);
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(var(--tinte, 255, 255, 255), 0.04);
   color: var(--text-secondary);
 }
 
@@ -3043,7 +3120,7 @@ button.kpi:focus-visible {
 
 .bar {
   height: 6px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--tinte, 255, 255, 255), 0.08);
 }
 
 .barFill {
@@ -3051,7 +3128,7 @@ button.kpi:focus-visible {
 }
 
 .saveBar {
-  background: rgba(5, 5, 6, 0.82);
+  background: var(--c-pie, rgba(5, 5, 6, 0.82));
   backdrop-filter: saturate(180%) blur(16px);
   -webkit-backdrop-filter: saturate(180%) blur(16px);
 }
@@ -3087,8 +3164,8 @@ button.kpi:focus-visible {
 .goldButton,
 .goldButton:hover {
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.05);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: rgba(var(--tinte, 255, 255, 255), 0.05);
+  box-shadow: inset 0 1px 0 rgba(var(--tinte, 255, 255, 255), 0.04);
   color: var(--text);
 }
 
@@ -3096,7 +3173,7 @@ button.kpi:focus-visible {
 .ghostButton:hover,
 .goldButton:hover {
   border-color: var(--line-strong);
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(var(--tinte, 255, 255, 255), 0.09);
 }
 
 @media (pointer: coarse) {
@@ -3279,14 +3356,14 @@ button.kpi:focus-visible {
   height: 40px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgba(var(--tinte, 255, 255, 255), 0.03);
   color: var(--text);
   cursor: pointer;
   transition: background-color 0.15s ease;
 }
 
 .bell:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(var(--tinte, 255, 255, 255), 0.07);
 }
 
 .bell:active {
@@ -3333,7 +3410,7 @@ button.kpi:focus-visible {
   padding: 8px;
   border: 1px solid var(--line-strong);
   border-radius: 14px;
-  background: rgba(17, 17, 20, 0.96);
+  background: var(--flotante, rgba(17, 17, 20, 0.96));
   backdrop-filter: saturate(180%) blur(20px);
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
 }
@@ -3398,7 +3475,7 @@ button.kpi:focus-visible {
 }
 
 .sortButton:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(var(--tinte, 255, 255, 255), 0.05);
   color: var(--text);
 }
 
@@ -3428,7 +3505,7 @@ button.kpi:focus-visible {
 .root.root {
   --font-display: var(--font-archivo, 'Archivo'), var(--font-ui);
   /* Sin sombra difusa en cada tarjeta: el borde y la luz superior bastan; la sombra queda para lo que flota. */
-  --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --surface-shadow: inset 0 1px 0 rgba(var(--tinte, 255, 255, 255), 0.04);
 }
 
 .sectionTitle,
@@ -3550,13 +3627,13 @@ button.kpi:focus-visible {
 }
 
 .root.root .logout:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(var(--tinte, 255, 255, 255), 0.08);
   color: var(--bt-pro-text, #f5f5f7);
 }
 
 .root.root .logout:active {
   transform: scale(0.97);
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(var(--tinte, 255, 255, 255), 0.12);
 }
 
 /* Tableta al tacto (capataz 19-12): en las tablas con control (rol del equipo, estado) el control ya da los 47 px;
@@ -3747,7 +3824,7 @@ button.kpi:focus-visible {
 }
 
 .alertBannerAction {
-  color: #fff;
+  color: var(--sel, #fff);
   white-space: nowrap;
 }
 
@@ -4020,7 +4097,7 @@ button.kpi:focus-visible {
       }
 
       tr:active {
-        background: rgba(255, 255, 255, 0.04);
+        background: rgba(var(--tinte, 255, 255, 255), 0.04);
       }
     }
   }
@@ -4077,7 +4154,7 @@ button.kpi:focus-visible {
     border: 0;
     border-radius: 12px;
     background: var(--bt-pro-gold, #d6b27a);
-    color: #120e08;
+    color: var(--sobre-oro, #120e08);
   }
 
   .root.root .dayText {

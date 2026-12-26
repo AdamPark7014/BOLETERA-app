@@ -20,7 +20,7 @@
   cursor: pointer;
   user-select: none;
   background: transparent;
-  color: $bt-text;
+  color: var(--c-text, #{$bt-text});
   transition:
     background-color var(--move-state, #{$bt-move-state}) $bt-ease,
     border-color var(--move-state, #{$bt-move-state}) $bt-ease,
@@ -31,14 +31,14 @@
   }
 
   &:focus-visible {
-    outline: $bt-focus-width solid $bt-focus;
+    outline: $bt-focus-width solid var(--c-focus, #{$bt-focus});
     outline-offset: $bt-focus-offset;
   }
 
   &:disabled {
     cursor: not-allowed;
-    background: $bt-control-disabled;
-    color: $bt-text-disabled;
+    background: var(--c-control-disabled, #{$bt-control-disabled});
+    color: var(--c-text-disabled, #{$bt-text-disabled});
     border-color: transparent;
   }
 }
@@ -95,44 +95,44 @@
 
 .secondary {
   background: transparent;
-  color: $bt-text;
-  border-color: $bt-line-strong;
+  color: var(--c-text, #{$bt-text});
+  border-color: var(--c-line-strong, #{$bt-line-strong});
 
   &:hover:not(:disabled) {
-    background: $bt-ink-overlay;
+    background: var(--c-ink-overlay, #{$bt-ink-overlay});
   }
 
   &:active:not(:disabled) {
-    background: $bt-ink-raised;
+    background: var(--c-ink-raised, #{$bt-ink-raised});
   }
 }
 
 .danger {
   background: transparent;
-  color: $bt-danger;
-  border-color: $bt-danger;
+  color: var(--c-danger, #{$bt-danger});
+  border-color: var(--c-danger, #{$bt-danger});
 
   &:hover:not(:disabled) {
-    background: $bt-ink-overlay;
+    background: var(--c-ink-overlay, #{$bt-ink-overlay});
   }
 
   &:active:not(:disabled) {
-    background: $bt-ink-raised;
+    background: var(--c-ink-raised, #{$bt-ink-raised});
   }
 }
 
 .ghost {
   background: transparent;
-  color: $bt-text;
+  color: var(--c-text, #{$bt-text});
   border-color: transparent;
 
   &:hover:not(:disabled) {
-    background: $bt-ink-overlay;
-    border-color: $bt-line-strong;
+    background: var(--c-ink-overlay, #{$bt-ink-overlay});
+    border-color: var(--c-line-strong, #{$bt-line-strong});
   }
 
   &:active:not(:disabled) {
-    background: $bt-ink-raised;
+    background: var(--c-ink-raised, #{$bt-ink-raised});
   }
 }
 
@@ -161,14 +161,14 @@
 
 .admin.secondary,
 .admin.ghost {
-  border-color: rgba(255, 255, 255, 0.075);
-  background: rgba(255, 255, 255, 0.05);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  border-color: rgba(var(--tinte, 255, 255, 255), 0.075);
+  background: rgba(var(--tinte, 255, 255, 255), 0.05);
+  box-shadow: inset 0 1px 0 rgba(var(--tinte, 255, 255, 255), 0.04);
   font-weight: 500;
 
   &:hover:not(:disabled) {
-    border-color: rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(var(--tinte, 255, 255, 255), 0.16);
+    background: rgba(var(--tinte, 255, 255, 255), 0.09);
   }
 }
 
@@ -199,12 +199,12 @@
 }
 
 .compra.secondary {
-  border-color: rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(var(--tinte, 255, 255, 255), 0.16);
+  background: rgba(var(--tinte, 255, 255, 255), 0.06);
   backdrop-filter: blur(12px);
 
   &:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.11);
+    background: rgba(var(--tinte, 255, 255, 255), 0.11);
   }
 }
 

@@ -7,10 +7,10 @@
   box-sizing: border-box;
   height: $bt-status-height;
   padding-inline: $space-2;
-  border: 1px solid $bt-line;
+  border: 1px solid var(--c-line, #{$bt-line});
   border-radius: $bt-radius-s;
-  background: $bt-ink-raised;
-  color: $bt-text;
+  background: var(--c-ink-raised, #{$bt-ink-raised});
+  color: var(--c-text, #{$bt-text});
   font-family: $bt-font-ui;
   font-size: $bt-caption-size;
   line-height: $bt-caption-line;
@@ -48,7 +48,7 @@
 }
 
 .hatch {
-  background-color: $bt-ink-raised;
+  background-color: var(--c-ink-raised, #{$bt-ink-raised});
   background-image: repeating-linear-gradient(
     -45deg,
     $bt-seat-hatch 0,

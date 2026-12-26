@@ -588,7 +588,7 @@ $campo: color-mix(in srgb, var(--v4-tx) 48%, var(--v4-card));
 
   // Sobre la barra de navegación del teléfono.
   @media (max-width: 844px) {
-    bottom: calc(88px + env(safe-area-inset-bottom));
+    bottom: var(--bajo-barra, calc(88px + env(safe-area-inset-bottom)));
   }
 }
 

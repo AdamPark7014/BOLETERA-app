@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
@@ -29,12 +30,17 @@ import {
   type IndexItem,
 } from './catalog';
 import { MarcoV5 } from '../../_v5/MarcoV5';
-import { usaMarcoV5 } from '../../_v5/rutas';
+import { PRECIOS_NUEVOS, usaMarcoV5 } from '../../_v5/rutas';
 import { NoAccess } from './NoAccess';
 import { NotificationBell } from './NotificationBell';
 import { useGlobalSearch, type SearchHit } from './useGlobalSearch';
 import styles from './frame.module.scss';
 import { bloquearScroll } from '@/lib/bloqueo-scroll';
+
+// Con el sistema único, todas las pantallas llevan su marco. Se decide al compilar: apagado, no viaja nada.
+const MarcoUnico = PRECIOS_NUEVOS
+  ? dynamic(() => import('../../../sistema/_panel/MarcoUnico'))
+  : null;
 
 type FrameValue = {
   query: string;
@@ -249,6 +255,23 @@ export function AdminFrame({ children }: { children: ReactNode }) {
     ? SECTIONS.flatMap((group) => group.items).find((item) => item.id === active)
     : undefined;
   const blocked = Boolean(role && activeItem && !eventId && !canSeeItem(role, activeItem));
+
+  if (MarcoUnico) {
+    return (
+      <FrameContext.Provider
+        value={{ query, eventId, section, markEventMissing: setMissingEventId }}
+      >
+        <MarcoUnico
+          titulo={eventId ? 'Evento' : (activeItem?.label ?? 'Panel')}
+          hermanas={subTabs}
+          actual={marked}
+          nueva={usaMarcoV5(pathname, sectionParam)}
+        >
+          {blocked ? <NoAccess href={firstHref ?? '/dashboard'} /> : children}
+        </MarcoUnico>
+      </FrameContext.Provider>
+    );
+  }
 
   // Pantallas ya rediseñadas (v5): marco claro nuevo con la misma lógica de menú, permisos, búsqueda y avisos.
   if (usaMarcoV5(pathname, sectionParam)) {

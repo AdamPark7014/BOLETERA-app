@@ -63,7 +63,7 @@ export type MarcoV5Props = {
   onSalir: () => void;
 };
 
-const TemaContext = createContext<TemaV5>('light');
+export const TemaContext = createContext<TemaV5>('light');
 
 /** Tema vigente del marco v5 (las gráficas y mapas que pintan en canvas lo necesitan). */
 export function useTemaMarco(): TemaV5 {
@@ -181,7 +181,7 @@ function useMenuMontado(abierto: boolean): boolean {
  * En el teléfono la barra superior solo dice el título de la pantalla cuando el h1 grande de la página ya salió
  * de la vista; antes lo repetiría justo debajo. Sin h1 en la página, el título queda siempre.
  */
-function useTituloVisible(): boolean {
+export function useTituloVisible(): boolean {
   const [visible, setVisible] = useState(true);
   useEffect(() => {
     const main = document.getElementById('contenido-frame');

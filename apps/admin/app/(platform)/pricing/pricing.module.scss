@@ -44,7 +44,7 @@
 }
 
 .viewTabOn {
-  border-bottom-color: #fff;
+  border-bottom-color: var(--sel, #fff);
   color: var(--text);
   font-weight: 600;
 }

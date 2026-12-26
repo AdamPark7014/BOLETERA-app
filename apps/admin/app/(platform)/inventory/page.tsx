@@ -6,7 +6,7 @@
  * (dona, barras, anillo) quedan como cifras tabulares con los mismos datos.
  */
 
-import { Suspense, useDeferredValue, useMemo } from 'react';
+import { Suspense, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Field, TicketButton } from '@boletera/ui';
 import { ApiError } from '@/lib/api';
@@ -81,6 +81,8 @@ function Pair({ label, value, tone }: { label: string; value: string; tone?: str
     </div>
   );
 }
+
+const POR_TANDA = 40;
 
 export default function InventoryPage() {
   return (
@@ -168,10 +170,17 @@ function InventarioView({ orgId }: { orgId: string }) {
 
   const summary = inventory.data?.summary;
 
+  // Miles de zonas de golpe daban una página de 180 mil píxeles; de aquí en adelante, por tandas.
+  const [visibles, setVisibles] = useState(POR_TANDA);
+  useEffect(() => setVisibles(POR_TANDA), [url.q, url.eventId, url.venueId, url.pressures[0]]);
   const statusRows = useMemo(() => {
     const breakdown = inventory.data?.statusBreakdown;
     if (breakdown?.rows?.length) {
-      return breakdown.rows.map((row) => ({ id: row.key, label: row.label, value: row.value }));
+      return breakdown.rows.map((row) => ({
+        id: row.key,
+        label: row.key === 'held' ? 'Apartados' : row.label,
+        value: row.value,
+      }));
     }
     if (!summary) return [];
     return [
@@ -364,93 +373,105 @@ function InventarioView({ orgId }: { orgId: string }) {
             ) : filtered.length === 0 ? (
               <p className={styles.quiet}>Nada con ese criterio.</p>
             ) : null}
-            {filtered.map((row) => {
-              const open = url.selectedId === row.id;
-              return (
-                <div key={row.id} className={styles.stack}>
-                  <button
-                    type="button"
-                    className={open ? `${styles.zoneButton} ${styles.zoneOpen}` : styles.zoneButton}
-                    aria-expanded={open}
-                    onClick={() => url.setSelectedId(open ? null : row.id)}
-                  >
-                    <span>
-                      {row.tierName} · {row.eventTitle} · Presión{' '}
-                      {PRESSURE_LABEL[row.pressure].toLowerCase()}
-                    </span>
-                    <span className={styles.figure}>
-                      {formatCount(row.remainingQuantity)} / {formatCount(row.totalQuantity)}
-                    </span>
-                  </button>
-                  {open ? (
-                    <div className={bt.detail}>
-                      <div className={styles.rows}>
-                        <Pair label="Zona" value={row.zone} />
-                        <Pair label="Aforo de la zona" value={formatCount(row.totalQuantity)} />
-                        <Pair label="Disponibles" value={formatCount(row.remainingQuantity)} />
-                        <Pair label="Apartados" value={formatCount(row.holdQuantity)} />
-                        <Pair label="Vendidos" value={formatCount(row.soldQuantity)} />
-                        <Pair label="Bloqueos estimados" value={formatCount(blockedOf(row))} />
-                        <Pair
-                          label="Disponibilidad"
-                          value={formatAvailability(row.availabilityPercent)}
-                        />
-                        <Pair label="Velocidad" value={formatVelocity(row.sellThroughVelocity)} />
-                        <Pair
-                          label="Agotamiento estimado"
-                          value={formatDaysToSellOut(row.daysToSellOut)}
-                        />
-                      </div>
-                      <p className={styles.rowTitle}>Disponibilidad en vivo del evento</p>
-                      {availability.isPending ? (
-                        <p className={styles.quiet}>Consultando disponibilidad.</p>
-                      ) : availability.error ? (
-                        <p className={styles.danger} role="alert">
-                          {failMessage(availability.error, 'No se leyó la disponibilidad en vivo.')}
-                        </p>
-                      ) : availability.data ? (
+            {filtered
+              .filter((row, i) => i < visibles || row.id === url.selectedId)
+              .map((row) => {
+                const open = url.selectedId === row.id;
+                return (
+                  <div key={row.id} className={styles.stack}>
+                    <button
+                      type="button"
+                      className={
+                        open ? `${styles.zoneButton} ${styles.zoneOpen}` : styles.zoneButton
+                      }
+                      aria-expanded={open}
+                      onClick={() => url.setSelectedId(open ? null : row.id)}
+                    >
+                      <span>
+                        {row.tierName} · {row.eventTitle} · Presión{' '}
+                        {PRESSURE_LABEL[row.pressure].toLowerCase()}
+                      </span>
+                      <span className={styles.figure}>
+                        {formatCount(row.remainingQuantity)} / {formatCount(row.totalQuantity)}
+                      </span>
+                    </button>
+                    {open ? (
+                      <div className={bt.detail}>
                         <div className={styles.rows}>
+                          <Pair label="Zona" value={row.zone} />
+                          <Pair label="Aforo de la zona" value={formatCount(row.totalQuantity)} />
+                          <Pair label="Disponibles" value={formatCount(row.remainingQuantity)} />
+                          <Pair label="Apartados" value={formatCount(row.holdQuantity)} />
+                          <Pair label="Vendidos" value={formatCount(row.soldQuantity)} />
+                          <Pair label="Bloqueos estimados" value={formatCount(blockedOf(row))} />
                           <Pair
-                            label="Apartados activos"
-                            value={formatCount(availability.data.activeHolds)}
+                            label="Disponibilidad"
+                            value={formatAvailability(row.availabilityPercent)}
                           />
+                          <Pair label="Velocidad" value={formatVelocity(row.sellThroughVelocity)} />
                           <Pair
-                            label="Disponibles"
-                            value={formatCount(statusCountValue(counts, ['AVAILABLE']))}
-                          />
-                          <Pair
-                            label="Apartados"
-                            value={formatCount(statusCountValue(counts, ['HELD']))}
-                          />
-                          <Pair
-                            label="Vendidos, usados o transferidos"
-                            value={formatCount(
-                              statusCountValue(counts, ['SOLD', 'USED', 'TRANSFERRED'])
-                            )}
-                          />
-                          <Pair
-                            label="Bloqueos y otros"
-                            value={formatCount(
-                              statusCountValue(counts, ['BLOCKED', 'RESERVED_OPS', 'COMP'])
-                            )}
+                            label="Agotamiento estimado"
+                            value={formatDaysToSellOut(row.daysToSellOut)}
                           />
                         </div>
-                      ) : (
-                        <p className={styles.quiet}>
-                          Sin lectura de disponibilidad para este evento.
+                        <p className={styles.rowTitle}>Disponibilidad en vivo del evento</p>
+                        {availability.isPending ? (
+                          <p className={styles.quiet}>Consultando disponibilidad.</p>
+                        ) : availability.error ? (
+                          <p className={styles.danger} role="alert">
+                            {failMessage(
+                              availability.error,
+                              'No se leyó la disponibilidad en vivo.'
+                            )}
+                          </p>
+                        ) : availability.data ? (
+                          <div className={styles.rows}>
+                            <Pair
+                              label="Apartados activos"
+                              value={formatCount(availability.data.activeHolds)}
+                            />
+                            <Pair
+                              label="Disponibles"
+                              value={formatCount(statusCountValue(counts, ['AVAILABLE']))}
+                            />
+                            <Pair
+                              label="Apartados"
+                              value={formatCount(statusCountValue(counts, ['HELD']))}
+                            />
+                            <Pair
+                              label="Vendidos, usados o transferidos"
+                              value={formatCount(
+                                statusCountValue(counts, ['SOLD', 'USED', 'TRANSFERRED'])
+                              )}
+                            />
+                            <Pair
+                              label="Bloqueos y otros"
+                              value={formatCount(
+                                statusCountValue(counts, ['BLOCKED', 'RESERVED_OPS', 'COMP'])
+                              )}
+                            />
+                          </div>
+                        ) : (
+                          <p className={styles.quiet}>
+                            Sin lectura de disponibilidad para este evento.
+                          </p>
+                        )}
+                        <p className={styles.tertiary}>
+                          Oferta <span className={styles.mono}>{row.offerId}</span>
                         </p>
-                      )}
-                      <p className={styles.tertiary}>
-                        Oferta <span className={styles.mono}>{row.offerId}</span>
-                      </p>
-                      <Link href={`/events/${row.eventId}`} className={bt.link}>
-                        Abrir el evento
-                      </Link>
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
+                        <Link href={`/events/${row.eventId}`} className={bt.link}>
+                          Abrir el evento
+                        </Link>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            {filtered.length > visibles ? (
+              <TicketButton variant="secondary" onClick={() => setVisibles((n) => n + POR_TANDA)}>
+                Ver {formatCount(Math.min(POR_TANDA, filtered.length - visibles))} zonas más
+              </TicketButton>
+            ) : null}
           </div>
 
           <div className={bt.block}>
