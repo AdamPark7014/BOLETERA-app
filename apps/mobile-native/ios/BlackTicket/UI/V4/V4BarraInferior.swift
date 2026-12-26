@@ -46,6 +46,14 @@ struct V4BarraInferior: View {
         .padding(.top, V4Espacio.s2)
         .padding(.bottom, V4Espacio.s2)
         .background((fondo ?? c.bg).ignoresSafeArea(edges: .bottom))
+        // Lo que se desplaza se desvanece antes de la barra en vez de cortarse en seco.
+        .overlay(alignment: .top) {
+            LinearGradient(colors: [(fondo ?? c.bg).opacity(0), fondo ?? c.bg], startPoint: .top, endPoint: .bottom)
+                .frame(height: 28)
+                .offset(y: -28)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .letraAcotada()
     }
 

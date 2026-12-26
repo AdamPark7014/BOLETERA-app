@@ -248,10 +248,10 @@ enum CompradorLogica {
         return partes.joined(separator: " · ")
     }
 
-    /// «Vie 19 · Arena CDMX».
+    /// «Vie 19 dic · Arena CDMX».
     static func lineaTarjeta(_ evento: EventoCatalogo) -> String {
         var partes: [String] = []
-        let dia = diaCorto(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone))
+        let dia = diaLargo(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone))
         if !dia.isEmpty { partes.append(dia) }
         if let lugar = CarteleraFechas.fechas(evento) ?? recintoCorto(evento.venueName) { partes.append(lugar) }
         return partes.joined(separator: " · ")

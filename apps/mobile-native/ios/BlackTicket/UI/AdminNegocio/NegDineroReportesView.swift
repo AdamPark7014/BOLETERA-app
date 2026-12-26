@@ -244,7 +244,7 @@ struct NegConciliacionContenido: View {
             ForEach(c.descuadres) { (d: NegDescuadre) in
                 NegTarjeta {
                     Text(d.folio.isEmpty ? "Orden" : d.folio).btRol(BtLetra.bodyStrong).foregroundStyle(piel.bt.text1)
-                    Text(d.motivo).btRol(BtLetra.caption).foregroundStyle(piel.bt.text2)
+                    Text(NegDescuadreTexto.motivo(d.motivo)).btRol(BtLetra.caption).foregroundStyle(piel.bt.text2)
                     if let e = d.esperado { NegFilaDato(titulo: "Esperado", valor: importe(e, d.moneda)) }
                     if let l = d.liquidado { NegFilaDato(titulo: "Liquidado", valor: importe(l, d.moneda)) }
                     if let dif = d.diferencia { NegFilaDato(titulo: "Diferencia", valor: importe(dif, d.moneda), color: piel.bt.danger) }
@@ -297,5 +297,21 @@ struct NegConciliacionContenido: View {
         case "warn", "warning": return .aviso
         default: return .neutro
         }
+    }
+}
+
+// MARK: Motivos
+
+/// Los motivos del API vienen en minúsculas, sin punto y a veces con una palabra en inglés («orden sin Payment asociado»): se dicen en
+/// español claro. Uno que no se conoce se capitaliza y se le pone punto. Igual que Android (`textoDeDescuadre`).
+enum NegDescuadreTexto {
+    static func motivo(_ crudo: String) -> String {
+        let m: String = crudo.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let primera = m.first else { return "" }
+        let bajo: String = m.lowercased()
+        if bajo.contains("sin payment") { return "La orden no tiene un pago registrado." }
+        if bajo.hasPrefix("importe liquidado") { return "El importe cobrado no coincide con el total de la orden." }
+        let resto: String = (primera.uppercased() + m.dropFirst()).replacingOccurrences(of: "payment", with: "pago", options: .caseInsensitive)
+        return resto.hasSuffix(".") ? resto : resto + "."
     }
 }

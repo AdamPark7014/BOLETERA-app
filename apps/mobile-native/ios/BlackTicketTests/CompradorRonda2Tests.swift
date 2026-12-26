@@ -358,7 +358,7 @@ final class CompradorRonda2UrgenciaTests: XCTestCase {
 
         let evento = r2Evento(id: "e", inicio: "2026-12-18T02:00:00.000Z", precio: 982.80, recinto: "Arena Ciudad de México")
         XCTAssertEqual(CompradorLogica.lugarYPrecio(evento), "Arena CDMX · desde $982.80")
-        XCTAssertEqual(CompradorLogica.lineaTarjeta(evento), "Jue 17 · Arena CDMX")
+        XCTAssertEqual(CompradorLogica.lineaTarjeta(evento), "Jue 17 dic · Arena CDMX")
         let agotado = r2Evento(id: "a", agotado: true, recinto: nil)
         XCTAssertEqual(CompradorLogica.lugarYPrecio(agotado), "Puebla · Agotado", "Sin recinto se usa la ciudad")
     }

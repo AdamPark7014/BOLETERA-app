@@ -317,9 +317,10 @@ struct VeredictoPuertaView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 2)
             }
-            // YA ENTRÓ: la hora de la primera lectura, la puerta y «ya se usó hace N min».
+            // YA ENTRÓ: la hora de la primera lectura, la puerta y «ya se usó hace N min» (el «hace» se dice una sola vez, abajo).
             if let cuando = a.cuando {
-                Text("Entró a las " + V4Hora.a24(cuando))
+                let hora: String = V4PuertaTextos.yaSeUso(cuando: cuando) == nil ? cuando : (cuando.components(separatedBy: " · ").first ?? cuando)
+                Text("Entró a las " + V4Hora.a24(hora))
                     .font(Font.custom(V4Fuente.medium, size: 19, relativeTo: .body))
                     .foregroundStyle(col.letra.opacity(0.92))
                     .multilineTextAlignment(.center)

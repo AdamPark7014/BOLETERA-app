@@ -318,19 +318,20 @@ struct GrupoBT: View {
         VStack(alignment: .leading, spacing: Esp.s) {
             if let titulo {
                 Text(titulo)
-                    .font(piel.tipoSecundarioNegrita)
-                    .foregroundStyle(piel.tintaSuave)
-                    .padding(.horizontal, Esp.mini)
+                    .font(piel.v2 ? V4Rol.seccion.font : piel.tipoSecundarioNegrita)
+                    .foregroundStyle(piel.v2 ? piel.v4.tx : piel.tintaSuave)
+                    .padding(.horizontal, piel.v2 ? 0 : Esp.mini)
                     .accessibilityAddTraits(.isHeader)
             }
+            let forma: RoundedRectangle = RoundedRectangle(cornerRadius: piel.v2 ? V4Radio.lg : Radio.tarjeta, style: .continuous)
             VStack(spacing: 0) {
                 ForEach(Array(filas.enumerated()), id: \.offset) { indice, fila in
                     FilaBT(datos: fila, divisor: indice < filas.count - 1)
                 }
             }
-            .background(piel.superficie, in: RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous).stroke(piel.borde, lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: Radio.tarjeta, style: .continuous))
+            .background(piel.superficie, in: forma)
+            .overlay(forma.stroke(piel.v2 ? piel.v4.line : piel.borde, lineWidth: 1))
+            .clipShape(forma)
         }
     }
 }

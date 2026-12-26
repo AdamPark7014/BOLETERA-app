@@ -177,8 +177,8 @@ struct V4ChipPopular: View {
             accion()
         } label: {
             HStack(spacing: V4Espacio.s2) {
-                V4Glifo("fire", .relleno, tam: 18)
-                    .foregroundStyle(V4Modulos.coral)
+                V4Glifo("magnifying-glass", .regular, tam: 18)
+                    .foregroundStyle(c.goldText)
                 Text(texto)
                     .font(V4Rol.fuerte.font)
                     .foregroundStyle(c.tx)
@@ -186,7 +186,7 @@ struct V4ChipPopular: View {
             }
             .padding(.horizontal, V4Espacio.s5)
             .frame(minHeight: V4Espacio.toque)
-            .background(Capsule(style: .continuous).fill(c.card).v4Sombra(1, radio: 12, c))
+            .background(Capsule(style: .continuous).fill(c.card).v4Sombra(1, radio: V4Espacio.toque / 2, c))
             .overlay { if c.oscuro { Capsule(style: .continuous).strokeBorder(c.line, lineWidth: 1) } }
             .contentShape(Capsule(style: .continuous))
         }

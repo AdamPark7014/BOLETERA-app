@@ -14,6 +14,33 @@ struct V4PortadaBajoElReloj: PreferenceKey {
     }
 }
 
+/// La portada ya se movió: sus textos pasan bajo el reloj y hace falta oscurecer esa franja.
+struct V4PortadaDesplazada: PreferenceKey {
+    static let defaultValue: Bool = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) {
+        value = value || nextValue()
+    }
+}
+
+/// La franja oscura bajo el reloj mientras la portada se desplaza.
+struct V4VeloDePortada: View {
+    let activo: Bool
+
+    var body: some View {
+        let arriba: CGFloat = MainActor.assumeIsolated { AreaSegura.arriba }
+        VStack(spacing: 0) {
+            V4Negro.marca.opacity(0.94).frame(height: arriba)
+            LinearGradient(colors: [V4Negro.marca.opacity(0.94), V4Negro.marca.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 24)
+        }
+        .opacity(activo ? 1 : 0)
+        .animation(V4Mov.suave, value: activo)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .ignoresSafeArea(edges: .top)
+    }
+}
+
 // MARK: Medidas
 
 enum V4PortadaMedidas {
@@ -81,7 +108,9 @@ struct V4PortadaDeInicio: View {
         .clipShape(forma)
         .background(
             GeometryReader { (geo: GeometryProxy) in
-                Color.clear.preference(key: V4PortadaBajoElReloj.self, value: geo.frame(in: .global).maxY > arriba + 24)
+                Color.clear
+                    .preference(key: V4PortadaBajoElReloj.self, value: geo.frame(in: .global).maxY > arriba + 24)
+                    .preference(key: V4PortadaDesplazada.self, value: geo.frame(in: .global).minY < -12)
             }
         )
     }

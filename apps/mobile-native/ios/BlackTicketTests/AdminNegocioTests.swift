@@ -493,6 +493,13 @@ final class AdminNegocioReportesTests: XCTestCase {
         XCTAssertEqual(rellenado.first?.valor, 0)
     }
 
+    func testLosMotivosDeUnDescuadreSeDicenEnEspanol() {
+        XCTAssertEqual(NegDescuadreTexto.motivo("orden sin Payment asociado"), "La orden no tiene un pago registrado.")
+        XCTAssertEqual(NegDescuadreTexto.motivo("importe liquidado distinto"), "El importe cobrado no coincide con el total de la orden.")
+        XCTAssertEqual(NegDescuadreTexto.motivo("otro motivo"), "Otro motivo.")
+        XCTAssertEqual(NegDescuadreTexto.motivo(""), "")
+    }
+
     func testEtiquetaDeDiaYNombreDeArchivo() {
         XCTAssertEqual(NegPeriodoLogica.etiquetaDeDia("2026-12-07"), "7 dic")
         XCTAssertEqual(NegPeriodoLogica.etiquetaDeDia("2026-01-31T10:00:00Z"), "31 ene")

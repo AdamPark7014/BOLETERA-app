@@ -95,7 +95,8 @@ struct PerfilEquipoView<Extra: View>: View {
             .scrollIndicators(.hidden)
         }
         .background(piel.fondo.ignoresSafeArea())
-        .scrimBarraEstado()
+        // Con encabezado propio (`conTitulo: false`) el perfil no llega al reloj: el velo tapaba una franja debajo del encabezado.
+        .scrimBarraEstado(visible: conTitulo)
         // Un solo botón y una sola hoja de «Cerrar sesión» para todos los perfiles (`CerrarSesion.swift`).
         .hojaCerrarSesion(
             $confirmandoSalida,

@@ -69,6 +69,8 @@ struct InicioView: View {
     @State private var modelo = InicioModelo()
     /// La foto de la portada está bajo el reloj.
     @State private var fotoBajoElReloj = false
+    /// La portada ya se desplazó: sus textos cruzan bajo el reloj.
+    @State private var portadaDesplazada = false
     /// Inicio es lo que se está viendo (no otra pestaña ni un evento abierto encima).
     @State private var aLaVista = false
     /// «¿Qué te gusta ver?»: sale sola una vez por cuenta.
@@ -89,7 +91,9 @@ struct InicioView: View {
                 // Sin barra de navegación, lo que se desplaza pasaba por debajo del reloj (COMP-05): fondo bajo la barra de estado.
                 .modifier(VeloBarraEstadoCondicional(activo: !usaV4))
                 .v4ScrimBarraEstado(activo: usaV4 && !horaSobreLaFoto)
+                .overlay(alignment: .top) { V4VeloDePortada(activo: usaV4 && horaSobreLaFoto && portadaDesplazada) }
                 .onPreferenceChange(V4PortadaBajoElReloj.self) { (bajo: Bool) in fotoBajoElReloj = bajo }
+                .onPreferenceChange(V4PortadaDesplazada.self) { (movida: Bool) in portadaDesplazada = movida }
                 .onAppear { aLaVista = true }
                 .onDisappear { aLaVista = false }
                 .toolbar(.hidden, for: .navigationBar)

@@ -443,7 +443,7 @@ struct V4FilaEvento: View {
         let agotado: Bool = CarteleraLogica.estaAgotado(evento)
         NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
             HStack(spacing: V4Espacio.s3) {
-                V4Arte(V4Imagen.fuente(evento, variante: "icon", ancho: 72, escala: escala), glifo: V4Imagen.glifo(evento))
+                V4Arte(V4Imagen.fuente(evento, variante: "card", ancho: 72, escala: escala), glifo: V4Imagen.glifo(evento))
                     .frame(width: 72, height: 72)
                     .clipShape(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
                     .saturation(agotado ? 0.4 : 1)

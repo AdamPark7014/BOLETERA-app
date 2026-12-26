@@ -13,23 +13,11 @@ struct NegTarjeta<Contenido: View>: View {
     var realce = false
     @ViewBuilder var contenido: () -> Contenido
 
-    /// Rediseño 20-12-2026: solo la cifra principal (`realce`) lleva caja; todo lo demás es un bloque plano con un filete arriba, sin
-    /// cajas dentro de cajas ni paredes de tarjetas.
+    /// La tarjeta del diseño v4 (una sola capa con sombra suave), la misma del Resumen de Reportes. `realce`: más aire para la cifra
+    /// principal.
     var body: some View {
-        if realce {
-            VStack(alignment: .leading, spacing: Esp.s) { contenido() }
-                .padding(Esp.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(piel.bt.surface3, in: RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous).stroke(piel.bt.hairline, lineWidth: 1))
-        } else {
-            VStack(alignment: .leading, spacing: Esp.s) { contenido() }
-                .padding(.vertical, Esp.m)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .top) {
-                    Rectangle().fill(piel.bt.hairline).frame(height: 1)
-                }
-        }
+        VStack(alignment: .leading, spacing: Esp.s) { contenido() }
+            .taqTarjeta(piel, relleno: realce ? V4Espacio.s5 : Esp.m)
     }
 }
 
@@ -39,8 +27,8 @@ struct NegTitulo: View {
 
     var body: some View {
         Text(texto)
-            .btRol(BtLetra.subhead)
-            .foregroundStyle(piel.bt.text2)
+            .v4(.seccion)
+            .foregroundStyle(piel.v4.tx)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.top, Esp.s)
             .accessibilityAddTraits(.isHeader)
