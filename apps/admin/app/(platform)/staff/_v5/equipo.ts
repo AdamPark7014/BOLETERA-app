@@ -64,7 +64,12 @@ export function rolesQueSePuedenDar(
 ): { value: string; label: string }[] {
   const esSuper = rolDeQuienMira === 'SUPER_ADMIN';
   return ROLES.filter(
-    (r) => esSuper || (r !== 'SUPER_ADMIN' && rangoDe(r) <= rangoDe(rolDeQuienMira))
+    (r) =>
+      esSuper ||
+      // Finanzas mueve dinero: solo la concede administración.
+      (r === 'FINANCE'
+        ? rolDeQuienMira === 'ADMIN'
+        : r !== 'SUPER_ADMIN' && rangoDe(r) <= rangoDe(rolDeQuienMira))
   ).map((r) => ({
     value: r,
     label: nombreRol(r),

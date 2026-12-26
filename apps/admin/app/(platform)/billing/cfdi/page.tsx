@@ -177,7 +177,10 @@ function FacturacionBody() {
   const [nonce, setNonce] = useState(0);
   const token = session.token;
   const orgId = session.status === 'ready' ? session.orgId : null;
-  const canSee = hasCapability(session.role, 'finance.view');
+  const canSee = hasCapability(session.role, 'billing.view');
+  // Finanzas consulta; el perfil fiscal lo cambia administración.
+  const edita =
+    session.role === 'ADMIN' || session.role === 'SUPER_ADMIN' || session.role === 'PROMOTER';
 
   useEffect(() => {
     if (!token || !orgId || !canSee) {
@@ -321,7 +324,7 @@ function FacturacionBody() {
   }
   if (loading || !token || !orgId) return <p className={styles.quiet}>Cargando facturación.</p>;
 
-  const keyValue = key.trim() ? 'Nueva clave' : draft.hasKey ? 'Enmascarada' : 'Sin clave';
+  const keyValue = key.trim() ? 'Nueva clave' : draft.hasKey ? 'Guardada' : 'Sin clave';
 
   return (
     <section>
@@ -337,16 +340,18 @@ function FacturacionBody() {
             valueStyle="mono"
             effect="Del perfil, no el RFC suelto de la organización."
           >
-            <Field
-              label="RFC"
-              value={draft.rfc}
-              placeholder="XAXX010101000"
-              autoCapitalize="characters"
-              autoComplete="off"
-              error={touched.rfc ? (problems.rfc ?? undefined) : undefined}
-              onBlur={() => setTouched((t) => ({ ...t, rfc: true }))}
-              onChange={(event) => patch({ rfc: event.target.value.toUpperCase() })}
-            />
+            {edita ? (
+              <Field
+                label="RFC"
+                value={draft.rfc}
+                placeholder="XAXX010101000"
+                autoCapitalize="characters"
+                autoComplete="off"
+                error={touched.rfc ? (problems.rfc ?? undefined) : undefined}
+                onBlur={() => setTouched((t) => ({ ...t, rfc: true }))}
+                onChange={(event) => patch({ rfc: event.target.value.toUpperCase() })}
+              />
+            ) : null}
           </ParameterCard>
         </Param>
         <Param name="Razón social">
@@ -355,13 +360,15 @@ function FacturacionBody() {
             value={draft.legalName.trim() || '—'}
             effect="Nombre legal del emisor."
           >
-            <Field
-              label="Razón social"
-              value={draft.legalName}
-              placeholder="Como aparece en la constancia fiscal"
-              autoComplete="organization"
-              onChange={(event) => patch({ legalName: event.target.value })}
-            />
+            {edita ? (
+              <Field
+                label="Razón social"
+                value={draft.legalName}
+                placeholder="Como aparece en la constancia fiscal"
+                autoComplete="organization"
+                onChange={(event) => patch({ legalName: event.target.value })}
+              />
+            ) : null}
           </ParameterCard>
         </Param>
         <Param name="Régimen">
@@ -373,15 +380,17 @@ function FacturacionBody() {
               REGIMEN_NAME[draft.regimen.trim()] ?? 'Clave del régimen fiscal del emisor (SAT).'
             }
           >
-            <Field
-              label="Régimen"
-              value={draft.regimen}
-              inputMode="numeric"
-              maxLength={3}
-              error={touched.regimen ? (problems.regimen ?? undefined) : undefined}
-              onBlur={() => setTouched((t) => ({ ...t, regimen: true }))}
-              onChange={(event) => patch({ regimen: event.target.value })}
-            />
+            {edita ? (
+              <Field
+                label="Régimen"
+                value={draft.regimen}
+                inputMode="numeric"
+                maxLength={3}
+                error={touched.regimen ? (problems.regimen ?? undefined) : undefined}
+                onBlur={() => setTouched((t) => ({ ...t, regimen: true }))}
+                onChange={(event) => patch({ regimen: event.target.value })}
+              />
+            ) : null}
           </ParameterCard>
         </Param>
         <Param name="CP fiscal">
@@ -391,17 +400,19 @@ function FacturacionBody() {
             valueStyle="mono"
             effect="Código postal del domicilio fiscal."
           >
-            <Field
-              label="CP fiscal"
-              value={draft.cp}
-              placeholder="5 números"
-              inputMode="numeric"
-              maxLength={5}
-              autoComplete="postal-code"
-              error={touched.cp ? (problems.cp ?? undefined) : undefined}
-              onBlur={() => setTouched((t) => ({ ...t, cp: true }))}
-              onChange={(event) => patch({ cp: event.target.value.replace(/\D/g, '') })}
-            />
+            {edita ? (
+              <Field
+                label="CP fiscal"
+                value={draft.cp}
+                placeholder="5 números"
+                inputMode="numeric"
+                maxLength={5}
+                autoComplete="postal-code"
+                error={touched.cp ? (problems.cp ?? undefined) : undefined}
+                onBlur={() => setTouched((t) => ({ ...t, cp: true }))}
+                onChange={(event) => patch({ cp: event.target.value.replace(/\D/g, '') })}
+              />
+            ) : null}
           </ParameterCard>
         </Param>
         <Param name="Serie">
@@ -411,11 +422,13 @@ function FacturacionBody() {
             valueStyle="mono"
             effect="Serie del folio."
           >
-            <Field
-              label="Serie"
-              value={draft.serie}
-              onChange={(event) => patch({ serie: event.target.value })}
-            />
+            {edita ? (
+              <Field
+                label="Serie"
+                value={draft.serie}
+                onChange={(event) => patch({ serie: event.target.value })}
+              />
+            ) : null}
           </ParameterCard>
         </Param>
         <Param name="Siguiente folio">
@@ -428,15 +441,17 @@ function FacturacionBody() {
         </Param>
         <Param name="Modo">
           <ParameterCard name="Modo" value={modeLabel(draft.pacMode)} effect="">
-            <Segment
-              label="Modo"
-              value={draft.pacMode}
-              options={[
-                { value: 'sandbox', label: 'Pruebas' },
-                { value: 'production', label: 'Real' },
-              ]}
-              onChange={(next) => patch({ pacMode: next })}
-            />
+            {edita ? (
+              <Segment
+                label="Modo"
+                value={draft.pacMode}
+                options={[
+                  { value: 'sandbox', label: 'Pruebas' },
+                  { value: 'production', label: 'Real' },
+                ]}
+                onChange={(next) => patch({ pacMode: next })}
+              />
+            ) : null}
           </ParameterCard>
         </Param>
         <Param name="Proveedor de facturación">
@@ -445,28 +460,32 @@ function FacturacionBody() {
             value={draft.provider.trim() || '—'}
             effect=""
           >
-            <Field
-              label="Proveedor de facturación"
-              value={draft.provider}
-              placeholder="Quién timbra tus facturas"
-              autoComplete="off"
-              onChange={(event) => patch({ provider: event.target.value })}
-            />
+            {edita ? (
+              <Field
+                label="Proveedor de facturación"
+                value={draft.provider}
+                placeholder="Quién timbra tus facturas"
+                autoComplete="off"
+                onChange={(event) => patch({ provider: event.target.value })}
+              />
+            ) : null}
           </ParameterCard>
         </Param>
         <Param name="Clave del proveedor">
           <ParameterCard name="Clave del proveedor" value={keyValue} effect="">
-            <Field
-              label="Clave del proveedor"
-              type="password"
-              autoComplete="new-password"
-              value={key}
-              placeholder={draft.hasKey ? 'Clave guardada' : 'Sin clave'}
-              onChange={(event) => {
-                setKey(event.target.value);
-                setNotice(null);
-              }}
-            />
+            {edita ? (
+              <Field
+                label="Clave del proveedor"
+                type="password"
+                autoComplete="new-password"
+                value={key}
+                placeholder={draft.hasKey ? 'Clave guardada' : 'Sin clave'}
+                onChange={(event) => {
+                  setKey(event.target.value);
+                  setNotice(null);
+                }}
+              />
+            ) : null}
           </ParameterCard>
         </Param>
       </div>
@@ -475,20 +494,22 @@ function FacturacionBody() {
           {saveError}
         </p>
       ) : null}
-      <div className={styles.saveBar}>
-        <p className={styles.quiet} aria-live="polite">
-          {dirty && hasProblems
-            ? 'Corrige los campos marcados.'
-            : dirty && !ready
-              ? 'Faltan RFC, razón social o CP fiscal.'
-              : dirty
-                ? 'Sin guardar'
-                : (notice ?? '')}
-        </p>
-        <TicketButton disabled={!ready || saving} onClick={() => void save()}>
-          Guardar cambios
-        </TicketButton>
-      </div>
+      {edita ? (
+        <div className={styles.saveBar}>
+          <p className={styles.quiet} aria-live="polite">
+            {dirty && hasProblems
+              ? 'Corrige los campos marcados.'
+              : dirty && !ready
+                ? 'Faltan RFC, razón social o CP fiscal.'
+                : dirty
+                  ? 'Sin guardar'
+                  : (notice ?? '')}
+          </p>
+          <TicketButton disabled={!ready || saving} onClick={() => void save()}>
+            Guardar cambios
+          </TicketButton>
+        </div>
+      ) : null}
       <header className={styles.sectionHead}>
         <p className={styles.rowTitle}>Comprobantes</p>
         {invoiceNote ? <p className={styles.tertiary}>{invoiceNote}</p> : null}

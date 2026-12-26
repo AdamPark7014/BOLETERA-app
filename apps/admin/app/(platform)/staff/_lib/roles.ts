@@ -4,6 +4,7 @@ import type { BadgeTone } from '@boletera/ui';
 export const TEAM_ROLE_VALUES = [
   'ADMIN',
   'PROMOTER',
+  'FINANCE',
   'VENUE_MANAGER',
   'TAQUILLA',
   'SCANNER',
@@ -40,6 +41,13 @@ export const TEAM_ROLES: readonly RoleOption[] = [
     summary: 'Entra a su portal con sus eventos',
     tone: 'info',
     permissions: ['Eventos', 'Precios', 'Campañas', 'Reportes', 'Socios comerciales'],
+  },
+  {
+    value: 'FINANCE',
+    label: 'Finanzas',
+    summary: 'Órdenes, reembolsos y reportes; consulta liquidaciones y facturación',
+    tone: 'info',
+    permissions: ['Órdenes', 'Reembolsos', 'Reportes', 'Liquidaciones', 'Facturación'],
   },
   {
     value: 'VENUE_MANAGER',

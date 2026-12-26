@@ -355,6 +355,7 @@ function Contenido({
       </Tarjeta>
 
       <FormularioInvitar
+        roles={roles}
         abierto={abrirInvitar}
         ocupado={invitando}
         onCerrar={() => setAbrirInvitar(false)}
@@ -395,11 +396,14 @@ function Contenido({
 }
 
 function FormularioInvitar({
+  roles,
   abierto,
   ocupado,
   onCerrar,
   onEnviar,
 }: {
+  /** Los que puede dar quien invita: nadie concede por encima de su rango. */
+  roles: { value: string }[];
   abierto: boolean;
   ocupado: boolean;
   onCerrar: () => void;
@@ -490,7 +494,7 @@ function FormularioInvitar({
                 setForm((f) => ({ ...f, role: e.target.value as InviteForm['role'] }))
               }
             >
-              {TEAM_ROLES.map((r) => (
+              {TEAM_ROLES.filter((r) => roles.some((x) => x.value === r.value)).map((r) => (
                 <option key={r.value} value={r.value}>
                   {r.label}
                 </option>

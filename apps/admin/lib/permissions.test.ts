@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { hasCapability, orderActions, type Capability } from './permissions.ts';
+import { hasCapability, invitableRolesFor, orderActions, type Capability } from './permissions.ts';
 
 const { modulosDe } = createRequire(import.meta.url)('@boletera/shared') as {
   modulosDe: (rol: string) => string[];
@@ -61,4 +61,17 @@ test('a los demás roles que ven órdenes no se les quita nada', () => {
       cancelar: true,
     });
   }
+});
+
+test('Finanzas consulta comisiones y facturación; la conciliación sigue cerrada', () => {
+  assert.equal(hasCapability('FINANCE', 'billing.view'), true);
+  assert.equal(hasCapability('ADMIN', 'billing.view'), true);
+  assert.equal(hasCapability('VENUE_MANAGER', 'billing.view'), false);
+});
+
+test('a Finanzas solo la invita administración; Artista no se invita', () => {
+  for (const rol of ['ADMIN', 'SUPER_ADMIN'])
+    assert.ok(invitableRolesFor(rol).includes('FINANCE'), rol);
+  assert.ok(!invitableRolesFor('PROMOTER').includes('FINANCE'));
+  assert.ok(!invitableRolesFor('SUPER_ADMIN').includes('ARTIST'));
 });

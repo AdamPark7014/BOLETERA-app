@@ -51,6 +51,8 @@ test('nadie concede un rol por encima del suyo y solo SUPER_ADMIN concede SUPER_
   assert.ok(admin.includes('ADMIN'));
   assert.ok(admin.includes('TAQUILLA'));
   assert.ok(!admin.includes('SUPER_ADMIN'));
+  assert.ok(admin.includes('FINANCE'));
+  assert.ok(!rolesQueSePuedenDar('PROMOTER').some((r) => r.value === 'FINANCE'));
   assert.ok(rolesQueSePuedenDar('SUPER_ADMIN').some((r) => r.value === 'SUPER_ADMIN'));
   assert.ok(!rolesQueSePuedenDar('TAQUILLA').some((r) => r.value === 'ADMIN'));
 });

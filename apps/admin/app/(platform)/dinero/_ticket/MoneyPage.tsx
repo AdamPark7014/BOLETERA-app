@@ -48,7 +48,7 @@ function MoneyBody({ section }: { section: MoneySection }) {
   const [nonce, setNonce] = useState(0);
   const token = session.token;
   const orgId = session.status === 'ready' ? session.orgId : null;
-  const canSee = hasCapability(session.role, 'finance.view');
+  const canSee = hasCapability(session.role, 'billing.view');
   const canSave =
     session.role === 'ADMIN' || session.role === 'SUPER_ADMIN' || session.role === 'PROMOTER';
 

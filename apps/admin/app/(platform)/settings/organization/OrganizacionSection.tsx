@@ -459,7 +459,8 @@ export function OrganizacionBody() {
           />
         )}
         <InfoList title="Datos de la cuenta" items={datos} />
-        {sinCuenta ? (
+        {/* El gerente de recinto no ve la cuenta del banco, ni siquiera si falta. */}
+        {role === 'VENUE_MANAGER' ? null : sinCuenta ? (
           <DepositCallout canConfigure={hasCapability(role, 'settings.payments')} />
         ) : (
           <InfoList title="Cuenta de depósito" items={deposito} />

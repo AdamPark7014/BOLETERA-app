@@ -49,8 +49,10 @@ export type Capability =
   | 'reports.view'
   /** Leer las liquidaciones (generarlas y completarlas es del administrador). */
   | 'payouts.view'
-  /** Conciliación, comisiones, cargos, IVA y CFDI. */
+  /** Conciliación, pagos de reventa y margen del evento. */
   | 'finance.view'
+  /** Consultar comisiones, conceptos de cobro, IVA y facturación. */
+  | 'billing.view'
   /** Canales, campañas y lista de espera. */
   | 'marketing.manage'
   /** Escaneo de acceso en puerta. */
@@ -108,9 +110,16 @@ const MATRIX: Record<Role, Capability[]> = {
 
   /**
    * Finanzas (Adam, 25-12-2026): órdenes, reembolsos, reportes y liquidaciones de su organización. Las órdenes, sin
-   * códigos de boletos y sin editarlas ni cancelarlas; las liquidaciones, de solo lectura. No le abre la conciliación.
+   * códigos de boletos y sin editarlas ni cancelarlas; las liquidaciones, comisiones y facturación, de solo lectura. No le abre la conciliación.
    */
-  FINANCE: ['dashboard.view', 'orders.refund', 'orders.view', 'reports.view', 'payouts.view'],
+  FINANCE: [
+    'dashboard.view',
+    'orders.refund',
+    'orders.view',
+    'reports.view',
+    'payouts.view',
+    'billing.view',
+  ],
 
   /** Afiliado: ningún endpoint del backoffice lo admite todavía. */
   AFFILIATE: [],
@@ -153,6 +162,7 @@ const MATRIX: Record<Role, Capability[]> = {
     'reports.view',
     'payouts.view',
     'finance.view',
+    'billing.view',
     'marketing.manage',
     'access.scan',
     'boxoffice.operate',
@@ -225,7 +235,8 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   'analytics.view': 'Analítica',
   'reports.view': 'Reportes',
   'payouts.view': 'Liquidaciones',
-  'finance.view': 'Contabilidad y facturación',
+  'finance.view': 'Conciliación y márgenes',
+  'billing.view': 'Comisiones y facturación',
   'marketing.manage': 'Marketing y canales',
   'access.scan': 'Escaneo de acceso',
   'boxoffice.operate': 'Taquilla',
@@ -273,7 +284,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const INVITABLE_ROLES: Role[] = [
   'SCANNER',
   'TAQUILLA',
-  'ARTIST',
+  'FINANCE',
   'VENUE_MANAGER',
   'PROMOTER',
   'ADMIN',
@@ -301,5 +312,8 @@ const ROLE_RANK: Record<Role, number> = {
 /** Roles que `inviterRole` puede otorgar (el API valida lo mismo). */
 export function invitableRolesFor(inviterRole: string | null | undefined): Role[] {
   const rank = isKnownRole(inviterRole) ? ROLE_RANK[inviterRole] : 0;
-  return INVITABLE_ROLES.filter((r) => ROLE_RANK[r] <= rank);
+  // Finanzas mueve dinero: solo la concede administración.
+  return INVITABLE_ROLES.filter((r) =>
+    r === 'FINANCE' ? rank >= ROLE_RANK.ADMIN : ROLE_RANK[r] <= rank
+  );
 }
