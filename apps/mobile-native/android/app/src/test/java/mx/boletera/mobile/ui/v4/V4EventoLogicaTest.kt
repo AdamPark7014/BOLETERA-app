@@ -28,7 +28,7 @@ class V4EventoLogicaTest {
     @Test
     fun laHoraLlevaCuantoFalta() {
         // La hora de toda la app va en 24 h (decisión del 21-12-2026), con «h» en la ficha.
-        assertEquals("21:00 h · en 7 días", V4EventoLogica.horaYProximidad("2027-02-28T03:00:00Z", ahora))
+        assertEquals("21:00 h", V4EventoLogica.horaYProximidad("2027-02-28T03:00:00Z", ahora))
         assertEquals("21:00 h · mañana", V4EventoLogica.horaYProximidad("2027-02-22T03:00:00Z", ahora))
         assertEquals("21:00 h · hoy", V4EventoLogica.horaYProximidad("2027-02-21T03:00:00Z", ahora))
         // Ya pasó: solo la hora, sin «hace…».
@@ -57,8 +57,8 @@ class V4EventoLogicaTest {
         // La barra más larga es la del nivel con más lugares; la de 4 libres, la más corta pero visible.
         assertEquals(1f, franja[3].proporcion, 0.001f)
         assertTrue(franja[0].proporcion in 0.04f..0.1f)
-        // De lo más caro (0) a lo más barato (3) en la rampa de color.
-        assertEquals(listOf(0f, 1f, 2f, 3f), franja.map { it.posicionEnRampa })
+        // De lo más caro (0) a lo más barato (1): la rampa completa, como en el plano.
+        assertEquals(listOf(0f, 1f / 3f, 2f / 3f, 1f), franja.map { it.posicionEnRampa })
         assertEquals("4 libres", V4EventoLogica.textoDeLibres(franja[0]))
         assertEquals("89 libres", V4EventoLogica.textoDeLibres(franja[3]))
         assertEquals("Quedan 89", V4EventoLogica.textoDeDisponibles(franja[3]))
@@ -81,10 +81,20 @@ class V4EventoLogicaTest {
     }
 
     @Test
+    fun unaZonaAgotadaNoCorreElColorDeLasDemas() {
+        // El plano reparte su rampa solo entre lo que se vende: con VIP agotado, Platea es lo más caro que se pinta.
+        val franja = V4EventoLogica.nivelesDePrecio(
+            agruparZonas(listOf(oferta("VIP", 2000.0, 0, disponible = false), oferta("Platea", 1200.0, 60), oferta("Balcón", 700.0, 80))),
+        )
+        assertEquals(0f, franja.first { it.nombre == "Platea" }.posicionEnRampa, 0f)
+        assertEquals(1f, franja.first { it.nombre == "Balcón" }.posicionEnRampa, 0f)
+    }
+
+    @Test
     fun unSoloNivelQuedaALaMitadDeLaRampaYSinNivelesNoHayFranja() {
         val uno = V4EventoLogica.nivelesDePrecio(agruparZonas(listOf(oferta("General", 500.0, 120))))
         assertEquals(1, uno.size)
-        assertEquals(1.5f, uno[0].posicionEnRampa, 0f)
+        assertEquals(0.5f, uno[0].posicionEnRampa, 0f)
         assertTrue(V4EventoLogica.nivelesDePrecio(emptyList()).isEmpty())
     }
 

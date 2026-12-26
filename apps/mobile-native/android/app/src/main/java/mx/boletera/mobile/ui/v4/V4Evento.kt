@@ -653,10 +653,10 @@ private fun V4CeldaDeNivel(n: V4NivelDePrecio, color: Color, modifier: Modifier)
     }
 }
 
-/** Del color más caro al más barato de la rampa del plano; entre dos pasos, una mezcla. */
+/** El color de `posicion` (0 = lo más caro, 1 = lo más barato) en toda la rampa del plano; entre dos pasos, una mezcla. */
 private fun colorDeRampa(tinte: V4Tinte, posicion: Float): Color {
     val rampa = tinte.rampa
-    val p = posicion.coerceIn(0f, (rampa.size - 1).toFloat())
+    val p = posicion.coerceIn(0f, 1f) * (rampa.size - 1)
     val i = p.toInt().coerceAtMost(rampa.size - 2)
     return lerp(rampa[i], rampa[i + 1], p - i)
 }

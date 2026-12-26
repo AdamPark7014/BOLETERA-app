@@ -42,6 +42,14 @@ enum V4InicioLogica {
     /// Cuántos eventos caben en la franja horizontal.
     static let maximoFranja = 8
 
+    /// «Mañana 20:00» se queda en «Mañana» (la hora ya va en el renglón de abajo); una venta que abre conserva la suya.
+    static func urgenciaSinHora(_ texto: String) -> String {
+        for dia in ["Hoy", "Mañana"] where texto.range(of: "^" + dia + " [0-9]{2}:[0-9]{2}$", options: .regularExpression) != nil {
+            return dia
+        }
+        return texto
+    }
+
     /// Orden de la rejilla de categorías: el de la maqueta; lo que no esté en la lista va después.
     static let ordenDeCategorias: [String] = [
         "MUSIC", "SPORTS", "THEATER", "COMEDY", "FESTIVAL", "FAMILY", "CONFERENCE", "ARTS",

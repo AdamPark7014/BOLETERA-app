@@ -304,10 +304,13 @@ private fun PanelDesdeTuAsiento(
             }
         }
     }
+    // El asiento que se mira ya es el suyo: el botón principal es «Comprar», en la hoja de abajo; aquí solo se regresa al recinto.
+    val yaEsSuyo = idVisto != null && asientos.any { it.id == idVisto }
     V4Boton(
-        "Elegir este lugar",
+        if (yaEsSuyo) "Volver al mapa" else "Elegir este lugar",
         onClick = { idVisto?.let(alElegirEsteLugar) },
         habilitado = idVisto != null,
+        estilo = if (yaEsSuyo) V4EstiloBoton.Secundario else V4EstiloBoton.Primario,
         modifier = Modifier.padding(top = Esp.Mini),
     )
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {

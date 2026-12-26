@@ -330,12 +330,12 @@ final class V4SistemaTests: XCTestCase {
         XCTAssertNil(V4EventoLogica.cuando(dias: nil))
     }
 
-    func testLaLineaDeHoraDice21hYLosDiasQueFaltan() {
+    func testLaLineaDeHoraDice21hYDejaLosDiasALaCuentaRegresiva() {
         // 20 feb 2027, 11:00 en México: faltan 7 días para el 27.
         let ahora: Date = Date(timeIntervalSince1970: 1_803_142_800)
         let linea = V4EventoLogica.lineaDeHora("2027-02-28T03:00:00.000Z", ahora: ahora)
-        XCTAssertTrue(linea.hasPrefix("21:00 h"), linea)
-        XCTAssertTrue(linea.contains("en 7 días"), linea)
+        XCTAssertEqual(linea, "21:00 h")
+        XCTAssertEqual(V4EventoLogica.lineaDeHora("2027-02-22T03:00:00.000Z", ahora: ahora), "21:00 h · mañana")
         XCTAssertEqual(V4EventoLogica.lineaDeHora(nil, ahora: ahora), "")
     }
 

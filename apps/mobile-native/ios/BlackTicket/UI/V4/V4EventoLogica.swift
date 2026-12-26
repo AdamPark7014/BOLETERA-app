@@ -15,6 +15,8 @@ struct V4NivelLeyenda: Identifiable, Equatable {
     /// Lugares que tiene el nivel según el mapa; `nil` sin mapa o sin asientos numerados.
     let capacidad: Int?
     let agotado: Bool
+    /// El color con que el plano pinta el nivel (`0xRRGGBB`); `nil` si el mapa no lo trae.
+    var color: UInt32? = nil
 
     var id: String { nombre }
 
@@ -60,8 +62,9 @@ enum V4EventoLogica {
         return "en \(dias) días"
     }
 
-    /// «21:00 h · en 7 días»; sin hora, solo lo que haya. Con un recinto que no es de la Ciudad de México: «21:00 h · hora de Cancún ·
-    /// en 7 días», todo en la hora y el calendario del recinto.
+    /// «21:00 h · hoy», «21:00 h · mañana» o solo «21:00 h»: los días que faltan los dice la cuenta regresiva de arriba, que descuenta
+    /// horas («8 días 20 horas») y con «en 9 días» al lado parecía un error. Con un recinto que no es de la Ciudad de México: «21:00 h ·
+    /// hora de Cancún · mañana», todo en la hora y el calendario del recinto.
     static func lineaDeHora(_ iso: String?, ahora: Date, zonaId: String? = nil) -> String {
         var partes: [String] = []
         let zona: TimeZone = Formato.zonaDelEvento(zonaId)
@@ -70,7 +73,7 @@ enum V4EventoLogica {
             partes.append(hora + " h")
             if let nota = Formato.notaDeZona(zona, en: Formato.fecha(iso)) { partes.append(nota) }
         }
-        if let cuando = cuando(dias: Formato.diasDeCalendarioHasta(iso, ahora: ahora, zona: zona)) { partes.append(cuando) }
+        if let dias = Formato.diasDeCalendarioHasta(iso, ahora: ahora, zona: zona), dias <= 1, let texto = cuando(dias: dias) { partes.append(texto) }
         return partes.joined(separator: " · ")
     }
 
@@ -127,7 +130,10 @@ enum V4EventoLogica {
             let capacidad: Int? = capacidades.contains(where: { (c: Int?) -> Bool in c == nil }) ? nil : capacidades.compactMap { (c: Int?) -> Int? in c }.reduce(0, +)
             return V4NivelLeyenda(
                 nombre: nivel.nombre, puesto: item.offset, desde: nivel.desde,
-                libres: libres, capacidad: capacidad, agotado: nivel.agotado)
+                libres: libres, capacidad: capacidad, agotado: nivel.agotado,
+                color: ofertasDelNivel.filter { (o: Oferta) -> Bool in !o.agotada }
+                    .min { (a: Oferta, b: Oferta) -> Bool in a.allInPrice < b.allInPrice }
+                    .flatMap { (o: Oferta) -> UInt32? in zonas?.colorDeZona(ofertaId: o.id) })
         }
     }
 }

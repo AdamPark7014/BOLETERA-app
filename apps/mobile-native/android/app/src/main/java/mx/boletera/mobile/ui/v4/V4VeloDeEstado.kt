@@ -39,8 +39,9 @@ fun Modifier.v4VeloDeBarraDeEstado(lista: LazyListState, oscuro: Boolean = false
             val alto = barra + 8.dp.toPx()
             drawRect(
                 brush = Brush.verticalGradient(
-                    0f to fondo.copy(alpha = 0.98f),
-                    (barra / alto) to fondo.copy(alpha = 0.92f),
+                    // Opaco detrás de la hora: con un poco de transparencia se leía el título de la sección debajo del reloj.
+                    0f to fondo,
+                    (barra / alto) to fondo,
                     1f to Color.Transparent,
                     endY = alto,
                 ),

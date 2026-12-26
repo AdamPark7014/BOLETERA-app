@@ -109,4 +109,12 @@ class V4InicioLogicaTest {
         assertEquals(listOf("5", "6"), V4InicioLogica.delModulo(eventos, "otros").map { it.id })
         assertTrue(V4InicioLogica.modulosPresentes(emptyList()).isEmpty())
     }
+
+    @Test
+    fun enLaPortadaElDiaNoRepiteLaHoraPeroUnaVentaSiLaConserva() {
+        assertEquals("Mañana", V4InicioLogica.urgenciaSinHora("Mañana 02:41"))
+        assertEquals("Hoy", V4InicioLogica.urgenciaSinHora("Hoy 20:00"))
+        assertEquals("Venta mañana 10:00", V4InicioLogica.urgenciaSinHora("Venta mañana 10:00"))
+        assertEquals("Agotado", V4InicioLogica.urgenciaSinHora("Agotado"))
+    }
 }

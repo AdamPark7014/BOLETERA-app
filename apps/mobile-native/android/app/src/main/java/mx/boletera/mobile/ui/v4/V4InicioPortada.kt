@@ -187,7 +187,8 @@ private fun V4LaminaDePortada(e: EventoCard, guardado: Boolean, ahora: Long, aba
             Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = abajo),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            etiquetaUrgencia(e, ahora)?.let { Text(it, color = V4Oro.C300, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            // «Mañana», sin la hora: el renglón del día y la hora va justo debajo del título.
+            etiquetaUrgencia(e, ahora)?.let(V4InicioLogica::urgenciaSinHora)?.let { Text(it, color = V4Oro.C300, style = V4Letra.LabelStrong, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Text(
                 e.titulo,
                 color = Color.White,

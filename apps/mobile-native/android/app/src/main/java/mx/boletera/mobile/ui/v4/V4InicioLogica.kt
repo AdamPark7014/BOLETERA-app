@@ -72,6 +72,11 @@ object V4InicioLogica {
     /** Cuántos eventos caben en la franja horizontal. */
     const val MAXIMO_FRANJA = 8
 
+    private val DIA_CON_HORA = Regex("^(Hoy|Mañana) \\d{2}:\\d{2}$")
+
+    /** «Mañana 20:00» se queda en «Mañana» (la hora ya va en el renglón de abajo); una venta que abre conserva la suya. */
+    fun urgenciaSinHora(texto: String): String = DIA_CON_HORA.find(texto)?.groupValues?.get(1) ?: texto
+
     private val LOCALE_MX: Locale = Locale.forLanguageTag("es-MX")
     private val ZONA_MX: TimeZone = TimeZone.getTimeZone("America/Mexico_City")
 

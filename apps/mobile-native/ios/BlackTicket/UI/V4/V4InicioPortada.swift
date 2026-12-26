@@ -205,7 +205,8 @@ private struct V4LaminaDePortada: View {
             VStack(alignment: .leading, spacing: V4Espacio.s2) {
                 VStack(alignment: .leading, spacing: V4Espacio.s2) {
                     if let urgencia = CompradorLogica.etiquetaUrgencia(evento, ahora: ahora) {
-                        Text(urgencia)
+                        // «Mañana», sin la hora: el renglón del día y la hora va justo debajo del título.
+                        Text(V4InicioLogica.urgenciaSinHora(urgencia))
                             .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
                             .foregroundStyle(V4Oro.c300)
                             .lineLimit(1)

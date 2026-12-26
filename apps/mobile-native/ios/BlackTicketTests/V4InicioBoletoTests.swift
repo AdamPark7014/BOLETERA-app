@@ -360,4 +360,11 @@ final class V4InicioBoletoTests: XCTestCase {
         }
     }
 
+
+    func testEnLaPortadaElDiaNoRepiteLaHoraPeroUnaVentaSiLaConserva() {
+        XCTAssertEqual(V4InicioLogica.urgenciaSinHora("Mañana 02:41"), "Mañana")
+        XCTAssertEqual(V4InicioLogica.urgenciaSinHora("Hoy 20:00"), "Hoy")
+        XCTAssertEqual(V4InicioLogica.urgenciaSinHora("Venta mañana 10:00"), "Venta mañana 10:00")
+        XCTAssertEqual(V4InicioLogica.urgenciaSinHora("Agotado"), "Agotado")
+    }
 }

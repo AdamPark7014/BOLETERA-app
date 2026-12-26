@@ -454,7 +454,7 @@ struct V4LeyendaZonas: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 5) {
                 RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(tinte.zona(nivel.puesto))
+                    .fill(nivel.agotado ? c.seatOff : nivel.color.map { (hex: UInt32) -> Color in V4Plano.color(hex) } ?? tinte.zona(nivel.puesto, de: niveles.count))
                     .frame(width: 9, height: 9)
                 Text(nivel.nombre)
                     .font(Font.custom(V4Fuente.medium, size: 13, relativeTo: .footnote))

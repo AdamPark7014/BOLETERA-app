@@ -133,7 +133,7 @@ private fun V4FallaDeEspera(falla: FallaEspera, onReintentar: () -> Unit, onVerC
 private fun V4TarjetaDelAviso(claim: WaitlistClaim, apagada: Boolean) {
     val c = LocalV4.current
     val boletos = cantidadDeEspera(claim.quantity)
-    val cuando = remember(claim.eventStartsAt) { V4InicioBoletoLogica.fechaYHora(claim.eventStartsAt) }
+    val cuando = remember(claim.eventStartsAt) { V4InicioBoletoLogica.fechaYHora(claim.eventStartsAt).replaceFirstChar { it.uppercase() } }
     val titulo = claim.eventTitle ?: "Tu lugar liberado"
     V4Tarjeta(Modifier.alpha(if (apagada) 0.65f else 1f), radio = V4Dim.RXl, relleno = PaddingValues(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {

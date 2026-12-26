@@ -172,7 +172,7 @@ fun V4AjustesScreen(onVolver: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Tema", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
+                    Text("Apariencia", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
                     if (letraGrande()) {
                         // Con letra grande «Automática» no cabe en un tercio del ancho: las tres opciones van una debajo de otra.
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

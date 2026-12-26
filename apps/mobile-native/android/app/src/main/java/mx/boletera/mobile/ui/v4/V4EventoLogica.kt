@@ -3,6 +3,8 @@ package mx.boletera.mobile.ui.v4
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import mx.boletera.mobile.ui.mapa.tramoDe
+import mx.boletera.mobile.ui.mapa.tramosDePrecio
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.ZonaDelEvento
 import mx.boletera.mobile.ui.comprador.etiquetaDeZona
@@ -26,7 +28,7 @@ data class V4NivelDePrecio(
     val agotado: Boolean,
     /** Qué tan lleno va la barra (0 a 1): lo que queda frente al nivel con más lugares. 0 si no se conoce. */
     val proporcion: Float,
-    /** Posición en la rampa de color de las zonas del plano: 0 = lo más caro (oscuro), 3 = lo más barato (claro). */
+    /** Posición en la rampa de color de las zonas del plano: 0 = lo más caro, 1 = lo más barato. La misma que usa el plano. */
     val posicionEnRampa: Float,
 )
 
@@ -60,18 +62,18 @@ object V4EventoLogica {
     }
 
     /**
-     * «21:00 h · en 7 días», «21:00 h · mañana», «21:00 h · hoy»; un evento ya pasado lleva solo la hora. Si el recinto no está en la
-     * hora de Ciudad de México lo dice después de la hora: «21:00 h · hora de Cancún · en 7 días».
+     * «21:00 h · hoy», «21:00 h · mañana» o solo «21:00 h»: los días que faltan los dice la cuenta regresiva de arriba, que descuenta
+     * horas («8 días 20 horas») y con «en 9 días» al lado parecía un error. Si el recinto no está en la hora de Ciudad de México lo dice
+     * después de la hora: «21:00 h · hora de Cancún · mañana».
      */
     fun horaYProximidad(inicio: String?, ahora: Long, zona: String? = null): String {
         val hora = listOfNotNull(hora24h(inicio, zona).takeIf { it.isNotEmpty() }, etiquetaDeZona(inicio, zona)).joinToString(" · ")
         if (hora.isEmpty()) return ""
         val dias = diasParaEvento(inicio, ahora, zona) ?: return hora
         val cuando = when {
-            dias < 0 -> null
             dias == 0 -> "hoy"
             dias == 1 -> "mañana"
-            else -> "en $dias días"
+            else -> null
         }
         return if (cuando == null) hora else "$hora · $cuando"
     }
@@ -90,7 +92,8 @@ object V4EventoLogica {
             else vivas.sumOf { it.remainingQuantity ?: 0 }
         }
         val mayor = libresPorNivel.filterNotNull().maxOrNull() ?: 0
-        val ultimo = (ordenados.size - 1).coerceAtLeast(1)
+        // Los mismos tramos con que el plano reparte sus colores: solo los precios que todavía se venden.
+        val tramos = tramosDePrecio(niveles.flatMap { n -> n.zonas.map { it.oferta } }.filter { !it.agotada }.map { it.allInPrice })
         return ordenados.mapIndexed { i, n ->
             val libres = libresPorNivel[i]
             V4NivelDePrecio(
@@ -99,7 +102,7 @@ object V4EventoLogica {
                 libres = libres,
                 agotado = n.agotado,
                 proporcion = if (libres == null || mayor <= 0 || libres <= 0) 0f else (libres.toFloat() / mayor).coerceIn(0.04f, 1f),
-                posicionEnRampa = if (ordenados.size == 1) 1.5f else i.toFloat() / ultimo * 3f,
+                posicionEnRampa = if (tramos.size <= 1) 0.5f else (tramos.size - 1 - tramoDe(tramos, n.desde)).toFloat() / (tramos.size - 1),
             )
         }
     }
