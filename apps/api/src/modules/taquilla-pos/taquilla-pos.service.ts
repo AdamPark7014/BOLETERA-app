@@ -1094,8 +1094,11 @@ export class TaquillaPosService {
       cashierId: data.cashierId,
       heredaDe,
     });
+    // Las butacas que el servidor apartó (también en venta por cantidad): la caja las congela con la venta para que,
+    // si el apartado vence, nunca se registre con otras.
     return {
       holdIds: result.holds.map((h) => h.id),
+      seatIds: result.holds.map((h) => h.seatId).filter((id): id is string => !!id),
       expiresAt: result.expiresAt,
       ttlSeconds: Math.max(0, Math.floor((+result.expiresAt - Date.now()) / 1000)),
     };
