@@ -10,7 +10,7 @@ import {
 import { createHash, randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
-import { EventStatus, Prisma, SalesChannel } from '@prisma/client';
+import { EventStatus, Prisma, SalesChannel, type PosVenta } from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService, orderShareUrl } from '../orders/orders.service';
 import { orderFailedConflict, refundRequiredConflict } from '../orders/settlement-conflicts';
@@ -31,11 +31,51 @@ import {
   saleReviewDecision,
 } from './checkout-replay';
 import { REAL_EVENT, assertNotSample } from '../../common/sample-event';
+import { NOTA_DE_CAJA } from '../../common/sales';
 import { apartadosPagando, puedeCobrarEste } from '../../common/seat-paying';
 import { methodPricesEnabled } from '../../common/method-price';
 import { devolucionDe } from '../../common/devolucion';
 import {
+  ORDEN_DE_VENTA,
+  VENTA_CERRADA,
+  bloquearVenta,
+  claveDeCaja,
+  claveDeVenta,
+  cuentaDe,
+  datosDeOrden,
+  efectivoDeOrden,
+  estadoDe,
+  exigirSinReembolsoEnCurso,
+  formaDeVenta,
+  leerVenta,
+  leerVentaBloqueada,
+  leerVentas,
+  registrarPendientes,
+  turnoAbiertoDe,
+  turnoVivo,
+  saldarOrden,
+  ventaCerrada,
+  vistaDeVenta,
+  type VistaDeVenta,
+} from '../../common/venta-de-caja';
+import {
+  ESTADOS_SIN_BOLETOS,
+  cobroAsentado,
+  registraDevoluciones,
+  cuentaDeVenta,
+  decidirResolucion,
+  efectivoDelTurno,
+  enCentavos,
+  enPesos,
+  loComprometido,
+  type EstadoDeVenta,
+  type Forma,
+  type VentaDelCajon,
+} from '../../common/dinero-de-venta';
+import {
+  CIERRE_CON_DEVOLUCIONES_SIN_REGISTRAR,
   CIERRE_CON_PENDIENTES,
+  CORTE_CON_VENTAS_SIN_CERRAR,
   VENTA_ATENDIDA,
   SUBIDA_VIVE_MS,
   VENTA_PENDIENTE,
@@ -44,6 +84,30 @@ import {
   ventasPendientes,
   type VentaPendiente,
 } from './pendientes';
+
+/** La venta la anotó otra caja u otro cajero. */
+const ventaAjena = () =>
+  new ConflictException({
+    statusCode: 409,
+    code: 'TRANSICION_INVALIDA',
+    message:
+      'Esa venta la anotó otra caja u otro cajero: la registra quien la cobró, o un gerente con su PIN.',
+  });
+
+/** Lo que la venta de la cola dice haber cobrado; `null` si no lo dice. */
+const montoDeLaCola = (co: {
+  expectedTotal?: unknown;
+  paymentParts?: Array<{ amount?: unknown }>;
+  cashReceived?: unknown;
+  changeGiven?: unknown;
+}) => {
+  const n = (v: unknown) => (Number(v) > 0 ? Number(v) : 0);
+  const partes = Array.isArray(co.paymentParts)
+    ? co.paymentParts.reduce((s, p) => s + n(p?.amount), 0)
+    : 0;
+  const monto = n(co.expectedTotal) || partes || n(co.cashReceived) - n(co.changeGiven);
+  return monto > 0 ? roundMoney2(monto) : null;
+};
 
 /**
  * Dos peticiones de cobro con la misma `clientSaleId` a la vez: cuánto espera la perdedora a que la ganadora cree su orden
@@ -60,6 +124,9 @@ const CHECKOUT_TWIN_RECENT_MS = 15_000;
  */
 export const POS_PENDING_STALE_MS = 10 * 60_000;
 
+/** La venta anotada con su estado de hoy (se calcula, no se guarda). */
+type FilaAlDia = PosVenta & { estado: EstadoDeVenta; conBoletos?: boolean };
+
 /** Tope de fallos del PIN de gerente por organización y tiempo de bloqueo. */
 const PIN_MAX_FAILS = 5;
 const PIN_LOCK_MS = 15 * 60 * 1000;
@@ -72,10 +139,15 @@ function turnoDeLaOrden(order: { posOps?: unknown }): string | undefined {
 
 /** El corte archivado lo lee cualquier cajero: de las ventas sin registrar solo van cuántas y cuánto. */
 function sinDetalleDeVentas<T>(report: T): T {
-  const meta = report as { pendientes?: { ventas?: unknown } } | null;
-  if (!meta?.pendientes?.ventas) return report;
-  const { ventas: _detalle, ...pendientes } = meta.pendientes;
-  return { ...meta, pendientes } as T;
+  if (!report || typeof report !== 'object') return report;
+  const limpio = { ...report } as Record<string, unknown>;
+  for (const campo of ['pendientes', 'ventasSinCerrar']) {
+    const marca = limpio[campo] as { ventas?: unknown } | undefined;
+    if (!marca?.ventas) continue;
+    const { ventas: _detalle, ...resumen } = marca;
+    limpio[campo] = resumen;
+  }
+  return limpio as T;
 }
 
 /** Una venta sin señal que NO se pudo sincronizar (respuesta aditiva de POST /taquilla/offline/sync/:terminalId). */
@@ -524,6 +596,8 @@ export class TaquillaPosService {
       totalEnsayado?: number;
       /** Tipos de comprador de la venta; la zona es la de la venta (`offerId`). */
       buyerTypes?: Array<{ buyerTypeId: string; quantity: number }>;
+      /** La caja registra lo que devuelve. */
+      registraDevoluciones?: boolean;
     },
     organizationId?: string,
     opts: {
@@ -549,6 +623,24 @@ export class TaquillaPosService {
     // tras un cobro incierto con el turno borrado, el 400 hacía que la caja armara otra clave aunque la orden existía).
     const clientSaleId = data.clientSaleId?.trim() || undefined;
     const waitForTwin = !opts.allowClosedSession;
+    // La venta que la caja anotó («Ya cobré»), antes que su orden: cerrada contesta eso y no lo que diga la orden.
+    const anotada = clientSaleId ? await this.filaDeCaja(saleOrgId, clientSaleId) : null;
+    // La 1.1.0 no conoce estos códigos: solo los recibe la caja que registra lo que devuelve.
+    const registraLoQueDevuelve = data.registraDevoluciones === true;
+    if (
+      registraLoQueDevuelve &&
+      anotada &&
+      !anotada.conBoletos &&
+      VENTA_CERRADA.includes(anotada.estado)
+    ) {
+      // Con lo que todavía se debe, para que la caja abra «Devuelve».
+      throw ventaCerrada(
+        anotada.estado,
+        anotada.estado === 'POR_DEVOLVER'
+          ? await leerVenta(this.prisma, saleOrgId, clientSaleId!)
+          : undefined
+      );
+    }
     if (clientSaleId) {
       const again = await this.checkoutReplay(saleOrgId, clientSaleId, {
         waitForCreate: false,
@@ -556,6 +648,16 @@ export class TaquillaPosService {
       });
       if (again) return again;
     }
+    // La cola sin red tiene su propio camino (queda pendiente y alguien la atiende): ahí nada se da por perdido.
+    const porRechazar = opts.sinRed ? null : anotada;
+    // Lo que este cobro dice haber recibido, si fue todo en efectivo: queda en la venta si se rechaza en firme.
+    const enEfectivo =
+      data.paymentMethod === 'CASH' &&
+      !data.mixed &&
+      (data.paymentParts ?? []).every((p) => p.method === 'CASH') &&
+      Number(data.expectedTotal) > 0
+        ? roundMoney2(Number(data.expectedTotal))
+        : null;
 
     const saleSession = await this.prisma.posCashierSession.findUnique({
       where: { id: String(sessionId ?? '') },
@@ -565,18 +667,32 @@ export class TaquillaPosService {
       throw new BadRequestException('Abre tu turno en esta terminal antes de vender.');
     }
 
+    // Antes de cualquier rechazo: otra caja no puede dar por perdida, ni quedarse, la venta que alguien más anotó.
+    if (
+      anotada?.estado === 'SIN_REGISTRAR' &&
+      (anotada.cashierId !== saleSession.cashierId || anotada.terminalId !== terminalId)
+    ) {
+      if (!data.managerPin) throw ventaAjena();
+      await this.assertManagerPin(saleOrgId, data.managerPin);
+    }
+
     // La misma venta repetida (respuesta perdida, doble toque), ANTES de revisar si el turno sigue abierto y es de quien
     // vende (24-12, revisor frío: si el turno se cerró tras un cobro incierto, el reintento recibía 400 y la caja armaba
     // otra clave aunque la orden ya existía): se contesta con la de la primera vez ANTES de apartar y de
     // pedir el PIN. Antes se apartaba primero y el reintento recibía «lugar ocupado» (con `holdIds`, «apartados vencidos»;
     // con `quantity`, apartaba de nuevo y dejaba un apartado huérfano). La cola sin señal no espera: ya revisó su llave.
     if (saleSession.status !== 'ACTIVE' && !opts.allowClosedSession) {
+      await this.rechazarEnFirme(porRechazar, 'El turno se cerró antes de registrarla', enEfectivo);
       throw new BadRequestException('El turno está cerrado. Abre uno nuevo para vender.');
     }
     if (opts.actorId && saleSession.cashierId !== opts.actorId) {
+      await this.rechazarEnFirme(porRechazar, 'La intentó registrar otro cajero', enEfectivo);
       throw new ForbiddenException('Ese turno es de otro cajero.');
     }
     data = { ...data, cashierId: saleSession.cashierId };
+    if (porRechazar?.limiteRegistro && porRechazar.limiteRegistro.getTime() < Date.now()) {
+      await this.rechazarEnFirme(porRechazar, 'Pasó el tiempo del apartado', enEfectivo);
+    }
 
     if (isComp) {
       const terminal = await this.prisma.posTerminal.findUnique({ where: { id: terminalId } });
@@ -600,7 +716,19 @@ export class TaquillaPosService {
     const ensayado = opts.sinRed ? {} : totalEnsayadoDe(data);
 
     let holds: { holds: { id: string }[]; expiresAt: Date };
+    let reapartados: string[] = [];
     try {
+      // Cobrada y con el apartado vencido, antes del límite: el servidor vuelve a apartar los MISMOS lugares.
+      if (porRechazar?.estado === 'SIN_REGISTRAR' && data.holdIds?.length) {
+        const otra = await this.reapartarASolas(
+          saleOrgId,
+          porRechazar.clientSaleId,
+          { eventId: data.eventId, offerId: data.offerId, holdIds: data.holdIds },
+          { cashierId: saleSession.cashierId, sessionId }
+        );
+        reapartados = otra.nuevos;
+        data = { ...data, holdIds: otra.holdIds };
+      }
       if (data.holdIds?.length) {
         const existing = await this.apartadosDeLaVenta(
           data,
@@ -651,6 +779,16 @@ export class TaquillaPosService {
         });
         if (again) return again;
       }
+      await Promise.allSettled(reapartados.map((id) => this.inventory.releaseHold(id)));
+      // Solo lo vendido es definitivo: apartado por otro o pagándose es pasajero y se reintenta con la misma venta.
+      if (
+        porRechazar &&
+        e instanceof HttpException &&
+        e.getStatus() < 500 &&
+        (await this.lugarPerdido(data, porRechazar))
+      ) {
+        await this.rechazarEnFirme(porRechazar, 'Ya no estaban libres los mismos lugares', enEfectivo);
+      }
       throw e;
     }
 
@@ -658,7 +796,7 @@ export class TaquillaPosService {
 
     const idempotencyKey = data.clientSaleId || `pos-${sessionId}-${data.eventId}-${Date.now()}`;
 
-    const createdHere = !data.holdIds?.length;
+    const createdHere = reapartados.length > 0 || !data.holdIds?.length;
     let order: Awaited<ReturnType<OrdersService['createOrder']>> | undefined;
     try {
       order = await this.orders.createOrder({
@@ -683,6 +821,9 @@ export class TaquillaPosService {
           : {}),
         posOps: {
           clientSaleId: data.clientSaleId,
+          // Cobro de caja de esta versión: deshecho o fallido, sigue debiendo (ver dinero-de-venta.ts).
+          cobroDeCaja: true,
+          ...(data.registraDevoluciones === true ? { registraDevoluciones: true } : {}),
           // La orden nueva de un cambio: lo dice el servidor (ver esCambioDeBoletos), nunca la pantalla.
           ...(opts.exchangeOf ? { exchangeOf: opts.exchangeOf } : {}),
           terminalId,
@@ -707,6 +848,10 @@ export class TaquillaPosService {
       const totalChanged =
         (e as { getResponse?: () => { code?: string } })?.getResponse?.()?.code ===
         'ORDER_TOTAL_CHANGED';
+      if (totalChanged && porRechazar?.estado === 'SIN_REGISTRAR') {
+        await this.dropNewHolds(holds, createdHere);
+        await this.rechazarEnFirme(porRechazar, 'El total cambió: la terminal cobró otra cifra', enEfectivo);
+      }
       if (clientSaleId && e instanceof HttpException && !totalChanged) {
         let again: Awaited<ReturnType<TaquillaPosService['checkoutReplay']>> = null;
         try {
@@ -757,10 +902,33 @@ export class TaquillaPosService {
             paymentParts.filter((p) => p.method === 'CARD').reduce((sum, p) => sum + p.amount, 0)
           );
           if (cardTotal > total + 0.009) {
-            await this.abortFreshPosSale(order.id);
+            // Una sola vía: a la caja que registra lo que devuelve le queda la deuda; a las demás se les pide cancelar
+            // en la terminal y no queda deuda. La cola sin red no tiene a quién pedírselo: queda la deuda.
+            const registra = data.registraDevoluciones === true;
+            const cancela = !registra && !opts.sinRed;
+            await this.abortFreshPosSale(order.id, {
+              organizationId: saleOrgId,
+              clientSaleId,
+              tarjeta: cardTotal,
+              efectivo: roundMoney2(partsSum - cardTotal),
+              cancela,
+            });
+            const dicho =
+              `la tarjeta cobró $${cardTotal.toFixed(2)} ` + `y la venta es de $${total.toFixed(2)}.`;
+            if (registra) {
+              throw new ConflictException({
+                statusCode: 409,
+                code: 'VENTA_POR_DEVOLVER',
+                message: `La venta no quedó: ${dicho} Devuelve lo cobrado y registra la devolución.`,
+                refundAmount: roundMoney2(partsSum),
+                paymentMethod: partsSum - cardTotal > 0.009 ? 'MIXED' : 'CARD',
+                currency: String((order as { currency?: unknown }).currency ?? 'MXN'),
+                publicId: order.publicId,
+              });
+            }
             throw new BadRequestException(
-              `Las partes del pago no suman el total cobrado: la tarjeta cobró $${cardTotal.toFixed(2)} ` +
-                `y la venta es de $${total.toFixed(2)}. Cancela ese cobro en la terminal.`
+              `Las partes del pago no suman el total cobrado: ${dicho} ` +
+                (cancela ? 'Cancela ese cobro en la terminal.' : 'Queda por devolver.')
             );
           }
           const cashNeeded = roundMoney2(total - cardTotal);
@@ -1824,6 +1992,10 @@ export class TaquillaPosService {
           // cobrada al cliente que alguien debe resolver; contarla como sincronizada la sacaba de la cola sin avisar.
           const problem = this.offlineExistingProblem(existing);
           if (problem) {
+            // La orden quedó deshecha y la venta se cobró: que ese dinero no se pierda de vista.
+            if (existing.status === 'FAILED' || existing.status === 'CANCELLED') {
+              await this.anotarSinSubir(terminal, txn, clientSaleId, problem.message, actorId);
+            }
             failures.push(this.offlineFailure(clientSaleId, problem));
             failed.push(problem.message);
           } else {
@@ -1838,6 +2010,11 @@ export class TaquillaPosService {
           async (tx) => {
             const nota = await this.ventaResuelta(terminal.organizationId, clientSaleId, tx);
             if (nota !== null) return nota;
+            const fila = await tx.posVenta.findUnique({
+              where: claveDeVenta(terminal.organizationId, clientSaleId),
+              select: { cerradaEn: true, motivo: true },
+            });
+            if (fila?.cerradaEn) return fila.motivo ?? '';
             ({ id: marca } = await tx.auditEvent.create({
               data: {
                 organizationId: terminal.organizationId,
@@ -1917,6 +2094,9 @@ export class TaquillaPosService {
             continue;
           }
         }
+        if (clientSaleId) {
+          await this.anotarSinSubir(terminal, txn, clientSaleId, msg, actorId);
+        }
         failed.push(msg);
         failures.push(this.offlineFailure(clientSaleId, e));
         this.logger.error(`Offline sync failed: ${msg}`);
@@ -1986,8 +2166,10 @@ export class TaquillaPosService {
     }>;
     const dropsTotal = cashDrops.reduce((s, d) => s + Number(d.amount || 0), 0);
 
+    const org = session.terminal?.organizationId ?? '';
     const delPeriodo = await this.prisma.order.findMany({
       where: {
+        ...(org ? { organizationId: org } : {}),
         // Las cortesías se crean con canal COURTESY: filtrando sólo TAQUILLA el
         // corte decía «Cortesías 0» aunque el turno hubiera regalado boletos.
         channel: { in: [SalesChannel.TAQUILLA, SalesChannel.COURTESY] },
@@ -2007,18 +2189,82 @@ export class TaquillaPosService {
       },
       orderBy: { createdAt: 'desc' },
     });
-    // Una venta sin red de un turno anterior que sube ahora no es de este corte: su efectivo se apartó al cerrar aquel.
+    // El cajón se mueve por efectivo: cada venta cuenta en el turno que la cobró, con boletos o sin ellos, y lo
+    // devuelto en el turno que lo devolvió.
+    const porDevolver = await this.prisma.order.findMany({
+      where: {
+        organizationId: org,
+        channel: SalesChannel.TAQUILLA,
+        status: 'PENDING_REFUND',
+        cashierId: session.cashierId,
+        createdAt: { gte: session.startedAt },
+      },
+      select: ORDEN_DE_VENTA,
+    });
+    const filas = await this.prisma.posVenta.findMany({
+      where: {
+        organizationId: org,
+        OR: [
+          { sessionId: session.id },
+          {
+            clientSaleId: {
+              in: [...delPeriodo, ...porDevolver].flatMap((o) => o.clientSaleId ?? []),
+            },
+          },
+        ],
+      },
+      select: { clientSaleId: true, sessionId: true, efectivo: true, registraDevoluciones: true },
+    });
+    const devoluciones = await this.prisma.posDevolucion.findMany({
+      where: this.devolucionesDelTurno(session),
+      select: {
+        sessionId: true,
+        delCajon: true,
+        clientSaleId: true,
+        monto: true,
+        porRegistrar: true,
+        efectivoSinPin: true,
+      },
+    });
+    // Cobrado sin boletos solo entra al cajón si la caja que cobró registra lo que devuelve, o si la salida ya está
+    // anotada en este turno: las demás lo devuelven en pantalla sin decirlo y contarlo les inventaba un faltante.
+    const salio = new Set(
+      devoluciones.filter((d) => Number(d.delCajon) > 0).map((d) => d.clientSaleId)
+    );
+    const cobradaEn = new Map(filas.map((f) => [f.clientSaleId, f.sessionId]));
+    // Cada venta cuenta entera, dinero y formas de pago, en el turno que la cobró: el de su fila o el de su orden.
     const orders = delPeriodo.filter((o) => {
-      const turno = turnoDeLaOrden(o);
+      const turno = cobradaEn.get(o.clientSaleId ?? '') ?? turnoDeLaOrden(o);
       return !turno || turno === session.id;
     });
+    const enLaLista = new Set<string>(orders.flatMap((o) => o.clientSaleId ?? []));
+    // Cobradas en este turno y fuera de la lista: sin boletos, o vendidas más tarde en otro.
+    const faltan = filas.filter((f) => f.sessionId === session.id && !enLaLista.has(f.clientSaleId));
+    const otras = faltan.length
+      ? await this.prisma.order.findMany({
+          where: { organizationId: org, clientSaleId: { in: faltan.map((f) => f.clientSaleId) } },
+          select: ORDEN_DE_VENTA,
+        })
+      : [];
+    // Las vendidas más tarde en otro turno son de este: dinero y formas de pago juntos.
+    const tardias = otras.filter((o) => o.status === 'COMPLETED');
+    const delCajon: VentaDelCajon[] = [];
+    // Lo reembolsado desde el panel: los espejos de caja ya van en las salidas del turno.
+    const fueraDeCaja = (o?: (typeof otras)[number]) =>
+      loComprometido(o?.refunds?.filter((r) => !r.notes?.startsWith(NOTA_DE_CAJA))).devuelto;
 
-    let cashSales = 0;
     let cardSales = 0;
     let compCount = 0;
     const byMethod: Record<string, number> = {};
 
-    for (const o of orders) {
+    for (const o of [...orders, ...tardias]) {
+      const anotarEfectivo = (amt: number) =>
+        delCajon.push({
+          clave: o.clientSaleId ?? o.id,
+          turno: session.id,
+          efectivo: enCentavos(amt),
+          vendida: true,
+        });
       const ops = (
         o as {
           posOps?: {
@@ -2037,27 +2283,91 @@ export class TaquillaPosService {
           )
         : [];
       if (parts.length >= 1) {
+        let enEfectivo = 0;
         for (const p of parts) {
           const m = String(p.method || '').toUpperCase() || 'CASH';
           const amt = Number(p.amount);
           byMethod[m] = (byMethod[m] ?? 0) + amt;
-          if (m === 'CASH') cashSales += amt;
+          if (m === 'CASH') enEfectivo += amt;
           if (m === 'CARD') cardSales += amt;
         }
+        anotarEfectivo(enEfectivo);
         continue;
       }
       const m = o.paymentMethod;
       const amt = Number(o.totalAmount);
       byMethod[m] = (byMethod[m] ?? 0) + amt;
-      if (m === 'CASH') cashSales += amt;
+      anotarEfectivo(m === 'CASH' ? amt : 0);
       if (m === 'CARD') cardSales += amt;
     }
 
-    const totalRevenue = orders.reduce((sum, o) => sum + Number(o.totalAmount), 0);
-    const expectedCash = openingCash + cashSales - dropsTotal;
+    // Sin boletos: su efectivo entra si la caja que cobró registra lo que devuelve, o si ya salió en este turno.
+    for (const f of faltan) {
+      const orden = otras.find((o) => o.clientSaleId === f.clientSaleId);
+      if (['COMPLETED', 'PARTIALLY_REFUNDED', 'REFUNDED'].includes(orden?.status ?? '')) continue;
+      if (!(f.registraDevoluciones || registraDevoluciones(orden) || salio.has(f.clientSaleId))) {
+        continue;
+      }
+      delCajon.push({
+        clave: f.clientSaleId,
+        turno: session.id,
+        efectivo: enCentavos(
+          orden && cobroAsentado(orden.payment) ? efectivoDeOrden(orden) : (f.efectivo ?? 0)
+        ),
+        vendida: false,
+        devueltoFuera: fueraDeCaja(orden),
+      });
+    }
+    // Cobradas en efectivo que no se pudieron emitir y que la caja no anotó.
+    for (const o of porDevolver) {
+      if (o.status !== 'PENDING_REFUND' || turnoDeLaOrden(o) !== session.id) continue;
+      if (!cobroAsentado(o.payment)) continue;
+      if (o.clientSaleId && cobradaEn.has(o.clientSaleId)) continue;
+      if (!registraDevoluciones(o) && !salio.has(o.clientSaleId ?? '')) continue;
+      delCajon.push({
+        clave: o.clientSaleId ?? o.id,
+        turno: session.id,
+        efectivo: enCentavos(efectivoDeOrden(o)),
+        vendida: false,
+        devueltoFuera: fueraDeCaja(o),
+      });
+    }
+    const cajon = efectivoDelTurno(session.id, delCajon, devoluciones);
+    const cashSales = enPesos(cajon.conBoletos);
+    const efectivoSinBoleto = enPesos(cajon.sinBoleto);
+    const devueltoEnCaja = enPesos(cajon.devuelto);
+
+    // Por registrar: lo que todavía se debe de las ventas del turno sin boletos, y lo que en este turno se devolvió sin
+    // conexión y el gerente no ha registrado.
+    const claves = new Set<string>(
+      filas.filter((f) => f.sessionId === session.id).map((f) => f.clientSaleId)
+    );
+    for (const o of porDevolver) {
+      if (o.clientSaleId && turnoDeLaOrden(o) === session.id) claves.add(o.clientSaleId);
+    }
+    let porRegistrar = 0;
+    const cuales = new Set<string>();
+    for (const [clave, leida] of await leerVentas(this.prisma, org, [...claves])) {
+      const { porDevolver: debe } = cuentaDe(leida);
+      if (debe !== 0) cuales.add(clave);
+      porRegistrar += debe ?? 0;
+    }
+    for (const d of devoluciones) {
+      if (!d.porRegistrar) continue;
+      cuales.add(d.clientSaleId);
+      porRegistrar += enCentavos(d.monto ?? 0);
+    }
+    const devolucionesPorRegistrar = enPesos(porRegistrar);
+    const devolucionesPorRegistrarCuantas = cuales.size;
+
+    const vendidas = [...orders, ...tardias];
+    const totalRevenue = vendidas.reduce((sum, o) => sum + Number(o.totalAmount), 0);
+    const expectedCash = roundMoney2(
+      openingCash + cashSales + efectivoSinBoleto - devueltoEnCaja - dropsTotal
+    );
 
     return {
-      totalTransactions: orders.length,
+      totalTransactions: vendidas.length,
       totalRevenue,
       byMethod,
       cashSales,
@@ -2067,6 +2377,16 @@ export class TaquillaPosService {
       cashDrops,
       dropsTotal,
       expectedCash,
+      /** Cobrado en este turno y sin boletos: ya va dentro de lo esperado. */
+      efectivoSinBoleto,
+      devueltoEnCaja,
+      /** Efectivo de ventas rechazadas devuelto en este turno con un toque, sin PIN: cuántas. */
+      devolucionesSinPin: devoluciones.filter((d) => d.efectivoSinPin).length,
+      /** Devoluciones que faltan por registrar (por hacer o hechas sin conexión): importe y de cuántas ventas. */
+      devolucionesPorRegistrar,
+      devolucionesPorRegistrarCuantas,
+      /** Las ventas sin boletos cuyo efectivo ya está contado: la caja no pide apartarlo. */
+      contadasSinBoleto: cajon.contadasSinBoleto,
       cashVariancePinThreshold,
       startTime: session.startedAt,
       endTime: new Date(),
@@ -2090,6 +2410,31 @@ export class TaquillaPosService {
         /** null cuando la venta se hizo sin correo (`taquilla+…@pos.boletera.local`). */
         buyerEmail: isRealBuyerEmail(o.buyerEmail) ? o.buyerEmail : null,
       })),
+    };
+  }
+
+  /**
+   * Las salidas de un turno, más lo devuelto sin conexión que quedó fuera de turno mientras estaba abierto: eso no resta
+   * de su efectivo, pero se ve y se cierra con PIN.
+   */
+  private devolucionesDelTurno(s: {
+    id: string;
+    terminalId: string;
+    cashierId: string;
+    startedAt: Date;
+    endedAt?: Date | null;
+  }): Prisma.PosDevolucionWhereInput {
+    return {
+      OR: [
+        { sessionId: s.id },
+        {
+          sessionId: null,
+          porRegistrar: true,
+          terminalId: s.terminalId,
+          userId: s.cashierId,
+          createdAt: { gte: s.startedAt, ...(s.endedAt ? { lte: s.endedAt } : {}) },
+        },
+      ],
     };
   }
 
@@ -2122,7 +2467,62 @@ export class TaquillaPosService {
       throw new BadRequestException('Cuenta el efectivo de la caja para cerrar el turno.');
     }
     // El turno es de quien lo abrió, aunque lo cierre un supervisor.
+    const cerradoPor = cashierId;
     cashierId = session.cashierId;
+
+    // Lo devuelto sin conexión que ningún gerente ha registrado: ese turno se cierra con PIN de gerente. Una caja que no
+    // anota sin red (1.1.0) no deja esas filas y su cierre no cambia; lo que solo falta devolver no cuenta aquí.
+    const devuelto = async (db: Prisma.TransactionClient) => {
+      const filas = await db.posDevolucion.findMany({
+        where: this.devolucionesDelTurno(session),
+        select: { clientSaleId: true, monto: true, delCajon: true, porRegistrar: true, tipo: true },
+      });
+      const cajon = filas.reduce((suma, d) => suma + enCentavos(d.delCajon ?? 0), 0);
+      // También las ventas y anulaciones nuevas.
+      const ventas = await db.posVenta.findMany({
+        where: { sessionId },
+        select: { clientSaleId: true, efectivo: true, cerradaEn: true, registraDevoluciones: true },
+        orderBy: { clientSaleId: 'asc' },
+      });
+      const ordenes = await db.order.findMany({
+        where: {
+          organizationId: session.terminal.organizationId,
+          channel: { in: [SalesChannel.TAQUILLA, SalesChannel.COURTESY] },
+          cashierId: session.cashierId,
+          createdAt: { gte: session.startedAt },
+        },
+        select: { id: true, status: true, totalAmount: true, posOps: true },
+        orderBy: { id: 'asc' },
+      });
+      const porRegistrar = filas.filter((d) => d.porRegistrar).length;
+      // ¿Mandó algo en este turno una caja que registra lo que devuelve? Las filas que se arman solas
+      // (la cola que no subió, un sale-review sin orden) y lo que resuelve el panel no cuentan.
+      // Dinero que sí salió del cajón cuenta siempre: el panel y la 1.1.0 nunca lo sacan.
+      const cajaNueva =
+        cajon > 0 ||
+        filas.some((d) => d.tipo === 'CAJA') ||
+        ventas.some((v) => v.registraDevoluciones) ||
+        ordenes.some((o) => registraDevoluciones(o));
+      const vistas = ordenes.map((o) => [o.id, o.status, o.totalAmount]);
+      const foto = JSON.stringify([filas.length, cajon, porRegistrar, ventas, vistas]);
+      return { filas, cajaNueva, foto };
+    };
+    const antes = await devuelto(this.prisma);
+    const anotadas = antes.filas.filter((d) => d.porRegistrar);
+    const sinAsentar = anotadas.length
+      ? {
+          cuantas: new Set(anotadas.map((d) => d.clientSaleId)).size,
+          monto: enPesos(anotadas.reduce((suma, d) => suma + enCentavos(d.monto ?? 0), 0)),
+        }
+      : undefined;
+    if (sinAsentar && !managerPin) {
+      throw new BadRequestException({
+        statusCode: 400,
+        code: 'PIN_GERENTE_REQUERIDO',
+        message: `Devoluciones sin registrar: ${sinAsentar.cuantas} por $${sinAsentar.monto.toFixed(2)}. Cierra con el PIN de gerente o pídele que las registre.`,
+        ...sinAsentar,
+      });
+    }
 
     // Con ventas sin registrar, el corte lo autoriza un gerente y dice por qué.
     const sinRegistrar = ventasPendientes(pendientes);
@@ -2136,6 +2536,8 @@ export class TaquillaPosService {
           message: 'Cerrar con ventas por revisar pide el PIN de gerente.',
         });
       }
+      await this.assertManagerPin(session.terminal.organizationId, managerPin);
+    } else if (sinAsentar) {
       await this.assertManagerPin(session.terminal.organizationId, managerPin);
     }
 
@@ -2157,7 +2559,7 @@ export class TaquillaPosService {
           message: 'La diferencia pide PIN de gerente para cerrar.',
         });
       }
-      if (!conPendientes) {
+      if (!conPendientes && !sinAsentar) {
         await this.assertManagerPin(session.terminal.organizationId, managerPin);
       }
     }
@@ -2171,6 +2573,16 @@ export class TaquillaPosService {
           ...(sinLeer ? { sinLeer: true } : {}),
         }
       : undefined;
+    // Lo que el servidor tiene sin cerrar de este turno va en el corte aunque la caja no lo mande.
+    const sinCerrar = await this.ventasSinCerrar(
+      session.terminal.organizationId,
+      sessionId,
+      session.terminalId
+    ).catch((e) => {
+      // El corte nunca se detiene por esto: las ventas siguen en el servidor y en la lista del turno.
+      this.logger.error(`Corte ${sessionId}: ventas sin cerrar sin leer: ${(e as Error).message}`);
+      return undefined;
+    });
     const report = {
       sessionId,
       cashierId,
@@ -2184,36 +2596,67 @@ export class TaquillaPosService {
       compCount: summary.compCount,
       openingCash: summary.openingCash,
       dropsTotal: summary.dropsTotal,
+      efectivoSinBoleto: summary.efectivoSinBoleto,
+      devueltoEnCaja: summary.devueltoEnCaja,
+      devolucionesSinPin: summary.devolucionesSinPin,
+      devolucionesPorRegistrar: summary.devolucionesPorRegistrar,
+      devolucionesPorRegistrarCuantas: summary.devolucionesPorRegistrarCuantas,
       expectedCash: summary.expectedCash,
       closingCashCounted: counted,
       variance,
       zReport: true,
       status: 'CLOSED',
       ...(marca ? { pendientes: marca } : {}),
+      ...(sinCerrar ? { ventasSinCerrar: sinCerrar } : {}),
     };
 
-    const cerrar = () =>
-      this.prisma.posCashierSession.update({
-        where: { id: sessionId },
-        data: { status: 'CLOSED', endedAt: new Date(), metadata: report },
+    const avisos = [
+      ...(marca ? [{ action: CIERRE_CON_PENDIENTES, detalle: marca }] : []),
+      ...(sinCerrar ? [{ action: CORTE_CON_VENTAS_SIN_CERRAR, detalle: sinCerrar }] : []),
+      // El PIN es de la organización: queda quién mandó el cierre con él.
+      ...(sinAsentar
+        ? [
+            {
+              action: CIERRE_CON_DEVOLUCIONES_SIN_REGISTRAR,
+              detalle: { ...sinAsentar, autorizadoCon: 'PIN de gerente', cerradoPor, cajero: cashierId },
+            },
+          ]
+        : []),
+    ];
+    await this.prisma.$transaction(async (tx) => {
+      // Toma el turno: espera la devolución que se esté anotando y después ya no entra ninguna sin PIN.
+      const tomado = await tx.posCashierSession.updateMany({
+        where: { id: sessionId, status: 'ACTIVE' },
+        data: { status: 'CLOSED' },
       });
-    if (!marca) await cerrar();
-    else {
+      if (!tomado.count) throw new BadRequestException('Ese turno ya está cerrado.');
+      // Un turno de la 1.1.0 cierra como siempre: ese código no lo conoce.
+      const despues = await devuelto(tx);
+      if (despues.cajaNueva && despues.foto !== antes.foto) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'CORTE_CAMBIO',
+          message: 'Hubo una venta, anulación o devolución mientras cerrabas: vuelve a cerrar el turno.',
+        });
+      }
       // Juntos: no puede quedar cerrado sin que administración se entere.
-      await this.prisma.$transaction([
-        this.prisma.auditEvent.create({
+      for (const { action, detalle } of avisos) {
+        await tx.auditEvent.create({
           data: {
             organizationId: session.terminal.organizationId,
             userId: cashierId,
-            action: CIERRE_CON_PENDIENTES,
+            action,
             entityType: 'PosCashierSession',
             entityId: sessionId,
-            metadata: { caja: session.terminal.name, ...marca },
+            metadata: { caja: session.terminal.name, ...detalle },
           },
-        }),
-        cerrar(),
-      ]);
-    }
+        });
+      }
+      await tx.posCashierSession.update({
+        where: { id: sessionId },
+        data: { status: 'CLOSED', endedAt: new Date(), metadata: report },
+      });
+    });
 
     const shift = await this.prisma.cashierShift.findFirst({
       where: { userId: cashierId, closedAt: null },
@@ -2516,6 +2959,9 @@ export class TaquillaPosService {
       managerPin?: string;
       cashToRefund?: number;
       cardToRefund?: number;
+      /** El turno que cobró; sin él, el abierto en la caja. */
+      sessionId?: string;
+      registraDevoluciones?: boolean;
     },
     organizationId: string | undefined,
     actorId: string
@@ -2524,7 +2970,7 @@ export class TaquillaPosService {
     await this.assertManagerPin(terminal.organizationId, data.managerPin);
     const clientSaleId = String(data.clientSaleId ?? '').trim();
     if (!clientSaleId) throw new BadRequestException('Falta la clave de la venta');
-    const order = await this.prisma.order.findUnique({
+    let order = await this.prisma.order.findUnique({
       where: {
         organizationId_clientSaleId: { organizationId: terminal.organizationId, clientSaleId },
       },
@@ -2547,8 +2993,30 @@ export class TaquillaPosService {
       closedStale = closed === 'CANCELLED';
       order.status = closed as typeof order.status;
     }
-    const decision = saleReviewDecision(order);
+    let decision = saleReviewDecision(order);
     const monto = (n: unknown) => roundMoney2(Math.max(0, Number(n) || 0));
+    let venta: VistaDeVenta | null = null;
+    if (decision === 'RELEASE') {
+      // Con el candado de la venta: ningún cobro con esta clave puede estar creando la orden, y el que llegue después
+      // encuentra la venta anulada.
+      const cierre = await this.aSolasConLaVenta(terminal.organizationId, clientSaleId, (tx) =>
+        this.anularVenta(tx, {
+          organizationId: terminal.organizationId,
+          clientSaleId,
+          terminalId: terminal.id,
+          actorId,
+          cash: monto(data.cashToRefund),
+          card: monto(data.cardToRefund),
+          // Cero y cero dichos por la caja: no cobró. Sin decirlos, el monto queda por confirmar.
+          sinCobro: data.cashToRefund === 0 && data.cardToRefund === 0,
+          sessionId: typeof data.sessionId === 'string' ? data.sessionId : undefined,
+          registra: data.registraDevoluciones === true,
+        })
+      );
+      decision = cierre.decision;
+      if (cierre.order) order = cierre.order;
+      venta = cierre.venta;
+    }
     await this.prisma.auditEvent.create({
       data: {
         action: 'POS_SALE_REVIEW',
@@ -2573,7 +3041,314 @@ export class TaquillaPosService {
       status: order?.status ?? null,
       totalAmount: order ? roundMoney2(Number(order.totalAmount)) : null,
       currency: order ? String(order.currency) : null,
+      venta,
     };
+  }
+
+  /** Dentro del candado: si de verdad no hay venta vigente, la venta queda cerrada por el gerente. */
+  private async anularVenta(
+    tx: Prisma.TransactionClient,
+    p: {
+      organizationId: string;
+      clientSaleId: string;
+      terminalId: string;
+      actorId: string;
+      cash: number;
+      card: number;
+      sinCobro: boolean;
+      sessionId?: string;
+      registra: boolean;
+    }
+  ) {
+    const where = claveDeVenta(p.organizationId, p.clientSaleId);
+    const order = await tx.order.findUnique({
+      where,
+      select: { ...ORDEN_DE_VENTA, createdAt: true },
+    });
+    const decision = saleReviewDecision(order);
+    if (decision !== 'RELEASE') return { decision, order, venta: null };
+    const cerrada = {
+      motivo: 'Liberada por el gerente en la caja',
+      cerradaEn: new Date(),
+      cerradaPor: 'GERENTE' as const,
+      cerradaUsuario: p.actorId,
+      orderId: order?.id ?? null,
+    };
+    const fila = await tx.posVenta.findUnique({ where });
+    const delTurno = { id: true, cashierId: true, status: true } as const;
+    const abierto = await tx.posCashierSession.findFirst({
+      where: { terminalId: p.terminalId, status: 'ACTIVE' },
+      orderBy: { startedAt: 'desc' },
+      select: delTurno,
+    });
+    // El turno que queda escrito en la fila se toma antes de escribir: no se cierra mientras se anota.
+    // La señal «registra lo que devuelve» solo vale si ese turno sigue abierto y es de quien revisa.
+    const senalDe = async (sessionId: string | null | undefined) => {
+      const vivo = await turnoVivo(tx, sessionId);
+      return p.registra && vivo?.terminalId === p.terminalId ? { registraDevoluciones: true } : {};
+    };
+    if (!fila) {
+      const turno =
+        (p.sessionId
+          ? await tx.posCashierSession.findFirst({
+              where: { id: p.sessionId, terminalId: p.terminalId },
+              select: delTurno,
+            })
+          : null) ?? abierto;
+      const deOrden = order ? datosDeOrden(order) : null;
+      // Con orden, el turno que cuenta es el suyo, no el de la caja que la revisa.
+      const senal = await senalDe(deOrden ? deOrden.sessionId : turno?.id);
+      await tx.posVenta.create({
+        data: {
+          ...cerrada,
+          ...senal,
+          organizationId: p.organizationId,
+          clientSaleId: p.clientSaleId,
+          terminalId: p.terminalId,
+          sessionId: turno?.id ?? null,
+          cashierId: turno?.cashierId ?? null,
+          // Sin cobro dicho por la caja, cero. Sin montos dichos queda «por confirmar», nunca en cero por no saberlo.
+          ...(p.sinCobro
+            ? { monto: 0, sinCobro: true }
+            : { monto: roundMoney2(p.cash + p.card) || null, efectivo: p.cash }),
+          forma: p.card > 0 && p.cash > 0 ? 'MIXED' : p.card > 0 ? 'CARD' : 'CASH',
+          holdIds: [],
+          // Con orden, monto, forma y dueño son los suyos, diga lo que diga la caja: nunca «sin cobro».
+          ...deOrden,
+        },
+      });
+    } else if (!fila.cerradaEn) {
+      const deOrden = order ? datosDeOrden(order) : null;
+      const senal = await senalDe(fila.sessionId ?? deOrden?.sessionId);
+      await tx.posVenta.update({
+        where: { id: fila.id },
+        data: {
+          ...(deOrden
+            ? {
+                ...deOrden,
+                // Sin asiento manda lo que la terminal dijo; el turno que la cobró no cambia.
+                ...(cobroAsentado(order!.payment) || fila.monto == null
+                  ? {}
+                  : { monto: fila.monto, efectivo: fila.efectivo }),
+                sessionId: fila.sessionId ?? deOrden.sessionId,
+              }
+            : {}),
+          ...cerrada,
+          ...senal,
+        },
+      });
+    }
+    const leida = await leerVenta(tx, p.organizationId, p.clientSaleId);
+    return { decision, order, venta: vistaDeVenta({ ...leida, venta: leida.venta! }) };
+  }
+
+  /**
+   * Las ventas del turno que el servidor no da por vendidas ni devueltas (sin registrar, por devolver, anuladas), y las
+   * declaradas sin cobro, con su monto, referencia y motivo. `undefined` = el turno no deja ninguna.
+   */
+  private async ventasSinCerrar(organizationId: string, sessionId: string, terminalId: string) {
+    const abiertas: EstadoDeVenta[] = ['SIN_REGISTRAR', 'POR_DEVOLVER', 'ANULADA'];
+    const filas = await this.prisma.posVenta.findMany({
+      // También las que quedaron sin turno en esta caja.
+      where: { organizationId, OR: [{ sessionId }, { sessionId: null, terminalId }] },
+      orderBy: { createdAt: 'asc' },
+      select: { clientSaleId: true },
+    });
+    const leidas = await leerVentas(
+      this.prisma,
+      organizationId,
+      filas.map((f) => f.clientSaleId)
+    );
+    const ventas = filas.flatMap((f) => {
+      const leida = leidas.get(f.clientSaleId)!;
+      if (!leida.venta) return [];
+      const venta = vistaDeVenta({ ...leida, venta: leida.venta });
+      return abiertas.includes(venta.estado) ? [venta] : [];
+    });
+    if (!ventas.length) return undefined;
+    const conCobro = ventas.filter((v) => !v.sinCobro);
+    // Lo que falta por registrar o por devolver; lo ya devuelto a medias no vuelve a contar.
+    const pendiente = (v: VistaDeVenta) =>
+      v.estado === 'SIN_REGISTRAR' || v.porDevolver == null
+        ? v.monto
+        : roundMoney2(v.porDevolver + v.porRegistrar);
+    const porMoneda = new Map<string, number>();
+    for (const v of conCobro) {
+      const monto = pendiente(v);
+      if (monto == null) continue;
+      porMoneda.set(v.moneda, roundMoney2((porMoneda.get(v.moneda) ?? 0) + monto));
+    }
+    return {
+      cuantas: conCobro.length,
+      montos: [...porMoneda].map(([currency, amount]) => ({ currency, amount })),
+      porConfirmar: conCobro.filter((v) => pendiente(v) == null).length,
+      sinCobro: ventas.length - conCobro.length,
+      ventas: ventas.map((v) => ({
+        clientSaleId: v.clientSaleId,
+        estado: v.estado,
+        monto: v.monto,
+        porDevolver: v.porDevolver,
+        moneda: v.moneda,
+        forma: v.forma,
+        referencia: v.referencia,
+        sinReferenciaMotivo: v.sinReferenciaMotivo,
+        motivo: v.motivo,
+        sinCobro: v.sinCobro,
+      })),
+    };
+  }
+
+  /** La venta anotada con su estado de hoy (lectura sin candados). */
+  private async filaDeCaja(organizationId: string, clientSaleId: string): Promise<FilaAlDia | null> {
+    const where = claveDeVenta(organizationId, clientSaleId);
+    if (!(await this.prisma.posVenta.findUnique({ where }))) return null;
+    const leida = await leerVenta(this.prisma, organizationId, clientSaleId);
+    return leida.venta
+      ? { ...leida.venta, estado: estadoDe(leida), conBoletos: cuentaDe(leida).conBoletos }
+      : null;
+  }
+
+  /**
+   * El servidor rechaza en firme una venta anotada: queda por devolver y contesta 409. Si otra petición con la misma
+   * clave ya la vendió (o la tiene en proceso), no toca nada y manda el error de siempre.
+   */
+  private async rechazarEnFirme(
+    anotada: FilaAlDia | null,
+    motivo: string,
+    enEfectivo: number | null
+  ) {
+    if (anotada?.estado !== 'SIN_REGISTRAR') return;
+    const { organizationId, clientSaleId } = anotada;
+    const estado = await this.aSolasConLaVenta(organizationId, clientSaleId, async (tx) => {
+      const leida = await leerVenta(tx, organizationId, clientSaleId);
+      const suOrden = leida.orden?.status;
+      if (suOrden && !(ESTADOS_SIN_BOLETOS as readonly string[]).includes(suOrden)) return null;
+      if (leida.venta && !leida.venta.cerradaEn) {
+        leida.venta = await tx.posVenta.update({
+          where: { id: leida.venta.id },
+          data: {
+            cerradaEn: new Date(),
+            cerradaPor: 'SERVIDOR',
+            motivo,
+            ...(enEfectivo ? { rechazadaEnEfectivo: enEfectivo } : {}),
+          },
+        });
+      }
+      return { estado: estadoDe(leida), leida };
+    });
+    if (estado && VENTA_CERRADA.includes(estado.estado)) {
+      throw ventaCerrada(estado.estado, estado.leida);
+    }
+  }
+
+  /**
+   * Vuelve a apartar con el candado de la venta: dos intentos a la vez no se quitan los lugares entre sí. El segundo usa
+   * lo que apartó el primero, que queda en la fila.
+   */
+  private reapartarASolas(
+    organizationId: string,
+    clientSaleId: string,
+    data: { eventId: string; offerId: string; holdIds: string[] },
+    venta: { cashierId: string; sessionId: string }
+  ) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await bloquearVenta(tx, organizationId, clientSaleId);
+        const fila = await tx.posVenta.findUnique({
+          where: claveDeVenta(organizationId, clientSaleId),
+          select: { id: true, holdIds: true },
+        });
+        const actuales = fila?.holdIds?.length ? fila.holdIds : data.holdIds;
+        if (!(await this.apartadosVencidos(actuales))) return { holdIds: actuales, nuevos: [] };
+        const nuevos = await this.reapartar(
+          { ...data, holdIds: actuales },
+          venta,
+          organizationId
+        );
+        if (!fila || !nuevos) return { holdIds: data.holdIds, nuevos: [] as string[] };
+        await tx.posVenta.update({ where: { id: fila.id }, data: { holdIds: nuevos } });
+        return { holdIds: nuevos, nuevos };
+      },
+      { timeout: 20_000 }
+    );
+  }
+
+  /** Definitivo: el lugar ya se vendió o se retiró. Apartado por otro o pagándose todavía puede volver. */
+  private async lugarPerdido(
+    data: { eventId: string; offerId: string; seatIds?: string[]; quantity?: number },
+    anotada: PosVenta
+  ) {
+    const apartados = anotada.holdIds?.length
+      ? await this.prisma.seatHold.findMany({
+          where: { id: { in: anotada.holdIds }, eventId: data.eventId },
+          select: { seatId: true },
+        })
+      : [];
+    const butacas = [
+      ...new Set(
+        data.seatIds?.length
+          ? data.seatIds
+          : apartados.map((h) => h.seatId).filter((s): s is string => !!s)
+      ),
+    ];
+    const vivo = { in: ['AVAILABLE' as const, 'HELD' as const] };
+    if (butacas.length) {
+      const vivas = await this.prisma.ticket.findMany({
+        where: { eventId: data.eventId, seatId: { in: butacas }, status: vivo },
+        select: { seatId: true },
+      });
+      return new Set(vivas.map((t) => t.seatId)).size < butacas.length;
+    }
+    const cuantos = apartados.length || Number(data.quantity) || 1;
+    const quedan = await this.prisma.ticket.count({
+      where: { eventId: data.eventId, offerId: data.offerId, status: vivo },
+    });
+    return quedan < cuantos;
+  }
+
+  private async apartadosVencidos(holdIds: string[]) {
+    const vivos = await this.prisma.seatHold.count({
+      where: { id: { in: holdIds }, status: 'ACTIVE', expiresAt: { gt: new Date() } },
+    });
+    return vivos < new Set(holdIds).size;
+  }
+
+  /**
+   * Los mismos lugares de la venta, apartados otra vez (conservan su reloj y su tope de 45 min). Nunca otros: si alguno
+   * ya no está libre, lanza. `null` = esos apartados no son de esta venta; contesta la revisión de siempre.
+   */
+  private async reapartar(
+    data: { eventId: string; offerId: string; holdIds?: string[] },
+    venta: { cashierId: string; sessionId: string },
+    organizationId: string
+  ): Promise<string[] | null> {
+    const ids = [...new Set(data.holdIds)];
+    const antes = await this.prisma.seatHold.findMany({
+      where: {
+        id: { in: ids },
+        eventId: data.eventId,
+        offerId: data.offerId,
+        sessionId: venta.sessionId,
+        cashierId: venta.cashierId,
+        event: { organizationId },
+      },
+      select: { id: true, status: true, seatId: true },
+    });
+    if (antes.length !== ids.length || antes.some((h) => h.status === 'CONVERTED')) return null;
+    await Promise.allSettled(
+      antes.filter((h) => h.status === 'ACTIVE').map((h) => this.inventory.releaseHold(h.id))
+    );
+    const butacas = antes.map((h) => h.seatId).filter((s): s is string => !!s);
+    const nuevo = await this.inventory.createHold({
+      eventId: data.eventId,
+      offerId: data.offerId,
+      ...(butacas.length === antes.length ? { seatIds: butacas } : { quantity: antes.length }),
+      sessionId: venta.sessionId,
+      channel: SalesChannel.TAQUILLA,
+      cashierId: venta.cashierId,
+      heredaDe: ids,
+    });
+    return nuevo.holds.map((h) => h.id);
   }
 
   /**
@@ -2606,6 +3381,94 @@ export class TaquillaPosService {
   async verifyManagerPin(organizationId: string, pin: string) {
     await this.assertManagerPin(organizationId, pin);
     return { ok: true };
+  }
+
+  /**
+   * Una venta de la cola que no se pudo registrar ya se cobró: queda SIN_REGISTRAR con su monto, a la vista en las ventas
+   * del turno y en el corte, hasta que suba o alguien la resuelva. Si no se puede anotar, la cola la conserva igual.
+   */
+  private async anotarSinSubir(
+    terminal: { id: string; organizationId: string },
+    txn: { sessionId: string; checkoutData: unknown },
+    clientSaleId: string,
+    porque: string,
+    quienSube?: string
+  ) {
+    try {
+      const co = (txn.checkoutData ?? {}) as Parameters<typeof montoDeLaCola>[0] & {
+        eventId?: string;
+        paymentMethod?: string;
+        registraDevoluciones?: boolean;
+      };
+      const turno = await this.prisma.posCashierSession.findUnique({
+        where: { id: String(txn.sessionId ?? '') },
+        select: { id: true, terminalId: true, cashierId: true },
+      });
+      const evento = await this.prisma.event.findFirst({
+        where: { id: String(co.eventId ?? ''), organizationId: terminal.organizationId },
+        select: { currency: true },
+      });
+      const suyo = turno?.terminalId === terminal.id ? turno : null;
+      const formas = new Set((co.paymentParts ?? []).map((p) => (p as { method?: string }).method));
+      const motivo = `No se pudo registrar al subirla: ${porque}`.slice(0, 300);
+      const where = claveDeVenta(terminal.organizationId, clientSaleId);
+      await this.aSolasConLaVenta(terminal.organizationId, clientSaleId, async (tx) => {
+        const fila = await tx.posVenta.findUnique({ where });
+        if (fila) {
+          if (!fila.cerradaEn) {
+            await tx.posVenta.update({ where: { id: fila.id }, data: { motivo } });
+          }
+          return;
+        }
+        // Con orden viva contesta ella. Deshecha y sin reembolsar (cobró de más, se cerró por vieja), ese dinero no
+        // quedaría a la vista en ningún lado: se anota y la cuenta dice que se debe.
+        const orden = await tx.order.findUnique({ where, select: ORDEN_DE_VENTA });
+        const deshecha =
+          orden?.status === 'FAILED' || (orden?.status === 'CANCELLED' && !orden.refundedAt);
+        if (orden && !deshecha) return;
+        const monto = montoDeLaCola(co);
+        const efectivo = efectivoDeOrden({
+          paymentMethod: co.paymentMethod ?? 'CASH',
+          posOps: { paymentParts: co.paymentParts },
+          totalAmount: monto ?? 0,
+        });
+        const deOrden = orden ? datosDeOrden(orden) : null;
+        await tx.posVenta.create({
+          data: {
+            organizationId: terminal.organizationId,
+            clientSaleId,
+            terminalId: terminal.id,
+            sessionId: suyo?.id ?? null,
+            // Nunca sin cajero: con él, quien cobró la puede volver a subir sin PIN.
+            cashierId: turno?.cashierId ?? quienSube ?? null,
+            monto,
+            efectivo,
+            ...(evento?.currency ? { moneda: evento.currency } : {}),
+            forma:
+              formas.has('CASH') && formas.has('CARD')
+                ? 'MIXED'
+                : co.paymentMethod === 'CARD'
+                  ? 'CARD'
+                  : 'CASH',
+            motivo,
+            holdIds: [],
+            ...(co.registraDevoluciones === true ? { registraDevoluciones: true } : {}),
+            // Con orden, forma y dueño son los suyos; el monto, el del asiento o lo que cobró la caja. `orderId` queda
+            // vacío: solo lo pone quien la registra.
+            ...(deOrden
+              ? {
+                  ...deOrden,
+                  ...(cobroAsentado(orden!.payment) || monto == null ? {} : { monto, efectivo }),
+                  sessionId: suyo?.id ?? deOrden.sessionId,
+                  orderId: null,
+                }
+              : {}),
+          },
+        });
+      });
+    } catch (e) {
+      this.logger.warn(`Venta sin red sin anotar (${clientSaleId}): ${(e as Error).message}`);
+    }
   }
 
   async handoff(data: {
@@ -2698,6 +3561,42 @@ export class TaquillaPosService {
         });
       }
     }
+    // Devueltas en una caja sin conexión: esperan al gerente aunque ningún corte las haya dejado.
+    const sinRegistrar = await this.prisma.posDevolucion.findMany({
+      where: { organizationId, porRegistrar: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    const deCaja = new Map<string, number>();
+    for (const d of sinRegistrar) {
+      deCaja.set(d.clientSaleId, (deCaja.get(d.clientSaleId) ?? 0) + enCentavos(d.monto ?? 0));
+    }
+    const sueltas = [...deCaja.keys()].filter((id) => !esperan.has(id));
+    if (sueltas.length) {
+      const [ventas, cajas] = await Promise.all([
+        this.prisma.posVenta.findMany({
+          where: { organizationId, clientSaleId: { in: sueltas } },
+        }),
+        this.prisma.posTerminal.findMany({
+          where: { organizationId },
+          select: { id: true, name: true },
+        }),
+      ]);
+      for (const venta of ventas) {
+        const d = sinRegistrar.find((x) => x.clientSaleId === venta.clientSaleId)!;
+        esperan.set(venta.clientSaleId, {
+          clientSaleId: venta.clientSaleId,
+          total: Number(venta.monto ?? 0),
+          forma: venta.forma as Forma,
+          creada: venta.createdAt.toISOString(),
+          razon: 'Devuelta en la caja sin conexión: falta que un gerente la registre.',
+          sessionId: d.sessionId,
+          caja: cajas.find((c) => c.id === d.terminalId)?.name ?? null,
+          cajeroId: d.userId,
+          cerradoEn: d.createdAt,
+          motivoCierre: 'devolución sin registrar',
+        });
+      }
+    }
     const ids = [...esperan.keys()];
     if (!ids.length) return [];
     const [registradas, atendidas] = await Promise.all([
@@ -2714,11 +3613,20 @@ export class TaquillaPosService {
         select: { entityId: true },
       }),
     ]);
-    for (const o of registradas) esperan.delete(o.clientSaleId ?? '');
-    for (const a of atendidas) esperan.delete(a.entityId ?? '');
+    // Con una devolución sin registrar siguen en la lista, digan lo que digan.
+    for (const id of [
+      ...registradas.map((o) => o.clientSaleId ?? ''),
+      ...atendidas.map((a) => a.entityId ?? ''),
+    ]) {
+      if (!deCaja.has(id)) esperan.delete(id);
+    }
     const quien = (v: { vendedorId?: string; cajeroId: string }) => v.vendedorId ?? v.cajeroId;
     const nombres = await this.cashierNames([...esperan.values()].map(quien));
-    return [...esperan.values()].map((v) => ({ ...v, cajero: nombres.get(quien(v)) ?? null }));
+    return [...esperan.values()].map((v) => ({
+      ...v,
+      cajero: nombres.get(quien(v)) ?? null,
+      ...(deCaja.has(v.clientSaleId) ? { porRegistrar: enPesos(deCaja.get(v.clientSaleId)!) } : {}),
+    }));
   }
 
   /** La nota con la que alguien ya resolvió esa venta sin red; `null` si nadie lo ha hecho. */
@@ -2728,16 +3636,16 @@ export class TaquillaPosService {
     clientSaleId: string,
     decidir: (tx: Prisma.TransactionClient) => Promise<T>
   ): Promise<T> {
-    const llave = `venta-sin-red:${organizationId}:${clientSaleId}`;
     return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${llave}))`;
+      await bloquearVenta(tx, organizationId, clientSaleId);
       return decidir(tx);
     });
   }
 
   /**
-   * Anota que la venta sin red ya se resolvió (el dinero se devolvió). No se anota si la caja la está subiendo ni si el
-   * servidor ya la tiene. Ver la marca `VENTA_SUBIENDO` en la sincronización.
+   * Anota que la venta sin red ya se resolvió (el dinero se devolvió): asienta solo lo que se debe en este momento; si
+   * después llega más dinero, la venta vuelve a deber. No se anota si la caja la está subiendo ni si el servidor ya la
+   * tiene. Ver la marca `VENTA_SUBIENDO` en la sincronización.
    */
   private async darPorResuelta(
     organizationId: string,
@@ -2758,7 +3666,7 @@ export class TaquillaPosService {
       await this.closeStalePosOrder(atorada.id);
     }
     await this.aSolasConLaVenta(organizationId, clientSaleId, async (tx) => {
-      if ((await this.ventaResuelta(organizationId, clientSaleId, tx)) !== null) return;
+      // La marca de subida se lee antes que la orden: si la subida termina en medio, la orden ya se ve.
       const subiendo = await tx.auditEvent.findFirst({
         where: {
           organizationId,
@@ -2768,6 +3676,23 @@ export class TaquillaPosService {
         },
         select: { id: true },
       });
+      // Con el candado de la orden, como los reembolsos del panel: el dinero sale una sola vez.
+      const leida = await leerVentaBloqueada(tx, organizationId, clientSaleId);
+      const { orden } = leida;
+      const texto = (v: unknown) => (typeof v === 'string' && v ? v : null);
+      const declarado = Number(metadata.total) > 0 ? enCentavos(metadata.total) : null;
+      // La cuenta de la venta ya dada por cerrada: lo que se debe en este momento.
+      const cuenta = cuentaDeVenta({
+        orden,
+        venta: {
+          ...(leida.venta ?? { monto: declarado == null ? null : enPesos(declarado) }),
+          cerradaEn: true,
+        },
+        devoluciones: leida.devoluciones,
+      });
+      const atendida = (await this.ventaResuelta(organizationId, clientSaleId, tx)) !== null;
+      // Resuelta antes y sin dinero nuevo: no hay nada que hacer.
+      if (atendida && cuenta.porDevolver === 0 && !cuenta.porRegistrar) return;
       if (subiendo) {
         throw new ConflictException({
           statusCode: 409,
@@ -2776,40 +3701,121 @@ export class TaquillaPosService {
             'Esa venta se está subiendo ahora. No devuelvas el dinero: espera un momento y vuelve a revisar.',
         });
       }
-      const order = await tx.order.findUnique({
-        where: clave,
-        select: { status: true, publicId: true },
-      });
-      const decision = saleReviewDecision(order);
+      const decision = saleReviewDecision(orden);
       if (decision !== 'RELEASE') {
         throw new ConflictException(
           decision === 'PENDING'
             ? {
                 statusCode: 409,
                 code: 'ORDER_PENDING',
-                publicId: order?.publicId,
+                publicId: orden?.publicId,
                 message:
                   'La venta sigue en proceso en el servidor: todavía no devuelvas el dinero. Vuelve a revisar en unos minutos.',
               }
             : {
                 statusCode: 409,
                 code: 'SALE_REGISTERED',
-                publicId: order?.publicId,
+                publicId: orden?.publicId,
                 message:
                   'El servidor sí tiene esta venta: no devuelvas el dinero. Búscala en Buscar.',
               }
         );
       }
-      await tx.auditEvent.create({
-        data: {
-          organizationId,
-          userId,
-          action: VENTA_ATENDIDA,
-          entityType: VENTA_PENDIENTE,
-          entityId: clientSaleId,
-          metadata,
-        },
-      });
+      exigirSinReembolsoEnCurso(cuenta);
+      // El turno que cobró lo dice el servidor; el que manda la caja solo vale para una venta que no conocía.
+      const cobro = leida.venta?.sessionId ?? (orden ? (turnoDeLaOrden(orden) ?? null) : null);
+      const dicho =
+        !cobro && texto(metadata.terminalId)
+          ? await tx.posCashierSession.findFirst({
+              where: {
+                id: texto(metadata.sessionId) ?? '',
+                terminalId: texto(metadata.terminalId)!,
+              },
+              select: { id: true },
+            })
+          : null;
+      const suTurno = cobro ?? dicho?.id ?? null;
+      // El candado del turno va antes de escribir en él: no se cierra mientras se resuelve.
+      const vivo = await turnoVivo(tx, suTurno);
+      if (!atendida) {
+        await tx.auditEvent.create({
+          data: {
+            organizationId,
+            userId,
+            action: VENTA_ATENDIDA,
+            entityType: VENTA_PENDIENTE,
+            entityId: clientSaleId,
+            metadata: { ...metadata, ...(metadata.desde === 'caja' ? { sessionId: suTurno } : {}) },
+          },
+        });
+      }
+      const desdeCaja = metadata.desde === 'caja';
+      const terminalId = texto(metadata.terminalId);
+      const cierre = {
+        cerradaEn: new Date(),
+        cerradaPor: 'DEVOLUCION' as const,
+        cerradaUsuario: userId,
+      };
+      let venta = leida.venta;
+      if (!venta) {
+        const forma = texto(metadata.forma) ?? 'CASH';
+        const monto = declarado == null ? null : enPesos(declarado);
+        venta = await tx.posVenta.create({
+          data: {
+            ...cierre,
+            organizationId,
+            clientSaleId,
+            terminalId,
+            sessionId: suTurno,
+            monto,
+            efectivo: forma === 'CASH' ? (monto ?? 0) : 0,
+            forma,
+            motivo: texto(metadata.nota),
+            holdIds: [],
+            // Con orden, monto, forma y dueño son los suyos.
+            ...(orden ? datosDeOrden(orden) : {}),
+          },
+        });
+      } else if (!venta.cerradaEn) {
+        venta = await tx.posVenta.update({ where: { id: venta.id }, data: cierre });
+      }
+      const resolucion = decidirResolucion(cuenta, declarado);
+      if (resolucion.tipo === 'ASENTAR') {
+        const forma = orden ? formaDeVenta(orden) : (venta.forma as Forma);
+        // Del cajón sale solo si se resolvió en la caja y la venta entró en efectivo.
+        const delCajon =
+          !desdeCaja || resolucion.monto == null
+            ? 0
+            : forma === 'CASH'
+              ? resolucion.monto
+              : forma === 'MIXED'
+                ? Math.min(resolucion.monto, enCentavos(venta.efectivo))
+                : 0;
+        // La salida cae en el turno que cobró; si ya cerró, el efectivo sale del cajón de ahora.
+        const cobroVivo = desdeCaja ? vivo : null;
+        const turno =
+          cobroVivo ??
+          (delCajon > 0 && terminalId ? await turnoAbiertoDe(tx, terminalId, userId) : null);
+        await tx.posDevolucion.create({
+          data: {
+            organizationId,
+            clientSaleId,
+            llave: `resuelta:${leida.devoluciones.length + 1}`,
+            tipo: 'RESUELTA',
+            monto: resolucion.monto == null ? null : enPesos(resolucion.monto),
+            delCajon: enPesos(delCajon),
+            moneda: venta.moneda,
+            forma,
+            motivo: texto(metadata.nota),
+            terminalId: desdeCaja ? terminalId : null,
+            sessionId: turno?.id ?? null,
+            userId,
+          },
+        });
+      }
+      // Resolverla registra también lo que se devolvió sin conexión.
+      await registrarPendientes(tx, organizationId, clientSaleId, userId, texto(metadata.nota));
+      if (orden) await saldarOrden(tx, orden.id);
     });
   }
 
@@ -2866,17 +3872,16 @@ export class TaquillaPosService {
         message: 'El servidor sí tiene esta venta: no devuelvas el dinero. Búscala en Buscar.',
       });
     }
-    if ((await this.ventaResuelta(terminal.organizationId, venta.clientSaleId)) === null) {
-      await this.darPorResuelta(terminal.organizationId, venta.clientSaleId, actorId, {
-        nota,
-        desde: 'caja',
-        terminalId: terminal.id,
-        sessionId: data.sessionId ?? null,
-        total: venta.total,
-        forma: venta.forma,
-        detalle: venta.detalle ?? null,
-      });
-    }
+    // Aunque ya conste atendida: si llegó dinero nuevo, se vuelve a resolver.
+    await this.darPorResuelta(terminal.organizationId, venta.clientSaleId, actorId, {
+      nota,
+      desde: 'caja',
+      terminalId: terminal.id,
+      sessionId: data.sessionId ?? null,
+      total: venta.total,
+      forma: venta.forma,
+      detalle: venta.detalle ?? null,
+    });
     return { ok: true };
   }
 
@@ -2889,10 +3894,22 @@ export class TaquillaPosService {
   ) {
     const texto = motivoObligatorio(nota);
     const esperan = await this.listPendingSales(organizationId);
-    if (!esperan.some((v) => v.clientSaleId === clientSaleId)) {
-      throw new NotFoundException('Esa venta ya no espera decisión.');
+    let venta: { total: number; forma: string } | undefined = esperan.find(
+      (v) => v.clientSaleId === clientSaleId
+    );
+    if (!venta) {
+      // Atendida antes, pero llegó dinero después: sigue esperando que alguien lo resuelva.
+      const leida = await leerVenta(this.prisma, organizationId, clientSaleId);
+      if (leida.venta && cuentaDe(leida).porDevolver !== 0) {
+        venta = { total: Number(leida.venta.monto ?? 0), forma: leida.venta.forma };
+      }
     }
-    await this.darPorResuelta(organizationId, clientSaleId, userId, { nota: texto });
+    if (!venta) throw new NotFoundException('Esa venta ya no espera decisión.');
+    await this.darPorResuelta(organizationId, clientSaleId, userId, {
+      nota: texto,
+      total: venta.total,
+      forma: venta.forma,
+    });
     return { ok: true };
   }
 
@@ -3237,13 +4254,117 @@ export class TaquillaPosService {
    * Anula una venta recién creada cuando las partes de pago no cuadran.
    * Sin PIN: es corrección de integridad del sistema, no un void de cajero.
    */
-  private async abortFreshPosSale(orderId: string) {
+  private async abortFreshPosSale(
+    orderId: string,
+    /**
+     * La tarjeta cobró de más. `cancela`: la caja cancela ese cobro en la terminal y no queda deuda; si no, lo que entró
+     * (tarjeta y efectivo) queda por devolver, en la misma transacción.
+     */
+    sobrecobro?: {
+      organizationId: string;
+      clientSaleId?: string;
+      tarjeta: number;
+      efectivo: number;
+      cancela: boolean;
+    }
+  ) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      include: { items: true },
+      include: { items: true, payment: { select: { metadata: true } } },
     });
     if (!order) return;
     await this.prisma.$transaction(async (tx) => {
+      // El candado de la venta va siempre primero.
+      if (sobrecobro) {
+        const { organizationId, clientSaleId, tarjeta, cancela } = sobrecobro;
+        const efectivo = cancela ? 0 : sobrecobro.efectivo;
+        const entro = roundMoney2(tarjeta + efectivo);
+        if (clientSaleId) await bloquearVenta(tx, organizationId, clientSaleId);
+        // Lo que se debe lo dice el dinero que entró: la terminal y la caja, no el total de la venta.
+        if (order.paymentId) {
+          await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+          await tx.payment.update({
+            where: { id: order.paymentId },
+            data: {
+              amount: entro,
+              ...(cancela ? { status: 'CANCELLED' as const } : {}),
+              metadata: {
+                ...((order.payment?.metadata as Record<string, unknown> | null) ?? {}),
+                source: cancela ? 'sobrecobro-por-cancelar' : 'sobrecobro',
+                totalDeLaVenta: Number(order.totalAmount),
+              },
+            },
+          });
+        }
+        // La venta queda como lo que de verdad entró.
+        await tx.order.update({
+          where: { id: orderId },
+          data: {
+            paymentMethod: 'CARD',
+            posOps: {
+              ...((order.posOps as Record<string, unknown> | null) ?? {}),
+              mixed: efectivo > 0,
+              cashPart: efectivo,
+              cardPart: tarjeta,
+              paymentParts: [
+                ...(efectivo > 0 ? [{ method: 'CASH', amount: efectivo }] : []),
+                { method: 'CARD', amount: tarjeta },
+              ],
+            },
+          },
+        });
+        if (clientSaleId) {
+          const where = { organizationId, clientSaleId, cerradaEn: null };
+          // Si la caja cancela el cargo no hay venta ni deuda: la fila se cierra, no se borra.
+          if (cancela) {
+            await tx.posVenta.updateMany({
+              where,
+              data: {
+                cerradaEn: new Date(),
+                cerradaPor: 'SERVIDOR',
+                sinCobro: true,
+                efectivo: 0,
+                orderId,
+                motivo: 'La tarjeta cobró de más: se pidió cancelar el cargo en la terminal',
+              },
+            });
+          } else {
+            const deuda = {
+              cerradaEn: new Date(),
+              cerradaPor: 'SERVIDOR' as const,
+              monto: entro,
+              efectivo,
+              forma: efectivo > 0 ? 'MIXED' : 'CARD',
+              orderId,
+              motivo: 'La tarjeta cobró más que la venta',
+            };
+            const puestas = await tx.posVenta.updateMany({ where, data: deuda });
+            const llave = claveDeVenta(organizationId, clientSaleId);
+            if (!puestas?.count && !(await tx.posVenta.findUnique({ where: llave }))) {
+              const suya = await tx.order.findUnique({
+                where: { id: orderId },
+                select: ORDEN_DE_VENTA,
+              });
+              if (suya) {
+                await tx.posVenta.create({
+                  data: {
+                    ...datosDeOrden(suya),
+                    ...deuda,
+                    organizationId,
+                    clientSaleId,
+                    holdIds: [],
+                  },
+                });
+              }
+            }
+          }
+        }
+      } else {
+        // Un cambio que no terminó: su venta nueva no se cobró aparte, no queda como dinero en el cajón.
+        await tx.posVenta.deleteMany({
+          where: { orderId: order.id, clientSaleId: { startsWith: 'exch-' } },
+        });
+      }
       await tx.order.update({
         where: { id: order.id },
         data: { status: 'CANCELLED' },

@@ -51,6 +51,8 @@ suite('Cobro tardío · contra Postgres', () => {
         where: { orderId: { in: orders.map((o) => o.id) } },
       });
       await prisma.refund.deleteMany({ where: { orderId: { in: orders.map((o) => o.id) } } });
+      await prisma.posDevolucion.deleteMany({ where: { organizationId: id } });
+      await prisma.posVenta.deleteMany({ where: { organizationId: id } });
       await prisma.orderItem.deleteMany({ where: { order: { organizationId: id } } });
       await prisma.order.deleteMany({ where: { organizationId: id } });
       await prisma.payment.deleteMany({
@@ -495,6 +497,27 @@ suite('Cobro tardío · contra Postgres', () => {
       completedAt: new Date(),
     });
     await pagaYNoEmite(s);
+  });
+
+  it('caja: la venta ya anulada en el servidor no emite aunque la orden siga pendiente', async () => {
+    const s = await seed();
+    const clientSaleId = `anulada-${s.order.id}`;
+    await prisma.order.update({ where: { id: s.order.id }, data: { ...CAJA, clientSaleId } });
+    await prisma.posVenta.create({
+      data: {
+        organizationId: s.org.id,
+        clientSaleId,
+        cerradaEn: new Date(),
+        cerradaPor: 'GERENTE',
+        monto: 100,
+        forma: 'CARD',
+        holdIds: [],
+      },
+    });
+    await pagaYNoEmite(s);
+    expect(
+      await prisma.posVenta.findFirstOrThrow({ where: { organizationId: s.org.id } })
+    ).toMatchObject({ cerradaPor: 'GERENTE', monto: expect.anything() });
   });
 
   it('caja: un cobro tardío va a reembolso aunque su apartado siga vivo', async () => {

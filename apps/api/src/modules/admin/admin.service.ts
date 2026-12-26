@@ -34,7 +34,9 @@ import {
 } from '../../common/sales-by-day';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
-import { fueCambioDeBoletos, paymentSplit } from '../../common/payment-parts';
+import { paymentSplit } from '../../common/payment-parts';
+import { claveDeCaja, cuentaDe, leerVentas, marcarCobrosSinAsiento } from '../../common/venta-de-caja';
+import { cuentaDeVenta } from '../../common/dinero-de-venta';
 import { devolucionDe } from '../../common/devolucion';
 import { cobrosDuplicadosPendientes } from '../../common/cobros-duplicados';
 import { NotificationService } from '../notification/notification.service';
@@ -592,72 +594,114 @@ export class AdminService {
    *    nombre a la vez (OR): "demo", "demo gar", "ORD-1234" y "maria" funcionan.
    */
   /**
-   * «Por devolver»: cobros sin boleto que siguen esperando que alguien devuelva el dinero. `count`, `amounts` y `since`
-   * salen de las mismas órdenes: las que de verdad se deben y un reembolso puede cerrar. Las que no cobraron o ya se
-   * devolvieron enteras no cuentan (la campana se quedaría encendida para siempre).
+   * «Por devolver»: cobros sin boleto que siguen esperando que alguien devuelva el dinero. Cuánto se debe lo dice
+   * `common/dinero-de-venta.ts`, igual que en la caja: órdenes por devolver (o deshechas con su cobro) y ventas de caja
+   * cerradas o sin orden. Las que no cobraron o ya se devolvieron enteras no cuentan.
    */
   async porDevolver(orgId: string) {
-    const where = { organizationId: orgId, status: OrderStatus.PENDING_REFUND };
+    const where = {
+      organizationId: orgId,
+      OR: [
+        { status: OrderStatus.PENDING_REFUND },
+        // Deshechas o fallidas, solo las de caja cobradas desde esta versión: las demás no se reabren solas.
+        {
+          status: { in: [OrderStatus.CANCELLED, OrderStatus.FAILED] },
+          payment: { isNot: null },
+          posOps: { path: ['cobroDeCaja'], equals: true },
+        },
+      ],
+    };
     // En centavos y por moneda: pesos y dólares no se suman.
     const centavos = new Map<Currency, number>();
-    const aCentavos = (v: unknown) => Math.round(Number(v) * 100);
     let count = 0;
     let desde: Date | null = null;
-    // Por tandas hasta la última: nada se queda fuera de la suma.
-    for (let skip = 0; ; skip += TANDA_POR_DEVOLVER) {
+    // `null` = se debe y nadie sabe cuánto: se cuenta sin sumar.
+    const anotar = (moneda: Currency, debe: number | null, entro: Date) => {
+      if (debe === 0) return;
+      count += 1;
+      if (debe != null) centavos.set(moneda, (centavos.get(moneda) ?? 0) + debe);
+      if (!desde || entro < desde) desde = entro;
+    };
+    // Las ventas ya contadas por su orden: su fila no se vuelve a contar.
+    const contadas = new Set<string>();
+    // Por tandas hasta la última y con cursor por id: nada se salta ni se repite aunque cambien mientras se lee.
+    let ultima: string | undefined;
+    for (;;) {
+      const desdeAqui: { cursor?: { id: string }; skip: number } = ultima
+        ? { cursor: { id: ultima }, skip: 1 }
+        : { skip: 0 };
       const ordenes = await this.prisma.order.findMany({
         where,
-        orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
-        skip,
+        orderBy: { id: 'asc' },
+        ...desdeAqui,
         take: TANDA_POR_DEVOLVER,
         select: {
           id: true,
+          clientSaleId: true,
+          channel: true,
+          status: true,
           totalAmount: true,
           currency: true,
           posOps: true,
           updatedAt: true,
-          payment: { select: { amount: true, currency: true, processedAt: true } },
-          refunds: { select: { amount: true, status: true } },
+          payment: { select: { amount: true, currency: true, processedAt: true, status: true } },
+          refunds: { select: { amount: true, status: true, notes: true } },
         },
       });
-      // Solo lo que un reembolso puede cerrar: con cobro asentado, o con un cobro de la pasarela que al reembolsar se
-      // asienta (ver `asentarCobroSinBoletos`). Un cambio de boletos que falló no cobró el total: no es deuda.
-      const sinAsentar = ordenes.filter(
-        (o) => !o.payment && !fueCambioDeBoletos(o.posOps) && Number(o.totalAmount) > 0
-      );
-      const cobrados = new Set(
-        sinAsentar.length
-          ? (
-              await this.prisma.paymentIntent.findMany({
-                where: {
-                  orderId: { in: sinAsentar.map((o) => o.id) },
-                  status: PaymentStatus.COMPLETED,
-                  externalId: { not: null },
-                },
-                select: { orderId: true },
-              })
-            ).map((i) => i.orderId)
-          : []
+      await marcarCobrosSinAsiento(this.prisma, ordenes);
+      const leidas = await leerVentas(
+        this.prisma,
+        orgId,
+        ordenes.flatMap((o) => claveDeCaja(o) ?? [])
       );
       for (const o of ordenes) {
-        if (!o.payment && !cobrados.has(o.id)) continue;
-        const devuelto = o.refunds
-          .filter((r) => r.status === 'COMPLETED')
-          .reduce((t, r) => t + aCentavos(r.amount), 0);
-        const moneda = o.payment?.currency ?? o.currency;
-        const debe = aCentavos(o.payment?.amount ?? o.totalAmount) - devuelto;
-        if (debe <= 0) continue;
-        count += 1;
-        centavos.set(moneda, (centavos.get(moneda) ?? 0) + debe);
-        const entro = o.payment?.processedAt ?? o.updatedAt;
-        if (!desde || entro < desde) desde = entro;
+        const clave = claveDeCaja(o);
+        const suya = clave ? leidas.get(clave) : undefined;
+        if (clave) contadas.add(clave);
+        const cuenta = cuentaDeVenta({
+          orden: o,
+          venta: suya?.venta,
+          devoluciones: suya?.devoluciones,
+        });
+        anotar(
+          o.payment?.currency ?? o.currency,
+          cuenta.porDevolver,
+          o.payment?.processedAt ?? o.updatedAt
+        );
       }
       if (ordenes.length < TANDA_POR_DEVOLVER) break;
+      ultima = ordenes[ordenes.length - 1].id;
+    }
+    // Ventas de caja que pueden deber sin que su orden lo diga: cerradas, o anotadas y sin orden ligada. También por
+    // tandas, sobre el índice de la organización.
+    let fila: string | undefined;
+    for (;;) {
+      const desdeFila: { cursor?: { id: string }; skip: number } = fila
+        ? { cursor: { id: fila }, skip: 1 }
+        : { skip: 0 };
+      const filas = await this.prisma.posVenta.findMany({
+        where: { organizationId: orgId, OR: [{ cerradaEn: { not: null } }, { orderId: null }] },
+        orderBy: { id: 'asc' },
+        ...desdeFila,
+        take: TANDA_POR_DEVOLVER,
+        select: { id: true, clientSaleId: true },
+      });
+      const sueltas = await leerVentas(
+        this.prisma,
+        orgId,
+        filas.map((v) => v.clientSaleId).filter((c) => !contadas.has(c))
+      );
+      for (const leida of sueltas.values()) {
+        const { venta } = leida;
+        if (venta) anotar(venta.moneda, cuentaDe(leida).porDevolver, venta.createdAt);
+      }
+      if (filas.length < TANDA_POR_DEVOLVER) break;
+      fila = filas[filas.length - 1].id;
     }
     return {
       count,
       amounts: [...centavos].map(([currency, c]) => ({ currency, amount: c / 100 })),
-      since: desde?.toISOString() ?? null,
+      since: (desde as Date | null)?.toISOString() ?? null,
     };
   }
 

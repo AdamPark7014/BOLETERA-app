@@ -18,6 +18,7 @@ import type {
 import { EventStatus, Prisma } from '@prisma/client';
 import {
   COUNTED_REFUNDS,
+  SIN_DEVOLUCIONES_DE_NO_VENTAS,
   SETTLEMENT_CHANNELS,
   SETTLEMENT_ORDERS,
   SETTLEMENT_REFUND_SELECT,
@@ -444,6 +445,7 @@ export class MetricsService {
           where: {
             requestedAt: { gte: range.from, lte: range.to },
             order: { organizationId: params.organizationId, event: REAL_EVENT },
+            AND: [SIN_DEVOLUCIONES_DE_NO_VENTAS],
           },
         }),
         this.soldOrders(params.organizationId, range.from, range.to, params.eventId),
@@ -1012,6 +1014,7 @@ export class MetricsService {
         where: {
           requestedAt: { gte: range.from, lte: range.to },
           order: { organizationId: params.organizationId, event: REAL_EVENT },
+          AND: [SIN_DEVOLUCIONES_DE_NO_VENTAS],
         },
         select: { requestedAt: true, amount: true },
       });

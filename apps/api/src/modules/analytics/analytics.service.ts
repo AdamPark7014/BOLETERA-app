@@ -10,6 +10,7 @@ import {
 } from '../../common/mexico-time';
 import {
   COUNTED_REFUNDS,
+  SIN_DEVOLUCIONES_DE_NO_VENTAS,
   SETTLEMENT_CHANNELS,
   SETTLEMENT_ORDERS,
   SETTLEMENT_REFUND_SELECT,
@@ -309,6 +310,7 @@ export class AnalyticsService {
         order: { organizationId, event: REAL_EVENT },
         status: 'COMPLETED',
         requestedAt: { gte: startDate, lte: endDate },
+        AND: [SIN_DEVOLUCIONES_DE_NO_VENTAS],
       },
     });
 

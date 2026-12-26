@@ -35,6 +35,24 @@ export const COUNTED_REFUNDS = {
   select: { amount: true },
 } as const;
 
+/** Con esto empieza la nota del reembolso que deja una devolución de caja. */
+export const NOTA_DE_CAJA = 'Devuelto en caja';
+
+/**
+ * Fuera de las cifras de reembolsos: lo devuelto en caja de un cobro cuya orden nunca fue venta (quedó sin boletos).
+ */
+export const SIN_DEVOLUCIONES_DE_NO_VENTAS: Prisma.RefundWhereInput = {
+  OR: [
+    { notes: null },
+    { NOT: { notes: { startsWith: NOTA_DE_CAJA } } },
+    {
+      order: {
+        status: { notIn: [OrderStatus.PENDING_REFUND, OrderStatus.CANCELLED, OrderStatus.FAILED] },
+      },
+    },
+  ],
+};
+
 export function isSoldOrderStatus(status: string): boolean {
   return (SOLD_ORDER_STATUSES as string[]).includes(status);
 }

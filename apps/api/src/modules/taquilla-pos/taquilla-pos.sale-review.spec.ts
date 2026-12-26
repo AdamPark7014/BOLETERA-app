@@ -11,24 +11,47 @@ function build(order: Record<string, unknown> | null, terminalOrg = 'org-demo') 
     posTerminal: {
       findUnique: jest.fn().mockResolvedValue({ id: 'term', organizationId: terminalOrg }),
     },
-    order: { findUnique: jest.fn().mockResolvedValue(order), update: jest.fn() },
+    order: {
+      findUnique: jest.fn().mockResolvedValue(order),
+      findMany: jest.fn().mockResolvedValue([]),
+      update: jest.fn(),
+    },
     auditEvent: { create: jest.fn().mockResolvedValue({}) },
     $transaction: jest.fn(),
   };
+  // Con RELEASE la revisión toma el candado de la venta y la deja anulada, dentro de una transacción.
+  const filas: Record<string, unknown>[] = [];
+  const candado = {
+    $executeRaw: jest.fn().mockResolvedValue(1),
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    order: prisma.order,
+    posVenta: {
+      findUnique: jest.fn().mockResolvedValue(null),
+      create: jest.fn(({ data }: { data: Record<string, unknown> }) => {
+        filas.push(data);
+        return Promise.resolve(data);
+      }),
+      update: jest.fn(),
+      findMany: jest.fn(() => Promise.resolve(filas)),
+    },
+    posDevolucion: { findMany: jest.fn().mockResolvedValue([]) },
+    posCashierSession: { findFirst: jest.fn().mockResolvedValue(null) },
+  };
+  prisma.$transaction.mockImplementation((fn: (t: unknown) => unknown) => fn(candado));
   const inventory = { createHold: jest.fn(), releaseHold: jest.fn() };
   const orders = { createOrder: jest.fn() };
   const service = new TaquillaPosService(prisma as never, inventory as never, orders as never);
   const pin = jest
     .spyOn(service as unknown as { assertManagerPin: () => Promise<void> }, 'assertManagerPin')
     .mockResolvedValue(undefined);
-  return { service, prisma, inventory, orders, pin };
+  return { service, prisma, inventory, orders, pin, candado };
 }
 
 const datos = { terminalId: 'term', clientSaleId: 'sale-1', managerPin: '1234', cardToRefund: 600 };
 
 describe('TaquillaPosService · revisión con supervisor', () => {
   it('sin orden con esa clave: se libera y queda registrado quién, qué y cuánto pasa a devolución', async () => {
-    const { service, prisma, inventory, orders } = build(null);
+    const { service, prisma, inventory, orders, candado } = build(null);
     const r = await service.reviewSale(datos, 'org-demo', 'sup-1');
     expect(r).toMatchObject({ decision: 'RELEASE', publicId: null });
     expect(prisma.order.findUnique).toHaveBeenCalledWith(
@@ -54,6 +77,10 @@ describe('TaquillaPosService · revisión con supervisor', () => {
     expect(inventory.createHold).not.toHaveBeenCalled();
     expect(orders.createOrder).not.toHaveBeenCalled();
     expect(prisma.order.update).not.toHaveBeenCalled();
+    // La venta queda anulada con lo declarado: después ya no se puede registrar.
+    expect(candado.posVenta.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ cerradaPor: 'GERENTE', monto: 600, forma: 'CARD' }),
+    });
   });
 
   it('la venta sí quedó: no se libera ni se registra devolución', async () => {
@@ -107,7 +134,8 @@ describe('TaquillaPosService · revisión con supervisor', () => {
   it('PENDING abandonada (más de 10 min): se cierra con candado y se libera, con registro', async () => {
     const { service, prisma } = build(vieja());
     const tx = txCon('PENDING');
-    prisma.$transaction.mockImplementation((fn: (t: unknown) => unknown) => fn(tx));
+    // La primera transacción cierra la orden; la segunda (la del candado de la venta) es la de siempre.
+    prisma.$transaction.mockImplementationOnce((fn: (t: unknown) => unknown) => fn(tx));
     const r = await service.reviewSale(datos, 'org-demo', 'sup-1');
     expect(r).toMatchObject({ decision: 'RELEASE', status: 'CANCELLED', publicId: 'ORD-3' });
     expect(tx.$queryRaw).toHaveBeenCalled();

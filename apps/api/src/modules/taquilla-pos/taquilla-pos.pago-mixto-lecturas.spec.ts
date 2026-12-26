@@ -70,10 +70,15 @@ describe('TaquillaPosService · lecturas de una venta mixta', () => {
           terminal: { organizationId: 'org-a' },
         }),
         update: jest.fn().mockResolvedValue({}),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
+      $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma)),
       organization: { findUnique: jest.fn().mockResolvedValue({ settings: {} }) },
       order: { findMany: jest.fn().mockResolvedValue(orders) },
       cashierShift: { findFirst: jest.fn().mockResolvedValue(null), update: jest.fn() },
+      // El corte anota lo que el servidor tenga sin cerrar; aquí, nada.
+      posVenta: { findMany: jest.fn().mockResolvedValue([]) },
+      posDevolucion: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const service = new TaquillaPosService(prisma as never, {} as never, {} as never);
     return { prisma, service };

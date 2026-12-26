@@ -39,6 +39,23 @@ import { AuditService } from '../../common/audit.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { fueCambioDeBoletos, isMixedPayment, paymentSplit } from '../../common/payment-parts';
 import { claveDeCobro, cobrosDuplicadosPendientes } from '../../common/cobros-duplicados';
+import {
+  bloquearVenta,
+  bloquearVentaDeOrden,
+  claveDeCaja,
+  claveDeVenta,
+  devueltoSinEspejo,
+  registrarVenta,
+  saldarOrden,
+} from '../../common/venta-de-caja';
+import {
+  cuentaDeVenta,
+  enCentavos,
+  enPesos,
+  esCobroDeCaja,
+  loComprometido,
+} from '../../common/dinero-de-venta';
+import { COMPENSATION_NOTE_PREFIX } from '../notification/refund-policy';
 import { DB_RETRY_ATTEMPTS, isRetryableDbConflict, withDbRetry } from '../../common/db-retry';
 import { methodPricesEnabled, priceMethodGroup } from '../../common/method-price';
 import { paymentDeadline } from '../../common/payment-window';
@@ -1099,11 +1116,13 @@ export class PaymentService {
         // Bajo el candado de la orden, y la marca con su rastro en la MISMA transacción: otro aviso del mismo cobro nunca
         // ve «por devolver» sin su rastro (lo tomaba por un segundo cobro), y una orden que otro aviso YA completó no se
         // degrada a «por devolver» con sus boletos emitidos.
+        await bloquearVentaDeOrden(tx, orderId);
         await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
         const order = await tx.order.findUnique({
           where: { id: orderId },
           select: {
             id: true,
+            clientSaleId: true,
             publicId: true,
             organizationId: true,
             status: true,
@@ -1155,6 +1174,8 @@ export class PaymentService {
             where: { id: order.id, status: { in: REFUNDABLE_FROM } },
             data: { status: OrderStatus.PENDING_REFUND, paymentId },
           });
+          // La caja pudo haber devuelto este dinero antes de que llegara el cobro: se compensa aquí.
+          if (claveDeCaja(order)) await saldarOrden(tx, order.id);
           // En caja no se manda correo: la persona está enfrente y la cajera le devuelve ahí mismo.
           if (
             order.status !== OrderStatus.PENDING_REFUND &&
@@ -1643,6 +1664,13 @@ export class PaymentService {
           // uno espera al otro y ve el estado ya confirmado. Sin esto la lectura vieja (PENDING) pisaba la cancelación y
           // la orden «revivía» con los lugares de la nueva. Mismo orden que el reemplazo: primero la orden, luego los
           // lugares.
+          // En caja, antes que el de la orden va el candado de la venta (`common/venta-de-caja.ts`).
+          const venta = await tx.order.findUnique({
+            where: { id: orderId },
+            select: { organizationId: true, clientSaleId: true, channel: true },
+          });
+          const clientSaleId = venta ? claveDeCaja(venta) : undefined;
+          if (venta && clientSaleId) await bloquearVenta(tx, venta.organizationId, clientSaleId);
           await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
           const order = await tx.order.findUnique({
             where: { id: orderId },
@@ -1933,6 +1961,22 @@ export class PaymentService {
             },
           });
 
+          if (clientSaleId) {
+            const fila = await tx.posVenta.findUnique({
+              where: claveDeVenta(order.organizationId, clientSaleId),
+              select: { cerradaEn: true, cerradaPor: true },
+            });
+            // La caja ya cerró esta venta: no salen boletos; el cobro se devuelve o compensa lo ya devuelto.
+            if (fila?.cerradaEn) {
+              throw new SettlementBlockedError(
+                'payment.late_settlement',
+                `Pago tardío en ${order.publicId}: la venta de caja ya estaba cerrada (${fila.cerradaPor}). ` +
+                  `No se emiten boletos; el cobro debe devolverse.`,
+                { orderPublicId: order.publicId, settledAmount: settlement.amount ?? null }
+              );
+            }
+          }
+
           const updatedOrder = await tx.order.update({
             where: { id: orderId },
             data: {
@@ -1944,6 +1988,7 @@ export class PaymentService {
           });
 
           await this.convertirApartados(tx, order, updatedOrder.items, holds, holdToOffer);
+          if (clientSaleId) await registrarVenta(tx, { ...order, clientSaleId });
 
           // Se cierran todos los intents vivos de la orden, no solo el último; y el que se cobró, aunque se hubiera
           // dado por fallido o vencido.
@@ -2063,12 +2108,15 @@ export class PaymentService {
     }
 
     const reserved = await this.prisma.$transaction(async (tx) => {
+      const deCaja = await bloquearVentaDeOrden(tx, data.orderId);
       await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${data.orderId} FOR UPDATE`;
+      // Lo que la caja ya devolvió queda primero como reembolso de la orden.
+      if (deCaja) await saldarOrden(tx, data.orderId);
       const order = await tx.order.findUnique({
         where: { id: data.orderId },
         include: {
           payment: true,
-          refunds: { select: { id: true, amount: true, status: true } },
+          refunds: { select: { id: true, amount: true, status: true, notes: true } },
           event: { select: { esMuestra: true } },
         },
       });
@@ -2101,7 +2149,8 @@ export class PaymentService {
       if (
         order.status !== OrderStatus.COMPLETED &&
         order.status !== OrderStatus.PARTIALLY_REFUNDED &&
-        order.status !== OrderStatus.PENDING_REFUND
+        order.status !== OrderStatus.PENDING_REFUND &&
+        !this.deshechaConDeuda(order)
       ) {
         throw new BadRequestException('Only completed orders can be refunded');
       }
@@ -2111,7 +2160,11 @@ export class PaymentService {
        * el importe liquidado por el banco y puede diferir de `Order.totalAmount`.
        */
       const charged = new Decimal(order.payment.amount);
-      const { committed, remaining } = this.refundableAmount(charged, order.refunds);
+      const { committed, remaining } = this.refundableAmount(
+        charged,
+        order.refunds,
+        await devueltoSinEspejo(tx, order)
+      );
       if (remaining.lessThanOrEqualTo(SETTLEMENT_TOLERANCE)) {
         throw new BadRequestException(
           `La orden ${order.publicId} ya tiene comprometido todo lo cobrado (${committed} de ${charged})`
@@ -2448,6 +2501,10 @@ export class PaymentService {
           eventId: true,
           status: true,
           totalAmount: true,
+          organizationId: true,
+          channel: true,
+          clientSaleId: true,
+          refundedAt: true,
           payment: { select: { amount: true } },
         },
       });
@@ -2455,11 +2512,18 @@ export class PaymentService {
       const charged = new Decimal(orderMeta?.payment?.amount ?? orderMeta?.totalAmount ?? 0);
       const done = await tx.refund.aggregate({
         _sum: { amount: true },
-        where: { orderId, status: RefundStatus.COMPLETED },
+        where: {
+          orderId,
+          status: RefundStatus.COMPLETED,
+          OR: [{ notes: null }, { NOT: { notes: { startsWith: COMPENSATION_NOTE_PREFIX } } }],
+        },
       });
-      full = new Decimal(done._sum.amount ?? 0).greaterThanOrEqualTo(
-        charged.minus(SETTLEMENT_TOLERANCE)
+      const enCaja = orderMeta ? await devueltoSinEspejo(tx, orderMeta) : 0;
+      const { devuelto } = loComprometido(
+        [{ status: 'COMPLETED', amount: done._sum.amount ?? 0 }],
+        enCentavos(enCaja)
       );
+      full = new Decimal(enPesos(devuelto)).greaterThanOrEqualTo(charged.minus(SETTLEMENT_TOLERANCE));
       // Cobrada sin boletos nunca fue venta: devuelta entera queda cancelada, no «reembolsada», para que ni las ventas
       // ni la liquidación del promotor la cuenten.
       const estado = orderMeta?.status;
@@ -2468,11 +2532,12 @@ export class PaymentService {
 
       // Nunca se baja de REFUNDED a parcial.
       if (!cerrada) {
-        const sinBoletos = estado === OrderStatus.PENDING_REFUND;
+        const sinBoletos =
+          estado === OrderStatus.PENDING_REFUND || estado === OrderStatus.FAILED;
         const siguiente = sinBoletos
           ? full
             ? OrderStatus.CANCELLED
-            : OrderStatus.PENDING_REFUND
+            : estado
           : full
             ? OrderStatus.REFUNDED
             : OrderStatus.PARTIALLY_REFUNDED;
@@ -2480,6 +2545,8 @@ export class PaymentService {
           where: { id: orderId },
           data: { status: siguiente, refundedAt: new Date() },
         });
+      } else if (estado === OrderStatus.CANCELLED && full && !orderMeta?.refundedAt) {
+        await tx.order.update({ where: { id: orderId }, data: { refundedAt: new Date() } });
       }
 
       if (!full) return;
@@ -2625,11 +2692,27 @@ export class PaymentService {
    * regalando la diferencia. Los reembolsos PENDING también cuentan: están
    * comprometidos aunque el portal Banorte aún no los haya cerrado.
    */
-  private refundableAmount(charged: Decimal, refunds: { amount: Decimal; status: RefundStatus }[]) {
-    const committed = refunds
-      .filter((r) => r.status === RefundStatus.COMPLETED || r.status === RefundStatus.PENDING)
-      .reduce((sum, r) => sum.plus(r.amount), new Decimal(0));
+  private refundableAmount(
+    charged: Decimal,
+    refunds: { amount: Decimal; status: RefundStatus; notes?: string | null }[],
+    /** Devuelto en caja y todavía sin reembolso en la orden. */
+    enCaja = 0
+  ) {
+    const { devuelto, enCurso } = loComprometido(refunds, enCentavos(enCaja));
+    const committed = new Decimal(enPesos(devuelto + enCurso));
     return { committed, remaining: charged.minus(committed) };
+  }
+
+  /** Deshecha o fallida con su cobro y sin devolver: se debe, así que se puede reembolsar. */
+  private deshechaConDeuda(order: {
+    status: OrderStatus;
+    totalAmount: Prisma.Decimal;
+    posOps?: Prisma.JsonValue;
+    payment: { amount: Prisma.Decimal; status?: PaymentStatus } | null;
+    refunds?: { amount: Prisma.Decimal; status: RefundStatus; notes?: string | null }[];
+  }) {
+    if (order.status !== OrderStatus.CANCELLED && order.status !== OrderStatus.FAILED) return false;
+    return esCobroDeCaja(order) && (cuentaDeVenta({ orden: order }).porDevolver ?? 0) > 0;
   }
 
   /**
@@ -2656,12 +2739,14 @@ export class PaymentService {
   }) {
     // Candado por orden (20-12-2026): dos asientos simultáneos no pasan los dos la validación.
     const locked = await this.prisma.$transaction(async (tx) => {
+      const deCaja = await bloquearVentaDeOrden(tx, data.orderId);
       await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${data.orderId} FOR UPDATE`;
+      if (deCaja) await saldarOrden(tx, data.orderId);
       const order = await tx.order.findUnique({
         where: { id: data.orderId },
         include: {
           payment: true,
-          refunds: { select: { amount: true, status: true } },
+          refunds: { select: { amount: true, status: true, notes: true } },
           event: { select: { esMuestra: true } },
         },
       });
@@ -2678,7 +2763,8 @@ export class PaymentService {
       if (
         order.status !== OrderStatus.COMPLETED &&
         order.status !== OrderStatus.PARTIALLY_REFUNDED &&
-        order.status !== OrderStatus.PENDING_REFUND
+        order.status !== OrderStatus.PENDING_REFUND &&
+        !this.deshechaConDeuda(order)
       ) {
         throw new BadRequestException(
           `La orden ${order.publicId} está en estado ${order.status}; solo se reembolsa lo cobrado`
@@ -2686,7 +2772,11 @@ export class PaymentService {
       }
 
       const charged = new Decimal(order.payment.amount);
-      const { committed, remaining } = this.refundableAmount(charged, order.refunds);
+      const { committed, remaining } = this.refundableAmount(
+        charged,
+        order.refunds,
+        await devueltoSinEspejo(tx, order)
+      );
       if (remaining.lessThanOrEqualTo(SETTLEMENT_TOLERANCE)) {
         throw new BadRequestException(
           `La orden ${order.publicId} ya tiene comprometido todo lo cobrado (${committed} de ${charged})`

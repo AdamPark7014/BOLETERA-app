@@ -125,6 +125,7 @@ describe('«Por devolver» en el panel', () => {
 
   it('cuenta y suma, por moneda, solo lo que se debe y se puede cerrar', async () => {
     const orden = (o: Record<string, unknown>) => ({
+      status: 'PENDING_REFUND',
       totalAmount: 100,
       currency: 'MXN',
       posOps: null,
@@ -162,20 +163,36 @@ describe('«Por devolver» en el panel', () => {
             payment: pagada(50, 'MXN', '2026-12-01'),
             refunds: [{ amount: 50, status: 'COMPLETED' }],
           }),
+          // Deshecha con su cobro y sin devolver: se debe.
+          orden({ id: 'h', status: 'CANCELLED', payment: pagada(40, 'MXN', '2026-12-22') }),
+          // Un cambio de boletos deshecho no cobró el total de la venta nueva.
+          orden({
+            id: 'i',
+            status: 'CANCELLED',
+            posOps: { exchangeOf: 'x' },
+            payment: pagada(500, 'MXN', '2026-12-02'),
+          }),
         ]),
       },
       paymentIntent: { findMany: jest.fn().mockResolvedValue([{ orderId: 'd' }]) },
+      posVenta: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const r = await AdminService.prototype.porDevolver.call({ prisma } as never, 'org');
     expect(r).toEqual({
-      count: 4,
+      count: 5,
       amounts: [
-        { currency: 'MXN', amount: 310 },
+        { currency: 'MXN', amount: 350 },
         { currency: 'USD', amount: 25 },
       ],
       since: '2026-12-18T00:00:00.000Z',
     });
-    const where = { organizationId: 'org', status: 'PENDING_REFUND' };
+    const where = {
+      organizationId: 'org',
+      OR: [
+        { status: 'PENDING_REFUND' },
+        { status: { in: ['CANCELLED', 'FAILED'] }, payment: { isNot: null } },
+      ],
+    };
     expect(prisma.order.findMany.mock.calls[0][0]).toMatchObject({ where, skip: 0, take: 500 });
     expect(prisma.order.findMany).toHaveBeenCalledTimes(1);
   });
@@ -183,6 +200,7 @@ describe('«Por devolver» en el panel', () => {
   it('con más de una tanda no deja nada fuera de la cuenta ni de la suma', async () => {
     const debe = (i: number) => ({
       id: `o${i}`,
+      status: 'PENDING_REFUND',
       totalAmount: 1,
       currency: 'MXN',
       posOps: null,
@@ -199,6 +217,7 @@ describe('«Por devolver» en el panel', () => {
           ),
       },
       paymentIntent: { findMany: jest.fn().mockResolvedValue([]) },
+      posVenta: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const r = await AdminService.prototype.porDevolver.call({ prisma } as never, 'org');
     expect(r).toMatchObject({ count: 503, amounts: [{ currency: 'MXN', amount: 503 }] });

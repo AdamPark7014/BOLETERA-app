@@ -4,6 +4,8 @@
  * alguien las atienda. Llegan del navegador de la caja: aquí se recortan y se descarta lo que no sirva.
  */
 export const CIERRE_CON_PENDIENTES = 'POS_SHIFT_CLOSED_WITH_PENDING';
+/** El corte se cerró con ventas que el servidor tiene sin registrar, sin devolver o sin cobro. */
+export const CORTE_CON_VENTAS_SIN_CERRAR = 'POS_SHIFT_CLOSED_WITH_UNSETTLED';
 export const VENTA_ATENDIDA = 'POS_PENDING_SALE_ATTENDED';
 /** Entidad de la bitácora de una venta sin red ya resuelta (atendida en el panel o en la caja). */
 export const VENTA_PENDIENTE = 'PosPendingSale';
@@ -11,6 +13,10 @@ export const VENTA_PENDIENTE = 'PosPendingSale';
 export const VENTA_SUBIENDO = 'POS_PENDING_SALE_SYNCING';
 /** Una subida que no terminó (el servidor se reinició a medias) deja de estorbar pasado esto. */
 export const SUBIDA_VIVE_MS = 5 * 60_000;
+/** Un gerente registró las devoluciones que una caja anotó sin conexión. */
+export const DEVOLUCION_REGISTRADA = 'POS_REFUND_REGISTERED';
+/** El corte se cerró con PIN de gerente y devoluciones que el gerente todavía no registra. */
+export const CIERRE_CON_DEVOLUCIONES_SIN_REGISTRAR = 'POS_SHIFT_CLOSED_WITH_UNREGISTERED_REFUNDS';
 /** La caja quiso subir una venta que ya se resolvió: no se registra y la caja la saca de su lista. */
 export const VENTA_YA_RESUELTA = 'SALE_ALREADY_RESOLVED';
 

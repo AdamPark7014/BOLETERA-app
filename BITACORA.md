@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 20:55 UTC · claude-code (cuenta nueva, hilo «continuar desde la otra cuenta») · Venta y devoluciones de caja en el servidor
+
+- **Qué:** entra a main el parche 6 de la otra cuenta, sin cambios: el servidor lleva cada venta de caja y cada devolución (tablas `PosVenta` y `PosDevolucion`), una sola cuenta de lo que falta devolver y el corte por movimientos.
+- **Migración:** `20261226020000_pos_venta`, aditiva (dos tablas y un tipo nuevos). Después de bajar este commit, correr `prisma generate` antes de compilar la API.
+- **Pruebas:** corrida 51919343919 sobre `cd87f4a4`, en verde: 2185 de jest y 652 con base. Cuatro revisiones en frío, los hallazgos atendidos; dos arreglos de concurrencia no llevan prueba propia.
+- **Publicación:** en línea sigue `8ac317ed` (comprobado en el servidor a las 20:33 UTC). La versión `cd87f4a4` tiene imagen y pruebas en verde, pero no se publicó; espera el sí de Adam. Este commit no va en ese paquete.
+- **Sigue:** caja web en dos pasos (falta revisar tipos y verla en el navegador) y las cajas de Android e iPhone (falta la corrida de iPhone).
+
 ## 26-12-2026 04:25 UTC · claude-code · Publicada la versión 8ac317ed (arreglo de privacidad)
 
 - **Qué:** arreglo de privacidad y permisos sobre la versión publicada fc7a2d6b, publicado sin ramas desde un clon desechable (`BASE_MAIN=fc7a2d6b`). Trae 5ab7305c, 7c65cf01, f370cd6c, 119d242e, la parte de cd63c444 que quita datos internos de la orden pública, y la terminal en 400 para las apps 1.1.0. Detalle fuera del repo.

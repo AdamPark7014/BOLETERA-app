@@ -89,6 +89,8 @@ describe('TaquillaPosService · pago mixto', () => {
           metadata: { openingCash: 500 },
         }),
       },
+      posVenta: { findMany: jest.fn().mockResolvedValue([]), deleteMany: jest.fn() },
+      posDevolucion: { findMany: jest.fn().mockResolvedValue([]) },
       order: {
         findMany: jest.fn().mockResolvedValue([
           {
@@ -189,6 +191,7 @@ describe('TaquillaPosService · pago mixto', () => {
             ticketTransfer: Record<string, jest.Mock>;
             resaleListing: Record<string, jest.Mock>;
             offer: { update: jest.Mock };
+            posVenta: { deleteMany: jest.Mock };
           }) => Promise<unknown>
         ) =>
           fn({
@@ -201,6 +204,7 @@ describe('TaquillaPosService · pago mixto', () => {
             ticketTransfer: { updateMany: jest.fn() },
             resaleListing: { updateMany: jest.fn() },
             offer: { update: oferta },
+            posVenta: { deleteMany: jest.fn() },
           })
       ),
     };

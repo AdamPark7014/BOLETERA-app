@@ -54,6 +54,8 @@ export type CheckoutDataDto = {
    * otro, mayor O menor, no se vende: 409 `ORDER_TOTAL_CHANGED`. Sin él, todo como antes.
    */
   totalEnsayado?: number;
+  /** La caja registra lo que devuelve: lo cobrado sin boletos cuenta en su corte hasta que lo registre. */
+  registraDevoluciones?: boolean;
   /** Boletos de la venta con tipo de comprador (Niño, INAPAM…); el resto es general. */
   buyerTypes?: PosBuyerTypeLine[];
 };
@@ -172,6 +174,8 @@ export type SaleReviewDto = {
   managerPin: string;
   cashToRefund?: number;
   cardToRefund?: number;
+  sessionId?: string;
+  registraDevoluciones?: boolean;
 };
 
 export type VerifyPinDto = {

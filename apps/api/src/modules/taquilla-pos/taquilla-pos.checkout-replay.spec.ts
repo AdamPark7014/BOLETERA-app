@@ -46,6 +46,8 @@ function build(opts: { existing?: Array<Record<string, unknown> | null>; claimed
       count: jest.fn().mockResolvedValue(opts.claimed ?? 1),
     },
     order: { findUnique, update: jest.fn().mockResolvedValue({}) },
+    // Sin venta anotada: la caja no llamó a `anotar`.
+    posVenta: { findUnique: jest.fn().mockResolvedValue(null) },
     organization: { findUnique: jest.fn().mockResolvedValue({ settings: {} }) },
   };
   const inventory = {

@@ -36,6 +36,8 @@ describe('TaquillaPosService.syncOfflineTransactions · ventas que no salieron',
         return fn(prisma);
       }),
       posCashierSession: { findUnique: jest.fn().mockResolvedValue(null) },
+      // Sin fila de venta en el servidor: nadie la anotó ni la cerró.
+      posVenta: { findUnique: jest.fn().mockResolvedValue(null) },
     };
     const service = new TaquillaPosService(prisma as never, {} as never, {} as never);
     return { service, prisma };

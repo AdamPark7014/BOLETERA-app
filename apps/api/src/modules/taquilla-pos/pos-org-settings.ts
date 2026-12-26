@@ -82,6 +82,10 @@ export function redactBlindSummary<
     cashSales?: number | null;
     totalRevenue?: number | null;
     byMethod?: Record<string, number>;
+    efectivoSinBoleto?: number | null;
+    devueltoEnCaja?: number | null;
+    devolucionesPorRegistrar?: number | null;
+    devolucionesPorRegistrarCuantas?: number | null;
   },
 >(summary: T): T & { blindCount: true } {
   const byMethod = { ...(summary.byMethod ?? {}) };
@@ -92,6 +96,13 @@ export function redactBlindSummary<
     cashSales: null,
     totalRevenue: null,
     byMethod,
+    // Los movimientos del cajón dejarían sumar lo esperado.
+    ...(summary.efectivoSinBoleto === undefined
+      ? {}
+      : { efectivoSinBoleto: null, devueltoEnCaja: null }),
+    ...(summary.devolucionesPorRegistrar === undefined
+      ? {}
+      : { devolucionesPorRegistrar: null, devolucionesPorRegistrarCuantas: null }),
     blindCount: true,
   };
 }

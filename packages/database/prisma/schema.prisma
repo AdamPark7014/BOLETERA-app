@@ -2958,3 +2958,88 @@ model PastPromoter {
 
   @@unique([organizationId, source, externalId])
 }
+
+/// La verdad de cada venta de caja (26-12-2026): una fila por organización y clave de venta. Registrar, anotar, revisar y
+/// devolver la escriben con el mismo candado; ANULADA, POR_DEVOLVER y DEVUELTA nunca vuelven a REGISTRADA.
+model PosVenta {
+  id                  String          @id @default(cuid())
+  organizationId      String
+  clientSaleId        String
+  terminalId          String?
+  /// El turno que la cobró: su efectivo entró en ese cajón
+  sessionId           String?
+  cashierId           String?
+  /// Lo que dijo la terminal o la caja. Null: nadie sabe cuánto se cobró
+  monto               Decimal?        @db.Decimal(12, 2)
+  /// La parte en efectivo que entró al cajón
+  efectivo            Decimal         @default(0) @db.Decimal(12, 2)
+  /// La caja declaró que no cobró nada (monto 0 dicho, no desconocido)
+  sinCobro            Boolean         @default(false)
+  moneda              Currency        @default(MXN)
+  /// CASH, CARD o MIXED
+  forma               String
+  referencia          String?
+  sinReferenciaMotivo String?
+  /// Por qué se cerró o quedó abierta
+  motivo              String?
+  holdIds             String[]
+  /// Apartado original + 45 min: pasado esto, la venta ya no se registra
+  limiteRegistro      DateTime?
+  orderId             String?
+  /// Cerrada: ya no se registra. Cuánto se debe sale de las órdenes y las devoluciones
+  cerradaEn           DateTime?
+  cerradaPor          PosVentaCierre?
+  cerradaUsuario      String?
+  /// La caja que la cobró registra lo que devuelve: sin boletos, su efectivo cuenta en el cajón
+  registraDevoluciones Boolean        @default(false)
+  /// Lo que decía haber cobrado, todo en efectivo, el cobro que el servidor rechazó en firme
+  rechazadaEnEfectivo Decimal?        @db.Decimal(12, 2)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@unique([organizationId, clientSaleId])
+  @@index([organizationId, cerradaEn])
+  @@index([organizationId, orderId])
+  @@index([sessionId])
+}
+
+/// Dinero que la caja devolvió, o dio por resuelto, de una venta
+model PosDevolucion {
+  id             String   @id @default(cuid())
+  organizationId String
+  clientSaleId   String
+  /// devolucionId del cliente: un reintento no la asienta dos veces
+  llave          String
+  /// CAJA o RESUELTA
+  tipo           String
+  /// Null solo si se dio por resuelta sin cifra
+  monto          Decimal? @db.Decimal(12, 2)
+  /// Lo que salió en efectivo del cajón
+  delCajon       Decimal  @default(0) @db.Decimal(12, 2)
+  moneda         Currency @default(MXN)
+  forma          String
+  referencia     String?
+  motivo         String?
+  terminalId     String?
+  /// El turno que la devolvió
+  sessionId      String?
+  userId         String
+  /// El reembolso de la orden, cuando el cobro ya está asentado
+  refundId       String?
+  /// Cuánto de `monto` ya es reembolso de la orden (el resto sigue pendiente de asentarse)
+  espejado       Decimal  @default(0) @db.Decimal(12, 2)
+  /// Anotada en la caja sin conexión y sin PIN: cuenta como dinero devuelto, falta que el gerente la registre
+  porRegistrar   Boolean  @default(false)
+  /// Efectivo de una venta rechazada devuelto con un toque, sin PIN: el gerente ve cuántas hubo
+  efectivoSinPin Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, clientSaleId, llave])
+  @@index([sessionId])
+}
+
+enum PosVentaCierre {
+  GERENTE
+  SERVIDOR
+  DEVOLUCION
+}

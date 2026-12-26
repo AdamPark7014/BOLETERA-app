@@ -41,6 +41,14 @@ import type { PaymentProvider, SalesChannelType } from '@boletera/payments';
 import QRCode from 'qrcode';
 import { AuditService } from '../../common/audit.service';
 import { isWebLikeChannel } from '../../common/sales-channel';
+import {
+  bloquearVenta,
+  bloquearVentaDeOrden,
+  claveDeCaja,
+  exigirVentaAbierta,
+  registrarVenta,
+  saldarOrden,
+} from '../../common/venta-de-caja';
 import { withDbRetry } from '../../common/db-retry';
 import { esCambioDeBoletos } from '../../common/payment-parts';
 import { isKnownAffiliateRef, normalizeAffiliateRef } from '../../common/affiliate-ref';
@@ -1047,9 +1055,19 @@ export class OrdersService {
     // Órdenes propias, PENDING y sin cobro iniciado que ocupan estos lugares: se reemplazan en la misma transacción.
     const replaceable = await this.replaceableRivals(dto, holdIds);
 
+    // Venta de caja: su candado va primero (antes que órdenes y lugares) y una venta cerrada no se vuelve a crear.
+    const ventaDeCaja = claveDeCaja({ channel, clientSaleId });
+
     const openOrder = () =>
       this.prisma.$transaction(
         async (tx) => {
+          if (ventaDeCaja) {
+            await bloquearVenta(tx, event.organizationId, ventaDeCaja);
+            // Solo a la caja que registra lo que devuelve: la 1.1.0 no conoce ese código.
+            if (dto.posOps?.registraDevoluciones === true) {
+              await exigirVentaAbierta(tx, event.organizationId, ventaDeCaja);
+            }
+          }
           // Orden de candados: primero las órdenes que se van a reemplazar y después los lugares (igual que
           // `completeOrder`, que bloquea la orden y luego sus lugares). Al revés, un pago y un reemplazo simultáneos
           // se interbloquean.
@@ -1516,6 +1534,8 @@ export class OrdersService {
             async (tx) => {
               // Mismo orden de candados que `completeOrder`, el reemplazo y `claimHolds`: primero la orden, luego los lugares
               // por id. En otro orden esta liquidación podía interbloquearse con otra y quedar «cobrado sin boleto».
+              // En caja, antes de todos, el candado de la venta.
+              if (ventaDeCaja) await bloquearVenta(tx, event.organizationId, ventaDeCaja);
               await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${order.id} FOR UPDATE`;
               const current = await tx.order.findUnique({
                 where: { id: order.id },
@@ -1572,6 +1592,18 @@ export class OrdersService {
                   completedAt: new Date(),
                 },
               });
+              if (ventaDeCaja) {
+                await registrarVenta(tx, {
+                  id: order.id,
+                  organizationId: event.organizationId,
+                  clientSaleId: ventaDeCaja,
+                  totalAmount,
+                  currency: event.currency,
+                  paymentMethod: payMethodEnum,
+                  cashierId,
+                  posOps,
+                });
+              }
 
               await tx.paymentIntent.update({
                 where: { id: intentRow.id },
@@ -1806,6 +1838,7 @@ export class OrdersService {
     try {
       outcome = await withDbRetry(() =>
         this.prisma.$transaction(async (tx) => {
+          const deCaja = await bloquearVentaDeOrden(tx, p.order.id);
           await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${p.order.id} FOR UPDATE`;
           const current = await tx.order.findUnique({
             where: { id: p.order.id },
@@ -1878,6 +1911,8 @@ export class OrdersService {
               },
             },
           });
+          // La caja pudo haber devuelto este dinero antes de que quedara asentado: se compensa aquí.
+          if (deCaja && huboDinero) await saldarOrden(tx, p.order.id);
           return huboDinero ? ('refund' as const) : ('failed' as const);
         })
       );

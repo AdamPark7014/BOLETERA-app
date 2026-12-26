@@ -206,6 +206,8 @@ describe('TaquillaPosService · cortesías en el corte', () => {
           metadata: { openingCash: 0 },
         }),
       },
+      posVenta: { findMany: jest.fn().mockResolvedValue([]) },
+      posDevolucion: { findMany: jest.fn().mockResolvedValue([]) },
       order: {
         findMany: jest.fn().mockResolvedValue([
           {

@@ -36,6 +36,7 @@ import {
   type UpcomingEventSignal,
 } from './ai-insights';
 import { REAL_EVENT } from '../../common/sample-event';
+import { SIN_DEVOLUCIONES_DE_NO_VENTAS } from '../../common/sales';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_RANGE_DAYS = 366;
@@ -210,6 +211,7 @@ export class AiService {
         status: RefundStatus.COMPLETED,
         processedAt: { gte: range.from, lte: range.to },
         order: { organizationId, ...(eventId ? { eventId } : {}), event: REAL_EVENT },
+        AND: [SIN_DEVOLUCIONES_DE_NO_VENTAS],
       },
       select: { amount: true, processedAt: true },
     });

@@ -58,6 +58,8 @@ describe('TaquillaPosService · zona en las ventas del corte', () => {
         findFirst: jest.fn(),
       },
       organization: { findUnique: jest.fn().mockResolvedValue({ settings: {} }) },
+      posVenta: { findMany: jest.fn().mockResolvedValue([]) },
+      posDevolucion: { findMany: jest.fn().mockResolvedValue([]) },
       order: {
         findMany: jest.fn().mockResolvedValue([
           {
