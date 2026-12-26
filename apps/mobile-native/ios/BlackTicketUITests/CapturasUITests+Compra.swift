@@ -137,6 +137,12 @@ extension CapturasUITests {
         _ = zonas.firstMatch.waitForExistence(timeout: 10)
         let vip = zonas.matching(NSPredicate(format: "label BEGINSWITH %@", "VIP")).firstMatch
         let zona: XCUIElement = !horizontal && vip.exists ? vip : zonas.firstMatch
+        // El pie fijo («Elige una zona») tapa la segunda zona: se sube la página hasta librarlo, o el toque cae en el pie.
+        let pie = porId("comprar-elige-zona")
+        for _ in 0..<4 where zona.exists && pie.exists && zona.frame.maxY > pie.frame.minY - 16 {
+            deslizarArriba(0.3)
+            pausa(0.8)
+        }
         guard zona.exists, desplazarHasta(zona, maximo: 8), tocar(zona) else {
             omitir("compra: no se encontró ninguna zona con boletos para elegir")
             volcar("sin-zona-compra")
