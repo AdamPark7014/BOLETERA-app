@@ -54,6 +54,10 @@ enum Configuracion {
         webBase.appendingPathComponent("events").appendingPathComponent(slug)
     }
 
+    static func urlRecinto(slug: String) -> URL {
+        webBase.appendingPathComponent("venues").appendingPathComponent(slug)
+    }
+
     /// Resuelve una imagen del API: absoluta tal cual, el arte del evento («/media/…») contra el API, que es quien lo
     /// guarda, y las demás relativas contra la web pública. El arte no se pide a la web: puede estar cerrada con
     /// contraseña y entonces ningún cartel cargaba (Daniel Boaventura, 20-12-2026).

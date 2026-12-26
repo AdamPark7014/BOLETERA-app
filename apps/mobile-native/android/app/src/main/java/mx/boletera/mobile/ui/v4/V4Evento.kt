@@ -472,6 +472,9 @@ private fun V4CuandoYDonde(
             fin = { V4AccionCircular(V4Gl.CalendarPlus, "Añadir al calendario", onCalendario) },
         )
     }
+    // El renglón del recinto abre su página (próximos eventos, taquilla, 3D); «Cómo llegar» sigue siendo su botón.
+    val abrirRecinto = LocalAbrirRecinto.current
+    val slugDelRecinto = event.venueSlug?.takeIf { it.isNotBlank() }
     val filaDeLugar: @Composable (Modifier, Boolean) -> Unit = { m, conLinea ->
         V4Fila(
             titulo = event.venueName ?: event.city.orEmpty(),
@@ -480,6 +483,7 @@ private fun V4CuandoYDonde(
             modulo = "recintos",
             tamIcono = 48.dp,
             conLinea = conLinea,
+            onClick = if (abrirRecinto != null && slugDelRecinto != null) ({ abrirRecinto(slugDelRecinto) }) else null,
             fin = { V4AccionCircular(V4Gl.NavigationFill, "Cómo llegar", onComoLlegar) },
             // «Seguir» dentro de la fila del recinto, pegado a su dirección, y no colgando debajo de ella.
             abajo = seguirRecinto?.let { seguir -> { Box(Modifier.padding(top = 6.dp)) { seguir() } } },

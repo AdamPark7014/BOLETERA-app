@@ -58,6 +58,11 @@ struct ApiComprador {
         try await api.get("discovery/artists/\(Self.segmento(slug))", auth: false, como: PerfilArtista.self)
     }
 
+    /// `GET discovery/venues/{slug}`; `nil` si el servidor no conoce el recinto.
+    func recinto(slug: String) async throws -> RecintoPublico? {
+        RecintoPublico.leer(try await api.get("discovery/venues/\(Self.segmento(slug))", auth: false))
+    }
+
     /// Codifica un trozo de ruta (un slug con caracteres raros no debe romper la URL).
     static func segmento(_ texto: String) -> String {
         let limpio = texto.trimmingCharacters(in: .whitespacesAndNewlines)

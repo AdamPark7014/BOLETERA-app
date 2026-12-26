@@ -103,6 +103,8 @@ import mx.boletera.mobile.ui.v4.V4AbonoPagoScreen
 import mx.boletera.mobile.ui.v4.V4AbonosScreen
 import mx.boletera.mobile.ui.v4.V4ConfirmarCorreo
 import mx.boletera.mobile.ui.v4.V4EntradaComprador
+import mx.boletera.mobile.ui.v4.LocalAbrirRecinto
+import mx.boletera.mobile.ui.v4.V4RecintoScreen
 import mx.boletera.mobile.ui.v4.V4RielDelComprador
 import mx.boletera.mobile.ui.v4.V4Paleta
 import mx.boletera.mobile.ui.v4.V4
@@ -445,7 +447,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     val estadoDeVersion by vm.version.collectAsState()
     val versionCerrada by vm.avisoVersionCerrado.collectAsState()
     val avisoVersion = (estadoDeVersion as? EstadoDeVersion.Disponible)?.takeIf { (it.version ?: "?") != versionCerrada }
-    val asangre = route == Tab.Inicio.route || route == Tab.Buscar.route || route == Tab.Boletos.route || route == Tab.Perfil.route || route.startsWith("evento/") || route.startsWith("boleto/")
+    val asangre = route == Tab.Inicio.route || route == Tab.Buscar.route || route == Tab.Boletos.route || route == Tab.Perfil.route || route.startsWith("evento/") || route.startsWith("recinto/") || route.startsWith("boleto/")
     // El Pago v4 va a sangre de arriba abajo (barra de estado, de navegación y teclado los resuelve él mismo, también la confirmación).
     val pagoV4 = route == "checkout"
     // El margen de la barra de estado de las subpantallas v4 lleva el mismo color que su fondo (antes quedaba crema sobre gris).
@@ -716,7 +718,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                                 onOtraZona = { vm.descartarSinJuntos() },
                             )
                         }
-                        EventDetailScreen(
+                        CompositionLocalProvider(LocalAbrirRecinto provides { slug -> nav.navigate("recinto/${Uri.encode(slug)}") }) { EventDetailScreen(
                             event = ev,
                             ofertaInicial = ofertaAviso,
                             cantidadInicial = cantidadAviso,
@@ -754,7 +756,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             onGuardar = { vm.alternarGuardado(ev.id) },
                             // Mientras el API no traiga puntos de venta, el enlace no se enseña (ver Perfil: mismo criterio).
                             hayPuntosVenta = puntosDeVenta.ciudades.isNotEmpty(),
-                        )
+                        ) }
                     }
                 } else {
                     TextButton(onClick = { nav.popBackStack() }) {
@@ -774,6 +776,16 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     cargando = art.cargando,
                     error = art.error,
                     onReintentar = { vm.cargarArtista(slug) },
+                    onVolver = { nav.popBackStack() },
+                    onAbrirEvento = { nav.navigate("evento/${Uri.encode(it.slug)}") },
+                )
+            }
+            composable(
+                "recinto/{slug}",
+                arguments = listOf(navArgument("slug") { type = NavType.StringType }),
+            ) { entry ->
+                V4RecintoScreen(
+                    slug = entry.arguments?.getString("slug").orEmpty(),
                     onVolver = { nav.popBackStack() },
                     onAbrirEvento = { nav.navigate("evento/${Uri.encode(it.slug)}") },
                 )

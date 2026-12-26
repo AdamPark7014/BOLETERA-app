@@ -394,14 +394,33 @@ struct V4EventoInfo: View {
 
     private func filaDeRecinto(_ recinto: String, _ c: V4Colores) -> some View {
         HStack(spacing: V4Espacio.s3) {
-            V4IconoModulo("recintos", lado: 38)
-            textos(recinto, V4EventoLogica.detalleDelRecinto(evento) ?? "", c)
-                .accessibilityElement(children: .combine)
+            // El renglón abre la página del recinto (próximos eventos, taquilla, 3D); «Cómo llegar» sigue siendo su botón.
+            if let slug = evento.venueSlug, !slug.isEmpty {
+                NavigationLink {
+                    RecintoView(slug: slug)
+                } label: {
+                    nombreDelRecinto(recinto, c)
+                }
+                .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
+                .accessibilityHint("Abre la página del recinto")
+                .accessibilityIdentifier("evento.recinto")
+            } else {
+                nombreDelRecinto(recinto, c)
+            }
             comoLlegar
         }
         .padding(.horizontal, V4Espacio.s4)
         .padding(.vertical, V4Espacio.s3)
         .frame(minHeight: 56)
+    }
+
+    private func nombreDelRecinto(_ recinto: String, _ c: V4Colores) -> some View {
+        HStack(spacing: V4Espacio.s3) {
+            V4IconoModulo("recintos", lado: 38)
+            textos(recinto, V4EventoLogica.detalleDelRecinto(evento) ?? "", c)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder

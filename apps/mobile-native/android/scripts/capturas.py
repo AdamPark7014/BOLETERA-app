@@ -545,6 +545,23 @@ def comprador(p: Pantalla) -> None:
         p.al_inicio()
         p.x_scroll = None
 
+    # La página del recinto, desde el renglón del lugar en la ficha; al terminar, la ficha queda como estaba (arriba).
+    with Paso(p, "recinto", rec):
+        n = p.buscar_bajando("Foro Central", max_pasos=4)
+        if not n:
+            p.omitir("recinto-pagina", "no vi «Foro Central» en la ficha", p.pantallazo())
+        else:
+            p.tocar_nodo(n)
+            if p.esperar(["Próximos eventos"], t=20):
+                p.captura("recinto-pagina", ["Próximos eventos"], t=5, extra_espera=1.5)
+                p.al_final()
+                p.captura("recinto-pagina-final", ["Taquilla del recinto", "Cómo llegar", "Sobre el recinto"], t=8)
+                p.atras()
+            else:
+                p.omitir("recinto-pagina", "no abrió la página del recinto", p.pantallazo())
+        p.esperar(["Elegir lugares", "Ver mapa y elegir", "Elegir boletos"], t=15)
+        p.al_inicio()
+
     with Paso(p, "plano", lambda: (p.atras(), p.atras())):
         if not p.tocar(["Elegir lugares", "Ver mapa y elegir", "Elegir boletos"], t=15):
             raise RuntimeError("no encontré cómo abrir el mapa")
