@@ -238,7 +238,7 @@ def _cerrar_turno(p: Pantalla) -> list:
 
 def abrir_mas(p: Pantalla) -> None:
     """La pestaña «Más»: quién eres, tus módulos y «Tu cuenta y ajustes»."""
-    if not pestana(p, "Más", ["Tu cuenta y ajustes", "Comprar boletos"], t=20):
+    if not pestana(p, "Más", ["Tu cuenta y ajustes", "Comprar boletos", "Recintos", "Marca y tienda"], t=20):
         raise RuntimeError("no abrió «Más»")
     p.al_inicio()
 
@@ -1353,7 +1353,7 @@ def admin(p: Pantalla) -> None:
                 p.captura(f"evento-{nz(chip)}", marcas, t=15)
                 if chip == "Gestionar":
                     p.bajar(0.5)
-                    p.captura("evento-gestionar-abajo", ["Cupones", "Promotores", "Estado de cuenta", "Exportar"], t=10)
+                    p.captura("evento-gestionar-abajo", ["Cupones", "Promotores", "Estado de cuenta", "Exportar", "Meta de ventas"], t=10)
             else:
                 p.omitir(f"evento-{nz(chip)}", f"no vi el chip «{chip}»", p.pantallazo())
         p.volcar()
