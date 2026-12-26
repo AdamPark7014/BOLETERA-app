@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 22:18 UTC · claude-code (API) · Cobros sin entregar, conciliación, permisos por perfil y avisos al publicar
+
+- **Conciliación (`6b19368b`, `fbb3d871`):** toda venta pendiente de CentumPay se consulta mientras vive su token (36 h); Banorte sigue las referencias ya entregadas y un corte del banco no gasta intentos.
+- **«Por devolver» (`871decc6`):** también cuenta reventa, abonos y membresías. `GET admin/cobros-por-devolver` los lista y `POST admin/cobros-por-devolver/:tipo/:id/devuelto` con `{ reference }` cierra uno (no mueve dinero). La conciliación tiene un chequeo nuevo, `closed_order_with_money`.
+- **Permisos por perfil (`fc08c173`, commit aparte, se revierte solo):** Finanzas se da de alta desde Equipo, solo por un administrador, y consulta comisiones, IVA y facturación sin cambiarlos. Artista sale de las invitaciones; el rol y las cuentas siguen. Mercadotecnia y Auditoría consultan Hoy y Reportes; Liquidaciones, solo administración, Finanzas y Auditoría. Elección del coordinador; Adam puede cambiarla.
+- **Avisos al publicar (`2ce2d16b`):** en español sencillo. El panel todavía no tiene dónde escribir las condiciones de reembolso; el aviso lo dice.
+- **Pruebas:** las de cada cambio en verde, las de cobros contra Postgres local con pasarelas simuladas. La batería completa corre en GitHub.
+- **Paridad:** API hecho, sin publicar. Panel pendiente: lista y cierre de cobros por devolver, y pantallas de Finanzas en consulta. Android e iOS: cobros por devolver, pendiente.
+
 ## 26-12-2026 22:16 UTC · claude-code (cuenta nueva, hilo de la caja) · Publicada cd87f4a4; caja web y cajas de las apps en main, apagadas
 
 - **Publicación:** Adam dio el sí en su tarjeta («Publica, ya detuve la otra cuenta»). `cd87f4a4` quedó en línea el 26-12 de 21:23 a 21:25 UTC, con su migración `20261225200000_seat_hold_quote_snapshot`. Se vieron tienda, evento con 3D y las entradas del panel y la taquilla, sin errores. No se probaron las pantallas con sesión ni una compra. Ese permiso ya se usó: la siguiente publicación pide otro sí.
