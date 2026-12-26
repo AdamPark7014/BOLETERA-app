@@ -2003,7 +2003,21 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         }
         viewModelScope.launch {
             _authUi.value = AuthUi(busy = true)
-            runCatching { api.post("auth/forgot-password", JSONObject().put("email", correo.trim()), auth = false) }
+            val falla = try {
+                api.post("auth/forgot-password", JSONObject().put("email", correo.trim()), auth = false)
+                null
+            } catch (e: CancellationException) {
+                _authUi.value = AuthUi()
+                throw e
+            } catch (e: Exception) {
+                avisoDeOlvide(e)
+            }
+            if (falla != null) {
+                // No salió nada: ni se dice que se mandó ni se queda en «Revisa tu correo», que no enseña errores.
+                _olvideEnviado.value = null
+                _authUi.value = AuthUi(error = falla)
+                return@launch
+            }
             // Misma respuesta exista o no la cuenta: no revela qué correos están registrados.
             _authUi.value = AuthUi(aviso = "Si ese correo tiene cuenta, te mandamos un enlace para crear otra contraseña.")
             _olvideEnviado.value = correo.trim()

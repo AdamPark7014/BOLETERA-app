@@ -123,6 +123,17 @@ sealed interface ErrorCodigo {
     val pideCodigoNuevo: Boolean get() = this is Vencido || this is SinIntentos
 }
 
+/**
+ * Lo que se avisa cuando «¿Olvidaste tu contraseña?» no salió: sin red o límite de intentos, que pasan igual exista o no la
+ * cuenta. Cualquier otra falla devuelve null y la pantalla da la respuesta neutra, para no revelar qué correos existen.
+ */
+fun avisoDeOlvide(e: Throwable): String? = when {
+    e is ApiException && e.code == 429 -> ErrorCodigo.Limite.mensaje
+    e is ApiException && e.errorCode == CODIGO_ENTORNO_BLOQUEADO -> MENSAJE_SIN_CONEXION_CON_BT
+    e is java.io.IOException || (e is ApiException && e.code == 0) -> ErrorCodigo.SinSenal.mensaje
+    else -> null
+}
+
 /** Traduce lo que contestó el servidor (o la falta de red) a un [ErrorCodigo]. Función pura, probada en la JVM. */
 fun errorDeCodigo(e: Throwable?): ErrorCodigo {
     if (e !is ApiException) {

@@ -95,6 +95,15 @@ class CodigoAccesoTest {
     }
 
     @Test
+    fun olvideAvisaSinRedYLimitePeroNoRevelaSiElCorreoExiste() {
+        assertEquals(ErrorCodigo.SinSenal.mensaje, avisoDeOlvide(java.io.IOException("timeout")))
+        assertEquals(ErrorCodigo.SinSenal.mensaje, avisoDeOlvide(api(0, "portal de wifi")))
+        assertEquals(ErrorCodigo.Limite.mensaje, avisoDeOlvide(api(429, "Too Many Requests")))
+        assertEquals(null, avisoDeOlvide(api(404, "No existe")))
+        assertEquals(null, avisoDeOlvide(api(500, "Error")))
+    }
+
+    @Test
     fun elCodigoIncorrectoDiceCuantosIntentosQuedan() {
         val tres = errorDeCodigo(api(400, "El código no coincide. Te quedan 3 intentos."))
         assertEquals(ErrorCodigo.Incorrecto(3), tres)
