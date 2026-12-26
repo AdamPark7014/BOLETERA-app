@@ -182,7 +182,7 @@ internal fun HojaHorariosDelEvento(
             }
         },
     ) {
-        if (ev.tieneCompras) AvisoAmbar("Ya hay compras: puedes mover la hora, pero no el día de inicio. Para cambiar el día hay que reprogramar el evento desde el panel web.")
+        if (ev.tieneCompras) AvisoAmbar("Ya hay compras: puedes mover la hora, pero no el día. Para cambiar el día y avisar a los compradores, usa Fechas.")
         ev.avisoDeZona?.let { AvisoAmbar(it) }
         CampoDeFecha("Empieza", h.inicio, { h = h.copy(inicio = it) }, error = error("inicio"), zonaHoraria = ev.zonaHoraria)
         CampoDeFecha("Abren puertas", h.puertas, { h = h.copy(puertas = it) }, error = error("puertas"), opcional = true, zonaHoraria = ev.zonaHoraria)

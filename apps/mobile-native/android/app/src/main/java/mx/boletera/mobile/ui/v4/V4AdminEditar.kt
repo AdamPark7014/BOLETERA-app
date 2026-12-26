@@ -176,7 +176,7 @@ private fun CuerpoDeEdicion(
             if (datos.estado == "CANCELLED") "Este evento está cancelado." else "Este evento ya terminó: solo se puede consultar o duplicar.",
             if (datos.estado == "CANCELLED") V4Tono.Atencion else V4Tono.Info,
         )
-        datos.tieneCompras -> V4NotaAdmin("Ya tiene compras: el recinto y el día de inicio no se pueden cambiar.", V4Tono.Atencion)
+        datos.tieneCompras -> V4NotaAdmin("Ya tiene compras: el recinto no se puede cambiar, y el día se mueve desde Fechas.", V4Tono.Atencion)
         !datos.esBorrador -> V4NotaAdmin("Este evento ya está publicado. Lo que cambies aquí lo ve la gente al momento.", V4Tono.Info)
     }
     // La zona guardada en el evento no equivale a la de su recinto: las horas se leen y se guardan en la del evento.
@@ -188,6 +188,7 @@ private fun CuerpoDeEdicion(
             "Evento",
             buildList {
                 add(FilaDeEdicion(V4AdminGl.DatosRelleno, azul, "Datos", aviso = v4AvisoParaArreglo(ArregloDePublicacion.DATOS, lista)) { onAbrir(SeccionDeEdicion.DATOS) })
+                add(FilaDeEdicion(V4AdminGl.EventosRelleno, azul, "Fechas") { onAbrir(SeccionDeEdicion.FECHAS) })
                 add(FilaDeEdicion(V4AdminGl.RelojRelleno, azul, "Horarios", aviso = v4AvisoParaArreglo(ArregloDePublicacion.HORARIOS, lista)) { onAbrir(SeccionDeEdicion.HORARIOS) })
                 add(FilaDeEdicion(V4AdminGl.EscudoRelleno, azul, "Políticas") { onAbrir(SeccionDeEdicion.POLITICAS) })
                 add(FilaDeEdicion(V4AdminGl.ImagenRelleno, azul, "Arte del evento", aviso = v4AvisoParaArreglo(ArregloDePublicacion.POSTER, lista)) { onAbrir(SeccionDeEdicion.POSTER) })

@@ -71,6 +71,7 @@ internal fun AccionesDeEvento(
             titulo = "Evento",
             filas = listOf(
                 DatosFila("Editar evento", Ph.Gear, "Datos, horarios, zonas, fases y artistas", onClick = { editar(eventoId, null) }),
+                DatosFila("Fechas", Ph.CalendarDots, "Agregar, mover o reprogramar", onClick = { editar(eventoId, SeccionDeEdicion.FECHAS) }),
                 DatosFila("Revisar y publicar", Ph.Broadcast, "Lo que falta antes de que se venda", onClick = { editar(eventoId, SeccionDeEdicion.PUBLICAR) }),
                 DatosFila("Duplicar", Ph.Copy, "Una copia en otra fecha", onClick = { editar(eventoId, SeccionDeEdicion.DUPLICAR) }),
                 DatosFila("Cancelar evento", Ph.CalendarX, "Devuelve el dinero de todas las órdenes", peligro = true, onClick = { editar(eventoId, SeccionDeEdicion.CANCELAR) }),

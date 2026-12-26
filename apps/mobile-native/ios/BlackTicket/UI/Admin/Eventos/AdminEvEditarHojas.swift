@@ -198,7 +198,7 @@ struct AdminEvHorariosHoja: View {
     @ViewBuilder private var avisoDelEvento: some View {
         if evento.tieneCompras {
             AdminV2Aviso(
-                texto: "Ya hay compras: puedes mover la hora, pero no el día de inicio. Para cambiar el día hay que reprogramar el evento desde el panel web.",
+                texto: "Ya hay compras: puedes mover la hora, pero no el día. Para cambiar el día y avisar a los compradores, usa Fechas.",
                 tipo: .aviso)
         } else if !evento.esBorrador {
             AdminV2Aviso(texto: "Este evento ya está publicado: los horarios que cambies los ve la gente al momento.", tipo: .info)

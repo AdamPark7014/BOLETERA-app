@@ -136,6 +136,40 @@ struct AdminEventosServicio {
         AdminEvEdicion.idDeRespuesta(try await pedir("POST", "events/manage/\(Self.enc(eventoId))/duplicate", cuerpo))
     }
 
+    // MARK: Varias fechas (ver `FechasDeEvento.swift`)
+
+    private static func rutaDeSerie(_ serieId: String) -> String { "events/schedule/series/\(enc(serieId))" }
+
+    func serie(_ serieId: String) async throws -> SerieDeFechas {
+        SerieDeFechas.desde(try await pedir("GET", Self.rutaDeSerie(serieId)))
+    }
+
+    /// Convierte un evento suelto en uno con varias fechas; si ya lo era, devuelve la misma serie.
+    func serieDesdeEvento(_ eventoId: String) async throws -> String {
+        FechasDeEvento.idDeSerie(try await pedir("POST", "events/schedule/series/from-event", ["eventId": eventoId]))
+    }
+
+    func agregarFechas(serieId: String, _ cuerpo: [String: Any]) async throws -> SerieDeFechas {
+        SerieDeFechas.deAgregadas(try await pedir("POST", "\(Self.rutaDeSerie(serieId))/dates", cuerpo))
+    }
+
+    func guardarFecha(serieId: String, eventoId: String, _ cuerpo: [String: Any]) async throws {
+        _ = try await pedir("PATCH", "\(Self.rutaDeSerie(serieId))/dates/\(Self.enc(eventoId))", cuerpo)
+    }
+
+    func separarFecha(serieId: String, eventoId: String) async throws {
+        _ = try await pedir("POST", "\(Self.rutaDeSerie(serieId))/dates/\(Self.enc(eventoId))/detach", [:])
+    }
+
+    func quitarFecha(serieId: String, eventoId: String) async throws {
+        _ = try await pedir("DELETE", "\(Self.rutaDeSerie(serieId))/dates/\(Self.enc(eventoId))")
+    }
+
+    /// Mueve una fecha con compras y avisa por correo a cada comprador; devuelve a cuántos.
+    func reprogramar(eventoId: String, _ cuerpo: [String: Any]) async throws -> Int {
+        FechasDeEvento.avisados(try await pedir("POST", "payments/events/\(Self.enc(eventoId))/reschedule", cuerpo))
+    }
+
     /// Calcula el impacto de cancelar (`dryRun`): no mueve dinero.
     func proyectarCancelacion(eventoId: String, motivo: String, imputable: Bool, justificacion: String) async throws -> AdminEvProyeccion {
         let json: [String: Any] = AdminEvEdicion.cuerpoDeCancelacion(

@@ -39,6 +39,7 @@ struct AdminEvGrupoEvento: View {
                 titulo: "Evento",
                 filas: [
                     fila("Editar evento", "ph_gear", "Datos, horarios, zonas, fases y artistas", hoja: nil),
+                    fila("Fechas", "ph_calendar_dots", "Agregar, mover o reprogramar", hoja: .fechas),
                     fila("Revisar y publicar", "ph_broadcast", "Lo que falta antes de que se venda", hoja: .publicar),
                     fila("Duplicar", "ph_copy", "Una copia en otra fecha", hoja: .duplicar),
                     fila(

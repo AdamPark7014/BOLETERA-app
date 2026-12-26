@@ -189,6 +189,8 @@ extension CapturasUITests {
             capturarSeccionDeEdicion(fila: seccion.fila, captura: seccion.captura)
         }
 
+        capturarFechasDelEvento()
+
         // 7919db37: editar un evento ya no debe cerrar la sesión. Se comprueba aquí, después de abrir las nueve secciones.
         if sesionVencidaEnPantalla() {
             omitir("editar-secciones: SESIÓN PERDIDA tras abrir las secciones de «Editar evento» (la app muestra «Tu sesión venció»)")
@@ -245,6 +247,41 @@ extension CapturasUITests {
         volverDePantallaCompleta()
         pausa(1)
         cerrarFichaDeEvento()
+    }
+
+    /// «Fechas» ocupa la pantalla (no es una hoja): la lista, una fecha y «Agregar fechas». Solo se mira, no se guarda nada.
+    func capturarFechasDelEvento() {
+        guard abrirFilaDeEventos("Fechas") else {
+            omitir("fechas: no se encontró la fila «Fechas»")
+            return
+        }
+        let agregar = app.buttons["fechas.agregar"].firstMatch
+        guard agregar.waitForExistence(timeout: 20) else {
+            omitir("fechas: no se abrió la pantalla de fechas")
+            volcar("sin-fechas")
+            return
+        }
+        pausa(1.5)
+        capturar("fechas")
+        let una = app.buttons["fechas.fecha"].firstMatch
+        if una.exists, una.tocable {
+            una.tap()
+            if hojaDeEventosAbierta() {
+                pausa(1)
+                capturar("fechas-una")
+            }
+            cerrarHojaDeEventos()
+        }
+        agregar.tap()
+        if hojaDeEventosAbierta() {
+            pausa(1)
+            capturar("fechas-agregar")
+        } else {
+            omitir("fechas-agregar: no se abrió la hoja")
+        }
+        cerrarHojaDeEventos()
+        app.buttons["Atrás"].firstMatch.tap()
+        pausa(1)
     }
 
     /// Abre una sección del centro de edición, la captura y la cierra sin guardar nada.

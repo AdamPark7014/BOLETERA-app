@@ -79,6 +79,33 @@ class AdminEventosApi(private val api: ApiClient) {
     /** Publica el evento. Si falta algo el servidor responde 400 y su cuerpo trae `blockers` (ver [bloqueosDeUnRechazo]). */
     suspend fun publicar(eventoId: String): EventoPublicado = parseEventoPublicado(api.post("events/${enc(eventoId)}/publish"))
 
+    // ── Varias fechas (ver FechasDeEvento.kt) ──
+
+    suspend fun serie(serieId: String): SerieDeFechas = parseSerieDeFechas(api.get("events/schedule/series/${enc(serieId)}"))
+
+    /** Convierte un evento suelto en uno con varias fechas; si ya lo era, devuelve la misma serie. */
+    suspend fun serieDesdeEvento(eventoId: String): String =
+        parseIdDeSerie(api.post("events/schedule/series/from-event", JSONObject().put("eventId", eventoId)))
+
+    suspend fun agregarFechas(serieId: String, cuerpo: JSONObject): SerieDeFechas =
+        parseFechasAgregadas(api.post("events/schedule/series/${enc(serieId)}/dates", cuerpo, tiempoLargo = true, reintentar503 = false, sinReintentoDeRed = true))
+
+    suspend fun guardarFecha(serieId: String, eventoId: String, cuerpo: JSONObject) {
+        api.patch("events/schedule/series/${enc(serieId)}/dates/${enc(eventoId)}", cuerpo)
+    }
+
+    suspend fun separarFecha(serieId: String, eventoId: String) {
+        api.post("events/schedule/series/${enc(serieId)}/dates/${enc(eventoId)}/detach", JSONObject())
+    }
+
+    suspend fun quitarFecha(serieId: String, eventoId: String) {
+        api.delete("events/schedule/series/${enc(serieId)}/dates/${enc(eventoId)}")
+    }
+
+    /** Mueve una fecha con compras y avisa por correo a cada comprador; devuelve a cuántos. No se reintenta: repetirlo avisa dos veces. */
+    suspend fun reprogramar(eventoId: String, cuerpo: JSONObject): Int =
+        parseAvisados(api.post("payments/events/${enc(eventoId)}/reschedule", cuerpo, reintentar503 = false, sinReintentoDeRed = true))
+
     // ── Duplicar y cancelar ──
 
     // Crear, duplicar, cancelar y crear fases/tipos NO se reintentan solos si se corta la conexión: el servidor pudo haberlos hecho y

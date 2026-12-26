@@ -440,7 +440,7 @@ private fun AdminRaiz(
                                     alSinSesion = alSinSesion,
                                     alCerrar = { editando = null; seccionDeEdicion = null; refrescarEventos() },
                                     alCambiar = refrescarEventos,
-                                    alAbrirCopia = { copia -> seccionDeEdicion = null; editando = copia },
+                                    alAbrirOtro = { otro, seccion -> seccionDeEdicion = seccion; editando = otro },
                                     onAbrirRecintos = if (puedeVerRecintos(rol)) ({ verRecintos = true }) else null,
                                     refrescoDeRecintos = vecesQueSeVolvioDeRecintos,
                                 )

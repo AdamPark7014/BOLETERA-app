@@ -143,6 +143,7 @@ internal fun v4ClaveDeModuloDeFila(titulo: String): String? {
         "editar evento" in t -> "eventos"
         "revisar y publicar" in t -> "ordenes"
         "duplicar" in t -> "calendario"
+        t == "fechas" -> "agregar_calendario"
         else -> null
     }
 }

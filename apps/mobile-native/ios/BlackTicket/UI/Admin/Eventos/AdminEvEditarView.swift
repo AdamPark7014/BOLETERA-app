@@ -74,6 +74,9 @@ private struct AdminEvEditarHojaActiva: View {
         switch hoja {
         case .datos:
             AdminEvDatosHoja(evento: ev, servicio: servicio, alGuardar: salidas.alGuardar)
+        case .fechas:
+            // No se presenta como hoja: el centro la muestra a pantalla completa.
+            EmptyView()
         case .horarios:
             AdminEvHorariosHoja(evento: ev, servicio: servicio, alGuardar: salidas.alGuardar)
         case .politicas:
@@ -124,6 +127,8 @@ private struct AdminEvEditarContenido: View {
     /// El evento que se ve: el que se abrió, o la copia si se duplicó.
     @State private var idActual: String
     @State private var hoja: AdminEvEditarHoja? = nil
+    /// «Fechas» ocupa la pantalla en lugar del centro.
+    @State private var verFechas = false
     @State private var aviso: String? = nil
     /// La hoja de `inicial` se abre una sola vez, cuando el evento ya llegó.
     @State private var inicialAbierta = false
@@ -144,15 +149,25 @@ private struct AdminEvEditarContenido: View {
     var body: some View {
         let c: V4Colores = piel.v4
         VStack(spacing: 0) {
-            V4AdminBarraEdicion(titulo: tituloDeLaPantalla, alAtras: { cerrar() })
-            pantalla
+            if verFechas, let ev = modelo.evento, let s = servicio {
+                AdminEvFechasView(
+                    evento: ev, servicio: s, alVolver: { verFechas = false }, alCambiar: { huboUnCambio() },
+                    alQuitarEsteEvento: {
+                        alCambiar()
+                        cerrar()
+                    },
+                    alEditarFecha: { (id: String, destino: AdminEvEditarHoja?) in abrirFecha(id, destino) })
+            } else {
+                V4AdminBarraEdicion(titulo: tituloDeLaPantalla, alAtras: { cerrar() })
+                pantalla
+            }
         }
         .background(c.bg.ignoresSafeArea())
         .task(id: idActual) {
             await recargar()
             if !inicialAbierta, let destino = inicial, modelo.evento != nil {
                 inicialAbierta = true
-                hoja = destino
+                abrir(destino)
             }
         }
         .sheet(item: $hoja) { (h: AdminEvEditarHoja) in
@@ -247,7 +262,7 @@ private struct AdminEvEditarContenido: View {
                 V4AdminNota(texto: "Este evento ya terminó: solo se puede consultar o duplicar.", tono: .info)
             }
         } else if ev.tieneCompras {
-            V4AdminNota(texto: "Ya tiene compras: el recinto y el día de inicio no se pueden cambiar.", tono: .aviso)
+            V4AdminNota(texto: "Ya tiene compras: el recinto no se puede cambiar, y el día se mueve desde Fechas.", tono: .aviso)
         } else if !ev.esBorrador {
             V4AdminNota(texto: "Este evento ya está publicado. Lo que cambies aquí lo ve la gente al momento.", tono: .info)
         }
@@ -296,7 +311,27 @@ private struct AdminEvEditarContenido: View {
 
     private func alTocar(_ destino: AdminEvEditarHoja, editable: Bool) -> (() -> Void)? {
         if !editable { return nil }
-        return { hoja = destino }
+        return { abrir(destino) }
+    }
+
+    private func abrir(_ destino: AdminEvEditarHoja) {
+        if destino == .fechas { verFechas = true } else { hoja = destino }
+    }
+
+    /// Otra fecha del mismo evento se edita en esta misma pantalla; con `destino`, directo en esa hoja.
+    private func abrirFecha(_ id: String, _ destino: AdminEvEditarHoja?) {
+        verFechas = false
+        aviso = nil
+        if id != idActual { idActual = id }
+        guard let destino else { return }
+        Task {
+            // Deja bajar la hoja de la fecha y espera a que llegue el evento que se va a editar.
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            for _ in 0..<60 where modelo.evento?.id != id {
+                try? await Task.sleep(nanoseconds: 200_000_000)
+            }
+            if modelo.evento?.id == id && idActual == id { hoja = destino }
+        }
     }
 
     private func filasDeEvento(_ ev: AdminEvEditable) -> [FilaDeEdicion] {
@@ -307,6 +342,11 @@ private struct AdminEvEditarContenido: View {
             FilaDeEdicion(
                 clave: "datos", glifo: "note-pencil", color: V4Modulos.azul, titulo: "Datos",
                 aviso: V4AdminEdicionLogica.aviso(para: .datos, en: lista), hoja: .datos, editable: ed))
+        if ed {
+            filas.append(
+                FilaDeEdicion(
+                    clave: "fechas", glifo: "calendar-star", color: V4Modulos.azul, titulo: "Fechas", hoja: .fechas, editable: ed))
+        }
         filas.append(
             FilaDeEdicion(
                 clave: "horarios", glifo: "clock", color: V4Modulos.azul, titulo: "Horarios",

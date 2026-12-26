@@ -1445,6 +1445,26 @@ def admin(p: Pantalla) -> None:
                 p.bajar(0.5)
                 p.captura("editar-evento-abajo", ["Duplicar evento", "Cancelar evento", "Canales de venta"], t=10)
                 p.al_inicio()
+                # Fechas del evento: la lista, una fecha y «Agregar fechas». Solo se mira.
+                p.volcar()
+                if p.tocar_si_hay("Fechas", exacto=True):
+                    p.captura("fechas", ["Agregar fechas"], t=25, extra_espera=1.5)
+                    if p.tocar_si_hay("Agregar fechas", exacto=True):
+                        p.captura("fechas-agregar", ["Otra fecha"], t=10, extra_espera=1)
+                        p.atras()
+                        time.sleep(1)
+                    p.volcar()
+                    una = p.buscar(re.compile(r"\d de \d|lugares$"), ymin=0.25, ymax=0.88)
+                    if una:
+                        p.tocar_nodo(una[-1])
+                        p.captura("fechas-una", ["Abren puertas", "Editar evento"], t=10, extra_espera=1)
+                        p.atras()
+                        time.sleep(1)
+                    p.atras()
+                    time.sleep(1)
+                    p.al_inicio()
+                else:
+                    p.omitir("fechas", "no vi la fila «Fechas»", p.pantallazo())
                 # Maqueta 52: la hoja de la lista de comprobación.
                 p.volcar()
                 if p.tocar_si_hay("Revisar y publicar") or p.tocar_si_hay("Ver la revisión"):

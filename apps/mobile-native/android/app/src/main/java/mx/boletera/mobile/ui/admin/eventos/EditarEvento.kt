@@ -15,10 +15,11 @@ import mx.boletera.mobile.data.ArregloDePublicacion
 import mx.boletera.mobile.ui.admin.EstadoCarga
 import mx.boletera.mobile.ui.admin.rememberCarga
 import mx.boletera.mobile.ui.v4.V4EditarEventoPantalla
+import mx.boletera.mobile.ui.v4.V4FechasPantalla
 import mx.boletera.mobile.ui.comun.AvisoBT
 
 /** Cada hoja que se puede abrir de un evento. El detalle abre esta pantalla directo en la que toca (publicar, duplicar, cancelar). */
-internal enum class SeccionDeEdicion { DATOS, HORARIOS, POLITICAS, ZONAS, FASES, TIPOS, ARTISTAS, CANALES, POSTER, PUBLICAR, DUPLICAR, CANCELAR }
+internal enum class SeccionDeEdicion { DATOS, FECHAS, HORARIOS, POLITICAS, ZONAS, FASES, TIPOS, ARTISTAS, CANALES, POSTER, PUBLICAR, DUPLICAR, CANCELAR }
 
 /**
  * Editar un evento por secciones, a pantalla completa. Arriba, quién es y en qué estado está; luego lo que falta para publicarlo;
@@ -33,7 +34,8 @@ internal fun EditarEventoPantalla(
     alSinSesion: () -> Unit,
     alCerrar: () -> Unit,
     alCambiar: () -> Unit,
-    alAbrirCopia: (String) -> Unit,
+    /** Abre otro evento aquí mismo (la copia recién hecha, otra fecha de la serie), directo en una sección si se pide. */
+    alAbrirOtro: (String, SeccionDeEdicion?) -> Unit,
     onAbrirRecintos: (() -> Unit)? = null,
     /** Sube cada vez que se vuelve de Recintos: se lee otra vez el evento, su revisión de publicación y la lista de recintos. */
     refrescoDeRecintos: Int = 0,
@@ -60,6 +62,21 @@ internal fun EditarEventoPantalla(
     val cerrarHoja = { hoja = null }
     val guardado = { hoja = null; refrescar() }
 
+    val ev = (evento.estado as? EstadoCarga.Listo)?.dato
+    // «Fechas» no es una hoja: ocupa toda la pantalla y «atrás» regresa a la edición.
+    if (ev != null && hoja == SeccionDeEdicion.FECHAS) {
+        V4FechasPantalla(
+            api = api,
+            ev = ev,
+            alSinSesion = alSinSesion,
+            onVolver = cerrarHoja,
+            alCambiar = refrescar,
+            alQuitarEsteEvento = alCerrar,
+            onEditarFecha = { id, seccion -> if (id == ev.id) hoja = seccion else alAbrirOtro(id, seccion) },
+        )
+        return
+    }
+
     // El diseño v4 (barra, tarjeta del evento, publicación y filas de colores) vive en `ui/v4/V4AdminEditar.kt`.
     V4EditarEventoPantalla(
         evento = evento,
@@ -69,7 +86,6 @@ internal fun EditarEventoPantalla(
         alCerrar = alCerrar,
     )
 
-    val ev = (evento.estado as? EstadoCarga.Listo)?.dato
     if (ev != null) {
         when (hoja) {
             SeccionDeEdicion.DATOS -> HojaDatosDelEvento(api, ev, recintos, onAbrirRecintos, alSinSesion, alGuardado = guardado, onCerrar = cerrarHoja)
@@ -99,9 +115,9 @@ internal fun EditarEventoPantalla(
                 },
                 onCerrar = cerrarHoja,
             )
-            SeccionDeEdicion.DUPLICAR -> HojaDuplicarEvento(api, ev, alSinSesion, alDuplicado = { nuevo -> hoja = null; alCambiar(); alAbrirCopia(nuevo) }, onCerrar = cerrarHoja)
+            SeccionDeEdicion.DUPLICAR -> HojaDuplicarEvento(api, ev, alSinSesion, alDuplicado = { nuevo -> hoja = null; alCambiar(); alAbrirOtro(nuevo, null) }, onCerrar = cerrarHoja)
             SeccionDeEdicion.CANCELAR -> HojaCancelarEvento(api, ev, alSinSesion, alCambiar = refrescar, onCerrar = cerrarHoja)
-            null -> Unit
+            SeccionDeEdicion.FECHAS, null -> Unit
         }
     }
     if (sinPantallaDeMapas) {

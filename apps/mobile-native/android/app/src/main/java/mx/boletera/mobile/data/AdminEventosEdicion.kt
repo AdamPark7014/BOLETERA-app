@@ -94,6 +94,8 @@ data class EventoEditable(
     val ordenes: Int,
     /** La zona del recinto (`venue.timezone`), para avisar si la hora del evento está en otra zona. Vacía si el API no la trae. */
     val zonaDelRecinto: String = "",
+    /** Las demás fechas del mismo evento cuelgan de esta serie; null = evento de una sola fecha. */
+    val serieId: String? = null,
 ) {
     /** Un evento cancelado o terminado ya no se edita. */
     val sePuedeEditar: Boolean get() = estado != "CANCELLED" && estado != "COMPLETED"
@@ -184,6 +186,7 @@ fun parseEventoEditable(raw: String): EventoEditable {
         canales = parseRepartoDeCanales(meta),
         ordenes = conteo?.entOrNull("orders") ?: 0,
         zonaDelRecinto = recinto?.txt("timezone").orEmpty(),
+        serieId = e.txt("seriesId").ifBlank { null },
     )
 }
 

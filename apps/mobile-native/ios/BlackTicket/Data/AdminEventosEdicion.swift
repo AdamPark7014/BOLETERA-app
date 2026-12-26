@@ -95,6 +95,8 @@ struct AdminEvEditable: Equatable {
     let ordenes: Int
     /// La zona del recinto (`venue.timezone`), para avisar si la hora del evento está en otra zona. Vacía si el API no la trae.
     var zonaDelRecinto: String = ""
+    /// Las demás fechas del mismo evento cuelgan de esta serie; `nil` = evento de una sola fecha.
+    var serieId: String? = nil
 
     /// «La hora está en zona de México y el recinto es de Cancún. Revísala.»; `nil` si las dos zonas dan la misma hora.
     var avisoDeZona: String? {
@@ -172,7 +174,8 @@ struct AdminEvEditable: Equatable {
             apartados: AdminEvJSON.entero(inv, "held") ?? 0,
             canales: AdminEvCanales.desdeMetadata(meta),
             ordenes: AdminEvJSON.entero(conteo, "orders") ?? 0,
-            zonaDelRecinto: AdminEvJSON.texto(recinto, "timezone"))
+            zonaDelRecinto: AdminEvJSON.texto(recinto, "timezone"),
+            serieId: AdminEvJSON.texto(e, "seriesId").isEmpty ? nil : AdminEvJSON.texto(e, "seriesId"))
     }
 }
 

@@ -40,6 +40,8 @@ final class AdminEvEditarAccion {
 /// Cada hoja que se abre desde el centro de edición. Un solo `enum` con `.sheet(item:)`: nunca dos hojas encimadas.
 enum AdminEvEditarHoja: String, Identifiable {
     case datos
+    /// Todas las fechas del evento: ocupa la pantalla, no es una hoja.
+    case fechas
     case horarios
     case politicas
     case zonas

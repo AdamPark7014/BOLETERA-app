@@ -626,6 +626,13 @@ struct V4AdminEventoDetalleView: View {
                         }
                         V4AdminFilete()
                         V4AdminFila(
+                            glifo: "calendar-star", color: V4Modulos.azul, titulo: "Fechas",
+                            detalle: "Agregar, mover o reprogramar"
+                        ) {
+                            edicion = AdminEvEdicionPedida(eventoId: ficha.id, inicial: .fechas)
+                        }
+                        V4AdminFilete()
+                        V4AdminFila(
                             glifo: "broadcast", color: V4Modulos.esmeralda, titulo: "Revisar y publicar",
                             detalle: "Lo que falta antes de que se venda"
                         ) {
