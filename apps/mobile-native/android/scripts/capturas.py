@@ -879,12 +879,16 @@ def exigir_en_pago(p: Pantalla, cuando: str, esperados: dict) -> None:
 
 def giro_en_pago(p: Pantalla) -> None:
     """Girar el teléfono en Pago no borra la forma de pago, los meses ni los datos escritos (vertical y acostado son dos pantallas)."""
-    pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
+    # «Mis compras» deja abierto el detalle de la compra, sin barra de abajo y con el mismo título del evento: primero se sale.
+    volver_al_inicio(p, "comprador")
+    if not pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30):
+        raise RuntimeError("no llegué a Inicio")
     n = p.buscar_bajando("Concierto de Prueba", ymin=0.12)
     if n is None:
         raise RuntimeError("no encontré «Concierto de Prueba» en Inicio")
     p.tocar_nodo(n)
-    p.esperar(["Elige tu zona"], t=40)
+    if p.esperar(["Elige tu zona"], t=40) is None:
+        raise RuntimeError("no se abrió la ficha de «Concierto de Prueba»")
     # VIP: un boleto pasa del mínimo para meses sin intereses.
     zona = p.buscar_bajando(re.compile(r"^VIP, ", re.I), campo="desc", ymax=0.8)
     if zona is None:
