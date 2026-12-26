@@ -15,7 +15,7 @@ import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.EstadoCompraAbono
 import mx.boletera.mobile.data.MembresiaApi
 import mx.boletera.mobile.data.MisMembresias
-import mx.boletera.mobile.data.PlanDeMembresia
+import mx.boletera.mobile.data.PlanEnVenta
 import mx.boletera.mobile.data.clasificarError
 import mx.boletera.mobile.data.combinarCompraAbono
 import mx.boletera.mobile.data.debeAbrirBanco
@@ -27,7 +27,7 @@ data class MembresiaUi(
     val cargando: Boolean = true,
     val error: ErrorEquipo? = null,
     /** null = todavía no se lee; vacía = no hay planes a la venta (o no se supo de qué organización). */
-    val planes: List<PlanDeMembresia>? = null,
+    val planes: List<PlanEnVenta>? = null,
     val mias: MisMembresias? = null,
     val metodos: List<String> = metodosDeAbono(null),
     val comprando: Boolean = false,
@@ -82,7 +82,7 @@ class MembresiaControl(
     }
 
     /** Crea la compra; si sale bien, `alCrear` lleva a la pantalla de pago. Un doble toque no la repite. */
-    fun comprar(plan: PlanDeMembresia, metodo: String, alCrear: (CompraAbono) -> Unit) {
+    fun comprar(plan: PlanEnVenta, metodo: String, alCrear: (CompraAbono) -> Unit) {
         if (_ui.value.comprando) return
         _ui.update { it.copy(comprando = true, errorCompra = null) }
         scope.launch {

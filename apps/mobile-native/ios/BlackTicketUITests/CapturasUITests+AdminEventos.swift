@@ -564,6 +564,35 @@ extension CapturasUITests {
         pausa(1)
     }
 
+    /// «Cajas» desde Más: las abiertas, un corte, las ventas sin red y las reglas. Solo se mira: no se atiende ni se guarda nada.
+    func capturarCajas() {
+        guard abrirModuloDeMas("Cajas") else {
+            omitir("cajas: Más no trae «Cajas»")
+            return
+        }
+        guard buscar([porEtiqueta("Cortes de caja"), porEtiqueta("Reglas del corte")], timeout: 30) != nil else {
+            omitir("cajas: no abrió la pantalla")
+            volcar("sin-cajas")
+            app.buttons["Atrás"].firstMatch.tap()
+            return
+        }
+        pausa(2)
+        capturar("cajas")
+        for (boton, nombre) in [("cajas.sinred", "cajas-sin-red"), ("cajas.corte", "cajas-corte"), ("cajas.reglas", "cajas-reglas")] {
+            let elemento = app.buttons[boton].firstMatch
+            guard elemento.exists else { continue }
+            tocarVisible(elemento)
+            if hojaDeEventosAbierta() {
+                pausa(2.5)
+                capturar(nombre)
+            }
+            cerrarHojaDeEventos()
+            pausa(1)
+        }
+        app.buttons["Atrás"].firstMatch.tap()
+        pausa(1)
+    }
+
     /// Más › «Comisiones e IVA»: simulador, un concepto y las tasas. Solo se mira. Termina en Más.
     func capturarCobros() {
         guard abrirModuloDeMas("Comisiones e IVA") else {

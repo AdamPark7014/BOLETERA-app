@@ -50,6 +50,8 @@ private let modulosPorPerfil: [String: Set<String>] = [
     "admin.reportes": ["ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "FINANCE", "MARKETING", "AUDITOR"],
     "admin.liquidaciones": ["ADMIN", "SUPER_ADMIN", "FINANCE", "AUDITOR"],
     "admin.conciliacion": ["ADMIN", "SUPER_ADMIN"],
+    "admin.comisiones": ["ADMIN", "SUPER_ADMIN", "FINANCE"],
+    "admin.facturacion": ["ADMIN", "SUPER_ADMIN", "FINANCE"],
     "admin.salas": ["ADMIN", "SUPER_ADMIN", "SUPPORT", "FINANCE", "VENUE_MANAGER"],
     "promotor.eventos": ["PROMOTER"],
     "promotor.salas": ["PROMOTER"],

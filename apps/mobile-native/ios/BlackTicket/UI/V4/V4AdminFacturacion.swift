@@ -26,6 +26,8 @@ private struct FacturacionLeida: Equatable {
 struct V4AdminFacturacionView: View {
     let servicio: FacturacionServicio
     let organizacionId: String?
+    /// Finanzas consulta: sin editar los datos ni timbrar.
+    var soloLectura = false
     let alAtras: () -> Void
 
     @Environment(\.piel) private var piel
@@ -47,7 +49,7 @@ struct V4AdminFacturacionView: View {
             VStack(spacing: 0) {
                 V4AdminBarraEdicion(titulo: "Facturación", alAtras: alAtras)
                     .overlay(alignment: .trailing) {
-                        if dosColumnas && leida?.perfil != nil {
+                        if dosColumnas && leida?.perfil != nil && !soloLectura {
                             V4Boton(titulo: "Facturar una orden", glifo: "plus", alto: 48, ancho: false) { abrir(.facturar) }
                                 .accessibilityIdentifier("facturacion.facturar")
                                 .padding(.trailing, V4Espacio.margen)
@@ -99,14 +101,19 @@ struct V4AdminFacturacionView: View {
                 if dosColumnas {
                     HStack(alignment: .top, spacing: V4Espacio.s6) {
                         comprobantes(leida.comprobantes)
-                        FiscalesTarjeta(
-                            perfil: leida.perfil, org: org, servicio: servicio, alTerminar: { (texto: String) in hecho(texto) })
-                            .id(version)
+                        if soloLectura {
+                            VStack { emisor(leida.perfil) }.frame(maxWidth: .infinity, alignment: .top)
+                        } else {
+                            FiscalesTarjeta(
+                                perfil: leida.perfil, org: org, servicio: servicio, alTerminar: { (texto: String) in hecho(texto) })
+                                .id(version)
+                        }
                     }
                 } else if leida.perfil == nil && leida.comprobantes.isEmpty {
                     V4AdminMensaje(
-                        glifo: "receipt", titulo: "Faltan tus datos fiscales", detalle: "Con ellos se emiten las facturas de tus boletos.",
-                        tono: .neutro, accionTitulo: "Agregar datos fiscales", accion: { abrir(.datos) })
+                        glifo: "receipt", titulo: "Faltan tus datos fiscales",
+                        detalle: soloLectura ? "Los captura un administrador." : "Con ellos se emiten las facturas de tus boletos.",
+                        tono: .neutro, accionTitulo: soloLectura ? nil : "Agregar datos fiscales", accion: soloLectura ? nil : { abrir(.datos) })
                 } else {
                     emisor(leida.perfil)
                     comprobantes(leida.comprobantes).padding(.top, V4Espacio.s3)
@@ -121,7 +128,7 @@ struct V4AdminFacturacionView: View {
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await cargar() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !dosColumnas && leida.perfil != nil {
+            if !dosColumnas && leida.perfil != nil && !soloLectura {
                 AdminEvPieFijo {
                     V4Boton(titulo: "Facturar una orden", glifo: "plus") { abrir(.facturar) }
                         .frame(maxWidth: Adaptable.anchoPanel)
@@ -149,10 +156,12 @@ struct V4AdminFacturacionView: View {
                 .accessibilityElement(children: .combine)
             }
         }
-        V4Boton(titulo: perfil == nil ? "Agregar datos fiscales" : "Editar datos fiscales", glifo: "pencil-simple", estilo: .secundario) {
-            abrir(.datos)
+        if !soloLectura {
+            V4Boton(titulo: perfil == nil ? "Agregar datos fiscales" : "Editar datos fiscales", glifo: "pencil-simple", estilo: .secundario) {
+                abrir(.datos)
+            }
+            .accessibilityIdentifier("facturacion.datos")
         }
-        .accessibilityIdentifier("facturacion.datos")
     }
 
     private func comprobantes(_ lista: [Comprobante]) -> some View {

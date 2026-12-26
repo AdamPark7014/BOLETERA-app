@@ -133,6 +133,8 @@ class CobrosTest {
     fun `quien ve y quien cambia`() {
         assertTrue(puedeVerCobros("admin"))
         assertFalse(puedeVerCobros("PROMOTER"))
+        assertTrue(puedeVerCobros("FINANCE"))
+        assertFalse(puedeCambiarCobros("FINANCE"))
         assertFalse(puedeCambiarComisiones("ADMIN"))
         assertTrue(puedeCambiarComisiones("SUPER_ADMIN"))
         assertEquals("12.5", soloNumero("12,5"))

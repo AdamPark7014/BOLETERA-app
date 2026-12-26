@@ -48,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import mx.boletera.mobile.data.ErrorEquipo
 import mx.boletera.mobile.data.MembresiaPendiente
 import mx.boletera.mobile.data.MisMembresias
-import mx.boletera.mobile.data.PlanDeMembresia
+import mx.boletera.mobile.data.PlanEnVenta
 import mx.boletera.mobile.data.SituacionDePlan
 import mx.boletera.mobile.data.detalleDeBeneficio
 import mx.boletera.mobile.data.etiquetaMetodoAbono
@@ -76,7 +76,7 @@ fun V4MembresiaScreen(
     onVolver: () -> Unit,
     onReintentar: () -> Unit,
     onElegir: () -> Unit,
-    onPagar: (plan: PlanDeMembresia, metodo: String) -> Unit,
+    onPagar: (plan: PlanEnVenta, metodo: String) -> Unit,
     /** Retoma un pago que se quedó a medias. */
     onTerminarPago: (publicId: String) -> Unit,
 ) {
@@ -88,7 +88,7 @@ fun V4MembresiaScreen(
     val plan = planElegido(planes, elegidoId, ui.mias)
     val pagable = plan != null && sePuedePagar(situacionDePlan(plan, ui.mias))
     val metodoEfectivo = if (metodo in ui.metodos) metodo else ui.metodos.first()
-    val elegir: (PlanDeMembresia) -> Unit = { elegidoId = it.id; onElegir() }
+    val elegir: (PlanEnVenta) -> Unit = { elegidoId = it.id; onElegir() }
     val pagar: () -> Unit = { if (plan != null) onPagar(plan, metodoEfectivo) }
 
     V4Tema(columna = false) {
@@ -208,7 +208,7 @@ private fun V4SinPlanes(ui: MembresiaUi, onReintentar: () -> Unit) {
 
 /** La tarjeta de la membresía: siempre negra, también en claro. */
 @Composable
-private fun V4TarjetaNegra(plan: PlanDeMembresia, alto: Dp) {
+private fun V4TarjetaNegra(plan: PlanEnVenta, alto: Dp) {
     val forma = RoundedCornerShape(V4Dim.RXl)
     Column(
         Modifier
@@ -245,7 +245,7 @@ private fun V4PagosAMedias(mias: MisMembresias?, onTerminar: (String) -> Unit) {
 }
 
 @Composable
-private fun V4Planes(planes: List<PlanDeMembresia>, elegido: PlanDeMembresia, mias: MisMembresias?, onElegir: (PlanDeMembresia) -> Unit) {
+private fun V4Planes(planes: List<PlanEnVenta>, elegido: PlanEnVenta, mias: MisMembresias?, onElegir: (PlanEnVenta) -> Unit) {
     V4TituloDeMembresia("Planes")
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         planes.forEach { p -> V4FilaDePlan(p, p.id == elegido.id, mias) { onElegir(p) } }
@@ -253,7 +253,7 @@ private fun V4Planes(planes: List<PlanDeMembresia>, elegido: PlanDeMembresia, mi
 }
 
 @Composable
-private fun V4FilaDePlan(plan: PlanDeMembresia, elegido: Boolean, mias: MisMembresias?, onElegir: () -> Unit) {
+private fun V4FilaDePlan(plan: PlanEnVenta, elegido: Boolean, mias: MisMembresias?, onElegir: () -> Unit) {
     val c = LocalV4.current
     val forma = RoundedCornerShape(V4Dim.RLg)
     V4Tarjeta(if (elegido) Modifier.border(2.dp, c.tx, forma) else Modifier, radio = V4Dim.RLg) {
@@ -274,7 +274,7 @@ private fun V4FilaDePlan(plan: PlanDeMembresia, elegido: Boolean, mias: MisMembr
 }
 
 @Composable
-private fun V4PrecioOEstado(plan: PlanDeMembresia, mias: MisMembresias?) {
+private fun V4PrecioOEstado(plan: PlanEnVenta, mias: MisMembresias?) {
     when (situacionDePlan(plan, mias)) {
         SituacionDePlan.SinCupo -> V4Insignia("Sin cupo", V4Tono.Neutro)
         SituacionDePlan.Vigente -> V4Insignia("Vigente", V4Tono.Ok)
@@ -295,7 +295,7 @@ private fun V4MarcaDeElegido(elegido: Boolean) {
 }
 
 @Composable
-private fun V4LoQueTrae(plan: PlanDeMembresia) {
+private fun V4LoQueTrae(plan: PlanEnVenta) {
     if (plan.beneficios.isEmpty()) return
     val c = LocalV4.current
     V4TituloDeMembresia("Lo que trae")
@@ -319,7 +319,7 @@ private fun V4LoQueTrae(plan: PlanDeMembresia) {
 
 /** Qué se va a pagar, arriba del método (teléfono). */
 @Composable
-private fun V4ResumenDePlan(plan: PlanDeMembresia, mias: MisMembresias?) {
+private fun V4ResumenDePlan(plan: PlanEnVenta, mias: MisMembresias?) {
     val c = LocalV4.current
     V4Tarjeta(radio = V4Dim.RLg, relleno = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {

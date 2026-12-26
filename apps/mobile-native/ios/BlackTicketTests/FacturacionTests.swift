@@ -29,6 +29,8 @@ final class FacturacionTests: XCTestCase {
     func testSoloEntraQuienElApiDejaFacturar() {
         XCTAssertTrue(Facturacion.puedeVer("ADMIN"))
         XCTAssertTrue(Facturacion.puedeVer("PROMOTER"))
+        XCTAssertTrue(Facturacion.puedeVer("FINANCE"))
+        XCTAssertFalse(Facturacion.puedeFacturar("FINANCE"))
         XCTAssertFalse(Facturacion.puedeVer("TAQUILLA"))
         XCTAssertFalse(Facturacion.puedeVer(nil))
     }

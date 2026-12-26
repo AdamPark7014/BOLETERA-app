@@ -30,6 +30,8 @@ private val MODULOS_POR_PERFIL: Map<String, Set<String>> = mapOf(
     "admin.reportes" to setOf("ADMIN", "SUPER_ADMIN", "VENUE_MANAGER", "FINANCE", "MARKETING", "AUDITOR"),
     "admin.liquidaciones" to setOf("ADMIN", "SUPER_ADMIN", "FINANCE", "AUDITOR"),
     "admin.conciliacion" to setOf("ADMIN", "SUPER_ADMIN"),
+    "admin.comisiones" to setOf("ADMIN", "SUPER_ADMIN", "FINANCE"),
+    "admin.facturacion" to setOf("ADMIN", "SUPER_ADMIN", "FINANCE"),
     "admin.salas" to setOf("ADMIN", "SUPER_ADMIN", "SUPPORT", "FINANCE", "VENUE_MANAGER"),
     "promotor.eventos" to setOf("PROMOTER"),
     "promotor.salas" to setOf("PROMOTER"),

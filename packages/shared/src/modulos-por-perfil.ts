@@ -24,6 +24,9 @@ export const MODULOS_POR_PERFIL = {
   'admin.reportes': [...ADMINISTRA, 'VENUE_MANAGER', 'FINANCE', 'MARKETING', 'AUDITOR'],
   'admin.liquidaciones': [...ADMINISTRA, 'FINANCE', 'AUDITOR'],
   'admin.conciliacion': [...ADMINISTRA],
+  // Finanzas consulta comisiones, IVA y facturación; no las cambia ni timbra. El promotor factura desde su propio modo.
+  'admin.comisiones': [...ADMINISTRA, 'FINANCE'],
+  'admin.facturacion': [...ADMINISTRA, 'FINANCE'],
   'admin.salas': [...ADMINISTRA, 'SUPPORT', 'FINANCE', 'VENUE_MANAGER'],
   'promotor.eventos': ['PROMOTER'],
   'promotor.salas': ['PROMOTER'],

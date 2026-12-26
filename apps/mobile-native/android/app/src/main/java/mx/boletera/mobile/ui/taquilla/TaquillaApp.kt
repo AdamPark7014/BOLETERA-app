@@ -36,14 +36,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.Fuentes
 import mx.boletera.mobile.ui.LocalPiel
+import mx.boletera.mobile.ui.GrupoPerfil
 import mx.boletera.mobile.ui.PerfilEquipoScreen
 import mx.boletera.mobile.ui.anotaToques
 import mx.boletera.mobile.ui.colorDePerfil
 import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
+import mx.boletera.mobile.ui.comun.DatosFila
+import mx.boletera.mobile.ui.comun.Ph
 import mx.boletera.mobile.ui.comun.sinConectores
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4BarraInferior
+import mx.boletera.mobile.ui.v4.V4CajasPantalla
 import mx.boletera.mobile.ui.v4.V4EquipoTema
 import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4GlEquipo
@@ -146,6 +150,8 @@ private fun TaquillaContenido(
     val disp = rememberDisposicion()
     // Con turno, Perfil es una pestaña más. Sin turno no hay barra (solo se puede abrir el turno): el avatar de la cabecera lleva a Perfil.
     var perfilSinTurno by rememberSaveable { mutableStateOf(false) }
+    // «Cajas» (supervisión): encima de todo, desde el Perfil.
+    var verCajas by rememberSaveable { mutableStateOf(false) }
     var pestanaNombre by rememberSaveable { mutableStateOf(PestanaTaquilla.VENDER.name) }
     val puedeEntregar = "taquilla.entregar" in modulosDe(session.userRole())
     val pestana = PestanaTaquilla.valueOf(pestanaNombre).takeIf { it != PestanaTaquilla.ENTREGAR || puedeEntregar } ?: PestanaTaquilla.VENDER
@@ -274,6 +280,9 @@ private fun TaquillaContenido(
                             onSalir = onSalir,
                             // La cabecera ya dice «Perfil» en grande: no se repite el título.
                             conTitulo = false,
+                            gruposExtra = if (!puedeVerCajas(rol)) emptyList() else listOf(
+                                GrupoPerfil("Taquilla", listOf(DatosFila("Cajas", Ph.CashRegister, "Cajas abiertas, cortes y reglas", onClick = { verCajas = true }))),
+                            ),
                             extra = { ExtraDePerfilEquipo("Tu turno", cifrasDelTurno(vm)) },
                         )
                         vm.cierreMostrado != null -> TurnoCerradoScreen(vm)
@@ -321,6 +330,9 @@ private fun TaquillaContenido(
                 }
             }
         }
+        }
+        if (verCajas && verPerfil && puedeVerCajas(session.userRole())) {
+            V4CajasPantalla(remember(api) { CajasApi(api) }, session.userRole(), session.organizationId(), { vm.sesionVencida = true }, onCerrar = { verCajas = false })
         }
         // Cobrar es una página completa encima de Vender (con la cabecera y la barra cubiertas).
         if (vm.hojaCobro && hayTurno) {

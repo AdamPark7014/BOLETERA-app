@@ -13,8 +13,11 @@ import org.json.JSONObject
  *  - GET/PATCH organization/:id                      comisión de la organización y de la reventa (las tasas, solo la plataforma)
  */
 
-/** Los conceptos de cobro los lee quien administra. */
-fun puedeVerCobros(rol: String?): Boolean = rol?.trim()?.uppercase() in setOf("ADMIN", "SUPER_ADMIN")
+/** Administración cambia los cobros. Finanzas solo los consulta. */
+fun puedeCambiarCobros(rol: String?): Boolean = rol?.trim()?.uppercase() in setOf("ADMIN", "SUPER_ADMIN")
+
+/** Quien los cambia siempre los ve, aunque un servidor anterior no mande el módulo. */
+fun puedeVerCobros(rol: String?): Boolean = puedeCambiarCobros(rol) || "admin.comisiones" in modulosDe(rol)
 
 /** Los porcentajes de comisión los fija la plataforma: al resto el API le contesta 403. */
 fun puedeCambiarComisiones(rol: String?): Boolean = rol?.trim()?.uppercase() == "SUPER_ADMIN"

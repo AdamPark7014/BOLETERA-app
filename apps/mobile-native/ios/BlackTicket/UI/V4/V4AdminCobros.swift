@@ -33,6 +33,8 @@ struct V4AdminCobrosView: View {
     /// Cada guardado vuelve a pedir la simulación con las reglas nuevas.
     @State private var version = 0
 
+    /// Finanzas consulta: ni conceptos ni tasas se abren.
+    private var cambia: Bool { Cobros.puedeCambiar(rol) }
     private var cambiaComisiones: Bool { Cobros.puedeCambiarComisiones(rol) }
 
     var body: some View {
@@ -129,7 +131,7 @@ struct V4AdminCobrosView: View {
         return CobrosFila(
             titulo: c.nombre, detalle: detalle, valor: c.soloPorEvento ? "Por evento" : Cobros.valor(c.vigente),
             apagado: c.soloPorEvento || (c.vigente?.sinCargo ?? true),
-            accion: c.soloPorEvento ? nil : {
+            accion: c.soloPorEvento || !cambia ? nil : {
                 aviso = nil
                 hoja = .concepto(c)
             })
@@ -154,12 +156,14 @@ struct V4AdminCobrosView: View {
                     CobrosFila(titulo: "Comisión de reventa", valor: Cobros.porcentaje(reventa))
                 }
             }
-            V4Boton(titulo: "Cambiar tasas", estilo: .secundario) {
-                aviso = nil
-                hoja = .tasas
+            if cambia {
+                V4Boton(titulo: "Cambiar tasas", estilo: .secundario) {
+                    aviso = nil
+                    hoja = .tasas
+                }
+                .accessibilityIdentifier("cobros.tasas")
             }
-            .accessibilityIdentifier("cobros.tasas")
-            if !cambiaComisiones && t.comision != nil {
+            if cambia && !cambiaComisiones && t.comision != nil {
                 Text("Las comisiones las fija Black Ticket.")
                     .font(V4Rol.meta.font)
                     .foregroundStyle(piel.v4.tx3)

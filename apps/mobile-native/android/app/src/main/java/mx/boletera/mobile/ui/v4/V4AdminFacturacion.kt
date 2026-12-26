@@ -93,6 +93,8 @@ internal fun V4FacturacionPantalla(
     organizacionId: String?,
     alSinSesion: () -> Unit,
     onCerrar: () -> Unit,
+    /** Finanzas consulta: sin editar los datos ni timbrar. */
+    soloLectura: Boolean = false,
 ) {
     val alcance = rememberCoroutineScope()
     val org = organizacionId.orEmpty()
@@ -125,7 +127,7 @@ internal fun V4FacturacionPantalla(
         val c = LocalV4.current
         BoxWithConstraints(Modifier.fillMaxSize().background(c.bg).pointerInput(Unit) {}.barrasYTeclado()) {
             val dosColumnas = maxWidth >= 840.dp && LocalDensity.current.fontScale < 1.6f
-            val puedeFacturar = dato?.perfil != null
+            val puedeFacturar = dato?.perfil != null && !soloLectura
             Column(Modifier.fillMaxSize()) {
                 V4BarraAdmin("Facturación", onAtras = onCerrar) {
                     if (dosColumnas && puedeFacturar) V4Boton("Facturar una orden", { aviso = null; factura = true }, icono = V4Gl.Plus, anchoCompleto = false, alto = 48.dp)
@@ -159,16 +161,17 @@ internal fun V4FacturacionPantalla(
                                 val lista: @Composable (Modifier) -> Unit = { m -> Comprobantes(e.dato.comprobantes, m) { abierto = it } }
                                 when {
                                     e.dato.perfil == null && e.dato.comprobantes.isEmpty() && !dosColumnas -> V4Estado(
-                                        glifo = V4Gl.Receipt, titulo = "Faltan tus datos fiscales", detalle = "Con ellos se emiten las facturas de tus boletos.",
-                                        modifier = ancho, boton = "Agregar datos fiscales", onBoton = { editaDatos = true }, modulo = "ordenes",
+                                        glifo = V4Gl.Receipt, titulo = "Faltan tus datos fiscales", detalle = if (soloLectura) "Los captura un administrador." else "Con ellos se emiten las facturas de tus boletos.",
+                                        modifier = ancho, boton = if (soloLectura) null else "Agregar datos fiscales", onBoton = { editaDatos = true }, modulo = "ordenes",
                                     )
                                     dosColumnas -> Row(ancho, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                                         lista(Modifier.weight(1.15f))
-                                        DatosEnTarjeta(api, org, e.dato.perfil, version, alSinSesion, hecho, Modifier.weight(1f))
+                                        if (!soloLectura) DatosEnTarjeta(api, org, e.dato.perfil, version, alSinSesion, hecho, Modifier.weight(1f))
+                                        else if (e.dato.perfil != null) Emisor(e.dato.perfil, Modifier.weight(1f))
                                     }
                                     else -> {
                                         Emisor(e.dato.perfil, ancho)
-                                        V4Boton(
+                                        if (!soloLectura) V4Boton(
                                             if (e.dato.perfil == null) "Agregar datos fiscales" else "Editar datos fiscales", { aviso = null; editaDatos = true },
                                             ancho, estilo = V4EstiloBoton.Secundario, icono = V4Gl.Pencil,
                                         )

@@ -72,6 +72,7 @@ import mx.boletera.mobile.data.excepcionesDe
 import mx.boletera.mobile.data.faltasDeCobro
 import mx.boletera.mobile.data.faltasDeTasas
 import mx.boletera.mobile.data.porcentajeDeTasa
+import mx.boletera.mobile.data.puedeCambiarCobros
 import mx.boletera.mobile.data.puedeCambiarComisiones
 import mx.boletera.mobile.data.quienPaga
 import mx.boletera.mobile.data.reglaQueSeCambia
@@ -166,8 +167,9 @@ internal fun V4CobrosPantalla(
                                 val simulador: @Composable (Modifier) -> Unit = { m -> Simulador(api, version, m) }
                                 val listas: @Composable (Modifier) -> Unit = { m ->
                                     Column(m, verticalArrangement = Arrangement.spacedBy(28.dp)) {
-                                        Conceptos(e.dato.conceptos) { concepto -> aviso = null; abierto = concepto }
-                                        Tasas(e.dato.tasas, puedeCambiarComisiones(rol)) { aviso = null; editaTasas = true }
+                                        val cambia = puedeCambiarCobros(rol)
+                                        Conceptos(e.dato.conceptos, if (!cambia) null else ({ concepto -> aviso = null; abierto = concepto }))
+                                        Tasas(e.dato.tasas, puedeCambiarComisiones(rol), if (!cambia) null else ({ aviso = null; editaTasas = true }))
                                     }
                                 }
                                 if (dosColumnas) {
@@ -260,7 +262,7 @@ private fun Renglon(nombre: String, valor: String) {
 // ───────────────────────── Conceptos ─────────────────────────
 
 @Composable
-private fun Conceptos(leidos: ConceptosLeidos, onAbrir: (ConceptoDeCobro) -> Unit) {
+private fun Conceptos(leidos: ConceptosLeidos, onAbrir: ((ConceptoDeCobro) -> Unit)?) {
     val porClave = leidos.conceptos.associateBy { it.clave }
     GRUPOS_DE_COBROS.forEach { grupo ->
         val filas = grupo.claves.mapNotNull { porClave[it] }
@@ -275,7 +277,7 @@ private fun Conceptos(leidos: ConceptosLeidos, onAbrir: (ConceptoDeCobro) -> Uni
                             valor = if (concepto.soloPorEvento) "Por evento" else valorDeRegla(concepto.vigente),
                             apagado = concepto.soloPorEvento || concepto.vigente?.sinCargo != false,
                             conLinea = i > 0,
-                            onClick = if (concepto.soloPorEvento) null else ({ onAbrir(concepto) }),
+                            onClick = if (concepto.soloPorEvento || onAbrir == null) null else ({ onAbrir(concepto) }),
                         )
                     }
                 }
@@ -316,7 +318,7 @@ private fun FilaDeValor(titulo: String, detalle: String?, valor: String, apagado
 // ───────────────────────── Tasas ─────────────────────────
 
 @Composable
-private fun Tasas(t: TasasLeidas, cambiaComisiones: Boolean, onEditar: () -> Unit) {
+private fun Tasas(t: TasasLeidas, cambiaComisiones: Boolean, onEditar: (() -> Unit)?) {
     val c = LocalV4.current
     Column(verticalArrangement = Arrangement.spacedBy(V4Dim.TituloAContenido)) {
         V4SeccionConCuenta("Tasas", null)
@@ -326,8 +328,8 @@ private fun Tasas(t: TasasLeidas, cambiaComisiones: Boolean, onEditar: () -> Uni
             t.permiteReventa?.let { FilaDeValor("Reventa", null, if (it) "Permitida" else "Apagada", !it, conLinea = true, onClick = null) }
             t.comisionDeReventa?.let { FilaDeValor("Comisión de reventa", null, porcentajeDeTasa(it), false, conLinea = true, onClick = null) }
         }
-        V4Boton("Cambiar tasas", onEditar, Modifier.padding(top = 4.dp), estilo = V4EstiloBoton.Secundario)
-        if (!cambiaComisiones && t.comision != null) {
+        if (onEditar != null) V4Boton("Cambiar tasas", onEditar, Modifier.padding(top = 4.dp), estilo = V4EstiloBoton.Secundario)
+        if (onEditar != null && !cambiaComisiones && t.comision != null) {
             Text("Las comisiones las fija Black Ticket.", color = c.tx3, style = V4Letra.Meta, overflow = TextOverflow.Ellipsis)
         }
     }

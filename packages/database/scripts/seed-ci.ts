@@ -1308,6 +1308,101 @@ async function main() {
     },
   });
 
+  // Cajas («Cajas» de Más): dos turnos abiertos, dos cortes ya cerrados y dos ventas sin red por revisar. Van con cajeros y mostradores
+  // propios para no estorbar al turno que abre la cuenta `taquilla` en su recorrido.
+  const cajas: Array<[terminal: string, rol: string, nombre: string, apellido: string, horas: number, fondo: number]> = [
+    ['Taquilla norte', 'caja.norte', 'Luis', 'Cervantes', 6.5, 1500],
+    ['Taquilla sur', 'caja.sur', 'Mariana', 'Ortega', 3, 1000],
+  ];
+  for (const [n, [terminal, rol, nombre, apellido, horas, fondo]] of cajas.entries()) {
+    const quien = await cuenta(rol, nombre, apellido, UserRole.TAQUILLA);
+    const mostrador = await prisma.posTerminal.create({
+      data: { organizationId: org.id, name: terminal, locationName: terminal, status: 'READY' },
+    });
+    await prisma.posCashierSession.create({
+      data: {
+        terminalId: mostrador.id,
+        cashierId: quien.id,
+        status: 'ACTIVE',
+        startedAt: enHoras(-horas),
+        metadata: { openingCash: fondo, transactionCount: 0 },
+      },
+    });
+    await vender({
+      publicId: `CI-CAJA-${n + 1}`,
+      organizationId: org.id,
+      eventId: indie.evento.id,
+      ofertaId: indie.ofertas.general.id,
+      precio: 450,
+      cantidad: n + 1,
+      userId: quien.id,
+      nombre: 'Venta en taquilla',
+      correo: `mostrador@${DOMINIO}`,
+      canal: SalesChannel.TAQUILLA,
+      hace: 0,
+      cobro: PaymentMethod.CASH,
+    });
+    await prisma.order.update({
+      where: { publicId: `CI-CAJA-${n + 1}` },
+      data: { cashierId: quien.id, createdAt: enHoras(-1), completedAt: enHoras(-1) },
+    });
+    // El corte del día anterior: el del norte cuadró y al del sur le faltaron 50 pesos.
+    const cerrada = await prisma.posCashierSession.create({
+      data: {
+        terminalId: mostrador.id,
+        cashierId: quien.id,
+        status: 'CLOSED',
+        startedAt: enHoras(-32),
+        endedAt: enHoras(-24 + n),
+        metadata: {
+          openingCash: fondo,
+          totalTransactions: 12,
+          totalRevenue: 7650,
+          byMethod: { CASH: 3150, CARD: 4500 },
+          cashSales: 3150,
+          cardSales: 4500,
+          compCount: 0,
+          dropsTotal: 2000,
+          expectedCash: fondo + 1150,
+          closingCashCounted: fondo + 1150 - n * 50,
+          variance: n === 0 ? 0 : -50,
+        },
+      },
+    });
+    if (n === 0) {
+      await prisma.auditEvent.create({
+        data: {
+          organizationId: org.id,
+          userId: quien.id,
+          action: 'POS_SHIFT_CLOSED_WITH_PENDING',
+          entityType: 'PosCashierSession',
+          entityId: cerrada.id,
+          metadata: {
+            caja: terminal,
+            motivo: 'Se fue el internet al cerrar',
+            ventas: [
+              {
+                clientSaleId: 'ci-sin-red-1',
+                total: 900,
+                forma: 'CASH',
+                creada: enHoras(-25).toISOString(),
+                detalle: '2 boletos, General',
+                razon: 'Los lugares ya estaban vendidos',
+              },
+              {
+                clientSaleId: 'ci-sin-red-2',
+                total: 450,
+                forma: 'CARD',
+                creada: enHoras(-25).toISOString(),
+                detalle: '1 boleto, General',
+              },
+            ],
+          },
+        },
+      });
+    }
+  }
+
   const eventos = await prisma.event.count();
   const ordenes = await prisma.order.count();
   const boletos = await prisma.ticket.count({ where: { status: TicketStatus.SOLD } });

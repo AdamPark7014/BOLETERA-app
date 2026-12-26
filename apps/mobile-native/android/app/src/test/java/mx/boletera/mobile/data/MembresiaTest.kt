@@ -8,7 +8,7 @@ import org.junit.Test
 
 /** Los planes de membresía, qué puede hacer la cuenta con cada uno y los textos del pago. */
 class MembresiaTest {
-    private val planes = parsePlanesDeMembresia(
+    private val planes = parsePlanesEnVenta(
         """{"organization":{"name":"Black"},"plans":[
         {"id":"a","name":"Black","price":"1499.00","currency":"MXN","billingPeriod":"ANNUAL","soldOut":false,"benefits":[
           {"id":"b1","name":"Preventa","type":"PRESALE","description":"24 horas antes","redemptionLimit":null},

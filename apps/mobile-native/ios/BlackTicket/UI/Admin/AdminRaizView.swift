@@ -42,6 +42,7 @@ struct AdminRaizView: View {
     @State private var calendarioAbierto = false
     @State private var cobrosAbiertos = false
     @State private var facturacionAbierta = false
+    @State private var cajasAbiertas = false
     /// «Tu cuenta y ajustes», dentro de Más.
     @State private var cuentaAbierta = false
     @State private var decisiones = AdminDecisionesModelo()
@@ -133,9 +134,16 @@ struct AdminRaizView: View {
         .fullScreenCover(isPresented: $calendarioAbierto) {
             AdminNegocioRaiz(destino: .calendario, alAtras: { calendarioAbierto = false })
         }
+        .fullScreenCover(isPresented: $cajasAbiertas) {
+            V4AdminCajasView(
+                servicio: CajasServicio.de(sesion.api), rol: rol, organizacionId: sesion.usuario?.organizationId,
+                alAtras: { cajasAbiertas = false })
+                .pielV2()
+        }
         .fullScreenCover(isPresented: $facturacionAbierta) {
             V4AdminFacturacionView(
                 servicio: FacturacionServicio.de(sesion.api), organizacionId: sesion.usuario?.organizationId,
+                soloLectura: !Facturacion.puedeFacturar(rol),
                 alAtras: { facturacionAbierta = false })
                 .pielV2()
         }
@@ -230,6 +238,9 @@ struct AdminRaizView: View {
         }
         if AdminOperacionPermisos.puedeVerPagos(rol) {
             lista.append(ModuloDeMas(icono: "transferencias", nombre: "Pagos") { pagosAbiertos = true })
+        }
+        if Cajas.puedeVer(rol) {
+            lista.append(ModuloDeMas(icono: "taquilla", nombre: "Cajas") { cajasAbiertas = true })
         }
         if Cobros.puedeVer(rol) {
             lista.append(ModuloDeMas(icono: "cupones", nombre: "Comisiones e IVA") { cobrosAbiertos = true })

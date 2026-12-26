@@ -723,6 +723,7 @@ final class CapturasUITests: XCTestCase {
         _ = irAMas()
         capturarCobros()
         capturarFacturacion()
+        capturarCajas()
         capturarRecintosDelPerfil()
         // «Equipo» (Más): solo se mira; ninguna fila ni «Agregar a alguien» se toca.
         capturarEquipoDelPerfil()

@@ -13,8 +13,10 @@ import java.net.URLEncoder
  *  - POST billing/:org/cfdi/stamp           timbra una orden pagada; si ya tenía factura, contesta la misma
  */
 
-/** Los mismos roles que `billing.controller.ts` deja escribir. */
-fun puedeVerFacturacion(rol: String?): Boolean = rol?.trim()?.uppercase() in setOf("PROMOTER", "ADMIN", "SUPER_ADMIN")
+/** Los mismos roles que `billing.controller.ts` deja escribir y timbrar. Finanzas solo consulta. */
+fun puedeFacturar(rol: String?): Boolean = rol?.trim()?.uppercase() in setOf("PROMOTER", "ADMIN", "SUPER_ADMIN")
+
+fun puedeVerFacturacion(rol: String?): Boolean = puedeFacturar(rol) || "admin.facturacion" in modulosDe(rol)
 
 /** El API entrega cuando mucho estos comprobantes, del más nuevo al más viejo. */
 const val TOPE_DE_COMPROBANTES = 100

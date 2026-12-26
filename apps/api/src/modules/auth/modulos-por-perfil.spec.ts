@@ -6,10 +6,12 @@ import { MODULOS_POR_PERFIL, modulosDe, type ModuloDeTrabajo } from '@boletera/s
 import { AccessController } from '../access/access.controller';
 import { AdminController } from '../admin/admin.controller';
 import { CustomersController } from '../admin/customers.controller';
+import { BillingController } from '../billing/billing.controller';
 import { ClientHubController } from '../client-hub/client-hub.controller';
 import { EventManagementController } from '../event-management/event-management.controller';
 import { MetricsController } from '../metrics/metrics.controller';
 import { PaymentController } from '../payment/payment.controller';
+import { ChargeRulesController } from '../pricing/charge-rules.controller';
 import { PromoterPortalController } from '../promoter-portal/promoter-portal.controller';
 import { TaquillaPosController } from '../taquilla-pos/taquilla-pos.controller';
 import { AuthService } from './auth.service';
@@ -30,6 +32,8 @@ const RUTA: Record<ModuloDeTrabajo, Ruta> = {
   'admin.reportes': [MetricsController, 'executive'],
   'admin.liquidaciones': [MetricsController, 'settlements'],
   'admin.conciliacion': [PaymentController, 'getReconciliation'],
+  'admin.comisiones': [ChargeRulesController, 'list'],
+  'admin.facturacion': [BillingController, 'getProfile'],
   'admin.salas': [ClientHubController, 'inbox'],
   'promotor.eventos': [PromoterPortalController, 'events'],
   'promotor.salas': [ClientHubController, 'inbox'],

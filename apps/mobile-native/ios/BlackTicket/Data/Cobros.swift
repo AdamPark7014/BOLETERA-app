@@ -215,8 +215,11 @@ struct GrupoDeCobros: Equatable, Identifiable {
 }
 
 enum Cobros {
-    /// Los conceptos de cobro los lee quien administra.
-    static func puedeVer(_ rol: String?) -> Bool { ["ADMIN", "SUPER_ADMIN"].contains((rol ?? "").uppercased()) }
+    /// Administración cambia los cobros. Finanzas solo los consulta.
+    static func puedeCambiar(_ rol: String?) -> Bool { ["ADMIN", "SUPER_ADMIN"].contains((rol ?? "").uppercased()) }
+
+    /// Quien los cambia siempre los ve, aunque un servidor anterior no mande el módulo.
+    static func puedeVer(_ rol: String?) -> Bool { puedeCambiar(rol) || modulosDe(rol).contains("admin.comisiones") }
 
     /// Los porcentajes de comisión los fija la plataforma: al resto el API le contesta 403.
     static func puedeCambiarComisiones(_ rol: String?) -> Bool { (rol ?? "").uppercased() == "SUPER_ADMIN" }

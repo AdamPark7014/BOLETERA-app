@@ -23,6 +23,8 @@ class FacturacionTest {
     fun `solo entra quien el API deja facturar`() {
         assertTrue(puedeVerFacturacion("ADMIN"))
         assertTrue(puedeVerFacturacion("PROMOTER"))
+        assertTrue(puedeVerFacturacion("FINANCE"))
+        assertFalse(puedeFacturar("FINANCE"))
         assertFalse(puedeVerFacturacion("TAQUILLA"))
         assertFalse(puedeVerFacturacion(null))
     }

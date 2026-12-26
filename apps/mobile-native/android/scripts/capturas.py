@@ -1573,6 +1573,22 @@ def admin(p: Pantalla) -> None:
         p.atras()
         time.sleep(1)
 
+    # Cajas: las abiertas, las ventas sin red, un corte y las reglas. Solo se mira: no se atiende ni se guarda nada.
+    with Paso(p, "cajas", rec):
+        abrir_modulo(p, "Cajas")
+        p.captura("cajas", ["Cortes de caja", "Reglas del corte", "Vendido en"], t=30, extra_espera=1.5)
+        if p.tocar_si_hay("sin red por revisar"):
+            p.captura("cajas-sin-red", ["Ya la atendí"], t=10, extra_espera=1)
+            p.atras()
+            time.sleep(1)
+        for fila, nombre, espera in (("Cuadró", "cajas-corte", "Cuenta del efectivo"), ("Pedir PIN si la diferencia pasa de", "cajas-reglas", "Guardar cambios")):
+            if p.buscar_bajando(fila, ymin=0.12, ymax=0.88) is not None and p.tocar_si_hay(fila, exacto=True):
+                p.captura(nombre, [espera], t=10, extra_espera=1)
+                p.atras()
+                time.sleep(1)
+        p.atras()
+        time.sleep(1)
+
     # Facturación: la lista, los datos fiscales y elegir la orden. Solo se mira: nunca se timbra.
     with Paso(p, "facturacion", rec):
         abrir_modulo(p, "Facturación")
@@ -1847,6 +1863,20 @@ def finanzas(p: Pantalla) -> None:
         if p.tocar_si_hay("Reembolsos", ymax=0.4):
             p.captura("reembolsos", ["Reembolsos", "Por hacer", "No hay"], t=20, extra_espera=1.5)
     reportes_y_perfil(p, rec, en_barra=True)
+    # Finanzas consulta: ni «Cambiar tasas» ni «Facturar una orden».
+    for modulo, nombre, marcas, ajeno in (
+        ("Comisiones e IVA", "cobros", ["Al comprador", "Tasas"], "Cambiar tasas"),
+        ("Facturación", "facturacion", ["Comprobantes", "Faltan tus datos fiscales"], "Facturar una orden"),
+    ):
+        with Paso(p, nombre, rec):
+            abrir_modulo(p, modulo)
+            p.captura(nombre, marcas, t=30, extra_espera=1.5)
+            p.al_final()
+            p.volcar()
+            if p.hay(ajeno):
+                p.omitir(f"{nombre}-ajeno", f"«{ajeno}» sale para Finanzas", p.pantallazo())
+            p.atras()
+            time.sleep(1)
     with Paso(p, "liquidaciones", rec):
         pestana(p, "Reportes", ["Por canal", "Ventas netas"], t=30)
         p.al_inicio()

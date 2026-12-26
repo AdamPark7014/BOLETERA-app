@@ -36,6 +36,8 @@ struct TaquillaContenedorView: View {
     @State private var eligiendoTema = false
     /// «Ajustes de la caja» del Perfil (solo quien gerencia).
     @State private var ajustesAbiertos = false
+    /// «Cajas» del Perfil (solo quien supervisa).
+    @State private var cajasAbiertas = false
     /// T5: avisa cuando el teléfono pierde o recupera la red, para guardar ventas sin señal y enviarlas al volver.
     @State private var red = TaquillaRedMonitor()
 
@@ -96,6 +98,12 @@ struct TaquillaContenedorView: View {
         }
         .hojaEleccion($eligiendoTema, titulo: "Tema de la taquilla", opciones: TaquillaTema.opciones) { (opcion: OpcionHoja) in
             TaquillaTema.elegir(opcion)
+        }
+        .fullScreenCover(isPresented: $cajasAbiertas) {
+            V4AdminCajasView(
+                servicio: CajasServicio.de(sesion.api), rol: sesion.usuario?.role, organizacionId: sesion.usuario?.organizationId,
+                alAtras: { cajasAbiertas = false })
+                .pielV2()
         }
         .fullScreenCover(isPresented: $ajustesAbiertos) {
             TaquillaAjustesCajaHoja(
@@ -162,7 +170,7 @@ struct TaquillaContenedorView: View {
     private var debeRecuperar: Bool {
         return listo && (caja.cobroEnTerminal != nil || vender.hayExitoPorEnsenar) && !caja.hojaDeCobroAbierta
             && caja.devolucionActual == nil
-            && !caja.pedirApertura && caja.retomado == nil && !ajustesAbiertos
+            && !caja.pedirApertura && caja.retomado == nil && !ajustesAbiertos && !cajasAbiertas
     }
 
     private var claveDeCobros: String {
@@ -173,7 +181,7 @@ struct TaquillaContenedorView: View {
     private var devolucionPedida: Binding<TaquillaDevolucion?> {
         return Binding<TaquillaDevolucion?>(
             get: {
-                if caja.hojaDeCobroAbierta || recuperando || caja.pedirApertura || caja.retomado != nil || ajustesAbiertos {
+                if caja.hojaDeCobroAbierta || recuperando || caja.pedirApertura || caja.retomado != nil || ajustesAbiertos || cajasAbiertas {
                     return nil
                 }
                 return caja.devolucionActual
@@ -261,7 +269,15 @@ struct TaquillaContenedorView: View {
             ajustes.subtitulo = "Diferencia de efectivo que pide PIN, horas de las funciones y PIN de gerente"
             ajustes.subtituloCompleto = true
             ajustes.accion = { ajustesAbiertos = true }
-            grupos.append(GrupoPerfil(titulo: "Caja", filas: [ajustes]))
+            var filas: [DatosFila] = [ajustes]
+            if Cajas.puedeVer(sesion.usuario?.role) {
+                var cajas = DatosFila(titulo: "Cajas")
+                cajas.icono = "ph_cash_register"
+                cajas.subtitulo = "Cajas abiertas, cortes y reglas"
+                cajas.accion = { cajasAbiertas = true }
+                filas.insert(cajas, at: 0)
+            }
+            grupos.append(GrupoPerfil(titulo: "Caja", filas: filas))
         }
         return grupos
     }

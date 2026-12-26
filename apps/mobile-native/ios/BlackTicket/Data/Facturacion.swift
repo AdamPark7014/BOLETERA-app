@@ -105,8 +105,11 @@ enum Facturacion {
     /// El API entrega cuando mucho estos comprobantes, del más nuevo al más viejo.
     static let tope = 100
 
-    /// Los mismos roles que `billing.controller.ts` deja escribir.
-    static func puedeVer(_ rol: String?) -> Bool {
+    /// Finanzas solo consulta.
+    static func puedeVer(_ rol: String?) -> Bool { puedeFacturar(rol) || modulosDe(rol).contains("admin.facturacion") }
+
+    /// Los mismos roles que `billing.controller.ts` deja escribir y timbrar.
+    static func puedeFacturar(_ rol: String?) -> Bool {
         let limpio: String = (rol ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         return ["PROMOTER", "ADMIN", "SUPER_ADMIN"].contains(limpio)
     }

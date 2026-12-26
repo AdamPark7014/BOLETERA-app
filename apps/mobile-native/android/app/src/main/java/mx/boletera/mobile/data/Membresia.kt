@@ -2,7 +2,6 @@ package mx.boletera.mobile.data
 
 import org.json.JSONObject
 import java.net.URLEncoder
-import java.text.Normalizer
 
 /*
  * Membresía del comprador: los planes de la organización, la compra y su pago (paridad con /membresias de la web). El precio, el cupo, si
@@ -13,7 +12,7 @@ import java.text.Normalizer
 /** Un beneficio del plan; `tipo` es el texto libre que escribió el organizador. */
 data class BeneficioDePlan(val id: String, val nombre: String, val tipo: String, val descripcion: String?, val limite: Int?)
 
-data class PlanDeMembresia(
+data class PlanEnVenta(
     val id: String,
     val nombre: String,
     val descripcion: String?,
@@ -42,31 +41,31 @@ enum class SituacionDePlan {
 
 fun sePuedePagar(s: SituacionDePlan): Boolean = s == SituacionDePlan.Disponible || s == SituacionDePlan.PorRenovar
 
-private fun JSONObject.texto(clave: String): String? =
+private fun JSONObject.textoDelPlan(clave: String): String? =
     if (isNull(clave)) null else optString(clave).trim().takeIf { it.isNotEmpty() && it != "null" }
 
 /** `GET memberships/public/:orgSlug/plans`. Un plan sin `id` o sin precio legible no se puede vender: se salta. */
-fun parsePlanesDeMembresia(raw: String): List<PlanDeMembresia> {
+fun parsePlanesEnVenta(raw: String): List<PlanEnVenta> {
     val arr = JSONObject(raw).optJSONArray("plans") ?: return emptyList()
     return (0 until arr.length()).mapNotNull { i ->
         val p = arr.optJSONObject(i) ?: return@mapNotNull null
         val bs = p.optJSONArray("benefits")
-        PlanDeMembresia(
-            id = p.texto("id") ?: return@mapNotNull null,
-            nombre = p.texto("name") ?: "Membresía",
-            descripcion = p.texto("description"),
-            precio = p.texto("price")?.toDoubleOrNull() ?: return@mapNotNull null,
-            moneda = p.texto("currency") ?: "MXN",
-            periodo = p.texto("billingPeriod") ?: "ANNUAL",
+        PlanEnVenta(
+            id = p.textoDelPlan("id") ?: return@mapNotNull null,
+            nombre = p.textoDelPlan("name") ?: "Membresía",
+            descripcion = p.textoDelPlan("description"),
+            precio = p.textoDelPlan("price")?.toDoubleOrNull() ?: return@mapNotNull null,
+            moneda = p.textoDelPlan("currency") ?: "MXN",
+            periodo = p.textoDelPlan("billingPeriod") ?: "ANNUAL",
             sinCupo = p.optBoolean("soldOut", false),
             beneficios = if (bs == null) emptyList() else (0 until bs.length()).mapNotNull { j ->
                 val b = bs.optJSONObject(j) ?: return@mapNotNull null
-                val nombre = b.texto("name") ?: return@mapNotNull null
+                val nombre = b.textoDelPlan("name") ?: return@mapNotNull null
                 BeneficioDePlan(
-                    id = b.texto("id") ?: "$j",
+                    id = b.textoDelPlan("id") ?: "$j",
                     nombre = nombre,
-                    tipo = b.texto("type").orEmpty(),
-                    descripcion = b.texto("description"),
+                    tipo = b.textoDelPlan("type").orEmpty(),
+                    descripcion = b.textoDelPlan("description"),
                     limite = if (b.isNull("redemptionLimit")) null else b.optInt("redemptionLimit").takeIf { it > 0 },
                 )
             },
@@ -76,7 +75,7 @@ fun parsePlanesDeMembresia(raw: String): List<PlanDeMembresia> {
 
 /** `POST memberships/checkout` y `GET memberships/checkout/:publicId` (el segundo no trae la dirección del banco). */
 fun parseCompraDeMembresia(raw: String): CompraAbono =
-    parseCompraAbono(raw).copy(nombre = JSONObject(raw).texto("planName") ?: "Membresía", cantidad = 1)
+    parseCompraAbono(raw).copy(nombre = JSONObject(raw).textoDelPlan("planName") ?: "Membresía", cantidad = 1)
 
 /** «Al mes», «Al año», «Por temporada». */
 fun cadaCuantoDeMembresia(periodo: String): String = when (periodo) {
@@ -85,11 +84,11 @@ fun cadaCuantoDeMembresia(periodo: String): String = when (periodo) {
     else -> "Al año"
 }
 
-fun membresiaDelPlan(plan: PlanDeMembresia, mias: MisMembresias?): MembresiaPropia? =
+fun membresiaDelPlan(plan: PlanEnVenta, mias: MisMembresias?): MembresiaPropia? =
     mias?.membresias?.firstOrNull { it.planId == plan.id }
 
 /** Lo mismo que hace valer el API al comprar: cancelada, vigente, por renovar o sin cupo (quien ya está dentro no ocupa otro lugar). */
-fun situacionDePlan(plan: PlanDeMembresia, mias: MisMembresias?): SituacionDePlan {
+fun situacionDePlan(plan: PlanEnVenta, mias: MisMembresias?): SituacionDePlan {
     val mia = membresiaDelPlan(plan, mias)
     return when {
         mia?.estado == "CANCELLED" -> SituacionDePlan.Cancelada
@@ -101,7 +100,7 @@ fun situacionDePlan(plan: PlanDeMembresia, mias: MisMembresias?): SituacionDePla
 }
 
 /** «Al año», y si ya la tienes, hasta cuándo: «Al año · vence el 12 dic 2027». */
-fun lineaDePlan(plan: PlanDeMembresia, mias: MisMembresias?): String {
+fun lineaDePlan(plan: PlanEnVenta, mias: MisMembresias?): String {
     val cada = cadaCuantoDeMembresia(plan.periodo)
     val mia = membresiaDelPlan(plan, mias) ?: return cada
     val fecha = fechaDeVencimiento(mia.vence)
@@ -110,13 +109,10 @@ fun lineaDePlan(plan: PlanDeMembresia, mias: MisMembresias?): String {
 }
 
 /** El plan elegido al abrir: el que se tocó si sigue ahí, el primero que se puede pagar o el primero de la lista. */
-fun planElegido(planes: List<PlanDeMembresia>, elegidoId: String?, mias: MisMembresias?): PlanDeMembresia? =
+fun planElegido(planes: List<PlanEnVenta>, elegidoId: String?, mias: MisMembresias?): PlanEnVenta? =
     planes.firstOrNull { it.id == elegidoId }
         ?: planes.firstOrNull { sePuedePagar(situacionDePlan(it, mias)) }
         ?: planes.firstOrNull()
-
-private fun sinAcentos(s: String): String =
-    Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "")
 
 /** El ícono 3D de un beneficio según lo que dicen su tipo y su nombre; sin pista, el pase. */
 fun iconoDeBeneficio(tipo: String, nombre: String): String {
@@ -158,8 +154,8 @@ fun mensajeDePagoDeMembresia(compra: CompraAbono): String = when (compra.estado)
 class MembresiaApi(private val api: ApiClient) {
     private fun seg(s: String): String = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    suspend fun planes(orgSlug: String): List<PlanDeMembresia> =
-        parsePlanesDeMembresia(api.get("memberships/public/${seg(orgSlug)}/plans", auth = false))
+    suspend fun planes(orgSlug: String): List<PlanEnVenta> =
+        parsePlanesEnVenta(api.get("memberships/public/${seg(orgSlug)}/plans", auth = false))
 
     suspend fun mias(): MisMembresias = parseMisMembresias(api.get("memberships/mine"))
 

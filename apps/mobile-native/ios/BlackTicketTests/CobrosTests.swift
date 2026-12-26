@@ -156,6 +156,8 @@ final class CobrosTests: XCTestCase {
     func testQuienVeYQuienCambia() {
         XCTAssertTrue(Cobros.puedeVer("admin"))
         XCTAssertFalse(Cobros.puedeVer("PROMOTER"))
+        XCTAssertTrue(Cobros.puedeVer("FINANCE"))
+        XCTAssertFalse(Cobros.puedeCambiar("FINANCE"))
         XCTAssertFalse(Cobros.puedeCambiarComisiones("ADMIN"))
         XCTAssertTrue(Cobros.puedeCambiarComisiones("SUPER_ADMIN"))
         XCTAssertEqual(Cobros.soloNumero("12,5"), "12.5")

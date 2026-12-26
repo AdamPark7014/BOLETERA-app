@@ -327,6 +327,9 @@ class AdminApi(
     /** Conceptos de cobro, simulador y tasas (Comisiones e IVA). */
     val cobros: CobrosApi by lazy { CobrosApi(api) }
 
+    /** Cajas abiertas, cortes, ventas sin red y reglas del corte. */
+    val cajas: CajasApi by lazy { CajasApi(api) }
+
     /** Datos fiscales, comprobantes y timbrado. */
     val facturacion: FacturacionApi by lazy { FacturacionApi(api) }
 
