@@ -19,7 +19,7 @@ import { MOTIVO_VENTA, motivoObligatorio } from '../../common/motivo';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { isDevRuntime } from '../../common/runtime';
 import { eventTimeZone } from '@boletera/shared';
-import { paymentMethodOfOrder, paymentSplit } from '../../common/payment-parts';
+import { isMixedPayment, paymentMethodOfOrder, paymentSplit } from '../../common/payment-parts';
 import { mergePosOrgSettings, posOrgSettingsFrom, roundMoney2 } from './pos-org-settings';
 import { zonesOfSale } from './sale-zones';
 import {
@@ -29,6 +29,7 @@ import {
 } from './checkout-replay';
 import { REAL_EVENT, assertNotSample } from '../../common/sample-event';
 import { apartadosPagando, puedeCobrarEste } from '../../common/seat-paying';
+import { methodPricesEnabled } from '../../common/method-price';
 import { devolucionDe } from '../../common/devolucion';
 import {
   CIERRE_CON_PENDIENTES,
@@ -94,6 +95,72 @@ export type OfflineSyncFailure = {
    */
   status?: number;
 };
+
+/** Los tipos de comprador de la venta, en la zona de la venta. Mismas reglas que la web (common/buyer-types.ts). */
+function tiposDeLaVenta(data: {
+  offerId: string;
+  buyerTypes?: Array<{ buyerTypeId: string; quantity: number }>;
+}) {
+  return Array.isArray(data.buyerTypes)
+    ? data.buyerTypes
+        .filter((b) => b && typeof b.buyerTypeId === 'string')
+        .map((b) => ({
+          buyerTypeId: b.buyerTypeId,
+          offerId: data.offerId,
+          quantity: Number(b.quantity) || 0,
+        }))
+    : undefined;
+}
+
+/** Nombre y correo con los que entra la venta de caja si la persona no los dio. */
+function compradorDeLaVenta(
+  data: { buyerName?: string; buyerEmail?: string; compReason?: string },
+  terminalId: string,
+  isComp: boolean
+) {
+  return {
+    buyerName:
+      data.buyerName?.trim() || (isComp ? `Comp · ${data.compReason || 'house'}` : 'Taquilla'),
+    buyerEmail: data.buyerEmail?.trim() || `taquilla+${terminalId}@pos.boletera.local`,
+  };
+}
+
+/** En centavos enteros: comparar pesos con decimales binarios deja pasar o frena de más. */
+const centavos = (n: number) => Math.round(n * 100);
+
+type ParteDePago = { method: 'CASH' | 'CARD' | 'COMP'; amount: number };
+
+/** Junta las partes de la misma forma de pago (en centavos). */
+function unaPorForma(partes: ParteDePago[]): ParteDePago[] {
+  const porForma = new Map<ParteDePago['method'], number>();
+  for (const p of partes)
+    porForma.set(p.method, (porForma.get(p.method) ?? 0) + centavos(p.amount));
+  return [...porForma].map(([method, n]) => ({ method, amount: n / 100 }));
+}
+
+/**
+ * Sin `totalEnsayado` (apps de antes, venta sin red) no se pide nada: se cobra como siempre. Vacío o nulo cuentan como
+ * ausente (`Number('')` es 0 y daba 409 a todo). Cualquier número se compara (uno negativo nunca coincide: 409); algo que
+ * no es un número no se ignora, se rechaza.
+ */
+function totalEnsayadoDe(data: { totalEnsayado?: unknown }): { totalEnsayado?: number } {
+  const crudo = data.totalEnsayado;
+  if (crudo == null || (typeof crudo === 'string' && crudo.trim() === '')) return {};
+  // Decimal simple: `Number('0x10')` o `Number('1e2')` no son un importe escrito por una caja.
+  const total =
+    typeof crudo === 'number'
+      ? crudo
+      : typeof crudo === 'string' && /^-?\d+(\.\d+)?$/.test(crudo.trim())
+        ? Number(crudo)
+        : NaN;
+  if (!Number.isFinite(total)) {
+    throw new BadRequestException({
+      code: 'INVALID_BODY',
+      message: 'El total ensayado no es un número. No se hizo la venta.',
+    });
+  }
+  return { totalEnsayado: total };
+}
 
 @Injectable()
 export class TaquillaPosService {
@@ -321,13 +388,15 @@ export class TaquillaPosService {
         select: { organizationId: true, esMuestra: true },
       }),
     ]);
-    if (!terminal) throw new BadRequestException('Terminal no encontrada');
-    if (!event) throw new BadRequestException('Función no encontrada');
-    if (organizationId && terminal.organizationId !== organizationId) {
-      throw new ForbiddenException('La terminal es de otra organización');
+    // Lo de otra organización se contesta igual que lo que no existe. Con `code`: las cajas solo toman por «servidor
+    // anterior» un 404 que no lo trae.
+    const noEncontrada = (code: string, message: string) =>
+      new NotFoundException({ statusCode: 404, error: 'Not Found', code, message });
+    if (!terminal || (organizationId && terminal.organizationId !== organizationId)) {
+      throw noEncontrada('TERMINAL_NOT_FOUND', 'Terminal no encontrada');
     }
-    if (event.organizationId !== terminal.organizationId) {
-      throw new ForbiddenException('Esta función no se vende en esta taquilla');
+    if (!event || event.organizationId !== terminal.organizationId) {
+      throw noEncontrada('FUNCION_NOT_FOUND', 'Función no encontrada');
     }
     assertNotSample(event, 'channel');
     return terminal.organizationId;
@@ -432,10 +501,14 @@ export class TaquillaPosService {
       holdIds?: string[];
       /** Partes del cobro (efectivo + tarjeta). Se guardan en Order.posOps. */
       paymentParts?: Array<{ method: 'CASH' | 'CARD' | 'COMP'; amount: number }>;
+      /** Mixto sin repartir (ver `formaDePago`). */
+      mixed?: boolean;
       cashReceived?: number;
       changeGiven?: number;
       /** Total que el cajero confirmó en pantalla (opcional): si el real lo supera, 409 ORDER_TOTAL_CHANGED. */
       expectedTotal?: number;
+      /** El total del ensayo, ya dado a la terminal: si la orden saldría distinta (arriba o abajo), 409. */
+      totalEnsayado?: number;
       /** Tipos de comprador de la venta; la zona es la de la venta (`offerId`). */
       buyerTypes?: Array<{ buyerTypeId: string; quantity: number }>;
     },
@@ -446,6 +519,8 @@ export class TaquillaPosService {
       exchangeOf?: string;
       /** Venta sin red por cantidad: las butacas que se le mostraron al cajero, si todavía se pueden apartar. */
       butacas?: string[];
+      /** Venta de la cola: el dinero ya se cobró; forma de pago y partes como siempre, sin ensayo. */
+      sinRed?: boolean;
     } = {}
   ) {
     const startTime = Date.now();
@@ -496,69 +571,29 @@ export class TaquillaPosService {
       await this.assertManagerPin(terminal.organizationId, data.managerPin);
     }
 
-    const paymentParts = (data.paymentParts ?? [])
-      .map((p) => ({
-        method: p.method,
-        amount: Math.round((Number(p.amount) + Number.EPSILON) * 100) / 100,
-      }))
-      .filter((p) => Number.isFinite(p.amount) && p.amount > 0);
-    const mixed = !isComp && paymentParts.filter((p) => p.method !== 'COMP').length >= 2;
-    // El enum de Order no tiene MIXED: si hay efectivo en el mixto usamos CASH
-    // (caja); si solo tarjeta, CARD. Las partes reales viven en posOps.
-    const cashPart = paymentParts.find((p) => p.method === 'CASH')?.amount ?? 0;
-    const cardPart = paymentParts.find((p) => p.method === 'CARD')?.amount ?? 0;
-    const primaryMethod: 'CASH' | 'CARD' | 'COMP' = isComp
-      ? 'COMP'
-      : mixed
-        ? cashPart > 0
-          ? 'CASH'
-          : 'CARD'
-        : data.paymentMethod === 'CHECK'
-          ? 'CASH'
-          : data.paymentMethod === 'COMP'
-            ? 'COMP'
-            : data.paymentMethod;
+    const { paymentParts, mixed, cashPart, cardPart, primaryMethod } = this.formaDePago(
+      data,
+      isComp,
+      opts.sinRed
+    );
+    // Solo el ensayo puede ir sin repartir: cobrado así saldría con precio de tarjeta y guardado como efectivo, y el
+    // corte lo esperaría todo en el cajón. Antes de apartar o crear nada.
+    if (mixed && !paymentParts.length) {
+      throw new BadRequestException({
+        code: 'PAYMENT_PARTS_REQUIRED',
+        message: 'Falta cuánto va en efectivo y cuánto con tarjeta. No se hizo la venta.',
+      });
+    }
+    const ensayado = opts.sinRed ? {} : totalEnsayadoDe(data);
 
     let holds: { holds: { id: string }[]; expiresAt: Date };
     try {
       if (data.holdIds?.length) {
-        const noSeVende = (que: string) =>
-          new BadRequestException({
-            code: 'HOLDS_MISMATCH',
-            message: `${que}. No se hizo la venta: quita los lugares y vuelve a apartarlos.`,
-          });
-        if (new Set(data.holdIds).size !== data.holdIds.length) {
-          throw noSeVende('La venta repite un lugar apartado');
-        }
-        const existing = await this.prisma.seatHold.findMany({
-          where: { id: { in: data.holdIds }, status: 'ACTIVE' },
-        });
-        if (existing.length !== data.holdIds.length) {
-          throw new BadRequestException('Some holds expired or missing');
-        }
-        const venta = { cashierId: saleSession.cashierId, sessionId };
-        if (!existing.every((h) => puedeCobrarEste(venta, h))) {
-          throw new ForbiddenException(
-            'Ese apartado es de otra caja o de otro turno: que lo suelte quien lo apartó y vuelve a apartarlo.'
-          );
-        }
-        // Se vende lo apartado: si la pantalla dice otra función, otra zona, otra cantidad u otras butacas, se cobraría una
-        // cosa y saldría otra (la orden toma la zona y el precio del apartado, no los de la pantalla).
-        const deOtro = existing.some(
-          (h) => h.eventId !== data.eventId || h.offerId !== data.offerId
+        const existing = await this.apartadosDeLaVenta(
+          data,
+          { cashierId: saleSession.cashierId, sessionId },
+          saleOrgId
         );
-        const butacas = new Set(existing.map((h) => h.seatId));
-        const pedidas = [...new Set(data.seatIds ?? [])];
-        const cantidad = pedidas.length || (data.quantity == null ? null : Number(data.quantity));
-        if (deOtro || cantidad !== existing.length || pedidas.some((id) => !butacas.has(id))) {
-          throw noSeVende(
-            deOtro
-              ? 'Los lugares apartados son de otra zona o de otra función'
-              : cantidad == null
-                ? 'La venta no dice cuántos lugares son'
-                : `Los lugares apartados (${existing.length}) no son los de la venta (${cantidad})`
-          );
-        }
         holds = { holds: existing, expiresAt: existing[0]?.expiresAt ?? new Date() };
       } else if (opts.butacas?.length) {
         const pedido = {
@@ -606,9 +641,7 @@ export class TaquillaPosService {
       throw e;
     }
 
-    const buyerName =
-      data.buyerName?.trim() || (isComp ? `Comp · ${data.compReason || 'house'}` : 'Taquilla');
-    const buyerEmail = data.buyerEmail?.trim() || `taquilla+${terminalId}@pos.boletera.local`;
+    const { buyerName, buyerEmail } = compradorDeLaVenta(data, terminalId, isComp);
 
     const idempotencyKey = data.clientSaleId || `pos-${sessionId}-${data.eventId}-${Date.now()}`;
 
@@ -620,15 +653,7 @@ export class TaquillaPosService {
         offerId: data.offerId,
         holdIds: holds.holds.map((h) => h.id),
         // Mismas reglas que la web (common/buyer-types.ts): zona, máximo y «con un general».
-        buyerTypes: Array.isArray(data.buyerTypes)
-          ? data.buyerTypes
-              .filter((b) => b && typeof b.buyerTypeId === 'string')
-              .map((b) => ({
-                buyerTypeId: b.buyerTypeId,
-                offerId: data.offerId,
-                quantity: Number(b.quantity) || 0,
-              }))
-          : undefined,
+        buyerTypes: tiposDeLaVenta(data),
         buyerName,
         buyerEmail,
         buyerPhone: data.buyerPhone,
@@ -661,6 +686,7 @@ export class TaquillaPosService {
             : {}),
           ...(cashPart > 0 || cardPart > 0 ? { cashPart, cardPart } : {}),
         },
+        ...ensayado,
       });
     } catch (e) {
       // La otra petición con la misma llave ya hizo la venta (la orden existe, o los apartados ya son de su orden): esa
@@ -831,6 +857,210 @@ export class TaquillaPosService {
       status: order.status,
       holdExpiresAt: holds.expiresAt,
       isComp,
+    };
+  }
+
+  /** Partes del cobro y con qué método entra la orden (la mixta va como efectivo para el corte). */
+  /**
+   * La MISMA regla para ensayar y para cobrar:
+   * - si vienen partes, mandan las partes: mixto solo si dos llevan dinero; con una sola, se cobra en su forma;
+   * - sin partes, `mixed: true` (el ensayo antes de repartir) es mixto.
+   */
+  private formaDePago(
+    data: {
+      paymentMethod: 'CASH' | 'CARD' | 'CHECK' | 'COMP';
+      paymentParts?: Array<{ method: 'CASH' | 'CARD' | 'COMP'; amount: number }>;
+      mixed?: boolean;
+    },
+    isComp: boolean,
+    /** La cola sin red: las partes tal cual y `paymentMethod` manda, como antes del ensayo. */
+    sinRed = false
+  ) {
+    const redondeadas = (data.paymentParts ?? [])
+      .map((p) => ({
+        method: p.method,
+        amount: Math.round((Number(p.amount) + Number.EPSILON) * 100) / 100,
+      }))
+      .filter((p) => Number.isFinite(p.amount) && p.amount > 0);
+    // Una parte por forma: [efectivo 100, efectivo 350] es un pago en efectivo, no un mixto.
+    const paymentParts = sinRed ? redondeadas : unaPorForma(redondeadas);
+    const formas = paymentParts.filter((p) => p.method !== 'COMP');
+    const mixed =
+      !isComp &&
+      (sinRed
+        ? formas.length >= 2
+        : paymentParts.length
+          ? isMixedPayment(paymentParts)
+          : data.mixed === true);
+    const unica = !sinRed && formas.length === 1 ? formas[0].method : undefined;
+    const pedida = unica === 'CASH' || unica === 'CARD' ? unica : data.paymentMethod;
+    // El enum de Order no tiene MIXED: si hay efectivo en el mixto usamos CASH
+    // (caja); si solo tarjeta, CARD. Las partes reales viven en posOps.
+    const cashPart = paymentParts.find((p) => p.method === 'CASH')?.amount ?? 0;
+    const cardPart = paymentParts.find((p) => p.method === 'CARD')?.amount ?? 0;
+    const primaryMethod: 'CASH' | 'CARD' | 'COMP' = isComp
+      ? 'COMP'
+      : mixed
+        ? cashPart > 0 || !paymentParts.length
+          ? 'CASH'
+          : 'CARD'
+        : pedida === 'CHECK'
+          ? 'CASH'
+          : pedida;
+
+    return { paymentParts, mixed, cashPart, cardPart, primaryMethod };
+  }
+
+  /** Los apartados que manda la caja: vivos, suyos y los de esta venta (misma función, zona, cantidad y butacas). */
+  private async apartadosDeLaVenta(
+    data: {
+      eventId: string;
+      offerId: string;
+      holdIds?: string[];
+      seatIds?: string[];
+      quantity?: number;
+    },
+    venta: { cashierId: string; sessionId: string },
+    organizationId: string
+  ) {
+    const noSeVende = (que: string) =>
+      new BadRequestException({
+        code: 'HOLDS_MISMATCH',
+        message: `${que}. No se hizo la venta: quita los lugares y vuelve a apartarlos.`,
+      });
+    if (new Set(data.holdIds).size !== data.holdIds.length) {
+      throw noSeVende('La venta repite un lugar apartado');
+    }
+    const existing = await this.prisma.seatHold.findMany({
+      where: { id: { in: data.holdIds }, status: 'ACTIVE', event: { organizationId } },
+    });
+    if (existing.length !== data.holdIds.length) {
+      // De otra organización (o inventado) se contesta como lo que no existe; vencido o soltado, como siempre.
+      const deAqui = await this.prisma.seatHold.findMany({
+        where: { id: { in: data.holdIds }, event: { organizationId } },
+        select: { id: true },
+      });
+      if (deAqui.length !== data.holdIds.length) {
+        throw new NotFoundException({
+          statusCode: 404,
+          code: 'HOLD_NOT_FOUND',
+          message: 'Apartado no encontrado',
+        });
+      }
+      throw new BadRequestException('Some holds expired or missing');
+    }
+    if (!existing.every((h) => puedeCobrarEste(venta, h))) {
+      throw new ForbiddenException(
+        'Ese apartado es de otra caja o de otro turno: que lo suelte quien lo apartó y vuelve a apartarlo.'
+      );
+    }
+    // Se vende lo apartado: si la pantalla dice otra función, otra zona, otra cantidad u otras butacas, se cobraría una
+    // cosa y saldría otra (la orden toma la zona y el precio del apartado, no los de la pantalla).
+    const deOtro = existing.some((h) => h.eventId !== data.eventId || h.offerId !== data.offerId);
+    const butacas = new Set(existing.map((h) => h.seatId));
+    const pedidas = [...new Set(data.seatIds ?? [])];
+    const cantidad = pedidas.length || (data.quantity == null ? null : Number(data.quantity));
+    if (deOtro || cantidad !== existing.length || pedidas.some((id) => !butacas.has(id))) {
+      throw noSeVende(
+        deOtro
+          ? 'Los lugares apartados son de otra zona o de otra función'
+          : cantidad == null
+            ? 'La venta no dice cuántos lugares son'
+            : `Los lugares apartados (${existing.length}) no son los de la venta (${cantidad})`
+      );
+    }
+    return existing;
+  }
+
+  /**
+   * Lo que se cobraría por esta venta, sin crear nada (ni orden, ni pago, ni apartado, ni bitácora, ni comprador): la
+   * caja lo pide antes de tocar la terminal y lo manda de vuelta como `totalEnsayado` al cobrar. Usa la misma
+   * preparación que `createOrder`, con la cotización guardada del apartado y su tope.
+   */
+  async ensayarCobro(
+    terminalId: string,
+    sessionId: string,
+    data: {
+      eventId: string;
+      offerId: string;
+      holdIds?: string[];
+      seatIds?: string[];
+      quantity?: number;
+      paymentMethod: 'CASH' | 'CARD' | 'CHECK' | 'COMP';
+      paymentParts?: Array<{ method: 'CASH' | 'CARD' | 'COMP'; amount: number }>;
+      mixed?: boolean;
+      discountCode?: string;
+      buyerTypes?: Array<{ buyerTypeId: string; quantity: number }>;
+      buyerName?: string;
+      buyerEmail?: string;
+      isComp?: boolean;
+    },
+    organizationId?: string,
+    actorId?: string
+  ) {
+    const orgId = await this.assertSaleScope(terminalId, data.eventId, organizationId);
+    const turno = await this.prisma.posCashierSession.findUnique({
+      where: { id: String(sessionId ?? '') },
+      select: { terminalId: true, cashierId: true, status: true },
+    });
+    if (!turno || turno.terminalId !== terminalId) {
+      throw new BadRequestException('Abre tu turno en esta terminal antes de vender.');
+    }
+    if (turno.status !== 'ACTIVE') {
+      throw new BadRequestException('El turno está cerrado. Abre uno nuevo para vender.');
+    }
+    if (actorId && turno.cashierId !== actorId) {
+      throw new ForbiddenException('Ese turno es de otro cajero.');
+    }
+    if (data.isComp || data.paymentMethod === 'COMP') {
+      throw new BadRequestException('Las cortesías no pasan por la terminal.');
+    }
+    if (!data.holdIds?.length) {
+      throw new BadRequestException({
+        code: 'HOLDS_REQUIRED',
+        message: 'Aparta los lugares antes de calcular el cobro.',
+      });
+    }
+    const { paymentParts, mixed, primaryMethod } = this.formaDePago(data, false);
+    const apartados = await this.apartadosDeLaVenta(
+      data,
+      { cashierId: turno.cashierId, sessionId },
+      orgId
+    );
+    const { buyerName, buyerEmail } = compradorDeLaVenta(data, terminalId, false);
+    const cuenta = await this.orders.ensayarOrden({
+      eventId: data.eventId,
+      offerId: data.offerId,
+      holdIds: apartados.map((h) => h.id),
+      buyerTypes: tiposDeLaVenta(data),
+      buyerName,
+      buyerEmail,
+      paymentMethod: primaryMethod,
+      promotionCode: data.discountCode,
+      channel: SalesChannel.TAQUILLA,
+      cashierId: turno.cashierId,
+      ...(mixed ? { posOps: { mixed: true } } : {}),
+    });
+    const sumar = (partes: typeof paymentParts) =>
+      partes.reduce((n, p) => n + centavos(p.amount), 0);
+    const tarjeta = sumar(paymentParts.filter((p) => p.method === 'CARD'));
+    const partes = paymentParts.length ? sumar(paymentParts) : null;
+    const total = centavos(cuenta.total);
+    return {
+      ...cuenta,
+      /** Precio con el que se cotizó: con precio por forma de pago, la mixta paga el de tarjeta. */
+      pricedAs: mixed && methodPricesEnabled() ? ('CARD' as const) : primaryMethod,
+      partsSum: partes === null ? null : partes / 100,
+      /** En mixto ya repartido, ni un centavo de más ni de menos antes de tocar la terminal. */
+      partsMatch: !mixed || partes === null || partes === total,
+      /** Lo que va en efectivo; 0 en un mixto que todavía no se reparte (la caja web lo recibe como número). */
+      cashDue: mixed
+        ? partes === null
+          ? 0
+          : Math.max(0, total - tarjeta) / 100
+        : primaryMethod === 'CASH'
+          ? cuenta.total
+          : 0,
     };
   }
 
@@ -1528,7 +1758,8 @@ export class TaquillaPosService {
             clientSaleId,
           },
           organizationId,
-          { actorId, allowClosedSession: true, butacas: susButacas }
+          // El dinero ya se cobró: forma de pago como siempre, sin total del ensayo ni marca de mixto.
+          { actorId, allowClosedSession: true, butacas: susButacas, sinRed: true }
         );
         synced++;
       } catch (e) {

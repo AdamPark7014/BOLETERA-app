@@ -843,7 +843,12 @@ export class InventoryService {
           const rules = methodPriceRules(event, offer);
           return [
             offer.id,
-            holdQuote(Number(offer.basePrice), multiplier, rules, ratesForOffer(quoteRates, offer.id)),
+            holdQuote(
+              Number(offer.basePrice),
+              multiplier,
+              rules,
+              ratesForOffer(quoteRates, offer.id)
+            ),
           ] as const;
         })
       )

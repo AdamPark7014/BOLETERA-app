@@ -525,14 +525,31 @@ export class CampaignExecutionService {
    * El cobro lo aplica en el mismo lugar que un código tecleado.
    */
   async loyaltyChargeCode(eventId: string, now = new Date()): Promise<string | null> {
+    const hit = await this.eventLoyalty(eventId, now);
+    if (!hit) return null;
+    return this.upsertLoyaltyPromotion(hit.organizationId, hit.campaign, hit.rule);
+  }
+
+  /** La promoción de lealtad como la dejaría `loyaltyChargeCode`, sin escribirla: el ensayo del cobro no crea nada. */
+  async loyaltyPreview(eventId: string, now = new Date()) {
+    const hit = await this.eventLoyalty(eventId, now);
+    if (!hit) return null;
+    const data = this.loyaltyPromotionData(hit.organizationId, hit.campaign, hit.rule);
+    if (!data) return null;
+    const saved = await this.prisma.promotion.findUnique({ where: { code: data.code } });
+    return saved
+      ? { ...saved, ...data.update }
+      : { ...data.create, usageCount: 0, minOrderAmount: new Decimal(0), maxDiscount: null };
+  }
+
+  private async eventLoyalty(eventId: string, now: Date) {
     const event = await this.prisma.event.findUnique({
       where: { id: eventId },
       select: { organizationId: true, metadata: true },
     });
     if (!event) return null;
     const hit = this.activeLoyalty(event.metadata, now);
-    if (!hit) return null;
-    return this.upsertLoyaltyPromotion(event.organizationId, hit.campaign, hit.rule);
+    return hit ? { organizationId: event.organizationId, ...hit } : null;
   }
 
   /** Al pagar: suma el número de la regla al saldo y lo escribe. */
@@ -560,6 +577,16 @@ export class CampaignExecutionService {
   }
 
   private async upsertLoyaltyPromotion(
+    ...args: Parameters<CampaignExecutionService['loyaltyPromotionData']>
+  ): Promise<string | null> {
+    const data = this.loyaltyPromotionData(...args);
+    if (!data) return null;
+    const { code, create, update } = data;
+    await this.prisma.promotion.upsert({ where: { code }, create, update });
+    return code;
+  }
+
+  private loyaltyPromotionData(
     organizationId: string,
     campaign: {
       id: string;
@@ -570,36 +597,29 @@ export class CampaignExecutionService {
       quantityPerUser?: number;
     },
     rule: LoyaltyRule
-  ): Promise<string | null> {
+  ) {
     const startDate = new Date(campaign.startsAt);
     const endDate = new Date(campaign.endsAt);
     if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime())) return null;
     const code = loyaltyPromotionCode(campaign.id);
     const type =
       rule.discountType === 'percentage' ? PromotionType.PERCENTAGE : PromotionType.FIXED_AMOUNT;
-    await this.prisma.promotion.upsert({
-      where: { code },
-      create: {
-        code,
-        organizationId,
-        name: campaign.name || 'Lealtad',
-        type,
-        value: new Decimal(rule.value),
-        startDate,
-        endDate,
-        usageLimit: campaign.allocation && campaign.allocation > 0 ? campaign.allocation : null,
-        usagePerCustomer:
-          campaign.quantityPerUser && campaign.quantityPerUser > 0 ? campaign.quantityPerUser : 1,
-      },
-      update: {
-        name: campaign.name || 'Lealtad',
-        type,
-        value: new Decimal(rule.value),
-        startDate,
-        endDate,
-      },
-    });
-    return code;
+    const update = {
+      name: campaign.name || 'Lealtad',
+      type,
+      value: new Decimal(rule.value),
+      startDate,
+      endDate,
+    };
+    const create = {
+      ...update,
+      code,
+      organizationId,
+      usageLimit: campaign.allocation && campaign.allocation > 0 ? campaign.allocation : null,
+      usagePerCustomer:
+        campaign.quantityPerUser && campaign.quantityPerUser > 0 ? campaign.quantityPerUser : 1,
+    };
+    return { code, create, update };
   }
 
   async recordPromotionUse(eventId: string, code: string) {

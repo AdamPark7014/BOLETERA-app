@@ -79,7 +79,7 @@ export const PICKUP_ROLES = [
 ] as const;
 
 /** Quien vende: el turno usado debe ser suyo. SUPER_ADMIN puede operar cualquiera. */
-function actorOf(user: JwtUser): string | undefined {
+export function actorOf(user: JwtUser): string | undefined {
   return user?.role === 'SUPER_ADMIN' ? undefined : user?.sub;
 }
 

@@ -36,6 +36,11 @@ export type CheckoutDataDto = {
   clientSaleId?: string;
   holdIds?: string[];
   paymentParts?: PosPaymentPart[];
+  /**
+   * Pago mixto que todavía no se reparte: lo manda el ensayo de las cajas, que no sabe cuánto irá en efectivo. Si vienen
+   * `paymentParts`, mandan las partes: mixto solo si dos llevan dinero; con una, se cobra en su forma.
+   */
+  mixed?: boolean;
   cashReceived?: number;
   changeGiven?: number;
   /**
@@ -44,6 +49,11 @@ export type CheckoutDataDto = {
    * reenvíe. Uno menor o igual no pide confirmación. En pago mixto, el total completo (la suma de las partes).
    */
   expectedTotal?: number;
+  /**
+   * El total que devolvió `POST /taquilla/checkout/ensayo` y que ya se le dio a la terminal. Si la orden saldría con
+   * otro, mayor O menor, no se vende: 409 `ORDER_TOTAL_CHANGED`. Sin él, todo como antes.
+   */
+  totalEnsayado?: number;
   /** Boletos de la venta con tipo de comprador (Niño, INAPAM…); el resto es general. */
   buyerTypes?: PosBuyerTypeLine[];
 };

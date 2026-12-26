@@ -31,6 +31,8 @@ import { promotionDiscount } from '../campaign-execution/loyalty';
 import { apartadoEsDelComprador, type Comprador } from '../orders/hold-claim';
 import { PrismaService } from '../prisma/prisma.service';
 
+type LoyaltyPreview = NonNullable<Awaited<ReturnType<CampaignExecutionService['loyaltyPreview']>>>;
+
 interface PricingContext {
   eventId: string;
   offerId: string;
@@ -38,6 +40,8 @@ interface PricingContext {
   timestamp?: Date;
   customerSegment?: 'EARLY_BUYER' | 'REGULAR' | 'VVIP';
   promotionCode?: string;
+  /** La promoción de ese código como quedaría, sin estar guardada (ensayo del cobro con lealtad). */
+  promotion?: Prisma.PromotionGetPayload<object> | LoyaltyPreview;
   /** Cortesía: no meter la lealtad en el mismo lugar del código. */
   skipLoyalty?: boolean;
   /** Canal de la venta: en taquilla el comprador no paga cargo por servicio (regla por canal). */
@@ -249,9 +253,10 @@ export class PricingService {
     let discountFor = (_gross: number) => 0;
     const gross = basePrice * dynamicMultiplier * ctx.quantity;
     if (promotionCode) {
-      const promotion = await this.prisma.promotion.findUnique({
-        where: { code: promotionCode },
-      });
+      const promotion =
+        ctx.promotion?.code === promotionCode
+          ? ctx.promotion
+          : await this.prisma.promotion.findUnique({ where: { code: promotionCode } });
       // La campaña manda (20-12-2026): pausada, terminada, sin publicar o de otro evento no descuenta.
       const gate = await this.campaigns.gatePromotionCode(ctx.eventId, promotionCode);
       if (!gate.blocked && gate.presale && !promotion) {

@@ -124,16 +124,16 @@ describe('TaquillaPosService · venta entre organizaciones', () => {
     return { sell, inventory, orders };
   }
 
-  it('403 si la función es de otra organización que la terminal', async () => {
+  it('404: la función de otra organización que la terminal se contesta como si no existiera', async () => {
     const { sell, inventory, orders } = build('org-arena', 'org-demo');
-    await expect(sell('org-arena')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(sell('org-arena')).rejects.toBeInstanceOf(NotFoundException);
     expect(inventory.createHold).not.toHaveBeenCalled();
     expect(orders.createOrder).not.toHaveBeenCalled();
   });
 
-  it('403 si la terminal es de otra organización que el cajero', async () => {
+  it('404: la terminal de otra organización que el cajero se contesta como si no existiera', async () => {
     const { sell, inventory } = build('org-demo', 'org-demo');
-    await expect(sell('org-arena')).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(sell('org-arena')).rejects.toBeInstanceOf(NotFoundException);
     expect(inventory.createHold).not.toHaveBeenCalled();
   });
 

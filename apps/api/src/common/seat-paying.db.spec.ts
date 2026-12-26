@@ -769,10 +769,57 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
 
   it('no se vende un apartado de otra función aunque la cantidad coincida', async () => {
     const s = await seed();
+    const { vender, createOrder, turno } = await cobroDeCaja(s);
+    // Otra función de la MISMA organización; la de otra organización es el caso de abajo.
+    const funcion = await prisma.event.create({
+      data: {
+        slug: `${s.event.slug}-b`,
+        organizationId: s.org.id,
+        venueId: s.event.venueId,
+        title: 'Segunda función',
+        startsAt: s.event.startsAt,
+        timezone: s.event.timezone,
+        totalCapacity: 10,
+      },
+    });
+    const oferta = await prisma.offer.create({
+      data: {
+        eventId: funcion.id,
+        name: 'VIP',
+        zone: 'VIP',
+        basePrice: '100.00',
+        totalQuantity: 5,
+        remainingQuantity: 5,
+        startDate: s.offer.startDate,
+        endDate: s.offer.endDate,
+      },
+    });
+    const deOtraFuncion = await prisma.seatHold.create({
+      data: {
+        eventId: funcion.id,
+        offerId: oferta.id,
+        channel: SalesChannel.TAQUILLA,
+        cashierId: 'caja-1',
+        sessionId: turno.id,
+        expiresAt: s.hold.expiresAt,
+      },
+    });
+    await expect(vender({ holdIds: [deOtraFuncion.id], quantity: 1 })).rejects.toMatchObject(
+      NO_SON
+    );
+    expect(createOrder).not.toHaveBeenCalled();
+    expect(await vivos([deOtraFuncion.id])).toBe(1);
+  });
+
+  it('un apartado de otra organización no se vende y se contesta como inexistente', async () => {
+    const s = await seed();
     const otra = await seed();
     const { vender, createOrder, turno } = await cobroDeCaja(s);
     await prisma.seatHold.update({ where: { id: otra.hold.id }, data: { sessionId: turno.id } });
-    await expect(vender({ holdIds: [otra.hold.id], quantity: 1 })).rejects.toMatchObject(NO_SON);
+    await expect(vender({ holdIds: [otra.hold.id], quantity: 1 })).rejects.toMatchObject({
+      status: 404,
+      response: { code: 'HOLD_NOT_FOUND' },
+    });
     expect(createOrder).not.toHaveBeenCalled();
     expect(await vivos([otra.hold.id])).toBe(1);
   });

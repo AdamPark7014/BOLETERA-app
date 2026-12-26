@@ -286,6 +286,9 @@ class SettlementUnavailableError extends Error {
   }
 }
 
+/** En centavos enteros: comparar pesos con decimales binarios deja pasar o frena de más. */
+const centavos = (n: number) => Math.round(n * 100);
+
 @Injectable()
 export class OrdersService {
   private readonly logger = new Logger(OrdersService.name);
@@ -306,61 +309,70 @@ export class OrdersService {
     @Optional() private gateways?: PaymentGatewayService
   ) {}
 
-  async createOrder(dto: {
-    eventId: string;
-    offerId?: string;
-    holdIds?: string[];
-    items?: { offerId: string; holdIds: string[] }[];
-    /** Cuántos boletos de cada zona van con descuento por tipo (Niño, INAPAM…); el resto es general. */
-    buyerTypes?: BuyerTypeRequest[];
-    buyerName: string;
-    buyerEmail: string;
-    buyerPhone?: string;
-    userId?: string;
-    paymentMethod?: string;
-    /** Meses sin intereses (tarjeta). Se guarda en PaymentIntent; Banorte aún no lo cobra. */
-    installments?: number;
-    /**
-     * Total que el comprador aprobó en pantalla. Si el de la orden es mayor, 409 `ORDER_TOTAL_CHANGED` con el total
-     * nuevo en vez de cobrar más (order-total.ts). Opcional: sin él, todo igual que antes.
-     */
-    expectedTotal?: number;
-    /**
-     * Total que la caja enseñó después de cotizar con la ruta de ensayo. Solo lo manda quien cotizó ahí y activa el tope con
-     * la foto del apartado. `expectedTotal` no sirve para esto: las cajas de hoy ya lo mandan con el precio de lista.
-     */
-    totalEnsayado?: number;
-    promotionCode?: string;
-    affiliateRef?: string;
-    channel?: SalesChannel;
-    cashierId?: string;
-    idempotencyKey?: string;
-    ipAddress?: string;
-    deviceFingerprint?: string;
-    isComp?: boolean;
-    compReason?: string;
-    posOps?: Record<string, unknown>;
-    /** `sub` del JWT verificado. Nunca se toma del cuerpo de la petición. */
-    actorUserId?: string;
-    /** Rol declarado en el token: solo se audita, el efectivo se lee de BD. */
-    actorRole?: string;
-    /**
-     * Marca las peticiones que entran por el endpoint público. Los llamadores
-     * internos (POS de taquilla) ya pasan por JwtAuthGuard + RolesGuard + PIN
-     * de gerente en su propio controller, así que no se re-autorizan aquí.
-     */
-    untrustedRequest?: boolean;
-    /**
-     * Id de la sesión de invitado FIRMADA (header `x-session-id`, verificada en el controlador; nunca del cuerpo). Solo
-     * sirve para demostrar que quien pide es quien apartó los lugares al retomar una orden; ver order-resume.ts.
-     */
-    guestSessionId?: string;
-    /**
-     * La sesión del mismo header, firmada o no (las sin firma se aceptan mientras `GUEST_SESSION_STRICT` siga apagado):
-     * prueba que el apartado es de quien compra (hold-claim.ts). No sirve para retomar órdenes.
-     */
-    holderSessionId?: string;
-  }) {
+  /**
+   * Todo lo que `createOrder` calcula ANTES de crear algo: apartados, reglas de venta y el total con la cotización
+   * guardada y su tope. La usan el cobro real y `ensayarOrden`, para que la caja vea lo que se va a cobrar.
+   * Lo único que puede escribir es la promoción de lealtad, igual que cualquier cotización.
+   */
+  private async prepararOrden(
+    dto: {
+      eventId: string;
+      offerId?: string;
+      holdIds?: string[];
+      items?: { offerId: string; holdIds: string[] }[];
+      /** Cuántos boletos de cada zona van con descuento por tipo (Niño, INAPAM…); el resto es general. */
+      buyerTypes?: BuyerTypeRequest[];
+      buyerName: string;
+      buyerEmail: string;
+      buyerPhone?: string;
+      userId?: string;
+      paymentMethod?: string;
+      /** Meses sin intereses (tarjeta). Se guarda en PaymentIntent; Banorte aún no lo cobra. */
+      installments?: number;
+      /**
+       * Total que el comprador aprobó en pantalla. Si el de la orden es mayor, 409 `ORDER_TOTAL_CHANGED` con el total
+       * nuevo en vez de cobrar más (order-total.ts). Opcional: sin él, todo igual que antes.
+       */
+      expectedTotal?: number;
+      /**
+       * Total que la caja enseñó después de cotizar con la ruta de ensayo. Solo lo manda quien cotizó ahí y activa el tope con
+       * la foto del apartado. `expectedTotal` no sirve para esto: las cajas de hoy ya lo mandan con el precio de lista.
+       */
+      totalEnsayado?: number;
+      promotionCode?: string;
+      affiliateRef?: string;
+      channel?: SalesChannel;
+      cashierId?: string;
+      idempotencyKey?: string;
+      ipAddress?: string;
+      deviceFingerprint?: string;
+      isComp?: boolean;
+      compReason?: string;
+      posOps?: Record<string, unknown>;
+      /** `sub` del JWT verificado. Nunca se toma del cuerpo de la petición. */
+      actorUserId?: string;
+      /** Rol declarado en el token: solo se audita, el efectivo se lee de BD. */
+      actorRole?: string;
+      /**
+       * Marca las peticiones que entran por el endpoint público. Los llamadores
+       * internos (POS de taquilla) ya pasan por JwtAuthGuard + RolesGuard + PIN
+       * de gerente en su propio controller, así que no se re-autorizan aquí.
+       */
+      untrustedRequest?: boolean;
+      /**
+       * Id de la sesión de invitado FIRMADA (header `x-session-id`, verificada en el controlador; nunca del cuerpo). Solo
+       * sirve para demostrar que quien pide es quien apartó los lugares al retomar una orden; ver order-resume.ts.
+       */
+      guestSessionId?: string;
+      /**
+       * La sesión del mismo header, firmada o no (las sin firma se aceptan mientras `GUEST_SESSION_STRICT` siga apagado):
+       * prueba que el apartado es de quien compra (hold-claim.ts). No sirve para retomar órdenes.
+       */
+      holderSessionId?: string;
+    },
+    /** `soloLectura` (ensayo del cobro): no escribe nada y da además el total de cada forma de pago. */
+    opts: { soloLectura?: boolean } = {}
+  ) {
     const idempotencyKey = dto.idempotencyKey?.trim() || undefined;
     const clientSaleId = this.resolveClientSaleId(dto.posOps);
     const buyerName = dto.buyerName?.trim() || 'Cliente';
@@ -379,7 +391,7 @@ export class OrdersService {
     const llave = idempotencyKey ? `${event.organizationId}:${idempotencyKey}` : undefined;
     if (idempotencyKey) {
       const replay = await this.findByIdempotencyKey(event.organizationId, idempotencyKey);
-      if (replay) return this.replayResponse(replay, dto);
+      if (replay) return { replay: await this.replayResponse(replay, dto) };
     }
 
     // Evento de muestra (common/sample-event.ts): solo la tienda en línea, con tarjeta de demostración. Se decide aquí,
@@ -398,7 +410,7 @@ export class OrdersService {
     // dedupe key. Checked before holds so a replay does not burn inventory.
     if (clientSaleId) {
       const replay = await this.findByClientSaleId(event.organizationId, clientSaleId);
-      if (replay) return this.replayResponse(replay, dto);
+      if (replay) return { replay: await this.replayResponse(replay, dto) };
     }
 
     const lineGroups = await this.resolveOrderLines(dto);
@@ -469,6 +481,369 @@ export class OrdersService {
       );
     }
 
+    // Tipos de comprador: solo se consultan si la compra los pide. Las reglas (zona, máximo, «con un
+    // general») se validan antes de tocar dinero; ver common/buyer-types.ts.
+    const requestedTypes = (dto.buyerTypes ?? []).filter((r) => r.quantity > 0);
+    const buyerTypeRules: BuyerTypeRule[] = requestedTypes.length
+      ? await this.prisma.eventBuyerType.findMany({
+          where: { eventId: event.id },
+          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        })
+      : [];
+    const slotsByOffer = allocateBuyerTypes(
+      lineGroups.map((g) => ({ offerId: g.offerId, quantity: g.holds.length })),
+      requestedTypes,
+      buyerTypeRules
+    );
+
+    let appliedPromotionCode = dto.promotionCode?.trim() || undefined;
+    // La lealtad se escribe al cobrar; el ensayo usa la misma promoción sin guardarla.
+    let lealtad: Awaited<ReturnType<CampaignExecutionService['loyaltyPreview']>> = null;
+    if (!appliedPromotionCode && !compRequested && !muestra) {
+      if (opts.soloLectura) {
+        lealtad = await this.campaigns.loyaltyPreview(dto.eventId);
+        appliedPromotionCode = lealtad?.code;
+      } else {
+        appliedPromotionCode = (await this.campaigns.loyaltyChargeCode(dto.eventId)) ?? undefined;
+      }
+    }
+
+    /** La cuenta de estos apartados en una forma de pago: la que cobra la orden. */
+    const cotizar = async (paymentMethod: string | undefined) => {
+      const pricedLines: {
+        offerId: string;
+        holdIds: string[];
+        holds: (typeof holds)[number][];
+        quantity: number;
+        unitPrice: number;
+        unitFees: number;
+        subtotal: number;
+        fees: number;
+        taxes: number;
+        total: number;
+        discount: number;
+        appliedRules: unknown;
+        /** Partidas de la zona: general y una por tipo de comprador. */
+        slots: PricedSlot[];
+      }[] = [];
+
+      let subtotal = 0;
+      let fees = 0;
+      let taxAmount = 0;
+      let totalAmount = 0;
+      let discountAmount = 0;
+      const appliedRules: unknown[] = [];
+      // Cotización congelada por concepto (common/charges). Se guarda en la orden y es lo que se factura y reembolsa.
+      const chargeLines: ChargeLine[] = [];
+      let promoDiscount = 0;
+      for (const group of lineGroups) {
+        const offer =
+          event.offers.find((o) => o.id === group.offerId) ??
+          (await this.prisma.offer.findFirst({
+            where: { id: group.offerId, eventId: event.id, isAvailable: true },
+          }));
+        if (!offer) throw new BadRequestException(`Offer ${group.offerId} not available`);
+
+        const pricingResult = await this.pricing.calculatePrice({
+          eventId: dto.eventId,
+          offerId: offer.id,
+          quantity: group.holds.length,
+          promotionCode: appliedPromotionCode,
+          promotion: lealtad ?? undefined,
+          // El ensayo ya trae la lealtad de arriba: que la cotización no la escriba.
+          skipLoyalty: compRequested || opts.soloLectura === true,
+          channel,
+          paymentMethod,
+          installments: dto.installments,
+          held: heldQuotes(group.holds),
+        });
+        // ENCARGO08_QUOTED_CAP: PROFECO — el total no sube tras apartar.
+        // Si el hold trae cotización, es tope; si el dinámico bajó, se cobra lo menor.
+        const quotedParts = group.holds.reduce(
+          (acc, h) => {
+            const qt = h.quotedTotal != null ? Number(h.quotedTotal) : null;
+            const qs = h.quotedSubtotal != null ? Number(h.quotedSubtotal) : null;
+            const qf = h.quotedFees != null ? Number(h.quotedFees) : null;
+            const qx = h.quotedTaxes != null ? Number(h.quotedTaxes) : null;
+            if (qt == null || qs == null || qf == null || qx == null) return acc;
+            return {
+              ok: acc.ok,
+              subtotal: acc.subtotal + qs,
+              fees: acc.fees + qf,
+              taxes: acc.taxes + qx,
+              total: acc.total + qt,
+            };
+          },
+          { ok: true as boolean, subtotal: 0, fees: 0, taxes: 0, total: 0 }
+        );
+        const allQuoted = group.holds.every(
+          (h) => h.quotedTotal != null && h.quotedSubtotal != null
+        );
+        let lineSubtotal = Number(pricingResult.subtotal);
+        let lineFees = Number(pricingResult.fees);
+        let lineTaxes = Number(pricingResult.taxes);
+        let lineTotal = Number(pricingResult.total);
+        let lineDiscount = Number(pricingResult.discount);
+        let lines = pricingResult.lines ?? [];
+        // 19-12-2026: el tope se aplicaba concepto por concepto (mínimo de cada uno). Con una
+        // cotización vieja sin IVA desglosado, la orden guardaba IVA 0 pero el total sí lo traía
+        // (corporativa: $1,920,000 + $192,000 = $2,419,200, sin la línea de $307,200). Ahora se
+        // toma la cotización completa o el cálculo completo, y el IVA cierra la cuenta del total.
+        // 25-12-2026: el tope sale de la foto del precio al apartar, con la forma de pago elegida y el descuento. La
+        // caja que no cotizó con el ensayo cobra como siempre: subirle el tope le cobraría más de lo que dijo.
+        const ceiling =
+          channel !== SalesChannel.TAQUILLA || dto.totalEnsayado != null
+            ? pricingResult.ceiling
+            : undefined;
+        if (ceiling) {
+          if (ceiling.total < lineTotal - 0.009) {
+            lineTotal = ceiling.total;
+            lineSubtotal = ceiling.subtotal;
+            lineFees = ceiling.fees;
+            lineTaxes = ceiling.taxes;
+            lineDiscount = ceiling.discount;
+            lines = ceiling.lines;
+          }
+        } else if (
+          allQuoted &&
+          quotedParts.ok &&
+          roundMoney(quotedParts.total) < lineTotal - 0.009
+        ) {
+          lineTotal = roundMoney(quotedParts.total);
+          lineSubtotal = roundMoney(quotedParts.subtotal);
+          lineFees = roundMoney(quotedParts.fees);
+          lineTaxes = roundMoney(quotedParts.taxes);
+          // Sin descuento, total = boletos + cargos + IVA: lo que falte es IVA no desglosado.
+          const gap = roundMoney(lineTotal - (lineSubtotal + lineFees + lineTaxes));
+          if (lineDiscount === 0 && gap > 0.009) lineTaxes = roundMoney(lineTaxes + gap);
+        }
+        chargeLines.push(...lines);
+        const qty = group.holds.length;
+        // La línea ya respeta el tope cotizado; el tipo solo descuenta sobre ella.
+        const slots = splitLineByBuyerType(
+          {
+            quantity: qty,
+            subtotal: lineSubtotal,
+            fees: lineFees,
+            taxes: lineTaxes,
+            total: lineTotal,
+          },
+          slotsByOffer.get(offer.id) ?? [{ buyerType: null, quantity: qty }]
+        );
+        const slotSum = (k: 'subtotal' | 'fees' | 'taxes' | 'total' | 'discount') =>
+          roundMoney(slots.reduce((acc, s) => acc + s[k], 0));
+        lineSubtotal = slotSum('subtotal');
+        lineFees = slotSum('fees');
+        lineTaxes = slotSum('taxes');
+        lineTotal = slotSum('total');
+        const typeDiscount = slotSum('discount');
+        pricedLines.push({
+          offerId: offer.id,
+          holdIds: group.holdIds,
+          holds: group.holds,
+          quantity: qty,
+          unitPrice: qty ? lineSubtotal / qty : 0,
+          unitFees: qty ? lineFees / qty : 0,
+          subtotal: lineSubtotal,
+          fees: lineFees,
+          taxes: lineTaxes,
+          total: lineTotal,
+          discount: lineDiscount + typeDiscount,
+          appliedRules: pricingResult.breakdown.appliedRules,
+          slots,
+        });
+        subtotal += lineSubtotal;
+        fees += lineFees;
+        taxAmount += lineTaxes;
+        totalAmount += lineTotal;
+        promoDiscount += lineDiscount;
+        discountAmount += lineDiscount + typeDiscount;
+        appliedRules.push(...(pricingResult.breakdown.appliedRules ?? []));
+        for (const s of slots) {
+          if (s.buyerType) {
+            appliedRules.push(
+              `Tipo ${s.buyerType.name} (-${s.buyerType.discountPercent}%) x${s.quantity}`
+            );
+          }
+        }
+      }
+
+      return {
+        pricedLines,
+        subtotal,
+        fees,
+        taxAmount,
+        totalAmount,
+        discountAmount,
+        appliedRules,
+        chargeLines,
+        promoDiscount,
+      };
+    };
+
+    // La mixta de caja se guarda como CASH para el corte. Con precio por forma de pago se cotiza como tarjeta: el de
+    // efectivo es solo para quien paga todo en efectivo. Apagado, se cotiza como siempre (hay cargos por método).
+    const forma =
+      methodPricesEnabled() && dto.posOps?.mixed ? 'CARD' : dto.paymentMethod?.toUpperCase();
+    const cuenta = await cotizar(forma);
+    // Solo el ensayo: el total en cada forma, de esta misma preparación. Se dan si el apartado guardó precios distintos
+    // (aunque después hayan quitado el descuento) o si hoy lo son.
+    let porForma: { CARD: number; CASH: number } | undefined;
+    if (
+      opts.soloLectura &&
+      methodPricesEnabled() &&
+      !compRequested &&
+      (lineGroups.some((g) =>
+        heldQuotes(g.holds)?.some(
+          ({ quote }) => Number(quote.units.CASH) !== Number(quote.units.CARD)
+        )
+      ) ||
+        (await this.pricing.hasMethodPrices(
+          dto.eventId,
+          lineGroups.map((g) => g.offerId),
+          ['CARD', 'CASH']
+        )))
+    ) {
+      // La forma ya cotizada arriba no se cotiza otra vez.
+      const totalEn = async (f: 'CARD' | 'CASH') =>
+        roundMoney((f === forma ? cuenta : await cotizar(f)).totalAmount);
+      porForma = { CARD: await totalEn('CARD'), CASH: await totalEn('CASH') };
+    }
+    const { pricedLines, subtotal, appliedRules, chargeLines, promoDiscount } = cuenta;
+    let { fees, taxAmount, totalAmount, discountAmount } = cuenta;
+
+    let promotionId: string | undefined;
+    if (appliedPromotionCode) {
+      const promo = await this.prisma.promotion.findUnique({
+        where: { code: appliedPromotionCode },
+      });
+      // En línea, un código que no descontó nada (no llegó al mínimo) no queda en la orden ni gasta un uso.
+      if (promo && (promoDiscount > 0 || channel === SalesChannel.TAQUILLA)) promotionId = promo.id;
+      else if (promo) appliedPromotionCode = undefined;
+    }
+
+    const isComp = compRequested;
+    if (isComp) {
+      channel = SalesChannel.COURTESY;
+      discountAmount = subtotal + fees + taxAmount;
+      fees = 0;
+      taxAmount = 0;
+      totalAmount = 0;
+    }
+    return {
+      idempotencyKey,
+      clientSaleId,
+      buyerName,
+      event,
+      llave,
+      muestra,
+      holdIds,
+      holds,
+      affiliateRef,
+      actor,
+      channel,
+      cashierId,
+      compRequested,
+      pricedLines,
+      subtotal,
+      fees,
+      taxAmount,
+      totalAmount,
+      discountAmount,
+      appliedRules,
+      chargeLines,
+      appliedPromotionCode,
+      promotionId,
+      isComp,
+      porForma,
+    };
+  }
+
+  /**
+   * Lo que cobraría `createOrder` con estos mismos datos, sin crear nada: la caja lo pide antes de tocar la terminal.
+   */
+  async ensayarOrden(dto: Parameters<OrdersService['prepararOrden']>[0]) {
+    // Con `totalEnsayado` presente se aplica el mismo tope que al cobrar lo ensayado: el ensayo enseña justo eso.
+    const lista = await this.prepararOrden(
+      { ...dto, totalEnsayado: dto.totalEnsayado ?? 0 },
+      { soloLectura: true }
+    );
+    if ('replay' in lista) throw new ConflictException('Esta venta ya se hizo.');
+    const { event, subtotal, fees, taxAmount, totalAmount, discountAmount, porForma } = lista;
+    // Mismos nombres que `/pricing/calculate-cart`: el total de cada forma de pago y lo que se ahorra contra la tarjeta,
+    // cada uno salido de la cuenta que cobra la orden (apartado, tope y cargos). La caja los enseña; no calcula nada.
+    let deCadaForma:
+      | { methodTotals: Record<string, string>; methodSavings: Record<string, string> }
+      | undefined;
+    if (porForma) {
+      const ahorro = centavos(porForma.CARD) - centavos(porForma.CASH);
+      deCadaForma = {
+        methodTotals: { CARD: porForma.CARD.toFixed(2), CASH: porForma.CASH.toFixed(2) },
+        methodSavings: ahorro > 0 ? { CASH: (ahorro / 100).toFixed(2) } : {},
+      };
+    }
+    return {
+      total: roundMoney(totalAmount),
+      subtotal: roundMoney(subtotal),
+      fees: roundMoney(fees),
+      taxes: roundMoney(taxAmount),
+      discount: roundMoney(discountAmount),
+      currency: event.currency,
+      ...deCadaForma,
+    };
+  }
+
+  async createOrder(dto: Parameters<OrdersService['prepararOrden']>[0]) {
+    const lista = await this.prepararOrden(dto);
+    if ('replay' in lista) return lista.replay;
+    const {
+      idempotencyKey,
+      clientSaleId,
+      buyerName,
+      event,
+      llave,
+      muestra,
+      holdIds,
+      holds,
+      affiliateRef,
+      actor,
+      channel,
+      cashierId,
+      compRequested,
+      pricedLines,
+      subtotal,
+      fees,
+      taxAmount,
+      totalAmount,
+      discountAmount,
+      appliedRules,
+      chargeLines,
+      appliedPromotionCode,
+      promotionId,
+      isComp,
+    } = lista;
+    // El comprador aprobó un total en pantalla: si el de la orden es mayor, no se le cobra más sin confirmarlo.
+    // Sin apartar, sin reclamar y sin tocar la pasarela (ver order-total.ts).
+    if (!isComp && totalExceedsExpected(roundMoney(totalAmount), dto.expectedTotal)) {
+      throw orderTotalChanged(
+        roundMoney(dto.expectedTotal!),
+        roundMoney(totalAmount),
+        event.currency
+      );
+    }
+    // La caja ya dio este total a la terminal: si hoy saliera otro (arriba o abajo), no se vende.
+    if (
+      !isComp &&
+      dto.totalEnsayado != null &&
+      centavos(roundMoney(totalAmount)) !== centavos(dto.totalEnsayado)
+    ) {
+      throw orderTotalChanged(
+        roundMoney(dto.totalEnsayado),
+        roundMoney(totalAmount),
+        event.currency
+      );
+    }
+
     let userId = dto.userId;
     if (userId) {
       const linked = await this.prisma.user.findUnique({ where: { id: userId } });
@@ -507,206 +882,6 @@ export class OrdersService {
       userId = hasUnprovenAccess(user) ? await this.holdingAccount(guestEmail, buyerName) : user.id;
     }
 
-    // Tipos de comprador: solo se consultan si la compra los pide. Las reglas (zona, máximo, «con un
-    // general») se validan antes de tocar dinero; ver common/buyer-types.ts.
-    const requestedTypes = (dto.buyerTypes ?? []).filter((r) => r.quantity > 0);
-    const buyerTypeRules: BuyerTypeRule[] = requestedTypes.length
-      ? await this.prisma.eventBuyerType.findMany({
-          where: { eventId: event.id },
-          orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-        })
-      : [];
-    const slotsByOffer = allocateBuyerTypes(
-      lineGroups.map((g) => ({ offerId: g.offerId, quantity: g.holds.length })),
-      requestedTypes,
-      buyerTypeRules
-    );
-
-    const pricedLines: {
-      offerId: string;
-      holdIds: string[];
-      holds: (typeof holds)[number][];
-      quantity: number;
-      unitPrice: number;
-      unitFees: number;
-      subtotal: number;
-      fees: number;
-      taxes: number;
-      total: number;
-      discount: number;
-      appliedRules: unknown;
-      /** Partidas de la zona: general y una por tipo de comprador. */
-      slots: PricedSlot[];
-    }[] = [];
-
-    let subtotal = 0;
-    let fees = 0;
-    let taxAmount = 0;
-    let totalAmount = 0;
-    let discountAmount = 0;
-    const appliedRules: unknown[] = [];
-    // Cotización congelada por concepto (common/charges). Se guarda en la orden y es lo que se factura y reembolsa.
-    const chargeLines: ChargeLine[] = [];
-    let appliedPromotionCode = dto.promotionCode?.trim() || undefined;
-    if (!appliedPromotionCode && !compRequested && !muestra) {
-      appliedPromotionCode = (await this.campaigns.loyaltyChargeCode(dto.eventId)) ?? undefined;
-    }
-
-    let promoDiscount = 0;
-    for (const group of lineGroups) {
-      const offer =
-        event.offers.find((o) => o.id === group.offerId) ??
-        (await this.prisma.offer.findFirst({
-          where: { id: group.offerId, eventId: event.id, isAvailable: true },
-        }));
-      if (!offer) throw new BadRequestException(`Offer ${group.offerId} not available`);
-
-      const pricingResult = await this.pricing.calculatePrice({
-        eventId: dto.eventId,
-        offerId: offer.id,
-        quantity: group.holds.length,
-        promotionCode: appliedPromotionCode,
-        skipLoyalty: compRequested,
-        channel,
-        // La mixta de caja se guarda como CASH para el corte. Con precio por forma de pago se cotiza como tarjeta: el
-        // de efectivo es solo para quien paga todo en efectivo. Apagado, se cotiza como siempre (hay cargos por método).
-        paymentMethod:
-          methodPricesEnabled() && dto.posOps?.mixed ? 'CARD' : dto.paymentMethod?.toUpperCase(),
-        installments: dto.installments,
-        held: heldQuotes(group.holds),
-      });
-      // ENCARGO08_QUOTED_CAP: PROFECO — el total no sube tras apartar.
-      // Si el hold trae cotización, es tope; si el dinámico bajó, se cobra lo menor.
-      const quotedParts = group.holds.reduce(
-        (acc, h) => {
-          const qt = h.quotedTotal != null ? Number(h.quotedTotal) : null;
-          const qs = h.quotedSubtotal != null ? Number(h.quotedSubtotal) : null;
-          const qf = h.quotedFees != null ? Number(h.quotedFees) : null;
-          const qx = h.quotedTaxes != null ? Number(h.quotedTaxes) : null;
-          if (qt == null || qs == null || qf == null || qx == null) return acc;
-          return {
-            ok: acc.ok,
-            subtotal: acc.subtotal + qs,
-            fees: acc.fees + qf,
-            taxes: acc.taxes + qx,
-            total: acc.total + qt,
-          };
-        },
-        { ok: true as boolean, subtotal: 0, fees: 0, taxes: 0, total: 0 }
-      );
-      const allQuoted = group.holds.every((h) => h.quotedTotal != null && h.quotedSubtotal != null);
-      let lineSubtotal = Number(pricingResult.subtotal);
-      let lineFees = Number(pricingResult.fees);
-      let lineTaxes = Number(pricingResult.taxes);
-      let lineTotal = Number(pricingResult.total);
-      let lineDiscount = Number(pricingResult.discount);
-      let lines = pricingResult.lines ?? [];
-      // 19-12-2026: el tope se aplicaba concepto por concepto (mínimo de cada uno). Con una
-      // cotización vieja sin IVA desglosado, la orden guardaba IVA 0 pero el total sí lo traía
-      // (corporativa: $1,920,000 + $192,000 = $2,419,200, sin la línea de $307,200). Ahora se
-      // toma la cotización completa o el cálculo completo, y el IVA cierra la cuenta del total.
-      // 25-12-2026: el tope sale de la foto del precio al apartar, con la forma de pago elegida y el descuento. La
-      // caja que no cotizó con el ensayo cobra como siempre: subirle el tope le cobraría más de lo que dijo.
-      const ceiling =
-        channel !== SalesChannel.TAQUILLA || dto.totalEnsayado != null
-          ? pricingResult.ceiling
-          : undefined;
-      if (ceiling) {
-        if (ceiling.total < lineTotal - 0.009) {
-          lineTotal = ceiling.total;
-          lineSubtotal = ceiling.subtotal;
-          lineFees = ceiling.fees;
-          lineTaxes = ceiling.taxes;
-          lineDiscount = ceiling.discount;
-          lines = ceiling.lines;
-        }
-      } else if (allQuoted && quotedParts.ok && roundMoney(quotedParts.total) < lineTotal - 0.009) {
-        lineTotal = roundMoney(quotedParts.total);
-        lineSubtotal = roundMoney(quotedParts.subtotal);
-        lineFees = roundMoney(quotedParts.fees);
-        lineTaxes = roundMoney(quotedParts.taxes);
-        // Sin descuento, total = boletos + cargos + IVA: lo que falte es IVA no desglosado.
-        const gap = roundMoney(lineTotal - (lineSubtotal + lineFees + lineTaxes));
-        if (lineDiscount === 0 && gap > 0.009) lineTaxes = roundMoney(lineTaxes + gap);
-      }
-      chargeLines.push(...lines);
-      const qty = group.holds.length;
-      // La línea ya respeta el tope cotizado; el tipo solo descuenta sobre ella.
-      const slots = splitLineByBuyerType(
-        {
-          quantity: qty,
-          subtotal: lineSubtotal,
-          fees: lineFees,
-          taxes: lineTaxes,
-          total: lineTotal,
-        },
-        slotsByOffer.get(offer.id) ?? [{ buyerType: null, quantity: qty }]
-      );
-      const slotSum = (k: 'subtotal' | 'fees' | 'taxes' | 'total' | 'discount') =>
-        roundMoney(slots.reduce((acc, s) => acc + s[k], 0));
-      lineSubtotal = slotSum('subtotal');
-      lineFees = slotSum('fees');
-      lineTaxes = slotSum('taxes');
-      lineTotal = slotSum('total');
-      const typeDiscount = slotSum('discount');
-      pricedLines.push({
-        offerId: offer.id,
-        holdIds: group.holdIds,
-        holds: group.holds,
-        quantity: qty,
-        unitPrice: qty ? lineSubtotal / qty : 0,
-        unitFees: qty ? lineFees / qty : 0,
-        subtotal: lineSubtotal,
-        fees: lineFees,
-        taxes: lineTaxes,
-        total: lineTotal,
-        discount: lineDiscount + typeDiscount,
-        appliedRules: pricingResult.breakdown.appliedRules,
-        slots,
-      });
-      subtotal += lineSubtotal;
-      fees += lineFees;
-      taxAmount += lineTaxes;
-      totalAmount += lineTotal;
-      promoDiscount += lineDiscount;
-      discountAmount += lineDiscount + typeDiscount;
-      appliedRules.push(...(pricingResult.breakdown.appliedRules ?? []));
-      for (const s of slots) {
-        if (s.buyerType) {
-          appliedRules.push(
-            `Tipo ${s.buyerType.name} (-${s.buyerType.discountPercent}%) x${s.quantity}`
-          );
-        }
-      }
-    }
-
-    let promotionId: string | undefined;
-    if (appliedPromotionCode) {
-      const promo = await this.prisma.promotion.findUnique({
-        where: { code: appliedPromotionCode },
-      });
-      // En línea, un código que no descontó nada (no llegó al mínimo) no queda en la orden ni gasta un uso.
-      if (promo && (promoDiscount > 0 || channel === SalesChannel.TAQUILLA)) promotionId = promo.id;
-      else if (promo) appliedPromotionCode = undefined;
-    }
-
-    const isComp = compRequested;
-    if (isComp) {
-      channel = SalesChannel.COURTESY;
-      discountAmount = subtotal + fees + taxAmount;
-      fees = 0;
-      taxAmount = 0;
-      totalAmount = 0;
-    }
-    // El comprador aprobó un total en pantalla: si el de la orden es mayor, no se le cobra más sin confirmarlo.
-    // Sin apartar, sin reclamar y sin tocar la pasarela (ver order-total.ts).
-    if (!isComp && totalExceedsExpected(roundMoney(totalAmount), dto.expectedTotal)) {
-      throw orderTotalChanged(
-        roundMoney(dto.expectedTotal!),
-        roundMoney(totalAmount),
-        event.currency
-      );
-    }
     const frozenLines = freezeChargeLines(chargeLines, totalAmount, isComp);
 
     // `Date.now()` era monótono (adivinable) y colisionaba en picos (F1-28 / F2-01).
