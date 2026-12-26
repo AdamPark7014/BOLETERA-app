@@ -7,6 +7,20 @@ name: Táctil (iPhone, WebKit)
 
 on:
   workflow_dispatch:
+    # Para medir una prueba intermitente: correr solo las que coinciden, varias veces y sin reintentos.
+    inputs:
+      filtro:
+        description: 'Patrón -g de Playwright (vacío = todas)'
+        required: false
+        default: ''
+      proyecto:
+        description: 'Proyecto de Playwright (vacío = todos)'
+        required: false
+        default: ''
+      repetir:
+        description: 'Veces que se repite cada prueba (1 = normal)'
+        required: false
+        default: '1'
   push:
     branches: [main]
     paths:
@@ -24,7 +38,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: tactil-${{ github.ref }}
+  # Una corrida a mano no cancela ni la cancelan: así se lanzan varias para medir.
+  group: tactil-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'push' }}
   cancel-in-progress: true
 
 jobs:
@@ -169,7 +184,18 @@ jobs:
           TACTIL_EXIGIR: '1'
           TACTIL_TIENDA_GRANDE: '1'
           TACTIL_SALIDA: ${{ runner.temp }}/tactil/capturas
-        run: pnpm exec playwright test -c e2e/tactil/playwright.config.ts --trace off
+          FILTRO: ${{ inputs.filtro }}
+          PROYECTO: ${{ inputs.proyecto }}
+          REPETIR: ${{ inputs.repetir }}
+        run: |
+          set -- -c e2e/tactil/playwright.config.ts --trace off
+          [ -n "$FILTRO" ] && set -- "$@" -g "$FILTRO"
+          [ -n "$PROYECTO" ] && set -- "$@" --project="$PROYECTO"
+          if [ -n "$REPETIR" ] && [ "$REPETIR" != "1" ]; then
+            case "$REPETIR" in *[!0-9]*) echo "repetir no es un número" >&2; exit 1;; esac
+            set -- "$@" --repeat-each="$REPETIR" --retries=0
+          fi
+          pnpm exec playwright test "$@"
 
       - name: Subir capturas y registros
         if: failure()
