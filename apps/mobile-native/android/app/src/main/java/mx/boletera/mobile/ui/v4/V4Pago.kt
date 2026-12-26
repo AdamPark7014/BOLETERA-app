@@ -1,6 +1,7 @@
 package mx.boletera.mobile.ui.v4
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,17 +14,23 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -42,10 +49,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.flow.drop
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ApiClient
@@ -105,7 +112,8 @@ import mx.boletera.mobile.ui.openCustomTab
 /*
  * Pago, sistema v4 (maqueta 05-pago). Solo cambia lo que se ve: el apartado y su cuenta atrás, el total y el desglose que manda el
  * servidor, los tipos de boleto, el cupón, los métodos y los meses sin intereses, los avisos de error y el candado contra el doble
- * toque son los mismos de la pantalla de antes (`CheckoutScreen`, que queda para el teléfono acostado y la tableta horizontal).
+ * toque son los mismos de la pantalla de antes. Con el teléfono acostado o la tableta horizontal son las mismas piezas en dos columnas
+ * (`acostado`): el evento, el desglose y el total con «Pagar» a la izquierda; los datos y la forma de pago a la derecha.
  * Mismos nombres, orden y textos que el Pago de iPhone (`V4Pago.swift`).
  */
 
@@ -159,13 +167,15 @@ fun V4PagoScreen(
     eventoArte: ArteEvento? = null,
     /** La persona escribió o cambió algo: sigue en el pago (renovar el apartado). */
     onActividad: () -> Unit = {},
-    /** Forma de pago y meses que ya se habían elegido: al girar el teléfono se pasa a la otra pantalla de Pago sin perderlos. */
+    /** Forma de pago y meses que ya se habían elegido: si la pantalla se vuelve a crear no se pierden. */
     metodoInicial: String = "CARD",
     mesesInicial: Int? = null,
-    /** Lo escrito en «Tus datos»; quien llama lo comparte entre el Pago vertical y el acostado. */
+    /** Lo escrito en «Tus datos»: lo guarda quien llama. */
     contacto: ContactoDelPago = remember { ContactoDelPago(defaultName, defaultEmail, defaultPhone) },
 ) {
     val ctx = LocalContext.current
+    // Teléfono acostado o tableta horizontal: dos columnas.
+    val acostado = v4Forma().acostada
     var name by contacto::nombre
     var email by contacto::correo
     var phone by contacto::celular
@@ -243,103 +253,105 @@ fun V4PagoScreen(
     }
 
     val matiz = rememberMatizDelEvento(eventoArte, eventoImagen)
-    V4Tema(matiz = matiz, ancho = v4AnchoDeLectura()) {
-        val c = LocalV4.current
+    V4Tema(matiz = matiz, ancho = if (acostado) V4Forma.ANCHO_CONTENIDO else v4AnchoDeLectura()) {
         // Con sesión no se vuelve a pedir nombre ni correo: se ve en una línea y un lápiz. Los campos salen solo si falta un dato
         // de la cuenta o si la persona toca el lápiz.
         val datosDeCuenta = defaultName.isNotBlank() && correoPlausible(defaultEmail)
         val deshabilitar = vencido || busy
-        Column(Modifier.fillMaxSize().imePadding()) {
-            V4PagoBarra(expiresAt = expiresAt, ahora = ahora, vencido = vencido, onVolver = onVolver)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = V4Dim.Pad, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                V4PagoEvento(
-                    titulo = eventTitle,
-                    inicioIso = eventoInicio,
-                    zonaHoraria = eventoZona,
-                    respaldoDeFecha = eventDetail,
-                    lugar = eventoLugar,
-                    imagen = eventoImagen,
-                    arte = eventoArte,
-                    zona = zona,
-                    lugares = seatSummary,
+        val fallo = conflicto?.let { avisoDeConflicto(it) { monto -> precio(monto) } } ?: avisoDeFalloDePago(error)
+        val pagar: () -> Unit = pagar@{
+            val ahoraMs = System.currentTimeMillis()
+            if (!listoParaPagar || toqueRepetido(ahoraMs, ultimoToque)) return@pagar
+            ultimoToque = ahoraMs
+            onPagar(name, email, phone, method, if (mostrarMsi && installments > 1) installments else null)
+        }
+        val evento: @Composable () -> Unit = {
+            V4PagoEvento(
+                titulo = eventTitle,
+                inicioIso = eventoInicio,
+                zonaHoraria = eventoZona,
+                respaldoDeFecha = eventDetail,
+                lugar = eventoLugar,
+                imagen = eventoImagen,
+                arte = eventoArte,
+                zona = zona,
+                lugares = seatSummary,
+            )
+            if (vencido) {
+                V4PagoAviso(
+                    "El apartado venció y los lugares se liberaron. Vuelve al evento para elegir otra vez.",
+                    V4PagoTonoAviso.Aviso,
                 )
-                if (vencido) {
-                    V4PagoAviso(
-                        "El apartado venció y los lugares se liberaron. Vuelve al evento para elegir otra vez.",
-                        V4PagoTonoAviso.Aviso,
-                    )
-                }
-                if (tipos.isNotEmpty() && cantidad > 0) {
-                    V4PagoTipos(
-                        cantidad = cantidad,
-                        tipos = tipos,
-                        seleccion = seleccion,
-                        cotizacion = cotizacion?.takeIf { !cotizando },
-                        avisoTipos = avisoTipos,
-                        deshabilitar = deshabilitar,
-                        onElegirTipo = onElegirTipo,
-                    )
-                }
-                V4PagoComprador(
-                    nombre = name,
-                    correo = email,
-                    celular = phone,
-                    onNombre = { name = it },
-                    onCorreo = { email = it },
-                    onCelular = { phone = it },
-                    datosDeCuenta = datosDeCuenta,
-                    editando = editando,
-                    onEditar = { editando = it },
-                    habilitado = !vencido,
-                )
-                V4PagoMetodos(
-                    metodos = metodos,
-                    metodo = method,
-                    onMetodo = {
-                        method = it
-                        if (it != "CARD") installments = 1
-                    },
-                    mostrarMsi = mostrarMsi,
-                    planes = planes,
-                    plan = installments,
-                    onPlan = { installments = it },
-                    total = estimatedTotal,
-                    // Mientras se vuelve a cotizar, los totales de antes ya no valen: las filas dicen que se calculan, sin brincar.
-                    cotizacion = cotizacion?.takeIf { !cotizando },
-                    calculando = cotizando && !cotizacion?.methodTotals.isNullOrEmpty(),
-                    habilitado = !vencido,
-                )
-                if (eventId != null) {
-                    V4PagoCodigo(
-                        eventId = eventId,
-                        correo = email,
-                        aplicado = codigoPromo,
-                        aviso = avisoCodigo,
-                        onCambio = onCodigoPromo,
-                    )
-                }
-                V4PagoTotales(
-                    resumenDeBoletos = V4PagoLogica.resumenDeBoletos(cantidad, zona),
-                    total = estimatedTotal,
-                    cotizacion = cotizacion,
-                    cotizando = cotizando,
-                    errorCotizacion = errorCotizacion,
-                    avisoTipos = avisoTipos,
-                    onRecotizar = onRecotizar,
-                )
-                // Solo en compilaciones de desarrollo: un texto técnico no llega a la tienda (capataz r3, B-05).
-                if (config?.demo == true && BuildConfig.DEBUG) {
-                    V4PagoAviso("Modo demostración: no se hace ningún cargo real.", V4PagoTonoAviso.Info)
-                }
-                Spacer(Modifier.height(4.dp))
             }
+        }
+        val formulario: @Composable () -> Unit = {
+            if (tipos.isNotEmpty() && cantidad > 0) {
+                V4PagoTipos(
+                    cantidad = cantidad,
+                    tipos = tipos,
+                    seleccion = seleccion,
+                    cotizacion = cotizacion?.takeIf { !cotizando },
+                    avisoTipos = avisoTipos,
+                    deshabilitar = deshabilitar,
+                    onElegirTipo = onElegirTipo,
+                )
+            }
+            V4PagoComprador(
+                nombre = name,
+                correo = email,
+                celular = phone,
+                onNombre = { name = it },
+                onCorreo = { email = it },
+                onCelular = { phone = it },
+                datosDeCuenta = datosDeCuenta,
+                editando = editando,
+                onEditar = { editando = it },
+                habilitado = !vencido,
+            )
+            V4PagoMetodos(
+                metodos = metodos,
+                metodo = method,
+                onMetodo = {
+                    method = it
+                    if (it != "CARD") installments = 1
+                },
+                mostrarMsi = mostrarMsi,
+                planes = planes,
+                plan = installments,
+                onPlan = { installments = it },
+                total = estimatedTotal,
+                // Mientras se vuelve a cotizar, los totales de antes ya no valen: las filas dicen que se calculan, sin brincar.
+                cotizacion = cotizacion?.takeIf { !cotizando },
+                calculando = cotizando && !cotizacion?.methodTotals.isNullOrEmpty(),
+                habilitado = !vencido,
+            )
+            if (eventId != null) {
+                V4PagoCodigo(
+                    eventId = eventId,
+                    correo = email,
+                    aplicado = codigoPromo,
+                    aviso = avisoCodigo,
+                    onCambio = onCodigoPromo,
+                )
+            }
+        }
+        val totales: @Composable () -> Unit = {
+            V4PagoTotales(
+                resumenDeBoletos = V4PagoLogica.resumenDeBoletos(cantidad, zona),
+                total = estimatedTotal,
+                cotizacion = cotizacion,
+                cotizando = cotizando,
+                errorCotizacion = errorCotizacion,
+                avisoTipos = avisoTipos,
+                onRecotizar = onRecotizar,
+                conTotal = !acostado,
+            )
+            // Solo en compilaciones de desarrollo: un texto técnico no llega a la tienda (capataz r3, B-05).
+            if (config?.demo == true && BuildConfig.DEBUG) {
+                V4PagoAviso("Modo demostración: no se hace ningún cargo real.", V4PagoTonoAviso.Info)
+            }
+        }
+        val pie: @Composable () -> Unit = {
             V4PagoPie(
                 vencido = vencido,
                 procesando = busy,
@@ -350,18 +362,62 @@ fun V4PagoScreen(
                 faltanDatos = name.isBlank() || !correoPlausible(email),
                 conMeses = mostrarMsi && installments > 1,
                 meses = installments,
-                fallo = conflicto?.let { avisoDeConflicto(it) { monto -> precio(monto) } } ?: avisoDeFalloDePago(error),
+                fallo = fallo.takeIf { !acostado },
+                conTotal = acostado,
                 onVolver = onVolver,
                 onContinuarCompra = onContinuarCompra,
                 onRevisarCompra = onRevisarCompra,
-                onPagar = {
-                    val ahoraMs = System.currentTimeMillis()
-                    if (!listoParaPagar || toqueRepetido(ahoraMs, ultimoToque)) return@V4PagoPie
-                    ultimoToque = ahoraMs
-                    onPagar(name, email, phone, method, if (mostrarMsi && installments > 1) installments else null)
-                },
+                onPagar = pagar,
             )
         }
+        // Acostado, la cámara y la barra de navegación quedan a los lados.
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).imePadding()) {
+            V4PagoBarra(expiresAt = expiresAt, ahora = ahora, vencido = vencido, onVolver = onVolver)
+            if (acostado) {
+                val izquierda = rememberScrollState()
+                // Un error del cobro va arriba de la columna de «Pagar»: se sube para que se lea.
+                LaunchedEffect(fallo) { if (fallo != null) izquierda.animateScrollTo(0) }
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        V4PagoColumna(izquierda, Modifier.weight(1f)) {
+                            if (fallo != null && !vencido) V4PagoFallo(fallo, onVolver, onContinuarCompra, onRevisarCompra, pagar)
+                            evento()
+                            totales()
+                        }
+                        pie()
+                    }
+                    V4PagoColumna(rememberScrollState(), Modifier.weight(1f).fillMaxHeight(), Modifier.navigationBarsPadding()) { formulario() }
+                }
+            } else {
+                V4PagoColumna(rememberScrollState(), Modifier.weight(1f)) {
+                    evento()
+                    formulario()
+                    totales()
+                }
+                pie()
+            }
+        }
+    }
+}
+
+/** Una columna del Pago que se desliza. */
+@Composable
+private fun V4PagoColumna(
+    desliza: ScrollState,
+    modifier: Modifier,
+    dentro: Modifier = Modifier,
+    contenido: @Composable () -> Unit,
+) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .verticalScroll(desliza)
+            .then(dentro)
+            .padding(horizontal = V4Dim.Pad, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        contenido()
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -1043,7 +1099,6 @@ private fun V4PagoCodigo(
 // ── Totales ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** El desglose y el total que manda el servidor. Mientras llega, o si falló, no se inventa ninguno. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun V4PagoTotales(
     resumenDeBoletos: String,
@@ -1053,6 +1108,8 @@ private fun V4PagoTotales(
     errorCotizacion: String?,
     avisoTipos: String?,
     onRecotizar: () -> Unit,
+    /** Acostado, el total va fijo junto a «Pagar» y aquí queda solo el desglose. */
+    conTotal: Boolean = true,
 ) {
     val c = LocalV4.current
     V4Tarjeta(relleno = PaddingValues(20.dp)) {
@@ -1086,19 +1143,9 @@ private fun V4PagoTotales(
             } else {
                 Text(resumenDeBoletos, color = c.tx2, style = V4Letra.Body)
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-            // Con letra grande el total pasa a su propio renglón en lugar de apretarse junto al texto.
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Column(Modifier.align(Alignment.CenterVertically)) {
-                    Text("Total a pagar", color = c.tx, style = V4Letra.Strong)
-                    Text("Incluye cargos e IVA", color = c.tx2, style = V4Letra.Meta)
-                }
-                // Mientras recalcula no se enseña el total de antes: puede ser el de otra forma de pago.
-                V4CifraQueCabe(if (cotizando) "—" else precio(total), if (cotizando) c.tx2 else c.tx, Modifier.align(Alignment.CenterVertically))
+            if (conTotal) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                V4PagoTotal(total, cotizando)
             }
             val falla = fraseSegura(errorCotizacion, "calcular el total")
             if (falla != null) {
@@ -1106,6 +1153,26 @@ private fun V4PagoTotales(
                 V4Boton("Volver a calcular", onClick = onRecotizar, estilo = V4EstiloBoton.Secundario, icono = V4Gl.ArrowClockwise, alto = V4Dim.Tap)
             }
         }
+    }
+}
+
+/** «Total a pagar» y su cifra. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun V4PagoTotal(total: Double, cotizando: Boolean) {
+    val c = LocalV4.current
+    // Con letra grande el total pasa a su propio renglón en lugar de apretarse junto al texto.
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Column(Modifier.align(Alignment.CenterVertically)) {
+            Text("Total a pagar", color = c.tx, style = V4Letra.Strong)
+            Text("Incluye cargos e IVA", color = c.tx2, style = V4Letra.Meta)
+        }
+        // Mientras recalcula no se enseña el total de antes: puede ser el de otra forma de pago.
+        V4CifraQueCabe(if (cotizando) "—" else precio(total), if (cotizando) c.tx2 else c.tx, Modifier.align(Alignment.CenterVertically))
     }
 }
 
@@ -1143,6 +1210,8 @@ private fun V4PagoPie(
     conMeses: Boolean,
     meses: Int,
     fallo: AvisoDePago?,
+    /** Acostado: el total queda fijo arriba del botón y nada lo tapa. */
+    conTotal: Boolean,
     onVolver: () -> Unit,
     onContinuarCompra: () -> Unit,
     onRevisarCompra: (String?) -> Unit,
@@ -1164,34 +1233,8 @@ private fun V4PagoPie(
         if (vencido) {
             V4Boton("Volver al evento", onClick = onVolver, icono = V4Gl.ArrowUUpLeft)
         } else {
-            if (fallo != null) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(V4Dim.RMd))
-                        .background(if (fallo.soloAviso) c.warnBg else c.badBg)
-                        .padding(16.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite },
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val tono = if (fallo.soloAviso) c.warn else c.bad
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        V4Icono(if (fallo.soloAviso) V4Gl.WarningFill else V4Gl.WarningOctagonFill, tono, tam = 20.dp)
-                        Text(fallo.titulo, color = tono, style = V4Letra.Strong, modifier = Modifier.weight(1f))
-                    }
-                    Text(fallo.detalle, color = c.tx, style = V4Letra.Body)
-                    if (fallo.continuarCompra) {
-                        V4Boton("Continuar mi compra", onClick = onContinuarCompra, alto = V4Dim.Tap)
-                    }
-                    if (fallo.elegirDeNuevo) {
-                        V4Boton(fallo.etiquetaElegir, onClick = onVolver, estilo = V4EstiloBoton.Secundario, alto = V4Dim.Tap)
-                    }
-                    if (fallo.compraEnProceso) {
-                        V4Boton(fallo.etiquetaRevisar, onClick = { onRevisarCompra(fallo.publicIdDeCompra) }, alto = V4Dim.Tap)
-                        V4Boton(fallo.etiquetaOtraVez, onClick = onPagar, estilo = V4EstiloBoton.Secundario, alto = V4Dim.Tap)
-                    }
-                }
-            }
+            if (conTotal) V4PagoTotal(total, calculando)
+            if (fallo != null) V4PagoFallo(fallo, onVolver, onContinuarCompra, onRevisarCompra, onPagar)
             val apoyo = V4PagoLogica.motivoDelBloqueo(vencido, calculando, faltanDatos)
                 ?: if (conMeses && metodo.equals("CARD", ignoreCase = true)) V4PagoLogica.resumenDePago(metodo, meses) else null
             if (apoyo != null) {
@@ -1204,6 +1247,44 @@ private fun V4PagoPie(
                 habilitado = listo || procesando,
                 cargando = procesando,
             )
+        }
+    }
+}
+
+/** El error del cobro o del pedido, con lo que se puede hacer. */
+@Composable
+private fun V4PagoFallo(
+    fallo: AvisoDePago,
+    onVolver: () -> Unit,
+    onContinuarCompra: () -> Unit,
+    onRevisarCompra: (String?) -> Unit,
+    onPagar: () -> Unit,
+) {
+    val c = LocalV4.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(V4Dim.RMd))
+            .background(if (fallo.soloAviso) c.warnBg else c.badBg)
+            .padding(16.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        val tono = if (fallo.soloAviso) c.warn else c.bad
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            V4Icono(if (fallo.soloAviso) V4Gl.WarningFill else V4Gl.WarningOctagonFill, tono, tam = 20.dp)
+            Text(fallo.titulo, color = tono, style = V4Letra.Strong, modifier = Modifier.weight(1f))
+        }
+        Text(fallo.detalle, color = c.tx, style = V4Letra.Body)
+        if (fallo.continuarCompra) {
+            V4Boton("Continuar mi compra", onClick = onContinuarCompra, alto = V4Dim.Tap)
+        }
+        if (fallo.elegirDeNuevo) {
+            V4Boton(fallo.etiquetaElegir, onClick = onVolver, estilo = V4EstiloBoton.Secundario, alto = V4Dim.Tap)
+        }
+        if (fallo.compraEnProceso) {
+            V4Boton(fallo.etiquetaRevisar, onClick = { onRevisarCompra(fallo.publicIdDeCompra) }, alto = V4Dim.Tap)
+            V4Boton(fallo.etiquetaOtraVez, onClick = onPagar, estilo = V4EstiloBoton.Secundario, alto = V4Dim.Tap)
         }
     }
 }

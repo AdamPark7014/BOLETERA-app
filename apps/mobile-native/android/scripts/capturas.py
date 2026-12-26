@@ -950,6 +950,17 @@ def exigir_en_pago(p: Pantalla, cuando: str, esperados: dict) -> None:
     p.notas.append(f"giro en Pago, {cuando}: siguen {', '.join(esperados)}")
 
 
+def total_a_la_vista(p: Pantalla) -> None:
+    """Acostado, «Total a pagar» y su cifra se ven enteros arriba de «Pagar», sin deslizar."""
+    p.volcar()
+    boton = p.buscar(re.compile(r"^Pagar \$"))
+    cifra = [n for n in (p.buscar(re.compile(r"^\$[\d,]+\.\d\d$")) or []) if boton and n.b <= boton[0].t and boton[0].t - n.b < p.H * 0.25]
+    if not boton or not p.buscar("Total a pagar") or not cifra:
+        p.evidencia("giro-falla-total")
+        raise RuntimeError("acostado, el total no se ve entero arriba de «Pagar»")
+    p.notas.append("giro en Pago, acostado: el total se ve entero arriba de «Pagar»")
+
+
 def abre_la_cartelera(p: Pantalla) -> bool:
     """La pestaña «Inicio» abre la cartelera. Vuelve donde se había quedado: se sube antes de buscar lo de arriba."""
     if not pestana(p, "Inicio"):
@@ -1012,11 +1023,12 @@ def giro_en_pago(p: Pantalla) -> None:
     p.captura("giro-1-vertical-6-meses", con_meses, t=10)
     try:
         girar(p, True)
-        exigir_en_pago(p, "acostado con tarjeta", {"6 meses": re.compile(r"6 pagos de"), **escritos})
+        exigir_en_pago(p, "acostado con tarjeta", {"6 meses": con_meses, "hora en 24 h": re.compile(r"\b20:00\b"), **escritos})
+        total_a_la_vista(p)
         p.captura("giro-2-acostado-datos", datos[0], t=10)
-        if p.buscar_bajando(re.compile(r"6 pagos de")) is not None:
-            p.captura("giro-3-acostado-6-meses", re.compile(r"6 pagos de"), t=10)
-        spei = p.buscar_bajando("SPEI", exacto=True, xmin=0.5, ymin=0.47, ymax=0.9)
+        if p.buscar_bajando("6 meses", exacto=True, xmin=0.5, ymin=0.28, ymax=0.9) is not None:
+            p.captura("giro-3-acostado-6-meses", con_meses, t=10)
+        spei = p.buscar_bajando(["SPEI", "Transferencia SPEI"], exacto=True, xmin=0.5, ymin=0.28, ymax=0.9)
         if spei is None:
             raise RuntimeError("acostado no vi «SPEI»")
         p.tocar_nodo(spei)

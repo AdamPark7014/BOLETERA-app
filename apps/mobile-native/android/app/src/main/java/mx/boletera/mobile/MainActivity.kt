@@ -16,7 +16,6 @@ import mx.boletera.mobile.ui.comun.DosPaneles
 import mx.boletera.mobile.ui.comun.AvisoBT
 import mx.boletera.mobile.ui.comun.DatosFila
 import mx.boletera.mobile.ui.comprador.Adaptable
-import mx.boletera.mobile.ui.comprador.ContenidoCentrado
 import mx.boletera.mobile.ui.v4.V4GuardadosScreen
 import mx.boletera.mobile.ui.v4.V4DatosYSeguridadScreen
 import mx.boletera.mobile.ui.v4.V4MisComprasScreen
@@ -149,9 +148,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -796,129 +793,67 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         }
                     }
                 }
-                // Vertical: el Pago v4 (maqueta 05). Teléfono acostado y tableta horizontal conservan el Pago de antes hasta su diseño (90-93).
-                BoxWithConstraints(Modifier.fillMaxSize().anotaToques(vm::huboActividadEnElPago)) {
-                    val acostado = maxWidth > maxHeight
-                    if (acostado) {
-                        Box(Modifier.fillMaxSize().systemBarsPadding()) {
-                            CheckoutScreen(
-                                onActividad = vm::huboActividadEnElPago,
-                                eventTitle = chk.eventTitle,
-                                eventDetail = chk.eventDetail,
-                                eventoInicio = chk.eventoInicio,
-                                eventoLugar = chk.eventoLugar,
-                                eventoImagen = chk.eventoImagen,
-                                defaultPhone = vm.session.userPhone().orEmpty(),
-                                onSeguirExplorando = { salirDeLaCompra(Tab.Inicio.route) },
-                                eventId = chk.eventId.takeIf { it.isNotBlank() },
-                                codigoPromo = chk.codigoPromo,
-                                onCodigoPromo = vm::aplicarCodigo,
-                                avisoCodigo = chk.avisoCodigo,
-                                seatSummary = chk.seatSummary,
-                                estimatedTotal = chk.estimatedTotal,
-                                expiresAt = chk.expiresAt,
-                                config = chk.config,
-                                defaultName = vm.session.userName().orEmpty(),
-                                defaultEmail = vm.session.userEmail().orEmpty(),
-                                busy = chk.busy,
-                                error = chk.error,
-                                conflicto = chk.conflicto,
-                                onContinuarCompra = vm::continuarCompraEnCurso,
-                                onRevisarCompra = { id ->
-                                    // Un intento anterior pudo cobrar: se va a ver esa compra (o a Mis boletos), nunca otra vez a pagar.
-                                    if (id != null) {
-                                        folioDeCompraAbierta = id
-                                        nav.navigate("compras")
-                                    } else {
-                                        vm.cargarCartera()
-                                        salirDeLaCompra(Tab.Boletos.route)
-                                    }
-                                },
-                                lastOrder = chk.lastOrder,
-                                onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
-                                onVolver = {
-                                    vm.alVolverDelPago()
-                                    nav.popBackStack()
-                                },
-                                onIrBoletos = {
-                                    vm.cargarCartera()
-                                    salirDeLaCompra(Tab.Boletos.route)
-                                },
-                                cantidad = chk.quantity,
-                                tipos = chk.buyerTypes,
-                                seleccion = chk.typeSelection,
-                                cotizacion = chk.quote,
-                                cotizando = chk.quoting,
-                                errorCotizacion = chk.quoteError,
-                                onElegirTipo = vm::elegirTipo,
-                                onRecotizar = vm::recotizar,
-                                onPago = vm::elegirPago,
-                                metodoInicial = chk.metodo,
-                                mesesInicial = chk.meses,
-                                contacto = contacto,
-                            )
-                        }
-                    } else {
-                        V4PagoScreen(
-                            onActividad = vm::huboActividadEnElPago,
-                            eventTitle = chk.eventTitle,
-                            eventDetail = chk.eventDetail,
-                            eventoInicio = chk.eventoInicio,
-                            eventoZona = chk.eventoZona,
-                            eventoLugar = chk.eventoLugar,
-                            eventoImagen = chk.eventoImagen,
-                            defaultPhone = vm.session.userPhone().orEmpty(),
-                            onSeguirExplorando = { salirDeLaCompra(Tab.Inicio.route) },
-                            eventId = chk.eventId.takeIf { it.isNotBlank() },
-                            codigoPromo = chk.codigoPromo,
-                            onCodigoPromo = vm::aplicarCodigo,
-                            avisoCodigo = chk.avisoCodigo,
-                            seatSummary = chk.seatSummary,
-                            estimatedTotal = chk.estimatedTotal,
-                            expiresAt = chk.expiresAt,
-                            config = chk.config,
-                            defaultName = vm.session.userName().orEmpty(),
-                            defaultEmail = vm.session.userEmail().orEmpty(),
-                            busy = chk.busy,
-                            error = chk.error,
-                            conflicto = chk.conflicto,
-                            onContinuarCompra = vm::continuarCompraEnCurso,
-                            onRevisarCompra = { id ->
-                                // Un intento anterior pudo cobrar: se va a ver esa compra (o a Mis boletos), nunca otra vez a pagar.
-                                if (id != null) {
-                                    folioDeCompraAbierta = id
-                                    nav.navigate("compras")
-                                } else {
-                                    vm.cargarCartera()
-                                    salirDeLaCompra(Tab.Boletos.route)
-                                }
-                            },
-                            lastOrder = chk.lastOrder,
-                            onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
-                            onVolver = {
-                                vm.alVolverDelPago()
-                                nav.popBackStack()
-                            },
-                            onIrBoletos = {
+                // El mismo Pago en las dos posiciones: acostado (teléfono o tableta horizontal) reparte sus piezas en dos columnas.
+                Box(Modifier.fillMaxSize().anotaToques(vm::huboActividadEnElPago)) {
+                    V4PagoScreen(
+                        onActividad = vm::huboActividadEnElPago,
+                        eventTitle = chk.eventTitle,
+                        eventDetail = chk.eventDetail,
+                        eventoInicio = chk.eventoInicio,
+                        eventoZona = chk.eventoZona,
+                        eventoLugar = chk.eventoLugar,
+                        eventoImagen = chk.eventoImagen,
+                        defaultPhone = vm.session.userPhone().orEmpty(),
+                        onSeguirExplorando = { salirDeLaCompra(Tab.Inicio.route) },
+                        eventId = chk.eventId.takeIf { it.isNotBlank() },
+                        codigoPromo = chk.codigoPromo,
+                        onCodigoPromo = vm::aplicarCodigo,
+                        avisoCodigo = chk.avisoCodigo,
+                        seatSummary = chk.seatSummary,
+                        estimatedTotal = chk.estimatedTotal,
+                        expiresAt = chk.expiresAt,
+                        config = chk.config,
+                        defaultName = vm.session.userName().orEmpty(),
+                        defaultEmail = vm.session.userEmail().orEmpty(),
+                        busy = chk.busy,
+                        error = chk.error,
+                        conflicto = chk.conflicto,
+                        onContinuarCompra = vm::continuarCompraEnCurso,
+                        onRevisarCompra = { id ->
+                            // Un intento anterior pudo cobrar: se va a ver esa compra (o a Mis boletos), nunca otra vez a pagar.
+                            if (id != null) {
+                                folioDeCompraAbierta = id
+                                nav.navigate("compras")
+                            } else {
                                 vm.cargarCartera()
                                 salirDeLaCompra(Tab.Boletos.route)
-                            },
-                            cantidad = chk.quantity,
-                            tipos = chk.buyerTypes,
-                            seleccion = chk.typeSelection,
-                            cotizacion = chk.quote,
-                            cotizando = chk.quoting,
-                            errorCotizacion = chk.quoteError,
-                            onElegirTipo = vm::elegirTipo,
-                            onRecotizar = vm::recotizar,
-                            onPago = vm::elegirPago,
-                            metodoInicial = chk.metodo,
-                            mesesInicial = chk.meses,
-                            contacto = contacto,
-                            zona = chk.zona,
-                            eventoArte = chk.eventoArte,
-                        )
-                    }
+                            }
+                        },
+                        lastOrder = chk.lastOrder,
+                        onPagar = { n, e, p, m, inst -> vm.pagar(n, e, p, m, inst) },
+                        onVolver = {
+                            vm.alVolverDelPago()
+                            nav.popBackStack()
+                        },
+                        onIrBoletos = {
+                            vm.cargarCartera()
+                            salirDeLaCompra(Tab.Boletos.route)
+                        },
+                        cantidad = chk.quantity,
+                        tipos = chk.buyerTypes,
+                        seleccion = chk.typeSelection,
+                        cotizacion = chk.quote,
+                        cotizando = chk.quoting,
+                        errorCotizacion = chk.quoteError,
+                        onElegirTipo = vm::elegirTipo,
+                        onRecotizar = vm::recotizar,
+                        onPago = vm::elegirPago,
+                        metodoInicial = chk.metodo,
+                        mesesInicial = chk.meses,
+                        contacto = contacto,
+                        zona = chk.zona,
+                        eventoArte = chk.eventoArte,
+                    )
                 }
             }
             composable(
