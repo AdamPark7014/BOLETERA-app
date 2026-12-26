@@ -41,6 +41,62 @@ extension CapturasUITests {
         return true
     }
 
+    /// Girar el teléfono en Pago no pierde lo elegido: 6 meses al acostar y SPEI al volver a vertical. Deja elegida la tarjeta a un pago.
+    private func giroEnPago(_ pagar: XCUIElement) {
+        /// El botón de pagar tarda en volver mientras el servidor recalcula el total.
+        func espera(_ condicion: () -> Bool) -> Bool {
+            let limite = Date().addingTimeInterval(15)
+            while !condicion() && Date() < limite { pausa(0.5) }
+            return condicion()
+        }
+        func girar(_ orientacion: UIDeviceOrientation) {
+            XCUIDevice.shared.orientation = orientacion
+            pausa(2.5)
+        }
+        let meses = porId("checkout.resumen-pago")
+        guard tocarTextoConDesplazamiento("6 meses"), espera({ meses.exists }) else {
+            omitir("compra-giro: no se pudieron elegir 6 meses; no se comprobó el giro en Pago")
+            volcar("giro-sin-meses")
+            return
+        }
+        let elegido: String = meses.label
+        capturar("compra-giro-1-vertical", nota: "antes de girar: \(elegido)")
+
+        girar(.landscapeLeft)
+        if !espera({ pagar.exists && pagar.isEnabled && meses.exists && meses.label == elegido }) {
+            volcar("giro-falla-meses")
+            XCTFail("Al acostar el teléfono en Pago se perdieron los 6 meses elegidos")
+        }
+        // El total va escrito en el botón fijo: debe verse entero sin deslizar.
+        if !(pagar.exists && pagar.isHittable && pagar.label.contains("$")) {
+            volcar("giro-falla-total")
+            XCTFail("Con el teléfono acostado no se ve «Pagar» con el total")
+        }
+        capturar("compra-giro-2-acostado", nota: "acostado: \(elegido)")
+        desplazar(4)
+        capturar("compra-giro-3-acostado-abajo", nota: "acostado, al final: el total del desglose")
+        subirAlInicio(4)
+
+        if tocarTextoConDesplazamiento("Transferencia SPEI"), espera({ pagar.exists && pagar.label.contains("Generar referencia") }) {
+            capturar("compra-giro-4-acostado-spei")
+            girar(.portrait)
+            if !espera({ pagar.exists && pagar.label.contains("Generar referencia") }) {
+                volcar("giro-falla-spei")
+                XCTFail("Al volver a vertical en Pago se perdió la transferencia elegida")
+            }
+            capturar("compra-giro-5-vertical-spei")
+        } else {
+            omitir("compra-giro: acostado no se pudo elegir SPEI; no se comprobó el regreso a vertical")
+            volcar("giro-sin-spei")
+            girar(.portrait)
+        }
+        // Como estaba: tarjeta a un pago.
+        subirAlInicio(4)
+        _ = tocarTextoConDesplazamiento("Tarjeta")
+        _ = tocarTextoConDesplazamiento("1 pago")
+        subirAlInicio(3)
+    }
+
     @objc func testCompra() {
         sufijoResumen = "-compra"
         perfil = "comprador"
@@ -118,6 +174,7 @@ extension CapturasUITests {
             volcar("pago-sin-modo-demo")
             return
         }
+        if !horizontal { giroEnPago(pagar) }
         // Método: tarjeta (por omisión), SPEI u OXXO.
         switch metodoDeCompra {
         case "spei":
@@ -207,5 +264,18 @@ extension CapturasUITests {
                 volcar("sin-detalle-boleto-nuevo")
             }
         }
+
+        // 10. Salida de la compra: «Inicio» abre la cartelera, sin la hoja de Pago ni la compra encima.
+        guard irAPestana("Inicio") else {
+            volcar("salida-sin-inicio")
+            XCTFail("Después de comprar no se pudo ir a «Inicio»")
+            return
+        }
+        pausa(2)
+        if pagar.exists || porId("checkout.pagado").exists {
+            volcar("salida-con-compra-encima")
+            XCTFail("Después de comprar, «Inicio» sigue mostrando la compra")
+        }
+        capturar("compra-salida-inicio", nota: "después de comprar, «Inicio» abre la cartelera")
     }
 }
