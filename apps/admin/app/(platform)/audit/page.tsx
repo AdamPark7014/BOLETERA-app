@@ -69,6 +69,8 @@ const NOTABLE_ACTIONS: { value: string; label: string; severity: 'alert' | 'info
     label: 'Pagó, pero ya no había boletos',
     severity: 'alert',
   },
+  { value: 'order.paid_delivery', label: 'Boletos entregados', severity: 'info' },
+  { value: 'order.paid_delivery_blocked', label: 'Entrega rechazada', severity: 'alert' },
   { value: 'order.comp_issued', label: 'Cortesía emitida', severity: 'info' },
   { value: 'access.qr.reissued_by_staff', label: 'QR reemitido en puerta', severity: 'info' },
 ];

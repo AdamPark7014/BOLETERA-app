@@ -9,6 +9,8 @@ test('los cobros con problema se rotulan en llano', () => {
   assert.equal(actionLabel('payment.late_settlement'), 'Pago que llegó tarde');
   assert.equal(actionLabel('order.capture_uncertain'), 'No sabemos si se cobró');
   assert.equal(actionLabel('order.insufficient_inventory'), 'Pagó, pero ya no había boletos');
+  assert.equal(actionLabel('order.paid_delivery'), 'Boletos entregados');
+  assert.equal(actionLabel('order.paid_delivery_blocked'), 'Entrega rechazada');
 });
 
 test('una acción desconocida nunca se muestra con su clave técnica', () => {

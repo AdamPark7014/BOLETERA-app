@@ -67,6 +67,7 @@ import {
 } from './payment-methods';
 import { msiConfigFromSettings, type MsiPlan } from '../../common/msi';
 import { PrismaService } from '../prisma/prisma.service';
+import { ACCION_ENTREGA } from '../orders/paid-delivery';
 import { CampaignExecutionService } from '../campaign-execution/campaign-execution.service';
 import { NotificationService } from '../notification/notification.service';
 import { WaitlistService } from '../waitlist/waitlist.service';
@@ -119,7 +120,7 @@ const REFUNDABLE_FROM: OrderStatus[] = [
   OrderStatus.CANCELLED,
 ];
 
-class SettlementBlockedError extends Error {
+export class SettlementBlockedError extends Error {
   constructor(
     readonly action: SettlementBlockAction,
     message: string,
@@ -128,6 +129,47 @@ class SettlementBlockedError extends Error {
     super(message);
     this.name = 'SettlementBlockedError';
   }
+}
+
+/**
+ * Qué apartados pagó una orden. La reserva vive en el intent que creó la orden: un intent posterior (reintentar el pago)
+ * no repite `holdIds`, así que se busca el más reciente que sí las traiga. `intents` va del más nuevo al más viejo.
+ */
+export function apartadosDeLaOrden<T extends { metadata: unknown }>(intents: T[]) {
+  const intentWithHolds = intents.find((i) => {
+    const meta = i.metadata as Record<string, unknown> | null;
+    return Array.isArray(meta?.holdIds) && (meta.holdIds as string[]).length > 0;
+  });
+  const pendingIntent = intentWithHolds ?? intents[0];
+  const intentMeta = (pendingIntent?.metadata as Record<string, unknown>) ?? {};
+  const holdIds = Array.isArray(intentMeta.holdIds) ? (intentMeta.holdIds as string[]) : [];
+  const metaItems = Array.isArray(intentMeta.items)
+    ? (intentMeta.items as { offerId: string; holdIds: string[] }[])
+    : [];
+  const holdToOffer = new Map<string, string>();
+  for (const item of metaItems) {
+    for (const hid of item.holdIds ?? []) holdToOffer.set(hid, item.offerId);
+  }
+  return { pendingIntent, holdIds, holdToOffer };
+}
+
+/**
+ * La otra orden EN CURSO que reclamó alguno de estos apartados, o `null`: esos lugares ya son de esa compra. La usan
+ * `completeOrder` y la entrega a mano.
+ */
+export async function ordenQueReclamo(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  holds: Array<{ orderId: string | null }>
+): Promise<{ publicId: string } | null> {
+  const claimedBy = [
+    ...new Set(holds.map((h) => h.orderId).filter((o): o is string => !!o && o !== orderId)),
+  ];
+  if (!claimedBy.length) return null;
+  return tx.order.findFirst({
+    where: { id: { in: claimedBy }, status: OrderStatus.PENDING },
+    select: { publicId: true },
+  });
 }
 
 /**
@@ -1193,7 +1235,7 @@ export class PaymentService {
    * Por qué este cobro no puede emitir aunque los lugares estén libres; `null` = sí puede. `tardio`: la orden ya se
    * había dado por rechazada o vencida, o sus apartados se habían soltado.
    */
-  private async motivoParaNoEmitir(
+  async motivoParaNoEmitir(
     tx: Prisma.TransactionClient,
     order: {
       id: string;
@@ -1280,10 +1322,14 @@ export class PaymentService {
     );
     if (!pagadas.length) return null;
     let otra: (typeof pagadas)[number] | undefined = pagadas[0];
-    // En una venta a tiempo solo sobra si la otra fue un cobro tardío: dos compras normales a la vez son dos compras.
+    // En una venta a tiempo solo sobra si la otra salió de un cobro tardío o se entregó a mano (las dos pudieron pasar
+    // mientras esta esperaba su pago): dos compras normales a la vez son dos compras.
     if (!tardio) {
       const emitida = await tx.auditEvent.findFirst({
-        where: { action: 'payment.late_issued', entityId: { in: pagadas.map((p) => p.id) } },
+        where: {
+          action: { in: ['payment.late_issued', ACCION_ENTREGA] },
+          entityId: { in: pagadas.map((p) => p.id) },
+        },
         select: { entityId: true },
       });
       otra = pagadas.find((p) => p.id === emitida?.entityId);
@@ -1292,7 +1338,7 @@ export class PaymentService {
   }
 
   /** Un apartado que ya se soltó: se retoma solo si el lugar está libre o lo volvió a apartar la misma persona. */
-  private async retomarLugar(
+  async retomarLugar(
     tx: Prisma.TransactionClient,
     order: { id: string; eventId: string; publicId: string },
     hold: {
@@ -1364,6 +1410,210 @@ export class PaymentService {
     });
     const apartado = await tx.ticket.count({ where: { ...butaca, status: TicketStatus.HELD } });
     if (suyo.count !== 1 || apartado !== 1) throw perdido('su asiento cambió de manos o de zona');
+  }
+
+  /**
+   * Convierte en boletos vendidos los apartados de una orden ya cobrada, dentro de la transacción y con los candados de
+   * quien llama. Lanza `SettlementBlockedError` (y todo se deshace) si no alcanza exactamente para lo pagado. La usan
+   * `completeOrder` y la entrega a mano de una compra cobrada sin boletos.
+   */
+  async convertirApartados(
+    tx: Prisma.TransactionClient,
+    order: {
+      publicId: string;
+      eventId: string;
+      buyerEmail: string;
+      buyerName: string | null;
+    },
+    items: Array<{ id: string; offerId: string; quantity: number }>,
+    holds: Array<{ id: string; seatId: string | null; offerId: string | null }>,
+    holdToOffer: Map<string, string>
+  ): Promise<void> {
+    // Una zona puede tener varias partidas (general y tipos de comprador): cada boleto entra a
+    // la primera que aún no llega a su cantidad.
+    const pickItem = makeOrderItemPicker(items);
+
+    // Primero se resuelve la oferta de cada reserva y después se convierte SIEMPRE por oferta (y por id): dos órdenes de
+    // las mismas ofertas en otro orden (A→B contra B→A) se bloqueaban a medias y Postgres abortaba una, con el dinero
+    // ya cobrado. Mismo orden que la liquidación síncrona de taquilla.
+    const resolvedHolds: Array<{ hold: (typeof holds)[number]; offerId: string }> = [];
+    for (const hold of holds) {
+      let offerId = holdToOffer.get(hold.id) || hold.offerId || undefined;
+      if (!offerId && hold.seatId) {
+        const ticket = await tx.ticket.findFirst({
+          where: { eventId: order.eventId, seatId: hold.seatId },
+          select: { offerId: true },
+        });
+        offerId = ticket?.offerId;
+      }
+      if (!offerId) {
+        // Sin oferta no se sabe qué boleto emitir ni qué contador ajustar.
+        throw new SettlementBlockedError(
+          'order.insufficient_inventory',
+          `No se pudo determinar la oferta de la reserva ${hold.id} en ${order.publicId}. No se emite; el cobro debe devolverse.`,
+          { orderPublicId: order.publicId, holdId: hold.id, seatId: hold.seatId ?? null }
+        );
+      }
+      resolvedHolds.push({ hold, offerId });
+    }
+    resolvedHolds.sort((a, b) =>
+      a.offerId !== b.offerId ? (a.offerId < b.offerId ? -1 : 1) : a.hold.id < b.hold.id ? -1 : 1
+    );
+
+    for (const { hold, offerId } of resolvedHolds) {
+      await tx.seatHold.update({
+        where: { id: hold.id },
+        data: { status: HoldStatus.CONVERTED },
+      });
+      const orderItem = pickItem(offerId) ?? items[0];
+
+      if (hold.seatId) {
+        /*
+         * F1-02(b): el `updateMany` no filtraba por estado, así que reasignaba
+         * un asiento ya SOLD a otro comprador. Ahora solo convierte lo que
+         * sigue HELD y comprueba que efectivamente cambió una fila.
+         */
+        const assigned = await tx.ticket.updateMany({
+          where: {
+            eventId: order.eventId,
+            seatId: hold.seatId,
+            status: TicketStatus.HELD,
+          },
+          data: {
+            status: TicketStatus.SOLD,
+            buyerEmail: order.buyerEmail,
+            buyerName: order.buyerName,
+            code: generateTicketCode(),
+            orderItemId: orderItem?.id,
+          },
+        });
+        if (assigned.count !== 1) {
+          throw new SettlementBlockedError(
+            'order.insufficient_inventory',
+            `El asiento reservado en ${order.publicId} ya no está disponible (${assigned.count} boletos HELD para el asiento). No se emite; el cobro debe devolverse.`,
+            {
+              orderPublicId: order.publicId,
+              holdId: hold.id,
+              seatId: hold.seatId,
+              matchedTickets: assigned.count,
+              ocupado: true,
+            }
+          );
+        }
+      } else {
+        // Un solo UPDATE que elige y toma un boleto HELD con SKIP LOCKED (como la venta de taquilla): antes se leía uno
+        // con findFirst y se actualizaba por id, así que dos liquidaciones de la misma oferta a la vez leían el MISMO
+        // boleto y la segunda se lo quitaba a la primera (orden pagada sin boleto).
+        const taken = await tx.$queryRaw<Array<{ id: string }>>`
+        UPDATE "Ticket"
+           SET status = 'SOLD'::"TicketStatus",
+               "buyerEmail" = ${order.buyerEmail},
+               "buyerName" = ${order.buyerName},
+               code = ${generateTicketCode()},
+               "orderItemId" = ${orderItem?.id ?? null},
+               "updatedAt" = now()
+         WHERE id = (
+           SELECT id FROM "Ticket"
+            WHERE "eventId" = ${order.eventId}
+              AND "offerId" = ${offerId}
+              AND "seatId" IS NULL
+              AND status = 'HELD'::"TicketStatus"
+            ORDER BY id
+            LIMIT 1
+              FOR UPDATE SKIP LOCKED
+         )
+        RETURNING id`;
+        if (taken.length !== 1) {
+          throw new SettlementBlockedError(
+            'order.insufficient_inventory',
+            `No queda inventario reservado para la oferta ${offerId} en ${order.publicId}. No se emite; el cobro debe devolverse.`,
+            { orderPublicId: order.publicId, holdId: hold.id, offerId, ocupado: true }
+          );
+        }
+      }
+
+      await tx.offer.update({
+        where: { id: offerId },
+        data: {
+          soldQuantity: { increment: 1 },
+          remainingQuantity: { decrement: 1 },
+        },
+      });
+    }
+
+    /*
+     * F1-02(c): aquí se ACUÑABAN boletos para cubrir el hueco entre lo
+     * vendido y lo reservado, sin mirar `remainingQuantity`. Un pago tardío
+     * sin reservas vivas generaba boletos de la nada y dejaba el contador en
+     * negativo. Ahora un hueco es motivo de devolución, no de emisión.
+     */
+    for (const item of items) {
+      const issued = await tx.ticket.count({
+        where: { orderItemId: item.id, status: TicketStatus.SOLD },
+      });
+      if (issued < item.quantity) {
+        throw new SettlementBlockedError(
+          'order.insufficient_inventory',
+          `La orden ${order.publicId} pagó ${item.quantity} boletos de la oferta ${item.offerId} pero solo hay ${issued} reservados. No se emite inventario que no estaba reservado; el cobro debe devolverse.`,
+          {
+            orderPublicId: order.publicId,
+            orderItemId: item.id,
+            offerId: item.offerId,
+            requestedQuantity: item.quantity,
+            issuedQuantity: issued,
+          }
+        );
+      }
+    }
+  }
+
+  /**
+   * Avisa de una compra recién emitida (correo, uso de promoción y lealtad). El cobro ya está cerrado: un fallo aquí
+   * no lanza, se anota y el correo se reenvía desde el panel.
+   */
+  async avisarCompraEmitida(order: {
+    id: string;
+    publicId: string;
+    eventId: string;
+    userId: string;
+    buyerEmail: string;
+    buyerName: string;
+    promotionId: string | null;
+  }): Promise<void> {
+    // El cobro ya está confirmado y cerrado: un fallo al avisar al comprador no puede
+    // devolver 5xx al banco (reintentaría el IPN y ya no encontraría qué avisar). Si la
+    // cola no responde, `NotificationService` deja el aviso en el buzón; si ni eso se
+    // pudo, queda registrado aquí y el correo se reenvía desde el panel de la orden.
+    try {
+      await this.notifications.enqueueOrderConfirmation(
+        order.id,
+        order.buyerEmail,
+        order.buyerName
+      );
+    } catch (error) {
+      this.logger.error(
+        `Orden ${order.publicId} cobrada, pero no se pudo encolar la confirmación: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
+    if (order.promotionId) {
+      const promo = await this.prisma.promotion.findUnique({
+        where: { id: order.promotionId },
+      });
+      if (promo) {
+        await this.campaigns.recordPromotionUse(order.eventId, promo.code);
+      }
+    }
+    try {
+      await this.campaigns.awardLoyaltyForPaidOrder(order.userId, order.eventId);
+    } catch (error) {
+      this.logger.error(
+        `Orden ${order.publicId} cobrada, pero no se guardó el saldo de lealtad: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
   }
 
   /**
@@ -1562,26 +1812,7 @@ export class PaymentService {
             });
           }
 
-          /*
-           * La reserva vive en el intent que creó la orden. Un intent posterior
-           * (POST /payments/intents al reintentar el pago) no repite `holdIds`, así
-           * que quedarse con el más reciente perdería las reservas y bloquearía una
-           * venta legítima; se busca el más reciente que sí las traiga.
-           */
-          const intentWithHolds = intents.find((i) => {
-            const meta = i.metadata as Record<string, unknown> | null;
-            return Array.isArray(meta?.holdIds) && (meta.holdIds as string[]).length > 0;
-          });
-          const pendingIntent = intentWithHolds ?? intents[0];
-          const intentMeta = (pendingIntent?.metadata as Record<string, unknown>) ?? {};
-          const holdIds = Array.isArray(intentMeta.holdIds) ? (intentMeta.holdIds as string[]) : [];
-          const metaItems = Array.isArray(intentMeta.items)
-            ? (intentMeta.items as { offerId: string; holdIds: string[] }[])
-            : [];
-          const holdToOffer = new Map<string, string>();
-          for (const item of metaItems) {
-            for (const hid of item.holdIds ?? []) holdToOffer.set(hid, item.offerId);
-          }
+          const { pendingIntent, holdIds, holdToOffer } = apartadosDeLaOrden(intents);
 
           // Un cobro a destiempo se liquida a solas en su evento, y los de a tiempo en paralelo entre sí: sin esto, el
           // tardío y el de su reintento preguntaban a la vez «¿ya tiene esa compra pagada?» y los dos emitían. Va antes
@@ -1633,29 +1864,19 @@ export class PaymentService {
 
           // Otra orden EN CURSO reclamó estos mismos lugares (esta quedó FAILED y el comprador abrió otra): no se le
           // quitan. Este cobro es dinero a devolver, con rastro, y la otra orden sigue su camino.
-          const claimedBy = [
-            ...new Set(
-              holds.map((h) => h.orderId).filter((o): o is string => !!o && o !== order.id)
-            ),
-          ];
-          if (claimedBy.length) {
-            const rival = await tx.order.findFirst({
-              where: { id: { in: claimedBy }, status: OrderStatus.PENDING },
-              select: { publicId: true },
-            });
-            if (rival) {
-              throw new SettlementBlockedError(
-                'payment.late_settlement',
-                `Pago tardío en ${order.publicId}: sus lugares ya están en la orden ${rival.publicId}. ` +
-                  `No se emiten boletos; el cobro debe devolverse.`,
-                {
-                  orderPublicId: order.publicId,
-                  previousStatus: order.status,
-                  takenByOrderPublicId: rival.publicId,
-                  settledAmount: settlement.amount ?? null,
-                }
-              );
-            }
+          const rival = await ordenQueReclamo(tx, order.id, holds);
+          if (rival) {
+            throw new SettlementBlockedError(
+              'payment.late_settlement',
+              `Pago tardío en ${order.publicId}: sus lugares ya están en la orden ${rival.publicId}. ` +
+                `No se emiten boletos; el cobro debe devolverse.`,
+              {
+                orderPublicId: order.publicId,
+                previousStatus: order.status,
+                takenByOrderPublicId: rival.publicId,
+                settledAmount: settlement.amount ?? null,
+              }
+            );
           }
 
           // Cobro fuera de su camino normal: la orden ya se había dado por rechazada o vencida, o sus apartados se
@@ -1722,147 +1943,7 @@ export class PaymentService {
             include: { items: true },
           });
 
-          // Una zona puede tener varias partidas (general y tipos de comprador): cada boleto entra a
-          // la primera que aún no llega a su cantidad.
-          const pickItem = makeOrderItemPicker(updatedOrder.items);
-
-          // Primero se resuelve la oferta de cada reserva y después se convierte SIEMPRE por oferta (y por id): dos órdenes de
-          // las mismas ofertas en otro orden (A→B contra B→A) se bloqueaban a medias y Postgres abortaba una, con el dinero
-          // ya cobrado. Mismo orden que la liquidación síncrona de taquilla.
-          const resolvedHolds: Array<{ hold: (typeof holds)[number]; offerId: string }> = [];
-          for (const hold of holds) {
-            let offerId = holdToOffer.get(hold.id) || hold.offerId || undefined;
-            if (!offerId && hold.seatId) {
-              const ticket = await tx.ticket.findFirst({
-                where: { eventId: order.eventId, seatId: hold.seatId },
-                select: { offerId: true },
-              });
-              offerId = ticket?.offerId;
-            }
-            if (!offerId) {
-              // Sin oferta no se sabe qué boleto emitir ni qué contador ajustar.
-              throw new SettlementBlockedError(
-                'order.insufficient_inventory',
-                `No se pudo determinar la oferta de la reserva ${hold.id} en ${order.publicId}. No se emite; el cobro debe devolverse.`,
-                { orderPublicId: order.publicId, holdId: hold.id, seatId: hold.seatId ?? null }
-              );
-            }
-            resolvedHolds.push({ hold, offerId });
-          }
-          resolvedHolds.sort((a, b) =>
-            a.offerId !== b.offerId
-              ? a.offerId < b.offerId
-                ? -1
-                : 1
-              : a.hold.id < b.hold.id
-                ? -1
-                : 1
-          );
-
-          for (const { hold, offerId } of resolvedHolds) {
-            await tx.seatHold.update({
-              where: { id: hold.id },
-              data: { status: HoldStatus.CONVERTED },
-            });
-            const orderItem = pickItem(offerId) ?? updatedOrder.items[0];
-
-            if (hold.seatId) {
-              /*
-               * F1-02(b): el `updateMany` no filtraba por estado, así que reasignaba
-               * un asiento ya SOLD a otro comprador. Ahora solo convierte lo que
-               * sigue HELD y comprueba que efectivamente cambió una fila.
-               */
-              const assigned = await tx.ticket.updateMany({
-                where: {
-                  eventId: order.eventId,
-                  seatId: hold.seatId,
-                  status: TicketStatus.HELD,
-                },
-                data: {
-                  status: TicketStatus.SOLD,
-                  buyerEmail: order.buyerEmail,
-                  buyerName: order.buyerName,
-                  code: generateTicketCode(),
-                  orderItemId: orderItem?.id,
-                },
-              });
-              if (assigned.count !== 1) {
-                throw new SettlementBlockedError(
-                  'order.insufficient_inventory',
-                  `El asiento reservado en ${order.publicId} ya no está disponible (${assigned.count} boletos HELD para el asiento). No se emite; el cobro debe devolverse.`,
-                  {
-                    orderPublicId: order.publicId,
-                    holdId: hold.id,
-                    seatId: hold.seatId,
-                    matchedTickets: assigned.count,
-                  }
-                );
-              }
-            } else {
-              // Un solo UPDATE que elige y toma un boleto HELD con SKIP LOCKED (como la venta de taquilla): antes se leía uno
-              // con findFirst y se actualizaba por id, así que dos liquidaciones de la misma oferta a la vez leían el MISMO
-              // boleto y la segunda se lo quitaba a la primera (orden pagada sin boleto).
-              const taken = await tx.$queryRaw<Array<{ id: string }>>`
-              UPDATE "Ticket"
-                 SET status = 'SOLD'::"TicketStatus",
-                     "buyerEmail" = ${order.buyerEmail},
-                     "buyerName" = ${order.buyerName},
-                     code = ${generateTicketCode()},
-                     "orderItemId" = ${orderItem?.id ?? null},
-                     "updatedAt" = now()
-               WHERE id = (
-                 SELECT id FROM "Ticket"
-                  WHERE "eventId" = ${order.eventId}
-                    AND "offerId" = ${offerId}
-                    AND "seatId" IS NULL
-                    AND status = 'HELD'::"TicketStatus"
-                  ORDER BY id
-                  LIMIT 1
-                    FOR UPDATE SKIP LOCKED
-               )
-              RETURNING id`;
-              if (taken.length !== 1) {
-                throw new SettlementBlockedError(
-                  'order.insufficient_inventory',
-                  `No queda inventario reservado para la oferta ${offerId} en ${order.publicId}. No se emite; el cobro debe devolverse.`,
-                  { orderPublicId: order.publicId, holdId: hold.id, offerId }
-                );
-              }
-            }
-
-            await tx.offer.update({
-              where: { id: offerId },
-              data: {
-                soldQuantity: { increment: 1 },
-                remainingQuantity: { decrement: 1 },
-              },
-            });
-          }
-
-          /*
-           * F1-02(c): aquí se ACUÑABAN boletos para cubrir el hueco entre lo
-           * vendido y lo reservado, sin mirar `remainingQuantity`. Un pago tardío
-           * sin reservas vivas generaba boletos de la nada y dejaba el contador en
-           * negativo. Ahora un hueco es motivo de devolución, no de emisión.
-           */
-          for (const item of updatedOrder.items) {
-            const issued = await tx.ticket.count({
-              where: { orderItemId: item.id, status: TicketStatus.SOLD },
-            });
-            if (issued < item.quantity) {
-              throw new SettlementBlockedError(
-                'order.insufficient_inventory',
-                `La orden ${order.publicId} pagó ${item.quantity} boletos de la oferta ${item.offerId} pero solo hay ${issued} reservados. No se emite inventario que no estaba reservado; el cobro debe devolverse.`,
-                {
-                  orderPublicId: order.publicId,
-                  orderItemId: item.id,
-                  offerId: item.offerId,
-                  requestedQuantity: item.quantity,
-                  issuedQuantity: issued,
-                }
-              );
-            }
-          }
+          await this.convertirApartados(tx, order, updatedOrder.items, holds, holdToOffer);
 
           // Se cierran todos los intents vivos de la orden, no solo el último; y el que se cobró, aunque se hubiera
           // dado por fallido o vencido.
@@ -1942,40 +2023,7 @@ export class PaymentService {
     // Muestra: ni correo, ni uso de promoción, ni saldo de lealtad.
     if (sample) return result;
 
-    // El cobro ya está confirmado y cerrado: un fallo al avisar al comprador no puede
-    // devolver 5xx al banco (reintentaría el IPN y ya no encontraría qué avisar). Si la
-    // cola no responde, `NotificationService` deja el aviso en el buzón; si ni eso se
-    // pudo, queda registrado aquí y el correo se reenvía desde el panel de la orden.
-    try {
-      await this.notifications.enqueueOrderConfirmation(
-        result.order.id,
-        result.order.buyerEmail,
-        result.order.buyerName
-      );
-    } catch (error) {
-      this.logger.error(
-        `Orden ${result.order.publicId} cobrada, pero no se pudo encolar la confirmación: ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      );
-    }
-    if (result.order.promotionId) {
-      const promo = await this.prisma.promotion.findUnique({
-        where: { id: result.order.promotionId },
-      });
-      if (promo) {
-        await this.campaigns.recordPromotionUse(result.order.eventId, promo.code);
-      }
-    }
-    try {
-      await this.campaigns.awardLoyaltyForPaidOrder(result.order.userId, result.order.eventId);
-    } catch (error) {
-      this.logger.error(
-        `Orden ${result.order.publicId} cobrada, pero no se guardó el saldo de lealtad: ${
-          error instanceof Error ? error.message : String(error)
-        }`
-      );
-    }
+    await this.avisarCompraEmitida(result.order);
     return result;
   }
 

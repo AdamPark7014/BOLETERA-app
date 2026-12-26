@@ -36,6 +36,8 @@ const ACTION_LABELS: Record<string, string> = {
   'order.issue_failed': 'No se emitieron los boletos (sin cobro)',
   'order.capture_uncertain': 'No sabemos si se cobró',
   'order.insufficient_inventory': 'Pagó, pero ya no había boletos',
+  'order.paid_delivery': 'Boletos entregados',
+  'order.paid_delivery_blocked': 'Entrega rechazada',
   'order.comp_issued': 'Cortesía emitida',
   'access.qr.reissued_by_staff': 'QR reemitido en puerta',
   'ticket.scan': 'Escaneo de boleto',

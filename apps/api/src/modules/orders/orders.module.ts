@@ -12,6 +12,8 @@ import { BuyerSelfServiceService } from './buyer-self-service.service';
 import { OrdersController } from './orders.controller';
 import { OrderDeviceService } from './order-device.service';
 import { OrdersService } from './orders.service';
+import { PaidDeliveryController } from './paid-delivery.controller';
+import { PaidDeliveryService } from './paid-delivery.service';
 
 @Module({
   imports: [
@@ -25,8 +27,8 @@ import { OrdersService } from './orders.service';
     PaymentModule,
     InventoryModule,
   ],
-  controllers: [OrdersController],
-  providers: [OrdersService, BuyerSelfServiceService, OrderDeviceService],
+  controllers: [OrdersController, PaidDeliveryController],
+  providers: [OrdersService, BuyerSelfServiceService, OrderDeviceService, PaidDeliveryService],
   exports: [OrdersService, BuyerSelfServiceService, OrderDeviceService],
 })
 export class OrdersModule {}
