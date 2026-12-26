@@ -893,11 +893,20 @@ def exigir_en_pago(p: Pantalla, cuando: str, esperados: dict) -> None:
     p.notas.append(f"giro en Pago, {cuando}: siguen {', '.join(esperados)}")
 
 
+def abre_la_cartelera(p: Pantalla) -> bool:
+    """La pestaña «Inicio» abre la cartelera. Vuelve donde se había quedado: se sube antes de buscar lo de arriba."""
+    if not pestana(p, "Inicio"):
+        return False
+    time.sleep(1.5)
+    p.al_inicio()
+    return p.esperar(["Buscar eventos", "Todas las ciudades"], t=20) is not None
+
+
 def salio_de_la_compra(p: Pantalla, como: str) -> None:
     """Tras salir de una compra hecha se ve Mis boletos, y la pestaña «Inicio» abre la cartelera (antes regresaba a la compra)."""
     if p.esperar(["Próximos primero"], t=30) is None:
         raise RuntimeError(f"{como}: no llegó a Mis boletos")
-    if not pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30):
+    if not abre_la_cartelera(p):
         p.evidencia("salida-falla-inicio")
         raise RuntimeError(f"{como}: la pestaña «Inicio» no abre Inicio")
     p.notas.append(f"salir de la compra {como}: Mis boletos e Inicio abren bien")
@@ -907,7 +916,7 @@ def giro_en_pago(p: Pantalla) -> None:
     """Girar el teléfono en Pago no borra la forma de pago, los meses ni los datos escritos (vertical y acostado son dos pantallas)."""
     # «Mis compras» deja abierto el detalle de la compra, sin barra de abajo y con el mismo título del evento: primero se sale.
     volver_al_inicio(p, "comprador")
-    if not pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30):
+    if not abre_la_cartelera(p):
         raise RuntimeError("después de comprar, la pestaña «Inicio» no abre Inicio")
     n = p.buscar_bajando("Concierto de Prueba", ymin=0.12)
     if n is None:
