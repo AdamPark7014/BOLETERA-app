@@ -2,40 +2,26 @@ import XCTest
 
 @testable import BlackTicket
 
-/// Perfil v4 (maquetas 13 y 14): lo que se decide sin pantalla.
+/// Perfil v4: lo que se decide sin pantalla.
 final class V4PerfilTests: XCTestCase {
 
-    private func evento(_ id: String, imagen: String?) -> EventoCatalogo {
-        EventoCatalogo(
-            id: id, slug: "slug-" + id, title: "Evento " + id, startsAt: nil,
-            venueName: nil, city: nil, image: imagen, minPriceAllIn: 500, currency: "MXN",
-            offers: [], venueAddress: nil, ageSummary: nil, eventMinAge: nil, supportWhatsapp: nil,
-            boxOfficeHours: nil, artists: [], buyerTypes: [], category: nil, genre: nil,
-            salesStartAt: nil, allowResale: true
-        )
+    func testLosAccesosVanEnSuOrdenConSuDatoYSinMisBoletos() {
+        let filas: [V4PerfilFila] = ["Abonos de temporada", "Mis boletos", "Mis compras", "Transferencias", "Guardados", "Siguiendo", "Mis ventas en reventa"]
+            .map { (t: String) -> V4PerfilFila in V4PerfilFila(titulo: t) }
+        let accesos: [V4PerfilAcceso] = V4PerfilLogica.accesos(filas, guardados: 3, enReventa: 1)
+        XCTAssertEqual(
+            accesos.map { (a: V4PerfilAcceso) -> String in a.titulo },
+            ["Mis compras", "Guardados", "Transferencias", "Reventa", "Abonos", "Siguiendo"])
+        XCTAssertEqual(accesos.map { (a: V4PerfilAcceso) -> String? in a.dato }, [nil, "3", nil, "1 publicado", nil, nil])
+        // VoiceOver lee el nombre completo de siempre.
+        XCTAssertEqual(accesos[3].fila.titulo, "Mis ventas en reventa")
     }
 
-    func testLosCartelesDeLaCabeceraSonLosPrimerosConImagenYNoPasanDeCuatro() {
-        let lista: [EventoCatalogo] = [
-            evento("a", imagen: nil),
-            evento("b", imagen: "https://x.mx/b.jpg"),
-            evento("c", imagen: "   "),
-            evento("d", imagen: "https://x.mx/d.jpg"),
-            evento("e", imagen: "https://x.mx/e.jpg"),
-            evento("f", imagen: "https://x.mx/f.jpg"),
-            evento("g", imagen: "https://x.mx/g.jpg"),
-            evento("h", imagen: "https://x.mx/h.jpg"),
-        ]
-        let ids: [String] = V4PerfilLogica.carteles(lista).map { (e: EventoCatalogo) -> String in e.id }
-        XCTAssertEqual(ids, ["b", "d", "e", "f"])
-        XCTAssertEqual(V4PerfilLogica.carteles([]).count, 0)
-    }
-
-    func testLaHoraVaEnBlancoSoloMientrasLaCabeceraSigueBajoLaBarraDeEstado() {
-        XCTAssertTrue(V4PerfilLogica.cabeceraALaVista(bajoDeCabecera: 330))
-        XCTAssertTrue(V4PerfilLogica.cabeceraALaVista(bajoDeCabecera: 65))
-        XCTAssertFalse(V4PerfilLogica.cabeceraALaVista(bajoDeCabecera: 64))
-        XCTAssertFalse(V4PerfilLogica.cabeceraALaVista(bajoDeCabecera: -120))
+    func testSinGuardadosNiAnunciosNoHayDato() {
+        XCTAssertNil(V4PerfilLogica.anuncios(activos: 0))
+        XCTAssertEqual(V4PerfilLogica.anuncios(activos: 4), "4 publicados")
+        XCTAssertEqual(V4PerfilLogica.enReventa([]), 0)
+        XCTAssertEqual(V4PerfilLogica.enReventa([CifraPerfil(valor: "2", etiqueta: "En reventa")]), 2)
     }
 
     func testLaFilaMarcadaYSinAccionNoLlevaFlecha() {

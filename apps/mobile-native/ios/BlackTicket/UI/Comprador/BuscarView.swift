@@ -793,22 +793,9 @@ extension BuscarView {
         }
     }
 
-    /// Lo que se ofrece sin buscar: la pista, lo reciente, lo popular, las categorías y frases de prueba.
+    /// Lo que se ofrece sin buscar: lo reciente, lo popular, las categorías y frases de prueba.
     private func reposoV4(_ c: V4Colores) -> some View {
         VStack(alignment: .leading, spacing: V4Espacio.seccion) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Escribe como hablas:")
-                    .font(V4Rol.cuerpo.font)
-                    .foregroundStyle(c.tx3)
-                Text("rock este fin en CDMX, menos de $800")
-                    .font(V4Rol.cuerpo.font)
-                    .foregroundStyle(c.tx2)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, V4Espacio.margen)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Escribe como hablas: «rock este fin en CDMX, menos de $800»")
             if !recientes.isEmpty {
                 VStack(alignment: .leading, spacing: V4Espacio.s1) {
                     V4TituloSeccion(titulo: "Recientes", accionTitulo: "Borrar") {

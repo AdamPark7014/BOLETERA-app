@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Buscar (iPhone v4, maquetas 10 y 11): el título, el campo, lo que se ofrece en reposo (recientes, populares, categorías, frases de
-// prueba), la fila de filtros con chips que se quitan y la lista de resultados como tarjetas con el cartel. Solo la presentación: la
+// prueba), la fila de filtros con chips que se quitan y los resultados en cuadrícula de carteles. Solo la presentación: la
 // búsqueda (inteligente con su caída a la normal), las sugerencias, los filtros y los recientes los sigue decidiendo `BuscarView`.
 
 // MARK: Campo
@@ -357,94 +357,19 @@ struct V4FiltroPuesto: Identifiable {
 
 // MARK: Resultados
 
-/// Un resultado: cartel a 3:4, la categoría con el color del evento, el título, cuándo, dónde y «desde» el precio final. Agotado atenúa
-/// solo el cartel. El corazón queda FUERA del enlace: tocarlo no abre el evento.
-struct V4TarjetaResultado: View {
-    @Environment(\.piel) private var piel
-    @Environment(\.displayScale) private var escala
-    let evento: EventoCatalogo
-
-    var body: some View {
-        let c: V4Colores = piel.v4
-        let tinte: V4Tinte = V4Tinte(evento: evento, oscuro: c.oscuro)
-        let agotado: Bool = CarteleraLogica.estaAgotado(evento)
-        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous)
-        ZStack(alignment: .bottomTrailing) {
-            NavigationLink(value: CarteleraDestino.evento(evento.slug)) {
-                HStack(alignment: .top, spacing: V4Espacio.s4) {
-                    V4Arte(V4Imagen.fuente(evento, variante: "poster", ancho: 88, escala: escala), glifo: V4Imagen.glifo(evento))
-                        .frame(width: 88, height: 118)
-                        .clipShape(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
-                        .saturation(agotado ? 0.4 : 1)
-                    VStack(alignment: .leading, spacing: 2) {
-                        V4Chip(
-                            texto: CategoriaEvento.nombre(evento.category),
-                            glifo: V4Modulo.glifoDeCategoria(evento.category), tono: .evento)
-                        Text(evento.title)
-                            .font(V4Rol.seccion.font)
-                            .foregroundStyle(c.tx)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                            .padding(.top, V4Espacio.s1)
-                        Text(CompradorLogica.diaYHora(evento.startsAt, zona: Formato.zonaDelEvento(evento.timezone)))
-                            .font(V4Rol.fuerte.font)
-                            .foregroundStyle(c.tx)
-                            .lineLimit(1)
-                        Text(CarteleraFechas.fechas(evento) ?? CompradorLogica.recintoCorto(evento.venueName) ?? "")
-                            .font(V4Rol.cuerpo.font)
-                            .foregroundStyle(c.tx3)
-                            .lineLimit(2)
-                        precio(agotado: agotado, c)
-                            .padding(.top, V4Espacio.s1)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(V4Espacio.s3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background {
-                    forma.fill(c.card)
-                        .shadow(color: tinte.evGlow.opacity(c.oscuro ? 0.35 : 0.5), radius: 18, x: 0, y: 10)
-                        .shadow(color: V4Sombra.tinta(c.oscuro ? 0 : 0.06), radius: 2, x: 0, y: 1)
-                }
-                .overlay { if c.oscuro { forma.strokeBorder(c.line, lineWidth: 1) } }
-                .contentShape(forma)
-            }
-            .buttonStyle(V4EstiloPulsado(hundimiento: 0.985))
-            .accessibilityHint("Abre el evento")
-            V4Corazon(eventId: evento.id, titulo: evento.title)
-                .padding(.trailing, V4Espacio.s1)
-                .padding(.bottom, V4Espacio.s1)
-        }
-        .environment(\.v4Tinte, tinte)
-    }
-
-    @ViewBuilder
-    private func precio(agotado: Bool, _ c: V4Colores) -> some View {
-        if agotado {
-            V4Chip(texto: "Agotado", tono: .neutro)
-        } else if evento.minPriceAllIn > 0 {
-            HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s1) {
-                Text("desde")
-                    .font(V4Rol.cuerpo.font)
-                    .foregroundStyle(c.tx3)
-                Text(PrecioFicha.texto(evento.minPriceAllIn))
-                    .v4(.cifraM)
-                    .foregroundStyle(c.tx)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
-        }
-    }
-}
-
-/// La lista de resultados: los eventos con boletos primero y los agotados al final.
+/// Los resultados en cuadrícula de carteles: los eventos con boletos primero y los agotados al final.
 struct V4ListaDeResultados: View {
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    @Environment(\.medidasComprador) private var medidas
     let eventos: [EventoCatalogo]
 
     var body: some View {
-        LazyVStack(spacing: V4Espacio.s3) {
+        LazyVGrid(
+            columns: V4Cuadricula.columnas(ancho: medidas.ancho, escalaDeLetra: Adaptable.escalaDeLetra(tamanoLetra)),
+            alignment: .leading, spacing: 22
+        ) {
             ForEach(CompradorLogica.agotadosAlFinal(eventos)) { (evento: EventoCatalogo) in
-                V4TarjetaResultado(evento: evento)
+                V4TarjetaDeCartel(evento: evento)
             }
         }
     }

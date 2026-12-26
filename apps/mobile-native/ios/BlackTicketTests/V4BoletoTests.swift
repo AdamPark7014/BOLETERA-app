@@ -47,7 +47,7 @@ final class V4BoletoTests: XCTestCase {
     // MARK: Tarjeta ancha (tableta)
 
     func testElQRCreceEnUnaTarjetaAnchaYNoEnElTelefono() {
-        // Teléfono (350 pt de tarjeta): el de siempre, de 140 a 184.
+        // Teléfono (350 pt de tarjeta): el de siempre, de 140 a 232.
         XCTAssertEqual(V4BoletoLogica.ladoDelQR(ancho: 350), 232)
         XCTAssertEqual(V4BoletoLogica.ladoDelQR(ancho: 300), 232)
         XCTAssertGreaterThanOrEqual(V4BoletoLogica.ladoDelQR(ancho: 240), 140)

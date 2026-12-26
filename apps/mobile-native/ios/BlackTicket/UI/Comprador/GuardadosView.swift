@@ -91,6 +91,7 @@ struct GuardadosView: View {
     @Environment(\.piel) private var piel
     @Environment(\.dismiss) private var cerrar
     @Environment(\.dynamicTypeSize) private var tamano
+    @Environment(\.medidasComprador) private var medidas
     @Environment(SessionStore.self) private var sesion
     /// Lleva a Buscar y cierra «Guardados» (lo decide quien la empujó).
     var alExplorar: () -> Void = {}
@@ -169,7 +170,10 @@ struct GuardadosView: View {
             if lista.sinSenal {
                 V4LineaSinSenal(texto: "Sin señal: ves lo último que se cargó.")
             }
-            LazyVStack(spacing: V4Espacio.s3) {
+            LazyVGrid(
+                columns: V4Cuadricula.columnas(ancho: medidas.ancho, escalaDeLetra: Adaptable.escalaDeLetra(tamano)),
+                alignment: .leading, spacing: 22
+            ) {
                 ForEach(lista.items) { (g: Guardado) in
                     tarjeta(g)
                 }
@@ -180,99 +184,35 @@ struct GuardadosView: View {
 
     // MARK: Tarjeta
 
+    /// El mismo cartel de la cartelera; al pie, cuándo, dónde y cómo va su venta. El corazón encendido lo quita.
     private func tarjeta(_ g: Guardado) -> some View {
-        V4Tarjeta(relleno: V4Espacio.s3) {
-            if Adaptable.esLetraGrande(tamano) {
-                VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                    HStack(alignment: .top) {
-                        Button { abierto = g.slug } label: { cartel(g) }
-                            .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
-                            .accessibilityHidden(true)
-                        Spacer(minLength: V4Espacio.s3)
-                        corazon(g)
-                    }
-                    Button { abierto = g.slug } label: { textos(g) }
-                        .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
-                        .accessibilityHint("Abre el evento")
-                }
-            } else {
-                HStack(spacing: 14) {
-                    Button { abierto = g.slug } label: {
-                        HStack(spacing: 14) {
-                            cartel(g)
-                            textos(g)
-                        }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
-                    .accessibilityElement(children: .combine)
-                    .accessibilityHint("Abre el evento")
-                    corazon(g)
-                }
-            }
-        }
-    }
-
-    private func cartel(_ g: Guardado) -> some View {
-        let apagado: Bool = CuentaMaqueta.seApaga(g, venta: ventas.porEvento[g.eventId], ahora: Date())
-        return V4Arte(url: Configuracion.urlImagen(g.imagen))
-            .frame(width: 84, height: 112)
-            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .opacity(apagado ? 0.55 : 1)
-    }
-
-    private func textos(_ g: Guardado) -> some View {
         let c: V4Colores = piel.v4
-        let insignia: InsigniaDeCuenta? = CuentaMaqueta.insigniaDeGuardado(
-            g, venta: ventas.porEvento[g.eventId], ahora: Date()
-        )
-        let dia: String = CompradorLogica.diaYHoraDelEvento(g.inicio, zonaId: g.zonaHorariaId, conNota: false).lowercased()
-        let nota: String? = dia.isEmpty ? nil : Formato.notaDeZona(id: g.zonaHorariaId, en: Formato.fecha(g.inicio))
-        let cuando: String = nota.map { (n: String) -> String in dia + " · " + n } ?? dia
-        let lugar: String = g.recinto ?? g.ciudad ?? ""
-        return VStack(alignment: .leading, spacing: 2) {
-            Text(g.titulo)
-                .font(V4CuentaLetra.filaTitulo)
-                .foregroundStyle(c.tx)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            if !cuando.isEmpty {
-                Text(cuando)
-                    .font(V4CuentaLetra.filaDetalle.monospacedDigit())
-                    .foregroundStyle(c.tx3)
+        let venta: VentaDeGuardado? = ventas.porEvento[g.eventId]
+        let insignia: InsigniaDeCuenta? = CuentaMaqueta.insigniaDeGuardado(g, venta: venta, ahora: Date())
+        let detalle: String = [
+            CompradorLogica.diaYHoraDelEvento(g.inicio, zonaId: g.zonaHorariaId).lowercased(), g.recinto ?? g.ciudad ?? "",
+        ].filter { (t: String) -> Bool in !t.isEmpty }.joined(separator: " · ")
+        return V4CartelConPie(
+            eventId: g.eventId, slug: g.slug, titulo: g.titulo,
+            fuente: V4ArteFuente(url: Configuracion.urlImagen(g.imagen)), glifo: "ticket",
+            fecha: CompradorBoletosLogica.diaYMes(g.inicio, zonaId: g.zonaHorariaId),
+            apagado: CuentaMaqueta.seApaga(g, venta: venta, ahora: Date()),
+            abrir: { abierto = g.slug }
+        ) {
+            if !detalle.isEmpty {
+                Text(detalle)
+                    .font(Font.custom(V4Fuente.regular, size: 14, relativeTo: .subheadline))
+                    .foregroundStyle(c.tx2)
+                    .lineLimit(3)
                     .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if !lugar.isEmpty {
-                Text(lugar)
-                    .font(V4CuentaLetra.filaDetalle)
-                    .foregroundStyle(c.tx3)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             if let insignia {
                 V4CuentaInsignia(insignia: insignia)
-                    .padding(.top, 6)
+                    .padding(.top, V4Espacio.s1)
             } else if ventas.cargando && CuentaMaqueta.necesitaVenta(g, ahora: Date()) {
                 V4Hueco(ancho: 96, alto: 24)
-                    .padding(.top, 6)
+                    .padding(.top, V4Espacio.s1)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-    }
-
-    private func corazon(_ g: Guardado) -> some View {
-        Button {
-            modelo.alternar(g.eventId, api: sesion.comprador)
-        } label: {
-            V4Glifo("heart", .relleno, tam: 26)
-                .foregroundStyle(V4Modulos.coral)
-                .frame(width: V4Espacio.toqueMinimo, height: V4Espacio.toqueMinimo)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(V4EstiloPulsado())
-        .accessibilityLabel("Quitar \(g.titulo) de guardados")
-        .accessibilityIdentifier("guardados.quitar")
     }
 }

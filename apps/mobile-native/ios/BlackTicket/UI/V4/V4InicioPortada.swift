@@ -461,36 +461,17 @@ struct V4CartelConPie<Pie: View>: View {
     let fecha: (dia: String, mes: String)?
     var apagado = false
     var alto: CGFloat = 212
+    /// Cómo se abre el evento; `nil` = la ruta de la cartelera.
+    var abrir: (() -> Void)? = nil
     @ViewBuilder var pie: () -> Pie
 
     var body: some View {
-        let c: V4Colores = piel.v4
-        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: 26, style: .continuous)
-        NavigationLink(value: CarteleraDestino.evento(slug)) {
-            VStack(alignment: .leading, spacing: 11) {
-                V4Arte(fuente, glifo: glifo)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: alto)
-                    .opacity(apagado ? 0.55 : 1)
-                    .clipShape(forma)
-                    .overlay {
-                        if c.oscuro { forma.strokeBorder(c.line, lineWidth: 1) }
-                    }
-                    .overlay(alignment: .topLeading) {
-                        if let fecha { V4CuadroDeFecha(dia: fecha.dia, mes: fecha.mes).padding(V4Espacio.s3) }
-                    }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(titulo)
-                        .v4(.cifraS)
-                        .foregroundStyle(c.tx)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                    pie()
-                }
-                .padding(.horizontal, V4Espacio.s1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        Group {
+            if let abrir {
+                Button(action: abrir) { tarjeta }
+            } else {
+                NavigationLink(value: CarteleraDestino.evento(slug)) { tarjeta }
             }
-            .contentShape(Rectangle())
         }
         .buttonStyle(V4EstiloPulsado(hundimiento: 0.98))
         .accessibilityElement(children: .combine)
@@ -499,6 +480,35 @@ struct V4CartelConPie<Pie: View>: View {
             V4Corazon(eventId: eventId, titulo: titulo, lado: 46).padding(V4Espacio.s2)
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private var tarjeta: some View {
+        let c: V4Colores = piel.v4
+        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        return VStack(alignment: .leading, spacing: 11) {
+            V4Arte(fuente, glifo: glifo)
+                .frame(maxWidth: .infinity)
+                .frame(height: alto)
+                .opacity(apagado ? 0.55 : 1)
+                .clipShape(forma)
+                .overlay {
+                    if c.oscuro { forma.strokeBorder(c.line, lineWidth: 1) }
+                }
+                .overlay(alignment: .topLeading) {
+                    if let fecha { V4CuadroDeFecha(dia: fecha.dia, mes: fecha.mes).padding(V4Espacio.s3) }
+                }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(titulo)
+                    .v4(.cifraS)
+                    .foregroundStyle(c.tx)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                pie()
+            }
+            .padding(.horizontal, V4Espacio.s1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(Rectangle())
     }
 }
 

@@ -95,7 +95,7 @@ extension CapturasUITests {
             return
         }
         pausa(2)
-        capturar("v4-perfil", nota: "cabecera negra con avatar, cifras y las filas de Compras con sus íconos")
+        capturar("v4-perfil", nota: "iniciales, nombre y los accesos en tarjetas con su ícono")
         desplazar(1)
         capturarSiCambio("v4-perfil-medio", motivo: "el perfil cabe en una pantalla")
         capturarAlFinal("v4-perfil-abajo", maximo: 8)
