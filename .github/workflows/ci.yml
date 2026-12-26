@@ -3,8 +3,18 @@ name: CI
 on:
   push:
     branches: [main, master, develop]
+    # Un commit que solo cambia notas (.md) no corre CI: no toca código ni pruebas.
+    paths-ignore:
+      - '**/*.md'
   pull_request:
     branches: [main, master, develop]
+    paths-ignore:
+      - '**/*.md'
+
+# Al subir otro commit, la corrida anterior de la misma rama se cancela: solo cuenta la del último commit.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
