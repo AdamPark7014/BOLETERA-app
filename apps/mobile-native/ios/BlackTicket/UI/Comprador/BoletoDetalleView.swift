@@ -934,7 +934,8 @@ extension BoletoDetalleView {
         } ?? ""
         return VStack(spacing: 0) {
             V4BoletoBarra(
-                titulo: BoletoLegible.titulo(numero: actual + 1, de: lista.count), subtitulo: subtitulo, alVolver: { cerrar() })
+                titulo: BoletoLegible.titulo(numero: actual + 1, de: lista.count), subtitulo: subtitulo, alVolver: { cerrar() },
+                menu: menuV4(boletoActual, cartera))
             ScrollView {
                 VStack(spacing: V4Espacio.s4) {
                     if let boleto = boletoActual {
@@ -968,9 +969,11 @@ extension BoletoDetalleView {
         let zona: TimeZone = V4InicioBoletoLogica.zona(ficha?.timezone ?? evento.timezone)
         let respaldo: String? = ficha?.image ?? modelo.imagen(de: evento)
         let modo: V4PortadaModo = V4InicioBoletoLogica.modoDePortada(artwork: ficha?.artwork, imagen: respaldo)
-        let fuente: V4ArteFuente = fuenteDeLaPortadaV4(ficha, respaldo: respaldo, modo: modo)
+        let conPortada: Bool = llevaPortadaV4(ficha, modo: modo)
+        let fuente: V4ArteFuente = conPortada
+            ? portadaAnchaV4(ficha, respaldo: respaldo, modo: modo, ancho: ancho) : fuenteDeLaPortadaV4(ficha, respaldo: respaldo, modo: modo)
         let credito: V4CreditoDeArte? = {
-            guard modo == .foto, let texto = ficha?.artwork?.creditoVisible else { return nil }
+            guard conPortada || modo == .foto, let texto = ficha?.artwork?.creditoVisible else { return nil }
             return V4CreditoDeArte(texto: texto, url: ficha?.artwork?.enlaceDelCredito)
         }()
         let fecha: String = V4InicioBoletoLogica.fechaYHora(Formato.fecha(evento.startsAt), zona: zona)
@@ -982,7 +985,7 @@ extension BoletoDetalleView {
                     datos: V4BoletoDatos(
                         boleto: boleto, eventId: evento.id, titulo: evento.title, fecha: fecha, recinto: recinto, modo: modo,
                         fuente: fuente, glifo: glifo, credito: credito, celdas: CompradorBoletosLogica.celdas(de: boleto),
-                        ubicacion: boleto.ubicacion, titular: titular(de: boleto), sincronizada: modelo.sincronizada,
+                        ubicacion: boleto.ubicacion, titular: titular(de: boleto), sincronizada: modelo.sincronizada, conPortada: conPortada,
                         alEditarTitular: accionEditarTitular(boleto, cartera)),
                     ancho: ancho
                 )
@@ -999,6 +1002,20 @@ extension BoletoDetalleView {
             if nueva > 0 && abs(nueva - alturaMedida) > 0.5 { alturaMedida = nueva }
         }
         .frame(height: alturaMedida > 0 ? alturaMedida : 640)
+    }
+
+    /// Una foto (o la imagen de siempre, si el evento no trae arte propio) va a todo lo ancho; un cartel con letras se queda chico y entero.
+    private func llevaPortadaV4(_ ficha: EventoCatalogo?, modo: V4PortadaModo) -> Bool {
+        switch modo {
+        case .foto, .banda: return true
+        case .cartel: return ficha?.artwork == nil
+        case .sinImagen: return false
+        }
+    }
+
+    private func portadaAnchaV4(_ ficha: EventoCatalogo?, respaldo: String?, modo: V4PortadaModo, ancho: CGFloat) -> V4ArteFuente {
+        guard let ficha, ficha.artwork != nil else { return V4ArteFuente(url: Configuracion.urlImagen(respaldo)) }
+        return V4Imagen.fuente(ficha, variante: modo == .banda ? "banner" : "card", ancho: ancho, escala: escala)
     }
 
     /// La imagen de la portada de la tarjeta: la foto del arte (si es una foto), el cartel de la ficha o el de la cartelera.
@@ -1021,77 +1038,97 @@ extension BoletoDetalleView {
 
     // MARK: Acciones
 
-    /// Transferir, Reventa y Más en píldoras, con las mismas reglas de siempre: se apagan igual y abren las mismas hojas. «Más» solo
-    /// aparece si trae algo (repartir, calendario, reenviar, PDF).
+    /// Transferir, Revender, Calendario y Cómo llegar con su ícono, con las mismas reglas de siempre: se apagan igual y abren las mismas
+    /// hojas. Lo demás (repartir, reenviar, PDF) vive en «···». Con letra grande van de dos en dos.
     private func accionesV4(_ boleto: WalletTicket, _ cartera: Wallet) -> some View {
         let activo: Bool = boleto.esUtilizable
         let permitido: PermisoTransferir = permiso(de: boleto)
         let resumen = BoletoResumen(id: boleto.id, evento: cartera.event.title, ubicacion: boleto.ubicacion)
         let yaPaso: Bool = CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt)
-        let folio: String? = boleto.orderPublicId
         let paraCalendario: EventoParaCalendario? = (activo && !yaPaso) ? RecordatoriosLogica.paraCalendario(cartera.event) : nil
-        let repartibles: [BoletoParaRepartir] = yaPaso ? [] : boletosParaRepartir()
-        let hayMas: Bool = folio != nil || paraCalendario != nil || repartibles.count >= 2
-        return ViewThatFits(in: .horizontal) {
-            filaDeAccionesV4(.natural, resumen, activo, permitido, yaPaso, hayMas, folio, paraCalendario, repartibles, cartera)
-            filaDeAccionesV4(.compacta, resumen, activo, permitido, yaPaso, hayMas, folio, paraCalendario, repartibles, cartera)
-            filaDeAccionesV4(.flexible, resumen, activo, permitido, yaPaso, hayMas, folio, paraCalendario, repartibles, cartera)
-        }
-    }
-
-    private func filaDeAccionesV4(
-        _ ajuste: V4AjusteDePildora, _ resumen: BoletoResumen, _ activo: Bool, _ permitido: PermisoTransferir, _ yaPaso: Bool,
-        _ hayMas: Bool, _ folio: String?, _ paraCalendario: EventoParaCalendario?, _ repartibles: [BoletoParaRepartir], _ cartera: Wallet
-    ) -> some View {
-        HStack(spacing: 0) {
+        let mapa: URL? = yaPaso ? nil : mapaDelRecintoV4(cartera)
+        let cuantas: Int = 2 + (paraCalendario == nil ? 0 : 1) + (mapa == nil ? 0 : 1)
+        let columna: GridItem = GridItem(.flexible(), spacing: V4Espacio.s1, alignment: .top)
+        return LazyVGrid(
+            columns: Array(repeating: columna, count: Adaptable.esLetraGrande(tamano) ? 2 : cuantas), spacing: V4Espacio.s1
+        ) {
             Button {
                 Haptica.toque(.light)
                 hoja = .transferir(resumen)
             } label: {
-                V4PildoraDeAccion(titulo: "Transferir", clave: "transferencias", glifo: "arrows-left-right", color: V4Modulos.turquesa, ajuste: ajuste)
+                V4AccesoDelBoleto(titulo: "Transferir", clave: "transferencias", glifo: "arrows-left-right", color: V4Modulos.turquesa)
             }
             .buttonStyle(V4EstiloPulsado(hundimiento: 0.96))
             .disabled(!activo || permitido != .permitida)
             .accessibilityLabel("Transferir")
-            Spacer(minLength: V4Espacio.s2)
             Button {
                 Haptica.toque(.light)
                 hoja = .reventa(resumen)
             } label: {
-                V4PildoraDeAccion(titulo: "Reventa", clave: "reventa", glifo: "tag", color: V4Modulos.esmeralda, ajuste: ajuste)
+                V4AccesoDelBoleto(titulo: "Revender", clave: "reventa", glifo: "tag", color: V4Modulos.esmeralda)
             }
             .buttonStyle(V4EstiloPulsado(hundimiento: 0.96))
             .disabled(!activo || yaPaso || estaOfrecido(permitido))
             .accessibilityLabel("Poner en reventa")
-            if hayMas {
-                Spacer(minLength: V4Espacio.s2)
-                Menu {
-                    if repartibles.count >= 2 {
-                        Button {
-                            hoja = .repartir(evento: cartera.event.title, boletos: repartibles)
-                        } label: { Label { Text("Repartir boletos") } icon: { Image("ph_users") } }
-                    }
-                    if let eventoCal = paraCalendario {
-                        Button {
-                            hoja = .calendario(eventoCal)
-                        } label: { Label { Text("Añadir al calendario") } icon: { Image("ph_calendar_plus") } }
-                    }
-                    if let folio {
-                        Button {
-                            hoja = .reenviar(folio: folio, evento: cartera.event.title)
-                        } label: { Label { Text("Reenviar boletos") } icon: { Image("ph_envelope_simple") } }
-                        Button {
-                            descargarPdf(folio)
-                        } label: { Label { Text("Descargar PDF") } icon: { Image("ph_download_simple") } }
-                    }
+            if let paraCalendario {
+                Button {
+                    Haptica.toque(.light)
+                    hoja = .calendario(paraCalendario)
                 } label: {
-                    V4PildoraDeAccion(titulo: "Más", clave: "mas", glifo: "dots-three", color: V4Modulos.pizarra, ajuste: ajuste)
+                    V4AccesoDelBoleto(titulo: "Calendario", clave: "agregar_calendario", glifo: "calendar-plus", color: V4Modulos.ambar)
                 }
-                .disabled(!activo || extras.preparandoPdf)
-                .accessibilityLabel("Más acciones del boleto")
+                .buttonStyle(V4EstiloPulsado(hundimiento: 0.96))
+                .accessibilityLabel("Añadir al calendario")
+            }
+            if let mapa {
+                Link(destination: mapa) {
+                    V4AccesoDelBoleto(titulo: "Cómo llegar", clave: "como_llegar", glifo: "map-pin", color: V4Modulos.turquesa)
+                }
+                .buttonStyle(V4EstiloPulsado(hundimiento: 0.96))
+                .accessibilityHint("Abre el mapa")
             }
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    private func mapaDelRecintoV4(_ cartera: Wallet) -> URL? {
+        let ficha: EventoCatalogo? = V4InicioLogica.evento(id: cartera.event.id, en: modelo.catalogo)
+        guard let recinto = ficha?.venueName ?? cartera.event.venue, !recinto.isEmpty else { return nil }
+        return CompraEnlaces.urlMaps(recinto: recinto, ciudad: ficha?.city, latitud: ficha?.venueLat, longitud: ficha?.venueLng)
+    }
+
+    /// «···» de la barra: repartir, reenviar y PDF; `nil` si este boleto no tiene nada de eso.
+    private func menuV4(_ boleto: WalletTicket?, _ cartera: Wallet) -> AnyView? {
+        guard let boleto, boleto.esUtilizable else { return nil }
+        let yaPaso: Bool = CompradorBoletosLogica.eventoYaPaso(cartera.event.startsAt)
+        let folio: String? = boleto.orderPublicId
+        let repartibles: [BoletoParaRepartir] = yaPaso ? [] : boletosParaRepartir()
+        guard folio != nil || repartibles.count >= 2 else { return nil }
+        let c: V4Colores = piel.v4
+        return AnyView(
+            Menu {
+                if repartibles.count >= 2 {
+                    Button {
+                        hoja = .repartir(evento: cartera.event.title, boletos: repartibles)
+                    } label: { Label { Text("Repartir boletos") } icon: { Image("ph_users") } }
+                }
+                if let folio {
+                    Button {
+                        hoja = .reenviar(folio: folio, evento: cartera.event.title)
+                    } label: { Label { Text("Reenviar boletos") } icon: { Image("ph_envelope_simple") } }
+                    Button {
+                        descargarPdf(folio)
+                    } label: { Label { Text("Descargar PDF") } icon: { Image("ph_download_simple") } }
+                }
+            } label: {
+                V4Glifo("dots-three", .negrita, tam: 24)
+                    .foregroundStyle(c.tx)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(c.card).v4Sombra(1, radio: 22, c))
+                    .overlay { if c.oscuro { Circle().strokeBorder(c.line, lineWidth: 1) } }
+                    .contentShape(Circle())
+            }
+            .disabled(extras.preparandoPdf)
+            .accessibilityLabel("Más acciones del boleto"))
     }
 }
 
@@ -1194,9 +1231,11 @@ extension BoletoDetalleView {
         let zona: TimeZone = V4InicioBoletoLogica.zona(ficha?.timezone ?? evento.timezone)
         let respaldo: String? = ficha?.image ?? modelo.imagen(de: evento)
         let modo: V4PortadaModo = V4InicioBoletoLogica.modoDePortada(artwork: ficha?.artwork, imagen: respaldo)
-        let fuente: V4ArteFuente = fuenteDeLaPortadaV4(ficha, respaldo: respaldo, modo: modo)
+        let conPortada: Bool = llevaPortadaV4(ficha, modo: modo)
+        let fuente: V4ArteFuente = conPortada
+            ? portadaAnchaV4(ficha, respaldo: respaldo, modo: modo, ancho: ancho) : fuenteDeLaPortadaV4(ficha, respaldo: respaldo, modo: modo)
         let credito: V4CreditoDeArte? = {
-            guard modo == .foto, let texto = ficha?.artwork?.creditoVisible else { return nil }
+            guard conPortada || modo == .foto, let texto = ficha?.artwork?.creditoVisible else { return nil }
             return V4CreditoDeArte(texto: texto, url: ficha?.artwork?.enlaceDelCredito)
         }()
         return V4BoletoTarjeta(
@@ -1205,7 +1244,7 @@ extension BoletoDetalleView {
                 fecha: V4InicioBoletoLogica.fechaYHora(Formato.fecha(evento.startsAt), zona: zona),
                 recinto: CompradorLogica.recintoCorto(evento.venue), modo: modo, fuente: fuente, glifo: V4Imagen.glifo(ficha),
                 credito: credito, celdas: CompradorBoletosLogica.celdas(de: boleto), ubicacion: boleto.ubicacion,
-                titular: titular(de: boleto), sincronizada: modelo.sincronizada,
+                titular: titular(de: boleto), sincronizada: modelo.sincronizada, conPortada: conPortada,
                 alEditarTitular: accionEditarTitular(boleto, cartera)),
             ancho: ancho
         )

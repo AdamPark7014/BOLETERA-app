@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-// Boleto (iPhone v4, maqueta 06): la barra con «Boleto 1 de 2» y su zona, una tarjeta negra con el título, la foto, cuándo y dónde, el QR
-// sobre una placa blanca con un anillo dorado que se vacía hasta la siguiente renovación, «En vivo», zona, fila y asiento, el titular con
-// «Cambiar»; los puntos del carrusel; y debajo las acciones (Transferir, Reventa, Más) y los datos de apoyo. Solo la presentación: el QR
+// Boleto (iPhone v4): la barra con «Boleto 1 de 2», su zona y «···»; una tarjeta negra con la foto arriba y el nombre encima, zona, fila y
+// asiento, el QR sobre una placa blanca con un anillo dorado que se vacía hasta la siguiente renovación, «Listo para entrar» y el titular
+// con «Cambiar»; los puntos del carrusel; y debajo los accesos (Transferir, Revender, Calendario, Cómo llegar) y los datos de apoyo. Solo la presentación: el QR
 // se genera en el teléfono (sirve sin señal), cada regla de transferir, reventa y titular, y cada hoja, son las de siempre.
 // El montaje (carrusel, avisos, acciones y hojas) vive en `BoletoDetalleView` (extensión al final de su archivo); aquí van las piezas.
 
@@ -17,9 +17,9 @@ enum V4BoletoLogica {
     /// El ancho de la columna del boleto en tableta vertical: 560 pt centrada (el QR a 252 pt y «Admisión general» en un renglón).
     static let columnaDeTableta: CGFloat = 560
 
-    /// La placa del QR según el ancho de la tarjeta: 140 a 184 pt en teléfono; en una tarjeta ancha (480 pt o más, tableta) hasta 252.
+    /// La placa del QR según el ancho de la tarjeta: 140 a 232 pt en teléfono; en una tarjeta ancha (480 pt o más, tableta) hasta 252.
     static func ladoDelQR(ancho: CGFloat) -> CGFloat {
-        let tope: CGFloat = ancho >= 480 ? 252 : 184
+        let tope: CGFloat = ancho >= 480 ? 252 : 232
         return min(tope, max(140, ((ancho - 2 * V4Espacio.s5) / 1.1).rounded(.down)))
     }
 
@@ -54,6 +54,11 @@ enum V4BoletoLogica {
         sincronizada ? "funciona sin internet" : "Sin conexión · copia guardada"
     }
 
+    /// Lo que dice el boleto bajo su código cuando ya sirve para la puerta.
+    static func listo(sincronizada: Bool) -> String {
+        sincronizada ? "Listo para entrar, con o sin señal" : conexion(sincronizada: false)
+    }
+
     /// Lo que lee VoiceOver de la línea «En vivo».
     static func vozDelEstado(segundos: Int, sincronizada: Bool) -> String {
         "En vivo. Se renueva en \(segundos) segundos. " + (sincronizada ? "Funciona sin internet." : "Sin conexión, copia guardada.")
@@ -62,12 +67,14 @@ enum V4BoletoLogica {
 
 // MARK: Barra de arriba
 
-/// Atrás a la izquierda y, al centro, «Boleto 1 de 2» con la zona y la fila debajo. Fija: lo que se desliza es la tarjeta, no la barra.
+/// Atrás a la izquierda, al centro «Boleto 1 de 2» con la zona y la fila debajo y, si lo hay, «···» a la derecha. Fija: lo que se desliza es la tarjeta, no la barra.
 struct V4BoletoBarra: View {
     @Environment(\.piel) private var piel
     let titulo: String
     let subtitulo: String
     let alVolver: () -> Void
+    /// El menú de la derecha; `nil` = nada.
+    var menu: AnyView? = nil
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -91,6 +98,7 @@ struct V4BoletoBarra: View {
             HStack {
                 V4BotonRedondo(glifo: "caret-left", etiqueta: "Volver", peso: .negrita, lado: 44, accion: alVolver)
                 Spacer(minLength: 0)
+                if let menu { menu }
             }
         }
         .padding(.horizontal, V4Espacio.margen - 4)
@@ -101,8 +109,8 @@ struct V4BoletoBarra: View {
 
 // MARK: QR con anillo
 
-/// El QR rotativo del boleto sobre una placa blanca, con el anillo dorado que se vacía hasta el próximo cambio, y debajo «En vivo · Se
-/// renueva en N s · funciona sin internet». Sube el brillo al máximo mientras está en pantalla (se devuelve al salir).
+/// El QR rotativo del boleto sobre una placa blanca, con el anillo dorado que se vacía hasta el próximo cambio, y debajo que
+/// ya sirve para entrar. Sube el brillo al máximo mientras está en pantalla (se devuelve al salir).
 @MainActor
 struct V4BoletoCodigo: View {
     @Environment(\.piel) private var piel
@@ -197,52 +205,20 @@ struct V4BoletoCodigo: View {
         .accessibilityHidden(true)
     }
 
-    /// «● En vivo   Se renueva en 9 s · funciona sin internet»; si no cabe en un renglón, la conexión baja a otro.
+    /// «● Listo para entrar, con o sin señal». Cuánto falta para el siguiente código lo dice el anillo (y VoiceOver, con segundos).
     private var estado: some View {
         let c: V4Colores = piel.v4
-        let renueva: String = V4BoletoLogica.renovacion(segundos: modelo.segundosRestantes)
-        let conexion: String = V4BoletoLogica.conexion(sincronizada: sincronizada)
-        let colorConexion: Color = sincronizada ? Color.white.opacity(0.66) : c.warn
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: V4Espacio.s3) {
-                enVivo
-                Text(renueva)
-                    .font(V4Rol.etiqueta.font)
-                    .foregroundStyle(V4Oro.c300)
-                    .lineLimit(1)
-                Text("· " + conexion)
-                    .font(V4Rol.etiqueta.font)
-                    .foregroundStyle(colorConexion)
-                    .lineLimit(1)
-            }
-            VStack(spacing: V4Espacio.s1) {
-                HStack(spacing: V4Espacio.s3) {
-                    enVivo
-                    Text(renueva)
-                        .font(V4Rol.etiqueta.font)
-                        .foregroundStyle(V4Oro.c300)
-                        .lineLimit(1)
-                }
-                Text(conexion)
-                    .font(V4Rol.etiqueta.font)
-                    .foregroundStyle(colorConexion)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-            }
+        return HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
+            Circle().fill(sincronizada ? V4Modulos.esmeralda : c.warn).frame(width: 9, height: 9)
+            Text(V4BoletoLogica.listo(sincronizada: sincronizada))
+                .font(Font.custom(V4Fuente.semibold, size: 15, relativeTo: .subheadline))
+                .foregroundStyle(sincronizada ? Color.white : c.warn)
+                .lineLimit(2)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(V4BoletoLogica.vozDelEstado(segundos: modelo.segundosRestantes, sincronizada: sincronizada))
-    }
-
-    private var enVivo: some View {
-        HStack(spacing: V4Espacio.s2) {
-            Circle().fill(V4Modulos.esmeralda).frame(width: 9, height: 9)
-            Text("En vivo")
-                .font(V4Rol.fuerte.font)
-                .foregroundStyle(V4Modulos.esmeralda)
-                .lineLimit(1)
-        }
     }
 }
 
@@ -296,6 +272,8 @@ struct V4BoletoDatos {
     let ubicacion: String
     let titular: String
     let sincronizada: Bool
+    /// La foto va arriba a todo lo ancho con el nombre encima; `false` con un cartel con letras o sin imagen (nunca se le escribe encima).
+    let conPortada: Bool
     /// Con esto, el titular lleva «Cambiar»; `nil` = solo se lee.
     let alEditarTitular: (() -> Void)?
 }
@@ -320,7 +298,11 @@ struct V4BoletoTarjeta: View {
         let c: V4Colores = piel.v4
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.xxl, style: .continuous)
         VStack(spacing: 0) {
-            cabeza
+            if datos.conPortada { portada } else { cabeza }
+            celdas
+                .padding(.horizontal, V4Espacio.s5)
+                .padding(.top, V4Espacio.s3)
+                .padding(.bottom, V4Espacio.s2)
             V4Rasgado()
             cuerpo
         }
@@ -338,7 +320,7 @@ struct V4BoletoTarjeta: View {
     /// fecha nunca quedan sobre la cara.
     @ViewBuilder
     private var fondoDeFoto: some View {
-        if datos.modo == .foto {
+        if datos.modo == .foto, !datos.conPortada {
             V4Arte(datos.fuente, glifo: datos.glifo)
                 .frame(width: 252, height: 300)
                 .mask {
@@ -360,6 +342,54 @@ struct V4BoletoTarjeta: View {
                 }
                 .offset(x: 36)
                 .accessibilityHidden(true)
+        }
+    }
+
+    // MARK: Portada
+
+    /// La foto del evento a todo lo ancho, con el nombre, cuándo y dónde sobre su parte de abajo, que se funde con el negro del boleto.
+    private var portada: some View {
+        let partes: (principal: String, secundario: String?) = V4EventoLogica.partirTitulo(datos.titulo)
+        let donde: String = [datos.fecha, datos.recinto ?? ""].filter { (t: String) -> Bool in !t.isEmpty }.joined(separator: " · ")
+        return VStack(alignment: .leading, spacing: V4Espacio.s1) {
+            Spacer(minLength: 96)
+            V4TextoSinCortes(partes.principal, rol: V4Rol.titulo, maxLineas: 3, minimo: 0.5)
+                .foregroundStyle(Color.white)
+                .accessibilityAddTraits(.isHeader)
+            if let secundario = partes.secundario {
+                Text(secundario)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(V4Oro.c300)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !donde.isEmpty {
+                Text(donde)
+                    .font(V4Rol.cuerpo.font)
+                    .foregroundStyle(Color.white.opacity(0.82))
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let credito = datos.credito {
+                lineaDeCredito(credito)
+            }
+        }
+        .padding(.horizontal, V4Espacio.s5)
+        .padding(.bottom, V4Espacio.s1)
+        .frame(maxWidth: .infinity, minHeight: min(300, max(200, ancho * 0.6)), alignment: .bottomLeading)
+        .background {
+            ZStack {
+                V4Arte(datos.fuente, glifo: datos.glifo)
+                LinearGradient(
+                    stops: [
+                        .init(color: V4Negro.boleto.opacity(0), location: 0),
+                        .init(color: V4Negro.boleto.opacity(0), location: 0.35),
+                        .init(color: V4Negro.boleto.opacity(0.86), location: 0.80),
+                        .init(color: V4Negro.boleto, location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom)
+            }
+            .accessibilityHidden(true)
         }
     }
 
@@ -458,7 +488,6 @@ struct V4BoletoTarjeta: View {
                 V4BoletoInactivo(boleto: datos.boleto, lado: ladoDelQR)
                     .padding(.top, V4Espacio.s2)
             }
-            celdas
             Rectangle().fill(Color.white.opacity(0.14)).frame(height: 1)
             titular
         }
@@ -615,6 +644,32 @@ struct V4PildoraDeAccion: View {
         .overlay { if c.oscuro { Capsule(style: .continuous).strokeBorder(c.line, lineWidth: 1) } }
         .contentShape(Capsule(style: .continuous))
         .opacity(habilitada ? 1 : 0.4)
+    }
+}
+
+/// Un acceso del boleto: el ícono de su módulo y su nombre debajo. Apagado baja a 40 %.
+struct V4AccesoDelBoleto: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.isEnabled) private var habilitado
+    let titulo: String
+    let clave: String
+    let glifo: String
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: V4Espacio.s2) {
+            V4IconoDeAccion(clave: clave, glifo: glifo, color: color, lado: 52)
+            Text(titulo)
+                .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
+                .foregroundStyle(piel.v4.tx)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.vertical, V4Espacio.s2)
+        .frame(maxWidth: .infinity, minHeight: 88, alignment: .top)
+        .contentShape(Rectangle())
+        .opacity(habilitado ? 1 : 0.4)
     }
 }
 

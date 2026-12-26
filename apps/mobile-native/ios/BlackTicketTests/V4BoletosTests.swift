@@ -73,6 +73,25 @@ final class V4BoletosTests: XCTestCase {
         XCTAssertEqual(V4BoletosLogica.chip(de: cancelado, pasado: true, ahora: try ahora())?.texto, "Cancelado")
     }
 
+    // MARK: Pestañas y lugares
+
+    func testLasPestanasLlevanSuCuentaSoloSiHay() {
+        XCTAssertEqual(V4BoletosLogica.pestanas(proximos: 2, pasados: 12), ["Próximos 2", "Pasados 12"])
+        XCTAssertEqual(V4BoletosLogica.pestanas(proximos: 0, pasados: 1), ["Próximos", "Pasados 1"])
+    }
+
+    func testElRenglonDiceLaFilaYLosAsientosOCuantosBoletosSon() throws {
+        func numerado(_ id: String, _ asiento: String) throws -> WalletTicket {
+            let json: String = "{\"id\":\"\(id)\",\"code\":\"BLT-\(id)\",\"status\":\"SOLD\",\"signingKey\":\"\(clave)\",\"row\":\"C\",\"seatNumber\":\"\(asiento)\"}"
+            return try JSONDecoder().decode(WalletTicket.self, from: Data(json.utf8))
+        }
+        let ev = try evento(inicio: "2027-02-28T03:00:00.000Z")
+        let conFila = Wallet(publicId: "mine:e1", event: ev, rotationSeconds: 15, tickets: [try numerado("1", "8"), try numerado("2", "7")])
+        XCTAssertEqual(V4BoletosLogica.lugares(conFila), "Fila C, 7 y 8")
+        let general = Wallet(publicId: "mine:e1", event: ev, rotationSeconds: 15, tickets: [try boleto("1"), try boleto("2")])
+        XCTAssertEqual(V4BoletosLogica.lugares(general), CompradorBoletosLogica.resumenCantidad(general))
+    }
+
     // MARK: VoiceOver
 
     func testLaEtiquetaAccesibleDiceTituloCuandoDondeChipYBoletos() throws {

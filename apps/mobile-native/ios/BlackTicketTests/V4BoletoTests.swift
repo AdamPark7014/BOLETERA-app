@@ -34,6 +34,8 @@ final class V4BoletoTests: XCTestCase {
         XCTAssertEqual(V4BoletoLogica.renovacion(segundos: 9), "Se renueva en 9 s")
         XCTAssertEqual(V4BoletoLogica.conexion(sincronizada: true), "funciona sin internet")
         XCTAssertEqual(V4BoletoLogica.conexion(sincronizada: false), "Sin conexión · copia guardada")
+        XCTAssertEqual(V4BoletoLogica.listo(sincronizada: true), "Listo para entrar, con o sin señal")
+        XCTAssertEqual(V4BoletoLogica.listo(sincronizada: false), "Sin conexión · copia guardada")
         XCTAssertTrue(V4BoletoLogica.vozDelEstado(segundos: 4, sincronizada: true).contains("Se renueva en 4 segundos"))
         XCTAssertTrue(V4BoletoLogica.vozDelEstado(segundos: 4, sincronizada: false).contains("Sin conexión"))
     }
@@ -46,8 +48,8 @@ final class V4BoletoTests: XCTestCase {
 
     func testElQRCreceEnUnaTarjetaAnchaYNoEnElTelefono() {
         // Teléfono (350 pt de tarjeta): el de siempre, de 140 a 184.
-        XCTAssertEqual(V4BoletoLogica.ladoDelQR(ancho: 350), 184)
-        XCTAssertEqual(V4BoletoLogica.ladoDelQR(ancho: 300), 184)
+        XCTAssertEqual(V4BoletoLogica.ladoDelQR(ancho: 350), 232)
+        XCTAssertEqual(V4BoletoLogica.ladoDelQR(ancho: 300), 232)
         XCTAssertGreaterThanOrEqual(V4BoletoLogica.ladoDelQR(ancho: 240), 140)
         // Tableta vertical (560 pt): 252, y la placa con su anillo (x 1.1) cabe en la tarjeta con su aire.
         XCTAssertEqual(V4BoletoLogica.ladoDelQR(ancho: V4BoletoLogica.columnaDeTableta), 252)

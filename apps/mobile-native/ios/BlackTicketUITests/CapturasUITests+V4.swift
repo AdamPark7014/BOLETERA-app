@@ -115,6 +115,14 @@ extension CapturasUITests {
         desplazar(1)
         capturarSiCambio("v4-boletos-abajo", motivo: "Boletos cabe en una pantalla")
         subirAlInicio()
+        let pasados = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Pasados")).firstMatch
+        if pasados.waitForExistence(timeout: 4) {
+            pasados.tap()
+            pausa(1)
+            capturar("v4-boletos-pasados", nota: "Los eventos que ya pasaron, en tarjetas chicas")
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Próximos")).firstMatch.tap()
+            pausa(1)
+        }
         let titulos: [String] = ["Concierto de Prueba", "Noche Indie", "Gala en el Foro", "Stand-up", "Festival de Verano", "Función de hoy"]
         guard abrirBoleto(titulos) else {
             omitir("v4-boleto: no se abrió el detalle de ningún boleto de la cuenta de prueba")
@@ -123,7 +131,7 @@ extension CapturasUITests {
             return
         }
         pausa(2)
-        capturar("v4-boleto", nota: "tarjeta negra con el QR en su placa y el anillo dorado, «En vivo», zona/fila/asiento, titular y las acciones")
+        capturar("v4-boleto", nota: "tarjeta negra con el QR en su placa y el anillo dorado, «Listo para entrar», zona/fila/asiento, titular y las acciones")
         // El carrusel: un segundo boleto (si el evento trae más de uno).
         let ventana = app.windows.firstMatch
         let desde = ventana.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.42))

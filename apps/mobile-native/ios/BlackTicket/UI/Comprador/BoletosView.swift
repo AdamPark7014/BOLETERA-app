@@ -22,6 +22,8 @@ struct BoletosView: View {
     @State private var modelo = BoletosModelo()
     @State private var ruta: [RutaBoletos] = []
     @State private var agregandoCodigo = false
+    /// 0 = «Próximos», 1 = «Pasados» (teléfono vertical).
+    @State private var pestanaV4 = 0
     /// Un evento de «También en cartelera»: la ruta de la pila es de `RutaBoletos`, así que este va aparte.
     @State private var destinoSugerido: CarteleraDestino?
 
@@ -447,7 +449,7 @@ extension BoletosView {
     fileprivate var raizV4: some View {
         let c: V4Colores = piel.v4
         return ScrollView {
-            VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+            VStack(alignment: .leading, spacing: 20) {
                 encabezadoV4(c)
                 avisosV4
                 cuerpoV4(c)
@@ -464,7 +466,7 @@ extension BoletosView {
     }
 
     private func tituloV4(_ c: V4Colores) -> some View {
-        Text("Boletos")
+        Text("Mis boletos")
             .v4(.titulo)
             .foregroundStyle(c.tx)
             .accessibilityAddTraits(.isHeader)
@@ -484,14 +486,9 @@ extension BoletosView {
                     V4BotonReventa { ruta.append(.reventa) }
                 }
             }
-            // Sin señal: la línea ámbar ocupa el lugar del subtítulo y dice qué se está viendo (las copias guardadas).
+            // Sin señal: la línea ámbar dice qué se está viendo (las copias guardadas).
             if let copia = modelo.avisoCopia {
                 V4LineaSinSenal(texto: copia)
-            } else if let subtitulo = EncabezadoBoletosRonda8.subtitulo(sinBoletos: sinBoletosGuardados) {
-                Text(subtitulo)
-                    .font(V4Rol.cuerpo.font)
-                    .foregroundStyle(c.tx3)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -539,40 +536,46 @@ extension BoletosView {
 
     private func listaV4(_ carteras: [Wallet], _ c: V4Colores) -> some View {
         let partes = CompradorBoletosLogica.separar(carteras)
-        let ahora: Date = Date()
-        return VStack(alignment: .leading, spacing: V4Espacio.seccion) {
-            if !partes.proximos.isEmpty {
-                VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-                    V4TituloConCuenta(titulo: "Próximos", cuenta: partes.proximos.count)
-                    tarjetasV4(partes.proximos, pasado: false, ahora: ahora)
-                }
-            } else if !partes.anteriores.isEmpty {
-                VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-                    V4TituloSeccion(titulo: "Próximos")
-                    Text("No tienes boletos de eventos que vengan. Los de eventos que ya pasaron están abajo.")
-                        .font(V4Rol.cuerpo.font)
-                        .foregroundStyle(c.tx2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            if !partes.anteriores.isEmpty {
-                VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-                    V4TituloConCuenta(titulo: "Pasados", cuenta: partes.anteriores.count)
-                    tarjetasV4(partes.anteriores, pasado: true, ahora: ahora)
-                }
+        let enPasados: Bool = pestanaV4 == 1
+        let visibles: [Wallet] = enPasados ? partes.anteriores : partes.proximos
+        return VStack(alignment: .leading, spacing: 20) {
+            V4Segmentado(
+                opciones: V4BoletosLogica.pestanas(proximos: partes.proximos.count, pasados: partes.anteriores.count),
+                seleccion: $pestanaV4, alto: 50)
+            if visibles.isEmpty {
+                Text(enPasados ? "Todavía no hay eventos pasados." : "No tienes boletos de eventos que vengan.")
+                    .font(V4Rol.cuerpo.font)
+                    .foregroundStyle(c.tx2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, V4Espacio.s3)
+            } else {
+                tarjetasV4(visibles, pasado: enPasados, ahora: Date())
             }
             V4SinCuentaTarjeta { agregandoCodigo = true }
         }
     }
 
+    /// La foto del evento con su punto focal si la cartelera todavía lo trae; si no, la imagen de siempre.
+    private func fotoV4(_ evento: WalletEvent) -> (fuente: V4ArteFuente, glifo: String) {
+        if let ficha = modelo.catalogo.first(where: { (e: EventoCatalogo) -> Bool in e.id == evento.id }) {
+            return (V4Imagen.fuente(ficha, variante: "card", ancho: max(320, medidas.ancho - 2 * V4Espacio.margen)), V4Imagen.glifo(ficha))
+        }
+        return (V4ArteFuente(url: Configuracion.urlImagen(modelo.imagen(de: evento))), "ticket")
+    }
+
     private func tarjetasV4(_ carteras: [Wallet], pasado: Bool, ahora: Date) -> some View {
-        VStack(spacing: V4Espacio.s3) {
+        VStack(spacing: pasado ? V4Espacio.s3 : V4Espacio.s4) {
             ForEach(carteras, id: \.event.id) { (cartera: Wallet) in
                 Button {
                     Haptica.toque(.light)
                     ruta.append(.evento(cartera.event.id))
                 } label: {
-                    V4TarjetaBoletos(cartera: cartera, pasado: pasado, imagen: modelo.imagen(de: cartera.event), ahora: ahora)
+                    if pasado {
+                        V4TarjetaBoletos(cartera: cartera, pasado: true, imagen: modelo.imagen(de: cartera.event), ahora: ahora)
+                    } else {
+                        let foto: (fuente: V4ArteFuente, glifo: String) = fotoV4(cartera.event)
+                        V4BoletoGrande(cartera: cartera, fuente: foto.fuente, glifo: foto.glifo, ahora: ahora)
+                    }
                 }
                 .buttonStyle(V4EstiloPulsado(hundimiento: 0.985))
             }
