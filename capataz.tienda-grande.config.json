@@ -1,0 +1,116 @@
+{
+  "proyecto": "black-ticket-grande",
+  "tipo": "tienda",
+  "url": "http://localhost:3045",
+  "anchos": "todos",
+  "temas": {
+    "oscuro": ""
+  },
+  "idiomas": {
+    "lista": ["es"]
+  },
+  "esperar": "main",
+  "paralelo": 1,
+  "excepciones": [],
+  "grupos": [
+    {
+      "nombre": "visitante",
+      "sesion": "no",
+      "rutas": [
+        "/",
+        "/buscar?category=MUSIC",
+        "/categoria/MUSIC",
+        "/ciudades",
+        "/ciudades/Puebla",
+        "/artistas",
+        "/artistas/muestra-valentina",
+        "/venues",
+        "/venues/muestra-cantera",
+        "/venues/muestra-cantera/3d",
+        "/events/muestra-valentina-pue-20270212",
+        "/events/gran-gala-sinfonica-puebla-2027",
+        "/events/gran-gala-sinfonica-puebla-2027?comprar=1",
+        "/events/gran-gala-sinfonica-puebla-2027?comprar=1&vista=3d",
+        "/cart",
+        "/login",
+        "/ayuda",
+        "/puntos-de-venta"
+      ]
+    },
+    {
+      "nombre": "secundarias",
+      "sesion": "no",
+      "rutas": [
+        "/events",
+        "/membresias",
+        "/abonos",
+        "/resale",
+        "/creditos",
+        "/login/forgot",
+        "/terminos",
+        "/privacidad",
+        "/eliminar-cuenta"
+      ]
+    },
+    {
+      "nombre": "vacio-y-error",
+      "sesion": "no",
+      "esperar": "body",
+      "rutas": [
+        "/buscar?q=zzqxsinresultados",
+        "/checkout",
+        "/cuenta",
+        "/events/no-existe-este-evento",
+        "/artistas/no-existe",
+        "/venues/no-existe",
+        "/ciudades/Tijuana",
+        "/ruta-que-no-existe"
+      ]
+    },
+    {
+      "nombre": "texto-largo",
+      "sesion": "no",
+      "antes": "(()=>{const L='Gran Festival Internacional de Música, Danza, Teatro y Artes Escénicas de los Volcanes Iztaccíhuatl y Popocatépetl, edición conmemorativa Supercalifragilisticoespialidosoextraordinariamente';for(const e of document.querySelectorAll('main h1,main h2,main h3,main [class*=\"titulo\" i],main [class*=\"nombre\" i]')){const w=document.createTreeWalker(e,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode()))if(n.nodeValue.trim()){n.nodeValue=L;break}}})()",
+      "rutas": [
+        "/",
+        "/events/gran-gala-sinfonica-puebla-2027",
+        "/buscar?category=MUSIC",
+        "/categoria/MUSIC",
+        "/ciudades/Puebla",
+        "/artistas/muestra-valentina",
+        "/venues/muestra-cantera"
+      ]
+    },
+    {
+      "nombre": "cifra-8-digitos",
+      "sesion": "no",
+      "antes": "(()=>{const hay=/\\$\\s?\\d/,re=/\\$\\s?\\d{1,3}(?:,\\d{3})*(?:\\.\\d{2})?/g;const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);const l=[];let n;while((n=w.nextNode()))if(hay.test(n.nodeValue))l.push(n);for(const x of l)x.nodeValue=x.nodeValue.replace(re,()=>'$12,345,678')})()",
+      "rutas": [
+        "/",
+        "/events/gran-gala-sinfonica-puebla-2027",
+        "/events/gran-gala-sinfonica-puebla-2027?comprar=1",
+        "/buscar?category=MUSIC",
+        "/artistas/muestra-valentina"
+      ]
+    },
+    {
+      "nombre": "api-caida",
+      "sesion": "no",
+      "inicio": "(()=>{const f=window.fetch;window.fetch=function(u,o){const s=typeof u==='string'?u:(u&&(u.url||u.href))||'';if(s.includes('/api/'))return Promise.reject(new TypeError('Failed to fetch'));return f.call(this,u,o)}})()",
+      "rutas": ["/", "/events/gran-gala-sinfonica-puebla-2027?comprar=1", "/cart", "/login"]
+    },
+    {
+      "nombre": "comprador",
+      "sesion": "C:/Users/adpoz/AppData/Local/capataz/sesiones/black-ticket-grande-comprador.json",
+      "rutas": [
+        "/",
+        "/events/gran-gala-sinfonica-puebla-2027?comprar=1",
+        "/cuenta",
+        "/cart",
+        "/checkout",
+        "/resale/vender",
+        "/creditos"
+      ]
+    }
+  ]
+}
