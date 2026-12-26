@@ -10,6 +10,8 @@ export interface TicketStateProps {
   title: string;
   /** Opcional: una línea de contexto, nunca instrucciones de uso. */
   body?: string;
+  /** Dibujo propio en lugar del trazo gris (decorativo). */
+  icon?: ReactNode;
   /** Una sola acción (enlace o botón ya estilado por quien llama). */
   action?: ReactNode;
   /** Alineación; por omisión centrado. */
@@ -54,6 +56,7 @@ export function TicketState({
   kind = 'empty',
   title,
   body,
+  icon,
   action,
   align = 'center',
   minHeight,
@@ -68,20 +71,22 @@ export function TicketState({
       role={kind === 'error' ? 'alert' : 'status'}
       style={style}
     >
-      <svg
-        aria-hidden="true"
-        className={styles.icon}
-        width="28"
-        height="28"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        {ICONS[kind]}
-      </svg>
+      {icon ?? (
+        <svg
+          aria-hidden="true"
+          className={styles.icon}
+          width="28"
+          height="28"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {ICONS[kind]}
+        </svg>
+      )}
       <p className={styles.title}>{title}</p>
       {body ? <p className={styles.body}>{body}</p> : null}
       {action ? <div className={styles.action}>{action}</div> : null}

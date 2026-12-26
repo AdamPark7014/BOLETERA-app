@@ -192,7 +192,11 @@
 
   .celdaMiembros {
     grid-column: 1 / -1;
-    margin-top: 8px;
+  }
+
+  // Sin cupo no hay medidor: «Miembros · 1 miembro» va en un renglón, como el precio.
+  .miembros:not(:has(> :nth-child(2))) {
+    display: inline;
   }
 
   .celdaMiembro {

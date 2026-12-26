@@ -113,8 +113,8 @@ export function CobrosExternos({
   }
   if (cobros.isError) {
     return (
-      <div className={bt.actions} role="alert">
-        <p className={styles.danger}>No cargaron los cobros de reventa, abonos y membresías.</p>
+      <div className={bt.fallo} role="alert">
+        <p>No cargaron los cobros de reventa, abonos y membresías.</p>
         <TicketButton variant="secondary" onClick={() => void cobros.refetch()}>
           Reintentar
         </TicketButton>
@@ -139,25 +139,29 @@ export function CobrosExternos({
       {filas.map((c) => {
         const open = abierto === c.id;
         return (
-          <div key={c.id} className={styles.stack}>
+          <div key={c.id} className={bt.caso}>
             <button
               type="button"
-              className={open ? `${styles.zoneButton} ${styles.zoneOpen}` : styles.zoneButton}
+              className={bt.casoBoton}
               aria-expanded={open}
               onClick={() => abrir(c.id)}
             >
-              <span>
-                {TIPO[c.tipo] ?? 'Cobro'} · {c.concepto}
+              <span className={bt.casoTexto}>
+                <b>{c.concepto}</b>
+                <span>
+                  {TIPO[c.tipo] ?? 'Cobro'} · {c.folio}
+                </span>
               </span>
-              <span className={styles.figure}>{formatMoney(c.monto, c.moneda)}</span>
+              <span className={bt.casoCifra}>
+                <b>{formatMoney(c.monto, c.moneda)}</b>
+              </span>
             </button>
             {open ? (
-              <div className={bt.detail}>
-                <div className={styles.rows}>
+              <div className={bt.casoDetalle}>
+                <div>
                   <Dato rotulo="Comprador">
                     {[c.comprador || 'Sin nombre', c.correo].filter(Boolean).join(' · ')}
                   </Dato>
-                  <Dato rotulo="Folio">{c.folio}</Dato>
                   <Dato rotulo="Referencia del cobro">{c.referencia ?? 'Sin referencia'}</Dato>
                   {c.motivo ? <Dato rotulo="Por qué">{c.motivo}</Dato> : null}
                   <Dato rotulo="Espera desde">{formatWhen(c.desde)}</Dato>

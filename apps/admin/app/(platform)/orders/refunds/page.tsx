@@ -9,7 +9,7 @@
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Field, TicketButton, formatTicketAmount } from '@boletera/ui';
+import { Field, TicketButton } from '@boletera/ui';
 import { ApiError, adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
 import { AnonymousView, ApiErrorView, NoOrgView, useSession } from '../../events/_shared/api-state';
@@ -25,7 +25,7 @@ import {
 import bt from '../_bt/bt.module.scss';
 import { readListPage, refundReasonWord } from '../_bt/read';
 import { formatMoney } from '../_ui/format';
-import { orderStatusMeta, refundStatusMeta } from '../_ui/orderModel';
+import { refundStatusMeta } from '../_ui/orderModel';
 import { CobrosExternos } from './CobrosExternos';
 
 type RefundRow = {
@@ -35,12 +35,10 @@ type RefundRow = {
   reason: string;
   status: string;
   notes: string | null;
-  requestedBy: string | null;
   requestedAt: string;
   pendingForHours: number | null;
   orderId: string | null;
   publicId: string;
-  orderStatus: string | null;
   buyerName: string | null;
   buyerEmail: string | null;
   eventTitle: string | null;
@@ -58,16 +56,23 @@ function readRefund(raw: unknown): RefundRow | null {
     reason: readString(row.reason) ?? '—',
     status: readString(row.status) ?? 'PENDING',
     notes: readString(row.notes),
-    requestedBy: readString(row.requestedBy),
     requestedAt: readString(row.requestedAt) ?? '',
     pendingForHours: readNumber(row.pendingForHours),
     orderId: readString(order.id),
     publicId: readString(order.publicId) ?? '—',
-    orderStatus: readString(order.status),
     buyerName: readString(order.buyerName),
     buyerEmail: readString(order.buyerEmail),
     eventTitle: readString(asRecord(order.event).title),
   };
+}
+
+/** Cuánto lleva esperando, en la unidad que se entiende: «412 h» no le dice nada a nadie. */
+function esperaDe(horas: number | null): { texto: string; tarde: boolean } | null {
+  if (horas == null) return null;
+  if (horas < 1) return { texto: 'hace menos de 1 h', tarde: false };
+  if (horas < 24) return { texto: `hace ${Math.floor(horas)} h`, tarde: false };
+  const dias = Math.floor(horas / 24);
+  return { texto: `hace ${dias} ${dias === 1 ? 'día' : 'días'}`, tarde: true };
 }
 
 export default function RefundsQueuePage() {
@@ -209,39 +214,26 @@ function QueueView({
     <section>
       <header className={styles.sectionHead}>
         <h1 className={styles.sectionTitle}>Por reembolsar</h1>
+        {rows.length > 0 ? (
+          <p className={styles.quiet}>
+            {rows.length === 1 ? '1 reembolso' : `${formatCount(rows.length)} reembolsos`} ·{' '}
+            {totals.map(([cur, amount]) => formatMoney(amount, cur)).join(' · ')}
+            {staleCount > 0 ? (
+              <span className={styles.danger}>
+                {' · '}
+                {staleCount === rows.length && staleCount > 1
+                  ? 'todos con más de un día'
+                  : `${formatCount(staleCount)} con más de un día`}
+              </span>
+            ) : null}
+          </p>
+        ) : null}
         {hasMore ? (
           <p className={styles.tertiary}>
             Se muestran las 100 más antiguas; hay más en el servidor.
           </p>
         ) : null}
       </header>
-
-      <div className={styles.rows}>
-        <div className={styles.row}>
-          <p className={styles.rowTitle}>En cola</p>
-          <span />
-          <p className={styles.figure}>{formatCount(rows.length)}</p>
-        </div>
-        <div className={styles.row}>
-          <p className={styles.rowTitle}>Monto pendiente</p>
-          <span />
-          <p className={styles.figure}>
-            {totals.length > 0
-              ? totals.map(([cur, amount]) => formatMoney(amount, cur)).join(' · ')
-              : '—'}
-          </p>
-        </div>
-        <div className={styles.row}>
-          <div className={styles.rowMain}>
-            <p className={styles.rowTitle}>Más de 24 h</p>
-            <p className={styles.rowMeta}>Requieren seguimiento prioritario</p>
-          </div>
-          <span />
-          <p className={staleCount > 0 ? `${styles.figure} ${styles.danger}` : styles.figure}>
-            {formatCount(staleCount)}
-          </p>
-        </div>
-      </div>
 
       <div className={bt.block}>
         {rows.length === 0 ? (
@@ -253,29 +245,39 @@ function QueueView({
         {rows.map((refund) => {
           const open = openId === refund.id;
           const rmeta = refundStatusMeta(refund.status);
+          const espera = esperaDe(refund.pendingForHours);
           return (
-            <div key={refund.id} className={styles.stack}>
+            <div key={refund.id} className={bt.caso}>
               <button
                 type="button"
-                className={open ? `${styles.zoneButton} ${styles.zoneOpen}` : styles.zoneButton}
+                className={bt.casoBoton}
                 aria-expanded={open}
                 onClick={() => setOpenId(open ? null : refund.id)}
               >
-                <span>
-                  <span className={styles.mono}>{refund.publicId}</span>
-                  {refund.eventTitle ? ` · ${refund.eventTitle}` : ''}
+                <span className={bt.casoTexto}>
+                  <b>{refund.eventTitle ?? refund.buyerName ?? 'Reembolso'}</b>
+                  <span>{refund.publicId}</span>
                 </span>
-                <span className={styles.figure}>{formatTicketAmount(-refund.amount)}</span>
+                <span className={bt.casoCifra}>
+                  <b>{formatMoney(refund.amount, refund.currency)}</b>
+                  {espera ? (
+                    <span className={espera.tarde ? styles.danger : undefined}>{espera.texto}</span>
+                  ) : null}
+                </span>
               </button>
               {open ? (
-                <div className={bt.detail}>
-                  <div className={styles.rows}>
+                <div className={bt.casoDetalle}>
+                  <div>
                     <div className={bt.pair}>
                       <p className={bt.pairLabel}>Comprador</p>
                       <p className={bt.pairValue}>
-                        {[refund.buyerName || 'Sin nombre', refund.buyerEmail]
-                          .filter(Boolean)
-                          .join(' · ')}
+                        {refund.buyerName || 'Sin nombre'}
+                        {refund.buyerEmail ? (
+                          <>
+                            <br />
+                            {refund.buyerEmail}
+                          </>
+                        ) : null}
                       </p>
                     </div>
                     <div className={bt.pair}>
@@ -284,48 +286,29 @@ function QueueView({
                     </div>
                     <div className={bt.pair}>
                       <p className={bt.pairLabel}>Solicitado</p>
-                      <p className={bt.pairValue}>
-                        {formatWhen(refund.requestedAt)}
-                        {refund.requestedBy ? ` · ${refund.requestedBy}` : ''}
-                      </p>
+                      <p className={bt.pairValue}>{formatWhen(refund.requestedAt)}</p>
                     </div>
-                    {refund.pendingForHours != null ? (
+                    {refund.status !== 'PENDING' ? (
                       <div className={bt.pair}>
-                        <p className={bt.pairLabel}>En cola</p>
-                        <p
-                          className={
-                            refund.pendingForHours >= 24
-                              ? `${bt.pairValue} ${styles.danger}`
-                              : bt.pairValue
-                          }
-                        >
-                          {Math.round(refund.pendingForHours)} h
-                        </p>
+                        <p className={bt.pairLabel}>Estado</p>
+                        <p className={bt.pairValue}>{rmeta.label}</p>
                       </div>
                     ) : null}
-                    <div className={bt.pair}>
-                      <p className={bt.pairLabel}>Estado del reembolso</p>
-                      <p className={bt.pairValue}>{rmeta.label}</p>
-                    </div>
-                    {refund.orderStatus ? (
+                    {refund.notes ? (
                       <div className={bt.pair}>
-                        <p className={bt.pairLabel}>Estado de la orden</p>
-                        <p className={bt.pairValue}>{orderStatusMeta(refund.orderStatus).label}</p>
+                        <p className={bt.pairLabel}>Nota</p>
+                        <p className={bt.pairValue}>{refund.notes}</p>
                       </div>
-                    ) : null}
-                    {refund.notes || rmeta.hint ? (
-                      <details className={bt.pair}>
-                        <summary className={bt.pairLabel}>Detalle</summary>
-                        {refund.notes ? <p className={bt.pairValue}>{refund.notes}</p> : null}
-                        {rmeta.hint ? <p className={bt.pairValue}>{rmeta.hint}</p> : null}
-                      </details>
                     ) : null}
                   </div>
                   {refund.orderId ? (
                     <Link href={`/orders/${refund.orderId}`} className={bt.link}>
-                      Abrir la orden {refund.publicId}
+                      Abrir la orden
                     </Link>
                   ) : null}
+                  <p className={styles.quiet}>
+                    Primero devuelve el dinero en el portal del banco. Aquí solo queda registrado.
+                  </p>
                   <Field
                     label="Referencia de la devolución"
                     hint="Opcional, pero ayuda a conciliar."
@@ -335,12 +318,8 @@ function QueueView({
                     }
                   />
                   <div className={bt.actions}>
-                    <TicketButton
-                      variant="secondary"
-                      disabled={busy !== null}
-                      onClick={() => void complete(refund)}
-                    >
-                      {busy === refund.id ? 'Cerrando' : 'Paso 2 · Marcar pagado'}
+                    <TicketButton disabled={busy !== null} onClick={() => void complete(refund)}>
+                      {busy === refund.id ? 'Registrando' : 'Ya lo devolví'}
                     </TicketButton>
                   </div>
                 </div>

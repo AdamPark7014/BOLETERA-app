@@ -149,7 +149,13 @@
     @include display(24px, 700, -0.04em);
     grid-column: 2;
     grid-row: 1 / span 2;
+    justify-self: end;
     text-align: right;
+
+    // El número tocable mide 44 px: pegado a la derecha, en línea con los que no se tocan.
+    .cifraEnlace {
+      justify-content: flex-end;
+    }
   }
 }
 

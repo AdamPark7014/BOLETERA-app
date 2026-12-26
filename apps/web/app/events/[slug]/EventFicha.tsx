@@ -1062,10 +1062,15 @@ export function EventFicha(p: EventFichaProps) {
                   <li>
                     <IconoModulo id="compras" tam={52} />
                     <span>
-                      {p.refundTerms ||
-                        (p.refundable === false
-                          ? 'No reembolsable salvo cancelación del organizador.'
-                          : 'Reembolsable según la política publicada.')}{' '}
+                      {p.refundTerms ? (
+                        <span style={{ display: 'block', whiteSpace: 'pre-line' }}>
+                          {p.refundTerms}
+                        </span>
+                      ) : p.refundable === false ? (
+                        'No reembolsable salvo cancelación del organizador. '
+                      ) : (
+                        'Reembolsable según la política publicada. '
+                      )}
                       <Link href="/terminos#reembolsos">Ver detalle</Link>
                     </span>
                   </li>

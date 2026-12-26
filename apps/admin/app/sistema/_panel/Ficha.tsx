@@ -305,7 +305,12 @@ function Resumen({
               ? 'En venta'
               : statusLabel(row.status)}
           </span>
-          <h1 id="ficha-titulo">{titulo}</h1>
+          <h1
+            id="ficha-titulo"
+            className={titulo.length > 60 ? 'muy-largo' : titulo.length > 32 ? 'largo' : undefined}
+          >
+            {titulo}
+          </h1>
           <p>
             {[inicio ? fechaDe(inicio, zona) : '', readString(venue.name), faltan]
               .filter(Boolean)
@@ -395,7 +400,10 @@ function Resumen({
       ) : null}
 
       <div className="rejilla" hidden={!resumen}>
-        <section className="oscura" aria-label="Lo vendido">
+        <section
+          className={dinero(cobrado).length > 10 ? 'oscura larga' : 'oscura'}
+          aria-label="Lo vendido"
+        >
           <div className="cobrado">
             <span className="kk">
               Cobrado en {ENTERO.format(ventas)} {ventas === 1 ? 'venta' : 'ventas'}

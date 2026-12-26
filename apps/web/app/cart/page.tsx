@@ -20,6 +20,7 @@ import { compactSeatLabels, describeSeats, plainSeatLabel } from '@/components/s
 import { withoutNote } from '@/lib/zone-family';
 import { notaDeHora } from '@/lib/tienda/zona-nota';
 import { fetchCartPricing, formatMoney, type CartPricing } from '@/lib/pricing';
+import { IconoModulo } from '@/components/tienda/IconoModulo';
 import styles from './cart.module.scss';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
@@ -237,6 +238,7 @@ export default function CartPage() {
         {!items.length ? (
           <TicketState
             title="Tu carrito está vacío"
+            icon={<IconoModulo id="boletos" tam={96} />}
             minHeight={360}
             action={
               <TicketButton type="button" onClick={() => router.push('/')}>

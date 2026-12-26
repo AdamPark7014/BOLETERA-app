@@ -139,7 +139,7 @@
   padding: 0 18px;
   border-radius: 999px;
   background: var(--bt-pro-gold-fill, #d6b27a);
-  color: #120e08;
+  color: var(--bt-pro-on-gold, #120e08);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
@@ -160,7 +160,7 @@
 
 /* Pista de cómo se guarda, bajo el título (revisión r14). */
 .saveHint {
-  margin: 6px 0 0;
+  margin: 6px 0 16px;
   color: var(--bt-text-2, rgba(var(--tinte, 255, 255, 255), 0.72));
   font-size: 14px;
   line-height: 1.4;

@@ -1068,6 +1068,13 @@
   background: var(--bg1);
   color-scheme: dark;
 }
+.btg .l-orden select {
+  appearance: none;
+  padding-right: 2.6rem;
+  background: var(--bg1)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e2b96a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 0.9rem center / 18px;
+}
 .btg .l-vistas button span {
   display: none;
 }

@@ -420,7 +420,7 @@ function CalendarContent() {
               onChange={(value) => updateUrl({ venue: value || null })}
             />
           </div>
-          <div>
+          <div className={local.densidad}>
             <p className={local.filterLabel}>Densidad</p>
             <Segment
               label="Densidad de eventos"
@@ -454,31 +454,18 @@ function CalendarContent() {
         <p className={`${styles.quiet} ${local.block}`}>Cargando calendario.</p>
       ) : (
         <>
-          <ul className={`${styles.rows} ${local.block}`} aria-label="Cifras del rango visible">
-            <li className={styles.row}>
-              <p className={styles.rowTitle}>Eventos</p>
-              <span />
-              <p className={styles.figure}>{formatCount(visibleEvents.length)}</p>
-            </li>
-            <li className={styles.row}>
-              <p className={styles.rowTitle}>Días con actividad</p>
-              <span />
-              <p className={styles.figure}>{formatCount(eventsByDay.size)}</p>
-            </li>
-            <li className={styles.row}>
-              <p className={styles.rowTitle}>Recintos</p>
-              <span />
-              <p className={styles.figure}>{formatCount(venues)}</p>
-            </li>
-            <li className={styles.row}>
-              <div className={styles.rowMain}>
-                <p className={styles.rowTitle}>Aforo programado</p>
-                <p className={styles.rowMeta}>Capacidad declarada</p>
-              </div>
-              <span />
-              <p className={styles.figure}>{formatCount(capacity)}</p>
-            </li>
-          </ul>
+          {visibleEvents.length > 0 ? (
+            <p className={`${styles.quiet} ${local.block}`}>
+              {visibleEvents.length === 1
+                ? '1 evento'
+                : `${formatCount(visibleEvents.length)} eventos`}
+              {' · '}
+              {eventsByDay.size === 1 ? '1 día' : `${formatCount(eventsByDay.size)} días`}
+              {' · '}
+              {venues === 1 ? '1 recinto' : `${formatCount(venues)} recintos`}
+              {capacity > 0 ? ` · ${formatCount(capacity)} lugares` : ''}
+            </p>
+          ) : null}
 
           {visibleEvents.length === 0 ? (
             <div className={`${styles.stack} ${local.block}`}>

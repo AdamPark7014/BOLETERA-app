@@ -34,10 +34,15 @@ export function Reglas({
           <li>
             <IconoModulo id="compras" tam={48} />
             <span>
-              {condicionesReembolso ||
-                (reembolsable
-                  ? 'Reembolsable según la política publicada.'
-                  : 'No reembolsable salvo cancelación del organizador.')}{' '}
+              {condicionesReembolso ? (
+                <span style={{ display: 'block', whiteSpace: 'pre-line' }}>
+                  {condicionesReembolso}
+                </span>
+              ) : reembolsable ? (
+                'Reembolsable según la política publicada. '
+              ) : (
+                'No reembolsable salvo cancelación del organizador. '
+              )}
               <Link href="/terminos#reembolsos">Ver detalle</Link>
             </span>
           </li>

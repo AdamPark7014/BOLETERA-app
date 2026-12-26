@@ -15,6 +15,7 @@ const ACTION_LABELS: Record<string, string> = {
   EVENT_SERIES_EXTENDED: 'Serie extendida',
   EVENT_RESCHEDULED: 'Evento reprogramado',
   EVENT_CANCELLED: 'Evento cancelado',
+  'event.refund_terms_updated': 'Condiciones de reembolso cambiadas',
   EVENT_SALE_WINDOWS_UPDATED: 'Ventanas de venta',
   EVENT_PRICES_CHANGE: 'Precios del evento cambiados',
   SEASON_PASS_CREATED: 'Pase de temporada',

@@ -477,8 +477,13 @@ function Renglon({
         </span>
         <span className="tx">
           <b className="tt">{nombre}</b>
-          <span>
-            {f.publicId} · {channelWord(f.channel)} · {cuandoOrden(f.createdAt)}
+          <span className="linea">
+            <span className="folio">{f.publicId} · </span>
+            {channelWord(f.channel)} · {cuandoOrden(f.createdAt)}
+          </span>
+          <span className="corto">{f.eventTitle}</span>
+          <span className="corto">
+            {[lugares?.split(' · ')[0], cuandoOrden(f.createdAt)].filter(Boolean).join(' · ')}
           </span>
           <span className="lugm">{[lugares, f.eventTitle].filter(Boolean).join(' · ')}</span>
         </span>

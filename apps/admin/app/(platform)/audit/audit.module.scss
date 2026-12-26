@@ -65,8 +65,17 @@
 }
 
 .code {
-  font: var(--mono);
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
+}
+
+.cuenta {
+  align-items: center;
+  justify-content: space-between;
+
+  p {
+    flex: 1;
+    margin: 0;
+  }
 }
 
 .alert {
@@ -99,4 +108,128 @@
 .actor {
   max-width: 240px;
   overflow-wrap: anywhere;
+}
+
+.mas {
+  display: flex;
+  justify-content: center;
+}
+
+.abrir {
+  display: none;
+}
+
+// Teléfono: buscar a la vista y lo demás tras «Filtros»; cada movimiento, un renglón de lista y no una ficha de tabla.
+@media (max-width: 640px) {
+  .line {
+    flex-wrap: nowrap;
+  }
+
+  .filters .extra {
+    display: none;
+  }
+
+  .filters[data-abiertos='true'] {
+    .line {
+      flex-wrap: wrap;
+    }
+
+    .line:first-child .grow:first-child {
+      flex: 1 1 0;
+    }
+
+    .extra {
+      display: block;
+      flex: 1 1 100%;
+    }
+
+    .line.extra {
+      display: flex;
+    }
+
+    .fixed {
+      flex: 1 1 100%;
+    }
+
+    .date {
+      flex: 1 1 140px;
+    }
+  }
+
+  .abrir {
+    display: block;
+    flex: none;
+  }
+
+  .tabla.tabla.tabla.tabla.tabla {
+    overflow: visible;
+
+    thead {
+      display: none;
+    }
+
+    table,
+    tbody {
+      display: block;
+      min-width: 0;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 2px 12px;
+      padding: 12px 16px;
+      border: 0;
+      border-radius: 0;
+    }
+
+    tbody tr:first-child {
+      border-radius: 16px 16px 0 0;
+    }
+
+    tbody tr:last-child {
+      border-radius: 0 0 16px 16px;
+    }
+
+    tr + tr {
+      border-top: 1px solid var(--line);
+    }
+
+    td {
+      display: block;
+      width: auto;
+      max-width: none;
+      text-align: left;
+      padding: 0;
+      border: 0;
+
+      &::before {
+        content: none;
+      }
+    }
+
+    // Acción y hora arriba; quién y sobre qué, debajo.
+    td:nth-child(1) {
+      grid-area: 1 / 2;
+      font-size: 13px;
+    }
+
+    td:nth-child(2) {
+      grid-area: 1 / 1;
+    }
+
+    td:nth-child(3) {
+      grid-area: 2 / 1 / auto / span 2;
+      color: var(--text-secondary);
+    }
+
+    td:nth-child(4):nth-child(even):last-child {
+      justify-self: stretch;
+      width: 100%;
+      font-weight: inherit;
+      text-align: left;
+      grid-area: 3 / 1 / auto / span 2;
+      color: var(--text-secondary);
+    }
+  }
 }

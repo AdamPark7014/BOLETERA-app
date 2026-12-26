@@ -136,8 +136,20 @@
 }
 
 .lienzo.lienzo {
+  // La misma letra, los mismos botones de píldora y los mismos campos que las pantallas con dibujo nuevo.
+  --font-ui: var(--font-geist, 'Geist'), system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --boton-radio: 999px;
+  --campo-radio: 14px;
+  --fondo-switch: transparent;
+
   max-width: none;
   padding: 0;
+  font-family: var(--font-ui);
+}
+
+// Un solo fondo: el de la barra. El negro propio de las pantallas viejas se veía como un parche en oscuro.
+.pagina.pagina > :has(> .lienzo) {
+  background: transparent;
 }
 
 @media (min-width: 600px) {

@@ -177,3 +177,23 @@
 .footer {
   position: static;
 }
+
+// Teléfono: el rango en una fila, los dos filtros lado a lado y sin densidad (la rejilla ya va en su tamaño chico).
+@media (max-width: 640px) {
+  .toolbar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    > :last-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .densidad {
+    display: none;
+  }
+}

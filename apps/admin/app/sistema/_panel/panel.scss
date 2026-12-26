@@ -611,6 +611,22 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     display: none;
   }
 
+  // En el teléfono el renglón dice evento, boletos y hora; folio, canal y asiento se leen al abrir la venta.
+  .fila .corto {
+    display: none;
+  }
+
+  @media (max-width: 599px) {
+    .fila .corto {
+      display: block;
+    }
+
+    .fila .linea,
+    .fila .lugm {
+      display: none;
+    }
+  }
+
   .fila .lug {
     display: none;
     min-width: 0;
@@ -785,7 +801,20 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     font: 800 34px/36px var(--f-display);
     font-stretch: 112%;
     letter-spacing: -0.035em;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
+
+  // Un nombre largo baja de tamaño en vez de llenar la pantalla: en el teléfono llegaba a once renglones.
+  .hero h1.largo {
+    font-size: 28px;
+    line-height: 32px;
+  }
+
+  .hero h1.muy-largo {
+    font-size: 22px;
+    line-height: 27px;
+    letter-spacing: -0.02em;
   }
 
   .hero p {
@@ -834,6 +863,26 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     display: flex;
     gap: 18px;
     margin: 12px 0 0;
+  }
+
+  // De un millón para arriba la cifra ocupa todo el ancho; el anillo baja junto a los lugares.
+  .oscura.larga .cobrado {
+    display: contents;
+  }
+
+  .oscura.larga .kk,
+  .oscura.larga .din {
+    grid-column: 1 / -1;
+  }
+
+  .oscura.larga .kk {
+    margin-bottom: -12px;
+  }
+
+  .oscura.larga dl {
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
   }
 
   .oscura dt {
@@ -1222,6 +1271,16 @@ html:has(.bts.panel[data-tema='oscuro']) body {
       line-height: 42px;
     }
 
+    .hero h1.largo {
+      font-size: 32px;
+      line-height: 37px;
+    }
+
+    .hero h1.muy-largo {
+      font-size: 26px;
+      line-height: 32px;
+    }
+
     .hero p > span {
       display: inline;
     }
@@ -1248,6 +1307,18 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     .oscura .din {
       font-size: 36px;
       line-height: 44px;
+    }
+
+    .oscura.larga .kk {
+      margin-bottom: 0;
+    }
+
+    .oscura.larga .din {
+      font-size: 30px;
+    }
+
+    .oscura.larga dl {
+      gap: 0;
     }
 
     .oscura .anr {
@@ -1353,6 +1424,16 @@ html:has(.bts.panel[data-tema='oscuro']) body {
     .hero h1 {
       font-size: 44px;
       line-height: 48px;
+    }
+
+    .hero h1.largo {
+      font-size: 38px;
+      line-height: 43px;
+    }
+
+    .hero h1.muy-largo {
+      font-size: 32px;
+      line-height: 38px;
     }
 
     .rejilla {

@@ -45,6 +45,8 @@ type AuditRow = {
 const PAGE_SIZES = ['80', '200', '500'] as const;
 type PageSize = (typeof PAGE_SIZES)[number];
 
+/** Los que se pintan de entrada; el resto se pide con «Ver más» para no dejar una página de trece pantallas. */
+const PRIMEROS = 25;
 const LIMIT_OPTIONS = PAGE_SIZES.map((value) => ({ value, label: `Últimas ${value}` }));
 
 /**
@@ -148,6 +150,8 @@ function AuditoriaBody() {
   const [quick, setQuick] = useState<QuickRange>('all');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [masFiltros, setMasFiltros] = useState(false);
+  const [visibles, setVisibles] = useState(PRIMEROS);
   const token = session.token;
   const orgId = session.status === 'ready' ? session.orgId : null;
   const canSee = hasCapability(session.role, 'audit.view');
@@ -219,7 +223,7 @@ function AuditoriaBody() {
     () => filtered.filter((row) => NOTABLE_BY_VALUE.get(row.action)?.severity === 'alert').length,
     [filtered]
   );
-  const distinctActions = useMemo(() => new Set(rows.map((row) => row.action)).size, [rows]);
+  const otrosFiltros = [action, from || to, quick !== 'all'].filter(Boolean).length;
   const anyFilter = Boolean(actor || action || from || to || quick !== 'all');
 
   function clearFilters() {
@@ -267,27 +271,6 @@ function AuditoriaBody() {
         <h1 className={styles.sectionTitle}>Bitácora</h1>
       </header>
 
-      <div className={styles.kpis}>
-        <div className={styles.kpi}>
-          <p className={styles.kpiLabel}>Movimientos</p>
-          <p className={styles.kpiValue}>{formatCount(filtered.length)}</p>
-          <p className={styles.kpiNote}>de {formatCount(rows.length)}</p>
-        </div>
-        <div className={styles.kpi}>
-          <p className={styles.kpiLabel}>Por revisar</p>
-          <p
-            className={styles.kpiValue}
-            style={alerts > 0 ? { color: 'var(--danger)' } : undefined}
-          >
-            {formatCount(alerts)}
-          </p>
-        </div>
-        <div className={styles.kpi}>
-          <p className={styles.kpiLabel}>Tipos de acción</p>
-          <p className={styles.kpiValue}>{formatCount(distinctActions)}</p>
-        </div>
-      </div>
-
       {alerts > 0 ? (
         <div className={own.alert}>
           <p className={styles.danger} role="alert">
@@ -297,18 +280,27 @@ function AuditoriaBody() {
         </div>
       ) : null}
 
-      <div className={own.filters}>
+      <div className={own.filters} data-abiertos={masFiltros}>
         <div className={own.line}>
           <div className={own.grow}>
             <Field
-              label="Actor"
+              label="Quién"
               kind="search"
               placeholder="Nombre o correo"
               value={actor}
               onChange={(event) => setActor(event.target.value)}
             />
           </div>
-          <div className={own.grow}>
+          <div className={own.abrir}>
+            <TicketButton
+              variant="secondary"
+              aria-expanded={masFiltros}
+              onClick={() => setMasFiltros((v) => !v)}
+            >
+              {otrosFiltros > 0 ? `Filtros · ${otrosFiltros}` : 'Filtros'}
+            </TicketButton>
+          </div>
+          <div className={`${own.grow} ${own.extra}`}>
             <p className={own.label}>Acción</p>
             <SheetSelect
               label="Acción"
@@ -319,7 +311,7 @@ function AuditoriaBody() {
             />
           </div>
         </div>
-        <div className={own.line}>
+        <div className={`${own.line} ${own.extra}`}>
           <div className={own.fixed}>
             <p className={own.label}>Rango</p>
             <div className={own.seg}>
@@ -371,11 +363,13 @@ function AuditoriaBody() {
             </div>
           </div>
         </div>
-        <div className={own.line}>
+        <div className={`${own.line} ${own.cuenta}`}>
           <p className={styles.tertiary}>
             {loading
               ? 'Actualizando.'
-              : `${formatCount(filtered.length)} de ${formatCount(rows.length)} movimientos.`}
+              : filtered.length === rows.length
+                ? `${formatCount(rows.length)} movimientos`
+                : `${formatCount(filtered.length)} de ${formatCount(rows.length)} movimientos`}
           </p>
           {anyFilter ? (
             <TicketButton variant="ghost" onClick={clearFilters}>
@@ -409,48 +403,59 @@ function AuditoriaBody() {
           ) : null}
         </div>
       ) : (
-        <div className={styles.tableWrap} data-scroll-x>
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th scope="col">Cuándo</th>
-                <th scope="col">Acción</th>
-                <th scope="col">Quién</th>
-                <th scope="col">Sobre</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((row) => {
-                const notable = NOTABLE_BY_VALUE.get(row.action);
-                return (
-                  <tr key={row.id}>
-                    <td style={{ whiteSpace: 'nowrap' }} className={styles.quiet}>
-                      {formatWhen(row.createdAt)}
-                    </td>
-                    <td>
-                      {notable ? (
-                        <span
-                          className={
-                            notable.severity === 'alert' ? styles.chipDanger : styles.chipGold
-                          }
-                        >
-                          {labelOf(row.action)}
-                        </span>
-                      ) : (
-                        <strong>{labelOf(row.action)}</strong>
-                      )}
-                    </td>
-                    <td className={own.actor}>{actorOf(row)}</td>
-                    <td>
-                      {entityLabel(row.entityType)}
-                      {row.entityName ? <span className={own.code}> {row.entityName}</span> : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className={`${styles.tableWrap} ${own.tabla}`} data-scroll-x>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Cuándo</th>
+                  <th scope="col">Acción</th>
+                  <th scope="col">Quién</th>
+                  <th scope="col">Sobre</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.slice(0, visibles).map((row) => {
+                  const notable = NOTABLE_BY_VALUE.get(row.action);
+                  return (
+                    <tr key={row.id}>
+                      <td style={{ whiteSpace: 'nowrap' }} className={styles.quiet}>
+                        {formatWhen(row.createdAt)}
+                      </td>
+                      <td>
+                        {notable ? (
+                          <span
+                            className={
+                              notable.severity === 'alert' ? styles.chipDanger : styles.chipGold
+                            }
+                          >
+                            {labelOf(row.action)}
+                          </span>
+                        ) : (
+                          <strong>{labelOf(row.action)}</strong>
+                        )}
+                      </td>
+                      <td className={own.actor}>{actorOf(row)}</td>
+                      <td>
+                        <span className={own.sobre}>{entityLabel(row.entityType)}</span>
+                        {row.entityName ? (
+                          <span className={own.code}> {row.entityName}</span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {filtered.length > visibles ? (
+            <div className={own.mas}>
+              <TicketButton variant="secondary" onClick={() => setVisibles((v) => v + PRIMEROS)}>
+                Ver más movimientos
+              </TicketButton>
+            </div>
+          ) : null}
+        </>
       )}
     </section>
   );

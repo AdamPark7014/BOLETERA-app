@@ -148,6 +148,6 @@
 // (var(--bt-pro-control-line) conserva el 3:1 de WCAG 1.4.11 que tenía el cálido). Compra y taquilla no cambian.
 .admin.control {
   border-color: var(--bt-pro-control-line);
-  border-radius: 10px;
-  background: rgba(var(--tinte, 255, 255, 255), 0.03);
+  border-radius: var(--campo-radio, 10px);
+  background: var(--campo-fondo, rgba(var(--tinte, 255, 255, 255), 0.03));
 }

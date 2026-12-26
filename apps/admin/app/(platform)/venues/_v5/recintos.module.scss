@@ -359,10 +359,50 @@ a.cifra:focus-visible {
       font-size: 14px;
     }
   }
+  // Todo el renglón abre la ficha (ahí está el plano) y el aforo es una línea: con caja gris y dos botones, 33 recintos
+  // eran once pantallas de lista.
+  .fila.cols1,
+  .fila.cols2,
+  .fila.cols3 {
+    position: relative;
+    gap: 4px 14px;
+    align-items: start;
+    &:active {
+      background: var(--v4-sunk);
+    }
+  }
+  .miniatura {
+    grid-row: 1 / span 2;
+  }
+  .nombre::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .datos.datos {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 2;
+    gap: 2px 14px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .datos .dato {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    padding: 0;
+    border: 0;
+    dt,
+    dd {
+      font-size: 14px;
+      line-height: 20px;
+    }
+  }
   .acciones {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
+    display: none;
   }
 }
 @media (pointer: coarse), (max-width: 1280px) {
