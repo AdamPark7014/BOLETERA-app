@@ -400,6 +400,15 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
         }
     }
 
+    /**
+     * Sale de una compra que ya existe. El evento y el pago se descartan: `irATab` los guardaría y la pestaña «Inicio» los
+     * restauraría, así que tocarla (o «Seguir explorando») regresaba a «¡Listo!».
+     */
+    fun salirDeLaCompra(ruta: String) {
+        nav.popBackStack(Tab.Inicio.route, inclusive = false)
+        if (ruta != Tab.Inicio.route) irATab(ruta)
+    }
+
     LaunchedEffect(Unit) {
         vm.bootstrap()
         deepLinkEspera(initialIntent?.data)?.let { nav.navigate("espera/$it") }
@@ -763,7 +772,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                                 eventoLugar = chk.eventoLugar,
                                 eventoImagen = chk.eventoImagen,
                                 defaultPhone = vm.session.userPhone().orEmpty(),
-                                onSeguirExplorando = { irATab(Tab.Inicio.route) },
+                                onSeguirExplorando = { salirDeLaCompra(Tab.Inicio.route) },
                                 eventId = chk.eventId.takeIf { it.isNotBlank() },
                                 codigoPromo = chk.codigoPromo,
                                 onCodigoPromo = vm::aplicarCodigo,
@@ -785,7 +794,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                                         nav.navigate("compras")
                                     } else {
                                         vm.cargarCartera()
-                                        irATab(Tab.Boletos.route)
+                                        salirDeLaCompra(Tab.Boletos.route)
                                     }
                                 },
                                 lastOrder = chk.lastOrder,
@@ -796,7 +805,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                                 },
                                 onIrBoletos = {
                                     vm.cargarCartera()
-                                    irATab(Tab.Boletos.route)
+                                    salirDeLaCompra(Tab.Boletos.route)
                                 },
                                 cantidad = chk.quantity,
                                 tipos = chk.buyerTypes,
@@ -822,7 +831,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             eventoLugar = chk.eventoLugar,
                             eventoImagen = chk.eventoImagen,
                             defaultPhone = vm.session.userPhone().orEmpty(),
-                            onSeguirExplorando = { irATab(Tab.Inicio.route) },
+                            onSeguirExplorando = { salirDeLaCompra(Tab.Inicio.route) },
                             eventId = chk.eventId.takeIf { it.isNotBlank() },
                             codigoPromo = chk.codigoPromo,
                             onCodigoPromo = vm::aplicarCodigo,
@@ -844,7 +853,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                                     nav.navigate("compras")
                                 } else {
                                     vm.cargarCartera()
-                                    irATab(Tab.Boletos.route)
+                                    salirDeLaCompra(Tab.Boletos.route)
                                 }
                             },
                             lastOrder = chk.lastOrder,
@@ -855,7 +864,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                             },
                             onIrBoletos = {
                                 vm.cargarCartera()
-                                irATab(Tab.Boletos.route)
+                                salirDeLaCompra(Tab.Boletos.route)
                             },
                             cantidad = chk.quantity,
                             tipos = chk.buyerTypes,
