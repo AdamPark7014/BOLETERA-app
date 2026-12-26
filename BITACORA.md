@@ -3,6 +3,16 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 04:25 UTC · claude-code · Publicada la versión 8ac317ed (arreglo de privacidad)
+
+- **Qué:** arreglo de privacidad y permisos sobre la versión publicada fc7a2d6b, publicado sin ramas desde un clon desechable (`BASE_MAIN=fc7a2d6b`). Trae 5ab7305c, 7c65cf01, f370cd6c, 119d242e, la parte de cd63c444 que quita datos internos de la orden pública, y la terminal en 400 para las apps 1.1.0. Detalle fuera del repo.
+- **Adam (26-12, 04:21 UTC):** «Sí, publica el arreglo».
+- **Cómo:** imagen armada por Actions (corrida 51894783787, sha256 comprobado), prueba de imagen completa en verde (51894758211); `--solo-api`, comprobación de la API y después `--resto`. Sin migraciones; sin respaldo, por la regla del 24-12.
+- **Verificado en línea:** los 6 servicios en 8ac317ed, sin reinicios ni errores en los registros; API sana; tienda, panel y taquilla piden la contraseña y responden por dentro; la privacidad de la orden pública y de las recomendaciones, comprobada; CENTUMPAY_LIVE=0 y precio por forma de pago apagado; NEXARA responde.
+- **Disco del servidor:** 87 % → 88 %.
+- **Vuelta atrás:** `BT_TAG=fc7a2d6b` en el `.env` del despliegue y `docker compose up -d`. La imagen fc7a2d6b se queda en el servidor; borrarla requiere el sí de Adam.
+- **Pendiente:** el paquete grande (permisos internos por rol y los parches 3, 5 y 6) sale en otra publicación.
+
 ## 26-12-2026 03:10 UTC — claude-code (coordinación de la caja): parche 2, butacas del apartado, entrega y replanteo de la caja
 
 - **Subido a main (CI verde):**
