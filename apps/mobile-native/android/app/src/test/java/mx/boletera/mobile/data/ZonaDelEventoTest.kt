@@ -111,8 +111,8 @@ class ZonaDelEventoTest {
         val ahora = ms("2026-12-20T18:00:00Z") // 10:00 del 20 en Tijuana, 12:00 del 20 en Ciudad de México
         assertEquals(0, diasParaEvento(tijuana, ahora, "America/Tijuana"))
         assertEquals(1, diasParaEvento(tijuana, ahora))
-        assertEquals("HOY · 11:30 P. M.", etiquetaProximidad(tijuana, ahora, "America/Tijuana"))
-        assertEquals("MAÑANA · 1:30 A. M.", etiquetaProximidad(tijuana, ahora))
+        assertEquals("HOY · 23:30", etiquetaProximidad(tijuana, ahora, "America/Tijuana"))
+        assertEquals("MAÑANA · 01:30", etiquetaProximidad(tijuana, ahora))
         assertEquals(0, FormatoEquipo.diasDeCalendarioHasta(tijuana, ahora, "America/Tijuana"))
         assertEquals(1, FormatoEquipo.diasDeCalendarioHasta(tijuana, ahora))
         assertEquals("20" to "DIC", FormatoEquipo.diaYMes(tijuana, "America/Tijuana"))

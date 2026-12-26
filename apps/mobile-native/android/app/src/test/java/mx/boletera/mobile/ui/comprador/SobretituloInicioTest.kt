@@ -8,7 +8,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 
-/** El renglón dorado del evento principal de Inicio (maqueta 01): «HOY · 8:00 P. M.» y compañía. */
+/** El renglón dorado del evento principal de Inicio (maqueta 01): «HOY · 20:00» y compañía. */
 class SobretituloInicioTest {
 
     private fun ms(iso: String): Long =
@@ -22,25 +22,25 @@ class SobretituloInicioTest {
 
     @Test
     fun hoyYMananaVanSinFechaLarga() {
-        assertEquals("HOY · 8:00 P. M.", sobretituloDeEvento(card("2026-12-13T02:00:00Z"), ahora))
-        assertEquals("MAÑANA · 8:00 P. M.", sobretituloDeEvento(card("2026-12-14T02:00:00Z"), ahora))
+        assertEquals("HOY · 20:00", sobretituloDeEvento(card("2026-12-13T02:00:00Z"), ahora))
+        assertEquals("MAÑANA · 20:00", sobretituloDeEvento(card("2026-12-14T02:00:00Z"), ahora))
     }
 
     @Test
     fun lejosLlevaDiaYHoraSinPalabraDeSemana() {
         // «Esta semana» no se repite en el renglón: el día ya lo dice. (El nombre del día depende de los datos de idioma del JDK.)
         val estaSemana = sobretituloDeEvento(card("2026-12-17T02:00:00Z"), ahora)
-        assertTrue(estaSemana, estaSemana.endsWith("16 DIC · 8:00 P. M."))
+        assertTrue(estaSemana, estaSemana.endsWith("16 DIC · 20:00"))
         assertFalse(estaSemana, estaSemana.contains("SEMANA"))
         val lejos = sobretituloDeEvento(card("2027-02-02T02:00:00Z"), ahora)
-        assertTrue(lejos, lejos.endsWith("1 FEB · 8:00 P. M."))
+        assertTrue(lejos, lejos.endsWith("1 FEB · 20:00"))
     }
 
     @Test
     fun agotadoVaDelante() {
         val txt = sobretituloDeEvento(card("2027-02-02T02:00:00Z", agotado = true), ahora)
         assertTrue(txt, txt.startsWith("AGOTADO · "))
-        assertTrue(txt, txt.endsWith("1 FEB · 8:00 P. M."))
+        assertTrue(txt, txt.endsWith("1 FEB · 20:00"))
     }
 
     @Test

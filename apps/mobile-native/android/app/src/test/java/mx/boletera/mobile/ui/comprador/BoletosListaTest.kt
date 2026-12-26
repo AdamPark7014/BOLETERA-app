@@ -29,22 +29,22 @@ class BoletosListaTest {
 
     @Test
     fun elChipDiceHoyConLaHoraDeMexico() {
-        // 2026-12-21T02:00Z = 20 dic 8:00 p. m. en México.
-        assertEquals("HOY · 8:00 P. M.", etiquetaProximidad("2026-12-21T02:00:00Z", ahora))
+        // 2026-12-21T02:00Z = 20 dic 20:00 en México.
+        assertEquals("HOY · 20:00", etiquetaProximidad("2026-12-21T02:00:00Z", ahora))
     }
 
     @Test
     fun elChipDiceMananaYLuegoCuantosDias() {
-        assertEquals("MAÑANA · 8:00 P. M.", etiquetaProximidad("2026-12-22T02:00:00Z", ahora))
+        assertEquals("MAÑANA · 20:00", etiquetaProximidad("2026-12-22T02:00:00Z", ahora))
         assertEquals("EN 12 DÍAS", etiquetaProximidad("2027-01-02T02:00:00Z", ahora))
         assertEquals("EN 2 DÍAS", etiquetaProximidad("2026-12-23T02:00:00Z", ahora))
     }
 
     @Test
     fun elDiaEsElDeMexicoNoElDeUtc() {
-        // 03:00Z del 21 es todavía 20 dic 9:00 p. m. en México: sigue siendo HOY.
+        // 03:00Z del 21 es todavía 20 dic 21:00 en México: sigue siendo HOY.
         assertEquals(0, diasParaEvento("2026-12-21T03:00:00Z", ahora))
-        // 07:00Z del 21 ya es 21 dic 1:00 a. m. en México: MAÑANA.
+        // 07:00Z del 21 ya es 21 dic 01:00 en México: MAÑANA.
         assertEquals(1, diasParaEvento("2026-12-21T07:00:00Z", ahora))
     }
 
