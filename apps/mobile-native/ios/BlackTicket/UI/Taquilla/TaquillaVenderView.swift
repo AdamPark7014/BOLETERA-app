@@ -2,9 +2,8 @@ import SwiftUI
 
 /// Vender: elegir función y zona, cuántos boletos y cobrar. Pensada para una mano y de pie.
 ///
-/// - Teléfono vertical: una columna. La cantidad `[− N +]` va bajo las zonas y la barra de abajo lleva la forma de pago
-///   `[Efectivo | Tarjeta | Mixto]` y `[Cobrar $X]`. Con la letra grande del sistema la barra es de una sola línea
-///   (solo el botón con el total) y la forma de pago pasa al desplazamiento (TQ-06).
+/// - Teléfono vertical: una columna. Las zonas se deslizan de lado y la barra de abajo lleva la cantidad `[− N +]`, el total y
+///   «Cobrar». Con la letra grande del sistema la cantidad pasa al desplazamiento para no tapar la pantalla (TQ-06).
 /// - iPad: dos paneles. A la izquierda la función, las zonas (en rejilla) y el comprador; a la derecha la venta con su
 ///   cantidad, el total, la forma de pago y el botón de cobrar pegado al total (TQ-09).
 /// - Teléfono acostado: dos paneles, con una barra de cobro de una sola línea (solo el botón) anclada abajo del panel de
@@ -306,9 +305,10 @@ struct TaquillaVenderView: View {
     private func contenidoVenta(_ lista: [TaquillaFuncion], conBoletos: Bool, grande: Bool = false) -> some View {
         selectorFuncion(cantidadDeFunciones: lista.count, grande: grande)
         if let f = modelo.funcion {
-            seccionZonas(f, grande: grande)
+            seccionZonas(f, grande: grande, enFila: conBoletos)
             if modelo.oferta != nil && conBoletos {
-                contenidoDeLaVenta(grande: grande, compacta: false)
+                // La zona, el precio y la cantidad ya están en la tarjeta elegida y en la barra de abajo: aquí solo lo opcional.
+                contenidoDeLaVenta(grande: grande, compacta: false, soloExtras: !letraGrande)
                     .taqTarjeta(piel, relleno: 20, radio: V4Radio.xl)
             }
         }
@@ -320,12 +320,16 @@ struct TaquillaVenderView: View {
     /// elegidos), «Elegir lugar exacto», «Código o cortesía», los descuentos por tipo y los datos del comprador, separados por filetes.
     /// `compacta` es el teléfono acostado: el precio va junto a la zona y la cantidad sin rótulo.
     @ViewBuilder
-    private func contenidoDeLaVenta(grande: Bool, compacta: Bool) -> some View {
+    private func contenidoDeLaVenta(grande: Bool, compacta: Bool, soloExtras: Bool = false) -> some View {
         if let oferta = modelo.oferta {
             VStack(alignment: .leading, spacing: compacta ? 12 : 16) {
-                encabezadoDeLaVenta(oferta, grande: grande, compacta: compacta)
-                cantidadDeLaVenta(grande: grande, compacta: compacta)
-                V4TaqFilete()
+                if !soloExtras {
+                    encabezadoDeLaVenta(oferta, grande: grande, compacta: compacta)
+                }
+                if !soloExtras || modelo.conAsientos {
+                    cantidadDeLaVenta(grande: grande, compacta: compacta)
+                    V4TaqFilete()
+                }
                 if modelo.puedeElegirAsiento && !modelo.conAsientos {
                     V4TaqFilaAccion(
                         glifo: "map-trifold",
@@ -616,7 +620,7 @@ struct TaquillaVenderView: View {
     // MARK: Zonas
 
     @ViewBuilder
-    private func seccionZonas(_ f: TaquillaFuncion, grande: Bool = false) -> some View {
+    private func seccionZonas(_ f: TaquillaFuncion, grande: Bool = false, enFila: Bool = false) -> some View {
         if f.ofertas.isEmpty {
             TaquillaMensaje(
                 icono: "ticket",
@@ -628,7 +632,8 @@ struct TaquillaVenderView: View {
                 ofertas: f.ofertas,
                 elegida: modelo.ofertaId,
                 cargosPorOferta: modelo.cargosPorOferta,
-                grande: grande
+                grande: grande,
+                enFila: enFila
             ) { id in
                 modelo.elegirOferta(id)
             }
@@ -1122,6 +1127,7 @@ struct TaquillaVenderView: View {
                 if modelo.errorCotizacion != nil {
                     botonDeCobro()
                 } else {
+                    if !letraGrande && !modelo.conAsientos { cantidadEnLaBarra }
                     let disposicion: AnyLayout = letraGrande
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
                         : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
@@ -1133,6 +1139,26 @@ struct TaquillaVenderView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// La cantidad a la altura del pulgar, con lo que cuesta cada boleto.
+    private var cantidadEnLaBarra: some View {
+        let c: V4Colores = piel.v4
+        return HStack(spacing: V4Espacio.s3) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Boletos").font(V4Taq.nombre(18)).foregroundStyle(c.tx)
+                if let oferta = modelo.oferta {
+                    Text(V4TaqFormato.precioCorto(oferta.precio) + " c/u").font(V4Taq.texto(16)).foregroundStyle(c.tx2)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            V4TaqCantidad(valor: modelo.cantidad, minimo: 1, maximo: max(1, modelo.maxCantidad), nombre: "Boletos", lado: 48) { (nueva: Int) in
+                modelo.cambiarCantidad(nueva)
+            }
+            .frame(width: 184)
         }
     }
 

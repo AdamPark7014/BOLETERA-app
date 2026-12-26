@@ -17,6 +17,8 @@ struct TaquillaZonasView: View {
     /// Mostrador de iPad (TQ3-12): tarjetas más altas y letra más grande, para que la pantalla no quede medio vacía y se
     /// lea de pie. Con `false` es el tamaño de siempre.
     var grande: Bool = false
+    /// Teléfono de pie: las tarjetas van en una fila que se desliza, para que la venta quepa sin bajar.
+    var enFila: Bool = false
     let elegir: (String) -> Void
 
     @State private var consulta = ""
@@ -44,6 +46,8 @@ struct TaquillaZonasView: View {
                 } else {
                     resultados
                 }
+            } else if enFila && ofertas.count > 2 && !Adaptable.esLetraGrande(tamanoLetra) {
+                filaDeZonas
             } else {
                 // Maqueta 94: tarjetas de zona de dos en dos; con letra grande, de una en una.
                 LazyVGrid(
@@ -58,14 +62,34 @@ struct TaquillaZonasView: View {
         }
     }
 
+    /// La fila llega de borde a borde (la tercera tarjeta se asoma) y se acomoda sola en la zona elegida.
+    private var filaDeZonas: some View {
+        ScrollViewReader { (proxy: ScrollViewProxy) in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(ofertas) { (oferta: TaquillaOferta) in
+                        tarjetaZona(oferta).frame(width: 156).id(oferta.id)
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .scrollClipDisabled()
+            .onChange(of: elegida, initial: true) { (_: String?, nueva: String?) in
+                guard let nueva else { return }
+                withAnimation(V4Mov.suave) { proxy.scrollTo(nueva, anchor: .center) }
+            }
+        }
+    }
+
     // MARK: Pocas zonas
 
     /// La tarjeta de una zona (maqueta 94): una franja del tono de la zona a la izquierda, el nombre, el precio grande, «N disponibles»
-    /// (en ámbar si quedan pocas) y, si el servidor dijo el cupo total, una barra con lo que sigue libre. La elegida va con fondo
-    /// azul claro, filo azul y palomita. El total final lo da el servidor al cotizar; la app no lo calcula (TQ-04).
+    /// (en ámbar si quedan pocas) y, si el servidor dijo el cupo total, una barra con lo que sigue libre. La elegida va en
+    /// negro con filo champaña y palomita. El total final lo da el servidor al cotizar; la app no lo calcula (TQ-04).
     private func tarjetaZona(_ oferta: TaquillaOferta) -> some View {
         let activa: Bool = oferta.id == elegida
         let c: V4Colores = piel.v4
+        let tinta: Color = activa ? Color.white : c.tx
         let tono: Color = V4TaqZona.tono(oferta, entre: ofertas)
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous)
         return Button {
@@ -80,33 +104,33 @@ struct TaquillaZonasView: View {
                     HStack(alignment: .top, spacing: 6) {
                         Text(oferta.nombre)
                             .font(V4Taq.nombre(grande ? 24 : 20))
-                            .foregroundStyle(c.tx)
+                            .foregroundStyle(tinta)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         if activa {
                             V4Glifo("check", .negrita, tam: 16)
-                                .foregroundStyle(Color.white)
+                                .foregroundStyle(V4Negro.marca)
                                 .frame(width: 28, height: 28)
-                                .background(Circle().fill(V4Modulos.azul))
+                                .background(Circle().fill(V4Oro.c200))
                                 .accessibilityHidden(true)
                         }
                     }
                     Spacer(minLength: 10)
                     Text(TaquillaTextos.precioDeZona(oferta.precio))
                         .font(V4Taq.cifra(grande ? 34 : 26))
-                        .foregroundStyle(c.tx)
+                        .foregroundStyle(tinta)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     if cargosPorOferta[oferta.id] == true {
                         Text(TaquillaTextos.cargosDeZona)
                             .font(V4Taq.texto(14))
-                            .foregroundStyle(c.tx2)
+                            .foregroundStyle(activa ? V4Oro.c200 : c.tx2)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
-                    estadoDeLaZona(oferta)
-                    barraDeLaZona(oferta, tono: tono)
+                    estadoDeLaZona(oferta, activa: activa)
+                    barraDeLaZona(oferta, tono: activa ? V4Oro.c300 : tono, activa: activa)
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 14)
@@ -114,12 +138,12 @@ struct TaquillaZonasView: View {
             .frame(maxWidth: .infinity, minHeight: grande ? 190 : 150, alignment: .topLeading)
             .background {
                 forma
-                    .fill(activa ? V4Modulos.azul.opacity(c.oscuro ? 0.22 : 0.14) : c.card)
+                    .fill(activa ? V4Negro.marca : c.card)
                     .v4Sombra(1, radio: V4Radio.lg, c)
             }
             .overlay {
                 if activa {
-                    forma.strokeBorder(V4Modulos.azul, lineWidth: 2.5)
+                    forma.strokeBorder(V4Oro.c300, lineWidth: 2)
                 }
             }
             .opacity(oferta.agotada ? 0.5 : 1)
@@ -131,7 +155,7 @@ struct TaquillaZonasView: View {
     }
 
     @ViewBuilder
-    private func estadoDeLaZona(_ oferta: TaquillaOferta) -> some View {
+    private func estadoDeLaZona(_ oferta: TaquillaOferta, activa: Bool) -> some View {
         let c: V4Colores = piel.v4
         if oferta.agotada {
             Text("Agotado")
@@ -140,19 +164,19 @@ struct TaquillaZonasView: View {
         } else if let libres = oferta.libres {
             Text(V4TaqZona.disponibles(libres))
                 .font(V4Taq.texto(17, V4TaqZona.quedanPocas(libres: libres) ? .semibold : .regular))
-                .foregroundStyle(V4TaqZona.quedanPocas(libres: libres) ? c.warn : c.tx2)
+                .foregroundStyle(activa ? V4Oro.c200 : (V4TaqZona.quedanPocas(libres: libres) ? c.warn : c.tx2))
                 .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
+                .minimumScaleFactor(0.8)
         }
     }
 
     /// La barra de lo que sigue libre; solo si el servidor mandó el cupo total de la zona.
     @ViewBuilder
-    private func barraDeLaZona(_ oferta: TaquillaOferta, tono: Color) -> some View {
+    private func barraDeLaZona(_ oferta: TaquillaOferta, tono: Color, activa: Bool) -> some View {
         if let fraccion = V4TaqZona.fraccionLibre(libres: oferta.libres, total: oferta.cupoTotal) {
             GeometryReader { (geo: GeometryProxy) in
                 ZStack(alignment: .leading) {
-                    Capsule(style: .continuous).fill(piel.v4.bg2)
+                    Capsule(style: .continuous).fill(activa ? Color.white.opacity(0.18) : piel.v4.bg2)
                     Capsule(style: .continuous)
                         .fill(tono)
                         .frame(width: max(6, geo.size.width * CGFloat(fraccion)))

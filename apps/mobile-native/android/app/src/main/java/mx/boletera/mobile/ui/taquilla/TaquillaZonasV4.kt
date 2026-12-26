@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -28,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -59,6 +59,7 @@ import mx.boletera.mobile.ui.v4.V4Gl
 import mx.boletera.mobile.ui.v4.V4Icono
 import mx.boletera.mobile.ui.v4.V4Insignia
 import mx.boletera.mobile.ui.v4.V4Letra
+import mx.boletera.mobile.ui.v4.V4Negro
 import mx.boletera.mobile.ui.v4.V4Oro
 import mx.boletera.mobile.ui.v4.V4Tarjeta
 import mx.boletera.mobile.ui.v4.V4Tono
@@ -92,7 +93,6 @@ internal fun TarjetaDeZonaV4(
     val pocos = quedanPocos(oferta)
     val fraccion = remember(oferta) { fraccionDisponible(oferta) }
     val forma = RoundedCornerShape(V4Dim.RLg)
-    val filo = if (elegida) (if (c.oscuro) c.tx else c.ink) else c.line2
     val estado = when {
         agotada -> "Agotado"
         libres != null -> if (libres == 1) "1 disponible" else "$libres disponibles"
@@ -100,11 +100,13 @@ internal fun TarjetaDeZonaV4(
     }
     val colorEstado = when {
         agotada -> c.bad
+        elegida -> V4Oro.C200
         pocos -> c.warn
         else -> c.tx2
     }
     val colorBarra = when {
         agotada -> c.bad
+        elegida -> V4Oro.C300
         pocos -> c.warn
         else -> color
     }
@@ -113,7 +115,7 @@ internal fun TarjetaDeZonaV4(
         val controles: @Composable () -> Unit = {
             when {
                 agotada -> BotonPaso(mas = true, descripcion = "Zona agotada", onClick = {}, habilitado = false)
-                elegida -> ContadorPlano(
+                elegida -> ContadorSobreNegro(
                     valor = vm.cantidad,
                     onMenos = { vm.cambiarCantidad(-1) },
                     onMas = { vm.cambiarCantidad(1) },
@@ -128,8 +130,8 @@ internal fun TarjetaDeZonaV4(
             Modifier
                 .fillMaxWidth()
                 .clip(forma)
-                .background(c.card)
-                .border(if (elegida) 2.dp else 1.dp, filo, forma)
+                .background(if (elegida) V4Negro else c.card)
+                .border(if (elegida) 2.dp else 1.dp, if (elegida) V4Oro.C300 else c.line2, forma)
                 .semantics { selected = elegida }
                 .clickable(enabled = !agotada, role = Role.RadioButton) { if (elegida) vm.cambiarCantidad(1) else vm.elegirZona(oferta.id) }
                 .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -144,7 +146,7 @@ internal fun TarjetaDeZonaV4(
                 Spacer(Modifier.width(12.dp))
                 Text(
                     titulo,
-                    color = if (agotada) c.tx3 else c.tx,
+                    color = if (agotada) c.tx3 else if (elegida) Color.White else c.tx,
                     style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -153,13 +155,13 @@ internal fun TarjetaDeZonaV4(
                 Spacer(Modifier.width(10.dp))
                 // El precio con su propio espacio: nunca se aprieta contra lo de al lado.
                 ConLetraAcotada(1.3f) {
-                    Monto(dinero(oferta.precio), tamano = 28.sp, color = if (agotada) c.tx3 else c.tx, alineacion = TextAlign.End)
+                    Monto(dinero(oferta.precio), tamano = 28.sp, color = if (agotada) c.tx3 else if (elegida) Color.White else c.tx, alineacion = TextAlign.End)
                 }
             }
             // Sin `totalQuantity` del servidor no hay barra: no se inventa un aforo (solo se dice «N disponibles»).
             if (fraccion != null) {
                 Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(c.bg2)) {
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)).background(if (elegida) Color.White.copy(alpha = 0.18f) else c.bg2)) {
                     Box(
                         Modifier
                             .fillMaxWidth(if (agotada) 1f else fraccion)
@@ -191,7 +193,7 @@ internal fun TarjetaDeZonaV4(
                             overflow = TextOverflow.Ellipsis,
                         )
                         oferta.total?.takeIf { it > 0 && libres != null }?.let {
-                            Text("de $it", color = c.tx3, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1)
+                            Text("de $it", color = if (elegida) Color.White.copy(alpha = 0.72f) else c.tx3, style = V4Letra.Meta.copy(fontSize = 14.sp), maxLines = 1)
                         }
                     }
                     Spacer(Modifier.width(8.dp))
@@ -202,9 +204,29 @@ internal fun TarjetaDeZonaV4(
     }
 }
 
+/** «− N +» de la zona elegida, claro sobre su tarjeta negra. Mismos nombres para el lector de pantalla que `ContadorPlano`. */
+@Composable
+private fun ContadorSobreNegro(valor: Int, onMenos: () -> Unit, onMas: () -> Unit, puedeBajar: Boolean, puedeSubir: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        PasoSobreNegro(V4Gl.Minus, "Quitar un boleto", puedeBajar, onMenos)
+        Text(valor.toString(), color = Color.White, style = V4Letra.FigS.copy(fontSize = 24.sp), textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.widthIn(min = 44.dp))
+        PasoSobreNegro(V4Gl.Plus, "Agregar un boleto", puedeSubir, onMas, relleno = true)
+    }
+}
+
+@Composable
+private fun PasoSobreNegro(icono: Int, descripcion: String, habilitado: Boolean, onClick: () -> Unit, relleno: Boolean = false) {
+    val fondo = if (relleno && habilitado) V4Oro.C200 else Color.White.copy(alpha = 0.14f)
+    val tinta = if (relleno && habilitado) V4Negro else Color.White.copy(alpha = if (habilitado) 1f else 0.4f)
+    Box(
+        Modifier.size(tamanoDePaso()).clip(CircleShape).background(fondo).clickable(enabled = habilitado, role = Role.Button, onClickLabel = descripcion, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { V4Icono(icono, tinta, tam = 24.dp, descripcion = descripcion) }
+}
+
 /**
  * La zona en tableta y teléfono acostado (diseño 94): tarjeta alta con el nombre arriba, el precio enorme en medio, «N disponibles» y la
- * barra al pie, y una banda del color de la zona a la izquierda. La elegida se tiñe de su color, lleva borde grueso y una palomita; la
+ * barra al pie, y una banda del color de la zona a la izquierda. La elegida va en negro con filo champaña y una palomita; la
  * cantidad se cambia en el panel «Venta» de al lado, no aquí. Agotada: apagada y sin tocar, pero legible.
  */
 @Composable
@@ -242,16 +264,17 @@ internal fun TarjetaDeZonaGrande(
     }
     val colorEstado = when {
         agotada -> c.bad
+        elegida -> V4Oro.C200
         pocos -> c.warn
         else -> c.tx2
     }
-    val fondo = if (elegida) color.copy(alpha = if (c.oscuro) 0.22f else 0.16f).compositeOver(c.card) else c.card
+    val fondo = if (elegida) V4Negro else c.card
     Box(
         modifier
             .fillMaxHeight()
             .clip(forma)
             .background(fondo)
-            .border(if (elegida) 3.dp else 1.dp, if (elegida) color else c.line, forma)
+            .border(if (elegida) 2.dp else 1.dp, if (elegida) V4Oro.C300 else c.line, forma)
             .semantics { selected = elegida }
             .clickable(enabled = !agotada, role = Role.RadioButton) { vm.elegirZona(oferta.id) },
     ) {
@@ -280,7 +303,7 @@ internal fun TarjetaDeZonaGrande(
                     Row(verticalAlignment = Alignment.Top) {
                         Text(
                             titulo,
-                            color = if (agotada) c.tx3 else c.tx,
+                            color = if (agotada) c.tx3 else if (elegida) Color.White else c.tx,
                             style = V4Letra.Section.copy(fontSize = if (compacta) 18.sp else 26.sp, lineHeight = if (compacta) 22.sp else 32.sp),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -288,14 +311,14 @@ internal fun TarjetaDeZonaGrande(
                         )
                         if (elegida) {
                             Spacer(Modifier.width(8.dp))
-                            Box(Modifier.size(if (compacta) 26.dp else 36.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-                                V4Icono(V4Gl.Check, Color.White, tam = if (compacta) 16.dp else 22.dp, descripcion = "Zona elegida")
+                            Box(Modifier.size(if (compacta) 26.dp else 36.dp).clip(CircleShape).background(V4Oro.C200), contentAlignment = Alignment.Center) {
+                                V4Icono(V4Gl.Check, V4Negro, tam = if (compacta) 16.dp else 22.dp, descripcion = "Zona elegida")
                             }
                         }
                     }
                     Column {
                         ConLetraAcotada(1.3f) {
-                            Monto(dinero(oferta.precio), tamano = if (compacta) 26.sp else 44.sp, color = if (agotada) c.tx3 else c.tx, alineacion = TextAlign.Start)
+                            Monto(dinero(oferta.precio), tamano = if (compacta) 26.sp else 44.sp, color = if (agotada) c.tx3 else if (elegida) Color.White else c.tx, alineacion = TextAlign.Start)
                         }
                         Text(
                             estado,
@@ -307,7 +330,7 @@ internal fun TarjetaDeZonaGrande(
                     }
                     val altoBarra = if (compacta) 6.dp else 10.dp
                     if (fraccion != null) {
-                        Box(Modifier.fillMaxWidth().height(altoBarra).clip(RoundedCornerShape(50)).background(c.bg2)) {
+                        Box(Modifier.fillMaxWidth().height(altoBarra).clip(RoundedCornerShape(50)).background(if (elegida) Color.White.copy(alpha = 0.18f) else c.bg2)) {
                             Box(
                                 Modifier
                                     .fillMaxWidth(if (agotada) 1f else fraccion)
@@ -316,6 +339,7 @@ internal fun TarjetaDeZonaGrande(
                                     .background(
                                         when {
                                             agotada -> c.bad.copy(alpha = 0.35f)
+                                            elegida -> V4Oro.C300
                                             pocos -> c.warn
                                             else -> color
                                         },
