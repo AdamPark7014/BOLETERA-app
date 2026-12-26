@@ -12,7 +12,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -37,6 +36,7 @@ import mx.boletera.mobile.ui.LocalPiel
 import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.comun.inicialesDe
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4Avatar
 import mx.boletera.mobile.ui.v4.lugaresDeEntrega
@@ -187,7 +187,7 @@ internal fun EntregarScreen(vm: TaquillaViewModel) {
                     // Desplazable: en horizontal (216 dp libres) el mensaje y el botón no se cortan (TQ-G6).
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
                         EstadoVacio(
-                            Icons.Outlined.Search,
+                            Ph.MagnifyingGlass,
                             when {
                                 r.datos.isNotEmpty() -> "Ninguna es de esta función"
                                 vm.verPorEntregar -> PorEntregar.VACIO_TITULO
@@ -314,7 +314,7 @@ private fun TarjetaDeOrden(
                 Modifier.size(56.dp).clip(CircleShape).background(V4Negro).border(1.5.dp, V4Oro.C300, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(iniciales(orden.comprador), color = V4Oro.C200, style = V4Letra.FigS.copy(fontSize = 20.sp), maxLines = 1, softWrap = false)
+                Text(inicialesDe(orden.comprador), color = V4Oro.C200, style = V4Letra.FigS.copy(fontSize = 20.sp), maxLines = 1, softWrap = false)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -436,7 +436,7 @@ private fun FilasDeOrdenes(titulo: String, ordenes: List<PosOrden>, activas: Boo
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    V4Avatar(iniciales(orden.comprador), tam = 46.dp)
+                    V4Avatar(inicialesDe(orden.comprador), tam = 46.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(orden.comprador, color = c.tx, style = V4Letra.Strong.copy(fontSize = 18.sp, lineHeight = 24.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)

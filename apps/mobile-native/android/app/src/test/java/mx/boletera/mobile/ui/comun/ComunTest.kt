@@ -52,6 +52,9 @@ class ComunTest {
         assertEquals("AP", inicialesDe("Ana Prueba", "ana@example.com"))
         assertEquals("AL", inicialesDe("  ana   lopez  garcia ", null))
         assertEquals("A", inicialesDe("ana"))
+        assertEquals("CP", inicialesDe("Comprador de Prueba"))
+        assertEquals("AC", inicialesDe("Ana de la Cruz"))
+        assertEquals("DL", inicialesDe("de la"))
         assertEquals("A", inicialesDe(null, "ana@example.com"))
         assertEquals("?", inicialesDe("", ""))
     }

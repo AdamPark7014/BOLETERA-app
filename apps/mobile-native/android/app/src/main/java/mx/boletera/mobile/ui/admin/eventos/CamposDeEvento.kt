@@ -67,7 +67,6 @@ import mx.boletera.mobile.ui.admin.EstadoCarga
 import mx.boletera.mobile.ui.admin.Esqueleto
 import mx.boletera.mobile.ui.admin.FilaDeChips
 import mx.boletera.mobile.ui.admin.HojaDeGestion
-import mx.boletera.mobile.ui.admin.MoradoEventos
 import mx.boletera.mobile.ui.admin.Texto
 import mx.boletera.mobile.ui.comun.Alto
 import mx.boletera.mobile.ui.comun.BotonBT
@@ -458,7 +457,7 @@ internal fun ChipsDeCategoria(elegida: String, onElegir: (String) -> Unit, modif
         Texto("Categoría", tam = 14.sp, color = piel.tintaSuave)
         FilaDeChips(envolver = true) {
             CATEGORIAS_DE_EVENTO.forEach { c ->
-                ChipFiltro(c.etiqueta, activo = c.clave == elegida, onClick = { if (habilitado) onElegir(c.clave) }, color = MoradoEventos)
+                ChipFiltro(c.etiqueta, activo = c.clave == elegida, onClick = { if (habilitado) onElegir(c.clave) })
             }
         }
     }

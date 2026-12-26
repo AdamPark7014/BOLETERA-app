@@ -419,12 +419,17 @@ struct CasillaBT: View {
 
 // MARK: Avatar
 
+/// Palabras que no cuentan para las iniciales de una persona.
+let conectoresDeNombre: Set<String> = ["de", "del", "la", "las", "los", "el", "y"]
+
 /// Iniciales de una persona: primera letra de las dos primeras palabras del NOMBRE. El correo solo se usa si no hay
 /// nombre (y entonces es una sola letra, la de antes de la @), para no dar «CD» a «comprador@demo…».
 func inicialesDe(nombre: String?, correo: String? = nil) -> String {
     let palabras = (nombre ?? "").split(whereSeparator: { $0.isWhitespace }).map(String.init).filter { !$0.isEmpty }
     if !palabras.isEmpty {
-        return palabras.prefix(2).compactMap { $0.first.map { String($0).uppercased() } }.joined()
+        // «Ana de la Cruz» es AC, no AD. Si el nombre es solo conectores, se usan tal cual.
+        let utiles = palabras.filter { !conectoresDeNombre.contains($0.lowercased()) }
+        return (utiles.isEmpty ? palabras : utiles).prefix(2).compactMap { $0.first.map { String($0).uppercased() } }.joined()
     }
     let letra = (correo ?? "").trimmingCharacters(in: .whitespaces).first(where: { $0.isLetter || $0.isNumber })
     return letra.map { String($0).uppercased() } ?? "?"

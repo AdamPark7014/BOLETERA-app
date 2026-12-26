@@ -135,7 +135,7 @@ internal fun TarjetaDatosDelBorrador(
     /** En la revisión con IA los artistas van aquí (maqueta 115); a mano van en la última pantalla. */
     conArtistas: Boolean = false,
 ) {
-    V4TarjetaDeFormulario("Datos del evento", modifier, subtitulo = "Lo primero que ve la gente.") {
+    V4TarjetaDeFormulario("Datos del evento", modifier) {
         OrigenesDeLaIa(b, "title" to "Título", "artists" to "Artistas", "minAge" to "Edad")
         V4CampoForm(
             valor = b.titulo,
@@ -268,7 +268,7 @@ internal fun TarjetaZonasDelBorrador(
     LaunchedEffect(mostrar, primeraConFalta) { if (primeraConFalta != null) abierta = primeraConFalta }
     val generales = if (!mostrar) null else faltas.firstOrNull { it.campo == CampoDelBorrador.ZONAS && it.indice == null }?.mensaje
     val sinCupo = b.zonas.any { (it.cupo ?: 0) <= 0 }
-    V4TarjetaDeFormulario("Zonas y precios", modifier, subtitulo = "Cada zona es un tipo de boleto con su precio y su cupo.", separacion = 12.dp) {
+    V4TarjetaDeFormulario("Zonas y precios", modifier, separacion = 12.dp) {
         OrigenesDeLaIa(b, "zones" to "Zonas")
         b.zonas.forEachIndexed { i, z ->
             key(version, i) {
@@ -502,9 +502,8 @@ internal fun TarjetaExtrasDelBorrador(
     val c = LocalV4.current
     val lista = (recintos.estado as? EstadoCarga.Listo)?.dato.orEmpty()
     V4TarjetaDeFormulario(
-        if (conArtistas) "Artistas y más fechas" else "Más fechas",
+        if (conArtistas) "Artistas y más fechas (opcional)" else "Más fechas (opcional)",
         modifier,
-        subtitulo = "Todo esto es opcional.",
     ) {
         if (conArtistas) EditorDeArtistas(b, onCambio)
         Text("Otras funciones", color = c.tx2, style = V4Letra.LabelStrong)

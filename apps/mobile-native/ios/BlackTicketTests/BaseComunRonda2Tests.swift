@@ -101,6 +101,8 @@ final class BaseComunRonda2Tests: XCTestCase {
     func testInicialesSalenDelNombreNoDelCorreo() {
         XCTAssertEqual(inicialesDe(nombre: "Ana Pérez López", correo: "comprador@demo.com"), "AP")
         XCTAssertEqual(inicialesDe(nombre: "ana", correo: nil), "A")
+        XCTAssertEqual(inicialesDe(nombre: "Comprador de Prueba", correo: nil), "CP")
+        XCTAssertEqual(inicialesDe(nombre: "Ana de la Cruz", correo: nil), "AC")
         XCTAssertEqual(inicialesDe(nombre: "Álvaro Núñez", correo: nil), "ÁN")
         XCTAssertEqual(inicialesDe(nombre: "  Luis   Soto ", correo: nil), "LS")
     }

@@ -345,7 +345,7 @@ internal fun V4CabeceraDeEvento(
             // El fondo se funde con la foto de izquierda a derecha: el texto vive sobre el oscuro y la cara queda limpia.
             Box(
                 Modifier.matchParentSize().background(
-                    Brush.horizontalGradient(0f to fondo, 0.34f to fondo, 0.60f to fondo.copy(alpha = 0.55f), 0.80f to Color.Transparent),
+                    Brush.horizontalGradient(0f to fondo, 0.38f to fondo, 0.50f to fondo.copy(alpha = 0.80f), 0.64f to fondo.copy(alpha = 0.42f), 0.84f to Color.Transparent),
                 ),
             )
             // Un velo abajo para que la fecha y la sede se lean aunque la foto sea clara.

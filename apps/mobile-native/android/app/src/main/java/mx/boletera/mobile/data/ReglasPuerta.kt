@@ -518,7 +518,8 @@ fun datosDeVeredicto(r: ResultadoPuerta, ahoraMs: Long = System.currentTimeMilli
             palabra = if (delSistema) "REPITE" else r.titulo,
             subtitulo = if (delSistema) "No se marcó nada. Vuelve a escanear." else accionDeAviso(r.tipo),
             pastilla = r.titulo.takeIf { delSistema && !it.equals("REPITE", ignoreCase = true) },
-            detalle = r.detalle,
+            // Sin señal el subtítulo ya dice todo; repetirlo abajo solo tapa el verbo. Otra falla sí explica qué pasó.
+            detalle = r.detalle.takeIf { r.tipo != TipoErrorPersonal.SIN_SENAL },
             accion = "Siguiente",
         )
     }

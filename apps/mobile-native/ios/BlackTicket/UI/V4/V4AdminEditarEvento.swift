@@ -161,9 +161,6 @@ struct V4AdminEncabezadoEdicion: View {
     }
 
     var body: some View {
-        let c: V4Colores = piel.v4
-        let tinte: V4Tinte = V4Tinte(matiz: nil, oscuro: c.oscuro)
-        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
         let estado: (texto: String, tono: V4TonoChip) = V4AdminLogica.estadoDelEvento(evento.estado)
         V4Tarjeta(relleno: V4Espacio.s4, radio: V4Radio.xl) {
             Group {
@@ -180,14 +177,6 @@ struct V4AdminEncabezadoEdicion: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .overlay {
-            RadialGradient(
-                colors: [tinte.evGlow, Color.clear], center: .topTrailing, startRadius: 0, endRadius: 190
-            )
-            .clipShape(forma)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
         }
     }
 

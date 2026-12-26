@@ -50,6 +50,7 @@ import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.comun.sinConectores
 import mx.boletera.mobile.ui.comun.usaRielEquipo
 import mx.boletera.mobile.ui.taquilla.AlturaBoton
 import mx.boletera.mobile.ui.taquilla.BotonContorno
@@ -300,7 +301,7 @@ private fun PuertaContenido(
 }
 
 internal fun iniciales(nombre: String?): String =
-    (nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
+    sinConectores((nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }).take(2).joinToString("") { it.first().uppercase() }
 
 /** Cifras de la sesión para el Perfil: función, escaneos y lo que queda por sincronizar. */
 private fun cifrasDeLaPuerta(vm: PuertaViewModel, enLinea: Boolean): List<Pair<String, String>> = buildList {

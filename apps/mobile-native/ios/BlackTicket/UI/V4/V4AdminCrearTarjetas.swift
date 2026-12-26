@@ -204,7 +204,7 @@ struct V4AdminBorradorDatos: View {
         let b: AdminEvBorrador = modelo.borrador
         let faltas: [AdminEvFalta] = modelo.faltas
         let errorDelTitulo: String? = AdminEvCrearReglas.mensajeDe(faltas, campo: .titulo, mostrar: modelo.mostrarFaltas)
-        V4AdminCrearTarjeta(titulo: "Datos del evento", subtitulo: "Lo primero que ve la gente.") {
+        V4AdminCrearTarjeta(titulo: "Datos del evento") {
             V4AdminCampoTexto(
                 titulo: "Título", texto: modelo.enlace(\.titulo), error: errorDelTitulo,
                 origen: V4AdminCrearLogica.origen(b, ["title"]), mayusculas: .words)
@@ -336,7 +336,7 @@ struct V4AdminBorradorZonas: View {
         let hayZonaSinCupo: Bool = V4AdminCrearLogica.hayZonaSinCupo(b.zonas)
         let cupo: String? = V4AdminCrearLogica.cupoEnMarkdown(total: b.cupoTotal, aforo: aforo)
         let errorGeneral: String? = AdminEvCrearReglas.mensajeDe(faltas, campo: .zonas, mostrar: mostrar)
-        V4AdminCrearTarjeta(titulo: "Zonas y precios", subtitulo: "Cada zona es un tipo de boleto con su precio y su cupo.") {
+        V4AdminCrearTarjeta(titulo: "Zonas y precios") {
             ForEach(b.zonas) { (z: AdminEvZonaBorrador) in
                 let posicion: Int = b.zonas.firstIndex(where: { (x: AdminEvZonaBorrador) -> Bool in x.id == z.id }) ?? 0
                 let errorDeLaZona: String? = AdminEvCrearReglas.mensajeDe(
@@ -570,7 +570,7 @@ struct V4AdminBorradorExtras: View {
         let b: AdminEvBorrador = modelo.borrador
         let faltas: [AdminEvFalta] = modelo.faltas
         let mostrar: Bool = modelo.mostrarFaltas
-        V4AdminCrearTarjeta(titulo: "Artistas y más fechas", subtitulo: "Todo esto es opcional.") {
+        V4AdminCrearTarjeta(titulo: "Artistas y más fechas (opcional)") {
             VStack(alignment: .leading, spacing: V4Espacio.s3) {
                 V4AdminEtiquetaDeCampo(titulo: "Artistas", origen: V4AdminCrearLogica.origen(b, ["artists"]))
                 if !b.artistas.isEmpty {

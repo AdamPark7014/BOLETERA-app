@@ -554,6 +554,9 @@ class PuertaV2Test {
         assertEquals(TipoVeredicto.REPITE, repite.tipo)
         assertEquals("REPITE", repite.palabra)
         assertEquals("No se marcó nada. Vuelve a escanear.", repite.subtitulo)
+        // Lo mismo no se dice dos veces; otra falla sí explica qué pasó.
+        assertNull(repite.detalle)
+        assertEquals("Algo falló", datosDeVeredicto(ResultadoPuerta.Aviso("NO SE PUDO VALIDAR", "Algo falló", TipoErrorPersonal.OTRO), ahora, mexico).detalle)
         assertFalse(repite.puedeLlamar)
     }
 

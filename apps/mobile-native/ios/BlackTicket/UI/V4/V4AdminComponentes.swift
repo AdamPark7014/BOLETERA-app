@@ -114,7 +114,9 @@ enum V4AdminLogica {
             .split(whereSeparator: { (c: Character) -> Bool in c == " " || c == "\n" || c == "\t" })
             .filter { (p: Substring) -> Bool in p.first?.isLetter ?? false }
         guard !palabras.isEmpty else { return "?" }
-        return palabras.prefix(2).map { (p: Substring) -> String in String(p.prefix(1)) }.joined().uppercased()
+        let utiles: [Substring] = palabras.filter { (p: Substring) -> Bool in !conectoresDeNombre.contains(p.lowercased()) }
+        let base: [Substring] = utiles.isEmpty ? palabras : utiles
+        return base.prefix(2).map { (p: Substring) -> String in String(p.prefix(1)) }.joined().uppercased()
     }
 
     private static let mesesCortos: [String] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]

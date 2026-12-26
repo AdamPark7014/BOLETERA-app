@@ -1,5 +1,7 @@
 package mx.boletera.mobile.ui.v4
 
+import mx.boletera.mobile.ui.comun.sinConectores
+
 /*
  * Lógica pura (sin Compose) de las pantallas v4 de Puerta: armar en renglones lo que el veredicto ya trae en una sola frase.
  * No decide nada del boleto: solo parte y rotula texto que `datosDeVeredicto` ya armó.
@@ -32,7 +34,7 @@ fun rotuloDePuerta(puerta: String): String {
 
 /** Las iniciales del avatar: dos letras como mucho, en mayúsculas («Luis Martínez» → «LM»). */
 fun inicialesDeAvatar(nombre: String?): String =
-    (nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
+    sinConectores((nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }).take(2).joinToString("") { it.first().uppercase() }.ifEmpty { "?" }
 
 /**
  * ¿El nombre del veredicto ya ES el folio? Sin nombre en el boleto y sin señal, el veredicto pone «Boleto BT-X9K2P7» como nombre; el

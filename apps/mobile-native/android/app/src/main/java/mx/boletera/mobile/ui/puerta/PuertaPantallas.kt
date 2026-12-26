@@ -63,6 +63,7 @@ import mx.boletera.mobile.ui.comun.ColumnaCentrada
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
 import mx.boletera.mobile.ui.comun.MedidasEquipo
 import mx.boletera.mobile.ui.comun.Ph
+import mx.boletera.mobile.ui.comun.sinConectores
 import mx.boletera.mobile.ui.admin.Anillo
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
 import mx.boletera.mobile.ui.v4.LocalV4
@@ -685,7 +686,7 @@ private fun TarjetaDeGrupo(g: GrupoDeBusqueda, modo: ModoPuerta, zona: String? =
 private fun InicialesDePuerta(nombre: String?) {
     if (LocalDensity.current.fontScale >= 1.3f) return
     val c = LocalV4.current
-    val letras = nombre.orEmpty().split(' ').mapNotNull { p -> p.firstOrNull { it.isLetterOrDigit() }?.uppercase() }.take(2).joinToString("")
+    val letras = sinConectores(nombre.orEmpty().split(' ').filter { it.isNotBlank() }).mapNotNull { p -> p.firstOrNull { it.isLetterOrDigit() }?.uppercase() }.take(2).joinToString("")
     Box(Modifier.size(46.dp).background(c.bg2, androidx.compose.foundation.shape.CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         Text(letras.ifEmpty { "?" }, color = c.tx, style = V4Letra.LabelStrong.copy(fontSize = 16.sp), maxLines = 1)
     }

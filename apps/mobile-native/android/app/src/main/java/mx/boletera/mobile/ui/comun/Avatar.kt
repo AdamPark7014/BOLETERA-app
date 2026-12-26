@@ -26,11 +26,17 @@ import kotlin.math.roundToInt
 fun inicialesDe(nombre: String?, correo: String? = null): String {
     val palabras = nombre.orEmpty().trim().split(Regex("\\s+")).filter { it.isNotBlank() }
     if (palabras.isNotEmpty()) {
-        return palabras.take(2).joinToString("") { it.first().uppercase() }
+        // «Ana de la Cruz» es AC, no AD. Si el nombre es solo conectores, se usan tal cual.
+        return sinConectores(palabras).take(2).joinToString("") { it.first().uppercase() }
     }
     val c = correo.orEmpty().trim().firstOrNull { it.isLetterOrDigit() }
     return c?.uppercase() ?: "?"
 }
+
+private val CONECTORES_DE_NOMBRE = setOf("de", "del", "la", "las", "los", "el", "y")
+
+internal fun sinConectores(palabras: List<String>): List<String> =
+    palabras.filter { it.lowercase() !in CONECTORES_DE_NOMBRE }.ifEmpty { palabras }
 
 /** Tinta oscura de las iniciales sobre colores claros (la misma de `sobreAcento` de la taquilla). */
 private val TintaOscuraAvatar = Color(0xFF1A1205)

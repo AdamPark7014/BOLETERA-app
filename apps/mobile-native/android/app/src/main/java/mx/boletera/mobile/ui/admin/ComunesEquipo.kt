@@ -7,8 +7,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
@@ -24,7 +22,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -39,7 +36,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +64,7 @@ import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.EstiloBoton
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.Radio
+import mx.boletera.mobile.ui.v4.V4ChipFiltro
 import mx.boletera.mobile.ui.v4.V4Dim
 import mx.boletera.mobile.ui.v4.V4Fuentes
 import mx.boletera.mobile.ui.v4.V4Letra
@@ -608,37 +605,10 @@ internal fun ChipFiltro(
     activo: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    color: Color = LocalPiel.current.tinta,
     desplegable: Boolean = false,
 ) {
-    val piel = LocalPiel.current
-    val forma = RoundedCornerShape(Radio.Chip)
-    Row(
-        modifier
-            .heightIn(min = Alto.Toque)
-            .clip(forma)
-            .background(if (activo) color else piel.superficie, forma)
-            .border(1.dp, if (activo) color else piel.borde, forma)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = Esp.M),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Texto(
-            texto,
-            tam = 14.sp,
-            peso = FontWeight.SemiBold,
-            color = if (activo) (if (piel.oscura) piel.fondo else Color.White) else piel.tinta,
-            maxLineas = 1,
-        )
-        if (desplegable) {
-            Icon(
-                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                contentDescription = null,
-                tint = if (activo) (if (piel.oscura) piel.fondo else Color.White) else piel.tintaSuave,
-                modifier = Modifier.size(20.dp).padding(start = Esp.Mini),
-            )
-        }
-    }
+    // Un solo chip en toda la app del equipo: el del diseño v4.
+    V4ChipFiltro(texto, activo, onClick, modifier, desplegable)
 }
 
 // ───────────────────────── Estados ─────────────────────────

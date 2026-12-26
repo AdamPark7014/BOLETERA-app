@@ -224,7 +224,7 @@ private fun CuerpoDeEdicion(
     )
 }
 
-/** El evento que se edita: cartel, estado, título, cuándo y dónde, sobre un resplandor del color de su arte. */
+/** El evento que se edita: cartel, estado, título, cuándo y dónde. */
 @Composable
 private fun EncabezadoDelEvento(ev: EventoEditable) {
     val c = LocalV4.current
@@ -233,57 +233,46 @@ private fun EncabezadoDelEvento(ev: EventoEditable) {
     val cuando = v4FechaDelEncabezado(ev.inicioLocal, anio).ifBlank { "Sin fecha" }
         .let { base -> if (ev.inicioLocal.isBlank()) base else listOfNotNull(base, ev.notaDeZona).joinToString(" · ") }
     val letraGrande = LocalDensity.current.fontScale > 1.3f
-    V4ConTinteDeEvento(ev.imagen ?: ev.portada) { tinte ->
-        V4Tarjeta(radio = V4Dim.RXl) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .drawBehind {
-                        drawRect(
-                            Brush.radialGradient(
-                                colors = listOf(tinte.evGlow, Color.Transparent),
-                                center = Offset(size.width, 0f),
-                                radius = 190.dp.toPx(),
-                            ),
-                        )
-                    }
-                    .padding(16.dp),
-            ) {
-                val poster: @Composable () -> Unit = { V4PosterConFecha(ev.imagen ?: ev.portada, ev.titulo, null, ancho = 76.dp, alto = 101.dp) }
-                val datos: @Composable (Modifier) -> Unit = { m ->
-                    Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        V4Insignia(etiquetaDeEstadoDeEvento(ev.estado), tonoDeEstadoEvento(ev.estado))
+    V4Tarjeta(radio = V4Dim.RXl) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+        ) {
+            val poster: @Composable () -> Unit = { V4PosterConFecha(ev.imagen ?: ev.portada, ev.titulo, null, ancho = 76.dp, alto = 101.dp) }
+            val datos: @Composable (Modifier) -> Unit = { m ->
+                Column(m, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    V4Insignia(etiquetaDeEstadoDeEvento(ev.estado), tonoDeEstadoEvento(ev.estado))
+                    Text(
+                        ev.titulo,
+                        color = c.tx,
+                        style = V4Letra.Section.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                    Text(cuando, color = c.tx2, style = V4Letra.Body.copy(fontFeatureSettings = "tnum"))
+                    Text(ev.recintoNombre.ifBlank { "Sin recinto" }, color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (ev.vendidos > 0) {
+                        val total = ev.boletos.takeIf { it > 0 } ?: ev.aforo
                         Text(
-                            ev.titulo,
-                            color = c.tx,
-                            style = V4Letra.Section.copy(fontSize = 24.sp, lineHeight = 28.sp),
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 6.dp),
+                            "${FormatoEquipo.entero(ev.vendidos)} vendidos de ${FormatoEquipo.entero(total)}",
+                            color = c.tx3,
+                            style = V4Letra.Meta.copy(fontFeatureSettings = "tnum"),
+                            modifier = Modifier.padding(top = 2.dp),
                         )
-                        Text(cuando, color = c.tx2, style = V4Letra.Body.copy(fontFeatureSettings = "tnum"))
-                        Text(ev.recintoNombre.ifBlank { "Sin recinto" }, color = c.tx2, style = V4Letra.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (ev.vendidos > 0) {
-                            val total = ev.boletos.takeIf { it > 0 } ?: ev.aforo
-                            Text(
-                                "${FormatoEquipo.entero(ev.vendidos)} vendidos de ${FormatoEquipo.entero(total)}",
-                                color = c.tx3,
-                                style = V4Letra.Meta.copy(fontFeatureSettings = "tnum"),
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
                     }
                 }
-                if (letraGrande) {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        poster()
-                        datos(Modifier.fillMaxWidth())
-                    }
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        poster()
-                        datos(Modifier.weight(1f))
-                    }
+            }
+            if (letraGrande) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    poster()
+                    datos(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    poster()
+                    datos(Modifier.weight(1f))
                 }
             }
         }
