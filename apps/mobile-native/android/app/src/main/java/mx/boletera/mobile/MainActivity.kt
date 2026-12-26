@@ -100,7 +100,11 @@ import mx.boletera.mobile.ui.v4.V4PrimeraVezScreen
 import mx.boletera.mobile.ui.v4.V4SenalesDeGusto
 import mx.boletera.mobile.ui.v4.V4CartelDeReventa
 import mx.boletera.mobile.ui.v4.V4AbonoPagoScreen
+import mx.boletera.mobile.data.MembresiaApi
+import mx.boletera.mobile.ui.MembresiaControl
 import mx.boletera.mobile.ui.v4.V4AbonosScreen
+import mx.boletera.mobile.ui.v4.V4MembresiaScreen
+import mx.boletera.mobile.ui.v4.V4PalabrasDePago
 import mx.boletera.mobile.ui.v4.V4ConfirmarCorreo
 import mx.boletera.mobile.ui.v4.V4EntradaComprador
 import mx.boletera.mobile.ui.v4.LocalAbrirRecinto
@@ -227,6 +231,7 @@ private val SUBPANTALLAS_DE_PERFIL = setOf("gustos", "guardados", "compras", "da
  */
 private fun esPantallaV4ConMargen(ruta: String): Boolean =
     ruta in SUBPANTALLAS_DE_PERFIL || ruta == "primera-vez" || ruta.startsWith("espera/") || ruta.startsWith("abonos") || ruta.startsWith("abono-pago/") ||
+        ruta.startsWith("membresia") ||
         ruta.startsWith("reventa")
 
 /** Ficha del evento; `oferta` y `cantidad` solo llegan desde el aviso de la lista de espera. */
@@ -478,7 +483,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
         // Las subpantallas de Perfil lo llevan con «Perfil» marcado; la reventa, con la pestaña desde la que se llegó.
         val rutaDelRiel = when {
             route.startsWith("boleto/") -> Tab.Boletos.route
-            route in SUBPANTALLAS_DE_PERFIL || route.startsWith("abonos") -> Tab.Perfil.route
+            route in SUBPANTALLAS_DE_PERFIL || route.startsWith("abonos") || route == "membresia" -> Tab.Perfil.route
             route.startsWith("reventa") ->
                 if (nav.previousBackStackEntry?.destination?.route == Tab.Boletos.route) Tab.Boletos.route else Tab.Perfil.route
             else -> route
@@ -991,6 +996,8 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                     // «Siguiendo»: tocar un evento abre su ficha (recibe el slug).
                     onAbrirEvento = { nav.navigate("evento/${Uri.encode(it)}") },
                     onMisGustos = { nav.navigate("gustos") },
+                    onMembresia = { nav.navigate("membresia") },
+                    onPagoDeMembresia = { nav.navigate("membresia-pago/${Uri.encode(it)}") },
                 )
                 when (pasoEliminar) {
                     1 -> EliminarCuentaAviso(onConservar = { pasoEliminar = 0 }, onContinuar = { pasoEliminar = 2 })
@@ -1185,6 +1192,48 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
                         nav.navigate("abonos?tab=mis") { popUpTo(RUTA_ABONOS) { inclusive = true } }
                     },
                     onReintentar = { alcance.launch { vm.abonos.refrescarPago(id) } },
+                )
+            }
+            composable("membresia") {
+                val ui by vm.membresia.ui.collectAsState()
+                LaunchedEffect(Unit) { vm.membresia.cargar() }
+                V4MembresiaScreen(
+                    ui = ui,
+                    onVolver = { nav.popBackStack() },
+                    onReintentar = { vm.membresia.cargar(forzar = true) },
+                    onElegir = { vm.membresia.limpiarErrorDeCompra() },
+                    onPagar = { plan, metodo ->
+                        vm.membresia.comprar(plan, metodo) { compra -> nav.navigate("membresia-pago/${Uri.encode(compra.publicId)}") }
+                    },
+                    onTerminarPago = { nav.navigate("membresia-pago/${Uri.encode(it)}") },
+                )
+            }
+            composable(
+                "membresia-pago/{publicId}",
+                arguments = listOf(navArgument("publicId") { type = NavType.StringType }),
+            ) { entry ->
+                val id = entry.arguments?.getString("publicId").orEmpty()
+                val pago by vm.membresia.pago.collectAsState()
+                val alcance = rememberCoroutineScope()
+                LaunchedEffect(id) { vm.membresia.abrirPago(id) }
+                V4AbonoPagoScreen(
+                    publicId = id,
+                    pago = pago,
+                    leer = { vm.membresia.refrescarPago(id) },
+                    sigue = vm.membresia::sigueEsperando,
+                    urlDelBanco = vm.membresia::urlDelBancoPorAbrir,
+                    onAbrirBanco = { url -> openCustomTab(ctx, url) },
+                    onSimular = vm.membresia::simularPago,
+                    onVolver = {
+                        vm.membresia.cerrarPago()
+                        nav.popBackStack()
+                    },
+                    onVerMisAbonos = {
+                        vm.membresia.cerrarPago()
+                        nav.popBackStack(Tab.Perfil.route, inclusive = false)
+                    },
+                    onReintentar = { alcance.launch { vm.membresia.refrescarPago(id) } },
+                    palabras = V4PalabrasDePago.Membresia,
                 )
             }
         }
@@ -1454,6 +1503,9 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
 
     /** Abonos de temporada: venta, pago y «Mis abonos». */
     val abonos = AbonosControl(buyer, viewModelScope) { sesionVencidaDelComprador() }
+
+    /** Membresía: planes, compra y pago. */
+    val membresia = MembresiaControl(MembresiaApi(api), buyer, viewModelScope) { sesionVencidaDelComprador() }
 
     private val _cartera = MutableStateFlow(EstadoCartera())
     val cartera: StateFlow<EstadoCartera> = _cartera
@@ -3083,6 +3135,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         BloqueoDeBoletos.olvidar()
         session.logout()
         abonos.limpiar()
+        membresia.limpiar()
         // Los guardados son de la cuenta: otra persona que entre en este teléfono no debe ver los de la anterior.
         prefsComprador.edit().remove("guardados").remove("guardados_pend").apply()
         _guardados.value = emptySet()
@@ -3141,6 +3194,7 @@ class AppViewModel(context: android.content.Context) : ViewModel() {
         session.marcarSesionVencida()
         session.logout()
         abonos.limpiar()
+        membresia.limpiar()
         _cuenta.value = AccountState()
         _authUi.value = AuthUi()
         publicarSesion()

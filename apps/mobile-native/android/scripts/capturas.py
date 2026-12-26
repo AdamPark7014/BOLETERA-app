@@ -823,6 +823,8 @@ def comprador(p: Pantalla) -> None:
         sub("perfil-mis-compras", "Mis compras", ["Mis compras"])
         sub("perfil-reventa", "Reventa", ["Reventa oficial", "Reventa"], campo="ambos", ymin=0.1)
         sub("perfil-abonos", "Abonos", ["Abonos de temporada", "Abonos"], ymin=0.1)
+        # Solo se mira: «Pagar» crearía una compra.
+        sub("perfil-membresia", "Membresía", ["Membresía"], ymin=0.1, exacto=True)
         sub("perfil-mis-gustos", "Mis gustos", ["Mis gustos"])
         sub("perfil-guardados", "Guardados", ["Guardados"])
         sub("perfil-transferencias", "Transferencias", ["Transferencias"])

@@ -124,6 +124,8 @@ fun V4PerfilScreen(
     onCambiarPerfil: (Perfil) -> Unit,
     onAbrirEvento: ((slug: String) -> Unit)? = null,
     onMisGustos: () -> Unit = {},
+    onMembresia: () -> Unit = {},
+    onPagoDeMembresia: (publicId: String) -> Unit = {},
 ) {
     val contexto = LocalContext.current
     var verSalir by rememberSaveable { mutableStateOf(false) }
@@ -142,6 +144,7 @@ fun V4PerfilScreen(
             V4PerfilAcceso("Recordatorios", "recordatorios", if (Recordatorios.activos(contexto)) "Encendidos" else "Apagados", onAjustes),
         )
         val cuenta = buildList {
+            add(V4PerfilFila("Membresía", modulo = "cupones", onClick = onMembresia))
             add(V4PerfilFila("Mis gustos", modulo = "musica", onClick = onMisGustos))
             add(V4PerfilFila("Datos y seguridad", V4PerfilLogica.celular(celular), modulo = "seguridad", onClick = onDatos))
             add(V4PerfilFila("Apariencia", valor = "Automática", modulo = "apariencia", onClick = onAjustes))
@@ -197,7 +200,7 @@ fun V4PerfilScreen(
                 // Próximas fechas de lo que sigues y avisos de venta; planes comprados y su vigencia. Ninguno ocupa lugar si no hay nada.
                 Column(Modifier.padding(horizontal = V4Dim.Pad)) {
                     SeccionSiguiendo(Modifier.padding(top = V4Dim.GapSec), onAbrirEvento)
-                    SeccionMembresias(Modifier.padding(top = V4Dim.GapSec))
+                    SeccionMembresias(Modifier.padding(top = V4Dim.GapSec), onPagoDeMembresia, onMembresia)
                 }
             }
             item(key = "cuenta") { V4PerfilGrupo("Mi cuenta", cuenta, Modifier.padding(horizontal = V4Dim.Pad).padding(top = V4Dim.GapSec)) }

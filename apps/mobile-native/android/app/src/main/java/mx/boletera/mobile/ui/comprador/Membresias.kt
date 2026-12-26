@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
-import mx.boletera.mobile.BuildConfig
 import mx.boletera.mobile.data.ApiClient
 import mx.boletera.mobile.data.MembresiaPendiente
 import mx.boletera.mobile.data.MembresiaPropia
@@ -43,16 +42,14 @@ import mx.boletera.mobile.ui.LocalBt
 import mx.boletera.mobile.ui.comun.BotonBT
 import mx.boletera.mobile.ui.comun.Esp
 import mx.boletera.mobile.ui.comun.EstiloBoton
-import mx.boletera.mobile.ui.openCustomTab
 
 /*
  * Mis membresías en el Perfil (paridad con /membresias de la web). Lee `GET memberships/mine`: plan, vigencia y beneficios de cada
  * membresía, y un pago pendiente si hay uno. Como el resto de las secciones del Perfil se sostiene sola y no ocupa lugar si la
- * persona no tiene ninguna. Comprar o renovar se hace en la web de la tienda (se abre en una pestaña del navegador), que ya trae el
- * pago; la app no lo calcula: el API dice si se puede renovar.
+ * persona no tiene ninguna. Renovar abre «Membresía» y terminar un pago abre su pantalla de pago, las dos dentro de la app.
  */
 @Composable
-fun SeccionMembresias(modifier: Modifier = Modifier) {
+fun SeccionMembresias(modifier: Modifier = Modifier, onTerminarPago: (publicId: String) -> Unit, onRenovar: () -> Unit) {
     val bt = LocalBt.current
     val contexto = LocalContext.current
     val api = remember { ApiClient(SessionStore(contexto)) }
@@ -70,11 +67,10 @@ fun SeccionMembresias(modifier: Modifier = Modifier) {
 
     val d = datos?.takeUnless { it.vacio } ?: return
     val ahora = System.currentTimeMillis()
-    val web = BuildConfig.WEB_BASE_URL.trimEnd('/')
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
         Text("Mis membresías", style = BtLetra.Headline.estilo, color = bt.text1, modifier = Modifier.semantics { heading() })
-        d.pendientes.forEach { p -> PagoPendienteDeMembresia(p) { openCustomTab(contexto, "$web/membresias/pago/${p.publicId}") } }
-        d.membresias.forEach { m -> TarjetaDeMembresia(m, ahora) { openCustomTab(contexto, "$web/membresias") } }
+        d.pendientes.forEach { p -> PagoPendienteDeMembresia(p) { onTerminarPago(p.publicId) } }
+        d.membresias.forEach { m -> TarjetaDeMembresia(m, ahora, onRenovar) }
     }
 }
 

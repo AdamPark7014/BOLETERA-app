@@ -1832,6 +1832,31 @@ final class CapturasUITests: XCTestCase {
         volver()
     }
 
+    /// «Membresía» (Perfil → Mi cuenta): los planes, lo que traen y el método de pago. «Pagar $…» NO se toca (crearía una compra).
+    func flujoDeMembresia() {
+        guard irAPestana("Perfil") else {
+            omitir("membresia: no se encontró la pestaña Perfil")
+            return
+        }
+        pausa(1)
+        subirAlInicio(2)
+        guard tocarTextoConDesplazamiento("Membresía", intentos: 8), buscar([porEtiqueta("Planes")], timeout: 15) != nil else {
+            omitir("membresia: no se abrió la pantalla o no hay planes a la venta (¿falta la semilla de CI?)")
+            volcar("sin-membresia")
+            volver()
+            return
+        }
+        pausa(1)
+        capturar("membresia")
+        let continuar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Continuar")).firstMatch
+        if continuar.waitForExistence(timeout: 4), tocar(continuar) {
+            pausa(1)
+            capturar("membresia-metodo")
+            volver()
+        }
+        volver()
+    }
+
     // MARK: - Admin: ficha del evento
 
     /// Toca el chip de una sección de la ficha y captura solo si quedó marcado y su sección está a la vista.

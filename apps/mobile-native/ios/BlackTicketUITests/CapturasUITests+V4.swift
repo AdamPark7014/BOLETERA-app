@@ -37,6 +37,7 @@ extension CapturasUITests {
         reventaDesdeBoletos()
         v4HojasDeReventa()
         flujoDeAbonos()
+        flujoDeMembresia()
         _ = irAPestana("Inicio")
     }
 

@@ -137,6 +137,8 @@ fun PerfilCompradorScreen(
     puedeEliminarCuenta: Boolean = true,
     /** Abre un evento por su slug (desde «De quienes sigues» y «Tus avisos de venta»). Sin esto las tarjetas se ven pero no abren. */
     onAbrirEvento: ((slug: String) -> Unit)? = null,
+    onMembresia: () -> Unit = {},
+    onPagoDeMembresia: (publicId: String) -> Unit = {},
 ) {
     val piel = LocalPiel.current
     val contexto = LocalContext.current
@@ -199,7 +201,7 @@ fun PerfilCompradorScreen(
                 }
                 item(key = "membresias") {
                     // Planes que la persona compró y su vigencia (memberships/mine). No ocupa lugar si no tiene ninguno.
-                    SeccionMembresias(Modifier.padding(horizontal = margen).padding(top = Esp.L))
+                    SeccionMembresias(Modifier.padding(horizontal = margen).padding(top = Esp.L), onPagoDeMembresia, onMembresia)
                 }
                 item(key = "compras") {
                     val filas = buildList {

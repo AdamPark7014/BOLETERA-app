@@ -71,6 +71,7 @@ import mx.boletera.mobile.data.acotarCantidadAbonos
 import mx.boletera.mobile.data.debeAbrirBanco
 import mx.boletera.mobile.data.detalleMetodoAbono
 import mx.boletera.mobile.data.etiquetaMetodoAbono
+import mx.boletera.mobile.data.mensajeDePagoDeMembresia
 import mx.boletera.mobile.data.mensajeEstadoAbono
 import mx.boletera.mobile.data.nombresDistinguidos
 import mx.boletera.mobile.data.progresoDePase
@@ -617,6 +618,19 @@ private fun V4TarjetaDeAbonoComprado(compra: AbonoComprado, modifier: Modifier, 
 
 // ───────────────────────── Pago ─────────────────────────
 
+/** Lo que cambia entre pagar un abono y pagar una membresía. */
+class V4PalabrasDePago(
+    val titulo: String,
+    val verLoMio: String,
+    val mensaje: (CompraAbono) -> String,
+    val detalle: (CompraAbono) -> String,
+) {
+    companion object {
+        val Abono = V4PalabrasDePago("Pago de tu abono", "Ver mis abonos", ::mensajeEstadoAbono) { "${textoCantidadAbonos(it.cantidad)} · ${it.nombre}" }
+        val Membresia = V4PalabrasDePago("Pago de tu membresía", "Ver mi membresía", ::mensajeDePagoDeMembresia) { it.nombre }
+    }
+}
+
 /**
  * Pantalla de pago de una compra de abonos. Mientras el pago esté pendiente y la pantalla a la vista, pregunta al API cada 4 s
  * (`leer`); `sigue` dice si todavía hay algo que esperar. Con tarjeta real abre el banco una sola vez (`urlDelBanco`) y deja «Abrir
@@ -634,6 +648,8 @@ fun V4AbonoPagoScreen(
     onVolver: () -> Unit,
     onVerMisAbonos: () -> Unit,
     onReintentar: () -> Unit,
+    /** Qué se paga: un abono o una membresía (misma pantalla, otras palabras). */
+    palabras: V4PalabrasDePago = V4PalabrasDePago.Abono,
 ) {
     val dueno = LocalLifecycleOwner.current
     val compra = pago.compra
@@ -656,10 +672,10 @@ fun V4AbonoPagoScreen(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                V4PantallaTitulo("Pago de tu abono", compra?.nombre.orEmpty(), onVolver)
+                V4PantallaTitulo(palabras.titulo, compra?.nombre.orEmpty(), onVolver)
                 val error = pago.error
                 when {
-                    compra != null -> V4ContenidoDelPago(compra, pago, onAbrirBanco, onSimular, onVolver, onVerMisAbonos, onReintentar)
+                    compra != null -> V4ContenidoDelPago(compra, pago, palabras, onAbrirBanco, onSimular, onVolver, onVerMisAbonos, onReintentar)
                     error != null -> V4Estado(
                         glifo = if (error is ErrorEquipo.SinSenal) V4Gl.WifiSlash else V4Gl.WarningCircleFill,
                         titulo = if (error is ErrorEquipo.SinSenal) "Sin señal" else "No pudimos cargar este pago",
@@ -684,6 +700,7 @@ fun V4AbonoPagoScreen(
 private fun V4ContenidoDelPago(
     compra: CompraAbono,
     pago: PagoAbonoUi,
+    palabras: V4PalabrasDePago,
     onAbrirBanco: (String) -> Unit,
     onSimular: () -> Unit,
     onVolver: () -> Unit,
@@ -720,7 +737,7 @@ private fun V4ContenidoDelPago(
             Text(tituloEstadoAbono(compra.estado), color = colorEstado, style = V4Letra.Section, modifier = Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
-        Text(mensajeEstadoAbono(compra), color = c.tx, style = V4Letra.Body)
+        Text(palabras.mensaje(compra), color = c.tx, style = V4Letra.Body)
     }
 
     // Lo que se paga: el importe es el que cobró el API.
@@ -728,7 +745,7 @@ private fun V4ContenidoDelPago(
         V4EtiquetaDeSeccion(if (pendiente) "Importe exacto" else "Importe")
         V4CifraQueCabe(precio(compra.monto), c.tx, estilo = V4Letra.FigL)
         Text(
-            "${textoCantidadAbonos(compra.cantidad)} · ${compra.nombre}",
+            palabras.detalle(compra),
             color = c.tx2,
             style = V4Letra.Label.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
             modifier = Modifier.padding(top = 4.dp),
@@ -766,7 +783,7 @@ private fun V4ContenidoDelPago(
             }
             V4Boton("Revisar si ya se pagó", leer, estilo = V4EstiloBoton.Texto, alto = V4Dim.Tap)
         }
-        EstadoCompraAbono.Pagada -> V4Boton("Ver mis abonos", onVerMisAbonos, icono = V4Gl.TicketFill)
+        EstadoCompraAbono.Pagada -> V4Boton(palabras.verLoMio, onVerMisAbonos, icono = V4Gl.TicketFill)
         EstadoCompraAbono.Rechazada, EstadoCompraAbono.Cerrada -> V4Boton("Volver a intentar", onVolver, icono = V4Gl.ArrowUUpLeft)
         EstadoCompraAbono.EnDevolucion -> V4Boton("Entendido", onVolver)
     }

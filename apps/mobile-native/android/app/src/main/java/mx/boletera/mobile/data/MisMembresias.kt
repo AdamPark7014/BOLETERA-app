@@ -28,6 +28,8 @@ data class MembresiaPropia(
     val puedeRenovar: Boolean,
     val beneficios: List<BeneficioDeMembresia>,
     val usos: Int,
+    /** El plan al que pertenece; vacío si el API no lo dijo. */
+    val planId: String = "",
 ) {
     val activa: Boolean get() = estado == "ACTIVE"
 }
@@ -75,6 +77,7 @@ fun parseMisMembresias(raw: String): MisMembresias {
                 BeneficioDeMembresia(n, b.textoDeMembresia("description"), if (b.isNull("redemptionLimit")) null else b.optInt("redemptionLimit").takeIf { it > 0 })
             },
             usos = m.optInt("redemptionsUsed", 0),
+            planId = plan.textoDeMembresia("id").orEmpty(),
         )
     }
     val pendientes = raiz.optJSONArray("pending").objetos().mapNotNull { c ->

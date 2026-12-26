@@ -568,6 +568,8 @@ struct V4AbonoEstadoTarjeta: View {
     @Environment(\.piel) private var piel
 
     let compra: CompraAbono
+    /// La frase de qué sigue; sin ella, la de un abono.
+    var mensaje: String? = nil
 
     var body: some View {
         let c: V4Colores = piel.v4
@@ -588,7 +590,7 @@ struct V4AbonoEstadoTarjeta: View {
                     Text(Abonos.tituloEstado(compra.estado))
                         .v4(.cifraS)
                         .foregroundStyle(par.letra)
-                    Text(Abonos.mensajeEstado(compra))
+                    Text(mensaje ?? Abonos.mensajeEstado(compra))
                         .font(V4Rol.cuerpo.font)
                         .foregroundStyle(c.tx)
                         .fixedSize(horizontal: false, vertical: true)
@@ -625,6 +627,8 @@ struct V4AbonoImporte: View {
     @Environment(\.piel) private var piel
 
     let compra: CompraAbono
+    /// Qué se paga; sin él, «2 abonos · nombre».
+    var detalle: String? = nil
 
     private var pendiente: Bool { compra.estado == .pendiente }
 
@@ -638,7 +642,7 @@ struct V4AbonoImporte: View {
                     .foregroundStyle(c.tx)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Text("\(Abonos.textoCantidad(compra.cantidad)) · \(compra.nombre)")
+                Text(detalle ?? "\(Abonos.textoCantidad(compra.cantidad)) · \(compra.nombre)")
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
                     .fixedSize(horizontal: false, vertical: true)

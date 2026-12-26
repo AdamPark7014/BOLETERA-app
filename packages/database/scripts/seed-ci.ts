@@ -1239,6 +1239,35 @@ async function main() {
     });
   }
 
+  // Membresía del comprador: un plan al año y uno al mes a la venta, y uno de temporada sin cupo.
+  const planes = [
+    { slug: 'black-anual-ci', name: 'Black', price: 1499, billingPeriod: 'ANNUAL', maxMembers: null },
+    { slug: 'black-mensual-ci', name: 'Black mensual', price: 149, billingPeriod: 'MONTHLY', maxMembers: null },
+    { slug: 'black-temporada-ci', name: 'Black temporada', price: 999, billingPeriod: 'SEASON', maxMembers: 0 },
+  ] as const;
+  for (const plan of planes) {
+    const yaEsta = await prisma.membershipPlan.findUnique({
+      where: { organizationId_slug: { organizationId: org.id, slug: plan.slug } },
+      select: { id: true },
+    });
+    if (yaEsta) continue;
+    await prisma.membershipPlan.create({
+      data: {
+        ...plan,
+        organizationId: org.id,
+        tier: 'BLACK',
+        description: 'Entra antes, entra más rápido y paga menos en cada evento.',
+        benefits: {
+          create: [
+            { name: 'Preventa', type: 'PREVENTA', description: 'Compras 24 horas antes que el público' },
+            { name: 'Fila rápida', type: 'ACCESO', description: 'En los recintos que participan' },
+            { name: '10 % de descuento', type: 'DESCUENTO', description: 'En boletos del mes', redemptionLimit: 4 },
+          ].map((b) => ({ ...b, organizationId: org.id })),
+        },
+      },
+    });
+  }
+
   // Aviso de la lista de espera («Se liberó un lugar para ti», liga `boletera://espera/<token>`). El token es un texto de
   // prueba fijo y solo existe en esta base desechable: la prueba de interfaz lo abre desde `capturas-ios.sh`, que antes
   // renueva el plazo con `api-ci.sh rearmar-espera` para que el reloj no llegue vencido. La oferta es la VIP del concierto.

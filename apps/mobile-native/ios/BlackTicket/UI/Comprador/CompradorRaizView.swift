@@ -163,6 +163,7 @@ struct PerfilCompradorView: View {
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     @State private var verVentas = false
     @State private var verAbonos = false
+    @State private var verMembresia = false
     @State private var verCompras = false
     @State private var verTransferencias = false
     @State private var verDatos = false
@@ -229,6 +230,12 @@ struct PerfilCompradorView: View {
 
     private var grupoCuenta: GrupoPerfil {
         GrupoPerfil(titulo: "Cuenta", filas: [
+            DatosFila(
+                titulo: "Membresía",
+                icono: "ph_sparkle",
+                colorIcono: ColoresDelPerfil.miCuenta,
+                accion: { verMembresia = true }
+            ),
             DatosFila(
                 titulo: "Datos y seguridad",
                 icono: "ph_shield_check",
@@ -302,7 +309,11 @@ struct PerfilCompradorView: View {
         let datos: () -> Void = { verDatos = true }
         let recordatorios: () -> Void = { verRecordatorios = true }
         let gustos: () -> Void = { verGustos = true }
+        let membresia: () -> Void = { verMembresia = true }
         return [
+            V4PerfilFila(
+                titulo: "Membresía",
+                icono: V4PerfilIcono.modulo(clave: "cupones", glifo: "sparkle", color: V4Modulos.firma), accion: membresia),
             V4PerfilFila(
                 titulo: "Mis gustos",
                 icono: V4PerfilIcono.modulo(clave: "musica", glifo: "music-notes", color: V4Modulos.violeta), accion: gustos),
@@ -346,6 +357,9 @@ struct PerfilCompradorView: View {
                 }
                 .navigationDestination(isPresented: $verAbonos) {
                     AbonosView()
+                }
+                .navigationDestination(isPresented: $verMembresia) {
+                    V4MembresiaView()
                 }
                 .navigationDestination(isPresented: $verCompras) {
                     MisComprasView(alVerBoletos: irABoletos)
