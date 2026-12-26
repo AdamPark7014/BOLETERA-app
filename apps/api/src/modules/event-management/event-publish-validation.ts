@@ -104,6 +104,10 @@ function item(
   return { id, label, status, message, detail, action };
 }
 
+const cuenta = (n: number, uno: string, varios: string) =>
+  `${n.toLocaleString('es-MX')} ${n === 1 ? uno : varios}`;
+const pesos = (n: number) => `$${n.toLocaleString('es-MX')}`;
+
 function readChannelConfig(metadata: Record<string, unknown> | null): ChannelConfigDto | null {
   if (!metadata) return null;
   const raw =
@@ -125,7 +129,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'Recinto',
         'blocker',
         'El evento no tiene recinto asignado.',
-        'Selecciona un venue en la configuración del evento.'
+        'Elige el recinto en los datos del evento.'
       )
     );
   } else {
@@ -140,7 +144,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'Mapa de asientos',
         'blocker',
         'No hay mapa con secciones en el recinto.',
-        'Guarda el layout en el editor de mapa antes de publicar.'
+        'Dibuja y guarda el mapa en el editor de mapa antes de publicar.'
       )
     );
   } else if (input.map.seatCount === 0) {
@@ -175,7 +179,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
           input.map.geometryWarnings === 1 ? '1 aviso' : `${input.map.geometryWarnings} avisos`
         } en el mapa.`,
         input.map.layoutPublishStatus !== 'PUBLISHED'
-          ? 'El layout del venue aún no está publicado.'
+          ? 'El mapa del recinto todavía no está publicado.'
           : undefined
       )
     );
@@ -185,9 +189,9 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'map',
         'Mapa de asientos',
         'ok',
-        `${input.map.sectionCount} sección(es) · ${input.map.seatCount.toLocaleString('es-MX')} asientos.`,
+        `${cuenta(input.map.sectionCount, 'sección', 'secciones')} · ${cuenta(input.map.seatCount, 'asiento', 'asientos')}.`,
         input.map.layoutPublishStatus && input.map.layoutPublishStatus !== 'PUBLISHED'
-          ? `Estado del layout: ${input.map.layoutPublishStatus}.`
+          ? 'El mapa del recinto todavía no está publicado.'
           : undefined
       )
     );
@@ -229,8 +233,8 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'offers',
         'Ofertas y precios',
         'blocker',
-        'No hay precio base ni ofertas con precio.',
-        'Configura minPrice o precios por zona en Precios.'
+        'El evento no tiene precios.',
+        'Ponle precio a cada zona en Precios.'
       )
     );
   } else if (input.pricing.unpricedOfferCount > 0) {
@@ -239,8 +243,10 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'offers',
         'Ofertas y precios',
         'blocker',
-        `${input.pricing.unpricedOfferCount} oferta(s) sin precio válido.`,
-        'Todas las ofertas activas deben tener basePrice > 0.'
+        input.pricing.unpricedOfferCount === 1
+          ? 'Falta el precio de 1 tipo de boleto.'
+          : `Falta el precio de ${input.pricing.unpricedOfferCount} tipos de boleto.`,
+        'Escríbelo en Precios. Tiene que ser mayor que cero.'
       )
     );
   } else if (input.pricing.offerCount === 0) {
@@ -249,7 +255,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'offers',
         'Ofertas y precios',
         'warning',
-        `Precio base ${input.pricing.minPrice.toLocaleString('es-MX')} MXN — las ofertas se generan al publicar.`
+        `Precio desde ${pesos(input.pricing.minPrice)}. Los tipos de boleto se crean al publicar.`
       )
     );
   } else {
@@ -258,7 +264,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'offers',
         'Ofertas y precios',
         'ok',
-        `${input.pricing.pricedOfferCount} oferta(s) con precio desde ${input.pricing.minPrice.toLocaleString('es-MX')} MXN.`
+        `${cuenta(input.pricing.pricedOfferCount, 'tipo de boleto', 'tipos de boleto')} con precio, desde ${pesos(input.pricing.minPrice)}.`
       )
     );
   }
@@ -270,10 +276,8 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'payment',
         'Configuración de pagos',
         'blocker',
-        'Banorte no está configurado para cobrar.',
-        input.payment.missing.length
-          ? `Faltan: ${input.payment.missing.join(', ')}.`
-          : 'Revisa las variables BANORTE_* del servidor.'
+        'Los cobros con Banorte todavía no están activados.',
+        'Los activa Black Ticket: pídeselo a tu contacto.'
       )
     );
   } else if (!input.payment.ready || input.payment.demo) {
@@ -283,11 +287,9 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'Configuración de pagos',
         'warning',
         input.payment.demo
-          ? 'Gateway en modo demo (sin BANORTE_MERCHANT_ID).'
-          : 'Configuración de pagos incompleta para producción.',
-        input.payment.missing.length
-          ? `Faltan: ${input.payment.missing.join(', ')}.`
-          : 'Solo apto para desarrollo; configura credenciales antes de venta real.'
+          ? 'Los cobros están en modo de prueba: no se cobra de verdad.'
+          : 'Falta terminar de activar los cobros en línea.',
+        'Antes de vender, pide a Black Ticket que active los cobros reales.'
       )
     );
   } else {
@@ -304,9 +306,10 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'Política de reembolso',
         'warning',
         input.refund.refundable
-          ? 'Reembolsable, pero sin términos documentados en metadata.'
-          : 'Sin términos de reembolso documentados.',
-        'Agrega metadata.terms o metadata.refundPolicy para cumplimiento y correos.'
+          ? 'Permites reembolsos, pero faltan sus condiciones por escrito.'
+          : 'Falta escribir que el evento no da reembolsos y en qué casos sí.',
+        // El panel todavía no tiene dónde escribirlas: decir otra cosa mandaría a buscar un campo que no existe.
+        'Revisa en Editar evento, pestaña Políticas, si hay reembolso y hasta cuándo. El texto lo agrega Black Ticket: pídeselo a tu contacto.'
       )
     );
   } else {
@@ -316,8 +319,8 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'Política de reembolso',
         'ok',
         input.refund.refundable
-          ? 'Reembolsable con términos documentados.'
-          : 'No reembolsable — política documentada.'
+          ? 'Permite reembolsos y sus condiciones están escritas.'
+          : 'No da reembolsos y sus condiciones están escritas.'
       )
     );
   }
@@ -356,8 +359,8 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'channels',
         'Canales de venta',
         'blocker',
-        'Canales no configurados.',
-        'Asigna el 100% entre web, taquilla y API en la pestaña Canales.'
+        'Falta decir dónde se venden los boletos.',
+        'Reparte el 100 % entre los canales de venta en la pestaña Canales.'
       )
     );
   } else if (input.channels.allocationTotal !== 100) {
@@ -366,7 +369,8 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'channels',
         'Canales de venta',
         'blocker',
-        `Asignación de canales: ${input.channels.allocationTotal ?? 0}% (debe ser 100%).`
+        `Los canales suman ${input.channels.allocationTotal ?? 0} % y tienen que sumar 100 %.`,
+        'Corrígelo en la pestaña Canales.'
       )
     );
   } else if (input.channels.enabledCount === 0) {
@@ -379,7 +383,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'channels',
         'Canales de venta',
         'ok',
-        `${input.channels.enabledCount} canal(es) activos · 100% asignado.`
+        `${cuenta(input.channels.enabledCount, 'canal activo', 'canales activos')} · 100 % repartido.`
       )
     );
   }
@@ -392,8 +396,8 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
           'inventory',
           'Inventario',
           'blocker',
-          'El evento fue publicado pero no tiene boletos.',
-          'Republica inventario desde el mapa del recinto.'
+          'El evento está publicado, pero no tiene boletos.',
+          'Vuelve a publicar los boletos desde el mapa del recinto.'
         )
       );
     } else if (
@@ -406,7 +410,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
           'Inventario',
           'warning',
           `${input.inventory.ticketCount.toLocaleString('es-MX')} boletos · el mapa tiene ${input.inventory.layoutSeatCount.toLocaleString('es-MX')} asientos.`,
-          'Puede haber butacas sin boleto; considera republicar.'
+          'Puede haber butacas sin boleto. Para crearlos, vuelve a publicar.'
         )
       );
     } else {
@@ -425,7 +429,7 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'inventory',
         'Inventario',
         'ok',
-        `Listo para generar ~${input.inventory.layoutSeatCount.toLocaleString('es-MX')} boletos al publicar.`,
+        `Al publicar se crean unos ${input.inventory.layoutSeatCount.toLocaleString('es-MX')} boletos.`,
         `Aforo declarado: ${input.inventory.totalCapacity.toLocaleString('es-MX')}.`
       )
     );
@@ -435,7 +439,8 @@ export function buildEventPublishValidation(input: BuildValidationInput): EventP
         'inventory',
         'Inventario',
         'blocker',
-        'No hay asientos en el mapa para generar inventario.'
+        'El mapa no tiene asientos, así que no hay boletos que crear.',
+        'Agrega asientos en el editor de mapa.'
       )
     );
   }

@@ -156,6 +156,52 @@ describe('buildEventPublishValidation (micro A)', () => {
     }
   });
 
+  it('ningún aviso enseña palabras de programación ni plurales con paréntesis', () => {
+    const base = baseInput();
+    const pricing = (offerCount: number, unpricedOfferCount: number, minPrice = 350) => ({
+      minPrice,
+      offerCount,
+      pricedOfferCount: offerCount - unpricedOfferCount,
+      unpricedOfferCount,
+    });
+    const casos = [
+      base,
+      baseInput({ venue: null, map: null }),
+      baseInput({ map: { ...base.map!, layoutPublishStatus: 'DRAFT' } }),
+      baseInput({ map: { ...base.map!, layoutPublishStatus: 'DRAFT', geometryWarnings: 2 } }),
+      baseInput({ pricing: pricing(0, 0, 0) }),
+      baseInput({ pricing: pricing(0, 0) }),
+      baseInput({ pricing: pricing(2, 1) }),
+      baseInput({ pricing: pricing(4, 3) }),
+      baseInput({ pricing: pricing(1, 0) }),
+      ...[true, false].flatMap((demo) => [
+        baseInput({
+          payment: { ready: false, demo, missing: ['BANORTE_MERCHANT_ID'], warnings: [] },
+        }),
+        baseInput({ payment: { ready: true, demo, missing: [], warnings: [] } }),
+      ]),
+      ...[true, false].flatMap((refundable) =>
+        [true, false].map((hasDocumentedTerms) =>
+          baseInput({ refund: { refundable, hasDocumentedTerms } })
+        )
+      ),
+      baseInput({ channels: { configured: false, allocationTotal: null, enabledCount: 0 } }),
+      baseInput({ channels: { configured: true, allocationTotal: 80, enabledCount: 1 } }),
+      baseInput({ inventory: { ...base.inventory, published: true, ticketCount: 0 } }),
+      baseInput({ inventory: { ...base.inventory, published: false, layoutSeatCount: 0 } }),
+    ].map((i) => buildEventPublishValidation(i).checks);
+    const jerga =
+      /\((s|es)\)|metadata|MXN|BANORTE_|minPrice|basePrice|layout|venue|gateway|DRAFT|\bAPI\b|oferta/i;
+    for (const c of casos.flat())
+      for (const texto of [c.message, c.detail, c.action?.label, c.action?.detail])
+        if (texto) expect(texto).not.toMatch(jerga);
+
+    const precios = (i: number) => casos[i].find((c) => c.id === 'offers')?.message;
+    expect(precios(6)).toBe('Falta el precio de 1 tipo de boleto.');
+    expect(precios(7)).toBe('Falta el precio de 3 tipos de boleto.');
+    expect(precios(8)).toBe('1 tipo de boleto con precio, desde $350.');
+  });
+
   it('hasCapacityExplanation exige 20 caracteres', () => {
     expect(hasCapacityExplanation(null)).toBe(false);
     expect(hasCapacityExplanation({ capacityExplanation: 'corto' })).toBe(false);
