@@ -1550,6 +1550,27 @@ def admin(p: Pantalla) -> None:
         if not p.buscar("Tu cuenta y ajustes"):
             p.atras()
 
+    # Comisiones e IVA: el simulador, los conceptos, un concepto y las tasas. Solo se mira.
+    with Paso(p, "cobros", rec):
+        abrir_modulo(p, "Comisiones e IVA")
+        p.captura("cobros", ["Paga el comprador"], t=30, extra_espera=1.5)
+        # El simulador también dice «Cargo por servicio»: la fila que se toca es la última, bajo «Al comprador».
+        p.buscar_bajando("Al comprador", ymin=0.12, ymax=0.6)
+        filas = p.buscar("Cargo por servicio", ymin=0.12, ymax=0.88)
+        if filas:
+            p.tocar_nodo(filas[-1])
+            p.captura("cobros-concepto", ["Cómo se cobra"], t=10, extra_espera=1.5)
+            p.atras()
+            time.sleep(1)
+        if p.buscar_bajando("Cambiar tasas", ymin=0.12, ymax=0.88, exacto=True) is not None:
+            p.captura("cobros-tasas", ["Cambiar tasas"], t=8)
+            if p.tocar_si_hay("Cambiar tasas", exacto=True):
+                p.captura("cobros-tasas-hoja", ["IVA de los cargos"], t=10, extra_espera=1)
+                p.atras()
+                time.sleep(1)
+        p.atras()
+        time.sleep(1)
+
     with Paso(p, "recintos", rec):
         abrir_modulo(p, "Recintos")
         # La lista (maquetas 122 y 137): en tableta horizontal y teléfono acostado trae ya la ficha del primer recinto a la derecha;

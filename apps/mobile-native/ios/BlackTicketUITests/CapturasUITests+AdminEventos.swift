@@ -532,6 +532,43 @@ extension CapturasUITests {
 
     // MARK: - Recintos y mapas (Perfil › Administración)
 
+    /// Más › «Comisiones e IVA»: simulador, un concepto y las tasas. Solo se mira. Termina en Más.
+    func capturarCobros() {
+        guard abrirModuloDeMas("Comisiones e IVA") else {
+            omitir("cobros: Más no trae «Comisiones e IVA» (¿la cuenta no es ADMIN ni SUPER_ADMIN?)")
+            return
+        }
+        guard buscar([porEtiqueta("Al comprador"), porEtiqueta("Tasas")], timeout: 30) != nil else {
+            omitir("cobros: no abrieron las comisiones")
+            volcar("sin-cobros")
+            app.buttons["Atrás"].firstMatch.tap()
+            return
+        }
+        pausa(2)
+        capturar("cobros")
+        let concepto = app.buttons["cobros.concepto"].firstMatch
+        if concepto.exists, desplazarHasta(concepto, maximo: 4) {
+            tocarVisible(concepto)
+            if hojaDeEventosAbierta() {
+                pausa(1.5)
+                capturar("cobros-concepto")
+            }
+            cerrarHojaDeEventos()
+        }
+        let tasas = app.buttons["cobros.tasas"].firstMatch
+        if tasas.exists, desplazarHasta(tasas, maximo: 10) {
+            capturar("cobros-tasas")
+            tocarVisible(tasas)
+            if hojaDeEventosAbierta() {
+                pausa(1)
+                capturar("cobros-tasas-hoja")
+            }
+            cerrarHojaDeEventos()
+        }
+        app.buttons["Atrás"].firstMatch.tap()
+        pausa(1)
+    }
+
     /// Desde el Perfil ya abierto: la fila «Recintos y mapas», la lista de recintos y el detalle de uno. Termina en el Perfil.
     func capturarRecintosDelPerfil() {
         let fila = filaDeEventos("Recintos")

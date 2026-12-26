@@ -48,6 +48,7 @@ import mx.boletera.mobile.data.puedeVerEventosAdmin
 import mx.boletera.mobile.data.destinosDeOrganizacion
 import mx.boletera.mobile.data.puedeVerLiquidaciones
 import mx.boletera.mobile.data.puedeVerRecintos
+import mx.boletera.mobile.data.puedeVerCobros
 import mx.boletera.mobile.data.puedeVerReportes
 import mx.boletera.mobile.data.tieneDecisiones
 import mx.boletera.mobile.data.seccionesDeOrdenes
@@ -67,6 +68,7 @@ import mx.boletera.mobile.ui.v4.V4BarraAdmin
 import mx.boletera.mobile.ui.v4.V4BarraDeAdmin
 import mx.boletera.mobile.ui.v4.V4AdminGl
 import mx.boletera.mobile.ui.v4.V4CabeceraDeOrdenes
+import mx.boletera.mobile.ui.v4.V4CobrosPantalla
 import mx.boletera.mobile.ui.v4.V4Estado
 import mx.boletera.mobile.ui.v4.V4Paleta
 import mx.boletera.mobile.ui.v4.V4Piel
@@ -213,6 +215,7 @@ private fun AdminRaiz(
     }
     // Recintos y mapas va encima de todo (tapa la barra de abajo); se abre desde el Perfil y desde crear o editar un evento.
     var verRecintos by rememberSaveable { mutableStateOf(false) }
+    var verCobros by rememberSaveable { mutableStateOf(false) }
     var vecesQueSeVolvioDeRecintos by rememberSaveable { mutableIntStateOf(0) }
     // Marca y tienda, artistas, promotores y abonos: también encima de todo, abiertos desde Perfil › Mi organización.
     // Se guarda el nombre del destino (no el objeto) para que sobreviva a girar la pantalla.
@@ -605,6 +608,7 @@ private fun AdminRaiz(
                                             if (puedeVerRecintos(rol)) add(ModuloDeMas("recintos", "Recintos") { verRecintos = true })
                                             if (puedeVerEquipo(rol)) add(ModuloDeMas("equipo", "Equipo") { verEquipo = true })
                                             if (puedeVerLiquidaciones(rol)) add(ModuloDeMas("liquidaciones", "Cuentas") { abrirReportes(enCuentas = true) })
+                                            if (puedeVerCobros(rol)) add(ModuloDeMas("cupones", "Comisiones e IVA") { verCobros = true })
                                             if (SeccionDeOrdenes.REEMBOLSOS in seccionesOrdenes) add(
                                                 ModuloDeMas("reembolsos", "Reembolsos", porRevisar?.takeIf { it > 0 }?.let { "$it por revisar" }) {
                                                     abrirReembolsos()
@@ -697,6 +701,9 @@ private fun AdminRaiz(
                 alSinSesion = alSinSesion,
                 onCerrar = { verRecintos = false; vecesQueSeVolvioDeRecintos += 1 },
             )
+        }
+        if (verCobros && puedeVerCobros(rol)) {
+            V4CobrosPantalla(admin.cobros, rol, session.organizationId(), alSinSesion, onCerrar = { verCobros = false })
         }
         // Si el rol ya no puede abrir el destino guardado (otra cuenta, otra sesión), no se abre nada.
         val destinoAbierto = destinoDeOrganizacion

@@ -40,6 +40,7 @@ struct AdminRaizView: View {
     /// «Pagos» de Más: lo que se le debe a organizadores y a quien revendió un boleto.
     @State private var pagosAbiertos = false
     @State private var calendarioAbierto = false
+    @State private var cobrosAbiertos = false
     /// «Tu cuenta y ajustes», dentro de Más.
     @State private var cuentaAbierta = false
     @State private var decisiones = AdminDecisionesModelo()
@@ -131,6 +132,12 @@ struct AdminRaizView: View {
         .fullScreenCover(isPresented: $calendarioAbierto) {
             AdminNegocioRaiz(destino: .calendario, alAtras: { calendarioAbierto = false })
         }
+        .fullScreenCover(isPresented: $cobrosAbiertos) {
+            V4AdminCobrosView(
+                servicio: CobrosServicio.de(sesion.api), rol: rol, organizacionId: sesion.usuario?.organizationId,
+                alAtras: { cobrosAbiertos = false })
+                .pielV2()
+        }
         // Sistema v2 (Noche / Marfil): al final, para que las hojas de arriba también lo hereden.
         .pielV2()
     }
@@ -216,6 +223,9 @@ struct AdminRaizView: View {
         }
         if AdminOperacionPermisos.puedeVerPagos(rol) {
             lista.append(ModuloDeMas(icono: "transferencias", nombre: "Pagos") { pagosAbiertos = true })
+        }
+        if Cobros.puedeVer(rol) {
+            lista.append(ModuloDeMas(icono: "cupones", nombre: "Comisiones e IVA") { cobrosAbiertos = true })
         }
         if NegPermisos.puedeVerCalendario(rol) {
             lista.append(ModuloDeMas(icono: "calendario", nombre: "Calendario") { calendarioAbierto = true })

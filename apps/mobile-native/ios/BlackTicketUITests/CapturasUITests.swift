@@ -721,6 +721,7 @@ final class CapturasUITests: XCTestCase {
         perfilYCierreDeSesion()
         // «Recintos» (Más): la lista y el detalle de un recinto.
         _ = irAMas()
+        capturarCobros()
         capturarRecintosDelPerfil()
         // «Equipo» (Más): solo se mira; ninguna fila ni «Agregar a alguien» se toca.
         capturarEquipoDelPerfil()

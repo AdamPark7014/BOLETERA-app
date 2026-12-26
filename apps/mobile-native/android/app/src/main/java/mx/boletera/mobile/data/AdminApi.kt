@@ -324,6 +324,9 @@ class AdminApi(
     /** Marca y tienda, artistas, promotores de un evento, abonos y membresías (M-ADMIN-3). */
     val organizacion: AdminOrganizacionApi by lazy { AdminOrganizacionApi(api) }
 
+    /** Conceptos de cobro, simulador y tasas (Comisiones e IVA). */
+    val cobros: CobrosApi by lazy { CobrosApi(api) }
+
     private var comparativosGuardados: Triple<Long, Corte?, Corte?>? = null
 
     /** Si se pidió simular un estado, lo provoca como lo haría la red real; si no, no hace nada. */
