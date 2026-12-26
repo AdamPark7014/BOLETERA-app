@@ -76,18 +76,17 @@ final class TaquillaRonda4Tests: XCTestCase {
         XCTAssertEqual(TaquillaTextos.volver, "Volver")
     }
 
-    func testElTituloDelTurnoRetomadoVaEnDoceHoras() {
+    func testElTituloDelTurnoRetomadoVaEnVeinticuatroHoras() {
         let titulo: String = TaquillaTextos.tituloRetomado(inicio: inicioDeHoy, ahora: ahoraDePrueba)
         XCTAssertTrue(titulo.hasPrefix("Retomaste el turno de las "))
-        XCTAssertTrue(titulo.contains("5:04"))
-        XCTAssertFalse(titulo.contains("17:04"))
+        XCTAssertTrue(titulo.contains("17:04"))
     }
 
     func testElTituloDelTurnoDeAyerLlevaElDia() {
         let titulo: String = TaquillaTextos.tituloRetomado(inicio: inicioDeAyer, ahora: ahoraDePrueba)
         XCTAssertTrue(titulo.hasPrefix("Retomaste el turno de "))
         XCTAssertFalse(titulo.contains("de las "))
-        XCTAssertTrue(titulo.contains("5:04"))
+        XCTAssertTrue(titulo.contains("17:04"))
     }
 
     func testSinFechaElTurnoRetomadoNoInventaUnaHora() {
@@ -96,11 +95,10 @@ final class TaquillaRonda4Tests: XCTestCase {
 
     // MARK: TQ-17 · Corte
 
-    func testElCorteDiceDesdeCuandoEnDoceHoras() {
+    func testElCorteDiceDesdeCuandoEnVeinticuatroHoras() {
         let hoy: String = TaquillaTextos.desdeCuando(inicio: inicioDeHoy, ahora: ahoraDePrueba)
         XCTAssertTrue(hoy.hasPrefix("Desde las "))
-        XCTAssertTrue(hoy.contains("5:04"))
-        XCTAssertFalse(hoy.contains("17:04"))
+        XCTAssertTrue(hoy.contains("17:04"))
         let ayer: String = TaquillaTextos.desdeCuando(inicio: inicioDeAyer, ahora: ahoraDePrueba)
         XCTAssertTrue(ayer.hasPrefix("Desde "))
         XCTAssertFalse(ayer.hasPrefix("Desde las "))

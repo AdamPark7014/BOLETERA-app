@@ -178,13 +178,13 @@ final class FormatoZonaEventoTests: XCTestCase {
         // El DTSTART es el instante en UTC: el calendario del teléfono (Madrid) lo pone en su hora sin errores.
         XCTAssertTrue(cancun.contains("DTSTART:20261213T010000Z"), cancun)
         let sinPliegues: String = cancun.replacingOccurrences(of: "\r\n ", with: "")
-        XCTAssertTrue(sinPliegues.contains("DESCRIPTION:2 boletos · Empieza a las 8:00"), sinPliegues)
+        XCTAssertTrue(sinPliegues.contains("DESCRIPTION:2 boletos · Empieza a las 20:00"), sinPliegues)
         XCTAssertTrue(sinPliegues.contains("(hora de Cancún)"), sinPliegues)
 
         let tijuana: String = ArchivoCalendario.contenido(
             titulo: "Gala", inicio: inicio, identificador: "BT-1", creado: creado, zona: Formato.zonaDelEvento("America/Tijuana")
         ).replacingOccurrences(of: "\r\n ", with: "")
-        XCTAssertTrue(tijuana.contains("DESCRIPTION:Empieza a las 5:00"), tijuana)
+        XCTAssertTrue(tijuana.contains("DESCRIPTION:Empieza a las 17:00"), tijuana)
         XCTAssertTrue(tijuana.contains("(hora de Tijuana)"), tijuana)
         XCTAssertTrue(tijuana.contains("DTSTART:20261213T010000Z"), tijuana)
     }
