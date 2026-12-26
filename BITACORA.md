@@ -3,6 +3,20 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 2026-12-26 00:20 UTC — claude-code (coordinación)
+
+- **Táctil intermitente de caja-sin-red: era un defecto del producto.** El antirrebote de «Cobrar» (`CobroV5.tsx`, 72f92ae3)
+  empezaba su referencia en 0 y `performance.now()` cuenta desde que carga la página: todo toque del panel de cobro en el
+  primer medio segundo se perdía (el primer «+» no hacía nada; 6 de 16 corridas). Arreglo en `2a454abf` (la referencia
+  empieza en -Infinity) con prueba táctil determinista (reloj de la página detenido). `f996ffcd`: `tactil.yml` acepta a mano
+  filtro, proyecto y repeticiones sin reintentos, y las corridas manuales no se cancelan entre sí (para medir intermitentes).
+- **Conocido en la app publicada:** Android 1.1.0 (16), en prueba interna, enseña el **precio base** en el 3D de la ficha en
+  vez del final con cargos (`Seleccion3D.kt`, `zonasDeVisor3D`). Corregido en `a6d336d1` (tienda); sale en la siguiente
+  versión de Android. iOS y web ya usaban el precio final.
+- **Decisiones del coordinador:** la caja no carga imágenes externas (arte propio en `/media` o dibujo nuestro); al guardar un
+  evento con imagen externa en el panel se copiará a `/media` (pendiente, después de la caja). El 409 tras cobrar en la
+  terminal queda como «Cobrado sin boleto: devuelve en la terminal» y se registrará en el servidor (parche 6, antes del 5).
+
 ## 25-12-2026, 18:20 (México) · claude-code (módulos por perfil) · Finanzas sin cifras de eventos; Android recorrido por perfil
 
 - **`a2c28d94`:** el Perfil de quien no ve Eventos (Finanzas) ya no enseña cifras de eventos, en Android y iPhone. El recorrido de Finanzas buscaba textos viejos; corregido.
