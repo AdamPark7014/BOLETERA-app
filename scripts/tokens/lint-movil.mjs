@@ -13,6 +13,8 @@
  *   swiftColor   Color(hex:), Color(red:), Color(white:), Color(.sRGB…), UIColor(red:…)   en ios/BlackTicket
  *   swiftHex     literales 0xRRGGBB / 0xAARRGGBB que NO van dentro de Color(hex:) (p. ej. tablas de PielHex)
  *
+ * También falla si iPhone nombra un ícono que no está en su catálogo (en pantalla sale un hueco).
+ *
  * Uso:
  *   node scripts/tokens/lint-movil.mjs             comprueba (sale con 1 si hay colores sueltos nuevos)
  *   node scripts/tokens/lint-movil.mjs --sellar    baja la línea base a lo que hay hoy (nunca la sube)
@@ -302,6 +304,15 @@ function principal() {
   const base = JSON.parse(readFileSync(RUTA_BASE, 'utf8'));
   const { subidas, bajadas } = comparar(medido, base);
 
+  const sinIcono = iconosFaltantes();
+  if (sinIcono.length) {
+    console.error(
+      '✗ lint móvil: iPhone nombra íconos que no existen (se ven como un hueco vacío):'
+    );
+    for (const f of sinIcono) console.error(`  ${f.archivo}:${f.linea}  ${f.recurso}`);
+    process.exit(1);
+  }
+
   if (args.includes('--sellar')) {
     if (subidas.length) {
       console.error(
@@ -334,6 +345,50 @@ function principal() {
     ? ` · bajó en ${bajadas.length} renglón(es): corre \`pnpm lint:movil -- --sellar\` para fijar el nuevo piso`
     : '';
   console.log(`✓ lint móvil: sin colores sueltos nuevos (${resumen})${nota}`);
+}
+
+/**
+ * Íconos de iPhone que el código nombra y el catálogo no trae: Swift no avisa y en pantalla queda un hueco. (En Android un
+ * `R.drawable` que no existe ya no compila.) Mismo nombre que arma `V4Glifo.recurso`.
+ */
+function iconosFaltantes() {
+  const raizIos = join(raizRepo, 'apps/mobile-native/ios');
+  const catalogo = join(raizIos, 'Resources/Assets.xcassets');
+  if (!existsSync(catalogo)) return [];
+  const hay = new Set(
+    readdirSync(catalogo, { recursive: true })
+      .map((r) => String(r).split(/[\\/]/).pop())
+      .filter((r) => r.endsWith('.imageset'))
+      .map((r) => r.slice(0, -'.imageset'.length))
+  );
+  const sufijos = { regular: '', relleno: '_fill', negrita: '_bold' };
+  const recurso = (glifo, peso) =>
+    `v4_${glifo.replaceAll('-', '_')}${glifo === 'magnifying-glass' ? '' : (sufijos[peso] ?? '')}`;
+  const faltan = [];
+  for (const r of readdirSync(join(raizIos, 'BlackTicket'), { recursive: true })) {
+    if (!String(r).endsWith('.swift')) continue;
+    const archivo = join(raizIos, 'BlackTicket', String(r));
+    readFileSync(archivo, 'utf8')
+      .split(/\r?\n/)
+      .forEach((texto, i) => {
+        if (texto.trimStart().startsWith('//')) return;
+        const nombres = [
+          ...[...texto.matchAll(/"(ph_[a-z0-9_]+)"/g)].map((m) => m[1]),
+          ...[...texto.matchAll(/V4Glifo\("([a-z0-9-]+)"(?:, \.(\w+))?/g)].map((m) =>
+            recurso(m[1], m[2] ?? 'regular')
+          ),
+          ...[...texto.matchAll(/glifo: "([a-z0-9-]+)"[^"]*?peso: \.(\w+)/g)].map((m) =>
+            recurso(m[1], m[2])
+          ),
+        ];
+        for (const n of nombres) {
+          if (!hay.has(n)) {
+            faltan.push({ archivo: relative(raizRepo, archivo), linea: i + 1, recurso: n });
+          }
+        }
+      });
+  }
+  return faltan;
 }
 
 function mostrarSubidas(subidas) {

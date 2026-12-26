@@ -175,7 +175,7 @@ struct V4AdminCrearElegir: View {
             V4Tarjeta(relleno: V4Espacio.s6, radio: V4Radio.xl) {
                 VStack(alignment: .leading, spacing: V4Espacio.s4) {
                     HStack(alignment: .top) {
-                        V4Glifo("list-bullets", .negrita, tam: 28)
+                        V4Glifo("list-bullets", .regular, tam: 28)
                             .foregroundStyle(c.tx)
                             .frame(width: 60, height: 60)
                             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(c.bg2))

@@ -223,12 +223,14 @@ struct V4CuentaDelEvento: View {
                             .foregroundStyle(Color.white.opacity(0.78))
                     }
                     .lineLimit(1)
-                    .frame(minWidth: 72)
+                    .frame(maxWidth: .infinity)
                     .padding(.vertical, V4Espacio.s2)
                     .background(forma.fill(Color.white.opacity(0.12)))
                     .overlay(forma.strokeBorder(Color.white.opacity(0.16), lineWidth: 1))
                 }
             }
+            // De lado a lado, como el diseño; en un panel ancho no se estira de más.
+            .frame(maxWidth: 420, alignment: .leading)
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(cuenta.frase)
