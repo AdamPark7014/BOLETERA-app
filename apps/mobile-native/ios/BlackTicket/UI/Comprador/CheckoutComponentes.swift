@@ -612,7 +612,7 @@ struct CheckoutReferencia: View {
                 CheckoutCampoCopiable(titulo: campo.titulo, valor: campo.valor)
             }
             if let total = modelo.orden?.totalAmount, !total.isEmpty {
-                Text("Monto a pagar: " + total)
+                Text("Monto a pagar: " + (Double(total).map { Formato.precio($0) } ?? total))
                     .font(Tipografia.cifra(14, .semibold))
                     .foregroundStyle(piel.acento)
                     .fixedSize(horizontal: false, vertical: true)

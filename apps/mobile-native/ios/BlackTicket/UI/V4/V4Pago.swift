@@ -1222,7 +1222,7 @@ struct V4PagoReferencia: View {
                     V4PagoCampoCopiable(titulo: campo.titulo, valor: campo.valor)
                 }
                 if let total = modelo.orden?.totalAmount, !total.isEmpty {
-                    Text("Monto a pagar: " + total)
+                    Text("Monto a pagar: " + (Double(total).map { Formato.precio($0) } ?? total))
                         .font(V4Rol.fuerte.font)
                         .foregroundStyle(c.tx)
                         .fixedSize(horizontal: false, vertical: true)
