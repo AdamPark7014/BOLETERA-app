@@ -3,6 +3,31 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 00:40 UTC — claude-code (coordinación): 429 en español, compilación que reintenta y condición del precio por forma de pago
+
+- **429 (f4234e20, f20e7a3e):** el API responde el límite de intentos como 429 con `code: TOO_MANY_REQUESTS` y «Demasiados
+  intentos. Espera un minuto y vuelve a intentarlo.». Antes Android e iOS mostraban crudo «ThrottlerException: Too Many
+  Requests» al entrar, registrarse o recuperar contraseña; la caja lo decía como «Credenciales inválidas» y la tienda, al
+  verificar el código, pedía otro (gastaba más intentos). Las apps ya publicadas muestran el texto nuevo sin versión nueva.
+- **Compilación (5aa8b0f3):** cada app Next se compila hasta 3 veces en la táctil y en `Dockerfile.web` (la descarga de
+  letras de Google tiró dos corridas); la táctil guarda `.next/cache` entre corridas.
+- **Parche 1 en main (62f02874), visto bueno de precios.** Hueco conocido, igual que antes: una caja conectada puede usar
+  la sincronización sin red para saltarse el ensayo y la regla de forma de pago. Por eso **PRICE_BY_METHOD_ENABLED no se
+  enciende** hasta cumplir, en la sincronización (parche 5):
+  1. el precio que tocaba sale de las partes reales del pago (tarjeta o mixto → tarjeta; todo efectivo → efectivo), no de
+     `paymentMethod`; se compara con lo cobrado sin rechazar;
+  2. lo cobrado se registra: si coincide con un precio publicado vigente para esa forma, pasa; si no, queda retenida para
+     gerente con PIN;
+  3. el servidor anota el último contacto de cada turno; si hablaba con el servidor a la hora declarada, la venta se
+     registra y se marca «hecha con conexión» (señal, no prueba);
+  4. en el corte, las ventas sin red salen aparte por cajero: cantidad, importe y marcas.
+  Después, sin bloquear: permiso firmado al abrir turno, con caducidad, precios y folios.
+- **Decisiones del panel (coordinador):** vender dentro del panel en `/vender` con las piezas de la caja y la sesión del
+  panel, con un solo criterio `taquilla.vender` (después de la caja nueva y el corte); en la ficha, Acceso filtrado al
+  evento y Ventas dentro de la ficha; `packages/ui/src/sistema/sistema.scss` es la única fuente de colores para web y apps.
+- **Pendiente:** Android «recuperar contraseña» ya lo arregló otro hilo (a2885829); letras del sistema nuevo locales en panel
+  y caja (en curso).
+
 ## 2026-12-26 00:20 UTC — claude-code (coordinación)
 
 - **Táctil intermitente de caja-sin-red: era un defecto del producto.** El antirrebote de «Cobrar» (`CobroV5.tsx`, 72f92ae3)
