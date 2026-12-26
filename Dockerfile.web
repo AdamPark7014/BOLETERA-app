@@ -27,9 +27,13 @@ ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL} \
     NEXT_PUBLIC_WEB_URL=${NEXT_PUBLIC_WEB_URL} \
     NEXT_TELEMETRY_DISABLED=1
 
-# Primero los paquetes del workspace cuyo main apunta a dist/ (no se versiona).
+# Primero los paquetes del workspace cuyo main apunta a dist/ (no se versiona). La app se compila hasta 3 veces: la
+# descarga de letras de Google falla a ratos y tiraba la imagen sin ser un error del código.
 RUN pnpm -r --filter "./packages/**" --if-present run build && \
-    pnpm --filter @boletera/${APP_NAME} run build
+    for intento in 1 2 3; do \
+      pnpm --filter @boletera/${APP_NAME} run build && exit 0; \
+      echo "Compilación de ${APP_NAME} falló (intento $intento); reintento"; sleep $((intento * 15)); \
+    done; exit 1
 
 ENV APP_NAME=${APP_NAME} \
     NODE_ENV=production \

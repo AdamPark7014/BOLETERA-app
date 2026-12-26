@@ -145,11 +145,34 @@ jobs:
           cat "$RUNNER_TEMP/tactil/registros/api.log"
           exit 1
 
+      # Caché de Next (incluye las letras de Google ya bajadas): sin ella cada corrida las descargaba y un tropiezo de red
+      # tiraba la compilación antes de probar nada.
+      - name: Caché de Next
+        uses: actions/cache@v4
+        with:
+          path: |
+            apps/web/.next/cache
+            apps/admin/.next/cache
+            apps/taquilla/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+            next-${{ runner.os }}-
+
       - name: Compilar tienda, panel y taquilla
         run: |
-          pnpm --filter @boletera/web run build
-          pnpm --filter @boletera/admin run build
-          pnpm --filter @boletera/taquilla run build
+          # Hasta 3 intentos por app: la descarga de letras de Google falla a ratos y no es un error del código.
+          compilar() {
+            for intento in 1 2 3; do
+              pnpm --filter "$1" run build && return 0
+              echo "::warning::$1 falló al compilar (intento $intento); reintento"
+              sleep $((intento * 15))
+            done
+            return 1
+          }
+          compilar @boletera/web
+          compilar @boletera/admin
+          compilar @boletera/taquilla
 
       - name: Arrancar tienda, panel y taquilla
         run: |
