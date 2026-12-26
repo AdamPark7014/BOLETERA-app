@@ -38,29 +38,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import java.util.Locale
 import mx.boletera.mobile.ui.comun.BarrasDeLaVentanaDeHoja
 
 /* Piezas que comparten «Guardados», «Mis compras» y «Datos y seguridad» (láminas 147 a 152). */
 
-/** «EN CURSO», «HISTORIAL», «TUS DATOS», «SEGURIDAD»: el rótulo espaciado de las láminas. El lector de pantalla lo oye en minúsculas. */
+/** «En curso», «Historial», «Tus datos», «Seguridad»: el mismo título de sección que lleva el resto de la app. */
 @Composable
 internal fun V4RotuloDeSeccion(texto: String, modifier: Modifier = Modifier) {
     Text(
-        texto.uppercase(Locale.forLanguageTag("es-MX")),
-        color = LocalV4.current.tx3,
-        style = V4Letra.MetaStrong.copy(letterSpacing = 0.09.em),
-        modifier = modifier.semantics {
-            heading()
-            contentDescription = texto
-        },
+        texto,
+        color = LocalV4.current.tx,
+        style = V4Letra.Section,
+        modifier = modifier.semantics { heading() },
     )
 }
 

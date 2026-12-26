@@ -408,8 +408,20 @@ private fun ControlesVisor3D(
 ) {
     val enAsiento = control.modo == ModoVisor3D.SEAT
     Box(modifier.padding(Esp.S + Esp.Mini)) {
-        Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(Esp.S)) {
-            if (alVerPlano != null) SegmentadoPlano3D(alVerPlano)
+        if (alVerPlano != null) Box(Modifier.align(Alignment.TopStart)) { SegmentadoPlano3D(alVerPlano) }
+        if (alSoltar != null) {
+            PildoraVidrio(
+                texto = "Listo",
+                icono = V4Gl.Check,
+                modifier = Modifier.align(Alignment.TopEnd),
+                alTocar = alSoltar,
+            )
+        }
+        // Las capas van abajo: arriba el visor escribe «Escenario» y los chips lo tapaban. El margen deja libre el botón de recentrar.
+        Column(
+            Modifier.align(Alignment.BottomStart).padding(end = 64.dp),
+            verticalArrangement = Arrangement.spacedBy(Esp.S),
+        ) {
             if (!enAsiento) {
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
@@ -423,19 +435,6 @@ private fun ControlesVisor3D(
                     }
                 }
             }
-        }
-        if (alSoltar != null) {
-            PildoraVidrio(
-                texto = "Listo",
-                icono = V4Gl.Check,
-                modifier = Modifier.align(Alignment.TopEnd),
-                alTocar = alSoltar,
-            )
-        }
-        Row(
-            Modifier.align(Alignment.BottomStart),
-            horizontalArrangement = Arrangement.spacedBy(Esp.S),
-        ) {
             if (enAsiento) {
                 PildoraVidrio("Vista general", V4Gl.MapTrifoldFill, alTocar = { control.verRecinto() })
             } else if (puedeVerDesdeAsiento) {

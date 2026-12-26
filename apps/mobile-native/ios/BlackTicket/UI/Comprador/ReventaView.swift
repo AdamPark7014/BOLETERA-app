@@ -326,12 +326,20 @@ struct ReventaView: View {
                 }
             }
             if lista.isEmpty {
-                EstadoVacioView(
-                    icono: "dollarsign.circle.fill",
-                    titulo: "Todavía no vendes boletos",
-                    detalle: "Cuando pongas un boleto en venta, lo verás aquí con su estado y su depósito.",
-                    color: BtAccion.marca
-                )
+                if usaV4 {
+                    V4EstadoPantalla(
+                        clave: "reventa", glifo: "tag", color: V4Modulos.esmeralda,
+                        titulo: "Aún no vendes boletos",
+                        detalle: "Para vender uno, ábrelo en Boletos y toca «Revender»."
+                    )
+                } else {
+                    EstadoVacioView(
+                        icono: "dollarsign.circle.fill",
+                        titulo: "Todavía no vendes boletos",
+                        detalle: "Cuando pongas un boleto en venta, lo verás aquí con su estado y su depósito.",
+                        color: BtAccion.marca
+                    )
+                }
             } else {
                 CompradorRejilla(elementos: lista, columnas: columnasDeLista, separacion: usaV4 ? V4Espacio.s3 : Esp.s + Esp.mini) { (venta: ReventaMiVenta) in
                     if usaV4 {

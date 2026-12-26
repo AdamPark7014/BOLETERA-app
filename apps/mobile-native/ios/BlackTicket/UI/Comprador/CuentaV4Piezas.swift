@@ -9,7 +9,6 @@ enum V4CuentaLetra {
     static let filaTitulo = Font.custom(V4Fuente.semibold, size: 17, relativeTo: .headline)
     static let filaDetalle = Font.custom(V4Fuente.regular, size: 14, relativeTo: .subheadline)
     static let insignia = Font.custom(V4Fuente.semibold, size: 13, relativeTo: .footnote)
-    static let seccion = Font.custom(V4Fuente.semibold, size: 13, relativeTo: .footnote)
     static let etiquetaDeCampo = Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline)
     static let renglon = Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline)
     static let importe = Font.custom(V4Fuente.semibold, size: 16, relativeTo: .body).monospacedDigit()
@@ -59,16 +58,15 @@ struct V4CuentaEncabezado: View {
     }
 }
 
-/// «EN CURSO», «TUS DATOS»: la etiqueta de un grupo.
+/// «En curso», «Tus datos»: el mismo título de sección que lleva el resto de la app.
 struct V4CuentaSeccion: View {
     @Environment(\.piel) private var piel
     let titulo: String
 
     var body: some View {
-        Text(titulo.uppercased())
-            .font(V4CuentaLetra.seccion)
-            .tracking(1.2)
-            .foregroundStyle(piel.v4.tx3)
+        Text(titulo)
+            .font(V4Rol.seccion.font)
+            .foregroundStyle(piel.v4.tx)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
     }

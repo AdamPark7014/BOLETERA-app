@@ -623,7 +623,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.pestanaVentas(
             V4Estado(
                 glifo = V4Gl.Tag,
                 titulo = "Aún no vendes boletos",
-                detalle = "Para vender uno, ábrelo en Boletos y toca «Vender». Aquí verás cada anuncio y su depósito.",
+                detalle = "Para vender uno, ábrelo en Boletos y toca «Revender».",
+                modulo = "reventa",
             )
         }
         else -> items(ventas, key = { "venta-${it.id}" }) { venta ->

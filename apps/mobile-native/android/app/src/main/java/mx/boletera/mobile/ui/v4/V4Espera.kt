@@ -128,7 +128,7 @@ private fun V4FallaDeEspera(falla: FallaEspera, onReintentar: () -> Unit, onVerC
     }
 }
 
-/** La tarjeta del evento: cartel, «LISTA DE ESPERA», título, cuándo y cuántos boletos a qué precio. */
+/** La tarjeta del evento: cartel, título, cuándo y cuántos boletos a qué precio. */
 @Composable
 private fun V4TarjetaDelAviso(claim: WaitlistClaim, apagada: Boolean) {
     val c = LocalV4.current
@@ -145,7 +145,6 @@ private fun V4TarjetaDelAviso(claim: WaitlistClaim, apagada: Boolean) {
                 tituloDeRespaldo = false,
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("LISTA DE ESPERA", color = c.goldText, style = V4Letra.LabelStrong.copy(fontSize = 12.sp, letterSpacing = 0.8.sp))
                 Text(titulo, color = c.tx, style = V4Letra.FigM, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 if (cuando.isNotEmpty()) Text(cuando, color = c.tx2, style = V4Letra.Body)
                 Text(V4EsperaLogica.lineaDeBoletos(boletos, claim.facePrice?.let { precio(it) }), color = c.tx2, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal))

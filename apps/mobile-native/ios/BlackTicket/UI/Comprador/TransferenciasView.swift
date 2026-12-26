@@ -168,14 +168,14 @@ struct TransferenciasView: View {
                 V4EstadoPantalla(
                     clave: "transferencias", glifo: "paper-plane-tilt", color: V4Modulos.azul,
                     titulo: "Aún no hay transferencias",
-                    detalle: "Para regalar un boleto, ábrelo y toca Transferir. Aquí verás lo que mandas y lo que recibes.",
+                    detalle: "Para regalar un boleto, ábrelo y toca «Transferir».",
                     accionTitulo: "Ver mis boletos", accion: alVerBoletos
                 )
             } else {
                 EstadoVacioView(
                     icono: "ph_paper_plane_tilt",
                     titulo: "Aún no hay transferencias",
-                    detalle: "Para regalar un boleto, ábrelo y toca Transferir. Aquí verás lo que mandas y lo que recibes.",
+                    detalle: "Para regalar un boleto, ábrelo y toca «Transferir».",
                     color: ColorModulo.azul,
                     accionTitulo: "Ver mis boletos",
                     accion: alVerBoletos

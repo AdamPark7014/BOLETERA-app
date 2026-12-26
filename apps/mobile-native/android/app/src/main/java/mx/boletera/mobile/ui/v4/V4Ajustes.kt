@@ -187,15 +187,10 @@ fun V4AjustesScreen(onVolver: () -> Unit) {
                             }
                         }
                     }
-                    Text(
-                        when (modoActual) {
-                            ModoApariencia.AUTOMATICO -> "Sigue el modo claro u oscuro de tu teléfono."
-                            ModoApariencia.CLARO -> "Fondo claro, como de día."
-                            ModoApariencia.OSCURO -> "Fondo oscuro, para el evento de noche."
-                        },
-                        color = c.tx2,
-                        style = V4Letra.Meta,
-                    )
+                    // «Clara» y «Oscura» se explican solas; «Automática» sí dice a quién sigue.
+                    if (modoActual == ModoApariencia.AUTOMATICO) {
+                        Text("Sigue el modo claro u oscuro de tu teléfono.", color = c.tx2, style = V4Letra.Meta)
+                    }
                 }
 
                 V4GrupoDeAjustes("Avisos") {

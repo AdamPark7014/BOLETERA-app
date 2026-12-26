@@ -198,7 +198,8 @@ fun V4TransferenciasScreen(
                                 V4Estado(
                                     glifo = V4Gl.PaperPlaneTiltFill,
                                     titulo = "Aún no hay transferencias",
-                                    detalle = "Para regalar un boleto, ábrelo y toca Transferir. Aquí verás lo que mandas y lo que recibes.",
+                                    detalle = "Para regalar un boleto, ábrelo y toca «Transferir».",
+                                    modulo = "transferencias",
                                     boton = "Ver mis boletos",
                                     onBoton = onVerBoletos,
                                 )

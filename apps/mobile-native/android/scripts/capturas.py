@@ -434,11 +434,14 @@ def comprador(p: Pantalla) -> None:
             p.omitir("inicio-para-ti", "no vi «Para ti» en Inicio", p.pantallazo())
         else:
             p.captura("inicio-para-ti", ["Para ti"], t=8, extra_espera=2)
-            p.bajar(0.35)
+            p.bajar(0.5)
             p.volcar()
-            if p.tocar_si_hay(re.compile(r"^Opciones de "), campo="desc"):
+            # Arriba de la barra flotante: un toque debajo cae en la pestaña, la hoja no abre y el «atrás» sacaba de la app.
+            if p.tocar_si_hay(re.compile(r"^Opciones de "), campo="desc", ymin=0.1, ymax=0.84):
                 p.captura("inicio-para-ti-porque", ["Lo ves porque"], t=8, extra_espera=1)
-                p.atras()
+                p.volcar()
+                if p.hay(["Lo ves porque"]):
+                    p.atras()
         p.bajar(0.5)
         p.captura("inicio-medio", ["Ver todo", "desde $", "Esta semana"], t=15)
         p.al_final()

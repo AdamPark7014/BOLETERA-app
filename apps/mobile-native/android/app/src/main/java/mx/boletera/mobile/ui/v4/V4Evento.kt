@@ -687,7 +687,7 @@ private fun V4EsperaUnida() {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             V4PastillaDeGlifo(V4Gl.CheckCircleFill, c.okBg, c.ok)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Te apuntamos a la lista de espera.", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
+                Text("Te apuntamos a la lista de espera", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
                 Text("Si se libera un boleto, te avisamos.", color = c.tx2, style = V4Letra.Body)
             }
         }

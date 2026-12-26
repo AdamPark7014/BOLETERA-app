@@ -504,6 +504,8 @@ fun V4Estado(
     tono: V4Tono = V4Tono.Neutro,
     /** Glifo del botón principal; «Reintentar» lleva la flecha circular (maqueta 46) sin que quien llama lo pida. */
     @DrawableRes iconoBoton: Int? = if (boton == "Reintentar") V4Gl.ArrowClockwise else null,
+    /** Clave del ícono 3D de la sección: un vacío lleva el mismo dibujo que su acceso en Perfil. Sin clave, el glifo en su círculo. */
+    modulo: String? = null,
 ) {
     val c = LocalV4.current
     val (fondo, tinte) = when (tono) {
@@ -518,8 +520,12 @@ fun V4Estado(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(64.dp).clip(CircleShape).background(fondo), contentAlignment = Alignment.Center) {
-            V4Icono(glifo, tinte, tam = 28.dp)
+        if (modulo != null) {
+            V4IconoModulo(modulo, tam = 88.dp)
+        } else {
+            Box(Modifier.size(64.dp).clip(CircleShape).background(fondo), contentAlignment = Alignment.Center) {
+                V4Icono(glifo, tinte, tam = 28.dp)
+            }
         }
         Text(titulo, color = c.tx, style = V4Letra.Section, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
         Text(detalle, color = c.tx2, style = V4Letra.Body, textAlign = TextAlign.Center)

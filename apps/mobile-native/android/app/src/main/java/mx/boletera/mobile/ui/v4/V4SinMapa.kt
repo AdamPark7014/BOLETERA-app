@@ -105,6 +105,7 @@ private fun V4FilaDeZona(titulo: String, z: ZonaVista, edadEvento: Int, elegida:
             .border(if (elegida) 2.dp else 1.dp, if (elegida) V4Oro.C500 else if (c.oscuro) c.line2 else c.line, forma)
             .selectable(selected = elegida, enabled = !agotada, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = voz },
+        contentAlignment = Alignment.CenterStart,
     ) {
         // La franja mide el 62 % de la tarjeta: se mide contra el tamaño que ya tiene la tarjeta (matchParentSize), no contra el espacio libre.
         Box(Modifier.matchParentSize()) {

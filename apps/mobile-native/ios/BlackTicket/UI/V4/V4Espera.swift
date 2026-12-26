@@ -48,7 +48,7 @@ struct V4EventoAgotado: View {
                             V4IconoDeAccion(clave: "agotado", glifo: "timer", color: V4Modulos.ambar, lado: 52)
                         }
                         VStack(alignment: .leading, spacing: V4Espacio.s1) {
-                            Text(enLista ? "Te apuntamos a la lista de espera." : "Agotado")
+                            Text(enLista ? "Te apuntamos a la lista de espera" : "Agotado")
                                 .font(V4Rol.seccion.font)
                                 .foregroundStyle(c.tx)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -121,7 +121,7 @@ struct V4InvitacionReventa: View {
 
 // MARK: Aviso «se liberó un lugar» (88 y 89)
 
-/// El encabezado del aviso: cartel, «LISTA DE ESPERA», el evento, cuándo y cuántos boletos con su precio original.
+/// El encabezado del aviso: cartel, el evento, cuándo y cuántos boletos con su precio original.
 @MainActor
 struct V4EsperaEncabezado: View {
     @Environment(\.piel) private var piel
@@ -145,10 +145,6 @@ struct V4EsperaEncabezado: View {
                 .clipShape(RoundedRectangle(cornerRadius: V4Radio.sm, style: .continuous))
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: V4Espacio.s1) {
-                    Text("LISTA DE ESPERA")
-                        .font(Font.custom(V4Fuente.semibold, size: 12, relativeTo: .caption))
-                        .tracking(0.6)
-                        .foregroundStyle(c.goldText)
                     Text(reclamo.tituloEvento)
                         .font(V4Rol.seccion.font)
                         .foregroundStyle(c.tx)
