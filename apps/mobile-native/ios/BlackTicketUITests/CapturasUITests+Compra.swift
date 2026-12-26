@@ -53,6 +53,20 @@ extension CapturasUITests {
             XCUIDevice.shared.orientation = orientacion
             pausa(2.5)
         }
+        /// Acostado, el gesto normal empieza sobre la barra de «Pagar» y no mueve la página: aquí va corto y por el centro.
+        func bajarAcostado(_ veces: Int) {
+            for _ in 0..<veces {
+                deslizarArriba(0.28)
+                pausa(0.7)
+            }
+        }
+        func elegirAcostado(_ texto: String) -> Bool {
+            for _ in 0..<8 {
+                if tocarTexto(texto, espera: 1.5) { return true }
+                bajarAcostado(1)
+            }
+            return false
+        }
         let meses = porId("checkout.resumen-pago")
         guard tocarTextoConDesplazamiento("6 meses"), espera({ meses.exists }) else {
             omitir("compra-giro: no se pudieron elegir 6 meses; no se comprobó el giro en Pago")
@@ -73,11 +87,11 @@ extension CapturasUITests {
             XCTFail("Con el teléfono acostado no se ve «Pagar» con el total")
         }
         capturar("compra-giro-2-acostado", nota: "acostado: \(elegido)")
-        desplazar(4)
+        bajarAcostado(12)
         capturar("compra-giro-3-acostado-abajo", nota: "acostado, al final: el total del desglose")
-        subirAlInicio(4)
+        for _ in 0..<12 { deslizarAbajo(0.28) }
 
-        if tocarTextoConDesplazamiento("Transferencia SPEI"), espera({ pagar.exists && pagar.label.contains("Generar referencia") }) {
+        if elegirAcostado("Transferencia SPEI"), espera({ pagar.exists && pagar.label.contains("Generar referencia") }) {
             capturar("compra-giro-4-acostado-spei")
             girar(.portrait)
             if !espera({ pagar.exists && pagar.label.contains("Generar referencia") }) {
@@ -118,15 +132,19 @@ extension CapturasUITests {
         }
 
         // 2. La primera zona con boletos (cada zona es un botón «Nombre, $… por boleto, …»).
-        let zona = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " por boleto")).firstMatch
-        guard zona.waitForExistence(timeout: 10), desplazarHasta(zona, maximo: 8), tocar(zona) else {
+        // En vertical se prefiere VIP: su precio alcanza los meses sin intereses que comprueba el giro en Pago.
+        let zonas = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", " por boleto"))
+        _ = zonas.firstMatch.waitForExistence(timeout: 10)
+        let vip = zonas.matching(NSPredicate(format: "label BEGINSWITH %@", "VIP")).firstMatch
+        let zona: XCUIElement = !horizontal && vip.exists ? vip : zonas.firstMatch
+        guard zona.exists, desplazarHasta(zona, maximo: 8), tocar(zona) else {
             omitir("compra: no se encontró ninguna zona con boletos para elegir")
             volcar("sin-zona-compra")
             return
         }
         pausa(1.5)
         // Ronda 1: la ficha con la zona elegida (cantidad y total en el pie).
-        capturar("compra-zona-elegida", nota: "zona general elegida: cantidad y total en el pie de la ficha")
+        capturar("compra-zona-elegida", nota: "zona elegida: cantidad y total en el pie de la ficha")
         // Maqueta 85: el desglose desplegado sobre «Comprar». Solo se abre y se cierra: no cobra ni aparta nada.
         let verDesglose = porId("ficha.ver-desglose")
         if verDesglose.waitForExistence(timeout: 4), tocar(verDesglose) {
