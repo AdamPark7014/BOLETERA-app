@@ -315,8 +315,11 @@ struct V4AdminHoyView: View {
     }
 
     private func listaDeDecisiones(_ p: AdminPendientesDeDecidir) -> some View {
+        // Los avisos de lugares agotados son de quien lleva los eventos: a Finanzas no le piden una decisión que no puede tomar.
+        let avisos: [AdminAlerta] = salidas.verEventos != nil
+            ? alertas : alertas.filter { (a: AdminAlerta) -> Bool in a.dominio == "fraud" }
         let lista: AdminListaDeDecisiones = AdminDecisiones.armar(
-            p, contracargos: vivo.hoy.valor?.pendientes.disputas ?? 0, alertas: alertas)
+            p, contracargos: vivo.hoy.valor?.pendientes.disputas ?? 0, alertas: avisos)
         let caben: Bool = lista.filas.count <= Self.aLaVista
         let resto: [AdminDecision] = Array(lista.filas.dropFirst().prefix(todas ? Int.max : Self.aLaVista - 1))
         let ahora: Date = Date()

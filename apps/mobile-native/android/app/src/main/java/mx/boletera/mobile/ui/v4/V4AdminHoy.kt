@@ -184,10 +184,12 @@ private fun HoyContenido(
             // Quien opera un recinto (ve eventos, no ventas de personas) abre con la función que sigue.
             val funcionArriba = salidas.onVerEventos != null && salidas.onAbrirOrden == null
 
+            // Los avisos de lugares agotados son de quien lleva los eventos: a Finanzas no le piden una decisión que no puede tomar.
+            val avisos = if (salidas.onVerEventos != null) alertas else alertas.filter { it.dominio == "fraud" }
             val decidir: @Composable () -> Unit = {
                 if (decisiones != null) {
                     val contracargos = (tablero.estado as? EstadoCarga.Listo)?.dato?.pendientes?.disputas ?: 0
-                    DecisionesDeHoy(decisiones, contracargos, alertas, ahora, salidas) { scope.launch { decisiones.cargar(conIndicador = true) } }
+                    DecisionesDeHoy(decisiones, contracargos, avisos, ahora, salidas) { scope.launch { decisiones.cargar(conIndicador = true) } }
                 }
             }
             val devolver: @Composable () -> Unit = {
@@ -576,7 +578,7 @@ private fun PorPagar(carga: Carga<List<PagoDeLiquidacion>>, onVer: () -> Unit, o
         is EstadoCarga.Listo -> {
             val pagos = e.dato.sortedByDescending { it.neto }
             val tonos = listOf(V4Oro.C300, V4Oro.C400, V4Oro.C500, V4Oro.C600)
-            V4Tarjeta(radio = V4Dim.RXl, onClick = onVer, etiquetaDeToque = "Ver las cuentas", relleno = PaddingValues(20.dp)) {
+            V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onVer, etiquetaDeToque = "Ver las cuentas", relleno = PaddingValues(20.dp)) {
                 Text("Por pagar a promotores, últimos 30 días", color = c.tx2, style = V4Letra.Label)
                 Spacer(Modifier.height(4.dp))
                 TextoQueSeEncoge(v4Pesos(pagos.sumOf { it.neto }), V4Letra.FigXl.copy(fontSize = 44.sp), c.tx)

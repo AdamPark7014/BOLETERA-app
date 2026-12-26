@@ -634,7 +634,7 @@ private fun AdminRaiz(
                                     )
                                 } else {
                                     Column(Modifier.fillMaxSize()) {
-                                        V4BarraAdmin("Tu cuenta", onAtras = { verCuenta = false })
+                                        V4BarraAdmin("Tu cuenta", onAtras = { verCuenta = false }, compacto = true)
                                         Box(Modifier.weight(1f)) {
                                             PerfilEquipoScreen(
                                                 nombre = session.userName(),

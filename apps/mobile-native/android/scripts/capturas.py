@@ -26,7 +26,8 @@ from capturas_lib import PAQUETE, Paso, Pantalla, TelefonoMuerto, adb, ahora, lo
 CLAVE = os.environ.get("BT_CLAVE", "")
 DOMINIO = os.environ.get("CI_SEED_DOMINIO", "ci.example.com")
 API = "http://127.0.0.1:4001/api/v1"
-BARRA = {"ymin": 0.85}
+# 0.90: «boletos» y «ventas» de la tarjeta de Hoy asoman justo encima de la barra (0.88).
+BARRA = {"ymin": 0.90}
 
 CUENTAS = {
     "comprador": "comprador",
@@ -1365,9 +1366,9 @@ def admin(p: Pantalla) -> None:
 
     with Paso(p, "ordenes", rec):
         volver_al_inicio(p, "admin")
-        pestana(p, "Ventas", ["Últimas ventas", "Folio, nombre o correo", "Todavía no hay ventas"], t=30)
+        pestana(p, "Ventas", ["Últimas ventas", "ORD-", "No hay ventas así", "Todavía no hay ventas"], t=30)
         time.sleep(1.5)
-        p.captura("ordenes-lista", ["Últimas ventas", "Folio, nombre o correo", "Todavía no hay ventas"], t=15)
+        p.captura("ordenes-lista", ["Últimas ventas", "ORD-", "No hay ventas así", "Todavía no hay ventas"], t=15)
         p.bajar(0.5)
         p.captura("ordenes-lista-abajo", ["Ver más ventas", "Últimas ventas", "ORD"], t=10)
         p.al_inicio()
@@ -1615,7 +1616,7 @@ def reportes_y_perfil(p: Pantalla, rec, en_barra: bool) -> None:
         time.sleep(1.5)
         p.captura("reportes", ["Por canal", "Ventas netas", "Ocupación por evento"], t=20)
         p.al_final()
-        p.captura("reportes-abajo", ["Ocupación por evento", "Por canal", "Ventas netas"], t=10)
+        p.captura("reportes-abajo", ["Embudo de venta", "Exportar CSV", "Ocupación por evento"], t=10)
         p.al_inicio()
     with Paso(p, "mas", rec):
         rec()
@@ -1690,8 +1691,8 @@ def finanzas(p: Pantalla) -> None:
     p.captura("hoy", HOME["finanzas"], t=40, extra_espera=2)
     modulos_exactos(p, ["Hoy", "Ventas", "Reportes", "Más"], ["Eventos", "Vender", "Boletos", "Mis boletos"])
     with Paso(p, "ordenes", rec):
-        pestana(p, "Ventas", ["Últimas ventas", "Folio, nombre o correo"], t=30)
-        p.captura("ordenes-lista", ["Últimas ventas", "Folio, nombre o correo"], t=20, extra_espera=1.5)
+        pestana(p, "Ventas", ["Últimas ventas", "ORD-", "No hay ventas así"], t=30)
+        p.captura("ordenes-lista", ["Últimas ventas", "ORD-", "No hay ventas así"], t=20, extra_espera=1.5)
         if p.tocar_si_hay("Reembolsos", ymax=0.4):
             p.captura("reembolsos", ["Reembolsos", "Por hacer", "No hay"], t=20, extra_espera=1.5)
     reportes_y_perfil(p, rec, en_barra=True)

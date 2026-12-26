@@ -211,15 +211,20 @@ fun PerfilEquipoScreen(
                     }
                 }
             }
+            // Administración ya lleva el diseño nuevo: el mismo círculo que en «Más».
+            val avatar: @Composable () -> Unit = {
+                if (perfilActual == Perfil.ADMIN) mx.boletera.mobile.ui.v4.V4CirculoDeCuenta(inicialesDe(nombre, correo))
+                else AvatarBT(inicialesDe(nombre, correo), colorAvatar)
+            }
             if (apilado) {
                 Column(Modifier.fillMaxWidth()) {
-                    AvatarBT(inicialesDe(nombre, correo), colorAvatar)
+                    avatar()
                     Spacer(Modifier.height(Esp.S))
                     datos()
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AvatarBT(inicialesDe(nombre, correo), colorAvatar)
+                    avatar()
                     Spacer(Modifier.width(Esp.M))
                     Column(Modifier.weight(1f), content = datos)
                 }

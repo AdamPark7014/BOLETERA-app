@@ -63,12 +63,7 @@ internal fun MasV4(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier.size(62.dp).background(V4Negro, CircleShape).border(1.5.dp, V4Oro.C500, CircleShape).clearAndSetSemantics {},
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(inicialesDe(nombre, correo), color = V4Oro.C300, style = V4Letra.FigM.copy(fontSize = 21.sp), maxLines = 1)
-                }
+                V4CirculoDeCuenta(inicialesDe(nombre, correo))
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -99,5 +94,18 @@ internal fun MasV4(
                 V4Fila(titulo = "Comprar boletos", onClick = onComprar, conLinea = true, fin = { flecha() })
             }
         }
+    }
+}
+
+/** Las iniciales de la cuenta, en negro con filo dorado: igual en Más y en «Tu cuenta». */
+@Composable
+internal fun V4CirculoDeCuenta(iniciales: String) {
+    // Las iniciales no crecen con la letra del teléfono: el círculo mide lo mismo.
+    val letra = (21f / LocalDensity.current.fontScale).sp
+    Box(
+        Modifier.size(62.dp).background(V4Negro, CircleShape).border(1.5.dp, V4Oro.C500, CircleShape).clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(iniciales, color = V4Oro.C300, style = V4Letra.FigM.copy(fontSize = letra), maxLines = 1)
     }
 }

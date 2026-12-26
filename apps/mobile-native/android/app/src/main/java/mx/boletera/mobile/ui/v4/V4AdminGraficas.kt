@@ -248,13 +248,15 @@ internal fun V4EmbudoDeVenta(
     val c = LocalV4.current
     val t = LocalV4Tinte.current
     val tonos = listOf(t.zAlta, t.zBaja, t.zLuneta)
+    // Con más órdenes que visitas contadas (ventas de taquilla, visitas sin medir) la base es la etapa más grande.
+    val base = maxOf(visitas, etapas.maxOfOrNull { it.second } ?: 0)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column {
             Text("Visitas a la ficha", color = c.tx2, style = V4Letra.Label)
             Text(FormatoEquipo.entero(visitas), color = c.tx, style = V4Letra.FigL)
         }
         etapas.forEachIndexed { i, (nombre, valor, nota) ->
-            val ancho = v4AnchoDeEmbudo(valor, visitas)
+            val ancho = v4AnchoDeEmbudo(valor, base)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(nombre, color = c.tx, style = V4Letra.LabelStrong, modifier = Modifier.weight(1f), maxLines = 2)
