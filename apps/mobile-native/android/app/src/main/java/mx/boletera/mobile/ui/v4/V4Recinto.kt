@@ -247,7 +247,7 @@ private fun RecintoVertical(
             }
         }
         // Volver y compartir se quedan a la vista; al subir la foto, sobre el fondo de la pantalla y con el nombre.
-        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().background(if (sobreFoto) Color.Transparent else c.bg).statusBarsPadding()) {
+        Column(Modifier.fillMaxWidth().background(if (sobreFoto) Color.Transparent else c.bg).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = V4Dim.Pad, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 V4BotonIcono(V4Gl.CaretLeft, "Volver", onVolver, sobreArte = sobreFoto)
                 Text(
