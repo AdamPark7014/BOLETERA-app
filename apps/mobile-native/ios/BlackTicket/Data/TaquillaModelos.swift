@@ -33,7 +33,7 @@ private struct TaquillaElementoIgnorado: Decodable {
     init(from decoder: Decoder) throws {}
 }
 
-private func taquillaFalta(_ decoder: Decoder, _ campo: String) -> DecodingError {
+func taquillaFalta(_ decoder: Decoder, _ campo: String) -> DecodingError {
     return DecodingError.dataCorrupted(
         DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "Falta \(campo)")
     )
@@ -214,11 +214,17 @@ struct TaquillaCotizacion: Equatable {
     let impuestos: Double
     let total: Double
     let descuento: Double
+    /// `methodTotals` y `methodSavings` del servidor, tal cual; vacíos cuando todas las formas cuestan igual.
+    var porForma: [String: Double] = [:]
+    var ahorros: [String: Double] = [:]
+    /// Del ensayo de un mixto: lo que queda en efectivo (`cashDue`) y si las dos partes suman el total (`partsMatch`).
+    var cashDue: Double? = nil
+    var partesCuadran: Bool = true
 }
 
 extension TaquillaCotizacion: Decodable {
     private enum Llaves: String, CodingKey {
-        case subtotal, fees, taxes, total, discount
+        case subtotal, fees, taxes, total, discount, methodTotals, methodSavings, cashDue, partsMatch
     }
 
     init(from decoder: Decoder) throws {
@@ -229,6 +235,18 @@ extension TaquillaCotizacion: Decodable {
         self.cargos = c.numero(.fees) ?? 0
         self.impuestos = c.numero(.taxes) ?? 0
         self.descuento = c.numero(.discount) ?? 0
+        func porFormaDe(_ campo: Llaves) -> [String: Double] {
+            var montos: [String: Double] = [:]
+            guard let formas = try? c.nestedContainer(keyedBy: ClaveDinamica.self, forKey: campo) else { return montos }
+            for llave in formas.allKeys {
+                if let monto = formas.numero(llave) { montos[llave.stringValue.uppercased()] = monto }
+            }
+            return montos
+        }
+        self.porForma = porFormaDe(.methodTotals)
+        self.ahorros = porFormaDe(.methodSavings)
+        self.cashDue = c.numero(.cashDue)
+        self.partesCuadran = c.booleano(.partsMatch) ?? true
     }
 }
 
@@ -293,11 +311,13 @@ struct TaquillaCobro: Equatable {
     /// `{WEB_URL}/orders/{publicId}?t=…`: la compra del cliente, lista para mandarla por WhatsApp o correo. `nil` si el cobro fue
     /// una repetición (el texto del token solo existe al crear la orden): se pide uno nuevo con `taquilla/orders/:id/share-link`.
     var shareUrl: String? = nil
+    /// `status` de la orden («COMPLETED»…), si el servidor lo manda.
+    var estado: String? = nil
 }
 
 extension TaquillaCobro: Decodable {
     private enum Llaves: String, CodingKey {
-        case orderId, publicId, total, quantity, paymentMethod, cashReceived, changeGiven, isComp, cashDue, shareUrl
+        case orderId, publicId, total, quantity, paymentMethod, cashReceived, changeGiven, isComp, cashDue, shareUrl, status
     }
 
     init(from decoder: Decoder) throws {
@@ -314,6 +334,7 @@ extension TaquillaCobro: Decodable {
         self.cashDue = c.numero(.cashDue)
         let enlace: String? = c.texto(.shareUrl)
         self.shareUrl = (enlace?.isEmpty ?? true) ? nil : enlace
+        self.estado = c.texto(.status)
     }
 }
 
@@ -452,12 +473,22 @@ struct TaquillaResumen: Equatable {
     let umbralPin: Double
     let inicio: String?
     let recientes: [TaquillaVentaReciente]
+    /// Efectivo ya cobrado de ventas que no tienen boletos (lo dice el API).
+    var efectivoSinBoleto: Double = 0
+    /// Lo que salió del cajón en este turno: ya está restado de «debe haber».
+    var devueltoEnCaja: Double = 0
+    /// Lo que un gerente todavía no registra, en pesos, y de cuántas ventas.
+    var devolucionesPorRegistrar: Double = 0
+    var devolucionesPorRegistrarCuantas: Int = 0
+    /// Cuántas se devolvieron con un toque, sin PIN.
+    var devolucionesSinPin: Int = 0
 }
 
 extension TaquillaResumen: Decodable {
     private enum Llaves: String, CodingKey {
         case totalTransactions, totalRevenue, cashSales, cardSales, compCount, openingCash
-        case dropsTotal, expectedCash, cashVariancePinThreshold, startTime, recentSales
+        case dropsTotal, expectedCash, cashVariancePinThreshold, startTime, recentSales, efectivoSinBoleto
+        case devueltoEnCaja, devolucionesPorRegistrar, devolucionesPorRegistrarCuantas, devolucionesSinPin
     }
 
     init(from decoder: Decoder) throws {
@@ -473,6 +504,11 @@ extension TaquillaResumen: Decodable {
         self.umbralPin = c.numero(.cashVariancePinThreshold) ?? 50
         self.inicio = c.texto(.startTime)
         self.recientes = c.lista(.recentSales, de: TaquillaVentaReciente.self)
+        self.efectivoSinBoleto = c.numero(.efectivoSinBoleto) ?? 0
+        self.devueltoEnCaja = c.numero(.devueltoEnCaja) ?? 0
+        self.devolucionesPorRegistrar = c.numero(.devolucionesPorRegistrar) ?? 0
+        self.devolucionesPorRegistrarCuantas = c.entero(.devolucionesPorRegistrarCuantas) ?? 0
+        self.devolucionesSinPin = c.entero(.devolucionesSinPin) ?? 0
     }
 }
 

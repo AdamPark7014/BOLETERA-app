@@ -31,7 +31,18 @@ enum TaquillaTextos {
         return "Registrar " + Formato.moneda(tarjeta) + " aprobado en tarjeta"
     }
 
-    /// El aviso de la hoja de cobro con tarjeta.
+    /// El primer botón con tarjeta o mixto: se revisa el total y entonces se cobra en la terminal.
+    static func cobrarEnTerminal(monto: Double) -> String {
+        return "Cobrar " + Formato.moneda(monto) + " en la terminal"
+    }
+
+    /// El aviso de la hoja antes de abrir la terminal.
+    static func avisoAntesDeLaTerminal(monto: Double) -> String {
+        return "Toca «" + cobrarEnTerminal(monto: monto)
+            + "»: se revisa el total otra vez y entonces cobras en la terminal del banco. Aquí solo se registra la venta."
+    }
+
+    /// El aviso de la hoja de cobro con tarjeta, con la terminal ya abierta.
     static func avisoTarjeta(total: Double) -> String {
         return "Cobra " + Formato.moneda(total) + " en la terminal del banco. Cuando el pago salga bien, toca «"
             + cobroTarjeta(total: total) + "». Aquí solo se registra la venta."
@@ -42,7 +53,7 @@ enum TaquillaTextos {
         return "¿La terminal aprobó " + Formato.moneda(monto) + "?"
     }
 
-    static let detalleMontoTarjeta = "Compara con el monto que muestra la terminal. Si no es el mismo, no registres la venta."
+    static let detalleMontoTarjeta = "Cobra este monto en la terminal y contesta que sí cuando diga «Aprobada». Si la terminal muestra otro monto, no registres la venta."
 
     static func confirmarMontoTarjeta(monto: Double) -> String {
         return "Sí, aprobó " + Formato.moneda(monto)

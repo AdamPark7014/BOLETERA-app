@@ -31,6 +31,8 @@ struct TaquillaContenedorView: View {
     @State private var entregar = TaquillaEntregarModelo()
     @State private var corte = TaquillaCorteModelo()
     @State private var listo = false
+    /// La venta que quedó con la terminal de por medio al cerrar la app: se vuelve a abrir su pantalla.
+    @State private var recuperando = false
     @State private var eligiendoTema = false
     /// «Ajustes de la caja» del Perfil (solo quien gerencia).
     @State private var ajustesAbiertos = false
@@ -104,14 +106,22 @@ struct TaquillaContenedorView: View {
         // Abrir caja y retomar un turno son pasos de trabajo, no avisos: van a pantalla completa (sin el fondo gris de una hoja).
         .fullScreenCover(isPresented: abrirCajaPedida, onDismiss: { avisarTurnoRetomado() }) { hojaAbrirCaja }
         .fullScreenCover(item: retomadoPedido) { retomado in hojaRetomado(retomado) }
-        // «Devuelve $X al cliente»: pantalla completa que no se cierra sola ni con el dedo; solo con «Ya lo devolví». Espera a que
-        // se cierre la hoja de cobro y a las hojas de abrir caja. Si se cierra la app, vuelve a salir (se guarda en el teléfono).
+        // «Devuelve $X al cliente»: pantalla completa que no se cierra sola ni con el dedo; solo al anotar la devolución. Espera a
+        // que se cierre la hoja de cobro y a las hojas de abrir caja. Si se cierra la app, vuelve a salir (se guarda).
         .fullScreenCover(item: devolucionPedida) { (devolucion: TaquillaDevolucion) in
-            V4TaquillaDevolver(devolucion: devolucion) {
-                caja.resolverDevolucion(id: devolucion.id)
-            }
-            .taquillaHoja(piel)
-            .interactiveDismissDisabled(true)
+            pantallaDevolver(devolucion)
+        }
+        // Una venta con la terminal de por medio vuelve a salir al reabrir: «¿Se aprobó el cobro?», con la misma venta.
+        .fullScreenCover(isPresented: $recuperando, onDismiss: { vender.alCerrarCobro() }) {
+            TaquillaCobroHoja(modelo: vender, entregar: puedeEntregar ? entregar : nil, recuperacion: true)
+                .taquillaHoja(piel)
+        }
+        .onChange(of: debeRecuperar) { _, debe in
+            if debe { recuperando = true }
+        }
+        // Las anotadas se registran solas al volver la señal (y cada tanto mientras la caja esté abierta).
+        .task(id: claveDeCobros) {
+            if listo { await vender.reanudarCobros() }
         }
         // «Cerrar ese turno y abrir uno nuevo»: se pasa a Corte, que abre el cierre.
         .onChange(of: caja.cierreRetomadoPendiente) { _, pendiente in
@@ -119,12 +129,53 @@ struct TaquillaContenedorView: View {
         }
     }
 
+    private func pantallaDevolver(_ devolucion: TaquillaDevolucion) -> some View {
+        return V4TaquillaDevolver(
+            devolucion: devolucion,
+            pidePin: { (referencia: String, delCajon: Bool?) -> Bool in
+                caja.pidePinAlDevolver(devolucion, referencia: referencia, delCajon: delCajon)
+            },
+            preguntaComo: caja.preguntaComoSeDevuelve(devolucion),
+            unToque: caja.esDeUnToque(devolucion),
+            yaLoDevolvi: {
+                (referencia: String, referenciaTerminal: String, motivo: String, pin: String, delCajon: Bool?,
+                 monto: Double?, reparto: (efectivo: Double, tarjeta: Double)?) async -> String? in
+                return await caja.devolver(
+                    id: devolucion.id, referencia: referencia, referenciaTerminal: referenciaTerminal, motivo: motivo,
+                    pin: pin, delCajon: delCajon, montoTecleado: monto, reparto: reparto
+                )
+            },
+            paraElGerente: { caja.dejarAlGerente(id: devolucion.id) },
+            avisoSinSenal: { (referencia: String, delCajon: Bool?) -> String? in
+                caja.avisoSinSenalAlDevolver(devolucion, referencia: referencia, delCajon: delCajon)
+            }
+        )
+        .id(devolucion.id)
+        .taquillaHoja(piel)
+        .interactiveDismissDisabled(true)
+        // Se lee la venta al enseñarla: lo ya devuelto en el panel no se vuelve a pedir.
+        .task(id: devolucion.id) { await caja.revisarDevolucion(id: devolucion.id) }
+    }
+
     private var compacto: Bool { return claseVertical == .compact }
+
+    private var debeRecuperar: Bool {
+        return listo && (caja.cobroEnTerminal != nil || vender.hayExitoPorEnsenar) && !caja.hojaDeCobroAbierta
+            && caja.devolucionActual == nil
+            && !caja.pedirApertura && caja.retomado == nil && !ajustesAbiertos
+    }
+
+    private var claveDeCobros: String {
+        let turno: String = caja.turno?.sessionId ?? ""
+        return claveSesion + "|" + turno + "|" + (caja.sinSenal ? "0" : "1") + (listo ? "1" : "0")
+    }
 
     private var devolucionPedida: Binding<TaquillaDevolucion?> {
         return Binding<TaquillaDevolucion?>(
             get: {
-                if caja.hojaDeCobroAbierta || caja.pedirApertura || caja.retomado != nil || ajustesAbiertos { return nil }
+                if caja.hojaDeCobroAbierta || recuperando || caja.pedirApertura || caja.retomado != nil || ajustesAbiertos {
+                    return nil
+                }
                 return caja.devolucionActual
             },
             set: { _ in }
@@ -142,7 +193,7 @@ struct TaquillaContenedorView: View {
             case "entregar" where puedeEntregar:
                 TaquillaEntregarView(caja: caja, modelo: entregar, tituloFuncion: vender.funcion?.titulo)
             case "corte":
-                TaquillaCorteView(caja: caja, modelo: corte)
+                TaquillaCorteView(caja: caja, modelo: corte, reintentar: { await vender.revisarPendientes() })
             case "perfil":
                 perfil
             default:
@@ -240,11 +291,13 @@ struct TaquillaContenedorView: View {
     }
 
     private func configurar() {
-        caja.configurar(usuario: sesion.usuario, api: sesion.api)
+        let deLaApp: SessionStore = sesion
+        caja.configurar(usuario: sesion.usuario, api: sesion.api) { [weak deLaApp] in deLaApp?.usuario?.id }
         vender.configurar(caja: caja)
         entregar.configurar(caja: caja)
         corte.configurar(caja: caja)
         listo = true
+        if debeRecuperar { recuperando = true }
     }
 
     // MARK: Abrir caja

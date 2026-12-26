@@ -44,6 +44,12 @@ final class TaquillaRonda4Tests: XCTestCase {
         XCTAssertTrue(aviso.contains(TaquillaTextos.cobroTarjeta(total: 630)))
     }
 
+    func testAntesDeLaTerminalElBotonDiceCuantoSeCobraAhi() {
+        XCTAssertEqual(TaquillaTextos.cobrarEnTerminal(monto: 330), "Cobrar $330.00 en la terminal")
+        let aviso: String = TaquillaTextos.avisoAntesDeLaTerminal(monto: 630)
+        XCTAssertTrue(aviso.contains(TaquillaTextos.cobrarEnTerminal(monto: 630)))
+    }
+
     func testLaConfirmacionDelMontoPreguntaPorLaTerminal() {
         XCTAssertEqual(TaquillaTextos.preguntaMontoTarjeta(monto: 630), "¿La terminal aprobó $630.00?")
         XCTAssertEqual(TaquillaTextos.confirmarMontoTarjeta(monto: 630), "Sí, aprobó $630.00")

@@ -428,7 +428,7 @@ private val METODOS = listOf(
 )
 
 /** La clave del módulo v4 (con su ícono) de cada método. */
-private fun claveDeModulo(m: MetodoPago): String = when (m) {
+internal fun claveDeModulo(m: MetodoPago): String = when (m) {
     MetodoPago.EFECTIVO -> "efectivo"
     MetodoPago.TARJETA -> "tarjeta"
     MetodoPago.MIXTO -> "mixto"

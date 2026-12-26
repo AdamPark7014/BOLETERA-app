@@ -41,9 +41,13 @@ final class TaquillaCaja {
     /// Devoluciones por hacer (409 `SETTLEMENT_REFUND_REQUIRED`, o una venta cancelada con la terminal ya cobrada): la pantalla
     /// «Devuelve $X al cliente» sale hasta que el cajero toca «Ya lo devolví». Se guardan en el teléfono: cerrar la app no las pierde.
     private(set) var devoluciones: [TaquillaDevolucion] = []
-    @ObservationIgnored private let almacenDevoluciones = TaquillaDevolucionesAlmacen()
     /// La hoja de cobro está en pantalla: la pantalla de devolver espera a que se cierre (no se presentan dos a la vez).
     var hojaDeCobroAbierta = false
+
+    /// Cobros de tarjeta o mixto sin terminar (25-12-2026): el abierto ocupa la caja; las anotadas esperan señal. Se guardan en
+    /// el teléfono.
+    private(set) var cobroEnTerminal: CobroEnTerminal?
+    private(set) var cobrosAnotados: [CobroEnTerminal] = []
 
     /// T5: las ventas en efectivo que se hicieron sin señal y esperan para llegar al servidor.
     private(set) var cola = TaquillaCola()
@@ -90,9 +94,42 @@ final class TaquillaCaja {
 
     // MARK: Configuración
 
+    /// Quién está dentro de la app ahora mismo (lo da la raíz; sin eso, la cuenta configurada).
+    @ObservationIgnored private var cuentaActual: (@MainActor () -> String?)? = nil
+
+    /// ¿Sigue dentro la cuenta de esta caja? Lo que quedó a medias de otra no se manda con la sesión nueva.
+    var sesionPropia: Bool {
+        guard let cuentaActual else { return true }
+        return cuentaActual() == usuarioId
+    }
+
+    /// `marca`: la `generacion` con la que empezó la tarea.
+    func sesionVigente(_ marca: Int) -> Bool {
+        return marca == generacion && sesionPropia
+    }
+
+    private struct CajaDeOtraSesion: Error {}
+
+    /// La cuenta (y su turno) con la que se mandó algo: lo que conteste el API se guarda en SU lista, no en la de quien entre después.
+    struct Dueno {
+        let usuarioId: String
+        let organizacionId: String?
+        let sessionId: String?
+    }
+
+    private var duenoActual: Dueno? {
+        return usuarioId.map { Dueno(usuarioId: $0, organizacionId: organizacionId, sessionId: turno?.sessionId) }
+    }
+
+    /// ¿Esa lista es la que está en pantalla? `nil` = la de ahora.
+    private func esLaDeDentro(_ d: Dueno?) -> Bool {
+        return d == nil || (d?.usuarioId == usuarioId && d?.organizacionId == organizacionId)
+    }
+
     /// Se llama al entrar y cada vez que cambia la cuenta. Si no hay turno guardado, ofrece abrir la caja una vez.
-    func configurar(usuario: Usuario?, api: ApiClient) {
+    func configurar(usuario: Usuario?, api: ApiClient, cuentaActual: (@MainActor () -> String?)? = nil) {
         servicio = TaquillaServicio(api: api)
+        if let cuentaActual { self.cuentaActual = cuentaActual }
         let nuevoUsuario: String? = usuario?.id
         let nuevaOrganizacion: String? = usuario?.organizacionIdSeguro
         nombreCajero = usuario?.nombreOCorreo ?? ""
@@ -107,13 +144,21 @@ final class TaquillaCaja {
             if let uid = nuevoUsuario {
                 turno = almacen.turno(usuarioId: uid)
                 incidentes = almacenIncidentes.lista(usuarioId: uid)
-                devoluciones = almacenDevoluciones.lista(usuarioId: uid)
+                devoluciones = almacen.devoluciones.lista(usuarioId: uid, organizacionId: nuevaOrganizacion)
                 cola = almacenCola.leer(usuarioId: uid)
+                refrescarCobros()
             } else {
                 incidentes = []
                 devoluciones = []
                 cola = TaquillaCola()
+                cobroEnTerminal = nil
+                cobrosAnotados = []
             }
+            ventasDelServidor = []
+            pinExigido = []
+            delCajonExigido = []
+            sinRuta = []
+            avisoDeDevolucion = nil
             generacion += 1
             ofrecida = false
         }
@@ -147,25 +192,876 @@ final class TaquillaCaja {
     // MARK: Devolver al cliente (409 «por devolver»)
 
     /// La que sigue por hacer: la más vieja primero.
-    var devolucionActual: TaquillaDevolucion? { return devoluciones.first }
+    var devolucionActual: TaquillaDevolucion? { return devoluciones.first(where: { $0.porHacer }) }
 
-    /// Guarda la devolución (reemplaza la del mismo folio). Se queda hasta `resolverDevolucion`.
-    func registrarDevolucion(_ devolucion: TaquillaDevolucion) {
-        devoluciones = TaquillaDevoluciones.agregar(devolucion, a: devoluciones)
-        guardarDevoluciones()
+    /// Guarda la devolución (la que ya está anotada no se pisa). Se queda para el Corte aunque ya se haya devuelto.
+    /// `false` = no quedó en el teléfono: no se borra nada de lo que la sustituye.
+    @discardableResult
+    func registrarDevolucion(_ devolucion: TaquillaDevolucion, de dueno: Dueno? = nil) -> Bool {
+        return guardarDevoluciones(de: dueno) { TaquillaDevoluciones.agregar(devolucion, a: $0) }
     }
 
-    /// «Ya lo devolví»: el cajero devolvió el dinero.
-    func resolverDevolucion(id: String) {
-        let quedan: [TaquillaDevolucion] = TaquillaDevoluciones.quitar(id: id, de: devoluciones)
-        if quedan.count == devoluciones.count { return }
-        devoluciones = quedan
-        guardarDevoluciones()
+    /// «Ya lo devolví» / «Marcar devuelto»: una sola escritura confirmada. Queda marcada con su referencia (no se borra: sale en
+    /// el Corte). `referenciaTerminal` y `motivo` completan un cobro que no traía referencia; `porAvisar`: el servidor todavía
+    /// no lo sabe. `false` = no quedó en el teléfono.
+    @discardableResult
+    func resolverDevolucion(
+        id: String, referencia: String? = nil, referenciaTerminal: String? = nil, motivo: String? = nil, porAvisar: Bool = false,
+        de dueno: Dueno? = nil
+    ) -> Bool {
+        func limpio(_ t: String?) -> String? {
+            let l = (t ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return l.isEmpty ? nil : l
+        }
+        let sesion: String? = (dueno ?? duenoActual)?.sessionId
+        return cambiarDevolucion(id: id, de: dueno) { (d: inout TaquillaDevolucion) in
+            if d.devuelto != nil { return }
+            let deLaDevolucion: String? = limpio(referencia)
+            let delCobro: String? = limpio(d.referencia) ?? limpio(referenciaTerminal)
+            if let m = limpio(motivo), delCobro == nil || deLaDevolucion == nil {
+                let porque: String = CobroConTerminal.sinPuntoFinal(m)
+                let nota: String = delCobro == nil ? "Sin referencia: \(porque)." : "\(porque)."
+                d.motivo = [d.motivo, nota].compactMap { $0 }.joined(separator: " ")
+            }
+            d.referencia = delCobro
+            d.devuelto = Formato.iso(Date())
+            d.referenciaDevolucion = deLaDevolucion
+            if porAvisar {
+                d.porAvisar = true
+                if d.devueltaEnTurno == nil { d.devueltaEnTurno = sesion }
+            }
+        }
     }
 
-    private func guardarDevoluciones() {
-        guard let uid = usuarioId else { return }
-        almacenDevoluciones.guardar(devoluciones, usuarioId: uid)
+    /// «Lo resuelve el gerente»: la caja sigue vendiendo y el caso queda en el Corte.
+    func dejarAlGerente(id: String) {
+        cambiarDevolucion(id: id) { $0.paraGerente = true }
+    }
+
+    /// Desde el Corte: anotar la devolución de un caso que se había dejado al gerente.
+    func retomarDevolucion(id: String) {
+        cambiarDevolucion(id: id) { $0.paraGerente = false }
+    }
+
+    /// Por id y sobre lo que hay en el teléfono (otra sesión pudo escribir). `false` = no quedó guardado.
+    @discardableResult
+    private func cambiarDevolucion(id: String, de dueno: Dueno? = nil, como: (inout TaquillaDevolucion) -> Void) -> Bool {
+        var esta: Bool = false
+        let bien: Bool = guardarDevoluciones(de: dueno) {
+            let salida: [TaquillaDevolucion] = TaquillaDevoluciones.cambiar(id: id, en: $0, como: como)
+            esta = salida.contains { $0.id == id }
+            return salida
+        }
+        return bien && esta
+    }
+
+    // MARK: Cobros de terminal sin terminar
+
+    /// Las ventas del turno según el servidor (`GET taquilla/ventas`).
+    private(set) var ventasDelServidor: [VentaDeCaja] = []
+
+    private var cobrosGuardados: CobrosEnTerminal {
+        return CobrosEnTerminal(almacen: almacen.cobros, organizacionId: organizacionId ?? "")
+    }
+
+    func refrescarCobros() {
+        let guardados = cobrosGuardados
+        cobroEnTerminal = guardados.abierto()
+        cobrosAnotados = guardados.anotados()
+    }
+
+    /// `false` = no quedó en disco (nunca se sigue sin guardar).
+    @discardableResult
+    func guardarCobro(_ cobro: CobroEnTerminal) -> Bool {
+        let bien = cobrosGuardados.guardar(cobro)
+        refrescarCobros()
+        return bien
+    }
+
+    @discardableResult
+    func quitarCobro(_ clientSaleId: String) -> Bool {
+        let bien = cobrosGuardados.quitar(clientSaleId)
+        refrescarCobros()
+        return bien
+    }
+
+    /// Lo que el corte todavía no conoce: cobrados sin registrar. Con ellos (o con cobrados sin boleto) cerrar pide el PIN.
+    var cobradosSinRegistrar: [CobroEnTerminal] {
+        var lista: [CobroEnTerminal] = cobrosAnotados
+        if let abierto = cobroEnTerminal, abierto.paso == .cobrada { lista.insert(abierto, at: 0) }
+        return lista
+    }
+
+    var casosSinReportar: [TaquillaDevolucion] { return CobroConTerminal.casosPorReportar(devoluciones) }
+
+    /// Las que el servidor tiene sin registrar y este teléfono no guarda.
+    var sinRegistrarSoloEnServidor: [VentaDeCaja] {
+        var locales = Set(cobradosSinRegistrar.map { $0.clientSaleId })
+        locales.formUnion(devoluciones.compactMap { $0.clientSaleId })
+        if let c = cobroEnTerminal { locales.insert(c.clientSaleId) }
+        locales.formUnion(cola.ventas.map { $0.clientSaleId })
+        return ventasDelServidor.filter { $0.estado == .sinRegistrar && !locales.contains($0.clientSaleId) }
+    }
+
+    /// Lo de otro cajero en otro turno no lo reporta este corte.
+    var casosDeEsteCorte: [TaquillaDevolucion] {
+        return casosSinReportar.filter {
+            $0.sessionId == turno?.sessionId || ($0.cajeroId ?? "").isEmpty || $0.cajeroId == usuarioId
+        }
+    }
+
+    /// Cuántos cobros quedarían anotados si se cierra ahora.
+    var sinRegistrarAlCerrar: Int {
+        return cobrosPorReportar.count + casosDeEsteCorte.count + sinRegistrarSoloEnServidor.count
+    }
+
+    /// Los que este corte todavía no recibe: ni reportados antes ni ya registrados en el servidor.
+    var cobrosPorReportar: [CobroEnTerminal] {
+        let registradas = Set(ventasDelServidor.filter { $0.estado == .registrada }.map { $0.clientSaleId })
+        // Lo de otro cajero en otro turno no lo reporta este corte: lo suyo sigue pidiéndole su PIN.
+        return cobradosSinRegistrar.filter {
+            $0.reportada != true && !registradas.contains($0.clientSaleId)
+                && ($0.sessionId == turno?.sessionId || $0.cajeroId.isEmpty || $0.cajeroId == usuarioId)
+        }
+    }
+
+    /// El corte ya los recibió. Las ventas sin registrar se siguen enviando: lo que pase con ellas lo dice el servidor.
+    func anotarEnElCorte(cobrados: [CobroEnTerminal], casos: [TaquillaDevolucion]) {
+        for c in cobrados {
+            // Solo lo que sigue guardado: lo que se registró mientras cerraba no vuelve.
+            guard var anotada: CobroEnTerminal = cobroGuardado(c.clientSaleId) else { continue }
+            anotada.paso = .anotada
+            anotada.reportada = true
+            guardarCobro(anotada)
+        }
+        for d in casos {
+            cambiarDevolucion(id: d.id) { $0.reportada = true }
+        }
+    }
+
+    func cobroGuardado(_ clientSaleId: String) -> CobroEnTerminal? {
+        if let c = cobroEnTerminal, c.clientSaleId == clientSaleId { return c }
+        return cobrosAnotados.first { $0.clientSaleId == clientSaleId }
+    }
+
+    // MARK: La venta de caja en el servidor
+
+    /// ¿El servidor tiene que enterarse de esta devolución?
+    func devolucionPideServidor(_ d: TaquillaDevolucion) -> Bool {
+        guard let id = d.clientSaleId else { return false }
+        if d.enTerminal || d.origen == .servidor { return true }
+        return ventasDelServidor.contains { $0.clientSaleId == id && $0.estado != .registrada && $0.estado != .devuelta }
+    }
+
+    /// Devoluciones para las que el servidor pidió PIN (403).
+    private(set) var pinExigido: Set<String> = []
+    /// Devoluciones para las que el servidor exigió decir cómo se devuelve.
+    private(set) var delCajonExigido: Set<String> = []
+    /// El servidor no tiene la ruta: no se reintentan solas en esta sesión.
+    @ObservationIgnored private var sinRuta: Set<String> = []
+    /// Lo que pasó al anotar o avisar una devolución.
+    private(set) var avisoDeDevolucion: String?
+    /// Mientras se manda una devolución no se manda otra ni se cree una lectura vieja.
+    @ObservationIgnored private var enviandoDevolucion = false
+
+    func descartarAvisoDeDevolucion() {
+        avisoDeDevolucion = nil
+    }
+
+    func avisarDe(_ texto: String) {
+        var lineas: [String] = (avisoDeDevolucion ?? "").split(separator: "\n").map { String($0) }
+        if !lineas.contains(texto) { lineas.append(texto) }
+        avisoDeDevolucion = lineas.joined(separator: "\n")
+    }
+
+    /// Con señal, «Registrar devolución» pide motivo y PIN de gerente. Sin señal se registra después.
+    func pidePinAlDevolver(_ d: TaquillaDevolucion, referencia: String, delCajon: Bool? = nil) -> Bool {
+        return devolucionPideServidor(d) && !sinSenal && !esDeUnToque(d)
+    }
+
+    /// Devolver de un toque el efectivo de una venta rechazada: la cobró este cajero en esta caja y turno, toda en efectivo y
+    /// completa. Que no haya orden ni boletos lo comprueba el API; si algo falta pide el PIN.
+    func esDeUnToque(_ d: TaquillaDevolucion) -> Bool {
+        return devolucionPideServidor(d) && !pinExigido.contains(d.id) && !d.id.hasPrefix("resto-")
+            && d.montoPorConfirmar != true && !d.seReparteAMano && d.efectivo > 0.004 && d.tarjeta <= 0.004
+            && d.cajeroId == usuarioId && !(d.terminalId ?? "").isEmpty && d.terminalId == terminal?.id
+            && d.sessionId != nil && d.sessionId == turno?.sessionId
+    }
+
+    /// Sin señal y sin ser una tarjeta propia con referencia: queda hasta que la registre el gerente.
+    func avisoSinSenalAlDevolver(_ d: TaquillaDevolucion, referencia: String, delCajon: Bool?) -> String? {
+        let queda: Bool = sinSenal && pidePinSegunElApi(d, referencia: referencia, delCajon: delCajon)
+        return queda ? CobroConTerminal.quedaPorRegistrar : nil
+    }
+
+    /// ¿El API la registra sin PIN? Solo tarjeta con referencia, que no sale del cajón, de quien cobró en su caja y turno.
+    private func pidePinSegunElApi(_ d: TaquillaDevolucion, referencia: String, delCajon: Bool?) -> Bool {
+        if !devolucionPideServidor(d) { return false }
+        // Lo que sale en efectivo del cajón siempre lo autoriza el gerente.
+        if pinExigido.contains(d.id) || delCajon == true { return true }
+        let fila: VentaDeCaja? = ventasDelServidor.first(where: { $0.clientSaleId == d.clientSaleId })
+        if let f = fila, f.forma != "CARD" { return true }
+        // Sin PIN solo devuelve quien cobró, en su caja y con ese turno.
+        let cajero: String? = fila?.cajeroId ?? d.cajeroId
+        let cajaDeLaVenta: String? = fila?.terminalId ?? d.terminalId
+        let suTurno: String? = fila?.sessionId ?? d.sessionId
+        if let c = cajero, c != usuarioId { return true }
+        if let t = cajaDeLaVenta, t != terminal?.id { return true }
+        if let s = suTurno, s != turno?.sessionId { return true }
+        return CobroConTerminal.pidePinAlDevolver(d, referencia: referencia)
+    }
+
+    /// «Registrar devolución»: el API la deja devuelta. Sin señal queda marcada como entregada y se sube al volver; la que no es
+    /// de tarjeta propia con referencia la registra después el gerente (el PIN nunca se guarda). Devuelve por qué no se pudo;
+    /// `nil` = marcada.
+    func devolver(
+        id: String, referencia: String, referenciaTerminal: String, motivo: String, pin: String, delCajon: Bool? = nil,
+        montoTecleado: Double? = nil, reparto: (efectivo: Double, tarjeta: Double)? = nil
+    ) async -> String? {
+        guard !enviandoDevolucion, let d = devoluciones.first(where: { $0.id == id }), d.devuelto == nil else { return nil }
+        enviandoDevolucion = true
+        defer { enviandoDevolucion = false }
+        let marca: Int = generacion
+        let dueno: Dueno? = duenoActual
+        // En efectivo del cajón no hay operación en la terminal que referenciar.
+        let ref: String = delCajon == true ? "" : referencia.trimmingCharacters(in: .whitespacesAndNewlines)
+        let porque: String = motivo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let clave: String = pin.trimmingCharacters(in: .whitespacesAndNewlines)
+        var avisarDespues = false
+        var mandada: TaquillaDevolucion? = nil
+        var respuesta: RespuestaDevolucion? = nil
+        /// Sin PIN: con terminal, la referencia o el motivo; del cajón, el motivo.
+        func falta() -> String? {
+            if d.puedeMarcarDevuelta(
+                referencia: ref, referenciaTerminal: referenciaTerminal, motivo: porque, pin: "", pidePin: false, delCajon: delCajon
+            ) { return nil }
+            return d.devueltaALaTarjeta(delCajon: delCajon ?? d.delCajon)
+                ? CobroConTerminal.faltaReferenciaOMotivo : CobroConTerminal.faltaElMotivo
+        }
+        if d.clientSaleId == nil || !devolucionPideServidor(d) {
+            if let falto = falta() { return falto }
+        } else if let servicio = self.servicio {
+            let pregunta: Bool = preguntaComoSeDevuelve(d)
+            if pregunta && delCajon == nil { return CobroConTerminal.diComoSeDevuelve }
+            if d.montoPorConfirmar == true && !d.seReparteAMano && montoTecleado == nil { return CobroConTerminal.escribeElMonto }
+            let total: Double? = d.montoPorConfirmar == true ? nil : (d.montoDeLaVenta ?? d.monto)
+            if d.seReparteAMano && !CobroConTerminal.repartoCuadra(reparto?.efectivo, reparto?.tarjeta, total: total) {
+                if let t = total { return CobroConTerminal.tienenQueSumar(Formato.moneda(t)) }
+                return CobroConTerminal.escribeElReparto
+            }
+            let pidePin: Bool = pidePinAlDevolver(d, referencia: ref, delCajon: delCajon)
+            if pidePin && (porque.isEmpty || clave.isEmpty) { return CobroConTerminal.pidePinParaDevolver }
+            if !pidePin && !esDeUnToque(d), let falto = falta() { return falto }
+            guard let lista = prepararEnvio(
+                id: id, delCajon: pregunta ? delCajon : nil, montoTecleado: d.montoPorConfirmar == true ? montoTecleado : nil,
+                reparto: d.seReparteAMano ? reparto : nil
+            ) else { return CobroConTerminal.noSeGuardoLaDevolucion }
+            mandada = lista
+            // Sin señal: el dinero ya se entregó y queda por registrar.
+            if sinSenal {
+                guard resolverDevolucion(
+                    id: id, referencia: ref, referenciaTerminal: referenciaTerminal, motivo: porque, porAvisar: true
+                ) else { return CobroConTerminal.noSeGuardoLaDevolucion }
+                if pidePinSegunElApi(lista, referencia: ref, delCajon: delCajon) { avisarDe(CobroConTerminal.quedaPorRegistrar) }
+                return nil
+            }
+            // Con el reparto escrito a mano, lo que falta de cada forma lo dice el API antes de asentar nada.
+            if lista.repartidaAMano {
+                let fila: VentaDeCaja? = await repartoDelApi(lista, pin: pidePin ? clave : "", con: servicio)
+                if !sesionVigente(marca) { return nil }
+                if let queda = fila?.porDevolver, let enEfectivo = fila?.porDevolverEfectivo,
+                   let aTarjeta = fila?.porDevolverTarjeta,
+                   abs(enEfectivo - (lista.cobroEfectivo ?? 0)) > 0.004 || abs(aTarjeta - (lista.cobroTarjeta ?? 0)) > 0.004 {
+                    cambiarDevolucion(id: id) { $0 = $0.conReparto(queda, enEfectivo: enEfectivo, conTarjeta: aTarjeta) }
+                    return CobroConTerminal.porDevolverAsi(Formato.moneda(enEfectivo), Formato.moneda(aTarjeta))
+                }
+            }
+            var asentadas = 0
+            do {
+                respuesta = try await enviarDevolucion(
+                    lista, referencia: ref, motivo: porque, pin: pidePin ? clave : "", con: servicio, marca: marca,
+                    asentadas: &asentadas
+                )
+            } catch {
+                let api: ApiError? = error as? ApiError
+                let codigo: String = api.map { CobroConTerminal.codigoDe($0) } ?? ""
+                var mensaje: String? = nil
+                if !sesionVigente(marca) {
+                    // Cambió la cuenta a media entrega: lo pasajero queda anotado en la lista de quien cobró.
+                    if !CobroConTerminal.esPasajero(error) { return nil }
+                    avisarDespues = true
+                // El servidor no tiene la ruta: la venta se queda en la lista.
+                } else if api?.codigo == 404 {
+                    mensaje = CobroConTerminal.noSePuedeDesdeAqui
+                } else if api?.codigo == 429 {
+                    mensaje = CobroConTerminal.demasiadosIntentos
+                } else if CobroConTerminal.esPasajero(error) {
+                    avisarDespues = true
+                } else if codigo == CobroConTerminal.codigoRepartoRequerido || codigo == CobroConTerminal.codigoRepartoNoCuadra {
+                    cambiarDevolucion(id: id) {
+                        $0.mixtoSinReparto = true
+                        $0.cobroEfectivo = nil
+                        $0.cobroTarjeta = nil
+                    }
+                    mensaje = CobroConTerminal.escribeElReparto
+                } else if codigo == CobroConTerminal.codigoFaltaDelCajon {
+                    delCajonExigido.insert(id)
+                    mensaje = CobroConTerminal.diComoSeDevuelve
+                } else if !pidePin && (api?.codigo == 403 || codigo == CobroConTerminal.codigoPinGerente
+                    || codigo == CobroConTerminal.codigoTurnoCerrado
+                    || codigo == CobroConTerminal.codigoPinRequerido || codigo == CobroConTerminal.codigoMotivoRequerido) {
+                    // El API pide PIN (o el motivo) aunque aquí no parecía: se enseñan los campos.
+                    pinExigido.insert(id)
+                    mensaje = CobroConTerminal.servidorPidePin
+                } else if codigo == CobroConTerminal.codigoDistinta {
+                    paraElGerentePorRechazo(id, porQue: CobroConTerminal.yaAnotadaDistinta)
+                    mensaje = CobroConTerminal.yaAnotadaDistinta
+                } else if codigo == CobroConTerminal.codigoTransicion {
+                    registradaEnServidor(id, porQue: CobroConTerminal.registradaNoDevuelvas)
+                    avisarDe(CobroConTerminal.registradaNoDevuelvas)
+                    mensaje = CobroConTerminal.registradaNoDevuelvas
+                } else if codigo == CobroConTerminal.codigoReembolso {
+                    mensaje = CobroConTerminal.panelDevolviendo
+                } else if codigo == CobroConTerminal.codigoSubiendo {
+                    mensaje = CobroConTerminal.seEstaSubiendo
+                } else if CobroConTerminal.codigoFinal(error) != CobroConTerminal.codigoDevuelta {
+                    mensaje = TaquillaErrores.aviso(error, porOmision: "No se pudo anotar la devolución.")
+                }
+                if let dicho = mensaje {
+                    // Rechazo sin nada anotado: la cifra puede volver a cambiar y se lee otra vez la venta.
+                    if asentadas == 0 && !CobroConTerminal.esPasajero(error)
+                        && codigo != CobroConTerminal.codigoDistinta && codigo != CobroConTerminal.codigoTransicion {
+                        cambiarDevolucion(id: id) { $0.enviada = nil }
+                        enviandoDevolucion = false
+                        await revisarDevolucion(id: id)
+                    }
+                    return dicho
+                }
+            }
+        }
+        guard resolverDevolucion(
+            id: id, referencia: ref, referenciaTerminal: referenciaTerminal, motivo: porque, porAvisar: avisarDespues, de: dueno
+        ) else { return CobroConTerminal.noSeGuardoLaDevolucion }
+        if avisarDespues, sesionVigente(marca), let lista = mandada, pidePinSegunElApi(lista, referencia: ref, delCajon: delCajon) {
+            avisarDe(CobroConTerminal.quedaPorRegistrar)
+        }
+        if let r = respuesta, let lista = mandada { trasDevolver(lista, r, paraElGerente: false, de: dueno) }
+        return nil
+    }
+
+    /// Con tarjeta o mixto hay que decir si lo de tarjeta vuelve a la tarjeta o sale en efectivo del cajón.
+    func preguntaComoSeDevuelve(_ d: TaquillaDevolucion) -> Bool {
+        if !devolucionPideServidor(d) { return false }
+        if delCajonExigido.contains(d.id) || d.seReparteAMano { return true }
+        // De una mixta a la que solo le queda el efectivo no hay nada que preguntar.
+        if d.montoPorConfirmar != true && d.efectivo > 0.004 && d.tarjeta <= 0.004 { return false }
+        let forma: String = ventasDelServidor.first(where: { $0.clientSaleId == d.clientSaleId })?.forma
+            ?? CobroConTerminal.formaDeDevolucion(d)
+        return forma != "CASH"
+    }
+
+    /// Antes de mandar: las llaves y la respuesta del cajero quedan en el teléfono.
+    private func prepararEnvio(
+        id: String, delCajon: Bool?, montoTecleado: Double?, reparto: (efectivo: Double, tarjeta: Double)? = nil
+    ) -> TaquillaDevolucion? {
+        let guardada: Bool = guardarDevoluciones {
+            TaquillaDevoluciones.prepararEnvio(
+                id: id, en: $0, delCajon: delCajon, montoTecleado: montoTecleado, reparto: reparto
+            )
+        }
+        // Sin las llaves en el teléfono no se manda nada: un reintento sería otra devolución.
+        return guardada ? devoluciones.first(where: { $0.id == id }) : nil
+    }
+
+    /// Manda la devolución (dos, si es mixta): lo que salió del cajón es la suma y lo que falta, lo que diga la última.
+    private func enviarDevolucion(
+        _ d: TaquillaDevolucion, referencia: String, motivo: String, pin: String, con servicio: TaquillaServicio,
+        marca: Int, asentadas: inout Int, sinRed: Bool = false
+    ) async throws -> RespuestaDevolucion {
+        let venta: String = d.clientSaleId ?? ""
+        var salio: Double? = nil
+        var ultima = RespuestaDevolucion()
+        let cuerpos = CobroConTerminal.cuerposDevolver(
+            d, terminalId: terminal?.id ?? "", referencia: referencia, motivo: motivo, pin: pin, sinConexion: sinRed
+        )
+        if !sesionVigente(marca) { throw CajaDeOtraSesion() }
+        if cuerpos.count > 1 { await asegurarAnotada(d, pin: pin, con: servicio) }
+        for (i, original) in cuerpos.enumerated() {
+            var cuerpo: [String: Any] = original
+            // La parte de tarjeta de un reparto escrito a mano toma lo que el API dice que queda.
+            if i > 0 && d.repartidaAMano, let queda = ultima.porDevolverTarjeta ?? ultima.porDevolver {
+                if queda <= 0.004 { break }
+                cuerpo["monto"] = queda
+            }
+            // Con la sesión de otro no se manda nada.
+            if !sesionVigente(marca) { throw CajaDeOtraSesion() }
+            ultima = try await servicio.devolverVenta(clientSaleId: venta, cuerpo: cuerpo)
+            asentadas += 1
+            if let s = ultima.montoDelCajon { salio = (salio ?? 0) + s }
+        }
+        ultima.montoDelCajon = salio.map { TaquillaDinero.redondear2($0) }
+        return ultima
+    }
+
+    /// Anota la venta con las partes escritas (o la consulta) para saber cuánto falta de cada forma; `nil` si el API no lo dice.
+    private func repartoDelApi(_ d: TaquillaDevolucion, pin: String, con servicio: TaquillaServicio) async -> VentaDeCaja? {
+        guard let venta = d.clientSaleId, let caja = terminal?.id else { return nil }
+        if let cuerpo = CobroConTerminal.cuerpoAnotarDevolucion(d, terminalId: caja, pin: pin) {
+            let anotada: VentaDeCaja? = try? await servicio.anotarVenta(clientSaleId: venta, cuerpo: cuerpo)
+            if anotada?.repartoConocido == true { return anotada }
+        }
+        let leida: VentaDeCaja? = try? await servicio.ventaDeCaja(clientSaleId: venta, terminalId: caja)
+        return leida?.repartoConocido == true ? leida : nil
+    }
+
+    /// Para devolver por partes el API tiene que conocer la venta: si no está en la lista, se anota antes.
+    private func asegurarAnotada(_ d: TaquillaDevolucion, pin: String, con servicio: TaquillaServicio) async {
+        guard let venta = d.clientSaleId, !ventasDelServidor.contains(where: { $0.clientSaleId == venta }),
+              let cuerpo = CobroConTerminal.cuerpoAnotarDevolucion(d, terminalId: terminal?.id ?? "", pin: pin) else { return }
+        // Ya estaba anotada o no se pudo: lo dice `devolver`.
+        try? await servicio.anotarVenta(clientSaleId: venta, cuerpo: cuerpo)
+    }
+
+    /// Lo que contestó el servidor: cuánto salió del cajón y, si todavía falta dinero, queda como devolución nueva.
+    private func trasDevolver(_ d: TaquillaDevolucion, _ r: RespuestaDevolucion, paraElGerente: Bool, de dueno: Dueno?) {
+        let visible: Bool = esLaDeDentro(dueno)
+        if d.montoPorConfirmar == true, let tecleado = d.montoTecleado {
+            cambiarDevolucion(id: d.id, de: dueno) { $0 = $0.conCifra(tecleado) }
+        }
+        let sinRegistrar: Double? = r.porRegistrar.flatMap { $0 > 0.004 ? $0 : nil }
+        if let importe = sinRegistrar { porRegistrarEnServidor(d.id, importe, de: dueno) }
+        // Lo que queda por registrar no lleva asiento: no se dice que no salió del cajón.
+        if let salio = r.montoDelCajon, sinRegistrar == nil {
+            cambiarDevolucion(id: d.id, de: dueno) { $0.montoDelCajon = salio }
+            // El servidor no asentó nada del cajón cuando aquí sí salía efectivo: alguien ya la había devuelto.
+            let salia: Bool = d.delCajon == true || d.efectivo > 0.004 || CobroConTerminal.formaDeDevolucion(d) == "CASH"
+            if visible && salio > 0.004 {
+                avisarDe(CobroConTerminal.salioDelCajon(Formato.moneda(salio)))
+            } else if visible && salia {
+                avisarDe(CobroConTerminal.sinAsentar)
+            }
+        }
+        if visible, let pendiente = r.porDevolver {
+            ventasDelServidor = ventasDelServidor.map { (fila: VentaDeCaja) -> VentaDeCaja in
+                var salida = fila
+                if salida.clientSaleId == d.clientSaleId { salida.porDevolver = pendiente }
+                return salida
+            }
+        }
+        if let falta = r.porDevolver, falta > 0.004 {
+            var nueva = d.resto(falta, ahora: Formato.iso(Date()))
+            if let enEfectivo = r.porDevolverEfectivo, let conTarjeta = r.porDevolverTarjeta {
+                nueva = nueva.conReparto(falta, enEfectivo: enEfectivo, conTarjeta: conTarjeta)
+            }
+            if paraElGerente { nueva.paraGerente = true }
+            // El resto es de quien mandó la petición.
+            nueva.cajeroId = nueva.cajeroId ?? dueno?.usuarioId
+            if !registrarDevolucion(nueva, de: dueno) && visible { avisarDe(CobroConTerminal.noSeGuardoLaDevolucion) }
+        }
+    }
+
+    /// El servidor la rechazó sin remedio desde aquí: no se reintenta y queda en el Corte.
+    private func paraElGerentePorRechazo(_ id: String, porQue: String) {
+        cambiarDevolucion(id: id) {
+            $0.paraGerente = true
+            $0.porAvisar = nil
+            $0.motivo = porQue
+        }
+        avisarDe(porQue)
+    }
+
+    /// El servidor dice que la venta sí quedó registrada: nadie devuelve; queda dicho en el Corte.
+    private func registradaEnServidor(_ id: String, porQue: String) {
+        cambiarDevolucion(id: id) {
+            $0.paraGerente = true
+            $0.reportada = true
+            $0.porAvisar = nil
+            $0.motivo = porQue
+        }
+    }
+
+    private func porRegistrarEnServidor(_ id: String, _ importe: Double, de dueno: Dueno? = nil) {
+        cambiarDevolucion(id: id, de: dueno) {
+            $0.porAvisar = nil
+            $0.porRegistrar = importe
+        }
+    }
+
+    /// El gerente ya registró lo de esa venta.
+    private func registradaPorGerente(_ clientSaleId: String) {
+        let ids: [String] = devoluciones
+            .filter { $0.clientSaleId == clientSaleId && ($0.porRegistrar != nil || $0.porAvisar == true) }
+            .map { $0.id }
+        for id in ids {
+            cambiarDevolucion(id: id) {
+                $0.porAvisar = nil
+                $0.porRegistrar = nil
+            }
+        }
+    }
+
+    /// Marcadas sin señal que se pueden subir solas: las suyas, en su caja y con la ruta en el API.
+    private func avisaSinPin(_ d: TaquillaDevolucion) -> Bool {
+        return d.porAvisar == true && d.rechazada != true && !sinRuta.contains(d.id) && !pinExigido.contains(d.id)
+            && (d.cajeroId == nil || d.cajeroId == usuarioId)
+            && ((d.terminalId ?? "").isEmpty || d.terminalId == terminal?.id)
+    }
+
+    var hayDevolucionesPorAvisar: Bool { return devoluciones.contains { avisaSinPin($0) } }
+
+    /// Las devoluciones marcadas sin señal (tarjeta con referencia): se le avisan al servidor.
+    func avisarDevoluciones() async {
+        guard let servicio = self.servicio, sesionPropia else { return }
+        let marca: Int = generacion
+        let dueno: Dueno? = duenoActual
+        for d in devoluciones.filter({ avisaSinPin($0) }) {
+            if !sesionVigente(marca) { return }
+            if d.clientSaleId == nil { continue }
+            guard let lista = prepararEnvio(id: d.id, delCajon: d.delCajon, montoTecleado: d.montoTecleado) else {
+                avisarDe(CobroConTerminal.noSeGuardoLaDevolucion)
+                continue
+            }
+            var asentadas = 0
+            do {
+                let r = try await enviarDevolucion(
+                    lista, referencia: lista.referenciaDevolucion ?? "", motivo: "", pin: "", con: servicio,
+                    marca: marca, asentadas: &asentadas, sinRed: true
+                )
+                cambiarDevolucion(id: d.id, de: dueno) { $0.porAvisar = nil }
+                trasDevolver(lista, r, paraElGerente: true, de: dueno)
+            } catch {
+                // Cambió la cuenta: lo que sigue lo manda quien corresponda.
+                if error is CajaDeOtraSesion || !sesionVigente(marca) { return }
+                let api: ApiError? = error as? ApiError
+                if api?.codigo == 404 {
+                    // El servidor no tiene la ruta: sigue en la lista y no se reintenta sola.
+                    if sinRuta.insert(d.id).inserted { avisarDe(CobroConTerminal.noSePuedeDesdeAqui) }
+                    continue
+                }
+                if CobroConTerminal.esPasajero(error) { return }
+                // El dinero ya salió: nunca vuelve a pedirse. Lo que el API no anote se reintenta y va al corte.
+                let dicho: String? = rechazoDelAviso(d.id, error, solo: true)
+                if pinExigido.contains(d.id) {
+                    // Otro cajero u otra caja: la venta queda abierta para el gerente.
+                    avisarDe(CobroConTerminal.laRegistraElGerente)
+                } else if let texto = dicho, texto == CobroConTerminal.yaAnotadaDistinta
+                    || texto == CobroConTerminal.panelDevolviendo || texto == CobroConTerminal.noSePudoRegistrarEsta {
+                    avisarDe(texto)
+                }
+            }
+        }
+    }
+
+    /// El dinero ya salió y el servidor no aceptó registrarlo: nunca vuelve a pedirse. Devuelve qué decir, si algo.
+    private func rechazoDelAviso(_ id: String, _ error: Error, solo: Bool = false) -> String? {
+        let api: ApiError? = error as? ApiError
+        let codigo: String = api.map { CobroConTerminal.codigoDe($0) } ?? ""
+        if CobroConTerminal.codigoFinal(error) == CobroConTerminal.codigoDevuelta {
+            cambiarDevolucion(id: id) { $0.porAvisar = nil }
+            return nil
+        }
+        if codigo == CobroConTerminal.codigoTransicion {
+            cambiarDevolucion(id: id) { $0.porAvisar = nil }
+            registradaEnServidor(id, porQue: CobroConTerminal.devueltaPeroRegistrada)
+            return CobroConTerminal.devueltaPeroRegistrada
+        }
+        if codigo == CobroConTerminal.codigoDistinta {
+            paraElGerentePorRechazo(id, porQue: CobroConTerminal.yaAnotadaDistinta)
+            return CobroConTerminal.yaAnotadaDistinta
+        }
+        if codigo == CobroConTerminal.codigoReembolso { return CobroConTerminal.panelDevolviendo }
+        if codigo == CobroConTerminal.codigoSubiendo { return CobroConTerminal.seEstaSubiendo }
+        // Pide PIN: deja de reintentarse solo y sale el botón en el Corte.
+        if api?.codigo == 403 || codigo == CobroConTerminal.codigoPinGerente || codigo == CobroConTerminal.codigoPinRequerido
+            || codigo == CobroConTerminal.codigoMotivoRequerido || codigo == CobroConTerminal.codigoTurnoCerrado {
+            pinExigido.insert(id)
+            return api?.mensaje ?? CobroConTerminal.servidorPidePin
+        }
+        if api?.codigo == 404 { return CobroConTerminal.noSePuedeAnotar }
+        // No la acepta tal como se anotó: reintentar cada 30 s no lo arregla. Queda en el Corte para el gerente.
+        if api?.codigo == 400 && solo {
+            cambiarDevolucion(id: id) { $0.rechazada = true }
+            return CobroConTerminal.noSePudoRegistrarEsta
+        }
+        if CobroConTerminal.esPasajero(error) { return CobroConTerminal.sinSenalParaRegistrar }
+        return api?.mensaje ?? CobroConTerminal.noSePuedeAnotar
+    }
+
+    /// Ya se devolvió y falta registrarla: el gerente puede hacerlo desde el Corte.
+    func faltaAvisarConPin(_ d: TaquillaDevolucion) -> Bool {
+        return d.clientSaleId != nil && (d.porAvisar == true || (d.porRegistrar ?? 0) > 0.004)
+    }
+
+    /// «Registrar devolución»: el dinero ya se entregó; aquí solo se registra, con motivo y PIN de gerente. Devuelve por qué
+    /// no se pudo; `nil` = registrada.
+    func avisarConPin(id: String, motivo: String, pin: String) async -> String? {
+        guard !enviandoDevolucion, let servicio = self.servicio,
+              let d = devoluciones.first(where: { $0.id == id }), faltaAvisarConPin(d) else { return nil }
+        let porque: String = motivo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let clave: String = pin.trimmingCharacters(in: .whitespacesAndNewlines)
+        if porque.isEmpty || clave.isEmpty { return CobroConTerminal.escribeMotivoYPin }
+        // El API ya la tiene: se registra sin asentar dinero nuevo.
+        if (d.porRegistrar ?? 0) > 0.004, let venta = d.clientSaleId {
+            return await registrarEnCaja(clientSaleId: venta, motivo: porque, pin: clave)
+        }
+        guard let lista = prepararEnvio(id: id, delCajon: d.delCajon, montoTecleado: d.montoTecleado) else {
+            return CobroConTerminal.noSeGuardoLaDevolucion
+        }
+        enviandoDevolucion = true
+        defer { enviandoDevolucion = false }
+        let marca: Int = generacion
+        let dueno: Dueno? = duenoActual
+        var asentadas = 0
+        do {
+            let r = try await enviarDevolucion(
+                lista, referencia: lista.referenciaDevolucion ?? "", motivo: porque, pin: clave, con: servicio,
+                marca: marca, asentadas: &asentadas
+            )
+            cambiarDevolucion(id: id, de: dueno) { $0.porAvisar = nil }
+            trasDevolver(lista, r, paraElGerente: true, de: dueno)
+            return nil
+        } catch {
+            if !sesionVigente(marca) { return nil }
+            return rechazoDelAviso(id, error)
+        }
+    }
+
+    /// Ya devuelto y sin registrar según el API, que no está entre los casos de este teléfono.
+    var porRegistrarSoloEnServidor: [VentaDeCaja] {
+        let delCorte: [TaquillaDevolucion] = TaquillaDevoluciones.delCorte(devoluciones, sessionId: turno?.sessionId)
+        let locales = Set(delCorte.filter { $0.porRegistrar != nil || $0.porAvisar == true }.compactMap { $0.clientSaleId })
+        return ventasDelServidor.filter { $0.porRegistrar > 0.004 && !locales.contains($0.clientSaleId) }
+    }
+
+    /// «Registrar devolución» de lo que el API ya tiene sin registrar: motivo y PIN de gerente. Devuelve por qué no se pudo;
+    /// `nil` = registrada.
+    func registrarEnCaja(clientSaleId: String, motivo: String, pin: String) async -> String? {
+        let porque: String = motivo.trimmingCharacters(in: .whitespacesAndNewlines)
+        let clave: String = pin.trimmingCharacters(in: .whitespacesAndNewlines)
+        if porque.isEmpty || clave.isEmpty { return CobroConTerminal.escribeMotivoYPin }
+        guard !enviandoDevolucion, let servicio = self.servicio, let caja = terminal?.id else { return nil }
+        enviandoDevolucion = true
+        defer { enviandoDevolucion = false }
+        do {
+            let venta = try await servicio.registrarDevolucion(
+                clientSaleId: clientSaleId, terminalId: caja, motivo: porque, pin: clave
+            )
+            registradaPorGerente(clientSaleId)
+            ventasDelServidor = ventasDelServidor.map { (fila: VentaDeCaja) -> VentaDeCaja in
+                if fila.clientSaleId != clientSaleId { return fila }
+                if let v = venta { return v }
+                var salida = fila
+                salida.porRegistrar = 0
+                return salida
+            }
+            return nil
+        } catch {
+            if CobroConTerminal.rutaInexistente(error) { return CobroConTerminal.noSePuedeAnotar }
+            if CobroConTerminal.esPasajero(error) { return CobroConTerminal.sinSenalParaRegistrar }
+            return (error as? ApiError)?.mensaje ?? CobroConTerminal.noSePuedeAnotar
+        }
+    }
+
+    /// El API ya sabe qué pasó con una venta «por revisar»: se quita de la lista y se dice que no se devuelva.
+    private func quitarRevisada(_ v: VentaDeCaja) {
+        if !cola.porRevisar.contains(where: { $0.clientSaleId == v.clientSaleId }) { return }
+        cola.quitar(clientSaleId: v.clientSaleId)
+        guardarCola()
+        if v.sinCobro {
+            avisarDe(CobroConTerminal.sinCobroNoDevuelvas)
+        } else if v.estado == .registrada {
+            avisarDe(CobroConTerminal.revisadaRegistrada)
+        } else {
+            avisarDe(CobroConTerminal.revisadaDevuelta)
+        }
+    }
+
+    /// Al abrir «Por revisar»: se pregunta por cada una, por si el gerente ya la resolvió.
+    func revisarPorRevisar() async {
+        guard let caja = terminal?.id, let servicio = self.servicio, !sinSenal else { return }
+        for venta in porRevisar.prefix(10) {
+            guard let v = try? await servicio.ventaDeCaja(clientSaleId: venta.clientSaleId, terminalId: caja) else { continue }
+            if v.estado == .registrada || v.estado == .devuelta || v.sinCobro { quitarRevisada(v) }
+        }
+    }
+
+    /// Las dos partes que faltan, como las dice el API: la app no las calcula.
+    private func tomarRepartoDelServidor(_ v: VentaDeCaja) {
+        guard v.repartoConocido == true, let falta = v.porDevolver, falta > 0.004,
+              let enEfectivo = v.porDevolverEfectivo, let conTarjeta = v.porDevolverTarjeta,
+              let caso = devoluciones.first(where: {
+                  $0.clientSaleId == v.clientSaleId && $0.devuelto == nil && $0.enviada != true
+              })
+        else { return }
+        cambiarDevolucion(id: caso.id) { $0 = $0.conReparto(falta, enEfectivo: enEfectivo, conTarjeta: conTarjeta) }
+    }
+
+    /// Al enseñar una devolución se lee la venta: lo ya devuelto (panel, gerente) no se vuelve a pedir.
+    func revisarDevolucion(id: String) async {
+        guard let venta = devoluciones.first(where: { $0.id == id && $0.devuelto == nil })?.clientSaleId,
+              let caja = terminal?.id, let sesion = turno?.sessionId, let servicio = self.servicio, !sinSenal
+        else { return }
+        guard let v = try? await servicio.ventaDeCaja(clientSaleId: venta, terminalId: caja) else { return }
+        // Mientras se manda una devolución desde aquí, lo leído puede ser de antes.
+        if enviandoDevolucion || !devoluciones.contains(where: { $0.id == id && $0.devuelto == nil }) { return }
+        aplicar(v, sesion: sesion)
+        if v.estado == .devuelta { avisarDe(CobroConTerminal.yaEstabaDevuelta) }
+    }
+
+    /// El servidor dice que falta devolver de una venta que aquí ya se marcó devuelta: lo resuelve el gerente.
+    var faltaSegunServidor: [VentaDeCaja] {
+        let delCorte: [TaquillaDevolucion] = TaquillaDevoluciones.delCorte(devoluciones, sessionId: turno?.sessionId)
+        return ventasDelServidor.filter { (v: VentaDeCaja) -> Bool in
+            guard v.estado == .porDevolver || v.estado == .anulada, !v.sinCobro, (v.porDevolver ?? 0) > 0.004
+            else { return false }
+            let suyos: [TaquillaDevolucion] = delCorte.filter { $0.clientSaleId == v.clientSaleId }
+            return !suyos.isEmpty && suyos.allSatisfy { $0.devuelto != nil && $0.porAvisar != true }
+        }
+    }
+
+    /// Las ventas de caja del turno: el estado del servidor manda sobre lo que guarda el teléfono.
+    @discardableResult
+    func cargarVentasDelServidor() async -> Bool {
+        guard let servicio = self.servicio, let sesion = turno?.sessionId else { return true }
+        let marca: Int = generacion
+        await avisarDevoluciones()
+        let filas: [VentaDeCaja]
+        do {
+            filas = try await servicio.ventasDelTurno(sessionId: sesion)
+        } catch {
+            // Un servidor anterior no tiene la lista: no hay nada que revisar.
+            return CobroConTerminal.rutaInexistente(error)
+        }
+        if !sesionVigente(marca) { return false }
+        ventasDelServidor = filas
+        for v in filas { aplicar(v, sesion: sesion) }
+        return true
+    }
+
+    private func aplicar(_ v: VentaDeCaja, sesion: String) {
+        let anotada: CobroEnTerminal? = cobrosAnotados.first { $0.clientSaleId == v.clientSaleId }
+        if v.estado == .registrada || v.estado == .devuelta || v.sinCobro { quitarRevisada(v) }
+        // Una venta puede tener más de un caso (lo que faltaba por devolver): lo que diga el servidor vale para todos.
+        let casos: [TaquillaDevolucion] = devoluciones.filter { $0.clientSaleId == v.clientSaleId || $0.id == v.clientSaleId }
+        let abiertos: [TaquillaDevolucion] = casos.filter { $0.devuelto == nil }
+        switch v.estado {
+        case .registrada:
+            // La anotada se deja: su reenvío devuelve la misma orden y avisa que hay boletos por entregar.
+            // Ya hay boletos: nadie devuelve. El caso no se borra, queda dicho en el Corte.
+            for d in abiertos {
+                registradaEnServidor(d.id, porQue: CobroConTerminal.registradaNoDevuelvas)
+            }
+        case .devuelta:
+            if anotada != nil { quitarCobro(v.clientSaleId) }
+            for d in abiertos { resolverDevolucion(id: d.id, referencia: v.devolucionReferencia) }
+            // El API ya la tiene devuelta: no queda nada que avisarle ni que registrar.
+            registradaPorGerente(v.clientSaleId)
+        case .porDevolver, .anulada:
+            // Las que siguen en «Por revisar» se resuelven allí: no se piden devolver dos veces.
+            if cola.ventas.contains(where: { $0.clientSaleId == v.clientSaleId }) { return }
+            if v.sinCobro {
+                if anotada != nil { quitarCobro(v.clientSaleId) }
+                for d in abiertos {
+                    cambiarDevolucion(id: d.id) {
+                        $0.paraGerente = true
+                        $0.reportada = true
+                        $0.motivo = CobroConTerminal.sinCobroNoDevuelvas
+                    }
+                }
+                return
+            }
+            // Ya no queda nada por entregar (lo devuelto está registrado o por registrar): no se vuelve a pedir.
+            if let queda = v.porDevolver, queda <= 0.004 {
+                if anotada != nil { quitarCobro(v.clientSaleId) }
+                for d in abiertos { resolverDevolucion(id: d.id, referencia: v.devolucionReferencia) }
+                if v.porRegistrar <= 0.004 {
+                    registradaPorGerente(v.clientSaleId)
+                } else if let caso = casos.first(where: {
+                    $0.porAvisar == true || $0.porRegistrar != nil || $0.devuelto == nil
+                }) {
+                    porRegistrarEnServidor(caso.id, v.porRegistrar)
+                }
+                return
+            }
+            // Entró dinero en una venta marcada «no devuelvas»: se vuelve a ofrecer.
+            if (v.porDevolver ?? 0) > 0.004 {
+                let cerradas: [TaquillaDevolucion] = abiertos.filter {
+                    $0.motivo == CobroConTerminal.sinCobroNoDevuelvas || $0.motivo == CobroConTerminal.registradaNoDevuelvas
+                        || $0.motivo == CobroConTerminal.devueltaPeroRegistrada
+                }
+                for d in cerradas {
+                    cambiarDevolucion(id: d.id) {
+                        $0.paraGerente = true
+                        $0.reportada = false
+                        $0.motivo = v.motivo
+                    }
+                }
+            }
+            // La que está a la vista se resuelve al reintentar.
+            if casos.isEmpty && cobroEnTerminal?.clientSaleId == v.clientSaleId { return }
+            if casos.isEmpty && !registrarDevolucion(casoDelServidor(v, sesion: sesion, cobro: anotada)) {
+                avisarDe(CobroConTerminal.noSeGuardoLaDevolucion)
+                return
+            }
+            if anotada != nil { quitarCobro(v.clientSaleId) }
+            tomarCifraDelServidor(v)
+            tomarRepartoDelServidor(v)
+        case .sinRegistrar:
+            break
+        }
+    }
+
+    /// «Devuelve $porDevolver»: una devolución que todavía no se manda toma la cifra del servidor.
+    private func tomarCifraDelServidor(_ v: VentaDeCaja) {
+        guard let debido = v.porDevolver, debido > 0.004,
+              let caso = devoluciones.first(where: {
+                  $0.clientSaleId == v.clientSaleId && $0.devuelto == nil && $0.enviada != true
+              })
+        else { return }
+        if caso.montoPorConfirmar != true && abs(caso.monto - debido) < 0.005 { return }
+        cambiarDevolucion(id: caso.id) { $0 = $0.conCifra(debido) }
+    }
+
+    /// Lo que el servidor dice que hay que devolver, con lo que este teléfono sepa de la venta.
+    func casoDelServidor(_ v: VentaDeCaja, sesion: String, cobro: CobroEnTerminal?) -> TaquillaDevolucion {
+        let delServidor: TaquillaMetodoPago = v.forma == "CASH" ? .efectivo : (v.forma == "MIXED" ? .mixto : .tarjeta)
+        let metodo: TaquillaMetodoPago = cobro?.metodo ?? delServidor
+        let debido: Double? = v.porDevolver.flatMap { $0 > 0.004 ? $0 : nil }
+        let sinCifra: Bool = debido == nil && cobro == nil && (v.porConfirmar || v.monto == nil)
+        let monto: Double = debido ?? cobro?.total ?? (sinCifra ? 0 : (v.monto ?? 0))
+        var caso = TaquillaDevolucion.sinBoleto(
+            monto: monto, metodo: metodo, tarjeta: min(monto, cobro?.tarjeta ?? (metodo == .efectivo ? 0 : monto)),
+            moneda: v.moneda, referencia: cobro?.referencia ?? v.referencia, clientSaleId: v.clientSaleId,
+            terminalId: v.terminalId ?? terminal?.id ?? "", sessionId: v.sessionId ?? sesion, ahora: Formato.iso(Date()),
+            // En efectivo no hay nada que anular en la terminal.
+            origen: metodo == .efectivo ? .servidor : .cobradoSinBoleto
+        )
+        caso.motivo = v.motivo
+        if cobro == nil && metodo == .mixto { caso.mixtoSinReparto = true }
+        if sinCifra { caso.montoPorConfirmar = true }
+        // La cifra de la venta: con ella cuadra el reparto que escriba el gerente.
+        caso.montoDeLaVenta = v.monto
+        if let c = cobro, !c.cajeroId.isEmpty { caso.cajeroId = c.cajeroId } else { caso.cajeroId = v.cajeroId }
+        caso.paraGerente = true
+        caso.funcion = cobro.flatMap { $0.resumen.funcion.isEmpty ? nil : $0.resumen.funcion }
+        caso.lugares = cobro.flatMap { $0.resumen.lugares.isEmpty ? nil : $0.resumen.lugares }
+        return caso
+    }
+
+    /// Un cambio confirmado: se lee lo que hay en el teléfono, se cambia y se escribe. `false` = no quedó guardado y lo de
+    /// memoria no se toca.
+    @discardableResult
+    private func guardarDevoluciones(
+        de dueno: Dueno? = nil, _ como: ([TaquillaDevolucion]) -> [TaquillaDevolucion]
+    ) -> Bool {
+        guard let d = dueno ?? duenoActual else { return false }
+        let base: [TaquillaDevolucion] = almacen.devoluciones.lista(usuarioId: d.usuarioId, organizacionId: d.organizacionId)
+        let siguiente: [TaquillaDevolucion] = como(base)
+        if siguiente != base
+            && !almacen.devoluciones.guardar(siguiente, usuarioId: d.usuarioId, organizacionId: d.organizacionId) { return false }
+        // En pantalla solo la lista de quien está dentro.
+        if esLaDeDentro(dueno) { devoluciones = siguiente }
+        return true
     }
 
     // MARK: Abrir y cerrar
@@ -327,7 +1223,47 @@ final class TaquillaCaja {
     /// Una venta «en proceso» NO se resuelve así: todavía puede completarse en el servidor, y dar por devuelta o perdida una venta que
     /// se completa es dinero (se sale sola de la cola cuando el servidor la acepta).
     func resolverPorRevisar(clientSaleId: String) {
-        guard cola.porRevisarConAccion.contains(where: { (v: TaquillaVentaEnCola) in v.clientSaleId == clientSaleId }) else { return }
+        guard let v = cola.porRevisarConAccion.first(where: { (v: TaquillaVentaEnCola) in v.clientSaleId == clientSaleId })
+        else { return }
+        // El servidor no se entera de esto: queda anotada como devuelta para que nadie la devuelva otra vez.
+        // Si ya se leyó que quedó registrada, devuelta o sin cobro, no hay nada que devolver.
+        if let fila = ventasDelServidor.first(where: {
+            $0.clientSaleId == v.clientSaleId && ($0.estado == .registrada || $0.estado == .devuelta || $0.sinCobro)
+        }) {
+            quitarRevisada(fila)
+            return
+        }
+        let pedido: Double? = v.conflicto?.tipo == .porDevolver ? v.conflicto?.monto : nil
+        let monto: Double = TaquillaDinero.redondear2(pedido ?? v.total)
+        let ahora: String = Formato.iso(Date())
+        if let abierta = devoluciones.first(where: { $0.clientSaleId == v.clientSaleId && $0.devuelto == nil }) {
+            // Sin quedar escrita no sale de la lista.
+            guard resolverDevolucion(id: abierta.id, porAvisar: true) else {
+                avisarDe(CobroConTerminal.noSeGuardoLaDevolucion)
+                return
+            }
+            cola.quitar(clientSaleId: clientSaleId)
+            guardarCola()
+            return
+        }
+        var caso = TaquillaDevolucion(
+            id: v.clientSaleId, folio: nil, monto: monto, efectivo: monto, tarjeta: 0, moneda: "MXN", origen: .servidor,
+            creada: ahora
+        )
+        caso.clientSaleId = v.clientSaleId
+        caso.terminalId = v.terminalId
+        caso.sessionId = v.sessionId
+        caso.devuelto = ahora
+        caso.porAvisar = true
+        caso.cajeroId = usuarioId
+        caso.motivo = CobroConTerminal.resueltaEnCaja
+        caso.lugares = v.resumen
+        caso.devueltaEnTurno = turno?.sessionId
+        // Sin quedar escrita no sale de la lista.
+        if !registrarDevolucion(caso) {
+            avisarDe(CobroConTerminal.noSeGuardoLaDevolucion)
+            return
+        }
         cola.quitar(clientSaleId: clientSaleId)
         guardarCola()
     }
@@ -347,6 +1283,8 @@ final class TaquillaCaja {
     func sincronizarCola(reintentarRechazadas: Bool = false, ahoraManual: Bool = false) async {
         if sincronizando || cierreEnCurso || cola.estaVacia { return }
         guard let servicio = self.servicio, let terminal = self.terminal else { return }
+        if !sesionPropia { return }
+        let marca: Int = generacion
         sincronizando = true
         defer { sincronizando = false }
         var registradas: Int = 0
@@ -359,6 +1297,8 @@ final class TaquillaCaja {
             TaquillaCola.puedeEnviarse(v, ahora: ahora, reintentarRechazadas: reintentarRechazadas, ahoraManual: ahoraManual)
         }
         for venta in porEnviar {
+            // Con la sesión de otro no se manda nada.
+            if !sesionVigente(marca) { break }
             // Una «en proceso» cuenta el envío ANTES de la respuesta: con un fallo de red o un 5xx también espera su turno y respeta los 5 s.
             cola.anotarEnvio(clientSaleId: venta.clientSaleId, ahora: reloj())
             do {

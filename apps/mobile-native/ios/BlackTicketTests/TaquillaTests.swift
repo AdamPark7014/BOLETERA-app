@@ -606,6 +606,10 @@ final class TaquillaErroresTests: XCTestCase {
         XCTAssertFalse(TaquillaErrores.turnoNoExiste(errorApi(400, servidor: "Otra cosa")))
         XCTAssertTrue(TaquillaErrores.terminalNoExiste(errorApi(400, servidor: "Terminal not found")))
         XCTAssertTrue(TaquillaErrores.terminalNoExiste(errorApi(400, servidor: "Terminal no encontrada")))
+        XCTAssertTrue(TaquillaErrores.terminalNoExiste(errorApi(404, servidor: "Terminal no encontrada")))
+        let conCodigo = ApiError.desde(codigo: 404, cuerpo: Data(#"{"code":"TERMINAL_NOT_FOUND","message":"x"}"#.utf8))
+        XCTAssertTrue(TaquillaErrores.terminalNoExiste(conCodigo))
+        XCTAssertFalse(TaquillaErrores.terminalNoExiste(errorApi(404, servidor: "Otra cosa")))
     }
 
     func testMensajeEnInglesNoSeEnsena() {

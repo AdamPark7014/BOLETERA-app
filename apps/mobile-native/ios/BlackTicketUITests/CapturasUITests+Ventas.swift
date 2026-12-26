@@ -110,6 +110,18 @@ extension CapturasUITests {
 
     /// Hace, en orden, las ventas de `BT_VENTAS`. Sin lista no vende nada (la hoja de cobro solo se abre y se cancela).
     func ventasDeTaquilla() {
+        _ = irAPestana("Vender")
+        pausa(0.8)
+        diagnosticarCobrar(botonDeCobrar(), "vender-antes-de-las-ventas")
+        let omitidasAntes: Int = omitidas.count
+        defer {
+            // Un paso de cobro que no se pudo hacer es un fallo, no un «omitido» en verde.
+            let saltados: [String] = omitidas.dropFirst(omitidasAntes).filter { (m: String) -> Bool in
+                return (m.hasPrefix("cobro-exito") || m.contains("no se puede pulsar")) && !m.contains("(aviso)")
+                    && !ventasPedidas.isEmpty
+            }
+            if !saltados.isEmpty { XCTFail("Se saltaron pasos de cobro: \(saltados.joined(separator: " | "))") }
+        }
         guard !ventasPedidas.isEmpty else {
             omitir("cobro-exito: esta variante no hace ventas (BT_VENTAS vacío): solo se abren y cancelan las hojas de cobro")
             return
@@ -131,13 +143,67 @@ extension CapturasUITests {
         }
     }
 
+    /// XCTest detiene la prueba entera si se pregunta `isHittable` por algo recortado por un desplazable: se mira antes.
+    func sePuedePreguntarSiSeToca(_ boton: XCUIElement) -> Bool {
+        let marco: CGRect = boton.frame
+        guard app.windows.firstMatch.frame.insetBy(dx: -1, dy: -1).contains(marco) else { return false }
+        let ident: String = boton.identifier
+        if ident.isEmpty { return boton.tocable }
+        let duenos = app.scrollViews.containing(NSPredicate(format: "identifier == %@", ident)).allElementsBoundByIndex
+        for dueno in duenos where dueno.exists {
+            if dueno.frame.intersects(marco) && !dueno.frame.insetBy(dx: -2, dy: -2).contains(marco) { return false }
+        }
+        return true
+    }
+
+    /// Deja en el registro de la corrida dónde está un botón de cobro, dónde la barra de pestañas, si se puede tocar y qué hay
+    /// encima de su centro: con eso se sabe si falla la app o el guion.
+    func diagnosticarCobrar(_ boton: XCUIElement, _ momento: String) {
+        let ventana: CGRect = app.windows.firstMatch.frame
+        var lineas: [String] = ["ventana=\(ventana)"]
+        if let barra = perfilDeLaBarraInferior() {
+            lineas.append("barra: Perfil en \(barra.frame) tocable=\(barra.isHittable)")
+        } else {
+            lineas.append("barra: no está en el árbol")
+        }
+        let teclado = app.keyboards.firstMatch
+        if teclado.exists { lineas.append("teclado=\(teclado.frame)") }
+        if boton.exists {
+            let marco: CGRect = boton.frame
+            let centro = CGPoint(x: marco.midX, y: marco.midY)
+            let toque: String = sePuedePreguntarSiSeToca(boton) ? String(boton.isHittable) : "recortado"
+            lineas.append(
+                "botón «\(boton.label)» id=\(boton.identifier) marco=\(marco) enabled=\(boton.isEnabled) "
+                    + "isHittable=\(toque) tocable=\(boton.tocable)"
+            )
+            if let foto = try? app.snapshot() {
+                var encima: [String] = []
+                func recorrer(_ e: XCUIElementSnapshot) {
+                    if e.frame.contains(centro) && (!e.identifier.isEmpty || !e.label.isEmpty) {
+                        encima.append("\(e.elementType.rawValue):\(e.identifier)«\(e.label.prefix(30))»\(e.frame)")
+                    }
+                    for hijo in e.children { recorrer(hijo) }
+                }
+                recorrer(foto)
+                lineas.append("en su centro (de atrás hacia delante): " + encima.suffix(12).joined(separator: " > "))
+            }
+        } else {
+            lineas.append("botón: no existe")
+        }
+        for l in lineas { print("[cobrar] \(variante) \(momento) · \(l)") }
+    }
+
     /// Pulsa un botón que `tocar` negaría por su etiqueta («Confirmar cobro», «Registrar cobro de…»). SOLO se llama desde las
     /// ventas de arriba, que ya comprobaron la etiqueta esperada y corren en la base desechable del runner.
     @discardableResult
     func pulsarDeVenta(_ elemento: XCUIElement) -> Bool {
         guard elemento.exists else { return false }
         _ = desplazarHasta(elemento, maximo: 4)
-        guard elemento.tocable, elemento.isEnabled else { return false }
+        diagnosticarCobrar(elemento, "antes-de-pulsar")
+        // La prueba de fuego es la de una persona: tocar su centro y que el toque le llegue.
+        guard elemento.isEnabled, elemento.tocable || (sePuedePreguntarSiSeToca(elemento) && elemento.isHittable) else {
+            return false
+        }
         tocarVisible(elemento)
         return true
     }
@@ -194,25 +260,21 @@ extension CapturasUITests {
         return confirmar
     }
 
-    /// Tarjeta y mixto preguntan «¿La terminal aprobó $X?»: se fotografía la pregunta y se contesta «Sí, aprobó …».
-    func contestarPreguntaDeLaTerminal(captura: String) {
-        // Hoja propia (`V4TaquillaConfirmaMonto`); si por algo saliera el diálogo del sistema, también se contesta.
-        let hoja = porId("taquilla.cobro.terminal")
-        let alerta = app.alerts.firstMatch
-        let salio: Bool = hoja.waitForExistence(timeout: 10) || alerta.exists
-        guard salio else {
-            omitir("\(captura)-pregunta: tras confirmar no salió la pregunta «¿La terminal aprobó…?» (se sigue por si ya vendió)")
+    /// Tarjeta y mixto, paso 2: «Cobra en la terminal». Se escribe la referencia, se fotografía y se toca «Ya cobré».
+    func pasoDeLaTerminal(captura: String) {
+        let yaCobre = porId("taquilla.terminal.ya-cobre")
+        guard yaCobre.waitForExistence(timeout: 25) else {
+            omitir("\(captura): tras «Confirmar total» no salió «Cobra en la terminal»")
+            volcar("sin-terminal-\(captura)")
             return
         }
-        pausa(0.6)
-        capturar("\(captura)-pregunta", nota: "hoja «¿La terminal aprobó…?»")
-        let si = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Sí, aprobó")).firstMatch
-        if si.exists {
-            si.tap()
-        } else {
-            omitir("\(captura)-pregunta: no trae «Sí, aprobó…»; se contesta «Revisar el monto» y no se vende")
-            let revisar = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Revisar")).firstMatch
-            if revisar.exists { revisar.tap() }
+        pausa(0.8)
+        llenarReferenciaDeTarjeta()
+        capturar("\(captura)-terminal", nota: "paso 2: la venta fija, «Ya cobré» y «No pasó»")
+        guard pulsarDeVenta(yaCobre) else {
+            omitir("\(captura): «Ya cobré» no se puede pulsar")
+            volcar("sin-ya-cobre-\(captura)")
+            return
         }
         pausa(1)
     }
@@ -220,6 +282,7 @@ extension CapturasUITests {
     /// Efectivo con CAMBIO mayor que cero: «Otro monto» y un importe grande en el teclado de la hoja.
     func ventaEnEfectivoConCambio() {
         guard abrirHojaDeCobro(metodo: "Efectivo") else {
+            diagnosticarCobrar(botonDeCobrar(), "cobro-exito-cambio-no-abre-la-hoja")
             omitir("cobro-exito-cambio: no se pudo abrir la hoja de cobro en efectivo")
             volcar("sin-hoja-venta-cambio")
             return
@@ -260,16 +323,16 @@ extension CapturasUITests {
         cerrarVentaConExito("cobro-exito-cambio", exigido: [porId("taquilla.exito.cambio"), porEtiqueta("Entrega de cambio")])
     }
 
-    /// Tarjeta: referencia inventada, hoja llena, pregunta de la terminal y éxito.
+    /// Tarjeta: confirmar el total, paso de la terminal con una referencia inventada y éxito.
     func ventaConTarjeta() {
         guard abrirHojaDeCobro(metodo: "Tarjeta") else {
+            diagnosticarCobrar(botonDeCobrar(), "cobro-exito-tarjeta-no-abre-la-hoja")
             omitir("cobro-exito-tarjeta: no se pudo abrir la hoja de cobro con tarjeta")
             volcar("sin-hoja-venta-tarjeta")
             return
         }
-        llenarReferenciaDeTarjeta()
-        capturar("cobro-tarjeta-llena", nota: "referencia de prueba escrita y total confirmado por el servidor")
-        guard let confirmar = confirmarDeLaHoja(prefijo: "Registrar", captura: "cobro-exito-tarjeta") else {
+        capturar("cobro-tarjeta-llena", nota: "paso 1: el total, antes de tocar la terminal")
+        guard let confirmar = confirmarDeLaHoja(prefijo: "Confirmar total", captura: "cobro-exito-tarjeta") else {
             cancelarHojaDeCobro()
             return
         }
@@ -278,13 +341,14 @@ extension CapturasUITests {
             cancelarHojaDeCobro()
             return
         }
-        contestarPreguntaDeLaTerminal(captura: "cobro-tarjeta")
+        pasoDeLaTerminal(captura: "cobro-exito-tarjeta")
         cerrarVentaConExito("cobro-exito-tarjeta", exigido: [porId("taquilla.exito.total")])
     }
 
     /// Mixto: $50 en efectivo con el teclado de la hoja y el resto en tarjeta.
     func ventaMixta() {
         guard abrirHojaDeCobro(metodo: "Mixto") else {
+            diagnosticarCobrar(botonDeCobrar(), "cobro-exito-mixto-no-abre-la-hoja")
             omitir("cobro-exito-mixto: no se pudo abrir la hoja de cobro mixto")
             volcar("sin-hoja-venta-mixto")
             return
@@ -296,9 +360,8 @@ extension CapturasUITests {
             return
         }
         pausa(0.8)
-        llenarReferenciaDeTarjeta()
-        capturar("cobro-mixto-llena", nota: "$50 en efectivo, el resto en tarjeta y referencia de prueba")
-        guard let confirmar = confirmarDeLaHoja(prefijo: "Registrar", captura: "cobro-exito-mixto") else {
+        capturar("cobro-mixto-llena", nota: "paso 1: $50 en efectivo y el resto en tarjeta")
+        guard let confirmar = confirmarDeLaHoja(prefijo: "Confirmar total", captura: "cobro-exito-mixto") else {
             cancelarHojaDeCobro()
             return
         }
@@ -307,7 +370,7 @@ extension CapturasUITests {
             cancelarHojaDeCobro()
             return
         }
-        contestarPreguntaDeLaTerminal(captura: "cobro-mixto")
+        pasoDeLaTerminal(captura: "cobro-exito-mixto")
         cerrarVentaConExito("cobro-exito-mixto", exigido: [porId("taquilla.exito.total")])
     }
 
@@ -316,14 +379,19 @@ extension CapturasUITests {
         // El identificador se propaga del contenedor del campo (`CampoBT`) a su título, al campo y a su ayuda: `porId` traería el
         // primero (el título, que nunca tiene el teclado). Se pide el CAMPO de texto, no cualquier elemento con ese identificador.
         let referencia = app.textFields.matching(identifier: "taquilla.cobro.tarjeta.referencia").firstMatch
+        if !referencia.exists {
+            // El campo sale al tocar «Anotar referencia de la terminal (opcional)».
+            let anotar = porId("taquilla.terminal.anotar-referencia")
+            if anotar.waitForExistence(timeout: 4) && anotar.tocable { anotar.tap() }
+        }
         guard referencia.waitForExistence(timeout: 4) else {
             omitir("cobro-tarjeta-llena (aviso): la hoja no trae el campo de referencia")
             return
         }
         _ = desplazarHasta(referencia, maximo: 3)
         // Si la hoja ya trae la referencia (la misma venta de la captura anterior), no se vuelve a teclear: salía «AUT-7421AUT-7421».
-        if (referencia.value as? String) == "AUT-7421" { return }
-        escribir(referencia, "AUT-7421")
+        if (referencia.value as? String) == "AUT7421" { return }
+        escribir(referencia, "AUT7421")
         cerrarTeclado()
         pausa(0.6)
     }

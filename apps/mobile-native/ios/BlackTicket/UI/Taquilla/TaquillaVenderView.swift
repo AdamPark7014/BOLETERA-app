@@ -236,6 +236,18 @@ struct TaquillaVenderView: View {
                 .onTapGesture { modelo.descartarAvisoSinSoltar() }
                 .accessibilityIdentifier("taquilla.vender.sin-soltar")
         }
+        // Lo que pasó con un cobro anotado para el gerente: se registró o quedó por devolver.
+        if let aviso = modelo.avisoDeAnotado {
+            BannerAviso(texto: aviso, tipo: .aviso, tamano: 17)
+                .onTapGesture { modelo.descartarAvisoDeAnotado() }
+                .accessibilityIdentifier("taquilla.vender.anotado")
+        }
+        // Lo que contestó el servidor al anotar una devolución (cuánto salió del cajón, o por qué no se pudo).
+        if let aviso = caja.avisoDeDevolucion {
+            BannerAviso(texto: aviso, tipo: .aviso, tamano: 17)
+                .onTapGesture { caja.descartarAvisoDeDevolucion() }
+                .accessibilityIdentifier("taquilla.vender.devolucion")
+        }
         if let aviso = TaquillaTurno.avisoDeTurnoLargo(caja.inicioDelTurno), caja.abierta {
             BannerAviso(texto: aviso, tipo: .aviso, tamano: 17)
         }

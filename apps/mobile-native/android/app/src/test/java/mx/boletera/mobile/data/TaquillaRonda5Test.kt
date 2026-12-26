@@ -74,11 +74,12 @@ class TaquillaRonda5Test {
     @Test
     fun elAvisoDeCambioDeTotalDiceQueCobrarEnLaTerminal() {
         assertEquals(
-            "El servidor calculó otro total: \$450.00 y no \$502.20. Cobra \$450.00 en la terminal.",
+            "El total cambió: ahora son \$450.00. Antes decía \$502.20. No se tocó la terminal: revísalo con la persona antes de seguir.",
             TotalConfirmado.avisoDeCambio(502.20, 450.0, 450.0, esParteDeTarjeta = false),
         )
         assertEquals(
-            "El servidor calculó otro total: \$450.00 y no \$502.20. En la terminal cobra solo la parte de tarjeta: \$350.00.",
+            "El total cambió: ahora son \$450.00. Antes decía \$502.20. No se tocó la terminal: revísalo con la persona antes de " +
+                "seguir. En tarjeta van \$350.00.",
             TotalConfirmado.avisoDeCambio(502.20, 450.0, 350.0, esParteDeTarjeta = true),
         )
     }

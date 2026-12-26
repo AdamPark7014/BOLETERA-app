@@ -7,9 +7,9 @@ import SwiftUI
 /// - Efectivo: «Exacto» viene marcado (dos toques en total). Total, «¿Con cuánto paga?» y Cambio se ven sin desplazar;
 ///   con el teléfono acostado la hoja se parte en dos columnas (Total y Cambio a la izquierda, los montos a la
 ///   derecha). «Otro monto» sin monto tecleado deja el botón apagado.
-/// - Tarjeta: se cobra en la terminal del banco; el botón dice el monto («Registrar cobro de $630.00 aprobado») y antes
-///   de registrar se pide confirmar el monto de la terminal. Se puede anotar la referencia.
-/// - Mixto: lo que se paga en efectivo; el resto va con tarjeta, con la misma confirmación del monto en tarjeta.
+/// - Tarjeta: se cobra en la terminal del banco, en dos pasos. «Confirmar total» aparta y ensaya en el servidor (la terminal
+///   no se toca); «Cobra en la terminal» (`TaquillaTerminalView`) enseña la venta congelada y «Ya cobré» la registra.
+/// - Mixto: lo que se paga en efectivo; el resto va con tarjeta, con los mismos dos pasos por la parte de tarjeta.
 /// - Cortesía: sin cobro, ya autorizada con el PIN del gerente.
 ///
 /// Mientras se envía, la hoja no se puede cerrar con el dedo.
@@ -23,29 +23,44 @@ struct TaquillaCobroHoja: View {
     let modelo: TaquillaVenderModelo
     /// Para entregar los boletos recién cobrados desde la pantalla de «Cobrado» (TQ3-05). Sin él no se ofrece entregar.
     var entregar: TaquillaEntregarModelo? = nil
+    /// Abierta para una venta que quedó con la terminal de por medio (al reabrir la app): al resolverla, la hoja se cierra.
+    var recuperacion = false
 
     @State private var recibidoTexto = ""
     @State private var otroMonto = false
     @State private var confirmarSalida = false
-    @State private var confirmarMonto = false
-    /// «Sí, aprobó $…»: el cobro se envía cuando esa hoja ya terminó de cerrarse, para que un 409 rápido («El total cambió») no
-    /// pida la segunda hoja con la primera todavía cerrándose.
-    @State private var enviarAlCerrarMonto = false
-    /// La cifra que la persona tenía en pantalla al tocar «Confirmar» con tarjeta o mixto: si el servidor da otra antes del
-    /// envío, `cobrar` no registra nada (TQ5-01).
-    @State private var totalAlConfirmar: Double?
-    /// Cuándo se abrieron Cobrar y la hoja del monto (reloj monótono): recién abiertos, confirmar no hace nada (`GraciaDeCobro`).
+    /// Cuándo se abrió Cobrar (reloj monótono): recién abierto, confirmar no hace nada (`GraciaDeCobro`).
     @State private var abiertoEn = ProcessInfo.processInfo.systemUptime
-    @State private var montoAbiertoEn: TimeInterval = 0
 
     private var compacto: Bool { return claseVertical == .compact }
 
     /// Lo que hace falta para «Cambiar de zona o cantidad» tras cobrar: el evento y sus zonas. No se ofrece con asientos exactos
     /// (el cambio por zona no los conserva), con cortesía ni con la venta guardada sin señal.
     private var origenDelCambio: TaquillaCambioOrigen? {
+        if let c = modelo.cobradoDeTerminal {
+            // La venta de la terminal es la congelada, aunque en Vender ya haya otra cosa a la vista.
+            guard c.resumen.asientos.isEmpty, let f = modelo.funciones.valor?.first(where: { $0.id == c.eventoId }) else {
+                return nil
+            }
+            return TaquillaCambioOrigen(eventId: f.id, ofertas: f.ofertas, ofertaActualId: c.ofertaId)
+        }
         guard let f = modelo.funcion else { return nil }
         if modelo.conAsientos || modelo.guardadaSinSenal || modelo.metodoCobrado == .cortesia { return nil }
         return TaquillaCambioOrigen(eventId: f.id, ofertas: f.ofertas, ofertaActualId: modelo.oferta?.id)
+    }
+
+    private var comprador: TaquillaComprador { return modelo.cobradoDeTerminal?.comprador ?? modelo.comprador }
+
+    /// Tarjeta o mixto sin red: no se cobra con la terminal.
+    private var sinRed: Bool {
+        return CobroConTerminal.sinRed(
+            metodo: metodo, cortesia: modelo.esCortesia, sinConexion: modelo.cajaDeLaVenta?.sinSenal == true
+        )
+    }
+
+    /// La recuperación ya no tiene nada que enseñar (se contestó «No pasó», se pasó a devolver…).
+    private var sinNadaQueRecuperar: Bool {
+        return recuperacion && modelo.cobrado == nil && modelo.cobroEnTerminal == nil && modelo.anotadoAhora == nil
     }
 
     private var metodo: TaquillaMetodoPago { return modelo.metodoEfectivo }
@@ -74,13 +89,21 @@ struct TaquillaCobroHoja: View {
                     guardadaSinSenal: modelo.guardadaSinSenal,
                     estimado: modelo.guardadaSinSenal && modelo.cotizacionEstimada,
                     caja: modelo.cajaDeLaVenta,
-                    correo: TaquillaCompartir.correoRealDe(modelo.comprador),
-                    zona: modelo.oferta?.nombre ?? "",
+                    correo: TaquillaCompartir.correoRealDe(comprador),
+                    zona: modelo.cobradoDeTerminal?.resumen.zona ?? modelo.oferta?.nombre ?? "",
                     origenDelCambio: origenDelCambio
                 ) {
                     modelo.nuevaVenta()
                     cerrar()
                 }
+            } else if let anotada = modelo.anotadoAhora {
+                TaquillaPendienteView(modelo: modelo, cobro: anotada) {
+                    modelo.siguienteVentaTrasAnotar()
+                    if modelo.cobroEnTerminal == nil { cerrar() }
+                }
+            } else if let pendiente = modelo.cobroEnTerminal {
+                TaquillaTerminalView(modelo: modelo, cobro: pendiente)
+                    .id(pendiente.clientSaleId)
             } else {
                 formulario
             }
@@ -89,7 +112,12 @@ struct TaquillaCobroHoja: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .taquillaHojaAlta()
-        .interactiveDismissDisabled(modelo.cobrando || modelo.cobrado != nil)
+        .interactiveDismissDisabled(
+            modelo.cobrando || modelo.cobrado != nil || modelo.cobroEnTerminal != nil || modelo.abriendoTerminal
+        )
+        .onChange(of: sinNadaQueRecuperar) { _, nada in
+            if nada { cerrar() }
+        }
         // TQ5-01: con tarjeta o mixto, la cifra de la terminal se confirma con el servidor al abrir la hoja.
         // Y se renueva sola mientras la hoja sigue abierta (`mantenerTotalVerificado`): una confirmación vieja no vale.
         .task { await modelo.mantenerTotalVerificado() }
@@ -111,25 +139,6 @@ struct TaquillaCobroHoja: View {
         } message: {
             Text("Puede que el cobro sí haya llegado. Revisa el Corte antes de cobrar de nuevo.")
         }
-        // La pregunta de la terminal es una hoja propia (cifra grande, un solo principal), no el diálogo del sistema que dejaba ver
-        // el texto de atrás y daba el mismo peso a sus dos botones.
-        .sheet(isPresented: $confirmarMonto, onDismiss: {
-            if enviarAlCerrarMonto {
-                enviarAlCerrarMonto = false
-                enviar()
-            }
-        }) {
-            V4TaquillaConfirmaMonto(
-                monto: montoEnTerminal,
-                detalle: detalleDeMonto,
-                confirmar: {
-                    guard GraciaDeCobro.aceptaElToque(abiertoEn: montoAbiertoEn, ahora: ProcessInfo.processInfo.systemUptime) else { return }
-                    enviarAlCerrarMonto = true
-                    confirmarMonto = false
-                },
-                revisar: { confirmarMonto = false }
-            )
-        }
         // 409 `ORDER_TOTAL_CHANGED`: antes y ahora; nada se cobra hasta que el cajero lo confirme. Con la terminal ya cobrada pide
         // solo la diferencia o cancelar para devolver.
         .sheet(item: totalCambiadoPendiente) { (cambio: TaquillaTotalCambiado) in
@@ -138,7 +147,9 @@ struct TaquillaCobroHoja: View {
                 confirmar: { confirmarTotalNuevo() },
                 cancelar: {
                     if modelo.cancelarTotalCambiado() { cerrar() }
-                }
+                },
+                // Si la devolución no se pudo guardar, la hoja se queda y lo dice.
+                error: modelo.avisoCobro == CobroConTerminal.noSeGuardoLaDevolucion ? modelo.avisoCobro : nil
             )
         }
         // 409 `SETTLEMENT_REFUND_REQUIRED` (o venta cancelada con la terminal ya cobrada): esta hoja se cierra y la raíz de la
@@ -176,23 +187,6 @@ struct TaquillaCobroHoja: View {
         Task {
             await modelo.cobrar(recibidoTexto: recibido, totalEsperado: esperado)
         }
-    }
-
-    /// Lo que debe haber aprobado la terminal: todo el total con tarjeta; en el pago mixto, solo la parte de tarjeta.
-    private var montoEnTerminal: Double {
-        if metodo == .mixto {
-            return TaquillaMixto.tarjeta(total: total, efectivoTexto: modelo.efectivoMixtoTexto)
-        }
-        return total
-    }
-
-    private var detalleDeMonto: String {
-        if metodo == .mixto {
-            let efectivo = TaquillaDinero.efectivoDeMixto(total: total, tecleado: modelo.efectivoMixtoTexto)
-            return "Efectivo " + Formato.moneda(efectivo) + " y tarjeta " + Formato.moneda(montoEnTerminal) + ". "
-                + TaquillaTextos.detalleMontoTarjeta
-        }
-        return TaquillaTextos.detalleMontoTarjeta
     }
 
     // MARK: Formulario
@@ -422,7 +416,7 @@ struct TaquillaCobroHoja: View {
             TaquillaSelectorMetodo(
                 opciones: TaquillaMetodoPago.deCobro,
                 seleccion: modelo.metodo,
-                bloqueado: modelo.hayCobroSinConfirmar || modelo.cobrando,
+                bloqueado: modelo.hayCobroSinConfirmar || modelo.cobrando || modelo.ventaBloqueada,
                 alto: compacto || conTeclado ? 52 : 92
             ) { (nuevo: TaquillaMetodoPago) in
                 modelo.elegirMetodo(nuevo)
@@ -526,7 +520,8 @@ struct TaquillaCobroHoja: View {
 
     /// Pago mixto: lo que se paga en efectivo (se escribe con el teclado) y lo que queda para la tarjeta.
     private func bloqueMixto(bajo: Bool) -> some View {
-        let tarjeta = TaquillaMixto.tarjeta(total: total, efectivoTexto: modelo.efectivoMixtoTexto)
+        // La cifra de la tarjeta es la que confirma el API: aquí no se calcula.
+        let tarjeta: Double? = cifraLista ? modelo.parteEnTarjeta(total) : nil
         return VStack(alignment: .leading, spacing: 8) {
             // TQ6-04 / TQ6-12: efectivo y «Tarjeta (el resto)» van en UNA tarjeta (antes eran dos) y la cifra baja un paso:
             // en el teléfono de pie el teclado de 56 pt, la tarjeta y la referencia caben sobre la barra.
@@ -542,7 +537,7 @@ struct TaquillaCobroHoja: View {
                     .accessibilityLabel("Efectivo: \(modelo.efectivoMixtoTexto.isEmpty ? "cero" : modelo.efectivoMixtoTexto) pesos")
                     .accessibilityIdentifier(TaquillaIdsR8.cobroMixtoEfectivo)
                 Divider().overlay(piel.borde)
-                TaquillaFilaDato(titulo: "Tarjeta (el resto)", valor: cifraLista ? Formato.moneda(tarjeta) : "—")
+                TaquillaFilaDato(titulo: "Tarjeta (el resto)", valor: tarjeta.map { Formato.moneda(max(0, $0)) } ?? "—")
                     .accessibilityIdentifier(TaquillaIdsR8.cobroMixtoTarjeta)
             }
             .taqTarjeta(piel, relleno: bajo ? 12 : 14)
@@ -554,7 +549,7 @@ struct TaquillaCobroHoja: View {
                     .foregroundStyle(piel.aviso)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            campoReferencia(conAyuda: false)
+            infoDeTerminal
         }
     }
 
@@ -602,6 +597,12 @@ struct TaquillaCobroHoja: View {
                 tipo: .aviso, tamano: 17
             )
             .accessibilityIdentifier("taquilla.cobro.sin-senal")
+        }
+        if sinRed {
+            BannerAviso(
+                texto: CobroConTerminal.sinConexion + ". " + CobroConTerminal.sinConexionDetalle, tipo: .error, tamano: 17
+            )
+            .accessibilityIdentifier("taquilla.cobro.sin-red")
         }
         estadoDelTotal
         // TQ6-02: «Asientos apartados · N min», o el aviso de que otro aparato ya los tomó.
@@ -680,6 +681,15 @@ struct TaquillaCobroHoja: View {
                 .font(V4Taq.texto(17))
                 .foregroundStyle(piel.tintaSuave)
                 .multilineTextAlignment(.leading)
+            // Lo que costaría con cada forma de pago, cuando no cuestan igual (importes del servidor).
+            if metodo != .cortesia && cifraLista, let c = modelo.cotizacion,
+               let formas = TaquillaEnsayo.textoPorForma(porForma: c.porForma, ahorros: c.ahorros) {
+                Text(formas)
+                    .font(V4Taq.texto(15, .medium))
+                    .foregroundStyle(piel.tintaSuave)
+                    .multilineTextAlignment(.leading)
+                    .accessibilityIdentifier("taquilla.cobro.por-forma")
+            }
             // La taquilla no cobra cargo por servicio (maqueta 08): se dice para que nadie lo busque.
             if metodo != .cortesia && cifraLista && modelo.cotizacion?.desgloseSiAporta == nil {
                 Text("Sin cargo por servicio")
@@ -860,41 +870,28 @@ struct TaquillaCobroHoja: View {
 
     // MARK: Tarjeta
 
-    private var enlaceReferencia: Binding<String> {
-        return Binding<String>(
-            get: { modelo.referenciaTarjeta },
-            set: { modelo.referenciaTarjeta = String($0.prefix(24)) }
-        )
-    }
-
-    /// `conAyuda`: la línea que dice dónde se lee la referencia en la terminal. En el pago mixto va sin ella para que el
-    /// teclado quepa completo; la tarjeta sola sí la lleva.
-    private func campoReferencia(conAyuda: Bool) -> some View {
-        CampoBT(
-            titulo: "Referencia (opcional)",
-            texto: enlaceReferencia,
-            marcador: "Últimos 4 o autorización",
-            teclado: .asciiCapable,
-            mayusculas: .characters,
-            corregir: false,
-            ayuda: conAyuda ? TaquillaTextos.ayudaReferencia(aparato: TextosSalida.aparatoActual()) : nil,
-            tamanoAyuda: 16,
-            tamano: 19
-        )
-        .accessibilityIdentifier(TaquillaIdsR8.cobroReferencia)
+    /// «Cobro con terminal bancaria»: en este paso todavía no se pasa la tarjeta. La referencia se anota después, con la
+    /// terminal ya cobrada (`TaquillaTerminalView`).
+    private var infoDeTerminal: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(CobroConTerminal.tituloTerminal)
+                .font(V4Taq.texto(17, .bold))
+                .foregroundStyle(piel.v4.tx)
+            Text(sinRed ? CobroConTerminal.sinConfirmarNoSeUsa : CobroConTerminal.antesDeLaTerminal)
+                .font(V4Taq.texto(16))
+                .foregroundStyle(piel.v4.tx2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .background(piel.v4.bg2, in: RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("taquilla.cobro.info-terminal")
     }
 
     private var seccionTarjeta: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            BannerAviso(
-                texto: cifraLista
-                    ? TaquillaTextos.avisoTarjeta(total: total)
-                    : TaquillaTotalVerificado.esperaAntesDeCobrar,
-                tipo: .info,
-                tamano: 17
-            )
-            campoReferencia(conAyuda: true)
-        }
+        infoDeTerminal
     }
 
     // MARK: Mixto
@@ -902,7 +899,8 @@ struct TaquillaCobroHoja: View {
     private var enlaceMixto: Binding<String> {
         return Binding<String>(
             get: { modelo.efectivoMixtoTexto },
-            set: { modelo.efectivoMixtoTexto = $0 }
+            // Con la venta congelada o un cobro sin respuesta el teclado no cambia el efectivo.
+            set: { modelo.cambiarEfectivoMixto($0) }
         )
     }
 
@@ -922,10 +920,11 @@ struct TaquillaCobroHoja: View {
     // MARK: Botón
 
     private var puedeConfirmar: Bool {
-        if modelo.cobrando || modelo.cotizacion == nil { return false }
+        if modelo.cobrando || modelo.abriendoTerminal || modelo.cotizacion == nil { return false }
         // TQ6-02: si otro aparato ya tomó los asientos, no se cobra.
         if modelo.apartadoEstado.estaOcupado { return false }
         if !modelo.totalVerificado && !modelo.hayCobroSinConfirmar { return false }
+        if sinRed { return false }
         switch metodo {
         case .efectivo:
             return TaquillaEfectivo.puedeConfirmar(total: total, recibidoTexto: recibidoTexto, otroMonto: otroMonto)
@@ -940,11 +939,12 @@ struct TaquillaCobroHoja: View {
 
     /// El total se está confirmando con el servidor (todavía sin error): el botón enseña una ruedita.
     private var esperandoElTotal: Bool {
-        return !cifraLista && modelo.errorVerificacion == nil && !modelo.hayCobroSinConfirmar
+        return modelo.abriendoTerminal || (!cifraLista && modelo.errorVerificacion == nil && !modelo.hayCobroSinConfirmar)
     }
 
     private var tituloConfirmar: String {
         if modelo.hayCobroSinConfirmar { return "Reintentar cobro" }
+        if sinRed { return CobroConTerminal.confirmar }
         if !cifraLista {
             return modelo.errorVerificacion == nil ? TaquillaTotalVerificado.botonConfirmando : TaquillaTotalVerificado.botonSinConfirmar
         }
@@ -955,10 +955,10 @@ struct TaquillaCobroHoja: View {
         ) {
             return falta
         }
+        // Con tarjeta o mixto son dos pasos: primero «Confirmar total» y luego, con la venta fija, la terminal.
         switch metodo {
         case .efectivo: return "Confirmar cobro \(Formato.moneda(total))"
-        case .tarjeta: return TaquillaTextos.cobroTarjeta(total: total)
-        case .mixto: return TaquillaTextos.cobroMixto(tarjeta: montoEnTerminal)
+        case .tarjeta, .mixto: return CobroConTerminal.confirmar
         case .cortesia: return "Registrar cortesía"
         }
     }
@@ -986,14 +986,14 @@ struct TaquillaCobroHoja: View {
     private func ordenCobrada(_ cobro: TaquillaCobro) -> TaquillaOrden? {
         return TaquillaEntregas.ordenDeCobro(
             cobro: cobro,
-            funcion: modelo.funcion?.titulo ?? "",
-            comprador: modelo.comprador.nombre,
-            cantidad: modelo.cantidad
+            funcion: modelo.cobradoDeTerminal?.resumen.funcion ?? modelo.funcion?.titulo ?? "",
+            comprador: comprador.nombre,
+            cantidad: modelo.cobradoDeTerminal?.resumen.boletos ?? modelo.cantidad
         )
     }
 
-    /// Con tarjeta (y con el pago mixto) el primer toque pide confirmar el monto de la terminal; el reintento de un
-    /// cobro que ya se confirmó no lo vuelve a pedir.
+    /// Con tarjeta (y con el pago mixto) este toque es «Confirmar total»: se aparta, se ensaya y, si cuadra, la venta queda fija
+    /// y la hoja pasa a «Cobra en la terminal».
     private func tocarConfirmar() {
         // El segundo toque de un doble toque en «Cobrar» cae aquí: recién abierto, no confirma.
         guard GraciaDeCobro.aceptaElToque(abiertoEn: abiertoEn, ahora: ProcessInfo.processInfo.systemUptime) else { return }
@@ -1003,9 +1003,8 @@ struct TaquillaCobroHoja: View {
         }
         switch metodo {
         case .tarjeta, .mixto:
-            totalAlConfirmar = total
-            montoAbiertoEn = ProcessInfo.processInfo.systemUptime
-            confirmarMonto = true
+            // Si el total cambió no se abre: la hoja ya enseña el nuevo y se vuelve a tocar.
+            Task { await modelo.abrirTerminal() }
         case .efectivo, .cortesia:
             enviar()
         }
@@ -1013,10 +1012,8 @@ struct TaquillaCobroHoja: View {
 
     private func enviar() {
         let recibido = recibidoTexto
-        let esperado = totalAlConfirmar
-        totalAlConfirmar = nil
         Task {
-            await modelo.cobrar(recibidoTexto: recibido, totalEsperado: esperado)
+            await modelo.cobrar(recibidoTexto: recibido)
         }
     }
 

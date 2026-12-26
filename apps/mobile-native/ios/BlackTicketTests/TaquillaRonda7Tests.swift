@@ -40,7 +40,9 @@ final class TaqR7CotizacionCuerpoTests: XCTestCase {
     /// La cotización y el cobro hablan de la misma forma de pago: lo que se cotiza es lo que el cobro manda.
     func testLaCotizacionYElCobroUsanLaMismaFormaDePago() {
         for metodo in TaquillaMetodoPago.deCobro {
-            let venta = TaquillaVenta(eventId: "ev1", offerId: "o1", cantidad: 1, metodo: metodo, tipos: [:])
+            var venta = TaquillaVenta(eventId: "ev1", offerId: "o1", cantidad: 1, metodo: metodo, tipos: [:])
+            // Un mixto de verdad lleva algo en efectivo: con $0 sería una venta con tarjeta.
+            if metodo == .mixto { venta.efectivoMixto = 100 }
             let cotizado = cuerpo(metodo)["paymentMethod"] as? String
             let cobro = TaquillaCuerpos.cobro(
                 terminalId: "t1", sessionId: "s1", cajeroId: "u1", venta: venta, clientSaleId: "id",
@@ -69,8 +71,9 @@ final class TaqR7FirmaTests: XCTestCase {
         return TaquillaVenta(eventId: "ev1", offerId: "o1", cantidad: 2, metodo: metodo, tipos: [:])
     }
 
-    func testEfectivoYMixtoComparteCotizacion() {
-        XCTAssertEqual(venta(.efectivo).firmaCotizacion, venta(.mixto).firmaCotizacion)
+    /// Con precio por forma de pago cuestan distinto: al cambiar de una a otra se vuelve a pedir el total.
+    func testEfectivoYMixtoNoComparteCotizacion() {
+        XCTAssertNotEqual(venta(.efectivo).firmaCotizacion, venta(.mixto).firmaCotizacion)
     }
 
     func testLaTarjetaPideOtraCotizacion() {
@@ -129,19 +132,20 @@ final class TaqR7CargosAparteTests: XCTestCase {
 
 final class TaqR7TotalVerificadoTests: XCTestCase {
 
-    func testElAvisoDeCambioDiceLaCifraQueHayQueCobrar() {
+    func testElAvisoDeCambioDiceLasDosCifrasYQueNoSeTocoLaTerminal() {
         let texto = TaquillaTotalVerificado.avisoDeCambio(antes: 558, ahora: 500, enTerminal: 500)
-        XCTAssertTrue(texto.contains(Formato.moneda(500)))
+        XCTAssertTrue(texto.contains("ahora son " + Formato.moneda(500)), texto)
         XCTAssertTrue(texto.contains(Formato.moneda(558)))
-        XCTAssertTrue(texto.contains("Cobra " + Formato.moneda(500)))
+        XCTAssertTrue(texto.contains("No se tocó la terminal"), texto)
+        XCTAssertFalse(texto.contains("Cobra "), texto)
     }
 
     /// En pago mixto a la terminal solo le toca la parte de tarjeta: nunca se le pide cobrar el total completo.
     func testEnMixtoElAvisoPideSoloLaParteDeTarjeta() {
         let texto = TaquillaTotalVerificado.avisoDeCambio(antes: 1000, ahora: 1050, enTerminal: 750, esParteDeTarjeta: true)
         XCTAssertTrue(texto.contains(Formato.moneda(1050)), texto)
-        XCTAssertTrue(texto.contains("solo la parte de tarjeta: " + Formato.moneda(750)), texto)
-        XCTAssertFalse(texto.contains("Cobra " + Formato.moneda(1050)), texto)
+        XCTAssertTrue(texto.contains("En tarjeta van " + Formato.moneda(750)), texto)
+        XCTAssertFalse(texto.contains("Cobra "), texto)
     }
 
     func testElTotalConfirmadoDiceDeDondeSale() {

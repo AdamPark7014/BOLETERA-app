@@ -84,6 +84,8 @@ struct TaquillaApartado: Equatable {
     let vence: Date
     /// La venta para la que se pidió (`ApartadoDeVenta.clave`); vacía si el servidor ya lo rechazó.
     var venta: String = ""
+    /// Las butacas que apartó el servidor (también en venta por cantidad); `nil` si no las dijo, vacía en admisión general.
+    var butacas: [String]? = nil
 
     func segundosRestantes(ahora: Date = Date()) -> Int {
         return max(0, Int(vence.timeIntervalSince(ahora).rounded(.down)))
@@ -121,13 +123,15 @@ struct TaquillaRespuestaApartado: Decodable, Equatable {
     let holdIds: [String]
     let expiraEn: String?
     let segundos: Int?
+    var seatIds: [String]? = nil
 
-    private enum Llaves: String, CodingKey { case holdIds, expiresAt, ttlSeconds }
+    private enum Llaves: String, CodingKey { case holdIds, expiresAt, ttlSeconds, seatIds }
 
-    init(holdIds: [String], expiraEn: String?, segundos: Int?) {
+    init(holdIds: [String], expiraEn: String?, segundos: Int?, seatIds: [String]? = nil) {
         self.holdIds = holdIds
         self.expiraEn = expiraEn
         self.segundos = segundos
+        self.seatIds = seatIds
     }
 
     init(from decoder: Decoder) throws {
@@ -135,6 +139,7 @@ struct TaquillaRespuestaApartado: Decodable, Equatable {
         self.holdIds = c.lista(.holdIds, de: String.self)
         self.expiraEn = c.texto(.expiresAt)
         self.segundos = c.entero(.ttlSeconds)
+        self.seatIds = c.contains(.seatIds) ? c.lista(.seatIds, de: String.self) : nil
     }
 }
 
@@ -160,8 +165,11 @@ enum TaquillaApartados {
     static let rutaRenovar = "inventory/staff/holds/renew"
     static let rutaEstado = "inventory/staff/holds/status"
 
-    static func cuerpoRenovar(sessionId: String, ids: [String]) -> [String: Any] {
-        return ["holdIds": ids, "sessionId": sessionId]
+    /// `paraCobrar`: la terminal está a punto de abrirse; el servidor deja al menos el plazo de un cobro.
+    static func cuerpoRenovar(sessionId: String, ids: [String], paraCobrar: Bool = false) -> [String: Any] {
+        var cuerpo: [String: Any] = ["holdIds": ids, "sessionId": sessionId]
+        if paraCobrar { cuerpo["paraCobrar"] = true }
+        return cuerpo
     }
 
     /// La respuesta de renovar o consultar: los segundos del servidor mandan, también el 0 (último segundo); la fecha no,
@@ -169,7 +177,9 @@ enum TaquillaApartados {
     static func apartadoConTiempo(_ respuesta: TaquillaRespuestaApartado, ahora: Date = Date()) -> TaquillaApartado? {
         let ids: [String] = respuesta.holdIds.filter { (id: String) in !id.isEmpty }
         guard !ids.isEmpty, let segundos = respuesta.segundos else { return nil }
-        return TaquillaApartado(holdIds: ids, vence: ahora.addingTimeInterval(Double(max(0, segundos))))
+        return TaquillaApartado(
+            holdIds: ids, vence: ahora.addingTimeInterval(Double(max(0, segundos))), butacas: respuesta.seatIds
+        )
     }
     /// Lo que dura un apartado si el servidor no lo dice (300 s en el API).
     static let segundosPorOmision = 300
@@ -184,7 +194,8 @@ enum TaquillaApartados {
         eventId: String,
         offerId: String,
         cantidad: Int,
-        asientos: [String] = []
+        asientos: [String] = [],
+        heredaDe: [String] = []
     ) -> [String: Any] {
         var cuerpo: [String: Any] = [
             "terminalId": terminalId,
@@ -197,6 +208,8 @@ enum TaquillaApartados {
         } else {
             cuerpo["seatIds"] = asientos
         }
+        // Volver a apartar en la misma hoja hereda el reloj del primer apartado (el tope lo pone el servidor).
+        if !heredaDe.isEmpty { cuerpo["heredaDe"] = heredaDe }
         return cuerpo
     }
 
@@ -210,10 +223,12 @@ enum TaquillaApartados {
         let ids: [String] = respuesta.holdIds.filter { (id: String) in !id.isEmpty }
         if ids.isEmpty { return nil }
         if let fecha = Formato.fecha(respuesta.expiraEn), fecha > ahora {
-            return TaquillaApartado(holdIds: ids, vence: fecha)
+            return TaquillaApartado(holdIds: ids, vence: fecha, butacas: respuesta.seatIds)
         }
         let segundos: Int = (respuesta.segundos ?? 0) > 0 ? (respuesta.segundos ?? 0) : segundosPorOmision
-        return TaquillaApartado(holdIds: ids, vence: ahora.addingTimeInterval(Double(segundos)))
+        return TaquillaApartado(
+            holdIds: ids, vence: ahora.addingTimeInterval(Double(segundos)), butacas: respuesta.seatIds
+        )
     }
 
     /// ¿Toca renovar? Faltan menos de `renovarFaltando` s (o ya venció).
@@ -248,8 +263,10 @@ enum TaquillaApartados {
         return "Otro aparato ya tomó esos asientos. Baja la cantidad o cambia la zona."
     }
 
-    static let textoSinApartar = "No se pudieron apartar los asientos. Puedes cobrar, pero otro aparato podría vender esos lugares."
+    static let textoSinApartar = "No se pudieron apartar los asientos. En efectivo puedes cobrar, pero otro aparato podría vender esos lugares."
     static let textoVencido = "Los asientos apartados vencieron y se volvieron a apartar. Toca «Cobrar» otra vez."
+    /// Con la terminal ya abierta: «Cobrar» otra vez se leería como cobrar de nuevo la tarjeta.
+    static let vencidoConTerminal = "Los lugares apartados vencieron y se volvieron a apartar. No cobres otra vez en la terminal: registra el cobro aprobado."
 
     /// 409 del servidor: «Seat … held by another user», «Only N of M tickets available…».
     static func esOcupado(_ error: Error) -> Bool {
@@ -273,21 +290,20 @@ extension TaquillaServicio {
         eventId: String,
         offerId: String,
         cantidad: Int,
-        asientos: [String] = []
+        asientos: [String] = [],
+        heredaDe: [String] = []
     ) async throws -> TaquillaRespuestaApartado {
         let cuerpo: [String: Any] = TaquillaApartados.cuerpoApartar(
             terminalId: terminalId, sessionId: sessionId, eventId: eventId, offerId: offerId, cantidad: cantidad,
-            asientos: asientos
+            asientos: asientos, heredaDe: heredaDe
         )
         return try await api.post("taquilla/holds", json: cuerpo, como: TaquillaRespuestaApartado.self)
     }
 
     /// `POST inventory/staff/holds/renew`: alarga el MISMO apartado (sin soltarlo). 404 = API anterior; 409 con su código.
-    func renovarApartado(sessionId: String, holdIds: [String]) async throws -> TaquillaApartado {
-        let respuesta = try await api.post(
-            TaquillaApartados.rutaRenovar, json: TaquillaApartados.cuerpoRenovar(sessionId: sessionId, ids: holdIds),
-            como: TaquillaRespuestaApartado.self
-        )
+    func renovarApartado(sessionId: String, holdIds: [String], paraCobrar: Bool = false) async throws -> TaquillaApartado {
+        let cuerpo = TaquillaApartados.cuerpoRenovar(sessionId: sessionId, ids: holdIds, paraCobrar: paraCobrar)
+        let respuesta = try await api.post(TaquillaApartados.rutaRenovar, json: cuerpo, como: TaquillaRespuestaApartado.self)
         guard let apartado = TaquillaApartados.apartadoConTiempo(respuesta) else { throw ApiError.sinConexion }
         return apartado
     }
@@ -508,6 +524,12 @@ enum TaquillaCobroPerdido {
                 + "Si no la registra, devuelve el cobro en la terminal."
         case .totalCambio:
             let nuevo: Double = i.totalNuevo ?? i.total
+            if nuevo < i.total - 0.004 {
+                let sobra: Double = TaquillaDinero.redondear2(max(0, i.monto - nuevo))
+                return "El total bajó a " + Formato.moneda(nuevo)
+                    + (sobra > 0.004 ? ": devuelve " + Formato.moneda(sobra) + " en la terminal" : "")
+                    + ". Registra la venta, o cancela y devuelve el cobro en la terminal."
+            }
             let falta: Double = TaquillaDinero.redondear2(max(0, nuevo - i.total))
             return "El total ahora es " + Formato.moneda(nuevo) + ": faltan " + Formato.moneda(falta)
                 + ". Cobra la diferencia y registra la venta, o cancela y devuelve el cobro en la terminal."

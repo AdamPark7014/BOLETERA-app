@@ -107,6 +107,14 @@ final class TaqR8ApartadosTests: XCTestCase {
         XCTAssertEqual(c["eventId"] as? String, "ev1")
         XCTAssertEqual(c["offerId"] as? String, "o1")
         XCTAssertEqual(c["quantity"] as? Int, 3)
+        XCTAssertNil(c["heredaDe"], "El primer apartado de la hoja no hereda de nadie")
+    }
+
+    func testVolverAApartarEnLaMismaHojaDiceDeCualesViene() {
+        let c = TaquillaApartados.cuerpoApartar(
+            terminalId: "t1", sessionId: "s1", eventId: "ev1", offerId: "o1", cantidad: 1, heredaDe: ["h1", "h2"]
+        )
+        XCTAssertEqual(c["heredaDe"] as? [String], ["h1", "h2"])
     }
 
     func testSiElServidorNoPuedeDevolverSeAvisaQueSigueApartado() async {

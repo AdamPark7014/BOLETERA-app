@@ -269,14 +269,17 @@ struct TaquillaVenta: Equatable {
     /// cotizar con otra forma de pago que la de la orden es cotizar otro total.
     var metodoDeCotizacion: String { return metodo.api }
 
-    /// Lo que cambia el total: función, zona, cantidad, tipos, código y la forma de pago con la que el servidor cotiza.
-    /// Efectivo y mixto comparten cotización (los dos son `CASH`); la tarjeta pide otra.
+    /// De qué forma es el total. El mixto no comparte el del efectivo: con precio por forma de pago cuesta distinto (el
+    /// ensayo lo cotiza con tarjeta) y al cambiar de uno a otro hay que volver a pedirlo.
+    var familiaDeCotizacion: String { return metodo == .mixto ? "MIXED" : metodo.api }
+
+    /// Lo que cambia el total: función, zona, cantidad, tipos, código y la forma de pago (efectivo, mixto o tarjeta).
     var firmaCotizacion: String {
         var partes: [String] = []
         for par in TaquillaTipos.partidas(tipos) { partes.append("\(par.id)=\(par.cantidad)") }
         let tiposTexto = partes.joined(separator: ",")
         let codigo = codigoPromo.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        return "\(eventId)|\(offerId)|\(cantidad)|\(tiposTexto)|p=\(codigo)|m=\(metodoDeCotizacion)"
+        return "\(eventId)|\(offerId)|\(cantidad)|\(tiposTexto)|p=\(codigo)|m=\(familiaDeCotizacion)"
     }
 }
 
@@ -465,6 +468,7 @@ enum TaquillaCuerpos {
     /// - `totalEsperado`: el total que el cajero tenía en pantalla al tocar Cobrar (`checkoutData.expectedTotal`; en el mixto,
     ///   el total completo). Si el real es MAYOR el servidor no cobra y contesta 409 `ORDER_TOTAL_CHANGED`. La cortesía no lo
     ///   manda: no cobra nada.
+    /// - `totalEnsayado`: el total del ensayo (con los lugares apartados); la orden tiene que dar ESE, ni más ni menos.
     static func cobro(
         terminalId: String,
         sessionId: String,
@@ -478,7 +482,8 @@ enum TaquillaCuerpos {
         motivo: String?,
         total: Double? = nil,
         holdIds: [String]? = nil,
-        totalEsperado: Double? = nil
+        totalEsperado: Double? = nil,
+        totalEnsayado: Double? = nil
     ) -> [String: Any] {
         var datos: [String: Any] = [
             "eventId": venta.eventId,
@@ -502,16 +507,31 @@ enum TaquillaCuerpos {
             if venta.metodo == .mixto, let total {
                 let efectivo: Double = TaquillaDinero.redondear2(min(max(venta.efectivoMixto ?? 0, 0), max(0, total)))
                 let tarjeta: Double = TaquillaDinero.redondear2(total - efectivo)
-                let partes: [[String: Any]] = [
-                    ["method": "CASH", "amount": efectivo],
-                    ["method": "CARD", "amount": tarjeta],
-                ]
-                datos["paymentParts"] = partes
+                // Una parte en $0 ya no es mixto: va solo la que lleva dinero y la venta se cobra con esa forma.
+                let conDinero: [(String, Double)] = [("CASH", efectivo), ("CARD", tarjeta)].filter { $0.1 > 0.004 }
+                if conDinero.count == 1 {
+                    datos["paymentMethod"] = conDinero[0].0
+                    if conDinero[0].0 == "CARD" {
+                        datos.removeValue(forKey: "cashReceived")
+                        datos.removeValue(forKey: "changeGiven")
+                    }
+                }
+                if !conDinero.isEmpty {
+                    let partes: [[String: Any]] = conDinero.map { par -> [String: Any] in
+                        return ["method": par.0, "amount": par.1]
+                    }
+                    datos["paymentParts"] = partes
+                }
+                // La misma marca que lleva el ensayo, solo cuando de verdad son dos formas.
+                if conDinero.count == 2 { datos["mixed"] = true }
             }
             let codigo = venta.codigoPromo.trimmingCharacters(in: .whitespacesAndNewlines)
             if !codigo.isEmpty { datos["discountCode"] = codigo }
             if let totalEsperado, totalEsperado.isFinite, totalEsperado >= 0 {
                 datos["expectedTotal"] = TaquillaDinero.redondear2(totalEsperado)
+            }
+            if let totalEnsayado, totalEnsayado.isFinite, totalEnsayado >= 0 {
+                datos["totalEnsayado"] = TaquillaDinero.redondear2(totalEnsayado)
             }
         }
         let tipos = tiposDeCobro(venta.tipos)
@@ -519,6 +539,8 @@ enum TaquillaCuerpos {
         // TQ6-02: los asientos que se apartaron al abrir el cobro; la orden los consume en vez de apartar otros.
         // Va SIEMPRE, también vacía: sin la lista, al subir una venta guardada el servidor suelta apartados de la caja que pueden ser de otra venta.
         datos["holdIds"] = holdIds ?? [String]()
+        // Esta caja registra sus devoluciones con `devolver`/`registrar`: lo cobrado sin boletos entra al esperado del corte.
+        datos["registraDevoluciones"] = true
         // T7: los asientos exactos; el servidor los aparta si los `holdIds` ya no valen.
         if !venta.asientos.isEmpty { datos["seatIds"] = venta.asientos }
 
@@ -556,12 +578,25 @@ enum TaquillaCuerpos {
     }
 
     /// `POST taquilla/session/end`. El PIN de gerente solo viaja si se pidió; nunca se guarda.
-    static func cerrarTurno(sessionId: String, contado: Double, pin: String?) -> [String: Any] {
+    static func cerrarTurno(
+        sessionId: String, contado: Double, pin: String?, pendientes: [[String: Any]] = [], motivo: String? = nil,
+        sinLeer: Bool = false
+    ) -> [String: Any] {
         var cuerpo: [String: Any] = [
             "sessionId": sessionId,
             "closingCashCounted": TaquillaDinero.redondear2(contado),
         ]
         if let pin, !pin.isEmpty { cuerpo["managerPin"] = pin }
+        // Cobros de terminal sin registrar: quedan anotados en el corte (exige PIN y motivo).
+        if !pendientes.isEmpty {
+            cuerpo["pendientes"] = pendientes
+            cuerpo["motivo"] = motivo ?? CobroConTerminal.motivoDelCierre
+        }
+        // No se pudieron leer las ventas del turno: se cierra con PIN y motivo.
+        if sinLeer {
+            cuerpo["sinLeer"] = true
+            if cuerpo["motivo"] == nil { cuerpo["motivo"] = CobroConTerminal.motivoSinLeer }
+        }
         return cuerpo
     }
 
@@ -625,7 +660,7 @@ enum TaquillaErrores {
     ]
 
     private static let patronEspanol =
-        "[áéíóúñ¿¡]|\\b(el|la|los|las|del|sin|que|para|ya|una|turno|boleto|boletos|orden|caja|función)\\b"
+        "[áéíóúñ¿¡]|\\b(el|la|los|las|del|sin|que|para|ya|una|turno|boleto|boletos|orden|caja|función|encontrada|encontrado)\\b"
 
     /// Los mensajes del API a veces vienen en inglés («Session not found»): esos no se enseñan.
     static func parecenEspanol(_ texto: String?) -> Bool {
@@ -682,9 +717,16 @@ enum TaquillaErrores {
         return (api.mensajeServidor ?? "").range(of: "Session not found", options: .caseInsensitive) != nil
     }
 
-    /// El servidor ya no conoce la terminal guardada («Terminal not found», 400).
-    static func terminalNoExiste(_ error: Error) -> Bool {
+    /// El turno ya estaba cerrado: se perdió la respuesta del cierre o lo cerró alguien más.
+    static func turnoYaCerrado(_ error: Error) -> Bool {
         guard let api = error as? ApiError, api.codigo == 400 else { return false }
+        return (api.mensajeServidor ?? "").range(of: "ya está cerrado", options: .caseInsensitive) != nil
+    }
+
+    /// El servidor ya no conoce la terminal guardada («Terminal no encontrada», 400 o 404, o su código).
+    static func terminalNoExiste(_ error: Error) -> Bool {
+        guard let api = error as? ApiError, api.codigo == 400 || api.codigo == 404 else { return false }
+        if CobroConTerminal.codigoDe(api) == "TERMINAL_NOT_FOUND" { return true }
         let texto = api.mensajeServidor ?? ""
         return texto.range(of: "Terminal not found", options: .caseInsensitive) != nil
             || texto.range(of: "Terminal no encontrada", options: .caseInsensitive) != nil

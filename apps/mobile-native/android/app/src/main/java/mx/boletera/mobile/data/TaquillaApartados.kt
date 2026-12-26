@@ -10,7 +10,13 @@ import org.json.JSONObject
 // `POST inventory/staff/holds/renew` alarga el mismo apartado y `GET inventory/staff/holds/status` dice cuánto le queda.
 
 /** Lo que apartó el servidor y hasta cuándo (reloj del teléfono, en ms). `venta`: la venta para la que se pidió. */
-data class PosApartado(val holdIds: List<String>, val venceMs: Long, val venta: String = "") {
+data class PosApartado(
+    val holdIds: List<String>,
+    val venceMs: Long,
+    val venta: String = "",
+    /** Las butacas que apartó el servidor (también en venta por cantidad). Vacía = admisión general; null = no lo dijo. */
+    val butacas: List<String>? = null,
+) {
     fun segundosRestantes(ahoraMs: Long): Int = ((venceMs - ahoraMs) / 1000L).toInt().coerceAtLeast(0)
     fun vencido(ahoraMs: Long): Boolean = venceMs <= ahoraMs
 }
@@ -46,8 +52,9 @@ object TaquillaApartados {
         return "inventory/staff/holds/status?ids=${en(ids.joinToString(","))}&sessionId=${en(sessionId)}"
     }
 
-    internal fun cuerpoRenovar(sessionId: String, ids: List<String>): JSONObject =
+    internal fun cuerpoRenovar(sessionId: String, ids: List<String>, paraCobrar: Boolean = false): JSONObject =
         JSONObject().put("holdIds", JSONArray(ids)).put("sessionId", sessionId)
+            .apply { if (paraCobrar) put("paraCobrar", true) }
 
     /** Lo que dura un apartado si el servidor no lo dice (300 s en el API). */
     const val SEGUNDOS_POR_OMISION = 300
@@ -56,8 +63,12 @@ object TaquillaApartados {
     const val ULTIMO_MINUTO_S = 60
 
     const val APARTANDO = "Apartando tus lugares…"
-    const val SIN_APARTAR = "No pudimos apartar los lugares. Puedes cobrar, pero otro aparato podría vender esos boletos."
+    const val SIN_APARTAR = "No pudimos apartar los lugares. En efectivo puedes cobrar, pero otro aparato podría vender esos boletos."
     const val VENCIDO = "Los lugares apartados vencieron y se volvieron a apartar. Toca «Cobrar» otra vez."
+
+    /** Con la terminal ya abierta: «Cobrar» otra vez se leería como cobrar de nuevo la tarjeta. */
+    const val VENCIDO_CON_TERMINAL =
+        "Los lugares apartados vencieron y se volvieron a apartar. No cobres otra vez en la terminal: toca «Aprobada»."
 
     const val SIGUE_APARTADO = "Sigue apartado en esta venta."
     const val SE_LIBERA_SOLO = "No se devolvieron los lugares apartados; se liberan solos al vencer."
@@ -96,6 +107,8 @@ object TaquillaApartados {
         offerId: String,
         cantidad: Int,
         asientos: List<String> = emptyList(),
+        /** Los apartados anteriores de la misma hoja: el servidor sigue contando el plazo desde el primero. */
+        heredaDe: List<String> = emptyList(),
     ): JSONObject {
         val cuerpo = JSONObject()
             .put("terminalId", terminalId)
@@ -103,6 +116,7 @@ object TaquillaApartados {
             .put("eventId", eventId)
             .put("offerId", offerId)
         if (asientos.isEmpty()) cuerpo.put("quantity", cantidad) else cuerpo.put("seatIds", JSONArray(asientos))
+        if (heredaDe.isNotEmpty()) cuerpo.put("heredaDe", JSONArray(heredaDe))
         return cuerpo
     }
 
@@ -115,7 +129,8 @@ object TaquillaApartados {
         val ids = (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
         if (ids.isEmpty()) return null
         val ttl = o.optInt("ttlSeconds", 0).let { if (it > 0) it else SEGUNDOS_POR_OMISION }
-        return PosApartado(ids, ahoraMs + ttl * 1000L)
+        val butacas = o.optJSONArray("seatIds")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotBlank() } } }
+        return PosApartado(ids, ahoraMs + ttl * 1000L, butacas = butacas)
     }
 
     /** La respuesta de renovar o consultar: los segundos del servidor mandan, también el 0 (último segundo). */

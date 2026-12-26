@@ -131,13 +131,13 @@ data class HojaDeTotalCambiado(
     val etiquetaCancelar: String,
     /** Lo que la terminal ya cobró: si se cancela hay que devolverlo. Null = no se cobró nada que devolver (efectivo). */
     val devolverAlCancelar: Double?,
-    /** Lo que sube el cobro con el total nuevo (nunca negativo). */
+    /** Lo que cambia entre el total que se veía y el nuevo (nunca negativo): falta si subió, sobra si bajó. */
     val diferencia: Double,
 )
 
 /**
- * `esperado` es lo que el cajero tenía en pantalla y `total` lo que ahora pide el servidor (mayor). `tarjeta`: en mixto, solo la
- * parte que ya cobró la terminal con tarjeta.
+ * `esperado` es lo que el cajero tenía en pantalla y `total` lo que ahora pide el servidor. Sube, o baja cuando el cobro va con
+ * el total del ensayo (`totalEnsayado`), que el servidor exige al centavo. `tarjeta`: en mixto, lo que ya cobró la terminal.
  */
 fun hojaDeTotalCambiado(
     forma: MetodoPago,
@@ -148,6 +148,7 @@ fun hojaDeTotalCambiado(
 ): HojaDeTotalCambiado {
     val antes = redondear2(esperado)
     val ahora = redondear2(total)
+    if (ahora < antes - 0.004) return hojaDeTotalQueBajo(forma, antes, ahora, tarjeta, formato)
     val diferencia = redondear2(maxOf(0.0, ahora - antes))
     return when (forma) {
         MetodoPago.TARJETA -> HojaDeTotalCambiado(
@@ -179,6 +180,62 @@ fun hojaDeTotalCambiado(
     }
 }
 
+/** El total bajó: nada se cobra de más. Lo que la terminal cobró de sobra se devuelve ahí mismo (mismos textos que la web). */
+private fun hojaDeTotalQueBajo(
+    forma: MetodoPago,
+    antes: Double,
+    ahora: Double,
+    tarjeta: Double?,
+    formato: (Double) -> String,
+): HojaDeTotalCambiado {
+    fun hoja(lineas: List<String>, confirmar: String, devolver: Double?, diferencia: Double) = HojaDeTotalCambiado(
+        titulo = "El total cambió",
+        lineas = lineas,
+        etiquetaConfirmar = confirmar,
+        etiquetaCancelar = if (devolver == null) "Cancelar" else "Cancelar y devolver ${formato(devolver)}",
+        devolverAlCancelar = devolver,
+        diferencia = diferencia,
+    )
+    val baja = redondear2(antes - ahora)
+    return when (forma) {
+        MetodoPago.TARJETA -> hoja(
+            listOf("La terminal ya cobró ${formato(antes)}. El total bajó a ${formato(ahora)}: devuelve ${formato(baja)} en la terminal."),
+            "Ya devolví ${formato(baja)}",
+            antes,
+            baja,
+        )
+        MetodoPago.MIXTO -> {
+            val cobrado = redondear2(tarjeta ?: 0.0)
+            if (cobrado > ahora + 0.004) {
+                val sobra = redondear2(cobrado - ahora)
+                hoja(
+                    listOf(
+                        "La tarjeta ya cobró ${formato(cobrado)}. El total bajó a ${formato(ahora)}: " +
+                            "devuelve ${formato(sobra)} en la terminal y no cobres efectivo.",
+                    ),
+                    "Ya devolví ${formato(sobra)}",
+                    antes,
+                    baja,
+                )
+            } else {
+                val efectivo = redondear2(ahora - cobrado)
+                hoja(
+                    listOf("La tarjeta ya cobró ${formato(cobrado)}. El total bajó a ${formato(ahora)}: en efectivo son ${formato(efectivo)}."),
+                    "Cobrar ${formato(efectivo)} en efectivo",
+                    antes,
+                    baja,
+                )
+            }
+        }
+        MetodoPago.EFECTIVO -> hoja(
+            listOf("Antes ${formato(antes)}", "Ahora ${formato(ahora)}", "El total bajó: cobra el nuevo y devuelve lo que sobre."),
+            "Cobrar ${formato(ahora)}",
+            null,
+            baja,
+        )
+    }
+}
+
 // ───────────────────────── «Devuelve $X al cliente» ─────────────────────────
 
 data class RepartoDeDevolucion(val efectivo: Double, val tarjeta: Double)
@@ -205,6 +262,9 @@ enum class OrigenDeDevolucion(val api: String) {
 
     /** El cajero canceló la venta porque el total cambió con la terminal ya cobrada. */
     TOTAL_CANCELADO("TOTAL_CANCELLED"),
+
+    /** La terminal ya cobró y el servidor contestó 409 sin hacer la orden. */
+    COBRADO_SIN_BOLETO("CHARGED_NO_TICKET"),
 }
 
 /** Una devolución que el cajero todavía debe hacer. Se guarda en el aparato hasta «Ya lo devolví». */
@@ -219,7 +279,101 @@ data class DevolucionPendiente(
     val origen: OrigenDeDevolucion,
     /** ISO 8601, cuándo se detectó. */
     val creadaIso: String,
+    /** Solo en «cobrado sin boleto»: la referencia que tecleó el cajero y la venta a la que pertenece el cobro. */
+    val referencia: String? = null,
+    val clientSaleId: String? = null,
+    val terminalId: String? = null,
+    val sessionId: String? = null,
+    /** Cuándo se marcó devuelto y con qué referencia. El registro se conserva hasta que suba al servidor (parche 6). */
+    val devueltoIso: String? = null,
+    val referenciaDevolucion: String? = null,
+    /** «Lo resuelve el gerente»: la caja sigue vendiendo y el caso queda en el Corte. */
+    val paraGerente: Boolean = false,
+    /** Lo que dijo el servidor al no registrar la venta, o por qué no hay referencia. */
+    val motivo: String? = null,
+    /** La función y los lugares de la venta que no se registró: para saber de qué cobro se habla. */
+    val funcion: String? = null,
+    val lugares: String? = null,
+    /** Ya viajó anotado en un corte: no vuelve a pedir el PIN al cerrar. */
+    val reportada: Boolean = false,
+    /** Falta avisarle al servidor que ya se devolvió (sin señal al marcarla). */
+    val porAvisar: Boolean = false,
+    /** Venta mixta que este teléfono no guarda: no se sabe cuánto fue con tarjeta. */
+    val mixtoSinReparto: Boolean = false,
+    /** Quién cobró: solo esa persona avisa sin PIN. */
+    val cajeroId: String? = null,
+    /** El servidor no sabe cuánto se cobró: `monto` es 0 y no se enseña como cifra. */
+    val montoPorConfirmar: Boolean = false,
+    /** Llave de esta devolución en el servidor: la misma en cada reintento. */
+    val devolucionId: String? = null,
+    /** La de la parte en efectivo de una mixta, que se devuelve aparte. */
+    val devolucionIdEfectivo: String? = null,
+    /** Lo de tarjeta, ¿sale en efectivo del cajón? Lo contesta el cajero. */
+    val delCajon: Boolean? = null,
+    /** Cuánto salió del cajón, según el servidor. */
+    val montoDelCajon: Double? = null,
+    /** Lo que tecleó el cajero cuando el monto estaba por confirmar. */
+    val montoTecleado: Double? = null,
+    /** La cifra de la venta que manda el servidor, solo como referencia. */
+    val montoDeLaVenta: Double? = null,
+    /** Ya se mandó: la cifra no se cambia (con la misma llave el servidor la rechaza). */
+    val enviada: Boolean = false,
+    /** De qué organización es: en un teléfono con dos, cada una ve solo lo suyo. */
+    val organizationId: String? = null,
+    /** Mixta sin reparto conocido: cuánto se cobró en efectivo y cuánto con tarjeta, escrito por el gerente. */
+    val cobroEfectivo: Double? = null,
+    val cobroTarjeta: Double? = null,
+    /** Turno en que se entregó el dinero, si se anotó sin conexión. */
+    val devueltaEnTurno: String? = null,
+    /** El API ya la tiene, sin registrar: falta que un gerente la registre. */
+    val porRegistrar: Double? = null,
+    /** El API no aceptó anotarla: ya no se reintenta sola y la registra un gerente. */
+    val rechazada: Boolean = false,
 ) {
+    val repartidaAMano: Boolean get() = cobroEfectivo != null && cobroTarjeta != null
+
+    /** ¿Hay que escribir cuánto se cobró en efectivo y cuánto con tarjeta? */
+    val seReparteAMano: Boolean get() = mixtoSinReparto || repartidaAMano
+
+    /**
+     * La misma devolución con otra cifra: es otra devolución para el API, así que las llaves no se reusan. Con dos formas de
+     * pago ya no se sabe cuánto queda de cada una.
+     */
+    fun conCifra(cifra: Double): DevolucionPendiente {
+        if (!montoPorConfirmar && kotlin.math.abs(cifra - monto) < 0.005) return this
+        val mixta = mixtoSinReparto || repartidaAMano || (efectivo > 0.004 && tarjeta > 0.004)
+        val enEfectivo = !mixta && tarjeta <= 0.004 && (efectivo > 0.004 || origen == OrigenDeDevolucion.SERVIDOR)
+        return copy(
+            monto = cifra, efectivo = if (enEfectivo) cifra else 0.0, tarjeta = if (enEfectivo) 0.0 else cifra,
+            mixtoSinReparto = mixta, montoPorConfirmar = false, cobroEfectivo = null, cobroTarjeta = null,
+            devolucionId = null, devolucionIdEfectivo = null, enviada = false, rechazada = false,
+        )
+    }
+
+    /** Las dos partes que el API dice que faltan: se proponen tal cual. */
+    fun conReparto(falta: Double, enEfectivo: Double, conTarjeta: Double): DevolucionPendiente {
+        val igual = !montoPorConfirmar && !mixtoSinReparto && !repartidaAMano && kotlin.math.abs(monto - falta) < 0.005 &&
+            kotlin.math.abs(efectivo - enEfectivo) < 0.005 && kotlin.math.abs(tarjeta - conTarjeta) < 0.005
+        if (igual) return this
+        return copy(
+            monto = falta, efectivo = enEfectivo, tarjeta = conTarjeta, mixtoSinReparto = false, montoPorConfirmar = false,
+            cobroEfectivo = null, cobroTarjeta = null, devolucionId = null, devolucionIdEfectivo = null, delCajon = null,
+            montoTecleado = null, enviada = false, rechazada = false,
+        )
+    }
+
+    /** Lo que el servidor dice que todavía falta: una devolución nueva, que llevará su propia llave. */
+    fun resto(falta: Double, ahoraIso: String): DevolucionPendiente = conCifra(falta).copy(
+        id = "resto-${devolucionId ?: id}", creadaIso = ahoraIso, devueltoIso = null, referenciaDevolucion = null,
+        devolucionId = null, devolucionIdEfectivo = null, delCajon = null, montoDelCajon = null, montoTecleado = null,
+        enviada = false, porAvisar = false, reportada = false, paraGerente = false,
+        motivo = CobroConTerminal.FALTA_LA_DIFERENCIA, mixtoSinReparto = mixtoSinReparto || repartidaAMano,
+        cobroEfectivo = null, cobroTarjeta = null, devueltaEnTurno = null, porRegistrar = null, rechazada = false,
+    )
+
+    /** ¿Falta que el cajero haga algo? */
+    val porHacer: Boolean get() = devueltoIso == null && !paraGerente
+
     /** Mismas llaves que `PendingRefund` de `@boletera/shared`. */
     fun aJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -230,13 +384,42 @@ data class DevolucionPendiente(
         .put("currency", moneda)
         .put("origin", origen.api)
         .put("createdAt", creadaIso)
+        .put("reference", referencia)
+        .put("clientSaleId", clientSaleId)
+        .put("terminalId", terminalId)
+        .put("sessionId", sessionId)
+        .put("returnedAt", devueltoIso)
+        .put("refundReference", referenciaDevolucion)
+        .put("forManager", paraGerente.takeIf { it })
+        .put("reason", motivo)
+        .put("event", funcion)
+        .put("places", lugares)
+        .put("reported", reportada.takeIf { it })
+        .put("pendingNotice", porAvisar.takeIf { it })
+        .put("unknownSplit", mixtoSinReparto.takeIf { it })
+        .put("cashierId", cajeroId)
+        .put("amountUnknown", montoPorConfirmar.takeIf { it })
+        .put("returnId", devolucionId)
+        .put("cashReturnId", devolucionIdEfectivo)
+        .put("fromDrawer", delCajon)
+        .put("drawerAmount", montoDelCajon)
+        .put("typedAmount", montoTecleado)
+        .put("saleAmount", montoDeLaVenta)
+        .put("sent", enviada.takeIf { it })
+        .put("organizationId", organizationId)
+        .put("chargedCash", cobroEfectivo)
+        .put("chargedCard", cobroTarjeta)
+        .put("returnShift", devueltaEnTurno)
+        .put("toRegister", porRegistrar)
+        .put("rejected", rechazada.takeIf { it })
 
     companion object {
         /** Null si el dato no sirve (sin id, monto no positivo, sin fecha…): un dato dañado nunca rompe la pantalla. */
         fun deJson(j: JSONObject?): DevolucionPendiente? {
             if (j == null) return null
             val id = (j.opt("id") as? String)?.takeIf { it.isNotEmpty() } ?: return null
-            val monto = (j.opt("amount") as? Number)?.toDouble()?.takeIf { it.isFinite() && it > 0 } ?: return null
+            val porConfirmar = j.optBoolean("amountUnknown")
+            val monto = (j.opt("amount") as? Number)?.toDouble()?.takeIf { it.isFinite() && (it > 0 || porConfirmar) } ?: return null
             val efectivo = (j.opt("cash") as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: return null
             val tarjeta = (j.opt("card") as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: return null
             val creada = j.opt("createdAt") as? String ?: return null
@@ -250,6 +433,34 @@ data class DevolucionPendiente(
                 moneda = j.textoDeCobro("currency") ?: "MXN",
                 origen = origen,
                 creadaIso = creada,
+                referencia = j.textoDeCobro("reference"),
+                clientSaleId = j.textoDeCobro("clientSaleId"),
+                terminalId = j.textoDeCobro("terminalId"),
+                sessionId = j.textoDeCobro("sessionId"),
+                devueltoIso = j.textoDeCobro("returnedAt"),
+                referenciaDevolucion = j.textoDeCobro("refundReference"),
+                paraGerente = j.optBoolean("forManager"),
+                motivo = j.textoDeCobro("reason"),
+                funcion = j.textoDeCobro("event"),
+                lugares = j.textoDeCobro("places"),
+                reportada = j.optBoolean("reported"),
+                porAvisar = j.optBoolean("pendingNotice"),
+                mixtoSinReparto = j.optBoolean("unknownSplit"),
+                cajeroId = j.textoDeCobro("cashierId"),
+                montoPorConfirmar = porConfirmar,
+                devolucionId = j.textoDeCobro("returnId"),
+                devolucionIdEfectivo = j.textoDeCobro("cashReturnId"),
+                delCajon = j.opt("fromDrawer") as? Boolean,
+                montoDelCajon = (j.opt("drawerAmount") as? Number)?.toDouble(),
+                montoTecleado = (j.opt("typedAmount") as? Number)?.toDouble(),
+                montoDeLaVenta = (j.opt("saleAmount") as? Number)?.toDouble(),
+                enviada = j.optBoolean("sent"),
+                organizationId = j.textoDeCobro("organizationId"),
+                cobroEfectivo = (j.opt("chargedCash") as? Number)?.toDouble(),
+                cobroTarjeta = (j.opt("chargedCard") as? Number)?.toDouble(),
+                devueltaEnTurno = j.textoDeCobro("returnShift"),
+                porRegistrar = (j.opt("toRegister") as? Number)?.toDouble(),
+                rechazada = j.optBoolean("rejected"),
             )
         }
     }
@@ -269,17 +480,31 @@ data class TextosDeDevolucion(
 
 fun textosDeDevolucion(d: DevolucionPendiente, formato: (Double) -> String = ::dinero): TextosDeDevolucion {
     val lineas = buildList {
-        if (d.efectivo > 0) add("Efectivo ${formato(d.efectivo)}")
-        if (d.tarjeta > 0) add("Tarjeta ${formato(d.tarjeta)}: anula el cobro en la terminal")
-    }
-    return TextosDeDevolucion(
-        titulo = "Devuelve ${formato(d.monto)} al cliente",
-        explicacion = if (d.origen == OrigenDeDevolucion.TOTAL_CANCELADO) {
-            "Cancelaste la venta porque el total cambió."
+        if (d.montoPorConfirmar) {
+            add("Monto por confirmar: revisa en el voucher de la terminal cuánto se cobró.")
+        } else if (d.mixtoSinReparto) {
+            add(
+                "Pago mixto de ${formato(d.monto)}: anula en la terminal solo lo cobrado con tarjeta (mira el voucher) " +
+                    "y devuelve el resto en efectivo.",
+            )
         } else {
-            "La venta no se completó: no se emitieron boletos."
+            if (d.efectivo > 0) add("Efectivo ${formato(d.efectivo)}")
+            if (d.tarjeta > 0) add("Tarjeta ${formato(d.tarjeta)}: anula el cobro en la terminal")
+        }
+    }
+    val sinBoleto = d.origen == OrigenDeDevolucion.COBRADO_SIN_BOLETO
+    return TextosDeDevolucion(
+        titulo = if (sinBoleto) {
+            TITULO_COBRADO_SIN_BOLETO
+        } else {
+            "Devuelve ${if (d.montoPorConfirmar) "lo cobrado" else formato(d.monto)} al cliente"
         },
-        folio = d.publicId?.let { "Venta $it" },
+        explicacion = when (d.origen) {
+            OrigenDeDevolucion.TOTAL_CANCELADO -> "Cancelaste la venta porque el total cambió."
+            OrigenDeDevolucion.COBRADO_SIN_BOLETO -> "La terminal ya cobró y la venta no quedó registrada: no se emitieron boletos."
+            OrigenDeDevolucion.SERVIDOR -> "La venta no se completó: no se emitieron boletos."
+        },
+        folio = d.publicId?.let { "Venta $it" } ?: d.referencia?.let { "Referencia de la terminal: $it" },
         lineas = lineas,
         aviso = "No entregues boletos ni imprimas nada.",
         boton = "Ya lo devolví",
@@ -298,6 +523,41 @@ fun devolucionDeConflicto(c: ConflictoDeCobro.PorDevolver, forma: MetodoPago, ta
         moneda = c.moneda,
         origen = OrigenDeDevolucion.SERVIDOR,
         creadaIso = ahoraIso,
+    )
+}
+
+const val TITULO_COBRADO_SIN_BOLETO = "Cobrado sin boleto: devuelve en la terminal"
+
+internal fun codigoDeCuerpo(cuerpo: String?): String? =
+    runCatching { JSONObject(cuerpo.orEmpty()) }.getOrNull()?.textoDeCobro("code")
+
+/**
+ * El cobro que la terminal aprobó y no tiene boletos: queda en la lista de devoluciones con lo necesario para registrarlo
+ * después en el servidor. La clave es la de la venta, así el mismo cobro no se anota dos veces.
+ */
+fun cobradoSinBoleto(
+    venta: InstantaneaDeVenta,
+    moneda: String,
+    referencia: String,
+    clientSaleId: String,
+    terminalId: String,
+    sessionId: String,
+    ahoraIso: String,
+): DevolucionPendiente {
+    val reparto = repartirDevolucion(venta.totalEsperado, venta.forma, venta.tarjeta)
+    return DevolucionPendiente(
+        id = clientSaleId,
+        publicId = null,
+        monto = redondear2(venta.totalEsperado),
+        efectivo = reparto.efectivo,
+        tarjeta = reparto.tarjeta,
+        moneda = moneda,
+        origen = OrigenDeDevolucion.COBRADO_SIN_BOLETO,
+        creadaIso = ahoraIso,
+        referencia = referencia.trim().takeIf { it.isNotEmpty() },
+        clientSaleId = clientSaleId,
+        terminalId = terminalId,
+        sessionId = sessionId,
     )
 }
 
@@ -333,6 +593,15 @@ fun isoDeMomento(ms: Long): String =
 interface AlmacenDeDevoluciones {
     fun leer(): String?
     fun escribir(json: String)
+
+    /** Deja una copia de lo que no se pudo leer. */
+    fun apartar(json: String) {}
+
+    /** Como [escribir], diciendo si quedó en disco. */
+    fun escribirConfirmado(json: String): Boolean {
+        escribir(json)
+        return true
+    }
 }
 
 /**
@@ -343,7 +612,11 @@ class AlmacenPrefsDeDevoluciones(context: Context) : AlmacenDeDevoluciones {
     private val prefs = context.applicationContext.getSharedPreferences("boletera_taquilla_devoluciones", Context.MODE_PRIVATE)
     override fun leer(): String? = prefs.getString("devoluciones", null)
     override fun escribir(json: String) {
-        prefs.edit().putString("devoluciones", json).commit()
+        escribirConfirmado(json)
+    }
+    override fun escribirConfirmado(json: String): Boolean = prefs.edit().putString("devoluciones", json).commit()
+    override fun apartar(json: String) {
+        prefs.edit().putString("devoluciones_apartado", json).apply()
     }
 }
 
@@ -351,22 +624,46 @@ class AlmacenPrefsDeDevoluciones(context: Context) : AlmacenDeDevoluciones {
  * Las devoluciones pendientes (mismas semánticas que `pending-refund-store.ts`): «Devuelve $X al cliente» no se cierra hasta que el
  * cajero toca «Ya lo devolví», aunque cierre o le maten la app. Se lee de la más vieja a la más nueva y un dato dañado se ignora.
  */
-class DevolucionesPendientes(private val almacen: AlmacenDeDevoluciones) {
+class DevolucionesPendientes(private val almacen: AlmacenDeDevoluciones, private val organizacion: String? = null) {
 
-    fun leer(): List<DevolucionPendiente> {
+    private fun esPropia(d: DevolucionPendiente) =
+        organizacion.isNullOrEmpty() || d.organizationId == null || d.organizationId == organizacion
+
+    private fun sellada(d: DevolucionPendiente) =
+        if (d.organizationId != null) d else d.copy(organizationId = organizacion?.ifEmpty { null })
+
+    /** Las de esta organización (y las guardadas antes de anotarla). */
+    fun leer(): List<DevolucionPendiente> = todas().filter(::esPropia)
+
+    private fun todas(): List<DevolucionPendiente> {
         val raw = runCatching { almacen.leer() }.getOrNull()
         if (raw.isNullOrBlank()) return emptyList()
-        val arr = runCatching { org.json.JSONArray(raw) }.getOrNull() ?: return emptyList()
-        return (0 until arr.length())
-            .mapNotNull { i -> DevolucionPendiente.deJson(arr.optJSONObject(i)) }
-            .sortedBy { it.creadaIso }
+        val arr = runCatching { org.json.JSONArray(raw) }.getOrNull()
+        val leidas = arr?.let { a -> (0 until a.length()).mapNotNull { i -> DevolucionPendiente.deJson(a.optJSONObject(i)) } }.orEmpty()
+        // Lo que no se entiende se aparta antes de que una escritura lo pise.
+        if (arr == null || leidas.size < arr.length()) runCatching { almacen.apartar(raw) }
+        return leidas.sortedBy { it.creadaIso }
     }
 
-    /** Agrega la devolución; si ya estaba (mismo folio o id) se queda la primera: no se debe dos veces. */
+    /** Ya estaba: el mismo folio, o una abierta de la misma venta (la del folio y la del servidor son el mismo dinero). */
+    private fun yaEsta(actual: List<DevolucionPendiente>, d: DevolucionPendiente) = actual.any {
+        it.id == d.id || (d.clientSaleId != null && it.clientSaleId == d.clientSaleId && it.devueltoIso == null)
+    }
+
+    /** Agrega la devolución; si ya estaba se queda la primera: no se debe dos veces. */
     fun agregar(devolucion: DevolucionPendiente): List<DevolucionPendiente> {
-        val actual = leer()
-        if (actual.any { it.id == devolucion.id }) return actual
-        return guardar(actual + devolucion)
+        val actual = todas()
+        if (yaEsta(actual.filter(::esPropia), devolucion)) return actual.filter(::esPropia)
+        return guardar(actual + sellada(devolucion))
+    }
+
+    /** Agrega y dice si quedó en disco: antes de borrar el cobro hay que saberlo. */
+    fun agregarConfirmado(devolucion: DevolucionPendiente): Boolean {
+        val actual = todas()
+        if (yaEsta(actual.filter(::esPropia), devolucion)) return true
+        val arr = org.json.JSONArray()
+        (actual + sellada(devolucion)).forEach { arr.put(it.aJson()) }
+        return runCatching { almacen.escribirConfirmado(arr.toString()) }.getOrDefault(false)
     }
 
     /**
@@ -374,20 +671,161 @@ class DevolucionesPendientes(private val almacen: AlmacenDeDevoluciones) {
      * en el mismo teléfono (el ViewModel de la sesión anterior sigue vivo en la actividad) pudo dejar una o resolverla, y una copia
      * vieja haría vender con una devolución pendiente o pedir otra vez una ya hecha (dinero devuelto dos veces).
      */
-    fun hayPendientes(): Boolean = leer().isNotEmpty()
+    fun hayPendientes(): Boolean = porHacer().isNotEmpty()
 
-    /** «Ya lo devolví»: quita solo esa devolución. */
+    /** Las que todavía esperan al cajero (las devueltas y las del gerente se conservan y salen en el Corte). */
+    fun porHacer(): List<DevolucionPendiente> = leer().filter { it.porHacer }
+
+    /**
+     * Devuelta. Si el cobro no traía referencia de la terminal, aquí se completa: la referencia, o el motivo de que no la haya.
+     */
+    fun marcarDevuelto(
+        id: String,
+        referencia: String?,
+        ahoraIso: String,
+        referenciaTerminal: String? = null,
+        motivoSinReferencia: String? = null,
+    ): List<DevolucionPendiente> = cambiar(id) { it.entregada(referencia, ahoraIso, referenciaTerminal, motivoSinReferencia) }
+
+    private fun DevolucionPendiente.entregada(
+        referencia: String?, ahoraIso: String, referenciaTerminal: String?, dicho: String?,
+    ): DevolucionPendiente {
+        val terminal = this.referencia?.takeIf(String::isNotBlank) ?: referenciaTerminal?.trim()?.takeIf(String::isNotEmpty)
+        val deLaDevolucion = referencia?.trim()?.takeIf(String::isNotEmpty)
+        val porque = dicho?.trim()?.takeIf(String::isNotEmpty)?.trimEnd('.')
+        val nota = when {
+            porque == null -> null
+            terminal == null -> "Sin referencia: $porque."
+            deLaDevolucion == null -> "$porque."
+            else -> null
+        }
+        return copy(
+            devueltoIso = ahoraIso,
+            referenciaDevolucion = deLaDevolucion,
+            referencia = terminal,
+            motivo = listOfNotNull(nota, motivo).joinToString(" ").ifEmpty { null },
+        )
+    }
+
+    /**
+     * El dinero se entregó: queda marcado en UNA sola escritura (con lo que falta avisar y en qué turno). False = no quedó
+     * en el teléfono; quien llama no la da por cerrada.
+     */
+    fun marcarEntregada(
+        id: String,
+        referencia: String?,
+        ahoraIso: String,
+        referenciaTerminal: String? = null,
+        motivo: String? = null,
+        porAvisar: Boolean = false,
+        turno: String? = null,
+    ): Boolean = cambiarConfirmado(id) {
+        val marcada = it.entregada(referencia, ahoraIso, referenciaTerminal, motivo)
+        if (!porAvisar) marcada else marcada.copy(porAvisar = true, devueltaEnTurno = marcada.devueltaEnTurno ?: turno)
+    }
+
+    /** El API no aceptó anotarla: se deja de reintentar y queda para el gerente. */
+    fun marcarRechazada(id: String): List<DevolucionPendiente> = cambiar(id) { it.copy(rechazada = true) }
+
+    fun dejarAlGerente(id: String): List<DevolucionPendiente> = cambiar(id) { it.copy(paraGerente = true) }
+
+    /** Antes de mandar: las llaves y lo que contestó el cajero quedan en el teléfono. */
+    fun prepararEnvio(
+        id: String, delCajon: Boolean?, montoTecleado: Double?, reparto: Pair<Double, Double>? = null,
+    ): DevolucionPendiente? {
+        val guardada = cambiarConfirmado(id) {
+            val preparada = it.copy(
+                devolucionId = it.devolucionId ?: java.util.UUID.randomUUID().toString(),
+                devolucionIdEfectivo = it.devolucionIdEfectivo ?: java.util.UUID.randomUUID().toString(),
+                delCajon = delCajon, montoTecleado = montoTecleado, enviada = true,
+            )
+            if (reparto == null) preparada
+            else preparada.copy(
+                cobroEfectivo = reparto.first, cobroTarjeta = reparto.second,
+                montoTecleado = if (it.montoPorConfirmar) redondear2(reparto.first + reparto.second) else preparada.montoTecleado,
+            )
+        }
+        // Sin las llaves en el teléfono no se manda nada: un reintento sería otra devolución.
+        return if (guardada) leer().firstOrNull { it.id == id } else null
+    }
+
+    /** El servidor rechazó el envío sin anotar nada: la cifra puede volver a cambiar (la llave sigue libre). */
+    fun soltar(id: String): List<DevolucionPendiente> = cambiar(id) { it.copy(enviada = false) }
+
+    /** «Devuelve $porDevolver»: la cifra es la del servidor. */
+    fun actualizarCifra(id: String, cifra: Double): List<DevolucionPendiente> = cambiar(id) { it.conCifra(cifra) }
+
+    fun actualizarReparto(id: String, falta: Double, efectivo: Double, tarjeta: Double): List<DevolucionPendiente> =
+        cambiar(id) { it.conReparto(falta, efectivo, tarjeta) }
+
+    /** El API no sabe cuánto fue de cada forma: lo escribe el gerente. */
+    fun sinReparto(id: String): List<DevolucionPendiente> =
+        cambiar(id) { it.copy(mixtoSinReparto = true, cobroEfectivo = null, cobroTarjeta = null) }
+
+    /** Se entregó sin conexión: en qué turno. */
+    fun entregadaEn(id: String, turno: String?): List<DevolucionPendiente> =
+        cambiar(id) { it.copy(devueltaEnTurno = it.devueltaEnTurno ?: turno) }
+
+    /** El API la tiene sin registrar: ya no se sube ni se vuelve a pedir. */
+    fun porRegistrarEnServidor(id: String, importe: Double): List<DevolucionPendiente> =
+        cambiar(id) { it.copy(porAvisar = false, porRegistrar = importe) }
+
+    /** El gerente ya registró lo de esa venta. */
+    fun registradaPorGerente(clientSaleId: String) = leer()
+        .filter { it.clientSaleId == clientSaleId && (it.porRegistrar != null || it.porAvisar) }
+        .forEach { d -> cambiar(d.id) { it.copy(porAvisar = false, porRegistrar = null) } }
+
+    /** Entró dinero a una venta marcada «no devuelvas»: se vuelve a ofrecer. */
+    fun reabrir(id: String, motivo: String?): List<DevolucionPendiente> =
+        cambiar(id) { it.copy(paraGerente = true, reportada = false, motivo = motivo) }
+
+    /** Lo que el servidor anotó: cuánto salió del cajón. */
+    fun delCajonDijo(id: String, salio: Double): List<DevolucionPendiente> = cambiar(id) { it.copy(montoDelCajon = salio) }
+
+    /** El servidor la rechazó sin remedio desde aquí: no se reintenta y queda en el Corte. */
+    fun paraElGerentePorRechazo(id: String, porQue: String): List<DevolucionPendiente> =
+        cambiar(id) { it.copy(paraGerente = true, porAvisar = false, motivo = porQue) }
+
+    /** El corte ya las recibió. */
+    fun marcarReportadas(ids: List<String>) = ids.forEach { id -> cambiar(id) { it.copy(reportada = true) } }
+
+    /** La devolución se marcó sin señal: el servidor todavía no la sabe. */
+    fun porAvisar(id: String, falta: Boolean): List<DevolucionPendiente> = cambiar(id) { it.copy(porAvisar = falta) }
+
+    /** El servidor dice que la venta sí quedó registrada: nadie devuelve; queda dicho en el Corte. */
+    fun registradaEnServidor(id: String, porQue: String): List<DevolucionPendiente> =
+        cambiar(id) { it.copy(paraGerente = true, reportada = true, motivo = porQue) }
+
+    /** El gerente ya lo tiene en la mano: vuelve a la pantalla de devolución para anotar su referencia. */
+    fun retomar(id: String): List<DevolucionPendiente> = cambiar(id) { it.copy(paraGerente = false) }
+
+    private fun cambiar(id: String, como: (DevolucionPendiente) -> DevolucionPendiente): List<DevolucionPendiente> {
+        val actual = todas()
+        val siguiente = actual.map { if (it.id == id && esPropia(it)) como(it) else it }
+        return if (siguiente == actual) actual.filter(::esPropia) else guardar(siguiente)
+    }
+
+    /** Quita el registro: solo cuando ya está en el servidor (parche 6). */
     fun resolver(id: String): List<DevolucionPendiente> {
-        val actual = leer()
-        val siguiente = actual.filterNot { it.id == id }
-        return if (siguiente.size == actual.size) actual else guardar(siguiente)
+        val actual = todas()
+        val siguiente = actual.filterNot { it.id == id && esPropia(it) }
+        return if (siguiente.size == actual.size) actual.filter(::esPropia) else guardar(siguiente)
+    }
+
+    private fun cambiarConfirmado(id: String, como: (DevolucionPendiente) -> DevolucionPendiente): Boolean {
+        val actual = todas()
+        val siguiente = actual.map { if (it.id == id && esPropia(it)) como(it) else it }
+        if (siguiente == actual) return actual.any { it.id == id && esPropia(it) }
+        val arr = org.json.JSONArray()
+        siguiente.forEach { arr.put(it.aJson()) }
+        return runCatching { almacen.escribirConfirmado(arr.toString()) }.getOrDefault(false)
     }
 
     private fun guardar(lista: List<DevolucionPendiente>): List<DevolucionPendiente> {
         val arr = org.json.JSONArray()
         lista.forEach { arr.put(it.aJson()) }
         almacen.escribir(arr.toString())
-        return lista
+        return lista.filter(::esPropia)
     }
 }
 
@@ -414,7 +852,7 @@ const val ORDER_PENDING_ADVICE = "La venta sigue en proceso. No devuelvas el din
  * NADA se reenvía solo, así que el aviso dice que el siguiente «Cobrar» lleva la misma clave (mismo texto que el iPhone).
  */
 const val AVISO_EN_PROCESO_EN_LINEA =
-    "La venta sigue en proceso en el servidor. No devuelvas el dinero ni cobres otra vez: espera un momento y toca «Cobrar» de nuevo; no se cobra doble."
+    "La venta sigue en proceso. No devuelvas el dinero ni cobres otra vez: espera un momento y vuelve a intentarlo; no se cobra doble."
 
 /**
  * Qué hacer con una venta guardada sin señal que el servidor no registró (el cliente ya pagó). [forma] es cómo pagó; la app solo
@@ -444,9 +882,16 @@ fun consejoPorRevisar(
                 "La venta de ${formato(monto)} no se completó y no se registró. La terminal ya cobró: véndela otra vez sin cobrar de nuevo o anula el cobro y devuelve lo cobrado."
             }
         is ConflictoDeCobro.TotalCambiado -> {
-            val diferencia = redondear2(maxOf(0.0, conflicto.total - conflicto.esperado))
+            val bajo = conflicto.total < conflicto.esperado - 0.004
+            val diferencia = redondear2(kotlin.math.abs(conflicto.total - conflicto.esperado))
             val cambio = "El total cambió de ${formato(conflicto.esperado)} a ${formato(conflicto.total)}."
+            val bajada = "El total bajó de ${formato(conflicto.esperado)} a ${formato(conflicto.total)}."
             when {
+                bajo && efectivo -> "$bajada Devuelve ${formato(diferencia)} al cliente y avisa a tu supervisor."
+                bajo && forma == MetodoPago.TARJETA ->
+                    "$bajada La terminal ya cobró ${formato(conflicto.esperado)}: devuelve ${formato(diferencia)} en la terminal y avisa a tu supervisor."
+                bajo -> "$bajada Devuelve ${formato(diferencia)} al cliente (en la terminal si la tarjeta cobró de más) y avisa a tu supervisor."
+
                 efectivo -> "$cambio Cobra ${formato(diferencia)} más al cliente y avisa a tu supervisor."
                 forma == MetodoPago.TARJETA ->
                     "$cambio La terminal ya cobró ${formato(conflicto.esperado)}: cobra ${formato(diferencia)} más en la terminal y avisa a tu supervisor."

@@ -17,9 +17,22 @@ struct TaquillaTurnoLocal: Equatable {
 /// comparten turno).
 struct TaquillaAlmacen {
     private let defaults: UserDefaults
+    /// Los cobros de terminal sin terminar (25-12-2026). En el teléfono van a un archivo forzado a disco; con otros `defaults`
+    /// (pruebas) viven con ellos.
+    let cobros: AlmacenDeCobros
+    /// Las devoluciones por hacer o por registrar de este teléfono.
+    let devoluciones: TaquillaDevolucionesAlmacen
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, cobros: AlmacenDeCobros? = nil) {
         self.defaults = defaults
+        if let otro = cobros {
+            self.cobros = otro
+        } else if defaults === UserDefaults.standard {
+            self.cobros = AlmacenDeCobrosEnArchivo()
+        } else {
+            self.cobros = AlmacenDeCobrosEnDefaults(defaults)
+        }
+        self.devoluciones = TaquillaDevolucionesAlmacen(defaults: defaults)
     }
 
     private func clave(_ nombre: String, _ id: String) -> String {
@@ -212,6 +225,47 @@ struct TaquillaServicio {
         return try await api.post("pricing/calculate-cart", json: cuerpo, como: TaquillaCotizacion.self)
     }
 
+    /// Lo que cobraría ESTA venta con sus lugares apartados, sin crear nada. `nil` = API anterior (404).
+    func ensayar(_ cuerpo: [String: Any]) async throws -> TaquillaCotizacion? {
+        do {
+            return try await api.post(TaquillaEnsayo.ruta, json: cuerpo, como: TaquillaCotizacion.self)
+        } catch let error as ApiError where TaquillaEnsayo.rutaInexistente(error) {
+            // Solo un API sin la ruta deja caer a la cotización del carrito; un 404 de negocio no abre la terminal.
+            return nil
+        }
+    }
+
+    /// El servidor queda sabiendo de la venta que la terminal cobró y todavía no se registra.
+    /// `nil` = contestó algo que no se entiende.
+    @discardableResult
+    func anotarVenta(clientSaleId: String, cuerpo: [String: Any]) async throws -> VentaDeCaja? {
+        let datos: Data = try await api.post("taquilla/ventas/\(clientSaleId)/anotar", json: cuerpo)
+        return try? api.decodificar(VentaDeCaja.self, de: datos)
+    }
+
+    /// La devolución de una venta de caja: la deja DEVUELTA.
+    func devolverVenta(clientSaleId: String, cuerpo: [String: Any]) async throws -> RespuestaDevolucion {
+        return RespuestaDevolucion.leer(try await api.post("taquilla/ventas/\(clientSaleId)/devolver", json: cuerpo))
+    }
+
+    /// El gerente registra lo que el API ya tiene sin registrar: no asienta dinero nuevo. `nil` = contestó algo que no se
+    /// entiende.
+    func registrarDevolucion(clientSaleId: String, terminalId: String, motivo: String, pin: String) async throws -> VentaDeCaja? {
+        let cuerpo: [String: Any] = ["terminalId": terminalId, "motivo": motivo, "managerPin": pin]
+        let datos: Data = try await api.post("taquilla/ventas/\(clientSaleId)/registrar", json: cuerpo)
+        return try? api.decodificar(VentaDeCaja.self, de: datos)
+    }
+
+    /// Una sola venta de caja, como la tiene el servidor ahora.
+    func ventaDeCaja(clientSaleId: String, terminalId: String) async throws -> VentaDeCaja {
+        return try await api.get("taquilla/ventas/\(clientSaleId)", consulta: ["terminalId": terminalId], como: VentaDeCaja.self)
+    }
+
+    /// Las ventas de caja del turno con su estado (lo usa el corte).
+    func ventasDelTurno(sessionId: String) async throws -> [VentaDeCaja] {
+        return try await api.get("taquilla/ventas", consulta: ["sessionId": sessionId], como: VentasDeCaja.self).ventas
+    }
+
     /// `POST taquilla/terminal/init-org` (controlador L131).
     func abrirTerminal(organizacionId: String) async throws -> TaquillaTerminal {
         let cuerpo = TaquillaCuerpos.iniciarTerminal(organizacionId: organizacionId)
@@ -235,8 +289,13 @@ struct TaquillaServicio {
     }
 
     /// `POST taquilla/session/end` (controlador L290).
-    func cerrarTurno(sessionId: String, contado: Double, pin: String?) async throws -> TaquillaCierre {
-        let cuerpo = TaquillaCuerpos.cerrarTurno(sessionId: sessionId, contado: contado, pin: pin)
+    func cerrarTurno(
+        sessionId: String, contado: Double, pin: String?, pendientes: [[String: Any]] = [], motivo: String? = nil,
+        sinLeer: Bool = false
+    ) async throws -> TaquillaCierre {
+        let cuerpo = TaquillaCuerpos.cerrarTurno(
+            sessionId: sessionId, contado: contado, pin: pin, pendientes: pendientes, motivo: motivo, sinLeer: sinLeer
+        )
         return try await api.post("taquilla/session/end", json: cuerpo, como: TaquillaCierre.self)
     }
 

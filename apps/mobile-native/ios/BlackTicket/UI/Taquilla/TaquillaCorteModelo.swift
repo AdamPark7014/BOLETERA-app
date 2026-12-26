@@ -14,8 +14,14 @@ final class TaquillaCorteModelo {
     /// El servidor contestó 403: esta cuenta no puede ver el corte (no es falta de señal: «Reintentar» no sirve).
     private(set) var sinPermiso = false
     private(set) var cerrando = false
+    /// Preguntando al servidor antes de cerrar: un segundo toque no abre otro cierre.
+    @ObservationIgnored private var revisandoVentas = false
     private(set) var errorCierre: String?
     private(set) var pinFallo: TaquillaFalloPin = .ninguno
+    /// No se pudieron leer las ventas del turno en el servidor: cerrar pide el PIN de gerente.
+    private(set) var sinRevisar = false
+    /// El API pidió PIN porque hay devoluciones sin registrar: el campo sale con su explicación.
+    private(set) var pinPorRegistrar = false
     /// Reporte del cierre que se está mostrando en la hoja.
     private(set) var cierre: TaquillaCierre?
     /// Último cierre de esta sesión de la app (se enseña con la caja cerrada).
@@ -37,6 +43,9 @@ final class TaquillaCorteModelo {
     /// Una foto del momento del cierre: no cambia aunque la cola se mueva con el reporte abierto.
     private(set) var enProcesoAlCerrar: [TaquillaVentaEnCola] = []
 
+    /// Cobros de la terminal sin registrar o sin anotar su devolución: el corte los recibe, pero cerrar pide el PIN del gerente.
+    var sinRegistrarAlCerrar: Int { return caja?.sinRegistrarAlCerrar ?? 0 }
+
     func configurar(caja: TaquillaCaja) {
         self.caja = caja
     }
@@ -51,6 +60,7 @@ final class TaquillaCorteModelo {
             registrar(resumen: resumen)
             avisoRefresco = nil
             caja.notarSenal(sinSenal: false)
+            await caja.cargarVentasDelServidor()
         } catch {
             if esCancelacion(error) { return }
             if TaquillaErrores.turnoNoExiste(error) {
@@ -95,13 +105,18 @@ final class TaquillaCorteModelo {
     func empezarCierre(con resumen: TaquillaResumen, conSupervisor: Bool = false) {
         errorCierre = nil
         pinFallo = .ninguno
+        sinRevisar = false
+        pinPorRegistrar = false
         cierreConSupervisor = conSupervisor
         baseCierre = TaquillaBaseCierre(resumen: resumen)
+        // Lo que el servidor tenga sin registrar entra al cierre.
+        let caja: TaquillaCaja? = self.caja
+        Task { await caja?.cargarVentasDelServidor() }
     }
 
     /// Manda el efectivo contado. `pin` solo se usa si el servidor lo exige; nunca se guarda.
     func cerrar(contadoTexto: String, pin: String) async {
-        if cerrando { return }
+        if cerrando || revisandoVentas { return }
         guard let caja = self.caja, let servicio = caja.servicio, let turno = caja.turno else {
             errorCierre = "No hay un turno abierto para cerrar."
             return
@@ -133,6 +148,27 @@ final class TaquillaCorteModelo {
             Retroalimentacion.fallo()
             return
         }
+        // Cobros de terminal sin registrar: el turno solo se cierra con el PIN de gerente y quedan anotados en el corte.
+        revisandoVentas = true
+        let revisado: Bool = await caja.cargarVentasDelServidor()
+        revisandoVentas = false
+        sinRevisar = !revisado
+        if !revisado && pinLimpio.isEmpty {
+            errorCierre = CobroConTerminal.sinRevisarEnServidor
+            Retroalimentacion.fallo()
+            return
+        }
+        let sinRegistrar: [CobroEnTerminal] = caja.cobrosPorReportar
+        let casos: [TaquillaDevolucion] = caja.casosDeEsteCorte
+        let soloEnServidor: [VentaDeCaja] = caja.sinRegistrarSoloEnServidor
+        if (!sinRegistrar.isEmpty || !casos.isEmpty || !soloEnServidor.isEmpty) && pinLimpio.isEmpty {
+            errorCierre = CobroConTerminal.faltaElPinParaCerrar
+            Retroalimentacion.fallo()
+            return
+        }
+        let pendientes: [[String: Any]] = CobroConTerminal.ventasParaElCorte(
+            cobros: sinRegistrar, casos: casos, cajeroId: caja.usuarioId ?? "", delServidor: soloEnServidor
+        )
         cerrando = true
         caja.cierreEnCurso = true
         errorCierre = nil
@@ -156,8 +192,12 @@ final class TaquillaCorteModelo {
             let reporte = try await servicio.cerrarTurno(
                 sessionId: turno.sessionId,
                 contado: contado,
-                pin: pinLimpio.isEmpty ? nil : pinLimpio
+                pin: pinLimpio.isEmpty ? nil : pinLimpio,
+                pendientes: pendientes,
+                motivo: pendientes.isEmpty ? nil : CobroConTerminal.motivoDelCierre,
+                sinLeer: !revisado
             )
+            caja.anotarEnElCorte(cobrados: sinRegistrar, casos: casos)
             cierre = reporte
             ultimoCierre = reporte
             enProcesoAlCerrar = caja.enProceso
@@ -168,6 +208,29 @@ final class TaquillaCorteModelo {
             Haptica.exito()
         } catch {
             if esCancelacion(error) { return }
+            // El cierre recontó y algo cambió: se vuelve a enseñar el corte antes de cerrar.
+            if let api = error as? ApiError, CobroConTerminal.codigoDe(api) == CobroConTerminal.codigoCorteCambio {
+                errorCierre = CobroConTerminal.corteCambio
+                Retroalimentacion.fallo()
+                if let resumen = try? await servicio.resumen(sessionId: turno.sessionId) { registrar(resumen: resumen) }
+                await caja.cargarVentasDelServidor()
+                return
+            }
+            if let api = error as? ApiError, CobroConTerminal.codigoDe(api) == CobroConTerminal.codigoPinGerente {
+                pinPorRegistrar = true
+                errorCierre = CobroConTerminal.cierreConPorRegistrar
+                Retroalimentacion.fallo()
+                return
+            }
+            if TaquillaErrores.turnoYaCerrado(error) {
+                // La caja sigue. Lo guardado no se da por reportado.
+                caja.olvidarTurno()
+                estado = .inicial
+                errorCierre = CobroConTerminal.turnoYaCerrado
+                caja.avisarDe(CobroConTerminal.turnoYaCerrado)
+                Retroalimentacion.fallo()
+                return
+            }
             let falloPin = TaquillaErrores.falloDePin(error)
             if falloPin != .ninguno {
                 pinFallo = falloPin
@@ -286,6 +349,7 @@ final class TaquillaCorteModelo {
         errorCierre = nil
         pinFallo = .ninguno
         baseCierre = nil
+        pinPorRegistrar = false
         cierreConSupervisor = false
         enProcesoAlCerrar = []
     }

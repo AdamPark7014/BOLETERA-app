@@ -281,6 +281,9 @@ data class PosTurnoAbierto(
     val inicio: String? = null,
 )
 
+/** La respuesta del ensayo: la cuenta y, en mixto con partes, lo que queda en efectivo y si las partes suman. */
+data class EnsayoDelServidor(val cuenta: CartQuote, val cashDue: Double?, val partsMatch: Boolean)
+
 data class PosCobro(
     val orderId: String,
     val folio: String,
@@ -347,6 +350,15 @@ data class PosResumen(
     val umbralPin: Double,
     val inicio: String?,
     val recientes: List<PosVentaReciente>,
+    /** Efectivo de ventas sin boleto que ya cuenta en el esperado. */
+    val efectivoSinBoleto: Double = 0.0,
+    /** Lo que salió del cajón por devoluciones; ya está restado del esperado. */
+    val devueltoEnCaja: Double = 0.0,
+    /** Importe y ventas que un gerente todavía no registra. No cambian el esperado. */
+    val devolucionesPorRegistrar: Double = 0.0,
+    val devolucionesPorRegistrarCuantas: Int = 0,
+    /** Cuántas se devolvieron con un toque, sin PIN. */
+    val devolucionesSinPin: Int = 0,
 )
 
 data class PosCierre(
@@ -545,6 +557,11 @@ internal fun parsePosResumen(raw: String): PosResumen {
                 zonas = parseZonasDeVenta(v),
             )
         },
+        efectivoSinBoleto = o.optDouble("efectivoSinBoleto", 0.0),
+        devueltoEnCaja = o.optDouble("devueltoEnCaja", 0.0),
+        devolucionesPorRegistrar = o.optDouble("devolucionesPorRegistrar", 0.0),
+        devolucionesPorRegistrarCuantas = o.optInt("devolucionesPorRegistrarCuantas", 0),
+        devolucionesSinPin = o.optInt("devolucionesSinPin", 0),
     )
 }
 
@@ -633,6 +650,11 @@ internal fun cuerpoDeCobro(
      * (`@Min(0)` y `totalExceedsExpected(total, 0)`), y omitirlo dejaba esa venta sin protección si el total real resulta mayor.
      */
     expectedTotal: Double? = null,
+    /**
+     * El total del ensayo (con los lugares apartados): la orden tiene que dar ESE total, ni más ni menos (409 `ORDER_TOTAL_CHANGED`).
+     * La venta sin señal y la cortesía nunca lo llevan.
+     */
+    totalEnsayado: Double? = null,
 ): JSONObject {
     val datos = JSONObject()
         .put("eventId", venta.eventId)
@@ -640,6 +662,8 @@ internal fun cuerpoDeCobro(
         .put("quantity", venta.cantidad)
         .put("paymentMethod", if (venta.cortesia) "COMP" else venta.metodo.api)
         .put("clientSaleId", clientSaleId)
+        // Esta caja anota cada salida de efectivo: lo cobrado sin boletos entra a su corte.
+        .put("registraDevoluciones", true)
     if (!cashierId.isNullOrBlank()) datos.put("cashierId", cashierId)
     if (venta.cortesia) {
         datos.put("isComp", true)
@@ -654,15 +678,24 @@ internal fun cuerpoDeCobro(
         if (venta.metodo == MetodoPago.MIXTO && total != null) {
             val efectivo = redondear2((venta.efectivoMixto ?: 0.0).coerceIn(0.0, total))
             val tarjeta = redondear2(total - efectivo)
-            datos.put(
-                "paymentParts",
-                JSONArray()
-                    .put(JSONObject().put("method", "CASH").put("amount", efectivo))
-                    .put(JSONObject().put("method", "CARD").put("amount", tarjeta)),
-            )
+            // Una parte en $0 ya no es mixto: va solo la que lleva dinero y la venta se cobra con esa forma.
+            val partes = listOf("CASH" to efectivo, "CARD" to tarjeta).filter { it.second > 0.004 }
+            if (partes.size == 1) {
+                datos.put("paymentMethod", partes[0].first)
+                if (partes[0].first == "CARD") {
+                    datos.remove("cashReceived")
+                    datos.remove("changeGiven")
+                }
+            }
+            val arreglo = JSONArray()
+            partes.forEach { (forma, monto) -> arreglo.put(JSONObject().put("method", forma).put("amount", monto)) }
+            if (partes.isNotEmpty()) datos.put("paymentParts", arreglo)
+            // La misma marca que lleva el ensayo, solo cuando de verdad son dos formas.
+            if (partes.size == 2) datos.put("mixed", true)
         }
         if (venta.codigoPromo.isNotBlank()) datos.put("discountCode", venta.codigoPromo.trim())
         if (expectedTotal != null && expectedTotal >= 0.0) datos.put("expectedTotal", redondear2(expectedTotal))
+        if (totalEnsayado != null && totalEnsayado >= 0.0) datos.put("totalEnsayado", redondear2(totalEnsayado))
     }
     val tipos = tiposDeCobroJson(venta.tipos)
     if (tipos.length() > 0) datos.put("buyerTypes", tipos)
@@ -696,7 +729,7 @@ class TaquillaApi(private val api: ApiClient) {
     ): CartQuote {
         // Canal de la taquilla y forma de pago de la orden: sin ellos el servidor cotizaba con los cargos de la web.
         val cuerpo = cuerpoDeCotizacion(eventId, offerId, cantidad, tipos, codigoPromo, metodo)
-        return parseCartQuote(api.post("pricing/calculate-cart", cuerpo))
+        return parseCartQuote(api.post("pricing/calculate-cart", cuerpo, plazoCorto = true))
     }
 
     /** Una vez por teléfono: el API reutiliza la terminal de la organización si ya existe. */
@@ -716,6 +749,42 @@ class TaquillaApi(private val api: ApiClient) {
         return parsePosTurno(api.post("taquilla/session/start", cuerpo))
     }
 
+    /** Registra una venta ya cobrada en la terminal, con el cuerpo tal como se guardó (misma `clientSaleId`). */
+    suspend fun registrar(cuerpo: JSONObject): PosCobro = parsePosCobro(api.post("taquilla/checkout", cuerpo, plazoCorto = true))
+
+    /** El cobro con terminal que el aparato ya hizo: el servidor queda sabiendo de la venta antes del checkout. */
+    suspend fun anotarVenta(clientSaleId: String, cuerpo: JSONObject): VentaDeCaja? {
+        val raw = api.post("taquilla/ventas/${urlSegura(clientSaleId)}/anotar", cuerpo, plazoCorto = true)
+        return runCatching {
+            parseVentasDeCaja(JSONObject().put("ventas", JSONArray().put(JSONObject(raw))).toString()).firstOrNull()
+        }.getOrNull()
+    }
+
+    /** La devolución de una venta de caja: la deja DEVUELTA. */
+    suspend fun devolverVenta(clientSaleId: String, cuerpo: JSONObject): RespuestaDevolucion =
+        parseRespuestaDevolucion(api.post("taquilla/ventas/${urlSegura(clientSaleId)}/devolver", cuerpo, plazoCorto = true))
+
+    /** El gerente registra lo que se devolvió sin conexión: no asienta dinero nuevo. */
+    suspend fun registrarDevolucion(clientSaleId: String, terminalId: String, motivo: String, pin: String): VentaDeCaja? {
+        val cuerpo = JSONObject().put("terminalId", terminalId).put("motivo", motivo).put("managerPin", pin)
+        val raw = api.post("taquilla/ventas/${urlSegura(clientSaleId)}/registrar", cuerpo, plazoCorto = true)
+        return runCatching {
+            parseVentasDeCaja(JSONObject().put("ventas", JSONArray().put(JSONObject(raw))).toString()).firstOrNull()
+        }.getOrNull()
+    }
+
+    /** Una venta de caja como la tiene el servidor ahora mismo. Null si la respuesta no se entiende. */
+    suspend fun ventaDeCaja(clientSaleId: String, terminalId: String): VentaDeCaja? {
+        val raw = api.get("taquilla/ventas/${urlSegura(clientSaleId)}?terminalId=${urlSegura(terminalId)}", plazoCorto = true)
+        return runCatching {
+            parseVentasDeCaja(JSONObject().put("ventas", JSONArray().put(JSONObject(raw))).toString()).firstOrNull()
+        }.getOrNull()
+    }
+
+    /** Las ventas de caja del turno con su estado (lo usa el corte). */
+    suspend fun ventasDelTurno(sessionId: String): List<VentaDeCaja> =
+        parseVentasDeCaja(api.get("taquilla/ventas?sessionId=${urlSegura(sessionId)}", plazoCorto = true))
+
     suspend fun cobrar(
         terminalId: String,
         sessionId: String,
@@ -727,22 +796,58 @@ class TaquillaApi(private val api: ApiClient) {
         total: Double? = null,
         holdIds: List<String> = emptyList(),
         expectedTotal: Double? = null,
+        totalEnsayado: Double? = null,
     ): PosCobro {
-        val cuerpo = cuerpoDeCobro(terminalId, sessionId, cashierId, venta, clientSaleId, recibido, cambio, total, holdIds, expectedTotal)
+        val cuerpo = cuerpoDeCobro(
+            terminalId, sessionId, cashierId, venta, clientSaleId, recibido, cambio, total, holdIds, expectedTotal, totalEnsayado,
+        )
         val cobro = parsePosCobro(api.post("taquilla/checkout", cuerpo))
         // Si el servidor no repite lo recibido, se conserva lo que se tecleó en pantalla. El cambio NO se rellena con el de
         // la pantalla: lo calcula el servidor con el total real de la orden y, si no lo manda, `cierreDeVenta` lo calcula.
         return cobro.copy(recibido = cobro.recibido ?: recibido)
     }
 
+    /** Lo que cobraría ESTA venta con sus lugares apartados, sin crear nada. Null = API anterior (404). */
+    suspend fun ensayar(
+        terminalId: String,
+        sessionId: String,
+        cashierId: String?,
+        venta: PosVenta,
+        holdIds: List<String>,
+        total: Double? = null,
+    ): EnsayoDelServidor? = try {
+        val r = api.post(EnsayoDeCobro.RUTA, EnsayoDeCobro.cuerpo(terminalId, sessionId, cashierId, venta, holdIds, total), plazoCorto = true)
+        val o = JSONObject(r)
+        EnsayoDelServidor(parseCartQuote(r), o.optNumeroOrNull("cashDue"), o.optBoolean("partsMatch", true))
+    } catch (e: ApiException) {
+        // Solo un API sin la ruta deja caer a la cotización del carrito; un 404 de negocio no abre la terminal.
+        if (rutaInexistente(e)) null else throw e
+    }
+
     suspend fun resumen(sessionId: String): PosResumen =
         parsePosResumen(api.get("taquilla/session/summary?sessionId=${urlSegura(sessionId)}"))
 
-    suspend fun cerrarTurno(sessionId: String, cashierId: String?, contado: Double, pin: String?): PosCierre {
+    suspend fun cerrarTurno(
+        sessionId: String,
+        cashierId: String?,
+        contado: Double,
+        pin: String?,
+        /** Cobros de terminal sin registrar (ver [ventasParaElCorte]): con ellos el servidor pide PIN y motivo. */
+        pendientes: JSONArray? = null,
+        /** No se pudieron leer las ventas del turno: el API pide motivo y PIN. */
+        sinLeer: Boolean = false,
+    ): PosCierre {
         val cuerpo = JSONObject().put("sessionId", sessionId).put("closingCashCounted", contado)
         if (!cashierId.isNullOrBlank()) cuerpo.put("cashierId", cashierId)
         if (!pin.isNullOrBlank()) cuerpo.put("managerPin", pin)
-        return parsePosCierre(api.post("taquilla/session/end", cuerpo))
+        if (pendientes != null && pendientes.length() > 0) {
+            cuerpo.put("pendientes", pendientes).put("motivo", CobroConTerminal.MOTIVO_DEL_CIERRE)
+        }
+        if (sinLeer) {
+            cuerpo.put("sinLeer", true)
+            if (!cuerpo.has("motivo")) cuerpo.put("motivo", CobroConTerminal.MOTIVO_SIN_LEER)
+        }
+        return parsePosCierre(api.post("taquilla/session/end", cuerpo, plazoCorto = true))
     }
 
     suspend fun buscarOrdenes(q: String, organizationId: String?): List<PosOrden> {
@@ -842,8 +947,13 @@ class TaquillaApi(private val api: ApiClient) {
         offerId: String,
         cantidad: Int,
         asientos: List<String> = emptyList(),
+        heredaDe: List<String> = emptyList(),
     ): PosApartado {
-        val raw = api.post("taquilla/holds", TaquillaApartados.cuerpoApartar(terminalId, sessionId, eventId, offerId, cantidad, asientos))
+        val raw = api.post(
+            "taquilla/holds",
+            TaquillaApartados.cuerpoApartar(terminalId, sessionId, eventId, offerId, cantidad, asientos, heredaDe),
+            plazoCorto = true,
+        )
         return TaquillaApartados.apartadoDe(raw, System.currentTimeMillis())
             ?: throw ApiException(0, "El servidor no apartó los lugares.")
     }
@@ -869,16 +979,21 @@ class TaquillaApi(private val api: ApiClient) {
      */
     suspend fun liberar(holdIds: List<String>) {
         if (holdIds.isEmpty()) return
-        api.post("taquilla/holds/release", TaquillaApartados.cuerpoLiberar(holdIds))
+        api.post("taquilla/holds/release", TaquillaApartados.cuerpoLiberar(holdIds), plazoCorto = true)
     }
 
-    /** Alarga el MISMO apartado (sin soltarlo). 404 = API anterior; 409 con su código (vencido, de otra caja, tope). */
-    suspend fun renovarApartado(sessionId: String, holdIds: List<String>): PosApartado =
-        apartadoConSegundos(api.post(TaquillaApartados.RUTA_RENOVAR, TaquillaApartados.cuerpoRenovar(sessionId, holdIds)))
+    /**
+     * Alarga el MISMO apartado (sin soltarlo). 404 = API anterior; 409 con su código (vencido, de otra caja, tope).
+     * `paraCobrar`: la terminal está a punto de abrirse; el servidor deja al menos el plazo de un cobro.
+     */
+    suspend fun renovarApartado(sessionId: String, holdIds: List<String>, paraCobrar: Boolean = false): PosApartado =
+        apartadoConSegundos(
+            api.post(TaquillaApartados.RUTA_RENOVAR, TaquillaApartados.cuerpoRenovar(sessionId, holdIds, paraCobrar), plazoCorto = true),
+        )
 
     /** Cuánto le queda al apartado de esta caja, sin alargarlo. */
     suspend fun estadoApartado(sessionId: String, holdIds: List<String>): PosApartado =
-        apartadoConSegundos(api.get(TaquillaApartados.rutaEstado(sessionId, holdIds)))
+        apartadoConSegundos(api.get(TaquillaApartados.rutaEstado(sessionId, holdIds), plazoCorto = true))
 
     private fun apartadoConSegundos(raw: String): PosApartado =
         TaquillaApartados.apartadoConTiempo(raw, System.currentTimeMillis()) ?: throw ApiException(0, "El servidor no dijo cuánto queda.")
@@ -943,6 +1058,10 @@ class TaquillaLocal(context: Context) {
 
     fun guardarUltimoFondo(userId: String, fondo: Double) {
         prefs.edit().putFloat("ultimoFondo:$userId", fondo.toFloat()).apply()
+    }
+
+    fun borrarTerminal(organizationId: String) {
+        prefs.edit().remove("terminalId:$organizationId").remove("terminalNombre:$organizationId").apply()
     }
 
     fun borrarTurno(userId: String) {

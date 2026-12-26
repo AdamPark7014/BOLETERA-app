@@ -77,6 +77,11 @@ final class TaquillaVenderModelo {
     private(set) var errorVerificacion: String?
     @ObservationIgnored private var claveVerificada: String?
     @ObservationIgnored private var momentoVerificado: Date?
+    /// La venta (con sus apartados) cuyo total en pantalla salió del ensayo: solo entonces el cobro lleva `totalEnsayado`.
+    @ObservationIgnored private var claveEnsayada: String?
+    /// El cobro que contestó «El total cambió» llevaba `totalEnsayado`: el reenvío también.
+    @ObservationIgnored private var cambioEnsayado = false
+    @ObservationIgnored private var confirmando = false
     /// Cuánto vale una confirmación del servidor. La hoja abierta la renueva sola (`mantenerTotalVerificado`) y el precio de
     /// una zona puede cambiar con la ocupación: pasado este tiempo la cifra deja de ser «confirmada».
     static let vigenciaDelTotal: TimeInterval = 120
@@ -100,6 +105,29 @@ final class TaquillaVenderModelo {
     // Asientos apartados (TQ6-02) y cobro sin venta (TQ6-01)
     /// En qué va el apartado de la venta que se está cobrando.
     private(set) var apartadoEstado: TaquillaEstadoApartado = .ninguno
+    /// «Confirmar total» en curso: se aparta, se ensaya y se asegura antes de enseñar «Cobra en la terminal».
+    private(set) var abriendoTerminal = false
+
+    // Cobro con terminal en dos pasos (25-12-2026). La venta congelada vive en la caja (guardada en el teléfono).
+    /// Lo que dijo el registro después de «Ya cobré» (sin señal, sin turno, un tropiezo del servidor).
+    private(set) var errorRegistro: String?
+    private(set) var registrando = false
+    /// La venta congelada se recuperó al abrir la app: se pregunta «¿Se aprobó el cobro?».
+    private(set) var cobroRecuperado = false
+    /// La venta recién anotada para el gerente: la pantalla «Pendiente de registrar».
+    private(set) var anotadoAhora: CobroEnTerminal?
+    /// Lo que pasó con una venta anotada (se registró, o quedó por devolver).
+    private(set) var avisoDeAnotado: String?
+    /// La venta cobrada en la terminal que se está enseñando en «Cobrado».
+    private(set) var cobradoDeTerminal: CobroEnTerminal?
+    @ObservationIgnored private var revisando = false
+    @ObservationIgnored private var tareaVigilar: Task<Void, Never>?
+    /// Cada cuánto se vuelve a intentar lo que falta por registrar.
+    static let cadaCuantoSeReintenta: TimeInterval = 30
+    /// Sube al cerrar la hoja o empezar otra venta: una revisión que venía de la anterior ya no abre nada.
+    @ObservationIgnored private var serieDeHoja = 0
+    /// Los apartados que ha tenido esta hoja: al volver a apartar heredan el reloj del primero (`heredaDe`).
+    @ObservationIgnored private var apartadosDeLaHoja: [String] = []
     /// El cobro de tarjeta (o la parte de tarjeta de un mixto) que ya pasó en la terminal y el servidor no registró.
     private(set) var incidente: TaquillaIncidenteCobro?
     /// El servidor no reconoce un turno activo de este cajero en esta caja: la hoja de cobro ofrece «Abrir turno».
@@ -206,13 +234,21 @@ final class TaquillaVenderModelo {
     /// Total que cobra el servidor. En cortesía no se cobra nada.
     var totalACobrar: Double? {
         if cortesia != nil { return 0 }
-        return cotizacion?.total
+        return cobroEnTerminal?.total ?? cotizacion?.total
     }
 
-    var hayCobroSinConfirmar: Bool { return intento.incierto }
+    /// La venta con la terminal de por medio: hasta contestarla no se arma ni se cobra otra.
+    var cobroEnTerminal: CobroEnTerminal? { return caja?.cobroEnTerminal }
+
+    /// Nada de la venta se toca mientras se confirma el total, con la terminal abierta o con un cobro sin respuesta.
+    var ventaBloqueada: Bool {
+        return totalCambiado != nil || cobroEnTerminal != nil || abriendoTerminal || (cobroAbierto && hayCobroSinConfirmar)
+    }
+
+    var hayCobroSinConfirmar: Bool { return intento.incierto && (venta.map { intento.firma == $0.firma } ?? false) }
 
     var puedeCobrar: Bool {
-        guard let c = caja, c.abierta, c.terminal != nil else { return false }
+        guard let c = caja, c.abierta, c.terminal != nil, cobroEnTerminal == nil else { return false }
         guard venta != nil, avisoTipos == nil else { return false }
         return cotizacion != nil && !cotizando && !cobrando && cobrado == nil
     }
@@ -258,6 +294,17 @@ final class TaquillaVenderModelo {
                 intento = TaquillaIntento()
                 porBoletoConocido = [:]
             }
+            errorRegistro = nil
+            anotadoAhora = nil
+            avisoDeAnotado = nil
+            cobradoDeTerminal = nil
+            // Una venta que quedó con la terminal abierta: se pregunta por ella.
+            if let pendiente = caja.cobroEnTerminal {
+                cobroRecuperado = true
+                referenciaTarjeta = pendiente.referencia ?? ""
+            } else {
+                cobroRecuperado = false
+            }
         }
     }
 
@@ -266,7 +313,8 @@ final class TaquillaVenderModelo {
         cortesia = nil
         codigoPromo = ""
         efectivoMixtoTexto = ""
-        referenciaTarjeta = ""
+        // La referencia de una venta que sigue con la terminal de por medio no se borra al refrescar las funciones.
+        if cobroEnTerminal == nil { referenciaTarjeta = "" }
         errorAutorizar = nil
         verificandoPin = false
     }
@@ -366,7 +414,7 @@ final class TaquillaVenderModelo {
     // MARK: Armar la venta
 
     func elegirFuncion(_ id: String) {
-        if funcionId == id { return }
+        if funcionId == id || ventaBloqueada { return }
         funcionId = id
         ofertaId = nil
         cantidad = 1
@@ -388,7 +436,7 @@ final class TaquillaVenderModelo {
     }
 
     func elegirOferta(_ id: String) {
-        guard let f = funcion, let o = f.ofertas.first(where: { $0.id == id }), !o.agotada else { return }
+        guard !ventaBloqueada, let f = funcion, let o = f.ofertas.first(where: { $0.id == id }), !o.agotada else { return }
         if ofertaId == id { return }
         ofertaId = id
         // Un código de descuento vale para la zona en que se aplicó: al cambiar de zona hay que volver a pedirlo.
@@ -402,7 +450,7 @@ final class TaquillaVenderModelo {
 
     func cambiarCantidad(_ nueva: Int) {
         // T7: con asientos elegidos la cantidad es la de asientos; para cambiarla se cambian los asientos.
-        if !asientos.isEmpty { return }
+        if !asientos.isEmpty || ventaBloqueada { return }
         let valor = TaquillaCantidad.acotar(nueva, maximo: maxCantidad)
         if valor == cantidad { return }
         cantidad = valor
@@ -411,7 +459,7 @@ final class TaquillaVenderModelo {
     }
 
     func cambiarTipo(_ tipoId: String, a nueva: Int) {
-        guard let tipo = tiposDisponibles.first(where: { $0.id == tipoId }) else { return }
+        guard !ventaBloqueada, let tipo = tiposDisponibles.first(where: { $0.id == tipoId }) else { return }
         let tope = TaquillaTipos.maximoParaTipo(cantidad: cantidad, tipo: tipo, seleccion: tipos)
         let valor = max(0, min(nueva, tope))
         if valor == 0 {
@@ -425,12 +473,19 @@ final class TaquillaVenderModelo {
     /// Efectivo, tarjeta o mixto. Lo demás (cortesía) se autoriza con el PIN.
     func elegirMetodo(_ nuevo: TaquillaMetodoPago) {
         guard TaquillaMetodoPago.deCobro.contains(nuevo) else { return }
-        if metodo == nuevo { return }
+        if metodo == nuevo || ventaBloqueada { return }
         metodo = nuevo
         avisoCobro = nil
         errorVerificacion = nil
         // La forma de pago es parte de la cotización (TQ5-01): efectivo y mixto comparten total; con tarjeta se pide otra.
         recotizar()
+    }
+
+    /// Lo que se teclea en «¿Cuánto en efectivo?»: con la venta congelada o un cobro sin respuesta, no cambia.
+    func cambiarEfectivoMixto(_ texto: String) {
+        if ventaBloqueada { return }
+        efectivoMixtoTexto = texto
+        avisoCobro = nil
     }
 
     /// Recorta los tipos de comprador para que sigan valiendo con la zona y la cantidad actuales.
@@ -482,7 +537,7 @@ final class TaquillaVenderModelo {
 
     /// «Usar N asientos» del plano: la zona de los asientos pasa a ser la de la venta y la cantidad es la de asientos.
     func aplicarAsientos(_ lista: [AsientoElegido], ofertaId nueva: String?) {
-        guard !lista.isEmpty else { return }
+        guard !lista.isEmpty, !ventaBloqueada else { return }
         if let nueva, nueva != ofertaId { elegirOferta(nueva) }
         asientos = TaquillaAsientos.deLaZona(lista, ofertaId: ofertaId)
         guard !asientos.isEmpty else { return }
@@ -494,7 +549,7 @@ final class TaquillaVenderModelo {
 
     /// «Quitar»: la venta vuelve a ser por zona y cantidad (con la misma cantidad que traía).
     func quitarAsientos() {
-        if asientos.isEmpty { return }
+        if asientos.isEmpty || ventaBloqueada { return }
         asientos = []
         cantidad = TaquillaCantidad.acotar(cantidad, maximo: maxCantidad)
         avisoCobro = nil
@@ -505,12 +560,13 @@ final class TaquillaVenderModelo {
     // MARK: Cortesía y código de descuento
 
     func quitarCortesia() {
+        if ventaBloqueada { return }
         cortesia = nil
         avisoCobro = nil
     }
 
     func quitarCodigo() {
-        if codigoPromo.isEmpty { return }
+        if codigoPromo.isEmpty || ventaBloqueada { return }
         codigoPromo = ""
         recotizar(forzar: true)
     }
@@ -523,7 +579,7 @@ final class TaquillaVenderModelo {
     /// - Cortesía: queda con el motivo y el PIN (en memoria) para mandarlos con el cobro.
     /// - Código: tras el PIN se cotiza con el código; si no da descuento, no se aplica.
     func autorizar(_ tipo: TaquillaAutorizacion, pin: String, motivo: String, codigo: String) async -> Bool {
-        if verificandoPin { return false }
+        if verificandoPin || ventaBloqueada { return false }
         let pinLimpio = pin.trimmingCharacters(in: .whitespacesAndNewlines)
         let codigoLimpio = codigo.trimmingCharacters(in: .whitespacesAndNewlines)
         let falta: String?
@@ -615,6 +671,8 @@ final class TaquillaVenderModelo {
             return
         }
         if !forzar && cotizacion != nil && claveCotizada == v.firmaCotizacion { return }
+        // Una cotización nueva no es la del ensayo: se vuelve a confirmar.
+        olvidarVerificacion()
         tareaCotizar?.cancel()
         serieCotizacion += 1
         let serie = serieCotizacion
@@ -731,14 +789,639 @@ final class TaquillaVenderModelo {
     /// en efectivo y cortesía).
     var totalVerificado: Bool {
         guard exigeTotalVerificado else { return true }
+        return cobroEnTerminal != nil || confirmacionAlDia
+    }
+
+    /// «Confirmar total» (tarjeta y mixto): aparta los lugares de esta venta, la ensaya y asegura el apartado; la terminal
+    /// todavía no se toca. Solo si todo cuadra, la venta se guarda en el teléfono y se enseña «Cobra en la terminal».
+    /// `true` = la venta quedó congelada.
+    @discardableResult
+    func abrirTerminal() async -> Bool {
+        if cobroEnTerminal != nil { return true }
+        guard exigeTotalVerificado, !abriendoTerminal, !cobrando, cobrado == nil, totalCambiado == nil,
+              let caja = self.caja, caja.devolucionActual == nil, let pedida = self.venta else { return false }
+        if CobroConTerminal.sinRed(metodo: pedida.metodo, cortesia: false, sinConexion: caja.sinSenal) {
+            avisoCobro = CobroConTerminal.sinConexion
+            return false
+        }
+        guard let visto = totalACobrar else { return false }
+        if let falta = faltaParaCobrar {
+            avisoCobro = falta
+            return false
+        }
+        avisoCobro = nil
+        errorVerificacion = nil
+        abriendoTerminal = true
+        defer { abriendoTerminal = false }
+        let hoja: Int = serieDeHoja
+        // La hoja de cobro está abierta: con ella se apartan los lugares.
+        cobroAbierto = true
+        // Un total estimado sin señal no sirve para la terminal: se pide al servidor antes de apartar.
+        if cotizacionEstimada {
+            recotizar(forzar: true)
+            await tareaCotizar?.value
+        }
+        if apartadoEstado.apartado == nil { await apartar() }
+        // Una confirmación que ya iba en camino puede ser vieja: se espera y se pide otra.
+        while confirmando && !Task.isCancelled { try? await Task.sleep(nanoseconds: 100_000_000) }
+        let desde = Date()
+        let bien: Bool = await verificarTotalParaTerminal(forzar: true)
+        if hoja != serieDeHoja { return false }
+        guard bien, let momento = momentoVerificado, momento >= desde, let paraCotizar = ventaParaCotizar,
+              claveVerificada == claveDeVerificacion(paraCotizar), let ahora = cotizacion?.total, let actual = self.venta else {
+            // Sin confirmación nueva (sin señal, sin lugares, rechazada): se dice y la terminal no se toca.
+            if case .ocupado = apartadoEstado { return false }
+            if errorVerificacion == nil { avisoCobro = CobroConTerminal.sinLugares }
+            return false
+        }
+        let clave: String = claveDeVerificacion(paraCotizar)
+        // Sin las partes confirmadas por el API no hay cifra para la terminal.
+        guard let tarjeta: Double = CobroConTerminal.parteDeTarjeta(
+            metodo: actual.metodo, total: ahora, cashDue: cotizacion?.cashDue, efectivoTecleado: actual.efectivoMixto
+        ) else {
+            claveVerificada = nil
+            avisoCobro = CobroConTerminal.sinParteDeTarjeta
+            return false
+        }
+        if actual.metodo == .mixto && tarjeta <= 0.004 {
+            abriendoTerminal = false
+            elegirMetodo(.efectivo)
+            avisoCobro = CobroConTerminal.cubreElEfectivo + ". El total es \(Formato.moneda(ahora)): cóbralo en efectivo."
+            return false
+        }
+        if abs(ahora - visto) > 0.009 {
+            if avisoCobro == nil {
+                avisoCobro = TaquillaTotalVerificado.avisoDeCambio(
+                    antes: visto, ahora: ahora, enTerminal: tarjeta, esParteDeTarjeta: actual.metodo == .mixto
+                )
+            }
+            return false
+        }
+        if actual.firma != pedida.firma { return false }
+        if cotizacion?.partesCuadran == false {
+            avisoCobro = CobroConTerminal.noCuadra
+            return false
+        }
+        let lugares: [String] = lugaresParaEnsayo
+        if !lugares.isEmpty && claveEnsayada != clave {
+            avisoCobro = CobroConTerminal.servidorSinEnsayo
+            return false
+        }
+        if !CobroConTerminal.puedeAbrirTerminal(
+            sinConexion: CobroConTerminal.sinRed(metodo: actual.metodo, cortesia: false, sinConexion: caja.sinSenal),
+            lugares: lugares, boletos: actual.cantidad, claveEnsayada: claveEnsayada, claveActual: clave,
+            confirmado: momentoVerificado, tarjeta: tarjeta
+        ) {
+            avisoCobro = CobroConTerminal.sinLugares
+            return false
+        }
+        return congelarVenta(actual, total: ahora, tarjeta: tarjeta, lugares: lugares)
+    }
+
+    /// Guarda la venta ANTES de enseñar «Cobra en la terminal»; si no queda en el teléfono, no se enseña.
+    private func congelarVenta(_ venta: TaquillaVenta, total: Double, tarjeta: Double, lugares: [String]) -> Bool {
+        guard let caja = self.caja, let terminal = caja.terminal, let turno = caja.turno, let uid = caja.usuarioId,
+              let cot = cotizacion else { return false }
+        let clientSaleId: String = intento.id(para: venta.firma)
+        guardarIntento()
+        let mixta: Bool = venta.metodo == .mixto
+        let efectivo: Double = mixta ? TaquillaDinero.redondear2(total - tarjeta) : 0
+        // En mixto se registran las partes que dijo el servidor.
+        var armada: TaquillaVenta = venta
+        if mixta { armada.efectivoMixto = efectivo }
+        var cuerpo: [String: Any] = TaquillaCuerpos.cobro(
+            terminalId: terminal.id, sessionId: turno.sessionId, cajeroId: uid, venta: armada, clientSaleId: clientSaleId,
+            recibido: mixta ? efectivo : nil, cambio: mixta ? 0 : nil, comprador: comprador, pin: nil, motivo: nil,
+            total: total, holdIds: lugares, totalEsperado: total, totalEnsayado: total
+        )
+        // También en venta por cantidad se congelan las butacas que apartó el servidor: nunca se registra con otras.
+        let apartado: TaquillaApartado? = apartadoEstado.apartado
+        let butacas: [String]? = apartado?.butacas
+        if venta.asientos.isEmpty, let butacas, !butacas.isEmpty, butacas.count == venta.cantidad,
+           var datos = cuerpo["checkoutData"] as? [String: Any] {
+            datos["seatIds"] = butacas
+            cuerpo["checkoutData"] = datos
+        }
+        guard JSONSerialization.isValidJSONObject(cuerpo),
+              let crudo = try? JSONSerialization.data(withJSONObject: cuerpo),
+              let texto = String(data: crudo, encoding: .utf8) else {
+            avisoCobro = CobroConTerminal.noSePudoGuardar
+            return false
+        }
+        let nuevo = CobroEnTerminal(
+            clientSaleId: clientSaleId, organizacionId: caja.organizacionId ?? "", terminalId: terminal.id,
+            sessionId: turno.sessionId, cuerpo: texto, metodo: venta.metodo, total: total, tarjeta: tarjeta,
+            efectivo: efectivo, moneda: "MXN", resumen: resumenDeLaVenta(venta, cot), creada: Formato.iso(Date()),
+            cajeroId: uid
+        )
+        guard caja.guardarCobro(nuevo) else {
+            avisoCobro = CobroConTerminal.noSePudoGuardar
+            return false
+        }
+        referenciaTarjeta = ""
+        errorRegistro = nil
+        cobroRecuperado = false
+        return true
+    }
+
+    private func resumenDeLaVenta(_ venta: TaquillaVenta, _ cot: TaquillaCotizacion) -> ResumenDeCobro {
+        let zona: String = oferta?.nombre ?? ""
+        var grupos: [(palco: Int, fila: String, numeros: [String])] = []
+        for a in asientos {
+            if let i = grupos.firstIndex(where: { $0.palco == a.palco && $0.fila == a.fila }) {
+                grupos[i].numeros.append(a.numero)
+            } else {
+                grupos.append((palco: a.palco, fila: a.fila, numeros: [a.numero]))
+            }
+        }
+        let porFila: [String] = grupos.map { (g: (palco: Int, fila: String, numeros: [String])) -> String in
+            let juntos: String = g.numeros.count < 2
+                ? g.numeros.joined()
+                : g.numeros.dropLast().joined(separator: ", ") + " y " + (g.numeros.last ?? "")
+            let partes: [String?] = [g.palco > 0 ? "Palco \(g.palco)" : nil, g.fila.isEmpty ? nil : "Fila \(g.fila)", juntos]
+            return partes.compactMap { $0 }.joined(separator: " · ")
+        }
+        let cuantos: String = venta.cantidad == 1 ? "1 boleto" : "\(venta.cantidad) boletos"
+        let funcionTexto: String = [funcion?.detalle, funcion?.titulo].compactMap { $0 }.filter { !$0.isEmpty }
+            .joined(separator: " · ")
+        let lugares: String = [zona, porFila.isEmpty ? cuantos : porFila.joined(separator: "; ")].filter { !$0.isEmpty }
+            .joined(separator: " · ")
+        return ResumenDeCobro(
+            funcion: funcionTexto, lugares: lugares, zona: zona, asientos: asientos.map { $0.descripcion },
+            boletos: venta.cantidad, subtotal: cot.subtotal, cargos: cot.cargos, impuestos: cot.impuestos,
+            descuento: cot.descuento, venceIso: apartadoEstado.apartado.map { Formato.iso($0.vence) }
+        )
+    }
+
+    /// Lo que iría a la terminal con este total (en mixto, con las partes que dijo el servidor); `nil` = no las ha dicho.
+    func parteEnTarjeta(_ total: Double) -> Double? {
+        return CobroConTerminal.parteDeTarjeta(
+            metodo: metodo, total: total, cashDue: cotizacion?.cashDue,
+            efectivoTecleado: TaquillaDinero.efectivoDeMixto(total: total, tecleado: efectivoMixtoTexto)
+        )
+    }
+
+    // MARK: «Ya cobré», «No pasó» y el registro
+
+    /// «Ya cobré»: se anota en el teléfono ANTES de enviar nada.
+    func yaCobre() async {
+        guard let caja = self.caja, let c = caja.cobroEnTerminal, !registrando else { return }
+        var cobrada: CobroEnTerminal = c
+        cobrada.paso = .cobrada
+        let referencia: String = referenciaTarjeta.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !referencia.isEmpty { cobrada.referencia = referencia }
+        guard caja.guardarCobro(cobrada) else {
+            errorRegistro = CobroConTerminal.noSeGuardoCobrado
+            return
+        }
+        cobroRecuperado = false
+        await registrar(cobrada)
+    }
+
+    func reintentarRegistro() async {
+        guard let c = cobroEnTerminal, c.paso == .cobrada else { return }
+        await registrar(c)
+    }
+
+    /// «No pasó», ya confirmado: la terminal no cobró. Solo antes de «Ya cobré».
+    func noPaso() {
+        guard let caja = self.caja, let c = caja.cobroEnTerminal, c.paso == .enTerminal, !registrando else { return }
+        if !caja.quitarCobro(c.clientSaleId) {
+            errorRegistro = CobroConTerminal.noSePudoQuitar
+            return
+        }
+        // En la recuperada la hoja se cierra: sus lugares se sueltan ahora.
+        let recuperada: Bool = cobroRecuperado
+        cobroRecuperado = false
+        referenciaTarjeta = ""
+        errorRegistro = nil
+        preguntarPorLaQueSigue(despuesDe: c.clientSaleId)
+        if cobroAbierto && !recuperada {
+            // Antes de volver a usar la terminal se confirma otra vez.
+            olvidarVerificacion()
+            avisoCobro = CobroConTerminal.noPasoTitulo + ". " + CobroConTerminal.noPasoDetalle
+        } else if let servicio = caja.servicio, !c.apartados.isEmpty {
+            let ids: [String] = c.apartados
+            filaDeApartado.agregar { [weak self] in
+                if let aviso = await self?.devolver(ids, con: servicio) { self?.avisoSinSoltar = aviso }
+            }
+        }
+    }
+
+    /// Había otra venta congelada detrás de la que se resolvió: se pregunta por ella, como al abrir la app.
+    private func preguntarPorLaQueSigue(despuesDe id: String) {
+        guard let otra = cobroEnTerminal, otra.clientSaleId != id else { return }
+        cobroRecuperado = true
+        referenciaTarjeta = otra.referencia ?? ""
+        errorRegistro = nil
+    }
+
+    /// Registra un cobro ya hecho en la terminal, con la misma `clientSaleId` las veces que haga falta. Si ya no se puede
+    /// registrar, lo dice el servidor.
+    private func registrar(_ c: CobroEnTerminal) async {
+        if registrando { return }
+        guard let caja = self.caja, let servicio = caja.servicio, caja.sesionPropia else { return }
+        // Con la cuenta de otro, el servidor la mandaría a devolver: espera a quien la cobró.
+        if !esDeEsteCajero(c) {
+            errorRegistro = CobroConTerminal.deOtroCajero
+            return
+        }
+        registrando = true
+        errorRegistro = nil
+        // Mientras no haya respuesta, los apartados de esta venta no se sueltan ni se piden otros (pudieron quedar en la orden).
+        if intento.clientSaleId == c.clientSaleId {
+            intento.marcarIncierto()
+            guardarIntento()
+        }
+        await enviarRegistro(c, con: servicio)
+        registrando = false
+        // Otra venta cobrada estaba detrás: se intenta registrar también.
+        if let otra = cobroEnTerminal, otra.paso == .cobrada, otra.clientSaleId != c.clientSaleId { await registrar(otra) }
+    }
+
+    /// Primero «anotar» (el servidor queda sabiendo del cobro) y después el checkout, con la misma clave.
+    private func enviarRegistro(_ c: CobroEnTerminal, con servicio: TaquillaServicio) async {
+        guard let caja = self.caja else { return }
+        // Con la sesión de otro no se manda ni se aplica nada: el cobro sigue guardado para quien lo hizo.
+        let marca: Int = caja.generacion
+        do {
+            if !caja.sesionVigente(marca) { return }
+            let anotada: CobroEnTerminal = try await anotarEnServidor(c, con: servicio)
+            if !caja.sesionVigente(marca) { return }
+            let resultado: TaquillaCobro = try await servicio.cobrar(anotada.cuerpoParaRegistrar())
+            if !caja.sesionVigente(marca) { return }
+            // Un 200 con la orden sin terminar o cancelada no es una venta hecha (ni boletos ni «cobrado»).
+            switch (resultado.estado ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+            case "", "COMPLETED":
+                registrado(anotada, resultado)
+            case "PENDING":
+                vigilarCobros(espera: Self.cadaCuantoSeReintenta)
+                if anotada.paso != .anotada { errorRegistro = CobroConTerminal.sigueEnProceso }
+            case let estado:
+                if CobroConTerminal.ordenSinVenta.contains(estado) {
+                    pasarADevoluciones(anotada, devolucionDe(anotada, motivo: "La orden se canceló."))
+                } else {
+                    // Reembolsada en el panel: la venta existió y el dinero ya se devolvió. Nadie lo devuelve otra vez.
+                    cerrarSinDevolver(anotada, aviso: CobroConTerminal.conReembolso)
+                }
+            }
+        } catch {
+            if !caja.sesionVigente(marca) { return }
+            if esCancelacion(error) {
+                vigilarCobros(espera: Self.cadaCuantoSeReintenta)
+                return
+            }
+            // «Anulada» puede ser «sin cobro»: antes de pedirle dinero a nadie se mira la fila del servidor.
+            if CobroConTerminal.codigoFinal(error) == CobroConTerminal.codigoAnulada {
+                let sinCobro: Bool? = await anuladaSinCobro(c, con: servicio)
+                if sinCobro == true {
+                    cerrarSinDevolver(c, aviso: CobroConTerminal.sinCobroNoDevuelvas)
+                    return
+                }
+                if sinCobro == nil {
+                    vigilarCobros(espera: Self.cadaCuantoSeReintenta)
+                    if c.paso != .anotada { errorRegistro = CobroConTerminal.sinRevisarAnulada }
+                    return
+                }
+            }
+            noSeRegistro(c, error)
+        }
+    }
+
+    /// ¿El supervisor la anuló sin cobro? `nil` = no se pudo preguntar.
+    private func anuladaSinCobro(_ c: CobroEnTerminal, con servicio: TaquillaServicio) async -> Bool? {
+        do {
+            let filas = try await servicio.ventasDelTurno(sessionId: c.sessionId)
+            // Sin la fila no se sabe si hubo cobro: se vuelve a preguntar antes de pedir devolver.
+            return filas.first(where: { $0.clientSaleId == c.clientSaleId })?.sinCobro
+        } catch {
+            return CobroConTerminal.rutaInexistente(error) ? false : nil
+        }
+    }
+
+    private func anotarEnServidor(_ c: CobroEnTerminal, con servicio: TaquillaServicio) async throws -> CobroEnTerminal {
+        if c.enServidor { return c }
+        do {
+            try await servicio.anotarVenta(clientSaleId: c.clientSaleId, cuerpo: CobroConTerminal.cuerpoAnotar(c))
+        } catch {
+            // Sin red o con el servidor caído no se sigue: se reintenta en el mismo orden. Con un estado final, tampoco. Un
+            // servidor anterior, o uno que rechaza solo la anotación, registra con el checkout.
+            if esCancelacion(error) || CobroConTerminal.codigoFinal(error) != nil || CobroConTerminal.esPasajero(error) {
+                throw error
+            }
+            return c
+        }
+        // Solo si la venta sigue guardada.
+        if var guardada: CobroEnTerminal = caja?.cobroGuardado(c.clientSaleId) {
+            guardada.enServidor = true
+            caja?.guardarCobro(guardada)
+        }
+        var anotada: CobroEnTerminal = c
+        anotada.enServidor = true
+        return anotada
+    }
+
+    private func registrado(_ c: CobroEnTerminal, _ resultado: TaquillaCobro) {
+        guard let caja = self.caja else { return }
+        caja.quitarCobro(c.clientSaleId)
+        caja.notarSenal(sinSenal: false)
+        caja.resolverIncidente(id: c.clientSaleId)
+        for id in incidentesDeIntentosFallidos { caja.resolverIncidente(id: id) }
+        incidentesDeIntentosFallidos = []
+        incidente = nil
+        if intento.clientSaleId == c.clientSaleId {
+            intento.terminar()
+            guardarIntento()
+        }
+        let referencia: String = (c.referencia ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !resultado.orderId.isEmpty {
+            if c.metodo == .mixto { caja.almacen.guardarMixto(orderId: resultado.orderId) }
+            if !referencia.isEmpty { caja.almacen.guardarReferencia(referencia, orderId: resultado.orderId) }
+        }
+        if c.paso == .anotada {
+            avisarDeAnotado(CobroConTerminal.seRegistro(resultado.folio))
+            if anotadoAhora?.clientSaleId == c.clientSaleId { anotadoAhora = nil }
+            preguntarPorLaQueSigue(despuesDe: c.clientSaleId)
+            Task { await cargar() }
+            return
+        }
+        // La venta en pantalla es la congelada: se cierra con SUS cifras. Sus lugares ya son de la orden.
+        apartadoEstado = .ninguno
+        claveApartada = nil
+        errorRegistro = nil
+        avisoCobro = nil
+        referenciaCobrada = referencia.isEmpty ? nil : String(referencia.prefix(24))
+        let cotizada = TaquillaCotizacion(
+            subtotal: c.resumen.subtotal, cargos: c.resumen.cargos, impuestos: c.resumen.impuestos, total: c.total,
+            descuento: c.resumen.descuento
+        )
+        var venta = TaquillaVenta(
+            eventId: c.eventoId, offerId: c.ofertaId, cantidad: c.resumen.boletos, metodo: c.metodo, tipos: [:]
+        )
+        venta.efectivoMixto = c.metodo == .mixto ? c.efectivo : nil
+        cobradoDeTerminal = c
+        cobrado = resultado
+        prepararCierreDeVenta(resultado: resultado, cotizada: cotizada, venta: venta, recibidoTexto: "")
+        Retroalimentacion.cobroListo()
+    }
+
+    /// El registro no salió. Con un estado final del servidor queda por devolver (o ya devuelta); con cualquier otra cosa se
+    /// vuelve a enviar con la misma clave.
+    private func noSeRegistro(_ c: CobroEnTerminal, _ error: Error) {
+        guard let caja = self.caja else { return }
+        let sinSenal: Bool = TaquillaErrores.esSinSenal(error)
+        caja.notarSenal(sinSenal: sinSenal)
+        guard let codigo: String = CobroConTerminal.codigoFinal(error), let rechazo = error as? ApiError else {
+            vigilarCobros(espera: Self.cadaCuantoSeReintenta)
+            if c.paso == .anotada { return }
+            errorRegistro = sinSenal
+                ? CobroConTerminal.sinSenal
+                : TaquillaErrores.aviso(error, porOmision: "No se pudo registrar la venta.")
+            return
+        }
+        if codigo == CobroConTerminal.codigoDevuelta {
+            yaEstabaDevuelta(c)
+            return
+        }
+        var porQue: [String] = []
+        if let m = c.motivo { porQue.append("Sin referencia: \(CobroConTerminal.sinPuntoFinal(m)).") }
+        porQue.append(rechazo.mensajeServidor ?? rechazo.mensaje)
+        let motivo: String = porQue.joined(separator: " ")
+        var devolucion: TaquillaDevolucion = devolucionDe(c, motivo: motivo)
+        if let conflicto = TaquillaConflictoDeCobro.desde(error, totalPorOmision: c.total), conflicto.tipo == .porDevolver,
+           var delServidor = TaquillaDevolucion.desde(
+               conflicto, metodo: c.metodo, tarjeta: c.tarjeta, ahora: Formato.iso(Date())
+           ) {
+            delServidor.referencia = c.referencia
+            delServidor.clientSaleId = c.clientSaleId
+            delServidor.terminalId = c.terminalId
+            delServidor.sessionId = c.sessionId
+            delServidor.motivo = motivo
+            delServidor.cajeroId = devolucion.cajeroId
+            devolucion = delServidor
+        }
+        pasarADevoluciones(c, devolucion)
+        if TaquillaErrores.turnoPerdido(error) {
+            caja.olvidarTurno()
+            avisoCobro = TaquillaTurnoPerdido.texto
+            pideAbrirTurno = true
+        }
+    }
+
+    private func devolucionDe(_ c: CobroEnTerminal, motivo: String?) -> TaquillaDevolucion {
+        var devolucion = TaquillaDevolucion.sinBoleto(
+            monto: c.total, metodo: c.metodo, tarjeta: c.tarjeta, moneda: c.moneda, referencia: c.referencia,
+            clientSaleId: c.clientSaleId, terminalId: c.terminalId, sessionId: c.sessionId, ahora: Formato.iso(Date())
+        )
+        devolucion.motivo = motivo
+        devolucion.cajeroId = c.cajeroId.isEmpty ? caja?.usuarioId : c.cajeroId
+        return devolucion
+    }
+
+    /// Cada registro dice sus boletos: un aviso nuevo se suma, no borra el anterior.
+    private func avisarDeAnotado(_ texto: String) {
+        var lineas: [String] = (avisoDeAnotado ?? "").split(separator: "\n").map { String($0) }
+        if !lineas.contains(texto) { lineas.append(texto) }
+        avisoDeAnotado = lineas.joined(separator: "\n")
+    }
+
+    /// El servidor dice que esa venta ya se devolvió: ni se registra ni se devuelve otra vez.
+    private func yaEstabaDevuelta(_ c: CobroEnTerminal) {
+        cerrarSinDevolver(c, aviso: CobroConTerminal.yaDevuelta)
+    }
+
+    /// El cobro se resolvió sin nada que devolver: se quita y se dice por qué.
+    private func cerrarSinDevolver(_ c: CobroEnTerminal, aviso: String) {
+        guard let caja = self.caja else { return }
+        caja.quitarCobro(c.clientSaleId)
+        caja.resolverIncidente(id: c.clientSaleId)
+        if intento.clientSaleId == c.clientSaleId {
+            intento.terminar()
+            guardarIntento()
+        }
+        avisarDeAnotado(aviso)
+        if anotadoAhora?.clientSaleId == c.clientSaleId { anotadoAhora = nil }
+        errorRegistro = nil
+        preguntarPorLaQueSigue(despuesDe: c.clientSaleId)
+        if c.paso != .anotada && cobroAbierto {
+            descartarApartado()
+            terminarVentaPorDevolver(caja: caja)
+        }
+    }
+
+    /// Primero la devolución (en el teléfono) y después se quita el cobro: nunca se queda sin ninguno de los dos.
+    private func pasarADevoluciones(_ c: CobroEnTerminal, _ devolucion: TaquillaDevolucion) {
+        guard let caja = self.caja else { return }
+        var caso: TaquillaDevolucion = devolucion
+        caso.funcion = c.resumen.funcion.isEmpty ? nil : c.resumen.funcion
+        caso.lugares = c.resumen.lugares.isEmpty ? nil : c.resumen.lugares
+        // Sin quedar escrita la devolución, el cobro se conserva.
+        if !caja.registrarDevolucion(caso) {
+            errorRegistro = CobroConTerminal.noSeGuardoLaDevolucion
+            Retroalimentacion.fallo()
+            return
+        }
+        caja.quitarCobro(c.clientSaleId)
+        caja.resolverIncidente(id: c.clientSaleId)
+        if intento.clientSaleId == c.clientSaleId {
+            intento.terminar()
+            guardarIntento()
+        }
+        Retroalimentacion.fallo()
+        if c.paso == .anotada {
+            avisarDeAnotado(CobroConTerminal.anotadaPorDevolver)
+            if anotadoAhora?.clientSaleId == c.clientSaleId { anotadoAhora = nil }
+            preguntarPorLaQueSigue(despuesDe: c.clientSaleId)
+            return
+        }
+        errorRegistro = nil
+        preguntarPorLaQueSigue(despuesDe: c.clientSaleId)
+        // Con la hoja abierta, se cierra y la pantalla de devolver toma su lugar.
+        if cobroAbierto {
+            descartarApartado()
+            terminarVentaPorDevolver(caja: caja)
+        }
+    }
+
+    // MARK: «Anotar para el gerente y seguir»
+
+    /// Solo sin red o si el registro falló después de «Ya cobré».
+    var sePuedeAnotar: Bool {
+        return cobroEnTerminal?.paso == .cobrada && !registrando && (caja?.sinSenal == true || errorRegistro != nil)
+    }
+
+    /// Con referencia o motivo. La caja queda libre y la venta se registra sola. Devuelve por qué no se pudo; `nil` = anotada.
+    func anotarParaElGerente(referencia: String, motivo: String) -> String? {
+        guard sePuedeAnotar, let caja = self.caja, let c = caja.cobroEnTerminal else { return nil }
+        let escrita: String = referencia.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ref: String = escrita.isEmpty ? (c.referencia ?? "") : escrita
+        let porque: String = motivo.trimmingCharacters(in: .whitespacesAndNewlines)
+        if ref.isEmpty && porque.isEmpty { return CobroConTerminal.faltaDato }
+        var anotada: CobroEnTerminal = c
+        anotada.paso = .anotada
+        anotada.referencia = ref.isEmpty ? nil : ref
+        anotada.motivo = porque.isEmpty ? nil : porque
+        // Con un dato nuevo se vuelve a anotar: el servidor completa lo que tenía vacío.
+        if anotada.referencia != c.referencia || anotada.motivo != c.motivo { anotada.enServidor = false }
+        guard caja.guardarCobro(anotada) else { return CobroConTerminal.noSePudoAnotar }
+        errorRegistro = nil
+        cobroRecuperado = false
+        if intento.clientSaleId == c.clientSaleId {
+            intento.terminar()
+            guardarIntento()
+        }
+        cerrarSinSoltar()
+        nuevaVenta()
+        anotadoAhora = anotada
+        preguntarPorLaQueSigue(despuesDe: c.clientSaleId)
+        vigilarCobros(espera: Self.cadaCuantoSeReintenta)
+        return nil
+    }
+
+    func siguienteVentaTrasAnotar() {
+        anotadoAhora = nil
+    }
+
+    func descartarAvisoDeAnotado() {
+        avisoDeAnotado = nil
+    }
+
+    /// Se suelta la hoja sin devolver los lugares: van en la venta que se va a registrar.
+    private func cerrarSinSoltar() {
+        olvidarVerificacion()
+        serieDeHoja += 1
+        errorVerificacion = nil
+        avisoCobro = nil
+        apartadoEstado = .ninguno
+        claveApartada = nil
+        cobroAbierto = false
+        ventaCambio = false
+    }
+
+    private func esDeEsteCajero(_ c: CobroEnTerminal) -> Bool {
+        guard !c.cajeroId.isEmpty, let uid = caja?.usuarioId else { return true }
+        return c.cajeroId == uid
+    }
+
+    /// Un cobro registrado sin la hoja a la vista (al abrir la app): hay que enseñar su «Cobrado».
+    var hayExitoPorEnsenar: Bool { return cobrado != nil && cobradoDeTerminal != nil }
+
+    private var hayPorVigilar: Bool {
+        guard let caja = self.caja, caja.sesionPropia else { return false }
+        return caja.cobrosAnotados.contains { esDeEsteCajero($0) }
+            || caja.hayDevolucionesPorAvisar
+    }
+
+    /// Envía las anotadas con su misma clave; si algo pasajero lo impide, lo vuelve a intentar cada 30 s.
+    func vigilarCobros(espera: TimeInterval = 0) {
+        if revisando { return }
+        tareaVigilar?.cancel()
+        if !hayPorVigilar { return }
+        tareaVigilar = Task { [weak self] in
+            if espera > 0 { try? await Task.sleep(nanoseconds: UInt64(espera * 1_000_000_000)) }
+            while !Task.isCancelled {
+                await self?.revisarPendientes()
+                if self?.hayPorVigilar != true { break }
+                try? await Task.sleep(nanoseconds: UInt64(TaquillaVenderModelo.cadaCuantoSeReintenta * 1_000_000_000))
+            }
+        }
+    }
+
+    /// Una vuelta: le avisa al servidor lo ya devuelto y envía las anotadas.
+    func revisarPendientes() async {
+        guard let caja = self.caja, let servicio = caja.servicio, !caja.cierreEnCurso, !revisando, caja.sesionPropia
+        else { return }
+        let marca: Int = caja.generacion
+        revisando = true
+        defer { revisando = false }
+        await caja.avisarDevoluciones()
+        for c in caja.cobrosAnotados where esDeEsteCajero(c) {
+            if !caja.sesionVigente(marca) { return }
+            // Ya está en devoluciones (o ya se devolvió): no se vuelve a intentar.
+            if caja.devoluciones.contains(where: { $0.clientSaleId == c.clientSaleId || $0.id == c.clientSaleId }) {
+                caja.quitarCobro(c.clientSaleId)
+                continue
+            }
+            await enviarRegistro(c, con: servicio)
+        }
+    }
+
+    /// Al abrir la app o el turno, y al volver la señal.
+    func reanudarCobros() async {
+        if let c = cobroEnTerminal, c.paso == .cobrada { await registrar(c) }
+        vigilarCobros()
+    }
+
+    private var confirmacionAlDia: Bool {
         guard let v = ventaParaCotizar, cotizacion != nil, !cotizando else { return false }
-        guard claveVerificada == v.firmaCotizacion, let momento = momentoVerificado else { return false }
+        guard claveVerificada == claveDeVerificacion(v), let momento = momentoVerificado else { return false }
         return Date().timeIntervalSince(momento) < Self.vigenciaDelTotal
     }
 
     private func olvidarVerificacion() {
         claveVerificada = nil
         momentoVerificado = nil
+        claveEnsayada = nil
+    }
+
+    /// La venta y los apartados con los que se confirma su total.
+    private func claveDeVerificacion(_ v: TaquillaVenta) -> String {
+        return v.firmaCotizacion + "|h=" + lugaresParaEnsayo.joined(separator: ",")
+    }
+
+    /// Los apartados de ESTA venta ya confirmados por el servidor: con ellos el total sale del ensayo.
+    private var lugaresParaEnsayo: [String] {
+        guard cortesia == nil, !cotizacionEstimada, let a = apartadoEstado.apartado, a.vigente() else { return [] }
+        return ApartadoDeVenta.holdIds(a, claveApartada: claveApartada, claveVenta: claveDeApartado) ?? []
+    }
+
+    /// Con tarjeta o mixto, mientras los lugares se piden todavía no hay cifra para la terminal.
+    private var esperandoLugares: Bool {
+        guard exigeTotalVerificado, !cotizacionEstimada, caja?.turno != nil, venta != nil else { return false }
+        switch apartadoEstado {
+        case .ninguno, .apartando: return true
+        default: return false
+        }
     }
 
     /// Mientras la hoja de tarjeta o mixto está abierta, la cifra se confirma al abrir y se vuelve a confirmar cada
@@ -748,10 +1431,22 @@ final class TaquillaVenderModelo {
     /// falla, espera 4 s antes de volver a intentar.
     func mantenerTotalVerificado() async {
         var proximo = Date.distantPast
+        var lugaresPedidos = false
         while !Task.isCancelled && cobrado == nil {
-            if exigeTotalVerificado && Date() >= proximo {
+            // Sin lugares todavía (recién abierta la hoja, o se soltaron): con tarjeta se piden antes de enseñar la cifra.
+            // Una sola vez: si `apartar()` sale sin cambiar el estado (un cobro sin respuesta), no se repite cada segundo.
+            if esperandoLugares, case .ninguno = apartadoEstado {
+                if !lugaresPedidos {
+                    lugaresPedidos = true
+                    await apartar()
+                }
+            } else {
+                lugaresPedidos = false
+            }
+            // Con lugares apartados el total sale del ensayo, también en efectivo.
+            if (exigeTotalVerificado && !esperandoLugares || !lugaresParaEnsayo.isEmpty) && Date() >= proximo {
                 let edad = momentoVerificado.map { Date().timeIntervalSince($0) } ?? .infinity
-                if !totalVerificado || edad >= Self.cadaCuantoSeConfirma {
+                if !confirmacionAlDia || edad >= Self.cadaCuantoSeConfirma {
                     let bien = await verificarTotalParaTerminal()
                     if !bien { proximo = Date().addingTimeInterval(4) }
                 }
@@ -768,11 +1463,34 @@ final class TaquillaVenderModelo {
     /// la hoja se actualiza y el aviso dice la cifra que hay que cobrar. Si no se puede confirmar queda `errorVerificacion`,
     /// la confirmación anterior se descarta y el cobro no se puede registrar hasta confirmar. Devuelve si quedó confirmado.
     @discardableResult
-    func verificarTotalParaTerminal() async -> Bool {
-        guard exigeTotalVerificado, !cobrando, cobrado == nil, totalCambiado == nil else { return true }
+    func verificarTotalParaTerminal(forzar: Bool = false) async -> Bool {
+        // Con la terminal abierta la cifra ya no se vuelve a pedir.
+        if cobroEnTerminal != nil { return true }
+        let lugares: [String] = lugaresParaEnsayo
+        let conTerminal: Bool = exigeTotalVerificado
+        guard conTerminal || !lugares.isEmpty, !cobrando, cobrado == nil, totalCambiado == nil else { return true }
         // Un cobro que se envió y no se sabe si llegó se repite con SU cifra: no se vuelve a cotizar debajo de él.
         if hayCobroSinConfirmar { return true }
-        if verificandoTotal { return false }
+        if verificandoTotal || confirmando { return false }
+        // Con tarjeta o mixto la cifra sale de lugares YA apartados: mientras se piden, o si no se pudo, no se enseña.
+        if conTerminal && !cotizacionEstimada {
+            switch apartadoEstado {
+            case .apartando, .ocupado:
+                return false
+            case .listo(let a) where !a.vigente():
+                // Venció: se vuelve a apartar antes de enseñar la cifra de la terminal.
+                olvidarVerificacion()
+                Task { await apartar() }
+                return false
+            case .sinApartar:
+                olvidarVerificacion()
+                errorVerificacion = TaquillaEnsayo.noSePudo
+                Task { await apartar() }
+                return false
+            default:
+                break
+            }
+        }
         guard let v = ventaParaCotizar, avisoTipos == nil else {
             olvidarVerificacion()
             errorVerificacion = TaquillaTotalVerificado.sinVenta
@@ -783,24 +1501,48 @@ final class TaquillaVenderModelo {
             errorVerificacion = TaquillaTotalVerificado.sinSesion
             return false
         }
+        let clave: String = claveDeVerificacion(v)
         // Recién confirmada (menos de la mitad del ciclo): no se repite.
-        if claveVerificada == v.firmaCotizacion, cotizacion != nil, !cotizando, let momento = momentoVerificado,
+        if !forzar, claveVerificada == clave, cotizacion != nil, !cotizando, let momento = momentoVerificado,
            Date().timeIntervalSince(momento) < Self.cadaCuantoSeConfirma / 2 {
             return true
         }
-        verificandoTotal = true
+        // En efectivo no se tapa la cifra: si el ensayo tarda o falla se cobra lo que se ve, con `expectedTotal`.
+        confirmando = true
+        verificandoTotal = conTerminal
         errorVerificacion = nil
-        defer { verificandoTotal = false }
+        defer {
+            confirmando = false
+            verificandoTotal = false
+        }
         let anterior: Double? = cotizacion?.total
         do {
-            let c = try await servicio.cotizar(
-                eventId: v.eventId, offerId: v.offerId, cantidad: v.cantidad, tipos: v.tipos, codigoPromo: v.codigoPromo,
-                metodo: v.metodo
-            )
+            var ensayada: TaquillaCotizacion?
+            if !lugares.isEmpty, let terminal = caja?.terminal, let turno = caja?.turno, let venta = self.venta,
+               let uid = caja?.usuarioId {
+                // Antes de enseñar la cifra de la terminal el servidor confirma (y alarga) el apartado.
+                if conTerminal {
+                    let listo: Bool = await confirmarApartadoParaCobrar(turno.sessionId, lugares, servicio: servicio)
+                    if !listo { return false }
+                }
+                ensayada = try await servicio.ensayar(TaquillaEnsayo.cuerpo(
+                    terminalId: terminal.id, sessionId: turno.sessionId, cajeroId: uid, venta: venta, comprador: comprador,
+                    holdIds: lugares, total: cotizacion?.total
+                ))
+            }
+            let c: TaquillaCotizacion
+            if let ensayada {
+                c = ensayada
+            } else {
+                c = try await servicio.cotizar(
+                    eventId: v.eventId, offerId: v.offerId, cantidad: v.cantidad, tipos: v.tipos, codigoPromo: v.codigoPromo,
+                    metodo: v.metodo
+                )
+            }
             // Con «El total cambió» abierta la cifra es la del servidor: una reconfirmación no la pisa.
             if totalCambiado != nil { return true }
-            // La venta cambió mientras se confirmaba: esa cifra ya no es la de esta venta.
-            guard let ahora = ventaParaCotizar, ahora.firmaCotizacion == v.firmaCotizacion else {
+            // La venta cambió (o ya se está cobrando) mientras se confirmaba: esa cifra ya no es la de esta venta.
+            guard !cobrando, let ahora = ventaParaCotizar, claveDeVerificacion(ahora) == clave else {
                 olvidarVerificacion()
                 return false
             }
@@ -812,23 +1554,65 @@ final class TaquillaVenderModelo {
             cotizacionEstimada = false
             cargosPorOferta[v.offerId] = c.sumaAparte
             claveCotizada = v.firmaCotizacion
-            claveVerificada = v.firmaCotizacion
+            claveVerificada = clave
+            claveEnsayada = ensayada == nil ? nil : clave
             momentoVerificado = Date()
             caja?.notarSenal(sinSenal: false)
             if let anterior, abs(anterior - c.total) > 0.009 {
-                let enTerminal: Double = v.metodo == .mixto
-                    ? TaquillaMixto.tarjeta(total: c.total, efectivoTexto: efectivoMixtoTexto)
-                    : c.total
-                avisoCobro = TaquillaTotalVerificado.avisoDeCambio(
-                    antes: anterior, ahora: c.total, enTerminal: enTerminal, esParteDeTarjeta: v.metodo == .mixto
-                )
+                if conTerminal {
+                    let enTerminal: Double? = CobroConTerminal.parteDeTarjeta(
+                        metodo: v.metodo, total: c.total, cashDue: c.cashDue,
+                        efectivoTecleado: TaquillaDinero.efectivoDeMixto(total: c.total, tecleado: efectivoMixtoTexto)
+                    )
+                    avisoCobro = TaquillaTotalVerificado.avisoDeCambio(
+                        antes: anterior, ahora: c.total, enTerminal: enTerminal ?? 0,
+                        esParteDeTarjeta: v.metodo == .mixto && enTerminal != nil
+                    )
+                } else {
+                    avisoCobro = "El total cambió: \(Formato.moneda(c.total)) y no \(Formato.moneda(anterior))."
+                }
             }
             return true
         } catch {
-            olvidarVerificacion()
             if esCancelacion(error) { return false }
             caja?.notarSenal(sinSenal: TaquillaErrores.esSinSenal(error))
-            errorVerificacion = TaquillaErrores.aviso(error, porOmision: TaquillaTotalVerificado.noSePudo)
+            // Como en Android: un tropiezo no borra la cifra ya confirmada de ESTA venta (en efectivo se sigue exigiendo con
+            // `totalEnsayado`; con la terminal vale mientras no caduque).
+            if claveVerificada != clave { olvidarVerificacion() }
+            if confirmacionAlDia { return false }
+            if lugares.isEmpty {
+                errorVerificacion = TaquillaErrores.aviso(error, porOmision: TaquillaTotalVerificado.noSePudo)
+            } else if conTerminal {
+                // En efectivo se sigue con `expectedTotal`: el servidor no cobra de más.
+                errorVerificacion = TaquillaEnsayo.mensaje(error)
+            }
+            return false
+        }
+    }
+
+    /// Renueva «para cobrar». `false` = no se abre la terminal (ya se dijo por qué). Con un API anterior (404) se sigue.
+    private func confirmarApartadoParaCobrar(_ turno: String, _ ids: [String], servicio: TaquillaServicio) async -> Bool {
+        do {
+            var vivo: TaquillaApartado = try await servicio.renovarApartado(sessionId: turno, holdIds: ids, paraCobrar: true)
+            if let actual = apartadoEstado.apartado, actual.holdIds == ids {
+                vivo.venta = actual.venta
+                // Renovar no repite las butacas: se conservan las del apartado.
+                vivo.butacas = vivo.butacas ?? actual.butacas
+                apartadoEstado = .listo(vivo)
+            }
+            return true
+        } catch {
+            guard let motivo = TaquillaEnsayo.motivoSinApartado(error) else { return true }
+            let codigo: String = (error as? ApiError)?.codigoError ?? ""
+            // Un tropiezo de red al renovar no borra una cifra que sigue vigente (igual que en Android).
+            if codigo.isEmpty && confirmacionAlDia { return false }
+            olvidarVerificacion()
+            errorVerificacion = motivo
+            // Venció o ya no es de esta caja: se piden de nuevo.
+            if codigo == "HOLD_EXPIRED" || codigo == "HOLD_NOT_YOURS" {
+                olvidarApartado()
+                Task { await apartar() }
+            }
             return false
         }
     }
@@ -840,7 +1624,10 @@ final class TaquillaVenderModelo {
     /// confirmación y el envío el servidor dio otra, no se cobra: se avisa y se vuelve a confirmar.
     func cobrar(recibidoTexto: String, totalEsperado: Double? = nil) async {
         // Un solo cobro a la vez: ni con otro en vuelo, ni con «El total cambió» sin responder, ni con una devolución por hacer.
+        // Tarjeta y mixto no se cobran aquí: van en dos pasos (`abrirTerminal` y `yaCobre`).
         if cobrando || cobrado != nil || totalCambiado != nil || devolverAlCerrar { return }
+        // Un cobro con tarjeta heredado sin confirmar se reenvía con su misma clave: no pasa por la terminal otra vez.
+        if cobroEnTerminal != nil || (exigeTotalVerificado && !hayCobroSinConfirmar) { return }
         guard let caja = self.caja, let servicio = caja.servicio, let uid = caja.usuarioId,
               let terminal = caja.terminal, let turno = caja.turno,
               let venta = self.venta, let cotizada = self.cotizacion else {
@@ -855,14 +1642,8 @@ final class TaquillaVenderModelo {
             avisoCobro = aviso
             return
         }
-        // Con tarjeta o mixto no se registra una cifra que el servidor no haya confirmado para ESTA venta (TQ5-01). El reintento
-        // de un cobro que ya se envió usa su propia cifra y no se cotiza de nuevo.
+        // El reintento de un cobro que ya se envió usa su propia cifra y no se cotiza de nuevo.
         if !hayCobroSinConfirmar {
-            if !totalVerificado {
-                avisoCobro = TaquillaTotalVerificado.faltaConfirmar
-                Task { await verificarTotalParaTerminal() }
-                return
-            }
             if let esperado = totalEsperado, abs(esperado - cotizada.total) > 0.009 {
                 avisoCobro = TaquillaTotalVerificado.cambioMientrasConfirmaba(esperado: esperado, ahora: cotizada.total)
                 return
@@ -900,6 +1681,12 @@ final class TaquillaVenderModelo {
                 avisoCobro = TaquillaApartados.apartando
                 return
             }
+            // Vencido no se cobra: se vuelven a apartar y se pide tocar «Cobrar» otra vez.
+            if let a = apartadoEstado.apartado, !a.vigente() {
+                avisoCobro = TaquillaApartados.textoVencido
+                Task { await apartar() }
+                return
+            }
             switch ApartadoDeVenta.alCobrar(
                 hayApartado: apartadoEstado.apartado != nil, claveApartada: claveApartada,
                 claveVenta: claveDeApartado, cambioPendiente: ventaCambio
@@ -932,6 +1719,8 @@ final class TaquillaVenderModelo {
         // El total que el cajero tenía en pantalla al tocar Cobrar: viaja como `expectedTotal`. Si el servidor lo ve mayor, no
         // cobra y contesta 409 `ORDER_TOTAL_CHANGED` (la cortesía no cobra nada y no lo manda).
         let totalVisto: Double = totalEsperado ?? cotizada.total
+        // Lo que salió del ensayo se exige tal cual (`totalEnsayado`); lo demás, como siempre.
+        let delEnsayo: Bool = claveEnsayada != nil && claveEnsayada == ventaParaCotizar.map { claveDeVerificacion($0) }
         // TQ6-02: con asientos apartados y vigentes, la orden los consume (`holdIds`); si no hay, se vende como siempre.
         // Nunca `holdIds` de otra venta.
         let apartadosVigentes: [String]? = apartadoEstado.apartado.flatMap { (a: TaquillaApartado) -> [String]? in
@@ -950,13 +1739,14 @@ final class TaquillaVenderModelo {
             motivo: cortesiaActual?.motivo,
             total: cotizada.total,
             holdIds: apartadosVigentes,
-            totalEsperado: venta.metodo == .cortesia ? nil : totalVisto
+            totalEsperado: venta.metodo == .cortesia ? nil : totalVisto,
+            totalEnsayado: delEnsayo && venta.metodo != .cortesia ? totalVisto : nil
         )
         // T5: con la señal ya perdida y un total estimado, no se espera a la red: la venta se guarda y se envía sola.
         if cotizacionEstimada && caja.sinSenal {
             let guardada: Bool = guardarSinSenal(
                 venta: venta, cotizada: cotizada, recibido: recibido, cambio: cambio, recibidoTexto: recibidoTexto,
-                clientSaleId: clientSaleId, cuerpo: cuerpo, caja: caja, terminalId: terminal.id, sessionId: turno.sessionId
+                clientSaleId: clientSaleId, cuerpo: TaquillaEnsayo.sinEnsayo(cuerpo), caja: caja, terminalId: terminal.id, sessionId: turno.sessionId
             )
             if guardada { return }
         }
@@ -986,11 +1776,25 @@ final class TaquillaVenderModelo {
             prepararCierreDeVenta(resultado: resultado, cotizada: cotizada, venta: venta, recibidoTexto: recibidoTexto)
             Retroalimentacion.cobroListo()
         } catch {
+            // Efectivo contra una venta que el API ya cerró: lo que haya que devolver queda escrito antes de soltarla.
+            if venta.metodo == .efectivo, let codigo = CobroConTerminal.codigoFinal(error),
+               codigo == CobroConTerminal.codigoAnulada || codigo == CobroConTerminal.codigoPorDevolver
+                   || codigo == CobroConTerminal.codigoDevuelta {
+                let conflicto409: [String: Any]? = (error as? ApiError)?.cuerpo.flatMap {
+                    (try? JSONSerialization.jsonObject(with: $0)) as? [String: Any]
+                }
+                await atenderVentaCerrada(
+                    codigo: codigo, aDevolver: (conflicto409?["refundAmount"] as? NSNumber)?.doubleValue,
+                    clientSaleId: clientSaleId, caja: caja, servicio: servicio
+                )
+                return
+            }
             // Los tres 409 del cobro no son un fallo cualquiera: total cambiado, por devolver y venta fallida.
             // En cortesía no se cobró nada: el valor de los boletos no es dinero que devolver (sin respaldo de monto).
             if let conflicto = TaquillaConflictoDeCobro.desde(
                 error, totalPorOmision: venta.metodo == .cortesia ? nil : cotizada.total
             ) {
+                cambioEnsayado = delEnsayo
                 manejarConflicto(
                     conflicto, venta: venta, cotizada: cotizada, enviado: totalVisto, clientSaleId: clientSaleId, caja: caja
                 )
@@ -1002,13 +1806,61 @@ final class TaquillaVenderModelo {
                 caja.notarSenal(sinSenal: true)
                 let guardada: Bool = guardarSinSenal(
                     venta: venta, cotizada: cotizada, recibido: recibido, cambio: cambio, recibidoTexto: recibidoTexto,
-                    clientSaleId: clientSaleId, cuerpo: cuerpo, caja: caja, terminalId: terminal.id, sessionId: turno.sessionId
+                    clientSaleId: clientSaleId, cuerpo: TaquillaEnsayo.sinEnsayo(cuerpo), caja: caja, terminalId: terminal.id, sessionId: turno.sessionId
                 )
                 if guardada { return }
             }
             registrarIncidente(error: error, venta: venta, total: cotizada.total, clientSaleId: clientSaleId, caja: caja)
             manejarFalloDeCobro(error, caja: caja)
         }
+    }
+
+    private func atenderVentaCerrada(
+        codigo: String, aDevolver: Double?, clientSaleId: String, caja: TaquillaCaja, servicio: TaquillaServicio
+    ) async {
+        let idCaja: String = caja.terminal?.id ?? ""
+        let sesion: String = caja.turno?.sessionId ?? ""
+        var fila: VentaDeCaja? = nil
+        if codigo != CobroConTerminal.codigoDevuelta {
+            fila = try? await servicio.ventaDeCaja(clientSaleId: clientSaleId, terminalId: idCaja)
+        }
+        var dicho: String? = nil
+        if fila?.sinCobro == true {
+            dicho = CobroConTerminal.sinCobroNoDevuelvas
+        } else if codigo == CobroConTerminal.codigoDevuelta || fila?.estado == .devuelta
+            || (fila?.porDevolver.map { $0 <= 0.004 } ?? false) {
+            dicho = CobroConTerminal.yaDevuelta
+        }
+        if dicho == nil {
+            // La cifra es la del API (la fila o el 409). Sin ella el monto queda por confirmar: sin toque, con PIN.
+            let cifra: Double? = aDevolver.flatMap { $0 > 0.004 ? $0 : nil }
+            var caso: TaquillaDevolucion
+            if let f = fila {
+                caso = caja.casoDelServidor(f, sesion: sesion, cobro: nil)
+                if let c = cifra, f.porDevolver == nil, !f.porConfirmar { caso = caso.conCifra(c) }
+            } else {
+                caso = TaquillaDevolucion.sinBoleto(
+                    monto: cifra ?? 0, metodo: .efectivo, tarjeta: 0, moneda: "MXN", referencia: nil, clientSaleId: clientSaleId,
+                    terminalId: idCaja, sessionId: sesion, ahora: Formato.iso(Date()), origen: .servidor
+                )
+                if cifra == nil { caso.montoPorConfirmar = true }
+            }
+            // La devuelve quien cobró, con el cliente enfrente.
+            caso.paraGerente = false
+            if caso.cajeroId == nil { caso.cajeroId = caja.usuarioId }
+            if !caja.registrarDevolucion(caso) {
+                // La venta sigue armada con la misma clave: «Cobrar» vuelve a preguntar.
+                intento.marcarIncierto()
+                guardarIntento()
+                avisoCobro = CobroConTerminal.noSeGuardoLaDevolucion
+                Retroalimentacion.fallo()
+                return
+            }
+        }
+        descartarApartado()
+        terminarVentaPorDevolver(caja: caja)
+        if let dicho { avisarDeAnotado(dicho) }
+        Retroalimentacion.fallo()
     }
 
     // MARK: Los tres 409 del cobro
@@ -1051,10 +1903,19 @@ final class TaquillaVenderModelo {
             }
         case .porDevolver:
             let tarjeta: Double = min(enTerminal, conflicto.monto ?? 0)
-            guard let devolucion = TaquillaDevolucion.desde(
+            guard var devolucion = TaquillaDevolucion.desde(
                 conflicto, metodo: venta.metodo, tarjeta: tarjeta, ahora: Formato.iso(Date())
             ) else { return }
-            caja.registrarDevolucion(devolucion)
+            // Con la clave de la venta, el servidor la reconoce y no sale un segundo caso.
+            devolucion.clientSaleId = clientSaleId
+            devolucion.terminalId = caja.terminal?.id
+            devolucion.sessionId = caja.turno?.sessionId
+            devolucion.cajeroId = caja.usuarioId
+            // Sin quedar escrita, el intento sigue: «Cobrar» vuelve a preguntar con la misma clave.
+            if !caja.registrarDevolucion(devolucion) {
+                avisoCobro = CobroConTerminal.noSeGuardoLaDevolucion
+                return
+            }
             caja.resolverIncidente(id: clientSaleId)
             terminarVentaPorDevolver(caja: caja)
         case .enProceso:
@@ -1123,7 +1984,13 @@ final class TaquillaVenderModelo {
             // La parte de tarjeta ya está cobrada y no se mueve: todo lo que sube va a efectivo. Se calcula con lo que cobró la
             // terminal, no con la cotización de ahora (una reconfirmación pudo cambiarla mientras la hoja estaba abierta).
             let efectivo: Double = TaquillaDinero.redondear2(max(0, cambio.ahora - cambio.enTerminal))
-            efectivoMixtoTexto = TaquillaDinero.textoDeMonto(efectivo)
+            if efectivo <= 0.004 {
+                // El total bajó hasta quedar cubierto por la tarjeta: ya no lleva efectivo y se manda como tarjeta.
+                metodo = .tarjeta
+                efectivoMixtoTexto = ""
+            } else {
+                efectivoMixtoTexto = TaquillaDinero.textoDeMonto(efectivo)
+            }
         }
         cotizacion = TaquillaCotizacion(
             subtotal: TaquillaDinero.redondear2(actual.subtotal + (cambio.ahora - actual.total)),
@@ -1133,7 +2000,8 @@ final class TaquillaVenderModelo {
         // Es la misma venta: la misma clave. La cifra es la que dio el servidor: queda confirmada para esta venta.
         if let armada = venta { intento.conservarId(para: armada.firma) }
         guardarIntento()
-        claveVerificada = ventaParaCotizar?.firmaCotizacion
+        claveVerificada = ventaParaCotizar.map { claveDeVerificacion($0) }
+        claveEnsayada = cambioEnsayado ? claveVerificada : nil
         momentoVerificado = Date()
         return cambio.ahora
     }
@@ -1151,7 +2019,11 @@ final class TaquillaVenderModelo {
                 monto: cambio.antes, metodo: cambio.metodo, tarjeta: cambio.enTerminal, moneda: cambio.moneda,
                 idLocal: "local-" + clave, ahora: Formato.iso(Date())
             )
-            caja.registrarDevolucion(devolucion)
+            if !caja.registrarDevolucion(devolucion) {
+                totalCambiado = cambio
+                avisoCobro = CobroConTerminal.noSeGuardoLaDevolucion
+                return false
+            }
             caja.resolverIncidente(id: clave)
             // No hubo orden: los asientos apartados para esta venta se sueltan.
             descartarApartado()
@@ -1265,7 +2137,7 @@ final class TaquillaVenderModelo {
 
     /// Tras reconciliar con el servidor con el cobro abierto: si la venta ya no es la apartada, se vuelve a apartar.
     private func revisarApartado() {
-        guard cobroAbierto, !cobrando, !hayCobroSinConfirmar, cobrado == nil, let viejo = apartadoEstado.apartado else { return }
+        guard cobroAbierto, cobroEnTerminal == nil, !cobrando, !hayCobroSinConfirmar, cobrado == nil, let viejo = apartadoEstado.apartado else { return }
         let clave: String? = claveDeApartado
         if clave != nil && clave == claveApartada { return }
         if clave != nil {
@@ -1290,6 +2162,7 @@ final class TaquillaVenderModelo {
     func mantenerApartado() async {
         cobroAbierto = true
         ventaCambio = false
+        apartadosDeLaHoja = []
         notarActividad()
         await apartar()
         while !Task.isCancelled && cobrado == nil && cobroAbierto {
@@ -1310,7 +2183,8 @@ final class TaquillaVenderModelo {
     }
 
     private func apartarEnSuTurno() async {
-        if !cobroAbierto || cobrado != nil { return }
+        // Con una venta en la terminal no se piden lugares nuevos: los suyos van congelados con ella.
+        if !cobroAbierto || cobrado != nil || cobroEnTerminal != nil { return }
         // T5: sin señal (total estimado) no hay a quién pedirle los asientos: la venta se guarda y el servidor los aparta al recibirla.
         if cotizacionEstimada { return }
         guard let caja = self.caja, let servicio = caja.servicio, let terminal = caja.terminal,
@@ -1354,7 +2228,8 @@ final class TaquillaVenderModelo {
                     eventId: venta.eventId,
                     offerId: venta.offerId,
                     cantidad: venta.cantidad,
-                    asientos: venta.asientos
+                    asientos: venta.asientos,
+                    heredaDe: apartadosDeLaHoja
                 )
                 guard var pedido = TaquillaApartados.apartado(de: respuesta) else {
                     apartadoEstado = .sinApartar(TaquillaApartados.textoSinApartar)
@@ -1373,6 +2248,7 @@ final class TaquillaVenderModelo {
                 return
             }
             apartadoEstado = .listo(nuevo)
+            apartadosDeLaHoja = Array((apartadosDeLaHoja + nuevo.holdIds).suffix(100))
             claveApartada = clave
             ventaCambio = false
             renovable = true
@@ -1412,6 +2288,7 @@ final class TaquillaVenderModelo {
         switch respuesta {
         case .vivo(var nuevo):
             nuevo.venta = actual.venta
+            nuevo.butacas = nuevo.butacas ?? actual.butacas
             apartadoEstado = .listo(nuevo)
         case .muerto:
             // Se perdió de verdad (venció o se soltó): se pide de nuevo; no hay nada que devolver.
@@ -1587,11 +2464,20 @@ final class TaquillaVenderModelo {
     /// La persona canceló antes de cobrar. Si el último envío quedó sin confirmar, el identificador
     /// se conserva: repetir la misma venta no cobra doble.
     func cancelarCobro() {
+        // Con la terminal de por medio, cerrar la hoja no cancela nada: la venta sigue guardada con sus lugares.
+        if cobroEnTerminal != nil {
+            serieDeHoja += 1
+            avisoCobro = nil
+            errorVerificacion = nil
+            cobroAbierto = false
+            return
+        }
         totalCambiado = nil
         // El aviso del Corte de un cobro de terminal sigue ahí hasta que lo resuelva la persona; no se resuelve con otra venta.
         incidentesDeIntentosFallidos = []
         // La confirmación del total era de esta hoja: al reabrirla se pide otra (el precio de la zona pudo cambiar).
         olvidarVerificacion()
+        serieDeHoja += 1
         errorVerificacion = nil
         intento.cancelar()
         guardarIntento()
@@ -1619,6 +2505,9 @@ final class TaquillaVenderModelo {
 
     func nuevaVenta() {
         olvidarVerificacion()
+        cobradoDeTerminal = nil
+        errorRegistro = nil
+        serieDeHoja += 1
         errorVerificacion = nil
         incidente = nil
         totalCambiado = nil

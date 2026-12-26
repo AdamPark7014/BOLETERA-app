@@ -254,8 +254,11 @@ final class TaquillaRonda2CuerposTests: XCTestCase {
     func testMixtoNuncaPasaDelTotal() {
         let d = cobro(venta(.mixto, mixto: 900), recibido: 900, cambio: 0, total: 780)
         let partes = (d["paymentParts"] as? [[String: Any]]) ?? []
+        // El efectivo cubre todo: ya no es mixto y no viaja una parte de $0.
+        XCTAssertEqual(partes.count, 1)
+        XCTAssertEqual(partes.first?["method"] as? String, "CASH")
         XCTAssertEqual(partes.first?["amount"] as? Double, 780)
-        XCTAssertEqual(partes.last?["amount"] as? Double, 0)
+        XCTAssertEqual(d["paymentMethod"] as? String, "CASH")
     }
 
     func testTarjetaNoLlevaEfectivoNiPartes() {
@@ -325,13 +328,13 @@ final class TaquillaRonda2CuerposTests: XCTestCase {
         XCTAssertNotEqual(venta(.efectivo).firma, venta(.cortesia).firma)
     }
 
-    /// TQ5-01: desde 54399dc la cotización lleva `paymentMethod` y las reglas de cobro pueden depender de él. Efectivo y
-    /// mixto se cotizan igual (los dos son `CASH`); la tarjeta pide otra cotización.
+    /// TQ5-01: desde 54399dc la cotización lleva `paymentMethod` y las reglas de cobro pueden depender de él. La tarjeta pide
+    /// otra cotización; el mixto tampoco comparte la del efectivo (su parte de tarjeta se ensaya con tarjeta).
     func testElCodigoYLaFormaDePagoDelServidorCambianLaCotizacion() {
         XCTAssertNotEqual(venta(.efectivo, codigo: "PRENSA20").firmaCotizacion, venta(.efectivo).firmaCotizacion)
         XCTAssertEqual(venta(.efectivo, codigo: "prensa20").firmaCotizacion, venta(.efectivo, codigo: "PRENSA20").firmaCotizacion)
         XCTAssertNotEqual(venta(.efectivo).firmaCotizacion, venta(.tarjeta).firmaCotizacion)
-        XCTAssertEqual(venta(.efectivo).firmaCotizacion, venta(.mixto, mixto: 300).firmaCotizacion)
+        XCTAssertNotEqual(venta(.efectivo).firmaCotizacion, venta(.mixto, mixto: 300).firmaCotizacion)
     }
 
     func testElMixtoSeLlamaMixtoYNoSeConfundeConEfectivo() {
@@ -454,15 +457,14 @@ final class TaquillaRonda2TurnoTests: XCTestCase {
 
     func testEtiquetaDeTurnoDeHoy() {
         let texto = TaquillaTurno.etiqueta(hace(horas: 2.5), ahora: ahoraDePrueba)
-        XCTAssertEqual(texto, "Turno desde las " + Formato.hora(iso: hace(horas: 2.5)), "TQ6-08: la hora sale del mismo formateador de 12 horas que el resto de la app")
-        XCTAssertTrue(texto.contains("11:30"), "20:00 UTC menos 2.5 h = 17:30 UTC = 11:30 en México: \(texto)")
+        XCTAssertEqual(texto, "Turno desde las 11:30", "20:00 UTC menos 2.5 h = 17:30 UTC = 11:30 en México, en 24 horas")
         XCTAssertTrue(TaquillaTurno.esDeHoy(hace(horas: 2), ahora: ahoraDePrueba))
     }
 
     func testEtiquetaDeTurnoDeHoyConHoraExacta() {
         // 17:22 UTC = 11:22 en la Ciudad de México.
         let texto = TaquillaTurno.etiqueta("2026-12-11T17:22:00.000Z", ahora: ahoraDePrueba)
-        XCTAssertEqual(texto, "Turno desde las " + Formato.hora(iso: "2026-12-11T17:22:00.000Z"))
+        XCTAssertEqual(texto, "Turno desde las 11:22")
     }
 
     func testEtiquetaDeTurnoDeOtroDiaLlevaLaFecha() {
@@ -503,7 +505,7 @@ final class TaquillaRonda2TurnoTests: XCTestCase {
 
     func testRetomaste() {
         let deHoy = TaquillaRetomado(inicio: "2026-12-11T17:22:00.000Z", fondo: 500)
-        XCTAssertEqual(deHoy.titulo(ahora: ahoraDePrueba), "Retomaste el turno de las " + Formato.hora(iso: "2026-12-11T17:22:00.000Z"))
+        XCTAssertEqual(deHoy.titulo(ahora: ahoraDePrueba), "Retomaste el turno de las 11:22")
         XCTAssertFalse(deHoy.demasiadoLargo(ahora: ahoraDePrueba))
 
         let deAyer = TaquillaRetomado(inicio: "2026-12-10T17:22:00.000Z", fondo: 500)
@@ -568,7 +570,7 @@ final class TaquillaRonda2TurnoTests: XCTestCase {
         XCTAssertEqual(TaquillaPerfilLogica.cifras(resumen: nil, inicio: "2026-12-11T17:22:00.000Z", hayTurno: false), [])
 
         let sinCorte = TaquillaPerfilLogica.cifras(resumen: nil, inicio: "2026-12-11T17:22:00.000Z", hayTurno: true)
-        XCTAssertEqual(sinCorte, [CifraPerfil(valor: Formato.hora(iso: "2026-12-11T17:22:00.000Z"), etiqueta: "Turno desde")])
+        XCTAssertEqual(sinCorte, [CifraPerfil(valor: "11:22", etiqueta: "Turno desde")])
         XCTAssertEqual(TaquillaPerfilLogica.cifras(resumen: nil, inicio: nil, hayTurno: true), [])
 
         let resumen = TaquillaResumen(

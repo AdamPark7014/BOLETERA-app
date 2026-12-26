@@ -41,6 +41,7 @@ import mx.boletera.mobile.ui.anotaToques
 import mx.boletera.mobile.ui.colorDePerfil
 import mx.boletera.mobile.ui.comun.AvatarBT
 import mx.boletera.mobile.ui.comun.ConLetraAcotada
+import mx.boletera.mobile.ui.comun.sinConectores
 import mx.boletera.mobile.ui.v4.LocalV4
 import mx.boletera.mobile.ui.v4.V4BarraInferior
 import mx.boletera.mobile.ui.v4.V4EquipoTema
@@ -157,9 +158,11 @@ private fun TaquillaContenido(
     LaunchedEffect(vm.sesionVencida) {
         if (vm.sesionVencida) {
             session.marcarSesionVencida()
+            vm.sesionAtendida()
             onSalir()
         }
     }
+    LaunchedEffect(Unit) { vm.alVolver() }
     BackHandler(enabled = perfilSinTurno && !hayTurno) { perfilSinTurno = false }
     // Si el turno se cierra estando en Perfil, la próxima vez se vuelve a Vender (no a una pestaña que ya no existe sin turno).
     LaunchedEffect(hayTurno) { if (!hayTurno && pestana == PestanaTaquilla.PERFIL) pestanaNombre = PestanaTaquilla.VENDER.name }
@@ -167,6 +170,8 @@ private fun TaquillaContenido(
     LaunchedEffect(enLinea) { vm.fijarConexion(enLinea) }
 
     val cobroTerminado = vm.exito != null
+    // Un cobro con terminal que se registró desde otra pestaña (o al reabrir): su «Cobrado» está en Vender.
+    LaunchedEffect(cobroTerminado) { if (cobroTerminado) pestanaNombre = PestanaTaquilla.VENDER.name }
     val mostrarNavegacion = hayTurno && !cobroTerminado && vm.cierreMostrado == null
 
     // Atrás (el gesto o el botón del sistema) nunca saca de la app a media venta: desde Entregar o Corte vuelve a Vender, y desde el
@@ -195,7 +200,7 @@ private fun TaquillaContenido(
         // ventas por enviar o rechazadas) la cabecera vuelve, porque ahí vive ese aviso.
         val sinCabecera = disp.apaisado && hayTurno && !verPerfil && pestana == PestanaTaquilla.VENDER &&
             enLinea && vm.pendientes == 0 && vm.porRevisar == 0 && vm.avisoAnulado == null &&
-            vm.avisoSinSoltar == null
+            vm.avisoSinSoltar == null && vm.avisoDeAnotado == null
         Row(
             Modifier
                 .fillMaxSize()
@@ -243,6 +248,8 @@ private fun TaquillaContenido(
                     // T3: «Venta anulada…» se queda hasta que la persona lo cierra (dice si hay que devolver dinero).
                     vm.avisoAnulado?.let { AvisoAnulado(it, vm::descartarAvisoAnulado) }
                     vm.avisoSinSoltar?.let { AvisoSinSoltar(it, vm::descartarAvisoSinSoltar) }
+                    // Lo que pasó con un cobro anotado para el gerente: se registró o quedó por devolver.
+                    vm.avisoDeAnotado?.let { AvisoSinSoltar(it, vm::descartarAvisoDeAnotado) }
                 }
             },
             bottomBar = {
@@ -328,11 +335,16 @@ private fun TaquillaContenido(
         LaunchedEffect(estiloDelPlano) { vm.lugar.usarEstilo(estiloDelPlano) }
         // Elegir lugar exacto es otra página completa (plano y lista); nunca coincide con el cobro.
         if (vm.lugar.abierta && hayTurno && !vm.hojaCobro) PantallaDeLugar(vm)
+        // Cobro con terminal (paso 2): la venta fija tapa Vender y Cobrar hasta que se conteste o se anote para el gerente.
+        val cobroAbierto = vm.cobroAbierto
+        if (hayTurno && vm.devolucionesPendientes.isEmpty()) {
+            if (cobroAbierto != null) PantallaTerminal(vm, cobroAbierto) else vm.anotadoAhora?.let { PantallaPendiente(vm, it) }
+        }
     }
 
     // Con una devolución sin hacer, «Devuelve $X al cliente» cubre TODO: ninguna otra hoja se abre debajo ni encima de ella.
     if (vm.devolucionesPendientes.isEmpty()) {
-        if (hayTurno && !verPerfil) {
+        if (hayTurno && !verPerfil && vm.cobroAbierto == null) {
             vm.retomado?.let { HojaTurnoRetomado(vm, it) }
         }
         // Ola 2: enviar boletos (T1/T4), anular (T3) y el detalle de una venta del corte, desde cualquier pestaña.
@@ -344,11 +356,27 @@ private fun TaquillaContenido(
     }
     // El servidor pidió confirmar un total mayor antes de cobrar (409): antes y ahora, con el cliente. Sin Atrás si la terminal ya cobró.
     vm.totalCambiado?.takeIf { vm.devolucionesPendientes.isEmpty() }?.let {
-        HojaTotalCambiado(it, enviando = vm.cobrando, onConfirmar = vm::confirmarTotalNuevo, onCancelar = vm::cancelarTotalNuevo)
+        HojaTotalCambiado(
+            it, enviando = vm.cobrando, onConfirmar = vm::confirmarTotalNuevo, onCancelar = vm::cancelarTotalNuevo,
+            error = vm.errorCobro,
+        )
     }
-    // Lo último que se compone es lo que queda encima de todo: la devolución pendiente no se cierra con Atrás ni con un gesto, solo con
-    // «Ya lo devolví». Se lee del teléfono al crear la pantalla: sobrevive a cerrar o a que maten la app.
-    if (vm.devolucionesPendientes.isNotEmpty()) PantallaDeDevolucion(vm.devolucionesPendientes, vm::yaDevolvi)
+    // Lo último que se compone es lo que queda encima de todo: la devolución pendiente no se cierra con Atrás ni con un gesto.
+    // Se lee del teléfono al crear la pantalla: sobrevive a cerrar o a que maten la app.
+    if (vm.devolucionesPendientes.isNotEmpty()) {
+        PantallaDeDevolucion(
+            vm.devolucionesPendientes,
+            vm::yaDevolvi,
+            vm::dejarAlGerente,
+            pidePin = vm::pidePinAlDevolver,
+            avisoSinSenal = vm::avisoSinSenalAlDevolver,
+            unToque = vm::esDeUnToque,
+            preguntaComo = vm::preguntaComoSeDevuelve,
+            error = vm.errorDevolver,
+            enviando = vm.devolviendo,
+            onMostrar = vm::revisarDevolucion,
+        )
+    }
 }
 
 /** Cifras del turno para el Perfil: desde cuándo, cuántas ventas y cuánto. */
@@ -396,7 +424,7 @@ internal fun nombreLegibleDeCaja(terminal: String?): String {
 }
 
 internal fun iniciales(nombre: String?): String =
-    (nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
+    sinConectores((nombre ?: "?").split(' ', '@').filter { it.isNotBlank() }).take(2).joinToString("") { it.first().uppercase() }
 
 /** «Caja abierta · 18:00» (24 h, como el diseño v4); sin la hora del servidor no se inventa una: «Caja abierta». */
 internal fun chipDeTurno(inicioIso: String?): String {

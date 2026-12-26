@@ -24,6 +24,9 @@ fun textoDeSesionVencida(perfil: Perfil): String = when (perfil) {
     else -> "Entra de nuevo para seguir donde te quedaste."
 }
 
+/** Solo las pruebas: en la JVM no hay AndroidKeyStore para cifrar. En la app siempre es null. */
+internal var preferenciasDeSesionDePrueba: ((Context) -> SharedPreferences)? = null
+
 /**
  * Sesión del comprador (JWT), identidad de invitado y pase de fila por evento.
  * Todo cifrado: el token abre la cartera completa.
@@ -33,16 +36,21 @@ class SessionStore(context: Context) {
     private val app = context.applicationContext
 
     private val prefs: SharedPreferences by lazy {
+        (preferenciasDeSesionDePrueba?.invoke(app) ?: preferenciasCifradas())
+            .also { ModulosDelServidor.poner(it.getString(KEY_ROLE, null), it.getString(KEY_MODULOS, null)?.split(',')) }
+    }
+
+    private fun preferenciasCifradas(): SharedPreferences {
         val master = MasterKey.Builder(app)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
             .build()
-        EncryptedSharedPreferences.create(
+        return EncryptedSharedPreferences.create(
             app,
             "boletera_session",
             master,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-        ).also { ModulosDelServidor.poner(it.getString(KEY_ROLE, null), it.getString(KEY_MODULOS, null)?.split(',')) }
+        )
     }
 
     fun accessToken(): String? = prefs.getString(KEY_ACCESS, null)?.takeIf { it.isNotBlank() }

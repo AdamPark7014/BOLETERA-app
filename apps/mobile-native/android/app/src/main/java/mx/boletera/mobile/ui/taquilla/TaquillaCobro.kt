@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import kotlinx.coroutines.launch
 import mx.boletera.mobile.data.*
@@ -60,7 +61,7 @@ import mx.boletera.mobile.ui.v4.V4Tarjeta
 import mx.boletera.mobile.ui.v4.V4Tono
 
 /** Lo que hace el botón fijo de abajo de la hoja de cobro, según el método. */
-private class AccionDeCobro(val texto: String, val habilitada: Boolean, val onClick: () -> Unit)
+internal class AccionDeCobro(val texto: String, val habilitada: Boolean, val onClick: () -> Unit)
 
 /**
  * Cobrar (rediseño 20-12-2026, pantalla 10): una PÁGINA, no una hoja. Flecha y «Cobrar» arriba; el método (Efectivo, Tarjeta, Mixto)
@@ -69,8 +70,11 @@ private class AccionDeCobro(val texto: String, val habilitada: Boolean, val onCl
  *
  * Sigue valiendo todo lo de antes: cada venta nueva parte de Efectivo (TQ-B2); con tarjeta o mixto la cifra de la terminal no se
  * enseña hasta que el servidor la calcula para esta venta y forma de pago (TQ-A4-01/02) y el botón dice por qué está apagado;
- * lugares apartados con su cuenta regresiva (T8); «la terminal ya cobró» sin cobrar dos veces; referencia de la terminal; cortesía
- * con PIN. Teléfono acostado (TQ-A4-05): dos columnas y el pie en una fila, para que las fichas y el cambio no queden bajo el botón.
+ * lugares apartados con su cuenta regresiva (T8); cortesía con PIN. Teléfono acostado (TQ-A4-05): dos columnas y el pie en una
+ * fila, para que las fichas y el cambio no queden bajo el botón.
+ *
+ * Tarjeta y mixto (25-12-2026) van en dos pasos: aquí solo «Confirmar total» (aparta, ensaya y asegura los lugares; la
+ * terminal no se toca). «Cobra $X en la terminal» es otra pantalla (`PantallaTerminal`), con la venta ya guardada.
  */
 @Composable
 internal fun PantallaDeCobro(vm: TaquillaViewModel) {
@@ -90,17 +94,25 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
     val sinSenalEstimado = cot.estimado
     // T8: con los lugares ocupados por otro aparato, o mientras se apartan, el botón dice por qué no cobra.
     val apartadoActual = vm.apartado
+    // Tarjeta y mixto: paso 1, «Confirmar total». Sin red no se cobra con terminal.
+    val conTerminal = !venta.cortesia && venta.metodo != MetodoPago.EFECTIVO
+    val sinRed = CobroConTerminal.sinRed(venta.metodo, venta.cortesia, vm.sinConexion)
+    val aviso = vm.avisoDeCobro
+    val cambioElTotal = aviso?.first == TotalConfirmado.tituloDeCambio(total)
     val accionDelMetodo = when {
         apartadoActual is EstadoApartado.Ocupado -> AccionDeCobro("Lugares ocupados", false) {}
         apartadoActual == EstadoApartado.Apartando -> AccionDeCobro("Apartando lugares…", false) {}
         venta.cortesia -> AccionDeCobro("Registrar cortesía", true) { vm.confirmarCobro("") }
+        sinRed -> AccionDeCobro(CobroConTerminal.CONFIRMAR, false) {}
         !confirmado -> AccionDeCobro(textoEspera, false) {}
         // Un solo texto a cualquier tamaño de letra (A6-TAQUILLA-05): «Confirmar cobro $450.00» cabe en dos renglones a 2.0.
         venta.metodo == MetodoPago.EFECTIVO && sinSenalEstimado ->
             AccionDeCobro("Confirmar cobro ${dinero(total)} · sin señal", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
         venta.metodo == MetodoPago.EFECTIVO -> AccionDeCobro("Confirmar cobro ${dinero(total)}", cambio.suficiente) { vm.confirmarCobro(recibidoTexto) }
-        venta.metodo == MetodoPago.MIXTO -> AccionDeCobro("Aprobada: registrar venta mixta", faltaMixto == null) { vm.confirmarCobro("", total) }
-        else -> AccionDeCobro("Aprobada: registrar venta", true) { vm.confirmarCobro("", total) }
+        else -> AccionDeCobro(
+            if (cambioElTotal) "${CobroConTerminal.CONFIRMAR} ${dinero(total)}" else CobroConTerminal.CONFIRMAR,
+            !vm.abriendoTerminal && (venta.metodo != MetodoPago.MIXTO || faltaMixto == null),
+        ) { vm.abrirTerminal() }
     }
     // Al abrir Cobrar se ignoran los toques un instante: el segundo toque de un doble toque en «Cobrar» no confirma la venta.
     val abiertoMs = remember { SystemClock.uptimeMillis() }
@@ -120,25 +132,19 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
 
     // Atrás (gesto o botón) cancela el cobro, igual que la flecha; no se puede mientras se registra.
     BackHandler(enabled = !enCurso) { vm.cerrarCobro() }
+    // Mientras se confirma (o con un cobro sin respuesta) las fichas de la venta no responden: se ven apagadas.
+    val fija = conTerminal && vm.ventaBloqueada()
+
+    // Lo que falta del mixto va en el pie fijo: al final del contenido quedaba debajo de la barra del botón.
+    val avisoMixto = faltaMixto.takeIf { venta.metodo == MetodoPago.MIXTO && !venta.cortesia }
 
     val cuerpo: @Composable () -> Unit = {
-        Column(Modifier.fillMaxSize()) {
-            BarraDeCobrar(vm, apaisado = disp.apaisado, conSelector = !venta.cortesia)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 16.dp),
-            ) {
-                if (vm.terminalYaCobro) {
-                    Texto(
-                        "La terminal del banco ya cobró esta venta; solo falta registrarla. No la cobres otra vez.",
-                        color = piel.aviso,
-                        peso = FontWeight.SemiBold,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
+        PaginaDeCobro(
+            encabezado = { BarraDeCobrar(vm, apaisado = disp.apaisado, conSelector = !venta.cortesia) },
+            contenido = {
+                when {
+                    sinRed -> BannerDeCobro(CobroConTerminal.SIN_CONEXION, CobroConTerminal.SIN_CONEXION_DETALLE, error = true)
+                    aviso != null -> BannerDeCobro(aviso.first, aviso.second)
                 }
                 // T8: lugares apartados con su cuenta regresiva (o por qué no se pudo apartar).
                 LineaDeApartado(vm)
@@ -172,8 +178,7 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
                         DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
                     }
                     venta.metodo == MetodoPago.MIXTO -> {
-                        val efectivo = venta.efectivoMixto ?: 0.0
-                        val tarjeta = redondear2(total - efectivo)
+                        val tarjeta = vm.parteEnTarjeta(total)
                         val izquierda: @Composable ColumnScope.() -> Unit = {
                             EncabezadoDelTotal(vm, cot, mostrarTotal = confirmado)
                             Spacer(Modifier.height(12.dp))
@@ -182,7 +187,7 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
                             FilaMonto("Efectivo", montoTecleado(vm.efectivoMixtoTexto), grande = true)
                             FilaMonto(
                                 "Tarjeta (el resto)",
-                                if (confirmado) dinero(maxOf(0.0, tarjeta)) else "…",
+                                if (confirmado && tarjeta != null) dinero(maxOf(0.0, tarjeta)) else "…",
                                 color = piel.tinta,
                                 grande = true,
                             )
@@ -190,6 +195,7 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
                         val derecha: @Composable ColumnScope.() -> Unit = {
                             // Atajos de efectivo y «Otro monto»: el teclado solo se abre si hace falta (TQ-G3).
                             val actual = montoDeTexto(vm.efectivoMixtoTexto)
+                            Column(if (fija) Modifier.alpha(0.4f) else Modifier) {
                             val fichas = opcionesEfectivoMixto(total).map { monto ->
                                 Ficha(billete(monto), actual != null && Math.abs(actual - monto) < 0.005) {
                                     vm.cambiarEfectivoMixto(monto.toString().removeSuffix(".0"))
@@ -201,14 +207,9 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
                                 Spacer(Modifier.height(4.dp))
                                 TecladoNumerico(onTecla = { vm.cambiarEfectivoMixto(teclear(vm.efectivoMixtoTexto, it)) })
                             }
-                            faltaMixto?.let { Texto(it, color = piel.aviso, modifier = Modifier.padding(top = 8.dp)) }
-                            Spacer(Modifier.height(8.dp))
-                            CampoReferenciaTarjeta(vm)
-                            Spacer(Modifier.height(8.dp))
-                            if (confirmado) {
-                                // Una línea: si el total de la orden cambia, el aviso de arriba (avisoDeTotal) dice cuánto ajustar.
-                                Texto("Cobra ${dinero(maxOf(0.0, tarjeta))} en la terminal y toca cuando diga «Aprobada».", color = piel.tintaSuave)
                             }
+                            Spacer(Modifier.height(8.dp))
+                            InfoDeTerminal(sinRed)
                         }
                         DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
                     }
@@ -216,15 +217,7 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
                         val izquierda: @Composable ColumnScope.() -> Unit = {
                             EncabezadoDelTotal(vm, cot, mostrarTotal = confirmado)
                         }
-                        val derecha: @Composable ColumnScope.() -> Unit = {
-                            if (confirmado) {
-                                Texto("Cobra ${dinero(total)} en la terminal y toca cuando diga «Aprobada».", color = piel.tintaSuave, tamano = 17.sp)
-                            } else if (!enCurso) {
-                                Texto(TotalConfirmado.ESPERA, color = piel.tintaSuave, tamano = 17.sp)
-                            }
-                            Spacer(Modifier.height(10.dp))
-                            CampoReferenciaTarjeta(vm)
-                        }
+                        val derecha: @Composable ColumnScope.() -> Unit = { InfoDeTerminal(sinRed) }
                         DosColumnasSiApaisado(disp.apaisado, izquierda, derecha)
                     }
                 }
@@ -233,9 +226,18 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
                     Spacer(Modifier.height(16.dp))
                     FilaDeComprador(vm)
                 }
-            }
-            PieDeCobro(vm, accion, filaCambio, apaisado = disp.apaisado)
-        }
+            },
+            pie = {
+                PieDeCobro(
+                    accion,
+                    cargando = vm.cobrando || vm.abriendoTerminal,
+                    error = vm.errorCobro,
+                    filaCambio = filaCambio,
+                    aviso = avisoMixto,
+                    apaisado = disp.apaisado,
+                )
+            },
+        )
     }
 
     Box(
@@ -253,6 +255,31 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
 }
 
 /**
+ * La página de cobro: encabezado, contenido que se desplaza y pie fijo. El pie mide lo que necesita (botón, aviso, cambio)
+ * y el contenido se queda con el resto: nada del pie puede quedar tapado.
+ */
+@Composable
+internal fun PaginaDeCobro(
+    encabezado: @Composable () -> Unit,
+    contenido: @Composable ColumnScope.() -> Unit,
+    pie: @Composable () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        encabezado()
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp),
+            content = contenido,
+        )
+        pie()
+    }
+}
+
+/**
  * Flecha redonda (cancela el cobro), «Cobrar» en Archivo y el chip verde de la caja (diseño v4); debajo, las tres teclas de método
  * Efectivo | Tarjeta | Mixto (acostado, una cápsula en la misma fila).
  */
@@ -260,6 +287,9 @@ internal fun PantallaDeCobro(vm: TaquillaViewModel) {
 private fun BarraDeCobrar(vm: TaquillaViewModel, apaisado: Boolean, conSelector: Boolean) {
     val c = LocalV4.current
     val chip = chipDeTurno(vm.turno?.inicio)
+    // Sin red con tarjeta o mixto el chip lo dice (maqueta: «Sin red»).
+    val sinRed = CobroConTerminal.sinRed(vm.metodo, vm.cortesia != null, vm.sinConexion)
+    val metodoFijo = if (vm.abriendoTerminal) Modifier.alpha(0.4f) else Modifier
     val flecha: @Composable () -> Unit = {
         Box(
             Modifier
@@ -279,7 +309,7 @@ private fun BarraDeCobrar(vm: TaquillaViewModel, apaisado: Boolean, conSelector:
             Text("Cobrar", color = c.tx, style = V4Letra.Section.copy(fontSize = 22.sp, lineHeight = 26.sp), maxLines = 1)
             if (conSelector) {
                 Spacer(Modifier.width(16.dp))
-                SelectorDeMetodo(vm, fichas = false, modifier = Modifier.weight(1f))
+                SelectorDeMetodo(vm, fichas = false, modifier = Modifier.weight(1f).then(metodoFijo))
             }
         }
         return
@@ -292,11 +322,13 @@ private fun BarraDeCobrar(vm: TaquillaViewModel, apaisado: Boolean, conSelector:
                 Text("Cobrar", color = c.tx, style = V4Letra.Title, maxLines = 1)
             }
             Spacer(Modifier.weight(1f))
-            mx.boletera.mobile.ui.comun.ConLetraAcotada { V4Insignia(chip, V4Tono.Ok) }
+            mx.boletera.mobile.ui.comun.ConLetraAcotada {
+                if (sinRed) V4Insignia("Sin red", V4Tono.Error) else V4Insignia(chip, V4Tono.Ok)
+            }
         }
         if (conSelector) {
             Spacer(Modifier.height(16.dp))
-            SelectorDeMetodo(vm, fichas = true)
+            SelectorDeMetodo(vm, fichas = true, modifier = metodoFijo)
         }
     }
 }
@@ -344,11 +376,51 @@ private fun EncabezadoDelTotal(vm: TaquillaViewModel, cot: Cotizacion.Lista, mos
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        // Lo que costaría con cada forma de pago, cuando no cuestan igual.
+        val porForma = if (mostrarTotal && vm.cortesia == null) textoPorForma(cot.porForma, cot.ahorros) else null
+        if (porForma != null) Text(porForma, color = c.tx2, style = V4Letra.Meta)
         // «Total calculado por el servidor» se quitó (Adam, 21-12-2026): es jerga. Si la orden fija otra cifra, `EstadoDelTotal` lo dice.
         EstadoDelTotal(vm)
     }
     // Un poco menos de aire aquí: con las fichas de billetes sugeridos (dos filas) todo cabe sin desplazar en un teléfono de 900 dp.
     Spacer(Modifier.height(14.dp))
+}
+
+/** Aviso del cobro con terminal: ámbar («El total cambió», «No pasó») o rojo (sin red). */
+@Composable
+internal fun BannerDeCobro(titulo: String, detalle: String, error: Boolean = false) {
+    val c = LocalV4.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp)
+            .background(if (error) c.badBg else c.warnBg, RoundedCornerShape(V4Dim.RLg))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Texto(titulo, color = if (error) c.bad else c.goldText, peso = FontWeight.Bold)
+        Spacer(Modifier.height(2.dp))
+        Texto(detalle, color = c.tx)
+    }
+}
+
+/** «Cobro con terminal bancaria»: en este paso todavía no se pasa la tarjeta. */
+@Composable
+private fun InfoDeTerminal(sinRed: Boolean) {
+    val c = LocalV4.current
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp)
+            .background(c.bg2, RoundedCornerShape(V4Dim.RLg))
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Texto(CobroConTerminal.TITULO_TERMINAL, color = c.tx, peso = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Texto(
+            if (sinRed) CobroConTerminal.SIN_CONFIRMAR_NO_SE_USA else CobroConTerminal.ANTES_DE_LA_TERMINAL,
+            color = c.tx2,
+        )
+    }
 }
 
 /** La cifra clave del efectivo, grande y teñida de su color: «Cambio $317.20» (verde) o «Faltan $30.00» (rojo), con lo recibido. */
@@ -434,11 +506,18 @@ private fun EstadoDelTotal(vm: TaquillaViewModel) {
 }
 
 /**
- * Pie fijo de la página de cobro: el cambio (efectivo), el error si lo hay y UNA pastilla «Confirmar cobro $X» con su paloma. Teléfono
- * acostado: el cambio y el botón lado a lado, para no gastar alto.
+ * Pie fijo de la página de cobro: el cambio (efectivo), lo que falta (mixto), el error si lo hay y UNA pastilla «Confirmar cobro $X»
+ * con su paloma. Teléfono acostado: el cambio y el botón lado a lado, para no gastar alto.
  */
 @Composable
-private fun PieDeCobro(vm: TaquillaViewModel, accion: AccionDeCobro, filaCambio: (@Composable () -> Unit)? = null, apaisado: Boolean) {
+internal fun PieDeCobro(
+    accion: AccionDeCobro,
+    cargando: Boolean,
+    error: String?,
+    filaCambio: (@Composable () -> Unit)? = null,
+    aviso: String? = null,
+    apaisado: Boolean,
+) {
     val piel = LocalPiel.current
     // Botones del pie: la letra se acota a 1.5 para que «Confirmar cobro $450.00» no pase a tres renglones ni se corte.
     mx.boletera.mobile.ui.comun.ConLetraAcotada(1.5f) {
@@ -451,12 +530,13 @@ private fun PieDeCobro(vm: TaquillaViewModel, accion: AccionDeCobro, filaCambio:
                         accion.onClick,
                         modifier = m,
                         habilitado = accion.habilitada,
-                        cargando = vm.cobrando,
+                        cargando = cargando,
                         alto = AlturaBotonPrincipal,
                         icono = Icons.Outlined.CheckCircle,
                     )
                 }
-                ErrorDeCobro(vm)
+                ErrorDeCobro(error)
+                aviso?.let { Texto(it, color = piel.aviso, peso = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp)) }
                 if (apaisado && filaCambio != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { filaCambio() }
@@ -488,9 +568,9 @@ private fun FilasDeFichas(fichas: List<Ficha>) {
 private class Ficha(val texto: String, val elegida: Boolean, val accion: () -> Unit)
 
 @Composable
-private fun ErrorDeCobro(vm: TaquillaViewModel) {
+private fun ErrorDeCobro(error: String?) {
     val piel = LocalPiel.current
-    vm.errorCobro?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(vertical = 6.dp)) }
+    error?.let { Texto(it, color = piel.peligro, modifier = Modifier.padding(vertical = 6.dp)) }
 }
 
 /**
@@ -499,7 +579,7 @@ private fun ErrorDeCobro(vm: TaquillaViewModel) {
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun CampoReferenciaTarjeta(vm: TaquillaViewModel) {
+internal fun CampoReferenciaTarjeta(vm: TaquillaViewModel) {
     val piel = LocalPiel.current
     // Al tocar el campo se desplaza hasta quedar a la vista, sobre el pie fijo y el teclado (TQ-A4-14).
     val aVista = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -615,6 +695,7 @@ internal fun CampoDeAutorizacion(
     etiqueta: String,
     teclado: KeyboardType,
     oculto: Boolean = false,
+    ejemplo: String? = null,
 ) {
     val piel = LocalPiel.current
     OutlinedTextField(
@@ -622,6 +703,7 @@ internal fun CampoDeAutorizacion(
         onValueChange = onCambio,
         modifier = Modifier.fillMaxWidth().heightIn(min = AlturaBoton),
         label = { Texto(etiqueta, color = piel.tintaSuave, tamano = 16.sp) },
+        placeholder = ejemplo?.let { { Texto(it, color = piel.tintaSuave, tamano = 16.sp) } },
         singleLine = true,
         visualTransformation = if (oculto) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = teclado),

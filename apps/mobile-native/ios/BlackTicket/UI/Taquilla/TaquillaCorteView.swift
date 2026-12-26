@@ -14,6 +14,8 @@ struct TaquillaCorteView: View {
     @Environment(\.dynamicTypeSize) private var tamanoLetra
     let caja: TaquillaCaja
     let modelo: TaquillaCorteModelo
+    /// «Reintentar ahora» de los cobros con terminal anotados.
+    var reintentar: (() async -> Void)? = nil
 
     @State private var mostrarRetiro = false
     /// T3: la venta que se va a anular (la hoja pide el PIN del gerente).
@@ -150,15 +152,17 @@ struct TaquillaCorteView: View {
                 caja.resolverIncidente(id: id)
             }
         }
-        // Devoluciones por hacer: la pantalla completa sale sola, y aquí quedan a la vista por si no pudo salir (hoja de abrir caja a
-        // medias). Con la caja cerrada también se ven.
-        if !caja.devoluciones.isEmpty {
+        // Devoluciones y cobros con terminal sin registrar: la pantalla completa sale sola, y aquí quedan a la vista (las que se
+        // dejaron al gerente y las ya devueltas en este turno). Con la caja cerrada también se ven.
+        if hayDevolucionesQueEnsenar {
             tarjetaDevoluciones
         }
         // «Por revisar»: el cliente ya pagó y el servidor contestó un 409 del cobro. Va antes que todo: son ventas que no se pueden
         // perder ni repetir, y se ven aunque la caja esté cerrada.
         if !caja.porRevisar.isEmpty {
             tarjetaPorRevisar
+                // Por si el gerente ya resolvió alguna.
+                .task { await caja.revisarPorRevisar() }
         }
         // T5: lo vendido sin señal, arriba de todo: es lo primero que hay que resolver. También con la caja cerrada: un supervisor puede
         // haber cerrado con ventas en proceso y una de ellas pudo cambiar después.
@@ -345,50 +349,202 @@ struct TaquillaCorteView: View {
         .accessibilityIdentifier("taquilla.corte.sin-enviar")
     }
 
-    // MARK: Devoluciones por hacer (409 «por devolver»)
+    // MARK: Devoluciones y cobros con terminal
+
+    private var casosDelCorte: [TaquillaDevolucion] {
+        return TaquillaDevoluciones.delCorte(caja.devoluciones, sessionId: caja.turno?.sessionId)
+    }
+
+    private var hayDevolucionesQueEnsenar: Bool {
+        if !casosDelCorte.isEmpty || !caja.cobradosSinRegistrar.isEmpty { return true }
+        if !caja.sinRegistrarSoloEnServidor.isEmpty || !caja.porRegistrarSoloEnServidor.isEmpty { return true }
+        if !caja.faltaSegunServidor.isEmpty { return true }
+        let delApi: Double = modelo.estado.valor?.devolucionesPorRegistrar ?? 0
+        return delApi > 0.004
+    }
 
     private var tarjetaDevoluciones: some View {
         let colores: BtColores = piel.bt
         let forma = RoundedRectangle(cornerRadius: BtRadio.md, style: .continuous)
+        let casos: [TaquillaDevolucion] = casosDelCorte
+        let sinRegistrar: [CobroEnTerminal] = caja.cobradosSinRegistrar
+        let abiertos: Bool = casos.contains(where: { $0.devuelto == nil })
+        // El renglón del API manda; lo de este teléfono que aún no sube solo se cuenta cuando el API no lo trae.
+        let delTelefono: Int = casos.filter { $0.porAvisar == true || $0.porRegistrar != nil }.count
+        let delApi: TaquillaResumen? = modelo.estado.valor.flatMap { $0.devolucionesPorRegistrar > 0.004 ? $0 : nil }
+        let tinta: Color = abiertos ? colores.danger : colores.warn
         return VStack(alignment: .leading, spacing: BtEspacio.s3) {
-            ForEach(caja.devoluciones) { (d: TaquillaDevolucion) in
-                let t: TaquillaPantallaDevolver = TaquillaTextosConflicto.pantallaDevolver(d)
-                VStack(alignment: .leading, spacing: BtEspacio.s2) {
-                    HStack(alignment: .top, spacing: BtEspacio.s3) {
-                        IconoBT("ph_warning_circle", tam: 24)
-                            .foregroundStyle(colores.danger)
-                        VStack(alignment: .leading, spacing: BtEspacio.s1) {
-                            Text(t.titulo)
-                                .v4Rol(BtLetra.bodyStrong)
-                                .foregroundStyle(colores.text1)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text(Self.detalleDeDevolucion(t))
-                                .v4Rol(BtLetra.body)
-                                .foregroundStyle(colores.text2)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+            if let r = delApi {
+                Text(CobroConTerminal.porRegistrarConImporte(
+                    r.devolucionesPorRegistrarCuantas, Formato.moneda(r.devolucionesPorRegistrar)
+                ))
+                    .v4Rol(BtLetra.bodyStrong)
+                    .foregroundStyle(colores.text1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("taquilla.corte.por-registrar.cuantas")
+            } else if delTelefono > 0 {
+                Text(CobroConTerminal.porRegistrar(delTelefono))
+                    .v4Rol(BtLetra.bodyStrong)
+                    .foregroundStyle(colores.text1)
+                    .accessibilityIdentifier("taquilla.corte.por-registrar.cuantas")
+            }
+            ForEach(sinRegistrar) { (cobro: CobroEnTerminal) in
+                filaPorRegistrar(cobro, colores: colores)
+            }
+            ForEach(casos) { (d: TaquillaDevolucion) in
+                filaDeDevolucion(d, colores: colores)
+            }
+            ForEach(caja.sinRegistrarSoloEnServidor) { (venta: VentaDeCaja) in
+                filaSoloEnServidor(venta, colores: colores)
+            }
+            ForEach(caja.faltaSegunServidor) { (venta: VentaDeCaja) in
+                Text(CobroConTerminal.todaviaFalta(Formato.moneda(venta.porDevolver ?? 0)))
+                    .v4Rol(BtLetra.bodyStrong)
+                    .foregroundStyle(colores.text1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("taquilla.corte.todavia-falta")
+            }
+            ForEach(caja.porRegistrarSoloEnServidor) { (venta: VentaDeCaja) in
+                filaDevueltaSinRegistrar(venta, colores: colores)
+            }
+            if caja.sinRegistrarAlCerrar > 0 {
+                notaDelCorte(CobroConTerminal.quedaAnotado, colores: colores)
+            }
+            if !sinRegistrar.isEmpty {
+                notaDelCorte(CobroConTerminal.sinRegistrarNoSalen, colores: colores)
+                if let reintentar {
+                    BotonBT(
+                        titulo: CobroConTerminal.reintentarAhora, estilo: .secundario, icono: "ph_arrow_clockwise",
+                        alto: BtTamano.botonQuiosco, tamano: 19
+                    ) {
+                        Task { await reintentar() }
                     }
-                    BotonBT(titulo: t.boton, estilo: .secundario, icono: "ph_check", alto: BtTamano.botonQuiosco, tamano: 19) {
-                        caja.resolverDevolucion(id: d.id)
-                    }
-                    .accessibilityIdentifier("taquilla.corte.devolucion." + d.id)
+                    .accessibilityIdentifier("taquilla.corte.reintentar-cobros")
                 }
             }
         }
         .padding(BtEspacio.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colores.dangerWash, in: forma)
-        .overlay(forma.stroke(colores.danger.opacity(0.55), lineWidth: 1))
+        .background(abiertos ? colores.dangerWash : colores.warnWash, in: forma)
+        .overlay(forma.stroke(tinta.opacity(0.55), lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("taquilla.corte.devoluciones")
     }
 
+    private func notaDelCorte(_ texto: String, colores: BtColores) -> some View {
+        Text(texto)
+            .v4Rol(BtLetra.body)
+            .foregroundStyle(colores.text2)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func filaPorRegistrar(_ cobro: CobroEnTerminal, colores: BtColores) -> some View {
+        var lineas: [String] = []
+        if cobro.efectivo > 0.004 {
+            lineas.append("Tarjeta \(Formato.moneda(cobro.tarjeta)) · efectivo \(Formato.moneda(cobro.efectivo))")
+        }
+        if !cobro.resumen.lugares.isEmpty { lineas.append(cobro.resumen.lugares) }
+        lineas.append(CobroConTerminal.referenciaDe(cobro.referencia, motivo: cobro.motivo))
+        return VStack(alignment: .leading, spacing: BtEspacio.s1) {
+            Text(Formato.moneda(cobro.total) + " · por registrar")
+                .v4Rol(BtLetra.bodyStrong)
+                .foregroundStyle(colores.text1)
+            Text(lineas.joined(separator: "\n"))
+                .v4Rol(BtLetra.body)
+                .foregroundStyle(colores.text2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("taquilla.corte.por-registrar")
+    }
+
+    /// Una venta que el servidor tiene sin registrar y este teléfono no guarda.
+    private func filaSoloEnServidor(_ venta: VentaDeCaja, colores: BtColores) -> some View {
+        return VStack(alignment: .leading, spacing: BtEspacio.s1) {
+            Text((venta.monto.map { (m: Double) -> String in Formato.moneda(m) } ?? CobroConTerminal.montoPorConfirmar) + " · por registrar")
+                .v4Rol(BtLetra.bodyStrong)
+                .foregroundStyle(colores.text1)
+            Text(CobroConTerminal.referenciaDe(venta.referencia, motivo: venta.motivo))
+                .v4Rol(BtLetra.body)
+                .foregroundStyle(colores.text2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("taquilla.corte.por-registrar")
+    }
+
+    /// Devuelto y sin registrar según el API: lo registra el gerente, sin volver a entregar dinero.
+    private func filaDevueltaSinRegistrar(_ venta: VentaDeCaja, colores: BtColores) -> some View {
+        return VStack(alignment: .leading, spacing: BtEspacio.s2) {
+            Text(CobroConTerminal.devueltoSinRegistrar(Formato.moneda(venta.porRegistrar)))
+                .v4Rol(BtLetra.bodyStrong)
+                .foregroundStyle(colores.text1)
+                .fixedSize(horizontal: false, vertical: true)
+            if let referencia = venta.referencia {
+                Text("Referencia de la terminal: " + referencia)
+                    .v4Rol(BtLetra.body)
+                    .foregroundStyle(colores.text2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            TaquillaRegistrarDevolucion(id: venta.clientSaleId) { (motivo: String, pin: String) -> String? in
+                let fallo: String? = await caja.registrarEnCaja(clientSaleId: venta.clientSaleId, motivo: motivo, pin: pin)
+                if fallo == nil { await modelo.cargar() }
+                return fallo
+            }
+        }
+    }
+
+    private func filaDeDevolucion(_ d: TaquillaDevolucion, colores: BtColores) -> some View {
+        let t: TaquillaPantallaDevolver = TaquillaTextosConflicto.pantallaDevolver(d)
+        let devuelta: Bool = d.devuelto != nil
+        return VStack(alignment: .leading, spacing: BtEspacio.s2) {
+            HStack(alignment: .top, spacing: BtEspacio.s3) {
+                IconoBT(devuelta ? "ph_check" : "ph_warning_circle", tam: 24)
+                    .foregroundStyle(devuelta ? colores.text2 : colores.danger)
+                VStack(alignment: .leading, spacing: BtEspacio.s1) {
+                    Text((d.montoPorConfirmar == true ? CobroConTerminal.montoPorConfirmar : Formato.moneda(d.monto)) + " · " + d.estadoEnElCorte)
+                        .v4Rol(BtLetra.bodyStrong)
+                        .foregroundStyle(colores.text1)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(Self.detalleDeDevolucion(d, t))
+                        .v4Rol(BtLetra.body)
+                        .foregroundStyle(colores.text2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if !devuelta && (d.motivo == CobroConTerminal.sinCobroNoDevuelvas
+                || d.motivo == CobroConTerminal.registradaNoDevuelvas) {
+                // Sin cobro, o con boletos ya emitidos, no hay nada que devolver: la fila solo informa.
+                EmptyView()
+            } else if !devuelta && d.paraGerente == true {
+                BotonBT(titulo: "Anotar devolución", estilo: .secundario, alto: BtTamano.botonQuiosco, tamano: 19) {
+                    caja.retomarDevolucion(id: d.id)
+                }
+                .accessibilityIdentifier("taquilla.corte.devolucion." + d.id)
+            } else if !devuelta && !d.enTerminal && !caja.devolucionPideServidor(d) {
+                BotonBT(titulo: t.boton, estilo: .secundario, icono: "ph_check", alto: BtTamano.botonQuiosco, tamano: 19) {
+                    caja.resolverDevolucion(id: d.id)
+                }
+                .accessibilityIdentifier("taquilla.corte.devolucion." + d.id)
+            }
+            if devuelta && caja.faltaAvisarConPin(d) {
+                TaquillaRegistrarDevolucion(id: d.id) { (motivo: String, pin: String) -> String? in
+                    let fallo: String? = await caja.avisarConPin(id: d.id, motivo: motivo, pin: pin)
+                    if fallo == nil { await modelo.cargar() }
+                    return fallo
+                }
+            }
+        }
+    }
+
     /// «Venta BT-12 · Efectivo $500.00 · No entregues boletos ni imprimas nada.»
-    private static func detalleDeDevolucion(_ t: TaquillaPantallaDevolver) -> String {
+    private static func detalleDeDevolucion(_ d: TaquillaDevolucion, _ t: TaquillaPantallaDevolver) -> String {
         var partes: [String] = []
+        if let lugares = d.lugares { partes.append(lugares) }
         if let folio = t.folio { partes.append(folio) }
         partes.append(contentsOf: t.lineas)
-        partes.append(t.advertencia)
+        if let motivo = d.motivo { partes.append(motivo) }
+        if d.devuelto == nil { partes.append(t.advertencia) }
         return partes.joined(separator: " · ")
     }
 
@@ -564,6 +720,15 @@ struct TaquillaCorteView: View {
                 .padding(.bottom, V4Espacio.s4)
             filaOscura("Fondo inicial", Formato.moneda(r.fondo))
             filaOscura("Ventas en efectivo", Formato.moneda(r.efectivo))
+            if r.efectivoSinBoleto > 0.004 {
+                filaOscura(CobroConTerminal.efectivoSinBoleto, Formato.moneda(r.efectivoSinBoleto))
+            }
+            if r.devueltoEnCaja > 0.004 {
+                filaOscura(CobroConTerminal.devueltoDelCajon, Formato.moneda(r.devueltoEnCaja))
+            }
+            if r.devolucionesSinPin > 0 {
+                filaOscura(CobroConTerminal.devolucionesSinPin, "\(r.devolucionesSinPin)")
+            }
             if r.retiros > 0.004 {
                 filaOscura("Retiros", "−" + Formato.moneda(r.retiros))
             }
@@ -912,6 +1077,70 @@ extension Text {
     }
 }
 
+/// Lo ya devuelto que falta registrar: motivo y PIN del gerente. El dinero ya se entregó.
+@MainActor
+private struct TaquillaRegistrarDevolucion: View {
+    @Environment(\.piel) private var piel
+    let id: String
+    /// Devuelve por qué no se pudo; `nil` = registrada.
+    let registrar: @MainActor (String, String) async -> String?
+    @State private var abierto = false
+    @State private var motivo = ""
+    @State private var pin = ""
+    @State private var fallo: String?
+    @State private var enviando = false
+
+    var body: some View {
+        let colores: BtColores = piel.bt
+        VStack(alignment: .leading, spacing: BtEspacio.s2) {
+            Text(CobroConTerminal.faltaRegistrarDetalle)
+                .v4Rol(BtLetra.body)
+                .foregroundStyle(colores.text2)
+                .fixedSize(horizontal: false, vertical: true)
+            if abierto {
+                CampoBT(
+                    titulo: "Motivo",
+                    texto: Binding<String>(get: { motivo }, set: { motivo = String($0.prefix(80)) }),
+                    tamano: 19
+                )
+                .accessibilityIdentifier("taquilla.corte.registrar.motivo")
+                CampoBT(
+                    titulo: "PIN de gerente",
+                    texto: Binding<String>(get: { pin }, set: { pin = String($0.filter { $0.isNumber }.prefix(8)) }),
+                    teclado: .numberPad,
+                    corregir: false,
+                    segura: true,
+                    tamano: 19
+                )
+                .accessibilityIdentifier("taquilla.corte.registrar.pin")
+                if let fallo {
+                    Text(fallo)
+                        .v4Rol(BtLetra.bodyStrong)
+                        .foregroundStyle(colores.danger)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            BotonBT(
+                titulo: CobroConTerminal.registrarLaDevolucion, estilo: .secundario, alto: BtTamano.botonQuiosco, tamano: 19
+            ) {
+                if abierto { enviar() } else { abierto = true }
+            }
+            .disabled(enviando)
+            .accessibilityIdentifier("taquilla.corte.registrar." + id)
+        }
+    }
+
+    private func enviar() {
+        if enviando { return }
+        enviando = true
+        fallo = nil
+        Task {
+            fallo = await registrar(motivo, pin)
+            enviando = false
+        }
+    }
+}
+
 /// Botón de una acción final y neutra («Cerrar caja»): pastilla clara con letra oscura (ver `TaquillaEstiloNeutro`). No usa el oro (que es de la acción
 /// principal de cada pantalla), ni el verde (que dice «bien») ni el rojo (que dice «peligro»). Apagado se ve como contorno
 /// con letra apagada, nunca como un relleno gris que parezca roto.
@@ -1096,6 +1325,7 @@ struct TaquillaCierreHoja: View {
     private var pedirPin: Bool {
         // «Cerrar con supervisor»: el PIN del gerente se pide siempre, haya o no diferencia.
         if modelo.cierreConSupervisor { return true }
+        if modelo.sinRegistrarAlCerrar > 0 || modelo.sinRevisar || modelo.pinPorRegistrar { return true }
         if modelo.pinFallo == .invalido { return true }
         guard let c = contado else { return false }
         return TaquillaCorteLogica.necesitaPin(contado: c, esperado: esperado, umbral: umbral)
@@ -1252,13 +1482,14 @@ struct TaquillaCierreHoja: View {
 
     private var campoPin: some View {
         return VStack(alignment: .leading, spacing: V4Espacio.s3) {
-            Text(modelo.cierreConSupervisor
-                ? TaquillaTextosConflicto.campoPinSupervisor
-                : "Con esta diferencia el cierre pide el PIN de tu gerente.")
-                .font(V4Taq.texto(17, .semibold))
-                .foregroundStyle(piel.v4.warn)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, V4Espacio.s1)
+            // Si el aviso de arriba ya lo dice, no se repite.
+            if motivoDelPin != modelo.errorCierre {
+                Text(motivoDelPin)
+                    .font(V4Taq.texto(17, .semibold))
+                    .foregroundStyle(piel.v4.warn)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, V4Espacio.s1)
+            }
             V4TaqCampoPin(
                 titulo: "PIN de gerente",
                 texto: $pin,
@@ -1266,6 +1497,16 @@ struct TaquillaCierreHoja: View {
                 identificador: "taquilla.corte.cerrar.pin"
             )
         }
+    }
+
+    private var motivoDelPin: String {
+        let sin: Int = modelo.sinRegistrarAlCerrar
+        if sin > 0 { return CobroConTerminal.avisoDeCierre(cuantos: sin) }
+        if modelo.pinPorRegistrar { return CobroConTerminal.cierreConPorRegistrar }
+        if modelo.sinRevisar { return CobroConTerminal.sinRevisarEnServidor }
+        return modelo.cierreConSupervisor
+            ? TaquillaTextosConflicto.campoPinSupervisor
+            : "Con esta diferencia el cierre pide el PIN de tu gerente."
     }
 
     // MARK: Contar por billetes

@@ -129,15 +129,12 @@ enum TaquillaTotalVerificado {
     static let sinVenta = "No hay una venta lista para confirmar su total. Vuelve a la venta."
     static let sinSesion = "La sesión de la caja venció. Vuelve a entrar para confirmar el total."
 
-    /// Lo que dice la hoja cuando el servidor confirmó una cifra distinta de la que se enseñaba. `enTerminal` es lo que se
-    /// teclea en la terminal del banco: con tarjeta, el total; en pago mixto, solo la parte de tarjeta (el efectivo se cobra
-    /// aparte).
+    /// Lo que dice la hoja cuando se confirmó una cifra distinta de la que se enseñaba. Nunca pide pasar la tarjeta: falta
+    /// confirmar. `enTerminal`: en mixto, la parte que iría a la terminal.
     static func avisoDeCambio(antes: Double, ahora: Double, enTerminal: Double, esParteDeTarjeta: Bool = false) -> String {
-        let cambio = "El servidor confirmó otro total: " + Formato.moneda(ahora) + " y no " + Formato.moneda(antes) + ". "
-        if esParteDeTarjeta {
-            return cambio + "En la terminal cobra solo la parte de tarjeta: " + Formato.moneda(enTerminal) + "."
-        }
-        return cambio + "Cobra " + Formato.moneda(enTerminal) + " en la terminal."
+        let cambio = "El total cambió: ahora son " + Formato.moneda(ahora) + ". Antes decía " + Formato.moneda(antes)
+            + ". No se tocó la terminal: revísalo con la persona antes de seguir."
+        return esParteDeTarjeta ? cambio + " En tarjeta van " + Formato.moneda(enTerminal) + "." : cambio
     }
 
     /// El total cambió entre que la persona lo confirmó en pantalla y el envío: no se registra nada.

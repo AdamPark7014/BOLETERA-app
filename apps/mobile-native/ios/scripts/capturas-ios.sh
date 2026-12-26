@@ -176,6 +176,23 @@ if [[ ",$PERFILES," == *",taquilla-marfil,"* ]]; then
   esac
 fi
 
+# --- Taquilla en un iPhone chico (375 pt) -------------------------------------------------------------------------
+# `-f perfiles=taquilla-chico` saca SOLO la taquilla con sus ventas en un mini o SE (el iPhone grande sale con
+# `-f perfiles=taquilla`). Para ver si el botón de cobrar se puede pulsar cuando sobra poco alto.
+if [[ ",$PERFILES," == *",taquilla-chico,"* ]]; then
+  PERFILES=""
+  SIM_FAMILIA=iphone-375
+  case "$GRUPO" in
+    iphone-vertical)      VARIANTES=("chico|vertical|0|light|taquilla|$VENTAS_COMPLETAS||") ;;
+    iphone-letra-grande)  VARIANTES=("chico-letra-grande|vertical|1|light|taquilla|$VENTAS_COMPLETAS||") ;;
+    iphone-accesibilidad) VARIANTES=("chico-letra-maxima|vertical|2|light|maxima|exacto,cambio||") ;;
+    *)
+      echo "::error::perfiles=taquilla-chico solo existe en iphone-vertical, iphone-letra-grande e iphone-accesibilidad"
+      exit 2
+      ;;
+  esac
+fi
+
 # --- Sistema v4 · Inicio y Evento del comprador, en Noche y en Marfil ---------------------------------------------
 # `-f perfiles=v4` saca SOLO la pasada corta `testV4` (Inicio, ficha sin mapa, ficha con el 3D, mapa completo y la vuelta del 3D): una
 # variante en Noche (la que trae la app por omisión) y otra en Marfil (la app con `-apariencia claro`, el teléfono en oscuro).
@@ -415,6 +432,8 @@ correr_fase() {
       exit "${PIPESTATUS[0]}"
     )
     local estado=$?
+    # Los diagnósticos del botón de cobrar (marcos, barra y quién queda encima) quedan en el registro del trabajo.
+    grep -F '[cobrar]' "$LOGS_DIR/$nombre-pruebas.log" | head -120 || true
     echo "xcodebuild test-without-building (fase $fase: $lista) terminó con código $estado (intento $intento)"
     if [ "$estado" -ne 0 ]; then
       echo "::warning::[$VARIANTE · fase $fase] xcodebuild devolvió $estado. Fallos:"

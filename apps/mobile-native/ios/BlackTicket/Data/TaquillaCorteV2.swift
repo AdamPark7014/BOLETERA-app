@@ -101,7 +101,7 @@ enum TaquillaCorteV2 {
             partes.append(venta.boletos == 1 ? "1 boleto" : "\(venta.boletos) boletos")
         }
         if venta.creada > 0 {
-            partes.append(Formato.hora(Date(timeIntervalSince1970: venta.creada)))
+            partes.append(V4TaqFormato.hora(Date(timeIntervalSince1970: venta.creada)))
         }
         partes.append(Formato.moneda(venta.total) + (venta.estimado ? " (estimado)" : ""))
         return partes.joined(separator: " · ")

@@ -17,11 +17,10 @@ enum TaquillaTurno {
         return Formato.diaDelCalendarioMx(fecha) == Formato.diaDelCalendarioMx(ahora)
     }
 
-    /// «6:42 p. m.» en hora de México; vacío si no hay fecha. TQ6-08: la misma hora de 12 horas que el Corte, el Perfil y
-    /// las ventas recientes (`Formato.hora`); antes el aviso de Vender la escribía en 24 horas.
+    /// «18:42» en hora de México; vacío si no hay fecha. La misma hora de 24 horas en el Corte, el Perfil y Vender.
     static func hora(_ iso: String?) -> String {
         guard Formato.fecha(iso) != nil else { return "" }
-        return Formato.hora(iso: iso)
+        return V4TaqFormato.hora(iso: iso)
     }
 
     /// «vie 11 dic 11:22 a. m.»: el día completo, para turnos que no son de hoy.
@@ -48,7 +47,7 @@ enum TaquillaTurno {
         guard Formato.fecha(iso) != nil else { return nil }
         let largo = demasiadoLargo(iso, ahora: ahora)
         if esDeHoy(iso, ahora: ahora) && !largo { return nil }
-        // La hora de 12 horas ya termina en punto («11:55 p. m.»): no se pone otro.
+        // La fecha con «a. m.» ya termina en punto: no se pone otro.
         var texto = etiqueta(iso, ahora: ahora)
         if !texto.hasSuffix(".") { texto += "." }
         if largo { texto += " Lleva más de \(horasTurnoLargo) h abierto: ciérralo en Corte." }

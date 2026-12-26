@@ -83,6 +83,17 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Las pruebas de pantalla (Robolectric + Compose) leen los recursos de la app.
+        unitTests.isIncludeAndroidResources = true
+    }
+}
+
+// Compose pide coroutines-test 1.10.1; las pruebas usan la misma 1.9.0 que la app.
+configurations.matching { it.name.contains("UnitTest") }.configureEach {
+    resolutionStrategy.dependencySubstitution {
+        val prueba = "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm:1.9.0"
+        substitute(module("org.jetbrains.kotlinx:kotlinx-coroutines-test")).using(module(prueba))
+        substitute(module("org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm")).using(module(prueba))
     }
 }
 
@@ -152,4 +163,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // org.json real en pruebas locales: el de Android es un stub que devuelve vacío.
     testImplementation("org.json:json:20240303")
+    // Pantallas en la JVM, sin emulador: que un aviso no quede tapado.
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

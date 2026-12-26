@@ -47,7 +47,11 @@ val ApiException.esSinPermiso: Boolean get() = code == 403 || (code == 401 && se
  *
  * Ante 503 con saturación espera `Retry-After` (por omisión 2 s) y reintenta.
  */
-class ApiClient(private val session: SessionStore) {
+class ApiClient(
+    private val session: SessionStore,
+    /** Las pruebas apuntan a un servidor local. */
+    private val urlBase: String = BuildConfig.API_BASE_URL,
+) {
 
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
@@ -60,10 +64,10 @@ class ApiClient(private val session: SessionStore) {
         .build()
 
     private val base: String
-        get() = BuildConfig.API_BASE_URL.trimEnd('/')
+        get() = urlBase.trimEnd('/')
 
-    suspend fun get(path: String, auth: Boolean = true, sessionId: String? = null): String =
-        request("GET", path, body = null, auth = auth, sessionId = sessionId)
+    suspend fun get(path: String, auth: Boolean = true, sessionId: String? = null, plazoCorto: Boolean = false): String =
+        request("GET", path, body = null, auth = auth, sessionId = sessionId, plazoCorto = plazoCorto)
 
     /**
      * `reintentar503 = false` es para rutas donde un 503 NO es saturación sino «no está configurado»
@@ -81,7 +85,9 @@ class ApiClient(private val session: SessionStore) {
         sinReintentoDeRed: Boolean = false,
         /** Sesión de invitado FIRMADA con la que se apartaron los lugares (`x-session-id`): el servidor solo cobra un apartado de quien compra. */
         sessionId: String? = null,
-    ): String = request("POST", path, json?.toString(), auth, idempotencyKey, reintentar503, tiempoLargo, sinReintentoDeRed, sessionId)
+        /** Caja: la llamada entera no pasa de [PLAZO_CORTO_MS]; al cumplirse es como estar sin red. */
+        plazoCorto: Boolean = false,
+    ): String = request("POST", path, json?.toString(), auth, idempotencyKey, reintentar503, tiempoLargo, sinReintentoDeRed, sessionId, plazoCorto)
 
     suspend fun put(
         path: String,
@@ -158,7 +164,9 @@ class ApiClient(private val session: SessionStore) {
         tiempoLargo: Boolean = false,
         sinReintentoDeRed: Boolean = false,
         sessionId: String? = null,
+        plazoCorto: Boolean = false,
     ): String = withContext(Dispatchers.IO) {
+        val limiteNs = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PLAZO_CORTO_MS)
         val url = if (path.startsWith("http")) path else "$base/${path.trimStart('/')}"
         // Comparte el pool de conexiones del cliente de siempre; solo cambian los plazos de lectura y escritura.
         val clienteBase = if (tiempoLargo) http.newBuilder().readTimeout(90, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build() else http
@@ -186,7 +194,9 @@ class ApiClient(private val session: SessionStore) {
                 builder.header("Idempotency-Key", it)
             }
             sessionId?.takeIf { it.isNotBlank() }?.let { builder.header("x-session-id", it) }
-            cliente.newCall(builder.build()).execute().use { res ->
+            val llamada = cliente.newCall(builder.build())
+            if (plazoCorto) llamada.timeout().timeout(maxOf(1L, limiteNs - System.nanoTime()), TimeUnit.NANOSECONDS)
+            llamada.execute().use { res ->
                 // Un portal de red (wifi de hotel o de estadio) redirige a su propia página: la petición nunca llegó a nuestro
                 // servidor. Se avisa como falla sin conexión (code 0) para que nada lo tome por una respuesta del API.
                 val hostPedido = url.toHttpUrlOrNull()?.host
@@ -197,6 +207,8 @@ class ApiClient(private val session: SessionStore) {
                 if (res.code == 503 && reintentar503) {
                     val wait = res.header("Retry-After")?.toIntOrNull()?.coerceAtLeast(1) ?: 2
                     last503 = parseError(503, raw, wait)
+                    // Con plazo corto no se espera más allá de él: se dice que no se pudo.
+                    if (plazoCorto && System.nanoTime() + TimeUnit.SECONDS.toNanos(wait.toLong()) >= limiteNs) throw last503!!
                     Thread.sleep(wait * 1000L)
                     return@use
                 }
@@ -251,6 +263,9 @@ class ApiClient(private val session: SessionStore) {
     }
 
     companion object {
+        /** Lo que puede tardar, en total, una llamada de la caja. */
+        const val PLAZO_CORTO_MS = 15_000L
+
         /** Una renovación a la vez en todo el proceso (el token es de un solo uso). */
         private val renovacion = Mutex()
 

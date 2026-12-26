@@ -22,6 +22,8 @@ import mx.boletera.mobile.data.ApartadoDeVenta
 import mx.boletera.mobile.data.FilaDeApartado
 import mx.boletera.mobile.data.*
 import mx.boletera.mobile.ui.mapa.AsientoElegido
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.UUID
 
 /** Total que cobrará el servidor para la venta armada en pantalla. */
@@ -36,6 +38,9 @@ sealed interface Cotizacion {
         val impuestos: Double = 0.0,
         /** Sin señal: el total sale de una cuenta del teléfono (no del servidor) y se confirma al enviar la venta. */
         val estimado: Boolean = false,
+        /** `methodTotals` y `methodSavings` del servidor, tal cual; vacíos cuando todas las formas cuestan igual. */
+        val porForma: Map<String, Double> = emptyMap(),
+        val ahorros: Map<String, Double> = emptyMap(),
     ) : Cotizacion {
         /** «$780.00 + cargo $120.00 + IVA $82.80»: de dónde sale el total. */
         fun desglose(): String = desgloseDeTotal(subtotal, cargos, impuestos, descuento)
@@ -58,6 +63,9 @@ sealed interface EstadoServidor {
     data class Falla(val mensaje: String, val sinSenal: Boolean) : EstadoServidor
 }
 
+/** Cada cuánto se reintenta una venta anotada que no se pudo registrar. */
+internal const val REINTENTO_ANOTADAS_MS = 30_000L
+
 /** Segundos de espera antes de decir que el servidor tarda. */
 internal const val SEGUNDOS_SERVIDOR_LENTO = 6L
 
@@ -76,6 +84,8 @@ class TotalCambiadoPendiente(
     val clientSaleId: String,
     val firma: String,
     val referencia: String,
+    /** El cobro llevaba `totalEnsayado`: al confirmar el total nuevo también se manda. */
+    val ensayado: Boolean = false,
 )
 
 /**
@@ -100,6 +110,33 @@ class TaquillaViewModel(
     /** Pasa a true cuando el servidor dice 401: la raíz cierra la sesión. */
     var sesionVencida by mutableStateOf(false)
         private set
+
+    /** La raíz ya cerró la sesión: al volver a entrar con este mismo ViewModel no se sale otra vez. */
+    fun sesionAtendida() {
+        sesionVencida = false
+    }
+
+    /** Este ViewModel sigue vivo al cambiar de cuenta: solo envía mientras la sesión es la de su cajero. */
+    private fun sesionPropia() = session.userId().orEmpty() == userId
+
+    /** La cuenta cambió a media tarea: lo que falte lo manda quien cobró. */
+    private class SesionAjena : Exception()
+
+    /** Al volver a la taquilla (otra vez la misma cuenta): lo cobrado sin registrar se sigue enviando. */
+    fun alVolver() {
+        // Otra cuenta pudo dejar o resolver un cobro o una devolución en este teléfono: manda lo guardado.
+        refrescarDevoluciones()
+        val antes = cobroAbierto
+        refrescarCobros()
+        val ahora = cobroAbierto
+        if (antes == null && ahora != null) {
+            cobroRecuperado = true
+            referenciaTarjeta = ahora.referencia.orEmpty()
+            errorRegistro = null
+        }
+        if (ahora == null) cobroRecuperado = false
+        reanudarCobros()
+    }
 
     // ── Turno ──
 
@@ -209,16 +246,6 @@ class TaquillaViewModel(
     var avisoSinTurno by mutableStateOf<String?>(null)
         private set
 
-    /**
-     * Firma de la venta que la terminal del banco ya cobró (tarjeta o mixto) pero el servidor no pudo registrar (sin turno):
-     * mientras la venta sea la misma, la hoja dice que solo falta registrarla y NO cobrar otra vez.
-     */
-    private var firmaCobradaEnTerminal by mutableStateOf<String?>(null)
-
-    /** ¿La terminal ya cobró esta venta y solo falta registrarla? */
-    val terminalYaCobro: Boolean
-        get() = firmaCobradaEnTerminal != null && ventaActual()?.firma() == firmaCobradaEnTerminal
-
     private var cotizarJob: Job? = null
 
     /** `clientSaleId` del cobro en curso: el mismo mientras la venta no cambie, para no cobrar doble. */
@@ -226,14 +253,23 @@ class TaquillaViewModel(
 
     // ── Los tres 409 del cobro (21-12-2026): total cambiado, por devolver y venta fallida ──
 
-    private val devoluciones = DevolucionesPendientes(AlmacenPrefsDeDevoluciones(contexto))
+    private val devoluciones = DevolucionesPendientes(AlmacenPrefsDeDevoluciones(contexto), organizationId)
 
     /**
      * Devoluciones que el cajero debe hacer, de la más vieja a la más nueva. Se leen del teléfono al crear el ViewModel: sobreviven a
      * cerrar o a que maten la app. Mientras haya una, la pantalla «Devuelve $X al cliente» cubre toda la taquilla.
      */
-    var devolucionesPendientes by mutableStateOf(devoluciones.leer())
+    var devolucionesPendientes by mutableStateOf(devoluciones.porHacer())
         private set
+
+    /** Todas, también las devueltas y las del gerente: salen en el Corte. */
+    var devolucionesDelCorte by mutableStateOf(devoluciones.leer())
+        private set
+
+    private fun refrescarDevoluciones() {
+        devolucionesPendientes = devoluciones.porHacer()
+        devolucionesDelCorte = devoluciones.leer()
+    }
 
     /** El servidor pidió confirmar un total mayor antes de cobrar: mientras está abierto no se cobra ni se cambia la venta. */
     var totalCambiado by mutableStateOf<TotalCambiadoPendiente?>(null)
@@ -268,8 +304,66 @@ class TaquillaViewModel(
     /** Lo que se intentó soltar y el servidor no confirmó: se vuelve a soltar antes de pedir lugares. Nunca se reutiliza. */
     private var porSoltar = emptyList<PosApartado>()
     private val filaDeApartado = FilaDeApartado()
+    /** La venta (con sus apartados) cuyo total en pantalla salió del ensayo: solo entonces el cobro lleva `totalEnsayado`. */
+    private var claveEnsayada: String? = null
+    /** Las butacas que el servidor dijo haber apartado, por apartado. Vacía = admisión general. */
+    private val butacasDeApartado = HashMap<String, List<String>>()
     /** Firma de la venta cuyo cobro salió y no tuvo respuesta: sus lugares pudieron quedar ya en la orden. */
     private var enviadaSinConfirmar: String? = null
+    /** Del último ensayo del mixto: lo que el servidor deja en efectivo y si las partes mandadas suman su total. */
+    private var cashDueEnsayado by mutableStateOf<Double?>(null)
+    private var partesCuadran = true
+    /** «Confirmar total»: se aparta, se ensaya y se asegura el apartado. La terminal todavía no se toca. */
+    var abriendoTerminal by mutableStateOf(false)
+        private set
+
+    // ── Cobro con terminal en dos pasos (se guarda en el teléfono) ──
+
+    private val cobros = CobrosEnTerminal(AlmacenPrefsDeCobros(contexto), organizationId.orEmpty())
+
+    /** «Cobra en la terminal» sin contestar o «Ya cobré» sin registrar: la caja no hace otra cosa. Sobrevive a cerrar la app. */
+    var cobroAbierto by mutableStateOf(cobros.abierto())
+        private set
+    /** El cobro abierto se leyó al arrancar (la app se había cerrado): se pregunta «¿Se aprobó el cobro?». */
+    var cobroRecuperado by mutableStateOf(false)
+        private set
+    /** Anotadas para el gerente: la caja quedó libre y se registran solas. */
+    var cobrosAnotados by mutableStateOf(cobros.anotados())
+        private set
+    var registrando by mutableStateOf(false)
+        private set
+    var errorRegistro by mutableStateOf<String?>(null)
+        private set
+    /** Aviso del paso «Confirmar total» (título y detalle): el total cambió, no pasó o el efectivo lo cubre. */
+    var avisoDeCobro by mutableStateOf<Pair<String, String>?>(null)
+        private set
+    /** La recién anotada: se enseña «Pendiente de registrar» hasta «Siguiente venta». */
+    var anotadoAhora by mutableStateOf<CobroEnTerminal?>(null)
+        private set
+    /** Lo último que pasó con una anotada (se registró o quedó por devolver). */
+    var avisoDeAnotado by mutableStateOf<String?>(null)
+        private set
+    private var anotadosJob: Job? = null
+    private var enviandoAnotada = false
+    /** Las ventas del turno según el servidor (`GET taquilla/ventas`). */
+    var ventasDelServidor by mutableStateOf<List<VentaDeCaja>>(emptyList())
+        private set
+    /** Mandando una devolución al servidor, y por qué no se pudo. */
+    /** Devoluciones para las que el servidor pidió PIN (403). */
+    private var pinExigido by mutableStateOf(emptySet<String>())
+    /** Devoluciones para las que el servidor exigió decir cómo se devuelve. */
+    private var delCajonExigido by mutableStateOf(emptySet<String>())
+    /** El servidor no tiene la ruta: no se reintentan solas en esta sesión. */
+    private val sinRuta = mutableSetOf<String>()
+
+    var devolviendo by mutableStateOf(false)
+        private set
+    var errorDevolver by mutableStateOf<String?>(null)
+        private set
+    /** Los apartados que ha tenido ESTA hoja: al volver a apartar solo, el plazo sigue contando desde el primero. */
+    private var apartadosDeLaHoja = emptyList<String>()
+    /** Sube al abrir o cerrar la hoja: una revisión que venía de la anterior ya no abre la terminal. */
+    private var serieDeHoja = 0
     private var ventaApartada = ""
     /** La venta cambió con lugares apartados y todavía no están apartados los suyos: no se cobra. */
     private var ventaCambio = false
@@ -398,6 +492,13 @@ class TaquillaViewModel(
         if (turno != null) cargarFunciones()
         // Ventas que quedaron guardadas sin señal (de antes de cerrar la app): se intentan enviar al entrar.
         if (pendientes > 0) enviarPendientes()
+        // Un cobro con terminal a medias (la app se cerró o se apagó): se vuelve a preguntar o se termina de registrar.
+        cobroAbierto?.let {
+            cobroRecuperado = true
+            referenciaTarjeta = it.referencia.orEmpty()
+            if (turno == null) avisoSinTurno = CobroConTerminal.ABRE_TURNO
+        }
+        reanudarCobros()
     }
 
     // ───────────── Errores comunes ─────────────
@@ -426,9 +527,18 @@ class TaquillaViewModel(
         errorAbrir = null
         viewModelScope.launch {
             try {
-                val t = local.terminal(org) ?: api.abrirTerminal(org).also { local.guardarTerminal(org, it) }
+                var t = local.terminal(org) ?: api.abrirTerminal(org).also { local.guardarTerminal(org, it) }
                 terminal = t
-                val abierto = api.abrirTurno(t.id, userId, fondo)
+                val abierto = try {
+                    api.abrirTurno(t.id, userId, fondo)
+                } catch (e: ApiException) {
+                    if (!esTerminalDesconocida(e.code, e.errorCode, e.message)) throw e
+                    // El servidor ya no conoce la caja guardada: se pide otra, una sola vez.
+                    local.borrarTerminal(org)
+                    t = api.abrirTerminal(org).also { local.guardarTerminal(org, it) }
+                    terminal = t
+                    api.abrirTurno(t.id, userId, fondo)
+                }
                 val nuevo = PosTurnoLocal(abierto.sessionId, abierto.fondo, abierto.inicio)
                 local.guardarTurno(userId, nuevo)
                 retomado = if (abierto.retomado) RetomadoInfo(abierto.inicio, abierto.fondo, fondoPedido = fondo) else null
@@ -441,6 +551,7 @@ class TaquillaViewModel(
                 avisoSinTurno = null
                 turno = nuevo
                 cargarFunciones()
+                reanudarCobros()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -557,7 +668,7 @@ class TaquillaViewModel(
     }
 
     fun elegirZona(id: String) {
-        if (zonaId == id || totalCambiado != null) return
+        if (zonaId == id || ventaBloqueada()) return
         zonaId = id
         tipos = emptyMap()
         // Los asientos son de UNA zona: al cambiar de zona se sueltan y la venta vuelve a zona y cantidad.
@@ -581,10 +692,11 @@ class TaquillaViewModel(
         errorAutorizar = null
         comprador = PosComprador()
         hojaComprador = false
+        avisoDeCobro = null
     }
 
     fun cambiarCantidad(delta: Int) {
-        if (totalCambiado != null) return
+        if (ventaBloqueada()) return
         // Con lugar exacto la cantidad es la de asientos: para cambiarla se cambian los asientos.
         if (asientos.isNotEmpty()) return
         val nueva = (cantidad + delta).coerceIn(1, maximoDeBoletos())
@@ -617,7 +729,7 @@ class TaquillaViewModel(
     fun maximoDeBoletos(): Int = (zonaActual()?.libres ?: 99).coerceIn(1, 99)
 
     fun cambiarTipo(tipo: BuyerType, delta: Int) {
-        if (totalCambiado != null) return
+        if (ventaBloqueada()) return
         val actual = tipos[tipo.id] ?: 0
         // `maximoParaTipo` ya descuenta lo que llevan los otros tipos y el máximo por compra.
         val nuevo = if (delta > 0) minOf(actual + delta, maximoParaTipo(cantidad, tipo, tipos)) else maxOf(0, actual + delta)
@@ -627,23 +739,959 @@ class TaquillaViewModel(
     }
 
     fun elegirMetodo(m: MetodoPago) {
-        if (metodo == m || totalCambiado != null) return
+        if (metodo == m || ventaBloqueada()) return
         metodo = m
         if (m != MetodoPago.MIXTO) efectivoMixtoTexto = ""
+        avisoDeCobro = null
         errorVerificacion = null
         avisoDeTotal = null
         errorCobro = null
-        // La forma de pago es parte de la cotización: efectivo y mixto comparten total; con tarjeta se pide otra.
+        // La forma de pago es parte de la cotización: efectivo, mixto y tarjeta pueden costar distinto.
         if (hojaCobro) {
-            if (exigeTotalConfirmado(m, cortesia != null) || formaDeCotizacion(m) != familiaCotizada) verificarTotal()
-        } else if (formaDeCotizacion(m) != familiaCotizada) {
+            if (exigeTotalConfirmado(m, cortesia != null) || familiaDeCotizacion(m) != familiaCotizada) verificarTotal()
+        } else if (familiaDeCotizacion(m) != familiaCotizada) {
             cotizar()
         }
     }
 
     fun cambiarEfectivoMixto(texto: String) {
-        if (totalCambiado != null) return
+        if (ventaBloqueada()) return
         efectivoMixtoTexto = texto
+        avisoDeCobro = null
+    }
+
+    // ───────────── Cobro con terminal en dos pasos ─────────────
+
+    /** Nada de la venta se toca mientras se confirma el total, con la terminal abierta o con un cobro sin respuesta. */
+    fun ventaBloqueada(): Boolean =
+        totalCambiado != null || cobroAbierto != null || abriendoTerminal || (hojaCobro && cobroSinConfirmar())
+
+    /**
+     * «Confirmar total» (tarjeta y mixto): aparta los lugares de esta venta, la ensaya y asegura el apartado; la terminal
+     * todavía no se toca. Solo si todo cuadra, la venta se guarda en el teléfono y se enseña «Cobra en la terminal».
+     */
+    fun abrirTerminal() {
+        if (abriendoTerminal || cobrando || totalCambiado != null || cobroAbierto != null || devolucionesPendientes.isNotEmpty()) return
+        val venta = ventaActual() ?: return
+        if (!exigeTotalConfirmado(venta.metodo, venta.cortesia)) return
+        if (CobroConTerminal.sinRed(venta.metodo, venta.cortesia, sinConexion)) {
+            errorCobro = CobroConTerminal.SIN_CONEXION
+            return
+        }
+        val visto = totalVenta() ?: return
+        faltaParaCobrar()?.let {
+            errorCobro = it
+            return
+        }
+        errorCobro = null
+        avisoDeCobro = null
+        abriendoTerminal = true
+        val hoja = serieDeHoja
+        fun sigue() = hojaCobro && hoja == serieDeHoja
+        viewModelScope.launch {
+            var cubreElEfectivo: Double? = null
+            try {
+                // Un total estimado sin señal no sirve para la terminal: se pide al servidor antes de apartar.
+                if ((cotizacion as? Cotizacion.Lista)?.estimado == true) {
+                    cotizar()
+                    cotizarJob?.join()
+                }
+                if (apartado.activo == null && apartado != EstadoApartado.Apartando) apartarLugares()
+                while (sigue() && apartado == EstadoApartado.Apartando) delay(50)
+                verificarJob?.join()
+                val desde = System.currentTimeMillis()
+                verificarTotal(forzar = true)
+                verificarJob?.join()
+                // Sin confirmación nueva (sin señal, sin lugares, rechazada) ya se dijo por qué.
+                if (!sigue() || momentoVerificadoMs < desde || claveVerificada != claveActual()) {
+                    if (sigue() && errorVerificacion == null && apartado !is EstadoApartado.Ocupado) {
+                        errorCobro = CobroConTerminal.SIN_LUGARES
+                    }
+                    return@launch
+                }
+                val ahora = totalVenta() ?: return@launch
+                val actual = ventaActual() ?: return@launch
+                val tarjeta = CobroConTerminal.parteDeTarjeta(actual.metodo, ahora, cashDueEnsayado, actual.efectivoMixto)
+                if (tarjeta == null) {
+                    // Sin la parte en efectivo confirmada no hay cifra para la terminal: se confirma otra vez.
+                    claveVerificada = null
+                    errorCobro = CobroConTerminal.SIN_PARTE_DE_TARJETA
+                    return@launch
+                }
+                if (actual.metodo == MetodoPago.MIXTO && tarjeta <= 0.004) {
+                    cubreElEfectivo = ahora
+                    return@launch
+                }
+                if (Math.abs(ahora - visto) > 0.009) {
+                    avisoDeCobro = TotalConfirmado.tituloDeCambio(ahora) to
+                        TotalConfirmado.detalleDeCambio(visto, tarjeta.takeIf { actual.metodo == MetodoPago.MIXTO })
+                    return@launch
+                }
+                if (actual.firma() != venta.firma()) return@launch
+                if (!partesCuadran) {
+                    errorCobro = CobroConTerminal.NO_CUADRA
+                    return@launch
+                }
+                val lugares = lugaresParaEnsayo()
+                val puede = CobroConTerminal.puedeAbrirTerminal(
+                    sinConexion = CobroConTerminal.sinRed(actual.metodo, actual.cortesia, sinConexion),
+                    lugares = lugares,
+                    boletos = actual.cantidad,
+                    claveEnsayada = claveEnsayada,
+                    claveActual = claveActual(),
+                    confirmadoMs = momentoVerificadoMs,
+                    ahoraMs = System.currentTimeMillis(),
+                    tarjeta = tarjeta,
+                )
+                if (!puede) {
+                    errorCobro = CobroConTerminal.SIN_LUGARES
+                    return@launch
+                }
+                congelarVenta(actual, ahora, tarjeta, lugares)
+            } finally {
+                abriendoTerminal = false
+                cubreElEfectivo?.let {
+                    elegirMetodo(MetodoPago.EFECTIVO)
+                    avisoDeCobro = CobroConTerminal.CUBRE_EL_EFECTIVO to "El total es ${dinero(it)}: cóbralo en efectivo."
+                }
+            }
+        }
+    }
+
+    /** Guarda la venta ANTES de enseñar «Cobra en la terminal»; si no queda en disco, no se enseña. */
+    private fun congelarVenta(venta: PosVenta, total: Double, tarjeta: Double, lugares: List<String>) {
+        val t = terminal ?: return
+        val s = turno ?: return
+        val cot = cotizacion as? Cotizacion.Lista ?: return
+        val firma = venta.firma()
+        val clientSaleId = intento?.takeIf { it.first == firma }?.second
+            ?: UUID.randomUUID().toString().also { intento = firma to it }
+        val mixta = venta.metodo == MetodoPago.MIXTO
+        val efectivo = if (mixta) redondear2(total - tarjeta) else 0.0
+        // En mixto se registran las partes que dijo el servidor.
+        val cuerpo = cuerpoDeCobro(
+            t.id, s.sessionId, userId, if (mixta) venta.copy(efectivoMixto = efectivo) else venta, clientSaleId,
+            recibido = efectivo.takeIf { mixta }, cambio = 0.0.takeIf { mixta }, total = total, holdIds = lugares,
+            expectedTotal = total, totalEnsayado = total,
+        )
+        // También en venta por cantidad se congelan las butacas que apartó el servidor: nunca se registra con otras.
+        val butacas = butacasDeApartado[llaveDeApartado(lugares)]
+        if (venta.asientos.isEmpty() && !butacas.isNullOrEmpty() && butacas.size == venta.cantidad) {
+            cuerpo.getJSONObject("checkoutData").put("seatIds", JSONArray(butacas))
+        }
+        val nuevo = CobroEnTerminal(
+            clientSaleId = clientSaleId,
+            organizationId = organizationId.orEmpty(),
+            terminalId = t.id,
+            sessionId = s.sessionId,
+            cuerpo = cuerpo.toString(),
+            forma = venta.metodo,
+            total = total,
+            tarjeta = tarjeta,
+            efectivo = efectivo,
+            moneda = "MXN",
+            resumen = resumenDeLaVenta(venta, cot),
+            creadaIso = isoDeMomento(System.currentTimeMillis()),
+            cajeroId = userId,
+        )
+        if (!cobros.guardar(nuevo)) {
+            errorCobro = CobroConTerminal.NO_SE_PUDO_GUARDAR
+            return
+        }
+        referenciaTarjeta = ""
+        errorRegistro = null
+        cobroRecuperado = false
+        cobroAbierto = nuevo
+    }
+
+    private fun resumenDeLaVenta(venta: PosVenta, cot: Cotizacion.Lista): ResumenDeCobro {
+        val f = funcionActual()
+        val zona = zonaActual()?.nombre.orEmpty()
+        val butacas = asientos.map { it.descripcion }
+        val porFila = asientos.groupBy { it.palco to it.fila }.map { (_, grupo) ->
+            val primero = grupo.first()
+            val numeros = grupo.map { it.numero }
+            val juntos = if (numeros.size < 2) numeros.joinToString() else numeros.dropLast(1).joinToString(", ") + " y " + numeros.last()
+            listOfNotNull(
+                primero.palco.takeIf { it > 0 }?.let { "Palco $it" },
+                primero.fila.takeIf { it.isNotBlank() }?.let { "Fila $it" },
+                juntos,
+            ).joinToString(" · ")
+        }
+        val cuantos = if (venta.cantidad == 1) "1 boleto" else "${venta.cantidad} boletos"
+        return ResumenDeCobro(
+            funcion = listOfNotNull(f?.let(::detalleDeFuncion), f?.titulo).filter { it.isNotBlank() }.joinToString(" · "),
+            lugares = listOf(zona, porFila.joinToString("; ").ifEmpty { cuantos }).filter { it.isNotBlank() }.joinToString(" · "),
+            zona = zona,
+            asientos = butacas,
+            boletos = venta.cantidad,
+            subtotal = cot.subtotal,
+            cargos = cot.cargos,
+            impuestos = cot.impuestos,
+            descuento = cot.descuento,
+            venceIso = apartado.activo?.let { isoDeMomento(it.venceMs) },
+        )
+    }
+
+    /** Lo que iría a la terminal con este total (en mixto, con las partes que dijo el servidor). */
+    fun parteEnTarjeta(total: Double): Double? =
+        CobroConTerminal.parteDeTarjeta(metodo, total, cashDueEnsayado, efectivoDeMixto(total, efectivoMixtoTexto))
+
+    /** «Ya cobré»: se anota en el teléfono ANTES de enviar nada. */
+    fun yaCobre() {
+        val c = cobroAbierto ?: return
+        if (registrando) return
+        // Otra cuenta pudo anotarla o resolverla en este teléfono: manda lo guardado.
+        if (cobros.guardado(c.clientSaleId)?.paso != c.paso) return refrescarCobros()
+        val cobrado = c.copy(
+            paso = PasoDeCobro.COBRADA,
+            referencia = referenciaTarjeta.trim().ifEmpty { c.referencia.orEmpty() }.ifEmpty { null },
+        )
+        if (!cobros.guardar(cobrado)) {
+            errorRegistro = CobroConTerminal.NO_SE_GUARDO_COBRADO
+            return
+        }
+        cobroAbierto = cobrado
+        cobroRecuperado = false
+        registrar(cobrado)
+    }
+
+    fun reintentarRegistro() {
+        cobroAbierto?.takeIf { it.paso == PasoDeCobro.COBRADA }?.let(::registrar)
+    }
+
+    /** «No pasó», ya confirmado: la terminal no cobró. Solo antes de «Ya cobré». */
+    fun noPaso() {
+        val c = cobroAbierto ?: return
+        if (c.paso != PasoDeCobro.EN_TERMINAL || registrando) return
+        // Si otra cuenta ya la anotó o la resolvió, «No pasó» no borra nada.
+        if (cobros.guardado(c.clientSaleId)?.paso != PasoDeCobro.EN_TERMINAL) return refrescarCobros()
+        if (!cobros.quitar(c.clientSaleId)) {
+            errorRegistro = CobroConTerminal.NO_SE_PUDO_QUITAR
+            return
+        }
+        // En la recuperada la hoja se cierra: sus lugares se sueltan ahora.
+        val recuperada = cobroRecuperado
+        cobroRecuperado = false
+        referenciaTarjeta = ""
+        errorRegistro = null
+        refrescarCobros()
+        if (hojaCobro && !recuperada) {
+            // Antes de volver a usar la terminal se confirma otra vez.
+            claveVerificada = null
+            avisoDeCobro = CobroConTerminal.NO_PASO_TITULO to CobroConTerminal.NO_PASO_DETALLE
+        } else {
+            val ids = c.apartados()
+            if (ids.isNotEmpty()) viewModelScope.launch {
+                filaDeApartado.enFila { TaquillaApartados.devolver(ids, api::liberar)?.let { avisoSinSoltar = it } }
+            }
+        }
+    }
+
+    private fun refrescarCobros() {
+        val antes = cobroAbierto?.clientSaleId
+        cobroAbierto = cobros.abierto()
+        cobrosAnotados = cobros.anotados()
+        // Había otra venta congelada detrás de la que se resolvió: se pregunta por ella, como al abrir la app.
+        val otra = cobroAbierto
+        if (antes != null && otra != null && otra.clientSaleId != antes) {
+            cobroRecuperado = true
+            referenciaTarjeta = otra.referencia.orEmpty()
+            errorRegistro = null
+        }
+    }
+
+    private fun llaveDeApartado(holdIds: List<String>) = holdIds.sorted().joinToString(",")
+
+    private fun recordarButacas(a: PosApartado) {
+        a.butacas?.let { butacasDeApartado[llaveDeApartado(a.holdIds)] = it }
+    }
+
+    /**
+     * Registra un cobro ya hecho en la terminal, con la misma `clientSaleId` las veces que haga falta. Si ya no se puede
+     * registrar, lo dice el servidor.
+     */
+    private fun registrar(c: CobroEnTerminal) {
+        if (registrando || !sesionPropia()) return
+        // Con la cuenta de otro, el servidor la mandaría a devolver: espera a quien la cobró.
+        if (!esDeEsteCajero(c)) {
+            errorRegistro = CobroConTerminal.DE_OTRO_CAJERO
+            return
+        }
+        if (sinConexion) {
+            errorRegistro = CobroConTerminal.SIN_SENAL
+            registrarAnotados(REINTENTO_ANOTADAS_MS)
+            return
+        }
+        registrando = true
+        errorRegistro = null
+        // Mientras no haya respuesta, los apartados de esta venta no se sueltan ni se piden otros (pudieron quedar en la orden).
+        ventaActual()?.firma()?.takeIf { hojaCobro && intento?.first == it }?.let { enviadaSinConfirmar = it }
+        viewModelScope.launch {
+            try {
+                enviarRegistro(c)
+            } finally {
+                registrando = false
+                // Otra venta cobrada estaba detrás: se intenta registrar también.
+                cobroAbierto?.takeIf { it.paso == PasoDeCobro.COBRADA && it.clientSaleId != c.clientSaleId }?.let(::registrar)
+            }
+        }
+    }
+
+    /** Primero «anotar» (el servidor queda sabiendo del cobro) y después el checkout, con la misma clave. */
+    private suspend fun enviarRegistro(c: CobroEnTerminal) {
+        try {
+            val anotada = anotarEnServidor(c)
+            val r = api.registrar(anotada.cuerpoParaRegistrar())
+            // Un 200 con la orden sin terminar o cancelada no es una venta hecha (ni boletos ni «cobrado»).
+            when (salidaDeCobro(r.estado)) {
+                SalidaDeCobro.COMPLETA -> registrado(anotada, r)
+                SalidaDeCobro.EN_PROCESO -> noSeRegistro(anotada, ApiException(409, AVISO_EN_PROCESO_EN_LINEA))
+                SalidaDeCobro.NO_SALIO ->
+                    if (r.estado?.trim()?.uppercase() in CobroConTerminal.ORDEN_SIN_VENTA) {
+                        pasarADevoluciones(anotada, devolucionDe(anotada, "La orden se canceló."))
+                    } else {
+                        // Reembolsada en el panel: la venta existió y el dinero ya se devolvió. Nadie lo devuelve otra vez.
+                        cerrarSinDevolver(anotada, CobroConTerminal.CON_REEMBOLSO)
+                    }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // «Anulada» puede ser «sin cobro»: antes de pedirle dinero a nadie se mira la fila del servidor.
+            if (CobroConTerminal.codigoFinal(e) == CobroConTerminal.CODIGO_ANULADA) {
+                when (anuladaSinCobro(c)) {
+                    true -> return cerrarSinDevolver(c, CobroConTerminal.SIN_COBRO)
+                    null -> {
+                        registrarAnotados(REINTENTO_ANOTADAS_MS)
+                        if (c.paso != PasoDeCobro.ANOTADA) errorRegistro = CobroConTerminal.SIN_REVISAR_ANULADA
+                        return
+                    }
+                    false -> Unit
+                }
+            }
+            noSeRegistro(c, e)
+        }
+    }
+
+    /** null = no se pudo leer. */
+    private suspend fun anuladaSinCobro(c: CobroEnTerminal): Boolean? = try {
+        api.ventasDelTurno(c.sessionId).firstOrNull { it.clientSaleId == c.clientSaleId }?.sinCobro
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        if (rutaInexistente(e)) false else null
+    }
+
+    private suspend fun anotarEnServidor(c: CobroEnTerminal): CobroEnTerminal {
+        if (c.enServidor) return c
+        try {
+            api.anotarVenta(c.clientSaleId, CobroConTerminal.cuerpoAnotar(c))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Sin red o con el servidor caído no se sigue: se reintenta en el mismo orden. Con un estado final, tampoco. Un
+            // servidor anterior, o uno que rechaza solo la anotación, registra con el checkout.
+            if (CobroConTerminal.codigoFinal(e) != null || CobroConTerminal.esPasajero(e)) throw e
+            return c
+        }
+        // Solo si la venta sigue guardada.
+        cobros.guardado(c.clientSaleId)?.let {
+            cobros.guardar(it.copy(enServidor = true))
+            refrescarCobros()
+        }
+        return c.copy(enServidor = true)
+    }
+
+    private fun registrado(c: CobroEnTerminal, cobro: PosCobro) {
+        cobros.quitar(c.clientSaleId)
+        refrescarCobros()
+        if (intento?.second == c.clientSaleId) enviadaSinConfirmar = null
+        val mixta = c.forma == MetodoPago.MIXTO
+        val referencia = c.referencia?.takeIf { it.isNotBlank() }
+        if (referencia != null) local.guardarReferencia(cobro.orderId, referencia)
+        if (mixta) local.guardarMixto(cobro.orderId, c.efectivo, redondear2(cobro.total - c.efectivo))
+        if (c.paso == PasoDeCobro.ANOTADA) {
+            avisarDeAnotado(CobroConTerminal.seRegistro(cobro.folio))
+            if (anotadoAhora?.clientSaleId == c.clientSaleId) anotadoAhora = null
+            cargarFunciones()
+            return
+        }
+        val cierre = cierreDeVenta(
+            metodo = c.forma,
+            cortesia = false,
+            totalCotizado = c.total,
+            totalFinal = cobro.total,
+            recibido = c.efectivo.takeIf { mixta },
+            efectivoMixto = c.efectivo.takeIf { mixta },
+            cambioServidor = cobro.cambio?.takeIf { mixta },
+            cashDue = cobro.cashDue?.takeIf { mixta },
+        )
+        val datos = JSONObject(c.cuerpo).getJSONObject("checkoutData")
+        intento = null
+        cerrarSinSoltar()
+        exito = ExitoVenta(
+            cobro = cobro.copy(total = cierre.totalFinal),
+            metodo = c.forma,
+            recibido = cierre.entregado,
+            cambio = cierre.cambio,
+            aviso = cierre.aviso,
+            efectivoMixto = if (mixta) cierre.debidoEnEfectivo ?: c.efectivo else null,
+            referencia = referencia,
+            incidente = cierre.aviso != null,
+            comprador = PosComprador(datos.optString("buyerName"), datos.optString("buyerEmail"), datos.optString("buyerPhone")),
+        )
+        Retroalimentacion.cobroListo(contexto)
+        cargarFunciones()
+    }
+
+    /**
+     * El registro no salió. Con un estado final del servidor queda por devolver (o ya devuelta); con cualquier otra cosa se
+     * vuelve a enviar con la misma clave.
+     */
+    private fun noSeRegistro(c: CobroEnTerminal, e: Throwable) {
+        val err = avisoDe(e, "No se pudo registrar la venta.")
+        val codigo = CobroConTerminal.codigoFinal(e)
+        val rechazo = e as? ApiException
+        if (codigo == null || rechazo == null) {
+            registrarAnotados(REINTENTO_ANOTADAS_MS)
+            if (c.paso == PasoDeCobro.ANOTADA) return
+            errorRegistro = if (err.sinSenal) CobroConTerminal.SIN_SENAL else err.mensaje
+            return
+        }
+        if (codigo == CobroConTerminal.CODIGO_DEVUELTA) {
+            yaEstabaDevuelta(c)
+            return
+        }
+        val porQue = listOfNotNull(c.motivo?.let { "Sin referencia: ${it.trimEnd('.')}." }, rechazo.message).joinToString(" ")
+        val delServidor = conflictoDeApi(rechazo) as? ConflictoDeCobro.PorDevolver
+        val devolucion = if (delServidor != null) {
+            devolucionDeConflicto(delServidor, c.forma, c.tarjeta, isoDeMomento(System.currentTimeMillis())).copy(
+                referencia = c.referencia, clientSaleId = c.clientSaleId, terminalId = c.terminalId,
+                sessionId = c.sessionId, motivo = porQue, cajeroId = c.cajeroId.ifBlank { userId },
+            )
+        } else {
+            devolucionDe(c, porQue)
+        }
+        pasarADevoluciones(c, devolucion)
+        if (TurnoDeCaja.esSinTurnoActivo(rechazo.code, rechazo.message)) perderTurno(TurnoDeCaja.SIN_TURNO_TARJETA)
+    }
+
+    /** El servidor dice que esa venta ya se devolvió: ni se registra ni se devuelve otra vez. */
+    private fun yaEstabaDevuelta(c: CobroEnTerminal) = cerrarSinDevolver(c, CobroConTerminal.YA_DEVUELTA)
+
+    /** El cobro se resolvió sin nada que devolver: se quita y se dice por qué. */
+    private fun cerrarSinDevolver(c: CobroEnTerminal, aviso: String) {
+        cobros.quitar(c.clientSaleId)
+        refrescarCobros()
+        if (intento?.second == c.clientSaleId) enviadaSinConfirmar = null
+        avisarDeAnotado(aviso)
+        if (anotadoAhora?.clientSaleId == c.clientSaleId) anotadoAhora = null
+        errorRegistro = null
+        if (c.paso != PasoDeCobro.ANOTADA) {
+            intento = null
+            despejarVentaTrasConflicto()
+        }
+    }
+
+    /** Cada registro dice sus boletos: un aviso nuevo se suma, no borra el anterior. */
+    private fun avisarDeAnotado(texto: String) {
+        if (!sesionPropia()) return
+        avisoDeAnotado = listOfNotNull(avisoDeAnotado, texto).distinct().joinToString("\n")
+    }
+
+    private fun devolucionDe(c: CobroEnTerminal, motivo: String?): DevolucionPendiente = cobradoSinBoleto(
+        InstantaneaDeVenta(c.forma, c.total, c.tarjeta, c.efectivo.takeIf { c.forma == MetodoPago.MIXTO }),
+        c.moneda, c.referencia.orEmpty(), c.clientSaleId, c.terminalId, c.sessionId, isoDeMomento(System.currentTimeMillis()),
+    ).copy(motivo = motivo, cajeroId = c.cajeroId.ifBlank { userId })
+
+    /** Primero la devolución (en disco) y después se quita el cobro: nunca se queda sin ninguno de los dos. */
+    private fun pasarADevoluciones(c: CobroEnTerminal, devolucion: DevolucionPendiente) {
+        val anotada = c.paso == PasoDeCobro.ANOTADA
+        val caso = devolucion.copy(funcion = c.resumen.funcion.ifBlank { null }, lugares = c.resumen.lugares.ifBlank { null })
+        if (!devoluciones.agregarConfirmado(caso)) {
+            errorRegistro = CobroConTerminal.NO_SE_GUARDO_LA_DEVOLUCION
+            return
+        }
+        cobros.quitar(c.clientSaleId)
+        if (!anotada) errorRegistro = null
+        refrescarDevoluciones()
+        refrescarCobros()
+        if (intento?.second == c.clientSaleId) enviadaSinConfirmar = null
+        Retroalimentacion.fallo(contexto)
+        if (anotada) {
+            avisarDeAnotado(CobroConTerminal.ANOTADA_POR_DEVOLVER)
+            if (anotadoAhora?.clientSaleId == c.clientSaleId) anotadoAhora = null
+        } else {
+            intento = null
+            despejarVentaTrasConflicto()
+        }
+    }
+
+    /** Cierra la hoja sin devolver los lugares: van en la venta que se registra (o se registró). */
+    private fun cerrarSinSoltar() {
+        hojaCobro = false
+        errorCobro = null
+        errorVerificacion = null
+        avisoDeTotal = null
+        avisoDeCobro = null
+        verificarJob?.cancel()
+        mantenerJob?.cancel()
+        claveVerificada = null
+        momentoVerificadoMs = 0L
+        verificando = false
+        serieDeHoja++
+        apartarJob?.cancel()
+        apartado = EstadoApartado.Ninguno
+        lugar.cerrar()
+    }
+
+    /** «Anotar para el gerente y seguir»: solo sin red o si el registro falló después de «Ya cobré». */
+    val sePuedeAnotar: Boolean
+        get() = cobroAbierto?.paso == PasoDeCobro.COBRADA && !registrando && (sinConexion || errorRegistro != null)
+
+    /** Con referencia o motivo. La caja queda libre y la venta se registra sola. Devuelve por qué no se pudo; null = anotada. */
+    fun anotarParaElGerente(referencia: String, motivo: String): String? {
+        val c = cobroAbierto ?: return null
+        if (!sePuedeAnotar) return null
+        val ref = referencia.trim().ifEmpty { c.referencia.orEmpty() }
+        val porque = motivo.trim()
+        if (ref.isEmpty() && porque.isEmpty()) return CobroConTerminal.FALTA_DATO
+        val nueva = c.copy(paso = PasoDeCobro.ANOTADA, referencia = ref.ifEmpty { null }, motivo = porque.ifEmpty { null })
+        // Con un dato nuevo se vuelve a anotar: el servidor completa lo que tenía vacío.
+        val anotada = if (nueva.referencia != c.referencia || nueva.motivo != c.motivo) nueva.copy(enServidor = false) else nueva
+        if (!cobros.guardar(anotada)) return CobroConTerminal.NO_SE_PUDO_ANOTAR
+        refrescarCobros()
+        errorRegistro = null
+        cobroRecuperado = false
+        intento = null
+        cerrarSinSoltar()
+        nuevaVenta()
+        anotadoAhora = anotada
+        registrarAnotados(REINTENTO_ANOTADAS_MS)
+        return null
+    }
+
+    fun siguienteVentaTrasAnotar() {
+        anotadoAhora = null
+    }
+
+    fun descartarAvisoDeAnotado() {
+        avisoDeAnotado = null
+    }
+
+    private fun esDeEsteCajero(c: CobroEnTerminal) = c.cajeroId.isBlank() || c.cajeroId == userId
+
+    /** Envía las anotadas con su misma clave; si algo pasajero lo impide, lo vuelve a intentar cada 30 s. */
+    fun registrarAnotados(esperaMs: Long = 0L) {
+        if (enviandoAnotada) return
+        anotadosJob?.cancel()
+        if (!hayPorVigilar()) return
+        anotadosJob = viewModelScope.launch {
+            delay(esperaMs)
+            while (true) {
+                revisarPendientes()
+                if (!hayPorVigilar()) break
+                delay(REINTENTO_ANOTADAS_MS)
+            }
+        }
+    }
+
+    /** Lo que se puede avisar solo: propio y sin PIN (efectivo o de otro turno lo cierra el gerente; va en el corte). */
+    /**
+     * Lo anotado sin conexión se sube sin PIN, solo por quien cobró y en su caja: si no es de tarjeta propia, el API lo deja
+     * por registrar. Lo que ya contestó que pide PIN espera al gerente.
+     */
+    private fun avisaSinPin(d: DevolucionPendiente) = d.porAvisar && !d.rechazada && d.id !in sinRuta && d.id !in pinExigido &&
+        (d.cajeroId == null || d.cajeroId == userId) && (d.terminalId.isNullOrBlank() || d.terminalId == terminal?.id)
+
+    private fun hayPorVigilar() = sesionPropia() &&
+        (cobros.anotados().any(::esDeEsteCajero) || devoluciones.leer().any(::avisaSinPin))
+
+    /** Una vuelta: le avisa al servidor lo ya devuelto y envía las anotadas. */
+    private suspend fun revisarPendientes() {
+        if (cerrando || sinConexion || !sesionPropia()) return
+        enviandoAnotada = true
+        try {
+            avisarDevoluciones()
+            for (c in cobros.anotados().filter(::esDeEsteCajero)) {
+                // Ya está en devoluciones (o ya se devolvió): no se vuelve a intentar.
+                if (devoluciones.leer().any { it.id == c.clientSaleId || it.clientSaleId == c.clientSaleId }) {
+                    cobros.quitar(c.clientSaleId)
+                    refrescarCobros()
+                    continue
+                }
+                enviarRegistro(c)
+            }
+        } finally {
+            enviandoAnotada = false
+        }
+    }
+
+    /** Cobrados con la terminal que todavía no tienen boletos. */
+    private fun cobradosSinRegistrar(): List<CobroEnTerminal> =
+        listOfNotNull(cobroAbierto?.takeIf { it.paso == PasoDeCobro.COBRADA }) + cobrosAnotados
+
+    /** Los que este corte todavía no recibe: ni reportados antes ni ya registrados en el servidor. */
+    private fun cobrosPorReportar(): List<CobroEnTerminal> {
+        val registradas = ventasDelServidor.filter { it.estado == EstadoDeVenta.REGISTRADA }.map { it.clientSaleId }.toSet()
+        // Lo de otro cajero en otro turno no lo reporta este corte: lo suyo sigue pidiéndole su PIN.
+        return cobradosSinRegistrar().filter {
+            !it.reportada && it.clientSaleId !in registradas && (it.sessionId == turno?.sessionId || esDeEsteCajero(it))
+        }
+    }
+
+    /** Las que el servidor tiene sin registrar y este teléfono no guarda. */
+    val sinRegistrarSoloEnServidor: List<VentaDeCaja>
+        get() {
+            val locales = (cobradosSinRegistrar().map { it.clientSaleId } + devolucionesDelCorte.mapNotNull { it.clientSaleId } +
+                listOfNotNull(cobroAbierto?.clientSaleId) + cola.todas().map { it.clientSaleId }).toSet()
+            return ventasDelServidor.filter { it.estado == EstadoDeVenta.SIN_REGISTRAR && it.clientSaleId !in locales }
+        }
+
+    /** Lo de otro cajero en otro turno no lo reporta este corte. */
+    private fun casosDeEsteCorte(): List<DevolucionPendiente> = casosPorReportar(devolucionesDelCorte).filter {
+        it.sessionId == turno?.sessionId || it.cajeroId.isNullOrBlank() || it.cajeroId == userId
+    }
+
+    /** Cuántos cobros quedarían anotados si se cierra ahora. */
+    val sinRegistrarAlCerrar: Int
+        get() = cobrosPorReportar().size + casosDeEsteCorte().size + sinRegistrarSoloEnServidor.size
+
+    /** El corte ya los recibió. Las ventas sin registrar se siguen enviando: lo que pase con ellas lo dice el servidor. */
+    private fun anotarEnElCorte(cobrados: List<CobroEnTerminal>, casos: List<DevolucionPendiente>) {
+        // Solo lo que sigue guardado: lo que se registró mientras cerraba no vuelve.
+        cobrados.forEach { c ->
+            cobros.guardado(c.clientSaleId)?.let { cobros.guardar(it.copy(paso = PasoDeCobro.ANOTADA, reportada = true)) }
+        }
+        devoluciones.marcarReportadas(casos.map { it.id })
+        refrescarDevoluciones()
+        refrescarCobros()
+        anotadoAhora = null
+        errorRegistro = null
+    }
+
+    /** Al abrir la app o el turno, y al volver la señal. */
+    private fun reanudarCobros() {
+        cobroAbierto?.takeIf { it.paso == PasoDeCobro.COBRADA }?.let(::registrar)
+        registrarAnotados()
+    }
+
+    // ───────────── La venta de caja en el servidor ─────────────
+
+    /** Las ventas de caja del turno: el estado del servidor manda sobre lo que guarda el teléfono. */
+    private suspend fun cargarVentasDelServidor(): Boolean {
+        val sesion = turno?.sessionId ?: return true
+        if (!sesionPropia()) return false
+        avisarDevoluciones()
+        val filas = try {
+            api.ventasDelTurno(sesion)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Un servidor anterior no tiene la lista: no hay nada que revisar.
+            return rutaInexistente(e)
+        }
+        ventasDelServidor = filas
+        filas.forEach { aplicar(it, sesion) }
+        return true
+    }
+
+    private fun aplicar(v: VentaDeCaja, sesion: String) {
+        val anotada = cobrosAnotados.firstOrNull { it.clientSaleId == v.clientSaleId }
+        if (v.estado == EstadoDeVenta.REGISTRADA || v.estado == EstadoDeVenta.DEVUELTA || v.sinCobro) quitarRevisada(v)
+        // Una venta puede tener más de un caso (lo que faltaba por devolver): lo que diga el servidor vale para todos.
+        val casos = devoluciones.leer().filter { it.clientSaleId == v.clientSaleId || it.id == v.clientSaleId }
+        val abiertos = casos.filter { it.devueltoIso == null }
+        when (v.estado) {
+            // La anotada se deja: su reenvío devuelve la misma orden y avisa que hay boletos por entregar. Ya hay boletos:
+            // nadie devuelve. El caso no se borra, queda dicho en el Corte.
+            EstadoDeVenta.REGISTRADA -> if (abiertos.isNotEmpty()) {
+                abiertos.forEach { devoluciones.registradaEnServidor(it.id, CobroConTerminal.REGISTRADA_NO_DEVUELVAS) }
+                refrescarDevoluciones()
+            }
+            EstadoDeVenta.DEVUELTA -> {
+                if (anotada != null) {
+                    cobros.quitar(v.clientSaleId)
+                    refrescarCobros()
+                }
+                val ahora = isoDeMomento(System.currentTimeMillis())
+                abiertos.forEach { devoluciones.marcarDevuelto(it.id, v.devolucionReferencia, ahora) }
+                // El servidor ya la tiene devuelta: no queda nada que avisarle ni que registrar.
+                casos.filter { it.porAvisar }.forEach { devoluciones.porAvisar(it.id, false) }
+                devoluciones.registradaPorGerente(v.clientSaleId)
+                if (casos.isNotEmpty()) refrescarDevoluciones()
+            }
+            EstadoDeVenta.POR_DEVOLVER, EstadoDeVenta.ANULADA -> {
+                // Las que siguen en «Por revisar» se resuelven allí: no se piden devolver dos veces.
+                if (cola.todas().any { it.clientSaleId == v.clientSaleId }) return
+                if (v.sinCobro) {
+                    if (anotada != null) {
+                        cobros.quitar(v.clientSaleId)
+                        refrescarCobros()
+                    }
+                    if (abiertos.isNotEmpty()) {
+                        abiertos.forEach { devoluciones.registradaEnServidor(it.id, CobroConTerminal.SIN_COBRO) }
+                        refrescarDevoluciones()
+                    }
+                    return
+                }
+                // Ya no queda nada por entregar (lo devuelto está registrado o por registrar): no se vuelve a pedir.
+                if (v.porDevolver != null && v.porDevolver <= 0.004) {
+                    if (anotada != null) {
+                        cobros.quitar(v.clientSaleId)
+                        refrescarCobros()
+                    }
+                    val ahora = isoDeMomento(System.currentTimeMillis())
+                    abiertos.forEach { devoluciones.marcarDevuelto(it.id, v.devolucionReferencia, ahora) }
+                    if (v.porRegistrar > 0.004) {
+                        casos.firstOrNull { it.porAvisar || it.porRegistrar != null || it in abiertos }
+                            ?.let { devoluciones.porRegistrarEnServidor(it.id, v.porRegistrar) }
+                    } else {
+                        devoluciones.registradaPorGerente(v.clientSaleId)
+                    }
+                    if (casos.isNotEmpty()) refrescarDevoluciones()
+                    return
+                }
+                // Entró dinero en una venta marcada «no devuelvas»: se vuelve a ofrecer.
+                val cerradas = abiertos.filter {
+                    it.motivo == CobroConTerminal.SIN_COBRO || it.motivo == CobroConTerminal.REGISTRADA_NO_DEVUELVAS ||
+                        it.motivo == CobroConTerminal.DEVUELTA_PERO_REGISTRADA
+                }
+                if (cerradas.isNotEmpty() && (v.porDevolver ?: 0.0) > 0.004) {
+                    cerradas.forEach { devoluciones.reabrir(it.id, v.motivo) }
+                    refrescarDevoluciones()
+                }
+                // La que está a la vista se resuelve al reintentar.
+                if (casos.isEmpty() && cobroAbierto?.clientSaleId == v.clientSaleId) return
+                if (casos.isEmpty()) {
+                    // Sin quedar escrita, el cobro guardado no se quita.
+                    if (!devoluciones.agregarConfirmado(casoDelServidor(v, sesion, anotada))) {
+                        avisarDeAnotado(CobroConTerminal.NO_SE_GUARDO_LA_DEVOLUCION)
+                        return
+                    }
+                    refrescarDevoluciones()
+                }
+                if (anotada != null) {
+                    cobros.quitar(v.clientSaleId)
+                    refrescarCobros()
+                }
+                tomarCifraDelServidor(v)
+                tomarRepartoDelServidor(v)
+            }
+            EstadoDeVenta.SIN_REGISTRAR -> Unit
+        }
+    }
+
+    /** El API ya sabe qué pasó con una venta «por revisar»: se quita de la lista y se dice que no se devuelva. */
+    private fun quitarRevisada(v: VentaDeCaja) {
+        if (cola.porRevisar().none { it.clientSaleId == v.clientSaleId }) return
+        cola.quitar(v.clientSaleId)
+        if (errorPorRevisar?.first == v.clientSaleId) errorPorRevisar = null
+        refrescarCola()
+        avisarDeAnotado(
+            when {
+                v.sinCobro -> CobroConTerminal.SIN_COBRO
+                v.estado == EstadoDeVenta.REGISTRADA -> CobroConTerminal.REVISADA_REGISTRADA
+                else -> CobroConTerminal.REVISADA_DEVUELTA
+            },
+        )
+    }
+
+    /** Al abrir «Por revisar»: se pregunta por cada una, por si el gerente ya la resolvió. */
+    fun revisarPorRevisar() {
+        val caja = terminal?.id ?: return
+        if (sinConexion || !sesionPropia()) return
+        viewModelScope.launch {
+            for (venta in cola.porRevisar().take(10)) {
+                val v = try {
+                    api.ventaDeCaja(venta.clientSaleId, caja)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    null
+                } ?: continue
+                if (v.estado == EstadoDeVenta.REGISTRADA || v.estado == EstadoDeVenta.DEVUELTA || v.sinCobro) quitarRevisada(v)
+            }
+        }
+    }
+
+    /** Las dos partes que faltan, como las dice el API: la app no las calcula. */
+    private fun tomarRepartoDelServidor(v: VentaDeCaja) {
+        if (v.repartoConocido != true) return
+        val falta = v.porDevolver?.takeIf { it > 0.004 } ?: return
+        val efectivo = v.porDevolverEfectivo ?: return
+        val tarjeta = v.porDevolverTarjeta ?: return
+        val caso = devoluciones.leer()
+            .firstOrNull { it.clientSaleId == v.clientSaleId && it.devueltoIso == null && !it.enviada } ?: return
+        devoluciones.actualizarReparto(caso.id, falta, efectivo, tarjeta)
+        refrescarDevoluciones()
+    }
+
+    /** Ya devuelto y sin registrar según el API, que no está entre los casos de este teléfono. */
+    val porRegistrarSoloEnServidor: List<VentaDeCaja>
+        get() {
+            val locales = devolucionesDelCorte.filter { it.porRegistrar != null || it.porAvisar }.mapNotNull { it.clientSaleId }.toSet()
+            return ventasDelServidor.filter { it.porRegistrar > 0.004 && it.clientSaleId !in locales }
+        }
+
+    /** «Registrar devolución» de lo que el API ya tiene sin registrar: motivo y PIN de gerente. */
+    fun registrarEnCaja(clientSaleId: String, motivo: String, pin: String) {
+        if (devolviendo) return
+        errorDevolver = null
+        val porque = motivo.trim()
+        val clave = pin.trim()
+        if (porque.isEmpty() || clave.isEmpty()) {
+            errorDevolver = CobroConTerminal.ESCRIBE_MOTIVO_Y_PIN
+            return
+        }
+        val caja = terminal?.id ?: return
+        devolviendo = true
+        viewModelScope.launch {
+            try {
+                val v = api.registrarDevolucion(clientSaleId, caja, porque, clave)
+                devoluciones.registradaPorGerente(clientSaleId)
+                ventasDelServidor = ventasDelServidor.map {
+                    if (it.clientSaleId == clientSaleId) v ?: it.copy(porRegistrar = 0.0) else it
+                }
+                refrescarDevoluciones()
+                cargarResumen()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                errorDevolver = when {
+                    rutaInexistente(e) -> CobroConTerminal.NO_SE_PUEDE_ANOTAR
+                    CobroConTerminal.esPasajero(e) -> CobroConTerminal.SIN_SENAL_PARA_REGISTRAR
+                    else -> (e as? ApiException)?.message ?: CobroConTerminal.NO_SE_PUEDE_ANOTAR
+                }
+            } finally {
+                devolviendo = false
+            }
+        }
+    }
+
+    /** El servidor dice que falta devolver de una venta que aquí ya se marcó devuelta: lo resuelve el gerente. */
+    val faltaSegunServidor: List<VentaDeCaja>
+        get() {
+            val casos = devolucionesDelCorte.groupBy { it.clientSaleId }
+            return ventasDelServidor.filter { v ->
+                (v.estado == EstadoDeVenta.POR_DEVOLVER || v.estado == EstadoDeVenta.ANULADA) && !v.sinCobro &&
+                    (v.porDevolver ?: 0.0) > 0.004 &&
+                    casos[v.clientSaleId]?.let { suyos -> suyos.all { it.devueltoIso != null && !it.porAvisar } } == true
+            }
+        }
+
+    /** Al enseñar una devolución se lee la venta en el servidor: lo ya devuelto (panel, gerente) no se vuelve a pedir. */
+    fun revisarDevolucion(id: String) {
+        val venta = devoluciones.leer().firstOrNull { it.id == id && it.devueltoIso == null }?.clientSaleId ?: return
+        val caja = terminal?.id ?: return
+        val sesion = turno?.sessionId ?: return
+        if (sinConexion || !sesionPropia()) return
+        viewModelScope.launch {
+            val v = try {
+                api.ventaDeCaja(venta, caja)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                null
+            } ?: return@launch
+            // Mientras se manda una devolución desde aquí, lo leído puede ser de antes.
+            if (devolviendo || devoluciones.leer().none { it.id == id && it.devueltoIso == null }) return@launch
+            aplicar(v, sesion)
+            if (v.estado == EstadoDeVenta.DEVUELTA) avisarDeAnotado(CobroConTerminal.YA_ESTABA_DEVUELTA)
+        }
+    }
+
+    /** «Devuelve $porDevolver»: una devolución que todavía no se manda toma la cifra del servidor. */
+    private fun tomarCifraDelServidor(v: VentaDeCaja) {
+        val debido = v.porDevolver?.takeIf { it > 0.004 } ?: return
+        val caso = devoluciones.leer()
+            .firstOrNull { it.clientSaleId == v.clientSaleId && it.devueltoIso == null && !it.enviada } ?: return
+        if (!caso.montoPorConfirmar && kotlin.math.abs(caso.monto - debido) < 0.005) return
+        devoluciones.actualizarCifra(caso.id, debido)
+        refrescarDevoluciones()
+    }
+
+    /** Lo que el servidor dice que hay que devolver, con lo que este teléfono sepa de la venta. */
+    private fun casoDelServidor(v: VentaDeCaja, sesion: String, cobro: CobroEnTerminal?): DevolucionPendiente {
+        val forma = cobro?.forma ?: when (v.forma) {
+            "CASH" -> MetodoPago.EFECTIVO
+            "MIXED" -> MetodoPago.MIXTO
+            else -> MetodoPago.TARJETA
+        }
+        val debido = v.porDevolver?.takeIf { it > 0.004 }
+        val sinCifra = debido == null && cobro == null && (v.porConfirmar || v.monto == null)
+        val monto = debido ?: cobro?.total ?: v.monto?.takeUnless { sinCifra } ?: 0.0
+        val tarjeta = minOf(monto, cobro?.tarjeta ?: if (forma == MetodoPago.EFECTIVO) 0.0 else monto)
+        return cobradoSinBoleto(
+            InstantaneaDeVenta(
+                forma, monto, tarjeta,
+                cobro?.takeIf { forma == MetodoPago.MIXTO && monto > it.total - 0.005 }?.efectivo,
+            ),
+            v.moneda, cobro?.referencia ?: v.referencia.orEmpty(), v.clientSaleId,
+            v.terminalId ?: terminal?.id.orEmpty(), v.sessionId ?: sesion, isoDeMomento(System.currentTimeMillis()),
+        ).copy(
+            // En efectivo no hay nada que anular en la terminal.
+            origen = if (forma == MetodoPago.EFECTIVO) OrigenDeDevolucion.SERVIDOR else OrigenDeDevolucion.COBRADO_SIN_BOLETO,
+            motivo = v.motivo,
+            mixtoSinReparto = cobro == null && forma == MetodoPago.MIXTO,
+            montoPorConfirmar = sinCifra,
+            // La cifra de la venta: con ella cuadra el reparto que escriba el gerente.
+            montoDeLaVenta = v.monto,
+            cajeroId = cobro?.cajeroId?.ifBlank { null } ?: v.cajeroId,
+            paraGerente = true,
+            funcion = cobro?.resumen?.funcion?.ifBlank { null },
+            lugares = cobro?.resumen?.lugares?.ifBlank { null },
+        )
+    }
+
+    /** ¿El servidor tiene que enterarse de esta devolución? */
+    fun devolucionPideServidor(d: DevolucionPendiente): Boolean {
+        val id = d.clientSaleId ?: return false
+        if (devueltaEnTerminal(d) || d.origen == OrigenDeDevolucion.SERVIDOR) return true
+        return ventasDelServidor.any {
+            it.clientSaleId == id && it.estado != EstadoDeVenta.REGISTRADA && it.estado != EstadoDeVenta.DEVUELTA
+        }
+    }
+
+    /** Con señal, «Registrar devolución» pide motivo y PIN de gerente. Sin señal se registra después. */
+    fun pidePinAlDevolver(d: DevolucionPendiente, referencia: String, delCajon: Boolean? = d.delCajon): Boolean =
+        devolucionPideServidor(d) && !sinConexion && !esDeUnToque(d)
+
+    /**
+     * Devolver de un toque el efectivo de una venta rechazada: la cobró este cajero en esta caja y turno, toda en efectivo
+     * y completa. Que no haya orden ni boletos lo comprueba el API; si algo falta pide el PIN.
+     */
+    fun esDeUnToque(d: DevolucionPendiente): Boolean =
+        devolucionPideServidor(d) && d.id !in pinExigido && !d.id.startsWith("resto-") && !d.montoPorConfirmar &&
+            !d.seReparteAMano && d.efectivo > 0.004 && d.tarjeta <= 0.004 && d.cajeroId == userId &&
+            !d.terminalId.isNullOrBlank() && d.terminalId == terminal?.id &&
+            d.sessionId != null && d.sessionId == turno?.sessionId
+
+    /** Sin señal y sin ser una tarjeta propia con referencia: queda hasta que la registre el gerente. */
+    fun avisoSinSenalAlDevolver(d: DevolucionPendiente, referencia: String, delCajon: Boolean?): String? =
+        CobroConTerminal.QUEDA_POR_REGISTRAR.takeIf { sinConexion && !quedaRegistradaSinPin(d, referencia, delCajon) }
+
+    /** ¿El API la registra sin PIN? Solo tarjeta con referencia, que no sale del cajón, de quien cobró en su caja y turno. */
+    private fun quedaRegistradaSinPin(d: DevolucionPendiente, referencia: String, delCajon: Boolean? = d.delCajon): Boolean =
+        !pidePinSegunElApi(d, referencia, delCajon)
+
+    private fun pidePinSegunElApi(d: DevolucionPendiente, referencia: String, delCajon: Boolean?): Boolean {
+        if (!devolucionPideServidor(d)) return false
+        // Lo que sale en efectivo del cajón siempre lo autoriza el gerente.
+        if (d.id in pinExigido || delCajon == true) return true
+        val fila = ventasDelServidor.firstOrNull { it.clientSaleId == d.clientSaleId }
+        if (fila != null && fila.forma != "CARD") return true
+        // Sin PIN solo devuelve quien cobró, en su caja y con ese turno.
+        val cajero = fila?.cajeroId ?: d.cajeroId
+        val caja = fila?.terminalId ?: d.terminalId
+        val suTurno = fila?.sessionId ?: d.sessionId
+        if ((cajero != null && cajero != userId) || (caja != null && caja != terminal?.id) ||
+            (suTurno != null && suTurno != turno?.sessionId)
+        ) {
+            return true
+        }
+        return CobroConTerminal.pidePinAlDevolver(d, referencia)
     }
 
     // ───────────── Cortesía y código de descuento (piden PIN de gerente) ─────────────
@@ -692,7 +1740,7 @@ class TaquillaViewModel(
             } else {
                 codigoPromo = limpio
                 cotizacion = cotizacionDe(q)
-                familiaCotizada = formaDeCotizacion(metodo)
+                familiaCotizada = familiaDeCotizacion(metodo)
                 hojaAutorizar = null
             }
         }
@@ -732,6 +1780,8 @@ class TaquillaViewModel(
         subtotal = redondear2(q.subtotal),
         cargos = redondear2(q.fees),
         impuestos = redondear2(q.taxes),
+        porForma = q.methodTotals,
+        ahorros = q.methodSavings,
     )
 
     /** Aviso en español si la elección de descuentos no vale (el servidor sigue mandando). */
@@ -743,6 +1793,9 @@ class TaquillaViewModel(
 
     fun cotizar() {
         cotizarJob?.cancel()
+        // Una cotización nueva no es la del ensayo: con la hoja abierta se vuelve a confirmar.
+        claveEnsayada = null
+        if (hojaCobro) claveVerificada = null
         val f = funcionId
         val z = zonaId
         if (f == null || z == null) {
@@ -762,7 +1815,7 @@ class TaquillaViewModel(
             try {
                 val q = api.cotizar(f, z, n, seleccion, codigoPromo, forma)
                 cotizacion = cotizacionDe(q)
-                familiaCotizada = formaDeCotizacion(forma)
+                familiaCotizada = familiaDeCotizacion(forma)
                 // Una venta normal (sin descuentos ni código) enseña cuánto cuesta un boleto de esta zona: sirve sin señal.
                 if (forma == MetodoPago.EFECTIVO && seleccion.isEmpty() && codigoPromo.isBlank() && cortesia == null) {
                     VentaSinSenal.porBoleto(q.total, n)?.let { porBoletoUltimo[z] = it }
@@ -830,20 +1883,23 @@ class TaquillaViewModel(
     }
 
     fun abrirCobro() {
-        if (totalVenta() == null || cobrando) return
+        if (totalVenta() == null || cobrando || cobroAbierto != null) return
         errorCobro = null
         errorVerificacion = null
         avisoDeTotal = null
+        avisoDeCobro = null
         // Cada vez que se abre la hoja se pide una cotización fresca: la de hace minutos ya no vale para la terminal.
         claveVerificada = null
+        serieDeHoja++
+        apartadosDeLaHoja = emptyList()
         hojaCobro = true
         huboActividadDeCobro()
         ventaCambio = false
+        // T8: se apartan los lugares mientras se cobra. Van primero: el total de la terminal sale de ellos.
+        apartarLugares()
         // Tarjeta y mixto: la cifra que se teclea en la terminal del banco se confirma con el servidor antes de enseñarla
         // y, con la hoja abierta, se vuelve a confirmar sola cada 45 s (una confirmación vieja no vale).
         mantenerTotalConfirmado()
-        // T8: se apartan los lugares mientras se cobra.
-        apartarLugares()
     }
 
     /**
@@ -857,7 +1913,12 @@ class TaquillaViewModel(
             while (hojaCobro) {
                 val ahora = System.currentTimeMillis()
                 relojMs = ahora
-                if (exigeTotalConfirmado(metodo, cortesia != null) && ahora >= proximoMs && !verificando && !cobrando && totalCambiado == null) {
+                val conTerminal = exigeTotalConfirmado(metodo, cortesia != null)
+                // Con lugares apartados el total sale del ensayo, también en efectivo. Y una cifra de otra forma de pago se
+                // vuelve a pedir aunque el cambio haya coincidido con una confirmación en curso.
+                val toca = conTerminal && apartado != EstadoApartado.Apartando || lugaresParaEnsayo().isNotEmpty() ||
+                    (cotizacion is Cotizacion.Lista && familiaCotizada != familiaDeCotizacion(metodo))
+                if (toca && ahora >= proximoMs && !verificando && !cobrando && totalCambiado == null && cobroAbierto == null) {
                     val sinConfirmar = claveVerificada == null || claveVerificada != claveActual()
                     if (sinConfirmar || tocaRenovarTotal(momentoVerificadoMs, ahora)) {
                         verificarTotal(renovar = !sinConfirmar)
@@ -870,7 +1931,7 @@ class TaquillaViewModel(
     }
 
     fun cerrarCobro() {
-        if (cobrando || totalCambiado != null) return
+        if (cobrando || totalCambiado != null || cobroAbierto != null) return
         hojaCobro = false
         errorCobro = null
         errorVerificacion = null
@@ -881,11 +1942,23 @@ class TaquillaViewModel(
         claveVerificada = null
         momentoVerificadoMs = 0L
         verificando = false
+        avisoDeCobro = null
+        serieDeHoja++
         // T8: los lugares apartados se devuelven al instante, no a los 5 minutos.
         liberarLugares()
     }
 
-    private fun claveActual(): String? = ventaActual()?.let { claveDeCotizacion(it) }
+    private fun claveActual(): String? =
+        ventaActual()?.let { claveDeCotizacion(it) + "|h=" + lugaresParaEnsayo().joinToString(",") }
+
+    /** Los apartados de ESTA venta ya confirmados por el servidor: con ellos el total sale del ensayo. */
+    private fun lugaresParaEnsayo(): List<String> {
+        val s = turno ?: return emptyList()
+        val v = ventaActual() ?: return emptyList()
+        if (v.cortesia || (cotizacion as? Cotizacion.Lista)?.estimado == true) return emptyList()
+        val clave = ApartadoDeVenta.clave(s.sessionId, v.eventId, v.offerId, v.cantidad, v.asientos)
+        return ApartadoDeVenta.holdIds(apartado.activo, ventaApartada, clave)
+    }
 
     /**
      * ¿La cifra de la hoja es la que el servidor cobrará para ESTA venta? Tarjeta y mixto exigen una cotización fresca,
@@ -899,7 +1972,7 @@ class TaquillaViewModel(
             return if (exigeTotalConfirmado(metodo, false)) {
                 claveVerificada != null && claveVerificada == claveActual() && confirmacionVigente(momentoVerificadoMs, relojMs)
             } else {
-                familiaCotizada == formaDeCotizacion(metodo)
+                familiaCotizada == familiaDeCotizacion(metodo)
             }
         }
 
@@ -908,39 +1981,81 @@ class TaquillaViewModel(
      * se enseñaba, la hoja se actualiza y el aviso dice la cifra que hay que cobrar. Sin señal o con error del servidor
      * queda `errorVerificacion` y el cobro no se puede registrar hasta confirmar (nada de cobrar «a ciegas»).
      */
-    fun verificarTotal(renovar: Boolean = false) {
+    fun verificarTotal(renovar: Boolean = false, forzar: Boolean = false) {
         val venta = ventaActual() ?: return
         val f = funcionId ?: return
         val z = zonaId ?: return
-        val clave = claveDeCotizacion(venta)
-        if (verificando || cobrando) return
+        if (verificando || cobrando || cobroAbierto != null || verificarJob?.isActive == true) return
+        val conTerminal = exigeTotalConfirmado(venta.metodo, venta.cortesia)
+        if (CobroConTerminal.sinRed(venta.metodo, venta.cortesia, sinConexion)) {
+            errorVerificacion = CobroConTerminal.SIN_CONEXION
+            return
+        }
+        // Con tarjeta o mixto la cifra sale de lugares YA apartados: mientras se piden, o si no se pudo, no se enseña.
+        if (conTerminal) {
+            when (apartado) {
+                EstadoApartado.Apartando, is EstadoApartado.Ocupado -> return
+                is EstadoApartado.SinApartar -> {
+                    apartarLugares()
+                    errorVerificacion = EnsayoDeCobro.NO_SE_PUDO
+                    return
+                }
+                else -> Unit
+            }
+        }
+        val clave = claveActual() ?: return
+        val lugares = lugaresParaEnsayo()
+        // Tarjeta y mixto: la cifra sale de los lugares de ESTA venta; sin ellos se piden y no se confirma nada.
+        if (conTerminal && lugares.isEmpty()) {
+            if ((cotizacion as? Cotizacion.Lista)?.estimado == true) cotizar() else apartarLugares()
+            return
+        }
         // «Reintentar» a mano: si la confirmación sigue vigente no hace falta otra; una renovación sí la pide.
-        if (!renovar && claveVerificada == clave && cotizacion is Cotizacion.Lista && confirmacionVigente(momentoVerificadoMs, System.currentTimeMillis())) return
+        if (!renovar && !forzar && claveVerificada == clave && cotizacion is Cotizacion.Lista && confirmacionVigente(momentoVerificadoMs, System.currentTimeMillis())) return
         val anterior = totalVenta()
-        val enTarjeta = venta.metodo == MetodoPago.TARJETA
         // Una renovación no tapa la cifra (sigue vigente 120 s): solo se pone «Confirmando…» si aún no había confirmación.
-        verificando = !renovar
+        // En efectivo nunca: si el ensayo tarda o falla se cobra lo que se ve, con `expectedTotal`.
+        verificando = !renovar && conTerminal
         if (!renovar) errorVerificacion = null
         verificarJob = viewModelScope.launch {
             try {
-                val q = api.cotizar(f, z, venta.cantidad, venta.tipos, venta.codigoPromo, venta.metodo)
-                // La venta cambió mientras se confirmaba: esa cifra ya no es la de esta venta.
-                if (claveActual() != clave) return@launch
+                var ensayo: EnsayoDelServidor? = null
+                val t = terminal
+                val s = turno
+                if (lugares.isNotEmpty() && t != null && s != null) {
+                    // Antes de enseñar la cifra de la terminal el servidor confirma (y alarga) el apartado.
+                    if (conTerminal && !confirmarApartadoParaCobrar(s.sessionId, lugares, renovar)) return@launch
+                    ensayo = api.ensayar(t.id, s.sessionId, userId, venta, lugares, anterior)
+                }
+                val ensayada = ensayo?.cuenta
+                // Con tarjeta o mixto no vale la cuenta del carrito: sin ensayo no hay terminal.
+                if (conTerminal && ensayada == null) {
+                    errorVerificacion = CobroConTerminal.SERVIDOR_SIN_ENSAYO
+                    return@launch
+                }
+                val q = ensayada ?: api.cotizar(f, z, venta.cantidad, venta.tipos, venta.codigoPromo, venta.metodo)
+                // La venta cambió (o ya se está cobrando) mientras se confirmaba: esa cifra ya no es la de esta venta.
+                if (claveActual() != clave || cobrando) return@launch
+                claveEnsayada = clave.takeIf { ensayada != null }
+                cashDueEnsayado = ensayo?.cashDue
+                partesCuadran = ensayo?.partsMatch ?: true
                 cotizarJob?.cancel()
                 val nueva = cotizacionDe(q)
                 cotizacion = nueva
-                familiaCotizada = formaDeCotizacion(venta.metodo)
+                familiaCotizada = familiaDeCotizacion(venta.metodo)
                 claveVerificada = clave
                 momentoVerificadoMs = System.currentTimeMillis()
                 relojMs = momentoVerificadoMs
                 errorVerificacion = null
                 if (anterior != null && Math.abs(anterior - nueva.total) > 0.009) {
-                    val efectivo = if (venta.metodo == MetodoPago.MIXTO) efectivoDeMixto(nueva.total, efectivoMixtoTexto) else 0.0
-                    val enTerminal = if (enTarjeta) nueva.total else redondear2(maxOf(0.0, nueva.total - efectivo))
-                    avisoDeTotal = if (venta.metodo == MetodoPago.EFECTIVO) {
-                        "El servidor confirmó otro total: ${dinero(nueva.total)} y no ${dinero(anterior)}."
+                    if (venta.metodo == MetodoPago.EFECTIVO) {
+                        avisoDeTotal = "El total cambió: ${dinero(nueva.total)} y no ${dinero(anterior)}."
                     } else {
-                        TotalConfirmado.avisoDeCambio(anterior, nueva.total, enTerminal, esParteDeTarjeta = venta.metodo == MetodoPago.MIXTO)
+                        val tarjeta = CobroConTerminal.parteDeTarjeta(
+                            venta.metodo, nueva.total, cashDueEnsayado, efectivoDeMixto(nueva.total, efectivoMixtoTexto),
+                        )
+                        avisoDeCobro = TotalConfirmado.tituloDeCambio(nueva.total) to
+                            TotalConfirmado.detalleDeCambio(anterior, tarjeta?.takeIf { venta.metodo == MetodoPago.MIXTO })
                     }
                 }
             } catch (e: CancellationException) {
@@ -949,12 +2064,45 @@ class TaquillaViewModel(
                 // Una renovación que falla no borra la cifra: sigue vigente hasta que se cumplan sus 120 s.
                 val err = avisoDe(e, TotalConfirmado.NO_SE_PUDO)
                 if (!renovar || !confirmacionVigente(momentoVerificadoMs, System.currentTimeMillis())) {
-                    errorVerificacion = if (err.sinSenal) "Sin señal. ${TotalConfirmado.NO_SE_PUDO}" else err.mensaje.ifBlank { TotalConfirmado.NO_SE_PUDO }
+                    errorVerificacion = when {
+                        lugares.isEmpty() ->
+                            if (err.sinSenal) "Sin señal. ${TotalConfirmado.NO_SE_PUDO}" else err.mensaje.ifBlank { TotalConfirmado.NO_SE_PUDO }
+                        // En efectivo se sigue con `expectedTotal`: el servidor no cobra de más.
+                        !conTerminal -> null
+                        else -> EnsayoDeCobro.mensaje(e)
+                    }
                 }
             } finally {
                 verificando = false
             }
         }
+    }
+
+    /**
+     * Renueva «para cobrar». False = no se abre la terminal (ya se dijo por qué). Con un API anterior (404) se sigue como antes.
+     */
+    private suspend fun confirmarApartadoParaCobrar(sessionId: String, holdIds: List<String>, renovando: Boolean): Boolean {
+        val vivo = try {
+            withContext(NonCancellable) { filaDeApartado.enFila { api.renovarApartado(sessionId, holdIds, paraCobrar = true) } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            val motivo = EnsayoDeCobro.motivoSinApartado(e) ?: return true
+            avisoDe(e, motivo)
+            val codigo = (e as? ApiException)?.errorCode
+            // Un tropiezo de red al renovar no borra una cifra que sigue vigente.
+            if (renovando && codigo == null && confirmacionVigente(momentoVerificadoMs, System.currentTimeMillis())) return false
+            claveVerificada = null
+            errorVerificacion = motivo
+            // Venció o ya no es de esta caja: se piden de nuevo (con un cobro de terminal abierto, nunca).
+            if (cobroAbierto == null && (codigo == "HOLD_EXPIRED" || codigo == "HOLD_NOT_YOURS")) {
+                olvidarApartado()
+                apartarLugares()
+            }
+            return false
+        }
+        apartado.activo?.takeIf { it.holdIds == holdIds }?.let { apartado = EstadoApartado.Listo(vivo.copy(venta = it.venta)) }
+        return true
     }
 
     /**
@@ -964,17 +2112,12 @@ class TaquillaViewModel(
      */
     fun confirmarCobro(recibidoTexto: String, totalVisto: Double? = null) {
         // Con el modal «El total cambió» abierto o una devolución sin hacer no se cobra: primero se resuelve eso.
-        if (cobrando || totalCambiado != null || devolucionesPendientes.isNotEmpty()) return
+        if (cobrando || totalCambiado != null || cobroAbierto != null || devolucionesPendientes.isNotEmpty()) return
         val venta = ventaActual() ?: return
+        // Tarjeta y mixto se cobran en dos pasos («Confirmar total» y «Ya cobré»), nunca desde aquí.
+        if (exigeTotalConfirmado(venta.metodo, venta.cortesia)) return
         val total = totalVenta() ?: return
         if (terminal == null || turno == null) return
-        // La cifra que la persona tenía en pantalla al tocar: si una renovación la cambió justo antes del envío, no se
-        // registra nada (con tarjeta ya se tecleó en la terminal del banco y eso no se deshace).
-        if (totalVisto != null && exigeTotalConfirmado(venta.metodo, venta.cortesia) && Math.abs(totalVisto - total) > 0.009) {
-            errorCobro = TotalConfirmado.cambioMientrasConfirmaba(totalVisto, total)
-            return
-        }
-        // Con tarjeta o mixto no se registra una cifra que el servidor no haya confirmado para ESTA venta.
         if (!totalConfirmado) {
             errorCobro = if (verificando) TotalConfirmado.ESPERA else TotalConfirmado.FALTA_CONFIRMAR
             return
@@ -1041,7 +2184,10 @@ class TaquillaViewModel(
             AlCobrar.COBRAR -> Unit
         }
         // `expectedTotal` = lo que el cajero VIO: si el total real es mayor, el servidor no cobra y contesta 409 (ver `enviarCobro`).
-        enviarCobro(venta, total, cambio, clientSaleId, firma, referenciaTarjeta.trim(), esperado = totalVisto ?: total)
+        // Lo que salió del ensayo se exige tal cual (`totalEnsayado`); lo demás, como siempre.
+        val ensayado = total.takeIf { claveEnsayada != null && claveEnsayada == claveActual() }
+        val esperado = totalVisto ?: total
+        enviarCobro(venta, total, cambio, clientSaleId, firma, referenciaTarjeta.trim(), esperado, ensayado)
     }
 
     /**
@@ -1057,6 +2203,7 @@ class TaquillaViewModel(
         firma: String,
         referencia: String,
         esperado: Double,
+        totalEnsayado: Double? = null,
     ) {
         val t = terminal ?: return
         val s = turno ?: return
@@ -1078,10 +2225,10 @@ class TaquillaViewModel(
                     total = total,
                     holdIds = holdIds,
                     expectedTotal = esperado,
+                    totalEnsayado = totalEnsayado,
                 )
                 totalCambiado = null
                 intento = null
-                firmaCobradaEnTerminal = null
                 // Los lugares apartados los consumió la orden: no hay nada que liberar. Si no iban con ella, se devuelven.
                 if (holdIds.isEmpty()) {
                     liberarLugares()
@@ -1133,7 +2280,19 @@ class TaquillaViewModel(
                 val conflicto = (e as? ApiException)?.let { conflictoDeApi(it) }
                 enviadaSinConfirmar = null
                 if (conflicto != null) {
-                    atenderConflictoDeCobro(conflicto, venta, esperado, cambio, clientSaleId, firma, referencia)
+                    atenderConflictoDeCobro(conflicto, venta, esperado, cambio, clientSaleId, firma, referencia, totalEnsayado != null)
+                    Retroalimentacion.fallo(contexto)
+                    return@launch
+                }
+                // La venta ya no se registra (la cerró el supervisor, quedó por devolver o ya se devolvió): no se repite.
+                val cerrada = CobroConTerminal.codigoFinal(e)
+                if (venta.metodo == MetodoPago.EFECTIVO && !venta.cortesia &&
+                    (cerrada == CobroConTerminal.CODIGO_ANULADA || cerrada == CobroConTerminal.CODIGO_POR_DEVOLVER ||
+                        cerrada == CobroConTerminal.CODIGO_DEVUELTA)
+                ) {
+                    val aDevolver = runCatching { JSONObject((e as? ApiException)?.body.orEmpty()) }.getOrNull()
+                        ?.numeroDeCobro("refundAmount")
+                    atenderVentaCerrada(cerrada, aDevolver, cambio, clientSaleId, firma)
                     Retroalimentacion.fallo(contexto)
                     return@launch
                 }
@@ -1150,9 +2309,7 @@ class TaquillaViewModel(
                     err.sinSenal -> "Sin señal. No sabemos si llegó el cobro: toca «Cobrar» otra vez, no se cobra doble."
                     // Sin turno activo (400/403 con su texto en español): la orden no existe; se abre turno y se registra.
                     api != null && TurnoDeCaja.esSinTurnoActivo(api.code, api.message) -> {
-                        val yaCobroLaTerminal = venta.metodo != MetodoPago.EFECTIVO && !venta.cortesia
-                        if (yaCobroLaTerminal) firmaCobradaEnTerminal = firma
-                        perderTurno(if (yaCobroLaTerminal) TurnoDeCaja.SIN_TURNO_TARJETA else TurnoDeCaja.SIN_TURNO)
+                        perderTurno(TurnoDeCaja.SIN_TURNO)
                         null
                     }
                     // Lugar exacto: otro aparato ganó uno de los asientos. No hay orden; se vuelve a elegir (el siguiente intento es otra venta).
@@ -1201,6 +2358,52 @@ class TaquillaViewModel(
         }
     }
 
+    /** Cobro en efectivo de una venta que el API ya cerró: si hay dinero que devolver queda escrito antes de soltarla. */
+    private suspend fun atenderVentaCerrada(
+        codigo: String, aDevolver: Double?, cambio: CambioEfectivo?, clientSaleId: String, firma: String,
+    ) {
+        val caja = terminal?.id.orEmpty()
+        val sesion = turno?.sessionId.orEmpty()
+        val fila = if (codigo == CobroConTerminal.CODIGO_DEVUELTA) {
+            null
+        } else {
+            try {
+                api.ventaDeCaja(clientSaleId, caja)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                null
+            }
+        }
+        val dicho = when {
+            fila?.sinCobro == true -> CobroConTerminal.SIN_COBRO
+            codigo == CobroConTerminal.CODIGO_DEVUELTA || fila?.estado == EstadoDeVenta.DEVUELTA ||
+                fila?.porDevolver?.let { it <= 0.004 } == true -> CobroConTerminal.YA_DEVUELTA
+            else -> null
+        }
+        if (dicho == null) {
+            // La cifra es la del API (la fila o el 409). Sin ella el monto queda por confirmar: sin toque, con PIN.
+            val cifra = aDevolver?.takeIf { it > 0.004 }
+            val deLaFila = fila?.let { casoDelServidor(it, sesion, null) }
+            val caso = deLaFila?.let { if (cifra != null && fila?.porDevolver == null && fila?.porConfirmar != true) it.conCifra(cifra) else it }
+                ?: cobradoSinBoleto(
+                    InstantaneaDeVenta(MetodoPago.EFECTIVO, cifra ?: 0.0, efectivoRecibido = cambio?.recibido),
+                    "MXN", "", clientSaleId, caja, sesion, isoDeMomento(System.currentTimeMillis()),
+                ).copy(origen = OrigenDeDevolucion.SERVIDOR, montoPorConfirmar = cifra == null)
+            // La devuelve quien cobró, con el cliente enfrente.
+            val guardada = devoluciones.agregarConfirmado(caso.copy(paraGerente = false, cajeroId = caso.cajeroId ?: userId))
+            if (!guardada) {
+                enviadaSinConfirmar = firma
+                errorCobro = CobroConTerminal.NO_SE_GUARDO_LA_DEVOLUCION
+                return
+            }
+            refrescarDevoluciones()
+        }
+        intento = null
+        despejarVentaTrasConflicto()
+        dicho?.let(::avisarDeAnotado)
+    }
+
     // ───────────── Los tres 409 del cobro ─────────────
 
     private fun instantaneaDe(venta: PosVenta, esperado: Double, cambio: CambioEfectivo?): InstantaneaDeVenta {
@@ -1221,32 +2424,42 @@ class TaquillaViewModel(
         clientSaleId: String,
         firma: String,
         referencia: String,
+        ensayado: Boolean,
     ) {
         val instantanea = instantaneaDe(venta, esperado, cambio)
         when (val plan = planDeConflicto(conflicto, instantanea, isoDeMomento(System.currentTimeMillis()))) {
             // El total subió: se confirma con el cliente antes de cobrar. La venta y su `clientSaleId` quedan como están.
             is PlanDeConflicto.PreguntarTotal -> {
                 errorCobro = null
-                totalCambiado = TotalCambiadoPendiente(plan.conflicto, plan.hoja, venta, instantanea, cambio, clientSaleId, firma, referencia)
+                totalCambiado =
+                    TotalCambiadoPendiente(plan.conflicto, plan.hoja, venta, instantanea, cambio, clientSaleId, firma, referencia, ensayado)
             }
             // El dinero entró y no hay boletos: se guarda la devolución ANTES de soltar la venta, y nada dice «vendido».
             is PlanDeConflicto.MostrarDevolucion -> {
-                devolucionesPendientes = devoluciones.agregar(plan.devolucion)
-                intento = null
-                firmaCobradaEnTerminal = null
-                despejarVentaTrasConflicto()
+                // Con la clave de la venta, el servidor la reconoce y no sale un segundo caso.
+                val guardada = devoluciones.agregarConfirmado(
+                    plan.devolucion.copy(
+                        clientSaleId = clientSaleId, terminalId = terminal?.id, sessionId = turno?.sessionId, cajeroId = userId,
+                    ),
+                )
+                refrescarDevoluciones()
+                if (guardada) {
+                    intento = null
+                    despejarVentaTrasConflicto()
+                } else {
+                    enviadaSinConfirmar = firma
+                    errorCobro = CobroConTerminal.NO_SE_GUARDO_LA_DEVOLUCION
+                }
             }
             // El servidor todavía la está terminando: el intento NO se suelta (el siguiente «Cobrar» lleva la MISMA `clientSaleId` y
             // el servidor no cobra dos veces), los lugares siguen apartados y la terminal, si ya cobró, queda marcada como cobrada.
             is PlanDeConflicto.SigueEnProceso -> {
                 enviadaSinConfirmar = firma
-                if (plan.terminalYaCobro) firmaCobradaEnTerminal = firma
                 errorCobro = plan.aviso
             }
             // La venta falló sin cobro del servidor: sigue armada y el siguiente «Cobrar» es una venta NUEVA (otra `clientSaleId`).
             is PlanDeConflicto.RearmarVenta -> {
                 intento = null
-                if (plan.terminalYaCobro) firmaCobradaEnTerminal = firma
                 errorCobro = plan.aviso
                 // Si no se pueden soltar ahora, no se retoman: eran de la venta que falló.
                 apartado.activo?.let { apartado = EstadoApartado.Listo(it.copy(venta = "")) }
@@ -1266,6 +2479,7 @@ class TaquillaViewModel(
         claveVerificada = null
         momentoVerificadoMs = 0L
         verificando = false
+        avisoDeCobro = null
         descartarLugares()
         lugar.cerrar()
         exito = null
@@ -1281,13 +2495,23 @@ class TaquillaViewModel(
         if (cobrando) return
         val r = reenvioTrasConfirmar(p.instantanea, p.conflicto)
         val debidoEnEfectivo = r.efectivoDebido
-        val ventaNueva = if (p.venta.metodo == MetodoPago.MIXTO && debidoEnEfectivo != null) p.venta.copy(efectivoMixto = debidoEnEfectivo) else p.venta
-        val cambioNuevo = r.efectivoRecibido?.let { recibido ->
+        // Un mixto que bajó hasta quedar cubierto por la tarjeta ya no lleva efectivo: se manda como tarjeta.
+        val soloTarjeta = p.venta.metodo == MetodoPago.MIXTO && debidoEnEfectivo != null && debidoEnEfectivo <= 0.004
+        val ventaNueva = when {
+            soloTarjeta -> p.venta.copy(metodo = MetodoPago.TARJETA, efectivoMixto = null)
+            p.venta.metodo == MetodoPago.MIXTO && debidoEnEfectivo != null -> p.venta.copy(efectivoMixto = debidoEnEfectivo)
+            else -> p.venta
+        }
+        val cambioNuevo = r.efectivoRecibido?.takeUnless { soloTarjeta }?.let { recibido ->
             val debido = debidoEnEfectivo ?: r.totalEsperado
             CambioEfectivo(total = debido, recibido = recibido, cambio = redondear2(maxOf(0.0, recibido - debido)), falta = 0.0)
         }
         // El modal sigue abierto (con «cargando») hasta que el servidor conteste.
-        enviarCobro(ventaNueva, r.totalEsperado, cambioNuevo, p.clientSaleId, p.firma, p.referencia, esperado = r.totalEsperado)
+        enviarCobro(
+            ventaNueva, r.totalEsperado, cambioNuevo, p.clientSaleId, p.firma, p.referencia,
+            esperado = r.totalEsperado,
+            totalEnsayado = r.totalEsperado.takeIf { p.ensayado },
+        )
     }
 
     /**
@@ -1297,9 +2521,9 @@ class TaquillaViewModel(
     fun cancelarTotalNuevo() {
         val p = totalCambiado ?: return
         if (cobrando) return
-        totalCambiado = null
         val devolver = p.hoja.devolverAlCancelar
         if (devolver == null) {
+            totalCambiado = null
             errorCobro = null
             // El total que se enseñaba quedó viejo: se vuelve a calcular.
             cotizar()
@@ -1313,15 +2537,429 @@ class TaquillaViewModel(
             idLocal = "local-${UUID.randomUUID()}",
             ahoraIso = isoDeMomento(System.currentTimeMillis()),
         )
-        devolucionesPendientes = devoluciones.agregar(devolucion)
+        // Sin quedar escrita, la hoja sigue abierta y la venta armada.
+        if (!devoluciones.agregarConfirmado(devolucion)) {
+            errorCobro = CobroConTerminal.NO_SE_GUARDO_LA_DEVOLUCION
+            return
+        }
+        totalCambiado = null
+        refrescarDevoluciones()
         intento = null
-        firmaCobradaEnTerminal = null
         despejarVentaTrasConflicto()
     }
 
-    /** «Ya lo devolví»: esa devolución se quita; si hay otra, la pantalla sigue con la siguiente. */
-    fun yaDevolvi(id: String) {
-        devolucionesPendientes = devoluciones.resolver(id)
+    /**
+     * «Ya lo devolví» o «Marcar devuelto»: el servidor la deja DEVUELTA y queda marcada para el Corte. Sin señal, una
+     * devolución con tarjeta y referencia queda marcada y se le avisa después; las que piden PIN necesitan señal (el PIN
+     * nunca se guarda). Lo que no se pudo se dice en [errorDevolver].
+     */
+    fun yaDevolvi(
+        id: String,
+        referencia: String? = null,
+        referenciaTerminal: String? = null,
+        motivo: String? = null,
+        pin: String = "",
+        delCajon: Boolean? = null,
+        montoTecleado: Double? = null,
+        /** Efectivo y tarjeta, escritos por el gerente cuando no se sabe el reparto. */
+        reparto: Pair<Double, Double>? = null,
+    ) {
+        if (devolviendo) return
+        errorDevolver = null
+        val d = devoluciones.leer().firstOrNull { it.id == id && it.devueltoIso == null } ?: return
+        // En efectivo del cajón no hay operación en la terminal que referenciar.
+        val ref = if (delCajon == true) "" else referencia?.trim().orEmpty()
+        val porque = motivo?.trim().orEmpty()
+        val clave = pin.trim()
+        fun marcar(avisarDespues: Boolean): Boolean {
+            val guardada = devoluciones.marcarEntregada(
+                id, ref, isoDeMomento(System.currentTimeMillis()), referenciaTerminal, motivo, avisarDespues, turno?.sessionId,
+            )
+            refrescarDevoluciones()
+            if (!guardada) errorDevolver = CobroConTerminal.NO_SE_GUARDO_LA_DEVOLUCION
+            else if (avisarDespues) registrarAnotados(REINTENTO_ANOTADAS_MS)
+            return guardada
+        }
+        /** Sin PIN: con terminal, la referencia o el motivo; del cajón, el motivo. */
+        fun falta(): String? =
+            if (puedeMarcarDevuelta(d, ref, referenciaTerminal.orEmpty(), porque, pidePin = false, delCajon = delCajon)) null
+            else if (devueltaALaTarjeta(d, delCajon)) CobroConTerminal.FALTA_REFERENCIA_O_MOTIVO
+            else CobroConTerminal.FALTA_EL_MOTIVO
+        val venta = d.clientSaleId
+        if (venta == null || !devolucionPideServidor(d)) {
+            val falto = falta()
+            if (falto != null) errorDevolver = falto else marcar(avisarDespues = false)
+            return
+        }
+        val pregunta = preguntaComoSeDevuelve(d)
+        if (pregunta && delCajon == null) {
+            errorDevolver = CobroConTerminal.DI_COMO_SE_DEVUELVE
+            return
+        }
+        if (d.montoPorConfirmar && !d.seReparteAMano && montoTecleado == null) {
+            errorDevolver = CobroConTerminal.ESCRIBE_EL_MONTO
+            return
+        }
+        val total = if (d.montoPorConfirmar) null else d.montoDeLaVenta ?: d.monto
+        if (d.seReparteAMano && !CobroConTerminal.repartoCuadra(reparto?.first, reparto?.second, total)) {
+            errorDevolver = total?.let { CobroConTerminal.tienenQueSumar(dinero(it)) } ?: CobroConTerminal.ESCRIBE_EL_REPARTO
+            return
+        }
+        val pidePin = pidePinAlDevolver(d, ref, delCajon)
+        if (pidePin && (porque.isEmpty() || clave.isEmpty())) {
+            errorDevolver = CobroConTerminal.PIDE_PIN_PARA_DEVOLVER
+            return
+        }
+        if (!pidePin && !esDeUnToque(d)) {
+            val falto = falta()
+            if (falto != null) {
+                errorDevolver = falto
+                return
+            }
+        }
+        val lista = devoluciones.prepararEnvio(
+            id, delCajon.takeIf { pregunta }, montoTecleado.takeIf { d.montoPorConfirmar }, reparto.takeIf { d.seReparteAMano },
+        )
+        if (lista == null) {
+            errorDevolver = CobroConTerminal.NO_SE_GUARDO_LA_DEVOLUCION
+            return
+        }
+        // Sin señal: el dinero ya se entregó y queda por registrar. El PIN no se guarda.
+        if (sinConexion) {
+            if (marcar(avisarDespues = true) && !quedaRegistradaSinPin(lista, ref, delCajon)) {
+                avisarDeAnotado(CobroConTerminal.QUEDA_POR_REGISTRAR)
+            }
+            return
+        }
+        devolviendo = true
+        viewModelScope.launch {
+            var avisarDespues = false
+            var respuesta: RespuestaDevolucion? = null
+            var asentadas = 0
+            try {
+                // Con el reparto escrito a mano, lo que falta de cada forma lo dice el API antes de asentar nada.
+                if (lista.repartidaAMano) {
+                    val fila = repartoDelApi(lista, if (pidePin) clave else "")
+                    val queda = fila?.porDevolver
+                    val enEfectivo = fila?.porDevolverEfectivo
+                    val aTarjeta = fila?.porDevolverTarjeta
+                    if (queda != null && enEfectivo != null && aTarjeta != null &&
+                        (Math.abs(enEfectivo - (lista.cobroEfectivo ?: 0.0)) > 0.004 ||
+                            Math.abs(aTarjeta - (lista.cobroTarjeta ?: 0.0)) > 0.004)
+                    ) {
+                        devoluciones.actualizarReparto(id, queda, enEfectivo, aTarjeta)
+                        refrescarDevoluciones()
+                        errorDevolver = CobroConTerminal.porDevolverAsi(dinero(enEfectivo), dinero(aTarjeta))
+                        devolviendo = false
+                        return@launch
+                    }
+                }
+                respuesta = enviarDevolucion(lista, ref, porque, if (pidePin) clave else "") { asentadas++ }
+            } catch (e: CancellationException) {
+                devolviendo = false
+                throw e
+            } catch (e: Throwable) {
+                val http = (e as? ApiException)?.code
+                val codigo = CobroConTerminal.codigoDe(e)
+                // Un rechazo que llega con otra cuenta dentro no se le enseña: quien cobró lo vuelve a ver.
+                if (e !is SesionAjena && !sesionPropia() && !CobroConTerminal.esPasajero(e)) {
+                    devolviendo = false
+                    return@launch
+                }
+                val mensaje: String? = when {
+                    // El dinero ya se entregó: queda anotada y se registra cuando vuelva su cajero.
+                    e is SesionAjena -> {
+                        avisarDespues = true
+                        null
+                    }
+                    // El servidor no tiene la ruta: la venta se queda en la lista.
+                    http == 404 -> CobroConTerminal.NO_SE_PUEDE_DESDE_AQUI
+                    http == 429 -> CobroConTerminal.DEMASIADOS_INTENTOS
+                    CobroConTerminal.esPasajero(e) -> {
+                        avisarDespues = true
+                        null
+                    }
+                    codigo == CobroConTerminal.CODIGO_REPARTO_REQUERIDO || codigo == CobroConTerminal.CODIGO_REPARTO_NO_CUADRA -> {
+                        devoluciones.sinReparto(id)
+                        CobroConTerminal.ESCRIBE_EL_REPARTO
+                    }
+                    codigo == CobroConTerminal.CODIGO_FALTA_DEL_CAJON -> {
+                        delCajonExigido = delCajonExigido + id
+                        CobroConTerminal.DI_COMO_SE_DEVUELVE
+                    }
+                    // El API pide PIN (o el motivo) aunque aquí no parecía: se enseñan los campos.
+                    !pidePin && (http == 403 || codigo == CobroConTerminal.CODIGO_PIN_GERENTE ||
+                        codigo == CobroConTerminal.CODIGO_TURNO_CERRADO ||
+                        codigo == CobroConTerminal.CODIGO_PIN || codigo == CobroConTerminal.CODIGO_MOTIVO) -> {
+                        pinExigido = pinExigido + id
+                        CobroConTerminal.SERVIDOR_PIDE_PIN
+                    }
+                    codigo == CobroConTerminal.CODIGO_DISTINTA -> {
+                        devoluciones.paraElGerentePorRechazo(id, CobroConTerminal.YA_ANOTADA_DISTINTA)
+                        avisarDeAnotado(CobroConTerminal.YA_ANOTADA_DISTINTA)
+                        CobroConTerminal.YA_ANOTADA_DISTINTA
+                    }
+                    codigo == CobroConTerminal.CODIGO_TRANSICION -> {
+                        devoluciones.registradaEnServidor(id, CobroConTerminal.REGISTRADA_NO_DEVUELVAS)
+                        avisarDeAnotado(CobroConTerminal.REGISTRADA_NO_DEVUELVAS)
+                        CobroConTerminal.REGISTRADA_NO_DEVUELVAS
+                    }
+                    codigo == CobroConTerminal.CODIGO_REEMBOLSO -> CobroConTerminal.PANEL_DEVOLVIENDO
+                    codigo == CobroConTerminal.CODIGO_SUBIENDO -> CobroConTerminal.SE_ESTA_SUBIENDO
+                    CobroConTerminal.codigoFinal(e) == CobroConTerminal.CODIGO_DEVUELTA -> null
+                    else -> (e as? ApiException)?.message ?: avisoDe(e, "No se pudo anotar la devolución.").mensaje
+                }
+                if (mensaje != null) {
+                    errorDevolver = mensaje
+                    devolviendo = false
+                    val rechazada = asentadas == 0 && !CobroConTerminal.esPasajero(e) &&
+                        codigo != CobroConTerminal.CODIGO_DISTINTA && codigo != CobroConTerminal.CODIGO_TRANSICION
+                    if (rechazada) devoluciones.soltar(id)
+                    refrescarDevoluciones()
+                    if (rechazada) revisarDevolucion(id)
+                    return@launch
+                }
+            }
+            devolviendo = false
+            if (!marcar(avisarDespues)) return@launch
+            if (avisarDespues && sesionPropia() && !quedaRegistradaSinPin(lista, ref, delCajon)) {
+                avisarDeAnotado(CobroConTerminal.QUEDA_POR_REGISTRAR)
+                registrarAnotados(REINTENTO_ANOTADAS_MS)
+            }
+            respuesta?.let { trasDevolver(lista, it, paraElGerente = false) }
+        }
+    }
+
+    /** Con tarjeta o mixto hay que decir si lo de tarjeta vuelve a la tarjeta o sale en efectivo del cajón. */
+    fun preguntaComoSeDevuelve(d: DevolucionPendiente): Boolean {
+        if (!devolucionPideServidor(d)) return false
+        if (d.id in delCajonExigido) return true
+        if (d.seReparteAMano) return true
+        // De una mixta a la que solo le queda el efectivo no hay nada que preguntar.
+        if (!d.montoPorConfirmar && d.efectivo > 0.004 && d.tarjeta <= 0.004) return false
+        val forma = ventasDelServidor.firstOrNull { it.clientSaleId == d.clientSaleId }?.forma
+            ?: CobroConTerminal.formaDeDevolucion(d)
+        return forma != "CASH"
+    }
+
+    /** Manda la devolución (dos, si es mixta): lo que salió del cajón es la suma y lo que falta, lo que diga la última. */
+    private suspend fun enviarDevolucion(
+        d: DevolucionPendiente, referencia: String, motivo: String, pin: String, sinRed: Boolean = false,
+        alAsentar: () -> Unit = {},
+    ): RespuestaDevolucion {
+        val venta = d.clientSaleId.orEmpty()
+        var salio: Double? = null
+        var ultima = RespuestaDevolucion()
+        val cuerpos = CobroConTerminal.cuerposDevolver(d, terminal?.id.orEmpty(), referencia, motivo, pin, sinRed)
+        if (cuerpos.size > 1) asegurarAnotada(d, pin)
+        for ((i, cuerpo) in cuerpos.withIndex()) {
+            // La parte de tarjeta de un reparto escrito a mano toma lo que el API dice que queda.
+            if (i > 0 && d.repartidaAMano) {
+                val queda = ultima.porDevolverTarjeta ?: ultima.porDevolver
+                if (queda != null) {
+                    if (queda <= 0.004) break
+                    cuerpo.put("monto", queda)
+                }
+            }
+            if (!sesionPropia()) throw SesionAjena()
+            ultima = api.devolverVenta(venta, cuerpo)
+            alAsentar()
+            ultima.montoDelCajon?.let { salio = (salio ?: 0.0) + it }
+        }
+        return ultima.copy(montoDelCajon = salio?.let(::redondear2))
+    }
+
+    /** Anota la venta con las partes escritas (o la consulta) y devuelve cómo está; null si el API no dice el reparto. */
+    private suspend fun repartoDelApi(d: DevolucionPendiente, pin: String): VentaDeCaja? {
+        val venta = d.clientSaleId?.takeIf { sesionPropia() } ?: return null
+        val caja = terminal?.id.orEmpty()
+        val anotada = CobroConTerminal.cuerpoAnotarDevolucion(d, caja, pin)?.let { cuerpo ->
+            try {
+                api.anotarVenta(venta, cuerpo)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                null
+            }
+        }
+        if (anotada?.repartoConocido == true) return anotada
+        val leida = try {
+            api.ventaDeCaja(venta, caja)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            null
+        }
+        return leida?.takeIf { it.repartoConocido == true }
+    }
+
+    /** Para devolver por partes el API tiene que conocer la venta: si no está en la lista, se anota antes. */
+    private suspend fun asegurarAnotada(d: DevolucionPendiente, pin: String) {
+        val venta = d.clientSaleId ?: return
+        if (!sesionPropia() || ventasDelServidor.any { it.clientSaleId == venta }) return
+        val cuerpo = CobroConTerminal.cuerpoAnotarDevolucion(d, terminal?.id.orEmpty(), pin) ?: return
+        try {
+            api.anotarVenta(venta, cuerpo)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Ya estaba anotada o no se pudo: lo dice `devolver`.
+        }
+    }
+
+    /** Lo que contestó el servidor: cuánto salió del cajón y, si todavía falta dinero, queda como devolución nueva. */
+    private fun trasDevolver(d: DevolucionPendiente, r: RespuestaDevolucion, paraElGerente: Boolean) {
+        if (d.montoPorConfirmar) d.montoTecleado?.let { devoluciones.actualizarCifra(d.id, it) }
+        val sinRegistrar = r.porRegistrar?.takeIf { it > 0.004 }
+        sinRegistrar?.let { devoluciones.porRegistrarEnServidor(d.id, it) }
+        // Lo que queda por registrar no lleva asiento: no se dice que no salió del cajón.
+        r.montoDelCajon?.takeIf { sinRegistrar == null }?.let { salio ->
+            devoluciones.delCajonDijo(d.id, salio)
+            // El servidor no asentó nada del cajón cuando aquí sí salía efectivo: alguien ya la había devuelto.
+            val salia = d.delCajon == true || d.efectivo > 0.004 || CobroConTerminal.formaDeDevolucion(d) == "CASH"
+            if (salio > 0.004) avisarDeAnotado(CobroConTerminal.salioDelCajon(dinero(salio)))
+            else if (salia) avisarDeAnotado(CobroConTerminal.SIN_ASENTAR)
+        }
+        ventasDelServidor = ventasDelServidor.map {
+            if (it.clientSaleId == d.clientSaleId && r.porDevolver != null) it.copy(porDevolver = r.porDevolver) else it
+        }
+        r.porDevolver?.takeIf { it > 0.004 }?.let { falta ->
+            var resto = d.resto(falta, isoDeMomento(System.currentTimeMillis()))
+            val efectivo = r.porDevolverEfectivo
+            val tarjeta = r.porDevolverTarjeta
+            if (efectivo != null && tarjeta != null) resto = resto.conReparto(falta, efectivo, tarjeta)
+            val delQueMando = resto.copy(paraGerente = paraElGerente, cajeroId = resto.cajeroId ?: userId)
+            if (!devoluciones.agregarConfirmado(delQueMando)) {
+                avisarDeAnotado(CobroConTerminal.NO_SE_GUARDO_LA_DEVOLUCION)
+            }
+        }
+        refrescarDevoluciones()
+    }
+
+    /** Las devoluciones marcadas sin señal (tarjeta con referencia): se le avisan al servidor. */
+    private suspend fun avisarDevoluciones() {
+        if (!sesionPropia()) return
+        for (d in devoluciones.leer().filter(::avisaSinPin)) {
+            if (!sesionPropia()) break
+            if (d.clientSaleId == null) continue
+            val lista = devoluciones.prepararEnvio(d.id, d.delCajon, d.montoTecleado)
+            if (lista == null) {
+                avisarDeAnotado(CobroConTerminal.NO_SE_GUARDO_LA_DEVOLUCION)
+                continue
+            }
+            try {
+                val r = enviarDevolucion(lista, lista.referenciaDevolucion.orEmpty(), "", "", sinRed = true)
+                devoluciones.porAvisar(d.id, false)
+                trasDevolver(lista, r, paraElGerente = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if ((e as? ApiException)?.code == 404) {
+                    // El servidor no tiene la ruta: sigue en la lista y no se reintenta sola.
+                    if (sinRuta.add(d.id)) avisarDeAnotado(CobroConTerminal.NO_SE_PUEDE_DESDE_AQUI)
+                    continue
+                }
+                if (e is SesionAjena || !sesionPropia() || CobroConTerminal.esPasajero(e)) break
+                val dicho = rechazoDelAviso(d.id, e, solo = true)
+                if (d.id in pinExigido) {
+                    // Otro cajero u otra caja: la venta queda abierta para el gerente.
+                    avisarDeAnotado(CobroConTerminal.LA_REGISTRA_EL_GERENTE)
+                } else if (dicho == CobroConTerminal.YA_ANOTADA_DISTINTA || dicho == CobroConTerminal.PANEL_DEVOLVIENDO ||
+                    dicho == CobroConTerminal.NO_SE_PUDO_REGISTRAR_ESTA
+                ) {
+                    avisarDeAnotado(dicho)
+                }
+            }
+        }
+        refrescarDevoluciones()
+    }
+
+    /** El dinero ya salió y el servidor no aceptó anotarlo: nunca vuelve a pedirse. Devuelve qué decir, si algo. */
+    private fun rechazoDelAviso(id: String, e: Throwable, solo: Boolean = false): String? {
+        val codigo = CobroConTerminal.codigoDe(e)
+        val http = (e as? ApiException)?.code
+        return when {
+            CobroConTerminal.codigoFinal(e) == CobroConTerminal.CODIGO_DEVUELTA -> {
+                devoluciones.porAvisar(id, false)
+                null
+            }
+            codigo == CobroConTerminal.CODIGO_TRANSICION -> {
+                devoluciones.porAvisar(id, false)
+                devoluciones.registradaEnServidor(id, CobroConTerminal.DEVUELTA_PERO_REGISTRADA)
+                CobroConTerminal.DEVUELTA_PERO_REGISTRADA
+            }
+            codigo == CobroConTerminal.CODIGO_DISTINTA -> {
+                devoluciones.paraElGerentePorRechazo(id, CobroConTerminal.YA_ANOTADA_DISTINTA)
+                CobroConTerminal.YA_ANOTADA_DISTINTA
+            }
+            codigo == CobroConTerminal.CODIGO_REEMBOLSO -> CobroConTerminal.PANEL_DEVOLVIENDO
+            codigo == CobroConTerminal.CODIGO_SUBIENDO -> CobroConTerminal.SE_ESTA_SUBIENDO
+            // Pide PIN: deja de reintentarse solo y sale el botón en el Corte.
+            http == 403 || codigo == CobroConTerminal.CODIGO_PIN_GERENTE || codigo == CobroConTerminal.CODIGO_PIN ||
+                codigo == CobroConTerminal.CODIGO_MOTIVO || codigo == CobroConTerminal.CODIGO_TURNO_CERRADO -> {
+                pinExigido = pinExigido + id
+                (e as? ApiException)?.message ?: CobroConTerminal.SERVIDOR_PIDE_PIN
+            }
+            http == 404 -> CobroConTerminal.NO_SE_PUEDE_ANOTAR
+            // No la acepta tal como se anotó: reintentar cada 30 s no lo arregla. Queda en el Corte para el gerente.
+            http == 400 && solo -> {
+                devoluciones.marcarRechazada(id)
+                CobroConTerminal.NO_SE_PUDO_REGISTRAR_ESTA
+            }
+            CobroConTerminal.esPasajero(e) -> CobroConTerminal.SIN_SENAL_PARA_REGISTRAR
+            else -> (e as? ApiException)?.message ?: CobroConTerminal.NO_SE_PUEDE_ANOTAR
+        }
+    }
+
+    /** Ya se devolvió y falta registrarla: el gerente puede hacerlo desde el Corte. */
+    fun faltaAvisarConPin(d: DevolucionPendiente) =
+        d.clientSaleId != null && (d.porAvisar || (d.porRegistrar ?: 0.0) > 0.004)
+
+    /** «Avisar al servidor»: aquí solo se anota, con motivo y PIN de gerente; el dinero ya se entregó. */
+    fun avisarConPin(id: String, motivo: String, pin: String) {
+        if (devolviendo) return
+        errorDevolver = null
+        val d = devoluciones.leer().firstOrNull { it.id == id && faltaAvisarConPin(it) } ?: return
+        val porque = motivo.trim()
+        val clave = pin.trim()
+        if (porque.isEmpty() || clave.isEmpty()) {
+            errorDevolver = CobroConTerminal.ESCRIBE_MOTIVO_Y_PIN
+            return
+        }
+        // El API ya la tiene: se registra sin asentar dinero nuevo.
+        val venta = d.clientSaleId
+        if ((d.porRegistrar ?: 0.0) > 0.004 && venta != null) {
+            registrarEnCaja(venta, porque, clave)
+            return
+        }
+        val lista = devoluciones.prepararEnvio(id, d.delCajon, d.montoTecleado) ?: return
+        devolviendo = true
+        viewModelScope.launch {
+            try {
+                val r = enviarDevolucion(lista, lista.referenciaDevolucion.orEmpty(), porque, clave)
+                devoluciones.porAvisar(id, false)
+                trasDevolver(lista, r, paraElGerente = true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (e !is SesionAjena && sesionPropia()) errorDevolver = rechazoDelAviso(id, e)
+            } finally {
+                devolviendo = false
+                refrescarDevoluciones()
+            }
+        }
+    }
+
+    /** «Lo resuelve el gerente»: la caja sigue vendiendo; el caso queda en el Corte. */
+    fun dejarAlGerente(id: String) {
+        devoluciones.dejarAlGerente(id)
+        refrescarDevoluciones()
+    }
+
+    /** Desde el Corte: anotar la devolución de un caso que se había dejado al gerente. */
+    fun retomarDevolucion(id: String) {
+        devoluciones.retomar(id)
+        refrescarDevoluciones()
     }
 
     /**
@@ -1336,6 +2974,7 @@ class TaquillaViewModel(
         mantenerJob?.cancel()
         verificando = false
         errorCobro = null
+        avisoDeCobro = null
         descartarLugares()
         lugar.cerrar()
         avisoSinTurno = mensaje
@@ -1393,7 +3032,7 @@ class TaquillaViewModel(
         if (!TaquillaApartados.aparta(t.id, s.sessionId, f, z)) return
         if ((cotizacion as? Cotizacion.Lista)?.estimado == true) return
         // Un cobro de esta venta sin respuesta pudo haber usado ya sus lugares: ni se sueltan ni se piden otros.
-        if (cobroSinConfirmar()) return
+        if (cobroSinConfirmar() || cobroAbierto != null) return
         apartarJob?.cancel()
         // Lo que aún se tenga queda pendiente de soltar: nada se da por apartado sin que lo diga el servidor.
         apartado.activo?.let { porSoltar = porSoltar + it }
@@ -1424,6 +3063,8 @@ class TaquillaViewModel(
                         is EnServidor.Vivo -> apartado = EstadoApartado.Listo(r.apartado.copy(venta = a.venta))
                         // Se perdió de verdad (venció o se soltó): se piden de nuevo; aquí no hay nada que devolver.
                         EnServidor.Muerto -> {
+                            // Con la terminal de por medio los vuelve a apartar el servidor, los mismos: otros estorbarían.
+                            if (cobroAbierto != null) break
                             apartado = EstadoApartado.Apartando
                             if (!pedirApartado(t.id, s.sessionId, f, z, n, ids)) break
                         }
@@ -1472,10 +3113,15 @@ class TaquillaViewModel(
                     }
                 }
                 ApartadoDeVenta.pedirVigente(
-                    { sigue ?: api.apartar(terminalId, sessionId, eventId, offerId, n, asientosIds).copy(venta = venta) },
+                    {
+                        sigue ?: api.apartar(terminalId, sessionId, eventId, offerId, n, asientosIds, apartadosDeLaHoja)
+                            .also(::recordarButacas)
+                            .copy(venta = venta)
+                    },
                     ::devolverlo,
                 )
             } ?: return false
+            apartadosDeLaHoja = (apartadosDeLaHoja + a.holdIds).distinct().takeLast(100)
             if (!hojaCobro) {
                 withContext(NonCancellable) { filaDeApartado.enFila { devolverlo(a) } }
                 apartado = EstadoApartado.Ninguno
@@ -1859,9 +3505,43 @@ class TaquillaViewModel(
         val v = cola.porRevisar().firstOrNull { it.clientSaleId == clientSaleId } ?: return
         // Una venta «en proceso» puede completarse en el servidor: no se da por resuelta a mano (sale sola cuando el servidor la sube).
         if (v.enProceso) return
+        ventasDelServidor.firstOrNull {
+            it.clientSaleId == clientSaleId &&
+                (it.estado == EstadoDeVenta.REGISTRADA || it.estado == EstadoDeVenta.DEVUELTA || it.sinCobro)
+        }?.let {
+            quitarRevisada(it)
+            return
+        }
+        // El servidor no se entera de esto: queda anotada como devuelta para que nadie la devuelva otra vez.
+        val monto = (v.revisionEfectiva()?.conflicto() as? ConflictoDeCobro.PorDevolver)?.monto ?: v.total
+        val ahora = isoDeMomento(System.currentTimeMillis())
+        val abierta = devoluciones.leer().firstOrNull { it.clientSaleId == v.clientSaleId && it.devueltoIso == null }
+        if (abierta != null) {
+            if (!devoluciones.marcarEntregada(abierta.id, null, ahora, porAvisar = true, turno = turno?.sessionId)) {
+                errorPorRevisar = clientSaleId to CobroConTerminal.NO_SE_GUARDO_LA_DEVOLUCION
+                return
+            }
+        } else {
+            val guardada = devoluciones.agregarConfirmado(
+                DevolucionPendiente(
+                    id = v.clientSaleId, publicId = null, monto = monto, efectivo = monto, tarjeta = 0.0, moneda = "MXN",
+                    origen = OrigenDeDevolucion.SERVIDOR, creadaIso = ahora, clientSaleId = v.clientSaleId,
+                    terminalId = v.terminalId, sessionId = v.sessionId, devueltoIso = ahora, porAvisar = true,
+                    cajeroId = userId, motivo = CobroConTerminal.RESUELTA_EN_CAJA, lugares = v.resumen,
+                    devueltaEnTurno = turno?.sessionId,
+                ),
+            )
+            // Sin quedar escrita no sale de la lista.
+            if (!guardada) {
+                errorPorRevisar = clientSaleId to CobroConTerminal.NO_SE_GUARDO_LA_DEVOLUCION
+                return
+            }
+        }
+        refrescarDevoluciones()
         cola.quitar(v.clientSaleId)
         if (errorPorRevisar?.first == clientSaleId) errorPorRevisar = null
         refrescarCola()
+        registrarAnotados(REINTENTO_ANOTADAS_MS)
     }
 
     /**
@@ -2004,6 +3684,7 @@ class TaquillaViewModel(
     /** La señal volvió: se intenta enviar lo guardado sin esperar los 15 s y un total estimado se pide otra vez al servidor. */
     fun alVolverLaSenal() {
         enviarPendientes()
+        reanudarCobros()
         if ((cotizacion as? Cotizacion.Lista)?.estimado == true && !hojaCobro && exito == null) cotizar()
     }
 
@@ -2395,6 +4076,7 @@ class TaquillaViewModel(
     fun cargarResumen() {
         val s = turno ?: return
         if (resumen !is CargaPersonal.Listo) resumen = CargaPersonal.Cargando
+        viewModelScope.launch { cargarVentasDelServidor() }
         viewModelScope.launch {
             try {
                 resumen = CargaPersonal.Listo(api.resumen(s.sessionId))
@@ -2463,6 +4145,9 @@ class TaquillaViewModel(
         errorCierre = null
         pedirPin = false
         hojaCierre = true
+        // Último intento antes de contar: lo que se registre ya no queda anotado.
+        registrarAnotados()
+        viewModelScope.launch { cargarVentasDelServidor() }
     }
 
     fun cancelarCierre() {
@@ -2473,8 +4158,9 @@ class TaquillaViewModel(
 
     /** ¿El descuadre pide el PIN del gerente? Lo decide el umbral que manda el servidor. */
     fun cierreNecesitaPin(contado: Double): Boolean {
-        val r = (resumen as? CargaPersonal.Listo)?.datos ?: return pedirPin
-        return pedirPin || Math.abs(redondear2(contado - r.efectivoEsperado)) > r.umbralPin
+        val conCobros = sinRegistrarAlCerrar > 0
+        val r = (resumen as? CargaPersonal.Listo)?.datos ?: return pedirPin || conCobros
+        return pedirPin || conCobros || Math.abs(redondear2(contado - r.efectivoEsperado)) > r.umbralPin
     }
 
     fun cerrarTurno(contado: Double, pin: String) {
@@ -2484,22 +4170,43 @@ class TaquillaViewModel(
         errorCierre = null
         viewModelScope.launch {
             try {
-                val cierre = api.cerrarTurno(s.sessionId, userId, contado, pin.takeIf { it.isNotBlank() })
-                local.borrarTurno(userId)
-                hojaCierre = false
+                // Lo que el servidor tenga del turno manda: se mira antes de decidir qué queda anotado.
+                val revisado = cargarVentasDelServidor()
+                if (!revisado && pin.isBlank()) {
+                    pedirPin = true
+                    errorCierre = CobroConTerminal.SIN_REVISAR_EN_SERVIDOR
+                    return@launch
+                }
+                val cobrados = cobrosPorReportar()
+                val casos = casosDeEsteCorte()
+                val soloEnServidor = sinRegistrarSoloEnServidor
+                if ((cobrados.isNotEmpty() || casos.isNotEmpty() || soloEnServidor.isNotEmpty()) && pin.isBlank()) {
+                    pedirPin = true
+                    errorCierre = CobroConTerminal.FALTA_EL_PIN_PARA_CERRAR
+                    return@launch
+                }
+                val cierre = api.cerrarTurno(
+                    s.sessionId, userId, contado, pin.takeIf { it.isNotBlank() },
+                    ventasParaElCorte(cobrados, casos, userId, soloEnServidor), sinLeer = !revisado,
+                )
+                anotarEnElCorte(cobrados, casos)
                 cierreMostrado = cierre
-                turno = null
-                funciones = CargaPersonal.Cargando
-                resumen = CargaPersonal.Cargando
-                exito = null
-                cotizacion = Cotizacion.Nada
-                zonaId = null
-                funcionId = null
-                limpiarExtrasDeVenta()
+                olvidarElTurno()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
-                if (e.code == 403 && e.message.contains("PIN", ignoreCase = true)) {
+                if (e.code == 400 && e.message.contains("ya está cerrado", ignoreCase = true)) {
+                    // Se perdió la respuesta o lo cerró alguien más: la caja sigue. Lo guardado no se da por reportado.
+                    olvidarElTurno()
+                    avisarDeAnotado(CobroConTerminal.TURNO_YA_CERRADO)
+                } else if (CobroConTerminal.codigoDe(e) == CobroConTerminal.CODIGO_CORTE_CAMBIO) {
+                    // Se anotó una devolución mientras cerraba: el turno sigue abierto y se enseñan las cifras nuevas.
+                    errorCierre = CobroConTerminal.CORTE_CAMBIO
+                    cargarResumen()
+                } else if (CobroConTerminal.codigoDe(e) == CobroConTerminal.CODIGO_PIN_GERENTE) {
+                    pedirPin = true
+                    errorCierre = CobroConTerminal.CIERRE_CON_POR_REGISTRAR
+                } else if (e.code == 403 && e.message.contains("PIN", ignoreCase = true)) {
                     pedirPin = true
                     errorCierre = if (pin.isBlank()) "Pide el PIN de gerente para cerrar con este descuadre." else e.message
                 } else {
@@ -2511,6 +4218,20 @@ class TaquillaViewModel(
                 cerrando = false
             }
         }
+    }
+
+    private fun olvidarElTurno() {
+        ventasDelServidor = emptyList()
+        local.borrarTurno(userId)
+        hojaCierre = false
+        turno = null
+        funciones = CargaPersonal.Cargando
+        resumen = CargaPersonal.Cargando
+        exito = null
+        cotizacion = Cotizacion.Nada
+        zonaId = null
+        funcionId = null
+        limpiarExtrasDeVenta()
     }
 
     fun descartarCierre() {

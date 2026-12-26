@@ -74,13 +74,16 @@ internal fun CorteScreen(vm: TaquillaViewModel, enLinea: Boolean = true) {
  */
 @Composable
 private fun ConPorRevisar(vm: TaquillaViewModel, estado: @Composable () -> Unit) {
-    if (vm.porRevisar == 0) {
+    val hayDeTerminal = vm.cobrosAnotados.isNotEmpty() || vm.sinRegistrarSoloEnServidor.isNotEmpty() ||
+        casosDelCorte(vm.devolucionesDelCorte, vm.turno?.sessionId).isNotEmpty() || vm.faltaSegunServidor.isNotEmpty()
+    if (vm.porRevisar == 0 && !hayDeTerminal) {
         estado()
         return
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp)) {
             SeccionPorRevisar(vm)
+            SeccionDeTerminal(vm)
             Spacer(Modifier.height(16.dp))
             Box(Modifier.fillMaxWidth().height(320.dp)) { estado() }
         }
@@ -131,7 +134,7 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 V4Icono(V4GlEquipo.CloudSlashBold, c.warn, tam = 22.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "Sin señal: es el último dato${vm.resumenCargadoMs?.let { " (de las " + horaDeMs(it) + ")" } ?: ""}. Se actualiza al volver la señal.",
+                    "Sin señal: es el último dato${vm.resumenCargadoMs?.let { " (de las " + FormatoEquipo.horaMx24(it) + ")" } ?: ""}. Se actualiza al volver la señal.",
                     color = c.tx,
                     style = V4Letra.Strong.copy(fontSize = 15.sp, lineHeight = 21.sp),
                     modifier = Modifier.weight(1f),
@@ -147,6 +150,7 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 SeccionPorRevisar(vm)
                 Spacer(Modifier.height(16.dp))
             }
+            SeccionDeTerminal(vm)
             if (vm.pendientes > 0) {
                 Texto(VentaSinSenal.textoNoCerrar(vm.pendientes), color = piel.aviso, peso = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
@@ -175,6 +179,18 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
                 FilaEnHeroe("Fondo inicial", dinero(r.fondo), letraSuave, letraHeroe)
                 Box(Modifier.fillMaxWidth().height(1.dp).background(filete))
                 FilaEnHeroe("Ventas en efectivo", dinero(r.efectivo), letraSuave, letraHeroe)
+                if (r.efectivoSinBoleto > 0.004) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(filete))
+                    FilaEnHeroe(CobroConTerminal.EFECTIVO_SIN_BOLETO, dinero(r.efectivoSinBoleto), letraSuave, letraHeroe)
+                }
+                if (r.devueltoEnCaja > 0.004) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(filete))
+                    FilaEnHeroe(CobroConTerminal.DEVUELTO_DEL_CAJON, dinero(r.devueltoEnCaja), letraSuave, letraHeroe)
+                }
+                if (r.devolucionesSinPin > 0) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(filete))
+                    FilaEnHeroe(CobroConTerminal.DEVOLUCIONES_SIN_PIN, r.devolucionesSinPin.toString(), letraSuave, letraHeroe)
+                }
                 if (r.retiros > 0.004) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(filete))
                     FilaEnHeroe("Retiros", "−" + dinero(r.retiros), letraSuave, if (oscuro) c.warn else V4Oro.C300)
@@ -278,6 +294,157 @@ private fun ResumenDelTurno(vm: TaquillaViewModel, r: PosResumen, enLinea: Boole
         Spacer(Modifier.height(12.dp))
     }
     }
+}
+
+/**
+ * Los casos de devolución que el Corte enseña: los que siguen abiertos (por devolver o con el gerente) y los que falta avisar al
+ * servidor, de cualquier turno, y los devueltos en este turno.
+ */
+internal fun casosDelCorte(todos: List<DevolucionPendiente>, sessionId: String?): List<DevolucionPendiente> =
+    todos.filter {
+        it.devueltoIso == null || it.porAvisar || it.porRegistrar != null || (sessionId != null && it.sessionId == sessionId)
+    }
+
+/** «Devuelto · ref. 991», «Lo resuelve el gerente» o «Por devolver». */
+internal fun estadoDeDevolucion(d: DevolucionPendiente): String = when {
+    d.devueltoIso != null -> "Devuelto" + d.referenciaDevolucion?.let { " · ref. $it" }.orEmpty() +
+        d.montoDelCajon?.takeIf { it > 0.004 }?.let { " · del cajón ${dinero(it)}" }.orEmpty() +
+        if (d.porAvisar || d.porRegistrar != null) " · falta registrar la devolución" else ""
+    d.paraGerente -> "Lo resuelve el gerente"
+    else -> "Por devolver"
+}
+
+/** Cobros con terminal que no quedaron como venta normal: anotados sin registrar y devoluciones. */
+@Composable
+private fun SeccionDeTerminal(vm: TaquillaViewModel) {
+    val c = LocalV4.current
+    val anotados = vm.cobrosAnotados
+    val casos = casosDelCorte(vm.devolucionesDelCorte, vm.turno?.sessionId)
+    val delServidor = vm.sinRegistrarSoloEnServidor
+    val falta = vm.faltaSegunServidor
+    val sinRegistrar = vm.porRegistrarSoloEnServidor
+    val resumen = (vm.resumen as? CargaPersonal.Listo)?.datos
+    // El renglón del API manda; lo de este teléfono que aún no sube solo se cuenta cuando el API no lo trae.
+    val delApi = resumen?.takeIf { it.devolucionesPorRegistrar > 0.004 }
+    val delTelefono = casos.count { it.porAvisar || it.porRegistrar != null }
+    if (anotados.isEmpty() && casos.isEmpty() && delServidor.isEmpty() && falta.isEmpty() && sinRegistrar.isEmpty() &&
+        delApi == null
+    ) {
+        return
+    }
+    Text("Cobros con terminal", color = c.tx, style = V4Letra.Section.copy(fontSize = 20.sp, lineHeight = 26.sp))
+    Spacer(Modifier.height(8.dp))
+    if (delApi != null) {
+        Texto(
+            CobroConTerminal.porRegistrarConImporte(delApi.devolucionesPorRegistrarCuantas, dinero(delApi.devolucionesPorRegistrar)),
+            peso = FontWeight.Bold,
+        )
+        Spacer(Modifier.height(8.dp))
+    } else if (delTelefono > 0) {
+        Texto(CobroConTerminal.porRegistrar(delTelefono), peso = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+    }
+    V4Tarjeta(Modifier.fillMaxWidth(), relleno = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+        anotados.forEachIndexed { i, cobro ->
+            if (i > 0) V4Linea()
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                Texto("${dinero(cobro.total)} · por registrar", peso = FontWeight.Bold)
+                if (cobro.efectivo > 0.004) Texto("Tarjeta ${dinero(cobro.tarjeta)} · efectivo ${dinero(cobro.efectivo)}", color = c.tx2)
+                Texto(cobro.resumen.lugares, color = c.tx2)
+                Texto(CobroConTerminal.referenciaDe(cobro.referencia, cobro.motivo), color = c.tx2)
+            }
+        }
+        // Las que el servidor tiene sin registrar y este teléfono no guarda.
+        delServidor.forEachIndexed { i, v ->
+            if (i > 0 || anotados.isNotEmpty()) V4Linea()
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                Texto("${v.monto?.let(::dinero) ?: CobroConTerminal.MONTO_POR_CONFIRMAR} · por registrar", peso = FontWeight.Bold)
+                Texto(CobroConTerminal.referenciaDe(v.referencia, v.motivo), color = c.tx2)
+            }
+        }
+        casos.forEachIndexed { i, d ->
+            if (i > 0 || anotados.isNotEmpty() || delServidor.isNotEmpty()) V4Linea()
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                val cifra = if (d.montoPorConfirmar) CobroConTerminal.MONTO_POR_CONFIRMAR else dinero(d.monto)
+                Texto("$cifra · ${estadoDeDevolucion(d)}", peso = FontWeight.Bold)
+                d.lugares?.let { Texto(it, color = c.tx2) }
+                d.referencia?.let { Texto("Referencia de la terminal: $it", color = c.tx2) }
+                d.motivo?.let { Texto(it, color = c.tx2) }
+                if (d.paraGerente && d.devueltoIso == null && d.motivo != CobroConTerminal.SIN_COBRO &&
+                    d.motivo != CobroConTerminal.REGISTRADA_NO_DEVUELVAS
+                ) {
+                    Spacer(Modifier.height(8.dp))
+                    BotonContorno("Anotar devolución", { vm.retomarDevolucion(d.id) })
+                }
+                if (vm.faltaAvisarConPin(d)) AvisarAlServidor(vm, d.id)
+            }
+        }
+        falta.forEachIndexed { i, v ->
+            if (i > 0 || anotados.isNotEmpty() || delServidor.isNotEmpty() || casos.isNotEmpty()) V4Linea()
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                Texto(CobroConTerminal.todaviaFalta(dinero(v.porDevolver ?: 0.0)), peso = FontWeight.Bold)
+                v.referencia?.let { Texto("Referencia de la terminal: $it", color = c.tx2) }
+            }
+        }
+        sinRegistrar.forEachIndexed { i, v ->
+            if (i > 0 || anotados.isNotEmpty() || delServidor.isNotEmpty() || casos.isNotEmpty() || falta.isNotEmpty()) V4Linea()
+            Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                Texto(CobroConTerminal.devueltoSinRegistrar(dinero(v.porRegistrar)), peso = FontWeight.Bold)
+                v.referencia?.let { Texto("Referencia de la terminal: $it", color = c.tx2) }
+                RegistrarEnCaja(vm, v.clientSaleId)
+            }
+        }
+    }
+    if (vm.sinRegistrarAlCerrar > 0) {
+        Spacer(Modifier.height(8.dp))
+        Texto(CobroConTerminal.QUEDA_ANOTADO, color = c.tx2)
+    }
+    if (anotados.isNotEmpty()) {
+        Spacer(Modifier.height(8.dp))
+        Texto(CobroConTerminal.SIN_REGISTRAR_NO_SALEN, color = c.tx2)
+        Spacer(Modifier.height(8.dp))
+        BotonContorno(CobroConTerminal.REINTENTAR_AHORA, { vm.registrarAnotados() })
+    }
+    Spacer(Modifier.height(16.dp))
+}
+
+/** «Registrar devolución» de una venta que solo el API tiene pendiente. */
+@Composable
+private fun RegistrarEnCaja(vm: TaquillaViewModel, clientSaleId: String) {
+    FormaDeRegistrar(vm, clientSaleId) { motivo, pin -> vm.registrarEnCaja(clientSaleId, motivo, pin) }
+}
+
+/** Lo ya devuelto que falta registrar: motivo y PIN de gerente, sin volver a entregar dinero. */
+@Composable
+private fun AvisarAlServidor(vm: TaquillaViewModel, id: String) {
+    FormaDeRegistrar(vm, id) { motivo, pin -> vm.avisarConPin(id, motivo, pin) }
+}
+
+@Composable
+private fun FormaDeRegistrar(vm: TaquillaViewModel, id: String, registrar: (String, String) -> Unit) {
+    var abierto by rememberSaveable(id) { mutableStateOf(false) }
+    var motivo by rememberSaveable(id) { mutableStateOf("") }
+    // El PIN solo vive mientras el campo está a la vista.
+    var pin by remember(id) { mutableStateOf("") }
+    Spacer(Modifier.height(8.dp))
+    if (!abierto) {
+        BotonContorno(CobroConTerminal.REGISTRAR_DEVOLUCION, { abierto = true })
+        return
+    }
+    Texto(CobroConTerminal.FALTA_REGISTRAR_DETALLE, color = LocalV4.current.tx2)
+    Spacer(Modifier.height(8.dp))
+    CampoDeAutorizacion(valor = motivo, onCambio = { motivo = it.take(80) }, etiqueta = "Motivo", teclado = KeyboardType.Text)
+    Spacer(Modifier.height(8.dp))
+    CampoDeAutorizacion(
+        valor = pin,
+        onCambio = { pin = it.filter(Char::isDigit).take(8) },
+        etiqueta = "PIN de gerente",
+        teclado = KeyboardType.NumberPassword,
+        oculto = true,
+    )
+    vm.errorDevolver?.let { Texto(it, color = LocalV4.current.bad, peso = FontWeight.SemiBold) }
+    Spacer(Modifier.height(8.dp))
+    BotonContorno(CobroConTerminal.REGISTRAR_DEVOLUCION, { registrar(motivo, pin) })
 }
 
 /** «Actualizar el corte»: el círculo de 48 dp que va en la cabecera, a la derecha del título (no en un renglón propio). */
@@ -415,7 +582,8 @@ internal fun textoDeMontoContado(monto: Double): String =
 private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
     val piel = LocalPiel.current
     var contadoTexto by rememberSaveable { mutableStateOf("") }
-    var pin by rememberSaveable { mutableStateOf("") }
+    // El PIN de gerente no entra al estado guardado de Android.
+    var pin by remember { mutableStateOf("") }
     var porBilletes by rememberSaveable { mutableStateOf(false) }
     val conteo = remember { mutableStateMapOf<Double, Int>() }
     val contado = if (porBilletes) totalDeDenominaciones(conteo).takeIf { conteo.values.any { it > 0 } } else montoDeTexto(contadoTexto)
@@ -499,13 +667,26 @@ private fun HojaDeCierre(vm: TaquillaViewModel, r: PosResumen) {
                     }
                 }
             }
-            if (pidePin) {
+            // Cobros de la terminal sin registrar: el corte los recibe, pero cerrar pide el PIN del gerente.
+            val cuantos = vm.sinRegistrarAlCerrar
+            if (cuantos > 0) {
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    "Con esta diferencia el cierre pide el PIN de tu gerente.",
+                    CobroConTerminal.avisoDeCierre(cuantos),
                     color = c.warn,
                     style = V4Letra.Body.copy(fontSize = 17.sp, lineHeight = 24.sp),
                     modifier = Modifier.padding(horizontal = 6.dp),
                 )
+            }
+            if (pidePin) {
+                if (cuantos == 0) {
+                    Text(
+                        "Con esta diferencia el cierre pide el PIN de tu gerente.",
+                        color = c.warn,
+                        style = V4Letra.Body.copy(fontSize = 17.sp, lineHeight = 24.sp),
+                        modifier = Modifier.padding(horizontal = 6.dp),
+                    )
+                }
                 Spacer(Modifier.height(14.dp))
                 CampoPin(pin) { pin = it }
             }

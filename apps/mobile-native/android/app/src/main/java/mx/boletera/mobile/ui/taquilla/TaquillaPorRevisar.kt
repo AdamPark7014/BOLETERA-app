@@ -43,6 +43,8 @@ import mx.boletera.mobile.ui.v4.V4Tono
 internal fun SeccionPorRevisar(vm: TaquillaViewModel, modifier: Modifier = Modifier) {
     val ventas = vm.ventasPorRevisar
     if (ventas.isEmpty()) return
+    // El gerente pudo resolver alguna desde el panel: se pregunta al abrir la sección.
+    LaunchedEffect(Unit) { vm.revisarPorRevisar() }
     val c = LocalV4.current
     val piel = LocalPiel.current
     // La venta cuyo «Ya devolví» / «Ya la resolví» espera su confirmación de una línea.

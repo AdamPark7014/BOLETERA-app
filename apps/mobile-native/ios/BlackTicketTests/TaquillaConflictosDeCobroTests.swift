@@ -10,6 +10,11 @@ private let cuerpoTotalCambio = #"{"statusCode":409,"code":"ORDER_TOTAL_CHANGED"
 private let cuerpoPorDevolver = #"{"statusCode":409,"code":"SETTLEMENT_REFUND_REQUIRED","message":"No se pudieron emitir los boletos. Devuelve $500.00 en efectivo al cliente.","publicId":"BT-12","refundAmount":500,"currency":"MXN","paymentMethod":"CASH","reason":"seat_lost"}"#
 private let cuerpoFallida = #"{"statusCode":409,"code":"ORDER_FAILED","message":"La venta BT-9 no se completó. Vuelve a intentarlo desde el inicio.","publicId":"BT-9"}"#
 private let cuerpoEnProceso = #"{"statusCode":409,"code":"ORDER_PENDING","message":"La venta BT-7 sigue en proceso. Se volverá a intentar.","publicId":"BT-7"}"#
+private let cuerpoVentaPorDevolver = #"{"statusCode":409,"code":"VENTA_POR_DEVOLVER","message":"Esa venta quedó por devolver."}"#
+private let cuerpoVentaAnulada = #"{"statusCode":409,"code":"VENTA_ANULADA","message":"Esa venta se anuló."}"#
+private let cuerpoVentaDevuelta = #"{"statusCode":409,"code":"VENTA_DEVUELTA","message":"Esa venta ya se devolvió."}"#
+/// Lo que contesta un API sin la ruta de ventas de caja.
+private let sinLaRutaDeVentas = #"{"statusCode":404,"message":"Cannot GET /api/v1/taquilla/ventas","error":"Not Found"}"#
 private let cobroListo = #"{"orderId":"ord-1","publicId":"BT-1","total":500,"quantity":1,"paymentMethod":"CASH"}"#
 private let cobroListo575 = #"{"orderId":"ord-1","publicId":"BT-1","total":575,"quantity":1,"paymentMethod":"CASH"}"#
 
@@ -262,6 +267,14 @@ final class TaquillaConflictosLecturaTests: XCTestCase {
         )
     }
 
+    func testPorRevisarSiElTotalBajoDiceDevolver() {
+        let bajo = TaquillaConflictoDeCobro(tipo: .totalCambio, esperado: 540, total: 500)
+        XCTAssertEqual(
+            TaquillaTextosConflicto.consejoPorRevisar(bajo, monto: 540),
+            "El total bajó de $540.00 a $500.00. Devuelve $40.00 al cliente y avisa a tu supervisor."
+        )
+    }
+
     func testUnaDevolucionGuardadaSeLeeIgualAlReabrirLaApp() {
         let suite = "TaquillaConflictos.devoluciones"
         let defaults = UserDefaults(suiteName: suite) ?? UserDefaults.standard
@@ -270,9 +283,10 @@ final class TaquillaConflictosLecturaTests: XCTestCase {
         let d = TaquillaDevolucion.porCancelar(
             monto: 500, metodo: .mixto, tarjeta: 300, moneda: "MXN", idLocal: "local-1", ahora: "2026-12-21T17:00:00.000Z"
         )
-        almacen.guardar([d], usuarioId: "u1")
+        XCTAssertTrue(almacen.guardar([d], usuarioId: "u1"))
         XCTAssertEqual(TaquillaDevolucionesAlmacen(defaults: defaults).lista(usuarioId: "u1"), [d])
-        XCTAssertEqual(almacen.lista(usuarioId: "u2"), [])
+        // El dinero es de la caja: otro cajero del mismo teléfono también la ve.
+        XCTAssertEqual(almacen.lista(usuarioId: "u2"), [d])
         almacen.guardar([], usuarioId: "u1")
         XCTAssertEqual(almacen.lista(usuarioId: "u1"), [])
     }
@@ -374,11 +388,19 @@ final class TaquillaConflictosDeCobroModeloTests: XCTestCase {
         let inicio: String = Formato.iso(Date().addingTimeInterval(2 * 3600))
         let funciones = #"[{"id":"e1","title":"Gala en el Foro","startsAt":"\#(inicio)","venue":{"name":"Foro Central"},"offers":[{"id":"o1","name":"General","zone":"GEN","basePrice":500,"remainingQuantity":50,"isAvailable":true}],"buyerTypes":[]}]"#
         let cotizacion = #"{"subtotal":500,"fees":0,"taxes":0,"total":500,"discount":0}"#
+        let vence: String = Formato.iso(Date().addingTimeInterval(900))
+        let apartado = #"{"holdIds":["h1"],"seatIds":[],"expiresAt":"\#(vence)","ttlSeconds":900}"#
         ProtocoloFalso.respuesta = { (peticion: URLRequest) -> (codigo: Int, cuerpo: String) in
             let ruta: String = peticion.url?.path ?? ""
             if ruta.hasSuffix("/taquilla/events") { return (200, funciones) }
             if ruta.hasSuffix("/pricing/calculate-cart") { return (200, cotizacion) }
             if ruta.hasSuffix("/taquilla/checkout") { return guion.siguiente() }
+            // En mixto el ensayo del API dice cuánto va en efectivo; sin eso no hay cifra para la terminal.
+            if ruta.hasSuffix("/taquilla/checkout/ensayo") { return (200, cotizacion.replacingOccurrences(of: "}", with: #","cashDue":200}"#)) }
+            if ruta.hasSuffix("/taquilla/holds") || ruta.hasSuffix("/holds/renew") { return (200, apartado) }
+            if ruta.hasSuffix("/taquilla/holds/release") { return (200, "{}") }
+            if ruta.hasSuffix("/anotar") { return (200, "{}") }
+            if ruta.hasSuffix("/taquilla/ventas") { return (404, sinLaRutaDeVentas) }
             return (404, "{}")
         }
         let config = URLSessionConfiguration.ephemeral
@@ -418,6 +440,36 @@ final class TaquillaConflictosDeCobroModeloTests: XCTestCase {
             XCTAssertTrue(verificado)
         }
         return (modelo, caja, almacen)
+    }
+
+    /// Los cuerpos de `POST taquilla/ventas/:clientSaleId/anotar`.
+    private func anotaciones() -> [[String: Any]] {
+        var salida: [[String: Any]] = []
+        for (i, p) in ProtocoloFalso.peticiones.enumerated() where (p.url?.path ?? "").hasSuffix("/anotar") {
+            guard i < ProtocoloFalso.cuerpos.count else { continue }
+            if let objeto = (try? JSONSerialization.jsonObject(with: ProtocoloFalso.cuerpos[i])) as? [String: Any] {
+                salida.append(objeto)
+            }
+        }
+        return salida
+    }
+
+    /// El orden en que salieron «anotar» y el checkout.
+    private func ordenDeRegistro() -> [String] {
+        return ProtocoloFalso.peticiones.compactMap { (p: URLRequest) -> String? in
+            let ruta: String = p.url?.path ?? ""
+            if ruta.hasSuffix("/anotar") { return "anotar" }
+            if ruta.hasSuffix("/taquilla/checkout") { return "checkout" }
+            return nil
+        }
+    }
+
+    /// Confirma el total, abre la terminal y pulsa «Ya cobré».
+    private func cobrarEnTerminal(_ modelo: TaquillaVenderModelo, referencia: String = "AUT9182") async {
+        let abierta: Bool = await modelo.abrirTerminal()
+        XCTAssertTrue(abierta, modelo.avisoCobro ?? modelo.errorVerificacion ?? "la terminal no se abrió")
+        modelo.referenciaTarjeta = referencia
+        await modelo.yaCobre()
     }
 
     private func pedidosDeCobro() -> [[String: Any]] {
@@ -502,64 +554,218 @@ final class TaquillaConflictosDeCobroModeloTests: XCTestCase {
         XCTAssertNil(modelo.cobrado)
     }
 
-    func testTotalCambiadoConLaTerminalYaCobradaPideLaDiferenciaYGuardaElAvisoEnElCorte() async throws {
-        cobros = [(409, cuerpoTotalCambio), (200, cobroListo575)]
-        let (modelo, caja, _) = try await armar("total-tarjeta", metodo: .tarjeta)
-        await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
-        XCTAssertEqual(modelo.totalCambiado?.enTerminal, 500)
-        XCTAssertEqual(modelo.totalCambiado?.aviso.confirmar, "Ya cobré los $75.00")
-        XCTAssertEqual(modelo.totalCambiado?.aviso.cancelar, "Cancelar y devolver $500.00")
-        XCTAssertEqual(caja.incidentes.first?.tipo, .totalCambio, "Si se cierra la app, el cobro de la terminal sigue en el Corte")
-        XCTAssertEqual(caja.incidentes.first?.monto, 500)
+    // MARK: La terminal en dos pasos
 
-        let esperado = modelo.aceptarTotalCambiado()
-        await modelo.cobrar(recibidoTexto: "", totalEsperado: esperado)
-        let pedidos = pedidosDeCobro()
-        XCTAssertEqual(pedidos.count, 2)
-        XCTAssertEqual(pedidos[0]["clientSaleId"] as? String, pedidos[1]["clientSaleId"] as? String)
-        XCTAssertEqual(pedidos[1]["expectedTotal"] as? Double, 575)
-        XCTAssertNotNil(modelo.cobrado)
-        XCTAssertTrue(caja.incidentes.isEmpty, "Al registrarse la venta el aviso se resuelve solo")
+    /// Contesta otra cotización a partir de aquí (el precio cambió en el servidor).
+    private func cotizarAhora(_ total: Int) {
+        let antes = ProtocoloFalso.respuesta
+        ProtocoloFalso.respuesta = { (peticion: URLRequest) -> (codigo: Int, cuerpo: String) in
+            let ruta: String = peticion.url?.path ?? ""
+            if ruta.hasSuffix("/pricing/calculate-cart") || ruta.hasSuffix("/taquilla/checkout/ensayo") {
+                return (200, #"{"subtotal":\#(total),"fees":0,"taxes":0,"total":\#(total),"discount":0}"#)
+            }
+            return antes?(peticion) ?? (404, "{}")
+        }
     }
 
-    func testCancelarConLaTerminalYaCobradaDejaLaDevolucionDeTodoLoCobrado() async throws {
-        cobros = [(409, cuerpoTotalCambio)]
-        let (modelo, caja, _) = try await armar("total-cancelar-tarjeta", metodo: .tarjeta)
+    private func cotizaciones() -> Int {
+        return ProtocoloFalso.peticiones.filter { (p: URLRequest) -> Bool in
+            let ruta: String = p.url?.path ?? ""
+            return ruta.hasSuffix("/pricing/calculate-cart") || ruta.hasSuffix("/taquilla/checkout/ensayo")
+        }.count
+    }
+
+    func testAbrirLaTerminalCongelaLaVentaSinMandarNada() async throws {
+        let (modelo, caja, almacen) = try await armar("abre-terminal", metodo: .tarjeta)
+        let abierta: Bool = await modelo.abrirTerminal()
+        XCTAssertTrue(abierta, modelo.avisoCobro ?? modelo.errorVerificacion ?? "")
+        XCTAssertEqual(caja.cobroEnTerminal?.total, 500)
+        XCTAssertEqual(caja.cobroEnTerminal?.tarjeta, 500)
+        XCTAssertEqual(caja.cobroEnTerminal?.paso, .enTerminal)
+
+        let antes = cotizaciones()
+        cotizarAhora(575)
+        let sigue: Bool = await modelo.verificarTotalParaTerminal(forzar: true)
+        XCTAssertTrue(sigue)
+        XCTAssertEqual(cotizaciones(), antes, "Con la terminal abierta la cifra ya no se mueve")
+        XCTAssertEqual(modelo.totalACobrar, 500)
+
+        modelo.elegirMetodo(.efectivo)
+        XCTAssertEqual(modelo.metodo, .tarjeta, "Con la terminal abierta la forma de pago no se cambia")
+        XCTAssertNotNil(modelo.cobroEnTerminal)
         await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
-        XCTAssertTrue(modelo.cancelarTotalCambiado())
+        XCTAssertTrue(pedidosDeCobro().isEmpty, "Nada se manda antes de «Ya cobré»")
+        XCTAssertTrue(anotaciones().isEmpty)
+
+        let reabierta = TaquillaCaja(almacen: almacen)
+        reabierta.configurar(usuario: cajero(), api: apiFalsa())
+        XCTAssertEqual(reabierta.cobroEnTerminal?.clientSaleId, caja.cobroEnTerminal?.clientSaleId, "Se pregunta por la misma venta")
+    }
+
+    func testSiElTotalCambioAlRevisarNoSeAbreLaTerminal() async throws {
+        let (modelo, caja, _) = try await armar("terminal-cambio", metodo: .tarjeta)
+        cotizarAhora(575)
+        let abierta: Bool = await modelo.abrirTerminal()
+        XCTAssertFalse(abierta, "Primero se enseña el total nuevo")
+        XCTAssertNil(caja.cobroEnTerminal)
+        XCTAssertEqual(modelo.totalACobrar, 575)
+        XCTAssertNotNil(modelo.avisoCobro)
+        XCTAssertTrue(pedidosDeCobro().isEmpty)
+
+        let otraVez: Bool = await modelo.abrirTerminal()
+        XCTAssertTrue(otraVez, modelo.avisoCobro ?? modelo.errorVerificacion ?? "")
+        XCTAssertEqual(caja.cobroEnTerminal?.total, 575)
+    }
+
+    func testYaCobreAnotaYDespuesRegistraConLaMismaClave() async throws {
+        cobros = [(200, cobroListo)]
+        let (modelo, caja, _) = try await armar("anota-y-registra", metodo: .tarjeta)
+        await cobrarEnTerminal(modelo)
+        XCTAssertEqual(ordenDeRegistro(), ["anotar", "checkout"])
+        XCTAssertEqual(anotaciones().first?["monto"] as? Double, 500)
+        XCTAssertEqual(anotaciones().first?["forma"] as? String, "CARD")
+        XCTAssertEqual(anotaciones().first?["referencia"] as? String, "AUT9182")
+        XCTAssertEqual(anotaciones().first?["sessionId"] as? String, "s1")
+        XCTAssertNotNil(modelo.cobrado)
+        XCTAssertNil(caja.cobroEnTerminal)
+        XCTAssertNil(caja.devolucionActual)
+    }
+
+    func testSiElServidorDicePorDevolverQuedaLaDevolucionYNoSeReenvia() async throws {
+        cobros = [(409, cuerpoVentaPorDevolver)]
+        let (modelo, caja, almacen) = try await armar("por-devolver-del-servidor", metodo: .tarjeta)
+        await cobrarEnTerminal(modelo)
+
         let d = caja.devolucionActual
+        XCTAssertEqual(d?.origen, .cobradoSinBoleto)
         XCTAssertEqual(d?.monto, 500)
         XCTAssertEqual(d?.tarjeta, 500)
         XCTAssertEqual(d?.efectivo, 0)
-        XCTAssertEqual(d?.origen, .totalCancelado)
-        XCTAssertTrue(caja.incidentes.isEmpty, "La devolución ya lo dice: no se cuenta dos veces")
+        XCTAssertEqual(d?.referencia, "AUT9182")
+        XCTAssertEqual(d?.clientSaleId, pedidosDeCobro().first?["clientSaleId"] as? String)
+        XCTAssertEqual(d?.terminalId, "t1")
+        XCTAssertEqual(d?.sessionId, "s1")
+        XCTAssertNil(caja.cobroEnTerminal)
+        XCTAssertNil(modelo.cobrado)
         XCTAssertTrue(modelo.devolverAlCerrar)
-        let antes = pedidosDeCobro().count
-        await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
-        XCTAssertEqual(pedidosDeCobro().count, antes, "Con una devolución por hacer no se cobra")
+
+        await modelo.reintentarRegistro()
+        await modelo.revisarPendientes()
+        XCTAssertEqual(pedidosDeCobro().count, 1, "No se reenvía")
+
+        let reabierta = TaquillaCaja(almacen: almacen)
+        reabierta.configurar(usuario: cajero(), api: apiFalsa())
+        XCTAssertEqual(reabierta.devolucionActual?.referencia, "AUT9182", "Cerrar la app no pierde el cobro")
     }
 
-    func testEnElMixtoLaDiferenciaSubeElEfectivoYLaTarjetaYaCobradaNoSeMueve() async throws {
-        cobros = [(409, cuerpoTotalCambio), (200, cobroListo575)]
-        let (modelo, _, _) = try await armar("total-mixto", metodo: .mixto)
-        modelo.efectivoMixtoTexto = "200"
-        await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
-        XCTAssertEqual(modelo.totalCambiado?.enTerminal, 300, "La terminal cobró la parte de tarjeta")
-        XCTAssertEqual(
-            modelo.totalCambiado?.aviso.lineas,
-            ["La tarjeta ya cobró $300.00. El total ahora es $575.00: faltan $75.00 en efectivo."]
-        )
-        let esperado = modelo.aceptarTotalCambiado()
-        XCTAssertEqual(modelo.efectivoMixto, 275)
-        await modelo.cobrar(recibidoTexto: "", totalEsperado: esperado)
+    func testUnaVentaYaDevueltaNiSeRegistraNiSeDevuelveOtraVez() async throws {
+        cobros = [(409, cuerpoVentaDevuelta)]
+        let (modelo, caja, _) = try await armar("ya-devuelta", metodo: .tarjeta)
+        await cobrarEnTerminal(modelo)
+        XCTAssertNil(caja.devolucionActual)
+        XCTAssertNil(caja.cobroEnTerminal)
+        XCTAssertNil(modelo.cobrado)
+        XCTAssertEqual(modelo.avisoDeAnotado, CobroConTerminal.yaDevuelta)
+    }
+
+    func testSinRespuestaLaVentaSigueCobradaYSeReenviaConLaMismaClave() async throws {
+        cobros = [(502, "{}"), (200, cobroListo)]
+        let (modelo, caja, _) = try await armar("sin-respuesta", metodo: .tarjeta)
+        await cobrarEnTerminal(modelo)
+        XCTAssertEqual(caja.cobroEnTerminal?.paso, .cobrada)
+        XCTAssertNotNil(modelo.errorRegistro)
+        XCTAssertNil(caja.devolucionActual)
+        XCTAssertNil(modelo.cobrado)
+
+        await modelo.reintentarRegistro()
+        XCTAssertNotNil(modelo.cobrado)
+        XCTAssertNil(caja.cobroEnTerminal)
         let pedidos = pedidosDeCobro()
         XCTAssertEqual(pedidos.count, 2)
-        let partes = (pedidos[1]["paymentParts"] as? [[String: Any]]) ?? []
-        let efectivo: Double = partes.first(where: { ($0["method"] as? String) == "CASH" })?["amount"] as? Double ?? -1
-        let tarjeta: Double = partes.first(where: { ($0["method"] as? String) == "CARD" })?["amount"] as? Double ?? -1
-        XCTAssertEqual(efectivo, 275, accuracy: 0.001)
-        XCTAssertEqual(tarjeta, 300, accuracy: 0.001)
         XCTAssertEqual(pedidos[0]["clientSaleId"] as? String, pedidos[1]["clientSaleId"] as? String)
+        XCTAssertEqual(anotaciones().count, 1, "Lo que el servidor ya sabe no se vuelve a anotar")
+    }
+
+    func testAnotarParaElGerenteLiberaLaCajaYLaVentaSeRegistraSola() async throws {
+        cobros = [(502, "{}"), (200, cobroListo)]
+        let (modelo, caja, _) = try await armar("anotar-gerente", metodo: .tarjeta)
+        await cobrarEnTerminal(modelo)
+        XCTAssertNil(modelo.anotarParaElGerente(referencia: "", motivo: ""), "Ya tiene la referencia de la terminal")
+        XCTAssertNil(caja.cobroEnTerminal, "La caja queda libre")
+        XCTAssertEqual(caja.cobrosAnotados.count, 1)
+        XCTAssertEqual(caja.sinRegistrarAlCerrar, 1)
+
+        await modelo.revisarPendientes()
+        XCTAssertTrue(caja.cobrosAnotados.isEmpty)
+        XCTAssertNil(caja.devolucionActual)
+        XCTAssertNotNil(modelo.avisoDeAnotado)
+        let pedidos = pedidosDeCobro()
+        XCTAssertEqual(pedidos.count, 2)
+        XCTAssertEqual(pedidos[0]["clientSaleId"] as? String, pedidos[1]["clientSaleId"] as? String)
+    }
+
+    func testEnElMixtoLaDevolucionReparteEfectivoYTarjeta() async throws {
+        cobros = [(409, cuerpoVentaAnulada)]
+        let (modelo, caja, _) = try await armar("sin-boleto-mixto", metodo: .mixto)
+        modelo.cambiarEfectivoMixto("200")
+        await cobrarEnTerminal(modelo)
+        XCTAssertEqual(anotaciones().first?["forma"] as? String, "MIXED")
+        XCTAssertEqual(caja.devolucionActual?.origen, .cobradoSinBoleto)
+        XCTAssertEqual(caja.devolucionActual?.monto, 500)
+        XCTAssertEqual(caja.devolucionActual?.tarjeta, 300)
+        XCTAssertEqual(caja.devolucionActual?.efectivo, 200)
+    }
+
+    func testSinLaFilaDeLaVentaAnuladaNoSePideDevolver() async throws {
+        cobros = [(409, cuerpoVentaAnulada)]
+        let (modelo, caja, _) = try await armar("anulada-sin-fila", metodo: .tarjeta)
+        let antes = ProtocoloFalso.respuesta
+        ProtocoloFalso.respuesta = { (peticion: URLRequest) -> (codigo: Int, cuerpo: String) in
+            if (peticion.url?.path ?? "").hasSuffix("/taquilla/ventas") { return (200, #"{"ventas":[]}"#) }
+            return antes?(peticion) ?? (404, "{}")
+        }
+        await cobrarEnTerminal(modelo)
+        XCTAssertNil(caja.devolucionActual)
+        XCTAssertEqual(caja.cobroEnTerminal?.paso, .cobrada)
+        XCTAssertEqual(modelo.errorRegistro, CobroConTerminal.sinRevisarAnulada)
+    }
+
+    func testSinCifraDelApiNoHayToqueNiSePuedeMarcarSinMotivo() async throws {
+        cobros = [(409, cuerpoVentaPorDevolver)]
+        let (modelo, caja, _) = try await armar("sin-cifra")
+        await modelo.cobrar(recibidoTexto: "")
+        let d: TaquillaDevolucion = try XCTUnwrap(caja.devolucionActual)
+        XCTAssertEqual(d.montoPorConfirmar, true)
+        XCTAssertFalse(caja.esDeUnToque(d))
+        XCTAssertFalse(d.puedeMarcarDevuelta(referencia: "", motivo: "", pin: "", pidePin: false))
+        XCTAssertTrue(d.puedeMarcarDevuelta(referencia: "", motivo: "se le dio", pin: "", pidePin: false))
+    }
+
+    func testSoloUnEstadoFinalDelServidorDejaDeReenviarse() {
+        for cuerpo in [cuerpoVentaPorDevolver, cuerpoVentaAnulada, cuerpoVentaDevuelta, cuerpoTotalCambio, cuerpoPorDevolver,
+                       cuerpoFallida] {
+            XCTAssertNotNil(CobroConTerminal.codigoFinal(error409(cuerpo)), cuerpo)
+        }
+        let ocupado = #"{"statusCode":409,"message":"Seat A1 held by another user","error":"Conflict"}"#
+        let transicion = #"{"statusCode":409,"code":"TRANSICION_INVALIDA","message":"Esa venta no admite el cambio."}"#
+        let enCurso = #"{"statusCode":409,"message":"Ya existe una orden en curso con esa clave de idempotencia"}"#
+        for cuerpo in [cuerpoEnProceso, ocupado, transicion, enCurso] {
+            XCTAssertNil(CobroConTerminal.codigoFinal(error409(cuerpo)), cuerpo)
+        }
+        let vencido = ApiError.desde(codigo: 400, cuerpo: Data(#"{"message":"Some holds expired or missing"}"#.utf8))
+        XCTAssertNil(CobroConTerminal.codigoFinal(vencido), "Quién queda por devolver lo decide el servidor")
+    }
+
+    func testLaPantallaDeCobradoSinBoletoDiceQueSeDevuelveEnLaTerminal() {
+        let d = TaquillaDevolucion.sinBoleto(
+            monto: 630, metodo: .tarjeta, tarjeta: 630, moneda: "MXN", referencia: " 4821 ",
+            clientSaleId: "c1", terminalId: "t1", sessionId: "s1", ahora: "2026-12-25T12:00:00Z"
+        )
+        let t = TaquillaTextosConflicto.pantallaDevolver(d)
+        XCTAssertEqual(t.titulo, "Cobrado sin boleto: devuelve en la terminal")
+        XCTAssertEqual(t.folio, "Referencia de la terminal: 4821")
+        XCTAssertEqual(t.lineas, ["Tarjeta $630.00: anula el cobro en la terminal"])
+        XCTAssertEqual(d.id, "c1", "El mismo cobro no se anota dos veces")
     }
 
     // MARK: SETTLEMENT_REFUND_REQUIRED
@@ -597,7 +803,7 @@ final class TaquillaConflictosDeCobroModeloTests: XCTestCase {
     func testPorDevolverConTarjetaDevuelveEnLaTerminalYNoEnEfectivo() async throws {
         cobros = [(409, cuerpoPorDevolver)]
         let (modelo, caja, _) = try await armar("por-devolver-tarjeta", metodo: .tarjeta)
-        await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
+        await cobrarEnTerminal(modelo)
         XCTAssertEqual(caja.devolucionActual?.tarjeta, 500)
         XCTAssertEqual(caja.devolucionActual?.efectivo, 0)
     }
@@ -605,8 +811,8 @@ final class TaquillaConflictosDeCobroModeloTests: XCTestCase {
     func testPorDevolverEnUnMixtoSeReparteEnEfectivoYTarjeta() async throws {
         cobros = [(409, cuerpoPorDevolver)]
         let (modelo, caja, _) = try await armar("por-devolver-mixto", metodo: .mixto)
-        modelo.efectivoMixtoTexto = "200"
-        await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
+        modelo.cambiarEfectivoMixto("200")
+        await cobrarEnTerminal(modelo)
         XCTAssertEqual(caja.devolucionActual?.efectivo, 200)
         XCTAssertEqual(caja.devolucionActual?.tarjeta, 300)
     }
@@ -629,16 +835,13 @@ final class TaquillaConflictosDeCobroModeloTests: XCTestCase {
         XCTAssertNotNil(modelo.cobrado)
     }
 
-    func testVentaFallidaConTarjetaDejaElAvisoDeLaTerminalHastaQueLaVentaSeRegistra() async throws {
-        cobros = [(409, cuerpoFallida), (200, cobroListo)]
+    func testVentaFallidaConTarjetaQuedaPorDevolverConSuClave() async throws {
+        cobros = [(409, cuerpoFallida)]
         let (modelo, caja, _) = try await armar("fallida-tarjeta", metodo: .tarjeta)
-        await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
-        XCTAssertEqual(caja.incidentes.first?.tipo, .ventaFallida)
-        XCTAssertEqual(caja.incidentes.count, 1)
-        _ = await esperar { modelo.totalVerificado }
-        await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
-        XCTAssertNotNil(modelo.cobrado)
-        XCTAssertTrue(caja.incidentes.isEmpty, "Registrada con la clave nueva: el cobro de la terminal ya tiene venta")
+        await cobrarEnTerminal(modelo)
+        XCTAssertEqual(caja.devolucionActual?.clientSaleId, pedidosDeCobro().first?["clientSaleId"] as? String)
+        XCTAssertEqual(pedidosDeCobro().count, 1, "Una venta cobrada no se manda con otra clave")
+        XCTAssertNil(modelo.cobrado)
     }
 
     // MARK: ORDER_PENDING con el cajero presente
@@ -661,21 +864,19 @@ final class TaquillaConflictosDeCobroModeloTests: XCTestCase {
         XCTAssertNotNil(modelo.cobrado)
     }
 
-    func testOrderPendingConTarjetaDejaElCobroSinConfirmarYNoSinVenta() async throws {
+    func testOrderPendingConTarjetaSigueCobradaYSeRegistraConLaMismaClave() async throws {
         cobros = [(409, cuerpoEnProceso), (200, cobroListo)]
         let (modelo, caja, _) = try await armar("pendiente-tarjeta", metodo: .tarjeta)
-        await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
+        await cobrarEnTerminal(modelo)
         XCTAssertNil(modelo.cobrado)
-        XCTAssertEqual(caja.incidentes.count, 1)
-        XCTAssertEqual(caja.incidentes.first?.tipo, .sinConfirmar, "La venta puede completarse: nunca «sin venta»")
-        XCTAssertTrue(modelo.hayCobroSinConfirmar)
-        _ = await esperar { modelo.totalVerificado }
-        await modelo.cobrar(recibidoTexto: "", totalEsperado: 500)
+        XCTAssertEqual(caja.cobroEnTerminal?.paso, .cobrada)
+        XCTAssertNil(caja.devolucionActual, "La venta puede completarse: nada que devolver")
+        await modelo.reintentarRegistro()
         let pedidos = pedidosDeCobro()
         XCTAssertEqual(pedidos.count, 2)
         XCTAssertEqual(pedidos[0]["clientSaleId"] as? String, pedidos[1]["clientSaleId"] as? String)
         XCTAssertNotNil(modelo.cobrado)
-        XCTAssertTrue(caja.incidentes.isEmpty, "Registrada: el cobro de la terminal ya tiene venta")
+        XCTAssertNil(caja.cobroEnTerminal)
     }
 
     // MARK: Reintento incierto: misma clave
@@ -733,6 +934,7 @@ final class TaquillaConflictosDeCobroColaTests: XCTestCase {
         let guion = self.guion
         ProtocoloFalso.respuesta = { (peticion: URLRequest) -> (codigo: Int, cuerpo: String) in
             if (peticion.url?.path ?? "").contains("/taquilla/offline/sync/") { return guion.siguiente() }
+            if (peticion.url?.path ?? "").hasSuffix("/taquilla/ventas") { return (404, sinLaRutaDeVentas) }
             return (404, "{}")
         }
         let config = URLSessionConfiguration.ephemeral
@@ -814,6 +1016,11 @@ final class TaquillaConflictosDeCobroColaTests: XCTestCase {
         XCTAssertEqual(caja.pendientesSinSenal, 1)
         caja.resolverPorRevisar(clientSaleId: "c1")
         XCTAssertEqual(caja.pendientesSinSenal, 0)
+        // Queda anotada como devuelta: nadie la devuelve otra vez aunque el servidor la tenga sin registrar.
+        XCTAssertEqual(caja.devoluciones.first?.clientSaleId, "c1")
+        XCTAssertNotNil(caja.devoluciones.first?.devuelto)
+        XCTAssertEqual(caja.devoluciones.first?.motivo, CobroConTerminal.resueltaEnCaja)
+        XCTAssertNil(caja.devolucionActual)
     }
 
     func testVentaFallidaEnLaColaNoSeReintentaEnBucle() async {
@@ -1154,6 +1361,7 @@ final class TaquillaConflictosDeCobroColaTests: XCTestCase {
             if ruta.contains("/taquilla/offline/sync/") { return sync.siguiente() }
             if ruta.hasSuffix("/taquilla/manager-pin/verify") { return pin.siguiente() }
             if ruta.hasSuffix("/taquilla/session/end") { return (200, cierre) }
+            if ruta.hasSuffix("/taquilla/ventas") { return (404, sinLaRutaDeVentas) }
             return (404, "{}")
         }
         let modelo = TaquillaCorteModelo()

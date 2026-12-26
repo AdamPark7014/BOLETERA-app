@@ -51,10 +51,10 @@ struct TaquillaConflictoDeCobro: Codable, Equatable {
     static let codigoVentaFallida = "ORDER_FAILED"
     static let codigoEnProceso = "ORDER_PENDING"
 
-    /// Cuánto sube el cobro con el total nuevo (siempre mayor a 0 en un `totalCambio`).
+    /// Cuánto cambia el cobro con el total nuevo (siempre mayor a 0 en un `totalCambio`): falta si subió, sobra si bajó.
     var diferencia: Double {
         guard let esperado, let total else { return 0 }
-        return TaquillaDinero.redondear2(max(0, total - esperado))
+        return TaquillaDinero.redondear2(abs(total - esperado))
     }
 
     // MARK: Cuerpo del error
@@ -248,25 +248,207 @@ struct TaquillaTotalCambiado: Equatable, Identifiable {
 
 // MARK: Devolver
 
-/// Una devolución que el cajero todavía debe hacer. Se guarda en el teléfono hasta «Ya lo devolví»: cerrar la app no la pierde.
+/// Una devolución que el cajero todavía debe hacer. Se guarda en el teléfono: cerrar la app no la pierde. Ya devuelta (o en
+/// manos del gerente) se conserva y sale en el Corte.
 struct TaquillaDevolucion: Codable, Equatable, Identifiable {
     enum Origen: String, Codable {
         /// El servidor dijo «por devolver» (409 `SETTLEMENT_REFUND_REQUIRED`).
         case servidor
         /// El cajero canceló la venta porque el total cambió con la terminal ya cobrada.
         case totalCancelado
+        /// La terminal cobró y el servidor contestó 409: no hay orden ni boletos.
+        case cobradoSinBoleto
     }
 
     /// El folio de la venta (`publicId`) o un id local si no hay orden.
-    let id: String
+    var id: String
     let folio: String?
-    let monto: Double
-    let efectivo: Double
-    let tarjeta: Double
+    var monto: Double
+    var efectivo: Double
+    var tarjeta: Double
     let moneda: String
     let origen: Origen
     /// Cuándo se detectó (ISO).
-    let creada: String
+    var creada: String
+    /// Solo en «cobrado sin boleto»: la referencia que tecleó el cajero y la venta a la que pertenece el cobro. Con esto se
+    /// podrá registrar después en el servidor.
+    var referencia: String? = nil
+    var clientSaleId: String? = nil
+    var terminalId: String? = nil
+    var sessionId: String? = nil
+    /// Cuándo se marcó devuelto y con qué referencia.
+    var devuelto: String? = nil
+    var referenciaDevolucion: String? = nil
+    /// «Lo resuelve el gerente»: la caja sigue vendiendo y el caso queda en el Corte.
+    var paraGerente: Bool? = nil
+    /// Lo que dijo el servidor al no registrar la venta, o por qué no hay referencia.
+    var motivo: String? = nil
+    /// La función y los lugares de la venta que no se registró: para saber de qué cobro se habla.
+    var funcion: String? = nil
+    var lugares: String? = nil
+    /// Ya viajó anotado en un corte: no vuelve a pedir el PIN al cerrar.
+    var reportada: Bool? = nil
+    /// Falta avisarle al servidor que ya se devolvió (sin señal al marcarla).
+    var porAvisar: Bool? = nil
+    /// Venta mixta que este teléfono no guarda: no se sabe cuánto fue con tarjeta.
+    var mixtoSinReparto: Bool? = nil
+    /// Quién cobró: solo esa persona avisa sin PIN.
+    var cajeroId: String? = nil
+    /// El servidor no sabe cuánto se cobró: `monto` es 0 y no se enseña como cifra.
+    var montoPorConfirmar: Bool? = nil
+    /// Llave de esta devolución en el servidor: la misma en cada reintento.
+    var devolucionId: String? = nil
+    /// La de la parte en efectivo de una mixta, que se devuelve aparte.
+    var devolucionIdEfectivo: String? = nil
+    /// Lo de tarjeta, ¿sale en efectivo del cajón? Lo contesta el cajero.
+    var delCajon: Bool? = nil
+    /// Cuánto salió del cajón, según el servidor.
+    var montoDelCajon: Double? = nil
+    /// Lo que tecleó el cajero cuando el monto estaba por confirmar.
+    var montoTecleado: Double? = nil
+    /// La cifra de la venta que manda el servidor, solo como referencia.
+    var montoDeLaVenta: Double? = nil
+    /// Ya se mandó: la cifra no se cambia (con la misma llave el servidor la rechaza).
+    var enviada: Bool? = nil
+    /// De qué organización es: en un teléfono con dos, cada una ve solo lo suyo.
+    var organizacionId: String? = nil
+    /// Mixta sin reparto conocido: cuánto se cobró en efectivo y cuánto con tarjeta, escrito por el gerente.
+    var cobroEfectivo: Double? = nil
+    var cobroTarjeta: Double? = nil
+    /// Turno en que se entregó el dinero, si se anotó sin conexión.
+    var devueltaEnTurno: String? = nil
+    /// El API ya la tiene, sin registrar: falta que un gerente la registre.
+    var porRegistrar: Double? = nil
+    /// El API no aceptó registrarla tal como se anotó: no se reintenta sola.
+    var rechazada: Bool? = nil
+
+    var repartidaAMano: Bool { return cobroEfectivo != nil && cobroTarjeta != nil }
+
+    /// ¿Hay que escribir cuánto se cobró en efectivo y cuánto con tarjeta?
+    var seReparteAMano: Bool { return mixtoSinReparto == true || repartidaAMano }
+
+    /// La misma devolución con otra cifra: es otra devolución para el API, así que las llaves no se reusan. Con dos formas de
+    /// pago ya no se sabe cuánto queda de cada una.
+    func conCifra(_ cifra: Double) -> TaquillaDevolucion {
+        if montoPorConfirmar != true && abs(cifra - monto) < 0.005 { return self }
+        let mixta: Bool = mixtoSinReparto == true || repartidaAMano || (efectivo > 0.004 && tarjeta > 0.004)
+        let enEfectivo: Bool = !mixta && tarjeta <= 0.004 && (efectivo > 0.004 || origen == .servidor)
+        var salida = self
+        salida.monto = cifra
+        salida.efectivo = enEfectivo ? cifra : 0
+        salida.tarjeta = enEfectivo ? 0 : cifra
+        salida.mixtoSinReparto = mixta ? true : nil
+        salida.montoPorConfirmar = nil
+        salida.cobroEfectivo = nil
+        salida.cobroTarjeta = nil
+        salida.devolucionId = nil
+        salida.devolucionIdEfectivo = nil
+        salida.enviada = nil
+        salida.rechazada = nil
+        return salida
+    }
+
+    /// Las dos partes que el API dice que faltan: se proponen tal cual.
+    func conReparto(_ falta: Double, enEfectivo: Double, conTarjeta: Double) -> TaquillaDevolucion {
+        let igual: Bool = montoPorConfirmar != true && mixtoSinReparto != true && !repartidaAMano
+            && abs(monto - falta) < 0.005 && abs(efectivo - enEfectivo) < 0.005 && abs(tarjeta - conTarjeta) < 0.005
+        if igual { return self }
+        var salida = self
+        salida.monto = falta
+        salida.efectivo = enEfectivo
+        salida.tarjeta = conTarjeta
+        salida.mixtoSinReparto = nil
+        salida.montoPorConfirmar = nil
+        salida.cobroEfectivo = nil
+        salida.cobroTarjeta = nil
+        salida.devolucionId = nil
+        salida.devolucionIdEfectivo = nil
+        salida.delCajon = nil
+        salida.montoTecleado = nil
+        salida.enviada = nil
+        salida.rechazada = nil
+        return salida
+    }
+
+    /// Lo que el servidor dice que todavía falta: una devolución nueva, que llevará su propia llave.
+    func resto(_ falta: Double, ahora: String) -> TaquillaDevolucion {
+        var salida = conCifra(falta)
+        salida.id = "resto-" + (devolucionId ?? id)
+        salida.creada = ahora
+        salida.devuelto = nil
+        salida.referenciaDevolucion = nil
+        salida.devolucionId = nil
+        salida.devolucionIdEfectivo = nil
+        salida.delCajon = nil
+        salida.montoDelCajon = nil
+        salida.montoTecleado = nil
+        salida.enviada = nil
+        salida.porAvisar = nil
+        salida.reportada = nil
+        salida.paraGerente = nil
+        salida.motivo = CobroConTerminal.faltaLaDiferencia
+        salida.mixtoSinReparto = (mixtoSinReparto == true || repartidaAMano) ? true : nil
+        salida.cobroEfectivo = nil
+        salida.cobroTarjeta = nil
+        salida.devueltaEnTurno = nil
+        salida.porRegistrar = nil
+        salida.rechazada = nil
+        return salida
+    }
+
+    /// Lo tecleado es más que la cifra de la venta: se avisa antes de mandar; el servidor decide.
+    func esMasQueLaVenta(_ tecleado: Double?) -> Bool {
+        guard montoPorConfirmar == true, let tecleado, let montoDeLaVenta else { return false }
+        return tecleado > montoDeLaVenta + 0.004
+    }
+
+    /// ¿Falta que el cajero haga algo?
+    var porHacer: Bool { return devuelto == nil && paraGerente != true }
+
+    /// ¿Hubo cobro en la terminal? Entonces la devolución se anota con su referencia.
+    var enTerminal: Bool { return origen == .cobradoSinBoleto || tarjeta > 0.004 }
+
+    /// ¿Lo que se devuelve vuelve a la tarjeta? A lo que queda solo en efectivo no le toca la terminal.
+    func devueltaALaTarjeta(delCajon: Bool?) -> Bool {
+        let soloEfectivo: Bool = !seReparteAMano && montoPorConfirmar != true && efectivo > 0.004 && tarjeta <= 0.004
+        return enTerminal && delCajon != true && !soloEfectivo
+    }
+
+    /// «Marcar devuelto». Con PIN: motivo y PIN de gerente. Sin PIN (sin conexión, o sin nada que avisar): a la tarjeta, la
+    /// referencia de la devolución (y la del cobro, si no la traía) o el motivo de que no la haya; del cajón, el motivo.
+    func puedeMarcarDevuelta(
+        referencia: String, referenciaTerminal: String = "", motivo: String, pin: String, pidePin: Bool, delCajon: Bool? = nil
+    ) -> Bool {
+        func lleno(_ t: String) -> Bool { return !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if pidePin { return lleno(motivo) && lleno(pin) }
+        if !enTerminal { return origen != .servidor || lleno(motivo) }
+        if !devueltaALaTarjeta(delCajon: delCajon ?? self.delCajon) { return lleno(motivo) }
+        return lleno(motivo) || (lleno(referencia) && (lleno(self.referencia ?? "") || lleno(referenciaTerminal)))
+    }
+
+    /// Con terminal, qué pasó y qué hacer: «… Devuelve en la terminal (ref. 482913) y anota la devolución.»
+    func explicacion(porOmision: String) -> String {
+        if !enTerminal { return porOmision }
+        var que: String = porOmision
+        if let m = motivo?.trimmingCharacters(in: .whitespacesAndNewlines), !m.isEmpty {
+            que = m.hasSuffix(".") ? m : m + "."
+        }
+        let ref: String = (referencia?.isEmpty == false) ? " (ref. \(referencia ?? ""))" : ""
+        return "\(que) Devuelve en la terminal\(ref) y anota la devolución."
+    }
+
+    /// «Devuelto · ref. 991», «Lo resuelve el gerente» o «Por devolver».
+    var estadoEnElCorte: String {
+        if devuelto != nil {
+            let ref: String = referenciaDevolucion.map { " · ref. \($0)" } ?? ""
+            var cajon: String = ""
+            if let salio = montoDelCajon, salio > 0.004 { cajon = " · del cajón \(Formato.moneda(salio))" }
+            let falta: Bool = porAvisar == true || porRegistrar != nil
+            return "Devuelto" + ref + cajon + (falta ? " · falta registrar la devolución" : "")
+        }
+        if paraGerente == true { return "Lo resuelve el gerente" }
+        return "Por devolver"
+    }
 
     /// La devolución que sale de un 409 `SETTLEMENT_REFUND_REQUIRED`, repartida con la forma de pago de la venta. `tarjeta`: lo
     /// que la terminal ya había cobrado (con tarjeta, todo; en el mixto, su parte).
@@ -291,6 +473,22 @@ struct TaquillaDevolucion: Codable, Equatable, Identifiable {
             moneda: moneda, origen: .totalCancelado, creada: ahora
         )
     }
+
+    /// El cobro que la terminal aprobó y no tiene boletos. La clave es la de la venta: el mismo cobro no se anota dos veces.
+    /// `tarjeta`: lo que cobró la terminal (con tarjeta, todo; en el mixto, su parte).
+    static func sinBoleto(
+        monto: Double, metodo: TaquillaMetodoPago, tarjeta: Double, moneda: String, referencia: String?,
+        clientSaleId: String, terminalId: String, sessionId: String, ahora: String, origen: Origen = .cobradoSinBoleto
+    ) -> TaquillaDevolucion {
+        let partes = TaquillaTextosConflicto.repartirDevolucion(monto: monto, metodo: metodo, tarjeta: tarjeta)
+        let tecleada: String = (referencia ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return TaquillaDevolucion(
+            id: clientSaleId, folio: nil, monto: TaquillaDinero.redondear2(monto), efectivo: partes.efectivo,
+            tarjeta: partes.tarjeta, moneda: moneda, origen: origen, creada: ahora,
+            referencia: tecleada.isEmpty ? nil : tecleada, clientSaleId: clientSaleId, terminalId: terminalId,
+            sessionId: sessionId
+        )
+    }
 }
 
 /// La pantalla completa «Devuelve $X al cliente».
@@ -306,42 +504,153 @@ struct TaquillaPantallaDevolver: Equatable {
 }
 
 enum TaquillaDevoluciones {
+    /// La que ya está anotada no se pisa: podría estar devuelta o en manos del gerente.
     static func agregar(_ nueva: TaquillaDevolucion, a lista: [TaquillaDevolucion]) -> [TaquillaDevolucion] {
-        var salida: [TaquillaDevolucion] = lista.filter { (d: TaquillaDevolucion) in d.id != nueva.id }
-        salida.append(nueva)
-        return salida
+        let yaEsta: Bool = lista.contains(where: { (d: TaquillaDevolucion) -> Bool in
+            // Una venta no tiene dos devoluciones abiertas: no se debe dos veces.
+            return d.id == nueva.id
+                || (nueva.clientSaleId != nil && d.clientSaleId == nueva.clientSaleId && d.devuelto == nil)
+        })
+        return yaEsta ? lista : lista + [nueva]
     }
 
-    static func quitar(id: String, de lista: [TaquillaDevolucion]) -> [TaquillaDevolucion] {
-        return lista.filter { (d: TaquillaDevolucion) in d.id != id }
+    /// El servidor la rechazó sin anotar nada: la cifra puede volver a cambiar.
+    static func soltar(id: String, en lista: [TaquillaDevolucion]) -> [TaquillaDevolucion] {
+        return cambiar(id: id, en: lista) { $0.enviada = nil }
+    }
+
+    static func cambiar(
+        id: String, en lista: [TaquillaDevolucion], como: (inout TaquillaDevolucion) -> Void
+    ) -> [TaquillaDevolucion] {
+        return lista.map { (d: TaquillaDevolucion) -> TaquillaDevolucion in
+            var salida = d
+            if d.id == id { como(&salida) }
+            return salida
+        }
+    }
+
+    /// Antes de mandar: las llaves y lo que contestó el cajero quedan en el teléfono.
+    static func prepararEnvio(
+        id: String, en lista: [TaquillaDevolucion], delCajon: Bool?, montoTecleado: Double?,
+        reparto: (efectivo: Double, tarjeta: Double)? = nil
+    ) -> [TaquillaDevolucion] {
+        return cambiar(id: id, en: lista) { (d: inout TaquillaDevolucion) in
+            d.devolucionId = d.devolucionId ?? UUID().uuidString.lowercased()
+            d.devolucionIdEfectivo = d.devolucionIdEfectivo ?? UUID().uuidString.lowercased()
+            d.delCajon = delCajon
+            d.montoTecleado = montoTecleado
+            d.enviada = true
+            if let r = reparto {
+                d.cobroEfectivo = r.efectivo
+                d.cobroTarjeta = r.tarjeta
+                if d.montoPorConfirmar == true {
+                    d.montoTecleado = TaquillaDinero.redondear2(r.efectivo + r.tarjeta)
+                }
+            }
+        }
+    }
+
+    /// El API no sabe cuánto fue de cada forma: lo escribe el gerente.
+    static func sinReparto(id: String, en lista: [TaquillaDevolucion]) -> [TaquillaDevolucion] {
+        return cambiar(id: id, en: lista) { (d: inout TaquillaDevolucion) in
+            d.mixtoSinReparto = true
+            d.cobroEfectivo = nil
+            d.cobroTarjeta = nil
+        }
+    }
+
+    /// Las que enseña el Corte: las abiertas (de cualquier turno) y las devueltas en este turno.
+    static func delCorte(_ lista: [TaquillaDevolucion], sessionId: String?) -> [TaquillaDevolucion] {
+        return lista.filter { (d: TaquillaDevolucion) -> Bool in
+            // Lo devuelto que falta registrar sigue a la vista aunque el turno haya cambiado.
+            return d.devuelto == nil || d.porAvisar == true || d.porRegistrar != nil
+                || (sessionId != nil && d.sessionId == sessionId)
+        }
     }
 }
 
-/// Las devoluciones pendientes del cajero, en el teléfono (`UserDefaults`; sin secretos: folio, cantidades y hora).
+/// Las devoluciones de ESTE teléfono (no de un cajero: es dinero que se le debe a un cliente en la caja). Como los cobros, en
+/// un archivo forzado a disco; con otros `defaults` (pruebas) viven con ellos. Sin secretos: folio, cantidades y hora.
 struct TaquillaDevolucionesAlmacen {
     private let defaults: UserDefaults
+    private let archivo: AlmacenDeCobros
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, archivo: AlmacenDeCobros? = nil) {
         self.defaults = defaults
-    }
-
-    private func clave(_ usuarioId: String) -> String {
-        return "taquilla.devoluciones." + usuarioId
-    }
-
-    func lista(usuarioId: String) -> [TaquillaDevolucion] {
-        guard let datos = defaults.data(forKey: clave(usuarioId)) else { return [] }
-        return (try? JSONDecoder().decode([TaquillaDevolucion].self, from: datos)) ?? []
-    }
-
-    func guardar(_ lista: [TaquillaDevolucion], usuarioId: String) {
-        if lista.isEmpty {
-            defaults.removeObject(forKey: clave(usuarioId))
-            return
+        if let otro = archivo {
+            self.archivo = otro
+        } else if defaults === UserDefaults.standard {
+            self.archivo = AlmacenDeCobrosEnArchivo(nombre: "boletera_taquilla_devoluciones.json")
+        } else {
+            self.archivo = AlmacenDeCobrosEnDefaults(defaults, clave: "taquilla.devolucionesDeLaCaja")
         }
-        if let datos = try? JSONEncoder().encode(lista) {
-            defaults.set(datos, forKey: clave(usuarioId))
+    }
+
+    /// Un elemento dañado se salta: un dato malo nunca rompe la caja ni se lleva a los demás.
+    private struct Seguro: Decodable {
+        let valor: TaquillaDevolucion?
+        init(from decoder: Decoder) throws {
+            self.valor = try? TaquillaDevolucion(from: decoder)
         }
+    }
+
+    /// Lo que no se entiende se aparta antes de que una escritura lo pise.
+    private func leidas(_ datos: Data) -> [TaquillaDevolucion] {
+        guard let lista = try? JSONDecoder().decode([Seguro].self, from: datos) else {
+            archivo.apartar(datos)
+            return []
+        }
+        let buenas: [TaquillaDevolucion] = lista.compactMap { $0.valor }
+        if buenas.count < lista.count { archivo.apartar(datos) }
+        return buenas
+    }
+
+    private func todas() -> [TaquillaDevolucion] {
+        guard let datos = archivo.leer() else { return [] }
+        return leidas(datos)
+    }
+
+    private func escribir(_ lista: [TaquillaDevolucion]) -> Bool {
+        guard let datos = try? JSONEncoder().encode(lista) else { return false }
+        return archivo.escribir(datos)
+    }
+
+    /// Lo que antes se guardaba por cajero pasa al del teléfono; lo viejo se borra solo si quedó escrito.
+    private func traerLoDelCajero(_ usuarioId: String, _ organizacionId: String?) {
+        let vieja: String = "taquilla.devoluciones." + usuarioId
+        guard let datos = defaults.data(forKey: vieja) else { return }
+        var actual: [TaquillaDevolucion] = todas()
+        for anterior in leidas(datos) where !actual.contains(where: { $0.id == anterior.id }) {
+            var d = anterior
+            if d.cajeroId == nil { d.cajeroId = usuarioId }
+            if d.organizacionId == nil, let org = organizacionId, !org.isEmpty { d.organizacionId = org }
+            actual.append(d)
+        }
+        if escribir(actual) { defaults.removeObject(forKey: vieja) }
+    }
+
+    /// De esta organización, o guardada antes de anotarla.
+    private func esPropia(_ d: TaquillaDevolucion, _ organizacionId: String?) -> Bool {
+        guard let org = organizacionId, !org.isEmpty, let suya = d.organizacionId else { return true }
+        return suya == org
+    }
+
+    func lista(usuarioId: String, organizacionId: String? = nil) -> [TaquillaDevolucion] {
+        traerLoDelCajero(usuarioId, organizacionId)
+        return todas().filter { esPropia($0, organizacionId) }
+    }
+
+    /// `false` = no quedó en disco.
+    @discardableResult
+    func guardar(_ lista: [TaquillaDevolucion], usuarioId: String, organizacionId: String? = nil) -> Bool {
+        traerLoDelCajero(usuarioId, organizacionId)
+        let ajenas: [TaquillaDevolucion] = todas().filter { !esPropia($0, organizacionId) }
+        let selladas: [TaquillaDevolucion] = lista.map { (d: TaquillaDevolucion) -> TaquillaDevolucion in
+            var salida = d
+            if salida.organizacionId == nil, let org = organizacionId, !org.isEmpty { salida.organizacionId = org }
+            return salida
+        }
+        return escribir(ajenas + selladas)
     }
 }
 
@@ -355,6 +664,7 @@ enum TaquillaTextosConflicto {
     ) -> TaquillaAvisoTotalCambiado {
         let a: Double = TaquillaDinero.redondear2(antes)
         let b: Double = TaquillaDinero.redondear2(ahora)
+        if b < a - 0.004 { return avisoTotalQueBajo(forma: forma, antes: a, ahora: b, tarjeta: tarjeta) }
         let d: Double = TaquillaDinero.redondear2(max(0, b - a))
         switch forma {
         case .tarjeta:
@@ -387,6 +697,43 @@ enum TaquillaTextosConflicto {
         }
     }
 
+    /// El total bajó: nada se cobra de más. Lo que la terminal cobró de sobra se devuelve ahí mismo (mismos textos que la web).
+    private static func avisoTotalQueBajo(
+        forma: TaquillaFormaDelAviso, antes a: Double, ahora b: Double, tarjeta: Double
+    ) -> TaquillaAvisoTotalCambiado {
+        let d: Double = TaquillaDinero.redondear2(a - b)
+        let lineas: [String]
+        let confirmar: String
+        var devolver: Double? = a
+        switch forma {
+        case .tarjeta:
+            lineas = ["La terminal ya cobró \(Formato.moneda(a)). El total bajó a \(Formato.moneda(b)): devuelve \(Formato.moneda(d)) en la terminal."]
+            confirmar = "Ya devolví \(Formato.moneda(d))"
+        case .mixto:
+            let c: Double = TaquillaDinero.redondear2(tarjeta)
+            if c > b + 0.004 {
+                let sobra: Double = TaquillaDinero.redondear2(c - b)
+                lineas = ["La tarjeta ya cobró \(Formato.moneda(c)). El total bajó a \(Formato.moneda(b)): devuelve \(Formato.moneda(sobra)) en la terminal y no cobres efectivo."]
+                confirmar = "Ya devolví \(Formato.moneda(sobra))"
+            } else {
+                let efectivo: Double = TaquillaDinero.redondear2(b - c)
+                lineas = ["La tarjeta ya cobró \(Formato.moneda(c)). El total bajó a \(Formato.moneda(b)): en efectivo son \(Formato.moneda(efectivo))."]
+                confirmar = "Cobrar \(Formato.moneda(efectivo)) en efectivo"
+            }
+        case .efectivo:
+            lineas = ["Antes \(Formato.moneda(a))", "Ahora \(Formato.moneda(b))", "El total bajó: cobra el nuevo y devuelve lo que sobre."]
+            confirmar = "Cobrar \(Formato.moneda(b))"
+            devolver = nil
+        }
+        return TaquillaAvisoTotalCambiado(
+            titulo: "El total cambió",
+            lineas: lineas,
+            confirmar: confirmar,
+            cancelar: devolver.map { (m: Double) -> String in "Cancelar y devolver \(Formato.moneda(m))" } ?? "Cancelar",
+            devolverAlCancelar: devolver, diferencia: d
+        )
+    }
+
     /// Cuánto va por efectivo y cuánto por tarjeta. En el mixto la tarjeta es lo que ya había aprobado la terminal (sin pasar de
     /// lo devuelto).
     static func repartirDevolucion(
@@ -404,17 +751,42 @@ enum TaquillaTextosConflicto {
         }
     }
 
+    static let tituloCobradoSinBoleto = "Cobrado sin boleto: devuelve en la terminal"
+
     /// La pantalla «Devuelve $X al cliente».
     static func pantallaDevolver(_ d: TaquillaDevolucion) -> TaquillaPantallaDevolver {
         var lineas: [String] = []
-        if d.efectivo > 0.004 { lineas.append("Efectivo \(Formato.moneda(d.efectivo))") }
-        if d.tarjeta > 0.004 { lineas.append("Tarjeta \(Formato.moneda(d.tarjeta)): anula el cobro en la terminal") }
+        let cifra: String = d.montoPorConfirmar == true ? "lo cobrado" : Formato.moneda(d.monto)
+        if d.montoPorConfirmar == true {
+            lineas.append("Monto por confirmar: revisa en el voucher de la terminal cuánto se cobró.")
+        } else if d.mixtoSinReparto == true {
+            lineas.append(
+                "Pago mixto de \(Formato.moneda(d.monto)): anula en la terminal solo lo cobrado con tarjeta (mira el voucher) "
+                    + "y devuelve el resto en efectivo."
+            )
+        } else {
+            if d.efectivo > 0.004 { lineas.append("Efectivo \(Formato.moneda(d.efectivo))") }
+            if d.tarjeta > 0.004 { lineas.append("Tarjeta \(Formato.moneda(d.tarjeta)): anula el cobro en la terminal") }
+        }
+        let titulo: String
+        let introduccion: String
+        switch d.origen {
+        case .cobradoSinBoleto:
+            titulo = tituloCobradoSinBoleto
+            introduccion = "La terminal ya cobró y la venta no quedó registrada: no se emitieron boletos."
+        case .totalCancelado:
+            titulo = "Devuelve \(cifra) al cliente"
+            introduccion = "Cancelaste la venta porque el total cambió."
+        case .servidor:
+            titulo = "Devuelve \(cifra) al cliente"
+            introduccion = "La venta no se completó: no se emitieron boletos."
+        }
+        let deLaVenta: String? = d.folio.map { (f: String) -> String in "Venta " + f }
+        let deLaTerminal: String? = d.referencia.map { (r: String) -> String in "Referencia de la terminal: " + r }
         return TaquillaPantallaDevolver(
-            titulo: "Devuelve \(Formato.moneda(d.monto)) al cliente",
-            introduccion: d.origen == .totalCancelado
-                ? "Cancelaste la venta porque el total cambió."
-                : "La venta no se completó: no se emitieron boletos.",
-            folio: d.folio.map { (f: String) -> String in "Venta " + f },
+            titulo: titulo,
+            introduccion: introduccion,
+            folio: deLaVenta ?? deLaTerminal,
             lineas: lineas,
             advertencia: "No entregues boletos ni imprimas nada.",
             boton: "Ya lo devolví"
@@ -445,7 +817,11 @@ enum TaquillaTextosConflicto {
         case .totalCambio:
             let antes: Double = conflicto.esperado ?? monto
             let ahora: Double = conflicto.total ?? monto
-            return "El total cambió de \(Formato.moneda(antes)) a \(Formato.moneda(ahora)). Cobra \(Formato.moneda(conflicto.diferencia)) más al cliente y avisa a tu supervisor."
+            let diferencia: String = Formato.moneda(conflicto.diferencia)
+            if ahora < antes - 0.004 {
+                return "El total bajó de \(Formato.moneda(antes)) a \(Formato.moneda(ahora)). Devuelve \(diferencia) al cliente y avisa a tu supervisor."
+            }
+            return "El total cambió de \(Formato.moneda(antes)) a \(Formato.moneda(ahora)). Cobra \(diferencia) más al cliente y avisa a tu supervisor."
         case .enProceso:
             return enProcesoConsejo
         }
@@ -472,7 +848,7 @@ enum TaquillaTextosConflicto {
 
     /// Con el cajero presente, el cobro en línea contestó `ORDER_PENDING`: el siguiente «Cobrar» lleva la misma clave.
     static let enProcesoEnLinea =
-        "La venta sigue en proceso en el servidor. No devuelvas el dinero ni cobres otra vez: espera un momento y toca «Cobrar» de nuevo; no se cobra doble."
+        "La venta sigue en proceso. No devuelvas el dinero ni cobres otra vez: espera un momento y vuelve a intentarlo; no se cobra doble."
 
     /// Con una mezcla (algunas en proceso y otras que piden al cajero) la ayuda lo dice: las primeras se envían solas.
     static let ayudaMezclada =

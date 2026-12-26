@@ -48,10 +48,11 @@ class TaquillaConflictosTest {
     }
 
     @Test
-    fun laDiferenciaNuncaEsNegativa() {
+    fun siElTotalBajo_laDiferenciaEsLoQueSobra() {
         val h = hojaDeTotalCambiado(MetodoPago.TARJETA, 500.0, 400.0)
-        assertEquals(0.0, h.diferencia, 0.0)
-        assertEquals("Ya cobré los $0.00", h.etiquetaConfirmar)
+        // Si bajó, la diferencia es lo que sobra (25-12-2026: el ensayo también exige las bajas).
+        assertEquals(100.0, h.diferencia, 0.0)
+        assertEquals("Ya devolví $100.00", h.etiquetaConfirmar)
     }
 
     // ───────────── Repartir lo que se devuelve ─────────────
@@ -154,6 +155,21 @@ class TaquillaConflictosTest {
         assertEquals(
             "No se registró la venta de $300.00. El cliente ya pagó en efectivo: avisa a tu supervisor antes de devolverle el dinero.",
             consejoPorRevisar(null, 300.0),
+        )
+    }
+
+    @Test
+    fun consejoPorRevisar_siElTotalBajo_diceDevolver() {
+        val bajo = ConflictoDeCobro.TotalCambiado(540.0, 500.0, "MXN")
+        val inicio = "El total bajó de $540.00 a $500.00."
+        assertEquals("$inicio Devuelve $40.00 al cliente y avisa a tu supervisor.", consejoPorRevisar(bajo, 540.0))
+        assertEquals(
+            "$inicio La terminal ya cobró $540.00: devuelve $40.00 en la terminal y avisa a tu supervisor.",
+            consejoPorRevisar(bajo, 540.0, forma = MetodoPago.TARJETA),
+        )
+        assertEquals(
+            "$inicio Devuelve $40.00 al cliente (en la terminal si la tarjeta cobró de más) y avisa a tu supervisor.",
+            consejoPorRevisar(bajo, 540.0, forma = MetodoPago.MIXTO),
         )
     }
 

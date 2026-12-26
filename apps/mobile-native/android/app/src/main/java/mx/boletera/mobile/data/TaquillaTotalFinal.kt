@@ -14,8 +14,14 @@ import org.json.JSONObject
 //    `entregado − total de la orden` y el del servidor solo sirve para contrastarlo (si difieren manda la cuenta de la orden
 //    y se avisa una vez). Con pago mixto el servidor ajusta el efectivo (`cashDue`) cuando la tarjeta ya cobró.
 
-/** Forma de pago de la cotización: efectivo y mixto comparten total (CASH); la tarjeta pide el suyo (CARD). */
+/** `paymentMethod` de la cotización del carrito: la tarjeta pide el suyo (CARD); efectivo y mixto, CASH. */
 fun formaDeCotizacion(metodo: MetodoPago): String = if (metodo == MetodoPago.TARJETA) "CARD" else "CASH"
+
+/**
+ * De qué forma es la cifra en pantalla. El mixto no comparte la del efectivo: con precio por forma de pago cuesta distinto
+ * (el ensayo lo cotiza con tarjeta) y al cambiar de uno a otro hay que volver a pedirla.
+ */
+fun familiaDeCotizacion(metodo: MetodoPago): String = if (metodo == MetodoPago.MIXTO) "MIXED" else formaDeCotizacion(metodo)
 
 /** Cuerpo de `POST pricing/calculate-cart` de la taquilla: el de la web más canal y forma de pago. */
 internal fun cuerpoDeCotizacion(
@@ -38,7 +44,7 @@ internal fun cuerpoDeCotizacion(
  * El efectivo de un mixto NO entra: tecleaste otro monto y el total sigue siendo el mismo.
  */
 fun claveDeCotizacion(venta: PosVenta): String =
-    "${venta.eventId}|${venta.offerId}|${venta.cantidad}|${formaDeCotizacion(venta.metodo)}|" +
+    "${venta.eventId}|${venta.offerId}|${venta.cantidad}|${familiaDeCotizacion(venta.metodo)}|" +
         venta.tipos.filterValues { it > 0 }.toSortedMap().entries.joinToString(",") { "${it.key}=${it.value}" } +
         "|c=${venta.cortesia}|p=${venta.codigoPromo}"
 
@@ -88,18 +94,16 @@ object TotalConfirmado {
     fun cambioMientrasConfirmaba(esperado: Double, ahora: Double): String =
         "El total cambió a ${dinero(ahora)} (calculaste ${dinero(esperado)}). No se registró nada: revisa la cifra y calcula otra vez."
 
-    /**
-     * El servidor calculó otra cifra que la que se enseñaba. `enTerminal` es lo que se teclea en la terminal del banco:
-     * con tarjeta, el total; en mixto, solo la parte de tarjeta (el efectivo se cobra aparte).
-     */
-    fun avisoDeCambio(antes: Double, ahora: Double, enTerminal: Double, esParteDeTarjeta: Boolean): String {
-        val base = "El servidor calculó otro total: ${dinero(ahora)} y no ${dinero(antes)}. "
-        return if (esParteDeTarjeta) {
-            base + "En la terminal cobra solo la parte de tarjeta: ${dinero(enTerminal)}."
-        } else {
-            base + "Cobra ${dinero(enTerminal)} en la terminal."
-        }
-    }
+    fun tituloDeCambio(ahora: Double): String = "El total cambió: ahora son ${dinero(ahora)}"
+
+    /** `tarjeta`: en mixto, la parte que iría a la terminal. Nunca pide pasar la tarjeta: falta confirmar. */
+    fun detalleDeCambio(antes: Double, tarjeta: Double? = null): String =
+        "Antes decía ${dinero(antes)}. No se tocó la terminal: revísalo con la persona antes de seguir." +
+            (tarjeta?.let { " En tarjeta van ${dinero(it)}." } ?: "")
+
+    /** El servidor calculó otra cifra que la que se enseñaba. */
+    fun avisoDeCambio(antes: Double, ahora: Double, enTerminal: Double, esParteDeTarjeta: Boolean): String =
+        "${tituloDeCambio(ahora)}. ${detalleDeCambio(antes, enTerminal.takeIf { esParteDeTarjeta })}"
 
     /** ¿El error del servidor es el de las partes del pago que no suman la orden? */
     fun esPartesNoSuman(mensaje: String?): Boolean {
@@ -119,6 +123,14 @@ object TotalConfirmado {
     /** Lo que ve el cajero cuando la tarjeta cobró de más: sin orden, con la cifra a cancelar y sin «Reintentar». */
     fun avisoTarjetaDeMas(mensajeServidor: String): String =
         "No se registró la venta. $mensajeServidor Cancela ese cobro en la terminal y vuelve a cobrar con el total de la pantalla."
+}
+
+/** El servidor ya no conoce la terminal guardada: 400 o 404 «Terminal no encontrada», o `code` TERMINAL_NOT_FOUND. */
+fun esTerminalDesconocida(codigo: Int, errorCode: String?, mensaje: String?): Boolean {
+    if (codigo != 400 && codigo != 404) return false
+    if (errorCode == "TERMINAL_NOT_FOUND") return true
+    val m = sinAcentos(mensaje.orEmpty())
+    return "terminal no encontrada" in m || "terminal not found" in m
 }
 
 /** Turno de la caja (A6-TAQUILLA-04, API 19-12): el cobro exige un turno ACTIVO de este cajero en esta terminal. */
