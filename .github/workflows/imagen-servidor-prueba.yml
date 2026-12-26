@@ -4,6 +4,8 @@ name: Servidor · Probar imagen
 # (infra/servidor/docker-compose.yml) contra una base que primero queda en el esquema de 5df84b2c.
 # No usa ningún secreto ni toca el servidor: todos los valores son de prueba y la base se tira al terminar.
 # Se lanza a mano: gh workflow run imagen-servidor-prueba.yml
+# Parche sobre lo publicado (igual que imagen-servidor.yml): -f base=<commit de main> -f arbol=<árbol esperado>
+# -f tag=<commit corto del clon> -f parche="$(git diff <base> <commit> | gzip -9c | base64 -w0)". Prueba base + parche.
 
 on:
   workflow_dispatch:
@@ -14,6 +16,22 @@ on:
       imagen_antes:
         description: Commit contra el que se compara el peso
         default: c7b4578a
+      base:
+        description: 'Opcional, con parche: commit de main sobre el que se aplica'
+        required: false
+        default: ''
+      parche:
+        description: 'Opcional: git diff <base> <commit> comprimido (gzip -9c | base64 -w0)'
+        required: false
+        default: ''
+      arbol:
+        description: 'Con parche: árbol que debe quedar (git rev-parse <commit>^{tree})'
+        required: false
+        default: ''
+      tag:
+        description: 'Con parche: commit corto (8) del clon, nombre de la imagen'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -28,12 +46,32 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Aplicar el parche sobre la base (opcional)
+        if: ${{ inputs.parche != '' }}
+        env:
+          BASE: ${{ inputs.base }}
+          PARCHE: ${{ inputs.parche }}
+          ARBOL: ${{ inputs.arbol }}
+          TAG_PARCHE: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$ARBOL" =~ ^[0-9a-f]{40}$ && "$TAG_PARCHE" =~ ^[0-9a-f]{8}$ && -n "$BASE" ]] || { echo "::error::faltan base, arbol (40) o tag (8)"; exit 1; }
+          B=$(git rev-parse --verify "$BASE^{commit}")
+          git merge-base --is-ancestor "$B" origin/main || { echo "::error::la base no está en main"; exit 1; }
+          git -c advice.detachedHead=false checkout -q "$B"
+          printf '%s' "$PARCHE" | base64 -d | gunzip > /tmp/parche.diff
+          git apply --index --binary /tmp/parche.diff
+          [ "$(git write-tree)" = "$ARBOL" ] || { echo "::error::el árbol con el parche no es el esperado"; exit 1; }
+          echo "FUENTE=$ARBOL" >> "$GITHUB_ENV"
+          echo "TAG=$TAG_PARCHE" >> "$GITHUB_ENV"
+
       - name: Armar la imagen (git archive, igual que imagen-servidor.yml)
         run: |
           set -euo pipefail
-          TAG=$(git rev-parse --short=8 HEAD)
+          FUENTE=${FUENTE:-HEAD}
+          TAG=${TAG:-$(git rev-parse --short=8 HEAD)}
           echo "TAG=$TAG" >> "$GITHUB_ENV"
-          git archive --format=tar HEAD | docker build -f infra/servidor/Dockerfile -t "blackticket:$TAG" -
+          git archive --format=tar "$FUENTE" | docker build -f infra/servidor/Dockerfile -t "blackticket:$TAG" -
 
       - name: Peso
         run: |

@@ -19,6 +19,9 @@
 set -euo pipefail
 
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
+# Con BASE_MAIN el script corre desde main pero publica el clon desechable: RAIZ_CLON=<ruta del clon>. De ahí salen el
+# commit, el docker-compose.yml y la ruta de Traefik de esa versión (no los de main).
+[[ -z "${BASE_MAIN:-}" ]] || { [[ -d "${RAIZ_CLON:-}/.git" ]] || { echo "con BASE_MAIN hace falta RAIZ_CLON=<clon>"; exit 1; }; RAIZ="$(cd "$RAIZ_CLON" && pwd)"; }
 SECRETOS=/c/dev/secrets/boletera/servidor
 SSH=(ssh -o ConnectTimeout=15 -i "$HOME/.ssh/id_ed25519_nexara_hetzner" -p 2222 root@5.78.215.109)
 SCP=(scp -o ConnectTimeout=15 -i "$HOME/.ssh/id_ed25519_nexara_hetzner" -P 2222)
@@ -29,12 +32,25 @@ RESPALDO="${RESPALDO:-0}"
 # que lo demás (borra BT_TAG_WEB); sin TIENDA=1 la tienda se queda donde está aunque se publique el resto.
 TIENDA="${TIENDA:-0}"
 
+# BASE_MAIN=<commit de main> y RAIZ_CLON=<clon>: publica un parche sobre lo publicado sin rama, desde un clon desechable
+# en HEAD separado cuyo commit desciende de BASE_MAIN (la imagen la arma imagen-servidor.yml con -f parche y el mismo árbol). Exige
+# IMAGEN_TGZ. Sin BASE_MAIN, solo desde main y con un commit de origin/main, como siempre.
+BASE_MAIN="${BASE_MAIN:-}"
+
 cd "$RAIZ"
-[[ "$(git branch --show-current)" == main ]] || { echo "solo desde main"; exit 1; }
 MODO="${1:-}"
 case "$MODO" in ''|--sin-build|--solo-api|--resto) ;; *) echo "opción desconocida: $MODO"; exit 1;; esac
 COMMIT="$(git rev-parse --verify "${SHA:-HEAD}^{commit}")"
-git merge-base --is-ancestor "$COMMIT" origin/main || { echo "ese commit no está en origin/main"; exit 1; }
+if [[ -n "$BASE_MAIN" ]]; then
+  [[ -n "${IMAGEN_TGZ:-}" || "$MODO" == "--resto" ]] || { echo "con BASE_MAIN solo se publica una imagen de Actions (IMAGEN_TGZ)"; exit 1; }
+  BASE_MAIN="$(git rev-parse --verify "$BASE_MAIN^{commit}")"
+  git merge-base --is-ancestor "$BASE_MAIN" origin/main || { echo "BASE_MAIN no está en origin/main"; exit 1; }
+  git merge-base --is-ancestor "$BASE_MAIN" "$COMMIT" || { echo "el commit no desciende de BASE_MAIN"; exit 1; }
+  [[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "el clon tiene cambios sin commit"; exit 1; }
+else
+  [[ "$(git branch --show-current)" == main ]] || { echo "solo desde main"; exit 1; }
+  git merge-base --is-ancestor "$COMMIT" origin/main || { echo "ese commit no está en origin/main"; exit 1; }
+fi
 TAG="$(git rev-parse --short=8 "$COMMIT")"
 
 if [[ "$MODO" == "--resto" ]]; then

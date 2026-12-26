@@ -5,13 +5,31 @@ name: Servidor · Armar imagen
 # `gh run download` y `infra/servidor/desplegar.sh` la manda por SSH (IMAGEN_TGZ=...). Existe porque Adam pidió no
 # encender Docker en su laptop (24-12-2026: «no me vayas a activar Docker… me come muchísimos datos de RAM»).
 # Se lanza SOLO a mano: gh workflow run imagen-servidor.yml -f sha=<commit>
+#
+# Parche sobre lo publicado (sin rama): con `parche`, `arbol` y `tag`, arma `sha` (que sigue debiendo estar en main)
+# más ese parche. El árbol resultante debe ser idéntico al del commit `tag` del clon desechable de la laptop
+# (`git rev-parse <commit>^{tree}`): así la imagen es exactamente lo que se revisó. desplegar.sh lo publica con BASE_MAIN.
+#   gh workflow run imagen-servidor.yml -f sha=<base> -f tag=<commit corto del clon> -f arbol=<árbol> \
+#     -f parche="$(git diff <base> <commit> | gzip -9c | base64 -w0)"
 
 on:
   workflow_dispatch:
     inputs:
       sha:
-        description: Commit de main que se arma (40 caracteres o corto)
+        description: Commit de main que se arma (40 caracteres o corto); con parche, la base
         required: true
+      parche:
+        description: 'Opcional: git diff <base> <commit> comprimido (gzip -9c | base64 -w0)'
+        required: false
+        default: ''
+      arbol:
+        description: 'Con parche: árbol que debe quedar (git rev-parse <commit>^{tree})'
+        required: false
+        default: ''
+      tag:
+        description: 'Con parche: commit corto (8) del clon, nombre de la imagen'
+        required: false
+        default: ''
 
 concurrency:
   group: imagen-servidor-${{ inputs.sha }}
@@ -37,6 +55,24 @@ jobs:
           git merge-base --is-ancestor "$COMMIT" origin/main || { echo "::error::ese commit no está en main"; exit 1; }
           echo "COMMIT=$COMMIT" >> "$GITHUB_ENV"
           echo "TAG=$(git rev-parse --short=8 "$COMMIT")" >> "$GITHUB_ENV"
+
+      - name: Aplicar el parche sobre la base (opcional)
+        if: ${{ inputs.parche != '' }}
+        env:
+          PARCHE: ${{ inputs.parche }}
+          ARBOL: ${{ inputs.arbol }}
+          TAG_PARCHE: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$ARBOL" =~ ^[0-9a-f]{40}$ && "$TAG_PARCHE" =~ ^[0-9a-f]{8}$ ]] || { echo "::error::faltan arbol (40) o tag (8)"; exit 1; }
+          git -c advice.detachedHead=false checkout -q "$COMMIT"
+          printf '%s' "$PARCHE" | base64 -d | gunzip > /tmp/parche.diff
+          git apply --index --binary /tmp/parche.diff
+          HECHO=$(git write-tree)
+          [ "$HECHO" = "$ARBOL" ] || { echo "::error::el árbol con el parche ($HECHO) no es el esperado ($ARBOL)"; exit 1; }
+          echo "COMMIT=$HECHO" >> "$GITHUB_ENV"
+          echo "TAG=$TAG_PARCHE" >> "$GITHUB_ENV"
+          echo "base $(git rev-parse --short=8 HEAD) + parche = árbol $HECHO, imagen blackticket:$TAG_PARCHE" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Armar desde el commit (git archive, igual que desplegar.sh)
         run: |
