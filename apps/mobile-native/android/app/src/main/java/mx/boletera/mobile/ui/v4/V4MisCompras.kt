@@ -201,7 +201,7 @@ fun V4MisComprasScreen(
             } else {
                 val lista = carga.datos
                 val encabezado: @Composable (Modifier) -> Unit = { m ->
-                    V4PantallaTitulo("Mis compras", "Recibos, reembolsos y facturas", onVolver, m)
+                    V4PantallaTitulo("Mis compras", "", onVolver, m)
                 }
                 val margen = Modifier.padding(horizontal = V4Dim.Pad, vertical = 8.dp)
                 when {

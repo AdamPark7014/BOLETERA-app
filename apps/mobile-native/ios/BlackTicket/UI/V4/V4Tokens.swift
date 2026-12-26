@@ -196,20 +196,27 @@ struct V4Tinte: Equatable {
         self.oscuro = oscuro
     }
 
+    /// Sin color del evento manda la marca: el champaña es un tono apagado. Con la saturación de un arte salía un dorado mostaza que no
+    /// está en la paleta.
+    private var tono: Double { V4Tinte.tono(matiz) }
+    private var k: Double { V4Tinte.saturacion(matiz) }
+    static func tono(_ matiz: Double) -> Double { matiz == matizDeMarca ? 34 : matiz }
+    static func saturacion(_ matiz: Double) -> Double { matiz == matizDeMarca ? 0.45 : 1 }
+
     /// Acento: anillos, enlaces, chips activos.
-    var ev: Color { oscuro ? Color(matiz: matiz, 0.78, 0.66) : Color(matiz: matiz, 0.56, 0.44) }
+    var ev: Color { oscuro ? Color(matiz: tono, 0.78 * k, 0.66) : Color(matiz: tono, 0.56 * k, 0.44) }
     /// Texto sobre lavado.
-    var evInk: Color { oscuro ? Color(matiz: matiz, 0.80, 0.84) : Color(matiz: matiz, 0.58, 0.24) }
+    var evInk: Color { oscuro ? Color(matiz: tono, 0.80 * k, 0.84) : Color(matiz: tono, 0.58 * k, 0.24) }
     /// Fondo de pantalla del evento.
-    var evWash: Color { oscuro ? Color(matiz: matiz, 0.42, 0.075) : Color(matiz: matiz, 0.38, 0.945) }
+    var evWash: Color { oscuro ? Color(matiz: tono, 0.42 * k, 0.075) : Color(matiz: tono, 0.38 * k, 0.945) }
     /// Chips y rellenos suaves.
-    var evSoft: Color { oscuro ? Color(matiz: matiz, 0.38, 0.15) : Color(matiz: matiz, 0.42, 0.89) }
+    var evSoft: Color { oscuro ? Color(matiz: tono, 0.38 * k, 0.15) : Color(matiz: tono, 0.42 * k, 0.89) }
     /// Franja de arte y boleto.
-    var evDeep: Color { oscuro ? Color(matiz: matiz, 0.55, 0.11) : Color(matiz: matiz, 0.52, 0.14) }
+    var evDeep: Color { oscuro ? Color(matiz: tono, 0.55 * k, 0.11) : Color(matiz: tono, 0.52 * k, 0.14) }
     /// La parte alta del degradado de una tarjeta de arte (un paso más clara que `evDeep`).
-    var evDeepAlto: Color { oscuro ? Color(matiz: matiz, 0.55, 0.19) : Color(matiz: matiz, 0.52, 0.25) }
+    var evDeepAlto: Color { oscuro ? Color(matiz: tono, 0.55 * k, 0.19) : Color(matiz: tono, 0.52 * k, 0.25) }
     /// Sombra teñida de la tarjeta de arte.
-    var evGlow: Color { oscuro ? Color(matiz: matiz, 0.80, 0.50, opacidad: 0.30) : Color(matiz: matiz, 0.70, 0.46, opacidad: 0.38) }
+    var evGlow: Color { oscuro ? Color(matiz: tono, 0.80 * k, 0.50, opacidad: 0.30) : Color(matiz: tono, 0.70 * k, 0.46, opacidad: 0.38) }
 
     /// Los ocho pasos (saturación y luz) de `--z-0` a `--z-7` de `packages/ui/src/sistema/sistema.scss`: de la zona más cara a la más barata.
     static let pasosClaros: [(s: Double, l: Double)] = [
@@ -221,7 +228,7 @@ struct V4Tinte: Equatable {
 
     /// Rampa de zonas del plano: de lo más caro a lo más barato.
     var rampa: [Color] {
-        (oscuro ? V4Tinte.pasosOscuros : V4Tinte.pasosClaros).map { (p: (s: Double, l: Double)) -> Color in Color(matiz: matiz, p.s, p.l) }
+        (oscuro ? V4Tinte.pasosOscuros : V4Tinte.pasosClaros).map { (p: (s: Double, l: Double)) -> Color in Color(matiz: tono, p.s * k, p.l) }
     }
 
     /// El paso de la rampa que toca al `puesto` (0 = la más cara) entre `total` precios: del primero al último, repartidos parejo, igual
@@ -248,7 +255,7 @@ extension V4Tinte {
     /// enteros). El lienzo del plano es siempre oscuro, así que usa la fórmula de Noche aunque la pantalla sea clara. Sin matiz, el de la marca.
     static func rampaDelPlano(matiz: Double?) -> [UInt32] {
         let t: V4Tinte = V4Tinte(matiz: matiz, oscuro: true)
-        return pasosOscuros.reversed().map { (p: (s: Double, l: Double)) -> UInt32 in hex(matiz: t.matiz, p.s, p.l) }
+        return pasosOscuros.reversed().map { (p: (s: Double, l: Double)) -> UInt32 in hex(matiz: tono(t.matiz), p.s * saturacion(t.matiz), p.l) }
     }
 
     /// HSL → `0xRRGGBB` (mismas cuentas que `Color(matiz:_:_:)`).

@@ -443,9 +443,11 @@ internal fun CrearEventoPantalla(
                         },
                     ) {
                         when (pasoAMano) {
-                            0 -> TarjetaDatosDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas)
-                            1 -> TarjetaFechaYRecinto(borrador, { borrador = it }, faltas, mostrarFaltas, recintos, onAbrirRecintos)
-                            2 -> TarjetaZonasDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0)
+                            0 -> TarjetaDatosDelBorrador(borrador, { borrador = it }, faltas, mostrarFaltas, conTitulo = false)
+                            1 -> TarjetaFechaYRecinto(borrador, { borrador = it }, faltas, mostrarFaltas, recintos, onAbrirRecintos, conTitulo = false)
+                            2 -> TarjetaZonasDelBorrador(
+                                borrador, { borrador = it }, faltas, mostrarFaltas, recintoElegido?.aforo ?: 0, conTitulo = false,
+                            )
                             else -> {
                                 ResumenDeFaltas(if (mostrarFaltas) faltas else emptyList())
                                 ResumenDelBorrador(borrador, recintoElegido?.nombre, recintoElegido?.zonaHoraria)

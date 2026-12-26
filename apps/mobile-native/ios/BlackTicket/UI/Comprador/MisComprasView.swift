@@ -67,7 +67,7 @@ struct MisComprasView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                V4CuentaEncabezado(titulo: "Mis compras", subtitulo: "Recibos, reembolsos y facturas") { cerrar() }
+                V4CuentaEncabezado(titulo: "Mis compras") { cerrar() }
                 contenido
             }
             .padding(.horizontal, V4Espacio.margen)

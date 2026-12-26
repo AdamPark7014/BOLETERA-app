@@ -124,28 +124,33 @@ class V4Tinte(
         const val MATIZ_RESPALDO = 38f
 
         fun de(matiz: Float, oscuro: Boolean, saturacion: Float = 0.56f): V4Tinte {
-            val h = ((matiz % 360f) + 360f) % 360f
+            val pedido = ((matiz % 360f) + 360f) % 360f
+            // Sin color del evento manda la marca: el champaña es un tono apagado. Con la saturación de un arte salía un dorado mostaza
+            // que no está en la paleta (bordes, barras y chips de Crear evento, zonas sin arte).
+            val marca = pedido == MATIZ_RESPALDO
+            val h = if (marca) 34f else pedido
+            val k = if (marca) 0.45f else 1f
             return if (oscuro) {
                 V4Tinte(
-                    matiz = h,
-                    ev = Color.hsl(h, 0.78f, 0.66f),
-                    evInk = Color.hsl(h, 0.80f, 0.84f),
-                    evWash = Color.hsl(h, 0.42f, 0.075f),
-                    evSoft = Color.hsl(h, 0.38f, 0.15f),
-                    evDeep = Color.hsl(h, 0.55f, 0.11f),
-                    evGlow = Color.hsl(h, 0.80f, 0.50f, 0.30f),
-                    rampa = PASOS_OSCUROS.map { (s, l) -> Color.hsl(h, s, l) },
+                    matiz = pedido,
+                    ev = Color.hsl(h, 0.78f * k, 0.66f),
+                    evInk = Color.hsl(h, 0.80f * k, 0.84f),
+                    evWash = Color.hsl(h, 0.42f * k, 0.075f),
+                    evSoft = Color.hsl(h, 0.38f * k, 0.15f),
+                    evDeep = Color.hsl(h, 0.55f * k, 0.11f),
+                    evGlow = Color.hsl(h, 0.80f * k, 0.50f, 0.30f),
+                    rampa = PASOS_OSCUROS.map { (s, l) -> Color.hsl(h, s * k, l) },
                 )
             } else {
                 V4Tinte(
-                    matiz = h,
-                    ev = Color.hsl(h, saturacion, 0.44f),
-                    evInk = Color.hsl(h, 0.58f, 0.24f),
-                    evWash = Color.hsl(h, 0.38f, 0.945f),
-                    evSoft = Color.hsl(h, 0.42f, 0.89f),
-                    evDeep = Color.hsl(h, 0.52f, 0.14f),
-                    evGlow = Color.hsl(h, 0.70f, 0.46f, 0.38f),
-                    rampa = PASOS_CLAROS.map { (s, l) -> Color.hsl(h, s, l) },
+                    matiz = pedido,
+                    ev = Color.hsl(h, saturacion * k, 0.44f),
+                    evInk = Color.hsl(h, 0.58f * k, 0.24f),
+                    evWash = Color.hsl(h, 0.38f * k, 0.945f),
+                    evSoft = Color.hsl(h, 0.42f * k, 0.89f),
+                    evDeep = Color.hsl(h, 0.52f * k, 0.14f),
+                    evGlow = Color.hsl(h, 0.70f * k, 0.46f, 0.38f),
+                    rampa = PASOS_CLAROS.map { (s, l) -> Color.hsl(h, s * k, l) },
                 )
             }
         }

@@ -166,7 +166,7 @@ fun V4AjustesScreen(onVolver: () -> Unit) {
 
     V4Tema(ancho = v4AnchoDeLectura()) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            V4PantallaTitulo("Ajustes", "", onVolver, Modifier.padding(horizontal = V4Dim.Pad, vertical = 8.dp))
+            V4PantallaTitulo("Ajustes", "", onVolver, Modifier.padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 20.dp))
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = V4Dim.Pad).padding(top = 8.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),

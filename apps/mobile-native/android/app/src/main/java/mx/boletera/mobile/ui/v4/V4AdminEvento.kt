@@ -144,7 +144,7 @@ internal fun V4GrupoAdmin(filas: List<DatosFila>, modifier: Modifier = Modifier,
     if (filas.isEmpty()) return
     val grupo: @Composable () -> Unit = {
         Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(V4Dim.TituloAContenido)) {
-            if (titulo != null) V4SeccionConCuenta(titulo, null, Modifier.padding(horizontal = 4.dp))
+            if (titulo != null) V4SeccionConCuenta(titulo, null)
             V4Tarjeta {
                 filas.forEachIndexed { i, f -> V4FilaDeGrupo(f, conLinea = i > 0) }
             }
@@ -189,8 +189,9 @@ private fun V4FilaDeGrupo(f: DatosFila, conLinea: Boolean) {
                     Spacer(Modifier.width(4.dp))
                 }
                 f.icono != null -> {
-                    V4TileDeIcono(f.icono, color)
-                    Spacer(Modifier.width(12.dp))
+                    // En la misma casilla de 48 que los íconos 3D: antes quedaba 4 dp a la izquierda de ellos.
+                    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { V4TileDeIcono(f.icono, color) }
+                    Spacer(Modifier.width(4.dp))
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -265,8 +266,8 @@ internal fun V4FilaConTile(
                 V4IconoModulo(claveDeModulo, tam = 48.dp)
                 Spacer(Modifier.width(4.dp))
             } else {
-                V4TileDeGlifo(glifo, color)
-                Spacer(Modifier.width(12.dp))
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { V4TileDeGlifo(glifo, color) }
+                Spacer(Modifier.width(4.dp))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(titulo, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)

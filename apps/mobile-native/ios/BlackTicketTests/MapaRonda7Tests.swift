@@ -35,7 +35,7 @@ final class MapaR7PrecioTests: XCTestCase {
         let etiquetas: [String] = zonas.tramos.map { (t: TramoPrecio) -> String in t.etiqueta }
         XCTAssertEqual(etiquetas.count, 2)
         for etiqueta in etiquetas {
-            XCTAssertTrue(etiqueta.hasSuffix(".00") || etiqueta.contains(".60"), "centavos en \(etiqueta)")
+            XCTAssertFalse(etiqueta.contains(".00"), "centavos vacíos en \(etiqueta)")
         }
         XCTAssertTrue(etiquetas.contains("$558"))
         XCTAssertTrue(etiquetas.contains("$1,227.60"))

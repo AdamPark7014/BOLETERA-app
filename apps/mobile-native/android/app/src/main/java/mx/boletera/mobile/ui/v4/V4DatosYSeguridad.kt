@@ -170,7 +170,7 @@ fun V4DatosYSeguridadScreen(
                     V4PantallaTitulo("Datos y seguridad", "", onVolver)
 
                     Column {
-                        V4RotuloDeSeccion("Tus datos", Modifier.padding(bottom = 6.dp))
+                        V4RotuloDeSeccion("Tus datos", Modifier.padding(bottom = 12.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
                             V4Campo(
                                 valor = nombre,
@@ -192,7 +192,7 @@ fun V4DatosYSeguridadScreen(
                         }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         V4RotuloDeSeccion("Seguridad")
                         V4Tarjeta {
                             V4FilaDeSeguridad(

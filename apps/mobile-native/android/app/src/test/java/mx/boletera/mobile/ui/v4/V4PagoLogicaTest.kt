@@ -8,7 +8,7 @@ import org.junit.Test
 
 class V4PagoLogicaTest {
 
-    private val pesos: (Double) -> String = { "$" + String.format(java.util.Locale.ROOT, "%,.2f", it) }
+    private val pesos: (Double) -> String = { mx.boletera.mobile.data.Dinero.pesosAuto(it) }
 
     @Test
     fun inicialesDelNombreOdelCorreo() {

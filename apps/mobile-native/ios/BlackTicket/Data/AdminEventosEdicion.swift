@@ -180,7 +180,7 @@ enum AdminEvEstados {
     static func etiqueta(_ estado: String?) -> String {
         switch estado ?? "" {
         case "DRAFT": return "Borrador"
-        case "SCHEDULED": return "Programado"
+        case "SCHEDULED": return "En venta"
         case "LIVE": return "En vivo"
         case "COMPLETED": return "Terminado"
         case "CANCELLED": return "Cancelado"

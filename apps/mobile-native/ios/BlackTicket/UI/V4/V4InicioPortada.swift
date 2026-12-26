@@ -29,8 +29,9 @@ struct V4VeloDePortada: View {
     var body: some View {
         let arriba: CGFloat = MainActor.assumeIsolated { AreaSegura.arriba }
         VStack(spacing: 0) {
-            V4Negro.marca.opacity(0.94).frame(height: arriba)
-            LinearGradient(colors: [V4Negro.marca.opacity(0.94), V4Negro.marca.opacity(0)], startPoint: .top, endPoint: .bottom)
+            // Opaco: al 94 % el precio y los botones de la portada se leían detrás de la hora.
+            V4Negro.marca.frame(height: arriba)
+            LinearGradient(colors: [V4Negro.marca, V4Negro.marca.opacity(0)], startPoint: .top, endPoint: .bottom)
                 .frame(height: 24)
         }
         .opacity(activo ? 1 : 0)

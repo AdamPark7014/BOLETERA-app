@@ -132,10 +132,12 @@ internal fun TarjetaDatosDelBorrador(
     faltas: List<FaltaDelBorrador>,
     mostrar: Boolean,
     modifier: Modifier = Modifier,
+    /** Falso en el paso a paso: ahí el título ya lo dice la barra de arriba. */
+    conTitulo: Boolean = true,
     /** En la revisión con IA los artistas van aquí (maqueta 115); a mano van en la última pantalla. */
     conArtistas: Boolean = false,
 ) {
-    V4TarjetaDeFormulario("Datos del evento", modifier) {
+    V4TarjetaDeFormulario("Datos del evento".takeIf { conTitulo }, modifier) {
         OrigenesDeLaIa(b, "title" to "Título", "artists" to "Artistas", "minAge" to "Edad")
         V4CampoForm(
             valor = b.titulo,
@@ -181,6 +183,8 @@ internal fun TarjetaFechaYRecinto(
     recintos: Carga<List<RecintoOpcion>>,
     onAbrirRecintos: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** Falso en el paso a paso: ahí el título ya lo dice la barra de arriba. */
+    conTitulo: Boolean = true,
     /** Las cuatro fechas en dos por renglón (tableta, teléfono acostado) o una sola columna con las horas en pareja. */
     dosPorFila: Boolean = false,
 ) {
@@ -220,7 +224,7 @@ internal fun TarjetaFechaYRecinto(
             opcional = true, zonaHoraria = zona,
         )
     }
-    V4TarjetaDeFormulario("Fecha y recinto", modifier, subtitulo = "Las horas son las del recinto.") {
+    V4TarjetaDeFormulario("Fecha y recinto".takeIf { conTitulo }, modifier, subtitulo = "Las horas son las del recinto.") {
         OrigenesDeLaIa(b, "date" to "Fecha", "doors" to "Puertas", "venue" to "Recinto")
         if (dosPorFila) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
@@ -258,6 +262,8 @@ internal fun TarjetaZonasDelBorrador(
     mostrar: Boolean,
     aforoDelRecinto: Int,
     modifier: Modifier = Modifier,
+    /** Falso en el paso a paso: ahí el título ya lo dice la barra de arriba. */
+    conTitulo: Boolean = true,
 ) {
     val c = LocalV4.current
     // Cada vez que se quita una zona o se reparte el aforo las filas se arman de nuevo con lo que dice el borrador.
@@ -268,7 +274,7 @@ internal fun TarjetaZonasDelBorrador(
     LaunchedEffect(mostrar, primeraConFalta) { if (primeraConFalta != null) abierta = primeraConFalta }
     val generales = if (!mostrar) null else faltas.firstOrNull { it.campo == CampoDelBorrador.ZONAS && it.indice == null }?.mensaje
     val sinCupo = b.zonas.any { (it.cupo ?: 0) <= 0 }
-    V4TarjetaDeFormulario("Zonas y precios", modifier, separacion = 12.dp) {
+    V4TarjetaDeFormulario("Zonas y precios".takeIf { conTitulo }, modifier, separacion = 12.dp) {
         OrigenesDeLaIa(b, "zones" to "Zonas")
         b.zonas.forEachIndexed { i, z ->
             key(version, i) {
@@ -321,7 +327,7 @@ internal fun TarjetaZonasDelBorrador(
                 "Repartir el aforo del recinto",
                 { onCambio(b.copy(zonas = repartirAforo(b.zonas, aforoDelRecinto))); abierta = -1; version++ },
                 estilo = V4EstiloBoton.Secundario,
-                icono = V4Gl.ArrowUUpLeft,
+                icono = V4Gl.UsersThreeFill,
             )
         }
         if (b.zonas.size < MAXIMO_DE_ZONAS) {

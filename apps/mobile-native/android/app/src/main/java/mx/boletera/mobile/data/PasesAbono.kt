@@ -66,7 +66,7 @@ fun nombresDistinguidos(abonos: List<Abono>): Map<String, String> {
         } else {
             val extra = a.temporada?.takeIf { it.isNotBlank() && !nombre.contains(it, ignoreCase = true) }
                 ?: a.sede?.takeIf { it.isNotBlank() }
-                ?: String.format(java.util.Locale.US, "$%,.2f", a.precio)
+                ?: Dinero.pesosAuto(a.precio)
             a.id to "$nombre · $extra"
         }
     }

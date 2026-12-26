@@ -111,7 +111,7 @@ enum AdminEtiquetas {
     static func estadoEvento(_ estado: String?) -> String {
         switch (estado ?? "").uppercased() {
         case "DRAFT": return "Borrador"
-        case "SCHEDULED": return "Programado"
+        case "SCHEDULED": return "En venta"
         case "LIVE": return "En curso"
         case "COMPLETED": return "Terminado"
         case "CANCELLED": return "Cancelado"

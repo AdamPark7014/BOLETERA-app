@@ -842,7 +842,7 @@ struct AdminOrdenDetalleView: View {
             .frame(maxWidth: Adaptable.anchoPanel, alignment: .leading)
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Esp.margen)
-            .padding(.top, 16)
+            .padding(.top, incrustado ? 16 : V4Espacio.s6)
             .padding(.bottom, 32)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {

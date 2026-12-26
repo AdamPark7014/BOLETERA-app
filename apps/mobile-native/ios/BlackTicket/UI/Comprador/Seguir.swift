@@ -185,7 +185,7 @@ struct SiguiendoView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Esp.m) {
-                EncabezadoPantalla(titulo: "Siguiendo", subtitulo: "Artistas, recintos y avisos de venta")
+                EncabezadoPantalla(titulo: "Siguiendo")
                 contenido
             }
             .padding(.horizontal, Esp.margen)

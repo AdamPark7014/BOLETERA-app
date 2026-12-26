@@ -25,9 +25,53 @@ extension View {
             .scrollIndicators(.hidden)
             .v4Fondo()
             .v4ScrimBarraEstado()
+            .modifier(V4CuentaBarraFija())
             .ocultaBarraInferior()
             .toolbar(.hidden, for: .navigationBar)
             .background { HabilitarGestoDeVolver() }
+    }
+}
+
+/// El título de la pantalla cuando su encabezado ya se fue hacia arriba; `nil` mientras se ve.
+private struct V4CuentaTituloFuera: PreferenceKey {
+    static let defaultValue: String? = nil
+    static func reduce(value: inout String?, nextValue: () -> String?) { value = value ?? nextValue() }
+}
+
+/// Al bajar, volver y el nombre de la pantalla se quedan arriba en una barra compacta, como en las listas del sistema: antes el botón
+/// se iba con el contenido y a media pantalla no había salida a la vista.
+private struct V4CuentaBarraFija: ViewModifier {
+    @Environment(\.piel) private var piel
+    @Environment(\.dismiss) private var cerrar
+    @State private var titulo: String?
+
+    func body(content: Content) -> some View {
+        let c: V4Colores = piel.v4
+        content
+            .onPreferenceChange(V4CuentaTituloFuera.self) { (nuevo: String?) in
+                Task { @MainActor in titulo = nuevo }
+            }
+            .overlay(alignment: .top) {
+                if let titulo {
+                    HStack(spacing: V4Espacio.s3) {
+                        V4BotonRedondo(glifo: "caret-left", etiqueta: "Volver", peso: .negrita, lado: 44) { cerrar() }
+                        Text(titulo)
+                            .font(V4Rol.fuerte.font)
+                            .foregroundStyle(c.tx)
+                            .lineLimit(1)
+                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                            .accessibilityHidden(true)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, V4Espacio.margen)
+                    .padding(.vertical, V4Espacio.s1)
+                    .frame(maxWidth: .infinity)
+                    .background(c.bg.ignoresSafeArea(edges: .top))
+                    .overlay(alignment: .bottom) { Rectangle().fill(c.line).frame(height: 1) }
+                    .transition(.opacity)
+                }
+            }
+            .animation(V4Mov.suave, value: titulo)
     }
 }
 
@@ -42,6 +86,13 @@ struct V4CuentaEncabezado: View {
         let c: V4Colores = piel.v4
         VStack(alignment: .leading, spacing: V4Espacio.s4) {
             V4BotonRedondo(glifo: "caret-left", etiqueta: "Volver", peso: .negrita, lado: 44, accion: alVolver)
+                .background {
+                    GeometryReader { (g: GeometryProxy) in
+                        let arriba: CGFloat = MainActor.assumeIsolated { AreaSegura.arriba }
+                        Color.clear.preference(
+                            key: V4CuentaTituloFuera.self, value: g.frame(in: .global).midY < arriba ? titulo : nil)
+                    }
+                }
             VStack(alignment: .leading, spacing: V4Espacio.s1) {
                 V4TextoSinCortes(titulo, rol: .titulo, maxLineas: 3)
                     .foregroundStyle(c.tx)

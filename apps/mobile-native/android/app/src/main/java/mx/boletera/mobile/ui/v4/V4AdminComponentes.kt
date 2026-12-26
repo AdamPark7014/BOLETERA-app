@@ -754,6 +754,8 @@ internal fun V4BarraAdmin(
                     Spacer(Modifier.weight(1f))
                     acciones()
                 }
+                // El título respira bajo el botón de volver: salía pegado a él.
+                Spacer(Modifier.height(8.dp))
             } else {
                 Spacer(Modifier.height(V4Dim.Pad))
             }

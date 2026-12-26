@@ -119,7 +119,7 @@ data class EventoEditable(
 
 fun etiquetaDeEstadoDeEvento(estado: String?): String = when (estado) {
     "DRAFT" -> "Borrador"
-    "SCHEDULED" -> "Programado"
+    "SCHEDULED" -> "En venta"
     "LIVE" -> "En vivo"
     "COMPLETED" -> "Terminado"
     "CANCELLED" -> "Cancelado"

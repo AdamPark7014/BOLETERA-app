@@ -368,15 +368,10 @@ private struct AdminHoja: ViewModifier {
     /// `false` cuando la ficha va incrustada en un panel (iPad) y no en una hoja: sin filo ni tamaño de hoja.
     let esHoja: Bool
 
-    /// En la piel oscura la hoja es un poco más clara que el fondo y lleva un filo arriba: sobre el velo del fondo
-    /// (#0d0d0d) una hoja del mismo color casi no se separaba.
-    private var fondoHoja: Color {
-        (esHoja && piel.oscura) ? AdminColores.mezclar(piel.fondo, con: piel.sobreDestacado, 0.07) : piel.fondo
-    }
-
     func body(content: Content) -> some View {
         content
-            .background(fondoHoja.ignoresSafeArea())
+            // El mismo fondo que las demás hojas: el gris de antes dejaba las tarjetas más oscuras que la hoja y una franja negra al pie.
+            .background(piel.fondo.ignoresSafeArea())
             .overlay(alignment: .top) {
                 if esHoja && piel.oscura {
                     Rectangle()
@@ -677,20 +672,9 @@ struct AdminMiniDato: View {
 
 struct AdminBotonCerrar: View {
     @Environment(\.dismiss) private var cerrar
-    @Environment(\.piel) private var piel
 
     var body: some View {
-        Button {
-            cerrar()
-        } label: {
-            Image(systemName: "xmark.circle.fill")
-                .font(.system(size: 28))
-                .foregroundStyle(piel.tintaSuave)
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(EstiloPresionado())
-        .accessibilityLabel("Cerrar")
+        V4BotonRedondo(glifo: "x", etiqueta: "Cerrar", peso: .negrita, lado: 44) { cerrar() }
     }
 }
 
