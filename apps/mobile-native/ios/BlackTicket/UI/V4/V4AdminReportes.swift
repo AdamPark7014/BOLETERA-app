@@ -100,16 +100,24 @@ enum V4AdminReportesLogica {
 @MainActor
 struct V4AdminReportesView: View {
     /// Los eventos del admin: de ahí salen las fotos de los eventos del «Avance de la meta».
-    var catalogo: [AdminEvento] = []
+    let catalogo: [AdminEvento]
+    /// Cuando Reportes no está en la barra de este rol se llega desde «Más» o desde Hoy: enseña el regreso.
+    let alAtras: (() -> Void)?
 
     @Environment(\.api) private var api
     @Environment(\.piel) private var piel
     @Environment(SessionStore.self) private var sesion
 
     @State private var periodo: AdminPeriodo = .sieteDias
-    @State private var seccion: NegSeccionReportes = .ventas
+    @State private var seccion: NegSeccionReportes
     @State private var orgElegida: String? = nil
     @State private var organizaciones: [NegOrganizacion] = []
+
+    init(catalogo: [AdminEvento] = [], enCuentas: Bool = false, alAtras: (() -> Void)? = nil) {
+        self.catalogo = catalogo
+        self.alAtras = alAtras
+        self._seccion = State(initialValue: enCuentas ? .liquidaciones : .ventas)
+    }
 
     private var rol: String? { sesion.usuario?.role }
     private var orgPropiaId: String? { sesion.usuario?.organizationId }
@@ -162,8 +170,13 @@ struct V4AdminReportesView: View {
     private var encabezado: some View {
         let c: V4Colores = piel.v4
         return VStack(alignment: .leading, spacing: V4Espacio.s3) {
-            V4AdminTitulo(titulo: "Reportes", identificador: "admin.reportes.titulo") {
-                organizacion
+            HStack(spacing: V4Espacio.s3) {
+                if let alAtras {
+                    V4BotonRedondo(glifo: "arrow-left", etiqueta: "Atrás", accion: alAtras)
+                }
+                V4AdminTitulo(titulo: "Reportes", identificador: "admin.reportes.titulo") {
+                    organizacion
+                }
             }
             V4Segmentado(opciones: AdminPeriodo.allCases.map { (p: AdminPeriodo) -> String in p.titulo }, seleccion: indiceDePeriodo)
             if secciones.count > 1 {

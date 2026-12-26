@@ -25,8 +25,8 @@ final class AdminRaizPestanasTests: XCTestCase {
     }
 
     func testElIdDeCadaItemEsElDeSuDestino() {
-        XCTAssertEqual(AdminRaizView.todas.count, 5)
-        for destino in ["hoy", "eventos", "ordenes", "reportes", "perfil"] {
+        XCTAssertEqual(AdminRaizView.todas.count, 6)
+        for destino in ["hoy", "eventos", "vender", "ordenes", "reportes", "perfil"] {
             XCTAssertEqual(AdminRaizView.todas[destino]?.id, destino)
             XCTAssertNotNil(AdminDestino(rawValue: destino))
         }
@@ -41,9 +41,9 @@ final class AdminRaizPestanasTests: XCTestCase {
     }
 
     func testCadaRolVeSoloLoQueElApiLeAbre() {
-        XCTAssertEqual(ids("ADMIN"), ["hoy", "eventos", "ordenes", "reportes", "perfil"])
-        XCTAssertEqual(ids("SUPER_ADMIN"), ["hoy", "eventos", "ordenes", "reportes", "perfil"])
-        XCTAssertEqual(ids("VENUE_MANAGER"), ["hoy", "eventos", "reportes", "perfil"])
+        XCTAssertEqual(ids("ADMIN"), ["hoy", "eventos", "vender", "ordenes", "perfil"])
+        XCTAssertEqual(ids("SUPER_ADMIN"), ["hoy", "eventos", "vender", "ordenes", "perfil"])
+        XCTAssertEqual(ids("VENUE_MANAGER"), ["hoy", "eventos", "vender", "perfil"])
         XCTAssertEqual(ids("FINANCE"), ["hoy", "ordenes", "reportes", "perfil"])
         XCTAssertEqual(ids("MARKETING"), ["hoy", "reportes", "perfil"])
         XCTAssertEqual(ids("AUDITOR"), ["hoy", "reportes", "perfil"])

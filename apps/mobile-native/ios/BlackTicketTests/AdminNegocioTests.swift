@@ -15,9 +15,9 @@ private func ordenes(_ json: String) throws -> [AdminOrdenFila] {
 final class AdminNegocioPermisosTests: XCTestCase {
 
     func testPestanasPorRol() {
-        XCTAssertEqual(NegPestana.deRol("ADMIN"), [.hoy, .eventos, .ordenes, .reportes, .perfil])
-        XCTAssertEqual(NegPestana.deRol("SUPER_ADMIN"), [.hoy, .eventos, .ordenes, .reportes, .perfil])
-        XCTAssertEqual(NegPestana.deRol("VENUE_MANAGER"), [.hoy, .eventos, .reportes, .perfil])
+        XCTAssertEqual(NegPestana.deRol("ADMIN"), [.hoy, .eventos, .vender, .ordenes, .perfil])
+        XCTAssertEqual(NegPestana.deRol("SUPER_ADMIN"), [.hoy, .eventos, .vender, .ordenes, .perfil])
+        XCTAssertEqual(NegPestana.deRol("VENUE_MANAGER"), [.hoy, .eventos, .vender, .perfil])
         XCTAssertEqual(NegPestana.deRol("FINANCE"), [.hoy, .ordenes, .reportes, .perfil])
         XCTAssertEqual(NegPestana.deRol("MARKETING"), [.hoy, .reportes, .perfil])
         XCTAssertEqual(NegPestana.deRol("AUDITOR"), [.hoy, .reportes, .perfil])

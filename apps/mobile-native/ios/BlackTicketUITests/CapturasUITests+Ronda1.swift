@@ -244,8 +244,8 @@ extension CapturasUITests {
     func capturarReportesDelAdmin() {
         cerrarHojasAbiertas()
         cerrarTeclado()
-        guard irAPestana("Reportes") else {
-            omitir("reportes: no se encontró la pestaña Reportes (¿el rol no la trae?)")
+        guard pestana("Reportes") != nil ? irAPestana("Reportes") : abrirModuloDeMas("Reportes") else {
+            omitir("reportes: no se encontró Reportes ni en la barra ni en Más (¿el rol no la trae?)")
             volcar("sin-reportes")
             return
         }
@@ -264,7 +264,7 @@ extension CapturasUITests {
 
         let chips: [(String, String)] = [
             ("7 días", "reportes-7-dias"), ("30 días", "reportes-30-dias"), ("Hoy", "reportes-hoy"),
-            ("Liquidaciones", "reportes-liquidaciones"), ("Conciliación", "reportes-conciliacion"), ("Ventas", "reportes-ventas")
+            ("Cuentas", "reportes-liquidaciones"), ("Conciliación", "reportes-conciliacion"), ("Resumen", "reportes-ventas")
         ]
         for (chip, nombre) in chips {
             subirAlInicio(2)
@@ -300,18 +300,18 @@ extension CapturasUITests {
     func capturarSeccionesDeOrdenesDelAdmin() {
         cerrarHojasAbiertas()
         cerrarTeclado()
-        guard irAPestana("Órdenes") || irAPestana("Ordenes") else {
-            omitir("ordenes-secciones: no se encontró la pestaña Órdenes")
+        guard irAPestana("Ventas") else {
+            omitir("ordenes-secciones: no se encontró la pestaña Ventas")
             return
         }
         pausa(1.5)
         subirAlInicio(3)
         for (chip, nombre, marca) in [
-            ("Reembolsos", "reembolsos", "Reembolsos"), ("Compradores", "compradores", "Compradores")
+            ("Reembolsos", "reembolsos", "Reembolsos"), ("Clientes", "compradores", "Clientes")
         ] {
             let candidatos = app.buttons.matching(NSPredicate(format: "label == %@", chip)).allElementsBoundByIndex
             guard let boton = candidatos.first(where: { (c: XCUIElement) -> Bool in c.exists && c.tocable }) else {
-                omitir("\(nombre): no se encontró la sección «\(chip)» en Órdenes (¿el rol no la trae?)")
+                omitir("\(nombre): no se encontró la sección «\(chip)» en Ventas (¿el rol no la trae?)")
                 continue
             }
             tocarVisible(boton)
@@ -326,7 +326,7 @@ extension CapturasUITests {
             subirAlInicio(3)
         }
         // De vuelta a la lista de órdenes.
-        let candidatas = app.buttons.matching(NSPredicate(format: "label == %@", "Órdenes")).allElementsBoundByIndex
+        let candidatas = app.buttons.matching(NSPredicate(format: "label == %@", "Todas")).allElementsBoundByIndex
         if let ordenes = candidatas.first(where: { (c: XCUIElement) -> Bool in c.exists && c.tocable && c.frame.minY < 380 }) {
             tocarVisible(ordenes)
             pausa(1.5)

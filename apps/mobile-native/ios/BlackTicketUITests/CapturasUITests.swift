@@ -640,7 +640,7 @@ final class CapturasUITests: XCTestCase {
         }
 
         cerrarHojasAbiertas()
-        if irAPestana("Órdenes") || irAPestana("Ordenes") {
+        if irAPestana("Ventas") {
             capturar("ordenes")
             if let campo = campoDeBusqueda(), campo.exists {
                 tocar(campo)
@@ -676,7 +676,7 @@ final class CapturasUITests: XCTestCase {
                 omitir("ordenes-teclado: no se encontró el campo de búsqueda")
             }
         } else {
-            omitir("ordenes: no se encontró la pestaña Órdenes")
+            omitir("ordenes: no se encontró la pestaña Ventas")
         }
 
         // Ronda 1: Reembolsos y Compradores (secciones de Órdenes) y la pestaña Reportes.
@@ -687,9 +687,10 @@ final class CapturasUITests: XCTestCase {
         // «Editar evento» dejó a la app en «Tu sesión venció» (la sesión se pierde) y el resto del recorrido (Perfil, Recintos y su 3D,
         // Crear evento) quedó sin capturar. Así lo que no depende de esa llamada se captura primero.
         perfilYCierreDeSesion()
-        // «Recintos y mapas» (Perfil › Administración): la lista y el detalle de un recinto.
+        // «Recintos» (Más): la lista y el detalle de un recinto.
+        _ = irAMas()
         capturarRecintosDelPerfil()
-        // «Equipo» (Perfil › Administración): solo se mira; ninguna fila ni «Agregar a alguien» se toca.
+        // «Equipo» (Más): solo se mira; ninguna fila ni «Agregar a alguien» se toca.
         capturarEquipoDelPerfil()
 
         // M-EVENTOS: crear (IA de prueba y paso a paso), editar por secciones, publicar, duplicar y cancelar (solo se miran).
@@ -1149,8 +1150,22 @@ final class CapturasUITests: XCTestCase {
         // Un teclado que quedó abierto (búsqueda, campo demo) tapa la barra de pestañas y el perfil nunca se alcanza.
         cerrarTeclado()
         cerrarHojasAbiertas()
-        guard irAPestana("Perfil") else {
-            omitir("perfil: no se encontró la pestaña Perfil")
+        // En el admin la cuenta vive en «Más» › «Tu cuenta y ajustes»; en los demás perfiles es la pestaña «Perfil».
+        var abierto = false
+        if pestana("Perfil") == nil, irAMas() {
+            pausa(1)
+            capturar("mas")
+            capturarAlFinal("mas-abajo", maximo: 3, avisar: false)
+            let cuenta = botonPorEtiqueta("Tu cuenta y ajustes")
+            if desplazarHasta(cuenta, maximo: 6), cuenta.exists {
+                tocarVisible(cuenta)
+                abierto = true
+            }
+        } else {
+            abierto = irAPestana("Perfil")
+        }
+        guard abierto else {
+            omitir("perfil: no se encontró la pestaña Perfil ni «Tu cuenta y ajustes» en Más")
             volcar("sin-perfil")
             return
         }
@@ -2834,6 +2849,31 @@ final class CapturasUITests: XCTestCase {
         return encontrada
     }
 
+    /// «Más» del admin, en su cuadrícula (si quedó abierta «Tu cuenta», se regresa).
+    func irAMas() -> Bool {
+        guard pestana("Más") != nil else { return false }
+        let atras = botonPorEtiqueta("Atrás")
+        if atras.exists, atras.tocable {
+            tocarVisible(atras)
+            pausa(1)
+        }
+        return irAPestana("Más")
+    }
+
+    /// Abre una tarjeta de «Más» por su nombre. Solo navega.
+    func abrirModuloDeMas(_ nombre: String) -> Bool {
+        guard irAMas() else { return false }
+        subirAlInicio(2)
+        let modulo = app.buttons.matching(NSPredicate(format: "label == %@", nombre)).firstMatch
+        guard modulo.waitForExistence(timeout: 6), desplazarHasta(modulo, maximo: 4) else { return false }
+        tocarVisible(modulo)
+        pausa(1.5)
+        return true
+    }
+
+    /// La última pestaña de la barra: «Perfil» o, en el admin, «Más».
+    func pestanaDeCuenta() -> XCUIElement? { pestana("Perfil") ?? pestana("Más") }
+
     func pestana(_ titulo: String) -> XCUIElement? {
         let nativa = app.tabBars.buttons[titulo]
         if nativa.exists { return nativa }
@@ -2953,7 +2993,7 @@ final class CapturasUITests: XCTestCase {
         let chip = app.buttons.matching(NSPredicate(format: "label == %@", "Próximos")).firstMatch
         let techo: CGFloat = chip.exists ? chip.frame.maxY + 6 : 150
         var base: CGFloat = ventana.height - 4
-        let perfiles = app.buttons.matching(NSPredicate(format: "label == %@", "Perfil"))
+        let perfiles = app.buttons.matching(NSPredicate(format: "label IN %@", ["Perfil", "Más"]))
         if let perfil = elementoMasBajo(perfiles), perfil.exists, perfil.frame.minY > ventana.height * 0.7 {
             base = perfil.frame.minY - 4
         }
@@ -3102,12 +3142,12 @@ final class CapturasUITests: XCTestCase {
     /// Se usa antes de cambiar de pestaña: una hoja abierta tapaba la pestaña siguiente y las capturas salían de otra pantalla.
     func cerrarHojasAbiertas(maximo: Int = 3) {
         for _ in 0..<maximo {
-            if let barra = pestana("Perfil"), barra.exists, barra.tocable { return }
+            if let barra = pestanaDeCuenta(), barra.exists, barra.tocable { return }
             if app.keyboards.count > 0 { cerrarTeclado() }
             let antes = XCUIScreen.main.screenshot().pngRepresentation
             cerrarHoja()
             pausa(0.8)
-            if let barra = pestana("Perfil"), barra.exists, barra.tocable { return }
+            if let barra = pestanaDeCuenta(), barra.exists, barra.tocable { return }
             let despues = XCUIScreen.main.screenshot().pngRepresentation
             if antes == despues { break }
         }
@@ -3432,7 +3472,7 @@ final class CapturasUITests: XCTestCase {
     /// de la ventana Y otra pestaña comparte su renglón (en un riel cada pestaña va en su propio renglón).
     func perfilDeLaBarraInferior() -> XCUIElement? {
         let alto = app.windows.firstMatch.frame.height
-        let perfiles = app.buttons.matching(NSPredicate(format: "label == %@", "Perfil"))
+        let perfiles = app.buttons.matching(NSPredicate(format: "label IN %@", ["Perfil", "Más"]))
         guard let perfil = elementoMasBajo(perfiles), perfil.exists else { return nil }
         guard perfil.frame.minY > alto * 0.7 else { return nil }
         let hermanas = ["Inicio", "Buscar", "Boletos", "Hoy", "Eventos", "Órdenes", "Ordenes", "Ventas", "Entradas", "Vender",
@@ -3449,7 +3489,7 @@ final class CapturasUITests: XCTestCase {
 
     func tapadoPorLaBarra(_ elemento: XCUIElement) -> Bool {
         guard let perfil = perfilDeLaBarraInferior() else { return false }
-        let titulosDeBarra = ["Perfil", "Hoy", "Eventos", "Órdenes", "Ordenes", "Ventas", "Entradas", "Vender", "Entregar",
+        let titulosDeBarra = ["Perfil", "Más", "Hoy", "Eventos", "Órdenes", "Ordenes", "Ventas", "Entradas", "Vender", "Entregar",
                               "Corte", "Escanear", "En vivo", "Buscar", "Inicio", "Boletos"]
         if titulosDeBarra.contains(elemento.label) { return false }
         let marco = elemento.frame

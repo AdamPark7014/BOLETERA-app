@@ -84,9 +84,10 @@ enum V4AdminLogica {
         switch id {
         case "hoy": return "house"
         case "eventos": return "calendar-star"
+        case "vender": return "storefront"
         case "ordenes": return "receipt"
         case "reportes": return "chart-bar"
-        case "perfil": return "user-circle"
+        case "perfil": return "squares-four"
         default: return "sparkle"
         }
     }
@@ -524,8 +525,7 @@ struct V4AdminBarra: View {
     var body: some View {
         V4BarraInferior(
             items: V4AdminLogica.itemsDeBarra(items),
-            seleccion: $seleccion,
-            fondo: seleccion == AdminDestino.perfil.rawValue ? piel.fondo : nil)
+            seleccion: $seleccion)
     }
 }
 

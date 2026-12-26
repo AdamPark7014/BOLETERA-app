@@ -79,7 +79,7 @@ extension CapturasUITests {
         }
 
         cerrarHojasAbiertas()
-        if irAPestana("Órdenes") || irAPestana("Ordenes") {
+        if irAPestana("Ventas") {
             capturar("ordenes")
             if let campo = campoDeBusqueda(), campo.exists {
                 tocar(campo)
@@ -90,7 +90,7 @@ extension CapturasUITests {
                 capturar("ordenes-resultados")
             }
         } else {
-            omitir("ordenes: no se encontró la pestaña Órdenes")
+            omitir("ordenes: no se encontró la pestaña Ventas")
         }
         perfilYCierreDeSesion()
     }

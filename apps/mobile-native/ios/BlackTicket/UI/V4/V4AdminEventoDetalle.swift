@@ -794,7 +794,7 @@ struct V4AdminTarjetaVendidos: View {
 
     private var botonOrdenes: String {
         if let ordenes, ordenes > 0 { return "Ver \(PromotorTexto.ordenes(ordenes))" }
-        return "Ver órdenes"
+        return "Ver ventas"
     }
 
     private var etiquetaAccesible: String {
@@ -992,7 +992,7 @@ struct V4AdminFilaZona: View {
             }
             .buttonStyle(V4EstiloPulsado(hundimiento: 0.99))
             .accessibilityElement(children: .combine)
-            .accessibilityHint("Abre las órdenes de esta zona")
+            .accessibilityHint("Abre las ventas de esta zona")
         } else {
             contenido
                 .accessibilityElement(children: .combine)

@@ -36,7 +36,7 @@ struct NegCompradoresView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBarBT(titulo: "Compradores", subtitulo: subtitulo)
+            TopBarBT(titulo: "Clientes", subtitulo: subtitulo)
             VStack(spacing: Esp.s) {
                 buscador.padding(.horizontal, Esp.margen)
                 NegChips(opciones: NegOrdenDeCompradores.allCases, elegido: orden, titulo: { (o: NegOrdenDeCompradores) -> String in o.titulo }) {

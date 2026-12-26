@@ -497,14 +497,14 @@ extension CapturasUITests {
 
     /// Desde el Perfil ya abierto: la fila «Recintos y mapas», la lista de recintos y el detalle de uno. Termina en el Perfil.
     func capturarRecintosDelPerfil() {
-        let fila = filaDeEventos("Recintos y mapas")
+        let fila = filaDeEventos("Recintos")
         guard desplazarHasta(fila, maximo: 10) else {
-            omitir("recintos: el Perfil no trae la fila «Recintos y mapas» (¿la cuenta no es ADMIN, SUPER_ADMIN ni VENUE_MANAGER?)")
+            omitir("recintos: Más no trae «Recintos» (¿la cuenta no es ADMIN, SUPER_ADMIN ni VENUE_MANAGER?)")
             volcar("sin-fila-recintos")
             return
         }
         pausa(0.6)
-        capturar("perfil-recintos-fila", nota: "la fila «Recintos y mapas» en Administración")
+        capturar("perfil-recintos-fila", nota: "la tarjeta «Recintos» en Más")
         tocarVisible(fila)
         pausa(1.5)
         guard buscar([porEtiqueta("Foro Central"), porEtiqueta("Todavía no hay recintos")], timeout: 30) != nil else {

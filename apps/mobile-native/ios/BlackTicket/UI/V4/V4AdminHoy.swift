@@ -1,24 +1,95 @@
 import Charts
 import SwiftUI
 
-// «Hoy» del admin en el sistema v4 (maqueta `07-admin`): la marca con la lupa y la campana, «Hola, Ana», el periodo, la tarjeta de lo
-// vendido contra ayer con su línea y las tres cifras, y «Por atender» con un ícono de color por renglón. Mismos modelos, mismas rutas y
-// mismos permisos que `AdminHoyV2View` (que se conserva): solo cambia cómo se ve. Debajo de lo que dibuja la maqueta van, con las mismas
-// piezas, lo que la pantalla ya traía: alertas, canales y eventos en riesgo.
+// Hoy del admin, en el orden en que se decide: lo que espera tu decisión (lo más urgente en grande, con su botón), las ventas de hoy
+// contra ayer y los próximos eventos con su ritmo. Quien opera un recinto ve primero la función que viene; quien lleva las cuentas, lo
+// que hay por pagar; quien promociona, los eventos que van atrasados. 7 y 30 días y el reparto por canal viven en Reportes.
+// Gemelo de `V4AdminHoy.kt`.
+
+/// Lo que espera decisión y lo que se debe a promotores. Vive en la raíz del admin: «Más» también dice cuántos reembolsos hay.
+@MainActor
+@Observable
+final class AdminDecisionesModelo {
+    var pendientes = AdminPantallaEstado<AdminPendientesDeDecidir>()
+    var cuentas = AdminPantallaEstado<[NegPagoLiquidacion]>()
+
+    func mantener(api: ApiClient, rol: String?, conCuentas: Bool) async {
+        while !Task.isCancelled {
+            await cargar(api: api, rol: rol, conCuentas: conCuentas)
+            if Task.isCancelled { break }
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+        }
+    }
+
+    func cargar(api: ApiClient, rol: String?, conCuentas: Bool) async {
+        async let uno: Void = cargarPendientes(api: api, rol: rol)
+        async let dos: Void = cargarCuentas(api: api, activa: conCuentas)
+        await uno
+        await dos
+    }
+
+    func cargarPendientes(api: ApiClient, rol: String?) async {
+        guard AdminDecisiones.tiene(rol) else { return }
+        pendientes.empezar()
+        do {
+            pendientes.exito(try await AdminDecisiones.leer(api: api, rol: rol))
+        } catch {
+            if esCancelacion(error) { return }
+            pendientes.fallo(error)
+        }
+    }
+
+    private func cargarCuentas(api: ApiClient, activa: Bool) async {
+        guard activa else { return }
+        cuentas.empezar()
+        do {
+            let todo: NegLiquidaciones = try await NegServicio(api: api).liquidaciones(
+                periodo: .treintaDias, ahora: Date(), organizacionId: nil)
+            cuentas.exito(todo.pagos.filter { (p: NegPagoLiquidacion) -> Bool in
+                ["PENDING", "PROCESSING"].contains(p.estado.uppercased())
+            })
+        } catch {
+            if esCancelacion(error) { return }
+            cuentas.fallo(error)
+        }
+    }
+
+    /// «3» reembolsos por revisar; `nil` si no se sabe cuántos son (faltó leer o hay más páginas) o si no hay.
+    var reembolsosPorRevisar: Int? {
+        guard let p = pendientes.valor, !p.incompleto, !p.hayMasReembolsos, !p.reembolsos.isEmpty else { return nil }
+        return p.reembolsos.count
+    }
+}
+
+/// A dónde lleva Hoy. `nil` = este rol no tiene esa pantalla y la fila no promete un toque.
+struct AdminSalidasDeHoy {
+    /// Una cifra de ventas: su lista o, para quien no ve las ventas de personas, Reportes.
+    let verVentas: (AdminOrdenesConsulta) -> Void
+    /// El rol lee las órdenes: puede abrir una venta y buscar.
+    let veOrdenes: Bool
+    var buscar: (() -> Void)? = nil
+    var verEventos: (() -> Void)? = nil
+    var verReembolsos: (() -> Void)? = nil
+    var verReportes: (() -> Void)? = nil
+    var verCuentas: (() -> Void)? = nil
+}
+
+private struct AdminCicloDeDecisiones: Equatable {
+    let activa: Bool
+    let rol: String?
+    let cuentas: Bool
+}
+
+private let cifraDeHoy = V4Rol(
+    fuente: V4Fuente.anchoBold, tam: 44, estilo: .largeTitle, linea: 46, rastro: -0.035, natural: 1.088, cifras: true)
 
 @MainActor
 struct V4AdminHoyView: View {
     let modelo: AdminHoyModelo
-    /// Cambia a la pestaña de eventos.
-    let alVerEventos: () -> Void
-    /// Abre la pestaña de órdenes ya filtrada: cada cifra lleva a su lista.
-    let alVerOrdenes: (AdminOrdenesConsulta) -> Void
-    /// Abre la pestaña de órdenes con el buscador listo para escribir.
-    let alBuscar: () -> Void
-    /// Los eventos de la lista de Eventos: de ahí salen el cartel y el arte de «Eventos en riesgo» (el ritmo no los trae).
+    let decisiones: AdminDecisionesModelo
+    let salidas: AdminSalidasDeHoy
+    /// Los eventos de la lista de Eventos: de ahí salen la foto y el lugar (el ritmo de venta no los trae).
     var catalogo: [AdminEvento] = []
-    /// El rol lee las órdenes (Mercadotecnia y Auditoría no): sin eso no hay lupa que abra una pantalla que daría 403.
-    var puedeBuscarOrdenes = true
     /// Lo que mide el contenido en iPad (ventana menos riel) y el alto de la ventana: con 0 se supone teléfono (una columna).
     var anchoUtil: CGFloat = 0
     var alto: CGFloat = 0
@@ -29,44 +100,55 @@ struct V4AdminHoyView: View {
     @Environment(SessionStore.self) private var sesion
     @State private var vivo: AdminHoyV2Modelo = AdminHoyV2Modelo()
     @State private var fichaAbierta: AdminEventoFicha?
+    @State private var ordenAbierta: AdminOrdenFila?
     @State private var alertasAbiertas: Bool = false
+    @State private var todas: Bool = false
 
-    /// Una columna (teléfono), columna ancha con bloques de dos en dos (iPad de pie) o dos columnas (iPad acostado).
-    private var modo: AdminTabletaV4.Modo {
-        AdminTabletaV4.modo(anchoUtil: anchoUtil, alto: alto)
-    }
+    private static let aLaVista: Int = 4
+
+    private var rol: String? { sesion.usuario?.role }
+    private var modo: AdminTabletaV4.Modo { AdminTabletaV4.modo(anchoUtil: anchoUtil, alto: alto) }
+    /// Finanzas: lleva las cuentas y no ve eventos.
+    private var llevaCuentas: Bool { salidas.verCuentas != nil && salidas.verEventos == nil && salidas.veOrdenes }
+    /// Quien opera un recinto (ve eventos, no ventas de personas) abre con la función que sigue.
+    private var funcionArriba: Bool { salidas.verEventos != nil && !salidas.veOrdenes }
 
     var body: some View {
         NavigationStack {
             V4AdminPagina(anchoMaximo: AdminTabletaV4.anchoDeColumna(modo: modo)) {
-                if modo == .telefono {
-                    VStack(alignment: .leading, spacing: V4Espacio.s5) {
-                        cabecera
-                        saludo
-                        selectorPeriodo
-                    }
-                    contenido
+                cabecera
+                if fallo(vivo.hoy), fallo(modelo.ritmo) {
+                    // Si todo falló por lo mismo, un solo aviso y un solo «Reintentar».
+                    V4AdminCarga(pantalla: vivo.hoy, reintentar: { Task { await recargar() } }) { (_: AdminHoyDatos) in EmptyView() }
                 } else {
-                    cabeceraTableta
-                    contenidoTableta
+                    contenido
                 }
             }
             .refreshable { await recargar() }
             .toolbar(.hidden, for: .navigationBar)
-            .task(id: AdminCicloID(activa: escena == .active, periodo: modelo.periodo)) {
+            .task(id: escena == .active) {
                 guard escena == .active else { return }
+                // Hoy siempre es hoy: los otros periodos viven en Reportes.
+                modelo.periodo = .hoy
                 await modelo.mantener(api: api)
             }
             .task(id: escena == .active) {
                 guard escena == .active else { return }
                 await vivo.mantener(api: api)
             }
+            .task(id: AdminCicloDeDecisiones(activa: escena == .active, rol: rol, cuentas: llevaCuentas)) {
+                guard escena == .active else { return }
+                await decisiones.mantener(api: api, rol: rol, conCuentas: llevaCuentas)
+            }
             .fullScreenCover(item: $fichaAbierta) { (ficha: AdminEventoFicha) in
-                V4AdminEventoDetalleView(ficha: ficha, alVerOrdenes: alVerOrdenes)
+                V4AdminEventoDetalleView(ficha: ficha, alVerOrdenes: salidas.verVentas)
                     .pielV2()
             }
+            .sheet(item: $ordenAbierta) { (fila: AdminOrdenFila) in
+                AdminOrdenDetalleView(fila: fila, alCambiar: { Task { await recargarDecisiones() } })
+            }
             .sheet(isPresented: $alertasAbiertas) {
-                AdminAlertasHoja(alertas: vivo.alertas.valor?.alertas ?? [], alVerOrdenes: alVerOrdenes)
+                AdminAlertasHoja(alertas: alertas, alVerOrdenes: salidas.verVentas)
             }
         }
     }
@@ -74,738 +156,177 @@ struct V4AdminHoyView: View {
     private func recargar() async {
         async let uno: Void = modelo.cargarTodo(api: api)
         async let dos: Void = vivo.cargar(api: api)
+        async let tres: Void = decisiones.cargar(api: api, rol: rol, conCuentas: llevaCuentas)
         await uno
         await dos
+        await tres
     }
 
-    // MARK: Cabecera y saludo
-
-    private var nombrePila: String? {
-        guard let completo = sesion.usuario?.firstName else { return nil }
-        guard let primera = completo.split(separator: " ").first else { return nil }
-        return String(primera)
+    private func recargarDecisiones() async {
+        await decisiones.cargarPendientes(api: api, rol: rol)
     }
 
-    /// «Black Ticket · sábado 20 de febrero»: la organización y el día (el día solo si no hay organización).
-    private var piezasDelSubtitulo: [String] {
-        let dia: String = AdminComparacion.conMayuscula(Formato.fechaLargaMx(Date()))
-        if let organizacion = sesion.usuario?.organizationName, !organizacion.isEmpty {
-            return [organizacion, dia]
+    private func fallo<T>(_ p: AdminPantallaEstado<T>) -> Bool {
+        if case .fallo = p.estado { return true }
+        return false
+    }
+
+    /// La silueta de la tarjeta mientras llega; después, el contenido o el error con «Reintentar».
+    @ViewBuilder
+    private func cargado<T, V: View>(
+        _ p: AdminPantallaEstado<T>, alto: CGFloat, reintentar: @escaping () -> Void, @ViewBuilder contenido: @escaping (T) -> V
+    ) -> some View {
+        if p.valor == nil && !fallo(p) && !p.sesionVencida {
+            V4EsqueletoTarjeta(alto: alto)
+        } else {
+            V4AdminCarga(pantalla: p, reintentar: reintentar, contenido: contenido)
         }
-        return [dia]
     }
 
-    private var alertasPendientes: [AdminAlerta] {
-        vivo.alertas.valor?.alertas ?? []
+    // MARK: Cabecera
+
+    private var alertas: [AdminAlerta] { vivo.alertas.valor?.alertas ?? [] }
+
+    private var saludo: String {
+        guard let primera = (sesion.usuario?.firstName ?? "").split(separator: " ").first else { return "Hoy" }
+        return "Hola, \(primera)"
     }
 
+    /// «Hola, Mariana», la fecha, la lupa y la campana.
     private var cabecera: some View {
-        HStack(spacing: V4Espacio.s3) {
-            LogoMarca(lado: 44)
-                .shadow(color: Color.black.opacity(0.18), radius: 6, x: 0, y: 4)
-            Spacer(minLength: 0)
-            botonesDeCabecera
+        let c: V4Colores = piel.v4
+        return HStack(alignment: .center, spacing: V4Espacio.s3) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(saludo)
+                    .v4(.titulo)
+                    .foregroundStyle(c.tx)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+                    .accessibilityAddTraits(.isHeader)
+                Text(AdminComparacion.conMayuscula(Formato.fechaLargaMx(Date())))
+                    .font(V4Rol.etiqueta.font)
+                    .foregroundStyle(c.tx2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let buscar = salidas.buscar {
+                V4BotonRedondo(
+                    glifo: "magnifying-glass", etiqueta: "Buscar una venta, boleto o persona", lado: V4Espacio.toque, accion: buscar)
+            }
+            campana
         }
     }
 
-    /// La lupa y la campana con su punto de alerta.
-    private var botonesDeCabecera: some View {
-        let cantidad: Int = alertasPendientes.count
-        return HStack(spacing: V4Espacio.s3) {
-            if puedeBuscarOrdenes {
-                V4BotonRedondo(glifo: "magnifying-glass", etiqueta: "Buscar una orden", lado: V4Espacio.toque, accion: alBuscar)
-            }
-            V4BotonRedondo(
-                glifo: cantidad > 0 ? "bell-ringing" : "bell",
-                etiqueta: cantidad == 0 ? "Alertas, ninguna" : "Alertas, \(cantidad)",
-                peso: cantidad > 0 ? .relleno : .regular,
-                lado: V4Espacio.toque
-            ) {
-                alertasAbiertas = true
-            }
-            .overlay(alignment: .topTrailing) {
-                if cantidad > 0 {
-                    Circle()
-                        .fill(colorDeLaCampana)
-                        .frame(width: 12, height: 12)
-                        .overlay(Circle().strokeBorder(piel.v4.bg, lineWidth: 2))
-                        .offset(x: -6, y: 6)
-                        .accessibilityHidden(true)
-                }
-            }
+    private var campana: some View {
+        let cantidad: Int = alertas.count
+        return V4BotonRedondo(
+            glifo: cantidad > 0 ? "bell-ringing" : "bell",
+            etiqueta: cantidad == 0 ? "Alertas, ninguna" : "Alertas, \(cantidad)",
+            peso: cantidad > 0 ? .relleno : .regular,
+            lado: V4Espacio.toque
+        ) {
+            alertasAbiertas = true
         }
-    }
-
-    /// iPad: el saludo a la izquierda y, a la derecha, el periodo con la lupa y la campana en el mismo renglón (el logo ya va en el riel).
-    private var cabeceraTableta: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: V4Espacio.s4) {
-                saludo
-                Spacer(minLength: V4Espacio.s3)
-                selectorPeriodo.frame(width: 330)
-                botonesDeCabecera
-            }
-            VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                HStack(alignment: .center, spacing: V4Espacio.s3) {
-                    saludo
-                    Spacer(minLength: V4Espacio.s3)
-                    botonesDeCabecera
-                }
-                selectorPeriodo
+        .overlay(alignment: .topTrailing) {
+            if cantidad > 0 {
+                Circle()
+                    .fill(colorDeLaCampana)
+                    .frame(width: 12, height: 12)
+                    .overlay(Circle().strokeBorder(piel.v4.bg, lineWidth: 2))
+                    .offset(x: -6, y: 6)
+                    .accessibilityHidden(true)
             }
         }
     }
 
     private var colorDeLaCampana: Color {
         let c: V4Colores = piel.v4
-        switch AdminHoyCalculo.peorSeveridad(alertasPendientes) {
+        switch AdminHoyCalculo.peorSeveridad(alertas) {
         case .critica?: return c.bad
         case .advertencia?: return c.warn
         default: return c.info
         }
     }
 
-    private var saludo: some View {
-        let c: V4Colores = piel.v4
-        return VStack(alignment: .leading, spacing: V4Espacio.s1) {
-            Text(nombrePila.map { (n: String) -> String in "Hola, \(n)" } ?? "Hoy")
-                .v4(.titulo)
-                .foregroundStyle(c.tx)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .accessibilityAddTraits(.isHeader)
-            AdminLineaDeDatos(piezas: piezasDelSubtitulo, fuente: V4Rol.cuerpo.font, color: c.tx3)
-        }
-    }
-
-    private var selectorPeriodo: some View {
-        let periodos: [AdminPeriodo] = AdminPeriodo.allCases
-        let seleccion: Binding<Int> = Binding<Int>(
-            get: { periodos.firstIndex(of: modelo.periodo) ?? 0 },
-            set: { (nuevo: Int) in
-                if periodos.indices.contains(nuevo) { modelo.periodo = periodos[nuevo] }
-            })
-        return V4Segmentado(
-            opciones: periodos.map { (p: AdminPeriodo) -> String in p.titulo }, seleccion: seleccion)
-    }
-
     // MARK: Contenido
 
     @ViewBuilder private var contenido: some View {
-        VStack(alignment: .leading, spacing: V4Espacio.seccion) {
-            if modelo.periodo == .hoy {
-                contenidoHoy
-            } else {
-                contenidoPeriodo
+        if funcionArriba {
+            if let primera = proximos.first {
+                V4AdminFuncionConFoto(ficha: primera, alAbrir: alTocarEvento)
+            } else if modelo.ritmo.valor == nil, !fallo(modelo.ritmo) {
+                V4EsqueletoTarjeta(alto: 300)
             }
-            bloquesComunes
         }
-    }
-
-    private var consultaDelPeriodo: AdminOrdenesConsulta {
-        AdminHoyV2Vista.consultaVendidas(periodo: modelo.periodo)
-    }
-
-    @ViewBuilder private var contenidoHoy: some View {
-        heroHoy
-        bloqueAlertas
-    }
-
-    @ViewBuilder private var contenidoPeriodo: some View {
-        heroPeriodo
-        bloqueAlertas
-    }
-
-    @ViewBuilder private var heroHoy: some View {
-        V4AdminCarga(
-            pantalla: vivo.hoy,
-            textoCargando: "Cargando ventas…",
-            reintentar: { Task { await vivo.cargar(api: api) } }
-        ) { (datos: AdminHoyDatos) in
-            V4AdminHeroHoy(
-                datos: datos, actualizadoEn: vivo.actualizadoEn,
-                kpis: AdminHoyV2Vista.kpis(periodo: .hoy, datos: datos, resumen: modelo.resumen.valor),
-                alVerOrdenes: alVerOrdenes)
+        if llevaCuentas, let verCuentas = salidas.verCuentas {
+            cargado(decisiones.cuentas, alto: 170, reintentar: { Task { await recargar() } }) { (pagos: [NegPagoLiquidacion]) in
+                V4AdminPorPagar(pagos: pagos, alVer: verCuentas)
+            }
         }
-    }
-
-    @ViewBuilder private var heroPeriodo: some View {
-        V4AdminCarga(
-            pantalla: modelo.resumen,
-            textoCargando: "Cargando ventas…",
-            reintentar: { Task { await modelo.cargarTodo(api: api) } }
-        ) { (resumen: AdminResumen) in
-            V4AdminHeroPeriodo(
-                resumen: resumen, periodo: modelo.periodo,
-                kpis: AdminHoyV2Vista.kpis(periodo: modelo.periodo, datos: vivo.hoy.valor, resumen: resumen),
-                alVerOrdenes: alVerOrdenes)
-        }
-    }
-
-    @ViewBuilder private var bloqueAlertas: some View {
-        if !alertasPendientes.isEmpty {
-            V4AdminAlertasTarjeta(alertas: alertasPendientes) { alertasAbiertas = true }
-        }
-    }
-
-    // MARK: iPad
-
-    /// Las órdenes del periodo elegido: van al centro de la dona de canales (las mismas cifras que el héroe).
-    private var ordenesDelPeriodo: Int? {
-        if modelo.periodo == .hoy { return vivo.hoy.valor?.hoy.ordenes }
-        return modelo.resumen.valor?.ordenes.enteroValor
-    }
-
-    @ViewBuilder private var bloquePorAtender: some View {
-        if let datos = vivo.hoy.valor {
-            V4AdminPorAtender(pendientes: datos.pendientes, hayAlertas: !alertasPendientes.isEmpty, alVerOrdenes: alVerOrdenes)
-        }
-    }
-
-    @ViewBuilder private var bloqueCanales: some View {
-        let canales: [AdminCanalIngreso] = AdminHoyV2Vista.canales(
-            periodo: modelo.periodo, datos: vivo.hoy.valor, resumen: modelo.resumen.valor)
-        if !canales.isEmpty {
-            V4AdminCanales(
-                canales: canales, periodo: modelo.periodo, alVerOrdenes: alVerOrdenes, dona: true, ordenes: ordenesDelPeriodo,
-                detalle: modelo.periodo.tituloVendido)
-        }
-    }
-
-    @ViewBuilder private var bloqueRiesgo: some View {
-        if let eventos = modelo.ritmo.valor {
-            V4AdminEventosEnRiesgo(
-                eventos: eventos, catalogo: catalogo,
-                alAbrir: { (evento: AdminRitmoEvento) in
-                    let completo: AdminEvento? = catalogo.first(where: { (e: AdminEvento) -> Bool in e.id == evento.id })
-                    fichaAbierta = AdminEventoFicha.combinar(evento: completo, ritmo: evento)
-                },
-                alVerEventos: alVerEventos,
-                enDosColumnas: true)
-        }
-    }
-
-    /// iPad acostado: a la izquierda lo vendido y los eventos en riesgo; a la derecha lo que espera una persona, las alertas y los
-    /// canales. iPad de pie: lo vendido a todo lo ancho y, debajo, los bloques de dos en dos.
-    @ViewBuilder private var contenidoTableta: some View {
         if modo == .horizontal {
-            HStack(alignment: .top, spacing: V4Espacio.s6) {
+            // iPad acostado: las ventas a la izquierda; lo que espera decisión y los eventos, a la derecha.
+            HStack(alignment: .top, spacing: V4Espacio.seccion) {
+                ventas.frame(maxWidth: .infinity, alignment: .topLeading)
                 VStack(alignment: .leading, spacing: V4Espacio.seccion) {
-                    heroDelPeriodo
-                    bloqueRiesgo
+                    decidir
+                    eventos
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
-                VStack(alignment: .leading, spacing: V4Espacio.seccion) {
-                    bloquePorAtender
-                    bloqueAlertas
-                    bloqueCanales
-                }
-                .frame(width: AdminTabletaV4.anchoColumnaDerechaHoy(anchoUtil: anchoUtil), alignment: .topLeading)
             }
         } else {
-            VStack(alignment: .leading, spacing: V4Espacio.seccion) {
-                heroDelPeriodo
-                HStack(alignment: .top, spacing: V4Espacio.s5) {
-                    bloquePorAtender
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                    bloqueCanales
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
-                }
-                bloqueAlertas
-                bloqueRiesgo
+            decidir
+            ventas
+            eventos
+        }
+    }
+
+    private var ventas: some View {
+        cargado(vivo.hoy, alto: 340, reintentar: { Task { await vivo.cargar(api: api) } }) { (datos: AdminHoyDatos) in
+            V4AdminVentasDeHoy(datos: datos) { salidas.verVentas(AdminHoyV2Vista.consultaVendidas(periodo: .hoy)) }
+        }
+    }
+
+    // MARK: Lo que espera tu decisión
+
+    @ViewBuilder private var decidir: some View {
+        if AdminDecisiones.tiene(rol) {
+            cargado(decisiones.pendientes, alto: 230, reintentar: { Task { await recargarDecisiones() } }) {
+                (p: AdminPendientesDeDecidir) in
+                listaDeDecisiones(p)
             }
         }
     }
 
-    @ViewBuilder private var heroDelPeriodo: some View {
-        if modelo.periodo == .hoy {
-            heroHoy
-        } else {
-            heroPeriodo
-        }
-    }
-
-    /// Por atender, canales y eventos en riesgo: salen debajo en los tres periodos, solo cuando ya llegaron. «Por atender» viene del
-    /// tablero de hoy (`vivo`), igual en 7 y 30 días: lo pendiente no depende del periodo.
-    @ViewBuilder private var bloquesComunes: some View {
-        if let datos = vivo.hoy.valor {
-            V4AdminPorAtender(pendientes: datos.pendientes, hayAlertas: !alertasPendientes.isEmpty, alVerOrdenes: alVerOrdenes)
-        }
-        let canales: [AdminCanalIngreso] = AdminHoyV2Vista.canales(
-            periodo: modelo.periodo, datos: vivo.hoy.valor, resumen: modelo.resumen.valor)
-        if !canales.isEmpty {
-            V4AdminCanales(
-                canales: canales, periodo: modelo.periodo, alVerOrdenes: alVerOrdenes, detalle: modelo.periodo.tituloVendido)
-        }
-        if let eventos = modelo.ritmo.valor {
-            V4AdminEventosEnRiesgo(
-                eventos: eventos, catalogo: catalogo,
-                alAbrir: { (evento: AdminRitmoEvento) in
-                    let completo: AdminEvento? = catalogo.first(where: { (e: AdminEvento) -> Bool in e.id == evento.id })
-                    fichaAbierta = AdminEventoFicha.combinar(evento: completo, ritmo: evento)
-                },
-                alVerEventos: alVerEventos)
-        }
-    }
-}
-
-// MARK: Las tres cifras
-
-/// Boletos, Órdenes y Ticket promedio en un renglón, separadas por un filete (con letra de accesibilidad, una debajo de otra). Cada una
-/// abre su lista de órdenes ya filtrada.
-struct V4AdminTrio: View {
-    @Environment(\.piel) private var piel
-    @Environment(\.dynamicTypeSize) private var tamanoLetra
-    let datos: [AdminKpiV2Dato]
-    let alVerOrdenes: (AdminOrdenesConsulta) -> Void
-
-    /// El orden de la maqueta; si el tablero no manda alguna, simplemente no sale.
-    private var cifras: [AdminKpiV2Dato] {
-        return ["boletos", "ordenes", "ticket"].compactMap { (clave: String) -> AdminKpiV2Dato? in
-            datos.first(where: { (d: AdminKpiV2Dato) -> Bool in d.id == clave })
-        }
-    }
-
-    var body: some View {
-        let c: V4Colores = piel.v4
-        let lista: [AdminKpiV2Dato] = cifras
-        if tamanoLetra.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: V4Espacio.s2) {
-                ForEach(lista) { (kpi: AdminKpiV2Dato) in
-                    celda(kpi)
-                }
+    private func listaDeDecisiones(_ p: AdminPendientesDeDecidir) -> some View {
+        let lista: AdminListaDeDecisiones = AdminDecisiones.armar(
+            p, contracargos: vivo.hoy.valor?.pendientes.disputas ?? 0, alertas: alertas)
+        let caben: Bool = lista.filas.count <= Self.aLaVista
+        let resto: [AdminDecision] = Array(lista.filas.dropFirst().prefix(todas ? Int.max : Self.aLaVista - 1))
+        let ahora: Date = Date()
+        return VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+            V4AdminSeccionConAccion(
+                titulo: AdminDecisiones.titulo(lista.total),
+                accion: caben ? nil : (todas ? "Ver menos" : "Ver las \(lista.total)"),
+                alTocar: { todas.toggle() })
+            if p.incompleto {
+                V4AdminAvisoDePendientes { Task { await recargarDecisiones() } }
+            } else if lista.filas.isEmpty {
+                todoEnOrden
             }
-        } else {
-            HStack(alignment: .top, spacing: 0) {
-                ForEach(Array(lista.enumerated()), id: \.element.id) { (item: (offset: Int, element: AdminKpiV2Dato)) in
-                    if item.offset > 0 {
-                        Rectangle().fill(c.line).frame(width: 1).padding(.vertical, V4Espacio.s1)
-                    }
-                    celda(item.element)
-                        .padding(.leading, item.offset > 0 ? V4Espacio.s3 : 0)
-                }
+            if let primera = lista.filas.first {
+                V4AdminSiguiente(
+                    decision: primera, ahora: ahora, alVer: accion(de: primera.destino, pendientes: p),
+                    alEntregar: { Task { await recargarDecisiones() } })
+                    .id(primera.id)
             }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func celda(_ kpi: AdminKpiV2Dato) -> some View {
-        let c: V4Colores = piel.v4
-        return Button {
-            alVerOrdenes(kpi.consulta)
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(kpi.valor)
-                    .v4(.cifraM)
-                    .foregroundStyle(c.tx)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                Text(kpi.titulo)
-                    .font(V4Rol.meta.font)
-                    .foregroundStyle(c.tx2)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity, minHeight: V4Espacio.toque, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(kpi.etiquetaAccesible)
-        .accessibilityHint("Abre las órdenes de este periodo")
-        .accessibilityAddTraits(.isButton)
-    }
-}
-
-/// «Neto de hoy $…»: un renglón debajo de las cifras, solo si el tablero ya trae el neto.
-private struct V4AdminFilaNeto: View {
-    @Environment(\.piel) private var piel
-    let kpi: AdminKpiV2Dato
-    let titulo: String
-    let alVerOrdenes: (AdminOrdenesConsulta) -> Void
-
-    var body: some View {
-        let c: V4Colores = piel.v4
-        Button {
-            alVerOrdenes(kpi.consulta)
-        } label: {
-            HStack(spacing: V4Espacio.s2) {
-                Text(titulo)
-                    .font(V4Rol.cuerpo.font)
-                    .foregroundStyle(c.tx2)
-                Spacer(minLength: V4Espacio.s2)
-                Text(kpi.valor)
-                    .v4(.cifraS)
-                    .foregroundStyle(c.tx)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                V4Glifo("caret-right", .regular, tam: 16)
-                    .foregroundStyle(c.tx3)
-            }
-            .frame(minHeight: V4Espacio.toque)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(titulo): \(kpi.valor)")
-        .accessibilityHint("Abre las órdenes de este periodo")
-        .accessibilityAddTraits(.isButton)
-    }
-}
-
-// MARK: Hoy: la línea acumulada contra ayer
-
-struct V4AdminHeroHoy: View {
-    @Environment(\.piel) private var piel
-    let datos: AdminHoyDatos
-    let actualizadoEn: Date?
-    let kpis: [AdminKpiV2Dato]
-    let alVerOrdenes: (AdminOrdenesConsulta) -> Void
-
-    @State private var horaElegida: Int?
-
-    private var puntosHoy: [AdminPuntoAcumulado] { AdminHoyCalculo.puntosHoy(datos) }
-    private var puntosAyer: [AdminPuntoAcumulado] { AdminHoyCalculo.puntosAyer(datos) }
-
-    private var delta: AdminDeltaHoy? {
-        AdminHoyCalculo.delta(hoy: datos.hoy.monto, ayerHastaAhora: datos.ayer.montoHastaAhora, ordenesHoy: datos.hoy.ordenes)
-    }
-
-    private var etiquetaAccesible: String {
-        "Vendido hoy · \(AdminHoyV2Vista.boletos(datos.hoy.boletos)) · \(AdminHoyV2Vista.ordenes(datos.hoy.ordenes)). \(AdminHoyCalculo.pesos(datos.hoy.monto))"
-    }
-
-    private var consulta: AdminOrdenesConsulta {
-        AdminHoyV2Vista.consultaVendidas(periodo: .hoy)
-    }
-
-    var body: some View {
-        V4Tarjeta(relleno: V4Espacio.s5) {
-            VStack(alignment: .leading, spacing: V4Espacio.s4) {
-                filaSuperior
-                cifraPrincipal
-                avisoSinComparacion
-                grafica
-                pieDeLaGrafica
-                filete
-                V4AdminTrio(datos: kpis, alVerOrdenes: alVerOrdenes)
-                if let neto = kpis.first(where: { (k: AdminKpiV2Dato) -> Bool in k.id == "neto" }), neto.valor != "—" {
-                    filete
-                    V4AdminFilaNeto(kpi: neto, titulo: "Neto de hoy", alVerOrdenes: alVerOrdenes)
-                }
-            }
-        }
-    }
-
-    private var filete: some View {
-        Rectangle().fill(piel.v4.line).frame(height: 1)
-    }
-
-    // MARK: Arriba
-
-    @ViewBuilder private var enVivo: some View {
-        let c: V4Colores = piel.v4
-        if let hora = actualizadoEn {
-            HStack(spacing: V4Espacio.s2) {
-                Circle().fill(c.ok).frame(width: 8, height: 8)
-                Text("En vivo · \(Formato.hora(hora))")
-                    .font(V4Rol.etiqueta.font)
-                    .foregroundStyle(c.tx2)
-                    .lineLimit(1)
-            }
-            .accessibilityElement(children: .combine)
-        }
-    }
-
-    @ViewBuilder private var chipDelta: some View {
-        if let delta {
-            V4AdminVariacion(sentido: delta.sentido, texto: delta.texto, comparacion: "vs ayer")
-        }
-    }
-
-    private var filaSuperior: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: V4Espacio.s2) {
-                enVivo
-                Spacer(minLength: 0)
-                chipDelta
-            }
-            VStack(alignment: .leading, spacing: V4Espacio.s2) {
-                enVivo
-                chipDelta
-            }
-        }
-    }
-
-    private var cifraPrincipal: some View {
-        let c: V4Colores = piel.v4
-        return Button {
-            alVerOrdenes(consulta)
-        } label: {
-            VStack(alignment: .leading, spacing: V4Espacio.s1) {
-                Text(Formato.pesos(datos.hoy.monto, decimales: 2))
-                    .v4(.cifraXL)
-                    .foregroundStyle(c.tx)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                Text("Vendido hoy")
-                    .font(V4Rol.etiqueta.font)
-                    .foregroundStyle(c.tx2)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(etiquetaAccesible)
-        .accessibilityHint("Abre las órdenes de este periodo")
-        .accessibilityAddTraits(.isButton)
-    }
-
-    @ViewBuilder private var avisoSinComparacion: some View {
-        if delta == nil && datos.ayer.montoHastaAhora <= 0 {
-            Text("Ayer a esta hora no hubo ventas con qué comparar")
-                .font(V4Rol.meta.font)
-                .foregroundStyle(piel.v4.tx3)
-        }
-    }
-
-    // MARK: Gráfica
-
-    private var hayAlgoQueGraficar: Bool {
-        datos.hoy.monto > 0 || datos.ayer.montoDiaCompleto > 0
-    }
-
-    @ViewBuilder private var grafica: some View {
-        let c: V4Colores = piel.v4
-        if hayAlgoQueGraficar {
-            let hoy: [AdminPuntoAcumulado] = puntosHoy
-            let ayer: [AdminPuntoAcumulado] = puntosAyer
-            let ultimo: AdminPuntoAcumulado? = hoy.last
-            let relleno: LinearGradient = LinearGradient(
-                colors: [V4Oro.c300.opacity(c.oscuro ? 0.40 : 0.55), V4Oro.c300.opacity(0)],
-                startPoint: .top, endPoint: .bottom)
-            Chart {
-                ForEach(ayer) { (p: AdminPuntoAcumulado) in
-                    LineMark(
-                        x: .value("Hora", p.hora),
-                        y: .value("Ayer", p.valor),
-                        series: .value("Día", "Ayer"))
-                        .foregroundStyle(c.tx3)
-                        .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4]))
-                }
-                ForEach(hoy) { (p: AdminPuntoAcumulado) in
-                    AreaMark(
-                        x: .value("Hora", p.hora),
-                        yStart: .value("Base", 0.0),
-                        yEnd: .value("Hoy", p.valor))
-                        .foregroundStyle(relleno)
-                    LineMark(
-                        x: .value("Hora", p.hora),
-                        y: .value("Hoy", p.valor),
-                        series: .value("Día", "Hoy"))
-                        .foregroundStyle(c.tx)
-                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                }
-                if let ultimo {
-                    PointMark(x: .value("Hora", ultimo.hora), y: .value("Hoy", ultimo.valor))
-                        .symbolSize(300)
-                        .foregroundStyle(V4Oro.c500.opacity(0.28))
-                    PointMark(x: .value("Hora", ultimo.hora), y: .value("Hoy", ultimo.valor))
-                        .symbolSize(80)
-                        .foregroundStyle(V4Oro.c500)
-                }
-                if let elegida = horaElegida {
-                    RuleMark(x: .value("Hora", elegida))
-                        .lineStyle(StrokeStyle(lineWidth: 1))
-                        .foregroundStyle(c.tx3.opacity(0.7))
-                }
-            }
-            .chartXScale(domain: 0...24)
-            .chartYAxis(.hidden)
-            .chartXAxis {
-                AxisMarks(values: [0, 6, 12, 18, 24]) { (valor: AxisValue) in
-                    AxisValueLabel {
-                        Text(etiquetaDeHora(valor))
-                            .font(V4Rol.meta.font)
-                            .foregroundStyle(c.tx3)
-                    }
-                }
-            }
-            .chartXSelection(value: $horaElegida)
-            .frame(height: AdminHoyV2Vista.altoDeLaGrafica(puntosDeHoy: hoy.count) + 16)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Ventas acumuladas de hoy contra ayer")
-            .accessibilityValue(resumenAccesible)
-        } else {
-            Text("Cuando entre la primera venta, aquí se dibuja cómo va el día contra ayer.")
-                .font(V4Rol.cuerpo.font)
-                .foregroundStyle(c.tx2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, V4Espacio.s2)
-        }
-    }
-
-    private func etiquetaDeHora(_ valor: AxisValue) -> String {
-        guard let hora = valor.as(Int.self) else { return "" }
-        return V4AdminLogica.horaDelEje(hora)
-    }
-
-    private var resumenAccesible: String {
-        let ahora: String = AdminHoyCalculo.horaTexto(datos.horaActual)
-        let deAyer: String = AdminHoyCalculo.pesos(datos.ayer.montoHastaAhora)
-        return "A las \(ahora) llevas \(AdminHoyCalculo.pesos(datos.hoy.monto)); ayer a esa hora llevaba \(deAyer)."
-    }
-
-    @ViewBuilder private var pieDeLaGrafica: some View {
-        let c: V4Colores = piel.v4
-        if hayAlgoQueGraficar {
-            HStack(spacing: V4Espacio.s4) {
-                if let elegida = horaElegida {
-                    Text(AdminHoyV2Vista.lecturaDeLaHora(elegida, hoy: puntosHoy, ayer: puntosAyer))
-                        .font(V4Rol.meta.font)
-                        .foregroundStyle(c.tx)
-                        .lineLimit(2)
-                } else {
-                    leyenda(color: c.tx, texto: "Hoy", punteada: false)
-                    leyenda(color: c.tx3, texto: "Ayer", punteada: true)
-                }
-                Spacer(minLength: 0)
-            }
-        }
-    }
-
-    private func leyenda(color: Color, texto: String, punteada: Bool) -> some View {
-        HStack(spacing: V4Espacio.s2) {
-            Capsule()
-                .fill(color)
-                .frame(width: punteada ? 12 : 16, height: punteada ? 2 : 3)
-            Text(texto)
-                .font(V4Rol.meta.font)
-                .foregroundStyle(piel.v4.tx2)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: 7 y 30 días
-
-struct V4AdminHeroPeriodo: View {
-    @Environment(\.piel) private var piel
-    let resumen: AdminResumen
-    let periodo: AdminPeriodo
-    let kpis: [AdminKpiV2Dato]
-    let alVerOrdenes: (AdminOrdenesConsulta) -> Void
-
-    private var puntos: [AdminPuntoGrafica] {
-        AdminSerieLogica.puntos(de: resumen.serie, rango: resumen.rango, generadoEn: resumen.generadoEn)
-    }
-
-    private var etiqueta: String {
-        let boletos: Int = Int(resumen.boletos.valor.rounded())
-        return "\(periodo.tituloVendido) · \(AdminHoyV2Vista.boletos(boletos)) · \(AdminHoyV2Vista.ordenes(resumen.ordenes.enteroValor))"
-    }
-
-    private var hayVentas: Bool {
-        for punto in puntos where punto.valor > 0 { return true }
-        return false
-    }
-
-    private var consulta: AdminOrdenesConsulta {
-        AdminHoyV2Vista.consultaVendidas(periodo: periodo)
-    }
-
-    var body: some View {
-        let c: V4Colores = piel.v4
-        V4Tarjeta(relleno: V4Espacio.s5) {
-            VStack(alignment: .leading, spacing: V4Espacio.s4) {
-                Button {
-                    alVerOrdenes(consulta)
-                } label: {
-                    VStack(alignment: .leading, spacing: V4Espacio.s1) {
-                        Text(Formato.pesos(resumen.ingresosBrutos.valor, decimales: 2))
-                            .v4(.cifraXL)
-                            .foregroundStyle(c.tx)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                        Text(periodo.tituloVendido)
-                            .font(V4Rol.etiqueta.font)
-                            .foregroundStyle(c.tx2)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(etiqueta). \(AdminHoyCalculo.pesos(resumen.ingresosBrutos.valor))")
-                .accessibilityHint("Abre las órdenes de este periodo")
-                .accessibilityAddTraits(.isButton)
-                if let delta = AdminHoyV2Vista.deltaDelPeriodo(resumen.ingresosBrutos) {
-                    V4AdminVariacion(sentido: delta.sentido, texto: delta.texto, comparacion: "vs. el periodo anterior")
-                }
-                if hayVentas {
-                    Chart(puntos) { (p: AdminPuntoGrafica) in
-                        BarMark(x: .value("Día", p.id), y: .value("Ventas", p.valor))
-                            .foregroundStyle(p.esUltimo ? V4Oro.c500 : (c.oscuro ? Color.white.opacity(0.30) : V4Negro.marca))
-                            .cornerRadius(4)
-                    }
-                    .chartXAxis(.hidden)
-                    .chartYAxis(.hidden)
-                    .frame(height: 110)
-                    .accessibilityHidden(true)
-                } else {
-                    Text("Todavía no hay ventas en este periodo.")
-                        .font(V4Rol.cuerpo.font)
-                        .foregroundStyle(c.tx2)
-                }
-                Rectangle().fill(c.line).frame(height: 1)
-                V4AdminTrio(datos: kpis, alVerOrdenes: alVerOrdenes)
-                if let neto = kpis.first(where: { (k: AdminKpiV2Dato) -> Bool in k.id == "neto" }), neto.valor != "—" {
-                    Rectangle().fill(c.line).frame(height: 1)
-                    V4AdminFilaNeto(kpi: neto, titulo: "Neto del periodo", alVerOrdenes: alVerOrdenes)
-                }
-            }
-        }
-    }
-}
-
-// MARK: Por atender
-
-/// Lo que espera a una persona: cada renglón abre su lista. Sin pendientes: «Todo al corriente».
-struct V4AdminPorAtender: View {
-    @Environment(\.piel) private var piel
-    let pendientes: AdminPendientes
-    /// Con alertas arriba, «Todo al corriente» sería falso: solo se dice lo que sí es cierto (no hay órdenes que atender).
-    var hayAlertas = false
-    let alVerOrdenes: (AdminOrdenesConsulta) -> Void
-
-    var body: some View {
-        let c: V4Colores = piel.v4
-        let filas: [AdminPorAtenderFila] = AdminHoyCalculo.porAtender(pendientes)
-        let total: Int = filas.reduce(0) { (suma: Int, f: AdminPorAtenderFila) -> Int in suma + f.cantidad }
-        VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-            V4AdminTituloSeccion(titulo: "Por atender", detalle: filas.isEmpty ? nil : V4AdminLogica.textoPendientes(total))
-            if filas.isEmpty {
-                V4Tarjeta(relleno: V4Espacio.s4) {
-                    HStack(spacing: V4Espacio.s3) {
-                        V4Glifo("check-circle", .relleno, tam: 24)
-                            .foregroundStyle(c.ok)
-                        Text(AdminHoyV2Vista.textoSinPendientes(hayAlertas: hayAlertas))
-                            .font(V4Rol.fuerte.font)
-                            .foregroundStyle(c.tx)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(minHeight: V4Espacio.toque)
-                    .accessibilityElement(children: .combine)
-                }
-            } else {
+            if !resto.isEmpty {
                 V4Tarjeta(relleno: 0) {
                     VStack(spacing: 0) {
-                        ForEach(Array(filas.enumerated()), id: \.element.id) { (item: (offset: Int, element: AdminPorAtenderFila)) in
-                            fila(item.element)
-                            if item.offset < filas.count - 1 {
-                                Rectangle().fill(c.line).frame(height: 1).padding(.leading, 76)
-                            }
+                        ForEach(Array(resto.enumerated()), id: \.element.id) { (item: (offset: Int, element: AdminDecision)) in
+                            if item.offset > 0 { V4AdminFilete() }
+                            V4AdminFilaDeDecision(
+                                decision: item.element, ahora: ahora, alVer: accion(de: item.element.destino, pendientes: p))
                         }
                     }
                 }
@@ -813,51 +334,413 @@ struct V4AdminPorAtender: View {
         }
     }
 
-    @ViewBuilder private func fila(_ fila: AdminPorAtenderFila) -> some View {
-        if let destino = fila.destino {
-            Button {
-                Haptica.toque(.light)
-                alVerOrdenes(destino)
-            } label: {
-                contenido(fila, conFlecha: true)
+    private var todoEnOrden: some View {
+        let c: V4Colores = piel.v4
+        return V4Tarjeta {
+            HStack(spacing: V4Espacio.s3) {
+                Text("Todo en orden")
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                V4Glifo("check-circle", .relleno, tam: 24).foregroundStyle(c.ok)
             }
-            .buttonStyle(V4EstiloPulsado(hundimiento: 0.985))
-            .accessibilityElement(children: .combine)
-            .accessibilityHint("Abre la lista")
-        } else {
-            contenido(fila, conFlecha: false)
-                .accessibilityElement(children: .combine)
+            .frame(minHeight: 32)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Qué abre cada destino; `nil` = no hay a dónde ir desde el teléfono.
+    private func accion(de destino: AdminDestinoDeDecision, pendientes: AdminPendientesDeDecidir) -> (() -> Void)? {
+        switch destino {
+        case .ninguno:
+            return nil
+        case .reembolsos:
+            return salidas.verReembolsos
+        case .eventos:
+            return salidas.verEventos
+        case .evento(let id):
+            guard salidas.verEventos != nil else { return nil }
+            return { abrirEvento(id: id) }
+        case .ordenes(let filtro):
+            guard salidas.veOrdenes else { return nil }
+            return {
+                var consulta = AdminOrdenesConsulta()
+                consulta.filtro = filtro
+                salidas.verVentas(consulta)
+            }
+        case .orden(let id, let folio):
+            guard salidas.veOrdenes else { return nil }
+            if let fila = pendientes.porReembolsar.first(where: { (f: AdminOrdenFila) -> Bool in f.id == id }) {
+                return { ordenAbierta = fila }
+            }
+            return { Task { await abrirOrden(id: id, folio: folio) } }
         }
     }
 
-    private func contenido(_ fila: AdminPorAtenderFila, conFlecha: Bool) -> some View {
+    /// Busca la fila por su folio y abre la venta; si no la puede leer, manda a Ventas con el folio escrito (ahí se ve el error).
+    private func abrirOrden(id: String, folio: String) async {
+        let consulta = AdminOrdenesConsulta(texto: folio)
+        let pagina: AdminOrdenesPagina? = try? await api.get(
+            AdminConsultas.rutaOrdenes, consulta: AdminConsultas.ordenes(consulta: consulta, cursor: nil), como: AdminOrdenesPagina.self)
+        if let fila = pagina?.filas.first(where: { (f: AdminOrdenFila) -> Bool in f.id == id }) {
+            ordenAbierta = fila
+        } else {
+            salidas.verVentas(consulta)
+        }
+    }
+
+    // MARK: Eventos
+
+    private func ficha(_ ritmo: AdminRitmoEvento) -> AdminEventoFicha? {
+        let completo: AdminEvento? = catalogo.first(where: { (e: AdminEvento) -> Bool in e.id == ritmo.id })
+        return AdminEventoFicha.combinar(evento: completo, ritmo: ritmo)
+    }
+
+    /// Los que todavía no terminan, el más cercano primero.
+    private var proximos: [AdminEventoFicha] {
+        AdminRitmoLogica.proximos(modelo.ritmo.valor ?? [])
+            .compactMap { (r: AdminRitmoEvento) -> AdminEventoFicha? in ficha(r) }
+            .sorted { (a: AdminEventoFicha, b: AdminEventoFicha) -> Bool in (a.inicia ?? "9") < (b.inicia ?? "9") }
+    }
+
+    private var alTocarEvento: ((AdminEventoFicha) -> Void)? {
+        guard salidas.verEventos != nil else { return nil }
+        return { (f: AdminEventoFicha) in fichaAbierta = f }
+    }
+
+    /// Un evento que no está en el ritmo ni en la lista cargada se busca en Eventos.
+    private func abrirEvento(id: String) {
+        let ritmo: AdminRitmoEvento? = (modelo.ritmo.valor ?? []).first(where: { (r: AdminRitmoEvento) -> Bool in r.id == id })
+        let completo: AdminEvento? = catalogo.first(where: { (e: AdminEvento) -> Bool in e.id == id })
+        if let ficha = AdminEventoFicha.combinar(evento: completo, ritmo: ritmo) {
+            fichaAbierta = ficha
+        } else {
+            salidas.verEventos?()
+        }
+    }
+
+    private var eventos: some View {
+        cargado(modelo.ritmo, alto: 280, reintentar: { Task { await modelo.cargarTodo(api: api) } }) { (ritmo: [AdminRitmoEvento]) in
+            VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                // Quien promociona (ni eventos ni cuentas): lo que va atrasado, primero.
+                if salidas.verEventos == nil && !llevaCuentas {
+                    empujon(AdminRitmoLogica.eventosEnAlerta(ritmo).prefix(3).compactMap { (r: AdminRitmoEvento) -> AdminEventoFicha? in
+                        ficha(r)
+                    })
+                }
+                losProximos(funcionArriba ? Array(proximos.dropFirst()) : proximos)
+            }
+        }
+    }
+
+    @ViewBuilder private func empujon(_ lista: [AdminEventoFicha]) -> some View {
+        if !lista.isEmpty {
+            VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+                V4AdminSeccionConAccion(
+                    titulo: "Necesitan un empujón", accion: salidas.verReportes == nil ? nil : "Ver reportes",
+                    alTocar: { salidas.verReportes?() })
+                tarjetaDeEventos(lista)
+            }
+        }
+    }
+
+    @ViewBuilder private func losProximos(_ lista: [AdminEventoFicha]) -> some View {
+        if !(lista.isEmpty && funcionArriba) {
+            VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
+                V4AdminSeccionConAccion(
+                    titulo: "Próximos eventos", accion: salidas.verEventos != nil && !lista.isEmpty ? "Ver todos" : nil,
+                    alTocar: { salidas.verEventos?() })
+                if let primera = lista.first {
+                    if !funcionArriba { V4AdminFuncionConFoto(ficha: primera, alAbrir: alTocarEvento) }
+                    let filas: [AdminEventoFicha] = funcionArriba ? Array(lista.prefix(4)) : Array(lista.dropFirst().prefix(3))
+                    if !filas.isEmpty { tarjetaDeEventos(filas) }
+                } else {
+                    V4Tarjeta {
+                        V4AdminMensaje(
+                            glifo: "calendar-star", titulo: "Sin eventos próximos",
+                            detalle: "Cuando publiques uno, aquí verás cómo va su venta.")
+                    }
+                }
+            }
+        }
+    }
+
+    private func tarjetaDeEventos(_ lista: [AdminEventoFicha]) -> some View {
+        V4Tarjeta(relleno: 0) {
+            VStack(spacing: 0) {
+                ForEach(Array(lista.enumerated()), id: \.element.id) { (item: (offset: Int, element: AdminEventoFicha)) in
+                    if item.offset > 0 { V4AdminFilete() }
+                    V4AdminFilaDeEvento(ficha: item.element, alAbrir: alTocarEvento)
+                }
+            }
+        }
+    }
+}
+
+// MARK: Piezas
+
+private struct V4AdminFilete: View {
+    @Environment(\.piel) private var piel
+    var body: some View {
+        Rectangle().fill(piel.v4.line).frame(height: 1).padding(.horizontal, V4Espacio.s4)
+    }
+}
+
+/// El título de una sección con su botón de letra a la derecha («Ver todos»).
+struct V4AdminSeccionConAccion: View {
+    @Environment(\.piel) private var piel
+    let titulo: String
+    var accion: String? = nil
+    var alTocar: () -> Void = {}
+
+    var body: some View {
         let c: V4Colores = piel.v4
-        let grave: Bool = fila.tono == .peligro
-        return HStack(spacing: V4Espacio.s3) {
-            V4IconoModulo(V4AdminLogica.moduloDeAtencion(fila.clave), lado: 44)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(fila.titulo)
+        HStack(alignment: .center, spacing: V4Espacio.s3) {
+            Text(titulo)
+                .v4(.seccion)
+                .foregroundStyle(c.tx)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.isHeader)
+            if let accion {
+                Button {
+                    Haptica.toque(.light)
+                    alTocar()
+                } label: {
+                    Text(accion)
+                        .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
+                        .foregroundStyle(c.goldText)
+                        .lineLimit(1)
+                        .frame(minHeight: V4Espacio.toqueMinimo)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+}
+
+private struct V4AdminAvisoDePendientes: View {
+    @Environment(\.piel) private var piel
+    let reintentar: () -> Void
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        V4Tarjeta {
+            HStack(spacing: V4Espacio.s3) {
+                Text("No pudimos revisar todos tus pendientes")
                     .font(V4Rol.fuerte.font)
                     .foregroundStyle(c.tx)
-                    .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(fila.detalle)
-                    .font(V4Rol.meta.font)
-                    .foregroundStyle(c.tx3)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button {
+                    Haptica.toque(.light)
+                    reintentar()
+                } label: {
+                    Text("Reintentar")
+                        .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
+                        .foregroundStyle(c.goldText)
+                        .frame(minHeight: V4Espacio.toqueMinimo)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
+        }
+    }
+}
+
+private func textoDeAccion(_ tipo: AdminTipoDeDecision) -> String {
+    switch tipo {
+    case .sinBoletos: return "Ver venta"
+    case .reembolso: return "Revisar reembolso"
+    case .sinRed: return "Revisar ventas"
+    case .pagos: return "Ver pagos"
+    case .contracargos, .aviso: return "Revisar"
+    }
+}
+
+/// Lo más urgente: filo rojo, desde cuándo espera, cuánto dinero es y el botón que lo resuelve.
+private struct V4AdminSiguiente: View {
+    @Environment(\.piel) private var piel
+    let decision: AdminDecision
+    let ahora: Date
+    let alVer: (() -> Void)?
+    let alEntregar: () -> Void
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        let hace: String = AdminDecisiones.haceCuanto(decision.desde, ahora: ahora)
+        V4Tarjeta(relleno: 0) {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top, spacing: V4Espacio.s3) {
+                    V4IconoModulo(decision.icono, lado: 48)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(hace.isEmpty ? "Lo siguiente" : "Lo siguiente · \(hace)")
+                            .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
+                            .foregroundStyle(c.bad)
+                        Text(decision.titulo)
+                            .v4(.seccion)
+                            .foregroundStyle(c.tx)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if !decision.detalle.isEmpty || decision.monto != nil {
+                    HStack(alignment: .center, spacing: V4Espacio.s3) {
+                        Text(decision.detalle)
+                            .font(V4Rol.etiqueta.font)
+                            .foregroundStyle(c.tx2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if let monto = decision.monto {
+                            Text(Formato.pesos(monto, decimales: 2))
+                                .v4(.cifraM)
+                                .foregroundStyle(c.tx)
+                                .lineLimit(1)
+                                .layoutPriority(1)
+                        }
+                    }
+                }
+                V4AdminBotonesDeSiguiente(decision: decision, alVer: alVer, alEntregar: alEntregar)
+            }
+            .padding(.vertical, V4Espacio.s4)
+            .padding(.leading, 18)
+            .padding(.trailing, V4Espacio.s4)
+            .overlay(alignment: .leading) { Rectangle().fill(c.bad).frame(width: 4) }
+            .clipShape(RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous))
+        }
+    }
+}
+
+/// El botón que resuelve. Una venta cobrada sin boletos ofrece «Reenviar boletos» solo si el servidor dice que todavía puede darlos
+/// (`GET admin/orders/:id/entrega`); si no, o con un servidor que no tiene esa ruta, queda «Ver venta».
+private struct V4AdminBotonesDeSiguiente: View {
+    @Environment(\.api) private var api
+    @Environment(\.piel) private var piel
+    let decision: AdminDecision
+    let alVer: (() -> Void)?
+    let alEntregar: () -> Void
+
+    @State private var puedeEntregar = false
+    @State private var enviando = false
+    @State private var porConfirmar: String?
+    @State private var error: String?
+
+    private var orden: String? {
+        guard decision.tipo == .sinBoletos, case .orden(let id, _) = decision.destino else { return nil }
+        return id
+    }
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        VStack(alignment: .leading, spacing: V4Espacio.s3) {
+            if let porConfirmar { nota(porConfirmar, c.warn) }
+            if let error { nota(error, c.bad) }
+            if let orden, puedeEntregar {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: V4Espacio.s2) { botones(orden) }
+                    VStack(spacing: V4Espacio.s2) { botones(orden) }
+                }
+            } else if let alVer {
+                V4Boton(titulo: textoDeAccion(decision.tipo), alto: V4Espacio.toque, accion: alVer)
+            }
+        }
+        .task(id: orden) {
+            guard let orden else { return }
+            puedeEntregar = await AdminDecisiones.puedeEntregar(api: api, orden: orden)
+        }
+    }
+
+    private func nota(_ texto: String, _ color: Color) -> some View {
+        Text(texto)
+            .font(V4Rol.etiqueta.font)
+            .foregroundStyle(color)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private func botones(_ orden: String) -> some View {
+        V4Boton(
+            titulo: porConfirmar == nil ? "Reenviar boletos" : "Sí, reenviar", alto: V4Espacio.toque, cargando: enviando
+        ) {
+            Task { await entregar(orden) }
+        }
+        if let alVer {
+            V4Boton(titulo: "Ver venta", estilo: .tonal, alto: V4Espacio.toque, accion: alVer)
+        }
+    }
+
+    private func entregar(_ orden: String) async {
+        guard !enviando else { return }
+        enviando = true
+        error = nil
+        defer { enviando = false }
+        do {
+            try await AdminDecisiones.entregar(api: api, orden: orden, confirmado: porConfirmar != nil)
+            porConfirmar = nil
+            alEntregar()
+        } catch let fallo as ApiError where fallo.codigoError == "CONFIRMAR" {
+            porConfirmar = fallo.mensajeServidor ?? fallo.mensaje
+        } catch let fallo {
+            if esCancelacion(fallo) { return }
+            error = "No se reenviaron. \(AdminErrores.mensaje(fallo))"
+        }
+    }
+}
+
+private struct V4AdminFilaDeDecision: View {
+    @Environment(\.piel) private var piel
+    let decision: AdminDecision
+    let ahora: Date
+    let alVer: (() -> Void)?
+
+    var body: some View {
+        if let alVer {
+            Button {
+                Haptica.toque(.light)
+                alVer()
+            } label: {
+                contenido
+            }
+            .buttonStyle(V4EstiloPulsado(hundimiento: 0.985))
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(textoDeAccion(decision.tipo))
+        } else {
+            contenido.accessibilityElement(children: .combine)
+        }
+    }
+
+    private var contenido: some View {
+        let c: V4Colores = piel.v4
+        let hace: String = AdminDecisiones.haceCuanto(decision.desde, ahora: ahora)
+        return HStack(spacing: V4Espacio.s3) {
+            V4IconoModulo(decision.icono, lado: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(decision.titulo)
+                    .font(V4Rol.fuerte.font)
+                    .foregroundStyle(c.tx)
+                    .lineLimit(3)
+                if !decision.detalle.isEmpty {
+                    Text(decision.detalle)
+                        .font(V4Rol.meta.font)
+                        .foregroundStyle(c.tx2)
+                        .lineLimit(2)
+                }
+            }
+            .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text(Formato.entero(fila.cantidad))
-                .font(V4Rol.etiqueta.font)
-                .monospacedDigit()
-                .foregroundStyle(grave ? c.bad : c.tx)
-                .padding(.horizontal, V4Espacio.s3)
-                .frame(minWidth: 36, minHeight: 28)
-                .background(Capsule(style: .continuous).fill(grave ? c.badBg : c.bg2))
-            if conFlecha {
-                V4Glifo("caret-right", .regular, tam: 18)
-                    .foregroundStyle(c.tx3)
+            if decision.monto != nil || !hace.isEmpty {
+                VStack(alignment: .trailing, spacing: 2) {
+                    if let monto = decision.monto {
+                        Text(Formato.pesos(monto, decimales: 2)).v4(.cifraS).foregroundStyle(c.tx)
+                    }
+                    if !hace.isEmpty {
+                        Text(hace)
+                            .font(V4Rol.meta.font)
+                            .foregroundStyle(AdminDecisiones.yaEsViejo(decision.desde, ahora: ahora) ? c.warn : c.tx3)
+                    }
+                }
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
             }
         }
         .padding(.horizontal, V4Espacio.s4)
@@ -867,294 +750,517 @@ struct V4AdminPorAtender: View {
     }
 }
 
-// MARK: Alertas
+// MARK: Ventas de hoy
 
-/// La tarjeta de Hoy: cuántas alertas hay y la más grave. Se toca para abrir la lista.
-struct V4AdminAlertasTarjeta: View {
+struct V4AdminVentasDeHoy: View {
     @Environment(\.piel) private var piel
-    let alertas: [AdminAlerta]
-    let alAbrir: () -> Void
+    @Environment(\.dynamicTypeSize) private var tamanoLetra
+    let datos: AdminHoyDatos
+    let alVer: () -> Void
 
-    private var tono: V4TonoChip {
-        switch AdminHoyCalculo.peorSeveridad(alertas) {
-        case .critica?: return .malo
-        case .advertencia?: return .aviso
-        case .info?, nil: return .info
+    @State private var horaElegida: Int?
+
+    private var sinVentas: Bool { datos.hoy.monto <= 0 && datos.hoy.ordenes == 0 }
+
+    private var delta: AdminDeltaHoy? {
+        AdminHoyCalculo.delta(hoy: datos.hoy.monto, ayerHastaAhora: datos.ayer.montoHastaAhora, ordenesHoy: datos.hoy.ordenes)
+    }
+
+    var body: some View {
+        V4Tarjeta(relleno: V4Espacio.s5, radio: V4Radio.xl) {
+            VStack(alignment: .leading, spacing: V4Espacio.s4) {
+                Button(action: tocar) { arriba }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("Abre las ventas de hoy")
+                if !sinVentas {
+                    grafica
+                    pie
+                    Button(action: tocar) { cifras }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Abre las ventas de hoy")
+                }
+            }
+        }
+    }
+
+    private func tocar() {
+        Haptica.toque(.light)
+        alVer()
+    }
+
+    private var arriba: some View {
+        let c: V4Colores = piel.v4
+        return VStack(alignment: .leading, spacing: V4Espacio.s1) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: V4Espacio.s2) {
+                    rotulo
+                    Spacer(minLength: V4Espacio.s2)
+                    cambio
+                }
+                VStack(alignment: .leading, spacing: V4Espacio.s2) {
+                    rotulo
+                    cambio
+                }
+            }
+            .frame(minHeight: 28)
+            Text(Formato.pesos(datos.hoy.monto, decimales: 2))
+                .v4(cifraDeHoy)
+                .foregroundStyle(c.tx)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+            if sinVentas {
+                // Una frase en lugar de tres ceros y una curva vacía.
+                Text(datos.ayer.montoHastaAhora > 0
+                    ? "Ayer a esta hora iban \(Formato.pesos(datos.ayer.montoHastaAhora, decimales: 2))" : "Aún no hay ventas hoy")
+                    .font(V4Rol.cuerpo.font)
+                    .foregroundStyle(c.tx2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private var rotulo: some View {
+        Text("Ventas de hoy").font(V4Rol.etiqueta.font).foregroundStyle(piel.v4.tx2)
+    }
+
+    @ViewBuilder private var cambio: some View {
+        if !sinVentas, let delta {
+            V4AdminVariacion(sentido: delta.sentido, texto: delta.texto, comparacion: delta.sentido == .igual ? nil : "vs ayer")
+        }
+    }
+
+    // MARK: Curva
+
+    private var grafica: some View {
+        let c: V4Colores = piel.v4
+        let hoy: [AdminPuntoAcumulado] = AdminHoyCalculo.puntosHoy(datos)
+        let ayer: [AdminPuntoAcumulado] = AdminHoyCalculo.puntosAyer(datos)
+        let relleno: LinearGradient = LinearGradient(
+            colors: [V4Oro.c300.opacity(c.oscuro ? 0.40 : 0.55), V4Oro.c300.opacity(0)], startPoint: .top, endPoint: .bottom)
+        return Chart {
+            ForEach(ayer) { (p: AdminPuntoAcumulado) in
+                LineMark(x: .value("Hora", p.hora), y: .value("Ayer", p.valor), series: .value("Día", "Ayer"))
+                    .foregroundStyle(c.tx3)
+                    .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4]))
+            }
+            ForEach(hoy) { (p: AdminPuntoAcumulado) in
+                AreaMark(x: .value("Hora", p.hora), yStart: .value("Base", 0.0), yEnd: .value("Hoy", p.valor))
+                    .foregroundStyle(relleno)
+                LineMark(x: .value("Hora", p.hora), y: .value("Hoy", p.valor), series: .value("Día", "Hoy"))
+                    .foregroundStyle(c.tx)
+                    .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+            }
+            if let ultimo = hoy.last {
+                PointMark(x: .value("Hora", ultimo.hora), y: .value("Hoy", ultimo.valor))
+                    .symbolSize(300)
+                    .foregroundStyle(V4Oro.c500.opacity(0.28))
+                PointMark(x: .value("Hora", ultimo.hora), y: .value("Hoy", ultimo.valor))
+                    .symbolSize(80)
+                    .foregroundStyle(V4Oro.c500)
+            }
+            if let elegida = horaElegida {
+                RuleMark(x: .value("Hora", elegida))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .foregroundStyle(c.tx3.opacity(0.7))
+            }
+        }
+        .chartXScale(domain: 0...24)
+        .chartYAxis(.hidden)
+        .chartXAxis {
+            AxisMarks(values: [0, 6, 12, 18, 24]) { (valor: AxisValue) in
+                AxisValueLabel {
+                    Text(valor.as(Int.self).map { (h: Int) -> String in V4AdminLogica.horaDelEje(h) } ?? "")
+                        .font(V4Rol.meta.font)
+                        .foregroundStyle(c.tx3)
+                }
+            }
+        }
+        .chartXSelection(value: $horaElegida)
+        .frame(height: 156)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Ventas acumuladas de hoy contra ayer")
+        .accessibilityValue(
+            "A las \(AdminHoyCalculo.horaTexto(datos.horaActual)) llevas \(AdminHoyCalculo.pesos(datos.hoy.monto)); "
+                + "ayer a esa hora llevaba \(AdminHoyCalculo.pesos(datos.ayer.montoHastaAhora)).")
+    }
+
+    private var pie: some View {
+        let c: V4Colores = piel.v4
+        return HStack(spacing: V4Espacio.s4) {
+            if let elegida = horaElegida {
+                Text(AdminHoyV2Vista.lecturaDeLaHora(
+                    elegida, hoy: AdminHoyCalculo.puntosHoy(datos), ayer: AdminHoyCalculo.puntosAyer(datos)))
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(c.tx)
+                    .lineLimit(2)
+            } else {
+                leyenda(color: c.tx, texto: "Hoy", ancho: 16, grosor: 3)
+                leyenda(color: c.tx3, texto: "Ayer", ancho: 12, grosor: 2)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func leyenda(color: Color, texto: String, ancho: CGFloat, grosor: CGFloat) -> some View {
+        HStack(spacing: V4Espacio.s2) {
+            Capsule().fill(color).frame(width: ancho, height: grosor)
+            Text(texto).font(V4Rol.meta.font).foregroundStyle(piel.v4.tx2)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: Tres cifras
+
+    private var tres: [(etiqueta: String, valor: String)] {
+        [
+            ("boletos", Formato.entero(datos.hoy.boletos)),
+            ("ventas", Formato.entero(datos.hoy.ordenes)),
+            ("por venta", datos.hoy.ordenes > 0 ? Formato.pesos(datos.hoy.ticketPromedio, decimales: 2) : "–"),
+        ]
+    }
+
+    @ViewBuilder private var cifras: some View {
+        let c: V4Colores = piel.v4
+        if Adaptable.esLetraGrande(tamanoLetra) {
+            // Con letra grande van una debajo de otra para que ninguna se corte.
+            VStack(spacing: V4Espacio.s2) {
+                ForEach(tres, id: \.etiqueta) { (d: (etiqueta: String, valor: String)) in
+                    HStack {
+                        Text(d.etiqueta).font(V4Rol.etiqueta.font).foregroundStyle(c.tx2)
+                        Spacer(minLength: V4Espacio.s2)
+                        Text(d.valor).v4(.cifraS).foregroundStyle(c.tx).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+        } else {
+            HStack(alignment: .top, spacing: 0) {
+                ForEach(Array(tres.enumerated()), id: \.offset) { (item: (offset: Int, element: (etiqueta: String, valor: String))) in
+                    if item.offset > 0 { Rectangle().fill(c.line).frame(width: 1) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.element.etiqueta).font(V4Rol.meta.font).foregroundStyle(c.tx3).lineLimit(1)
+                        Text(item.element.valor).v4(.cifraM).foregroundStyle(c.tx).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .padding(.leading, item.offset > 0 ? 14 : 0)
+                    .padding(.trailing, 6)
+                    .frame(maxWidth: .infinity, minHeight: V4Espacio.toqueMinimo, alignment: .leading)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .contentShape(Rectangle())
+        }
+    }
+}
+
+// MARK: Cuentas por pagar
+
+/// Lo que se debe a promotores en las cuentas de los últimos 30 días; la barra reparte el total entre las cuentas.
+private struct V4AdminPorPagar: View {
+    @Environment(\.piel) private var piel
+    let pagos: [NegPagoLiquidacion]
+    let alVer: () -> Void
+
+    private var total: Double { pagos.reduce(0) { (s: Double, p: NegPagoLiquidacion) -> Double in s + p.neto } }
+
+    private var partes: [Double] {
+        Array(pagos.map { (p: NegPagoLiquidacion) -> Double in p.neto }
+            .filter { (n: Double) -> Bool in n > 0 }
+            .sorted(by: >)
+            .prefix(8))
+    }
+
+    private var cuantas: String {
+        switch pagos.count {
+        case 0: return "Ninguna cuenta pendiente"
+        case 1: return "1 cuenta pendiente"
+        default: return "\(pagos.count) cuentas pendientes"
         }
     }
 
     var body: some View {
         let c: V4Colores = piel.v4
-        let principal: AdminAlerta? = alertas.first
         Button {
             Haptica.toque(.light)
-            alAbrir()
+            alVer()
         } label: {
-            V4Tarjeta(relleno: V4Espacio.s4) {
-                VStack(alignment: .leading, spacing: V4Espacio.s2) {
-                    HStack(spacing: V4Espacio.s2) {
-                        V4Chip(texto: alertas.count == 1 ? "1 alerta" : "\(alertas.count) alertas", glifo: "warning", tono: tono)
-                        Spacer(minLength: 0)
-                        V4Glifo("caret-right", .regular, tam: 18)
-                            .foregroundStyle(c.tx3)
-                    }
-                    if let principal {
-                        Text(principal.titulo)
-                            .font(V4Rol.fuerte.font)
-                            .foregroundStyle(c.tx)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(principal.explicacion)
-                            .font(V4Rol.meta.font)
+            V4Tarjeta(relleno: V4Espacio.s5, radio: V4Radio.xl) {
+                VStack(alignment: .leading, spacing: V4Espacio.s3) {
+                    VStack(alignment: .leading, spacing: V4Espacio.s1) {
+                        Text("Por pagar a promotores, últimos 30 días")
+                            .font(V4Rol.etiqueta.font)
                             .foregroundStyle(c.tx2)
                             .multilineTextAlignment(.leading)
-                            .lineLimit(2)
+                        Text(Formato.pesos(total, decimales: 2))
+                            .v4(cifraDeHoy)
+                            .foregroundStyle(c.tx)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
                     }
+                    if !partes.isEmpty { tira }
+                    Text(cuantas).font(V4Rol.etiqueta.font).foregroundStyle(c.tx2)
                 }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(V4EstiloPulsado(hundimiento: 0.985))
         .accessibilityElement(children: .combine)
-        .accessibilityHint("Abre la lista de alertas")
-    }
-}
-
-// MARK: Canales
-
-/// Una barra apilada con la parte de cada canal y, debajo, un renglón por canal que abre sus órdenes.
-struct V4AdminCanales: View {
-    @Environment(\.piel) private var piel
-    let canales: [AdminCanalIngreso]
-    let periodo: AdminPeriodo
-    let alVerOrdenes: (AdminOrdenesConsulta) -> Void
-    /// iPad: una dona con el total de órdenes al centro en lugar de la barra apilada (lámina 139).
-    var dona = false
-    /// Las órdenes del periodo, al centro de la dona; `nil` si no se sabe (entonces el centro queda vacío).
-    var ordenes: Int? = nil
-    /// Lo que se dice al lado del título: «Vendido hoy». Las cifras por canal son ventas, no neto.
-    var detalle: String? = nil
-
-    private func color(_ canal: AdminCanalIngreso, _ puesto: Int) -> Color {
-        V4AdminColores.canal(canal.clave, puesto: puesto)
+        .accessibilityHint("Abre las cuentas")
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-            V4AdminTituloSeccion(titulo: "Por canal", detalle: detalle)
-            V4Tarjeta(relleno: V4Espacio.s4) {
-                if dona {
-                    conDona
-                } else {
-                    VStack(alignment: .leading, spacing: V4Espacio.s3) {
-                        barra
-                        filas
-                    }
+    private var tira: some View {
+        let tonos: [Color] = [V4Oro.c300, V4Oro.c400, V4Oro.c500, V4Oro.c600]
+        let lista: [Double] = partes
+        let suma: Double = max(lista.reduce(0, +), 0.01)
+        return GeometryReader { (geo: GeometryProxy) in
+            let libre: CGFloat = max(0, geo.size.width - CGFloat(lista.count - 1) * 3)
+            HStack(spacing: 3) {
+                ForEach(Array(lista.enumerated()), id: \.offset) { (item: (offset: Int, element: Double)) in
+                    Rectangle()
+                        .fill(tonos[min(item.offset, tonos.count - 1)])
+                        .frame(width: libre * CGFloat(item.element / suma))
                 }
             }
         }
-    }
-
-    private var filas: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(canales.enumerated()), id: \.element.id) { (item: (offset: Int, element: AdminCanalIngreso)) in
-                fila(item.element, color: color(item.element, item.offset))
-            }
-        }
-    }
-
-    /// La dona a un lado y las filas al otro; si no caben (letra grande, columna angosta) la dona va arriba, centrada.
-    private var conDona: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: V4Espacio.s4) {
-                graficaDona.frame(width: 128, height: 128)
-                filas
-            }
-            VStack(alignment: .center, spacing: V4Espacio.s3) {
-                graficaDona.frame(width: 128, height: 128)
-                filas
-            }
-        }
-    }
-
-    private var graficaDona: some View {
-        let c: V4Colores = piel.v4
-        return Chart {
-            ForEach(Array(canales.enumerated()), id: \.element.id) { (item: (offset: Int, element: AdminCanalIngreso)) in
-                SectorMark(
-                    angle: .value("Parte", max(item.element.valor, 0.01)),
-                    innerRadius: .ratio(0.64),
-                    angularInset: 1.5)
-                    .cornerRadius(3)
-                    .foregroundStyle(color(item.element, item.offset))
-            }
-        }
-        .chartLegend(.hidden)
-        .overlay {
-            if let ordenes {
-                VStack(spacing: 0) {
-                    Text(Formato.entero(ordenes))
-                        .v4(.cifraM)
-                        .foregroundStyle(c.tx)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Text(ordenes == 1 ? "orden" : "órdenes")
-                        .font(V4Rol.meta.font)
-                        .foregroundStyle(c.tx3)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                .padding(.horizontal, V4Espacio.s6)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-
-    private var barra: some View {
-        GeometryReader { (geo: GeometryProxy) in
-            HStack(spacing: 2) {
-                ForEach(Array(canales.enumerated()), id: \.element.id) { (item: (offset: Int, element: AdminCanalIngreso)) in
-                    let parte: CGFloat = max(0, CGFloat(item.element.porcentaje) / 100)
-                    RoundedRectangle(cornerRadius: 3, style: .continuous)
-                        .fill(color(item.element, item.offset))
-                        .frame(width: max(4, (geo.size.width - CGFloat(canales.count - 1) * 2) * parte))
-                }
-            }
-        }
-        .frame(height: 10)
+        .frame(height: 14)
         .clipShape(Capsule())
         .accessibilityHidden(true)
     }
+}
 
-    @ViewBuilder private func fila(_ canal: AdminCanalIngreso, color: Color) -> some View {
-        let clave: String = canal.clave.uppercased()
-        let abre: Bool = AdminEtiquetas.canalesFiltro.contains(clave)
-        if abre {
-            Button {
-                var consulta: AdminOrdenesConsulta = AdminHoyV2Vista.consultaVendidas(periodo: periodo)
-                consulta.canal = clave
-                alVerOrdenes(consulta)
-            } label: {
-                contenido(canal, color: color)
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityHint("Abre las órdenes de este canal")
-        } else {
-            contenido(canal, color: color)
-                .accessibilityElement(children: .combine)
-        }
+// MARK: Eventos
+
+enum V4AdminCuando {
+    /// «Hoy, 21:00», «Mañana, 20:30» o «sáb 27 feb · 21:00», en la hora del recinto.
+    static func texto(_ inicia: String?, zonaId: String, ahora: Date = Date()) -> String {
+        let fecha: String = V4AdminCuando.fecha(inicia, zonaId: zonaId)
+        let dias: Int? = Formato.diasDeCalendarioHasta(inicia, ahora: ahora, zona: Formato.zonaDelEvento(zonaId))
+        guard let dias, dias == 0 || dias == 1 else { return fecha }
+        let partes: [String] = fecha.components(separatedBy: " · ")
+        guard partes.count > 1 else { return fecha }
+        return (dias == 0 ? "Hoy, " : "Mañana, ") + partes.dropFirst().joined(separator: " · ")
     }
 
-    private func contenido(_ canal: AdminCanalIngreso, color: Color) -> some View {
-        let c: V4Colores = piel.v4
-        return HStack(spacing: V4Espacio.s3) {
-            Circle().fill(color).frame(width: 10, height: 10).accessibilityHidden(true)
-            Text(canal.etiqueta)
-                .font(V4Rol.cuerpo.font)
-                .foregroundStyle(c.tx)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-            Spacer(minLength: V4Espacio.s2)
-            VStack(alignment: .trailing, spacing: 0) {
-                Text(AdminHoyCalculo.pesos(canal.valor))
-                    .font(V4Rol.fuerte.font)
-                    .monospacedDigit()
-                    .foregroundStyle(c.tx)
-                    .lineLimit(1)
-                Text(AdminFormato.porcentaje(canal.porcentaje))
-                    .font(V4Rol.meta.font)
-                    .foregroundStyle(c.tx3)
-                    .lineLimit(1)
-            }
-        }
-        .frame(minHeight: V4Espacio.toque)
-        .contentShape(Rectangle())
+    /// «sáb 27 feb · 21:00», con «hora de Cancún» detrás si el reloj del recinto no es el de la Ciudad de México.
+    private static func fecha(_ inicia: String?, zonaId: String) -> String {
+        guard let instante = Formato.fecha(inicia) else { return "Fecha por confirmar" }
+        let z: TimeZone = Formato.zonaDelEvento(zonaId)
+        let dia = DateFormatter()
+        dia.locale = Locale(identifier: "es_MX")
+        dia.timeZone = z
+        dia.dateFormat = "EEE d MMM"
+        let hora = DateFormatter()
+        hora.locale = Locale(identifier: "en_US_POSIX")
+        hora.timeZone = z
+        hora.dateFormat = "HH:mm"
+        let texto: String = dia.string(from: instante).replacingOccurrences(of: ".", with: "")
+        let base: String = "\(texto) · \(hora.string(from: instante))"
+        guard let nota = AdminEvFecha.notaDeZona(zonaId, en: instante) else { return base }
+        return "\(base) · \(nota)"
     }
 }
 
-// MARK: Eventos en riesgo
-
-/// Hasta tres eventos que van abajo de su ritmo, el más grave primero, y «Ver los N» si hay más.
-struct V4AdminEventosEnRiesgo: View {
-    @Environment(\.piel) private var piel
-    let eventos: [AdminRitmoEvento]
-    /// Los eventos completos, para el arte (el ritmo de ventas no lo trae). Puede venir vacío.
-    var catalogo: [AdminEvento] = []
-    let alAbrir: (AdminRitmoEvento) -> Void
-    let alVerEventos: () -> Void
-    /// iPad: las tarjetas de dos en dos (con un solo evento, una sola).
-    var enDosColumnas = false
+/// Lo vendido y, con una raya, dónde debería ir por la fecha.
+private struct V4AdminBarraConRaya: View {
+    let avance: Double
+    var esperado: Double? = nil
+    let color: Color
+    let pista: Color
+    let raya: Color
 
     var body: some View {
-        let enAlerta: [AdminRitmoEvento] = AdminRitmoLogica.eventosEnAlerta(eventos)
-        if !enAlerta.isEmpty {
-            let visibles: [AdminRitmoEvento] = Array(enAlerta.prefix(3))
-            VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
-                V4AdminTituloSeccion(titulo: "Eventos en riesgo")
-                if enDosColumnas {
-                    LazyVGrid(
-                        columns: [GridItem(.flexible(), spacing: V4Espacio.s3, alignment: .top), GridItem(.flexible(), alignment: .top)],
-                        spacing: V4Espacio.s3
-                    ) {
-                        ForEach(visibles) { (evento: AdminRitmoEvento) in
-                            fila(evento)
-                        }
-                    }
-                } else {
-                    VStack(spacing: V4Espacio.s3) {
-                        ForEach(visibles) { (evento: AdminRitmoEvento) in
-                            fila(evento)
-                        }
-                    }
+        GeometryReader { (geo: GeometryProxy) in
+            ZStack(alignment: .leading) {
+                Capsule(style: .continuous).fill(pista).frame(height: 8)
+                if avance > 0 {
+                    Capsule(style: .continuous)
+                        .fill(color)
+                        .frame(width: max(8, geo.size.width * CGFloat(V4AdminLogica.fraccion(avance))), height: 8)
                 }
-                if enAlerta.count > visibles.count {
-                    V4Boton(titulo: "Ver los \(enAlerta.count) eventos", estilo: .texto, alto: V4Espacio.toque, accion: alVerEventos)
+                if let esperado, esperado > 0 {
+                    Capsule(style: .continuous)
+                        .fill(raya)
+                        .frame(width: 3, height: 16)
+                        .offset(x: (geo.size.width - 3) * CGFloat(V4AdminLogica.fraccion(esperado)))
                 }
             }
+            .frame(maxHeight: .infinity)
+        }
+        .frame(height: 16)
+        .accessibilityHidden(true)
+    }
+}
+
+/// La función que sigue, con su foto grande: el texto va abajo, sobre el velo, y la cara del artista queda libre.
+private struct V4AdminFuncionConFoto: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.displayScale) private var escala
+    let ficha: AdminEventoFicha
+    let alAbrir: ((AdminEventoFicha) -> Void)?
+
+    var body: some View {
+        if let alAbrir {
+            Button {
+                Haptica.toque(.light)
+                alAbrir(ficha)
+            } label: {
+                tarjeta
+            }
+            .buttonStyle(V4EstiloPulsado(hundimiento: 0.985))
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Abre el evento")
+        } else {
+            tarjeta.accessibilityElement(children: .combine)
         }
     }
 
-    private func fila(_ evento: AdminRitmoEvento) -> some View {
+    /// El recorte ancho si existe; si no, el cartel.
+    private var variante: String {
+        guard let arte = ficha.artwork else { return "card" }
+        return ["card", "phone", "poster"].first(where: { (v: String) -> Bool in arte.archivo(v) != nil }) ?? "card"
+    }
+
+    private var tarjeta: some View {
+        let forma: RoundedRectangle = RoundedRectangle(cornerRadius: V4Radio.xl, style: .continuous)
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(V4AdminCuando.texto(ficha.inicia, zonaId: ficha.zonaHoraria))
+                .font(Font.custom(V4Fuente.semibold, size: 14, relativeTo: .subheadline))
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, V4Espacio.s3)
+                .padding(.vertical, 7)
+                .background(Capsule(style: .continuous).fill(Color.black.opacity(0.66)))
+            Spacer(minLength: 96)
+            datos
+        }
+        .padding(V4Espacio.s5)
+        .frame(maxWidth: .infinity, minHeight: 300, alignment: .leading)
+        .background {
+            ZStack {
+                V4Negro.marca
+                V4Arte(
+                    V4AdminLogica.fuenteDeArte(
+                        arte: ficha.artwork, imagen: ficha.imagen, variante: variante, ancho: 400, escala: escala),
+                    glifo: V4Modulo.glifoDelEvento(icono: ficha.artwork?.icono, categoria: nil))
+                    .environment(\.v4Tinte, V4Tinte(matiz: ficha.artwork?.matiz, oscuro: true))
+                LinearGradient(
+                    stops: [
+                        Gradient.Stop(color: Color.clear, location: 0.35),
+                        Gradient.Stop(color: Color.black.opacity(0.72), location: 0.68),
+                        Gradient.Stop(color: Color.black.opacity(0.92), location: 1),
+                    ],
+                    startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .clipShape(forma)
+        .contentShape(forma)
+        .background { forma.fill(V4Negro.marca).v4Sombra(1, radio: V4Radio.xl, piel.v4) }
+    }
+
+    private var datos: some View {
+        let claro: Color = Color.white.opacity(0.82)
+        return VStack(alignment: .leading, spacing: V4Espacio.s1) {
+            Text(ficha.titulo)
+                .v4(.titulo)
+                .foregroundStyle(Color.white)
+                .lineLimit(3)
+                .minimumScaleFactor(0.7)
+            let lugar: String = AdminTextoSinCortes.unirLugares([ficha.recinto ?? "", ficha.ciudad ?? ""])
+            if !lugar.isEmpty {
+                Text(lugar).font(V4Rol.etiqueta.font).foregroundStyle(claro).lineLimit(2)
+            }
+            if let vendidos = ficha.vendidos, let capacidad = ficha.capacidad, capacidad > 0 {
+                HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s1) {
+                    Text(Formato.entero(vendidos)).v4(.cifraM).foregroundStyle(Color.white)
+                    Text("de \(Formato.entero(capacidad)) vendidos").font(V4Rol.etiqueta.font).foregroundStyle(claro)
+                }
+                .padding(.top, V4Espacio.s2)
+                V4AdminBarraConRaya(
+                    avance: ficha.fraccionReal ?? 0, color: V4Oro.c300, pista: Color.white.opacity(0.22), raya: Color.white)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct V4AdminFilaDeEvento: View {
+    @Environment(\.piel) private var piel
+    @Environment(\.displayScale) private var escala
+    let ficha: AdminEventoFicha
+    let alAbrir: ((AdminEventoFicha) -> Void)?
+
+    var body: some View {
+        if let alAbrir {
+            Button {
+                Haptica.toque(.light)
+                alAbrir(ficha)
+            } label: {
+                contenido
+            }
+            .buttonStyle(V4EstiloPulsado(hundimiento: 0.985))
+            .accessibilityElement(children: .combine)
+            .accessibilityHint("Abre el evento")
+        } else {
+            contenido.accessibilityElement(children: .combine)
+        }
+    }
+
+    private func color(_ tono: V4TonoChip) -> Color {
         let c: V4Colores = piel.v4
-        let completo: AdminEvento? = catalogo.first(where: { (e: AdminEvento) -> Bool in e.id == evento.id })
-        let critico: Bool = evento.riesgo == .critico
-        return Button {
-            Haptica.toque(.light)
-            alAbrir(evento)
-        } label: {
-            V4Tarjeta(relleno: V4Espacio.s3) {
-                HStack(spacing: V4Espacio.s3) {
-                    V4AdminCartel(arte: completo?.artwork, imagen: completo?.imagen, ancho: 48, radio: 10, conFecha: false)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(evento.titulo)
-                            .font(V4Rol.fuerte.font)
-                            .foregroundStyle(c.tx)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(2)
-                        Text(detalle(evento))
-                            .font(V4Rol.meta.font)
-                            .foregroundStyle(critico ? c.bad : c.tx2)
-                            .multilineTextAlignment(.leading)
-                            .lineLimit(3)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    V4Glifo("caret-right", .regular, tam: 18)
-                        .foregroundStyle(c.tx3)
-                }
-                .frame(minHeight: 64)
-            }
-            .contentShape(Rectangle())
+        switch tono {
+        case .ok: return c.ok
+        case .aviso: return c.warn
+        case .malo: return c.bad
+        case .info: return c.info
+        default: return c.tx3
         }
-        .buttonStyle(V4EstiloPulsado(hundimiento: 0.985))
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Abre el detalle del evento")
     }
 
-    /// «Va en 18 % y debería ir en 40 % · empieza en 5 días».
-    private func detalle(_ evento: AdminRitmoEvento) -> String {
-        let real: String = Formato.porcentaje(evento.ritmoReal * 100, decimales: 0)
-        let esperado: String = Formato.porcentaje(evento.ritmoEsperado * 100, decimales: 0)
-        return "Va en \(real) y debería ir en \(esperado) · \(AdminFormato.cuandoEmpieza(dias: evento.diasParaEvento))"
+    private var contenido: some View {
+        let c: V4Colores = piel.v4
+        let etiqueta: AdminEtiquetaEvento? = AdminEtiquetaDeEvento.para(ficha: ficha)
+        let tono: V4TonoChip = etiqueta.map { (e: AdminEtiquetaEvento) -> V4TonoChip in V4AdminListaEventos.tonoDeEstado(e) } ?? .neutro
+        return HStack(alignment: .center, spacing: 14) {
+            V4Arte(
+                V4AdminLogica.fuenteDeArte(arte: ficha.artwork, imagen: ficha.imagen, variante: "poster", ancho: 66, escala: escala),
+                glifo: V4Modulo.glifoDelEvento(icono: ficha.artwork?.icono, categoria: nil))
+                .environment(\.v4Tinte, V4Tinte(matiz: ficha.artwork?.matiz, oscuro: c.oscuro))
+                .frame(width: 66, height: 78)
+                .clipShape(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(ficha.titulo)
+                        .font(V4Rol.fuerte.font)
+                        .foregroundStyle(c.tx)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let vendidos = ficha.vendidos, let capacidad = ficha.capacidad, capacidad > 0 {
+                        Text("\(Formato.pct(parte: vendidos, total: capacidad)) %")
+                            .v4(.cifraS)
+                            .foregroundStyle(c.tx)
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                }
+                Text(V4AdminCuando.texto(ficha.inicia, zonaId: ficha.zonaHoraria))
+                    .font(V4Rol.meta.font)
+                    .foregroundStyle(c.tx2)
+                    .lineLimit(2)
+                if let etiqueta {
+                    V4AdminChipConPunto(texto: etiqueta.texto, tono: tono).padding(.top, 2)
+                }
+                if (ficha.capacidad ?? 0) > 0, ficha.vendidos != nil {
+                    V4AdminBarraConRaya(
+                        avance: ficha.fraccionReal ?? 0, esperado: ficha.ritmoEsperado, color: color(tono), pista: c.bg2, raya: c.tx)
+                        .padding(.top, 2)
+                }
+            }
+            .multilineTextAlignment(.leading)
+        }
+        .padding(V4Espacio.s4)
+        .contentShape(Rectangle())
     }
 }

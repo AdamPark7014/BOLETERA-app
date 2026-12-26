@@ -337,9 +337,9 @@ final class AdminOrdenesTextoTests: XCTestCase {
     }
 
     func testSinFiltrosNiTextoDiceQueTodaviaNoHayOrdenes() {
-        XCTAssertEqual(AdminOrdenesTexto.mensajeVacias(AdminOrdenesConsulta()).titulo, "Todavía no hay órdenes")
+        XCTAssertEqual(AdminOrdenesTexto.mensajeVacias(AdminOrdenesConsulta()).titulo, "Todavía no hay ventas")
         XCTAssertEqual(
-            AdminOrdenesTexto.mensajeVacias(AdminOrdenesConsulta(filtro: .pendientes)).titulo, "No hay órdenes así")
+            AdminOrdenesTexto.mensajeVacias(AdminOrdenesConsulta(filtro: .pendientes)).titulo, "No hay ventas así")
     }
 }
 

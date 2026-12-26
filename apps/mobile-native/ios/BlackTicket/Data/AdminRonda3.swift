@@ -350,7 +350,7 @@ enum AdminOrdenesTexto {
         let texto = consulta.texto.trimmingCharacters(in: .whitespacesAndNewlines)
         let hayFiltros = consulta.cantidadDeFiltros > 0
         if texto.isEmpty && !hayFiltros {
-            return ("Todavía no hay órdenes", "Cuando alguien compre, su orden aparecerá aquí.")
+            return ("Todavía no hay ventas", "Cuando alguien compre, su venta aparecerá aquí.")
         }
         if !texto.isEmpty {
             let otros = consulta.filtro != .todas || consulta.canal != nil || consulta.evento != nil
@@ -366,7 +366,7 @@ enum AdminOrdenesTexto {
             }
             return ("Nada con «\(texto)»", frase)
         }
-        return ("No hay órdenes así", "Con esos filtros no apareció nada. Prueba quitando alguno.")
+        return ("No hay ventas así", "Con esos filtros no apareció nada. Prueba quitando alguno.")
     }
 
     /// «2 boletos»; `nil` cuando la orden no trae partidas (órdenes sembradas o importadas): no se dice «0 boletos»

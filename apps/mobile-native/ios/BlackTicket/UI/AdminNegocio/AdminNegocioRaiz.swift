@@ -40,8 +40,8 @@ struct AdminNegocioRaiz: View {
     }
 }
 
-/// La pestaña Órdenes con sus secciones: «Órdenes» es lo que ya había (la pone quien llama) y se le suman «Reembolsos» y
-/// «Compradores» según el rol. Con una sola sección disponible no se dibuja el selector.
+/// La pestaña Ventas con sus secciones: «Todas» es la lista (la pone quien llama) y se le suman «Reembolsos» y
+/// «Clientes» según el rol. Con una sola sección disponible no se dibuja el selector.
 struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
     @Environment(\.piel) private var piel
 
@@ -51,9 +51,9 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
     /// iPad acostado (lista y orden juntas): el encabezado v4 se queda sobre la lista, a la izquierda y de su ancho, en vez de
     /// centrarse en 720 pt sobre las dos columnas. `nil` = como en el teléfono.
     var anchoEncabezado: CGFloat? = nil
+    /// La sección abierta la guarda la raíz: «Más» y Hoy abren Clientes o Reembolsos directo.
+    @Binding var seccion: NegSeccionOrdenes
     @ViewBuilder var ordenes: () -> Ordenes
-
-    @State private var seccion: NegSeccionOrdenes = .ordenes
 
     private var disponibles: [NegSeccionOrdenes] { NegSeccionOrdenes.deRol(rol) }
 
@@ -75,7 +75,7 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // El título de la pestaña, como «EVENTOS» u «HOY»: Reembolsos y Compradores ya traen el suyo debajo.
                     if seccionVigente == .ordenes {
-                        Text("ÓRDENES")
+                        Text("VENTAS")
                             .font(Tipografia.titulo(26))
                             .foregroundStyle(piel.tinta)
                             .lineLimit(1)
@@ -97,7 +97,7 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
         }
     }
 
-    /// «Órdenes» en grande (solo en la lista de órdenes: Reembolsos y Compradores traen su título) y el selector segmentado.
+    /// «Ventas» en grande (solo en la lista: Reembolsos y Clientes traen su título) y el selector segmentado.
     private var encabezadoV4: some View {
         let c: V4Colores = piel.v4
         let indice: Binding<Int> = Binding<Int>(
@@ -107,7 +107,7 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
             })
         return VStack(alignment: .leading, spacing: V4Espacio.s3) {
             if seccionVigente == .ordenes {
-                V4AdminTitulo(titulo: "Órdenes", identificador: "admin.ordenes.titulo") { EmptyView() }
+                V4AdminTitulo(titulo: "Ventas", identificador: "admin.ordenes.titulo") { EmptyView() }
             }
             V4Segmentado(
                 opciones: disponibles.map { (s: NegSeccionOrdenes) -> String in s.titulo }, seleccion: indice)
@@ -129,8 +129,7 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
 
 /// Qué pestañas ve cada rol, con el mismo orden y la misma regla que Android.
 enum AdminNegocioPestanas {
-    /// En orden: Hoy (si hay reportes) · Eventos (ADMIN y SUPER_ADMIN) · Órdenes (si hay alguna sección) · Reportes · Perfil.
-    /// Sin rol conocido (una sesión vieja) quedan Hoy, Eventos, Órdenes y Perfil, y es el API quien decide.
+    /// En orden: Hoy · Eventos · Vender · Ventas · Reportes (en «Más» para quien vende) · Más.
     static func deRol(_ rol: String?) -> [NegPestana] { NegPestana.deRol(rol) }
 
     /// La pestaña «Reportes» para la barra de abajo del Admin. El `id` es el de `NegPestana.reportes`.

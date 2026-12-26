@@ -97,17 +97,18 @@ final class V4AdminLogicaTests: XCTestCase {
         let pestanas: [ItemPestana] = [
             ItemPestana(id: "hoy", titulo: "Hoy", icono: "x", color: Color.red),
             ItemPestana(id: "eventos", titulo: "Eventos", icono: "x", color: Color.red),
-            ItemPestana(id: "ordenes", titulo: "Órdenes", icono: "x", color: Color.red),
+            ItemPestana(id: "vender", titulo: "Vender", icono: "x", color: Color.red),
+            ItemPestana(id: "ordenes", titulo: "Ventas", icono: "x", color: Color.red),
             ItemPestana(id: "reportes", titulo: "Reportes", icono: "x", color: Color.red),
-            ItemPestana(id: "perfil", titulo: "Perfil", icono: "x", color: Color.red),
+            ItemPestana(id: "perfil", titulo: "Más", icono: "x", color: Color.red),
         ]
         let barra: [V4ItemBarra] = V4AdminLogica.itemsDeBarra(pestanas)
-        XCTAssertEqual(barra.map { (i: V4ItemBarra) -> String in i.id }, ["hoy", "eventos", "ordenes", "reportes", "perfil"])
+        XCTAssertEqual(barra.map { (i: V4ItemBarra) -> String in i.id }, ["hoy", "eventos", "vender", "ordenes", "reportes", "perfil"])
         XCTAssertEqual(
-            barra.map { (i: V4ItemBarra) -> String in i.titulo }, ["Hoy", "Eventos", "Órdenes", "Reportes", "Perfil"])
+            barra.map { (i: V4ItemBarra) -> String in i.titulo }, ["Hoy", "Eventos", "Vender", "Ventas", "Reportes", "Más"])
         XCTAssertEqual(
             barra.map { (i: V4ItemBarra) -> String in i.glifo },
-            ["house", "calendar-star", "receipt", "chart-bar", "user-circle"])
+            ["house", "calendar-star", "storefront", "receipt", "chart-bar", "squares-four"])
     }
 
     func testLosTonosDelAdminPasanAlChipDelSistema() {

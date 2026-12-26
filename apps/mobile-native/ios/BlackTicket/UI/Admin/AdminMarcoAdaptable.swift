@@ -77,7 +77,7 @@ struct AdminMarcoAdaptable<Contenido: View>: View {
                     .padding(.bottom, V4RielMedidas.margenInferior(acostado: acostado))
                     .frame(maxHeight: .infinity)
                     .background(
-                        (seleccion == AdminDestino.perfil.rawValue ? piel.fondo : piel.v4.bg).ignoresSafeArea(edges: .vertical)
+                        piel.v4.bg.ignoresSafeArea(edges: .vertical)
                     )
                     .ignoresSafeArea(.keyboard)
                 } else {

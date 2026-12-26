@@ -199,6 +199,8 @@ struct AdminOrdenesPagina: Equatable {
     let eco: AdminEcoFiltros?
     /// Avisos del servidor (p. ej. «la búsqueda por nombre se limitó a 90 días»).
     let avisos: [String]
+    /// Cuántas órdenes cumplen la consulta en total (`total`); `nil` si el servidor no lo dice.
+    var total: Int? = nil
 
     /// ¿El servidor atendió lo que se pidió? Si la consulta trae búsqueda o estado y el eco de
     /// `filters` no los repite, el servidor los ignoró y la app tiene que filtrar lo cargado.
@@ -239,6 +241,7 @@ extension AdminOrdenesPagina: Decodable {
         self.limite = c.entero("limit") ?? filas.count
         self.eco = c.objeto("filters", de: AdminEcoFiltros.self)
         self.avisos = c.lista("warnings", de: String.self)
+        self.total = c.entero("total")
     }
 }
 

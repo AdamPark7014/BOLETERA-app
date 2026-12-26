@@ -86,7 +86,7 @@ struct V4AdminOrdenesView: View {
     private func pagina(ancho: CGFloat) -> some View {
         V4AdminPagina(anchoMaximo: ancho) {
             if !tituloAfuera {
-                V4AdminTitulo(titulo: "Órdenes", identificador: "admin.ordenes.titulo") { EmptyView() }
+                V4AdminTitulo(titulo: "Ventas", identificador: "admin.ordenes.titulo") { EmptyView() }
             }
             VStack(alignment: .leading, spacing: V4Espacio.s3) {
                 V4AdminBusqueda(
@@ -252,8 +252,8 @@ struct V4AdminOrdenesView: View {
     @ViewBuilder private var contenido: some View {
         V4AdminCarga(
             pantalla: modelo.lista,
-            textoCargando: "Cargando órdenes…",
-            detalleSinPermiso: "Tu rol no puede ver las órdenes. Las ventas del día sí las ves en la pestaña Hoy.",
+            textoCargando: "Cargando ventas…",
+            detalleSinPermiso: "Tu rol no puede ver las ventas de personas. Lo del día sí las ves en la pestaña Hoy.",
             reintentar: { Task { await modelo.recargar(api: api) } }
         ) { (_: [AdminOrdenFila]) in
             contenidoLista
@@ -269,7 +269,7 @@ struct V4AdminOrdenesView: View {
             } else {
                 VStack(alignment: .leading, spacing: V4Espacio.tituloContenido) {
                     V4AdminTituloSeccion(
-                        titulo: modelo.consulta.esVacia ? "Últimas órdenes" : "Resultados",
+                        titulo: modelo.consulta.esVacia ? "Últimas ventas" : "Resultados",
                         detalle: PromotorTexto.ordenes(filas.count))
                     tarjetas(filas)
                 }
@@ -363,7 +363,7 @@ struct V4AdminOrdenesView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Busca en todas las órdenes, no solo en las de los últimos 90 días")
+        .accessibilityHint("Busca en todas las ventas, no solo en las de los últimos 90 días")
     }
 
     /// Lo que va debajo de la lista: girador, error al paginar o el final.
@@ -372,13 +372,13 @@ struct V4AdminOrdenesView: View {
         if modelo.cargandoMas {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: V4Espacio.toque)
-                .accessibilityLabel("Cargando más órdenes")
+                .accessibilityLabel("Cargando más ventas")
         } else if let error = modelo.errorMas {
-            V4AdminAvisoActualizar(texto: "No se pudieron cargar más órdenes. \(error)") {
+            V4AdminAvisoActualizar(texto: "No se pudieron cargar más ventas. \(error)") {
                 Task { await modelo.cargarMas(api: api) }
             }
         } else if !modelo.hayMas {
-            Text("Eso es todo: \(Formato.entero(modelo.cargadas)) órdenes cargadas")
+            Text("Eso es todo: \(Formato.entero(modelo.cargadas)) ventas cargadas")
                 .font(V4Rol.meta.font)
                 .foregroundStyle(c.tx3)
                 .monospacedDigit()
@@ -400,7 +400,7 @@ struct V4AdminOrdenesView: View {
     private var accionVacio: (titulo: String?, accion: (() -> Void)?) {
         if modelo.hayMas {
             let pedir: () -> Void = { Task { await modelo.cargarMas(api: api) } }
-            return ("Buscar en más órdenes", pedir)
+            return ("Buscar en más ventas", pedir)
         }
         if modelo.consulta.cantidadDeFiltros > 0 {
             let quitar: () -> Void = { modelo.quitarFiltros() }

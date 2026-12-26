@@ -166,7 +166,7 @@ extension CapturasUITests {
         sufijoResumen = "-estados"
         guard iniciar(rol: "admin") else { return }
         // Vacíos con la red normal: Órdenes con un texto que no existe y Eventos «Anteriores».
-        if irAPestana("Órdenes") || irAPestana("Ordenes") {
+        if irAPestana("Ventas") {
             if let campo = campoDeBusqueda(), campo.exists {
                 tocar(campo)
                 pausa(1)
@@ -175,10 +175,10 @@ extension CapturasUITests {
                 cerrarTeclado()
                 capturarPantalla("estado-vacio-ordenes", esperando: [porEtiqueta("Nada con")], timeout: 12)
             } else {
-                omitir("estado-vacio-ordenes: no se encontró el campo de búsqueda de Órdenes")
+                omitir("estado-vacio-ordenes: no se encontró el campo de búsqueda de Ventas")
             }
         } else {
-            omitir("estado-vacio-ordenes: no se encontró la pestaña Órdenes")
+            omitir("estado-vacio-ordenes: no se encontró la pestaña Ventas")
         }
         if irAPestana("Eventos") {
             let anteriores = botonPorEtiqueta("Anteriores", exacto: false)
@@ -195,8 +195,8 @@ extension CapturasUITests {
             }
         }
         _ = irAPestana("Hoy")
-        estadosDeRed(perfilDeLaApp: "admin", pantallas: [(nil, "hoy"), ("Eventos", "eventos"), ("Órdenes", "ordenes")])
-        estadoDeSesionVencida(perfilDeLaApp: "admin", pestanaDeRespaldo: "Órdenes")
+        estadosDeRed(perfilDeLaApp: "admin", pantallas: [(nil, "hoy"), ("Eventos", "eventos"), ("Ventas", "ordenes")])
+        estadoDeSesionVencida(perfilDeLaApp: "admin", pestanaDeRespaldo: "Ventas")
     }
 
     @objc func testEstadosPromotor() {
