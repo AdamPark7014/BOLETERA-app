@@ -82,7 +82,8 @@ jobs:
           SHA1: ${{ inputs.sha1 }}
         run: |
           set -euo pipefail
-          printf '%s' "$PARCHE" | base64 -d | gunzip > /tmp/parche.diff
+          printf '%s' "$PARCHE" | base64 -d > /tmp/parche.bin
+          if [ "$(head -c 3 /tmp/parche.bin)" = "BZh" ]; then bunzip2 -c /tmp/parche.bin; else gunzip -c /tmp/parche.bin; fi > /tmp/parche.diff
           echo "$SHA1  /tmp/parche.diff" | sha1sum -c -
           git apply --stat /tmp/parche.diff
           git apply /tmp/parche.diff
@@ -134,7 +135,8 @@ jobs:
           SHA1: ${{ inputs.sha1 }}
         run: |
           set -euo pipefail
-          printf '%s' "$PARCHE" | base64 -d | gunzip > /tmp/parche.diff
+          printf '%s' "$PARCHE" | base64 -d > /tmp/parche.bin
+          if [ "$(head -c 3 /tmp/parche.bin)" = "BZh" ]; then bunzip2 -c /tmp/parche.bin; else gunzip -c /tmp/parche.bin; fi > /tmp/parche.diff
           echo "$SHA1  /tmp/parche.diff" | sha1sum -c -
           git apply --stat /tmp/parche.diff
           git apply /tmp/parche.diff
