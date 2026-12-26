@@ -6,7 +6,6 @@ import SwiftUI
 /// con contorno del color del evento y no se toca; las demás abren su propia ficha, con su recinto y sus precios.
 struct V4EventoFechas: View {
     @Environment(\.piel) private var piel
-    @Environment(\.v4Tinte) private var tinte
     let evento: EventoCatalogo
     let alElegir: (String) -> Void
 
@@ -66,7 +65,7 @@ struct V4EventoFechas: View {
                 if let nota = FechasDelEvento.nota(f) {
                     Text(nota)
                         .font(V4Rol.etiqueta.font)
-                        .foregroundStyle(f.soldOut ? c.tx3 : tinte.evInk)
+                        .foregroundStyle(f.soldOut ? c.tx3 : c.goldText)
                         .padding(.top, 2)
                 }
             }
@@ -74,10 +73,10 @@ struct V4EventoFechas: View {
             .padding(.horizontal, V4Espacio.s4)
             .padding(.vertical, V4Espacio.s3)
             .frame(minWidth: 168, maxWidth: 240, minHeight: V4Espacio.toque, alignment: .topLeading)
-            .background(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(actual ? tinte.evSoft : c.card))
+            .background(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous).fill(actual ? V4Oro.c500.opacity(0.16) : c.card))
             .overlay(
                 RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous)
-                    .strokeBorder(actual ? tinte.ev : c.line, lineWidth: actual ? 2 : 1)
+                    .strokeBorder(actual ? V4Oro.c500 : c.line, lineWidth: actual ? 2 : 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: V4Radio.md, style: .continuous))
         }

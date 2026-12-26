@@ -271,7 +271,6 @@ struct V4MapaCapas: View {
 /// Las zonas del evento como chips que se deslizan: color del plano, nombre y precio. Tocar uno lo elige y el plano se centra en él.
 struct V4MapaZonasChips: View {
     @Environment(\.piel) private var piel
-    @Environment(\.v4Tinte) private var tinte
     let chips: [V4ChipDeZona]
     /// El color con el que el plano pinta la zona (así el chip y el plano dicen lo mismo).
     let colorDe: (V4ChipDeZona) -> Color
@@ -319,8 +318,8 @@ struct V4MapaZonasChips: View {
             .padding(.horizontal, V4Espacio.s4)
             .frame(minHeight: V4Espacio.toque)
             .background {
-                Capsule(style: .continuous).fill(chip.elegida ? tinte.evSoft : c.card)
-                    .overlay(Capsule(style: .continuous).strokeBorder(chip.elegida ? tinte.ev : c.line, lineWidth: chip.elegida ? 2 : 1))
+                Capsule(style: .continuous).fill(chip.elegida ? V4Oro.c500.opacity(0.16) : c.card)
+                    .overlay(Capsule(style: .continuous).strokeBorder(chip.elegida ? V4Oro.c500 : c.line, lineWidth: chip.elegida ? 2 : 1))
             }
             .opacity(agotado ? 0.6 : 1)
             .contentShape(Capsule(style: .continuous))
@@ -415,7 +414,7 @@ struct V4MapaResumen: View {
                 if modelo.zonaElegidaTieneAsientos {
                     HStack(alignment: .top, spacing: V4Espacio.s2) {
                         V4Glifo("sparkle", .relleno, tam: 16)
-                            .foregroundStyle(tinte.ev)
+                            .foregroundStyle(c.goldText)
                         Text("Sin elegir asientos, te damos los mejores lugares juntos que haya.")
                             .font(V4Rol.meta.font)
                             .foregroundStyle(c.tx2)

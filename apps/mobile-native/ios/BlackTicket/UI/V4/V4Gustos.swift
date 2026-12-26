@@ -34,9 +34,17 @@ struct V4PrimeraVezView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, V4Espacio.s1)
                         .accessibilityAddTraits(.isHeader)
-                    LazyVGrid(columns: columnas(geo.size.width), spacing: 10) {
-                        ForEach(gustos) { (g: V4GustoConFoto) in
-                            V4TarjetaDeGusto(gusto: g, elegido: elegidos.contains(g.nombre)) { alternar(g.nombre) }
+                    // A dos columnas, un gusto que se queda solo al final ocupa todo el ancho: sin hueco a la derecha.
+                    let n: Int = numeroDeColumnas(geo.size.width)
+                    let solo: V4GustoConFoto? = n == 2 && gustos.count % 2 == 1 ? gustos.last : nil
+                    VStack(spacing: 10) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: n), spacing: 10) {
+                            ForEach(solo == nil ? gustos : Array(gustos.dropLast())) { (g: V4GustoConFoto) in
+                                V4TarjetaDeGusto(gusto: g, elegido: elegidos.contains(g.nombre), ancho: n == 2 ? 220 : 180) { alternar(g.nombre) }
+                            }
+                        }
+                        if let solo {
+                            V4TarjetaDeGusto(gusto: solo, elegido: elegidos.contains(solo.nombre), ancho: 420) { alternar(solo.nombre) }
                         }
                     }
                 }
@@ -53,9 +61,11 @@ struct V4PrimeraVezView: View {
         .interactiveDismissDisabled()
     }
 
-    private func columnas(_ ancho: CGFloat) -> [GridItem] {
-        let n: Int = Adaptable.escalaDeLetra(tamano) >= 1.5 ? 2 : (ancho >= 600 ? 4 : 3)
-        return Array(repeating: GridItem(.flexible(), spacing: 10), count: n)
+    private func numeroDeColumnas(_ ancho: CGFloat) -> Int {
+        if Adaptable.escalaDeLetra(tamano) >= 1.5 { return 2 }
+        if ancho >= 600 { return 4 }
+        // Pocos gustos en el teléfono: dos columnas con foto grande.
+        return gustos.count <= 6 ? 2 : 3
     }
 
     private func alternar(_ nombre: String) {
@@ -99,12 +109,14 @@ private struct V4TarjetaDeGusto: View {
     @Environment(\.displayScale) private var escala
     let gusto: V4GustoConFoto
     let elegido: Bool
+    /// Ancho de la foto que se pide (la tarjeta de todo el ancho necesita una más grande para no verse borrosa).
+    let ancho: CGFloat
     let alTocar: () -> Void
 
     var body: some View {
         let forma: RoundedRectangle = RoundedRectangle(cornerRadius: elegido ? 20 : 24, style: .continuous)
         Button(action: alTocar) {
-            V4Arte(V4Imagen.fuente(gusto.evento, variante: "card", ancho: 180, escala: escala), glifo: V4Imagen.glifo(gusto.evento))
+            V4Arte(V4Imagen.fuente(gusto.evento, variante: "card", ancho: ancho, escala: escala), glifo: V4Imagen.glifo(gusto.evento))
                 .frame(maxWidth: .infinity)
                 .frame(height: elegido ? 136 : 148)
                 .overlay(alignment: .bottom) {

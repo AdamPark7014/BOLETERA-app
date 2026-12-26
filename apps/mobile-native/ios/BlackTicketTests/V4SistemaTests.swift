@@ -317,7 +317,7 @@ final class V4SistemaTests: XCTestCase {
 
     func testLaFechaLargaEsDelDiaDeMexico() {
         // 21:00 en la Ciudad de México = 03:00 UTC del día siguiente.
-        XCTAssertEqual(V4EventoLogica.fechaLarga("2027-02-28T03:00:00.000Z"), "sábado 27 de febrero 2027")
+        XCTAssertEqual(V4EventoLogica.fechaLarga("2027-02-28T03:00:00.000Z"), "Sábado 27 de febrero 2027")
         XCTAssertEqual(V4EventoLogica.fechaLarga(nil), "")
         XCTAssertEqual(V4EventoLogica.fechaLarga("no es fecha"), "")
     }

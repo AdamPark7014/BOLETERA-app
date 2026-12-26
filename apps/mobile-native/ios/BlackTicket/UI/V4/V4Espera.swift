@@ -194,7 +194,7 @@ struct V4EsperaReloj: View {
     var body: some View {
         let c: V4Colores = piel.v4
         let urgente: Bool = EsperaComprador.esUrgente(segundos)
-        let color: Color = urgente ? c.bad : V4Tinte(oscuro: c.oscuro).ev
+        let color: Color = urgente ? c.bad : V4Oro.c500
         let fraccion: Double = V4EsperaLogica.fraccionDelTurno(segundos: segundos, ventana: ventana, alAbrir: alAbrir)
         V4Tarjeta(relleno: V4Espacio.s4) {
             VStack(spacing: V4Espacio.s3) {
@@ -306,7 +306,7 @@ struct V4ReclamoContenido: View {
                 V4Tarjeta(relleno: V4Espacio.s4) {
                     HStack(alignment: .top, spacing: V4Espacio.s3) {
                         V4Glifo("users", .relleno, tam: 22)
-                            .foregroundStyle(V4Tinte(oscuro: c.oscuro).ev)
+                            .foregroundStyle(c.goldText)
                             .accessibilityHidden(true)
                         Text("Al pagar eliges quiénes van: adultos, niños u otros tipos de boleto, y ves el precio de cada uno antes de pagar.")
                             .font(Font.custom(V4Fuente.regular, size: 15, relativeTo: .subheadline))

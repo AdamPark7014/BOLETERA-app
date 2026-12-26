@@ -45,10 +45,11 @@ enum V4EventoLogica {
         return (limpio, nil)
     }
 
-    /// «sábado 27 de febrero 2027» (día en la zona del recinto; en la de la Ciudad de México si no se sabe); vacío si la fecha no llegó.
+    /// «Sábado 27 de febrero 2027» (día en la zona del recinto; en la de la Ciudad de México si no se sabe); vacío si la fecha no llegó.
     static func fechaLarga(_ iso: String?, zonaId: String? = nil) -> String {
         guard let fecha = Formato.fecha(iso) else { return "" }
-        return V4InicioLogica.formatear("EEEE d 'de' MMMM yyyy", fecha, zona: Formato.zonaDelEvento(zonaId))
+        return CompraTextos.primeraMayuscula(
+            V4InicioLogica.formatear("EEEE d 'de' MMMM yyyy", fecha, zona: Formato.zonaDelEvento(zonaId)))
     }
 
     /// «hoy», «mañana», «en 7 días»; `nil` si el evento ya pasó o no hay fecha.
