@@ -32,18 +32,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -52,6 +51,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -74,7 +75,6 @@ import mx.boletera.mobile.ui.comprador.elegirDestacados
 import mx.boletera.mobile.ui.comprador.filtrar
 import mx.boletera.mobile.ui.comprador.lugarDeTarjeta
 import mx.boletera.mobile.ui.comprador.letraGrande
-import mx.boletera.mobile.ui.comprador.lugarYPrecio
 import mx.boletera.mobile.ui.comprador.mismaCiudad
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comprador.saludo
@@ -93,6 +93,9 @@ import mx.boletera.mobile.ui.comun.PlacaMarca
 private const val SEMANA = "semana"
 private const val GUARDADOS = "guardados"
 private const val PASO_DE_LISTA = 20
+
+/** Cuántos eventos pasan por la portada. */
+private const val MAXIMO_PORTADA = 5
 
 @Composable
 fun V4InicioScreen(
@@ -176,23 +179,92 @@ fun V4InicioScreen(
 
     // Tableta y teléfono acostado (maquetas 90): el teléfono vertical conserva su columna; las demás formas usan el ancho.
     val forma = v4Forma()
-    V4Tema(matiz = matiz, columna = forma == V4Forma.TELEFONO) {
+    // Teléfono vertical con cartelera: los destacados van a sangre, con el boleto montado sobre el borde. Sin repetir los que ya tienes.
+    val destacados = remember(enCiudad, lista) {
+        val conBoleto = lista.map { it.eventoId }.toSet()
+        elegirDestacados(enCiudad.filter { it.id !in conBoleto }.ifEmpty { enCiudad }, MAXIMO_PORTADA)
+    }
+    val conPortada = forma == V4Forma.TELEFONO && destacados.isNotEmpty()
+    val altoDePortada = v4AltoDePortada(LocalConfiguration.current.screenHeightDp, letraGrande())
+    val desplazamiento = rememberLazyListState()
+    val densidad = LocalDensity.current
+    // Con la foto bajo la barra de estado la hora va en blanco; al pasarla, vuelve a los colores de la pantalla.
+    val sobreLaFoto by remember(conPortada, altoDePortada, densidad) {
+        val limiteDeFoto = with(densidad) { (altoDePortada - 60.dp).toPx() }
+        derivedStateOf { conPortada && desplazamiento.firstVisibleItemIndex == 0 && desplazamiento.firstVisibleItemScrollOffset < limiteDeFoto }
+    }
+    var enPortada by remember { mutableStateOf<EventoCard?>(null) }
+    V4Tema(matiz = matiz, columna = forma == V4Forma.TELEFONO, barrasClaras = sobreLaFoto) {
         val arriba = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        // Con la cartelera de la última vez en pantalla: decir que no es de ahora (maqueta 42), con su «Reintentar».
+        val avisoViejo: @Composable (Modifier) -> Unit = { m ->
+            Box(m) {
+                V4AvisoDeBoletos(
+                    texto = if (sinSenal) "Sin conexión · se muestra la cartelera de la última vez." else "No pudimos actualizar · se muestra la cartelera de la última vez.",
+                    glifo = if (sinSenal) V4Gl.WifiSlash else V4Gl.WarningCircleFill,
+                    accion = "Reintentar",
+                    onAccion = onReintentar,
+                )
+            }
+        }
+        val hayAvisoViejo = error != null && eventos.isNotEmpty()
+        val boletoCompacto: @Composable (V4ProximoEvento) -> Unit = { p ->
+            V4BoletoEnInicio(
+                p = p,
+                ahora = ahoraViva,
+                imagen = eventoDelProximo?.imagen ?: p.imagen,
+                arte = eventoDelProximo?.arte ?: p.arte,
+                onAbrirQr = { onAbrirQr?.invoke(p) ?: onAbrirBoleto(p.ticketId) },
+            )
+        }
+        val otroDeHoy: LazyListScope.() -> Unit = {
+            if (principalBoleto != null && otroHoy != null) item(key = "otro-hoy") {
+                V4OtroDelDia(
+                    principal = principalBoleto,
+                    otro = otroHoy,
+                    eventos = eventos,
+                    masHoy = (delMismoDia.size - 1).coerceAtLeast(0),
+                    ahora = ahoraViva,
+                    onIntercambiar = { elegidoId = otroHoy.eventoId },
+                    onVerHoy = onVerBoletos,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+            }
+        }
+        val portada: LazyListScope.() -> Unit = {
+            item(key = "portada") {
+                Column {
+                    V4Portada(
+                        destacados = destacados,
+                        guardados = guardados,
+                        ciudad = ciudad,
+                        alto = altoDePortada,
+                        arriba = arriba,
+                        ahora = ahora,
+                        onCiudad = { verCiudades = true },
+                        onAbrir = onAbrirEvento,
+                        onGuardar = onGuardar,
+                        onPagina = { enPortada = it },
+                        boleto = if (principalBoleto != null) { { boletoCompacto(principalBoleto) } } else null,
+                    )
+                    // El crédito de la foto que se ve (licencias que lo exigen). El renglón se aparta para que la pantalla no brinque.
+                    if (destacados.any { it.arte?.tieneCredito == true }) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = 26.dp).padding(horizontal = V4Dim.Pad), contentAlignment = Alignment.BottomEnd) {
+                            enPortada?.arte?.takeIf { it.tieneCredito }?.let { V4CreditoDeFoto(it, "Foto", Modifier, Modifier.padding(top = 8.dp)) }
+                        }
+                    }
+                }
+            }
+            if (hayAvisoViejo) item(key = "aviso-viejo") { avisoViejo(Modifier.padding(horizontal = V4Dim.Pad)) }
+            otroDeHoy()
+        }
         // La ciudad, la lupa y el saludo (con el aviso de cartelera vieja).
         val cabecera: LazyListScope.(Boolean) -> Unit = { conSaludo ->
             item(key = "cabecera") {
                 Column(Modifier.padding(horizontal = V4Dim.Pad), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     V4BarraInicio(ciudad, onCiudad = { verCiudades = true }, onBuscar = onBuscar, conLogo = !forma.conRiel)
                     if (conSaludo) V4Saludo(nombre, ahora)
-                    // Con la cartelera de la última vez en pantalla: decir que no es de ahora (maqueta 42), con su «Reintentar».
-                    if (error != null && eventos.isNotEmpty()) {
-                        V4AvisoDeBoletos(
-                            texto = if (sinSenal) "Sin conexión · se muestra la cartelera de la última vez." else "No pudimos actualizar · se muestra la cartelera de la última vez.",
-                            glifo = if (sinSenal) V4Gl.WifiSlash else V4Gl.WarningCircleFill,
-                            accion = "Reintentar",
-                            onAccion = onReintentar,
-                        )
-                    }
+                    if (hayAvisoViejo) avisoViejo(Modifier)
                 }
             }
 
@@ -203,6 +275,10 @@ fun V4InicioScreen(
                 item(key = "hero-esqueleto") {
                     V4Esqueleto(Modifier.padding(horizontal = V4Dim.Pad).fillMaxWidth().height(244.dp), radio = V4Dim.RXl)
                 }
+            } else if (principalBoleto != null && forma == V4Forma.TELEFONO) {
+                // Sin cartelera (o sin eventos en la ciudad) el boleto sigue arriba, igual que sobre la portada.
+                item(key = "boleto") { Box(Modifier.padding(horizontal = 16.dp)) { boletoCompacto(principalBoleto) } }
+                otroDeHoy()
             } else if (principalBoleto != null) {
                 item(key = "hero-boleto") {
                     V4InicioConBoleto(
@@ -310,8 +386,8 @@ fun V4InicioScreen(
                             }
                         }
                     }
-                    // En pantalla ancha «Esta semana» va primero y las categorías debajo (o arriba si hay un filtro puesto).
-                    if (!forma.acostada || filtrados != null) categoriasItem()
+                    // «Esta semana» va primero y las categorías debajo (o arriba si hay un filtro puesto).
+                    if (filtrados != null) categoriasItem()
 
                     if (filtrados == null) {
                         if (secciones.franja.isNotEmpty()) item(key = "franja") {
@@ -336,12 +412,12 @@ fun V4InicioScreen(
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
                                     items(secciones.franja, key = { it.id }) { e ->
-                                        V4TarjetaSemana(e, e.id in guardados, { onAbrirEvento(e) }, { onGuardar(e) })
+                                        V4TarjetaDeCartel(e, e.id in guardados, { onAbrirEvento(e) }, { onGuardar(e) }, Modifier.width(224.dp))
                                     }
                                 }
                             }
                         }
-                        if (forma.acostada) categoriasItem()
+                        categoriasItem()
                         if (secciones.resto.isNotEmpty()) item(key = "resto") {
                             V4ListaDeEventos(
                                 titulo = if (secciones.esSemana) "Próximos eventos" else "Más eventos",
@@ -386,15 +462,16 @@ fun V4InicioScreen(
         val relleno = PaddingValues(top = arriba + 8.dp, bottom = 28.dp)
         if (!forma.acostada) {
             // Teléfono vertical: la columna de siempre. Tableta vertical: una sola columna centrada a 704 dp.
-            val desplazamiento = rememberLazyListState()
             LazyColumn(
-                Modifier.widthIn(max = if (forma == V4Forma.TABLET_V) V4Forma.ANCHO_TABLET_V + V4Dim.Pad * 2 else Dp.Unspecified).fillMaxSize().v4VeloDeBarraDeEstado(desplazamiento),
+                Modifier.widthIn(max = if (forma == V4Forma.TABLET_V) V4Forma.ANCHO_TABLET_V + V4Dim.Pad * 2 else Dp.Unspecified).fillMaxSize().then(if (sobreLaFoto) Modifier else Modifier.v4VeloDeBarraDeEstado(desplazamiento)),
                 state = desplazamiento,
-                contentPadding = relleno,
+                contentPadding = if (conPortada) PaddingValues(bottom = 28.dp) else relleno,
                 verticalArrangement = separacion,
             ) {
-                cabecera(true)
-                hero()
+                if (conPortada) portada() else {
+                    cabecera(true)
+                    hero()
+                }
                 cuerpo()
             }
         } else {
@@ -668,7 +745,7 @@ private fun V4Hero(
 
 /* ── Categorías ── */
 
-/** Un módulo de categoría de 56 dp con su nombre; el elegido lleva un aro negro. Un toque filtra, otro quita el filtro. */
+/** Un módulo de categoría de 62 dp con su nombre; el elegido lleva un aro negro. Un toque filtra, otro quita el filtro. */
 @Composable
 private fun V4Categoria(nombre: String, moduloId: String, seleccionada: Boolean, onClick: () -> Unit) {
     val c = LocalV4.current
@@ -683,11 +760,11 @@ private fun V4Categoria(nombre: String, moduloId: String, seleccionada: Boolean,
     ) {
         Box(
             Modifier
-                .size(64.dp)
-                .then(if (seleccionada) Modifier.border(2.dp, c.ink, RoundedCornerShape(20.dp)) else Modifier),
+                .size(70.dp)
+                .then(if (seleccionada) Modifier.border(2.dp, c.ink, RoundedCornerShape(22.dp)) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            V4IconoModulo(moduloId, tam = 56.dp)
+            V4IconoModulo(moduloId, tam = 62.dp)
         }
         Text(
             nombre,
@@ -701,79 +778,6 @@ private fun V4Categoria(nombre: String, moduloId: String, seleccionada: Boolean,
 }
 
 /* ── Esta semana ── */
-
-/** Cartel de 252 × 136 con la fecha en vidrio, el corazón y debajo el título y «sitio · desde $X». La sombra lleva el color del evento. */
-@Composable
-private fun V4TarjetaSemana(e: EventoCard, guardado: Boolean, onClick: () -> Unit, onGuardar: () -> Unit) {
-    val c = LocalV4.current
-    val forma = RoundedCornerShape(V4Dim.RLg)
-    val matiz = rememberMatizDelEvento(e.arte, e.imagen)
-    val tinte = remember(matiz, c.oscuro) { V4Tinte.de(matiz ?: V4Tinte.MATIZ_RESPALDO, c.oscuro) }
-    val dia = diaLargo(e.inicio, e.zonaHoraria)
-    Column(Modifier.width(252.dp).v4Pulsable(onClick, "Ver ${e.titulo}")) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(136.dp)
-                .then(
-                    if (c.oscuro) Modifier else Modifier.shadow(14.dp, forma, clip = false, ambientColor = tinte.evGlow, spotColor = tinte.evGlow),
-                )
-                .clip(forma),
-        ) {
-            V4ImagenEvento(
-                url = e.imagen,
-                titulo = e.titulo,
-                modifier = Modifier.fillMaxSize(),
-                arte = e.arte,
-                uso = UsoArte.TARJETA,
-                anchoPx = 700,
-                foco = BiasAlignment(0f, -0.4f),
-            )
-            if (dia.isNotEmpty()) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(12.dp)
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(c.glass)
-                        .border(1.dp, c.glassLine, RoundedCornerShape(15.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                ) {
-                    Text(dia, color = c.tx, style = V4Letra.LabelStrong, maxLines = 1)
-                }
-            }
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 4.dp, end = 4.dp)
-                    .size(V4Dim.Tap)
-                    .clip(CircleShape)
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = if (guardado) "Quitar de guardados" else "Guardar evento",
-                        onClick = onGuardar,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier.size(34.dp).clip(CircleShape).background(c.glass).border(1.dp, c.glassLine, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    V4Icono(if (guardado) V4Gl.HeartFill else V4Gl.Heart, if (guardado) c.bad else c.tx, tam = 18.dp)
-                }
-            }
-        }
-        Text(
-            e.titulo,
-            color = c.tx,
-            style = V4Letra.Strong,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        Text(lugarYPrecio(e), color = c.tx3, style = V4Letra.Label.copy(fontWeight = FontWeight.Normal), maxLines = 2, overflow = TextOverflow.Ellipsis)
-    }
-}
 
 /** «Esta semana» en pantalla ancha: una tarjeta por evento con el cartel a la izquierda, sus datos y el precio abajo a la derecha. */
 @Composable

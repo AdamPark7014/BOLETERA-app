@@ -216,6 +216,19 @@ object V4InicioBoletoLogica {
         return "$dia · $hora"
     }
 
+    /** El renglón dorado del boleto en Inicio: «Hoy · 20:00», «Mañana · 20:00», «Lun 28 dic · 20:00» o «En curso». */
+    fun renglonDeCuando(p: V4ProximoEvento, ahoraMs: Long): String {
+        val inicio = p.inicioMs ?: return ""
+        if (inicio <= ahoraMs) return "En curso"
+        val completo = fechaYHoraEn(inicio, p.zonaHoraria)
+        val dia = when (diasHasta(inicio, ahoraMs, zonaDe(p.zonaHoraria))) {
+            0 -> "Hoy"
+            1 -> "Mañana"
+            else -> return completo.replaceFirstChar { it.uppercase(LOCALE_MX) }
+        }
+        return "$dia · " + completo.substringAfter(" · ")
+    }
+
     /** Lo mismo desde el texto ISO que trae la cartelera. */
     fun fechaYHora(inicioIso: String?, zona: TimeZone = ZONA_MX): String = fechaYHora(FormatoEquipo.parseInstante(inicioIso), zona)
 

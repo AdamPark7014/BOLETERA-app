@@ -28,6 +28,19 @@ class V4InicioBoletoLogicaTest {
     /* ── Cuenta regresiva ── */
 
     @Test
+    fun elRenglonDelBoletoDiceHoyMananaOLaFecha() {
+        fun en(iso: String, zona: String? = null) = V4InicioBoletoLogica.renglonDeCuando(
+            V4ProximoEvento("e", "Noche Indie", iso, "Arena", 1, "Admisión general", null, "t", inicioMs = ms(iso), zonaHoraria = zona),
+            ahora,
+        )
+        assertEquals("Hoy · 21:00", en("2026-12-22T03:00:00Z"))
+        assertEquals("Mañana · 20:00", en("2026-12-23T02:00:00Z"))
+        assertEquals("Lun 28 dic · 20:00", en("2026-12-29T02:00:00Z"))
+        assertEquals("En curso", en("2026-12-21T17:00:00Z"))
+        assertTrue(en("2026-12-29T02:00:00Z", "America/Cancun").startsWith("Lun 28 dic · 21:00 · "))
+    }
+
+    @Test
     fun laMaquetaSieteDiasOnceHorasDiecinueveMinutos() {
         val c = V4InicioBoletoLogica.cuenta(ahora + 7 * dia + 11 * hora + 19 * min + 30_000L, ahora)
         assertEquals(V4Momento.ANTES, c.momento)

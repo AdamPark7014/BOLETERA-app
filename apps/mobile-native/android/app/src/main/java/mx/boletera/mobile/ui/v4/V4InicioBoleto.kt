@@ -125,7 +125,6 @@ internal fun V4InicioConBoleto(
     modifier: Modifier = Modifier,
 ) {
     val reducido = rememberMovimientoReducido()
-    val zona = remember(principal.zonaHoraria) { V4InicioBoletoLogica.zonaDe(principal.zonaHoraria) }
     val cuenta = cuentaDe(principal, ahora)
     val momento = momentoDe(principal, cuenta)
     val duracion = if (reducido) 0 else 220
@@ -151,19 +150,7 @@ internal fun V4InicioConBoleto(
                 modifier = Modifier.padding(horizontal = V4Dim.Pad),
             )
         }
-        if (otro != null) {
-            val delOtro = eventos.firstOrNull { it.id == otro.eventoId }
-            Column(Modifier.padding(horizontal = V4Dim.Pad), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                V4OtroHoy(
-                    rotulo = V4InicioBoletoLogica.rotuloDelOtro(principal, otro, ahora, zona),
-                    otro = otro,
-                    imagen = delOtro?.imagen ?: otro.imagen,
-                    arte = delOtro?.arte ?: otro.arte,
-                    onClick = onIntercambiar,
-                )
-                if (masHoy > 0) V4Chip("+$masHoy más hoy", seleccionado = false, onClick = onVerHoy, modifier = Modifier.heightIn(min = 48.dp))
-            }
-        }
+        if (otro != null) V4OtroDelDia(principal, otro, eventos, masHoy, ahora, onIntercambiar, onVerHoy, Modifier.padding(horizontal = V4Dim.Pad))
         val delPrincipal = eventos.firstOrNull { it.id == principal.eventoId }
         val hayLugar = !principal.recinto.isNullOrBlank() || !delPrincipal?.recinto.isNullOrBlank() || !delPrincipal?.ciudad.isNullOrBlank()
         val transferible = principal.transferible && (principal.inicioMs == null || principal.inicioMs > ahora)
@@ -559,6 +546,31 @@ private fun V4Mosaico(a: V4Acceso, modifier: Modifier, alLado: Boolean, onAcceso
 }
 
 /* ── Otro evento el mismo día ── */
+
+/** El otro evento del mismo día y, si hay más, «+2 más hoy». */
+@Composable
+internal fun V4OtroDelDia(
+    principal: V4ProximoEvento,
+    otro: V4ProximoEvento,
+    eventos: List<EventoCard>,
+    masHoy: Int,
+    ahora: Long,
+    onIntercambiar: () -> Unit,
+    onVerHoy: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val delOtro = eventos.firstOrNull { it.id == otro.eventoId }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        V4OtroHoy(
+            rotulo = V4InicioBoletoLogica.rotuloDelOtro(principal, otro, ahora, V4InicioBoletoLogica.zonaDe(principal.zonaHoraria)),
+            otro = otro,
+            imagen = delOtro?.imagen ?: otro.imagen,
+            arte = delOtro?.arte ?: otro.arte,
+            onClick = onIntercambiar,
+        )
+        if (masHoy > 0) V4Chip("+$masHoy más hoy", seleccionado = false, onClick = onVerHoy, modifier = Modifier.heightIn(min = 48.dp))
+    }
+}
 
 /** «Más tarde hoy · Gala de Ballet · 18:00 · 2 boletos»: tarjeta compacta de 76 dp; al tocarla intercambia lugar con la principal. */
 @Composable
