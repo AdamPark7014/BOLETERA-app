@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaClient, SalesChannel } from '@prisma/client';
 import { initDefaultProviders } from '@boletera/payments';
 import { ReadCacheService } from '../../common/read-cache.service';
@@ -525,9 +525,10 @@ suite('Cobro de caja · ensayo del total · contra Postgres', () => {
     await expect(
       services().caja.ensayarCobro(s.terminal.id, s.turno.id, data, s.org.id, 'caja-2')
     ).rejects.toThrow('otro cajero');
+    // Terminal de otra organización: 400 como «no existe» (las apps 1.1.0 solo olvidan la terminal con 400).
     await expect(
       services().caja.ensayarCobro(s.terminal.id, s.turno.id, data, otro.org.id, 'caja-1')
-    ).rejects.toBeInstanceOf(NotFoundException);
+    ).rejects.toBeInstanceOf(BadRequestException);
     await expect(ensayar(s, { ...data, eventId: otro.event.id })).rejects.toBeInstanceOf(
       NotFoundException
     );

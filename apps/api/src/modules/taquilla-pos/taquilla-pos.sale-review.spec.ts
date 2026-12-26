@@ -1,4 +1,4 @@
-import { NotFoundException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { TaquillaPosService } from './taquilla-pos.service';
 import { saleReviewDecision } from './checkout-replay';
 
@@ -161,8 +161,9 @@ describe('TaquillaPosService · revisión con supervisor', () => {
 
   it('una terminal de otra organización no se revisa', async () => {
     const { service, prisma } = build(null, 'org-otra');
+    // 400 como «no existe» mientras se usen las apps 1.1.0 (ver assertTerminalInOrg).
     await expect(service.reviewSale(datos, 'org-demo', 'sup-1')).rejects.toBeInstanceOf(
-      NotFoundException
+      BadRequestException
     );
     expect(prisma.order.findUnique).not.toHaveBeenCalled();
   });

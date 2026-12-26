@@ -340,10 +340,12 @@ export class TaquillaPosService {
       where: { id: String(terminalId ?? '') },
       select: { id: true, organizationId: true },
     });
-    // 404 también si es de otra organización: no se distingue «no existe» de «no es tuya».
-    if (!terminal) throw new NotFoundException('Terminal no encontrada');
+    // 400, no 404, mientras se usen las apps 1.1.0: el iPhone 1.1.0 solo olvida la terminal guardada con 400
+    // «Terminal no encontrada» (TaquillaLogica.swift); con 404 la caja no abre. Lo de otra organización responde lo
+    // mismo que lo que no existe.
+    if (!terminal) throw new BadRequestException('Terminal no encontrada');
     if (organizationId && terminal.organizationId !== organizationId) {
-      throw new NotFoundException('Terminal no encontrada');
+      throw new BadRequestException('Terminal no encontrada');
     }
     return terminal;
   }
@@ -397,8 +399,14 @@ export class TaquillaPosService {
     // anterior» un 404 que no lo trae.
     const noEncontrada = (code: string, message: string) =>
       new NotFoundException({ statusCode: 404, error: 'Not Found', code, message });
+    // La terminal va en 400 (como en la 1.1.0, que solo así la olvida), con el mismo `code`.
     if (!terminal || (organizationId && terminal.organizationId !== organizationId)) {
-      throw noEncontrada('TERMINAL_NOT_FOUND', 'Terminal no encontrada');
+      throw new BadRequestException({
+        statusCode: 400,
+        error: 'Bad Request',
+        code: 'TERMINAL_NOT_FOUND',
+        message: 'Terminal no encontrada',
+      });
     }
     if (!event || event.organizationId !== terminal.organizationId) {
       throw noEncontrada('FUNCION_NOT_FOUND', 'Función no encontrada');

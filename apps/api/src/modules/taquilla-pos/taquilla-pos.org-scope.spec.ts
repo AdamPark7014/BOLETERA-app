@@ -131,9 +131,10 @@ describe('TaquillaPosService · venta entre organizaciones', () => {
     expect(orders.createOrder).not.toHaveBeenCalled();
   });
 
-  it('404: la terminal de otra organización que el cajero se contesta como si no existiera', async () => {
+  // 400 (no 404) mientras se usen las apps 1.1.0, que solo olvidan la terminal guardada con 400.
+  it('400: la terminal de otra organización que el cajero se contesta como si no existiera', async () => {
     const { sell, inventory } = build('org-demo', 'org-demo');
-    await expect(sell('org-arena')).rejects.toBeInstanceOf(NotFoundException);
+    await expect(sell('org-arena')).rejects.toBeInstanceOf(BadRequestException);
     expect(inventory.createHold).not.toHaveBeenCalled();
   });
 
@@ -324,8 +325,9 @@ describe('TaquillaPosService · corte Z y operaciones por organización', () => 
     await expect(service.assertSessionInOrg('s', 'org-a')).rejects.toBeInstanceOf(
       NotFoundException
     );
+    // La terminal sigue en 400 mientras se usen las apps 1.1.0 (ver assertTerminalInOrg).
     await expect(service.assertTerminalInOrg('t', 'org-a')).rejects.toBeInstanceOf(
-      NotFoundException
+      BadRequestException
     );
     await expect(service.assertOrderInOrg('o', 'org-a')).rejects.toBeInstanceOf(NotFoundException);
     await expect(service.assertOrderInOrg('o', 'org-b')).resolves.toMatchObject({ id: 'o' });
