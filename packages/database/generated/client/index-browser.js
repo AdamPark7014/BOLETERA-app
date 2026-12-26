@@ -280,6 +280,7 @@ exports.Prisma.SeatHoldScalarFieldEnum = {
   quotedFees: 'quotedFees',
   quotedTaxes: 'quotedTaxes',
   quotedTotal: 'quotedTotal',
+  quote: 'quote',
   orderId: 'orderId',
   createdAt: 'createdAt'
 };
@@ -401,6 +402,7 @@ exports.Prisma.EventScalarFieldEnum = {
   image: 'image',
   bannerImage: 'bannerImage',
   artwork: 'artwork',
+  esMuestra: 'esMuestra',
   category: 'category',
   genre: 'genre',
   rating: 'rating',
@@ -436,6 +438,8 @@ exports.Prisma.EventScalarFieldEnum = {
   enableDynamic: 'enableDynamic',
   surgeThreshold: 'surgeThreshold',
   surgePriceMultiplier: 'surgePriceMultiplier',
+  transferPercentOff: 'transferPercentOff',
+  cashPercentOff: 'cashPercentOff',
   metadata: 'metadata',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -496,6 +500,8 @@ exports.Prisma.OfferScalarFieldEnum = {
   zone: 'zone',
   description: 'description',
   basePrice: 'basePrice',
+  transferPrice: 'transferPrice',
+  cashPrice: 'cashPrice',
   fees: 'fees',
   currency: 'currency',
   totalQuantity: 'totalQuantity',
@@ -1456,6 +1462,55 @@ exports.Prisma.PastPromoterScalarFieldEnum = {
   createdAt: 'createdAt'
 };
 
+exports.Prisma.PosVentaScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  clientSaleId: 'clientSaleId',
+  terminalId: 'terminalId',
+  sessionId: 'sessionId',
+  cashierId: 'cashierId',
+  monto: 'monto',
+  efectivo: 'efectivo',
+  sinCobro: 'sinCobro',
+  moneda: 'moneda',
+  forma: 'forma',
+  referencia: 'referencia',
+  sinReferenciaMotivo: 'sinReferenciaMotivo',
+  motivo: 'motivo',
+  holdIds: 'holdIds',
+  limiteRegistro: 'limiteRegistro',
+  orderId: 'orderId',
+  cerradaEn: 'cerradaEn',
+  cerradaPor: 'cerradaPor',
+  cerradaUsuario: 'cerradaUsuario',
+  registraDevoluciones: 'registraDevoluciones',
+  rechazadaEnEfectivo: 'rechazadaEnEfectivo',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.PosDevolucionScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  clientSaleId: 'clientSaleId',
+  llave: 'llave',
+  tipo: 'tipo',
+  monto: 'monto',
+  delCajon: 'delCajon',
+  moneda: 'moneda',
+  forma: 'forma',
+  referencia: 'referencia',
+  motivo: 'motivo',
+  terminalId: 'terminalId',
+  sessionId: 'sessionId',
+  userId: 'userId',
+  refundId: 'refundId',
+  espejado: 'espejado',
+  porRegistrar: 'porRegistrar',
+  efectivoSinPin: 'efectivoSinPin',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -1935,6 +1990,12 @@ exports.ClientAccountType = exports.$Enums.ClientAccountType = {
   ADMIN_CLIENTE: 'ADMIN_CLIENTE'
 };
 
+exports.PosVentaCierre = exports.$Enums.PosVentaCierre = {
+  GERENTE: 'GERENTE',
+  SERVIDOR: 'SERVIDOR',
+  DEVOLUCION: 'DEVOLUCION'
+};
+
 exports.Prisma.ModelName = {
   Organization: 'Organization',
   Venue: 'Venue',
@@ -2021,7 +2082,9 @@ exports.Prisma.ModelName = {
   VaultSecret: 'VaultSecret',
   PastBuyer: 'PastBuyer',
   MailingContact: 'MailingContact',
-  PastPromoter: 'PastPromoter'
+  PastPromoter: 'PastPromoter',
+  PosVenta: 'PosVenta',
+  PosDevolucion: 'PosDevolucion'
 };
 
 /**

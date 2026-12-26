@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 22:16 UTC · claude-code (cuenta nueva, hilo de la caja) · Publicada cd87f4a4; caja web y cajas de las apps en main, apagadas
+
+- **Publicación:** Adam dio el sí en su tarjeta («Publica, ya detuve la otra cuenta»). `cd87f4a4` quedó en línea el 26-12 de 21:23 a 21:25 UTC, con su migración `20261225200000_seat_hold_quote_snapshot`. Se vieron tienda, evento con 3D y las entradas del panel y la taquilla, sin errores. No se probaron las pantallas con sesión ni una compra. Ese permiso ya se usó: la siguiente publicación pide otro sí.
+- **En main, sin publicar:** `45dec3ac` (piezas compartidas), `7fbe86c5` (caja web nueva, detrás de `NEXT_PUBLIC_SISTEMA_UNICO`, apagado) y `e54adc75` (cajas de Android y iPhone).
+- **Corregido al recorrer la caja web:** las butacas ya no tapan el encabezado; todo cobro rechazado, también con tarjeta, pide registrar la devolución; el formulario dice qué dato falta.
+- **Pruebas:** taquilla 170 de 170 y tipos en verde; iPhone 52011805426 en verde sobre `e54adc75`; Android 52011916214 y CI 52011916472 en verde sobre `4113032d`, que ya incluye las cajas.
+- **Cliente de Prisma:** `packages/database/generated/client` se guarda en Git y estaba atrasado; ahora corresponde al esquema de `738db591`.
+- **Pendiente antes de encender la caja:** precio por forma de pago en cada boleto, aviso de apartado vencido, pago mixto, venta sin red, corte a ciegas nuevo y revisar el plano a 1366 px.
+
 ## 26-12-2026 21:56 UTC · claude-code (diseño) · Tienda y panel en teléfono, y devoluciones de reventa, abonos y membresías
 
 - **Adam (26-12):** «Sí, continúa perfeccionando y mejorando todo, por favor.»

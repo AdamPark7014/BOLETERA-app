@@ -495,6 +495,17 @@ export type MailingContact = $Result.DefaultSelection<Prisma.$MailingContactPayl
  * Promotor del sistema anterior, con los eventos o recintos que tenía asignados.
  */
 export type PastPromoter = $Result.DefaultSelection<Prisma.$PastPromoterPayload>
+/**
+ * Model PosVenta
+ * La verdad de cada venta de caja (26-12-2026): una fila por organización y clave de venta. Registrar, anotar, revisar y
+ * devolver la escriben con el mismo candado; ANULADA, POR_DEVOLVER y DEVUELTA nunca vuelven a REGISTRADA.
+ */
+export type PosVenta = $Result.DefaultSelection<Prisma.$PosVentaPayload>
+/**
+ * Model PosDevolucion
+ * Dinero que la caja devolvió, o dio por resuelto, de una venta
+ */
+export type PosDevolucion = $Result.DefaultSelection<Prisma.$PosDevolucionPayload>
 
 /**
  * Enums
@@ -1111,6 +1122,15 @@ export const ClientAccountType: {
 
 export type ClientAccountType = (typeof ClientAccountType)[keyof typeof ClientAccountType]
 
+
+export const PosVentaCierre: {
+  GERENTE: 'GERENTE',
+  SERVIDOR: 'SERVIDOR',
+  DEVOLUCION: 'DEVOLUCION'
+};
+
+export type PosVentaCierre = (typeof PosVentaCierre)[keyof typeof PosVentaCierre]
+
 }
 
 export type EventArtistRole = $Enums.EventArtistRole
@@ -1328,6 +1348,10 @@ export const ClientAccountKind: typeof $Enums.ClientAccountKind
 export type ClientAccountType = $Enums.ClientAccountType
 
 export const ClientAccountType: typeof $Enums.ClientAccountType
+
+export type PosVentaCierre = $Enums.PosVentaCierre
+
+export const PosVentaCierre: typeof $Enums.PosVentaCierre
 
 /**
  * ##  Prisma Client ʲˢ
@@ -2306,6 +2330,26 @@ export class PrismaClient<
     * ```
     */
   get pastPromoter(): Prisma.PastPromoterDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.posVenta`: Exposes CRUD operations for the **PosVenta** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more PosVentas
+    * const posVentas = await prisma.posVenta.findMany()
+    * ```
+    */
+  get posVenta(): Prisma.PosVentaDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.posDevolucion`: Exposes CRUD operations for the **PosDevolucion** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more PosDevolucions
+    * const posDevolucions = await prisma.posDevolucion.findMany()
+    * ```
+    */
+  get posDevolucion(): Prisma.PosDevolucionDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -2832,7 +2876,9 @@ export namespace Prisma {
     VaultSecret: 'VaultSecret',
     PastBuyer: 'PastBuyer',
     MailingContact: 'MailingContact',
-    PastPromoter: 'PastPromoter'
+    PastPromoter: 'PastPromoter',
+    PosVenta: 'PosVenta',
+    PosDevolucion: 'PosDevolucion'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -2851,7 +2897,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentGatewayAccount" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "follow" | "saleAlert" | "pushDevice" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "seasonPassCheckout" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess" | "chargeRule" | "promoterPayoutLine" | "automationJob" | "automationRun" | "notificationOutbox" | "eventRoom" | "roomMember" | "roomThread" | "roomMessage" | "clientAccount" | "vaultSecret" | "pastBuyer" | "mailingContact" | "pastPromoter"
+      modelProps: "organization" | "venue" | "venueLayout" | "venueLayoutSnapshot" | "section" | "seatRow" | "seat" | "eventSeatMap" | "seatHold" | "inventoryBlock" | "tenantTheme" | "accessZone" | "ticketScan" | "paymentGatewayAccount" | "paymentIntent" | "auditEvent" | "cashierShift" | "event" | "eventSeries" | "salePhase" | "venueBlackout" | "offer" | "ticket" | "order" | "orderItem" | "eventBuyerType" | "artist" | "eventArtist" | "payment" | "refund" | "user" | "userIdentity" | "socialAuthProof" | "permission" | "rolePermission" | "userPermission" | "session" | "posTerminal" | "posCashierSession" | "resaleListing" | "resaleOffer" | "dynamicPrice" | "promotion" | "fraudFlag" | "eventAnalytics" | "promoterPayout" | "cart" | "follow" | "saleAlert" | "pushDevice" | "wishlist" | "review" | "waitlistEntry" | "ticketTransfer" | "apiKey" | "fiscalProfile" | "cfdiInvoice" | "seasonPass" | "seasonPassEvent" | "seasonPassPurchase" | "seasonPassCheckout" | "orgInvitation" | "eventDisclosure" | "membershipPlan" | "membership" | "membershipPeriod" | "membershipBenefit" | "membershipBenefitRedemption" | "membershipCheckout" | "resaleCheckout" | "pricingRecommendation" | "eventPromoterAccess" | "chargeRule" | "promoterPayoutLine" | "automationJob" | "automationRun" | "notificationOutbox" | "eventRoom" | "roomMember" | "roomThread" | "roomMessage" | "clientAccount" | "vaultSecret" | "pastBuyer" | "mailingContact" | "pastPromoter" | "posVenta" | "posDevolucion"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -9219,6 +9265,154 @@ export namespace Prisma {
           }
         }
       }
+      PosVenta: {
+        payload: Prisma.$PosVentaPayload<ExtArgs>
+        fields: Prisma.PosVentaFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.PosVentaFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosVentaPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.PosVentaFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosVentaPayload>
+          }
+          findFirst: {
+            args: Prisma.PosVentaFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosVentaPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.PosVentaFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosVentaPayload>
+          }
+          findMany: {
+            args: Prisma.PosVentaFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosVentaPayload>[]
+          }
+          create: {
+            args: Prisma.PosVentaCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosVentaPayload>
+          }
+          createMany: {
+            args: Prisma.PosVentaCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.PosVentaCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosVentaPayload>[]
+          }
+          delete: {
+            args: Prisma.PosVentaDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosVentaPayload>
+          }
+          update: {
+            args: Prisma.PosVentaUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosVentaPayload>
+          }
+          deleteMany: {
+            args: Prisma.PosVentaDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.PosVentaUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.PosVentaUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosVentaPayload>[]
+          }
+          upsert: {
+            args: Prisma.PosVentaUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosVentaPayload>
+          }
+          aggregate: {
+            args: Prisma.PosVentaAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregatePosVenta>
+          }
+          groupBy: {
+            args: Prisma.PosVentaGroupByArgs<ExtArgs>
+            result: $Utils.Optional<PosVentaGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.PosVentaCountArgs<ExtArgs>
+            result: $Utils.Optional<PosVentaCountAggregateOutputType> | number
+          }
+        }
+      }
+      PosDevolucion: {
+        payload: Prisma.$PosDevolucionPayload<ExtArgs>
+        fields: Prisma.PosDevolucionFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.PosDevolucionFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosDevolucionPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.PosDevolucionFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosDevolucionPayload>
+          }
+          findFirst: {
+            args: Prisma.PosDevolucionFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosDevolucionPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.PosDevolucionFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosDevolucionPayload>
+          }
+          findMany: {
+            args: Prisma.PosDevolucionFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosDevolucionPayload>[]
+          }
+          create: {
+            args: Prisma.PosDevolucionCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosDevolucionPayload>
+          }
+          createMany: {
+            args: Prisma.PosDevolucionCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.PosDevolucionCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosDevolucionPayload>[]
+          }
+          delete: {
+            args: Prisma.PosDevolucionDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosDevolucionPayload>
+          }
+          update: {
+            args: Prisma.PosDevolucionUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosDevolucionPayload>
+          }
+          deleteMany: {
+            args: Prisma.PosDevolucionDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.PosDevolucionUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.PosDevolucionUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosDevolucionPayload>[]
+          }
+          upsert: {
+            args: Prisma.PosDevolucionUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PosDevolucionPayload>
+          }
+          aggregate: {
+            args: Prisma.PosDevolucionAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregatePosDevolucion>
+          }
+          groupBy: {
+            args: Prisma.PosDevolucionGroupByArgs<ExtArgs>
+            result: $Utils.Optional<PosDevolucionGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.PosDevolucionCountArgs<ExtArgs>
+            result: $Utils.Optional<PosDevolucionCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -9401,6 +9595,8 @@ export namespace Prisma {
     pastBuyer?: PastBuyerOmit
     mailingContact?: MailingContactOmit
     pastPromoter?: PastPromoterOmit
+    posVenta?: PosVentaOmit
+    posDevolucion?: PosDevolucionOmit
   }
 
   /* Types for Logging */
@@ -21885,6 +22081,7 @@ export namespace Prisma {
     quotedFees: number
     quotedTaxes: number
     quotedTotal: number
+    quote: number
     orderId: number
     createdAt: number
     _all: number
@@ -21966,6 +22163,7 @@ export namespace Prisma {
     quotedFees?: true
     quotedTaxes?: true
     quotedTotal?: true
+    quote?: true
     orderId?: true
     createdAt?: true
     _all?: true
@@ -22074,6 +22272,7 @@ export namespace Prisma {
     quotedFees: Decimal | null
     quotedTaxes: Decimal | null
     quotedTotal: Decimal | null
+    quote: JsonValue | null
     orderId: string | null
     createdAt: Date
     _count: SeatHoldCountAggregateOutputType | null
@@ -22114,6 +22313,7 @@ export namespace Prisma {
     quotedFees?: boolean
     quotedTaxes?: boolean
     quotedTotal?: boolean
+    quote?: boolean
     orderId?: boolean
     createdAt?: boolean
     event?: boolean | EventDefaultArgs<ExtArgs>
@@ -22137,6 +22337,7 @@ export namespace Prisma {
     quotedFees?: boolean
     quotedTaxes?: boolean
     quotedTotal?: boolean
+    quote?: boolean
     orderId?: boolean
     createdAt?: boolean
     event?: boolean | EventDefaultArgs<ExtArgs>
@@ -22160,6 +22361,7 @@ export namespace Prisma {
     quotedFees?: boolean
     quotedTaxes?: boolean
     quotedTotal?: boolean
+    quote?: boolean
     orderId?: boolean
     createdAt?: boolean
     event?: boolean | EventDefaultArgs<ExtArgs>
@@ -22183,11 +22385,12 @@ export namespace Prisma {
     quotedFees?: boolean
     quotedTaxes?: boolean
     quotedTotal?: boolean
+    quote?: boolean
     orderId?: boolean
     createdAt?: boolean
   }
 
-  export type SeatHoldOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "eventId" | "seatId" | "offerId" | "userId" | "sessionId" | "channel" | "cashierId" | "quantity" | "expiresAt" | "releasedAt" | "status" | "quotedSubtotal" | "quotedFees" | "quotedTaxes" | "quotedTotal" | "orderId" | "createdAt", ExtArgs["result"]["seatHold"]>
+  export type SeatHoldOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "eventId" | "seatId" | "offerId" | "userId" | "sessionId" | "channel" | "cashierId" | "quantity" | "expiresAt" | "releasedAt" | "status" | "quotedSubtotal" | "quotedFees" | "quotedTaxes" | "quotedTotal" | "quote" | "orderId" | "createdAt", ExtArgs["result"]["seatHold"]>
   export type SeatHoldInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     event?: boolean | EventDefaultArgs<ExtArgs>
     seat?: boolean | SeatHold$seatArgs<ExtArgs>
@@ -22227,6 +22430,10 @@ export namespace Prisma {
       quotedFees: Prisma.Decimal | null
       quotedTaxes: Prisma.Decimal | null
       quotedTotal: Prisma.Decimal | null
+      /**
+       * Foto del precio al apartar: precio por forma de pago y reglas de cobro vigentes (common/charges/held-quote.ts).
+       */
+      quote: Prisma.JsonValue | null
       /**
        * Orden que reclamó este apartado al abrirse (atómico, en la misma transacción que crea la orden). NULL = libre.
        * Mientras esa orden siga PENDING, otra orden no puede tomar el mismo hold (409). Sin FK a propósito: es un
@@ -22675,6 +22882,7 @@ export namespace Prisma {
     readonly quotedFees: FieldRef<"SeatHold", 'Decimal'>
     readonly quotedTaxes: FieldRef<"SeatHold", 'Decimal'>
     readonly quotedTotal: FieldRef<"SeatHold", 'Decimal'>
+    readonly quote: FieldRef<"SeatHold", 'Json'>
     readonly orderId: FieldRef<"SeatHold", 'String'>
     readonly createdAt: FieldRef<"SeatHold", 'DateTime'>
   }
@@ -32168,6 +32376,8 @@ export namespace Prisma {
     municipalTaxRate: Decimal | null
     surgeThreshold: number | null
     surgePriceMultiplier: number | null
+    transferPercentOff: Decimal | null
+    cashPercentOff: Decimal | null
   }
 
   export type EventSumAggregateOutputType = {
@@ -32181,6 +32391,8 @@ export namespace Prisma {
     municipalTaxRate: Decimal | null
     surgeThreshold: number | null
     surgePriceMultiplier: number | null
+    transferPercentOff: Decimal | null
+    cashPercentOff: Decimal | null
   }
 
   export type EventMinAggregateOutputType = {
@@ -32193,6 +32405,7 @@ export namespace Prisma {
     description: string | null
     image: string | null
     bannerImage: string | null
+    esMuestra: boolean | null
     category: $Enums.EventCategory | null
     genre: string | null
     rating: string | null
@@ -32228,6 +32441,8 @@ export namespace Prisma {
     enableDynamic: boolean | null
     surgeThreshold: number | null
     surgePriceMultiplier: number | null
+    transferPercentOff: Decimal | null
+    cashPercentOff: Decimal | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -32242,6 +32457,7 @@ export namespace Prisma {
     description: string | null
     image: string | null
     bannerImage: string | null
+    esMuestra: boolean | null
     category: $Enums.EventCategory | null
     genre: string | null
     rating: string | null
@@ -32277,6 +32493,8 @@ export namespace Prisma {
     enableDynamic: boolean | null
     surgeThreshold: number | null
     surgePriceMultiplier: number | null
+    transferPercentOff: Decimal | null
+    cashPercentOff: Decimal | null
     createdAt: Date | null
     updatedAt: Date | null
   }
@@ -32292,6 +32510,7 @@ export namespace Prisma {
     image: number
     bannerImage: number
     artwork: number
+    esMuestra: number
     category: number
     genre: number
     rating: number
@@ -32327,6 +32546,8 @@ export namespace Prisma {
     enableDynamic: number
     surgeThreshold: number
     surgePriceMultiplier: number
+    transferPercentOff: number
+    cashPercentOff: number
     metadata: number
     createdAt: number
     updatedAt: number
@@ -32345,6 +32566,8 @@ export namespace Prisma {
     municipalTaxRate?: true
     surgeThreshold?: true
     surgePriceMultiplier?: true
+    transferPercentOff?: true
+    cashPercentOff?: true
   }
 
   export type EventSumAggregateInputType = {
@@ -32358,6 +32581,8 @@ export namespace Prisma {
     municipalTaxRate?: true
     surgeThreshold?: true
     surgePriceMultiplier?: true
+    transferPercentOff?: true
+    cashPercentOff?: true
   }
 
   export type EventMinAggregateInputType = {
@@ -32370,6 +32595,7 @@ export namespace Prisma {
     description?: true
     image?: true
     bannerImage?: true
+    esMuestra?: true
     category?: true
     genre?: true
     rating?: true
@@ -32405,6 +32631,8 @@ export namespace Prisma {
     enableDynamic?: true
     surgeThreshold?: true
     surgePriceMultiplier?: true
+    transferPercentOff?: true
+    cashPercentOff?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -32419,6 +32647,7 @@ export namespace Prisma {
     description?: true
     image?: true
     bannerImage?: true
+    esMuestra?: true
     category?: true
     genre?: true
     rating?: true
@@ -32454,6 +32683,8 @@ export namespace Prisma {
     enableDynamic?: true
     surgeThreshold?: true
     surgePriceMultiplier?: true
+    transferPercentOff?: true
+    cashPercentOff?: true
     createdAt?: true
     updatedAt?: true
   }
@@ -32469,6 +32700,7 @@ export namespace Prisma {
     image?: true
     bannerImage?: true
     artwork?: true
+    esMuestra?: true
     category?: true
     genre?: true
     rating?: true
@@ -32504,6 +32736,8 @@ export namespace Prisma {
     enableDynamic?: true
     surgeThreshold?: true
     surgePriceMultiplier?: true
+    transferPercentOff?: true
+    cashPercentOff?: true
     metadata?: true
     createdAt?: true
     updatedAt?: true
@@ -32607,6 +32841,7 @@ export namespace Prisma {
     image: string | null
     bannerImage: string | null
     artwork: JsonValue | null
+    esMuestra: boolean
     category: $Enums.EventCategory
     genre: string | null
     rating: string | null
@@ -32642,6 +32877,8 @@ export namespace Prisma {
     enableDynamic: boolean
     surgeThreshold: number
     surgePriceMultiplier: number
+    transferPercentOff: Decimal | null
+    cashPercentOff: Decimal | null
     metadata: JsonValue | null
     createdAt: Date
     updatedAt: Date
@@ -32677,6 +32914,7 @@ export namespace Prisma {
     image?: boolean
     bannerImage?: boolean
     artwork?: boolean
+    esMuestra?: boolean
     category?: boolean
     genre?: boolean
     rating?: boolean
@@ -32712,6 +32950,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: boolean
     surgePriceMultiplier?: boolean
+    transferPercentOff?: boolean
+    cashPercentOff?: boolean
     metadata?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -32751,6 +32991,7 @@ export namespace Prisma {
     image?: boolean
     bannerImage?: boolean
     artwork?: boolean
+    esMuestra?: boolean
     category?: boolean
     genre?: boolean
     rating?: boolean
@@ -32786,6 +33027,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: boolean
     surgePriceMultiplier?: boolean
+    transferPercentOff?: boolean
+    cashPercentOff?: boolean
     metadata?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -32805,6 +33048,7 @@ export namespace Prisma {
     image?: boolean
     bannerImage?: boolean
     artwork?: boolean
+    esMuestra?: boolean
     category?: boolean
     genre?: boolean
     rating?: boolean
@@ -32840,6 +33084,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: boolean
     surgePriceMultiplier?: boolean
+    transferPercentOff?: boolean
+    cashPercentOff?: boolean
     metadata?: boolean
     createdAt?: boolean
     updatedAt?: boolean
@@ -32859,6 +33105,7 @@ export namespace Prisma {
     image?: boolean
     bannerImage?: boolean
     artwork?: boolean
+    esMuestra?: boolean
     category?: boolean
     genre?: boolean
     rating?: boolean
@@ -32894,12 +33141,14 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: boolean
     surgePriceMultiplier?: boolean
+    transferPercentOff?: boolean
+    cashPercentOff?: boolean
     metadata?: boolean
     createdAt?: boolean
     updatedAt?: boolean
   }
 
-  export type EventOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "externalId" | "slug" | "organizationId" | "venueId" | "title" | "description" | "image" | "bannerImage" | "artwork" | "category" | "genre" | "rating" | "startsAt" | "endsAt" | "timezone" | "doorsAt" | "durationMinutes" | "status" | "publishedAt" | "cancelledAt" | "cancellationReason" | "announceAt" | "publishAt" | "salesStartAt" | "salesEndAt" | "rescheduledFrom" | "scheduleNote" | "seriesId" | "seriesOrder" | "minPrice" | "maxPrice" | "currency" | "totalCapacity" | "holdableCapacity" | "allowResale" | "transferAllowed" | "refundable" | "nonTransferable" | "holdExpiration" | "ticketVatTreatment" | "municipalTaxRate" | "enableDynamic" | "surgeThreshold" | "surgePriceMultiplier" | "metadata" | "createdAt" | "updatedAt", ExtArgs["result"]["event"]>
+  export type EventOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "externalId" | "slug" | "organizationId" | "venueId" | "title" | "description" | "image" | "bannerImage" | "artwork" | "esMuestra" | "category" | "genre" | "rating" | "startsAt" | "endsAt" | "timezone" | "doorsAt" | "durationMinutes" | "status" | "publishedAt" | "cancelledAt" | "cancellationReason" | "announceAt" | "publishAt" | "salesStartAt" | "salesEndAt" | "rescheduledFrom" | "scheduleNote" | "seriesId" | "seriesOrder" | "minPrice" | "maxPrice" | "currency" | "totalCapacity" | "holdableCapacity" | "allowResale" | "transferAllowed" | "refundable" | "nonTransferable" | "holdExpiration" | "ticketVatTreatment" | "municipalTaxRate" | "enableDynamic" | "surgeThreshold" | "surgePriceMultiplier" | "transferPercentOff" | "cashPercentOff" | "metadata" | "createdAt" | "updatedAt", ExtArgs["result"]["event"]>
   export type EventInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     organization?: boolean | OrganizationDefaultArgs<ExtArgs>
     venue?: boolean | VenueDefaultArgs<ExtArgs>
@@ -32976,6 +33225,11 @@ export namespace Prisma {
        * Juego de arte (JSON, aditivo): formatos por dispositivo, punto focal, paleta y crédito. Contrato: docs/ARTE-DEL-EVENTO.md.
        */
       artwork: Prisma.JsonValue | null
+      /**
+       * Evento de muestra (demostración): solo pago demo, sin correos ni CFDI, fuera de las cifras de dinero; la taquilla y
+       * la puerta lo rechazan. Solo la semilla lo enciende: ninguna ruta de la API lo apaga.
+       */
+      esMuestra: boolean
       category: $Enums.EventCategory
       genre: string | null
       rating: string | null
@@ -33042,6 +33296,11 @@ export namespace Prisma {
       enableDynamic: boolean
       surgeThreshold: number
       surgePriceMultiplier: number
+      transferPercentOff: Prisma.Decimal | null
+      /**
+       * Efectivo en taquilla y OXXO.
+       */
+      cashPercentOff: Prisma.Decimal | null
       metadata: Prisma.JsonValue | null
       createdAt: Date
       updatedAt: Date
@@ -33500,6 +33759,7 @@ export namespace Prisma {
     readonly image: FieldRef<"Event", 'String'>
     readonly bannerImage: FieldRef<"Event", 'String'>
     readonly artwork: FieldRef<"Event", 'Json'>
+    readonly esMuestra: FieldRef<"Event", 'Boolean'>
     readonly category: FieldRef<"Event", 'EventCategory'>
     readonly genre: FieldRef<"Event", 'String'>
     readonly rating: FieldRef<"Event", 'String'>
@@ -33535,6 +33795,8 @@ export namespace Prisma {
     readonly enableDynamic: FieldRef<"Event", 'Boolean'>
     readonly surgeThreshold: FieldRef<"Event", 'Float'>
     readonly surgePriceMultiplier: FieldRef<"Event", 'Float'>
+    readonly transferPercentOff: FieldRef<"Event", 'Decimal'>
+    readonly cashPercentOff: FieldRef<"Event", 'Decimal'>
     readonly metadata: FieldRef<"Event", 'Json'>
     readonly createdAt: FieldRef<"Event", 'DateTime'>
     readonly updatedAt: FieldRef<"Event", 'DateTime'>
@@ -38034,6 +38296,8 @@ export namespace Prisma {
 
   export type OfferAvgAggregateOutputType = {
     basePrice: Decimal | null
+    transferPrice: Decimal | null
+    cashPrice: Decimal | null
     fees: Decimal | null
     totalQuantity: number | null
     remainingQuantity: number | null
@@ -38046,6 +38310,8 @@ export namespace Prisma {
 
   export type OfferSumAggregateOutputType = {
     basePrice: Decimal | null
+    transferPrice: Decimal | null
+    cashPrice: Decimal | null
     fees: Decimal | null
     totalQuantity: number | null
     remainingQuantity: number | null
@@ -38063,6 +38329,8 @@ export namespace Prisma {
     zone: string | null
     description: string | null
     basePrice: Decimal | null
+    transferPrice: Decimal | null
+    cashPrice: Decimal | null
     fees: Decimal | null
     currency: $Enums.Currency | null
     totalQuantity: number | null
@@ -38086,6 +38354,8 @@ export namespace Prisma {
     zone: string | null
     description: string | null
     basePrice: Decimal | null
+    transferPrice: Decimal | null
+    cashPrice: Decimal | null
     fees: Decimal | null
     currency: $Enums.Currency | null
     totalQuantity: number | null
@@ -38109,6 +38379,8 @@ export namespace Prisma {
     zone: number
     description: number
     basePrice: number
+    transferPrice: number
+    cashPrice: number
     fees: number
     currency: number
     totalQuantity: number
@@ -38130,6 +38402,8 @@ export namespace Prisma {
 
   export type OfferAvgAggregateInputType = {
     basePrice?: true
+    transferPrice?: true
+    cashPrice?: true
     fees?: true
     totalQuantity?: true
     remainingQuantity?: true
@@ -38142,6 +38416,8 @@ export namespace Prisma {
 
   export type OfferSumAggregateInputType = {
     basePrice?: true
+    transferPrice?: true
+    cashPrice?: true
     fees?: true
     totalQuantity?: true
     remainingQuantity?: true
@@ -38159,6 +38435,8 @@ export namespace Prisma {
     zone?: true
     description?: true
     basePrice?: true
+    transferPrice?: true
+    cashPrice?: true
     fees?: true
     currency?: true
     totalQuantity?: true
@@ -38182,6 +38460,8 @@ export namespace Prisma {
     zone?: true
     description?: true
     basePrice?: true
+    transferPrice?: true
+    cashPrice?: true
     fees?: true
     currency?: true
     totalQuantity?: true
@@ -38205,6 +38485,8 @@ export namespace Prisma {
     zone?: true
     description?: true
     basePrice?: true
+    transferPrice?: true
+    cashPrice?: true
     fees?: true
     currency?: true
     totalQuantity?: true
@@ -38316,6 +38598,8 @@ export namespace Prisma {
     zone: string
     description: string | null
     basePrice: Decimal
+    transferPrice: Decimal | null
+    cashPrice: Decimal | null
     fees: Decimal
     currency: $Enums.Currency
     totalQuantity: number
@@ -38359,6 +38643,8 @@ export namespace Prisma {
     zone?: boolean
     description?: boolean
     basePrice?: boolean
+    transferPrice?: boolean
+    cashPrice?: boolean
     fees?: boolean
     currency?: boolean
     totalQuantity?: boolean
@@ -38389,6 +38675,8 @@ export namespace Prisma {
     zone?: boolean
     description?: boolean
     basePrice?: boolean
+    transferPrice?: boolean
+    cashPrice?: boolean
     fees?: boolean
     currency?: boolean
     totalQuantity?: boolean
@@ -38414,6 +38702,8 @@ export namespace Prisma {
     zone?: boolean
     description?: boolean
     basePrice?: boolean
+    transferPrice?: boolean
+    cashPrice?: boolean
     fees?: boolean
     currency?: boolean
     totalQuantity?: boolean
@@ -38439,6 +38729,8 @@ export namespace Prisma {
     zone?: boolean
     description?: boolean
     basePrice?: boolean
+    transferPrice?: boolean
+    cashPrice?: boolean
     fees?: boolean
     currency?: boolean
     totalQuantity?: boolean
@@ -38456,7 +38748,7 @@ export namespace Prisma {
     updatedAt?: boolean
   }
 
-  export type OfferOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "eventId" | "name" | "zone" | "description" | "basePrice" | "fees" | "currency" | "totalQuantity" | "remainingQuantity" | "soldQuantity" | "holdQuantity" | "minPerOrder" | "maxPerOrder" | "minAge" | "restrictedCards" | "startDate" | "endDate" | "isAvailable" | "createdAt" | "updatedAt", ExtArgs["result"]["offer"]>
+  export type OfferOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "eventId" | "name" | "zone" | "description" | "basePrice" | "transferPrice" | "cashPrice" | "fees" | "currency" | "totalQuantity" | "remainingQuantity" | "soldQuantity" | "holdQuantity" | "minPerOrder" | "maxPerOrder" | "minAge" | "restrictedCards" | "startDate" | "endDate" | "isAvailable" | "createdAt" | "updatedAt", ExtArgs["result"]["offer"]>
   export type OfferInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     event?: boolean | EventDefaultArgs<ExtArgs>
     tickets?: boolean | Offer$ticketsArgs<ExtArgs>
@@ -38487,7 +38779,15 @@ export namespace Prisma {
       name: string
       zone: string
       description: string | null
+      /**
+       * Precio normal: el de tarjeta y el que se anuncia.
+       */
       basePrice: Prisma.Decimal
+      /**
+       * Precio propio de la zona por transferencia o en efectivo. NULL = manda el % del evento. Nunca cobra más que basePrice.
+       */
+      transferPrice: Prisma.Decimal | null
+      cashPrice: Prisma.Decimal | null
       fees: Prisma.Decimal
       currency: $Enums.Currency
       totalQuantity: number
@@ -38937,6 +39237,8 @@ export namespace Prisma {
     readonly zone: FieldRef<"Offer", 'String'>
     readonly description: FieldRef<"Offer", 'String'>
     readonly basePrice: FieldRef<"Offer", 'Decimal'>
+    readonly transferPrice: FieldRef<"Offer", 'Decimal'>
+    readonly cashPrice: FieldRef<"Offer", 'Decimal'>
     readonly fees: FieldRef<"Offer", 'Decimal'>
     readonly currency: FieldRef<"Offer", 'Currency'>
     readonly totalQuantity: FieldRef<"Offer", 'Int'>
@@ -115851,6 +116153,2562 @@ export namespace Prisma {
 
 
   /**
+   * Model PosVenta
+   */
+
+  export type AggregatePosVenta = {
+    _count: PosVentaCountAggregateOutputType | null
+    _avg: PosVentaAvgAggregateOutputType | null
+    _sum: PosVentaSumAggregateOutputType | null
+    _min: PosVentaMinAggregateOutputType | null
+    _max: PosVentaMaxAggregateOutputType | null
+  }
+
+  export type PosVentaAvgAggregateOutputType = {
+    monto: Decimal | null
+    efectivo: Decimal | null
+    rechazadaEnEfectivo: Decimal | null
+  }
+
+  export type PosVentaSumAggregateOutputType = {
+    monto: Decimal | null
+    efectivo: Decimal | null
+    rechazadaEnEfectivo: Decimal | null
+  }
+
+  export type PosVentaMinAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    clientSaleId: string | null
+    terminalId: string | null
+    sessionId: string | null
+    cashierId: string | null
+    monto: Decimal | null
+    efectivo: Decimal | null
+    sinCobro: boolean | null
+    moneda: $Enums.Currency | null
+    forma: string | null
+    referencia: string | null
+    sinReferenciaMotivo: string | null
+    motivo: string | null
+    limiteRegistro: Date | null
+    orderId: string | null
+    cerradaEn: Date | null
+    cerradaPor: $Enums.PosVentaCierre | null
+    cerradaUsuario: string | null
+    registraDevoluciones: boolean | null
+    rechazadaEnEfectivo: Decimal | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type PosVentaMaxAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    clientSaleId: string | null
+    terminalId: string | null
+    sessionId: string | null
+    cashierId: string | null
+    monto: Decimal | null
+    efectivo: Decimal | null
+    sinCobro: boolean | null
+    moneda: $Enums.Currency | null
+    forma: string | null
+    referencia: string | null
+    sinReferenciaMotivo: string | null
+    motivo: string | null
+    limiteRegistro: Date | null
+    orderId: string | null
+    cerradaEn: Date | null
+    cerradaPor: $Enums.PosVentaCierre | null
+    cerradaUsuario: string | null
+    registraDevoluciones: boolean | null
+    rechazadaEnEfectivo: Decimal | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type PosVentaCountAggregateOutputType = {
+    id: number
+    organizationId: number
+    clientSaleId: number
+    terminalId: number
+    sessionId: number
+    cashierId: number
+    monto: number
+    efectivo: number
+    sinCobro: number
+    moneda: number
+    forma: number
+    referencia: number
+    sinReferenciaMotivo: number
+    motivo: number
+    holdIds: number
+    limiteRegistro: number
+    orderId: number
+    cerradaEn: number
+    cerradaPor: number
+    cerradaUsuario: number
+    registraDevoluciones: number
+    rechazadaEnEfectivo: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type PosVentaAvgAggregateInputType = {
+    monto?: true
+    efectivo?: true
+    rechazadaEnEfectivo?: true
+  }
+
+  export type PosVentaSumAggregateInputType = {
+    monto?: true
+    efectivo?: true
+    rechazadaEnEfectivo?: true
+  }
+
+  export type PosVentaMinAggregateInputType = {
+    id?: true
+    organizationId?: true
+    clientSaleId?: true
+    terminalId?: true
+    sessionId?: true
+    cashierId?: true
+    monto?: true
+    efectivo?: true
+    sinCobro?: true
+    moneda?: true
+    forma?: true
+    referencia?: true
+    sinReferenciaMotivo?: true
+    motivo?: true
+    limiteRegistro?: true
+    orderId?: true
+    cerradaEn?: true
+    cerradaPor?: true
+    cerradaUsuario?: true
+    registraDevoluciones?: true
+    rechazadaEnEfectivo?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type PosVentaMaxAggregateInputType = {
+    id?: true
+    organizationId?: true
+    clientSaleId?: true
+    terminalId?: true
+    sessionId?: true
+    cashierId?: true
+    monto?: true
+    efectivo?: true
+    sinCobro?: true
+    moneda?: true
+    forma?: true
+    referencia?: true
+    sinReferenciaMotivo?: true
+    motivo?: true
+    limiteRegistro?: true
+    orderId?: true
+    cerradaEn?: true
+    cerradaPor?: true
+    cerradaUsuario?: true
+    registraDevoluciones?: true
+    rechazadaEnEfectivo?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type PosVentaCountAggregateInputType = {
+    id?: true
+    organizationId?: true
+    clientSaleId?: true
+    terminalId?: true
+    sessionId?: true
+    cashierId?: true
+    monto?: true
+    efectivo?: true
+    sinCobro?: true
+    moneda?: true
+    forma?: true
+    referencia?: true
+    sinReferenciaMotivo?: true
+    motivo?: true
+    holdIds?: true
+    limiteRegistro?: true
+    orderId?: true
+    cerradaEn?: true
+    cerradaPor?: true
+    cerradaUsuario?: true
+    registraDevoluciones?: true
+    rechazadaEnEfectivo?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type PosVentaAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PosVenta to aggregate.
+     */
+    where?: PosVentaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosVentas to fetch.
+     */
+    orderBy?: PosVentaOrderByWithRelationInput | PosVentaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: PosVentaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosVentas from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosVentas.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned PosVentas
+    **/
+    _count?: true | PosVentaCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: PosVentaAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: PosVentaSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: PosVentaMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: PosVentaMaxAggregateInputType
+  }
+
+  export type GetPosVentaAggregateType<T extends PosVentaAggregateArgs> = {
+        [P in keyof T & keyof AggregatePosVenta]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregatePosVenta[P]>
+      : GetScalarType<T[P], AggregatePosVenta[P]>
+  }
+
+
+
+
+  export type PosVentaGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PosVentaWhereInput
+    orderBy?: PosVentaOrderByWithAggregationInput | PosVentaOrderByWithAggregationInput[]
+    by: PosVentaScalarFieldEnum[] | PosVentaScalarFieldEnum
+    having?: PosVentaScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: PosVentaCountAggregateInputType | true
+    _avg?: PosVentaAvgAggregateInputType
+    _sum?: PosVentaSumAggregateInputType
+    _min?: PosVentaMinAggregateInputType
+    _max?: PosVentaMaxAggregateInputType
+  }
+
+  export type PosVentaGroupByOutputType = {
+    id: string
+    organizationId: string
+    clientSaleId: string
+    terminalId: string | null
+    sessionId: string | null
+    cashierId: string | null
+    monto: Decimal | null
+    efectivo: Decimal
+    sinCobro: boolean
+    moneda: $Enums.Currency
+    forma: string
+    referencia: string | null
+    sinReferenciaMotivo: string | null
+    motivo: string | null
+    holdIds: string[]
+    limiteRegistro: Date | null
+    orderId: string | null
+    cerradaEn: Date | null
+    cerradaPor: $Enums.PosVentaCierre | null
+    cerradaUsuario: string | null
+    registraDevoluciones: boolean
+    rechazadaEnEfectivo: Decimal | null
+    createdAt: Date
+    updatedAt: Date
+    _count: PosVentaCountAggregateOutputType | null
+    _avg: PosVentaAvgAggregateOutputType | null
+    _sum: PosVentaSumAggregateOutputType | null
+    _min: PosVentaMinAggregateOutputType | null
+    _max: PosVentaMaxAggregateOutputType | null
+  }
+
+  type GetPosVentaGroupByPayload<T extends PosVentaGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<PosVentaGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof PosVentaGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], PosVentaGroupByOutputType[P]>
+            : GetScalarType<T[P], PosVentaGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type PosVentaSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    clientSaleId?: boolean
+    terminalId?: boolean
+    sessionId?: boolean
+    cashierId?: boolean
+    monto?: boolean
+    efectivo?: boolean
+    sinCobro?: boolean
+    moneda?: boolean
+    forma?: boolean
+    referencia?: boolean
+    sinReferenciaMotivo?: boolean
+    motivo?: boolean
+    holdIds?: boolean
+    limiteRegistro?: boolean
+    orderId?: boolean
+    cerradaEn?: boolean
+    cerradaPor?: boolean
+    cerradaUsuario?: boolean
+    registraDevoluciones?: boolean
+    rechazadaEnEfectivo?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["posVenta"]>
+
+  export type PosVentaSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    clientSaleId?: boolean
+    terminalId?: boolean
+    sessionId?: boolean
+    cashierId?: boolean
+    monto?: boolean
+    efectivo?: boolean
+    sinCobro?: boolean
+    moneda?: boolean
+    forma?: boolean
+    referencia?: boolean
+    sinReferenciaMotivo?: boolean
+    motivo?: boolean
+    holdIds?: boolean
+    limiteRegistro?: boolean
+    orderId?: boolean
+    cerradaEn?: boolean
+    cerradaPor?: boolean
+    cerradaUsuario?: boolean
+    registraDevoluciones?: boolean
+    rechazadaEnEfectivo?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["posVenta"]>
+
+  export type PosVentaSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    clientSaleId?: boolean
+    terminalId?: boolean
+    sessionId?: boolean
+    cashierId?: boolean
+    monto?: boolean
+    efectivo?: boolean
+    sinCobro?: boolean
+    moneda?: boolean
+    forma?: boolean
+    referencia?: boolean
+    sinReferenciaMotivo?: boolean
+    motivo?: boolean
+    holdIds?: boolean
+    limiteRegistro?: boolean
+    orderId?: boolean
+    cerradaEn?: boolean
+    cerradaPor?: boolean
+    cerradaUsuario?: boolean
+    registraDevoluciones?: boolean
+    rechazadaEnEfectivo?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }, ExtArgs["result"]["posVenta"]>
+
+  export type PosVentaSelectScalar = {
+    id?: boolean
+    organizationId?: boolean
+    clientSaleId?: boolean
+    terminalId?: boolean
+    sessionId?: boolean
+    cashierId?: boolean
+    monto?: boolean
+    efectivo?: boolean
+    sinCobro?: boolean
+    moneda?: boolean
+    forma?: boolean
+    referencia?: boolean
+    sinReferenciaMotivo?: boolean
+    motivo?: boolean
+    holdIds?: boolean
+    limiteRegistro?: boolean
+    orderId?: boolean
+    cerradaEn?: boolean
+    cerradaPor?: boolean
+    cerradaUsuario?: boolean
+    registraDevoluciones?: boolean
+    rechazadaEnEfectivo?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type PosVentaOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "clientSaleId" | "terminalId" | "sessionId" | "cashierId" | "monto" | "efectivo" | "sinCobro" | "moneda" | "forma" | "referencia" | "sinReferenciaMotivo" | "motivo" | "holdIds" | "limiteRegistro" | "orderId" | "cerradaEn" | "cerradaPor" | "cerradaUsuario" | "registraDevoluciones" | "rechazadaEnEfectivo" | "createdAt" | "updatedAt", ExtArgs["result"]["posVenta"]>
+
+  export type $PosVentaPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "PosVenta"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      organizationId: string
+      clientSaleId: string
+      terminalId: string | null
+      /**
+       * El turno que la cobró: su efectivo entró en ese cajón
+       */
+      sessionId: string | null
+      cashierId: string | null
+      /**
+       * Lo que dijo la terminal o la caja. Null: nadie sabe cuánto se cobró
+       */
+      monto: Prisma.Decimal | null
+      /**
+       * La parte en efectivo que entró al cajón
+       */
+      efectivo: Prisma.Decimal
+      /**
+       * La caja declaró que no cobró nada (monto 0 dicho, no desconocido)
+       */
+      sinCobro: boolean
+      moneda: $Enums.Currency
+      /**
+       * CASH, CARD o MIXED
+       */
+      forma: string
+      referencia: string | null
+      sinReferenciaMotivo: string | null
+      /**
+       * Por qué se cerró o quedó abierta
+       */
+      motivo: string | null
+      holdIds: string[]
+      /**
+       * Apartado original + 45 min: pasado esto, la venta ya no se registra
+       */
+      limiteRegistro: Date | null
+      orderId: string | null
+      /**
+       * Cerrada: ya no se registra. Cuánto se debe sale de las órdenes y las devoluciones
+       */
+      cerradaEn: Date | null
+      cerradaPor: $Enums.PosVentaCierre | null
+      cerradaUsuario: string | null
+      /**
+       * La caja que la cobró registra lo que devuelve: sin boletos, su efectivo cuenta en el cajón
+       */
+      registraDevoluciones: boolean
+      /**
+       * Lo que decía haber cobrado, todo en efectivo, el cobro que el servidor rechazó en firme
+       */
+      rechazadaEnEfectivo: Prisma.Decimal | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["posVenta"]>
+    composites: {}
+  }
+
+  type PosVentaGetPayload<S extends boolean | null | undefined | PosVentaDefaultArgs> = $Result.GetResult<Prisma.$PosVentaPayload, S>
+
+  type PosVentaCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<PosVentaFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: PosVentaCountAggregateInputType | true
+    }
+
+  export interface PosVentaDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['PosVenta'], meta: { name: 'PosVenta' } }
+    /**
+     * Find zero or one PosVenta that matches the filter.
+     * @param {PosVentaFindUniqueArgs} args - Arguments to find a PosVenta
+     * @example
+     * // Get one PosVenta
+     * const posVenta = await prisma.posVenta.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends PosVentaFindUniqueArgs>(args: SelectSubset<T, PosVentaFindUniqueArgs<ExtArgs>>): Prisma__PosVentaClient<$Result.GetResult<Prisma.$PosVentaPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one PosVenta that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {PosVentaFindUniqueOrThrowArgs} args - Arguments to find a PosVenta
+     * @example
+     * // Get one PosVenta
+     * const posVenta = await prisma.posVenta.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends PosVentaFindUniqueOrThrowArgs>(args: SelectSubset<T, PosVentaFindUniqueOrThrowArgs<ExtArgs>>): Prisma__PosVentaClient<$Result.GetResult<Prisma.$PosVentaPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PosVenta that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosVentaFindFirstArgs} args - Arguments to find a PosVenta
+     * @example
+     * // Get one PosVenta
+     * const posVenta = await prisma.posVenta.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends PosVentaFindFirstArgs>(args?: SelectSubset<T, PosVentaFindFirstArgs<ExtArgs>>): Prisma__PosVentaClient<$Result.GetResult<Prisma.$PosVentaPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PosVenta that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosVentaFindFirstOrThrowArgs} args - Arguments to find a PosVenta
+     * @example
+     * // Get one PosVenta
+     * const posVenta = await prisma.posVenta.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends PosVentaFindFirstOrThrowArgs>(args?: SelectSubset<T, PosVentaFindFirstOrThrowArgs<ExtArgs>>): Prisma__PosVentaClient<$Result.GetResult<Prisma.$PosVentaPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more PosVentas that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosVentaFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all PosVentas
+     * const posVentas = await prisma.posVenta.findMany()
+     * 
+     * // Get first 10 PosVentas
+     * const posVentas = await prisma.posVenta.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const posVentaWithIdOnly = await prisma.posVenta.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends PosVentaFindManyArgs>(args?: SelectSubset<T, PosVentaFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosVentaPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a PosVenta.
+     * @param {PosVentaCreateArgs} args - Arguments to create a PosVenta.
+     * @example
+     * // Create one PosVenta
+     * const PosVenta = await prisma.posVenta.create({
+     *   data: {
+     *     // ... data to create a PosVenta
+     *   }
+     * })
+     * 
+     */
+    create<T extends PosVentaCreateArgs>(args: SelectSubset<T, PosVentaCreateArgs<ExtArgs>>): Prisma__PosVentaClient<$Result.GetResult<Prisma.$PosVentaPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many PosVentas.
+     * @param {PosVentaCreateManyArgs} args - Arguments to create many PosVentas.
+     * @example
+     * // Create many PosVentas
+     * const posVenta = await prisma.posVenta.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends PosVentaCreateManyArgs>(args?: SelectSubset<T, PosVentaCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many PosVentas and returns the data saved in the database.
+     * @param {PosVentaCreateManyAndReturnArgs} args - Arguments to create many PosVentas.
+     * @example
+     * // Create many PosVentas
+     * const posVenta = await prisma.posVenta.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many PosVentas and only return the `id`
+     * const posVentaWithIdOnly = await prisma.posVenta.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends PosVentaCreateManyAndReturnArgs>(args?: SelectSubset<T, PosVentaCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosVentaPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a PosVenta.
+     * @param {PosVentaDeleteArgs} args - Arguments to delete one PosVenta.
+     * @example
+     * // Delete one PosVenta
+     * const PosVenta = await prisma.posVenta.delete({
+     *   where: {
+     *     // ... filter to delete one PosVenta
+     *   }
+     * })
+     * 
+     */
+    delete<T extends PosVentaDeleteArgs>(args: SelectSubset<T, PosVentaDeleteArgs<ExtArgs>>): Prisma__PosVentaClient<$Result.GetResult<Prisma.$PosVentaPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one PosVenta.
+     * @param {PosVentaUpdateArgs} args - Arguments to update one PosVenta.
+     * @example
+     * // Update one PosVenta
+     * const posVenta = await prisma.posVenta.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends PosVentaUpdateArgs>(args: SelectSubset<T, PosVentaUpdateArgs<ExtArgs>>): Prisma__PosVentaClient<$Result.GetResult<Prisma.$PosVentaPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more PosVentas.
+     * @param {PosVentaDeleteManyArgs} args - Arguments to filter PosVentas to delete.
+     * @example
+     * // Delete a few PosVentas
+     * const { count } = await prisma.posVenta.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends PosVentaDeleteManyArgs>(args?: SelectSubset<T, PosVentaDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PosVentas.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosVentaUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many PosVentas
+     * const posVenta = await prisma.posVenta.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends PosVentaUpdateManyArgs>(args: SelectSubset<T, PosVentaUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PosVentas and returns the data updated in the database.
+     * @param {PosVentaUpdateManyAndReturnArgs} args - Arguments to update many PosVentas.
+     * @example
+     * // Update many PosVentas
+     * const posVenta = await prisma.posVenta.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more PosVentas and only return the `id`
+     * const posVentaWithIdOnly = await prisma.posVenta.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends PosVentaUpdateManyAndReturnArgs>(args: SelectSubset<T, PosVentaUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosVentaPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one PosVenta.
+     * @param {PosVentaUpsertArgs} args - Arguments to update or create a PosVenta.
+     * @example
+     * // Update or create a PosVenta
+     * const posVenta = await prisma.posVenta.upsert({
+     *   create: {
+     *     // ... data to create a PosVenta
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the PosVenta we want to update
+     *   }
+     * })
+     */
+    upsert<T extends PosVentaUpsertArgs>(args: SelectSubset<T, PosVentaUpsertArgs<ExtArgs>>): Prisma__PosVentaClient<$Result.GetResult<Prisma.$PosVentaPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of PosVentas.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosVentaCountArgs} args - Arguments to filter PosVentas to count.
+     * @example
+     * // Count the number of PosVentas
+     * const count = await prisma.posVenta.count({
+     *   where: {
+     *     // ... the filter for the PosVentas we want to count
+     *   }
+     * })
+    **/
+    count<T extends PosVentaCountArgs>(
+      args?: Subset<T, PosVentaCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], PosVentaCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a PosVenta.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosVentaAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends PosVentaAggregateArgs>(args: Subset<T, PosVentaAggregateArgs>): Prisma.PrismaPromise<GetPosVentaAggregateType<T>>
+
+    /**
+     * Group by PosVenta.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosVentaGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends PosVentaGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: PosVentaGroupByArgs['orderBy'] }
+        : { orderBy?: PosVentaGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, PosVentaGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetPosVentaGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the PosVenta model
+   */
+  readonly fields: PosVentaFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for PosVenta.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__PosVentaClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the PosVenta model
+   */
+  interface PosVentaFieldRefs {
+    readonly id: FieldRef<"PosVenta", 'String'>
+    readonly organizationId: FieldRef<"PosVenta", 'String'>
+    readonly clientSaleId: FieldRef<"PosVenta", 'String'>
+    readonly terminalId: FieldRef<"PosVenta", 'String'>
+    readonly sessionId: FieldRef<"PosVenta", 'String'>
+    readonly cashierId: FieldRef<"PosVenta", 'String'>
+    readonly monto: FieldRef<"PosVenta", 'Decimal'>
+    readonly efectivo: FieldRef<"PosVenta", 'Decimal'>
+    readonly sinCobro: FieldRef<"PosVenta", 'Boolean'>
+    readonly moneda: FieldRef<"PosVenta", 'Currency'>
+    readonly forma: FieldRef<"PosVenta", 'String'>
+    readonly referencia: FieldRef<"PosVenta", 'String'>
+    readonly sinReferenciaMotivo: FieldRef<"PosVenta", 'String'>
+    readonly motivo: FieldRef<"PosVenta", 'String'>
+    readonly holdIds: FieldRef<"PosVenta", 'String[]'>
+    readonly limiteRegistro: FieldRef<"PosVenta", 'DateTime'>
+    readonly orderId: FieldRef<"PosVenta", 'String'>
+    readonly cerradaEn: FieldRef<"PosVenta", 'DateTime'>
+    readonly cerradaPor: FieldRef<"PosVenta", 'PosVentaCierre'>
+    readonly cerradaUsuario: FieldRef<"PosVenta", 'String'>
+    readonly registraDevoluciones: FieldRef<"PosVenta", 'Boolean'>
+    readonly rechazadaEnEfectivo: FieldRef<"PosVenta", 'Decimal'>
+    readonly createdAt: FieldRef<"PosVenta", 'DateTime'>
+    readonly updatedAt: FieldRef<"PosVenta", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * PosVenta findUnique
+   */
+  export type PosVentaFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+    /**
+     * Filter, which PosVenta to fetch.
+     */
+    where: PosVentaWhereUniqueInput
+  }
+
+  /**
+   * PosVenta findUniqueOrThrow
+   */
+  export type PosVentaFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+    /**
+     * Filter, which PosVenta to fetch.
+     */
+    where: PosVentaWhereUniqueInput
+  }
+
+  /**
+   * PosVenta findFirst
+   */
+  export type PosVentaFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+    /**
+     * Filter, which PosVenta to fetch.
+     */
+    where?: PosVentaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosVentas to fetch.
+     */
+    orderBy?: PosVentaOrderByWithRelationInput | PosVentaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PosVentas.
+     */
+    cursor?: PosVentaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosVentas from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosVentas.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PosVentas.
+     */
+    distinct?: PosVentaScalarFieldEnum | PosVentaScalarFieldEnum[]
+  }
+
+  /**
+   * PosVenta findFirstOrThrow
+   */
+  export type PosVentaFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+    /**
+     * Filter, which PosVenta to fetch.
+     */
+    where?: PosVentaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosVentas to fetch.
+     */
+    orderBy?: PosVentaOrderByWithRelationInput | PosVentaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PosVentas.
+     */
+    cursor?: PosVentaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosVentas from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosVentas.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PosVentas.
+     */
+    distinct?: PosVentaScalarFieldEnum | PosVentaScalarFieldEnum[]
+  }
+
+  /**
+   * PosVenta findMany
+   */
+  export type PosVentaFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+    /**
+     * Filter, which PosVentas to fetch.
+     */
+    where?: PosVentaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosVentas to fetch.
+     */
+    orderBy?: PosVentaOrderByWithRelationInput | PosVentaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing PosVentas.
+     */
+    cursor?: PosVentaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosVentas from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosVentas.
+     */
+    skip?: number
+    distinct?: PosVentaScalarFieldEnum | PosVentaScalarFieldEnum[]
+  }
+
+  /**
+   * PosVenta create
+   */
+  export type PosVentaCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+    /**
+     * The data needed to create a PosVenta.
+     */
+    data: XOR<PosVentaCreateInput, PosVentaUncheckedCreateInput>
+  }
+
+  /**
+   * PosVenta createMany
+   */
+  export type PosVentaCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many PosVentas.
+     */
+    data: PosVentaCreateManyInput | PosVentaCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PosVenta createManyAndReturn
+   */
+  export type PosVentaCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+    /**
+     * The data used to create many PosVentas.
+     */
+    data: PosVentaCreateManyInput | PosVentaCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PosVenta update
+   */
+  export type PosVentaUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+    /**
+     * The data needed to update a PosVenta.
+     */
+    data: XOR<PosVentaUpdateInput, PosVentaUncheckedUpdateInput>
+    /**
+     * Choose, which PosVenta to update.
+     */
+    where: PosVentaWhereUniqueInput
+  }
+
+  /**
+   * PosVenta updateMany
+   */
+  export type PosVentaUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update PosVentas.
+     */
+    data: XOR<PosVentaUpdateManyMutationInput, PosVentaUncheckedUpdateManyInput>
+    /**
+     * Filter which PosVentas to update
+     */
+    where?: PosVentaWhereInput
+    /**
+     * Limit how many PosVentas to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosVenta updateManyAndReturn
+   */
+  export type PosVentaUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+    /**
+     * The data used to update PosVentas.
+     */
+    data: XOR<PosVentaUpdateManyMutationInput, PosVentaUncheckedUpdateManyInput>
+    /**
+     * Filter which PosVentas to update
+     */
+    where?: PosVentaWhereInput
+    /**
+     * Limit how many PosVentas to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosVenta upsert
+   */
+  export type PosVentaUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+    /**
+     * The filter to search for the PosVenta to update in case it exists.
+     */
+    where: PosVentaWhereUniqueInput
+    /**
+     * In case the PosVenta found by the `where` argument doesn't exist, create a new PosVenta with this data.
+     */
+    create: XOR<PosVentaCreateInput, PosVentaUncheckedCreateInput>
+    /**
+     * In case the PosVenta was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<PosVentaUpdateInput, PosVentaUncheckedUpdateInput>
+  }
+
+  /**
+   * PosVenta delete
+   */
+  export type PosVentaDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+    /**
+     * Filter which PosVenta to delete.
+     */
+    where: PosVentaWhereUniqueInput
+  }
+
+  /**
+   * PosVenta deleteMany
+   */
+  export type PosVentaDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PosVentas to delete
+     */
+    where?: PosVentaWhereInput
+    /**
+     * Limit how many PosVentas to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosVenta without action
+   */
+  export type PosVentaDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosVenta
+     */
+    select?: PosVentaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosVenta
+     */
+    omit?: PosVentaOmit<ExtArgs> | null
+  }
+
+
+  /**
+   * Model PosDevolucion
+   */
+
+  export type AggregatePosDevolucion = {
+    _count: PosDevolucionCountAggregateOutputType | null
+    _avg: PosDevolucionAvgAggregateOutputType | null
+    _sum: PosDevolucionSumAggregateOutputType | null
+    _min: PosDevolucionMinAggregateOutputType | null
+    _max: PosDevolucionMaxAggregateOutputType | null
+  }
+
+  export type PosDevolucionAvgAggregateOutputType = {
+    monto: Decimal | null
+    delCajon: Decimal | null
+    espejado: Decimal | null
+  }
+
+  export type PosDevolucionSumAggregateOutputType = {
+    monto: Decimal | null
+    delCajon: Decimal | null
+    espejado: Decimal | null
+  }
+
+  export type PosDevolucionMinAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    clientSaleId: string | null
+    llave: string | null
+    tipo: string | null
+    monto: Decimal | null
+    delCajon: Decimal | null
+    moneda: $Enums.Currency | null
+    forma: string | null
+    referencia: string | null
+    motivo: string | null
+    terminalId: string | null
+    sessionId: string | null
+    userId: string | null
+    refundId: string | null
+    espejado: Decimal | null
+    porRegistrar: boolean | null
+    efectivoSinPin: boolean | null
+    createdAt: Date | null
+  }
+
+  export type PosDevolucionMaxAggregateOutputType = {
+    id: string | null
+    organizationId: string | null
+    clientSaleId: string | null
+    llave: string | null
+    tipo: string | null
+    monto: Decimal | null
+    delCajon: Decimal | null
+    moneda: $Enums.Currency | null
+    forma: string | null
+    referencia: string | null
+    motivo: string | null
+    terminalId: string | null
+    sessionId: string | null
+    userId: string | null
+    refundId: string | null
+    espejado: Decimal | null
+    porRegistrar: boolean | null
+    efectivoSinPin: boolean | null
+    createdAt: Date | null
+  }
+
+  export type PosDevolucionCountAggregateOutputType = {
+    id: number
+    organizationId: number
+    clientSaleId: number
+    llave: number
+    tipo: number
+    monto: number
+    delCajon: number
+    moneda: number
+    forma: number
+    referencia: number
+    motivo: number
+    terminalId: number
+    sessionId: number
+    userId: number
+    refundId: number
+    espejado: number
+    porRegistrar: number
+    efectivoSinPin: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type PosDevolucionAvgAggregateInputType = {
+    monto?: true
+    delCajon?: true
+    espejado?: true
+  }
+
+  export type PosDevolucionSumAggregateInputType = {
+    monto?: true
+    delCajon?: true
+    espejado?: true
+  }
+
+  export type PosDevolucionMinAggregateInputType = {
+    id?: true
+    organizationId?: true
+    clientSaleId?: true
+    llave?: true
+    tipo?: true
+    monto?: true
+    delCajon?: true
+    moneda?: true
+    forma?: true
+    referencia?: true
+    motivo?: true
+    terminalId?: true
+    sessionId?: true
+    userId?: true
+    refundId?: true
+    espejado?: true
+    porRegistrar?: true
+    efectivoSinPin?: true
+    createdAt?: true
+  }
+
+  export type PosDevolucionMaxAggregateInputType = {
+    id?: true
+    organizationId?: true
+    clientSaleId?: true
+    llave?: true
+    tipo?: true
+    monto?: true
+    delCajon?: true
+    moneda?: true
+    forma?: true
+    referencia?: true
+    motivo?: true
+    terminalId?: true
+    sessionId?: true
+    userId?: true
+    refundId?: true
+    espejado?: true
+    porRegistrar?: true
+    efectivoSinPin?: true
+    createdAt?: true
+  }
+
+  export type PosDevolucionCountAggregateInputType = {
+    id?: true
+    organizationId?: true
+    clientSaleId?: true
+    llave?: true
+    tipo?: true
+    monto?: true
+    delCajon?: true
+    moneda?: true
+    forma?: true
+    referencia?: true
+    motivo?: true
+    terminalId?: true
+    sessionId?: true
+    userId?: true
+    refundId?: true
+    espejado?: true
+    porRegistrar?: true
+    efectivoSinPin?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type PosDevolucionAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PosDevolucion to aggregate.
+     */
+    where?: PosDevolucionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosDevolucions to fetch.
+     */
+    orderBy?: PosDevolucionOrderByWithRelationInput | PosDevolucionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: PosDevolucionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosDevolucions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosDevolucions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned PosDevolucions
+    **/
+    _count?: true | PosDevolucionCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: PosDevolucionAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: PosDevolucionSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: PosDevolucionMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: PosDevolucionMaxAggregateInputType
+  }
+
+  export type GetPosDevolucionAggregateType<T extends PosDevolucionAggregateArgs> = {
+        [P in keyof T & keyof AggregatePosDevolucion]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregatePosDevolucion[P]>
+      : GetScalarType<T[P], AggregatePosDevolucion[P]>
+  }
+
+
+
+
+  export type PosDevolucionGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PosDevolucionWhereInput
+    orderBy?: PosDevolucionOrderByWithAggregationInput | PosDevolucionOrderByWithAggregationInput[]
+    by: PosDevolucionScalarFieldEnum[] | PosDevolucionScalarFieldEnum
+    having?: PosDevolucionScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: PosDevolucionCountAggregateInputType | true
+    _avg?: PosDevolucionAvgAggregateInputType
+    _sum?: PosDevolucionSumAggregateInputType
+    _min?: PosDevolucionMinAggregateInputType
+    _max?: PosDevolucionMaxAggregateInputType
+  }
+
+  export type PosDevolucionGroupByOutputType = {
+    id: string
+    organizationId: string
+    clientSaleId: string
+    llave: string
+    tipo: string
+    monto: Decimal | null
+    delCajon: Decimal
+    moneda: $Enums.Currency
+    forma: string
+    referencia: string | null
+    motivo: string | null
+    terminalId: string | null
+    sessionId: string | null
+    userId: string
+    refundId: string | null
+    espejado: Decimal
+    porRegistrar: boolean
+    efectivoSinPin: boolean
+    createdAt: Date
+    _count: PosDevolucionCountAggregateOutputType | null
+    _avg: PosDevolucionAvgAggregateOutputType | null
+    _sum: PosDevolucionSumAggregateOutputType | null
+    _min: PosDevolucionMinAggregateOutputType | null
+    _max: PosDevolucionMaxAggregateOutputType | null
+  }
+
+  type GetPosDevolucionGroupByPayload<T extends PosDevolucionGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<PosDevolucionGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof PosDevolucionGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], PosDevolucionGroupByOutputType[P]>
+            : GetScalarType<T[P], PosDevolucionGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type PosDevolucionSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    clientSaleId?: boolean
+    llave?: boolean
+    tipo?: boolean
+    monto?: boolean
+    delCajon?: boolean
+    moneda?: boolean
+    forma?: boolean
+    referencia?: boolean
+    motivo?: boolean
+    terminalId?: boolean
+    sessionId?: boolean
+    userId?: boolean
+    refundId?: boolean
+    espejado?: boolean
+    porRegistrar?: boolean
+    efectivoSinPin?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["posDevolucion"]>
+
+  export type PosDevolucionSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    clientSaleId?: boolean
+    llave?: boolean
+    tipo?: boolean
+    monto?: boolean
+    delCajon?: boolean
+    moneda?: boolean
+    forma?: boolean
+    referencia?: boolean
+    motivo?: boolean
+    terminalId?: boolean
+    sessionId?: boolean
+    userId?: boolean
+    refundId?: boolean
+    espejado?: boolean
+    porRegistrar?: boolean
+    efectivoSinPin?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["posDevolucion"]>
+
+  export type PosDevolucionSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    organizationId?: boolean
+    clientSaleId?: boolean
+    llave?: boolean
+    tipo?: boolean
+    monto?: boolean
+    delCajon?: boolean
+    moneda?: boolean
+    forma?: boolean
+    referencia?: boolean
+    motivo?: boolean
+    terminalId?: boolean
+    sessionId?: boolean
+    userId?: boolean
+    refundId?: boolean
+    espejado?: boolean
+    porRegistrar?: boolean
+    efectivoSinPin?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["posDevolucion"]>
+
+  export type PosDevolucionSelectScalar = {
+    id?: boolean
+    organizationId?: boolean
+    clientSaleId?: boolean
+    llave?: boolean
+    tipo?: boolean
+    monto?: boolean
+    delCajon?: boolean
+    moneda?: boolean
+    forma?: boolean
+    referencia?: boolean
+    motivo?: boolean
+    terminalId?: boolean
+    sessionId?: boolean
+    userId?: boolean
+    refundId?: boolean
+    espejado?: boolean
+    porRegistrar?: boolean
+    efectivoSinPin?: boolean
+    createdAt?: boolean
+  }
+
+  export type PosDevolucionOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "organizationId" | "clientSaleId" | "llave" | "tipo" | "monto" | "delCajon" | "moneda" | "forma" | "referencia" | "motivo" | "terminalId" | "sessionId" | "userId" | "refundId" | "espejado" | "porRegistrar" | "efectivoSinPin" | "createdAt", ExtArgs["result"]["posDevolucion"]>
+
+  export type $PosDevolucionPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "PosDevolucion"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      organizationId: string
+      clientSaleId: string
+      /**
+       * devolucionId del cliente: un reintento no la asienta dos veces
+       */
+      llave: string
+      /**
+       * CAJA o RESUELTA
+       */
+      tipo: string
+      /**
+       * Null solo si se dio por resuelta sin cifra
+       */
+      monto: Prisma.Decimal | null
+      /**
+       * Lo que salió en efectivo del cajón
+       */
+      delCajon: Prisma.Decimal
+      moneda: $Enums.Currency
+      forma: string
+      referencia: string | null
+      motivo: string | null
+      terminalId: string | null
+      /**
+       * El turno que la devolvió
+       */
+      sessionId: string | null
+      userId: string
+      /**
+       * El reembolso de la orden, cuando el cobro ya está asentado
+       */
+      refundId: string | null
+      /**
+       * Cuánto de `monto` ya es reembolso de la orden (el resto sigue pendiente de asentarse)
+       */
+      espejado: Prisma.Decimal
+      /**
+       * Anotada en la caja sin conexión y sin PIN: cuenta como dinero devuelto, falta que el gerente la registre
+       */
+      porRegistrar: boolean
+      /**
+       * Efectivo de una venta rechazada devuelto con un toque, sin PIN: el gerente ve cuántas hubo
+       */
+      efectivoSinPin: boolean
+      createdAt: Date
+    }, ExtArgs["result"]["posDevolucion"]>
+    composites: {}
+  }
+
+  type PosDevolucionGetPayload<S extends boolean | null | undefined | PosDevolucionDefaultArgs> = $Result.GetResult<Prisma.$PosDevolucionPayload, S>
+
+  type PosDevolucionCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<PosDevolucionFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: PosDevolucionCountAggregateInputType | true
+    }
+
+  export interface PosDevolucionDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['PosDevolucion'], meta: { name: 'PosDevolucion' } }
+    /**
+     * Find zero or one PosDevolucion that matches the filter.
+     * @param {PosDevolucionFindUniqueArgs} args - Arguments to find a PosDevolucion
+     * @example
+     * // Get one PosDevolucion
+     * const posDevolucion = await prisma.posDevolucion.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends PosDevolucionFindUniqueArgs>(args: SelectSubset<T, PosDevolucionFindUniqueArgs<ExtArgs>>): Prisma__PosDevolucionClient<$Result.GetResult<Prisma.$PosDevolucionPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one PosDevolucion that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {PosDevolucionFindUniqueOrThrowArgs} args - Arguments to find a PosDevolucion
+     * @example
+     * // Get one PosDevolucion
+     * const posDevolucion = await prisma.posDevolucion.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends PosDevolucionFindUniqueOrThrowArgs>(args: SelectSubset<T, PosDevolucionFindUniqueOrThrowArgs<ExtArgs>>): Prisma__PosDevolucionClient<$Result.GetResult<Prisma.$PosDevolucionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PosDevolucion that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosDevolucionFindFirstArgs} args - Arguments to find a PosDevolucion
+     * @example
+     * // Get one PosDevolucion
+     * const posDevolucion = await prisma.posDevolucion.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends PosDevolucionFindFirstArgs>(args?: SelectSubset<T, PosDevolucionFindFirstArgs<ExtArgs>>): Prisma__PosDevolucionClient<$Result.GetResult<Prisma.$PosDevolucionPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PosDevolucion that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosDevolucionFindFirstOrThrowArgs} args - Arguments to find a PosDevolucion
+     * @example
+     * // Get one PosDevolucion
+     * const posDevolucion = await prisma.posDevolucion.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends PosDevolucionFindFirstOrThrowArgs>(args?: SelectSubset<T, PosDevolucionFindFirstOrThrowArgs<ExtArgs>>): Prisma__PosDevolucionClient<$Result.GetResult<Prisma.$PosDevolucionPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more PosDevolucions that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosDevolucionFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all PosDevolucions
+     * const posDevolucions = await prisma.posDevolucion.findMany()
+     * 
+     * // Get first 10 PosDevolucions
+     * const posDevolucions = await prisma.posDevolucion.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const posDevolucionWithIdOnly = await prisma.posDevolucion.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends PosDevolucionFindManyArgs>(args?: SelectSubset<T, PosDevolucionFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosDevolucionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a PosDevolucion.
+     * @param {PosDevolucionCreateArgs} args - Arguments to create a PosDevolucion.
+     * @example
+     * // Create one PosDevolucion
+     * const PosDevolucion = await prisma.posDevolucion.create({
+     *   data: {
+     *     // ... data to create a PosDevolucion
+     *   }
+     * })
+     * 
+     */
+    create<T extends PosDevolucionCreateArgs>(args: SelectSubset<T, PosDevolucionCreateArgs<ExtArgs>>): Prisma__PosDevolucionClient<$Result.GetResult<Prisma.$PosDevolucionPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many PosDevolucions.
+     * @param {PosDevolucionCreateManyArgs} args - Arguments to create many PosDevolucions.
+     * @example
+     * // Create many PosDevolucions
+     * const posDevolucion = await prisma.posDevolucion.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends PosDevolucionCreateManyArgs>(args?: SelectSubset<T, PosDevolucionCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many PosDevolucions and returns the data saved in the database.
+     * @param {PosDevolucionCreateManyAndReturnArgs} args - Arguments to create many PosDevolucions.
+     * @example
+     * // Create many PosDevolucions
+     * const posDevolucion = await prisma.posDevolucion.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many PosDevolucions and only return the `id`
+     * const posDevolucionWithIdOnly = await prisma.posDevolucion.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends PosDevolucionCreateManyAndReturnArgs>(args?: SelectSubset<T, PosDevolucionCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosDevolucionPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a PosDevolucion.
+     * @param {PosDevolucionDeleteArgs} args - Arguments to delete one PosDevolucion.
+     * @example
+     * // Delete one PosDevolucion
+     * const PosDevolucion = await prisma.posDevolucion.delete({
+     *   where: {
+     *     // ... filter to delete one PosDevolucion
+     *   }
+     * })
+     * 
+     */
+    delete<T extends PosDevolucionDeleteArgs>(args: SelectSubset<T, PosDevolucionDeleteArgs<ExtArgs>>): Prisma__PosDevolucionClient<$Result.GetResult<Prisma.$PosDevolucionPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one PosDevolucion.
+     * @param {PosDevolucionUpdateArgs} args - Arguments to update one PosDevolucion.
+     * @example
+     * // Update one PosDevolucion
+     * const posDevolucion = await prisma.posDevolucion.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends PosDevolucionUpdateArgs>(args: SelectSubset<T, PosDevolucionUpdateArgs<ExtArgs>>): Prisma__PosDevolucionClient<$Result.GetResult<Prisma.$PosDevolucionPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more PosDevolucions.
+     * @param {PosDevolucionDeleteManyArgs} args - Arguments to filter PosDevolucions to delete.
+     * @example
+     * // Delete a few PosDevolucions
+     * const { count } = await prisma.posDevolucion.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends PosDevolucionDeleteManyArgs>(args?: SelectSubset<T, PosDevolucionDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PosDevolucions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosDevolucionUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many PosDevolucions
+     * const posDevolucion = await prisma.posDevolucion.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends PosDevolucionUpdateManyArgs>(args: SelectSubset<T, PosDevolucionUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PosDevolucions and returns the data updated in the database.
+     * @param {PosDevolucionUpdateManyAndReturnArgs} args - Arguments to update many PosDevolucions.
+     * @example
+     * // Update many PosDevolucions
+     * const posDevolucion = await prisma.posDevolucion.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more PosDevolucions and only return the `id`
+     * const posDevolucionWithIdOnly = await prisma.posDevolucion.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends PosDevolucionUpdateManyAndReturnArgs>(args: SelectSubset<T, PosDevolucionUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PosDevolucionPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one PosDevolucion.
+     * @param {PosDevolucionUpsertArgs} args - Arguments to update or create a PosDevolucion.
+     * @example
+     * // Update or create a PosDevolucion
+     * const posDevolucion = await prisma.posDevolucion.upsert({
+     *   create: {
+     *     // ... data to create a PosDevolucion
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the PosDevolucion we want to update
+     *   }
+     * })
+     */
+    upsert<T extends PosDevolucionUpsertArgs>(args: SelectSubset<T, PosDevolucionUpsertArgs<ExtArgs>>): Prisma__PosDevolucionClient<$Result.GetResult<Prisma.$PosDevolucionPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of PosDevolucions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosDevolucionCountArgs} args - Arguments to filter PosDevolucions to count.
+     * @example
+     * // Count the number of PosDevolucions
+     * const count = await prisma.posDevolucion.count({
+     *   where: {
+     *     // ... the filter for the PosDevolucions we want to count
+     *   }
+     * })
+    **/
+    count<T extends PosDevolucionCountArgs>(
+      args?: Subset<T, PosDevolucionCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], PosDevolucionCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a PosDevolucion.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosDevolucionAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends PosDevolucionAggregateArgs>(args: Subset<T, PosDevolucionAggregateArgs>): Prisma.PrismaPromise<GetPosDevolucionAggregateType<T>>
+
+    /**
+     * Group by PosDevolucion.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PosDevolucionGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends PosDevolucionGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: PosDevolucionGroupByArgs['orderBy'] }
+        : { orderBy?: PosDevolucionGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, PosDevolucionGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetPosDevolucionGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the PosDevolucion model
+   */
+  readonly fields: PosDevolucionFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for PosDevolucion.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__PosDevolucionClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the PosDevolucion model
+   */
+  interface PosDevolucionFieldRefs {
+    readonly id: FieldRef<"PosDevolucion", 'String'>
+    readonly organizationId: FieldRef<"PosDevolucion", 'String'>
+    readonly clientSaleId: FieldRef<"PosDevolucion", 'String'>
+    readonly llave: FieldRef<"PosDevolucion", 'String'>
+    readonly tipo: FieldRef<"PosDevolucion", 'String'>
+    readonly monto: FieldRef<"PosDevolucion", 'Decimal'>
+    readonly delCajon: FieldRef<"PosDevolucion", 'Decimal'>
+    readonly moneda: FieldRef<"PosDevolucion", 'Currency'>
+    readonly forma: FieldRef<"PosDevolucion", 'String'>
+    readonly referencia: FieldRef<"PosDevolucion", 'String'>
+    readonly motivo: FieldRef<"PosDevolucion", 'String'>
+    readonly terminalId: FieldRef<"PosDevolucion", 'String'>
+    readonly sessionId: FieldRef<"PosDevolucion", 'String'>
+    readonly userId: FieldRef<"PosDevolucion", 'String'>
+    readonly refundId: FieldRef<"PosDevolucion", 'String'>
+    readonly espejado: FieldRef<"PosDevolucion", 'Decimal'>
+    readonly porRegistrar: FieldRef<"PosDevolucion", 'Boolean'>
+    readonly efectivoSinPin: FieldRef<"PosDevolucion", 'Boolean'>
+    readonly createdAt: FieldRef<"PosDevolucion", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * PosDevolucion findUnique
+   */
+  export type PosDevolucionFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+    /**
+     * Filter, which PosDevolucion to fetch.
+     */
+    where: PosDevolucionWhereUniqueInput
+  }
+
+  /**
+   * PosDevolucion findUniqueOrThrow
+   */
+  export type PosDevolucionFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+    /**
+     * Filter, which PosDevolucion to fetch.
+     */
+    where: PosDevolucionWhereUniqueInput
+  }
+
+  /**
+   * PosDevolucion findFirst
+   */
+  export type PosDevolucionFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+    /**
+     * Filter, which PosDevolucion to fetch.
+     */
+    where?: PosDevolucionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosDevolucions to fetch.
+     */
+    orderBy?: PosDevolucionOrderByWithRelationInput | PosDevolucionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PosDevolucions.
+     */
+    cursor?: PosDevolucionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosDevolucions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosDevolucions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PosDevolucions.
+     */
+    distinct?: PosDevolucionScalarFieldEnum | PosDevolucionScalarFieldEnum[]
+  }
+
+  /**
+   * PosDevolucion findFirstOrThrow
+   */
+  export type PosDevolucionFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+    /**
+     * Filter, which PosDevolucion to fetch.
+     */
+    where?: PosDevolucionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosDevolucions to fetch.
+     */
+    orderBy?: PosDevolucionOrderByWithRelationInput | PosDevolucionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PosDevolucions.
+     */
+    cursor?: PosDevolucionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosDevolucions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosDevolucions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PosDevolucions.
+     */
+    distinct?: PosDevolucionScalarFieldEnum | PosDevolucionScalarFieldEnum[]
+  }
+
+  /**
+   * PosDevolucion findMany
+   */
+  export type PosDevolucionFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+    /**
+     * Filter, which PosDevolucions to fetch.
+     */
+    where?: PosDevolucionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PosDevolucions to fetch.
+     */
+    orderBy?: PosDevolucionOrderByWithRelationInput | PosDevolucionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing PosDevolucions.
+     */
+    cursor?: PosDevolucionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PosDevolucions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PosDevolucions.
+     */
+    skip?: number
+    distinct?: PosDevolucionScalarFieldEnum | PosDevolucionScalarFieldEnum[]
+  }
+
+  /**
+   * PosDevolucion create
+   */
+  export type PosDevolucionCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+    /**
+     * The data needed to create a PosDevolucion.
+     */
+    data: XOR<PosDevolucionCreateInput, PosDevolucionUncheckedCreateInput>
+  }
+
+  /**
+   * PosDevolucion createMany
+   */
+  export type PosDevolucionCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many PosDevolucions.
+     */
+    data: PosDevolucionCreateManyInput | PosDevolucionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PosDevolucion createManyAndReturn
+   */
+  export type PosDevolucionCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+    /**
+     * The data used to create many PosDevolucions.
+     */
+    data: PosDevolucionCreateManyInput | PosDevolucionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PosDevolucion update
+   */
+  export type PosDevolucionUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+    /**
+     * The data needed to update a PosDevolucion.
+     */
+    data: XOR<PosDevolucionUpdateInput, PosDevolucionUncheckedUpdateInput>
+    /**
+     * Choose, which PosDevolucion to update.
+     */
+    where: PosDevolucionWhereUniqueInput
+  }
+
+  /**
+   * PosDevolucion updateMany
+   */
+  export type PosDevolucionUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update PosDevolucions.
+     */
+    data: XOR<PosDevolucionUpdateManyMutationInput, PosDevolucionUncheckedUpdateManyInput>
+    /**
+     * Filter which PosDevolucions to update
+     */
+    where?: PosDevolucionWhereInput
+    /**
+     * Limit how many PosDevolucions to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosDevolucion updateManyAndReturn
+   */
+  export type PosDevolucionUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+    /**
+     * The data used to update PosDevolucions.
+     */
+    data: XOR<PosDevolucionUpdateManyMutationInput, PosDevolucionUncheckedUpdateManyInput>
+    /**
+     * Filter which PosDevolucions to update
+     */
+    where?: PosDevolucionWhereInput
+    /**
+     * Limit how many PosDevolucions to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosDevolucion upsert
+   */
+  export type PosDevolucionUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+    /**
+     * The filter to search for the PosDevolucion to update in case it exists.
+     */
+    where: PosDevolucionWhereUniqueInput
+    /**
+     * In case the PosDevolucion found by the `where` argument doesn't exist, create a new PosDevolucion with this data.
+     */
+    create: XOR<PosDevolucionCreateInput, PosDevolucionUncheckedCreateInput>
+    /**
+     * In case the PosDevolucion was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<PosDevolucionUpdateInput, PosDevolucionUncheckedUpdateInput>
+  }
+
+  /**
+   * PosDevolucion delete
+   */
+  export type PosDevolucionDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+    /**
+     * Filter which PosDevolucion to delete.
+     */
+    where: PosDevolucionWhereUniqueInput
+  }
+
+  /**
+   * PosDevolucion deleteMany
+   */
+  export type PosDevolucionDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PosDevolucions to delete
+     */
+    where?: PosDevolucionWhereInput
+    /**
+     * Limit how many PosDevolucions to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * PosDevolucion without action
+   */
+  export type PosDevolucionDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PosDevolucion
+     */
+    select?: PosDevolucionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PosDevolucion
+     */
+    omit?: PosDevolucionOmit<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -116047,6 +118905,7 @@ export namespace Prisma {
     quotedFees: 'quotedFees',
     quotedTaxes: 'quotedTaxes',
     quotedTotal: 'quotedTotal',
+    quote: 'quote',
     orderId: 'orderId',
     createdAt: 'createdAt'
   };
@@ -116195,6 +119054,7 @@ export namespace Prisma {
     image: 'image',
     bannerImage: 'bannerImage',
     artwork: 'artwork',
+    esMuestra: 'esMuestra',
     category: 'category',
     genre: 'genre',
     rating: 'rating',
@@ -116230,6 +119090,8 @@ export namespace Prisma {
     enableDynamic: 'enableDynamic',
     surgeThreshold: 'surgeThreshold',
     surgePriceMultiplier: 'surgePriceMultiplier',
+    transferPercentOff: 'transferPercentOff',
+    cashPercentOff: 'cashPercentOff',
     metadata: 'metadata',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt'
@@ -116302,6 +119164,8 @@ export namespace Prisma {
     zone: 'zone',
     description: 'description',
     basePrice: 'basePrice',
+    transferPrice: 'transferPrice',
+    cashPrice: 'cashPrice',
     fees: 'fees',
     currency: 'currency',
     totalQuantity: 'totalQuantity',
@@ -117457,6 +120321,61 @@ export namespace Prisma {
   export type PastPromoterScalarFieldEnum = (typeof PastPromoterScalarFieldEnum)[keyof typeof PastPromoterScalarFieldEnum]
 
 
+  export const PosVentaScalarFieldEnum: {
+    id: 'id',
+    organizationId: 'organizationId',
+    clientSaleId: 'clientSaleId',
+    terminalId: 'terminalId',
+    sessionId: 'sessionId',
+    cashierId: 'cashierId',
+    monto: 'monto',
+    efectivo: 'efectivo',
+    sinCobro: 'sinCobro',
+    moneda: 'moneda',
+    forma: 'forma',
+    referencia: 'referencia',
+    sinReferenciaMotivo: 'sinReferenciaMotivo',
+    motivo: 'motivo',
+    holdIds: 'holdIds',
+    limiteRegistro: 'limiteRegistro',
+    orderId: 'orderId',
+    cerradaEn: 'cerradaEn',
+    cerradaPor: 'cerradaPor',
+    cerradaUsuario: 'cerradaUsuario',
+    registraDevoluciones: 'registraDevoluciones',
+    rechazadaEnEfectivo: 'rechazadaEnEfectivo',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type PosVentaScalarFieldEnum = (typeof PosVentaScalarFieldEnum)[keyof typeof PosVentaScalarFieldEnum]
+
+
+  export const PosDevolucionScalarFieldEnum: {
+    id: 'id',
+    organizationId: 'organizationId',
+    clientSaleId: 'clientSaleId',
+    llave: 'llave',
+    tipo: 'tipo',
+    monto: 'monto',
+    delCajon: 'delCajon',
+    moneda: 'moneda',
+    forma: 'forma',
+    referencia: 'referencia',
+    motivo: 'motivo',
+    terminalId: 'terminalId',
+    sessionId: 'sessionId',
+    userId: 'userId',
+    refundId: 'refundId',
+    espejado: 'espejado',
+    porRegistrar: 'porRegistrar',
+    efectivoSinPin: 'efectivoSinPin',
+    createdAt: 'createdAt'
+  };
+
+  export type PosDevolucionScalarFieldEnum = (typeof PosDevolucionScalarFieldEnum)[keyof typeof PosDevolucionScalarFieldEnum]
+
+
   export const SortOrder: {
     asc: 'asc',
     desc: 'desc'
@@ -118354,6 +121273,20 @@ export namespace Prisma {
    * Reference to a field of type 'ClientAccountType[]'
    */
   export type ListEnumClientAccountTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ClientAccountType[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'PosVentaCierre'
+   */
+  export type EnumPosVentaCierreFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PosVentaCierre'>
+    
+
+
+  /**
+   * Reference to a field of type 'PosVentaCierre[]'
+   */
+  export type ListEnumPosVentaCierreFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PosVentaCierre[]'>
     
   /**
    * Deep Input Types
@@ -119335,6 +122268,7 @@ export namespace Prisma {
     quotedFees?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
+    quote?: JsonNullableFilter<"SeatHold">
     orderId?: StringNullableFilter<"SeatHold"> | string | null
     createdAt?: DateTimeFilter<"SeatHold"> | Date | string
     event?: XOR<EventScalarRelationFilter, EventWhereInput>
@@ -119358,6 +122292,7 @@ export namespace Prisma {
     quotedFees?: SortOrderInput | SortOrder
     quotedTaxes?: SortOrderInput | SortOrder
     quotedTotal?: SortOrderInput | SortOrder
+    quote?: SortOrderInput | SortOrder
     orderId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     event?: EventOrderByWithRelationInput
@@ -119384,6 +122319,7 @@ export namespace Prisma {
     quotedFees?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
+    quote?: JsonNullableFilter<"SeatHold">
     orderId?: StringNullableFilter<"SeatHold"> | string | null
     createdAt?: DateTimeFilter<"SeatHold"> | Date | string
     event?: XOR<EventScalarRelationFilter, EventWhereInput>
@@ -119407,6 +122343,7 @@ export namespace Prisma {
     quotedFees?: SortOrderInput | SortOrder
     quotedTaxes?: SortOrderInput | SortOrder
     quotedTotal?: SortOrderInput | SortOrder
+    quote?: SortOrderInput | SortOrder
     orderId?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     _count?: SeatHoldCountOrderByAggregateInput
@@ -119436,6 +122373,7 @@ export namespace Prisma {
     quotedFees?: DecimalNullableWithAggregatesFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: DecimalNullableWithAggregatesFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: DecimalNullableWithAggregatesFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
+    quote?: JsonNullableWithAggregatesFilter<"SeatHold">
     orderId?: StringNullableWithAggregatesFilter<"SeatHold"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"SeatHold"> | Date | string
   }
@@ -120114,6 +123052,7 @@ export namespace Prisma {
     image?: StringNullableFilter<"Event"> | string | null
     bannerImage?: StringNullableFilter<"Event"> | string | null
     artwork?: JsonNullableFilter<"Event">
+    esMuestra?: BoolFilter<"Event"> | boolean
     category?: EnumEventCategoryFilter<"Event"> | $Enums.EventCategory
     genre?: StringNullableFilter<"Event"> | string | null
     rating?: StringNullableFilter<"Event"> | string | null
@@ -120149,6 +123088,8 @@ export namespace Prisma {
     enableDynamic?: BoolFilter<"Event"> | boolean
     surgeThreshold?: FloatFilter<"Event"> | number
     surgePriceMultiplier?: FloatFilter<"Event"> | number
+    transferPercentOff?: DecimalNullableFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: DecimalNullableFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
     metadata?: JsonNullableFilter<"Event">
     createdAt?: DateTimeFilter<"Event"> | Date | string
     updatedAt?: DateTimeFilter<"Event"> | Date | string
@@ -120187,6 +123128,7 @@ export namespace Prisma {
     image?: SortOrderInput | SortOrder
     bannerImage?: SortOrderInput | SortOrder
     artwork?: SortOrderInput | SortOrder
+    esMuestra?: SortOrder
     category?: SortOrder
     genre?: SortOrderInput | SortOrder
     rating?: SortOrderInput | SortOrder
@@ -120222,6 +123164,8 @@ export namespace Prisma {
     enableDynamic?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
+    transferPercentOff?: SortOrderInput | SortOrder
+    cashPercentOff?: SortOrderInput | SortOrder
     metadata?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -120263,6 +123207,7 @@ export namespace Prisma {
     image?: StringNullableFilter<"Event"> | string | null
     bannerImage?: StringNullableFilter<"Event"> | string | null
     artwork?: JsonNullableFilter<"Event">
+    esMuestra?: BoolFilter<"Event"> | boolean
     category?: EnumEventCategoryFilter<"Event"> | $Enums.EventCategory
     genre?: StringNullableFilter<"Event"> | string | null
     rating?: StringNullableFilter<"Event"> | string | null
@@ -120298,6 +123243,8 @@ export namespace Prisma {
     enableDynamic?: BoolFilter<"Event"> | boolean
     surgeThreshold?: FloatFilter<"Event"> | number
     surgePriceMultiplier?: FloatFilter<"Event"> | number
+    transferPercentOff?: DecimalNullableFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: DecimalNullableFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
     metadata?: JsonNullableFilter<"Event">
     createdAt?: DateTimeFilter<"Event"> | Date | string
     updatedAt?: DateTimeFilter<"Event"> | Date | string
@@ -120336,6 +123283,7 @@ export namespace Prisma {
     image?: SortOrderInput | SortOrder
     bannerImage?: SortOrderInput | SortOrder
     artwork?: SortOrderInput | SortOrder
+    esMuestra?: SortOrder
     category?: SortOrder
     genre?: SortOrderInput | SortOrder
     rating?: SortOrderInput | SortOrder
@@ -120371,6 +123319,8 @@ export namespace Prisma {
     enableDynamic?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
+    transferPercentOff?: SortOrderInput | SortOrder
+    cashPercentOff?: SortOrderInput | SortOrder
     metadata?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -120395,6 +123345,7 @@ export namespace Prisma {
     image?: StringNullableWithAggregatesFilter<"Event"> | string | null
     bannerImage?: StringNullableWithAggregatesFilter<"Event"> | string | null
     artwork?: JsonNullableWithAggregatesFilter<"Event">
+    esMuestra?: BoolWithAggregatesFilter<"Event"> | boolean
     category?: EnumEventCategoryWithAggregatesFilter<"Event"> | $Enums.EventCategory
     genre?: StringNullableWithAggregatesFilter<"Event"> | string | null
     rating?: StringNullableWithAggregatesFilter<"Event"> | string | null
@@ -120430,6 +123381,8 @@ export namespace Prisma {
     enableDynamic?: BoolWithAggregatesFilter<"Event"> | boolean
     surgeThreshold?: FloatWithAggregatesFilter<"Event"> | number
     surgePriceMultiplier?: FloatWithAggregatesFilter<"Event"> | number
+    transferPercentOff?: DecimalNullableWithAggregatesFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: DecimalNullableWithAggregatesFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
     metadata?: JsonNullableWithAggregatesFilter<"Event">
     createdAt?: DateTimeWithAggregatesFilter<"Event"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Event"> | Date | string
@@ -120739,6 +123692,8 @@ export namespace Prisma {
     zone?: StringFilter<"Offer"> | string
     description?: StringNullableFilter<"Offer"> | string | null
     basePrice?: DecimalFilter<"Offer"> | Decimal | DecimalJsLike | number | string
+    transferPrice?: DecimalNullableFilter<"Offer"> | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: DecimalNullableFilter<"Offer"> | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFilter<"Offer"> | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFilter<"Offer"> | $Enums.Currency
     totalQuantity?: IntFilter<"Offer"> | number
@@ -120768,6 +123723,8 @@ export namespace Prisma {
     zone?: SortOrder
     description?: SortOrderInput | SortOrder
     basePrice?: SortOrder
+    transferPrice?: SortOrderInput | SortOrder
+    cashPrice?: SortOrderInput | SortOrder
     fees?: SortOrder
     currency?: SortOrder
     totalQuantity?: SortOrder
@@ -120801,6 +123758,8 @@ export namespace Prisma {
     zone?: StringFilter<"Offer"> | string
     description?: StringNullableFilter<"Offer"> | string | null
     basePrice?: DecimalFilter<"Offer"> | Decimal | DecimalJsLike | number | string
+    transferPrice?: DecimalNullableFilter<"Offer"> | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: DecimalNullableFilter<"Offer"> | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFilter<"Offer"> | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFilter<"Offer"> | $Enums.Currency
     totalQuantity?: IntFilter<"Offer"> | number
@@ -120830,6 +123789,8 @@ export namespace Prisma {
     zone?: SortOrder
     description?: SortOrderInput | SortOrder
     basePrice?: SortOrder
+    transferPrice?: SortOrderInput | SortOrder
+    cashPrice?: SortOrderInput | SortOrder
     fees?: SortOrder
     currency?: SortOrder
     totalQuantity?: SortOrder
@@ -120862,6 +123823,8 @@ export namespace Prisma {
     zone?: StringWithAggregatesFilter<"Offer"> | string
     description?: StringNullableWithAggregatesFilter<"Offer"> | string | null
     basePrice?: DecimalWithAggregatesFilter<"Offer"> | Decimal | DecimalJsLike | number | string
+    transferPrice?: DecimalNullableWithAggregatesFilter<"Offer"> | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: DecimalNullableWithAggregatesFilter<"Offer"> | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalWithAggregatesFilter<"Offer"> | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyWithAggregatesFilter<"Offer"> | $Enums.Currency
     totalQuantity?: IntWithAggregatesFilter<"Offer"> | number
@@ -126847,6 +129810,281 @@ export namespace Prisma {
     createdAt?: DateTimeWithAggregatesFilter<"PastPromoter"> | Date | string
   }
 
+  export type PosVentaWhereInput = {
+    AND?: PosVentaWhereInput | PosVentaWhereInput[]
+    OR?: PosVentaWhereInput[]
+    NOT?: PosVentaWhereInput | PosVentaWhereInput[]
+    id?: StringFilter<"PosVenta"> | string
+    organizationId?: StringFilter<"PosVenta"> | string
+    clientSaleId?: StringFilter<"PosVenta"> | string
+    terminalId?: StringNullableFilter<"PosVenta"> | string | null
+    sessionId?: StringNullableFilter<"PosVenta"> | string | null
+    cashierId?: StringNullableFilter<"PosVenta"> | string | null
+    monto?: DecimalNullableFilter<"PosVenta"> | Decimal | DecimalJsLike | number | string | null
+    efectivo?: DecimalFilter<"PosVenta"> | Decimal | DecimalJsLike | number | string
+    sinCobro?: BoolFilter<"PosVenta"> | boolean
+    moneda?: EnumCurrencyFilter<"PosVenta"> | $Enums.Currency
+    forma?: StringFilter<"PosVenta"> | string
+    referencia?: StringNullableFilter<"PosVenta"> | string | null
+    sinReferenciaMotivo?: StringNullableFilter<"PosVenta"> | string | null
+    motivo?: StringNullableFilter<"PosVenta"> | string | null
+    holdIds?: StringNullableListFilter<"PosVenta">
+    limiteRegistro?: DateTimeNullableFilter<"PosVenta"> | Date | string | null
+    orderId?: StringNullableFilter<"PosVenta"> | string | null
+    cerradaEn?: DateTimeNullableFilter<"PosVenta"> | Date | string | null
+    cerradaPor?: EnumPosVentaCierreNullableFilter<"PosVenta"> | $Enums.PosVentaCierre | null
+    cerradaUsuario?: StringNullableFilter<"PosVenta"> | string | null
+    registraDevoluciones?: BoolFilter<"PosVenta"> | boolean
+    rechazadaEnEfectivo?: DecimalNullableFilter<"PosVenta"> | Decimal | DecimalJsLike | number | string | null
+    createdAt?: DateTimeFilter<"PosVenta"> | Date | string
+    updatedAt?: DateTimeFilter<"PosVenta"> | Date | string
+  }
+
+  export type PosVentaOrderByWithRelationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    clientSaleId?: SortOrder
+    terminalId?: SortOrderInput | SortOrder
+    sessionId?: SortOrderInput | SortOrder
+    cashierId?: SortOrderInput | SortOrder
+    monto?: SortOrderInput | SortOrder
+    efectivo?: SortOrder
+    sinCobro?: SortOrder
+    moneda?: SortOrder
+    forma?: SortOrder
+    referencia?: SortOrderInput | SortOrder
+    sinReferenciaMotivo?: SortOrderInput | SortOrder
+    motivo?: SortOrderInput | SortOrder
+    holdIds?: SortOrder
+    limiteRegistro?: SortOrderInput | SortOrder
+    orderId?: SortOrderInput | SortOrder
+    cerradaEn?: SortOrderInput | SortOrder
+    cerradaPor?: SortOrderInput | SortOrder
+    cerradaUsuario?: SortOrderInput | SortOrder
+    registraDevoluciones?: SortOrder
+    rechazadaEnEfectivo?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PosVentaWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    organizationId_clientSaleId?: PosVentaOrganizationIdClientSaleIdCompoundUniqueInput
+    AND?: PosVentaWhereInput | PosVentaWhereInput[]
+    OR?: PosVentaWhereInput[]
+    NOT?: PosVentaWhereInput | PosVentaWhereInput[]
+    organizationId?: StringFilter<"PosVenta"> | string
+    clientSaleId?: StringFilter<"PosVenta"> | string
+    terminalId?: StringNullableFilter<"PosVenta"> | string | null
+    sessionId?: StringNullableFilter<"PosVenta"> | string | null
+    cashierId?: StringNullableFilter<"PosVenta"> | string | null
+    monto?: DecimalNullableFilter<"PosVenta"> | Decimal | DecimalJsLike | number | string | null
+    efectivo?: DecimalFilter<"PosVenta"> | Decimal | DecimalJsLike | number | string
+    sinCobro?: BoolFilter<"PosVenta"> | boolean
+    moneda?: EnumCurrencyFilter<"PosVenta"> | $Enums.Currency
+    forma?: StringFilter<"PosVenta"> | string
+    referencia?: StringNullableFilter<"PosVenta"> | string | null
+    sinReferenciaMotivo?: StringNullableFilter<"PosVenta"> | string | null
+    motivo?: StringNullableFilter<"PosVenta"> | string | null
+    holdIds?: StringNullableListFilter<"PosVenta">
+    limiteRegistro?: DateTimeNullableFilter<"PosVenta"> | Date | string | null
+    orderId?: StringNullableFilter<"PosVenta"> | string | null
+    cerradaEn?: DateTimeNullableFilter<"PosVenta"> | Date | string | null
+    cerradaPor?: EnumPosVentaCierreNullableFilter<"PosVenta"> | $Enums.PosVentaCierre | null
+    cerradaUsuario?: StringNullableFilter<"PosVenta"> | string | null
+    registraDevoluciones?: BoolFilter<"PosVenta"> | boolean
+    rechazadaEnEfectivo?: DecimalNullableFilter<"PosVenta"> | Decimal | DecimalJsLike | number | string | null
+    createdAt?: DateTimeFilter<"PosVenta"> | Date | string
+    updatedAt?: DateTimeFilter<"PosVenta"> | Date | string
+  }, "id" | "organizationId_clientSaleId">
+
+  export type PosVentaOrderByWithAggregationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    clientSaleId?: SortOrder
+    terminalId?: SortOrderInput | SortOrder
+    sessionId?: SortOrderInput | SortOrder
+    cashierId?: SortOrderInput | SortOrder
+    monto?: SortOrderInput | SortOrder
+    efectivo?: SortOrder
+    sinCobro?: SortOrder
+    moneda?: SortOrder
+    forma?: SortOrder
+    referencia?: SortOrderInput | SortOrder
+    sinReferenciaMotivo?: SortOrderInput | SortOrder
+    motivo?: SortOrderInput | SortOrder
+    holdIds?: SortOrder
+    limiteRegistro?: SortOrderInput | SortOrder
+    orderId?: SortOrderInput | SortOrder
+    cerradaEn?: SortOrderInput | SortOrder
+    cerradaPor?: SortOrderInput | SortOrder
+    cerradaUsuario?: SortOrderInput | SortOrder
+    registraDevoluciones?: SortOrder
+    rechazadaEnEfectivo?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: PosVentaCountOrderByAggregateInput
+    _avg?: PosVentaAvgOrderByAggregateInput
+    _max?: PosVentaMaxOrderByAggregateInput
+    _min?: PosVentaMinOrderByAggregateInput
+    _sum?: PosVentaSumOrderByAggregateInput
+  }
+
+  export type PosVentaScalarWhereWithAggregatesInput = {
+    AND?: PosVentaScalarWhereWithAggregatesInput | PosVentaScalarWhereWithAggregatesInput[]
+    OR?: PosVentaScalarWhereWithAggregatesInput[]
+    NOT?: PosVentaScalarWhereWithAggregatesInput | PosVentaScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"PosVenta"> | string
+    organizationId?: StringWithAggregatesFilter<"PosVenta"> | string
+    clientSaleId?: StringWithAggregatesFilter<"PosVenta"> | string
+    terminalId?: StringNullableWithAggregatesFilter<"PosVenta"> | string | null
+    sessionId?: StringNullableWithAggregatesFilter<"PosVenta"> | string | null
+    cashierId?: StringNullableWithAggregatesFilter<"PosVenta"> | string | null
+    monto?: DecimalNullableWithAggregatesFilter<"PosVenta"> | Decimal | DecimalJsLike | number | string | null
+    efectivo?: DecimalWithAggregatesFilter<"PosVenta"> | Decimal | DecimalJsLike | number | string
+    sinCobro?: BoolWithAggregatesFilter<"PosVenta"> | boolean
+    moneda?: EnumCurrencyWithAggregatesFilter<"PosVenta"> | $Enums.Currency
+    forma?: StringWithAggregatesFilter<"PosVenta"> | string
+    referencia?: StringNullableWithAggregatesFilter<"PosVenta"> | string | null
+    sinReferenciaMotivo?: StringNullableWithAggregatesFilter<"PosVenta"> | string | null
+    motivo?: StringNullableWithAggregatesFilter<"PosVenta"> | string | null
+    holdIds?: StringNullableListFilter<"PosVenta">
+    limiteRegistro?: DateTimeNullableWithAggregatesFilter<"PosVenta"> | Date | string | null
+    orderId?: StringNullableWithAggregatesFilter<"PosVenta"> | string | null
+    cerradaEn?: DateTimeNullableWithAggregatesFilter<"PosVenta"> | Date | string | null
+    cerradaPor?: EnumPosVentaCierreNullableWithAggregatesFilter<"PosVenta"> | $Enums.PosVentaCierre | null
+    cerradaUsuario?: StringNullableWithAggregatesFilter<"PosVenta"> | string | null
+    registraDevoluciones?: BoolWithAggregatesFilter<"PosVenta"> | boolean
+    rechazadaEnEfectivo?: DecimalNullableWithAggregatesFilter<"PosVenta"> | Decimal | DecimalJsLike | number | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"PosVenta"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"PosVenta"> | Date | string
+  }
+
+  export type PosDevolucionWhereInput = {
+    AND?: PosDevolucionWhereInput | PosDevolucionWhereInput[]
+    OR?: PosDevolucionWhereInput[]
+    NOT?: PosDevolucionWhereInput | PosDevolucionWhereInput[]
+    id?: StringFilter<"PosDevolucion"> | string
+    organizationId?: StringFilter<"PosDevolucion"> | string
+    clientSaleId?: StringFilter<"PosDevolucion"> | string
+    llave?: StringFilter<"PosDevolucion"> | string
+    tipo?: StringFilter<"PosDevolucion"> | string
+    monto?: DecimalNullableFilter<"PosDevolucion"> | Decimal | DecimalJsLike | number | string | null
+    delCajon?: DecimalFilter<"PosDevolucion"> | Decimal | DecimalJsLike | number | string
+    moneda?: EnumCurrencyFilter<"PosDevolucion"> | $Enums.Currency
+    forma?: StringFilter<"PosDevolucion"> | string
+    referencia?: StringNullableFilter<"PosDevolucion"> | string | null
+    motivo?: StringNullableFilter<"PosDevolucion"> | string | null
+    terminalId?: StringNullableFilter<"PosDevolucion"> | string | null
+    sessionId?: StringNullableFilter<"PosDevolucion"> | string | null
+    userId?: StringFilter<"PosDevolucion"> | string
+    refundId?: StringNullableFilter<"PosDevolucion"> | string | null
+    espejado?: DecimalFilter<"PosDevolucion"> | Decimal | DecimalJsLike | number | string
+    porRegistrar?: BoolFilter<"PosDevolucion"> | boolean
+    efectivoSinPin?: BoolFilter<"PosDevolucion"> | boolean
+    createdAt?: DateTimeFilter<"PosDevolucion"> | Date | string
+  }
+
+  export type PosDevolucionOrderByWithRelationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    clientSaleId?: SortOrder
+    llave?: SortOrder
+    tipo?: SortOrder
+    monto?: SortOrderInput | SortOrder
+    delCajon?: SortOrder
+    moneda?: SortOrder
+    forma?: SortOrder
+    referencia?: SortOrderInput | SortOrder
+    motivo?: SortOrderInput | SortOrder
+    terminalId?: SortOrderInput | SortOrder
+    sessionId?: SortOrderInput | SortOrder
+    userId?: SortOrder
+    refundId?: SortOrderInput | SortOrder
+    espejado?: SortOrder
+    porRegistrar?: SortOrder
+    efectivoSinPin?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PosDevolucionWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    organizationId_clientSaleId_llave?: PosDevolucionOrganizationIdClientSaleIdLlaveCompoundUniqueInput
+    AND?: PosDevolucionWhereInput | PosDevolucionWhereInput[]
+    OR?: PosDevolucionWhereInput[]
+    NOT?: PosDevolucionWhereInput | PosDevolucionWhereInput[]
+    organizationId?: StringFilter<"PosDevolucion"> | string
+    clientSaleId?: StringFilter<"PosDevolucion"> | string
+    llave?: StringFilter<"PosDevolucion"> | string
+    tipo?: StringFilter<"PosDevolucion"> | string
+    monto?: DecimalNullableFilter<"PosDevolucion"> | Decimal | DecimalJsLike | number | string | null
+    delCajon?: DecimalFilter<"PosDevolucion"> | Decimal | DecimalJsLike | number | string
+    moneda?: EnumCurrencyFilter<"PosDevolucion"> | $Enums.Currency
+    forma?: StringFilter<"PosDevolucion"> | string
+    referencia?: StringNullableFilter<"PosDevolucion"> | string | null
+    motivo?: StringNullableFilter<"PosDevolucion"> | string | null
+    terminalId?: StringNullableFilter<"PosDevolucion"> | string | null
+    sessionId?: StringNullableFilter<"PosDevolucion"> | string | null
+    userId?: StringFilter<"PosDevolucion"> | string
+    refundId?: StringNullableFilter<"PosDevolucion"> | string | null
+    espejado?: DecimalFilter<"PosDevolucion"> | Decimal | DecimalJsLike | number | string
+    porRegistrar?: BoolFilter<"PosDevolucion"> | boolean
+    efectivoSinPin?: BoolFilter<"PosDevolucion"> | boolean
+    createdAt?: DateTimeFilter<"PosDevolucion"> | Date | string
+  }, "id" | "organizationId_clientSaleId_llave">
+
+  export type PosDevolucionOrderByWithAggregationInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    clientSaleId?: SortOrder
+    llave?: SortOrder
+    tipo?: SortOrder
+    monto?: SortOrderInput | SortOrder
+    delCajon?: SortOrder
+    moneda?: SortOrder
+    forma?: SortOrder
+    referencia?: SortOrderInput | SortOrder
+    motivo?: SortOrderInput | SortOrder
+    terminalId?: SortOrderInput | SortOrder
+    sessionId?: SortOrderInput | SortOrder
+    userId?: SortOrder
+    refundId?: SortOrderInput | SortOrder
+    espejado?: SortOrder
+    porRegistrar?: SortOrder
+    efectivoSinPin?: SortOrder
+    createdAt?: SortOrder
+    _count?: PosDevolucionCountOrderByAggregateInput
+    _avg?: PosDevolucionAvgOrderByAggregateInput
+    _max?: PosDevolucionMaxOrderByAggregateInput
+    _min?: PosDevolucionMinOrderByAggregateInput
+    _sum?: PosDevolucionSumOrderByAggregateInput
+  }
+
+  export type PosDevolucionScalarWhereWithAggregatesInput = {
+    AND?: PosDevolucionScalarWhereWithAggregatesInput | PosDevolucionScalarWhereWithAggregatesInput[]
+    OR?: PosDevolucionScalarWhereWithAggregatesInput[]
+    NOT?: PosDevolucionScalarWhereWithAggregatesInput | PosDevolucionScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"PosDevolucion"> | string
+    organizationId?: StringWithAggregatesFilter<"PosDevolucion"> | string
+    clientSaleId?: StringWithAggregatesFilter<"PosDevolucion"> | string
+    llave?: StringWithAggregatesFilter<"PosDevolucion"> | string
+    tipo?: StringWithAggregatesFilter<"PosDevolucion"> | string
+    monto?: DecimalNullableWithAggregatesFilter<"PosDevolucion"> | Decimal | DecimalJsLike | number | string | null
+    delCajon?: DecimalWithAggregatesFilter<"PosDevolucion"> | Decimal | DecimalJsLike | number | string
+    moneda?: EnumCurrencyWithAggregatesFilter<"PosDevolucion"> | $Enums.Currency
+    forma?: StringWithAggregatesFilter<"PosDevolucion"> | string
+    referencia?: StringNullableWithAggregatesFilter<"PosDevolucion"> | string | null
+    motivo?: StringNullableWithAggregatesFilter<"PosDevolucion"> | string | null
+    terminalId?: StringNullableWithAggregatesFilter<"PosDevolucion"> | string | null
+    sessionId?: StringNullableWithAggregatesFilter<"PosDevolucion"> | string | null
+    userId?: StringWithAggregatesFilter<"PosDevolucion"> | string
+    refundId?: StringNullableWithAggregatesFilter<"PosDevolucion"> | string | null
+    espejado?: DecimalWithAggregatesFilter<"PosDevolucion"> | Decimal | DecimalJsLike | number | string
+    porRegistrar?: BoolWithAggregatesFilter<"PosDevolucion"> | boolean
+    efectivoSinPin?: BoolWithAggregatesFilter<"PosDevolucion"> | boolean
+    createdAt?: DateTimeWithAggregatesFilter<"PosDevolucion"> | Date | string
+  }
+
   export type OrganizationCreateInput = {
     id?: string
     name: string
@@ -127987,6 +131225,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: string | null
     createdAt?: Date | string
     event: EventCreateNestedOneWithoutHoldsInput
@@ -128010,6 +131249,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: string | null
     createdAt?: Date | string
   }
@@ -128029,6 +131269,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     event?: EventUpdateOneRequiredWithoutHoldsNestedInput
@@ -128052,6 +131293,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -128073,6 +131315,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: string | null
     createdAt?: Date | string
   }
@@ -128092,6 +131335,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -128113,6 +131357,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -128864,6 +132109,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -128898,6 +132144,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -128936,6 +132184,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -128971,6 +132220,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -129004,6 +132255,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -129038,6 +132290,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -129076,6 +132330,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -129111,6 +132366,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -129146,6 +132403,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -129181,6 +132439,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -129195,6 +132455,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -129229,6 +132490,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -129245,6 +132508,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -129280,6 +132544,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -129627,6 +132893,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -129656,6 +132924,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -129683,6 +132953,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -129712,6 +132984,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -129740,6 +133014,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -129763,6 +133039,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -129787,6 +133065,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -136526,6 +139806,349 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type PosVentaCreateInput = {
+    id?: string
+    organizationId: string
+    clientSaleId: string
+    terminalId?: string | null
+    sessionId?: string | null
+    cashierId?: string | null
+    monto?: Decimal | DecimalJsLike | number | string | null
+    efectivo?: Decimal | DecimalJsLike | number | string
+    sinCobro?: boolean
+    moneda?: $Enums.Currency
+    forma: string
+    referencia?: string | null
+    sinReferenciaMotivo?: string | null
+    motivo?: string | null
+    holdIds?: PosVentaCreateholdIdsInput | string[]
+    limiteRegistro?: Date | string | null
+    orderId?: string | null
+    cerradaEn?: Date | string | null
+    cerradaPor?: $Enums.PosVentaCierre | null
+    cerradaUsuario?: string | null
+    registraDevoluciones?: boolean
+    rechazadaEnEfectivo?: Decimal | DecimalJsLike | number | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type PosVentaUncheckedCreateInput = {
+    id?: string
+    organizationId: string
+    clientSaleId: string
+    terminalId?: string | null
+    sessionId?: string | null
+    cashierId?: string | null
+    monto?: Decimal | DecimalJsLike | number | string | null
+    efectivo?: Decimal | DecimalJsLike | number | string
+    sinCobro?: boolean
+    moneda?: $Enums.Currency
+    forma: string
+    referencia?: string | null
+    sinReferenciaMotivo?: string | null
+    motivo?: string | null
+    holdIds?: PosVentaCreateholdIdsInput | string[]
+    limiteRegistro?: Date | string | null
+    orderId?: string | null
+    cerradaEn?: Date | string | null
+    cerradaPor?: $Enums.PosVentaCierre | null
+    cerradaUsuario?: string | null
+    registraDevoluciones?: boolean
+    rechazadaEnEfectivo?: Decimal | DecimalJsLike | number | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type PosVentaUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    clientSaleId?: StringFieldUpdateOperationsInput | string
+    terminalId?: NullableStringFieldUpdateOperationsInput | string | null
+    sessionId?: NullableStringFieldUpdateOperationsInput | string | null
+    cashierId?: NullableStringFieldUpdateOperationsInput | string | null
+    monto?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    efectivo?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    sinCobro?: BoolFieldUpdateOperationsInput | boolean
+    moneda?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    forma?: StringFieldUpdateOperationsInput | string
+    referencia?: NullableStringFieldUpdateOperationsInput | string | null
+    sinReferenciaMotivo?: NullableStringFieldUpdateOperationsInput | string | null
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    holdIds?: PosVentaUpdateholdIdsInput | string[]
+    limiteRegistro?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    cerradaEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cerradaPor?: NullableEnumPosVentaCierreFieldUpdateOperationsInput | $Enums.PosVentaCierre | null
+    cerradaUsuario?: NullableStringFieldUpdateOperationsInput | string | null
+    registraDevoluciones?: BoolFieldUpdateOperationsInput | boolean
+    rechazadaEnEfectivo?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PosVentaUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    clientSaleId?: StringFieldUpdateOperationsInput | string
+    terminalId?: NullableStringFieldUpdateOperationsInput | string | null
+    sessionId?: NullableStringFieldUpdateOperationsInput | string | null
+    cashierId?: NullableStringFieldUpdateOperationsInput | string | null
+    monto?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    efectivo?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    sinCobro?: BoolFieldUpdateOperationsInput | boolean
+    moneda?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    forma?: StringFieldUpdateOperationsInput | string
+    referencia?: NullableStringFieldUpdateOperationsInput | string | null
+    sinReferenciaMotivo?: NullableStringFieldUpdateOperationsInput | string | null
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    holdIds?: PosVentaUpdateholdIdsInput | string[]
+    limiteRegistro?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    cerradaEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cerradaPor?: NullableEnumPosVentaCierreFieldUpdateOperationsInput | $Enums.PosVentaCierre | null
+    cerradaUsuario?: NullableStringFieldUpdateOperationsInput | string | null
+    registraDevoluciones?: BoolFieldUpdateOperationsInput | boolean
+    rechazadaEnEfectivo?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PosVentaCreateManyInput = {
+    id?: string
+    organizationId: string
+    clientSaleId: string
+    terminalId?: string | null
+    sessionId?: string | null
+    cashierId?: string | null
+    monto?: Decimal | DecimalJsLike | number | string | null
+    efectivo?: Decimal | DecimalJsLike | number | string
+    sinCobro?: boolean
+    moneda?: $Enums.Currency
+    forma: string
+    referencia?: string | null
+    sinReferenciaMotivo?: string | null
+    motivo?: string | null
+    holdIds?: PosVentaCreateholdIdsInput | string[]
+    limiteRegistro?: Date | string | null
+    orderId?: string | null
+    cerradaEn?: Date | string | null
+    cerradaPor?: $Enums.PosVentaCierre | null
+    cerradaUsuario?: string | null
+    registraDevoluciones?: boolean
+    rechazadaEnEfectivo?: Decimal | DecimalJsLike | number | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type PosVentaUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    clientSaleId?: StringFieldUpdateOperationsInput | string
+    terminalId?: NullableStringFieldUpdateOperationsInput | string | null
+    sessionId?: NullableStringFieldUpdateOperationsInput | string | null
+    cashierId?: NullableStringFieldUpdateOperationsInput | string | null
+    monto?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    efectivo?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    sinCobro?: BoolFieldUpdateOperationsInput | boolean
+    moneda?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    forma?: StringFieldUpdateOperationsInput | string
+    referencia?: NullableStringFieldUpdateOperationsInput | string | null
+    sinReferenciaMotivo?: NullableStringFieldUpdateOperationsInput | string | null
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    holdIds?: PosVentaUpdateholdIdsInput | string[]
+    limiteRegistro?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    cerradaEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cerradaPor?: NullableEnumPosVentaCierreFieldUpdateOperationsInput | $Enums.PosVentaCierre | null
+    cerradaUsuario?: NullableStringFieldUpdateOperationsInput | string | null
+    registraDevoluciones?: BoolFieldUpdateOperationsInput | boolean
+    rechazadaEnEfectivo?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PosVentaUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    clientSaleId?: StringFieldUpdateOperationsInput | string
+    terminalId?: NullableStringFieldUpdateOperationsInput | string | null
+    sessionId?: NullableStringFieldUpdateOperationsInput | string | null
+    cashierId?: NullableStringFieldUpdateOperationsInput | string | null
+    monto?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    efectivo?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    sinCobro?: BoolFieldUpdateOperationsInput | boolean
+    moneda?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    forma?: StringFieldUpdateOperationsInput | string
+    referencia?: NullableStringFieldUpdateOperationsInput | string | null
+    sinReferenciaMotivo?: NullableStringFieldUpdateOperationsInput | string | null
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    holdIds?: PosVentaUpdateholdIdsInput | string[]
+    limiteRegistro?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    orderId?: NullableStringFieldUpdateOperationsInput | string | null
+    cerradaEn?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    cerradaPor?: NullableEnumPosVentaCierreFieldUpdateOperationsInput | $Enums.PosVentaCierre | null
+    cerradaUsuario?: NullableStringFieldUpdateOperationsInput | string | null
+    registraDevoluciones?: BoolFieldUpdateOperationsInput | boolean
+    rechazadaEnEfectivo?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PosDevolucionCreateInput = {
+    id?: string
+    organizationId: string
+    clientSaleId: string
+    llave: string
+    tipo: string
+    monto?: Decimal | DecimalJsLike | number | string | null
+    delCajon?: Decimal | DecimalJsLike | number | string
+    moneda?: $Enums.Currency
+    forma: string
+    referencia?: string | null
+    motivo?: string | null
+    terminalId?: string | null
+    sessionId?: string | null
+    userId: string
+    refundId?: string | null
+    espejado?: Decimal | DecimalJsLike | number | string
+    porRegistrar?: boolean
+    efectivoSinPin?: boolean
+    createdAt?: Date | string
+  }
+
+  export type PosDevolucionUncheckedCreateInput = {
+    id?: string
+    organizationId: string
+    clientSaleId: string
+    llave: string
+    tipo: string
+    monto?: Decimal | DecimalJsLike | number | string | null
+    delCajon?: Decimal | DecimalJsLike | number | string
+    moneda?: $Enums.Currency
+    forma: string
+    referencia?: string | null
+    motivo?: string | null
+    terminalId?: string | null
+    sessionId?: string | null
+    userId: string
+    refundId?: string | null
+    espejado?: Decimal | DecimalJsLike | number | string
+    porRegistrar?: boolean
+    efectivoSinPin?: boolean
+    createdAt?: Date | string
+  }
+
+  export type PosDevolucionUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    clientSaleId?: StringFieldUpdateOperationsInput | string
+    llave?: StringFieldUpdateOperationsInput | string
+    tipo?: StringFieldUpdateOperationsInput | string
+    monto?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    delCajon?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    moneda?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    forma?: StringFieldUpdateOperationsInput | string
+    referencia?: NullableStringFieldUpdateOperationsInput | string | null
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    terminalId?: NullableStringFieldUpdateOperationsInput | string | null
+    sessionId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: StringFieldUpdateOperationsInput | string
+    refundId?: NullableStringFieldUpdateOperationsInput | string | null
+    espejado?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    porRegistrar?: BoolFieldUpdateOperationsInput | boolean
+    efectivoSinPin?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PosDevolucionUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    clientSaleId?: StringFieldUpdateOperationsInput | string
+    llave?: StringFieldUpdateOperationsInput | string
+    tipo?: StringFieldUpdateOperationsInput | string
+    monto?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    delCajon?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    moneda?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    forma?: StringFieldUpdateOperationsInput | string
+    referencia?: NullableStringFieldUpdateOperationsInput | string | null
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    terminalId?: NullableStringFieldUpdateOperationsInput | string | null
+    sessionId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: StringFieldUpdateOperationsInput | string
+    refundId?: NullableStringFieldUpdateOperationsInput | string | null
+    espejado?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    porRegistrar?: BoolFieldUpdateOperationsInput | boolean
+    efectivoSinPin?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PosDevolucionCreateManyInput = {
+    id?: string
+    organizationId: string
+    clientSaleId: string
+    llave: string
+    tipo: string
+    monto?: Decimal | DecimalJsLike | number | string | null
+    delCajon?: Decimal | DecimalJsLike | number | string
+    moneda?: $Enums.Currency
+    forma: string
+    referencia?: string | null
+    motivo?: string | null
+    terminalId?: string | null
+    sessionId?: string | null
+    userId: string
+    refundId?: string | null
+    espejado?: Decimal | DecimalJsLike | number | string
+    porRegistrar?: boolean
+    efectivoSinPin?: boolean
+    createdAt?: Date | string
+  }
+
+  export type PosDevolucionUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    clientSaleId?: StringFieldUpdateOperationsInput | string
+    llave?: StringFieldUpdateOperationsInput | string
+    tipo?: StringFieldUpdateOperationsInput | string
+    monto?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    delCajon?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    moneda?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    forma?: StringFieldUpdateOperationsInput | string
+    referencia?: NullableStringFieldUpdateOperationsInput | string | null
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    terminalId?: NullableStringFieldUpdateOperationsInput | string | null
+    sessionId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: StringFieldUpdateOperationsInput | string
+    refundId?: NullableStringFieldUpdateOperationsInput | string | null
+    espejado?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    porRegistrar?: BoolFieldUpdateOperationsInput | boolean
+    efectivoSinPin?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type PosDevolucionUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    organizationId?: StringFieldUpdateOperationsInput | string
+    clientSaleId?: StringFieldUpdateOperationsInput | string
+    llave?: StringFieldUpdateOperationsInput | string
+    tipo?: StringFieldUpdateOperationsInput | string
+    monto?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    delCajon?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    moneda?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
+    forma?: StringFieldUpdateOperationsInput | string
+    referencia?: NullableStringFieldUpdateOperationsInput | string | null
+    motivo?: NullableStringFieldUpdateOperationsInput | string | null
+    terminalId?: NullableStringFieldUpdateOperationsInput | string | null
+    sessionId?: NullableStringFieldUpdateOperationsInput | string | null
+    userId?: StringFieldUpdateOperationsInput | string
+    refundId?: NullableStringFieldUpdateOperationsInput | string | null
+    espejado?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    porRegistrar?: BoolFieldUpdateOperationsInput | boolean
+    efectivoSinPin?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -137785,6 +141408,7 @@ export namespace Prisma {
     quotedFees?: SortOrder
     quotedTaxes?: SortOrder
     quotedTotal?: SortOrder
+    quote?: SortOrder
     orderId?: SortOrder
     createdAt?: SortOrder
   }
@@ -138506,6 +142130,7 @@ export namespace Prisma {
     image?: SortOrder
     bannerImage?: SortOrder
     artwork?: SortOrder
+    esMuestra?: SortOrder
     category?: SortOrder
     genre?: SortOrder
     rating?: SortOrder
@@ -138541,6 +142166,8 @@ export namespace Prisma {
     enableDynamic?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
+    transferPercentOff?: SortOrder
+    cashPercentOff?: SortOrder
     metadata?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
@@ -138557,6 +142184,8 @@ export namespace Prisma {
     municipalTaxRate?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
+    transferPercentOff?: SortOrder
+    cashPercentOff?: SortOrder
   }
 
   export type EventMaxOrderByAggregateInput = {
@@ -138569,6 +142198,7 @@ export namespace Prisma {
     description?: SortOrder
     image?: SortOrder
     bannerImage?: SortOrder
+    esMuestra?: SortOrder
     category?: SortOrder
     genre?: SortOrder
     rating?: SortOrder
@@ -138604,6 +142234,8 @@ export namespace Prisma {
     enableDynamic?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
+    transferPercentOff?: SortOrder
+    cashPercentOff?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -138618,6 +142250,7 @@ export namespace Prisma {
     description?: SortOrder
     image?: SortOrder
     bannerImage?: SortOrder
+    esMuestra?: SortOrder
     category?: SortOrder
     genre?: SortOrder
     rating?: SortOrder
@@ -138653,6 +142286,8 @@ export namespace Prisma {
     enableDynamic?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
+    transferPercentOff?: SortOrder
+    cashPercentOff?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
   }
@@ -138668,6 +142303,8 @@ export namespace Prisma {
     municipalTaxRate?: SortOrder
     surgeThreshold?: SortOrder
     surgePriceMultiplier?: SortOrder
+    transferPercentOff?: SortOrder
+    cashPercentOff?: SortOrder
   }
 
   export type EnumEventCategoryWithAggregatesFilter<$PrismaModel = never> = {
@@ -138968,6 +142605,8 @@ export namespace Prisma {
     zone?: SortOrder
     description?: SortOrder
     basePrice?: SortOrder
+    transferPrice?: SortOrder
+    cashPrice?: SortOrder
     fees?: SortOrder
     currency?: SortOrder
     totalQuantity?: SortOrder
@@ -138987,6 +142626,8 @@ export namespace Prisma {
 
   export type OfferAvgOrderByAggregateInput = {
     basePrice?: SortOrder
+    transferPrice?: SortOrder
+    cashPrice?: SortOrder
     fees?: SortOrder
     totalQuantity?: SortOrder
     remainingQuantity?: SortOrder
@@ -139004,6 +142645,8 @@ export namespace Prisma {
     zone?: SortOrder
     description?: SortOrder
     basePrice?: SortOrder
+    transferPrice?: SortOrder
+    cashPrice?: SortOrder
     fees?: SortOrder
     currency?: SortOrder
     totalQuantity?: SortOrder
@@ -139027,6 +142670,8 @@ export namespace Prisma {
     zone?: SortOrder
     description?: SortOrder
     basePrice?: SortOrder
+    transferPrice?: SortOrder
+    cashPrice?: SortOrder
     fees?: SortOrder
     currency?: SortOrder
     totalQuantity?: SortOrder
@@ -139045,6 +142690,8 @@ export namespace Prisma {
 
   export type OfferSumOrderByAggregateInput = {
     basePrice?: SortOrder
+    transferPrice?: SortOrder
+    cashPrice?: SortOrder
     fees?: SortOrder
     totalQuantity?: SortOrder
     remainingQuantity?: SortOrder
@@ -143462,6 +147109,203 @@ export namespace Prisma {
     externalId?: SortOrder
     name?: SortOrder
     createdAt?: SortOrder
+  }
+
+  export type EnumPosVentaCierreNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosVentaCierre | EnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    in?: $Enums.PosVentaCierre[] | ListEnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.PosVentaCierre[] | ListEnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumPosVentaCierreNullableFilter<$PrismaModel> | $Enums.PosVentaCierre | null
+  }
+
+  export type PosVentaOrganizationIdClientSaleIdCompoundUniqueInput = {
+    organizationId: string
+    clientSaleId: string
+  }
+
+  export type PosVentaCountOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    clientSaleId?: SortOrder
+    terminalId?: SortOrder
+    sessionId?: SortOrder
+    cashierId?: SortOrder
+    monto?: SortOrder
+    efectivo?: SortOrder
+    sinCobro?: SortOrder
+    moneda?: SortOrder
+    forma?: SortOrder
+    referencia?: SortOrder
+    sinReferenciaMotivo?: SortOrder
+    motivo?: SortOrder
+    holdIds?: SortOrder
+    limiteRegistro?: SortOrder
+    orderId?: SortOrder
+    cerradaEn?: SortOrder
+    cerradaPor?: SortOrder
+    cerradaUsuario?: SortOrder
+    registraDevoluciones?: SortOrder
+    rechazadaEnEfectivo?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PosVentaAvgOrderByAggregateInput = {
+    monto?: SortOrder
+    efectivo?: SortOrder
+    rechazadaEnEfectivo?: SortOrder
+  }
+
+  export type PosVentaMaxOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    clientSaleId?: SortOrder
+    terminalId?: SortOrder
+    sessionId?: SortOrder
+    cashierId?: SortOrder
+    monto?: SortOrder
+    efectivo?: SortOrder
+    sinCobro?: SortOrder
+    moneda?: SortOrder
+    forma?: SortOrder
+    referencia?: SortOrder
+    sinReferenciaMotivo?: SortOrder
+    motivo?: SortOrder
+    limiteRegistro?: SortOrder
+    orderId?: SortOrder
+    cerradaEn?: SortOrder
+    cerradaPor?: SortOrder
+    cerradaUsuario?: SortOrder
+    registraDevoluciones?: SortOrder
+    rechazadaEnEfectivo?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PosVentaMinOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    clientSaleId?: SortOrder
+    terminalId?: SortOrder
+    sessionId?: SortOrder
+    cashierId?: SortOrder
+    monto?: SortOrder
+    efectivo?: SortOrder
+    sinCobro?: SortOrder
+    moneda?: SortOrder
+    forma?: SortOrder
+    referencia?: SortOrder
+    sinReferenciaMotivo?: SortOrder
+    motivo?: SortOrder
+    limiteRegistro?: SortOrder
+    orderId?: SortOrder
+    cerradaEn?: SortOrder
+    cerradaPor?: SortOrder
+    cerradaUsuario?: SortOrder
+    registraDevoluciones?: SortOrder
+    rechazadaEnEfectivo?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type PosVentaSumOrderByAggregateInput = {
+    monto?: SortOrder
+    efectivo?: SortOrder
+    rechazadaEnEfectivo?: SortOrder
+  }
+
+  export type EnumPosVentaCierreNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosVentaCierre | EnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    in?: $Enums.PosVentaCierre[] | ListEnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.PosVentaCierre[] | ListEnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumPosVentaCierreNullableWithAggregatesFilter<$PrismaModel> | $Enums.PosVentaCierre | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumPosVentaCierreNullableFilter<$PrismaModel>
+    _max?: NestedEnumPosVentaCierreNullableFilter<$PrismaModel>
+  }
+
+  export type PosDevolucionOrganizationIdClientSaleIdLlaveCompoundUniqueInput = {
+    organizationId: string
+    clientSaleId: string
+    llave: string
+  }
+
+  export type PosDevolucionCountOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    clientSaleId?: SortOrder
+    llave?: SortOrder
+    tipo?: SortOrder
+    monto?: SortOrder
+    delCajon?: SortOrder
+    moneda?: SortOrder
+    forma?: SortOrder
+    referencia?: SortOrder
+    motivo?: SortOrder
+    terminalId?: SortOrder
+    sessionId?: SortOrder
+    userId?: SortOrder
+    refundId?: SortOrder
+    espejado?: SortOrder
+    porRegistrar?: SortOrder
+    efectivoSinPin?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PosDevolucionAvgOrderByAggregateInput = {
+    monto?: SortOrder
+    delCajon?: SortOrder
+    espejado?: SortOrder
+  }
+
+  export type PosDevolucionMaxOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    clientSaleId?: SortOrder
+    llave?: SortOrder
+    tipo?: SortOrder
+    monto?: SortOrder
+    delCajon?: SortOrder
+    moneda?: SortOrder
+    forma?: SortOrder
+    referencia?: SortOrder
+    motivo?: SortOrder
+    terminalId?: SortOrder
+    sessionId?: SortOrder
+    userId?: SortOrder
+    refundId?: SortOrder
+    espejado?: SortOrder
+    porRegistrar?: SortOrder
+    efectivoSinPin?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PosDevolucionMinOrderByAggregateInput = {
+    id?: SortOrder
+    organizationId?: SortOrder
+    clientSaleId?: SortOrder
+    llave?: SortOrder
+    tipo?: SortOrder
+    monto?: SortOrder
+    delCajon?: SortOrder
+    moneda?: SortOrder
+    forma?: SortOrder
+    referencia?: SortOrder
+    motivo?: SortOrder
+    terminalId?: SortOrder
+    sessionId?: SortOrder
+    userId?: SortOrder
+    refundId?: SortOrder
+    espejado?: SortOrder
+    porRegistrar?: SortOrder
+    efectivoSinPin?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type PosDevolucionSumOrderByAggregateInput = {
+    monto?: SortOrder
+    delCajon?: SortOrder
+    espejado?: SortOrder
   }
 
   export type OrgInvitationCreateNestedManyWithoutOrganizationInput = {
@@ -149872,6 +153716,19 @@ export namespace Prisma {
     deleteMany?: VenueScalarWhereInput | VenueScalarWhereInput[]
   }
 
+  export type PosVentaCreateholdIdsInput = {
+    set: string[]
+  }
+
+  export type PosVentaUpdateholdIdsInput = {
+    set?: string[]
+    push?: string | string[]
+  }
+
+  export type NullableEnumPosVentaCierreFieldUpdateOperationsInput = {
+    set?: $Enums.PosVentaCierre | null
+  }
+
   export type NestedStringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -151187,6 +155044,23 @@ export namespace Prisma {
     _max?: NestedBoolNullableFilter<$PrismaModel>
   }
 
+  export type NestedEnumPosVentaCierreNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosVentaCierre | EnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    in?: $Enums.PosVentaCierre[] | ListEnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.PosVentaCierre[] | ListEnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumPosVentaCierreNullableFilter<$PrismaModel> | $Enums.PosVentaCierre | null
+  }
+
+  export type NestedEnumPosVentaCierreNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.PosVentaCierre | EnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    in?: $Enums.PosVentaCierre[] | ListEnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.PosVentaCierre[] | ListEnumPosVentaCierreFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumPosVentaCierreNullableWithAggregatesFilter<$PrismaModel> | $Enums.PosVentaCierre | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumPosVentaCierreNullableFilter<$PrismaModel>
+    _max?: NestedEnumPosVentaCierreNullableFilter<$PrismaModel>
+  }
+
   export type OrgInvitationCreateWithoutOrganizationInput = {
     id?: string
     email: string
@@ -151339,6 +155213,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -151373,6 +155248,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -151409,6 +155286,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -151444,6 +155322,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -152337,6 +156217,7 @@ export namespace Prisma {
     image?: StringNullableFilter<"Event"> | string | null
     bannerImage?: StringNullableFilter<"Event"> | string | null
     artwork?: JsonNullableFilter<"Event">
+    esMuestra?: BoolFilter<"Event"> | boolean
     category?: EnumEventCategoryFilter<"Event"> | $Enums.EventCategory
     genre?: StringNullableFilter<"Event"> | string | null
     rating?: StringNullableFilter<"Event"> | string | null
@@ -152372,6 +156253,8 @@ export namespace Prisma {
     enableDynamic?: BoolFilter<"Event"> | boolean
     surgeThreshold?: FloatFilter<"Event"> | number
     surgePriceMultiplier?: FloatFilter<"Event"> | number
+    transferPercentOff?: DecimalNullableFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: DecimalNullableFilter<"Event"> | Decimal | DecimalJsLike | number | string | null
     metadata?: JsonNullableFilter<"Event">
     createdAt?: DateTimeFilter<"Event"> | Date | string
     updatedAt?: DateTimeFilter<"Event"> | Date | string
@@ -153070,6 +156953,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -153104,6 +156988,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -153140,6 +157026,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -153175,6 +157062,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -154659,6 +158548,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: string | null
     createdAt?: Date | string
     event: EventCreateNestedOneWithoutHoldsInput
@@ -154680,6 +158570,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: string | null
     createdAt?: Date | string
   }
@@ -154876,6 +158767,7 @@ export namespace Prisma {
     quotedFees?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: DecimalNullableFilter<"SeatHold"> | Decimal | DecimalJsLike | number | string | null
+    quote?: JsonNullableFilter<"SeatHold">
     orderId?: StringNullableFilter<"SeatHold"> | string | null
     createdAt?: DateTimeFilter<"SeatHold"> | Date | string
   }
@@ -154924,6 +158816,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -154958,6 +158851,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -154995,6 +158890,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -155030,6 +158926,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -155125,6 +159023,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -155159,6 +159058,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -155196,6 +159097,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -155231,6 +159133,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -155316,6 +159220,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -155350,6 +159255,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -155387,6 +159294,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -155422,6 +159330,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -155511,6 +159421,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -155545,6 +159456,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -155582,6 +159495,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -155617,6 +159531,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -155696,6 +159612,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -155730,6 +159647,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -155767,6 +159686,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -155802,6 +159722,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -155950,6 +159872,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -155984,6 +159907,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -156021,6 +159946,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -156056,6 +159982,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -157294,6 +161222,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -157321,6 +161251,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -157732,6 +161664,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: string | null
     createdAt?: Date | string
     seat?: SeatCreateNestedOneWithoutHoldsInput
@@ -157753,6 +161686,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: string | null
     createdAt?: Date | string
   }
@@ -158337,6 +162271,8 @@ export namespace Prisma {
     zone?: StringFilter<"Offer"> | string
     description?: StringNullableFilter<"Offer"> | string | null
     basePrice?: DecimalFilter<"Offer"> | Decimal | DecimalJsLike | number | string
+    transferPrice?: DecimalNullableFilter<"Offer"> | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: DecimalNullableFilter<"Offer"> | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFilter<"Offer"> | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFilter<"Offer"> | $Enums.Currency
     totalQuantity?: IntFilter<"Offer"> | number
@@ -159051,6 +162987,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -159085,6 +163022,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -159122,6 +163061,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -159156,6 +163096,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -159417,6 +163359,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -159451,6 +163394,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -159488,6 +163433,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -159523,6 +163469,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -159571,6 +163519,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -159605,6 +163554,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -159642,6 +163593,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -159677,6 +163629,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -159861,6 +163815,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -159895,6 +163850,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -159932,6 +163889,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -159967,6 +163925,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -160205,6 +164165,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -160239,6 +164200,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -160276,6 +164239,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -160311,6 +164275,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -160425,6 +164391,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -160459,6 +164426,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -160496,6 +164465,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -160531,6 +164501,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -160565,6 +164537,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -160593,6 +164567,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -160909,6 +164885,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -160943,6 +164920,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -160980,6 +164959,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -161015,6 +164995,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -161055,6 +165037,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -161083,6 +165067,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -161443,6 +165429,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -161477,6 +165464,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -161514,6 +165503,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -161549,6 +165539,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -162077,6 +166069,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -162111,6 +166104,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -162148,6 +166143,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -162183,6 +166179,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -162564,6 +166562,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -162592,6 +166592,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -162822,6 +166824,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -162850,6 +166854,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -162936,6 +166942,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -162970,6 +166977,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -163007,6 +167016,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -163042,6 +167052,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -163130,6 +167142,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -163164,6 +167177,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -163201,6 +167216,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -163236,6 +167252,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -163562,6 +167580,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -163596,6 +167615,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -163633,6 +167654,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -163668,6 +167690,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -163753,6 +167777,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -163787,6 +167812,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -163824,6 +167851,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -163859,6 +167887,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -166735,6 +170765,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -166769,6 +170800,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -166806,6 +170839,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -166841,6 +170875,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -166875,6 +170911,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -166903,6 +170941,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -166948,6 +170988,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -166982,6 +171023,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -167019,6 +171062,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -167054,6 +171098,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -167094,6 +171140,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -167122,6 +171170,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -167255,6 +171305,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -167289,6 +171340,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -167326,6 +171379,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -167361,6 +171415,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -167636,6 +171692,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -167670,6 +171727,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -167707,6 +171766,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -167742,6 +171802,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -168756,6 +172818,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -168790,6 +172853,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -168827,6 +172892,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -168862,6 +172928,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -169001,6 +173069,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -169035,6 +173104,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -169072,6 +173143,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -169107,6 +173179,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -169491,6 +173565,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -169525,6 +173600,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -169562,6 +173639,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -169597,6 +173675,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -169730,6 +173810,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -169764,6 +173845,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -169801,6 +173884,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -169836,6 +173920,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -169959,6 +174045,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -169993,6 +174080,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -170030,6 +174119,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -170065,6 +174155,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -170113,6 +174205,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -170147,6 +174240,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -170184,6 +174279,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -170219,6 +174315,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -171900,6 +175998,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -171934,6 +176033,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -171971,6 +176072,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -172006,6 +176108,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -172109,6 +176213,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -172143,6 +176248,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -172180,6 +176287,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -172215,6 +176323,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -172695,6 +176805,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -172729,6 +176840,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -172766,6 +176879,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -172801,6 +176915,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -172849,6 +176965,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -172883,6 +177000,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -172920,6 +177039,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -172955,6 +177075,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -174493,6 +178615,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -174527,6 +178650,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -174564,6 +178689,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -174599,6 +178725,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -174633,6 +178761,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -174661,6 +178791,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -174706,6 +178838,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -174740,6 +178873,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -174777,6 +178912,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -174812,6 +178948,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -174852,6 +178990,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -174880,6 +179020,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -174909,6 +179051,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -174943,6 +179086,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -174980,6 +179125,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -175015,6 +179161,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -175148,6 +179296,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -175182,6 +179331,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -175219,6 +179370,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -175254,6 +179406,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -176823,6 +180977,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -176857,6 +181012,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -176894,6 +181051,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -176929,6 +181087,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -177233,6 +181393,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -177268,6 +181429,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -177637,6 +181800,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -177671,6 +181835,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -177707,6 +181873,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -177742,6 +181909,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -177776,6 +181945,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -177811,6 +181981,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -178567,6 +182739,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -178602,6 +182775,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -178688,6 +182863,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -178722,6 +182898,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -178758,6 +182936,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -178793,6 +182972,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -178827,6 +183008,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -178862,6 +183044,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -179452,6 +183636,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: string | null
     createdAt?: Date | string
   }
@@ -179562,6 +183747,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     event?: EventUpdateOneRequiredWithoutHoldsNestedInput
@@ -179583,6 +183769,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -179603,6 +183790,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -179698,6 +183886,8 @@ export namespace Prisma {
     zone: string
     description?: string | null
     basePrice: Decimal | DecimalJsLike | number | string
+    transferPrice?: Decimal | DecimalJsLike | number | string | null
+    cashPrice?: Decimal | DecimalJsLike | number | string | null
     fees?: Decimal | DecimalJsLike | number | string
     currency?: $Enums.Currency
     totalQuantity: number
@@ -179859,6 +184049,7 @@ export namespace Prisma {
     quotedFees?: Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: Decimal | DecimalJsLike | number | string | null
     quotedTotal?: Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: string | null
     createdAt?: Date | string
   }
@@ -179964,6 +184155,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -179991,6 +184184,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -180018,6 +184213,8 @@ export namespace Prisma {
     zone?: StringFieldUpdateOperationsInput | string
     description?: NullableStringFieldUpdateOperationsInput | string | null
     basePrice?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    transferPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPrice?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     fees?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     currency?: EnumCurrencyFieldUpdateOperationsInput | $Enums.Currency
     totalQuantity?: IntFieldUpdateOperationsInput | number
@@ -180452,6 +184649,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     seat?: SeatUpdateOneWithoutHoldsNestedInput
@@ -180473,6 +184671,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -180493,6 +184692,7 @@ export namespace Prisma {
     quotedFees?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTaxes?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     quotedTotal?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    quote?: NullableJsonNullValueInput | InputJsonValue
     orderId?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -180824,6 +185024,7 @@ export namespace Prisma {
     image?: string | null
     bannerImage?: string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: boolean
     category?: $Enums.EventCategory
     genre?: string | null
     rating?: string | null
@@ -180858,6 +185059,8 @@ export namespace Prisma {
     enableDynamic?: boolean
     surgeThreshold?: number
     surgePriceMultiplier?: number
+    transferPercentOff?: Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
@@ -180872,6 +185075,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -180906,6 +185110,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -180943,6 +185149,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -180977,6 +185184,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -181012,6 +185221,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -181046,6 +185256,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -183966,6 +188178,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -184000,6 +188213,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -184037,6 +188252,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -184072,6 +188288,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -184106,6 +188324,7 @@ export namespace Prisma {
     image?: NullableStringFieldUpdateOperationsInput | string | null
     bannerImage?: NullableStringFieldUpdateOperationsInput | string | null
     artwork?: NullableJsonNullValueInput | InputJsonValue
+    esMuestra?: BoolFieldUpdateOperationsInput | boolean
     category?: EnumEventCategoryFieldUpdateOperationsInput | $Enums.EventCategory
     genre?: NullableStringFieldUpdateOperationsInput | string | null
     rating?: NullableStringFieldUpdateOperationsInput | string | null
@@ -184141,6 +188360,8 @@ export namespace Prisma {
     enableDynamic?: BoolFieldUpdateOperationsInput | boolean
     surgeThreshold?: FloatFieldUpdateOperationsInput | number
     surgePriceMultiplier?: FloatFieldUpdateOperationsInput | number
+    transferPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    cashPercentOff?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
     metadata?: NullableJsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
