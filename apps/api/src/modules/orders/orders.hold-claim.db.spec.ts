@@ -1080,7 +1080,7 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       expect(externals).toEqual(['venta-a', 'venta-b']);
     });
 
-    it('las ventas viejas de una orden REEMPLAZADA se concilian más allá de 6 h; las de una orden normal no', async () => {
+    it('las ventas de más de 6 h se concilian: la reemplazada queda a devolver y la normal se completa', async () => {
       const s = await seed(1, { guestSession: SESSION });
       const { service, gateways, capture } = makeService();
       const first = await create(service, online(s, key('k-rem-36-1'), owner(s)));
@@ -1096,12 +1096,12 @@ suite('OrdersService · reclamo de apartados por orden · contra Postgres', () =
       capture.mockImplementation(async () => ({ success: true }) as never);
       await makePayments(gateways).reconcileCentumPay(500);
 
-      // Reemplazada (marcada): se ve y queda a devolver. La normal de 10 h NO se consulta (ventana de 6 h de siempre).
+      // Las dos se ven mientras viva el token (24 h): la reemplazada queda a devolver y la normal, con su apartado, emite.
       expect((await prisma.order.findUniqueOrThrow({ where: { id: first.id } })).status).toBe(
         'PENDING_REFUND'
       );
       expect((await prisma.order.findUniqueOrThrow({ where: { id: second.id } })).status).toBe(
-        'PENDING'
+        'COMPLETED'
       );
     });
 

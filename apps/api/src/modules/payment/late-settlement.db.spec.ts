@@ -928,4 +928,84 @@ suite('Cobro tardío · contra Postgres', () => {
     expect(r.bitacora.filter((a) => a === 'payment.late_issued')).toHaveLength(1);
     expect(await prisma.payment.count({ where: { externalId: `cobro-${s.order.id}` } })).toBe(1);
   });
+
+  describe('conciliación de CentumPay más allá de 6 h', () => {
+    /** La venta de CentumPay se abrió hace `horas`; la pasarela dice que ESA ya se pagó. */
+    async function concilia(s: Caso, horas: number) {
+      await prisma.paymentIntent.updateMany({
+        where: { orderId: s.order.id },
+        data: {
+          provider: 'CENTUMPAY',
+          createdAt: new Date(Date.now() - horas * 3_600_000),
+          updatedAt: new Date(0),
+        },
+      });
+      const intent = await prisma.paymentIntent.findFirstOrThrow({
+        where: { orderId: s.order.id },
+      });
+      await prisma.paymentIntent.update({
+        where: { id: intent.id },
+        data: {
+          metadata: { ...(intent.metadata as object), gatewayAccountId: 'acc-prueba' },
+          updatedAt: new Date(0),
+        },
+      });
+      const capture = jest.fn(async (id: string) =>
+        id === intent.externalId
+          ? { success: true }
+          : { success: false, errorCode: 'AWAITING_CONFIRMATION' }
+      );
+      const service = new PaymentService(
+        prisma as never,
+        { enqueueOrderConfirmation: jest.fn(async () => undefined) } as never,
+        { awardLoyaltyForPaidOrder: jest.fn(async () => undefined) } as never,
+        new AuditService(prisma as never),
+        undefined,
+        {
+          accountForWebhook: async () => ({ account: {}, organizationId: null }),
+          provider: { capture },
+        } as never
+      );
+      await service.reconcileCentumPay();
+      return capture.mock.calls.some(([id]) => id === intent.externalId);
+    }
+
+    it('una venta de hace 10 h que se pagó se ve y emite si el lugar sigue libre', async () => {
+      const s = await seed();
+      await vence(s);
+      expect(await concilia(s, 10)).toBe(true);
+      expect(await resultado(s)).toMatchObject(EMITIDA);
+    });
+
+    it('si el panel canceló la orden, el pago de hace 10 h queda por devolver', async () => {
+      const s = await seed();
+      await vence(s);
+      await prisma.order.update({ where: { id: s.order.id }, data: { status: 'CANCELLED' } });
+      expect(await concilia(s, 10)).toBe(true);
+      expect(await resultado(s)).toMatchObject(POR_REEMBOLSAR);
+    });
+
+    it('si el asiento ya se vendió a otra persona, el pago de hace 10 h no se lo quita', async () => {
+      const s = await seed();
+      await vence(s);
+      const otra = await s.newOrder('otra', { status: 'COMPLETED', buyerEmail: 'otra@tar.test' });
+      const item = await prisma.orderItem.findFirstOrThrow({ where: { orderId: otra.id } });
+      await prisma.ticket.update({
+        where: { id: s.ticket.id },
+        data: { status: 'SOLD', orderItemId: item.id },
+      });
+      expect(await concilia(s, 10)).toBe(true);
+      expect(await resultado(s)).toMatchObject(POR_REEMBOLSAR);
+      expect(await prisma.ticket.findUniqueOrThrow({ where: { id: s.ticket.id } })).toMatchObject({
+        status: 'SOLD',
+        orderItemId: item.id,
+      });
+    });
+
+    it('pasada la vida del token ya no se pregunta', async () => {
+      const s = await seed();
+      expect(await concilia(s, 40)).toBe(false);
+      expect((await resultado(s)).status).toBe('PENDING');
+    });
+  });
 });

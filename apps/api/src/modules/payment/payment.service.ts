@@ -91,8 +91,8 @@ import { WaitlistService } from '../waitlist/waitlist.service';
 
 initDefaultProviders();
 
-/** Ventas viejas de órdenes reemplazadas que se vuelven a consultar por corrida de conciliación (ver reconcileCentumPay). */
-const REPLACED_BATCH = 10;
+/** Ventas de más de 6 h que se vuelven a consultar por corrida de conciliación (ver reconcileCentumPay). */
+const OLD_SALES_BATCH = 10;
 
 /**
  * Tolerancia al comparar importes (un centavo).
@@ -285,9 +285,9 @@ export class PaymentService {
   async reconcileCentumPay(limit = 50) {
     if (!this.gateways) return { checked: 0, completed: 0, failed: 0 };
     const since = new Date(Date.now() - 6 * 60 * 60 * 1000);
-    // Las ventas de órdenes REEMPLAZADAS por el comprador (metadata.replacedByOrderId) se buscan hasta que vence su token
-    // (24 h por omisión) y un margen: un pago ahí es dinero a devolver y no puede quedar sin verse.
-    const sinceReplaced = new Date(Date.now() - 36 * 60 * 60 * 1000);
+    // Toda venta se busca hasta que vence su token (24 h por omisión) y un margen: con la liga abierta se puede pagar
+    // horas después, aunque la orden ya se haya reemplazado o cancelado, y ese cobro no puede quedar sin verse.
+    const sinceToken = new Date(Date.now() - 36 * 60 * 60 * 1000);
     const intents = await this.prisma.paymentIntent.findMany({
       where: {
         provider: PaymentGateway.CENTUMPAY,
@@ -301,25 +301,23 @@ export class PaymentService {
       orderBy: { updatedAt: 'asc' },
       take: limit,
     });
-    // Reserva APARTE y acotada para las ventas viejas de órdenes reemplazadas: una venta así no sale de PENDING mientras
-    // nadie la paga, y en la misma consulta que las nuevas (más viejas = primero) llenaban el lote de 50 y dejaban sin
-    // conciliar los pagos de verdad. Rotan por `updatedAt` (la que se acaba de mirar pasa al final), así que todas se
-    // ven aunque sean muchas, a costa de a lo más REPLACED_BATCH consultas extra por corrida.
-    const replacedIntents = await this.prisma.paymentIntent.findMany({
+    // Reserva APARTE y acotada para las de más de 6 h: una venta que nadie paga no sale de PENDING, y en la misma
+    // consulta que las nuevas les quitaría turno. Rotan por `updatedAt` igual que las otras, así que todas se ven aunque
+    // sean muchas, a costa de a lo más OLD_SALES_BATCH consultas extra por corrida.
+    const oldIntents = await this.prisma.paymentIntent.findMany({
       where: {
         provider: PaymentGateway.CENTUMPAY,
         status: PaymentStatus.PENDING,
-        createdAt: { gte: sinceReplaced, lt: since },
+        createdAt: { gte: sinceToken, lt: since },
         orderId: { not: null },
         NOT: { externalId: { startsWith: 'pending_' } },
-        metadata: { path: ['replacedByOrderId'], string_contains: '' },
       },
       orderBy: { updatedAt: 'asc' },
-      take: Math.min(REPLACED_BATCH, limit),
+      take: Math.min(OLD_SALES_BATCH, limit),
     });
     let completed = 0;
     let failed = 0;
-    for (const intent of [...intents, ...replacedIntents]) {
+    for (const intent of [...intents, ...oldIntents]) {
       const outcome = await this.settleCentumPayIntent(intent);
       if (outcome === 'completed') completed++;
       else if (outcome === 'failed') failed++;
@@ -334,7 +332,7 @@ export class PaymentService {
           );
       }
     }
-    return { checked: intents.length + replacedIntents.length, completed, failed };
+    return { checked: intents.length + oldIntents.length, completed, failed };
   }
 
   /** Consulta una venta en CentumPay y completa o falla su orden. */
@@ -2523,7 +2521,9 @@ export class PaymentService {
         [{ status: 'COMPLETED', amount: done._sum.amount ?? 0 }],
         enCentavos(enCaja)
       );
-      full = new Decimal(enPesos(devuelto)).greaterThanOrEqualTo(charged.minus(SETTLEMENT_TOLERANCE));
+      full = new Decimal(enPesos(devuelto)).greaterThanOrEqualTo(
+        charged.minus(SETTLEMENT_TOLERANCE)
+      );
       // Cobrada sin boletos nunca fue venta: devuelta entera queda cancelada, no «reembolsada», para que ni las ventas
       // ni la liquidación del promotor la cuenten.
       const estado = orderMeta?.status;
@@ -2532,8 +2532,7 @@ export class PaymentService {
 
       // Nunca se baja de REFUNDED a parcial.
       if (!cerrada) {
-        const sinBoletos =
-          estado === OrderStatus.PENDING_REFUND || estado === OrderStatus.FAILED;
+        const sinBoletos = estado === OrderStatus.PENDING_REFUND || estado === OrderStatus.FAILED;
         const siguiente = sinBoletos
           ? full
             ? OrderStatus.CANCELLED
