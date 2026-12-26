@@ -1,0 +1,169 @@
+name: Probar un parche sin subirlo
+
+# Aplica un parche (git diff) sobre main y corre los tipos y las pruebas, SIN subir nada a main ni abrir ramas.
+# Sirve cuando la laptop no tiene memoria para compilar (Android, jest con base) y el cambio todavía no debe entrar.
+# El parche va comprimido en la entrada: `gzip -9c x.diff | base64 -w0` (la entrada tiene un tope de ~65 000
+# caracteres). Se lanza SOLO a mano:
+#   gh workflow run probar-parche.yml -f destino=api -f sha1=<sha1 del .diff> -f parche="$(gzip -9c x.diff | base64 -w0)"
+# No usa secretos: las llaves de abajo son las de CI, igual que ci.yml, y la base es efímera.
+
+on:
+  workflow_dispatch:
+    inputs:
+      destino:
+        description: 'api (tipos + jest, con base) o android (compilar + pruebas unitarias)'
+        required: true
+        type: choice
+        options: [api, android]
+      parche:
+        description: 'git diff comprimido: gzip -9c x.diff | base64 -w0'
+        required: true
+        type: string
+      sha1:
+        description: 'sha1 del .diff sin comprimir (se comprueba antes de aplicar)'
+        required: true
+        type: string
+      jest:
+        description: 'api: patrón de jest para las pruebas con base (vacío = solo las .db.spec que toca el parche)'
+        required: false
+        type: string
+        default: ''
+
+concurrency:
+  group: probar-parche-${{ inputs.sha1 }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    if: ${{ inputs.destino == 'api' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: boletera
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/boletera?schema=public
+      REDIS_URL: redis://localhost:6379
+      # Mismas llaves SOLO de CI que ci.yml (no protegen nada; la base es efímera).
+      JWT_SECRET: ci-4f8a1d3b9c7e2a6d5b0f4c8e1a3d7b9f2c6e0a4d8b1f5c9e
+      TICKET_QR_SECRET: ci-9e2c6a0d4b8f1c5e9a3d7b1f5c9e2a6d0b4f8c1e5a9d3b7f
+      INTERNAL_API_SECRET: ci-7b3f9d1c5a8e2b6f0d4a8c2e6b0f4d8a1c5e9b3f7d1a5c9e
+      # Base desechable para las pruebas con base: cualquiera de estos nombres la encuentra.
+      PRUEBA_DB_URL: postgresql://postgres:postgres@localhost:5432/boletera_parche_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar el parche
+        env:
+          PARCHE: ${{ inputs.parche }}
+          SHA1: ${{ inputs.sha1 }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$PARCHE" | base64 -d | gunzip > /tmp/parche.diff
+          echo "$SHA1  /tmp/parche.diff" | sha1sum -c -
+          git apply --stat /tmp/parche.diff
+          git apply /tmp/parche.diff
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:generate
+      - name: Aplicar migraciones (con las del parche)
+        run: pnpm --filter @boletera/database exec prisma migrate deploy
+      - name: Compilar paquetes
+        run: pnpm exec turbo run build --filter='./packages/*'
+      - name: Tipos del API
+        run: pnpm --filter @boletera/api exec tsc --noEmit -p tsconfig.json
+      - name: Ninguna prueba compila
+        run: node scripts/ci/pruebas-sin-compilar.mjs
+      - name: Pruebas del API
+        run: pnpm --filter @boletera/api exec jest --passWithNoTests
+      - name: Pruebas con base que toca el parche
+        env:
+          PATRON: ${{ inputs.jest }}
+        run: |
+          set -euo pipefail
+          PGPASSWORD=postgres psql -h localhost -U postgres -d boletera -v ON_ERROR_STOP=1 \
+            -c 'CREATE DATABASE boletera_parche_test'
+          DATABASE_URL="$PRUEBA_DB_URL" pnpm --filter @boletera/database exec prisma migrate deploy
+          if [ -z "$PATRON" ]; then
+            PATRON=$(grep -E '^\+\+\+ b/apps/api/.*\.db\.spec\.ts$' /tmp/parche.diff | sed 's#^+++ b/apps/api/##' | paste -sd'|' -)
+          fi
+          if [ -z "$PATRON" ]; then echo "El parche no toca pruebas con base"; exit 0; fi
+          export HOLD_CLAIM_DB_URL="$PRUEBA_DB_URL" PAID_DELIVERY_DB_URL="$PRUEBA_DB_URL" POS_VENTA_DB_URL="$PRUEBA_DB_URL"
+          pnpm --filter @boletera/api exec jest --runInBand "$PATRON"
+
+  android:
+    if: ${{ inputs.destino == 'android' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANDROID_DIR: apps/mobile-native/android
+    steps:
+      - uses: actions/checkout@v4
+      - name: Aplicar el parche
+        env:
+          PARCHE: ${{ inputs.parche }}
+          SHA1: ${{ inputs.sha1 }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$PARCHE" | base64 -d | gunzip > /tmp/parche.diff
+          echo "$SHA1  /tmp/parche.diff" | sha1sum -c -
+          git apply --stat /tmp/parche.diff
+          git apply /tmp/parche.diff
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Aceptar licencias del SDK de Android
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Compilar Kotlin (debug)
+        run: |
+          set -euo pipefail
+          cd "$ANDROID_DIR"
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace :app:compileDebugKotlin
+      - name: Pruebas unitarias (debug)
+        run: |
+          set -euo pipefail
+          cd "$ANDROID_DIR"
+          ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
+      - name: Guardar el reporte de pruebas si algo falla
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: parche-android-reporte-${{ github.run_number }}
+          path: |
+            ${{ env.ANDROID_DIR }}/app/build/reports/**
+            ${{ env.ANDROID_DIR }}/app/build/test-results/**
+          if-no-files-found: ignore
+          retention-days: 7
