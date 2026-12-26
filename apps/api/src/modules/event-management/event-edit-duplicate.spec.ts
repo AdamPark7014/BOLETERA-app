@@ -245,6 +245,16 @@ describe('EventManagementService.updateEvent / duplicateEvent', () => {
     await expect(
       service.updateEvent('org1', 'ev1', { policies: { refundTerms: 'corto' } })
     ).rejects.toThrow('20 a 1,500');
+    for (const malo of [0, false, {}, [texto]])
+      await expect(
+        service.updateEvent('org1', 'ev1', { policies: { refundTerms: malo as never } })
+      ).rejects.toThrow('deben ser texto');
+    expect(prisma.event.update).toHaveBeenCalledTimes(2);
+
+    // Se guarda tal cual, como texto: quien lo pinta lo escapa.
+    const etiquetas = '<b>Sin reembolso</b>,\nsalvo cancelación.';
+    await service.updateEvent('org1', 'ev1', { policies: { refundTerms: `${etiquetas}\u0000` } });
+    expect(guardado(2).cancellationPolicy).toBe(etiquetas);
   });
 
   it('updateEvent guarda las edades validadas y permite quitarlas', async () => {

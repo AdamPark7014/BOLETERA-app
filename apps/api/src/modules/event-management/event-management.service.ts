@@ -1258,7 +1258,12 @@ export class EventManagementService {
       meta.eventPolicies = next;
       // Se guarda donde ya lo busca el aviso de publicar (`hasDocumentedRefundTerms`).
       if (refundTerms !== undefined) {
-        const text = typeof refundTerms === 'string' ? refundTerms.trim() : '';
+        // Solo `null` o vacío las quitan: un valor de otro tipo es un error, no una orden de borrarlas.
+        if (refundTerms !== null && typeof refundTerms !== 'string') {
+          throw new BadRequestException('Las condiciones de reembolso deben ser texto.');
+        }
+        // Texto plano: sin caracteres de control (Postgres rechaza el nulo); los saltos de línea se quedan.
+        const text = (refundTerms ?? '').replace(/[^\P{Cc}\n\t]/gu, '').trim();
         if (text === '') {
           delete meta.cancellationPolicy;
         } else if (text.length < 20 || text.length > 1500) {
