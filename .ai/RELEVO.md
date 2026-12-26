@@ -1,4 +1,5 @@
 # RELEVO
+> 26-12-2026 21:55 UTC · claude-code (respaldo) · Copia nocturna de la base fuera del servidor, una sola copia (la nueva borra la anterior tras leerse completa); restauración probada. Sin cambios de código. Detalle en BITACORA.md.
 > 26-12-2026 21:05 UTC · claude-code (API) · Hora en 24 h en correos y PDF (`82dcbc08`); imágenes de fuera de los eventos copiadas a `/media` (`cd51b2fa`). En main, sin publicar. Detalle en BITACORA.md.
 > 25-12 18:20 México · claude-code (módulos por perfil) · corrección en el Perfil por rol (detalle fuera del repo) (`a2c28d94`); Android visto con cada perfil, iPhone solo compilado. Las seis pantallas esperan el sí de Adam. Detalle en BITACORA.md.
 > 25-12 17:40 México · claude-code (módulos por perfil) · Diseños de las seis pantallas que faltan en las apps, esperan el sí de Adam: https://claude.ai/artifact/KUBQuWqXp3F5PErZ7ShY2y. «Hoy» de Android corregido (`dc56669b`). Detalle en BITACORA.md.

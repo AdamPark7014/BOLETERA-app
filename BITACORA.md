@@ -3,6 +3,14 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 21:55 UTC · claude-code (respaldo) · Black Ticket entra a la copia nocturna, con una sola copia
+
+- **Adam (26-12):** «Haces la copia de seguridad y la anterior se elimina».
+- **Hecho:** la base se copia cada noche fuera del servidor. La copia nueva se lee completa y solo entonces se borra la anterior; si falla, la anterior se queda y llega un aviso.
+- **Verificado:** primera copia restaurada en una base desechable, 89 tablas y 213,468 filas, iguales a producción. Dos fallas simuladas conservaron la copia anterior.
+- **No cubre:** las imágenes subidas. Sin cambios de código. El detalle está en la infra privada, fuera del repo.
+- **Paridad:** no aplica (sin pantallas ni API).
+
 ## 26-12-2026 21:05 UTC · claude-code (API) · Hora en 24 h en correos y PDF; imágenes de fuera copiadas a /media
 
 - **`82dcbc08`:** correos y boleto PDF dicen «Sábado, 13 de febrero de 2027, 20:05», en la zona del recinto y sin «GMT-6». Visto en un boleto y un correo de muestra armados en local; no se envió nada.
