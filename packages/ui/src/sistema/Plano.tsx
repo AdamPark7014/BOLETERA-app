@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { dineroCorto } from './dinero';
 import {
   geometriaPlano,
@@ -199,7 +199,15 @@ export function Plano({
         )}
       </svg>
       {mini || !geo.escenario ? null : (
-        <span className="esc-t" style={pct(geo.escenario.rotuloX, geo.escenario.rotuloY)}>
+        <span
+          className="esc-t"
+          style={
+            {
+              ...pct(geo.escenario.rotuloX, geo.escenario.rotuloY),
+              '--esc-w': (geo.escenario.ancho / vista.ancho).toFixed(3),
+            } as CSSProperties
+          }
+        >
           ESCENARIO
         </span>
       )}

@@ -25,6 +25,8 @@ export type Escenario = {
   labio: string;
   rotuloX: number;
   rotuloY: number;
+  /** Ancho de la orilla de arriba, donde va el rótulo. */
+  ancho: number;
 };
 
 export type GeometriaPlanoSistema = {
@@ -113,6 +115,7 @@ function formaEscenario(cx: number, abajo: number, ancho: number): Escenario {
     labio,
     rotuloX: cx,
     rotuloY: arriba + ancho * 0.11,
+    ancho: ancho * 0.85,
   };
 }
 
@@ -143,7 +146,7 @@ export function geometriaPlano(
   const alCentro = todas.filter((b) => Math.abs(b.x - centroX) <= total * 0.2);
   const primera = Math.min(...(alCentro.length ? alCentro : todas).map((b) => b.y));
   const ancho = Math.min(
-    Math.max(escenarioMapa?.width ?? total * 0.46, total * 0.34),
+    Math.max(escenarioMapa?.width ?? total * 0.46, total * 0.42),
     total * 0.62
   );
   const tope = primera - margen - 4;
