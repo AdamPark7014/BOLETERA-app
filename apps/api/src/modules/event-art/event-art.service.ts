@@ -10,6 +10,7 @@ import { measureQuality, pickBest, type ArtQuality } from './art-quality';
 import { ArtVision, type ArtVisionResult } from './art-vision';
 import type { ArtCandidateView, ArtFocal, ArtSourceInfo, Artwork, Box } from './art-types';
 import type { PosterInfo } from './art-copy';
+import { copyExternalImage, isExternalImage, isPromoterCopy } from './external-image';
 import { ImageRejected, normalizeSource, type SourceImage } from './image-io';
 import { isVersusTitle, searchNamesFor } from './name-match';
 import { safeGetImage } from './safe-fetch';
@@ -52,6 +53,8 @@ export function isOurs(
   hasArtwork: boolean
 ) {
   if (!image) return true;
+  // Un enlace de fuera, o su copia, siempre lo puso el promotor.
+  if (isExternalImage(image) || isPromoterCopy(image)) return false;
   if (hasArtwork || meta.aiArt) return true;
   return image.startsWith(ART_URL_PREFIX) || image.startsWith('/media/posters/');
 }
@@ -101,6 +104,7 @@ export class EventArtService {
   private readonly candidates = new TtlCache<ArtCandidate>(30 * 60 * 1000, 400);
   private readonly running = new Map<string, Promise<unknown>>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
+  private externalImages: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -257,6 +261,46 @@ export class EventArtService {
     }, 2500);
     timer.unref?.();
     this.timers.set(eventId, timer);
+  }
+
+  /**
+   * Trae a `/media` las imágenes del evento que apuntan a otro sitio. En segundo plano: guardar el evento no espera ni
+   * falla por un servidor ajeno; si no se puede traer, el enlace se queda como estaba. De una en una en todo el
+   * servidor: una serie de 50 fechas no baja ni decodifica 50 fotos a la vez.
+   */
+  queueExternalImages(orgId: string, eventId: string): void {
+    this.externalImages = this.externalImages
+      .then(() => this.copyExternalImages(orgId, eventId))
+      .then(() => undefined)
+      .catch((error) =>
+        this.logger.warn(`Imagen externa del evento ${eventId}: ${(error as Error).message}`)
+      );
+  }
+
+  async copyExternalImages(orgId: string, eventId: string): Promise<number> {
+    const event = await this.prisma.event.findFirst({
+      where: { id: eventId, organizationId: orgId },
+      select: { image: true, bannerImage: true },
+    });
+    let copied = 0;
+    for (const field of ['image', 'bannerImage'] as const) {
+      const url = event?.[field];
+      if (!url || !isExternalImage(url)) continue;
+      try {
+        const local = await copyExternalImage(url);
+        // Solo si sigue siendo la misma: mientras bajaba pudieron poner otra.
+        const saved = await this.prisma.event.updateMany({
+          where: { id: eventId, organizationId: orgId, [field]: url },
+          data: { [field]: local },
+        });
+        copied += saved.count;
+      } catch (error) {
+        this.logger.warn(
+          `Imagen externa del evento ${eventId} (${field}) sin copiar: ${(error as Error).message}`
+        );
+      }
+    }
+    return copied;
   }
 
   /** Lo que decide qué imagen se busca; si no cambia entre dos corridas, la imagen y su lectura se conservan. */

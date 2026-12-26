@@ -6,7 +6,7 @@
  * imagen sí viene de respuestas de terceros (Deezer, Wikimedia), por eso se revisa cada vez.
  */
 import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
+import { BlockList, isIP } from 'node:net';
 
 export const ART_HOSTS: RegExp[] = [
   /^api\.deezer\.com$/,
@@ -47,27 +47,38 @@ export type SafeFetchOptions = {
 const DEFAULTS = { timeoutMs: 6_000, maxBytes: 12 * 1024 * 1024 };
 const MAX_REDIRECTS = 3;
 
+/** Lo que no es internet pública: redes internas, enlace local, reservadas, de documentación y multidifusión. */
+const NOT_PUBLIC_V4 = new BlockList();
+for (const [net, bits] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 3],
+] as const)
+  NOT_PUBLIC_V4.addSubnet(net, bits, 'ipv4');
+
+/** En IPv6 solo se conecta a lo global (2000::/3), sin los túneles que esconden una IPv4 (Teredo y 6to4). */
+const GLOBAL_V6 = new BlockList();
+GLOBAL_V6.addSubnet('2000::', 3, 'ipv6');
+const TUNNEL_V6 = new BlockList();
+TUNNEL_V6.addSubnet('2001::', 32, 'ipv6');
+TUNNEL_V6.addSubnet('2001:db8::', 32, 'ipv6');
+TUNNEL_V6.addSubnet('2002::', 16, 'ipv6');
+
 export function isPrivateAddress(ip: string): boolean {
-  const v4 = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(ip);
-  if (v4) {
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      a >= 224
-    );
-  }
-  const v6 = ip.toLowerCase();
-  if (v6 === '::1' || v6 === '::') return true;
-  if (v6.startsWith('fe80') || v6.startsWith('fc') || v6.startsWith('fd')) return true;
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
-  if (mapped) return isPrivateAddress(mapped[1]);
-  return false;
+  const family = isIP(ip);
+  if (family === 4) return NOT_PUBLIC_V4.check(ip, 'ipv4');
+  if (family === 6) return !GLOBAL_V6.check(ip, 'ipv6') || TUNNEL_V6.check(ip, 'ipv6');
+  return true;
 }
 
 export function assertAllowedUrl(raw: string, hosts: RegExp[] = ART_HOSTS): URL {

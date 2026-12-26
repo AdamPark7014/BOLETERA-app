@@ -221,6 +221,7 @@ export class EventManagementService {
 
     this.logger.log(`Event created: ${event.id} (${event.title})`);
     this.art?.queueEvent(orgId, event.id);
+    if (data.imageUrl) this.art?.queueExternalImages(orgId, event.id);
     return event;
   }
 
@@ -280,11 +281,13 @@ export class EventManagementService {
       throw new BadRequestException('Indica imageUrl y/o bannerImageUrl');
     }
 
-    return await this.prisma.event.update({
+    const updated = await this.prisma.event.update({
       where: { id: eventId },
       data: patch,
       include: { venue: true },
     });
+    this.art?.queueExternalImages(orgId, eventId);
+    return updated;
   }
 
   async createEventSeries(
@@ -1312,6 +1315,7 @@ export class EventManagementService {
     ) {
       this.art?.queueEvent(orgId, eventId);
     }
+    if (patch.imageUrl || patch.bannerImageUrl) this.art?.queueExternalImages(orgId, eventId);
     return updated;
   }
 

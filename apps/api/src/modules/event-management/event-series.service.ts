@@ -4,6 +4,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { EventSeriesStatus, EventStatus, Prisma, TicketStatus } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
@@ -25,6 +26,7 @@ import {
 } from '@boletera/shared';
 import { eventDateMark } from '../../common/event-dates';
 import { isPublicCatalogEvent } from '../../common/event-visibility';
+import { EventArtService } from '../event-art/event-art.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { inheritPromoterAccess } from './promoter-access-inherit';
 
@@ -273,7 +275,10 @@ export function annotateConflicts(
 export class EventSeriesService {
   private logger = new Logger(EventSeriesService.name);
 
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private art?: EventArtService
+  ) {}
 
   private requireOrg(orgId: string | undefined): string {
     if (!orgId) throw new BadRequestException('Tu usuario no tiene organización');
@@ -677,7 +682,7 @@ export class EventSeriesService {
     const zone = template.zoneName?.trim();
     const status = input?.publish ? EventStatus.SCHEDULED : EventStatus.DRAFT;
 
-    await this.prisma.$transaction(
+    const created = await this.prisma.$transaction(
       async (tx) => {
         const newIds: string[] = [];
         for (const [i, item] of annotated.entries()) {
@@ -740,9 +745,13 @@ export class EventSeriesService {
           where: { id: series.id },
           data: { recurrence: JSON.parse(JSON.stringify(nextRule)) as Prisma.InputJsonValue },
         });
+        return newIds;
       },
       { timeout: 60_000 }
     );
+    if (template.imageUrl) {
+      for (const id of created) this.art?.queueExternalImages(organizationId, id);
+    }
 
     this.logger.log(`Serie ${series.id} extendida con ${annotated.length} fecha(s)`);
     return { added: annotated.length, series: await this.getSeries(organizationId, series.id) };

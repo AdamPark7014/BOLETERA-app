@@ -6,6 +6,7 @@
  * puso por su cuenta. Se puede repetir: lo que ya tiene arte no se vuelve a tocar.
  */
 import { Prisma } from '@prisma/client';
+import { isPromoterCopy } from './external-image';
 
 export type BackfillOptions = {
   apply: boolean;
@@ -52,6 +53,7 @@ const ONGOING = ['DRAFT', 'SCHEDULED', 'LIVE', 'RESCHEDULED'];
 /** Mismo criterio que el servicio: una imagen que no es nuestra es del promotor y se respeta. */
 export function ownsImage(image: unknown): boolean {
   if (!image || typeof image !== 'string') return true;
+  if (isPromoterCopy(image)) return false;
   return image.startsWith('/media/art/') || image.startsWith('/media/posters/');
 }
 
