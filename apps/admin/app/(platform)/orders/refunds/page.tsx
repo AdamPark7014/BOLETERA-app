@@ -26,6 +26,7 @@ import bt from '../_bt/bt.module.scss';
 import { readListPage, refundReasonWord } from '../_bt/read';
 import { formatMoney } from '../_ui/format';
 import { orderStatusMeta, refundStatusMeta } from '../_ui/orderModel';
+import { CobrosExternos } from './CobrosExternos';
 
 type RefundRow = {
   id: string;
@@ -144,7 +145,15 @@ function ColaBody() {
   if (loading || !token) return <p className={styles.quiet}>Cargando reembolsos.</p>;
 
   return (
-    <QueueView token={token} rows={rows} hasMore={hasMore} reload={() => setNonce((n) => n + 1)} />
+    <>
+      <QueueView
+        token={token}
+        rows={rows}
+        hasMore={hasMore}
+        reload={() => setNonce((n) => n + 1)}
+      />
+      <CobrosExternos token={token} role={session.role} organizationId={session.orgId} />
+    </>
   );
 }
 

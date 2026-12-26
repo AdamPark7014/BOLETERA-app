@@ -43,7 +43,8 @@ async function porDevolver(token: string): Promise<Alert[]> {
       label: cifras.length ? `Por devolver ${cifras.join(' y ')}` : 'Órdenes por devolver',
       detalle: r.since ? `el más viejo ${formatRelative(r.since)}` : undefined,
       count: r.count,
-      href: '/orders?estado=PENDING_REFUND',
+      // Ahí están los de reventa, abonos y membresías, y la liga a las ventas de boletos.
+      href: '/orders/refunds',
       tone: 'danger',
     },
   ];

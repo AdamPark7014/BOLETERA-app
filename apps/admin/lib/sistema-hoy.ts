@@ -278,8 +278,8 @@ function diasPara(iso: string, ahora: number): number {
 }
 
 /**
- * La palabra y el color del avance de un evento, con los mismos cortes que las alertas del API. Sin ventas o sin
- * con qué comparar no hay verde ni azul: a un día sin vender nada ya va atrasado.
+ * La palabra y el color del avance de un evento, con los mismos cortes que las alertas del API. Sin ventas
+ * no hay verde ni azul; con ventas y sin con qué comparar dice «En venta», del mismo verde que en la ficha: a un día sin vender nada ya va atrasado.
  */
 export function ritmoDe(
   fila: { paceDelta: number; expectedPace: number } | undefined,
@@ -295,7 +295,7 @@ export function ritmoDe(
       ? { texto: 'Atrasado', tono: 'bad', esperado }
       : { texto: 'Sin ventas aún', tono: 'gris', esperado };
   }
-  if (!fila || esperado == null) return { texto: 'En venta', tono: 'gris', esperado: null };
+  if (!fila || esperado == null) return { texto: 'En venta', tono: 'ok', esperado: null };
   const desvio = Math.round(fila.paceDelta * 100);
   if (desvio <= -30) return { texto: 'Atrasado', tono: 'bad', esperado };
   if (desvio <= -10) return { texto: 'Vigilar', tono: 'warn', esperado };

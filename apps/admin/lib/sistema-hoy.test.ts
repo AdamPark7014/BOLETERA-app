@@ -158,7 +158,7 @@ test('sin ventas o sin con qué comparar, nunca en verde ni azul', () => {
   assert.equal(ritmoDe(undefined, true, lejos, AHORA).tono, 'gris');
   assert.deepEqual(ritmoDe(enCero, true, { ...lejos, vendidos: 3 }, AHORA), {
     texto: 'En venta',
-    tono: 'gris',
+    tono: 'ok',
     esperado: null,
   });
 });
