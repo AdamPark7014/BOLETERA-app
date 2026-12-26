@@ -54,6 +54,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -63,13 +64,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import mx.boletera.mobile.data.CatalogEvent
 import mx.boletera.mobile.data.FechaEvento
+import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.UsoArte
 import mx.boletera.mobile.ui.comprador.NivelZonas
 import mx.boletera.mobile.ui.comprador.diaYHora
 import mx.boletera.mobile.ui.comprador.direccionSinRepetir
-import mx.boletera.mobile.ui.comprador.escalaDeLetra
 import mx.boletera.mobile.ui.comprador.letraGrande
 import mx.boletera.mobile.ui.comprador.precio
 import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
@@ -173,8 +175,8 @@ fun V4FichaEvento(
         return
     }
     val matiz = rememberMatizDelEvento(event.arte, event.image)
-    val escala = escalaDeLetra().coerceIn(1f, 1.3f)
-    val altoArte = (320f * escala).dp
+    // La foto manda: casi dos tercios de la pantalla, y la tarjeta de fecha y recinto se asoma debajo.
+    val altoArte = (LocalConfiguration.current.screenHeightDp * 0.62f).coerceIn(440f, 596f).dp
     val desplazamiento = rememberScrollState()
     val densidad = LocalDensity.current
     // El encabezado (volver, nombre, guardar, compartir) es de cristal sobre el arte y se vuelve sólido al subirlo: nada pasa por
@@ -188,41 +190,18 @@ fun V4FichaEvento(
     // Fondo neutro del sistema: el color del evento va solo en los acentos (nada de fondos teñidos que se ven sucios).
     V4Tema(matiz = matiz, barrasClaras = sobreArte, conLavado = false) {
         val c = LocalV4.current
-        val tinte = LocalV4Tinte.current
         var altoBarraPx by remember { mutableIntStateOf(0) }
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().verticalScroll(desplazamiento)) {
-                V4CabeceraDeArte(event, altoArte)
+                V4CabeceraDeArte(event, altoArte, ahora)
 
                 Column(
-                    Modifier.fillMaxWidth().v4Solape(64.dp).padding(horizontal = V4Dim.Pad),
+                    Modifier.fillMaxWidth().v4Solape(SOLAPE_DE_FICHA).padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec),
                 ) {
-                    // Categoría, edad y nombre.
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        val categoria = event.category?.takeIf { it.isNotBlank() }?.let { V4Mod.categoria(it) }
-                        val edad = event.ageSummary?.takeIf { it.isNotBlank() && it.length <= 26 }
-                        if (categoria != null || edad != null) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (categoria != null) {
-                                    V4Pastilla(categoria.nombre, fondo = tinte.evSoft, letra = tinte.evInk, modulo = categoria.id)
-                                }
-                                if (edad != null) V4Pastilla(edad, fondo = c.card, filo = c.line2)
-                            }
-                        }
-                        Text(
-                            event.title,
-                            color = c.tx,
-                            style = V4Letra.Title,
-                            maxLines = 5,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { heading() },
-                        )
-                    }
+                    V4CuandoYDonde(event, ahora, onCalendario, onComoLlegar, seguirRecinto)
 
                     if (event.fechas.size > 1) V4EligeFecha(event.fechas, event.id, onFecha)
-
-                    V4CuandoYDonde(event, ahora, onCalendario, onComoLlegar, seguirRecinto)
 
                     when {
                         agotado && avisoVentaProxima != null -> avisoVentaProxima()
@@ -294,44 +273,64 @@ private fun Modifier.v4Solape(arriba: Dp): Modifier = layout { medible, restricc
 
 /* ── Arte a sangre ── */
 
+/** Lo que la tarjeta de fecha y recinto se monta sobre la foto. */
+private val SOLAPE_DE_FICHA = 38.dp
+
+/** La foto entera del evento con su nombre, la gira, de qué es y cuánto falta. Crece si el nombre es largo o la letra grande. */
 @Composable
-private fun V4CabeceraDeArte(event: CatalogEvent, alto: Dp) {
-    val c = LocalV4.current
-    Box(Modifier.fillMaxWidth().height(alto)) {
+private fun V4CabeceraDeArte(event: CatalogEvent, alto: Dp, ahora: Long) {
+    val partes = remember(event.title) { V4BoletoLogica.partirTitulo(event.title) }
+    val ahoraViva by rememberAhoraViva()
+    val inicio = remember(event.startsAt) { FormatoEquipo.parseInstante(event.startsAt) }
+    // La cuenta corre sola; `ahora` manda si va adelante (pruebas y vistas previas).
+    val momento = maxOf(ahora, ahoraViva)
+    val cuenta = inicio?.takeIf { it > momento }?.let { V4InicioBoletoLogica.cuenta(it, momento, V4InicioBoletoLogica.zonaDe(event.timezone)) }
+    val deQue = listOfNotNull(
+        event.category?.takeIf { it.isNotBlank() }?.let { V4Mod.categoria(it).nombre },
+        event.ageSummary?.takeIf { it.isNotBlank() && it.length <= 26 },
+    ).joinToString(" · ")
+    Box(Modifier.fillMaxWidth().heightIn(min = alto).background(V4Negro)) {
         V4ImagenEvento(
             url = event.image,
             titulo = event.title,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.matchParentSize(),
             arte = event.arte,
             uso = UsoArte.TELEFONO,
             anchoPx = 1080,
             tituloDeRespaldo = false,
         )
-        // Velo de arriba: los botones de cristal y la hora se leen sobre cualquier foto.
+        // Los botones de cristal y la hora se leen arriba, y el nombre abajo, sobre cualquier foto; en medio la foto queda limpia.
         Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(140.dp)
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
-        )
-        // Lavado de abajo: el arte se funde con el fondo neutro de la pantalla. Más corto y con la curva suave (casi nada arriba, todo
-        // abajo) para que en Marfil la foto no pierda su parte de abajo en una franja gris.
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(96.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.35f to c.bg.copy(alpha = 0.10f),
-                        0.65f to c.bg.copy(alpha = 0.45f),
-                        0.88f to c.bg.copy(alpha = 0.86f),
-                        1f to c.bg,
-                    ),
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    0f to V4Negro.copy(alpha = 0.60f),
+                    0.22f to V4Negro.copy(alpha = 0f),
+                    0.42f to V4Negro.copy(alpha = 0f),
+                    0.76f to V4Negro.copy(alpha = 0.85f),
+                    1f to V4Negro,
                 ),
+            ),
         )
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                // Arriba, lo que ocupan los botones; abajo, lo que tapa la tarjeta.
+                .padding(start = 22.dp, end = 22.dp, top = 140.dp, bottom = SOLAPE_DE_FICHA + 22.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (deQue.isNotEmpty()) Text(deQue, color = V4Oro.C300, style = V4Letra.LabelStrong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                partes.first,
+                color = Color.White,
+                style = if (partes.first.length <= 24) V4Letra.Display.copy(fontSize = 46.sp, lineHeight = 46.sp) else V4Letra.Display,
+                maxLines = 5,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            partes.second?.let { Text(it, color = Color.White.copy(alpha = 0.87f), style = V4Letra.Body.copy(fontSize = 18.sp, lineHeight = 24.sp), maxLines = 3, overflow = TextOverflow.Ellipsis) }
+            if (cuenta != null) V4CuentaEnCeldas(cuenta, Modifier.padding(top = 6.dp))
+        }
     }
 }
 
@@ -488,20 +487,20 @@ private fun V4CuandoYDonde(
     }
 }
 
-/** Botón redondo con el color del evento: zona táctil de 48 dp. */
+/** Botón redondo neutro: zona táctil de 48 dp. */
 @Composable
 private fun V4AccionCircular(@DrawableRes glifo: Int, descripcion: String, onClick: () -> Unit) {
-    val tinte = LocalV4Tinte.current
+    val c = LocalV4.current
     Box(
         Modifier
             .size(V4Dim.Tap)
             .clip(CircleShape)
-            .background(tinte.evSoft)
+            .background(c.bg2)
             .clickable(role = Role.Button, onClickLabel = descripcion, onClick = onClick)
             .semantics { contentDescription = descripcion },
         contentAlignment = Alignment.Center,
     ) {
-        V4Icono(glifo, tinte.ev, tam = 22.dp)
+        V4Icono(glifo, c.tx, tam = 22.dp)
     }
 }
 
@@ -522,7 +521,7 @@ private fun V4EligeTuLugar(
 ) {
     val franja = remember(niveles) { V4EventoLogica.nivelesDePrecio(niveles) }
     Column {
-        V4Seccion("Elige tu lugar", accion = "Mapa completo", glifoAccion = V4Gl.ArrowsOut, onAccion = onElegirLugares)
+        V4Seccion("Elige tu lugar", accion = "Mapa completo", glifoAccion = V4Gl.ArrowsOut, colorAccion = LocalV4.current.goldText, onAccion = onElegirLugares)
         Spacer(Modifier.height(V4Dim.TituloAContenido))
         V4Tarjeta(modifier = Modifier.fillMaxWidth(), radio = V4Dim.RXl) {
             // El selector va FUERA del dibujo: nunca tapa el recinto.
@@ -551,7 +550,10 @@ private fun V4EligeTuLugar(
                     V4VistaPrevia(onClick = onElegirLugares)
                 }
             }
-            if (franja.isNotEmpty()) V4FranjaDePrecios(franja, onClick = onElegirLugares)
+            if (franja.isNotEmpty()) {
+                V4Linea()
+                V4RenglonesDeNivel(franja, onElegirLugares)
+            }
         }
     }
 }
@@ -1208,27 +1210,39 @@ private fun V4PlanoGrande(
     }
 }
 
-/** Los niveles en renglones (tableta horizontal): su color en el plano, el nombre y cuántos quedan, y el precio final a la derecha. */
+/** Los niveles en su propia tarjeta (tableta horizontal). */
 @Composable
 private fun V4ListaDeNiveles(franja: List<V4NivelDePrecio>, onClick: () -> Unit) {
     if (franja.isEmpty()) return
+    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl) { V4RenglonesDeNivel(franja, onClick) }
+}
+
+/** Un renglón por nivel: su color en el plano, el nombre y cuántos quedan, y el precio final a la derecha. Tocarlo abre el mapa. */
+@Composable
+private fun V4RenglonesDeNivel(franja: List<V4NivelDePrecio>, onClick: () -> Unit) {
     val c = LocalV4.current
     val tinte = LocalV4Tinte.current
-    V4Tarjeta(Modifier.fillMaxWidth(), radio = V4Dim.RXl, onClick = onClick, etiquetaDeToque = "Elegir lugares") {
+    Column(Modifier.fillMaxWidth()) {
         franja.forEachIndexed { i, n ->
-            if (i > 0) V4Linea(Modifier.padding(horizontal = 16.dp))
+            if (i > 0) V4Linea(Modifier.padding(horizontal = 18.dp))
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClickLabel = "Elegir lugares", onClick = onClick)
+                    .heightIn(min = 72.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(if (n.agotado) c.seatOff else colorDeRampa(tinte, n.posicionEnRampa)))
+                Box(Modifier.size(14.dp, 44.dp).clip(RoundedCornerShape(7.dp)).background(if (n.agotado) c.seatOff else colorDeRampa(tinte, n.posicionEnRampa)))
                 Column(Modifier.weight(1f)) {
-                    Text(n.nombre, color = c.tx, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    val libres = V4EventoLogica.textoDeLibres(n)
-                    if (libres.isNotEmpty()) Text(libres, color = c.tx3, style = V4Letra.Meta, maxLines = 1)
+                    Text(n.nombre, color = if (n.agotado) c.tx3 else c.tx, style = V4Letra.FigS, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    val libres = V4EventoLogica.textoDeDisponibles(n)
+                    val pocos = V4EventoLogica.quedanPocos(n)
+                    if (libres.isNotEmpty()) Text(libres, color = if (pocos) c.goldText else c.tx3, style = if (pocos) V4Letra.LabelStrong else V4Letra.Label, maxLines = 1)
                 }
-                TextoQueSeEncoge(precio(n.desde), style = V4Letra.FigS, color = if (n.agotado) c.tx3 else c.tx)
+                Text(precio(n.desde), color = if (n.agotado) c.tx3 else c.tx, style = V4Letra.FigS, maxLines = 1, softWrap = false)
+                V4Icono(V4Gl.CaretRight, c.tx3, tam = 18.dp)
             }
         }
     }

@@ -112,6 +112,18 @@ object V4EventoLogica {
         else -> "${mx.boletera.mobile.data.miles(n.libres)} libres"
     }
 
+    /** Con menos de estos lugares se dice «Quedan 81», en dorado. */
+    private const val POCOS = 100
+
+    fun quedanPocos(n: V4NivelDePrecio): Boolean = !n.agotado && n.libres != null && n.libres in 1 until POCOS
+
+    /** El renglón de una zona en la ficha: «Quedan 81», «Queda 1», «1,240 libres» o «Agotado». */
+    fun textoDeDisponibles(n: V4NivelDePrecio): String = when {
+        !quedanPocos(n) -> textoDeLibres(n)
+        n.libres == 1 -> "Queda 1"
+        else -> "Quedan ${n.libres}"
+    }
+
     /**
      * Lo que dice la hoja de Elegir lugares de los asientos elegidos: «Fila F · Asientos 11 y 12», «Palco 3 · Fila A · Asiento 7».
      * Los números van de menor a mayor; con asientos de varias filas, cada fila va con los suyos.

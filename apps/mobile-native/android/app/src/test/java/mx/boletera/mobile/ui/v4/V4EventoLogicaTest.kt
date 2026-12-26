@@ -61,6 +61,7 @@ class V4EventoLogicaTest {
         assertEquals(listOf(0f, 1f, 2f, 3f), franja.map { it.posicionEnRampa })
         assertEquals("4 libres", V4EventoLogica.textoDeLibres(franja[0]))
         assertEquals("89 libres", V4EventoLogica.textoDeLibres(franja[3]))
+        assertEquals("Quedan 89", V4EventoLogica.textoDeDisponibles(franja[3]))
     }
 
     @Test
@@ -76,6 +77,7 @@ class V4EventoLogicaTest {
         val palco = franja.first { it.nombre == "Palco" }
         assertTrue(palco.agotado)
         assertEquals("Agotado", V4EventoLogica.textoDeLibres(palco))
+        assertEquals("Agotado", V4EventoLogica.textoDeDisponibles(palco))
     }
 
     @Test

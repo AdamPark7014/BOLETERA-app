@@ -42,7 +42,7 @@ CUENTAS = {
 # Lo primero que se ve ya dentro de cada app (sirve para saber que el inicio de sesión funcionó).
 HOME = {
     # Si hay un boleto de un evento en menos de 48 h, la app abre en «Boletos» y no en «Inicio».
-    "comprador": ["Buscar eventos", "Todas las ciudades", "Próximos eventos", "Más para ti", "Esta semana", "Mostrar QR", "Aún no tienes boletos", "Todavía no hay boletos aquí", "Próximos primero"],
+    "comprador": ["Buscar eventos", "Todas las ciudades", "Próximos eventos", "Más para ti", "Esta semana", "Mostrar QR", "Aún no tienes boletos", "Todavía no hay boletos aquí", "Reventa de boletos"],
     "admin": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
     "gerente": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
     "finanzas": ["Ventas de hoy", "Nada espera tu decisión", "esperan tu decisión", "espera tu decisión"],
@@ -699,14 +699,15 @@ def comprador(p: Pantalla) -> None:
         pestana(p, "Boletos", ["Próximos", "Todavía no hay boletos aquí", "Aún no tienes boletos"], t=30)
         time.sleep(2)
         p.captura("boletos", ["Próximos", "Todavía no hay boletos aquí", "Aún no tienes boletos"], t=15)
-        # «Pasados» ya no es una pestaña: es la segunda sección de la misma lista.
-        p.bajar(0.7)
-        p.volcar()
-        if p.hay(["Pasados"]):
-            p.captura("boletos-pasados", ["Pasados", "¿Compraste sin cuenta?"], t=8)
+        # «Pasados» es la segunda pestaña de la pantalla; al terminar se regresa a «Próximos».
+        if p.tocar_si_hay(re.compile(r"^Pasados( \d+)?$"), ymax=0.5):
+            time.sleep(1)
+            p.captura("boletos-pasados", ["¿Compraste sin cuenta?", "Agregar con código de orden"], t=8)
+            p.volcar()
+            p.tocar_si_hay(re.compile(r"^Próximos( \d+)?$"), ymax=0.5)
+            time.sleep(1)
         else:
-            p.omitir("boletos-pasados", "la cuenta de prueba no tiene eventos pasados", p.pantallazo())
-        p.al_inicio()
+            p.omitir("boletos-pasados", "no vi la pestaña «Pasados»", p.pantallazo())
         # Tocar la tarjeta del primer evento abre su boleto (la descripción termina en «N boletos» o «N boletos · zona»).
         if p.tocar([re.compile(r"\d+ boletos?( · .*)?$")], t=8, ymin=0.15, ymax=0.85):
             capturar_boleto(p, "boleto")
@@ -905,7 +906,7 @@ def abre_la_cartelera(p: Pantalla) -> bool:
 
 def salio_de_la_compra(p: Pantalla, como: str) -> None:
     """Tras salir de una compra hecha se ve Mis boletos, y la pestaña «Inicio» abre la cartelera (antes regresaba a la compra)."""
-    if p.esperar(["Próximos primero"], t=30) is None:
+    if p.esperar(["Reventa de boletos"], t=30) is None:
         raise RuntimeError(f"{como}: no llegó a Mis boletos")
     if not abre_la_cartelera(p):
         p.evidencia("salida-falla-inicio")

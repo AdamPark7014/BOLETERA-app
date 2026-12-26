@@ -428,7 +428,7 @@ private fun V4PieDelBoleto(p: V4ProximoEvento) {
 
 /** Tres, dos o una celda de cuenta regresiva; ya empezada la función, una celda ancha con «Empezó hace …». */
 @Composable
-private fun V4CuentaEnCeldas(cuenta: V4CuentaRegresiva, modifier: Modifier = Modifier) {
+internal fun V4CuentaEnCeldas(cuenta: V4CuentaRegresiva, modifier: Modifier = Modifier) {
     val forma = RoundedCornerShape(18.dp)
     val celda = Modifier
         .heightIn(min = 68.dp)

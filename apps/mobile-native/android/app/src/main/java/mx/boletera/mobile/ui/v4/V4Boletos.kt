@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -40,8 +39,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -107,6 +109,7 @@ fun V4BoletosScreen(
     onConfirmarCorreo: () -> Unit = {},
 ) {
     var agregando by remember { mutableStateOf(false) }
+    var pestana by rememberSaveable { mutableIntStateOf(0) }
     var refrescando by remember { mutableStateOf(false) }
     LaunchedEffect(estado.cargando) { if (!estado.cargando) refrescando = false }
     LaunchedEffect(refrescando) { if (refrescando) { delay(8000); refrescando = false } }
@@ -132,7 +135,10 @@ fun V4BoletosScreen(
                     state = lista,
                     contentPadding = PaddingValues(start = V4Dim.Pad, end = V4Dim.Pad, top = arriba + 12.dp, bottom = 32.dp),
                 ) {
-                    item(key = "encabezado") { V4EncabezadoDeBoletos(sinBoletos = !hayBoletos, onReventa = onReventa) }
+                    item(key = "encabezado") { V4EncabezadoDeBoletos(onReventa) }
+                    if (hayBoletos) item(key = "pestanas") {
+                        V4Segmentado(V4BoletosLogica.pestanas(proximos.size, pasados.size), pestana, { pestana = it }, Modifier.fillMaxWidth().padding(top = 16.dp), alto = 48.dp)
+                    }
                     if (estado.faltaCorreo) {
                         item(key = "confirmar-correo") {
                             Box(Modifier.padding(top = 16.dp)) {
@@ -209,26 +215,17 @@ fun V4BoletosScreen(
                             item(key = "sin-cuenta-vacio") { V4SinCuenta(onClick = { agregando = true }, primero = false) }
                         }
                         else -> {
-                            if (proximos.isNotEmpty()) {
-                                item(key = "t-proximos") { V4TituloConCuenta("Próximos", proximos.size, primero = true) }
-                                items(proximos, key = { "p-" + it.evento.id }) { g ->
-                                    V4TarjetaDeBoletos(g, visual(g.evento.id), ahora, onAbrirBoleto, onReenviar, onOlvidar)
-                                }
-                            } else if (pasados.isNotEmpty()) {
-                                item(key = "t-proximos-vacio") {
-                                    Column(Modifier.padding(top = V4Dim.GapSec), verticalArrangement = Arrangement.spacedBy(V4Dim.TituloAContenido)) {
-                                        Text("Próximos", color = c.tx, style = V4Letra.Section, modifier = Modifier.semantics { heading() })
-                                        Text(
-                                            "No tienes boletos de eventos que vengan. Los de eventos que ya pasaron están abajo.",
-                                            color = c.tx2,
-                                            style = V4Letra.Body,
-                                        )
-                                    }
-                                }
-                            }
-                            if (pasados.isNotEmpty()) {
-                                item(key = "t-pasados") { V4TituloConCuenta("Pasados", pasados.size, primero = false) }
-                                items(pasados, key = { "a-" + it.evento.id }) { g ->
+                            val visibles = if (pestana == 0) proximos else pasados
+                            if (visibles.isEmpty()) item(key = "nada") {
+                                Text(
+                                    if (pestana == 0) "No tienes boletos de eventos que vengan." else "Todavía no hay eventos pasados.",
+                                    color = c.tx2,
+                                    style = V4Letra.Body,
+                                    modifier = Modifier.padding(top = V4Dim.GapSec, bottom = 8.dp),
+                                )
+                            } else {
+                                item(key = "aire") { Spacer(Modifier.height(20.dp)) }
+                                items(visibles, key = { it.evento.id }) { g ->
                                     V4TarjetaDeBoletos(g, visual(g.evento.id), ahora, onAbrirBoleto, onReenviar, onOlvidar)
                                 }
                             }
@@ -258,21 +255,18 @@ fun V4BoletosScreen(
     }
 }
 
-/** «Boletos» y, a su lado, «Reventa»; si no caben en un renglón (letra grande), «Reventa» baja debajo del título. */
+/** «Mis boletos» y, a su lado, «Reventa»; si no caben en un renglón (letra grande), «Reventa» baja debajo del título. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun V4EncabezadoDeBoletos(sinBoletos: Boolean, onReventa: () -> Unit) {
+private fun V4EncabezadoDeBoletos(onReventa: () -> Unit) {
     val c = LocalV4.current
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("Boletos", color = c.tx, style = V4Letra.Title, modifier = Modifier.align(Alignment.CenterVertically).semantics { heading() })
-            V4BotonReventa(onReventa, Modifier.align(Alignment.CenterVertically))
-        }
-        V4BoletosLogica.subtitulo(sinBoletos)?.let { Text(it, color = c.tx3, style = V4Letra.Body) }
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Mis boletos", color = c.tx, style = V4Letra.Title, modifier = Modifier.align(Alignment.CenterVertically).semantics { heading() })
+        V4BotonReventa(onReventa, Modifier.align(Alignment.CenterVertically))
     }
 }
 
@@ -283,13 +277,13 @@ private fun V4BotonReventa(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val forma = RoundedCornerShape(50)
     Row(
         modifier
-            .heightIn(min = 52.dp)
+            .heightIn(min = 48.dp)
             .v4Sombra(1, forma)
             .clip(forma)
             .background(c.card)
             .then(if (c.oscuro) Modifier.border(1.dp, c.line, forma) else Modifier)
             .clickable(role = Role.Button, onClickLabel = "Reventa de boletos", onClick = onClick)
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 18.dp)
             .semantics { contentDescription = "Reventa de boletos" },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -299,34 +293,9 @@ private fun V4BotonReventa(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** El título de una sección con su cuenta en una pastilla: «Próximos 2». */
-@Composable
-private fun V4TituloConCuenta(titulo: String, cuenta: Int, primero: Boolean) {
-    val c = LocalV4.current
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = if (primero) V4Dim.GapSec else 28.dp, bottom = V4Dim.TituloAContenido)
-            .semantics(mergeDescendants = true) {
-                heading()
-                contentDescription = "$titulo, $cuenta"
-            },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(titulo, color = c.tx, style = V4Letra.Section)
-        Box(
-            Modifier.heightIn(min = 32.dp).widthIn(min = 32.dp).clip(CircleShape).background(c.bg2).padding(horizontal = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("$cuenta", color = c.tx2, style = V4Letra.Strong, maxLines = 1)
-        }
-    }
-}
-
 /**
- * Una tarjeta de la lista: cartel (82 × 108) con el día en una franja negra, título, cuándo, dónde y, abajo, el chip y los boletos. Los
- * eventos que ya pasaron se ven en una tarjeta más tenue y con la franja gris; nunca con el texto a medias de opacidad.
+ * Una tarjeta de la lista. Los próximos: la foto grande con el nombre encima y, abajo, tus lugares y «Abrir» con su QR. Los que ya
+ * pasaron: cartel chico y tenue con el día en una franja gris; nunca con el texto a medias de opacidad.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -341,7 +310,7 @@ private fun V4TarjetaDeBoletos(
     val c = LocalV4.current
     val ev = grupo.evento
     val pasado = grupo.pasado
-    val forma = RoundedCornerShape(V4Dim.RLg)
+    val forma = RoundedCornerShape(if (pasado) V4Dim.RLg else 24.dp)
     val grande = letraGrande()
     val chip = remember(ev, pasado, ahora) { V4BoletosLogica.chip(ev, pasado, ahora) }
     val primero = remember(grupo) { grupo.boletos.first() }
@@ -352,29 +321,31 @@ private fun V4TarjetaDeBoletos(
     }
     val cuando = V4BoletosLogica.cuando(ev.startsAt, ev.timezone)
     val abrir = { val b = boletoParaMostrar(grupo); onAbrirBoleto(b.cartera, b.boleto) }
-    Box(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-        Row(
+    Box(Modifier.fillMaxWidth().padding(bottom = if (pasado) 12.dp else 16.dp)) {
+        val toque = Modifier
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = if (pasado || ev.cancelado) "Abrir tus boletos de este evento" else "Mostrar el código QR",
+                onClick = abrir,
+                onLongClickLabel = "Más opciones",
+                onLongClick = { menu = true },
+            )
+            .semantics(mergeDescendants = true) {
+                contentDescription = etiqueta
+                customActions = buildList {
+                    add(CustomAccessibilityAction("Reenviar al correo") { onReenviar(primero.cartera); true })
+                    if (sePuedeQuitar) add(CustomAccessibilityAction("Quitar de este teléfono") { onOlvidar(primero.cartera.publicId); true })
+                }
+            }
+        if (!pasado) V4BoletoGrande(grupo, visual, chip, cuando, forma, toque)
+        else Row(
             Modifier
                 .fillMaxWidth()
-                .then(if (pasado) Modifier else Modifier.v4Sombra(1, forma))
                 .clip(forma)
-                .background(if (pasado) c.card2 else c.card)
+                .background(c.card2)
                 .then(if (c.oscuro) Modifier.border(1.dp, c.line, forma) else Modifier)
-                .combinedClickable(
-                    role = Role.Button,
-                    onClickLabel = if (pasado || ev.cancelado) "Abrir tus boletos de este evento" else "Mostrar el código QR",
-                    onClick = abrir,
-                    onLongClickLabel = "Más opciones",
-                    onLongClick = { menu = true },
-                )
-                .padding(12.dp)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = etiqueta
-                    customActions = buildList {
-                        add(CustomAccessibilityAction("Reenviar al correo") { onReenviar(primero.cartera); true })
-                        if (sePuedeQuitar) add(CustomAccessibilityAction("Quitar de este teléfono") { onOlvidar(primero.cartera.publicId); true })
-                    }
-                },
+                .then(toque)
+                .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -438,6 +409,87 @@ private fun V4TarjetaDeBoletos(
                         onClick = { menu = false; onOlvidar(primero.cartera.publicId) },
                     )
                 }
+            }
+        }
+    }
+}
+
+/** El boleto de un evento que viene: foto a sangre con «En 6 días» y el nombre, y abajo tus lugares con «Abrir». */
+@Composable
+private fun V4BoletoGrande(grupo: GrupoBoletos, visual: VisualEvento, chip: V4ChipDeEvento?, cuando: String, forma: Shape, toque: Modifier) {
+    val ev = grupo.evento
+    val donde = listOfNotNull(cuando.takeIf { it.isNotEmpty() }, ev.venue?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .v4Sombra(2, forma)
+            .clip(forma)
+            .background(V4Negro)
+            .border(1.dp, V4Oro.C400.copy(alpha = 0.25f), forma)
+            .then(toque),
+    ) {
+        Box(Modifier.fillMaxWidth().heightIn(min = if (v4Forma().esTableta) 280.dp else 220.dp)) {
+            V4ImagenEvento(
+                url = visual.imagen ?: ev.image,
+                titulo = ev.title,
+                modifier = Modifier.matchParentSize().alpha(if (ev.cancelado) 0.6f else 1f),
+                arte = ev.arte,
+                uso = UsoArte.TABLETA,
+                anchoPx = 1000,
+                tituloDeRespaldo = false,
+            )
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(0f to V4Negro.copy(alpha = 0.25f), 0.35f to V4Negro.copy(alpha = 0f), 0.75f to V4Negro.copy(alpha = 0.80f), 1f to V4Negro),
+                ),
+            )
+            if (chip != null) {
+                // Cancelado y nueva fecha llevan su color; la cuenta de días va en vidrio.
+                when (chip.tono) {
+                    V4TonoChipDeEvento.Dias -> Text(
+                        chip.texto,
+                        color = Color.White,
+                        style = V4Letra.LabelStrong,
+                        modifier = Modifier
+                            .padding(14.dp)
+                            .clip(CircleShape)
+                            .background(V4Negro.copy(alpha = 0.55f))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    )
+                    V4TonoChipDeEvento.Aviso -> V4Insignia(chip.texto, V4Tono.Atencion, Modifier.padding(14.dp))
+                    V4TonoChipDeEvento.Malo -> V4Insignia(chip.texto, V4Tono.Error, Modifier.padding(14.dp))
+                }
+            }
+            Column(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 72.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(ev.title, color = Color.White, style = V4Letra.Title.copy(fontSize = 26.sp, lineHeight = 29.sp), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (donde.isNotEmpty()) Text(donde, color = Color.White.copy(alpha = 0.82f), style = V4Letra.Label, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 18.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                V4BoletosLogica.lugares(grupo.boletos.map { it.boleto }),
+                color = Color.White,
+                style = V4Letra.FigS,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            // Toda la tarjeta abre el boleto; la pastilla dice qué pasa al tocarla.
+            Row(
+                Modifier.clip(CircleShape).background(V4Oro.C200).padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (!ev.cancelado) V4Icono(V4Gl.QrCode, V4Negro, tam = 22.dp)
+                Text("Abrir", color = V4Negro, style = V4Letra.Strong, maxLines = 1)
             }
         }
     }

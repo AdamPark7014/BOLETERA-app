@@ -48,9 +48,17 @@ class V4BoletosLogicaTest {
     }
 
     @Test
-    fun elSubtituloSoloSeEscribeConBoletos() {
-        assertEquals("Próximos primero · el QR funciona sin señal", V4BoletosLogica.subtitulo(sinBoletos = false))
-        assertNull(V4BoletosLogica.subtitulo(sinBoletos = true))
+    fun lasPestanasLlevanSuCuenta() {
+        assertEquals(listOf("Próximos 2", "Pasados 12"), V4BoletosLogica.pestanas(2, 12))
+        assertEquals(listOf("Próximos 1", "Pasados"), V4BoletosLogica.pestanas(1, 0))
+    }
+
+    @Test
+    fun losLugaresDicenLaFilaOCuantosBoletosSon() {
+        fun sentado(fila: String, numero: String) = WalletTicket("$fila$numero", "c-$fila$numero", "VIP", fila, numero, "SOLD", "k")
+        assertEquals("Fila C, 7 y 8", V4BoletosLogica.lugares(listOf(sentado("C", "8"), sentado("C", "7"))))
+        assertEquals("2 boletos", V4BoletosLogica.lugares(listOf(sentado("C", "8"), sentado("D", "7"))))
+        assertEquals("1 boleto", V4BoletosLogica.lugares(listOf(boleto("a"))))
     }
 
     @Test

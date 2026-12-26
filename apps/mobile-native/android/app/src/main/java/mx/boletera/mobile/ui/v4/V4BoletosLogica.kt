@@ -2,9 +2,11 @@ package mx.boletera.mobile.ui.v4
 
 import mx.boletera.mobile.data.FormatoEquipo
 import mx.boletera.mobile.data.WalletEvent
+import mx.boletera.mobile.data.WalletTicket
 import mx.boletera.mobile.ui.comprador.GrupoBoletos
 import mx.boletera.mobile.ui.comprador.eventoYaPaso
 import mx.boletera.mobile.ui.comprador.resumenDeGrupo
+import mx.boletera.mobile.ui.comprador.textoCantidadBoletos
 
 /*
  * Lógica pura de Boletos v4 (maqueta 12): qué chip lleva cada evento y qué lee el lector de pantalla. De dónde salen los boletos, cómo
@@ -21,13 +23,16 @@ object V4BoletosLogica {
     /** Más allá de esto la fecha ya dice todo y «En 400 días» solo estorba (igual que en el iPhone). */
     const val MAXIMO_DE_DIAS = 60
 
-    const val SUBTITULO_CON_BOLETOS = "Próximos primero · el QR funciona sin señal"
+    /** Las dos pestañas de la lista, con su cuenta: «Próximos 2», «Pasados 12»; sin cuenta cuando no hay ninguno. */
+    fun pestanas(proximos: Int, pasados: Int): List<String> =
+        listOf("Próximos" to proximos, "Pasados" to pasados).map { (nombre, n) -> if (n > 0) "$nombre $n" else nombre }
 
-    /**
-     * El subtítulo que se escribe bajo «Boletos». Sin boletos (pantalla vacía, o error sin copia local) no se escribe: sobre «Sin
-     * señal» la frase «el QR funciona sin señal» prometía algo que esa persona no tiene. null = nada.
-     */
-    fun subtitulo(sinBoletos: Boolean): String? = if (sinBoletos) null else SUBTITULO_CON_BOLETOS
+    /** El renglón de abajo de la tarjeta: «Fila C, 7 y 8» si todos son de una fila numerada; si no, «2 boletos». */
+    fun lugares(boletos: List<WalletTicket>): String {
+        val fila = boletos.firstOrNull()?.row?.trim().orEmpty()
+        val asientos = V4InicioBoletoLogica.lugares(boletos)
+        return if (asientos != null && fila.isNotEmpty()) "Fila $fila, $asientos" else textoCantidadBoletos(boletos.size)
+    }
 
     /** «Hoy», «Mañana», «En 7 días»; null si el evento ya pasó, no trae fecha o falta mucho. Días de calendario de México. */
     fun etiquetaDeDias(inicio: String?, ahora: Long, zona: String? = null): String? {
