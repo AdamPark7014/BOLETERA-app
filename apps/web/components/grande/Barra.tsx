@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { tabBarShown } from '@/components/TabBar';
 import type { Foto as FotoDeEvento } from '@/lib/inicio/tipos';
 import { Foto } from './Foto';
 import { Ico, type NombreIcono } from './iconos';
@@ -52,7 +53,7 @@ export function Barra({
   tira?: boolean;
 }) {
   const router = useRouter();
-  const ruta = usePathname();
+  const ruta = usePathname() ?? '/';
   const categorias = enOrdenDeMenu(sinOrden);
   const [solido, setSolido] = useState(pagina === 'interior');
   const [pasado, setPasado] = useState(false);
@@ -423,11 +424,11 @@ export function Barra({
         </div>
       </div>
 
-      <nav className="tabbar" aria-label="Accesos rápidos">
+      <nav className={tabBarShown(ruta) ? 'tabbar fija' : 'tabbar'} aria-label="Accesos rápidos">
         {item('/', 'casa', 'Inicio', pagina === 'portada')}
         {item('/buscar', 'lupa', 'Buscar', ruta === '/buscar')}
-        {item(hay('categorias') ? ancla('categorias') : '/buscar', 'cuadros', 'Categorías')}
-        {item('/cuenta', 'boleto', 'Mis boletos')}
+        {item(ancla('categorias'), 'cuadros', 'Categorías', ruta.startsWith('/categoria/'))}
+        {item('/cuenta', 'boleto', 'Mis boletos', ruta.startsWith('/cuenta'))}
       </nav>
     </>
   );

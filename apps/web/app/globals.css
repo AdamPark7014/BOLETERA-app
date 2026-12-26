@@ -230,6 +230,19 @@ main:focus-visible {
   }
 }
 
+/* Tienda en grande: un solo título en todas las pantallas (Archivo ancho, tipo oración), también en Ayuda, el carrito y
+   los avisos legales; y el encabezado nuevo ocupa su lugar, así que nadie reserva el hueco del que iba fijo. */
+html[data-tienda='grande'] [data-black-ticket] {
+  --headline-stretch: 112%;
+  --bt-tit-peso: 800;
+  --bt-tit-caja: none;
+  --bt-tit-aire: -0.02em;
+  --bt-tit-palabra: 0;
+}
+html[data-tienda='grande'] .btg-trozo ~ main {
+  --bt-hdr: 0px;
+}
+
 /* Tienda en grande (va oscura): el pie común no puede quedar claro debajo de una página negra. */
 html[data-tienda='grande'] footer {
   --t-bg: #08080a;

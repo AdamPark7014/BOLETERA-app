@@ -37,7 +37,7 @@ export default async function PrivacidadPage() {
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
-        <Crumbs items={[{ label: 'Cartelera', href: '/' }, { label: 'Aviso de privacidad' }]} />
+        <Crumbs items={[{ label: 'Inicio', href: '/' }, { label: 'Aviso de privacidad' }]} />
         <h1>Aviso de privacidad</h1>
         <p className={styles.updated}>Última actualización: diciembre de 2026</p>
 

@@ -34,6 +34,12 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
+/** Dos ciudades y cuántas más: la lista completa se salía del renglón en el teléfono. */
+function ciudadesEnCorto(ciudades: string[]): string {
+  const resto = ciudades.length - 2;
+  return resto > 1 ? `${ciudades.slice(0, 2).join(', ')} y ${resto} más` : ciudades.join(', ');
+}
+
 export default async function ArtistsPage() {
   let artists: ArtistHit[] = [];
   let failed = false;
@@ -48,7 +54,7 @@ export default async function ArtistsPage() {
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={hub.page}>
         <nav className={hub.crumb} aria-label="Ruta de navegación">
-          <Link href="/">Cartelera</Link>
+          <Link href="/">Inicio</Link>
           <span aria-hidden="true">/</span>
           <span aria-current="page">Artistas</span>
         </nav>
@@ -103,10 +109,10 @@ export default async function ArtistsPage() {
                     {/* Dos renglones fijos en vez de uno que se partía a media fecha (revisión r14). */}
                     <span>
                       {a.upcomingCount} {a.upcomingCount === 1 ? 'fecha' : 'fechas'}
-                      {a.cities.length ? `\u00a0· ${a.cities.join(', ')}` : ''}
+                      {a.cities.length ? ` · ${ciudadesEnCorto(a.cities)}` : ''}
                     </span>
                     {a.nextDate ? (
-                      <span style={{ whiteSpace: 'nowrap' }}>
+                      <span>
                         Próxima: {shortWhen(a.nextDate, a.nextDateTimezone)}
                         {notaDeHora({ timezone: a.nextDateTimezone })
                           ? ` · ${notaDeHora({ timezone: a.nextDateTimezone })}`

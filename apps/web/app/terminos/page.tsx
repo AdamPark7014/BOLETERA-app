@@ -39,7 +39,7 @@ export default async function TerminosPage() {
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
-        <Crumbs items={[{ label: 'Cartelera', href: '/' }, { label: 'Términos y condiciones' }]} />
+        <Crumbs items={[{ label: 'Inicio', href: '/' }, { label: 'Términos y condiciones' }]} />
         <h1>Términos y condiciones</h1>
         <p className={styles.updated}>Última actualización: diciembre de 2026</p>
 

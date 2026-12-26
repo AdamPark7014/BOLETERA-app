@@ -31,7 +31,7 @@ export default async function EliminarCuentaPage() {
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
-        <Crumbs items={[{ label: 'Cartelera', href: '/' }, { label: 'Eliminar mi cuenta' }]} />
+        <Crumbs items={[{ label: 'Inicio', href: '/' }, { label: 'Eliminar mi cuenta' }]} />
         <h1>Eliminar mi cuenta</h1>
         <p className={styles.updated}>
           Cómo borrar tu cuenta de {marca} y tus datos personales. Es inmediato y no tiene costo.

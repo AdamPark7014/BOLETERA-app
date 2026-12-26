@@ -58,7 +58,7 @@ export default async function PointsOfSalePage() {
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={hub.page}>
         <nav className={hub.crumb} aria-label="Ruta de navegación">
-          <Link href="/">Cartelera</Link>
+          <Link href="/">Inicio</Link>
           <span aria-hidden="true">/</span>
           <span aria-current="page">Puntos de venta</span>
         </nav>

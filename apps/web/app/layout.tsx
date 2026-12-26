@@ -1,6 +1,7 @@
 import { SCRIPT_TEMA } from '@/components/inicio/tema';
 import type { Metadata, Viewport } from 'next';
 import { SiteFooter } from '@/components/SiteFooter';
+import { CabezaProvider } from '@/components/tienda/CabezaContexto';
 import { BlackTicketRoot } from '@boletera/ui';
 import { TenantBrandProvider } from '@/components/TenantBrand';
 import { buildOrganizationWebsiteJsonLd } from '@/lib/seo/event-jsonld';
@@ -54,6 +55,8 @@ export default async function RootLayout({
     getSiteOrigin(),
     tiendaGrande(),
   ]);
+  // Solo se descarga con la tienda en grande encendida.
+  const piezas = grande ? await import('@/components/grande/CabezaGrande') : null;
   const brand = {
     name: tenant.name,
     logoUrl: tenant.theme?.logoUrl ?? null,
@@ -94,8 +97,17 @@ export default async function RootLayout({
           <BlackTicketRoot density="compra" className="app-shell">
             <TrackingBootstrap />
             <RegistroErrores />
-            <div className="app-shell__content">{children}</div>
-            <SiteFooter grande={grande} />
+            {piezas ? (
+              <CabezaProvider cabeza={<piezas.CabezaGrande />} pie={<piezas.PieGrande />}>
+                <div className="app-shell__content">{children}</div>
+                <SiteFooter grande />
+              </CabezaProvider>
+            ) : (
+              <>
+                <div className="app-shell__content">{children}</div>
+                <SiteFooter />
+              </>
+            )}
           </BlackTicketRoot>
         </TenantBrandProvider>
       </body>

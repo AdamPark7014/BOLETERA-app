@@ -62,7 +62,7 @@ export default async function VenuesPage() {
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
         <nav className={styles.crumb} aria-label="Ruta de navegación">
-          <Link href="/">Cartelera</Link>
+          <Link href="/">Inicio</Link>
           <span aria-hidden="true">/</span>
           <span aria-current="page">Recintos</span>
         </nav>

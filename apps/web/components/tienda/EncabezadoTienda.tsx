@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { getStoredUser, type AuthUser } from '@/lib/auth';
+import { useCabezaGrande } from './CabezaContexto';
 import styles from './tienda6.module.scss';
 
 function iniciales(u: AuthUser): string {
@@ -47,7 +48,14 @@ type Props = {
  * Encabezado único de la tienda: el mismo en todas las páginas (Inicio, evento, pago, boletos, cuenta, búsqueda y páginas
  * legales). Logo, buscador al centro, «Mis boletos» y «Entrar» (o las iniciales de la cuenta).
  */
-export function EncabezadoTienda({ variante = 'solido', categorias }: Props) {
+export function EncabezadoTienda(props: Props) {
+  const piezas = useCabezaGrande();
+  // Pagar y la fila siguen con el encabezado corto: ahí nada debe distraer.
+  if (piezas && props.variante !== 'compacto') return <>{piezas.cabeza}</>;
+  return <EncabezadoDeSiempre {...props} />;
+}
+
+function EncabezadoDeSiempre({ variante = 'solido', categorias }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const [usuario, setUsuario] = useState<AuthUser | null>(null);

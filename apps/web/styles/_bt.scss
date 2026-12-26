@@ -27,12 +27,12 @@ $bt-phone: 720px;
   margin: 0;
   font-family: var(--font-display);
   font-stretch: var(--headline-stretch, 72%);
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: var(--bt-tit-peso, 700);
+  text-transform: var(--bt-tit-caja, uppercase);
   line-height: 0.95;
-  letter-spacing: 0;
+  letter-spacing: var(--bt-tit-aire, 0);
   /* La letra condensada casi no deja aire entre palabras: «GNP SEGUROS» se leía «GNPSEGUROS» (revisión r13). */
-  word-spacing: 0.08em;
+  word-spacing: var(--bt-tit-palabra, 0.08em);
   text-wrap: balance;
 
   // Tres escalones de título para toda la tienda (canon de tienda: 22–34 en teléfono, 24–44 en lo demás).

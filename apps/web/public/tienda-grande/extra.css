@@ -360,6 +360,17 @@ html:has(.btg) body {
   display: none;
 }
 
+/* Los listados, la cuenta y la ayuda sí llevan la barra de abajo; la ficha y el pago, no (ahí manda su botón). */
+@media (max-width: 699px) {
+  .btg.btg-trozo .tabbar.fija {
+    display: grid;
+  }
+
+  body:has(.btg-trozo .tabbar.fija) footer {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+}
+
 /*
  * Al llegar navegando desde otra pantalla, el navegador alinea el contenido con la orilla de arriba y el encabezado fijo
  * quedaba encima de la foto: con este margen se detiene justo debajo.

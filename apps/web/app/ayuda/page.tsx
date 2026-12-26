@@ -19,7 +19,7 @@ export default function AyudaPage() {
     <>
       <SiteHeader />
       <main id="contenido" tabIndex={-1} className={styles.page}>
-        <Crumbs items={[{ label: 'Cartelera', href: '/' }, { label: 'Ayuda' }]} />
+        <Crumbs items={[{ label: 'Inicio', href: '/' }, { label: 'Ayuda' }]} />
         <h1>Ayuda</h1>
         <div className={styles.temas}>
           <details id="comprar" name="ayuda">
