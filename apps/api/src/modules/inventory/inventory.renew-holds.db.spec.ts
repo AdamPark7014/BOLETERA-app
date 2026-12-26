@@ -364,6 +364,64 @@ suite('InventoryService · renovar el apartado · contra Postgres', () => {
     expect((await service().renewHolds(ids, yo(s))).ttlSeconds).toBeGreaterThan(590);
   });
 
+  it('un cobro lo alargó más allá del tope de renovar: se contesta vivo, sin «ya no se puede alargar»', async () => {
+    const s = await seed();
+    const a = await caja(s);
+    const ids = await apartar(s, { ...a, channel: SalesChannel.TAQUILLA });
+    // El tope de renovar son 20 min: queda 1 y la confirmación para cobrar lo lleva a 5.
+    await reloj(ids, 19 * MIN, 30_000);
+    const cobrando = await service().renewHolds(ids, { caja: a }, { paraCobrar: true });
+    expect(cobrando.ttlSeconds).toBeGreaterThan(290);
+
+    const r = await service().renewHolds(ids, { caja: a });
+
+    expect(r.expiresAt.getTime()).toBe(cobrando.expiresAt.getTime());
+    expect(r.renewableUntil.getTime()).toBe(r.expiresAt.getTime());
+    expect((await filas(ids))[0]!.expiresAt.getTime()).toBe(cobrando.expiresAt.getTime());
+  });
+
+  describe('volver a apartar heredando el reloj (`heredaDe`)', () => {
+    /** La caja aparta, pasan `hace` ms y vuelve a apartar diciendo cuáles reemplaza. */
+    async function reapartar(hace: number, quien: 'la misma' | 'otra' = 'la misma') {
+      const s = await seed();
+      const a = await caja(s);
+      const viejos = await apartar(s, { ...a, channel: SalesChannel.TAQUILLA });
+      await reloj(viejos, hace, -1000);
+      const [viejo] = await filas(viejos);
+      const pide = quien === 'otra' ? await caja(s) : a;
+      const nuevo = () => apartar(s, { ...pide, channel: SalesChannel.TAQUILLA, heredaDe: viejos });
+      return { s, viejo: viejo!, nuevo };
+    }
+
+    it('los apartados nuevos nacen con la hora del primero, y no pasan de 45 min desde ella', async () => {
+      const { viejo, nuevo } = await reapartar(40 * MIN);
+
+      const despues = await filas(await nuevo());
+
+      for (const h of despues) {
+        expect(h.createdAt.getTime()).toBe(viejo.createdAt.getTime());
+        expect(h.expiresAt.getTime()).toBeLessThanOrEqual(viejo.createdAt.getTime() + 45 * MIN);
+      }
+    });
+
+    it('sin tiempo para la terminal no se aparta: 409 HOLD_RENEW_LIMIT y no queda nada apartado', async () => {
+      const { s, nuevo } = await reapartar(44 * MIN);
+      const antes = await prisma.seatHold.count({ where: { eventId: s.event.id } });
+
+      expect((await rechazo(nuevo())).code).toBe('HOLD_RENEW_LIMIT');
+
+      expect(await prisma.seatHold.count({ where: { eventId: s.event.id } })).toBe(antes);
+    });
+
+    it('los de otra cajera no heredan nada: reloj nuevo', async () => {
+      const { nuevo } = await reapartar(44 * MIN, 'otra');
+
+      const [h] = await filas(await nuevo());
+
+      expect(Math.abs(Date.now() - h!.createdAt.getTime())).toBeLessThan(MIN);
+    });
+  });
+
   it('consultar no alarga nada', async () => {
     const s = await seed();
     const ids = await apartar(s);

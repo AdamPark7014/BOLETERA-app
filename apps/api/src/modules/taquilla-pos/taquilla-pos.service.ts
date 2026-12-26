@@ -1078,8 +1078,12 @@ export class TaquillaPosService {
     quantity?: number;
     cashierId?: string;
     organizationId?: string;
+    heredaDe?: unknown;
   }) {
     await this.assertSaleScope(data.terminalId, data.eventId, data.organizationId);
+    const heredaDe = Array.isArray(data.heredaDe)
+      ? data.heredaDe.filter((id): id is string => typeof id === 'string' && !!id).slice(0, 100)
+      : undefined;
     const result = await this.inventory.createHold({
       eventId: data.eventId,
       offerId: data.offerId,
@@ -1088,6 +1092,7 @@ export class TaquillaPosService {
       sessionId: data.sessionId,
       channel: SalesChannel.TAQUILLA,
       cashierId: data.cashierId,
+      heredaDe,
     });
     return {
       holdIds: result.holds.map((h) => h.id),

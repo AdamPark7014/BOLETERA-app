@@ -222,7 +222,7 @@ suite('Venta de caja fallida: el dinero que entró se puede devolver · contra P
     expect(pedido.nextStep).toMatch(/ya pidió devolver este efectivo/);
     const repetido = await payments().createRefund(solicitud);
     expect(repetido.nextStep).toBe(pedido.nextStep);
-    await payments().completeManualRefund(pedido.refund.id, 'gerencia');
+    await payments().completeManualRefund(pedido.refund.id, 'gerencia', 'RECIBO-1');
 
     const after = await prisma.order.findUniqueOrThrow({ where: { id: order.id } });
     expect(after.status).toBe('CANCELLED');

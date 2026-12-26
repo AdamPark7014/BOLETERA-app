@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { HoldStatus, Prisma } from '@prisma/client';
+import { TOPE_APARTADO_MS } from '../../common/hold-payment-window';
 import { puedeCobrarEste } from '../../common/seat-paying';
 import { apartadoEsDelComprador, HOLD_NOT_YOURS, type Comprador } from '../orders/hold-claim';
 
@@ -12,10 +13,15 @@ import { apartadoEsDelComprador, HOLD_NOT_YOURS, type Comprador } from '../order
  */
 
 /**
- * Tope total: dos plazos normales desde el primer apartado (web 30 min, caja 10, o 2× el del evento). Además, los clientes
- * solo piden renovar si la persona sigue activa en el pago.
+ * Tope total: dos plazos normales desde el primer apartado (web 30 min, caja 10, o 2× el del evento), y nunca más de 45 min.
+ * Además, los clientes solo piden renovar si la persona sigue activa en el pago.
  */
 export const HOLD_RENEW_MAX_FACTOR = 2;
+
+/** Hasta cuándo se puede alargar, contado desde el primer apartado. */
+export function topeDeRenovacion(apartadoEn: number, plazoMs: number) {
+  return apartadoEn + Math.min(plazoMs * HOLD_RENEW_MAX_FACTOR, TOPE_APARTADO_MS);
+}
 
 export const HOLD_EXPIRED_CODE = 'HOLD_EXPIRED';
 /** Ya se vendieron con este apartado: no es un vencimiento y no hay que pedir que se compre otra vez. */
@@ -100,7 +106,7 @@ export function nuevoVencimiento(p: {
   apartadoEn: number;
   plazoMs: number;
 }): number | null {
-  const tope = p.apartadoEn + p.plazoMs * HOLD_RENEW_MAX_FACTOR;
+  const tope = topeDeRenovacion(p.apartadoEn, p.plazoMs);
   if (p.vence >= tope) return null;
   return Math.max(p.vence, Math.min(p.ahora + p.plazoMs, tope));
 }

@@ -104,6 +104,15 @@ export class AdminController {
     });
   }
 
+  /** Antes que `orders/:id`: «Por devolver $X» con su antigüedad. */
+  @Get('orders/por-devolver')
+  @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE')
+  porDevolver(
+    @Request() req: { user: { organizationId?: string }; scopedOrganizationId?: string | null }
+  ) {
+    return this.admin.porDevolver(scopeOf(req));
+  }
+
   @Get('orders/:id')
   @Roles('ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE')
   async orderDetail(

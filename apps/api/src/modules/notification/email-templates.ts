@@ -324,6 +324,36 @@ export function paymentReceivedEmail(ctx: OrderEmailContext): EmailDocument {
   };
 }
 
+/**
+ * El cobro entró y ya no había lugar. No dice que el dinero ya salió: la devolución la hace una persona en el banco y
+ * el correo de «reembolso» llega cuando se confirma.
+ */
+export function pendingRefundEmail(ctx: OrderEmailContext, amount: number): EmailDocument {
+  const monto = formatMoney(amount, ctx.currency);
+  return {
+    subject: `No pudimos darte tus boletos · Orden ${ctx.publicId}`,
+    preheader: `Recibimos ${monto}, pero los lugares ya no estaban disponibles. Te lo vamos a devolver.`,
+    heading: 'Tu pago llegó tarde y no hay boletos',
+    blocks: [
+      {
+        kind: 'paragraph',
+        text: `Recibimos tu pago de ${monto} de la orden ${ctx.publicId}, pero los lugares de ${ctx.event.title} ya no estaban disponibles. No se emitieron boletos.`,
+      },
+      {
+        kind: 'paragraph',
+        text: 'Vamos a devolverte el importe al mismo medio de pago. La devolución todavía no se hace: te avisaremos por correo cuando quede confirmada.',
+      },
+      { kind: 'cta', url: ctx.accessUrl, label: 'Ver mi orden', helper: accessHelper(ctx) },
+      {
+        kind: 'paragraph',
+        muted: true,
+        text: 'No vuelvas a pagar esta orden. Si quieres ir al evento, haz una compra nueva.',
+      },
+    ],
+    footerNote: `Orden ${ctx.publicId}.`,
+  };
+}
+
 /** Desglose de lo devuelto. Solo se pasa cuando se devolvió la orden completa. */
 export type RefundBreakdown = {
   tickets: unknown;

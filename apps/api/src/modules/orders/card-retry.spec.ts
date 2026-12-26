@@ -9,6 +9,8 @@ function build(opts: {
   createIntent?: jest.Mock;
   /** Otra orden PENDING que tomó los lugares mientras esta estaba rechazada. */
   rivalOrder?: { id: string } | null;
+  /** Desde cuándo están apartados (para el tope de 45 min). */
+  apartadoEn?: Date;
 }) {
   const inFive = new Date(Date.now() + 5 * 60_000);
   const order = {
@@ -37,15 +39,20 @@ function build(opts: {
     $queryRaw: jest.fn(),
     // Reclamo de los lugares (hold-claim.ts): los dos siguen ACTIVE; `rivalOrder` simula que otra orden los tomó.
     seatHold: {
-      findMany: jest.fn(async () => [
-        { id: 'h1', orderId: opts.rivalOrder ? opts.rivalOrder.id : null },
-        { id: 'h2', orderId: opts.rivalOrder ? opts.rivalOrder.id : null },
-      ]),
+      findMany: jest.fn(async () =>
+        ['h1', 'h2'].map((id) => ({
+          id,
+          orderId: opts.rivalOrder ? opts.rivalOrder.id : null,
+          createdAt: opts.apartadoEn ?? new Date(),
+          expiresAt: inFive,
+        }))
+      ),
       updateMany: jest.fn(async () => ({ count: 2 })),
     },
     order: {
       updateMany: jest.fn(async (_args: { where: unknown; data: unknown }) => ({ count: 1 })),
       findMany: jest.fn(async () => (opts.rivalOrder ? [{ id: opts.rivalOrder.id }] : [])),
+      update: jest.fn(async (_args: { where: unknown; data: unknown }) => ({})),
     },
     paymentIntent: {
       updateMany: jest.fn(),
@@ -66,6 +73,7 @@ function build(opts: {
             { id: 'h2', status: 'ACTIVE', expiresAt: inFive },
           ]
       ),
+      updateMany: jest.fn(),
     },
     $transaction: jest.fn(async (arg: unknown) =>
       typeof arg === 'function' ? (arg as (t: typeof tx) => unknown)(tx) : arg
@@ -214,13 +222,34 @@ describe('OrdersService.retryCardPayment', () => {
     expect(createIntent).not.toHaveBeenCalled();
   });
 
+  it('reintentar alarga el apartado para el cobro, sin pasar de 45 min desde que se apartó', async () => {
+    const apartadoEn = new Date(Date.now() - 38 * 60_000);
+    const { service, tx } = build({ apartadoEn });
+    const tope = new Date(apartadoEn.getTime() + 45 * 60_000);
+    const result = await service.retryCardPayment('pub-1', {} as never);
+    expect(tx.seatHold.updateMany).toHaveBeenCalledWith({
+      where: { id: 'h1', status: 'ACTIVE' },
+      data: { expiresAt: tope },
+    });
+    expect(tx.order.update).toHaveBeenCalledWith({
+      where: { id: 'ord_1' },
+      data: { expiresAt: tope },
+    });
+    expect(result).toMatchObject({ holdsUntil: tope.toISOString() });
+  });
+
   it('si CentumPay no responde, la orden queda como estaba (FAILED) y el intento fallido', async () => {
-    const { service, prisma } = build({
+    const { service, prisma, inFive } = build({
       createIntent: jest.fn(async () => {
         throw new Error('sin red');
       }),
     });
     await expect(service.retryCardPayment('pub-1', {} as never)).rejects.toThrow('sin red');
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    // El apartado regresa a lo que se veía antes de reintentar; solo si sigue siendo de esta orden.
+    expect(prisma.seatHold.updateMany).toHaveBeenCalledWith({
+      where: { id: 'h1', orderId: 'ord_1', status: 'ACTIVE', expiresAt: { gt: inFive } },
+      data: { expiresAt: inFive },
+    });
   });
 });

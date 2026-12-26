@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { avisoDeApartado, leerApartado, reloj, tocaRenovar } from './apartado-caja.ts';
+import {
+  avisoDeApartado,
+  leerApartado,
+  motivoParaNoCobrar,
+  reloj,
+  tocaRenovar,
+  venceAqui,
+} from './apartado-caja.ts';
 
 const AHORA = 1_800_000_000_000;
 const min = (n: number) => AHORA + n * 60_000;
@@ -36,8 +43,17 @@ test('409: cada código dice qué pasó; el tope trae su vencimiento', () => {
   );
 });
 
-test('404 es un API anterior y sin red no hay respuesta: nada se suelta', () => {
+test('404 sin código es un API anterior y sin red no hay respuesta: nada se suelta', () => {
   assert.equal(leerApartado(404, {}, AHORA).tipo, 'SIN_API');
+  assert.match(motivoParaNoCobrar({ tipo: 'SIN_API' }) ?? '', /versión del servidor no lo soporta/);
+  // Con código contesta el servidor de hoy: se enseña su texto, no «servidor viejo».
+  const hoy = leerApartado(
+    404,
+    { code: 'HOLD_NOT_FOUND', message: 'Ese apartado no existe.' },
+    AHORA
+  );
+  assert.deepEqual(hoy, { tipo: 'SIN_RESPUESTA', mensaje: 'Ese apartado no existe.' });
+  assert.equal(motivoParaNoCobrar(hoy), 'Ese apartado no existe. No se cobró.');
   assert.equal(leerApartado(0, null, AHORA).tipo, 'SIN_RESPUESTA');
   assert.equal(leerApartado(500, { message: 'x' }, AHORA).tipo, 'SIN_RESPUESTA');
   assert.equal(leerApartado(409, {}, AHORA).tipo, 'SIN_RESPUESTA');
@@ -73,4 +89,32 @@ test('se alarga solo con 2 minutos o menos y la cajera en la venta hace menos de
   assert.equal(tocaRenovar({ ...base, quedaMs: 0 }), false);
   assert.equal(tocaRenovar({ ...base, ultimaActividad: AHORA - 181_000 }), false);
   assert.equal(tocaRenovar({ ...base, ultimoIntento: AHORA - 5_000 }), false);
+});
+
+test('apartado recién hecho: el reloj sale del tiempo del servidor, no de la hora de la PC', () => {
+  // La PC va 10 minutos adelantada: contra `expiresAt` el apartado ya estaría vencido.
+  const enLaPc = AHORA + 600_000;
+  const r = { expiresAt: new Date(min(5)).toISOString(), ttlSeconds: 300 };
+  assert.equal(venceAqui(r, enLaPc), enLaPc + 300_000);
+  // API anterior, sin `ttlSeconds`: queda la hora que mandó.
+  assert.equal(venceAqui({ expiresAt: r.expiresAt, ttlSeconds: 0 }, enLaPc), min(5));
+});
+
+test('antes de la terminal: solo se cobra con el apartado confirmado por el servidor', () => {
+  assert.equal(
+    motivoParaNoCobrar({ tipo: 'VIVO', vence: min(5), tope: null, pagando: false }),
+    null
+  );
+  for (const estado of [
+    { tipo: 'VENCIDO' },
+    { tipo: 'AJENO' },
+    { tipo: 'VENDIDO' },
+    { tipo: 'PAGANDO' },
+    { tipo: 'SIN_API' },
+    { tipo: 'SIN_RESPUESTA' },
+    { tipo: 'TOPE', vence: min(1) },
+    { tipo: 'VIVO', vence: min(5), tope: null, pagando: true },
+  ] as const) {
+    assert.match(motivoParaNoCobrar(estado) ?? '', /No se cobró/, estado.tipo);
+  }
 });

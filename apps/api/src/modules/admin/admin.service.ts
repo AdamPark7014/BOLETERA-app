@@ -1,4 +1,11 @@
-import { OrderStatus, Prisma, type RefundReason, type SalesChannel } from '@prisma/client';
+import {
+  OrderStatus,
+  PaymentStatus,
+  Prisma,
+  type Currency,
+  type RefundReason,
+  type SalesChannel,
+} from '@prisma/client';
 import { InventoryService } from '../inventory/inventory.service';
 import { isRealBuyerEmail } from '../../common/buyer-email';
 import { escapeLike } from '../../common/email-match';
@@ -27,7 +34,7 @@ import {
 } from '../../common/sales-by-day';
 import { PrismaService } from '../prisma/prisma.service';
 import { Decimal } from '@prisma/client/runtime/library';
-import { paymentSplit } from '../../common/payment-parts';
+import { fueCambioDeBoletos, paymentSplit } from '../../common/payment-parts';
 import { devolucionDe } from '../../common/devolucion';
 import { cobrosDuplicadosPendientes } from '../../common/cobros-duplicados';
 import { NotificationService } from '../notification/notification.service';
@@ -89,6 +96,8 @@ const RESERVED_SUBDOMAINS = new Set([
 
 /** Ventana por omisión de la búsqueda por nombre (no tiene índice). */
 const VENTANA_NOMBRE_MS = 90 * 24 * 60 * 60 * 1000;
+/** Tope de órdenes «por devolver» que se suman en el aviso: la cuenta sale aparte y siempre es la completa. */
+const TANDA_POR_DEVOLVER = 500;
 
 /** Vocales con acento, diéresis y eñe, y su letra sin marca (misma longitud, para `translate`). */
 const ACCENTED = 'áàâäãéèêëíìîïóòôöõúùûüñç';
@@ -582,6 +591,76 @@ export class AdminService {
    *  - un texto sin «@» se busca como folio, como principio de correo Y como
    *    nombre a la vez (OR): "demo", "demo gar", "ORD-1234" y "maria" funcionan.
    */
+  /**
+   * «Por devolver»: cobros sin boleto que siguen esperando que alguien devuelva el dinero. `count`, `amounts` y `since`
+   * salen de las mismas órdenes: las que de verdad se deben y un reembolso puede cerrar. Las que no cobraron o ya se
+   * devolvieron enteras no cuentan (la campana se quedaría encendida para siempre).
+   */
+  async porDevolver(orgId: string) {
+    const where = { organizationId: orgId, status: OrderStatus.PENDING_REFUND };
+    // En centavos y por moneda: pesos y dólares no se suman.
+    const centavos = new Map<Currency, number>();
+    const aCentavos = (v: unknown) => Math.round(Number(v) * 100);
+    let count = 0;
+    let desde: Date | null = null;
+    // Por tandas hasta la última: nada se queda fuera de la suma.
+    for (let skip = 0; ; skip += TANDA_POR_DEVOLVER) {
+      const ordenes = await this.prisma.order.findMany({
+        where,
+        orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+        skip,
+        take: TANDA_POR_DEVOLVER,
+        select: {
+          id: true,
+          totalAmount: true,
+          currency: true,
+          posOps: true,
+          updatedAt: true,
+          payment: { select: { amount: true, currency: true, processedAt: true } },
+          refunds: { select: { amount: true, status: true } },
+        },
+      });
+      // Solo lo que un reembolso puede cerrar: con cobro asentado, o con un cobro de la pasarela que al reembolsar se
+      // asienta (ver `asentarCobroSinBoletos`). Un cambio de boletos que falló no cobró el total: no es deuda.
+      const sinAsentar = ordenes.filter(
+        (o) => !o.payment && !fueCambioDeBoletos(o.posOps) && Number(o.totalAmount) > 0
+      );
+      const cobrados = new Set(
+        sinAsentar.length
+          ? (
+              await this.prisma.paymentIntent.findMany({
+                where: {
+                  orderId: { in: sinAsentar.map((o) => o.id) },
+                  status: PaymentStatus.COMPLETED,
+                  externalId: { not: null },
+                },
+                select: { orderId: true },
+              })
+            ).map((i) => i.orderId)
+          : []
+      );
+      for (const o of ordenes) {
+        if (!o.payment && !cobrados.has(o.id)) continue;
+        const devuelto = o.refunds
+          .filter((r) => r.status === 'COMPLETED')
+          .reduce((t, r) => t + aCentavos(r.amount), 0);
+        const moneda = o.payment?.currency ?? o.currency;
+        const debe = aCentavos(o.payment?.amount ?? o.totalAmount) - devuelto;
+        if (debe <= 0) continue;
+        count += 1;
+        centavos.set(moneda, (centavos.get(moneda) ?? 0) + debe);
+        const entro = o.payment?.processedAt ?? o.updatedAt;
+        if (!desde || entro < desde) desde = entro;
+      }
+      if (ordenes.length < TANDA_POR_DEVOLVER) break;
+    }
+    return {
+      count,
+      amounts: [...centavos].map(([currency, c]) => ({ currency, amount: c / 100 })),
+      since: desde?.toISOString() ?? null,
+    };
+  }
+
   async listOrders(orgId: string, params: AdminOrderListParams = {}) {
     const limit = Math.min(Math.max(params.limit ?? 50, 1), 200);
     const warnings: string[] = [];

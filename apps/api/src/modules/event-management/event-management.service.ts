@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { SOLD_ORDERS } from '../../common/sales';
+import { TOPE_APARTADO_MS } from '../../common/hold-payment-window';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   EventSeriesKind,
@@ -229,8 +230,9 @@ export class EventManagementService {
    */
   async updateAnnouncedHold(orgId: string, eventId: string, minutes: number, userId?: string) {
     if (!orgId) throw new BadRequestException('organizationId requerido');
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 24 * 60) {
-      throw new BadRequestException('La duración del apartado va de 1 a 1440 min.');
+    const topeMin = TOPE_APARTADO_MS / 60_000;
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > topeMin) {
+      throw new BadRequestException(`La duración del apartado va de 1 a ${topeMin} min.`);
     }
     return this.prisma.$transaction(async (tx) => {
       // La fila bloqueada: dos cambios a la vez dejan cada uno su «antes» verdadero.

@@ -398,7 +398,7 @@ function PorAtender({
                   <IconoModulo id={d.key === 'sin_red' ? 'a_atorados' : 'a_reembolsos'} size={34} />
                   <span className={s.filaTexto}>
                     <b>{d.label}</b>
-                    <span>Esperan tu decisión</span>
+                    <span>Esperan tu decisión{d.detalle ? ` · ${d.detalle}` : ''}</span>
                   </span>
                   <V4Count className={s.cuentaMala}>{d.count}</V4Count>
                   <V4Icon name="caret-right" size={16} />

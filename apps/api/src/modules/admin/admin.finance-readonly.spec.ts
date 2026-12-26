@@ -116,3 +116,92 @@ describe('Finanzas: ve las órdenes y devuelve, sin editarlas', () => {
     }
   });
 });
+
+describe('«Por devolver» en el panel', () => {
+  it('la ven quienes manejan las órdenes; el gerente de recinto no', () => {
+    const roles = Reflect.getMetadata('roles', AdminController.prototype.porDevolver);
+    expect(roles).toEqual(['ADMIN', 'SUPER_ADMIN', 'PROMOTER', 'FINANCE']);
+  });
+
+  it('cuenta y suma, por moneda, solo lo que se debe y se puede cerrar', async () => {
+    const orden = (o: Record<string, unknown>) => ({
+      totalAmount: 100,
+      currency: 'MXN',
+      posOps: null,
+      updatedAt: new Date('2026-12-20T00:00:00Z'),
+      payment: null,
+      refunds: [],
+      ...o,
+    });
+    const pagada = (amount: number, currency: string, dia: string) => ({
+      amount,
+      currency,
+      processedAt: new Date(`${dia}T00:00:00Z`),
+    });
+    const prisma = {
+      order: {
+        findMany: jest.fn().mockResolvedValue([
+          orden({ id: 'a', payment: pagada(100.1, 'MXN', '2026-12-18') }),
+          orden({
+            id: 'b',
+            payment: pagada(200.2, 'MXN', '2026-12-19'),
+            refunds: [
+              { amount: 0.3, status: 'COMPLETED' },
+              { amount: 50, status: 'PENDING' },
+            ],
+          }),
+          orden({ id: 'c', currency: 'USD', payment: pagada(25, 'USD', '2026-12-21') }),
+          // Cobrada en la pasarela sin cobro asentado: al reembolsar se asienta.
+          orden({ id: 'd', totalAmount: 10 }),
+          // Sin cobro que devolver: nunca se podría cerrar.
+          orden({ id: 'e', totalAmount: 999 }),
+          orden({ id: 'f', totalAmount: 999, posOps: { exchangeOf: 'x' } }),
+          // Ya devuelta entera: no suma ni marca desde cuándo se debe.
+          orden({
+            id: 'g',
+            payment: pagada(50, 'MXN', '2026-12-01'),
+            refunds: [{ amount: 50, status: 'COMPLETED' }],
+          }),
+        ]),
+      },
+      paymentIntent: { findMany: jest.fn().mockResolvedValue([{ orderId: 'd' }]) },
+    };
+    const r = await AdminService.prototype.porDevolver.call({ prisma } as never, 'org');
+    expect(r).toEqual({
+      count: 4,
+      amounts: [
+        { currency: 'MXN', amount: 310 },
+        { currency: 'USD', amount: 25 },
+      ],
+      since: '2026-12-18T00:00:00.000Z',
+    });
+    const where = { organizationId: 'org', status: 'PENDING_REFUND' };
+    expect(prisma.order.findMany.mock.calls[0][0]).toMatchObject({ where, skip: 0, take: 500 });
+    expect(prisma.order.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('con más de una tanda no deja nada fuera de la cuenta ni de la suma', async () => {
+    const debe = (i: number) => ({
+      id: `o${i}`,
+      totalAmount: 1,
+      currency: 'MXN',
+      posOps: null,
+      updatedAt: new Date('2026-12-20T00:00:00Z'),
+      payment: { amount: 1, currency: 'MXN', processedAt: new Date('2026-12-19T00:00:00Z') },
+      refunds: [],
+    });
+    const prisma = {
+      order: {
+        findMany: jest
+          .fn()
+          .mockImplementation(({ skip }: { skip: number }) =>
+            Promise.resolve(Array.from({ length: skip === 0 ? 500 : 3 }, (_, i) => debe(skip + i)))
+          ),
+      },
+      paymentIntent: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const r = await AdminService.prototype.porDevolver.call({ prisma } as never, 'org');
+    expect(r).toMatchObject({ count: 503, amounts: [{ currency: 'MXN', amount: 503 }] });
+    expect(prisma.order.findMany).toHaveBeenCalledTimes(2);
+  });
+});

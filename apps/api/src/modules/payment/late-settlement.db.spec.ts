@@ -596,7 +596,7 @@ suite('Cobro tardío · contra Postgres', () => {
     expect(result.refund.status).toBe('PENDING');
     expect(result.nextStep).toContain(portal);
     expect((await resultado(s)).status).toBe('PENDING_REFUND');
-    await payments().completeManualRefund(result.refund.id, 'caja');
+    await payments().completeManualRefund(result.refund.id, 'caja', 'DEV-PRUEBA');
     expect((await resultado(s)).status).toBe('CANCELLED');
   }
 
@@ -807,7 +807,7 @@ suite('Cobro tardío · contra Postgres', () => {
       orderId: s.order.id,
       reason: 'CUSTOMER_REQUEST',
     });
-    await payments().completeManualRefund(refund.id, 'finanzas@tar.test');
+    await payments().completeManualRefund(refund.id, 'finanzas@tar.test', 'DEV-PRUEBA');
 
     const despues = await lecturas(s);
     const devolucion = { monto: 100, moneda: 'MXN', fecha: expect.any(String) };
@@ -829,7 +829,7 @@ suite('Cobro tardío · contra Postgres', () => {
       reason: 'CUSTOMER_REQUEST',
       ...(amount ? { amount } : {}),
     });
-    await payments().completeManualRefund(refund.id, quien);
+    await payments().completeManualRefund(refund.id, quien, 'DEV-PRUEBA');
   }
 
   it('la moneda es la del cobro, «quién» nombra a todos y el escáner de puerta no lo recibe', async () => {

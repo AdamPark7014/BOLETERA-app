@@ -49,6 +49,12 @@ const STAFF_ROLES = [
 ];
 
 /** Los holds públicos se ratonean; el tope global (120/min) es demasiado laxo aquí. */
+/** Segundos que le quedan al apartado, contados por el servidor. */
+function conTiempo<T extends { expiresAt: Date | string }>(apartado: T) {
+  const quedan = new Date(apartado.expiresAt).getTime() - Date.now();
+  return { ...apartado, ttlSeconds: Math.max(0, Math.floor(quedan / 1000)) };
+}
+
 const HOLD_THROTTLE = {
   default: {
     limit: positiveIntEnv('HOLD_THROTTLE_LIMIT', 30),
@@ -340,7 +346,7 @@ export class InventoryController {
         Math.ceil((result.expiresAt.getTime() - Date.now()) / 1000)
       );
     }
-    return result;
+    return conTiempo(result);
   }
 
   @Post('holds')
@@ -386,7 +392,7 @@ export class InventoryController {
         Math.ceil((result.expiresAt.getTime() - Date.now()) / 1000)
       );
     }
-    return result;
+    return conTiempo(result);
   }
 
   /**
@@ -483,18 +489,20 @@ export class InventoryController {
     @Headers('idempotency-key') idempotencyKey?: string
   ) {
     const channel = parseSalesChannel(body.channel ?? channelHeader) ?? SalesChannel.TAQUILLA;
-    return this.inventory.createHold({
-      eventId: body.eventId,
-      seatIds: body.seatIds,
-      offerId: body.offerId,
-      quantity: body.quantity,
-      sessionId: body.sessionId ?? `staff-${user.sub}`,
-      userId: user.sub,
-      channel,
-      cashierId: user.sub,
-      skipSessionLimit: true,
-      idempotencyKey,
-    });
+    return this.inventory
+      .createHold({
+        eventId: body.eventId,
+        seatIds: body.seatIds,
+        offerId: body.offerId,
+        quantity: body.quantity,
+        sessionId: body.sessionId ?? `staff-${user.sub}`,
+        userId: user.sub,
+        channel,
+        cashierId: user.sub,
+        skipSessionLimit: true,
+        idempotencyKey,
+      })
+      .then(conTiempo);
   }
 
   /** La misma cajera en el mismo turno alarga su apartado (ver `holds/renew`). */
@@ -504,11 +512,13 @@ export class InventoryController {
   @ApiBearerAuth()
   renewAsStaff(
     @CurrentUser() user: { sub: string },
-    @Body() body: { holdIds?: unknown; sessionId?: string }
+    @Body() body: { holdIds?: unknown; sessionId?: string; paraCobrar?: unknown }
   ) {
-    return this.inventory.renewHolds(body?.holdIds, {
-      caja: { cashierId: user.sub, sessionId: String(body?.sessionId ?? '') },
-    });
+    const quien = { caja: { cashierId: user.sub, sessionId: String(body?.sessionId ?? '') } };
+    // `paraCobrar`: antes de abrir la terminal, confirma que sigue apartado y que alcanza para cobrar.
+    return body?.paraCobrar === true
+      ? this.inventory.renewHolds(body.holdIds, quien, { paraCobrar: true })
+      : this.inventory.renewHolds(body?.holdIds, quien);
   }
 
   @Get('staff/holds/status')
@@ -543,17 +553,19 @@ export class InventoryController {
     @Headers('x-channel') channelHeader?: string
   ) {
     const channel = parseSalesChannel(body.channel ?? channelHeader) ?? SalesChannel.TAQUILLA;
-    return this.inventory.createBestAvailableHold({
-      eventId: body.eventId,
-      offerId: body.offerId,
-      quantity: body.quantity,
-      contiguous: body.contiguous,
-      sessionId: body.sessionId ?? `staff-${user.sub}`,
-      userId: user.sub,
-      channel,
-      cashierId: user.sub,
-      skipSessionLimit: true,
-    });
+    return this.inventory
+      .createBestAvailableHold({
+        eventId: body.eventId,
+        offerId: body.offerId,
+        quantity: body.quantity,
+        contiguous: body.contiguous,
+        sessionId: body.sessionId ?? `staff-${user.sub}`,
+        userId: user.sub,
+        channel,
+        cashierId: user.sub,
+        skipSessionLimit: true,
+      })
+      .then(conTiempo);
   }
 
   /** Liberación del personal: sin la comprobación de propiedad del comprador y con motivo obligatorio. */

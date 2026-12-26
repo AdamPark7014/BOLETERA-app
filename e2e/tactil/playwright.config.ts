@@ -90,7 +90,7 @@ export default defineConfig({
     // aparta antes de cobrar. Al final: cierra turnos.
     {
       name: 'sin-red-1180x820',
-      testMatch: /caja-sin-red\.spec\.ts/,
+      testMatch: /caja-(sin-red|apartado-en-pago)\.spec\.ts/,
       use: { ...iphone, isMobile: false, viewport: { width: 1180, height: 820 } },
     },
   ],

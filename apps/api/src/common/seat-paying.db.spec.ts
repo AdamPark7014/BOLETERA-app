@@ -321,9 +321,12 @@ suite('Apartados · soltar contra pagar · contra Postgres', () => {
     );
     expect(compra.error).toBeNull();
     expect(codigo(soltado.error)).toBe(SEAT_PAYING_CODE);
+    // La hora es la del apartado ya alargado por el cobro en curso, nunca antes de la que tenía.
+    const ahora = await prisma.seatHold.findUniqueOrThrow({ where: { id: s.hold.id } });
+    expect(ahora.expiresAt.getTime()).toBeGreaterThanOrEqual(s.hold.expiresAt.getTime());
     expect(
       (soltado.error as { getResponse: () => { venceEn: string } }).getResponse().venceEn
-    ).toBe(s.hold.expiresAt.toISOString());
+    ).toBe(ahora.expiresAt.toISOString());
     expect(await estado(s)).toEqual({ hold: 'ACTIVE', boleto: 'HELD' });
   });
 

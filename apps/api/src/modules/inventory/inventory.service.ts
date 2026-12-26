@@ -22,11 +22,17 @@ import {
   apartadoNoEsTuyo,
   apartadoPropio,
   HOLD_RENEW_LIMIT_CODE,
-  HOLD_RENEW_MAX_FACTOR,
   idsDeApartados,
   nuevoVencimiento,
+  topeDeRenovacion,
   type QuienPide,
 } from './renew-holds';
+import {
+  MINIMO_PARA_TERMINAL_MS,
+  PAGO_EN_CAJA_MS,
+  TOPE_APARTADO_MS,
+  vencimientoParaCobro,
+} from '../../common/hold-payment-window';
 import { randomUUID } from 'crypto';
 import { Observable, concatMap, filter, finalize, interval, map, shareReplay } from 'rxjs';
 import { RedisService } from '../../common/redis.service';
@@ -296,7 +302,34 @@ export class InventoryService {
     if (holdExpiration == null || !Number.isFinite(holdExpiration) || holdExpiration < 1) {
       return this.channelHoldTtl(channel);
     }
-    return Math.round(holdExpiration);
+    // Un apartado de compra o de caja no nace con más de 45 min, aunque el evento tenga guardado un plazo mayor. La
+    // reserva administrativa de planos sí puede durar hasta 24 h: `layout-management` la alarga después de crearla.
+    return Math.min(Math.round(holdExpiration), TOPE_APARTADO_MS / 1000);
+  }
+
+  /**
+   * Desde cuándo tiene esta caja los lugares que va a volver a apartar: el apartado más viejo de los que reemplaza (mismo
+   * evento, turno y cajera, sin vender). Así soltar y pedir otra vez no reinicia el tope de 45 min.
+   */
+  private async apartadoDesde(dto: {
+    eventId: string;
+    sessionId?: string;
+    cashierId?: string;
+    heredaDe?: string[];
+  }): Promise<number | null> {
+    if (!dto.heredaDe?.length || !dto.sessionId || !dto.cashierId) return null;
+    const previos = await this.prisma.seatHold.findMany({
+      where: {
+        id: { in: dto.heredaDe },
+        eventId: dto.eventId,
+        channel: SalesChannel.TAQUILLA,
+        sessionId: dto.sessionId,
+        cashierId: dto.cashierId,
+        status: { not: HoldStatus.CONVERTED },
+      },
+      select: { createdAt: true },
+    });
+    return previos.length ? Math.min(...previos.map((h) => h.createdAt.getTime())) : null;
   }
 
   private async holdTtlForEvent(eventId: string, channel: SalesChannel): Promise<number> {
@@ -623,6 +656,8 @@ export class InventoryService {
     skipSessionLimit?: boolean;
     /** Código de preventa o de socios; lo valida la ventana de venta. */
     accessCode?: string;
+    /** La caja que vuelve a apartar sola con el cobro abierto: los apartados que reemplaza (conservan su reloj). */
+    heredaDe?: string[];
   }): Promise<HoldCreateResult> {
     const idempotencyKey = dto.idempotencyKey?.trim() || undefined;
     const idempInflightKey = idempotencyKey ? `${dto.eventId}:${idempotencyKey}` : undefined;
@@ -656,6 +691,7 @@ export class InventoryService {
       cashierId?: string;
       skipSessionLimit?: boolean;
       accessCode?: string;
+      heredaDe?: string[];
     },
     idempotencyKey: string | undefined
   ): Promise<HoldCreateResult> {
@@ -672,6 +708,14 @@ export class InventoryService {
       : MAX_TICKETS_PER_HOLD_STAFF;
     if (quantity < 1 || quantity > maxPerHold) {
       throw new BadRequestException(`quantity must be between 1 and ${maxPerHold}`);
+    }
+    const desde = channel === SalesChannel.TAQUILLA ? await this.apartadoDesde(dto) : null;
+    if (desde !== null && desde + TOPE_APARTADO_MS - Date.now() < MINIMO_PARA_TERMINAL_MS) {
+      throw new ConflictException({
+        statusCode: 409,
+        code: HOLD_RENEW_LIMIT_CODE,
+        message: 'Estos lugares ya llevan 45 minutos apartados. Cierra el cobro y ábrelo otra vez.',
+      });
     }
     // Un asiento con apartado vencido es libre: se devuelve antes de intentar tomarlo (no depende del worker).
     await this.reclaimExpiredHolds(dto.eventId, { force: true });
@@ -692,6 +736,7 @@ export class InventoryService {
         cashierId: dto.cashierId,
         skipSessionLimit: dto.skipSessionLimit,
         accessCode: dto.accessCode,
+        heredaDe: dto.heredaDe,
         // Sin llave: esta llamada ya corre dentro de la protección de `createHold`, que la guarda abajo con la huella
         // de lo que se pidió (cantidad), no con los asientos que salieron.
       }).catch(async (error: unknown) => {
@@ -738,7 +783,11 @@ export class InventoryService {
       code: dto.accessCode,
     });
 
-    const ttl = await this.holdTtlForEvent(dto.eventId, channel);
+    const plazo = await this.holdTtlForEvent(dto.eventId, channel);
+    const ttl =
+      desde === null
+        ? plazo
+        : Math.min(plazo, Math.floor((desde + TOPE_APARTADO_MS - Date.now()) / 1000));
 
     try {
       await this.assertSessionBudget(dto, channel, quantity, ttl);
@@ -753,15 +802,18 @@ export class InventoryService {
 
     try {
       await this.quotas.assertAvailable(dto.eventId, channel, quantity);
+      // El reloj heredado se escribe en la misma transacción que crea el apartado.
+      const createdAt = desde === null ? undefined : new Date(desde);
       const result = seatIds?.length
-        ? await this.createReservedSeatHold(dto, seatIds, channel, ttl, expiresAt)
+        ? await this.createReservedSeatHold(dto, seatIds, channel, ttl, expiresAt, createdAt)
         : await this.createGeneralAdmissionHold(
             dto,
             dto.offerId!,
             quantity,
             channel,
             ttl,
-            expiresAt
+            expiresAt,
+            createdAt
           );
       created = true;
       // ENCARGO08_ATTACH_QUOTES: congela el total anunciado al apartar (PROFECO). En línea, sin precio guardado no hay
@@ -884,7 +936,8 @@ export class InventoryService {
     seatIds: string[],
     channel: SalesChannel,
     ttl: number,
-    expiresAt: Date
+    expiresAt: Date,
+    createdAt?: Date
   ) {
     // Indexado por seatId, no por posición: si Redis está caído y degradamos,
     // el array quedaría desalineado respecto a los holds creados.
@@ -955,6 +1008,7 @@ export class InventoryService {
                   cashierId: dto.cashierId,
                   quantity: 1,
                   expiresAt,
+                  createdAt,
                 },
               })
             );
@@ -1038,7 +1092,8 @@ export class InventoryService {
     quantity: number,
     channel: SalesChannel,
     ttl: number,
-    expiresAt: Date
+    expiresAt: Date,
+    createdAt?: Date
   ) {
     const { holds, ticketsByHold } = await this.prisma.$transaction(
       async (tx) => {
@@ -1083,6 +1138,7 @@ export class InventoryService {
               cashierId: dto.cashierId,
               quantity: 1,
               expiresAt,
+              createdAt,
             },
           });
           created.push(hold);
@@ -1235,6 +1291,7 @@ export class InventoryService {
     accessCode?: string;
     /** Tope de cantidad; 12 por omisión (el «mejor lugar» de la web). El apartado por cantidad en zona numerada manda el suyo. */
     maxQuantity?: number;
+    heredaDe?: string[];
   }) {
     const quantity = Math.min(Math.max(dto.quantity || 1, 1), dto.maxQuantity ?? 12);
     await this.reclaimExpiredHolds(dto.eventId, { force: true });
@@ -1308,6 +1365,7 @@ export class InventoryService {
             skipSessionLimit: dto.skipSessionLimit,
             idempotencyKey: dto.idempotencyKey,
             accessCode: dto.accessCode,
+            heredaDe: dto.heredaDe,
           });
           break;
         } catch (error) {
@@ -1364,6 +1422,7 @@ export class InventoryService {
       skipSessionLimit: dto.skipSessionLimit,
       idempotencyKey: dto.idempotencyKey,
       accessCode: dto.accessCode,
+      heredaDe: dto.heredaDe,
     });
     return {
       ...result,
@@ -1426,8 +1485,10 @@ export class InventoryService {
    * Alarga el MISMO apartado sin soltarlo (ver `renew-holds.ts`). Con las filas bloqueadas, como soltar y pagar: no se
    * cruzan. El CAS en el boleto (HELD) no cambia.
    */
-  async renewHolds(holdIds: unknown, quien: QuienPide) {
+  async renewHolds(holdIds: unknown, quien: QuienPide, opciones: { paraCobrar?: boolean } = {}) {
     const ids = idsDeApartados(holdIds);
+    // Solo la caja, con la terminal a punto de abrirse: es un cobro real (un comprador no puede pedirlo).
+    const paraCobrar = !!opciones.paraCobrar && 'caja' in quien;
     await this.assertTurnoAbierto(quien);
     const { holds, nuevo, tope } = await this.prisma.$transaction(
       async (tx) => {
@@ -1436,17 +1497,29 @@ export class InventoryService {
         const pagando = await apartadosPagando(tx, ids);
         if (pagando.length) throw asientoPagando(pagando);
         const { vence, tope, plazoMs, apartadoEn } = await this.plazoDeApartados(tx, holds);
-        const nuevo = nuevoVencimiento({ ahora: Date.now(), vence, apartadoEn, plazoMs });
-        if (nuevo === null) {
+        const ahora = Date.now();
+        const nuevo = paraCobrar
+          ? vencimientoParaCobro({ ahora, vence, apartadoEn, ventanaMs: PAGO_EN_CAJA_MS() })
+          : nuevoVencimiento({ ahora, vence, apartadoEn, plazoMs });
+        // Un cobro lo alargó más allá del tope de renovar y sigue vivo: se contesta tal cual, sin «ya no se puede alargar».
+        if (nuevo === null && !paraCobrar && vence > tope) return { holds, nuevo: vence, tope };
+        if (nuevo === null || (paraCobrar && nuevo - ahora < MINIMO_PARA_TERMINAL_MS)) {
           throw new ConflictException({
             statusCode: 409,
             code: HOLD_RENEW_LIMIT_CODE,
-            message: 'Este apartado ya no se puede alargar. Termina la compra antes de que venza.',
+            message: paraCobrar
+              ? 'Ya no queda tiempo para cobrar con terminal: quita los lugares y vuelve a apartarlos.'
+              : 'Este apartado ya no se puede alargar. Termina la compra antes de que venza.',
             expiresAt: new Date(vence).toISOString(),
           });
         }
         await tx.seatHold.updateMany({
-          where: { id: { in: ids }, status: HoldStatus.ACTIVE },
+          // Solo alarga: un lugar de la misma venta con más tiempo se queda con el suyo.
+          where: {
+            id: { in: ids },
+            status: HoldStatus.ACTIVE,
+            expiresAt: { lt: new Date(nuevo) },
+          },
           data: { expiresAt: new Date(nuevo) },
         });
         return { holds, nuevo, tope };
@@ -1481,7 +1554,7 @@ export class InventoryService {
     const plazoMs = this.resolveHoldTtl(event?.holdExpiration, holds[0]!.channel) * 1000;
     const vence = Math.min(...holds.map((h) => h.expiresAt.getTime()));
     const apartadoEn = Math.min(...holds.map((h) => h.createdAt.getTime()));
-    return { plazoMs, vence, apartadoEn, tope: apartadoEn + plazoMs * HOLD_RENEW_MAX_FACTOR };
+    return { plazoMs, vence, apartadoEn, tope: topeDeRenovacion(apartadoEn, plazoMs) };
   }
 
   private apartadoVivo(holdIds: string[], vence: number, tope: number) {

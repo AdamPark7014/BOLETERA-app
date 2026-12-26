@@ -31,6 +31,14 @@ export type NotificationJob =
   | { type: 'payment.pending'; orderId: string; email?: string; accessToken?: string }
   | { type: 'payment.received'; orderId: string; email?: string; accessToken?: string }
   | { type: 'fraud.alert'; orderId: string; score: number; severity: string }
+  /** Se cobró y no hay boleto: el dinero está por devolver (todavía no sale). */
+  | {
+      type: 'order.pending_refund';
+      orderId: string;
+      email: string;
+      amount: number;
+      currency: string;
+    }
   | {
       type: 'refund.notification';
       orderId: string;
@@ -270,6 +278,11 @@ export class NotificationService implements OnModuleInit {
   }
 
   // ==================== REFUND NOTIFICATIONS ====================
+
+  async enqueuePendingRefund(orderId: string, email: string, amount: number, currency: string) {
+    await this.add({ type: 'order.pending_refund', orderId, email, amount, currency });
+    this.logger.log(`Queued pending-refund notice for ${orderId}`);
+  }
 
   async enqueueRefundNotification(
     orderId: string,

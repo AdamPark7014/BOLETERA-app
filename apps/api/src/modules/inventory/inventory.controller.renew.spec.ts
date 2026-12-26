@@ -63,6 +63,24 @@ describe('InventoryController · renovar y consultar el apartado', () => {
     expect(holdStatus).toHaveBeenLastCalledWith('h1', caja);
   });
 
+  it('antes de la terminal la caja pide confirmar para cobrar; el comprador no puede', () => {
+    const { controller, renewHolds } = build();
+    const caja = { caja: { cashierId: 'cajera', sessionId: 'turno' } };
+    controller.renewAsStaff(
+      { sub: 'cajera' },
+      { holdIds: ['h1'], sessionId: 'turno', paraCobrar: true }
+    );
+    expect(renewHolds).toHaveBeenLastCalledWith(['h1'], caja, { paraCobrar: true });
+    controller.renew(
+      { holdIds: ['h1'], paraCobrar: true } as never,
+      { sub: 'u1' } as never,
+      undefined
+    );
+    expect(renewHolds).toHaveBeenLastCalledWith(['h1'], {
+      comprador: { sessionId: undefined, userId: 'u1' },
+    });
+  });
+
   it('las rutas que las apps llaman', () => {
     const ruta = (name: keyof InventoryController) => {
       const fn = InventoryController.prototype[name] as object;

@@ -45,6 +45,14 @@ import { withDbRetry } from '../../common/db-retry';
 import { esCambioDeBoletos } from '../../common/payment-parts';
 import { isKnownAffiliateRef, normalizeAffiliateRef } from '../../common/affiliate-ref';
 import { isDeferredMethod, paymentDeadline } from '../../common/payment-window';
+import {
+  PAGO_EN_CAJA_MS,
+  PAGO_EN_LINEA_MS,
+  acortarSinCobro,
+  alargarParaCobro,
+  type AntesDelCobro,
+} from '../../common/hold-payment-window';
+import { isRealBuyerEmail } from '../../common/buyer-email';
 import { SAMPLE_LABEL, assertNotSample, isSample, sampleRefusal } from '../../common/sample-event';
 import { resolveInstallments } from '../../common/msi';
 import { freezeChargeLines, promoterCharges } from '../../common/charges/freeze-lines';
@@ -1150,6 +1158,20 @@ export class OrdersService {
             },
           });
 
+          // «En pago» (25-12-2026): desde aquí hay un cobro real, y el apartado no vence mientras se resuelve (con tope).
+          // La caja tiene la terminal enfrente: su ventana es más corta que la del comprador en línea.
+          const { antes: vencian, hasta } = await alargarParaCobro(
+            tx,
+            holdIds,
+            channel === SalesChannel.TAQUILLA ? PAGO_EN_CAJA_MS() : PAGO_EN_LINEA_MS()
+          );
+          // Con tarjeta, orden, intent y apartado dicen la misma hora: la orden no promete más de lo que el lugar espera.
+          if (!isDeferredMethod(method) && hasta) {
+            await tx.order.update({ where: { id: created.id }, data: { expiresAt: hasta } });
+            await tx.paymentIntent.update({ where: { id: intent.id }, data: { expiresAt: hasta } });
+            created.expiresAt = hasta;
+          }
+
           // OXXO y SPEI se liquidan horas o días después. El hold nace con el
           // TTL corto de web (15 min), así que sin esto el worker devolvería la
           // butaca a la venta mientras el comprador todavía va camino del OXXO,
@@ -1162,7 +1184,7 @@ export class OrdersService {
             });
           }
 
-          return { created, intent };
+          return { created, intent, vencian };
         },
         { timeout: DB_TX_TIMEOUT_MS }
       );
@@ -1254,6 +1276,7 @@ export class OrdersService {
             where: { id: intentRow.id },
             data: { status: PaymentStatus.FAILED },
           }),
+          ...acortarSinCobro(this.prisma, order.id, opened.vencian),
         ]);
         throw new BadRequestException(e instanceof Error ? e.message : 'CentumPay no respondió');
       }
@@ -1325,15 +1348,9 @@ export class OrdersService {
               where: { id: intentRow.id },
               data: { status: PaymentStatus.FAILED },
             }),
-            // El apartado se había extendido hasta la fecha límite de pago: se acorta al de siempre.
-            this.prisma.seatHold.updateMany({
-              where: {
-                id: { in: holdIds },
-                status: HoldStatus.ACTIVE,
-                expiresAt: { gt: shortHold },
-              },
-              data: { expiresAt: shortHold },
-            }),
+            // El apartado se había extendido hasta la fecha límite de pago: se acorta al de siempre, nunca por debajo
+            // de lo que el comprador ya veía en su reloj.
+            ...acortarSinCobro(this.prisma, order.id, opened.vencian, shortHold),
           ])
           // Si la limpieza también falla, el error que se informa sigue siendo el de la pasarela (el que sirve para actuar).
           .catch((cleanup: unknown) =>
@@ -1426,6 +1443,7 @@ export class OrdersService {
             where: { id: intentRow.id },
             data: { status: PaymentStatus.FAILED },
           }),
+          ...acortarSinCobro(this.prisma, order.id, opened.vencian),
         ])
         .catch((cleanup: unknown) =>
           this.logger.error(
@@ -1639,6 +1657,7 @@ export class OrdersService {
         order: { id: order.id, publicId },
         intentId: intentRow.id,
         organizationId: event.organizationId,
+        buyerEmail: dto.buyerEmail,
         userId,
         channel,
         totalAmount,
@@ -1763,6 +1782,7 @@ export class OrdersService {
     order: { id: string; publicId: string };
     intentId: string;
     organizationId: string;
+    buyerEmail: string;
     userId?: string;
     channel: unknown;
     totalAmount: number;
@@ -1890,6 +1910,22 @@ export class OrdersService {
     }
     if (outcome === 'completed') return;
     if (outcome === 'failed') throw orderFailedConflict(p.order.publicId);
+    // Se cobró y no hay boleto: el comprador en línea lo sabe por correo (el correo no promete que el dinero ya salió).
+    // En caja no se manda: la persona está enfrente y la cajera le devuelve ahí mismo.
+    if (String(p.channel) !== SalesChannel.TAQUILLA && isRealBuyerEmail(p.buyerEmail)) {
+      try {
+        await this.notifications.enqueuePendingRefund(
+          p.order.id,
+          p.buyerEmail,
+          p.totalAmount,
+          p.currency
+        );
+      } catch (e) {
+        this.logger.error(
+          `No se pudo encolar el aviso de ${p.order.publicId}: ${e instanceof Error ? e.message : e}`
+        );
+      }
+    }
     throw refundRequiredConflict({
       publicId: p.order.publicId,
       totalAmount: p.totalAmount,
@@ -2625,13 +2661,14 @@ export class OrdersService {
         'Tus lugares ya se liberaron o les queda muy poco tiempo. Elígelos de nuevo para pagar.'
       );
     }
-    const holdsUntil = new Date(Math.min(...holds.map((h) => h.expiresAt.getTime())));
+    let holdsUntil = new Date(Math.min(...holds.map((h) => h.expiresAt.getTime())));
     const account = this.gateways ? await this.gateways.accountForSale(order.organizationId) : null;
     if (!account || !this.gateways) {
       throw new ConflictException('El pago con tarjeta no está disponible en este momento.');
     }
 
     const attempt = intents.length + 1;
+    let vencian: AntesDelCobro = new Map();
     const opened = await this.prisma
       .$transaction(async (tx) => {
         // Mismo bloqueo que el rechazo de CentumPay (PaymentService.failOrderIfLatestCentum).
@@ -2645,6 +2682,13 @@ export class OrdersService {
         if (moved.count === 0) throw new ConflictException('La orden acaba de cambiar.');
         // Mientras la orden estuvo FAILED otra pudo reclamar estos lugares: se vuelve a reclamar aquí.
         await claimHolds(tx, { orderId: order.id, eventId: order.eventId, holdIds });
+        // Otro intento de cobro real: el apartado alcanza para resolverlo, sin pasar del tope.
+        const { antes, hasta } = await alargarParaCobro(tx, holdIds);
+        vencian = antes;
+        if (hasta) {
+          holdsUntil = hasta;
+          await tx.order.update({ where: { id: order.id }, data: { expiresAt: hasta } });
+        }
         return tx.paymentIntent.create({
           data: {
             orderId: order.id,
@@ -2701,6 +2745,7 @@ export class OrdersService {
           where: { id: order.id, status: OrderStatus.PENDING },
           data: { status: OrderStatus.FAILED },
         }),
+        ...acortarSinCobro(this.prisma, order.id, vencian),
       ]);
       throw new BadRequestException(e instanceof Error ? e.message : 'CentumPay no respondió');
     }

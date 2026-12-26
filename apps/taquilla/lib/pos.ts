@@ -403,11 +403,14 @@ async function apartadoDelTurno(path: string, init?: RequestInit): Promise<Estad
   }
 }
 
-/** Alarga el MISMO apartado de este turno (nunca lo suelta). */
-export function renovarPosHold(holdIds: string[], sessionId: string) {
+/**
+ * Alarga el MISMO apartado de este turno (nunca lo suelta). `paraCobrar`: la confirmación de antes de abrir la terminal,
+ * que asegura el tiempo del cobro.
+ */
+export function renovarPosHold(holdIds: string[], sessionId: string, paraCobrar = false) {
   return apartadoDelTurno('/inventory/staff/holds/renew', {
     method: 'POST',
-    body: JSON.stringify({ holdIds, sessionId }),
+    body: JSON.stringify({ holdIds, sessionId, ...(paraCobrar ? { paraCobrar: true } : {}) }),
   });
 }
 

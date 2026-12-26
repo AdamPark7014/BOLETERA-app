@@ -1050,6 +1050,8 @@ export class PaymentService {
       gateway?: PaymentGateway;
     } = {}
   ) {
+    // Se llena solo cuando la orden pasa AQUÍ a «por devolver»: un aviso repetido del banco no vuelve a escribir.
+    let aviso: { email: string; amount: number; currency: string } | null = null;
     try {
       await this.prisma.$transaction(async (tx) => {
         // Bajo el candado de la orden, y la marca con su rastro en la MISMA transacción: otro aviso del mismo cobro nunca
@@ -1067,9 +1069,12 @@ export class PaymentService {
             totalAmount: true,
             currency: true,
             paymentMethod: true,
+            buyerEmail: true,
+            channel: true,
             payment: { select: { externalId: true } },
           },
         });
+        aviso = null;
         if (!order) return;
         const metadata = {
           amount: settlement.amount ?? null,
@@ -1108,6 +1113,23 @@ export class PaymentService {
             where: { id: order.id, status: { in: REFUNDABLE_FROM } },
             data: { status: OrderStatus.PENDING_REFUND, paymentId },
           });
+          // En caja no se manda correo: la persona está enfrente y la cajera le devuelve ahí mismo.
+          if (
+            order.status !== OrderStatus.PENDING_REFUND &&
+            order.channel !== SalesChannel.TAQUILLA &&
+            isRealBuyerEmail(order.buyerEmail)
+          ) {
+            // El monto y su moneda salen juntos: si manda la pasarela, con la moneda de la pasarela.
+            const moneda = settlement.currency as Currency;
+            aviso = {
+              email: order.buyerEmail,
+              amount: Number(settlement.amount || order.totalAmount),
+              currency:
+                settlement.amount && Object.values(Currency).includes(moneda)
+                  ? moneda
+                  : order.currency,
+            };
+          }
           await tx.auditEvent.create({
             data: {
               action: blocked.action,
@@ -1151,6 +1173,19 @@ export class PaymentService {
       this.logger.error(
         `No se pudo marcar PENDING_REFUND la orden ${orderId} tras ${blocked.action}: ${e}`
       );
+      return;
+    }
+    const porAvisar = aviso as { email: string; amount: number; currency: string } | null;
+    if (!porAvisar) return;
+    try {
+      await this.notifications.enqueuePendingRefund(
+        orderId,
+        porAvisar.email,
+        porAvisar.amount,
+        porAvisar.currency
+      );
+    } catch (e) {
+      this.logger.error(`No se pudo encolar el aviso de la orden ${orderId}: ${e}`);
     }
   }
 
@@ -2257,6 +2292,15 @@ export class PaymentService {
         `El reembolso está en estado ${refund.status}; no se puede cerrar`
       );
     }
+    // «Por devolver» (cobrado sin boleto): la referencia no se exige, porque las apps ya publicadas y el panel no la piden.
+    // Sin ella se cierra igual y queda marcado para revisar, con quién y cuándo (`processedBy` y `processedAt`).
+    const referencia = banorteReference?.trim().slice(0, 100) || undefined;
+    const sinReferencia = !referencia && refund.order.status === OrderStatus.PENDING_REFUND;
+    const anotacion = referencia
+      ? `Banorte ref: ${referencia}`
+      : sinReferencia
+        ? 'Sin referencia: por revisar'
+        : null;
 
     // Cierre atómico: si dos personas lo cierran a la vez, solo una pasa (20-12-2026). La otra
     // recibe alreadyCompleted y no repite el aviso ni el inventario.
@@ -2266,9 +2310,7 @@ export class PaymentService {
         status: RefundStatus.COMPLETED,
         processedBy,
         processedAt: new Date(),
-        notes: [refund.notes, banorteReference ? `Banorte ref: ${banorteReference}` : null]
-          .filter(Boolean)
-          .join(' | '),
+        notes: [refund.notes, anotacion].filter(Boolean).join(' | '),
       },
     });
     const updated = await this.prisma.refund.findUnique({ where: { id: refundId } });
@@ -2283,7 +2325,7 @@ export class PaymentService {
     const { full, becameFull } = await this.applyRefundInventory(refund.orderId);
 
     await this.notifyRefund(refund.orderId, refund.order.buyerEmail, Number(refund.amount), {
-      reason: banorteReference ? `Banorte ref: ${banorteReference}` : undefined,
+      reason: referencia ? `Banorte ref: ${referencia}` : undefined,
       partial: !becameFull,
     });
 
@@ -2293,7 +2335,11 @@ export class PaymentService {
         entityType: 'Refund',
         entityId: refundId,
         organizationId: refund.order.organizationId,
-        metadata: { processedBy, banorteReference },
+        metadata: {
+          processedBy,
+          banorteReference: referencia,
+          ...(sinReferencia ? { sinReferencia } : {}),
+        },
       },
     });
 

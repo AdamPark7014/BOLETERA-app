@@ -14,7 +14,9 @@ export type EstadoApartado =
   /** `vence` y `tope` en el reloj de este equipo. */
   | { tipo: 'VIVO'; vence: number; tope: number | null; pagando: boolean }
   | { tipo: 'TOPE'; vence: number | null }
-  | { tipo: 'VENCIDO' | 'AJENO' | 'PAGANDO' | 'VENDIDO' | 'SIN_API' | 'SIN_RESPUESTA' };
+  | { tipo: 'VENCIDO' | 'AJENO' | 'PAGANDO' | 'VENDIDO' | 'SIN_API' }
+  /** `mensaje`: lo que contestó el servidor de hoy cuando no es ninguno de los casos de arriba. */
+  | { tipo: 'SIN_RESPUESTA'; mensaje?: string };
 
 const fecha = (v: unknown): number | null => {
   const t = typeof v === 'string' ? Date.parse(v) : NaN;
@@ -40,8 +42,12 @@ export function leerApartado(
       pagando: b.paying === true,
     };
   }
-  // API anterior: no sabe de renovar. No se suelta nada; el reloj sigue como iba.
-  if (status === 404) return { tipo: 'SIN_API' };
+  // API anterior: no sabe de renovar (su 404 no trae código). No se suelta nada; el reloj sigue como iba. Un 404 con
+  // código es del servidor de hoy (por ejemplo, el apartado ya no existe): no se le llama «servidor viejo».
+  if (status === 404 && !b.code) return { tipo: 'SIN_API' };
+  if (status === 404 && typeof b.message === 'string') {
+    return { tipo: 'SIN_RESPUESTA', mensaje: b.message };
+  }
   if (status === 409) {
     if (b.code === 'HOLD_EXPIRED') return { tipo: 'VENCIDO' };
     if (b.code === 'HOLD_NOT_YOURS') return { tipo: 'AJENO' };
@@ -50,6 +56,41 @@ export function leerApartado(
     if (b.code === 'HOLD_RENEW_LIMIT') return { tipo: 'TOPE', vence: fecha(b.expiresAt) };
   }
   return { tipo: 'SIN_RESPUESTA' };
+}
+
+/**
+ * Cuándo vence un apartado recién hecho, en el reloj de ESTE equipo: ahora más lo que el servidor dice que falta. Una PC
+ * adelantada o atrasada ya no lo acorta ni lo alarga.
+ */
+export function venceAqui(
+  r: { expiresAt: string; ttlSeconds?: number },
+  ahora: number = Date.now()
+): number {
+  return r.ttlSeconds && r.ttlSeconds > 0 ? ahora + r.ttlSeconds * 1000 : Date.parse(r.expiresAt);
+}
+
+/** Antes de abrir la terminal: null si el servidor confirmó el apartado; si no, lo que se le dice a la cajera. */
+export function motivoParaNoCobrar(estado: EstadoApartado): string | null {
+  if (estado.tipo === 'VIVO' && !estado.pagando) return null;
+  switch (estado.tipo) {
+    case 'VIVO':
+    case 'PAGANDO':
+      return 'Esos lugares ya se están cobrando. No se cobró: revísalo en Buscar.';
+    case 'VENCIDO':
+      return 'El apartado venció. No se cobró: elige los lugares otra vez.';
+    case 'AJENO':
+      return 'Ese apartado ya no es de esta caja. No se cobró: elige los lugares otra vez.';
+    case 'VENDIDO':
+      return 'Esos lugares ya aparecen vendidos. No se cobró: revísalo en Buscar.';
+    case 'TOPE':
+      return 'Ya no queda tiempo para cobrar con terminal. No se cobró: quita los lugares y vuelve a apartarlos.';
+    case 'SIN_API':
+      return 'La versión del servidor no lo soporta. No se cobró: actualiza el servidor antes de cobrar.';
+    default:
+      return estado.mensaje
+        ? `${estado.mensaje} No se cobró.`
+        : 'No se pudo confirmar el apartado. No se cobró: revisa la conexión y vuelve a cobrar.';
+  }
 }
 
 /** ¿Toca alargar el apartado sin que la cajera lo pida? Quedan 2 minutos o menos y siguió en la venta hace poco. */

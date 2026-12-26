@@ -23,6 +23,7 @@ import {
   teamInvitationEmail,
   paymentPendingEmail,
   paymentReceivedEmail,
+  pendingRefundEmail,
   payoutReadyEmail,
   refundEmail,
   resaleAlertEmail,
@@ -86,6 +87,8 @@ export class NotificationProcessor {
         return this.sendPaymentReceived(payload);
       case 'fraud.alert':
         return this.sendFraudAlert(payload);
+      case 'order.pending_refund':
+        return this.sendPendingRefund(payload);
       case 'refund.notification':
         return this.sendRefund(payload);
       case 'event.cancelled':
@@ -494,6 +497,25 @@ export class NotificationProcessor {
       await this.mail.sendDocument(
         email,
         renderEmailDocument(paymentReceivedEmail(this.orderContext(order, accessToken)))
+      );
+    });
+  }
+
+  private async sendPendingRefund(
+    payload: Extract<NotificationJob, { type: 'order.pending_refund' }>
+  ) {
+    const order = await this.loadOrder(payload.orderId);
+    if (!order) {
+      this.logger.warn(`Aviso de devolución cancelado: no existe la orden ${payload.orderId}`);
+      return;
+    }
+    await this.sendOnce(`order.pending_refund:${order.id}:${payload.email}`, async () => {
+      const accessToken = await this.mintAccessToken(order.id);
+      await this.mail.sendDocument(
+        payload.email,
+        renderEmailDocument(
+          pendingRefundEmail(this.orderContext(order, accessToken), payload.amount)
+        )
       );
     });
   }

@@ -4,21 +4,49 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { formatCurrency } from '@boletera/ui';
+import { formatRelative } from '../../dashboard/format';
 import { adminApi } from '@/lib/api';
 import { hasCapability } from '@/lib/permissions';
-import { readOrderRows } from '../../orders/_bt/read';
 import { DECIDE_PENDIENTES } from '../../taquilla/PendientesSinRed';
 import styles from './frame.module.scss';
 
-type Alert = { key: string; label: string; count: number; href: string; tone: 'danger' | 'warn' };
+type Alert = {
+  key: string;
+  label: string;
+  /** Segunda línea en «Por atender»: hoy, desde cuándo espera. */
+  detalle?: string;
+  count: number;
+  href: string;
+  tone: 'danger' | 'warn';
+};
 
 const REFRESH_MS = 60_000;
 
-async function countOrders(token: string, status: string): Promise<number> {
-  const page = readOrderRows(
-    await adminApi<unknown>(`/admin/orders?status=${status}&limit=1`, token)
+/** «Por devolver $X»: cobrado sin boleto que nadie ha confirmado como devuelto, y desde cuándo el más viejo. */
+async function porDevolver(token: string): Promise<Alert[]> {
+  const r = await adminApi<{
+    count: number;
+    amounts: { currency: string; amount: number }[];
+    since: string | null;
+  }>('/admin/orders/por-devolver', token);
+  if (!r.count) return [];
+  // Una cifra por moneda: pesos y dólares no se suman.
+  const cifras = r.amounts.map((a) =>
+    a.currency === 'MXN'
+      ? formatCurrency(a.amount)
+      : new Intl.NumberFormat('es-MX', { style: 'currency', currency: a.currency }).format(a.amount)
   );
-  return page.total ?? page.rows.length;
+  return [
+    {
+      key: 'reembolsos',
+      label: cifras.length ? `Por devolver ${cifras.join(' y ')}` : 'Órdenes por devolver',
+      detalle: r.since ? `el más viejo ${formatRelative(r.since)}` : undefined,
+      count: r.count,
+      href: '/orders?estado=PENDING_REFUND',
+      tone: 'danger',
+    },
+  ];
 }
 
 async function automationAlerts(token: string): Promise<Alert[]> {
@@ -101,18 +129,7 @@ async function cargarAvisos(
   const next: Alert[] = [];
   const tasks: Promise<void>[] = [];
   if (canOrders) {
-    tasks.push(
-      countOrders(token, 'PENDING_REFUND').then((n) => {
-        if (n > 0)
-          next.push({
-            key: 'reembolsos',
-            label: 'Cobrado sin boleto, por reembolsar',
-            count: n,
-            href: '/orders?estado=PENDING_REFUND',
-            tone: 'danger',
-          });
-      })
-    );
+    tasks.push(porDevolver(token).then((list) => void next.push(...list)));
   }
   if (canAutomations) tasks.push(automationAlerts(token).then((list) => void next.push(...list)));
   if (canOrders) tasks.push(criticalSalesAlerts(token).then((list) => void next.push(...list)));

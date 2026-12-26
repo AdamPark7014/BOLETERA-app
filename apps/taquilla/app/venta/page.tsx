@@ -18,7 +18,13 @@ import { PosSeatMap, type PosMapData } from '@/components/PosSeatMap';
 import { PosShell } from '@/components/PosShell';
 import { VentaSinRedDialog, type VentaSinRed } from '@/components/VentaSinRedDialog';
 import { detalleDeVenta } from '@/lib/queue-review';
-import { avisoDeApartado, tocaRenovar, type EstadoApartado } from '@/lib/apartado-caja';
+import {
+  avisoDeApartado,
+  motivoParaNoCobrar,
+  tocaRenovar,
+  venceAqui,
+  type EstadoApartado,
+} from '@/lib/apartado-caja';
 import { ManagerPinDialog } from '@/components/ManagerPinDialog';
 import { TotalChangedDialog } from '@/components/TotalChangedDialog';
 import {
@@ -492,7 +498,8 @@ function VentaFlow() {
     const tick = () => {
       const left = Math.max(0, Math.floor((holdExpiresAt - Date.now()) / 1000));
       setTtlLeft(left);
-      if (left === 0) {
+      // Con el cobro en camino no se suelta nada de la pantalla: manda la respuesta del cobro.
+      if (left === 0 && !enCursoRef.current) {
         vencioRef.current = true;
         // Lo que se iba a confirmar ya no está apartado.
         setConfirmando(false);
@@ -1159,7 +1166,7 @@ function VentaFlow() {
           });
           holds = hold.holdIds;
           setHoldIds(holds);
-          setHoldExpiresAt(new Date(hold.expiresAt).getTime());
+          setHoldExpiresAt(venceAqui(hold));
         } catch (e) {
           // El apartado no es la respuesta del cobro: la clave no cambia.
           throw new ErrorDeApartado(e);
@@ -1176,6 +1183,39 @@ function VentaFlow() {
           7000
         );
         return;
+      }
+
+      // Antes de abrir la terminal el servidor confirma (y alarga) el apartado; sin eso no se cobra. Con un envío anterior
+      // sin respuesta no se pregunta: los lugares pueden ser ya de esa venta y el cobro va a decir qué pasó.
+      if (needsCard && !intento.sinRespuesta) {
+        if (!holds.length && !hasMap) {
+          // Admisión general: también se aparta antes de la terminal, no después de cobrar.
+          try {
+            const hold = await createPosHold({
+              sessionId,
+              eventId,
+              offerId: offer.id,
+              quantity: qty,
+            });
+            holds = hold.holdIds;
+            holdRef.current = holds;
+            setHoldIds(holds);
+            setHoldExpiresAt(venceAqui(hold));
+          } catch (e) {
+            throw new ErrorDeApartado(e);
+          }
+        }
+        if (!holds.length) {
+          showToast('No hay lugares apartados. No se cobró: elígelos y vuelve a cobrar.', 7000);
+          return;
+        }
+        const estado = await renovarPosHold(holds, sessionId, true);
+        aplicarApartado(holds, estado, true);
+        const aviso = motivoParaNoCobrar(estado);
+        if (aviso) {
+          showToast(aviso, 7000);
+          return;
+        }
       }
 
       if (needsCard) {
@@ -1886,7 +1926,7 @@ function VentaFlow() {
         seatIds: selectedSeats,
       });
       setHoldIds(hold.holdIds);
-      setHoldExpiresAt(new Date(hold.expiresAt).getTime());
+      setHoldExpiresAt(venceAqui(hold));
       showToast(`${hold.holdIds.length} lugares apartados`);
     } catch (err) {
       if (err instanceof NoShiftError) setNoShift(true);
@@ -1921,7 +1961,7 @@ function VentaFlow() {
       holdRef.current = hold.holdIds;
       setHoldIds(hold.holdIds);
       setAsignadas(hold.seatIds);
-      setHoldExpiresAt(new Date(hold.expiresAt).getTime());
+      setHoldExpiresAt(venceAqui(hold));
       // Lo apartado ya es la venta: pasa al cobro (antes se quedaba en «Elige una sección» con los lugares retenidos).
       if (stage === 'ZONE') goTickets();
       const n = hold.holdIds.length;
@@ -2028,7 +2068,9 @@ function VentaFlow() {
         previaTurno.current = enVueloRef.current.turno;
         return;
       }
-      if (holdRef.current.length || (!accion && sugeridas.length)) return;
+      // Con una devolución en camino lo apartado ya no cuenta: si no se sigue, se aparta la cantidad de la vuelta anterior
+      // (la pantalla decía 2 y quedaban 3 apartados).
+      if ((holdRef.current.length && !soltandoRef.current) || (!accion && sugeridas.length)) return;
     }
     const turno = ++previaTurno.current;
     const ofertaId = offer.id;
@@ -2224,24 +2266,48 @@ function VentaFlow() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ttlLeft, avisoApartado?.renovable, offline, loading]);
 
+  /** Un solo apartado de estos a la vez: elegir la forma de pago y tocar «Cobrar» seguidos no aparta dos veces. */
+  const sugiriendoRef = useRef<Promise<boolean> | null>(null);
+  function apartarSugeridas(): Promise<boolean> {
+    sugiriendoRef.current ??= apartarLaVenta().finally(() => {
+      sugiriendoRef.current = null;
+    });
+    return sugiriendoRef.current;
+  }
+
   /**
-   * Aparta lo sugerido. Si alguien lo tomó primero (otra caja o la tienda), aparta los siguientes mejores, lo dice claro
-   * y devuelve false: no se cobra hasta que el cajero vea los lugares nuevos.
+   * Aparta lo sugerido; sin sugerencia, los mejores lugares. Si alguien tomó lo sugerido (otra caja o la tienda), aparta
+   * los siguientes mejores, lo dice claro y devuelve false: no se cobra hasta que el cajero vea los lugares nuevos.
    */
-  async function apartarSugeridas(): Promise<boolean> {
+  async function apartarLaVenta(): Promise<boolean> {
     setMejorActivo(true);
-    if (!offer || !sugeridas.length || holdRef.current.length) return true;
-    previaTurno.current++;
+    if (!offer || holdRef.current.length) return true;
+    const turno = ++previaTurno.current;
     const pedidas = sugeridas;
+    // El efecto de «Mejor disponible» ve que esto ya va en camino y no aparta por segunda vez.
+    const clave = `${offer.id}:${qty}:a`;
+    previaClave.current = clave;
+    enVueloRef.current = { clave, turno };
     try {
+      if (!pedidas.length) {
+        await holdBestAvailable(true, turno);
+        return holdRef.current.length > 0;
+      }
       const { sessionId } = requirePosSession();
       const hold = await createPosHold({ sessionId, eventId, offerId: offer.id, seatIds: pedidas });
+      // La cantidad cambió mientras llegaba: estos lugares ya no son la venta.
+      if (turno !== previaTurno.current) {
+        void devolverLugares(
+          hold.holdIds,
+          'No se devolvieron los lugares de la vista anterior; se liberan solos al vencer.'
+        );
+        return false;
+      }
       holdRef.current = hold.holdIds;
       setHoldIds(hold.holdIds);
       setAsignadas(hold.seatIds?.length ? hold.seatIds : pedidas);
-      setHoldExpiresAt(new Date(hold.expiresAt).getTime());
+      setHoldExpiresAt(venceAqui(hold));
       setSugeridas([]);
-      previaClave.current = `${offer.id}:${qty}:a`;
       return true;
     } catch (err) {
       if (err instanceof NoShiftError) {
@@ -2249,13 +2315,15 @@ function VentaFlow() {
         showToast(err.message);
         return false;
       }
+      if (turno !== previaTurno.current) return false;
       setSugeridas([]);
-      previaClave.current = `${offer.id}:${qty}:a`;
-      await holdBestAvailable(true);
+      await holdBestAvailable(true, turno);
       setAvisoLugares(
         'Esos lugares se acaban de vender. Te asigné los siguientes mejores: revísalos y vuelve a cobrar.'
       );
       return false;
+    } finally {
+      if (enVueloRef.current?.turno === turno) enVueloRef.current = null;
     }
   }
 
@@ -2308,12 +2376,13 @@ function VentaFlow() {
       else showToast(typeError ?? chargeReason ?? 'Selecciona evento y zona');
       return;
     }
-    if (hasMap && !pickSeats && !holdRef.current.length && sugeridas.length) {
+    if (hasMap && !pickSeats && !holdRef.current.length) {
+      // Sin lugares apartados no se pasa a confirmar: se apartan ahora o no se cobra.
       apartandoRef.current = true;
       const igual = await apartarSugeridas().finally(() => {
         apartandoRef.current = false;
       });
-      if (!igual) return;
+      if (!igual || !holdRef.current.length) return;
     }
     setConfirmando(true);
   };

@@ -74,6 +74,11 @@ export type CreateHoldDto = {
   seatIds?: string[];
   quantity?: number;
   cashierId?: string;
+  /**
+   * Apartados que esta caja reemplaza al volver a apartar sola con el cobro abierto: conservan su reloj de 45 min.
+   * Solo lo mandan las apps; la caja web no vuelve a apartar sola (un apartado vencido lo elige otra vez la cajera).
+   */
+  heredaDe?: string[];
 };
 
 export type ReleaseHoldsDto = {
