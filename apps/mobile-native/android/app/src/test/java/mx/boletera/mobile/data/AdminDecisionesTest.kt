@@ -118,4 +118,15 @@ class AdminDecisionesTest {
         assertEquals(3348.0, p.ordenes[0].cobrado!!, 0.001)
         assertNull(p.ordenes[1].cobrado)
     }
+
+    @Test
+    fun porDevolverNoSumaMonedasYEnCeroNoSeEnsena() {
+        val p = parsePorDevolver("""{"count":3,"amounts":[{"currency":"MXN","amount":3348},{"currency":"USD","amount":50}],"since":"2026-12-23T18:00:00Z"}""")!!
+        assertEquals(listOf("$3,348.00", "US$50.00"), p.cifras)
+        assertEquals("3 cobros · el más viejo hace 2 días", p.detalle(ahora))
+        val uno = parsePorDevolver("""{"count":1,"amounts":[],"since":null}""")!!
+        assertEquals("1 cobro", uno.detalle(ahora))
+        assertTrue(uno.cifras.isEmpty())
+        assertNull(parsePorDevolver("""{"count":0,"amounts":[],"since":null}"""))
+    }
 }

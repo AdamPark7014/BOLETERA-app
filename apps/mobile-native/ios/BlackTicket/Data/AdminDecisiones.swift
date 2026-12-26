@@ -41,6 +41,51 @@ struct AdminListaDeDecisiones: Equatable {
     let total: Int
 }
 
+/// Dinero de una moneda: pesos y dólares nunca se suman.
+struct AdminMontoPorMoneda: Equatable {
+    let moneda: String
+    let monto: Double
+
+    /// «$3,348.00», «US$50.00».
+    var cifra: String {
+        let numero: String = Formato.pesos(monto, decimales: 2)
+        switch moneda {
+        case "MXN": return numero
+        case "USD": return "US" + numero
+        default: return numero + " " + moneda
+        }
+    }
+}
+
+/// `GET admin/orders/por-devolver`: cuántos cobros, cuánto por moneda y desde cuándo espera el más viejo.
+struct AdminPorDevolver: Equatable {
+    let cuantos: Int
+    let montos: [AdminMontoPorMoneda]
+    let desde: String?
+
+    /// «3 cobros · el más viejo hace 2 días».
+    func detalle(ahora: Date) -> String {
+        let hace: String = AdminDecisiones.haceCuanto(desde, ahora: ahora)
+        let cobros: String = cuantos == 1 ? "1 cobro" : "\(Formato.entero(cuantos)) cobros"
+        if hace.isEmpty { return cobros }
+        return cuantos == 1 ? "\(cobros) · \(hace)" : "\(cobros) · el más viejo \(hace)"
+    }
+
+    /// `nil` con la cuenta en cero: no hay nada que enseñar.
+    static func leer(_ datos: Data) throws -> AdminPorDevolver? {
+        let o: [String: Any] = try NegJSON.objeto(datos)
+        let cuantos: Int = NegJSON.entero(o["count"])
+        guard cuantos > 0 else { return nil }
+        var montos: [AdminMontoPorMoneda] = []
+        for m in NegJSON.lista(o["amounts"]) {
+            let monto: Double = NegJSON.dinero(m["amount"])
+            guard monto > 0, let moneda = NegJSON.texto(m["currency"]) else { continue }
+            montos.append(AdminMontoPorMoneda(moneda: moneda.uppercased(), monto: monto))
+        }
+        return AdminPorDevolver(cuantos: cuantos, montos: montos, desde: NegJSON.texto(o["since"]))
+    }
+}
+
 /// Lo leído del servidor para armar la lista.
 struct AdminPendientesDeDecidir: Equatable {
     var porReembolsar: [AdminOrdenFila] = []
@@ -50,6 +95,8 @@ struct AdminPendientesDeDecidir: Equatable {
     var sinRed: Int = 0
     var sinConfirmar: [AdminOrdenFila] = []
     var totalSinConfirmar: Int = 0
+    /// Lo cobrado sin boleto que falta devolver; `nil` si no hay nada o el servidor todavía no lo contesta.
+    var porDevolver: AdminPorDevolver? = nil
     /// Alguna de las lecturas falló: la lista puede estar corta y hay que decirlo.
     var incompleto: Bool = false
 }
@@ -261,6 +308,7 @@ enum AdminDecisiones {
 
         async let devolver: Result<AdminOrdenesPagina, Error>? = veOrdenes
             ? intentar { try await pagina(api, estado: .porReembolsar, limite: 20) } : nil
+        async let dinero: Result<AdminPorDevolver?, Error>? = veOrdenes ? intentar { try await porDevolver(api) } : nil
         async let reembolsos: Result<NegPaginaReembolsos, Error>? = veReembolsos
             ? intentar {
                 try NegPaginaReembolsos.leer(try await api.get(
@@ -280,8 +328,9 @@ enum AdminDecisiones {
         let r = await reembolsos
         let p = await pagos
         let s = await sinRed
+        let m = await dinero
 
-        let fallos: [Error] = [fallo(d), fallo(r), fallo(p), fallo(s)].compactMap { (e: Error?) -> Error? in e }
+        let fallos: [Error] = [fallo(d), fallo(r), fallo(p), fallo(s), fallo(m)].compactMap { (e: Error?) -> Error? in e }
         for e in fallos {
             if esCancelacion(e) { throw e }
             if let api = e as? ApiError, api.esNoAutorizado { throw e }
@@ -302,7 +351,17 @@ enum AdminDecisiones {
             sinRed: cuentaSinRed ?? 0,
             sinConfirmar: paginaPagos?.filas ?? [],
             totalSinConfirmar: paginaPagos.map { (x: AdminOrdenesPagina) -> Int in x.total ?? x.filas.count } ?? 0,
+            porDevolver: valor(m) ?? nil,
             incompleto: !fallos.isEmpty)
+    }
+
+    /// Es un dato de más: si el servidor todavía no lo contesta (404) no se enseña y no se avisa de una falla.
+    private static func porDevolver(_ api: ApiClient) async throws -> AdminPorDevolver? {
+        do {
+            return try AdminPorDevolver.leer(try await api.get(AdminConsultas.rutaOrdenes + "/por-devolver"))
+        } catch let e as ApiError where e.codigo == 404 || e.codigo == 403 {
+            return nil
+        }
     }
 
     private static func intentar<T>(_ leer: () async throws -> T) async -> Result<T, Error> {

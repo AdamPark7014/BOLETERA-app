@@ -267,7 +267,11 @@ struct V4AdminHoyView: View {
         if modo == .horizontal {
             // iPad acostado: las ventas a la izquierda; lo que espera decisión y los eventos, a la derecha.
             HStack(alignment: .top, spacing: V4Espacio.seccion) {
-                ventas.frame(maxWidth: .infinity, alignment: .topLeading)
+                VStack(alignment: .leading, spacing: V4Espacio.seccion) {
+                    devolver
+                    ventas
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
                 VStack(alignment: .leading, spacing: V4Espacio.seccion) {
                     decidir
                     eventos
@@ -276,8 +280,20 @@ struct V4AdminHoyView: View {
             }
         } else {
             decidir
+            devolver
             ventas
             eventos
+        }
+    }
+
+    /// Lo cobrado sin boleto que falta devolver, arriba de las ventas; abre Ventas con ese filtro.
+    @ViewBuilder private var devolver: some View {
+        if salidas.veOrdenes, let p = decisiones.pendientes.valor?.porDevolver {
+            V4AdminPorDevolver(datos: p) {
+                var consulta = AdminOrdenesConsulta()
+                consulta.filtro = .porReembolsar
+                salidas.verVentas(consulta)
+            }
         }
     }
 
@@ -478,13 +494,6 @@ struct V4AdminHoyView: View {
 }
 
 // MARK: Piezas
-
-private struct V4AdminFilete: View {
-    @Environment(\.piel) private var piel
-    var body: some View {
-        Rectangle().fill(piel.v4.line).frame(height: 1).padding(.horizontal, V4Espacio.s4)
-    }
-}
 
 /// El título de una sección con su botón de letra a la derecha («Ver todos»).
 struct V4AdminSeccionConAccion: View {
@@ -747,6 +756,49 @@ private struct V4AdminFilaDeDecision: View {
         .padding(.vertical, V4Espacio.s3)
         .frame(minHeight: 72)
         .contentShape(Rectangle())
+    }
+}
+
+// MARK: Por devolver
+
+/// «Por devolver»: una cifra por moneda y desde cuándo espera el cobro más viejo.
+private struct V4AdminPorDevolver: View {
+    @Environment(\.piel) private var piel
+    let datos: AdminPorDevolver
+    let alVer: () -> Void
+
+    var body: some View {
+        let c: V4Colores = piel.v4
+        let ahora: Date = Date()
+        Button {
+            Haptica.toque(.light)
+            alVer()
+        } label: {
+            V4Tarjeta {
+                HStack(spacing: V4Espacio.s3) {
+                    V4IconoModulo("reembolsos", lado: 48)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Por devolver").font(V4Rol.fuerte.font).foregroundStyle(c.tx)
+                        ForEach(datos.montos, id: \.moneda) { (m: AdminMontoPorMoneda) in
+                            Text(m.cifra)
+                                .v4(.cifraM)
+                                .foregroundStyle(c.bad)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                        }
+                        Text(datos.detalle(ahora: ahora))
+                            .font(V4Rol.etiqueta.font)
+                            .foregroundStyle(AdminDecisiones.yaEsViejo(datos.desde, ahora: ahora) ? c.warn : c.tx2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Abre las ventas por devolver")
     }
 }
 

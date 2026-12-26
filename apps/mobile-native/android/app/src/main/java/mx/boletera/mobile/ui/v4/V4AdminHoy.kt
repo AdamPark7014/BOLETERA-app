@@ -67,6 +67,7 @@ import mx.boletera.mobile.data.ListaDeDecisiones
 import mx.boletera.mobile.data.PagoDeLiquidacion
 import mx.boletera.mobile.data.PendientesDeDecidir
 import mx.boletera.mobile.data.PeriodoReporte
+import mx.boletera.mobile.data.PorDevolver
 import mx.boletera.mobile.data.RitmoEvento
 import mx.boletera.mobile.data.SentidoDelta
 import mx.boletera.mobile.data.TableroHoy
@@ -189,6 +190,11 @@ private fun HoyContenido(
                     DecisionesDeHoy(decisiones, contracargos, alertas, ahora, salidas) { scope.launch { decisiones.cargar(conIndicador = true) } }
                 }
             }
+            val devolver: @Composable () -> Unit = {
+                (decisiones?.estado as? EstadoCarga.Listo)?.dato?.porDevolver?.let {
+                    PorDevolverDeHoy(it, ahora, salidas.abrir(DestinoAtencion.Ordenes("PENDING_REFUND")))
+                }
+            }
             val ventas: @Composable () -> Unit = {
                 when (val e = tablero.estado) {
                     EstadoCarga.Cargando -> V4Esqueleto(Modifier.fillMaxWidth().height(340.dp), V4Dim.RXl)
@@ -223,11 +229,12 @@ private fun HoyContenido(
             // Tableta horizontal: las ventas a la izquierda; lo que espera decisión y los eventos, a la derecha.
             if (LocalConfiguration.current.let { it.screenWidthDp >= 900 && it.screenHeightDp >= 480 }) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(V4Dim.GapSec)) {
-                    Column(Modifier.weight(1f)) { ventas() }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec)) { devolver(); ventas() }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V4Dim.GapSec)) { decidir(); losEventos() }
                 }
             } else {
                 decidir()
+                devolver()
                 ventas()
                 losEventos()
             }
@@ -431,6 +438,30 @@ private fun FilaDeDecision(d: Decision, ahora: Long, conLinea: Boolean, onClick:
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 d.monto?.let { Text(v4Pesos(it), color = c.tx, style = V4Letra.FigS.copy(fontSize = 16.sp, lineHeight = 20.sp), maxLines = 1) }
                 if (hace.isNotEmpty()) Text(hace, color = if (yaEsViejo(d.desde, ahora)) c.warn else c.tx3, style = V4Letra.Meta, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** «Por devolver»: lo cobrado sin boleto, una cifra por moneda, y desde cuándo espera el más viejo. */
+@Composable
+private fun PorDevolverDeHoy(p: PorDevolver, ahora: Long, onClick: (() -> Unit)?) {
+    val c = LocalV4.current
+    V4Tarjeta(radio = V4Dim.RLg) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Ver las ventas por devolver", onClick = onClick) else Modifier)
+                .semantics(mergeDescendants = true) {}
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            V4IconoModulo("reembolsos", tam = 48.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Por devolver", color = c.tx, style = V4Letra.Strong)
+                p.cifras.forEach { Text(it, color = c.bad, style = V4Letra.FigM, maxLines = 1) }
+                Text(p.detalle(ahora), color = if (yaEsViejo(p.desde, ahora)) c.warn else c.tx2, style = V4Letra.Label, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }

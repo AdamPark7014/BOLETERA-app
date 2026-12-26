@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.json.JSONArray
+import org.json.JSONObject
 
 /*
  * «Lo que espera tu decisión» de Hoy. Son las MISMAS reglas, el mismo orden y las mismas palabras que el panel web
@@ -40,9 +41,54 @@ data class PendientesDeDecidir(
     val sinRed: Int = 0,
     val sinConfirmar: List<OrdenAdmin> = emptyList(),
     val totalSinConfirmar: Int = sinConfirmar.size,
+    /** Lo cobrado sin boleto que falta devolver; null si no hay nada o el servidor todavía no lo contesta. */
+    val porDevolver: PorDevolver? = null,
     /** Alguna de las lecturas falló: la lista puede estar corta y hay que decirlo. */
     val incompleto: Boolean = false,
 )
+
+/** Dinero de una moneda: pesos y dólares nunca se suman. */
+data class MontoPorMoneda(val moneda: String, val monto: Double)
+
+/** `GET admin/orders/por-devolver`: cuántos cobros, cuánto por moneda y desde cuándo espera el más viejo. */
+data class PorDevolver(val cuantos: Int, val montos: List<MontoPorMoneda>, val desde: String?) {
+    /** «$3,348.00», «US$50.00». */
+    val cifras: List<String>
+        get() = montos.map { m ->
+            val cifra = FormatoEquipo.pesos(m.monto, 2)
+            when (m.moneda) {
+                "MXN" -> cifra
+                "USD" -> "US$cifra"
+                else -> "$cifra ${m.moneda}"
+            }
+        }
+
+    /** «3 cobros · el más viejo hace 2 días». */
+    fun detalle(ahora: Long): String {
+        val hace = haceCuantoEspera(desde, ahora)
+        val cobros = if (cuantos == 1) "1 cobro" else "${FormatoEquipo.entero(cuantos)} cobros"
+        return when {
+            hace.isEmpty() -> cobros
+            cuantos == 1 -> "$cobros · $hace"
+            else -> "$cobros · el más viejo $hace"
+        }
+    }
+}
+
+/** Null con la cuenta en cero: no hay nada que enseñar. */
+internal fun parsePorDevolver(json: String): PorDevolver? {
+    val o = JSONObject(json)
+    val cuantos = o.optInt("count", 0)
+    if (cuantos <= 0) return null
+    val lista = o.optJSONArray("amounts") ?: JSONArray()
+    val montos = (0 until lista.length()).mapNotNull { i ->
+        val m = lista.optJSONObject(i) ?: return@mapNotNull null
+        val monto = m.optDouble("amount", 0.0)
+        val moneda = m.optString("currency").trim().uppercase()
+        if (monto > 0.0 && moneda.isNotEmpty()) MontoPorMoneda(moneda, monto) else null
+    }
+    return PorDevolver(cuantos, montos, if (o.isNull("since")) null else o.optString("since").ifBlank { null })
+}
 
 private val CANAL_DE_COMPRA = mapOf(
     "WEB" to "en la web", "MOBILE" to "en la app", "APP" to "en la app", "TAQUILLA" to "en taquilla", "PHONE" to "por teléfono",
@@ -223,6 +269,16 @@ internal suspend fun leerPendientesDeDecidir(api: ApiClient, rol: String?, ahora
     val devolver = async {
         if (!veOrdenes) null else intentar { parsePaginaOrdenes(api.get(rutaOrdenes(FiltroOrdenes(estado = "PENDING_REFUND"), null, 20))) }
     }
+    // Es un dato de más: si el servidor todavía no lo contesta (404) no se enseña y no se avisa de una falla.
+    val dinero = async {
+        if (!veOrdenes) null else intentar {
+            try {
+                parsePorDevolver(api.get("admin/orders/por-devolver"))
+            } catch (e: ApiException) {
+                if (e.code == 404 || e.code == 403) null else throw e
+            }
+        }
+    }
     val reembolsos = async {
         if (!veReembolsos) null
         else intentar { parsePaginaDeReembolsos(api.get("payments/refunds?status=PENDING&limit=20&sort=oldest")) }
@@ -240,12 +296,14 @@ internal suspend fun leerPendientesDeDecidir(api: ApiClient, rol: String?, ahora
     val r = reembolsos.await()
     val p = pagos.await()
     val s = sinRed.await()
+    val porDevolver = dinero.await()
     if (fallos.isNotEmpty() && d == null && r == null && p == null && s == null) throw fallos.first()
     PendientesDeDecidir(
         porReembolsar = d?.ordenes.orEmpty(), totalPorReembolsar = d?.let { it.totalDeFilas ?: it.ordenes.size } ?: 0,
         reembolsos = r?.reembolsos.orEmpty(), hayMasReembolsos = r?.hayMas ?: false,
         sinRed = s ?: 0,
         sinConfirmar = p?.ordenes.orEmpty(), totalSinConfirmar = p?.let { it.totalDeFilas ?: it.ordenes.size } ?: 0,
+        porDevolver = porDevolver,
         incompleto = fallos.isNotEmpty(),
     )
 }

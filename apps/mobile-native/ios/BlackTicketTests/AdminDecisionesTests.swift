@@ -125,4 +125,16 @@ final class AdminDecisionesTests: XCTestCase {
         XCTAssertEqual(p.filas[0].cobrado, 3348)
         XCTAssertNil(p.filas[1].cobrado)
     }
+
+    func testPorDevolverNoSumaMonedasYEnCeroNoSeEnsena() throws {
+        let p = try XCTUnwrap(try AdminPorDevolver.leer(Data(#"""
+        {"count":3,"amounts":[{"currency":"MXN","amount":3348},{"currency":"USD","amount":50}],"since":"2026-12-23T18:00:00Z"}
+        """#.utf8)))
+        XCTAssertEqual(p.montos.map { (m: AdminMontoPorMoneda) -> String in m.cifra }, ["$3,348.00", "US$50.00"])
+        XCTAssertEqual(p.detalle(ahora: ahora), "3 cobros · el más viejo hace 2 días")
+        let uno = try XCTUnwrap(try AdminPorDevolver.leer(Data(#"{"count":1,"amounts":[],"since":null}"#.utf8)))
+        XCTAssertEqual(uno.detalle(ahora: ahora), "1 cobro")
+        XCTAssertTrue(uno.montos.isEmpty)
+        XCTAssertNil(try AdminPorDevolver.leer(Data(#"{"count":0,"amounts":[],"since":null}"#.utf8)))
+    }
 }
