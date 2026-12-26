@@ -61,7 +61,8 @@ class V4BoletoLogicaTest {
 
     @Test
     fun laLineaDeEstadoDiceLaVerdadDeLaConexion() {
-        assertEquals("Se renueva en 9 s", V4BoletoLogica.renovacion(9))
+        assertEquals("Listo para entrar, con o sin señal", V4BoletoLogica.listo(true))
+        assertEquals("Sin conexión · copia guardada", V4BoletoLogica.listo(false))
         assertEquals("funciona sin internet", V4BoletoLogica.conexion(true))
         assertEquals("Sin conexión · copia guardada", V4BoletoLogica.conexion(false))
         assertEquals("En vivo. Se renueva en 9 segundos. Funciona sin internet.", V4BoletoLogica.vozDelEstado(9, true))

@@ -234,7 +234,7 @@ fun V4InicioScreen(
         val portada: LazyListScope.() -> Unit = {
             item(key = "portada") {
                 Column {
-                    V4Portada(
+                    V4PortadaDeInicio(
                         destacados = destacados,
                         guardados = guardados,
                         ciudad = ciudad,

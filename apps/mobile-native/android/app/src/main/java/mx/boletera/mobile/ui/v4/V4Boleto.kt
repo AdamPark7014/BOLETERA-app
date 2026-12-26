@@ -169,9 +169,9 @@ fun V4BoletoScreen(
     // Lo que no es de cada día va en «Más»: calendario y mapa, reenviar al correo y el PDF.
     val opciones = buildList {
         if (vigente && !yaPaso && inicioMs != null) {
-            add(OpcionDeBoleto("Añadir al calendario", Ph.CalendarPlus, true) { abrirEnCalendario(contexto, evento.title, lugar, inicioMs) })
+            add(OpcionDeBoleto(CALENDARIO, Ph.CalendarPlus, true) { abrirEnCalendario(contexto, evento.title, lugar, inicioMs) })
         }
-        if (lugar != null) add(OpcionDeBoleto("Cómo llegar", Ph.NavigationArrow, true) { abrirEnMapa(contexto, lugar) })
+        if (lugar != null) add(OpcionDeBoleto(COMO_LLEGAR, Ph.NavigationArrow, true) { abrirEnMapa(contexto, lugar) })
         if (onReenviar != null) {
             add(OpcionDeBoleto(if (resendBusy) "Enviando a tu correo…" else "Reenviar a mi correo", Ph.EnvelopeSimple, !resendBusy) { onReenviar() })
         }
@@ -238,10 +238,11 @@ fun V4BoletoScreen(
                         aviso = aviso,
                         error = error,
                         yaPaso = yaPaso,
-                        ladoMax = if (forma == V4Forma.TABLET_V) 312.dp else 184.dp,
+                        ladoMax = if (forma == V4Forma.TABLET_V) 312.dp else 232.dp,
                         onTransferir = { onTransferir(boletos[i]) },
                         onVender = { onVender(boletos[i]) },
-                        onMas = { masAbierto = true },
+                        onCalendario = opciones.firstOrNull { it.texto == CALENDARIO }?.onClick,
+                        onComoLlegar = opciones.firstOrNull { it.texto == COMO_LLEGAR }?.onClick,
                         onTitular = onTitular?.let { f -> { f(boletos[i]) } },
                     )
                 }
@@ -252,6 +253,9 @@ fun V4BoletoScreen(
         }
     }
 }
+
+private const val CALENDARIO = "Añadir al calendario"
+private const val COMO_LLEGAR = "Cómo llegar"
 
 private class OpcionDeBoleto(val texto: String, val icono: ImageVector, val activa: Boolean, val onClick: () -> Unit)
 
@@ -299,10 +303,12 @@ private fun V4PaginaDelBoleto(
     aviso: String?,
     error: String?,
     yaPaso: Boolean,
-    ladoMax: Dp = 184.dp,
+    ladoMax: Dp = 232.dp,
     onTransferir: () -> Unit,
     onVender: () -> Unit,
-    onMas: () -> Unit,
+    /** Calendario y mapa: null si el evento no trae fecha o lugar (o ya pasó). */
+    onCalendario: (() -> Unit)?,
+    onComoLlegar: (() -> Unit)?,
     onTitular: (() -> Unit)?,
 ) {
     val vigente = boleto.esUtilizable && !evento.cancelado
@@ -329,8 +335,7 @@ private fun V4PaginaDelBoleto(
             onTitular = onTitular,
         )
         if (total > 1) V4PuntosDelCarrusel(total, posicion)
-        V4AccionesDelBoleto(activo = vigente, onTransferir = onTransferir, onVender = onVender, onMas = onMas)
-        Spacer(Modifier.height(12.dp))
+        V4MosaicosDelBoleto(vigente, onTransferir, onVender, onCalendario, onComoLlegar)
         V4DetallesDelBoleto(evento, boleto, vigente)
     }
 }
@@ -366,7 +371,13 @@ private fun V4BoletoTarjeta(
                     .background(V4Negro)
                     .border(1.dp, V4Oro.C300.copy(alpha = if (c.oscuro) 0.34f else 0.24f), forma),
             ) {
-                V4BoletoCabeza(evento.title, evento.startsAt, evento.venue, imagen, arte, modo, ancho, evento.timezone)
+                // Un cartel con letras (o un evento sin foto) conserva su cabeza: nunca se recorta ni se le escribe encima.
+                if (modo == V4ModoDeImagen.TILE || (arte != null && modo == V4ModoDeImagen.CARTEL)) {
+                    V4BoletoCabeza(evento.title, evento.startsAt, evento.venue, imagen, arte, modo, ancho, evento.timezone)
+                } else {
+                    V4BoletoPortada(evento, imagen, ancho)
+                }
+                Box(Modifier.padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 12.dp, bottom = 10.dp)) { V4CeldasDelBoleto(boleto) }
                 V4Perforacion(c.bg)
                 Column(
                     Modifier.fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 12.dp, bottom = V4Dim.Pad),
@@ -374,15 +385,55 @@ private fun V4BoletoTarjeta(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     if (vigente) V4BoletoCodigo(evento, boleto, lado, sincronizada) else V4BoletoInactivo(evento, boleto, lado)
-                    V4CeldasDelBoleto(boleto)
                     Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.14f)))
                     V4TitularDelBoleto(titular, onTitular)
                 }
             }
         }
         // El crédito de la foto (licencias que lo exigen): lleva a la página de la foto si el API la manda.
-        if (arte != null && arte.tieneCredito && modo == V4ModoDeImagen.RETRATO) {
+        if (arte != null && arte.tieneCredito && modo != V4ModoDeImagen.TILE) {
             V4CreditoDeFoto(arte, "Foto", Modifier.align(Alignment.End).padding(top = 8.dp, end = 4.dp))
+        }
+    }
+}
+
+/** La foto del evento a todo lo ancho, con el nombre, cuándo y dónde sobre su parte de abajo, que se funde con el negro del boleto. */
+@Composable
+private fun V4BoletoPortada(evento: WalletEvent, imagen: String?, ancho: Dp) {
+    val partes = remember(evento.title) { V4BoletoLogica.partirTitulo(evento.title) }
+    val donde = listOfNotNull(
+        V4EventoLogica.diaYHora24(evento.startsAt, evento.timezone).takeIf { it.isNotEmpty() },
+        recintoCorto(evento.venue)?.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+    Box(Modifier.fillMaxWidth().heightIn(min = (ancho * 0.6f).coerceIn(200.dp, 300.dp))) {
+        V4ImagenEvento(
+            url = imagen,
+            titulo = evento.title,
+            modifier = Modifier.matchParentSize(),
+            arte = evento.arte,
+            uso = UsoArte.TABLETA,
+            anchoPx = 1000,
+            tituloDeRespaldo = false,
+        )
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(0f to V4Negro.copy(alpha = 0f), 0.35f to V4Negro.copy(alpha = 0f), 0.80f to V4Negro.copy(alpha = 0.86f), 1f to V4Negro),
+            ),
+        )
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = V4Dim.Pad, end = V4Dim.Pad, top = 96.dp, bottom = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                partes.first,
+                color = Color.White,
+                style = rememberTituloQueCabe(partes.first, ancho - V4Dim.Pad * 2),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { heading() },
+            )
+            partes.second?.let { Text(it, color = V4Oro.C300, style = V4Letra.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            if (donde.isNotEmpty()) Text(donde, color = Color.White.copy(alpha = 0.82f), style = V4Letra.Body, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -507,8 +558,8 @@ internal fun V4Perforacion(fondo: Color) {
 /* ── El QR con su anillo ── */
 
 /**
- * El QR rotativo del boleto sobre una placa blanca, con el anillo dorado que se vacía hasta el próximo cambio y, debajo, «En vivo ·
- * Se renueva en N s · funciona sin internet». Lleva su propio reloj (cada 200 ms): solo se redibuja este bloque, no la pantalla entera.
+ * El QR rotativo del boleto sobre una placa blanca, con el anillo dorado que se vacía hasta el próximo cambio y, debajo, que ya
+ * sirve para entrar. Lleva su propio reloj (cada 200 ms): solo se redibuja este bloque, no la pantalla entera.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -574,29 +625,18 @@ private fun V4BoletoCodigo(evento: WalletEvent, boleto: WalletTicket, lado: Dp, 
                 )
             }
         }
-        // «● En vivo   Se renueva en 9 s · funciona sin internet»; si no cabe en un renglón, la conexión baja a otro.
+        // «● Listo para entrar, con o sin señal». Cuánto falta para el siguiente código lo dice el anillo (y TalkBack, con segundos).
         FlowRow(
             Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = V4BoletoLogica.vozDelEstado(segundos, sincronizada) },
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).clip(CircleShape).background(V4Modulos.Esmeralda))
-                Spacer(Modifier.width(8.dp))
-                Text("En vivo", color = V4Modulos.Esmeralda, style = V4Letra.Strong, maxLines = 1)
-            }
+            Box(Modifier.size(9.dp).align(Alignment.CenterVertically).clip(CircleShape).background(if (sincronizada) V4Modulos.Esmeralda else n.warn))
             Text(
-                V4BoletoLogica.renovacion(segundos),
-                color = V4Oro.C300,
-                style = V4Letra.Label,
-                maxLines = 1,
-                modifier = Modifier.align(Alignment.CenterVertically),
-            )
-            Text(
-                // Con letra grande baja a su renglón: un «·» al principio del renglón se vería suelto.
-                (if (letraGrande()) "" else "· ") + V4BoletoLogica.conexion(sincronizada),
-                color = if (sincronizada) Color.White.copy(alpha = 0.66f) else n.warn,
-                style = V4Letra.Label,
+                V4BoletoLogica.listo(sincronizada),
+                color = if (sincronizada) Color.White else n.warn,
+                style = V4Letra.LabelStrong,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
         }
@@ -709,6 +749,33 @@ private fun V4PuntosDelCarrusel(total: Int, actual: Int) {
 }
 
 /* ── Acciones ── */
+
+/** Transferir, Revender, Calendario y Cómo llegar con su ícono; lo demás (correo y PDF) vive en «···». Con letra grande, de dos en dos. */
+@Composable
+private fun V4MosaicosDelBoleto(
+    activo: Boolean,
+    onTransferir: () -> Unit,
+    onVender: () -> Unit,
+    onCalendario: (() -> Unit)?,
+    onComoLlegar: (() -> Unit)?,
+) {
+    val grande = letraGrande()
+    val piezas = buildList<@Composable (Modifier) -> Unit> {
+        add { m -> V4MosaicoDeAccion("Transferir", "transferencias", m, grande, "Transferir este boleto", activo, onTransferir) }
+        add { m -> V4MosaicoDeAccion("Revender", "reventa", m, grande, "Vender este boleto en reventa", activo, onVender) }
+        if (onCalendario != null) add { m -> V4MosaicoDeAccion("Calendario", "agregar_calendario", m, grande, "Añadir al calendario", onClick = onCalendario) }
+        if (onComoLlegar != null) add { m -> V4MosaicoDeAccion("Cómo llegar", "como_llegar", m, grande, onClick = onComoLlegar) }
+    }
+    val porRenglon = if (grande) 2 else piezas.size
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        piezas.chunked(porRenglon).forEach { renglon ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                renglon.forEach { it(Modifier.weight(1f)) }
+                repeat(porRenglon - renglon.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
 
 /**
  * Transferir, Reventa y Más en píldoras, con las mismas reglas de siempre: se apagan igual (boleto que ya no sirve o evento cancelado)
@@ -1035,7 +1102,7 @@ private fun V4BoletoAcostado(
                 if (boletos.size > 1) V4BoletosDeLaCompra(boletos, indice, titularFallback) { indice = it }
                 V4AccionesDelBoleto(activo = vigente, onTransferir = { onTransferir(actual) }, onVender = { onVender(actual) }, onMas = onMas)
                 if (!lugarDelEvento.isNullOrBlank()) {
-                    val comoLlegar = opciones.firstOrNull { it.texto == "Cómo llegar" }
+                    val comoLlegar = opciones.firstOrNull { it.texto == COMO_LLEGAR }
                     V4TarjetaComoLlegar(recintoCorto(lugarDelEvento).orEmpty(), comoLlegar?.onClick)
                 }
                 V4OtrasAccionesDelBoleto(

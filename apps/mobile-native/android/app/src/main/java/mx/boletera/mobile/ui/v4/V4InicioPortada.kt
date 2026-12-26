@@ -89,7 +89,7 @@ internal fun v4AltoDePortada(altoPantallaDp: Int, letraGrande: Boolean): Dp =
     if (letraGrande) 640.dp else (altoPantallaDp - 216).coerceIn(500, 640).dp
 
 @Composable
-internal fun V4Portada(
+internal fun V4PortadaDeInicio(
     destacados: List<EventoCard>,
     guardados: Set<String>,
     ciudad: String?,

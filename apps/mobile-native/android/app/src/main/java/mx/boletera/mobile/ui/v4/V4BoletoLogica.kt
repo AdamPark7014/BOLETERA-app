@@ -52,10 +52,11 @@ object V4BoletoLogica {
 
     fun porVencer(segundos: Int): Boolean = segundos <= SEGUNDOS_DE_AVISO
 
-    fun renovacion(segundos: Int): String = "Se renueva en $segundos s"
-
     /** La línea de conexión que acompaña a «En vivo». */
     fun conexion(sincronizada: Boolean): String = if (sincronizada) "funciona sin internet" else "Sin conexión · copia guardada"
+
+    /** Lo que dice el boleto bajo su código cuando ya sirve para la puerta. */
+    fun listo(sincronizada: Boolean): String = if (sincronizada) "Listo para entrar, con o sin señal" else conexion(false)
 
     /** Lo que lee TalkBack de la línea «En vivo». */
     fun vozDelEstado(segundos: Int, sincronizada: Boolean): String =

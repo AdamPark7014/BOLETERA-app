@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -502,6 +503,20 @@ private fun V4Mosaico(a: V4Acceso, modifier: Modifier, alLado: Boolean, onAcceso
         V4Acceso.CALENDARIO -> "agregar_calendario"
         V4Acceso.TRANSFERIR -> "transferencias"
     }
+    V4MosaicoDeAccion(nombre, clave, modifier, alLado) { onAcceso(a) }
+}
+
+/** Un acceso con su ícono 3D: el nombre debajo o, con letra grande, al lado. Lo comparten Inicio y el boleto. */
+@Composable
+internal fun V4MosaicoDeAccion(
+    nombre: String,
+    clave: String,
+    modifier: Modifier,
+    alLado: Boolean,
+    descripcion: String = nombre,
+    habilitado: Boolean = true,
+    onClick: () -> Unit,
+) {
     // Íconos 3D de módulo (claro y oscuro): el cuadro ocupa ~83 % del lienzo, así que un lienzo de 77 dp da un cuadro de 64 dp
     // (y uno de 63 dp, de 52 dp, el de los mosaicos de letra grande).
     val glifo: @Composable () -> Unit = {
@@ -515,8 +530,9 @@ private fun V4Mosaico(a: V4Acceso, modifier: Modifier, alLado: Boolean, onAcceso
         Row(
             modifier
                 .heightIn(min = 64.dp)
+                .alpha(if (habilitado) 1f else 0.4f)
                 .clip(RoundedCornerShape(18.dp))
-                .clickable(role = Role.Button, onClickLabel = nombre) { onAcceso(a) }
+                .clickable(enabled = habilitado, role = Role.Button, onClickLabel = descripcion, onClick = onClick)
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -527,8 +543,9 @@ private fun V4Mosaico(a: V4Acceso, modifier: Modifier, alLado: Boolean, onAcceso
     } else {
         Column(
             modifier
+                .alpha(if (habilitado) 1f else 0.4f)
                 .clip(RoundedCornerShape(18.dp))
-                .clickable(role = Role.Button, onClickLabel = nombre) { onAcceso(a) }
+                .clickable(enabled = habilitado, role = Role.Button, onClickLabel = descripcion, onClick = onClick)
                 .padding(horizontal = 2.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

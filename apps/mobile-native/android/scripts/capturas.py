@@ -108,13 +108,13 @@ def capturar_boleto(p, prefijo):
     p.captura(f"{prefijo}-qr", ["Código de acceso del boleto", "Cambia en", "Boleto 1 de", "Tu boleto"], t=30, extra_espera=1)
     p.bajar(0.6)
     p.volcar()
-    if p.hay(["Transferir", "Reventa"]):
-        p.captura(f"{prefijo}-abajo", ["Transferir", "Reventa", "Código del boleto", "Código de orden"], t=8)
-        if p.tocar("Más acciones del boleto", t=6, campo="desc"):
+    if p.hay(["Transferir", "Revender"]):
+        p.captura(f"{prefijo}-abajo", ["Transferir", "Revender", "Código del boleto", "Código de orden"], t=8)
+        if p.tocar("Más opciones del boleto", t=6, campo="desc"):
             p.captura(f"{prefijo}-mas", ["Más opciones", "Descargar PDF", "Reenviar a mi correo", "Cómo llegar"], t=10)
             p.atras()
     else:
-        p.omitir(f"{prefijo}-abajo", "no vi Transferir ni Reventa (el boleto no es el v4 vertical)", p.pantallazo())
+        p.omitir(f"{prefijo}-abajo", "no vi Transferir ni Revender (el boleto no es el v4 vertical)", p.pantallazo())
     p.al_inicio()
 
 
