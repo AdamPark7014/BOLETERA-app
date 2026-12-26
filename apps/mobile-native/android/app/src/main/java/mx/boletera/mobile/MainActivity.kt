@@ -450,7 +450,7 @@ private fun BoleteraApp(initialIntent: Intent?, vm: AppViewModel) {
     val pagoV4 = route == "checkout"
     // El margen de la barra de estado de las subpantallas v4 lleva el mismo color que su fondo (antes quedaba crema sobre gris).
     val v4Oscuro = V4.oscuro()
-    val fondoDelMarco = if (asangre || esPantallaV4ConMargen(route)) (if (v4Oscuro) V4Paleta.Noche.bg else V4Paleta.Marfil.bg) else Marca.Fondo
+    val fondoDelMarco = if (asangre || pagoV4 || esPantallaV4ConMargen(route)) (if (v4Oscuro) V4Paleta.Noche.bg else V4Paleta.Marfil.bg) else Marca.Fondo
     Scaffold(
         containerColor = fondoDelMarco,
         contentWindowInsets = if (pagoV4) {
