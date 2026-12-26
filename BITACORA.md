@@ -3,6 +3,15 @@
 Hora de México (UTC−6). Lo más nuevo arriba. Cada sesión, de cualquiera de las dos cuentas de Claude, la lee al
 empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (detalle técnico) y el commit.
 
+## 26-12-2026 · Organización y condiciones de reembolso (sin publicar)
+
+- Cada perfil recibe de la ficha de la organización solo lo que enseña su pantalla (`1f4691a7`, `bd937e42`).
+- Condiciones de reembolso por evento: el servidor solo acepta texto (`2b3dd3b4`) y cada cambio deja en la bitácora de
+  auditoría quién, cuándo, el antes y el después (`7e51f56d`), en la misma operación que el guardado.
+- Verificación: batería completa de GitHub en verde en `2b3dd3b4` (corrida 52018608698); `7e51f56d` con tipos y pruebas de
+  eventos en verde en local, y su corrida de GitHub por terminar.
+- Al publicar: el panel (`d22c42ea`) sale antes o junto con el servidor.
+
 ## 26-12-2026 22:18 UTC · claude-code (API) · Cobros sin entregar, conciliación, permisos por perfil y avisos al publicar
 
 - **Conciliación (`6b19368b`, `fbb3d871`):** toda venta pendiente de CentumPay se consulta mientras vive su token (36 h); Banorte sigue las referencias ya entregadas y un corte del banco no gasta intentos.

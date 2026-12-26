@@ -1,4 +1,6 @@
 # RELEVO
+> **26-12 (servidor):** ficha de la organización por perfil y bitácora de las condiciones de reembolso, en main sin publicar (`7e51f56d`). Panel antes o junto con el servidor.
+
 > 26-12-2026 22:18 UTC · claude-code (API) · Conciliación de pagos, cobros por devolver, permisos por perfil y avisos al publicar (`6b19368b`, `fbb3d871`, `871decc6`, `fc08c173`, `2ce2d16b`). En main, sin publicar. Detalle en BITACORA.md.
 > 26-12-2026 22:16 UTC · claude-code (caja) · `cd87f4a4` publicada con el sí de Adam (21:25 UTC). Caja web nueva (`7fbe86c5`, apagada) y cajas de Android y iPhone (`e54adc75`) en main, sin publicar; CI, Android y iPhone en verde. Cliente de Prisma al día con `738db591`. Detalle en BITACORA.md.
 > 26-12-2026 21:55 UTC · claude-code (respaldo) · Copia nocturna de la base fuera del servidor, una sola copia (la nueva borra la anterior tras leerse completa); restauración probada. Sin cambios de código. Detalle en BITACORA.md.
