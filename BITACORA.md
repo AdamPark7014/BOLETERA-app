@@ -17,7 +17,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Adam (26-12):** «Haces la copia de seguridad y la anterior se elimina».
 - **Hecho:** la base se copia cada noche fuera del servidor. La copia nueva se lee completa y solo entonces se borra la anterior; si falla, la anterior se queda y llega un aviso.
 - **Verificado:** primera copia restaurada en una base desechable, 89 tablas y 213,468 filas, iguales a producción. Dos fallas simuladas conservaron la copia anterior.
-- **No cubre:** las imágenes subidas. Sin cambios de código. El detalle está en la infra privada, fuera del repo.
+- **Imágenes (21:52 UTC):** también se copian, con la misma regla; 684 archivos comparados contra producción, iguales. Con el sí de Adam se borraron las 24 copias viejas del servidor. Sin cambios de código. El detalle está en la infra privada, fuera del repo.
 - **Paridad:** no aplica (sin pantallas ni API).
 
 ## 26-12-2026 21:05 UTC · claude-code (API) · Hora en 24 h en correos y PDF; imágenes de fuera copiadas a /media
