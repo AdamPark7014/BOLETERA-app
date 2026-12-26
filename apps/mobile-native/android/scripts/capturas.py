@@ -843,6 +843,99 @@ def cruces_sistema_app(p: Pantalla) -> None:
 # ---------------------------------------------------------------------------------------------------------------------
 # Compra completa (Concierto de Prueba) con el pago de demostración
 # ---------------------------------------------------------------------------------------------------------------------
+def girar(p: Pantalla, acostado: bool) -> None:
+    """Gira el teléfono de verdad (la app abierta recibe el cambio, no se vuelve a abrir) y espera a que la pantalla gire."""
+    corto, largo = sorted((p.W, p.H))
+    sh("settings put system accelerometer_rotation 0")
+    sh(f"settings put system user_rotation {1 if acostado else 0}")
+    p.W, p.H = (largo, corto) if acostado else (corto, largo)
+    p.x_scroll = 0.75 if acostado else None  # acostado, el formulario de Pago va en la columna derecha
+    for _ in range(12):
+        time.sleep(1)
+        p.volcar()
+        if p.nodos and (max(n.r for n in p.nodos) > max(n.b for n in p.nodos)) == acostado:
+            time.sleep(1.5)
+            return
+    raise RuntimeError("la pantalla no giró")
+
+
+def exigir_en_pago(p: Pantalla, cuando: str, esperados: dict) -> None:
+    """Recorre Pago de arriba abajo y falla si falta algo de `esperados` (nombre de lo que se busca y su texto o patrón)."""
+    faltan = dict(esperados)
+    p.al_inicio()
+    previa = None
+    for _ in range(9):
+        p.volcar()
+        faltan = {k: q for k, q in faltan.items() if not p.buscar(q)}
+        if not faltan or p.firma() == previa:
+            break
+        previa = p.firma()
+        p.bajar(0.4)
+    if faltan:
+        p.evidencia(f"giro-falla-{cuando}")
+        raise RuntimeError(f"{cuando}: se perdió {', '.join(faltan)}")
+    p.notas.append(f"giro en Pago, {cuando}: siguen {', '.join(esperados)}")
+
+
+def giro_en_pago(p: Pantalla) -> None:
+    """Girar el teléfono en Pago no borra la forma de pago, los meses ni los datos escritos (vertical y acostado son dos pantallas)."""
+    pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30)
+    n = p.buscar_bajando("Concierto de Prueba", ymin=0.12)
+    if n is None:
+        raise RuntimeError("no encontré «Concierto de Prueba» en Inicio")
+    p.tocar_nodo(n)
+    p.esperar(["Elige tu zona"], t=40)
+    # VIP: un boleto pasa del mínimo para meses sin intereses.
+    zona = p.buscar_bajando(re.compile(r"^VIP, ", re.I), campo="desc", ymax=0.8)
+    if zona is None:
+        raise RuntimeError("no vi la zona «VIP»")
+    p.tocar_nodo(zona)
+    if not p.tocar(re.compile(r"Comprar . 1 boleto"), t=15):
+        raise RuntimeError("no vi «Comprar · 1 boleto»")
+    if not p.tocar("Cambiar mis datos", t=60):
+        raise RuntimeError("no vi «Cambiar mis datos» en Pago")
+    datos = ["Ana Giro", f"ana.giro@{DOMINIO}", "5550001111"]
+    for i, dato in enumerate(datos):
+        p.volcar()
+        campos = p.campos()
+        if len(campos) < 3:
+            raise RuntimeError(f"esperaba 3 campos en «Tus datos» y vi {len(campos)}")
+        if not p.escribir(campos[i], dato):
+            raise RuntimeError(f"no pude escribir el dato {i + 1}")
+        p.ocultar_teclado()
+        time.sleep(0.8)
+    escritos = {"nombre": datos[0], "correo": datos[1], "teléfono": re.compile(r"555\D*000\D*1111")}
+    plan = p.buscar_bajando("6 meses", exacto=True, ymax=0.85)
+    if plan is None:
+        raise RuntimeError("no vi el plan de 6 meses")
+    p.tocar_nodo(plan)
+    con_meses = re.compile(r"6 meses sin intereses")
+    if p.esperar(con_meses, t=20) is None:
+        raise RuntimeError("los 6 meses no quedaron elegidos")
+    exigir_en_pago(p, "antes de girar", {**escritos, "6 meses": con_meses})
+    p.captura("giro-1-vertical-6-meses", con_meses, t=10)
+    try:
+        girar(p, True)
+        exigir_en_pago(p, "acostado con tarjeta", {"6 meses": re.compile(r"6 pagos de"), **escritos})
+        p.captura("giro-2-acostado-datos", datos[0], t=10)
+        if p.buscar_bajando(re.compile(r"6 pagos de")) is not None:
+            p.captura("giro-3-acostado-6-meses", re.compile(r"6 pagos de"), t=10)
+        spei = p.buscar_bajando("SPEI", exacto=True, xmin=0.5)
+        if spei is None:
+            raise RuntimeError("acostado no vi «SPEI»")
+        p.tocar_nodo(spei)
+        if p.esperar("Generar referencia", t=20) is None:
+            raise RuntimeError("acostado no quedó elegida la transferencia")
+        girar(p, False)
+        exigir_en_pago(p, "de vuelta en vertical con transferencia", {"transferencia": "Generar referencia", **escritos})
+        p.captura("giro-4-vertical-transferencia", "Generar referencia", t=10)
+        p.al_inicio()
+        p.captura("giro-5-vertical-datos", datos[0], t=10)
+    finally:
+        girar(p, False)
+    p.atras()
+
+
 def compra(p: Pantalla) -> None:
     rec = lambda: volver_al_inicio(p, "comprador")  # noqa: E731
     entrar(p, "comprador")
@@ -950,6 +1043,11 @@ def compra(p: Pantalla) -> None:
         if p.tocar("Mis compras", t=8):
             time.sleep(1.5)
             p.captura("compra-mis-compras", [re.compile(r"\d+ compras?"), "Compra"], t=25, ymax=0.2)
+
+    # Con otra forma de pantalla el teléfono ya va «acostado» sin girar: ahí no aplica.
+    if not os.environ.get("PANTALLA"):
+        with Paso(p, "giro-en-pago", rec):
+            giro_en_pago(p)
 
 
 # ---------------------------------------------------------------------------------------------------------------------

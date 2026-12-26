@@ -26,6 +26,7 @@ ESPERADAS = {
         "minimo": 8,
         "imprescindibles": [
             "compra-ficha", "compra-zona-elegida", "compra-pago", "compra-confirmacion", "compra-boletos", "compra-boleto-qr",
+            "giro-2-acostado-datos", "giro-3-acostado-6-meses", "giro-4-vertical-transferencia",
         ],
     },
     "admin": {
