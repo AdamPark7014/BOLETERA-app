@@ -158,7 +158,7 @@ final class V4AdminLogicaTests: XCTestCase {
         // Dos zonas con el mismo precio comparten color.
         XCTAssertEqual(V4AdminLogica.puestoDeZona(precio: 350, entre: precios), 2)
         // Con más zonas que colores, las baratas repiten el último.
-        XCTAssertEqual(V4AdminLogica.puestoDeZona(precio: 10, entre: [500, 400, 300, 200, 100, 10]), 3)
+        XCTAssertEqual(V4AdminLogica.puestoDeZona(precio: 10, entre: [500, 400, 300, 200, 100, 10]), 5)
         XCTAssertEqual(V4AdminLogica.puestoDeZona(precio: 99, entre: []), 0)
     }
 
@@ -403,29 +403,28 @@ final class V4AdminListaEventosTests: XCTestCase {
     // MARK: Chip de estado
 
     func testElEstadoDelSemaforoUsaLasPalabrasDeLaMaqueta() {
-        let enRiesgo: AdminEtiquetaEvento = AdminEtiquetaEvento(texto: "En riesgo", tono: .peligro, esDeRiesgo: true)
-        XCTAssertEqual(V4AdminListaEventos.textoDeEstado(enRiesgo, riesgo: .enRiesgo), "Atrasado")
-        XCTAssertEqual(V4AdminListaEventos.tonoDeEstado(enRiesgo, riesgo: .enRiesgo), .malo)
-        let critico: AdminEtiquetaEvento = AdminEtiquetaEvento(texto: "Crítico", tono: .peligro, esDeRiesgo: true)
-        XCTAssertEqual(V4AdminListaEventos.textoDeEstado(critico, riesgo: .critico), "Muy atrasado")
-        let vigilar: AdminEtiquetaEvento = AdminEtiquetaEvento(texto: "Vigilar", tono: .aviso, esDeRiesgo: true)
-        XCTAssertEqual(V4AdminListaEventos.textoDeEstado(vigilar, riesgo: .vigilar), "Vigilar")
-        XCTAssertEqual(V4AdminListaEventos.tonoDeEstado(vigilar, riesgo: .vigilar), .aviso)
-        let bien: AdminEtiquetaEvento = AdminEtiquetaEvento(texto: "Va bien", tono: .exito, esDeRiesgo: true)
-        XCTAssertEqual(V4AdminListaEventos.textoDeEstado(bien, riesgo: .alCorriente), "Al corriente")
-        XCTAssertEqual(V4AdminListaEventos.tonoDeEstado(bien, riesgo: .alCorriente), .info)
+        // Misma lista de casos que `sistema-hoy.test.ts` del panel: vendidos de 100, lo esperado, la palabra y su tono.
+        let casos: [(vendidos: Int, esperado: Double, texto: String, tono: V4TonoChip)] = [
+            (20, 0.50, "Atrasado", .malo), (21, 0.50, "Vigilar", .aviso), (40, 0.50, "Vigilar", .aviso),
+            (41, 0.50, "Al corriente", .info), (54, 0.50, "Al corriente", .info), (55, 0.50, "Adelantado", .ok),
+            (10, 0, "En venta", .neutro),
+        ]
+        for caso in casos {
+            let etiqueta: AdminEtiquetaEvento? = AdminEtiquetaDeEvento.para(
+                estado: "SCHEDULED", vendidos: caso.vendidos, capacidad: 100,
+                riesgo: AdminNivelRiesgo.desde(diferencia: Double(caso.vendidos) / 100 - caso.esperado), esperado: caso.esperado)
+            XCTAssertEqual(etiqueta?.texto, caso.texto, "\(caso.vendidos) de 100")
+            if let etiqueta { XCTAssertEqual(V4AdminListaEventos.tonoDeEstado(etiqueta), caso.tono, "\(caso.vendidos) de 100") }
+        }
     }
 
     func testLosEstadosQueNoSalenDelSemaforoConservanSuPalabra() {
         let borrador: AdminEtiquetaEvento = AdminEtiquetaEvento(texto: "Borrador", tono: .neutro, esDeRiesgo: false)
-        XCTAssertEqual(V4AdminListaEventos.textoDeEstado(borrador, riesgo: nil), "Borrador")
-        XCTAssertEqual(V4AdminListaEventos.tonoDeEstado(borrador, riesgo: nil), .neutro)
+        XCTAssertEqual(V4AdminListaEventos.tonoDeEstado(borrador), .neutro)
         let adelantado: AdminEtiquetaEvento = AdminEtiquetaEvento(texto: "Adelantado", tono: .exito, esDeRiesgo: false)
-        XCTAssertEqual(V4AdminListaEventos.textoDeEstado(adelantado, riesgo: .alCorriente), "Adelantado")
-        XCTAssertEqual(V4AdminListaEventos.tonoDeEstado(adelantado, riesgo: .alCorriente), .ok)
+        XCTAssertEqual(V4AdminListaEventos.tonoDeEstado(adelantado), .ok)
         let sinVentas: AdminEtiquetaEvento = AdminEtiquetaEvento(
             texto: AdminEtiquetaDeEvento.sinVentas, tono: .neutro, esDeRiesgo: true)
-        XCTAssertEqual(V4AdminListaEventos.textoDeEstado(sinVentas, riesgo: .alCorriente), AdminEtiquetaDeEvento.sinVentas)
-        XCTAssertEqual(V4AdminListaEventos.tonoDeEstado(sinVentas, riesgo: .alCorriente), .neutro)
+        XCTAssertEqual(V4AdminListaEventos.tonoDeEstado(sinVentas), .neutro)
     }
 }

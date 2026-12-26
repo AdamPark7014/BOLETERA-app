@@ -76,18 +76,28 @@ struct AdminEtiquetaEvento: Equatable {
 enum AdminEtiquetaDeEvento {
 
     /// Cuánto por delante del ritmo esperado (fracción del aforo) hace falta para decir «Adelantado».
-    static let adelantoMinimo: Double = 0.10
+    static let adelantoMinimo: Double = 0.05
 
-    /// «Va bien» con cero ventas no dice nada cierto: el ritmo del servidor sale «al corriente» mientras el evento es nuevo
-    /// y todavía no «debe» nada. Sin ventas se dice eso, en neutro.
+    /// Sin una sola venta no hay verde ni azul: se dice eso, en neutro. A un día o menos de la función, ya va atrasado.
     static let sinVentas = "Sin ventas aún"
+    /// Hay ventas, pero la fecha todavía no pide nada con qué comparar.
+    static let enVenta = "En venta"
+
+    /// Días de calendario (hora de México) que faltan; 0 = hoy. Sin fecha, `nil`.
+    static func diasPara(_ inicia: String?, ahora: Date = Date()) -> Int? {
+        guard let fecha = Formato.fecha(inicia) else { return nil }
+        var calendario = Calendar(identifier: .gregorian)
+        calendario.timeZone = TimeZone(identifier: "America/Mexico_City") ?? .current
+        return calendario.dateComponents(
+            [.day], from: calendario.startOfDay(for: ahora), to: calendario.startOfDay(for: fecha)).day
+    }
 
     /// Manda el estado cuando el evento no está a la venta («Borrador», «Terminado»: un borrador no va «al
     /// corriente»), luego «Agotado», luego «Adelantado» o el semáforo. `nil` = no hay nada que decir (a la venta y
     /// sin ritmo que comparar).
     static func para(
         estado: String, vendidos: Int, capacidad: Int, riesgo: AdminNivelRiesgo?, esperado: Double?,
-        ventasConocidas: Bool = true
+        ventasConocidas: Bool = true, inicia: String? = nil, ahora: Date = Date()
     ) -> AdminEtiquetaEvento? {
         let e = estado.uppercased()
         let terminado = e == "COMPLETED" || e == "CANCELLED"
@@ -97,12 +107,18 @@ enum AdminEtiquetaDeEvento {
         if capacidad > 0 && vendidos >= capacidad {
             return AdminEtiquetaEvento(texto: "Agotado", tono: .exito, esDeRiesgo: false)
         }
-        if ventasConocidas, capacidad > 0, vendidos <= 0, riesgo == .alCorriente {
+        if ventasConocidas, capacidad > 0, vendidos <= 0, riesgo != nil {
+            if let dias = diasPara(inicia, ahora: ahora), dias <= 1 {
+                return AdminEtiquetaEvento(texto: AdminNivelRiesgo.enRiesgo.etiquetaCorta, tono: .peligro, esDeRiesgo: true)
+            }
             return AdminEtiquetaEvento(texto: sinVentas, tono: .neutro, esDeRiesgo: true)
+        }
+        if riesgo != nil, let esperado, Formato.pct(esperado * 100) <= 0 {
+            return AdminEtiquetaEvento(texto: enVenta, tono: .neutro, esDeRiesgo: false)
         }
         if let riesgo, riesgo == .alCorriente, let esperado, capacidad > 0 {
             let avance = min(1, max(0, Double(vendidos) / Double(capacidad)))
-            if avance - esperado >= adelantoMinimo {
+            if ((avance - esperado) * 100).rounded() >= adelantoMinimo * 100 {
                 return AdminEtiquetaEvento(texto: "Adelantado", tono: .exito, esDeRiesgo: false)
             }
         }
@@ -130,7 +146,8 @@ enum AdminEtiquetaDeEvento {
             capacidad: ficha.capacidadEsDeVenta ? (ficha.capacidad ?? 0) : 0,
             riesgo: ficha.riesgo,
             esperado: ficha.ritmoEsperado,
-            ventasConocidas: ficha.vendidos != nil)
+            ventasConocidas: ficha.vendidos != nil,
+            inicia: ficha.inicia)
     }
 
     /// La de una fila de «Ocupación por evento» (Reportes): la misma palabra que la lista de Eventos, no la del semáforo suelto.
@@ -140,7 +157,8 @@ enum AdminEtiquetaDeEvento {
             vendidos: ritmo.vendidos,
             capacidad: ritmo.capacidad,
             riesgo: ritmo.riesgo,
-            esperado: ritmo.ritmoEsperado)
+            esperado: ritmo.ritmoEsperado,
+            inicia: ritmo.inicia)
     }
 
     /// La de una tarjeta de la lista: con ficha si la hay; si no, solo se sabe el estado del evento.

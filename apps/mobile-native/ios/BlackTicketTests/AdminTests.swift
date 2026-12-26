@@ -328,7 +328,7 @@ final class AdminTests: XCTestCase {
         XCTAssertEqual(a.disponibles, 450)
         XCTAssertEqual(a.ocupacion, 10, accuracy: 0.001)
         XCTAssertEqual(a.ritmoEsperado, 0.45, accuracy: 0.001)
-        XCTAssertEqual(a.riesgo, AdminNivelRiesgo.critico)
+        XCTAssertEqual(a.riesgo, AdminNivelRiesgo.enRiesgo)
         XCTAssertEqual(a.avance, 0.1, accuracy: 0.001)
         // `startsAt: null`: el evento sigue, sin fecha.
         XCTAssertNil(ritmo.eventos[2].inicia)
@@ -338,27 +338,24 @@ final class AdminTests: XCTestCase {
         let ritmo = try decodificarAdmin(AdminRitmo.self, ritmoDeVentas)
         let sinRiesgo = ritmo.eventos[4]
         XCTAssertEqual(sinRiesgo.id, "evt_5")
-        // `paceDelta` = -0.2 y sin `riskLevel`: con los umbrales del servidor es «en riesgo».
-        XCTAssertEqual(sinRiesgo.riesgo, AdminNivelRiesgo.enRiesgo)
+        // `paceDelta` = -0.2 y sin `riskLevel`: 20 puntos abajo, hay que vigilarlo.
+        XCTAssertEqual(sinRiesgo.riesgo, AdminNivelRiesgo.vigilar)
     }
 
     func testUmbralesDeRiesgo() {
-        XCTAssertEqual(AdminNivelRiesgo.desde(diferencia: -0.30), AdminNivelRiesgo.critico)
-        XCTAssertEqual(AdminNivelRiesgo.desde(diferencia: -0.25), AdminNivelRiesgo.enRiesgo)
-        XCTAssertEqual(AdminNivelRiesgo.desde(diferencia: -0.20), AdminNivelRiesgo.enRiesgo)
-        XCTAssertEqual(AdminNivelRiesgo.desde(diferencia: -0.15), AdminNivelRiesgo.vigilar)
+        XCTAssertEqual(AdminNivelRiesgo.desde(diferencia: -0.30), AdminNivelRiesgo.enRiesgo)
+        XCTAssertEqual(AdminNivelRiesgo.desde(diferencia: -0.29), AdminNivelRiesgo.vigilar)
         XCTAssertEqual(AdminNivelRiesgo.desde(diferencia: -0.10), AdminNivelRiesgo.vigilar)
-        XCTAssertEqual(AdminNivelRiesgo.desde(diferencia: -0.05), AdminNivelRiesgo.alCorriente)
+        XCTAssertEqual(AdminNivelRiesgo.desde(diferencia: -0.09), AdminNivelRiesgo.alCorriente)
         XCTAssertEqual(AdminNivelRiesgo.desde(diferencia: 0.30), AdminNivelRiesgo.alCorriente)
     }
 
-    func testRiesgoDelServidorManda() {
-        XCTAssertEqual(AdminNivelRiesgo(servidor: "critical", diferencia: 0.5), AdminNivelRiesgo.critico)
-        XCTAssertEqual(AdminNivelRiesgo(servidor: "at_risk", diferencia: 0), AdminNivelRiesgo.enRiesgo)
-        XCTAssertEqual(AdminNivelRiesgo(servidor: "watch", diferencia: -0.3), AdminNivelRiesgo.vigilar)
-        XCTAssertEqual(AdminNivelRiesgo(servidor: "on_track", diferencia: -0.3), AdminNivelRiesgo.alCorriente)
-        // Un valor que la app no conoce se calcula.
-        XCTAssertEqual(AdminNivelRiesgo(servidor: "otro", diferencia: -0.3), AdminNivelRiesgo.critico)
+    func testLaDiferenciaMandaSobreLaPalabraDelServidor() {
+        XCTAssertEqual(AdminNivelRiesgo(servidor: "critical", diferencia: 0.5), AdminNivelRiesgo.alCorriente)
+        XCTAssertEqual(AdminNivelRiesgo(servidor: "on_track", diferencia: -0.3), AdminNivelRiesgo.enRiesgo)
+        // Sin la diferencia queda la palabra: «critical» son 30 puntos abajo y «at_risk», 10.
+        XCTAssertEqual(AdminNivelRiesgo(servidor: "critical", diferencia: nil), AdminNivelRiesgo.enRiesgo)
+        XCTAssertEqual(AdminNivelRiesgo(servidor: "at_risk", diferencia: nil), AdminNivelRiesgo.vigilar)
         XCTAssertEqual(AdminNivelRiesgo(servidor: nil, diferencia: nil), AdminNivelRiesgo.alCorriente)
     }
 
@@ -517,7 +514,7 @@ final class AdminTests: XCTestCase {
         XCTAssertEqual(completa?.vendidos, 50)
         XCTAssertEqual(completa?.capacidad, 500)
         XCTAssertEqual(completa?.capacidadEsDeVenta, true)
-        XCTAssertEqual(completa?.riesgo, AdminNivelRiesgo.critico)
+        XCTAssertEqual(completa?.riesgo, AdminNivelRiesgo.enRiesgo)
         XCTAssertEqual(completa?.tieneVentas, true)
         XCTAssertEqual(completa?.ordenesRegistradas, 12)
 

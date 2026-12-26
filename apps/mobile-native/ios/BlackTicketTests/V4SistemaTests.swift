@@ -51,12 +51,60 @@ final class V4SistemaTests: XCTestCase {
         XCTAssertEqual(V4Tinte(matiz: 247, oscuro: false).matiz, 247)
     }
 
-    func testLaRampaDeZonasNuncaSeSaleDeLosCuatroPasos() {
+    func testLaRampaDeZonasNuncaSeSaleDeLosOchoPasos() {
         let t: V4Tinte = V4Tinte(matiz: 247, oscuro: false)
-        XCTAssertEqual(t.zona(-3), t.zonaLuneta)
-        XCTAssertEqual(t.zona(0), t.zonaLuneta)
-        XCTAssertEqual(t.zona(2), t.zonaAlta)
-        XCTAssertEqual(t.zona(40), t.zonaBalcon)
+        XCTAssertEqual(t.rampa.count, 8)
+        XCTAssertEqual(V4Tinte.pasosOscuros.count, V4Tinte.pasosClaros.count)
+        XCTAssertEqual(t.zona(-3), t.rampa[0])
+        XCTAssertEqual(t.zona(0), t.rampa[0])
+        XCTAssertEqual(t.zona(2), t.rampa[3])
+        XCTAssertEqual(t.zona(40), t.rampa[7])
+    }
+
+    func testLaLeyendaYElPlanoRepartenIgualLosColoresDeZona() {
+        // El plano va de la más barata a la más cara (`tramosDePrecio`); la leyenda, de la más cara a la más barata.
+        let paleta: [UInt32] = V4Tinte.rampaDelPlano(matiz: 215)
+        for total in 1...8 {
+            let precios: [Double] = (1...total).map { (n: Int) -> Double in Double(n) * 100 }
+            let tramos: [TramoPrecio] = ZonasMapa.tramosDePrecio(precios, paleta: paleta)
+            for puesto in 0..<total {
+                let paso: Int = V4Tinte.paso(puesto: puesto, de: total)
+                XCTAssertEqual(tramos[total - 1 - puesto].color, paleta[paleta.count - 1 - paso], "puesto \(puesto) de \(total)")
+            }
+        }
+        XCTAssertEqual(V4Tinte.paso(puesto: 0, de: 3), 0)
+        XCTAssertEqual(V4Tinte.paso(puesto: 9, de: 3), 7)
+    }
+
+    /// Los textos de estado se leen sobre su fondo, sobre la tarjeta y sobre la pantalla (4.5:1), en claro y en oscuro.
+    func testLosTextosDeEstadoSeLeenEnClaroYEnOscuro() {
+        for c in [V4Paleta.marfil, V4Paleta.noche] {
+            let rasgos = UITraitCollection(userInterfaceStyle: c.oscuro ? .dark : .light)
+            func rgba(_ color: Color) -> [Double] {
+                var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+                UIColor(color).resolvedColor(with: rasgos).getRed(&r, green: &g, blue: &b, alpha: &a)
+                return [Double(r), Double(g), Double(b), Double(a)]
+            }
+            func sobre(_ arriba: Color, _ abajo: Color) -> [Double] {
+                let x = rgba(arriba), y = rgba(abajo)
+                return (0..<3).map { (i: Int) -> Double in x[i] * x[3] + y[i] * (1 - x[3]) }
+            }
+            func luz(_ v: [Double]) -> Double {
+                let l = v.prefix(3).map { (n: Double) -> Double in n <= 0.03928 ? n / 12.92 : pow((n + 0.055) / 1.055, 2.4) }
+                return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
+            }
+            func contraste(_ texto: Color, _ fondo: [Double]) -> Double {
+                let a = luz(rgba(texto)), b = luz(fondo)
+                return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+            }
+            for (texto, fondo) in [(c.ok, c.okBg), (c.warn, c.warnBg), (c.bad, c.badBg), (c.info, c.infoBg)] {
+                XCTAssertGreaterThanOrEqual(contraste(texto, sobre(fondo, c.card)), 4.5)
+                XCTAssertGreaterThanOrEqual(contraste(texto, rgba(c.card)), 4.5)
+            }
+            for fondo in [c.bg, c.bg2, c.card] {
+                XCTAssertGreaterThanOrEqual(contraste(c.tx3, rgba(fondo)), 4.5)
+            }
+        }
     }
 
     // MARK: Arte del evento: CON `artwork`
@@ -416,12 +464,12 @@ final class V4SistemaTests: XCTestCase {
 
     func testLaRampaDelPlanoVaDeLoOscuroAlClaroYSigueElMatizDelEvento() {
         let azul = V4Tinte.rampaDelPlano(matiz: 215)
-        XCTAssertEqual(azul.count, 4)
+        XCTAssertEqual(azul.count, 8)
         func luz(_ hex: UInt32) -> Double {
             let r = Double((hex >> 16) & 0xFF), g = Double((hex >> 8) & 0xFF), b = Double(hex & 0xFF)
             return (r + g + b) / 3
         }
-        XCTAssertTrue(luz(azul[0]) < luz(azul[1]) && luz(azul[1]) < luz(azul[2]) && luz(azul[2]) < luz(azul[3]), "de la más barata a la más cara")
+        XCTAssertTrue(zip(azul, azul.dropFirst()).allSatisfy { (par: (UInt32, UInt32)) -> Bool in luz(par.0) < luz(par.1) }, "de la más barata a la más cara")
         // Un matiz azul tiene más azul que rojo; sin matiz sale el champaña de la marca (más rojo que azul).
         XCTAssertTrue((azul[2] & 0xFF) > ((azul[2] >> 16) & 0xFF))
         let marca = V4Tinte.rampaDelPlano(matiz: nil)

@@ -6,7 +6,7 @@ import SwiftUI
 
 // MARK: Lógica pura
 
-/// Los filtros de la lista. «Atrasados» son los próximos que van abajo de su ritmo (En riesgo o Crítico).
+/// Los filtros de la lista. «Atrasados» son los próximos que van 30 puntos o más abajo de su ritmo.
 enum V4AdminFiltroEventos: String, CaseIterable, Identifiable {
     case todos
     case proximos
@@ -68,22 +68,9 @@ enum V4AdminListaEventos {
         grupos.reduce(0) { (suma: Int, g: AdminGrupoEventos) -> Int in suma + g.eventos.count }
     }
 
-    /// El texto del chip de estado: la palabra de la maqueta (Atrasado, Al corriente, Adelantado, Vigilar) cuando el estado sale del
-    /// semáforo; el resto de estados (Borrador, Agotado, Terminado…) conserva su palabra de siempre.
-    static func textoDeEstado(_ etiqueta: AdminEtiquetaEvento, riesgo: AdminNivelRiesgo?) -> String {
-        guard etiqueta.esDeRiesgo, let riesgo else { return etiqueta.texto }
-        if etiqueta.texto == AdminEtiquetaDeEvento.sinVentas { return etiqueta.texto }
-        switch riesgo {
-        case .alCorriente: return "Al corriente"
-        case .vigilar: return "Vigilar"
-        case .enRiesgo: return "Atrasado"
-        case .critico: return "Muy atrasado"
-        }
-    }
-
     /// El tono del chip: «Al corriente» va en azul (informa), no en verde: el verde se queda para lo que va mejor que lo esperado.
-    static func tonoDeEstado(_ etiqueta: AdminEtiquetaEvento, riesgo: AdminNivelRiesgo?) -> V4TonoChip {
-        if etiqueta.esDeRiesgo, riesgo == .alCorriente, etiqueta.texto != AdminEtiquetaDeEvento.sinVentas { return .info }
+    static func tonoDeEstado(_ etiqueta: AdminEtiquetaEvento) -> V4TonoChip {
+        if etiqueta.texto == AdminNivelRiesgo.alCorriente.etiquetaCorta { return .info }
         // Un borrador no es una alerta: gris, no ámbar.
         if etiqueta.texto == AdminEtiquetas.estadoEvento("DRAFT") { return .neutro }
         return V4AdminLogica.tonoChip(etiqueta.tono)
@@ -446,8 +433,7 @@ struct V4AdminEventoTarjeta: View {
     }
 
     private var textoDelEstado: String? {
-        guard let etiqueta else { return nil }
-        return V4AdminListaEventos.textoDeEstado(etiqueta, riesgo: ficha?.riesgo)
+        etiqueta?.texto
     }
 
     private var etiquetaAccesible: String {
@@ -561,7 +547,7 @@ struct V4AdminEventoTarjeta: View {
             }
             HStack(spacing: V4Espacio.s2) {
                 if let etiqueta, let texto = textoDelEstado {
-                    chipDeEstado(texto, V4AdminListaEventos.tonoDeEstado(etiqueta, riesgo: ficha?.riesgo))
+                    chipDeEstado(texto, V4AdminListaEventos.tonoDeEstado(etiqueta))
                 }
                 if hayAnillo, apilada {
                     anillo

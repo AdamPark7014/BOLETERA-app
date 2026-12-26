@@ -378,7 +378,8 @@ struct V4AdminEventoDetalleView: View {
     // MARK: Zonas
 
     private func colorDeZona(_ zona: PromotorZona) -> Color {
-        tinte.zona(V4AdminLogica.puestoDeZona(precio: zona.precio, entre: zonas.map { (z: PromotorZona) -> Double in z.precio }))
+        let precios: [Double] = zonas.map { (z: PromotorZona) -> Double in z.precio }
+        return tinte.zona(V4AdminLogica.puestoDeZona(precio: zona.precio, entre: precios), de: Set(precios).count)
     }
 
     private func ordenesDe(_ zona: PromotorZona) -> AdminOrdenesConsulta {

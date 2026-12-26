@@ -54,9 +54,9 @@ enum V4Paleta {
         oscuro: false,
         bg: Color(hex: 0xF3F3F5), bg2: Color(hex: 0xE9E9EE), card: Color(hex: 0xFFFFFF), card2: Color(hex: 0xF7F7F9),
         line: Color(hex: 0x0B0B0F, opacidad: 0.08), line2: Color(hex: 0x0B0B0F, opacidad: 0.14), scrim: Color(hex: 0x0B0B0F, opacidad: 0.42),
-        tx: Color(hex: 0x0B0B0F), tx2: Color(hex: 0x464650), tx3: Color(hex: 0x6A6A76), txInv: Color(hex: 0xFFFFFF),
+        tx: Color(hex: 0x0B0B0F), tx2: Color(hex: 0x464650), tx3: Color(hex: 0x686874), txInv: Color(hex: 0xFFFFFF),
         ink: Color(hex: 0x0B0B0D), ink2: Color(hex: 0x1B1B21), onInk: Color(hex: 0xE0CFB8), goldText: Color(hex: 0x6E563C),
-        ok: Color(hex: 0x138A58), okBg: Color(hex: 0xE3F4EC), warn: Color(hex: 0xA85C00), warnBg: Color(hex: 0xFBEEDA),
+        ok: Color(hex: 0x0E6B44), okBg: Color(hex: 0xE3F4EC), warn: Color(hex: 0x8A4B00), warnBg: Color(hex: 0xFBEEDA),
         bad: Color(hex: 0xC42B2B), badBg: Color(hex: 0xFBE6E4), info: Color(hex: 0x2457C5), infoBg: Color(hex: 0xE5EDFB),
         seatOff: Color(hex: 0xD8DAE2),
         glass: Color(hex: 0xFFFFFF, opacidad: 0.84), glassLine: Color(hex: 0xFFFFFF, opacidad: 0.70))
@@ -211,16 +211,35 @@ struct V4Tinte: Equatable {
     /// Sombra teñida de la tarjeta de arte.
     var evGlow: Color { oscuro ? Color(matiz: matiz, 0.80, 0.50, opacidad: 0.30) : Color(matiz: matiz, 0.70, 0.46, opacidad: 0.38) }
 
-    /// Rampa de zonas del plano: de lo más caro a lo más barato.
-    var zonaLuneta: Color { oscuro ? Color(matiz: matiz, 0.86, 0.74) : Color(matiz: matiz, 0.64, 0.22) }
-    var zonaBaja: Color { oscuro ? Color(matiz: matiz, 0.70, 0.58) : Color(matiz: matiz, 0.60, 0.42) }
-    var zonaAlta: Color { oscuro ? Color(matiz: matiz, 0.56, 0.42) : Color(matiz: matiz, 0.54, 0.62) }
-    var zonaBalcon: Color { oscuro ? Color(matiz: matiz, 0.40, 0.28) : Color(matiz: matiz, 0.46, 0.80) }
+    /// Los ocho pasos (saturación y luz) de `--z-0` a `--z-7` de `packages/ui/src/sistema/sistema.scss`: de la zona más cara a la más barata.
+    static let pasosClaros: [(s: Double, l: Double)] = [
+        (0.64, 0.22), (0.62, 0.30), (0.61, 0.38), (0.59, 0.46), (0.55, 0.58), (0.53, 0.64), (0.49, 0.72), (0.46, 0.80),
+    ]
+    static let pasosOscuros: [(s: Double, l: Double)] = [
+        (0.86, 0.74), (0.80, 0.68), (0.72, 0.60), (0.66, 0.54), (0.58, 0.44), (0.52, 0.39), (0.46, 0.33), (0.40, 0.28),
+    ]
 
-    /// La rampa por orden de precio: 0 = la más cara. Más zonas que colores repiten el último.
+    /// Rampa de zonas del plano: de lo más caro a lo más barato.
+    var rampa: [Color] {
+        (oscuro ? V4Tinte.pasosOscuros : V4Tinte.pasosClaros).map { (p: (s: Double, l: Double)) -> Color in Color(matiz: matiz, p.s, p.l) }
+    }
+
+    /// El paso de la rampa que toca al `puesto` (0 = la más cara) entre `total` precios: del primero al último, repartidos parejo, igual
+    /// que los pinta el plano. Un puesto fuera de rango cae en el extremo.
+    static func paso(puesto: Int, de total: Int) -> Int {
+        let ultimo: Int = pasosClaros.count - 1
+        guard total > 1 else { return ultimo - 3 }
+        let p: Int = min(max(puesto, 0), total - 1)
+        return ultimo - Int((Double((total - 1 - p) * ultimo) / Double(total - 1)).rounded())
+    }
+
+    /// El color de una zona sabiendo cuántos precios distintos hay.
+    func zona(_ puesto: Int, de total: Int) -> Color { rampa[V4Tinte.paso(puesto: puesto, de: total)] }
+
+    /// El color de una zona sin saber cuántas hay: cinco pasos bien separados. Más zonas que colores repiten el último.
     func zona(_ puesto: Int) -> Color {
-        let rampa: [Color] = [zonaLuneta, zonaBaja, zonaAlta, zonaBalcon]
-        return rampa[min(max(puesto, 0), rampa.count - 1)]
+        let pasos: [Int] = [0, 2, 3, 5, 7]
+        return rampa[pasos[min(max(puesto, 0), pasos.count - 1)]]
     }
 }
 
@@ -229,10 +248,7 @@ extension V4Tinte {
     /// enteros). El lienzo del plano es siempre oscuro, así que usa la fórmula de Noche aunque la pantalla sea clara. Sin matiz, el de la marca.
     static func rampaDelPlano(matiz: Double?) -> [UInt32] {
         let t: V4Tinte = V4Tinte(matiz: matiz, oscuro: true)
-        return [
-            hex(matiz: t.matiz, 0.40, 0.28), hex(matiz: t.matiz, 0.56, 0.42),
-            hex(matiz: t.matiz, 0.70, 0.58), hex(matiz: t.matiz, 0.86, 0.74),
-        ]
+        return pasosOscuros.reversed().map { (p: (s: Double, l: Double)) -> UInt32 in hex(matiz: t.matiz, p.s, p.l) }
     }
 
     /// HSL → `0xRRGGBB` (mismas cuentas que `Color(matiz:_:_:)`).

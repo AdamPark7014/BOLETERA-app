@@ -54,9 +54,16 @@ final class AdminCoherenciaTests: XCTestCase {
         XCTAssertEqual(e?.texto, AdminNivelRiesgo.alCorriente.etiquetaCorta)
     }
 
-    func testSinVentasPeroAtrasadoSigueDiciendoQueVaAtrasado() {
-        let e = etiqueta(vendidos: 0, riesgo: .enRiesgo)
-        XCTAssertEqual(e?.texto, AdminNivelRiesgo.enRiesgo.etiquetaCorta)
+    func testSinVentasSoloVaAtrasadoSiLaFuncionEsHoyOManana() {
+        let ahora: Date = Formato.fecha("2026-12-21T18:00:00Z") ?? Date()
+        func palabra(_ inicia: String?) -> String? {
+            AdminEtiquetaDeEvento.para(
+                estado: "SCHEDULED", vendidos: 0, capacidad: 100, riesgo: .enRiesgo, esperado: 0.5, inicia: inicia, ahora: ahora)?.texto
+        }
+        // 22 de diciembre a las 21:00 en México: mañana. El 23, ya no.
+        XCTAssertEqual(palabra("2026-12-23T03:00:00Z"), "Atrasado")
+        XCTAssertEqual(palabra("2026-12-24T03:00:00Z"), AdminEtiquetaDeEvento.sinVentas)
+        XCTAssertEqual(palabra(nil), AdminEtiquetaDeEvento.sinVentas)
     }
 
     func testSinAforoOSinSaberLasVentasNoSeDiceQueNoHayVentas() {

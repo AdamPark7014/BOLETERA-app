@@ -461,22 +461,24 @@ enum AdminNivelRiesgo: Equatable {
     case enRiesgo
     case critico
 
-    /// Usa lo que dice el servidor; si falta o no se conoce, lo calcula con sus mismos umbrales.
+    /// Manda la diferencia (los mismos cortes que el panel, `ritmoDe` de `sistema-hoy.ts`); sin ella, la palabra del servidor.
     init(servidor: String?, diferencia: Double?) {
+        if let diferencia {
+            self = AdminNivelRiesgo.desde(diferencia: diferencia)
+            return
+        }
         switch (servidor ?? "").lowercased() {
-        case "on_track": self = .alCorriente
-        case "watch": self = .vigilar
-        case "at_risk": self = .enRiesgo
-        case "critical": self = .critico
-        default: self = AdminNivelRiesgo.desde(diferencia: diferencia ?? 0)
+        case "watch", "at_risk": self = .vigilar
+        case "critical": self = .enRiesgo
+        default: self = .alCorriente
         }
     }
 
-    /// Los umbrales de `metrics.service.ts` L258-261: diferencia = ritmo real - ritmo esperado.
+    /// Diferencia = ritmo real - ritmo esperado, en puntos enteros: 30 o más abajo va atrasado; de 10 a 29, hay que vigilarlo.
     static func desde(diferencia: Double) -> AdminNivelRiesgo {
-        if diferencia < -0.25 { return .critico }
-        if diferencia < -0.15 { return .enRiesgo }
-        if diferencia < -0.05 { return .vigilar }
+        let puntos: Double = (diferencia * 100).rounded()
+        if puntos <= -30 { return .enRiesgo }
+        if puntos <= -10 { return .vigilar }
         return .alCorriente
     }
 
@@ -491,10 +493,9 @@ enum AdminNivelRiesgo: Equatable {
 
     var etiquetaCorta: String {
         switch self {
-        case .alCorriente: return "Va bien"
+        case .alCorriente: return "Al corriente"
         case .vigilar: return "Vigilar"
-        case .enRiesgo: return "En riesgo"
-        case .critico: return "Crítico"
+        case .enRiesgo, .critico: return "Atrasado"
         }
     }
 

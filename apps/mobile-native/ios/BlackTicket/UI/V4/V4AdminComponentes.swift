@@ -133,11 +133,11 @@ enum V4AdminLogica {
         return "\(dia.day ?? 1) \(mes) \(hora)"
     }
 
-    /// El lugar de una zona en la rampa de colores del evento: 0 = la más cara; con más zonas que colores, las baratas repiten el último.
+    /// El lugar de una zona en la rampa de colores del evento: 0 = la más cara. Va con `V4Tinte.zona(_:de:)`.
     static func puestoDeZona(precio: Double, entre precios: [Double]) -> Int {
         let distintos: [Double] = Array(Set(precios)).sorted { (a: Double, b: Double) -> Bool in a > b }
         guard let lugar = distintos.firstIndex(of: precio) else { return 0 }
-        return min(lugar, 3)
+        return lugar
     }
 
     /// El estado de un evento en palabras de la maqueta: «En venta» (programado), «En curso», «Borrador»…, con su tono. El tono de
