@@ -129,10 +129,17 @@ fun TemaDePerfil(perfil: Perfil, content: @Composable () -> Unit) {
         SideEffect {
             val ventana = vista.context.buscarActividad()?.window ?: return@SideEffect
             ventana.setBackgroundDrawable(ColorDrawable(p.fondo.toArgb()))
-            val control = WindowCompat.getInsetsController(ventana, vista)
-            control.isAppearanceLightStatusBars = !p.oscura
-            control.isAppearanceLightNavigationBars = !p.oscura
             if (Build.VERSION.SDK_INT >= 29) ventana.isNavigationBarContrastEnforced = false
+        }
+        // Los íconos de las barras, solo al entrar o al cambiar el tema. En cada recomposición le quitaba el blanco a la pantalla que
+        // abre con una foto oscura (la portada de Inicio): la hora salía negra sobre la foto.
+        androidx.compose.runtime.DisposableEffect(vista, p.oscura) {
+            vista.context.buscarActividad()?.window?.let { ventana ->
+                val control = WindowCompat.getInsetsController(ventana, vista)
+                control.isAppearanceLightStatusBars = !p.oscura
+                control.isAppearanceLightNavigationBars = !p.oscura
+            }
+            onDispose { }
         }
     }
     CompositionLocalProvider(LocalPiel provides p, LocalBt provides colores, LocalAutomaticoPorOmision provides automatico) {

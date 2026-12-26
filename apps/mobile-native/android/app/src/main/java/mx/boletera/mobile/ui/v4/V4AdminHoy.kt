@@ -360,7 +360,7 @@ private fun textoDeAccion(t: TipoDeDecision): String = when (t) {
 }
 
 /**
- * El botón que resuelve. Una venta cobrada sin boletos ofrece «Reenviar boletos» solo si el servidor dice que todavía puede darlos
+ * El botón que resuelve. Una venta cobrada sin boletos ofrece «Entregar boletos» solo si el servidor dice que todavía puede darlos
  * (`GET admin/orders/:id/entrega`); si no, o con un servidor que no tiene esa ruta, queda «Ver venta».
  */
 @Composable
@@ -382,7 +382,7 @@ private fun BotonesDeSiguiente(d: Decision, salidas: SalidasDeHoy, alEntregar: (
         V4Boton(textoDeAccion(d.tipo), { ver?.invoke() }, alto = V4Dim.Tap)
         return
     }
-    val reenviar: () -> Unit = {
+    val entregar: () -> Unit = {
         scope.launch {
             enviando = true
             error = null
@@ -393,24 +393,24 @@ private fun BotonesDeSiguiente(d: Decision, salidas: SalidasDeHoy, alEntregar: (
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
-                if (e.errorCode == "CONFIRMAR") porConfirmar = e.message else error = "No se reenviaron. ${e.message}"
+                if (e.errorCode == "CONFIRMAR") porConfirmar = e.message else error = "No se entregaron. ${e.message}"
             } catch (_: Throwable) {
-                error = "No se reenviaron. Revisa tu conexión e inténtalo de nuevo."
+                error = "No se entregaron. Revisa tu conexión e inténtalo de nuevo."
             } finally {
                 enviando = false
             }
         }
     }
-    val texto = if (porConfirmar != null) "Sí, reenviar" else "Reenviar boletos"
+    val texto = if (porConfirmar != null) "Sí, entregar" else "Entregar boletos"
     // Con letra grande los dos botones no caben lado a lado sin cortarse: van uno bajo otro.
     if (LocalDensity.current.fontScale > 1.15f || LocalConfiguration.current.screenWidthDp < 350) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            V4Boton(texto, reenviar, cargando = enviando, alto = V4Dim.Tap)
+            V4Boton(texto, entregar, cargando = enviando, alto = V4Dim.Tap)
             if (ver != null) V4Boton("Ver venta", ver, estilo = V4EstiloBoton.Suave, alto = V4Dim.Tap)
         }
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            V4Boton(texto, reenviar, Modifier.weight(1.25f), cargando = enviando, alto = V4Dim.Tap)
+            V4Boton(texto, entregar, Modifier.weight(1.25f), cargando = enviando, alto = V4Dim.Tap)
             if (ver != null) V4Boton("Ver venta", ver, Modifier.weight(1f), estilo = V4EstiloBoton.Suave, alto = V4Dim.Tap)
         }
     }

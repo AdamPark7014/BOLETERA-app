@@ -36,6 +36,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -140,6 +144,16 @@ fun V4BarraInferior(
     }
 }
 
+/** Lo que pasa por debajo se desvanece antes de llegar a la barra, en vez de cortarse en línea recta. No recibe toques. */
+internal fun Modifier.v4DesvanecerArriba(fondo: Color): Modifier = drawBehind {
+    val alto = 36.dp.toPx()
+    drawRect(
+        Brush.verticalGradient(listOf(fondo.copy(alpha = 0f), fondo), startY = -alto, endY = 0f),
+        topLeft = Offset(0f, -alto),
+        size = Size(size.width, alto),
+    )
+}
+
 /**
  * La barra inferior del shell del comprador: la barra flotante sobre el fondo de la pantalla v4, para que la franja que queda
  * alrededor no muestre el fondo del Scaffold. Se usa solo en las pestañas que ya son v4; las demás conservan la barra de siempre.
@@ -147,7 +161,8 @@ fun V4BarraInferior(
 @Composable
 fun V4BarraDelShell(pestanas: List<V4Pestana>, actual: String, onIr: (String) -> Unit) {
     V4Piel {
-        Box(Modifier.fillMaxWidth().background(LocalV4.current.bg)) {
+        val fondo = LocalV4.current.bg
+        Box(Modifier.fillMaxWidth().v4DesvanecerArriba(fondo).background(fondo)) {
             V4BarraInferior(pestanas, actual, onIr)
         }
     }

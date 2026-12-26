@@ -624,7 +624,7 @@ private struct V4AdminSiguiente: View {
     }
 }
 
-/// El botón que resuelve. Una venta cobrada sin boletos ofrece «Reenviar boletos» solo si el servidor dice que todavía puede darlos
+/// El botón que resuelve. Una venta cobrada sin boletos ofrece «Entregar boletos» solo si el servidor dice que todavía puede darlos
 /// (`GET admin/orders/:id/entrega`); si no, o con un servidor que no tiene esa ruta, queda «Ver venta».
 private struct V4AdminBotonesDeSiguiente: View {
     @Environment(\.api) private var api
@@ -672,7 +672,7 @@ private struct V4AdminBotonesDeSiguiente: View {
 
     @ViewBuilder private func botones(_ orden: String) -> some View {
         V4Boton(
-            titulo: porConfirmar == nil ? "Reenviar boletos" : "Sí, reenviar", alto: V4Espacio.toque, cargando: enviando
+            titulo: porConfirmar == nil ? "Entregar boletos" : "Sí, entregar", alto: V4Espacio.toque, cargando: enviando
         ) {
             Task { await entregar(orden) }
         }
@@ -694,7 +694,7 @@ private struct V4AdminBotonesDeSiguiente: View {
             porConfirmar = fallo.mensajeServidor ?? fallo.mensaje
         } catch let fallo {
             if esCancelacion(fallo) { return }
-            error = "No se reenviaron. \(AdminErrores.mensaje(fallo))"
+            error = "No se entregaron. \(AdminErrores.mensaje(fallo))"
         }
     }
 }

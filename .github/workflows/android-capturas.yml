@@ -53,6 +53,11 @@ on:
         required: false
         default: false
         type: boolean
+      gpu:
+        description: 'Cómo dibuja el emulador (-gpu): swiftshader_indirect (el de siempre) o swangle_indirect, para saber si un cierre del emulador es del dibujo o de la app'
+        required: false
+        default: 'swiftshader_indirect'
+        type: string
 
 permissions:
   contents: read
@@ -210,7 +215,7 @@ jobs:
           disk-size: 6G
           force-avd-creation: true
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
+          emulator-options: -no-window -gpu ${{ inputs.gpu || 'swiftshader_indirect' }} -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front none
           disable-animations: ${{ !inputs.animaciones }}
           script: bash apps/mobile-native/android/scripts/capturas-android.sh
 
