@@ -191,11 +191,8 @@ y 4, y las dos son **momentos de duda**, no de lentitud.
 | 6   | Cierra aforo  | Compara sistema contra conteo físico                 | `/scanner`, `/access-control` | `·`   |
 
 **Aquí el producto ya hizo lo difícil, que es no mentir.**
-`taquilla/lib/manifest.ts` documenta —y la pantalla muestra— lo que el modo sin
-red **no** garantiza: no verifica la firma rotativa del QR, no conoce reembolsos
-posteriores a `issuedAt`, y no detecta duplicados de _otra_ puerta también sin
-red; eso solo aparece como `conflicts` al sincronizar
-(`apps/taquilla/app/acceso/page.tsx:592`).
+El modo sin red tiene límites que la pantalla le muestra al operador (detalle fuera del repo); lo que no se pudo
+comprobar aparece como `conflicts` al sincronizar.
 
 La fricción que queda no es de información, es de **decisión**: a las 21:10, con
 gente empujando, saber que «no se puede verificar» no le dice si deja pasar o

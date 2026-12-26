@@ -1,7 +1,7 @@
 # Banorte Payworks: qué falta para cobrar boletos de $1 en el entorno de prueba
 
 Estado al 17-12-2026. Ninguna credencial va en este repo: viven en `C:\dev\secrets\boletera\servidor\.env` y llegan al
-servidor con `bash infra/servidor/desplegar.sh` (scp a `/opt/blackticket/.env`).
+servidor con `bash infra/servidor/desplegar.sh` (al `.env` del servidor).
 
 ## Lo que ya hay en el código
 

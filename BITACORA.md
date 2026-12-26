@@ -6,10 +6,10 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 ## 26-12-2026 03:10 UTC — claude-code (coordinación de la caja): parche 2, butacas del apartado, entrega y replanteo de la caja
 
 - **Subido a main (CI verde):**
-  - `e43e9fb9`, parche 2: el apartado sigue vivo mientras se paga y la orden pasa a «por devolver» si el cobro no da boletos; `GET admin/orders/por-devolver`.
+  - `e43e9fb9`, parche 2: correcciones de cobro (detalle fuera del repo); `GET admin/orders/por-devolver`.
   - `f6c9bd99`: `POST taquilla/holds` devuelve `seatIds`, también en venta por cantidad, para congelar las butacas exactas.
-  - `f4f40aff`: «Entregar boletos» (`GET`/`POST admin/orders/:id/entrega`, 3 rondas de revisión fría sin graves). La venta de caja da 409 hasta que su devolución viva en el servidor; la regla de compra doble cuenta las entregas.
-- **Caja web en dos pasos (su8): NO subida.** Tres rondas de revisión fría y cada arreglo en el cliente abría otra carrera. La última grave: el reintento de fondo registraba una venta que el gerente ya había anulado y que ya se había devuelto.
+  - `f4f40aff`: «Entregar boletos» (`GET`/`POST admin/orders/:id/entrega`, 3 rondas de revisión fría sin graves). Queda una condición pendiente de caja (detalle fuera del repo).
+- **Caja web en dos pasos (su8): NO subida.** Tres rondas de revisión fría y cada arreglo en el cliente abría otra carrera. Quedaron hallazgos de cobro (detalle fuera del repo).
   - Decisión del coordinador: «la verdad pasa al servidor… una sola tabla (aditiva) por clientSaleId y organización».
   - Contrato en `C:\dev\.ai\conversaciones\black-ticket\parches\6-base-venta-de-caja-CONTRATO-2026-12-26.md`: tabla PosVenta con 5 estados, un solo candado, anotar/devolver/ventas y spec delta aprobado.
   - su8 hace la API; después la caja web se simplifica sobre ella. Apartados hace Android e iPhone (parche 3) sobre el mismo contrato y no sube antes que la API.
@@ -26,22 +26,22 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 
 - **CI de c08add40 en verde.** Ese commit incluye el enlace firmado y updateBuyer de cd63c444.
 - **Corrección de un correo real (decisión del coordinador, 01:36 UTC):** se hace después de los parches 2, 3, la terminal y el corte. Reutiliza el mecanismo de la transferencia: rotar la llave (keyEpoch) y el código de cada boleto, revocarlos en los escáneres (también en los que estaban sin red, al volver), invalidar el PDF anterior, mandar el nuevo y avisar al correo anterior. Vale para el cajero al momento (mismo turno, mismo cajero, 30 min) y para el administrador. Mientras tanto, la caja le dice al cajero que lo pida a un administrador.
-- **Parche 2 v3** (apartado mientras se paga, sha1 7ec80d6e, rehecho sobre 1cdae2b4): aplica limpio sobre main; está en revisión fría del delta.
+- **Parche 2 v3** (sha1 7ec80d6e, rehecho sobre 1cdae2b4): aplica limpio sobre main; está en revisión fría del delta.
 
 ## 26-12-2026 01:45 UTC — claude-code (coordinación): enlace firmado de la compra y cobro en dos pasos aprobado
 
-- **Commit cd63c444 (API + tienda + caja web):** `POST taquilla/orders/:id/share-link` da un enlace firmado aparte (`s1.`) que no invalida el del correo del comprador. Con ese enlace se ve la compra; para el QR, el PDF y la cartera se pide el código de 6 dígitos del correo (regla de Adam del 19-12). Si la compra está reembolsada, cancelada o transferida, el enlace enseña solo el estado. Nueva `POST taquilla/orders/:id/send-tickets` para «Enviar por correo» desde la caja. La orden pública dejó de devolver los datos internos del cobro. Pasó tres rondas de revisión en frío más una lectura de `updateBuyer`.
-- **Correo del comprador (`PATCH taquilla/orders/:id/buyer`):** si la venta tenía el correo de relleno de la caja, al poner el real los boletos pasan a ese correo. Desde la caja ya no se puede cambiar un correo real por otro (403): ese correo ya recibió el PDF con los códigos, así que cambiarlo sería una forma de quedarse con boletos ajenos. Solo ADMIN o SUPER_ADMIN pueden hacerlo, sin mover boletos y con auditoría que dice quién fue. Otra organización recibe 404.
+- **Commit cd63c444 (API + tienda + caja web):** enlace firmado de la compra y correcciones de privacidad en la orden pública (detalle fuera del repo). Pasó tres rondas de revisión en frío más una lectura de `updateBuyer`.
+- **Correo del comprador (`PATCH taquilla/orders/:id/buyer`):** corrección de permisos (detalle fuera del repo), en `cd63c444`.
 - **Pendiente:** que el cajero corrija al momento un correo real mal escrito (el coordinador quiere permitirlo con candados: mismo turno, mismo cajero, 30 min). Antes hay que cambiar las claves y los códigos de los boletos, como hace una transferencia, y avisar al correo anterior. También falta que las cajas usen `necesitaCorreo`.
 - **Adam aprobó la maqueta del cobro con tarjeta en dos pasos** («Sí, prográmalo así», 26-12 01:25 UTC). Página privada: https://claude.ai/artifact/ENTyCkuZ2yULaWFuApVvah. Se programa igual en la caja web (su8) y en Android e iPhone (parche 3). Esto no autoriza publicar. La app 1.1.0 sigue solo en prueba interna.
 - **El orden de subida sigue en pie:** la API con la ruta del ensayo se sube antes que las cajas. Las cajas no se publican sin el paso «Ya cobré / No pasó».
 
 ### 26-12-2026 01:10 UTC · claude-code · Condición de la app 1.1.0 y orden de publicación
 
-- Revisión de solo lectura de lo ya publicado (apps 1.1.0 en c7b4578a y caja web en fc7a2d6b): en Android 1.1.0, después de un error del servidor o de red, cambiar el efectivo o la forma de pago puede volver a pedir el cobro en la terminal con otra clave de venta; en iPhone, corregir el efectivo del mixto tras un error puede registrar una venta doble; en las tres, «Ya lo devolví» se borra solo en el aparato.
-- **Condición (coordinador):** la 1.1.0 queda solo en prueba interna; no sale al público ni se usa para cobrar de verdad. La reemplaza la versión con los parches 3 (cobro con terminal en dos pasos, venta congelada y guardada en disco, bloqueo del efectivo y la forma tras un error, incluido el teclado del mixto en iPhone) y 6 (cobrado sin boleto y «Ya lo devolví» en el servidor, con quién y cuándo, en el corte).
+- Revisión de solo lectura de lo ya publicado (apps 1.1.0 en c7b4578a y caja web en fc7a2d6b): hallazgos de cobro pendientes de corregir (detalle fuera del repo).
+- **Condición (coordinador):** la 1.1.0 queda solo en prueba interna; no sale al público ni se usa para cobrar de verdad. La reemplaza la versión con los parches 3 y 6 (detalle fuera del repo).
 - Orden de subida: parche 1 (hecho, 62f02874) → 2 → 3 → caja nueva → 6 → 5. El API con la ruta de ensayo se publica antes que las cajas que la usan.
-- Tarjeta y mixto sin conexión quedan bloqueados en la caja nueva y en las apps, en una sola constante; no se publica sin la respuesta de Adam porque cambia la operación de la caja.
+- Un cambio de operación de la caja (detalle fuera del repo) va en la caja nueva y en las apps, en una sola constante; no se publica sin la respuesta de Adam porque cambia la operación de la caja.
 - El paso nuevo del cobro con terminal («Confirmar total» → «Cobra $X en la terminal» con «Ya cobré», «No pasó» y, solo sin red o tras un registro fallido, «Anotar para el gerente y seguir») se enseña en maqueta a Adam antes de programarlo.
 
 ## 26-12-2026 00:40 UTC — claude-code (coordinación): 429 en español, compilación que reintenta y condición del precio por forma de pago
@@ -52,17 +52,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   verificar el código, pedía otro (gastaba más intentos). Las apps ya publicadas muestran el texto nuevo sin versión nueva.
 - **Compilación (5aa8b0f3):** cada app Next se compila hasta 3 veces en la táctil y en `Dockerfile.web` (la descarga de
   letras de Google tiró dos corridas); la táctil guarda `.next/cache` entre corridas.
-- **Parche 1 en main (62f02874), visto bueno de precios.** Hueco conocido, igual que antes: una caja conectada puede usar
-  la sincronización sin red para saltarse el ensayo y la regla de forma de pago. Por eso **PRICE_BY_METHOD_ENABLED no se
-  enciende** hasta cumplir, en la sincronización (parche 5):
-  1. el precio que tocaba sale de las partes reales del pago (tarjeta o mixto → tarjeta; todo efectivo → efectivo), no de
-     `paymentMethod`; se compara con lo cobrado sin rechazar;
-  2. lo cobrado se registra: si coincide con un precio publicado vigente para esa forma, pasa; si no, queda retenida para
-     gerente con PIN;
-  3. el servidor anota el último contacto de cada turno; si hablaba con el servidor a la hora declarada, la venta se
-     registra y se marca «hecha con conexión» (señal, no prueba);
-  4. en el corte, las ventas sin red salen aparte por cajero: cantidad, importe y marcas.
-  Después, sin bloquear: permiso firmado al abrir turno, con caducidad, precios y folios.
+- **Parche 1 en main (62f02874), visto bueno de precios.** Pendiente conocido en la sincronización (detalle fuera del repo): **PRICE_BY_METHOD_ENABLED no se enciende** hasta cerrarlo (parche 5).
 - **Decisiones del panel (coordinador):** vender dentro del panel en `/vender` con las piezas de la caja y la sesión del
   panel, con un solo criterio `taquilla.vender` (después de la caja nueva y el corte); en la ficha, Acceso filtrado al
   evento y Ventas dentro de la ficha; `packages/ui/src/sistema/sistema.scss` es la única fuente de colores para web y apps.
@@ -76,16 +66,14 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   primer medio segundo se perdía (el primer «+» no hacía nada; 6 de 16 corridas). Arreglo en `2a454abf` (la referencia
   empieza en -Infinity) con prueba táctil determinista (reloj de la página detenido). `f996ffcd`: `tactil.yml` acepta a mano
   filtro, proyecto y repeticiones sin reintentos, y las corridas manuales no se cancelan entre sí (para medir intermitentes).
-- **Conocido en la app publicada:** Android 1.1.0 (16), en prueba interna, enseña el **precio base** en el 3D de la ficha en
-  vez del final con cargos (`Seleccion3D.kt`, `zonasDeVisor3D`). Corregido en `a6d336d1` (tienda); sale en la siguiente
+- **Conocido en la app publicada:** Android 1.1.0 (16), en prueba interna, tiene un detalle de precio en la ficha (fuera del repo). Corregido en `a6d336d1` (tienda); sale en la siguiente
   versión de Android. iOS y web ya usaban el precio final.
 - **Decisiones del coordinador:** la caja no carga imágenes externas (arte propio en `/media` o dibujo nuestro); al guardar un
-  evento con imagen externa en el panel se copiará a `/media` (pendiente, después de la caja). El 409 tras cobrar en la
-  terminal queda como «Cobrado sin boleto: devuelve en la terminal» y se registrará en el servidor (parche 6, antes del 5).
+  evento con imagen externa en el panel se copiará a `/media` (pendiente, después de la caja). Un caso de cobro de caja se registrará en el servidor (parche 6, antes del 5; detalle fuera del repo).
 
 ## 25-12-2026, 18:20 (México) · claude-code (módulos por perfil) · Finanzas sin cifras de eventos; Android recorrido por perfil
 
-- **`a2c28d94`:** el Perfil de quien no ve Eventos (Finanzas) ya no enseña cifras de eventos, en Android y iPhone. El recorrido de Finanzas buscaba textos viejos; corregido.
+- **`a2c28d94`:** corrección en el Perfil por rol (detalle fuera del repo), en Android y iPhone. El recorrido de Finanzas buscaba textos viejos; corregido.
 - **Verificado:** pruebas de Android en verde; iPhone compila y pasa sus pruebas (corrida 51867510300), sin verlo en pantalla; recorrido de Finanzas en Android en verde (51867507741) y capturas vistas: Hoy, Órdenes con Reembolsos, Reportes con Liquidaciones, Perfil. Con esto quedan vistos en Android administrador, gerente, Finanzas, promotor, taquilla, puerta y comprador. Las pantallas legales y la ficha del crédito de la foto no se han visto en teléfono.
 - **Comparación web/apps puesta al día:** https://claude.ai/artifact/STDUVcEQMcfyBBADr4SYzj.
 - **Adam (25-12, 18:04):** calificó la app con 4 de 10 y pidió pulirla a nivel premium. Lo visual lo lleva el hilo «Pulir la app a nivel premium», también las seis pantallas; no se programan hasta su sí.
@@ -102,8 +90,8 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 
 - **Apps (`1af874cf`):** términos y privacidad se abren en una pantalla propia (`PaginaLegalActivity.kt`, `PaginaLegalView.swift`), limitada a esas dos páginas de la tienda y sin su menú ni pie. El crédito de la foto abre una ficha con la fuente como texto (`V4Credito.kt`, `CreditoDeFoto`).
 - **Web (`f370cd6c`):** quien entra con Google, Apple o código borra su cuenta con un código al correo; antes se le mandaba a la app. Si tiene boletos futuros, el segundo paso pide otro código. Botón rojo con contraste corregido.
-- **Servidor (`119d242e`):** la orden abierta solo con el enlace ya no entrega correo ni teléfono del comprador; el nombre sigue.
-- **Panel (`f27b9db6`):** «Exportar» solo ADMIN y SUPER_ADMIN; Egresos solo con `safety.view`.
+- **Servidor (`119d242e`):** corrección de privacidad en la orden pública (detalle fuera del repo).
+- **Panel (`f27b9db6`):** corrección de permisos (detalle fuera del repo).
 - **Recorrido (`42e76be4`):** la corrida de capturas de Android incluye gerente y finanzas, con cuentas de prueba de la CI.
 - **Verificado:** Android compila y pasa sus pruebas; tienda 279 de 279, tipos y lint sin errores; borrar cuenta visto en 1440 y 390 con un servidor simulado (no contra el API); las páginas legales sin menú, en 390 y 820 en navegador. Promotor recorrido en Android: 15 capturas bien. Finanzas se cortó porque el emulador de GitHub dejó de contestar; se repite en la corrida 51864674145.
 - **Pendiente:** compilación de iPhone 51864616840; ver las pantallas legales en un teléfono; los textos legales dicen «Documento en preparación» y faltan datos de Adam (razón social, domicilio, contacto, plazos de reembolso); diseños de las pantallas que faltan en las apps; capataz antes de publicar.
@@ -119,18 +107,18 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 
 ## 25-12-2026, 17:25 (México) · claude-code (módulos por perfil) · Panel web con los mismos módulos que las apps (en main, sin publicar)
 
-- **Panel:** Finanzas ve Órdenes, Reembolsos, Reportes y Liquidaciones (solo lectura, permiso nuevo `payouts.view`); el gerente de recinto ve Reportes con venta por canal y por día, sin «Ver órdenes» ni descarga. La descarga de ventas queda en ADMIN y SUPER_ADMIN: trae correos.
+- **Panel:** Finanzas ve Órdenes, Reembolsos, Reportes y Liquidaciones (solo lectura, permiso nuevo `payouts.view`); el gerente de recinto ve Reportes con venta por canal y por día, sin «Ver órdenes» ni descarga. La descarga de ventas cambia de permisos (detalle fuera del repo).
 - **Se quitó del menú lo que el servidor niega:** Calendario al gerente; Eventos, Analítica e Inventario al rol ARTIST, que se puede invitar pero no entra a ninguna ruta. Se agregó TAQUILLA_ADMIN al panel (caja y cortes, como el supervisor).
 - **Candado:** `apps/admin/lib/permissions.test.ts` compara, rol por rol, el panel con `modulosDe` de `@boletera/shared`.
-- **Servidor (`becbaa09`):** `POST taquilla/orders/:id/share-link` solo le sirve al gerente en ventas que él cobró; esa página enseña el nombre del comprador.
+- **Servidor (`becbaa09`):** corrección de permisos en el enlace de compra (detalle fuera del repo).
 - **Verificado:** pruebas del panel 229 de 229, tipos y lint sin errores; Reportes y Liquidaciones vistos en 1440 y 390 con sesiones simuladas de Finanzas y gerente (datos simulados, Liquidaciones solo vacía). Falta el capataz antes de publicar.
-- **Pendiente:** botón «Exportar» de la cabecera y `/reports/egress` para Finanzas; correo del comprador en `GET orders/:publicId` con solo el enlace.
+- **Pendiente:** botón «Exportar» de la cabecera y `/reports/egress` para Finanzas; un dato de privacidad de la orden pública (detalle fuera del repo).
 - **Paridad:** API, panel, Android e iPhone hechos; iPhone, compilación en curso en la CI.
 
 ## 25-12-2026, 17:15 (México) · claude-code (módulos por perfil) · Permisos del servidor para Finanzas y gerente de recinto (en main, sin publicar)
 
 - **Se abrió (solo su organización, solo lectura):** `admin/reports/sales` y `sales-daily` a Finanzas y gerente; `GET admin/payouts` a Finanzas. Procesar y completar liquidaciones sigue en ADMIN y SUPER_ADMIN.
-- **Se cerró al gerente:** `reports/export/sales/:org` (el CSV trae el correo de cada comprador), `waitlist/event/:id` y `waitlist/organization/:id`; conserva `stats`. `PATCH taquilla/orders/:id/buyer` solo le sirve en ventas que él cobró; en otra contesta «Order not found».
+- **Se cerró al gerente:** correcciones de privacidad en reportes, lista de espera y datos del comprador (detalle fuera del repo).
 - **Verificado:** jest de admin, auth, app-config, taquilla-pos, reporting y waitlist 594 de 594; tipos en verde; lint del API sin errores. La CI de `38108778` falló en `centumpay.test` (`gatewayWebhookUrl`, paquete que no se tocó); la de `d48a9092`, que lo incluye, pasó.
 - **Pendiente:** que el panel enseñe esas pantallas a Finanzas y al gerente.
 - **Paridad:** API hecho; panel en curso; apps ya usaban `metrics/*`, no cambian.
@@ -138,17 +126,15 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 ## 25-12-2026 23:10 UTC · claude-code · Aviso: PRICE_BY_METHOD_ENABLED sigue apagado
 
 - **No encender `PRICE_BY_METHOD_ENABLED`** hasta que todas las cajas (taquilla web actual y nueva, Android e iPhone) usen
-  la versión corregida del ensayo. Las apps de main cotizan el pago **mixto como efectivo**, y el servidor lo cobra como
-  tarjeta: con el interruptor encendido, la terminal cobraría y el servidor rechazaría la venta.
-- Los arreglos están en camino: la marca explícita de mixto en el ensayo, la regla compartida para ensayar y cobrar, la clave distinta
-  para efectivo y mixto, y en iPhone que no quede un total viejo en pantalla. Van en los parches 1 y 3 de apartados, sin subir; precios los relee.
+  la versión corregida del ensayo. Motivo: detalle fuera del repo.
+- Los arreglos están en camino: detalle fuera del repo. Van en los parches 1 y 3 de apartados, sin subir; precios los relee.
 
 ## 25-12-2026, 16:55 (México) · claude-code (módulos por perfil) · Una sola lista de módulos por perfil y gerente de recinto sin órdenes (en main, sin publicar)
 
 - **Adam (16:20):** «Hazlo así, porfa.» a: gerente de recinto con eventos, recintos, inventario y reportes, sin órdenes ni datos de compradores; Finanzas con órdenes, reembolsos, reportes y liquidaciones, igual en web y app.
 - **Lista única:** `packages/shared/src/modulos-por-perfil.ts`. `GET auth/me` la manda en `modules` (`["admin.hoy", "admin.eventos", …, "comprador.boletos"]`); Android (`Perfil.kt`) y iPhone (`Perfil.swift`) llevan copia sin señal y `modulos-por-perfil.spec.ts` revisa que sea igual y que el servidor deje entrar a cada rol.
 - **Se le abrió al gerente:** `GET promoter/events` y su `summary`, solo su organización y sin `internal` (comisión, reembolsos).
-- **Se le cerró:** `admin/orders`, `admin/orders/:id`, `resend-email`, `taquilla/willcall/lookup` y `fulfill`. `taquilla/session/summary` le llega sin el correo del comprador y `taquilla/pendientes` sin el nombre. `void`, `exchange`, `receipt`, `share-link` y `orders/:id/buyer` siguen abiertas para su venta. `metrics/orders` sigue abierta: solo totales.
+- **Se le cerró:** correcciones de permisos y privacidad sobre órdenes y datos del comprador (detalle fuera del repo). `metrics/orders` sigue abierta: solo totales.
 - **Pantallas:** apps con Eventos de solo lectura para el gerente y Taquilla sin «Entregar»; panel, «Apartados y bloqueos» sin órdenes para él.
 - **Verificado:** lint y tipos en verde; pruebas unitarias de Android en verde; suite completa con 2 fallos por límite de 5 s en `event-art` (la máquina estaba cargada), que pasan solas con más tiempo. `format:check` marca 4007 archivos (sobre todo salidas `.next-*` y copias en CRLF); los míos de TypeScript pasan. iPhone sin compilar aquí: lo dice la CI. Nada visto en pantalla todavía.
 - **Pendiente:** menú del panel con la misma lista, saltos entre web y app, recorrido por perfil y diseños de lo que falta.
@@ -168,12 +154,12 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   ni errores. Interruptores apagados (precio por forma de pago, tienda grande, sistema único). Comprobado: salud, portada,
   ficha y 3D en teléfono y escritorio, búsqueda, cuenta, páginas legales, panel y taquilla responden.
 - **Versión anterior:** `blackticket:5df84b2c` copiada a la laptop (`blackticket-5df84b2c.tar.gz`, sha256 y capas
-  comprobadas) y retirada del servidor: el disco volvió a 90 % con la imagen nueva y NEXARA dio 503 por su guardia.
+  comprobadas) y retirada del servidor por espacio en disco (detalle fuera del repo).
   Disco final 87 %. Para volver: `docker load` de esa copia y `desplegar.sh` con `SHA=5df84b2c`.
 - **En main:** `af4ceaff`, la caja aparta aunque el «+» llegue antes que las funciones (táctil en verde). No va en esta imagen.
 - **Sin comprobar:** compra de demostración, PDF del boleto, panel, taquilla y puerta con sesión (piden iniciar sesión);
   instalación en un teléfono real.
-- **Pendiente:** la guardia de 503 de NEXARA al 90 % se roza en cada despliegue: falta más disco en el servidor.
+- **Pendiente:** falta más disco en el servidor.
 
 ## 25-12-2026, 15:35 (México) · claude-code (coordinación Black Ticket) · Paquete cortado en `fc7a2d6b` (en main, sin publicar)
 
@@ -185,9 +171,9 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Regresos:** la imagen `5df84b2c` se queda en el servidor. Segundo regreso: artefacto `blackticket-5df84b2c` en GitHub, vence **28-12-2026 08:20 UTC**; si la publicación pasa del 27-12, rearmarlo con `imagen-servidor.yml` (sha `5df84b2c`).
 - **Bloqueo para publicar:** el servidor quedó al 95 % (3.9 GB libres) tras despliegues ajenos de hoy (ExperienceBT y NEXARA). Con menos de 6 GB libres `desplegar.sh` se detiene y el tope acordado es 90 %. Liberar espacio pide el sí de Adam; no se toca nada de otros productos.
 - **Capataz (excepción a pedir en la tarjeta, notas reales r7, 11 anchos):** caja por zona 9.2, panel por zona 8.3, caja 9.0, panel 8.7. Van a 10 en la segunda vuelta del sistema único.
-- **Antes de vender en serio (condiciones):** un apartado puede vencer durante un cobro con tarjeta (arreglo «apartado en pago» listo como parche, primero del siguiente paquete); terminal de caja contra la orden («Cobrado sin boleto»); precio que sube después de apartar (v6/v7 de precios en revisión); el corte a ciegas no se enciende en ninguna organización hasta su arreglo (hoy apagado por omisión); si un evento pasa de IVA exento a gravado después de apartar, la orden se cobra con el IVA anterior; la web cotiza sin canal y con `?ref=` la orden entra como afiliado con los cargos de la web (puede cobrar menos, nunca más); la cotización pública incluye la línea de comisión del promotor.
+- **Antes de vender en serio (condiciones):** pendientes de cobro, precios, cargos y corte (detalle fuera del repo); el corte a ciegas queda apagado por omisión.
 - **Siguiente paquete (en orden):** commits de la tienda grande (detrás de su interruptor); «apartado en pago»; v7 de precios y la ruta de ensayo de caja (entran juntas: el reenvío de `totalEnsayado` y la comparación al centavo); apartar al tocar cada butaca en la caja; corte a ciegas en dos pasos con Android e iOS; «Reenviar boletos» para quien pagó y no los recibió; sistema único (segunda vuelta y demás pantallas); capataz a 10.
-- **Pendientes de revisiones (siguiente paquete):** iOS de la puerta todavía trabaja en el hilo de la pantalla en algunos casos; taquilla web, Android e iOS no mandan `eventId` al sincronizar; prueba del duplicado en la puerta web; un QR con boleto de otra empresa todavía escribe un registro; carreras de «Deshacer» en Android e iOS; lista de la puerta cortada instalada como completa y cola que pierde lo encolado a media sincronización; correo del personal, duplicados en la base y ventana de ±24 h; la prueba táctil «el apartado se alarga solo» falló una vez en CI (10 de 10 en local, causa sin confirmar).
+- **Pendientes de revisiones (siguiente paquete):** pendientes de puerta, aislamiento y sincronización (detalle fuera del repo); la prueba táctil «el apartado se alarga solo» falló una vez en CI (10 de 10 en local, causa sin confirmar).
 - **Datos de prueba:** un script de redondeo movió precios base en la base local de pruebas (871 ofertas); se regresaron y ya no escribe sin `--escribir`. Totales redondos solo en la semilla de eventos de muestra. Seeders con datos viven fuera de GitHub (`C:\dev\secrets\seeders\boletera`).
 - **Propuesta pendiente:** un solo lugar al arrancar que lea todos los interruptores y lo diga en `/salud`, para no publicar con uno encendido por error.
 - **Paridad:** API, web (tienda, panel, caja) y Android/iOS hechos en lo que entra; nada publicado.
@@ -204,16 +190,16 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 
 - **Adam:** el sí de las 04:18 a «Apartados en el plano» (entrada de las 09:40). Estos arreglos salieron de la revisión fría y los pidió la coordinación para el paquete; nada se publicó ni se migró en servidores.
 - **Commits:** `d201b52f` (no se puede dar por devuelta una venta que se está subiendo), `89d1b42a` (la caja web renueva el apartado mientras la cajera sigue), `dbf0ec22` (la ya devuelta contesta resuelta), `bc7ce0c7` (una venta sin red de un turno cerrado no se anula desde otro), `edd3074f` y `44f4fa9c` (al subir suelta solo lo de esa venta y registra las butacas que se mostraron), `f2700c96` (anular o cambiar en caja invalida el QR; la oferta recupera solo lo soltado), `94d1b6f8` (Android e iOS mandan `holdIds` siempre, también `[]` y en la venta guardada sin señal).
-- **Contrato:** al sincronizar, `holdIds: []` significa no soltar nada (`taquilla-pos.service.ts`, `soltarLoDeLaVenta`); sin la lista, por cantidad se sueltan apartados del cajero que pueden ser de otra venta.
+- **Contrato:** al sincronizar, `holdIds: []` significa no soltar nada (`taquilla-pos.service.ts`, `soltarLoDeLaVenta`); el caso sin la lista está descrito fuera del repo.
 - **Verificado:** jest de caja y apartados 219/219; táctil local 13/13 y táctil de CI verde en `d4aea3fb`; CI, Android e iOS verdes en `94d1b6f8`; revisor frío sin graves ni medias. La CI de `f2700c96` salió roja solo por `liberar-boleto.db.spec` (desde `488aa1ab`, puerta); desde `d4aea3fb` está verde.
 - **Capataz (11 anchos), sin llegar a 10:** panel 8.7, caja 9.0, panel por zona 4.0, caja por zona 4.7. En las vistas por zona los «botón tapado» son butacas fuera de la ventana, recortadas bajo la letra de la fila.
-- **Pendiente (ya existía; siguiente paquete):** cortesía o descuento sin red deja la caja atorada (va primero); «+» y «−» mientras suelta dejan lugares de más; cobrar con «mejor disponible» en vuelo deja apartados huérfanos; la compra en línea no revisa si la venta se dio por devuelta; con asientos elegidos se ignora `holdIds`; anular sin `sessionId` no revisa turno; anular devuelve el total aunque un boleto ya se haya revendido; «cobrado sin boleto» (web y apps); aviso de cobro duplicado; panel «Cajas abiertas» inflado.
+- **Pendiente (ya existía; siguiente paquete):** varios casos de cobro, anulación y apartados en caja (detalle fuera del repo); panel «Cajas abiertas» inflado.
 - **Paridad:** API, web de caja, Android e iOS hechos; panel no aplica.
 
 ## 25-12-2026, 11:08 (México) · claude-code (precios) · Interruptor del precio por forma de pago, apagado (en main, sin publicar)
 
 - **Interruptor:** `PRICE_BY_METHOD_ENABLED=true` en el `.env` del API; sin él está apagado. Apagado: `PUT events/manage/:eventId/prices` responde 409 «El precio por forma de pago todavía no está activado…» si se manda un precio o % por forma de pago, el cálculo ignora las cuatro columnas y todo cobra el precio normal, que sí se puede cambiar. `GET …/prices` lo dice en `byMethod` para que el panel esconda las columnas.
-- **Encenderlo solo cuando:** `orders.service` cotice la venta mixta (`posOps.mixed`) como tarjeta y tienda, taquilla y apps enseñen cada precio. Requiere el sí de Adam para publicar.
+- **Encenderlo solo cuando:** se cierren las condiciones pendientes de caja (detalle fuera del repo) y tienda, taquilla y apps enseñen cada precio. Requiere el sí de Adam para publicar.
 - **También:** la vista previa solo trae las formas de pago que la tienda ofrece; el promotor puede ver los precios de su evento, no cambiarlos.
 - **Verificado:** jest de precios, pagos y eventos 265 de 265 (`price-change.db` con el interruptor encendido y apagado); tsc 0, eslint 0 errores.
 - **Paridad:** API hecho; panel en curso; tienda, taquilla, Android e iOS pendientes.
@@ -225,7 +211,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Rutas nuevas:** `GET` y `PUT events/manage/:eventId/prices` (guarda evento y zonas juntos, con bitácora `EVENT_PRICES_CHANGE`; solo ADMIN y SUPER_ADMIN) y `GET …/prices/preview` (lo que paga el comprador, sin guardar).
 - **Cerrado:** una orden no se puede pagar con otra forma de pago si cambia el precio (409 en `createPaymentIntent`).
 - **Verificado:** `price-change.db` 10 de 10 contra Postgres de prueba; jest de pagos, órdenes, precios, eventos, inventario y caja: 984 pasan y 5 fallan en caja, más `trust-proxy` que no arranca (le falta `express`). Las de caja son del cambio ajeno sin guardar en `taquilla-pos` y `corte-pendientes`; no las toqué. tsc 0, eslint 0 errores.
-- **Antes de activar precios distintos:** la venta mixta de caja se crea como CASH y cobraría el precio de efectivo; falta cambiarla cuando se libere `taquilla-pos.service`.
+- **Antes de activar precios distintos:** hay una condición de caja pendiente (detalle fuera del repo).
 - **Paridad:** API hecho; panel, tienda, taquilla, Android e iOS pendientes.
 
 ## 25-12-2026, 09:40 (México) · claude-code (apartados) · Apartados en el plano: API, web, Android e iOS (en main, sin publicar)
@@ -252,7 +238,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 
 - **Qué hay:** `common/method-price.ts` (función pura): tarjeta = precio normal; transferencia (SPEI) y efectivo (caja y OXXO) con % por evento o precio propio por zona, nunca arriba del normal. Regla inválida, forma desconocida o mixto = precio normal. 21 pruebas; tsc y eslint en 0. Ningún cobro lo usa todavía.
 - **Al conectarlo, tras el sí de Adam al diseño:** (1) columnas aditivas para las reglas; (2) aplicarlo en `PricingService.calculatePrice`, por donde pasan carrito y orden (la orden ya manda `paymentMethod`); un total menor pasa bajo el tope del apartado.
-- **Dos huecos que hay que cerrar en ese paso:** (a) `taquilla-pos.service` crea la venta mixta como CASH, así que cobraría precio de efectivo: debe cotizar como tarjeta. (b) `payment.service` deja pagar una orden pendiente con otra forma de pago sin recalcular: una orden con precio de OXXO se podría pagar con tarjeta al precio menor.
+- **Dos huecos que hay que cerrar en ese paso:** detalle fuera del repo.
 
 ## 25-12-2026, 05:00 (México) · claude-code (precios) · Diseño del precio por forma de pago, versión pulida; rutas de precio declaradas solo para administración (en main, sin publicar)
 
@@ -268,7 +254,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Adam:** «asegúrate que cambias precios en el admin, se vean reflejados y que de verdad se cobre con el nuevo precio en todos lados… Y que puedas tener precio dependiendo si es tarjeta o efectivo».
 - **Probado en la API contra `boletera_claim_test` (pago de prueba, sin cobro real):** el precio nuevo llega a cartelera, ficha, zona, cotización, orden, monto que se manda a la pasarela y venta en efectivo de taquilla. Con lugar ya apartado se respeta el total visto: si baja se cobra el menor, si sube no. Las pantallas y las apps solo se leyeron, no se ejecutaron.
 - **Corregido:** `syncEventPriceRange` recalcula «desde» y «hasta» al cambiar precio o disponibilidad de zona y al aprobar una recomendación (antes solo el «desde», y solo desde el editor); un precio negativo, vacío o de texto responde 400.
-- **Defecto abierto:** los cargos por orden, entrega y forma de pago de «Conceptos de cobro» salen en el simulador pero no se cobran en ninguna venta (`calculatePrice` no pasa `includeOrderLevel`). No se activó: subiría el total al final. La prueba lo deja documentado.
+- **Defecto abierto:** un pendiente de cargos de «Conceptos de cobro» (detalle fuera del repo). No se activó: subiría el total al final. La prueba lo deja documentado.
 - **Notado, no tocado:** `PUT events/manage/:id/offers/:offerId` y `PATCH pricing/rates` aceptan al rol PROMOTER, contra «solo ADMIN y SUPER_ADMIN»; la búsqueda inteligente guarda precio 10 min (lo lleva otra sesión).
 - **Diseño enseñado a Adam, espera su sí:** precio normal por zona y precios menores opcionales por transferencia y efectivo, https://claude.ai/artifact/W2aDcyo3LvriiFBeQetHPF. Sin migración ni pantallas hasta entonces.
 - **Verificado:** tsc y eslint de la API en 0; jest de precios, cargos y eventos 178 de 178. No se corrió la suite completa del repo (el árbol trae cambios de otra sesión).
@@ -288,8 +274,8 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Arreglo (`4b55293b`):** repetir `POST /taquilla/checkout` con la misma `clientSaleId` devuelve la misma venta (antes daba «lugar ocupado» y el cajero podía cobrar dos veces); dos toques a la vez dan una sola venta; `ORDER_PENDING` trae `expiresAt`; la taquilla web ya compila (`IN_PROGRESS` repite con la misma clave). Es el trabajo de a1809 que quedó cortado, separado de su WIP.
 - **Sin Docker:** Docker Desktop no estaba abierto y no se abrió. La imagen la arma `imagen-servidor.yml` en Actions (corrida 51543745365, sin secretos) y `desplegar.sh` acepta `IMAGEN_TGZ=`. Regla escrita en `AGENTS.md`. `desplegar.sh` ahora se niega si el `.env` del servidor tiene variables que la copia local no trae (la local no tenía las de CentumPay: se igualó copiándola del servidor; la anterior quedó en `C:\dev\secrets\boletera\servidor\.env.antes-2026-12-24`).
 - **Pruebas:** jest de taquilla-pos 110/110; tsc API y taquilla limpios; CI 51543722530 verde. Compras contra la API con Node (copia fuera del repo en `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\compras\api-node`, base `blackticket_compras`): **27 bien, 1 mal**. Bien: dos pestañas, tarjeta→SPEI, sin señal, total cambiado, por cantidad, y en taquilla doble toque, dos toques a la vez, general repetida, con apartado previo, mixto, sin señal; ningún lugar vendido dos veces. Mal (conocido, no bloquea con el sitio cerrado): 12 compradores a la vez por cantidad en zona numerada, 6 de 12 reciben 409; ninguno se vende doble.
-- **Publicado:** respaldo `/opt/blackticket/respaldos/blackticket-20261224-0829-antes-4b55293b.dump` (verificado por el guion); migraciones `20261220120000_event_artwork` y `20261221100000_seathold_order_claim`; `holds:backfill-claims` en seco: 0 por reclamar (no hizo falta `--apply`); API, tienda, panel, taquilla, worker y portero en `blackticket:4b55293b`, 0 reinicios, sin errores en logs; portadas 200 dentro de los contenedores (panel 307 al login); por fuera 401 (contraseña) como debe. `.env` del servidor idéntico línea por línea (CentumPay intacto, sin correos nuevos).
-- **Cómo deshacer:** en `/opt/blackticket` poner `BT_TAG=66a52857` en `.env` y `docker compose up -d` (la API anterior era `4052255e`: `docker compose up -d --no-deps api` con ese tag). Las migraciones son aditivas y la imagen anterior funciona con ellas.
+- **Publicado:** respaldo `blackticket-20261224-0829-antes-4b55293b.dump` (verificado por el guion); migraciones `20261220120000_event_artwork` y `20261221100000_seathold_order_claim`; `holds:backfill-claims` en seco: 0 por reclamar (no hizo falta `--apply`); API, tienda, panel, taquilla, worker y portero en `blackticket:4b55293b`, 0 reinicios, sin errores en logs; portadas 200 dentro de los contenedores (panel 307 al login); por fuera 401 (contraseña) como debe. `.env` del servidor idéntico línea por línea (CentumPay intacto, sin correos nuevos).
+- **Cómo deshacer:** en la carpeta del despliegue (ver infra privada) poner `BT_TAG=66a52857` en `.env` y `docker compose up -d` (la API anterior era `4052255e`: `docker compose up -d --no-deps api` con ese tag). Las migraciones son aditivas y la imagen anterior funciona con ellas.
 - **Pendiente:** disco del servidor al 92 % (6.2 GB libres; las imágenes viejas 4052255e/66a52857 se guardan para volver); apps a TestFlight y prueba interna esperan la confirmación de «elegir fecha» de la coordinación; diseño del 3 al 10.
 
 ## 21-12-2026, 12:18 (México) · claude-code (visor 3D) · Robustez y presupuesto del paquete a0f38669 (el que se publica)
@@ -310,7 +296,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Revisión de permisos (solo lectura de archivos):** `Info.plist` trae cámara, micrófono y reconocimiento de voz; el calendario se abre con `EKEventEditViewController` (sin pedir permiso); fotos con el selector del sistema; sin ubicación ni Face ID; `ITSAppUsesNonExemptEncryption` falso; entitlements solo Iniciar sesión con Apple; ícono 1024 sin transparencia. El preflight del flujo solo avisa (modo no estricto): `produccion.env` apunta al ambiente de pruebas con contraseña, `SOPORTE_EMAIL` vacío y las páginas de privacidad/términos pueden seguir en borrador; eso bloquearía el envío a revisión, no TestFlight.
 - **Verificación:** ios-build 50859040372 sobre `09fae20e` en verde: compila el simulador y las pruebas de interfaz y corre 3706 pruebas unitarias, 0 fallas (incluye los tres 409 de Taquilla y todo lo anterior). Compilación final 50864472474 sobre `5da4ce64` (suma `a1319731`, `a0f38669` 3D ronda 10, `97d5142b` ORDER_PENDING de Taquilla y `00537595` rótulos del plano de administración): en cola detrás de mis propias capturas al cierre de esta entrada. `node scripts/tokens/lint-movil.mjs` limpio. Ningún cambio de iOS desde `5da4ce64`.
 - **Capturas:** iPhone vertical (sobre `e76e0f9c`) en `C:\dev\datos\proyectos-claude\black-ticket\apps-2026-12-20\capturas-v4\ios\ronda-21-12-d\iphone-vertical-e76e0f9c\` (incluye lugar accesible, Auth, Buscar, plano, pago y boleto nuevo). Corrida 50861169796 (iPhone horizontal, iPad vertical y horizontal, letra grande) sigue en curso.
-- **Fuera / honesto:** el cierre con supervisor de Taquilla solo se exige en la app (el API queda pendiente); `expectedTotal` en el cobro de Taquilla depende de que el API lo acepte; el 3D de la ficha sigue con el visor v2; no se pudo simular en pruebas volver desde segundo plano; abonos, eliminar cuenta y sugerencias siguen leyendo la hora en Ciudad de México; botones de Apple/Google pueden faltar en las capturas del CI. Disco C: con poco espacio (~28 a 44 GB libres, umbral 150 GB).
+- **Fuera / honesto:** un control de cierre de caja queda pendiente en el API (detalle fuera del repo); `expectedTotal` en el cobro de Taquilla depende de que el API lo acepte; el 3D de la ficha sigue con el visor v2; no se pudo simular en pruebas volver desde segundo plano; abonos, eliminar cuenta y sugerencias siguen leyendo la hora en Ciudad de México; botones de Apple/Google pueden faltar en las capturas del CI. Disco C: con poco espacio (~28 a 44 GB libres, umbral 150 GB).
 - **Paridad:** Web hecho por otros · API consumido (sin cambios míos) · Android no es mío · iOS hecho, compilación y pruebas en el CI.
 
 ## 21-12-2026, 12:11 (México) · claude-code (panel web v5) · «Editar evento», siguiente versión (`9c7f08a5`): cabecera compacta, pantallas bajas, textos de Publicar y cuadro del cupo; en main, sin desplegar y sin probar en navegador todavía
@@ -346,8 +332,8 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   5. Sin Redis (`requireRedis`) el reparto en zona numerada da 503 (el apartado general no lo exigía).
   6. Repetir la llave de un apartado repartido devuelve los mismos apartados sin `seats` ni `mode`.
   7. `hasRefundTrace`: una fila `order.settlement_failed` SIN la clave `refundRequired` no cuenta como rastro (hoy todos los escritores la ponen).
-  8. ORDER_PENDING de la cola: puede quedar PENDING hasta ~24.5 h (`Order.expiresAt` 30 min en taquilla + 24 h de gracia del worker; el apartado vence a los 5 min y el worker lo suelta cada 30 s). Nadie la termina sola: si llega el pago tarde, termina PENDING_REFUND; tras el barrido queda CANCELLED y ahora se avisa ORDER_FAILED. Las cajas deberían pasarla a «Por revisar» pasados ~30 min; propuesta aditiva: `expiresAt` en el 409 `ORDER_PENDING`.
-  9. Después de publicar (coordinación): orden fija en anulación/aborto/reembolso (hallazgo 9), apartados nuevos huérfanos al repetir la llave (11), rastro doble tras devolver (12, parte), el corte con «ventas por revisar», cuota de canal y preventa que no se devuelven, devolución de venta mixta efectivo + terminal.
+  8. ORDER_PENDING de la cola: pendiente de cobro (detalle fuera del repo).
+  9. Después de publicar (coordinación): pendientes de caja, anulación y cuotas (detalle fuera del repo).
 - **Paridad móvil:** Web: sin cambio de cliente (la respuesta de `POST /inventory/holds` solo gana campos); API: hecho; Android: sin cambio (el apartado por cantidad sigue funcionando; la taquilla recibe CANCELLED como ORDER_FAILED); iOS: igual.
 - **Listón:** sin avisos GRAVE nuevos en el diff de este bloque (la guarda terminó con salida 0 y sin texto); los 5 «error tragado» de bloques anteriores siguen justificados en la entrada de las 11:40.
 - **Referencias: ninguna aplica** (reglas de dinero propias; lectura del código).
@@ -383,10 +369,10 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
   - Reenvío solo, con la MISMA `clientSaleId`: 15 s, 30 s, 1 min, 2 min y luego cada 5 min (`TaquillaSeguimiento`); el ciclo de la raíz mira cada 5 s (las demás ventas siguen cada 30 s). Un fallo de red o un 5xx también cuenta el envío (espera su turno); «Reintentar ahora» exige 5 s entre envíos de la misma venta y un doble toque manda uno (`sincronizando`).
   - Si luego llega otro conflicto o un rechazo cualquiera, la venta pasa a ese caso (`marcarRechazo` ya limpia `conflicto` y `seguimiento`).
   - Cobro en línea (cajero presente) con 409 `ORDER_PENDING`: el intento queda incierto (misma clave en el siguiente «Cobrar»), aviso «sigue en proceso… no cobres otra vez» y, con tarjeta, aviso «sin confirmar» (nunca «sin venta»).
-  - **Salida del cierre (pedida por la coordinación):** si la venta lleva MÁS de 15 minutos en proceso y ya hubo AL MENOS 3 reintentos, y es lo ÚNICO que bloquea el cierre, aparece «Cerrar con supervisor»: la hoja pide el PIN de gerente (`POST taquilla/manager-pin/verify`, el permiso que ya existe, ninguno nuevo), lo comprueba, vuelve a mirar la cola y cierra. La venta no se borra, no dice vendida ni devuelta y queda «Por revisar» (el reporte de cierre y el Corte la muestran con monto y folio). Con cualquier otra venta sin enviar, rechazada o por revisar con acción el bloqueo sigue. Mientras se cierra, la cola no se envía. El servidor no exige esta autorización (`endCashierSession` solo pide PIN por diferencia): la condición vive en la app.
+  - **Salida del cierre (pedida por la coordinación):** si la venta lleva MÁS de 15 minutos en proceso y ya hubo AL MENOS 3 reintentos, y es lo ÚNICO que bloquea el cierre, aparece «Cerrar con supervisor»: la hoja pide el PIN de gerente (`POST taquilla/manager-pin/verify`, el permiso que ya existe, ninguno nuevo), lo comprueba, vuelve a mirar la cola y cierra. La venta no se borra, no dice vendida ni devuelta y queda «Por revisar» (el reporte de cierre y el Corte la muestran con monto y folio). Con cualquier otra venta sin enviar, rechazada o por revisar con acción el bloqueo sigue. Mientras se cierra, la cola no se envía. Un control del lado del servidor queda pendiente (detalle fuera del repo).
 - **Pruebas nuevas** (`BlackTicketTests/TaquillaConflictosDeCobroTests.swift`, reloj de prueba, sin esperar): lectura del código/texto, no es rechazo, reenvío espaciado con la misma clave, fallo de red espera su turno, doble toque, cambio a otro conflicto o rechazo, reabrir la app, plazos del supervisor (900 s no, 901 s sí; 2 reintentos no), otra venta pendiente bloquea, cierre con PIN malo/bueno/vacío/antes de plazo, sin modo supervisor sigue bloqueado, cobro en línea efectivo y tarjeta. No se compiló en local (no hay Swift): se valida en `ios-build`.
 - **Revisión fría (revisor-frio) y qué se corrigió:** cierre con supervisor revalidado tras el PIN y sin envíos durante el cierre; espaciado también tras fallos; ciclo de 15 s real; tarjeta «sin enviar» también con la caja cerrada; reporte de cierre como foto; reloj atrasado no deja la venta esperando; ayuda de «Por revisar» correcta con mezcla.
-- **Abierto (no tocado):** el conteo de «Espera a que se envíe» incluye las «por revisar»; sin salida para «total cambió» con el cliente ya ido; ORDER_FAILED con tarjeta y recotización mayor; intento guardado al morir la app; en el cobro en línea en efectivo con ORDER_PENDING, si el cajero arma otra venta se pierde el rastro del intento (igual que con un 5xx); `SEATS_REQUIRED` (zona numerada vendida por cantidad) sin hoja propia; sin capturas de las tres pantallas nuevas del 409 ni de «Cerrar con supervisor».
+- **Abierto (no tocado):** pendientes de la cola y del cobro del iPhone (detalle fuera del repo); sin capturas de las tres pantallas nuevas del 409 ni de «Cerrar con supervisor».
 - **Web / API / Android / iOS:** Web pendiente de a7e0611b34cfb8756 (misma regla comunicada) · API hecho (`f14477d0`, `failures[]` con `ORDER_PENDING`; sin cambio) · Android pendiente (misma regla: texto, reenvío espaciado con la misma clave, 15 min y 3 reintentos con PIN de gerente) · iOS código en main, build en curso.
 
 ## 21-12-2026, 11:55 (México) · claude-code (iPhone administración v4, rótulos del plano) · Regla de los nombres de zona en una función pura con 19 pruebas; LISTA EN LOCAL, SIN EMPUJAR (congelado `apps/mobile-native/ios` por la coordinación)
@@ -432,7 +418,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Textos:** letra por letra los de `packages/shared/src/checkout-conflict.ts` (a7e0611b34cfb8756, `2accdd42`).
 - **Archivos:** `Data/TaquillaConflictosDeCobro.swift` (nuevo), `UI/V4/V4TaquillaConflictos.swift` (nuevo: hoja y pantalla), `Data/TaquillaLogica.swift`, `TaquillaCola.swift`, `TaquillaRonda8.swift`, `UI/Taquilla/TaquillaCaja.swift`, `TaquillaVenderModelo.swift`, `TaquillaCobroView.swift`, `TaquillaCorteView.swift`, `TaquillaRaizView.swift`; pruebas `BlackTicketTests/TaquillaConflictosDeCobroTests.swift` (lectura de los tres códigos y textos, `expectedTotal` en el cuerpo, `TaquillaServicio.cobrar`, `TaquillaVenderModelo.cobrar` de punta a punta en efectivo/tarjeta/mixto y la cola).
 - **Verificación:** NO se compiló en local (sin Xcode ni Swift en esta máquina): dos pasadas de `revisor-frio` en solo lectura (contrato y compilación contra las firmas reales), llaves balanceadas, `lint:movil` verde (sin colores sueltos nuevos). La compilación y las pruebas las da `ios-build.yml` en Actions. Sin capturas todavía de las tres pantallas.
-- **Pendiente / conocido:** (a) `ORDER_FAILED` con tarjeta y una recotización MÁS ALTA entre medias: la terminal aprobó el monto viejo (caso raro, sin hoja propia). (b) La app puede morir con un intento guardado y un aviso «total cambió»: otra venta podría reusar esa clave (hay que reabrir y revisar el Corte). (c) En la cola, un «total cambió» no tiene salida si el cliente ya se fue (hueco del contrato en las tres plataformas; pregunta abierta a a7e0611b34cfb8756). (d) Los textos «Espera a que se envíe» cuentan también las «Por revisar». (e) `ORDER_PENDING` de la cola se marca como rechazada. (f) Capturas de las tres pantallas en la próxima tanda y revisión a ojo. (g) El API con `failures[]` (a1809238d12439496) aún sin desplegar.
+- **Pendiente / conocido:** casos de cobro y de la cola (detalle fuera del repo); los textos «Espera a que se envíe» cuentan también las «Por revisar». (f) Capturas de las tres pantallas en la próxima tanda y revisión a ojo. (g) El API con `failures[]` (a1809238d12439496) aún sin desplegar.
 - **Paridad móvil:** Web: hecho por a7e0611b34cfb8756 (taquilla web); API: hecho (`17d60f1f`, `0227ace7`, `ee35e63b`; `failures[]` en curso); Android: en curso con a7e0611b34cfb8756; iOS: hecho en código, sin probar en CI.
 - **Referencias: ninguna aplica** (contrato propio del API y textos compartidos).
 
@@ -458,7 +444,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **REVERSA:** las migraciones son aditivas (3 columnas nulas, 1 índice, sin FK ni DROP). Volver atrás = desplegar la imagen anterior; las columnas quedan sin daño y la API vieja las ignora; para deshacer el backfill si hiciera falta: `UPDATE "SeatHold" SET "orderId" = NULL WHERE "orderId" IS NOT NULL;`. CUIDADO: si se revierte la API con la tienda y las apps nuevas ya publicadas, las compras dan 400 hasta revertir también la tienda (las apps de las tiendas no se pueden revertir).
 - **Verificado @`f14477d0`:** `tsc` 0; `eslint` 0 errores; jest completo por carpeta sin recortar: orders 131 pasadas (56 saltadas: la prueba contra Postgres sin URL), inventory 56, pricing 59, payment 29, taquilla-pos 86, app-config 94, admin 69, common 130; prueba contra Postgres real (base desechable `boletera_claim_test`, dos conexiones) 56/56; cada arreglo, rojo sin él (mutación). Migraciones: base desechable con las 37 viejas + las 2 nuevas y el cliente de Prisma generado del esquema de producción (`4052255e`) leyendo y escribiendo Event/Artist/SeatHold y el UPDATE crudo del barrido del worker: OK (acceso a datos, no la app completa). Revisor frío: 3 ciclos completos y una verificación fresca acotada (0 críticos).
 - **Qué NO funcionó y por qué:** (1) mi 409 `ORDER_FAILED` sobre la llave repetida atoraba la compra web (no lo conoce): ahora solo taquilla. (2) Parches con texto fijo fallaron tras `prettier`, que reindenta dentro de `withDbRetry`: anclas sin sangría. (3) `git pull --rebase` no corre con cambios ajenos sin commit: `git push origin HEAD:main`. (4) Pruebas de carrera con esperas fijas fallaban bajo carga: espera por `pg_stat_activity`. (5) `prisma generate` fuera del proyecto intenta instalar paquetes: el esquema viejo se generó dentro de `packages/database` (carpeta temporal ya borrada).
-- **Pendiente:** hallazgos de la verificación fresca por cerrar antes de publicar (cobro legítimo marcado «duplicado», asiento ajeno por conteo en zona numerada, duplicado real sin rastro, P2024/P2028 sin reintento) y `order.capture_uncertain` en la conciliación; después de publicar: orden fija en anulación/aborto/reembolso, apartados nuevos huérfanos al repetir la llave, rastro doble tras devolver, y el corte con «ventas por revisar» (auditoría `pos.offline_sale_rejected` + línea en el Corte, hoy una venta sin señal rechazada antes de existir orden no deja registro y el corte da sobrante sin explicar); cuota de canal y código de preventa que nunca se devuelven al vencer/cancelar una orden sin pago; devolución de venta mixta (efectivo + terminal) desde el panel. No probado: pasarelas reales, CI real, app vieja contra API nueva, reproducción con asientos numerados del fallo original.
+- **Pendiente:** hallazgos de la verificación fresca de cobro y caja por cerrar (detalle fuera del repo). No probado: pasarelas reales, CI real, app vieja contra API nueva, reproducción con asientos numerados del fallo original.
 - **Paridad móvil:** Web: hecho (`67be3d81`, `d7c360da`, `25f1a728`, `3abf3f18`); API: hecho; Android: hecho (`9a5feb53`, `3fcb7a5b`, `1f49e170`) salvo la taquilla (los tres 409 y `failures`: en curso con el agente de taquilla web/Android); iOS: hecho (`9d80a841`, `088697b6`; compilación en Actions) salvo la taquilla (agente del iPhone).
 - **Listón:** 5 avisos GRAVE de «error tragado», justificados: en `orders.service.ts` y `payment.service.ts` (3) son auditorías de mejor esfuerzo DESPUÉS de un fallo ya registrado y relanzado (si la auditoría también falla no debe tapar el error original); los 2 de `taquilla-pos.expected-total.spec.ts` son pruebas que esperan el rechazo y luego comprueban.
 - **Referencias: ninguna aplica** (reglas de dinero propias; lectura del código).
@@ -519,7 +505,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **Contrato (aditivo):** `paymentParts: [{ method: 'CASH' | 'CARD' | 'COMP', amount }]`, derivado de `posOps.paymentParts` (`common/payment-parts.ts`, solo lectura). Venta pagada normal = una parte con el total; mixta = dos (efectivo y tarjeta); cortesía o total 0 = `[]`. Acordado con el agente del iPhone (ya lo leía, `6045252a`).
 - **API (commit `793e9c4e`):** `GET taquilla/session/summary` suma `paymentParts` a cada venta de `recentSales` (`paymentMethod` no cambia); `POST taquilla/scan` (buscar orden) devuelve `MIXED` + `paymentParts` en la rama de orden y de boleto; `POST taquilla/void` devuelve `paymentParts` (el reembolso sigue por el total); `GET admin/orders/:id` suma `paymentParts`; `event-analytics.service` (`byPaymentMethod`, filas `pago` del CSV de analítica y reportes de las apps de administración) reparte el ingreso de la mixta entre efectivo y tarjeta y cuenta la orden en cada método usado; el correo de confirmación de una venta mixta dice «Efectivo y tarjeta».
 - **Rutas revisadas sin hueco (con prueba nueva que las fija):** resumen del turno (`cashSales`, `cardSales`, `byMethod`), cierre con corte Z (`POST taquilla/session/end`) e historial de turnos (`GET taquilla/z-reports`) ya repartían por partes; recibo (`GET taquilla/receipt/:orderId`) y respuesta de `POST taquilla/checkout` ya traían `MIXED` + partes. Entregar (`willcall/lookup`) y la lista de órdenes del panel no exponen método; el cambio (`taquilla/exchange`) vende en un solo método y anula la anterior. El CSV de ventas de Reportes, el del promotor y el estado de cuenta del evento no tienen columna de método (no se agregó).
-- **Revisadas y no tocadas (anotado):** `Payment.method` y `Order.paymentMethod` de la mixta siguen en CASH por el total (los guarda `orders.service`, de otra sesión); el desglose por pasarela de la liquidación (`reporting.service`) y `paymentMethodBreakdown` de `metrics.service` cuentan por `Payment`, sin consumidores en pantalla; el destino de un reembolso del panel sobre una mixta usa el método de la orden (zona de dinero de la sesión de órdenes/pago).
+- **Revisadas y no tocadas (anotado):** pendientes de registro y reembolso de la venta mixta (detalle fuera del repo).
 - **Taquilla web (`apps/taquilla`):** módulo nuevo `@boletera/shared/payment-label` (`salePaymentLabel`, `mixedPaymentLabel`, con prueba de node); Buscar orden (resultado y lista de ventas recientes, también el aviso de anular), y las últimas ventas de Funciones dicen «Mixto · $50 efectivo + $450 tarjeta» (renglón propio para que no se corte). Detalle de orden del panel: «Método» con el mismo rótulo.
 - **Android (`b54c35c5`):** `mixtoDeVenta` — con partes del servidor manda el servidor (aunque esta caja tenga marca local distinta); la marca local solo vale cuando el servidor no manda partes (sin señal o API anterior). La hoja de la venta usa la misma regla para decidir si hay cobro en efectivo. Pruebas: `TaquillaMixtoServidorTest`.
 - **Verificación:** `tsc --noEmit` en api, taquilla y admin sin errores; jest completo del API en verde (180 suites, 1652 pruebas, 45 omitidas); prueba de `packages/shared` en verde; prettier y eslint del API limpios; `lint-movil` sin hallazgos. Android solo por CI: android-build.yml 50842950537 en 3269f845 (incluye b54c35c5) verde: compila y corre las pruebas, TaquillaMixtoServidorTest incluida. Las capturas no pueden mostrar el cambio (los datos de las capturas no traen ventas recientes); la regla va cubierta por pruebas unitarias.
@@ -642,7 +628,7 @@ empezar y la actualiza antes de terminar cada turno, junto con `.ai/RELEVO.md` (
 - **API nueva y aditiva** (nada existente cambió): `GET /admin/customers*` (bloque 1) y `GET /admin/resale/listings` (solo de la organización; ADMIN, SUPER_ADMIN y FINANCE; nunca devuelve el código del boleto). Probado en mi API local: para la organización demo da 5 anuncios (1 activo, 1 vendido, 3 cancelados) y cuadra con la base; un estado inválido responde 400 en español.
 - **Nada real:** no se mandó correo, ni campaña, ni pago a vendedor, ni reembolso; los botones que los ejecutan solo se programaron (confirmación antes de reintentar avisos, de pagar y de cambiar contraseñas).
 - **Textos acordados:** «En riesgo» pasó a «Podrían no volver» y «Email» a «Correo».
-- **Contenido del sitio:** ahora revisa antes de guardar que cada enlace sea https o una ruta del sitio y que las tarjetas no queden a medias (la API las descartaba en silencio; el filtro `javascript:` no existe en la API y queda anotado para su dueño). El bloque «Marca» de `settings/branding` conserva código muerto de contenido (no es mío).
+- **Contenido del sitio:** ahora revisa antes de guardar que cada enlace sea https o una ruta del sitio y que las tarjetas no queden a medias (la API las descartaba en silencio; queda un endurecimiento en la API para su dueño, detalle fuera del repo). El bloque «Marca» de `settings/branding` conserva código muerto de contenido (no es mío).
 - **Retirado por quedar sin uso:** componentes viejos de Automatizaciones, de Contenido, `campaigns/CampaignDialogs.tsx`, `staff/EquipoPage.tsx` y estilos propios de Reventa, Membresías y Abonos. `components/salas/*` se queda: /lo-tuyo y el portal del promotor lo usan.
 - **Verificación hecha:** `tsc` 0 errores en `apps/admin` y `apps/api`; 131 pruebas del panel (node) y 20 de la API (jest, clientes y reventa) en verde; prettier limpio; las 18 rutas del panel responden 200 en el servidor local sin errores de compilación.
 - **No verificado todavía (y por qué):** capturas claro y oscuro a 1536 y 390, y el capataz con la matriz completa. La laptop tiene un solo navegador y lo usa el capataz de la tienda web; esperé su aviso de fin para no pisarlo. Por eso **ninguna de estas pantallas tiene calificación y nada se despliega**.
@@ -1264,9 +1250,9 @@ sesión y se dice «Entra con tu correo: te mandamos un código». Sin señal = 
 Adam (19:41): «métele mucho a las apps… en diseño y en funciones son un menos 10 de 10… todo encimado, todo feo, sin mapas 3D… intenté entrar con
 google y falló bien raro»; (19:44) «iPhone pero no debe funcionar en ninguno»; (18:27) «busca llegar a 10 en las 3 y en todas sus funcionalidades».
 - **Google y Apple, aplicado en producción (20:06 México).** Producción respondía 503 `SOCIAL_LOGIN_NOT_CONFIGURED`. Adam: «Si pon los identificadores
-  de google u Apple». Se agregaron `GOOGLE_CLIENT_IDS` y `APPLE_AUDIENCES` a `/opt/blackticket/.env` y se recreó solo `bt-api` (misma imagen `4052255e`,
+  de google u Apple». Se agregaron `GOOGLE_CLIENT_IDS` y `APPLE_AUDIENCES` al `.env` del servidor y se recreó solo `bt-api` (misma imagen `4052255e`,
   sana, 0 reinicios). Ahora ambas rutas contestan 401 a un token inválido, es decir, ya validan; falta probar con una cuenta real en un teléfono.
-  Copia: `/opt/blackticket/.env.antes-social-20261221-020632`; para volver, restaurarla y `docker compose up -d --no-deps api`. Las dos variables
+  Copia: `.env.antes-social-20261221-020632` (en el servidor); para volver, restaurarla y `docker compose up -d --no-deps api`. Las dos variables
   quedaron también en el `.env` de `C:\dev\secrets\boletera\servidor`. Pendiente: la pantalla de consentimiento de Google sigue en «Prueba».
 - **«Sin mapas 3D»:** TestFlight y Play llevan `382cad3e`; el 3D del comprador entró después. Hace falta otra versión, con su OK.
 - **En curso (apps):** acceso; comprador, taquilla, puerta y administración en iOS y en Android; capturas reales por GitHub Actions (`ios-capturas`, nuevo
@@ -1296,11 +1282,11 @@ Retomo desde la otra cuenta (se detuvo a las 06:37 por límite semanal). Adam: �
 abiertos del proyecto anterior.
 - **Publicado (Adam eligió «Sí, publícalos»):** el lote `4052255e` (3e837193, ca77faee, a7946254, 5fa3e6e8, acf116ae, 4052255e), **solo la API**.
   Web, admin, taquilla, worker y portero siguen en `66a52857`: los cambios de diseño de ese rango no estaban aprobados.
-  - Cómo: `dist` compilado del commit en clon limpio, puesto como capa sobre `blackticket:66a52857` (`/root/publicar-api.sh`). El servidor tiene
+  - Cómo: `dist` compilado del commit en clon limpio, puesto como capa sobre `blackticket:66a52857` (guion en el servidor). El servidor tiene
     5.5 GB libres (93 %) y la imagen completa pide 6; la capa pesa 1 MB. `docker-compose.override.yml` fija `api` en `4052255e`; `desplegar.sh`
     lo borra solo en la próxima publicación completa.
   - Antes: 122 suites, 1,083 pruebas, tipos 12/12. El `dist` difería de producción exactamente en los 17 archivos del lote. Sin migraciones.
-  - Respaldo: `respaldos/blackticket-20261220-antes-lote-4052255e.dump` (19 MB, 89 tablas con datos) y `env-…` igual.
+  - Respaldo: `blackticket-20261220-antes-lote-4052255e.dump` (19 MB, 89 tablas con datos) y `env-…` igual.
   - Vuelta atrás: borrar `docker-compose.override.yml` y `docker compose up -d --no-deps api`.
   - Comprobado: `api/v1/health` 200; `discovery/events` sin cabecera pasó de 404 «Tenant not found» a entregar eventos; rutas con sesión 401; sin errores
     en API ni worker; 0 reinicios; correos apagados. Sin probar con sesión real en producción: taquilla, reembolsos, cupones y baja de cuenta.
@@ -1371,8 +1357,7 @@ Commit 4052255e. El hilo de la app encontró que pausar o terminar una campaña 
 - Rutas nuevas: `PATCH campaigns/:id` (nombre, fechas, cupo, límite por persona, descuento; valida y sincroniza
   Promotion; el cupo no baja de lo usado; un porcentaje no pasa de 100) y `DELETE campaigns/:id` (solo sin usos; si ya
   se usó responde 409 «termínala»).
-- Notado, no tocado: dos compras simultáneas con el mismo PS… pueden pasar las dos, porque `usedCodes` vive en el
-  metadata del evento y se escribe sin candado.
+- Notado, no tocado: un pendiente sobre los códigos de preventa (detalle fuera del repo).
 - Pruebas: 122 suites, 1,083 pruebas en verde.
 
 ## 20-12-2026, 06:12 (México) · claude-code · Android Admin M-ADMIN-2b: reembolsos con `Idempotency-Key` (el API ya la reconoce) y Finanzas con «Ver la orden»
@@ -1572,7 +1557,7 @@ Commit 3e837193:
 - TAQUILLA_ADMIN entra a taquilla: clase, GATE_ROLES, corte, eventos y ajustes. Tiene el mismo rango que el supervisor.
 - Baja de cuenta sin contraseña con el código del correo: `DELETE auth/me` o el nuevo `POST auth/me/delete` con `{ code }`
   (Apple 5.1.1(v)). Si llega sin datos, responde 400 `REAUTH_REQUIRED` con `methods: ['code']`.
-- Respaldo: `respaldos/blackticket-20261220-antes-urgentes-app.dump` (19 MB).
+- Respaldo: `blackticket-20261220-antes-urgentes-app.dump` (19 MB).
 - **Sin publicar.** Auto mode bloqueó `desplegar.sh` porque el OK de Adam era del lote anterior. Su sí ya está pedido en
   el hilo.
 - Pruebas: 119 suites, 1,062 pruebas en verde.
@@ -1646,7 +1631,7 @@ Adam (20-12): «falta poder ver y CREAR los mapas del recinto desde la app, "cre
 ## 20-12-2026, 03:55 (México) · claude-code · publicadas las funciones nuevas del servidor (olas 2 a 4, taquilla y admin)
 
 Adam, en respuesta al resumen del coordinador que pedía su OK para publicar: «tienes mi ok».
-- Respaldo antes: `respaldos/blackticket-20261220-antes-olas-2a4.dump` (19 MB, encabezado PGDMP) y
+- Respaldo antes: `blackticket-20261220-antes-olas-2a4.dump` (19 MB, encabezado PGDMP) y
   `env-20261220-antes-olas-2a4`. Nota: `pg_dump` dentro del contenedor necesita `PGPASSWORD="$POSTGRES_PASSWORD"` y
   `-h 127.0.0.1`; sin eso se queda pidiendo la contraseña.
 - `check-types` del repo: 12 de 12 en verde. Pruebas de la API: 118 suites, 1,058 pruebas en verde.
@@ -1906,7 +1891,7 @@ Encargo del coordinador (hilo A-TAQUILLA, FALTANTES §2 T1–T9). Solo `ui/taqui
 Adam: «si» a quitar el candado solo de la API. Las apps chocaban con el portero, que se veía como «contraseña
 incorrecta» o «sesión vencida».
 - `infra/servidor/traefik-blackticket.yml`: el router `bt-api` (api.blackticketapp.com) quedó sin `bt-portero-auth`,
-  con `bt-noindex`. Instalado con `install-route.sh`; respaldo `respaldos/traefik-blackticket-20261220-antes-api-abierta.yml`.
+  con `bt-noindex`. Instalado con `install-route.sh`; respaldo `traefik-blackticket-20261220-antes-api-abierta.yml`.
 - Verificado: `api…/api/v1/health` 200; `auth/login` con datos malos 401 del API («Invalid credentials»); `auth/me`
   401 sin sesión; `/api/docs` 404. Siguen con candado (401): boletos, admin, taquilla y su `/api/v1` del mismo origen.
 - No se publicó código ni migraciones: las olas 2, 3 y 4 de la API siguen sin publicar.
@@ -2101,7 +2086,7 @@ Adam: «continua llevandola a 10 por favor». Revisores r8 (subagentes de solo l
 
 Adam: «si» a publicar las 7 funciones, y luego: «continua reinicie mi pc… continua llevandola a 10».
 
-- Respaldo antes: `respaldos/blackticket-20261220-antes-funciones-app.dump` y `env-20261220-antes-funciones-app`.
+- Respaldo antes: `blackticket-20261220-antes-funciones-app.dump` y `env-20261220-antes-funciones-app`.
 - El primer intento falló porque Docker Desktop de la laptop estaba apagado tras el reinicio. Lo relancé y se repitió.
 - `desplegar.sh` con main `fa0ba1c7`: se aplicó la migración `20261220060000_push_devices`.
 - Verificado en el servidor: health ok; `app/config` 200; `auth/refresh` con un token malo 401; `me/favorites`,
@@ -2189,7 +2174,7 @@ Solo `apps/mobile-native/android` (iOS lo trabaja otro agente en paralelo; API, 
 
 Adam: «Si» (a «¿Lo publico en el servidor?»).
 
-- Respaldo antes: `respaldos/blackticket-20261220-antes-login-codigo.dump` (19 MB) y `env-20261220-antes-login-codigo`.
+- Respaldo antes: `blackticket-20261220-antes-login-codigo.dump` (19 MB) y `env-20261220-antes-login-codigo`.
 - `desplegar.sh` con main `ab33c705`: sin migraciones pendientes; CentumPay se conserva del servidor.
 - Verificado dentro del servidor: health ok (base, Redis), `auth/code/request` 201 con la respuesta neutra,
   `auth/code/verify` 400 sin código, correo inválido 400; tienda 200 («Cartelera oficial | Black Ticket»), panel `/login`
@@ -2311,7 +2296,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
 
 ## 19-12-2026, 19:30 (México) · claude-code · código de acceso en producción (`29d198c0`)
 
-- **Adam:** «Si» a publicar. Respaldo `respaldos/blackticket-20261219-antes-codigo.dump`; se borró la imagen `dc617046` para
+- **Adam:** «Si» a publicar. Respaldo `blackticket-20261219-antes-codigo.dump`; se borró la imagen `dc617046` para
   hacer espacio; queda `22ef1d1e` para volver atrás. Sin migraciones. Servidor con 4.5 GB libres.
 - **Probado en producción** con la cortesía de Adam (token nuevo emitido para la prueba; el enlace de su último correo vale
   24 h): orden 200 sin códigos (`deviceVerified:false`), QR y PDF 403 `DEVICE_VERIFICATION_REQUIRED`, pase falso 403,
@@ -2370,8 +2355,8 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
 
 ## 19-12-2026, 18:40 (México) · claude-code · Brevo y main 22ef1d1e en producción
 
-- **Adam:** «si» a publicar los correos de Brevo con el boleto nuevo. Respaldo `respaldos/blackticket-20261219-antes-brevo.dump`
-  y `env-20261219-antes-brevo` en `/opt/blackticket`. En `C:\dev\secrets\boletera\servidor\.env`: `BREVO_API_KEY` (la de la
+- **Adam:** «si» a publicar los correos de Brevo con el boleto nuevo. Respaldo `blackticket-20261219-antes-brevo.dump`
+  y `env-20261219-antes-brevo` en el servidor. En `C:\dev\secrets\boletera\servidor\.env`: `BREVO_API_KEY` (la de la
   cuenta Nexara, la misma de Ágora) y `MAIL_FROM="Black Ticket <noreply@blackticketapp.com>"`; copia previa `.env.antes-brevo-20261219`.
 - **Desplegado `blackticket:22ef1d1e`** (main; lo de después solo toca Android) con los mismos pasos de `desplegar.sh` a mano:
   el script pide 6 GB libres y había 4.3 (la capa nueva pesa 1.7 GB). Sin migraciones. `dc617046` queda para volver atrás.
@@ -2469,7 +2454,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
 
 - **Adam:** «Ya tengo brevo en el servidor búscalo y conéctate porfa».
 - **Cuenta:** la única cuenta de Brevo es la de «Nexara» (plan de suscripción, ~9,600 créditos). La llave API vive en el
-  servidor (`/var/www/udlagora-app/deploy/.env`, la de Ágora; no hay llave SMTP en ningún lado). La API de Brevo solo
+  servidor (en el `.env` de Ágora; no hay llave SMTP en ningún lado). La API de Brevo solo
   acepta IPv4 del servidor: la IPv6 da 401 «unrecognised IP» (los contenedores salen por IPv4, sin problema).
 - **Dominio:** `blackticketapp.com` dado de alta y **autenticado** en Brevo; en Cloudflare se agregaron `brevo1/brevo2._domainkey`
   (CNAME, sin proxy), `brevo-code` y SPF `v=spf1 include:spf.brevo.com ~all` (TXT en la raíz) y DMARC `p=none` con rua de
@@ -2479,7 +2464,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
   de notification/admin en verde.
 - **Prueba real:** solo a `contacto@` de Adam: entregado y abierto con PDF adjunto. (Un primer intento con un PDF falso lo
   bloqueó Gmail por «contenido», era el adjunto de prueba mal formado.)
-- **Para publicar (espera sí de Adam):** en `/opt/blackticket/.env` agregar `BREVO_API_KEY` (copiar la de Ágora) y
+- **Para publicar (espera sí de Adam):** en el `.env` del servidor agregar `BREVO_API_KEY` (copiar la de Ágora) y
   `MAIL_FROM="Black Ticket <noreply@blackticketapp.com>"`, desplegar main con `infra/servidor/desplegar.sh` y ver en el log
   «Correo por la API de Brevo». Ojo: disco del servidor al 97 %, liberar antes (ver entrada de 14:25).
 
@@ -2494,7 +2479,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
 - **Adam:** «Publica» (19-12, 13:56), en respuesta a si se subían las entregas de seguridad.
 - **Desplegado:** imagen `blackticket:dc617046` (main completo: incluye también lo de tienda, panel y taquilla de los otros
   hilos desde `cea3285`) con `infra/servidor/desplegar.sh`; sin migraciones pendientes. Respaldos:
-  `respaldos/blackticket-20261219-antes-seguridad.dump` (19 MB, 86 tablas) y `env-20261219-antes-seguridad`. Para volver
+  `blackticket-20261219-antes-seguridad.dump` (19 MB, 86 tablas) y `env-20261219-antes-seguridad`. Para volver
   atrás: `BT_TAG=cea3285` en `.env` y `docker compose up -d` (la imagen sigue en el servidor).
 - **Verificado dentro del servidor:** API sana (base, Redis), web/panel/taquilla 200; «olvidé mi contraseña» ya no da
   enlace; `POST /taquilla/checkout` sin sesión 401; reventa pública sin códigos. SPEI/OXXO quedan apagados hasta Banorte real.
@@ -2662,9 +2647,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
   visibility.restrictedView,shape.points,levels(id,name,zIndex),stage`. Primer paso recomendado: calcular distancia al
   escenario, nivel y centrado desde esos campos y mostrarlo en la ficha del asiento; después, WKWebView con el visor de
   `packages/venue-3d` (`SeatViewCamera.tsx`) o fotos por zona (campo nuevo en el API). Comprobar que `coord3d` viene lleno en recintos reales.
-- **Para otros dueños:** API (`taquilla-pos.service.ts:329-332`, `pricing-rates.ts:235`): `chargesFor` cotiza sin los cargos
-  de la orden; en mixto, si el total de la orden difiere de la cotización, el cobro se rechaza con 400 después de que la
-  terminal ya cobró. Android: igualar `Formato.precio` con centavos y la hora «a. m./p. m.», Entrada teal, copy de baja de
+- **Para otros dueños:** API: un detalle de cotización de cargos en caja (fuera del repo). Android: igualar `Formato.precio` con centavos y la hora «a. m./p. m.», Entrada teal, copy de baja de
   cuenta, rótulos del promotor, placa de letra de fila, título compacto, colores del
   campo seguro y el acercamiento mínimo de «Elegir asientos» (revisar que en tabletas grandes no pase lo mismo).
 - **Paridad:** Web no aplica · API pendiente (los dos puntos de arriba) · Android pendiente (lista de arriba) · iOS hecho/parcial (ver abiertos).
@@ -2696,17 +2679,13 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
   reventa y puerta. Nada se probó contra producción (solo lectura por SSH para confirmar el entorno).
 - **`905f9dd` (pedido del hilo de la app):** pago mixto ya no rechaza una tarjeta cobrada (ajusta el efectivo, `cashDue`;
   solo anula si la tarjeta cobró de más); buscador de la puerta con `enteredAt`, `enteredGate`, `lastScan` y correo
-  enmascarado; folios `ORD-XXXX-XXXX-XXXX`. Pendiente: los cargos por orden (`ORDER_FEE`, `DELIVERY_FEE`) no se cobran
-  ni en la cotización ni en la orden (solo el simulador los suma), y el total del tablero de Concierto Demo ($18,620)
+  enmascarado; folios `ORD-XXXX-XXXX-XXXX`. Pendiente: un pendiente de cargos por orden (detalle fuera del repo), y el total del tablero de Concierto Demo ($18,620)
   contra «Ventas por día» ($11,700): falta revisar.
 - **Ronda 4 (sin desplegar):** la sesión opcional (QR, cartera, PDF, CLABE) ya no acepta tickets de SSE ni cuentas
   revocadas; crear abono coteja funciones y recinto de la organización; el PDF y la vista de la orden ya no dan el
   código de boletos transferidos al ex-dueño; un borrador ya no abre por su slug en la tienda.
 - **Ojo panel:** Dinero → Comisiones ahora responde 403 a un ADMIN que cambie la comisión (solo SUPER_ADMIN).
-- **No desplegado.** Espera el sí de Adam. Pendiente de otra ronda: DTOs con clase en las rutas con cuerpo inline,
-  `OptionalJwtAuthGuard` sin `purpose`/revocación, órdenes del ex-dueño mostrando boletos transferidos, carreras de
-  reingreso y de reventa (`cancelListing`), abonos `create` sin cotejar eventos, tope de `getLiveStats`, `.bak` en src,
-  `GUEST_SESSION_STRICT` y reto de 16 bits, borradores visibles en discovery/inventario, CLABE sin aviso al cambiarla.
+- **No desplegado.** Espera el sí de Adam. Pendiente de otra ronda: endurecimientos de seguridad y limpieza (detalle fuera del repo).
 
 ## 19-12-2026, 01:50 (México) · claude-code · hiperpulida de diseño del panel y la tienda (piel «Pro»)
 
@@ -2780,7 +2759,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
   25 suites, 195 pruebas en verde. Android no lo compilé (una línea).
 - **Gravedad en producción (solo lectura):** 0 órdenes de taquilla en producción; ninguna afectada.
 - **Desplegado (00:25 UTC del 19-12):** con el sí de Adam («Sí, publícalo»), respaldo
-  `respaldos/blackticket-20261219-antes-taquilla.dump` y `env-20261219-antes-taquilla`; imagen `blackticket:cea3285`.
+  `blackticket-20261219-antes-taquilla.dump` y `env-20261219-antes-taquilla`; imagen `blackticket:cea3285`.
   El primer intento se detuvo solo (4.0 GB libres, el script pide 6): borré la imagen `ea994d4` y la caché de build
   (rehacibles); la anterior `10ff4ee` queda para volver atrás. Quedan 4.5 GB libres en el servidor: hay que limpiar
   antes del siguiente despliegue. CENTUMPAY_LIVE=1 intacto; API, tienda, panel y taquilla 200. Cotización en
@@ -2791,7 +2770,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
 - **Qué decidió Adam:** en la tarjeta «¿Aplico en producción la corrección de cupos a 231 eventos del historial?»
   eligió «Sí, y abiertos solo vendido». Luego: «Cuida estas cosas, por ejemplo, esto se traspapela horrible» (captura
   del selector de Recinto en Crear evento).
-- **Cupos en producción (22:11 UTC):** respaldo `/opt/blackticket/respaldos/blackticket-20261218-antes-cupos.dump`
+- **Cupos en producción (22:11 UTC):** respaldo `blackticket-20261218-antes-cupos.dump`
   (18.9 MB) y `homologar-historial.ts --aplicar`. 231 eventos cambian de cupo, 523 tocados (marcas y zonas), 65 «Solo
   suites», 45 de cupo abierto (solo se muestra lo vendido). Cupo 1,967,708 → 1,561,857; vendidos 300,274 iguales;
   agotados (≥95 %) 40. Segunda pasada: 0 cambios. Deshacer: restaurar ese dump o `metadata.historial.antes`.
@@ -2805,7 +2784,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
   en el teléfono, correos que se parten, pesos de letra): eran de antes. Informe
   `C:\dev\datos\capataz\black-ticket-admin\2026-12-18_1634\INFORME.md`.
 - **Desplegado (23:55 UTC):** con el sí de Adam («Sí, publícalo», aceptando Tablero y Clientes en 8.1), respaldo
-  `respaldos/blackticket-20261218-antes-selector.dump` (19 MB) y `env-20261218-antes-selector`; imagen
+  `blackticket-20261218-antes-selector.dump` (19 MB) y `env-20261218-antes-selector`; imagen
   `blackticket:10ff4ee` (el primer envío se cortó a la mitad sin tocar producción; el segundo entró). CENTUMPAY_LIVE=1
   intacto, bt-* arriba, API sana, tienda y admin 200. La imagen anterior `ea994d4` queda para volver atrás; quedan
   6.5 GB libres. Revisado con el admin de producción a 1440 y 390: 83 recintos sin desbordes, lista flotante, «teatro» →
@@ -2817,7 +2796,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
 - **Qué pidió Adam:** «Ya» (subir el arreglo de fotos) y «Pero enseña una venta muy baja en relación a los lugares en
   muchos cuando fue por ejemplo sold out».
 - **Desplegado:** imagen `blackticket:ea994d4` (solo Black Ticket), respaldo previo
-  `respaldos/blackticket-20261218-antes-fotos.dump` y `env-20261218-antes-fotos`, sin migraciones nuevas,
+  `blackticket-20261218-antes-fotos.dump` y `env-20261218-antes-fotos`, sin migraciones nuevas,
   CENTUMPAY_LIVE=1 intacto, bt-* arriba y API sana. La imagen vieja 43c3b32 ya no estaba; quedan 9.2 GB libres.
   Verificado: 642 de 642 portadas responden 200 dos veces seguidas en ráfaga (antes 123 daban 429); tienda en 1440 y
   390 sin imágenes rotas. El panel no lo abrí con sesión (no tecleo contraseñas): pide las mismas direcciones.
@@ -2890,14 +2869,14 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
 
 - **Adam:** eligió «Sí, súbelos» a «¿Subo a producción los cambios nuevos de Black Ticket?» (18-12, 12:51).
 - **Desplegado:** imagen `blackticket:f206569` (main) con `infra/servidor/desplegar.sh`; sin migraciones nuevas. Conservados
-  `CENTUMPAY_LIVE=1` y el pago incrustado. Respaldos: `/opt/blackticket/respaldos/blackticket-20261218-antes-reintento.dump`
+  `CENTUMPAY_LIVE=1` y el pago incrustado. Respaldos: `blackticket-20261218-antes-reintento.dump`
   (19 MB, 86 tablas) y `env-20261218-antes-reintento`. La imagen anterior `43c3b32` sigue en el servidor para volver atrás.
 - **Verificado en producción (por túnel, sin portero):** API 200, tienda 200, ficha 200, login del panel 200; la ruta nueva
   `POST /orders/:id/retry-payment` responde 401 sin sesión; orden de $1 (`ORD-U-GECWXAYCHJ`, sin pagar, se cancela sola) llega al
   formulario de CentumPay incrustado a 1440 y 390 px sin desbordes; la columna de compra queda fija a 16 px al bajar (1366).
 - **Disco del servidor:** 5.2 GB libres tras el despliegue (el script pide 6): antes del siguiente, borrar la imagen `43c3b32`
   o limpiar caché de Docker.
-- **Panel:** en producción solo existe un usuario de panel, `admin@blackticketapp.com` (SUPER_ADMIN). Portero y panel:
+- **Panel:** en producción solo existe un usuario de panel (cuenta en infra privada). Portero y panel:
   `C:\dev\secrets\boletera\servidor\accesos.txt` (su encabezado aún dice «entorno de prueba»).
 
 ## 18-12-2026, 17:50 (México) · claude-code · pago incrustado en producción y pendientes de código
@@ -2907,7 +2886,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
 - **Desplegado (con su sí):** imagen `blackticket:43c3b32` con el pago de CentumPay dentro de la tienda
   (`ARG PAGO_INCRUSTADO=1` en el Dockerfile) y `PAYMENT_CREDENTIALS_KEY` nueva (servidor y `C:\dev\secrets\boletera\servidor\.env`,
   respaldo `.env.antes-llave-20261218`; había 0 cuentas guardadas). `CENTUMPAY_LIVE=1` se conservó. Respaldo previo:
-  `/opt/blackticket/respaldos/blackticket-20261218-antes-pago-incrustado.dump`. Incluye además 96d5f34 (no mover día ni
+  `blackticket-20261218-antes-pago-incrustado.dump`. Incluye además 96d5f34 (no mover día ni
   recinto con boletos vendidos).
 - **Verificado sin pagar:** orden de $1 en la función de prueba de Daniel Boaventura → la página de pago muestra el formulario
   de CentumPay dentro de Black Ticket a 1440 y 390 px, sin desbordes (capturas `C:\dev\datos\proyectos-claude\black-ticket\
@@ -2932,7 +2911,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
   Informe: `C:\dev\datos\capataz\black-ticket-fechas-comprador\2026-12-18_1146\INFORME.md`.
 - **Paridad:** Web hecho · API hecho · Android cartelera hecho (ficha ya tenía «Elige tu fecha») · iOS cartelera hecho sin compilar;
   «Elige tu fecha» de iOS pendiente: `EventoDetalleView.swift` lo estaba editando otra sesión.
-- **Notado, no tocado:** el antifraude cuenta solo órdenes FAILED y el reintento no vuelve a correr `analyzeFraud`.
+- **Notado, no tocado:** un detalle del antifraude en el reintento (fuera del repo).
 
 ## 18-12-2026 (hora de México) · claude-code · base de Palco4 completa, catálogo de recintos y pago incrustado
 
@@ -2943,7 +2922,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
 - **Datos en producción (no van al repo):** 83 recintos, 88 planos, 529 eventos y 300,274 boletos del historial; catálogo con 34
   planos vigentes y 54 anteriores ligados a sus eventos; 74,139 compradores (`PastBuyer`, comparados por teléfono, nombre, fecha
   y número de campos); 64,485 correos únicos (`MailingContact`, 27,833 sin publicidad); 36 promotores (24 con recintos, 12 claves
-  con eventos); 21 artistas nuevos. Respaldos en `/opt/blackticket/respaldos/`: `20261218-antes-catalogo-recintos.sql.gz` y
+  con eventos); 21 artistas nuevos. Respaldos en el servidor: `20261218-antes-catalogo-recintos.sql.gz` y
   `20261218-antes-compradores.sql.gz`. La copia temporal de compradores en la laptop y el navegador se borró.
 - **Motor:** `packages/database/scripts/importar-compradores.ts` (idempotente, con `--simular`); fuente sin compradores en
   `C:\dev\datos\proyectos-claude\black-ticket\palco4-historial-2026-12-17\`.
@@ -3014,7 +2993,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
 - **Sin desplegar y sin cargar.** Falta el sí de Adam: la versión incluye 4029bbc (muchas fechas) y el servidor tiene
   `CENTUMPAY_LIVE=1`. Orden: desplegar → respaldo nuevo → importador con `--simular` → carga → comparar (83 recintos, 88 planos,
   529 eventos, 4,004 zonas, 300,274 vendidos). No cargar antes de desplegar: el panel anterior ofrece publicar eventos pasados.
-- Ya en el servidor: las 636 imágenes y un respaldo en `/opt/blackticket/respaldos/20261217-antes-historial-palco4.sql.gz`.
+- Ya en el servidor: las 636 imágenes y un respaldo en `20261217-antes-historial-palco4.sql.gz`.
 
 ## 17-12-2026, 22:50 (México) · claude-code · historial de Palco4 y planos guardados
 
@@ -3036,7 +3015,7 @@ Pedido de Adam: «Aplica todo de la forma más profesional que tú consideres» 
 - Ojo: los planos de Palco4 no marcan plazas de silla de ruedas; el editor lo exige antes de publicar.
 - Arte: el nombre y el subtítulo del póster automático ya no se salen (`event-poster.ts`).
 - Incidente del despliegue anterior: unos 3.5 minutos con dos Postgres a la vez; resuelto, respaldos en
-  `/opt/blackticket/respaldos/20261218-doble-postgres-*.sql`.
+  `20261218-doble-postgres-*.sql`.
 - Verificado: lint, tipos y 878 pruebas; carga completa en base local desechable dos veces (la segunda no agrega nada);
   pantallas a 1366 y 390 px. Capataz completo: pendiente antes de producción.
 - Paridad móvil: API hecha; elegir plano en Android e iOS no aplica (el editor de planos solo existe en la web); la ficha
@@ -3114,7 +3093,7 @@ events/ai/:id/poster` para rehacer. sharp 0.34.5 en el API; fuentes Inter/DejaVu
 ## 16-12-2026, 16:05 (México) · claude-code · entorno de prueba PUBLICADO en blackticketapp.com
 
 - Desplegado en el Hetzner la imagen `blackticket-prueba:9b1e99c` (main con el bloque de Palco4, fbd102b) con
-  `infra/prueba/desplegar.sh`: 8 contenedores `bt-prueba-*`, ruta `/opt/traefik/config/blackticket.yml`, certificados
+  `infra/prueba/desplegar.sh`: 8 contenedores `bt-prueba-*`, ruta de Traefik (ver infra privada), certificados
   de Let's Encrypt emitidos. Disco del servidor: 89 % → 93 % (5.3 GB libres).
 - Dos arreglos en el camino: el `docker compose run` de la migración se comía el resto del script remoto (stdin) →
   `-T </dev/null`; y el portero mandaba una Location relativa que Traefik resolvía contra `bt-prueba-portero:8080` →
@@ -3158,7 +3137,7 @@ events/ai/:id/poster` para rehacer. sharp 0.34.5 en el API; fuentes Inter/DejaVu
   entorno de prueba». Después: evento con la info pública de Daniel Boaventura y boletos de $1 «con la api de pasarela
   de pagos que ya tenemos… que diga entorno de prueba».
 - Hecho: kit en `infra/prueba/` (una imagen para todo, compose propio en el Hetzner, ruta de Traefik, portero con
-  usuario y contraseña, DNS y despliegue); ver su README. DNS creados por API (A sin proxy → 5.78.215.109: raíz,
+  usuario y contraseña, DNS y despliegue); ver su README. DNS creados por API (A sin proxy → dirección del servidor (ver infra privada): raíz,
   boletos, admin, taquilla, api). Secretos y usuarios del portero en `C:\dev\secrets\boletera\prueba\`. Ficha del
   evento con fuentes en `C:\dev\datos\proyectos-claude\black-ticket\prueba-boaventura\EVENTO.md`.
 - Verificado: portero en local (sin cookie 302/401, contraseña mala 401, cookie alterada 401, sin redirección abierta),
