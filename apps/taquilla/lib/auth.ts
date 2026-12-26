@@ -180,6 +180,9 @@ export async function loginRequest(email: string, password: string) {
     message?: string | string[];
   };
   if (!res.ok || !data.accessToken || !data.user) {
+    // El límite de intentos (429) no es una contraseña mala: decirlo así evita que el cajero la cambie o se bloquee.
+    if (res.status === 429)
+      throw new Error('Demasiados intentos. Espera un minuto y vuelve a entrar.');
     const raw = data.message;
     const msg = Array.isArray(raw)
       ? raw.join(', ')
