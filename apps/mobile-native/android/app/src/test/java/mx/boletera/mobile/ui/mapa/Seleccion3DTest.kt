@@ -2,6 +2,10 @@ package mx.boletera.mobile.ui.mapa
 
 import mx.boletera.mobile.data.MapaDePrueba
 import mx.boletera.mobile.data.OfferCard
+import mx.boletera.mobile.data.parseOfferCard
+import mx.boletera.mobile.ui.comprador.lineasDesglose
+import mx.boletera.mobile.ui.comprador.precio
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -123,7 +127,7 @@ class Seleccion3DTest {
         assertEquals(3, z.size)
         val platea = z.first { it.id == "of-platea-1" }
         assertEquals("platea-1", platea.zona)
-        assertEquals(1440.0, platea.precio, 0.001)
+        assertEquals(1800.0, platea.precio, 0.001)
         assertEquals(12, platea.disponibles)
         assertTrue(Regex("#[0-9A-F]{6}").matches(platea.color!!))
         val pista = z.first { it.id == "of-pista" }
@@ -132,6 +136,24 @@ class Seleccion3DTest {
         val palco = z.first { it.id == "of-palco-1" }
         assertEquals(0, palco.disponibles)
         assertNull(palco.color)
+    }
+
+    @Test
+    fun `la escena dice el mismo precio con cargos e IVA que el resumen de la compra`() {
+        val conDesglose = parseOfferCard(
+            JSONObject(
+                """{"id":"of-platea-1","name":"Platea 1","zone":"platea-1","basePrice":"950.00","allInPrice":1212.2,
+                    "priceBreakdown":{"base":950,"fees":95,"taxes":167.2,"total":1212.2}}""",
+            ),
+        )
+        val sinDesglose = parseOfferCard(
+            JSONObject("""{"id":"of-pista","name":"Pista","zone":"pista","basePrice":400,"allInPrice":498.8}"""),
+        )
+
+        val escena = zonasDeVisor3D(listOf(conDesglose, sinDesglose), null)
+
+        assertEquals(lineasDesglose(conDesglose, 1).last().second, precio(escena[0].precio))
+        assertEquals(lineasDesglose(sinDesglose, 1).last().second, precio(escena[1].precio))
     }
 
     @Test

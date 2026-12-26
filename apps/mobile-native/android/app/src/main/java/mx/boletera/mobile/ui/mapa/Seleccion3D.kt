@@ -62,6 +62,7 @@ fun zonaDePiso3D(zonas: MapaZonas, id: String): ZonaMapa? =
 /**
  * Las zonas a la venta que se le dan a la escena. El color es el del plano 2D (el tramo de precio de la zona), así el 3D y el
  * plano dicen lo mismo; sin color, el visor reparte su paleta por precio. Una zona agotada llega con 0 lugares.
+ * El precio es el final, con cargos e IVA: el mismo del plano, del resumen y del pago.
  */
 fun zonasDeVisor3D(ofertas: List<OfferCard>, zonas: MapaZonas?): List<ZonaPrecio3D> =
     ofertas.filter { it.id.isNotBlank() }.map { o ->
@@ -71,7 +72,7 @@ fun zonasDeVisor3D(ofertas: List<OfferCard>, zonas: MapaZonas?): List<ZonaPrecio
             id = o.id,
             zona = o.zone.orEmpty(),
             nombre = o.name.takeIf { it.isNotBlank() },
-            precio = o.basePrice,
+            precio = o.desglose?.total ?: o.allInPrice,
             disponibles = if (o.agotada) 0 else o.remainingQuantity,
             color = color,
         )
