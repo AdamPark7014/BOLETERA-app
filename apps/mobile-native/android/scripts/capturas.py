@@ -877,12 +877,22 @@ def exigir_en_pago(p: Pantalla, cuando: str, esperados: dict) -> None:
     p.notas.append(f"giro en Pago, {cuando}: siguen {', '.join(esperados)}")
 
 
+def salio_de_la_compra(p: Pantalla, como: str) -> None:
+    """Tras salir de una compra hecha se ve Mis boletos, y la pestaña «Inicio» abre la cartelera (antes regresaba a la compra)."""
+    if p.esperar(["Próximos primero"], t=30) is None:
+        raise RuntimeError(f"{como}: no llegó a Mis boletos")
+    if not pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30):
+        p.evidencia("salida-falla-inicio")
+        raise RuntimeError(f"{como}: la pestaña «Inicio» no abre Inicio")
+    p.notas.append(f"salir de la compra {como}: Mis boletos e Inicio abren bien")
+
+
 def giro_en_pago(p: Pantalla) -> None:
     """Girar el teléfono en Pago no borra la forma de pago, los meses ni los datos escritos (vertical y acostado son dos pantallas)."""
     # «Mis compras» deja abierto el detalle de la compra, sin barra de abajo y con el mismo título del evento: primero se sale.
     volver_al_inicio(p, "comprador")
     if not pestana(p, "Inicio", ["Buscar eventos", "Todas las ciudades"], t=30):
-        raise RuntimeError("no llegué a Inicio")
+        raise RuntimeError("después de comprar, la pestaña «Inicio» no abre Inicio")
     n = p.buscar_bajando("Concierto de Prueba", ymin=0.12)
     if n is None:
         raise RuntimeError("no encontré «Concierto de Prueba» en Inicio")
@@ -937,7 +947,16 @@ def giro_en_pago(p: Pantalla) -> None:
         p.captura("giro-5-vertical-datos", datos[0], t=10)
     finally:
         girar(p, False)
-    p.atras()
+    # Se termina esta compra (transferencia) para probar la otra salida: el botón «Ir a mis boletos».
+    if p.buscar_bajando("Generar referencia") is None or not p.tocar("Generar referencia", t=10):
+        raise RuntimeError("no pude generar la referencia")
+    if p.esperar(["Ir a mis boletos", "Ver mis boletos", "Referencia de pago"], t=60) is None:
+        raise RuntimeError("no se creó el pedido")
+    boton = p.buscar_bajando(re.compile(r"^(Ir a|Ver) mis boletos$"))
+    if boton is None:
+        raise RuntimeError("no vi el botón de Mis boletos")
+    p.tocar_nodo(boton)
+    salio_de_la_compra(p, "con el botón de Mis boletos")
 
 
 def compra(p: Pantalla) -> None:
@@ -1032,10 +1051,9 @@ def compra(p: Pantalla) -> None:
         p.bajar(0.5)
         p.captura("compra-terminada-abajo", ["Titular", "Agregar al calendario", "Ver mis boletos"], t=10)
         p.volcar()
-        if not (p.tocar_si_hay("Ver mis boletos") or p.tocar_si_hay("Ir a mis boletos")):
-            p.bajar(0.5)
-            p.tocar_si_hay("Ver mis boletos") or p.tocar_si_hay("Ir a mis boletos")
-        time.sleep(2)
+        # «Atrás» desde «¡Listo!» lleva a Mis boletos; el botón se prueba al final del paso «giro-en-pago».
+        p.atras()
+        salio_de_la_compra(p, "con «atrás» desde «¡Listo!»")
         pestana(p, "Boletos", ["Próximos"], t=30)
         p.tocar_si_hay("Próximos", exacto=True)
         time.sleep(2)
