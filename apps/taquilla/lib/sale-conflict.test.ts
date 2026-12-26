@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { reenvioConTotalNuevo, tenderOf, type IntentoCobro } from './sale-conflict.ts';
+import { conTerminalCobrada, intentoNuevo, siguienteIntento } from './sale-attempt.ts';
+import {
+  cobradoSinBoleto,
+  reenvioConTotalNuevo,
+  tenderOf,
+  type IntentoCobro,
+} from './sale-conflict.ts';
 
 const efectivo: IntentoCobro = {
   clientSaleId: 'venta-1',
@@ -89,4 +95,61 @@ test('tarjeta: no hay nada que rearmar, solo el total nuevo', () => {
   assert.equal(r.cash, null);
   assert.equal(r.paymentParts, undefined);
   assert.equal(r.sale.cardAmount, undefined);
+});
+
+test('un reenvío de una venta con ensayo sigue exigiendo el total, ahora el confirmado', () => {
+  const prev: IntentoCobro = {
+    clientSaleId: 'c1',
+    sale: { tender: 'CARD', expectedTotal: 540 },
+    cash: null,
+    totalEnsayado: 540,
+  };
+  const retry = { expectedTotal: 500, cashDue: null, cashReceived: null, cardAmount: 500 };
+  assert.equal(reenvioConTotalNuevo(prev, retry).totalEnsayado, 500);
+  assert.equal(
+    reenvioConTotalNuevo({ ...prev, totalEnsayado: undefined }, retry).totalEnsayado,
+    undefined
+  );
+});
+
+const AHORA = '2026-12-25T18:00:00.000Z';
+const totalCambiado = { kind: 'TOTAL_CHANGED', currency: 'MXN' };
+
+test('total cambiado con la terminal cobrada: cobrado sin boleto, con referencia y sin reintento', () => {
+  const cobrado = conTerminalCobrada(
+    intentoNuevo('firma', () => 'venta-3'),
+    150
+  );
+  assert.deepEqual(cobradoSinBoleto(cobrado, tarjeta, totalCambiado, AHORA), {
+    id: 'venta-3',
+    publicId: null,
+    amount: 150,
+    cash: 0,
+    card: 150,
+    currency: 'MXN',
+    origin: 'CHARGED_NO_TICKET',
+    reference: 'venta-3',
+    createdAt: AHORA,
+  });
+  // La venta se cierra ahí: no queda intento que volver a mandar.
+  assert.equal(
+    siguienteIntento(cobrado, 'POR_DEVOLVER', () => 'otra'),
+    null
+  );
+});
+
+test('mixto cobrado sin boleto: la tarjeta y el efectivo ya recibido', () => {
+  const cobrado = conTerminalCobrada(
+    intentoNuevo('firma', () => 'venta-2'),
+    200
+  );
+  const r = cobradoSinBoleto(cobrado, mixto, totalCambiado, AHORA);
+  assert.deepEqual([r?.amount, r?.cash, r?.card], [300, 100, 200]);
+});
+
+test('sin terminal cobrada, o con otro conflicto, sigue el camino de siempre', () => {
+  const nuevo = intentoNuevo('firma', () => 'venta-1');
+  assert.equal(cobradoSinBoleto(nuevo, efectivo, totalCambiado, AHORA), null);
+  const cobrado = conTerminalCobrada(nuevo, 150);
+  assert.equal(cobradoSinBoleto(cobrado, tarjeta, { kind: 'ORDER_FAILED' }, AHORA), null);
 });

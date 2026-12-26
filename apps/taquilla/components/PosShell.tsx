@@ -3,7 +3,7 @@
 import { dayKey, formatDayMonth, formatTime as uiTime } from '@boletera/ui';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BrandLogo, formatTicketAmount } from '@boletera/ui';
 import { getOrgName, getTerminalLabel, getTaquillaToken, getTaquillaUser } from '@/lib/auth';
 import { connectSerialPrinter } from '@/lib/thermal';
@@ -15,6 +15,7 @@ import {
   type SessionSummary,
 } from '@/lib/pos';
 import { useHotkeys, type Hotkey } from '@/lib/hotkeys';
+import { puedeAbrir, useModulos } from '@/lib/modulos';
 import { HotkeyBar } from './HotkeyBar';
 import { NetStatus, useOpsStatus } from './NetStatus';
 import styles from './PosShell.module.scss';
@@ -114,8 +115,9 @@ export function PosShell({
   door?: boolean;
   whoMain?: string;
   whoSub?: string;
-  /** `v5`: marco nuevo de la venta (maqueta 21-12). Sin ella, el marco de siempre de las pantallas en pausa. */
-  variant?: 'v5';
+  /** `v5`: marco nuevo de la venta (maqueta 21-12). Sin ella, el marco de siempre de las pantallas en pausa.
+   *  `sistema`: la pantalla trae su propio armazón (sistema único); aquí quedan atajos, paleta y turno. */
+  variant?: 'v5' | 'sistema';
   /** Solo v5: matiz del arte del evento (0–359). */
   eventHue?: number | null;
   /** Solo v5: atajos de la barra inferior. */
@@ -129,6 +131,9 @@ export function PosShell({
   const status = useOpsStatus();
   const [isDoorRole, setIsDoorRole] = useState(false);
   const [roleKey, setRoleKey] = useState('');
+  // Cada cuenta ve solo sus módulos: lo que no es suyo no sale en el menú, la paleta ni las teclas.
+  const modulos = useModulos(roleKey || null);
+  const abre = useCallback((href: string) => !modulos || puedeAbrir(href, modulos), [modulos]);
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Guardia por rol en el cliente: el personal de puerta solo usa /acceso.
@@ -239,13 +244,17 @@ export function PosShell({
           if (receipt) void printReceipt(receipt, { reimpresion: true });
         },
       },
-      { label: 'Entregar', keys: 'F4', run: () => router.push('/willcall') },
-      { label: 'Buscar boleto', keys: 'F3', run: () => router.push('/buscar') },
+      ...(abre('/willcall')
+        ? [
+            { label: 'Entregar', keys: 'F4', run: () => router.push('/willcall') },
+            { label: 'Buscar boleto', keys: 'F3', run: () => router.push('/buscar') },
+          ]
+        : []),
       { label: 'Corte de caja', keys: 'F12', run: () => router.push('/corte') },
       { label: 'Funciones', keys: 'F2', run: () => router.push('/venta') },
       { label: 'Conectar impresora', keys: '', run: () => void connectSerialPrinter() },
     ],
-    [router]
+    [router, abre]
   );
 
   const globalHotkeys = useMemo<Hotkey[]>(
@@ -275,27 +284,35 @@ export function PosShell({
         hidden: true,
         run: () => router.push('/venta'),
       },
-      {
-        keys: 'F3',
-        label: 'Buscar',
-        whileTyping: true,
-        hidden: true,
-        run: () => router.push('/buscar'),
-      },
-      {
-        keys: 'F4',
-        label: 'Entregar',
-        whileTyping: true,
-        hidden: true,
-        run: () => router.push('/willcall'),
-      },
-      {
-        keys: 'F6',
-        label: 'Acceso',
-        whileTyping: true,
-        hidden: true,
-        run: () => router.push('/acceso'),
-      },
+      ...(abre('/buscar')
+        ? [
+            {
+              keys: 'F3',
+              label: 'Buscar',
+              whileTyping: true,
+              hidden: true,
+              run: () => router.push('/buscar'),
+            } satisfies Hotkey,
+            {
+              keys: 'F4',
+              label: 'Entregar',
+              whileTyping: true,
+              hidden: true,
+              run: () => router.push('/willcall'),
+            } satisfies Hotkey,
+          ]
+        : []),
+      ...(abre('/acceso')
+        ? [
+            {
+              keys: 'F6',
+              label: 'Acceso',
+              whileTyping: true,
+              hidden: true,
+              run: () => router.push('/acceso'),
+            } satisfies Hotkey,
+          ]
+        : []),
       {
         keys: 'F7',
         label: 'Reimprimir',
@@ -326,7 +343,7 @@ export function PosShell({
           ]
         : []),
     ],
-    [router, backHref, escapeGoesBack]
+    [router, backHref, escapeGoesBack, abre]
   );
 
   const paletteHotkeys = useMemo<Hotkey[]>(
@@ -420,6 +437,18 @@ export function PosShell({
     </div>
   ) : null;
 
+  if (process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1' && variant === 'sistema') {
+    return (
+      <ShiftContext.Provider
+        value={{ summary: shift, openedLabel: openedAt, stale: shiftStale, abierto: hasSession }}
+      >
+        {isDoorRole && pathname !== '/acceso' ? null : children}
+        <HotkeyBar hotkeys={merged} enabled={hotkeysEnabled} boton={false} />
+        {paletteNode}
+      </ShiftContext.Provider>
+    );
+  }
+
   if (variant === 'v5') {
     const shiftInfo: ShiftInfo = {
       summary: shift,
@@ -441,7 +470,7 @@ export function PosShell({
           status={status}
           isDoorRole={isDoorRole}
           pathname={pathname}
-          menu={MENU_V5}
+          menu={MENU_V5.filter((m) => abre(m.href))}
           menuOpen={menuOpen}
           setMenuOpen={setMenuOpen}
           hotkeys={merged}
@@ -529,7 +558,7 @@ export function PosShell({
                     >
                       Cerrar
                     </button>
-                    {NAV_ITEMS.map((item) => (
+                    {NAV_ITEMS.filter((i) => abre(i.href)).map((item) => (
                       <Link
                         key={item.href}
                         href={item.href}

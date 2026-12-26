@@ -1,0 +1,175 @@
+// Paso b) del cobro con tarjeta: lo propio de la maqueta aprobada, sobre `venta-sistema.scss`.
+
+.bts {
+  .mq-terminal {
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+  }
+
+  .mq-rotulo {
+    font-weight: 700;
+    font-size: 20px;
+    line-height: 28px;
+  }
+
+  .mq-cifra {
+    font: 700 56px/64px var(--f-display);
+    font-stretch: 108%;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mq-nota {
+    max-width: 44ch;
+    color: var(--tx-2);
+  }
+
+  .mq-nota b {
+    color: var(--tx);
+  }
+
+  .mq-nota.izquierda {
+    max-width: none;
+    text-align: left;
+  }
+
+  .mq-botones {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 420px;
+    margin-top: 12px;
+  }
+
+  .btn.mq-sec {
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    color: var(--tx);
+  }
+
+  .mq-sello {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 999px;
+  }
+
+  .mq-sello.warn {
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+
+  .mq-sello.mal {
+    background: var(--bad-bg);
+    color: var(--bad);
+  }
+
+  .mq-lista {
+    display: grid;
+    gap: 4px;
+    max-width: 44ch;
+    padding-left: 20px;
+    list-style: disc;
+    color: var(--tx-2);
+    text-align: left;
+  }
+
+  .campo.mq-campo {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    width: 100%;
+    max-width: 420px;
+    padding: 8px 16px 0;
+    border-radius: 16px;
+    text-align: left;
+  }
+
+  .campo.mq-campo input {
+    flex: none;
+    width: 100%;
+    height: 44px;
+  }
+
+  .circ:disabled {
+    opacity: 0.35;
+  }
+
+  .mq-fija {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    color: var(--tx-2);
+  }
+
+  .mq-hoja {
+    align-items: stretch;
+  }
+
+  .mq-hoja .mq-botones,
+  .mq-hoja .mq-campo {
+    max-width: none;
+  }
+
+  button.pill {
+    position: relative;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+  }
+
+  button.pill::after {
+    content: '';
+    position: absolute;
+    inset: -12px 0;
+  }
+
+  @media (min-width: 600px) {
+    .cobro.mq-paso {
+      grid-template-areas: 'izq izq' 'des des';
+    }
+
+    .cobro.mq-paso > .izq {
+      grid-area: izq;
+      padding: 32px 20px;
+    }
+  }
+
+  @media (min-width: 1000px) and (min-height: 501px) {
+    .cobro.mq-paso {
+      grid-template-columns: minmax(0, 1fr) 384px;
+      grid-template-areas: 'izq des';
+      grid-template-rows: auto;
+    }
+  }
+
+  @media (max-width: 599px) {
+    &.p-cobrar .mq-paso .mq-botones {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      max-width: none;
+      padding: 8px 16px max(24px, env(safe-area-inset-bottom));
+      background: var(--bg);
+      box-shadow: 0 -1px 0 var(--line);
+    }
+
+    &.p-cobrar > main:has(.mq-paso) {
+      padding-bottom: 152px;
+    }
+
+    .mq-cifra {
+      font-size: 48px;
+      line-height: 56px;
+    }
+  }
+}

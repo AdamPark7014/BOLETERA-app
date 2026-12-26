@@ -2,14 +2,31 @@
 
 import { friendlyError } from '@/lib/errors';
 import { eventWhenText } from '@/lib/event-zone';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useLayoutEffect,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import type {
+  ModeloVenta,
+  RespuestaDeVenta,
+  TerminalDeCobro,
+  VistaDeCobro,
+} from '@/components/sistema/modelo';
 import {
   checkoutConflictFrom,
   pendingRefundFromCancel,
   planForConflict,
   retryAfterTotalConfirmed,
   type CheckoutConflict,
+  type PendingRefund,
   type TotalChangedConflict,
   type TotalChangedPrompt,
 } from '@boletera/shared';
@@ -33,13 +50,47 @@ import {
   type ResumenDeCobro,
 } from '@/components/ConfirmarCobroDialog';
 import { enqueueSale } from '@/lib/offline-queue';
+import {
+  ensayarCobro,
+  EnsayoSinRespuesta,
+  formaQueQueda,
+  formaReal,
+  pagoDelEnsayo,
+  totalVigente,
+  type Ensayo,
+} from '@/lib/ensayo';
+import {
+  AVISO_SIN_RED,
+  apartadosParaLaCifra,
+  borradorDeLaCaja,
+  deLaCajaAlVolver,
+  cifraQueManda,
+  claveDeButacas,
+  claveDeVenta,
+  puedeAbrirTerminal,
+  tarjetaSinSenal,
+} from '@/lib/forma-de-cobro';
 import { addRefund } from '@/lib/pending-refunds';
+import {
+  SIN_RESPUESTA,
+  congeladaDeDevolucion,
+  conTope,
+  devolucionDe,
+  guardarCongelada,
+  marcarSinGuardar,
+  type VentaCongelada,
+} from '@/lib/cobro-terminal';
 import {
   borrarIntentoDelAparato,
   guardarIntentoEnAparato,
   leerIntentoDelAparato,
 } from '@/lib/intento-store';
-import { reenvioConTotalNuevo, tenderOf, type IntentoCobro } from '@/lib/sale-conflict';
+import {
+  cobradoSinBoleto,
+  reenvioConTotalNuevo,
+  tenderOf,
+  type IntentoCobro,
+} from '@/lib/sale-conflict';
 import {
   arrancarCobro,
   cobroGuardado,
@@ -52,6 +103,7 @@ import {
   conflictoDeRespuesta,
   desenlaceDeError,
   firmaDeVenta,
+  intentoNuevo,
   respuestaDevuelta,
   siguienteIntento,
   sinTerminalCobrada,
@@ -122,6 +174,40 @@ import {
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
 import styles from './venta.module.scss';
 
+/** Sistema único en la venta. Apagado por omisión (next.config.ts): ni su código ni su CSS viajan. */
+const SISTEMA = process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1';
+const SIN_ENSAYO = { holdIds: [] as string[], venta: '', butacas: [] as string[] };
+
+/**
+ * Sistema único: la devolución de una venta que el servidor rechazó se anota, en efectivo o con tarjeta; el corte la cuenta
+ * hasta entonces. Si no se puede guardar en el equipo, queda la pantalla «Devuelve» de siempre.
+ */
+function pedirDevolucion(
+  devolucion: PendingRefund,
+  venta: Parameters<typeof congeladaDeDevolucion>[1]
+) {
+  const v = congeladaDeDevolucion(devolucion, venta);
+  if (guardarCongelada(localStorage, v)) {
+    addRefund(devolucionDe(v, devolucion.createdAt));
+    return;
+  }
+  marcarSinGuardar(devolucion.id);
+  addRefund(devolucion);
+}
+const VENTA_CAMBIO =
+  'La venta cambió mientras se revisaba. No se tocó la terminal: revísala y vuelve a confirmar.';
+const VentaSistema =
+  process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1'
+    ? lazy(() =>
+        import('@/components/sistema/VentaSistema').then((m) => ({ default: m.VentaSistema }))
+      )
+    : null;
+/** El diálogo ya se cerró cuando la tecla llega aquí, pero la tecla nació dentro de él. */
+const vieneDeDialogo = (e: KeyboardEvent) =>
+  e.target instanceof Element && e.target.closest('[role="alertdialog"]') != null;
+
+const SIN_TOTAL_DE_TERMINAL = 'No se pudo confirmar el total. No se cobró: vuelve a intentarlo.';
+
 /** Lo que cobra (o cobró) la terminal en este cobro: la parte de tarjeta del mixto o el total con tarjeta. */
 function montoDeTerminal(intent: IntentoCobro): number {
   return intent.sale.tender === 'MIXED'
@@ -133,8 +219,11 @@ function montoDeTerminal(intent: IntentoCobro): number {
 
 /** Falló el apartado de lugares (antes de mandar el cobro): no es la respuesta del cobro y la clave no cambia. */
 class ErrorDeApartado extends Error {
-  constructor(public causa: unknown) {
-    super(causa instanceof Error ? causa.message : 'No se pudieron apartar los lugares');
+  constructor(
+    public causa: unknown,
+    public aviso = 'No se pudieron apartar los lugares'
+  ) {
+    super(causa instanceof Error ? causa.message : aviso);
     this.name = 'ErrorDeApartado';
   }
 }
@@ -236,14 +325,35 @@ function VentaFlow() {
   const [buyerEmail, setBuyerEmail] = useState('');
   const [buyerPhone, setBuyerPhone] = useState('');
   const [offline, setOffline] = useState(false);
-  const [quote, setQuote] = useState<{
+  const [cotizado, setCotizado] = useState<{
     subtotal: number;
     fees: number;
     taxes: number;
     discount: number;
     total: number;
+    methodTotals?: Partial<Record<'CASH' | 'CARD', string>>;
+    /** Con qué forma de pago se pidió. */
+    forma: PayMethod;
+    /** Apartados que se ensayaron. Sin esto el total es una cotización suelta: no abre la terminal. */
+    apartado?: string;
+    /** Butacas ensayadas y venta (`claveDeVenta`) a la que pertenece la cifra. */
+    butacas?: string;
+    venta?: string;
   } | null>(null);
+  // El total de efectivo no sirve para tarjeta ni para mixto: al cambiar de forma se vuelve a pedir.
+  const quote = SISTEMA ? totalVigente(cotizado, method) : cotizado;
   const [chargedLine, setChargedLine] = useState<string | null>(null);
+  const preparandoRef = useRef(false);
+  // Clave del apartado hecho al confirmar la cifra: si la respuesta se pierde, el siguiente toque recibe el mismo.
+  /** El apartado que se pidió y no contestó: con la misma llave el servidor devuelve el mismo. */
+  const apartadoSinRespuestaRef = useRef<{
+    sessionId: string;
+    eventId: string;
+    offerId: string;
+    quantity?: number;
+    seatIds?: string[];
+    idempotencyKey: string;
+  } | null>(null);
   const [releaseAsk, setReleaseAsk] = useState(false);
   /** Cambio del último cobro: se queda a la vista hasta la siguiente venta. */
   const [lastChange, setLastChange] = useState<number | null>(null);
@@ -290,6 +400,18 @@ function VentaFlow() {
   const [escudo, setEscudo] = useState(false);
   /** «Cobrar» está apartando lo sugerido antes de abrir la confirmación: otro toque no aparta dos veces. */
   const apartandoRef = useRef(false);
+  // Sistema único: la venta congelada mientras la terminal o el registro no contestan (`lib/cobro-terminal.ts`).
+  const [congelada, setCongelada] = useState<VentaCongelada | null>(null);
+  const congeladaRef = useRef<VentaCongelada | null>(null);
+  congeladaRef.current = congelada;
+  /** Lo que la pantalla Cobrar tiene a la vista, para enseñarlo igual con la venta ya congelada. */
+  const vistaRef = useRef<VistaDeCobro | null>(null);
+  const [cambioDeTotal, setCambioDeTotal] = useState<{ antes: number; ahora: number } | null>(null);
+  const [noPaso, setNoPaso] = useState(false);
+  const [confirmandoTotal, setConfirmandoTotal] = useState(false);
+  /** Sistema único: mientras se confirma, se cobra o espera la terminal, ningún toque ni tecla cambia la venta. */
+  const ocupada = () =>
+    SISTEMA && (apartandoRef.current || enCursoRef.current || congeladaRef.current != null);
   /**
    * Fija el intento y lo guarda en el aparato: un cobro sin respuesta o con la terminal ya cobrada sobrevive a recargar
    * la página o a salir de la venta (si no, el borrador rearmaría la misma venta con otra clave: venta doble).
@@ -325,6 +447,8 @@ function VentaFlow() {
    * `loading` en false se podía cobrar otra vez encima).
    */
   const cardCancelRef = useRef<'idle' | 'waiting' | 'sent' | 'cancelled'>('idle');
+  // Apartado que la caja hizo sola al cobrar (zona por cantidad): si la venta cambia, se cambia sin avisos.
+  const apartadoAlCobrarRef = useRef('');
   const qtyBuffer = useRef({ value: '', at: 0 });
   const filterRef = useRef<HTMLInputElement>(null);
   const chargeRef = useRef<HTMLButtonElement>(null);
@@ -472,6 +596,8 @@ function VentaFlow() {
 
   useEffect(
     () => () => {
+      // Con la tarjeta por contestar, los lugares no se sueltan al salir: la venta sigue en el aparato.
+      if (SISTEMA && congeladaRef.current) return;
       if (!holdRef.current.length) return;
       soltarAlSalir(holdRef.current);
       const borrador = getSaleDraft();
@@ -499,7 +625,7 @@ function VentaFlow() {
       const left = Math.max(0, Math.floor((holdExpiresAt - Date.now()) / 1000));
       setTtlLeft(left);
       // Con el cobro en camino no se suelta nada de la pantalla: manda la respuesta del cobro.
-      if (left === 0 && !enCursoRef.current) {
+      if (left === 0 && !enCursoRef.current && !(SISTEMA && congeladaRef.current)) {
         vencioRef.current = true;
         // Lo que se iba a confirmar ya no está apartado.
         setConfirmando(false);
@@ -526,6 +652,13 @@ function VentaFlow() {
     (alFallar?: string) => {
       const ids = holdRef.current;
       if (!ids.length) return Promise.resolve(true);
+      // Sin red, el apartado que la caja hizo sola al cobrar no puede frenar la venta: se olvida y vence solo.
+      if (SISTEMA && !navigator.onLine && apartadoAlCobrarRef.current === ids.join()) {
+        holdRef.current = [];
+        setHoldIds([]);
+        setHoldExpiresAt(null);
+        return Promise.resolve(true);
+      }
       return unSoltado(async () => {
         if (!(await devolverLugares(ids, alFallar))) return false;
         // Solo se limpia lo devuelto: mientras llegaba la respuesta pudo apartarse otra cosa.
@@ -544,7 +677,7 @@ function VentaFlow() {
   const alQuitar = useCallback(
     (cambio: () => void) => {
       // Mientras se aparta o se suelta, otro toque cambiaría la venta a espaldas de lo apartado.
-      if (apartandoRef.current || soltandoRef.current) return;
+      if (apartandoRef.current || soltandoRef.current || ocupada()) return;
       if (!holdRef.current.length) cambio();
       else void releaseHolds().then((ok) => (ok ? cambio() : undefined));
     },
@@ -563,6 +696,7 @@ function VentaFlow() {
   const qtyBase = useRef<number | null>(null);
   /** La cajera cambió la cantidad: eso ya es apartar, aunque el «+» llegara antes de que cargaran las funciones. */
   const cambiarCantidad = useCallback((siguiente: (q: number) => number) => {
+    if (ocupada()) return;
     setQty((q) => {
       qtyBase.current ??= q;
       return siguiente(q);
@@ -600,6 +734,24 @@ function VentaFlow() {
     setTypeError(null);
   }, [offer?.id]);
 
+  // Las butacas que la pantalla dice vender (vacío en admisión general) y la venta elegida.
+  const butacasDeVenta = useMemo(
+    () =>
+      seatMode ? selectedSeats : hasMap && holdIds.length === asignadas.length ? asignadas : [],
+    [seatMode, selectedSeats, hasMap, holdIds, asignadas]
+  );
+  const venta = claveDeVenta({
+    eventId,
+    offerId: offer?.id ?? '',
+    forma: method,
+    cantidad: ticketCount,
+    butacas: seatMode ? selectedSeats : [],
+    tipos: buyerTypeLines,
+    codigo: discountUnlocked ? promoCode : '',
+  });
+  const ventaRef = useRef(venta);
+  ventaRef.current = venta;
+
   const due = !inSale || method === 'COMP' ? 0 : round2(quote?.total ?? estimate);
   const cash = computeCash(due, cashReceived);
   const mixed = useMemo(() => splitMixedPayment(due, cashPart), [due, cashPart]);
@@ -609,11 +761,19 @@ function VentaFlow() {
   );
   const quickCash = useMemo(() => quickCashOptions(due), [due]);
 
+  const paraEnsayar = useMemo(
+    () => (SISTEMA ? { holdIds, venta, butacas: butacasDeVenta } : SIN_ENSAYO),
+    [holdIds, venta, butacasDeVenta]
+  );
+
   useEffect(() => {
+    const { holdIds, venta, butacas: butacasDeVenta } = paraEnsayar;
     if (!inSale || !eventId || !offer || ticketCount < 1 || method === 'COMP') {
-      setQuote(null);
+      setCotizado(null);
       return undefined;
     }
+    // El sistema único no enseña un total viejo: mientras llega el nuevo dice «Calculando…».
+    if (SISTEMA) setCotizado((antes) => cifraQueManda(antes, null, holdIds.join(), venta));
     let cancelled = false;
     // Cotiza como taquilla y con su forma de pago: sin canal el servidor ponía los cargos de la web
     // y el cajero cobraba un total distinto del de la orden.
@@ -624,35 +784,64 @@ function VentaFlow() {
     const handle = setTimeout(() => {
       // Con tipos de comprador se cotiza el carrito: el servidor reparte el descuento por boleto
       // y rechaza combinaciones inválidas con un mensaje para el cajero.
-      const request = buyerTypeLines.length
-        ? apiJson<Record<string, unknown>>(
-            '/pricing/calculate-cart',
-            {
-              method: 'POST',
-              body: JSON.stringify({
-                eventId,
-                items: [{ offerId: offer.id, quantity: ticketCount }],
-                buyerTypes: buyerTypeLines.map((l) => ({ ...l, offerId: offer.id })),
-                ...(discountUnlocked && promoCode ? { promotionCode: promoCode } : {}),
-                ...quoteScope,
-              }),
-            },
-            { reauth: false }
-          )
-        : apiJson<Record<string, unknown>>(
-            '/pricing/calculate',
-            {
-              method: 'POST',
-              body: JSON.stringify({
+      const cotizar = () =>
+        buyerTypeLines.length
+          ? apiJson<Record<string, unknown>>(
+              '/pricing/calculate-cart',
+              {
+                method: 'POST',
+                body: JSON.stringify({
+                  eventId,
+                  items: [{ offerId: offer.id, quantity: ticketCount }],
+                  buyerTypes: buyerTypeLines.map((l) => ({ ...l, offerId: offer.id })),
+                  ...(discountUnlocked && promoCode ? { promotionCode: promoCode } : {}),
+                  ...quoteScope,
+                }),
+              },
+              { reauth: false }
+            )
+          : apiJson<Record<string, unknown>>(
+              '/pricing/calculate',
+              {
+                method: 'POST',
+                body: JSON.stringify({
+                  eventId,
+                  offerId: offer.id,
+                  quantity: ticketCount,
+                  ...(discountUnlocked && promoCode ? { promotionCode: promoCode } : {}),
+                  ...quoteScope,
+                }),
+              },
+              { reauth: false }
+            );
+      // Con los lugares ya apartados se pregunta el ensayo: la cotización guardada del apartado es el tope y la
+      // orden cobra exactamente eso. Sin apartado, sin ruta (API anterior) o sin red, la cotización de siempre.
+      const request: Promise<Record<string, unknown>> =
+        SISTEMA && holdIds.length === ticketCount
+          ? ensayarCobro(
+              {
                 eventId,
                 offerId: offer.id,
+                holdIds,
                 quantity: ticketCount,
-                ...(discountUnlocked && promoCode ? { promotionCode: promoCode } : {}),
-                ...quoteScope,
-              }),
-            },
-            { reauth: false }
-          );
+                ...(butacasDeVenta.length ? { seatIds: butacasDeVenta } : {}),
+                ...pagoDelEnsayo(method),
+                ...(discountUnlocked && promoCode ? { discountCode: promoCode } : {}),
+                buyerTypes: buyerTypeLines,
+              },
+              { reauth: false }
+            )
+              // Un ensayo que el servidor rechaza no se cambia por una cotización suelta.
+              .catch((e: unknown) => {
+                if (e instanceof EnsayoSinRespuesta) return null;
+                throw e;
+              })
+              .then((r) =>
+                r
+                  ? { ...r, apartado: holdIds.join(), butacas: claveDeButacas(butacasDeVenta) }
+                  : cotizar()
+              )
+          : cotizar();
       request
         .then((raw) => {
           if (cancelled) return;
@@ -664,24 +853,42 @@ function VentaFlow() {
           const total = num('total');
           // Un tipo al 100 % deja la venta en cero de verdad; sin tipos, cero es «sin cotización».
           if (total <= 0 && num('subtotal') <= 0 && !buyerTypeLines.length) {
-            setQuote(null);
+            setCotizado(
+              SISTEMA ? (antes) => cifraQueManda(antes, null, holdIds.join(), venta) : null
+            );
             return;
           }
-          setQuote({
+          const nueva: NonNullable<typeof cotizado> = {
+            forma: method,
+            venta,
+            ...(typeof raw.apartado === 'string'
+              ? { apartado: raw.apartado, butacas: String(raw.butacas ?? '') }
+              : {}),
             subtotal: num('subtotal'),
             fees: num('fees'),
             taxes: num('taxes'),
             discount: num('discount'),
             total,
-          });
+            // Precios por forma de pago: el total de cada una, del servidor y sin recalcular.
+            ...(raw.methodTotals
+              ? { methodTotals: raw.methodTotals as Partial<Record<'CASH' | 'CARD', string>> }
+              : {}),
+          };
+          setCotizado(
+            SISTEMA ? (antes) => cifraQueManda(antes, nueva, holdIds.join(), venta) : nueva
+          );
         })
         .catch((err: unknown) => {
           if (cancelled) return;
-          setQuote(null);
+          setCotizado(
+            SISTEMA ? (antes) => cifraQueManda(antes, null, holdIds.join(), venta) : null
+          );
           // 400 del servidor = la combinación de tipos no vale; se le explica al cajero.
           const status = (err as { status?: number } | null)?.status;
           if (buyerTypeLines.length && status === 400 && err instanceof Error) {
             setTypeError(err.message);
+          } else if (SISTEMA && (status === 400 || status === 409)) {
+            showToast(friendlyError(err, SIN_TOTAL_DE_TERMINAL), 8000);
           }
         });
     }, 180);
@@ -689,7 +896,42 @@ function VentaFlow() {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [inSale, eventId, offer, ticketCount, method, discountUnlocked, promoCode, buyerTypeLines]);
+  }, [
+    inSale,
+    eventId,
+    offer,
+    ticketCount,
+    method,
+    discountUnlocked,
+    promoCode,
+    buyerTypeLines,
+    paraEnsayar,
+    showToast,
+  ]);
+
+  // Sistema único: el aviso de «cambió» o «no pasó» habla de la venta de antes si la venta cambia.
+  useEffect(() => {
+    if (!SISTEMA) return;
+    setCambioDeTotal(null);
+    setNoPaso(false);
+  }, [eventId, offer?.id, method, ticketCount, selectedSeats]);
+
+  const [cotizacionLenta, setCotizacionLenta] = useState(false);
+  const cotizando =
+    SISTEMA &&
+    inSale &&
+    method !== 'COMP' &&
+    ticketCount > 0 &&
+    !quote &&
+    !offline &&
+    !cotizacionLenta;
+  // Si la cotización no llega en 4 s, se muestra el estimado como hoy y el servidor manda al cobrar.
+  useEffect(() => {
+    if (!SISTEMA) return undefined;
+    setCotizacionLenta(false);
+    const id = setTimeout(() => setCotizacionLenta(true), 4000);
+    return () => clearTimeout(id);
+  }, [inSale, eventId, offer?.id, ticketCount, method]);
 
   // --- borrador -----------------------------------------------------------
   useEffect(() => {
@@ -710,7 +952,15 @@ function VentaFlow() {
       cashPart,
       stage,
       savedAt: new Date().toISOString(),
-      ...(holdIds.length && holdExpiresAt ? { holdIds, holdExpiresAt, asignadas, pickSeats } : {}),
+      ...(holdIds.length && holdExpiresAt
+        ? {
+            holdIds,
+            holdExpiresAt,
+            asignadas,
+            pickSeats,
+            ...borradorDeLaCaja(apartadoAlCobrarRef.current, holdIds),
+          }
+        : {}),
     });
   }, [
     stage,
@@ -739,7 +989,15 @@ function VentaFlow() {
     setOfferId(draft.offerId);
     setQty(draft.qty);
     setSelectedSeats(draft.seatIds ?? []);
-    setMethod(draft.method);
+    // Sistema único: «Mixto» aún no está; solo se conserva si hay un cobro mixto sin cerrar que repetir.
+    const aRepetir = intentoRef.current;
+    setMethod(
+      SISTEMA &&
+        draft.method === 'MIXED' &&
+        !(intentoComprometido(aRepetir) && (aRepetir?.enviado?.sale.tender ?? 'MIXED') === 'MIXED')
+        ? 'CASH'
+        : draft.method
+    );
     setCashReceived(draft.cashReceived ?? '');
     setCashPart(draft.cashPart ?? '');
     setStage(draft.stage === 'DONE' ? 'TICKETS' : (draft.stage as Stage));
@@ -814,6 +1072,7 @@ function VentaFlow() {
   );
 
   const back = useCallback(() => {
+    if (ocupada()) return;
     if (releaseAsk) {
       setReleaseAsk(false);
       return;
@@ -916,7 +1175,7 @@ function VentaFlow() {
       setHoldExpiresAt(null);
       setLugarPerdido(false);
       setMethod(compMode ? 'COMP' : 'CASH');
-      setQuote(null);
+      setCotizado(null);
       setRetryNotice(null);
       // Un intento comprometido (sin respuesta o con la terminal cobrada) no se tira al limpiar la pantalla: la siguiente
       // venta lo encuentra (se repite, se bloquea o lo cobrado va a devoluciones). Los caminos que cierran la venta lo
@@ -981,19 +1240,21 @@ function VentaFlow() {
           return;
         }
         const devolver = montosPorDevolver(intento);
+        const turno = SISTEMA ? (intento.enviado?.sessionId ?? getSessionId() ?? '') : '';
         const r = await reviewSale({
           terminalId,
           clientSaleId: intento.clientSaleId,
           managerPin: pin,
           cashToRefund: devolver.cash,
           cardToRefund: devolver.card,
+          ...(SISTEMA ? { sessionId: turno, registraDevoluciones: true } : {}),
         });
         // Otra pantalla pudo cambiar el intento mientras tanto: solo se resuelve el que se revisó.
         if (intentoRef.current?.clientSaleId !== intento.clientSaleId) return;
         const d = desenlaceDeRevision(intento, r);
         if (d.kind === 'EN_PROCESO') {
           setRetryNotice(
-            `La venta${d.publicId ? ` ${d.publicId}` : ''} sigue en proceso en el servidor. No se libera para no venderla dos veces: vuelve a revisarla en unos minutos (pasados 10 minutos el servidor la cierra al revisarla).`
+            `La venta${d.publicId ? ` ${d.publicId}` : ''} sigue en proceso${SISTEMA ? '' : ' en el servidor'}. No se libera para no venderla dos veces: vuelve a revisarla en unos minutos (pasados 10 minutos ${SISTEMA ? 'se cierra' : 'el servidor la cierra'} al revisarla).`
           );
           return;
         }
@@ -1007,7 +1268,7 @@ function VentaFlow() {
         }
         const total = round2(d.devolver.cash + d.devolver.card);
         if (total > 0) {
-          addRefund({
+          const devolucion: PendingRefund = {
             id: intento.clientSaleId,
             publicId: null,
             amount: total,
@@ -1016,7 +1277,22 @@ function VentaFlow() {
             currency: 'MXN',
             origin: 'SERVER',
             createdAt: new Date().toISOString(),
-          });
+          };
+          if (SISTEMA) {
+            pedirDevolucion(devolucion, {
+              evento: 'Venta revisada con gerente',
+              lugares: 'Venta sin registrar',
+              boletos: 0,
+              cobro: {
+                clientSaleId: intento.clientSaleId,
+                eventId: '',
+                offerId: '',
+                terminalId,
+                sessionId: turno,
+                cashierId: getCashierId(),
+              },
+            });
+          } else addRefund(devolucion);
         }
         fijarIntento(null);
         dropSale();
@@ -1071,7 +1347,7 @@ function VentaFlow() {
     if (arranque.kind === 'BLOQUEADA') {
       // Un cobro anterior no tuvo respuesta: el servidor pudo haberlo registrado. Otra clave sería una venta doble.
       setRetryNotice(
-        'El cobro anterior no se confirmó y pudo quedar registrado. Deja la venta como estaba (evento, zona, lugares, cantidad y forma de pago) y toca Cobrar: el servidor dirá en qué quedó, sin cobrar dos veces.'
+        `El cobro anterior no se confirmó y pudo quedar registrado. Deja la venta como estaba (evento, zona, lugares, cantidad y forma de pago) y toca Cobrar: ${SISTEMA ? 'se verá' : 'el servidor dirá'} en qué quedó, sin cobrar dos veces.`
       );
       showToast('Primero confirma el cobro anterior');
       return;
@@ -1090,6 +1366,19 @@ function VentaFlow() {
         return;
       }
       if (method === 'MIXED') {
+        // Con una parte en $0 ya no es mixto: se pasa a esa forma y su total se vuelve a pedir antes de la terminal.
+        const sola =
+          SISTEMA && !arranque.intento.terminalCobrada
+            ? formaQueQueda(method, cashPart, mixed)
+            : null;
+        if (sola) {
+          setMethod(sola);
+          showToast(
+            `Con una parte en $0 ya no es mixto: quedó en ${sola === 'CASH' ? 'efectivo' : 'tarjeta'}. Revisa el total y vuelve a cobrar.`,
+            8000
+          );
+          return;
+        }
         if (!mixed.valid || mixed.cashPart <= 0 || mixed.cardPart <= 0) {
           showToast(mixed.error || 'El efectivo y la tarjeta deben sumar el total');
           return;
@@ -1142,16 +1431,41 @@ function VentaFlow() {
         cash: cashNow ? { received: cashNow.received, change: cashNow.change } : null,
       };
 
+    // Sin señal no se pasa la tarjeta (sistema único), aunque el toque venga de un diálogo ya abierto.
+    if (
+      SISTEMA &&
+      tarjetaSinSenal({
+        forma: method === 'MIXED' ? formaReal(method, intent.paymentParts) : method,
+        conRed: navigator.onLine,
+        yaCobrada: intento.terminalCobrada,
+      })
+    ) {
+      showToast(AVISO_SIN_RED, 8000);
+      return;
+    }
+
+    // Con la terminal ya cobrada en este mismo intento, solo se registra: no se vuelve a pedir la tarjeta.
+    // Un mixto que quedó sin parte de tarjeta no abre la terminal (sistema único).
+    const conTarjeta =
+      method === 'CARD' ||
+      (method === 'MIXED' && (!SISTEMA || formaReal(method, intent.paymentParts) !== 'CASH'));
+    const needsCard = conTarjeta && !intento.terminalCobrada;
+    // Sistema único: la terminal solo se abre con la venta confirmada y congelada (`congelarParaTerminal`).
+    if (SISTEMA && needsCard) {
+      showToast(SIN_TOTAL_DE_TERMINAL, 8000);
+      return;
+    }
+
     enCursoRef.current = true;
     setLoading(true);
     setRetryNotice(null);
-    // Con la terminal ya cobrada en este mismo intento, solo se registra: no se vuelve a pedir la tarjeta.
-    const needsCard = (method === 'CARD' || method === 'MIXED') && !intento.terminalCobrada;
     if (needsCard) setCardWaiting(true);
     cardCancelRef.current = needsCard ? 'waiting' : 'idle';
 
     try {
       const { terminalId, sessionId } = requirePosSession();
+      const alEmpezar = ventaRef.current;
+      let butacas = butacasDeVenta;
 
       let holds = holdRef.current;
       // Con un envío anterior sin respuesta no se aparta: los lugares pueden estar ocupados por esa misma venta y el
@@ -1177,12 +1491,92 @@ function VentaFlow() {
       const deLaVenta = seatMode ? selectedSeats.length : qty;
       const yaEnviado = intento.sinRespuesta || intento.terminalCobrada;
       if (holds.length && holds.length !== deLaVenta && !yaEnviado) {
-        void releaseHolds();
-        showToast(
-          'Los lugares apartados no eran los de la venta. No se cobró: revísalos y vuelve a cobrar.',
-          7000
-        );
-        return;
+        if (!SISTEMA || apartadoAlCobrarRef.current !== holds.join()) {
+          void releaseHolds();
+          showToast(
+            'Los lugares apartados no eran los de la venta. No se cobró: revísalos y vuelve a cobrar.',
+            7000
+          );
+          return;
+        }
+        // Los apartó la propia caja al cobrar y la cantidad cambió: se sueltan y abajo se apartan los de ahora.
+        if (!(await releaseHolds())) return;
+        holds = [];
+      }
+
+      // El total de verdad, ANTES de tocar la terminal: lo apartado, con su cotización y su forma de pago. Si ya no
+      // es el de la pantalla, se avisa y no se cobra nada. Se manda como `totalEnsayado` (ni un centavo distinto).
+      // Mixto que ya solo lleva tarjeta (bajó el total) se manda como tarjeta: con CASH se cotizaría a precio de efectivo.
+      const forma = method === 'COMP' ? 'CASH' : formaReal(method, intent.paymentParts);
+      const apiMethod =
+        method === 'MIXED' ? (SISTEMA && forma === 'CARD' ? 'CARD' : 'CASH') : method;
+      let totalEnsayado = intent.totalEnsayado;
+      let ensayo: Ensayo | null = null;
+      // Sistema único: se cobra la cifra ensayada. La tarjeta se ensaya al confirmar el total (`congelarParaTerminal`).
+      if (SISTEMA && apiMethod !== 'COMP' && !yaEnviado && !delGuardado) {
+        if (!seatMode && !holds.length) {
+          try {
+            const hold = await createPosHold({
+              sessionId,
+              eventId,
+              offerId: offer.id,
+              quantity: qty,
+              // Si la respuesta se pierde, el siguiente toque recibe el MISMO apartado y no aparta otros.
+              idempotencyKey: `caja-${intent.clientSaleId}-${offer.id}-${qty}`,
+            });
+            holds = hold.holdIds;
+            holdRef.current = holds;
+            apartadoAlCobrarRef.current = holds.join();
+            butacas = hasMap ? (hold.seatIds ?? []) : [];
+            if (hasMap) setAsignadas(butacas);
+            setHoldIds(holds);
+            setHoldExpiresAt(venceAqui(hold));
+          } catch (e) {
+            // Sin red se sigue como antes (la venta se guarda).
+            if (navigator.onLine) throw new ErrorDeApartado(e);
+          }
+        }
+        if (holds.length) {
+          try {
+            ensayo = await ensayarCobro({
+              eventId,
+              offerId: offer.id,
+              holdIds: holds,
+              quantity: deLaVenta,
+              ...(butacas.length ? { seatIds: butacas } : {}),
+              ...pagoDelEnsayo(forma, intent.paymentParts),
+              ...(discountUnlocked && promoCode ? { discountCode: promoCode } : {}),
+              buyerTypes: buyerTypeLines,
+              buyerEmail: buyerEmail.trim() || undefined,
+            });
+          } catch (e) {
+            // El ensayo no es la respuesta del cobro: la clave no cambia. Sin respuesta, en efectivo se sigue
+            // (`expectedTotal` frena una subida y la pantalla avisa si bajó).
+            if (!(e instanceof EnsayoSinRespuesta)) {
+              throw new ErrorDeApartado(
+                e,
+                'No se pudo confirmar el total. No se cobró: vuelve a intentarlo.'
+              );
+            }
+          }
+        }
+        if (ensayo) {
+          if (Math.abs(ensayo.total - intent.sale.expectedTotal) > 0.009) {
+            setCotizado({
+              ...ensayo,
+              forma: method,
+              apartado: holds.join(),
+              butacas: claveDeButacas(butacas),
+              venta: alEmpezar,
+            });
+            showToast(
+              `El total es ${money(ensayo.total)}, no ${money(intent.sale.expectedTotal)}. No se cobró: revísalo y vuelve a cobrar.`,
+              8000
+            );
+            return;
+          }
+          totalEnsayado = ensayo.total;
+        }
       }
 
       // Antes de abrir la terminal el servidor confirma (y alarga) el apartado; sin eso no se cobra. Con un envío anterior
@@ -1233,10 +1627,12 @@ function VentaFlow() {
       }
 
       // Lo que va con esta clave queda anotado: un reintento manda esto y no lo que diga la pantalla.
-      intento = conEnviado(intento, intent);
+      intento = conEnviado(intento, {
+        ...intent,
+        totalEnsayado,
+        ...(SISTEMA ? { sessionId } : {}),
+      });
       fijarIntento(intento);
-
-      const apiMethod = method === 'MIXED' ? 'CASH' : method;
 
       const result = await posCheckout({
         terminalId,
@@ -1261,6 +1657,7 @@ function VentaFlow() {
         changeGiven: intent.cash?.change,
         // Lo que el cajero ve en pantalla: si el total real es mayor, el API no cobra y pide confirmarlo (409).
         expectedTotal: method === 'COMP' ? undefined : intent.sale.expectedTotal,
+        totalEnsayado,
         buyerTypes: buyerTypeLines,
       });
 
@@ -1323,7 +1720,7 @@ function VentaFlow() {
       setQty(1);
       setTypeQty({});
       setSelectedSeats([]);
-      setQuote(null);
+      setCotizado(null);
       window.dispatchEvent(new Event('bt-shift-refresh'));
       // El cambio ya sale grande y una sola vez en el recibo: no se repite en un aviso.
       if (
@@ -1334,7 +1731,7 @@ function VentaFlow() {
       }
     } catch (err) {
       if (err instanceof ErrorDeApartado) {
-        showToast(friendlyError(err.causa, 'No se pudieron apartar los lugares'));
+        showToast(friendlyError(err.causa, err.aviso));
         return;
       }
       if (err instanceof NoShiftError) {
@@ -1351,6 +1748,16 @@ function VentaFlow() {
             : null;
       if (conflict) {
         if (err instanceof CobroSinCompletar && err.devuelta) intento = sinTerminalCobrada(intento);
+        // El total cambió con la terminal ya cobrada: ni se pregunta ni se reintenta.
+        const sinBoleto = SISTEMA
+          ? cobradoSinBoleto(intento, intent, conflict, new Date().toISOString())
+          : null;
+        if (sinBoleto) {
+          addRefund(sinBoleto);
+          fijarIntento(siguienteIntento(intento, 'POR_DEVOLVER', nuevaClave));
+          dropSale();
+          return;
+        }
         const plan = planForConflict(conflict, intent.sale, new Date().toISOString(), money);
         const desenlace: Desenlace =
           plan.type === 'ASK_TOTAL'
@@ -1375,7 +1782,23 @@ function VentaFlow() {
           setTotalAsk({ prompt: plan.prompt, conflict: plan.conflict, intent });
         } else if (plan.type === 'SHOW_REFUND') {
           // El dinero entró y los boletos no salieron: pantalla «Devuelve $X al cliente». Sin recibo, sin boletos, sin «vendido».
-          addRefund(plan.refund);
+          if (SISTEMA) {
+            pedirDevolucion(plan.refund, {
+              evento: event ? `${whenLabel(event)} · ${event.title}` : 'Venta',
+              lugares: vistaRef.current?.lugares ?? '',
+              boletos: ticketCount,
+              recibido: intent.cash?.received,
+              cambio: intent.cash?.change,
+              cobro: {
+                clientSaleId: intent.clientSaleId,
+                eventId,
+                offerId: offer.id,
+                terminalId: getTerminalId() ?? '',
+                sessionId: getSessionId() ?? '',
+                cashierId: getCashierId(),
+              },
+            });
+          } else addRefund(plan.refund);
           dropSale();
         } else if (plan.type === 'IN_PROGRESS') {
           // ORDER_PENDING: la venta sigue en proceso en el servidor. No se cobra otra vez ni se sueltan los lugares: el
@@ -1520,6 +1943,10 @@ function VentaFlow() {
     dropSale,
     releaseHolds,
     buyerTypeLines,
+    butacasDeVenta,
+    holdIds,
+    asignadas,
+    hasMap,
     typeError,
     fijarIntento,
     event,
@@ -1621,6 +2048,8 @@ function VentaFlow() {
   const hotkeys = useMemo<Hotkey[]>(() => {
     // Con un diálogo encima (PIN, «El total cambió», confirmar el cobro) las teclas son suyas, no de la venta.
     if (pendingAuth || totalAsk || confirmando) return [];
+    // Sistema único: con la tarjeta por contestar no hay atajos; se responde en la pantalla.
+    if (SISTEMA && congelada) return [];
     if (releaseAsk) {
       return [
         {
@@ -1731,6 +2160,10 @@ function VentaFlow() {
           whileTyping: true,
           match: (e) => e.key === 'Enter',
           run: () => {
+            if (SISTEMA) {
+              void cobrarRef.current();
+              return;
+            }
             if (ticketCount < 1) {
               showToast('Indica la cantidad');
               return;
@@ -1758,7 +2191,9 @@ function VentaFlow() {
           label: 'Volver',
           whileTyping: true,
           match: (e) => e.key === 'Escape',
-          run: back,
+          run: (e) => {
+            if (!(SISTEMA && vieneDeDialogo(e))) back();
+          },
         },
       ];
     }
@@ -1768,19 +2203,20 @@ function VentaFlow() {
           keys: 'E',
           label: 'Efectivo',
           match: (e) => e.key.toLowerCase() === 'e',
-          run: () => setMethod('CASH'),
+          run: () => !ocupada() && setMethod('CASH'),
         },
         {
           keys: 'T',
           label: 'Terminal',
           match: (e) => e.key.toLowerCase() === 't',
-          run: () => setMethod('CARD'),
+          run: () => !ocupada() && setMethod('CARD'),
         },
         {
           keys: 'C',
           label: 'Cortesía',
           match: (e) => e.key.toLowerCase() === 'c',
           run: () => {
+            if (ocupada()) return;
             setMethod('COMP');
             setPendingAuth('COMP');
           },
@@ -1789,7 +2225,7 @@ function VentaFlow() {
           keys: 'X',
           label: 'Mixto',
           match: (e) => e.key.toLowerCase() === 'x',
-          run: () => setMethod('MIXED'),
+          run: () => (SISTEMA ? showToast('Mixto: pronto') : setMethod('MIXED')),
         },
         {
           keys: 'F1-F6',
@@ -1801,7 +2237,7 @@ function VentaFlow() {
           },
           run: (e) => {
             const n = fKeyPressed(e);
-            if (n) setCashReceived(String(quickCash[n - 1]));
+            if (n && !ocupada()) setCashReceived(String(quickCash[n - 1]));
           },
         },
         // Sin `whileTyping`: si el foco está en un campo de texto (nombre,
@@ -1813,7 +2249,7 @@ function VentaFlow() {
           match: (e) => (method === 'CASH' || method === 'MIXED') && anyDigitPressed(e) != null,
           run: (e) => {
             const d = anyDigitPressed(e);
-            if (d != null) pushCashDigit(d);
+            if (d != null && !ocupada()) pushCashDigit(d);
           },
         },
         {
@@ -1821,7 +2257,7 @@ function VentaFlow() {
           label: 'Borrar',
           hidden: true,
           match: (e) => (method === 'CASH' || method === 'MIXED') && e.key === 'Backspace',
-          run: () => setCashReceived((v) => v.slice(0, -1)),
+          run: () => !ocupada() && setCashReceived((v) => v.slice(0, -1)),
         },
         {
           keys: 'Enter',
@@ -1842,7 +2278,8 @@ function VentaFlow() {
           label: 'Volver',
           whileTyping: true,
           match: (e) => e.key === 'Escape',
-          run: () => {
+          run: (e) => {
+            if (SISTEMA && vieneDeDialogo(e)) return;
             if (cardWaiting) {
               if (cardCancelRef.current === 'waiting') {
                 cardCancelRef.current = 'cancelled';
@@ -1883,6 +2320,7 @@ function VentaFlow() {
     pendingAuth,
     totalAsk,
     confirmando,
+    congelada,
     releaseAsk,
     releaseLast,
     stage,
@@ -1914,8 +2352,8 @@ function VentaFlow() {
     if (stage === 'EVENT') filterRef.current?.focus();
   }, [stage]);
 
-  async function reserveSelection() {
-    if (!offer || !selectedSeats.length || apartandoRef.current) return;
+  async function reserveSelection(): Promise<boolean> {
+    if (!offer || !selectedSeats.length || apartandoRef.current) return false;
     apartandoRef.current = true;
     try {
       const { sessionId } = requirePosSession();
@@ -1927,12 +2365,14 @@ function VentaFlow() {
       });
       setHoldIds(hold.holdIds);
       setHoldExpiresAt(venceAqui(hold));
-      showToast(`${hold.holdIds.length} lugares apartados`);
+      if (!SISTEMA) showToast(`${hold.holdIds.length} lugares apartados`);
+      return true;
     } catch (err) {
       if (err instanceof NoShiftError) setNoShift(true);
       showToast(
         err instanceof NoShiftError ? err.message : friendlyError(err, 'No se pudieron apartar')
       );
+      return false;
     } finally {
       apartandoRef.current = false;
     }
@@ -2231,6 +2671,7 @@ function VentaFlow() {
       previaClave.current = `${d.offerId}:${d.qty}:a`;
       qtyBase.current = d.qty;
       holdRef.current = ids;
+      apartadoAlCobrarRef.current = deLaCajaAlVolver(d, ids);
       setHoldIds(ids);
       setAsignadas(d.asignadas ?? []);
       setSugeridas([]);
@@ -2327,34 +2768,463 @@ function VentaFlow() {
     }
   }
 
+  const tarjetaSinRed =
+    SISTEMA &&
+    tarjetaSinSenal({
+      forma: method,
+      conRed: !offline,
+      yaCobrada: Boolean(intentoRef.current?.terminalCobrada),
+    });
   const canCharge =
+    !tarjetaSinRed &&
     inSale &&
     ticketCount >= 1 &&
     !loading &&
     (method !== 'CASH' || cash.sufficient) &&
-    (method !== 'MIXED' || canChargeMixed(due, cashPart, cashReceived)) &&
+    (method !== 'MIXED' ||
+      (SISTEMA && formaQueQueda(method, cashPart, mixed) !== null) ||
+      canChargeMixed(due, cashPart, cashReceived)) &&
     (method !== 'COMP' || Boolean(managerPin));
   // Por qué «Cobrar» está apagado, en una línea (16-12: antes un botón gris sin explicación).
   const chargeReason: string | null =
     loading || releaseAsk
       ? null
-      : stage === 'EVENT' || stage === 'DONE'
-        ? 'Elige una función'
-        : stage === 'ZONE'
-          ? 'Elige una sección'
-          : ticketCount < 1
-            ? seatMode
-              ? 'Elige tus asientos en el plano'
-              : 'Elige cuántos boletos'
-            : method === 'CASH' && !cash.sufficient
-              ? cashReceived
-                ? `Faltan ${formatTicketAmount(cash.missing)} de efectivo`
-                : 'Escribe el efectivo recibido'
-              : method === 'MIXED' && !canChargeMixed(due, cashPart, cashReceived)
-                ? 'Completa el pago mixto'
-                : method === 'COMP' && !managerPin
-                  ? 'Falta el PIN de gerente'
-                  : null;
+      : tarjetaSinRed
+        ? AVISO_SIN_RED
+        : stage === 'EVENT' || stage === 'DONE'
+          ? 'Elige una función'
+          : stage === 'ZONE'
+            ? 'Elige una sección'
+            : ticketCount < 1
+              ? seatMode
+                ? 'Elige tus asientos en el plano'
+                : 'Elige cuántos boletos'
+              : method === 'CASH' && !cash.sufficient
+                ? cashReceived
+                  ? `Faltan ${formatTicketAmount(cash.missing)} de efectivo`
+                  : 'Escribe el efectivo recibido'
+                : method === 'MIXED' && !canChargeMixed(due, cashPart, cashReceived)
+                  ? 'Completa el pago mixto'
+                  : method === 'COMP' && !managerPin
+                    ? 'Falta el PIN de gerente'
+                    : null;
+
+  /** Sistema único: cuándo se abrió «Cobrar», para que un doble toque no cobre de una vez. */
+  const entroACobrarRef = useRef(0);
+  useLayoutEffect(() => {
+    if (SISTEMA && stage === 'TENDER') entroACobrarRef.current = Date.now();
+  }, [stage]);
+  /** Sistema único: aparta los lugares y abre la pantalla Cobrar (que es la confirmación). */
+  const irACobrar = async () => {
+    if (loading || enCursoRef.current || totalAsk) return;
+    if (apartandoRef.current || soltandoRef.current) return;
+    if (!eventId || !offer) {
+      showToast('Selecciona evento y zona');
+      return;
+    }
+    if (ticketCount < 1) {
+      showToast(seatMode ? 'Elige tus asientos en el plano' : 'Elige cuántos boletos');
+      return;
+    }
+    if (typeError) {
+      showToast(typeError);
+      return;
+    }
+    if (hasMap && !pickSeats && !holdRef.current.length) {
+      apartandoRef.current = true;
+      const igual = await apartarSugeridas().finally(() => {
+        apartandoRef.current = false;
+      });
+      if (!igual || !holdRef.current.length) return;
+    } else if (seatMode && !holdRef.current.length && !offline) {
+      if (!(await reserveSelection())) return;
+    }
+    setStage('TENDER');
+  };
+
+  /** Sistema único: antes de la terminal siempre se confirma el total; lo ya cobrado solo se registra. */
+  const porConfirmarTotal =
+    SISTEMA &&
+    !tarjetaSinRed &&
+    (method === 'CARD' || method === 'MIXED') &&
+    !intentoRef.current?.terminalCobrada;
+  const butacasRef = useRef(butacasDeVenta);
+  butacasRef.current = butacasDeVenta;
+  const cuantosRef = useRef(ticketCount);
+  cuantosRef.current = ticketCount;
+
+  /**
+   * Aparta con su llave, por cantidad o por butacas: si la respuesta se pierde, repetirlo devuelve el mismo apartado. Si
+   * entre tanto cambió lo que se vende, el anterior se pide con su llave y se devuelve para no dejarlo ocupando lugares.
+   */
+  const apartarConLlave = async (sessionId: string, signal?: AbortSignal) => {
+    const previo = apartadoSinRespuestaRef.current;
+    const lugares = seatMode ? { seatIds: selectedSeats } : { quantity: qty };
+    const mismo =
+      previo?.sessionId === sessionId &&
+      previo.offerId === offer!.id &&
+      previo.quantity === lugares.quantity &&
+      claveDeButacas(previo.seatIds ?? []) === claveDeButacas(lugares.seatIds ?? []);
+    if (previo && !mismo) {
+      await createPosHold(previo, { signal })
+        .then((h) =>
+          devolverLugares(h.holdIds, 'Quedó un apartado anterior; se libera solo al vencer.')
+        )
+        .catch(() => undefined);
+    }
+    const pedido =
+      previo && mismo
+        ? previo
+        : {
+            sessionId,
+            eventId,
+            offerId: offer!.id,
+            ...lugares,
+            idempotencyKey: `caja-${crypto.randomUUID()}`,
+          };
+    apartadoSinRespuestaRef.current = pedido;
+    try {
+      const hold = await createPosHold(pedido, { signal });
+      apartadoSinRespuestaRef.current = null;
+      return hold;
+    } catch (e) {
+      // Con un «no» del servidor no quedó nada; sin respuesta, pudo quedar.
+      const status = (e as { status?: number }).status;
+      if (status && status < 500) apartadoSinRespuestaRef.current = null;
+      throw e;
+    }
+  };
+
+  /**
+   * Aparta los lugares de esta venta, los ensaya con la forma elegida y asegura el apartado para cobrar. `null` = no hay
+   * cifra que confirmar. `senal`: al vencer la espera se corta lo de atrás y ya no toca la venta.
+   */
+  const confirmarTotalDeTerminal = async (senal: AbortSignal) => {
+    if (!eventId || !offer) return null;
+    try {
+      const { sessionId } = requirePosSession();
+      const alConfirmar = ventaRef.current;
+      let butacas = butacasDeVenta;
+      const holds = await apartadosParaLaCifra({
+        actuales: holdRef.current,
+        lugares: ticketCount,
+        deLaCaja: apartadoAlCobrarRef.current === holdRef.current.join(),
+        soltar: () => releaseHolds(),
+        apartar: async () => {
+          const hold = await apartarConLlave(sessionId, senal);
+          if (senal.aborted) {
+            void releasePosHolds(hold.holdIds).catch(() => undefined);
+            throw new Error(SIN_RESPUESTA);
+          }
+          holdRef.current = hold.holdIds;
+          if (!seatMode) {
+            apartadoAlCobrarRef.current = hold.holdIds.join();
+            butacas = hasMap ? (hold.seatIds ?? []) : [];
+            if (hasMap) setAsignadas(butacas);
+          }
+          setHoldIds(hold.holdIds);
+          setHoldExpiresAt(venceAqui(hold));
+          return hold.holdIds;
+        },
+      });
+      if (!holds || senal.aborted) return null;
+      const forma = method === 'MIXED' ? formaReal(method, mixed.parts) : 'CARD';
+      const ensayo =
+        holds.length === ticketCount
+          ? await ensayarCobro(
+              {
+                eventId,
+                offerId: offer.id,
+                holdIds: holds,
+                quantity: ticketCount,
+                ...(butacas.length ? { seatIds: butacas } : {}),
+                ...pagoDelEnsayo(forma, method === 'MIXED' ? mixed.parts : undefined),
+                ...(discountUnlocked && promoCode ? { discountCode: promoCode } : {}),
+                buyerTypes: buyerTypeLines,
+                buyerEmail: buyerEmail.trim() || undefined,
+              },
+              { signal: senal }
+            )
+          : null;
+      if (senal.aborted) return null;
+      if (!ensayo) {
+        showToast(SIN_TOTAL_DE_TERMINAL, 8000);
+        return null;
+      }
+      const estado = await renovarPosHold(holds, sessionId, true, senal);
+      if (senal.aborted) return null;
+      aplicarApartado(holds, estado, true);
+      const aviso = motivoParaNoCobrar(estado);
+      if (aviso) {
+        showToast(aviso, 7000);
+        return null;
+      }
+      if (ventaRef.current !== alConfirmar) {
+        showToast(VENTA_CAMBIO, 8000);
+        return null;
+      }
+      setCotizado({
+        ...ensayo,
+        forma: method,
+        apartado: holds.join(),
+        butacas: claveDeButacas(butacas),
+        venta: alConfirmar,
+      });
+      return {
+        total: ensayo.total,
+        forma,
+        holds,
+        butacas,
+        venta: alConfirmar,
+        vence: estado.tipo === 'VIVO' ? estado.vence : undefined,
+      };
+    } catch (e) {
+      if (!senal.aborted) showToast(friendlyError(e, SIN_TOTAL_DE_TERMINAL), 8000);
+      return null;
+    }
+  };
+
+  /** Paso a): con la cifra confirmada congela la venta y la guarda en el aparato. La terminal todavía no se tocó. */
+  const congelarParaTerminal = async () => {
+    if (!eventId || !offer || !event) return;
+    const sola =
+      method === 'MIXED' && !intentoRef.current?.terminalCobrada
+        ? formaQueQueda(method, cashPart, mixed)
+        : null;
+    if (sola) {
+      setMethod(sola);
+      showToast(
+        `Con una parte en $0 ya no es mixto: quedó en ${sola === 'CASH' ? 'efectivo' : 'tarjeta'}.`
+      );
+      return;
+    }
+    const antes = due;
+    const firma = firmaDeVenta({
+      eventId,
+      offerId: offer.id,
+      quantity: seatMode ? undefined : qty,
+      seatIds: seatMode ? selectedSeats : undefined,
+      method,
+      buyerTypes: buyerTypeLines,
+      discountCode: discountUnlocked && promoCode ? promoCode : undefined,
+    });
+    const arranque = arrancarCobro(intentoRef.current, firma, () => crypto.randomUUID());
+    if (arranque.kind === 'BLOQUEADA') {
+      setRetryNotice(
+        `El cobro anterior no se confirmó y pudo quedar registrado. Deja la venta como estaba (evento, zona, lugares, cantidad y forma de pago) y toca Cobrar: ${SISTEMA ? 'se verá' : 'el servidor dirá'} en qué quedó, sin cobrar dos veces.`
+      );
+      showToast('Primero confirma el cobro anterior');
+      return;
+    }
+    // Si el servidor no contesta, «Confirmando…» no se queda para siempre.
+    const lista = await conTope(confirmarTotalDeTerminal, 20_000).catch(() => {
+      showToast(`${SIN_RESPUESTA} No se cobró: vuelve a intentarlo.`, 8000);
+      return null;
+    });
+    if (!lista) return;
+    if (Math.abs(lista.total - antes) > 0.009) {
+      setCambioDeTotal({ antes, ahora: lista.total });
+      entroACobrarRef.current = Date.now();
+      return;
+    }
+    // Compuerta única: lo apartado y ensayado tiene que ser lo que la pantalla dice vender AHORA.
+    const abierta =
+      ventaRef.current === lista.venta &&
+      puedeAbrirTerminal({
+        conRed: navigator.onLine,
+        forma: lista.forma,
+        apartados: holdRef.current,
+        lugares: cuantosRef.current,
+        butacas: butacasRef.current,
+        ensayo: {
+          total: lista.total,
+          forma: lista.forma,
+          apartados: lista.holds.join(),
+          butacas: claveDeButacas(lista.butacas),
+        },
+        total: antes,
+      });
+    if (!abierta) {
+      showToast(navigator.onLine ? VENTA_CAMBIO : AVISO_SIN_RED, 8000);
+      return;
+    }
+    if (arranque.devolver > 0) {
+      // La venta anterior dejó la tarjeta cobrada y el servidor no la registró: ese dinero se devuelve.
+      addRefund({
+        id: arranque.claveAnterior ?? crypto.randomUUID(),
+        publicId: null,
+        amount: arranque.devolver,
+        cash: 0,
+        card: arranque.devolver,
+        currency: 'MXN',
+        origin: 'SERVER',
+        createdAt: new Date().toISOString(),
+      });
+    }
+    fijarIntento(arranque.intento);
+    const { terminalId, sessionId } = requirePosSession();
+    const mixta = lista.forma === 'MIXED';
+    const v: VentaCongelada = {
+      id: arranque.intento.clientSaleId,
+      estado: 'EN_TERMINAL',
+      creada: new Date().toISOString(),
+      total: lista.total,
+      tarjeta: mixta ? mixed.cardPart : lista.total,
+      moneda: 'MXN',
+      forma: mixta ? 'MIXED' : 'CARD',
+      ...(mixta
+        ? {
+            efectivo: {
+              importe: mixed.cashPart,
+              recibido: mixedCash.received,
+              cambio: mixedCash.change,
+            },
+          }
+        : {}),
+      evento: `${whenLabel(event)} · ${event.title}`,
+      lugares: vistaRef.current?.lugares ?? '',
+      cartel: vistaRef.current?.cartel,
+      desglose: vistaRef.current?.desglose,
+      boletos: ticketCount,
+      holdExpiraEn: lista.vence,
+      cobro: {
+        terminalId,
+        sessionId,
+        eventId,
+        offerId: offer.id,
+        quantity: seatMode ? undefined : qty,
+        seatIds: seatMode ? selectedSeats : undefined,
+        holdIds: lista.holds,
+        paymentMethod: mixta ? 'CASH' : 'CARD',
+        cashierId: getCashierId(),
+        buyerName: buyerName.trim() || undefined,
+        buyerEmail: buyerEmail.trim() || undefined,
+        buyerPhone: buyerPhone.trim() || undefined,
+        discountCode: discountUnlocked && promoCode ? promoCode : undefined,
+        clientSaleId: arranque.intento.clientSaleId,
+        paymentParts: mixta ? mixed.parts : undefined,
+        cashReceived: mixta ? mixedCash.received : undefined,
+        changeGiven: mixta ? mixedCash.change : undefined,
+        expectedTotal: lista.total,
+        totalEnsayado: lista.total,
+        buyerTypes: buyerTypeLines,
+      },
+    };
+    if (!guardarCongelada(localStorage, v)) {
+      showToast(
+        'No se pudo guardar la venta en este equipo. No se cobró: cobra en efectivo o libera espacio.',
+        8000
+      );
+      return;
+    }
+    setCambioDeTotal(null);
+    setNoPaso(false);
+    setCongelada(v);
+  };
+
+  /** La venta congelada ya quedó registrada: mismo final que un cobro normal, con lo congelado. */
+  const ventaCobradaEnTerminal = async (v: VentaCongelada, result: RespuestaDeVenta) => {
+    setCongelada(null);
+    fijarIntento(null);
+    holdRef.current = [];
+    setHoldIds([]);
+    setHoldExpiresAt(null);
+    const rec = await conTope((senal) =>
+      fetchReceipt(result.orderId, v.cobro.terminalId, senal)
+    ).catch(() => null);
+    if (rec) {
+      const enriched: PosReceipt = {
+        ...rec,
+        ...(v.efectivo
+          ? {
+              cashReceived: v.efectivo.recibido,
+              changeGiven: v.efectivo.cambio,
+              paymentParts: v.cobro.paymentParts as PosReceipt['paymentParts'],
+              paymentMethod: 'MIXED',
+            }
+          : {}),
+      };
+      setReceipt(enriched);
+      saveLastReceipt(enriched);
+      void printReceipt(enriched);
+    }
+    const folio = rec?.receiptNumber || result.publicId;
+    clearSaleDraft();
+    setLastBuyer({
+      email: v.cobro.buyerEmail as string | undefined,
+      phone: v.cobro.buyerPhone as string | undefined,
+    });
+    setBuyerName('');
+    setBuyerEmail('');
+    setBuyerPhone('');
+    setBuyerOpen(false);
+    setStage('DONE');
+    setChargedLine(folio ? `Cobrado · ${folio}` : 'Cobrado');
+    setLastChange(v.efectivo ? v.efectivo.cambio : null);
+    if (rec) {
+      setUltimaVenta(
+        `${rec.quantity} ${rec.quantity === 1 ? 'boleto' : 'boletos'} · ${formatTicketAmount(rec.total)}`
+      );
+    }
+    setCashReceived('');
+    setCashPart('');
+    setQty(1);
+    setTypeQty({});
+    setSelectedSeats([]);
+    setCotizado(null);
+    window.dispatchEvent(new Event('bt-shift-refresh'));
+  };
+
+  /** Lo que la pantalla de la terminal le avisa a la caja. */
+  const terminal: TerminalDeCobro = {
+    congelada,
+    vista: vistaRef,
+    alRecuperar: (v) => setCongelada(v),
+    alEnviar: (v) => {
+      setCongelada(v);
+      // «Ya cobré»: queda como cobro enviado; el corte y una recarga lo ven como cobro sin cerrar.
+      const clave = String(v.cobro.clientSaleId);
+      // Tras recargar no queda intento en memoria: se arma con la misma clave.
+      const base =
+        intentoRef.current?.clientSaleId === clave
+          ? intentoRef.current
+          : intentoNuevo(`congelada:${v.id}`, () => clave);
+      fijarIntento(
+        conEnviado(conTerminalCobrada(base, v.tarjeta), {
+          clientSaleId: clave,
+          sale: {
+            tender: v.forma,
+            expectedTotal: v.total,
+            ...(v.forma === 'MIXED' ? { cardAmount: v.tarjeta } : {}),
+          },
+          paymentParts: undefined,
+          cash: null,
+          totalEnsayado: v.total,
+        })
+      );
+    },
+    alNoPasar: () => {
+      setCongelada(null);
+      setNoPaso(true);
+      entroACobrarRef.current = Date.now();
+    },
+    alSubir: (v) => setCongelada(v),
+    alVender: (v, result) => void ventaCobradaEnTerminal(v, result),
+    alSoltar: () => {
+      setCongelada(null);
+      fijarIntento(null);
+      dropSale();
+    },
+    alAnotar: () => {
+      setCongelada(null);
+      fijarIntento(null);
+      // Los lugares siguen apartados para registrarla: la venta nueva no los suelta.
+      holdRef.current = [];
+      setHoldIds([]);
+      setHoldExpiresAt(null);
+      reset();
+    },
+  };
 
   /**
    * «Cobrar» (columna, hoja o Enter) nunca cobra solo: abre «Confirma el cobro» con total, lugares y forma de pago, y solo
@@ -2367,6 +3237,10 @@ function VentaFlow() {
     }
     if (avisoLugares) {
       setAvisoLugares(null);
+      return;
+    }
+    if (SISTEMA && stage !== 'TENDER') {
+      void irACobrar();
       return;
     }
     if (confirmando || loading || enCursoRef.current || totalAsk) return;
@@ -2383,6 +3257,27 @@ function VentaFlow() {
         apartandoRef.current = false;
       });
       if (!igual || !holdRef.current.length) return;
+    }
+    // Sistema único con tarjeta: paso a). Se aparta, se ensaya, se asegura y se congela; la terminal no se toca todavía.
+    if (porConfirmarTotal) {
+      if (preparandoRef.current || cotizando) return;
+      if (Date.now() - entroACobrarRef.current < ESPERA_CONFIRMAR_MS) return;
+      preparandoRef.current = true;
+      // La venta queda fija mientras se aparta y se ensaya.
+      apartandoRef.current = true;
+      setConfirmandoTotal(true);
+      await congelarParaTerminal().finally(() => {
+        preparandoRef.current = false;
+        apartandoRef.current = false;
+        setConfirmandoTotal(false);
+      });
+      return;
+    }
+    if (SISTEMA) {
+      // La pantalla Cobrar ES la confirmación: total, lugares y forma de pago a la vista.
+      if (cotizando || Date.now() - entroACobrarRef.current < ESPERA_CONFIRMAR_MS) return;
+      void sell();
+      return;
     }
     setConfirmando(true);
   };
@@ -2463,6 +3358,7 @@ function VentaFlow() {
   };
 
   const changeEvent = () => {
+    if (ocupada()) return;
     if (holdRef.current.length) setReleaseAsk(true);
     else setStage('EVENT');
   };
@@ -2640,6 +3536,139 @@ function VentaFlow() {
     setSelectedSeats((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
+  const onMetodo = (m: PayMethod) => {
+    if (ocupada()) return;
+    setNoPaso(false);
+    setMethod(m);
+    if (hasMap && !pickSeats && sugeridas.length && !holdRef.current.length)
+      void apartarSugeridas();
+    if (m === 'COMP' && !managerPin) setPendingAuth('COMP');
+    if (m !== 'MIXED' && m !== 'CASH') setCashPart('');
+  };
+
+  /** Sistema único: lo que las pantallas nuevas leen y avisan. La regla de negocio se queda aquí. */
+  const modelo = (): ModeloVenta => ({
+    etapa: stage,
+    eventos: events,
+    cargandoEventos: eventsLoading,
+    filtradas: filteredEvents,
+    filtro: filter,
+    onFiltro: setFilter,
+    filtroRef: filterRef,
+    onElegirEvento: (e) => selectEvent(e as EventRow),
+    evento: event,
+    cuando: whenLabel,
+    onCambiarFuncion: changeEvent,
+    ofertas: offers,
+    oferta: offer,
+    onElegirZona: (id) => {
+      setZonaLibre(false);
+      if (!pickSeats) setMejorActivo(true);
+      selectOffer(id);
+    },
+    onVerButacas: () => {
+      if (stage === 'ZONE') goTickets();
+    },
+    mapData,
+    hayPlano: hasMap,
+    enButacas: seatMode,
+    elegidas: seatMode ? selectedSeats : holdIds.length ? asignadas : sugeridas,
+    onButaca: (id, seatOfferId) => {
+      if (seatMode) {
+        tocarButaca(id, seatOfferId);
+        return;
+      }
+      // Desde «Mejor disponible», tocar un asiento pasa a elegir butaca por butaca (como hoy).
+      previaTurno.current++;
+      alQuitar(() => {
+        setAsignadas([]);
+        setPickSeats(true);
+        cambiarButaca(id, seatOfferId);
+      });
+    },
+    onQuitarButaca: (id) =>
+      alQuitar(() => setSelectedSeats((prev) => prev.filter((x) => x !== id))),
+    onModo: togglePick,
+    cantidad: ticketCount,
+    onCantidad: (n) => {
+      if (!ocupada()) setQty(n);
+    },
+    precio: unitPrice,
+    asignan: asignanTxt,
+    sugerido: !holdIds.length,
+    avisoLugares,
+    onAvisoVisto: () => setAvisoLugares(null),
+    reloj: holdClock,
+    apartados: holdIds.length,
+    avisoApartado,
+    renovando,
+    onRenovar: () => void renovar(true),
+    lugarPerdido,
+    preguntaSoltar: releaseAsk,
+    onSoltarUltimo: () => void releaseLast(),
+    onSeguirCobrando: () => setReleaseAsk(false),
+    total: due,
+    cotizando,
+    totalesPorMetodo: quote?.methodTotals,
+    subtotal,
+    extras,
+    tipos: zoneTypes,
+    tipoCant: typeQty,
+    onTipo: (id, n) => setTypeQty((prev) => ({ ...prev, [id]: n })),
+    tipoError: typeError,
+    compradorAbierto: buyerOpen,
+    onComprador: () => setBuyerOpen((v) => !v),
+    nombre: buyerName,
+    correo: buyerEmail,
+    telefono: buyerPhone,
+    onNombre: setBuyerName,
+    onCorreo: setBuyerEmail,
+    onTelefono: setBuyerPhone,
+    descuentoAbierto: discountUnlocked,
+    codigo: promoCode,
+    onCodigo: setPromoCode,
+    onDescuento: () => setPendingAuth('DISCOUNT'),
+    metodo: method,
+    onMetodo,
+    recibido: cashReceived,
+    onRecibido: setCashReceived,
+    efectivo: cash,
+    billetes: quickCash,
+    onTecla: pressPad,
+    autorizada: Boolean(managerPin),
+    motivo: compReason,
+    onMotivo: setCompReason,
+    porConfirmarTotal,
+    terminal,
+    cambioDeTotal,
+    noPaso,
+    confirmando: confirmandoTotal,
+    tarjetaSinRed,
+    puedeCobrar: canCharge,
+    razon: chargeReason,
+    cobrando: loading,
+    onCobrar: () => void cobrar(),
+    onVolverALugares: () => {
+      if (!loading && !enCursoRef.current) setStage('TICKETS');
+    },
+    recibo: receipt,
+    compradorRecibo: lastBuyer,
+    folio: chargedLine,
+    ultimaVenta,
+    onNueva: () => reset(),
+    onImprimir: () => {
+      if (receipt) printBrowserReceipt(receipt);
+    },
+    sinRed: offline,
+    sinTurno: noShift,
+    onAbrirTurno: () => router.push('/login'),
+    avisoReintento: retryNotice,
+    onEntendido: () => setRetryNotice(null),
+    cobroSinCerrar: hayCobroSinCerrar,
+    onRevisar: () => setPendingAuth('REVISION'),
+    toast,
+  });
+
   const hints: HintV5[] = releaseAsk
     ? [
         { keys: ['Enter'], label: 'Soltar apartado' },
@@ -2787,8 +3816,10 @@ function VentaFlow() {
       backHref="/venta"
       hotkeys={hotkeys}
       escapeGoesBack={false}
-      hotkeysEnabled={!pendingAuth && !totalAsk && !confirmando && !sinRedGuardada}
-      variant="v5"
+      hotkeysEnabled={
+        !pendingAuth && !totalAsk && !confirmando && !sinRedGuardada && !(SISTEMA && congelada)
+      }
+      variant={SISTEMA ? 'sistema' : 'v5'}
       eventHue={eventHue}
       evento={
         conFuncion && event
@@ -2804,270 +3835,271 @@ function VentaFlow() {
       hints={hints}
       footNote="Cortesía y descuento piden el PIN de un gerente"
     >
-      <div
-        className={styles.venta}
-        data-con-funcion={conFuncion ? '' : undefined}
-        data-modo={hasMap && pickSeats ? 'plano' : 'mejor'}
-        data-apartado={holdIds.length ? '' : undefined}
-      >
-        {offline ||
-        noShift ||
-        retryNotice ||
-        (hayCobroSinCerrar && !loading) ||
-        avisoApartado ||
-        lugarPerdido ? (
-          <div className={styles.avisos}>
-            {lugarPerdido ? (
-              <p
-                className={`${styles.aviso} ${styles.avisoMal}`}
-                role="alert"
-                data-aviso-perdido=""
-              >
-                Se perdió el lugar: el apartado venció. Elige los lugares de nuevo.
-              </p>
-            ) : null}
-            {avisoApartado ? (
-              <div className={styles.aviso} role="status" data-aviso-apartado="">
-                <span>{avisoApartado.texto}</span>
-                {avisoApartado.renovable ? (
-                  <button type="button" disabled={renovando} onClick={() => void renovar(true)}>
-                    Más tiempo
+      {VentaSistema ? (
+        <Suspense fallback={null}>
+          <VentaSistema m={modelo()} />
+        </Suspense>
+      ) : (
+        <div
+          className={styles.venta}
+          data-con-funcion={conFuncion ? '' : undefined}
+          data-modo={hasMap && pickSeats ? 'plano' : 'mejor'}
+          data-apartado={holdIds.length ? '' : undefined}
+        >
+          {offline ||
+          noShift ||
+          retryNotice ||
+          (hayCobroSinCerrar && !loading) ||
+          avisoApartado ||
+          lugarPerdido ? (
+            <div className={styles.avisos}>
+              {lugarPerdido ? (
+                <p
+                  className={`${styles.aviso} ${styles.avisoMal}`}
+                  role="alert"
+                  data-aviso-perdido=""
+                >
+                  Se perdió el lugar: el apartado venció. Elige los lugares de nuevo.
+                </p>
+              ) : null}
+              {avisoApartado ? (
+                <div className={styles.aviso} role="status" data-aviso-apartado="">
+                  <span>{avisoApartado.texto}</span>
+                  {avisoApartado.renovable ? (
+                    <button type="button" disabled={renovando} onClick={() => void renovar(true)}>
+                      Más tiempo
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {offline ? (
+                <p className={styles.aviso} role="status">
+                  Sin red. La venta queda guardada en este equipo y el folio dirá «En cola».
+                </p>
+              ) : null}
+              {retryNotice || (hayCobroSinCerrar && !loading) ? (
+                <div className={`${styles.aviso} ${styles.avisoMal}`} role="alert">
+                  <span>
+                    {retryNotice ??
+                      'Hay un cobro sin cerrar. Repítelo con la misma venta o revísalo con un supervisor.'}
+                  </span>
+                  {hayCobroSinCerrar ? (
+                    <button type="button" onClick={() => setPendingAuth('REVISION')}>
+                      Revisar con supervisor
+                    </button>
+                  ) : null}
+                  {retryNotice ? (
+                    <button type="button" onClick={() => setRetryNotice(null)}>
+                      Entendido
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              {noShift ? (
+                <div className={`${styles.aviso} ${styles.avisoMal}`} role="alert">
+                  <span>
+                    <strong>No hay turno abierto.</strong> Abre turno con tu fondo antes de vender:
+                    así el corte cuadra.
+                  </span>
+                  <button type="button" onClick={() => router.push('/login')}>
+                    Abrir turno
                   </button>
-                ) : null}
-              </div>
-            ) : null}
-            {offline ? (
-              <p className={styles.aviso} role="status">
-                Sin red. La venta queda guardada en este equipo y el folio dirá «En cola».
-              </p>
-            ) : null}
-            {retryNotice || (hayCobroSinCerrar && !loading) ? (
-              <div className={`${styles.aviso} ${styles.avisoMal}`} role="alert">
-                <span>
-                  {retryNotice ??
-                    'Hay un cobro sin cerrar. Repítelo con la misma venta o revísalo con un supervisor.'}
-                </span>
-                {hayCobroSinCerrar ? (
-                  <button type="button" onClick={() => setPendingAuth('REVISION')}>
-                    Revisar con supervisor
-                  </button>
-                ) : null}
-                {retryNotice ? (
-                  <button type="button" onClick={() => setRetryNotice(null)}>
-                    Entendido
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-            {noShift ? (
-              <div className={`${styles.aviso} ${styles.avisoMal}`} role="alert">
-                <span>
-                  <strong>No hay turno abierto.</strong> Abre turno con tu fondo antes de vender:
-                  así el corte cuadra.
-                </span>
-                <button type="button" onClick={() => router.push('/login')}>
-                  Abrir turno
-                </button>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
-        <div className={styles.cuerpo}>
-          {conFuncion ? null : (
-            <FuncionesV5
-              events={events}
-              loading={eventsLoading}
-              eligiendo={stage === 'EVENT' || !event}
-              filtradas={filteredEvents}
-              filter={filter}
-              onFilter={setFilter}
-              filterRef={filterRef}
-              selectedId={eventId}
-              onSelect={(row) => selectEvent(row as EventRow)}
-              onCambiar={changeEvent}
-              whenLabel={whenLabel}
-              totalButacas={seatInfo.size || null}
-            />
-          )}
+          <div className={styles.cuerpo}>
+            {conFuncion ? null : (
+              <FuncionesV5
+                events={events}
+                loading={eventsLoading}
+                eligiendo={stage === 'EVENT' || !event}
+                filtradas={filteredEvents}
+                filter={filter}
+                onFilter={setFilter}
+                filterRef={filterRef}
+                selectedId={eventId}
+                onSelect={(row) => selectEvent(row as EventRow)}
+                onCambiar={changeEvent}
+                whenLabel={whenLabel}
+                totalButacas={seatInfo.size || null}
+              />
+            )}
 
-          <SalaV5
-            sinTitulo={conFuncion}
-            titulo={salaTitulo}
-            detalle={detalleSala}
-            chips={chips}
-            miga={(() => {
-              const f = hasMap && focusFamily ? familias.find((x) => x.key === focusFamily) : null;
-              if (!f) return null;
-              const fc = chipFamilias.find((x) => x.key === f.key);
-              return {
-                detalle: [
-                  f.nombre,
-                  fc ? libresTxt(fc.libres) : null,
-                  fc ? `${fc.min !== fc.max ? 'desde ' : ''}${formatTicketAmount(fc.min)}` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · '),
-                onVolver: () => {
+            <SalaV5
+              sinTitulo={conFuncion}
+              titulo={salaTitulo}
+              detalle={detalleSala}
+              chips={chips}
+              miga={(() => {
+                const f =
+                  hasMap && focusFamily ? familias.find((x) => x.key === focusFamily) : null;
+                if (!f) return null;
+                const fc = chipFamilias.find((x) => x.key === f.key);
+                return {
+                  detalle: [
+                    f.nombre,
+                    fc ? libresTxt(fc.libres) : null,
+                    fc ? `${fc.min !== fc.max ? 'desde ' : ''}${formatTicketAmount(fc.min)}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · '),
+                  onVolver: () => {
+                    setFocusFamily('');
+                    setFocusKey((k) => k + 1);
+                  },
+                };
+              })()}
+              onChip={(key) => {
+                if (key === '__todas') {
+                  setZonaLibre(true);
                   setFocusFamily('');
                   setFocusKey((k) => k + 1);
-                },
-              };
-            })()}
-            onChip={(key) => {
-              if (key === '__todas') {
-                setZonaLibre(true);
-                setFocusFamily('');
-                setFocusKey((k) => k + 1);
-                return;
-              }
-              if (hasMap) {
-                const f = familias.find((x) => x.key === key);
-                // Una zona elegida en los chips manda sobre «Cualquier zona».
-                if (f) {
-                  setZonaLibre(false);
-                  if (!pickSeats) setMejorActivo(true);
-                  pickFamily(f);
+                  return;
                 }
-              } else {
-                setFocusFamily((cur) => (cur === key ? '' : key));
-              }
-            }}
-            modo={undefined}
-            barra={hasMap ? null : barra}
-          >
-            {centro}
-          </SalaV5>
-
-          <CobroV5
-            etapa={stage}
-            enVenta={inSale}
-            metodo={method}
-            onMetodo={(m) => {
-              setMethod(m);
-              if (hasMap && !pickSeats && sugeridas.length && !holdRef.current.length)
-                void apartarSugeridas();
-              if (m === 'COMP' && !managerPin) setPendingAuth('COMP');
-              if (m !== 'MIXED' && m !== 'CASH') setCashPart('');
-            }}
-            boletos={ticketCount}
-            renglon={`${ticketCount} × ${offerName(offer)}`}
-            detalle={seatMode && selectedSeats.length ? seatResumen.filas : ''}
-            asientos={(seatMode ? selectedSeats : holdIds.length ? asignadas : []).map((id) => ({
-              id,
-              texto: `${offerName(offer)} · ${textoAsiento(seatInfo.get(id) ?? { id })}`,
-              tarifa: zoneTypes.length ? '' : 'General',
-              precio: unitPrice,
-            }))}
-            ultimaVenta={ultimaVenta}
-            mejor={
-              hasMap && !pickSeats && stage !== 'EVENT' && stage !== 'DONE'
-                ? {
-                    cantidad: qty,
-                    onMenos: () => cambiarCantidad((q) => Math.max(1, q - 1)),
-                    onMas: () => cambiarCantidad((q) => Math.min(20, q + 1)),
-                    zonas: offers
-                      .filter((o) => o.remainingQuantity !== 0 && o.isAvailable !== false)
-                      .map((o) => ({
-                        id: o.id,
-                        nombre: `${offerName(o)} · ${formatTicketAmount(Number(o.basePrice))}`,
-                      })),
-                    zonaId: zonaLibre ? '' : (offer?.id ?? ''),
-                    onZona: (id) => {
-                      if (!id) {
-                        setZonaLibre(true);
-                        if (mejorZona) selectOffer(mejorZona.id);
-                        return;
-                      }
-                      setZonaLibre(false);
-                      setMejorActivo(true);
-                      selectOffer(id);
-                    },
-                    asignan: asignanTxt,
-                    sugerido: !holdIds.length,
-                    aviso: avisoLugares,
-                    buscando: !asignanTxt && stage === 'TICKETS',
-                    onPlano: togglePick,
+                if (hasMap) {
+                  const f = familias.find((x) => x.key === key);
+                  // Una zona elegida en los chips manda sobre «Cualquier zona».
+                  if (f) {
+                    setZonaLibre(false);
+                    if (!pickSeats) setMejorActivo(true);
+                    pickFamily(f);
                   }
-                : null
-            }
-            onQuitarAsiento={
-              seatMode
-                ? (id) => alQuitar(() => setSelectedSeats((prev) => prev.filter((x) => x !== id)))
-                : undefined
-            }
-            onSoltar={
-              !seatMode && holdIds.length ? () => alQuitar(() => setAsignadas([])) : undefined
-            }
-            subtotal={subtotal}
-            extras={extras}
-            due={due}
-            tipos={zoneTypes}
-            tipoCant={typeQty}
-            tiposContados={typedCount}
-            onTipo={(id, n) => setTypeQty((prev) => ({ ...prev, [id]: n }))}
-            tipoError={typeError}
-            compradorAbierto={buyerOpen}
-            onComprador={() => setBuyerOpen((v) => !v)}
-            nombre={buyerName}
-            correo={buyerEmail}
-            telefono={buyerPhone}
-            onNombre={setBuyerName}
-            onCorreo={setBuyerEmail}
-            onTelefono={setBuyerPhone}
-            descuentoAbierto={discountUnlocked}
-            codigo={promoCode}
-            onCodigo={setPromoCode}
-            onDescuento={() => setPendingAuth('DISCOUNT')}
-            recibido={cashReceived}
-            onRecibido={(v) => {
-              if (stage === 'TICKETS') setStage('TENDER');
-              setCashReceived(v);
-            }}
-            cash={cash}
-            billetes={quickCash}
-            onBillete={(monto) => {
-              if (stage === 'TICKETS') setStage('TENDER');
-              setCashReceived(String(monto));
-            }}
-            onTecla={pressPad}
-            parteEfectivo={cashPart}
-            onParteEfectivo={setCashPart}
-            esperandoTarjeta={cardWaiting}
-            autorizada={Boolean(managerPin)}
-            motivo={compReason}
-            onMotivo={setCompReason}
-            ultimoCambio={lastChange}
-            apartadoAviso={releaseAsk}
-            razon={chargeReason}
-            puedeCobrar={canCharge}
-            cobrando={loading}
-            onCobrar={() => void cobrar()}
-            cobrarRef={chargeRef}
-            resumenBarra={
-              inSale && ticketCount > 0
-                ? (() => {
-                    const ids = seatMode ? selectedSeats : holdIds.length ? asignadas : [];
-                    const g = ids.length
-                      ? resumirSeleccion(ids.map((id) => seatInfo.get(id) ?? { id })).globo
-                      : '';
-                    return `${ticketCount} × ${offerName(offer)}${g ? ` · ${g.replace(' · ', ' ')}` : ''}`;
-                  })()
-                : 'Sin venta en curso'
-            }
-            recibo={receipt}
-            folio={chargedLine}
-            onNueva={() => reset()}
-            onImprimir={() => receipt && printBrowserReceipt(receipt)}
-          />
-        </div>
+                } else {
+                  setFocusFamily((cur) => (cur === key ? '' : key));
+                }
+              }}
+              modo={undefined}
+              barra={hasMap ? null : barra}
+            >
+              {centro}
+            </SalaV5>
 
-        {toast ? (
-          <p className={styles.toast} role="status">
-            {toast}
-          </p>
-        ) : null}
-      </div>
+            <CobroV5
+              etapa={stage}
+              enVenta={inSale}
+              metodo={method}
+              onMetodo={onMetodo}
+              boletos={ticketCount}
+              renglon={`${ticketCount} × ${offerName(offer)}`}
+              detalle={seatMode && selectedSeats.length ? seatResumen.filas : ''}
+              asientos={(seatMode ? selectedSeats : holdIds.length ? asignadas : []).map((id) => ({
+                id,
+                texto: `${offerName(offer)} · ${textoAsiento(seatInfo.get(id) ?? { id })}`,
+                tarifa: zoneTypes.length ? '' : 'General',
+                precio: unitPrice,
+              }))}
+              ultimaVenta={ultimaVenta}
+              mejor={
+                hasMap && !pickSeats && stage !== 'EVENT' && stage !== 'DONE'
+                  ? {
+                      cantidad: qty,
+                      onMenos: () => cambiarCantidad((q) => Math.max(1, q - 1)),
+                      onMas: () => cambiarCantidad((q) => Math.min(20, q + 1)),
+                      zonas: offers
+                        .filter((o) => o.remainingQuantity !== 0 && o.isAvailable !== false)
+                        .map((o) => ({
+                          id: o.id,
+                          nombre: `${offerName(o)} · ${formatTicketAmount(Number(o.basePrice))}`,
+                        })),
+                      zonaId: zonaLibre ? '' : (offer?.id ?? ''),
+                      onZona: (id) => {
+                        if (!id) {
+                          setZonaLibre(true);
+                          if (mejorZona) selectOffer(mejorZona.id);
+                          return;
+                        }
+                        setZonaLibre(false);
+                        setMejorActivo(true);
+                        selectOffer(id);
+                      },
+                      asignan: asignanTxt,
+                      sugerido: !holdIds.length,
+                      aviso: avisoLugares,
+                      buscando: !asignanTxt && stage === 'TICKETS',
+                      onPlano: togglePick,
+                    }
+                  : null
+              }
+              onQuitarAsiento={
+                seatMode
+                  ? (id) => alQuitar(() => setSelectedSeats((prev) => prev.filter((x) => x !== id)))
+                  : undefined
+              }
+              onSoltar={
+                !seatMode && holdIds.length ? () => alQuitar(() => setAsignadas([])) : undefined
+              }
+              subtotal={subtotal}
+              extras={extras}
+              due={due}
+              tipos={zoneTypes}
+              tipoCant={typeQty}
+              tiposContados={typedCount}
+              onTipo={(id, n) => setTypeQty((prev) => ({ ...prev, [id]: n }))}
+              tipoError={typeError}
+              compradorAbierto={buyerOpen}
+              onComprador={() => setBuyerOpen((v) => !v)}
+              nombre={buyerName}
+              correo={buyerEmail}
+              telefono={buyerPhone}
+              onNombre={setBuyerName}
+              onCorreo={setBuyerEmail}
+              onTelefono={setBuyerPhone}
+              descuentoAbierto={discountUnlocked}
+              codigo={promoCode}
+              onCodigo={setPromoCode}
+              onDescuento={() => setPendingAuth('DISCOUNT')}
+              recibido={cashReceived}
+              onRecibido={(v) => {
+                if (stage === 'TICKETS') setStage('TENDER');
+                setCashReceived(v);
+              }}
+              cash={cash}
+              billetes={quickCash}
+              onBillete={(monto) => {
+                if (stage === 'TICKETS') setStage('TENDER');
+                setCashReceived(String(monto));
+              }}
+              onTecla={pressPad}
+              parteEfectivo={cashPart}
+              onParteEfectivo={setCashPart}
+              esperandoTarjeta={cardWaiting}
+              autorizada={Boolean(managerPin)}
+              motivo={compReason}
+              onMotivo={setCompReason}
+              ultimoCambio={lastChange}
+              apartadoAviso={releaseAsk}
+              razon={chargeReason}
+              puedeCobrar={canCharge}
+              cobrando={loading}
+              onCobrar={() => void cobrar()}
+              cobrarRef={chargeRef}
+              resumenBarra={
+                inSale && ticketCount > 0
+                  ? (() => {
+                      const ids = seatMode ? selectedSeats : holdIds.length ? asignadas : [];
+                      const g = ids.length
+                        ? resumirSeleccion(ids.map((id) => seatInfo.get(id) ?? { id })).globo
+                        : '';
+                      return `${ticketCount} × ${offerName(offer)}${g ? ` · ${g.replace(' · ', ' ')}` : ''}`;
+                    })()
+                  : 'Sin venta en curso'
+              }
+              recibo={receipt}
+              folio={chargedLine}
+              onNueva={() => reset()}
+              onImprimir={() => receipt && printBrowserReceipt(receipt)}
+            />
+          </div>
+
+          {toast ? (
+            <p className={styles.toast} role="status">
+              {toast}
+            </p>
+          ) : null}
+        </div>
+      )}
 
       {confirmando ? (
         <ConfirmarCobroDialog
@@ -3096,7 +4128,7 @@ function VentaFlow() {
       <ManagerPinDialog
         open={pendingAuth === 'REVISION'}
         title="Revisar el cobro con supervisor"
-        detail="Se busca la venta en el servidor por su clave. Solo se libera la caja si no quedó; lo cobrado pasa a devoluciones. Queda registrado quién lo revisó."
+        detail={`Se busca la venta${SISTEMA ? '' : ' en el servidor'} por su clave. Solo se libera la caja si no quedó; lo cobrado pasa a devoluciones. Queda registrado quién lo revisó.`}
         confirmLabel="Revisar"
         onCancel={() => setPendingAuth(null)}
         onConfirm={revisarConSupervisor}

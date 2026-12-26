@@ -35,7 +35,22 @@ import {
   pendientesDeCierre,
   textosDeBloqueo,
 } from '@/lib/queue-review';
-import { leerIntentoDelAparato } from '@/lib/intento-store';
+import { borrarIntentoDelAparato, leerIntentoDelAparato } from '@/lib/intento-store';
+import {
+  CobrosDeCorte,
+  esDeLaTerminal,
+  lineaDeDevuelta,
+  useCobrosDeTerminal,
+} from '@/components/sistema/corte-terminal';
+import {
+  avisoDeTerminal,
+  cierreConTerminal,
+  efectivoDeTerminal,
+  idDeDevolucion,
+  trasElCorte,
+  type VentaCongelada,
+} from '@/lib/cobro-terminal';
+import { resolveRefund } from '@/lib/pending-refunds';
 import { intentoComprometido, montosPorDevolver } from '@/lib/sale-attempt';
 import type { Hotkey } from '@/lib/hotkeys';
 import {
@@ -77,11 +92,13 @@ const METHOD_LOOK: Record<string, { glyph: GlyphName; tone: Tone }> = {
 /** `billLabel` ya rotula la moneda de 50 centavos como «50¢». */
 const denomLabel = billLabel;
 
-type Prompt = null | 'DROP' | 'CLOSE' | 'HANDOFF' | 'PENDIENTES';
+type Prompt = null | 'DROP' | 'CLOSE' | 'HANDOFF' | 'PENDIENTES' | 'SIN_ASENTAR';
 
 /** Letras mínimas del motivo (el API pide las mismas). */
 const LETRAS_MOTIVO = 8;
 const SIN_LEER = 'No se pudieron leer las ventas guardadas en esta caja. Recarga antes de cerrar.';
+
+const SISTEMA = process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1';
 
 /** Por qué no se puede cerrar ni entregar el turno ahora; null si se puede. */
 async function loQueImpideCerrar(): Promise<string | null> {
@@ -145,7 +162,13 @@ export default function CortePage() {
   const [toast, setToast] = useState<string | null>(null);
   // Ventas sin red de esta caja: con alguna sin registrar el corte no cierra sin gerente y motivo (25-12-2026).
   const { ventas: enCola, error: colaIlegible } = useVentasEnCola();
+  // Lo cobrado en la terminal sin registrar (el aparato, también con el sistema único apagado; y el servidor).
+  const deTerminal = useCobrosDeTerminal(
+    SISTEMA,
+    (enCola ?? []).map((v) => v.id)
+  );
   const [motivo, setMotivo] = useState('');
+  const [sinAsentar, setSinAsentar] = useState('');
   const [sinRed, setSinRed] = useState(false);
   useEffect(() => {
     const ver = () => setSinRed(!navigator.onLine);
@@ -244,6 +267,12 @@ export default function CortePage() {
     }
   }
 
+  /** Marca en el aparato lo que ya salió dicho en el corte y quita su aviso. */
+  function salenDelCorte(ids: string[]) {
+    for (const id of trasElCorte(localStorage, ids)) resolveRefund(idDeDevolucion({ id }));
+    deTerminal.releer();
+  }
+
   const closeShift = useCallback(
     async (pin?: string, gerente?: { motivo: string }) => {
       const sessionId = getSessionId();
@@ -251,7 +280,12 @@ export default function CortePage() {
         showToast('No hay turno abierto. Ábrelo desde el inicio de sesión.');
         return;
       }
-      if (revisarCobroSinCerrar()) {
+      // Lo cobrado en la terminal sin registrar detiene el corte; con gerente sale anotado en él.
+      const delServidor = await deTerminal.releerServidor();
+      const terminal = deTerminal.releer();
+      const { lista: deCaja, devueltas } = deTerminal.separar(terminal ?? [], delServidor);
+      const sinCerrar = revisarCobroSinCerrar();
+      if (sinCerrar && !(gerente && esDeLaTerminal(deCaja))) {
         setPrompt(null);
         showToast('Hay un cobro sin cerrar: resuélvelo en Venta antes de cerrar el turno.');
         return;
@@ -260,7 +294,9 @@ export default function CortePage() {
       try {
         const filas = await listQueue().catch(() => null);
         if (!gerente) {
-          const falta = await loQueImpideCerrar();
+          const falta =
+            (await loQueImpideCerrar()) ??
+            (terminal === null ? SIN_LEER : avisoDeTerminal(deCaja, money, SISTEMA));
           if (falta) {
             setPrompt(null);
             showToast(falta);
@@ -268,9 +304,13 @@ export default function CortePage() {
           }
         }
         // El API guarda hasta 200 por corte: las que no quepan siguen sin marcar y salen en el siguiente.
-        const pendientes =
+        const deCola =
           gerente && filas ? pendientesDeCierre(filas, getCashierId()).slice(0, 200) : [];
-        const sinLeer = Boolean(gerente) && !filas;
+        const conTerminal = gerente
+          ? cierreConTerminal(terminal && deCaja, filas ? deCola : null)
+          : null;
+        const pendientes = conTerminal ? conTerminal.pendientes : deCola;
+        const sinLeer = Boolean(conTerminal?.sinLeer);
         const data = await endSession(
           sessionId,
           counted,
@@ -280,13 +320,20 @@ export default function CortePage() {
             : undefined
         );
         // Ya reportadas: siguen en la lista, pero no vuelven a detener el siguiente corte.
-        if (pendientes.length) {
+        if (deCola.length) {
           await markSupervisorClosed(
-            pendientes.map((p) => p.clientSaleId),
+            deCola.map((p) => p.clientSaleId),
             getCashierId()
           );
         }
-        setClosedReport(data);
+        if (gerente && deCaja.length) {
+          const intento = leerIntentoDelAparato();
+          if (intento && esDeLaTerminal(deCaja)) borrarIntentoDelAparato(intento.clientSaleId);
+        }
+        // Lo que quedó dicho en este corte ya no detiene ni avisa en el siguiente.
+        salenDelCorte([...devueltas.map((v) => v.id), ...(conTerminal?.anotadas ?? [])]);
+        revisarCobroSinCerrar();
+        setClosedReport({ ...data, devueltas });
         setClosed(true);
         setPrompt(null);
         localStorage.removeItem('boletera_pos_session');
@@ -295,13 +342,19 @@ export default function CortePage() {
         listZReports(resolveOrgId())
           .then((list) => setZReports(Array.isArray(list) ? list.slice(0, 3) : []))
           .catch(() => undefined);
-        printCorte({ ...(report ?? {}), ...data });
+        printCorte({ ...(report ?? {}), ...data, devueltas });
       } catch (err) {
         // Con gerente, el error se dice dentro de su diálogo (detrás de él, el aviso no se veía).
         if (gerente) throw err;
-        const body = (err as { body?: { code?: string } } | null)?.body;
+        const body = (err as { body?: { code?: string; message?: string } } | null)?.body;
         if (!pin && body?.code === 'PIN_REQUERIDO') {
           setPrompt('CLOSE');
+          return;
+        }
+        // Quedan devoluciones sin registrar que esta caja no tenía en su lista: lo cierra un gerente.
+        if (SISTEMA && !pin && body?.code === 'PIN_GERENTE_REQUERIDO') {
+          setSinAsentar(body.message ?? '');
+          setPrompt('SIN_ASENTAR');
           return;
         }
         showToast(friendlyError(err, 'No se pudo cerrar el turno'));
@@ -324,7 +377,12 @@ export default function CortePage() {
       showToast('Indica el correo del cajero entrante');
       return;
     }
-    const falta = await loQueImpideCerrar();
+    const delServidor = await deTerminal.releerServidor();
+    const terminal = deTerminal.releer();
+    const { lista: deCaja, devueltas } = deTerminal.separar(terminal ?? [], delServidor);
+    const falta =
+      (await loQueImpideCerrar()) ??
+      (terminal === null ? SIN_LEER : avisoDeTerminal(deCaja, money, SISTEMA));
     if (falta) {
       setPrompt(null);
       showToast(falta);
@@ -338,11 +396,12 @@ export default function CortePage() {
         openingCash: counted,
         managerPin: pin,
       });
-      setClosedReport(data.closed);
+      salenDelCorte(devueltas.map((v) => v.id));
+      setClosedReport({ ...data.closed, devueltas });
       setHandoffDone(true);
       setClosed(true);
       setPrompt(null);
-      printCorte({ ...(report ?? {}), ...data.closed });
+      printCorte({ ...(report ?? {}), ...data.closed, devueltas });
       // El turno nuevo NO puede seguir con el token del cajero saliente: todas
       // sus ventas quedarían firmadas por la persona equivocada. Se cierra la
       // sesión local y el entrante se identifica con SUS credenciales — pero
@@ -363,6 +422,7 @@ export default function CortePage() {
       pendientes?: { cuantas: number; total: number; motivo: string; sinLeer?: boolean };
       closingCashCounted?: number;
       variance?: number;
+      devueltas?: VentaCongelada[];
     };
     const terminal = getTerminalLabel();
     const lines = [
@@ -376,6 +436,18 @@ export default function CortePage() {
       `Total ventas: ${money(Number(r.totalRevenue ?? 0))}`,
       `Fondo inicial: ${money(Number(r.openingCash ?? 0))}`,
       `Ventas efectivo: ${money(Number(r.cashSales ?? 0))}`,
+      ...(Number(r.efectivoSinBoleto) > 0
+        ? [`Efectivo cobrado sin boleto: ${money(Number(r.efectivoSinBoleto))}`]
+        : []),
+      ...(Number(r.devueltoEnCaja) > 0
+        ? [`Devuelto del cajón: ${money(Number(r.devueltoEnCaja))}`]
+        : []),
+      ...(Number(r.devolucionesSinPin) > 0
+        ? [`Devoluciones sin PIN: ${Number(r.devolucionesSinPin)}`]
+        : []),
+      ...(Number(r.devolucionesPorRegistrar) > 0
+        ? [`Devoluciones por registrar: ${money(Number(r.devolucionesPorRegistrar))}`]
+        : []),
       `Retiros: ${money(Number(r.dropsTotal ?? 0))}`,
       `Esperado en caja: ${money(Number(r.expectedCash ?? expected))}`,
       `Contado: ${money(Number(r.closingCashCounted ?? counted))}`,
@@ -388,6 +460,7 @@ export default function CortePage() {
             `Motivo: ${r.pendientes.motivo}`,
           ]
         : []),
+      ...(r.devueltas ?? []).map(lineaDeDevuelta),
       '',
       ...(useDenominations
         ? MXN_DENOMINATIONS.filter((d) => Number(counts[String(d)]) > 0).map(
@@ -450,13 +523,32 @@ export default function CortePage() {
     () => pendientesDeCierre(enCola ?? [], cajeroId),
     [enCola, cajeroId]
   );
+  // Lo que el servidor ya cuenta en el esperado no se aparta.
+  const contadas = report?.contadasSinBoleto;
   const efectivoAparte = useMemo(
-    () => efectivoSinRegistrar(enCola ?? [], cajeroId),
-    [enCola, cajeroId]
+    () =>
+      efectivoSinRegistrar(
+        (enCola ?? []).filter((v) => !contadas?.includes(v.id)),
+        cajeroId
+      ),
+    [enCola, cajeroId, contadas]
   );
   const [resolviendo, setResolviendo] = useState(false);
-  const bloqueado = colaIlegible || bloqueo.kind !== 'LIBRE';
-  const montoSinRegistrar = round2(porRegistrar.reduce((s, v) => s + v.total, 0));
+  const ilegible = colaIlegible || deTerminal.ilegible;
+  const bloqueado = ilegible || bloqueo.kind !== 'LIBRE' || deTerminal.lista.length > 0;
+  const cuantasSinRegistrar = porRegistrar.length + deTerminal.lista.length;
+  const montoSinRegistrar = round2(
+    [...porRegistrar, ...deTerminal.lista].reduce((s, v) => s + v.total, 0)
+  );
+  const efectivoFuera = round2(
+    efectivoAparte +
+      efectivoDeTerminal(
+        deTerminal.lista.filter((v) => !contadas?.includes(v.cobro.clientSaleId ?? v.id))
+      )
+  );
+  // Con gerente sí se cierra lo de la terminal; otro cobro sin cerrar lo sigue impidiendo.
+  const cobroQueFrena = cobroSinCerrar && !esDeLaTerminal(deTerminal.lista) ? cobroSinCerrar : null;
+  const devueltasDichas = (closedReport?.devueltas ?? []) as VentaCongelada[];
   const cerradoCon = closedReport?.pendientes as
     | { cuantas: number; total: number; sinLeer?: boolean }
     | undefined;
@@ -489,6 +581,14 @@ export default function CortePage() {
 
           {/* Fuera del turno: tras cerrar o cambiar de cajero, las ventas de esta caja siguen a la vista. */}
           {enCola ? <PorRevisar ventas={enCola} alPreguntar={setResolviendo} /> : null}
+          {deTerminal.lista.length || deTerminal.devueltas.length || deTerminal.sinCobro.length ? (
+            <CobrosDeCorte
+              lista={deTerminal.lista}
+              devueltas={deTerminal.devueltas}
+              sinCobro={deTerminal.sinCobro}
+              conVenta={SISTEMA}
+            />
+          ) : null}
 
           {!cargado ? (
             <div className={styles.esqV5} role="status" aria-label="Cargando el turno">
@@ -588,9 +688,9 @@ export default function CortePage() {
                   </div>
                 </section>
                 {/* Turno sin ventas (revisor, 25-12): que se entienda por qué solo se cuenta el fondo. */}
-                {efectivoAparte > 0 && !closed ? (
+                {efectivoFuera > 0 && !closed ? (
                   <p className={styles.vacioTurno} role="note">
-                    Aparta {money(efectivoAparte)} de ventas por revisar: ese efectivo no entra en
+                    Aparta {money(efectivoFuera)} de ventas por revisar: ese efectivo no entra en
                     «Esperado en caja».
                   </p>
                 ) : report.totalTransactions === 0 ? (
@@ -614,12 +714,35 @@ export default function CortePage() {
                       <dt>+ Efectivo vendido</dt>
                       <dd>{money(report.cashSales ?? 0)}</dd>
                     </div>
+                    {Number(report.efectivoSinBoleto) > 0 ? (
+                      <div>
+                        <dt>+ Efectivo cobrado sin boleto</dt>
+                        <dd>{money(Number(report.efectivoSinBoleto))}</dd>
+                      </div>
+                    ) : null}
+                    {Number(report.devueltoEnCaja) > 0 ? (
+                      <div>
+                        <dt>− Devuelto del cajón</dt>
+                        <dd>{money(Number(report.devueltoEnCaja))}</dd>
+                      </div>
+                    ) : null}
+                    {Number(report.devolucionesSinPin) > 0 ? (
+                      <div>
+                        <dt>Devoluciones sin PIN</dt>
+                        <dd>{Number(report.devolucionesSinPin)}</dd>
+                      </div>
+                    ) : null}
                     <div>
                       <dt>− Retiros</dt>
                       <dd>{money(report.dropsTotal ?? 0)}</dd>
                     </div>
                   </dl>
                 )}
+                {Number(report.devolucionesPorRegistrar) > 0 && !closed ? (
+                  <p className={styles.vacioTurno} role="note">
+                    Devoluciones por registrar: {money(Number(report.devolucionesPorRegistrar))}
+                  </p>
+                ) : null}
                 {!closed && report && (
                   <>
                     <div className={styles.actions}>
@@ -629,7 +752,7 @@ export default function CortePage() {
                       <Button
                         variant="secondary"
                         size="lg"
-                        disabled={!countEntered || Boolean(cobroSinCerrar) || bloqueado}
+                        disabled={!countEntered || Boolean(cobroQueFrena) || bloqueado}
                         aria-describedby={bloqueado ? 'corte-pendientes' : undefined}
                         onClick={() => setPrompt('HANDOFF')}
                       >
@@ -655,11 +778,9 @@ export default function CortePage() {
                         <TicketButton
                           className={botonOro}
                           fullWidth
-                          disabled={
-                            loading || !countEntered || Boolean(cobroSinCerrar) || bloqueado
-                          }
+                          disabled={loading || !countEntered || Boolean(cobroQueFrena) || bloqueado}
                           aria-describedby={
-                            cobroSinCerrar
+                            cobroQueFrena
                               ? 'corte-cobro'
                               : bloqueado
                                 ? 'corte-pendientes'
@@ -675,24 +796,29 @@ export default function CortePage() {
                     </div>
                     {bloqueado ? (
                       <div id="corte-pendientes" className={styles.bloqueo} role="status">
-                        {colaIlegible ? (
+                        {ilegible ? (
                           <p>{SIN_LEER}</p>
                         ) : (
                           textosDeBloqueo(bloqueo).map((t) => <p key={t}>{t}</p>)
                         )}
+                        {deTerminal.lista.length ? (
+                          <p>{avisoDeTerminal(deTerminal.lista, money, SISTEMA)}</p>
+                        ) : null}
                         <p>
                           {sinRed
                             ? 'Sin red el corte no se puede registrar. Puedes salir: las ventas quedan guardadas en esta caja.'
                             : 'Si no se puede resolver ahora, un gerente cierra el corte con su PIN y un motivo.'}
                         </p>
-                        {!sinRed && !countEntered && !cobroSinCerrar ? (
+                        {!sinRed && !countEntered && !cobroQueFrena ? (
                           <p>Primero cuenta el efectivo.</p>
                         ) : null}
                         <div className={styles.bloqueoAcciones}>
-                          <a href="#por-revisar">Ver las ventas</a>
+                          {deTerminal.lista.length && !enCola?.length ? null : (
+                            <a href="#por-revisar">Ver las ventas</a>
+                          )}
                           <button
                             type="button"
-                            disabled={sinRed || loading || !countEntered || Boolean(cobroSinCerrar)}
+                            disabled={sinRed || loading || !countEntered || Boolean(cobroQueFrena)}
                             onClick={() => {
                               setMotivo('');
                               setPrompt('PENDIENTES');
@@ -712,11 +838,11 @@ export default function CortePage() {
                     </ReasonNote>
                     <ReasonNote
                       id="corte-cobro"
-                      show={Boolean(cobroSinCerrar)}
+                      show={Boolean(cobroQueFrena)}
                       className={styles.reason}
                     >
-                      {cobroSinCerrar && cobroSinCerrar.card > 0
-                        ? `La terminal cobró ${money(cobroSinCerrar.card)} en una venta sin cerrar. `
+                      {cobroQueFrena && cobroQueFrena.card > 0
+                        ? `La terminal cobró ${money(cobroQueFrena.card)} en una venta sin cerrar. `
                         : 'Hay un cobro sin cerrar. '}
                       Ve a Venta para repetirlo o revisarlo con supervisor: el turno no cierra hasta
                       resolverlo.
@@ -884,6 +1010,11 @@ export default function CortePage() {
                   ? 'Turno entregado al cajero entrante.'
                   : 'Corte guardado en el sistema.'}
               </p>
+              {devueltasDichas.map((v) => (
+                <p key={v.id} className={styles.marcado}>
+                  {lineaDeDevuelta(v)}
+                </p>
+              ))}
               {cerradoCon ? (
                 <p className={styles.marcado}>
                   {cerradoCon.sinLeer
@@ -1006,12 +1137,12 @@ export default function CortePage() {
         open={prompt === 'PENDIENTES'}
         title="Cerrar con ventas por revisar"
         detail={
-          colaIlegible
+          ilegible
             ? 'No se pudo leer la lista de ventas sin red de esta caja. El corte queda marcado así.'
-            : `${porRegistrar.length === 1 ? '1 venta' : `${porRegistrar.length} ventas`} por ${money(
+            : `${cuantasSinRegistrar === 1 ? '1 venta' : `${cuantasSinRegistrar} ventas`} por ${money(
                 montoSinRegistrar
-              )} ${porRegistrar.length === 1 ? 'queda' : 'quedan'} en la lista de esta caja y administración ${
-                porRegistrar.length === 1 ? 'la' : 'las'
+              )} ${cuantasSinRegistrar === 1 ? 'queda' : 'quedan'} en la lista de esta caja y administración ${
+                cuantasSinRegistrar === 1 ? 'la' : 'las'
               } verá en «esperan tu decisión».`
         }
         confirmLabel="Cerrar corte"
@@ -1032,6 +1163,17 @@ export default function CortePage() {
           inputSize="lg"
         />
       </ManagerPinDialog>
+
+      {SISTEMA ? (
+        <ManagerPinDialog
+          open={prompt === 'SIN_ASENTAR'}
+          title="Faltan devoluciones por registrar"
+          detail={sinAsentar}
+          confirmLabel="Cerrar corte"
+          onCancel={() => setPrompt(null)}
+          onConfirm={(pin) => closeShift(pin)}
+        />
+      ) : null}
 
       <ManagerPinDialog
         open={prompt === 'HANDOFF'}

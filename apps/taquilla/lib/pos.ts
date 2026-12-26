@@ -108,6 +108,13 @@ export type SessionSummary = {
   cashVariancePinThreshold?: number;
   startTime: string;
   endTime: string;
+  /** Ventas sin boletos cuyo efectivo ya está en el esperado: la caja no pide apartarlo. */
+  contadasSinBoleto?: string[];
+  /** Movimientos del cajón y lo que falta registrar; `null` con corte ciego. */
+  efectivoSinBoleto?: number | null;
+  devueltoEnCaja?: number | null;
+  devolucionesSinPin?: number | null;
+  devolucionesPorRegistrar?: number | null;
   recentSales: Array<{
     orderId: string;
     publicId: string;
@@ -203,6 +210,8 @@ export type SaleDraft = {
   holdExpiresAt?: number;
   asignadas?: string[];
   pickSeats?: boolean;
+  /** El apartado lo hizo la caja al confirmar o al cobrar, no la persona. */
+  holdDeLaCaja?: boolean;
 };
 
 export function saveSaleDraft(draft: SaleDraft) {
@@ -345,15 +354,22 @@ function normalizeHold(res: StaffHoldResponse) {
  * los pone el servidor a partir del JWT. Las cabeceras `x-channel` /
  * `x-cashier-id` ya no existen — las rutas públicas responden 403 si llegan.
  */
-export async function createPosHold(params: {
-  sessionId: string;
-  eventId: string;
-  offerId?: string;
-  seatIds?: string[];
-  quantity?: number;
-}) {
+export async function createPosHold(
+  params: {
+    sessionId: string;
+    eventId: string;
+    offerId?: string;
+    seatIds?: string[];
+    quantity?: number;
+    /** La misma llave devuelve el mismo apartado si la primera respuesta se perdió. */
+    idempotencyKey?: string;
+  },
+  opciones: { signal?: AbortSignal } = {}
+) {
   const res = await apiJson<StaffHoldResponse>('/inventory/staff/holds', {
     method: 'POST',
+    signal: opciones.signal,
+    ...(params.idempotencyKey ? { headers: { 'Idempotency-Key': params.idempotencyKey } } : {}),
     body: JSON.stringify({
       eventId: params.eventId,
       offerId: params.offerId,
@@ -407,9 +423,15 @@ async function apartadoDelTurno(path: string, init?: RequestInit): Promise<Estad
  * Alarga el MISMO apartado de este turno (nunca lo suelta). `paraCobrar`: la confirmación de antes de abrir la terminal,
  * que asegura el tiempo del cobro.
  */
-export function renovarPosHold(holdIds: string[], sessionId: string, paraCobrar = false) {
+export function renovarPosHold(
+  holdIds: string[],
+  sessionId: string,
+  paraCobrar = false,
+  signal?: AbortSignal
+) {
   return apartadoDelTurno('/inventory/staff/holds/renew', {
     method: 'POST',
+    signal,
     body: JSON.stringify({ holdIds, sessionId, ...(paraCobrar ? { paraCobrar: true } : {}) }),
   });
 }
@@ -458,39 +480,45 @@ export type CheckoutResult = {
   changeGiven?: number;
 };
 
-export async function posCheckout(params: {
-  terminalId: string;
-  sessionId: string;
-  eventId: string;
-  offerId: string;
-  quantity?: number;
-  seatIds?: string[];
-  holdIds?: string[];
-  paymentMethod: 'CASH' | 'CARD' | 'COMP';
-  cashierId?: string;
-  buyerName?: string;
-  buyerEmail?: string;
-  buyerPhone?: string;
-  isComp?: boolean;
-  compReason?: string;
-  managerPin?: string;
-  discountCode?: string;
-  clientSaleId?: string;
-  paymentParts?: PaymentPart[];
-  cashReceived?: number;
-  changeGiven?: number;
-  /**
-   * El total que el cajero tiene en pantalla (en mixto, el completo). Si el total real es mayor, el API no cobra ni crea
-   * la orden y responde 409 `ORDER_TOTAL_CHANGED`; menor o igual no pide nada. Las cortesías no lo mandan.
-   */
-  expectedTotal?: number;
-  /** Boletos con tipo de comprador (INAPAM, Niño…); el resto es general. */
-  buyerTypes?: { buyerTypeId: string; quantity: number }[];
-}) {
+export async function posCheckout(
+  params: {
+    terminalId: string;
+    sessionId: string;
+    eventId: string;
+    offerId: string;
+    quantity?: number;
+    seatIds?: string[];
+    holdIds?: string[];
+    paymentMethod: 'CASH' | 'CARD' | 'COMP';
+    cashierId?: string;
+    buyerName?: string;
+    buyerEmail?: string;
+    buyerPhone?: string;
+    isComp?: boolean;
+    compReason?: string;
+    managerPin?: string;
+    discountCode?: string;
+    clientSaleId?: string;
+    paymentParts?: PaymentPart[];
+    cashReceived?: number;
+    changeGiven?: number;
+    /**
+     * El total que el cajero tiene en pantalla (en mixto, el completo). Si el total real es mayor, el API no cobra ni crea
+     * la orden y responde 409 `ORDER_TOTAL_CHANGED`; menor o igual no pide nada. Las cortesías no lo mandan.
+     */
+    expectedTotal?: number;
+    /** El total del ensayo, ya dado a la terminal: si la orden saldría distinta (arriba o abajo), 409. */
+    totalEnsayado?: number;
+    /** Boletos con tipo de comprador (INAPAM, Niño…); el resto es general. */
+    buyerTypes?: { buyerTypeId: string; quantity: number }[];
+  },
+  opciones: { signal?: AbortSignal } = {}
+) {
   const clientSaleId = params.clientSaleId || crypto.randomUUID();
   const isComp = params.isComp || params.paymentMethod === 'COMP';
   return apiJson<CheckoutResult>('/taquilla/checkout', {
     method: 'POST',
+    signal: opciones.signal,
     body: JSON.stringify({
       terminalId: params.terminalId,
       sessionId: params.sessionId,
@@ -513,16 +541,20 @@ export async function posCheckout(params: {
         paymentParts: params.paymentParts,
         cashReceived: params.cashReceived,
         changeGiven: params.changeGiven,
+        // La caja nueva anota lo que devuelve: lo cobrado sin boletos cuenta en su corte hasta entonces.
+        ...(process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1' ? { registraDevoluciones: true } : {}),
         ...(params.expectedTotal != null && !isComp ? { expectedTotal: params.expectedTotal } : {}),
+        ...(params.totalEnsayado != null && !isComp ? { totalEnsayado: params.totalEnsayado } : {}),
         ...(params.buyerTypes?.length ? { buyerTypes: params.buyerTypes } : {}),
       },
     }),
   });
 }
 
-export async function fetchReceipt(orderId: string, terminalId: string) {
+export async function fetchReceipt(orderId: string, terminalId: string, signal?: AbortSignal) {
   const rec = await apiJson<PosReceipt>(
-    `/taquilla/receipt/${encodeURIComponent(orderId)}?terminalId=${encodeURIComponent(terminalId)}`
+    `/taquilla/receipt/${encodeURIComponent(orderId)}?terminalId=${encodeURIComponent(terminalId)}`,
+    { signal }
   );
   return { ...rec, orderId };
 }
@@ -659,6 +691,9 @@ export function reviewSale(data: {
   managerPin: string;
   cashToRefund: number;
   cardToRefund: number;
+  /** El turno que cobró. */
+  sessionId?: string;
+  registraDevoluciones?: boolean;
 }) {
   return apiJson<{
     decision: 'SOLD' | 'PENDING' | 'RELEASE';
@@ -918,7 +953,11 @@ export async function syncOfflineSales(
       transactions: transactions.map((t) => ({
         sessionId: t.sessionId,
         clientSaleId: t.clientSaleId,
-        checkoutData: { ...t.checkoutData, clientSaleId: t.clientSaleId },
+        checkoutData: {
+          ...t.checkoutData,
+          clientSaleId: t.clientSaleId,
+          ...(process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1' ? { registraDevoluciones: true } : {}),
+        },
       })),
     }),
   });

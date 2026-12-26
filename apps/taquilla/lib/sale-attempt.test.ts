@@ -78,6 +78,13 @@ test('cambia la venta cuando cambia cualquiera de sus datos', () => {
   assert.notEqual(f, firmaDeVenta({ ...base, buyerTypes: [{ buyerTypeId: 'nino', quantity: 1 }] }));
 });
 
+test('la clave distingue efectivo, tarjeta y mixto', () => {
+  const firmas = (['CASH', 'CARD', 'MIXED'] as const).map((method) =>
+    firmaDeVenta({ ...base, method })
+  );
+  assert.equal(new Set(firmas).size, 3);
+});
+
 test('el total y el reparto del mixto no cambian la venta (la cotización llega sola)', () => {
   const conTotal = (t: number, c: number) =>
     firmaDeVenta({ ...base, method: 'MIXED', expectedTotal: t, cashPart: c } as DatosDeFirma);

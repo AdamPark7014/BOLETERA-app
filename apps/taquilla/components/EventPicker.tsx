@@ -1,8 +1,8 @@
 'use client';
 
 import type { Ref } from 'react';
-import { stockImageForCategory } from '@boletera/shared';
 import { Field, StageArt, formatTicketAmount } from '@boletera/ui';
+import { arteDeFuncion, type EventoConArte } from '@/lib/arte-evento';
 import { eventWhenText } from '@/lib/event-zone';
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
 import styles from './EventPicker.module.scss';
@@ -18,6 +18,8 @@ export type EventPickerRow = {
   timezone?: string | null;
   venue?: { name: string; timezone?: string | null };
   offers?: EventPickerOffer[];
+  image?: string | null;
+  artwork?: EventoConArte['artwork'];
 };
 
 /** «Desde $380» sin centavos cuando el precio es entero; con centavos si no lo es («Desde $380.50»). */
@@ -102,6 +104,8 @@ export function EventPicker({
             const price = prices.length ? Math.min(...prices) : 0;
             // «Hoy» y la hora son los del recinto de la función («· hora de Cancún» solo fuera de la hora de CDMX).
             const when = eventWhenText(row.startsAt, row);
+            // Sin arte propio queda la silueta del escenario; nada se pide fuera.
+            const arte = arteDeFuncion(row);
             return (
               <li key={row.id}>
                 <button
@@ -111,17 +115,18 @@ export function EventPicker({
                 >
                   <span className={styles.thumb}>
                     <StageArt seed={row.id} fade={false} />
-                    <img
-                      src={stockImageForCategory(row.category, row.title).replace(
-                        'w=1400',
-                        'w=160'
-                      )}
-                      alt=""
-                      width={56}
-                      height={56}
-                      loading="lazy"
-                      decoding="async"
-                    />
+                    {arte ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- arte del catálogo, sin optimizador en la caja
+                      <img
+                        src={arte}
+                        alt=""
+                        width={56}
+                        height={56}
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => (e.currentTarget.hidden = true)}
+                      />
+                    ) : null}
                   </span>
                   <span className={styles.eventText}>
                     <strong>{row.title}</strong>

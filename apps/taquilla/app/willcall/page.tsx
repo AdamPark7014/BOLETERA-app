@@ -2,7 +2,7 @@
 
 import { friendlyError } from '@/lib/errors';
 import { formatTime as uiTime } from '@boletera/ui';
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { getTaquillaToken } from '@/lib/auth';
@@ -23,6 +23,12 @@ import { leerCodigo } from '@/lib/codigo-escaneado';
 import { useLectorUsb } from '@/lib/use-lector-usb';
 import styles from './willcall.module.scss';
 import { Glyph, IconTile } from '@/components/Glyph';
+
+/** Sistema único: con el interruptor apagado (lo normal) ni su código ni su CSS viajan. */
+const EntregarSistema =
+  process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1'
+    ? lazy(() => import('@/components/sistema/Entregar').then((m) => ({ default: m.Entregar })))
+    : null;
 
 type Row = {
   orderId: string;
@@ -209,6 +215,55 @@ export default function WillcallPage() {
   async function reprint(orderId: string) {
     const rec = await fetchReceipt(orderId, getTerminalId() || 'terminal');
     await printReceipt(rec, { reimpresion: true });
+  }
+
+  if (EntregarSistema) {
+    return (
+      <PosShell
+        title="Entregar boletos"
+        backHref="/venta"
+        size="wide"
+        hotkeys={hotkeys}
+        escapeGoesBack={false}
+        variant="sistema"
+      >
+        <Suspense fallback={null}>
+          <EntregarSistema
+            m={{
+              q,
+              buscador: searchRef,
+              onQ: setQ,
+              onBuscar: (e) => void search(e),
+              onEscaneado: (c) => void buscarEscaneado(c),
+              onVerPendientes: () => {
+                setQ('');
+                setSearched(false);
+                setVerified({});
+                void loadPending();
+              },
+              buscado: searched,
+              cargado: pending,
+              cargando: loading,
+              filas: rows,
+              elegida: selected,
+              verificada: Boolean(selected && verified[selected.orderId]),
+              aviso: toast,
+              onElegir: (id) => {
+                setSelectedId(id);
+                setVerified((v) => ({ ...v, [id]: false }));
+              },
+              onVerificar: () => {
+                if (selected) {
+                  setVerified((v) => ({ ...v, [selected.orderId]: !v[selected.orderId] }));
+                }
+              },
+              onEntregar: (id) => void fulfill(id),
+              onImprimir: (id) => void reprint(id),
+            }}
+          />
+        </Suspense>
+      </PosShell>
+    );
   }
 
   return (

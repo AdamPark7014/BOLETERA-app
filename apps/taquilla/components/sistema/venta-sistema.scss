@@ -1,0 +1,1973 @@
+// La venta de la taquilla con el sistema único: lo propio de Vender, Cobrar y Listo, sobre la base de
+// `@boletera/ui/src/sistema`. Todo cuelga de `.bts`; con el interruptor apagado este archivo no viaja.
+
+.bts {
+  // ---------------------------------------------------------------- comunes
+  .campo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: var(--ctl);
+    padding: 0 16px;
+    border-radius: 999px;
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--borde-campo);
+    color: var(--tx-3);
+  }
+
+  .campo:focus-within {
+    outline: 2px solid var(--tx);
+    outline-offset: 2px;
+  }
+
+  .campo input:not([type='checkbox']):not([type='radio']),
+  .campo select {
+    flex: 1;
+    min-width: 0;
+    height: calc(var(--ctl) - 2px);
+    border: 0;
+    background: transparent;
+    color: var(--tx);
+    font: 400 16px/20px var(--f-text);
+    outline: none;
+  }
+
+  .campo select option {
+    background: var(--card);
+    color: var(--tx);
+  }
+
+  .tecla {
+    min-width: 24px;
+    height: 24px;
+    padding: 0 4px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    color: var(--tx-3);
+    font: 600 14px/20px var(--f-text);
+  }
+
+  dl {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  dl div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    color: var(--tx-3);
+  }
+
+  dl div.tot {
+    color: var(--tx);
+  }
+
+  dl .tot dd {
+    font: 700 var(--t1) / 40px var(--f-display);
+    font-stretch: 108%;
+    white-space: nowrap;
+  }
+
+  // Las píldoras que se tocan miden lo del dibujo (24 px) y el dedo tiene 40 px.
+  a.pill {
+    position: relative;
+    text-decoration: none;
+  }
+
+  a.pill::after {
+    content: '';
+    position: absolute;
+    inset: -8px -2px;
+  }
+
+  .avisos-v {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .avisos-v .aviso {
+    flex-wrap: wrap;
+  }
+
+  .avisos-v .aviso > span {
+    flex: 1 1 200px;
+  }
+
+  // El aviso corto de la venta, en su sitio junto al total o al botón: no tapa nada.
+  .toast-f {
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--ink);
+    color: var(--on-ink);
+    font-weight: 600;
+  }
+
+  // Hojas encima de la pantalla: «Más» de la caja, plano completo y 3D.
+  .velo {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    background: var(--scrim);
+  }
+
+  .hoja-mas,
+  .hoja-vistas {
+    width: 100%;
+    max-height: 92dvh;
+    overflow: auto;
+    border-radius: 24px 24px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .hoja-mas {
+    max-width: 480px;
+  }
+
+  .hoja-mas li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .hoja-mas .fila {
+    min-height: 56px;
+    padding: 8px 0;
+  }
+
+  .hoja-vistas {
+    max-width: 1100px;
+  }
+
+  .vistas-v4 {
+    border-radius: 16px;
+    overflow: hidden;
+    min-height: 0;
+    padding: 8px;
+  }
+
+  @media (min-width: 600px) {
+    .velo {
+      align-items: center;
+      padding: 24px;
+    }
+    .hoja-mas,
+    .hoja-vistas {
+      border-radius: 24px;
+    }
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .solo-teclado {
+      display: none;
+    }
+  }
+
+  .solo-tel {
+    display: none;
+  }
+
+  @media (max-width: 599px), (max-height: 500px) {
+    .solo-tel {
+      display: grid;
+    }
+  }
+
+  // ---------------------------------------------------------------- paso 1: funciones
+  .funciones .fila img {
+    width: 48px;
+    height: 64px;
+    border-radius: 12px;
+    object-fit: cover;
+    flex: none;
+    background: var(--bg-2);
+  }
+
+  .funciones .fila:disabled {
+    opacity: 0.6;
+  }
+
+  @media (max-width: 599px) {
+    &.p-funciones .pasos {
+      display: none;
+    }
+  }
+
+  // ---------------------------------------------------------------- pasos
+  .cv {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+  }
+
+  .cv .tt {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .avance {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .avance i {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line-2);
+  }
+
+  .avance i.ya {
+    background: var(--gold-500);
+  }
+
+  .avance i.on {
+    background: var(--tx);
+  }
+
+  .pasos {
+    display: flex;
+    gap: 8px;
+  }
+
+  .pasos li {
+    min-width: 96px;
+    padding-top: 4px;
+    border-top: 4px solid var(--line-2);
+    color: var(--tx-3);
+    font-weight: 600;
+  }
+
+  .pasos li span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .pasos li.ya {
+    border-color: var(--gold-500);
+  }
+
+  .pasos li.on {
+    border-color: var(--tx);
+    color: var(--tx);
+  }
+
+  .cab.venta,
+  .cab.cob {
+    flex-wrap: wrap;
+  }
+
+  .cab.venta > h1,
+  .cab.cob > h1 {
+    flex: 1;
+  }
+
+  .cab .acc {
+    flex-wrap: wrap;
+  }
+
+  .franja {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 8px 8px 16px;
+  }
+
+  .franja .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .franja .tx > span {
+    color: var(--tx-2);
+  }
+
+  .franja img {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    object-fit: cover;
+    flex: none;
+  }
+
+  // ---------------------------------------------------------------- paso 2: lugares
+  .vd {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .mapa-v {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .m-titulo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .m-titulo h1 {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .m-plano-s,
+  .m-3d {
+    display: none;
+  }
+
+  .zonas {
+    padding: 4px 16px;
+  }
+
+  .zl {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    text-align: left;
+  }
+
+  .zl > i {
+    width: 8px;
+    height: 32px;
+    border-radius: 999px;
+    flex: none;
+  }
+
+  .zl .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .zl .tx > span {
+    color: var(--tx-3);
+  }
+
+  .zl .tx > span.pocas {
+    color: var(--warn);
+    font-weight: 600;
+  }
+
+  .zl:disabled {
+    opacity: 0.55;
+  }
+
+  .zl .pr {
+    gap: 4px;
+    align-items: baseline;
+    font: 700 20px/24px var(--f-display);
+    font-stretch: 108%;
+    white-space: nowrap;
+  }
+
+  .zl .pr small {
+    font: 400 14px/20px var(--f-text);
+    color: var(--tx-3);
+  }
+
+  .asientos {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .zfila {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 8px 8px 12px;
+  }
+
+  .zfila .mini-btn {
+    display: flex;
+    align-items: center;
+    height: 48px;
+    flex: none;
+    overflow: hidden;
+  }
+
+  .zfila .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .zfila .tx > span {
+    color: var(--tx-3);
+  }
+
+  .zfila .btn {
+    gap: 4px;
+    padding: 0 8px;
+  }
+
+  .asientos .zh {
+    display: none;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .filas-v {
+    min-width: 0;
+  }
+
+  .mejor {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .mejor .tx {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 160px;
+    min-width: 0;
+  }
+
+  .mejor .tx > span {
+    color: var(--tx-3);
+  }
+
+  .contador {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .contador output {
+    min-width: 40px;
+    text-align: center;
+    font: 700 var(--t1) / 40px var(--f-display);
+    font-stretch: 108%;
+  }
+
+  .general {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+
+  .asientos-ops {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+
+  .asientos-ops .mejor {
+    flex: 1 1 280px;
+  }
+
+  .asientos-ops .secciones {
+    flex: 1 1 240px;
+  }
+
+  .secciones {
+    flex-wrap: wrap;
+    border-radius: 24px;
+  }
+
+  .secciones button:disabled {
+    color: var(--tx-3);
+    opacity: 0.55;
+  }
+
+  .secciones button {
+    flex: 1 0 auto;
+  }
+
+  // ---------------------------------------------------------------- la cuenta
+  .carro {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .bol {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+  }
+
+  .bol + .bol {
+    border-top: 1px solid var(--line);
+  }
+
+  .bq {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--ink);
+    color: var(--on-ink);
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+    flex: none;
+  }
+
+  .bol .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .bol .tx span {
+    color: var(--tx-3);
+  }
+
+  .bol > b {
+    white-space: nowrap;
+  }
+
+  .carro .lineas .bol {
+    gap: 8px;
+  }
+
+  .carro .quitar {
+    box-shadow: none;
+  }
+
+  .lineas {
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+
+  .linea-gral {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  @media (min-width: 1000px) and (max-width: 1365px) {
+    .carro .bq {
+      display: none;
+    }
+  }
+
+  .cobrar {
+    min-height: 56px;
+    min-width: 160px;
+  }
+
+  .cobrar.bloque {
+    width: 100%;
+  }
+
+  .ultima {
+    text-align: center;
+  }
+
+  .ops li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .ops .fila {
+    min-height: 56px;
+  }
+
+  .op-i {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    background: var(--bg-2);
+  }
+
+  .desc,
+  .comprador {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-bottom: 12px;
+  }
+
+  .tipo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .tipo .tx {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tipo .tx span {
+    color: var(--tx-3);
+  }
+
+  .tipo output {
+    min-width: 24px;
+    text-align: center;
+    font-weight: 700;
+  }
+
+  .comprador input {
+    width: 100%;
+    height: var(--ctl);
+    padding: 0 16px;
+    border: 1px solid var(--borde-campo);
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--tx);
+  }
+
+  .barra-cobro {
+    display: none;
+  }
+
+  .barra-cobro .r1 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .barra-cobro .tot {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .barra-cobro .tot span,
+  .barra-cobro > .sub {
+    color: var(--tx-3);
+  }
+
+  .barra-cobro .tot b {
+    font: 700 var(--t1) / 40px var(--f-display);
+    font-stretch: 108%;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 599px) {
+    &.p-vender .cab.venta,
+    &.p-vender .franja.fn,
+    &.p-vender .carro {
+      display: none;
+    }
+
+    &.p-vender .mapa-v {
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    &.p-vender .m-plano {
+      padding: 12px 8px;
+      border-radius: 24px;
+      background: var(--card);
+      box-shadow: 0 0 0 1px var(--line);
+    }
+
+    &.p-vender.m-zona .asientos {
+      display: none;
+    }
+
+    &.p-vender.m-zona > main {
+      padding-bottom: 32px;
+    }
+
+    &.p-vender.m-asientos .mapa-v {
+      display: none;
+    }
+
+    &.p-vender.m-asientos > main {
+      padding-bottom: 188px;
+    }
+
+    &.m-asientos .barra-cobro {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 12px 16px max(24px, env(safe-area-inset-bottom));
+      border-radius: 24px 24px 0 0;
+      background: var(--card);
+      box-shadow:
+        0 0 0 1px var(--line),
+        0 -8px 24px -12px rgba(0, 0, 0, 0.24);
+    }
+
+    // Con una zona elegida y boletos, la barra también acompaña al plano.
+    &.m-zona .barra-cobro {
+      display: none;
+    }
+  }
+
+  @media (min-width: 600px) {
+    .cv,
+    .avance,
+    .solo-tel-t,
+    .m-titulo,
+    .m-plano,
+    .zfila,
+    .ops-tel {
+      display: none;
+    }
+
+    .m-plano-s {
+      display: block;
+    }
+
+    .m-3d {
+      display: flex;
+      justify-content: center;
+    }
+
+    .asientos .zh {
+      display: flex;
+    }
+
+    .asientos {
+      padding: 20px;
+      border-radius: 24px;
+      background: var(--card);
+      box-shadow: 0 0 0 1px var(--line);
+    }
+
+    .zonas {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+      gap: 8px;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+      border-radius: 0;
+    }
+
+    .zonas li + li {
+      border-top: 0;
+    }
+
+    .zl {
+      padding: 8px 12px;
+      border-radius: 16px;
+      box-shadow: inset 0 0 0 1px var(--line-2);
+    }
+
+    .zl > i {
+      width: 4px;
+    }
+
+    .zl .ch,
+    .zl .pr,
+    .zl .tecla {
+      display: none;
+    }
+
+    .zl.on {
+      box-shadow: inset 0 0 0 2px var(--tx);
+    }
+
+    .mapa-v {
+      padding: 20px;
+    }
+
+    // Sin plano (general) las zonas son la elección: con precio y número de tecla.
+    .mapa-v.sin-plano .zl .pr,
+    .mapa-v.sin-plano .zl .tecla {
+      display: grid;
+    }
+
+    .mapa-v.sin-plano .zonas {
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    }
+  }
+
+  @media (min-width: 1000px) and (min-height: 501px) {
+    .vd {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 336px;
+      grid-template-areas:
+        'mapa carro'
+        'asientos carro';
+      grid-template-rows: auto 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .mapa-v {
+      grid-area: mapa;
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      grid-template-areas:
+        'zonas plano'
+        'tres plano';
+      grid-template-rows: auto 1fr;
+      gap: 12px 24px;
+      padding: 16px 20px;
+    }
+
+    .mapa-v.sin-plano {
+      display: flex;
+    }
+
+    .zonas,
+    .mapa-v.sin-plano .zonas {
+      grid-area: zonas;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .zl {
+      min-height: 44px;
+      padding-top: 4px;
+      padding-bottom: 4px;
+    }
+
+    .zl .pr {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 0;
+      font-size: 16px;
+      line-height: 20px;
+    }
+
+    .m-3d {
+      grid-area: tres;
+      align-items: flex-start;
+    }
+
+    .m-3d .btn {
+      width: 100%;
+    }
+
+    .m-plano-s {
+      grid-area: plano;
+      align-self: center;
+    }
+
+    .mapa-v .plano {
+      max-width: 296px;
+    }
+
+    .carro {
+      grid-area: carro;
+    }
+
+    // Encabezado de butacas en un renglón, para que las filas quepan sin desplazarse.
+    .asientos {
+      grid-area: asientos;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      gap: 12px 16px;
+      padding: 16px 20px;
+    }
+
+    .asientos > * {
+      grid-column: 1 / -1;
+    }
+
+    .filas-v,
+    .filas-v .butacas-z {
+      display: contents;
+    }
+
+    .asientos > .zh {
+      grid-column: 1;
+      grid-row: 1;
+    }
+
+    .filas-v .nav-as {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .filas-v .nav-as b,
+    .filas-v .hacia {
+      display: none;
+    }
+
+    .asientos > .ley {
+      grid-column: 3;
+      grid-row: 1;
+      flex-wrap: nowrap;
+      gap: 8px 12px;
+    }
+
+    .filas-v .butacas {
+      grid-column: 1 / -1;
+    }
+  }
+
+  // Tableta de lado: la leyenda baja a su renglón para que el nombre de la zona no se parta en tres.
+  @media (min-width: 1000px) and (max-width: 1365px) and (min-height: 501px) {
+    .asientos > .ley {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-content: flex-end;
+    }
+  }
+
+  @media (min-width: 1366px) and (min-height: 501px) {
+    .vd {
+      grid-template-columns: minmax(0, 1fr) 360px;
+    }
+    .mapa-v .plano {
+      max-width: 376px;
+    }
+  }
+
+  // Tableta de pie: el total y «Cobrar» quedan fijos abajo, no detrás del desplazamiento.
+  @media (min-width: 600px) and (max-width: 999px) and (min-height: 501px) {
+    &.p-vender > main {
+      padding-bottom: 128px;
+    }
+
+    &.p-vender .barra-cobro {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      position: fixed;
+      left: 112px;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 12px 16px max(24px, env(safe-area-inset-bottom));
+      background: var(--card);
+      box-shadow: 0 -1px 0 var(--line);
+    }
+
+    &.p-vender .barra-cobro > .sub {
+      display: none;
+    }
+
+    &.p-vender .barra-cobro .r1 {
+      order: 2;
+      margin-left: auto;
+    }
+
+    &.p-vender .barra-cobro .hold {
+      flex: 1;
+      min-width: 0;
+    }
+
+    &.p-vender .carro .hold,
+    &.p-vender .carro > .cobrar {
+      display: none;
+    }
+  }
+
+  // ---------------------------------------------------------------- paso 3: cobrar
+  .cobro {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .total {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .total span {
+    color: var(--tx-3);
+  }
+
+  .total b {
+    font: 700 var(--t1) / 40px var(--f-display);
+    font-stretch: 108%;
+    white-space: nowrap;
+  }
+
+  .izq {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .izq .como {
+    display: none;
+  }
+
+  .metodos {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .metodos button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 80px;
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    font-weight: 600;
+  }
+
+  .metodos button.on {
+    box-shadow: inset 0 0 0 2px var(--tx);
+  }
+
+  .metodos button:disabled {
+    color: var(--tx-3);
+    background: var(--bg-2);
+  }
+
+  .metodos button:disabled .i3d {
+    opacity: 0.45;
+  }
+
+  .metodos .precio {
+    font-size: 14px;
+    line-height: 16px;
+    color: var(--tx-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metodos .pronto {
+    font-size: 14px;
+    line-height: 16px;
+    color: var(--warn);
+    white-space: nowrap;
+  }
+
+  .metodos .lk {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    color: var(--tx-3);
+  }
+
+  .billetes {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .billetes button {
+    min-height: var(--ctl);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    font-weight: 600;
+    font-size: 16px;
+    white-space: nowrap;
+  }
+
+  .billetes button.on {
+    background: var(--ink);
+    color: var(--on-ink);
+    box-shadow: none;
+  }
+
+  .campo.otro {
+    border-radius: 12px;
+  }
+
+  .recibido,
+  .teclado {
+    display: none;
+  }
+
+  .estado-pago {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    border-radius: 16px;
+    background: var(--bg-2);
+  }
+
+  .estado-pago > span {
+    color: var(--tx-2);
+  }
+
+  .cambio {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    border-radius: 24px;
+    background: var(--ok-bg);
+    color: var(--ok);
+  }
+
+  .cambio span {
+    font-weight: 700;
+  }
+
+  .cambio b {
+    font: 700 48px/56px var(--f-display);
+    font-stretch: 108%;
+    letter-spacing: -0.02em;
+    color: var(--tx);
+    white-space: nowrap;
+  }
+
+  .cambio em {
+    font-style: normal;
+    color: var(--tx-2);
+  }
+
+  .cambio.falta {
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+
+  .cambio.vacio {
+    background: var(--bg-2);
+    color: var(--tx-2);
+  }
+
+  .desg {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .desg ul {
+    max-height: 32vh;
+    overflow-y: auto;
+  }
+
+  .desg dl {
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+
+  .imp {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--tx-2);
+    text-align: center;
+  }
+
+  .imp svg {
+    color: var(--ok);
+    flex: none;
+  }
+
+  .imp.razon {
+    color: var(--warn);
+    font-weight: 600;
+  }
+
+  .final {
+    min-height: 56px;
+    width: 100%;
+  }
+
+  @media (max-width: 599px) {
+    &.p-cobrar .pasos,
+    &.p-cobrar .cab .acc .pill.ok,
+    &.p-cobrar .franja img {
+      display: none;
+    }
+
+    &.p-cobrar > main {
+      padding-bottom: 136px;
+    }
+
+    &.p-cobrar .pie-final {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 16px max(24px, env(safe-area-inset-bottom));
+      background: var(--bg);
+      box-shadow: 0 -1px 0 var(--line);
+    }
+  }
+
+  @media (min-width: 600px) {
+    .cobro {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        'tot cam'
+        'izq izq'
+        'des des'
+        'fin fin';
+      gap: 16px;
+    }
+
+    .total {
+      grid-area: tot;
+      justify-content: center;
+      padding: 20px;
+      border-radius: 24px;
+      background: var(--card);
+      box-shadow: 0 0 0 1px var(--line);
+    }
+
+    .izq {
+      grid-area: izq;
+      padding: 20px;
+      border-radius: 24px;
+      background: var(--card);
+      box-shadow: 0 0 0 1px var(--line);
+    }
+
+    .izq .como {
+      display: block;
+    }
+
+    .cobro > .cambio {
+      grid-area: cam;
+      justify-content: center;
+    }
+
+    // Sin efectivo, el total ocupa todo el renglón.
+    .cobro:not(:has(> .cambio)) > .total {
+      grid-column: 1 / -1;
+    }
+
+    .desg {
+      grid-area: des;
+    }
+
+    .cobro > .pie-final {
+      grid-area: fin;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .recibido {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: var(--ctl);
+      padding: 0 16px;
+      border-radius: 12px;
+      box-shadow: inset 0 0 0 1px var(--line-2);
+    }
+
+    .recibido span {
+      color: var(--tx-3);
+    }
+
+    .recibido b {
+      font: 700 20px/24px var(--f-display);
+      font-stretch: 108%;
+    }
+
+    .teclado {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .teclado button {
+      display: grid;
+      place-items: center;
+      min-height: 56px;
+      border-radius: 16px;
+      background: var(--bg-2);
+      font-weight: 700;
+      font-size: 20px;
+    }
+  }
+
+  @media (min-width: 1000px) and (min-height: 501px) {
+    .cobro {
+      grid-template-columns: minmax(0, 1fr) 384px;
+      grid-template-areas:
+        'izq tot'
+        'izq cam'
+        'izq des'
+        'izq fin';
+      grid-template-rows: auto auto auto 1fr;
+      align-items: start;
+    }
+
+    .izq {
+      align-self: start;
+    }
+
+    .cobro:not(:has(> .cambio)) > .total {
+      grid-column: auto;
+    }
+
+    .cobro:not(:has(> .cambio)) {
+      grid-template-areas:
+        'izq tot'
+        'izq des'
+        'izq fin'
+        'izq .';
+    }
+  }
+
+  // Tableta de pie: el botón principal fijo abajo.
+  @media (min-width: 600px) and (max-width: 999px) and (min-height: 501px) {
+    &.p-cobrar > main {
+      padding-bottom: 136px;
+    }
+
+    &.p-cobrar .cobro > .pie-final {
+      position: fixed;
+      left: 112px;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 12px 16px max(24px, env(safe-area-inset-bottom));
+      background: var(--bg);
+      box-shadow: 0 -1px 0 var(--line);
+    }
+  }
+
+  // Laptop baja (1366×768): el cobro cabe completo.
+  @media (min-width: 1000px) and (min-height: 501px) and (max-height: 800px) {
+    &.p-cobrar > main,
+    &.p-cobrar .cobro {
+      gap: 8px;
+    }
+    &.p-cobrar .total {
+      padding-top: 12px;
+      padding-bottom: 12px;
+    }
+    &.p-cobrar .cambio {
+      padding-top: 8px;
+      padding-bottom: 8px;
+    }
+  }
+
+  // ---------------------------------------------------------------- paso 4: listo
+  .hecho {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .hecho > .cambio {
+    padding: 24px;
+  }
+
+  .recibo-v {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    // El recibo y el envío de boletos usan los tokens de la caja de hoy.
+    --bone: var(--tx);
+    --elevated: var(--card);
+    --panel: var(--bg-2);
+    --line-strong: var(--line-2);
+    --text: var(--tx);
+    --text-secondary: var(--tx-2);
+    --ok-wash: var(--ok-bg);
+    --danger: var(--bad);
+    --gold: var(--gold-text);
+    --disabled-bg: var(--bg-2);
+    --disabled-border: var(--line-2);
+    --disabled-fg: var(--tx-3);
+  }
+
+  .recibo-v > * {
+    width: 100%;
+    max-width: 480px;
+  }
+
+  .hecho .pie-final {
+    display: flex;
+    gap: 8px;
+  }
+
+  @media (min-width: 1000px) and (min-height: 501px) {
+    .hecho {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 420px;
+      grid-template-areas:
+        'cam recibo'
+        'pie recibo';
+      grid-template-rows: auto 1fr;
+      align-items: start;
+      gap: 16px;
+    }
+    .hecho > .cambio {
+      grid-area: cam;
+    }
+    .hecho > .recibo-v {
+      grid-area: recibo;
+    }
+    .hecho > .pie-final {
+      grid-area: pie;
+    }
+  }
+
+  @media (max-width: 599px) {
+    &.p-hecho > main {
+      padding-bottom: 112px;
+    }
+    &.p-hecho .pasos {
+      display: none;
+    }
+    .hecho .pie-final {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      padding: 8px 16px max(24px, env(safe-area-inset-bottom));
+      background: var(--bg);
+      box-shadow: 0 -1px 0 var(--line);
+    }
+  }
+
+  // ---------------------------------------------------------------- teléfono acostado
+  @media (min-width: 600px) and (max-height: 500px) {
+    &.p-vender .cab.venta,
+    &.p-vender .franja.fn,
+    &.p-vender .carro,
+    &.p-vender .avance,
+    &.p-vender .m-plano-s,
+    &.p-vender .m-3d {
+      display: none;
+    }
+
+    &.p-vender .cv {
+      display: flex;
+      position: fixed;
+      top: 8px;
+      right: 16px;
+      width: 340px;
+      z-index: 20;
+    }
+
+    &.p-vender .zfila .mini-btn {
+      display: none;
+    }
+
+    &.p-vender .vd {
+      display: block;
+    }
+
+    &.p-vender.m-zona .asientos {
+      display: none;
+    }
+
+    &.p-vender.m-zona .mapa-v {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-areas:
+        'plano .'
+        'plano tit'
+        'plano zonas';
+      grid-template-rows: 56px 44px auto;
+      gap: 8px 16px;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    &.p-vender.m-zona .m-titulo {
+      display: flex;
+      grid-area: tit;
+    }
+
+    &.p-vender.m-zona .solo-tel-t {
+      display: block;
+    }
+
+    &.p-vender.m-zona .m-plano {
+      display: block;
+      grid-area: plano;
+      align-self: center;
+    }
+
+    &.p-vender.m-zona .zonas {
+      grid-area: zonas;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    &.p-vender.m-zona .zl {
+      min-height: 44px;
+      padding: 0 12px;
+    }
+
+    &.p-vender.m-zona .zl .pr,
+    &.p-vender.m-zona .zl .ch {
+      display: flex;
+    }
+
+    &.p-vender.m-asientos .mapa-v {
+      display: none;
+    }
+
+    &.p-vender.m-asientos .asientos {
+      width: calc(100% - 356px);
+      padding: 0;
+      gap: 4px;
+      background: none;
+      box-shadow: none;
+    }
+
+    &.p-vender.m-asientos .zh {
+      display: none;
+    }
+
+    &.p-vender.m-asientos .zfila {
+      display: flex;
+      position: fixed;
+      top: 72px;
+      right: 16px;
+      width: 340px;
+    }
+
+    &.m-asientos .barra-cobro {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      gap: 8px;
+      position: fixed;
+      right: 16px;
+      bottom: 8px;
+      width: 340px;
+    }
+
+    &.p-cobrar > main {
+      padding: 8px 16px;
+      gap: 4px;
+    }
+
+    &.p-cobrar .pasos,
+    &.p-cobrar .cab .acc .pill.ok,
+    &.p-cobrar .franja img,
+    &.p-cobrar .recibido,
+    &.p-cobrar .teclado,
+    &.p-cobrar .como,
+    &.p-cobrar .imp {
+      display: none;
+    }
+
+    &.p-cobrar .cobro {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        'izq tot'
+        'izq cam'
+        'des fin';
+      grid-template-rows: auto auto auto;
+      gap: 8px 16px;
+    }
+
+    &.p-cobrar .izq,
+    &.p-cobrar .total {
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    &.p-cobrar .cab {
+      min-height: 48px;
+    }
+
+    &.p-cobrar .franja {
+      padding-top: 4px;
+      padding-bottom: 4px;
+    }
+
+    &.p-cobrar .cobro > .cambio {
+      padding: 8px;
+    }
+  }
+
+  // ---------------------------------------------------------------- ajustes finos de escritorio y teléfono chico
+  @media (min-width: 1200px) and (pointer: fine) {
+    .zfila .mini-btn {
+      min-height: 36px;
+    }
+    .teclado button {
+      min-height: 36px;
+    }
+    .metodos button {
+      min-height: 72px;
+    }
+    .cobrar,
+    .final {
+      min-height: 48px;
+    }
+  }
+
+  @media (min-width: 1900px) and (min-height: 1000px) and (pointer: fine) {
+    main .teclado button {
+      min-height: 30px;
+    }
+  }
+
+  @media (min-width: 2500px) and (min-height: 1300px) and (pointer: fine) {
+    main .teclado button {
+      min-height: 24px;
+    }
+  }
+
+  @media (max-width: 374px) and (max-height: 860px) {
+    &.p-vender.m-asientos > main,
+    &.p-vender.m-asientos .asientos {
+      gap: 8px;
+    }
+    &.p-vender.m-asientos .zfila .plano.mini {
+      display: none;
+    }
+    &.p-vender.m-asientos .zfila {
+      padding-top: 4px;
+      padding-bottom: 4px;
+    }
+    &.m-asientos .barra-cobro {
+      padding: 8px 16px 16px;
+    }
+    &.m-asientos .barra-cobro > .sub {
+      display: none;
+    }
+    &.m-asientos .barra-cobro .hold {
+      gap: 4px;
+      padding: 4px 8px;
+      letter-spacing: -0.01em;
+    }
+  }
+
+  @media (max-width: 599px) and (max-height: 860px) {
+    &.m-asientos .barra-cobro > .sub {
+      display: none;
+    }
+  }
+
+  @media (min-width: 400px) and (max-width: 599px) {
+    &.p-cobrar .desg {
+      padding-bottom: 8px;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ la vara de la caja
+// Coordinador (25-12): en la caja los controles miden 48 px y lo que se lee para trabajar (precio, asiento, total,
+// botones, estados) va a 16; 14 solo en datos secundarios. Contraste 7:1 en precio, total y acciones. El panel
+// se queda con las densidades de la base.
+.bts.caja,
+.bts.caja > main {
+  --ctl: 48px;
+}
+
+// En monitor la base amplía con `zoom`: se descuenta para que sigan midiendo 48.
+@media (min-width: 1900px) and (min-height: 1000px) {
+  .bts.caja > main {
+    --ctl: 40px;
+  }
+}
+@media (min-width: 2500px) and (min-height: 1300px) {
+  .bts.caja > main {
+    --ctl: 32px;
+  }
+}
+
+.bts.caja {
+  font-size: 16px;
+  line-height: 22px;
+
+  .seg > * {
+    height: var(--ctl);
+    min-height: var(--ctl);
+  }
+
+  .bt {
+    width: var(--ctl);
+    height: var(--ctl);
+  }
+
+  .lateral a.it {
+    height: 48px;
+  }
+
+  .riel button.av {
+    width: 48px;
+    height: 48px;
+    font-size: 16px;
+  }
+
+  .teclado button,
+  .zfila .mini-btn {
+    min-height: var(--ctl);
+  }
+
+  .tabbar a,
+  .riel a.it {
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  .campo {
+    min-height: calc(var(--ctl) + 2px);
+  }
+
+  .pill {
+    height: auto;
+    min-height: 28px;
+  }
+
+  a.pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ctl);
+    padding: 0 16px;
+  }
+
+  button.pz::after {
+    inset: -10px -4px;
+  }
+
+  // Datos secundarios: también a 16 (la caja se lee de pie y de lejos).
+  .cab p,
+  .funciones .fila .tx > span,
+  .franja .tx > span,
+  .bol .tx > span,
+  .carro > div > .sub,
+  .ultima,
+  .hoja-mas .sub,
+  .hoja-mas .fila .tx > span,
+  .ops .fila .tx > span,
+  .desc .tipo .tx span,
+  .lateral .yo span,
+  .zl .pr small,
+  .tecla,
+  .esc-t {
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  // Precio y total: 7:1.
+  .zl .pr small,
+  .zfila .tx > span,
+  .asientos .zh .sub,
+  .barra-cobro .tot span,
+  .total span,
+  dl div:not(.tot) dd,
+  .cambio em {
+    color: var(--tx-2);
+  }
+
+  &[data-tema='claro'] .cambio:not(.falta):not(.vacio) span {
+    color: #0a5636;
+  }
+
+  // Los íconos quedan a la misma altura aunque un botón traiga un tercer renglón («Pronto» o su precio).
+  .metodos button {
+    justify-content: flex-start;
+    min-height: 112px;
+    padding: 12px 4px 8px;
+  }
+
+  .metodos .precio,
+  .metodos .pronto {
+    font-size: 16px;
+    line-height: 20px;
+  }
+
+  .bol {
+    padding: 8px 0;
+  }
+
+  // Teléfono: el nombre de la función arriba y la fecha abajo.
+  .cv .tt {
+    display: flex;
+    flex-direction: column;
+
+    small {
+      font: 400 16px/20px var(--f-text);
+      color: var(--tx-2);
+    }
+  }
+}
+
+// ------------------------------------------------------------------ capataz de la caja (25-12)
+.bts.caja[data-tema='claro'] {
+  --tx-3: #464650;
+  --warn: #6b3a00;
+
+  // Butaca libre: el número en blanco a 7:1 con cualquier matiz del arte (y la leyenda igual).
+  .bt.libre,
+  .ley i:not(.s, .v, .a) {
+    background: color-mix(in srgb, var(--seat-free) 58%, #000);
+    background: #{'oklch(from var(--seat-free) 0.42 c h)'};
+  }
+}
+
+.bts.caja[data-tema='oscuro'] {
+  --tx-3: #b6b6c0;
+}
+
+.bts.caja {
+  // Palomita dentro de la butaca: fuera sobresalía del botón.
+  .bt.sel::after {
+    top: 2px;
+    right: 2px;
+    width: 14px;
+    height: 14px;
+    background-size: 10px;
+    box-shadow: none;
+  }
+
+  button.pz::after {
+    inset: -10px 0;
+  }
+
+  .campo {
+    border: 1px solid var(--borde-campo);
+    box-shadow: none;
+  }
+
+  .campo input:not([type='checkbox']):not([type='radio']) {
+    height: var(--ctl);
+  }
+
+  // Las píldoras del encabezado, todas del mismo alto.
+  .cab .pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ctl);
+    padding: 0 16px;
+  }
+
+  // Teléfono: el título en su renglón (la píldora ya no se le encima) y los libres bajo la fecha.
+  @media (max-width: 599px) {
+    .cab {
+      flex-wrap: wrap;
+    }
+
+    .cab > .tx {
+      flex: 1 1 200px;
+    }
+
+    .funciones .fila {
+      display: grid;
+      grid-template-columns: 48px minmax(0, 1fr) 20px;
+      gap: 4px 12px;
+
+      img {
+        grid-row: 1 / span 2;
+      }
+
+      .tx {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      .pill {
+        grid-column: 2;
+        grid-row: 2;
+        justify-self: start;
+      }
+
+      .tecla {
+        display: none;
+      }
+
+      .ch {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+      }
+    }
+  }
+
+  // Tableta de pie: las zonas en un solo renglón (con cinco, «Galería» quedaba sola abajo).
+  @media (min-width: 600px) and (max-width: 999px) and (min-height: 501px) {
+    .zonas,
+    .mapa-v.sin-plano .zonas {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px;
+
+      li {
+        flex: 1 0 112px;
+      }
+    }
+  }
+
+  // Teléfono acostado: el riel con 8 px entre destinos.
+  @media (min-width: 600px) and (max-height: 500px) {
+    .riel {
+      gap: 8px;
+    }
+  }
+
+  // Monitor: la pantalla cabe entera y las filas se desplazan dentro de su tarjeta (no se cortan contra el borde).
+  @media (min-width: 1200px) and (max-width: 1899px) and (min-height: 700px) {
+    &.p-vender > main {
+      height: 100dvh;
+      padding-bottom: 24px;
+    }
+
+    &.p-vender .vd {
+      flex: 1;
+      min-height: 0;
+      grid-template-rows: auto minmax(0, 1fr);
+      align-items: stretch;
+    }
+
+    &.p-vender .asientos {
+      // Las filas miden lo suyo: con el alto fijo, la rejilla encogía las butacas y se encimaban al encabezado.
+      grid-auto-rows: max-content;
+      align-content: start;
+      min-height: 0;
+      overflow-y: auto;
+      scroll-padding: 16px;
+    }
+
+    &.p-vender .carro {
+      align-self: start;
+      max-height: 100%;
+      overflow-y: auto;
+    }
+
+    &.p-vender .mapa-v .plano {
+      max-width: 248px;
+    }
+  }
+}

@@ -1,7 +1,16 @@
 'use client';
 
 import { friendlyError } from '@/lib/errors';
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FormEvent,
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { Field, NamedStatus, TicketButton, formatTicketAmount } from '@boletera/ui';
 import { mixedPaymentLabel, salePaymentLabel } from '@boletera/shared';
@@ -31,6 +40,12 @@ import {
   type SessionSummary,
 } from '@/lib/pos';
 import styles from './buscar.module.scss';
+
+/** Sistema único: con el interruptor apagado (lo normal) ni su código ni su CSS viajan. */
+const BuscarSistema =
+  process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1'
+    ? lazy(() => import('@/components/sistema/Buscar').then((m) => ({ default: m.Buscar })))
+    : null;
 
 type ScanResult = {
   ticketId?: string;
@@ -289,6 +304,93 @@ export default function BuscarPage() {
   const canOperate = result?.orderId && result.status === 'COMPLETED';
   const isDead = Boolean(result && DEAD_STATUSES.has(result.status));
 
+  const dialogos = (
+    <>
+      <ManagerPinDialog
+        open={prompt === 'VOID'}
+        title="Anular esta venta"
+        detail={`${result?.publicId ?? ''} · ${money(result?.total ?? 0)}${
+          mixedPaymentLabel(result?.paymentParts)
+            ? ` (${mixedPaymentLabel(result?.paymentParts)})`
+            : ''
+        }. El importe se descuenta del corte del turno y la operación queda auditada.`}
+        confirmLabel="Anular venta"
+        danger
+        onCancel={() => setPrompt(null)}
+        onConfirm={(pin) => doVoid(pin)}
+      />
+
+      <ManagerPinDialog
+        open={prompt === 'EXCHANGE'}
+        title="Cambio de boletos"
+        detail="Se anula la orden actual y se emite una nueva. La diferencia se cobra o devuelve en efectivo."
+        confirmLabel="Realizar cambio"
+        onCancel={() => setPrompt(null)}
+        onConfirm={(pin) => doExchange(pin)}
+      />
+    </>
+  );
+
+  if (BuscarSistema) {
+    const d = result?.devolucion;
+    return (
+      <PosShell
+        title="Buscar boleto u orden"
+        backHref="/"
+        size="md"
+        hotkeys={hotkeys}
+        escapeGoesBack={false}
+        hotkeysEnabled={!prompt}
+        variant="sistema"
+      >
+        <Suspense fallback={null}>
+          <BuscarSistema
+            m={{
+              q: query,
+              buscador: inputRef,
+              onQ: setQuery,
+              onBuscar: (e) => void submit(e),
+              onEscaneado: buscarEscaneado,
+              cargando: loading,
+              error,
+              aviso: toast,
+              resultado: result,
+              devuelta: d
+                ? {
+                    titulo: DEVUELTA,
+                    texto: fraseDevolucion(
+                      d.moneda === 'MXN' ? money(d.monto) : `${money(d.monto)} ${d.moneda}`,
+                      new Date(d.fecha).toLocaleString('es-MX', {
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        timeZone: 'America/Mexico_City',
+                      }),
+                      d.por
+                    ),
+                  }
+                : null,
+              recientes: recent,
+              puedeOperar: Boolean(canOperate),
+              anulada: isDead,
+              estadoDe: statusLabel,
+              formaDe: methodLabel,
+              onReciente: (folio) => {
+                setQuery(folio);
+                void runLookup(folio);
+              },
+              onImprimir: () => void reprint(),
+              onAnular: () => setPrompt('VOID'),
+              onCambiar: () => setPrompt('EXCHANGE'),
+            }}
+          />
+        </Suspense>
+        {dialogos}
+      </PosShell>
+    );
+  }
+
   return (
     <PosShell
       title="Buscar boleto u orden"
@@ -521,7 +623,7 @@ export default function BuscarPage() {
                       {sale.quantity} {sale.quantity === 1 ? 'boleto' : 'boletos'} ·{' '}
                       {salePaymentLabel(sale)}
                     </span>
-                    <strong>{formatTicketAmount(sale.total)}</strong>
+                    <strong>{sale.total == null ? '—' : formatTicketAmount(sale.total)}</strong>
                   </button>
                 </li>
               ))}
@@ -529,28 +631,7 @@ export default function BuscarPage() {
           </section>
         )}
 
-        <ManagerPinDialog
-          open={prompt === 'VOID'}
-          title="Anular esta venta"
-          detail={`${result?.publicId ?? ''} · ${money(result?.total ?? 0)}${
-            mixedPaymentLabel(result?.paymentParts)
-              ? ` (${mixedPaymentLabel(result?.paymentParts)})`
-              : ''
-          }. El importe se descuenta del corte del turno y la operación queda auditada.`}
-          confirmLabel="Anular venta"
-          danger
-          onCancel={() => setPrompt(null)}
-          onConfirm={(pin) => doVoid(pin)}
-        />
-
-        <ManagerPinDialog
-          open={prompt === 'EXCHANGE'}
-          title="Cambio de boletos"
-          detail="Se anula la orden actual y se emite una nueva. La diferencia se cobra o devuelve en efectivo."
-          confirmLabel="Realizar cambio"
-          onCancel={() => setPrompt(null)}
-          onConfirm={(pin) => doExchange(pin)}
-        />
+        {dialogos}
       </PaginaV5>
     </PosShell>
   );

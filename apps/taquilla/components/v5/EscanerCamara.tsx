@@ -50,7 +50,7 @@ const MENSAJES: Record<
  * Lector del QR o código de barras del boleto con la cámara: el BarcodeDetector del navegador (Chrome en Android y
  * escritorio) y, donde no existe (Safari, Firefox), jsQR sobre un lienzo reducido, cargado solo cuando hace falta.
  */
-async function crearLector(): Promise<Detect> {
+export async function crearLector(): Promise<Detect> {
   const Native = (window as unknown as { BarcodeDetector?: NativeDetector }).BarcodeDetector;
   if (Native) {
     let detector: InstanceType<NativeDetector>;

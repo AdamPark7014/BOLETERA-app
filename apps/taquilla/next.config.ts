@@ -1,6 +1,11 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // Sistema único: el interruptor se decide al construir, para que /venta siga estática y abra sin red.
+  env: {
+    NEXT_PUBLIC_SISTEMA_UNICO:
+      process.env.SISTEMA_UNICO === '1' || process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1' ? '1' : '',
+  },
   // El arte de los eventos (póster y `artwork`) vive en la API; se pide por el mismo origen, igual que en la tienda.
   // Sin esto la miniatura del evento salía rota (/media/... daba 404 en este dominio).
   async rewrites() {

@@ -3,7 +3,7 @@
 import { friendlyError } from '@/lib/errors';
 import { formatDateTime as uiDateTime, formatTime as uiTime } from '@boletera/ui';
 import { eventTimeZone, eventWhen } from '@boletera/shared';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@boletera/ui';
 import { ApiError, apiJson, getTaquillaToken, getTaquillaUser } from '@/lib/auth';
@@ -29,6 +29,12 @@ import {
   type ScanConflict,
 } from '@/lib/scan-queue';
 import styles from './acceso.module.scss';
+
+/** Sistema único: con el interruptor apagado (lo normal) ni su código ni su CSS viajan. */
+const PuertaSistema =
+  process.env.NEXT_PUBLIC_SISTEMA_UNICO === '1'
+    ? lazy(() => import('@/components/sistema/Puerta').then((m) => ({ default: m.Puerta })))
+    : null;
 
 type EventRow = {
   id: string;
@@ -840,6 +846,85 @@ export default function AccesoPage() {
     setCode('');
     inputRef.current?.focus();
   };
+
+  if (PuertaSistema) {
+    return (
+      <PosShell
+        title="Puerta"
+        backHref="/"
+        hotkeys={hotkeys}
+        escapeGoesBack={false}
+        door
+        variant="sistema"
+      >
+        <Suspense fallback={null}>
+          <PuertaSistema
+            m={{
+              eventos: events,
+              eventosListos: eventsReady,
+              eventoId: eventId,
+              zonaHoraria: eventZone,
+              onEvento: setEventId,
+              zona: zoneId,
+              onZona: (z) => {
+                setZoneId(z);
+                localStorage.setItem(ZONE_KEY, z);
+              },
+              modo: scanMode,
+              onModo: (modo) => {
+                setScanMode(modo);
+                localStorage.setItem(MODE_KEY, modo);
+              },
+              codigo: code,
+              entrada: inputRef,
+              onCodigo: setCode,
+              onEscanear: (raw) => void scan(raw),
+              ocupado: busy,
+              resultado: outcome,
+              historial: history,
+              onSiguiente: nextScan,
+              preguntaPasar: askingLetIn,
+              quien: staffName(),
+              onPreguntarPasar: setAskingLetIn,
+              onDejarPasar: () => {
+                if (outcome?.decide) void letIn(outcome.decide);
+              },
+              vivo: live,
+              turno: { pasaron: okCount, porMinuto: perMinute, rechazos: rejectCount },
+              enLinea: online,
+              porSubir: pending,
+              onSubir: () => void runSync(),
+              lista: manifest,
+              descargando: downloading,
+              onDescargar: () => void doDownload(),
+              conflictos: conflicts,
+              onRevisados: () => void clearConflicts().then(refreshLocal),
+              busqueda: {
+                q: lookupQ,
+                onQ: setLookupQ,
+                onBuscar: () => void runLookup(),
+                ocupado: lookupBusy,
+                error: lookupError,
+                hallados: lookupHits,
+                confirmar: confirmId,
+                nombre: confirmName,
+                onElegir: (id, nombre) => {
+                  setConfirmId(id);
+                  setConfirmName(nombre);
+                },
+                onNombre: setConfirmName,
+                onAdmitir: (id) => {
+                  const t = lookupHits.find((h) => h.id === id);
+                  if (t) void admitManual(t);
+                },
+              },
+              aviso: toast,
+            }}
+          />
+        </Suspense>
+      </PosShell>
+    );
+  }
 
   return (
     <PosShell

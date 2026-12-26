@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import type { CSSProperties, Ref } from 'react';
-import { salePaymentLabel, stockImageForCategory } from '@boletera/shared';
+import { salePaymentLabel } from '@boletera/shared';
 import { V4Icon, formatTicketAmount } from '@boletera/ui';
+import { cartelDe } from '@/lib/arte-evento';
 import { sellableOffersSorted, type OrderableOffer } from '@/lib/offer-order';
 import { IconoV5 } from './IconoV5';
 import { ICONO_ENTREGAR } from './iconos';
@@ -28,19 +29,6 @@ export type FuncionV5 = {
   } | null;
   image?: string | null;
 };
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
-
-/** Cartel de la función: el recorte `card` del arte si llegó, la imagen del evento, o la del género. */
-export function cartelDe(e: FuncionV5): string {
-  const jpg = e.artwork?.variants?.card?.clean?.jpg;
-  if (jpg) return `${API_BASE}${jpg}${jpg.includes('?') ? '' : '?w=320'}`;
-  // `/media/...` lo sirve el API (la tienda lo reenvía); en la caja se pide a su origen, no al de la taquilla.
-  if (e.image?.startsWith('/media/')) return `${API_BASE.replace(/\/api\/v1\/?$/, '')}${e.image}`;
-  // Otra ruta relativa (p. ej. `/demo/portadas/...`) vive en el `public/` de la tienda: la caja no la tiene.
-  if (e.image && !e.image.startsWith('/')) return e.image;
-  return stockImageForCategory(e.category, e.title);
-}
 
 /** Lugares libres de la función (suma de sus secciones vendibles); null si algún cupo no se informa. */
 export function libresDe(e: FuncionV5): number | null {
@@ -82,7 +70,7 @@ function Tarjeta({
           alt=""
           loading="lazy"
           decoding="async"
-          // Sin cartel (ruta de la tienda o sin red): queda el degradado del tono del evento, no un ícono roto.
+          // Sin red o si el archivo ya no está: queda el degradado del tono del evento, no un ícono roto.
           onError={(ev) => {
             ev.currentTarget.dataset.fallo = '';
           }}
@@ -223,7 +211,8 @@ export function FuncionesV5({
                 <b>
                   {v.quantity} × {v.eventTitle}
                 </b>
-                <span className={s.m}>{formatTicketAmount(v.total)}</span>
+                {/* Sin monto: corte a ciegas con la caja sin contar. */}
+                <span className={s.m}>{v.total == null ? '—' : formatTicketAmount(v.total)}</span>
                 <small>
                   <i>{v.publicId}</i>
                   {mixta ? '' : ` · ${pago}`}

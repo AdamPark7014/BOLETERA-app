@@ -18,6 +18,15 @@ import {
   resolveRefund,
   subscribePendingRefunds,
 } from '@/lib/pending-refunds';
+import {
+  DEVOLUCION_SIN_GUARDAR,
+  apartadasAlGerente,
+  esDevolucionDeCaja,
+  listarCongeladas,
+  noSeGuardo,
+} from '@/lib/cobro-terminal';
+import { CONGELADAS_EVENT, reabrirDevolucion } from '@/lib/terminal-aparato';
+import { DevolucionDeCaja } from './sistema/DevolucionDeCaja';
 import { TEMA_KEY } from './v5/tema-key';
 import styles from './PendingRefundScreen.module.scss';
 
@@ -57,8 +66,22 @@ export function PendingRefundScreen() {
     getPendingRefundsSnapshot,
     getPendingRefundsServerSnapshot
   );
-  const current = list[0] ?? null;
-  const total = list.length;
+  // Las que «Lo resuelve el gerente» apartó no tapan la caja: se avisan arriba hasta que salgan en un corte.
+  const [apartadas, setApartadas] = useState<string[]>([]);
+  useEffect(() => {
+    const leer = () => setApartadas(apartadasAlGerente(listarCongeladas(localStorage)));
+    leer();
+    window.addEventListener(CONGELADAS_EVENT, leer);
+    window.addEventListener('storage', leer);
+    return () => {
+      window.removeEventListener(CONGELADAS_EVENT, leer);
+      window.removeEventListener('storage', leer);
+    };
+  }, [list]);
+  const delante = apartadas.length ? list.filter((r) => !apartadas.includes(r.id)) : list;
+  const aparte = apartadas.length ? list.filter((r) => apartadas.includes(r.id)) : [];
+  const current = delante[0] ?? null;
+  const total = delante.length;
 
   const titleId = useId();
   const bodyId = useId();
@@ -99,7 +122,50 @@ export function PendingRefundScreen() {
     };
   }, [currentId]);
 
-  if (!current) return null;
+  if (!current) {
+    return aparte.length ? (
+      <div
+        role="status"
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 300,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          padding: '8px 16px',
+          background: '#7a1220',
+          color: '#fff',
+          fontSize: 16,
+        }}
+      >
+        <b>
+          Por devolver {money(aparte.reduce((s, r) => s + r.amount, 0))} · lo resuelve el gerente
+        </b>
+        <button
+          type="button"
+          onClick={() => reabrirDevolucion(aparte[0].id)}
+          style={{
+            minHeight: 48,
+            padding: '0 20px',
+            borderRadius: 12,
+            border: '1px solid #fff',
+            background: 'transparent',
+            color: 'inherit',
+            fontSize: 16,
+          }}
+        >
+          Ver
+        </button>
+      </div>
+    ) : null;
+  }
+  // Sistema único: lo cobrado sin boleto pide la referencia y deja salida al gerente.
+  if (esDevolucionDeCaja(current.id)) {
+    return <DevolucionDeCaja key={current.id} devolucion={current} cuantas={total} theme={theme} />;
+  }
 
   const texts = refundScreenTexts(current, money);
   const amountText = money(current.amount);
@@ -158,6 +224,11 @@ export function PendingRefundScreen() {
                 </ul>
               ) : null}
               <p className={styles.warning}>{texts.warning}</p>
+              {noSeGuardo(current.id) ? (
+                <p className={styles.warning} role="alert">
+                  {DEVOLUCION_SIN_GUARDAR}
+                </p>
+              ) : null}
             </div>
           </section>
         </div>
