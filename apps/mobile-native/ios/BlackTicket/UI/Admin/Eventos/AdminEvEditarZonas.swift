@@ -41,10 +41,6 @@ struct AdminEvZonasHoja: View {
                     texto: "Este evento todavía no tiene zonas. Se crean al armar el evento o desde el mapa del recinto.",
                     tipo: .info)
             } else {
-                if evento.sePuedeEditar {
-                    AdminV2Aviso(
-                        texto: "Toca una zona para cambiar su nombre, su precio o pausar su venta.", tipo: .info)
-                }
                 GrupoBT(filas: filas)
             }
             AdminV2Aviso(

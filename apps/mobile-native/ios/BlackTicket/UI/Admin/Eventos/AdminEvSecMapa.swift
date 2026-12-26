@@ -37,10 +37,11 @@ struct AdminEvSecMapaHoja: View {
         if let r = recinto {
             lista.append(
                 AdminEvEditarFilas.fila(
-                    "Mapa de butacas", icono: "ph_map_trifold", subtitulo: estadoDelMapa.ayuda, valor: r.textoDelMapa))
+                    "Mapa de butacas", icono: "ph_map_trifold", subtitulo: r.textoDelMapa, valor: nil))
             lista.append(
                 AdminEvEditarFilas.fila(
-                    "Estado del mapa", icono: "ph_shield_check", subtitulo: nil, valor: estadoDelMapa.titulo))
+                    "Estado del mapa", icono: "ph_shield_check", subtitulo: estadoDelMapa == .publicado ? nil : estadoDelMapa.ayuda,
+                    valor: estadoDelMapa.titulo))
         }
         return lista
     }

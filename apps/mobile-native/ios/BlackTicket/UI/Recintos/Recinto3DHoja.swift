@@ -22,7 +22,7 @@ struct Recinto3DHoja: View {
 
         var texto: String {
             switch self {
-            case .guardado: return "Mapa guardado"
+            case .guardado: return "Mapa en 3D"
             case .sinGuardar: return "Con tus cambios sin guardar"
             case .propuesta: return "Propuesta sin aplicar"
             }
@@ -39,11 +39,18 @@ struct Recinto3DHoja: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBarBT(titulo: nombre, subtitulo: origen.texto, alAtras: { cerrar() })
+            V4MapaCabecera(
+                titulo: nombre, subtitulo: origen.texto, en3D: true, alVolver: { cerrar() },
+                alRestablecer: estaListo ? { control.recentrar() } : nil)
             contenido
         }
-        .background(piel.bt.canvas.ignoresSafeArea())
+        .background(piel.v4.bg.ignoresSafeArea())
         .task { await armar() }
+    }
+
+    private var estaListo: Bool {
+        if case .listo = fase { return true }
+        return false
     }
 
     @ViewBuilder
@@ -55,7 +62,7 @@ struct Recinto3DHoja: View {
             EstadoErrorView(mensaje: "No se pudo armar el 3D de este mapa. Vuelve al plano e inténtalo otra vez.") { fase = .armando; Task { await armar() } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .listo(let datos):
-            Visor3D(datos: datos, control: control, alVerPlano: { cerrar() }, gestos: .siempre)
+            Visor3D(datos: datos, control: control, alVerPlano: { cerrar() }, gestos: .siempre, conCapas: false)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }

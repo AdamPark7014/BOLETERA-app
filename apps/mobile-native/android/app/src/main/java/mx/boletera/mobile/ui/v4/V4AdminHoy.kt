@@ -96,8 +96,8 @@ import mx.boletera.mobile.ui.comun.TextoQueSeEncoge
  * hay por pagar; quien promociona, los eventos que van atrasados. 7 y 30 días y el reparto por canal viven en Reportes.
  */
 
-/** Dinero de las tarjetas del admin v4: siempre con centavos, un solo formato en todas las pantallas. */
-internal fun v4Pesos(valor: Double): String = FormatoEquipo.pesos(valor, 2)
+/** Dinero de las tarjetas del admin v4: centavos solo cuando los hay, como en el resto de la app. */
+internal fun v4Pesos(valor: Double): String = FormatoEquipo.pesos(valor)
 
 /** Cuántas filas de pendientes se ven antes de «Ver las N». */
 private const val DECISIONES_A_LA_VISTA = 4
@@ -318,15 +318,14 @@ private fun DecisionesDeHoy(
     }
 }
 
-/** Lo más urgente: filo rojo, desde cuándo espera, cuánto dinero es y el botón que lo resuelve. */
+/** Lo más urgente: desde cuándo espera, cuánto dinero es y el botón que lo resuelve. */
 @Composable
 private fun Siguiente(d: Decision, ahora: Long, salidas: SalidasDeHoy, alEntregar: () -> Unit) {
     val c = LocalV4.current
     val hace = haceCuantoEspera(d.desde, ahora)
     V4Tarjeta(radio = V4Dim.RLg) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            Box(Modifier.width(4.dp).fillMaxHeight().background(c.bad))
-            Column(Modifier.weight(1f).padding(start = 14.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)) {
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f).padding(16.dp)) {
                 Row {
                     V4IconoModulo(d.icono, tam = 48.dp)
                     Spacer(Modifier.width(10.dp))

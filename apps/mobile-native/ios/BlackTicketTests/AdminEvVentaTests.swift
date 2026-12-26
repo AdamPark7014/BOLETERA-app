@@ -124,13 +124,13 @@ final class AdminEvVentaCanalesTests: XCTestCase {
         XCTAssertEqual(c, AdminEvCanales(web: 70, taquilla: 20, api: 0))
         XCTAssertEqual(AdminEvVentaReglas.totalDeCanales(c), "Suman 90 %")
         XCTAssertEqual(AdminEvVentaReglas.apoyoDeCanales(c), "Faltan 10 %")
-        XCTAssertEqual(AdminEvVentaReglas.avisoDeCanales(c), "Tienen que sumar 100 %. Ahora suman 90 %.")
+        XCTAssertEqual(AdminEvVentaReglas.avisoDeCanales(c), "Tienen que sumar 100 %. Ahora suman 90 %.")
     }
 
     func testSiSobraSeDiceCuantoYSiSumaCienNoHayAviso() {
         let de: AdminEvCanales = AdminEvVentaReglas.canalesDeTextos(web: "60", taquilla: "30", api: "20")
         XCTAssertEqual(AdminEvVentaReglas.apoyoDeCanales(de), "Sobran 10 %")
-        XCTAssertEqual(AdminEvVentaReglas.avisoDeCanales(de), "Tienen que sumar 100 %. Ahora suman 110 %.")
+        XCTAssertEqual(AdminEvVentaReglas.avisoDeCanales(de), "Tienen que sumar 100 %. Ahora suman 110 %.")
         let bien: AdminEvCanales = AdminEvVentaReglas.canalesDeTextos(web: "70", taquilla: "30", api: "0")
         XCTAssertTrue(bien.suma100)
         XCTAssertEqual(AdminEvVentaReglas.apoyoDeCanales(bien), "Todo repartido")

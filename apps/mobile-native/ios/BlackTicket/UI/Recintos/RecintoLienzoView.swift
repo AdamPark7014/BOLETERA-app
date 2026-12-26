@@ -296,8 +296,9 @@ struct RecintoLienzoView: View {
         if !encuadrado || antes == .zero || !movidoPorLaPersona { ajustar(animado: false) }
     }
 
-    /// El ancho que se queda para los controles de zoom (solo en el estilo v4, donde flotan sobre el mapa).
-    private var reservaDerecha: CGFloat { estiloV4 ? V4RecControlesZoom.reserva : 0 }
+    /// El ancho que se queda para los controles de zoom (solo en el estilo v4, donde flotan sobre el mapa). La miniatura de la ficha
+    /// no los lleva: sin esto el plano quedaba corrido a la izquierda.
+    private var reservaDerecha: CGFloat { estiloV4 && !sinLetreros ? V4RecControlesZoom.reserva : 0 }
 
     /// El ancho que se queda por la izquierda para el nombre de las zonas con butacas (v4): ahí van sus letreros, nunca sobre las butacas.
     private var reservaIzquierda: CGFloat {

@@ -605,7 +605,7 @@ private struct V4AdminSiguiente: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         if let monto = decision.monto {
-                            Text(Formato.pesos(monto, decimales: 2))
+                            Text(Formato.pesos(monto))
                                 .v4(.cifraM)
                                 .foregroundStyle(c.tx)
                                 .lineLimit(1)
@@ -616,10 +616,7 @@ private struct V4AdminSiguiente: View {
                 V4AdminBotonesDeSiguiente(decision: decision, alVer: alVer, alEntregar: alEntregar)
             }
             .padding(.vertical, V4Espacio.s4)
-            .padding(.leading, 18)
-            .padding(.trailing, V4Espacio.s4)
-            .overlay(alignment: .leading) { Rectangle().fill(c.bad).frame(width: 4) }
-            .clipShape(RoundedRectangle(cornerRadius: V4Radio.lg, style: .continuous))
+            .padding(.horizontal, V4Espacio.s4)
         }
     }
 }
@@ -743,7 +740,7 @@ private struct V4AdminFilaDeDecision: View {
             if decision.monto != nil || !hace.isEmpty {
                 VStack(alignment: .trailing, spacing: 2) {
                     if let monto = decision.monto {
-                        Text(Formato.pesos(monto, decimales: 2)).v4(.cifraS).foregroundStyle(c.tx)
+                        Text(Formato.pesos(monto)).v4(.cifraS).foregroundStyle(c.tx)
                     }
                     if !hace.isEmpty {
                         Text(hace)
@@ -860,7 +857,7 @@ struct V4AdminVentasDeHoy: View {
                 }
             }
             .frame(minHeight: 28)
-            Text(Formato.pesos(datos.hoy.monto, decimales: 2))
+            Text(Formato.pesos(datos.hoy.monto))
                 .v4(cifraDeHoy)
                 .foregroundStyle(c.tx)
                 .lineLimit(1)
@@ -868,7 +865,7 @@ struct V4AdminVentasDeHoy: View {
             if sinVentas {
                 // Una frase en lugar de tres ceros y una curva vacía.
                 Text(datos.ayer.montoHastaAhora > 0
-                    ? "Ayer a esta hora iban \(Formato.pesos(datos.ayer.montoHastaAhora, decimales: 2))" : "Aún no hay ventas hoy")
+                    ? "Ayer a esta hora iban \(Formato.pesos(datos.ayer.montoHastaAhora))" : "Aún no hay ventas hoy")
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -974,7 +971,7 @@ struct V4AdminVentasDeHoy: View {
         [
             ("boletos", Formato.entero(datos.hoy.boletos)),
             ("ventas", Formato.entero(datos.hoy.ordenes)),
-            ("por venta", datos.hoy.ordenes > 0 ? Formato.pesos(datos.hoy.ticketPromedio, decimales: 2) : "–"),
+            ("por venta", datos.hoy.ordenes > 0 ? Formato.pesos(datos.hoy.ticketPromedio) : "–"),
         ]
     }
 
@@ -1049,7 +1046,7 @@ private struct V4AdminPorPagar: View {
                             .font(V4Rol.etiqueta.font)
                             .foregroundStyle(c.tx2)
                             .multilineTextAlignment(.leading)
-                        Text(Formato.pesos(total, decimales: 2))
+                        Text(Formato.pesos(total))
                             .v4(cifraDeHoy)
                             .foregroundStyle(c.tx)
                             .lineLimit(1)

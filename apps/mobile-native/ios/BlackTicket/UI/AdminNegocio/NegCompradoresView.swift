@@ -22,6 +22,8 @@ struct NegCompradoresView: View {
     @Environment(SessionStore.self) private var sesion
 
     var organizacionId: String? = nil
+    /// `false` dentro de Ventas: ahí el título y el selector ya dicen dónde se está.
+    var conTitulo = true
 
     @State private var texto = ""
     @State private var buscado = ""
@@ -36,7 +38,7 @@ struct NegCompradoresView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBarBT(titulo: "Clientes")
+            if conTitulo { TopBarBT(titulo: "Clientes") }
             VStack(spacing: Esp.s) {
                 buscador.padding(.horizontal, Esp.margen)
                 NegChips(opciones: NegOrdenDeCompradores.allCases, elegido: orden, titulo: { (o: NegOrdenDeCompradores) -> String in o.titulo }) {
@@ -69,29 +71,10 @@ struct NegCompradoresView: View {
     }
 
     private var buscador: some View {
-        HStack(spacing: Esp.s) {
-            IconoBT("ph_magnifying_glass", tam: 20).foregroundStyle(piel.bt.text2)
-            TextField("Nombre, correo o folio", text: $texto)
-                .font(BtLetra.body.v4Font)
-                .foregroundStyle(piel.bt.text1)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .onSubmit { buscado = texto.trimmingCharacters(in: .whitespacesAndNewlines) }
-            if !texto.isEmpty {
-                Button { texto = "" } label: {
-                    IconoBT("ph_x_circle", tam: 20)
-                        .foregroundStyle(piel.bt.text2)
-                        .frame(width: Alto.toque, height: Alto.toque)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Borrar la búsqueda")
-            }
-        }
-        .padding(.leading, Esp.m)
-        .frame(minHeight: BtTamano.buscador)
-        .background(piel.bt.surface3, in: Capsule())
-        .overlay(Capsule().stroke(piel.bt.controlLine, lineWidth: 1))
+        V4AdminBusqueda(
+            placeholder: "Nombre, correo o folio", texto: $texto,
+            identificador: "admin-clientes-busqueda", identificadorBorrar: "admin-clientes-busqueda-borrar",
+            alEnviar: { buscado = texto.trimmingCharacters(in: .whitespacesAndNewlines) })
     }
 
     // MARK: Carga
@@ -189,7 +172,8 @@ struct NegCompradoresView: View {
         var partes: [String] = []
         partes.append("\(c.ordenes.count) \(c.ordenes.count == 1 ? "orden" : "órdenes")")
         if c.boletos > 0 { partes.append(Formato.boletos(c.boletos)) }
-        let ultima: String = Formato.fechaHora(c.ultimaCompra)
+        // Solo el día: la hora exacta está en cada orden y aquí partía el renglón.
+        let ultima: String = Formato.diaMes(c.ultimaCompra)
         if !ultima.isEmpty { partes.append(ultima) }
         return partes.joined(separator: " · ")
     }

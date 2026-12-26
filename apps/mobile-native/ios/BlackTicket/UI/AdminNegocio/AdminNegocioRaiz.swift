@@ -63,9 +63,9 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
             case .ordenes:
                 ordenes()
             case .reembolsos:
-                NegReembolsosView()
+                NegReembolsosView(conTitulo: !encabezadoConTitulo)
             case .compradores:
-                NegCompradoresView()
+                NegCompradoresView(conTitulo: !encabezadoConTitulo)
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
@@ -97,7 +97,10 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
         }
     }
 
-    /// «Ventas» en grande (solo en la lista: Reembolsos y Clientes traen su título) y el selector segmentado.
+    /// El encabezado v4 ya dice «Ventas» y el selector dice la sección: Reembolsos y Clientes no repiten su nombre debajo.
+    private var encabezadoConTitulo: Bool { v4 && disponibles.count > 1 }
+
+    /// «Ventas» en grande, igual en las tres secciones (nada brinca al cambiar), y el selector segmentado.
     private var encabezadoV4: some View {
         let c: V4Colores = piel.v4
         let indice: Binding<Int> = Binding<Int>(
@@ -106,9 +109,7 @@ struct AdminNegocioOrdenesSecciones<Ordenes: View>: View {
                 if disponibles.indices.contains(nuevo) { seccion = disponibles[nuevo] }
             })
         return VStack(alignment: .leading, spacing: V4Espacio.s3) {
-            if seccionVigente == .ordenes {
-                V4AdminTitulo(titulo: "Ventas", identificador: "admin.ordenes.titulo") { EmptyView() }
-            }
+            V4AdminTitulo(titulo: "Ventas", identificador: "admin.ordenes.titulo") { EmptyView() }
             V4Segmentado(
                 opciones: disponibles.map { (s: NegSeccionOrdenes) -> String in s.titulo }, seleccion: indice)
         }

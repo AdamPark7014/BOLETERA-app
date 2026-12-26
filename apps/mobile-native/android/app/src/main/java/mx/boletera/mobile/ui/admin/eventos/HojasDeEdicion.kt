@@ -289,7 +289,6 @@ internal fun HojaZonasDelEvento(
                     )
                 },
             )
-            Texto("Toca una zona para cambiar su nombre, su precio o pausar su venta.", tam = 14.sp, color = piel.tintaSuave)
         }
         Texto("Para agregar zonas nuevas o cambiar sus cupos usa el mapa del recinto.", tam = 14.sp, color = piel.tintaSuave)
     }

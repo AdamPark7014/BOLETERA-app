@@ -1045,7 +1045,7 @@ struct AdminOrdenReembolsoAccion: View {
                 .disabled(deshabilitado)
                 // El estilo de texto no se apaga solo al deshabilitarse: se atenúa a mano (salvo mientras gira).
                 .opacity(deshabilitado && !cargando ? 0.5 : 1)
-            Text("Antes de enviarla te pedimos confirmar. El dinero se devuelve desde el portal de pagos.")
+            Text("El dinero se devuelve desde el portal de pagos.")
                 .font(Tipografia.texto(12))
                 .foregroundStyle(piel.tintaSuave)
                 .multilineTextAlignment(.leading)

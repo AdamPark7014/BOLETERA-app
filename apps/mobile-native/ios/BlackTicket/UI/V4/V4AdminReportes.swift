@@ -452,7 +452,7 @@ struct V4AdminVentasContenido: View {
                 Text("Ventas brutas · \(periodo.titulo.lowercased())")
                     .font(V4Rol.cuerpo.font)
                     .foregroundStyle(c.tx2)
-                Text(Formato.pesos(r.ingresosBrutos.valor, decimales: 2))
+                Text(Formato.pesos(r.ingresosBrutos.valor))
                     .font(Font.custom(V4Fuente.anchoBold, size: 40, relativeTo: .largeTitle))
                     .monospacedDigit()
                     .foregroundStyle(c.tx)
@@ -477,8 +477,8 @@ struct V4AdminVentasContenido: View {
 
     private func cuadricula(_ r: AdminResumen) -> some View {
         let c: V4Colores = piel.v4
-        let promedio: String = Formato.pesos(r.ticketPromedio?.valor ?? 0, decimales: 2)
-        let netas: String = Formato.pesos(r.ingresosNetos?.valor ?? 0, decimales: 2)
+        let promedio: String = Formato.pesos(r.ticketPromedio?.valor ?? 0)
+        let netas: String = Formato.pesos(r.ingresosNetos?.valor ?? 0)
         return VStack(spacing: 0) {
             Rectangle().fill(c.line).frame(height: 1)
             HStack(alignment: .top, spacing: 0) {
@@ -528,7 +528,7 @@ struct V4AdminVentasContenido: View {
     @ViewBuilder private func proyeccion(_ r: AdminResumen) -> some View {
         if let p = r.proyeccion, periodo != .hoy, p.esExtrapolacion, p.ingresos > 0 {
             let detalle: String = p.boletos > 0 ? " Alrededor de \(Formato.boletos(p.boletos)) si sigue este ritmo." : ""
-            V4AdminNota(texto: "Proyección del periodo: \(Formato.pesos(p.ingresos, decimales: 2)).\(detalle)", tono: .info)
+            V4AdminNota(texto: "Proyección del periodo: \(Formato.pesos(p.ingresos)).\(detalle)", tono: .info)
         }
     }
 
@@ -638,7 +638,7 @@ struct V4AdminVentasContenido: View {
         VStack(alignment: .leading, spacing: V4Espacio.s4) {
             if let meta = a.metaIngresos {
                 cifraDeMeta(
-                    "Ingresos", pct: a.avanceIngresos, detalle: "\(Formato.pesos(a.ingresos, decimales: 2)) de \(Formato.pesos(meta, decimales: 2))",
+                    "Ingresos", pct: a.avanceIngresos, detalle: "\(Formato.pesos(a.ingresos)) de \(Formato.pesos(meta))",
                     color: V4Modulos.azul)
             }
             if let meta = a.metaBoletos {
@@ -737,7 +737,7 @@ struct V4AdminVentasContenido: View {
                     }
                     V4AdminBarraAvance(avance: e.avance, color: color)
                     HStack(alignment: .firstTextBaseline, spacing: V4Espacio.s2) {
-                        Text("\(Formato.entero(e.vendidos)) de \(Formato.entero(e.capacidad)) · \(Formato.pesos(e.ingresos, decimales: 2))")
+                        Text("\(Formato.entero(e.vendidos)) de \(Formato.entero(e.capacidad)) · \(Formato.pesos(e.ingresos))")
                             .font(V4Rol.meta.font)
                             .foregroundStyle(c.tx3)
                             .monospacedDigit()
@@ -790,7 +790,7 @@ struct V4AdminVentasContenido: View {
                     .font(V4Rol.fuerte.font)
                     .foregroundStyle(c.tx)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(Formato.pesos(cupon.ingresos, decimales: 2))
+                Text(Formato.pesos(cupon.ingresos))
                     .v4(.cifraS)
                     .foregroundStyle(c.tx)
             }
@@ -1027,7 +1027,7 @@ struct V4AdminDonaDeCanales: View {
                             .font(V4Rol.fuerte.font)
                             .foregroundStyle(c.tx)
                             .lineLimit(1)
-                        Text(Formato.pesos(item.element.valor, decimales: 2))
+                        Text(Formato.pesos(item.element.valor))
                             .font(V4Rol.meta.font)
                             .foregroundStyle(c.tx2)
                             .monospacedDigit()
@@ -1042,7 +1042,7 @@ struct V4AdminDonaDeCanales: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
-                    "\(item.element.etiqueta): \(Formato.pesos(item.element.valor, decimales: 2)), \(Formato.pctTexto(Formato.pct(item.element.porcentaje)))")
+                    "\(item.element.etiqueta): \(Formato.pesos(item.element.valor)), \(Formato.pctTexto(Formato.pct(item.element.porcentaje)))")
             }
         }
         .frame(maxWidth: .infinity)

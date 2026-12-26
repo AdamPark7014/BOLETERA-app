@@ -277,6 +277,8 @@ struct Visor3D: View {
     var puedeVerDesdeAsiento: Bool? = nil
     var gestos: GestosVisor3D = .siempre
     var mostrarControles = true
+    /// Las capas «Precio» y «Ocupación». En el 3D de un recinto (sin evento) no hay ninguna de las dos: no se ofrecen.
+    var conCapas = true
     /// `true` cuando el visor no se ve (otra pestaña, otra pantalla encima): se frena la escena y no gasta batería.
     var pausado = false
     /// La salida al plano cuando el 3D no abre o tarda: SIN pintar el segmentado «Plano · 3D» (la pantalla dueña ya lo tiene
@@ -308,6 +310,7 @@ struct Visor3D: View {
                 BarraVisor3D(
                     control: control,
                     colores: colores,
+                    conCapas: conCapas,
                     alVerPlano: alVerPlano,
                     explorando: explorando,
                     puedeSoltar: gestos == .tocarParaExplorar,
@@ -608,6 +611,7 @@ private struct Visor3DWebView: UIViewRepresentable {
 private struct BarraVisor3D: View {
     @ObservedObject var control: ControlVisor3D
     let colores: BtColores
+    let conCapas: Bool
     let alVerPlano: (() -> Void)?
     let explorando: Bool
     let puedeSoltar: Bool
@@ -641,7 +645,7 @@ private struct BarraVisor3D: View {
         let enAsiento = control.modo == .seat
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Esp.s) {
-                if let alVerPlano { SegmentadoPlano3D(colores: colores, alVerPlano: alVerPlano) }
+                if let alVerPlano { SegmentadoPlano3D(alVerPlano: alVerPlano) }
                 if enAsiento {
                     Button { control.verRecinto() } label: {
                         PildoraVidrio(titulo: "Vista general", icono: "ph_map_trifold", colores: colores, activa: true)
@@ -664,11 +668,13 @@ private struct BarraVisor3D: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    ChipCapa(titulo: "Precio", activo: control.capa == .precio, colores: colores) {
-                        control.elegirCapa(control.capa == .precio ? .zonas : .precio)
-                    }
-                    ChipCapa(titulo: "Ocupación", activo: control.capa == .ocupacion, colores: colores) {
-                        control.elegirCapa(control.capa == .ocupacion ? .zonas : .ocupacion)
+                    if conCapas {
+                        ChipCapa(titulo: "Precio", activo: control.capa == .precio) {
+                            control.elegirCapa(control.capa == .precio ? .zonas : .precio)
+                        }
+                        ChipCapa(titulo: "Ocupación", activo: control.capa == .ocupacion) {
+                            control.elegirCapa(control.capa == .ocupacion ? .zonas : .ocupacion)
+                        }
                     }
                 }
                 BotonRedondoVidrio(icono: "ph_arrows_clockwise", descripcion: "Restablecer la vista del recinto", colores: colores) { control.recentrar() }
@@ -684,7 +690,7 @@ private struct BarraVisor3D: View {
 }
 
 private struct SegmentadoPlano3D: View {
-    let colores: BtColores
+    @Environment(\.piel) private var piel
     let alVerPlano: () -> Void
 
     var body: some View {
@@ -693,8 +699,7 @@ private struct SegmentadoPlano3D: View {
             segmento("3D", activo: true, accion: {})
         }
         .padding(3)
-        .background(colores.glass, in: Capsule())
-        .overlay(Capsule().strokeBorder(colores.line, lineWidth: 1))
+        .background(piel.v4.bg2, in: Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Vista del recinto")
     }
@@ -704,11 +709,10 @@ private struct SegmentadoPlano3D: View {
         Button(action: { if !activo { accion() } }) {
             Text(titulo)
                 .font(BtFuente.calloutSemibold)
-                .foregroundStyle(activo ? colores.goldText : colores.text2)
+                .foregroundStyle(activo ? piel.v4.onInk : piel.v4.tx2)
                 .padding(.horizontal, Esp.m)
                 .frame(minWidth: 56, minHeight: BtTamano.chip)
-                .background(activo ? colores.goldWash : Color.clear, in: Capsule())
-                .overlay(Capsule().strokeBorder(activo ? colores.goldDeep : Color.clear, lineWidth: 1))
+                .background(activo ? piel.v4.ink : Color.clear, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -717,20 +721,19 @@ private struct SegmentadoPlano3D: View {
 }
 
 private struct ChipCapa: View {
+    @Environment(\.piel) private var piel
     let titulo: String
     let activo: Bool
-    let colores: BtColores
     let accion: () -> Void
 
     var body: some View {
         Button(action: accion) {
             Text(titulo)
                 .font(BtFuente.calloutSemibold)
-                .foregroundStyle(activo ? colores.goldText : colores.text1)
+                .foregroundStyle(activo ? piel.v4.onInk : piel.v4.tx)
                 .padding(.horizontal, Esp.m)
                 .frame(minHeight: BtTamano.chip)
-                .background(activo ? colores.goldWash : colores.glass, in: Capsule())
-                .overlay(Capsule().strokeBorder(activo ? colores.goldDeep : colores.line, lineWidth: 1))
+                .background(activo ? piel.v4.ink : piel.v4.bg2, in: Capsule())
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

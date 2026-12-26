@@ -195,20 +195,27 @@ struct V4AdminEventoDetalleView: View {
 
     @ViewBuilder private var pestanas: some View {
         if secciones.count > 1 {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: V4Espacio.s2) {
-                    ForEach(secciones) { (pestana: V4AdminPestanaEvento) in
-                        V4AdminChipFiltro(
-                            titulo: pestana.titulo, activo: pestana == pestanaActiva, identificador: pestana.identificador
-                        ) {
-                            elegida = pestana
+            ScrollViewReader { (proxy: ScrollViewProxy) in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: V4Espacio.s2) {
+                        ForEach(secciones) { (pestana: V4AdminPestanaEvento) in
+                            V4AdminChipFiltro(
+                                titulo: pestana.titulo, activo: pestana == pestanaActiva, identificador: pestana.identificador
+                            ) {
+                                elegida = pestana
+                            }
+                            .id(pestana)
                         }
                     }
+                    .padding(.vertical, 2)
                 }
-                .padding(.vertical, 2)
+                .padding(.horizontal, -V4Espacio.margen)
+                .contentMargins(.horizontal, V4Espacio.margen, for: .scrollContent)
+                // La pestaña elegida se ve completa: «Gestionar» quedaba cortada en el borde aun estando activa.
+                .onChange(of: pestanaActiva) { (_: V4AdminPestanaEvento, nueva: V4AdminPestanaEvento) in
+                    withAnimation(V4Mov.suave) { proxy.scrollTo(nueva, anchor: .center) }
+                }
             }
-            .padding(.horizontal, -V4Espacio.margen)
-            .contentMargins(.horizontal, V4Espacio.margen, for: .scrollContent)
         }
     }
 
@@ -314,7 +321,7 @@ struct V4AdminEventoDetalleView: View {
             if !sinOrdenes {
                 V4AdminMosaico(
                     glifo: "currency-circle-dollar", color: V4Modulos.azul,
-                    valor: Formato.pesos(ficha.ingresos ?? totales?.ingresoBoletos ?? 0, decimales: 2),
+                    valor: Formato.pesos(ficha.ingresos ?? totales?.ingresoBoletos ?? 0),
                     titulo: "Cobrado por órdenes", ancho: true)
             }
         }
@@ -493,13 +500,6 @@ struct V4AdminEventoDetalleView: View {
                                 ForEach(AdminDineroLogica.filas(interno)) { (fila: AdminFilaDinero) in
                                     filaDeDinero(fila.titulo, Formato.pesos(fila.monto), destacado: fila.destacado, c)
                                 }
-                                if let calculo = AdminDineroLogica.calculo(interno) {
-                                    Text(calculo)
-                                        .font(V4Rol.meta.font)
-                                        .foregroundStyle(c.tx3)
-                                        .multilineTextAlignment(.leading)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
                             }
                         }
                     }
@@ -552,10 +552,6 @@ struct V4AdminEventoDetalleView: View {
                         }
                     }
                 }
-                Text("La barra es la parte de los ingresos del evento que dejó cada zona.")
-                    .font(V4Rol.meta.font)
-                    .foregroundStyle(c.tx3)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

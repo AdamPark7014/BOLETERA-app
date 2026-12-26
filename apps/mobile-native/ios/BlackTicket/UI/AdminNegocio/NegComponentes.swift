@@ -102,7 +102,7 @@ struct NegChips<Valor: Hashable>: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Esp.s) {
                 ForEach(opciones, id: \.self) { (o: Valor) in
-                    ChipBT(titulo: titulo(o), elegido: o == elegido) { alElegir(o) }
+                    V4AdminChipFiltro(titulo: titulo(o), activo: o == elegido) { alElegir(o) }
                 }
             }
             .padding(.horizontal, Esp.margen)

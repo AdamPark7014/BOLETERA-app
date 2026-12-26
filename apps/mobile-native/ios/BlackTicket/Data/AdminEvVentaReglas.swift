@@ -177,7 +177,7 @@ enum AdminEvVentaReglas {
     /// El aviso cuando el reparto no suma 100; `nil` si está bien.
     static func avisoDeCanales(_ c: AdminEvCanales) -> String? {
         if c.suma100 { return nil }
-        return "Tienen que sumar 100 %. Ahora suman \(c.total) %."
+        return "Tienen que sumar 100 %. Ahora suman \(c.total) %."
     }
 
     // MARK: Artistas

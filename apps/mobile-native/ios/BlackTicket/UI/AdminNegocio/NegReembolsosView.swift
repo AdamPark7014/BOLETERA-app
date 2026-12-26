@@ -36,6 +36,8 @@ struct NegReembolsosView: View {
 
     /// Solo la plataforma (SUPER_ADMIN): sin acotar vería los reembolsos de todas las organizaciones mezclados.
     var organizacionId: String? = nil
+    /// `false` dentro de Ventas: ahí el título y el selector ya dicen dónde se está.
+    var conTitulo = true
 
     @State private var filtro: NegFiltroReembolsos = .porCerrar
     @State private var estado: EstadoCarga<[NegReembolso]> = .inicial
@@ -51,7 +53,7 @@ struct NegReembolsosView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBarBT(titulo: "Reembolsos", subtitulo: subtitulo)
+            if conTitulo { TopBarBT(titulo: "Reembolsos", subtitulo: subtitulo) }
             NegChips(opciones: NegFiltroReembolsos.allCases, elegido: filtro, titulo: { (f: NegFiltroReembolsos) -> String in f.titulo }) {
                 (f: NegFiltroReembolsos) in filtro = f
             }

@@ -182,7 +182,6 @@ struct V4AdminRecintoPlano: View {
         } else {
             if let f = modelo.flujo { partes.append("v\(f.version)") }
             partes.append(modelo.estado.titulo)
-            if V4RecLogica.ventasActivas(modelo.flujo) { partes.append("Ventas activas") }
         }
         partes.append(V4RecLogica.totalTexto(doc))
         return partes.joined(separator: " · ")
@@ -280,11 +279,6 @@ struct V4AdminRecintoPlano: View {
                 if !plegada {
                     if let z = modelo.zonaSeleccionada {
                         fichaDeZona(z)
-                    } else {
-                        Text("Toca una zona del mapa o elígela arriba para cambiarla.")
-                            .font(V4Rol.cuerpo.font)
-                            .foregroundStyle(piel.v4.tx2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 botonesPrincipales
